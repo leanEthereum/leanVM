@@ -128,7 +128,6 @@ structure LoopRt (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64) (K 
   cap : 32 * h.cap.toNat < 2 ^ 63
   lowOk : ∀ q, low F S q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InRegions (h.block 32) q
   keep : ∀ q, K q → d.get? q = m0.dmem.get? q ∧ ¬ σ.own q ∧ ¬ InRegions (h.block 32) q
-  kept : Kept m0.dmem d
   lowLive : ∀ q, low F S q → ¬ InLive σ q
   zLive : ∀ q, Z q → ¬ InLive σ q
   bLive : ∀ b ∈ B, b ∈ σ.live
@@ -320,13 +319,13 @@ theorem LoopRt.of_agree [Kraken.Labels] {rt : Runtime} {S : Nat} {m0 : MachineDa
     (hgot : GotApart (F - BitVec.ofNat 64 (S + 8)) (S + 184)) (hKl : ∀ q, K q → ¬ low F S q)
     (hag : ∀ q, ¬ low F S q → ¬ InRegions (h.block 32) q → d'.get? q = d.get? q) :
     LoopRt rt S m0 F K Z B σ h d' := by
-  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hkept, hll, hzl, hbl⟩ := hl
+  obtain ⟨⟨hinv, hla, hgs⟩, hlive, hcap, hlow, hkeep, hll, hzl, hbl⟩ := hl
   have hown : ∀ q, σ.own q → d'.get? q = d.get? q := fun q hq ↦
     hag q (fun hq' ↦ (hlow q hq').2.1 hq) fun hb ↦ by
       obtain ⟨b, hb', hin⟩ := hb
       exact not_own_of_live hla (hlive b hb').1 hin hq
   refine ⟨⟨rt.inv_frame σ d d' hinv hown, ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, ⟨fun l hl ↦ ?_, hgs.2⟩⟩,
-    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq), hll, hzl, hbl⟩
+    fun b hb ↦ ?_, hcap, fun q hq ↦ ?_, fun q hq ↦ ?_, hll, hzl, hbl⟩
   · obtain ⟨h1, h2, h3⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3⟩
   · obtain ⟨hw, hnw, hno⟩ := hgs.1 l hl
@@ -1388,7 +1387,7 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
         WordAt m2.dmem (slot F o) 8 v) ∧
       (∀ j v, j + 8 ≤ 32 * h.cap.toNat → WordAt d.dmem (h.ptr + BitVec.ofNat 64 j) 8 v →
         WordAt m2.dmem (h'.ptr + BitVec.ofNat 64 j) 8 v) ∧
-      Saved d m2 ∧ m2.df = false := by
+      SavedOff (fun p ↦ σ.own p ∨ InRegions (h.block 32) p) d m2 ∧ m2.df = false := by
   obtain ⟨σ', h', ⟨⟨hsr, hkept⟩, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlv, hmv,
     hno, -, hdf⟩ := hpost
   have hF := hy.frame
@@ -1414,11 +1413,11 @@ theorem grow_post {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K
   have hkeepq : ∀ q, K q → ¬ σ.own q ∧ (d.dmem.get? q).isSome ∧ ¬ InRegions (h.block 32) q := fun q hq ↦
     have h1 := hl.keep q hq
     ⟨h1.2.1, by rw [h1.1]; exact hy.keepMapped q hq, h1.2.2⟩
-  refine ⟨σ', h', ⟨⟨hinv, hla, hgs⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hq ↦ hkept q (hl.kept q hq), fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
-    ⟨hsr, hkept⟩, hdf⟩
+  refine ⟨σ', h', ⟨⟨hinv, hla, hgs.1⟩, hbl, hc63, fun q hq ↦ ?_, fun q hq ↦ ?_,
+    fun q hq ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_⟩, hraw, hP, ?_, ?_,
+    ⟨hsr, hkept⟩, hdf.2⟩
   · obtain ⟨h1, h2, h3⟩ := hl.lowOk q hq
-    refine ⟨hkept q h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
+    refine ⟨hkept q (fun h ↦ h.elim h2 h3) h1, fun ho ↦ ?_, not_moved hmv h2 h1 h3⟩
     by_cases hv : InRange (slot F 56) 16 q
     · exact hno q ⟨_, List.mem_singleton_self _, hv⟩ ho
     · exact hnotown q h2 h1 h3 hv ho

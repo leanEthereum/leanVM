@@ -15,8 +15,8 @@ split (`task_spec`): fewer than two rows or threads to the inline path (333), el
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp)
@@ -286,7 +286,7 @@ theorem task_split (hp : Placed code k) (he : Ent rt S Sc σ X lines m0 table pt
 /-- **`IN_TASK` tested and set, and the split**: from `AtTls`, the closure's words, the call of
 `__tls_get_addr`, then `task_split`. -/
 theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (he : Ent rt S Sc σ X lines m0 table pt) (hb0 : Base rt S Sc σ X lines m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat}
     {p hi sl : BitVec 64} {st : MachineState}
@@ -379,12 +379,12 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hpc1' : st1.pc = Kraken.label! "__tls_get_addr@PLT" := hpc1
   have hrdi1 : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := hm1.regs _ _ hdi1
   have hidx := hmid1.disp.tlsIdx
-  refine Eventually.bind (Spec.apply (htls σc) (hpc1'.trans hplt)
+  refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc1'
     ⟨hmid1.rtPre hb0 hrsp1 hTc, by rw [hrdi1]; exact hidx.2.1, by rw [hrdi1]; exact hidx.2.2,
       hm1.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
-  have hmid2 := hmid1.call hb0 hrsp1 hTc hpost (fun _ h ↦ h.elim)
+  have hmid2 := hmid1.call hb0 hrsp1 hTc hpost hrax.2 (fun _ h ↦ h.elim)
     (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
-    (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
+    (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos) (fun b hb ↦ .inl (hlive ▸ hb))
   have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 304 q → st2.data.dmem.get? q = st1.data.dmem.get? q :=
     fun q hq ↦ hmid1.frame_keep hb0 hrsp1 hTc hpost (fun _ h ↦ h.elim) hq
   have hW2 : ∀ w ∈ goWords m0 pt p hi sl X.T table.length, WordAt st2.data.dmem w.1 8 w.2 := by

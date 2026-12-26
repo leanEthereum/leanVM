@@ -155,7 +155,7 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
   have hk5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine Eventually.bind (vec_phase V' P hL hdk hfree hk4 (q4_exit ▸ q4.run)
-      (V'.wf_h hL hil (B.toTail.kept P) 0) (B.match_h 0) rfl q4_mem q4_loop
+      (V'.wf_h hL hil (B.toTail.kept P) B.pfx 0) (B.match_h 0) rfl q4_mem q4_loop
       (le0_eval (B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl)) (by rw [Nat.add_assoc, b4_next])
       hk5 (q5_exit ▸ q5.run) q5_mem q5_regs.1 q5_keeps q5_regs.2 (by decide) hb0 B hpc
       (b := ((xs i).buf, (xs i).n)) (r := [])
@@ -170,7 +170,7 @@ theorem slot_spec (V : Sums2Pre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L r
   · refine .done _ ⟨?_, B1'⟩
     rw [h, hp.label label_4_at, label_4_eq]
   · rw [Nat.add_assoc, b5_next] at h
-    refine B1'.jump hdk hk6 (q6_exit ▸ q6.run) (V'.wf_h hL hil (B1'.toTail.kept P) 0) (B1'.match_h 0) rfl
+    refine B1'.jump hdk hk6 (q6_exit ▸ q6.run) (V'.wf_h hL hil (B1'.toTail.kept P) B1'.pfx 0) (B1'.match_h 0) rfl
       q6_mem q6_loop h fun st2 B2 hpc2 ↦ .done _ ⟨?_, B2⟩
     rw [hpc2, hp.label label_4_at, label_4_eq]
 

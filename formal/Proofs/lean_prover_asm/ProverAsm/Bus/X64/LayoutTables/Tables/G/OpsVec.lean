@@ -52,7 +52,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A `usize` the cut knows**, at the cut. -/
-theorem cut_usize (hA : At2 k m0 fsz Out H c P g st) {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
+theorem cut_usize {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
     {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) :
     UsizeAt st.data.dmem (b + BitVec.ofNat 64 o) (v.eval (c.envAt k g st.data)).toNat :=
   usizeAt_of_bytes fun i hi => by

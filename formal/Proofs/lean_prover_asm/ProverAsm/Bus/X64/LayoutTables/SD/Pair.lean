@@ -12,7 +12,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FlushesStateDerived
 
 From `blk8`, the walk to `Flushes::pair(self, &push, &pull)` (`blk8_step`): RDI the `Flushes`, RSI and RDX
 the push and pull rows' `Vec`s on the frame (offsets 56 and 8), RSP the frame's base. `pair`'s precondition
-there (`pair_pre`), its effect through the `Flushes` and the old buffers (`gift_eff`), and at `retp` what
+there (`pair_pre`), its effect through the `Flushes` and the old buffers (`gift_eff_rt`), and at `retp` what
 the exit needs (`Paired`).
 -/
 
@@ -40,7 +40,7 @@ entry, RSP the frame's base, RDI the `Flushes`, RSI and RDX the push and pull ro
 postcondition from `d1`. -/
 def Paired (rt : Runtime) (Sr : Nat) (σ0 : RtState) (m0 : MachineData) (bP bL : Buf) (lP lL : Nat) :
     (Nat → BitVec 64) → MachineData → Prop :=
-  fun g d => (∀ p ∈ mvFix m0, g p.1 = p.2) ∧ ∃ σ1 d1, RtOk rt σ0 m0 σ1 d1 ∧ Kept m0.dmem d1.dmem ∧
+  fun g d => (∀ p ∈ mvFix m0, g p.1 = p.2) ∧ ∃ σ1 d1, RtOk rt σ0 m0 σ1 d1 ∧ KeptRel (rtRel σ0.own) m0.dmem d1.dmem ∧
     KeptXs (old bP bL) m0 d1 ∧ σ1.live = blkLive (bsI 8) g ++ σ0.live ∧
     (∀ b ∈ bsI 8, g b.1 ≠ 0 ∧ (g b.1).toNat % 8 = 0 ∧ NewBlk σ0 m0 σ1 d1 (g b.1) b.2) ∧
     rspOf d1 = rspOf m0 - BitVec.ofNat 64 128 ∧ reg d1 .rdi = reg m0 .rdi ∧ reg d1 .rsi = frAt m0 56 ∧
@@ -84,7 +84,7 @@ theorem flushes_mine (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
 /-- **`pair`'s precondition at its call**: RSP the frame's base, RDI the `Flushes` as at the entry, RSI and
 RDX the rows' `Vec`s on the frame. -/
 theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
-    (hSr : Sr + 128 ≤ S) (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st)
+    (hSr : Sr + 128 ≤ S) (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
     (hstd : StdCut 128 7 [1] (old bP bL) σ0 S m0 c g) {σ1 : RtState} {d1 : MachineData}
     (hk1 : Kept st.data.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ1 d1) (hl1 : ∀ b ∈ old bP bL, b ∈ σ1.live)
     (hF : Same m0.dmem d1.dmem (reg m0 .rdi) (reg m0 .rdi) 48) (hdf : d1.df = false)
@@ -92,9 +92,9 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     (hrsi : reg d1 .rsi = frAt m0 56) (hrdx : reg d1 .rdx = frAt m0 8) :
     PairPre rt Sr σ1 bP bL lP lL d1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
-  have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem := hA.kept.trans hk1
   have hfnw : NoWrap (reg m0 .rdi) 48 := (rsA_mine h hC flushes_rsA (j := 0) (by omega)).1
-  have hpre := callee_rtPre hC hSr hrsp hk0 hrt1
+  have hpre := callee_rtPre_rt hC hSr hrsp hk0 hrt1
   have hlo : (rspOf d1 - BitVec.ofNat 64 Sr).toNat = (rspOf m0).toNat - 128 - Sr := by
     rw [hrsp, rsp_sub (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
   -- the callee's stack: the function's
@@ -122,7 +122,7 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
   · rw [hrdi]
     exact VecHdrAt.move h.2.2.2.1 (hF.sub (by omega))
   · obtain ⟨hl, hm, hnw, -⟩ := pre_blk h (List.mem_append_left _ (List.mem_append_left _ hb))
-    exact ⟨hl1 b hb, fun i hi => hk0 _ (hm i hi), hnw⟩
+    exact ⟨hl1 b hb, fun i hi => hk0.getRt (old_mine h (inRegions_of hb hnw hi)).2.1 (hm i hi), hnw⟩
   · rw [hrsi]
     exact frame_mapped hA hstd hk1 (by omega)
   · rw [hrdx]
@@ -167,18 +167,57 @@ theorem pair_pre (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
   · rw [hrdi]
     exact (h.2.2.2.2.2.2.2.2.2.1 (reg m0 .rdi, 48) (List.mem_cons_self ..)).2
 
+/-- **What `pair` may release**: the runtime's memory at the entry, and the old buffers (`pair` may give back
+them, `RtPostGive`): the bytes the cuts after the call may no longer find mapped. -/
+abbrev RelP (σ0 : RtState) (bP bL : Buf) : BitVec 64 → Prop := fun a => σ0.own a ∨ InRegions (old bP bL) a
+
+/-- `gift_eff_rt` for a call that may give back the blocks `xs` of its gift (`RtPostGive`), in a function whose
+`rtRel Rel` holds them (`hRx`): the written part of the gift lies in the callee's ranges `clim` or in `xs`. -/
+theorem give_eff_rt {F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)} {Rel : BitVec 64 → Prop}
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)} {G : BitVec 64 → Prop}
+    {d1 d2 : MachineData} {σ1 σ2 : RtState}
+    (hRl0 : ∀ a, σ0.own a → Rel a)
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hRx : ∀ a, InRegions xs a → Rel a)
+    (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel Rel))
+    (hstd : StdCut F N W xs σ0 S m0 c g)
+    (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    (hrt1 : RtOk rt σ0 m0 σ1 d1)
+    (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬σ1.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) ∧
+        ¬InRegions xs (b + BitVec.ofNat 64 i))
+    (hG : ∀ a, G a → InLim (c.envAt k g st.data) clim a ∨ InRegions xs a)
+    (hpost : RtPostGive rt Sr σ1 σ2 G (InRegions xs) d1 d2) :
+    CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
+      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ InRegions xs a ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel Rel) :=
+  CallEff.of_rt_give hpost (hA.kept.trans hk1) (fun a h => (hrt1.2 a h).imp_left (hRl0 a)) hR
+    (fun a h => .inl (callee_out hC hSr hrsp h).1) hG (fun a h => .inl (.inr (.inr h)))
+    (fun a h => ⟨h, .inl (hRx a h)⟩)
+    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi h => by
+      rcases h with h | h | h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · exact reg0_not_own hC hstd hrt1 h5 hr hi h
+        · exact (hblk r h5 b n hr i hi).1 h
+      · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2.1) hr hi h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · rcases hstd.cases h5 hr with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
+          · exact (hC.xs _ h).2.2 (frame_stack hC (frame_in hC hi).1 (frame_in hC hi).2)
+          · exact (hmine i hi).2.2.2 h
+        · exact (hblk r h5 b n hr i hi).2.2 h
+
 sym_walk wBlk8 := run code (jumpTable code) cuts blk8.i blk8.S
 
 /-- The leaf from `blk8` to the call: its writes. -/
 abbrev limP : List (Nat × Nat × Nat) := [(0, 0, 128), (9, 0, 72), (14, 0, 544)]
 
-/-- **From `blk8` to `retp`**: `Flushes::pair(self, &push, &pull)`; a failed allocation in it stops. -/
+/-- **From `blk8` to `retp`**: `Flushes::pair(self, &push, &pull)`; a failed allocation in it stops. The call may
+give back the old buffers, so the cut after it leaves them out of what is kept (`RelP`). -/
 theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 ≤ S)
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
-      (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st) :
+      (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
-      retp (Paired rt Sr σ0 m0 bP bL lP lL) g' st') ∨ AtStop st') st := by
+      retp (Paired rt Sr σ0 m0 bP bL lP lL) g' st' (rtRel (RelP σ0 bP bL))) ∨ AtStop st') st := by
   have hc : Std blk8 = true := by decide +kernel
   have hd : DirtyOk 128 blk8 = true := by decide +kernel
   have hstd := std_cut h hC hA hc
@@ -192,7 +231,11 @@ theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlk8 ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
+  -- the call goes from `σ0.own` to the larger set: it may give back the old buffers
+  have hA' : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
+      (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g st (rtRel (RelP σ0 bP bL)) :=
+    { hA with kept := hA.kept.mono_rt fun _ h => .inl h }
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
@@ -220,7 +263,7 @@ theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 
     rw [hl0]
     exact List.mem_append_right _ (pre_blk h (List.mem_append_left _ (List.mem_append_left _ hb))).1
   have hpre := pair_pre h hC hSr hA hstd hk1 hrt1 hl1 hF ((df_leaf hm).trans hdf) hrsp hrdi hrsi hrdx
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hpair σ1 bP bL lP lL) hpre rfl (σ := [])
+  refine Eventually.mono (At2.callS (Stp := AtStop) hA' hm hpc (hpair σ1 bP bL lP lL) hpre rfl (σ := [])
     (res := []) (resM := []) (p := 15) (lim := limP) (clim := [(1, 0, 48)]) (cp := []) (by decide +kernel)
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ InRegions (old bP bL) a ∨ (st1.data.dmem.get? a).isNone) ?_)
     fun st2 h => h.imp (fun h => ⟨_, h⟩) id
@@ -233,7 +276,9 @@ theorem blk8_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 128 
       exact .inl ⟨(1, 0, 48), List.mem_singleton_self _, _, _, hb1, by simp only; omega,
         by simp only; omega⟩
     · exact .inr ha
-  refine ⟨gift_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi) hG hpost,
+  refine ⟨give_eff_rt (Rel := RelP σ0 bP bL) (fun _ h => .inl h)
+    (fun a h => Or.elim h (fun h => .inl (.inl h)) (fun h => .inl (.inr (.inr h)))) (fun _ h => .inr h) hC hSr hA'
+    hstd hk1 hrsp hrt1 (fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi) hG hpost,
     nofun, fresh2_none (by decide), nofun, nofun,
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h)),

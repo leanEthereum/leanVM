@@ -472,6 +472,64 @@ theorem flags_final (hp : Placed code k)
     ⟨⟨h21, hr⟩, bitReg_low _ (by decide), bitReg_low _ (by decide), bitReg_low _ (by decide),
       bitReg_low _ (by decide), h28⟩)
 
+/-! The flag test over the `2 ^ 13` words, one theorem per leaf and case: each enumeration has its own heartbeats. -/
+
+/-- `wMid`'s first leaf, RCX and RAX the word `n`: the flags are bad. -/
+theorem mid_bad {env : Env} (n : Nat) (hn : n < 8192)
+    (h28 : env.vars 28 = BitVec.ofNat 64 n) (h21 : env.vars 21 = BitVec.ofNat 64 n) {lv : List Leaf}
+    (hw : run code (jumpTable code) cuts kMid.i kMid.S = some lv) {lf : Leaf} (hl : lv[0]? = some lf)
+    {c : SBool × Bool} (hc : lf.conds.head? = some c) (h1 : c.1.eval env = c.2) :
+    flagsOkBV (BitVec.ofNat 64 n) = false := by
+  rw [wMid] at hw
+  cases hw
+  cases hl
+  cases hc
+  simp only [SBool.eval, Sym.eval, h28, h21] at h1
+  cases hf : flagsOkBV (BitVec.ofNat 64 n)
+  · rfl
+  clear h28 h21
+  revert hf h1
+  revert hn
+  revert n
+  refine forall_lt_8192 ?_
+  heavy_decide
+
+/-- `wMid`'s second leaf, RCX and RAX the word `n`: the flags are good. -/
+theorem mid_ok {env : Env} (n : Nat) (hn : n < 8192)
+    (h28 : env.vars 28 = BitVec.ofNat 64 n) (h21 : env.vars 21 = BitVec.ofNat 64 n) {lv : List Leaf}
+    (hw : run code (jumpTable code) cuts kMid.i kMid.S = some lv) {lf : Leaf} (hl : lv[1]? = some lf)
+    {c : SBool × Bool} (hc : lf.conds.head? = some c) (h1 : c.1.eval env = c.2) :
+    flagsOkBV (BitVec.ofNat 64 n) = true := by
+  rw [wMid] at hw
+  cases hw
+  cases hl
+  cases hc
+  simp only [SBool.eval, Sym.eval, h28, h21] at h1
+  clear h28 h21
+  revert h1
+  revert hn
+  revert n
+  refine forall_lt_8192 ?_
+  heavy_decide
+
+/-- `wMid`'s second leaf is not reached with RCX, the word `n`, other than RAX. -/
+theorem mid_ne {env : Env} (n : Nat) (hn : n < 8192)
+    (h28 : env.vars 28 = BitVec.ofNat 64 n) (hne : env.vars 28 ≠ env.vars 21) {lv : List Leaf}
+    (hw : run code (jumpTable code) cuts kMid.i kMid.S = some lv) {lf : Leaf} (hl : lv[1]? = some lf)
+    {c : SBool × Bool} (hc : lf.conds.head? = some c) (h1 : c.1.eval env = c.2) : False := by
+  rw [wMid] at hw
+  cases hw
+  cases hl
+  cases hc
+  rw [h28] at hne
+  simp only [SBool.eval, Sym.eval, h28, cmpEq_of_ne hne] at h1
+  clear h28 hne
+  revert h1
+  revert hn
+  revert n
+  refine forall_lt_8192 ?_
+  heavy_decide
+
 /-- **`kMid` to `kWords`**: the flag test, else an error. The test reads RCX, `recon` of the flag
 word, below `2 ^ 13`, and compares it with RAX, the flag word. -/
 theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
@@ -481,7 +539,6 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     Eventually (step1 Host.exe) (Final m0) s := by
   obtain ⟨⟨h21, hr⟩, h24, h25, h26, h27, h28⟩ := hA.p
   have hw11 := w_lt m0 11
-  have hv : ∀ j, (kMid.envAt k g s.data).vars j = g j := fun _ ↦ rfl
   refine At2.walk hp hA wMid ⟨trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, fun s1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- The test failing: an error.
@@ -491,15 +548,9 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
       cases hf : flagsOkBV (g 21)
       · rfl
       have hx := recon_of_ok hf
-      simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
       obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
-      rw [e] at h1 hf
-      clear e hx
-      revert hf h1
-      revert hn
-      revert n
-      refine forall_lt_8192 ?_
-      heavy_decide
+      have hb := mid_bad n hn (h28.trans (hx.trans e)) e wMid rfl rfl h1
+      rwa [← e, hf] at hb
     rw [h21] at hbad
     exact .done _ (exit_final h rfl rfl hA hm hpc (by heavy_decide)
       (err_post hm (base1 rfl hA.fixed _ _) (by heavy_decide) (by heavy_decide)
@@ -509,27 +560,11 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     beta_reduce at h1
     have hok : flagsOkBV (g 21) = true := by
       by_cases hx : recon (g 21) = g 21
-      · simp only [SBool.eval, Sym.eval, hv, h28, hx] at h1
-        obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
-        rw [e] at h1 ⊢
-        clear e hx
-        revert h1
-        revert hn
-        revert n
-        refine forall_lt_8192 ?_
-        heavy_decide
-      · exfalso
-        have hlt := recon_lt (g 21)
-        simp only [SBool.eval, Sym.eval, hv, h28, cmpEq_of_ne hx] at h1
-        generalize recon (g 21) = r at h1 hlt
-        obtain ⟨n, hn, e⟩ := exists_ofNat hlt
-        rw [e] at h1
-        clear e
-        revert h1
-        revert hn
-        revert n
-        refine forall_lt_8192 ?_
-        heavy_decide
+      · obtain ⟨n, hn, e⟩ := exists_ofNat (by rw [← hx]; exact recon_lt _ : (g 21).toNat < 8192)
+        rw [e]
+        exact mid_ok n hn (h28.trans (hx.trans e)) e wMid rfl rfl h1
+      · obtain ⟨n, hn, e⟩ := exists_ofNat (recon_lt (g 21))
+        exact (mid_ne n hn (h28.trans e) (fun h ↦ hx (h28.symm.trans h)) wMid rfl rfl h1).elim
     have hpc' : s1.pc = Host.addrOf (k + kWords.i) := hpc
     have hcv : (kMid.dirty ++ [(0, 0, frameSize)]).all
         (covered [] [] kMid kWords) = true := by heavy_decide

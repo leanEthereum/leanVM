@@ -95,7 +95,7 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     have hfa : frameAreas m0 [(o, 24 * fs.length)] = [(reg st1.data .rdi, 24 * (fs.map Prod.snd).length)] := by
       simp [frameAreas, hrdi1]
     rw [hfa] at hno hdisj
-    refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf, by simpa using hrsi, by simpa using hl,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp1 hk0 hrt, hdf, by simpa using hrsi, by simpa using hl,
       fun i hi hi' => ?_, hlive, hno, hdisj⟩
     have hi0 : i < fs.length := by simpa using hi
     have := hts i hi0 hi'

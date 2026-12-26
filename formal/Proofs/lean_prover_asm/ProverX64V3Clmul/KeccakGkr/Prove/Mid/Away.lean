@@ -52,8 +52,8 @@ structure Away (k : Nat) (c : Call) (A : Cut2) (P : (Nat → BitVec 64) → Mach
     (g : Nat → BitVec 64) (st0 : MachineState) (W : BitVec 64 → Prop)
     (lines : Nat → BitVec 64 × Nat) (bl : List Region) (σc : RtState) (d : MachineData) :
     Prop where
-  at0 : At2 k c.m0 2008 (Out c) NoH A P g st0
-  kept : Kept st0.data.dmem d.dmem
+  at0 : At2 k c.m0 2008 (Out c) NoH A P g st0 (rtRel (RelC c))
+  kept : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem
   same : SameOutside st0.data.dmem d.dmem (fun p ↦ W p ∨ Out c p ∨ Unm c.m0 p)
   wIn : ∀ p, W p → FrameW c p
   run : RunAt c lines bl (sp1 c) σc d
@@ -68,25 +68,21 @@ variable [Host] {k : Nat} {c : Call} {A : Cut2} {P : (Nat → BitVec 64) → Mac
   {lines : Nat → BitVec 64 × Nat} {bl : List Region} {σc : RtState} {d d' : MachineData}
 
 /-- **At the cut itself.** -/
-theorem Away.of_at2 (hA : At2 k c.m0 2008 (Out c) NoH A P g st0)
+theorem Away.of_at2 (hA : At2 k c.m0 2008 (Out c) NoH A P g st0 (rtRel (RelC c)))
     (hrun : RunAt c lines bl (sp1 c) σc st0.data) (hdf : st0.data.df = false) :
     Away k c A P g st0 (fun _ ↦ False) lines bl σc st0.data :=
-  ⟨hA, fun _ h ↦ h, fun _ _ ↦ rfl, fun _ h ↦ h.elim, hrun, hdf⟩
-
-/-- A byte unmapped now was unmapped at the entry. -/
-theorem Away.unm (h : Away k c A P g st0 W lines bl σc d) {p : BitVec 64}
-    (hp : (d.dmem.get? p).isNone) : Unm c.m0 p :=
-  isNone_of_kept h.at0.kept (isNone_of_kept h.kept hp)
+  ⟨hA, hA.kept, fun _ _ ↦ rfl, fun _ h ↦ h.elim, hrun, hdf⟩
 
 /-- **A step away from the cuts**: memory kept, changed only in `Z`, each byte of which is a frame
 or transcript byte (`W'`), outer memory or unmapped at the entry; the run holding after it. -/
-theorem Away.step (h : Away k c A P g st0 W lines bl σc d) (hk : Kept d.dmem d'.dmem)
-    {Z W' : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem Z)
+theorem Away.step (h : Away k c A P g st0 W lines bl σc d) {R Z W' : BitVec 64 → Prop}
+    (hk : KeptOff R d.dmem d'.dmem) (hR : ∀ p, R p → RelC c p ∨ Unm c.m0 p)
+    (hs : SameOutside d.dmem d'.dmem Z)
     (hZ : ∀ p, Z p → W' p ∨ Out c p ∨ Unm c.m0 p) (hW' : ∀ p, W' p → FrameW c p)
     {lines' : Nat → BitVec 64 × Nat} {bl' : List Region} {σc' : RtState}
     (hrun : RunAt c lines' bl' (sp1 c) σc' d') (hdf : d'.df = false) :
     Away k c A P g st0 (fun p ↦ W p ∨ W' p) lines' bl' σc' d' := by
-  refine ⟨h.at0, h.kept.trans hk, fun p hp ↦ ?_, fun p hp ↦ hp.elim (h.wIn p) (hW' p), hrun, hdf⟩
+  refine ⟨h.at0, h.kept.trans_rt hk.rel (fun _ h ↦ h) hR, fun p hp ↦ ?_, fun p hp ↦ hp.elim (h.wIn p) (hW' p), hrun, hdf⟩
   refine (hs p fun hz ↦ ?_).trans (h.same p fun hw ↦ ?_)
   · rcases hZ p hz with h1 | h1 | h1
     · exact hp (.inl (.inr h1))
@@ -105,6 +101,16 @@ theorem RunAt.born_out {sp : Sponge} (h : RunAt c lines bl sp σc d) {p : BitVec
   · exact .inl (.inl h1)
   · exact .inr h1
   · exact .inl (.inr (.inr (.inr (.inr h1))))
+
+omit [Host] in
+/-- A byte the runtime owned, that was unmapped or an old line's at the entry is one `prove` may release
+or was unmapped at the entry. -/
+theorem rel_of_born {p : BitVec 64} (hp : c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) :
+    RelC c p ∨ Unm c.m0 p := by
+  rcases hp with h1 | h1 | h1
+  · exact .inl (.inl h1)
+  · exact .inr h1
+  · exact .inl (.inr (.inl h1))
 
 /-- A byte of a block of the run is outer memory or was unmapped at the entry. -/
 theorem RunAt.block_out {sp : Sponge} (h : RunAt c lines bl sp σc d) {b : Region} (hb : b ∈ bl)
@@ -146,7 +152,7 @@ theorem Away.write (he : Entry c) (h : Away k c A P g st0 W lines bl σc d)
   have hfr : ∀ p, InRange c.base 2008 p → scratchRet c.m0 c.n p := fun p hp ↦ by
     rw [inRange_iff (by omega)] at hp
     rw [he.stack_iff]; omega
-  refine h.step hk hs (W' := fun p ↦ W' p ∧ InRange c.base 2008 p) (fun p hp ↦ ?_)
+  refine h.step (R := fun _ ↦ False) (fun p _ hp ↦ hk p hp) (fun _ h ↦ h.elim) hs (W' := fun p ↦ W' p ∧ InRange c.base 2008 p) (fun p hp ↦ ?_)
     (fun p hp ↦ .inl hp.2) (h.run.write he hk hs fun p hp ↦ ?_) hdf
   · rcases hW' p hp with h1 | ⟨b, hb, hin⟩
     · exact .inl ⟨hp, h1⟩
@@ -166,14 +172,16 @@ theorem Away.call (he : Entry c) (h : Away k c A P g st0 W lines bl σc d)
     (hG' : ∀ p, G' p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
     (hps : ProverStateAt σ2 d'.dmem (reg c.m0 .rdx) (sp1 c) c.pf c.os c.h) (hdf : d'.df = false) :
     Away k c A P g st0 (fun p ↦ W p ∨ (scratch d c.S p ∧ FrameW c p)) lines bl' σ2 d' := by
-  refine h.step hf.1 hf.2.2.2.1 (W' := fun p ↦ scratch d c.S p ∧ FrameW c p) (fun p hp ↦ ?_)
-    (fun p hp ↦ hp.2) (h.run.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp)) hG' hlive hbl' hps)
+  refine h.step hf.1 (fun p hp ↦ ?_) hf.2.2.2.1 (W' := fun p ↦ scratch d c.S p ∧ FrameW c p) (fun p hp ↦ ?_)
+    (fun p hp ↦ hp.2) (h.run.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp)) hG' hlive hnew hbl' hps)
     hdf
+  · exact rel_of_born (hp.elim (fun h1 ↦ h.run.born (.inl h1)) fun h1 ↦ (hG' p h1).1)
   rcases hp with hp | hp | hp | hp
   · exact .inr (h.run.born_out (.inl hp))
   · exact (scratch_call_out he hr hp).elim (fun h1 ↦ .inr (.inl h1)) fun h1 ↦ .inl ⟨hp, h1⟩
@@ -199,7 +207,8 @@ theorem Away.enter (he : Entry c) {st2 : MachineState} (h : Away k c A P g st0 W
       (B.envAt k g' st2.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hvr : ∀ p ∈ B.vregs, VecOk (B.envAt k g' st2.data) p.2 (st2.data.zmms.get512 p.1))
     (hbd : ∀ p ∈ B.bounds, (p.1.eval (B.envAt k g' st2.data)).toNat < p.2)
-    (hP : P' g' st2.data) : At2 k c.m0 2008 (Out c) NoH B P' g' st2 := by
+    (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st0.data).regions[r]? = some (b, n) → Mapped st2.data.dmem b n)
+    (hP : P' g' st2.data) : At2 k c.m0 2008 (Out c) NoH B P' g' st2 (rtRel (RelC c)) := by
   have hA := h.at0
   have hreq : (B.envAt k g' st2.data).regions = (A.envAt k g st0.data).regions :=
     regions_congr hrs hg
@@ -209,8 +218,8 @@ theorem Away.enter (he : Entry c) {st2 : MachineState} (h : Away k c A P g st0 W
     rw [Cut.regions_get, hA3]
     simp only [Option.map_some, hA.fixed.regs]
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
-  refine At2.enter hA hpc hrs hro hlab hborn hlu hg hlow h.kept h.same (fun a ha ↦ ?_) hreg hwd hal
-    hvr hbd hP
+  refine At2.enter hA hpc hrs hro hlab hborn hlu hg hlow h.kept hmap h.same
+    (fun a ha ↦ ?_) hreg hwd hal hvr hbd hP
   rcases ha with ha | ha | ha
   · refine .inl ?_
     rw [hdirty]

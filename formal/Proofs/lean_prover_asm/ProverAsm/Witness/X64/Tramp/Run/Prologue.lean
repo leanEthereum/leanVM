@@ -209,8 +209,8 @@ theorem entry_out (hx : Ok x) {r : Nat} {b : BitVec 64} {n : Nat}
     · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).2.2.1 _ free_mem i hi (inRange_one.mpr rfl)
 
 theorem entry_at (hx : Ok x) :
-    At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
-  At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
+    At2 k x.m0 48 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.σ0.own) :=
+  At2.toRel <| At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
       have hl' : l ∈ runtimeSyms := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl <;> decide
@@ -257,11 +257,11 @@ theorem Ok.pushIn (hx : Ok x) {a : BitVec 64} {lo hi : Nat} (hhi : hi ≤ 56)
 /-- **The prologue**: from the entry, the machine reaches `c10`, the frame aligned. -/
 theorem to_c10 (hp : Placed code k) (hx : Ok x) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st') ⟨x.m0, Host.addrOf k⟩ := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out NoH c10 (P10 x) g' st' (rtRel x.σ0.own)) ⟨x.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hx
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
-  have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff x.σ0.own x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hW := hm.sameOutside_within hA.wf (lim := [(0, 0, 48)]) chk_entry.1
   have e20 := g10_20 (k := k) (x := x) (d := x.m0)
   have e21 := g10_21 (k := k) hx
@@ -285,7 +285,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
         ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     iterate 4 exact absurd hr (by decide)
     · rw [e20]
-      refine ⟨fun i hi ↦ hk _ (hx.stackMapped (frameIn i hi)), hx.frameNoWrap,
+      refine ⟨fun i hi ↦ hk _ (hx.stackOff (frameIn i hi)).1 (hx.stackMapped (frameIn i hi)), hx.frameNoWrap,
         fun r2 b2 n2 hne hb2 _ ↦ ?_, fun _ i hi ho ↦ ?_, fun h ↦ by cases h⟩
       · rcases regions_rs6 rfl hb2 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
             ⟨rfl, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨rfl, rfl, rfl⟩
@@ -308,7 +308,7 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
         · exact (hx.stackOff (frameIn i hi)).1 ho
         · exact (hx.colOff _ (hx.colBlock_in (by have := hx.stopLe; omega) ho)).1 (frameIn i hi)
     · rw [e21]
-      refine ⟨fun i hi ↦ hk _ (clos i hi).2.1, hx.closure, fun r2 b2 n2 hne hb2 hro ↦ ?_,
+      refine ⟨fun i hi ↦ hk _ (fun h ↦ (clos i hi).2.2 (.inr (.inl h))) (clos i hi).2.1, hx.closure, fun r2 b2 n2 hne hb2 hro ↦ ?_,
         fun _ i hi ↦ (clos i hi).2.2, fun h ↦ by cases h⟩
       rcases regions_rs6 rfl hb2 with ⟨rfl, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
           ⟨rfl, rfl, rfl⟩ | ⟨rfl, -⟩
@@ -332,9 +332,9 @@ theorem to_c10 (hp : Placed code k) (hx : Ok x) :
     have := hx.fr_toNat.1
     omega
   · refine ⟨⟨e20, e21⟩, ?_, hm.df.trans hx.df⟩
-    have h0 : RtNow x [] x.m0.dmem := ⟨⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h,
-      fun _ hb ↦ by cases hb⟩, holeNow_refl _⟩
-    refine h0.frame hk hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
+    have h0 : RtNow x [] x.m0.dmem := ⟨x.σ0, hx.rtAt, hx.tls, by simp, fun p h ↦ .inl h,
+      fun _ hb ↦ (by cases hb), fun _ _ hu ↦ hu, rfl, rfl⟩
+    refine h0.frame (hm.kept_ro hA.wf) hW fun a ⟨q, hq, b, sz, hb, h1, h2⟩ ↦ hx.stackOff ?_
     simp only [List.mem_singleton] at hq
     subst hq
     have hb' : b = x.rsp0 - 48#64 := by
@@ -386,9 +386,9 @@ theorem load_word {env : Env} {r off : Nat} {a : BitVec 64} {v : Nat}
   ProverAsm.Runtime.LibcWitness.load_of_wordAt (hb ▸ h)
 
 theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st) :
+    (hA : At2 k x.m0 48 x.Out NoH c10 (P10 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨f20, f21⟩, hrt, hdf⟩ := hA.p
   have g17 : g 17 = x.rsp0 - 48#64 := by
     have := hA.fixed.base
@@ -427,7 +427,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
     omega
   · intro st' ⟨hm, hc, hpc⟩
     simp only [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply] at hc
-    have hk : Kept x.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptOff x.σ0.own x.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
     have hW := hm.sameOutside_within hA.wf (lim := [(4, 0, 1320)]) chk_c10.1
     have hWs : ∀ a, (∃ p ∈ [((4 : Nat), (0 : Nat), (1320 : Nat))], ∃ b sz,
         (c10.envAt k g st.data).regions[p.1]? = some (b, sz) ∧ b.toNat + p.2.1 ≤ a.toNat ∧
@@ -508,7 +508,7 @@ theorem c10_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
           (r ∈ head0.born → ∀ i < n, x.Out (b + BitVec.ofNat 64 i) ∨
             x.m0.dmem.get? (b + BitVec.ofNat 64 i) = none) := by
         rintro q hq rfl rfl hr
-        exact ⟨fun i hi ↦ hk _ (hx.wordByte hq hi).1, hx.noWrap q hq,
+        exact ⟨fun i hi ↦ hk _ (hx.wordByte hq hi).2.2.1.1 (hx.wordByte hq hi).1, hx.noWrap q hq,
           wordFresh q hq r hr hb, fun _ i hi ↦ (hx.wordByte hq hi).2.2.2, fun h ↦ by cases h⟩
       rcases regions_rs9 rfl hb with ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |
           ⟨rfl, -⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩

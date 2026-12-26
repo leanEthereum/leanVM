@@ -17,9 +17,9 @@ at `L24` (247, `AtC247`).
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-  ProverX64V3Clmul.Field.MultilinearMleEval
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -98,16 +98,16 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
+  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
   {Lc : Nat → BitVec 64 × Nat} {p : BitVec 64}
 
 /-- **The rows**: from 35, `malloc(24 R)` and the row loop, to `L24` (`AtC247`) or a stop. -/
 theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState}
-    (H : AtC35 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines point m0 σc Lc p st)
+    (H : AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc' Lc
+    (cont : ∀ σc' buf st', AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p buf st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
@@ -115,7 +115,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   obtain ⟨hdf0, hal, hrt, -, htab, hlen, hpt, hpl, hle, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre0
   unfold evalStack at hS
   obtain ⟨⟨hS0, hR8, hsmap⟩, -, -, hsown, hgot, hgoff⟩ := id hrt
-  set X := mleDisp T pool wp cell w0 sc with hX
+  set X := mleDisp T pool wp cell sc σ.thr with hX
   set Rs := (rspOf m0).toNat with hRs
   have hst160 : StackOk m0 160 := ⟨by omega, hR8, fun i hi ↦ by
     have := hsmap (S - 160 + i) (by omega)
@@ -165,10 +165,11 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   -- The walk from 35: `R`, `malloc(24 R)`.
   set d := st.data with hd
   have hmIn : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
-  have hGd := H.run.frame.2.2.2.2.2
+  have hGd := H.run.frame.2.2.2.2.2.1
   obtain ⟨hGw, hGnw, -⟩ := hGd.1 "malloc" hmIn
   have hGoff : ∀ i < 8, ¬ scratchRet m0 S (gotAddr "malloc" + BitVec.ofNat 64 i) := hgoff "malloc" hmIn
-  have hFm : Mapped d.dmem (fb m0) 168 := fun i hi ↦ H.run.frame.1 _ (hst160.2.2 i (by omega))
+  have hFm : Mapped d.dmem (fb m0) 168 := fun i hi ↦
+    H.run.stack_kept hrt hshS (hFsr (FillTab.inRange_add_of_lt hi))
   let env1 : Env := { Env.ofMachine d [(fb m0, 168), (gotAddr "malloc", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + 48)).toBitVec with roRegions := [1] }
   have hwf1 : env1.WFRo := by
@@ -265,7 +266,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have hreg3 : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m3 q = reg mc q :=
     fun q hq ↦ hal3.1.1.1 q (hcs q hq)
   have hrsp3 : rspOf m3 = fb m0 + 8#64 := by rw [hrsp3, hrspc]
-  have hFm3 : Mapped m3.dmem (fb m0) 168 := fun i hi ↦ Fm.1 _ (hkc _ (hFm i hi))
+  have hFm3 : Mapped m3.dmem (fb m0) 168 := fun i hi ↦ KeccakGkr.Frame.kept_at Fm (hkc _ (hFm i hi))
+    (C1.stack_own hrt hshS (hFsr (FillTab.inRange_add_of_lt hi))) id
   let env3 : Env := Env.ofMachine m3 [(fb m0, 168)] (fun _ ↦ 0) 0
   have hwf3 : env3.WFRo := Env.wf_of_ro ⟨⟨hFm3, hfnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
     have := (List.getElem?_eq_some_iff.mp h1).1
@@ -286,16 +288,16 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
         omega, trivial⟩ trivial
   obtain ⟨hmC3, hspC3, hdiC3, hkC3, hspC3'⟩ := c3_out
   -- The run's state after `malloc`.
-  have C2 : CRun rt S σ X sc.lines m0 σm Lc m3 := C1.step Fm (fun q hq ↦ .inl (.inl (hscc hq)))
+  have C2 : CRun rt S σ X sc.lines m0 σm Lc m3 := C1.step Fm hal3.2.2 (fun q hq ↦ .inl (.inl (hscc hq)))
     (fun _ h ↦ h.elim) (fun q hq ↦ ⟨fun hs ↦ C1.shared_off hrt hshS hq
       (FillTab.scratchRet_of_scratch (hscc hs)), id⟩)
     (fun b hb hpos hl ↦ by
       have := C1.live b hb hpos hl
       rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
-    fun i hi hpos ↦ by
+    (fun i hi hpos ↦ by
       have := (C1.disp.tls i hi).2.1 hpos
-      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this]
-  have hk03 : Kept m0.dmem m3.dmem := C2.frame.1
+      rcases hal3.2 with ⟨-, hl3⟩ | ⟨-, -, -, hl3⟩ <;> rw [hl3] <;> simp [this])
+    (fun _ _ _ _ h ↦ h) (FillTab.allocated_fresh hal3)
   have hr14 : reg m3 .r14 = BitVec.ofNat 64 (2 ^ L) := by
     rw [hreg3 .r14 (by simp), hreg2 _ _ h14C2]
     show BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (reg d .r13) = _
@@ -311,7 +313,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   · -- A null result: `handle_error`.
     obtain ⟨hm4, -, hpc4⟩ := h
     exact stop_at_frame hp hst160 wP309 (by simp [stopEntries]) hpc4
-      ((hm4.regs _ _ hspC3').trans rfl) (fun q hq ↦ hm4.kept_ro hwf3 q (hk03 q hq)) hR
+      ((hm4.regs _ _ hspC3').trans rfl) (fun i hi ↦ hm4.kept_ro hwf3 _ (hFm3 i hi)) hR
   rotate_left
   · -- `2^L > |table|`: never.
     obtain ⟨-, hc4, -⟩ := h
@@ -336,17 +338,19 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have C4 : CRun rt S σ X sc.lines m0 σm Lc m4 := { C2 with
     frame := C2.frame.congr hd34
     disp := by rw [hd34]; exact C2.disp
-    arr := by rw [hd34]; exact C2.arr }
+    since := by rw [hd34]; exact C2.since
+    hole := fun q hq hn ↦ by rw [hd34]; exact C2.hole q hq hn }
   -- The reduction's table.
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
-  have hcR : (addrOf reduceConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
+  -- `.LCPI751_0` is a table: one object with `.LCPI756_0`, `.LCPI758_1` and `.LCPI761_0` in the linked prover.
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hcT := tableWord htabs (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hcT
-  have hcA : FoldLadder.Area S σ m0 (addrOf reduceConst) 16 := areaOf hrg hcR hcT.1.1
+  have hcA : FoldLadder.Area S σ m0 (addrOf reduceConst) 16 := areaOfRo hrg hcR hcT.1.1
+  have hEA : FillTab.AreaRo S σ X sc.lines m0 (addrOf reduceConst) 16 := hP.areaRo hcR le_rfl hcT.1.1
   have hcF : Apart (fb m0) 168 (addrOf reduceConst) 16 := by
     have hap := hcA.2.2.1
     unfold Apart at hap ⊢
@@ -354,7 +358,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     rw [hfbN]
     omega
   have hcM : Mapped m4.dmem (addrOf reduceConst) 16 := fun i hi ↦ by
-    rw [hd34]; exact hk03 _ (hcT.1.1 i hi)
+    have hA := hEA.2.2.2.2 i hi
+    rw [hd34]; exact C2.kept_at (hcT.1.1 i hi) hA.1 hA.2
   have hFm4 : Mapped m4.dmem (fb m0) 168 := fun i hi ↦ by rw [hd34]; exact hFm3 i hi
   let env4 : Env := { Env.ofMachine m4 [(fb m0, 168), (addrOf reduceConst, 16)] (fun _ ↦ 0) 0 with
     roRegions := [1] }
@@ -410,7 +415,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       have hq : scratchRet m0 S q := hsr.mpr ⟨by omega, h2⟩
       rw [hd34]
       refine KeccakGkr.Frame.get_eq Fm (C1.stack_own hrt hshS hq) (fun hs ↦ ?_) id
-        (C1.frame.1 _ (stack_mapped hrt hq))
+        (C1.stack_kept hrt hshS hq)
       rw [KeccakGkr.scratch_iff (by rw [hrspc, hfbN]; omega), hrspc, hfbN] at hs
       omega
   have fw : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 168 → WordAt mc.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →
@@ -485,25 +490,12 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have hk5 : ∀ q ∈ [Reg64.rax, .rbx, .rdi, .rbp, .r12, .r13, .r14, .r15], reg m5 q = reg m4 q :=
     fun q hq ↦ reg_of_keepsAll hreg5 hkC4 hq
   -- The regions of the entry the loop reads.
-  have hrsP := List.pairwise_append.mp hP.regions.2
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hTA : FillTab.Area S σ X sc.lines m0 (reg m0 .rsi) (8 * table.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-      (r := (reg m0 .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
-      le_rfl fun i hi ↦ by
+    PackedEq.area_of_arg hP (r := (reg m0 .rsi, 8 * table.length)) (by simp [mleRegions])
+      (by show 0 < 8 * table.length; omega) le_rfl fun i hi ↦ by
         rw [htab.2 i (by rw [ProverAsm.Contract.Commit.MleEvalPar.length_flatMap_K]; exact hi)]; rfl
-  have hcInA : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
-      vtableRegions (dispatchVtables fillEqVtables) :=
-    List.mem_append_left _ (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩)
-  have hEA : FillTab.Area S σ X sc.lines m0 (addrOf reduceConst) 16 :=
-    hP.area hcR (fun e ↦ by cases congrArg Prod.snd e)
-      (PackedEq.ne_of_apart (FoldLadder.Apart.symm' (hrsP.2.2 _ (by simp [tlsIndexRegions]) _ hcInA))
-        (by simp))
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hcT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →
       ¬ InRange (reg m0 .rdi) 24 q := fun {_} hr h24 {_} hq hq' ↦
     hP.region_apart hr hrdi (fun e ↦ h24 (congrArg Prod.snd e)) hq hq'
@@ -511,7 +503,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       ∀ i < r.2, m4.dmem.get? (r.1 + BitVec.ofNat 64 i) = m0.dmem.get? (r.1 + BitVec.ofNat 64 i) :=
     fun hr h24 hA i hi ↦ C4.agree_area hA (fun j hj ↦ notRdi hr h24 (FillTab.inRange_add_of_lt hj)) hi
   have hcW4 : WordAt m4.dmem (addrOf reduceConst) 16 mleConstWord :=
-    hcT.1.of_agree fun i hi ↦ agree4 hcR (by simp) hEA i hi
+    hcT.1.of_agree fun i hi ↦ C4.agree_areaRo hEA
+      (fun j hj hq ↦ hP.region_table_apart hrdi hcR hq (FillTab.inRange_add_of_lt hj)) hi
   have hxc := ProverX64V3Clmul.Pool.GPowers.wordAt16 hcW4
   -- A byte of an entry's area is none of the runtime's at `malloc`'s call.
   have ownA : ∀ {a : BitVec 64} {n' : Nat}, FillTab.Area S σ X sc.lines m0 a n' → ∀ i < n',
@@ -558,12 +551,12 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     wpNW := hpMm.2.1
     tpM := fun i hi ↦ by
       rw [hd45, hd34]
-      exact hk03 _ (hTA.1 i (by rw [hnT]; simp only [Xr] at hi; omega))
+      exact C2.area_kept hTA (by rw [hnT]; simp only [Xr] at hi; omega)
     tpNW := by have := hTA.2.1; unfold NoWrap at *; simp only [Xr]; rw [hnT] at this; omega
     bufWp := apart_handed (n := 192 * wOf n) hh hN (by omega) hpM.1 (hlaC.1 _ H.pLive)
     bufTp := by
       have := apart_handed hh hN (show 0 < 8 * table.length by omega)
-        (fun j hj ↦ hkc _ (H.run.frame.1 _ (hTA.1 j hj)))
+        (fun j hj ↦ hkc _ (H.run.area_kept hTA hj))
         (fun j hj ↦ ownA hTA j hj)
       simp only [Xr]
       rwa [hnT] at this }
@@ -597,7 +590,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
       · exact .inr h
       · exact h.elim)
   have hFbuf : Apart (fb m0) 168 buf (24 * rOf n) := FoldLadder.Apart.symm'
-    (apart_handed hh hN (by omega) (fun j hj ↦ hkc _ (H.run.frame.1 _ (hst160.2.2 j (by omega))))
+    (apart_handed hh hN (by omega) (fun j hj ↦ hkc _ (hFm j hj))
       fun j hj ↦ C1.stack_own hrt hshS (hFsr (FillTab.inRange_add_of_lt hj)))
   have f6 : ∀ {o v : Nat}, o + 8 ≤ 168 → WordAt m4.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →
       WordAt m6.dmem (fb m0 + BitVec.ofNat 64 o) 8 v := fun {o v} ho hw ↦ hw.of_agree fun i hi ↦ by
@@ -611,7 +604,8 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
   have C5 : CRun rt S σ X sc.lines m0 σm Lc m5 := { C4 with
     frame := C4.frame.congr hd45
     disp := by rw [hd45]; exact C4.disp
-    arr := by rw [hd45]; exact C4.arr }
+    since := by rw [hd45]; exact C4.since
+    hole := fun q hq hn ↦ by rw [hd45]; exact C4.hole q hq hn }
   have hbLive : (buf, 24 * rOf n) ∈ σm.live := by rw [hl3]; exact List.mem_cons_self
   have hbufOwn : ∀ i < 24 * rOf n, ¬ σm.own (buf + BitVec.ofNat 64 i) := fun i hi ↦ (hh.2.2 i hi).2.1
   have hlineBuf : ∀ i < X.T, ∀ q, InRange (lineBlock (Lc i)).1 (lineBlock (Lc i)).2 q →
@@ -626,7 +620,9 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     EqTab.frame_of_rtAt (EqTab.rtAt_of_frame C5.frame) A.base.kept A.base.same
       (fun q hq ↦ by obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq; exact hbufOwn j hj)
       fun l hl i hi hq ↦ (EqTab.rtAt_of_frame C5.frame).2.2.2.1 _ hbLive l hl i hi hq
-  have C6 : CRun rt S σ X sc.lines m0 σm Lc m6 := C5.step F6
+  have hhk56 : HoleKept m5 m6 := HoleKept.of_sameOutside A.base.same fun q hq ↦ by
+    rw [hd45, hd34]; exact hh.1.isSome_of_inRange hq
+  have C6 : CRun rt S σ X sc.lines m0 σm Lc m6 := C5.step F6 hhk56
     (fun q hq ↦ by
       obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq
       exact .inl (wc_of_gf (hbufGf j hj)))
@@ -634,14 +630,9 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     (fun q hq ↦ ⟨fun hb ↦ by
       obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hb
       rcases Disp.shared_iff.mp hq with hf | ⟨i, hi, hl⟩
-      · have hsh : X.Shared Lc mc.dmem (buf + BitVec.ofNat 64 j) := Disp.shared_iff.mpr (.inl
-          ((Disp.fixed_congr (fun hT q hq ↦ (C5.arr hT q hq).trans (C1.arr hT q hq).symm) _).mp hf))
-        rcases (hh.2.2 j hj).1 with h | h | h
-        · exact (C1.disp.own _ hsh).1 h
-        · exact KeccakGkr.not_isNone_of_isSome (C1.disp.mapped _ hsh) h
-        · exact h
+      · exact C5.gf_not_fixed hP.dispAt (hbufGf j hj) hf
       · exact hlineBuf i hi _ hl (FillTab.inRange_add_of_lt hj), id⟩)
-    C5.live fun i hi hpos ↦ (C5.disp.tls i hi).2.1 hpos
+    C5.live (fun i hi hpos ↦ (C5.disp.tls i hi).2.1 hpos) (fun _ _ _ _ h ↦ h) fun _ hb ↦ .inl hb
   -- The weights and the table at the loop's entry.
   have hpw : ∀ i < 192 * wOf n, m5.dmem.get? (p + BitVec.ofNat 64 i) = d.dmem.get? (p + BitVec.ofNat 64 i) :=
     fun i hi ↦ by

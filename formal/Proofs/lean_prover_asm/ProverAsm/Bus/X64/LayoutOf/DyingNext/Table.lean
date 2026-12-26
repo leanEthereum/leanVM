@@ -205,7 +205,7 @@ end
 def Next [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (fr : Front) (m0 : MachineData)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' => Done rt S σ0 fr m0 st' ∨ ∃ j' g',
-    At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j') (fact rt σ0 m0 fr j') g' st' ∧
+    At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j') (fact rt σ0 m0 fr j') g' st' (Rl σ0 fr) ∧
       μ fr j' g' st'.data < μ fr j g st.data) st
 
 end ProverAsm.Bus.X64.LayoutOf.DyingNext

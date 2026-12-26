@@ -5,6 +5,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.RawVec
 public import NativeRustcX64.Hasher.Bytes
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.X64.GotSlots
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Bus.X64.Kit
@@ -12,6 +13,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Got
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.LayoutOfClosure2
 
 namespace ProverAsm.Bus.X64.LayoutOf.Bytecode
@@ -346,9 +348,9 @@ theorem scratch_out {lb : Nat} {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb c
 cut after the call. -/
 theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 ≤ S) {lb : Nat}
     {cnt : List UInt8} (hpre : BlockPre rt S σ0 lb cnt m0)
-    (hA : At2 k m0 64 (Out σ0 S m0) NoH entry (fun _ _ => True) (g0 m0) ⟨m0, Host.addrOf k⟩) :
+    (hA : At2 k m0 64 (Out σ0 S m0) NoH entry (fun _ _ => True) (g0 m0) ⟨m0, Host.addrOf k⟩ (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0) NoH post (Ppost rt σ0 m0) g' st')
+      (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0) NoH post (Ppost rt σ0 m0) g' st' (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   refine At2.walk hp hA (cuts := [12]) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
@@ -416,7 +418,7 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   have hpost := hal.1
-  refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
+  refine ⟨CallEff.of_rt hpost hk1.toRel (fun a h => .inl h) (fun a h => .inl (.inl h))
       (fun a h => .inl (scratch_out hpre hS hrsp h)) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
     (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 3),
@@ -429,8 +431,8 @@ theorem entry_call (hp : Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 64 
     · exact he.2.2 (scratch_out hpre hS hrsp h)
     · exact h
   · have h19 : gC [] [(.rax, 19)] [] (entry.envAt k (g0 m0) m0) st2.data 19 = reg st2.data .rax := rfl
-    refine ⟨hdf2, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
-    · rcases hpost.2.2.2.2.1 a h with h | h | h
+    refine ⟨hdf2, σ1, ⟨hpost.inv, ⟨hpost.apart, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
+    · rcases hpost.owns a h with h | h | h
       · exact .inl h
       · exact .inr (unm_of_kept hk1 h)
       · exact h.elim
@@ -486,9 +488,9 @@ theorem apart_of_ent {b b2 : BitVec 64} {n n2 : Nat} (hn : 0 < n)
 `blk`, the block its born region 3. -/
 theorem post_step (hp : Placed code k) {lb : Nat} {cnt : List UInt8}
     (hpre : BlockPre rt S σ0 lb cnt m0) (hS : 64 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ0 S m0) NoH post (Ppost rt σ0 m0) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0) NoH post (Ppost rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH blk (Pblk rt σ0 m0) g' st') ∨ AtStop st')
+      (fun st' => (∃ g', At2 k m0 64 (Out σ0 S m0) NoH blk (Pblk rt σ0 m0) g' st' (rtRel σ0.own)) ∨ AtStop st')
       st := by
   refine At2.walk hp hA (cuts := [12]) (jt := jumpTable code) wPost ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩

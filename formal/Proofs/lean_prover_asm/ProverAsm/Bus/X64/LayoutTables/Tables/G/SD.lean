@@ -39,7 +39,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 
 at `fo`, the two forms its 24 bytes at `oP` and `oF`, the `Flushes`' buffers and the forms' trees new, live and
 pairwise apart. -/
 theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {fo oP oF : Nat}
     (hw : ∀ w ∈ [(fo, 48), (oP, 24), (oF, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(fo, 48), (oP, 24), (oF, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -82,7 +82,7 @@ theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
   obtain ⟨⟨hvP, -, -⟩, ⟨hvL, -, -⟩⟩ := hfl
   unfold StateDerivedPre
   rw [hrdi, hrcx, hr8]
-  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hvP, hvL, hcap.1, hcap.2, hfP, hfF,
+  refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, hvP, hvL, hcap.1, hcap.2, hfP, hfF,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
     fun c hc' => ?_, fun t ht => hT t (List.mem_append_left _ ht), fun b hb t ht => ?_,
     fun t ht => hTo t (List.mem_append_left _ ht)⟩
@@ -91,7 +91,7 @@ theorem stateDerivedPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
     dsimp only
     refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
     rw [addr_add]
-    exact hk0 _ (frame_mine hpre hS (by omega)).1
+    exact (frame_mine hpre hS (by omega)).getRt hk0
   · obtain ⟨o, h8, ho, he⟩ := harea r hr
     rw [he] at hp
     dsimp only at hp
@@ -155,7 +155,7 @@ theorem blocks_sd {r0 : GRecs} (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)
 records, moved into it; the other records (`r0`, the forms `fs0`) kept. -/
 theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
-    (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
+    (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs}
     (hfl0 : r0.fl = none) {fs0 : List (Nat × FormRs)} {fo op of pc fp : Nat} (hfo : r0.fo = fo)
     {fP fF : FormRs}
@@ -169,11 +169,11 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
     (hrod : ∀ a, Rod σ0 S m0 a → st1.data.dmem.get? a = m0.dmem.get? a)
     (hw : ∀ w ∈ [(fo, 48), (op, 24), (of, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(fo, 48), (op, 24), (of, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
-    {lim : List (Nat × Nat × Nat)}
-    (hok : callOk2 [] [] [] A B 10 Sy lim
+    {lim : List (Nat × Nat × Nat)} {p : Nat}
+    (hok : callOk2 [] [] [] A B p Sy lim
       ([(fo, 48), (op, 24), (of, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)) [] = true)
     (hcv : (A.dirty ++ lim ++ [(fo, 48), (op, 24), (of, 24)].map fun w : Nat × Nat => (0, w.1, w.1 + w.2)).all
-      (coveredP [] (exOf [] []) A B 10) = true)
+      (coveredP [] (exOf [] []) A B p) = true)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 fo))
     (hrcx : Sy.reg .rcx = some (.ptr 0 op)) (hr8 : Sy.reg .r8 = some (.ptr 0 of))
     (hrsi : (reg st1.data .rsi).toNat = pc) (hrdx : (reg st1.data .rdx).toNat = fp)
@@ -181,7 +181,8 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fs := fs0 } : GRecs).recs, q.1 + q.2 ≤ 2072)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
-      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl) :
+      gC [] [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
+    (hp10 : 10 ≤ p := by decide) (hBr : B.rs = A.rs.take p := by rfl) :
     Eventually (step1 Host.exe) (fun st2 => AtStop st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { r0 with fl := some (({} : FlushesRs).stateDerived pc fp fP fF), fs := fs0 } []) g' st2)
       st1 := by
@@ -217,7 +218,7 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
     (Qc := fun σ s => StateDerivedPost rt Sr σ s.fl.push.buf s.fl.pull.buf 0 0 fP fF
       (s.forms.getD fs0.length none) (s.forms.getD (fs0.length + 1) none))
-    (fun σ s => hsd σ _ _ _ _ _ _ _ _) hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl hBal hBb hbn hA
+    (fun σ s => hsd σ _ _ _ _ _ _ _ _) hSr hpre hA0 hB0 hAr hp10 hBr hAl hBal hBb hbn hA
     hm hpc hF (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
@@ -262,7 +263,7 @@ theorem g_stateDerived (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S) (h
     dsimp only at hrest
     obtain ⟨-, hswap, hbP, hbL, hfr, -, hno, hdf2⟩ := hrest
     refine ⟨σ', (bP'.block 24 ++ bL'.block 24 ++ stateDerivedFresh sP sL c) ++ (formBlocks t0 ++ formBlocks t1), _,
-      hpost, fun a h => ?_, fun a h hg => ?_, ⟨_, _, formBlocks t0 ++ formBlocks t1, hswap, .refl _, .refl _⟩,
+      ⟨⟨hpost.1.1, fun p hp => hpost.1.2 p fun h' => hp (h'.imp_right hgone)⟩, hpost.2⟩, fun a h => ?_, fun a h hg => ?_, ⟨_, _, formBlocks t0 ++ formBlocks t1, hswap, .refl _, .refl _⟩,
       fun b hb i hi => ?_, hdf2, fun _ hat2 => ?_⟩
     · rcases h with h | h
       · exact .inl ⟨(fo, 48), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
@@ -326,7 +327,7 @@ theorem gA4_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
     show (g 32).toNat = 1
     rw [show g 32 = 1 from hA.p.1.2.1.2 1 (by omega)]
     rfl
-  exact g_stateDerived (r0 := { named := true }) (fs0 := []) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl
+  exact g_stateDerived (r0 := { named := true }) (fs0 := []) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl
     (by decide) rfl rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide)
     (by decide) gA4_call (by decide) hr1 hr2 hr5 hr6 hrsi hrdx (by decide) (by decide)
 

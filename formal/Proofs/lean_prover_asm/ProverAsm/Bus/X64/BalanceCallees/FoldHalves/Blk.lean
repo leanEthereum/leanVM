@@ -78,7 +78,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {v : List E} 
 
 /-- **The pair and the slot at the edge to the loop's head.** -/
 theorem fresh_hd (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) {g' : Nat → BitVec 64} (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {g' : Nat → BitVec 64} (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48)
     (h5 : g' 5 = reg m0 .rdi) (h4 : g' 4 = reg m0 .rsi) (h18 : g' 18 = gotAddr "malloc") (h19 : g' 19 = tabAddr)
     {i : Nat} (hi : i < nOf v) {p : BitVec 64} {σ : RtState} (hnb : NewBlk σ0 m0 σ d p (24 * nOf v))
     (h40 : g' 40 = ptr + BitVec.ofNat 64 (48 * i)) (h41 : g' 41 = p + BitVec.ofNat 64 (24 * i)) :
@@ -106,7 +106,7 @@ theorem fresh_hd (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {
   · omega
   · -- the pair
     rw [h40]
-    refine ⟨fun t ht => hk _ (hpair t ht).1, by unfold NoWrap; rw [hpt]; omega,
+    refine ⟨fun t ht => hk.getRt (hpair t ht).2.1 (hpair t ht).1, by unfold NoWrap; rw [hpt]; omega,
       fun j2 b2 n2 hne hb2 hro => ?_, fun _ t ht => (hpair t ht).not_out hpre, fun h => by simp [hd] at h⟩
     rcases loop_region (c := hd) rfl hb2 with ⟨hj2, h2⟩ | ⟨rfl, -, -⟩ | ⟨rfl, rfl, rfl⟩
     · obtain ⟨hn2, hf | ⟨hj0, -⟩⟩ := hrs0 j2 b2 n2 hj2 h2
@@ -143,7 +143,7 @@ theorem fresh_hd (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {
 /-- A byte of a frame range is a frame byte. -/
 theorem inLim_frm (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 56)) = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) : Frm m0 a := by
   obtain ⟨q, hq, b, sz, hb, h1, h2⟩ := h
@@ -157,7 +157,7 @@ theorem inLim_frm (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) 
 /-- **The runtime across a leaf** that writes the frame only. -/
 theorem rtAt_frame (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {Sy : SState}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 56)) = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
@@ -169,7 +169,7 @@ theorem rtAt_frame (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 theorem blk_safe {σ : RtState} {d : MachineData} {p : BitVec 64} {N : Nat} (hrt : RtAt rt σ0 m0 σ d)
     (hl : (p, N) ∈ σ.live) (hnb : NewBlk σ0 m0 σ d p N) {j : Nat} (hj : j < N) :
     Safe σ (p + BitVec.ofNat 64 j) := by
-  refine ⟨(hnb.2.2 j hj).2, fun l hl' t ht he => hrt.2.1.2.2.1 _ hl l hl' t ht ?_⟩
+  refine ⟨(hnb.2.2 j hj).2, fun l hl' t ht he => hrt.got.2.1 _ hl l hl' t ht ?_⟩
   rw [← he, inRange_nat hnb.2.1, toNat_off hnb.2.1 hj]
   omega
 

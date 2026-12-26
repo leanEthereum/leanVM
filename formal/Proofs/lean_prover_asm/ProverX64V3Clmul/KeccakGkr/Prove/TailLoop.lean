@@ -153,8 +153,7 @@ theorem RunT.callKeep {d1 : MachineData} (h : RunT c lines bl sp pf pv σc d1)
       rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by omega)] at hx
       omega
     · exact hG hx
-    · exact not_isNone_of_isSome (he.stack_mapped hst)
-        (ProverX64V3Clmul.KeccakGkr.isNone_of_kept h.frame.1 hx)
+    · exact not_isNone_of_isSome (h.stackMapped he hst) hx
   · have hbl := h.blocks b hb
     rcases hx with hx | hx | hx | hx
     · exact live_not_own hla hbl.1 hin hx

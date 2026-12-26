@@ -72,9 +72,9 @@ theorem _root_.ProverAsm.Statement.Keccak.HashManySpec.toR (h : HashManySpec c.S
 /-- `hash_many_from_state_uninit`'s confined contract is its contract under `step0In` within sets holding
 `complete`'s accesses. -/
 theorem _root_.ProverAsm.Keccak.X64.HashManySpecIn.toR {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
-    (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, completeWr c q → Wr q) (h : HashManySpecIn c.S0) :
-    HashManyR c (step0In Host.exe rt Rd Wr) :=
-  fun m ⟨hm, h1, h2⟩ ↦ h.specR m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
+    (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, completeWr c q → Wr q) (hb : rt.budget ≤ c.S0)
+    (h : HashManySpecIn c.S0) : HashManyR c (step0In Host.exe rt Rd Wr) :=
+  fun m ⟨hm, h1, h2⟩ ↦ h.specR hb m ⟨hm, fun q hq ↦ hRd q (h1 q hq), fun q hq ↦ hWr q (h2 q hq)⟩
 
 end
 

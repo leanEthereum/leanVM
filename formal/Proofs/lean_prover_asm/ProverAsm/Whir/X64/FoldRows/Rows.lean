@@ -156,7 +156,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {rows : List 
 /-- **The output's slot as `B`'s region 5**, in the block, born. -/
 theorem fresh_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {B : Cut2}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {B : Cut2}
     {g' : Nat → BitVec 64} {d : MachineData} (hlen : B.rs.length = 6)
     (hborn : B.born = [5])
     (hsame : ∀ r2 < 5, (B.regions g')[r2]? = (c.envAt k g st.data).regions[r2]?)
@@ -213,7 +213,7 @@ theorem Bs.frame [Kraken.Labels] {g : Nat → BitVec 64} {d d' : MachineData} {c
 /-- The table's base is `16`-aligned at a cut with the regions every cut has. -/
 theorem tab_al (hpre : FoldRowsPre rt S σ0 rows w r m0) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {B : Cut2}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {B : Cut2}
     {g' : Nat → BitVec 64} {d : MachineData} (hB : Std0 B = true) (h19 : g' 19 = g 19) :
     ((alignFact 4 16).1.eval (B.envAt k g' d)).toNat < (alignFact 4 16).2 := by
   obtain ⟨-, -, -, ⟨-, -, h16, -⟩, -⟩ := pre_parts hpre
@@ -228,10 +228,10 @@ theorem tab_al (hpre : FoldRowsPre rt S σ0 rows w r m0) {c : Cut2}
 /-- **The outputs' loop head**: `lo` read; then the row `hi` when the chunk has it. -/
 theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
+      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) ∨
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨hdf, h24, hlt, h30, h31, h34, c, t, hcn, ht, hLw, h29, h26, h41, h40, h42, h43, h44, h45,
     h46, h47, hv⟩ := hA.p
   have hBs : Bs rt σ0 m0 rows w r g st.data c t :=
@@ -292,7 +292,7 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
       rw [hlt41] at h1
       simpa using h1
     have hhi := hi_lt hyes
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have e48 : gOf σIhh E0 48 = g 42 + BitVec.ofNat 64 (24 * t) := by
       show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (g 42) (g 40)) (BitVec.ofNat 64 16) = _
       rw [h40, slot_eval]
@@ -315,9 +315,9 @@ theorem ih_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
 /-- **The row `hi` read**: `s = lo + hi`. -/
 theorem ihh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ihh (PIhh rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, hyes, h48, e50, e51, e54⟩ := hA.p
   have hBs' := hBs
   obtain ⟨hdf, h24, hlt, h30, h31, h34, hcn, ht, hLw, h29, h26, h40, h42, h43, h44, h45, h46, hv⟩ := hBs'

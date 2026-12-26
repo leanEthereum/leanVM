@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 `o`: the table of `&str`s and each name's bytes. -/
 theorem ro_of_tab (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {l : Label} {tn : List (Label × List UInt8)}
     {rs : List String} (ht : StrTab σ0 S m0 l tn rs) {σ : RtState} {d1 : MachineData}
-    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) {o : Nat} (ho : 8 ≤ o)
+    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {o : Nat} (ho : 8 ≤ o)
     (ho' : o + 24 ≤ 2064) :
     ReadOnly σ Sr (strsRegions (Kraken.label! l).toBitVec rs (ptrsOf tn)) [(fr0 m0 + BitVec.ofNat 64 o, 24)] d1 := by
   obtain ⟨hT, hTo⟩ := namesRod_at hpre
@@ -113,7 +113,8 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (GFacts.leaf hpre hS hA hA0 hm hw (fun h => .inl h) hun hrec2)
     (fun s _ j hj b sz hb i hi => ?_) (o := o) ho' hok hcv hr1 hr2 hrec hrec2
     (fun _ _ _ => rfl) (fun _ => rfl) (fun σ s hrt _ _ _ hrsp hk0 hdf _ => ?_)
-    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', b, names, hpost, hcol, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2,
+      fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the result's buffer, the cut's one born region
     have hj6 : j = 6 := by simpa [hAb] using hj
@@ -128,7 +129,7 @@ theorem named_call (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
       exact ⟨(g 22, 624), List.mem_append_right _ (List.mem_append_left _
         (show (g 22, 624) ∈ r.rb g by simp only [GRecs.rb, hbf, ite_true, List.mem_singleton])), inRange_add hi⟩
   · -- `named`'s precondition
-    refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
+    refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, by rw [hrsi]; exact strs_of hpre ht hrod,
       by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]; show (BitVec.ofNat 64 rs.length).toNat = _
          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show rs.length < 2 ^ 64 by omega)],
       hrs, h24, fun i hi => ?_,

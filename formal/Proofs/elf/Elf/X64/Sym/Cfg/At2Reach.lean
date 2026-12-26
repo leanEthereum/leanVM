@@ -18,12 +18,13 @@ namespace NativeRustcX64.Sym.Cfg
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **A cut with the first of `A`'s regions, reached by a run**: `B` at the run's end, given its
 template there, its regions `A`'s first (same bases), its read-only regions `A`'s, the regions it
 keeps born where `A`'s are, the fixed ghosts kept, the bytes the run keeps mapped and the bytes it
 may change (`R`) in `B`'s dirty ranges, its heap part or outer memory. -/
-theorem At2.reach_drop (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf (k + B.i))
+theorem At2.reach_drop (hA : At2 k m0 fsz Out H A P g st rel) (hpc : st'.pc = Host.addrOf (k + B.i))
     {X : List (Nat × Nat)} (hrs : A.rs = B.rs ++ X) (hro : B.ro = A.ro)
     (hborn : ∀ r < B.rs.length, (r ∈ B.born ↔ r ∈ A.born))
     (hg : ∀ p ∈ B.rs, g' p.1 = g p.1) (hlow : ∀ j < 18, g' j = g j)
@@ -32,7 +33,7 @@ theorem At2.reach_drop (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.a
     (hcov : ∀ a, InLim (A.envAt k g st.data) A.dirty a ∨ H g a ∨ R a →
       InLim (B.envAt k g' st'.data) B.dirty a ∨ H' g' a ∨ Out a)
     (hm : Match (B.envAt k g' st'.data) B.S st'.data) (hP : P' g' st'.data) :
-    At2 k m0 fsz Out H' B P' g' st' := by
+    At2 k m0 fsz Out H' B P' g' st' rel := by
   have hR : ∀ r x, (B.regions g')[r]? = some x → (A.regions g)[r]? = some x ∧ r < B.rs.length := by
     intro r x h
     rw [Cut.regions_get] at h ⊢

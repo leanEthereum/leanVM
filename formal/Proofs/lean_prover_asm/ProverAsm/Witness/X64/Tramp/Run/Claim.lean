@@ -35,15 +35,15 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- What a task reaches: the task's end, the task kept, or a stop entry. -/
 def TaskEnd (k : Nat) (x : Ctx) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
-  (∃ g', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' ∧ g' 25 = g 25) ∨ AtStop st'
+  (∃ g', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) ∨ AtStop st'
 
 /-- **A block task**, from `block`'s first loop to the task's end. -/
 theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     (hls : LanesSpec x.S') (hlin : ProverAsm.Statement.Keccak.LinearSpec) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (TaskEnd k x g) st := by
   have hfrees : ∀ {g' : Nat → BitVec 64} {st' : MachineState},
-      At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' → g' 25 = g 25 →
+      At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) → g' 25 = g 25 →
       Eventually (step1 Host.exe) (TaskEnd k x g) st' := fun hA' h25 ↦
     (c26_step hp hx hfs hA').bind fun _ ⟨g2, hA2, e2⟩ ↦ (c32_step hp hx hfs hA2).mono
       fun _ ⟨g3, hA3, e3⟩ ↦ .inl ⟨g3, hA3, by rw [e3, e2, h25]⟩
@@ -63,7 +63,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
 theorem task_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
     (hfs : FreeSpec x.rt x.S') (hmc : MemcpySpec x.S') (hls : LanesSpec x.S')
     (hlin : ProverAsm.Statement.Keccak.LinearSpec) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (TaskEnd k x g) st := by
   refine (head_step hp hx hcs hA).bind fun st1 h1 ↦ ?_
   rcases h1 with hstop | ⟨g1, hA1, e1⟩ | ⟨g1, hA1, e1⟩
@@ -88,7 +88,7 @@ theorem claim_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
     (hfs : FreeSpec x.rt x.S') (hmc : MemcpySpec x.S') (hls : LanesSpec x.S')
     (hlin : ProverAsm.Statement.Keccak.LinearSpec) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
-      At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st → x.stop - (g 25).toNat ≤ n →
+      At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.σ0.own) → x.stop - (g 25).toNat ≤ n →
       Eventually (step1 Host.exe) (ClaimEnd x) st
   | n, g, st, hA, hn => by
     have ht := hA.p.2.1

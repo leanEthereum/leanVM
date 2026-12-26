@@ -67,9 +67,9 @@ theorem gC_other {env : Env} {d : MachineData} {j i : Nat} (h : i ≠ j) :
 
 /-- **The inputs' allocation**: from the head, the call of `calloc` reaches `c49`. -/
 theorem head_c49 (hp : Placed code k) (hx : Ok x) (hcal : CallocSpec x.rt x.S')
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨hb, ht, hrt, hext, hdf⟩ := hA.p
   have f20 := hb.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨rfl, trivial⟩ ?_
@@ -162,7 +162,7 @@ theorem slotByte {t : Nat} (ht : t < x.written) {j : Nat} (hj : j < 16) :
 its heap part in the extent. -/
 theorem Ok.wordsAt (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs.take 9 = rs9)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs.take 9 = rs9)
     (hd : c.dirty = [(0, 0, 48), (4, 0, 1416)]) (h20 : g 20 = x.fr - 8#64)
     (hH : ∀ a, H g a → InRange x.ext (8 * (25 * (12800 * x.written))) a) :
     ∀ q ∈ x.ws, WordAt st.data.dmem q.1 8 q.2 := by
@@ -220,19 +220,19 @@ theorem shl4 (a : BitVec 64) : a <<< 4 = BitVec.ofNat 64 (16 * a.toNat) := by
 /-- **To the gather**: from `c49`, a failed allocation reaches `handle_error`, else the walk
 reaches `c52`. -/
 theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c49 (P49 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st') ∨ AtStop st') st := by
+      (fun st' ↦ (∃ g', At2 k x.m0 48 x.Out (Hh x) c52 (P52 x) g' st' (rtRel x.σ0.own)) ∨ AtStop st') st := by
   obtain ⟨hb, ht, hext, hdf, halloc⟩ := hA.p
   have f20 := hb.1.1
   have hwr : (g 25).toNat ≤ x.written := by have := ht.2.1; have := hx.inside; omega
   have htw : (g 25).toNat < x.written := by have := ht.2.1; have := hx.inside; omega
   have hws := hx.wordsAt hA rfl rfl f20 fun a h ↦ hx.exts_in h
-  have hk0 := hA.kept
+  have hk0 := hA.kept.off
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w49 ⟨trivial, trivial, trivial⟩ ?_
   let env := c49.envAt k g st.data
   have frm : ∀ i < 1416, (st.data.dmem.get? (x.fr - 8#64 + BitVec.ofNat 64 i)).isSome := fun i hi ↦
-    hk0 _ (hx.stackMapped (hx.frameByte hi).2.1)
+    hk0 _ (hx.stackOff (hx.frameByte hi).2.1).1 (hx.stackMapped (hx.frameByte hi).2.1)
   refine ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- `handle_error`
     have hrsp : rspOf st1.data = x.fr := by
@@ -297,7 +297,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       refine ⟨fun j hj ↦ ?_, by rw [e39]; exact hx.slotNoWrap _ htw, fun r2 b2 n2 hne hb2 hro ↦ ?_,
         fun _ j hj ↦ ?_, fun h ↦ by cases h⟩
       · obtain ⟨q, hq, i, hi, e⟩ := slotB j hj
-        rw [e]; exact hk1 _ (hk0 _ (hx.wordByte hq hi).1)
+        rw [e]; exact hk1 _ (hk0 _ (hx.wordByte hq hi).2.2.1.1 (hx.wordByte hq hi).1)
       · have hro' : r2 ∉ c52.ro := hro.resolve_left (by decide)
         rcases regions_rs10 rfl hb2 with ⟨hr2, hb2'⟩ | ⟨rfl, -⟩
         · rcases regions_rs9 (c := c49) rfl hb2' with ⟨rfl, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨rfl, -⟩ |

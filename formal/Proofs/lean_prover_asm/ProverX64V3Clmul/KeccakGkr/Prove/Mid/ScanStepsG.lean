@@ -90,7 +90,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From the groups' loop to a push** (`c616` to `c605`, `c684` to `c673`), room in the groups'
 `Vec`: the push's group, `grpSize` of the slots left. -/
 theorem loop_push (he : Entry c) {t : Nat} (ht : t < 2) {A B : Cut2} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PGl c t) g st) (hE : OnEntry A)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PGl c t) g st (rtRel (RelC c))) (hE : OnEntry A)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {r : Reg64}
     (hW : writesWithin S lim0 = true) (hWm : writesWithin S limMu = true)
@@ -102,7 +102,7 @@ theorem loop_push (he : Entry c) {t : Nat} (ht : t < 2) {A B : Cut2} {g : Nat �
       (regOf S .rbp).eval (A.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
       (regOf S r).eval (A.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n))
     (hroom : g 102 ≠ g 100) :
-    At2 k c.m0 2008 (Out c) NoH B (PGp c t) (gOf (σgrp S r) (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B (PGp c t) (gOf (σgrp S r) (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   obtain ⟨hk, hp, j, gs, hgd, hj, h71⟩ := hA.p
   set n := (slotsM c t).length - j with hn
   have hlen := (hp t ht).le

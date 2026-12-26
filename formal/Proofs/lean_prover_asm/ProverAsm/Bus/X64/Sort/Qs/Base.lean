@@ -4,6 +4,7 @@ public import ProverAsm.Bus.X64.Sort.Tail
 public import ProverAsm.Contract.Sort.Unstable
 public import ProverAsm.Model.Sort.Quick
 public import ProverAsm.Commit.X64.Finish.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # The unstable quicksorts: what their cuts' facts share
@@ -60,7 +61,7 @@ def RtNow [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α)
     SameOutside m0.dmem d.dmem
       (fun p ↦ σ.own p ∨ scratch m0 S p ∨ InRange (reg m0 .rdi) (sz * xs.length) p ∨ (m0.dmem.get? p).isNone) ∧
     (∀ p, σc.own p → σ.own p ∨ (m0.dmem.get? p).isNone) ∧ GotSlots σc d.dmem ∧ σc.live = σ.live ∧
-    (∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σc.own p)
+    (∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σc.own p) ∧ SameThreads σ σc
 
 /-- The ancestor pivot `a` of the loop over `cur` after `pre`: none; the entry's, before the first partition; or the
 last of `pre`, the pivot the last partition placed. -/
@@ -140,7 +141,7 @@ def RegOk [Kraken.Labels] {α : Type} (sz F S : Nat) (σ : RtState) (xs : List �
 /-- A cut of the function. -/
 abbrev AtQ [Host] {α : Type} (sz F k S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 F (Out sz F S σ xs m0) (H sz xs m0) c P g st
+  At2 k m0 F (Out sz F S σ xs m0) (H sz xs m0) c P g st (rtRel σ.own)
 
 /-- Where the function's run ends: its return with `SortPost`, or a stop entry. -/
 abbrev DoneP [Host] {α : Type} (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Le : α → α → Prop)

@@ -79,6 +79,13 @@ theorem FreshK.keep {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineDat
     (hl : b ∈ σ'.live) (hk : Kept d.dmem d'.dmem) : FreshK σ0 σ' m0 b d' :=
   ⟨hl, h.2.1, fun i hi => hk _ (h.2.2.1 i hi), h.2.2.2.1, h.2.2.2.2⟩
 
+omit [Kraken.Labels] in
+/-- `FreshK.keep` across a call that may unmap bytes `R`, none of the block's. -/
+theorem FreshK.keep_off {R : BitVec 64 → Prop} {σ σ' : RtState} {b : BitVec 64 × Nat} {d d' : MachineData}
+    (h : FreshK σ0 σ m0 b d) (hl : b ∈ σ'.live) (hk : KeptOff R d.dmem d'.dmem)
+    (hR : ∀ i < b.2, ¬ R (b.1 + BitVec.ofNat 64 i)) : FreshK σ0 σ' m0 b d' :=
+  ⟨hl, h.2.1, fun i hi => hk _ (hR i hi) (h.2.2.1 i hi), h.2.2.2.1, h.2.2.2.2⟩
+
 /-- What a change of memory from `d` may write, as `same_on` takes it: frame bytes outside the slot `o` of `n`
 bytes, the runtime's memory at `σ`, the stack below the frame, what was not data memory. -/
 def Writes (S : Nat) (m0 : MachineData) (o n : Nat) (σ : RtState) (d : MachineData) (a : BitVec 64) : Prop :=
@@ -142,7 +149,7 @@ theorem writes_slot (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 /-- **A slot and its buffers keep their bytes**: the slot `o` of `n` bytes of the frame and blocks handed out
 along the fragment, live at `σ`, across a change of memory that writes only `Writes`. -/
 theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {σ : RtState}
-    {d d' : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : Kept m0.dmem d.dmem) {o n : Nat}
+    {d d' : MachineData} (hrt : RtK rt σ0 T pool wp cell sc m0 σ d) (hk0 : KeptOff σ0.own m0.dmem d.dmem) {o n : Nat}
     (hon : o + n ≤ 2888) {bufs : List (BitVec 64 × Nat)} (hb : ∀ r ∈ bufs, 0 < r.2 → FreshK σ0 σ m0 r d)
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 o n σ d a)
     {a : BitVec 64} (ha : InRange (frameAt m0 o) n a ∨ ∃ r ∈ bufs, InRange r.1 r.2 a) :
@@ -157,7 +164,7 @@ theorem same_on (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     · exact hF.not_own hstk hS (X := fun _ => False) (fun _ h => h.elim)
         (fun a h => (hrt.2.2.2.1 a h).elim .inl fun u => .inr (.inl u)) hf hw
     · exact hF.not_below hstk hf hw
-    · have := hk0 _ (hF.isSome hstk hS hf)
+    · have := hk0 _ (hF.byte hf).1 (hF.isSome hstk hS hf)
       rw [Option.isNone_iff_eq_none.mp hw] at this
       cases this
   · have hpos : 0 < r.2 := Nat.lt_of_le_of_lt (Nat.zero_le _) ha
@@ -203,20 +210,22 @@ theorem BuilderKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     {np up : BitVec 64} {ups : List (BitVec 64)}
     {σ σ' : RtState} {d d' : MachineData} (hb : BuilderKe σ0 lanes m0 np up ups σ d)
     (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderKe σ0 lanes m0 np up ups σ' d' := by
   obtain ⟨hB, hf, hpw⟩ := hb
   refine ⟨builderAt_agree hB (fun a ⟨r, hr, ha⟩ => same_on h hS hrt hk0 (by decide) hf hs hW ?_)
     (fun _ _ _ _ _ _ hv => by simp [builder0, Builder.new] at hv),
-    fun r hr hn => (hf r hr hn).keep (hl _ (hf r hr hn).1) hk, hpw⟩
+    fun r hr hn => (hf r hr hn).keep_off (hl _ (hf r hr hn).1) hk (hrt.2.1.1 r (hf r hr hn).1), hpw⟩
   rcases List.mem_cons.mp hr with rfl | hr
   · exact .inl ha
   · exact .inr ⟨r, hr, ha⟩
 
 theorem BuilderK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
     {σ σ' : RtState} {d d' : MachineData} (hb : BuilderK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1344 328 σ d a) :
     BuilderK σ0 lanes m0 σ' d' :=
   let ⟨np, up, ups, hb⟩ := hb
@@ -266,7 +275,7 @@ theorem nttAt_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg 
     {σ : RtState} {d d' : MachineData} {ev tb : BitVec 64} (hN : NttAt d.dmem (frameAt m0 1712) ev tb (codeLogOf m0))
     (hf : ∀ r ∈ [(ev, 8 * (nttEvals (codeLogOf m0)).length), (tb, tableBytes * codeLogOf m0)], 0 < r.2 →
       FreshK σ0 σ m0 r d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) :
     NttAt d'.dmem (frameAt m0 1712) ev tb (codeLogOf m0) := by
   have hF := h.2.2.1
@@ -285,15 +294,18 @@ blocks live. -/
 theorem NttKe.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {ev tb : BitVec 64} {σ σ' : RtState} {d d' : MachineData} (hn : NttKe σ0 m0 ev tb σ d)
     (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → Writes S m0 1712 48 σ d a) : NttKe σ0 m0 ev tb σ' d' :=
-  ⟨nttAt_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' => (hn.2 r hr hn').keep (hl _ (hn.2 r hr hn').1) hk⟩
+  ⟨nttAt_same h hS hn.1 hn.2 hrt hk0 hs hW, fun r hr hn' =>
+    (hn.2 r hr hn').keep_off (hl _ (hn.2 r hr hn').1) hk (hrt.2.1.1 r (hn.2 r hr hn').1)⟩
 
 /-- **The builder and the table survive a change of memory** that writes only `Writes` of their slots, the
 runtime keeping its blocks live. -/
 theorem BNK.same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {lanes : Nat}
     {σ σ' : RtState} {d d' : MachineData} (hbn : BNK σ0 lanes m0 σ d) (hrt : RtK rt σ0 T pool wp cell sc m0 σ d)
-    (hk0 : Kept m0.dmem d.dmem) (hk : Kept d.dmem d'.dmem) (hl : KeepsLive σ σ') {W : BitVec 64 → Prop}
+    (hk0 : KeptOff σ0.own m0.dmem d.dmem) (hk : KeptOff σ.own d.dmem d'.dmem) (hl : KeepsLive σ σ')
+      {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W) (hW1 : ∀ a, W a → Writes S m0 1344 328 σ d a)
     (hW2 : ∀ a, W a → Writes S m0 1712 48 σ d a) : BNK σ0 lanes m0 σ' d' := by
   obtain ⟨np, up, ups, ev, tb, hb, hn, hap⟩ := hbn

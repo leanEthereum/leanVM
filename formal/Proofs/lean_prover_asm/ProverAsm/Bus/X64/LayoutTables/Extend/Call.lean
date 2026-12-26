@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Step
 public import ProverAsm.Bus.X64.LayoutTables.Term.Call
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `spec_extend`: `clone_subtree`
@@ -44,7 +45,7 @@ theorem stays (hC : Ctx 96 S [] (σX σ0 b) m0) (hSr : S' + 96 ≤ S) {d1 d2 : M
     (hpost : RtPost rt S' σ σ' G d1 d2) (hG : ∀ a, G a → scratchRet m0 S a) {a : BitVec 64}
     (hno : ¬σ.own a) (hns : ¬scratchRet m0 S a) (hmap : (d1.dmem.get? a).isSome) :
     d2.dmem.get? a = d1.dmem.get? a :=
-  hpost.2.2.2.1 a fun hR => by
+  hpost.frame a fun hR => by
     rcases hR with h | h | h | h
     · exact hno h
     · exact hns (callee_out hC hSr hrsp h).2.2
@@ -55,7 +56,7 @@ theorem stays (hC : Ctx 96 S [] (σX σ0 b) m0) (hSr : S' + 96 ≤ S) {d1 d2 : M
 unmapped memory; the buffer and the earlier clones' bytes as before the call. -/
 theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : S' + 96 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
-    (hk0 : Kept m0.dmem d1.dmem) {σ σ' : RtState} {b' : Buf} {ts' : List (Option Node)}
+    (hk0 : KeptRel (rtRel (σX σ0 b).own) m0.dmem d1.dmem) {σ σ' : RtState} {b' : Buf} {ts' : List (Option Node)}
     (hrt : RtOk rt (σX σ0 b) m0 σ d1) (hv : VecHdrAt d1.dmem (reg m0 .rdi) b' l) (hroom : l + fs.length ≤ b'.cap)
     (hsz : 24 * b'.cap < 2 ^ 63) (hby : BytesAt d1.dmem b'.ptr (bytesOf m0.dmem b.ptr (24 * l)))
     (hsw : ∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧
@@ -69,7 +70,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
       ∀ a, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) a → d2.dmem.get? a = d1.dmem.get? a := by
   have hvm : ∀ i < 24, d2.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = d1.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
     fun i hi => stays hC hSr hrsp hpost hG (hno _ ⟨_, List.mem_singleton_self _, inRange_add hi⟩)
-      (vec_mine h hi).2.2.1 (hk0 _ (vec_mine h hi).1)
+      (vec_mine h hi).2.2.1 (hk0.getRt (vec_mine h hi).2.1 (vec_mine h hi).1)
   have hkeep : ∀ a, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) a → d2.dmem.get? a = d1.dmem.get? a :=
     fun a ha => by
       obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
@@ -82,8 +83,9 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     · exact Counted.Buf.block_pos (by decide) x hx
     · obtain ⟨t, -, ht⟩ := List.mem_flatMap.mp hx
       exact Counted.formBlocks_pos x ht
-  refine ⟨⟨σ', ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a ho =>
-      (hown a ho).elim (hrt.2 a) fun hu => .inr (unm_of_kept hk0 hu)⟩,
+  refine ⟨⟨σ', ⟨hpost.rtAt, fun a ho =>
+      (hown a ho).elim (hrt.2 a) fun hu => unm_or hk0 hu,
+        hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
     hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩
   · -- the old elements' bytes, in the buffer
@@ -98,8 +100,8 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   · rw [e, ← List.append_assoc]
     intro x hx
     rcases List.mem_append.mp hx with hx | hx
-    · exact (hnb x hx).step hpost.1.2 hown
-    · exact newBlk_of_handed hk0 hrt.2 (hnew' x hx)
+    · exact (hnb x hx).step_rt hpost.keep hown fun i hi => ((hnb x hx).2.2 i hi).2
+    · exact newBlk_of_handed_rt hk0 hrt.2 (hnew' x hx)
   · rw [e, ← List.append_assoc]
     refine List.pairwise_append.mpr ⟨hpw, (hbs.pairwise_iff fun h => Or.symm h).mp hnew.2.1, fun x hx y hy => ?_⟩
     refine Or.symm (apart_of_sep (Q := fun a => σ.own a ∨ (d1.dmem.get? a).isNone) (Counted.Node.blocks_pos n' y hy)
@@ -120,7 +122,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     have hnwV' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnwV
     rw [inRange_iff hnwV'] at hin
     obtain ⟨j, hj, rfl⟩ := addr_of_range hin.1 hin.2
-    have := hk0 _ (vec_mine h hj).1
+    have := hk0.getRt (vec_mine h hj).2.1 (vec_mine h hj).1
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
 
@@ -128,7 +130,8 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
 result the frame's 24 bytes at offset 24. -/
 theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : S' + 96 ≤ S) {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
-    (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false) {σ : RtState} (hrt : RtOk rt (σX σ0 b) m0 σ d1)
+    (hk0 : KeptRel (rtRel (σX σ0 b).own) m0.dmem d1.dmem) (hdf : d1.df = false) {σ : RtState}
+    (hrt : RtOk rt (σX σ0 b) m0 σ d1)
     {new : List (BitVec 64 × Nat)} (hsw : ∃ rest, σ0.live.Perm (b.block 24 ++ rest) ∧ σ.live.Perm (new ++ rest))
     (hrdi : reg d1 .rdi = fr m0 24)
     {i : Nat} (hi' : i < ts.length) {n : Node} {hh : Nat} (hts : ts[i] = some n) (hrsi : reg d1 .rsi = n.addr)
@@ -151,13 +154,14 @@ theorem clone_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     · exact (Counted.not_mem_both (pre_blks_pw h) hold (htree x hx) (Counted.Node.blocks_pos n x hx)).elim
     · exact h1.mem_iff.mpr (List.mem_append_right _ hr)
   have h24 : (fr m0 24).toNat = (rspOf m0).toNat - 96 + 24 := frame_toNat hC (by omega)
-  refine ⟨callee_rtPre hC hSr hrsp hk0 hrt, hdf, ?_, hrsi, hrdx, hnode, hcnt, fun j hj => ?_, hlive,
+  refine ⟨callee_rtPre_rt hC hSr hrsp hk0 hrt, hdf, ?_, hrsi, hrdx, hnode, hcnt, fun j hj => ?_, hlive,
     ⟨fun r hr => ?_, ?_⟩⟩
   · rw [hrsp, hlo]
     have := h.2.2.1
     omega
   · rw [hrdi, hfr j hj]
-    exact hk0 _ (frame_ok hC (frame_in hC (j := 24 + j) (by omega)).1 (frame_in hC (j := 24 + j) (by omega)).2).1
+    exact hk0.getRt (frame_ok hC (frame_in hC (j := 24 + j) (by omega)).1 (frame_in hC (j := 24 + j) (by omega)).2).2.1
+      (frame_ok hC (frame_in hC (j := 24 + j) (by omega)).1 (frame_in hC (j := 24 + j) (by omega)).2).1
   · rcases List.mem_cons.mp hr with rfl | hr
     · rw [hrdi]
       refine ⟨frame_offStack hC hSr hrsp (o := 24) (by omega) (by omega) (by omega), fun j hj ho => ?_,
@@ -185,7 +189,7 @@ RDX the height), back at `cl` with the copy among the heap's trees and its words
 theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st (rtRel (σX σ0 b).own))
     {Sy : SState} (hm : Match (head.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (head.envAt k g st.data) k st1 (.call Clone.cloneSubtreeLabel 51))
     (hok : callOk2 [] [] resW head cl 4 Sy [(0, 0, 8)] [(0, 24, 48)] [] = true)
@@ -194,12 +198,12 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (hsi : Sy.reg .rsi = some (.load 2 0 8)) (hdx : Sy.reg .rdx = some (.load 2 8 8))
     (hne : ∀ hi : i < fs.length, fs[i].terms ≠ []) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st2) ∨
+      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st2 (rtRel (σX σ0 b).own)) ∨
         AtStop st2) st1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS96 : Clone.cloneStack Sr H + 96 ≤ S := by unfold specExtendStack at hS; unfold Clone.cloneStack; omega
   have hlo := rsp_sub (x := rspOf m0) (n := 96) (by omega)
-  obtain ⟨hdf, hi, h31, h33, h34, b', ts', h32, hH, hsl⟩ := hA.p
+  obtain ⟨hdf, hi, h31, h33, h34, b', ts', h32, hH, hsl, hth⟩ := hA.p
   have hsl0 := h.2.2.2.2.2.2.1
   have hi' : i < ts.length := by rw [hsl0.1]; exact hi
   have e30 : g 30 = off (reg m0 .rsi) (24 * i) := by rw [(loop_bases hA).1, (base0 hA).2.2.1, h31]
@@ -209,7 +213,7 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
   have hw := callOk2_within hok
   have hl : LimOk head [(0, 0, 8)] = true := rfl
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel (σX σ0 b).own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 96 :=
     (hm.regs .rsp _ hsp).trans ((hstd.ptr 0).trans (BitVec.add_zero _))
   have hrdi : reg st1.data .rdi = fr m0 24 := (hm.regs .rdi _ hdi).trans (hstd.ptr 24)
@@ -255,6 +259,11 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     rw [e30, off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at h8w
     rw [usizeAt_eq h8w hs8.1]
     exact hs8.2
+  have hsrc : UsizeAt m0.dmem (off (reg m0 .rsi) (24 * i + 8)) hh := by
+    have := h8w
+    rw [e30, off, off, BitVec.add_assoc, ← BitVec.ofNat_add] at this
+    rw [off]
+    exact this
   have hcnt : Clone.count n < 2 ^ 64 := by
     unfold Clone.count
     rw [hent]
@@ -277,26 +286,17 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (fun a ha => (hfrG a ha).1) hown hnew hbs
   have hbuf : ∀ j < 24 * b'.cap, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) (b'.ptr + BitVec.ofNat 64 j) :=
     fun j hj => ⟨_, List.mem_append_left _ (buf_block_mem (b := b') (by omega)), inRange_add hj⟩
-  refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r bb sz hr j hj hR => ?_, hpost.1.2, hpost.1.1⟩,
+  refine ⟨CallEff.of_rt_in hpost hk0 hrt.2 (fun a ha => .inl (.inl ha))
+      (fun a ha => .inl (callee_out hC hS96 hrsp ha).1) (fun a ha => (hfrG a ha).2)
+      (fun r bb sz hr j hj => hk1 _ (hA.wf.mapped r bb sz hr j hj)) (fun r bb sz hr j hj hR => ?_),
     nofun, fresh2_none (by decide), loop_aliases (loop_bases hA).1 (loop_bases hA).2, (fun q hq => by cases hq),
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] resW) (gC_gok _ _ _ _ _) hcov ha))
       (fun ha => .inr (.inl ha))),
-    hdf2, hi, h31, h33, h34, b', ts', some n', h32, hH2, ⟨hsl1.1, fun j hj hj' => ?_⟩, ?_⟩
-  · -- the callee's footprint
-    rcases ha with ha | ha | ha | ha
-    · exact .inr (.inl (.inl ha))
-    · exact .inr (.inl (.inr (.inl ha)))
-    · exact .inl (hfrG a ha).2
-    · exact .inr (.inl (.inr (.inr ha)))
-  · rcases ha with ha | ha | ha
-    · exact (hrt.2 a ha).imp_left .inl
-    · exact .inl (callee_out hC hS96 hrsp ha).1
-    · exact .inr (unm_of_kept hk0 ha)
+    hdf2, hi, h31, h33, h34, b', ts', some n', h32, hH2, ⟨hsl1.1, fun j hj hj' => ?_⟩, ?_, ?_⟩
   · -- the cut's regions: the frame, the `Vec`, the source form and the slot
-    have hmap : (st1.data.dmem.get? (bb + BitVec.ofNat 64 j)).isSome := hk1 _ (hA.wf.mapped r bb sz hr j hj)
     have hr' : (head.regions g)[r]? = some (bb, sz) := hr
     by_cases h3 : r < 3
-    · rcases hR with ho | hsc | hu
+    · rcases hR with ho | hsc
       · exact reg0_not_own hC hstd hrt h3 hr hj ho
       · exact scratch_miss hC hS96 hstd hrsp (fun r' h3' bb' n' hb' j' hj' hs => by
           have hb'' : (head.regions g)[r']? = some (bb', n') := hb'
@@ -306,20 +306,18 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
             rw [e35, addr_add] at hs
             exact newBlk_not_stack hC (hnb _ (List.mem_append_left _ (buf_block_mem (b := b') (by omega))))
               (i := 24 * (l + (fs.take i).length) + j') (by rw [hti]; omega) hs) hr hj hsc
-      · rw [Option.isNone_iff_eq_none.mp hu] at hmap; cases hmap
     · have hr3 : r = 3 := by
         have := regions_lt (B := head.toCut) (g' := g) hr'
         simp [head, loopCut, loopRs] at this
         omega
       subst hr3
       cases hr'
-      rw [e35, addr_add] at hR hmap
+      rw [e35, addr_add] at hR
       have hx := hnb _ (List.mem_append_left _ (buf_block_mem (b := b') (by omega)))
       have hjo : 24 * (l + (fs.take i).length) + j < 24 * b'.cap := by rw [hti]; omega
-      rcases hR with ho | hsc | hu
+      rcases hR with ho | hsc
       · exact (hx.2.2 _ hjo).2 ho
       · exact newBlk_not_stack hC hx hjo (callee_out hC hS96 hrsp hsc).2.2
-      · rw [Option.isNone_iff_eq_none.mp hu] at hmap; cases hmap
   · -- the earlier clones, as before the call
     have hj2 : j < i := by rw [← hti]; exact hj
     refine (hsl1.2 j hj hj').move (fun t ht => ?_) fun p hp => ?_
@@ -334,6 +332,10 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     refine slice_one ⟨hh, hu0, hu8, ?_, hnode2, hent2.trans hent⟩
     unfold Clone.count at hu16
     rwa [hent] at hu16
+  · -- the copy's height, the source's
+    refine hth.snoc_some fun d hh' par hn => ?_
+    rw [hsl.1, hti, NodeAt.height_eq n' hn hnode2]
+    exact hsrc
 
 end
 

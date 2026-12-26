@@ -51,10 +51,10 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 word `0`. -/
 theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hsf, h16⟩ := hA.p
@@ -159,9 +159,9 @@ theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
 /-- **`j1` to `j2`**: the second half's first four words sorted into the scratch's word `n / 2`. -/
 theorem j1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hsf, h8, h16, hp0⟩ := hA.p
   obtain ⟨e22, e3, -, ehalf⟩ := sf_evals (B := j1) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)

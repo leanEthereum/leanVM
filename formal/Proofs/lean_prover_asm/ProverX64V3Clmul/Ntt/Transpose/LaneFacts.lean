@@ -139,7 +139,7 @@ theorem lineWord {d : DataMem} {l : BitVec 64 × Nat} {f len : Nat} (hF : Scratc
 
 /-- A word of the message: data memory, not wrapping, none of the runtime's memory at the entry, not
 outer memory. -/
-theorem msgWord (hx : Ok x) {d : DataMem} (hkd : Kept x.m0.dmem d) {m : Nat} (hm : m < x.c.msgLen) :
+theorem msgWord (hx : Ok x) {d : DataMem} (hkd : KeptRel (rtRel x.Rel) x.m0.dmem d) {m : Nat} (hm : m < x.c.msgLen) :
     Mapped d (x.c.msg + BitVec.ofNat 64 (8 * m)) 8 ∧ NoWrap (x.c.msg + BitVec.ofNat 64 (8 * m)) 8 ∧
       ∀ k < 8, ¬ RtMem x.σ0 x.T x.lines x.m0.dmem (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) ∧
         ¬ x.Out (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) ∧
@@ -152,7 +152,9 @@ theorem msgWord (hx : Ok x) {d : DataMem} (hkd : Kept x.m0.dmem d) {m : Nat} (hm
   have hin : ∀ k < 8, InRange x.c.msg (8 * x.c.msgLen) (x.c.msg + BitVec.ofNat 64 (8 * m) + BitVec.ofNat 64 k) :=
     fun k hk ↦ by rw [ProverAsm.Runtime.add_ofNat_add]; exact inRange_self (by omega)
   refine ⟨fun k hk ↦ ?_, ?_, fun k hk ↦ ?_⟩
-  · rw [ProverAsm.Runtime.add_ofNat_add]; exact hkd _ (hmap _ (by omega))
+  · have hc := hx.regions _ hmem _ (hin k hk)
+    refine hkd.getRt (not_rel hc.2.1 (hc.2.2.2 0 hx.tlsT)) ?_
+    rw [ProverAsm.Runtime.add_ofNat_add]; exact hmap _ (by omega)
   · unfold NoWrap; dsimp only at hnw; rw [toNat_add_ofNat _ _ (by omega)]; omega
   · have hc := hx.regions _ hmem _ (hin k hk)
     have hmp := mapped_of_inRange hmap (hin k hk)
@@ -178,7 +180,7 @@ message. -/
 theorem fresh_lane (hx : Ok x) {B : Cut2} (hc : B.rs.take 14 = rsV) {g : Nat → BitVec 64}
     (hHG : HG x g) (hVG : VG x g) (e17 : g 17 = x.fb) (e5 : g 5 = x.a)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {d : MachineData}
-    (hk : Kept x.m0.dmem d.dmem) {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x d l len f) {p : Nat}
+    (hk : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem) {l : BitVec 64 × Nat} {len f : Nat} (hIn : RtIn x d l len f) {p : Nat}
     (hp : 14 ≤ p) (hroV : ∀ r ∈ roV, r ∈ B.ro) (hreg : ∀ r, 14 ≤ r → ∀ b n, (B.regions g)[r]? = some (b, n) → LaneRegion x B l r b n)
     (hdist : ∀ r r2 b b2, r ≠ r2 → 14 ≤ r → 14 ≤ r2 → (B.regions g)[r]? = some (b, 8) →
       (B.regions g)[r2]? = some (b2, 8) → r ∈ B.born → r2 ∈ B.born → b ≠ b2) :

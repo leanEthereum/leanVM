@@ -210,12 +210,12 @@ theorem w2_toNat (h : 2 * w < 2 ^ 64) {x : BitVec 64} (hx : x.toNat = w) : (x + 
 theorem entry_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) :
     Eventually (step1 Host.exe)
       (fun st => AtStop st ∨
-        (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st) ∨
-        (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st))
+        (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) ∨
+        (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st (rtRel σ0.own)))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hrt0, -, hdf, -, -, -, hlen, hw, -, hw2, -⟩ := pre_parts hpre
-  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrt : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have h2 : g0 m0 2 = reg m0 .rcx := by
     rw [g0, entryG_low (by decide)]; exact fixedG_reg m0 176 .rcx
   have h3 : g0 m0 3 = reg m0 .rdx := by

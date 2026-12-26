@@ -76,7 +76,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
 /-- **`constant(v)` built inline**, after a leaf from `c`: the 24 bytes at offset `o` of region `rf`
 (`formWr rf o rl`) point to the leaf (region `rl`, `constW rl l`), whose one key is empty and whose value is `v`, its
 limbs `l`. -/
-theorem inline_constE (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+theorem inline_constE {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {bf bl : BitVec 64} {rf o rl nf : Nat}
     (hbf : (c.envAt k g st.data).regions[rf]? = some (bf, nf)) (ho : o + 24 ≤ nf)
     (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544)) (v : E) (l : Nat × Nat × Nat)
@@ -140,7 +140,7 @@ theorem inline_constE (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Mac
     (by simp [constNode, Term.leaf_entries, constant, FormRs.term])
 
 /-- **`constant(E::ZERO)` built inline**: `inline_constE` at `0`. -/
-theorem inline_const (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+theorem inline_const {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {bf bl : BitVec 64} {rf o rl nf : Nat}
     (hbf : (c.envAt k g st.data).regions[rf]? = some (bf, nf)) (ho : o + 24 ≤ nf)
     (hbl : (c.envAt k g st.data).regions[rl]? = some (bl, 544))
@@ -177,7 +177,7 @@ theorem GFacts.regroup {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × N
 the GOT slots and none of them the runtime's; the blocks `bl` live; the ranges, the callee's stack and the blocks
 pairwise apart. -/
 theorem frameArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) {ws : List (Nat × Nat)}
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {ws : List (Nat × Nat)}
     (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1) {bl : List (BitVec 64 × Nat)}
     (hbl : ∀ x ∈ bl, x ∈ σ.live ∧ NewBlk σ0 m0 σ d1 x.1 x.2) (hpos : ∀ x ∈ bl, 0 < x.2)
@@ -200,7 +200,7 @@ theorem frameArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt
     dsimp only
     refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
     rw [addr_add]
-    exact hk0 _ (frame_mine hpre hS (by omega)).1
+    exact (frame_mine hpre hS (by omega)).getRt hk0
   · obtain ⟨o, h8, ho, he⟩ := harea r hr
     rw [he] at hp
     dsimp only at hp
@@ -215,7 +215,7 @@ theorem rodataF_pos : ∀ t ∈ stateDerivedRodata ++ flushesRodata, 0 < t.2.len
 `fo`: its entry, the `Flushes` itself, its arguments (the frame's ranges `ws`, the blocks `bl` the forms it takes own)
 and the constants it reads, apart from those ranges and the `Flushes`' buffers. -/
 theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {ws : List (Nat × Nat)}
     (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -280,7 +280,7 @@ theorem flushesArgs_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (h
     · exact .inr (List.mem_append_right _ ht)
   obtain ⟨h16, hret⟩ := ret_callee hpre hS hrt hrsp
   obtain ⟨hA1, hA2, hA3, hA4⟩ := frameArgs_of hpre hSr hrt hrsp hk0 hw hwp hbl hpos' hbp
-  refine ⟨⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩,
+  refine ⟨⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩,
     ⟨hfl.1.1, hfl.2.1, hcap.1, hcap.2, fun x hx => hA3 x (List.mem_append_left _ hx)⟩,
     ⟨hA1, hA2, fun x hx => hA3 x (List.mem_append_right _ hx), hA4⟩,
     fun c hc' => ?_, fun ts hts => ⟨fun t ht => (hsub ts hts t ht).elim (hT1' t) (hT2' t), fun b hb t ht => ?_,

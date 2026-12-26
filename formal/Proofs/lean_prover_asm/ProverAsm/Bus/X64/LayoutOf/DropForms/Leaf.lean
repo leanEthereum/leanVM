@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Hand
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fs : List
 
 /-- **At the first leaf**: its first entry, or the climb to it. -/
 theorem rt_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) DropForms.rt (PRt rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) DropForms.rt (PRt rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 17 g st := by
   obtain ⟨i, n, h, hT, ⟨hk, h23⟩, hfe⟩ := hA.p
   have hc : Std0 DropForms.rt = true := by decide
@@ -115,7 +115,7 @@ theorem key_facts {A : Cut2} {i : Nat} {n : Node} {h kk : Nat} {L : List (BitVec
 
 /-- **The entry `kk`'s key in a leaf.** -/
 theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kl (PKey rt σ0 m0 fs ns true) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kl (PKey rt σ0 m0 fs ns true) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 4 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hkv1, hkv2, -, -, h30, ⟨sz, hsz, hlive⟩, hfe⟩ := hA.p
   simp only [↓reduceIte] at hkv1 h30 hlive hfe
@@ -193,7 +193,7 @@ theorem kl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
 
 /-- **The entry `kk`'s key in an internal node** (25), the front at the next leaf's first edge (19). -/
 theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kn (PKey rt σ0 m0 fs ns false) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kn (PKey rt σ0 m0 fs ns false) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 5 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hkv1, hkv2, -, -, h30, ⟨sz, hsz, hlive⟩, hfe⟩ := hA.p
   simp only [Bool.false_eq_true, ↓reduceIte] at hkv1 h30 hlive hfe
@@ -274,7 +274,7 @@ theorem kn_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
 /-- **The `free` of the entry `kk`'s key's buffer**, then on (`ka`). -/
 theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kf (PKf rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) kf (PKf rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 6 g st := by
   obtain ⟨i, n, h, kk, hT, hl, hj, hcap, h32, hfe⟩ := hA.p
   have hlive : (g 19, 544) ∈ restBlocks n (kk + 1) := by have := leaf_live hT; rwa [hfe] at this
@@ -285,7 +285,7 @@ theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
     hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 32) (by heavy_decide)
     (x := (((keyBufs n)[kk]).ptr, 8 * ((keyBufs n)[kk]).cap)) h32 hLx hM
     (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
-    (fun _ _ => fresh2_none (by decide))
+    (fun _ _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, hcont g d2 rfl hM2, hl, hfe⟩)
     fun st2 hA2 => .inr ⟨7, g, at_node rt σ0 m0 fs ns node_ka (fact_ka rt σ0 m0 fs ns) hA2, ?_⟩
   · have hr2' : r = 2 := by
@@ -304,7 +304,7 @@ theorem kf_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
 /-- **After the `free` of the entry `kk`'s key**: the climb that frees the path, the climb to the
 next entry, or the next entry in the leaf. -/
 theorem ka_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ka (PKa rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ka (PKa rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 7 g st := by
   obtain ⟨i, n, h, kk, hT, ⟨hk, h23⟩, hfe⟩ := hA.p
   have hc : Std0 ka = true := by decide

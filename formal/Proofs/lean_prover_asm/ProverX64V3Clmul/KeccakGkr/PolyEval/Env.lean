@@ -96,7 +96,8 @@ theorem PolyEvalPre.got_apart (P : PolyEvalPre rt S σ s m0) {l : Label} (hl : l
   ⟨(P.got.1 l hl).2.1, (P.got.1 l hl).2.2.1⟩
 
 /-- The regions: each does not wrap and is mapped where the stack and the GOT slots are. -/
-theorem regs_ok (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) :
+theorem regs_ok (P : PolyEvalPre rt S σ s m0) 
+    (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem) :
     ∀ e ∈ regsOf m0, NoWrap e.1 e.2 ∧ Mapped d.dmem e.1 e.2 := by
   have hT := P.T
   have htop := P.top
@@ -108,17 +109,19 @@ theorem regs_ok (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) :
   intro e he
   simp only [regsOf, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl | rfl
-  · refine ⟨by unfold NoWrap stackBytes; dsimp only; omega, fun i hi ↦ hk _ ?_⟩
-    have := P.rt.1.2.2 (i + (Tb S - 6592)) (by
-      unfold stackBytes at hi; unfold Tb frameBytes powersFrame; omega)
-    rwa [show rspOf m0 - BitVec.ofNat 64 (Tb S) + BitVec.ofNat 64 (i + (Tb S - 6592)) =
-      stkBase m0 + BitVec.ofNat 64 i by
+  · refine ⟨by unfold NoWrap stackBytes; dsimp only; omega, fun i hi ↦ ?_⟩
+    have hi' : i + (Tb S - 6592) < Tb S + 8 := by
+      unfold stackBytes at hi; unfold Tb frameBytes powersFrame; omega
+    rw [show stkBase m0 + BitVec.ofNat 64 i =
+      rspOf m0 - BitVec.ofNat 64 (Tb S) + BitVec.ofNat 64 (i + (Tb S - 6592)) by
         apply BitVec.eq_of_toNat_eq
-        rw [toNat_add_of_lt (by rw [hstk]; unfold Tb frameBytes powersFrame; unfold stackBytes at hi; omega),
-          toNat_add_of_lt (by rw [hsb]; unfold stackBytes at hi; omega), hstk, hsb]
+        rw [toNat_add_of_lt (by rw [hsb]; unfold stackBytes at hi; omega),
+          toNat_add_of_lt (by rw [hstk]; unfold Tb frameBytes powersFrame; unfold stackBytes at hi; omega), hstk, hsb]
         unfold Tb frameBytes powersFrame
-        omega] at this
-  all_goals exact ⟨(ga _ (by decide)).1, fun i hi ↦ hk _ (GotAt.mapped P.got (by decide) i hi)⟩
+        omega]
+    exact hk _ (fun h ↦ h.elim (P.rt.2.2.2.1 _ (inRange_lt hi')) id) (P.rt.1.2.2 _ hi')
+  all_goals exact ⟨(ga _ (by decide)).1, fun i hi ↦ hk _ (fun h ↦ h.elim
+    ((P.rt.2.2.2.2.1.1 _ (by decide)).2.2 i hi) id) (GotAt.mapped P.got (by decide) i hi)⟩
 
 /-- The regions are pairwise apart. -/
 theorem regs_pairwise (P : PolyEvalPre rt S σ s m0) :
@@ -145,7 +148,8 @@ theorem regs_pairwise (P : PolyEvalPre rt S σ s m0) :
     gp.2.2.1, fun _ h ↦ h.elim⟩
 
 /-- **The environment is well formed** where the stack and the GOT slots are still mapped. -/
-theorem fEnv_wf (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) {ret : BitVec 64} :
+theorem fEnv_wf (P : PolyEvalPre rt S σ s m0) 
+    (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem) {ret : BitVec 64} :
     (fEnv m0 d ret).WF :=
   wf_of_pairwise (regs_ok P hk) (regs_pairwise P)
 
@@ -213,7 +217,8 @@ theorem apart_stack_nat {R A T : Nat} (hT : T ≤ R) (h6 : 6592 ≤ T)
   · exact .inr (by omega)
 
 /-- **The environment with `out`** is well formed where the stack and the GOT slots are mapped. -/
-theorem oEnv_wf (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) : (oEnv m0 d).WF := by
+theorem oEnv_wf (P : PolyEvalPre rt S σ s m0) 
+    (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem) : (oEnv m0 d).WF := by
   have hT := P.T
   have hsb := stkBase_toNat P
   have hstk : (rspOf m0 - BitVec.ofNat 64 (Tb S)).toNat = (rspOf m0).toNat - Tb S :=
@@ -237,7 +242,7 @@ theorem oEnv_wf (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) : (oEn
     · exact regs_ok P hk e h
     · rw [List.mem_singleton] at h
       subst h
-      exact ⟨P.out.2.1, fun i hi ↦ hk _ (P.out.1 i hi)⟩
+      exact ⟨P.out.2.1, fun i hi ↦ hk _ (fun h ↦ h.elim (P.out.2.2.2 i hi) id) (P.out.1 i hi)⟩
   · rw [List.mem_singleton] at hb
     subst hb
     simp only [regsOf, List.mem_cons, List.not_mem_nil, or_false] at ha

@@ -212,7 +212,7 @@ theorem slot_spec (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L r
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk10 : b10.IsInfixAt Host.prog (k + b10Offset) := b10_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk11 : b11.IsInfixAt Host.prog (k + b11Offset) := b11_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hwf := V'.wf_h hL hil (B.toTail.kept P) 0
+  have hwf := V'.wf_h hL hil (B.toTail.kept P) B.pfx 0
   have hcap0 : (hEnv L m0 p i st.data 0).load 1 0 8 = (xs i).v0.cap :=
     B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl
   -- `b4`: an empty slot, on to the next.
@@ -246,7 +246,7 @@ theorem slot_spec (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L r
       (fun h ↦ by rw [h.2, Nat.add_assoc, b6_next])
     -- `b7`, `b8`: the second vector.
     refine Eventually.bind (vec_phase V' P hL hdk hfree hk7 (q7_exit ▸ q7.run)
-      (V'.wf_h hL hil (B2.toTail.kept P) 0) (B2.match_h 0) rfl q7_mem q7_loop
+      (V'.wf_h hL hil (B2.toTail.kept P) B2.pfx 0) (B2.match_h 0) rfl q7_mem q7_loop
       (cap_test (B2.load_slot V' P hL (o := 24) (by decide) hc1 rfl rfl)) (by rw [Nat.add_assoc, b7_next])
       hk8 (q8_exit ▸ q8.run) q8_mem q8_regs.1 q8_keeps q8_regs.2 (by decide) hb1 B2 hpc2
       (b := ((xs i).v1.buf, (xs i).v1.n)) (r := vb (xs i).v2)
@@ -256,7 +256,7 @@ theorem slot_spec (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L r
       (fun h ↦ by rw [h.2, Nat.add_assoc, b8_next])
     -- `b9`, `b10`: the third vector, then `b11` back to the move on.
     refine Eventually.bind (vec_phase V' P hL hdk hfree hk9 (q9_exit ▸ q9.run)
-      (V'.wf_h hL hil (B3.toTail.kept P) 0) (B3.match_h 0) rfl q9_mem q9_loop
+      (V'.wf_h hL hil (B3.toTail.kept P) B3.pfx 0) (B3.match_h 0) rfl q9_mem q9_loop
       (cap_test (B3.load_slot V' P hL (o := 48) (by decide) hc2 rfl rfl)) (by rw [Nat.add_assoc, b9_next])
       hk10 (q10_exit ▸ q10.run) q10_mem q10_regs.1 q10_keeps q10_regs.2 (by decide) hb2 B3 hpc3
       (b := ((xs i).v2.buf, (xs i).v2.n)) (r := [])
@@ -267,7 +267,7 @@ theorem slot_spec (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L r
     · refine .done _ ⟨?_, B4'⟩
       rw [h, hp.label label_9_at, label_9_eq]
     · rw [Nat.add_assoc, b10_next] at h
-      refine B4'.jump hdk hk11 (q11_exit ▸ q11.run) (V'.wf_h hL hil (B4'.toTail.kept P) 0) (B4'.match_h 0) rfl
+      refine B4'.jump hdk hk11 (q11_exit ▸ q11.run) (V'.wf_h hL hil (B4'.toTail.kept P) B4'.pfx 0) (B4'.match_h 0) rfl
         q11_mem q11_loop h fun st5 B5 hpc5 ↦ .done _ ⟨?_, B5⟩
       rw [hpc5, hp.label label_9_at, label_9_eq]
 

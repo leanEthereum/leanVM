@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Contract
+public import ProverAsm.Bus.X64.LayoutTables.Kit
 
 /-!
 # `clone_subtree`'s model: the trees in memory
@@ -64,15 +65,6 @@ theorem not_inRange_off {a : BitVec 64} {o n x : Nat} (hx : x < 2 ^ 64) (hon : o
   unfold InRange
   have := a.isLt
   rw [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-  omega
-
-/-- A byte in two ranges that do not wrap: they are not apart. -/
-theorem not_apart_of {a b p : BitVec 64} {n m : Nat} (ha : InRange a n p) (hb : InRange b m p)
-    (hna : NoWrap a n) (hnb : NoWrap b m) : ¬Apart a n b m := by
-  unfold InRange at ha hb
-  unfold NoWrap at hna hnb
-  unfold Apart
-  rw [BitVec.toNat_sub] at ha hb
   omega
 
 /-- A byte of the range `[o, o + k)` of `a` is in the range `[0, n)` of `a` when `o + k ≤ n`. -/

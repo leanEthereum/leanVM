@@ -352,8 +352,8 @@ public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.c
     {rt : Runtime} {S : Nat} {tbs : Nat → BitVec 64} {off : Nat} {E : SkipEnv} {M : SkipModel}
     {vt cell : BitVec 64} {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop}
-    (hc : Closure1Contract rt S tbs off E M vt cell WitInv WitFp Keep Ready) {c : Claim}
-    (hcl : ClaimOf M.T M.tasks c) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (w0 w1 : BitVec 64) :
+    (hc : Closure1Contract rt S tbs off E M vt cell WitInv WitFp Keep Ready) (hcg : CellsGot M.T tbs off)
+    {c : Claim} (hcl : ClaimOf M.T M.tasks c) (σ : RtState) (lines : Nat → BitVec 64 × Nat) (w0 w1 : BitVec 64) :
     let J := SkipJ E M WitFp Keep
     let P := fun m ↦ ClaimPre S (skipJob E M vt) cell (SkipInv E M WitInv WitFp Keep) J Ready c m ∧
       HeapPre S σ M.T tbs off lines (skipHeap E M) m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ M.T tbs off lines m.dmem ∧
@@ -363,6 +363,6 @@ public theorem shim_claim [Host] {k : Nat} (hp : Placed SkipClmulSkipBlockShim.c
       JobHeap σ' M.T tbs off lines' (skipHeap E M) m'.dmem
     SpecOrStop (Kraken.label! SkipClmulSkipBlockShim.entryLabel) (Shim.ShimPre k P Q w0 w1)
       (Shim.ShimPost k Q w0 w1) :=
-  Shim.shim_spec hp hdk (hc c hcl σ lines) w0 w1
+  Shim.shim_spec hp hdk (hc hcg c hcl σ lines) w0 w1
 
 end ProverX64V3Clmul.KeccakGkr.Skip

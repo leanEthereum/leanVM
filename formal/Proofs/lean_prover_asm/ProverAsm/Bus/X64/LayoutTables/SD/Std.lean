@@ -136,6 +136,7 @@ end
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {bP bL : Buf} {lP lL : Nat} {fP fF : FormRs}
   {tP tF : Option Node} {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+  {rel : Option (BitVec 64 → Prop)}
   {g : Nat → BitVec 64} {st : MachineState}
 
 set_option linter.deprecated false in
@@ -150,7 +151,7 @@ theorem region_get (hc : Std c = true) {i : Nat} (hi : i < 7) :
   rw [Cut.regions_get, rs_get hc hi]
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+theorem base0 (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 128 ∧ g 5 = reg m0 .rdi ∧ g 2 = reg m0 .rcx ∧ g 8 = reg m0 .r8 ∧
       g 18 = gotAddr "malloc" ∧ g 19 = oneAddr ∧ g 20 = lcpiAddr := by
   have hl : c.labels = labsAt := by simp only [Std, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -169,7 +170,7 @@ theorem base0 (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P 
 /-- **A moved form's word, loaded at a cut** whose dirty ranges are the frame's or born regions': as at the
 entry. -/
 theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
-    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk 128 c = true)
+    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st rel) (hd : DirtyOk 128 c = true)
     {r : Nat} {a : BitVec 64} (hb : (c.envAt k g st.data).regions[r]? = some (a, 24)) (ha : (a, 24) ∈ rsA m0)
     {o : Nat} (ho : o + 8 ≤ 24) : (c.envAt k g st.data).load r o 8 = word m0.dmem (off a o) := by
   have hmine : ∀ i < 8, Mine (old bP bL) σ0 S m0 (a + BitVec.ofNat 64 (o + i)) := fun i hi =>
@@ -184,7 +185,7 @@ theorem mv_load (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : 
 
 /-- **A `Std` cut is standard**: `N = 7`, the `Flushes` apart from the GOT slots. -/
 theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
-    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std c = true) :
     StdCut 128 7 [1] (old bP bL) σ0 S m0 c g := by
   obtain ⟨h17, h5, h2, h8, h18, h19, h20⟩ := base0 hA hc
   have hr : ∀ i (hi : i < 7), (c.regions g)[i]? = (rs0[i]?).map fun p => (g p.1, p.2) :=
@@ -246,7 +247,7 @@ theorem std_cut (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : 
 
 /-- **`.LCPI1181_0` is 32-byte aligned** at a `Std` cut. -/
 theorem lcpi_bound (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0)
-    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) {B : Cut2}
+    (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std c = true) {B : Cut2}
     (hB : Std B = true) {d : MachineData} : ∀ q ∈ lcpiAligned, (q.1.eval (B.envAt k g d)).toNat < q.2 := by
   intro q hq
   simp only [lcpiAligned, alignFactAt, List.mem_singleton] at hq

@@ -190,7 +190,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 /-- **The rows, the closure's words, the task count and `__tls_get_addr`**: from `AtRows`, a stop or
 `AtTask`. -/
 theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
-    (hplt : Kraken.label! "__tls_get_addr@PLT" = Kraken.label! "__tls_get_addr")
+    (hplt : PltJmp "__tls_get_addr")
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
     (cont : ∀ st σc linesc R, AtTask k rt S σ X lines r m0 σc linesc lo hi R st →
@@ -302,12 +302,13 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
       exact Trace.add_ofInt_zero _
     have hrdi' : reg st'.data .rdi = addrOf inTaskTlsIndexLabel := hm.regs _ _ hrdi
     have hidx := hmid1.disp.tlsIdx
-    refine Eventually.bind (Spec.apply (htls σc) (hpc.trans hplt)
+    refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc
       ⟨hmid1.rtPre hpre hrsp1 hT, by rw [hrdi']; exact hidx.2.1, by rw [hrdi']; exact hidx.2.2,
-        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, _⟩, hdf2⟩⟩ ↦ ?_
-    have hmid2 := hmid1.call hpre hrsp1 hpost (fun _ h ↦ h.elim)
+        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩⟩ ↦ ?_
+    have hmid2 := hmid1.call hpre hrsp1 hpost hhk (fun _ h ↦ h.elim)
       (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
       (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)
+      (fun b hb ↦ .inl (hlive ▸ hb))
     have hkeep2 : ∀ q, InRange (fb m0 + 8#64) 232 q → st2.data.dmem.get? q = st'.data.dmem.get? q :=
       fun q hq ↦ hmid1.frame_keep hpre hrsp1 hT hpost (fun _ h ↦ h.elim) hq
     have hw1 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 240 → WordAt st'.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →

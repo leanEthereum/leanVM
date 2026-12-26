@@ -86,7 +86,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **What a walk to a call keeps**: writing only the return address, the frame's pieces and the
 run's blocks. -/
 theorem keep_ret (he : Entry c) {A : Cut2} (hAc : DropCut A) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st)
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) (hww : writesWithin S limRet = true)
     {bl : List Region} (hbl : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → Prov c p) {p : BitVec 64}
     (hp : FrameP c p ∨ InRegions bl p) : st1.data.dmem.get? p = st.data.dmem.get? p := by
@@ -105,7 +105,7 @@ without it. -/
 theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : DropCut A)
     (hBc : DropCut B) {ob obR : (Nat → BitVec 64) → List Region} {g : Nat → BitVec 64}
     {st : MachineState} {b : Region} (hob : ob g = b :: obR g)
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" i)) (hi : B.i = i)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : st1.data.regs.get64 .rdi = b.1)
@@ -113,7 +113,7 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     (hok : callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true)
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st2) st1 := by
+      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   rw [hob, List.cons_append] at hrun hpos hdisj
@@ -123,7 +123,6 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
   have hk1 := hm.kept_ro hA.wf
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' (fun q hq ↦ by
     simp only [limRet, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by norm_num⟩) hp
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 := drop_rsp hAc hA hm hrsp
   have hpre := hrun1.rtPre he hr1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -132,7 +131,10 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     show (st1.data.regs.get64 .rdi, b.2) ∈ _
     rw [hrdi]; exact hbl.1
   obtain ⟨hbm, hbw, hb0, -⟩ := hpre.2.2.1.2.2 _ hlive
-  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf1⟩ hi
+  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
+      show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
+      rw [show st1.data.regs.get64 .rdi = _ from hrdi]
+      exact free_off he hr1 (b := b) fun p hp ↦ he.prov_off ((hrun1.blocks b List.mem_cons_self).2 p hp)⟩⟩, hdf1⟩ hi
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOfT c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
@@ -157,9 +159,9 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
       exact live_disj hrun1.frame.2.2.1 hbl.1 (hrun1.blocks q (.tail _ hq)).1 hne hin hq'
   obtain ⟨hcl2, hsc2, hmv2⟩ := LoopB.held (ob := obR g) hcl hsc hmv rfl hkeep
   have hg' : gC [] [] [] env st2.data = g := rfl
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (List.mem_singleton_self _)
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (List.mem_singleton_self _)
       (Wx := InRange b.1 b.2) (fun p h ↦ .inr (.inl ⟨b, List.mem_cons_self, h⟩)) hpost.1.2
-      hpost.2.2.2.1 hpost.1.1 _ _,
+      hpost.2.2.2.1 hpost.1.1 _ _ (hrun1.blocks b List.mem_cons_self).2,
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _),
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcov (H' := NoH _) (fun a h ↦ h) a
@@ -174,12 +176,12 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
 theorem loop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → BitVec 64}
     {st st1 : MachineState} {ob obR : (Nat → BitVec 64) → List Region} {cap ptr : BitVec 64}
     (hob : ob g = vecBl cap ptr ++ obR g)
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : st1.pc = Host.addrOf (k + B.i)) (h0 : cap = 0) (hww : writesWithin S [] = true)
     (hok : edgeOkF 18 [] A B 8 S [] = true)
     (hcov : (A.dirty ++ []).all (covered [] [] A B) = true) :
-    At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st1 := by
+    At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st1 (rtRel (RelC c)) := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   have hv : vecBl cap ptr = [] := by unfold vecBl; simp [h0]
@@ -205,20 +207,20 @@ from `A` ends at `B` (capacity `0`) or calls `free` on the block (otherwise). -/
 theorem loop_cdrop (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : DropCut A)
     (hBc : DropCut B) {j jp : Nat} {obR : (Nat → BitVec 64) → List Region}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl fun g ↦ vecBl (g j) (g jp) ++ obR g) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl fun g ↦ vecBl (g j) (g jp) ++ obR g) g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) :
     -- the skip
     (st1.pc = Host.addrOf (k + B.i) → g j = 0 → writesWithin S [] = true →
       edgeOkF 18 [] A B 8 S [] = true → (A.dirty ++ []).all (covered [] [] A B) = true →
       Eventually (step1 Host.exe)
-        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st') st1) ∧
+        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st' (rtRel (RelC c))) st1) ∧
     -- the call
     (Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) → g j ≠ 0 →
       S.reg .rsp = some (.ptr 0 8) → S.reg .rdi = some (.var jp) →
       writesWithin S limRet = true → callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true →
       (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true →
       Eventually (step1 Host.exe)
-        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st') st1) := by
+        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st' (rtRel (RelC c))) st1) := by
   refine ⟨fun hpc h0 hww hok hcov ↦ .done _ (loop_skip hBc he rfl hA hm hpc h0 hww hok hcov),
     fun hpc hne hrsp hrdi hww hok hcov ↦ ?_⟩
   exact loop_free he hfree hAc hBc (b := (g jp, 24 * (g j).toNat)) (by rw [vecBl_ne hne]; rfl) hA

@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Path
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -69,11 +69,11 @@ theorem parent_word (hpre : DropFormsPre rt S σ0 fs ns m0) {A : Cut2} {i : Nat}
 /-- **The path's `j`th node**: below the root, the climb's `free` of it (`zl`); at the root, the
 root's (`zc`). -/
 theorem z_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) z (PZ rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) z (PZ rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 39 g st := by
   obtain ⟨i, n, h, kk, j, hT, hck, hj, h19⟩ := hA.p
   have hc : Std0 z = true := by decide
-  obtain ⟨hx, hxF, -⟩ := freed_split hpre hT hj
+  obtain ⟨hx, hxF, hfj⟩ := freed_split hpre hT hj
   obtain ⟨L, hM, hL⟩ := hT.live
   have hLx := hL _ ⟨hx, hxF⟩
   have hr : (z.regions g)[2]? = some ((stepAt n kk j).addr, 544) := by
@@ -103,14 +103,16 @@ theorem z_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
       exact of_decide_eq_false hcd rfl
     have hy := (path_facts hpre hT).1 (stepAt n kk (j + 1)) (by rw [stepAt_eq hj1]; exact List.getElem_mem hj1)
     have hsz := path_size n kk (stepAt n kk (j + 1)) (by rw [stepAt_eq hj1]; exact List.getElem_mem hj1)
+    have hyF : (stepAt n kk (j + 1)).blk ∉ freedTo n kk j := fun h' =>
+      (freed_split hpre hT hj1).2.1 (by rw [hfj]; exact List.mem_append_left _ h')
     have g25 : gOf [(19, .ptr 2 0), (25, .load 2 0 8)] (z.envAt k g st.data) 25 =
         (stepAt n kk (j + 1)).addr := by
       rw [gOf_some rfl]; exact (hpa hj1).1
     refine .done _ (.inr ⟨40, _, at_node rt σ0 m0 fs ns node_zl (fact_zl rt σ0 m0 fs ns)
       (next_df (B := zl) (P' := PZl rt σ0 m0 fs ns) hA hm hpc (σ := [(19, .ptr 2 0), (25, .load 2 0 8)]) (p := 2)
         (lim := []) (by heavy_decide) rfl (by heavy_decide)
-        (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-          rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
+        (fresh_node hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+          rfl rfl rfl (hL _ ⟨hy, hyF⟩) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
         (fun q hq => by cases hq)
         ⟨i, n, h, kk, j, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
           (by heavy_decide) (by decide) h, hck, hj1, gOf_ptr rfl hr, g25⟩), ?_⟩)
@@ -121,11 +123,11 @@ theorem z_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
 /-- **After a path node's `free`**, at its parent: below the root, free it (`zl`); at the root, the
 root's `free` (`zc`). -/
 theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) za (PZa rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) za (PZa rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 41 g st := by
   obtain ⟨i, n, h, kk, j, hT, hck, hj1, h25⟩ := hA.p
   have hc : Std0 za = true := by decide
-  obtain ⟨hx, hxF, -⟩ := freed_split hpre hT hj1
+  obtain ⟨hx, hxF, hfj⟩ := freed_split hpre hT hj1
   obtain ⟨L, hM, hL⟩ := hT.live
   have hLx := hL _ ⟨hx, hxF⟩
   have hr : (za.regions g)[2]? = some ((stepAt n kk (j + 1)).addr, 544) := by
@@ -144,6 +146,8 @@ theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       exact of_decide_eq_false hcd rfl
     have hy := (path_facts hpre hT).1 (stepAt n kk (j + 2)) (by rw [stepAt_eq hj2]; exact List.getElem_mem hj2)
     have hsz := path_size n kk (stepAt n kk (j + 2)) (by rw [stepAt_eq hj2]; exact List.getElem_mem hj2)
+    have hyF : (stepAt n kk (j + 2)).blk ∉ freedTo n kk (j + 1) := fun h' =>
+      (freed_split hpre hT hj2).2.1 (by rw [hfj]; exact List.mem_append_left _ h')
     let σ : List (Nat × Sym) := [(19, .ptr 2 0), (25, .load 2 0 8)]
     have g19 : gOf σ (za.envAt k g st.data) 19 = (stepAt n kk (j + 1)).addr := gOf_ptr rfl hr
     have g25 : gOf σ (za.envAt k g st.data) 25 = (stepAt n kk (j + 2)).addr := by
@@ -151,8 +155,8 @@ theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     refine .done _ (.inr ⟨40, _, at_node rt σ0 m0 fs ns node_zl (fact_zl rt σ0 m0 fs ns)
       (next_df (B := zl) (P' := PZl rt σ0 m0 fs ns) hA hm hpc (σ := σ) (p := 2)
         (lim := []) (by heavy_decide) rfl (by heavy_decide)
-        (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-          rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
+        (fresh_node hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+          rfl rfl rfl (hL _ ⟨hy, hyF⟩) g25 ⟨by decide, by simpa [Step.blk] using hsz⟩)
         (fun q hq => by cases hq)
         ⟨i, n, h, kk, j + 1, hT.step (gOf_cut rfl) fun _ h => memL_leaf hpre hS hA hc hm (lim := [])
           (by heavy_decide) (by decide) h, hck, hj2, g19, g25⟩), ?_⟩)
@@ -175,7 +179,7 @@ theorem za_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
 /-- **`free` of a path's node below the root**, then at its parent. -/
 theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zl (PZl rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zl (PZl rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 40 g st := by
   obtain ⟨i, n, h, kk, j, hT, hck, hj1, h19, h25⟩ := hA.p
   have hj : j < (path n kk).length := by omega
@@ -197,7 +201,7 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
     hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
     (x := (stepAt n kk j).blk) h19 hLx hM
     (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
-    (fun _ _ => fresh2_none (by decide))
+    (fun _ _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, j, by rw [hfx]; exact hcont g d2 rfl hM2, hck, hj1, h25⟩)
     fun st2 hA2 => .inr ⟨41, g, at_node rt σ0 m0 fs ns node_za (fact_za rt σ0 m0 fs ns) hA2, ?_⟩
   · have hr2' : r = 2 := by
@@ -216,7 +220,7 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
 /-- **`free` of the root**: the tree gone, the next form. -/
 theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zc (PZc rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zc (PZc rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 2 g st := by
   obtain ⟨i, n, h, kk, j, hT, hck, hjl, h19⟩ := hA.p
   have hj : j < (path n kk).length := by omega
@@ -232,7 +236,7 @@ theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
     hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
     (x := (stepAt n kk j).blk) h19 hLx hM
     (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
-    (fun _ _ => fresh2_none (by decide))
+    (fun _ _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, hi, hil, TreeAt.done (by rw [← hall, hfx]; exact hcont g d2 rfl hM2) hck⟩)
     fun st2 hA2 => .inr ⟨3, g, at_node rt σ0 m0 fs ns node_zr (fact_zr rt σ0 m0 fs ns) hA2, ?_⟩
   · have := regions_lt (B := zc.toCut) (g' := g) hb

@@ -47,10 +47,10 @@ def HG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
 
 /-- The runtime and the scratches as the pool's `RtStep` has them from the entry, worker `0`'s
 holding some lines, the runtime owning only outer memory or what was not data memory at the
-entry. -/
+entry; the hole left alone. -/
 def RtNow [Kraken.Labels] (x : Ctx) (d : MachineData) : Prop :=
   ∃ σ l, RtStep x.rt x.T x.tbs x.off x.σ0 x.lines σ (Function.update x.lines 0 l) x.m0 d ∧
-    ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p
+    (∀ p, σ.own p → x.Out p ∨ Unm x.m0 p) ∧ x.HoleIn d.dmem
 
 /-- The tiles `[lo, t)` in the output. -/
 def Done [Kraken.Labels] (x : Ctx) (t : Nat) (d : DataMem) : Prop :=
@@ -97,8 +97,18 @@ theorem mapped_of_inRange {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped 
 theorem mapped8 {d : DataMem} {a w : BitVec 64} (h : KeccakF.WordAt d a w) : Mapped d a 8 :=
   fun i hi ↦ by rw [h i (by simpa using hi)]; rfl
 
-theorem Mapped.of_kept {d d' : DataMem} {a : BitVec 64} {n : Nat} (h : Mapped d a n)
-    (hk : Kept d d') : Mapped d' a n := fun i hi ↦ hk _ (h i hi)
+/-- A region the closure only reads stays data memory. -/
+theorem Ok.roKept [Kraken.Labels] {x : Ctx} (hx : Ok x) {a : BitVec 64} {n : Nat} (hq : (a, n) ∈ roRegions x)
+    (hma : Mapped x.m0.dmem a n) {d : DataMem} (hk : KeptRel (rtRel x.Rel) x.m0.dmem d) : Mapped d a n :=
+  fun i hi ↦ by
+    have hc := hx.regions _ (List.mem_of_mem_tail hq) _ (inRange_self hi)
+    exact hk.getRt (not_rel hc.2.1 (hc.2.2.2 0 hx.tlsT)) (hma i hi)
+
+/-- Lines with a byte are not empty. -/
+theorem lines_pos {l : BitVec 64 × Nat} {p : BitVec 64} (h : InRange (lineBlock l).1 (lineBlock l).2 p) : 0 < l.2 := by
+  rcases Nat.eq_zero_or_pos l.2 with h' | h'
+  · unfold InRange lineBlock at h; simp only [h', Nat.mul_zero] at h; omega
+  · exact h'
 
 /-- A region's lookup in a cut. -/
 theorem regions_some {c : Cut2} {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
@@ -183,11 +193,12 @@ theorem MemOk.word (hx : Ok x) {d : DataMem} (h : MemOk x d) {q : BitVec 64 × N
 theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept d d')
     {W : BitVec 64 → Prop} (hs : SameOutside d d' W) (hW : ∀ a, W a → scratchRet x.m0 x.n a) :
     RtKept x d' := by
-  obtain ⟨σ, hrt, hl, ho⟩ := h
+  obtain ⟨σ, hrt, hl, ho, hth, hh⟩ := h
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ ?_,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs
-      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho⟩
+      fun l hl i hi hw ↦ hx.gotOffStack hl hi (hW _ hw)⟩, hl, ho, hth,
+    hh.frame hs fun a h ↦ .inl (hx.stackMapped (hW a h))⟩
   rcases ho p hp with h | h
   · exact hx.stackNotOwn (hW p hw) h
   · unfold Unm at h
@@ -197,10 +208,10 @@ theorem RtKept.of_same (hx : Ok x) {d d' : DataMem} (h : RtKept x d) (hk : Kept 
 
 /-- **The runtime at the head**: from `c15`'s, the scratches kept. -/
 theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
-    (hk : Kept x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
+    (hk : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem) {R : BitVec 64 → Prop} (hs : SameOutside x.m0.dmem d.dmem R)
     (hR : ∀ a, R a → scratchRet x.m0 x.n a ∨ x.Out a ∨ Unm x.m0 a) : RtNow x d := by
-  obtain ⟨σ, hrt, hl, ho⟩ := hrk
-  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr⟩
+  obtain ⟨σ, hrt, hl, ho, hth, hh⟩ := hrk
+  refine ⟨σ, x.lines 0, ?_, fun p hp ↦ (ho p hp).elim (fun h ↦ .inl (.inr (.inl h))) .inr, hh⟩
   rw [Function.update_eq_self]
   have hts := hx.tls
   have hcell : ∀ i < x.T, ∀ j < scratchCellBytes,
@@ -209,27 +220,43 @@ theorem Ok.rtNow (hx : Ok x) {d : MachineData} (hrk : RtKept x d.dmem)
     rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
     simp only [scratchCellBytes] at hj ⊢
     omega
-  refine ⟨hrt, fun i hi ↦ ⟨(hts i hi).1.of_sameOutside hk hs fun j hj hm h ↦ ?_,
+  -- A cell and a thread's words are none of what the calls may release: the lines are a live block.
+  have hoff : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p ∨ ThreadWord x.tbs i p →
+      ¬ x.σ0.own p ∧ ¬ x.Rel p := fun i hi p hp ↦ by
+    have ho : ¬ x.σ0.own p := hp.elim (fun h ↦ ((hts i hi).2.2.2.1 p h).1) fun h ↦ ((hts i hi).2.2.2.2.2.1 p h).2.1
+    exact ⟨ho, fun h ↦ h.elim ho fun h ↦ (hts i hi).2.2.2.2.2.2 p hp _ ((hts 0 hx.tlsT).2.1 (lines_pos h)) h⟩
+  refine ⟨hrt, fun i hi ↦ ⟨(hts i hi).1.of_inScratch
+      (fun q hq hm ↦ hq.elim (fun h ↦ hk.getRt (hoff i hi q (.inl h)).2 hm) fun h ↦
+        mapped_of_inRange (hrt.2.1.2.2 _ (by rw [hl]; exact (hts i hi).2.1 (lines_pos h))).1 h)
+      hs fun j hj hm h ↦ ?_,
     fun h ↦ by rw [hl]; exact (hts i hi).2.1 h, (hts i hi).2.2.1,
-    fun p hp ↦ ⟨fun hown ↦ ?_, ((hts i hi).2.2.2 p hp).2⟩⟩,
+    fun p hp ↦ ⟨fun hown ↦ ?_, ((hts i hi).2.2.2.1 p hp).2⟩, by rw [hth.1]; exact (hts i hi).2.2.2.2.1,
+    fun p hp ↦ ⟨hk.getRt (hoff i hi p (.inr hp)).2 ((hts i hi).2.2.2.2.2.1 p hp).1, fun hown ↦ ?_,
+      ((hts i hi).2.2.2.2.2.1 p hp).2.2⟩, by rw [hl]; exact (hts i hi).2.2.2.2.2.2⟩,
     fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hl]; exact hb,
-    fun p hp ↦ (ho p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (by rw [← hl]; exact hb) hn⟩
+    fun p hp ↦ (ho p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (by rw [← hl]; exact hb) hn, hth⟩
   · have hin := hcell i hi j hj
     rcases hR _ h with h | (h | h | h) | h
     · exact hx.scratchOff i hi _ (.inl hin) h
     · exact hx.scratchOff i hi _ (.inl hin) (outLow h)
-    · exact ((hts i hi).2.2.2 _ hin).1 h
+    · exact ((hts i hi).2.2.2.1 _ hin).1 h
     · by_cases hi0 : i = 0
       · subst hi0
-        exact ((hts 0 hi).2.2.2 _ hin).2 h
+        exact ((hts 0 hi).2.2.2.1 _ hin).2 h
       · exact (hts i hi).2.2.1 0 hx.tlsT hi0 _ (.inl hin) (.inr h)
     · unfold Unm at h
       rw [Option.isNone_iff_eq_none.mp h] at hm
       cases hm
   · rcases ho p hown with h | h
-    · exact ((hts i hi).2.2.2 p hp).1 h
+    · exact ((hts i hi).2.2.2.1 p hp).1 h
     · unfold Unm at h
       have := mapped_of_inRange (hts i hi).1.2.2.2.2.2.2.2.2.1 hp
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+  · rcases ho p hown with h | h
+    · exact (hoff i hi p (.inr hp)).1 h
+    · unfold Unm at h
+      have := ((hts i hi).2.2.2.2.2.1 p hp).1
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
@@ -240,7 +267,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 theorem g17_eq {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out H c P g st) : g 17 = x.fb := by
+    (hA : At2 k x.m0 176 x.Out H c P g st (rtRel x.Rel)) : g 17 = x.fb := by
   have := hA.fixed.base
   show g 17 = rspOf x.m0 - 176#64
   rw [← this]
@@ -249,7 +276,7 @@ theorem g17_eq {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 /-- The prologue's cuts write only the frame: what the closure only reads is as at the entry. -/
 theorem Ok.memOk_pro (hx : Ok x) {c : Cut2} (hd : c.dirty = [(0, 0, 176)])
     (h0 : c.rs[0]? = some (17, 184)) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out NoH c P g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out NoH c P g st (rtRel x.Rel)) :
     MemOk x st.data.dmem :=
   hx.memOk hA.frame fun a h ↦ by
     rcases h with h | h | h | h
@@ -297,8 +324,8 @@ theorem cell_eq (hx : Ok x) {tb : BitVec 64} (htb : tb = x.tbs 0) :
 
 /-- **`c15` to `c16`**: the cell's address. -/
 theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out NoH c15 (P15 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c16 (P16 x) g' st') st := by
+    (hA : At2 k x.m0 176 x.Out NoH c15 (P15 x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c16 (P16 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, hrt, hdf⟩ := hA.p
   have hmo := hx.memOk_pro rfl rfl hA
   refine At2.walk hp hA w15 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
@@ -332,7 +359,7 @@ theorem c15_c16 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       dsimp only
       rw [e20]
       refine hx.freshRo cl_mem (by decide) (by decide) (by decide)
-        ((Mapped.append (mapped8 hmap.2.1) (mapped8 hmap.2.2.1)).of_kept (hA.kept.trans hk))
+        (hx.roKept cl_mem (Mapped.append (mapped8 hmap.2.1) (mapped8 hmap.2.2.1)) (hA.kept.trans hk))
         fun r2 b2 n2 hne hb2 hro2 ↦ ?_
       obtain ⟨q2, hq2, rfl, rfl⟩ := regions_some hb2
       rcases r2 with _ | _ | _ | _ | _ | r2
@@ -366,8 +393,8 @@ theorem base_at {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hb : env.region
 
 /-- **`c16` to `c17`**: the closure's words, the cell's `Vec`. -/
 theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out NoH c16 (P16 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c17 (P17 x) g' st') st := by
+    (hA : At2 k x.m0 176 x.Out NoH c16 (P16 x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out NoH c17 (P17 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g42, g20, g29, hmo, hrt, hdf⟩ := hA.p
   refine At2.walk hp hA w16 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
@@ -422,14 +449,14 @@ theorem c16_c17 (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       dsimp only
       rw [e21]
       exact hx.freshRo fp_mem (by decide) (by decide) (by decide)
-        ((mapped8 hmap.2.2.2.1).of_kept hk') hrw
+        (hx.roKept fp_mem (mapped8 hmap.2.2.2.1) hk') hrw
     · simp [c17, pro, rs0] at hq
       subst hq
       dsimp only
       rw [e22]
       exact hx.freshRo view_mem (by decide) (by decide) (by decide)
-        ((Mapped.append (Mapped.append (mapped8 hmap.2.2.2.2.1) (mapped8 hmap.2.2.2.2.2.1))
-          (mapped8 hmap.2.2.2.2.2.2.1)).of_kept hk') hrw
+        (hx.roKept view_mem (Mapped.append (Mapped.append (mapped8 hmap.2.2.2.2.1) (mapped8 hmap.2.2.2.2.2.1))
+          (mapped8 hmap.2.2.2.2.2.2.1)) hk') hrw
     · simp [c17, pro, rs0] at hq
   · have hmo'' : MemOk x st'.data.dmem := hmo'
     have hb4 : (c17.envAt k (gOf σ env) st'.data).regions[4]? = some (x.c.cl, 16) := by
@@ -529,8 +556,8 @@ theorem aliasesH_eval (hx : Ok x) {c : Cut2} (hc : c.rs.take 9 = rsH) {g : Nat �
 /-- **`c17` to the task loop's head**, at the first tile: the captures and the cell become regions. -/
 theorem c17_head (hp : Placed code k) (hx : Ok x)
     (hlt : (reg x.m0 .rsi).toNat < (reg x.m0 .rdx).toNat) (ht : x.t = (reg x.m0 .rsi).toNat) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st') st := by
+    (hA : At2 k x.m0 176 x.Out NoH c17 (P17 x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨g20, g21, g22, g29, g41, hmo, hrt, hdf⟩ := hA.p
   refine At2.walk hp hA w17 ⟨trivial, trivial⟩ ⟨?_, trivial⟩
   intro st' ⟨hm, _, hpc⟩
@@ -547,7 +574,7 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
     (hx.frameLim (c := c17) rfl (g17_eq hA) (by decide) h).1
   have hmap := hx.capture
   have hmo' := hmo.trans hx hW fun a h ↦ .inl (hWs a h)
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hts := hx.tls 0 hx.tlsT
   have e17 : gOf σ env 17 = x.fb := (g17_eq hA : g 17 = x.fb)
   have e5 : gOf σ env 5 = x.a := hA.fixed.regs .rdi
@@ -593,11 +620,11 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
       dsimp only
       rw [e23]
       refine hx.freshRo cap_mem (by decide) (by decide) (by decide)
-        ((Mapped.append (Mapped.append (Mapped.append (Mapped.append (Mapped.append
+        (hx.roKept cap_mem (Mapped.append (Mapped.append (Mapped.append (Mapped.append (Mapped.append
           (Mapped.append (mapped8 hmap.2.2.2.2.2.2.2.1) (mapped8 hmap.2.2.2.2.2.2.2.2.1))
           (mapped8 hmap.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.1))
           (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.1)) (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.1))
-          (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1)).of_kept hk')
+          (mapped8 hmap.2.2.2.2.2.2.2.2.2.2.2.2.2.1)) hk')
         fun r2 b2 n2 _ hb2 hro2 ↦ ?_
       obtain ⟨q2, hq2, rfl, rfl⟩ := regions_some hb2
       rcases r2 with _ | _ | _ | _ | _ | _ | _ | _ | _ | r2
@@ -622,7 +649,9 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
           (∀ j < n2, ¬ InScratch x.cell (x.lines 0) (b2 + BitVec.ofNat 64 j)) → Apart x.cell 40 b2 n2 :=
         fun b2 n2 hn2 h ↦ apart_of_ne (by decide) hn2 fun i hi j hj e ↦
           h j hj (by rw [← e]; exact .inl (inRange_self hi))
-      refine ⟨(hts.1.2.2.2.2.2.2.2.2.1).of_kept hk', hts.1.2.2.2.2.2.2.2.2.2, fun r2 b2 n2 hne hb2 _ ↦ ?_,
+      refine ⟨fun i hi ↦ hk'.getRt (fun h ↦ h.elim (hts.2.2.2.1 _ (inRange_self hi)).1
+          (hts.2.2.2.1 _ (inRange_self hi)).2) (hts.1.2.2.2.2.2.2.2.2.1 i hi), hts.1.2.2.2.2.2.2.2.2.2,
+        fun r2 b2 n2 hne hb2 _ ↦ ?_,
         fun _ i hi ho ↦ ?_, fun h ↦ absurd h (by decide)⟩
       · obtain ⟨q2, hq2, rfl, rfl⟩ := regions_some hb2
         rcases r2 with _ | _ | _ | _ | _ | _ | _ | _ | _ | r2 <;>
@@ -650,8 +679,8 @@ theorem c17_head (hp : Placed code k) (hx : Ok x)
       · have hin : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
         rcases ho with h | h | h
         · exact hx.scratchOff 0 hx.tlsT _ (.inl hin) (outLow h)
-        · exact (hts.2.2.2 _ hin).1 h
-        · exact (hts.2.2.2 _ hin).2 h
+        · exact (hts.2.2.2.1 _ hin).1 h
+        · exact (hts.2.2.2.1 _ hin).2 h
     · simp [head, rsH, rs0] at hq
   · exact aliasesH_eval (c := head) hx rfl ⟨e20, e21, e22, e23, e29, e41, by rw [e30, ht]⟩ hmo'
 

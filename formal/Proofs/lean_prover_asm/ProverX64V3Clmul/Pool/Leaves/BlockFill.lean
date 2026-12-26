@@ -64,7 +64,7 @@ theorem Ok.frameOwn (hx : Ok x) {σ : RtState} (hown : ∀ p, σ.own p → x.σ0
 /-- **A call's writes into the runtime**, from RSP the frame's base, writing the frame's
 `[o, o + n)`: a step's. -/
 theorem Ok.rtW (hx : Ok x) {σ : RtState} (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p)
-    {m1 : MachineData} (hr : rspOf m1 = x.fb) (hk1 : Kept x.m0.dmem m1.dmem) {o n : Nat}
+    {m1 : MachineData} (hr : rspOf m1 = x.fb) (hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem m1.dmem) {o n : Nat}
     (h : o + n < fsz + 8) {a : BitVec 64}
     (ha : σ.own a ∨ scratch m1 x.S' a ∨ InRange (off x.fb o) n a ∨ (m1.dmem.get? a).isNone) :
     StepW x o (o + n) a := by
@@ -76,12 +76,7 @@ theorem Ok.rtW (hx : Ok x) {σ : RtState} (hown : ∀ p, σ.own p → x.σ0.own 
   · exact hx.callee_stepW hr ha
   · obtain ⟨-, h1, h2⟩ := hx.frameIn h ha
     exact .inl ⟨h1, by omega⟩
-  · refine .inr (.inr (.inr ?_))
-    unfold Unm
-    cases h0 : x.m0.dmem.get? a
-    · rfl
-    · have := hk1 a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp ha] at this; cases this
+  · exact .inr (.inr (hk1.isNoneRt ha))
 
 /-- **A step's write as a call's**: in the frame's `[lo, hi)` of the cut's ranges `clim`, the outer
 memory, or not data memory at the entry. -/
@@ -109,7 +104,7 @@ theorem stepW_mono [Kraken.Labels] {lo hi lo' hi' : Nat} {a : BitVec 64} (h : St
 /-- A block cut's region bytes are data memory at the entry. -/
 theorem Ok.blockMap (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.regions g)[r]? = some (b, n) → ∀ i < n,
       ¬ Unm x.m0 (b + BitVec.ofNat 64 i) :=
@@ -157,9 +152,9 @@ theorem block_blkAt {d : DataMem} (hr : x.y.ReadsAt d) {g : Nat → BitVec 64} {
 
 /-- **A block's head**: `fill`, then `filled`, or a stop entry. -/
 theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, hC, hrt, hst, hdf⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -168,13 +163,13 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   let env := block.envAt k g st.data
   obtain ⟨hrt1, hst1⟩ := hx.lowKeep hA rfl hm low_wBlock_S0 hrt hst
   obtain ⟨-, hk1', hin1, hr1⟩ := hx.leaf hA (.inl rfl) rfl hm (writes_call e_block_filled)
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
+  have hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
   have ha := fill_args
   simp only [Bool.and_eq_true, beq_iff_eq] at ha
   obtain ⟨⟨⟨⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩, hrcx⟩, hr8⟩, hr9⟩ := ha
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, -⟩, hh1⟩ := hrt1
+  obtain ⟨σ, hrtσ, htls, hlive, hown, -, hh1, hthr1⟩ := hrt1
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, ⟨hgrp, f30, f33, f34⟩, ⟨hj, f31, f85, f32⟩⟩ := hC
   have hC' : BlockCtx x g ci j := ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩,
@@ -236,7 +231,6 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl, hhk⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 15552 (15552 + 24 * (s1B x t ci j).size)) :=
     hrp.2.2.2.1.mono fun a h ↦ hx.rtW hown hrs hk1 hfr (by rw [e_rdx] at h; exact h)
-  have hk2 : Kept st1.data.dmem st2.data.dmem := hrp.1.2
   let g2 := gC [] [(.rax, 40), (.rdx, 41)] [] env st2.data
   have hkeep : KeepCtx g g2 := keep_gC (by simp) (by simp)
   have hC2 : BlockCtx x g2 ci j := hC'.congr hkeep
@@ -250,14 +244,13 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   have e41 : g2 41 = BitVec.ofNat 64 (lenOf x.y t) := by
     show gC [] [(.rax, 40), (.rdx, 41)] [] env st2.data 41 = _
     rw [gC_res (r := .rdx) rfl, ← hout, ← hrdx', ofNat_toNat']
-  have hrt2 : Rt x st2.data := ⟨RtNow.noGift hx.tls htls hown hk1 hrp hng
+  have hrt2 : Rt x st2.data := RtNow.noGift hx.tls htls hown hthr1 hk1.off hh1 hhk hrp hng
     (fun i hi p hp hG ↦ (hx.offRt p (.inr (by rw [e_rdx] at hG; exact (hx.frameIn hfr hG).1))).2.2 i hi (.inl hp))
     (fun i hi p hp hs ↦ (hx.offRt p (.inr (hx.calleeRet' hrs (scratch_ret hs)))).2.2 i hi (.inl hp))
-    (by rw [hlv, hlive]) (fun b hb ↦ absurd hb List.not_mem_nil),
-    ProverAsm.Witness.X64.Tramp.HoleNow.call hh1 hhk⟩
+    (by rw [hlv, hlive]) (fun b hb ↦ absurd hb List.not_mem_nil)
   refine ⟨hso.mono fun a h ↦ stepW_call rfl h17 (List.mem_singleton_self _)
       (stepW_mono h le_rfl (by rw [hout]; omega)),
-    hk2, hrp.1.1, fresh2_none (by decide), fun q hq ↦ blockAl_ok rfl hC2 hr2 q hq,
+    hrp.keep.mono_rt hown, hrp.1.1, fresh2_none (by decide), fun q hq ↦ blockAl_ok rfl hC2 hr2 q hq,
     fun q hq ↦ absurd hq List.not_mem_nil, ?_⟩
   show Pf x g2 st2.data
   unfold Pf
@@ -265,9 +258,9 @@ theorem block_step (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
   refine ⟨ci, j, ⟨hC2, hrt2, hdf2.trans (hm.df.trans hdf), hx.lvAt_stepW (by rw [hout]; omega) hst1.1 hso,
     ?_, ?_, ?_⟩, e40, e41⟩
   · rw [← e_rdx]; exact hsl
-  · exact hx.slots_stepW (o := 3264) hst1.2.2.1 hk2 hso (by left; rw [size_s4B]; omega)
+  · exact hx.slots_stepW (o := 3264) hst1.2.2.1 hso (by left; rw [size_s4B]; omega)
       (by rw [size_s4B]; omega)
-  · exact hx.slots_stepW (o := 192) hst1.2.2.2 hk2 hso (by left; rw [size_s16B]; omega)
+  · exact hx.slots_stepW (o := 192) hst1.2.2.2 hso (by left; rw [size_s16B]; omega)
       (by rw [size_s16B]; omega)
 
 end

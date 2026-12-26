@@ -112,6 +112,6 @@ end
 /-- **At directive `267`**: the machine at cut `c267` of `prove`'s code at `k`, with `P267`. -/
 public abbrev At267 [Host] (k : Nat) (c : Call) (g : Nat → BitVec 64)
     (st : MachineState) : Prop :=
-  At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g st
+  At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g st (rtRel (RelC c))
 
 end ProverX64V3Clmul.KeccakGkr.Prove

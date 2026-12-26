@@ -76,7 +76,7 @@ theorem absorbStep_node (st : Builder) (hn : st.numLeaves = 2 ^ cx.sh.h)
 
 /-- **A held group's climb keeps the invariant**: the group is climbed (or, at the top, arrived),
 its band written, and its task about to arrive (or done). -/
-theorem Inv.climb {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.climb {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {s g t : Nat} (hh : φ s g = .held t) :
     cx.Inv (cx.advStep t x) B (setφ φ s g (if cx.sh.Top s then .arr else .climbed t)) J := by
   have hne : φ s g ≠ .pend := by rw [hh]; exact GS.noConfusion
@@ -341,7 +341,7 @@ theorem absorbStep_arrive (st : Builder) (hn : st.numLeaves = 2 ^ cx.sh.h) {s g 
 
 /-- The nodes a stage's group leaves for the next stage: its arrival's nodes, written once it is
 climbed. -/
-theorem Inv.arrival_written {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.arrival_written {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {s g : Nat} (ht : ¬ cx.sh.Top s) (hc : (φ s g).Climbed) {i : Nat}
     (h1 : g * 2 ^ (cx.sh.K s - cx.sh.H s) ≤ i) (h2 : i < (g + 1) * 2 ^ (cx.sh.K s - cx.sh.H s)) :
     x.1.Written (cx.sh.L s + cx.sh.H s) i := by
@@ -360,7 +360,7 @@ theorem Inv.arrival_written {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → 
 
 /-- **A climbed group's arrival keeps the invariant**: the group arrives, its unit's count grows by
 its nodes, and the unit's last arrival holds the unit at the next stage. -/
-theorem Inv.arrive {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.arrive {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {s g t : Nat} (hc : φ s g = .climbed t) :
     cx.Inv (cx.advStep t x) B (if cx.cnt φ s (g / cx.sh.R s) + 1 = cx.sh.R s then
       setφ (setφ φ s g .arr) (s + 1) (g / cx.sh.R s) (.held t) else setφ φ s g .arr) J := by

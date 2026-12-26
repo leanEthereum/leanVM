@@ -37,7 +37,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
@@ -146,8 +146,8 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
           | ⟨2, _⟩ => show UsizeAt _ (g 22 + BitVec.ofNat 64 272 + BitVec.ofNat 64 16) (g 25).toNat
                       rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact l288
   -- the return
-  refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨e3, hrt'.1.1, hrt'.1.2.1,
-    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2⟩,
+  refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
+    exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2, hrt'.threads⟩,
     ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt',
     (df_leaf hm).trans hdf⟩)
   · rcases hrt'.2 a h with h | h

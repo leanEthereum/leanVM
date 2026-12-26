@@ -348,7 +348,7 @@ theorem invM : MerkleInv pM wBase uM wUptr 2 0 lhW [] ArenaM FreeM dm := by
 /-! ## The dispatch's start -/
 
 /-- The start: nothing written, every block at its first step. -/
-noncomputable def xW : Conf := (cxW.emptyBuilder, cxW.pcsOf fun _ ↦ false)
+noncomputable def xW : MerkleConf := (cxW.emptyBuilder, cxW.pcsOf fun _ ↦ false)
 
 theorem G0_W : cxW.G0 = 2 := rfl
 
@@ -423,7 +423,7 @@ theorem jM_offRt {q : BitVec 64} (h : JM q) : OffRt σ 1 scr.tbs scr.off scr.lin
 (`aM`), `Arena` (the job's `Fresh`) the memory the runtime could hand out, `J` off the window's words; in a
 program `exe` whose sink code realizes the claims' steps, call by call (`hreal`, with the aligned words `L` and
 `O`). That realization is decision 10's open obligation (the sink's `SinkCodeSteps`, assembled by `AbsorbSegs`):
-the witness's window has two tasks, so `stepsRealized_noTasks` does not discharge it. -/
+the witness's window has two tasks, so it is not trivial. -/
 theorem transform_pre_merkle (exe : Executable) (Ss : Nat) (L : DataMem → List (BitVec 64 × Nat))
     (O : List (BitVec 64 × Nat)) (hLa : ∀ d, AlignedWords (L d)) (hOa : AlignedWords O)
     (hreal : SinkStepsRealized exe rt Ss aTr.sink jM JM HM 1 2 aTr.firstRow (aTr.blockLog 1) blkM L O

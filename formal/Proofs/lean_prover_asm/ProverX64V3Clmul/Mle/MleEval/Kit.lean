@@ -42,7 +42,7 @@ theorem Area.below {S T d : Nat} {a : BitVec 64} {n : Nat} (h : Area S σ m0 a n
     (hG : ∀ i < n, ¬ G (a + BitVec.ofNat 64 i)) : Area T σ' m a n := by
   obtain ⟨hm, hnw, hap, hga, hown⟩ := h
   have hrd : (rspOf m).toNat = (rspOf m0).toNat - d := by rw [hr, toNat_sub_of (by omega)]
-  refine ⟨fun i hi ↦ hf.1 _ (hm i hi), hnw, ?_, hga, fun i hi ↦
+  refine ⟨fun i hi ↦ KeccakGkr.Frame.kept_at hf (hm i hi) (hown i hi) (hG i hi), hnw, ?_, hga, fun i hi ↦
     FillTab.Frame.not_own hf (hm i hi) (hown i hi) (hG i hi)⟩
   unfold Apart at hap ⊢
   rw [toNat_sub_of (by omega)] at hap
@@ -125,6 +125,14 @@ theorem frame_writes {S d n : Nat} (h : RtPre rt S σ m0) (hk : Kept m0.dmem m.d
   refine (EqTab.frame_of_rtAt ⟨hinv, hla, hgs⟩ hk hs (fun q hq ↦ hsc q
       (Trace.scratchRet_of_scratch (hin q hq))) fun l hl i hi hq ↦
     hgo l hl i hi (Trace.scratchRet_of_scratch (hin _ hq))).mono (fun q hq ↦ hin q hq) fun _ h ↦ h
+
+omit [Kraken.Labels] in
+/-- **The caller's writes in its frame leave the hole alone**: the frame, as in `frame_writes`, is
+mapped at the entry. -/
+theorem hole_writes {S d n : Nat} (h : StackOk m0 S)
+    (hs : SameOutside m0.dmem m.dmem (InRange (rspOf m0 - BitVec.ofNat 64 d) n)) (hnd : n ≤ d)
+    (hdS : d ≤ S) : HoleKept m0 m :=
+  HoleKept.of_sameOutside hs fun _ hq ↦ h.isSome_of_scratch hdS (by unfold scratch InRange at *; omega)
 
 /-- Every live block has a byte. -/
 @[expose] def LivePos (σ : RtState) : Prop := ∀ b ∈ σ.live, 0 < b.2

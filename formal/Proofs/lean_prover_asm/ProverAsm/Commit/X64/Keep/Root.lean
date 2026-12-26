@@ -162,7 +162,7 @@ theorem px_walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState}
     {X : Bool → Nat → RtState → (Nat → BitVec 64 × Nat) → MachineData → Prop} (hX : XKeep σ0 m0 X)
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st (relK σ0 T sc m0)) (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hp : PX rt S σ0 T pool wp cell sc m0 msg X g st.data) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hwr : writesWithin Sy lim = true) (hsl : InSlots lim = true) (hl1 : LimApart 1712 48 lim = true)
@@ -265,13 +265,14 @@ theorem root_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hal : B.aliases = [(.bin .add .W64 (.var 57) rootOffS, 4, 0)]) (hbd : B.bounds = [])
     {P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (PX rt S σ0 T pool wp cell sc m0 msg X) g st) {Sy : SState}
+      (PX rt S σ0 T pool wp cell sc m0 msg X) g st (relK σ0 T sc m0)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy s.data) (hpc : s.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σY A B 4 Sy [] = true) (hwr : writesWithin Sy [] = true)
     (hcov : A.dirty.all (covered σY [] A B) = true) (h58 : (g 58).toNat ≠ 0)
     (hP' : PX rt S σ0 T pool wp cell sc m0 msg X g s.data → RootG (gOf σY (A.envAt k g st.data)) →
       P' (gOf σY (A.envAt k g st.data)) s.data) :
-    At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' (gOf σY (A.envAt k g st.data)) s := by
+    At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' (gOf σY (A.envAt k g st.data)) s
+      (relK σ0 T sc m0) := by
   have hrs : A.rs[0]? = some (17, 2888 + 8) := by rw [hArs]; rfl
   have hp := px_walk h hS hX hA hrs hA.p hm hwr (by decide) (by decide) (by decide)
   obtain ⟨-, -, -, -, -, -, -, σ, lines, -, -, hrt, -, ⟨t, -, -, -, -, g58, n, hle, hfd⟩, -⟩ := hA.p
@@ -314,11 +315,12 @@ theorem nodes_pos {env : Env} (c : (SBool.cmp .ult .W64 (.var 58) (.lit 1)).eval
 /-- **From `cX`: the root's load**, the codeword keeping the buffer, to `cY` with `PYC`, or a stop (no node). -/
 theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX (PXC rt S σ0 T pool wp cell sc m0 msg) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX (PXC rt S σ0 T pool wp cell sc m0 msg) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
-      (PYC rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
+      (PYC rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g)) g st :=
+      (PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g)) g st (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
   obtain ⟨r0, -, ⟨ok, wr, cov⟩, -⟩ := wX_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX ⟨trivial, trivial, trivial⟩
@@ -332,11 +334,12 @@ theorem cX_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 /-- **From `cX2`: the root's load**, the plan keeping nothing, to `cY2` with `PY2`, or a stop (no node). -/
 theorem cX2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2 (PX2 rt S σ0 T pool wp cell sc m0 msg) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2 (PX2 rt S σ0 T pool wp cell sc m0 msg) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (PY2 rt S σ0 T pool wp cell sc m0 msg) g' s) ∨ AtStop s) st := by
+      (PY2 rt S σ0 T pool wp cell sc m0 msg) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st :=
+      (PX rt S σ0 T pool wp cell sc m0 msg fun _ _ _ _ _ => True) g st (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
   obtain ⟨-, r0, -, ⟨ok, wr, cov⟩⟩ := wX_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wX2 ⟨trivial, trivial, trivial⟩

@@ -99,7 +99,7 @@ theorem not_in_of_apart {a q : BitVec 64} {n m : Nat} (hap : Apart a n q m) (hna
 /-- **A byte of the function's own, off the `Vec`, after a leaf** from a `Std` cut that writes the frame or born
 regions: as at the entry. -/
 theorem mine_leaf2 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {c : Cut2}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st) (hc : Std c = true)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st (rtRel (σX σ0 b).own)) (hc : Std c = true)
     (hd : c.dirty.all (fun q => (q.1 == 0 || q.1 == 1 || c.born.contains q.1) &&
       decide (q.2.2 ≤ sizeAt c.toCut q.1)) = true)
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true)
@@ -144,7 +144,7 @@ theorem terms_lt (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) {i : Nat} (hi : 
 /-- **The source form `i`'s bytes and its tree's after a leaf** from a loop cut, at `start + 24 i` (ghost 30): as
 at the entry. -/
 theorem src_keep (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hw : writesWithin Sy lim = true)
     (hl : LimOk (loopCut pc ret w) lim = true) {i : Nat} (hi : i < fs.length) (hi' : i < ts.length)
     (h31 : g 31 = BitVec.ofNat 64 (24 * i)) :
@@ -168,7 +168,7 @@ theorem src_keep (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [
 
 /-- **The source form `i` after a leaf** from a loop cut: at `start + 24 i` (ghost 30), as at the entry. -/
 theorem src_form (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hw : writesWithin Sy lim = true)
     (hl : LimOk (loopCut pc ret w) lim = true) {i : Nat} (hi : i < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i)) :
     g 30 = off (reg m0 .rsi) (24 * i) ∧ ∃ hi' : i < ts.length, FormAt st'.data.dmem (g 30) fs[i] ts[i] := by
@@ -182,7 +182,7 @@ theorem src_form (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [
 
 /-- **Form `i`'s length**: region 2's word 16 at a loop cut. -/
 theorem src_len (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
     {i : Nat} (hi : i < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i)) :
     ((loopCut pc ret w).envAt k g st.data).load 2 16 8 = BitVec.ofNat 64 fs[i].terms.length := by
   obtain ⟨e30, hi', hf⟩ := src_form (Sy := (loopCut pc ret w).S) (st' := st) (lim := []) h hC hA hA.m rfl rfl hi h31
@@ -246,7 +246,7 @@ theorem cov_slot {B : Cut2} {σ : List (Nat × Sym)} {g' : Nat → BitVec 64} {d
 /-- **On to form `i + 1`**: after form `i`'s clone is in its slot, a leaf from a loop cut to `head` under
 `σstep`. -/
 theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + head.i))
     (hok : edgeOk2 σstep (loopCut pc ret w) head 2 Sy lim = true)
     (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σstep (loopCut pc ret w) head) = true)
@@ -254,14 +254,15 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     {i : Nat} (hi1 : i + 1 < fs.length) (h31 : g 31 = BitVec.ofNat 64 (24 * i))
     (h33 : g 33 = BitVec.ofNat 64 (l + i)) (h34 : g 34 = BitVec.ofNat 64 (fs.length - i)) {b' : Buf}
     {ts' : List (Option Node)} (h32 : g 32 = off b'.ptr (24 * l)) (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
-    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hdf : st'.data.df = false) :
+    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
+    (hdf : st'.data.df = false) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 (i + 1))
-      (gOf σstep ((loopCut pc ret w).envAt k g st.data)) st' := by
+      (gOf σstep ((loopCut pc ret w).envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   have hn := len_lt h
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .bin .add .W64 (.lit 24) (.var 31)) (e32 := .var 32)
     rfl rfl rfl rfl
     (cov_slot hcov h3 fun _ _ => rfl)
-    ⟨hdf, hi1, ?_, ?_, ?_, b', ts', h32, hH, hsl⟩
+    ⟨hdf, hi1, ?_, ?_, ?_, b', ts', h32, hH, hsl, hth⟩
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (g 31) = _
     simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
     rw [h31, ← BitVec.ofNat_add, Nat.mul_add, Nat.mul_one, Nat.add_comm]
@@ -271,20 +272,21 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     rw [h34, sub_one (by omega) (by omega), Nat.sub_sub]
 
 /-- **The last form done**: after form `i = n - 1`'s clone is in its slot, a leaf from a loop cut to `done`. -/
-theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st)
+theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + done.i))
     (hok : edgeOk2 σlast (loopCut pc ret w) done 2 Sy lim = true)
     (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σlast (loopCut pc ret w) done) = true)
     (h3 : ∀ j < 24, Hp (σX σ0 b) m0 g (g 35 + BitVec.ofNat 64 j))
     {i : Nat} (hlast : i + 1 = fs.length) (h33 : g 33 = BitVec.ofNat 64 (l + i)) {b' : Buf}
     {ts' : List (Option Node)} (hH : Heap rt σ0 b l fs m0 b' ts' st'.data)
-    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hdf : st'.data.df = false) :
+    (hsl : FormSliceAt st'.data.dmem (off b'.ptr (24 * l)) (fs.take (i + 1)) ts') (hth : TreeHts m0 ts')
+    (hdf : st'.data.df = false) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0)
-      (gOf σlast ((loopCut pc ret w).envAt k g st.data)) st' := by
+      (gOf σlast ((loopCut pc ret w).envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   rw [hlast, List.take_length] at hsl
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (cov_slot hcov h3 fun _ _ => rfl)
-    ⟨hdf, ?_, b', ts', hH, hsl⟩
+    ⟨hdf, ?_, b', ts', hH, hsl, hth⟩
   show BinOp.apply .add .W64 (g 33) (BitVec.ofNat 64 1) = _
   rw [h33, add_one, Nat.add_assoc, hlast]
 

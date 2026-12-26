@@ -43,7 +43,7 @@ variable [Host] {rt : Runtime} {S S' N : Nat} {σ : RtState} {sizes xs : List Na
 run's length and offsets, the run's start in ghost `j`. -/
 theorem kcall_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st) (hc : FrameCut A) (hrs : A.rs = rs0)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own)) (hc : FrameCut A) (hrs : A.rs = rs0)
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy [(0, 0, 64)] = true)
     (hdf : st.data.df = false) (hinv : rt.Inv σ st.data.dmem)
     (h26 : g 26 = BitVec.ofNat 64 (q8v m0)) (h27 : g 27 = BitVec.ofNat 64 (32 * q8v m0))
@@ -104,9 +104,9 @@ theorem kcall_pre (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 
 theorem k1_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st) :
+    (hA : At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g' st' (rtRel σ.own)) ∨ AtStop st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25⟩ := hA.p
   obtain ⟨-, -, -, -, hruns, -⟩ := pre_parts hpre
@@ -132,9 +132,9 @@ theorem k1_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 
 theorem k2_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g st) :
+    (hA : At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v xs.length m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g' st' (rtRel σ.own)) ∨ AtStop st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25, e29⟩ := hA.p
   obtain ⟨-, -, -, -, hruns, -⟩ := pre_parts hpre
@@ -159,9 +159,9 @@ theorem k2_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 
 /-- **Back to the median's block**: the three results are `a`, `b`, `c`. -/
 theorem k3_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g st) :
+    (hA : At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v xs.length) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e25, e29, e30⟩ := hA.p
   have e8 : g 8 = reg m0 .r8 := hA.fixed.regs .r8
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK3 ⟨trivial, trivial⟩ ?_

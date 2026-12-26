@@ -110,7 +110,8 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
   have hsingle : b.block 24 = [] ∨ b.block 24 = [(b.ptr, 24 * b.cap)] := by unfold Buf.block; split <;> simp
   have hsplit := live_split (σ := σ0) (b := b) fun x hx => (hold x hx).1
   simp only [Heap, List.flatMap_nil, List.append_nil]
-  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h)⟩, hv, hroom, h.2.2.2.2.1,
+  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), rfl, rfl⟩, hv, hroom,
+    h.2.2.2.2.1,
     fun i hi => ?_, ⟨_, hsplit, hsplit⟩, fun x hx => ?_, ?_,
     fun p hp => h.2.2.2.2.2.2.2.2.2.2.1 p ?_⟩
   · -- the old elements' bytes
@@ -135,7 +136,7 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
 `Vec` and whose dirty ranges are on those or on born regions: off the `Vec`, it is none of them. -/
 theorem kept_mine (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st) (hc : Std c = true)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st (rtRel (σX σ0 b).own)) (hc : Std c = true)
     (hd : c.dirty.all (fun q => (q.1 == 0 || q.1 == 1 || c.born.contains q.1) &&
       decide (q.2.2 ≤ sizeAt c.toCut q.1)) = true)
     {a : BitVec 64} (ha : Mine [] (σX σ0 b) S m0 a) (hv : ¬InRange (reg m0 .rdi) 24 a) :

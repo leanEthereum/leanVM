@@ -57,6 +57,17 @@ abbrev lo (c : Call) : BitVec 64 := rspOf c.m0 - BitVec.ofNat 64 c.n
 
 end Call
 
+/-- A byte of one of the entry's scratch lines. -/
+def oldLine (c : Call) (p : BitVec 64) : Prop :=
+  ∃ i < c.X.T, InRange (lineBlock (c.lines i)).1 (lineBlock (c.lines i)).2 p
+
+/-- A byte of the transcript's proof block at the entry. -/
+def ProofB (c : Call) (p : BitVec 64) : Prop := InRegions (c.h.proof.block 1) p
+
+/-- What `prove`'s run may release: the runtime's bytes, the old scratch lines and the proof's old
+block. -/
+def RelC (c : Call) (p : BitVec 64) : Prop := c.σ.own p ∨ oldLine c p ∨ ProofB c p
+
 /-- **The outer memory**: the runtime's, the `S - 8` bytes below the frame's region, and the bytes
 the dispatches may write (`X.W` of the entry's lines, in the entry's memory). -/
 def Out [Kraken.Labels] (c : Call) (a : BitVec 64) : Prop :=

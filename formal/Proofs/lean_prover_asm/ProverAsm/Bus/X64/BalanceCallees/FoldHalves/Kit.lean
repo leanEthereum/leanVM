@@ -53,7 +53,7 @@ theorem region_get (hc : Std0 c = true) {d : MachineData} {i : Nat} (hi : i < 5)
   rw [Cut.regions_get, rs_get hc hi]
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
+theorem base0 (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 48 ∧ g 5 = reg m0 .rdi ∧ g 4 = reg m0 .rsi ∧
       g 18 = gotAddr "malloc" ∧ g 19 = tabAddr := by
   have hl : c.labels = labsAt := by simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -66,14 +66,14 @@ theorem base0 (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c
   exact ⟨hA.fixed.base_eq, hA.fixed.regs .rdi, hA.fixed.regs .rsi, h3, h4⟩
 
 /-- The frame region. -/
-theorem region0 (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData} :
+theorem region0 (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {d : MachineData} :
     (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by
   rw [region_get hc (by decide), ← (base0 hA hc).1]
   rfl
 
 /-- **The regions `1` to `4`** are bytes the function only reads. -/
 theorem reg0_mine (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {d : MachineData}
     {i : Nat} (hi : i < 5) (hi0 : 0 < i) {b : BitVec 64} {n : Nat}
     (h : (c.envAt k g d).regions[i]? = some (b, n)) : ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j) := by
   obtain ⟨-, h5, h4, h18, h19⟩ := base0 hA hc
@@ -115,7 +115,7 @@ theorem frame_byte (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 
 /-- **A dirty byte** is a frame byte, outer memory or not data memory at the entry. -/
 theorem dirty_cases (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) c.dirty a) : Frm m0 a ∨ Ou σ0 S m0 a ∨ Unm m0 a := by
   simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
     List.contains_eq_mem, decide_eq_true_eq] at hc
@@ -138,7 +138,7 @@ theorem dirty_cases (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S
 
 /-- **A byte the function only reads is as at the entry.** -/
 theorem mine_kept (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (ha : Mine σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   have hu : ¬Unm m0 a := fun hu => ha.not_blk (.inr hu)
   refine hA.frame a fun h => ?_
@@ -178,7 +178,7 @@ theorem res_safe (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) {σ1 : RtState} {
 /-- **The return**: from a cut whose dirty ranges and the leaf's writes lie on the frame's first 48 bytes, the
 result or born regions whose bytes may be written, the contract's return with the runtime at `σ1`. -/
 theorem exit_post (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {S' : SState}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {S' : SState}
     {st' : MachineState} {lim : List (Nat × Nat × Nat)} (hm : Match (c.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hok : exitOk 48 c.toCut S' (.var 16) lim = true) (hx : ExOk c lim = true) {σ1 : RtState}
@@ -233,8 +233,8 @@ theorem exit_post (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     · exact hborn q hq hbo a hin
   have hrt' : RtAt rt σ0 m0 σ1 st'.data :=
     hrt.frame hso (hm.kept_ro hA.wf) (fun a h => (hsafe a h).1) fun l hl i hi h => (hsafe _ h).2 l hl i hi rfl
-  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨h3, hrt'.1, hrt'.2.1.1, h4.mono fun a h => ?_, fun a ha => ?_,
-    hrt'.2.1.2⟩⟩
+  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨rtPost_saved h3 fun _ h => h, hrt'.1, hrt'.2.1.1, h4.mono fun a h => ?_, fun a ha => ?_,
+    hrt'.last⟩⟩
   · rcases h with h | h | h | h
     · obtain ⟨q, hq, hrest⟩ := h
       rcases hcase q hq a ⟨q, List.mem_singleton_self _, hrest⟩ with ⟨-, hs⟩ | hr | ⟨-, h | h⟩

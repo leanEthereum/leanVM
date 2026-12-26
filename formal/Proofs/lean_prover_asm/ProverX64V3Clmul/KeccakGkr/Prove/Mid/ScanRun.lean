@@ -48,7 +48,7 @@ theorem gotRe_eval {env : Env} : gotRe.eval env = gotAddr "realloc" := by
 theorem c267_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At267 k c g st) (hm : Match (c267.envAt k g st.data) w267s.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + c457.i)) (h0 : nSlots c 0 = 0) (hne : nSlots c 1 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) := by
   have hsk0 := hA.p.scanK he
   obtain ⟨wm0, -, -⟩ := w267_ok
   obtain ⟨rdx0, -⟩ := w267_regs
@@ -93,7 +93,7 @@ theorem c267_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 theorem c267_702 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At267 k c g st) (hm : Match (c267.envAt k g st.data) w267s.S1 st'.data)
     (hpc : st'.pc = Host.addrOf (k + c702.i)) (h0 : nSlots c 0 = 0) (h1 : nSlots c 1 = 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c)) := by
   have hsk0 := hA.p.scanK he
   obtain ⟨-, wm1, -⟩ := w267_ok
   let env := c267.envAt k g st.data
@@ -113,7 +113,7 @@ theorem c267_702 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 theorem c267_289 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : At267 k c g st) (hm : Match (c267.envAt k g st.data) w267s.S2 st'.data)
     (hpc : st'.pc = Host.addrOf (k + c289.i)) (hne : nSlots c 0 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c)) := by
   have hsk0 := hA.p.scanK he
   obtain ⟨-, -, wm2⟩ := w267_ok
   obtain ⟨-, rdx2⟩ := w267_regs
@@ -152,9 +152,9 @@ table `0` empty) or the groups built (`c702`, both tables empty). -/
 theorem c267_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At267 k c g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
-      At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' ∨
-        At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' ∨
-        At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st') st := by
+      At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) ∨
+        At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c)) ∨
+        At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c))) st := by
   have hsk := hA.p.scanK he
   have hv : (c267.envAt k g st.data).vars = g := rfl
   have hemp : ∀ (t : Nat), t < 2 → ∀ (b : Bool), (SBool.cmp .eq .W64
@@ -187,7 +187,7 @@ theorem scan_267_702 : Scan702Stmt ScanH := by
   obtain ⟨hmal, hre, hgo⟩ := hH
   -- table `1`'s scan, then the groups
   have hT1 : ∀ {g : Nat → BitVec 64} {st : MachineState},
-      At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (ExitG c k) st := fun hB ↦
     (T1 hp he hmal hre hB).bind fun _ h ↦ by
       rcases h with h | ⟨g', h | h | h⟩

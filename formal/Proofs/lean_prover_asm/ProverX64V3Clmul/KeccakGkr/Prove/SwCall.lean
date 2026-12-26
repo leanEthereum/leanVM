@@ -25,7 +25,8 @@ the ghost `56`).
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverAsm.Statement (ElemsAt SliceAt F192At NatAt)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -150,7 +151,7 @@ theorem blockArea (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List R
     : Mle.FillTab.Area c.S σc c.X lines d b.1 b.2 :=
   ⟨fun _ hi ↦ (h.block_off hb (inRange_of_lt _ hi)).2, h.blockNw hb,
     fun _ hi hs ↦ he.block_not_stack h hb (inRange_of_lt _ hi) (scratchRet_call he hr1 hs),
-    h.frame.2.2.2.2.2.2.1 b (h.blocks b hb).1,
+    h.frame.2.2.2.2.2.1.2.1 b (h.blocks b hb).1,
     fun _ hi ↦ ⟨(h.block_off hb (inRange_of_lt _ hi)).1, (h.blOff b hb _ (inRange_of_lt _ hi)).1⟩⟩
 
 omit [Kraken.Labels] in
@@ -177,7 +178,7 @@ theorem RunAt.sub {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sp
     {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {bl' : List Region}
     (hs : ∀ b ∈ bl', b ∈ bl) : RunAt c lines bl' sp σc d :=
   ⟨h.frame, h.keep, fun b hb ↦ h.blocks b (hs b hb), fun b hb ↦ h.blOff b (hs b hb), h.disp,
-    h.linesFrom, h.stackX, h.ps, h.arr⟩
+    h.linesFrom, h.stackX, h.ps, h.since⟩
 
 omit [Kraken.Labels] in
 /-- Elements from `ptr`: the first at `ptr`, the rest from `ptr + 24`. -/
@@ -221,7 +222,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A cut word in the frame across a walk** whose writes, in region `0`, miss it. -/
 theorem frameWord_walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) {l : List (Nat × Nat × Nat)}
     (hw : writesWithin S l = true) {w : Write} (hwA : w ∈ A.words) (hr : w.r = 0) (hn : w.n = 8)
     (hb : w.off + 8 ≤ 2016) (hl : ∀ q ∈ l, q.1 = 0 ∧ (w.off + 8 ≤ q.2.1 ∨ q.2.2 ≤ w.off)) :
@@ -239,9 +240,9 @@ theorem frameWord_walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 →
 
 /-- **From `c244`**: the output's `block_weights` read, at the fourth division (`c252`). -/
 theorem c244_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hEq, hEn, hmu, hfv⟩ := hA.p
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   obtain ⟨-, cW, cW1576⟩ := w244_ok
@@ -288,8 +289,8 @@ theorem c244_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **The fourth division**, `24 / depth` (`divl %r9d`), to `c253`. -/
 theorem c252_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st') st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hP := hA.p
   have hm := hA.m
@@ -371,9 +372,9 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
       lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hG, hw, ⟨h43n, h43a⟩, hV, hEq, ⟨h52n, h52a⟩, hmu, hfv⟩, hbw, hbl, h56, h63⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, rcx, r8, r9, cW, cW1576⟩ := w253_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -403,7 +404,6 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
   refine At2.walk hp hA w253 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c253.envAt k g st.data
   have hb0 := region0 hA (A := c253) rfl
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r0]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -496,6 +496,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
     rw [← hSS] at hrt
     refine
       { rt := hrt
+        there := fun hT ↦ hrun1.there he hT
         df := hV1.pk.df
         rsp16 := ?_
         nLog := (hm.regs .rsi _ rsi).trans hV.pk.g31
@@ -660,7 +661,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         rw [toNat_add_ofNat _ _ (by omega)]; omega
     · exact .inr (.inr (w_out hrun1 hp))
     · exact .inr (.inr (w_out hrun1 (.inr (.inr hp))))
-  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1 List.mem_cons_self
+  refine ⟨callEff_rt he hA rfl hrun1 hr1 List.mem_cons_self
       (Wx := fun p ↦ InRange (c.base + BitVec.ofNat 64 208) 24 p ∨ D p ∨
         ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) hWx
       (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hf2.1
@@ -672,7 +673,9 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
         · exact .inr (.inr (.inl (.inr (.inl hp))))
         · exact .inr (.inr (.inl (.inr (.inr hp))))
         · exact .inr (.inr (.inr hp)))
-      hsv.1 _ _,
+      hsv.1 _ _ (fun q ⟨i, hi, h⟩ ↦ ⟨hrun1.linesFrom i hi q h, fun hin ↦
+        (born_out (hrun1.linesFrom i hi q h)).elim (regByte he hA ⟨rfl, rfl⟩ hin).1
+          (not_unm_of_isSome (regByte he hA ⟨rfl, rfl⟩ hin).2)⟩),
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] swRes env st2.data) e267_cov
       (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), ?_⟩
@@ -818,7 +821,7 @@ theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memc
     (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
       lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At267 k c g' st') st :=
   (c207_step hp he hmc hA).bind fun _ ⟨_, h218⟩ ↦
     (c218_step hp he hfree h218).bind fun _ h220 ↦

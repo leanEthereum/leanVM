@@ -108,7 +108,7 @@ a nonempty slice data memory at the entry, none of the runtime's, apart from the
 the trees. -/
 theorem pass_pre (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + 144 ≤ S)
     (h16 : (rspOf m0).toNat % 16 = 8) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 144)
-    (hk0 : Kept m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
     (hB : Built σ0 m0 σ d1 (frAt m0 16) fs sh) (hrdi : reg d1 .rdi = frAt m0 16)
     (hrdx : reg d1 .rdx = off (reg d1 .rsi) (24 * fs2.length)) (hsl : FormSliceAt d1.dmem (reg d1 .rsi) fs2 ts2)
     (hhs : hs.length = fs2.length)
@@ -123,7 +123,7 @@ theorem pass_pre (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hL : LiveApart σ0 m0.
     (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
     (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
     SpecExtendPre rt S' H σ sh.buf fs.length fs2 ts2 hs d1 :=
-  ext_pre hC hL hSr (by decide) (by decide) h16 (by decide) hrsp hk0 hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS
+  ext_pre_rt hC hL hSr (by decide) (by decide) h16 (by decide) hrsp hk0 hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS
     htspw
 
 end

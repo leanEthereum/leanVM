@@ -98,9 +98,9 @@ theorem size_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0)
 /-- **From the median's block to the sizes' loads.** -/
 theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st) :
+    (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMs rt σ c v xs.length sizes.length) g' st') st := by
+      ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMs rt σ c v xs.length sizes.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e18, e19, e20, e21⟩ := id hA.p
   obtain ⟨ia, hia, ha⟩ := e19
   obtain ⟨ib, hib, hb⟩ := e20
@@ -129,7 +129,7 @@ theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ 
   · refine (panic_false hc.1 ?_).elim
     show (E.load 4 0 8).toNat < (E.load 2 8 8).toNat
     rw [Lb, L2]; exact elem_lt hpre (by omega)
-  · have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  · have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hkeep := keeps_leaf hpre hS hA frameCut_md hm wwMd
     set g' := gOf σMM E with hg'
     have e22 : g' 22 = sp + BitVec.ofNat 64 (xs.getD ia 0) * BitVec.ofNat 64 8 := by

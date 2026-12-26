@@ -102,7 +102,7 @@ writes stay in the frame below the first claim's `mu` (as `free_stepM`, whose le
 return address): at `B`, with the run without `b`, its blocks and `mu` as at `st`. -/
 theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hdf : st.data.df = false) {b : Region} {bl : List Region} (hrun : MidRun c (b :: bl) st.data)
     (hregs : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
       ∃ b' ∈ bl, InRange b'.1 b'.2 p)
@@ -117,12 +117,12 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hPB : ∀ d : MachineData, d.df = false → MidRun c bl d →
       (∀ b' ∈ bl, AgreeOn st.data.dmem d.dmem b'.1 b'.2) →
       AgreeOn st.data.dmem d.dmem (BitVec.ofNat 64 (fr c 1560)) 384 → PB g d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 : SameOutside st.data.dmem st1.data.dmem (InLim env lim0) :=
     hm.sameOutside_within hA.wf hW
   have hstk : ∀ p, InLim env lim0 p → scratchRet c.m0 c.n p := fun p hp ↦ lim0_stack he hb0 hp
@@ -153,7 +153,10 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     rw [hrdi] at hbw'
     exact ProverX64V3Clmul.Runtime.not_inRange_of_apart (List.rel_of_pairwise_cons hdj hb') hbw'
       (hpre.2.2.1.2.2 _ (hr1run.blocks b' (.tail _ hb')).1).2.1 h'
-  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf1⟩ rfl
+  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
+      show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
+      rw [show st1.data.regs.get64 .rdi = _ from hrdi]
+      exact free_off he hr1 (b := b) fun p hp ↦ he.block_not_stack hr1run List.mem_cons_self hp⟩⟩, hdf1⟩ rfl
     (σ := []) (res := []) (resM := []) (p := pB) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOf c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
@@ -161,12 +164,16 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
   · exact absurd (h0.symm.trans hrdi).symm hbne
   rw [hrdi] at hpost hl
   have hrun2 := hr1run.free he hr1 hpos hdj hpost hl
-  have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_post hpost
-  refine ⟨callEff_rt he hA hA0 hk01 hr1run hr1 (List.mem_singleton_self _)
+  have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_postRel hpost fun _ h ↦ h
+  refine ⟨callEff_rt he hA hA0 hr1run hr1 (List.mem_singleton_self _)
       (Wx := InRange b.1 b.2) (fun p h ↦ .inr (.inl ⟨b, List.mem_cons_self, h⟩))
       (fun p hp ↦ (hregs p hp).imp_right fun ⟨b', hb', hin⟩ ↦
         ⟨⟨b', .tail _ hb', hin⟩, fun hx ↦ absurd hx (hap b' hb' p hin)⟩)
-      hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
+      hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _ (fun q h ↦ by
+        have hq := (hr1run.blocks b List.mem_cons_self).2 q h
+        exact ⟨hq, fun hin ↦ (hregs q hin).elim
+          (fun r ↦ (born_out hq).elim r.1 (not_unm_of_isSome r.2))
+          fun ⟨b', hb', hin'⟩ ↦ hap b' hb' q hin' h⟩),
     fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcv (H' := NoH _)
       (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), ?_⟩
@@ -195,7 +202,7 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     have hqn : (c.base + BitVec.ofNat 64 (1576 + i)).toNat = c.base.toNat + (1576 + i) :=
       toNat_add_ofNat _ _ (by omega)
     have hmap : (st1.data.dmem.get? (c.base + BitVec.ofNat 64 (1576 + i))).isSome :=
-      hk01 _ (he.stack_mapped hq)
+      hk01.getRt (he.stack_not_rel hq) (he.stack_mapped hq)
     have hG : ∀ p, oldLine c p → ¬scratchRet c.m0 c.n p := fun _ hp ↦ (he.oldLine_off hp).1
     refine hf.2.2.2.1 _ fun hx ↦ ?_
     rcases hx with hx | hx | hx | hx
@@ -213,9 +220,9 @@ theorem σTab_93 {env : Env} : gOf σTab env 93 = addrOf redLabel := by
 
 /-- **After the accumulators' `free`** (`c1597`): the table brought in, at `c1598`. -/
 theorem c1597_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1597 (fun g d ↦ PAcc c (sp1 c) g d) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1597 (fun g d ↦ PAcc c (sp1 c) g d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨cW, cWm⟩ := w1597_ok
   refine At2.walk hp hA w1597 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
     edge_stepTab (B := c1598) (PB := P1598 c) he hA rfl (fun _ _ ↦ rfl) rfl hm hpc cW e1598b e1598b_cov (by decide) rfl rfl rfl
@@ -230,9 +237,9 @@ theorem c1597_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 buffer freed (`c1597`), then the table (`c1597_step`). -/
 theorem c1590_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r8, rdi, cW0, cW1⟩ := w1590_ok
   obtain ⟨cWf, cWm⟩ := w1590_mu
   have hP := hA.p

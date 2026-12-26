@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import Bridge.ProverAsm.Statement.Commit.X64
 public import Bridge.ProverAsm.Statement.Bus.Layout
 public import Bridge.ProverAsm.Statement.RawVec
@@ -503,11 +504,12 @@ elements, the old elements' bytes then the 24 bytes RSI pointed at, and `pull` l
 buffer's block below `2^63` bytes and live, the old blocks among the live ones replaced by the new
 (`SwapLive`); each new buffer the old one or handed out of the runtime's memory, unmapped memory or either old
 block (the second `grow_one` may reuse what the first freed); the `Flushes` not the runtime's; the direction flag
-clear. The forms the moved bytes describe are not restated: what they own is apart from everything written. -/
+clear. The forms the moved bytes describe are not restated: what they own is apart from everything written.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def PairPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   let old := bP.block 24 ++ bL.block 24
-  ∃ σ' bP' bL', RtPost rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions old p) m m' ∧
+  ∃ σ' bP' bL', NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions old p) (InRegions old) m m' ∧
     VecHdrAt m'.dmem a bP' (lP + 1) ∧ VecHdrAt m'.dmem (off a 24) bL' (lL + 1) ∧
     24 * bP'.cap < 2 ^ 63 ∧ 24 * bL'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem bP'.ptr (bytesOf m.dmem bP.ptr (24 * lP) ++ bytesOf m.dmem (reg m .rsi) 24) ∧
@@ -551,9 +553,10 @@ def DropFormsPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (ns 
 
 /-- `drop_glue::<[Form]>`'s postcondition: the runtime goes to some `σ'` and takes back the trees' blocks, the
 only memory besides its own, the stack and what was unmapped that changes; the live blocks the old ones less
-those; the direction flag clear. -/
+those; the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostFree`). -/
 def DropFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (ns : List (Option Node)) (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRegions (ns.flatMap formBlocks)) m m' ∧
+  ∃ σ', NativeRustcX64.Sym.Cfg.RtPostFree rt S σ σ' (InRegions (ns.flatMap formBlocks)) m m' ∧
     σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false
 
 end

@@ -36,10 +36,13 @@ public section
 /-- **A gift the runtime does not own after the call is a write.** -/
 theorem Frame.giftW [Kraken.Labels] {rt : Runtime} {σ σ' : RtState} {W G1 G2 : BitVec 64 → Prop}
     {m m' : MachineData} (hf : ProverX64V3Clmul.KeccakGkr.Frame rt σ σ' W (fun p ↦ G1 p ∨ G2 p) m m')
-    (hno : ∀ p, G1 p → ¬σ'.own p) :
+    (hno : ∀ p, G1 p → ¬σ'.own p) (hmap : ∀ p, G1 p → (m'.dmem.get? p).isSome) :
     ProverX64V3Clmul.KeccakGkr.Frame rt σ σ' (fun p ↦ W p ∨ G1 p) G2 m m' := by
   obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  refine ⟨fun p hp hm ↦ ?_, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  · by_cases h1 : G1 p
+    · exact hmap p h1
+    · exact hk p (fun h ↦ h.elim (fun h ↦ hp (.inl h)) fun h ↦ h.elim h1 fun h ↦ hp (.inr h)) hm
   · rcases h with h | h | (h | h) | h
     · exact .inl h
     · exact .inr (.inl (.inl h))
@@ -149,10 +152,15 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
   obtain ⟨hfs, hpv, hov, hobl, hsl, hslots, hdis⟩ := h.ps
   have hnwT : NoWrap T psSize := he.apart3.2.1
   have hla := h.frame.2.2.1
-  have hk : Kept d.dmem d'.dmem := hrp.1.2
   -- the call's frame: its gift on the `RawVecInner` a write
-  have hf0 := Frame.giftW (G1 := InRange (reg d .rdi) 16) (G2 := ProofB c) (Frame.of_post hrp)
-    fun p hp ho ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩ ho
+  have hf0 := Frame.giftW (G1 := InRange (reg d .rdi) 16) (G2 := ProofB c) (Frame.of_postRel hrp fun _ h ↦ .inr h)
+    (fun p hp ho ↦ hno p ⟨_, List.mem_singleton_self _, hp⟩ ho) fun p hp ↦ by
+      obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+      by_cases h8 : i < 8
+      · exact hraw.1.1 i h8
+      · have := hraw.2.1 (i - 8) (by omega)
+        rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat,
+          show 8 + (i - 8) = i by omega] at this
   have hsame := hf0.2.2.2.1
   -- what the call writes: a new block's bytes, its stack, the `RawVecInner`
   have hW : ∀ p, (σc.own p ∨ (scratch d c.S p ∨ InRange (reg d .rdi) 16 p) ∨ ProofB c p ∨
@@ -263,7 +271,8 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
         rw [add_add_ofNat]
         exact agA _ (by simp only [openingsOff, psSize]; omega)
           (.inr (by simp only [openingsOff, proofOff]; omega)),
-      blocksLive_keep hobl hk fun b hb ↦ hrestLive b (List.mem_append_left _ hb),
+      blocksLive_keep hobl (fun b hb ↦ agB b (List.mem_append_left _ hb)) fun b hb ↦
+        hrestLive b (List.mem_append_left _ hb),
       hsl, fun i hi hs' ↦ ?_, ?_⟩
     · have hle := hov.2.2.2
       have hcap0 : c.h.openings.cap ≠ 0 := fun h0 ↦ by
@@ -280,7 +289,7 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
           b ∈ c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1) := fun b hb ↦ by
         simp only [List.mem_append, List.mem_flatMap]
         exact .inr ⟨_, List.getElem_mem hs', hb⟩
-      refine bytesVecAt_keep (hslots i hi hs') hk (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb' b hb))
+      refine bytesVecAt_keep (hslots i hi hs') (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb' b hb))
         fun b hb ↦ hrestLive b (hsb' b hb)
       rw [add_add_ofNat]
       exact agB _ hob _ (by simp only [vecSize] at *; omega)
@@ -294,13 +303,13 @@ theorem RunAt.grow (he : Entry c) (h : RunAt c lines bl sp σc d)
       fun p hp ↦ prov_of_born ((h.blocks b hb).2 p hp)⟩,
     fun b hb p hp ↦ ⟨by rw [hsh]; exact (h.blOff b hb p hp).1,
       fun hin ↦ (h.blOff b hb p hp).2 (.inl hin), fun ⟨q, hq, hin⟩ ↦ ?_⟩,
-    DispAt.of_agree h.disp hk hnS (fun q hq ho ↦ h.shared_not_src hq (hf0.2.2.2.2.1 q ho))
-      fun i hi hpos' ↦ hlive _ ((h.disp.tls i hi).2.1 hpos') (Nat.mul_pos (by decide) hpos')
+    h.disp.of_run hf0 hnS (fun q hq hs ↦ h.shared_not_src hs (.inr (.inr hq))) (fun i hi hpos' ↦ hlive _ ((h.disp.tls i hi).2.1 hpos') (Nat.mul_pos (by decide) hpos')
         fun hpb ↦ h.stackX _ (.inr (proofB_ps hpb))
-          (.inl (.inr (.inr ⟨i, hi, inRange_first (Nat.mul_pos (by decide) hpos')⟩))),
+          (.inl (.inr (.inr ⟨i, hi, inRange_first (Nat.mul_pos (by decide) hpos')⟩))))
+      fun b hb ↦ ((hswap b).mp hb).imp And.left fun hb q hq hs ↦ h.shared_not_src hs (hsrc q ⟨b, hb, hq⟩),
     fun i hi p hp ↦ prov_of_born (h.linesFrom i hi p hp),
     fun q hq ↦ ?_, hps', fun p hp ↦ h.src_prov (hsrc p hp),
-    fun hT' q hq ↦ (hnS q (Disp.shared_of_array hT' hq)).trans (h.arr hT' q hq)⟩, hcap⟩
+    fun hT' ↦ started_trans (h.started hT') (.of_eq fun q hq ↦ hnS q (Disp.shared_of_array hT' hq))⟩, hcap⟩
   · -- the frame's writes
     rcases hp with hp | hp | hp
     · exact .inl hp

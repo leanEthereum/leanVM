@@ -144,7 +144,7 @@ theorem flags_of_pin (hps : PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d)
     (hg : FlagsGap cx.G0 d.dmem a) :
     NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc lanes m0 pin (a + BitVec.ofNat 64 i) := by
   obtain ⟨-, hk, ⟨-, hfr, -⟩, -, -, -, hbuf, htab, -⟩ := hps
-  refine ⟨hg.1, fun i hi => ⟨.inr (.inl (unm_of_kept hk (hg.2 i hi))), fun ⟨r, hr, hq⟩ => ?_⟩⟩
+  refine ⟨hg.1, fun i hi => ⟨rtMem_of_none hk (hg.2 i hi), fun ⟨r, hr, hq⟩ => ?_⟩⟩
   have hm : (d.dmem.get? (a + BitVec.ofNat 64 i)).isSome := by
     rcases List.mem_append.mp hr with hr | hr
     · rcases List.mem_append.mp hr with hr | hr

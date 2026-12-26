@@ -22,8 +22,8 @@ set_option Elab.async false
 
 /-- **A lane done**: at the next lane `n` (`c192`) or at the copy out. -/
 def LaneOut [Host] (k : Nat) (x : Ctx) (n : Nat) (st : MachineState) : Prop :=
-  (∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st) ∨
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st ∧ (g' 47).toNat = n
+  (∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st (rtRel x.Rel)) ∨
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st (rtRel x.Rel) ∧ (g' 47).toNat = n
 
 end
 

@@ -208,18 +208,18 @@ theorem PoolAt.noPanic {p wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt p 
   h.2.2.2.2.2.2.2.2.2.2.2.2
 
 /-- A started worker's parker word is data memory. -/
-theorem PoolAt.parkerMapped {p wp : BitVec 64} {T : Nat} {d : DataMem} (h : PoolAt p wp T d) {i : Nat}
+theorem PoolAt.parkerMapped {p wp : BitVec 64} {T : Nat} {d : DataMem} (hT : 2 ≤ T) (h : PoolAt p wp T d) {i : Nat}
     (hi : i < T) (ho : WordAt d (onceAddr wp i) 4 0) : Mapped d (parkerOf d wp i) 4 := fun j hj ↦
-  h.2.2.2.2.2.2.2.2.2.2.2.1 _ (.inr (.inr ⟨i, hi, ho, by
+  h.2.2.2.2.2.2.2.2.2.2.2.1 _ ⟨hT, .inr (.inr ⟨i, hi, ho, by
     simp only [InRange]
     unfold parkerOf
     rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-    omega⟩))
+    omega⟩)⟩
 
 omit [Kraken.Labels] in
 /-- The wake loop's bytes are the pool's. -/
-theorem Parkers.poolMem {p wp : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64}
-    (h : Parkers wp T d q) : PoolMem p wp T d q := .inr (.inr h)
+theorem Parkers.poolMem {p wp : BitVec 64} {T : Nat} {d : DataMem} {q : BitVec 64} (hT : 2 ≤ T)
+    (h : Parkers wp T d q) : PoolMem p wp T d q := ⟨hT, .inr (.inr h)⟩
 
 omit [Kraken.Labels] in
 /-- `PoolMem` reads only the workers' array: it is the same in memory that agrees there. -/
@@ -247,14 +247,22 @@ theorem poolMem_congr {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
      fun h' ↦ h'.of_agree fun j hj ↦ hb i hi _ j (by unfold workerBytes workerOnce; omega)⟩
   unfold PoolMem
   constructor
-  · rintro (h1 | h1 | ⟨i, hi, h2, h3⟩)
-    · exact .inl h1
-    · exact .inr (.inl h1)
-    · exact .inr (.inr ⟨i, hi, (ho i hi).mp h2, by rwa [← hw i hi]⟩)
-  · rintro (h1 | h1 | ⟨i, hi, h2, h3⟩)
-    · exact .inl h1
-    · exact .inr (.inl h1)
-    · exact .inr (.inr ⟨i, hi, (ho i hi).mpr h2, by rwa [hw i hi]⟩)
+  · rintro ⟨hT, h1 | h1 | ⟨i, hi, h2, h3⟩⟩
+    · exact ⟨hT, .inl h1⟩
+    · exact ⟨hT, .inr (.inl h1)⟩
+    · exact ⟨hT, .inr (.inr ⟨i, hi, (ho i hi).mp h2, by rwa [← hw i hi]⟩)⟩
+  · rintro ⟨hT, h1 | h1 | ⟨i, hi, h2, h3⟩⟩
+    · exact ⟨hT, .inl h1⟩
+    · exact ⟨hT, .inr (.inl h1)⟩
+    · exact ⟨hT, .inr (.inr ⟨i, hi, (ho i hi).mpr h2, by rwa [hw i hi]⟩)⟩
+
+omit [Kraken.Labels] in
+/-- `poolMem_congr` where the agreement on the workers' array is known with two threads or more: with one
+there is no pool memory. -/
+theorem poolMem_congr_of {p wp : BitVec 64} {T : Nat} {d d' : DataMem}
+    (h : 2 ≤ T → ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q) (q : BitVec 64) :
+    PoolMem p wp T d' q ↔ PoolMem p wp T d q :=
+  ⟨fun hq ↦ (poolMem_congr (h hq.1) q).mp hq, fun hq ↦ (poolMem_congr (h hq.1) q).mpr hq⟩
 
 /-- The bytes of a dispatch's thread that the publication reads or writes, besides the pool's: the
 statics, `IN_TASK` at `it`, `WORKER_ID` at `cell`. -/
@@ -402,13 +410,14 @@ theorem PubPre.of_agree {T : Nat} {it cell : BitVec 64} {w0 : Nat} {σ σ' : RtS
     itOwn := hown }
 
 /-- **The pool's facts in new memory** where the pool is between two dispatches (`PoolAt`) with the
-same workers' array, for a runtime that does not own the pool's memory. -/
+same workers' array and `Pool::entry` closed (`hen`: after a dispatch, by the end of its wait), for a runtime that does not own the pool's memory. -/
 theorem _root_.ProverAsm.Runtime.PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
     {d d' : DataMem} (h : PoolPre p wp T it cell σ d) (hpool : PoolAt p wp T d')
     (harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q)
-    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
+    (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q)
+    (hen : ∃ v, entryClosed ≤ v ∧ WordAt d' (p + BitVec.ofNat 64 poolEntry) 8 v) : PoolPre p wp T it cell σ' d' := by
   have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
-  exact ⟨hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
+  exact ⟨h.align, hen, hpool, h.workers, fun q hq ↦ h.statics q ((hpm q).mp hq), fun hq ↦ h.itApart ((hpm it).mp hq),
     fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
     fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
       rw [parkerOf_congr hi harr]
@@ -417,16 +426,17 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {i
 /-- **The pool's facts survive** a change of memory that keeps the pool's memory and the statics,
 for a runtime that does not own the pool's memory. -/
 theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ σ' : RtState}
-    {d d' : DataMem} (h : PoolPre p wp T it cell σ d)
+    {d d' : DataMem} (hT : 2 ≤ T) (h : PoolPre p wp T it cell σ d)
     (hag : ∀ q, PoolMem p wp T d q ∨ Statics q → d'.get? q = d.get? q)
     (hown : ∀ q, PoolMem p wp T d q → ¬ σ'.own q) : PoolPre p wp T it cell σ' d' := by
-  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦ hag q (.inl (.inr (.inl hq)))
+  have harr : ∀ q, InRange wp (workerBytes * T) q → d'.get? q = d.get? q := fun q hq ↦
+    hag q (.inl ⟨hT, .inr (.inl hq)⟩)
   have hpm : ∀ q, PoolMem p wp T d' q ↔ PoolMem p wp T d q := poolMem_congr harr
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h.pool
   have hP : ∀ {o n v : Nat}, o + n ≤ poolBytes → WordAt d (p + BitVec.ofNat 64 o) n v →
       WordAt d' (p + BitVec.ofNat 64 o) n v := fun hon hw ↦ hw.of_agree fun i hi ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hag _ (.inl (.inl (inRange_add (by unfold poolBytes at *; omega) (by omega))))
+    exact hag _ (.inl ⟨hT, .inl (inRange_add (by unfold poolBytes at *; omega) (by omega))⟩)
   have hS : ∀ {a : BitVec 64} {n v : Nat}, (∀ i < n, Statics (a + BitVec.ofNat 64 i)) → WordAt d a n v →
       WordAt d' a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ hag _ (.inr (ha i hi))
   have hpool : PoolAt p wp T d' := by
@@ -434,7 +444,7 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {
       hS (fun i hi ↦ .inr (.inl (by
         rw [BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
         exact inRange_add (by decide) (by unfold poolStaticBytes; omega)))) h2,
-      fun i hi ↦ by rw [hag _ (.inl (.inl (inRange_add (by decide) hi)))]; exact h3 i hi, h4,
+      fun i hi ↦ by rw [hag _ (.inl ⟨hT, .inl (inRange_add (by decide) hi)⟩)]; exact h3 i hi, h4,
       hP (by decide) h5, hP (by decide) h6, hP (by decide) h7, hP (by decide) h8, hP (by decide) h9,
       fun i hi ↦ by
         rw [harr _ (by
@@ -445,15 +455,24 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_agree {p wp : BitVec 64} {T : Nat} {
         exact h10 i hi,
       h11, fun q hq ↦ by rw [hag q (.inl ((hpm q).mp hq))]; exact h12 q ((hpm q).mp hq),
       hS (fun i hi ↦ .inr (.inr (inRange_add (by decide) hi))) h13⟩
-  exact h.of_pool hpool harr hown
+  exact h.of_pool hpool harr hown (h.closed.imp fun _ hv ↦ ⟨hv.1, hP (by decide) hv.2⟩)
+
+/-- **The runtime's state survives a dispatch's writes** for a run that states what it keeps with `rtRel R`:
+no byte of a live block is in `R`. -/
+theorem RtAt.of_same_rt {rt : Runtime} {σ : RtState} {d d' : DataMem} {W R : BitVec 64 → Prop}
+    (h : RtAt rt σ d) (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel R) d d')
+    (hR : ∀ b ∈ σ.live, ∀ i < b.2, ¬R (b.1 + BitVec.ofNat 64 i))
+    (hw : SameOutside d d' W) (hown : ∀ q, W q → ¬ σ.own q)
+    (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ d' :=
+  ⟨rt.inv_frame σ _ _ h.1 fun q hq ↦ hw q fun hW ↦ hown q hW hq, LiveApart.of_kept_rt h.2.1 hk hR,
+    GotSlots.of_sameOutside h.2.2 hw hgot⟩
 
 /-- **The runtime's state survives a dispatch's writes**: memory kept mapped, and changed only at
 bytes `W` that are neither the runtime's nor a GOT slot's. -/
 theorem RtAt.of_same {rt : Runtime} {σ : RtState} {d d' : DataMem} {W : BitVec 64 → Prop}
     (h : RtAt rt σ d) (hk : Kept d d') (hw : SameOutside d d' W) (hown : ∀ q, W q → ¬ σ.own q)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) : RtAt rt σ d' :=
-  ⟨rt.inv_frame σ _ _ h.1 fun q hq ↦ hw q fun hW ↦ hown q hW hq, LiveApart.of_kept h.2.1 hk,
-    GotSlots.of_sameOutside h.2.2 hw hgot⟩
+  RtAt.of_same_rt h (R := fun _ ↦ False) (Kept.toRel hk) (fun _ _ _ _ h ↦ h) hw hown hgot
 
 end
 

@@ -94,7 +94,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       obtain ⟨rfl, rfl⟩ := hb
       exact ⟨(g 22, 624), hlive _ (by simp [hBlocks]), fun i hi => inRange_add hi⟩
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 2064 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hMal_regs.1]
       show E0.base 0 + BitVec.ofInt 64 0 = _
@@ -102,7 +102,8 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       exact BitVec.add_zero _
     have hs1 := hm.sameOutside_within hA.wf (callOk2_within hMal_call)
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-      RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
+      RtOk.write hrt hs1 hk1 fun a ha =>
+        lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
     -- a byte of the caller's is in no block
     have hnotB : ∀ {x}, x ∈ [(g 23, 336)] ++ hBlocks g s → ∀ {p}, InRange x.1 x.2 p → ¬Mine σ0 S m0 p :=
       fun hx _ hp => (newBlk_byte (S := S) hnb ⟨_, hx, hp⟩).2.2.1
@@ -118,8 +119,8 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       rw [h25]
       rfl
     have hPc : MemsetPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-      refine ⟨⟨rtPre_callee_stackOk (Sr := 0) (pre_rt hpre) (by omega) hrsp hk0, ?_, ?_, ?_⟩,
-        rtPre_callee_stackOk (pre_rt hpre) hSr hrsp hk0, hm.df.trans hdf⟩
+      refine ⟨⟨rtPre_callee_stackOk_rt (Sr := 0) (pre_rt hpre) (by omega) hrsp hk0, ?_, ?_, ?_⟩,
+        rtPre_callee_stackOk_rt (pre_rt hpre) hSr hrsp hk0, hm.df.trans hdf⟩
       · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
         rw [hrdi, hrdx]
         exact fun i hi => hk1 _ (hB.1 i (by omega))
@@ -158,7 +159,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
         obtain ⟨i, hi, rfl⟩ := addr_of_range hxp'.1 hxp'.2
         exact NewBlk.not_stack hpre hbx hi (hscB h)
     have hframe := hso.trans hsc
-    refine ⟨⟨hframe.mono fun a h => .inr (.inl h), fun a h => ?_, fun r b n hr i hi h => ?_, hk2, hsav.1⟩,
+    refine ⟨⟨hframe.mono fun a h => .inr (.inl h), fun a h => ?_, fun r b n hr i hi h => ?_, Kept.toRel hk2, hsav.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
       aligned_ok hpre hS (c := hSet) (by decide) (show g 17 = _ from h17),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
@@ -181,7 +182,8 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
         rw [show E0.regions[6]? = some (g 22, 624) from h6, Option.some.injEq, Prod.mk.injEq] at hr
         obtain ⟨rfl, rfl⟩ := hr
         exact (hRc h).2 ⟨(g 22, 624), List.mem_cons_self, inRange_add hi⟩
-    · exact RtOk.write hrt1 hframe hk2 fun a h => h.elim
+    · exact RtOk.write hrt1 hframe hk2
+        fun a h => h.elim
         (fun h => safe_live hrt1 (hlive (g 23, 336) (by simp)) (hblkB h).1)
         (fun h => safe_stack hpre hrt1 (hscB h))
     · exact HTables.keep hpre hS ht1 (by decide) hframe fun a h =>
@@ -217,7 +219,8 @@ theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (fun q hq => by cases hq) (aligned_ok hpre hS (c := h347) (by decide) (show g 17 = _ from h17))
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨⟨h24, h25, hn0, h8, ⟨hm.df.trans hdf, ⟨h22, h22a⟩, σ, s,
-      (RtOk.write hrt hs hk fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil), hperm, fun x hx => (hnb x hx).kept hk,
+      (RtOk.write hrt hs hk fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil), hperm,
+      fun x hx => (hnb x hx).kept hk,
       (HTables.keep hpre hS ht (by decide) hs fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil)⟩,
       fun i hi => (hsame _).trans (hby i hi)⟩, h26⟩⟩
   · -- the last element is data memory

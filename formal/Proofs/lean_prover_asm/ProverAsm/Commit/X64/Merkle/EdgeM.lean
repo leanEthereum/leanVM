@@ -76,7 +76,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt : Nat} {σ0 : RtState} {m0 : Mac
 theorem edge_toM (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {c : Cut2}
     (hc0 : c.rs = rs0) (hcl : c.labels = labs0) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st) {S1 : SState} {st1 : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own)) {S1 : SState} {st1 : MachineState}
     (hm : Match (c.envAt k g st.data) S1 st1.data) (hpc : st1.pc = Host.addrOf (k + 127))
     (hok : edgeOk2 σM c cM 6 S1 [(0, 0, 608)] = true)
     (hcov : (c.dirty ++ [(0, 0, 608)]).all (covered σM [] c cM) = true)
@@ -84,7 +84,7 @@ theorem edge_toM (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ 
     (hcm : Cm rt σ0 m0 nl σr g st.data) (hn : Nodes σ0 m0 nl σr g) (ha : Args rw dw lw)
     (hlh : LeafHasherAt st1.data.dmem (g 17 + BitVec.ofNat 64 336) (hasher rw dw lw)) :
     At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cM (fact rt σ0 m0 nl rw dw lw 3)
-      (gOf σM (c.envAt k g st.data)) st1 := by
+      (gOf σM (c.envAt k g st.data)) st1 (rtRel σ0.own) := by
   have h0 : (c.envAt k g st.data).regions[0]? = some (g 17, 616) := by
     show (c.regions g)[0]? = _
     rw [Cut.regions_get, hc0]

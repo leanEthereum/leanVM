@@ -176,7 +176,7 @@ theorem fbytes_p (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : Machine
 
 /-- **`drop_in_place::<Progress>`'s entry state** at the tail call of `finish`. -/
 theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineData}
-    (hso : FSame S σ0 st np m0 m1) (hk : Kept m0.dmem m1.dmem) (hrsp : rspOf m1 = rspOf m0)
+    (hso : FSame S σ0 st np m0 m1) (hk : KeptRel (RelF σ0 (Xf st np)) m0.dmem m1.dmem) (hrsp : rspOf m1 = rspOf m0)
     (hdf : m1.df = false) {σ1 : RtState} (hσ : RtIn rt σ0 m0 (Xf st np) σ1 m1)
     (hkeep : ∀ b ∈ σ0.live, b ≠ (np, 32 * lenOf st) → b ∈ σ1.live)
     (hrdi : reg m1 .rdi = off (reg m0 .rsi) 272) {f : BitVec 64} {nf : Nat} (hfp : fp = some (f, nf)) :
@@ -205,7 +205,7 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     rw [off, toNat_add_ofNat _ _ (by omega)]; omega
   dsimp only [DropPre]
   rw [hrdi]
-  refine ⟨⟨⟨by rw [hrsp]; exact hS0, by rw [hrsp]; exact hS1, by rw [hrsp]; exact hrt.1.2.2.of_kept hk⟩,
+  refine ⟨⟨⟨by rw [hrsp]; exact hS0, by rw [hrsp]; exact hS1, by rw [hrsp]; exact fun i hi => stack_mapped_rt hrt (fun a => xf_off h) hk hi⟩,
       hσ.1, hσ.2.1, fun a ha => hσ.not_stack hrt (fun a => xf_off h) ((hsr a).mp ha), hσ.2.2.1,
       fun l hl i hi ha => hrt.2.2.2.2.2 l hl i hi ((hsr _).mp ha)⟩, hdf, ?_, ?_, ?_, ?_, ?_,
     fun j hj => ?_, fun b hb hb2 => ?_, ⟨fun r hr => ?_, ?_⟩⟩
@@ -226,8 +226,9 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
     refine ⟨UsizeAt.of_eq (d := m0.dmem) (by rw [getD_of_lt hj]; exact u0) fun i hi => ?_,
       UsizeAt.of_eq u8 (hne 8 (by decide))⟩
     have := hne 0 (by decide) i hi; rwa [Nat.add_zero] at this
-  · obtain ⟨-, htail, hX, -, -, hmap⟩ := dblk h hfp hb
-    refine ⟨hkeep b (fpre_live h b htail hb2) fun he => ?_, hmap.of_kept hk⟩
+  · obtain ⟨-, htail, hX, -, -, -⟩ := dblk h hfp hb
+    refine ⟨hkeep b (fpre_live h b htail hb2) fun he => ?_, fun i hi => hk.getRt (dblk_mine h hfp hb hi).not_relF
+      (dblk_mine h hfp hb hi).1⟩
     subst he
     unfold Apart at hX
     simp only at hX
@@ -277,8 +278,9 @@ popped, the result holding the nodes' `Vec` at `np'` (a live block of the nodes'
 blocks the drop frees and off the stack), the cut and the leaf count. -/
 theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : DropSpec rt S)
     {s : MachineState} (hpc : s.pc = Kraken.Labels.label! dropLabel) (hrsp : rspOf s.data = rspOf m0)
-    (hret : retOf s.data = retOf m0) (hsv : Saved m0 s.data) (hdf : s.data.df = false)
+    (hret : retOf s.data = retOf m0) (hsv : SavedRel (RelF σ0 (Xf st np)) m0 s.data) (hdf : s.data.df = false)
     (hso : FSame S σ0 st np m0 s.data) {σ1 : RtState} (hσ : RtIn rt σ0 m0 (Xf st np) σ1 s.data)
+    (hth : SameThreads σ0 σ1)
     (hkeep : ∀ b ∈ σ0.live, b ≠ (np, 32 * lenOf st) → b ∈ σ1.live)
     {np' : BitVec 64} (hnp : (np', 32 * lenOf st) ∈ σ1.live)
     (hlive : ∀ b ∈ σ1.live, b ∈ σ0.live ∨ b = (np', 32 * lenOf st))
@@ -302,7 +304,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
   have hlen := lenOf_pos hB
   obtain ⟨hnl, hbt⟩ := nodes_at hB hf
   obtain ⟨htN, htc, -⟩ := finish_parts hf
-  have hpre := fdpre h hso hsv.2 hrsp hdf hσ hkeep hrdi hfp
+  have hpre := fdpre h hso hsv.kept hrsp hdf hσ hkeep hrdi hfp
   obtain ⟨d, pc⟩ := s
   simp only at hpc
   subst hpc
@@ -312,7 +314,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
   have hkeep2 : ∀ a, (d.dmem.get? a).isSome → ¬σ1.own a → ¬scratchRet m0 S a →
       ¬InRegions (fDrop st up ups f nf) a → s2.data.dmem.get? a = d.dmem.get? a := by
     intro a hm ho hs hr
-    refine hpost.2.2.2.1 a fun hx => ?_
+    refine hpost.frame a fun hx => ?_
     rcases hx with hx | hx | hx | hx
     · exact ho hx
     · exact hs (by have := scratch_ret hx; unfold scratchRet at this ⊢; rwa [hrsp] at this)
@@ -330,7 +332,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
   obtain ⟨⟨hnwq, -⟩, -⟩ := fRs_off h (r := (reg m0 .rdi, cutTreeBytes)) List.mem_cons_self
   have hq : ∀ i < 40, s2.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
       d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi =>
-    hkeep2 _ (hsv.2 _ (q_mineF h hi).1) (hσ.not_mine (q_mineF h hi)) (q_mineF h hi).2.2.1
+    hkeep2 _ (hsv.kept.getRt (q_mineF h hi).not_relF (q_mineF h hi).1) (hσ.not_mine (q_mineF h hi)) (q_mineF h hi).2.2.1
       (hnotD hnwq (fun x hx _ => (dblk h hfp hx).2.2.2.1) i hi)
   have hqo : ∀ o, o + 8 ≤ 40 → ∀ i < 8, s2.data.dmem.get? (off (reg m0 .rdi) o + BitVec.ofNat 64 i) =
       d.dmem.get? (off (reg m0 .rdi) o + BitVec.ofNat 64 i) := fun o ho i hi => by
@@ -346,7 +348,7 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
   -- runtime's after the drop
   have hhd : Handed S σ0 σ2 (Xf st np) m0 s2.data np' (32 * lenOf st) := by
     refine ⟨fun i hi => by rw [hn i hi]; exact hsome i hi, hnw, fun i hi => ⟨hhand i hi, fun ho => ?_, hstk i hi⟩⟩
-    rcases hpost.2.2.2.2.1 _ ho with h1 | h1 | h1
+    rcases hpost.owns _ ho with h1 | h1 | h1
     · exact hσ.2.1.1 _ hnp i hi h1
     · have := hsome i hi
       rw [Option.isNone_iff_eq_none.mp h1] at this; cases this
@@ -372,9 +374,10 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
   · -- the runtime, across `finish` and the drop
     have hX : ∀ a, Xf st np a → InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a :=
       fun a ha => ⟨(np, 32 * lenOf st), by simp [builderRegions], ha⟩
-    have h01 : RtPost rt S σ0 σ1 (fun a => InRange (reg m0 .rdi) cutTreeBytes a ∨
+    have h01 : RtPostFree rt S σ0 σ1 (fun a => InRange (reg m0 .rdi) cutTreeBytes a ∨
         InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a) m0 d := by
-      refine ⟨hsv, hσ.1, hσ.2.1, hso.mono fun a ha => ?_, fun a ha => ?_, hσ.2.2.1⟩
+      refine ⟨rtPostFree_saved (G := fun a => InRange (reg m0 .rdi) cutTreeBytes a ∨
+        InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail a) hsv fun a ha => Or.elim ha Or.inl fun ha => Or.inr (Or.inr (hX a ha)), hσ.1, hσ.2.1, hso.mono fun a ha => ?_, fun a ha => ?_, hσ.2.2.1, hth⟩
       · rcases ha with ha | ha | ha | ha
         · exact .inr (.inl ha)
         · exact .inr (.inr (.inl (.inl ha)))
@@ -387,8 +390,18 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
         · exact .inl ha
         · exact .inr (.inl ha)
         · exact .inr (.inr (.inr (hX a ha)))
-    exact RtPost.trans h01 hpost hrsp le_rfl
-      (fun a ⟨x, hx, hin⟩ => .inr ⟨x, (dblk h hfp hx).2.1, hin⟩) hS0
+    refine RtPostGive.of_free (Gr := InRegions (builderRegions (reg m0 .rsi) np up ups fp st).tail)
+      (RtPostFree.trans_rt h01 hpost hrsp le_rfl
+        (fun a ⟨x, hx, hin⟩ => .inr ⟨x, (dblk h hfp hx).2.1, hin⟩) hS0) ?_
+    refine KeptRel.trans_rt (R := fun a => σ0.own a ∨ Xf st np a) hsv.kept hpost.keepFree
+      (fun a h => h.elim .inl fun h => .inr (hX a h)) fun a h => ?_
+    rcases h with ho | hg
+    · rcases hσ.2.2.2 a ho with h1 | h1 | h1
+      · exact .inl (.inl h1)
+      · exact .inr h1
+      · exact .inl (.inr (hX a h1))
+    · obtain ⟨x, hx, hin⟩ := hg
+      exact .inl (.inr ⟨x, (dblk h hfp hx).2.1, hin⟩)
   · -- the runtime owns none of the result: `finish` leaves it the caller's and the drop gives back
     -- only the blocks it frees
     intro a ha ho
@@ -399,10 +412,10 @@ theorem ftail_done (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hdrop : Dr
     have ha : a = reg m0 .rdi + BitVec.ofNat 64 (a - reg m0 .rdi).toNat := by
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
     rw [ha] at ho
-    rcases hpost.2.2.2.2.1 _ ho with h1 | h1 | h1
+    rcases hpost.owns _ ho with h1 | h1 | h1
     · exact hσ.not_mine (q_mineF h hi) h1
     · have hm : (d.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 (a - reg m0 .rdi).toNat)).isSome :=
-        hsv.2 _ (q_mineF h hi).1
+        hsv.kept.getRt (q_mineF h hi).not_relF (q_mineF h hi).1
       rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
     · exact hnotD hnwq (fun x hx _ => (dblk h hfp hx).2.2.2.1) _ hi h1
   · -- the tree

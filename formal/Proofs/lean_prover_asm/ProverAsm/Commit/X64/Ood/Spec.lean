@@ -18,7 +18,7 @@ namespace ProverAsm.Commit.X64.Ood
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Statement.TranscriptTier (SampleVecSpec DuplexSpec ReserveSpec duplexStack)
+open ProverAsm.Statement.TranscriptTier (DuplexSpec ReserveSpec duplexStack)
 open ProverAsm.Contract.Commit.MleEvalPar
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Prove.CpuProveExecution
@@ -32,8 +32,8 @@ placed at `k`, under the contracts of its callees `sample_vec`, `mle_eval_par`, 
 `do_reserve_and_handle`, each called with `Sr + 8 ≤ S` bytes of stack (`duplex` with its own). -/
 theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat} {cell tb : BitVec 64} {off : Nat}
      (hS8 : 8 ≤ S) (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S)
-    (hsv : SampleVecSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off) (hDup : DuplexSpec)
-    (hRS : ReserveSpec rt Sr) :
+    (hsv : ProverAsm.Transcript.X64Tier.SampleVec.CallSpec rt Sr) (hmle : MleEvalParSpec rt Sr cell tb off)
+    (hDup : DuplexSpec) (hRS : ReserveSpec rt Sr) :
     OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc := by
   intro σ0 T pool wp sc sponge proof buf cap0 stack htb hoff m0 h
   subst htb hoff
@@ -41,12 +41,12 @@ theorem ood_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Na
       OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st :=
     fun _ h => .inr h
   have hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
-      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' →
+      (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
         OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
     fun _ _ hA => (cW_step h hS8 hp hA).mono fun _ h => .inl h
   have hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' →
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
         OodPost rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0 st.data) ∨ AtStop st) st' :=
     fun _ _ hA => cJ_step hp h hS8 hA hR (fun _ _ hlf hm hpc hret => (res_call h hS8 hSr hRS hA hlf hm hpc hret).bind

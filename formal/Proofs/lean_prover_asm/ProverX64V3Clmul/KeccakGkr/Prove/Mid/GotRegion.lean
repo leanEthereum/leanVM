@@ -39,14 +39,14 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **Other labels and words at a cut**, when they hold. -/
-theorem At2.relabel (hA : At2 k m0 fsz Out H A P g st) {labs : List (Label × Nat)}
+theorem At2.relabel {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {labs : List (Label × Nat)}
     {ws : List Write}
     (hl : ∀ l r, labs.lookup l = some r →
       (A.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec)
     (hk : ∀ w ∈ ws, ∀ i < w.n,
       st.data.dmem.get? ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
         some (Sym.byteOf (w.v.eval (A.envAt k g st.data)) i)) :
-    At2 k m0 fsz Out H { A with labels := labs, words := ws } P g st :=
+    At2 k m0 fsz Out H { A with labels := labs, words := ws } P g st rel :=
   ⟨hA.pc, hA.fixed, hA.wf, { hA.m with labels := hl, known := fun w hw i hi ↦ hk w hw i hi },
     hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
 
@@ -90,14 +90,14 @@ theorem got_bytes {l : Label} (hl : l ∈ runtimeSyms) {lines : Nat → BitVec 6
     (h : RunAt c lines bl sp σc d) {i : Nat} (hi : i < 8) :
     d.dmem.get? (gotAddr l + BitVec.ofNat 64 i) =
       some (Sym.byteOf (Kraken.Labels.label! l).toBitVec i) :=
-  ProverX64V3Clmul.BitFold.bytes_of_wordAt (h.frame.2.2.2.2.2.1 _ hl).1 i hi
+  ProverX64V3Clmul.BitFold.bytes_of_wordAt (h.frame.2.2.2.2.2.1.1 _ hl).1 i hi
 
 /-- **A runtime function's GOT slot, the one region a cut `B` adds after the entry's** (index `8`,
 read-only, not born): `Fresh2` from `8`, data memory kept since the entry. -/
 theorem fresh_got (he : Entry c) {l : Label} (hl : l ∈ runtimeSyms) {B : Cut2}
     {g' : Nat → BitVec 64} (hB : B.regions g' = entryC.regions (gE c) ++ [(gotAddr l, 8)])
     (hro : B.ro = entryC.ro ++ [8]) (hborn : 8 ∉ B.born) {d : MachineData}
-    (hk : Kept c.m0.dmem d.dmem) : Fresh2 c.m0 d (Out c) B g' 8 := by
+    (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem) : Fresh2 c.m0 d (Out c) B g' 8 := by
   have hcl := he.got_clean hl
   have hlen : (entryC.regions (gE c)).length = 8 := rfl
   intro r hr b n hb
@@ -108,7 +108,7 @@ theorem fresh_got (he : Entry c) {l : Label} (hl : l ∈ runtimeSyms) {B : Cut2}
     · rw [List.getElem?_eq_none (by simp; omega)] at hb; cases hb
   simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  refine ⟨fun i hi ↦ hk _ (hcl.2.1 i hi), hcl.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
+  refine ⟨fun i hi ↦ hk.getRt (he.got_not_rel hl hi) (hcl.2.1 i hi), hcl.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
     fun _ i hi ↦ hcl.2.2 i hi, fun h ↦ absurd h hborn⟩
   have h8 : r2 < 8 := by
     by_contra h

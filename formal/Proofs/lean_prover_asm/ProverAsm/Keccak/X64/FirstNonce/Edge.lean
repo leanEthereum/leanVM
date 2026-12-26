@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Keccak.X64.FirstNonce.Inv
 public import NativeRustcX64.Hasher.Bytes
+public import Elf.X64.Sym.Cfg.Acc
 
 /-!
 # An edge between `first_nonce`'s cuts after the prologue
@@ -12,6 +13,9 @@ into such a cut from one with the same regions and fewer ranges written (the pro
 written only the pushes): no region is new, the written ranges carry over, the bounds hold by
 `Base`; what is left is the target's facts and aliases. `stackFrame_step`: memory stays the entry's
 outside the stack, the frame inside it (`alignedBase_bounds`).
+
+`Rd` and `Wr` are the bytes that a run of `first_nonce` reads and writes; the regions of each of its cuts lie in them
+(`cut_in`). So its steps hold under any step relation that takes the steps within them.
 -/
 
 namespace ProverAsm.Keccak.X64.FirstNonce
@@ -25,6 +29,15 @@ def Out0 : BitVec 64 → Prop := fun _ => False
 
 /-- No extra frame. -/
 def H0 : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
+
+/-- What `first_nonce` writes, entered at `m0`: its stack, the return address with it. -/
+def Wr (m0 : MachineData) (q : BitVec 64) : Prop :=
+  InRange (rspOf m0 - BitVec.ofNat 64 firstNonceStack) (firstNonceStack + 8) q
+
+/-- What it reads: its stack, the template and its tables. -/
+def Rd [Kraken.Labels] (m0 : MachineData) (q : BitVec 64) : Prop :=
+  Wr m0 q ∨ InRange (reg m0 .rdi) 200 q ∨
+    ∃ t ∈ firstNonceTables, InRange (Kraken.label! t.1).toBitVec t.2.length q
 
 end
 
@@ -126,6 +139,83 @@ section
 variable [Host] {k : Nat} {m0 : MachineData} {A B : Cut2} {g : Nat → BitVec 64}
   {st st' : MachineState} {S : SState} {σ : List (Nat × Sym)}
   {P : (Nat → BitVec 64) → MachineData → Prop}
+
+omit [Host] in
+/-- Table `r` is region `r + 2` of the entry, by its label and by its size. -/
+theorem table_label : ∀ r : Fin 5, entry.labels.lookup firstNonceTables[r.val].1 = some (r.val + 2) := by decide +kernel
+
+omit [Host] in
+theorem table_size : ∀ r : Fin 5, (rsM[r.val + 2]?).map (·.2) = some firstNonceTables[r.val].2.length := by decide +kernel
+
+/-- **The regions of a cut are bytes that the run may touch**: those of a cut after the prologue, or of the entry, whose
+regions are the first seven (`hrs`). -/
+theorem cut_in {c : Cut2} (hrs : ∀ (r : Nat) (p : Nat × Nat), c.rs[r]? = some p → rsM[r]? = some p) (hro : c.ro = roR)
+    (hl : c.labels = entry.labels) (hst : StackOk m0 firstNonceStack) (hA : At2 k m0 24 Out0 H0 c P g st)
+    (h23 : ∀ p, c.rs[7]? = some p → g 23 = alignedBase m0) : c.In (Rd m0) (Wr m0) g := by
+  obtain ⟨hb1, hb2, -⟩ := alignedBase_bounds hst
+  obtain ⟨hn, hR8, -⟩ := hst
+  rw [firstNonceStack_eq] at hn
+  have h17 : g 17 = rspOf m0 - BitVec.ofNat 64 24 := by rw [← hA.fixed.base, BitVec.add_sub_cancel]
+  have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
+  intro r b n hb i hi
+  have hb0 := hb
+  rw [Cut.regions_get] at hb0
+  obtain ⟨p, hp, he⟩ := Option.map_eq_some_iff.mp hb0
+  have hpM := hrs r p hp
+  have hp' := hpM
+  rw [rsM_eq] at hp'
+  rcases r with _ | _ | r
+  · -- The pushes and the return address.
+    obtain rfl : (17, 32) = p := Option.some.inj hp'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    have hs : Wr m0 (g 17 + BitVec.ofNat 64 i) := by
+      rw [h17]
+      unfold Wr InRange
+      rw [firstNonceStack_eq]
+      bv_omega
+    exact ⟨.inl hs, fun _ => hs⟩
+  · -- The template.
+    obtain rfl : (5, 200) = p := Option.some.inj hp'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    exact ⟨.inr (.inl (h5 ▸ inRange_base_add hi)), fun h => absurd (by rw [hro]; decide) h⟩
+  · rcases Nat.lt_or_ge r 5 with hr | hr
+    · -- A table.
+      have hlen : firstNonceTables.length = 5 := rfl
+      have hlab : entry.labels.lookup (firstNonceTables[r]'(by omega)).1 = some (r + 2) := table_label ⟨r, hr⟩
+      have hsz : p.2 = (firstNonceTables[r]'(by omega)).2.length := by
+        have h : (rsM[r + 2]?).map (·.2) = _ := table_size ⟨r, hr⟩
+        rw [show rsM[r + 2]? = some p from hpM] at h
+        exact Option.some.inj h
+      have hbase : b = (Kraken.label! (firstNonceTables[r]'(by omega)).1).toBitVec :=
+        (Env.base_eq (env := c.envAt k g st.data) hb).symm.trans
+          (hA.m.labels _ (r + 2) (by show c.labels.lookup _ = _; rw [hl]; exact hlab))
+      have hn' : n = (firstNonceTables[r]'(by omega)).2.length := (Prod.mk.inj he).2.symm.trans hsz
+      refine ⟨.inr (.inr ⟨firstNonceTables[r]'(by omega), List.getElem_mem _, ?_⟩), fun h => absurd ?_ h⟩
+      · rw [← hbase, ← hn']
+        exact inRange_base_add hi
+      · rw [hro]
+        simp only [roR, List.mem_cons, List.not_mem_nil, or_false]
+        omega
+    · -- The aligned frame.
+      obtain rfl : r = 5 := by
+        have := (List.getElem?_eq_some_iff.mp hp').1
+        simp only [List.length_cons, List.length_nil] at this
+        omega
+      obtain rfl : (23, 2624) = p := Option.some.inj hp'
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+      have hs : Wr m0 (g 23 + BitVec.ofNat 64 i) := by
+        rw [h23 _ hp]
+        unfold Wr InRange
+        rw [firstNonceStack_eq]
+        generalize alignedBase m0 = z at *
+        bv_omega
+      exact ⟨.inl hs, fun _ => hs⟩
+
+/-- The regions of a cut after the prologue. -/
+theorem main_in {c : Cut2} (hrs : c.rs = rsM) (hro : c.ro = roR) (hl : c.labels = entry.labels)
+    (hst : StackOk m0 firstNonceStack) (hA : At2 k m0 24 Out0 H0 c P g st) (h23 : g 23 = alignedBase m0) :
+    c.In (Rd m0) (Wr m0) g :=
+  cut_in (fun _ _ h => hrs ▸ h) hro hl hst hA fun _ _ => h23
 
 /-- The regions' ghosts an edge after the prologue leaves alone. -/
 @[expose] def KeepsRegions (σ : List (Nat × Sym)) : Prop := ∀ r ∈ [5, 17, 18, 19, 20, 21, 22, 23], σ.lookup r = none

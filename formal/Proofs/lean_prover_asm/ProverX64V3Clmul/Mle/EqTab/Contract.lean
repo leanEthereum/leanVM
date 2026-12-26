@@ -25,15 +25,16 @@ flag clear; `out` holds `(2^n, buf, 2^n)` and `buf[x] = eq(r, x)` (`ProverAsm.Ml
 the run's effect a `Frame` that writes the stack, `out` and `D`, and hands the runtime only the
 workers' scratches' lines (which a pass may regrow); `buf` nonzero and `8`-aligned, its
 block live, its bytes the runtime's, unmapped or `D`'s at the entry; the dispatch's shared memory
-again; no block newly live but `buf`'s and the scratches' new lines (`NewLiveIn`).
+again, the workers' array as `CallSince` says; no block newly live but `buf`'s and the scratches' new lines (`NewLiveIn`).
 -/
 
 namespace ProverX64V3Clmul.Mle.EqTab
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area stackFor)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo stackFor)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 
 @[expose] public section
@@ -57,15 +58,17 @@ structure EqTabPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X
   out : Area S σ X lines m (reg m .rdi) 24
   apOut : Apart (reg m .rdi) 24 (reg m .rsi) (24 * r.length) ∨ r.length = 0
   one : WordAt m.dmem (addrOf oneConst) 16 1
-  oneA : Area S σ X lines m (addrOf oneConst) 16
+  oneA : AreaRo S σ X lines m (addrOf oneConst) 16
   s32 : WordAt m.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  s32A : Area S σ X lines m (addrOf spill32) 32
+  s32A : AreaRo S σ X lines m (addrOf spill32) 32
   s16 : WordAt m.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
-  s16A : Area S σ X lines m (addrOf spill16) 16
+  s16A : AreaRo S σ X lines m (addrOf spill16) 16
   disp : DispAt X σ lines m.dmem
   stack : ∀ q, scratchRet m S q → ¬ X.Shared lines m.dmem q
+  /-- With two threads, the pool ready for the dispatch. -/
+  there : 2 ≤ X.T → X.There σ lines m.dmem
   dW : ∀ q, X.W lines m.dmem q → D q
 
 /-- **`eq_table`'s postcondition.** -/
@@ -73,7 +76,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (r : List E) (m m' : MachineData) :
     Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
+  SavedOff (RtMem σ X.T lines m.dmem) m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
     Frame rt σ σ' (fun p ↦ scratch m S p ∨ InRange out 24 p ∨ D p)
       (fun p ↦ ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) m m' ∧
     WordAt m'.dmem out 8 N ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
@@ -86,7 +89,7 @@ def EqTabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
         σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p → ¬ InRange buf (24 * N) p) ∧
-      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) ∧
+      (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' m'.dmem) ∧
       NewLiveIn σ σ' X.T lines lines' [(buf, 24 * N)]
 
 /-- **`eq_table`'s contract** (`EqTableSpec`): for every runtime state, workers' scratches, bytes

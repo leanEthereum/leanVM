@@ -21,7 +21,8 @@ value (`val`).
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (mleValue)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
@@ -65,11 +66,12 @@ structure AtDone [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : D
   fresh : NewLiveIn σ σc X.T lines linesc [(p, 192 * w8Of pt), (hi, 24 * hOf pt), (sl, 128 * X.T)]
 
 /-- **What the tail leaves**: the run's state at `m'`, no block newly live but the scratches'
-lines, the callee-saved registers and mapped memory kept, the value at the result. -/
+lines, the callee-saved registers kept, the value at the result. -/
 def TailPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (table : List K) (pt : List E) (m0 m' : MachineData) : Prop :=
   (∃ σ' lines', Mid rt S σ X lines m0 σ' lines' m' ∧ NewLiveIn σ σ' X.T lines lines' []) ∧
-    Saved m0 m' ∧ m'.df = false ∧ BytesAt m'.dmem (reg m0 .rdi) (mleValue table pt).toBytes
+    (∀ r, calleeSaved r = true → m'.regs.get64 r = m0.regs.get64 r) ∧ m'.df = false ∧
+    BytesAt m'.dmem (reg m0 .rdi) (mleValue table pt).toBytes
 
 end
 
@@ -141,10 +143,10 @@ theorem res_env (hb0 : Base rt S Sc σ X lines m0) (hrsp16 : (rspOf m0).toNat % 
   have hFnw := hb0.fb_noWrap
   have hfm := hmid.fb_mapped hb0
   have hfree : "free" ∈ runtimeSyms := by simp [runtimeSyms]
-  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2).1 "free" hfree
+  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2.1).1 "free" hfree
   have hgstk : ∀ i < 8, ¬ scratchRet m0 S (gotAddr "free" + BitVec.ofNat 64 i) := hb0.rt.2.2.2.2.2 "free" hfree
   have hout := hb0.out
-  have hom : Mapped m.dmem (reg m0 .rdi) 24 := fun i hi ↦ hmid.frame.1 _ (hout.1 i hi)
+  have hom : Mapped m.dmem (reg m0 .rdi) 24 := hmid.area_mapped hout
   have A01 : Apart (fb m0) 312 (gotAddr "free") 8 := EqTabSer.apart_of_out (by decide) (by decide) hFnw
     fun j hj hin ↦ hgstk j hj (hb0.fb_scratch hin)
   have A02 : Apart (fb m0) 312 (reg m0 .rdi) 24 := EqTabSer.apart_of_out (by decide) (by decide) hFnw

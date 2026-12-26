@@ -168,7 +168,7 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt c.k g st.data)))
     {lim : List (Nat × Nat × Nat)} (hok : exitOk fsz A.toCut S a lim = true)
     (hlim : ∀ q ∈ lim, q.1 = 1 ∧ q.2.2 ≤ 296) {σ' : RtState}
-    (hn : RtNow c.rc σ' st'.data.dmem)
+    (hn : RtNow c.rc σ' st'.data.dmem) (hth : SameThreads c.σ₀ σ')
     (hpost : StartPost shimRepr c.x c.outp c.res c.σ₀ c.m0 σ' st'.data.dmem) : Final c st' := by
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
   have hfx := hA.fixed
@@ -217,8 +217,9 @@ theorem exit_final (h : SHyp c) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
       exact hzero 24 (by simp) i hi
   have hown : ∀ p, σ'.own p → c.σ₀.own p ∨ (c.m0.dmem.get? p).isNone := fun p hp ↦
     hn.2.2.2 p hp
-  refine .inl ⟨h1, h2, σ', ⟨⟨h3, hn.1, hn.2.1, ?_, fun p hp ↦ (hown p hp).elim .inl (.inr ∘ .inl),
-    hn.2.2.1⟩, hown⟩, (hm.df.trans hdf), hout, hpost⟩
+  refine .inl ⟨h1, h2, σ', ⟨⟨rtPost_saved h3 fun _ h ↦ h, hn.1, hn.2.1, ?_, fun p hp ↦ (hown p hp).elim .inl
+      (.inr ∘ .inl),
+    hn.2.2.1, hth⟩, hown⟩, (hm.df.trans hdf), hout, hpost⟩
   refine h4.mono fun q hq ↦ ?_
   rcases hq with hq | hq | hq | hq
   · rcases inLim_append.mp hq with hq | hq

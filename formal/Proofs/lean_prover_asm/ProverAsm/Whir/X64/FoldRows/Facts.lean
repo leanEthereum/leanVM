@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Whir.X64.FoldRows.Cuts
 public import ProverAsm.Whir.X64.FoldRows.Contract
 public import ProverAsm.Whir.X64.FoldRows.Vars
@@ -154,13 +155,13 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) :
     g 17 = rspOf m0 - BitVec.ofNat 64 176 := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- **A dirty byte** is on the stack, the runtime's at the entry, or was not data memory then. -/
 theorem dirty_cases (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) c.dirty a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
@@ -185,7 +186,7 @@ theorem dirty_cases (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
 
 /-- **A byte the function only reads is as at the entry.** -/
 theorem mine_kept (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (ha : Mine σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
   rcases h with h | h | h | h

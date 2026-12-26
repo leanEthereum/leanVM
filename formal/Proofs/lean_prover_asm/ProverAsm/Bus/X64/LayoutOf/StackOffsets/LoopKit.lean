@@ -77,8 +77,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
   {st st' : MachineState} {Sy : SState}
 
 /-- **A byte a fill leaf writes**: the frame's or region 10's. -/
-theorem inLim_fs (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+theorem inLim_fs {rel : Option (BitVec 64 → Prop)}
+    (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 88))
     {b : BitVec 64} {sz : Nat} (hb : (c.envAt k g st.data).regions[10]? = some (b, sz))
     {lim : List (Nat × Nat × Nat)} (hl : FsOnly sz lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
@@ -97,7 +98,7 @@ theorem inLim_fs (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-- **The order's buffer across a fill leaf** whose region 10 is in the buffer. -/
 theorem BufAt.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs0 : c.rs[0]? = some (17, 88))
     {b : BitVec 64} {sz o : Nat} (hb : (c.envAt k g st.data).regions[10]? = some (b, sz))
     (hbo : b = g 26 + BitVec.ofNat 64 o) (ho : o + sz ≤ 8 * sizes.length)
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -111,13 +112,14 @@ theorem BufAt.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
       exact (hbuf.2.2.1.2.2 (o + i) (by omega)).2
   · rcases inLim_fs hpre hS hA hrs0 hb hl ha with ⟨h1, h2⟩ | ⟨j, hj, he⟩
     · exact (pre_rt hpre).2.2.2.2.2 l hl' i hi (frame_stack hpre hS h1 h2)
-    · refine hbuf.1.2.1.2.2.1 _ (by rw [hbuf.2.1]; exact List.mem_cons_self ..) l hl' i hi ?_
+    · refine hbuf.1.got.2.1 _ (by rw [hbuf.2.1]; exact List.mem_cons_self ..) l hl' i hi ?_
       rw [he, hbo, addr_add]
       exact ProverAsm.Commit.X64.inRange_add _ (by omega)
 
 /-- **The filled words across a fill leaf** whose region 10 is after them. -/
-theorem Filled.leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+theorem Filled.leaf {rel : Option (BitVec 64 → Prop)}
+    (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 88))
     {b : BitVec 64} {sz j : Nat} (hb : (c.envAt k g st.data).regions[10]? = some (b, sz))
     (hbo : b = g 26 + BitVec.ofNat 64 (8 * j)) (hj : 8 * j + sz ≤ 8 * sizes.length)
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}

@@ -1,10 +1,13 @@
 module
 
+public import ProverAsm.Runtime.RtTail
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.X64.FinishGrow
 public meta import ProverAsm.Runtime.X64.FinishGrow
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public import ProverAsm.Heavy
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAlloc
 
 /-!
@@ -33,7 +36,7 @@ namespace ProverAsm.Runtime.X64.RustAlloc
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.RustcRustAlloc
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
-  wfro_of word_at setWidth_replaceLow)
+  wfro_of word_at)
 
 set_option Elab.async false
 
@@ -290,7 +293,7 @@ theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 :=
 /-- **The regions of `post`** are `frameRs`. -/
 theorem post_regions {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 O H post P g st) : post.regions g = frameRs m0 := by
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 16 O H post P g st rel) : post.regions g = frameRs m0 := by
   have h18 := hA.m.labels (gotLabel "malloc") 1 rfl
   have h19 := hA.m.labels (gotLabel "posix_memalign") 2 rfl
   have hb1 : (post.envAt k g st.data).base 1 = g 18 :=
@@ -432,7 +435,7 @@ theorem scratch_out (hpre : RtPre rt S σ0 m0) (hS : Sp + 16 ≤ S) {d : Machine
 its GOT slots, its memory what it owned at the entry or what was not data memory then. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
 /-- After `posix_memalign`: DF clear, the hole as at the entry, the runtime at some `σ1`; RAX's low
 half (ghost 20) is `0` and `out` (ghost 21) a block of `size` bytes handed out, aligned to `align`
@@ -457,7 +460,7 @@ theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 
     (hA : A p → A' p) (h : Allocated rt S σ σ' d m' p n A) : Allocated rt S σ σ' m m' p n A' := by
   obtain ⟨⟨hsv, hinv, hla, hso, hown, hgs⟩, hres, hhk⟩ := h
   have hsc : scratch d S = scratch m S := ProverX64V3Clmul.Runtime.scratch_congr hr
-  refine ⟨⟨hs.trans hsv, hinv, hla, ?_, ?_, hgs⟩, ?_, fun p hp hn => hhk p hp (by rw [hd]; exact hn)⟩
+  refine ⟨⟨⟨fun r hr => (hsv.1 r hr).trans (hs.1 r hr), fun p hp h => hsv.2 p hp (hs.2 p h)⟩, hinv, hla, ?_, ?_, hgs⟩, ?_, fun p hp hn => hhk p hp (by rw [hd]; exact hn)⟩
   · rw [hd, hsc] at hso
     exact hso
   · rw [hd] at hown
@@ -472,9 +475,9 @@ theorem allocated_of_same {d m m' : MachineData} {σ σ' : RtState} {p : BitVec 
 /-! ## The walks -/
 
 /-- **After `posix_memalign`**: the return, with its block or `0`. -/
-theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
+    (hA : At2 k m0 16 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
   obtain ⟨hdf, hhk, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hcase⟩ := hA.p
@@ -493,7 +496,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
     have hk : Kept st.data.dmem st'.data.dmem := by rw [hd]; exact fun _ h => h
     have hhk' : HoleKept m0 st'.data := fun p hp hn => by rw [hd]; exact hhk p hp hn
-    refine ⟨h1, h2, hm.df.trans hdf, ⟨h3, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
+    refine ⟨h1, h2, hm.df.trans hdf, ⟨rtPost_saved h3 fun _ h => h, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
       h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, hk, hhk'⟩
     · rcases h with h | h | h | h
       · exact .inr (.inl (inLim_scratch hS0 hS hreg (L := [(0, 0, 16)]) rfl
@@ -543,7 +546,7 @@ theorem post_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 16 ≤ S
 
 /-- **The entry's walk**: the tail call of `malloc`, or the call of `posix_memalign` and the
 return after it. -/
-theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hS : Sp + 16 ≤ S) (hpre : RtPre rt S σ0 m0) (hpos : 0 < (reg m0 .rdi).toNat)
     (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rsi).toNat = 2 ^ j) :
@@ -592,12 +595,9 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
         (reg st1.data .rdi + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat := fun i hi => by
       rw [toNat_add_ofNat _ _ (by omega), hout']
       omega
-    have hPre : (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
-        RtPre rt Sp σ0 m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-          (∀ i < 8, ¬ σ0.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m Sp (out + BitVec.ofNat 64 i)) ∧
-          GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) st1.data := by
-      refine ⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos, hm.df.trans hdf⟩
+    have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ st1.data.df = false := by
+      refine ⟨⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hpos⟩, hm.df.trans hdf⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -617,7 +617,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
     have hb0' : (entry.envAt k (g0 m0) m0).regions[0]? =
         some (rspOf m0 - BitVec.ofNat 64 16, 24) := by rw [hreg]; rfl
     have hnwo : NoWrap (reg st1.data .rdi) 8 := by unfold NoWrap; omega
-    refine Eventually.bind (At2.call hA hm hpc (hpm σ0) hPre rfl (B := post) (H' := NoH)
+    refine Eventually.bind (At2.call hA.toRel hm hpc (hpm σ0) hPre rfl (B := post) (H' := NoH)
       (P' := PostP rt σ0 S m0) (σ := []) (res := [(.rax, 20)]) (resM := [(0, 8, 21)]) (p := 3)
       (lim := [(0, 0, 16)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
@@ -644,7 +644,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
     have hg20 : gC [] [(.rax, 20)] [(0, 8, 21)] (entry.envAt k (g0 m0) m0) st2.data 20 =
         reg st2.data .rax := rfl
     refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hr i hi ha => ?_,
-        hpost.1.2, hpost.1.1⟩,
+        hpost.keep.map_rt (f := fun R a => (σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone) ∧
+          (R a ∨ Unm m0 a)) fun a h => ⟨.inl h, .inl h⟩, hpost.regs⟩,
       (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 3),
       (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a hh => .inl (covered_all (ex := exOf [(.rax, 20)] [(0, 8, 21)]) (gC_gok _ _ _ _ _)
@@ -671,7 +672,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt S) (hpm : PosixMem
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · -- `PostP`
-      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, hown2⟩, ?_⟩
       rw [hg20, hg21]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by
@@ -731,7 +732,7 @@ end
 
 /-- **`__rust_alloc` meets `RustAllocSpec`**, from `malloc`'s contract with the same stack and
 `posix_memalign`'s with 16 bytes less. -/
-theorem rust_alloc_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sp : Nat}
+theorem rust_alloc_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
     (hmal : MallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hS : Sp + 16 ≤ S) :
     RustAllocSpec rt S := by
   rintro σ0 m0 ⟨hpre, hpos, ⟨j, hj⟩, hdf⟩

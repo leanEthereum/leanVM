@@ -66,7 +66,7 @@ def DropPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec
 stack; the live blocks are the entry's, and each of those apart from the blocks not empty is still live. -/
 def DropPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (up : BitVec 64) (ups : List (BitVec 64))
     (cnt : Nat → Nat) (fp : BitVec 64) (n : Nat) (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRegions (dropBlocks up ups cnt fp n)) m m' ∧ m'.df = false ∧
+  ∃ σ', RtPostFree rt S σ σ' (InRegions (dropBlocks up ups cnt fp n)) m m' ∧ m'.df = false ∧
     (∀ b ∈ σ'.live, b ∈ σ.live) ∧
     ∀ b ∈ σ.live, 0 < b.2 → (∀ f ∈ dropBlocks up ups cnt fp n, 0 < f.2 → Apart b.1 b.2 f.1 f.2) →
       b ∈ σ'.live
@@ -79,20 +79,20 @@ def DropSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 /-! ## The live blocks along the function -/
 
 /-- The live blocks at `σ`: the entry's, and each of the entry's apart from the blocks `F` freed so
-far, those not empty. -/
+far, those not empty; and the same threads. -/
 def LiveIn (σ0 σ : RtState) (F : List (BitVec 64 × Nat)) : Prop :=
   (∀ b ∈ σ.live, b ∈ σ0.live) ∧
-    ∀ b ∈ σ0.live, 0 < b.2 → (∀ f ∈ F, 0 < f.2 → Apart b.1 b.2 f.1 f.2) → b ∈ σ.live
+    (∀ b ∈ σ0.live, 0 < b.2 → (∀ f ∈ F, 0 < f.2 → Apart b.1 b.2 f.1 f.2) → b ∈ σ.live) ∧ SameThreads σ0 σ
 
-theorem LiveIn.nil (σ0 : RtState) : LiveIn σ0 σ0 [] := ⟨fun _ h => h, fun _ h _ _ => h⟩
+theorem LiveIn.nil (σ0 : RtState) : LiveIn σ0 σ0 [] := ⟨fun _ h => h, fun _ h _ _ => h, rfl, rfl⟩
 
 /-- `free` of the block `f`, apart from nothing live but itself: one more block freed. -/
 theorem LiveIn.erase {σ0 σ σ' : RtState} {F : List (BitVec 64 × Nat)} (h : LiveIn σ0 σ F)
-    {f : BitVec 64 × Nat} (hf : 0 < f.2) (hl : σ'.live = σ.live.erase f) : LiveIn σ0 σ' (F ++ [f]) := by
-  refine ⟨fun b hb => h.1 b (hl ▸ hb |> List.mem_of_mem_erase), fun b hb hb2 hap => ?_⟩
+    {f : BitVec 64 × Nat} (hf : 0 < f.2) (hl : σ'.live = σ.live.erase f) (ht : SameThreads σ σ') : LiveIn σ0 σ' (F ++ [f]) := by
+  refine ⟨fun b hb => h.1 b (hl ▸ hb |> List.mem_of_mem_erase), fun b hb hb2 hap => ?_, SameThreads.trans h.2.2 ht⟩
   rw [hl]
   refine (List.mem_erase_of_ne fun he => ?_).mpr
-    (h.2 b hb hb2 fun x hx => hap x (List.mem_append_left _ hx))
+    (h.2.1 b hb hb2 fun x hx => hap x (List.mem_append_left _ hx))
   subst he
   have := hap b (List.mem_append_right _ (List.mem_singleton_self _)) hb2
   unfold Apart at this
@@ -100,16 +100,16 @@ theorem LiveIn.erase {σ0 σ σ' : RtState} {F : List (BitVec 64 × Nat)} (h : L
 
 /-- Freeing nothing. -/
 theorem LiveIn.same {σ0 σ σ' : RtState} {F : List (BitVec 64 × Nat)} (h : LiveIn σ0 σ F)
-    (hl : σ'.live = σ.live) (f : BitVec 64 × Nat) : LiveIn σ0 σ' (F ++ [f]) :=
+    (hl : σ'.live = σ.live) (ht : SameThreads σ σ') (f : BitVec 64 × Nat) : LiveIn σ0 σ' (F ++ [f]) :=
   ⟨fun b hb => h.1 b (hl ▸ hb), fun b hb hb2 hap => hl ▸
-    h.2 b hb hb2 fun x hx => hap x (List.mem_append_left _ hx)⟩
+    h.2.1 b hb hb2 fun x hx => hap x (List.mem_append_left _ hx), SameThreads.trans h.2.2 ht⟩
 
 /-- A block of `F`'s complement that the entry had live is live. -/
 theorem LiveIn.mem {σ0 σ : RtState} {F : List (BitVec 64 × Nat)} (h : LiveIn σ0 σ F)
     {b : BitVec 64 × Nat} (hb : b ∈ σ0.live) (hb2 : 0 < b.2)
     (hap : ∀ f ∈ F, 0 < f.2 → Apart b.1 b.2 f.1 f.2) :
     b ∈ σ.live :=
-  h.2 b hb hb2 hap
+  h.2.1 b hb hb2 hap
 
 /-! ## The entry state -/
 

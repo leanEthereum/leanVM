@@ -14,7 +14,8 @@ the frame (447), reloaded (453); the value written to the result and `free(high)
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (mleValue)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
@@ -178,7 +179,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
     show st4.data.regs.get64 .rsp = _
     rw [hm4.regs _ _ hsp4]; rfl
   have hrbx4 : reg st4.data .rbx = (accOf dz sl X.T).extractLsb' 128 64 :=
-    (reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hkeep4 (by simp)).trans ((hsv3.1 .rbx rfl).trans hrbx2)
+    (reg_of_keepsAll (fun r v h ↦ hm4.regs r v h) hkeep4 (by simp)).trans ((hsv3 .rbx rfl).trans hrbx2)
   have hz4 : Z3 (st4.data.zmms.get512 .mm3) (accOf dz sl X.T) :=
     z3_of_vecOk (hm4.vregs _ _ hv4) (by
       show Env.load _ 0 40 8 = _
@@ -233,7 +234,10 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       all_goals exact hq (.inr ((Runtime.inRange_iff hrnw).mpr ⟨by omega, by simp at hw1 hw2; omega⟩))
   have hk45 : Kept st4.data.dmem st5.data.dmem := hm5'.kept_ro hwf5
   have hmid5 : Mid rt S σ X lines m0 σ1 linesc st5.data := by
-    refine hmid4.writes hk45 hs45 fun q hq ↦ ?_
+    refine hmid4.writes hk45 hs45 (fun q hq ↦ hq.elim (fun h' ↦ (hmid4.stack hb0 (hb0.fb_scratch (q := q)
+      (by unfold InRange at h' ⊢; omega))).1) fun h' ↦
+      (hmid4.area_mapped hout).isSome_of_inRange h')
+      fun q hq ↦ ?_
     rcases hq with hq | hq
     · have hq0 : scratchRet m0 S q := hb0.fb_scratch (by unfold InRange at hq ⊢; omega)
       obtain ⟨-, h2', h3, h4⟩ := hmid4.stack hb0 hq0
@@ -303,7 +307,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       · rw [Runtime.inRange_iff (by omega), hfbo (by omega)] at hq; omega
       · obtain ⟨j, hj, he⟩ := eq_add_of_inRange hq
         exact hout.2.2.1 j hj (by rw [← he]; exact hb0.fb_scratch (FillTab.inRange_add_of_lt (by omega))))
-  obtain ⟨hgw7, hgnw7, -⟩ := (hmid7.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw7, hgnw7, -⟩ := (hmid7.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have A02 : Apart (fb m0) 312 (gotAddr "free") 8 := EqTabSer.apart_of_out (by decide) (by decide) hFnw
     fun j hj hin ↦ hb0.rt.2.2.2.2.2 "free" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
   obtain ⟨hdi8, hsp8, hmem8⟩ := free3Facts
@@ -403,9 +407,9 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
       hb.not_area hout hin (FillTab.inRange_add_of_lt hj)
     have hn8 : ¬ InRange (fb m0) 8 (reg m0 .rdi + BitVec.ofNat 64 (o + i)) := fun hin ↦
       hst (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))
-    rw [hd10, hkeep9 _ (hnot h.low) (hmid8.frame.1 _ o1) (hmid8.not_own o1 o2 o3) hst, hs78 _ hn8, hd7,
-      hkeep6 _ (hnot h.high) (hmid5.frame.1 _ o1) (hmid5.not_own o1 o2 o3) hst]
-  refine .done _ (.inl ⟨?_, ?_, ⟨⟨σ3, linesc, hmid10, hnew⟩, ⟨fun q hq ↦ ?_, hmid10.frame.1⟩,
+    rw [hd10, hkeep9 _ (hnot h.low) (hmid8.kept_at o1 o2 o3) (hmid8.not_own o1 o2 o3) hst, hs78 _ hn8, hd7,
+      hkeep6 _ (hnot h.high) (hmid5.kept_at o1 o2 o3) (hmid5.not_own o1 o2 o3) hst]
+  refine .done _ (.inl ⟨?_, ?_, ⟨⟨σ3, linesc, hmid10, hnew⟩, fun q hq ↦ ?_,
     hm10.df.trans hdf9, bytes_of_limbs hrnw ?_ ?_ ?_ h.val⟩⟩)
   · rw [hpc10]
     exact ProverX64V3Clmul.Calib.load_ret (m := st9.data) (rest := []) hstk fun j hj ↦ hmid9.saves.ret j hj

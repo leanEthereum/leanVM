@@ -33,12 +33,13 @@ def callOk (pR : Reg64) (kr : List Reg64) (back : Nat) : List Leaf → Bool
       decide (lf.S.mem = [⟨0, 8, 8, .retAddr⟩]) && writesIn [0] lf.S && keepsAll lf.S (pR :: kr)
   | _ => false
 
-/-- **The site's `callRegs`**: each kept (`kr`) and named by the head's walk (`rs`). -/
+/-- **The site's `callRegs`**: each kept (`kr`) and named by the head's walk (`rs`), or one of the
+registers that hold the lock (`DispSite.lockRegs`, with `.lock`). -/
 def callRegsOk (K : DispSite) (rs : List (Reg64 × Sym)) (kr : List Reg64) : Bool :=
   K.callRegs.all fun r ↦ kr.any (fun x ↦ decide (x = r.1)) &&
-    match r.2.sym K with
+    match r.2.headSym K with
     | some s => rs.any fun q ↦ decide (q = (r.1, s))
-    | none => false
+    | none => decide (r.2 = .lock) && regIn K.lockRegs r.1
 
 /-- The job's environment word lies in the frame above the calls' slot. -/
 def dataOk (K : DispSite) : Bool := decide (16 ≤ K.data ∧ K.data + 8 ≤ (K.fsz - 8))
@@ -78,7 +79,7 @@ theorem PubMemK.of_low (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T)
   have hsh : ∀ q, c.X.Shared lines d0.dmem q → d.get? q = d1.get? q := fun q hq ↦
     hs q fun h16 ↦ hI.stackX q ((hI.fr.frame_stk (hfr q h16))) hq
   have hPool : ∀ q, InRange c.X.p poolBytes q → d.get? q = d1.get? q := fun q hq ↦
-    hsh q (.inl (.inl ⟨hT, .inl hq⟩))
+    hsh q (.inl (.inl ⟨hT, hT, .inl hq⟩))
   have hP : ∀ {o m v : Nat}, o + m ≤ poolBytes → WordAt d1 (c.X.p + BitVec.ofNat 64 o) m v →
       WordAt d (c.X.p + BitVec.ofNat 64 o) m v := fun hom hw' ↦ hw'.of_agree fun i hi ↦
     hPool _ (by
@@ -87,7 +88,7 @@ theorem PubMemK.of_low (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T)
   refine ⟨⟨fun q hq ↦ hk q (hM.keep.kept q hq), fun q hq ↦ ?_, (hsh _ (shared_it rfl)).trans hM.keep.it,
     fun q hq hin ↦ (hs q fun h16 ↦ hq (.inr (.inl h16))).trans (hM.keep.frame q hq hin),
     fun s hs' ↦ ?_⟩, fun i hi hn' ↦ (hPool _ (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)).trans
-      (hM.pool i hi hn'), fun q hq ↦ (hsh q (.inl (.inl ⟨hT, .inr (.inl hq)⟩))).trans (hM.arr q hq),
+      (hM.pool i hi hn'), fun q hq ↦ (hsh q (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩))).trans (hM.arr q hq),
     hP (by decide) hM.data, hP (by decide) hM.vt, hP (by decide) hM.tasks, hP (by decide) hM.counter,
     hP (by decide) hM.entry, hP (by decide) hM.exited, hP (by decide) hM.lock⟩
   · exact (hs q fun h16 ↦ hq (.inr (.inl (hfr q h16)))).trans (hM.keep.same q hq)
@@ -129,6 +130,7 @@ theorem call_step (hp : Placed code k)
     (hw : run code jt cuts call (callS K.fsz) = some lv) (hok : callOk pR kr K.back lv = true)
     (hcr : callRegsOk K rs kr = true) {Sd : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S)
     {v : Reg64 → BitVec 64} (hv : ∀ r ∈ rs, v r.1 = r.2.eval (K.headEnv c sh.data))
+    (hvL : ∀ r ∈ K.lockRegs, v r = c.X.p + BitVec.ofNat 64 poolDispatchLock)
     {st : MachineState} (h : AtWokenK K k c pR kr call n sh.data v st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data pR = c.X.p ∧ ∀ r ∈ kr, reg st'.data r = v r) st := by
@@ -254,14 +256,19 @@ theorem call_step (hp : Placed code k)
   have hc := List.all_eq_true.mp hcr r hr
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hc
   obtain ⟨⟨x, hx, rfl⟩, hs'⟩ := hc
-  cases hsym : r.2.sym K with
-  | none => rw [hsym] at hs'; cases hs'
+  cases hsym : r.2.headSym K with
+  | none =>
+    have hl : (decide (r.2 = .lock) && regIn K.lockRegs r.1) = true := by
+      rw [hsym] at hs'; exact hs'
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
+    rw [kp _ hx, h.kept _ hx, hvL _ (regIn_iff.mp hl.2), hl.1]
+    rfl
   | some s =>
     rw [hsym] at hs'
     simp only [List.any_eq_true, decide_eq_true_eq] at hs'
     obtain ⟨q, hq, rfl⟩ := hs'
     rw [kp _ hx, h.kept _ hx, hv _ hq]
-    exact DVal.sym_eval hh.it hsym
+    exact DVal.headSym_eval hh.it hsym
 
 end
 

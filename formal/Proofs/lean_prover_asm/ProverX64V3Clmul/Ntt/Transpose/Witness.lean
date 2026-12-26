@@ -14,7 +14,7 @@ its scratch (state byte `1`: `register`), with no lines yet (capacity `0`: the l
 
 The labels put the runtime's GOT slots at `0` (`8 j` the `j`-th of `runtimeSyms`, each holding `0`,
 the runtime's labels), `SCRATCH@TLSLD` at `0x6000` and `SCRATCH@DTPOFF` at `0x100`; the runtime is one
-whose invariant always holds, owning nothing, with no live block (`Witness.Commit`'s `rt`). The
+whose invariant always holds, owning nothing, with no live block (`rt`). The
 memory is the bytes of a list of apart regions (`Witness.Commit.storeAll`), one a word.
 -/
 
@@ -35,7 +35,10 @@ attribute [local instance high] labs
 set_option maxRecDepth 100000
 
 /-- The runtime owns nothing and has no live block. -/
-def σ0 : RtState := ⟨fun _ ↦ False, []⟩
+def σ0 : RtState := ⟨fun _ ↦ False, [], ProverAsm.Runtime.Witness.oneTls 0x7000, fun _ ↦ 0, fun _ ↦ 0⟩
+
+/-- The runtime with one thread, its block at `0x7000`. -/
+abbrev rt : Runtime := ProverAsm.Runtime.Witness.oneRuntime 0x7000
 
 /-- A word's eight bytes. -/
 abbrev wb (w : BitVec 64) : List UInt8 := (List.range 8).map (NativeRustcX64.Sym.byteOf w)
@@ -52,7 +55,7 @@ abbrev rspW : BitVec 64 := 0x20000
 
 /-- The regions, one a word: the GOT slots, the word at RDI, the closure, the view, the captures, the
 values, the output, the message, the `tls_index`, the scratch's cell (the dispatcher's block at
-`0x7000`), the stack. -/
+`0x7000`), the stack, the dispatcher's `WORKER_ID`. -/
 def ents : List Ent := [
   (0x0, 104, (List.replicate 13 (wb 0x9000)).flatten),
   (0x1000, 8, wb 0x1100),
@@ -66,7 +69,7 @@ def ents : List Ent := [
   (0x3000, 16, wb 5 ++ wb 7),
   (0x6000, 16, List.replicate 16 0),
   (0x7100, 8, wb 0), (0x7108, 8, wb 0), (0x7110, 8, wb 0x40), (0x7118, 8, wb 0), (0x7120, 8, wb 1),
-  (rspW - 232, 240, List.replicate 240 0)]
+  (rspW - 232, 240, List.replicate 240 0), (0x7000, 8, wb 0)]
 
 theorem layOk : LayOk (ents.map fun e ↦ (e.1, e.2.1)) := by decide +kernel
 
@@ -136,11 +139,26 @@ theorem scratchAt_dW : ScratchAt dW (scratchCell 0x7000 0x100) (0x40, 0) := by
 theorem tlsScratch : TlsScratch σ0 1 (fun _ ↦ 0x7000) 0x100 (fun _ ↦ (0x40, 0)) dW := by
   intro i hi
   obtain rfl : i = 0 := by omega
-  exact ⟨scratchAt_dW, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
-    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (by simp [InRange, lineBlock])⟩⟩
+  refine ⟨scratchAt_dW, fun h ↦ absurd h (Nat.lt_irrefl 0), fun j hj hij ↦ absurd (by omega) hij,
+    fun _ _ ↦ ⟨fun h ↦ h, fun h ↦ absurd h (by simp [InRange, lineBlock])⟩, rfl, fun p hp ↦ ?_,
+    fun _ _ _ hb ↦ absurd hb List.not_mem_nil⟩
+  -- The dispatcher's one word, `WORKER_ID` at its block's start.
+  rcases hp with hp | ⟨h0, -⟩
+  · rw [show (0x7000 : BitVec 64) + addrOf workerIdDtpoffLabel = 0x7000 by decide] at hp
+    refine ⟨?_, fun h ↦ h, fun j hj hc ↦ ?_⟩
+    · have h := mapped_of (hold 29 (by decide)) 8 (by decide) _ hp
+      rwa [show ents[29].1 = (0x7000 : BitVec 64) from rfl, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm,
+        BitVec.sub_add_cancel] at h
+    · rw [show scratchCell 0x7000 0x100 = 0x7100 by decide] at hc
+      have h1 := toNat_of_inRange hp (by decide)
+      have h2 := toNat_of_inRange hc (by decide)
+      simp only [show (0x7100 : BitVec 64).toNat = 0x7100 from rfl,
+        show (0x7000 : BitVec 64).toNat = 0x7000 from rfl] at h1 h2
+      omega
+  · exact absurd h0 (Nat.lt_irrefl 0)
 
 theorem rtPre : RtPre rt (tlmStack 0) σ0 mW := by
-  refine ⟨⟨by decide, by decide, ?_⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil,
+  refine ⟨⟨by decide, by decide, ?_⟩, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ h ↦ absurd h List.not_mem_nil,
     List.Pairwise.nil, fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ _ h ↦ h,
     gotSlots_at (g := 0) (v := 0x9000) gotAddr_dW (by decide +kernel)
       (gotWords_of (hold 0 (by decide) : HoldsAt dW (BitVec.ofNat 64 0) (List.replicate 13 (wb 0x9000)).flatten)

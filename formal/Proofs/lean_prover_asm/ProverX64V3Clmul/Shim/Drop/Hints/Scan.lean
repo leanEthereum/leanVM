@@ -220,7 +220,7 @@ theorem scan_b7 (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp d st) (I : Sc
   have hfm := (fi_getElem_mem hft).1
   have hg1 : 16 * (g + 1) ≤ msk m0 h := by omega
   have hal := C.grp_al hg1
-  have hwf := wf1 (ret := 0) (a := (ctl m0 h + BitVec.ofNat 64 (16 * (g + 1)), 16)) (C.frmOk T) (C.grpArea T hg1)
+  have hwf := wf1 (ret := 0) (a := (ctl m0 h + BitVec.ofNat 64 (16 * (g + 1)), 16)) (C.frmOk T) (C.grpArea T hd hg1)
   have hrbp : st.data.regs.get64 .rbp = ctl m0 h + BitVec.ofNat 64 (16 * (g + 1)) := I.rbp
   refine C.run T b7_in_code (List.cons_ne_nil _ _) (q7_exit ▸ q7.run) (fun _ h ↦ by cases h) hwf
     (m_g7 T.rsp 0 hrbp hal.2) (by rw [q7_mem]; simp) ⟨q7_regs.1, rfl⟩ hpc fun st' T' hm' hfw hpc' ↦ ?_

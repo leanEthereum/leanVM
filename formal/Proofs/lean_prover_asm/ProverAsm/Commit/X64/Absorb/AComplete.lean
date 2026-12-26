@@ -301,7 +301,7 @@ theorem builderAt_of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fi
     (fun a ha _ => hs a (xa_off h (xn_xa (by
       rw [builderRegions_congr _ _ _ _ _ hN hc] at ha
       obtain ⟨r, hr, hin⟩ := ha
-      exact ⟨r, List.mem_of_mem_tail hr, hin⟩)))) hk (fun j i v hcj hjl hiw hv t ht => ?_)
+      exact ⟨r, List.mem_of_mem_tail hr, hin⟩)))) (fun h1 i hi => hk _ (h1 i hi)) (fun j i v hcj hjl hiw hv t ht => ?_)
     (onceLockAt_of_agree hol (fun i hi => hs _ (by
       simp only [off]; rw [addr_add]; exact (p_mine h (show 288 + i < 328 by omega)).2.2.1)) hk)
   rw [hs _ (xa_off h (xn_xa (slot_xn h hN hc hcj hjl hiw (by rwa [length_digestBytes] at ht))))]
@@ -331,7 +331,7 @@ theorem absorbTables_pos : ∀ t ∈ absorbTables, 0 < t.2.length := by decide
 and counters) with the flags `fl` (the entry's, or fresh ones), `n` nodes of `level` from `f` that
 `complete` climbs safely; the tables and `memcpy`'s GOT slot in place, read as at the entry. -/
 theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
-    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
+    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -399,7 +399,7 @@ theorem completePre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
   have hmc : "memcpy" ∈ absorbGot := by simp [absorbGot]
   obtain ⟨hgb, hgnw, hgap, hgar⟩ := hgot.1 _ hmc
   simp only [CompletePre, hrdi, builderRegions_congr _ _ _ _ _ hN hc, builderRegions_some]
-  refine ⟨stackOk_callee hrt hSc hk hrsp, hdf, hB, fun i hi => hk _ (apre_pmap h i hi),
+  refine ⟨stackOk_callee hrt hSc hk hrsp, hdf, hB, fun i hi => hk _ (p_mine h hi).2.1 (apre_pmap h i hi),
     by have := apre_nodes h; unfold NodesBound at this ⊢; rwa [hN, hc], fun r hr => ?_,
     List.pairwise_append.mpr ⟨hpwN.1, List.pairwise_singleton _ _, fun r hr r' hr' => ?_⟩, hrsi, hrdx, hrcx,
     hlev, hpow, hal, hfn, hok, fun t ht => tableAt_callee h hSc hk hrsp hmine ht, fun r hr t ht => ?_,

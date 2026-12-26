@@ -17,7 +17,6 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverX64V3Clmul.Shim.Callees
 open ProverAsm.Model.Bus.Leaves hiding off
 open ProverAsm.Bus.X64.LayoutTables (usize_leaf wrote_spec exitOk_within)
-open ProverAsm.Runtime.X64.FinishGrow (rtpost_mono)
 
 @[expose] public section
 
@@ -67,7 +66,7 @@ theorem wr_post {a : BitVec 64} (h : WrIn objs [1, 2] m0 a ∨ InRegions [] a) :
 /-- **The front iterator's run**: from `C`, the return with the run in the result. -/
 theorem c_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S)
     (hpre : TasksNextPre rt S σ shapes groups it m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH C (PC rt σ shapes groups it m0) g st) :
+    (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH C (PC rt σ shapes groups it m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (Done rt S σ shapes groups it m0) st := by
   have hreg : C.regions g = frameRs 112 objs m0 := regions3 hA.fixed
   let env := C.envAt k g st.data
@@ -83,7 +82,7 @@ theorem c_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
   have e64 : env.load 2 64 8 = BitVec.ofNat 64 rows := load_usize hb2 hrows
   have e72 : env.load 2 72 8 = BitVec.ofNat 64 z := load_usize hb2 hz
   refine At2.walk hp hA wC ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt (fpre_of hpre) (oldOk_nil _ _ _) hS hA hreg hm hpc exC
+  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS hA hreg hm hpc exC
     limC_ok.1 limC_ok.2 hdf hrt
   have hso := hm.sameOutside_within hA.wf (exitOk_within exC)
   obtain ⟨w1, w8, w16, w24, w72, w80, u0, u88⟩ := wC_ret
@@ -113,7 +112,7 @@ theorem c_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
   obtain ⟨hbs', hbg'⟩ := hbs'
   rw [← hsp1] at hbs'
   rw [← hgp1] at hbg'
-  refine .done _ ⟨h1, h2, rtpost_mono hpost fun _ h => wr_post h, hdf', ⟨it1.sp, it1.gp, it1.idx, some (G, rows, z + rows, n)⟩,
+  refine .done _ ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', ⟨it1.sp, it1.gp, it1.idx, some (G, rows, z + rows, n)⟩,
     ⟨by simpa only [off, BitVec.add_zero] using keep (w := 0) (by omega) (by omega) (by simpa only [off, BitVec.add_zero] using h0), keep (by omega) (by omega) h16, keep (by omega) (by omega) h32,
       keep (by omega) (by omega) h40', keep (by omega) (by omega) h48, hidx,
       ⟨keep (by omega) (by omega) hG, keep (by omega) (by omega) hrows, ?_, ?_,

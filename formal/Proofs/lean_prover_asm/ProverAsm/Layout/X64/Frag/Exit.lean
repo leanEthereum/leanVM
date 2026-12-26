@@ -68,7 +68,7 @@ slots): the runtime after `layout_of`, memory changed only where `FragRt` allows
 them and the `Layout`'s 208 bytes. -/
 theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st) {S' : SState}
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) {S' : SState}
     (hm : Match (cL.envAt k g st.data) S' st'.data) (hrsp : S'.reg .rsp = some (.ptr 0 8))
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S' lim = true)
     (hlim : ∀ a, InLim (cL.envAt k g st.data) lim a → InRange (reg m0 .r14) 16 a)
@@ -108,7 +108,7 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutO
     ProverAsm.Commit.X64.Keep.base0 hA rfl st.data
   refine ⟨σ', bs, ⟨?_, ⟨rt.inv_frame σ' _ _ hinv fun p hp => hs' p fun hl => (hres p hl).1 hp,
       LibcWitness.LiveApart.kept hla hk', LibcWitness.GotSlots.frame hgot fun l hl i hi =>
-        hs' _ fun hl' => (hres _ hl').2.2.2 l hl i hi rfl⟩, hkl, hA.kept.trans hk', fun p hp => ?_, ?_⟩,
+        hs' _ fun hl' => (hres _ hl').2.2.2 l hl i hi rfl⟩, hkl, (hA.kept.trans hk').off, fun p hp => ?_, ?_⟩,
     fun b hb => ?_, fun d' hd' => hin d' fun p hp => (hd' p hp).trans (hs' p fun hl => ?_)⟩
   · -- RSP as at the start
     have := hm.regs _ _ hrsp
@@ -141,7 +141,8 @@ theorem exit_common (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutO
 frame slot `o(%rsp)` holds `v`. -/
 theorem cL_word {g : Nat → BitVec 64} {st st' : MachineState} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 8 Out H cL P g st) (hs : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H cL P g st rel)
+    (hs : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a)
     {o : Nat} {v : Sym} (hw : ⟨0, o + 8, 8, v⟩ ∈ cL.words)
     (hv : (v.eval (cL.envAt k g st.data)).toNat < 2 ^ 64) :
     WordAt st'.data.dmem (frameAt m0 o) 8 (v.eval (cL.envAt k g st.data)).toNat := by
@@ -160,7 +161,8 @@ theorem cL_word {g : Nat → BitVec 64} {st st' : MachineState} {Out : BitVec 64
 
 /-- `mu` at an exit: the `Layout`'s word `96` (`2528(%rsp)`), as `cL`'s environment loads it. -/
 theorem mu_load (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st) :
+    {st : MachineState}
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
     (cL.envAt k g st.data).load 0 2536 8 = BitVec.ofNat 64 (proveLayoutOfLoc.layoutRs m0).shape.mu ∧
       (proveLayoutOfLoc.layoutRs m0).shape.mu < 2 ^ 64 := by
   obtain ⟨-, -, -, -, -, -, -, σ', bs, -, -, -, -, hin⟩ := hA.p
@@ -180,7 +182,7 @@ theorem mu_load (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc
 `Err` exit (112) with `LayoutOfFragErr`. -/
 theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st) :
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data) ∨

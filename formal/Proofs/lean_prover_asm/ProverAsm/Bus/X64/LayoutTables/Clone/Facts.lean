@@ -113,7 +113,7 @@ theorem std0_dirty (hc : Std0 c = true) : DirtyOk 192 c = true := by
   exact hc.2
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
+theorem base0 (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 192 ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧
       g 19 = gotAddr "memcpy" := by
   have hl : c.labels = [(gotLabel "malloc", 2), (gotLabel "memcpy", 3)] := by
@@ -135,7 +135,7 @@ theorem region_same {c' : Cut2} (hc : Std0 c = true) (hc' : Std0 c' = true) {d d
 
 /-- **A `Std0` cut is standard**, its region 4 (if any) a block of the source. -/
 theorem std_cut (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     (hsrc : ∀ x sz, c.rs[4]? = some (x, sz) → x = 4 ∧ (n.addr, sz) ∈ n.blocks ∧ 0 < sz) :
     StdCut 192 5 [1] [] σ0 S m0 c g := by
   obtain ⟨h17, h5, h18, h19⟩ := base0 hA hc
@@ -188,7 +188,7 @@ theorem std_cut (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
 
 /-- **The source at every cut.** -/
 theorem src_at (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) :
     NodeAt st.data.dmem h par n :=
   nodeAt_congr h (pre_parts hpre).2.2.2.2.2.1 fun p hp => by
     obtain ⟨b, hb, hr⟩ := Classical.byContradiction hp

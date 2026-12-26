@@ -5,6 +5,8 @@ public import ProverAsm.Witness.X64.Tramp.Slice.Transpose
 public import ProverAsm.Witness.X64.Tramp.Slice.Mem
 public meta import ProverAsm.Witness.X64.Tramp.Slice.LoopWalks
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Transpose
+-- The walks' states, which `decide +kernel` unfolds.
+import all ProverAsm.Witness.X64.Tramp.Slice.LoopWalks
 
 /-!
 # The slice's loops' straight pieces on the machine

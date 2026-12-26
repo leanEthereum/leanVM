@@ -333,16 +333,16 @@ include hc
 def To8 (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : List (List UInt8))
     (h : PsHeap) (m0 : MachineData) (k : Nat) (n : Nat) (st' : MachineState) : Prop :=
   AtStop st' ∨ ∃ g',
-    (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g' st' ∧
+    (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
       μ O h 4 g' st'.data < n) ∨
-    (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g' st' ∧
+    (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
       μ O h 5 g' st'.data < n)
 
 /-- **The call of `do_reserve_and_handle`** from `c6`: it stops, or grows the proof's block and
 returns to `cr`. -/
 theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st)
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h)))
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
     (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
@@ -368,7 +368,6 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       ← BitVec.ofNat_add]
   -- the call leaf writes the frame only
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 : SameOutside st.data.dmem st1.data.dmem (Frame m0) :=
     (hm.sameOutside_within hA.wf wr6r).mono fun a ha =>
       hc.frame_writes (c := c6) rfl h17 (by omega) ha
@@ -406,7 +405,8 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       obtain ⟨hst1, -, hmap⟩ := hc.stack
       refine ⟨by rw [rsp1, f1]; omega, by rw [rsp1, f1]; omega, fun i hi => ?_⟩
       rw [hrS]
-      exact hk01 _ (hmap i (by omega))
+      exact hH1.keep _ (hc.ours_not_src (freed := []) (by simp)
+        (.inl (inRange_self_add _ (by unfold intoProofStack; omega) (by omega)))) (hmap i (by omega))
     · unfold scratchRet at hp'
       rw [hrS] at hp'
       exact hc.ours_not_src (freed := []) (by simp)
@@ -447,7 +447,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     (clim := climR) (cp := []) (Rc := Rc) (B := cr) (H' := Hp S σ0 h m0)
     (P' := Fr rt σ0 proof O h m0) hA hm hpc (hR σ' hpv) hpre rfl chk6_r
     fun st2 hq => ?_).mono fun st2 h2 => ?_
-  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, hdf2⟩ := hq
+  · obtain ⟨σ'', hv', hRt, hraw, hroom, -, -, hbl, hby, hlive, hmv, hno, -, -, hdf2⟩ := hq
     rw [rdi1] at hRt hraw hno
     rw [rsi1] at hby hroom
     -- a byte of the openings' blocks: kept by the call
@@ -496,13 +496,18 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
         simp only [proofOff] at h1
         omega
       · exact hH1.not_block (hc.ours_not_src (freed := []) (by simp) ho) h1
-      · have := hk01 _ (hc.psMapped _ hlt)
+      · have := hH1.keep _ (hc.ours_not_src (freed := []) (by simp) (.inr (.inr hin))) (hc.psMapped _ hlt)
         rw [ea] at h1
         rw [Option.isNone_iff_eq_none.mp h1] at this
         cases this
+    have horig : ∀ p, InRegions (hpv.block 1) p → OwnSrc σ0 h m0 [] p := fun p h1 => by
+      obtain ⟨b, hb, i, hi, rfl⟩ := inRegions_cases h1 hH1.blockNw
+      exact hH1.origin b hb i hi
     have hsw : LiveSwap σ' σ'' (hpv.block 1) (hv'.block 1) := liveSwap_of_grown hH1.apart.2.1 hlive
-    refine ⟨⟨hRt.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hb i hi => ?_, hRt.1.2,
-      hRt.1.1⟩, (fun c hc' => by cases hc'), fresh2_none (by decide), (fun q hq => by cases hq),
+    refine ⟨⟨hRt.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hb i hi => ?_,
+      hRt.keepGive.map_rt (f := fun R a => Rc a ∧ (R a ∨ Unm m0 a)) fun a ha => ha.elim
+        (fun h1 => ⟨.inl h1, src_rt (by simp) (hH1.own a h1)⟩) fun h1 => ⟨.inr (.inr (.inl h1)), src_rt (by simp) (horig a h1)⟩,
+      hRt.regs⟩, (fun c hc' => by cases hc'), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
     · rcases ha with h1 | h1 | (h1 | h1) | h1
       · exact .inr (.inl (.inl h1))
@@ -515,9 +520,8 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
       · unfold scratch at h1
         rw [hrS] at h1
         exact .inl (.inr (.inl h1))
-      · obtain ⟨b, hb, i, hi, rfl⟩ := inRegions_cases h1 hH1.blockNw
-        exact src_out' (hH1.origin b hb i hi)
-      · exact .inr (unm_of_kept hk01 h1)
+      · exact src_out' (horig a h1)
+      · exact src_out' (hH1.src h1)
     · have hmap1 : (st1.data.dmem.get? (b + BitVec.ofNat 64 i)).isSome :=
         hk1 _ (hA.wf.mapped r b n hb i hi)
       rcases regs5 (c := c6.toCut) rfl hb with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
@@ -545,7 +549,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
         (H' := Hp S σ0 h m0 (gC σ6r [] [] (c6.envAt k g st.data) st2.data)) (fun _ h => h) a ha).elim
         .inl fun h => .inr (.inl h)
     · refine ⟨⟨hbase.1, hbase.2.1, hdf2⟩, fun p hp' => (keep p hp').trans (hrd1 p hp'), c, j, hcN,
-        hj, h21, e22, h23, ?_, σ'', hv', HeapAt.reserve hc hH1 hk01 hRt hv hsw hmv hno,
+        hj, h21, e22, h23, ?_, σ'', hv', HeapAt.reserve hc hH1 hRt hv hsw hmv hno,
         by omega, l256, trivial⟩
       show byteOf (UnOp.apply .trunc .W8
         (UnOp.apply (.zext .W8) .W32 ((c6.envAt k g st.data).load 4 0 1))) 0 = _
@@ -565,7 +569,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
 `do_reserve_and_handle` to `cr`, or a stop. -/
 theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -638,7 +642,7 @@ theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
 
 /-- **From `cr`**: after the growth, to `c8`, the byte's address in the new block. -/
 theorem Ctx.fromR {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 4 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, h25, σ', hpv, hH, hroom, h24, -⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -688,9 +692,9 @@ theorem Ctx.fromR {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 
 /-- **From `c8`**: the byte written and the proof's length increased, back at the loop's head. -/
 theorem Ctx.from8 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st' ∧
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 0 g' st'.data < μ O h 5 g st.data) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, h25, σ', hpv, hH, hroom, h24, h26⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA

@@ -15,6 +15,9 @@ the program, meets its contract (`FillDblPre`, `FillDblPost`): `out[x] = eq(r, x
   reaches the level loop's head with `LevelAt r m0 0 0`.
 - `levels`: each level is `level_step`, then `.LBB758_2` (`wNext`, `next_step`) goes on to the next
   level's head, or, after the last, restores the registers and returns (`final_of_exit`).
+
+**`fill_eq_doubling_df`**: it also keeps the direction flag, its code having no `cld` or `std`: the
+contract in the host stripped of them (`stripDfHost`), lifted back.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillDbl
@@ -416,6 +419,22 @@ theorem fill_eq_doubling_spec (hp : Placed code k) (r : List E) :
     obtain rfl : x = 0 := by simp at hx; omega
     rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]
     exact hO1
+
+end
+
+public section
+
+/-- The function has no `cld` or `std`. -/
+theorem code_noDf : code.all noDf = true := by decide +kernel
+
+/-- **`fill_eq_doubling` meets its contract and keeps the direction flag**, in any host. -/
+theorem fill_eq_doubling_df [h : Host] {k : Nat} (hp : Placed code k) (r : List E) :
+    Spec (Kraken.label! entryLabel) (FillDblPre r)
+      (fun m m' ↦ FillDblPost r m m' ∧ m'.df = m.df) := by
+  have hspec := @fill_eq_doubling_spec (stripDfHost h) k (hp.toStripDf code_noDf) r
+  rw [stripDfHost_labels h] at hspec
+  exact fun m hm ↦ (Eventually.lift_stripDf (hspec m hm)).mono
+    fun _ ⟨⟨hpc, hrsp, hpost⟩, hdf⟩ ↦ ⟨hpc, hrsp, hpost, hdf⟩
 
 end
 

@@ -71,7 +71,8 @@ def AbsorbPreW [Kraken.Labels] (rt : Runtime) (S lanes : Nat) (σ : RtState) (st
     KsAt m.dmem (reg m .rdx) xs ∧
     8 * xs.length < 2 ^ 63 ∧
     ProverAsm.Statement.TablesAt m S absorbTables ∧ ClaimOnceVtableAt m.dmem ∧
-    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot])
+    Regions σ m S (rs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) ∧
+    OnceErrnoOk S m (off (reg m .rdi) 304) ∧ ∀ i < 8, ¬ σ.own (off (gotAddr "__errno_location") i)
 
 theorem AbsorbPre.weak [Kraken.Labels] {rt : Runtime} {S lanes : Nat} {σ : RtState} {st : Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool}
@@ -124,7 +125,11 @@ theorem apre_vtable (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs
 /-- The regions, with the `call_mut` slot `OnceLock::initialize`'s `Once::call` calls through. -/
 theorem apre_regionsV (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables ++ [claimOnceSlot]) :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+/-- The GOT slot of `__errno_location`, which `Once::call` loads. -/
+theorem apre_errno (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
+    OnceErrnoOk S m0 (off (reg m0 .rdi) 304) ∧ ∀ i < 8, ¬ σ0.own (off (gotAddr "__errno_location") i) :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 theorem apre_regions (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) :
     Regions σ0 m0 S (aRs m0 st np up ups fp xs ++ ProverAsm.Statement.tableRegions absorbTables) := by
   obtain ⟨h1, h2⟩ := apre_regionsV h

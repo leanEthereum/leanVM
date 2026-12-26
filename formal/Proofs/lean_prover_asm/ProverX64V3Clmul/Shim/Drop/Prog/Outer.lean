@@ -139,12 +139,13 @@ theorem Cx.oword (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st) (hd 
   exact within_add (C.V.blk hBa).2.2 (by simp only; omega) (by decide)
 
 /-- The `j`th inner `Vec`'s 24 bytes, the frame apart. -/
-theorem Cx.oArea (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st) {j : Nat} (hj : j < bf m0 a 2) :
+theorem Cx.oArea (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st) (hd : d <+: D6 m0 a (bf m0 a 2))
+    {j : Nat} (hj : j < bf m0 a 2) :
     (Mapped st.data.dmem (oe m0 a j) 24 ∧ NoWrap (oe m0 a j) 24) ∧
       Apart (frm pF m0).1 (frm pF m0).2 (oe m0 a j) 24 := by
-  obtain ⟨-, hBa, -⟩ := C.obuf_blk (by omega)
+  obtain ⟨-, hBa, hBn⟩ := C.obuf_blk (by omega)
   have hle : bf m0 a 2 ≤ bf m0 a 0 := C.ok.2.2.1
-  exact C.V.area_blk (T.kept C.P) hBa (within_add (C.V.blk hBa).2.2 (by simp only; omega) (by decide))
+  exact C.V.area_blk (T.kept C.P) hBa (hBn d hd) (within_add (C.V.blk hBa).2.2 (by simp only; omega) (by decide))
     (by decide)
 
 /-! ## The `j`th inner `Vec` -/
@@ -202,7 +203,7 @@ theorem Cx.o28 {j : Nat}
   have hd : D6 m0 a j ++ ups (ib m0 a j) (of m0 a j 2) <+: D6 m0 a (bf m0 a 2) :=
     (pfx_app (by rw [← D6_succ])).trans
       ((List.prefix_append_right_inj _).mpr (ups_prefix _ (by omega)))
-  have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hj)
+  have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hd hj)
   have hm := m_o T.rsp 0 (r := .rbx) (e := oe m0 a j) (oAddr_eval hbx h13)
   obtain ⟨hrsp, hr14, hkp⟩ := q28_regs
   refine T.test C.hdk (b28_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q28_exit ▸ q28.run) hwf hm rfl q28_mem
@@ -243,7 +244,7 @@ theorem Cx.o28 {j : Nat}
   rw [C.lbl label_22_at, label_22_eq] at hpc4
   have hs : ∀ r ∈ pRegs, (nS.reg r).isSome = true := by decide
   have hk4 : ∀ r, r ∈ pRegs → calleeSaved r = true → st4.data.regs.get64 r = st1.data.regs.get64 r :=
-    fun r hr hc ↦ (reg_kept (m_n T3.rsp 0) hm4 (q30_regs r hr) (hs r hr)).trans (hsv.1 r hc)
+    fun r hr hc ↦ (reg_kept (m_n T3.rsp 0) hm4 (q30_regs r hr) (hs r hr)).trans (hsv r hc)
   exact C.o19 (j := j) T4 ((hk4 .r13 (by simp) rfl).trans h131) ((hk4 .r14 (by simp) rfl).trans h14')
     ((hk4 .rbp (by simp) rfl).trans hbp1) (by unfold LW; rw [hd4]; exact l16'') (by unfold LW; rw [hd4]; exact l24'')
     hj hpc4 next done
@@ -260,7 +261,7 @@ theorem Cx.ostep {j : Nat} (O : OAt rt S σ a m0 mp j st) (hpc : st.pc = Host.ad
   have T := O.tail
   have hd : D6 m0 a j <+: D6 m0 a (bf m0 a 2) :=
     (List.prefix_append_right_inj _).mpr (ups_prefix _ hj.le)
-  have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hj)
+  have hwf := wf1 (ret := 0) (a := (oe m0 a j, 24)) (C.frmOk T) (C.oArea T hd hj)
   have hm := m_o T.rsp 0 (r := .r14) (e := oe m0 a j) (oAddr_eval O.r14 O.r13)
   obtain ⟨hrsp, hr15, hr12, hrbx, hkp⟩ := q20_regs
   refine T.test C.hdk (b20_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q20_exit ▸ q20.run) hwf hm rfl q20_mem

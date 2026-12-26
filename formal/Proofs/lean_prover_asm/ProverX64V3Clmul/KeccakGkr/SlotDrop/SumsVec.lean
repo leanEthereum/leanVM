@@ -167,7 +167,7 @@ theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk8 : b8.IsInfixAt Host.prog (k + b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hwf := V'.wf_h hL hil (B.toTail.kept P) 0
+  have hwf := V'.wf_h hL hil (B.toTail.kept P) B.pfx 0
   have hcap0 : (hEnv L m0 p i st.data 0).load 1 0 8 = (xs i).v0.cap :=
     B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl
   -- `b4`: an empty slot, on to the next.
@@ -201,7 +201,7 @@ theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt
       (fun h ↦ by rw [h.2, Nat.add_assoc, b6_next])
     -- `b7`, `b8`: the second vector, then `b9` back to the move on.
     refine Eventually.bind (vec_phase V' P hL hdk hfree hk7 (q7_exit ▸ q7.run)
-      (V'.wf_h hL hil (B2.toTail.kept P) 0) (B2.match_h 0) rfl q7_mem q7_loop
+      (V'.wf_h hL hil (B2.toTail.kept P) B2.pfx 0) (B2.match_h 0) rfl q7_mem q7_loop
       (cap_test (B2.load_slot V' P hL (o := 24) (by decide) hc1 rfl rfl)) (by rw [Nat.add_assoc, b7_next])
       hk8 (q8_exit ▸ q8.run) q8_mem q8_regs.1 q8_keeps q8_regs.2 (by decide) hb1 B2 hpc2
       (b := ((xs i).v1.buf, (xs i).v1.n)) (r := [])
@@ -212,7 +212,7 @@ theorem slot_spec (V : SumsPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt
     · refine .done _ ⟨?_, B3'⟩
       rw [h, hp.label label_7_at, label_7_eq]
     · rw [Nat.add_assoc, b8_next] at h
-      refine B3'.jump hdk hk9 (q9_exit ▸ q9.run) (V'.wf_h hL hil (B3'.toTail.kept P) 0) (B3'.match_h 0) rfl
+      refine B3'.jump hdk hk9 (q9_exit ▸ q9.run) (V'.wf_h hL hil (B3'.toTail.kept P) B3'.pfx 0) (B3'.match_h 0) rfl
         q9_mem q9_loop h fun st4 B4 hpc4 ↦ .done _ ⟨?_, B4⟩
       rw [hpc4, hp.label label_7_at, label_7_eq]
 

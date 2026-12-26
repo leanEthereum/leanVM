@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Form
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Form
@@ -61,7 +61,7 @@ theorem drop_len (hpre : DropFormsPre rt S σ0 fs ns m0) : treeBlocks (ns.drop f
 freed, by `i + 1 = len`. -/
 theorem next_or_ret (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st) (hA0 : Std0 A = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st (dRel σ0 ns)) (hA0 : Std0 A = true)
     {i : Nat} (hM : MemL rt σ0 m0 ns (treeBlocks (ns.drop (i + 1))) st.data) {Sy : SState}
     {st' : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hcd : decide (i + 1 = fs.length) = true)
@@ -83,9 +83,9 @@ theorem next_toNat (hpre : DropFormsPre rt S σ0 fs ns m0) {env : Env} {i : Nat}
 /-- **At the entry**: the return for an empty slice, else the form `0`. -/
 theorem entry_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j g',
-      At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g' st')
+      At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g' st' (dRel σ0 ns))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := dRel σ0 ns)
   have hc : Std0 entry = true := by decide
   have hM : MemL rt σ0 m0 ns (treeBlocks ns) m0 := ⟨[], hA.p⟩
   have h4 : (g0 m0 4) = reg m0 .rsi := hA.fixed.regs .rsi
@@ -106,7 +106,7 @@ theorem entry_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) 
 
 /-- **At the forms' loop head**: an empty form skipped, or the form's root. -/
 theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 0 g st := by
   obtain ⟨i, hi, hil, h21, hM⟩ := hA.p
   have hc : Std0 f = true := by decide
@@ -187,7 +187,7 @@ theorem f_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
 
 /-- **After a root's `free`**: the next form or the return. -/
 theorem zr_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zr (PZr rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) zr (PZr rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 3 g st := by
   obtain ⟨i, hi, hil, hM⟩ := hA.p
   have hc : Std0 zr = true := by decide

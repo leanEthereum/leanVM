@@ -118,7 +118,7 @@ theorem Ctx.frame_mid (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
     (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {i : Nat}
     {d : DataMem} (hmid : Mid S y c.worker m (eT out c dT i) d) :
     Mapped d (fb (3 * tc.m3) m) (fr (3 * tc.m3) + 8) := fun j hj ↦
-  hmid.2 _ (eT_kept hok.loc i _ (hT.kept _ (hx.frame_mapped j hj)))
+  hmid.2 _ (eT_kept hok.loc i _ (hT.kept _ (hx.frame_off hj) (hx.frame_mapped j hj)))
 
 /-- A block that writes only the frame below its saved registers keeps `Mid`. -/
 theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m) {env : Env}

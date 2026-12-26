@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.DropGlue.Contract
 public import ProverX64V3Clmul.Shim.Drop.Run
 public import ProverAsm.Runtime.LibcWitness.Together
+public import ProverAsm.Runtime.LibcWitness.States
 public import ProverAsm.Heavy
 
 /-!
@@ -53,11 +54,12 @@ def dW : DataMem := writeBytes (writeBytes m0.dmem stkW (fun _ ↦ 0) 72) objW o
 /-- The blocks the drop frees, in order. -/
 def blW : List (BitVec 64 × Nat) := [(inW, 8), (outW, 24)]
 
-/-- A runtime whose invariant always holds. -/
-def rtW : Runtime := ⟨fun _ _ ↦ True, fun _ _ _ _ _ ↦ trivial⟩
+/-- A runtime whose invariant holds of each state that names no thread. -/
+def rtW : Runtime := ⟨0, 0, fun _ ↦ True, fun σ _ ↦ ∀ i, σ.tls i = 0, fun _ _ _ h _ ↦ h,
+  fun _ _ h i _ hn ↦ absurd (h i) hn, fun _ _ _ h _ i hn _ ↦ absurd (h i) hn⟩
 
 /-- The runtime owns nothing; the two blocks are live. -/
-def σW : RtState := ⟨fun _ ↦ False, blW⟩
+def σW : RtState := ⟨fun _ ↦ False, blW, fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- RSP `0x40000000`, the value at RDI. -/
 def mW : MachineData where
@@ -148,7 +150,7 @@ theorem got_toNat {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
 /-- The GOT slots hold the runtime's functions in `dW`, apart from the blocks. -/
 theorem gotSlotsW : GotSlots σW dW := by
   obtain ⟨⟨hw, -, hpw⟩, -⟩ :=
-    gotSlotsOf rsvByte heapByte (σ := ⟨fun _ ↦ False, []⟩) (fun _ h ↦ h.elim) (fun _ h ↦ nomatch h)
+    gotSlotsOf rsvByte heapByte (σ := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩) (fun _ h ↦ h.elim) (fun _ h ↦ nomatch h)
   refine ⟨fun l hl ↦ ⟨(hw l hl).1.of_agree fun i hi ↦ ?_, (hw l hl).2.1, fun _ _ h ↦ h⟩,
     fun b hb l hl i hi h ↦ ?_, hpw⟩
   · obtain ⟨e, hlt⟩ := got_toNat hl hi
@@ -195,7 +197,7 @@ theorem pre_nonempty :
     obtain ⟨e, hlt⟩ := got_toNat hl hi
     generalize gotAddr l + BitVec.ofNat 64 i = p at e hs'
     bv_omega
-  refine ⟨?_, ?_, ?_, free_eq, ⟨hstk, trivial, hlive, fun _ _ h ↦ h, gotSlotsW, hgotoff⟩, rfl,
+  refine ⟨?_, ?_, ?_, free_eq, ⟨hstk, fun _ ↦ rfl, hlive, fun _ _ h ↦ h, gotSlotsW, hgotoff⟩, rfl,
     fun q hq ↦ ?_, fun o ho l hl i hi h ↦ ?_, by rw [free_eq]; rfl, by decide,
     fun b hb ↦ ⟨hb, ?_⟩, fun b hb i hi ↦ ?_, ?_⟩
   · show fieldOf dW objW 2 ≤ fieldOf dW objW 0

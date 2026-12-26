@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.X64.FoldRows.Prologue
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.FoldRows.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.WhirLanesFoldRows
@@ -19,7 +20,6 @@ namespace ProverAsm.Whir.X64.FoldRows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64 (RtAt NewBlk)
-open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -104,14 +104,20 @@ theorem callee_out (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 ≤
 
 /-- **A callee's runtime precondition**, entered 176 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : FoldRowsPre rt S σ0 rows w r m0) (hSr : Sr + 176 ≤ S) {σ : RtState}
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 176) (hk : Kept m0.dmem d.dmem)
-    (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 176)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
   refine ⟨⟨by rw [hd, h176]; omega, by rw [hd, h176]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
+    fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
-  · have := hk _ ((pre_rt hpre).1.2.2 (S - 176 - Sr + i) (by omega))
+  · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 176 - Sr + i)) := by
+      unfold scratchRet
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+        toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+        ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
+      omega
+    have := hk.getRt ((pre_rt hpre).2.2.2.1 _ hsr) ((pre_rt hpre).1.2.2 (S - 176 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 176 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
@@ -137,10 +143,10 @@ theorem vInv_nil [Kraken.Labels] {d : MachineData} (hrt : RtAt rt σ0 m0 σ0 d) 
 /-- **The block**: no capacity, the dangling pointer; else `malloc(24 · cap)`. -/
 theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 ≤ S)
     (hpre : FoldRowsPre rt S σ0 rows w r m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st') ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g' st') st := by
+      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   have hS : 176 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hdf, hrt, h24, hlt⟩ := hA.p
@@ -171,7 +177,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       have := (hz false hc.1).mpr h
       cases this
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have h176 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 176) (by omega)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 176 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -190,7 +196,7 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
+    refine ⟨CallEff.of_rt hpost hk0 (fun a h => .inl h) (fun a h => .inl (.inl h))
         (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -217,10 +223,10 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
       have e25 : gC [(27, c24S)] [(.rax, 25)] [] (c5.envAt k g st.data) st2.data 25 = reg st2.data .rax :=
         rfl
       refine ⟨hdf2, by rw [e24]; exact h24, Nat.pos_of_ne_zero hc0, hlt, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
-      · rcases hpost.2.2.2.2.1 a h with h | h | h
+        ⟨hpost.inv, ⟨hpost.apart, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
+      · rcases hpost.owns a h with h | h | h
         · exact .inl h
-        · exact .inr (unm_of_kept hk0 h)
+        · exact hk0.isNoneRt h
         · exact h.elim
       · rw [e25]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
@@ -230,15 +236,15 @@ theorem c5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 �
             hal16 4 (by decide) (by omega)⟩
           rcases (hH.2.2 i hi).1 with h | h | h
           · exact .inl h
-          · exact .inr (unm_of_kept hk0 h)
+          · exact hk0.isNoneRt h
           · exact h.elim
 
 /-- **After `malloc`**: a null block ends at `handle_error`; a block is the `Vec`'s. -/
 theorem pm_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h24, hc0, hlt, σ1, hrt, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

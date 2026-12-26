@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **Phase `b`'s inner loop of table `0`** (`c361`): `Exit0`, or the next slot (`c347`). -/
 theorem I361 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     (m : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState}, 32 - tOf g ≤ m →
-      At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   induction m with
   | zero =>
@@ -62,7 +62,7 @@ theorem I361 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec
 /-- **Phase `b`'s slots of table `0`** (`c347`), the slots left at most `n`: `Exit0`. -/
 theorem L347 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     (n : Nat) : ∀ {g : Nat → BitVec 64} {st : MachineState}, nSlots c 0 - sOf g ≤ n →
-      At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (Exit0 c k) st := by
   induction n with
   | zero =>
@@ -84,9 +84,9 @@ theorem L347 (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec
 theorem I298 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hre : ReallocSpec c.rt c.S) (m : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, 32 - tOf g ≤ m →
-      At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' ∧ sOf g' = sOf g + 1) st := by
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   induction m with
   | zero =>
     intro g st hm hA
@@ -113,7 +113,7 @@ theorem I298 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec
 theorem L289 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hre : ReallocSpec c.rt c.S) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, nSlots c 0 - sOf g ≤ n →
-      At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (Exit0 c k) st := by
   induction n with
   | zero =>
@@ -136,7 +136,7 @@ theorem L289 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec
 table `0`'s groups (`c616`) or the groups built (`c702`). -/
 theorem T0 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hre : ReallocSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Exit0 c k) st :=
   L289 hp he hmal hre _ le_rfl hA
 

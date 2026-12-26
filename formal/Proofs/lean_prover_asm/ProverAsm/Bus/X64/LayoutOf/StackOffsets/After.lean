@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
 
 /-- **A byte of a block the function allocated across a leaf** that writes the frame only. -/
 theorem heap_kept (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs0 : c.rs[0]? = some (17, 88))
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true) {a : BitVec 64}
     (ha : σ0.own a ∨ Unm m0 a) : st'.data.dmem.get? a = st.data.dmem.get? a :=
@@ -51,7 +51,7 @@ theorem heap_kept (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-- **A block's `usize`s across a leaf** that writes the frame only. -/
 theorem heap_usizes (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs0 : c.rs[0]? = some (17, 88))
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true) {σ : RtState} {b : BitVec 64}
     {ns : List Nat} (hnb : NewBlk σ0 m0 σ st.data b (8 * ns.length))
@@ -66,15 +66,15 @@ theorem order_length (sizes : List Nat) : (offsetsOrder sizes).length = sizes.le
 /-- **After `insertion_sort_shift_left`**: `calloc(8 n, 1)`, to `pc`. -/
 theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRi ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hw : writesWithin wRi.S0 [(0, 0, 80)] = true := by decide +kernel
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data :=
     rtAt_leaf hpre hS hA rfl hm hw (by decide) hbuf.1
@@ -104,7 +104,7 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨hpost, hdf2⟩
   obtain ⟨σ2, hal, hz⟩ := hpost
-  exact ⟨CallEff.of_rtpost hal.1 hk0 (fun a h => (hrt1.2.2 a h).imp Or.inl id)
+  exact ⟨CallEff.of_rt hal.1 hk0 hrt1.2.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
       (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)
@@ -113,21 +113,22 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 32)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0 hscr
+    calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0
+      hscr
       ⟨σ2, hal, hz⟩ hdf2 rfl⟩
 
 /-- **After `driftsort_main`**: `calloc(8 n, 1)`, to `pc`. -/
 theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRd ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hw : writesWithin wRd.S0 [(0, 0, 80)] = true := by decide +kernel
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data :=
     rtAt_leaf hpre hS hA rfl hm hw (by decide) hbuf.1
@@ -157,7 +158,7 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨hpost, hdf2⟩
   obtain ⟨σ2, hal, hz⟩ := hpost
-  exact ⟨CallEff.of_rtpost hal.1 hk0 (fun a h => (hrt1.2.2 a h).imp Or.inl id)
+  exact ⟨CallEff.of_rt hal.1 hk0 hrt1.2.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
       (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)
@@ -166,14 +167,15 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 32)] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0 hscr
+    calloc_pc hrt1 hbuf.2.1 hnb1 hbuf.2.2.2.1 hbuf.2.2.2.2 hord1 h27 hnpos hrdi hrsi hk0
+      hscr
       ⟨σ2, hal, hz⟩ hdf2 rfl⟩
 
 /-- **After `calloc`**: a null buffer ends at `handle_error`; else the fold's head, no step done. -/
 theorem pc_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st') st := by
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h27, hnpos, hord, σ1, hrt, hnb, h0, h8, hcase⟩ := hA.p
   have hn8 := len8 hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPc ⟨rfl, trivial, trivial⟩ ?_

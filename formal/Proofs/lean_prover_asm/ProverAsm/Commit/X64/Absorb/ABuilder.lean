@@ -105,14 +105,15 @@ theorem leafHasherAt_stmt {h : LeafHasher} (hl : LeafHasherAt d p h) :
       fun _ => wordAt_of_usizeAt hrest.2.1 le_rfl (hrest.2.1.1.trans_eq (by decide))⟩, hb⟩
 
 /-- **The builder of `st'` in `d'`**: `st` in `d`, `st'` differing only in its nodes, `d'` agreeing on the
-builder outside its `OnceLock` and on the counters, keeping `d`'s data memory, holding the nodes of `st'` and
+builder outside its `OnceLock` and on the counters, the nodes' buffer mapped, holding the nodes of `st'` and
 the flags `fp'` in the `OnceLock`. -/
 theorem builderAt_transport (hB : BuilderAt d p lanes st np up ups fp) (hN : st'.numLeaves = st.numLeaves)
     (hc : st'.cut = st.cut) (hl : st'.leaves = st.leaves) (hla : st'.lanes = st.lanes) (hu : st'.units = st.units)
     (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) → d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
     (hcnt : ∀ a, InRegions (builderRegions p np up ups none st).tail.tail a → (d.get? a).isSome →
       d'.get? a = d.get? a)
-    (hk : Kept d d')
+    (hk : Mapped d np (32 * ((2 * st.numLeaves) >>> st.cut - 1)) →
+      Mapped d' np (32 * ((2 * st.numLeaves) >>> st.cut - 1)))
     (hn : ∀ j i v, st'.cut ≤ j → j ≤ Nat.log2 st'.numLeaves → i < st'.width j → st'.nodes j i = some v →
       BytesAt d' (off np (32 * (flatStart st'.numLeaves j - flatStart st'.numLeaves st'.cut + i))) (digestBytes v))
     {fp' : BitVec 64 × Nat} (hol : OnceLockAt d' (off p 288) (some fp')) :
@@ -125,7 +126,7 @@ theorem builderAt_transport (hB : BuilderAt d p lanes st np up ups fp) (hN : st'
   obtain ⟨w16, u0, u8, hmf⟩ := hol
   refine ⟨hla ▸ hlanes, ⟨K, hN ▸ hK, hK62⟩, hN ▸ hc ▸ hcut, ?_, ?_, usize_tr hb (by omega) u248,
     hN ▸ usize_tr hb (by omega) u256, hc ▸ usize_tr hb (by omega) u264, hN ▸ usize_tr hb (by omega) u312,
-    hc ▸ usize_tr hb (by omega) u320, hN ▸ hc ▸ hnw, hN ▸ hc ▸ fun i hi => hk _ (hmap i hi), hn,
+    hc ▸ usize_tr hb (by omega) u320, hN ▸ hc ▸ hnw, hN ▸ hc ▸ hk hmap, hn,
     usize_tr hb (by omega) u272, usize_tr hb (by omega) u280, hN ▸ hlen, fun j hj => ?_, ?_⟩
   · -- the leaf hasher, below byte 224
     rw [hl]; exact leafHasherAt_tr hb hleaf

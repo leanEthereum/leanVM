@@ -69,7 +69,7 @@ theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
     (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
     NextLevelJobSpec rt S dtp cell := by
   have hpi : ProductsIntoSpec Spi := ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk
-  intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs cl hcl σ lines m hpre
+  intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs _ cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre
   have hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m :=

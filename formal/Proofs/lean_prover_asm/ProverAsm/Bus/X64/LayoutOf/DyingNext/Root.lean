@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Desc
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldEDyingNext
@@ -47,7 +47,7 @@ theorem rx_mid (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
     (hok : edgeOk2 [(19, .load 4 544 8)] (rx j) (rx (j + 1)) 4 Sy [] = true)
     (hcov : ((rx j).dirty ++ []).all (covered [(19, .load 4 544 8)] [] (rx j) (rx (j + 1))) = true)
     (hww : writesWithin Sy [] = true)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx j) (PRx rt σ0 m0 fr j) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx j) (PRx rt σ0 m0 fr j) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + j) g st := by
   obtain ⟨n, h, ⟨hs, hk, hM, h1, h23⟩, hfr, h8, h8', hND⟩ := hA.p
   rw [show (g 22).toNat - j = ((g 22).toNat - j - 1) + 1 by omega] at hND
@@ -66,43 +66,43 @@ theorem rx_mid (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
     omega
 
 theorem rx0_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 0) (PRx rt σ0 m0 fr 0) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 0) (PRx rt σ0 m0 fr 0) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 0) g st :=
   rx_mid hp hpre hS (by decide) wRx0 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx1_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 1) (PRx rt σ0 m0 fr 1) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 1) (PRx rt σ0 m0 fr 1) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 1) g st :=
   rx_mid hp hpre hS (by decide) wRx1 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx2_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 2) (PRx rt σ0 m0 fr 2) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 2) (PRx rt σ0 m0 fr 2) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 2) g st :=
   rx_mid hp hpre hS (by decide) wRx2 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx3_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 3) (PRx rt σ0 m0 fr 3) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 3) (PRx rt σ0 m0 fr 3) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 3) g st :=
   rx_mid hp hpre hS (by decide) wRx3 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx4_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 4) (PRx rt σ0 m0 fr 4) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 4) (PRx rt σ0 m0 fr 4) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 4) g st :=
   rx_mid hp hpre hS (by decide) wRx4 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx5_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 5) (PRx rt σ0 m0 fr 5) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 5) (PRx rt σ0 m0 fr 5) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 5) g st :=
   rx_mid hp hpre hS (by decide) wRx5 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx6_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 6) (PRx rt σ0 m0 fr 6) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 6) (PRx rt σ0 m0 fr 6) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 6) g st :=
   rx_mid hp hpre hS (by decide) wRx6 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 /-- **The last load of 8**: 8 more steps, or the first leaf. -/
 theorem rx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 7) (PRx rt σ0 m0 fr 7) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (rx 7) (PRx rt σ0 m0 fr 7) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 (3 + 7) g st := by
   obtain ⟨n, h, ⟨hs, hk, hM, h1, h23⟩, hfr, h8, h8', hND⟩ := hA.p
   rw [show (g 22).toNat - 7 = ((g 22).toNat - 8) + 1 by omega] at hND
@@ -151,7 +151,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS :
 
 /-- **The descent a step at a time**: another step, the first leaf, or the loop by 8. -/
 theorem rd_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn rd (PRd rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn rd (PRd rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 2 g st := by
   obtain ⟨n, h, ⟨hs, hk, hM, h1, h23⟩, hfr, h24, hlt, h22, hND⟩ := hA.p
   have hle : (g 22).toNat ≤ h := by omega

@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
   {st : MachineState}
 
 /-- A label region's base is its label. -/
-theorem lab_base (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hcl : c.labels = labels0)
+theorem lab_base (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hcl : c.labels = labels0)
     {j : Nat} (hj : j < labs.length) (hrs : c.rs[2 + j]? = some (18 + j, labs[j].2)) :
     g (18 + j) = (Kraken.Labels.label! labs[j].1).toBitVec := by
   have hb : (c.envAt k g st.data).regions[2 + j]? = some (g (18 + j), labs[j].2) := by
@@ -46,7 +46,7 @@ theorem lab_base (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hcl : c
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => rfl
 
 /-- **A cut's first ten regions are the entry's.** -/
-theorem std_mem (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st)
+theorem std_mem (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
     (hrs : ∀ r < 10, c.rs[r]? = rs0[r]?) (hcl : c.labels = labels0) {r : Nat} (hr : r < 10)
     {b : BitVec 64} {n : Nat} (h : (c.regions g)[r]? = some (b, n)) : (b, n) ∈ stdRs m0 := by
   rw [Cut.regions_get, hrs r hr] at h
@@ -109,7 +109,7 @@ theorem std_ok (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {b : B
 /-- **A part of a buffer the function allocated, as a cut's region 10** (`B`'s only new one, born):
 apart from the entry's regions. -/
 theorem fresh_slot (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs : ∀ r < 10, c.rs[r]? = rs0[r]?)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs : ∀ r < 10, c.rs[r]? = rs0[r]?)
     (hcl : c.labels = labels0) {B : Cut2} {g' : Nat → BitVec 64}
     (hB : ∀ r < 10, (B.regions g')[r]? = (c.regions g)[r]?) (hlen : B.rs.length = 11)
     (hborn : 10 ∈ B.born) {σ : RtState} {d : MachineData} {b : BitVec 64} {n : Nat} (hn : 0 < n)

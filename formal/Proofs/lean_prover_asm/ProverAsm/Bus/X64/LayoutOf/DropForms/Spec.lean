@@ -8,6 +8,7 @@ public import ProverAsm.Bus.X64.LayoutOf.DropForms.Leaf
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Climb
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Down
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.End
+public import ProverAsm.Heavy
 
 /-!
 # `drop_glue::<[Form]>`: the contract
@@ -33,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fs : List
 /-- **Each cut of the table** reaches the return or a cut of smaller measure. -/
 theorem cut_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 j g st := by
   have hS : 80 ≤ S := by omega
   match j, hA with

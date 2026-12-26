@@ -112,8 +112,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
   obtain ⟨h8, hnw, hmap, -, hsa, hapG, -⟩ := hF
   have htnw : NoWrap (addrOf topologyLabel) 20 := hsa.2.1
-  have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1
-  obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool
+  have htm : Mapped m.dmem (addrOf topologyLabel) 20 := TopologyAt.mapped hPool.1.1
+  obtain ⟨⟨perf, eff, hw0, hw8, hw16, -⟩, -⟩ := hPool.1
   have hmap : Mapped m.dmem (rspOf m) 2888 := hmap
   have hnw : NoWrap (rspOf m) 2888 := hnw
   have hfn : (rspOf m - BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 8 := Fragment.fragBase_toNat h8
@@ -127,10 +127,10 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell
       fun p h1 h2 => ?_⟩
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hnwl h2
     exact hapG l hr i hi h1
-  -- `TOPOLOGY`'s bytes are a dispatch's statics, which `SharedApart` puts apart from the frame
+  -- `TOPOLOGY`'s bytes are read by a dispatch, which `SharedApart` puts apart from the frame
   have hapT : Apart (rspOf m - BitVec.ofNat 64 8) 2896 (addrOf topologyLabel) 20 :=
     Fragment.apart_of_disjoint (by decide) (by decide) (by unfold NoWrap at hnw ⊢; omega) htnw fun p h1 h2 =>
-      (hsa.2.2.2 p (.inr (.inl h2))).2.2.2
+      (hsa.2.2.2.1 p (.inl (.inr (.inl h2)))).2.2.2
         ⟨(rspOf m - BitVec.ofNat 64 8, 2888 + 8), List.mem_append_right _ List.mem_cons_self, h1⟩
   -- the regions: the frame, `TOPOLOGY`, the slots
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (keepRegions m)[r]? = some (b, n) →

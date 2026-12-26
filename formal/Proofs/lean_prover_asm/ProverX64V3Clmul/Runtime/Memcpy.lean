@@ -116,6 +116,18 @@ theorem label_4_eq : label_4Offset = b1Offset := by decide +kernel
 
 theorem saved_regs : ∀ q ∈ [Reg64.r14, .rbp, .r12, .r13], calleeSaved q = true := by decide
 
+/-- The stack word `S - T + i` below `r - (S + 8)` is word `i` below `r - 8 - T`. -/
+theorem stack_shift (r : BitVec 64) {S T i : Nat} (hT : T ≤ S) :
+    r - BitVec.ofNat 64 (S + 8) + BitVec.ofNat 64 (S - T + i) =
+      r - 8#64 - BitVec.ofNat 64 T + BitVec.ofNat 64 i := by
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hT
+  rw [show T + d - T + i = d + i by omega, show T + d + 8 = (T + 8) + d by omega,
+    BitVec.ofNat_add, BitVec.ofNat_add, BitVec.ofNat_add d i]
+  generalize BitVec.ofNat 64 T = a; generalize BitVec.ofNat 64 d = b
+  generalize BitVec.ofNat 64 i = c
+  rw [BitVec.add_comm a, ← BitVec.sub_sub r (8#64 + a) b, ← BitVec.add_assoc, BitVec.sub_add_cancel,
+    BitVec.sub_sub r 8#64 a]
+
 theorem sub_add_8 (r : BitVec 64) : r - 8#64 + BitVec.ofNat 64 8 = r := BitVec.sub_add_cancel r 8#64
 
 theorem findWrite_skip {r o i : Nat} {w : Write} {ws : List Write}
@@ -237,8 +249,8 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
     have hstk : ∀ T ≤ S, StackOk st.data T := fun T hT ↦ by
       refine ⟨by rw [ersp, hr8]; omega, by rw [ersp, hr8]; omega, fun i hi ↦ hk1m _ ?_⟩
       have := hst.2.2 (S - T + i) (by omega)
-      rwa [show rspOf m - BitVec.ofNat 64 (S + 8) + BitVec.ofNat 64 (S - T + i) =
-        rspOf st.data - BitVec.ofNat 64 T + BitVec.ofNat 64 i by rw [ersp]; bv_omega] at this
+      rw [stack_shift _ hT] at this
+      rwa [ersp]
     refine ⟨⟨hstk 0 (Nat.zero_le _), fun i hi ↦ hk1m _ (hbm i hi), fun i hi ↦ hk1m _ (hsm i hi),
       by unfold NoWrap; omega, by unfold NoWrap; omega, by unfold Apart; omega,
       by unfold Apart; rw [hr8]; omega⟩, hstk S (Nat.le_refl _)⟩
@@ -314,14 +326,19 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
   have haddr : ∀ a i, a + i < 80 →
       (env2.base 0 + BitVec.ofNat 64 a + BitVec.ofNat 64 i).toNat = (rspOf m).toNat + a + i := by
     intro a i h
+    -- The unfolded `Apart` facts are disjunctions, which `omega` splits on: each arithmetic step
+    -- clears those it does not need.
+    clear hoap hgo hgf hbs hbst hbo hsf
     show (rspOf m + BitVec.ofNat 64 a + BitVec.ofNat 64 i).toNat = _
     rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   have hrs8 : (rspOf m - 8#64 - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - 8 - S := by
+    clear hoap hgo hgf hbs hbst hbo hsf
     rw [BitVec.toNat_sub, hr8, BitVec.toNat_ofNat]
     omega
   have hfr : ∀ q, InRange (rspOf m) 80 q → ¬ InRange (rspOf m - 8#64) 24 q →
       st'.data.dmem.get? q = m.dmem.get? q := fun q h1 h2 ↦ hso2 q fun h' ↦ by
+    clear hoap hgo hgf hbs hbo hsf
     rcases h' with h' | h' <;> unfold InRange at h' h1 h2 <;> bv_omega
   have hword : ∀ o w, 24 ≤ o → o + 8 ≤ 80 →
       KeccakF.WordAt m.dmem (rspOf m + BitVec.ofNat 64 o) w → env2.load 0 o 8 = w :=
@@ -369,8 +386,10 @@ theorem copy_out (hp : Placed code k) (hdk : DfKept) {S : Nat} (hcpy : MemcpySpe
     refine BytesAt.of_same hbytes fun i hi ↦ ?_
     simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range] at hi
     refine (hso3 _ fun h' ↦ ?_).trans (hsc _ fun h' ↦ ?_)
-    · rcases h' with h' | h' <;> unfold InRange at h' <;> bv_omega
-    · unfold scratch InRange at h'
+    · clear hoap hgo hgf hbs hsf
+      rcases h' with h' | h' <;> unfold InRange at h' <;> bv_omega
+    · clear hoap hgo hgf hbs hbo hsf
+      unfold scratch InRange at h'
       rw [ersp] at h'
       bv_omega
   · have := hout 0 (.load 0 0 8) (by decide) fun i hi ↦ by

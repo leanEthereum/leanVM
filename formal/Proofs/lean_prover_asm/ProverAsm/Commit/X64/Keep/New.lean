@@ -66,7 +66,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
   {sc : Scratches} {msg : List K} {m0 : MachineData} {lanes : Nat}
 
 theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) g st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) g st (rtRel σ0.own))
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hnew : ∀ st1 : MachineState, Match (c0.envAt k g st.data) w0.S5 st1.data →
       st1.pc = Kraken.Labels.label! newLabel → retOf st1.data = Host.addrOf (k + 3314) →
@@ -86,11 +86,12 @@ theorem c0_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
 returns at `cN` with `PN`, or the run stops. -/
 theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hnew : NewSpec rt Sr lanes) {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own))
     (hm : Match (c0.envAt k (startG m0) st.data) w0.S5 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! newLabel) (hret : retOf st1.data = Host.addrOf (k + 3314)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN
-      (PN rt σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 ∨ AtStop st2)
+      (PN rt σ0 T pool wp cell sc lanes m0) (gC σN [] [] (c0.envAt k (startG m0) st.data) st2.data) st2 (rtRel σ0.own)
+        ∨ AtStop st2)
       st1 := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
@@ -100,7 +101,8 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS8 : 8 ≤ S := by omega
   obtain ⟨h22, h25, h24, hL, hN, hnl1, hnl64⟩ := start_vals h
-  have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+  have hk1 : KeptOff σ0.own m0.dmem st1.data.dmem := Kept.off hk
   have h0 : (c0.envAt k (startG m0) m0).regions[0]? = some (Fragment.fragBase m0, 2888 + 8) :=
     Fragment.region0 hA rfl m0
   have hb0 : (c0.envAt k (startG m0) m0).base 0 = Fragment.fragBase m0 := Fragment.base17 hA
@@ -121,7 +123,7 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     hm.sameOutside_within hA.wf hwr
   have hfr : ∀ a, InLim (c0.envAt k (startG m0) m0) limN a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
-  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk1 hsame
+  have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ0 st1.data := (rtK_start h).frame hk hsame
     (HoleKept.of_sameOutside hsame fun a ha => inFrag_isSome h hS8 (hfr a ha)) (fun a ha =>
     ⟨(hF.byte (hfr a ha)).1, fun l hl i hi he => hgot l hl i hi (he ▸ hfr a ha)⟩) fun a ha _ =>
     not_poolReads h hS8 (rtK_start h) (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) ha)))
@@ -139,14 +141,14 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       (slotW_of_inLim hF.1 hF.2.1 h0 (by decide) hl)]
     exact h.2.2.2.2.2.2.2.2.2.1 i hi
   have hpre : NewPre rt Sr σ0 (2 ^ codeLogOf m0) (rowWordsOf (nLanesOf m0)) (nLanesOf m0) 64 st1.data := by
-    refine ⟨Fragment.callee_rtPre h.2.2.2.1 hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h,
+    refine ⟨Fragment.callee_rtPre h.2.2.2.1 hSr hrsp hk hrt1.1 hrt1.2.1 hrt1.2.2.1 fun _ h => .inl h,
       hm.df.trans h.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by decide⟩
     · rw [hrsp, Fragment.fragBase_toNat hF.1]
       have := h.2.1
       have := hF.1
       omega
     · rw [hrdi]
-      exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 1344) (n' := 328) (by decide) i hi)
+      exact fun i hi => hk _ (hF.2.2.1.shift (o := 1344) (n' := 328) (by decide) i hi)
     · intro t ht
       simp only [ProverAsm.Statement.Keccak.keccakFTables, List.mem_singleton] at ht
       subst ht
@@ -173,15 +175,14 @@ theorem new_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       rfl
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 (Nat.min_le_right _ _)) (by decide)
     · exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left 8 hnl64) (by decide)
-  have hown : ∀ a, σ0.own a → OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := fun a ha => .inl (outK_own h hS8 ha)
   refine At2.callS (σ := σN) (res := []) (resM := []) (p := 5) (lim := limN) (clim := [(0, 1352, 1680)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone)
     hA hm ⟨hpc, hret⟩ (hnew σ0 _ _ _ _) hpre rfl hok fun st2 hq => ?_
   obtain ⟨σ', np, up, ups, hpost, hng, hkl, hnl, hdf2, hbuild, hfresh, hpw, hhk⟩ := hq
   rw [hrdi] at hbuild hfresh hpw
-  refine ⟨CallEff.of_rtpost_in hpost hk1 hown
+  refine ⟨CallEff.of_rt_in hpost hk1.rel (fun _ ha => .inl ha) (fun a ha => .inl (outK_own h hS8 ha))
       (fun a ha => .inl (outK_below h hS8 (Fragment.callee_scratch hstk hSr hrsp ha).1))
-      (fun a ha => ?_) (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi => ?_),
+      (fun a ha => ?_) (fun r b n hr i hi => hk _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cN] at hq,
     fun q hq => by simp [cN] at hq, fun a ha => .inl (covered_all (gC_gok σN [] [] _ st2.data) hcov
       (ha.resolve_right fun h => h)),

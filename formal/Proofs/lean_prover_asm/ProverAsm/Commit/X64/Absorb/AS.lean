@@ -87,9 +87,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     step1 Host.exe s0 (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) := by
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) := by
   have hrt := apre_rt h
   obtain ⟨⟨hdf, hsh, hbl, hon, hkx⟩, h27, hlt, hu288, hu296, hlow⟩ := hA.p
   obtain ⟨σ, ⟨f, nf⟩, hσ, hkl, hol, hnw, hfl, hnone, hsome⟩ := hon
@@ -220,10 +220,10 @@ theorem cX_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hlow, h27, hPS⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wXs ⟨trivial, trivial, trivial⟩ ?_
@@ -253,10 +253,10 @@ theorem cXs_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
 theorem cX_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 :=
+        (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
   .step _ _ (cX_xchg hp h hS hA) fun _ ⟨_, hA'⟩ => cXs_step hp h hS hA'
 
 end

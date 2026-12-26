@@ -69,7 +69,7 @@ theorem c334_al (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : P334
 /-- **A block copied**: a leaf of the blocks' loop's walk, writing on the call's stack and block `q`
 of region `14` from region `15`, leaves the tile's bytes up to the block's end in the output. -/
 theorem block_pc (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st) {S : SState} {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g st (rtRel x.Rel)) {S : SState} {lim : List (Nat × Nat × Nat)}
     {d' : MachineData} (hm : Match (c334.envAt k g st.data) S d') (hwi : writesWithin S lim = true)
     (hlim : ∀ q ∈ lim, q = (0, 0, 8) ∨ q = (14, 0, 64))
     (hw : ∀ i < 64, findWrite 14 i S.mem = some (.load 15 (8 * (i / 8)) 8, i % 8)) :

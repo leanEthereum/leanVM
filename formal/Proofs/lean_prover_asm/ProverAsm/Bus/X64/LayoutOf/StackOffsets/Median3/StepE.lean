@@ -102,7 +102,7 @@ omit [Host] in
 /-- **New regions of the function's own bytes**: from `p` on, read only, not wrapping; the one region
 that is not read only the frame; none born. -/
 theorem fresh_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →
       r ∈ B.ro ∧ 0 < n ∧ NoWrap bb n ∧ ∀ i < n, Mine σ S m0 (bb + BitVec.ofNat 64 i))
@@ -112,7 +112,7 @@ theorem fresh_mine [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   intro r hr bb n hb
   obtain ⟨hro, hn, hnw, hmine⟩ := hel r hr bb n hb
-  refine ⟨fun i hi => hk _ (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
+  refine ⟨fun i hi => hk.getRt (hmine i hi).2.1 (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
     fun _ i hi => (hmine i hi).not_out hpre, fun h => by rw [hborn] at h; cases h⟩
   have hro2 : r2 ∉ B.ro := hro2.resolve_left (not_not.mpr hro)
   have he := hnro r2 b2 n2 hb2 hro2
@@ -141,7 +141,7 @@ theorem frameCut_entry : FrameCut entry := ⟨rfl, fun q hq => by cases hq⟩
 `a`, `b`, `c` are new read-only regions. -/
 theorem md_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} {σ' : List (Nat × Sym)} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st)
+    {Sy : SState} {σ' : List (Nat × Sym)} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own))
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + md.i))
     (hok : edgeOkF 18 σ' A md 2 Sy [(0, 0, 64)] = true)
     (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ [(0, 0, 64)]) a ∨ NoH g a →
@@ -151,8 +151,8 @@ theorem md_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {A 
     (e17 : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 64)
     (e8 : gOf σ' (A.envAt k g st.data) 8 = reg m0 .r8)
     (hP : PMd rt σ c v xs.length (gOf σ' (A.envAt k g st.data)) st'.data) :
-    At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) (gOf σ' (A.envAt k g st.data)) st' := by
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) (gOf σ' (A.envAt k g st.data)) st' (rtRel σ.own) := by
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   obtain ⟨hreg, -⟩ := (pre_parts hpre).2.2.2.2.2.2.2.1
   have hoffC : OffStack m0 S c 16 := (hreg (c, 16) (by simp [rsPre])).1
   have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
@@ -199,11 +199,11 @@ theorem md_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {A 
 theorem e_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st) ∨
-      (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st) ∨ AtStop st)
+      (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) ∨ AtStop st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 64 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ.own)
   obtain ⟨-, -, -, hn1, hruns, -, -, ⟨hreg, -⟩, -⟩ := pre_parts hpre
   have h5 : g0 m0 5 = reg m0 .rdi := g0_reg .rdi
   have h4 : g0 m0 4 = reg m0 .rsi := g0_reg .rsi

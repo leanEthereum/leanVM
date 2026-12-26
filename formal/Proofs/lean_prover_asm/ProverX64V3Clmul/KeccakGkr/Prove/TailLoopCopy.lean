@@ -55,17 +55,17 @@ theorem inLim_of_fa (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.b
     simp only [fa] <;> rw [add_add_ofNat, toNat_add_ofNat _ _ (by omega)] <;> omega
 
 /-- The frame's region's byte `o`, as a mapped byte of the leaf. -/
-theorem fa_mapped (he : Entry c) {d : DataMem} (hk : Kept c.m0.dmem d) {o n : Nat}
+theorem fa_mapped (he : Entry c) {d : DataMem} (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d) {o n : Nat}
     (hon : o + n ≤ 2016) : Mapped d (fa c o) n := fun i hi ↦ by
   rw [add_add_ofNat]
-  exact hk _ (he.stack_mapped (he.frame_stack (by omega)))
+  exact hk.getRt (he.stack_not_rel (he.frame_stack (by omega))) (he.stack_mapped (he.frame_stack (by omega)))
 
 /-- **The result moved into the claim**: from a loop cut `A` with no old block left, its leaf
 calling `memcpy(claim, result, 456)` with the step counted, writing only the return address, to
 `c1990`. -/
 theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCut A)
     {ob : (Nat → BitVec 64) → List Region} {g : Nat → BitVec 64} {st : MachineState}
-    (hob : ob g = []) (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st)
+    (hob : ob g = []) (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" c1990.i))
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : S.reg .rdi = some (.ptr 0 1048))
@@ -76,7 +76,7 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     (hcov : (A.dirty ++ lim0 ++ climMC).all (covered (σstep S) (exOf [] resMC) A c1990) = true) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧
-        At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2) st1 := by
+        At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
   rw [hob, List.nil_append] at hrun hpos hdisj
@@ -88,7 +88,7 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
   have hk1 := hm.kept_ro hA.wf
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' (fun q hq ↦ by
     simp only [limRet, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by norm_num⟩) hp
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 := drop_rsp hAc hA hm hrsp
   have hpre := hrun1.rtPre he hr1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -211,9 +211,10 @@ theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCu
     (fun b hb ↦ by simp [loopRest, hb]) hkeepF
   have hBc : DropCut c1990 := dropCut_tbase _ _ _ _
   have hg17 : g' 17 = g 17 := rfl
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (clim := climMC) List.mem_cons_self
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (clim := climMC) List.mem_cons_self
       (Wx := InRange (fa c 1048) 456)
-      (fun p h ↦ .inl (inLim_of_fa he hb0' (by norm_num) (by simp [climMC]) h)) hkept
+      (fun p h ↦ .inl (inLim_of_fa he hb0' (by norm_num) (by simp [climMC]) h))
+      (Gr := fun _ ↦ False) (fun p _ h ↦ hkept p h)
       (fun p hp ↦ hsame p fun h ↦ hp (h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)))
       hsaved.1 _ _,
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _),

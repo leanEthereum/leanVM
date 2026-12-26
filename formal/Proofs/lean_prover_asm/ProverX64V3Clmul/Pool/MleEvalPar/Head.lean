@@ -40,14 +40,14 @@ theorem byteOf_lane (acc : BitVec 192) (j t : Nat) (ht : t < 8) :
 end
 
 public section
-variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState} {m : MachineData}
-  {c : Claim} {dT : DataMem}
+variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {m : MachineData}
+  {c : Claim} {dT : DataMem} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The epilogue**: the slot put back, `Some` of the accumulator, the saved registers popped,
 and back at the return address. -/
-theorem epi_run (hx : Ctx S S' y cell σ m c) (hT : MemOk S σ (fun _ ↦ False) m dT)
+theorem epi_run (hx : Ctx S S' y cell m c) (ha : MleIn S y cell c.worker m Rd Wr) (hT : MemIn S y cell c.worker m dT)
     (hp : Placed code k) {st : MachineState} (h : EpiAt k S y c m dT st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧
       (∀ i < 32, st'.data.dmem.get? (y.slot c.worker + BitVec.ofNat 64 i) =
         some (slotBytes (accAt y m c c.stop) i)) ∧
@@ -61,9 +61,9 @@ theorem epi_run (hx : Ctx S S' y cell σ m c) (hT : MemOk S σ (fun _ ↦ False)
     .inl (slot_in hx.inv.ok hx.claim.2.2 (inRange_self_add hi (by decide)))
   let env := ProverX64V3Clmul.Calib.frameEnv m st.data 152 [(y.slot c.worker, 32)]
   have hwf : env.WF := by
-    refine Env.wf_of ⟨⟨fun j hj ↦ h.mid.2 _ (hT.kept _ (frame_mapped hx j hj)), by
+    refine Env.wf_of ⟨⟨fun j hj ↦ h.mid.2 _ (hT.kept _ (.inl (frame_inStack hx.st (by omega) hj))), by
       show (fb m).toNat + 160 ≤ 2 ^ 64; omega⟩,
-      ⟨fun j hj ↦ h.mid.2 _ (hT.kept _ (slot_mapped hx j hj)), slot_lt hx⟩, trivial⟩ ?_
+      ⟨fun j hj ↦ h.mid.2 _ (hT.kept _ (.inr (hslJ j hj))), slot_lt hx⟩, trivial⟩ ?_
     exact List.pairwise_pair.mpr (frame_apart hx (n := 32) (by decide) hslJ)
   have hm : Match env exitS st.data :=
     (match_ofMachine (m := st.data) (regions := [(fb m, 160), (y.slot c.worker, 32)])
@@ -74,7 +74,8 @@ theorem epi_run (hx : Ctx S S' y cell σ m c) (hT : MemOk S σ (fun _ ↦ False)
       show reg st.data .r12 = y.slot c.worker + BitVec.ofInt 64 0; rw [h.r12]; exact (BitVec.add_zero _).symm, trivial⟩
       trivial trivial trivial).withVReg .mm0 (vecOk_vreg .mm0)
   have hk : b13.IsInfixAt Host.prog (k + b13Offset) := b13_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hk q13.run hwf (fun _ h ↦ by rw [q13_out.1] at h; cases h) h.pc hm
+  refine exec_atIn hk q13.run hwf.toWFRo (EnvIn.of ⟨rwIn fun _ hi ↦ ha.stk _ (frame_inStack hx.st (by omega) hi),
+    rwIn fun _ hi ↦ ha.slot _ (inRange_self_add hi (by decide)), trivial⟩) (fun _ h ↦ by rw [q13_out.1] at h; cases h) h.pc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hx13, hrbx, hrsp, hrbp, hr12, hr13, hr14, hr15, hmem⟩ := q13_out
   rw [hx13] at hpc'
@@ -194,8 +195,8 @@ end
 
 
 public section
-variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState} {m : MachineData}
-  {c : Claim} {dT : DataMem}
+variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {m : MachineData}
+  {c : Claim} {dT : DataMem} {Rd Wr : BitVec 64 → Prop}
 
 /-- After the first row, the claim's last: at the epilogue. -/
 theorem FirstAt.epi {st : MachineState} (h : FirstAt S y c m dT st)
@@ -206,7 +207,7 @@ theorem FirstAt.epi {st : MachineState} (h : FirstAt S y c m dT st)
 /-- `b6` jumps to the epilogue. -/
 theorem first_b6 (hp : Placed code k) {st : MachineState} (h : FirstAt S y c m dT st)
     (hpc : st.pc = Host.addrOf (k + b6Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧
       FirstAt S y c m dT st') st := by
   let env := Env.ofMachine st.data [] (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of trivial List.Pairwise.nil
@@ -215,7 +216,7 @@ theorem first_b6 (hp : Placed code k) {st : MachineState} (h : FirstAt S y c m d
       (known := []) (labels := []) (bounds := []) (aliases := []) trivial trivial trivial trivial
       trivial).withVReg .mm0 (vecOk_vreg .mm0)
   have hk : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hk q6v.run hwf (fun _ h ↦ by rw [q6v_out.1] at h; cases h) hpc hm
+  refine exec_atIn hk q6v.run hwf.toWFRo (EnvIn.of trivial) (fun _ h ↦ by rw [q6v_out.1] at h; cases h) hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hx6, hmem, hkeep, hv⟩ := q6v_out
   rw [hx6] at hpc'
@@ -233,10 +234,11 @@ theorem first_b6 (hp : Placed code k) {st : MachineState} (h : FirstAt S y c m d
 
 
 /-- `b9` spills the slot's address and enters the loop before row `start + 1`. -/
-theorem first_b9 (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
-    (hT : MemOk S σ (fun _ ↦ False) m dT) {st : MachineState} (h : FirstAt S y c m dT st)
+theorem first_b9 (hp : Placed code k) (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
+    (hT : MemIn S y cell c.worker m dT) {st : MachineState} (h : FirstAt S y c m dT st)
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hlt : c.start + 1 < c.stop) :
-    Eventually (step1 Host.exe) (LoopAt k S y c m dT (c.start + 1)) st := by
+    Eventually (step1Acc Rd Wr Host.exe) (LoopAt k S y c m dT (c.start + 1)) st := by
   have hS := hx.hS
   have h1 := hx.st.1
   have h2 := hx.st.2.1
@@ -249,7 +251,7 @@ theorem first_b9 (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
       ⟨by show rspOf st.data = _; rw [h.sp]; rfl, trivial⟩ trivial
       ⟨envF_align hx st.data 0, trivial⟩ trivial).withVReg .mm0 (vecOk_vreg .mm0)
   have hk : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hk q9v.run hwf (fun _ h ↦ by rw [q9v_out.1] at h; cases h) hpc hm
+  refine exec_atIn hk q9v.run hwf.toWFRo (envF_in hx ha _ _) (fun _ h ↦ by rw [q9v_out.1] at h; cases h) hpc hm
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hx9, hrsp, hr15, hkeep, hmem, hv⟩ := q9v_out
   rw [hx9] at hpc'
@@ -294,12 +296,9 @@ abbrev envB (m : MachineData) (y : MleLayout) (cell : BitVec 64) (w : Nat) (st :
   { Env.ofMachine st (regs1 m y cell w) (fun _ ↦ 0) ret with roRegions := [1, 2, 3, 4] }
 
 /-- The job's bytes after `__tls_get_addr` are as at the claim's start. -/
-theorem J_dT (hx : Ctx S S' y cell σ m c) (hT : MemOk S σ (fun _ ↦ False) m dT) {p : BitVec 64}
-    (hp : MleJ y cell p) : dT.get? p = m.dmem.get? p :=
-  hT.same p (fun h ↦ hx.J p (by
-    have := hx.st.1
-    unfold scratch scratchRet InRange at *
-    omega) hp) (hx.Joff p hp) (J_mapped hx hp) id
+theorem J_dT (hT : MemIn S y cell c.worker m dT) {p : BitVec 64}
+    (hp : MleJ y cell p) (hs : ¬ y.Slots p ∨ InRange (y.slot c.worker) 32 p) : dT.get? p = m.dmem.get? p :=
+  hT.same p hp hs
 
 /-- The environment `envB`'s loads: a word of memory at `b1`. -/
 theorem envB_load {w : Nat} {st : MachineData} {ret : BitVec 64} {r o : Nat} {a x : BitVec 64}
@@ -308,13 +307,13 @@ theorem envB_load {w : Nat} {st : MachineData} {ret : BitVec 64} {r o : Nat} {a 
   rw [load_eq_wordOf, hb]; exact ofNat_wordOf hw
 
 /-- `b2`'s slot address in `envB`: the worker's slot. -/
-theorem envB_slotA (hx : Ctx S S' y cell σ m c) {st : MachineData}
-    (hT : MemOk S σ (fun _ ↦ False) m st.dmem) (ret : BitVec 64) :
+theorem envB_slotA (hx : Ctx S S' y cell m c) {st : MachineData}
+    (hT : MemIn S y cell c.worker m st.dmem) (ret : BitVec 64) :
     slotA.eval (envB m y cell c.worker st ret) = y.slot c.worker := by
   have hT64 : y.T < 2 ^ 64 := by have := hx.inv.ok.slots_lt; omega
   have hw64 : c.worker < 2 ^ 64 := by have := hx.claim.2.2; omega
   have hW : ∀ {a : BitVec 64} {v : Nat}, (a, v) ∈ y.words → WordAt st.dmem a 8 v := fun h ↦
-    (hx.inv.words _ h).of_agree fun i hi ↦ J_dT hx hT (word_inJ h hi)
+    (hx.inv.words _ h).of_agree fun i hi ↦ J_dT hT (word_inJ h hi) (.inl ((hx.inv.words_apart _ h).2 i hi))
   have l20 : (envB m y cell c.worker st ret).load 2 0 8 = y.slots :=
     envB_load (a := y.s) rfl (by rw [BitVec.add_zero]; exact hW (by simp [MleLayout.words]))
   have l28 : (envB m y cell c.worker st ret).load 2 8 8 = 1#64 :=
@@ -322,8 +321,8 @@ theorem envB_slotA (hx : Ctx S S' y cell σ m c) {st : MachineData}
   have l30 : (envB m y cell c.worker st ret).load 3 0 8 = BitVec.ofNat 64 c.worker :=
     envB_load (a := cell) rfl (by
       rw [BitVec.add_zero, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw64]
-      exact hx.cw.of_agree fun i hi ↦ J_dT hx hT (.inr (.inr (.inr (.inr (.inr (.inr
-        (inRange_self_add hi (by decide)))))))))
+      exact hx.cw.of_agree fun i hi ↦ J_dT hT (.inr (.inr (.inr (.inr (.inr (.inr
+        (inRange_self_add hi (by decide)))))))) (.inl (hx.cellSl i hi)))
   simp only [slotA, Sym.eval, BinOp.apply, low_W64, ext_W64, l20, l30, l28, MleLayout.slot,
     shiftCount, BitVec.mul_one]
   rw [show (BitVec.toNat (low Width.W8 7#64) &&& shiftMask Width.W64) = 7 by decide]
@@ -335,13 +334,14 @@ theorem envB_slotA (hx : Ctx S S' y cell σ m c) {st : MachineData}
 
 /-- **From `b1` to the first call**: the worker's chunk is not empty, the claim's range is not
 empty, and the slot's tag bit picks `b4` (set) or `b7` (clear). -/
-theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
+theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
     {tb : BitVec 64} (hcell : tb + addrOf mleWorkerDtpoff = cell) {st : MachineState}
-    (hT : MemOk S σ (fun _ ↦ False) m st.data.dmem) (ret : BitVec 64)
+    (hT : MemIn S y cell c.worker m st.data.dmem) (ret : BitVec 64)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hsp : rspOf st.data = fb m + 16#64)
     (hbx : reg st.data .rbx = reg m .rdx) (hr15 : reg st.data .r15 = reg m .rsi)
     (hr14 : reg st.data .r14 = y.data) (hr12 : reg st.data .r12 = y.s) (hrax : reg st.data .rax = tb) :
-    Eventually (step1 Host.exe) (fun st3 ↦ Match (envB m y cell c.worker st.data ret) p3.out st3.data ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st3 ↦ Match (envB m y cell c.worker st.data ret) p3.out st3.data ∧
       st3.pc = (if wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 1 then Host.addrOf (k + b4Offset)
         else Host.addrOf (k + b7Offset))) st := by
   have hS := hx.hS
@@ -349,14 +349,8 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
   have h2 := hx.st.2.1
   have hfb := fb_toNat (m := m) (by omega)
   let E := envB m y cell c.worker st.data ret
-  have hJT : ∀ p, MleJ y cell p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ J_dT hx hT hp
-  have hwf : E.WFRo := env1_wf hx hT.kept hJT ret
-  have hinvT : MleInv y st.data.dmem := hx.inv.of_agree hT.kept fun p hp ↦ hJT p (by
-    rcases hp with h | h | h | h
-    · exact .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr (.inl h)))
-    · exact .inr (.inr (.inr (.inr (.inl h))))
-    · exact .inr (.inr (.inr (.inr (.inr (.inl h))))))
+  have hwf : E.WFRo := env1_wf hx hT.kept ret
+  have hinvT : MleInv y st.data.dmem := hT.inv hx.inv
   have hL : ∀ r o, E.load r o 8 = BitVec.ofNat 64 (wordOf st.data.dmem (E.base r + BitVec.ofNat 64 o) 8) :=
     fun r o ↦ load_eq_wordOf E r o
   have hW : ∀ {a : BitVec 64} {v : Nat}, (a, v) ∈ y.words → WordAt st.data.dmem a 8 v :=
@@ -372,8 +366,8 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
   have hw64 : c.worker < 2 ^ 64 := by have := hx.claim.2.2; omega
   have l30 : E.load 3 0 8 = BitVec.ofNat 64 c.worker := hLw 3 0 cell _ rfl (by
     rw [BitVec.add_zero, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw64]
-    exact hx.cw.of_agree fun i hi ↦ hJT _ (.inr (.inr (.inr (.inr (.inr (.inr
-      (inRange_self_add hi (by decide)))))))))
+    exact hx.cw.of_agree fun i hi ↦ J_dT hT (.inr (.inr (.inr (.inr (.inr (.inr
+      (inRange_self_add hi (by decide)))))))) (.inl (hx.cellSl i hi)))
   have hslotA : slotA.eval E = y.slot c.worker := envB_slotA hx hT ret
   have hm : Match E backS st.data :=
     match_ofMachine_ro (m := st.data) (regions := regs1 m y cell c.worker) (vars := fun _ ↦ 0)
@@ -400,7 +394,7 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
         by show slotA.eval E = y.slot c.worker + BitVec.ofInt 64 0; rw [hslotA]; exact (BitVec.add_zero _).symm,
         trivial⟩
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at_ro hk1 p1.run hwf (fun _ h ↦ by rw [p1_out.1] at h; cases h) hpc hm
+  refine exec_atIn hk1 p1.run hwf (env1_in hx ha _) (fun _ h ↦ by rw [p1_out.1] at h; cases h) hpc hm
     fun st1 hm1 hpc1 ↦ ?_
   rw [p1_out.1] at hpc1
   have hc1 : (SBool.cmp .eq .W64 (.bin .and .W64 minS minS) (.lit 0)).eval E = false := by
@@ -416,7 +410,7 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
   have hpc1' := pc_cond_false hpc1 hc1
   rw [Nat.add_assoc, b1_next] at hpc1'
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at_ro hk2 p2.run hwf (fun _ h ↦ by rw [p2_exit] at h; cases h) hpc1' hm1
+  refine exec_atIn hk2 p2.run hwf (env1_in hx ha _) (fun _ h ↦ by rw [p2_exit] at h; cases h) hpc1' hm1
     fun st2 hm2 hpc2 ↦ ?_
   rw [p2_exit] at hpc2
   have hc2 : (SBool.not (.cmp .ult .W64 (.reg .r15) (.reg .rbx))).eval E = false := by
@@ -427,7 +421,7 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
   have hpc2' := pc_cond_false hpc2 hc2
   rw [Nat.add_assoc, b2_next] at hpc2'
   have hk3 : b3.IsInfixAt Host.prog (k + b3Offset) := b3_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at_ro hk3 p3.run hwf (fun _ h ↦ by rw [p3_exit] at h; cases h) hpc2' hm2
+  refine exec_atIn hk3 p3.run hwf (env1_in hx ha _) (fun _ h ↦ by rw [p3_exit] at h; cases h) hpc2' hm2
     fun st3 hm3 hpc3 ↦ .done _ ⟨hm3, ?_⟩
   rw [p3_exit] at hpc3
   have hc3 : (SBool.cmp .eq .W8 (.bin .and .W8 (.load 5 0 8) (.lit 1)) (.lit 0)).eval E =
@@ -449,14 +443,14 @@ theorem head_pre (hp : Placed code k) (hx : Ctx S S' y cell σ m c)
     rw [hp.label label_3_at, show label_3Offset = b7Offset by decide]
 
 /-- The slot's value at the claim's start, its tag set, lane by lane, as `envB` loads it. -/
-theorem envB_slot_lane (hx : Ctx S S' y cell σ m c) {st : MachineData}
-    (hT : MemOk S σ (fun _ ↦ False) m st.dmem) (ret : BitVec 64)
+theorem envB_slot_lane (hx : Ctx S S' y cell m c) {st : MachineData}
+    (hT : MemIn S y cell c.worker m st.dmem) (ret : BitVec 64)
     (htag : wordOf st.dmem (y.slot c.worker) 8 % 2 = 1) (j : Nat) (hj : j < 3) :
     (envB m y cell c.worker st ret).load 5 (8 + 8 * j) 8 =
       (slotVal m.dmem (y.slot c.worker)).extractLsb' (64 * j) 64 := by
   have hJ : ∀ i < 32, st.dmem.get? (y.slot c.worker + BitVec.ofNat 64 i) =
       m.dmem.get? (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
-    J_dT hx hT (.inl (slot_in hx.inv.ok hx.claim.2.2 (inRange_self_add hi (by decide))))
+    J_dT hT (.inl (slot_in hx.inv.ok hx.claim.2.2 (inRange_self_add hi (by decide)))) (.inr (inRange_self_add hi (by decide)))
   have htag' : wordOf m.dmem (y.slot c.worker) 8 % 2 = 1 := by
     rwa [← wordOf_congr fun i hi ↦ hJ i (by omega)]
   have hsl := slot_mapped hx
@@ -474,12 +468,12 @@ theorem envB_slot_lane (hx : Ctx S S' y cell σ m c) {st : MachineData}
   exact hJ _ (by omega)
 
 /-- Memory after blocks from `b1` that write only the frame's locals and the slot is `Mid`. -/
-theorem mid_envB (hx : Ctx S S' y cell σ m c) {st : MachineData}
-    (hT : MemOk S σ (fun _ ↦ False) m st.dmem) {ret : BitVec 64} {Sx : SState} {d : MachineData}
+theorem mid_envB (hx : Ctx S S' y cell m c) {st : MachineData}
+    (hT : MemIn S y cell c.worker m st.dmem) {ret : BitVec 64} {Sx : SState} {d : MachineData}
     (hm : Match (envB m y cell c.worker st ret) Sx d)
     (hw : ∀ w ∈ Sx.mem, (w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 104) ∨ (w.r = 5 ∧ w.off + w.n ≤ 32)) :
     Mid S y c.worker m st.dmem d.dmem := by
-  have hwf := env1_wf hx hT.kept (fun p hp ↦ J_dT hx hT hp) ret
+  have hwf := env1_wf hx hT.kept ret
   have hS := hx.hS
   have h1 := hx.st.1
   have h2 := hx.st.2.1
@@ -503,23 +497,24 @@ theorem acc_first (y : MleLayout) (m : MachineData) (c : Claim) :
 
 /-- **The first row, the slot's tag set** (`b4`, `b5`): the row's value folded into the slot's,
 then the loop or, the claim's last row, the epilogue. -/
-theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c)
-    {st : MachineState} (hT : MemOk S σ (fun _ ↦ False) m st.data.dmem) (hdf : st.data.df = false)
+theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
+    {st : MachineState} (hT : MemIn S y cell c.worker m st.data.dmem) (hdf : st.data.df = false)
     (hbx : reg st.data .rbx = reg m .rdx) (hr15 : reg st.data .r15 = reg m .rsi)
     (htag : wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 1) {st3 : MachineState}
     (hm3 : Match (envB m y cell c.worker st.data (Host.addrOf (k + b4Offset + b4.length)).toBitVec)
       p3.out st3.data)
     (hpc3 : st3.pc = Host.addrOf (k + b4Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LoopAt k S y c m st.data.dmem (c.start + 1) st' ∨
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ LoopAt k S y c m st.data.dmem (c.start + 1) st' ∨
       EpiAt k S y c m st.data.dmem st') st3 := by
   have hS := hx.hS
   have h1 := hx.st.1
   have h2 := hx.st.2.1
   have hfb := fb_toNat (m := m) (by omega)
   let E := envB m y cell c.worker st.data (Host.addrOf (k + b4Offset + b4.length)).toBitVec
-  have hwf : E.WFRo := env1_wf hx hT.kept (fun p hp ↦ J_dT hx hT hp) _
+  have hwf : E.WFRo := env1_wf hx hT.kept _
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at_ro hk4 p4.run hwf (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
+  refine exec_atIn hk4 p4.run hwf (env1_in hx ha _) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hx4, hrdx, hrsi, hrdi, hrsp, hrbp, hr12, hr13, hr14, hkeep, hmem⟩ := p4_out
   rw [hx4] at hpc4
   have hreg4 : ∀ r v, p4.out.reg r = some v → reg st4.data r = v.eval E := fun r v hv ↦ hm4.regs r v hv
@@ -532,7 +527,8 @@ theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell 
   have l40 : E.load 4 0 8 = y.mc := envB_load (a := y.cl) rfl (by
     rw [BitVec.add_zero]
     exact (hx.inv.words (y.cl, y.mc.toNat) (by simp [MleLayout.words])).of_agree fun i hi ↦
-      J_dT hx hT (word_inJ (v := y.mc.toNat) (by simp [MleLayout.words]) hi))
+      J_dT hT (word_inJ (v := y.mc.toNat) (by simp [MleLayout.words]) hi)
+        (.inl ((hx.inv.words_apart (y.cl, y.mc.toNat) (by simp [MleLayout.words])).2 i hi)))
   have hmid4 : Mid S y c.worker m st.data.dmem st4.data.dmem :=
     mid_envB hx hT hm4 (by rw [hmem]; decide)
   have hb0 : E.regions[0]? = some (fb m, 160) := rfl
@@ -543,7 +539,7 @@ theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell 
   have f24 := hfw 24 (.load 5 16 8) (by rw [hmem]; intro t ht; interval_cases t <;> decide) (by decide)
   have f72 := hfw 72 (.bin .add .W64 (.reg .r15) (.lit 1))
     (by rw [hmem]; intro t ht; interval_cases t <;> decide) (by decide)
-  refine eval_call hev hx hT hpc4.1 hpc4.2 (by show reg st4.data .rsp = _; rw [hreg4 _ _ hrsp]; rfl)
+  refine eval_call hev hx ha hT hpc4.1 hpc4.2 (by show reg st4.data .rsp = _; rw [hreg4 _ _ hrsp]; rfl)
     (o := 32) (by decide) (by decide) (by rw [hreg4 _ _ hrdi]; rfl) (by rw [hreg4 _ _ hrsi]; exact l40)
     hx.claim.1 (by rw [hreg4 _ _ hrdx]; show reg st.data .r15 = _; rw [hr15, hstart]) hmid4
     (hm4.df.trans hdf) fun st5 hpc5 hrsp5 hsv5 hw5 hmid5 hkeep5 hdf5 ↦ ?_
@@ -561,7 +557,7 @@ theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell 
       ⟨by show rspOf st5.data = _; rw [hrsp5]; rfl, trivial⟩ trivial
       ⟨envF_align hx st5.data 0, trivial⟩ trivial
   have hkb5 : b5.IsInfixAt Host.prog (k + b5Offset) := b5_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hkb5 q5.run hwf5 (fun _ h ↦ by rw [q5_out.1] at h; cases h) hpc5' hm5
+  refine exec_atIn hkb5 q5.run hwf5.toWFRo (envF_in hx ha _ _) (fun _ h ↦ by rw [q5_out.1] at h; cases h) hpc5' hm5
     fun st6 hm6 hpc6 ↦ ?_
   obtain ⟨hx5, hrdx6, hrsp6, hrbp6, hr136, hkeep6, hmem6, hv6⟩ := q5_out
   rw [hx5] at hpc6
@@ -636,30 +632,31 @@ theorem head_set (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell 
   by_cases hlast : c.start + 1 = c.stop
   · have hpc6' := pc_cond_false hpc6 (by rw [hcond, decide_eq_true hlast]; rfl)
     rw [Nat.add_assoc, b5_next] at hpc6'
-    exact Eventually.bind (first_b6 hp hF hpc6') fun st7 ⟨hpc7, hF7⟩ ↦ .done _ (.inr (hF7.epi hpc7 hlast))
+    exact Eventually.bindR (first_b6 hp hF hpc6') fun st7 ⟨hpc7, hF7⟩ ↦ .done _ (.inr (hF7.epi hpc7 hlast))
   · have hpc6' := pc_cond_true hpc6 (by rw [hcond, decide_eq_false hlast]; rfl)
     rw [hp.label label_6_at, show label_6Offset = b9Offset by decide] at hpc6'
-    exact (first_b9 hp hx hT hF hpc6' (by have := hx.claim.1; omega)).mono fun _ h ↦ .inl h
+    exact (first_b9 hp hx ha hT hF hpc6' (by have := hx.claim.1; omega)).monoR fun _ h ↦ .inl h
 
 /-- **The first row, the slot's tag clear** (`b7`, `b8`): the row's value taken as the slot's,
 then the loop or, the claim's last row, the epilogue. -/
-theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c)
-    {st : MachineState} (hT : MemOk S σ (fun _ ↦ False) m st.data.dmem) (hdf : st.data.df = false)
+theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
+    {st : MachineState} (hT : MemIn S y cell c.worker m st.data.dmem) (hdf : st.data.df = false)
     (hbx : reg st.data .rbx = reg m .rdx) (hr15 : reg st.data .r15 = reg m .rsi)
     (htag : wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 0) {st3 : MachineState}
     (hm3 : Match (envB m y cell c.worker st.data (Host.addrOf (k + b7Offset + b7.length)).toBitVec)
       p3.out st3.data)
     (hpc3 : st3.pc = Host.addrOf (k + b7Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LoopAt k S y c m st.data.dmem (c.start + 1) st' ∨
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ LoopAt k S y c m st.data.dmem (c.start + 1) st' ∨
       EpiAt k S y c m st.data.dmem st') st3 := by
   have hS := hx.hS
   have h1 := hx.st.1
   have h2 := hx.st.2.1
   have hfb := fb_toNat (m := m) (by omega)
   let E := envB m y cell c.worker st.data (Host.addrOf (k + b7Offset + b7.length)).toBitVec
-  have hwf : E.WFRo := env1_wf hx hT.kept (fun p hp ↦ J_dT hx hT hp) _
+  have hwf : E.WFRo := env1_wf hx hT.kept _
   have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at_ro hk7 p7.run hwf (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
+  refine exec_atIn hk7 p7.run hwf (env1_in hx ha _) (fun _ _ ↦ rfl) hpc3 hm3 fun st4 hm4 hpc4 ↦ ?_
   obtain ⟨hx7, hrdx, hrsi, hrdi, hrsp, hrbp, hr12, hr13, hr14, hkeep, hmem⟩ := p7_out
   rw [hx7] at hpc4
   have hreg4 : ∀ r v, p7.out.reg r = some v → reg st4.data r = v.eval E := fun r v hv ↦ hm4.regs r v hv
@@ -672,7 +669,8 @@ theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cel
   have l40 : E.load 4 0 8 = y.mc := envB_load (a := y.cl) rfl (by
     rw [BitVec.add_zero]
     exact (hx.inv.words (y.cl, y.mc.toNat) (by simp [MleLayout.words])).of_agree fun i hi ↦
-      J_dT hx hT (word_inJ (v := y.mc.toNat) (by simp [MleLayout.words]) hi))
+      J_dT hT (word_inJ (v := y.mc.toNat) (by simp [MleLayout.words]) hi)
+        (.inl ((hx.inv.words_apart (y.cl, y.mc.toNat) (by simp [MleLayout.words])).2 i hi)))
   have hmid4 : Mid S y c.worker m st.data.dmem st4.data.dmem :=
     mid_envB hx hT hm4 (by rw [hmem]; decide)
   have hb0 : E.regions[0]? = some (fb m, 160) := rfl
@@ -681,7 +679,7 @@ theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cel
     wordAt_of_bytesAt (hm4.bytesAt_write hb0 ho hw)
   have f72 := hfw 72 (.bin .add .W64 (.reg .r15) (.lit 1))
     (by rw [hmem]; intro t ht; interval_cases t <;> decide) (by decide)
-  refine eval_call hev hx hT hpc4.1 hpc4.2 (by show reg st4.data .rsp = _; rw [hreg4 _ _ hrsp]; rfl)
+  refine eval_call hev hx ha hT hpc4.1 hpc4.2 (by show reg st4.data .rsp = _; rw [hreg4 _ _ hrsp]; rfl)
     (o := 80) (by decide) (by decide) (by rw [hreg4 _ _ hrdi]; rfl) (by rw [hreg4 _ _ hrsi]; exact l40)
     hx.claim.1 (by rw [hreg4 _ _ hrdx]; show reg st.data .r15 = _; rw [hr15, hstart]) hmid4
     (hm4.df.trans hdf) fun st5 hpc5 hrsp5 hsv5 hw5 hmid5 hkeep5 hdf5 ↦ ?_
@@ -699,7 +697,7 @@ theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cel
       ⟨by show rspOf st5.data = _; rw [hrsp5]; rfl, trivial⟩ trivial
       ⟨envF_align hx st5.data 0, trivial⟩ trivial
   have hkb8 : b8.IsInfixAt Host.prog (k + b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hkb8 q8.run hwf5 (fun _ h ↦ by rw [q8_out.1] at h; cases h) hpc5' hm5
+  refine exec_atIn hkb8 q8.run hwf5.toWFRo (envF_in hx ha _ _) (fun _ h ↦ by rw [q8_out.1] at h; cases h) hpc5' hm5
     fun st6 hm6 hpc6 ↦ ?_
   obtain ⟨hx8, hrdx6, hrsp6, hrbp6, hr136, hkeep6, hmem6, hv6⟩ := q8_out
   rw [hx8] at hpc6
@@ -712,8 +710,9 @@ theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cel
     rwa [BitVec.add_assoc, ← BitVec.ofNat_add] at this
   have hsv0 : slotVal m.dmem (y.slot c.worker) = 0 := by
     have htag' : wordOf m.dmem (y.slot c.worker) 8 % 2 = 0 := by
-      rwa [← wordOf_congr fun i hi ↦ J_dT hx hT
-        (.inl (slot_in hx.inv.ok hx.claim.2.2 (inRange_self_add (n := 32) (by omega) (by decide))))]
+      rwa [← wordOf_congr fun i hi ↦ J_dT hT
+        (.inl (slot_in hx.inv.ok hx.claim.2.2 (inRange_self_add (n := 32) (by omega) (by decide))))
+        (.inr (inRange_self_add (n := 32) (by omega) (by decide)))]
     rw [slotVal, ite_eq_right (by omega)]
   have hacc : accAt y m c (c.start + 1) = mleEv y m.dmem c.start := by
     rw [acc_first, hsv0]
@@ -770,7 +769,29 @@ theorem head_clear (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cel
     exact .done _ (.inr (hF.epi hpc6' hlast))
   · have hpc6' := pc_cond_false hpc6 (by rw [hcond, decide_eq_false hlast])
     rw [Nat.add_assoc, b8_next] at hpc6'
-    exact (first_b9 hp hx hT hF hpc6' (by have := hx.claim.1; omega)).mono fun _ h ↦ .inl h
+    exact (first_b9 hp hx ha hT hF hpc6' (by have := hx.claim.1; omega)).monoR fun _ h ↦ .inl h
+
+/-- **From the return of `__tls_get_addr` to the epilogue**: the first row by the slot's tag bit, then the loop. -/
+theorem run_epi (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr) {tb : BitVec 64} (hcell : tb + addrOf mleWorkerDtpoff = cell) {st : MachineState}
+    (hT : MemIn S y cell c.worker m st.data.dmem) (hpc : st.pc = Host.addrOf (k + b1Offset)) (hsp : rspOf st.data = fb m + 16#64)
+    (hbx : reg st.data .rbx = reg m .rdx) (hr15 : reg st.data .r15 = reg m .rsi) (hr14 : reg st.data .r14 = y.data)
+    (hr12 : reg st.data .r12 = y.s) (hrax : reg st.data .rax = tb) (hdf : st.data.df = false) :
+    Eventually (step1Acc Rd Wr Host.exe) (EpiAt k S y c m st.data.dmem) st := by
+  have hafter : ∀ st4, LoopAt k S y c m st.data.dmem (c.start + 1) st4 ∨ EpiAt k S y c m st.data.dmem st4 →
+      Eventually (step1Acc Rd Wr Host.exe) (EpiAt k S y c m st.data.dmem) st4 := fun st4 h4 ↦
+    h4.elim (fun hl ↦ loop_run hp hev hx ha hT _ _ _ rfl (Nat.le_succ _) hl) (fun he ↦ .done _ he)
+  by_cases htag : wordOf st.data.dmem (y.slot c.worker) 8 % 2 = 1
+  · refine Eventually.bindR (head_pre hp hx ha hcell hT
+      (Host.addrOf (k + b4Offset + b4.length)).toBitVec hpc hsp hbx hr15 hr14 hr12 hrax)
+      fun st3 ⟨hm3, hpc3⟩ ↦ ?_
+    rw [ite_eq_left htag] at hpc3
+    exact Eventually.bindR (head_set hp hev hx ha hT hdf hbx hr15 htag hm3 hpc3) hafter
+  · refine Eventually.bindR (head_pre hp hx ha hcell hT
+      (Host.addrOf (k + b7Offset + b7.length)).toBitVec hpc hsp hbx hr15 hr14 hr12 hrax)
+      fun st3 ⟨hm3, hpc3⟩ ↦ ?_
+    rw [ite_eq_right htag] at hpc3
+    exact Eventually.bindR (head_clear hp hev hx ha hT hdf hbx hr15 (Nat.mod_two_ne_one.mp htag) hm3 hpc3) hafter
 
 end
 

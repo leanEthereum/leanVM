@@ -20,8 +20,8 @@ Every walk runs in the frame's environment: region 0 the 72 bytes from 64 below 
 (the return address of a call at offset 0, the pushes at 8 to 56, the entry's return address at
 64).
 - `wEntry` from the entry, region 1 `malloc`'s GOT slot (read-only, its word `malloc`'s address):
-  to the call of `malloc` (back at directive 21), or to directive 13, where `wCap` calls
-  `capacity_overflow`;
+  to the call of `malloc` (back at directive 21), or to directive 13, `capacity_overflow`'s call
+  (dead: `n < 59`);
 - `wAlloc` from directive 21: to the call of `fill_eq_doubling` (back at 31), or to directive 43,
   where `wErr` calls `handle_error`;
 - `wExit` from directive 31, region 1 the `Vec`: its stores, the epilogue and `ret`.
@@ -55,7 +55,6 @@ end
 set_option Elab.async false
 
 sym_walk wEntry := run code (jumpTable code) [13] 0 entryS
-sym_walk wCap := run code (jumpTable code) [] 13 stopS
 sym_walk wAlloc := run code (jumpTable code) [43] 21 allocS
 sym_walk wErr := run code (jumpTable code) [] 43 stopS
 sym_walk wExit := run code (jumpTable code) [] 31 exitS
@@ -97,9 +96,6 @@ theorem allocFill : wAlloc.S1.mem = [⟨0, 0, 8, .retAddr⟩] ∧ wAlloc.S1.reg 
     wAlloc.S1.reg .r12 = some (.reg .rax) ∧
     wAlloc.S1.reg .r13 = some (.bin .shl .W64 (.lit 1) (.reg .rbp)) ∧
     keepsAll wAlloc.S1 [.rbx, .rbp, .r14, .r15] = true := by
-  decide +kernel
-
-theorem entryCap : wEntry.S1.reg .rsp = some (.ptr 0 8) := by
   decide +kernel
 
 theorem allocErr : wAlloc.S0.reg .rsp = some (.ptr 0 8) := by

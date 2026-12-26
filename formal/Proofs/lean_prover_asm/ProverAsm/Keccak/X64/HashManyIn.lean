@@ -45,7 +45,7 @@ end
 /-- **`hash_many_from_state_uninit`'s contract, its accesses confined**, with a scratch stack of `S`
 bytes for `memcpy`, for every runtime `rt` (a step of `step0In` only names it for `calloc`). -/
 def HashManySpecIn [Host] (S : Nat) : Prop :=
-  ∀ rt m, HashManyPre S m →
+  ∀ rt, rt.budget ≤ S → ∀ m, HashManyPre S m →
     Eventually (step0In Host.exe rt (hashManyRd S m) (hashManyWr S m)) (RetOf (HashManyPost S) m)
       ⟨m, Kraken.label! hashManySym⟩
 
@@ -56,40 +56,46 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 theorem step0In_mono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q) (hWr : ∀ q, Wr q → Wr' q)
     {exe : Executable} {st : MachineState} {post : MachineState → Prop}
     (h : step0In exe rt Rd Wr st post) : step0In exe rt Rd' Wr' st post := by
-  rcases h with h | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, h1, h2, h3, h4, h5, h6, h7⟩ |
-    ⟨S, σ, h1, h2, h3, h4, h5, h6⟩
+  rcases h with h | (⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩ |
+    ⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩) | ⟨S, σ, hb, h1, h2, h3, h4, h5, h6⟩
   · exact .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr (step1Acc_iff.mpr h)))
-  · exact .inr (.inl ⟨S, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩)
-  · exact .inr (.inr (.inl ⟨S, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩))
-  · exact .inr (.inr (.inr ⟨S, σ, h1, h2, h3, h4, fun q hq ↦ ⟨hRd q (h5 q hq).1, hWr q (h5 q hq).2⟩, h6⟩))
+  · exact .inr (.inl (.inl ⟨S, hb, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩))
+  · exact .inr (.inl (.inr (.inl
+      ⟨S, hb, h1, h2, h3, fun q hq ↦ hRd q (h4 q hq), fun q hq ↦ hWr q (h5 q hq), h6⟩)))
+  · exact .inr (.inl (.inr (.inr (.inl
+      ⟨S, hb, h1, h2, h3, h4, fun q hq ↦ hRd q (h5 q hq), fun q hq ↦ hWr q (h6 q hq), h7⟩))))
+  · exact .inr (.inl (.inr (.inr (.inr
+      ⟨S, hb, h1, h2, h3, fun q hq ↦ hRd q (h4 q hq), fun q hq ↦ hWr q (h5 q hq), h6⟩))))
+  · exact .inr (.inr
+      ⟨S, σ, hb, h1, h2, h3, h4, fun q hq ↦ ⟨hRd q (h5 q hq).1, hWr q (h5 q hq).2⟩, h6⟩)
 
 /-- **`hash_many`'s confined contract as a call of a caller's run** within `Rd` and `Wr`, which hold
 `hash_many`'s accesses. -/
-theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) :
+theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! hashManySym)
       (fun m ↦ HashManyPre S m ∧ (∀ q, hashManyRd S m q → Rd q) ∧ ∀ q, hashManyWr S m q → Wr q)
       (HashManyPost S) :=
-  fun m ⟨hpre, hRd, hWr⟩ ↦ Eventually.of_imp (fun _ _ h ↦ step0In_mono hRd hWr h) (h rt m hpre)
+  fun m ⟨hpre, hRd, hWr⟩ ↦ Eventually.of_imp (fun _ _ h ↦ step0In_mono hRd hWr h) (h rt hb m hpre)
 
 /-- **A call of `memcpy`, one step** within `Rd` and `Wr`, which hold its source, its destination and
 its stack. -/
-theorem memcpy_specR {S : Nat} :
+theorem memcpy_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memcpy")
       (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
         (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
-    .step _ _ (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩)) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inl (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
 
 /-- **A call of `memset`, one step** within `Rd` and `Wr`, which hold its destination and its stack. -/
-theorem memset_specR {S : Nat} :
+theorem memset_specR {S : Nat} (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! "memset")
       (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧ (∀ q, scratchRet m S q → Rd q) ∧
         ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m S q → Wr q)
       (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) :=
   fun _ ⟨h1, h2, h3, h4, h5⟩ ↦
-    .step _ _ (.inr (.inr (.inl ⟨S, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))) fun _ h ↦ .done _ h
+    .step _ _ (.inr (.inl (.inr (.inr (.inl ⟨S, hb, rfl, h1, h2, h3, h4, h5, fun _ h ↦ h⟩))))) fun _ h ↦ .done _ h
 
 end
 

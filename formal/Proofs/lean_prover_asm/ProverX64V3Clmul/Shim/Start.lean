@@ -51,7 +51,7 @@ data memory kept) to the runtime at `σ'`. -/
 def QStarted [Kraken.Labels] (PR : ProgramRepr) (c : Ctx) (x : Input) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
   d.df = false ∧ g 66 = 0#64 ∧ g 67 = 0#64 ∧ ∃ σ m1 σ', RtNow c σ m1.dmem ∧
-    Kept c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
+    KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem ∧ RtNow c σ' d.dmem ∧ StartPost PR x c.outp c.res σ m1 σ' d.dmem
 
 /-- **The slot's words `start` returned** in `r.dh`: the program's bytes, the witness's `Vec`, the
 output's address and the public input. -/
@@ -147,7 +147,7 @@ theorem slot_load {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8)) {g : Na
 theorem inp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 192) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 192) :
     s.data.dmem.get? (c.inp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.inp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨hsi, -, -, -, hio, -, hib, -, -, -⟩, -, hnwi, hnwo, -, hnwb⟩ := objs_apart he
   refine kept_of he hA0 hA2 hdirty hA (held_inp he hi) (not_inRange_of_apart hib hnwi hnwb hi)
@@ -175,7 +175,7 @@ theorem input_rho (he : EntryHyp c x R) : WordAt R c.m0.dmem (at' c.inp 184) x.r
 theorem rho_load (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA1 : A.rs[1]? = some (Reg64.rdi.idx, 192)) (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32))
     (hdirty : A.dirty = dirty0) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) :
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) :
     (Sym.load 1 184 8).eval (A.envAt c.k g s.data) = BitVec.ofNat 64 x.rho := by
   have hb1 : (A.envAt c.k g s.data).base 1 = c.inp := by
     refine Env.base_eq (n := 192) ?_
@@ -270,7 +270,7 @@ theorem start_ghosts (he : EntryHyp c x R) (hr : RunOk PR c x r) (hso : SlotOk c
     {σ : List (Nat × Sym)} (hσ : ∀ j v, sigStart.lookup j = some v → σ.lookup j = some v)
     (h66 : σ.lookup 66 = none) (h67 : σ.lookup 67 = none)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) (hg66 : g 66 = 0#64)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) (hg66 : g 66 = 0#64)
     (hg67 : g 67 = 0#64) (hd : ∀ p, s.data.dmem.get? p = r.dh.get? p) :
     GW r 0 0 (gOf σ (startOk.envAt c.k g s.data)) ∧
       gOf σ (startOk.envAt c.k g s.data) 22 = c.outp ∧

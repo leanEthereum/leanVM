@@ -55,7 +55,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 /-- **The fold body's new regions**: `sizes`' word (region 10, read-only) and a word of the offsets'
 buffer (region 11, born). -/
 theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f P g st) {g' : Nat → BitVec 64}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f P g st (rtRel σ0.own)) {g' : Nat → BitVec 64}
     (hB : ∀ r < 10, (gq.regions g')[r]? = (f.regions g)[r]?) (h17 : g' 17 = g 17) (h5 : g' 5 = g 5)
     {σ : RtState} {d : MachineData} {o : Nat} (ho : o + 8 ≤ 8 * sizes.length)
     (h35 : g' 35 = reg m0 .rsi + BitVec.ofNat 64 o) (hmap : Mapped d.dmem (g' 35) 8)
@@ -127,9 +127,9 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 /-- **The fold's head**: the order's `j`th index, then the body at the same position; its bounds
 check ends at a stop. -/
 theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' ∧ g' 33 = g 33) st := by
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧ g' 33 = g 33) st := by
   obtain ⟨hdf, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
     hoffs, h34⟩ := hA.p
   have hn8 := len8 hpre
@@ -165,7 +165,8 @@ theorem f_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     rw [e28]; exact (hnb32.kept hk).sub (o := 8 * (offsetsOrder sizes)[j]) (n' := 8) (by omega) (by decide)
   have hmap35 : Mapped st'.data.dmem (gOf σFG (f.envAt k g st.data) 35) 8 := fun i hi => by
     rw [e35, addr_add]
-    exact (hA.kept.trans hk) _ (usizes_mapped (pre_parts hpre).2.2.1 _ (by omega))
+    have hm := sizes_mine hpre (i := 8 * (offsetsOrder sizes)[j] + i) (by omega)
+    exact (hA.kept.trans hk).getRt hm.2.1 hm.1
   have hrt' := rtAt_leaf hpre hS hA rfl hm hw (by decide) hrt
   refine .done _ (.inr ⟨_, hA.nextF (k0 := 18) (B := gq) hm hpc (σ := σFG) (p := 10) (lim := [])
     (by decide +kernel)

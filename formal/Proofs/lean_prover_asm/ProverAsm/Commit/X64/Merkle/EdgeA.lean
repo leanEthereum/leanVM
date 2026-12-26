@@ -45,7 +45,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0
 /-- The word counts at a cut. -/
 theorem words_of (hpre : NewPre rt S σ0 nl rw dw lw m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st) : Words (c.envAt k g st.data) rw dw lw := by
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own)) : Words (c.envAt k g st.data) rw dw
+      lw := by
   obtain ⟨-, hr, hd, hl, h1, h2, h3⟩ := NewPre.args hpre
   exact ⟨(congrArg BitVec.toNat (hA.fixed.regs .rcx)).trans hd, (congrArg BitVec.toNat (hA.fixed.regs .rdx)).trans hr,
     (congrArg BitVec.toNat (hA.fixed.regs .r8)).trans hl, h2, h1, h3⟩
@@ -59,14 +60,14 @@ theorem region0 {c : Cut2} (hc0 : c.rs = rs0) {g : Nat → BitVec 64} {d : Machi
 /-- **From `cA`**: a stop entry, `cM` or `cK`. -/
 theorem step1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact rt σ0 m0 nl rw dw lw 1) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cA (fact rt σ0 m0 nl rw dw lw 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 1 g st.data) st := by
   obtain ⟨σr, hcm, hn0⟩ := hA.p
   have hW := words_of hpre hA
   obtain ⟨hd8, hr8, hl8⟩ := hW.shl
   have h0 : (cA.envAt k g st.data).regions[0]? = some (g 17, 616) := region0 rfl
   have hmu : ∀ j' g' d', μ j' g' d' < μ 1 g st.data → ∀ st' : MachineState,
-      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact rt σ0 m0 nl rw dw lw j') g' st' →
+      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact rt σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) →
       st'.data = d' → Next k rt S Srt lanes σ0 m0 nl rw dw lw 1 g st.data st' :=
     fun j' g' d' hlt st' h hd => .inr ⟨j', g', h, hd ▸ hlt⟩
   refine At2.walk hp hA wA ⟨trivial, trivial, trivial, trivial, trivial, trivial, rfl, trivial⟩

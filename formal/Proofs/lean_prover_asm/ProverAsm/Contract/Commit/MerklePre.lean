@@ -99,7 +99,7 @@ theorem loc_l0 {first : Nat} {pcs : Nat → AbsorbPc} (hq : Quiet pcs) : Loc fir
   ⟨fun _ _ _ h ↦ by simp [l0] at h, fun t _ ↦ hq t⟩
 
 /-- **Every representation is one with the canonical claims' states.** -/
-theorem rep_canon {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem rep_canon {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) :
     Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x := by
   obtain ⟨h1, h2, h3, h4, -, h6⟩ := hR
@@ -129,7 +129,7 @@ theorem canonLs_none {pcs : Nat → AbsorbPc} {t : Nat} (h : AtStart (pcs t) ∨
   exact h.elim h0 hd
 
 /-- A task past the tree's blocks is done, so a task at its first step is one of the tree's. -/
-theorem lt_of_atStart {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem lt_of_atStart {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) {t : Nat} (h : AtStart (x.2 t)) :
     t < cx.G0 := by
   obtain ⟨-, -, -, -, -, B0, C, B, φ, hrun⟩ := hR
@@ -142,7 +142,7 @@ theorem lt_of_atStart {first : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Con
 start memories, agree on it. The `Once` word reads whether a block is begun, and once it is, flag `t`
 whether task `t` is past its first step. -/
 theorem atStart_det (hL : Layout p base uptr N cut Arena Free) {first first' : Nat} {d0' d : DataMem}
-    {ls ls' : Claim → MLoc} {x x' : Conf}
+    {ls ls' : Claim → MLoc} {x x' : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
     (hR' : Rep cx p base uptr N cut d0' Arena Free first' (d, ls') x') {t : Nat} (ht : t < cx.G0) :
     AtStart (x.2 t) ↔ AtStart (x'.2 t) := by
@@ -163,7 +163,7 @@ theorem atStart_det (hL : Layout p base uptr N cut Arena Free) {first first' : N
 /-- **A block is done exactly when its task is past its first step**, in memory that represents a run
 of a tree of `2^h` leaves. -/
 theorem merkleDone_iff_at (hL : Layout p base uptr N cut Arena Free) {first : Nat} {d : DataMem}
-    {ls : Claim → MLoc} {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
+    {ls : Claim → MLoc} {x : MerkleConf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
     (hlv : mbLeaves p d = 2 ^ cx.sh.h) (g : Nat) :
     MerkleDone p d g ↔ g / 2 ^ cx.sh.b < cx.G0 ∧ ¬ AtStart (x.2 (g / 2 ^ cx.sh.b)) := by
   have hiff := onceDone_iff hL.hdr hR
@@ -190,7 +190,7 @@ theorem merkleDone_iff_at (hL : Layout p base uptr N cut Arena Free) {first : Na
 
 /-- **A run with every task at its first step or done holds no group**, so it starts a dispatch
 (`Ctx.Pre`). -/
-theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
+theorem pre_of_quiet {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
     (hR : cx.Run x B0 C B φ) (hq : Quiet x.2) : cx.Pre x := by
   have hQ : Quiescent φ := by
     intro s g t h
@@ -214,7 +214,7 @@ theorem pre_of_quiet {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
     absurd (e.symm.trans (hR.fresh t hl hB)).symm (Ctx.freshPc_ne_done _ _)⟩
 
 /-- **A quiet representation is a dispatch's start** (`Ctx.MPreL`), for any `first`. -/
-theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem mpre_of_quiet {first first' : Nat} {d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (hq : Quiet x.2) :
     Ctx.MPreL cx (Rep cx p base uptr N cut d0 Arena Free first') l0 d := by
   obtain ⟨h1, h2, h3, h4, -, B0, C, B, φ, hrun⟩ := hR
@@ -239,7 +239,7 @@ theorem canonLs_blockClaim {pcs : Nat → AbsorbPc} {β : Nat} (hβ : AtStart (p
 canonical representation of `d` with task `β` at its first step, the one-block claim's steps represent the
 builder with block `β` absorbed and task `β` done, the claims' states canonical again. -/
 theorem eff_rep (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
-    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {d : DataMem} {x : Conf}
+    (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {d : DataMem} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x) {β : Nat} (hβ : AtStart (x.2 β)) :
     Rep cx p base uptr N cut d0 Arena Free 0
       ((runSteps (Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) 0 (blockClaim β))
@@ -277,7 +277,7 @@ theorem not_inBuilder_of_ptrWord (hL : Layout p base uptr N cut Arena Free) {q :
 equal and mapped where they were, the flags' block of `Arena` byte for byte, represents what `d`
 represents.** -/
 theorem rep_of_same (hL : Layout p base uptr N cut Arena Free)
-    (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q) {first : Nat} {ls : Claim → MLoc} {x : Conf}
+    (hF : ∀ q, InBuilder base uptr N cut q → ¬ Free q) {first : Nat} {ls : Claim → MLoc} {x : MerkleConf}
     {a b : DataMem} (h : MerkleSame p Arena Free a b)
     (hR : Rep cx p base uptr N cut d0 Arena Free first (a, ls) x) :
     Rep cx p base uptr N cut d0 Arena Free first (b, ls) x := by
@@ -310,7 +310,7 @@ theorem merklePre_same (hL : Layout p base uptr N cut Arena Free)
 the `Once` word and the flags' count (`hFR`). -/
 theorem eff_reads (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : Conf}
+    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x) {β : Nat} (hβ : AtStart (x.2 β))
     (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) {q : BitVec 64}
     (hq : MerkleRead p units N tabs q) :
@@ -329,7 +329,7 @@ theorem eff_reads (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
 /-- **The call on a block at its first step keeps the invariant** (`eff_reads`). -/
 theorem eff_inv (hL : Layout p base uptr N cut Arena Free) {a : BitVec 64}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : Conf}
+    (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p units N tabs q) {d : DataMem} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free 0 (d, canonLs x.2) x) {β : Nat} (hβ : AtStart (x.2 β))
     (hI : MerkleInv p base units uptr N cut lh tabs Arena Free d) :
     MerkleInv p base units uptr N cut lh tabs Arena Free

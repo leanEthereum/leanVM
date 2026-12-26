@@ -194,12 +194,12 @@ theorem Ok.stepW_in (hx : Ok x) {lo hi : Nat} (hh : hi ≤ fsz + 8) {a : BitVec 
 
 /-- **Slots of the frame out of `[lo, hi)` survive a step's write.** -/
 theorem Ok.slots_stepW (hx : Ok x) {lo hi o : Nat} {d d' : DataMem}
-    {xs : Array (Option E)} (h : SlotsAt d (off x.fb o) xs) (hk : Kept d d')
+    {xs : Array (Option E)} (h : SlotsAt d (off x.fb o) xs)
     (hs : SameOutside d d' (StepW x lo hi)) (hsep : o + 24 * xs.size ≤ lo ∨ hi ≤ o)
     (hin : o + 24 * xs.size ≤ fsz + 8) : SlotsAt d' (off x.fb o) xs := by
   have hfb := hx.frameNoWrap
   unfold NoWrap at hfb
-  refine SlotsAt.keep h hk hs fun i hi' hw ↦ ?_
+  refine SlotsAt.keep h hs fun i hi' hw ↦ ?_
   have hb := hx.frameByte (i := o + i) (by omega)
   rw [show off x.fb o + BitVec.ofNat 64 i = x.fb + BitVec.ofNat 64 (o + i) by
     rw [off, BitVec.add_assoc, BitVec.ofNat_add]] at hw

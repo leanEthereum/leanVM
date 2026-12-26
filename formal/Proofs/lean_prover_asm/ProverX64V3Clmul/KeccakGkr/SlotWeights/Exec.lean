@@ -6,8 +6,6 @@ public import Elf.X64.Sym.Div
 public import Spec.Keccak
 public meta import ProverX64V3Clmul.Field.Powers.Exec
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenSlotWeights
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 
 /-!
 # `slot_weights`' walks (x86-64)

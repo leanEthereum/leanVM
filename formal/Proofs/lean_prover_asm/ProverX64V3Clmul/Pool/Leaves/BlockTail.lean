@@ -169,7 +169,7 @@ theorem cHB_mod8 {y : LeavesJob} {t ci j l : Nat} (h8 : (cDst y t ci j l).toNat 
 copied whole, or a stop entry. -/
 theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A P g st) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
+    (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {l ci j : Nat} (hl : l < 3)
     (h0 : PCb x l (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l) ci j g st1.data)
     (hin : ∀ p, x.y.inputs p → st1.data.dmem.get? p = x.m0.dmem.get? p)
@@ -182,7 +182,7 @@ theorem Ok.copyTail (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     (hrsi : reg st1.data .rsi = off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hrdx : (reg st1.data .rdx).toNat = cN x.y (tk g) l - (cH x.y (tk g) ci j l + cB x.y (tk g) ci j l))
     (hP : ∀ d2 : MachineData, PCb x l (cN x.y (tk g) l) ci j g d2 → x.y.ReadsAt d2.dmem → P' g d2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 ∨ AtStop st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k x.m0 fsz x.Out NoH B P' g st2 (rtRel x.σ0.own) ∨ AtStop st2) st1 := by
   obtain ⟨hC, hrt, hdf, -, -, -, -, -, hs⟩ := id h0
   have hcN : cH x.y (tk g) ci j l + cB x.y (tk g) ci j l ≤ cN x.y (tk g) l := cHB_le
   obtain ⟨h8, hnw, hout⟩ := hx.dstOut hC hs hl

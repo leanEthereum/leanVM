@@ -28,13 +28,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} 
   {st st' : MachineState}
 
 /-- **A leaf that writes nothing** leaves all memory. -/
-theorem same_all {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st) {Sy : SState}
+theorem same_all {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [] = true) (a : BitVec 64) :
     st'.data.dmem.get? a = st.data.dmem.get? a :=
   hm.sameOutside_within hA.wf hw a fun ⟨_, hq, _⟩ => by cases hq
 
 /-- A `usize` across a leaf that writes nothing. -/
-theorem usize_same {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st) {Sy : SState}
+theorem usize_same {Out : BitVec 64 → Prop} (hA : At2 k m0 64 Out Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [] = true) {a : BitVec 64}
     {v : Nat} (h : UsizeAt st.data.dmem a v) : UsizeAt st'.data.dmem a v :=
   UsizeAt.of_eq h fun _ _ => same_all hA hm hw _
@@ -49,7 +49,7 @@ theorem load_live {F : List (BitVec 64 × Nat)}
 /-- **A leaf of a descent's step**: it loads the node's first child (`σ` gives ghost 19) and writes
 nothing; the next cut has the child as region 4, of `nB` bytes. -/
 theorem desc_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy : SState}
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} (h19 : σ.lookup 19 = some (.load 4 544 8))
     (hσ : σ.all (fun q => q.1 != 17 && q.1 != 5 && q.1 != 4 && q.1 != 18) = true)
@@ -63,7 +63,7 @@ theorem desc_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     (hP' : (∀ a, st'.data.dmem.get? a = st.data.dmem.get? a) → Mem rt σ0 m0 fr.blocks F st'.data →
       NodeD m0.dmem fr.blocks F tgt r (gOf σ (A.envAt k g st.data) 19) →
       P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' (gOf σ (A.envAt k g st.data)) st' (Rl σ0 fr) := by
   obtain ⟨hL, a', h544, hND', hL'⟩ := nodeD_succ hND
   have hg19 : gOf σ (A.envAt k g st.data) 19 = a' := by
     rw [gOf_some h19]
@@ -71,14 +71,14 @@ theorem desc_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
   have hM' := mem_leaf hpre hS hA hc hm hww (by decide) hF hM
   refine next_std hA hm hpc hok hal hbd hcov ?_
     (hP' (same_all hA hm hww) hM' (by rw [hg19]; exact hND'))
-  refine fresh_mk hpre hS hA hc hm hσ hB hlen hborn hL'.1 hnB.1 (o := 0) ?_ ?_
+  refine fresh_mk hpre hS hA hc hσ hB hlen hborn hL'.1 hL'.2 hM' hnB.1 (o := 0) ?_ ?_
   · by_cases hr : r = 0 <;> simp only [hr, ↓reduceIte] <;> omega
   · rw [Cut.regions_get, hB4]
     simp [hg19]
 
 /-- **One step of a descent** whose walk is the one leaf. -/
 theorem desc_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy : SState}
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hw : run code (jumpTable code) cuts A.i A.S = some [⟨[], Sy, .at B.i⟩])
     (hok : edgeOk2 [(19, .load 4 544 8)] A B 4 Sy [] = true)
     (hcov : (A.dirty ++ []).all (covered [(19, .load 4 544 8)] [] A B) = true)
@@ -91,7 +91,7 @@ theorem desc_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS 
     (hP' : ∀ (g' : Nat → BitVec 64) (d' : MachineData), (∀ a, d'.dmem.get? a = st.data.dmem.get? a) →
       Mem rt σ0 m0 fr.blocks F d' → (∀ j, j ≠ 19 → g' j = g j) →
       NodeD m0.dmem fr.blocks F tgt r (g' 19) → P' g' d') :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g' st' ∧
+    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g' st' (Rl σ0 fr) ∧
       ∀ j, j ≠ 19 → g' j = g j) st := by
   have hg : ∀ j, j ≠ 19 → gOf [(19, .load 4 544 8)] (A.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp [List.lookup_cons, beq_eq_false_iff_ne.mpr hj])

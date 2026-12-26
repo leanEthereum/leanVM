@@ -35,24 +35,32 @@ theorem mem_replBl {bl ob nb : List Region} {x : Region} :
 
 /-- **A runtime call that replaces the run's blocks `ob` by `nb`**, from RSP `2000` below the
 entry's: its `Frame` writes the scratch stack and gives `G`, each byte of `G` on the call's stack
-and not the runtime's after the call, or in `ob`; every live block not in `ob` stays live; each of
+not the runtime's after the call and mapped then, or in `ob`; every live block not in `ob` stays live; each of
 `nb` live after the call, and one of `ob` or, byte for byte, the runtime's, unmapped or `ob`'s at the
-call. -/
+call; the live blocks after the call are old ones and `nb`. -/
 theorem RunAt.replace (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl ob nb : List Region}
     {sp : LeanVM.Protocol.Compile.Sponge} {σc σ2 : RtState} {d d' : MachineData}
     (hr : RunAt c lines bl sp σc d) (hr1 : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000)
     (hpos : ∀ x ∈ bl, 0 < x.2) (hob : ∀ x ∈ ob, x ∈ bl) {G : BitVec 64 → Prop}
     (hf : Frame c.rt σc σ2 (scratch d c.S) G d d')
-    (hG : ∀ p, G p → (scratchRet c.m0 c.n p ∧ ¬σ2.own p) ∨ ∃ x ∈ ob, InRange x.1 x.2 p)
+    (hG : ∀ p, G p → (scratchRet c.m0 c.n p ∧ ¬σ2.own p ∧ (d'.dmem.get? p).isSome) ∨
+      ∃ x ∈ ob, InRange x.1 x.2 p)
     (hlive : ∀ x ∈ σc.live, x ∉ ob → x ∈ σ2.live)
     (hnb : ∀ x ∈ nb, x ∈ σ2.live ∧ (x ∈ ob ∨ ∀ p, InRange x.1 x.2 p →
-      σc.own p ∨ (d.dmem.get? p).isNone ∨ ∃ y ∈ ob, InRange y.1 y.2 p)) :
+      σc.own p ∨ (d.dmem.get? p).isNone ∨ ∃ y ∈ ob, InRange y.1 y.2 p))
+    (hnew : ∀ x ∈ σ2.live, x ∈ σc.live ∨ x ∈ nb) :
     RunAt c lines (replBl bl ob nb) sp σ2 d' := by
   -- The call's gifts: `ob`'s bytes; its stack bytes in `G` count as writes.
   have hf' : Frame c.rt σc σ2 (fun p ↦ scratch d c.S p ∨ (G p ∧ scratchRet c.m0 c.n p))
       (fun p ↦ ∃ x ∈ ob, InRange x.1 x.2 p) d d' := by
     obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := hf
-    refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+    refine ⟨fun p hp hm ↦ ?_, hinv, hla, fun p hp ↦ hs p fun h ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+    · -- A gift on the call's stack is a byte that the call may have changed, and data memory after it.
+      by_cases hg : G p
+      · rcases hG p hg with ⟨-, -, hm'⟩ | hx
+        · exact hm'
+        · exact absurd (.inr hx) hp
+      · exact hk p (fun h ↦ h.elim (fun h ↦ hp (.inl h)) hg) hm
     · rcases h with h | h | h | h
       · exact .inl h
       · exact .inr (.inl (.inl h))
@@ -63,7 +71,7 @@ theorem RunAt.replace (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl ob n
     · rcases ho p hp with h | h | h
       · exact .inl h
       · exact .inr (.inl h)
-      · rcases hG p h with ⟨-, hno⟩ | hx
+      · rcases hG p h with ⟨-, hno, -⟩ | hx
         · exact absurd hp hno
         · exact .inr (.inr hx)
   -- A byte of `ob`: the runtime's, unmapped or an old line's at the entry; not shared, not the
@@ -74,11 +82,17 @@ theorem RunAt.replace (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl ob n
   have hWs : ∀ p, (scratch d c.S p ∨ (G p ∧ scratchRet c.m0 c.n p)) → scratchRet c.m0 c.n p :=
     fun p hp ↦ hp.elim (he.scratch_call hr1) And.right
   refine hr.call he hf' (fun p hp ↦ .inl (hWs p hp)) (fun p hp ↦ ⟨(hobB p hp).1, (hobB p hp).2.1⟩)
-    (fun x hx ↦ ?_) (fun x hx ↦ ?_) (hr.ps_call he hf' (fun p hp hps ↦ (he.psBytes_off hps).1
+    (fun x hx ↦ ?_) (fun x hx ↦ (hnew x hx).imp_right fun hx p hp ↦ ?_) (fun x hx ↦ ?_) (hr.ps_call he hf' (fun p hp hps ↦ (he.psBytes_off hps).1
       (hWs p hp)) (fun p hp ↦ (hobB p hp).2.2) fun x hx ↦ ?_)
   · by_cases hxo : x ∈ ob
     · exact .inr ⟨(hpos x (hob x hxo)).ne', fun p hp ↦ ⟨⟨x, hxo, hp⟩, (hobB p ⟨x, hxo, hp⟩).1⟩⟩
     · exact .inl (hlive x hx hxo)
+  · rcases (hnb x hx).2 with hxo | hby
+    · exact (hobB p ⟨x, hxo, hp⟩).2.1
+    · rcases hby p hp with h | h | h
+      · exact (hr.off_of_born he (.inl h)).1
+      · exact (hr.off_of_born he (.inr h)).1
+      · exact (hobB p h).2.1
   · rcases mem_replBl.mp hx with hx | ⟨hxb, hxo⟩
     · obtain ⟨hl, hor⟩ := hnb x hx
       refine ⟨hl, fun p hp ↦ ?_⟩

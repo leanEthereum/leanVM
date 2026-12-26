@@ -56,9 +56,9 @@ capacity `n + 3` and no form. -/
 theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hcap : suf.length + 3 ≤ 384307168202282325)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g st) :
+      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0)
-      (Hp σ0 m0) (head 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g' st') st := by
+      (Hp σ0 m0) (head 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g' st' (rtRel (TRel σ0 tc))) st := by
   have hstd := std_cut h hC hA (by decide +kernel)
   have hn := suf_lt h
   obtain ⟨hdf, hkx, hfx, σ, hrt, -, hcase⟩ := hA.p
@@ -135,9 +135,9 @@ sym_walk wHead0 := run code (jumpTable code) cuts (head 0).i (head 0).S
 theorem head0_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 0)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g' st') ∨ AtStop st') st := by
+      (ret 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have h21 : g 21 = p := hA.p.2.2.1 (21, p) (by simp [fix])
   have hlen : pre.length = 2 := h.2.2.2.2.2.2.2.2.1
@@ -180,9 +180,9 @@ sym_walk wHead2 := run code (jumpTable code) cuts (head 2).i (head 2).S
 theorem head2_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 2)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 3)) g' st') ∨ AtStop st') st := by
+      (ret 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 3)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have hn := suf_lt h
   have h22 : g 22 = s := hA.p.2.2.1 (22, s) (by simp [fix])
@@ -228,7 +228,7 @@ theorem head2_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : cou
 /-- **The counter's copy on the frame, after a leaf** that leaves it alone: the counter's 24 bytes. -/
 theorem counter_copy {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st)
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc)))
     (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g) (hfx : ∀ q ∈ fix m0 p s suf.length, g q.1 = q.2)
     (hcw : ∀ w ∈ copyW, w ∈ c.words) {Sy : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) Sy d')
     (hu : untouched Sy 0 40 24 = true) : Same m0.dmem d'.dmem (reg m0 .rdx) (frAt m0 40) 24 := by
@@ -259,9 +259,9 @@ sym_walk wHead1 := run code (jumpTable code) cuts (head 1).i (head 1).S
 theorem head1_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 1)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g' st') ∨ AtStop st') st := by
+      (ret 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hstd := std_cut h hC hA (by decide +kernel)
@@ -344,13 +344,13 @@ sym_walk wRet2 := run code (jumpTable code) cuts (ret 2).i (ret 2).S
 theorem ret_next {j : Nat} {fs : List FormRs} (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret j)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st)
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc)))
     (hc : Std (ret j) = true) {Sy : SState} {st' : MachineState} (hm : Match ((ret j).envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + (head (j + 1)).i)) (hok : edgeOk2 [] (ret j) (head (j + 1)) 5 Sy [] = true)
     (hcov : ((ret j).dirty ++ []).all (covered [] [] (ret j) (head (j + 1))) = true)
     (hl : WriteOk 5 [1] (ret j) [] = true) :
     At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head (j + 1))
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) (gOf [] ((ret j).envAt k g st.data)) st' :=
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) (gOf [] ((ret j).envAt k g st.data)) st' (rtRel (TRel σ0 tc)) :=
   hA.next hm hpc (σ := []) (p := 5) (lim := []) hok (fresh2_none (by simp [head, mk, rs0]))
     (fun q hq => by simp [head, mk] at hq) (fun q hq => by simp [head, mk] at hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
@@ -359,9 +359,9 @@ theorem ret_next {j : Nat} {fs : List FormRs} (h : CountedClosurePre rt S H σ0 
 theorem ret0_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 0)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (head 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st') st := by
+      (head 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st' (rtRel (TRel σ0 tc))) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRet0 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, ret_next h hC hA (by decide +kernel) hm hpc (by decide +kernel)
     (by decide +kernel) (by decide +kernel)⟩, trivial⟩
@@ -369,9 +369,9 @@ theorem ret0_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
 theorem ret1_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 1)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (head 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st') st := by
+      (head 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st' (rtRel (TRel σ0 tc))) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRet1 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, ret_next h hC hA (by decide +kernel) hm hpc (by decide +kernel)
     (by decide +kernel) (by decide +kernel)⟩, trivial⟩
@@ -379,9 +379,9 @@ theorem ret1_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
 theorem ret2_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0) {fs : List FormRs}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (ret 2)
-      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st) :
+      (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (head 3) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st') st := by
+      (head 3) (Inv rt σ0 m0 tc (fix m0 p s suf.length) fs) g' st' (rtRel (TRel σ0 tc))) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRet2 ⟨trivial, trivial⟩ ?_
   exact ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, ret_next h hC hA (by decide +kernel) hm hpc (by decide +kernel)
     (by decide +kernel) (by decide +kernel)⟩, trivial⟩

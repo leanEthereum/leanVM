@@ -152,16 +152,15 @@ theorem callee_scratch [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c s
 omit [Host] in
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
 theorem callee_rtPre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 64) (by omega)
   refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv,
-    LibcWitness.LiveApart.kept hpre.1.2.2.1 hk,
+    ProverAsm.Runtime.LiveApart.kept_rt hpre.1.2.2.1 hk,
     fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha).1,
     LibcWitness.GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ (got_mine hpre hl hi),
     fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hS' hd h).1⟩
-  have := hk _ (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -169,6 +168,15 @@ theorem callee_rtPre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp 
       toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]; omega),
       ProverAsm.Commit.X64.toNat_sub_ofNat (by omega), h64]
     omega
+  have hsd : scratchRet d S' (rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i) := by
+    have e : rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i - (rspOf d - BitVec.ofNat 64 S') =
+        BitVec.ofNat 64 i := by bv_omega
+    unfold scratchRet InRange
+    rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact hi
+  have hn : ¬σ.own (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i)) := by
+    rw [he]; exact hpre.1.2.2.2.1 _ (callee_stack hpre hS' hd hsd).1
+  have := hk.getRt hn (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
   rwa [he] at this
 
 omit [Host] in
@@ -192,7 +200,7 @@ omit [Host] in
 /-- **A callee's precondition**: the run's three starts in RDI, RSI, RDX, its length in RCX, the
 closure in R8, the runtime and the function's own bytes as at the entry. -/
 theorem callee_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) (hdf : d.df = false)
     (hq : 1 ≤ (reg d .rcx).toNat)
     (hruns : ∀ p ∈ [reg d .rdi, reg d .rsi, reg d .rdx], RunAt v xs.length (reg d .rcx).toNat p)
@@ -206,14 +214,14 @@ theorem callee_pre [Kraken.Labels] (hpre : Median3Pre rt S σ sizes xs v c sp m0
 theorem call_eff (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) (hS' : S' + 64 ≤ S)
     {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {st : MachineState} {d1 d2 : MachineData} {p : Nat} {clim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st) (hrs : A.rs = rs0)
+    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own)) (hrs : A.rs = rs0)
     (hk1 : Kept st.data.dmem d1.dmem) (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 64)
     (hpost : RtPost rt S' σ σ (fun _ => False) d1 d2) :
     CallEff (A.envAt k g st.data) (Out σ S m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 := by
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ.own) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine CallEff.of_rtpost hpost (hA.kept.trans hk1) (fun a h => .inl (.inl h))
-    (fun a h => .inl (callee_scratch hpre hS' hd h).1) (fun a h => h.elim)
+  refine CallEff.of_rt (Rel := σ.own) hpost (hA.kept.trans hk1) (fun a h => .inl h)
+    (fun a h => .inl (.inl h)) (fun a h => .inl (callee_scratch hpre hS' hd h).1) (fun a h => h.elim)
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_)
   have hr' : (A.regions g)[r]? = some (b, n) := hr
   rw [Cut.regions_get, hrs] at hr'

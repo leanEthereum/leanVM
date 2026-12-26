@@ -180,7 +180,7 @@ structure AtDone (K : DispSite) (k : Nat) (c : Call) (A : Cut2)
   val : ∃ m m', Val σc lines σ' lines' m m' ∧
     ∀ q, ¬ DispW K c d0 q → st.data.dmem.get? q = m'.dmem.get? q
   slots : ∀ s ∈ K.hslots, WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c d0).toNat
-  same : Kept d0.dmem st.data.dmem ∧ SameOutside d0.dmem st.data.dmem (fun q ↦ DispW K c d0 q ∨
+  same : KeptOff (RtMem σc c.X.T lines d0.dmem) d0.dmem st.data.dmem ∧ SameOutside d0.dmem st.data.dmem (fun q ↦ DispW K c d0 q ∨
     Bf q ∨ RtMem σc c.X.T lines d0.dmem q)
   away : ∀ nb, NewBlocks c σc lines d0 σ' lines' nb →
     Away k c A P g st0 (fun q ↦ W q ∨ InRange c.base 2008 q) lines' (nb ++ bl) σ' st.data
@@ -281,7 +281,7 @@ theorem frame_scratch (he : Entry c) {q : BitVec 64} (hq : InRange c.base 2016 q
 theorem shared_kit {q : BitVec 64} (h : (c : ProverX64V3Clmul.DispKit.DispCtx).X.Shared lines d.dmem q) :
     c.X.Shared lines d.dmem q := by
   rcases h with (h | h | h) | h
-  · exact .inl (.inl h)
+  · exact .inl (.inl ⟨h.1, .inl h.2⟩)
   · exact .inl (.inr (.inl h))
   · exact .inl (.inr (.inr h))
   · exact .inr (.inl h)
@@ -323,13 +323,11 @@ theorem headInv_of (he : Entry c) (ha : Away k c A P g st0 W lines bl σc d)
   have hrun := ha.run
   have hdisp := hrun.disp
   have hst : ∀ {q}, K.kit.Stk c q → scratchRet c.m0 c.n q := (stk_iff he).mp
-  have hkd : ∀ q, (c.m0.dmem.get? q).isSome → (d.dmem.get? q).isSome := fun q hq ↦
-    ha.kept _ (ha.at0.kept _ hq)
-  refine ⟨frameOk_of he, fun q hq ↦ hkd _ (he.stack_mapped (hst hq)),
+  refine ⟨frameOk_of he, fun q hq ↦ hrun.stackMapped he (hst hq),
     fun q hq hs ↦ hrun.stackX q (.inl (hst hq)) (shared_kit hs),
     fun q hq ↦ KeccakGkr.Frame.not_own he.rt hrun.frame (fun _ hp ↦ (he.oldLine_off hp).1) (hst hq),
     fun l hl i hi hq ↦ he.rt.2.2.2.2.2 l hl i hi (hst hq),
-    ⟨hrun.frame.2.1, hrun.frame.2.2.1, hrun.frame.2.2.2.2.2⟩, hdisp.pub, hdisp.pool, hdisp.tls,
+    hrun.frame.rtAt, hdisp.pub, hdisp.pool, hdisp.tls,
     fun q hs ↦ hdisp.own q (shared_kit hs), fun q hs ↦ hdisp.mapped q (shared_kit hs),
     fun i hi q hq hf ↦ hdisp.linesApart i hi q hq (fixed_kit hf), ⟨?_, fun i hi ↦ ?_⟩⟩
   · -- the vtable's `call` slot, read bytes the run keeps
@@ -348,7 +346,7 @@ theorem AtHead.kit (he : Entry c) (hvt : ProveVt c.Rd c.m0.dmem K.vt K.tramp) {s
     (hh : AtHead K k c A P g st0 W lines bl σc n st) :
     ProverX64V3Clmul.DispKit.AtHeadK K.kit k c σc lines n st :=
   ⟨hh.pc, hh.rsp, hh.it, hh.cnt, hh.nLt, headInv_of he hh.away hvt, hh.away.df, hh.regs,
-    hh.itW.imp_right fun h ↦ .inr (.inl h), .inl rfl⟩
+    hh.itW.imp_right fun h ↦ .inr (.inl h), .inl rfl, fun _ h ↦ by cases h⟩
 
 /-- **The output's bytes**, bytes of the run's blocks, are none of the call's stack and none of the
 dispatch's shared bytes. -/
@@ -393,7 +391,7 @@ theorem atDone_of (he : Entry c) {st : MachineState}
       refine .inl ?_
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb', hb]
       omega
-    · exact .inr (.inl (.inr (.inr (.inl ⟨hT, (ProverX64V3Clmul.Runtime.poolMem_congr (hrun.arr hT) q).mp hq⟩))))
+    · exact .inr (.inl (.inr (.inr (.inl (Disp.poolW_since hrun.started ⟨hT, .inl hq⟩)))))
     · exact .inr (.inl (.inr (.inl hq)))
   have hW1 : ∀ q, ProverX64V3Clmul.DispKit.PubSet K.kit c d0 q → PubW c d0 q := fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
@@ -422,21 +420,20 @@ theorem atDone_of (he : Entry c) {st : MachineState}
       · change InRange c.base 16 q at hq
         exact .inl (frame_scratch he (by unfold InRange at hq ⊢; omega))
       · exact .inl (he.out_stack hq).1
-      · exact .inr ⟨hT, .inl hq⟩) hBf E.k3 E.s3 (fun q hq ↦ hW1 q hq)
+      · exact .inr ⟨hT, hT, .inl hq⟩) hBf E.k3 E.s3 (fun q hq ↦ hW1 q hq)
     E.pool (E.it.trans hit0.symm) E.arr hpos hnb
-  refine hh.away.step h.same.1 h.same.2 (W' := InRange c.base 2008) (fun q hq ↦ ?_)
+  have hrel : ∀ q, RtMem σc c.X.T lines d0.dmem q → c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q := fun q hq ↦ by
+    rcases hq with hq | hq | ⟨i, hi, hin⟩
+    · exact hrun.born (.inl hq)
+    · exact hrun.born (.inr hq)
+    · exact hrun.linesFrom i hi q hin
+  refine hh.away.step h.same.1 (fun q hq ↦ rel_of_born (hrel q hq)) h.same.2 (W' := InRange c.base 2008) (fun q hq ↦ ?_)
     (fun q hq ↦ .inl hq) hrun' h.df
   rcases hq with hq | hq | hq
   · exact hDW q hq
   · obtain ⟨b, hb, hin⟩ := hBf q hq
     exact .inr (hrun.block_out hb hin)
-  · rcases hq with hq | hq | ⟨i, hi, hin⟩
-    · exact .inr (hrun.born_out (.inl hq))
-    · exact .inr (hrun.born_out (.inr hq))
-    · rcases hrun.linesFrom i hi q hin with h' | h' | h'
-      · exact .inr (.inl (.inl h'))
-      · exact .inr (.inr h')
-      · exact .inr (.inl (.inr (.inr (.inr (.inr h')))))
+  · exact .inr (born3_out (hrel q hq))
 
 end
 

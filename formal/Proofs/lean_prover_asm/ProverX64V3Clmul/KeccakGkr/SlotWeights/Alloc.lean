@@ -16,7 +16,8 @@ ghost `25`, the null pointer or a block the run now holds.
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -136,7 +137,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     (hmal : MallocSpec rt S)
     {A : Cut2} (hArs : A.rs = baseRs) (hAb : A.born = [])
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH A P g st) 
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH A P g st (rtRel (SwRel σ X lines))) 
     (hE : EqF rt S σ X lines D m0 sh c g st.data)
     {S1 : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S1 st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" 43)) {σs : List (Nat × Sym)}
@@ -148,7 +149,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     (hL : sh.slotLog ≤ 10) :
     Eventually (step1 Host.exe)
       (fun st2 ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
-        (PM rt S σ X lines D m0 sh c) g' st2)
+        (PM rt S σ X lines D m0 sh c) g' st2 (rtRel (SwRel σ X lines)))
       st1 := by
   have hT := hpre.rt.1.1
   have hT' : frameBytes ≤ (rspOf m0).toNat := by omega
@@ -169,7 +170,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
     simp [Env.base, Cut.envAt, Cut.env, Env.ofMachine, Cut.regions, hArs, baseRs]
   have hdf1 : st1.data.df = false := hm.df.trans hE.df
-  have hk01 : Kept m0.dmem st1.data.dmem := hf.1
+  have hk01 : KeptOff (SwRel σ X lines) m0.dmem st1.data.dmem := hR.frame.1
   have hvars : (A.envAt k g st.data).vars = g := rfl
   have hstk := hpre.rt.1
   have hPc : RtPre rt S σc st1.data ∧ 0 < (NativeRustcX64.reg st1.data Reg64.rdi).toNat ∧ st1.data.df = false := by
@@ -218,10 +219,11 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     rcases hal.2 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
-  have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim)
-    fun b hb ↦ .inl (hlive2 b hb)
+  have hR2 := hR.call hpre hrsp1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun b hb ↦ .inl (hlive2 b hb))
+    (hR.disp.new_off ⟨hpost, hal.2⟩)
   refine ⟨⟨fun a ha ↦ hpost.2.2.2.1 a fun h ↦ ha ?_, fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_,
-      hpost.1.2, hpost.1.1⟩, (fun q hq ↦ by cases hq), fresh2_none (Nat.le_of_eq rfl),
+      hpost.1.2.map_rt fun q h ↦ ⟨.inl (h.elim id False.elim), (hR.frame.2.2.2.2.1 q (h.elim id False.elim)).elim
+        (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)⟩, hpost.1.1⟩, (fun q hq ↦ by cases hq), fresh2_none (Nat.le_of_eq rfl),
     (fun q hq ↦ by cases hq), (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcov (h.elim id False.elim)), ?_⟩
   · rcases h with h | h | h | h
@@ -235,7 +237,10 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
       · exact .inr h'
       · exact .inl (.inr (.inr h'))
     · exact .inl (.inr (.inl (scratch_below hT hrsp1 h).2))
-    · exact .inr (isNone_of_kept hk01 h)
+    · rcases rel_of_none hk01 h with (h' | h') | h'
+      · exact .inl (.inl h')
+      · exact .inl (.inr (.inr (oldLine_d hpre h')))
+      · exact .inr h'
   · have hout := hA.outer r b n hb (by simp [hAb]) i hi
     rcases h with h | h | h
     · rcases hf.2.2.2.2.1 _ h with h' | h' | h'
@@ -294,7 +299,7 @@ theorem call_malloc (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
           fun p hp hs ↦ ?_⟩
         · rcases hborn p hp with h | h
           · exact hR.frame.2.2.2.2.1 _ h
-          · exact .inr (.inl (isNone_of_kept hk01 h))
+          · exact (rel_of_none hk01 h).elim (fun h ↦ h.elim .inl fun h ↦ .inr (.inr h)) fun h ↦ .inr (.inl h)
         · -- An entry block, live at the call, is no new block.
           subst he
           have hl' := hR.keep _ hb' hpos hnl
@@ -327,10 +332,10 @@ theorem slotLog_deep {sh : Shape} (h : 24 < sh.depth) : sh.slotLog = 0 := by
 /-- **From `eC`**: `depth ≤ 24` to the division's cut, else `malloc(1536)` (`slot_log = 0`). -/
 theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH eC (EqF rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g' st') ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g' st') st := by
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) ∨
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   have hE := hA.p
   have hvars : (eC.envAt k g st.data).vars = g := rfl
   have h3 : g 3 = BitVec.ofNat 64 sh.depth := (hA.fixed.regs .rdx).trans hpre.depth
@@ -384,10 +389,10 @@ theorem edgeE (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hma
 /-- **From `d1C`**: `malloc(1536 << slot_log)`. -/
 theorem edgeD1 (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0) (hmal : MallocSpec rt S)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d1C (PD1 rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH mC
-        (PM rt S σ X lines D m0 sh c) g' st') st := by
+        (PM rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   obtain ⟨hE, hd24, hq⟩ := hA.p
   have hd0 := hpre.depth0
   set q := 24 / sh.depth with hqdef

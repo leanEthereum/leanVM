@@ -67,10 +67,10 @@ theorem chunk_of (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {t : Nat} 
 /-- **Each loop cut's step.** -/
 theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH (node j) (fact rt σ0 m0 P c j) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH (node j) (fact rt σ0 m0 P c j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st') ∨ ∃ j' g',
-        At2 k m0 112 (Out σ0 S m0) noH (node j') (fact rt σ0 m0 P c j') g' st' ∧
+      (AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) ∨ ∃ j' g',
+        At2 k m0 112 (Out σ0 S m0) noH (node j') (fact rt σ0 m0 P c j') g' st' (rtRel σ0.own) ∧
           μ c j' g' st'.data < μ c j g st.data) st := by
   match j, hA with
   | 0, hA =>
@@ -132,9 +132,9 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
 /-- **The loops end**: from the chunks' loop head, a stop or the slot written back. -/
 theorem loops_end (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st') st :=
+      AtStop st' ∨ ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) st :=
   Cfg.spec2 node (fun _ => noH) (fact rt σ0 m0 P c) (μ c)
     (fun j g st hA => cut_step hp hpre hS j g st hA) (j := 0) hA
 

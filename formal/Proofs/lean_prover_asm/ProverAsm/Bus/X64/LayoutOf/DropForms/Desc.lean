@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List Fo
 /-- **A leaf of a descent's step**: it loads the node's first child (`σ` gives ghost 19) and writes
 nothing; the next cut has the child as region 2, of `nB` bytes. -/
 theorem desc_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st) (hA0 : Std0 A = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st (dRel σ0 ns)) (hA0 : Std0 A = true)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ : List (Nat × Sym)} (h19 : σ.lookup 19 = some (.load 2 544 8)) (h17 : σ.lookup 17 = none)
     (hok : edgeOk2 σ A B 2 Sy [] = true) (hcov : (A.dirty ++ []).all (covered σ [] A B) = true)
@@ -45,7 +45,7 @@ theorem desc_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hP' : (∀ L', MemL rt σ0 m0 ns L' st.data → MemL rt σ0 m0 ns L' st'.data) →
       NodeD m0.dmem bs F tgt r (gOf σ (A.envAt k g st.data) 19) →
       P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P' (gOf σ (A.envAt k g st.data)) st' (dRel σ0 ns) := by
   obtain ⟨hLv, a', h544, hND', hL'⟩ := nodeD_succ hND
   have hg19 : gOf σ (A.envAt k g st.data) 19 = a' := by
     rw [gOf_some h19]
@@ -54,14 +54,14 @@ theorem desc_leaf (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
       BitVec.setWidth_eq]
   refine next_df hA hm hpc hok hbd hcov ?_ (fun q hq => by rw [hal] at hq; cases hq)
     (hP' (fun _ h => memL_leaf hpre hS hA hA0 hm hww (by decide) h) (by rw [hg19]; exact hND'))
-  refine fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut h17]; exact (base0 hA hA0).1)
-    hBrs hBb hBro (memL_tree hM (hL _ hL')) hg19 ?_
+  refine fresh_node hpre hS (memL_leaf hpre hS hA hA0 hm hww (by decide) hM)
+    (by rw [gOf_cut h17]; exact (base0 hA hA0).1) hBrs hBb hBro (hL _ hL') hg19 ?_
   refine ⟨hnB.1, ?_⟩
   by_cases hr : r = 0 <;> simp only [hr, ↓reduceIte] <;> omega
 
 /-- **One step of a descent** whose walk is the one leaf. -/
 theorem desc_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st) (hA0 : Std0 A = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st (dRel σ0 ns)) (hA0 : Std0 A = true)
     {Sy : SState} (hw : run code (jumpTable code) cuts A.i A.S = some [⟨[], Sy, .at B.i⟩])
     (hok : edgeOk2 [(19, .load 2 544 8)] A B 2 Sy [] = true)
     (hcov : (A.dirty ++ []).all (covered [(19, .load 2 544 8)] [] A B) = true)
@@ -75,7 +75,7 @@ theorem desc_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (
       (∀ L', MemL rt σ0 m0 ns L' st.data → MemL rt σ0 m0 ns L' d') →
       (∀ j, j ≠ 19 → g' j = g j) → NodeD m0.dmem bs F tgt r (g' 19) → P' g' d') :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P'
-      g' st' ∧ ∀ j, j ≠ 19 → g' j = g j) st := by
+      g' st' (dRel σ0 ns) ∧ ∀ j, j ≠ 19 → g' j = g j) st := by
   have hg : ∀ j, j ≠ 19 → gOf [(19, .load 2 544 8)] (A.envAt k g st.data) j = g j := fun j hj =>
     gOf_cut (lookup_none (by simp; omega))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨trivial, trivial⟩ ?_

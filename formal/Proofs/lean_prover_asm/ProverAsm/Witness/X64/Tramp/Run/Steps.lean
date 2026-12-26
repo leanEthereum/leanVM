@@ -95,7 +95,7 @@ theorem Ok.dirtyScratch (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9)
 theorem g17_of {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 Out H c P g st) : g 17 = x.rsp0 - 48#64 := by
+    (hA : At2 k x.m0 48 Out H c P g st (rtRel x.σ0.own)) : g 17 = x.rsp0 - 48#64 := by
   have := hA.fixed.base
   simp only [Ctx.rsp0] at *
   rw [← this]; exact (BitVec.add_sub_cancel _ _).symm
@@ -105,7 +105,7 @@ RSP the frame reaches the stop entry. -/
 theorem stop_leaf (hp : Placed code k) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 Out H c P g st) (hrs : c.rs = rs9) {S : SState}
+    (hA : At2 k x.m0 48 Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 4 8))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) AtStop st' := by

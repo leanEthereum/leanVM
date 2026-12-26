@@ -114,7 +114,7 @@ theorem nil_of_eq (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (he : reg m0 .r
 
 /-- **The `Vec`'s words** at a `Std` cut, its header `b'` and length `l` there. -/
 theorem vec_loads {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st)
+    {st : MachineState} (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st (rtRel (σX σ0 b).own))
     (hc : Std c = true) {b' : Buf} (hv : VecHdrAt st.data.dmem (reg m0 .rdi) b' l) :
     (c.envAt k g st.data).load 1 0 8 = BitVec.ofNat 64 b'.cap ∧ (c.envAt k g st.data).load 1 8 8 = b'.ptr ∧
       (c.envAt k g st.data).load 1 16 8 = BitVec.ofNat 64 l := by

@@ -38,7 +38,7 @@ noncomputable def flagsDone (p : BitVec 64) (d : DataMem) (g : Nat) : Bool :=
 
 section
 variable {cx : Ctx} {p np up : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat}
-  {Arena Free : BitVec 64 → Prop} {d0 d : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {d0 d : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : MerkleConf}
 
 open Classical in
 /-- **The flags of a represented configuration**: memory that represents `x` holds its flags as
@@ -190,7 +190,7 @@ end
 section
 variable [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat} {cx : Ctx} {p np up : BitVec 64}
   {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher} {tabs : List (BitVec 64 × List UInt8)}
-  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {d0 : DataMem} {f0 : Nat} {ls : Claim → MLoc} {x : MerkleConf}
   {ups : List (BitVec 64)} {xs : List K} {sb : List UInt8}
 
 /-- The tables the sink's invariant holds for `absorb`: `absorbTables` at their labels, then the bytes `sb`
@@ -317,8 +317,9 @@ memory that meets the sink's invariant (the tables `absorbTabs`, the `call_mut` 
 closure, `hvt`) and represents `x` holds `AbsorbPreW` of `x`'s builder, the flags `flagsOf` and the blocks
 done `flagsDone`, given: the builder's own bytes the job's (`hJ`), its buffers and the flags blocks of the
 job's heap (`hHb`, `hHf`), the flags off the call's stack (`hfS`), the tables aligned (`halign`), the leaf
-hasher one `new` builds, the counters below `2^64`, and the rows nonempty, below `2^63` bytes, from a leaf at
-most the leaf count. -/
+hasher one `new` builds, the counters below `2^64`, the rows nonempty, below `2^63` bytes, from a leaf at
+most the leaf count, and the GOT slot of `__errno_location` in place (`herr`: no clause of the call or of the sink's
+invariant speaks of it). -/
 theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} {first : Nat} {m1 : MachineData}
     (hc : SinkCallAt rt S sink J H σ first xs m) (ht : ProverAsm.Commit.X64.Keep.Sink.Tail m m1) (hp : reg m1 .rdi = p)
@@ -333,7 +334,8 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     (hHb : ∀ r ∈ (merkleRegions p np up uptr N cut []).tail, r ∈ H m.dmem)
     (hHf : OnceDone p m.dmem → (flagsPtr p m.dmem, flagsLen p m.dmem) ∈ H m.dmem)
     (hfS : OnceDone p m.dmem → ∀ i < flagsLen p m.dmem, ¬ scratchRet m S (flagsPtr p m.dmem + BitVec.ofNat 64 i))
-    (hfirst : first ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63) :
+    (hfirst : first ≤ N) (hxs : 0 < xs.length) (hxs63 : 8 * xs.length < 2 ^ 63)
+    (herr : OnceErrnoOk S m (off p 304) ∧ ∀ i < 8, ¬ σ.own (off (gotAddr "__errno_location") i)) :
     AbsorbPreW rt S cx.sh.lanes σ x.1 np up ups (flagsOf p m.dmem) (flagsDone p m.dmem) first xs m1 := by
   obtain ⟨hrt, -, hrsi, hrcx, hks, hdf, hal, hsJ, hJo, hHl, hoff, hrown, hrgot, hrJ, hrH⟩ := hc
   obtain ⟨hd, hdf1, -, hregs⟩ := ht
@@ -362,7 +364,7 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     ⟨by unfold OffStack; rw [hrsp, hrdx]; exact hoff, by rw [hrdx]; exact hrown, by rw [hrdx]; exact hrgot⟩
     fun i hi ↦ by
       rw [hrdx, hd]
-      exact ⟨fun h ↦ hrJ i hi (hJ _ h), fun ⟨ho, h⟩ ↦ hrH i hi _ (hHf ho) h⟩
+      exact ⟨fun h ↦ hrJ i hi (hJ _ h), fun ⟨ho, h⟩ ↦ hrH.1 i hi _ (hHf ho) h⟩
   rw [hd] at hregs'
   subst hp
   have hT : ∀ t ∈ absorbTables, ((Kraken.label! t.1).toBitVec, t.2) ∈ absorbTabs sb := fun t ht ↦
@@ -371,7 +373,8 @@ theorem apreW_of_call {rt : Runtime} {sink : Sink} {J : BitVec 64 → Prop}
     fun t ht ↦ by
       rw [merkleRegions_append]
       exact List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)
-  refine ⟨hrt1, hdf1.trans hdf, by rw [hrsp]; exact hal, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hxs63, ?_, ?_, hregs'⟩
+  refine ⟨hrt1, hdf1.trans hdf, by rw [hrsp]; exact hal, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hxs63, ?_, ?_, hregs',
+    ⟨⟨by rw [hd]; exact herr.1.1.1, herr.1.1.2.1, fun i hi hs ↦ herr.1.1.2.2 i hi ((hsr _).mp hs)⟩, herr.1.2⟩, herr.2⟩
   · rw [hd]; exact builderAt_of_rep hL hI hR hlh hlen huptr hu
   · rw [hd]; exact hI.mapped_hdr
   · rw [hd]; exact flagsAtW_of_rep hL hR

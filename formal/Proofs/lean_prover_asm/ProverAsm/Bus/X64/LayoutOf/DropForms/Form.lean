@@ -92,6 +92,14 @@ theorem drop_tree {i : Nat} {t : Option Node} (hn : ns[i]? = some t) :
   have ht : ns[i] = t := Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans hn)
   simp only [treeBlocks, List.drop_eq_getElem_cons hi, List.flatMap_cons, ht]
 
+omit [Host] in
+/-- The form `i`'s root's block is among the trees' from `i` on. -/
+theorem root_block_drop {n : Node} {i : Nat} (hn : ns[i]? = some (some n)) :
+    (n.addr, Node.size (match n with | .mk _ _ e => e)) ∈ treeBlocks (ns.drop i) := by
+  obtain ⟨a, keys, edges⟩ := n
+  rw [drop_tree hn]
+  exact List.mem_append_left _ (by simp [formBlocks, Node.blocks, Node.addr])
+
 /-- **The form `i`'s root word**: its root's address, not `0`, or `0` for an empty form. -/
 theorem root_word (hpre : DropFormsPre rt S σ0 fs ns m0) {i : Nat} (hi : i < fs.length) :
     (ns[i]? = some none ∧ UsizeAt m0.dmem (off (reg m0 .rdi) (24 * i)) 0 ∧
@@ -116,7 +124,7 @@ theorem root_word (hpre : DropFormsPre rt S σ0 fs ns m0) {i : Nat} (hi : i < fs
 /-- **A word of the form `i`**, loaded at a cut whose region 2 is its first `n` bytes, mapped at the
 entry. -/
 theorem load_slice (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true)
     {i n o v : Nat} (hi : i < fs.length) (hn : n ≤ 24) (hmap : Mapped m0.dmem (off (reg m0 .rdi) (24 * i)) n)
     (hr : (c.regions g)[2]? = some (off (reg m0 .rdi) (24 * i), n)) (ho : o + 8 ≤ n)
     (h : UsizeAt m0.dmem (off (off (reg m0 .rdi) (24 * i)) o) v) :
@@ -132,7 +140,7 @@ theorem load_slice (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
 /-- **To the forms' loop head** at the form `j`, the trees before it freed: the form's index `x`
 (ghost 20), its address (21). -/
 theorem to_form (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st) (hA0 : Std0 A = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) A P g st (dRel σ0 ns)) (hA0 : Std0 A = true)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + f.i))
     {x : Sym} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 [(20, x), (21, formSym x)] A f 2 Sy lim = true)
@@ -141,7 +149,7 @@ theorem to_form (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     (hx : (x.eval (A.envAt k g st.data)).toNat = j) (hj : j < fs.length)
     (hM : MemL rt σ0 m0 ns (treeBlocks (ns.drop j)) st.data) :
     At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 fs ns)
-      (gOf [(20, x), (21, formSym x)] (A.envAt k g st.data)) st' := by
+      (gOf [(20, x), (21, formSym x)] (A.envAt k g st.data)) st' (dRel σ0 ns) := by
   have e20 : gOf [(20, x), (21, formSym x)] (A.envAt k g st.data) 20 = x.eval (A.envAt k g st.data) :=
     DyingNext.gOf_some rfl
   have e21 : gOf [(20, x), (21, formSym x)] (A.envAt k g st.data) 21 =

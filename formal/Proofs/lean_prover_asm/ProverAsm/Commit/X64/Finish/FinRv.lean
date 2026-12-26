@@ -50,11 +50,11 @@ theorem handed_not (h : FinishPre rt S lanes σ0 st np up ups fp m0) {a : BitVec
 /-- **At `rv`**: the tail call with the new buffer, or `handle_error`. -/
 theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
     (hdrop : DropSpec rt S) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtF k m0 64 σ0 S (Xf st np) fRv (PFrv rt σ0 st np fp m0) g s) :
+    (hA : AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt σ0 st np fp m0) g s) :
     Eventually (step1 Host.exe) (FDone rt S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h
-  obtain ⟨hdf, h24, h26, h27, h28, hfin, ⟨f, nf, hfp⟩, σ1, hσ, hcase⟩ := hA.p
+  obtain ⟨hdf, h24, h26, h27, h28, hfin, ⟨f, nf, hfp⟩, σ1, hσ, hth, hcase⟩ := hA.p
   obtain ⟨t, hft⟩ := Option.isSome_iff_exists.mp hfin
   have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
@@ -78,7 +78,7 @@ theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups
   rcases hcase with ⟨h0, -⟩ | ⟨-, hl1, hby, hnw, hal, hhand⟩
   · exact absurd h0 h23
   have hlen := lenOf_pos (fpre_b h)
-  obtain ⟨e1, e2, e3, e4⟩ := At2.tail hA hm (lim := [(1, 0, 40)]) (by decide +kernel)
+  obtain ⟨e1, e2, e3, e4⟩ := At2.tail_rt hA hm (lim := [(1, 0, 40)]) (by decide +kernel)
   have hso := fso_tail h hS hA rfl rfl (by decide) e4
   have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := [(1, 0, 40)]) (by decide +kernel) (by decide +kernel)
     (got_not_res h hS hA rfl rfl (by decide)) hσ
@@ -111,7 +111,7 @@ theorem frv_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups
       subst he
       exact (handed_not h (hhand 0 (by omega))).2 (dblk_mine h hfp hx (i := 0) hx2)
     · exact (List.pairwise_cons.mp hpw).1 x hm'
-  refine ftail_done h hdrop hpc e1 e2 e3 ((df_leaf hm).trans hdf) hso hσ'
+  refine ftail_done h hdrop hpc e1 e2 e3 ((df_leaf hm).trans hdf) hso hσ' hth
     (fun b hb hne => by rw [hl1]; exact List.mem_cons_of_mem _ ((List.mem_erase_of_ne hne).mpr hb))
     (by rw [hl1]; exact List.mem_cons_self) (fun b hb => by
       rw [hl1] at hb

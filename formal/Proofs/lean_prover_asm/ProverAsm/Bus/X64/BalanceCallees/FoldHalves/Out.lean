@@ -44,9 +44,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {v : List E} 
 /-- **The output stored**: the next pair, or the `Vec` returned. -/
 theorem rq_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rq (PRq rt σ0 m0 v r ptr) g st) :
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rq (PRq rt σ0 m0 v r ptr) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 v r m0 st' ∨
-      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g' st' ∧
+      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g' st' (rtRel σ0.own) ∧
         (g' 28).toNat + 1 = (g 28).toNat) st := by
   obtain ⟨i, ⟨hdf, h20, h22, h30, h31, h34, hi, h27, h28, h40, h41, hblk⟩, h50, h51, h52, c0, c1, c2⟩ := hA.p
   have hstd : Std0 rq = true := by decide +kernel
@@ -181,7 +181,7 @@ theorem rq_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
       rcases (hnb2.2.2 j hj).1 with h | h
       · exact ho h
       · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
-    · have hd := hpost.2.2.1.2.1
+    · have hd := hpost.apart.2.1
       unfold LiveDisjoint at hd
       rw [hlive, List.pairwise_cons] at hd
       have := hd.1 _ hm0

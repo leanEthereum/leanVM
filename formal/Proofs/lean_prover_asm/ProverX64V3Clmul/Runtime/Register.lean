@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 public import NativeRustcX64.KeccakF.Bytes
+public import ProverAsm.Runtime.X64.CallR
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
@@ -23,19 +25,23 @@ object's handle in RDX, and ignores the result. The fallback, for a null slot (a
 contract it uses. Its own contract is that one with `register`'s 56 bytes of frame in the budget: the
 runtime's precondition for `S + 56` bytes of scratch stack (`RegisterPre`), the direction flag clear, the GOT slot
 holding a nonzero address, and, on return, the runtime's postcondition for `S + 56` (`RegisterPost`).
+
+`register_specR` proves it under any step relation with its bytes (`Conf`), for a call whose bytes are within them
+(`RegisterR`), under `__cxa_thread_atexit_impl`'s contract in the same form (`CxaThreadAtexitR`). `register`'s own
+code writes the 56 bytes below RSP, and reads them, the return address and the GOT slot.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Register
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime.Register
-open ProverX64V3Clmul.Calib
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverX64V3Clmul.Runtime.Register
+open ProverX64V3Clmul.Calib ProverAsm.Runtime.X64
 
 @[expose] public section
 
 /-- The state at entry: region 0 the 56 bytes below RSP and the return address, region 1 the GOT
-slot of `__cxa_thread_atexit_impl`, holding its address. -/
+slot of `__cxa_thread_atexit_impl`, read-only, holding its address. -/
 def entryS : SState :=
-  (init [64, 8] [(.rsp, .ptr 0 56)] [(gotLabel "__cxa_thread_atexit_impl", 1)]).withKnownBytes
+  (initRo [1] [64, 8] [(.rsp, .ptr 0 56)] [(gotLabel "__cxa_thread_atexit_impl", 1)]).withKnownBytes
     1 0 8 (.label "__cxa_thread_atexit_impl")
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S` for
@@ -46,13 +52,20 @@ def RegisterPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : Mac
     (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0
 
 /-- The postcondition: `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`) with the frame's 56 bytes in
-the scratch stack: the live blocks unchanged. -/
+the scratch stack: the live blocks unchanged, the hole left alone (`HoleKept`). -/
 def RegisterPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : MachineData) : Prop :=
-  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∧ m'.df = false
+  (∃ σ', RtPost rt (S + 56) σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧ HoleKept m m') ∧ m'.df = false
 
 /-- **`register`'s contract** (`register_spec` proves it), for every state of the runtime. -/
 def RegisterSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ)
+
+/-- **`register`'s contract under `C.tr`**, for a call whose bytes are within `C.Rd` and `C.Wr`: what
+`__cxa_thread_atexit_impl` counts, the stack and the return address; it reads the GOT slot. -/
+def RegisterR [Host] (C : X64.Conf) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ, SpecR C.tr (Kraken.label! entryLabel)
+    (fun m ↦ RegisterPre rt S σ m ∧ CallIn C ["__cxa_thread_atexit_impl"] σ (S + 56) [] m)
+    (RegisterPost rt S σ)
 
 end
 
@@ -136,7 +149,7 @@ theorem RtPost.of_frame [Kraken.Labels] {rt : Runtime} {S j : Nat} {σ σ' : RtS
     by_contra hc
     have := hsv.2 p (by simpa using hc)
     simp_all
-  refine ⟨⟨fun r hr' ↦ (hs.1 r hr').trans (hsv.1 r hr'), fun p hp ↦ hs.2 _ (hsv.2 _ hp)⟩, hinv, hla,
+  refine ⟨⟨fun r hr' ↦ (hs.1 r hr').trans (hsv.1 r hr'), fun p hn hp ↦ hs.2 _ hn (hsv.2 _ hp)⟩, hinv, hla,
     fun p hp ↦ ?_, fun p hp ↦ ?_, hgs⟩
   · have hpn : ¬ InRange (rspOf m - BitVec.ofNat 64 j) j p := fun h ↦ hp (.inr (.inl (by
       unfold InRange at h
@@ -165,11 +178,11 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`register` meets its contract**, using `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`). -/
-theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat}
-    (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
-    Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) := by
-  intro m ⟨hrt, hdf, hgot, hnz⟩
+/-- **`register` meets its contract under any step relation with its bytes** (`Conf`), using
+`__cxa_thread_atexit_impl`'s under it (`CxaThreadAtexitR`). -/
+theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Conf}
+    (hcxa : CxaThreadAtexitR C rt S) : RegisterR C rt S := by
+  intro σ m ⟨⟨hrt, hdf, hgot, hnz⟩, hin⟩
   rw [hp.label entry_at, entry_eq]
   have hst := hrt.1
   have hS := hst.1
@@ -185,7 +198,7 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
   unfold NoWrap at hgnw hfnw
   unfold Apart at hgs
   rw [hrS] at hgs
-  let env := frameEnv m m 56 [(gotAddr "__cxa_thread_atexit_impl", 8)]
+  let env : Env := { frameEnv m m 56 [(gotAddr "__cxa_thread_atexit_impl", 8)] with roRegions := [1] }
   have hwf : env.WF := by
     refine Env.wf_of ⟨⟨hst56.2.2, hfnw⟩, ⟨hgot.mapped hgl, hgnw⟩, trivial⟩ ?_
     refine .cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)
@@ -196,7 +209,7 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     rw [hfb]
     omega
   have hm : Match env entryS m := by
-    have hb := match_ofMachine (m := m)
+    have hb := match_ofMachine_ro (m := m) (ro := [1])
       (regions := [(stackBelow m 56, 56 + 8), (gotAddr "__cxa_thread_atexit_impl", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [64, 8])
       (known := [(.rsp, .ptr 0 56)]) (labels := [(gotLabel "__cxa_thread_atexit_impl", 1)]) (bounds := [])
@@ -204,14 +217,29 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
       ⟨((frame_rsp (m := m) 56 0).trans (BitVec.add_zero _)).symm, trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     apply hb.withKnownBytes (r := 1) (off := 0) (n := 8) (v := .label "__cxa_thread_atexit_impl")
     intro i hi
-    simpa only [Env.ofMachine_mem0, Env.base_ofMachine_eq, List.getElem?_cons_succ,
-      List.getElem?_cons_zero, Option.map_some, Option.getD_some, Nat.zero_add, Sym.eval]
-      using hgot.byte hgl hi
+    change m.dmem.get? (gotAddr "__cxa_thread_atexit_impl" + BitVec.ofNat 64 (0 + i)) =
+      some (byteOf (Kraken.label! "__cxa_thread_atexit_impl").toBitVec i)
+    simpa only [Nat.zero_add] using hgot.byte hgl hi
+  -- The walk's bytes are the call's.
+  have hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
+      C.Rd (b + BitVec.ofNat 64 i) ∧ (r ∉ env.roRegions → C.Wr (b + BitVec.ofNat 64 i)) := by
+    intro r b n hb i hi
+    rcases r with _ | _ | r
+    · obtain ⟨rfl, rfl⟩ : stackBelow m 56 = b ∧ 56 + 8 = n := by simpa [env, frameEnv, Env.ofMachine] using hb
+      refine (hin.1 _ (.inr (.inl ?_))).imp_right fun h _ ↦ h
+      have ht : (stackBelow m 56 + BitVec.ofNat 64 i).toNat = (rspOf m).toNat - 56 + i := by
+        rw [BitVec.toNat_add, hfb, BitVec.toNat_ofNat]; omega
+      unfold scratchRet InRange
+      rw [BitVec.toNat_sub, hrS, ht]
+      omega
+    · obtain ⟨rfl, rfl⟩ : gotAddr "__cxa_thread_atexit_impl" = b ∧ 8 = n := by
+        simpa [env, frameEnv, Env.ofMachine] using hb
+      exact ⟨hin.2 _ hgl i hi, fun h ↦ absurd (List.mem_singleton_self 1) h⟩
+    · simp [env, frameEnv, Env.ofMachine] at hb
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_then (R := fun st ↦ Match env head.out st.data ∧
-      PcOk env head.exit (Host.addrOf (k + b0Offset + b0.length)) st) hk0 head.run hwf
-    (fun _ h ↦ by rw [head_exit] at h; cases h) hm fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
-    fun st ⟨hm1, hpc⟩ hdf1 ↦ ?_
+  refine Eventually.thenR C.lift (exec_soundAcc hk0 head.run hwf.toWFRo
+    (fun _ h ↦ by rw [head_exit] at h; cases h) hm (fun r b n hb i hi ↦ (hRd r b n hb i hi).1)
+    fun r b n hb hr i hi ↦ (hRd r b n hb i hi).2 hr) fun st ⟨hm1, hpc⟩ ↦ ?_
   rw [head_exit] at hpc
   -- The slot is not null: the branch to the fallback is not taken.
   replace hpc : st.pc = Host.addrOf (k + b1Offset) := by
@@ -220,10 +248,11 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
     simp only [hb, Bool.false_eq_true, ↓reduceIte] at hpc
     rw [hpc, Nat.add_assoc, b0_next]
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine df_then hdk (exec_at (R := fun st2 ↦ Match env tail.out st2.data ∧
-      PcOk env tail.exit (Host.addrOf (k + b1Offset + b1.length)) st2) hk1 tail.run hwf
-    (fun _ h ↦ by rw [tail_exit] at h; cases h) hpc hm1 fun st2 h1 h2 ↦ .done _ ⟨h1, h2⟩)
-    fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
+  obtain ⟨d1, pc1⟩ := st
+  subst hpc
+  refine Eventually.thenR C.lift (exec_soundAcc hk1 tail.run hwf.toWFRo
+    (fun _ h ↦ by rw [tail_exit] at h; cases h) hm1 (fun r b n hb i hi ↦ (hRd r b n hb i hi).1)
+    fun r b n hb hr i hi ↦ (hRd r b n hb i hi).2 hr) fun st2 ⟨hm2, hpc2⟩ ↦ ?_
   rw [tail_exit] at hpc2
   obtain ⟨hrsp, hrdi, hrsi⟩ := tail_regs
   -- What the pushes wrote: the 56 bytes below RSP.
@@ -244,11 +273,32 @@ theorem register_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Na
   have hret : retOf st2.data = retOf m := retOf_congr hrsp2 fun j hj ↦ hso _ fun h ↦ by
     unfold InRange at h
     bv_omega
-  refine (Spec.apply (hcxa σ) hpc2 ⟨hpre, hdf2.trans (hdf1.trans hdf)⟩).mono
-    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, _⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive⟩, hdf3⟩
+  -- `__cxa_thread_atexit_impl`'s bytes are the call's: its stack is below `register`'s frame.
+  have hin2 : CallIn C [] σ S [] st2.data := by
+    refine ⟨fun q hq ↦ hin.1 q ?_, fun l hl ↦ by cases hl⟩
+    rcases hq with hq | hq | ⟨r, hr', -⟩
+    · exact .inl ((C.back (σ := σ) (B := fun _ ↦ False) (fun p _ h ↦ hsv.2 p h) (fun _ h ↦ .inl h) q hq).resolve_right id)
+    · refine .inr (.inl ?_)
+      unfold scratchRet InRange at hq ⊢
+      rw [hrsp2] at hq
+      generalize rspOf m = r at *
+      bv_omega
+    · cases hr'
+  obtain ⟨d2, pc2⟩ := st2
+  obtain rfl : pc2 = Kraken.label! "__cxa_thread_atexit_impl" := hpc2
+  refine (hcxa σ d2 ⟨⟨hpre, hm2.df.trans hdf⟩, hin2⟩).monoR
+    fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩
   · rw [h1, hret]
   · rw [h2, hrsp2]
   · exact RtPost.of_frame hpost hsv (by omega) hrsp2 hso
+  · -- The pushes wrote the stack, which is data memory.
+    exact (HoleKept.of_sameOutside hso fun q hq ↦ hst56.isSome_of_scratch le_rfl hq).trans hhk
+
+/-- **`register` meets its contract**, using `__cxa_thread_atexit_impl`'s (`CxaThreadAtexitSpec`). -/
+theorem register_spec (hp : Placed code k) (_hdk : DfKept) {rt : Runtime} {S : Nat}
+    (hcxa : CxaThreadAtexitSpec rt S) (σ : RtState) :
+    Spec (Kraken.label! entryLabel) (RegisterPre rt S σ) (RegisterPost rt S σ) :=
+  fun m hm ↦ register_specR hp (C := X64.Conf.all) hcxa.toR σ m ⟨hm, .all⟩
 
 end
 

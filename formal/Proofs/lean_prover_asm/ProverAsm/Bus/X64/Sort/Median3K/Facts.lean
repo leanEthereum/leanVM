@@ -24,7 +24,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 open ProverAsm.Commit.X64 (wfro_of)
-open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
+open ProverAsm.Runtime.LibcWitness (GotSlots.frame)
 
 set_option Elab.async false
 
@@ -36,11 +36,22 @@ def RunAt (sz : Nat) (v : BitVec 64) (len n : Nat) (p : BitVec 64) : Prop := ∃
 /-- An element of the `len` at `v`. -/
 abbrev Elem (sz : Nat) (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt sz v len 1 p
 
-/-- `median3_rec`'s contract for runs shorter than `N`: the induction `median3_spec` makes. -/
+/-- `median3_rec`'s contract for runs shorter than `N`, a run ending at its return or at `Stp`: the induction
+`median3_spec` makes, with `Stp` a stop entry (`AtStop`, `SpecLt`) or nothing (`median3_spec_nostop`). -/
+def SpecLtS [Host] (Stp : MachineState → Prop) {α : Type} (l : Label) (rt : Runtime) (S : Nat)
+    (At : DataMem → BitVec 64 → α → Prop) (sz N : Nat) : Prop :=
+  ∀ σ xs v m, Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N → Eventually (step1 Host.exe)
+    (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Median3Post rt S σ sz xs.length v m st.data) ∨
+      Stp st) ⟨m, Kraken.label! l⟩
+
+/-- `median3_rec`'s contract for runs shorter than `N`, a run ending at its return or a stop entry. -/
 def SpecLt [Host] {α : Type} (l : Label) (rt : Runtime) (S : Nat) (At : DataMem → BitVec 64 → α → Prop) (sz N : Nat) :
     Prop :=
   ∀ σ xs v, SpecOrStop (Kraken.label! l) (fun m => Median3Pre rt S σ At sz xs v m ∧ (reg m .rcx).toNat < N)
     (Median3Post rt S σ sz xs.length v)
+
+theorem specLt_iff [Host] {α : Type} {l : Label} {rt : Runtime} {S : Nat} {At : DataMem → BitVec 64 → α → Prop}
+    {sz N : Nat} : SpecLt l rt S At sz N ↔ SpecLtS AtStop l rt S At sz N := Iff.rfl
 
 /-- The function's outer memory: the runtime's and the stack below the frame. -/
 def Out (σ : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
@@ -130,7 +141,7 @@ theorem Mine.not_out (hpre : Median3Pre rt S σ At sz xs v m0) {a : BitVec 64} (
 
 /-- The frame's region at a cut: its first, from 64 below the entry's RSP. -/
 theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH c P g st (rtRel σ.own))
     (hc : c.rs[0]? = some (17, 72)) {b : BitVec 64} {n : Nat} {d : MachineData}
     (hb : (c.envAt k g d).regions[0]? = some (b, n)) {lo hi : Nat} (hhi : hi ≤ 72) {a : BitVec 64}
     (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
@@ -151,7 +162,7 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
 /-- **The function's own bytes are as at the entry** at a cut that dirties the frame only. -/
 theorem keeps_at (hpre : Median3Pre rt S σ At sz xs v m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : FrameCut B) : Keeps σ S m0 st.data.dmem :=
+    (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : FrameCut B) : Keeps σ S m0 st.data.dmem :=
   fun a ha => hA.frame a fun h => by
     rcases h with ⟨q, hq, b, n, hb, h1, h2⟩ | h | h | h
     · obtain rfl := hc.2 q hq
@@ -164,7 +175,7 @@ theorem keeps_at (hpre : Median3Pre rt S σ At sz xs v m0) (hS : 64 ≤ S) {B : 
 /-- **The function's own bytes are as at the entry** after a leaf from such a cut that writes the frame only. -/
 theorem keeps_leaf (hpre : Median3Pre rt S σ At sz xs v m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : FrameCut B)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : FrameCut B)
     (hm : Match (B.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy frW = true) :
     Keeps σ S m0 st'.data.dmem := fun a ha =>
   (hm.sameOutside_within hA.wf hw a fun ⟨q, hq, b, n, hb, h1, h2⟩ => by
@@ -180,7 +191,7 @@ theorem src_of (hloc : Local At sz) (hmap : ElemMapped At sz)
 /-- **The runtime's invariant across a leaf** that writes the frame only. -/
 theorem inv_leaf (hpre : Median3Pre rt S σ At sz xs v m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : B.rs[0]? = some (17, 72))
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : B.rs[0]? = some (17, 72))
     (hm : Match (B.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy frW = true)
     (hinv : rt.Inv σ st.data.dmem) : rt.Inv σ st'.data.dmem :=
   rt.inv_frame σ _ _ hinv fun a ho => hm.sameOutside_within hA.wf hw a fun ⟨q, hq, b, n, hb, h1, h2⟩ => by
@@ -289,18 +300,34 @@ theorem callee_scratch (hpre : Median3Pre rt S σ At sz xs v m0) (hS' : S' + 64 
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
 
+omit [Host] in
+/-- A byte `i` past `a` lies in the range from `a`. -/
+theorem inRange_at {a : BitVec 64} {n i : Nat} (h : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+
+omit [Host] in
+/-- The live blocks stay mapped where the runtime's own bytes are off the kept memory (`KeptRel`). -/
+theorem liveApart_rt {σ : RtState} {d d' : DataMem} (h : LiveApart σ d)
+    (hk : KeptRel (rtRel σ.own) d d') : LiveApart σ d' :=
+  ⟨h.1, h.2.1, fun b hb => ⟨fun i hi => hk.getRt (h.1 b hb i hi) ((h.2.2 b hb).1 i hi), (h.2.2 b hb).2⟩⟩
+
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : Median3Pre rt S σ At sz xs v m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
   refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv,
-    LiveApart.kept hpre.1.2.2.1 hk, fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha),
+    liveApart_rt hpre.1.2.2.1 hk, fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha),
     GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi,
       (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩,
     fun l hl i hi hs => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hS' hd hs)⟩
-  · have := hk _ (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
+  · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i)) :=
+      inRange_at (by omega)
+    have := hk.getRt (hpre.1.2.2.2.1 _ hsr) (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i) =
         rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
@@ -329,7 +356,8 @@ theorem callee_regions (hpre : Median3Pre rt S σ At sz xs v m0) (hS' : S' + 64 
 slice as at the entry. -/
 theorem callee_pre (hloc : Local At sz) (hmap : ElemMapped At sz)
     (hpre : Median3Pre rt S σ At sz xs v m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk0 : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) (hdf : d.df = false)
     (hq : 1 ≤ (reg d .rcx).toNat)
     (hruns : ∀ p ∈ [reg d .rdi, reg d .rsi, reg d .rdx], RunAt sz v xs.length (reg d .rcx).toNat p) :
@@ -341,13 +369,13 @@ theorem callee_pre (hloc : Local At sz) (hmap : ElemMapped At sz)
 theorem call_eff (hpre : Median3Pre rt S σ At sz xs v m0) (hS : 64 ≤ S) (hS' : S' + 64 ≤ S)
     {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {st : MachineState} {d1 d2 : MachineData} {p : Nat} {clim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st) (hrs : A.rs = rs0)
+    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own)) (hrs : A.rs = rs0)
     (hk1 : Kept st.data.dmem d1.dmem) (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 64)
     (hpost : RtPost rt S' σ σ (fun _ => False) d1 d2) :
     CallEff (A.envAt k g st.data) (Out σ S m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 := by
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ.own) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine CallEff.of_rtpost hpost (hA.kept.trans hk1) (fun a h => .inl (.inl h))
+  refine CallEff.of_rt hpost (hA.kept.trans hk1) (fun a h => .inl h) (fun a h => .inl (.inl h))
     (fun a h => .inl (callee_scratch hpre hS' hd h).1) (fun a h => h.elim)
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_)
   have hr' : (A.regions g)[r]? = some (b, n) := hr

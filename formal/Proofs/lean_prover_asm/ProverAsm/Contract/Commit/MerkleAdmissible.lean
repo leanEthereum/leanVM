@@ -133,6 +133,20 @@ theorem inv_of_read {d d' : DataMem} (hi : MerkleInv p base units uptr N cut lh 
   merkle_invFrame (W := fun _ q ↦ ¬ MerkleRead p units N tabs q) base units uptr N cut lh tabs
     (fun _ _ h ↦ h) d d' hi hk fun q hq ↦ h q (Classical.byContradiction fun h ↦ hq ⟨⟨0, 0, 0⟩, h⟩)
 
+/-- **The builder's invariant from what a claim reads**, across a change that may unmap bytes of `Free` (the runtime's
+memory and the workers' old lines): none of the builder's own bytes is one. -/
+theorem inv_of_read_free (hL : Layout p base uptr N cut Arena Free) {d d' : DataMem}
+    (hi : MerkleInv p base units uptr N cut lh tabs Arena Free d) (hk : KeptOff Free d d')
+    (h : ∀ q, MerkleRead p units N tabs q → d'.get? q = d.get? q) :
+    MerkleInv p base units uptr N cut lh tabs Arena Free d' := by
+  have hag : ∀ q, MerkleRead p units N tabs q → d.get? q = d'.get? q := fun q hq ↦ (h q hq).symm
+  obtain ⟨hown, hat, hptr, htab, hnw, hap⟩ := hi
+  refine ⟨fun q hq ↦ ?_, hat.congr hag,
+    fun i hi' ↦ hk _ (hL.hdr _ (by unfold mbFlagsPtr mbBytes; omega)).2.2 (hptr i hi'),
+    fun t ht ↦ bytesAt_congr (htab t ht) fun i hi' ↦ (hag _ (.inr (.inr ⟨t, ht, inRange_add hi'⟩))).symm, hnw, hap⟩
+  obtain ⟨h1, h2, h3, h4⟩ := hown q hq
+  exact ⟨h1, h2, h3, hk q h2 h4⟩
+
 /-! ## A step of the window's claims -/
 
 /-- A claim's step changes its state only at its task. -/
@@ -149,7 +163,7 @@ theorem cstep_snd_ne (c : Claim) {t t' : Nat} (h : t' ≠ t) (s : DataMem × MLo
 or represents the model's step, no other claim holding the task, each task held by one claim at most. -/
 theorem step_cases (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 : Nat} {c : Claim} {t : Nat}
-    (ht : t ∈ Ctx.claimBlocks first0 c) {d d0 : DataMem} {ls : Claim → MLoc} {x : Conf}
+    (ht : t ∈ Ctx.claimBlocks first0 c) {d d0 : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first0 (d, ls) x) (h1 : HoldOne ls) :
     liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) (d, ls) = (d, ls) ∨
       (Rep cx p base uptr N cut d0 Arena Free first0
@@ -260,7 +274,7 @@ theorem quiet_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat �
 /-! ## The run invariant -/
 
 /-- A byte of the flags' block of memory a run represents is one of `Arena`. -/
-theorem arena_of_flagsBlk {first : Nat} {d0 d : DataMem} {ls : Claim → MLoc} {x : Conf}
+theorem arena_of_flagsBlk {first : Nat} {d0 d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) {q : BitVec 64} (hB : FlagsBlk p d q) :
     Arena q := by
   rw [eq_add_of_inRange hB.2]
@@ -284,7 +298,7 @@ theorem mq_of_window (hL : Layout p base uptr N cut Arena Free) {eff : Nat → L
 model's step of its task; the other tasks keep their places, each task held by one claim at most. -/
 theorem step_rep (hL : Layout p base uptr N cut Arena Free)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i)) {first0 : Nat} {c : Claim} {t : Nat}
-    (ht : t ∈ Ctx.claimBlocks first0 c) {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    (ht : t ∈ Ctx.claimBlocks first0 c) {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first0 s x) (h1 : HoldOne s.2) :
     ∃ x', Rep cx p base uptr N cut d0 Arena Free first0
         (liftStep c (cstep cx p base uptr N cut Arena (fun _ ↦ a) c t) s) x' ∧
@@ -299,7 +313,7 @@ theorem step_rep (hL : Layout p base uptr N cut Arena Free)
 nodes and counters and the flags' block, which is the one before (in `Arena`) or the `G0` bytes at `a`
 (in `Arena`); the invariant reads none of them. -/
 theorem inv_step (hL : Layout p base uptr N cut Arena Free) (hfa : ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
-    {first : Nat} {c : Claim} {t : Nat} {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : Conf}
+    {first : Nat} {c : Claim} {t : Nat} {s : DataMem × (Claim → MLoc)} {d0 : DataMem} {x : MerkleConf}
     (hi : MerkleInv p base units uptr N cut lh tabs Arena Free s.1)
     (hR : Rep cx p base uptr N cut d0 Arena Free first s x) :
     MerkleInv p base units uptr N cut lh tabs Arena Free
@@ -426,8 +440,8 @@ theorem merkleHeap_reads {J : BitVec 64 → Prop} (hJ : ∀ q, HdrW p q → J q)
 
 /-! ## The sink's calls are admissible -/
 
-/-- **Decision 8's frame of the invariant**: `InvFrameB` of lane A's `a-drainB` (a176ca3f5a, which
-`DrainSpecLinearizable` and `SinkAdmissible`'s linearizable branch take there with `ConfinedB`), for the
+/-- **Decision 8's frame of the invariant**: an invariant's frame up to the claims' blocks (as
+`SinkAdmissible`'s linearizable branch takes it, with `ConfinedB`), for the
 footprints and blocks of `merkle_sinkAdmissible`: the invariant survives a change of memory confined to the
 header words, the nodes and counters and the bytes of `Arena` in the flags' block of the memory after it.
 Stated out in full: the statement this branch builds on has no `InvFrameB`. -/
@@ -519,7 +533,7 @@ theorem merkle_sinkAdmissible [Kraken.Labels] (σ : RtState) (T : Nat) (sc : Scr
     merkle_invSame base units uptr N cut lh tabs,
     merkle_readySame base units uptr N cut lh tabs _ (Pre := MerklePre cx p base uptr N cut Arena Free wt blk)
       (fun _ _ _ _ h hp ↦ merklePre_same hL hF h hp) aT cx.sh.b,
-    ⟨fun d d' hi hk hs ↦ inv_of_read hi hk fun q hq ↦ hs q (hi.1 q (merkleRead_own hq)).2.1,
+    ⟨fun d d' hi hk hs ↦ inv_of_read_free hL hi hk fun q hq ↦ hs q (hi.1 q (merkleRead_own hq)).2.1,
       fun c d d' hr _ hs ↦ ?_, fun c d d' hs q hq ↦ ?_⟩,
     hJrt, fun _ q hq ↦ hJ q hq,
     .inr ⟨MLoc, Ctx.mStepsL (cstep cx p base uptr N cut Arena (fun _ ↦ a)) first0, l0, L, O, hlin,

@@ -75,7 +75,7 @@ theorem anc_elem (hloc : Local At sz) (hmap : ElemMapped At sz) (hpre : Pre At s
 the entry's RSP with `S' + F ≤ S` bytes of stack. -/
 theorem rec_pre (hloc : Local At sz) (hmap : ElemMapped At sz) (hpre : Pre At sz Le rt S L σ xs m0)
     (hS' : S' + F ≤ S) (hF : F % 16 = 0) {d : MachineData} (hrt : RtNow sz rt S σ xs m0 σc d)
-    (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {g : Nat → BitVec 64}
+    (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 F) {g : Nat → BitVec 64}
     {pre Lft rest : List α} (hloop : Loop At sz Le xs m0 g d pre (Lft ++ rest))
     (hrdi : reg d .rdi = g 20) (hrsi : (reg d .rsi).toNat = Lft.length) (hrdx : reg d .rdx = g 23) {L' : Nat}
     (hrcx : (reg d .rcx).toNat % 2 ^ 32 ≤ L') (hdf : d.df = false) :
@@ -156,7 +156,7 @@ theorem rec_pre (hloc : Local At sz) (hmap : ElemMapped At sz) (hpre : Pre At sz
 they were. -/
 theorem rec_mem (hloc : Local At sz) (hpre : Pre At sz Le rt S L σ xs m0) {c : Nat} {d1 d2 : MachineData}
     (hrt : RtNow sz rt S σ xs m0 σc d1) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 c) (hS' : S' + c ≤ S)
-    (hk : Kept m0.dmem d1.dmem) {σc' : RtState} {pre Lft rest ys : List α}
+    (hk : KeptRel (rtRel σ.own) m0.dmem d1.dmem) {σc' : RtState} {pre Lft rest ys : List α}
     (hlen : (pre ++ Lft ++ rest).length = xs.length) (hv : ElemsAt At sz d1.dmem (reg m0 .rdi) (pre ++ Lft ++ rest))
     (hpost : RtPost rt S' σc σc' (InRange (off (reg m0 .rdi) (sz * pre.length)) (sz * Lft.length)) d1 d2)
     (hys : ElemsAt At sz d2.dmem (off (reg m0 .rdi) (sz * pre.length)) ys) (hyl : ys.length = Lft.length) :

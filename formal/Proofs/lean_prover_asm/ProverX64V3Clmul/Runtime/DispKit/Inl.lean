@@ -74,7 +74,7 @@ def savedOk (l : List (Reg64 × DVal)) : Bool := l.all fun r ↦ calleeSaved r.1
 
 /-- The registers `l` are named by the head's walk (`rs`). -/
 def rsOk (K : DispSite) (l : List (Reg64 × DVal)) (rs : List (Reg64 × Sym)) : Bool :=
-  l.all fun r ↦ match r.2.sym K with
+  l.all fun r ↦ match r.2.headSym K with
     | some s => rs.any fun q ↦ decide (q = (r.1, s))
     | none => false
 
@@ -133,13 +133,13 @@ theorem rs_val {l : List (Reg64 × DVal)} {rs : List (Reg64 × Sym)} (hcr : rsOk
     (hv : ∀ r ∈ rs, v r.1 = r.2.eval (K.headEnv c d0)) :
     ∀ r ∈ l, v r.1 = r.2.eval c d0 := fun r hr ↦ by
   have hc := List.all_eq_true.mp hcr r hr
-  cases hsym : r.2.sym K with
+  cases hsym : r.2.headSym K with
   | none => simp only [hsym] at hc; cases hc
   | some s =>
     simp only [hsym, List.any_eq_true, decide_eq_true_eq] at hc
     obtain ⟨q, hq, rfl⟩ := hc
     rw [hv _ hq]
-    exact DVal.sym_eval hit hsym
+    exact DVal.headSym_eval hit hsym
 
 omit [Host] in
 theorem and64_self' (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
@@ -258,7 +258,7 @@ theorem clear_step (hp : Placed code k)
     (hitR : itROk K tr itR = true) {a : Nat} {jt : List (Nat × Nat)} {cuts : List Nat}
     {lv : List Leaf} (hw : run code jt cuts a (clrS K itR) = some lv) (hok : clrOk K tr lv = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + a)) (hrsp : rspOf st.data = c.base + 16#64)
-    (hkd : Kept sh.data.dmem st.data.dmem)
+    (hkd : ∀ {q}, K.Stk c q ∨ c.X.Fixed sh.data.dmem q → (st.data.dmem.get? q).isSome)
     (hitW : itH K = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 K.itO) 8 c.X.it.toNat)
     (hregs : ∀ r ∈ tr, reg st.data r.1 = r.2.eval c sh.data)
     (hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 →
@@ -274,8 +274,7 @@ theorem clear_step (hp : Placed code k)
   have hI := hh.inv
   have hf := hI.fr
   have := hf.top; have := hf.f16
-  have hkd0 : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦
-    hkd _ (hI.stkMapped q hq)
+  have hkd0 : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦ hkd (.inl hq)
   have hS0 : ∀ q, InRange c.base K.fsz q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
     hI.stackX q ((hI.fr.frame_stk hq))
   let env : Env := { Env.ofMachine st.data [(c.base, K.fsz), (c.X.it, 1)] with roRegions := [] }
@@ -286,7 +285,7 @@ theorem clear_step (hp : Placed code k)
       exact hS0 _ hin (shared_it rfl)
   have hwf : env.WFRo :=
     (Env.wf_of (env := env) ⟨⟨fun i hi ↦ hkd0 _ (hf.frame_stack hi), hf.frame_nw⟩,
-      ⟨fun i hi ↦ hkd _ (hI.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
+      ⟨fun i hi ↦ hkd (.inr (.inr (.inl (inRange_lt hi)))), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
       trivial⟩ (List.pairwise_pair.mpr h01)).toWFRo
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb1 : env.regions[1]? = some (c.X.it, 1) := rfl

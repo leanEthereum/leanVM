@@ -51,7 +51,7 @@ def PFrv [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (st : Builder) (np : Bit
     (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 24).toNat = lenOf st ∧ g 26 = np ∧ (g 27).toNat = st.cut ∧
     (g 28).toNat = st.numLeaves ∧ st.finish.isSome ∧ (∃ f nf, fp = some (f, nf)) ∧
-    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ ((g 23 = 0 ∧ σ1.live = σ0.live) ∨
+    ∃ σ1, RtIn rt σ0 m0 (Xf st np) σ1 d ∧ SameThreads σ0 σ1 ∧ ((g 23 = 0 ∧ σ1.live = σ0.live) ∨
       (g 23 ≠ 0 ∧ σ1.live = (g 23, 32 * lenOf st) :: σ0.live.erase (np, 32 * lenOf st) ∧
         BytesAt d.dmem (g 23) (bytesOf m0.dmem np (32 * lenOf st)) ∧ NoWrap (g 23) (32 * lenOf st) ∧
         (g 23).toNat % 16 = 0 ∧
@@ -178,10 +178,10 @@ theorem panic_stop {st : MachineState} {i : Nat} {env : Env}
 /-- **From the entry to `h`**, or a panic. -/
 theorem fentry_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g, AtF k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s)
+      ∃ g, AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := fpre_rt h
-  have hA := fentry_at (k := k) h hS
+  have hA := (fentry_at (k := k) h hS).toRel (rel := RelF σ0 (Xf st np))
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h
   have hreg : ∀ (r : Nat) (b : BitVec 64) (sz : Nat),
       (entry.envAt k (fg0 m0) m0).regions[r]? = some (b, sz) → RegOk σ0 S m0 (Xf st np) 64 b sz :=

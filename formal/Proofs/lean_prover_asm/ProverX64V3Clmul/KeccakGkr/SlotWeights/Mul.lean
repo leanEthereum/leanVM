@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
+import all ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
 public import ProverX64V3Clmul.Field.Powers.Mul
 public meta import ProverX64V3Clmul.KeccakGkr.SlotWeights.Exec
 

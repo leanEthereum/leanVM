@@ -77,14 +77,14 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
 scalar loop, each further. -/
 theorem t4_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st' ∧
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t4 (PT4 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat < (g' 29).toNat) ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' ∧
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat < (g' 29).toNat) ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st') ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h27, σ1, hbuf, j, hj4, hjlt, h29, h30, h28, hlanes, hF⟩ := hA.p
   have hn8 := len8 hpre
   have h3 : (g 3).toNat = sizes.length := by
@@ -240,13 +240,13 @@ theorem order_one {sizes : List Nat} (h : sizes.length = 1) : offsetsOrder sizes
 size `calloc(8 n, 1)`. -/
 theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' ∧
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) t1 (PT1 rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 29).toNat < (g' 29).toNat) ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st') ∨
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st') ∨
-      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, σ1, hbuf, j, hjlt, h29, h28, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -361,7 +361,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       have := congrArg BitVec.toNat this; rw [h3] at this; simp at this; omega
     subst hj0
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (t1.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -392,7 +392,7 @@ theorem t1_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       (by decide +kernel) ?_) fun st2 h => .inr (.inr (.inr ⟨_, h⟩))
     intro st2 ⟨hpost, hdf2⟩
     obtain ⟨σ2, hal, hz⟩ := hpost
-    refine ⟨CallEff.of_rtpost hal.1 hk0 (fun a h => (hbuf'.1.2.2 a h).imp Or.inl id)
+    refine ⟨CallEff.of_rt hal.1 hk0 hbuf'.1.2.2 (fun a h => .inl (.inl h))
         (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => h.elim)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
         (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)

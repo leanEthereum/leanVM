@@ -79,7 +79,7 @@ theorem RunAt.rd_notOwn (he : Entry c) (h : RunAt c lines bl sp σc d) {p : BitV
 theorem RunAt.rd_notShared (he : Entry c) (h : RunAt c lines bl sp σc d) {p : BitVec 64}
     (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) : ¬c.X.Shared lines d.dmem p := fun hs ↦ by
   rcases Disp.shared_iff.mp hs with hf | ⟨i, hi, hin⟩
-  · exact (he.rdX p hp).1 (Disp.shared_iff.mpr (.inl ((Disp.fixed_congr h.arr p).mp hf)))
+  · exact (he.rdX p hp).1 (Disp.shared_iff.mpr (.inl (Disp.fixed_since h.started hf)))
   · rcases h.linesFrom i hi p hin with h' | h' | h'
     · exact (he.rd p hp).1 h'
     · exact not_unm_of_isSome hm h'
@@ -126,7 +126,7 @@ theorem frameArea (he : Entry c) (h : RunAt c lines bl sp σc d)
 /-- **A byte the dispatch may write** is outer memory or was unmapped at the entry. -/
 theorem w_out (h : RunAt c lines bl sp σc d) {p : BitVec 64}
     (hp : c.X.W lines d.dmem p) : Out c p ∨ Unm c.m0 p := by
-  rcases (Disp.W_congr h.arr p).mp hp with hq | hq | ⟨i, hi, hin⟩
+  rcases Disp.W_since h.started hp with hq | hq | ⟨i, hi, hin⟩
   · exact .inl (.inr (.inr (.inl hq)))
   · exact .inl (.inr (.inr (.inr (.inl hq))))
   · rcases h.linesFrom i hi p hin with h' | h' | h'
@@ -195,8 +195,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     {lines' : Nat → BitVec 64 × Nat} (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
-    (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
-      d'.dmem.get? q = d.dmem.get? q)
+    (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
     {nb : Region} (hnb0 : 0 < nb.2) (hnbl : nb ∈ σ2.live)
     (hnbB : ∀ p, InRange nb.1 nb.2 p → σc.own p ∨ (d.dmem.get? p).isNone ∨
       ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p)
@@ -211,7 +210,7 @@ theorem PV.dispatch (he : Entry c) {bl : List Region} {vs : List (Nat × List Le
     · exact .inl (he.scratch_call hr1 hp)
     · exact .inl (hW p hp)
     · exact .inr hp
-  have hR := hr.dispatch he hf hW' hkeep hdisp hnew harr h.pos (nb := [nb]) fun b hb ↦ by
+  have hR := hr.dispatch he hf hW' hkeep hdisp hnew hsi h.pos (nb := [nb]) fun b hb ↦ by
     rw [List.mem_singleton] at hb
     subst hb
     exact ⟨hnbl, fun p hp ↦ ⟨hnbB p hp, fun i hi hl ↦ hnbL i hi p hl hp⟩⟩
@@ -260,9 +259,9 @@ variable [Host] {k : Nat} {c : Call}
 at `c244`, or a stop. -/
 theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW1576⟩ := w227_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -275,7 +274,6 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   refine At2.walk hp hA w227 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := c227.envAt k g st.data
   have hb0 := region0 hA (A := c227) rfl
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r0]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -310,12 +308,12 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hpre : Mle.EqTab.EqTabPre c.rt c.S c.Sc σc c.X lines D c.output.instance st1.data := by
     have hrt := hrun1.rtPre he hr1
     refine ⟨hrt, hV1.pk.df, ?_, ?_, he.hSc, by rw [hil]; exact h59, hrdx, ?_, ?_, ?_, ?_,
-      constAt_run he hrun1 he.one, rdArea he hrun1 hr1 he.one.2.1
-        (constAt_rd he.one), constAt_run he hrun1 he.s32.1, he.s32.2,
-      rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1),
+      constAt_run he hrun1 he.one, (rdArea he hrun1 hr1 he.one.2.1
+        (constAt_rd he.one)).ro, constAt_run he hrun1 he.s32.1, he.s32.2,
+      (rdArea he hrun1 hr1 he.s32.1.2.1 (constAt_rd he.s32.1)).ro,
       constAt_run he hrun1 he.s16.1, he.s16.2,
-      rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1), hrun1.disp,
-      fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 hq)), fun q hq ↦ hq⟩
+      (rdArea he hrun1 hr1 he.s16.1.2.1 (constAt_rd he.s16.1)).ro, hrun1.disp,
+      fun q hq ↦ hrun1.stackX q (.inl (scratchRet_call he hr1 hq)), fun hT ↦ hrun1.there he hT, fun q hq ↦ hq⟩
     · have := he.rsp16
       rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
         BitVec.toNat_ofNat]
@@ -388,7 +386,7 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
         rw [toNat_add_ofNat _ _ (by omega)]; omega
     · exact .inr (.inr (w_out hrun1 hp))
     · exact .inr (.inr (w_out hrun1 (.inr (.inr hp))))
-  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1 List.mem_cons_self
+  refine ⟨callEff_rt he hA rfl hrun1 hr1 List.mem_cons_self
       (Wx := fun p ↦ InRange (c.base + BitVec.ofNat 64 512) 24 p ∨ D p ∨
         ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) hWx
       (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hf2.1
@@ -400,7 +398,9 @@ theorem c227_step (hp : Placed WitnessProve.code k) (he : Entry c)
         · exact .inr (.inr (.inl (.inr (.inl hp))))
         · exact .inr (.inr (.inl (.inr (.inr hp))))
         · exact .inr (.inr (.inr hp)))
-      hsv.1 _ _,
+      hsv.1 _ _ (fun q ⟨i, hi, h⟩ ↦ ⟨hrun1.linesFrom i hi q h, fun hin ↦
+        (born_out (hrun1.linesFrom i hi q h)).elim (regByte he hA ⟨rfl, rfl⟩ hin).1
+          (not_unm_of_isSome (regByte he hA ⟨rfl, rfl⟩ hin).2)⟩),
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] eqRes env st2.data) e244_cov
       (H' := NoH g') (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h), ?_⟩

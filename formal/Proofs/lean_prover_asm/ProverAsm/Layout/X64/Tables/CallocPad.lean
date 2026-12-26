@@ -86,11 +86,12 @@ structure PadCode [Host] (k k3 n : Nat) (lbl : Label) (b0 b1 b2 b3 : List Direct
     ∃ S3, exec b3 S1 = some (S3, .call handleError)
 
 /-- The precondition, with `S` bytes of stack: the runtime's, the direction flag clear, `out` data memory off the
-stack, and `calloc`'s GOT slot. -/
+stack and none of the runtime's, and `calloc`'s GOT slot. -/
 def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let out := reg m .rdi
   RtPre rt S σ m ∧ m.df = false ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
-    Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ GotAt m S [(out, 24)] ["calloc"]
+    Apart out 24 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ GotAt m S [(out, 24)] ["calloc"] ∧
+    ∀ i < 24, ¬ σ.own (out + BitVec.ofNat 64 i)
 
 /-- **A padding's return** from the entry `m` to `m'`, its frame the `j` bytes below the entry's RSP (`fr`):
 `calloc(8 n, 1)` was called in a state `m1` with RSP at `fr`, memory changed only in the frame, and returned in `m2`
@@ -218,7 +219,7 @@ function returns with `PadPost` or reaches `handle_error`. -/
 theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat} (hcal : CallocSpec rt Sc)
     (hS : Sc + 16 ≤ S) (hn : 0 < n) (σ : RtState) :
     SpecOrStop (Host.addrOf k) (PadPre rt S σ) (PadPost rt Sc 16 σ n (List.replicate (8 * n) 0)) := by
-  intro m ⟨hrt, hdf, hom, honw, hoap, hgot⟩
+  intro m ⟨hrt, hdf, hom, honw, hoap, hgot, hono⟩
   obtain ⟨S0, hx0, hmem0, hrsp1, hrdi1, hrsi1, hrbx1, hkr1⟩ := hc.head
   obtain ⟨S1, hx1, ⟨S2, hx2, hmem2, hrsp4, hrax4, hrbx4, hkr4⟩, S3, hx3⟩ := hc.tst
   have hst := hrt.1
@@ -303,10 +304,19 @@ theorem pad_run (hc : PadCode k k3 n lbl b0 b1 b2 b3) {rt : Runtime} {S Sc : Nat
   -- The environment at `calloc`'s return.
   let ret3 := (Host.addrOf (k3 + b3.length)).toBitVec
   let env2 := Env.ofMachine st'.data [(stackBelow m 16, 16 + 8), (reg m .rdi, 24)] (fun _ ↦ 0) ret3
-  have hkm2 : Kept m.dmem st'.data.dmem := fun q hq ↦ hsv.2 _ (hk1m _ hq)
+  have hkm2 : ∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome :=
+    fun q ho hq ↦ hsv.2 _ (fun h ↦ h.elim ho False.elim) (hk1m _ hq)
   have hwf2 : env2.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
-      unfold NoWrap; rw [hr16]; omega⟩, ⟨fun i hi ↦ hkm2 _ (hom i hi), show NoWrap (reg m .rdi) 24 by
+    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hrt.2.2.2.1 _ (by
+      rw [show (stackBelow m 16, 16 + 8).1 + BitVec.ofNat 64 i = rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 16 + i) by
+        apply BitVec.eq_of_toNat_eq
+        rw [show (stackBelow m 16, 16 + 8).1 = rspOf m - 16#64 from rfl, BitVec.toNat_add, BitVec.toNat_add, hr16, hrS,
+          BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+        omega]
+      show (_ + BitVec.ofNat 64 (S - 16 + i) - _).toNat < S + 8
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      omega)) (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
+      unfold NoWrap; rw [hr16]; omega⟩, ⟨fun i hi ↦ hkm2 _ (hono i hi) (hom i hi), show NoWrap (reg m .rdi) 24 by
       unfold NoWrap; omega⟩, trivial⟩ (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
     rw [List.mem_singleton] at he; subst he
     show Apart (rspOf m - 16#64) 24 (reg m .rdi) 24
@@ -409,16 +419,17 @@ theorem frame_then_writes (hf : Frame rt σ σ' W G m m2) (hk : Kept m2.dmem m'.
     (hown : ∀ p, R p → ¬ σ'.own p) (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ R (gotAddr l + BitVec.ofNat 64 i)) :
     Frame rt σ σ' (fun p ↦ W p ∨ R p) G m m' := by
   obtain ⟨hk0, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨fun p hp ↦ hk p (hk0 p hp), rt.inv_frame σ' _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
+  refine ⟨fun p ho hp ↦ hk p (hk0 p ho hp), rt.inv_frame σ' _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp,
     LiveApart.of_kept hla hk, fun p hp ↦ (hw p fun h ↦ hp (.inr (.inl (.inr h)))).trans
-      (hs p fun h ↦ hp (h.imp id fun h ↦ h.imp .inl id)), ho, GotSlots.of_sameOutside hgs hw hgot⟩
+      (hs p fun h ↦ hp (h.imp id fun h ↦ h.imp .inl id)), ho, GotSlots.of_sameOutside hgs.1 hw hgot, hgs.2⟩
 
 /-- **At the function's return**, its `RtPost`: the callee-saved registers kept, every write on the scratch stack,
 the runtime's, unmapped or in the gift `G`. -/
 theorem rtPost_of_frame (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
     (hf : Frame rt σ σ' W G m m')
+    (hG : ∀ p, G p → (m'.dmem.get? p).isSome)
     (hW : ∀ p, W p → scratch m S p ∨ σ.own p ∨ (m.dmem.get? p).isNone ∨ G p) : RtPost rt S σ σ' G m m' :=
-  ⟨⟨hs, hf.1⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hf.2.2.2.1 p fun h ↦ hp (by
+  ⟨⟨hs, fun p hp h ↦ Classical.byCases (hG p) fun hg ↦ hf.1 p (fun h' ↦ hp (h'.imp_right fun h ↦ hg h)) h⟩, hf.2.1, hf.2.2.1, fun p hp ↦ hf.2.2.2.1 p fun h ↦ hp (by
       rcases h with h | h | h | h
       · exact .inl h
       · rcases hW p h with h | h | h | h
@@ -531,9 +542,10 @@ theorem paddingPost_of [Kraken.Labels] {rt : Runtime} {S Sc j : Nat} {σ : RtSta
       rcases hq with hq | hq | hq
       · exact hga l hl i hi hq
       · exact hrt.2.2.2.2.2 l hl i hi (Commit.X64.Finish.scratch_ret (hframe _ hq))
-      · exact hrtp.2.2.2.2.2.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hq
+      · exact hrtp.2.2.2.2.2.1.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hq
   refine ⟨σ', reg m2 .rax, rtPost_of_frame (fun r hr ↦ hsv r (mem_savedRegs hr))
-      (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
+      (f3.mono (fun _ h ↦ h) fun _ h ↦ h.elim False.elim False.elim)
+      (fun q hq ↦ f3.kept_at (hout q hq).1 (hout q hq).2 fun h ↦ h.elim False.elim False.elim) fun q hq ↦ ?_,
     fun b hb ↦ hlive ▸ List.mem_cons_of_mem _ hb, hdf'.trans hdf2,
     ⟨n, hu0, hu8, hu16, Nat.le_refl _, by omega, hp0, halign 3 (by omega) (by omega)⟩, hu0,
     fresh_of_handed hrt hk1 hand hlive (by omega) hk3, by rw [Array.length_toList]; exact hand.2.1,
@@ -558,9 +570,9 @@ theorem padding_spec [Host] {k k3 n : Nat} {lbl : Label} {b0 b1 b2 b3 : List Dir
     SpecOrStop (Host.addrOf k) (PaddingPre rt S σ kind) (PaddingPost rt S σ kind) := by
   intro m hpre
   have hrt := hpre.1
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self
+  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hpre.2.2.2.2.1.1 _ List.mem_cons_self
   obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hpre.2.2.2.2.1 (by decide)
-  refine (pad_run hc hcal hS hn σ m ⟨hrt, hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot⟩).mono fun st h ↦
+  refine (pad_run hc hcal hS hn σ m ⟨hrt, hpre.2.2.1, hpre.2.2.2.1, hnw, hap, hgot, hown⟩).mono fun st h ↦
     h.imp (fun h ↦ ⟨h.1, h.2.1, paddingPost_of hpre hS (by rw [hpad, Array.size_replicate]; exact hn)
       (by rw [hpad, Array.size_replicate]; exact hc.bound)
       (by rw [hpad, Array.size_replicate, Array.toList_replicate, flatMap_zero]; exact h.2.2)⟩) id

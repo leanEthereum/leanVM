@@ -22,8 +22,10 @@ R8, the output's plus `64` in R10, a row's bytes `24 L` in R11 and the row `0` i
 namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
-open ProverX64V3Clmul.Pool.GPowers (ult_ofNat keepsAll reg_of_keepsAll noneS run_none mapped24)
+open ProverX64V3Clmul.Pool.GPowers (ult_ofNat keepsAll reg_of_keepsAll noneS mapped24)
 open ProverAsm.Runtime (WordAt)
+
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)
 
 @[expose] public section
 
@@ -80,7 +82,7 @@ theorem eq_zero_apply {x : Nat} (hx : x < 2 ^ 64) :
   · intro h
     rw [h]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- What the count's `div` leaves, from either form. -/
 def CountOut (k : Nat) (len L left : Nat) (m : MachineData) (st' : MachineState) : Prop :=
@@ -114,14 +116,14 @@ theorem count64_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
     (hr8 : reg m .r8 = BitVec.ofNat 64 len) (hr11 : reg m .r11 = BitVec.ofNat 64 L)
     (hr14 : reg m .r14 = BitVec.ofNat 64 left) (hlen : len < 2 ^ 64) (hL : L < 2 ^ 64)
     (hL0 : 0 < L) (hleft : left < 2 ^ 64) :
-    Eventually (step1 Host.exe) (CountOut k len L left m) ⟨m, Host.addrOf (k + b14Offset)⟩ := by
+    Eventually (step1Acc Rd Wr Host.exe) (CountOut k len L left m) ⟨m, Host.addrOf (k + b14Offset)⟩ := by
   have hwf : (countEnv m len L).WF := Env.wf_nil m _
   have hm : Match (countEnv m len L) noneS m := match_ofMachine trivial trivial trivial trivial trivial
   have hL0' : BitVec.ofNat 64 L ≠ 0#64 := fun h ↦ by
     have := congrArg BitVec.toNat h
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL] at this
     omega
-  refine exec_at (hS.b14.slice' 0 2 (by decide)) r14a.run hwf
+  refine exec_atIn (hS.b14.slice' 0 2 (by decide)) r14a.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [r14a_regs.1] at h; cases h) (by rw [Nat.add_zero]) hm fun s1 hm1 hp1 ↦ ?_
   rw [r14a_regs.1] at hp1
   simp only [PcOk, show (slice b14 0 2).length = 2 by decide, Nat.add_zero] at hp1
@@ -135,13 +137,13 @@ theorem count64_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
   simp only [Sym.eval, Env.ofMachine_regs] at hrax'
   rw [show m.regs.get64 .r8 = BitVec.ofNat 64 len from hr8] at hrax'
   obtain ⟨hq, hrm⟩ := div64_apply len L hlen hL
-  refine Eventually.bind (step_div (Or.inr rfl) (r := .r11) (i := 0) (j := 1)
+  refine Eventually.bindR (step_divAcc (Or.inr rfl) (r := .r11) (i := 0) (j := 1)
     (by have h := hS.b14.slice' 2 1 (by decide)
         rwa [show slice b14 2 1 = [divDir .W64 .r11] by decide +kernel] at h)
     hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by rw [hr11']; exact hL0')
     (by rw [hrax', hr11', hq]; rfl) (by rw [hrax', hr11', hrm]; rfl)) fun s hs ↦ ?_
   obtain ⟨hps, hms⟩ := hs
-  refine exec_at (hS.b14.slice' 3 4 (by decide)) r14b.run hwf
+  refine exec_atIn (hS.b14.slice' 3 4 (by decide)) r14b.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [r14b_out.1] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
   obtain ⟨hx, hrax2, hkeep2, hmem2⟩ := r14b_out
   rw [hx] at hp'
@@ -155,7 +157,7 @@ theorem count64_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
   · have hp0 := pc_cond_false hp' (by simp only [SBool.eval] at hz ⊢; rw [hz]; simp [h0])
     rw [show (slice b14 3 4).length = 4 by decide, Nat.add_assoc, Nat.add_assoc,
       show 3 + 4 = b14.length by decide, b14_next] at hp0
-    refine run_none hS.b15 r15.run (fun _ h ↦ by rw [r15_out.1] at h; cases h)
+    refine run_noneAcc hS.b15 r15.run (fun _ h ↦ by rw [r15_out.1] at h; cases h)
       (by rw [r15_out.2]; rfl) hp0 fun st' hr hd hp ↦ .done _ ⟨?_, hd.trans hdm, ?_, ?_⟩
     · rw [r15_out.1] at hp
       rw [ite_eq_left h0]
@@ -171,10 +173,10 @@ theorem count32_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
     (hr8 : reg m .r8 = BitVec.ofNat 64 len) (hr11 : reg m .r11 = BitVec.ofNat 64 L)
     (hr14 : reg m .r14 = BitVec.ofNat 64 left) (hlen : len < 2 ^ 32) (hL : L < 2 ^ 32)
     (hL0 : 0 < L) (hleft : left < 2 ^ 64) :
-    Eventually (step1 Host.exe) (CountOut k len L left m) ⟨m, Host.addrOf (k + b17Offset)⟩ := by
+    Eventually (step1Acc Rd Wr Host.exe) (CountOut k len L left m) ⟨m, Host.addrOf (k + b17Offset)⟩ := by
   have hwf : (countEnv m len L).WF := Env.wf_nil m _
   have hm : Match (countEnv m len L) noneS m := match_ofMachine trivial trivial trivial trivial trivial
-  refine exec_at (hS.b17.slice' 0 3 (by decide)) r17a.run hwf
+  refine exec_atIn (hS.b17.slice' 0 3 (by decide)) r17a.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [r17a_regs.1] at h; cases h) (by rw [Nat.add_zero]) hm fun s1 hm1 hp1 ↦ ?_
   rw [r17a_regs.1] at hp1
   simp only [PcOk, show (slice b17 0 3).length = 3 by decide, Nat.add_zero] at hp1
@@ -188,7 +190,7 @@ theorem count32_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
   simp only [Sym.eval, Env.ofMachine_regs] at hrax'
   rw [show m.regs.get64 .r8 = BitVec.ofNat 64 len from hr8] at hrax'
   obtain ⟨hq, hrm⟩ := div32_apply len L hlen hL
-  refine Eventually.bind (step_div (Or.inl rfl) (r := .r11) (i := 0) (j := 1)
+  refine Eventually.bindR (step_divAcc (Or.inl rfl) (r := .r11) (i := 0) (j := 1)
     (by have h := hS.b17.slice' 3 1 (by decide)
         rwa [show slice b17 3 1 = [divDir .W32 .r11] by decide +kernel] at h)
     hm1 (by rw [hm1.regs .rdx _ hrdx]; rfl) (by
@@ -200,7 +202,7 @@ theorem count32_spec (hS : ScalarAt k) {m : MachineData} {len L left : Nat}
       omega)
     (by rw [hrax', hr11', hq]; rfl) (by rw [hrax', hr11', hrm]; rfl)) fun s hs ↦ ?_
   obtain ⟨hps, hms⟩ := hs
-  refine exec_at (hS.b17.slice' 4 4 (by decide)) r17b.run hwf
+  refine exec_atIn (hS.b17.slice' 4 4 (by decide)) r17b.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [r17b_out.1] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
   obtain ⟨hx, hrax2, hkeep2, hmem2⟩ := r17b_out
   rw [hx] at hp'
@@ -221,8 +223,11 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
     (hc : CapsAt m.dmem f caps lowV highV rowsp lp hp L H rows)
     (hrdi : reg m .rdi = f) (hrsi : reg m .rsi = BitVec.ofNat 64 t)
     (hr8 : reg m .r8 = BitVec.ofNat 64 len) (hlen : len < 2 ^ 64) (hL64 : L < 2 ^ 64)
-    (hH64 : H < 2 ^ 64) (hrows64 : rows < 2 ^ 64) (hL0 : 0 < L) (hrt : rows * t ≤ H) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    (hH64 : H < 2 ^ 64) (hrows64 : rows < 2 ^ 64) (hL0 : 0 < L) (hrt : rows * t ≤ H)
+    (hRf : ∀ i < 8, Rd (f + BitVec.ofNat 64 i)) (hRc : ∀ i < 24, Rd (caps + BitVec.ofNat 64 i))
+    (hRl : ∀ i < 16, Rd (lowV + 8#64 + BitVec.ofNat 64 i)) (hRh : ∀ i < 16, Rd (highV + 8#64 + BitVec.ofNat 64 i))
+    (hRr : ∀ i < 8, Rd (rowsp + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if min (len / L) (H - rows * t) = 0 then Host.addrOf (k + b3Offset)
         else Host.addrOf (k + b18Offset)) ∧
       RowsOut lowV hp L rows t (min (len / L) (H - rows * t)) m st'.data)
@@ -253,6 +258,9 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
     exact absurd (show r ∈ [0, 1, 2, 3, 4] by
       rcases (by omega : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 ∨ r = 4) with rfl | rfl | rfl | rfl | rfl <;>
         simp) hr
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨roIn (ro := [0, 1, 2, 3, 4]) (by decide) hRf, roIn (ro := [0, 1, 2, 3, 4]) (by decide) hRc,
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) hRl, roIn (ro := [0, 1, 2, 3, 4]) (by decide) hRh,
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) hRr, trivial⟩
   have hword : ∀ (r off : Nat) (x : Nat) (hx : x < 2 ^ 64),
       WordAt m.dmem (env.base r + BitVec.ofNat 64 off) 8 x →
         (Sym.load r off 8).eval env = BitVec.ofNat 64 x := fun r off x _ h ↦ by
@@ -294,7 +302,7 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
     · show (Sym.load 1 16 8).eval env = env.base 4 + BitVec.ofInt 64 0
       rw [hrowsp, hb4, hoi0, BitVec.add_zero]
   -- `b11`: `L` is not zero.
-  refine exec_at_ro hS.b11 r11.run hwf (fun _ h ↦ by rw [r11_exit] at h; cases h) rfl hm
+  refine exec_atIn hS.b11 r11.run hwf hin (fun _ h ↦ by rw [r11_exit] at h; cases h) rfl hm
     fun s11 hm11 hp11 ↦ ?_
   rw [r11_exit] at hp11
   have hp11' := pc_cond_false hp11 (by
@@ -304,7 +312,7 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
     omega)
   rw [Nat.add_assoc, b11_next] at hp11'
   -- `b12`: `rows t ≤ H`.
-  refine exec_at_ro hS.b12 r12.run hwf (fun _ h ↦ by rw [r12_exit] at h; cases h) hp11' hm11
+  refine exec_atIn hS.b12 r12.run hwf hin (fun _ h ↦ by rw [r12_exit] at h; cases h) hp11' hm11
     fun s12 hm12 hp12 ↦ ?_
   rw [r12_exit] at hp12
   have hp12' := pc_cond_false hp12 (by
@@ -314,7 +322,7 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
     omega)
   rw [Nat.add_assoc, b12_next] at hp12'
   -- `b13`: the first row, then `len` and `L` below `2 ^ 32` or not.
-  refine exec_at_ro hS.b13 r13.run hwf (fun _ h ↦ by rw [r13_out.1] at h; cases h) hp12' hm12
+  refine exec_atIn hS.b13 r13.run hwf hin (fun _ h ↦ by rw [r13_out.1] at h; cases h) hp12' hm12
     fun s13 hm13 hp13 ↦ ?_
   obtain ⟨hx, hrbx, hrdi', hr11, hr14, hkeep, hmem⟩ := r13_out
   rw [hx] at hp13
@@ -353,11 +361,11 @@ theorem rows_head_spec (hS : ScalarAt k) {m : MachineData}
   · have hp := pc_cond_true hp13 (by rw [hc13]; exact decide_eq_true h32)
     simp only at hp
     rw [hp, hS.l13]
-    exact (count32_spec hS hr813 hr1113 hr1413 h32.1 h32.2 hL0 (by omega)).mono post
+    exact (count32_spec hS hr813 hr1113 hr1413 h32.1 h32.2 hL0 (by omega)).monoR post
   · have hp := pc_cond_false hp13 (by rw [hc13]; exact decide_eq_false h32)
     simp only at hp
     rw [hp, Nat.add_assoc, b13_next]
-    exact (count64_spec hS hr813 hr1113 hr1413 hlen hL64 hL0 (by omega)).mono post
+    exact (count64_spec hS hr813 hr1113 hr1413 hlen hL64 hL0 (by omega)).monoR post
 
 /-- The registers the setup keeps. -/
 @[expose] def setupKept : List Reg64 :=
@@ -368,8 +376,9 @@ theorem setup_spec (hS : ScalarAt k) {st : MachineState} {lowV lp out : BitVec 6
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (hr11 : reg st.data .r11 = BitVec.ofNat 64 L)
     (hrbx : reg st.data .rbx = lowV) (hr10 : reg st.data .r10 = out)
     (hlp : WordAt st.data.dmem (lowV + 8#64) 8 lp.toNat) (hlow : (lowV + 8#64).toNat + 8 ≤ 2 ^ 64)
-    (hL : L < 2 ^ 64) (hL4 : 4 ≤ L) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset) ∧
+    (hL : L < 2 ^ 64) (hL4 : 4 ≤ L)
+    (hRl : ∀ i < 8, Rd (lowV + 8#64 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset) ∧
       st'.data.dmem = st.data.dmem ∧ (∀ r ∈ setupKept, reg st'.data r = reg st.data r) ∧
       reg st'.data .rdx = BitVec.ofNat 64 (L / 4) ∧ reg st'.data .r8 = lp + 64#64 ∧
       reg st'.data .r10 = out + 64#64 ∧ reg st'.data .r11 = BitVec.ofNat 64 (24 * L) ∧
@@ -382,7 +391,7 @@ theorem setup_spec (hS : ScalarAt k) {st : MachineState} {lowV lp out : BitVec 6
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
     omega
-  refine run_none hS.b18 r18.run (fun _ h ↦ by rw [r18_out.1] at h; cases h) r18_out.2.2.2 hpc
+  refine run_noneAcc hS.b18 r18.run (fun _ h ↦ by rw [r18_out.1] at h; cases h) r18_out.2.2.2 hpc
     fun s1 hr1 hd1 hp1 ↦ ?_
   obtain ⟨hx, hrdx, hkeep, -⟩ := r18_out
   rw [hx] at hp1
@@ -416,7 +425,7 @@ theorem setup_spec (hS : ScalarAt k) {st : MachineState} {lowV lp out : BitVec 6
   obtain ⟨d1, pc1⟩ := s1
   simp only at hp1'
   subst hp1'
-  refine exec_at_ro hS.b19 r19.run hwf (fun _ h ↦ by rw [r19_out.1] at h; cases h) rfl hm
+  refine exec_atIn hS.b19 r19.run hwf (EnvIn.of ⟨roIn (ro := [0]) (by decide) hRl, trivial⟩) (fun _ h ↦ by rw [r19_out.1] at h; cases h) rfl hm
     fun s2 hm2 hp2 ↦ .done _ ?_
   obtain ⟨hx2, hrbx2, hr82, hr102, hr112, hkeep2, hmem2⟩ := r19_out
   rw [hx2] at hp2

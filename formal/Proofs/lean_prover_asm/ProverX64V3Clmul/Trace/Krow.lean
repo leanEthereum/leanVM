@@ -589,7 +589,7 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
     (vt cell : BitVec 64) (Ready : Claim → DataMem → Prop) :
     JobSpec rt S T tbs off (appendJob .krow L.data vt L.n) cell (AppendInv .krow L) (L.J .krow)
       Ready (appendEff .krow L.chunkPtr L.bytes L.pos L.len L.n) Eq (fun _ ↦ []) := by
-  intro c ⟨hc0, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc0, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   have hentry : Kraken.label! RowKind.krow.trampoline = Host.addrOf (K + 0) := hp.label rfl
   have hn64 : L.n < 2 ^ 64 := lt_of_wordAt hinv.env.tasksLen
   have hcn' : c.stop ≤ L.n := hcn
@@ -612,15 +612,8 @@ theorem trampoline_spec (hp : Placed code K) (rt : Runtime) {S T : Nat} (tbs : N
   have hsv : Saved m st3.data := ⟨hregs3, by rw [hdm3]; exact hkept2⟩
   have hso : SameOutside (appendEff .krow L.chunkPtr L.bytes L.pos L.len L.n c m.dmem)
       st3.data.dmem (scratch m S) := fun p hp ↦ by rw [hdm3]; exact hm2 p hp
-  refine .inl ⟨hpc3, hrsp3, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, hsv,
-    hdf3.trans hdf, ProverX64V3Clmul.Runtime.holeKept_of_stack
-      (W := fun p ↦ ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg .krow L.chunkPtr i p) hst
-      (fun p hp ↦ by
-        rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
-        show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _
-        exact doneTo_out hc (fun i h0 hi hr ↦ hp (.inl ⟨i, h0, hi, hr⟩)) _ _ _ _)
-      fun p ⟨i, h0, hi, hr⟩ ↦
-        ProverX64V3Clmul.Runtime.Mapped.get_of_inRange (hinv.mapped i h0 hi) hr⟩,
+  refine .inl ⟨hpc3, hrsp3, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (.inl h)⟩, ⟨hsv.1, fun p _ h ↦ hsv.2 p h⟩,
+    hdf3.trans hdf, holeKept_of_rows hc hinv hst hso⟩,
     ⟨rtStep_of_sameOutside hrt htls hoff hsv fun p hp ↦ ?_, fun _ h ↦ (nomatch h)⟩⟩
   rw [hso p fun h ↦ hp (.inr (scratchRet_of_scratch h))]
   show (doneTo .krow L c.start c.stop 0 m.dmem).get? p = _

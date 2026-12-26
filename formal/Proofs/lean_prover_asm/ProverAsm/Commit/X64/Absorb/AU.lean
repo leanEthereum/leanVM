@@ -73,11 +73,12 @@ theorem not_once (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
 
 /-- A buffer off the entry's stack is apart from a callee's stack of `n` bytes `fsz` below the entry's RSP. -/
 theorem bufAt_callee (hrt : RtPre rt S σ0 m0) {n : Nat} (hn : n + fsz ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} {len : Nat}
-    (hmap : Mapped m0.dmem a len) (hoff : OffStack m0 S a len) : BufAt d n a len := by
+    (hk : KeptOff σ0.own m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {a : BitVec 64} {len : Nat}
+    (hmap : Mapped m0.dmem a len)
+    (hown : ∀ i < len, ¬σ0.own (a + BitVec.ofNat 64 i)) (hoff : OffStack m0 S a len) : BufAt d n a len := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hnw, hap⟩ := hoff
-  refine ⟨fun i hi => hk _ (hmap i hi), hnw, ?_⟩
+  refine ⟨fun i hi => hk _ (hown i hi) (hmap i hi), hnw, ?_⟩
   unfold Apart at hap ⊢
   unfold stackOf
   rw [hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
@@ -125,7 +126,7 @@ theorem apart_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S)
 
 /-- **A callee's stack**, `fsz` below the entry's RSP, inside the entry's. -/
 theorem stackOk_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d1 : MachineData}
-    (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) : StackOk d1 Sc := by
+    (hk : KeptOff σ0.own m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz) : StackOk d1 Sc := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hr1 : (rspOf d1).toNat = (rspOf m0).toNat - fsz := by rw [hrsp]; exact toNat_sub_ofNat (by omega)
   have hst0 : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := toNat_sub_ofNat hS0
@@ -137,11 +138,11 @@ theorem stackOk_callee (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ 
       toNat_sub_ofNat (by omega), hr1, hst0]
     omega
   rw [e]
-  exact hk _ (hrt.1.2.2 _ (by omega))
+  exact hk _ (hrt.2.2.2.1 _ (Runtime.inRange_add (by omega))) (hrt.1.2.2 _ (by omega))
 
 /-- **A table `absorb` reads, at a callee's entry**: in place, read as at the entry, off its stack. -/
 theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sc : Nat}
-    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hk : Kept m0.dmem d1.dmem)
+    (hSc : Sc + fsz ≤ S) {d1 : MachineData} (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -153,7 +154,8 @@ theorem tableAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     List.mem_append_right _ hBR
   have hapB : ∀ x ∈ aRs m0 st np up ups fp xs, Apart x.1 x.2 (Kraken.label! t.1).toBitVec t.2.length :=
     fun x hx => (List.pairwise_append.mp (apre_regions h).2).2.2 x hx _ hBR
-  refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm ⟨hnw, hap⟩⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, bufAt_callee (apre_rt h) (by omega) hk hrsp hm
+    ((apre_regions h).1 _ hr).2.1 ⟨hnw, hap⟩⟩
   rw [hmine _ (rmine h hr hm (fun x hx => apart_symm (hapB x (mem_aRs_of_tail hx))) hi)
     (not_once h hnw (apart_symm (hapB _ hPmem)) hi)]
   exact hb i hi
@@ -181,7 +183,7 @@ theorem gotAt_callee (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first x
 from `o`, `cnt` rows, their leaves' slots at `out`, apart from the hasher, the rows, the tables and the GOT
 slots, which are in place. -/
 theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sl : Nat}
-    (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
+    (hSl : leafHashStack Sl + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -216,8 +218,9 @@ theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     omega
   obtain ⟨hstmt, -⟩ := leafHasherAt_stmt (leafHasherAt_tr hpb hleaf)
   have hlo := apre_leaf h
-  have hbuf : ∀ {a : BitVec 64} {len : Nat}, Mapped m0.dmem a len → OffStack m0 S a len →
-      BufAt d1 (leafHashStack Sl) a len := fun hm ho => bufAt_callee hrt (by omega) hk hrsp hm ho
+  have hbuf : ∀ {a : BitVec 64} {len : Nat}, Mapped m0.dmem a len →
+      (∀ i < len, ¬σ0.own (a + BitVec.ofNat 64 i)) → OffStack m0 S a len → BufAt d1 (leafHashStack Sl) a len :=
+    fun hm hown ho => bufAt_callee hrt (by omega) hk hrsp hm hown ho
   have hRnw := hRoff.1
   unfold NoWrap at hRnw
   have hl0 : 0 < len := by rw [hlen]; exact Nat.mul_pos hc0 hlo.1
@@ -233,12 +236,13 @@ theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     exact ⟨h2, h4, h1, h5⟩
   · rw [hrdi]
     refine hbuf (fun i hi => apre_pmap h i (by simp only [builderBytes]; omega))
-      ⟨by have := hPoff.1; unfold NoWrap at this ⊢; simp only [builderBytes] at this; omega,
+      (fun i hi => (p_mine h (by omega)).2.1)
+        ⟨by have := hPoff.1; unfold NoWrap at this ⊢; simp only [builderBytes] at this; omega,
         apart_sub hPoff.2 le_rfl (by simp only [builderBytes]; omega)⟩
   · rw [hrsi, hrdx]
     exact bufAt_sub (hbuf (fun i hi => by
       have hb := (apre_xs h).2 i (by rw [length_flatMap_toBytes]; exact hi)
-      rw [hb]; rfl) hRoff) hol hl0
+      rw [hb]; rfl) (aRs_off h (r := (reg m0 .rdx, 8 * xs.length)) List.mem_cons_self).2 hRoff) hol hl0
   · rw [hrcx, hr8, hrdi]
     exact apart_symm (apart_sub (apart_symm hapB) le_rfl (by simp only [builderBytes]; omega))
   · rw [hrcx, hr8, hrsi, hrdx]
@@ -349,14 +353,15 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
     (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0)
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
     (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 1 320 8) (.load 1 320 8)) (.lit 0)).eval
       (cS.envAt k g s0.data) = true)
     (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
       (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
-      (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s1 := by
+      (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+        (rtRel σ0.own)) s1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hd, h24f, hdf, hsh, hbl, hon, hkx⟩ := hA.p
@@ -387,7 +392,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   -- memory after the walk to the call
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eU_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
   have hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
     (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
@@ -444,7 +449,8 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     exact leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := 0) hrdi
       (by rw [hrsi, BitVec.add_zero]) hrdx (by omega) hmul.symm hrcx hr8 hn0 (by omega)
       (bufAt_callee hrt (by omega) hk0 hrsp (fun i hi => by
-        exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1) hoffO) hapO
+        exact (hO _ (Runtime.inRange_add (a := out) hi)).2.2.2.1)
+        (fun i hi => (hO _ (Runtime.inRange_add (a := out) hi)).2.2.1) hoffO) hapO
       (hsubN (apart_symm ((aRs_pw h).1 _ (List.mem_of_mem_tail hNmem))))
       (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
@@ -472,7 +478,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       (fun hs => .inl (callee_out hrt hSl hrsp hs).1) (fun ho => .inl (.inr (.inr (hO a ho).1))),
       fun r b n hr i hi hrc => (hregOk r b n hr).call_apart hrt hSl hX hσ1 hrsp
         (G := InRange out (32 * (g 20).toNat)) (fun a h => (hO a h).1) hi
-        (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), hsv.2, hsv.1⟩,
+        (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), Kept.toRel hsv.2, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eU_cov h))
       (fun h => .inr (.inl h)), ?_⟩
@@ -498,7 +504,8 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     exact (hst2 a (xa_off h (xn_xa ha)) hno).trans ((hleafS a (xa_off h (xn_xa ha))).trans (hkx a ha hm0))
   · -- the builder of `leavesSt`
     refine builderAt_transport (apre_b h) (by simp [leavesSt]) (by simp [leavesSt]) (by simp [leavesSt])
-      (by simp [leavesSt]) (by simp [leavesSt]) (fun i hi hi' => ?_) (fun a ha hm0 => ?_) (hk0.trans hsv.2) ?_ hol'
+      (by simp [leavesSt]) (by simp [leavesSt]) (fun i hi hi' => ?_) (fun a ha hm0 => ?_)
+        (fun h1 i hi => hsv.2 _ (hk0 _ ?_ (h1 i hi))) ?_ hol'
     · refine (hst2 _ (p_mine h hi).2.2.1 (hnotB i hi)).trans (hmine _ (p_mine h hi) ?_)
       unfold off
       rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega),
@@ -515,6 +522,8 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       have hnr := (aRs_off h hr').1.1
       obtain ⟨i, hi, rfl⟩ := addr_of_range ((inRange_iff hnr).mp hin).1 ((inRange_iff hnr).mp hin).2
       exact not_inRange_of_apart hnr hnwO (apart_symm (hapC r hr)) hi ho
+    · exact xn_not_own h ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions],
+        Runtime.inRange_add hi⟩
     · -- the nodes: the block's leaves from the hasher's digests, the others as at the entry
       obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hmapN, hnodes, -⟩ := apre_b h
       rw [hcut, Nat.shiftRight_zero] at hmapN

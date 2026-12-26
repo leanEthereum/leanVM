@@ -477,10 +477,10 @@ theorem Run.ofCallees (hc : LeafHashCallees c.S) : Run c (step1 Host.exe) :=
 
 /-- `hash_many_from_state_uninit`'s confined contract makes `step0In` within `c.Rd` and `c.Wr` a
 relation the run goes under, `memset` and `memcpy` one step each. -/
-theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) :
+theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S) :
     Run c (step0In Host.exe rt c.Rd c.Wr) :=
-  ⟨fun _ _ h => .inl (step1Acc_iff.mp h), hHM.specR, ProverAsm.Keccak.X64.memcpy_specR,
-    ProverAsm.Keccak.X64.memset_specR⟩
+  ⟨fun _ _ h => .inl (step1Acc_iff.mp h), hHM.specR hb, ProverAsm.Keccak.X64.memcpy_specR hb,
+    ProverAsm.Keccak.X64.memset_specR hb⟩
 
 end
 
@@ -489,14 +489,14 @@ end
 `LeafHashSpec S`, each step of the run reading only `leafHashRd` and writing only `leafHashWr` of the
 entry state, a call of `memset` or `memcpy` one step within them (`step0In`, `LeafCallIn`). -/
 def LeafHashSpecIn [Host] (S : Nat) : Prop :=
-  ∀ rt m, LeafHashPre S m →
+  ∀ rt, rt.budget ≤ S → ∀ m, LeafHashPre S m →
     Eventually (step0In Host.exe rt (leafHashRd S m) (leafHashWr S m)) (RetOf (LeafHashPost S) m)
       ⟨m, Kraken.label! leafHashSym⟩
 
 /-- **`LeafHasher::hash` meets its confined contract**, given `hash_many_from_state_uninit`'s. -/
 theorem leaf_hash_specIn [Host] {k : Nat} (hp : Placed code k) {S : Nat}
-    (hHM : ProverAsm.Keccak.X64.HashManySpecIn S) : LeafHashSpecIn S := fun rt m0 hpre =>
-  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofIn hHM rt)
+    (hHM : ProverAsm.Keccak.X64.HashManySpecIn S) : LeafHashSpecIn S := fun rt hb m0 hpre =>
+  leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofIn hHM rt hb)
 
 /-- **`LeafHasher::hash` meets its contract**, given its callees'. -/
 theorem leaf_hash_correct [Host] {k : Nat} (hp : Placed code k) {S : Nat} (hc : LeafHashCallees S) :

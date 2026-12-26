@@ -54,7 +54,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 
 theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 Out H cN P g st) {R : MachineState → Prop}
+    (hA : At2 k m0 8 Out H cN P g st (rtRel σ0.own)) {R : MachineState → Prop}
     (hstd : ∀ st1 : MachineState, Match (cN.envAt k g st.data) wN.S0 st1.data →
       st1.pc = Kraken.Labels.label! standardLabel → retOf st1.data = Host.addrOf (k + 3317) →
       Eventually (step1 Host.exe) R st1) :
@@ -66,11 +66,13 @@ theorem cN_step (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → Bi
 stack) returns at `cS` with `PS`, or the run stops. -/
 theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     (hstd : StandardSpec rt Sr) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T pool wp cell sc lanes m0) g st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cN (PN rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own))
     (hm : Match (cN.envAt k g st.data) wN.S0 st1.data)
     (hpc : st1.pc = Kraken.Labels.label! standardLabel) (hret : retOf st1.data = Host.addrOf (k + 3317)) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 ∨ AtStop st2) st1 := by
+      (PS rt σ0 T pool wp cell sc lanes m0) (gC [] [] [] (cN.envAt k g st.data) st2.data) st2 (rtRel σ0.own) ∨ AtStop
+        st2) st1 := by
   obtain ⟨hdf, hG, σ, hrt, np, up, ups, hb⟩ := hA.p
   have hF := h.2.2.1
   have hRt : RtPre rt S σ0 m0 := h.2.2.2.1
@@ -87,7 +89,8 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hrsp := rsp_frag hA hrs hm rsp
   have hrdi : reg st1.data .rdi = frameAt m0 1712 := reg_frame hA hrs hm rdi rfl
   have hkw : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans hkw
+  have hk0 : KeptOff σ0.own m0.dmem st.data.dmem := hA.kept.off
+  have hk1 : KeptOff σ0.own m0.dmem st1.data.dmem := hk0.trans_kept hkw
   have hrt1 : RtK rt σ0 T pool wp cell sc m0 σ st1.data := RtK.walk h hS8 hA hrs hrt hm (by decide) (by decide) hwr
   have hσ := hrt1.2.2.2.1
   have hlog : (reg st1.data .rsi).toNat = codeLogOf m0 := by
@@ -99,15 +102,15 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     rw [hG.2.1, BitVec.toNat_ofNat]
     exact Nat.mod_eq_of_lt (Nat.lt_trans hN (by decide))
   have hpre : StandardPre rt Sr σ (codeLogOf m0) st1.data := by
-    refine ⟨hm.df.trans hdf, ?_, Fragment.callee_rtPre hRt hSr hrsp hk1 hrt1.1 hrt1.2.1 hrt1.2.2.1 hσ, ?_,
-      tablesAt_leaf h hSr (fragSame_leaf h hA hrs (by decide) hm (by decide) hwr) hk1 hrsp
+    refine ⟨hm.df.trans hdf, ?_, Fragment.callee_rtPre_rt hRt hSr hrsp hk1.rel hrt1.1 hrt1.2.1 hrt1.2.2.1 hσ, ?_,
+      tablesAt_leaf h hSr (fragSame_leaf h hA hrs (by decide) hm (by decide) hwr) hrsp
         fun t ht => List.mem_append_left _ ht, ?_, hlog, by unfold codeLogOf; omega, by unfold codeLogOf; omega⟩
     · rw [hrsp, Fragment.fragBase_toNat hF.1]
       have := h.2.1
       have := hF.1
       omega
     · rw [hrdi]
-      exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 1712) (n' := 48) (by decide) i hi)
+      exact frame_mapped h hS8 (hk1.mono fun _ => .inl) (o := 1712) (n := 48) (by decide)
     · rw [hrdi]
       refine regions_slot h hSr hσ hrsp (List.mem_map.mpr ⟨(1712, 48), by decide, rfl⟩) (by decide) (by decide)
         ((List.Sublist.map _ (List.sublist_append_left standardTables transformTables)).trans
@@ -121,10 +124,10 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   obtain ⟨σ', ev, tb, hpost, hng, hdf2, hkl, hnl, hntt, hfev, hftb, hhk⟩ := hq
   rw [hrdi] at hpost hntt
   -- the builder's bytes: the walk writes the callees' return slot, `standard` the table's slot
-  have hb1 : BuilderKe σ0 lanes m0 np up ups σ st1.data := hb.same h hS8 hrt hA.kept hkw (fun _ h => h)
+  have hb1 : BuilderKe σ0 lanes m0 np up ups σ st1.data := hb.same h hS8 hrt hk0 (Kept.off hkw) (fun _ h => h)
     (hm.sameOutside_within hA.wf hwr) fun a hw => writes_lim h h0 (by decide) (by decide) hw
   have hb2 : BuilderKe σ0 lanes m0 np up ups σ' st2.data :=
-      hb1.same h hS8 hrt1 hk1 hpost.1.2 hkl hpost.2.2.2.1 fun a hw => by
+      hb1.same h hS8 hrt1 hk1 hpost.keepOff hkl hpost.2.2.2.1 fun a hw => by
     rcases hw with ho | hs | hg | hu
     · exact .inr (.inl ho)
     · exact .inr (.inr (.inl (Fragment.callee_scratch hstk hSr hrsp hs).1))
@@ -163,7 +166,8 @@ theorem std_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
 and the table's slots, with ghosts `g'` that hold `GhostN`. -/
 theorem PS.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {S' : SState} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A (PS rt σ0 T pool wp cell sc lanes m0) g st)
+    {S' : SState} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A (PS rt σ0 T pool wp cell sc lanes m0) g st
+      (rtRel σ0.own))
     (hrs : A.rs[0]? = some (17, 2888 + 8)) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hsl : InSlots lim = true) (hw : writesWithin S' lim = true)
     (hb : LimApart 1344 328 lim = true)
@@ -174,7 +178,7 @@ theorem PS.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
   have hs := hm.sameOutside_within hA.wf hw
   have h0 := Fragment.region0 hA hrs st.data
   exact ⟨hm.df.trans hdf, hg, σ, RtK.walk h hS hA hrs hrt hm hlim hsl hw,
-    hbn.same h hS hrt hA.kept hk (fun _ h => h) hs (fun a ha => writes_lim h h0 (by decide) hb ha)
+    hbn.same h hS hrt hA.kept.off (Kept.off hk) (fun _ h => h) hs (fun a ha => writes_lim h h0 (by decide) hb ha)
       fun a ha => writes_lim h h0 (by decide) ht ha⟩
 
 end

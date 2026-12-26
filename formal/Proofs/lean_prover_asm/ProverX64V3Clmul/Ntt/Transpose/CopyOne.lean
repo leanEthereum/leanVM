@@ -63,7 +63,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **An edge of the copy out**: writes in the outer memory, unmapped memory or tile `t`, ghost
 `30` kept. -/
 theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) {S : SState}
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σ A B p S lim = true) (hcov : A.dirty.all (covered σ [] A B) = true)
@@ -74,7 +74,7 @@ theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k x.m0 176 x.Out (Hd x) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hd x) B P' (gOf σ (A.envAt k g st.data)) st' (rtRel x.Rel) := by
   refine hA.next_out hm hpc hok hfr hal hbd (fun a h ↦ ?_) hP
   unfold Hd OutTile Hh at *
   rw [e30]
@@ -89,8 +89,8 @@ theorem copy_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 
 /-- **The copy out's start**: at `c306`, with the tile in the heap part and none of it copied. -/
 theorem to_copy {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st) :
-    At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st := by
+    (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
+    At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel) := by
   obtain ⟨hTS, l, len, hIn, hle, e54, hfill⟩ := hA.p
   exact hA.reOut (fun a h ↦ h.imp .inl id) hA.outer (fun _ _ h ↦ h)
     ⟨hTS, l, len, hIn, hle, e54, hfill, fun j hj ↦ absurd hj (Nat.not_lt_zero _)⟩
@@ -105,9 +105,9 @@ theorem PC.frame (hx : Ok x) {c : Cut2} (h0 : c.rs[0]? = some (17, 184)) {g : Na
 
 /-- **Without `stream`**: from `c306` to `.L…_2` (`c23`). -/
 theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st) {st' : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c306 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) {st' : MachineState}
     (hm : Match (c306.envAt k g st.data) w306.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c23.i)) :
-    At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) (gOf [] (c306.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) (gOf [] (c306.envAt k g st.data)) st' (rtRel x.Rel) := by
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP
   have hk := hm.kept_ro hA.wf
@@ -126,8 +126,8 @@ theorem c306_c23 (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **One `memcpy` of the tile** (`c23` to `c30`). -/
 theorem c23_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st') st := by
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c23 (fun g d ↦ PC x g d 0) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel)) st := by
   refine At2.walk hp hA w23 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hP := hA.p
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP

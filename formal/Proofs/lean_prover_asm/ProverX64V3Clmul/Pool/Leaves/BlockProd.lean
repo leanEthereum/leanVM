@@ -184,7 +184,7 @@ theorem blkRows_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : 
 
 /-- **A leaf writing the frame's words below the stages keeps a block's facts.** -/
 theorem Ok.bpLow (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true)
     {ci j : Nat} {lv : Levels} {s1 s4 s16 : Array (Option E)} (h : BP x ci j lv s1 s4 s16 g st.data)
     (h1 : s1.size ≤ 2048) (h4 : s4.size ≤ 512) (h16 : s16.size ≤ 128) :
@@ -198,9 +198,9 @@ theorem Ok.bpLow (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData
     have := (inRange_iff (by omega)).mp h
     exact hx.frameRet this.1 (by omega)
   refine ⟨hC, (hx.stackKeep hs' hk hrt).1, hm.df.trans hdf, fun p hp ↦ ?_,
-    SlotsAt.keep hs1 hk hs fun i hi ↦ hx.notLow (by decide) (by omega),
-    SlotsAt.keep hs4 hk hs fun i hi ↦ hx.notLow (by decide) (by omega),
-    SlotsAt.keep hs16 hk hs fun i hi ↦ hx.notLow (by decide) (by omega)⟩
+    SlotsAt.keep hs1 hs fun i hi ↦ hx.notLow (by decide) (by omega),
+    SlotsAt.keep hs4 hs fun i hi ↦ hx.notLow (by decide) (by omega),
+    SlotsAt.keep hs16 hs fun i hi ↦ hx.notLow (by decide) (by omega)⟩
   rw [hs p fun hin ↦ hx.apart p (hx.frameRet ((inRange_iff (by omega)).mp hin).1 (by
     have := ((inRange_iff (by omega)).mp hin).2; omega)) (.inr hp)]
   exact hlv p hp
@@ -219,9 +219,9 @@ theorem ro_prod1 : ∀ r < prod1.rs.length, r ∉ prod1.ro → r = 0 := by decid
 
 /-- **After `fill`**: the products of four, then `prod1`, or a stop entry. -/
 theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, f40, f41⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -253,14 +253,14 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
     (by rw [size_s16B]; exact Nat.div_le_div_right hlen)
   obtain ⟨-, hrt1, hdf1, hlv1, h1', h4', h16'⟩ := hbp1
   obtain ⟨-, hk1', hin1, hr1⟩ := hx.leaf hA (.inl rfl) rfl hm (writes_call e_filled_prod1)
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
+  have hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
   have ha := prod_args
   simp only [Bool.and_eq_true, beq_iff_eq] at ha
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩, hrcx⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := ha
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
   have hrt1c := hrt1
-  obtain ⟨⟨σ, hrtσ, htls, -, hown, -⟩, -⟩ := hrt1
+  obtain ⟨σ, hrtσ, htls, -, hown, -, -⟩ := hrt1
   have hlv0 : (liveOf rowsS).eval env = BitVec.ofNat 64 (liveB x.y t ci j) :=
     liveOf_eval (blkRows_eval rfl hC' hr) f29 f33 hrows hz (by omega)
   let cur := vals ((lvsB x.y t ci j).extract 0 (liveB x.y t ci j))
@@ -289,7 +289,8 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
         (by rw [hsz]; exact written_live hx.filled hj)
       exact this
     · rw [e_rdx, hcl]
-      exact ((hx.framePart (o := 3264) (n := 24 * (liveB x.y t ci j / 4)) (by omega)).2.1).of_kept hk1
+      exact fun i hi ↦ hx.stackKept hk1 ((hx.framePart (o := 3264) (n := 24 * (liveB x.y t ci j / 4))
+        (by omega)).2.2 i hi)
     · rw [e_rdi, hcl]; exact hx.offStackF hrs (by decide) hfr1
     · rw [e_rdx, hcl]; exact hx.offStackF hrs (by decide) hfr4
     · rw [e_rdi, e_rdx, hcl]
@@ -331,14 +332,14 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
   have e46 : g2 46 = BitVec.ofNat 64 (blkOf x.y t j).rows := (gC_some (by decide) rfl).trans (blkRows_eval rfl hC' hr)
   refine ⟨hso.mono fun a h ↦ stepW_call rfl h17 (List.mem_singleton_self _)
       (stepW_mono h le_rfl (by omega)),
-    hk2, hsv.1, fresh2_none (by decide), fun q hq ↦ blockAl_ok rfl hC2 hr2 q hq,
+    Kept.toRel hk2, hsv.1, fresh2_none (by decide), fun q hq ↦ blockAl_ok rfl hC2 hr2 q hq,
     fun q hq ↦ absurd hq List.not_mem_nil, ?_⟩
   show Pp1 x g2 st2.data
   unfold Pp1
   rw [h22]
   refine ⟨ci, j, ⟨hC2, (hx.stackKeep hsoS hk2 hrt1c).1,
     hdf2, hx.lvAt_stepW (by omega) hlv1 hso, ?_, ?_, ?_⟩, ⟨e40.trans f40, e41.trans f41, e44, e46⟩, e42, e43⟩
-  · exact hx.slots_stepW (o := 15552) h1' hk2 hso (by right; omega) (by rw [size_lvsB]; omega)
+  · exact hx.slots_stepW (o := 15552) h1' hso (by right; omega) (by rw [size_lvsB]; omega)
   · show SlotsAt _ (off x.fb 3264) _
     rw [← e_rdx]
     refine slotsAt_products (cur := (lvsB x.y t ci j).extract 0 (liveB x.y t ci j)) (out := s4B x t ci j)
@@ -355,7 +356,7 @@ theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S
     have := hx.fb_toNat; have := hx.lo_toNat; have := hx.big; have := hx.rsp_toNat
     rw [e, inRange_iff (by omega), offA, hb] at hc
     omega
-  · exact hx.slots_stepW (o := 192) h16' hk2 hso (by left; rw [size_s16B]; omega) (by rw [size_s16B]; omega)
+  · exact hx.slots_stepW (o := 192) h16' hso (by left; rw [size_s16B]; omega) (by rw [size_s16B]; omega)
 
 
 omit [Host] in
@@ -363,9 +364,9 @@ theorem ro_prod2 : ∀ r < prod2.rs.length, r ∉ prod2.ro → r = 0 := by decid
 
 /-- **After the products of four**: the products of sixteen, then `prod2`, or a stop entry. -/
 theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, ⟨hC, hrt, hdf, hlv, h1, h4, h16⟩, ⟨f40, f41, f44, f46⟩, f42, f43⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
@@ -388,14 +389,14 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
     (by rw [size_s16B]; exact Nat.div_le_div_right hlen)
   obtain ⟨-, hrt1, hdf1, hlv1, h1', h4', h16'⟩ := hbp1
   obtain ⟨-, hk1', hin1, hr1⟩ := hx.leaf hA (.inl rfl) rfl hm (writes_call e_prod1_prod2)
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
+  have hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans hk1'
   have ha := prod_args
   simp only [Bool.and_eq_true, beq_iff_eq] at ha
   obtain ⟨⟨⟨⟨⟨_, hrsp⟩, hrdi⟩, hrsi⟩, hrdx⟩, hrcx⟩ := ha
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) rfl hm hrsp, h17]; exact BitVec.add_zero _
   have hrt1c := hrt1
-  obtain ⟨⟨σ, hrtσ, -, -, hown, -⟩, -⟩ := hrt1
+  obtain ⟨σ, hrtσ, -, -, hown, -, -⟩ := hrt1
   let cur := vals ((p4B x.y t ci j).extract 0 (liveB x.y t ci j / 4))
   have hsz : ((p4B x.y t ci j).extract 0 (liveB x.y t ci j / 4)).size = liveB x.y t ci j / 4 := by
     rw [Array.size_extract, size_p4B]; have := Nat.div_le_div_right (c := 4) hlive; omega
@@ -421,7 +422,8 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
       exact esAt_vals (SlotsAt.extract0 h4' (n := liveB x.y t ci j / 4)
         (by rw [size_p4B]; exact Nat.div_le_div_right hlive)) (by rw [hsz]; exact (written_p4 hx.filled hj).extract le_rfl)
     · rw [e_rdx, hcl]
-      exact ((hx.framePart (o := 192) (n := 24 * (liveB x.y t ci j / 4 / 4)) (by omega)).2.1).of_kept hk1
+      exact fun i hi ↦ hx.stackKept hk1 ((hx.framePart (o := 192) (n := 24 * (liveB x.y t ci j / 4 / 4))
+        (by omega)).2.2 i hi)
     · rw [e_rdi, hcl]; exact hx.offStackF hrs (by decide) hfr1
     · rw [e_rdx, hcl]; exact hx.offStackF hrs (by decide) hfr4
     · rw [e_rdi, e_rdx, hcl]
@@ -448,14 +450,14 @@ theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.S'
   have hr2 : x.y.ReadsAt st2.data.dmem := hx.reads hin2
   refine ⟨hso.mono fun a h ↦ stepW_call rfl h17 (List.mem_singleton_self _)
       (stepW_mono h le_rfl (by omega)),
-    hk2, hsv.1, fresh2_none (by decide), fun q hq ↦ by rw [hg2]; exact blockAl_ok rfl hC' hr2 q hq,
+    Kept.toRel hk2, hsv.1, fresh2_none (by decide), fun q hq ↦ by rw [hg2]; exact blockAl_ok rfl hC' hr2 q hq,
     fun q hq ↦ absurd hq List.not_mem_nil, ?_⟩
   show Pp2 x (gC [] [] [] env st2.data) st2.data
   rw [hg2]
   refine ⟨ci, j, ⟨hC', (hx.stackKeep hsoS hk2 hrt1c).1, hdf2, hx.lvAt_stepW (by omega) hlv1 hso, ?_, ?_, ?_⟩,
     ⟨f40, f41, f44, f46⟩⟩
-  · exact hx.slots_stepW (o := 15552) h1' hk2 hso (by right; omega) (by rw [size_lvsB]; omega)
-  · exact hx.slots_stepW (o := 3264) h4' hk2 hso (by right; omega) (by rw [size_p4B]; omega)
+  · exact hx.slots_stepW (o := 15552) h1' hso (by right; omega) (by rw [size_lvsB]; omega)
+  · exact hx.slots_stepW (o := 3264) h4' hso (by right; omega) (by rw [size_p4B]; omega)
   · show SlotsAt _ (off x.fb 192) _
     rw [← e_rdx]
     refine slotsAt_products (cur := (p4B x.y t ci j).extract 0 (liveB x.y t ci j / 4)) (out := s16B x t ci j)

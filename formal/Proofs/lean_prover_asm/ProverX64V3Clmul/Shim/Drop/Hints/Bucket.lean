@@ -158,7 +158,7 @@ theorem bucket_b8 (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h t
   simp only [PcOk] at hpc1
   rw [List.length_take_of_le (by omega), Nat.add_assoc] at hpc1
   -- `b8.drop 5`: the buffer and the end saved, the length tested.
-  have hwf2 := wf1 (ret := 0) (a := (bk m0 h t, 32)) (C.frmOk T1) (C.bkArea T1 ht)
+  have hwf2 := wf1 (ret := 0) (a := (bk m0 h t, 32)) (C.frmOk T1) (C.bkArea T1 hd ht)
   refine C.run T1 (infix_drop b8_in_code 5) hs2 (q8b_exit ▸ q8b.run) (fun _ h ↦ by cases h) hwf2
     (m_bk T1.rsp 0 ercx) (by rw [q8b_mem]; decide) ⟨q8b_regs.1, rfl⟩ hpc1 fun st2 T2 hm2 hfw2 hpc2 ↦ ?_
   obtain ⟨-, hr12, hk2⟩ := q8b_regs

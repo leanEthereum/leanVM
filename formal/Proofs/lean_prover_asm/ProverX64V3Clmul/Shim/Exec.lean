@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Targets
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 public meta import ProverX64V3Clmul.Shim.Targets
@@ -91,7 +92,7 @@ theorem msb_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.va
 /-- **Past `Execution`'s site, and a `Witness` fault's `String`**: the status. -/
 theorem afterWit_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterWit (QWit C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterWit (QWit C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨e, hres, h5, hp⟩ := hA.p
   have h0 := (exec_res hp hres).1
@@ -112,7 +113,7 @@ theorem afterWit_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 /-- **Past `Execution`'s site**: a `Witness` fault's `String` given back, the fault's status. -/
 theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH faultStr (QFault C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH faultStr (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   have h0 := (exec_res hp hres).1
@@ -192,7 +193,7 @@ theorem faultStr_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 /-- **Past `Execution`'s site's `free`**: to `faultStr`. -/
 theorem afterSite_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterSite (QFault C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterSite (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   refine At2.walk H.hp hA wAfterSite ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -206,7 +207,7 @@ theorem afterSite_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock
 /-- **`Execution`'s block**: its site's `String` given back (or none), the `pc` written. -/
 theorem t177_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 177) (QTarget C c x r 1 dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 177) (QTarget C c x r 1 dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, hnok, hj, -⟩ := hA.p
   obtain ⟨e, hres⟩ : ∃ e, r.cpu C x = .error (.execution e) := by

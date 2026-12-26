@@ -45,7 +45,7 @@ theorem RunAt.agree_call (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl :
       · exact (he.oldLine_off h).1 hp
     · exact hns hx
     · exact hx
-    · exact not_isNone_of_isSome (hr.frame.1 _ (he.stack_mapped hp)) hx
+    · exact not_isNone_of_isSome (hr.stackMapped he hp) hx
 
 theorem mul56_eval {env : Env} {n : Nat} (h : (Sym.var 102).eval env = BitVec.ofNat 64 n) :
     (Sym.bin .mul .W64 (.var 102) (.lit 56)).eval env = BitVec.ofNat 64 (56 * n) := by
@@ -63,10 +63,10 @@ variable [Host] {k : Nat} {c : Call}
 `malloc` (`c724`); the overflow stops. -/
 theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨wm0, wl0, r1, rdi1, wl1, wm1, r2⟩ := w702_ok
   let env := c702.envAt k g st.data
@@ -144,9 +144,9 @@ theorem c702_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 /-- **From the buffer's `malloc`** (`c724`): null stops; otherwise to `c731`, the buffer a block of
 the run. -/
 theorem c724_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c724 (P724 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wm1, wl1⟩ := w724_ok
   let env := c724.envAt k g st.data
@@ -195,16 +195,15 @@ its result the thread's block plus the index's offset. -/
 theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (htls : TlsGetAddrSpec c.rt c.S c.X.tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c731 (P731 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r1, rdi1, wl1, wm1⟩ := w731_ok
   let env := c731.envAt k g st.data
   have hb0 := region0 hA (A := c731) rfl
   refine At2.walk hp hA w731 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r1]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -224,7 +223,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
     ⟨hpre, by rw [hrdi]; exact hidx.2.1, by rw [hrdi]; exact hidx.2.2, hdf1⟩ rfl (σ := [])
     (res := [(.rax, 113)]) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOf c env) e745 fun st2 hq ↦ ?_).mono fun _ h ↦ ⟨_, h⟩
-  obtain ⟨⟨σ2, hpost, hlive, hrax⟩, hdf2⟩ := hq
+  obtain ⟨⟨σ2, hpost, hlive, hrax, -⟩, hdf2⟩ := hq
   set g' := gC [] [(.rax, 113)] [] env st2.data
   have e : ∀ i < 113, g' i = g i := fun i hi ↦
     gC_keep (fun _ h ↦ by cases h) (fun q hq ↦ by
@@ -233,7 +232,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hf := Frame.of_post hpost
   have hrun2 : RunAt c lines (blk731 c g) (sp1 c) σ2 st2.data :=
     hr.call he hf (fun p hp ↦ .inl (he.scratch_call hr1 hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hlive ▸ hb))
+      (fun b hb ↦ .inl (hlive ▸ hb)) (fun b hb ↦ .inl (hlive ▸ hb))
       (fun b hb ↦ ⟨hlive ▸ (hr.blocks b hb).1, fun p hp ↦ ⟨(hr.blocks b hb).2 p hp, hr.blOff b hb p hp⟩⟩)
       (hr.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr1 hp))
         (fun _ h ↦ h.elim) fun b hb ↦ hlive ▸ hr.psLive he b hb)
@@ -241,7 +240,7 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
     hr.agree_frame hf fun b hb p hp ↦
       ⟨fun hx ↦ he.block_not_stack hr hb hp (he.scratch_call hr1 hx), id⟩
   have hmu := (agree_muWalk he hb0 hsm).trans (mu_call he hr1 (hr.agree_call he hf))
-  refine ⟨callEff_rt he hA rfl hk01 hr hr1 (List.mem_singleton_self _) (Wx := fun _ ↦ False)
+  refine ⟨callEff_rt he hA rfl hr hr1 (List.mem_singleton_self _) (Wx := fun _ ↦ False)
       (fun _ h ↦ h.elim) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hpost.1.2
       hpost.2.2.2.1 hpost.1.1 _ _,
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
@@ -261,9 +260,9 @@ theorem c731_step (hp : Placed WitnessProve.code k) (he : Entry c)
 /-- **`__tls_get_addr`'s result stored** (`c745` to the head, `c746`): ghost `112` `IN_TASK`'s
 address. -/
 theorem c745_step (he : Entry c) (hp : Placed WitnessProve.code k) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c745 (P745 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c746 (P746 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   let env := c745.envAt k g st.data
   have hb0 := region0 hA (A := c745) rfl

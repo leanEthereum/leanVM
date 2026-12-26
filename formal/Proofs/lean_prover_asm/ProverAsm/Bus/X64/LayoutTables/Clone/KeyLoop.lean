@@ -127,7 +127,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
 /-- The source's words at a cut: key `i`'s buffer, length and the source's length. -/
 theorem src_loads (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {sz : Nat}
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {sz : Nat}
     (h4 : c.rs[4]? = some (4, sz)) {i : Nat} (hi : i < (keysOf n).length) :
     (c.envAt k g st.data).load 4 (16 + 24 * i) 8 = (keysOf n)[i].1.ptr ∧
       (c.envAt k g st.data).load 4 (24 + 24 * i) 8 = BitVec.ofNat 64 (keysOf n)[i].2.1.length ∧
@@ -164,7 +164,7 @@ theorem src_block (n : Node) : (n.addr, Node.size (edgesOf n)) ∈ n.blocks := b
 /-- A cut with the source at region 4 is standard. -/
 theorem src_std (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     (h4 : c.rs[4]? = some (4, Node.size (edgesOf n))) : StdCut 192 5 [1] [] σ0 S m0 c g :=
   std_cut hpre hS hA hc fun x sz hx => by
     rw [h4] at hx
@@ -227,7 +227,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     {K : Copy} (hb22 : K.b ≠ 22) (hb23 : K.b ≠ 23) (hb24 : K.b ≠ 24) (ha : K.a ≠ K.b)
     (ha22 : K.a ≠ 22) (ha23 : K.a ≠ 23) (ha24 : K.a ≠ 24)
     {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st) (hc : Std0 A = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) (h6 : A.rs.length = 6) {t : Node}
     (h5 : A.rs[5]? = some (K.a, Node.size (edgesOf t))) (hB6 : B.rs.length = 6) (hal : B.aliases = [])
     (hbd : B.bounds = []) (hdf : st.data.df = false) {σ : RtState}
@@ -242,7 +242,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     (rsp2 : S2.reg .rsp = some (.ptr 0 0))
     (rdi2 : S2.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8))) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B
-      (Pk K rt σ0 m0 n i) g' st2) st' := by
+      (Pk K rt σ0 m0 n i) g' st2 (rtRel σ0.own)) st' := by
   have hS : 192 ≤ S := by omega
   have hC0 := ctx hpre hS
   obtain ⟨l16, l24, -, -, hle, h63⟩ := src_loads hpre hS hA hc h4 hi
@@ -251,7 +251,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
       (keysOf n)[i].2.1.length := by
     show ((A.envAt k g st.data).load 4 (24 + 24 * i) 8).toNat = _
     rw [l24, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hL64]
-  have hk1 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hk1' : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hstd := src_std hpre hS hA hc h4
   obtain ⟨hreg5, hblk5⟩ := node_region (k := k) (xs := []) (d := st.data) h5 h6 ht
@@ -278,16 +278,14 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   have hrdi : (reg st'.data .rdi).toNat = 8 * (keysOf n)[i].2.1.length := by
     rw [show reg st'.data .rdi = _ from hm.regs .rdi _ rdi2]
     exact hmul
-  have hPc := callee_rtPre hC0 hSr hrsp hk1 hrt1
+  have hPc := callee_rtPre_rt hC0 hSr hrsp hk1 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans hdf⟩ rfl
     (σ := σk i) (res := [(.rax, K.b)]) (resM := []) (p := 6) (lim := lim2) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) ok2 ?_)
     fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hAl⟩, hdf2⟩
   have hpost := hAl.1
-  have hown0 : ∀ a, σ.own a → Out 192 [] σ0 S m0 a ∨ Unm m0 a := fun a h =>
-    (hB.1.2 a h).elim (fun h => .inl (.inl h)) .inr
-  refine ⟨CallEff.of_rtpost hpost hk1 hown0
+  refine ⟨CallEff.of_rt hpost hk1 hB.1.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hC0 hSr hrsp h).1) (fun a h => h.elim)
       (fun r b sz hr j hj => hk1' _ (hA.wf.mapped r b sz hr j hj))
       (call_apart hC0 hstd hSr hB hrt1 hrsp hblk5 (fun _ h => h)),
@@ -318,7 +316,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   have hkey : (keysOf n)[i]? = some (keysOf n)[i] := List.getElem?_eq_getElem hi
   generalize gC (σk i) [(.rax, K.b)] [] (A.envAt k g st.data) st2.data = G at gb ga g22 g23 g24 hCt' ⊢
   have hown1 : ∀ a, σ1.own a → σ.own a ∨ (st'.data.dmem.get? a).isNone := fun a h =>
-    (hpost.2.2.2.2.1 a h).elim .inl fun h => h.elim .inr False.elim
+    (hpost.owns a h).elim .inl fun h => h.elim .inr False.elim
   have hR : ∀ q, (σ.own q ∨ scratch st'.data Sr q ∨ False ∨ (st'.data.dmem.get? q).isNone) →
       ¬InRegions t.blocks q := fun q hq hin => by
     obtain ⟨-, hno, hsome⟩ := built_byte hB1 (inRegions_right (xs := []) hin)
@@ -327,20 +325,20 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     · exact built_not_scratch hC0 hSr hB1 hrsp (inRegions_right hin) h
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
-  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hrt1
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
+    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) (8 * (keysOf n)[i].2.1.length) :=
       ⟨hH.1, hH.2.1, fun j hj => ⟨((hH.2.2 j hj).1.elim (fun h => hB.1.2 _ h)
-        fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim), (hH.2.2 j hj).2.1⟩⟩
+        fun h => h.elim (fun h => hk1.isNoneRt h) False.elim), (hH.2.2 j hj).2.1⟩⟩
     refine .inr ⟨by rw [gb]; exact h0, by rw [gb]; exact hal8 3 (by decide) (by rw [show (2 : Nat) ^ 3 = 8 from rfl]; omega),
       hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
     rw [gb]
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR
+    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR
       (ns := [(reg st2.data .rax, 8 * (keysOf n)[i].2.1.length)]) (List.Perm.of_eq hl)
       (fun b hb => by simp only [List.mem_singleton] at hb; subst hb; exact hnew)
     simpa using this
@@ -362,9 +360,9 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
     (hret : A.ret = ret) (hB6 : B.rs.length = 6) (hal : B.aliases = []) (hbd : B.bounds = []) (ok1 : edgeOk2 [] A B 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
     (cov1 : (A.dirty ++ []).all (covered [] [] A B) = true) {Q : MachineState → Prop}
     (hQ : ∀ st, AtStop st → Q st)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Q st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pq K rt σ0 m0 n i) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pq K rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -395,9 +393,9 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
     (cov : (A.dirty ++ lim ++ []).all (covered [] (exOf [] []) A B) = true)
     (rsp0 : S0.reg .rsp = some (.ptr 0 0)) (rdi0 : S0.reg .rdi = some (.var K.b))
     (rsi0 : S0.reg .rsi = some (.var 22)) (rdx0 : S0.reg .rdx = some (.var 24))
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pq K rt σ0 m0 n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pq K rt σ0 m0 n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pc K rt σ0 m0 n i) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pc K rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   have hC := ctx hpre hS
   have hstd := src_std hpre hS hA hc h4
@@ -426,7 +424,7 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
   obtain ⟨hlive, hnb⟩ := built_live hB hxin
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hk1' : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   obtain ⟨hlive5, hnb5⟩ := built_live hB (List.mem_append_right _ (node_block t))
   have hrt1 : RtOk rt σ0 m0 σ st1.data := rtOk_leaf hC hA hstd hm hw0 wk hB.1 fun r hr b sz hb => by
@@ -450,9 +448,9 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
     mine_leaf hC hA (std0_dirty hc) hm hw0 lo (hsb j hj)
   have hnew1 := hnb.kept hk1'
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sr ∧ st1.data.df = false := by
-    refine ⟨?_, callee_stackOk hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
+    refine ⟨?_, callee_stackOk_rt hC hSr hrsp hk1, (df_leaf hm).trans hdf⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
-    refine ⟨callee_stackOk hC (by omega) hrsp hk1, hnew1.1, fun j hj => by rw [hsrc1 j hj]; exact (hsb j hj).1,
+    refine ⟨callee_stackOk_rt hC (by omega) hrsp hk1, hnew1.1, fun j hj => by rw [hsrc1 j hj]; exact (hsb j hj).1,
       hnew1.2.1, hsnw, apart_of_new (by omega) (fun j hj => (hnew1.2.2 j hj).1) (by omega)
         fun j hj => ⟨(hsb j hj).1, (hsb j hj).2.1⟩, ?_⟩
     rw [hrsp]
@@ -501,7 +499,7 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
   refine ⟨⟨hfr.mono fun a ha => .inr (.inl ha),
       fun a ha => ha.elim (fun h => .inl (callee_out hC hSr hrsp h).1)
         fun h => (new_byte hnew1 h).elim (fun h => .inl (.inl h)) .inr,
-      fun r b sz hr j hj hrc => ?_, hkept, hsv.1⟩,
+      fun r b sz hr j hj hrc => ?_, hkept.toRel, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq hB6), (fun q hq => by rw [hal] at hq; cases hq),
     (fun q hq => by rw [hbd] at hq; cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) cov h))

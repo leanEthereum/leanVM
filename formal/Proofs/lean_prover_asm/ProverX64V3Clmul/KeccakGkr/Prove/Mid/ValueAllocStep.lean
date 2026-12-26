@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueAlloc
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopCopy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `AtInstance::value`'s dispatch: the accumulators' buffer (x86-64)
@@ -26,7 +27,8 @@ walk `w1272`: `T` is `TOPOLOGY`'s two counts' sum (`1277`–`1279`); `T > 2^57 -
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open ProverX64V3Clmul.Trace (eval_load add_ofNat_zero)
@@ -96,7 +98,7 @@ variable [Host] {k : Nat} {c : Call}
 regions are the entry's, `TOPOLOGY`'s and `posix_memalign`'s GOT slot. -/
 theorem topoRegs {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ topoRs ++ ex) (hlab : A.labels = entryC.labels ++ topoLabs) :
     (rs0 ++ topoRs).map (fun p ↦ (g p.1, p.2)) = entryC.regions (gE c) ++
       [(addrOf topologyLabel, topoBytes), (gotAddr "posix_memalign", 8)] := by
@@ -135,7 +137,7 @@ theorem topoRegs {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 `posix_memalign`'s GOT slot. -/
 theorem topoRegions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ topoRs)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ topoRs)
     (hlab : A.labels = entryC.labels ++ topoLabs) :
     (A.envAt k g st.data).regions = entryC.regions (gE c) ++
       [(addrOf topologyLabel, topoBytes), (gotAddr "posix_memalign", 8)] := by
@@ -182,7 +184,7 @@ theorem topoRegs_clean (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat}
 /-- **A byte of a `topoCut` cut's regions** is no outer memory and was data memory at the entry. -/
 theorem topo_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ topoRs)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ topoRs)
     (hlab : A.labels = entryC.labels ++ topoLabs) {p : BitVec 64}
     (hp : InRegs (A.envAt k g st.data) p) : ¬Out c p ∧ (c.m0.dmem.get? p).isSome := by
   obtain ⟨r, b, n, hr, hin⟩ := hp
@@ -209,7 +211,7 @@ private theorem frame_noGift {S : Nat} (h : RtPost rt S σ σ' G m m') (hn : NoG
       · exact .inr (.inl (.inl h'))
       · exact .inr (.inl (.inr h'))
       · exact .inr (.inr (.inr h'))),
-    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.2.2.2.2.2⟩
+    fun p hp ↦ (hn p hp).elim .inl fun h' ↦ .inr (.inl h'), h.got, h.threads⟩
 
 end
 
@@ -220,19 +222,19 @@ variable [Host] {k : Nat} {c : Call}
 /-- **`posix_memalign(&1032(%rsp), 128, 128 T)`** from `w1272`'s call leaf (`T` below `2^57`): at
 `c1309` with `PPm`. -/
 theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st)
+    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st (rtRel (RelC c)))
     (hm : Match (c1272T.envAt k g st.data) w1272.S2 st1.data)
     (hpc : Stop.Ok (c1272T.envAt k g st.data) k st1 (.call "posix_memalign" 1309))
     (hT57 : c.X.T < 2 ^ 57)
     (htopo : topoT.eval (c1272T.envAt k g st.data) = BitVec.ofNat 64 c.X.T) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st2) st1 := by
+      (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨r8, rdi, rsi, rdx, cW, cW1576, -⟩ := w1272_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   set env := c1272T.envAt k g st.data with henv
   have hb0 := region0 hA rfl
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r8]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -279,7 +281,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have := hsr _ h
     rw [hout, add_add_ofNat, hframe _ (by omega)] at this
     omega
-  have hmap : Mapped st1.data.dmem out 8 := fun i hi ↦ hk01 _ (he.stack_mapped (houtS i hi))
+  have hmap : Mapped st1.data.dmem out 8 := fun i hi ↦ hk01.getRt (he.stack_not_rel (houtS i hi)) (he.stack_mapped (houtS i hi))
   have hnw : NoWrap out 8 := by
     unfold NoWrap
     rw [hout, hframe _ (by omega)]
@@ -290,14 +292,14 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     rw [← e] at hs
     exact he.rt.2.2.2.2.2 l hl i hi hs
   have hcl : cstk ∈ pmClim := List.mem_cons_self
-  refine (At2.call hA hm hpc (hpm σc) ⟨hpre, ⟨7, by decide, by rw [hrsi]; decide⟩,
+  refine (At2.call hA hm hpc (hpm σc) ⟨⟨hpre, ⟨7, by decide, by rw [hrsi]; decide⟩,
       by rw [hrdi]; exact hmap, by rw [hrdi]; exact hnw,
       by rw [hrdi]; exact fun i hi ↦ ⟨houtO i hi, houtNS i hi⟩, by rw [hrdi]; exact hgot,
-      by rw [hrdx]; omega, hP1.p.k.df⟩ rfl
+      by rw [hrdx]; omega⟩, hP1.p.k.df⟩ rfl
     (σ := σPm) (res := [(.rax, 130)]) (resM := [(0, 1048, 131)]) (p := 10) (lim := lim0)
     (clim := pmClim) (cp := []) (Rc := RcOf c env) e1309 fun st2 hq ↦ ?_).mono
     fun _ h ↦ ⟨_, h⟩
-  simp only at hq
+  simp only [PosixMemalignPost] at hq
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
   rw [hrdi, hrdx, show (reg st1.data .rsi).toNat = 128 by rw [hrsi]; rfl] at hcase
   set g' := gC σPm [(.rax, 130)] [(0, 1048, 131)] env st2.data with hg'
@@ -363,7 +365,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       · have hon : out.toNat = c.base.toNat + 1048 := hframe 1048 (by omega)
         rw [inRange_iff (by omega)] at hx
         omega
-      · exact not_isNone_of_isSome (hk01 _ (he.stack_mapped hq)) hx
+      · exact not_isNone_of_isSome (hk01.getRt (he.stack_not_rel hq) (he.stack_mapped hq)) hx
   have hmuL : 24 * (firstM c).mu.length = 384 := by
     rw [show (firstM c).mu = muM c from rfl, muM_length he]
   have hk' : MidK c g' st2.data :=
@@ -386,7 +388,7 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
       b ∈ σ'.live ∧ ∀ p, InRange b.1 b.2 p → (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧
         ¬c.X.Shared lines st1.data.dmem p ∧ ¬PsBytes c p := fun b hb σ' hl ↦
     ⟨hl b (hrun1.blocks b hb).1, fun p hp ↦ ⟨(hrun1.blocks b hb).2 p hp, hrun1.blOff b hb p hp⟩⟩
-  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1 hcl (Wx := InRange out 8) hWx hreg hfr.1.1
+  refine ⟨callEff_rt he hA rfl hrun1 hr1 hcl (Wx := InRange out 8) hWx hreg hfr.1.1
       hsame hfr.2 _ _,
     fun q hq ↦ (by cases hq), fresh2_none (by decide),
     fun q hq ↦ (by rw [show c1309.aliases = [] from rfl] at hq; cases hq),
@@ -418,7 +420,11 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have hps := hrun1.ps_call he hf hpsW (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     refine .inl ⟨hax, hal, ⟨lines, σ2, hrun1.call he hf hW' (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ by
+        rw [hl] at hb
+        rcases List.mem_cons.mp hb with rfl | hb
+        · exact .inr fun p hp ↦ (hrun1.off_of_born he (hnew p hp)).1
+        · exact .inl hb) (bl' := (q, 128 * c.X.T) :: blk1239 c g) (fun b hb ↦ ?_)
       hps⟩, fun b hb ↦ ?_, List.pairwise_cons.mpr ⟨fun b hb ↦ ?_, hdj⟩⟩
     · rcases List.mem_cons.mp hb with rfl | hb
       · exact ⟨by rw [hl]; exact List.mem_cons_self, fun p hp ↦
@@ -439,15 +445,16 @@ theorem pm_leaf (he : Entry c) (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → B
     have hps := hrun1.ps_call he hf (fun p hp ↦ hpsW p (.inl hp)) (fun _ h ↦ h.elim) fun b hb ↦
       hl' b (hrun1.psLive he b hb)
     exact .inr ⟨hax, ⟨lines, σ2, hrun1.call he hf (fun p hp ↦ hW' p (.inl hp)) (fun _ h ↦ h.elim)
-      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
+      (fun b hb ↦ .inl (hl' b hb)) (fun b hb ↦ .inl (by rw [hl] at hb; exact hb))
+      (fun b hb ↦ hold b hb σ2 hl') hps⟩, hpos, hdj⟩
 
 /-- **From `TOPOLOGY`'s read** (`c1272T`): a stop (`handle_error` for `T` above `2^57 - 1`), or
 `posix_memalign`'s return (`c1309`) with `PPm`. -/
 theorem c1272T_walk (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpm : PosixMemalignSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨-, -, -, -, -, -, r16⟩ := w1272_ok
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.run
   have hT64 := DispAt.T_lt hr.disp

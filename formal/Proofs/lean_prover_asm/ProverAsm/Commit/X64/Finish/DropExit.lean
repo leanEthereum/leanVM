@@ -62,14 +62,15 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {up fp : BitVec 64}
 
 /-- The runtime's postcondition at a state with the frame popped. -/
 theorem drt_of (hpre : DropPre rt S σ0 up ups cnt fp n m0) {σ : RtState} {m1 : MachineData}
-    (hsv : Saved m0 m1)
+    (hsv : SavedRel (RelF σ0 (Xd ups cnt fp n)) m0 m1)
     (hso : SameOutside m0.dmem m1.dmem (fun a =>
       scratch m0 S a ∨ OutF σ0 S 48 m0 (Xd ups cnt fp n) a ∨ Unm m0 a))
-    (hrt : RtIn rt σ0 m0 (Xd ups cnt fp n) σ m1) :
-    RtPost rt S σ0 σ (InRegions (dropBlocks up ups cnt fp n)) m0 m1 := by
+    (hrt : RtIn rt σ0 m0 (Xd ups cnt fp n) σ m1) (ht : SameThreads σ0 σ) :
+    RtPostFree rt S σ0 σ (InRegions (dropBlocks up ups cnt fp n)) m0 m1 := by
   have hX : ∀ a, Xd ups cnt fp n a → InRegions (dropBlocks up ups cnt fp n) a :=
     fun a ⟨r, hr, h⟩ => ⟨r, List.mem_cons_of_mem _ hr, h⟩
-  refine ⟨hsv, hrt.1, hrt.2.1, hso.mono fun a h => ?_, fun a h => ?_, hrt.2.2.1⟩
+  refine ⟨rtPostFree_saved hsv fun a h => h.elim .inl fun h => .inr (hX a h), hrt.1, hrt.2.1,
+    hso.mono fun a h => ?_, fun a h => ?_, hrt.2.2.1, ht⟩
   · rcases h with h | h | h
     · exact .inr (.inl h)
     · rcases out_scratch (dpre_rt hpre) h with h | h | h
@@ -84,17 +85,17 @@ theorem drt_of (hpre : DropPre rt S σ0 up ups cnt fp n m0) {σ : RtState} {m1 :
 
 /-- **`DropPost` at a state with the frame popped.** -/
 theorem dpost_of (hpre : DropPre rt S σ0 up ups cnt fp n m0) {σ : RtState} {m1 : MachineData}
-    {F : List (BitVec 64 × Nat)} (hsv : Saved m0 m1) (hdf : m1.df = false)
+    {F : List (BitVec 64 × Nat)} (hsv : SavedRel (RelF σ0 (Xd ups cnt fp n)) m0 m1) (hdf : m1.df = false)
     (hso : SameOutside m0.dmem m1.dmem (fun a =>
       scratch m0 S a ∨ OutF σ0 S 48 m0 (Xd ups cnt fp n) a ∨ Unm m0 a))
     (hrt : RtIn rt σ0 m0 (Xd ups cnt fp n) σ m1) (hl : LiveIn σ0 σ F)
     (hF : ∀ f ∈ F, f ∈ dropBlocks up ups cnt fp n) : DropPost rt S σ0 up ups cnt fp n m0 m1 :=
-  ⟨σ, drt_of hpre hsv hso hrt, hdf, hl.1, fun b hb hb2 hap => hl.2 b hb hb2 fun f hf => hap f (hF f hf)⟩
+  ⟨σ, drt_of hpre hsv hso hrt hl.2.2, hdf, hl.1, fun b hb hb2 hap => hl.2.1 b hb hb2 fun f hf => hap f (hF f hf)⟩
 
 /-- **The tail call of `free` on the outer box** returns with `DropPost`. -/
 theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfree : FreeSpec rt Sr)
     (hSr : Sr ≤ S) {σ : RtState} {st : MachineState} (hpc : st.pc = Kraken.label! "free")
-    (hrsp : rspOf st.data = rspOf m0) (hret : retOf st.data = retOf m0) (hsv : Saved m0 st.data)
+    (hrsp : rspOf st.data = rspOf m0) (hret : retOf st.data = retOf m0) (hsv : SavedRel (RelF σ0 (Xd ups cnt fp n)) m0 st.data)
     (hdf : st.data.df = false)
     (hso : SameOutside m0.dmem st.data.dmem (fun a =>
       scratch m0 S a ∨ OutF σ0 S 48 m0 (Xd ups cnt fp n) a ∨ Unm m0 a))
@@ -104,7 +105,6 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
   have hrt0 := dpre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt0
   have hX := fun a h => xd_off (a := a) hpre h
-  have hk : Kept m0.dmem st.data.dmem := hsv.2
   have hmemU : (up, 16 * ups.length) ∈ dropBlocks up ups cnt fp n := List.mem_cons_self
   obtain ⟨hlive0, hmapU⟩ := dpre_blocks hpre _ hmemU (by simp only; omega)
   have hoffU := (dRs_off hpre (List.mem_cons_of_mem _ hmemU)).1
@@ -124,7 +124,13 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
     refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
       fun a ha => hrt.not_stack hrt0 hX (hsr a ha), hrt.2.2.1,
       fun l hl i hi ha => hrt0.2.2.2.2.2 l hl i hi (hsr _ ha)⟩
-    · have := hk _ (hrt0.1.2.2 (S - Sr + i) (by omega))
+    · have hsr' : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sr + i)) := by
+        unfold scratchRet InRange
+        have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+        rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+        omega
+      have := hsv.kept.getRt (R := fun a => σ0.own a ∨ Xd ups cnt fp n a)
+        (fun h => h.elim (stack_ok hrt0 hsr').2 fun h => hX _ h hsr') (hrt0.1.2.2 (S - Sr + i) (by omega))
       have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - Sr + i) =
           rspOf st.data - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
         apply BitVec.eq_of_toNat_eq
@@ -135,18 +141,30 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
   obtain ⟨d, pc⟩ := st
   simp only at hpc
   subst hpc
+  have hoffR : ∀ i < 16 * ups.length, ¬scratchRet d Sr (up + BitVec.ofNat 64 i) := fun i hi h => by
+    have h1 := hoffU.1
+    have h2 := hoffU.2
+    have hr : rspOf d = rspOf m0 := hrsp
+    unfold NoWrap at h1
+    unfold Apart at h2
+    dsimp only at h1 h2
+    unfold scratchRet at h
+    rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega),
+      toNat_add_ofNat _ _ (by omega)] at h
+    rw [toNat_sub_ofNat hS0] at h2
+    omega
   refine Eventually.mono (hfree σ (16 * ups.length) d
-    ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ hmapU.of_kept hk, hrdi ▸ hoffU.1⟩⟩, hdf⟩) fun st' h => ?_
+    ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ (show Mapped d.dmem up (16 * ups.length) from fun i hi => (hrt.2.1.2.2 _ hlive).1 i hi), hrdi ▸ ⟨hoffU.1, hoffR⟩⟩⟩, hdf⟩) fun st' h => ?_
   obtain ⟨hpc', hrsp', ⟨σ', hal⟩, hdf'⟩ := h
   rw [hrdi] at hal
-  have hpost : RtPost rt Sr σ σ' (InRange up (16 * ups.length)) d st'.data ∧
+  have hpost : RtPostFree rt Sr σ σ' (InRange up (16 * ups.length)) d st'.data ∧
       LiveIn σ0 σ' (freedL ups cnt fp n ups.length ++ [(up, 16 * ups.length)]) := by
     rcases hal with ⟨-, hp1, hl1⟩ | ⟨-, hp1, hl1⟩
-    · exact ⟨RtPost.mono hp1 fun _ h => h.elim, hl.same hl1 _⟩
-    · exact ⟨hp1, hl.erase (by simp only; omega) hl1⟩
+    · exact ⟨(hp1.mono_rt fun _ h => h.elim).toFree, hl.same hl1 hp1.2.2.2.2.2.2 _⟩
+    · exact ⟨hp1, hl.erase (by simp only; omega) hl1 hp1.2.2.2.2.2.2⟩
   refine ⟨hpc'.trans hret, by rw [hrsp', hrsp], σ',
-    RtPost.trans (drt_of hpre hsv hso hrt) hpost.1 hrsp hSr (fun a h => ⟨_, hmemU, h⟩) hS0, hdf',
-    fun b hb => hpost.2.1 b hb, fun b hb hb2 hap => hpost.2.2 b hb hb2 fun f hf hf2 => ?_⟩
+    RtPostFree.trans_rt (drt_of hpre hsv hso hrt hl.2.2) hpost.1 hrsp hSr (fun a h => ⟨_, hmemU, h⟩) hS0, hdf',
+    fun b hb => hpost.2.1 b hb, fun b hb hb2 hap => hpost.2.2.1 b hb hb2 fun f hf hf2 => ?_⟩
   simp only [List.mem_append, List.mem_singleton] at hf
   rcases hf with hf | rfl
   · exact hap f (freedL_sub le_rfl hf) hf2

@@ -258,7 +258,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **`c2032`'s regions**: the entry's, and the stack arguments' `32` bytes. -/
 theorem c2032_regions {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st (rtRel (RelC c))) :
     (c2032.envAt k g st.data).regions = entryC.regions (gE c) ++ [(g 75, 32)] := by
   have hlab : ∀ l r, entryC.labels.lookup l = some r →
       (c2032.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec := fun l r h ↦
@@ -289,7 +289,7 @@ theorem c2032_regions {P : (Nat → BitVec 64) → MachineData → Prop} {g : Na
 
 /-- `c2032`'s stack arguments' region lies `32` bytes below the frame's region. -/
 theorem c2032_g75 {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st (rtRel (RelC c))) :
     g 75 = c.base - BitVec.ofNat 64 32 := by
   have hreg := c2032_regions hA
   have h0 : (c2032.envAt k g st.data).regions[0]? = some (c.base, 2016) := by
@@ -322,7 +322,7 @@ theorem c2032_r8 (he : Entry c) {p : BitVec 64} (hp : InRange (c.base - BitVec.o
 /-- **A byte outside `c2032`'s regions**: one of `OutT` off the entry's stack, one unmapped at the
 entry, or one of `c.lo`'s below the stack arguments. -/
 theorem c2032_notIn (he : Entry c) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2032 P g st (rtRel (RelC c)))
     {q : BitVec 64}
     (hq : (OutT c q ∧ ¬scratchRet c.m0 c.n q) ∨ Unm c.m0 q ∨
       (scratchRet c.m0 c.n q ∧ q.toNat < c.base.toNat - 32)) :
@@ -392,13 +392,14 @@ theorem callEffG {env : Env} {B : Cut2} {g' : Nat → BitVec 64} {p N : Nat}
     {clim : List (Nat × Nat × Nat)} {σc : RtState} {Wx : BitVec 64 → Prop} {d1 d2 : MachineData}
     (hcat : ∀ q, (σc.own q ∨ scratch d1 N q ∨ Wx q ∨ (d1.dmem.get? q).isNone) →
       InLim env clim q ∨ RcOfT c env q)
-    (hk : Kept d1.dmem d2.dmem)
+    {Gr : BitVec 64 → Prop} (hk : KeptOff (fun q ↦ σc.own q ∨ Gr q) d1.dmem d2.dmem)
+    (hrel : ∀ q, σc.own q ∨ Gr q → RcOfT c env q ∧ (RelC c q ∨ Unm c.m0 q))
     (hs : SameOutside d1.dmem d2.dmem
       (fun q ↦ σc.own q ∨ scratch d1 N q ∨ Wx q ∨ (d1.dmem.get? q).isNone))
     (hsv : ∀ r, calleeSaved r = true → d2.regs.get64 r = d1.regs.get64 r) :
-    CallEff env (OutT c) c.m0 B g' p clim (RcOfT c env) d1 d2 :=
+    CallEff env (OutT c) c.m0 B g' p clim (RcOfT c env) d1 d2 (rtRel (RelC c)) :=
   ⟨fun q hq ↦ hs q fun hx ↦ hq ((hcat q hx).elim .inl fun h ↦ .inr (.inl h)),
-    fun _ hq ↦ hq.1, fun r b n hr _ hi hq ↦ hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩
+    fun _ hq ↦ hq.1, fun r b n hr _ hi hq ↦ hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk.map_rt hrel, hsv⟩
 
 end
 
@@ -413,9 +414,9 @@ variable [Host] {k : Nat} {c : Call}
 /-- **`open`'s call**: from `c2032`, its return at `c2046` with the drops' state, or a stop. -/
 theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hopen : OpenKSpec c.rt (c.S - 32) c.X) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st' ∨ AtStop st') st := by
+      At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, heq, he0,
     he1, hs, hs0, hs1, hcw, hc0, hc1, hbw, hb0, hb1, hcont⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -532,7 +533,7 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hrsP := open_regions he hrun (L3 := bl2058 g) hpos hdisj
   have hpre := hrun1.tcallPre he (j := 2032) (N := c.S - 32) (by norm_num) (by norm_num)
     (by simp only [Call.n, proveFrame]; omega) hr1 hdf1 hrsP.2 hrsP.1
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hla := hrun1.frame.2.2.1
   -- The callee's stack: from `c.lo` to `24` below the frame's region.
   have hrspN : (rspOf st1.data).toNat = (rspOf c.m0).toNat - 2032 := by
@@ -618,7 +619,8 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
     · rw [hr8]
       exact kSlice_move he.committed.2 fun p hp hmp ↦ ⟨⟨hp, hmp⟩, hrd1 p hp hmp⟩
     · rw [hrdi1]; exact hRd
-    · rw [hrdi1]; exact fun i hi ↦ hk01 _ (he.outMap i hi)
+    · rw [hrdi1]; exact fun i hi ↦
+        hk01.getRt (fun h ↦ he.opening_not_prov (inRange_of_lt _ hi) (prov_of_rel h)) (he.outMap i hi)
     · exact claimAt_move hcl (fun p hp ↦ ⟨trivial, (hmvF 1048 456 _ (by norm_num) (by norm_num)
         hmemC p hp).2⟩) fun i hi ↦ hkeep _ (.inl ⟨1048, 456, by norm_num, by norm_num,
           inRange_of_lt _ (by omega)⟩)
@@ -676,7 +678,11 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
   obtain ⟨o, sp', pf', σ2, ob, sb, hdr, hop, w1, w2, w3, w4, htc⟩ := hq
   have hrp := htc.1
   have hg' : gC [] [] [] env st2.data = g := rfl
-  refine ⟨callEffG (N := c.S - 32) (σc := σc) (fun q hq ↦ ?_) hrp.1.2 hrp.2.2.2.1 hrp.1.1,
+  refine ⟨callEffG (N := c.S - 32) (σc := σc) (fun q hq ↦ ?_) hrp.1.2
+      (fun q hq ↦
+        have hp : Prov c q := hq.elim (fun h ↦ hrun1.born (.inl h)) fun h ↦
+          hrun1.gv_prov (F := a.taken) (fun b hb ↦ List.mem_append_left _ hb) (.inr (.inr h))
+        ⟨hprovR q hp, rel_of_prov hp⟩) hrp.2.2.2.1 hrp.1.1,
     fun q hq ↦ (by cases hq), fresh2_none (Nat.le_refl _), fun q hq ↦ (by cases hq),
     fun q hq ↦ ?_, fun x hx ↦ ?_, ?_⟩
   · -- What `open` may change.
@@ -705,7 +711,7 @@ theorem open_step (hp : Placed WitnessProve.code k) (he : Entry c)
           simp only; rw [inRange_iff he.apart3.2.1] at hq; omega, by
           simp only; rw [inRange_iff he.apart3.2.1] at hq; simp only [psSize] at hq; omega⟩
       · exact .inr (hprovR q (hrun1.pvFrom q hq))
-      · rcases (Disp.W_congr hrun1.arr q).mp hq with h | h | ⟨i, hi, hin⟩
+      · rcases Disp.W_since hrun1.started hq with h | h | ⟨i, hi, hin⟩
         · exact .inr ⟨.inl (.inl (.inr (.inr (.inl h)))), c2032_notIn he hA
             (.inl ⟨.inl (.inr (.inr (.inl h))), fun hs ↦ he.stackX q hs (.inl (.inl h))⟩)⟩
         · exact .inr ⟨.inl (.inl (.inr (.inr (.inr (.inl h))))), c2032_notIn he hA

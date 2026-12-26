@@ -42,7 +42,7 @@ theorem Run.colA_succ (r : Run) (i j : Nat) : r.colA i (j + 1) = 24#64 + r.colA 
 /-- **To the first column**: the name's cut's leaf at the columns' loop, a column left. -/
 theorem name_inner (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lName L st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lInnerHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 6 40 8) (.load 6 40 8)) (.lit 0)).eval
@@ -51,7 +51,7 @@ theorem name_inner (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     (hok : edgeOk2 sigNI (lName L st) (lInnerHead L st) 7 S [] = true)
     (hcv : ((lName L st).dirty ++ []).all (covered sigNI [] (lName L st) (lInnerHead L st)) = true) :
     At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i 0)
-      (gOf sigNI ((lName L st).envAt c.k g s.data)) s1 := by
+      (gOf sigNI ((lName L st).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hp := hA.p
   have hi := hp.lt
   have hrt := hp.lf.rt
@@ -101,7 +101,7 @@ theorem name_inner (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
 /-- **No column**: the name's cut's leaf past the columns. -/
 theorem name_cols (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lName L st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lColsHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 6 40 8) (.load 6 40 8)) (.lit 0)).eval
@@ -109,7 +109,7 @@ theorem name_cols (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st 
     (hok : edgeOk2 sigNC (lName L st) (lColsHead L st) 7 S [] = true)
     (hcv : ((lName L st).dirty ++ []).all (covered sigNC [] (lName L st) (lColsHead L st)) = true) :
     At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i)
-      (gOf sigNC ((lName L st).envAt c.k g s.data)) s1 := by
+      (gOf sigNC ((lName L st).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hp := hA.p
   have hi := hp.lt
   have hrt := hp.lf.rt

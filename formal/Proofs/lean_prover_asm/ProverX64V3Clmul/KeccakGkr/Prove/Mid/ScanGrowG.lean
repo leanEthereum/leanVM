@@ -54,6 +54,10 @@ theorem groupsAt_moved {d d' : DataMem} {a a' : BitVec 64} {gs : List (Nat × Li
   rw [hsp]
   exact (hs i hi).sub (by omega)
 
+theorem foldl_erase_sub {x : Region} : ∀ {ob l : List Region}, x ∈ ob.foldl List.erase l → x ∈ l
+  | [], _, h => h
+  | _ :: _, _, h => List.mem_of_mem_erase (foldl_erase_sub h)
+
 theorem foldl_erase_mem {l : List Region} {x : Region} {ob : List Region} (hl : ob.length ≤ 1)
     (hx : x ∈ l) (hxo : x ∉ ob) : x ∈ ob.foldl List.erase l := by
   match ob, hl with
@@ -93,7 +97,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem grow_step (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {t : Nat} (ht : t < 2) {A B : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PGl c t) g st) (hE : OnEntry A)
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PGl c t) g st (rtRel (RelC c))) (hE : OnEntry A)
     (hk100 : (⟨0, 104, 8, .var 100⟩ : Write) ∈ A.S.known)
     (hk101 : (⟨0, 112, 8, .var 101⟩ : Write) ∈ A.S.known)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -112,7 +116,7 @@ theorem grow_step (he : Entry c)
       (regOf S r).eval (A.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n))
     (hfull : g 102 = g 100) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2 ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH B (PGp c t) g' st2 (rtRel (RelC c)) ∧
         g' 71 = (regOf S r).eval (A.envAt k g st.data)) ∨ AtStop st2) st1 := by
   obtain ⟨hk, hp, j, gs, hgd, hj, h71⟩ := hA.p
   let env := A.envAt k g st.data
@@ -120,7 +124,7 @@ theorem grow_step (he : Entry c)
   have hb0 := region0 hA hA0
   obtain ⟨e1, e2, e3, e4, en, eS⟩ := he.rsp_toNat
   have hK1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hK1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hK1
   have hs1 := hm.sameOutside_within hA.wf hWm
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
@@ -228,8 +232,8 @@ theorem grow_step (he : Entry c)
     (p := 8) (lim := lim0) (clim := [cstk, (0, 104, 120)]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hpost ↦ ?_).mono fun st2 h ↦
       h.elim (fun h ↦ .inl ⟨_, h, by simp [gC, σgrow, sv]⟩) .inr
-  obtain ⟨σ2, h', hrp, hraw2, hcap2, -, -, hbl2, hbytes, hlv, hmv, hno2, -, hdf2⟩ := hpost
-  have hf := Frame.of_post hrp
+  obtain ⟨σ2, h', hrp, hraw2, hcap2, -, -, hbl2, hbytes, hlv, hmv, hno2, -, -, hdf2⟩ := hpost
+  have hf := Frame.of_postRel hrp fun _ h ↦ .inr h
   set g' := gC (σgrow S r) [] [(0, 104, 100), (0, 112, 101)] env st2.data with hg'
   have hkeepG : ∀ i, i ≠ 71 → i ≠ 73 → i ≠ 100 → i ≠ 101 → g' i = g i := fun i h1 h2 h3 h4 ↦
     gC_keep (fun q hq ↦ by
@@ -259,10 +263,20 @@ theorem grow_step (he : Entry c)
     simp only [grpBl, capBl, hg100, hg101, VecHdr.block]
   -- The run after the call: the new buffer in place of the old.
   have hG : ∀ p, (InRange (reg st1.data .rdi) 16 p ∨ InRegions (h.block 24) p) →
-      (scratchRet c.m0 c.n p ∧ ¬σ2.own p) ∨ ∃ x ∈ grpBl g, InRange x.1 x.2 p := fun p hp ↦ by
+      (scratchRet c.m0 c.n p ∧ ¬σ2.own p ∧ (st2.data.dmem.get? p).isSome) ∨ ∃ x ∈ grpBl g, InRange x.1 x.2 p := fun p hp ↦ by
     rcases hp with hp | hp
-    · exact .inl ⟨hrdiS _ (hrdi1 ▸ hp), hno2 p ⟨_, List.mem_singleton_self _, hp⟩⟩
+    · exact .inl ⟨hrdiS _ (hrdi1 ▸ hp), hno2 p ⟨_, List.mem_singleton_self _, hp⟩, by
+        -- the header's two words are there after the call
+        obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
+        by_cases h8 : i < 8
+        · exact hraw2.1.1 i h8
+        · have h := hraw2.2.1 (i - 8) (by omega)
+          rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_add_ofNat, show 8 + (i - 8) = i by omega] at h
+          exact h⟩
     · exact .inr hp
+  have hGr : ∀ q, InRegions (h.block 24) q → c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q := fun q hq ↦ by
+    obtain ⟨x, hx, hin⟩ : ∃ x ∈ grpBl g, InRange x.1 x.2 q := hq
+    exact (hr.blocks x (hgb x hx)).2 q hin
   have hlive : ∀ x ∈ σc.live, x ∉ grpBl g → x ∈ σ2.live := fun x hx hxo ↦ by
     rw [hlv]
     exact List.mem_append_right _ (foldl_erase_mem hgl hx hxo)
@@ -274,7 +288,9 @@ theorem grow_step (he : Entry c)
       · refine .inr fun p hp ↦ ?_
         obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
         exact ((hh x hx).2.2 i hi).1⟩
-  have hr2 := hr.replace he hr1 hpos hgb hf hG hlive hnb
+  have hr2 := hr.replace he hr1 hpos hgb hf hG hlive hnb fun x hx ↦ by
+    rw [hlv] at hx
+    exact (List.mem_append.mp hx).elim .inr fun hx ↦ .inl (foldl_erase_sub hx)
   have hfilt : bl.filter (fun x ↦ decide (x ∉ grpBl g)) = keep := by
     rw [hbl_eq, List.filter_append, List.filter_eq_self.mpr (fun x hx ↦ by simpa using hko x hx),
       List.filter_eq_nil_iff.mpr (fun x hx ↦ by simpa using hx), List.append_nil]
@@ -308,7 +324,7 @@ theorem grow_step (he : Entry c)
       code88_toNat he _ (by omega)
     rw [e]
     refine hf.get_eq (fun ho ↦ (he.born_off (hr.born (.inl ho))).1 hst) (fun hs ↦ ?_)
-      (fun hg ↦ ?_) (hk01 _ (he.stack_mapped hst))
+      (fun hg ↦ ?_) (hk01.getRt (he.stack_not_rel hst) (he.stack_mapped hst))
     · rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by omega), hrs1, hpn] at hs
       omega
     · rcases hg with hg | ⟨y, hy, hiy⟩
@@ -382,8 +398,12 @@ theorem grow_step (he : Entry c)
         show c.base.toNat + 104 ≤ p.toNat ∧ p.toNat < c.base.toNat + 120
         omega
       · exact .inr (.inl ⟨x, hgb x hx, hin⟩)
-  refine ⟨callEff_rt he hA hA0 hk01 hr hr1 (clim := [cstk, (0, 104, 120)]) (by simp) hWx
-      (fun p hp ↦ .inl (regByte he hA hE hp)) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _,
+  refine ⟨callEff_rt he hA hA0 hr hr1 (clim := [cstk, (0, 104, 120)]) (by simp) hWx
+      (fun p hp ↦ .inl (regByte he hA hE hp)) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _
+      (fun q hq ↦ by
+        have hq' := hGr q hq
+        exact ⟨hq', fun hin ↦ (born_out hq').elim (regByte he hA hE hin).1
+          (not_unm_of_isSome (regByte he hA hE hin).2)⟩),
     ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro q hq
     cases hq

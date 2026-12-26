@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0
 /-- **From `cB`**: a stop entry, `cL` or `cC1`. -/
 theorem stepB (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hcal : CallocSpec rt Srt) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cB (fact rt σ0 m0 nl rw dw lw 4) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cB (fact rt σ0 m0 nl rw dw lw 4) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 4 g st.data) st := by
   obtain ⟨σr, hbase, hmf, hbox0⟩ := hA.p
   have h0 : (cB.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl

@@ -89,10 +89,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
 or at `.LBB677_15` (none). -/
 theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30) ∨
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30) st := by
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) ∨
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p
   obtain ⟨hst, htl, h30, h31, h32, h33, h34, h39, h40, h41, h42, h43, h44⟩ := hLp
   have hc : Std0 oh = true := by decide +kernel
@@ -208,7 +208,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
   · exact absurd (hz.symm.trans hcd.2.1) Bool.false_ne_true
   · -- no value in the slot: `.LBB677_15`
     have h0 : (g 35).toNat % 2 = 0 := of_decide_eq_true (htag.symm.trans hcd.2.2.2.1)
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     refine .done _ (.inr (.inr ⟨_, hA.next (B := h15) hm hpc (σ := σR) (p := 10) (lim := [])
       (by decide +kernel)
       (fresh_rows hpre hS hk (by decide +kernel) rfl rfl rfl ((gO 17 rfl).trans h17)
@@ -230,7 +230,7 @@ theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ 
     have hcx' : Cur (some x) (gOf σR E0) := by
       obtain ⟨c35, c36, c37, c38⟩ := hcx
       exact ⟨by rw [gO 35 rfl]; exact c35, (gO 36 rfl).trans c36, (gO 37 rfl).trans c37, (gO 38 rfl).trans c38⟩
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     refine .done _ (.inr (.inl ⟨_, hA.next (B := h8) hm hpc (σ := σR) (p := 10) (lim := [])
       (by decide +kernel)
       (fresh_rows hpre hS hk (by decide +kernel) rfl rfl rfl ((gO 17 rfl).trans h17)

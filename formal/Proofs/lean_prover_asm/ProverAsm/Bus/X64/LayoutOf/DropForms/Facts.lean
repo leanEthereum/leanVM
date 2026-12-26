@@ -1,8 +1,10 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
+public import ProverAsm.Runtime.Hole
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Keys
 public import ProverAsm.Bus.X64.LayoutTables.Frame
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `drop_glue::<[Form]>`: memory
@@ -34,6 +36,11 @@ set_option Elab.async false
 /-- The trees' blocks. -/
 abbrev treeBlocks (ns : List (Option Node)) : List (BitVec 64 × Nat) := ns.flatMap formBlocks
 
+/-- What the function's calls may release: the runtime's memory at the entry (`free` may unmap it) and
+the trees' blocks, which it frees (`At2`'s last argument). -/
+abbrev dRel (σ0 : RtState) (ns : List (Option Node)) : Option (BitVec 64 → Prop) :=
+  rtRel fun p => σ0.own p ∨ InRegions (treeBlocks ns) p
+
 /-- A cut's first regions are `rs0`, its label region `free`'s GOT slot, and its dirty ranges are on
 the frame or born regions. -/
 def Std0 (c : Cut2) : Bool :=
@@ -42,19 +49,19 @@ def Std0 (c : Cut2) : Bool :=
 /-! ## Memory along the function -/
 
 /-- **The runtime at `σ` in `d`**, the blocks `F` freed: its state, and its memory what it owned at
-the entry, what was not data memory then, or a freed block. -/
+the entry, what was not data memory then, or a freed block; the threads those of the entry. -/
 def RtF [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
-  RtAt rt σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions F a
+  RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions F a) ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**: the trees' blocks the live `L` and the freed `F`; the runtime at some
 `σ` after `F`, its live blocks `L` and the others of the entry's; the direction flag clear; the
-live blocks as at the entry. -/
+live blocks as at the entry; the hole as at the entry (`HoleKept`). -/
 def Mem [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (ns : List (Option Node))
     (L F : List (BitVec 64 × Nat)) (d : MachineData) : Prop :=
   d.df = false ∧ (L ++ F).Perm (treeBlocks ns) ∧
     (∃ σ σr, RtF rt σ0 m0 F σ d ∧ σ0.live.Perm (treeBlocks ns ++ σr) ∧ σ.live.Perm (L ++ σr)) ∧
-    DyingNext.Keep m0 L [] d
+    DyingNext.Keep m0 L [] d ∧ HoleKept m0 d
 
 /-! ## The entry state -/
 
@@ -147,7 +154,7 @@ theorem std0_dirty (hc : Std0 c = true) : DirtyOk 80 c = true := by
   exact hc.2
 
 /-- **The bases of the regions every cut has**: the frame, `free`'s GOT slot. -/
-theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st)
+theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns))
     (hc : Std0 c = true) : g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 18 = gotAddr "free" := by
   have hl : c.labels = [(gotLabel "free", 1)] := by
     simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.1.2
@@ -158,7 +165,7 @@ theorem base0 (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c 
 
 /-- **A `Std0` cut is standard**: the frame, `free`'s GOT slot (`N = 2`). -/
 theorem std_cut (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true) :
     StdCut 80 2 [] (treeBlocks ns) σ0 S m0 c g := by
   obtain ⟨h17, h18⟩ := base0 hA hc
   obtain ⟨hrt, -⟩ := pre_parts hpre
@@ -203,8 +210,8 @@ theorem live_split (hpre : DropFormsPre rt S σ0 fs ns m0) :
 theorem mem_entry (hpre : DropFormsPre rt S σ0 fs ns m0) : Mem rt σ0 m0 ns (treeBlocks ns) [] m0 := by
   obtain ⟨hrt, hdf, -⟩ := pre_parts hpre
   obtain ⟨σr, hσr⟩ := live_split hpre
-  refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h⟩, hσr, hσr⟩,
-    fun _ _ _ _ _ => rfl⟩
+  refine ⟨hdf, by simp, ⟨σ0, σr, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, hσr, hσr⟩,
+    fun _ _ _ _ _ => rfl, HoleKept.refl m0⟩
 
 end
 

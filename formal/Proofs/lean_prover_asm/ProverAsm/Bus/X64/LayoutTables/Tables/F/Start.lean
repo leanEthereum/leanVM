@@ -62,7 +62,7 @@ theorem fN_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 fC4 (GFacts rt σ0 m0 4 { rF0 with named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"]) (nl := names4)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_4]; exact hpc)
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl hA hm (by rw [colsLabel_4]; exact hpc)
     (derefTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) fN_call
     (by decide) fN_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) fN_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
@@ -75,7 +75,7 @@ theorem fC4_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 2064 �
       (fun st' => ∃ g', AtT k S σ0 m0 fC3 (GFacts rt σ0 m0 7 { rF0 with named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFC4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 4) (ns := ["v3_0", "v3_1", "v3_2"]) (nl := names3)
-    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl hA hm (by rw [colsLabel_3]; exact hpc)
+    hcols hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl hA hm (by rw [colsLabel_3]; exact hpc)
     (derefTab hpre) (by decide) (by decide) (by decide) (by decide) rfl (by decide) fC4_call
     (by decide) fC4_regs rfl (by decide +kernel) (by decide) (by decide) (by decide) fC4_writes (by decide)
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.GPowers
@@ -30,7 +31,7 @@ the view through the explicit words `e + 8` and `v`, the buffer mapped, the cons
 holding its pinned bytes, all apart and not wrapping) and a stack and return address apart from the
 job's bytes (`GPowersJ`); the invariant reads no byte that a claim writes (`gPowers_invFrame`).
 
-`gPowers_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one
+`gPowers_site`: from `drain`'s return on the job (`DrainReturnAt`) and the trampoline's contract (`JobSpec`, the one
 hypothesis left: the machine proof of the trampoline), `drain` leaves every word of the buffer as
 `gw j`, and every other byte as it was, outside the scratch stack and the pool's counter.
 `gPowers_site_model`: those words are the model's (`gPowers_deterministic`) when `gw` encodes the
@@ -280,22 +281,24 @@ clear. -/
 def GPowersPost (gw : Nat → BitVec 64) (base : BitVec 64) (n S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p =
-    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ Saved m m' ∧
+    if InRange base (8 * n) p then some (gByte gw base p) else m.dmem.get? p) ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧
     m'.df = false
 
-/-- **`g_powers`'s dispatch**: under the pool's contract for race-free jobs and the trampoline's
+/-- **`g_powers`'s dispatch**: from `drain`'s return on the job (`DrainReturnAt`, a hypothesis) and the trampoline's
 contract, `drain`, entered with the job published, the counter at `0`, the environment's chain in
 place (`GPowersInv`), the runtime's state and the workers' scratches in place, the job's bytes and
 its stack off them (`OffRt`), and its stack and return address apart from the job's bytes, leaves
 the buffer's words `gw j` (`GPowersPost`). -/
 theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 n : Nat} {data vt e v base : BitVec 64} (gw : Nat → BitVec 64)
     (hb : base.toNat + 8 * n < 2 ^ 64)
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (gPowersJob data vt n) cell (GPowersInv data e v base n)
-      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ [])) :
+      (GPowersJ data e v base n) (fun _ _ ↦ True) (gPowersEff gw base n) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (gPowersJob data vt n) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (gPowersJob data vt n) cell 0 w0 m ∧
         GPowersInv data e v base n m.dmem ∧ RtAt rt σ m.dmem ∧
@@ -306,12 +309,12 @@ theorem gPowers_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (GPowersPost gw base n S σ T lines) := by
   have he := gPowers_commute gw hb hcell
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
+  refine (hd _ Eq _ _ _ _ _ _ _ _ _ _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     (gPowers_confined gw hb hcell) (gPowers_invFrame data e v base n) (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (gPowers_raceFree base n)
-    (fun _ h ↦ h.elim) he.upTo m
+    (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
       hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

@@ -65,10 +65,10 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
     Spec (Kraken.label! entryLabel)
       (fun m ↦ Pre pF rt S σ (objs a) (programBlocks m.dmem a) m ∧ reg m .rdi = a ∧ ProgramOk m.dmem a ∧
         HintsJtAt m.dmem)
-      (fun m m' ↦ Post pF rt S σ (programBlocks m.dmem a) m m') := by
+      (fun m m' ↦ Post pF rt S σ (programBlocks m.dmem a) m m' ∧ HoleKept m m') := by
   intro m0 ⟨V, hrdi, hok, hjt⟩
   rw [hp.label entry_at, entry_eq]
-  have hst : Kept m0.dmem (⟨m0, 0⟩ : MachineState).data.dmem := fun _ h ↦ h
+  have hst := Left.of_kept (σ := σ) (all := programBlocks m0.dmem a) (m := m0) (dm := (⟨m0, 0⟩ : MachineState).data.dmem) fun _ h ↦ h
   have hwf : (E m0 m0 [(a, 216)] 0).WF :=
     wf1 ⟨V.frm_mapped hst, V.frm_noWrap⟩ (V.area_obj hst Cx.obj_a within_self (Nat.succ_pos 215))
   have hm : Match (E m0 m0 [(a, 216)] 0) eS m0 :=
@@ -82,7 +82,7 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   have P := V.pushed hwf hm1 q0_find q0_written q0_regs.1
   have C : Cx k kh rt S Sf σ a m0 st1.data := ⟨V, P, hp, hph, hdk, hfree, hS, hrdi, hok, hjt⟩
   have T : Tail pF rt S σ (programBlocks m0.dmem a) m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩
   have h13 : st1.data.regs.get64 .r13 = a := by
     rw [hm1.regs _ _ q0_regs.2]
     show a + BitVec.ofInt 64 0 = a
@@ -131,7 +131,7 @@ theorem programDrop_spec (PR : ProverAsm.Model.End.ProgramRepr)
       · exact (hbk b hb i hi).1
       · exact (hbk b hb i hi).2.1
   have h := prog_spec (S := S - 80) hp hph hdk hfree (by omega) (reg m .rdi) σ m ⟨V, rfl, hok, hjt⟩
-  refine h.mono fun st ⟨h1, h2, σ', hpost, _, hdf'⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
+  refine h.mono fun st ⟨h1, h2, ⟨σ', hpost, _, hdf'⟩, _⟩ ↦ ⟨h1, h2, ⟨σ', ?_⟩, hdf'⟩
   rw [hS80] at hpost
   rw [hbl]
   exact hpost

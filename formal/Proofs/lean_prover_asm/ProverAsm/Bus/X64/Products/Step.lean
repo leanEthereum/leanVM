@@ -249,9 +249,10 @@ theorem Base.next {g g' : Nat → BitVec 64} (hgg : ∀ j, BaseG j → g' j = g 
 /-- **A leaf at the next cut**: `B` under `σ`, its writes and `A`'s own dirty ranges in the stack
 (`StackLim`), `B`'s dirty ranges or the heap part; `Base` carried, `B`'s new regions, extra aliases and bounds and own facts given. -/
 theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
+    {rel : Option (BitVec 64 → Prop)}
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st rel)
     {Sy : SState} {st' : MachineState} (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOk2 σ A B p Sy lim = true) (hkeys : KeepsBase σ = true)
@@ -264,7 +265,7 @@ theorem pstep (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
       (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B (fun g d => Base m0 g d ∧ Q' g d)
-      (gOf σ (A.envAt k g st.data)) st' := by
+      (gOf σ (A.envAt k g st.data)) st' rel := by
   have hgg : ∀ j, BaseG j → gOf σ (A.envAt k g st.data) j = g j := fun j hj => gOf_base hkeys hj
   have hb := hA.p.1
   exact hA.next_out hm hpc hok hfr (std_aliases hBs hgg hb hal) (std_bounds hpre hAs hBs hgg hb hA.m hbd)
@@ -275,9 +276,10 @@ results `res` (registers); the leaf's and the callee's ranges in the stack or th
 `Base` carried from the callee's direction flag; the callee's effect (`CallEff`), `B`'s new regions,
 extra aliases and bounds and own facts given after the call. -/
 theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 ≤ S)
+    {rel : Option (BitVec 64 → Prop)}
     {A B : Cut2} (hAs : Std A) (hBs : Std B) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st rel)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
@@ -291,7 +293,7 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     {Rc : BitVec 64 → Prop}
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B (gC σ res [] (A.envAt k g st.data) st2.data) p clim
-        Rc st1.data st2.data ∧
+        Rc st1.data st2.data rel ∧
       Fresh2 m0 st2.data (Out σ0 S m0 a) B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases.tail,
         q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
@@ -301,7 +303,7 @@ theorem pcall (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       st2.data.df = false ∧ Q' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) B
-      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      (fun g d => Base m0 g d ∧ Q' g d) (gC σ res [] (A.envAt k g st.data) st2.data) st2 rel) st1 := by
   have hb := hA.p.1
   refine At2.call hA hm hpc hspec hPc rfl (cp := []) (Rc := Rc) hok fun st2 hq => ?_
   obtain ⟨he, hfr, hal, hbd, hdf, hQ⟩ := hB st2 hq
@@ -326,7 +328,7 @@ at the entry (`hG'`). The cut's regions apart from the footprint are the caller'
 theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st)
+    (hA : At2 k m0 48 (Out σ0 S m0 a) H A (fun g d => Base m0 g d ∧ Q g d) g st (rtRel σ0.own))
     {Sy : SState} {st1 st2 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hr : rspOf st1.data = g 24 - 8#64) {σ σ' : RtState} (hrt : RtAt rt σ0 m0 σ st1.data)
     {G : BitVec 64 → Prop} (hpost : RtPost rt Sr σ σ' G st1.data st2.data)
@@ -335,19 +337,17 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
     (hap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ¬RtFoot σ Sr st1.data (b + BitVec.ofNat 64 i))
     {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data ∧
+    CallEff (A.envAt k g st.data) (Out σ0 S m0 a) m0 B g' p clim (RtFoot σ Sr st1.data) st1.data st2.data
+        (rtRel σ0.own) ∧
       RtAt rt σ0 m0 σ' st2.data := by
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have unm : ∀ x, (st1.data.dmem.get? x).isNone → Unm m0 x := fun x h => by
-    unfold Unm
-    cases h0 : m0.dmem.get? x
-    · rfl
-    · have := hk1 x (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  obtain ⟨hsv, hinv, hla, hso, hown, hgot⟩ := hpost
-  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap, hsv.2, hsv.1⟩,
-    hinv, ⟨hla, hgot⟩, fun x h => ?_⟩
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have unm : ∀ x, (st1.data.dmem.get? x).isNone → σ0.own x ∨ Unm m0 x := fun x h => hk1.isNoneRt h
+  have hkp := hpost.keep
+  have hrg := hpost.regs
+  obtain ⟨-, hinv, hla, hso, hown, hgot⟩ := hpost
+  refine ⟨⟨fun x hx => hso x fun h => hx ?_, fun x h => ?_, hap,
+      hkp.map_rt (f := fun R x => RtFoot σ Sr st1.data x ∧ (R x ∨ Unm m0 x)) fun x h => ⟨.inl h, hrt.2.2 x h⟩, hrg⟩,
+    hinv, ⟨hla, hgot.1, hgot.2.1.trans hrt.2.1.2.2.1, hgot.2.2.trans hrt.2.1.2.2.2⟩, fun x h => ?_⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
     · exact .inr (.inl (.inr (.inl h)))
@@ -356,10 +356,10 @@ theorem rt_callEff (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
   · rcases h with h | h | h
     · exact (hrt.2.2 x h).imp_left .inl
     · exact .inl (callee_out hpre hSr hA.p.1.loc hr h)
-    · exact .inr (unm x h)
+    · exact (unm x h).imp_left .inl
   · rcases hown x h with h | h | h
     · exact hrt.2.2 x h
-    · exact .inr (unm x h)
+    · exact unm x h
     · exact hG' x h
 
 end

@@ -143,9 +143,9 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
 /-- **The slot taken**: a panic, or the chunks' loop head at the claim's first chunk. -/
 theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st') st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩ := hA.p
   have hc : Std0 post = true := by decide +kernel
   have h17 := base17 hA

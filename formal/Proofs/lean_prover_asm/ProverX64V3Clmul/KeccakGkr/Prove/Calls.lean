@@ -57,7 +57,7 @@ theorem entryLabels_eq : entryC.labels =
 /-- **A cut over the entry's regions has the entry's regions.** -/
 theorem regions_onEntry {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hE : OnEntry A) :
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hE : OnEntry A) :
     (A.envAt k g st.data).regions = entryC.regions (gE c) := by
   have hlab : ∀ l r, entryC.labels.lookup l = some r →
       (A.envAt k g st.data).base r = (Kraken.Labels.label! l).toBitVec := fun l r h ↦
@@ -87,7 +87,7 @@ theorem regions_onEntry {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cu
 /-- **A byte of an entry region** is no outer memory and was data memory at the entry. -/
 theorem regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hE : OnEntry A) {p : BitVec 64}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hE : OnEntry A) {p : BitVec 64}
     (hp : InRegs (A.envAt k g st.data) p) : ¬Out c p ∧ (c.m0.dmem.get? p).isSome := by
   obtain ⟨r, b, n, hr, hin⟩ := hp
   rw [regions_onEntry hA hE] at hr
@@ -99,7 +99,7 @@ theorem regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
 region's lowest `8` bytes (`cstk`). -/
 theorem scratch_split (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {d : MachineData} (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {p : BitVec 64}
     (hp : scratch d c.S p) :
     InRange c.lo (c.S - 8) p ∨ InLim (A.envAt k g st.data) [cstk] p := by
@@ -119,14 +119,22 @@ theorem inLim_mono {env : Env} {l l' : List (Nat × Nat × Nat)} (h : ∀ q ∈ 
   obtain ⟨q, hq, rest⟩ := ha
   exact ⟨q, h q hq, rest⟩
 
+omit [Host] in
+/-- A byte the run may hand out is outer memory or unmapped at the entry. -/
+theorem born_out [Kraken.Labels] {q : BitVec 64} (hq : c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q) :
+    Out c q ∨ Unm c.m0 q := by
+  rcases hq with h | h | h
+  · exact .inl (.inl h)
+  · exact .inr h
+  · exact .inl (.inr (.inr (.inr (.inr h))))
+
 /-- **A callee's effect, as `At2.call` takes it**: from the leaf `st1` of a cut `A`, RSP `2000`
 below the entry's, the run at `σc` with blocks `bl`, memory changed only in the runtime's memory,
 the callee's stack, `Wx` and where it was unmapped, `Wx` in the ranges `clim` (with `cstk`), in a
 block of the run, or outer memory or unmapped at the entry, the callee-saved registers kept. -/
 theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
-    (hk01 : Kept c.m0.dmem st1.data.dmem)
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge}
     {σc : RtState} (hrun : RunAt c lines bl sp σc st1.data)
     (hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000)
@@ -135,19 +143,29 @@ theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
       Out c p ∨ Unm c.m0 p)
     (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
       ((∃ b ∈ bl, InRange b.1 b.2 p) ∧ (Wx p → InLim (A.envAt k g st.data) clim p)))
-    (hk : Kept st1.data.dmem st2.data.dmem)
+    {Gr : BitVec 64 → Prop} (hk : KeptOff (fun p ↦ σc.own p ∨ Gr p) st1.data.dmem st2.data.dmem)
     (hs : SameOutside st1.data.dmem st2.data.dmem
       (fun p ↦ σc.own p ∨ scratch st1.data c.S p ∨ Wx p ∨ (st1.data.dmem.get? p).isNone))
     (hsv : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r)
-    (g' : Nat → BitVec 64) (p : Nat) :
+    (g' : Nat → BitVec 64) (p : Nat)
+    (hGr : ∀ q, Gr q → (c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q) ∧ ¬InRegs (A.envAt k g st.data) q := by
+      exact fun _ h ↦ h.elim) :
     CallEff (A.envAt k g st.data) (Out c) c.m0 B g' p clim (RcOf c (A.envAt k g st.data))
-      st1.data st2.data := by
+      st1.data st2.data (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
-  have hborn : ∀ q, c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q → Out c q ∨ Unm c.m0 q := fun q hq ↦ by
-    rcases hq with h | h | h
-    · exact .inl (.inl h)
-    · exact .inr h
-    · exact .inl (.inr (.inr (.inr (.inr h))))
+  have hborn : ∀ q, c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q → Out c q ∨ Unm c.m0 q := fun q ↦ born_out
+  have hrel : ∀ q, σc.own q ∨ Gr q → RcOf c env q ∧ (RelC c q ∨ Unm c.m0 q) := fun q hq ↦ by
+    have hb : c.σ.own q ∨ Unm c.m0 q ∨ oldLine c q := hq.elim (fun h ↦ hrun.born (.inl h)) fun h ↦ (hGr q h).1
+    refine ⟨⟨hborn q hb, fun hin ↦ ?_⟩, ?_⟩
+    · rcases hq with hq | hq
+      · rcases hreg q hin with ⟨hno, hmap⟩ | ⟨⟨b, hb', hbin⟩, -⟩
+        · exact (hborn q hb).elim hno (not_unm_of_isSome hmap)
+        · exact (hrun.block_off hb' hbin).1 hq
+      · exact (hGr q hq).2 hin
+    · rcases hb with h | h | h
+      · exact .inl (.inl h)
+      · exact .inr h
+      · exact .inl (.inr (.inl h))
   -- What the callee may change: in `clim`, or outer memory or unmapped at the entry.
   have hcat : ∀ q, (σc.own q ∨ scratch st1.data c.S q ∨ Wx q ∨ (st1.data.dmem.get? q).isNone) →
       InLim env clim q ∨ Out c q ∨ Unm c.m0 q := fun q hq ↦ by
@@ -160,9 +178,9 @@ theorem callEff_rt (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
       · exact .inl h
       · exact .inr (hborn q ((hrun.blocks b hb).2 q hin))
       · exact .inr h
-    · exact .inr (.inr (unm_of_kept hk01 hq))
+    · exact .inr (hborn q (hrun.born (.inr hq)))
   refine ⟨fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ hq.1, fun r b n hr i hi hq ↦
-    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩
+    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk.map_rt hrel, hsv⟩
   by_cases hin : InRegs env q
   · -- In a region: an entry region's byte, which the callee does not change, or a block's, which
     -- it changes only in `clim`.

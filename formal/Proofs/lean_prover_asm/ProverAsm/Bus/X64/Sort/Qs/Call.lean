@@ -109,7 +109,7 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm (ww_of_callOk2 hok) hl
   have hrt1 := hrtf hrt
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   set E := A.envAt k g st.data with hE
   have e17 : ∀ d2, gC σ' res [] E d2 17 = rspOf m0 - BitVec.ofNat 64 F := fun d2 =>
     (gC_low hok E d2 (by decide)).trans (base_fr hA)
@@ -119,13 +119,8 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       unfold scratch at h
       rw [hrsp, inRange_iff (by rw [rsp_sub (by rw [hF]; omega), hF]; omega), rsp_sub (by rw [hF]; omega), hF] at h
       omega, scratch_sub hpre hrsp hS' h⟩
-  have unm : ∀ a, (st1.data.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h1 => by
-    cases h0 : m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk01 a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h1] at this
-      cases this
+  have unm : ∀ a, (st1.data.dmem.get? a).isNone → σ.own a ∨ (m0.dmem.get? a).isNone := fun a h1 =>
+    hk01.isNoneRt h1
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc hspec hPc hi hok
     (Rc := fun a => (σc.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) ∧
       ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n, a ≠ b + BitVec.ofNat 64 i)
@@ -133,7 +128,8 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
   intro st2 hq
   obtain ⟨σc', hpost, hlive, hno, hdf⟩ := hQc _ hq
   refine ⟨⟨fun a ha => hpost.2.2.2.1 a fun h => ?_, fun a h => ?_, fun r b n hr i hi h => h.2 r b n hr i hi rfl,
-    hpost.1.2, hpost.1.1⟩, fun c hc => (by cases hc), fresh2_none (by rw [hB]; simp),
+    hpost.keep.map_rt fun a ha => ⟨⟨.inl ha, fun r b n hr i hi he => ?_⟩, hrt1.2.2.2.1 a ha⟩, hpost.1.1⟩,
+    fun c hc => (by cases hc), fresh2_none (by rw [hB]; simp),
     fun q hq => (by rw [hBa] at hq; cases hq), fun q hq => ?_, fun a h => ?_, hP' _ _ hq
       (hrt1.call hpre hS' hk01 hrsp hG hpost hlive hno) hpost hdf⟩
   · by_cases hin : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
@@ -165,7 +161,11 @@ theorem call_at (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hS' : S' +
       rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
       omega
     · exact .inl (.inr (.inr (hG a h)))
-    · exact .inr (unm a h)
+    · rcases unm a h with h | h
+      · exact .inl (.inl h)
+      · exact .inr h
+  · obtain ⟨h1, -, -, -⟩ := reg_byte hpre hS hA hA0 hregs hrt hr hi
+    exact h1 (he ▸ ha)
   · refine hbdB _ ?_ q hq
     show (B.regions _)[0]? = _
     rw [Cut.regions_get, hB]

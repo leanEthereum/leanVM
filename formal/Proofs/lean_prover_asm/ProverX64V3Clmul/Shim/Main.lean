@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Started
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 public meta import ProverX64V3Clmul.Shim.Start
@@ -301,7 +302,7 @@ failure. -/
 theorem entry_final (G : Hyps PR C c x R) :
     Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
   have he := G.he
-  have hA := entry_at he
+  have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : entry.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
@@ -324,7 +325,7 @@ theorem entry_final (G : Hyps PR C c x R) :
     obtain ⟨rfl, -⟩ := hb
     have hs := stack_toNat he
     exact hp (by rw [inRange_iff (by omega)]; omega)
-  have hn1 : RtNow c c.σ₀ s1.data.dmem := hn0.frame hk1 fun a hne ↦
+  have hn1 : RtNow c c.σ₀ s1.data.dmem := hn0.frame (hm.kept_ro hA.wf) fun a hne ↦
     (steady_lim he rfl hA.fixed (lim := [(0, 0, frameSize)]) rfl
       (Classical.byContradiction fun h ↦ hne (hsame a h))).calm
   have hrsp1 : rspOf s1.data = c.base := by
@@ -362,14 +363,14 @@ theorem entry_final (G : Hyps PR C c x R) :
     · rw [hrsi]
       exact InputAt.congr he.input fun p hp ↦ hframe p (he.areas p hp).2.2.1
     · rw [hrdx]
-      refine OutputAt.congr he.output hk1 fun i hi ↦ hframe _ ?_
+      refine OutputAt.congr he.output (hm.kept_ro hA.wf) fun i hi ↦ hframe _ ?_
       exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS (by omega)
     · rw [hrdi, hrdx] at hq
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
       rcases hq with rfl | rfl
       · exact callerObj_frame he hn1 hk1 hrsp1 (o := 48) (n := 296) (by omega) (by omega)
           (by omega) _ (List.mem_singleton_self _)
-      · refine ⟨fun i hi ↦ hk1 _ (held_outp he hi).1, he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
+      · refine ⟨fun i hi ↦ hk1.getRt (held_outp he hi).2.1 (held_outp he hi).1, he.noWrap (c.outp, 32) (by simp [Ctx.objs]),
           fun i hi ↦ ⟨fun h ↦ (held_outp he hi).not_fresh (hn1.2.2.2 _ h), fun h ↦ ?_⟩⟩
         exact not_inRange_of_apart (Apart.symm' hso) hnwo hnwS hi (hscr _ h)
     · rw [hrdi, hrdx]

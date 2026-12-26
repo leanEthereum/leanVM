@@ -136,7 +136,7 @@ variable [Host] {k : Nat} {c : Call}
 at `B` whose writes miss `mu`. -/
 theorem skip_leaf (he : Entry c) {A B : Cut2} {bl rest : Call → (Nat → BitVec 64) → List Region}
     {pi ci sz : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hbl : bl c g = capBl (g pi) (g ci) sz ++ rest c g) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hW : writesWithin S lim0 = true) (hwm : writesWithin S limMu = true)
@@ -145,7 +145,7 @@ theorem skip_leaf (he : Entry c) {A B : Cut2} {bl rest : Call → (Nat → BitVe
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (h0 : g ci = 0)
     (hsub : ∀ b ∈ baseBlF c g, b ∈ rest c g) :
-    At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st' := by
+    At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st' (rtRel (RelC c)) := by
   have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ rfl
   have hb0 := region0 hA hA0
   have hs0 := hm.sameOutside_within hA.wf hwm
@@ -163,7 +163,7 @@ theorem skip_leaf (he : Entry c) {A B : Cut2} {bl rest : Call → (Nat → BitVe
 leaf calling `free` on the block, to `B`. -/
 theorem free_leaf (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     {bl rest : Call → (Nat → BitVec 64) → List Region} {pi ci sz : Nat} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st) (hE : OnEntry A)
+    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st (rtRel (RelC c))) (hE : OnEntry A)
     (hbl : bl c g = capBl (g pi) (g ci) sz ++ rest c g) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i))
@@ -174,7 +174,7 @@ theorem free_leaf (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (h0 : g ci ≠ 0)
     (hsub : ∀ b ∈ baseBlF c g, b ∈ rest c g) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hF, hR⟩ := hA.p
   have hcap : capBl (g pi) (g ci) sz = [(g pi, sz * (g ci).toNat)] := capBl_ne h0
   rw [hbl, hcap, List.singleton_append] at hR
@@ -188,7 +188,7 @@ theorem free_leaf (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
 theorem cap_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {A B : Cut2} {bl rest : Call → (Nat → BitVec 64) → List Region} {pi ci sz : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st) (hE : OnEntry A) (hret : A.ret = B.i)
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PF bl c) g st (rtRel (RelC c))) (hE : OnEntry A) (hret : A.ret = B.i)
     (hbl : bl c g = capBl (g pi) (g ci) sz ++ rest c g) (hsub : ∀ b ∈ baseBlF c g, b ∈ rest c g)
     {cuts : List Nat} {cond : SBool} {S0 S1 : SState}
     (hw : run WitnessProve.code jt cuts A.i A.S =
@@ -202,7 +202,7 @@ theorem cap_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeS
     (hok1 : callOk2 [] [] [] A B 8 S1 lim0 [cstk] [] = true)
     (hcv1 : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true)
     (hB : B.rs = rs0 ∧ B.aliases = [] ∧ B.bounds = [alignFact 0 16]) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B (PF rest c) g st' (rtRel (RelC c))) st := by
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hE.rs]; rfl
   have hB0 : B.rs[0]? = some (17, 2016) := by rw [hB.1]; rfl
   have hBl : B.rs.length ≤ 8 := by rw [hB.1, rs0_eq]; decide
@@ -227,7 +227,7 @@ variable {H : (Nat → BitVec 64) → BitVec 64 → Prop} {i ret : Nat}
 
 /-- A fold's header's words, at a fold's cut. -/
 theorem fold_load {g : Nat → BitVec 64} {st : MachineState}
-    (_hA : At2 k c.m0 2008 (Out c) H (foldCut i ret) P g st) {tns : List (BitVec 64 × BitVec 64)}
+    (_hA : At2 k c.m0 2008 (Out c) H (foldCut i ret) P g st (rtRel (RelC c))) {tns : List (BitVec 64 × BitVec 64)}
     (hF : FoldsH c g tns st.data) {j : Nat} (hj : j < (groupsM c).length)
     (h124 : g 124 = g 108 + BitVec.ofNat 64 (56 * j)) :
     (Sym.load 8 0 8).eval ((foldCut i ret).envAt k g st.data) = BitVec.ofNat 64 (ncM c j) ∧
@@ -245,7 +245,7 @@ theorem fold_load {g : Nat → BitVec 64} {st : MachineState}
 of the run, a new region. -/
 theorem enter_fold (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hE : c1153.regions g = entryC.regions (gE c))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hE : c1153.regions g = entryC.regions (gE c))
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + c1165.i)) {σ : List (Nat × Sym)}
     (hok : edgeOkF 18 σ A c1165 8 S lim0 = true)
@@ -257,7 +257,7 @@ theorem enter_fold (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → Machi
     (hin : ∀ t < 56, InRange b.1 b.2 (gOf σ (A.envAt k g st.data) 124 + BitVec.ofNat 64 t))
     (hnw : NoWrap (gOf σ (A.envAt k g st.data) 124) 56)
     {P' : (Nat → BitVec 64) → MachineData → Prop} (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH c1165 P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH c1165 P' (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   refine At2.nextF hA hm hpc hok
     (fresh_fold he (by rw [c1153_regions_congr e]; exact hE) hrun hb hin hnw)
     (foldCut_alias h122 st'.data) (fun q hq ↦ ?_) (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h) hP
@@ -271,9 +271,9 @@ theorem enter_fold (he : Entry c) {A : Cut2} {PA : (Nat → BitVec 64) → Machi
 
 /-- **The folds' loop's entry** (`c1153`): no fold, to `c1178`; or the first, at `c1165`. -/
 theorem c1153_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st') st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, hF, hR⟩ := hA.p
   obtain ⟨w0, w1⟩ := ww1153
   obtain ⟨m0, m1, -⟩ := wmuF
@@ -332,8 +332,8 @@ theorem c1153_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **A fold's tables freed** (`c1165` to `c1171`). -/
 theorem c1165_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, j, hF, hj, h124, h123, hR⟩ := hA.p
   obtain ⟨hl0, hl8, -, -⟩ := fold_load hA hF hj h124
   have hnc64 := (hF.hdr j hj).1.1
@@ -365,8 +365,8 @@ theorem c1165_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 /-- **A fold's nibbles freed** (`c1171` to `c1177`). -/
 theorem c1171_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c1171 (P1171 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, j, hF, hj, h124, h123, hR⟩ := hA.p
   obtain ⟨-, -, hl24, hl32⟩ := fold_load hA hF hj h124
   have hnc64 := (hF.hdr j hj).2.2.1.1
@@ -400,11 +400,11 @@ theorem c1171_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 /-- **The next fold or out** (`c1177`): the last fold, to `c1178`; else the next fold's head
 (`c1165`), one fold fewer left (ghost `123`). -/
 theorem c1177_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1177 (P1177 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st') ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', (g' 123).toNat + 1 = (g 123).toNat ∧
-        At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st') st := by
+        At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hFK, tns, j, hF, hj, h124, h123, hR⟩ := hA.p
   have hbuf8 := hF.buf
   have hlt : (groupsM c).length < 2 ^ 64 := by omega
@@ -483,20 +483,20 @@ theorem c1177_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- One round of the loop: a fold freed, then out or the next fold. -/
 theorem fold_round (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st') ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', (g' 123).toNat + 1 = (g 123).toNat ∧
-        At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st') st :=
+        At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g' st' (rtRel (RelC c))) st :=
   (c1165_step hp he hfree hA).bind fun _ h1 ↦ (c1171_step hp he hfree h1).bind fun _ h2 ↦
     c1177_step hp he h2
 
 /-- **The folds' loop**, by induction on the folds left (ghost `123`): out at `c1178`. -/
 theorem fold_loop (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S) :
     ∀ n : Nat, ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 123).toNat ≤ n →
-      At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st →
+      At2 k c.m0 2008 (Out c) NoH c1165 (P1165 c) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (fun st' ↦
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st') st := by
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) st := by
   intro n
   induction n with
   | zero =>
@@ -515,9 +515,9 @@ theorem fold_loop (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
 /-- **The folds freed** (`c1153` to `c1178`). -/
 theorem folds_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st') st :=
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g' st' (rtRel (RelC c))) st :=
   (c1153_step hp he hA).bind fun _ h ↦ h.elim (fun h ↦ .done _ h) fun ⟨_, h⟩ ↦
     fold_loop hp he hfree _ le_rfl h
 
@@ -527,9 +527,9 @@ theorem folds_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fr
 (`c1178` to `c1203`). -/
 theorem bufs_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1178 (PF bl1178 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st') st := by
+      At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st' (rtRel (RelC c))) st := by
   obtain ⟨-, -, -, m78, m84, m91, m97, -⟩ := wmuF
   obtain ⟨-, -, c78, c84, c91, c97⟩ := wcF
   obtain ⟨w78, -, r78, d78⟩ := ww1178
@@ -556,9 +556,9 @@ theorem bufs_freed (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Fre
 /-- **`to_vec`'s `malloc(24 len)`** (`c1203` to `c1215`): `block_weights` is not empty. -/
 theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1203 (PF baseBlF c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hR⟩ := hA.p
   obtain ⟨wW, wr, wd⟩ := ww1203
   obtain ⟨-, -, -, -, -, -, -, m03, -⟩ := wmuF
@@ -605,9 +605,9 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
 `block_weights`. -/
 theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hres⟩ := hA.p
   obtain ⟨wW, wr, wd, ws, wx, wr0⟩ := ww1215
   obtain ⟨-, -, -, -, -, -, -, -, m15, -⟩ := wmuF
@@ -703,9 +703,9 @@ theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcp
 
 /-- **The `AtInstance` stored** (`c1222` to `c1239`): `P1239`. -/
 theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1222 (P1222 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hF, hne, hR, hbw⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, m22⟩ := wmuF
   refine At2.walk hp hA w1222 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -748,9 +748,9 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 `malloc` failing). -/
 theorem seg_1153_1239 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hmal : MallocSpec c.rt c.S) (hmc : MemcpySpec c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st') st :=
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st :=
   (folds_freed hp he hfree hA).bind fun _ ⟨_, h⟩ ↦ (bufs_freed hp he hfree h).bind fun _ h ↦
     (c1203_step hp he hmal h).bind fun _ ⟨_, h⟩ ↦ (c1215_step hp he hmc h).bind fun _ h ↦
       h.elim (fun h ↦ .done _ (.inl h)) fun ⟨_, h⟩ ↦ (c1222_step hp he h).mono fun _ h ↦ .inr h

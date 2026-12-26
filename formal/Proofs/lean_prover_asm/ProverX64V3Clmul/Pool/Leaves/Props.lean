@@ -7,8 +7,8 @@ public import ProverX64V3Clmul.Pool.Leaves.Kit
 
 The facts of the cut proof (`At2`'s `P`), by cut: the ghosts' meanings and the memory.
 
-- `Rt x d`: the runtime as at the entry, from `σ0` (`Tramp.RtNow` without blocks of the claim), and
-  the hole kept since the entry (`Tramp.RtNowH`);
+- `Rt x d`: the runtime as at the entry, from `σ0` (`Tramp.RtNow` without blocks of the claim), the
+  hole kept since the entry among it;
 - `MemT x t d`: the output's bytes those of the claim's tasks before `t`;
 - `TaskG`, `ChunkG`, `GrpG`, `BlockG`: the ghosts of the task, its chunk, its group, the block;
 - `StAt x st d`: the model's state `st` in memory, its levels over the memory before the task
@@ -31,7 +31,7 @@ variable [Kraken.Labels] (x : Ctx)
 
 /-- The runtime as at the entry, and the hole kept since then. -/
 abbrev Rt (d : MachineData) : Prop :=
-  ProverAsm.Witness.X64.Tramp.RtNowH x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 [] d.dmem
+  ProverAsm.Witness.X64.Tramp.RtNow x.rt x.T x.tbs x.off x.lines x.σ0 x.m0 [] d.dmem
 
 /-- The memory before task `t`. -/
 abbrev bef (t : Nat) : DataMem := before x.y x.start t x.m0.dmem
@@ -124,10 +124,11 @@ def Pb (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 end
 
-/-- **The claim's end**: the `ret`, the frame's (below the return address) and the outer memory's bytes the only ones changed,
+/-- **The claim's end**: the `ret`, data memory kept but for the runtime's own, the frame's (below the return address)
+and the outer memory's bytes the only ones changed,
 the runtime as at the entry, the output its tasks'; or a stop entry. -/
 def ClaimEnd [Host] (x : Ctx) (st : MachineState) : Prop :=
-  (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ Saved x.m0 st.data ∧
+  (st.pc = retOf x.m0 ∧ rspOf st.data = rspOf x.m0 + 8#64 ∧ SavedOff x.σ0.own x.m0 st.data ∧
     SameOutside x.m0.dmem st.data.dmem (fun q ↦ scratch x.m0 x.S q ∨ x.Out q ∨ Unm x.m0 q) ∧
     Rt x st.data ∧ MemT x x.stop st.data ∧ st.data.df = false) ∨ AtStop st
 

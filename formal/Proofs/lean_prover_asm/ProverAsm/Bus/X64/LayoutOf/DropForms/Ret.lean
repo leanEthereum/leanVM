@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fs : List Fo
 
 /-- **The return**, every tree block freed. -/
 theorem ret_done (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) (hc : Std0 c = true)
     {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk 80 c.toCut Sy a lim = true) (hl : LimF (c.dirty ++ lim) = true)
@@ -40,9 +40,9 @@ theorem ret_done (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
     simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
   have hl2 : LimF lim = true := by
     simp only [LimF, List.all_append, Bool.and_eq_true] at hl ⊢; exact hl.2
-  obtain ⟨F, hdf, hp, ⟨σ, σr, ⟨⟨hinv, hla, hgot⟩, hown⟩, h0, h1⟩, -⟩ :=
+  obtain ⟨F, hdf, hp, ⟨σ, σr, ⟨⟨hinv, hla, hgot⟩, hown, hth⟩, h0, h1⟩, -, -⟩ :=
     memL_leaf hpre hS hA hc hm hw hl2 hM
-  refine ⟨e1, e2, σ, ⟨e3, hinv, hla, e4.mono fun p h => ?_, fun p ho => ?_, hgot⟩,
+  refine ⟨e1, e2, σ, ⟨rtPostFree_saved e3 fun _ h => h, hinv, hla, e4.mono fun p h => ?_, fun p ho => ?_, hgot, hth⟩,
     h0.trans (List.Perm.append_left _ (by simpa using h1.symm)), hdf⟩
   · rcases h with h | h | h | h
     · exact .inr (.inl (lim_frame hpre hS hA hc hl h).2.2.2.2)

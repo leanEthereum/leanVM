@@ -8,7 +8,8 @@ public import ProverAsm.Bus.X64.Sort.Median3K.Steps
 `x_step`: from the median's block the function returns `a`, `b` or `c` (`pick_eval`, `ret_post`). `median3_lt`: given
 the contract for runs shorter than `N` with `S'` bytes of stack, the code meets it for runs shorter than `8 N` with
 `S' + 64`. `median3_spec`: by induction, the contract (`Median3Spec`) with `1408` bytes of stack, for any run
-(`n < 2^64 ≤ 8^22`).
+(`n < 2^64 ≤ 8^22`). The induction ends a run at the return or at `Stp`: a stop entry for `median3_spec`, nothing for
+`median3_spec_nostop` (`Spec`), the code calling none.
 -/
 
 namespace ProverAsm.Bus.X64.Sort.Median3K
@@ -17,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
-open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
+open ProverAsm.Runtime.LibcWitness (GotSlots.frame)
 
 set_option Elab.async false
 
@@ -43,19 +44,19 @@ theorem pick_eval [Kraken.Labels] (E : Env) : ∀ x : Sym, pick x = true →
   | .lit _, h | .reg _, h | .var _, h | .label _, h | .load .., h | .loadx .., h | .retAddr, h | .vreg .., h
   | .bin .., h | .un .., h | .tern .., h => by simp [pick] at h
 
-/-- Where a run of `median3_rec` ends: its return with `Median3Post`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat) (v : BitVec 64) (m0 : MachineData)
-    (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3Post rt S σ sz len v m0 st.data) ∨ AtStop st
+/-- Where a run of `median3_rec` ends: its return with `Median3Post`, or `Stp`. -/
+def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sz len : Nat)
+    (v : BitVec 64) (m0 : MachineData) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3Post rt S σ sz len v m0 st.data) ∨ Stp st
 
 section
-variable [Host] {α : Type} {rt : Runtime} {S S' N : Nat} {σ : RtState} {At : DataMem → BitVec 64 → α → Prop}
+variable [Host] {Stp : MachineState → Prop} {α : Type} {rt : Runtime} {S S' N : Nat} {σ : RtState} {At : DataMem → BitVec 64 → α → Prop}
   {xs : List α} {v : BitVec 64} {m0 : MachineData} {k : Nat} {s : Shape}
 
 /-- **A return from the median's block** with an element of the slice in RAX: `Median3Post`. -/
 theorem ret_post (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH (md s) P g st) (hdf : st.data.df = false)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH (md s) P g st (rtRel σ.own)) (hdf : st.data.df = false)
     (hinv : rt.Inv σ st.data.dmem) (hm : Match ((md s).envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((md s).envAt k g st.data)))
     (hok : exitOk 64 (md s).toCut Sy (.var 16) frW = true)
@@ -64,13 +65,13 @@ theorem ret_post (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S)
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := frW) hok
   have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; simp
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hkeep := keeps_leaf hpre hS hA (frameCut_md s) hm hw
   obtain ⟨i, hi, hr⟩ := hrax
-  refine ⟨e1, e2, ⟨e3, inv_leaf hpre hS hA rfl hm hw hinv, LiveApart.kept hpre.1.2.2.1 hk,
+  refine ⟨e1, e2, ⟨rtPost_saved e3 fun _ h => h, inv_leaf hpre hS hA rfl hm hw hinv, liveApart_rt hpre.1.2.2.1 hk,
     e4.mono fun a h => ?_, fun a h => .inl h,
     GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi,
-      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩⟩, ⟨i, by omega, hr⟩,
+      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩, rfl, rfl⟩, ⟨i, by omega, hr⟩,
     (Coarsen.df_leaf hm).trans hdf⟩
   rcases h with ⟨q, hq, b, n, hb, h1, h2⟩ | h | h | h
   · simp only [md, frW, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -97,8 +98,8 @@ variable (C : Code s) (hloc : Local At s.sz) (hmap : ElemMapped At s.sz)
 /-- **From the median's block to the return.** -/
 theorem x_step (hp : Placed C.code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ s.sz xs.length v m0) st := by
+    (hA : At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) :
+    Eventually (step1 Host.exe) (Done Stp rt S σ s.sz xs.length v m0) st := by
   obtain ⟨hdf, hinv, e19, e20, e21⟩ := id hA.p
   obtain ⟨lv, hw, hall⟩ := C.wMd
   have hok : ∀ lf ∈ lv, retOk s lf = true := List.all_eq_true.mp hall
@@ -129,12 +130,12 @@ include hloc hmap in
 /-- **One level of the recursion**: the contract for runs shorter than `N` with `S'` bytes of stack gives it for runs
 shorter than `8 N` with `S' + 64`. -/
 theorem median3_lt (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrOf (k + 0))
-    (hrec : SpecLt C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S) : SpecLt C.l rt S At s.sz (8 * N) := by
+    (hrec : SpecLtS Stp C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S) : SpecLtS Stp C.l rt S At s.sz (8 * N) := by
   intro σ xs v m0 ⟨hpre, hN⟩
   have hS : 64 ≤ S := by omega
   rw [hl, Nat.add_zero]
-  have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st) →
-      Eventually (step1 Host.exe) (Done rt S σ s.sz xs.length v m0) st := fun st ⟨_, hA⟩ =>
+  have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) →
+      Eventually (step1 Host.exe) (Done Stp rt S σ s.sz xs.length v m0) st := fun st ⟨_, hA⟩ =>
     x_step C hp hS hpre hA
   refine Eventually.bind (e_step C hloc hmap hp hrec hS' hpre hN) fun st h => ?_
   rcases h with h | ⟨_, hA⟩ | h
@@ -151,7 +152,7 @@ theorem median3_lt (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrOf 
 include hloc hmap in
 /-- **The recursion's depth**: runs shorter than `8^d` with `64 d` bytes of stack. -/
 theorem median3_pow (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrOf (k + 0)) :
-    ∀ d S, 64 * d ≤ S → SpecLt C.l rt S At s.sz (8 ^ d)
+    ∀ d S, 64 * d ≤ S → SpecLtS Stp C.l rt S At s.sz (8 ^ d)
   | 0, _, _ => fun _ _ _ _ ⟨hpre, hN⟩ => absurd hpre.2.2.1 (by rw [Nat.pow_zero] at hN; omega)
   | d + 1, S, hS => by
     rw [Nat.pow_succ, Nat.mul_comm]
@@ -163,6 +164,15 @@ theorem median3_spec (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrO
     Median3Spec C.l rt S At s.sz :=
   fun σ xs v m hpre => median3_pow C hloc hmap hp hl 22 S (by omega) σ xs v m
     ⟨hpre, Nat.lt_of_lt_of_le (reg m .rcx).isLt (by norm_num)⟩
+
+include hloc hmap in
+/-- **A `median3_rec` of the shape meets its contract without a stop**: its code calls no stop entry, so the
+induction holds with none (`Stp := False`). -/
+theorem median3_spec_nostop (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrOf (k + 0))
+    (hS : 1408 ≤ S) : ∀ σ xs v, Spec (Kraken.label! C.l) (Median3Pre rt S σ At s.sz xs v)
+      (Median3Post rt S σ s.sz xs.length v) :=
+  fun σ xs v m hpre => (median3_pow (Stp := fun _ => False) C hloc hmap hp hl 22 S (by omega) σ xs v m
+    ⟨hpre, Nat.lt_of_lt_of_le (reg m .rcx).isLt (by norm_num)⟩).mono fun _ h => h.resolve_right id
 
 end
 

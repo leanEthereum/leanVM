@@ -414,8 +414,8 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   intro m hpre
   obtain ⟨hrt, -, hdf, hom, hreg, htabs⟩ := hpre
   obtain ⟨htabs, hnown⟩ := htabs rfl
-  obtain ⟨⟨hnw, hap⟩, -, -⟩ := hreg.1 _ List.mem_cons_self
-  dsimp only at hnw hap
+  obtain ⟨⟨hnw, hap⟩, hown, -⟩ := hreg.1 _ List.mem_cons_self
+  dsimp only at hnw hap hown
   obtain ⟨hgot, -⟩ := ProverAsm.Bus.X64.gotAt_of_regions (syms := ["calloc"]) hrt hreg (by decide)
   have hst := hrt.1
   have hS0 := hst.1
@@ -442,6 +442,8 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
   obtain ⟨σ', ⟨hrtp, halloc⟩, hzero⟩ := id hcp
   rw [hN] at halloc hzero
   have hsv2 := hrtp.1
+  have hkp : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → (st2.data.dmem.get? q).isSome := fun q hq ho ↦
+    hsv2.2 q (fun h ↦ h.elim ho False.elim) (hA.kept q hq)
   -- A byte of `m` that is mapped and none of the runtime's, off `calloc`'s scratch stack, keeps its value there.
   have hcal2 : ∀ q, (m.dmem.get? q).isSome → ¬ σ.own q → ¬ scratch st.data Sc q →
       st2.data.dmem.get? q = st.data.dmem.get? q := fun q hm ho hs ↦ hrtp.2.2.2.1 q fun h ↦ by
@@ -454,7 +456,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
     fun q hq ↦ hcal2 q (hstk q hq).1 (hstk q hq).2 fun hs ↦ by
       unfold scratch InRange at hs; unfold InRange at hq; rw [hA.rsp] at hs; unfold stackBelow at hs hq; bv_omega
   have hmapF2 : Mapped st2.data.dmem (stackBelow m 512) 520 := fun i hi ↦
-    hsv2.2 _ (hA.kept _ (hstk _ (inRange_add (by omega) hi)).1)
+    hkp _ (hstk _ (inRange_add (by omega) hi)).1 (hstk _ (inRange_add (by omega) hi)).2
   refine stageB hp (hpc2.trans hA.ret) (F := stackBelow m 512) (by rw [hrsp2, hA.rsp]) hmapF2
     (by unfold NoWrap; omega) (fun st' h ↦ .inr h) fun st3 hB ↦ ?_
   rcases halloc with ⟨h0, -⟩ | ⟨-, hand, -, -⟩
@@ -521,7 +523,7 @@ theorem keccakPadding_run (hp : Placed code k) {rt : Runtime} {S Sc : Nat} (hcal
     (vr := m.regs.get64 .r14) hC.rsp
     ((hC.regs .r14 (by simp)).trans ((hB.regs .r14 (by simp)).trans ((hsv2.1 .r14 rfl).trans hA.r14)))
     (fun i hi ↦ hC.kept _ (by rw [hB2]; exact hmapF2 i hi))
-    (fun i hi ↦ hC.kept _ (by rw [hB2]; exact hsv2.2 _ (hA.kept _ (hom i hi)))) hnw hFO
+    (fun i hi ↦ hC.kept _ (by rw [hB2]; exact hkp _ (hom i hi) (hown i hi))) hnw hFO
     (fun j hj ↦ ?_) (hsaved 496 _ (by omega) (by omega) hA.rbx) (hsaved 504 _ (by omega) (by omega) hA.r14s)
     fun st5 hD ↦ .done _ (.inl ⟨hD.pc, hD.rsp, ?_⟩)
   · have hq : InRange F 520 (rspOf m + BitVec.ofNat 64 j) := by

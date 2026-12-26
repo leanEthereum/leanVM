@@ -13,11 +13,11 @@ two threads or more (`TOPOLOGY`'s count, checked at directive 111) the code goes
 publishes `grindJob` (the closure's environment on grind's frame), zeroes the counters and wakes the
 parked workers. It then calls `drain(p)`, joins the workers, takes the panic payload, unlocks, and
 reaches `.LBB151_77` (directive 259) with `best`'s word holding `find_first`'s answer. That block
-follows lane B's dispatch kit (`ProverX64V3Clmul.Runtime.{Publish,WakeLoop,Join}`).
+follows the dispatch kit (`ProverX64V3Clmul.Runtime.{Publish,Join}`, `ProverAsm.Runtime.Open*`).
 
 `DispatchSpec` states it from directive 153 to directive 259. The proof of the rest of `grind`
-takes it as a hypothesis; a separate machine proof discharges it from `DrainSpecRaceFree`,
-`FutexWakeSpec` and `GrindClaimSpec`.
+takes it as a hypothesis; `dispatch_spec` (`DispatchProof`) proves it from the pool's one contract
+(`DrainSpecMachine`), the code of the closure and of `first_nonce`, and two facts on the placement.
 
 The frame, at RSP `F` from directive 153 on (the 616 bytes `grind` reserves, then its six pushes
 and the return address at `F + 664`):
@@ -70,8 +70,8 @@ def windowPred (tmpl : KeccakState) (pos bits w : Nat) (i : Nat) : Bool :=
 
 /-- **At the window's dispatch** (directive 153 of `grind` placed at `k`): RSP `F`, 16-aligned, R15 the
 window's first batch `w`, R14 the thread's `IN_TASK` at `it` (set: `1`), RBP `CLOSED` (`2^63`), the
-direction flag clear. `T ≥ 2` threads, the pool ready (`PoolReady`, the scratches `sc` with them;
-its `ready.2.2.1` is `drain`'s `WORKER_ID` word at `cell` below `T`),
+direction flag clear. `T ≥ 2` threads, `IN_TASK` in the block of thread-local storage of the scratches' thread `0`, the pool ready (`PoolReady`, the scratches `sc` with them;
+its `ready.1.2.2.1` is `drain`'s `WORKER_ID` word at `cell` below `T`),
 and the pool's memory apart from the statics, `IN_TASK`, `WORKER_ID` at `cell`, the runtime's
 memory and the GOT (`PoolPre`), the statics not wrapping around. The runtime at `σ` (`RtAt`). The
 job's invariant on the frame (`GrindInv`, `frameEnv`) with `best` `usize::MAX`, and `w` at
@@ -83,7 +83,13 @@ statics, `IN_TASK` or `WORKER_ID`. The tables are apart from the frame and that 
 (`dispatchArea`), which the dispatch writes; the bytes the dispatch reads (`DispatchReads`: the pool's
 memory, `TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID` and `GLOBAL_PANIC_COUNT`; the vtable's `call`
 slot; `IN_TASK`) are apart from the scratches, the tables and `dispatchArea`, and not the runtime's.
-The statics' padding and the vtable's other words, which no dispatch reads, are not among them. -/
+The statics' padding and the vtable's other words, which no dispatch reads, are not among them.
+
+A worker of the pool may start late, during the dispatch. So what the pool's threads write (`WorkerMem`) is apart from the
+scratches, the tables and `dispatchArea` too, and not the runtime's; the words that only their code reads (`ThreadRo`) are apart from
+the scratches and `dispatchArea`, not the runtime's and in no GOT slot; and the threads write no byte of the vtable's `call` slot
+(`LateMem`). The threads are ready to start (`StartReady`) if `IN_TASK` is none of the `ThreadRo` words: `grind` has set it since its
+entry, and `GrindPre` does not keep the two apart. -/
 structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st : MachineState) : Prop where
@@ -94,6 +100,7 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   rbp : reg st.data .rbp = BitVec.ofNat 64 (2 ^ 63)
   df : st.data.df = false
   two : 2 ≤ T
+  itEq : it = sc.tbs 0 + addrOf inTaskDtpoffLabel
   ready : ProverAsm.Statement.Commit.X64.PoolReady σ T p wp cell sc st.data.dmem
   pool : PoolPre p wp T it cell σ st.data.dmem
   inTask : WordAt st.data.dmem it 1 1
@@ -112,10 +119,19 @@ structure DispatchPre [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 6
   vtPool : ∀ i < 48, ¬ PoolMem p wp T st.data.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)
   tablesOff : ∀ q, InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q →
     ¬ InRegions (tableRegions firstNonceTables) q
-  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨
-      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange it 1 q →
+  shared : ∀ q, DispatchReads p wp T cell st.data.dmem q ∨ InRange it 1 q →
     ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
       ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
+  slotOff : ∀ q, InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q →
+    ¬ InRegions (sc.regions T) q ∧ ¬ σ.own q ∧
+      ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
+  workers : ∀ q, WorkerMem σ wp T sc.tbs st.data.dmem q →
+    ¬ InRegions (sc.regions T ++ tableRegions firstNonceTables) q ∧ ¬ σ.own q ∧
+      ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q
+  threadRo : ∀ q, ThreadRo q → (¬ InRegions (sc.regions T) q ∧ ¬ σ.own q ∧
+    ¬ InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q) ∧ GotApart q 1
+  lateVt : ∀ q, LateMem σ T sc.tbs q → ¬ InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q
+  start : ¬ ThreadRo it → StartReady σ T sc.tbs st.data.dmem
   off : ∀ q, (InRange (dispatchArea S (rspOf st.data)).1 (dispatchArea S (rspOf st.data)).2 q ∨
       InRegions (tableRegions firstNonceTables) q) →
     OffRt σ T sc.tbs sc.off sc.lines q ∧ ¬ PoolMem p wp T st.data.dmem q ∧ ¬ Statics q ∧
@@ -126,10 +142,11 @@ the direction flag clear, `IN_TASK` still set; the join reads no other register 
 restored from the frame at the return). `best` holds `find_first`'s word for some tiling of the
 window's `512` tasks among the `T` workers and some order that keeps each worker's claims in order:
 the scan of the claims by `findClaim` from `usize::MAX`. The runtime and the pool as after a call
-that dispatches (`DispatchRt`, nothing freed); the mapped memory kept, changed only where code that dispatches may
-write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. The workers'
-array (the handles `parkerOf` reads and the `Once` words, so that `PoolPre` holds at the next
-dispatch) and the dispatcher's `WORKER_ID` word are as at the dispatch. -/
+that dispatches (`DispatchRt`, nothing freed); the mapped memory kept but for what the runtime could hand out at the dispatch
+(`RtMem`: a worker that starts late may unmap some of it), changed only where code that dispatches may
+write (`DispatchMem`, the stack below `F` with it) and the frame's `dispatchFrameW`. The dispatcher's
+`WORKER_ID` word is as at the dispatch. The workers' array need not be: a worker that starts writes its
+handle and its `Once` word there (`DispatchRt` has the pool ready again). -/
 def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (it : BitVec 64) (tmpl : KeccakState)
     (pos bits w : Nat) (st st' : MachineState) : Prop :=
@@ -141,15 +158,15 @@ def DispatchPost [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) (�
       WordAt st'.data.dmem (F + 80#64) 8
         (runClaims (findClaim (windowPred tmpl pos bits w)) ρ usizeMax)) ∧
     (∃ σ' lines', DispatchRt rt σ σ' p wp cell T sc [] lines' st.data st'.data) ∧
-    Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem
-      (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q)
-    ∧ (∀ q, InRange wp (workerBytes * T) q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)
+    KeptOff (RtMem σ T sc.lines st.data.dmem) st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem
+      (fun q ↦ DispatchMem (dispatchStack S) σ p wp T sc st.data q ∨ dispatchFrameW F q) ∧
+    ∀ j < 8, st'.data.dmem.get? (cell + BitVec.ofNat 64 j) = st.data.dmem.get? (cell + BitVec.ofNat 64 j)
 
 /-- **`grind`'s window dispatch meets its interface**: from directive 153 with `DispatchPre`, the
-machine reaches directive 259 with `DispatchPost`, or a stop entry. -/
-def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell : BitVec 64) : Prop :=
-  ∀ σ T p wp sc it tmpl pos bits w st,
+machine reaches directive 259 with `DispatchPost`, or a stop entry; the thread's `WORKER_ID` is at `cell`, its `IN_TASK` at `it`, and
+`SCRATCH` is at the `@DTPOFF` `off`. -/
+def DispatchSpec [Host] (k : Nat) (rt : Runtime) (S : Nat) (cell it : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T p wp (sc : Scratches) tmpl pos bits w st, sc.off = off →
     DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st →
     Eventually (step1 Host.exe)
       (fun st' ↦ DispatchPost k rt S cell σ T p wp sc it tmpl pos bits w st st' ∨ AtStop st') st

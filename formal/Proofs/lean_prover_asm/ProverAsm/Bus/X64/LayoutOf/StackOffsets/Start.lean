@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Entry
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.MultilinearStackOffsets
@@ -72,16 +73,16 @@ theorem g0_3 (hpre : StackOffsetsPre rt S σ0 sizes m0) : (g0 m0 3).toNat = size
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) :
     Eventually (step1 Host.exe)
-      (fun st => (∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st) ∨
-        ∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 sizes) g st)
+      (fun st => (∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st (rtRel σ0.own)) ∨
+        ∃ g, At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 sizes) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 80 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hrt0, -, -, -, -, -, -, -, -, hdf⟩ := pre_parts hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hn8 := len8 hpre
   have h3 := g0_3 hpre
-  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrtA : RtAt rt σ0 m0 σ0 m0 := ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- no sizes
@@ -103,7 +104,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       rw [← h3]
       exact Nat.pos_of_ne_zero fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
     have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have h17 := base17 hA
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 80 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -126,7 +127,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
+    refine ⟨CallEff.of_rt hpost hk0 (fun _ h => .inl h) (fun a h => .inl (.inl h))
         (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => h.elim)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -167,24 +168,25 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       have e22 : gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 26 = reg st2.data .rax := rfl
       have e27' : (gC σM [(.rax, 26)] [] (entry.envAt k (g0 m0) m0) st2.data 27).toNat =
           8 * sizes.length := e27
-      refine ⟨hdf2, e27', hnpos, σ1, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+      refine ⟨hdf2, e27', hnpos, σ1,
+        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · rcases hpost.2.2.2.2.1 a h with h | h | h
         · exact .inl h
-        · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+        · exact hk0.isNoneRt h
         · exact h.elim
       · rw [e22]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
         · exact .inl ⟨h0, hl⟩
         · rw [hrdi] at hl hH hal8
-          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, hl,
+          refine .inr ⟨h0, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads⟩, fun a h => ?_⟩, hl,
             ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩, h0, hal8 3 (by decide) (by omega)⟩
           · rcases hpost.2.2.2.2.1 a h with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+            · exact hk0.isNoneRt h
             · exact h.elim
           · rcases (hH.2.2 i hi).1 with h | h | h
             · exact .inl h
-            · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+            · exact hk0.isNoneRt h
             · exact h.elim
 
 end

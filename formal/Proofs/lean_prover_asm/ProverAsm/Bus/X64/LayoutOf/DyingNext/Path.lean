@@ -105,6 +105,13 @@ theorem freed_facts (hpre : DyingNextPre rt S σ0 fr m0) (hs : Sit fr n h k) {j 
     rw [List.take_add_one, List.map_append, List.getElem?_eq_getElem hj, stepAt_eq hj]
     rfl
 
+/-- The path's `j + 1`th block is not among the first `j` freed. -/
+theorem next_notFreed (hpre : DyingNextPre rt S σ0 fr m0) (hs : Sit fr n h k) {j : Nat}
+    (hj : j + 1 < (path n k).length) : (stepAt n k (j + 1)).blk ∉ freedTo n k j := fun hm => by
+  obtain ⟨-, -, hF, -⟩ := freed_facts hpre hs hj
+  obtain ⟨-, -, -, hfx⟩ := freed_facts hpre hs (show j < (path n k).length by omega)
+  exact hF (by rw [hfx]; exact List.mem_append_left _ hm)
+
 /-! ## Memory not freed -/
 
 /-- **A word of a block not freed** reads as at the entry. -/

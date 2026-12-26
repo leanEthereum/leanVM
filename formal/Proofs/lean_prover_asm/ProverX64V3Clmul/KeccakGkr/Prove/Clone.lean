@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Copies
 public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!
@@ -157,7 +156,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- The output claim's region (`4`) of a cut over the entry's regions, and its words there. -/
 theorem out_load (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hE : OnEntry A) {lines : Nat → BitVec 64 × Nat}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hE : OnEntry A) {lines : Nat → BitVec 64 × Nat}
     {bl : List Region} {sp : Sponge} {σc : RtState} (hrun : RunAt c lines bl sp σc st.data)
     {o v : Nat} (hv : NatAt c.Rd c.m0.dmem (reg c.m0 .r9 + BitVec.ofNat 64 o) 8 v) :
     (Sym.load 4 o 8).eval (A.envAt k g st.data) = BitVec.ofNat 64 v := by
@@ -168,10 +167,10 @@ theorem out_load (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
 /-- **From `c144`**: no weight, at `c170`; or the clone's `malloc`, at `c156`. -/
 theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g' st') ∨
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g' st' (rtRel (RelC c))) ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   obtain ⟨wptr, hwp, hwl, hwsl, hw63⟩ := weights_vec he
   obtain ⟨lines0, σ0, hrun0⟩ := hV.pk.run
@@ -258,9 +257,9 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 /-- **From `c156`**: a null clone stops; otherwise the `memcpy` of the weights, at `c163`. -/
 theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, cW⟩ := w156_ok
   refine At2.walk hp hA w156 ⟨trivial, rfl, trivial⟩
@@ -373,9 +372,9 @@ theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
 
 /-- **From `c163`**: to `c170`. -/
 theorem c163_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c163 (P170 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, h44, h43, hV⟩ := hA.p
   refine At2.walk hp hA w163 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact .done _ ⟨_, edge_step (B := c170) he hA rfl hm hpc w163_ok e170b e170b_cov
@@ -401,7 +400,7 @@ theorem P170.regh {g g' : Nat → BitVec 64} {d : MachineData} (h : P170 c g d)
 /-- The `mu` table's `malloc` from a cut with `P170`, the weights `1600`: at `c199`. -/
 theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     {PA : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hE : OnEntry A) (hP : P170 c g st.data) (hw : c.output.weights.length = 1600) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" 199))
@@ -410,7 +409,7 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
     (hok : callOk2 [] [(.rax, 47)] [] A c199 8 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 47)] []) A c199) = true) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st1 := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st1 := by
   obtain ⟨hG, h44, h43, hV⟩ := hP
   have hn : (reg st1.data .rdi).toNat = 384 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; rfl
@@ -437,10 +436,10 @@ theorem mu_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A : Cut2}
 stop (an assertion of `first_claim`). -/
 theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c170 (P170 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g' st') ∨
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g' st' (rtRel (RelC c))) ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨hG, h44, h43, hV⟩ := hP
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
@@ -485,8 +484,8 @@ theorem c170_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 
 /-- **The third division**, to `c182`. -/
 theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st') st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c181 (P181 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hG, h44, h43, hV⟩, -, h46, h59⟩ := hA.p
   exact div_step (j := 46) (r := .rcx) hp he code_181 rfl rfl (Nat.le_refl _) rfl rfl rfl e182
     e182_cov hA hV.pk.g30 h46 (by rw [hA.m.regs .rax (.var 59) rfl]; exact h59)
@@ -496,9 +495,9 @@ theorem c181_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From `c182`**: the `mu` table's `malloc`, or a stop. -/
 theorem c182_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c182 (P182 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hP, -⟩ := hA.p
   have hw63 := (weights_vec he).choose_spec.2.2.2
   obtain ⟨r0, r1, r2, rd2, wW2⟩ := w182_ok

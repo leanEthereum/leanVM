@@ -264,7 +264,7 @@ theorem scratchRet_sub (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Sr
 
 /-- **A call's runtime precondition** from the frame (RSP at its base). -/
 theorem rtPre_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {σ : RtState}
-    {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 608) (hk : Kept m0.dmem d1.dmem)
+    {d1 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 608) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hf : RtF rt σ0 m0 σ d1.dmem) : RtPre rt Srt σ d1 := by
   have hpre' := hpre
   have hgo := hpre.1.2.2.2.2.2
@@ -277,11 +277,14 @@ theorem rtPre_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   refine ⟨⟨by rw [hrsp, hb]; omega, by rw [hrsp, hb]; omega, fun i hi => ?_⟩, hf.inv, hf.apart,
     fun p hp ho => ?_, hf.got, fun l hl i hi h => hgo l hl i hi (scratchRet_sub hpre' hS hrsp h)⟩
   · by_cases h8 : i < Srt
-    · refine hk _ (stack_m0 hpre' hS (scratch_sub hpre' hS hrsp hSc ?_)).1
+    · have hs := stack_m0 hpre' hS (a := rspOf d1 - BitVec.ofNat 64 Srt + BitVec.ofNat 64 i)
+        (scratch_sub hpre' hS hrsp hSc ?_)
+      · exact hk _ hs.2 hs.1
       rw [inRange_iff (by omega), hy, toNat_add_ofNat _ _ (by omega), hy]
       omega
-    · have := (frame_ent hpre' hS (i := i - Srt) (by omega)).1
-      refine hk _ ?_
+    · have := And.intro (frame_ent hpre' hS (i := i - Srt) (by omega)).2.1
+        (frame_ent hpre' hS (i := i - Srt) (by omega)).1
+      refine (fun h : _ ∧ _ => hk _ h.1 h.2) ?_
       rwa [show rspOf m0 - BitVec.ofNat 64 608 + BitVec.ofNat 64 (i - Srt) =
         rspOf d1 - BitVec.ofNat 64 Srt + BitVec.ofNat 64 i from BitVec.eq_of_toNat_eq (by
           rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hy, hb]; omega)] at this

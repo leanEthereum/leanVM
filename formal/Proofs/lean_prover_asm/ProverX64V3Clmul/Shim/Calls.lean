@@ -112,20 +112,31 @@ theorem steady_lim (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 /-- **A leaf keeps the runtime**: writing steady bytes only, it keeps `Rt` and the data memory. -/
 theorem leaf_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt c.k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hlim : limOk A lim = true)
     {todo : List HeapBlock} {dh : DataMem} (hrt : Rt c todo dh st.data.dmem) :
-    Rt c todo dh st1.data.dmem ∧ Kept c.m0.dmem st1.data.dmem ∧
+    Rt c todo dh st1.data.dmem ∧ KeptRel (rtRel c.σ₀.own) c.m0.dmem st1.data.dmem ∧
       ∀ a, ¬ InLim (A.envAt c.k g st.data) lim a → st1.data.dmem.get? a = st.data.dmem.get? a := by
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
   refine ⟨hrt.frame hk fun a hne ↦ ?_, hA.kept.trans hk, fun a ha ↦ hso a ha⟩
   exact (steady_lim he hrs hA.fixed hlim (Classical.byContradiction fun h ↦ hne (hso a h))).calm
 
+/-- A byte of the stack below a call entered at the frame's base, or its return address, is not fresh. -/
+theorem stackRet_not_fresh (he : EntryHyp c x R) {d : MachineData} (hrsp : rspOf d = c.base) {p : BitVec 64}
+    (hp : scratchRet d c.S p) : ¬ c.Fresh p := by
+  have := he.rsp
+  have hs := stack_toNat he
+  unfold scratchRet at hp
+  rw [show (rspOf d - BitVec.ofNat 64 c.S) = c.base - BitVec.ofNat 64 c.S by rw [hrsp]] at hp
+  obtain ⟨j, hj, rfl⟩ := inRange_exists (by unfold NoWrap; omega) hp
+  obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
+  exact Ctx.not_fresh h1 h2
+
 /-- **The runtime's precondition at a call**: RSP the frame's base. -/
 theorem rtpre_of (he : EntryHyp c x R) {σ : RtState} {d : MachineData} (hn : RtNow c σ d.dmem)
-    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) : RtPre c.rt c.S σ d := by
+    (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) : RtPre c.rt c.S σ d := by
   have := he.rsp
   have hs := stack_toNat he
   have hb := Ctx.base_toNat he
@@ -133,12 +144,8 @@ theorem rtpre_of (he : EntryHyp c x R) {σ : RtState} {d : MachineData} (hn : Rt
   refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi ↦ ?_⟩, hn.1, hn.2.1, fun p hp ho ↦ ?_,
     hn.2.2.1, fun l hl i hi hin ↦ ?_⟩
   · rw [hlo]
-    exact hk _ (stack_byte he (by omega)).1
-  · unfold scratchRet at hp
-    rw [hlo] at hp
-    obtain ⟨j, hj, rfl⟩ := inRange_exists (by unfold NoWrap; omega) hp
-    obtain ⟨h1, h2⟩ := stack_byte he (j := j) (by omega)
-    exact Ctx.not_fresh h1 h2 (hn.2.2.2 _ ho)
+    exact hk.getRt (stack_byte he (by omega)).2 (stack_byte he (by omega)).1
+  · exact stackRet_not_fresh he hrsp hp (hn.2.2.2 _ ho)
   · unfold scratchRet at hin
     rw [hlo] at hin
     apply he.gotApart _ objs_stack l hl i hi
@@ -154,18 +161,18 @@ def Rc (c : Ctx) (σ : RtState) (G : BitVec 64 → Prop) (d1 : MachineData) (a :
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's base, the runtime's memory fresh, the cut's
 first six regions the entry's and its others (born) clear of the footprint. `W` is the call's
 ranges `clim` or the fresh blocks `G`. -/
-theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+theorem callEff_rt_give (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
-    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
-    (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G Gr : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2)
+    (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
-    (hG : ∀ a, G a → c.Fresh a)
+    (hG : ∀ a, G a → c.Fresh a) (hGr : ∀ a, Gr a → G a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 where
+    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) where
   frame := hpost.2.2.2.1.mono fun a h ↦ by
     rcases h with h | h | h | h
     · exact .inr (.inl (.inl h))
@@ -182,14 +189,7 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · exact hf a (hown a h)
     · exact .inl (.inr (.inl h))
     · exact hf a (hG a h)
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : c.m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := hk0 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
+    · exact (hk0.isNoneRt h).imp .inl id
   apart r b n hr i hi := by
     by_cases h6 : r < 6
     · have hh := held_base he hrs hlab hA h6 hr hi
@@ -197,33 +197,42 @@ theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
       · exact hh.not_fresh (hown _ h)
       · exact hh.2.2 h
       · exact hh.not_fresh (hG _ h)
-      · have := hk0 _ hh.1
+      · have := hk0.getRt hh.2.1 hh.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this
     · exact hborn r b n (by omega) hr i hi
-  kept := hpost.1.2
+  kept := hpost.keepGive.map_rt (f := fun R a ↦ Rc c σ G d1 a ∧ (R a ∨ Unm c.m0 a)) fun a h ↦
+    h.elim (fun h ↦ ⟨.inl h, hown a h⟩) fun h ↦ ⟨.inr (.inr (.inl (hGr a h))), hG a (hGr a h)⟩
   saved := hpost.1.1
+
+/-- `callEff_rt_give` of a call that releases nothing but the runtime's own memory. -/
+theorem callEff_rt (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
+    (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
+    (hown : ∀ a, σ.own a → c.Fresh a) (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+    {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
+    (hG : ∀ a, G a → c.Fresh a)
+    (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
+    {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
+    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) :=
+  callEff_rt_give he hrs hlab hA (hpost.give fun _ ↦ False) hown hk0 hrsp hW hG (fun _ h ↦ h.elim) hborn
 
 /-- **The runtime after a call** that gives back fresh blocks `G` and writes the call's steady
 ranges `Gc`, its memory fresh before (`RtPost` or `RtPostW`). -/
-theorem rtNow_post {σ σ' : RtState} {W : BitVec 64 → Prop} {d1 d2 : MachineData}
-    (hpost : RtPost c.rt c.S σ σ' W d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
-    (hk0 : Kept c.m0.dmem d1.dmem)
+theorem rtNow_post {σ σ' : RtState} {W Gr : BitVec 64 → Prop} {d1 d2 : MachineData}
+    (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
+    (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem)
     (hW : ∀ a, σ'.own a → W a → ¬ σ.own a → (d1.dmem.get? a).isSome → c.Fresh a) :
     RtNow c σ' d2.dmem := by
-  obtain ⟨-, hinv, hla, -, hown', hgot⟩ := hpost
+  obtain ⟨-, hinv, hla, -, hown', hgot, -⟩ := hpost
   refine ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩
   by_cases hs : σ.own a
   · exact hown a hs
   by_cases hm : (d1.dmem.get? a).isNone
-  · refine .inr ?_
-    unfold Unm
-    cases h0 : c.m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk0 a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp hm] at this
-      cases this
+  · exact hk0.isNoneRt hm
   · rcases hown' a ha with h | h | h
     · exact absurd h hs
     · exact absurd h hm
@@ -254,7 +263,7 @@ theorem todo_post (he : EntryHyp c x R) {σ σ' : RtState} {todo : List HeapBloc
 /-- **The frame's bytes from offset `o` as a callee's object**: data memory, not wrapping, none of
 the runtime's, off the call's stack (past the return address). -/
 theorem callerObj_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
-    (hn : RtNow c σ d.dmem) (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat}
+    (hn : RtNow c σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat}
     (ho : 8 ≤ o) (hn0 : 0 < n) (hn' : o + n ≤ frameSize + 8) :
     CallerObjs σ d c.S [(c.base + BitVec.ofNat 64 o, n)] := by
   intro q hq
@@ -266,7 +275,7 @@ theorem callerObj_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
   refine ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega,
     fun i hi ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
   · rw [addr_add]
-    exact hk _ (held_frame he (by omega)).1
+    exact hk.getRt (held_frame he (by omega)).2.1 (held_frame he (by omega)).1
   · rw [addr_add] at h
     exact (held_frame he (by omega)).not_fresh (hn.2.2.2 _ h)
   · unfold scratchRet at h
@@ -329,9 +338,9 @@ theorem buf_apart (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap
   omega
 
 /-- **A steady byte outside a call's writes `W`** is kept by its `RtPost`. -/
-theorem steady_post {σ σ' : RtState} {W : BitVec 64 → Prop}
-    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
-    (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base) {a : BitVec 64} (hs : c.Steady a)
+theorem steady_post {σ σ' : RtState} {W Gr : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
+    (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base) {a : BitVec 64} (hs : c.Steady a)
     (hW : ¬ W a) : d2.dmem.get? a = d1.dmem.get? a := by
   refine hpost.2.2.2.1 a fun h ↦ ?_
   rcases h with h | h | h | h
@@ -340,7 +349,7 @@ theorem steady_post {σ σ' : RtState} {W : BitVec 64 → Prop}
     rw [hrsp] at h
     exact hs.2.2.1 h
   · exact hW h
-  · have := hk0 a hs.1
+  · have := hk0.getRt hs.2.1 hs.1
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
@@ -367,9 +376,9 @@ theorem buf_leaf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · exact (buf_apart he hin).2 h'
 
 /-- **The buffer's bytes across a call** that writes none of them. -/
-theorem buf_post (he : EntryHyp c x R) {σ σ' : RtState} {W : BitVec 64 → Prop}
-    {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
-    (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+theorem buf_post (he : EntryHyp c x R) {σ σ' : RtState} {W Gr : BitVec 64 → Prop}
+    {d1 d2 : MachineData} (hpost : RtPostGive c.rt c.S σ σ' W Gr d1 d2) (hown : ∀ a, σ.own a → c.Fresh a)
+    (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     (hW : ∀ i < c.cap, ¬ W (c.buf + BitVec.ofNat 64 i)) {bs : List UInt8} (hlen : bs.length ≤ c.cap)
     (hb : BytesAt d1.dmem c.buf bs) : BytesAt d2.dmem c.buf bs := fun i hi ↦ by
   rw [steady_post hpost hown hk0 hrsp (steady_buf' he (by omega)) (hW i (by omega))]

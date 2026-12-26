@@ -46,7 +46,8 @@ public section
 /-- **A stop leaf**: a walk's leaf at a call of a stop entry, RSP 8 into region 0, reaches the entry. -/
 theorem stop_leaf [Host] {k : Nat} (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 608 Out H c P g st) {S : SState}
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 608 Out H c P g st rel) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     (h0 : c.rs[0]? = some (17, 616)) {i : Nat} (hpc : st'.pc = Host.addrOf (k + i))
     {cs : List (SBool × Bool)} {S' : SState} {l : Label}

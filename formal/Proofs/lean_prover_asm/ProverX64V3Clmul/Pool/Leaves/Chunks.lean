@@ -42,8 +42,8 @@ theorem ro_block : ∀ r < block.rs.length, r ∉ block.ro → r = 0 := by decid
 
 /-- **A chunk's head**: the group's entry, or a panic. -/
 theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' ∧
+    (hA : At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH grp (Pg x) g' st' (rtRel x.σ0.own) ∧
       g' 22 = g 22 ∧ g' 28 = g 28) ∨ AtStop st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ci, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hA.p
@@ -87,7 +87,7 @@ theorem chunk_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st 
       simpa using h1
     obtain ⟨hk, -⟩ := (hx.lowWrites hA rfl hm low_wChunk_S0).symm
     obtain ⟨hrt', hst'⟩ := hx.lowKeep hA rfl hm low_wChunk_S0 hrt hst
-    have hk0 : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have hr' := (hx.leaf hA (.inl rfl) rfl hm (writes_edge e_chunk_grp)).2.2.2
     have nwGp := R.nwGp hr
     unfold NoWrap at nwGp
@@ -203,12 +203,13 @@ theorem chunk28_lt [Kraken.Labels] {env : Env} {n : Nat} (h28 : env.vars 28 = Bi
 
 /-- **A chunk's end, the task's last**: the task's end. -/
 theorem chunkEnd_tend {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {ci : Nat} (hA : At2 k x.m0 fsz x.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, fsz + 8))
+    {st st' : MachineState} {ci : Nat} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
+      (hA0 : A.rs[0]? = some (17, fsz + 8))
     (hAd : A.dirty = [(0, 0, fsz)]) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + tend.i)) (hok : edgeOk2 [] A tend 6 S limF = true)
     (hE : ChunkEnd x g ci st'.data)
     (hlast : ci + 1 = nchOf x.y (g 22).toNat) :
-    At2 k x.m0 fsz x.Out NoH tend (Pt x) g st' := by
+    At2 k x.m0 fsz x.Out NoH tend (Pt x) g st' (rtRel x.σ0.own) := by
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, -, -⟩, -, -, hrt, hst, hdf⟩ := hE
   have e0 : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ gOf_var rfl
   have hB := frameEdge (B := tend) (σ := []) (p := 6) (P' := Pt x) hA hA0 (fun q hq ↦ by
@@ -227,12 +228,12 @@ theorem chunkEnd_tend {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Pr
 
 /-- **A chunk's end, not the task's last**: the next chunk. -/
 theorem chunkEnd_chunk (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} {ci : Nat} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {g : Nat → BitVec 64} {st st' : MachineState} {ci : Nat} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hA0 : A.rs[0]? = some (17, fsz + 8)) (hAd : A.dirty = [(0, 0, fsz)]) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + chunk.i))
     (hok : edgeOk2 σN A chunk 10 S limF = true) (hE : ChunkEnd x g ci st'.data)
     (hr' : x.y.ReadsAt st'.data.dmem) (hnext : ci + 1 < nchOf x.y (g 22).toNat) :
-    At2 k x.m0 fsz x.Out NoH chunk (Pc x) (gOf σN (A.envAt k g st.data)) st' := by
+    At2 k x.m0 fsz x.Out NoH chunk (Pc x) (gOf σN (A.envAt k g st.data)) st' (rtRel x.σ0.own) := by
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, ⟨f24, f25, f82, f26, f83, f27, f86, f28, f29, hci⟩,
     hne, hrt, hst, hdf⟩ := hE
   let env := A.envAt k g st.data
@@ -321,11 +322,12 @@ theorem stC_empty {y : LeavesJob} {t ci : Nat} (h : (grpOf y t).length = 0) (hci
 /-- What a group's entry reaches: a chunk's end (`ChunkEnd`, at a cut of the chunk's end), or the
 group's first block. -/
 theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH grp (Pg x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH grp (Pg x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' ∧ g' 22 = g 22) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' ∧ g' 22 = g 22 ∧ (g' 28).toNat < (g 28).toNat) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' ∧ g' 22 = g 22 ∧ g' 28 = g 28)) st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
+      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
+        (g 28).toNat) ∨
+      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ g' 28 = g 28)) st := by
   obtain ⟨hB, ci, hT, hC, hne, ⟨hgrp, f30, f33, f34⟩, hrt, hst, hdf⟩ := hA.p
   obtain ⟨f20, f21, f81⟩ := hB
   obtain ⟨ht1, ht2, f22, f23⟩ := hT
@@ -393,7 +395,7 @@ theorem grp_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       omega
     obtain ⟨hk, -⟩ := (hx.lowWrites hA rfl hm low_wGrp_S1).symm
     obtain ⟨hrt', hst'⟩ := hx.lowKeep hA rfl hm low_wGrp_S1 hrt hst
-    have hk0 : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have hr' := (hx.leaf hA (.inl rfl) rfl hm (writes_edge e_grp_block)).2.2.2
     have nwB := hG.2.2.1
     rw [← hgl] at nwB

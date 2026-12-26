@@ -311,7 +311,7 @@ theorem memset_step (hp : Placed code k) (hdk : DfKept) (hset : MemsetSpec S)
     Eventually (step1 Host.exe) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 50 := P.n
   have hlt := A.lt
   have I := A.I
   have hlivep : (pbuf, 192 * nOf m0) ∈ σc.live := by
@@ -527,7 +527,7 @@ theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
     Eventually (step1 Host.exe) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 50 := P.n
   have I := T.I
   have hlt := T.lt
   have hn : 0 < nOf m0 := by omega
@@ -570,7 +570,11 @@ theorem memmove_step (hp : Placed code k) (hdk : DfKept) (hmove : MemmoveSpec S)
     unfold NoWrap; rw [toNat_add_of_lt (by omega)]; omega
   have hmpre : MemmovePre S c4.data := by
     refine ⟨hpre.1, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hrdi, hrsi, hrdx, BitVec.toNat_ofNat]
-    · exact fun i hi ↦ by rw [add_ofNat_add']; exact hfb.1 _ (hbm _ (by omega))
+    · exact fun i hi ↦ by
+        have hi' : i < 6144 := hi
+        rw [add_ofNat_add']
+        exact hfb.1 _ (fun h ↦ h.elim (I.fr.2.2.1.1 _ hlive (6144 * c + i) (by simp only; omega)) id)
+          (hbm _ (by omega))
     · exact fun i hi ↦ by rw [fw_add]; exact fw_mapped P hfr4.1 (by omega)
     · exact hdnw
     · unfold NoWrap; rw [fw_toNat P (by omega)]; have := P.top; omega
@@ -663,7 +667,7 @@ theorem next_step (hp : Placed code k) (hdk : DfKept) (P : PolyEvalPre rt S σ s
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
       Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 50 := P.n
   have hlt := V.lt
   have I := V.I
   have hk18 : b18.IsInfixAt Host.prog (k + b18Offset) := b18_in_code.trans hp.1 (List.cons_ne_nil _ _)

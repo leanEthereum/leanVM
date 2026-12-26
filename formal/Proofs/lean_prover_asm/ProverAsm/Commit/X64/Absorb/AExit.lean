@@ -40,7 +40,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 the builder's `OnceLock`, one of the builder's buffers, or not data memory at the entry. -/
 theorem exit_cases (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs = rs3) (hd : c.dirty = dirtyO)
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s (rtRel σ0.own)) (hrs : c.rs = rs3) (hd : c.dirty = dirtyO)
     (hb1 : (c.envAt k g s.data).regions[1]? = some (reg m0 .rdi, 328)) {q : BitVec 64}
     (hq : InLim (c.envAt k g s.data) (c.dirty ++ limF) q ∨ False ∨ OutF σ0 S fsz m0 (Xa m0 st np up ups fp) q ∨
       Unm m0 q) :
@@ -93,7 +93,8 @@ def AbsorbRetW (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : 
 theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (AbsorbRetW rt S σ0 st np up ups fp m0 s0) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, hdf, -, -, hon, -, -⟩ := hA.p
@@ -109,8 +110,9 @@ theorem absorb_exit_w (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np 
     hσ0.frame hso hk1 (fun a ha ho => hσ0.not_stack hrt (fun _ h => h.elim) ha ho)
       fun l hl i hi hs => hrt.2.2.2.2.2 l hl i hi hs
   refine ⟨hpc', hrsp', (df_leaf hm).trans hdf, hso, hk1, fun q hq => hfr q fun hq' => hq (exit_cases h hS hA rfl rfl hb1 hq'),
-    σ, (f, nf), hol0, ⟨hsv, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_, hσ.2.2.1⟩,
-    fun q ho => ?_, hkl, fun h0 => ?_, hsome⟩
+    σ, (f, nf), hol0, ⟨rtPost_saved hsv fun _ h => h, hσ.1, hσ.2.1, hfr.mono fun q hq => ?_, fun q ho => ?_,
+      hσ.2.2.1, hkl.2⟩,
+    fun q ho => ?_, hkl.1, fun h0 => ?_, hsome⟩
   · -- `RtPost`'s frame
     rcases exit_cases h hS hA rfl rfl hb1 hq with hq | hq | hq | hq | hq
     · exact .inl hq
@@ -139,7 +141,8 @@ theorem absorb_exit (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
     (hF : FlagsAt m0.dmem st fp done)
     (hS : fsz ≤ S) (hl0 : 0 < lanes) (hl : lanes ≤ 512) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0) :
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       AbsorbPost rt S lanes σ0 st np up ups fp done first xs m0 s.data) s0 := by
   obtain ⟨hd, h24f, -, hsh, hbl, hon, hkx, hB⟩ := hA.p

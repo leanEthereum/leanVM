@@ -6,7 +6,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Term.Leaf
 # `col` and `prod`: calls from a leaf
 
 A call from a leaf whose RSP is `F` below the entry's: its scratch stack misses the cut's regions
-(`scratch_miss`); `malloc`'s effect (`malloc_eff`); the effect of
+(`scratch_miss`); `malloc`'s effect (`malloc_eff_rt`); the effect of
 `E::square` or `<E as Mul>::mul` with its result on the frame (`ecall_eff`). An `E` from three words the
 cut knows (`esAt_known`), and the words of an `E` a callee wrote (`ofWords_of_esAt`).
 -/
@@ -66,10 +66,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
   {σ0 : RtState} {m0 : MachineData} {c B : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState} {p : Nat}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **An `E` the cut knows**: three words of ghosts at offset `o` of region `r`, which the leaf did not
 write. -/
-theorem esAt_known (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
+theorem esAt_known (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {r o a0 a1 a2 : Nat} {b : BitVec 64} {n : Nat}
     (hw0 : ⟨r, o, 8, .var a0⟩ ∈ c.words) (hw1 : ⟨r, o + 8, 8, .var a1⟩ ∈ c.words)
     (hw2 : ⟨r, o + 16, 8, .var a2⟩ ∈ c.words)
@@ -118,7 +119,7 @@ theorem frame_offStack (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d1 : Machi
   omega
 
 /-- **A local is data memory** after a leaf. -/
-theorem frame_mapped (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
+theorem frame_mapped (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel)
     (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 : MachineData} (hk : Kept st.data.dmem d1.dmem) {o n : Nat} (hon : o + n ≤ F + 8) :
     Mapped d1.dmem (rspOf m0 - BitVec.ofNat 64 F + BitVec.ofNat 64 o) n := fun i hi => by
@@ -142,7 +143,7 @@ theorem apartTables_frame (hC : Ctx F S xs σ0 m0) {ts : List (Label × List UIn
 /-- **The tables for a callee** entered `F` below the entry's RSP after a leaf that writes the frame or
 born regions: the entry's tables, none of them the runtime's. -/
 theorem callee_tables (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {Sy : SState}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true) {Sy : SState}
     {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true)
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F) {ts : List (Label × List UInt8)}
@@ -156,23 +157,22 @@ theorem callee_tables (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
 
 /-! ## `malloc` -/
 
-/-- **A call of `malloc` from a leaf** whose RSP is `F` below the entry's: its effect on the cut's
-regions, and the runtime after it. -/
-theorem malloc_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+/-- `malloc`'s effect, in a function that states what it keeps with `rtRel`. -/
+theorem malloc_eff_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬σ1.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
     (hpost : RtPost rt Sr σ1 σ2 (fun _ => False) d1 d2) {clim : List (Nat × Nat × Nat)} :
     CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
-      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 ∧
+      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ0.own) ∧
     RtOk rt σ0 m0 σ2 d2 := by
-  have hk0 : Kept m0.dmem d1.dmem := hA.kept.trans hk1
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem := hA.kept.trans hk1
+  refine ⟨CallEff.of_rt hpost hk0 hrt1.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
-    rtAt_of_malloc hk0 hpost hrt1⟩
+    RtOk.of_post_rt hk0 hpost hrt1⟩
   rcases h with h | h | h
   · rcases Nat.lt_or_ge r N with h5 | h5
     · exact reg0_not_own hC hstd hrt1 h5 hr hi h

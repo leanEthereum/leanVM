@@ -43,12 +43,13 @@ the same regions (the same base ghosts, read-only and born regions, labels), whe
 and changed from `st` only in `W`, which `B`'s dirty ranges, the outer memory and the bytes the
 entry had no data memory at cover (with `A`'s dirty ranges), and `B`'s registers, words, aliases,
 vector registers, bounds and facts hold. -/
-public theorem At2.enter (hA : At2 k m0 fsz Out H A P g st)
+public theorem At2.enter {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     (hpc : st2.pc = Host.addrOf (k + B.i)) (hrs : B.rs = A.rs) (hro : B.ro = A.ro)
     (hlab : B.labels = A.labels) (hborn : B.born = A.born)
     (hlu : ∀ p ∈ A.labels, A.labels.lookup p.1 = some p.2)
     (hg : ∀ p ∈ A.rs, g' p.1 = g p.1) (hlow : ∀ j < 18, g' j = g j)
-    (hk : Kept st.data.dmem st2.data.dmem) {W : BitVec 64 → Prop}
+    (hk : KeptRel rel m0.dmem st2.data.dmem)
+    (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → Mapped st2.data.dmem b n) {W : BitVec 64 → Prop}
     (hs : SameOutside st.data.dmem st2.data.dmem W)
     (hcov : ∀ a, InLim (A.envAt k g st.data) A.dirty a ∨ H g a ∨ W a →
       InLim (B.envAt k g' st2.data) B.dirty a ∨ H' g' a ∨ Out a ∨ Unm m0 a)
@@ -60,18 +61,18 @@ public theorem At2.enter (hA : At2 k m0 fsz Out H A P g st)
       (B.envAt k g' st2.data).base p.2.1 + BitVec.ofInt 64 p.2.2)
     (hvr : ∀ p ∈ B.vregs, VecOk (B.envAt k g' st2.data) p.2 (st2.data.zmms.get512 p.1))
     (hbd : ∀ p ∈ B.bounds, (p.1.eval (B.envAt k g' st2.data)).toNat < p.2)
-    (hP : P' g' st2.data) : At2 k m0 fsz Out H' B P' g' st2 := by
+    (hP : P' g' st2.data) : At2 k m0 fsz Out H' B P' g' st2 rel := by
   have hreq := regions_congr hrs hg
   have hrB : (B.envAt k g' st2.data).regions = (A.envAt k g st.data).regions := hreq
   have hbase : ∀ r, (B.envAt k g' st2.data).base r = (A.envAt k g st.data).base r := fun r ↦ by
     unfold Env.base; rw [hrB]
   have hwf : (B.envAt k g' st2.data).WFRo :=
     ⟨fun r b n h ↦ hA.wf.noWrap r b n (hrB ▸ h),
-      fun r b n h i hi ↦ hk _ (hA.wf.mapped r b n (hrB ▸ h) i hi),
+      fun r b n h i hi ↦ hmap r b n (hrB ▸ h) i hi,
       fun r r' b b' n n' hro' hne h1 h2 ↦ hA.wf.disjointOf r r' b b' n n'
         (by show r ∉ A.ro; rw [← hro]; exact hro') hne (hrB ▸ h1) (hrB ▸ h2)⟩
   refine ⟨hpc, hA.fixed.of_low hlow, hwf, Cut2.match_of hreg hwd (fun p hp ↦ ?_) hal hvr hbd,
-    hA.kept.trans hk, ?_, fun r b n hr hnb ↦ hA.outer r b n (hreq ▸ hr) (hborn ▸ hnb),
+    hk, ?_, fun r b n hr hnb ↦ hA.outer r b n (hreq ▸ hr) (hborn ▸ hnb),
     fun r hr b n hb ↦ hA.born r (hborn ▸ hr) b n (hreq ▸ hb), hP⟩
   · show (B.envAt k g' st2.data).base p.2 = _
     rw [hbase]

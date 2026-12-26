@@ -1,8 +1,10 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.IntoProof.Static
 public import ProverAsm.Runtime.LibcWitness.Common
 public import ProverAsm.Transcript.X64Tier.Grown
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `into_proof`: the heap across the function's steps
@@ -58,7 +60,7 @@ theorem inHdr (a : BitVec 64) {o i : Nat} (h : o + i < 24) :
 /-! ## A `Vec<u8>` across memory that agrees on its bytes -/
 
 theorem BytesVecAt.transport {σ : RtState} {d d' : DataMem} {a : BitVec 64} {hv : VecHdr}
-    {bytes : List UInt8} (hb : BytesVecAt σ d a hv bytes) (hk : Kept d d')
+    {bytes : List UInt8} (hb : BytesVecAt σ d a hv bytes)
     (he : ∀ p, InRange a 24 p ∨ InRegions (hv.block 1) p → d'.get? p = d.get? p) :
     BytesVecAt σ d' a hv bytes := by
   obtain ⟨⟨h1, h2, h3, h4⟩, hl, hby⟩ := hb
@@ -66,10 +68,14 @@ theorem BytesVecAt.transport {σ : RtState} {d d' : DataMem} {a : BitVec 64} {hv
       d.get? (a + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun o ho i hi => he _ (.inl (inHdr a (by omega)))
   refine ⟨⟨?_, WordAt.of_agree h2 (hw 8 (by omega)), WordAt.of_agree h3 (hw 16 (by omega)), h4⟩,
-    fun b hb => ⟨(hl b hb).1, ((hl b hb).2.1.of_kept hk), (hl b hb).2.2⟩, fun i hi => ?_⟩
+    fun b hb => ⟨(hl b hb).1, fun i hi => ?_, (hl b hb).2.2⟩, fun i hi => ?_⟩
   · exact WordAt.of_agree h1 fun i hi => by
       have := hw 0 (by omega) i hi
       simpa using this
+  · have hnw := (hl b hb).2.2
+    unfold NoWrap at hnw
+    rw [he _ (.inr ⟨b, hb, inRange_self_add _ hi (by omega)⟩)]
+    exact (hl b hb).2.1 i hi
   · rw [he _ (.inr (inBlock_of_lt (by omega)))]
     exact hby i hi
 
@@ -98,7 +104,8 @@ theorem HeapAt.transport (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) (hk : 
     inv := rt.inv_frame σ' d d' hH.inv fun p hp => he p (.inl hp)
     apart := LibcWitness.LiveApart.kept hH.apart hk
     got := LibcWitness.GotSlots.frame hH.got hg
-    vec := BytesVecAt.transport hH.vec hk fun p hp => he p (.inr hp) }
+    keep := fun p hn hm => hk p (hH.keep p hn hm)
+    vec := BytesVecAt.transport hH.vec fun p hp => he p (.inr hp) }
 
 /-- The block's bytes are not the runtime's: it is live. -/
 theorem HeapAt.block_not_own (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p : BitVec 64}
@@ -111,6 +118,35 @@ theorem HeapAt.block_not_own (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p
   have := hH.apart.1 b hlive (p.toNat - b.1.toNat) (by omega)
   rwa [show b.1 + BitVec.ofNat 64 (p.toNat - b.1.toNat) = p by
     apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega] at this
+
+/-- A byte that is not data memory is a source: the runtime may have unmapped only those. -/
+theorem HeapAt.src (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p : BitVec 64} (hn : (d.get? p).isNone) :
+    OwnSrc σ0 h m0 freed p := by
+  refine Classical.byContradiction fun hs => ?_
+  cases h0 : m0.dmem.get? p with
+  | none => exact hs (.inr (.inl (by unfold Unm; rw [h0]; rfl)))
+  | some _ =>
+    have := hH.keep p hs (by rw [h0]; rfl)
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this
+
+omit [Kraken.Labels] in
+/-- A source, the freed blocks among the state's: what the function may release or no data memory at the entry. -/
+theorem src_rt (hf : ∀ r ∈ freed, r ∈ h.blocks) {p : BitVec 64} (hs : OwnSrc σ0 h m0 freed p) :
+    RtR σ0 h p ∨ Unm m0 p := by
+  rcases hs with h1 | h1 | ⟨r, hr, h1⟩ | ⟨r, hr, h1⟩
+  · exact .inl (.inl h1)
+  · exact .inr h1
+  · exact .inl (.inr ⟨r, by simp [PsHeap.blocks, hr], h1⟩)
+  · exact .inl (.inr ⟨r, hf r hr, h1⟩)
+
+/-- What is kept, as the contract states it. -/
+theorem HeapAt.keep_rt (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) (hf : ∀ r ∈ freed, r ∈ h.blocks) :
+    KeptOff (RtR σ0 h) m0.dmem d := fun p hn hm =>
+  hH.keep p (fun hs => (src_rt hf hs).elim hn fun hu => by
+    unfold Unm at hu
+    rw [Option.isNone_iff_eq_none.mp hu] at hm
+    cases hm) hm
 
 /-- A byte the block's origin excludes is not the block's. -/
 theorem HeapAt.not_block (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {p : BitVec 64}
@@ -140,17 +176,6 @@ theorem inRegions_cases {bs : List Region} {p : BitVec 64} (hin : InRegions bs p
   rw [inRange_iff hn] at hr
   exact ⟨c, hc, p.toNat - c.1.toNat, by omega, by
     apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
-
-omit [Kraken.Labels] in
-theorem unm_of_kept {m0 m1 : MachineData} (hk : Kept m0.dmem m1.dmem) {p : BitVec 64}
-    (h : (m1.dmem.get? p).isNone) : Unm m0 p := by
-  unfold Unm
-  cases h0 : m0.dmem.get? p with
-  | none => rfl
-  | some _ =>
-    have := hk p (by rw [h0]; rfl)
-    rw [Option.isNone_iff_eq_none.mp h] at this
-    cases this
 
 theorem HeapAt.blockNw (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) :
     ∀ c ∈ hp.block 1, NoWrap c.1 c.2 := fun c hc => (hH.vec.2.1 c hc).2.2
@@ -192,6 +217,7 @@ theorem HeapAt.push (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {b : UInt8}
     inv := rt.inv_frame σ' d d' hH.inv fun p hp => he p (.inl hp)
     apart := LibcWitness.LiveApart.kept hH.apart hk
     got := LibcWitness.GotSlots.frame hH.got hg
+    keep := fun p hn hm => hk p (hH.keep p hn hm)
     vec := ⟨⟨WordAt.of_agree h1 fun i hi => by simpa using hw16 0 (by omega) i hi,
       WordAt.of_agree h2 (hw16 8 (by omega)), hw, by simp; omega⟩,
       fun c hc => ⟨(hl c hc).1, (hl c hc).2.1.of_kept hk, (hl c hc).2.2⟩, fun i hi => ?_⟩ }
@@ -243,8 +269,8 @@ theorem HeapAt.fresh_not_live (hc : Ctx rt S σ0 sponge proof O h m0)
 /-- **Across `do_reserve_and_handle`**: its post (`ReservePost`) keeps the heap, the `Vec` in
 the block it returns. -/
 theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
-    (hH : HeapAt rt σ0 h m0 [] m1.dmem a bytes σ' hp) (hk : Kept m0.dmem m1.dmem) {S' : Nat}
-    (hR : RtPost rt S' σ' σ'' (fun p ↦ InRange a 16 p ∨ InRegions (hp.block 1) p) m1 m2)
+    (hH : HeapAt rt σ0 h m0 [] m1.dmem a bytes σ' hp) {S' : Nat}
+    (hR : RtPostRel rt S' σ' σ'' (fun p ↦ InRange a 16 p ∨ InRegions (hp.block 1) p) (InRegions (hp.block 1)) m1 m2)
     (hv : BytesVecAt σ'' m2.dmem a hp' bytes) (hsw : LiveSwap σ' σ'' (hp.block 1) (hp'.block 1))
     (hmv : Moved S' σ' σ'' m1 m2 (hp.block 1) (hp'.block 1)) (hno : NotOwned σ'' [(a, 16)]) :
     HeapAt rt σ0 h m0 [] m2.dmem a bytes σ'' hp' := by
@@ -252,10 +278,12 @@ theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
     intro p hin
     obtain ⟨c, hc', j, hj, rfl⟩ := inRegions_cases hin hH.blockNw
     exact hH.origin c hc' j hj
-  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2, fun p ho => ?_, hv, fun b => ?_, ?_⟩
+  refine ⟨hR.2.1, hR.2.2.1, hR.got,
+    ⟨hR.threads.1.trans hH.threads.1, hR.threads.2.trans hH.threads.2⟩,
+    fun p ho => ?_, fun p hn hs => hR.1.2 p (fun h1 => hn (h1.elim (hH.own p) (horig p))) (hH.keep p hn hs), hv, fun b => ?_, ?_⟩
   · rcases hR.2.2.2.2.1 p ho with h1 | h1 | h1 | h1
     · exact hH.own p h1
-    · exact .inr (.inl (unm_of_kept hk h1))
+    · exact hH.src h1
     · exact absurd ho (hno p ⟨(a, 16), List.mem_singleton_self _, h1⟩)
     · exact horig p h1
   · rw [hsw b, hH.swap b]
@@ -274,14 +302,14 @@ theorem HeapAt.reserve (hc : Ctx rt S σ0 sponge proof O h m0)
     · intro b hb i hi
       rcases (hhd b hb).2.2 i hi |>.1 with h1 | h1 | h1
       · exact hH.own _ h1
-      · exact .inr (.inl (unm_of_kept hk h1))
+      · exact hH.src h1
       · exact horig _ h1
 
 /-- **Across `free` of a block `blk` of the state**: the heap, `blk` among the freed blocks. The
 `Vec`'s header and block are not on the scratch stack nor in `blk`, and are data memory. -/
 theorem HeapAt.free (hH : HeapAt rt σ0 h m0 freed m1.dmem a bytes σ' hp)
-    (hk : Kept m0.dmem m1.dmem) {S' : Nat} {blk : Region} (hpos : 0 < blk.2)
-    (hR : RtPost rt S' σ' σ'' (InRange blk.1 blk.2) m1 m2) (hlive : σ''.live = σ'.live.erase blk)
+    {S' : Nat} {blk : Region} (hpos : 0 < blk.2)
+    (hR : RtPostFree rt S' σ' σ'' (InRange blk.1 blk.2) m1 m2) (hlive : σ''.live = σ'.live.erase blk)
     (hnb : blk ∉ hp.block 1)
     (hsafe : ∀ p, InRange a 24 p ∨ InRegions (hp.block 1) p →
       ¬scratch m1 S' p ∧ ¬InRange blk.1 blk.2 p ∧ ¬σ'.own p ∧ (m1.dmem.get? p).isSome) :
@@ -299,17 +327,22 @@ theorem HeapAt.free (hH : HeapAt rt σ0 h m0 freed m1.dmem a bytes σ' hp)
     · exact h2 h5
     · rw [Option.isNone_iff_eq_none.mp h5] at h4
       cases h4
-  have hv := BytesVecAt.transport hH.vec hR.1.2 hsame
-  refine ⟨hR.2.1, hR.2.2.1, hR.2.2.2.2.2, fun p ho => ?_, ⟨hv.1, fun c hc => ⟨(hmem c).mpr
+  have hwk : ∀ p, OwnSrc σ0 h m0 freed p → OwnSrc σ0 h m0 (freed ++ [blk]) p := fun p hs => by
+    rcases hs with h2 | h2 | h2 | ⟨r, hr, h2⟩
+    · exact .inl h2
+    · exact .inr (.inl h2)
+    · exact .inr (.inr (.inl h2))
+    · exact .inr (.inr (.inr ⟨r, List.mem_append_left _ hr, h2⟩))
+  have hv := BytesVecAt.transport hH.vec hsame
+  refine ⟨hR.2.1, hR.2.2.1, hR.got,
+    ⟨hR.threads.1.trans hH.threads.1, hR.threads.2.trans hH.threads.2⟩,
+    fun p ho => ?_, fun p hn hs => hR.1.2 p (fun h1 => hn (h1.elim (fun h2 => hwk p (hH.own p h2))
+      fun h2 => .inr (.inr (.inr ⟨blk, by simp, h2⟩)))) (hH.keep p (fun h1 => hn (hwk p h1)) hs), ⟨hv.1, fun c hc => ⟨(hmem c).mpr
       ⟨hH.blockLive c hc, fun he => hnb (he ▸ hc)⟩, hv.2.1 c hc |>.2⟩, hv.2.2⟩, fun b => ?_,
     hH.origin⟩
   · rcases hR.2.2.2.2.1 p ho with h1 | h1 | h1
-    · rcases hH.own p h1 with h2 | h2 | h2 | ⟨r, hr, h2⟩
-      · exact .inl h2
-      · exact .inr (.inl h2)
-      · exact .inr (.inr (.inl h2))
-      · exact .inr (.inr (.inr ⟨r, List.mem_append_left _ hr, h2⟩))
-    · exact .inr (.inl (unm_of_kept hk h1))
+    · exact hwk p (hH.own p h1)
+    · exact hwk p (hH.src h1)
     · exact .inr (.inr (.inr ⟨blk, by simp, h1⟩))
   · rw [hmem b, hH.swap b]
     simp only [List.mem_append, List.mem_singleton, not_or]

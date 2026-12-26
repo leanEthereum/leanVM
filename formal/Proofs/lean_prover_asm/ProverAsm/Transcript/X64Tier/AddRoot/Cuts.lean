@@ -247,12 +247,13 @@ def Pr (c : Call) (_ : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **The run with room for the root**: the runtime at `σ'`, the proof's `Vec` (capacity and
 pointer `pv`) holding the proof with 32 bytes free, the state with the root observed, the root, the
-rest of the `ProverState` as at the entry; the runtime's GOT slots in place, the proof's header
-none of the runtime's, the proof's block apart from the stack. -/
+rest of the `ProverState` as at the entry; the runtime's GOT slots in place and its threads
+the entry's, the proof's header none of the runtime's, the proof's block apart from the stack. -/
 structure Mid [Kraken.Labels] (c : Call) (σ' : RtState) (pv : VecHdr) (d : MachineData) : Prop where
   inv : c.rt.Inv σ' d.dmem
   liveApart : LiveApart σ' d.dmem
   got : GotSlots σ' d.dmem
+  threads : SameThreads c.σ σ'
   vecNO : NotOwned σ' [(c.ps + BitVec.ofNat 64 proofOff, 16)]
   own : ∀ p, σ'.own p → c.σ.own p ∨ (c.m0.dmem.get? p).isNone ∨
     InRange (c.ps + BitVec.ofNat 64 proofOff) 16 p ∨ InRegions c.old p

@@ -19,7 +19,6 @@ open ProverAsm.Field.Lanes
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64 (RtAt NewBlk)
-open ProverAsm.Commit.X64 (unm_of_kept)
 
 set_option Elab.async false
 
@@ -91,7 +90,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {rows : List 
 
 /-- **The challenge's limb `j`** as a walk loads it from region 2. -/
 theorem chal_load (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) (hd : DirtyOk c = true)
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) (hd : DirtyOk c = true)
     (j : Fin 3) : (c.envAt k g st.data).load 2 (8 * j.val) 8 = (r.limb j).lane.toBitVec := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hr, -⟩ := pre_parts hpre
   have hb := region_get (k := k) (g := g) (d := st.data) hc (i := 2) (by decide)
@@ -113,7 +112,7 @@ def OnStd (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
 
 /-- **A byte of the regions every cut has** was data memory at the entry and not the runtime's. -/
 theorem wr_of_lim (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hl : OnStd c lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) : Wr σ0 m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -189,7 +188,7 @@ theorem out_scratch (hpre : FoldRowsPre rt S σ0 rows w r m0) {a : BitVec 64} (h
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
 result and what was not data memory. -/
 theorem exit_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hx : ExOk c lim = true)
     (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hp σ0 m0 g q ∨ Out σ0 S m0 q ∨ Unm m0 q)) :
@@ -234,7 +233,7 @@ theorem exit_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
 /-- **The return's postcondition**, from the `Vec` of all the outputs and its words at the
 result. -/
 theorem post_of (hpre : FoldRowsPre rt S σ0 rows w r m0) {m' : MachineData} {p : BitVec 64}
-    (hsv : Saved m0 m') (hdf : m'.df = false)
+    (hsv : SavedRel (rtRel σ0.own) m0 m') (hdf : m'.df = false)
     (hso : SameOutside m0.dmem m'.dmem (fun a => σ0.own a ∨ scratch m0 S a ∨
       InRange (reg m0 .rdi) 24 a ∨ (m0.dmem.get? a).isNone))
     (hv : VInv rt σ0 m0 rows w r (capOf rows.length w) p (capOf rows.length w) m')
@@ -248,7 +247,8 @@ theorem post_of (hpre : FoldRowsPre rt S σ0 rows w r m0) {m' : MachineData} {p 
   have hout : (outOf rows w r).take (capOf rows.length w) = outOf rows w r := by
     rw [List.take_of_length_le (by rw [hlen])]
   rw [hout] at hes
-  refine ⟨σ, p, capOf rows.length w, ⟨hsv, hrt.1, hrt.2.1.1, hso, fun a h => ?_, hrt.2.1.2⟩, hkl, hdf,
+  refine ⟨σ, p, capOf rows.length w, ⟨rtPost_saved hsv fun _ h => h, hrt.1, hrt.2.1.1, hso, fun a h => ?_, hrt.last⟩,
+    fun a h => hrt.2.2 a h, hkl, hdf,
     ⟨⟨capOf rows.length w, hc, hpw, by rw [hlen]; exact hl, by rw [hlen], by unfold lmax at hlt; omega,
       h0, h8⟩, hes⟩, hc, fun hc0 => ?_⟩
   · rcases hrt.2.2 a h with h | h

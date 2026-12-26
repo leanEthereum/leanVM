@@ -105,7 +105,7 @@ theorem fresh_block {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
 runtime's. -/
 theorem low_ok (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st) (hc : Std0 A = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) {B : Cut2} (hc' : Std0 B = true)
     (h4B : B.rs[4]? = some (4, Node.size (edgesOf n))) {g' : Nat → BitVec 64}
     (hg : ∀ j, j = 17 ∨ j = 5 ∨ j = 18 ∨ j = 19 ∨ j = 4 → g' j = g j) :
@@ -122,9 +122,9 @@ def σie : List (Nat × Sym) := [(28, .bin .sub .W64 (.var 3) (.lit 1))]
 /-- **The first child's clone**: a stop, or `ir` with the clone. -/
 theorem ie_step (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh, hrt⟩ := hA.p
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hstd : Std0 ie = true := by decide +kernel
@@ -163,9 +163,9 @@ theorem node_byte {t : Node} {sz : Nat} (hsz : sz ≤ Node.size (edgesOf t)) {xs
 /-- **The first child's clone's root**: a null root stops at `unwrap_failed`; else `ia`, the root a
 region. -/
 theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ir (PC rt σ0 m0 h n (fun _ => [])) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
   have hstd : Std0 ir = true := by decide +kernel
   have h4 : ir.rs[4]? = some (4, Node.size (edgesOf n)) := by
@@ -192,9 +192,9 @@ theorem ir_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
 /-- **The node's `malloc(640)`**, `im` with its result. -/
 theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ia (PC rt σ0 m0 h n (fun _ => [])) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   have hC := ctx hpre hS
   obtain ⟨hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
@@ -213,7 +213,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
   have hsz := size_le (edgesOf c)
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIa ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hk1' : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hrt1 : RtOk rt σ0 m0 σ st1.data :=
     rtOk_leaf hC hA hstdc hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) hB.1
@@ -234,7 +234,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
   have hrdi : (reg st1.data .rdi).toNat = 640 := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi _ (by decide +kernel : wIa.S0.reg .rdi = some (.lit 640))]
     rfl
-  have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
+  have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
   have hblk5 : ∀ r, 5 ≤ r → ∀ b sz, (ia.envAt k g st.data).regions[r]? = some (b, sz) → ∀ j < sz,
       InRegions ([] ++ c.blocks) (b + BitVec.ofNat 64 j) := fun r hr b sz hb j hj => by
     obtain ⟨-, rfl, rfl⟩ := hreg5 r hr b sz hb
@@ -245,9 +245,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hAl⟩, hdf2⟩
   have hpost := hAl.1
-  have hown0 : ∀ a, σ.own a → Out 192 [] σ0 S m0 a ∨ Unm m0 a := fun a h =>
-    (hB.1.2 a h).elim (fun h => .inl (.inl h)) .inr
-  refine ⟨CallEff.of_rtpost hpost hk1 hown0
+  refine ⟨CallEff.of_rt hpost hk1 hB.1.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => h.elim)
       (fun r b sz hr j hj => hk1' _ (hA.wf.mapped r b sz hr j hj))
       (call_apart hC hstdc hSr hB hrt1 hrsp hblk5 (fun _ h => h)),
@@ -257,7 +255,7 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
       (by decide +kernel) h)) (fun h => .inr (.inl h)), ?_⟩
   have g29 : gC [] [(.rax, 29)] [] (ia.envAt k g st.data) st2.data 29 = reg st2.data .rax := rfl
   have hown1 : ∀ a, σ1.own a → σ.own a ∨ (st1.data.dmem.get? a).isNone := fun a h =>
-    (hpost.2.2.2.2.1 a h).elim .inl fun h => h.elim .inr False.elim
+    (hpost.owns a h).elim .inl fun h => h.elim .inr False.elim
   have hR : ∀ q, (σ.own q ∨ scratch st1.data Sr q ∨ False ∨ (st1.data.dmem.get? q).isNone) →
       ¬InRegions c.blocks q := fun q hq hin => by
     obtain ⟨-, hno, hsome⟩ := built_byte hB1 (inRegions_right (xs := []) hin)
@@ -266,28 +264,28 @@ theorem ia_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     · exact built_not_scratch hC hSr hB1 hrsp (inRegions_right hin) h
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
-  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := rtAt_of_malloc hk1 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hrt1
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, -, hl⟩
   · refine .inl ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
+    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) 640 :=
       ⟨hH.1, hH.2.1, fun j hj => ⟨((hH.2.2 j hj).1.elim (fun h => hB.1.2 _ h)
-        fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim), (hH.2.2 j hj).2.1⟩⟩
+        fun h => h.elim (fun h => hk1.isNoneRt h) False.elim), (hH.2.2 j hj).2.1⟩⟩
     refine .inr ⟨by rw [g29]; exact h0, hdf2, hh, h28, h26, e0, σ1, c, he0, h27, hent, h25, ?_⟩
     show Built rt σ0 m0 σ1 st2.data (h - 1) c [(reg st2.data .rax, 640)]
-    have := built_call hB1 hrt2 hpost.1.2 hown1 hpost.2.2.2.1 hR
+    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR
       (ns := [(reg st2.data .rax, 640)]) (List.Perm.of_eq hl)
       (fun b hb => by simp only [List.mem_singleton] at hb; subst hb; exact hnew)
     simpa using this
 
 /-- **The node's block**: a null block stops at `handle_alloc_error`; else `ib`, the block a region. -/
 theorem im_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) im (Pim rt σ0 m0 h n) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g' st' (rtRel σ0.own)) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wIm ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · exact .done _ (.inl (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))

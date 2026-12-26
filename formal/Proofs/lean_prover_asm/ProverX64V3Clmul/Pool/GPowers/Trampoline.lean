@@ -1,9 +1,11 @@
 module
 
+public import ProverAsm.Heavy
 public import ProverX64V3Clmul.Pool.GPowers.Task
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 
 /-!
 # `g_powers`'s trampoline (x86-64)
@@ -360,19 +362,18 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
     (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.gPowersJob data vt n) cell
       (GPowersInv data e v base n) (GPowersJ data e v base n) Ready (gPowersEff gWord base n) Eq (fun _ ↦ []) := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   obtain ⟨h0, h1, h2, h3, h4, hvw, hbm, hb64, hconst, hca, hwords, -⟩ := hinv
   refine (trampoline_run hp (vmov_spec hp hdk) (seed_spec hp hdk) hS hc hcn hrdi hrsi hrdx hst hJ
     h0 h1 h2 h3 h4 hvw hbm hb64 hconst hca hwords).mono fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦
-      Or.inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
+      Or.inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, ⟨hsv.1, fun q _ ↦ hsv.2 q⟩,
         hdf'.trans hdf, ?_⟩, ?_⟩
-  · -- The hole: the claim writes only the buffer, data memory, and its stack.
-    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := InRange base (8 * n)) hst
-      (fun p hp ↦ ?_) fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hbm h
-    rw [hso p fun h ↦ hp (Or.inr (by
-      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
-      ProverAsm.Runtime.get?_gPowersEff gWord hb64,
-      ite_eq_right fun h ↦ hp (Or.inl (inTasks_buf h))]
+  -- The hole: memory changed only in the buffer and the stack, both mapped.
+  · refine ProverAsm.Runtime.HoleKept.of_sameOutside (R := fun p ↦ scratch m S p ∨ InRange base (8 * n) p)
+      (fun p hp ↦ ?_)
+      fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) hbm.isSome_of_inRange
+    rw [hso p fun h ↦ hp (.inl h), ProverAsm.Runtime.get?_gPowersEff gWord hb64,
+      ite_eq_right fun h ↦ hp (.inr (inTasks_buf h))]
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ GPowersJ data e v base n p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
@@ -384,5 +385,7 @@ theorem gPowersTrampoline_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKe
     fun _ h ↦ (nomatch h)⟩
 
 end
+
+#guard_axioms gPowersTrampoline_spec
 
 end ProverX64V3Clmul.Pool.GPowers

@@ -68,18 +68,6 @@ theorem not_built (hB : Built rt σ0 m0 σ d h t xs) {p : BitVec 64}
   (built_byte hB hp).1.elim ho fun hu => by
     unfold Unm at hu; rw [Option.isNone_iff_eq_none.mp hu] at hm; cases hm
 
-omit [Kraken.Labels] in
-theorem inRegions_right {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions ys p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_right _ hb, hr⟩
-
-omit [Kraken.Labels] in
-theorem inRegions_left {xs ys : List (BitVec 64 × Nat)} {p : BitVec 64} (h : InRegions xs p) :
-    InRegions (xs ++ ys) p := by
-  obtain ⟨b, hb, hr⟩ := h
-  exact ⟨b, List.mem_append_left _ hb, hr⟩
-
 /-- **The copy across memory that changed off its blocks**, the runtime as it was. -/
 theorem Built.frame (hB : Built rt σ0 m0 σ d h t xs) (hrt : RtOk rt σ0 m0 σ d')
     (hk : Kept d.dmem d'.dmem) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
@@ -88,10 +76,10 @@ theorem Built.frame (hB : Built rt σ0 m0 σ d h t xs) (hrt : RtOk rt σ0 m0 σ 
   exact ⟨hrt, nodeAt_congr h hn (hs.mono fun p hp hin => hR p hp hin), bs, hperm,
     hl, fun b hb => (hnew b hb).kept hk⟩
 
-/-- **The copy across a call** that keeps data memory, writes off the copy's blocks, owns only what
-the runtime owned or what was not data memory, and adds the new live blocks `ns`. -/
+/-- **The copy across a call** that keeps data memory outside the runtime's, writes off the copy's blocks,
+owns only what the runtime owned or what was not data memory, and adds the new live blocks `ns`. -/
 theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtOk rt σ0 m0 σ' d')
-    (hk : Kept d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
+    (hk : KeptRel (rtRel σ.own) d.dmem d'.dmem) (hown : ∀ a, σ'.own a → σ.own a ∨ (d.dmem.get? a).isNone)
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ p, R p → ¬InRegions (xs ++ t.blocks) p) {ns : List (BitVec 64 × Nat)}
     (hl : σ'.live.Perm (ns ++ σ.live)) (hn : ∀ b ∈ ns, NewBlk σ0 m0 σ' d' b.1 b.2) :
@@ -102,7 +90,7 @@ theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtO
     fun b hb => ?_⟩
   rcases List.mem_append.mp hb with hb | hb
   · exact hn b hb
-  · exact (hnew b hb).step hk hown
+  · exact (hnew b hb).step_rt hk hown fun i hi => ((hnew b hb).2.2 i hi).2
 
 /-- A block of the copy or a spare one is live and new. -/
 theorem built_live (hB : Built rt σ0 m0 σ d h t xs) {b : BitVec 64 × Nat} (hb : b ∈ xs ++ t.blocks) :
@@ -184,7 +172,7 @@ theorem new_not_stack (hC : Ctx rt 192 S [] σ0 m0) {σ : RtState} {d : MachineD
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the
 result and what was not data memory. -/
 theorem exit_frame (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hx : ExOk c lim = true)
     (hs : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hp σ0 m0 g q ∨ Out 192 [] σ0 S m0 q ∨ Unm m0 q)) :
@@ -235,9 +223,10 @@ theorem exit_frame (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
 /-- **The return**: the copy `t` at height `h` holding the source's entries, the result its root,
 height and count; then `ClonePost`. -/
 theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hx : ExOk c lim = true)
-    (hpc : st'.pc = retOf m0) (hrsp : rspOf st'.data = rspOf m0 + 8#64) (hsv : Saved m0 st'.data)
+    (hpc : st'.pc = retOf m0) (hrsp : rspOf st'.data = rspOf m0 + 8#64)
+    (hsv : SavedRel (rtRel σ0.own) m0 st'.data)
     (hs : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hp σ0 m0 g q ∨ Out 192 [] σ0 S m0 q ∨ Unm m0 q))
     {σ : RtState} {t : Node} (hB : Built rt σ0 m0 σ st'.data h t [])
@@ -249,8 +238,8 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
   have hC := ctx hpre hS
   obtain ⟨hrt, hnode, bs, hperm, hl, hnew⟩ := hB
   rw [List.nil_append] at hperm
-  refine .inl ⟨hpc, hrsp, σ, t, bs, ⟨hsv, hrt.1.1, hrt.1.2.1, exit_frame hpre hS hA hc hx hs,
-    fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2⟩, fun p hp ho => ?_,
+  refine .inl ⟨hpc, hrsp, σ, t, bs, ⟨rtPost_saved hsv fun _ h => h, hrt.1.1, hrt.1.2.1, exit_frame hpre hS hA hc hx hs,
+    fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2, hrt.threads⟩, fun p hp ho => ?_,
     fun p hp => (hrt.2 p hp).elim .inl .inr, r0, r8, r16, hnode, hent, hperm,
     ⟨fun b hb => ⟨(hnew b hb).1, (hnew b hb).2.1, fun i hi => ⟨((hnew b hb).2.2 i hi).1.imp id .inl,
       ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf⟩

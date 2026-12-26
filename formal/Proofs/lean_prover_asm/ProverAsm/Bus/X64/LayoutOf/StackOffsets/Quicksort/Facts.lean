@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.WalksS
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sorts
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.Sem
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `quicksort`: the memory it reads and writes
@@ -67,6 +68,7 @@ def rsMine (sizes : List Nat) (sp e c : BitVec 64) (m0 : MachineData) : List (Bi
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat} {e c sp : BitVec 64}
+  {rel : Option (BitVec 64 → Prop)}
   {m0 : MachineData} {k : Nat}
 
 /-- The entry state, unpacked. -/
@@ -253,13 +255,13 @@ theorem frame_not_out (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 1
 /-- The frame's base. -/
 theorem base17 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) H c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 128 := by
+    (hA : At2 k m0 128 (Out σ S m0) H c P g st rel) : g 17 = rspOf m0 - BitVec.ofNat 64 128 := by
   rw [← hA.fixed.base]; simp
 
 /-- The bytes `[lo, hi)` of the frame's region at a cut: from `128 - lo` below the entry's RSP. -/
 theorem frame_region {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) H c P g st) (hc : c.rs[0]? = some (17, 136)) {b : BitVec 64}
+    (hA : At2 k m0 128 (Out σ S m0) H c P g st rel) (hc : c.rs[0]? = some (17, 136)) {b : BitVec 64}
     {sz : Nat} {d : MachineData} (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat}
     {a : BitVec 64} (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
     128 ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat - 128 + lo ≤ a.toNat ∧
@@ -287,7 +289,7 @@ theorem FrameByte.ok (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 12
 /-- A dirty byte of a cut: in the frame below the return address. -/
 theorem dirty_frame {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) H c P g st) (hc : FrameCut c) {d : MachineData} {a : BitVec 64}
+    (hA : At2 k m0 128 (Out σ S m0) H c P g st rel) (hc : FrameCut c) {d : MachineData} {a : BitVec 64}
     (h : InLim (c.envAt k g d) [(0, 0, 128)] a) : FrameByte m0 a := by
   obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
   rw [List.mem_singleton] at hq
@@ -300,7 +302,7 @@ theorem dirty_frame {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 /-- **A byte a walk from a cut may write**: in the frame or in `v` or the scratch. -/
 theorem writable_cases {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) H c P g st) (hc : FrameCut c) (hb : BornVS m0 c g)
+    (hA : At2 k m0 128 (Out σ S m0) H c P g st rel) (hc : FrameCut c) (hb : BornVS m0 c g)
     {a : BitVec 64} (h : InLim (c.envAt k g st.data) (writable c) a) :
     FrameByte m0 a ∨ VS m0 a := by
   obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := h
@@ -319,7 +321,7 @@ theorem writable_cases {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut
 theorem inv_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) H A P g st) (hc : FrameCut A) (hb : BornVS m0 A g)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) H A P g st rel) (hc : FrameCut A) (hb : BornVS m0 A g)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy (writable A) = true)
     (hinv : rt.Inv σ st.data.dmem) : rt.Inv σ st'.data.dmem :=
   Sort4.inv_leaf hA.wf hm hw (fun a ha => by
@@ -334,7 +336,7 @@ def Keeps (σ : RtState) (S : Nat) (m0 : MachineData) (d : DataMem) : Prop :=
 /-- **The function's own bytes are as at the entry** at a cut. -/
 theorem keeps_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st) (hc : FrameCut B) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st rel) (hc : FrameCut B) :
     Keeps σ S m0 st.data.dmem :=
   fun a ha => hA.frame a fun h => by
     rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
@@ -348,7 +350,7 @@ theorem keeps_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
 /-- **The function's own bytes are as at the entry** after a leaf that writes where it may. -/
 theorem keeps_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hc : FrameCut A)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st rel) (hc : FrameCut A)
     (hb : BornVS m0 A g) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable A) = true) : Keeps σ S m0 st'.data.dmem := fun a ha =>
   (hm.sameOutside_within hA.wf hw a fun h => by

@@ -88,12 +88,12 @@ variable [Host] {k : Nat} {c : Call} {A : Cut2} {P : (Nat → BitVec 64) → Mac
 
 /-- **The reduction table at a cut** whose region `r` is placed at the table: its words and alias
 hold, when the cut's dirty ranges hold no read byte and its aliases hold. -/
-theorem At2.withRed (he : Entry c) (hA : At2 k c.m0 2008 (OutT c) NoH A P g st) {r : Nat}
+theorem At2.withRed (he : Entry c) (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c))) {r : Nat}
     (hr : (A.envAt k g st.data).base r = addrOf redLabel)
     (hdirty : ∀ a, InLim (A.envAt k g st.data) A.dirty a → ¬c.Rd a)
     (hal : ∀ q ∈ A.aliases, q.1.eval (A.envAt k g st.data) =
       (A.envAt k g st.data).base q.2.1 + BitVec.ofInt 64 q.2.2) :
-    At2 k c.m0 2008 (OutT c) NoH (withRed A r) P g st := by
+    At2 k c.m0 2008 (OutT c) NoH (withRed A r) P g st (rtRel (RelC c)) := by
   -- A table byte now is the entry's: the function writes no read byte.
   have hkeep : ∀ i < 16, st.data.dmem.get? (addrOf redLabel + BitVec.ofNat 64 i) =
       c.m0.dmem.get? (addrOf redLabel + BitVec.ofNat 64 i) := fun i hi ↦ by

@@ -3,7 +3,7 @@ module
 public import ProverX64V3Clmul.Mle.EvalPar.Exec
 public import ProverX64V3Clmul.Mle.EvalPar.Jump
 public import ProverX64V3Clmul.Calib.Run
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverX64V3Clmul.Mle.FillDbl.LevelStep
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Model.Bus.Balance.ShareEquiv
@@ -182,14 +182,15 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     (hso : SameOutside m.dmem m'.dmem (fun q ↦ scratch m S q ∨ InRange (reg m .rdi) 24 q))
     (hzero : ∀ i < 24, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some 0) :
     MleEvalParPost rt S σ T pool wp cell sc table point m m' := by
-  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, -, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin, -⟩ := hpre
+  obtain ⟨-, -, hrt, hpr, -, -, -, -, -, hmo, -, -, -, hrg, hsp, -, hsa, hss, -, -, hin, -⟩ := hpre
   obtain ⟨hstk, hinv, hla, hno, hgot, hgoff⟩ := hrt
   have hscr : ∀ q, scratch m S q → scratchRet m S q := fun _ h ↦ scratchRet_of_scratch h
   -- The result's region: first of the regions.
-  have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
+  have hrdiR := hrg.1.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrdiIn : ∀ q, InRange (reg m .rdi) 24 q → InRegions (mleRegions m table.length point.length ++
-      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) q :=
+      [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel])) q :=
     fun q hq ↦ ⟨(reg m .rdi, 24), by simp [mleRegions], hq⟩
   have hown : ∀ q, InRange (reg m .rdi) 24 q → ¬ σ.own q := fun q hq ho ↦ by
     have := hrdiR.2.1 (q - reg m .rdi).toNat hq
@@ -206,7 +207,7 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
   have hag : ∀ q, PoolReads pool wp T cell sc.tbs sc.off m.dmem q → (m.dmem.get? q).isSome →
       m'.dmem.get? q = m.dmem.get? q := fun q hq _ ↦ hso q fun h ↦ by
     rcases hq with hq | ⟨i, hi, hq⟩
-    · obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2 q hq
+    · obtain ⟨h1, -, -, h4⟩ := hsa.2.2.2.1 q (.inl hq)
       rcases h with hs | hr
       · exact h1 (hscr q hs)
       · exact h4 (by
@@ -215,11 +216,11 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     · have hmem : (scratchCell (sc.tbs i) sc.off, scratchCellBytes) ∈ sc.regions T :=
         List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩
       rcases h with hs | hr
-      · exact Fragment.not_scratchRet_of_offStack hstk (hss _ hmem) hq (hscr q hs)
+      · exact hss q ⟨_, hmem, hq⟩ (hscr q hs)
       · exact hsp q ⟨_, hmem, hq⟩ (hrdiIn q hr)
   -- `IN_TASK`'s byte is apart from the result and off the stack.
-  have hitR := hrg.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
-  have hpw := hrg.2
+  have hitR := hrg.1.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
+  have hpw := hrg.1.2
   simp only [mleRegions, List.cons_append, List.pairwise_cons] at hpw
   have hap : Apart (reg m .rdi) 24 (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 := hpw.1 (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1) (by simp)
   have hit : WordAt m'.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0 := hin.of_agree fun i hi ↦ hso _ fun h ↦ by
@@ -228,8 +229,10 @@ theorem post_empty (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m
     rcases h with hs | hr
     · exact Fragment.not_scratchRet_of_offStack hstk hitR.1 hq (hscr _ hs)
     · exact ProverAsm.Runtime.not_both_of_apart hap hrdiR.1.1 hitR.1.1 hr hq
-  refine ⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr hsv.2 hag rfl fun q h ↦ .inl h, hsv, hdf,
-    fun q hq ↦ hso q fun h ↦ hq ?_⟩, hit, ?_⟩
+  refine ⟨⟨σ, ⟨sc.lines, DispatchRt.of_agree hrt' hpr ⟨rfl, rfl⟩ (Kept.off hsv.2) hag rfl fun q h ↦ .inl h,
+    ⟨hsv.1, Kept.off hsv.2⟩, hdf,
+    fun q hq ↦ hso q fun h ↦ hq ?_⟩, hit, ?_⟩, HoleKept.of_sameOutside hso fun q hq ↦
+      hq.elim (fun h ↦ hstk.isSome_of_scratch le_rfl h) fun h ↦ hmo.isSome_of_inRange h⟩
   · rcases h with hs | hr
     · refine .inl ⟨.inl hs, fun ⟨b, hb, hnb, hl, _⟩ ↦ ?_⟩
       rcases hnb with hn | ⟨i, hi, rfl⟩
@@ -278,7 +281,7 @@ theorem entry {tb : BitVec 64} {off : Nat} (hp : Placed code k)
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hS1]
     omega
   -- The result's 24 bytes, off the stack.
-  have hrdiR := hrg.1 (reg m .rdi, 24) (by simp [mleRegions])
+  have hrdiR := hrg.1.1 (reg m .rdi, 24) (by simp [mleRegions])
   have hrnw : NoWrap (reg m .rdi) 24 := hrdiR.1.1
   have hap : Apart (fb m) 312 (reg m .rdi) 24 := EqTabSer.apart_of_out (by decide) (by decide) hfnw
     fun j hj hin ↦ Fragment.not_scratchRet_of_offStack hst hrdiR.1 (inRange_of_lt hj) (hfsR _ hin)

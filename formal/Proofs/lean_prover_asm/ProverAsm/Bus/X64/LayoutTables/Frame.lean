@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Kit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # A frame's memory
@@ -65,6 +66,7 @@ def WriteOk (N : Nat) (W : List Nat) (c : Cut2) (lim : List (Nat × Nat × Nat))
 
 section
 variable [Host] {rt : Runtime} {S F : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState} {m0 : MachineData}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **A frame's context**: the runtime's precondition at the entry with `S` bytes of stack, a frame of `F`
 bytes inside it, and the regions `xs` data memory, none of the runtime's, off the stack. -/
@@ -191,14 +193,14 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 F := by
   rw [← hA.fixed.base, BitVec.add_sub_cancel]
 
 /-- **A byte of a range on the frame or a born region** (a dirty byte, a leaf's write) is on the
 stack, the runtime's at the entry, in `xs`, or was not data memory then. -/
 theorem dirty_cases (hC : Ctx rt F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true)
     {lim : List (Nat × Nat × Nat)} (hl : LimOk c lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a ∨ InRegions xs a := by
@@ -230,7 +232,7 @@ theorem dirty_cases (hC : Ctx rt F S xs σ0 m0)
 
 /-- **A byte the function only reads is as at the entry.** -/
 theorem mine_kept (hC : Ctx rt F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {a : BitVec 64}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true) {a : BitVec 64}
     (ha : Mine xs σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   have hl : LimOk c c.dirty = true := by
     simp only [DirtyOk, Bool.and_eq_true] at hc
@@ -249,7 +251,7 @@ theorem mine_kept (hC : Ctx rt F S xs σ0 m0)
 /-- **A byte the function only reads, after a leaf** whose writes are on the frame or born regions,
 is as at the entry. -/
 theorem mine_leaf (hC : Ctx rt F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {Sy : SState}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {a : BitVec 64} (ha : Mine xs σ0 S m0 a) :
     st'.data.dmem.get? a = m0.dmem.get? a := by
@@ -283,6 +285,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
   {σ0 : RtState} {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **The regions every cut has**: the frame, or bytes the function only reads. -/
 theorem StdCut.cases (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
@@ -403,7 +406,7 @@ theorem lim_ok (hC : Ctx rt F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
     exact ⟨hown i hi, fun l hl t ht => blk_not_got hga hn.le hi hl ht⟩
 
 /-- **The runtime across a leaf** whose writes are on the frame, regions of `W` or blocks. -/
-theorem rtOk_leaf (hC : Ctx rt F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
+theorem rtOk_leaf (hC : Ctx rt F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel)
     (hstd : StdCut F N W xs σ0 S m0 c g) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true)
@@ -502,16 +505,22 @@ theorem callee_rtPre (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtSt
   · exact hn h
   · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
-/-- The runtime after a `malloc`: its invariant and live blocks, and what it owns, the entry's, what
-was not data memory then. -/
-theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) :
-    RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
-  rcases hpost.2.2.2.2.1 a h with h | h | h
-  · exact hrt.2 a h
-  · exact .inr (unm_of_kept hk0 h)
-  · exact h.elim
+/-- `callee_stackOk` in a function that states what it keeps with `rtRel`. -/
+theorem callee_stackOk_rt (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) : StackOk d Sr :=
+  callee_stackOk_of hC.stack.1 hC.stack.2 hSr hd fun _ ha => hk.getRt (stack_ok hC ha).2 (stack_ok hC ha).1
+
+/-- `callee_rtPre` in a function that states what it keeps with `rtRel`. -/
+theorem callee_rtPre_rt (hC : Ctx rt F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  refine ⟨callee_stackOk_rt hC hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi h => hC.pre.2.2.2.2.2 l hl i hi (callee_stack hC hSr hd h).1⟩
+  obtain ⟨hs, -⟩ := callee_stack hC hSr hd ha
+  obtain ⟨hm, hn⟩ := stack_ok hC hs
+  rcases hrt.2 a ho with h | h
+  · exact hn h
+  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 end
 
@@ -521,9 +530,10 @@ section
 variable [Host] {k F : Nat} {m0 : MachineData} {O : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 F O H c P g st) {Sy : SState} {d' : MachineData}
+theorem known_byte (hA : At2 k m0 F O H c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {sz : Nat}
     (hb : (c.envAt k g st.data).regions[w.r]? = some (b, sz)) (hn : w.off + w.n ≤ sz)
     (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :

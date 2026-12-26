@@ -52,7 +52,8 @@ are its obligations, not assumptions of `transform`'s statement:
 `TlmPost`: each tile of `[lo, hi)` in the output (`tileBytes`); memory as it was but there, on the
 stack below RSP, in worker `0`'s scratch, in the runtime's memory and what was unmapped; the runtime
 and the scratches after the call as the pool's `RtStep` has them, worker `0`'s holding some lines;
-the callee-saved registers and the direction flag kept. This is a package contract (untrusted).
+the callee-saved registers, the mapped memory but what the runtime may release (`RtMem`: its own, worker `0`'s
+old lines) and the direction flag kept, the hole left alone. This is a package contract (untrusted).
 
 `TlmCallees` lists the contracts the closure calls: `memcpy`, `memset`, `__tls_get_addr` on the
 thread's block `tb` and its procedure linkage table entry, `register` (`Runtime.Register`'s, proved
@@ -208,7 +209,8 @@ def TlmPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tb
 /-- **The closure's return**: each tile of `[lo, hi)` in the output; memory the same but there, on the
 stack below RSP, in worker `0`'s scratch, the runtime's memory and what was unmapped; the runtime and
 the scratches as the pool's `RtStep` has them, every worker's lines but worker `0`'s kept; the
-callee-saved registers and the direction flag kept. -/
+callee-saved registers, the mapped memory but what the runtime may release (`RtMem`) and the direction flag kept;
+the hole left alone, as the trampoline's post (`ClaimPost`) asks. -/
 def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (tbs : Nat → BitVec 64)
     (off : Nat) (lines : Nat → BitVec 64 × Nat) (c : TCapture) (m m' : MachineData) : Prop :=
   let n := tlmStack S; let lo := (reg m .rsi).toNat; let hi := (reg m .rdx).toNat
@@ -217,7 +219,7 @@ def TlmPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (t
       InRange (stackBelow m n) n p ∨ InScratch (scratchCell (tbs 0) off) (lines 0) p ∨ σ.own p ∨
       (m.dmem.get? p).isNone) ∧
     (∃ σ' l0, RtStep rt T tbs off σ lines σ' (Function.update lines 0 l0) m m') ∧
-    Saved m m' ∧ m'.df = m.df
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = m.df ∧ HoleKept m m'
 
 /-- The contracts the closure calls, each with `S` bytes of stack: `memcpy`, `memset`,
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s

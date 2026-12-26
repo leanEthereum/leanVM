@@ -41,7 +41,8 @@ variable [Host] {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop} {H : (
 /-- **`absorb`'s claim is an atomic access to the block's flag**: at `cX`, `absorb` placed at `ka`, the machine is
 at an `xchg` of a byte with the memory at the flag (ghost `29`). -/
 theorem xchg_atomic {ka : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
-    (hA : At2 ka m0 fsz Out H Absorb.cX P g s) :
+    {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 ka m0 fsz Out H Absorb.cX P g s rel) :
     ∃ k' sz e r, Host.exe.program[k']? =
         some { directive := .instr (.regular .W64 .W8 (.xchg (.mem e) r)), size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf k' = s.pc ∧
@@ -95,7 +96,7 @@ theorem closure_to_xchg {kc ka : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
     (hS : Absorb.fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + Absorb.fsz ≤ S) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cX
-        (PX rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s)
+        (PX rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s (rtRel σ0.own))
       ⟨m, Kraken.label! Sink.closureLabel⟩ := by
   have hlab : Kraken.label! absorbLabel = Host.addrOf (ka + 0) := hpa.label (j := 0) rfl
   refine (Sink.closure_tail hpc hkc hrm hrnw hdm hdnw).bind fun ⟨m1, pc⟩ ⟨hpc1, ht⟩ ↦ ?_
@@ -117,13 +118,15 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
     (hSc : Sc + Absorb.fsz ≤ S) (hHM : HashManySpec S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cS
-      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨
       (∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-        (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) ∨
+        (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+          (rtRel σ0.own)) ∨
       ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
         (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+            (rtRel σ0.own)) ∧
         ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
   refine (Absorb.cS_into hpa h hC hS hleaf hSl hhm hSh hmc hSm hSc hA).bind
@@ -135,7 +138,8 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
   have hp : Complete.Pre c := Complete.Pre.of hP hS0 rfl
   have hl : Kraken.label! completeLabel = Host.addrOf (kq + 0) := hpq.label (j := 0) rfl
   have hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-      (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2 :=
+      (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+        (rtRel σ0.own) :=
     fun s2 h ↦ hK s2 h.1 h.2.1 h.2.2.1
   rw [hpc, hl, Nat.add_zero]
   refine (Complete.entry_step hpq hp).bind fun s hs ↦ ?_
@@ -143,10 +147,12 @@ theorem cS_to_xadd {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBui
       (j ≤ 4 → (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) →
       Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨
         (∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) ∨
+          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+            (rtRel σ0.own)) ∨
         ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
           (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-            (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+            (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+              (rtRel σ0.own)) ∧
           ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
             (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s :=
     fun j hj g s hA hg ↦ (to_xadd hpq hp.toPreC hHM hj hA).mono fun s h ↦ by

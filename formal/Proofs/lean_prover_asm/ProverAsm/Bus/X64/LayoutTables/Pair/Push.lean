@@ -60,7 +60,8 @@ theorem inLim_region {env : Env} {l : List (Nat × Nat × Nat)} {r n : Nat} (hl 
 /-- A word the cut knows and the leaf did not write, as a `usize`. -/
 theorem usize_known [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 48 Out H c P g st) {Sy : SState} {d' : MachineData}
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 48 Out H c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {r off : Nat} {v : Sym} (hw : ⟨r, off, 8, v⟩ ∈ c.words)
     {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) (hn : off + 8 ≤ n)
     (hnone : ∀ i < 8, findWrite r (off + i) Sy.mem = none) :
@@ -101,7 +102,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sg : Nat} {σ0 : RtState} {bP bL : B
 /-- **The store**: a leaf from `t1` with `t1`'s writes (`limT1`), the slot holding the moved `push` `Vec`'s
 bytes, grows `push`'s buffer by them. -/
 theorem t1_heap (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st) {Sy : SState}
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own)) {Sy : SState}
     (hm : Match (t1.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy limT1 = true)
     (hslot : ∀ j < 3, ∀ t < 8, findWrite 4 (8 * j + t) Sy.mem = some (.load 2 (8 * j) 8, t)) :
     Heap rt σ0 bP bL m0 (bufOf g 20 21) (bufOf g 24 25)
@@ -114,7 +115,8 @@ theorem t1_heap (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {g : Na
     rw [← h23]; rfl
   have hb2 : (t1.regions g)[2]? = some (reg m0 .rsi, 24) := by
     rw [show reg m0 .rsi = g 4 from (hA.fixed.regs .rsi).symm]; rfl
-  refine hheap.push (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
+  refine hheap.push (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+    (fun a ha => ?_)
     (by
       rw [hxl]; simp only [NativeRustcX64.bytesOf, List.length_map, List.length_range]
       show _ ≤ 24 * (g 20).toNat; omega)
@@ -138,9 +140,9 @@ when they are equal. -/
 theorem t1_step (hp : Placed code k)
     (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S)
     (hpre : PairPre rt S σ0 bP bL lP lL m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st) :
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g' st') st := by
+      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g' st' (rtRel (σX σ0 bP bL).own)) st := by
   have hS : 48 ≤ S := by omega
   obtain ⟨⟨hdf, h22, hlt, h26, hle, hheap⟩, h23⟩ := hA.p
   obtain ⟨σA, -, -, hPA, -⟩ := id hheap
@@ -187,7 +189,7 @@ theorem t1_step (hp : Placed code k)
   · -- `grow_one` on `pull`, full
     have heq : g 26 = g 24 := (eq_cond hc.1).mp rfl
     have hlL : lL = (g 24).toNat := by rw [← h26, heq]
-    have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk1 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 48 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show g 17 + BitVec.ofInt 64 0 = _

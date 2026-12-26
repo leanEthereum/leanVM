@@ -81,9 +81,9 @@ theorem sf_evals (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat →
 /-- **`k1` to `k2`**: the next four words sorted into the scratch's word `n + 4`. -/
 theorem k1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k1 (Pq rt σ S m0 k1 (PK1 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k1 (Pq rt σ S m0 k1 (PK1 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k2 (Pq rt σ S m0 k2 (PK2 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k2 (Pq rt σ S m0 k2 (PK2 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hsf, h16, hp1⟩ := hA.p
   obtain ⟨e22, -, escr, -⟩ := sf_evals (B := k1) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)
@@ -102,9 +102,9 @@ theorem k1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
 /-- **`k2` to `k3`**: the merge of the two runs into the scratch's word `0`. -/
 theorem k2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k2 (Pq rt σ S m0 k2 (PK2 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k2 (Pq rt σ S m0 k2 (PK2 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k3 (Pq rt σ S m0 k3 (PK3 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k3 (Pq rt σ S m0 k3 (PK3 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, ⟨hsf, h16, hp1⟩, hp2⟩ := hA.p
   obtain ⟨-, e3, escr, -⟩ := sf_evals (B := k2) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)
@@ -124,9 +124,9 @@ theorem k2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 `n + 8`. -/
 theorem k3_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k3 (Pq rt σ S m0 k3 (PK3 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k3 (Pq rt σ S m0 k3 (PK3 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k4 (Pq rt σ S m0 k4 (PK4 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k4 (Pq rt σ S m0 k4 (PK4 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hsf, h16, hp0⟩ := hA.p
   obtain ⟨e22, -, escr, ehalf⟩ := sf_evals (B := k3) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)
@@ -148,9 +148,9 @@ theorem k3_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
 `n + 12`. -/
 theorem k4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k4 (Pq rt σ S m0 k4 (PK4 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k4 (Pq rt σ S m0 k4 (PK4 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k5 (Pq rt σ S m0 k5 (PK5 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k5 (Pq rt σ S m0 k5 (PK5 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, ⟨hsf, h16, hp0⟩, hp8⟩ := hA.p
   obtain ⟨e22, -, escr, ehalf⟩ := sf_evals (B := k4) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)
@@ -177,9 +177,9 @@ theorem k4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
 /-- **`k5` to `k6`**: the merge of the second half's two runs into the scratch's word `n / 2`. -/
 theorem k5_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k5 (Pq rt σ S m0 k5 (PK5 m0 sizes xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k5 (Pq rt σ S m0 k5 (PK5 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k6 (Pq rt σ S m0 k6 (PK6 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k6 (Pq rt σ S m0 k6 (PK6 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, ⟨⟨hsf, h16, hp0⟩, hp8⟩, hp12⟩ := hA.p
   obtain ⟨-, e3, escr, ehalf⟩ := sf_evals (B := k5) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)

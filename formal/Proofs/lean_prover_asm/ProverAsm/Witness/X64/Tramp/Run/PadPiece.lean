@@ -21,7 +21,7 @@ variable [Host] {k : Nat} {x : Ctx}
 theorem knownWord {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H c P g st) {w : Write} (hw : w ∈ c.words) (hn : w.n = 8) :
+    (hA : At2 k m0 fsz Out H c P g st (rtRel x.σ0.own)) {w : Write} (hw : w ∈ c.words) (hn : w.n = 8) :
     WordAt st.data.dmem ((c.envAt k g st.data).base w.r + BitVec.ofNat 64 w.off) 8
       (w.v.eval (c.envAt k g st.data)).toNat :=
   wordAt_of_known fun i hi ↦ hA.m.known w hw i (hn ▸ hi)
@@ -37,12 +37,12 @@ theorem Ok.wordsOffStack (hx : Ok x) {a : BitVec 64} {m : Nat}
   exact (hx.wordByte hv (Nat.mod_lt _ (by decide))).2.1
 
 theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st) : PadPre S' st.data := by
+    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.σ0.own)) : PadPre S' st.data := by
   subst hS
   obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
-  obtain ⟨⟨σ, hrtσ, -, -, hown, -⟩, -⟩ := hrt
-  have hk : Kept x.m0.dmem st.data.dmem := hA.kept
+  obtain ⟨σ, hrtσ, -, -, hown, -⟩ := hrt
+  have hk : KeptOff x.σ0.own x.m0.dmem st.data.dmem := hA.kept.off
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack
@@ -125,16 +125,16 @@ theorem padPre (hx : Ok x) {S' : Nat} (hS : S' = x.S') {g : Nat → BitVec 64} {
   have wcp8 := hws (x.cp + 8#64, x.n) (by simp [Ctx.ws, runWords])
   have wcp16 := hws (x.cp + 16#64, x.slots) (by simp [Ctx.ws, runWords])
   have hFr : FrameOk st.data := by
-    refine ⟨by rw [hrsp]; exact hfr.1, by rw [hrsp]; exact fun i hi ↦ hk _ (hx.stackMapped (frS i hi)),
+    refine ⟨by rw [hrsp]; exact hfr.1, by rw [hrsp]; exact fun i hi ↦ hk _ (hx.stackOff (frS i hi)).1 (hx.stackMapped (frS i hi)),
       by rw [hrsp]; unfold NoWrap frameBytes; omega⟩
   refine ⟨hrsi, w48, wpd, wpd8, w40, wcp, wcp8, wcp16, hFr, ?_, ?_, ?_, ?_,
-    fun i hi ↦ hk _ (hx.colMapped i hi), hx.colNoWrap, fun i hi ↦ hk _ (hx.padMapped i hi),
+    fun i hi ↦ hk _ (hx.colOff _ (inRange_at hi)).2.1 (hx.colMapped i hi), hx.colNoWrap, fun i hi ↦ hk _ (hx.padOff _ (inRange_at hi)).2.1 (hx.padMapped i hi),
     hx.padNoWrap, hx.colPad, ?_, ⟨fun l hl ↦ ?_, by simp⟩, ?_,
     hx.pdNoWrap, hx.cpNoWrap, ?_, ?_, ?_, hdf⟩
   · refine ⟨by rw [hrsp]; unfold padStack; omega, ?_⟩
     rw [hrsp]
     intro i hi
-    exact hk _ (hx.stackMapped (below (x.S' + 8) (by omega) i hi))
+    exact hk _ (hx.stackOff (below (x.S' + 8) (by omega) i hi)).1 (hx.stackMapped (below (x.S' + 8) (by omega) i hi))
   · rw [h88, BitVec.toNat_ofNat]
   · rw [h96, BitVec.toNat_sub, BitVec.toNat_ofNat]
     simp
@@ -249,7 +249,7 @@ theorem Ok.colBlock_disj [Kraken.Labels] (hx : Ok x) {t t' : Nat} (ht : t < x.nB
 on, as `Ok.wordsAtBase`. -/
 theorem Ok.byteAtBase (hx : Ok x) {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9)
     (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
     (hH : ∀ a, H g a → InRange x.col (8 * (x.slots * x.n)) a) {p : BitVec 64}
     (h1 : ¬ scratchRet x.m0 x.S p) (h2 : ¬ InRange x.col (8 * (x.slots * x.n)) p)
@@ -293,9 +293,9 @@ theorem eq_add_of_inRange {a p : BitVec 64} {n : Nat} (h : InRange a n p) :
 /-- **The padding task by its contract**: from `c749`, `PadSpec` takes the machine to `c34` with
 the task's block of the column the model's, or to a stop entry. -/
 theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c749 (P749 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st' (rtRel x.σ0.own) ∨ AtStop st') st := by
   have hpre := padPre hx rfl hA
   obtain ⟨⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩, hwr⟩ := hA.p
   have hws := hx.wordsAtBase hA rfl rfl f20 fun a h ↦ hx.cols_in (Nat.le_of_lt ht.2.1) h
@@ -369,11 +369,13 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
   let W : BitVec 64 → Prop := fun p ↦
     (ColBlock x.col x.n x.slots (g 25).toNat p ∨ FrameAndBelow st.data (padStack x.S') p) ∧
       ¬ LoopByte p
-  have frMapped : ∀ (d : MachineData), Kept x.m0.dmem d.dmem → ∀ o ∈ loopOffsets,
+  have frMapped : ∀ (d : MachineData), KeptOff x.σ0.own x.m0.dmem d.dmem → ∀ o ∈ loopOffsets,
       Mapped d.dmem (x.fr + BitVec.ofNat 64 o) 8 := fun d hd o ho i hi ↦ by
     have hol : o ≤ 152 := by simp [loopOffsets] at ho; omega
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hd _ (hx.stackMapped (hx.stackOf
+    exact hd _ (hx.stackOff (hx.stackOf
+      (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
+      (by rw [toNat_add_ofNat _ _ (by omega)]; omega))).1 (hx.stackMapped (hx.stackOf
       (by rw [toNat_add_ofNat _ _ (by omega)]; omega)
       (by rw [toNat_add_ofNat _ _ (by omega)]; omega)))
   have hframe : SameOutside st.data.dmem st'.data.dmem W := fun p hp ↦ by
@@ -382,8 +384,8 @@ theorem pad_step (hx : Ok x) (hspec : PadSpec k x.S') {g : Nat → BitVec 64} {s
       have he := hloop o ho
       unfold frameWord at he
       rw [hrsp', hrsp] at he
-      exact byte_of_word_eq (frMapped _ hA.kept o ho)
-        (frMapped _ (hA.kept.trans hkept) o ho) he hi
+      exact byte_of_word_eq (frMapped _ hA.kept.off o ho)
+        (frMapped _ (hA.kept.trans hkept).off o ho) he hi
     · exact hso p fun h ↦ hp ⟨h, hl⟩
   have tlt : (g 25).toNat < x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have notW_off : ∀ p, ¬ scratchRet x.m0 x.S p → ¬ InRange x.col (8 * (x.slots * x.n)) p →

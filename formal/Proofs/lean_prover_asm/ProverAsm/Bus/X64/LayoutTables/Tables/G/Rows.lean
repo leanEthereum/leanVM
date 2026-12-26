@@ -61,7 +61,7 @@ theorem g_rows {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData �
       gC [] [] [] (A.envAt k g st.data) d2 j = g j)
     (hPc : ∀ σ s, RtOk rt σ0 m0 σ st1.data → σ.live.Perm (([] ++ (r.rb g ++ s.blocks r)) ++ σ0.live) →
       (∀ x ∈ [] ++ (r.rb g ++ s.blocks r), NewBlk σ0 m0 σ st1.data x.1 x.2) →
-      GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → Kept m0.dmem st1.data.dmem →
+      GAt r st1.data.dmem (fr0 m0) s → rspOf st1.data = fr0 m0 → KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem →
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2) :

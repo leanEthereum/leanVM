@@ -44,7 +44,7 @@ theorem Frame.live_off (hf : Frame rt σ σc W G m0 d) {b : BitVec 64 × Nat} (h
   have hpi : p = b.1 + BitVec.ofNat 64 (p - b.1).toNat := by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
   refine ⟨fun ho ↦ hf.2.2.1.1 b hb _ hp (hpi ▸ ho), fun l hl i hi he ↦ ?_⟩
-  exact hf.2.2.2.2.2.2.1 b hb l hl i hi (he ▸ hp)
+  exact hf.2.2.2.2.2.1.2.1 b hb l hl i hi (he ▸ hp)
 
 omit [Kraken.Labels] in
 theorem mod_sub_add {a b : Nat} (h : b ≤ a) (ha : a < 2 ^ 64) : (2 ^ 64 - b + a) % 2 ^ 64 = a - b := by
@@ -62,15 +62,17 @@ theorem RtPre.at_frame {S j : Nat} (h0 : RtPre rt (S + j) σ m0) (hf : Frame rt 
     rw [scratchRet_iff (by omega) (by omega)] at hp
     rw [scratchRet_iff hT htop]
     omega
-  refine ⟨⟨by omega, by omega, fun i hi ↦ hf.1 _ ?_⟩, hf.2.1, hf.2.2.1,
-    fun p hp ↦ Frame.not_own h0 hf hG (hin p hp), hf.2.2.2.2.2,
+  refine ⟨⟨by omega, by omega, fun i hi ↦ ?_⟩, hf.2.1, hf.2.2.1,
+    fun p hp ↦ Frame.not_own h0 hf hG (hin p hp), hf.2.2.2.2.2.1,
     fun l hl i hi hp ↦ h0.2.2.2.2.2 l hl i hi (hin _ hp)⟩
-  have := h0.1.2.2 i (by omega)
+  have hsr : scratchRet m0 (S + j) (rspOf m0 - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i) :=
+    inRange_lt (by omega)
+  have := hf.1 _ (fun h ↦ h.elim (h0.2.2.2.1 _ hsr) fun h ↦ hG _ h hsr) (h0.1.2.2 i (by omega))
   rwa [show rspOf m0 - BitVec.ofNat 64 (S + j) + BitVec.ofNat 64 i =
     rspOf d - BitVec.ofNat 64 S + BitVec.ofNat 64 i by
       rw [hr]
       have hi' := hi
-      clear hf hG hin this hj hr h0
+      clear hf hG hin this hj hr hsr h0
       generalize rspOf m0 = r at *
       apply BitVec.eq_of_toNat_eq
       simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
@@ -101,7 +103,8 @@ theorem Frame.drop_w (hf : Frame rt σ σc (fun p ↦ W p ∨ W' p) G m0 d)
 theorem Frame.drop_g (hf : Frame rt σ σc W G m0 d)
     (h : ∀ p, G p → σ.own p ∨ (m0.dmem.get? p).isNone) : Frame rt σ σc W (fun _ ↦ False) m0 d := by
   obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h' ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  refine ⟨fun p hp hm ↦ hk p (fun h' ↦ hp (.inl (h'.elim id fun h' ↦ (h p h').elim id fun h' ↦
+    absurd h' (not_isNone_of_isSome hm)))) hm, hinv, hla, fun p hp ↦ hs p fun h' ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
   · rcases h' with h' | h' | h' | h'
     · exact .inl h'
     · exact .inr (.inl h')

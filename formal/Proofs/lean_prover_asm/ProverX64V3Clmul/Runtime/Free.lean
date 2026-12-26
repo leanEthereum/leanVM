@@ -40,8 +40,9 @@ def entryS : SState :=
 def capZero : SBool := .cmp .eq .W64 (.load 1 8 8) (.lit 0)
 
 /-- The function's precondition, for the runtime `rt` with a stack budget `S`, its state `σ`, and the
-cell's capacity `cap` and buffer `buf`, a live block of `n` bytes unless `cap` is zero; no GOT slot
-of the runtime's is the cell's state byte, which the function writes before it calls `free`. -/
+cell's capacity `cap` and buffer `buf`, a live block of `n` bytes off the stack and the return
+address unless `cap` is zero; no GOT slot of the runtime's is the cell's state byte, which the function
+writes before it calls `free`. -/
 def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (cap buf : BitVec 64)
     (m : MachineData) : Prop :=
   let p := reg m .rdi
@@ -49,7 +50,8 @@ def DestroyPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat)
     ¬ σ.own (p + 32#64) ∧ (∀ l ∈ runtimeSyms, ∀ i < 8, gotAddr l + BitVec.ofNat 64 i ≠ p + 32#64) ∧
     GotAt m 0 [(p, 40)] ["free"] ∧
     KeccakF.WordAt m.dmem (p + 8#64) cap ∧ KeccakF.WordAt m.dmem (p + 16#64) buf ∧
-    (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n)) ∧ m.df = false
+    (cap = 0 ∨ ((buf, n) ∈ σ.live ∧ Mapped m.dmem buf n ∧ NoWrap buf n ∧
+      ∀ i < n, ¬ scratchRet m S (buf + BitVec.ofNat 64 i))) ∧ m.df = false
 
 /-- The function's postcondition: with capacity `0`, the state byte written and nothing else changed;
 else `free`'s postcondition from a state `m1` at `free`'s entry with the state byte written and the
@@ -236,8 +238,8 @@ theorem destroy_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
       · rw [eq_of_inRange_one hq]
         exact hown
       · rw [hrdi2]
-        obtain ⟨hl, hbm, hbw⟩ := hlive.resolve_left hc
-        exact .inr ⟨hl, fun i hi ↦ hsv2.2 _ (hbm i hi), hbw⟩
+        obtain ⟨hl, hbm, hbw, hboff⟩ := hlive.resolve_left hc
+        exact .inr ⟨hl, fun i hi ↦ hsv2.2 _ (hbm i hi), hbw, fun i hi h ↦ hboff i hi (by unfold scratchRet at h ⊢; rwa [hrsp2] at h)⟩
     have hret : retOf st2.data = retOf m := retOf_congr hrsp2 fun j hj ↦ hso2 _ fun h ↦ by
       have e := eq_of_inRange_one h
       unfold Apart at hap

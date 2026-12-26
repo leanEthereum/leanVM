@@ -152,6 +152,26 @@ theorem frame_mapped : Mapped c.m0.dmem (rspOf c.m0 - BitVec.ofNat 64 672) 680 :
     omega
   rwa [e] at this
 
+/-- A byte of the frame, mapped at the entry, is still mapped when a run releases only `c.R0`. -/
+theorem frame_kept {d : DataMem} (hk : KeptRel (rtRel c.R0) c.m0.dmem d) {q : BitVec 64}
+    (h : InRange (rspOf c.m0 - BitVec.ofNat 64 672) 680 q) (hm : (c.m0.dmem.get? q).isSome) :
+    (d.get? q).isSome :=
+  Call.kept_at hk (he.not_R0 (.inl (frame_in he h).1)) hm
+
+/-- A byte of the stack, mapped at the entry, is still mapped when a run releases only `c.R0`. -/
+theorem stk_kept {d : DataMem} (hk : KeptRel (rtRel c.R0) c.m0.dmem d) {q : BitVec 64}
+    (h : InRange c.stk.1 c.stk.2 q) : (d.get? q).isSome :=
+  Call.kept_at hk (he.not_R0 (.inl h)) (by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h
+    exact he.stack.2.2 j hj)
+
+/-- A byte of the state, mapped at the entry, is still mapped when a run releases only `c.R0`. -/
+theorem ps_kept {d : DataMem} (hk : KeptRel (rtRel c.R0) c.m0.dmem d) {q : BitVec 64}
+    (h : InRange c.ps psSize q) : (d.get? q).isSome :=
+  Call.kept_at hk (he.not_R0 (.inr h)) (by
+    obtain ⟨j, hj, rfl⟩ := InRange.exists h
+    exact he.psMap j hj)
+
 theorem frame_nw : NoWrap (rspOf c.m0 - BitVec.ofNat 64 672) 680 := by
   have h2 := he.stack.2.1
   have hg := base_toNat he
@@ -180,7 +200,7 @@ theorem topo {q : BitVec 64} (hq : InRange (addrOf topologyLabel) topoBytes q) :
   · exact hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
       InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega)⟩
   · exact hown h
-  · exact ((he.poolPre h.1).statics q h.2.1).1 (.inl (InRange.mono hq (by decide)))
+  · exact (he.pool_statics h.2).1 (.inl (InRange.mono hq (by decide)))
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
@@ -189,7 +209,7 @@ theorem topo {q : BitVec 64} (hq : InRange (addrOf topologyLabel) topoBytes q) :
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), hs⟩
   · exact hown h
   · obtain ⟨j, hj, rfl⟩ := InRange.exists hq
-    have := ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1 j hj
+    have := ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1 j hj
     rw [Option.isNone_iff_eq_none] at h
     rw [h] at this
     exact absurd this (by decide)
@@ -255,34 +275,31 @@ theorem area_stk {q : BitVec 64}
     show _ + (dispatchStack c.S + 672) ≤ _
     omega
 
-/-- **The bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` are shared memory**
-(`GrindShared`). -/
+omit he in
+/-- **The bytes a dispatch reads and `IN_TASK` are shared memory** (`GrindShared`). -/
 theorem grindShared_of_reads {q : BitVec 64}
-    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
-      InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q) :
+    (hq : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q) :
     GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q := by
-  rcases hq with (h | h | h | h | h) | h | h
+  rcases hq with (h | h | h | h | h) | h
   · exact .inl (.inl h)
   · exact .inl (.inr (.inl (InRange.mono h (by decide))))
   · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
   · exact .inl (.inr (.inr (.inr h)))
   · exact .inr (.inl h)
-  · exact .inr (.inr (.inl (InRange.of_off h (by decide) he.vt.2)))
-  · exact .inr (.inr (.inr (.inr h)))
+  · exact .inr (.inr h)
 
 /-- **`grind`'s entry gives the window dispatch's memory facts** (`DispatchPre`'s `vt`, `vtPool`,
 `tablesOff` and `shared`) at the frame `F`, the entry's RSP less 664: the vtable's `call` slot and its
 bytes none of the pool's; the tables apart from the dispatch's stack and frame (`TablesAt`'s stack
-apartness); the bytes a dispatch reads, the vtable's `call` slot and `IN_TASK` apart from the
-scratches, the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
+apartness); the bytes a dispatch reads and `IN_TASK` apart from the scratches,
+the tables and that area, and not the runtime's (`GrindShared`'s clause). -/
 theorem dispatchPre_of_grindPre :
     VtableSlotAt c.m0.dmem (addrOf grindVtableLabel) vtableCall (Kraken.label! grindClaimSym) ∧
     (∀ i < 48, ¬ PoolMem c.p c.wp c.T c.m0.dmem (addrOf grindVtableLabel + BitVec.ofNat 64 i)) ∧
     (∀ q, InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
         (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q →
       ¬ InRegions (tableRegions firstNonceTables) q) ∧
-    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨
-        InRange (addrOf grindVtableLabel + BitVec.ofNat 64 vtableCall) 8 q ∨ InRange c.it 1 q →
+    (∀ q, DispatchReads c.p c.wp c.T c.cell c.m0.dmem q ∨ InRange c.it 1 q →
       ¬ InRegions (c.sc.regions c.T ++ tableRegions firstNonceTables) q ∧ ¬ c.σ.own q ∧
         ¬ InRange (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).1
           (dispatchArea c.S (rspOf c.m0 - BitVec.ofNat 64 664)).2 q) := by
@@ -295,7 +312,7 @@ theorem dispatchPre_of_grindPre :
       Disjoint.noWrap he.disj r (List.mem_cons_of_mem _ hr')
     obtain ⟨j, hj, rfl⟩ := InRange.exists hin
     exact not_inRange_of_apart (Apart.symm (he.stk_apart r hr')) hnw he.stk_nw hj hs
-  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads he hq)
+  · obtain ⟨hreg, hown⟩ := he.shared q (grindShared_of_reads hq)
     refine ⟨fun ⟨r, hr, hin⟩ => hreg ⟨r, ?_, hin⟩, hown, fun ha => hreg ⟨c.stk, ?_, area_stk he ha⟩⟩
     · rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_append_right _ hr
@@ -357,7 +374,7 @@ theorem entry_at {P : (Nat → BitVec 64) → MachineData → Prop}
         (entryG c.m0 672 labs0 18, 20)]
       rw [hg17, hg5, hg18]
       exact ⟨⟨frame_mapped he, frame_nw he⟩, ⟨he.psMap, he.ps_nw⟩,
-        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1, he.topoNw⟩, trivial⟩
+        ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1, he.topoNw⟩, trivial⟩
     · intro r r' b b' n n' hro hne hb hb'
       have hL : (entry.envAt k (entryG c.m0 672 labs0) c.m0).regions =
           [(entryG c.m0 672 labs0 17, 680), (entryG c.m0 672 labs0 5, 288),

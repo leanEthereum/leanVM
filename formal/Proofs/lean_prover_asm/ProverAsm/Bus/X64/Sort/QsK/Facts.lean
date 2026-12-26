@@ -90,7 +90,7 @@ theorem entry_at (hs : FrameOk s) (hpre : Pre Le rt S L σ xs m0) (hS : s.F ≤ 
   have hfr : ∀ i < s.F + 8, (rspOf m0 - BitVec.ofNat 64 s.F + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - s.F + i :=
     fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hF]
-  refine At2.entry2b (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
+  refine At2.toRel <| At2.entry2b (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
     (fun r b n hr i hi hout => ?_)
     (bd0_ok (by rw [hrs]; rfl) (by rw [hF]; have := hs.align; omega) (by rw [hF]; omega) hs.copy)
     hpre.1.1.2.2.2.2.2.2.2.1

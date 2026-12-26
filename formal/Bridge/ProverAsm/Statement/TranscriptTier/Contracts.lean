@@ -178,15 +178,15 @@ def PsCallPre [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitV
 
 /-- The return of a call on the `ProverState` at `ps` with `n` bytes of stack that leaves it
 holding `sponge'`, `proof'` and the same openings: the runtime goes to some `σ'`, memory changes
-only in the structure, the proof's old block and `G` (`RtPost`), and the proof's block is the old
+only in the structure, the proof's old block, which `realloc` may unmap, and `G` (`RtPostRel`), and the proof's block is the old
 one or a new one that replaces it among the live blocks. What a next call on the same state needs
 again holds: the runtime does not own the structure, and the stack is apart from it and its
 blocks. -/
 def ProofGrown [Kraken.Labels] (rt : Runtime) (n : Nat) (σ : RtState) (ps : BitVec 64) (h : PsHeap)
     (G : BitVec 64 → Prop) (sponge' : Sponge) (proof' : List UInt8)
     (openings : List (List UInt8)) (m m' : MachineData) : Prop :=
-  ∃ σ' pv, RtPost rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
-      m m' ∧
+  ∃ σ' pv, RtPostRel rt n σ σ' (fun p ↦ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨ G p)
+      (InRegions (h.proof.block 1)) m m' ∧
     ProverStateAt σ' m'.dmem ps sponge' proof' openings { h with proof := pv } ∧
     LiveSwap σ σ' (h.proof.block 1) (pv.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (pv.block 1) ∧
     NotOwned σ' [(ps, psSize)] ∧
@@ -256,14 +256,14 @@ def IntoProofPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sponge
 
 /-- `into_proof`'s postcondition: the `Vec<u8>` at `out` holds the proof's bytes, then the openings,
 the last one first (`ProverState.intoProof`), in the proof's old block or a new one; the state's
-other blocks are taken back. Memory changes only in the result, the consumed state and its blocks
-(`RtPost`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
+other blocks are taken back. Memory changes only in the result, the consumed state and its blocks,
+which may be unmapped (`RtPostRel`). The runtime does not own the result's 24 bytes, and they, the stack and the result's
 block are pairwise apart. -/
 def IntoProofPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let ps := reg m .rsi; let n := intoProofStack S
-  ∃ σ' v, RtPost rt n σ σ'
-      (fun p ↦ InRange out vecSize p ∨ InRange ps psSize p ∨ InRegions h.blocks p) m m' ∧
+  ∃ σ' v, RtPostRel rt n σ σ'
+      (fun p ↦ InRange out vecSize p ∨ InRange ps psSize p ∨ InRegions h.blocks p) (InRegions h.blocks) m m' ∧
     BytesVecAt σ' m'.dmem out v (proof ++ openings.reverse.flatten) ∧
     LiveSwap σ σ' h.blocks (v.block 1) ∧ Moved n σ σ' m m' (h.proof.block 1) (v.block 1) ∧
     NotOwned σ' [(out, vecSize)] ∧ Disjoint ((out, vecSize) :: stackRegion m n :: v.block 1) ∧

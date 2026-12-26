@@ -4,8 +4,6 @@ public import ProverX64V3Clmul.Field.Inv.Asm
 public meta import ProverX64V3Clmul.Pool.GPowers.SeedModel
 public meta import Kraken.X64.SIMD
 public import ProverAsm.Runtime.GPowersSite
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import Elf.X64.Sym
 
 /-!
@@ -74,7 +72,7 @@ public section
 theorem shuffle_spill : ∀ c : Fin 16,
     lane64 (@BitVec.shuffleBytes .W128 spillVec (BitVec.ofNat 64 c.val ++ BitVec.ofNat 64 c.val)) 0 =
       BitVec.ofNat 64 (spillByte c.val) := by
-  heavy_decide
+  decide +kernel
 
 variable [Kraken.Labels] (env : Env)
 
@@ -99,21 +97,13 @@ theorem eval_maskT (h : Sym) : (maskT h).eval env = h.eval env := by
   · simp [h, hi]
   · simp [h, hi, show 32 + (i - 32) = i by omega]
 
-/-- The lookup's value: `spillByte` of the index. -/
-theorem eval_lookup (a b : Sym) :
-    (shufLaneSym spillLanes [maskT (idxT a b), maskT (idxT a b)] 0).eval env =
-      BitVec.ofNat 64 (spillByte ((idxT a b).eval env).toNat) := by
-  have hlt : ((idxT a b).eval env).toNat < 16 := by
-    have := mulHi_tailHigh_lt (a.eval env) (b.eval env)
-    simpa [idxT, Sym.eval, BinOp.apply, ext_W64, mulHi] using this
-  set e := (idxT a b).eval env with he
-  have hX : VecOk env spillLanes (n := 128) spillVec := by
-    intro j hj
-    match j, hj with
-    | 0, _ => rfl
-    | 1, _ => rfl
-    | j + 2, hj => omega
-  have hM : VecOk env [maskT (idxT a b), maskT (idxT a b)] (n := 128) (e ++ e) := by
+/-- **A lookup of the 16 bytes** in the lanes `la` by an index `i` below 16 in both mask lanes:
+`spillByte` of the index. -/
+theorem eval_shufLookup {la : List Sym} (hX : VecOk env la (n := 128) spillVec) (i : Sym)
+    (hlt : (i.eval env).toNat < 16) :
+    (shufLaneSym la [maskT i, maskT i] 0).eval env = BitVec.ofNat 64 (spillByte (i.eval env).toNat) := by
+  set e := i.eval env with he
+  have hM : VecOk env [maskT i, maskT i] (n := 128) (e ++ e) := by
     intro j hj
     match j, hj with
     | 0, _ =>
@@ -135,6 +125,18 @@ theorem eval_lookup (a b : Sym) :
   have hc := shuffle_spill ⟨e.toNat, hlt⟩
   simp only [BitVec.ofNat_toNat, BitVec.setWidth_eq] at hc
   exact hc
+
+/-- The lookup's value: `spillByte` of the index. -/
+theorem eval_lookup (a b : Sym) :
+    (shufLaneSym spillLanes [maskT (idxT a b), maskT (idxT a b)] 0).eval env =
+      BitVec.ofNat 64 (spillByte ((idxT a b).eval env).toNat) := by
+  refine eval_shufLookup env (fun j hj ↦ ?_) _ ?_
+  · match j, hj with
+    | 0, _ => rfl
+    | 1, _ => rfl
+    | j + 2, hj => omega
+  · have := mulHi_tailHigh_lt (a.eval env) (b.eval env)
+    simpa [idxT, Sym.eval, BinOp.apply, ext_W64, mulHi] using this
 
 /-- **The product's value** is `mul64`. -/
 theorem eval_mulT (a b : Sym) : (mulT a b).eval env = mul64 (a.eval env) (b.eval env) := by

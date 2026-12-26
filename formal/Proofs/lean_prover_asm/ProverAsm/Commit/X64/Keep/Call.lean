@@ -19,7 +19,7 @@ call share their arguments:
   so a callee finds its tables (`TablesAt`) at a call;
 - `regions_slot`: a frame slot and some of the start's read-only regions are a callee's `Regions`;
 - `call_eff`: a call into the runtime entered at the frame's base, whose gift lies in the callee's ranges of the
-  frame, is a `CallEff` (`CallEff.of_rtpost_in`) with the fragment's outer memory `OutK`.
+  frame, is a `CallEff` (`CallEff.of_rt_in`) with the fragment's outer memory `OutK`.
 -/
 
 namespace ProverAsm.Commit.X64.Keep
@@ -36,14 +36,16 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
   {g : Nat → BitVec 64} {st st1 : MachineState} {S' : SState}
 
 /-- Region 0's base: the frame's. -/
-theorem base0 (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) (d : MachineData) :
+theorem base0 {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2888 + 8)) (d : MachineData) :
     (A.envAt k g d).base 0 = Fragment.fragBase m0 := by
   show (((A.envAt k g d).regions[0]?).map (·.1)).getD 0 = _
   rw [Fragment.region0 hA hrs d]
   rfl
 
 /-- **RSP at a walk's leaf** whose symbolic RSP is region 0's base: the frame's base. -/
-theorem rsp_frag (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+theorem rsp_frag {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hm : Match (A.envAt k g st.data) S' st1.data) (hr : S'.reg .rsp = some (.ptr 0 0)) :
     rspOf st1.data = Fragment.fragBase m0 := by
   have := hm.regs _ _ hr
@@ -53,7 +55,8 @@ theorem rsp_frag (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 28
 
 /-- **A frame address at a walk's leaf**: a register at offset `o + 8` of region 0 is `o` above the start's
 RSP. -/
-theorem reg_frame (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8))
+theorem reg_frame {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel)
+    (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hm : Match (A.envAt k g st.data) S' st1.data) {r : Reg64} {j : Int} (hr : S'.reg r = some (.ptr 0 j))
     {o : Nat} (hj : j = ((o + 8 : Nat) : Int)) : reg st1.data r = frameAt m0 o := by
   have := hm.regs _ _ hr
@@ -61,15 +64,17 @@ theorem reg_frame (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2
   rw [base0 hA hrs, hj, BitVec.ofInt_natCast] at this
   exact this.trans ((Fragment.fragBase_add m0 (Nat.le_add_left 8 o)).trans (by rw [Nat.add_sub_cancel]; rfl))
 
+omit [Host] in
 /-- **The fragment's memory** `d`: as at the start but in the frame's slots it writes (`SlotW`), what code that
 dispatches may write, and what was not data memory. -/
-def FragSame (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches) (m0 d : MachineData) :
+def FragSame [Kraken.Labels] (S : Nat) (σ0 : RtState) (pool wp : BitVec 64) (T : Nat) (sc : Scratches)
+    (m0 d : MachineData) :
     Prop :=
   SameOutside m0.dmem d.dmem fun a => SlotW m0 a ∨ DispatchMem S σ0 pool wp T sc m0 a ∨ Unm m0 a
 
 /-- **At a cut** whose dirty ranges are frame slots, no heap part. -/
 theorem fragSame_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st rel)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) (hd : InSlots A.dirty = true) :
     FragSame S σ0 pool wp T sc m0 st.data :=
   hA.frame.mono fun a ha => by
@@ -81,7 +86,7 @@ theorem fragSame_cut (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
 
 /-- **At a walk's leaf** from such a cut, the walk writing only frame slots. -/
 theorem fragSame_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st rel)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) (hd : InSlots A.dirty = true)
     (hm : Match (A.envAt k g st.data) S' st1.data) {lim : List (Nat × Nat × Nat)} (hl : InSlots lim = true)
     (hw : writesWithin S' lim = true) : FragSame S σ0 pool wp T sc m0 st1.data :=
@@ -129,7 +134,8 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
       omega
     · exact hno i hi hw
     · exact unm hw
-    · exact (hF.reads (.inl hw)).2.2.2
+    · exact (hw.elim (fun hw => (hF.reads (.inl hw)).2.2.2) fun ⟨hT, hw⟩ => (hF.sharedApart.2.2.2.1 _ (.inr
+          (hw.elim (fun h => .inr ⟨hT, h⟩) fun ⟨j, _, hj, h⟩ => .inl ⟨j, hj, .inr h⟩))).2.2.2)
         ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_left _ hrs)), hin⟩
     · rcases hw with ⟨j, hj, hw⟩ | hw | hw
       · refine hsp _ ?_ hrsI
@@ -145,7 +151,7 @@ theorem rodata_same (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 /-- **A callee finds its tables** at a call from the fragment entered at the frame's base with `Sr + 8 ≤ S`
 bytes: tables of `commitTables`, with the bytes they had at the start. -/
 theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hf : FragSame S σ0 pool wp T sc m0 d)
     (hd : rspOf d = Fragment.fragBase m0) {ts : List (Label × List UInt8)} (hts : ∀ t ∈ ts, t ∈ commitTables) :
     ProverAsm.Statement.TablesAt d Sr ts := by
   have hS8 : 8 ≤ S := by omega
@@ -153,9 +159,11 @@ theorem tablesAt_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   obtain ⟨⟨hb, hal⟩, hmap, hnw, hap⟩ := h.2.2.2.2.2.2.1 t (hts t ht)
   have hr : ((Kraken.label! t.1).toBitVec, t.2.length) ∈ roK :=
     List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem (hts t ht)))
-  refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => hk _ (hmap i hi), hnw, ?_⟩
+  refine ⟨⟨fun i hi => ?_, hal⟩, fun i hi => ?_, hnw, ?_⟩
   · rw [rodata_same h hS8 hf (.inr hr) hi (hmap i hi)]
     exact hb i hi
+  · rw [rodata_same h hS8 hf (.inr hr) hi (hmap i hi)]
+    exact hmap i hi
   · exact (OffStack.callee h.2.2.2.1.1 hSr hd ⟨hnw, hap⟩).2
 
 /-- **A frame slot and read-only regions are a callee's `Regions`**: the slot `o` of `n` bytes of the frame and
@@ -206,7 +214,8 @@ theorem base_of_get {env : Env} {r : Nat} {b : BitVec 64} {n : Nat} (hr : env.re
 
 /-- **A byte of the regions up to `cM`** (the frame, `TOPOLOGY`, the GOT slots of `malloc`, `free`, `memcpy`) is
 one of the start's (`keepRegions`). -/
-theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A.labels = labsF) {r : Nat}
+theorem keepF_region {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs = rsF) (hl : A.labels = labsF) {r : Nat}
     {b : BitVec 64} {n : Nat} (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     InRegions (keepRegions m0) (b + BitVec.ofNat 64 i) := by
   have hnw := hA.wf.noWrap r b n hr
@@ -242,14 +251,15 @@ theorem keepF_region (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsF) (hl : A
 
 /-- **A walk that writes only frame bytes keeps the runtime along the fragment.** -/
 theorem RtK.walk (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
-    (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
+    (hA : At2 k m0 8 Out H A P g st (rtRel σ0.own)) (hrs : A.rs[0]? = some (17, 2888 + 8)) {σ : RtState}
     (hrt : RtK rt σ0 T pool wp cell sc m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     (hsl : InSlots lim = true) (hw : writesWithin S' lim = true) : RtK rt σ0 T pool wp cell sc m0 σ st1.data := by
   have hF := h.2.2.1
   refine hrt.frame (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw)
-    (HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ha => hA.kept _ (inFrag_isSome h hS
-      (Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha))) (fun a ha => ?_) fun a ha _ =>
+    (HoleKept.of_sameOutside (hm.sameOutside_within hA.wf hw) fun a ha =>
+      have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
+      hA.kept.getRt (hF.byte hf).1 (inFrag_isSome h hS hf)) (fun a ha => ?_) fun a ha _ =>
     not_poolReads h (by omega) hrt (.inr (.inr (slotW_of_inLim hF.1 hF.2.1 (Fragment.region0 hA hrs st.data) hsl ha)))
   have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) hF.noWrap hlim ha
   exact ⟨hF.not_own h.2.2.2.1.1 hS (X := fun _ => False) (fun _ h => h.elim)
@@ -281,7 +291,7 @@ theorem call_notPool (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc ms
 runtime at `σ` owning only what the start's owned or what was not data memory then, its gift `G` in the callee's
 ranges `clim`: its `RtPost` is a `CallEff` with the fragment's outer memory. -/
 theorem call_eff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st)
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) H A P g st (rtRel σ0.own))
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (keepRegions m0) (b + BitVec.ofNat 64 i))
     (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = Fragment.fragBase m0)
@@ -289,10 +299,9 @@ theorem call_eff (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     {clim : List (Nat × Nat × Nat)} (hG : ∀ a, G a → InLim (A.envAt k g st.data) clim a) {d2 : MachineData}
     (hpost : RtPost rt Sr σ σ' G st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) (OutK S σ0 pool wp T sc m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) st1.data d2 := by
+      (fun a => σ.own a ∨ scratch st1.data Sr a ∨ (st1.data.dmem.get? a).isNone) st1.data d2 (rtRel σ0.own) := by
   have hS8 : 8 ≤ S := by omega
-  exact CallEff.of_rtpost_in hpost (hA.kept.trans (hm.kept_ro hA.wf))
-    (fun a ha => (hσ a ha).imp_left (outK_own h hS8))
+  exact CallEff.of_rt_in hpost (hA.kept.trans (hm.kept_ro hA.wf)) hσ (fun a ha => .inl (outK_own h hS8 ha))
     (fun a ha => .inl (outK_below h hS8 (Fragment.callee_scratch h.2.2.2.1.1 hSr hrsp ha).1)) hG
     (fun r b n hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi))
     fun r b n hr i hi => by

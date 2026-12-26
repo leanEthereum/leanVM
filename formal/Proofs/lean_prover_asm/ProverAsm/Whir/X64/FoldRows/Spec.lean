@@ -66,9 +66,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {rows : Li
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 176 ≤ S)
     (hpre : FoldRowsPre rt S σ0 rows w r m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 rows w r j) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 rows w r j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨ ∃ j' g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 rows w r j') g' st' ∧
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 rows w r j') g' st' (rtRel σ0.own) ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 176 ≤ S := by omega
   have hb := fun g => loop_lt g

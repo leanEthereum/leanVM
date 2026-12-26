@@ -121,11 +121,11 @@ variable {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 /-- **To the `lock xadd`, confined**: `to_xadd`, each step within `Rd` and `Wr`, which hold `complete`'s
 accesses, `hash_many_from_state_uninit` within its confined contract. -/
 theorem to_xaddIn (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, completeWr c q → Wr q) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManySpecIn c.S0) {j : Nat} (hj : j ≠ 5)
+    (hp : PreC c) (hHM : rt.budget ≤ c.S0 ∧ HashManySpecIn c.S0) {j : Nat} (hj : j ≠ 5)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step0In Host.exe rt Rd Wr) (fun s => (6 ≤ j ∧ c.Done s) ∨ AtStop s ∨
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ j ≤ 4 ∧ Keep g g') st :=
-  to_xaddR (lift_step0In hRd hWr) hk hp (hHM.toR hRd hWr) hj hA
+  to_xaddR (lift_step0In hRd hWr) hk hp (hHM.2.toR hRd hWr hHM.1) hj hA
 
 /-- **The unit's arrival after its `lock xadd`, confined**: `cXa_step`, each step within `Rd` and `Wr`, which
 hold `complete`'s accesses. -/
@@ -143,12 +143,12 @@ theorem cXa_stepIn (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, complete
 /-- **A round after the `lock xadd`, confined**: `xadd_round`, each step within `Rd` and `Wr`, which hold
 `complete`'s accesses, `hash_many_from_state_uninit` within its confined contract. -/
 theorem xadd_roundIn (hRd : ∀ q, completeRd c q → Rd q) (hWr : ∀ q, completeWr c q → Wr q)
-    (hk : Placed code k) (hp : PreC c) (hHM : HashManySpecIn c.S0) {g : Nat → BitVec 64}
+    (hk : Placed code k) (hp : PreC c) (hHM : rt.budget ≤ c.S0 ∧ HashManySpecIn c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx cXa c.PA g st) :
     Eventually (step0In Host.exe rt Rd Wr) (fun s => c.Done s ∨ AtStop s ∨ ∃ g',
       At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧
         g' 20 = g 31 ∧ g' 21 = g 24 ∧ g' 22 = BinOp.apply .sub .W64 (g 33) (g 41)) st :=
-  xadd_roundR (lift_step0In hRd hWr) hk hp (hHM.toR hRd hWr) hA
+  xadd_roundR (lift_step0In hRd hWr) hk hp (hHM.2.toR hRd hWr hHM.1) hA
 
 end
 

@@ -39,7 +39,7 @@ the flags `flagsOf`; every task is at its first step or done, the tree's tasks f
 the others at their first step, the flags `done` the tasks past their first step. -/
 def merkleModel (cx : Ctx) (p base units : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (lh : LeafHasher)
     (tabs : List (BitVec 64 × List UInt8)) (Arena Free : BitVec 64 → Prop) (tw nw : Nat) : JModel :=
-  fun i st fp done d ↦ ∃ x : Conf, MerkleInst.Rep cx p base uptr N cut d Arena Free 0 (d, canonLs x.2) x ∧
+  fun i st fp done d ↦ ∃ x : MerkleConf, MerkleInst.Rep cx p base uptr N cut d Arena Free 0 (d, canonLs x.2) x ∧
     MerkleInv p base units uptr N cut lh tabs Arena Free d ∧ x.1 = st ∧ fp = flagsOf p d ∧
     (∀ t, MerkleInst.AtStart (x.2 t) ∨ x.2 t = .done) ∧
     (∀ t < cx.G0, MerkleInst.AtStart (x.2 t) ↔ t < tw * (nw - i)) ∧
@@ -181,15 +181,27 @@ theorem common_not_arena (hL : MerkleInst.Layout p base uptr N cut Arena Free)
       simpa [unitCount, Builder.width, hn, show unitNodes = unitSize from rfl] using this
     · simp [unitAddr, InRange]
 
+/-- **The invariant in memory that keeps the bytes it reads** and maps the builder's own memory (no tables). -/
+theorem inv_of_own {d' : DataMem} (hi : MerkleInv p base units uptr N cut lh [] Arena Free d)
+    (hm : ∀ q, InRange p mbBytes q ∨ MerkleOwn p base units uptr N cut [] q → (d.get? q).isSome → (d'.get? q).isSome)
+    (h : ∀ q, MerkleRead p units N [] q → d'.get? q = d.get? q) :
+    MerkleInv p base units uptr N cut lh [] Arena Free d' := by
+  obtain ⟨hown, hat, hptr, -, hnw, hap⟩ := hi
+  have hle : mbFlagsPtr + 8 ≤ mbBytes := by decide
+  exact ⟨fun q hq ↦ let ⟨h1, h2, h3, h4⟩ := hown q hq; ⟨h1, h2, h3, hm q (.inr hq) h4⟩,
+    hat.congr fun q hq ↦ (h q hq).symm,
+    fun i hi ↦ hm _ (.inl (ProverAsm.Runtime.inRange_add (by omega))) (hptr i hi),
+    fun t ht ↦ absurd ht List.not_mem_nil, hnw, hap⟩
+
 /-- **The Merkle model's part reads only the builder** (`ModelFrame`) at `p` over `base`, `units` and the
 counters' boxes `ups` (level `j`'s at `uptr j`): memory that agrees on the slot, the nodes and counters and the
-flags' block, keeping the mapped memory, represents the same configuration from itself (`rep_reanchor`) and
+flags' block represents the same configuration from itself (`rep_reanchor`) and
 meets the invariant (the bytes it reads: the slot and the units' slices). -/
 theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool) → Prop}
     (hK : ∃ K, N = 2 ^ K) (hups : ups.length = Nat.log2 N + 1)
     (huptr : ∀ j (hj : j < ups.length), uptr j = ups[j]) :
     ModelFrame p base units ups (merkleModelX cx p base units uptr N cut lh [] Arena Free tw nw X) := by
-  intro i st done fp d d' ⟨⟨x, hR, hI, hxs, hfp, hq, hst, hdn⟩, hX⟩ hk ha
+  intro i st done fp d d' ⟨⟨x, hR, hI, hxs, hfp, hq, hst, hdn⟩, hX⟩ ha
   subst hxs hfp
   have hhdr : ∀ i < mbBytes, d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i) := fun i hi ↦
     ha _ ⟨_, List.mem_cons_self, ProverAsm.Runtime.inRange_add (n := builderBytes)
@@ -211,7 +223,12 @@ theorem merkleModelX_frame {tw nw : Nat} {X : Nat → Builder → (Nat → Bool)
     rw [ite_eq_left ho]
     exact List.mem_singleton_self _
   have hR' := rep_reanchor hR hhdr hb hf
-  have hI' : MerkleInv p base units uptr N cut lh [] Arena Free d' := inv_of_read hI hk fun q hq ↦ by
+  have hI' : MerkleInv p base units uptr N cut lh [] Arena Free d' := inv_of_own hI (fun q hq hm ↦ by
+      have hmb : ∀ q, InRange p mbBytes q → d'.get? q = d.get? q := fun q h ↦
+        ha q ⟨_, List.mem_cons_self, Nat.lt_of_lt_of_le h (show mbBytes ≤ builderBytes by decide)⟩
+      rwa [hq.elim (hmb q) fun h ↦ (merkleOwn_common hI hK hR.1.numLeaves_eq hR.1.cut_eq hups huptr h).elim
+        (hmb q) fun ⟨r, hr, hrq⟩ ↦ hcom r hr q hrq])
+    fun q hq ↦ by
     rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hq⟩ | ⟨t, ht, -⟩
     · exact hhdr i hi
     · refine hcom (units, 16 * ups.length) (List.mem_cons_of_mem _ List.mem_cons_self) q ?_
@@ -299,14 +316,14 @@ data memory, and off every start line. -/
 theorem cell_not_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {i : Nat} (hi : i < T)
     {q : BitVec 64} (hq : InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes q) :
     ¬ RtMem σ0 T sc.lines m0.dmem q := by
-  have htls := h.2.2.2.2.1.2.2.2.1 i hi
+  have htls := h.2.2.2.2.1.1.2.2.2.1 i hi
   rintro (ho | hu | ⟨j, hj, hl⟩)
-  · exact (htls.2.2.2 q hq).1 ho
+  · exact (htls.2.2.2.1 q hq).1 ho
   · have := mapped_at htls.1.2.2.2.2.2.2.2.2.1 hq
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
   · by_cases e : i = j
-    · subst e; exact (htls.2.2.2 q hq).2 hl
+    · subst e; exact (htls.2.2.2.1 q hq).2 hl
     · exact htls.2.2.1 j hj e q (.inl hq) (.inr hl)
 
 /-- **A byte of a live block off the scratches' lines, made of what the runtime could change at the start, is
@@ -326,12 +343,12 @@ theorem heap_not_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   rintro (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu))
   · have hs' : scratchRet d Sr q := inRange_mono hs (Nat.le_add_right _ _)
     obtain ⟨h1, h2⟩ := callee_old h hSr hd hs'
-    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
+    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs')⟩
   · exact live_not_own hla hr hq ho
   · exact hmapped hu
-  · have hpm0 := hrt.2.2.2.1 q hpm
-    have hR := hF.reads (.inl hpm0)
-    exact rtMem_not_prot hm ⟨hR.2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0)),
+  · have hpm0 := pool_start hrt hpm
+    have hR := hF.written hpm0
+    exact rtMem_not_prot hm ⟨hR.2.1, used_mapped h (hpm0.imp .inl fun ⟨hT, hl⟩ => lateMem_worker hT hl),
       fun ⟨r', hr', hin⟩ ↦ hR.2.2.2 ⟨r', List.mem_append_left _ hr', hin⟩⟩
   · exact cell_not_rtMem h hi hc hm
   · exact hoff i hi q hl hq
@@ -340,13 +357,14 @@ theorem heap_not_dispatch (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
 
 omit [Kraken.Labels] in
 /-- What the runtime could change at `σ`, along the fragment, is what it could change at the start. -/
-theorem rtMem_back {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hk0 : Kept m0.dmem d)
+theorem rtMem_back {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
+    (hk0 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d)
     (hown : ∀ a, σ.own a → RtMem σ0 T sc.lines m0.dmem a)
     (hlines : ∀ i < T, ∀ a, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 a → RtMem σ0 T sc.lines m0.dmem a)
     {a : BitVec 64} (h : RtMem σ T lines d a) : RtMem σ0 T sc.lines m0.dmem a := by
   rcases h with ho | hu | ⟨i, hi, hl⟩
   · exact hown a ho
-  · exact .inr (.inl (unm_of_kept hk0 hu))
+  · exact rtMem_of_none hk0 hu
   · exact hlines i hi a hl
 
 /-- **A block made of what the runtime could change at the start was not live then, or was a start line.** -/
@@ -361,13 +379,12 @@ theorem fresh_of_rtMem (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc 
     · have := live_mapped hla hr hself
       rw [Option.isNone_iff_eq_none.mp hu] at this
       cases this
-    · have hL := (h.2.2.2.2.1.2.2.2.1 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
+    · have hL := (h.2.2.2.2.1.1.2.2.2.1 i hi).2.1 (Nat.lt_of_le_of_lt (Nat.zero_le _) (line_pos hl))
       by_cases e : r = lineBlock (sc.lines i)
       · exact .inr (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, e.symm⟩)
       · exact absurd (live_not_both hla hr hL e hself hl) id
   · exact .inl hr
 
-omit [Kraken.Labels] in
 /-- A block apart from each line of the scratches, live with them. -/
 theorem offLines_of_live {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : DataMem} (hla : LiveApart σ d)
     (htls : TlsScratch σ T sc.tbs sc.off lines d) {r : BitVec 64 × Nat} (hr : r ∈ σ.live)
@@ -502,7 +519,7 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
           lineBlock (lines i)
       · exact hnl ⟨_, hfbl, hnew, fun j hj e ↦ (hoffrt _ hq).2.2 j hj (.inr (e ▸ hq)), hq⟩
       · simp only [not_or, not_not, not_exists, not_and] at hnew
-        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.2.2.2.1 hnew.1 hnew.2)
+        exact heap_not_dispatch h hSr hrt hrsp hla hnew.1 (offLines_of_live hla hrt.2.2.1.1.2.2.2.1 hnew.1 hnew.2)
           hq hrm hdm
     · exact rtMem_not_prot hrm (prot_frame h hS (h.2.2.1.inFrag_slot (show 480 + 48 ≤ 2888 by decide) h4))
     · refine live_not_both hlive' hfbl hbufl (fun e ↦ ?_) hq hbf
@@ -513,7 +530,17 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hR3 := rep_reanchor hR2 hhdr hbld hflags
   -- the invariant after the dispatch: the bytes it reads are kept
   have hI3 : MerkleInv (frameAt m0 1344) pin.np pin.up uptr N cut lh [] Arena Free d'.dmem :=
-    inv_of_read hI hk' fun q hq ↦ by
+    inv_of_own hI (fun q hq hm ↦ hk' q (fun hr ↦ by
+        rcases hq.elim .inl (merkleOwn_common hI ⟨cx.sh.h, hN⟩ hR.1.numLeaves_eq hR.1.cut_eq hups huptr) with hq |
+          ⟨r, hr', hq⟩
+        · exact rtMem_not_prot (rtMem_back hk0 hown hlines hr) (prot_frame h hS
+            (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide) (Nat.lt_of_lt_of_le hq (by decide))))
+        · obtain ⟨hrl, -, -, hoff, -⟩ := hO.2 r (by rw [regions_tail]; exact List.mem_append_left _ hr')
+            (pos_of_inRange hq)
+          rcases hr with ho | hu | ⟨i, hi, hl⟩
+          · exact live_not_own hla hrl hq ho
+          · exact not_none_of_some hm hu
+          · exact hoff i hi q hl hq) hm) fun q hq ↦ by
       obtain ⟨n1, n2, n3, -⟩ := hI.1 q (merkleRead_own hq)
       refine Eq.trans ?_ ((hs2.outside q n1 n2 n3).symm.trans (hr1 q hq))
       rcases hq with ⟨i, hi, -, rfl⟩ | ⟨j, hj, hq⟩ | ⟨t, ht, -⟩
@@ -562,11 +589,12 @@ theorem sinkStep (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
   have hstep := hX w bs x.1 done hw0 hwb hXd hbl
   have hcN := Builder.absorbAll_fields (π := cx.π) cx.sh.b cx.rows (bs.map (· / 2 ^ cx.sh.b)) x.1
   have hNx : x.1.numLeaves = 2 ^ cx.sh.h := hR.1.numLeaves_eq.trans hN
-  refine ⟨hos, hnwo, ⟨hlive', fun a ha ↦ hk' a (hk0 a ha), fun a ho ↦ ?_, fun i hi a ha ↦ ?_⟩,
+  refine ⟨hos, hnwo, ⟨hlive', hk0.step hk' fun q hq ↦ .inl (rtMem_back hk0 hown hlines hq), fun a ho ↦ ?_, fun i hi a
+      ha ↦ ?_⟩,
     _, _, fun g ↦ done g || decide (g ∈ bs.map (· / 2 ^ cx.sh.b)), hB3, ?_, ?_,
     ⟨⟨_, hR3, hI3, rfl, rfl, fun t ↦ ?_, fun t ht ↦ ?_, fun t ht ↦ ?_⟩, hstep⟩⟩
   · -- the runtime owns only what it could change at the start
-    rcases hD.2.2.2.2.2.2 a ho with h1 | h1 | h1
+    rcases hD.2.2.2.2.2.2.1 a ho with h1 | h1 | h1
     · exact hown a h1
     · exact rtMem_back hk0 hown hlines (.inr (.inl h1))
     · obtain ⟨i, hi, hl⟩ := line_of_blocks (sc := { sc with lines := lines }) h1

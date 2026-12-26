@@ -100,7 +100,7 @@ theorem out_scratch (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 /-- **From `cC1`**: a stop entry or `new`'s end. -/
 theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt σ0 m0 nl rw dw lw 7) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt σ0 m0 nl rw dw lw 7) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S lanes nl rw dw lw σ0 m0) st := by
   obtain ⟨σr, hbase, hbox, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC1.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
@@ -222,7 +222,8 @@ theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS 
         · exact .inr (.inr (.inr (ha ▸ h)))
     have hlen : ((List.range (kOf nl + 1)).map u).length = kOf nl + 1 := by simp
     refine .done _ (.inl ⟨hr1, hr2, σr, g 25, g 30, (List.range (kOf nl + 1)).map u,
-      ⟨hsaved, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got⟩,
+      ⟨rtPost_saved hsaved fun _ h => h, hrtf'.inv, hrtf'.apart, hso.mono fun a h => ?_, fun p hp => ?_, hrtf'.got,
+        hrtf'.threads⟩,
       fun p hp => hrtf'.own p hp, hrtf'.keeps, fun b hb hn => fresh_of_blk hpre.1 (hrtf'.blks b hb hn) hrtf',
       hm.df.trans hbase.cm.df, ?_, ?_, ?_, fun p hp hu => hrtf'.hole p hp hu⟩)
     · rcases h with h | h | h | h

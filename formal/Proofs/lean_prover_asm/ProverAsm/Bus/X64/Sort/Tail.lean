@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.Move
 public import ProverAsm.Commit.X64.Finish.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # A sort's tail call into another sort of its slice
@@ -20,7 +21,6 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
-open ProverAsm.Commit.X64.Finish (RtPost.trans)
 
 set_option Elab.async false
 
@@ -137,7 +137,9 @@ theorem tail_post_sub {Sorted : List α → Prop} (hloc : Local At sz) (hmap : E
       · have := hmapd t ht
         revert this hx
         cases d1.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 t) <;> simp
-  refine ⟨σ', ys', RtPost.trans h1 h2 hrsp le_rfl hsub hS0, hlive, fun p hp ho => ?_, ?_, hp, hs, hdf⟩
+  have hng : ∀ a, σc.own a → σ.own a ∨ (m0.dmem.get? a).isNone := fun a h =>
+    (h1.owns a h).elim .inl fun h' => h'.elim .inr fun hg => absurd h (hno a hg)
+  refine ⟨σ', ys', RtPost.trans_rt h1 h2 hrsp le_rfl hsub hS0 hng, hlive, fun p hp ho => ?_, ?_, hp, hs, hdf⟩
   · by_cases hy : InRange (off (reg m0 .rdi) (sz * pre.length)) (sz * ys.length) p
     · exact hno' p hy ho
     · rcases h2.2.2.2.2.1 p ho with h | h | h
@@ -175,8 +177,9 @@ theorem tail_post {Sorted : List α → Prop} (hloc : Local At sz) (hmap : ElemM
     · exact hp (.inr (.inr (.inl h)))
     · exact hp (.inr (.inr (.inr h)))
   have h1 : RtPost rt S σ σ (InRange (reg m0 .rdi) (sz * xs.length)) m0 d1 :=
-    ⟨hsv, hinv, LiveApart.kept hpre.1.2.2.1 hsv.2, hso', fun p h => .inl h,
-      GotSlots.frame hpre.1.2.2.2.2.1 (got_kept hpre hso)⟩
+    ⟨rtPost_saved (R := σ.own) (Saved.toRel hsv) fun _ h => h, hinv,
+      LiveApart.kept_rt hpre.1.2.2.1 (Kept.toRel hsv.2), hso', fun p h => .inl h,
+      GotSlots.frame hpre.1.2.2.2.2.1 (got_kept hpre hso), rfl, rfl⟩
   have hno : ∀ p, InRange (reg m0 .rdi) (sz * xs.length) p → ¬σ.own p := fun p hp => by
     obtain ⟨i, hi, rfl⟩ := inRange_elim' hp
     exact (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.1 i hi

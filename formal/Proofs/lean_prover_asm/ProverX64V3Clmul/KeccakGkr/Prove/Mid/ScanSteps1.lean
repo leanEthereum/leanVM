@@ -66,8 +66,8 @@ variable [Host] {k : Nat} {c : Call}
 /-- Where table `1`'s scan leaves: a stop, table `0`'s groups, table `1`'s groups, or the groups
 built. -/
 abbrev Exit1 (c : Call) (k : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st ∨
-    At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st
+  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st (rtRel (RelC c)) ∨
+    At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st (rtRel (RelC c)) ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st (rtRel (RelC c))
 
 /-- Table `0` scanned: the test of its count (`67 & 67 = 0`). -/
 theorem cnt0_eval {g : Nat → BitVec 64} {d : MachineData}
@@ -79,9 +79,9 @@ theorem cnt0_eval {g : Nat → BitVec 64} {d : MachineData}
 /-- **From `c457`**, phase `a`'s slot `s` of table `1`: the bound's panic, or the inner loop at
 offset `0`. -/
 theorem c457_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
   obtain ⟨r0, wm1⟩ := w457_ok
   refine At2.walk hp hA w457s ⟨trivial, trivial, trivial⟩
@@ -127,10 +127,10 @@ theorem σj_466 : σj w466s.S4 .rsi = σinner := by
 /-- **Table `1` without a weighted slot, table `0` with some: table `0`'s groups** (`c466` to
 `c616`). -/
 theorem c466_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st (rtRel (RelC c)))
     (hm : Match (c466.envAt k g st.data) w466s.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (h1 : slotsM c 1 = []) (hn0 : (slotsM c 0).length ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, wm2, -, -, -, -, -, -⟩ := w466_ok
   obtain ⟨-, -, r13_2, r14_2, -⟩ := w466_regs
@@ -169,10 +169,10 @@ theorem c466_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Both tables without a weighted slot, to the groups built** (`c466` to `c702`). -/
 theorem c466_702 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st (rtRel (RelC c)))
     (hm : Match (c466.envAt k g st.data) w466s.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + c702.i))
     (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, wm3, -, -, -, -, -⟩ := w466_ok
   let env := c466.envAt k g st.data
@@ -207,11 +207,11 @@ next step, the next slot, or out of the table (no weighted slot): table `0`'s gr
 built. -/
 theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g' st') ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' ∧ sOf g' = sOf g + 1) ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' ∧ sOf g' = sOf g ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g' st' (rtRel (RelC c))) ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c466 (P466 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
         tOf g' = tOf g + 1)) st := by
   have hP := hA.p
   obtain ⟨r0, rdi0, wl0, wm0, wm1, -, -, wm4, r5, rdi5, wl5, wm5⟩ := w466_ok
@@ -258,9 +258,9 @@ theorem c466_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 
 /-- **From `c489`**: a null block stops (`handle_error`); otherwise the block (`c491`). -/
 theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c489 (P489 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' ∧ sOf g' = sOf g) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w489_ok
   refine At2.walk hp hA w489s ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
@@ -270,10 +270,10 @@ theorem c489_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **Table `1` done with one slot, table `0` without a weighted slot: table `1`'s groups**
 (`c491` to `c684`). -/
 theorem c491_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c)))
     (hm : Match (c491.envAt k g st.data) w491s.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c684.i))
     (hl : sOf g + 1 = nSlots c 1) (h0 : slotsM c 0 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨w0, -, -⟩ := w491_ok
   obtain ⟨f0, -, -⟩ := w491_push
@@ -306,10 +306,10 @@ theorem c491_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Table `1` done with one slot, table `0` with some: table `0`'s groups** (`c491` to `c616`). -/
 theorem c491_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c)))
     (hm : Match (c491.envAt k g st.data) w491s.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hl : sOf g + 1 = nSlots c 1) (hn0 : (slotsM c 0).length ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, w1, -⟩ := w491_ok
   obtain ⟨-, f1, -⟩ := w491_push
@@ -351,10 +351,10 @@ theorem c491_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Table `1`'s next slot, phase `b`** (`c491` to `c507`): the `Vec` the first push's block. -/
 theorem c491_507 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c)))
     (hm : Match (c491.envAt k g st.data) w491s.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c507.i))
     (hlt : sOf g + 1 < nSlots c 1) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   obtain ⟨-, -, w2⟩ := w491_ok
   obtain ⟨-, -, f2⟩ := w491_push
@@ -411,9 +411,9 @@ theorem c491_507 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 in phase `b` (`c507`), or out of the table: table `0`'s groups (`c616`) or table `1`'s (`c684`,
 table `0` without a weighted slot). -/
 theorem c491_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c491 (P491 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ Exit1 c k st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' ∧ sOf g' = sOf g + 1) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   have hP := hA.p
   have hv : (c491.envAt k g st.data).vars = g := rfl
   have hlast : ∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))

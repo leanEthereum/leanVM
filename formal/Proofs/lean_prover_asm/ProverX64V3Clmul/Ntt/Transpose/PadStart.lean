@@ -23,14 +23,14 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A padding lane of more rows**: its first row zeroed, to `c210` at its second. -/
 theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st) (hPL : PL x g st.data)
+    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) (hPL : PL x g st.data)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {st' : MachineState}
     (hm : Match (c192.envAt k g st.data) w192.S7 st'.data) (hpc : st'.pc = Host.addrOf (k + 210))
     (hpd : (g 47).toNat < x.c.pad) (hrc : x.c.rowWords - 1 < x.c.chunk - 1 - (g 47).toNat)
     (hrow : (∀ a, InLim (c192.envAt k g st.data) [(14, 0, 8)] a → InRange (g 54) (8 * x.c.chunk) a) ∧
       Filled x (g 54) (g 30).toNat (g 47).toNat st'.data.dmem ∧
       Rows x (g 54) (g 30).toNat (g 47).toNat 1 st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' ∧ g' 47 = g 47 := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, -⟩ := hPL
   obtain ⟨hW, hF', hR'⟩ := hrow
   have hTS0 := hTS
@@ -59,7 +59,7 @@ theorem pad_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       rw [this, Nat.one_mul] at hchunk
       omega
     · omega
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hr1 : 1 * x.c.rowWords + lane < x.c.chunk := by omega
   have hcL : x.c.chunk ≤ 8 * l.2 := by omega
   have e56 : g' 56 = g 54 + BitVec.ofNat 64 (8 * (1 * x.c.rowWords + lane)) := by

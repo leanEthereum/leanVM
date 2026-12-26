@@ -234,14 +234,19 @@ theorem pushes_inRange (hst : StackOk m0 firstNonceStack) {E : Env}
 
 /-- **The prologue**: from the entry, with `FirstNoncePre`, the machine reaches the prologue's
 end, the aligned frame its region 7. -/
-theorem entry_step (hp : Placed code k) (hpre : FirstNoncePre m0) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 24 Out0 H0 frameC (FrameF m0) g st)
+theorem entry_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hpre : FirstNoncePre m0) :
+    Eventually tr (fun st => ∃ g, At2 k m0 24 Out0 H0 frameC (FrameF m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hst := hpre.2.1
   have hA : At2 k m0 24 Out0 H0 entry (fun _ _ => True) (entryG m0 24 labs) ⟨m0, Host.addrOf k⟩ :=
     At2.entry2 (rest := [(5, 200)]) (labs := labs) (lw := lw) (ret := 0) (ro := roR)
       (entry_wf hpre) (entry_words hpre) (fun _ _ _ _ _ _ h => h) trivial
-  refine At2.walk hp hA wE (by simp [AllOf, Stop.RetOk])
+  have hin : entry.In (Rd m0) (Wr m0) (entryG m0 24 labs) :=
+    cut_in (fun r p h => by rw [rsM, List.getElem?_append_left (List.getElem?_eq_some_iff.mp h).1]; exact h) rfl rfl hst hA
+      fun p h => by cases h
+  refine At2.walkR hlift hp hA hin wE (by simp [AllOf, Stop.RetOk])
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σf (entry.envAt k (entryG m0 24 labs) m0), ?_⟩, trivial⟩
   replace hm : Match (entry.envAt k (entryG m0 24 labs) m0) wE.S0 st'.data := hm
   replace hpc : st'.pc = Host.addrOf (k + frameC.i) := hpc
@@ -395,9 +400,11 @@ theorem tpl_bytes (hpre : FirstNoncePre m0) {d : MachineData} (hF : StackFrame m
 
 /-- **From the prologue's end**: the empty range returns none; else the first batch, from the
 range's start. -/
-theorem frame_step (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
+theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done m0 st' ∨
+    Eventually tr (fun st' => Done m0 st' ∨
       ∃ g', At2 k m0 24 Out0 H0 (batch (posOf m0)) (fact m0 0) g' st') st := by
   obtain ⟨hF, hdf, h23, hal⟩ := hA.p
   have hst := hpre.2.1
@@ -412,7 +419,7 @@ theorem frame_step (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → B
     have hs' : (frameC.envAt k g st.data).vars 2 = reg m0 .rcx := hs
     simp only [SBool.eval, CmpOp.apply, low_W64, Sym.eval, h3', hs']
     simp [BitVec.ult, UInt64.lt_iff_toNat_lt, startOf, stopOf]
-  refine At2.walk hp hA wF (by simp [AllOf, Stop.RetOk])
+  refine At2.walkR hlift hp hA (main_in rfl rfl rfl hst hA h23) wF (by simp [AllOf, Stop.RetOk])
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   -- The empty range: none.
   · have hge : ¬startOf m0 < stopOf m0 := by

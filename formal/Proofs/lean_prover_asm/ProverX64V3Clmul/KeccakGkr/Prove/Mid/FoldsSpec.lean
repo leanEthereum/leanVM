@@ -42,7 +42,7 @@ change (`RtMem`), and for `drain` the pool's counter; the runtime stepped (`RtSt
 
 They should follow from the proved and stated contracts: the trampoline's `JobSpec` (the machine
 proof of `for_each<map_collect<BitFold, step_sums::{closure}>>`'s trampoline, from
-`ProverX64V3Clmul.BitFold.NewSpec`, `malloc`, `memcpy` and `free`), `drain`'s `DrainSpecRaceFree`,
+`ProverX64V3Clmul.BitFold.NewSpec`, `malloc`, `memcpy` and `free`), `drain`'s return on the job,
 and a site argument for an allocating job: an `UpToBlocks` renaming `Same` of the blocks
 `BitFold::new` hands out, the claims' footprints (`Confined`: the claim's slots and its blocks),
 `RaceFree` with no atomic word, `CommuteUpTo Same`, and `ProverAsm.Runtime.stepFolds_deterministic`

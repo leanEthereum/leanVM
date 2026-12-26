@@ -19,7 +19,7 @@ What the two `for_each_chunks_mut` jobs (`ChunksJobSpec`) share, whatever their 
 - **admissibility** (`admissible`): claims confined to their chunks, which concurrent claims do not
   share, so they are race-free and commute; the job's invariant reads no chunk; equality as the
   renaming of blocks (no claim allocates), no readiness, no heap: every hypothesis of
-  `DrainSpecRaceFree` but the trampoline's contract.
+  `drain`'s return on the job (`DrainReturnAt`) but the trampoline's contract.
 - **a claim's run** (`Done`): memory after the claim's first tasks is their effect, but for the
   trampoline's stack; a task's writes of its chunk take it to the next (`Done.step`); a byte off the
   stack and the destination is as at the claim's start (`Done.get?`), so the words the trampoline
@@ -271,7 +271,7 @@ theorem invFrame [Kraken.Labels] (P : DataMem → Prop) (inputs : BitVec 64 → 
     exact h1 i hi
   · exact hr d'' fun p hp ↦ (hd'' p hp).trans (hsame p fun h ↦ hap p (.inl hp) h)
 
-/-- **A `chunks_mut` job meets `DrainSpecRaceFree`'s hypotheses** but the trampoline's contract:
+/-- **A `chunks_mut` job meets `DrainReturnAt`'s hypotheses** but the trampoline's contract:
 no claim allocates (`Same` is equality), none needs readiness, none keeps a heap block; the claims
 are confined to their chunks, race-free and commute; the invariant reads no chunk. -/
 theorem admissible [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y.len < 2 ^ 64)
@@ -371,7 +371,7 @@ theorem Done.post [Kraken.Labels] (hF : y.Fits vals) (hnw : y.dst.toNat + 24 * y
   have hhole : HoleKept m m' := HoleKept.of_sameOutside hout fun p hp ↦ hp.elim
     (fun hw ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hmD (W_dst hw))
     fun hs ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hst.2.2 (hsc p hs)
-  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, hsv, hdf, hhole⟩,
+  refine ⟨σ, lines, ⟨⟨_, rfl, fun p hp ↦ h.1 p fun h' ↦ hp (.inl h')⟩, ⟨hsv.1, fun p _ ↦ hsv.2 p⟩, hdf, hhole⟩,
     ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt hts hsv.2 (W := fun p ↦ y.W c p ∨ scratch m S p)
       (fun p hp ↦ ?_) (fun p hp ↦ ?_), jobHeap_nil⟩
   · exact hout p hp

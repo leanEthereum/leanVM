@@ -184,12 +184,13 @@ def LiveFrom (c : SC) (σ : RtState) : Prop :=
   (∀ b ∈ c.σ₀.live, b ∈ σ.live) ∧ ∀ b ∈ σ.live, b ∈ c.σ₀.live ∨ ProverX64V3Clmul.Shim.FreshB c.rc b
 
 /-- **Every cut past phase A**: the direction flag clear; the runtime with the blocks `todo` that
-`start` owns, the live set (`LiveFrom`); the input's areas' bytes that were data memory at the
+`start` owns, the live set (`LiveFrom`), the entry's threads; the input's areas' bytes that were data memory at the
 entry as they were. -/
 def SBase (c : SC) (todo : List HeapBlock) (d : MachineData) : Prop :=
   d.df = false ∧
     (∃ σ, ProverX64V3Clmul.Shim.RtNow c.rc σ d.dmem ∧
-      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ) ∧
+      ProverX64V3Clmul.Shim.TodoOk c.rc σ todo d.dmem d.dmem ∧ LiveFrom c σ ∧
+      SameThreads c.σ₀ σ) ∧
     ∀ p, c.R p → (c.m0.dmem.get? p).isSome → d.dmem.get? p = c.m0.dmem.get? p
 
 /-- The names' `Vec<&str>` (ghosts `30` to `32`) holds `names`, its capacity the names' count,
@@ -307,7 +308,7 @@ def Final [Host] (c : SC) (st : MachineState) : Prop :=
 /-- **At a cut of `start`'s walk**, `At2` with its frame, outer memory and no heap part. -/
 abbrev AtS [Host] (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (s : MachineState) : Prop :=
-  At2 c.k c.m0 fsz c.Out (fun _ _ ↦ False) A P g s
+  At2 c.k c.m0 fsz c.Out (fun _ _ ↦ False) A P g s (rtRel c.σ₀.own)
 
 /-- **Phases F and G's walk** (`group` to `tail`, `errMap` or `errWit`), in continuation form: for
 any `Q`, given `Q` eventually from each cut the phases end at, `Q` eventually from `group`. -/

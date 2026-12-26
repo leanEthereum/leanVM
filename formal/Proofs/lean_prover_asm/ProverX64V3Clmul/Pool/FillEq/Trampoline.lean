@@ -81,13 +81,13 @@ theorem fLo_of_lt {y : FillLayout} (hok : FillOk y) {t : Nat} (ht : t < y.tasks)
   rw [hwe, hok.n_eq]
   exact Nat.min_eq_right (Nat.mul_le_mul_right _ (Nat.le_of_lt hrt))
 
-variable [h : Host] {k : Nat}
+variable [h : Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-! ## The loop -/
 
 /-- **The task loop**: from task `t`'s head, the epilogue (`L22`) with the tasks to `stop`
 written. -/
-theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillLayout}
+theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k Rd Wr) {y : FillLayout}
     (hok : FillOk y) {m : MachineData} {d1 : DataMem} (hlowm : Mapped d1 y.lp (24 * y.L))
     (houtm : Mapped d1 y.base (24 * y.n)) (hhighm : Mapped d1 y.hp (24 * y.H))
     (hwd : ∀ w ∈ y.words, WordAt d1 w.1 8 w.2)
@@ -95,10 +95,12 @@ theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillL
     (henv : y.e.toNat + 16 ≤ 2 ^ 64 ∧ y.v.toNat + 24 ≤ 2 ^ 64 ∧ y.caps.toNat + 24 ≤ 2 ^ 64 ∧
       (y.lowV + 8#64).toNat + 16 ≤ 2 ^ 64 ∧ (y.highV + 8#64).toNat + 16 ≤ 2 ^ 64)
     {start stop : Nat} (hrdx : reg m .rdx = BitVec.ofNat 64 stop) (hstop : stop ≤ y.tasks)
-    (hstop64 : stop < 2 ^ 64) :
+    (hstop64 : stop < 2 ^ 64) (hR : ∀ q, FillR y q → Rd q)
+    (hWo : ∀ i, 24 * fLo y start ≤ i → i < 24 * fLo y stop →
+      Rd (y.base + BitVec.ofNat 64 i) ∧ Wr (y.base + BitVec.ofNat 64 i)) :
     ∀ j t (st : MachineState), t + j = stop → start ≤ t → 0 < j →
       st.pc = Host.addrOf (k + b4Offset) → LoopAt y m d1 (24 * fLo y start) t st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
         rspOf st'.data = stackBelow m 24 ∧ (∀ r ∈ [Reg64.rbp, .r12, .r13], reg st'.data r = reg m r) ∧
         st'.data.df = m.df ∧ Written y d1 st'.data.dmem (24 * fLo y start) (24 * fLo y stop)) st
   | 0, _, _, _, _, hj, _, _ => absurd hj (Nat.lt_irrefl 0)
@@ -111,12 +113,14 @@ theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillL
       rw [fLo_of_lt hok ht] at this
       omega
     rw [fLo_of_lt hok ht] at hw
-    refine Eventually.bind (task_spec hp hv hok hlowm houtm hhighm hwd hwa henv ht hlo hpc hr9 hrsi hz
+    refine Eventually.bindR (task_spec hp hv hok hlowm houtm hhighm hwd hwa henv ht hlo hR
+      (fun i h1 h2 ↦ hWo i (by have := ProverAsm.Runtime.fLo_mono y hst; omega)
+        (by have := ProverAsm.Runtime.fLo_mono y (show t + 1 ≤ stop by omega); omega)) hpc hr9 hrsi hz
       hw) fun st1 ⟨hpc1, hk1, hz1, hdf1, hw1⟩ ↦ ?_
-    have hnx := Eventually.lift_stripZmmsDf (@next_spec (stripZmmsDfHost h) k hS st1
+    have hnx := Eventually.lift_stripZmmsDfAcc (@next_spec (stripZmmsDfHost h) k Rd Wr hS st1
       (by rw [hA]; exact hpc1))
     simp only [hA] at hnx
-    refine Eventually.bind hnx fun st2 ⟨⟨hrsi2, hpc2, hk2, hd2⟩, hz2, hdf2⟩ ↦ ?_
+    refine Eventually.bindR hnx fun st2 ⟨⟨hrsi2, hpc2, hk2, hd2⟩, hz2, hdf2⟩ ↦ ?_
     have hk12 : ∀ r ∈ [Reg64.rcx, .r9, .rbp, .r12, .r13, .rsp], reg st2.data r = reg st.data r :=
       fun r hr ↦ (hk2 r (by revert hr; cases r <;> simp)).trans
         (hk1 r (by revert hr; cases r <;> simp [taskKept]))
@@ -142,7 +146,7 @@ theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillL
         by rw [hdf2, hdf1, hdf], by rw [show stop = t + 1 by omega]; exact hw2⟩
       exact (hk12 r (by revert hr; cases r <;> simp)).trans (hk r hr)
     · rw [ite_eq_right (fun h ↦ hj (heq.mp h))] at hpc2
-      exact loop hp hv hok hlowm houtm hhighm hwd hwa henv hrdx hstop hstop64 j (t + 1) st2 (by omega)
+      exact loop hp hv hok hlowm houtm hhighm hwd hwa henv hrdx hstop hstop64 hR hWo j (t + 1) st2 (by omega)
         (by omega) (by omega) hpc2
         ⟨hrsi2', (hk12 .rcx (by simp)).trans hrcx, (hk12 .r9 (by simp)).trans hr9,
           (hk12 .rsp (by simp)).trans hrsp,
@@ -154,13 +158,16 @@ theorem loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillL
 /-- **The trampoline on a claim** `c` of `fill_eq_table`'s job, from memory with the job's
 invariant: the claim's tasks written, every other byte the same outside the scratch stack, the
 return to `retOf m` with RSP 8 above, the callee-saved registers and the direction flag kept. -/
-theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {S : Nat}
+theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k Rd Wr) {S : Nat}
     (hS : 24 ≤ S) {y : FillLayout} {c : ProverAsm.Runtime.Claim} (hc : c.start < c.stop)
     (hcn : c.stop ≤ y.tasks) {m : MachineData} (hrdi : reg m .rdi = y.data)
     (hrsi : (reg m .rsi).toNat = c.start) (hrdx : (reg m .rdx).toNat = c.stop) (hst : StackOk m S)
     (hJ : ∀ p, InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) p → ¬ FillJ y p)
-    (hinv : FillInv y m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    (hinv : FillInv y m.dmem) (hR : ∀ q, FillR y q → Rd q)
+    (hWo : ∀ i, 24 * fLo y c.start ≤ i → i < 24 * fLo y c.stop →
+      Rd (y.base + BitVec.ofNat 64 i) ∧ Wr (y.base + BitVec.ofNat 64 i))
+    (hfr : ∀ i < 32, Rd (stackBelow m 24 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 24 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SameOutside (fillEff fieldMul y c m.dmem) st.data.dmem (scratch m S) ∧
       Saved m st.data ∧ st.data.df = m.df)
       ⟨m, Kraken.label! ProverAsm.Runtime.fillTrampoline⟩ := by
@@ -202,10 +209,10 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
   have hap0 : Apart (stackBelow m 24) 32 y.data 8 :=
     apart_frame (F := 24) (n := 8) hst hS (by decide) hnw0 (hwJ (y.data, y.e.toNat) hdataw)
   have hlt0 : (reg m .rsi).toNat < (reg m .rdx).toNat := by rw [hrsi, hrdx]; exact hc
-  have hpro := Eventually.lift_stripZmmsDf (@prologue_spec (stripZmmsDfHost h) k hS' m y.data y.e
-    hst24 hrdi he0 hnw0 hap0 hlt0)
+  have hpro := Eventually.lift_stripZmmsDfAcc (@prologue_spec (stripZmmsDfHost h) k Rd Wr hS' m y.data y.e
+    hst24 hrdi he0 hnw0 hap0 hlt0 (word_in hR hdataw) hfr)
   simp only [hA] at hpro
-  refine Eventually.bind hpro fun st1 ⟨⟨hpc1, hrcx1, hr91, hrsp1, hk1, hso1, hkept1, hsv1⟩, hz1,
+  refine Eventually.bindR hpro fun st1 ⟨⟨hpc1, hrcx1, hr91, hrsp1, hk1, hso1, hkept1, hsv1⟩, hz1,
     hdf1⟩ ↦ ?_
   let d1 := st1.data.dmem
   have hagree : ∀ q, ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) q →
@@ -216,12 +223,13 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
   have hconst1 : WordAt d1 (addrOf fillConst) 32 ProverAsm.Runtime.fillConstWord :=
     hinv.const_word.of_agree fun i hi ↦ hagree _ fun hin ↦
       hJ _ hin (.inr (.inr (.inr (hin8 _ 32 i hi))))
-  refine Eventually.bind (hv.const st1 hpc1 hconst1 hinv.const_aligned)
+  refine Eventually.bindR (hv.const st1 hpc1 hconst1
+      (fun i hi ↦ hR _ (.inr (.inr (hin8 _ 32 i hi)))) hinv.const_aligned)
     fun st2 ⟨hpc2, hreg2, hd2, hdf2, hz2⟩ ↦ ?_
-  have hjump := Eventually.lift_stripZmmsDf (@jump_spec (stripZmmsDfHost h) k hS' st2
+  have hjump := Eventually.lift_stripZmmsDfAcc (@jump_spec (stripZmmsDfHost h) k Rd Wr hS' st2
     (by rw [hA]; exact hpc2))
   simp only [hA] at hjump
-  refine Eventually.bind hjump fun st3 ⟨⟨hpc3, hreg3, hd3⟩, hz3, hdf3⟩ ↦ ?_
+  refine Eventually.bindR hjump fun st3 ⟨⟨hpc3, hreg3, hd3⟩, hz3, hdf3⟩ ↦ ?_
   have hr3 : ∀ r, reg st3.data r = reg st1.data r := fun r ↦ (hreg3 r).trans (hreg2 r)
   have hrdx' : reg m .rdx = BitVec.ofNat 64 c.stop := by
     rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -229,14 +237,14 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
   have hloop := loop (d1 := d1) (start := c.start) hp hv hok
     (fun i hi ↦ hkept1 _ (hinv.low_mapped i hi)) (fun i hi ↦ hkept1 _ (hinv.out_mapped i hi))
     (fun i hi ↦ hkept1 _ (hinv.high_mapped i hi)) hwd1 hinv.words_apart hinv.env_lt hrdx' hcn
-    (by rw [← hrdx]; exact BitVec.isLt _) (c.stop - c.start) c.start st3 (by omega) le_rfl
+    (by rw [← hrdx]; exact BitVec.isLt _) hR hWo (c.stop - c.start) c.start st3 (by omega) le_rfl
     (by omega) hpc3
     ⟨by rw [hr3, hk1 .rsi (by simp), ← hrsi, BitVec.ofNat_toNat, BitVec.setWidth_eq],
       by rw [hr3, hrcx1], by rw [hr3, hr91], by show reg st3.data .rsp = _; rw [hr3]; exact hrsp1,
       fun r hr ↦ by rw [hr3, hk1 r (by revert hr; cases r <;> simp)],
       by rw [hz3]; exact hz2, by rw [hdf3, hdf2, hdf1],
       by rw [hd3, hd2]; exact Written.refl y d1 _⟩
-  refine Eventually.bind hloop fun st4 ⟨hpc4, hrsp4, hk4, hdf4, hw4⟩ ↦ ?_
+  refine Eventually.bindR hloop fun st4 ⟨hpc4, hrsp4, hk4, hdf4, hw4⟩ ↦ ?_
   have hfl : fLo y c.stop ≤ y.n := ProverAsm.Runtime.fLo_le y _
   have hout4 : ∀ q, ¬ y.Out q → st4.data.dmem.get? q = d1.get? q := fun q hq ↦
     hw4.outside (by omega) hq
@@ -263,11 +271,11 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
     · exact hkept1 _ (by
         have := hst24.2.2 i hi
         rwa [show rspOf m - BitVec.ofNat 64 24 = stackBelow m 24 from rfl] at this)
-  have hpops := Eventually.lift_stripZmmsDf (@pops_spec (stripZmmsDfHost h) k hS' m hst24 st4
-    (by rw [hA]; exact hpc4) hrsp4 hsv4 hmapf)
+  have hpops := Eventually.lift_stripZmmsDfAcc (@pops_spec (stripZmmsDfHost h) k Rd Wr hS' m hst24 st4
+    (by rw [hA]; exact hpc4) hrsp4 hsv4 hmapf hfr)
   simp only [hA] at hpops
-  refine Eventually.bind hpops fun st5 ⟨⟨hpc5, hrsp5, hd5, hk5, hk5'⟩, _, hdf5⟩ ↦ ?_
-  refine Eventually.bind (hv.vz st5 hpc5) fun st6 ⟨hpc6, hr6, hd6, hdf6⟩ ↦ ?_
+  refine Eventually.bindR hpops fun st5 ⟨⟨hpc5, hrsp5, hd5, hk5, hk5'⟩, _, hdf5⟩ ↦ ?_
+  refine Eventually.bindR (hv.vz st5 hpc5) fun st6 ⟨hpc6, hr6, hd6, hdf6⟩ ↦ ?_
   have hret6 : ∀ j < 8, st6.data.dmem.get? (rspOf m + BitVec.ofNat 64 j) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 j) := fun j hj ↦ by
     have hin : InRange (rspOf m - BitVec.ofNat 64 S) (S + 8) (rspOf m + BitVec.ofNat 64 j) := by
@@ -277,10 +285,10 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
     rw [hd6, hd5, hstack4 _ hin, hso1 _ fun h ↦ by
       rw [inFrame_iff hr24, toNat_add_ofNat _ _ (by have := hst.2.1; omega)] at h
       omega]
-  have hret := Eventually.lift_stripZmmsDf (@ret_spec (stripZmmsDfHost h) k hS' m hst24 st6
+  have hret := Eventually.lift_stripZmmsDfAcc (@ret_spec (stripZmmsDfHost h) k Rd Wr hS' m hst24 st6
     (by rw [hA]; exact hpc6) (by show reg st6.data .rsp = _; rw [hr6]; exact hrsp5)
-    (by rw [hd6, hd5]; exact hmapf) hret6)
-  refine hret.mono fun st7 ⟨⟨hpc7, hrsp7, hd7, hk7⟩, _, hdf7⟩ ↦
+    (by rw [hd6, hd5]; exact hmapf) hret6 hfr)
+  refine hret.monoR fun st7 ⟨⟨hpc7, hrsp7, hd7, hk7⟩, _, hdf7⟩ ↦
     ⟨hpc7, hrsp7, fun q hq ↦ ?_, ⟨fun r hr ↦ ?_, fun q hq ↦ ?_⟩, by
       rw [hdf7, hdf6, hdf5, hdf4]⟩
   · -- Memory: the claim's effect outside the scratch stack.
@@ -316,30 +324,51 @@ theorem trampoline_run (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) 
 
 /-! ## The job's contract -/
 
-/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k` in a host whose every
-step keeps the direction flag, so that its vector code meets `VecSpecs` (`const_spec`,
-`row_spec`, `group_spec`, `vz_spec`), with a stack of `S ≥ 24` bytes (its three pushes), on every
+/-- **`fill_eq_table`'s trampoline is a confined walk**: placed at `k`, with a stack of `S ≥ 24` bytes, its code reads only
+`FillR`, the claim's chunks and its stack, and writes only the chunks and its stack; it returns with the claim's tasks run. -/
+theorem fill_run (hp : Placed Closure0Closure02.code k) (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (hS : 24 ≤ S)
+    (y : FillLayout) (vt cell : BitVec 64) (stop : MachineState → Prop) :
+    ProverAsm.Runtime.ClaimRunIn rt S T (ProverAsm.Runtime.fillJob y vt) cell (FillInv y) (FillJ y) (fillEff fieldMul y)
+      (ProverAsm.Runtime.fillW y) (fun _ ↦ FillR y) stop := by
+  intro c ⟨hc, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ _
+  refine Eventually.of_imp (fun _ _ h ↦ Or.inl (step1Acc_iff.mp h)) ?_
+  refine (trampoline_run hp ⟨const_spec hp, row_spec hp, group_spec hp, vz_spec hp⟩ hS hc hcn hrdi hrsi hrdx hst hJ hinv
+    (fun _ h ↦ .inl h) (fun i h1 h2 ↦ ?_) (fun i hi ↦ ?_)).monoR
+    fun st ⟨h1, h2, h3, h4, h5⟩ ↦ .inl ⟨h1, h2, h3, h4, h5.trans hdf⟩
+  · have hw : ProverAsm.Runtime.fillW y c (y.base + BitVec.ofNat 64 i) := by
+      have := ProverAsm.Runtime.fLo_le y c.stop
+      have := hinv.ok.base_lt
+      unfold ProverAsm.Runtime.fillW FInTasks
+      rw [sub_base _ _ (by omega)]
+      exact ⟨h1, h2⟩
+    exact ⟨.inr (.inl hw), .inl hw⟩
+  · have h := ProverAsm.Runtime.frame_scratchRet hst hS (show 32 ≤ 24 + 8 by decide) i hi
+    exact ⟨.inr (.inr h), .inr h⟩
+
+/-- **`fill_eq_table`'s trampoline meets the job's contract**: placed at `k` (its vector code meets
+`VecSpecs` by `const_spec`, `row_spec`, `group_spec`, `vz_spec`), with a stack of `S ≥ 24` bytes (its
+three pushes), on every
 claim of the job its effect is the claim's tasks, the entries `fillByte fieldMul`
 (`fillEff fieldMul`). It needs no readiness of the claims: it holds for every `Ready`. It writes
 only the output and its stack, off the runtime's state (`OffRt`), so the runtime's state and the
 workers' scratches stay as they were (`RtStep` to `σ` and `lines`); the live blocks are kept
 (`KeepsLiveJob`). -/
-theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.KeepsLiveJob rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
       (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
-  have hv : VecSpecs k := ⟨const_spec hp hdk, row_spec hp hdk, group_spec hp hdk, vz_spec hp hdk⟩
-  refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono
+  intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  have hv : VecSpecs k (fun _ ↦ True) (fun _ ↦ True) := ⟨const_spec hp, row_spec hp, group_spec hp, vz_spec hp⟩
+  refine (trampoline_run hp hv hS hc hcn hrdi hrsi hrdx hst hJ hinv (fun _ _ ↦ trivial)
+    (fun _ _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ ⟨trivial, trivial⟩).step1.mono
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
-      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv, hdf'.trans hdf, ?_⟩, ?_⟩
-  · -- The hole: the claim writes only the output, data memory, and its stack.
-    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := y.Out) hst (fun p hp ↦ ?_)
-      fun p h ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hinv.out_mapped h
-    rw [hso p fun h ↦ hp (Or.inr (by
-      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
-      get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl h.out)]
+      ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, ⟨hsv.1, fun q _ ↦ hsv.2 q⟩, hdf'.trans hdf, ?_⟩, ?_⟩
+  -- The hole: memory changed only in the output and the stack, both mapped.
+  · refine ProverAsm.Runtime.HoleKept.of_sameOutside (R := fun p ↦ scratch m S p ∨ y.Out p)
+      (fun p hp ↦ ?_) fun p hp ↦ hp.elim (hst.isSome_of_scratch le_rfl) hinv.out_mapped.isSome_of_inRange
+    rw [hso p fun h ↦ hp (.inl h), get?_fillEff fieldMul hinv.ok,
+      ite_eq_right fun h ↦ hp (.inr h.out)]
   -- Memory changed only in the output and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ FillJ y p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by
@@ -347,16 +376,16 @@ theorem fillTrampoline_live (hp : Placed Closure0Closure02.code k) (hdk : DfKept
       simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega)),
       get?_fillEff fieldMul hinv.ok, ite_eq_right fun h ↦ hp (Or.inl (Or.inl h.out))]
   exact ⟨ProverX64V3Clmul.Runtime.rtStep_of_offRt hrt htls hsv.2 hW hoff,
-    fun _ h ↦ (nomatch h), rfl, .of_live_eq rfl⟩
+    fun _ h ↦ (nomatch h), .of_live_eq rfl⟩
 
 /-- **`fill_eq_table`'s trampoline meets the job's contract** (`JobSpec`): `fillTrampoline_live`
 without its live blocks' clause. -/
-theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k) (hdk : DfKept)
+theorem fillTrampoline_spec (hp : Placed Closure0Closure02.code k)
     (rt : ProverAsm.Runtime.Runtime) {S T : Nat} (tbs : Nat → BitVec 64) (off : Nat) (hS : 24 ≤ S)
     (y : FillLayout) (vt cell : BitVec 64) (Ready : ProverAsm.Runtime.Claim → DataMem → Prop) :
     ProverAsm.Runtime.JobSpec rt S T tbs off (ProverAsm.Runtime.fillJob y vt) cell (FillInv y)
-      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun c hc σ lines m hm ↦
-  (fillTrampoline_live hp hdk rt tbs off hS y vt cell Ready c hc σ lines m hm).mono
+      (FillJ y) Ready (fillEff fieldMul y) Eq (fun _ ↦ []) := fun hcg c hc σ lines m hm ↦
+  (fillTrampoline_live hp rt tbs off hS y vt cell Ready hcg c hc σ lines m hm).mono
     fun _ h ↦ h.imp_left fun ⟨h1, h2, σ', lines', h3, h4, h5, _⟩ ↦ ⟨h1, h2, σ', lines', h3, h4, h5⟩
 
 end

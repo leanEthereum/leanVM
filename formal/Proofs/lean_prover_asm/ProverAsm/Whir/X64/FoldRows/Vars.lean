@@ -7,7 +7,7 @@ public import Elf.X64.Sym.Cfg.At2
 
 A symbolic value that mentions no variable `i` with `p i` (`Sym.freeOf p`) has the same value in
 two environments whose variables differ only there (`Sym.eval_freeOf`); so does a symbolic state
-(`SState.freeOf`, `Match.vars`). At a cut whose template mentions none of them, the ghosts may
+(`SState.freeOf`, `Match.varsFreeOf`). At a cut whose template mentions none of them, the ghosts may
 take other values there (`At2.vars`): what a step beside the walks gives (`step_div`'s quotient
 and remainder, the environment's variables).
 -/
@@ -163,7 +163,7 @@ theorem lookup_mem {α : Type} [BEq α] [LawfulBEq α] {β : Type} {l : List (α
 
 /-- **A state that mentions none of the changed variables** matches the machine in the changed
 environment. -/
-theorem Sym.Match.vars {S : SState} {m : MachineData} (hm : Match env S m) (hS : S.freeOf p = true)
+theorem Sym.Match.varsFreeOf {S : SState} {m : MachineData} (hm : Match env S m) (hS : S.freeOf p = true)
     (hv : ∀ i, p i = false → v i = env.vars i) : Match { env with vars := v } S m := by
   simp only [SState.freeOf, Bool.and_eq_true, List.all_eq_true] at hS
   obtain ⟨⟨⟨⟨⟨⟨hr, hf⟩, hmem⟩, hb⟩, ha⟩, hk⟩, hvr⟩ := hS
@@ -239,10 +239,11 @@ theorem envAt_vars {c : Cut} {k : Nat} {g g' : Nat → BitVec 64} {d : MachineDa
 the facts given there. -/
 theorem At2.vars {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g g' : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 fsz Out H c P g st)
+    {g g' : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz Out H c P g st rel)
     {p : Nat → Bool} (hS : c.S.freeOf p = true) (hfix : ∀ i < 18, p i = false)
     (hv : ∀ i, p i = false → g' i = g i) (hbase : c.rs.all (fun q => !p q.1) = true)
-    (hH : H g' = H g) (hP : P g' st.data) : At2 k m0 fsz Out H c P g' st := by
+    (hH : H g' = H g) (hP : P g' st.data) : At2 k m0 fsz Out H c P g' st rel := by
   have hr : c.regions g' = c.regions g := by
     unfold Cut.regions
     refine List.map_congr_left fun q hq => ?_
@@ -253,7 +254,7 @@ theorem At2.vars {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → P
   · rw [hv 16 (hfix 16 (by decide))]; exact hA.fixed.ret
   · rw [hv 17 (hfix 17 (by decide))]; exact hA.fixed.base
   · rw [he]; exact ⟨hA.wf.noWrap, hA.wf.mapped, hA.wf.disjointOf⟩
-  · rw [he]; exact hA.m.vars hS fun i hi => hv i hi
+  · rw [he]; exact hA.m.varsFreeOf hS fun i hi => hv i hi
   · rw [he, hH]; exact hA.frame
   · rw [hr]; exact hA.outer
   · rw [hr]; exact hA.born

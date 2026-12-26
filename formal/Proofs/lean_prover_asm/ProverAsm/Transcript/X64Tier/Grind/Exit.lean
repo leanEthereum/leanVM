@@ -89,14 +89,14 @@ theorem oblock_off {q : Region} (hq : q ∈ c.oblocks) {i : Nat} (hi : i < q.2) 
   · obtain ⟨j, hj, e⟩ := InRange.exists h
     obtain rfl : j = 0 := by omega
     rw [BitVec.add_zero] at e
-    refine (he.shared c.it (.inr (.inr (.inr (.inr ?_))))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+    refine (he.shared c.it (.inr (.inr ?_))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
       by rw [← e]; exact hreg.choose_spec.2⟩
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   · rintro (h | h | h | (⟨j, hj, hs⟩ | h | h) | h)
     · exact he.not_block (.inl (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))) hB hin
     · exact hown h
-    · exact (he.shared _ (.inl (.inl h.2.1))).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
+    · exact (he.pool_off h.2).1 ⟨_, List.mem_append_left _ hreg.choose_spec.1,
         hreg.choose_spec.2⟩
     · exact he.not_scratch hreg hj hs
     · exact hown h
@@ -120,23 +120,24 @@ theorem oblock_live {σ' : RtState} {lines' : Nat → BitVec 64 × Nat} {d : Mac
     (List.mem_cons_of_mem _ (oblock_mem hq))), inRange_add (j := 0) _ hpos⟩ (List.mem_range.mp hi)
     (.inr (inRange_add (j := 0) _ hpos))
 
-/-- **Shared memory after calls that dispatch** and may hand back some of the proof's old block:
-none of the runtime's. -/
+omit he in
+/-- **A byte off the call's memory but the tables, and off the runtime's, after calls that dispatch** and may hand back
+some of the proof's old block: none of the runtime's (the shared memory, the pool's and its threads'). -/
 theorem shared_rt {q : BitVec 64}
-    (hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q)
+    (hoff : ¬InRegions (c.stk :: (c.ps, psSize) :: c.h.blocks ++ c.sc.regions c.T) q ∧ ¬c.σ.own q)
     (hmap : (c.m0.dmem.get? q).isSome) {σ' : RtState} {f : List Region}
     {lines' : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     (hf : ∀ b ∈ f, b ∈ c.old) : ¬σ'.own q := fun ho => by
-  obtain ⟨hreg, hown⟩ := he.shared q hg
-  rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
+  obtain ⟨hreg, hown⟩ := hoff
+  rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
   · exact hown h
   · rw [Option.isNone_iff_eq_none] at h
     rw [h] at hmap
     exact absurd hmap (by decide)
   · rcases List.mem_append.mp hr with hr | hr
-    · exact hreg ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _
-        (List.mem_cons_of_mem _ (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl (hf r hr)))))), h⟩
+    · exact hreg ⟨r, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl (hf r hr))))), h⟩
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       exact hreg ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
@@ -149,7 +150,7 @@ theorem out_post {q : BitVec 64} (h : Out c q) :
   rcases h with h | h | h | h | h
   · exact .inl (.inl (InRange.mono h (by omega)))
   · exact .inl (.inr (.inl h))
-  · exact .inl (.inr (.inr (.inr (.inl h.2.1))))
+  · exact .inl (.inr (.inr (.inr (.inl h.2))))
   · exact .inl (.inr (.inr (.inr (.inr h))))
   · exact .inr h
 
@@ -190,7 +191,7 @@ include he
 /-- **From `push`**: the nonce's scalar stored after the proof's bytes, the length increased by 24,
 AL `0`, the return, as `GrindPost`'s found case says. -/
 theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st) :
+    (hA : At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R)) :
     Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨⟨σ', pv, lines', mid, h41⟩, h40, h38⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
@@ -198,7 +199,10 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   refine At2.walk hp hA wPush (by simp [AllOf, Stop.RetOk])
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
-  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc (lim := pushLim) (by decide +kernel)
+  obtain ⟨hpc', hrsp, hsavedR, hsame⟩ := hA.exit hm hpc (lim := pushLim) (by decide +kernel)
+  -- The call may release the runtime's memory, the workers' old lines and the proof's old block it gave up.
+  have hsaved : SavedOff (fun q => RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions (c.h.proof.block 1) q) c.m0 st'.data :=
+    saved_rt (K := fun p => RtMem c.σ c.T c.sc.lines c.m0.dmem p ∨ InRegions c.old p) hsavedR fun _ h => h
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hs := hm.sameOutside_within hA.wf (lim := pushLim) (by decide +kernel)
   -- The proof's block.
@@ -378,7 +382,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
         omega
   -- `IN_TASK`, still clear.
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   have hitSelf : InRange c.it 1 c.it := by
@@ -395,14 +399,14 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   -- The pool's memory and `IN_TASK`, none of the runtime's.
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
-    · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' fun b hb => hb
+    · have h0 := PoolByte.of_later hrt' h
+      exact shared_rt (off_call (he.pool_off h0)) (he.pool_mapped h0) hrt' fun b hb => hb
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
       have hmap := he.inTask.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
-      exact shared_rt he hgi (by rw [hmap]) hrt' fun b hb => hb
+      exact shared_rt (off_call (he.shared _ hgi)) (by rw [hmap]) hrt' fun b hb => hb
   -- The stack apart from the state and its blocks, the proof's block the new one.
   have hdisj : Statement.TranscriptTier.Disjoint
       (stackRegion c.m0 c.n :: (c.ps, psSize) :: ({ c.h with proof := pv } : PsHeap).blocks) := by
@@ -420,7 +424,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
   have hpw : (pv.block 1 ++ c.oblocks).Pairwise fun a b => Apart a.1 a.2 b.1 b.2 := by
     simpa [PsHeap.blocks, PsCall.oblocks, List.append_assoc] using (List.pairwise_cons.mp mid.disj.2).2
   have hopen : OpenAt c σ' st'.data.dmem := by
-    refine (OpenAt.keep (open0 he) (hA.kept.trans hk) (R := fun a => st'.data.dmem.get? a ≠
+    refine (OpenAt.keep_rt (open0 he) (R := fun a => st'.data.dmem.get? a ≠
       c.m0.dmem.get? a) (fun q hq => by by_contra h; exact hq h) fun a ha => ⟨fun hin => ha ?_,
         fun b hb hin => ha ?_⟩).relive fun q hq => oblock_live he hrt' hq
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
@@ -459,7 +463,7 @@ theorem push_exit (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st 
 cleared, AL `1`, the return, the state, the proof and the openings as at the entry: `GrindPost`'s
 case of no nonce (`grindFound_eq`: no batch of the `2^19` hits). -/
 theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st)
+    (hA : At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0))
     (hmiss : ∀ b < 512 * 1024, batchHits (tmplOf c.sponge) (posOf c.sponge)
       (grindMask Whir.queryGrindingBits) b = false) (st' : MachineState)
     (hl : Leaf.Holds (joinW.envAt k g st.data) k
@@ -470,7 +474,11 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hex, hwin, hfw, hdec⟩ := ret_leafS
   obtain ⟨⟨-, hdf, -, -, h34, -, -, -, -, hold, σ', lines', hrt⟩, -⟩ := hA.p
-  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc hex
+  obtain ⟨hpc', hrsp, hsavedR, hsame⟩ := hA.exit hm hpc hex
+  have hsaved0 : SavedOff (RtMem c.σ c.T c.sc.lines c.m0.dmem) c.m0 st'.data :=
+    dispatch_saved (σ := c.σ) (T := c.T) (lines := c.sc.lines) hsavedR fun _ h => h
+  have hsaved : SavedOff (fun q => RtMem c.σ c.T c.sc.lines c.m0.dmem q ∨ InRegions (c.h.proof.block 1) q) c.m0 st'.data :=
+    ⟨hsaved0.1, fun p hn => hsaved0.2 p fun h => hn (.inl h)⟩
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [← hA.fixed.base, BitVec.add_sub_cancel]
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
@@ -553,17 +561,17 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     rfl
   -- The pool's memory and `IN_TASK`, none of the runtime's.
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it :=
-    .inr (.inr (.inr (.inr hitSelf)))
+    .inr (.inr hitSelf)
   have hpoolNO : ∀ q, PoolMem c.p c.wp c.T st'.data.dmem q ∨ InRange c.it 1 q → ¬σ'.own q := by
     rintro q (h | h)
-    · have h0 := hrt'.2.2.2.1 q h
-      exact shared_rt he (.inl (.inl h0)) (he.ready.2.1.pool.2.2.2.2.2.2.2.2.2.2.2.1 q h0) hrt' (by simp)
+    · have h0 := PoolByte.of_later hrt' h
+      exact shared_rt (off_call (he.pool_off h0)) (he.pool_mapped h0) hrt' (by simp)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
       obtain rfl : j = 0 := by omega
       rw [BitVec.add_zero]
       have hmap := he.inTask.1 0 (by decide)
       rw [BitVec.add_zero] at hmap
-      exact shared_rt he hgi (by rw [hmap]) hrt' (by simp)
+      exact shared_rt (off_call (he.shared _ hgi)) (by rw [hmap]) hrt' (by simp)
   -- No nonce.
   have hnone : grindFound c.sponge = none := by
     rw [grindFound_eq (FsAt.count_le he.fs)]
@@ -588,7 +596,7 @@ theorem miss_exit {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     FsAt.keep he.fs hsoR fun i hi h => h (hps i (Nat.lt_of_lt_of_le hi (by decide)))
   have hvec := vec_now he (fun i _ h2 => hps i h2) (fun q hq => hold' q hq) (hA.kept.trans hk) hlive
   have hopen : OpenAt c σ' st'.data.dmem := by
-    refine (OpenAt.keep (open0 he) (hA.kept.trans hk) hsoR fun a ha => ⟨fun hin => ha ?_,
+    refine (OpenAt.keep_rt (open0 he) hsoR fun a ha => ⟨fun hin => ha ?_,
         fun b hb hin => ha ?_⟩).relive fun q hq => oblock_live he hrtO hq
     · obtain ⟨i, hi, rfl⟩ := InRange.exists hin
       unfold vecSize at hi

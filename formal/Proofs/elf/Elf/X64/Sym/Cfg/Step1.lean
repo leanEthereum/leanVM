@@ -89,7 +89,7 @@ a state `S'` describes, at the next directive. -/
 theorem At2.step1_op {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H A P g st) {w : Width} {op : Operation w}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {w : Width} {op : Operation w}
     (hi : code[A.i]? = some (.instr (.regular .W64 w op))) {S' : SState} (hs : stepOp op A.S = some (S', .fall)) :
     step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   have hdp : [Kraken.Directive.instr (.regular .W64 w op)].IsInfixAt Host.prog (k + A.i) :=
@@ -115,7 +115,7 @@ falling through. -/
 theorem At2.step1_at {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H A P g st) {S' : SState} (hs : stepAt code A.i A.S = some S') :
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {S' : SState} (hs : stepAt code A.i A.S = some S') :
     step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   unfold stepAt at hs
   split at hs

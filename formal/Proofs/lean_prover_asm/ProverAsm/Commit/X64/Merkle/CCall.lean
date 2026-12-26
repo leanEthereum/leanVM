@@ -47,7 +47,7 @@ theorem cover_of {c B : Cut2} {σ : List (Nat × Sym)} {lim : List (Nat × Nat �
 theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hcal : CallocSpec rt Srt) {c B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st)
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own))
     (h0 : (c.envAt k g st.data).regions[0]? = some (g 17, 616)) {σr : RtState}
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ i < n, ROk Srt σ0 m0 σr (b + BitVec.ofNat 64 i))
@@ -78,10 +78,10 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
       P' (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe)
       (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) B P'
-        (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2) st1 := by
+        (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
   have hrsp1 := rsp_call h0 hm hrsp hb
-  have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff σ0.own m0.dmem st1.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   have hrdi1 : st1.data.regs.get64 .rdi = v.eval (c.envAt k g st.data) := hm.regs .rdi _ hrdi
   have hrsi1 : st1.data.regs.get64 .rsi = (Sym.lit 1).eval (c.envAt k g st.data) := hm.regs .rsi _ hrsi
   have hnn : (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat = n := by

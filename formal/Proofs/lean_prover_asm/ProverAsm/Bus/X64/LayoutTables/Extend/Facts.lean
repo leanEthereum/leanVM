@@ -34,7 +34,12 @@ abbrev rsP (v p : BitVec 64) (fs : List FormRs) : List (BitVec 64 × Nat) :=
   (v, 24) :: if fs = [] then [] else [(p, 24 * fs.length)]
 
 /-- The runtime's memory at the entry with the old buffer `b`, which `do_reserve_and_handle` may take back. -/
-def σX (σ0 : RtState) (b : Buf) : RtState := ⟨fun a => σ0.own a ∨ InRegions (b.block 24) a, σ0.live⟩
+def σX (σ0 : RtState) (b : Buf) : RtState := { σ0 with own := fun a => σ0.own a ∨ InRegions (b.block 24) a }
+
+/-- A byte that is no data memory now was none at the entry, or lies in what the function may have released. -/
+theorem unm_or {R : BitVec 64 → Prop} {m0 d : MachineData} {a : BitVec 64}
+    (hk : KeptRel (rtRel R) m0.dmem d.dmem) (h : (d.dmem.get? a).isNone) : R a ∨ Unm m0 a :=
+  (hk.isNoneRt h).imp_right fun h' => by unfold Unm; exact h'
 
 section
 variable [Host] {rt : Runtime} {S H : Nat} {σ0 : RtState} {b : Buf} {l : Nat} {fs : List FormRs}
@@ -179,13 +184,13 @@ theorem region_get (hc : Std c = true) {i : Nat} (hi : i < 2) :
   rw [Cut.regions_get, ← hc.1, List.getElem?_take, if_pos hi]
 
 /-- **The bases of the frame and the `Vec`.** -/
-theorem base0 (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st) :
+theorem base0 (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st (rtRel (σX σ0 b).own)) :
     g 17 = rspOf m0 - BitVec.ofNat 64 96 ∧ g 5 = reg m0 .rdi ∧ g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx :=
   ⟨base17 hA, hA.fixed.regs .rdi, hA.fixed.regs .rsi, hA.fixed.regs .rdx⟩
 
 /-- **A `Std` cut is standard**: `N = 3`, the `Vec` apart from the GOT slots; region 2, if any, a source form. -/
 theorem std_cut (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st) (hc : Std c = true)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) c P g st (rtRel (σX σ0 b).own)) (hc : Std c = true)
     (h2 : ∀ q n, (c.regions g)[2]? = some (q, n) →
       n = 24 ∧ ∃ i < fs.length, q = off (reg m0 .rsi) (24 * i)) :
     StdCut 96 3 [1] [] (σX σ0 b) S m0 c g := by

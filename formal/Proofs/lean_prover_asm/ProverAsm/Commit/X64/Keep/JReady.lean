@@ -57,25 +57,24 @@ addresses, the pool's memory because it only shrinks along the fragment. -/
 theorem shared_reads {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
     (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) {q : BitVec 64}
     (h : InRange ProverAsm.Statement.TranscriptTier.panicCountAddr 8 q ∨ DispatchShared pool wp T cell d.dmem q) :
-    DispatchReads pool wp T cell m0.dmem q := by
-  rcases h with h | h | h | h | h
-  · exact .inr (.inr (.inr (.inr h)))
-  · exact .inl (hrt.2.2.2.1 q h)
-  · exact .inr (.inl h)
-  · exact .inr (.inr (.inl h))
-  · exact .inr (.inr (.inr (.inl h)))
+    DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q :=
+  used_start hrt (.inl (h.elim (fun h ↦ .inr (.inr (.inr (.inr h)))) fun h ↦ by
+    rcases h with h | h | h | h
+    exacts [.inl h, .inr (.inl h), .inr (.inr (.inl h)), .inr (.inr (.inr (.inl h)))]))
 
 /-- What the runtime could change at the start is no byte a dispatch reads. -/
 theorem rtMem_not_reads (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
-    (hm : RtMem σ0 T sc.lines m0.dmem q) (hq : DispatchReads pool wp T cell m0.dmem q) : False := by
-  have hR := h.2.2.1.reads hq
-  exact rtMem_not_prot hm ⟨hR.2.1, poolReads_mapped h.2.2.2.2.1 (.inl hq),
+    (hm : RtMem σ0 T sc.lines m0.dmem q) (hq : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs
+      m0.dmem q) : False := by
+  have hR := h.2.2.1.used hq
+  exact rtMem_not_prot hm ⟨hR.2.1, used_mapped h hq,
     fun ⟨r', hr', hin⟩ ↦ hR.2.2.2 ⟨r', List.mem_append_left _ hr', hin⟩⟩
 
 /-- A frame byte is no byte a dispatch reads. -/
 theorem frame_not_reads (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {q : BitVec 64}
-    (hp : Fragment.InFrag m0 2888 q) (hq : DispatchReads pool wp T cell m0.dmem q) : False :=
-  (h.2.2.1.reads hq).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
+    (hp : Fragment.InFrag m0 2888 q) (hq : DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem
+      q) : False :=
+  (h.2.2.1.used hq).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
 
 /-! ## The job's bytes -/
 
@@ -114,7 +113,7 @@ theorem slot_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hq : InRange (frameAt m0 1344) 328 q) :
     ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
       ¬ InRegions (callRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
-      ¬ DispatchReads pool wp T cell m0.dmem q := by
+      ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) := by
   have hF := h.2.2.1
   have hS : 8 ≤ S := by omega
   have hfr : Fragment.InFrag m0 2888 q := hF.inFrag_slot (by decide) hq
@@ -158,7 +157,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
     {q : BitVec 64} (hq : InRange r.1 r.2 q) :
     ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
       ¬ InRegions (callRegions m0 msg buf n ev tb ++ { sc with lines := lines }.regions T) q ∧
-      ¬ DispatchReads pool wp T cell m0.dmem q := by
+      ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) := by
   have hF := h.2.2.1
   have hS : 8 ≤ S := by omega
   have hm := hrm q hq
@@ -176,7 +175,7 @@ theorem blk_byte (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0
       (GotApart.sub (hrt.1.2.2.2.1 r hrl) fun x hx ↦ by rw [eq_of_inRange_one hx]; exact hq) hsc, ?_,
     rtMem_not_reads h hm⟩
   · obtain ⟨h1, h2⟩ := callee_old h hSr hd hs
-    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs)⟩
+    exact rtMem_not_prot hm ⟨h1, h2, hF.stackScratch (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd hs)⟩
   rintro ⟨r', hr', hin⟩
   rcases List.mem_append.mp hr' with hr' | hr'
   · simp only [callRegions, nttRegions, List.cons_append, List.nil_append, List.mem_cons] at hr'
@@ -281,7 +280,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
         ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
-        ¬ DispatchReads pool wp T cell m0.dmem q := fun r hr q hrq ↦ by
+        ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) := fun r hr q hrq ↦ by
     obtain ⟨hrl, -, hrm, hoff, hap⟩ := hO.2 r (by rw [regions_tail]; exact List.mem_append_left _ hr)
       (pos_of_inRange hrq)
     exact blk_byte h hSr hrt hrsp hla hnwo hrl hrm hoff hap hrq
@@ -290,7 +289,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
         ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
-        ¬ DispatchReads pool wp T cell m0.dmem q := by
+        ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) := by
     rintro q (ho | hw)
     · rcases merkleOwn_common hI ⟨cx.sh.h, hN⟩ hR.1.numLeaves_eq hR.1.cut_eq hups huptr ho with hs | ⟨r, hr, hrq⟩
       · exact slot_byte h hSr hrt hrsp hfb hft1 hs
@@ -338,7 +337,7 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
       ¬ scratchRet d Sr q ∧ OffRt σ T sc.tbs sc.off lines q ∧
         ¬ InRegions (callRegions m0 msg pin.buf (8 * winWords m0 pin.b) ev tb ++
           { sc with lines := lines }.regions T) q ∧
-        ¬ DispatchReads pool wp T cell m0.dmem q := fun b' hb' ↦ by
+        ¬ (DispatchReads pool wp T cell m0.dmem q ∨ WorkerMem σ0 wp T sc.tbs m0.dmem q) := fun b' hb' ↦ by
     unfold merkleHeap at hb'
     split at hb'
     · rename_i ho
@@ -390,7 +389,8 @@ theorem sinkReady (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   · -- the calls are admissible
     have hcell : ∀ i < 8, ¬ MerkleInst.Hdr (frameAt m0 1344) (cell + BitVec.ofNat 64 i) ∧
         ¬ InBuilder pin.np uptr N cut (cell + BitVec.ofNat 64 i) ∧ ¬ Arena (cell + BitVec.ofNat 64 i) := fun i hi ↦ by
-      have hc : DispatchReads pool wp T cell m0.dmem (cell + BitVec.ofNat 64 i) :=
+      have hc : DispatchReads pool wp T cell m0.dmem (cell + BitVec.ofNat 64 i) ∨
+          WorkerMem σ0 wp T sc.tbs m0.dmem (cell + BitVec.ofNat 64 i) := .inl <|
         .inr (.inr (.inr (.inl (ProverAsm.Runtime.inRange_add hi))))
       exact ⟨fun ⟨o, ho, e⟩ ↦ frame_not_reads h (h.2.2.1.inFrag_slot (show 1344 + 328 ≤ 2888 by decide)
         (by rw [e]; exact ProverAsm.Runtime.inRange_add ho)) hc, fun hb ↦ (hJb _ (merkleJ_builder hb)).2.2.2 hc,

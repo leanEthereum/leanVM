@@ -106,16 +106,16 @@ theorem RegionOk.cls (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 12
 
 /-- **A cut's new regions**, from `p` on: its regions are `RegionOk`, the born ones apart. -/
 theorem fresh_of (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {g' : Nat → BitVec 64} {p : Nat} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hreg : RegsOk σ S m0 B g') (hba : BornApart B g') : Fresh2 m0 d (Out σ S m0) B g' p := by
   intro r _ b n hb
   obtain ⟨hn, hnw, hc⟩ := (hreg r b n hb).cls hpre hS
-  refine ⟨fun i hi => hk _ ?_, hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun hnb i hi => ?_,
+  refine ⟨fun i hi => ?_, hnw, fun r2 b2 n2 hne hb2 hro => ?_, fun hnb i hi => ?_,
     fun hbr i hi => ?_⟩
   · rcases hc i hi with h | h | h
-    · exact h.2.2.1
-    · exact h.2.2.1
-    · exact VS.mapped hpre h.2.2
+    · exact hk.getRt (fun ho => h.2.2.2 (.inl ho)) h.2.2.1
+    · exact hk.getRt h.2.2.2.1 h.2.2.1
+    · exact hk.getRt (VS.ok hpre h.2.2).1 (VS.mapped hpre h.2.2)
   · obtain ⟨hn2, hnw2, hc2⟩ := (hreg r2 b2 n2 hb2).cls hpre hS
     refine Classical.byContradiction fun hap => ?_
     obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := common_of_not_apart hn hn2 hap
@@ -169,7 +169,7 @@ theorem ww_of_edgeOkF {k0 : Nat} {σ' : List (Nat × Sym)} {A B : Cut2} {p : Nat
 /-- **A leaf at the next cut**, given the next cut's regions, its aliases and its own facts. -/
 theorem next_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A B : Cut2}
     {Q Q' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {σ' : List (Nat × Sym)} {p : Nat} (hok : edgeOkF 18 σ' A B p Sy (writable A) = true)
@@ -180,7 +180,7 @@ theorem next_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     (hbd : ∀ q ∈ B.bounds,
       (q.1.eval (B.envAt k (gOf σ' (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hQ : Q' (gOf σ' (A.envAt k g st.data)) st'.data) :
-    At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') (gOf σ' (A.envAt k g st.data)) st' := by
+    At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') (gOf σ' (A.envAt k g st.data)) st' (rtRel σ.own) := by
   obtain ⟨hdf, hinv, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   set g' := gOf σ' (A.envAt k g st.data) with hg'

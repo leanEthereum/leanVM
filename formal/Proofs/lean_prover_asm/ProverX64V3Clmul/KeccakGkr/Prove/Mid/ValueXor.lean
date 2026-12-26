@@ -170,7 +170,7 @@ theorem slot_base {g : Nat → BitVec 64} {d : MachineData} :
 
 /-- A walk's leaf that writes nothing keeps memory. -/
 theorem leaf_same {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st) {S : SState}
+    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c))) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) (hS : S.mem = []) :
     ∀ p, st1.data.dmem.get? p = st.data.dmem.get? p := by
   have hw : writesWithin S [] = true := by
@@ -180,9 +180,9 @@ theorem leaf_same {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
 
 /-- **From the dispatch's end** (`c1529`): to the first accumulator (`c1551`). -/
 theorem c1529_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨m1, m0, rdx⟩ := w1529_ok
   have hP := hA.p
   have hT64 : c.X.T < 2 ^ 64 := by have := hP.T57; omega
@@ -267,11 +267,11 @@ theorem slot_load {g : Nat → BitVec 64} {d : MachineData} (o : Nat) :
 
 /-- **Worker `w`'s accumulator** (`c1551`): to the next (`c1551`, `w + 1`) or the end (`c1590`). -/
 theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st' ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st' (rtRel (RelC c)) ∧
         (g' 141).toNat = (g 141).toNat + 128) ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨m0, m1, ax0, ax1, b0, r0, l00, l01, l02, l03, b1, r1, l10, l11, l12, l13⟩ := w1551_ok
   obtain ⟨hP, w, hw, h141, h142, h149, hacc⟩ := hA.p
   have hT57 := hP.T57
@@ -320,7 +320,7 @@ theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       w + 1 < c.X.T → regOf S .rax = .bin .sub .W64 (.var 141) (.lit 18446744073709551488) →
       ofQ (fun j ↦ (gOf (σNext S) env) (143 + j)) =
         fold uxor uzero ((List.range (w + 1)).map dec) →
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st1 ∧
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st1 (rtRel (RelC c)) ∧
         (g' 141).toNat = (g 141).toNat + 128 := fun {S} {st1} hm hS hpc hok hcv hw1 hax hx ↦ by
     have hsame := leaf_same hA hm hS
     have hP1 := hP.same he hsame (hm.df.trans hP.k.df)
@@ -387,7 +387,7 @@ theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       w + 1 = c.X.T →
       ofQ (fun j ↦ (gOf (σEnd S) env) (116 + j)) =
         fold uxor uzero ((List.range (w + 1)).map dec) →
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st1 :=
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st1 (rtRel (RelC c)) :=
     fun {S} {st1} hm hS hpc hok hcv hw1 hx ↦ by
     have hsame := leaf_same hA hm hS
     have hP1 := hP.same he hsame (hm.df.trans hP.k.df)
@@ -513,13 +513,13 @@ theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **The accumulators XORed**: from the dispatch's end (`c1529`) to the seam `c1590`. -/
 theorem xor_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
   have loop : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
-      At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st → 2 ^ 64 - (g 141).toNat ≤ n →
+      At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st (rtRel (RelC c)) → 2 ^ 64 - (g 141).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st') st := by
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with
     | zero =>

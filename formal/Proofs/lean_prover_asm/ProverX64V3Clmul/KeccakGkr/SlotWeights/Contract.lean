@@ -42,7 +42,8 @@ memory or `D` and none of `buf`, the workers' array unchanged.
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord)
 open ProverAsm.Model.KeccakGkr (Shape slotWeights)
@@ -163,6 +164,8 @@ structure SwPre [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : 
   disp : DispAt X σ lines m.dmem
   /-- The stack is none of the dispatch's shared bytes. -/
   stackX : ∀ q, scratchRet m (S + frameBytes) q → ¬ X.Shared lines m.dmem q
+  /-- With two threads, the pool ready for the dispatch. -/
+  there : 2 ≤ X.T → X.There σ lines m.dmem
   /-- `D` holds every byte the dispatch may write. -/
   dW : ∀ q, X.W lines m.dmem q → D q
 
@@ -173,7 +176,7 @@ def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
   let len := 64 * 2 ^ sh.slotLog; let out := reg m .rdi
   let oldLine : BitVec 64 → Prop := fun p ↦
     ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
+  SavedOff (fun p ↦ σ.own p ∨ oldLine p) m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (buf : BitVec 64),
     Frame rt σ σ' (fun p ↦ scratch m (S + frameBytes) p ∨ InRange out 24 p ∨ D p) oldLine m m' ∧
     WordAt m'.dmem out 8 len ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
     WordAt m'.dmem (out + 16#64) 8 len ∧
@@ -188,7 +191,7 @@ def SwPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
         σ.own p ∨ (m.dmem.get? p).isNone ∨ D p) ∧
       (∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
         ¬ InRange buf (24 * len) p) ∧
-      (2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q)
+      (2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m.dmem σ' lines' m'.dmem)
 
 /-- **`slot_weights`' contract**, given `eq_table`'s at its call, `malloc`'s and `free`'s. -/
 def SwSpec [Host] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp)

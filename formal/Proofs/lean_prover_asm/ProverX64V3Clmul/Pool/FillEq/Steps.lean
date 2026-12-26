@@ -20,11 +20,11 @@ region.
 namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
-open ProverX64V3Clmul.Pool.GPowers (noneS keepsAll reg_of_keepsAll noneS_reg run_none)
+open ProverX64V3Clmul.Pool.GPowers (noneS keepsAll reg_of_keepsAll noneS_reg)
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 theorem add_eval (st : MachineState) (r : Reg64) (c : Nat) :
     (Sym.bin .add .W64 (.reg r) (.lit c)).eval (Env.ofMachine st.data []) =
@@ -34,10 +34,10 @@ theorem add_eval (st : MachineState) (r : Reg64) (c : Nat) :
 /-- **`L18`'s `lea`**: `3 j` to R14. -/
 theorem rowStart_spec (hS : ScalarAt k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b20Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 2) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 2) ∧
       reg st'.data .r14 = reg st.data .rbx + reg st.data .rbx * 2#64 ∧
       (∀ r, r ≠ .r14 → reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) st :=
-  run_none hS.b20a g20a.run (fun _ h ↦ by rw [g20a_out.1] at h; cases h) g20a_out.2.2.2 hpc
+  run_noneAcc hS.b20a g20a.run (fun _ h ↦ by rw [g20a_out.1] at h; cases h) g20a_out.2.2.2 hpc
     fun st' hr hd hp ↦ .done _ ⟨by rw [g20a_out.1] at hp; exact hp,
       by
         rw [hr _ _ g20a_out.2.1]
@@ -47,11 +47,11 @@ theorem rowStart_spec (hS : ScalarAt k) {st : MachineState}
 /-- **After a row's loads**: the block count to R14 and `0` to R15, then `L19`. -/
 theorem rowMid_spec (hS : ScalarAt k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b20Offset + 11)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset) ∧
       reg st'.data .r14 = reg st.data .rdx ∧ reg st'.data .r15 = 0#64 ∧
       (∀ r, r ≠ .r14 → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem) st :=
-  run_none hS.b20b g20b.run (fun _ h ↦ by rw [g20b_out.1] at h; cases h) g20b_out.2.2.2.2 hpc
+  run_noneAcc hS.b20b g20b.run (fun _ h ↦ by rw [g20b_out.1] at h; cases h) g20b_out.2.2.2.2 hpc
     fun st' hr hd hp ↦ .done _ ⟨by
         rw [g20b_out.1] at hp
         simp only [PcOk] at hp
@@ -64,13 +64,13 @@ theorem rowMid_spec (hS : ScalarAt k) {st : MachineState}
 row's end (`b22`). -/
 theorem groupEnd_spec (hS : ScalarAt k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b21Offset + 87)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if reg st.data .r14 - 1#64 = 0#64 then Host.addrOf (k + b22Offset)
         else Host.addrOf (k + b21Offset)) ∧
       reg st'.data .r14 = reg st.data .r14 - 1#64 ∧ reg st'.data .r15 = reg st.data .r15 + 96#64 ∧
       (∀ r, r ≠ .r14 → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem) st := by
-  refine run_none hS.b21t g21.run (fun _ h ↦ by rw [g21_out.1] at h; cases h) g21_out.2.2.2.2 hpc
+  refine run_noneAcc hS.b21t g21.run (fun _ h ↦ by rw [g21_out.1] at h; cases h) g21_out.2.2.2.2 hpc
     fun st' hr hd hp ↦ ?_
   obtain ⟨hx, hr14, hr15, hkeep, -⟩ := g21_out
   rw [hx] at hp
@@ -92,14 +92,14 @@ theorem groupEnd_spec (hS : ScalarAt k) {st : MachineState}
 
 /-- **A row's end**: RBX plus `1`, R10 plus R11, then the next row (`L18`) or `b23`. -/
 theorem rowEnd_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b22Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if BitVec.ult (reg st.data .rbx + 1#64) (reg st.data .rax) then
         Host.addrOf (k + b20Offset) else Host.addrOf (k + b23Offset)) ∧
       reg st'.data .rbx = reg st.data .rbx + 1#64 ∧
       reg st'.data .r10 = reg st.data .r10 + reg st.data .r11 ∧
       (∀ r, r ≠ .rbx → r ≠ .r10 → reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem) st := by
-  refine run_none hS.b22 g22.run (fun _ h ↦ by rw [g22_out.1] at h; cases h) g22_out.2.2.2.2 hpc
+  refine run_noneAcc hS.b22 g22.run (fun _ h ↦ by rw [g22_out.1] at h; cases h) g22_out.2.2.2.2 hpc
     fun st' hr hd hp ↦ ?_
   obtain ⟨hx, hrbx, hr10, hkeep, -⟩ := g22_out
   rw [hx] at hp
@@ -119,9 +119,9 @@ theorem rowEnd_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.ad
 /-- **`b23`'s jump** to `L21`. -/
 theorem rowsDone_spec (hS : ScalarAt k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b23Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) st :=
-  run_none hS.b23 g23.run (fun _ h ↦ by rw [g23_out.1] at h; cases h) (by rw [g23_out.2]; rfl) hpc
+  run_noneAcc hS.b23 g23.run (fun _ h ↦ by rw [g23_out.1] at h; cases h) (by rw [g23_out.2]; rfl) hpc
     fun st' hr hd hp ↦ .done _ ⟨by rw [g23_out.1] at hp; exact hp.trans hS.l21,
       fun r ↦ hr r (.reg r) (by rw [g23_out.2]; exact noneS_reg r), hd⟩
 

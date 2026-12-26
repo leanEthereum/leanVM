@@ -31,10 +31,9 @@ and not wrapping around, and the trampoline's 32-byte constant `.LCPI759_0`; the
 (`FillJ`) are those words, the tables and the constant. The invariant reads no byte that a claim
 writes (`fill_invFrame`).
 
-`fill_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one hypothesis
-left: the machine proof of the trampoline), `drain` leaves every entry of the output as
-`fillEntry` of the memory it was entered with, and every other byte as it was, outside the scratch
-stack and the counter (`FillPost`, `FillPost.entry`).
+`FillPost`: every entry of the output is `fillEntry` of the memory the dispatch was entered with, and every
+other byte as it was, outside the scratch stack and the counter (`FillPost.entry`). The dispatch itself is
+proved with its site (`ProverX64V3Clmul.Mle.FillTab`), from `DrainSpec`.
 -/
 
 namespace ProverAsm.Runtime
@@ -391,49 +390,6 @@ theorem fLo_tasks {y : FillLayout} (hok : FillOk y) : fLo y y.tasks = y.n := by
   have h2 := Nat.mod_lt (y.n + y.width - 1) hw
   generalize y.width * ((y.n + y.width - 1) / y.width) = x at *
   omega
-
-/-- **`fill_eq_table`'s dispatch**: under the pool's contract for race-free jobs and the
-trampoline's contract, `drain`, entered with the job published, the counter at `0`, the job's
-invariant (`FillInv`), the runtime's state and the workers' scratches in place, the job's bytes and
-its stack off them (`OffRt`), and its stack apart from the job's bytes, leaves the output's entries
-`fillEntry` (`FillPost`). -/
-theorem fill_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {T w0 : Nat} {vt : BitVec 64} (mul : BitVec 192 → BitVec 192 → BitVec 192) {y : FillLayout}
-    (hok : FillOk y)
-    (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec rt S T tbs off (fillJob y vt) cell (FillInv y) (FillJ y) (fun _ _ ↦ True) (fillEff mul y) Eq
-      (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S T (fillJob y vt) cell 0 w0 m ∧ FillInv y m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
-        (∀ p, FillJ y p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ FillJ y p)
-      (FillPost mul y S σ T lines) := by
-  have he := fill_commute mul hok hcell
-  intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
-    (fun _ _ _ ↦ rfl) (fill_confined mul hok hcell)
-    (fill_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (fill_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
-  refine fun _ hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  refine ⟨hpc, hsp, ?_⟩
-  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
-  refine ⟨fun p hp ↦ ?_, hsv⟩
-  rw [hso p fun h ↦ hp (show DrainFrame S σ T lines m p from
-      h.imp_right (·.imp_right (·.resolve_left id))), fillEff, ht.runClaims_loop, Nat.sub_zero,
-    get?_fillTasks mul hok]
-  have hiff : FInTasks y 0 (0 + (fillJob y vt).tasks) p ↔ y.Out p := by
-    simp only [FInTasks, FillLayout.Out, InRange, Nat.zero_add, fillJob]
-    rw [fLo_tasks hok]
-    simp [fLo]
-  by_cases h : y.Out p
-  · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
-  · rw [ite_eq_right (fun h' ↦ h (hiff.mp h')), ite_eq_right h]
 
 /-- **Entry `j` of the output is `fillEntry`** of the tables `drain` was entered with, when its
 bytes are outside `DrainFrame`. -/

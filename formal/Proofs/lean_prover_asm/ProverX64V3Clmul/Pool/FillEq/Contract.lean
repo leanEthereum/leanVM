@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.FillEq.Exec
+public import ProverX64V3Clmul.Pool.FillEq.Acc
 public import ProverAsm.Runtime.Sites.FillEqTableModel
 public import ProverAsm.FieldE.Batch
 
@@ -28,11 +29,13 @@ statement about the machine from a placed address, proved by the symbolic execut
   YMM0, `RowRegs h` and the direction flag unchanged;
 - `VzSpec k`: `b24`'s `vzeroupper`, the general registers, memory and the direction flag
   unchanged.
+
+Each run reads only `Rd` and writes only `Wr`, which hold the bytes it accesses.
 -/
 
 namespace ProverX64V3Clmul.Pool.FillEq
 
-open NativeRustcX64 ProverX64V3Clmul.Pool.Closure0Closure02
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool.Closure0Closure02
 open ProverAsm.Runtime (WordAt addrOf fillConst fillConstWord word192 byte192 fieldMul writeBytes)
 open ProverAsm.FieldE (pack2)
 
@@ -51,24 +54,26 @@ def RowRegs (h : BitVec 192) (z : RegZmms) : Prop :=
     z.get (.ymm .mm6) = pack2 (fun _ ↦ c.c1) ^^^ pack2 (fun _ ↦ c.c2)
 
 /-- **`b1`'s load of the constant.** -/
-def ConstSpec [Host] (k : Nat) : Prop :=
+def ConstSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b1Offset + 2) →
-    WordAt st.data.dmem (addrOf fillConst) 32 fillConstWord → (addrOf fillConst).toNat % 32 = 0 →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 3) ∧
+    WordAt st.data.dmem (addrOf fillConst) 32 fillConstWord →
+    (∀ i < 32, Rd (addrOf fillConst + BitVec.ofNat 64 i)) → (addrOf fillConst).toNat % 32 = 0 →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 3) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df ∧ st'.data.zmms.get (.ymm .mm0) = gSpill) st
 
 /-- **A row's registers** from the 24 bytes of `high[row]`. -/
-def RowSpec [Host] (k : Nat) : Prop :=
+def RowSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ (st : MachineState) (h : BitVec 192), st.pc = Host.addrOf (k + b20Offset + 2) →
     WordAt st.data.dmem (reg st.data .rdi + reg st.data .r14 * 8#64) 24 h.toNat →
     (reg st.data .rdi + reg st.data .r14 * 8#64).toNat + 24 ≤ 2 ^ 64 →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 11) ∧
+    (∀ i < 24, Rd (reg st.data .rdi + reg st.data .r14 * 8#64 + BitVec.ofNat 64 i)) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b20Offset + 11) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df ∧ st'.data.zmms.get (.ymm .mm0) = st.data.zmms.get (.ymm .mm0) ∧ RowRegs h st'.data.zmms) st
 
 /-- **A block's four products.** -/
-def GroupSpec [Host] (k : Nat) : Prop :=
+def GroupSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ (st : MachineState) (h : BitVec 192) (l : Nat → BitVec 192),
     st.pc = Host.addrOf (k + b21Offset) → st.data.zmms.get (.ymm .mm0) = gSpill →
     RowRegs h st.data.zmms →
@@ -79,25 +84,28 @@ def GroupSpec [Host] (k : Nat) : Prop :=
     (reg st.data .r10 + reg st.data .r15 - 64#64).toNat + 96 ≤ 2 ^ 64 →
     Apart (reg st.data .r8 + reg st.data .r15 - 64#64) 96
       (reg st.data .r10 + reg st.data .r15 - 64#64) 96 →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset + 87) ∧
+    (∀ i < 96, Rd (reg st.data .r8 + reg st.data .r15 - 64#64 + BitVec.ofNat 64 i)) →
+    (∀ i < 96, Rd (reg st.data .r10 + reg st.data .r15 - 64#64 + BitVec.ofNat 64 i) ∧
+      Wr (reg st.data .r10 + reg st.data .r15 - 64#64 + BitVec.ofNat 64 i)) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b21Offset + 87) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.data.zmms.get (.ymm .mm0) = gSpill ∧ RowRegs h st'.data.zmms ∧
       st'.data.dmem = writeBytes st.data.dmem (reg st.data .r10 + reg st.data .r15 - 64#64)
         (fun b ↦ byte192 (fieldMul h (l (b / 24))) (b % 24)) 96) st
 
 /-- **The epilogue's `vzeroupper`.** -/
-def VzSpec [Host] (k : Nat) : Prop :=
+def VzSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b24Offset + 4) →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset + 5) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset + 5) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df) st
 
 /-- The trampoline's vector code, as the four hypotheses say. -/
-structure VecSpecs [Host] (k : Nat) : Prop where
-  const : ConstSpec k
-  row : RowSpec k
-  group : GroupSpec k
-  vz : VzSpec k
+structure VecSpecs [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop where
+  const : ConstSpec k Rd Wr
+  row : RowSpec k Rd Wr
+  group : GroupSpec k Rd Wr
+  vz : VzSpec k Rd Wr
 
 end
 

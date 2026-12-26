@@ -19,7 +19,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
 open ProverAsm.Commit.X64 (wfro_of)
-open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
+open ProverAsm.Runtime.LibcWitness (GotSlots.frame)
 
 set_option Elab.async false
 
@@ -117,18 +117,28 @@ theorem callee_scratch (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 �
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
 
+omit [Host] in
+/-- A byte `i` past `a` lies in the range from `a`. -/
+theorem inRange_at {a : BitVec 64} {n i : Nat} (h : i < n) : InRange a n (a + BitVec.ofNat 64 i) := by
+  unfold InRange
+  rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+  exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+
 /-- **A callee's runtime precondition**, entered 64 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h64 := rsp_sub (x := rspOf m0) (n := 64) (by omega)
   refine ⟨⟨by rw [hd, h64]; omega, by rw [hd, h64]; omega, fun i hi => ?_⟩, hinv,
-    LiveApart.kept hpre.1.2.2.1 hk, fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha),
+    hpre.1.2.2.1.kept_rt hk, fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha),
     GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi,
       (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩,
     fun l hl i hi hs => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hS' hd hs)⟩
-  · have := hk _ (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
+  · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i)) :=
+      inRange_at (by omega)
+    have := hk.getRt (hpre.1.2.2.2.1 _ hsr) (hpre.1.1.2.2 (S - 64 - S' + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 64 - S' + i) =
         rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
@@ -156,7 +166,8 @@ theorem callee_regions (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 �
 /-- **A callee's precondition**: the run's three starts in RDI, RSI, RDX, its length in RCX, the runtime and the
 function's own bytes as at the entry. -/
 theorem callee_pre (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64) (hk0 : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 64)
+    (hk0 : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) (hdf : d.df = false)
     (hq : 1 ≤ (reg d .rcx).toNat)
     (hruns : ∀ p ∈ [reg d .rdi, reg d .rsi, reg d .rdx], RunAt v ps.length (reg d .rcx).toNat p) :
@@ -169,13 +180,13 @@ theorem callee_pre (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 ≤ S
 theorem call_eff (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) (hS' : S' + 64 ≤ S)
     {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64}
     {st : MachineState} {d1 d2 : MachineData} {p : Nat} {clim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st) (hrs : A.rs = rs0)
+    (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own)) (hrs : A.rs = rs0)
     (hk1 : Kept st.data.dmem d1.dmem) (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 64)
     (hpost : RtPost rt S' σ σ (fun _ => False) d1 d2) :
     CallEff (A.envAt k g st.data) (Out σ S m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 := by
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ.own) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  refine CallEff.of_rtpost hpost (hA.kept.trans hk1) (fun a h => .inl (.inl h))
+  refine CallEff.of_rt hpost (hA.kept.trans hk1) (fun a h => .inl h) (fun a h => .inl (.inl h))
     (fun a h => .inl (callee_scratch hpre hS' hd h).1) (fun a h => h.elim)
     (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_)
   have hr' : (A.regions g)[r]? = some (b, n) := hr

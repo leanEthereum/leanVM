@@ -72,7 +72,7 @@ its new regions from `p` on fresh: `At2.nextFO`, the region's bytes outer memory
 entry. -/
 theorem edge_stepD (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[r]? = some (b, n))
     (hAd : A.dirty = [(0, 0, 2008), (3, 0, 288), (r, 0, n)])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
@@ -87,7 +87,7 @@ theorem edge_stepD (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → 
     (hbd : ∀ q ∈ bnds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hout : ∀ i < n, Out c (b + BitVec.ofNat 64 i) ∨ Unm c.m0 (b + BitVec.ofNat 64 i))
     (hP : PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
   refine At2.nextFO (H' := NoH) hA hm hpc hok hfr hal (fun q hq ↦ ?_) (fun a ha ↦ ?_) hP
   · rw [hBbd] at hq

@@ -114,9 +114,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
 runtime's memory and where the entry had none. -/
 theorem ex_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      Saved m0 st'.data ∧ st'.data.df = false ∧ Kept m0.dmem st'.data.dmem ∧
+      SavedRel (rtRel σ0.own) m0 st'.data ∧ st'.data.df = false ∧ KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem ∧
       (∃ σ1, RtH rt σ0 m0 σ1 st'.data ∧ σ1.live = σ0.live) ∧
       SameOutside (recDrainEff P.base P.p P.eq c m0.dmem) st'.data.dmem
         (fun a => scratch m0 S a ∨ σ0.own a ∨ Unm m0 a)) st := by

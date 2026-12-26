@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Contract
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Call
 public import ProverX64V3Clmul.Mle.FillTab.Disp
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `slot_weights`' effect on the runtime, from its entry
@@ -26,7 +26,8 @@ scratches `lines'`, none of the blocks' bytes. `Run` is `RunAt` at some `σc` an
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 open LeanVM.Protocol.Verifier
@@ -51,12 +52,16 @@ abbrev Fr (m0 : MachineData) : BitVec 64 → Prop :=
 def oldLine (X : Disp) (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
   ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
 
+/-- What the function's calls may release of the entry's memory: the runtime's, and the workers' old lines. -/
+abbrev SwRel (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat) (p : BitVec 64) : Prop :=
+  σ.own p ∨ oldLine X lines p
+
 /-- **The run so far**, the runtime at `σc`, the scratches at `lines'`: a `Frame` from the entry
 that writes `W` and gives the old lines (`oldLine`, all of them `D`'s); the blocks `bl` live, each
 block's bytes the runtime's, unmapped or the old lines' at the entry, none of them a byte of the
 entry's live blocks of positive size but the old lines, which stay live; the dispatch's shared
 memory with the lines `lines'`, from the runtime's memory, unmapped memory or `D` at the entry and
-none of the blocks' bytes; the workers' array the entry's. -/
+none of the blocks' bytes; the workers' array as `CallSince` says. -/
 structure RunAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
     (lines : Nat → BitVec 64 × Nat) (D : BitVec 64 → Prop) (m0 : MachineData)
     (bl : List (BitVec 64 × Nat)) (σc : RtState) (lines' : Nat → BitVec 64 × Nat)
@@ -71,7 +76,7 @@ structure RunAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Dis
   born : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
     σ.own p ∨ (m0.dmem.get? p).isNone ∨ D p
   blOff : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬ X.Shared lines' d.dmem p
-  arr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → d.dmem.get? q = m0.dmem.get? q
+  since : 2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σc lines' d.dmem
 
 /-- `RunAt` at some runtime state and scratches. -/
 def Run [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp)
@@ -85,6 +90,17 @@ public section
 
 variable [Kraken.Labels] {rt : Runtime} {σ σc : RtState} {W0 W' G : BitVec 64 → Prop}
   {m0 d d' : MachineData}
+
+omit [Kraken.Labels] in
+/-- A byte unmapped now was unmapped at the entry, or `R`'s. -/
+theorem rel_of_none {R : BitVec 64 → Prop} {e e' : DataMem} (hk : KeptOff R e e') {p : BitVec 64} (h : (e'.get? p).isNone) :
+    R p ∨ (e.get? p).isNone := by
+  by_cases hr : R p
+  · exact .inl hr
+  · refine .inr ?_
+    cases h0 : e.get? p with
+    | none => rfl
+    | some _ => exact absurd h (not_isNone_of_isSome (hk p hr (by rw [h0]; rfl)))
 
 /-- Writes to bytes that were the runtime's, unmapped or given at the entry need not be named. -/
 theorem Frame.drop_born (hf : Frame rt σ σc (fun p ↦ W0 p ∨ W' p) G m0 d)
@@ -106,7 +122,14 @@ theorem Frame.drop_born (hf : Frame rt σ σc (fun p ↦ W0 p ∨ W' p) G m0 d)
 theorem Frame.drop_gift {G' : BitVec 64 → Prop} (hf : Frame rt σ σc W0 (fun p ↦ G p ∨ G' p) m0 d)
     (h : ∀ p, G' p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ G p) : Frame rt σ σc W0 G m0 d := by
   obtain ⟨hk, hinv, hla, hs, ho, hgs⟩ := hf
-  refine ⟨hk, hinv, hla, fun p hp ↦ hs p fun h' ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  refine ⟨fun p hp hm ↦ hk p (fun h' ↦ ?_) hm, hinv, hla, fun p hp ↦ hs p fun h' ↦ hp ?_, fun p hp ↦ ?_, hgs⟩
+  · rcases h' with h' | h' | h'
+    · exact hp (.inl h')
+    · exact hp (.inr h')
+    · rcases h p h' with h'' | h'' | h''
+      · exact hp (.inl h'')
+      · exact not_isNone_of_isSome hm h''
+      · exact hp (.inr h'')
   · rcases h' with h' | h' | (h' | h') | h'
     · exact .inl h'
     · exact .inr (.inl h')
@@ -235,10 +258,38 @@ theorem Run.byD (h : Run rt S σ X lines D m0 bl d) :
   let ⟨σc, _, h⟩ := h
   ⟨σc, h.byD⟩
 
-/-- A fixed shared byte now was a shared byte at the entry: the workers' array is the entry's. -/
+/-- `CallSince` at the end of a run with a `Frame` from the entry, to another runtime state at the same memory. -/
+theorem since_frame {σ2 : RtState} {W2 : BitVec 64 → Prop} {m2 : MachineData} {e : DataMem}
+    (L : CallSince X.T X.p X.wp [] σ lines m0.dmem σc lines' e) (hf : Frame rt σ σ2 W2 (oldLine X lines) m0 m2) :
+    CallSince X.T X.p X.wp [] σ lines m0.dmem σ2 lines' e :=
+  L.at_end (fun q hq ↦ .inl ((hf.2.2.2.2.1 q hq).elim .inl fun h ↦ h.elim (fun h ↦ .inr (.inl h)) fun h ↦ .inr (.inr h))) L.lines hf.2.2.2.2.2.2
+
+/-- **A call since the entry** that may take and unmap `G`, each byte of it loose at the entry, and keeps the workers'
+array and its pointer. -/
+theorem since_give {rs : List (BitVec 64 × Nat)} {σ1 σ2 : RtState} {l1 : Nat → BitVec 64 × Nat} {Wk G1 : BitVec 64 → Prop}
+    {m1 m2 : MachineData} {e : DataMem} (L : CallSince X.T X.p X.wp rs σ lines e σ1 l1 m1.dmem)
+    (hf : Frame rt σ1 σ2 Wk G1 m1 m2) (hG : ∀ q, G1 q → Loose σ X.T lines rs e q) (hnw : NoWrap X.wp (workerBytes * X.T))
+    (ha : ∀ q, InRange (X.p + BitVec.ofNat 64 poolWorkers) 8 q ∨ InRange X.wp (workerBytes * X.T) q →
+      m2.dmem.get? q = m1.dmem.get? q) : CallSince X.T X.p X.wp rs σ lines e σ2 l1 m2.dmem := by
+  -- The array's clauses hold for whatever the runtime owns.
+  have A : CallSince X.T X.p X.wp rs { σ1 with own := fun _ ↦ True } l1 m1.dmem { σ1 with own := fun _ ↦ True } l1 m2.dmem :=
+    .of_agree (fun _ hn _ ↦ absurd (.inl (.inl trivial)) hn) (fun _ _ ↦ .inl (.inl trivial))
+      (fun _ _ _ _ ↦ .inl (.inl trivial)) ⟨rfl, rfl⟩ hnw ha
+  refine ⟨fun q hn hm ↦ hf.1 q (fun h ↦ hn (h.elim (L.own q) (hG q))) (L.kept q hn hm),
+    fun q hq ↦ (hf.2.2.2.2.1 q hq).elim (L.own q) fun h ↦ h.elim (fun h ↦ L.loose (.inl (.inr (.inl h)))) (hG q),
+    L.lines, ⟨hf.2.2.2.2.2.2.1.trans L.threads.1, hf.2.2.2.2.2.2.2.trans L.threads.2⟩,
+    A.workers.trans L.workers, fun i hi hs ↦ ?_⟩
+  rcases A.started i hi hs with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · rcases L.started i hi h1 with ⟨h3, h4⟩ | ⟨h3, h4⟩
+    · exact .inl ⟨h3, h2.trans h4⟩
+    · exact .inr ⟨h3, h2.trans h4⟩
+  · exact .inr ⟨h1, h2.trans (congrFun L.threads.2 i)⟩
+
+/-- A fixed shared byte now was a shared byte at the entry. -/
 theorem RunAt.fixed (h : RunAt rt S σ X lines D m0 bl σc lines' d) {q : BitVec 64}
     (hq : X.Fixed d.dmem q) : X.Shared lines m0.dmem q :=
-  Mle.FillTab.Disp.shared_iff.mpr (.inl ((Mle.FillTab.Disp.fixed_congr h.arr q).mp hq))
+  Mle.FillTab.Disp.shared_iff.mpr (.inl (Mle.FillTab.Disp.fixed_since
+    (fun hT ↦ .of_since (h.since hT) ((h.since hT).threads.2.symm.trans h.disp.thr)) hq))
 
 /-- **A shared byte is not on the entry's stack.** -/
 theorem RunAt.notStack (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
@@ -269,7 +320,7 @@ theorem RunAt.write (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     RunAt rt S σ X lines D m0 bl σc lines' d' := by
   have hst := hpre.rt.1
   have hf := h.frame
-  have hrt : RtAt rt σc d.dmem := ⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩
+  have hrt : RtAt rt σc d.dmem := hf.rtAt
   have hout : ∀ p, InRange (reg m0 .rdi) 24 p → ¬ σc.own p := fun p hp ho ↦ by
     obtain ⟨i, hi, rfl⟩ := Mle.EqTabSer.eq_add_of_inRange hp
     rcases hf.2.2.2.2.1 _ ho with h' | h' | h'
@@ -297,11 +348,10 @@ theorem RunAt.write (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
     fun hT q hq ↦ hs q (hnW q (Mle.FillTab.Disp.shared_of_array hT hq))
   refine ⟨Frame.drop_born ((hf.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
       fun p hp ↦ ?_, h.blocks, h.lineD, h.keep, h.fresh,
-    Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnW q hq))
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnW q hq),
     h.born, fun b hb p hp ↦ by
       rw [Mle.FillTab.Disp.shared_congr harr]; exact h.blOff b hb p hp,
-    fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
+    fun hT ↦ (h.since hT).trans (h.disp.since_write hT hk fun q hq ↦ hs q (hnW q hq))⟩
   rcases hW p hp with h' | h' | ⟨b, hbm, hin⟩
   · exact .inl (.inl (frame_scratch hst h'))
   · exact .inl (.inr (.inl h'))
@@ -318,7 +368,7 @@ theorem Run.step (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 
 /-- **A call into the runtime** from `d1`, RSP `128` below the entry's: its effect a `Frame` that
 writes the callees' stack and gives `G` (bytes the runtime's, unmapped or old lines' at the entry,
-none shared); each live block still live or given back whole; the new blocks `bl'` live, born the
+none shared); each live block still live or given back whole, no new one with a shared byte (`hnew`); the new blocks `bl'` live, born the
 same way, none of the entry's live blocks and none shared. -/
 theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (h : RunAt rt S σ X lines D m0 bl σc lines' d1)
@@ -327,6 +377,7 @@ theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hG : ∀ p, G p → (σ.own p ∨ (m0.dmem.get? p).isNone ∨ oldLine X lines p) ∧
       ¬ X.Shared lines' d1.dmem p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (0 < b.2 ∧ ∀ p, InRange b.1 b.2 p → G p))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬X.Shared lines' d1.dmem p)
     ⦃bl' : List (BitVec 64 × Nat)⦄
     (hbl : ∀ b ∈ bl', b ∈ σ2.live ∧
       (∀ p, InRange b.1 b.2 p → σ.own p ∨ (m0.dmem.get? p).isNone ∨ oldLine X lines p) ∧
@@ -351,22 +402,20 @@ theorem RunAt.call (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q →
       d2.dmem.get? q = d1.dmem.get? q :=
     fun hT q hq ↦ hsame q fun hc ↦ hnS q hc (Mle.FillTab.Disp.shared_of_array hT hq)
-  refine ⟨Frame.drop_gift ((h.frame.trans hf).mono (fun p hp ↦ hp.elim id fun h' ↦
-      .inl (scratch_below hpre.rt.1.1 hr h').1) fun _ h ↦ h) fun p hp ↦ (hG p hp).1,
+  have hF : Frame rt σ σ2 (W S D m0) (oldLine X lines) m0 d2 :=
+    Frame.drop_gift ((h.frame.trans hf).mono (fun p hp ↦ hp.elim id fun h' ↦
+      .inl (scratch_below hpre.rt.1.1 hr h').1) fun _ h ↦ h) fun p hp ↦ (hG p hp).1
+  refine ⟨hF,
     fun b hb ↦ ⟨(hbl b hb).1, (hbl b hb).2.1⟩, h.lineD, fun b hb hpos hnl ↦ ?_,
     fun b hb ↦ (hbl b hb).2.2.1,
-    Mle.FillTab.DispAt.of_agree h.disp hf.1 (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq)
-      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hG q hq).2) (fun i hi hpos ↦ ?_) hnew,
     h.born, fun b hb p hp ↦ by
       rw [Mle.FillTab.Disp.shared_congr harr]; exact (hbl b hb).2.2.2 p hp,
-    fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
+    fun hT ↦ since_give (h.since hT) hf (fun q hq ↦ .inl (hG q hq).1) (PoolAt.array (h.disp.pool hT).pool).2
+      fun q hq ↦ hsame q fun hc ↦ hnS q hc (Mle.FillTab.Disp.shared_of_workers hT hq)⟩
   · rcases hlive b (h.keep b hb hpos hnl) with h' | ⟨-, hg⟩
     · exact h'
     · exact absurd (hG _ (hg _ (inRange_first hpos))).1 (live_first hpre hb hpos hnl)
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact hnS q (.inr (.inr (.inl h'))) hq
   · rcases hlive _ ((h.disp.tls i hi).2.1 hpos) with h' | ⟨hpos', hg⟩
     · exact h'
     · have h0 := inRange_first hpos'

@@ -280,7 +280,8 @@ theorem phaseG3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 /-- **From phase G to the return**: phase G, the drops and phase H, from `gF` to the return or a stop entry. -/
 theorem phaseG (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
     (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) {Sg : Nat} (hdrop : DropFormsSpec rt Sg)
+    (hSg : Sg + 2064 ≤ S)
     (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
     (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm)
@@ -301,7 +302,7 @@ theorem phaseG (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStack
   obtain h | ⟨g, hA⟩ := h
   · exact .done _ (.inr h)
   obtain ⟨t₁, t₂, t₃, t₄, hok, hA⟩ := gPr_dPair hpre hS hA
-  refine Eventually.bind (drops hp hdrop hfree hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (drops hp hdrop hSg hfree hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
   exact phaseH hp hmal hset hSr hpre hA
 
 end

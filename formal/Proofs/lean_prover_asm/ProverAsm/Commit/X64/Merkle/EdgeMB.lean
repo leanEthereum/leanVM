@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0
 /-- **From `cM`**: `cB`. -/
 theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hmal : MallocSpec rt Srt) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cM (fact rt σ0 m0 nl rw dw lw 3) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cM (fact rt σ0 m0 nl rw dw lw 3) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 3 g st.data) st := by
   obtain ⟨σr, hbase, hmf⟩ := hA.p
   have h0 : (cM.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
@@ -39,7 +39,7 @@ theorem stepM (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   refine At2.walk hp hA wMB ⟨rfl, trivial⟩ ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 608 := rsp_call h0 hm (by decide +kernel) hb
-  have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff σ0.own m0.dmem st1.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   have hreg := regs_rs0 hpre hS hA.fixed hgot (c := cM) rfl σr
   have hrtf1 : RtF rt σ0 m0 σr st1.data.dmem :=
     rtf_walk hbase.cm.rtf hA.wf hm (lim := [(0, 0, 608)]) (by decide +kernel)

@@ -46,6 +46,12 @@ def Heap (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (
     (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧
     NotOwned σ [(reg m0 .rdi, 24)]
 
+/-- **The clones' heights**: a clone `j`'s tree, at whatever height a `NodeAt` puts it, has the height word of the
+source form `j` at the entry. A nonempty form's clone is `clone_subtree`'s copy, at the source's height. -/
+def TreeHts (m0 : MachineData) (ts' : List (Option Node)) : Prop :=
+  ∀ j (hj : j < ts'.length) n, ts'[j] = some n → ∀ d hh par, NodeAt d hh par n →
+    UsizeAt m0.dmem (off (reg m0 .rsi) (24 * j + 8)) hh
+
 /-- At `res`, after `do_reserve_and_handle`: the count `n` (ghost 34), the heap with no clone. -/
 def ResP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
@@ -58,7 +64,7 @@ def LoopP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) 
   fun g d => d.df = false ∧ i < fs.length ∧ g 31 = BitVec.ofNat 64 (24 * i) ∧
     g 33 = BitVec.ofNat 64 (l + i) ∧ g 34 = BitVec.ofNat 64 (fs.length - i) ∧
     ∃ b' ts', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' ts' d ∧
-      FormSliceAt d.dmem (off b'.ptr (24 * l)) (fs.take i) ts'
+      FormSliceAt d.dmem (off b'.ptr (24 * l)) (fs.take i) ts' ∧ TreeHts m0 ts'
 
 /-- At `cl`, after form `i`'s `clone_subtree`: `head`'s, with the clone's tree `t'` among the heap's and its words
 at the frame's offset 24. -/
@@ -68,15 +74,68 @@ def ClP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m
     g 33 = BitVec.ofNat 64 (l + i) ∧ g 34 = BitVec.ofNat 64 (fs.length - i) ∧
     ∃ b' ts' t', g 32 = off b'.ptr (24 * l) ∧ Heap rt σ0 b l fs m0 b' (ts' ++ [t']) d ∧
       FormSliceAt d.dmem (off b'.ptr (24 * l)) (fs.take i) ts' ∧
-      FormSliceAt d.dmem (fr m0 24) ((fs.drop i).take 1) [t']
+      FormSliceAt d.dmem (fr m0 24) ((fs.drop i).take 1) [t'] ∧ TreeHts m0 (ts' ++ [t'])
 
 /-- At `done`: the final length `l + n` (ghost 33), the heap and all `n` clones. -/
 def DoneP (rt : Runtime) (σ0 : RtState) (b : Buf) (l : Nat) (fs : List FormRs) (m0 : MachineData) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun g d => d.df = false ∧ g 33 = BitVec.ofNat 64 (l + fs.length) ∧
-    ∃ b' ts', Heap rt σ0 b l fs m0 b' ts' d ∧ FormSliceAt d.dmem (off b'.ptr (24 * l)) fs ts'
+    ∃ b' ts', Heap rt σ0 b l fs m0 b' ts' d ∧ FormSliceAt d.dmem (off b'.ptr (24 * l)) fs ts' ∧ TreeHts m0 ts'
 
 end
+
+/-! ## Heights -/
+
+/-- **A node's height is its tree's**: two `NodeAt`s of one node agree on the height (a leaf at `0`, an internal
+node one above its first child). -/
+theorem NodeAt.height_eq : ∀ (n : Node) {d d' : DataMem} {h h' : Nat} {p p' : Option (BitVec 64 × Nat)},
+    NodeAt d h p n → NodeAt d' h' p' n → h = h'
+  | .mk a keys edges, d, d', h, h', p, p', h1, h2 => by
+    unfold NodeAt at h1 h2
+    obtain ⟨-, -, -, -, hz1, hp1⟩ := h1
+    obtain ⟨-, -, -, -, hz2, hp2⟩ := h2
+    rcases Nat.eq_zero_or_pos h with e1 | e1 <;> rcases Nat.eq_zero_or_pos h' with e2 | e2
+    · omega
+    · have := (hp2 e2).1
+      rw [hz1 e1] at this
+      simp at this
+    · have := (hp1 e1).1
+      rw [hz2 e2] at this
+      simp at this
+    · have hl : 0 < edges.length := by have := (hp1 e1).1; omega
+      have := NodeAt.height_eq edges[0] ((hp1 e1).2 0 hl).2 ((hp2 e2).2 0 hl).2
+      omega
+termination_by n => n
+decreasing_by
+  have := List.sizeOf_lt_of_mem (List.getElem_mem hl)
+  simp only [Node.mk.sizeOf_spec]
+  omega
+
+theorem TreeHts.nil {m0 : MachineData} : TreeHts m0 [] := fun _ hj => absurd hj (by simp)
+
+/-- An empty form's clone keeps `TreeHts`. -/
+theorem TreeHts.snoc_none {m0 : MachineData} {ts' : List (Option Node)} (h : TreeHts m0 ts') :
+    TreeHts m0 (ts' ++ [none]) := fun j hj n hn => by
+  rcases Nat.lt_or_ge j ts'.length with hl | hl
+  · rw [List.getElem_append_left hl] at hn
+    exact h j hl n hn
+  · have : j = ts'.length := by simp at hj; omega
+    subst this
+    simp at hn
+
+/-- A clone `n` whose height is the source's word keeps `TreeHts`. -/
+theorem TreeHts.snoc_some {m0 : MachineData} {ts' : List (Option Node)} (h : TreeHts m0 ts') {n : Node}
+    (hn : ∀ d hh par, NodeAt d hh par n → UsizeAt m0.dmem (off (reg m0 .rsi) (24 * ts'.length + 8)) hh) :
+    TreeHts m0 (ts' ++ [some n]) := fun j hj n' hn' => by
+  rcases Nat.lt_or_ge j ts'.length with hl | hl
+  · rw [List.getElem_append_left hl] at hn'
+    exact h j hl n' hn'
+  · have : j = ts'.length := by simp at hj; omega
+    subst this
+    simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero,
+      Option.some.injEq] at hn'
+    subst hn'
+    exact hn
 
 /-! ## Bytes of a block -/
 

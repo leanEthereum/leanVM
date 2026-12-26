@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutTables.ContractForm
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
@@ -116,11 +117,12 @@ def AddScaledPre (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg :
 /-- `add_scaled`'s postcondition: the runtime goes to some `σ'`, memory changes only in `self`, its tree's blocks,
 the runtime's memory, the stack and what was unmapped (`RtPost`); `self` holds `f.addScaled g 1`, its tree `n`'s
 blocks replacing `tf`'s among the live blocks, those handed out of the runtime's memory, unmapped memory or `tf`'s
-blocks, pairwise apart; its height kept at `0` (`HeightKept`); `self` not the runtime's; `other` kept (its bytes and its tree's are not written); the direction flag clear. -/
+blocks, pairwise apart; its height kept at `0` (`HeightKept`); `self` not the runtime's; `other` kept (its bytes and its tree's are not written); the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def AddScaledPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf
-  ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions gone p) m m' ∧
+  ∃ σ' n, NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRegions gone p) (InRegions gone) m m' ∧
     FormAt m'.dmem (reg m .rdi) (f.addScaled g 1) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧

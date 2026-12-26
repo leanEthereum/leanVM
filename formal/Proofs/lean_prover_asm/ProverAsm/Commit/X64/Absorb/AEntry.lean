@@ -125,7 +125,7 @@ theorem aentry_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m
 
 /-- The regions of a cut before the claim (`rs3`): the frame, the builder, `memcpy`'s slot. -/
 theorem rs3_regions {X : BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : AtF k m0 fsz σ0 S X c P g s) (hrs : c.rs = rs3)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtF k m0 fsz σ0 S X c P g s (rtRel σ0.own)) (hrs : c.rs = rs3)
     (hl : c.S.labels.lookup (gotLabel "memcpy") = some 2) {d : MachineData} :
     (c.envAt k g d).regions =
       [(rspOf m0 - BitVec.ofNat 64 fsz, fsz + 8), (reg m0 .rdi, 328), (gotAddr "memcpy", 8)] := by
@@ -146,7 +146,7 @@ theorem ag1_low {a b j : Nat} (hj : j < 18) : ag1 m0 a b j = ag0 m0 j := by
 /-- **The builder's buffers across a leaf** that writes only the frame below its return address. -/
 theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState} {Sy : SState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s) (hrs : c.rs[0]? = some (17, fsz + 8))
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c P g s (rtRel σ0.own)) (hrs : c.rs[0]? = some (17, fsz + 8))
     (hm : Match (c.envAt k g s.data) Sy s'.data) (hw : writesWithin Sy limF = true)
     (hx : ∀ a, Xa m0 st np up ups fp a → s.data.dmem.get? a = m0.dmem.get? a) :
     ∀ a, Xa m0 st np up ups fp a → s'.data.dmem.get? a = m0.dmem.get? a := fun a ha =>
@@ -157,7 +157,7 @@ theorem xa_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
 theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s)
+      ∃ g, AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := apre_rt h
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
@@ -169,8 +169,8 @@ theorem aentry_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up
   have ha64 : 8 * xs.length < 2 ^ 64 := by omega
   -- the entry, its ghosts 40 and 41 the quotient and the remainder
   have hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) entry (fun _ d => d.df = false)
-      (ag1 m0 (8 * xs.length) st.leaves.rowBytes) ⟨m0, Host.addrOf k⟩ :=
-    At2.update (At2.update (aentry_at (k := k) h hS) (by decide) (by decide) entry_free40
+      (ag1 m0 (8 * xs.length) st.leaves.rowBytes) ⟨m0, Host.addrOf k⟩ (rtRel σ0.own) :=
+    At2.update (At2.update (aentry_at (k := k) h hS).toRel (by decide) (by decide) entry_free40
       (fun _ => Iff.rfl) (apre_df h)) (by decide) (by decide) entry_free41 (fun _ => Iff.rfl) (apre_df h)
   have hreg := aentry_regions (k := k) (m0 := m0) (g := ag1 m0 (8 * xs.length) st.leaves.rowBytes)
     (ag1_low (by decide)) (ag1_low (by decide)) (setG_ne (by decide) |>.trans (setG_ne (by decide)))

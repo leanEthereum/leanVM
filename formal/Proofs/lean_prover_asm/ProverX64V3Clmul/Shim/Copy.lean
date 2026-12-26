@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.OkPath
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 
@@ -47,7 +48,7 @@ slots, the jump table. -/
 theorem base_not_buf (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g st) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt c.k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     ¬ InRange c.buf c.cap (b + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, -, -, -, -, -, hib, -, hob, hjb⟩, -, hnwi, hnwo, hnwj, hnwb⟩ := objs_apart he
@@ -117,10 +118,10 @@ theorem buf_calm (he : EntryHyp c x R) {a : BitVec 64} (h : InRange c.buf c.cap 
 /-- **The proof's bytes copied**: at `fits`, `memcpy(buffer, proof, length)` to `afterMemcpy`, the
 buffer then holding the proof's bytes. -/
 theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
-    (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s →
+    (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have he := H.he
   obtain ⟨bs, hres, hle, hp⟩ := hA.p
@@ -152,7 +153,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   have hbufMap : Mapped s1.data.dmem c.buf bs.length := fun i hi ↦ by
     have hc0 : c.cap ≠ 0 := by omega
     obtain ⟨-, -, -, -, hb⟩ := he.output
-    exact hk1 _ ((hb hc0).2.2.1 i (by omega))
+    exact hk1.getRt (he.notOwn (c.buf, c.cap) (by simp [Ctx.objs]) i (by omega)) ((hb hc0).2.2.1 i (by omega))
   have hpre : MemcpyPre s1.data ∧ StackOk s1.data c.S ∧ s1.data.df = false := by
     have hstk := (rtpre_of he hn1 hk1 hrsp1).1
     refine ⟨?_, hstk, hdf1⟩
@@ -212,7 +213,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     rw [inRange_iff (by unfold NoWrap at hnwB; omega)] at h ⊢
     omega
   refine ⟨⟨fun a h ↦ hframe a fun h' ↦ h (.inr (.inl h')), fun a h ↦ ?_, fun r' b n hr' i hi h ↦ ?_,
-      hkept, hsaved.1⟩, fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by rfl),
+      hkept.toRel, hsaved.1⟩, fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none (by rfl),
     fun _ hq ↦ (List.not_mem_nil hq).elim, fun _ hq ↦ (List.not_mem_nil hq).elim,
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by heavy_decide)
       (h.elim id False.elim)), ?_⟩
@@ -245,7 +246,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 `0`. -/
 theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨bs, hres, hle, hp, hbuf⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
@@ -299,7 +300,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 /-- **Past `cpu::prove`, to the entry's end.** -/
 theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s :=
   afterProve_final H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
     (fun _ _ h ↦ copied_final H h) h) h) hA

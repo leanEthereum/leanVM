@@ -56,7 +56,7 @@ theorem hdr_in_ps {ps p : BitVec 64} (h : InRange (ps + BitVec.ofNat 64 proofOff
 theorem ghosts_of [Host] {k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H c P g st) :
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 80 ∧ g 4 = reg m0 .rsi ∧ g 5 = reg m0 .rdi := by
   refine ⟨?_, hA.fixed.regs .rsi, hA.fixed.regs .rdi⟩
   have := hA.fixed.base
@@ -136,9 +136,9 @@ include hc
 /-- **The prologue**: from the entry, the machine reaches `c1` with no opening started. -/
 theorem Ctx.fromEntry {k : Nat} (hp : Placed code k) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st')
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := hc.at_entry (k := k)
+  have hA := (hc.at_entry (k := k)).toRel (rel := rtRel (RtR σ0 h))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hwr := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
@@ -217,11 +217,11 @@ theorem Ctx.r14_facts {c j : Nat} (hcN : c < O.length) (hj : 0 < j) (hjl : j ≤
 
 /-- **From `c1`**: to `c3`, the opening done or none started, or to `c6`, its next byte. -/
 theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 1 g' st'.data < μ O h 0 g st.data) ∨
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 3 g' st'.data < μ O h 0 g st.data)) st := by
   obtain ⟨hbase, hrd, c, hcN, h21, hcase⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -234,7 +234,7 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
   have to3 : ∀ {S' : SState} {st' : MachineState}, Match (c1.envAt k g st.data) S' st'.data →
       st'.pc = Host.addrOf (k + c3.i) → edgeOk2 [] c1 c3 4 S' [] = true →
       HeapE rt σ0 proof h m0 st.data (pushed O c) →
-      ∃ g', At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+      ∃ g', At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 1 g' st'.data < μ O h 0 g st.data := by
     intro S' st' hm hpc hok hH
     have hs : SameOutside st.data.dmem st'.data.dmem (Frame m0) :=
@@ -333,11 +333,11 @@ theorem Ctx.from1 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 
 /-- **From `c3`**: to `c10`, every opening appended, or to `c3b`, the header below. -/
 theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 6 g' st'.data < μ O h 1 g st.data) ∨
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 2 g' st'.data < μ O h 1 g st.data)) st := by
   obtain ⟨hbase, hrd, c, hcN, h21, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -406,11 +406,11 @@ theorem Ctx.from3 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 
 /-- **From `c3b`**: to `c3`, the opening empty, or to `c6`, its first byte. -/
 theorem Ctx.from3b {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3b (F3b rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c3 (F3 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 1 g' st'.data < μ O h 2 g st.data) ∨
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 3 g' st'.data < μ O h 2 g st.data)) st := by
   obtain ⟨hbase, hrd, c, hc0, hcN, h21, h27, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA

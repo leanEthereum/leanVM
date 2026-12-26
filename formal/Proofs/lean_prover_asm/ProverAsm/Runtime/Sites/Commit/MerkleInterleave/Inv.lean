@@ -6,7 +6,7 @@ public import ProverAsm.Runtime.Sites.Commit.MerkleInterleave.Stages
 /-!
 # What the concurrent absorbs keep
 
-A configuration (`Conf`) is the builder and each task's place (`AbsorbPc`); task `β` absorbs block
+A configuration (`MerkleConf`) is the builder and each task's place (`AbsorbPc`); task `β` absorbs block
 `β`. `Inv x B φ J` describes every configuration an interleaving of the absorbs' steps reaches, with
 `B` the blocks begun and, as ghost state, each group's status at each stage (`φ`, `GS`): pending, held
 by a task about to climb it, climbed by a task about to arrive with it, or arrived. It says:
@@ -55,7 +55,7 @@ theorem GS.ne_pend_of_holds {x : GS} {t : Nat} (h : x.Holds t) : x ≠ .pend := 
   cases x <;> simp_all [GS.Holds]
 
 /-- A configuration: the builder, and each task's place. -/
-abbrev Conf := Builder × (Nat → AbsorbPc)
+abbrev MerkleConf := Builder × (Nat → AbsorbPc)
 
 /-- The data of the absorbs: the tree's shape, the permutation, the specification's word, the leaf
 hasher, and the blocks' rows, which hash to the word's leaves. -/
@@ -110,7 +110,7 @@ def cnt (φ : Nat → Nat → GS) (s u : Nat) : Nat :=
   (List.range (cx.sh.R s)).countP fun g' ↦ φ s (u * cx.sh.R s + g') == .arr
 
 /-- **The invariant of the concurrent absorbs**: see the module docstring. -/
-structure Inv (x : Conf) (B : Nat → Bool) (φ : Nat → Nat → GS) (J : Nat → Bool) : Prop where
+structure Inv (x : MerkleConf) (B : Nat → Bool) (φ : Nat → Nat → GS) (J : Nat → Bool) : Prop where
   numLeaves : x.1.numLeaves = 2 ^ cx.sh.h
   lanes : x.1.lanes = cx.sh.lanes
   cut : x.1.cut = cx.sh.c
@@ -138,12 +138,12 @@ structure Inv (x : Conf) (B : Nat → Bool) (φ : Nat → Nat → GS) (J : Nat �
     (∃ β, B β = true ∧ cx.inBlock β j i) ∨ ∃ s g, (φ s g).Climbed ∧ cx.inBand s g j i
 
 /-- A claimed block's step: task `β` begins absorbing block `β` (its leaves). -/
-def beginStep (β : Nat) (x : Conf) : Conf :=
+def beginStep (β : Nat) (x : MerkleConf) : MerkleConf :=
   ((absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).1,
     upd x.2 β (absorbStep cx.π (.claimed (β * 2 ^ cx.sh.b) (cx.rows β)) x.1).2)
 
 /-- A later step of task `t`. -/
-def advStep (t : Nat) (x : Conf) : Conf :=
+def advStep (t : Nat) (x : MerkleConf) : MerkleConf :=
   ((absorbStep cx.π (x.2 t) x.1).1, upd x.2 t (absorbStep cx.π (x.2 t) x.1).2)
 
 variable {cx}
@@ -155,7 +155,7 @@ theorem G_zero : cx.sh.G 0 = 2 ^ (cx.sh.h - cx.sh.b) := by
 
 /-! ## No holder: the builder is fixed -/
 
-theorem Inv.arr_iff {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.arr_iff {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) (hq : Quiescent φ) (s g : Nat) :
     φ s g = .arr ↔ cx.sh.IsStage s ∧ g < cx.sh.G s ∧ cx.avail B φ s g := by
   constructor
@@ -168,7 +168,7 @@ theorem Inv.arr_iff {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J :
     | climbed t => exact absurd (show (φ s g).Holds t by rw [hφ]; rfl) (hq s g t)
     | arr => rfl
 
-theorem Inv.pend_or_arr {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.pend_or_arr {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (_ : cx.Inv x B φ J) (hq : Quiescent φ) (s g : Nat) : φ s g = .pend ∨ φ s g = .arr := by
   cases hφ : φ s g with
   | pend => exact .inl rfl
@@ -177,7 +177,7 @@ theorem Inv.pend_or_arr {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} 
   | arr => exact .inr rfl
 
 /-- Without holders, the statuses are fixed by the begun blocks. -/
-theorem Inv.φ_eq {x y : Conf} {B : Nat → Bool} {φ φ' : Nat → Nat → GS} {J J' : Nat → Bool}
+theorem Inv.φ_eq {x y : MerkleConf} {B : Nat → Bool} {φ φ' : Nat → Nat → GS} {J J' : Nat → Bool}
     (hx : cx.Inv x B φ J) (hy : cx.Inv y B φ' J') (qx : Quiescent φ) (qy : Quiescent φ') :
     ∀ s g, φ s g = φ' s g := by
   intro s
@@ -202,7 +202,7 @@ theorem builder_ext {a b : Builder} (h1 : a.numLeaves = b.numLeaves) (h2 : a.cut
   cases a; cases b; simp_all
 
 /-- **Without holders, the builder is fixed by the begun blocks.** -/
-theorem Inv.builder_eq {x y : Conf} {B : Nat → Bool} {φ φ' : Nat → Nat → GS} {J J' : Nat → Bool}
+theorem Inv.builder_eq {x y : MerkleConf} {B : Nat → Bool} {φ φ' : Nat → Nat → GS} {J J' : Nat → Bool}
     (hx : cx.Inv x B φ J) (hy : cx.Inv y B φ' J') (qx : Quiescent φ) (qy : Quiescent φ') :
     x.1 = y.1 := by
   have hφ : φ = φ' := funext fun s ↦ funext fun g ↦ hx.φ_eq hy qx qy s g
@@ -229,7 +229,7 @@ theorem Inv.builder_eq {x y : Conf} {B : Nat → Bool} {φ φ' : Nat → Nat →
       rw [hx.count0 l u h, hy.count0 l u h]
 
 /-- The invariant of a quiescent configuration does not see the job, nor the tasks' places. -/
-theorem Inv.retarget {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.retarget {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) (hq : Quiescent φ) (pcs : Nat → AbsorbPc) (J' : Nat → Bool)
     (hJ' : ∀ t, J' t = true → B t = false) : cx.Inv (x.1, pcs) B φ J' where
   numLeaves := hI.numLeaves
@@ -255,7 +255,7 @@ theorem Inv.retarget {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J 
 
 /-- **A task not begun moves anywhere and keeps the invariant**: the claim's step, which changes only
 its task's place. -/
-theorem Inv.place {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.place {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {t : Nat} (hB : B t = false) (pc : AbsorbPc) :
     cx.Inv (x.1, upd x.2 t pc) B φ J := by
   have hne : ∀ t', B t' = true → t' ≠ t := fun t' h e ↦ by rw [e, hB] at h; cases h
@@ -273,7 +273,7 @@ theorem Inv.place {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : N
 
 /-- **A claimed block's step keeps the invariant**: block `β` of the job, not begun, in the tree,
 begins, and its group at stage `0` is held by its task. -/
-theorem Inv.begin {x : Conf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
+theorem Inv.begin {x : MerkleConf} {B : Nat → Bool} {φ : Nat → Nat → GS} {J : Nat → Bool}
     (hI : cx.Inv x B φ J) {β : Nat} (hJ : J β = true) (hB : B β = false)
     (hβ : β < 2 ^ (cx.sh.h - cx.sh.b)) :
     cx.Inv (cx.beginStep β x) (fun β' ↦ B β' || β' == β) (setφ φ 0 β (.held β)) J := by

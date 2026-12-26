@@ -451,10 +451,10 @@ each step within `hashManyRd` and `hashManyWr`, a call of `keccak_f` its confine
 (`keccakF_specIn`), a call of `memcpy` one `LeafCallIn` step. -/
 theorem hash_many_specIn (hp : Placed code k) {kf : Nat}
     (hpf : Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf) : HashManySpecIn S :=
-  fun _ _ hpre => hash_many_run ⟨fun _ _ h => .inl (step1Acc_iff.mp h),
+  fun _ hb _ hpre => hash_many_run ⟨fun _ _ h => .inl (step1Acc_iff.mp h),
     fun m ⟨h, hRd, hWr⟩ => (Scalar.keccakF_specIn hpf m h).of_imp fun _ _ h' =>
       .inl (step1Acc_iff.mp (Kraken.Effects.AllAcc.mono hRd hWr (step1Acc_iff.mpr h'))),
-    memcpy_specR⟩ hp hpre
+    memcpy_specR hb⟩ hp hpre
 
 end
 

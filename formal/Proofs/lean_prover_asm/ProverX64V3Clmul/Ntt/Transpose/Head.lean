@@ -138,8 +138,8 @@ theorem Hh.congr {g g' : Nat → BitVec 64} (he : ∀ i, i < 50 → g' i = g i) 
 
 /-- **The head with the `div`'s ghosts set.** -/
 theorem head_gD {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) :
-    At2 k x.m0 176 x.Out (Hh x) head (Ph x) (gD x g) st := by
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) :
+    At2 k x.m0 176 x.Out (Hh x) head (Ph x) (gD x g) st (rtRel x.Rel) := by
   have hA1 := hA.update (j := 50) (x := BitVec.ofNat 64 (x.c.outLen / x.c.chunk)) (by decide)
     (by decide) head_free.1 (Hh.congr fun i hi ↦ setG_ne (by omega))
     (hA.p.congr fun i hi ↦ setG_ne (by omega))
@@ -304,7 +304,7 @@ theorem rax64 (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hP : Ph x g
 /-- **The task loop's head**: its tests and its `div` (32- or 64-bit) pass, to the call of `register`
 (the thread's first use of `SCRATCH`) or to `.L…_13`, with the `div`'s ghosts set (`gD`). -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) {R : MachineState → Prop}
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) {R : MachineState → Prop}
     (kReg : ∀ {S : SState} {st' : MachineState},
       callOk2 σReg [] [] head c365 9 S [(0, 0, 120)] [] [] = true → S.reg .rsp = some (.ptr 0 0) →
       Match (head.envAt k (gD x g) st.data) S st'.data →

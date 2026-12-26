@@ -138,7 +138,7 @@ theorem entry_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       rw [g0_18]; exact got_ok hpre (by decide) (by decide)
     | r + 2, hbr => cases hbr
   have hba : BornApart entry (g0 m0) := fun r _ _ _ _ _ _ hr => by cases hr
-  have hfr := fresh_of hpre hS (p := 0) (d := m0) (fun _ h => h) hreg hba
+  have hfr := fresh_of hpre hS (p := 0) (d := m0) (Kept.toRel fun _ h => h) hreg hba
   have hwf : (entry.envAt k (g0 m0) m0).WFRo :=
     ⟨fun r b n hb => (hfr r (Nat.zero_le _) b n hb).2.1,
       fun r b n hb => (hfr r (Nat.zero_le _) b n hb).1,
@@ -222,7 +222,7 @@ theorem clos2_al (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {
 /-- **`v`'s and the scratch's bytes across a leaf** from a cut with no born region. -/
 theorem vs_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hc : FrameCut A)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st (rtRel σ.own)) (hc : FrameCut A)
     (hb : A.born = []) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable A) = true) {a : BitVec 64} (ha : VS m0 a) :
     st'.data.dmem.get? a = st.data.dmem.get? a :=
@@ -233,7 +233,7 @@ theorem vs_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
 /-- `v` holds `xs` after a leaf from a cut with no born region where it did. -/
 theorem v_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hc : FrameCut A)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st (rtRel σ.own)) (hc : FrameCut A)
     (hb : A.born = []) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable A) = true) (hv : UsizesAt st.data.dmem (reg m0 .rdi) xs) :
     UsizesAt st'.data.dmem (reg m0 .rdi) xs := by
@@ -262,10 +262,10 @@ def P2 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g :
 /-- **From the entry to `c0`.** -/
 theorem entry_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st)
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own))
       ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ.own)
   let E := entry.envAt k (g0 m0) m0
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨gOf σC0 E, ?_⟩, trivial⟩
@@ -303,9 +303,9 @@ theorem entry_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt
 /-- **From `c0` to `c1`**: `e`, the stack argument's word. -/
 theorem c0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c0 (Pq rt σ S m0 c0 (P0 m0 xs)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st) st := by
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, e18, e19, hv⟩ := hA.p
   have e17 := base17 hA
   let E := c0.envAt k g st.data
@@ -350,9 +350,9 @@ theorem c0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 /-- **From `c1` to `c2`**: `c`, `e`'s word. -/
 theorem c1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c1 (Pq rt σ S m0 c1 (P1 m0 xs e)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st) st := by
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, ⟨e18, e19, hv⟩, e20⟩ := hA.p
   have e17 := base17 hA
   let E := c1.envAt k g st.data
@@ -372,9 +372,9 @@ theorem c1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 /-- **From `c2` to the small sort**, for at most `32` words. -/
 theorem c2_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     (hN : xs.length ≤ 32) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st) st := by
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, hclo, hv⟩ := hA.p
   have e17 := base17 hA
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre

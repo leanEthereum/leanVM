@@ -37,10 +37,11 @@ section
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **Other words and aliases at a cut**: at `A`, the machine is at `A` with the known words `ws`
 and the aliases `al`, when they hold. -/
-theorem At2.reshape (hA : At2 k m0 fsz Out H A P g st) {ws : List Write}
+theorem At2.reshape (hA : At2 k m0 fsz Out H A P g st rel) {ws : List Write}
     {al : List (Sym × Nat × Int)}
     (hk : ∀ w ∈ ws, ∀ i < w.n,
       st.data.dmem.get? ((A.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
@@ -48,7 +49,7 @@ theorem At2.reshape (hA : At2 k m0 fsz Out H A P g st) {ws : List Write}
     (ha : ∀ q ∈ al, q.1.eval (A.envAt k g st.data) =
       (A.envAt k g st.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hP : P' g st.data) :
-    At2 k m0 fsz Out H { A with words := ws, aliases := al } P' g st :=
+    At2 k m0 fsz Out H { A with words := ws, aliases := al } P' g st rel :=
   ⟨hA.pc, hA.fixed, hA.wf,
     { hA.m with
       known := fun w hw i hi ↦ hk w hw i hi
@@ -61,7 +62,7 @@ variable {B : Cut2} {H' : (Nat → BitVec 64) → BitVec 64 → Prop} {st' : Mac
 /-- **A piece between two cuts of the same regions**, the ghosts `g'` after it (the regions' and
 the fixed ones kept): `B`'s words are `A`'s, of the same values, and the piece leaves their bytes
 (it writes only `W`); `B`'s registers, aliases and bounds hold after it. -/
-theorem At2.ofPieceG (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf (k + B.i))
+theorem At2.ofPieceG (hA : At2 k m0 fsz Out H A P g st rel) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born)
     (hg : ∀ q ∈ A.rs, g' q.1 = g q.1) (hfix : ∀ j < 18, g' j = g j)
     (hdirty : ∀ q ∈ A.dirty, q ∈ B.dirty) (hH : ∀ a, H g a → H' g' a)
@@ -77,7 +78,7 @@ theorem At2.ofPieceG (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.add
       (B.envAt k g' st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' st'.data)).toNat < q.2)
     (hv : B.vregs = []) (hP : P' g' st'.data) :
-    At2 k m0 fsz Out H' B P' g' st' := by
+    At2 k m0 fsz Out H' B P' g' st' rel := by
   have hreg : B.regions g' = A.regions g := regions_same hrs hg
   have hb : ∀ r, (B.envAt k g' st'.data).base r = (A.envAt k g st.data).base r := fun r ↦ by
     show (((B.regions g')[r]?).map (·.1)).getD 0 = (((A.regions g)[r]?).map (·.1)).getD 0
@@ -96,7 +97,7 @@ theorem At2.ofPieceG (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.add
 
 /-- **A piece between two cuts of the same regions and ghosts** (`At2.ofPieceG` with the ghosts
 kept). -/
-theorem At2.ofPiece (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf (k + B.i))
+theorem At2.ofPiece (hA : At2 k m0 fsz Out H A P g st rel) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born)
     (hdirty : ∀ q ∈ A.dirty, q ∈ B.dirty) (hH : ∀ a, H g a → H' g a)
     (hkept : Kept st.data.dmem st'.data.dmem) {W : BitVec 64 → Prop}
@@ -111,7 +112,7 @@ theorem At2.ofPiece (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addr
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
     (hv : B.vregs = []) (hP : P' g st'.data) :
-    At2 k m0 fsz Out H' B P' g st' :=
+    At2 k m0 fsz Out H' B P' g st' rel :=
   hA.ofPieceG hpc hrs hro hborn (fun _ _ ↦ rfl) (fun _ _ ↦ rfl) hdirty hH hkept hframe hW hregs
     hwords hl hal hbd hv hP
 

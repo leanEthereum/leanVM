@@ -50,7 +50,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 σ : RtState} {m0 
 `od`, the two vectors the frame's 48 at `ov`, their forms of height at most `H`, their blocks new, live and pairwise
 apart. -/
 theorem concatPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false) {od ov : Nat}
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false) {od ov : Nat}
     (hw : ∀ w ∈ [(od, 24), (ov, 48)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (ov, 48)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 od) (hrsi : reg d1 .rsi = fr0 m0 + BitVec.ofNat 64 ov)
@@ -68,7 +68,7 @@ theorem concatPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt
   simp only [ConcatFormsPre, hrdi, hrsi]
   rw [show off (fr0 m0) (ov + 24) = off (fr0 m0 + BitVec.ofNat 64 ov) 24 by
     rw [off, off, BitVec.add_assoc, ← BitVec.ofNat_add]] at hfb
-  exact ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret, hfa, hfb, hha, hhb, hA3, h1.1, h1.2,
+  exact ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret, hfa, hfb, hha, hhb, hA3, h1.1, h1.2,
     hA2, hA4⟩
 
 /-! ## The first `concat` -/
@@ -137,7 +137,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
   · -- the call takes nothing and writes the record at 56
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
     obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
-    refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(56, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
+    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(56, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
       ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,
       fun _ hat2 => ?_⟩
@@ -382,7 +382,7 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
   · -- the call takes nothing and writes the record at 24
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
     obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
-    refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(24, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
+    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(24, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
       ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,
       fun _ hat2 => ?_⟩

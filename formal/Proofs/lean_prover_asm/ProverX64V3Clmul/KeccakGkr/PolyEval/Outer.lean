@@ -18,8 +18,8 @@ regions: 0 the function's stack, from `frameBytes` below the entry's RSP to its 
 
 - `b0` (from `eS`): the pushes, RBX `out`, RDX `8 n_bytes`, RDI the powers' `Vec` at offset 376,
   and the call of `powers`.
-- `b1`: the size check of the powers' length (at offset 392); `b2`, `b3`: `handle_error(0, ..)`;
-  `b22`, `b3`: `handle_error(8, size)` after a failed `malloc`.
+- `b1`: the size check of the powers' length (at offset 392), which `PolyEvalPre.n` passes, so `b2`
+  is not reached; `b22`, `b3`: `handle_error(8, size)` after a failed `malloc`.
 - `b5`, `b10`: `out` saved at 152, the empty table vector; `b6`, `b7`, `b8`: `malloc` of
   `6144 n_bytes` bytes, its pointer at 24, the count at 32; `b11`: the loop's start.
 - `b12`: chunk `c` (RAX): its slots at 352 to 368, the table zeroed by `memset`; `b17`: the table
@@ -60,7 +60,6 @@ end
 
 sym_part p0 := exec b0 eS
 sym_part p1 := exec b1 fS
-sym_part p2 := exec b2 fS
 sym_part p3 := exec b3 fS
 sym_part p5 := exec b5 fS
 sym_part p6 := exec b6 fS
@@ -113,9 +112,6 @@ theorem p1_regs : p1.out.reg .rsp = some (.ptr 0 8) ∧ p1.out.reg .rbx = some (
       (.bin .mul .W64 (.bin .shl .W64 (.bin .shr .W64 lenS (.lit 3)) (.lit 11)) (.lit 2))) := by
   decide +kernel
 
-theorem p2_exit : p2.exit = .fall := by decide +kernel
-theorem p2_mem : p2.out.mem = [] := by decide +kernel
-theorem p2_rsp : p2.out.reg .rsp = some (.ptr 0 8) := by decide +kernel
 theorem p3_exit : p3.exit = .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" := by decide +kernel
 
 theorem p5_exit : p5.exit = .cond (.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0))

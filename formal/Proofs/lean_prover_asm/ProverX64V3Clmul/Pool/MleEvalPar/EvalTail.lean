@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.MleEvalPar.EvalLoop
 public import ProverX64V3Clmul.Pool.MleEvalPar.Tail
+public import ProverX64V3Clmul.Pool.MleEvalPar.TailAcc
 public meta import ProverX64V3Clmul.Pool.MleEvalPar.Tail
 public import ProverAsm.FieldLanes64.Sites.E_313946
 public meta import ProverAsm.FieldLanes64.Sites.E_313946
@@ -157,11 +158,11 @@ theorem shr60_eval [Kraken.Labels] {env : Env} (s : Sym) :
 end
 
 public section
-variable [Host] {k : Nat} {y : MleLayout} {S i : Nat} {m : MachineData}
+variable [Host] {k : Nat} {y : MleLayout} {S i : Nat} {m : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 /-- **`b9`'s first ten instructions**: the coefficients' words, the constant. -/
-theorem l8_run (hp : Placed code k) (hpre : EvalPre y S i m) {st : MachineState}
-    (h : AtL8 k S y i m st) : Eventually (step1 Host.exe) (AtMid k S y i m) st := by
+theorem l8_run (hp : Placed code k) (hpre : EvalPre y S i m) (ha : EvalIn y S m Rd Wr) {st : MachineState}
+    (h : AtL8 k S y i m st) : Eventually (step1Acc Rd Wr Host.exe) (AtMid k S y i m) st := by
   have hinv := hpre.2.2.2.2.1
   have hal := hinv.const_aligned
   have hnw : (addrOf mleConst).toNat + 16 ≤ 2 ^ 64 := by have := (addrOf mleConst).isLt; omega
@@ -177,6 +178,7 @@ theorem l8_run (hp : Placed code k) (hpre : EvalPre y S i m) {st : MachineState}
     · intro r r' _ _ _ _ hro _ h1 _
       have : r < 1 := (List.getElem?_eq_some_iff.mp h1).1
       exact absurd (show r ∈ [0] by simp; omega) hro
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨roIn (ro := [0]) (by decide) fun t ht ↦ ha.rd _ (hcJ t ht), trivial⟩
   have hm : Match env l8S st.data := by
     have h0 := match_ofMachine_ro (m := st.data) (regions := [(addrOf mleConst, 16)])
       (vars := fun _ ↦ 0) (ret := 0) (ro := [0]) (sregions := [16]) (known := [])
@@ -192,7 +194,7 @@ theorem l8_run (hp : Placed code k) (hpre : EvalPre y S i m) {st : MachineState}
       omega
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hx, hkeep, hmem, hv0, hv1, hv2, hv3, hv4, hv5⟩ := d9a_out
-  refine exec_at_ro (hk9.slice' 0 11 (by rw [b9_len]; decide)) d9a.run hwf
+  refine exec_atIn (hk9.slice' 0 11 (by rw [b9_len]; decide)) d9a.run hwf hin
     (fun _ hc ↦ by rw [hx] at hc; cases hc) h.pc hm fun st1 hm1 hpc1 ↦ ?_
   rw [hx] at hpc1
   simp only [PcOk] at hpc1
@@ -253,7 +255,7 @@ theorem l8_run (hp : Placed code k) (hpre : EvalPre y S i m) {st : MachineState}
 /-- **The reductions and the product**, on Kraken's semantics: `high[i]` times `reduce` of the
 sums. -/
 theorem mid_run (hp : Placed code k) {st : MachineState} (h : AtMid k S y i m st) :
-    Eventually (step1 Host.exe) (AtStore k S y i m) st := by
+    Eventually (step1Acc Rd Wr Host.exe) (AtStore k S y i m) st := by
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hkT : tailProg.IsInfixAt Host.prog (k + b9Offset + 11) :=
     tail_eq ▸ hk9.slice' 11 18 (by rw [b9_len]; decide)
@@ -274,8 +276,8 @@ theorem mid_run (hp : Placed code k) {st : MachineState} (h : AtMid k S y i m st
   have hb : b = u.reduce := by
     rw [F192Unreduced.reduce_eq]
     simp only [reduce_eq_lanes, b]
-  refine eventually_trans _ _ _ _ (eventually_of_directives hkT
-    (Q := Eventually (step1 Host.exe) (AtStore k S y i m)) ?_) fun _ h ↦ h
+  refine eventually_trans _ _ _ _ (eventuallyAcc_of_directives hkT tail_noMem
+    (Q := Eventually (step1Acc Rd Wr Host.exe) (AtStore k S y i m)) ?_) fun _ h ↦ h
   rw [hlT, sizesFrom_eq_ofFn]
   refine tail_spec _ d1 _ _ _ (u.d0.lane 64 0) (u.d1.lane 64 0) (u.d0.lane 64 1) (u.d1.lane 64 1)
     (u.d2.lane 64 0) (u.d2.lane 64 1) hx1 hx2 hx3 hx4 hx5 fun regs z sf hregs1 hz1 hxx hrsi ↦ ?_
@@ -283,8 +285,8 @@ theorem mid_run (hp : Placed code k) {st : MachineState} (h : AtMid k S y i m st
   rw [hlT, sizesFrom_eq_ofFn] at hfold
   simp only [Kraken.Effects.All]
   rw [hfold]
-  refine eventually_trans _ _ _ _ (eventually_of_directives hkE
-    (Q := Eventually (step1 Host.exe) (AtStore k S y i m)) ?_) fun _ h ↦ h
+  refine eventually_trans _ _ _ _ (eventuallyAcc_of_directives hkE e313946_noMem
+    (Q := Eventually (step1Acc Rd Wr Host.exe) (AtStore k S y i m)) ?_) fun _ h ↦ h
   rw [hlE, sizesFrom_eq_ofFn]
   have hz0 : z.get512 .mm0 = d1.zmms.get512 .mm0 := hz1 .mm0 nofun nofun nofun nofun
   have hzg : z.get512 .mm1 = d1.zmms.get512 .mm1 := hz1 .mm1 nofun nofun nofun nofun
@@ -335,9 +337,9 @@ theorem memByte_store [Kraken.Labels] (env : Env) (b : BitVec 64) {j t : Nat} (h
   · simp [memByte, findWrite, show 16 + t < 24 by omega]
 
 /-- **The stores and the return**: the contract's postcondition, the value `mleEv`. -/
-theorem store_run (hp : Placed code k) (hpre : EvalPre y S i m) (hS : 24 ≤ S) {st : MachineState}
+theorem store_run (hp : Placed code k) (hpre : EvalPre y S i m) (ha : EvalIn y S m Rd Wr) (hS : 24 ≤ S) {st : MachineState}
     (h : AtStore k S y i m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       EvalPost y S i m st'.data) st := by
   obtain ⟨-, -, -, hst, -, hmo, hnwo, -, hscr, -⟩ := hpre
   have h1 := hst.1
@@ -349,14 +351,17 @@ theorem store_run (hp : Placed code k) (hpre : EvalPre y S i m) (hS : 24 ≤ S) 
       rspOf m - BitVec.ofNat 64 24 + BitVec.ofNat 64 t by bv_omega] at this⟩
   have hfnw := frame_noWrap hst24
   -- A byte of the frame is of the call's stack, so not the output's.
-  have hfr : ∀ p, InRange (stackBelow m 24) 32 p → ¬ InRange out 24 p := fun p hp ↦
-    (hscr p (by unfold scratchRet InRange; unfold InRange stackBelow at hp; bv_omega)).2
+  have hfs : ∀ p, InRange (stackBelow m 24) 32 p → scratchRet m S p := fun p hp ↦ by
+    unfold scratchRet InRange; unfold InRange stackBelow at hp; bv_omega
+  have hfr : ∀ p, InRange (stackBelow m 24) 32 p → ¬ InRange out 24 p := fun p hp ↦ (hscr p (hfs p hp)).2
   let env : Env := frameEnv m st.data 24 [(out, 24)]
   have hwf : env.WF := by
     refine Env.wf_of ⟨⟨fun t ht ↦ h.mem.2 _ (hst24.2.2 t ht), hfnw⟩,
       ⟨fun t ht ↦ h.mem.2 _ (hmo t ht), hnwo⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
     exact apart_of_not_inRange hfnw (by simp) (by simp) fun t ht hin ↦
       hfr _ hin (inRange_self_add ht (by decide))
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn fun t ht ↦ ha.stk _ (hfs _ (inRange_self_add ht (by decide))),
+    rwIn fun t ht ↦ ha.out _ (inRange_self_add ht (by decide)), trivial⟩
   have hm : Match env exitS st.data := by
     have h0 := match_ofMachine (m := st.data) (regions := [(stackBelow m 24, 32), (out, 24)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [32, 24])
@@ -371,7 +376,7 @@ theorem store_run (hp : Placed code k) (hpre : EvalPre y S i m) (hS : 24 ≤ S) 
         BitVec.add_zero]
   have hk9 : b9.IsInfixAt Host.prog (k + b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hx, hsp, hkeep, hmem⟩ := d9c_out
-  refine exec_at (hk9.slice' 75 5 (by rw [b9_len]; decide)) d9c.run hwf
+  refine exec_atIn (hk9.slice' 75 5 (by rw [b9_len]; decide)) d9c.run hwf.toWFRo hin
     (fun _ hc ↦ by rw [hx] at hc; cases hc) h.pc hm fun st' hm' hpc' ↦ .done _ ?_
   rw [hx] at hpc'
   simp only [PcOk] at hpc'

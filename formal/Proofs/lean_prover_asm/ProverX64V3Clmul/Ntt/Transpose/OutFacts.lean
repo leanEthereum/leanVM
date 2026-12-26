@@ -43,9 +43,10 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out Out' : BitVec 64 �
 
 /-- **Another outer memory and heap part**: bytes the frame lets change stay in the heap part or the
 outer memory, the regions are none of the new outer memory, born regions' outer bytes outer still. -/
-theorem _root_.NativeRustcX64.Sym.Cfg.At2.reOut (hA : At2 k m0 fsz Out H A P g st) (hfr : ∀ a, H g a ∨ Out a → H' g a ∨ Out' a)
+theorem _root_.NativeRustcX64.Sym.Cfg.At2.reOut {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 fsz Out H A P g st rel) (hfr : ∀ a, H g a ∨ Out a → H' g a ∨ Out' a)
     (hout : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∉ A.born → ∀ i < n, ¬ Out' (b + BitVec.ofNat 64 i))
-    (hborn : A.born ≠ [] → ∀ a, Out a → Out' a) (hP : P' g st.data) : At2 k m0 fsz Out' H' A P' g st :=
+    (hborn : A.born ≠ [] → ∀ a, Out a → Out' a) (hP : P' g st.data) : At2 k m0 fsz Out' H' A P' g st rel :=
   ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame.mono fun a h ↦ by
       rcases h with h | h | h | h
       · exact .inl h
@@ -139,7 +140,7 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     (h : RtIn x d l len f) (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange x.c.out (8 * x.c.outLen) p) : RtIn x d' l len f := by
-  obtain ⟨σ, hrt, hf, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf, ⟨hot, hth⟩, hF⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h
@@ -159,7 +160,9 @@ theorem RtIn.frameOut (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {l
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩,
     hf.of_sameOutside hk hs fun i hi hw ↦ notCell _ hw (.inl (inRange_self hi)),
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    ⟨fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_,
+      hth.frame hk (hth.2.2.frame hs fun p hp ↦ .inl ((hW p hp).elim hx.stackMapped
+        fun h ↦ (outByte_off hx h).2.2.2.2.2))⟩, hF⟩
   · rcases hW _ hw with h | h
     · exact hx.gotOffStack hs' hi h
     · exact (outByte_off hx h).2.2.1 s hs' i hi (inRange_one.mpr rfl)

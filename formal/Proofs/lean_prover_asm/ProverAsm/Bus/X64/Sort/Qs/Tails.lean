@@ -38,8 +38,8 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
     (hrsi : reg st'.data .rsi = BitVec.ofNat 64 cur.length) (hn0 : n0 ≤ cur.length) (hn1 : cur.length ≤ n1)
     (hdf : st'.data.df = false) :
     Eventually (step1 Host.exe) (DoneP At sz Le rt S σ xs m0) st' := by
-  obtain ⟨hrsp, hret, hsv, -⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
-  have hk : Kept m0.dmem st'.data.dmem := hsv.2
+  obtain ⟨hrsp, hret, hsv, -⟩ := ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm hok
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hsv.kept
   have hlen : (pre ++ cur).length = xs.length := hperm.length_eq
   have hlen' : pre.length + cur.length = xs.length := by simpa using hlen
   have hend := slice_end hpre.1.1
@@ -64,7 +64,7 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
   refine Eventually.mono hcall fun st2 h => ?_
   rcases h with ⟨h1, h2, h3⟩ | h
   · obtain ⟨σ', ys', hrt', hlive, hno, hv', hp, hs, hdf'⟩ := tail_post_sub (post := []) hloc
-      hmap hpre.1.1 (by simpa using hlen) (hrt.post hsv) hrt.2.2.2.2.2.2 (by simpa using hv) hrsp hrdi h3
+      hmap hpre.1.1 (by simpa using hlen) (hrt.post (rtPost_saved hsv fun _ h => h)) hrt.2.2.2.2.2.2.1 (by simpa using hv) hrsp hrdi h3
     refine .inl ⟨h1.trans hret, h2.trans (by rw [hrsp]), σ', pre ++ ys', hrt', hlive.trans hrt.2.2.2.2.2.1, hno,
       by simpa using hv', ?_, done_fin hdone hp hs, hdf'⟩
     exact ((List.Perm.refl pre).append hp).trans hperm

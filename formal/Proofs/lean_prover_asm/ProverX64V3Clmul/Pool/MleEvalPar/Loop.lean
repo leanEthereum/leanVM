@@ -90,23 +90,27 @@ theorem fb_and15 {m : MachineData} (h : (rspOf m).toNat % 16 = 8) (h152 : 152 �
 end
 
 public section
-variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState} {m : MachineData}
-  {c : Claim} {dT : DataMem}
+variable [Host] {k S S' : Nat} {y : MleLayout} {cell : BitVec 64} {m : MachineData}
+  {c : Claim} {dT : DataMem} {Rd Wr : BitVec 64 → Prop}
 
 /-- The frame's environment at a block of the loop. -/
 abbrev envF (m : MachineData) (st : MachineData) (ret : BitVec 64) : Env :=
   Env.ofMachine st [(fb m, 160)] (fun _ ↦ 0) ret
 
-theorem envF_wf (hx : Ctx S S' y cell σ m c) (hT : MemOk S σ (fun _ ↦ False) m dT) {st : MachineData}
+theorem envF_wf (hx : Ctx S S' y cell m c) (hT : MemIn S y cell c.worker m dT) {st : MachineData}
     (hmid : Mid S y c.worker m dT st.dmem) (ret : BitVec 64) : (envF m st ret).WF := by
   have := hx.st.1
   have := hx.st.2.1
   have := hx.hS
   have hfb := fb_toNat (m := m) (by omega)
-  exact Env.wf_of ⟨⟨fun j hj ↦ hmid.2 _ (hT.kept _ (frame_mapped hx j hj)), by
+  exact Env.wf_of ⟨⟨fun j hj ↦ hmid.2 _ (hT.kept _ (.inl (frame_inStack hx.st (by omega) hj))), by
     show (fb m).toNat + 160 ≤ 2 ^ 64; omega⟩, trivial⟩ (List.pairwise_singleton _ _)
 
-theorem envF_align (hx : Ctx S S' y cell σ m c) (st : MachineData) (ret : BitVec 64) :
+theorem envF_in (hx : Ctx S S' y cell m c) (ha : MleIn S y cell c.worker m Rd Wr) (st : MachineData) (ret : BitVec 64) :
+    EnvIn Rd Wr (envF m st ret) :=
+  EnvIn.of ⟨rwIn fun _ hi ↦ ha.stk _ (frame_inStack hx.st (by have := hx.hS; omega) hi), trivial⟩
+
+theorem envF_align (hx : Ctx S S' y cell m c) (st : MachineData) (ret : BitVec 64) :
     ((Sym.bin .and .W64 (.ptr 0 0) (.lit 15)).eval (envF m st ret)).toNat < 1 := by
   have := hx.st.1
   have := hx.hS
@@ -119,10 +123,11 @@ theorem envF_align (hx : Ctx S S' y cell σ m c) (st : MachineData) (ret : BitVe
 set_option linter.unusedSimpArgs false in
 /-- **One turn of the loop**: from `L7` before row `i`, row `i`'s value folded in, at `L7` before
 row `i + 1` or, past the last row, at the epilogue. -/
-theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c)
-    (hT : MemOk S σ (fun _ ↦ False) m dT) {i : Nat} (hsi : c.start ≤ i) {st : MachineState}
+theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
+    (hT : MemIn S y cell c.worker m dT) {i : Nat} (hsi : c.start ≤ i) {st : MachineState}
     (h : LoopAt k S y c m dT i st) :
-    Eventually (step1 Host.exe)
+    Eventually (step1Acc Rd Wr Host.exe)
       (fun st' ↦ LoopAt k S y c m dT (i + 1) st' ∨ EpiAt k S y c m dT st') st := by
   have hS := hx.hS
   have h1 := hx.st.1
@@ -144,7 +149,7 @@ theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell
         trivial⟩ trivial ⟨envF_align hx st.data ret, trivial⟩ trivial).withVReg .mm0
       (vecOk_vreg .mm0)
   have hk : b10.IsInfixAt Host.prog (k + b10Offset) := b10_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  refine exec_at hk q10.run hwf (fun _ _ ↦ rfl) h.pc hm fun st1 hm1 hpc1 ↦ ?_
+  refine exec_atIn hk q10.run hwf.toWFRo (envF_in hx ha _ _) (fun _ _ ↦ rfl) h.pc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hx10, hrsi, hrdi, hrsp, hr12, hr15, hkeep, hmem⟩ := q10_out
   rw [hx10] at hpc1
   have e8 : ∀ o : Nat, (Sym.ptr 0 (o : Int)).eval (envF m st.data ret) = fb m + BitVec.ofNat 64 o :=
@@ -178,7 +183,7 @@ theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell
     rw [hreg1 _ _ hrsi]; exact h.r14
   have hrdx1 : reg st1.data .rdx = BitVec.ofNat 64 i := (kreg .rdx (by simp)).trans h.dx
   have hdf1 : st1.data.df = false := hm1.df.trans h.df
-  refine eval_call hev hx hT hpc1.1 hpc1.2 hrsp1 (by decide) (by decide) hrdi1 hrsi1 h.hi hrdx1
+  refine eval_call hev hx ha hT hpc1.1 hpc1.2 hrsp1 (by decide) (by decide) hrdi1 hrsi1 h.hi hrdx1
     hmid1 hdf1 fun st2 hpc2 hrsp2 hsv2 hw2 hmid2 hkeep2 hdf2 ↦ ?_
   -- After the call: `b11` from the frame.
   have hfw : ∀ o v, 16 ≤ o → o + 8 ≤ 32 → WordAt st1.data.dmem (fb m + BitVec.ofNat 64 o) 8 v →
@@ -205,7 +210,7 @@ theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell
       ⟨envF_align hx st2.data 0, trivial⟩ trivial
   have hk11 : b11.IsInfixAt Host.prog (k + b11Offset) := b11_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : st2.pc = Host.addrOf (k + b11Offset) := by rw [hpc2, Nat.add_assoc, b10_next]
-  refine exec_at hk11 q11.run hwf2 (fun _ h ↦ by rw [q11_out.1] at h; cases h) hpc2' hm2
+  refine exec_atIn hk11 q11.run hwf2.toWFRo (envF_in hx ha _ _) (fun _ h ↦ by rw [q11_out.1] at h; cases h) hpc2' hm2
     fun st3 hm3 hpc3 ↦ ?_
   obtain ⟨hx11, hrdx3, hrsp3, hr13, hkeep3, hmem3, hv3⟩ := q11_out
   have hL : ∀ o, (envF m st2.data 0).load 0 o 8 =
@@ -284,7 +289,7 @@ theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell
         (bounds := [alignFact 0 16]) (aliases := []) ⟨rfl, trivial⟩
         ⟨by show rspOf st3.data = _; rw [hrsp3']; rfl, trivial⟩ trivial
         ⟨envF_align hx st3.data 0, trivial⟩ trivial).withVReg .mm0 (vecOk_vreg .mm0)
-    refine exec_at hk12 q12v.run hwf3 (fun _ h ↦ by rw [q12v_out.1] at h; cases h) hpc3' hm3'
+    refine exec_atIn hk12 q12v.run hwf3.toWFRo (envF_in hx ha _ _) (fun _ h ↦ by rw [q12v_out.1] at h; cases h) hpc3' hm3'
       fun st4 hm4 hpc4 ↦ ?_
     obtain ⟨hx12, hrsp4, hr12_4, hkeep4, hmem4, hv4⟩ := q12v_out
     rw [hx12] at hpc4
@@ -315,16 +320,17 @@ theorem loop_step (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell
 
 
 /-- **The loop**: from `L7` before row `i`, the epilogue with every row folded in. -/
-theorem loop_run (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c)
-    (hT : MemOk S σ (fun _ ↦ False) m dT) :
+theorem loop_run (hp : Placed code k) (hev : EvalSpec S') (hx : Ctx S S' y cell m c)
+    (ha : MleIn S y cell c.worker m Rd Wr)
+    (hT : MemIn S y cell c.worker m dT) :
     ∀ (n i : Nat) (st : MachineState), c.stop - i = n → c.start ≤ i → LoopAt k S y c m dT i st →
-      Eventually (step1 Host.exe) (EpiAt k S y c m dT) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (EpiAt k S y c m dT) st := by
   intro n
   induction n with
   | zero => intro i st hn _ h; exact absurd h.hi (by omega)
   | succ n ih =>
     intro i st hn hsi h
-    exact Eventually.bind (loop_step hp hev hx hT hsi h) fun st' h' ↦
+    exact Eventually.bindR (loop_step hp hev hx ha hT hsi h) fun st' h' ↦
       h'.elim (fun hl ↦ ih (i + 1) st' (by omega) (by omega) hl) (fun he ↦ .done _ he)
 
 end

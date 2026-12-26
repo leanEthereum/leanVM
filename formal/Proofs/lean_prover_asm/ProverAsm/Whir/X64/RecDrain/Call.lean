@@ -4,6 +4,7 @@ public import ProverAsm.Whir.X64.RecDrain.Entry
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Whir.X64.FoldRows.Body
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Whir.X64.RecDrain.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Whir.RecursiveProverWithPreparedBasisClosure2Closure1
@@ -82,14 +83,20 @@ theorem callee_out (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {d : Mach
 
 /-- **A callee's runtime precondition**, entered 112 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : Pre rt S P c σ0 m0) (hSr : Sr + 112 ≤ S) {σ : RtState}
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 112) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   refine ⟨⟨by rw [hd, h112]; omega, by rw [hd, h112]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2, fun l hl i hi ha =>
+    fun a ha ho => ?_, hrt.got, fun l hl i hi ha =>
       got_apart hpre (.inr (callee_stack hpre hSr hd ha).1) hl hi rfl⟩
-  · have := hk _ (hpre.2.2.2.1.2.2 (S - 112 - Sr + i) (by omega))
+  · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 - Sr + i)) := by
+      unfold scratchRet
+      rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+        toNat_add_ofNat _ _ (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega),
+        ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
+      omega
+    have := hk.getRt (stack_ok hpre hsr).2 (hpre.2.2.2.1.2.2 (S - 112 - Sr + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 112 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
@@ -124,9 +131,9 @@ theorem pre_step (hp : Placed code k)
     (hplt : PltJmp "__tls_get_addr") {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt Sr tb) (hcell : P.cell = tb + dtpA) (hSr : Sr + 112 ≤ S)
     (hpre : Pre rt S P c σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g' st') st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   have hS : 112 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hdf, hrt, hb⟩ := hA.p
@@ -138,7 +145,7 @@ theorem pre_step (hp : Placed code k)
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   set E0 := pre.envAt k g st.data with hE0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have h112 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 112) (by omega)
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 112 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -170,6 +177,10 @@ theorem pre_step (hp : Placed code k)
     refine (WordAt.of_agree htW fun j hj => hkm1 _ ?_).2
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     refine mine_of hpre (.inr (.inl (inRange_self (by decide) (by omega)))) (htM _ (by omega))
+  have htM1 : Mapped st1.data.dmem tlsA 16 := fun i hi => by
+    have hmn := mine_of hpre (a := tlsA + BitVec.ofNat 64 i)
+      (.inr (.inl (inRange_self (by decide) hi))) (htM i hi)
+    rw [hkm1 _ hmn]; exact htM i hi
   -- `__tls_get_addr`'s GOT slot, as at the entry
   have hgot := tls_got hpre
   have hgw : WordAt st1.data.dmem (gotAddr "__tls_get_addr") 8
@@ -177,7 +188,7 @@ theorem pre_step (hp : Placed code k)
     WordAt.of_agree hgot.1 fun j hj => hkm1 _
       ⟨hgot.1.1 j hj, (hgot.2 j hj).1, (hgot.2 j hj).2⟩
   refine Eventually.mono (At2.call hA hm hpc (TlsGetAddrSpec.plt htls hplt σ0)
-      ⟨⟨hPc, by rw [hrdi]; exact htM.of_kept hk0, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩,
+      ⟨⟨hPc, by rw [hrdi]; exact htM1, by rw [hrdi]; exact htNW, (df_leaf hm).trans hdf⟩,
         hgw⟩ rfl
       (σ := []) (res := [(.rax, 27)]) (resM := []) (p := 10) (lim := [(0, 0, 8)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -201,12 +212,12 @@ theorem pre_step (hp : Placed code k)
     show reg st2.data .rax = tb
     rw [hrax, hrdi, htls0]; simp
   have hkr2 : KeptR σ0 S m0 P c st2.data.dmem := fun a ha _ => by
-    rw [hpost.2.2.2.1 a fun h => ?_, hkm1 a ha]
+    rw [hpost.frame a fun h => ?_, hkm1 a ha]
     rcases h with h | h | h | h
     · exact ha.2.1 h
     · exact ha.2.2 (callee_out hpre hSr hrsp h).2.2.1
     · exact h
-    · have := hk0 a ha.1; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · have := hk0.getRt ha.2.1 ha.1; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   have hbase : ∀ {i : Nat} {b : BitVec 64} {n : Nat}, i < 10 → (regs0 m0 P c)[i]? = some (b, n) →
       (post.envAt k g' st2.data).base i = b := fun {i b n} hi h =>
     Env.base_eq (n := n) (show (post.regions g')[i]? = _ by
@@ -214,7 +225,7 @@ theorem pre_step (hp : Placed code k)
   obtain ⟨-, -, hv0, hv8, -⟩ := hpre.2.2.2.2.2.2.1
   obtain ⟨hnwB, -⟩ := inv_slots hpre.2.2.2.2.2.2.1
   have hwk := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
+  refine ⟨CallEff.of_rt hpost hk0 (fun a h => .inl h) (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => ?_), (fun q hq => ?_),
@@ -265,11 +276,11 @@ theorem pre_step (hp : Placed code k)
     rw [and15_toNat, hbase (i := 2) (by decide) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
       BitVec.add_zero, (inv_tab hpre.2.2.2.2.2.2.1).2.1]
     decide
-  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩,
+  · refine ⟨hdf2, ⟨σ1, ⟨⟨hpost.inv, ⟨hpost.apart, hrt1.1.call hpost⟩, fun a h => ?_⟩,
       hrt1.2.trans hh⟩, hlive⟩, hb'⟩
-    rcases hpost.2.2.2.2.1 a h with h | h | h
+    rcases hpost.owns a h with h | h | h
     · exact .inl h
-    · exact .inr (unm_of_kept hk0 h)
+    · exact hk0.isNoneRt h
     · exact h.elim
 
 end

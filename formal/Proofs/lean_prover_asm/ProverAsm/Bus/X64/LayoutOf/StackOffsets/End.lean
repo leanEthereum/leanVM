@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Body
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `stack_offsets`: the fold's end
@@ -122,9 +123,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
 /-- **The fold's end**: the log-size, then `free` of the order's buffer, to `x`. -/
 theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord, hoffs,
     h34⟩ := hA.p
@@ -144,7 +145,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hw : writesWithin wE.S0 [(0, 0, 80)] = true := by decide +kernel
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data := rtAt_leaf hpre hS hA rfl hm hw (by decide) hrt
   have hnb1 : NewBlk σ0 m0 σ1 st1.data (g 26) (8 * sizes.length) := hnb26.kept hk1
@@ -164,7 +165,11 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
   have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
   refine Eventually.mono (At2.call hA hm hpc (hfree σ1 (8 * sizes.length))
     ⟨⟨hPc, .inr ⟨by rw [hrdi, hlive]; simp, by rw [hrdi]; exact hnb1.1,
-      by rw [hrdi]; exact hnb1.2.1⟩⟩, (Coarsen.df_leaf hm).trans hdf⟩ rfl
+      by rw [hrdi]; exact ⟨hnb1.2.1, fun i hi h => by
+        obtain ⟨hm', ho⟩ := stack_ok hpre (callee_stack hpre hSr hrsp h).1
+        rcases (hnb1.2.2 i hi).1 with h' | h'
+        · exact ho h'
+        · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm'; cases hm'⟩⟩⟩, (Coarsen.df_leaf hm).trans hdf⟩ rfl
     (σ := σEX) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ InRange (reg st1.data .rdi) (8 * sizes.length) a ∨
       (st1.data.dmem.get? a).isNone)
@@ -186,8 +191,8 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     · rw [hrdi, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)] at h
       omega
     · have := hnb2.1 i hi; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2.2 a h).imp Or.inl id)
-      (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => (hbufG a h).imp Or.inl id)
+  refine ⟨CallEff.of_rt_free hpost hk0 hrt1.2.2 (fun a h => .inl (.inl h))
+      (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) hbufG
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
       (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)
         hrt1 hrsp (fun b n hb => by cases hb) (fun r b n hb i hi hG => ?_)),
@@ -195,7 +200,7 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
+    hdf2, .inr ⟨hnpos, σ2, ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.got, hpost.threads.1.trans hrt1.2.1.2.2.1, hpost.threads.2.trans hrt1.2.1.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, h32z, h32a, ?_, ?_⟩⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := e.toCut) hb) hb)
@@ -208,14 +213,14 @@ theorem e_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+    · exact hk0.isNoneRt h
     · exact hbufG a h
   · have hne : ¬((g 32, 8 * sizes.length) == (g 26, 8 * sizes.length)) := by
       simp only [beq_iff_eq, Prod.mk.injEq, and_true]
       intro h; rw [h] at hap; omega
     rw [hlive2, hrdi, hlive, List.erase_cons_tail hne, List.erase_cons_head]
     rfl
-  · refine ⟨fun i hi => hpost.1.2 _ (hnb2.1 i hi), hnb2.2.1, fun i hi => ⟨(hnb2.2.2 i hi).1, ?_⟩⟩
+  · refine ⟨fun i hi => hpost.keepFree.getRt (fun h => hnot i hi (h.imp_right fun h => .inr (.inl h))) (hnb2.1 i hi), hnb2.2.1, fun i hi => ⟨(hnb2.2.2 i hi).1, ?_⟩⟩
     intro ho
     rcases hpost.2.2.2.2.1 _ ho with h | h | h
     · exact (hnb2.2.2 i hi).2 h

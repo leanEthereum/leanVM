@@ -71,10 +71,10 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **Table `1`'s push to its next slot** (`c584` to `c507`). -/
 theorem push1_507 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c)))
     (hm : Match (c584.envAt k g st.data) w584s.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c507.i))
     (hlt : sOf g + 1 < nSlots c 1) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   obtain ⟨hW, -, -⟩ := w584_ok
   obtain ⟨hw, -, -⟩ := w584_push
@@ -131,10 +131,10 @@ theorem push1_507 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- **Table `1`'s push at its last slot, table `0` with a weighted slot: table `0`'s groups**
 (`c584` to `c616`). -/
 theorem push1_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c)))
     (hm : Match (c584.envAt k g st.data) w584s.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hl : sOf g + 1 = nSlots c 1) (hn0 : (slotsM c 0).length ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, hW, -⟩ := w584_ok
   obtain ⟨-, hw, -⟩ := w584_push
@@ -175,10 +175,10 @@ theorem push1_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- **Table `1`'s push at its last slot, table `0` without a weighted slot: table `1`'s groups**
 (`c584` to `c684`). -/
 theorem push1_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c)))
     (hm : Match (c584.envAt k g st.data) w584s.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + c684.i))
     (hl : sOf g + 1 = nSlots c 1) (h0 : slotsM c 0 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, hW⟩ := w584_ok
   obtain ⟨-, -, hw⟩ := w584_push
@@ -222,11 +222,11 @@ theorem push1_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- Where a push of table `1` leads (`Exit1`, or the next slot in phase `b`). -/
 abbrev PushExit1 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
-  Exit1 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' ∧ sOf g' = sOf g + 1
+  Exit1 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1
 
 /-- **From a push of table `1`'s slot** (`c584`). -/
 theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (PushExit1 c k g) st := by
   have hP := hA.p
   have hv : (c584.envAt k g st.data).vars = g := rfl
@@ -250,9 +250,9 @@ theorem c584_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **From `c564`**, after `realloc`: its failure's stop, or the push into the new block (`c584`). -/
 theorem c564_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' ∧ sOf g' = sOf g) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨wm0, r1⟩ := w564_ok
   refine At2.walk hp hA w564s ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (regrow_push (B := c584) he (t := 1) (by decide) hA rfl

@@ -225,13 +225,13 @@ theorem envAt_revar (hrs : ∀ q ∈ c.rs, g' q.1 = g q.1) (d : MachineData) :
 /-- **At a cut in other ghosts and another entry state**: the cut's regions' bases kept, its state
 mentioning none of the ghosts that change; the new entry's memory the machine's, its outer memory
 within the old one's; no born region. -/
-theorem At2.revar (hA : At2 k m0 fsz Out H c P g st) (hfx : Fixed m0' fsz g')
+theorem At2.revar {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) (hfx : Fixed m0' fsz g')
     (hrs : ∀ q ∈ c.rs, g' q.1 = g q.1) (hv : ∀ j, p j = false → g' j = g j)
     (hav : stAv p c.S = true) (hb : c.born = []) (hd : m0'.dmem = st.data.dmem)
-    (hout : ∀ a, Out' a → Out a) (hP : P' g' st.data) : At2 k m0' fsz Out' H' c P' g' st := by
+    (hout : ∀ a, Out' a → Out a) (hP : P' g' st.data) : At2 k m0' fsz Out' H' c P' g' st rel := by
   have he := envAt_revar (k := k) hrs st.data
   have hreg : c.regions g' = c.regions g := List.map_congr_left fun q hq => by rw [hrs q hq]
-  refine ⟨hA.pc, hfx, ?_, ?_, by rw [hd]; exact fun _ h => h, fun a _ => by rw [hd],
+  refine ⟨hA.pc, hfx, ?_, ?_, by rw [hd]; exact Kept.toRel fun _ h => h, fun a _ => by rw [hd],
     fun r b n hr hnb i hi h => hA.outer r b n (by rwa [hreg] at hr) hnb i hi (hout _ h),
     fun r hr => absurd (hb ▸ hr) List.not_mem_nil, hP⟩
   · rw [he]; exact ⟨hA.wf.1, hA.wf.2, hA.wf.3⟩

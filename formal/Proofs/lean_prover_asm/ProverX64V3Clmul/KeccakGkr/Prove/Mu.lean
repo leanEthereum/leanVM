@@ -149,7 +149,7 @@ theorem frameByte (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : List R
   have hst : scratchRet c.m0 c.n (c.base + BitVec.ofNat 64 t) := he.frame_stack ht
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   refine ⟨Frame.not_own he.rt h.frame (fun _ hp ↦ (he.oldLine_off hp).1) hst,
-    h.frame.1 _ (he.stack_mapped hst), fun hs ↦ ?_, h.stackX _ (.inl hst),
+    h.stackMapped he hst, fun hs ↦ ?_, h.stackX _ (.inl hst),
     fun b hb hin ↦ he.block_not_stack h hb hin hst⟩
   have hd : (rspOf d).toNat = (rspOf c.m0).toNat - 2000 := by
     rw [hr1, NativeRustcX64.Sym.toNat_sub_of_le _ _ (by rw [BitVec.toNat_ofNat]; omega),
@@ -181,7 +181,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **The regions of a cut with the `mu` table**: the entry's, then the table. -/
 theorem regions_mu {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ [(47, 384)])
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ [(47, 384)])
     (hlab : A.labels = entryC.labels) :
     (A.envAt k g st.data).regions = entryC.regions (gE c) ++ [(g 47, 384)] := by
   have hl : ∀ l r, entryC.labels.lookup l = some r →
@@ -215,7 +215,7 @@ theorem regions_mu {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 data memory at the entry, or the table's. -/
 theorem regByte_mu (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ [(47, 384)])
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ [(47, 384)])
     (hlab : A.labels = entryC.labels) {p : BitVec 64} (hp : InRegs (A.envAt k g st.data) p) :
     (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨ InRange (g 47) 384 p := by
   obtain ⟨r, b, n, hr, hin⟩ := hp
@@ -240,7 +240,7 @@ theorem regByte_mu (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pro
 /-- **Frame elements across a walk** whose writes, in region `0`, miss their bytes. -/
 theorem FVal.walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) {l : List (Nat × Nat × Nat)}
     (hw : writesWithin S l = true) {o : Nat} {xs : List LeanVM.Parameters.E}
     (h : FVal c o xs st.data) (hb : o + 16 + 24 * xs.length ≤ 2016)
@@ -283,6 +283,7 @@ theorem PV.free (he : Entry c) {b0 : Region} {bl : List Region}
   refine ⟨h.pk.call he hr (fun b hb ↦ List.mem_cons_of_mem _ (hsg b hb)) hr1 hf
       (fun p hp ↦ ⟨(hr.blocks _ List.mem_cons_self).2 p hp, hr.blOff _ List.mem_cons_self p hp⟩)
       (fun b hb p hp h0 ↦ hoff b (hsg b hb) p h0 hp) hlive
+      (fun b hb ↦ .inl (by rw [hl] at hb; exact List.mem_of_mem_erase hb))
       (fun b hb ↦ ⟨by
           rw [hl]
           exact (List.mem_erase_of_ne (hne b hb)).mpr (hr.blocks b (List.mem_cons_of_mem _ hb)).1,
@@ -337,9 +338,9 @@ variable [Host] {k : Nat} {c : Call}
 ghosts, at `c218`. -/
 theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hne, hV⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW⟩ := w207_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -467,12 +468,60 @@ theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
     rw [e1, e2]
     exact this
 
+/-- **The table leaves the cut** (`c218` to `c218F`, the machine unchanged): `free` takes its bytes, so they
+are no region of the call's cut. -/
+theorem c218F_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g st (rtRel (RelC c))) :
+    At2 k c.m0 2008 (Out c) NoH c218F (P218 c) g st (rtRel (RelC c)) := by
+  let env := c218.envAt k g st.data
+  have hr8 : env.regions[8]? = some (g 47, 384) := by
+    show (c218.toCut.regions g)[8]? = _
+    rw [Cut.regions_get]; rfl
+  have hg : gOf σ218F env = g := funext fun i ↦ by
+    by_cases h : i = 47
+    · subst h
+      show env.base 8 + BitVec.ofInt 64 0 = _
+      rw [Env.base_eq hr8]; exact BitVec.add_zero _
+    · exact gOf_keep fun q hq ↦ by
+        simp only [σ218F, List.mem_singleton] at hq
+        subst hq
+        exact Ne.symm h
+  have h := At2.nextFO (B := c218F) (P' := P218 c) (H' := NoH) hA hA.m hA.pc e218F (fresh2_none (by decide))
+    (fun q hq ↦ by cases hq) (fun q hq ↦ ?_) (fun a h ↦ ?_) (by rw [hg]; exact hA.p)
+  · rw [hg] at h; exact h
+  · simp only [c218F, base, List.mem_singleton] at hq
+    subst hq
+    refine align0 he ?_
+    show (c218F.regions (gOf σ218F env))[0]? = _
+    rw [hg, Cut.regions_get]
+    show some (g 17, 2016) = _
+    rw [hA.fixed.base_eq]
+  · rcases h with ⟨q, hq, b, sz, hb, hlo, hhi⟩ | h
+    · rw [List.append_nil, c218_dirty] at hq
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      -- The entry's regions are the same in both cuts.
+      have hsame : ∀ n < 8, env.regions[n]? = (c218F.envAt k (gOf σ218F env) st.data).regions[n]? := fun n hn ↦ by
+        show (c218.toCut.regions g)[n]? = (c218F.toCut.regions (gOf σ218F env))[n]?
+        rw [hg, Cut.regions_get, Cut.regions_get]
+        interval_cases n <;> rfl
+      rcases hq with rfl | rfl | rfl
+      · exact .inl ⟨(0, 0, 2008), by simp [c218F, base], b, sz, (hsame 0 (by decide)) ▸ hb, hlo, hhi⟩
+      · exact .inl ⟨(3, 0, 288), by simp [c218F, base], b, sz, (hsame 3 (by decide)) ▸ hb, hlo, hhi⟩
+      · rw [hr8] at hb
+        cases hb
+        obtain ⟨j, hj, rfl⟩ := addr_of_range (by simpa using hlo) hhi
+        rcases hA.born 8 (by decide) (g 47) 384 hr8 j hj with h | h
+        · exact .inr (.inr (.inl h))
+        · exact .inr (.inr (.inr (Option.isNone_iff_eq_none.mpr h)))
+    · exact h.elim
+
 /-- **From `c218`**: the `mu` table freed, at `c220`. -/
 theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st') st := by
-  obtain ⟨hG, hw, h43, hne, hV, hmu, hfv⟩ := hA.p
+    (hA : At2 k c.m0 2008 (Out c) NoH c218 (P218 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st' (rtRel (RelC c))) st := by
+  replace hA := c218F_step he hA
+  obtain ⟨hG, hw, h43, -, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, cW, cW16⟩ := w218_ok
   have hmuL := muM_length he
   set bl := (g 47, 384) :: clBl c g with hbl
@@ -481,12 +530,8 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
   have hsg : ∀ b ∈ segBl c g, b ∈ bl := fun b hb ↦ List.mem_cons_of_mem _ (hsg' b hb)
   have hmb : (g 47, 384) ∈ bl := List.mem_cons_self
   refine At2.walk hp hA w218 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
-  let env := c218.envAt k g st.data
-  have hb0 := region0 hA (A := c218) rfl
-  have hr8 : env.regions[8]? = some (g 47, 384) := by
-    show (c218.toCut.regions g)[8]? = _
-    rw [Cut.regions_get]; rfl
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  let env := c218F.envAt k g st.data
+  have hb0 := region0 hA (A := c218F) rfl
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r0]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -499,32 +544,31 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
       simp only [List.mem_singleton] at hq; subst hq
       exact ⟨rfl, .inr (by decide)⟩
   obtain ⟨lines, σc, hrun1⟩ := hV1.pk.run
-  have hnwM : (g 47).toNat + 384 ≤ 2 ^ 64 := hrun1.blockNw hmb
   have hpre := hrun1.rtPre he hr1
-  have hrd : reg st1.data .rdi = g 47 := by
-    rw [show reg st1.data .rdi = _ from hm.regs .rdi _ rdi]
-    show env.base 8 + BitVec.ofInt 64 0 = _
-    rw [Env.base_eq hr8]; exact BitVec.add_zero _
+  have hrd : reg st1.data .rdi = g 47 := hm.regs .rdi _ rdi
   have hlive : (reg st1.data .rdi, 384) ∈ σc.live := by rw [hrd]; exact (hrun1.blocks _ hmb).1
   obtain ⟨hbm, hbw, hb0', -⟩ := hpre.2.2.1.2.2 _ hlive
-  -- A byte of the table: in `clim`.
-  have hmuLim : ∀ p, InRange (g 47) 384 p → InLim env [cstk, (8, 0, 384)] p := fun p hp ↦ by
-    rw [inRange_iff hnwM] at hp
-    exact ⟨(8, 0, 384), by simp, g 47, 384, hr8, by simp only; omega, hp.2⟩
-  refine At2.call hA hm hpc (hfree σc 384) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hV1.pk.df⟩ rfl
-    (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk, (8, 0, 384)])
+  refine At2.call hA hm hpc (hfree σc 384) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
+      show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
+      rw [show st1.data.regs.get64 .rdi = _ from hrd]
+      exact free_off he hr1 (b := (g 47, 384)) fun p hp ↦ he.block_not_stack hrun1 hmb hp⟩⟩, hV1.pk.df⟩ rfl
+    (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk])
     (cp := []) (Rc := RcOf c env) e220 fun st2 hq ↦ ?_
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
   rcases hcase with ⟨h0, -⟩ | ⟨-, hpost, hl⟩
   · exact absurd h0 hb0'
   rw [hrd] at hpost hl
   have hg : gC [] [] [] env st2.data = g := funext fun _ ↦ rfl
-  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1 List.mem_cons_self (Wx := InRange (g 47) 384)
-      (fun p hp ↦ .inl (hmuLim p hp))
-      (fun p hp ↦ (regByte_mu he hA rfl rfl hp).imp id fun h ↦ ⟨⟨_, hmb, h⟩, hmuLim p⟩)
-      hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
+  refine ⟨callEff_rt he hA rfl hrun1 hr1 List.mem_cons_self (Wx := InRange (g 47) 384)
+      (fun p hp ↦ .inr (.inl ⟨_, hmb, hp⟩)) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp))
+      hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _ fun q hq ↦ ⟨(hrun1.blocks _ hmb).2 q hq, fun hin ↦ ?_⟩,
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
-    fun q hq ↦ ?_, fun a h ↦ ?_, ?_⟩
+    fun q hq ↦ ?_,
+    fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e220_cov (H' := NoH _) (fun a h ↦ h) a h).elim .inl
+      fun h ↦ .inr (.inl h), ?_⟩
+  · -- a byte of an entry region is mapped at the entry and not the run's to give
+    obtain ⟨hno, hmap⟩ := regByte he hA ⟨rfl, rfl⟩ hin
+    exact (born_out ((hrun1.blocks _ hmb).2 q hq)).elim hno (not_unm_of_isSome hmap)
   · simp only [c220, base, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
@@ -532,33 +576,9 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
     rw [hg, Cut.regions_get]
     show some (g 17, 2016) = _
     rw [hA.fixed.base_eq]
-  · -- what the call wrote: the frame and the transcript, or the table, born
-    rcases h with ⟨q, hq, b, sz, hb, hlo, hhi⟩ | h
-    · rw [c218_dirty] at hq
-      by_cases h8 : q = (8, 0, 384)
-      · subst h8
-        rw [hr8] at hb
-        cases hb
-        obtain ⟨j, hj, rfl⟩ := addr_of_range (by simpa using hlo) hhi
-        rcases hA.born 8 (by decide) (g 47) 384 hr8 j hj with h | h
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (Option.isNone_iff_eq_none.mpr h)))
-      · have hq' : q ∈ [(0, 0, 2008), (3, 0, 288)] ++ lim0 ++ [cstk] := by
-          simp only [lim0, cstk, List.cons_append, List.nil_append, List.mem_cons,
-            List.not_mem_nil, or_false] at hq ⊢
-          rcases hq with h | h | h | h | h | h
-          · exact .inl h
-          · exact .inr (.inl h)
-          · exact absurd h h8
-          · exact .inr (.inr (.inl h))
-          · exact .inr (.inr (.inr h))
-          · exact absurd h h8
-        exact (covered_cov (gC_gok [] [] [] env st2.data) e220_cov (H' := NoH _) (fun a h ↦ h) a
-          (.inl ⟨q, hq', b, sz, hb, hlo, hhi⟩)).elim .inl fun h ↦ .inr (.inl h)
-    · exact h.elim
   · rw [hg]
     refine ⟨hG, hw, h43, PV.free he (hV1.restrict fun v hv ↦ List.mem_append_left _ hv) hrun1 hsg' hr1
-      (Frame.of_post hpost) hl hdf2 fun p hv ↦ ?_,
+      (Frame.of_postRel hpost fun _ h ↦ h) hl hdf2 fun p hv ↦ ?_,
       hmu, hfv1.keepOut hpost.2.2.2.1 fun t ht1 ht2 hx ↦ ?_⟩
     · rcases vs170_bytes he hv with h | h
       · exact ⟨_, List.mem_append_right _ List.mem_cons_self, h⟩
@@ -576,8 +596,8 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
 /-- **From `c220`**: `mu[1..]` copied into the first claim, from code offset `1584`, at `c227`. -/
 theorem c220_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hmu, hfv⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, cW, cW2⟩ := w220_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat

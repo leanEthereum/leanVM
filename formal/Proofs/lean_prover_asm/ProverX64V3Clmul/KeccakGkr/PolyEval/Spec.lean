@@ -9,8 +9,8 @@ public import ProverX64V3Clmul.Field.Powers
 # `PolyEval::new` on x86-64
 
 **`polyEval_spec`**: rustc's `basis::PolyEval::new`, placed anywhere in the program, meets its
-contract (`PolyEvalPre`, `PolyEvalPost`) or stops at a panic entry, given the contracts of the
-functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
+contract (`PolyEvalPre`, `PolyEvalPost`) or stops on an allocation failure, given the contracts of
+the functions it calls: `powers` (`PowersSpec`), `malloc`, `memset`, `memmove` and `free`.
 **`polyEval_spec_placed`**: the same with `powers` placed in the program, its contract by
 `powers_spec`.
 
@@ -23,16 +23,18 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
+open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
 @[expose] public section
 
-/-- The run's end: `PolyEval::new`'s return with its postcondition, or a stop. -/
+/-- The run's end: `PolyEval::new`'s return with its postcondition, or an allocation
+failure. -/
 def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ PolyEvalPost rt S σ s m0 st.data) ∨
-    AtStop st
+    AtAllocFailure st
 
 end
 
@@ -107,7 +109,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     Eventually (step1 Host.exe) (Done rt S σ s m0) st := by
   have hT := P.T'
   have htop := P.top
-  have hn8 : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : nOf m0 < 2 ^ 50 := P.n
   have I := E.I
   have hk19 : b19.IsInfixAt Host.prog (k + b19Offset) := b19_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := oEnv_wf P I.fr.1
@@ -200,7 +202,7 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
     have hd2 : st2.data.dmem = st1.data.dmem := hm2.dmem_eq (fEnv_wf P I1.fr.1) p21_mem
     have hst : StackOk m0 6592 := StackOk.mono P.rt.1 (by unfold frameBytes powersFrame; omega)
     refine ⟨?_, ?_, ⟨fun r hr ↦ saved_of_loads hm2 p21_regs.2 I1.saved r hr,
-      fun p hp' ↦ by rw [hd2]; exact I1.fr.1 p hp'⟩, hdf2, σc, cap, buf,
+      fun p hp' ↦ by rw [hd2]; exact I1.fr.1 p fun h ↦ h.elim hp' id⟩, hdf2, σc, cap, buf,
       hd2 ▸ w0, hd2 ▸ w8, hd2 ▸ w16, fun k hk ↦ by unfold nOf at hn; omega, ?_,
       .inl ⟨hn, hcap, hbuf, hl⟩⟩
     · rw [hpc2]
@@ -236,8 +238,14 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
       RtPre.of_frame P.rt hf2 hrsp2 (by unfold frameBytes powersFrame; omega) fun _ h ↦ h.elim
     have hlivep := I1.plive hn
     have hlive : (buf, 6144 * nOf m0) ∈ σc.live := by rw [hb.1]; exact List.mem_cons_self
-    refine free_call (n := 192 * nOf m0) hfree hpc2 hpre hdf2 (by rw [hrdi2]; exact hlivep)
-      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ (.inl ?_)
+    refine free_call_off (n := 192 * nOf m0) hfree hpc2 hpre hdf2 (by rw [hrdi2]; exact hlivep)
+      (fun i hi h ↦ not_fresh_stack P (p := pbuf + BitVec.ofNat 64 i) (by
+        rw [hrdi2, scratchRet_iff (by rw [hrsp2]; have := P.T; unfold Tb frameBytes powersFrame at this; omega)
+          (by rw [hrsp2]; exact P.top), hrsp2] at h
+        rw [scratchRet_iff P.T P.top]
+        unfold Tb frameBytes powersFrame
+        omega) (I1.pfresh hn i hi))
+      fun st3 σ' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ (.inl ?_)
     rw [hrdi2] at hf3 hl3
     -- A byte of `free`'s scratch stack is on the entry's.
     have hscr0 : ∀ {q}, scratch st2.data S q → scratch m0 (Tb S) q := fun h ↦ by
@@ -258,20 +266,8 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
       have := congrArg Prod.snd h
       simp only at this
       omega
-    refine ⟨by rw [hpc3]; exact retOf_congr hrsp2 fun j hj ↦ by rw [hd2]; exact Fr.ret P I1.fr j hj,
-      by rw [hrsp3, hrsp2], ⟨fun r hr ↦ (hsv3.1 r hr).trans (hsv2 r hr),
-        fun p hp' ↦ hsv3.2 _ (by rw [hd2]; exact I1.fr.1 p hp')⟩, hdf3, σ', cap, buf,
-      hkout (fun i hi ↦ by simpa using hin 0 (by omega) i hi) w0, hkout (hin 8 (by omega)) w8,
-      hkout (hin 16 (by omega)) w16, fun k hk b hb' ↦ ?_, ?_, .inr ⟨hn, hcap, ?_⟩⟩
-    · obtain ⟨e, he, hv⟩ := htabs1 k hk b hb'
-      refine ⟨e, keep_f192' hf3 (hd2 ▸ he) fun i hi ↦ ?_, hv⟩
-      have hq := tab_byte (buf := buf) (c := nOf m0) (k := k) (b := b) (i := i)
-        (by have := (I1.fr.2.2.1.2.2 _ hlive).2.2.2; simp only at this; omega) hk hb' hi
-      have hfr := hb.2 _ (by have : _ := hq; exact this)
-      refine ⟨(Frame.live_off I1.fr hlive hq).1, fun h ↦ ?_, hb.not_pbuf I1.fr hn hq⟩
-      rw [inRange_eq hq] at h
-      exact not_fresh_stack P (hscr h) (hb.2 _ hq)
-    · refine Frame.drop_w (W' := Fresh σ m0) (Frame.drop_g (((hf2.trans hf3).mono (fun p h ↦ ?_)
+    have hfin : Frame rt σ σ' (fun p ↦ scratch m0 (Tb S) p ∨ InRange (reg m0 .rdi) 24 p) (fun _ ↦ False) m0 st3.data := by
+      refine Frame.drop_w (W' := Fresh σ m0) (Frame.drop_g (((hf2.trans hf3).mono (fun p h ↦ ?_)
         fun _ h ↦ h)) ?_) fun _ h ↦ h
       · rcases h with (h | h | h) | h
         · exact .inl (.inl h)
@@ -284,26 +280,44 @@ theorem epilogue (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt S)
         · have hi : (p - pbuf).toNat < _ := h
           rw [inRange_eq h]
           exact I1.pfresh hn _ hi
+    refine ⟨by rw [hpc3]; exact retOf_congr hrsp2 fun j hj ↦ by rw [hd2]; exact Fr.ret P I1.fr j hj,
+      by rw [hrsp3, hrsp2], ⟨fun r hr ↦ (hsv3 r hr).trans (hsv2 r hr),
+        fun p hp' ↦ hfin.1 p fun h ↦ h.elim hp' id⟩, hdf3, σ', cap, buf,
+      hkout (fun i hi ↦ by simpa using hin 0 (by omega) i hi) w0, hkout (hin 8 (by omega)) w8,
+      hkout (hin 16 (by omega)) w16, fun k hk b hb' ↦ ?_, ?_, .inr ⟨hn, hcap, ?_⟩⟩
+    · obtain ⟨e, he, hv⟩ := htabs1 k hk b hb'
+      refine ⟨e, keep_f192' hf3 (hd2 ▸ he) fun i hi ↦ ?_, hv⟩
+      have hq := tab_byte (buf := buf) (c := nOf m0) (k := k) (b := b) (i := i)
+        (by have := (I1.fr.2.2.1.2.2 _ hlive).2.2.2; simp only at this; omega) hk hb' hi
+      have hfr := hb.2 _ (by have : _ := hq; exact this)
+      refine ⟨(Frame.live_off I1.fr hlive hq).1, fun h ↦ ?_, hb.not_pbuf I1.fr hn hq⟩
+      rw [inRange_eq hq] at h
+      exact not_fresh_stack P (hscr h) (hb.2 _ hq)
+    · exact hfin
     · rw [hl3, hb.1, List.erase_cons_tail (by simpa using hne), List.erase_cons_head]
 
-/-- **`PolyEval::new` meets its contract** or stops at a panic entry, given its callees'. -/
+/-- **`PolyEval::new` meets its contract** or stops on an allocation failure, given its
+callees'. -/
 theorem polyEval_spec (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     (hmal : MallocSpec rt S) (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
-    SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) := by
+    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+      (PolyEvalPost rt S σ s) := by
   intro m0 P
-  have hstop : ∀ st, AtStop st → Done rt S σ s m0 st := fun _ h ↦ .inr h
+  have hstop : ∀ st, AtAllocFailure st → Done rt S σ s m0 st := fun _ h ↦ .inr h
   refine prologue hp hdk hpow P hstop fun st σ1 pbuf hpc I hL hrbx ↦ ?_
   exact from_b1 hp hdk hmal P hpc I hL hrbx hstop
     (fun st σc buf hpc A ↦ loop hp hdk hset hmove P (fun st hpc E ↦ epilogue hp hdk hfree P hpc E)
       _ 0 st rfl hpc A)
     fun st σc buf cap hpc E ↦ epilogue hp hdk hfree P hpc E
 
-/-- **`PolyEval::new` meets its contract** or stops, with `powers` placed in the program. -/
+/-- **`PolyEval::new` meets its contract** or stops on an allocation failure, with `powers`
+placed in the program. -/
 theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hdk : DfKept) (hmal : MallocSpec rt S)
     (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
-    SpecOrStop (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s) (PolyEvalPost rt S σ s) :=
+    Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
+      (PolyEvalPost rt S σ s) :=
   polyEval_spec hp hdk (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s
 
 end

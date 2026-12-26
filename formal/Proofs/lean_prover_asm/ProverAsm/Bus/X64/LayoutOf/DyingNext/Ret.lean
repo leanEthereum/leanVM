@@ -36,10 +36,45 @@ theorem step_none {fr : Front} {n : Node} {h k : Nat} (hs : Sit fr n h k) (hk : 
     fr.step = (.taken, none, pathBlocks n k) := by
   rcases hs with rfl | ⟨rfl, rfl⟩ <;> simp [Front.step, Nat.not_lt.mpr hk]
 
+/-- **With none left, the `free`s lie in the step's blocks** (the whole path): the first `j` freed, and
+the `j`th. -/
+theorem end_free_T {fr : Front} {n : Node} {h kk : Nat} (hs : Sit fr n h kk) (hk : count n ≤ kk) {j : Nat}
+    (hj : j < (path n kk).length) :
+    (∀ f ∈ freedTo n kk j, f ∈ fr.step.2.2) ∧ (stepAt n kk j).blk ∈ fr.step.2.2 := by
+  have hT : fr.step.2.2 = (path n kk).map Step.blk := by
+    rw [step_none hs hk]; exact pathBlocks_eq n kk
+  rw [hT]
+  refine ⟨fun f hf => ?_, List.mem_map.mpr ⟨stepAt n kk j, ?_, rfl⟩⟩
+  · unfold freedTo at hf
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hf
+    exact List.mem_map.mpr ⟨x, List.mem_of_mem_take hx, rfl⟩
+  · rw [stepAt_eq hj]; exact List.getElem_mem hj
+
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} {m0 : MachineData}
   {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
   {st st' : MachineState}
+
+/-- **In the climb, the `free`s lie in the step's blocks** (the climbed nodes): the first `j` freed,
+and the `j`th, `j` below the entry's node. -/
+theorem climb_free_T (hpre : DyingNextPre rt S σ0 fr m0) {n : Node} {h kk : Nat} (hs : Sit fr n h kk)
+    (hk : kk < count n) {pre : List Step} {s : Step} {post : List Step} {d : DataMem}
+    (hsp : Split d n h kk pre s post) {j : Nat} (hj : j < pre.length) :
+    (∀ f ∈ freedTo n kk j, f ∈ fr.step.2.2) ∧ (stepAt n kk j).blk ∈ fr.step.2.2 := by
+  have hT : fr.step.2.2 = pre.map Step.blk := by
+    rw [step_some hs hk]; exact hsp.2.2.2.2.1
+  have hsub : ∀ {j' : Nat}, j' ≤ pre.length → ∀ f ∈ freedTo n kk j', f ∈ pre.map Step.blk :=
+    fun {j'} hj' f hf => by
+      unfold freedTo at hf
+      rw [hsp.1, List.take_append_of_le_length hj'] at hf
+      obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hf
+      exact List.mem_map.mpr ⟨x, List.mem_of_mem_take hx, rfl⟩
+  have hl := split_len hsp
+  rw [hT]
+  refine ⟨fun f hf => hsub (by omega) f hf, ?_⟩
+  obtain ⟨-, -, -, hfx⟩ := freed_facts hpre hs (show j < (path n kk).length by omega)
+  exact hsub (show j + 1 ≤ pre.length by omega) _
+    (by rw [hfx]; exact List.mem_append_right _ (List.mem_singleton_self _))
 
 /-- The iterator's and the result's ranges do not wrap. -/
 theorem io_nw (hpre : DyingNextPre rt S σ0 fr m0) :
@@ -67,7 +102,7 @@ theorem stdW_mine (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {a : BitV
 
 /-- **The return.** -/
 theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) (hc : Std c = true) {Sy : SState}
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st (Rl σ0 fr)) (hc : Std c = true) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (c.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk 64 c.toCut Sy a lim = true) (hl : StdLim (c.dirty ++ lim) = true)
@@ -79,7 +114,7 @@ theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
     simp only [exitOk, Bool.and_eq_true] at hok; exact hok.2
   have hl2 : StdLim lim = true := by
     simp only [StdLim, List.all_append, Bool.and_eq_true] at hl ⊢; exact hl.2
-  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive⟩, hkeep⟩ :=
+  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole, hth⟩, hkeep⟩ :=
     mem_leaf hpre hS hA hc hm hw hl2 hF hM
   obtain ⟨hI, hO⟩ := io_nw hpre
   -- the bytes of the iterator and the result are none of the runtime's, data memory, in no block
@@ -91,8 +126,14 @@ theorem ret_done (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
       · exact .inr (.inl ((inRange_iff hO).mp hp))
     obtain ⟨h1, h2, h3, -⟩ := stdW_facts hpre hS hw
     exact ⟨h1, h2, h3⟩
-  refine ⟨e1, e2, σ, ⟨e3, hinv, hla, fun p hp => ?_, fun p ho => ?_, hgot⟩,
-    fun p hp ho => ?_, hlive, hit, hh, hdf⟩
+  refine ⟨e1, e2, σ, ⟨rtPostFree_saved (σ := σ0)
+      (G := fun p => ∃ b ∈ fr.step.2.2, InRange b.1 b.2 p) e3
+      (fun p hp => by
+        rcases hp with h | ⟨b, hbT, -, hin⟩
+        · exact .inl h
+        · exact .inr ⟨b, hbT, hin⟩),
+      hinv, hla, fun p hp => ?_, fun p ho => ?_, hgot, hth⟩,
+    fun p hp ho => ?_, hlive, hit, hh, hdf, hhole⟩
   · -- the frame
     by_cases hb : InBlocks fr.blocks p
     · obtain ⟨b, hb, hin⟩ := hb

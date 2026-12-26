@@ -55,9 +55,9 @@ theorem capOf_zero (w : Nat) (hw : 0 < w) : capOf 0 w = 0 := by
 /-- **The `Vec` stored**: no rows return it; else the chunks' loop. -/
 theorem vs_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) vs (PVs rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st') st := by
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h24, hlt, hv⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, hlen, hw, hw0, -⟩ := pre_parts hpre
   have h2 : (g 2).toNat = w := by rw [show g 2 = reg m0 .rcx from hA.fixed.regs .rcx]; exact hw

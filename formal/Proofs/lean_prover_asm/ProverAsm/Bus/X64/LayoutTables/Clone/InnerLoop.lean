@@ -149,7 +149,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
 blocks of the copy or the spare ones. -/
 theorem built_leaf (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st) (hc : Std0 A = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) {σ : RtState} {ht : Nat} {t : Node}
     {xs : List (BitVec 64 × Nat)} (hB : Built rt σ0 m0 σ st.data ht t xs)
     (hblk : ∀ r, 5 ≤ r → ∀ b sz, (A.envAt k g st.data).regions[r]? = some (b, sz) →
@@ -203,10 +203,10 @@ theorem il_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (hw1 : writesWithin S1 lim1 = true) (hl1 : LimFR lim1 = true) (wk1 : WriteOk 5 [1] (il i) lim1 = true)
     (rsp1 : S1.reg .rsp = some (.ptr 0 0))
     (rdi1 : S1.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8)))
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il i) (Pil rt σ0 m0 h n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il i) (Pil rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st') ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik i) (Pk (innerK h n i) rt σ0 m0 n i) g' st') st := by
+      (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik i) (Pk (innerK h n i) rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   obtain ⟨hdf, hi, σ, t, hCt, ht, hB⟩ := hA.p
   have hh := hCt.1
@@ -252,9 +252,9 @@ theorem ic_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     {S0 : SState} (hw : run code jt cuts (ic i).i (ic i).S = some [⟨[], S0, .at 73⟩])
     (hc : Std0 (ic i) = true) (hcv : Std0 (iv i) = true) (ok0 : edgeOk2 [] (ic i) (iv i) 6 S0 [] = true)
     (hw0 : writesWithin S0 [] = true) (cov0 : ((ic i).dirty ++ []).all (covered [] [] (ic i) (iv i)) = true)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ic i) (Pc (innerK h n i) rt σ0 m0 n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ic i) (Pc (innerK h n i) rt σ0 m0 n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, h0, h8, ⟨hkey, -, h23, -, hL, σ, t, hCt, ht, hB⟩, hbuf⟩ := hA.p
   change Built rt σ0 m0 σ st.data h t [(g 32, 8 * key.2.1.length)] at hB
   change g 32 ≠ 0 at h0
@@ -298,9 +298,9 @@ theorem iv_gen (hp : Placed code k) (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneSt
       (covered (σv i) (exOf [] (resC 64 33)) (iv i) (ir2 i)) = true)
     (rsp1 : S0.reg .rsp = some (.ptr 0 0)) (rdi1 : S0.reg .rdi = some (.ptr 0 64))
     (rsi1 : S0.reg .rsi = some (.load 4 (544 + 8 * (i + 1)) 8)) (rdx1 : S0.reg .rdx = some (.var 28))
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hC := ctx hpre hS
   obtain ⟨hdf, key, hkey, h23, h0, h8, hL, hbuf, σ, t, hCt, ht, hB⟩ := hA.p
@@ -397,9 +397,9 @@ theorem ir2_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     (hc : Std0 (ir2 i) = true) (hcy : Std0 (iy i) = true) (hborn : 6 ∈ (iy i).born)
     (ok1 : edgeOk2 [] (ir2 i) (iy i) 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
     (cov1 : ((ir2 i).dirty ++ []).all (covered [] [] (ir2 i) (iy i)) = true)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ir2 i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g' st' (rtRel σ0.own)) st := by
   have hP := hA.p
   obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, -, -, -, σ, t, hCt, ht, hB⟩ := hA.p
   have hh := hCt.1
@@ -442,7 +442,7 @@ theorem ir2_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
 /-- **Key `i` and child `i + 1`'s clone appended** by a leaf of `iy i`: the node over the source's
 first `i + 1` keys and `i + 2` children, its count the count so far, the clone's and one. -/
 theorem push_inner (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) {i : Nat}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own))
     (hc : Std0 (iy i) = true) {Sy : SState} {st' : MachineState}
     (hm : Match ((iy i).envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimInner i lim = true) (wk : WriteOk 5 [1] (iy i) lim = true)
@@ -648,9 +648,9 @@ theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     (wk1 : WriteOk 5 [1] (iy i) lim1 = true)
     (pu1 : PushOk i (.var 23) (.var 32) (.var 23) ivVal S1 = true) (lk1 : LinkOk i S1 = true)
     (re1 : ResW (.var 31) (.bin .add .W64 (.bin .add .W64 (.var 35) (.var 30)) (.lit 1)) S1 = true)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, -, -, -, σ, t, hCt, ht, hB⟩ := hA.p
   obtain ⟨hh, h26, h28, h31, -⟩ := hCt
   have hsrcN := (pre_parts hpre).2.2.2.2.2.1

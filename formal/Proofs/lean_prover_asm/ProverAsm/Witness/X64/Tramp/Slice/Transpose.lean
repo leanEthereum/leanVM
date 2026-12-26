@@ -3,6 +3,8 @@ module
 public import ProverAsm.Witness.X64.Tramp.Slice.Walks
 public import ProverAsm.Heavy
 public meta import ProverAsm.Witness.X64.Tramp.Slice.Walks
+-- The walks' states, which `decide +kernel` unfolds.
+import all ProverAsm.Witness.X64.Tramp.Slice.Walks
 
 /-!
 # The slice's transpose on the machine
@@ -11,7 +13,9 @@ From the rows' end (`161`) to the scatter (`484`), `run`'s trampoline runs the f
 inlined `transpose64` (`ProverAsm.Witness.X64.Tramp.Slice.Walks`). Each output bit of each is one
 bit of its start (`SrcAll`, checked for every bit), and the composed sources (`chainSrc`) are the
 transpose (`transpose_ok`): bit `c` of the frame word `z` at `256` at the end is bit `z` of the
-frame word `c` at `256` at the start.
+frame word `c` at `256` at the start. One check per stage (`s0_map`, ...) gives its sources as a
+permutation of the bits of the index (`permW`), and the composition is checked on these maps
+(`TransposeMap`).
 
 - `transpose_spec`: the machine runs from `161` to `484`, the frame's words at `256` transposed,
   RSP and the loop's registers (`keptRegs`) kept, R9 incremented, the direction flag kept, memory
@@ -55,13 +59,51 @@ theorem s2_keeps : Keeps s2.S0 (.r9 :: keptRegs) = true := by heavy_decide
 theorem s3_keeps : Keeps s3.S0 (.r9 :: keptRegs) = true := by heavy_decide
 theorem s4_keeps : Keeps s4.S0 (.r9 :: keptRegs) = true := by heavy_decide
 
-theorem s0_src : SrcAll s0.S0 768 256 = true := by heavy_decide
-theorem s1_src : SrcAll s1.S0 768 768 = true := by heavy_decide
-theorem s2_src : SrcAll s2.S0 768 768 = true := by heavy_decide
-theorem s3_src : SrcAll s3.S0 768 768 = true := by heavy_decide
-theorem s4_src : SrcAll s4.S0 256 768 = true := by heavy_decide
+/-! The stages' maps: where each bit of the index `64 * z + c` comes from. -/
 
-theorem transpose_ok : TransposeOk = true := by heavy_decide
+def map0 : List Nat := [1, 2, 4, 512, 16, 32, 1024, 2048, 64, 128, 256, 8]
+def map1 : List Nat := [1, 2, 1024, 8, 16, 32, 64, 128, 256, 512, 4, 2048]
+def map2 : List Nat := [1, 512, 4, 8, 16, 32, 64, 128, 256, 2, 1024, 2048]
+def map3 : List Nat := [256, 2, 4, 8, 16, 32, 64, 128, 1, 512, 1024, 2048]
+def map4 : List Nat := [1, 2, 4, 8, 64, 128, 256, 512, 1024, 2048, 16, 32]
+
+theorem s0_map : MapOk (srcOk s0.S0 768 256) (srcW s0.S0 768 256) map0 = true := by heavy_decide
+theorem s1_map : MapOk (srcOk s1.S0 768 768) (srcW s1.S0 768 768) map1 = true := by heavy_decide
+theorem s2_map : MapOk (srcOk s2.S0 768 768) (srcW s2.S0 768 768) map2 = true := by heavy_decide
+theorem s3_map : MapOk (srcOk s3.S0 768 768) (srcW s3.S0 768 768) map3 = true := by heavy_decide
+theorem s4_map : MapOk (srcOk s4.S0 256 768) (srcW s4.S0 256 768) map4 = true := by heavy_decide
+
+theorem s0_src : SrcAll s0.S0 768 256 = true := srcAll_of_map s0_map
+theorem s1_src : SrcAll s1.S0 768 768 = true := srcAll_of_map s1_map
+theorem s2_src : SrcAll s2.S0 768 768 = true := srcAll_of_map s2_map
+theorem s3_src : SrcAll s3.S0 768 768 = true := srcAll_of_map s3_map
+theorem s4_src : SrcAll s4.S0 256 768 = true := srcAll_of_map s4_map
+
+/-- `chainSrc` on the stages' maps. -/
+def chainMap (z c : Nat) : Nat × Nat :=
+  let p := permW map4 z c
+  let p := permW map3 p.1 p.2
+  let p := permW map2 p.1 p.2
+  let p := permW map1 p.1 p.2
+  permW map0 p.1 p.2
+
+theorem chainSrc_map {z c : Nat} (hz : z < 64) (hc : c < 64) : chainSrc z c = chainMap z c := by
+  simp only [chainSrc, chainMap]
+  rw [(map_ok s4_map hz hc).2, map_at s3_map (permW_lt _ _ _), map_at s2_map (permW_lt _ _ _),
+    map_at s1_map (permW_lt _ _ _), map_at s0_map (permW_lt _ _ _)]
+
+/-- The stages' maps compose to the transpose. -/
+def TransposeMap : Bool :=
+  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦ chainMap z c == (c, z)
+
+theorem transposeMap_ok : TransposeMap = true := by heavy_decide
+
+theorem transpose_ok : TransposeOk = true :=
+  List.all_eq_true.mpr fun z hz ↦ List.all_eq_true.mpr fun c hc ↦ by
+    have h : (chainMap z c == (c, z)) = true :=
+      List.all_eq_true.mp (List.all_eq_true.mp transposeMap_ok z hz) c hc
+    show (chainSrc z c == (c, z)) = true
+    rw [chainSrc_map (List.mem_range.mp hz) (List.mem_range.mp hc), h]
 
 public section
 

@@ -162,7 +162,7 @@ theorem entry_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {g : Nat → Bit
 /-- **From the entry to `pre`.** -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st)
+      (fun st => ∃ g, At2 k m0 112 (Out σ0 S m0) noH pre (PP rt σ0 m0 P c) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA0 := entry_at (k := k) hpre hS
   have hv : ∀ i, pE i = false → gE m0 P c i = g0 m0 i := fun i hi => by
@@ -206,12 +206,13 @@ theorem entry_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
   have e18 : gOf σP E0 18 = tabA := by rw [hg 18 (by decide), h18, g0_18]
   have hkr : KeptR σ0 S m0 P c st'.data.dmem := fun a ha _ =>
     hso a fun h => ha.2.2 (hfr h).2.2
-  refine .done _ ⟨_, hA.next (B := pre) hm hpc (σ := σP) (p := 3) (lim := [(0, 0, 112)])
+  refine .done _ ⟨_, At2.toRel <| hA.next (B := pre) hm hpc (σ := σP) (p := 3) (lim := [(0, 0, 112)])
     (by decide +kernel) ?_ (alEnv_ok hpre hS (by decide +kernel) e17 e5 e18 hb hkr)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨hm.df.trans hpre.2.2.2.2.2.2.2.1,
-      ⟨RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.1, fun a h => .inl h⟩ hso hk
+      ⟨RtAt.frame (d := m0) ⟨hpre.2.2.2.2.2.2.2.2.1, ⟨hpre.2.2.2.2.2.2.2.2.2.1.1, hpre.2.2.2.2.2.2.2.2.2.1.2, rfl, rfl⟩,
+        fun a h => .inl h⟩ hso hk
         (fun a h ho => (hfr h).2.1 ho) (fun l hl i hi h => got_apart hpre (.inr (hfr h).2.2) hl hi rfl),
         HoleKept.of_sameOutside hso fun _ h => (hfr h).1⟩,
       hb⟩⟩

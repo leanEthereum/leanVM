@@ -52,11 +52,13 @@ theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell 
     (hcomp : j.Composes Jb H) (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 48).toNat = n →
-      At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st →
+      At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+        (relK σ0 T sc m0) →
       Eventually (step1 Host.exe) (fun s =>
-        (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s) ∨
+        (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cFr (PFr rt σ0 T pool wp cell sc m0 J) g' s
+          (relK σ0 T sc m0)) ∨
         (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC
-          (PC rt σ0 T pool wp cell sc m0 msg J) g' s) ∨ AtStop s) st := by
+          (PC rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0)) ∨ AtStop s) st := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro g st hn hA
@@ -99,20 +101,20 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     fun s hs => .done _ (.inr hs)
   -- `cX`/`cX2` to the stop
   have rX : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
-      (PXC rt S σ0 T pool wp cell sc m0 msg) g st → Eventually (step1 Host.exe) (fun s =>
+      (PXC rt S σ0 T pool wp cell sc m0 msg) g st (relK σ0 T sc m0) → Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
           AtStop s) st := fun g st hA =>
     (cX_step hp h hS hA).bind fun s hs => hs.elim
       (fun ⟨_, hY⟩ => (cY_step hp h hS hY).mono fun _ => .inl) (stop s)
   have rX2 : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
-      (PX2 rt S σ0 T pool wp cell sc m0 msg) g st → Eventually (step1 Host.exe) (fun s =>
+      (PX2 rt S σ0 T pool wp cell sc m0 msg) g st (relK σ0 T sc m0) → Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
           AtStop s) st := fun g st hA =>
     (cX2_step hp h hS hA).bind fun s hs => hs.elim
       (fun ⟨_, hY⟩ => (cY2_step hp h hS hY).mono fun _ => .inl) (stop s)
   -- `cP` to the stop, through `malloc`, the pins and the windows
   have rP : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
-      (PP rt σ0 T pool wp cell sc lanes m0) g st → Eventually (step1 Host.exe) (fun s =>
+      (PP rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
           AtStop s) st := fun g st hA => by
     refine (cP_step hp h hSa hmal hA).bind fun s hs => hs.elim (fun ⟨_, hM⟩ => ?_) (stop s)
@@ -130,7 +132,7 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     · exact stop s hs
   -- `cS` to `cP`: the shape and the plan
   have rS : ∀ g st, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS
-      (PS rt σ0 T pool wp cell sc lanes m0) g st → Eventually (step1 Host.exe) (fun s =>
+      (PS rt σ0 T pool wp cell sc lanes m0) g st (rtRel σ0.own) → Eventually (step1 Host.exe) (fun s =>
         (s.pc = Host.addrOf (k + 3673) ∧ CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) ∨
           AtStop s) st := fun g st hA => by
     refine (cS_step hp h hS hA).bind fun s hs => hs.elim (fun ⟨_, hQ⟩ => ?_) (stop s)
@@ -144,8 +146,8 @@ theorem keep_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
     · exact rP _ _ hP
     · exact stop s hs
   -- the start, `new` and `standard`
-  have hA0 := start_at (k := k) h hS (Out := OutK S σ0 pool wp T sc m0) (H := fun _ _ => False) (P := P0 m0)
-    (fun _ hp => hp.2) rfl
+  have hA0 := (start_at (k := k) h hS (Out := OutK S σ0 pool wp T sc m0) (H := fun _ _ => False) (P := P0 m0)
+    (fun _ hp => hp.2) rfl).toRel (rel := rtRel σ0.own)
   refine c0_step hp hA0 (fun s hs => .inr hs) fun st1 hm hpc hret => ?_
   refine (new_call h hSn hnew hA0 hm hpc hret).bind fun s hs => hs.elim (fun hN => ?_) (stop s)
   refine cN_step hp hN fun st2 hm2 hpc2 hret2 => ?_

@@ -200,9 +200,9 @@ theorem fresh_mu {g : Nat → BitVec 64} {d2 : MachineData}
 theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hfd : ∀ r, Spec (Kraken.label! fillDblSym) (FillDblPre r) (FillDblPost r)) (hdk : DfKept)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c199 (P199 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r1, c2, c3, c4, c5, cW⟩ := w199_ok
   refine At2.walk hp hA w199 ⟨trivial, rfl, trivial⟩
@@ -228,7 +228,6 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
   have hsg : ∀ b ∈ segBl c g, b ∈ bl := fun b hb ↦
     List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_of_mem _ hb))
   have hb0 := region0 hA (A := c199) rfl
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r1]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -345,9 +344,10 @@ theorem c199_step (hp : Placed WitnessProve.code k) (he : Entry c)
       exact hrun1.stackByte he hs b hb hin
   have hV2 := hV1.writeB he hk12 hsame hW hoff hdf2
   obtain ⟨lines2, σ2, hrun2⟩ := hV2.pk.run
-  refine ⟨callEff_rt he hA rfl hk01 hrun1 hr1
+  refine ⟨callEff_rt he hA rfl hrun1 hr1
       (List.mem_singleton_self _) (Wx := InRange (g 47) (24 * 2 ^ 4))
-      (fun p hp ↦ .inr (.inl ⟨_, hmb, hp⟩)) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hk12
+      (fun p hp ↦ .inr (.inl ⟨_, hmb, hp⟩)) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp))
+      (Gr := fun _ ↦ False) (fun p _ h ↦ hk12 p h)
       (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl (hstk p h)))
       hsv.1 _ _,
     fun q hq ↦ (by cases hq), ?_, fun q hq ↦ (by cases hq),

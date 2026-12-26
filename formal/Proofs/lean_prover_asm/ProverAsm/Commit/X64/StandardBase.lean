@@ -2,6 +2,9 @@ module
 
 public import ProverAsm.Commit.X64.StandardStatement
 public import Elf.X64.Sym
+public import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
+public import ProverX64V3Clmul.Runtime.Common
 
 /-!
 # `standard`'s run against the runtime
@@ -40,11 +43,12 @@ structure Traj (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (σ :
   inv : rt.Inv σ d
   live : LiveApart σ d
   got : GotSlots σ d
-  kept : Kept m0.dmem d
+  kept : KeptOff σ0.own m0.dmem d
   same : SameOutside m0.dmem d (Allowed σ0 S m0)
   own : ∀ p, σ.own p → σ0.own p ∨ (m0.dmem.get? p).isNone
   keeps : KeepsLive σ0 σ
   hole : ∀ p, InHole p → (m0.dmem.get? p).isNone → (d.get? p).isNone
+  threads : SameThreads σ0 σ
 
 /-- The entry's stack and runtime: `RtPre` at `m0`, the result's 48 bytes off the stack, not the runtime's and
 apart from the GOT slots. -/
@@ -65,9 +69,6 @@ theorem toNat_sub_of_le {a : BitVec 64} {n : Nat} (h : n ≤ a.toNat) :
   have : n < 2 ^ 64 := by omega
   rw [Nat.mod_eq_of_lt this]
   omega
-
-theorem kept_trans {d₁ d₂ d₃ : DataMem} (h₁ : Kept d₁ d₂) (h₂ : Kept d₂ d₃) : Kept d₁ d₃ :=
-  fun p h => h₂ p (h₁ p h)
 
 /-- The `k'` bytes from `n'` below `a` are among the `k` bytes from `n ≥ n'` below `a`, when they end below
 the latter's end. -/
@@ -113,34 +114,27 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {m0 : MachineData}
 
 omit [Kraken.Labels] in
-theorem allowed_of_unmapped {d : DataMem} (hk : Kept m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
-    Allowed σ0 S m0 p := by
-  right; right; right
-  cases h0 : m0.dmem.get? p with
-  | none => rfl
-  | some _ =>
-    have := hk p (by rw [h0]; rfl)
-    simp_all
+/-- What is not data memory along the run was the runtime's at the entry or no data memory then. -/
+theorem own_or_unmapped {d : DataMem} (hk : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
+    σ0.own p ∨ (m0.dmem.get? p).isNone :=
+  ProverX64V3Clmul.Runtime.isNone_of_keptOff hk h
 
 omit [Kraken.Labels] in
-theorem unmapped_of_kept {d : DataMem} (hk : Kept m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
-    (m0.dmem.get? p).isNone := by
-  cases h0 : m0.dmem.get? p with
-  | none => rfl
-  | some _ =>
-    have := hk p (by rw [h0]; rfl)
-    simp_all
+theorem allowed_of_unmapped {d : DataMem} (hk : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
+    Allowed σ0 S m0 p :=
+  (own_or_unmapped hk h).elim .inl fun h => .inr (.inr (.inr h))
 
 /-- **At the entry.** -/
 theorem traj_entry (h : RtPre rt S σ0 m0) : Traj rt S σ0 m0 σ0 m0.dmem where
   inv := h.2.1
   live := h.2.2.1
   got := h.2.2.2.2.1
-  kept := fun _ h => h
+  kept := fun _ _ h => h
   same := fun _ _ => rfl
   own := fun _ hp => .inl hp
   keeps := fun _ hb => hb
   hole := fun _ _ h => h
+  threads := ⟨rfl, rfl⟩
 
 /-- The entry's stack is not the runtime's at any point of the run. -/
 theorem Traj.not_own_scratch {d : DataMem} (ht : Traj rt S σ0 m0 σ d) (he : Entry rt S σ0 m0) {p : BitVec 64}
@@ -164,7 +158,8 @@ theorem rtPre_call {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
   have hrc : (rspOf d).toNat = (rspOf m0).toNat - c := by rw [hr, toNat_sub_of_le (by omega)]
   refine ⟨⟨by rw [hrc]; omega, by rw [hrc]; omega, fun i hi => ?_⟩, ht.inv, ht.live,
     fun p hp => ht.not_own_scratch he (scratchRet_sub hS hc hr h1 hp), ht.got, fun l hl i hi hp => ?_⟩
-  · refine ht.kept _ ?_
+  · refine ht.kept _ (he.pre.2.2.2.1 _ (scratch_scratchRet (scratchRet_sub hS hc hr h1
+      (ProverX64V3Clmul.Runtime.inRange_add (by omega) hi)))) ?_
     have := hS0.2.2 (S - (c + S') + i) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - (c + S') + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i by
@@ -181,8 +176,8 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
     Traj rt S σ0 m0 σ' d'.dmem where
   inv := hp.2.1
   live := hp.2.2.1
-  got := hp.2.2.2.2.2
-  kept := kept_trans ht.kept hp.1.2
+  got := hp.got
+  kept := ht.kept.step hp.keepOff ht.own
   same := by
     intro p hp'
     rw [hp.2.2.2.1 p fun h => ?_]
@@ -198,10 +193,11 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
     intro p h
     rcases hp.2.2.2.2.1 p h with h | h | h
     · exact ht.own p h
-    · exact .inr (unmapped_of_kept ht.kept h)
+    · exact own_or_unmapped ht.kept h
     · exact h.elim
   keeps := fun b hb => hk b (ht.keeps b hb)
   hole := fun p hp hn => hh p hp (ht.hole p hp hn)
+  threads := ⟨hp.threads.1.trans ht.threads.1, hp.threads.2.trans ht.threads.2⟩
 
 omit [Kraken.Labels] in
 theorem addr_of_inRange {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
@@ -209,7 +205,7 @@ theorem addr_of_inRange {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
   ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega⟩
 
 /-- **Across the function's own writes** to `W`: the entry's stack, the result's 48 bytes, and fresh bytes
-(the runtime's at the entry, or unmapped) of the live blocks; mapped memory stays mapped. -/
+(the runtime's at the entry, or unmapped) of the live blocks; mapped memory that is not the runtime's stays mapped. -/
 theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0 m0 σ d) (he : Entry rt S σ0 m0)
     (hs : SameOutside d d' W) (hk : Kept d d')
     (hW : ∀ p, W p → scratch m0 S p ∨ InRange (reg m0 .rdi) nttBytes p ∨
@@ -229,8 +225,8 @@ theorem traj_write {W : BitVec 64 → Prop} {d d' : DataMem} (ht : Traj rt S σ0
   have hS0 := he.pre.1
   refine ⟨rt.inv_frame σ d d' ht.inv fun p ho => hs p fun h => hnot p h ho,
     ⟨ht.live.1, ht.live.2.1, fun b hb => ⟨fun i hi => hk _ ((ht.live.2.2 b hb).1 i hi),
-      (ht.live.2.2 b hb).2⟩⟩, ⟨fun l hl => ?_, ht.got.2.1, ht.got.2.2⟩, kept_trans ht.kept hk, ?_, ht.own,
-      ht.keeps, ?_⟩
+      (ht.live.2.2 b hb).2⟩⟩, ⟨fun l hl => ?_, ht.got.2.1, ht.got.2.2⟩, ht.kept.trans_kept hk, ?_, ht.own,
+      ht.keeps, ?_, ht.threads⟩
   · obtain ⟨⟨hm, hv⟩, hnw, hno⟩ := ht.got.1 l hl
     have hb : ∀ i < 8, d'.get? (gotAddr l + BitVec.ofNat 64 i) = d.get? (gotAddr l + BitVec.ofNat 64 i) := by
       intro i hi

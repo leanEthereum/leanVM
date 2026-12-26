@@ -5,13 +5,12 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanCuts
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.Disp1Cuts
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!

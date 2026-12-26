@@ -64,11 +64,44 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData}
 
+/-- What the runtime could change after the dispatches since the start, it could change at the start. -/
+theorem rtMem_start {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem) {p : BitVec 64} (hp : RtMem σ T lines d.dmem p) :
+    RtMem σ0 T sc.lines m0.dmem p :=
+  (rtMem_trans hrt (hk.mono fun _ => .inl) hp).elim id fun ⟨_, hr, _⟩ => absurd hr List.not_mem_nil
+
+/-- The runtime owns no GOT slot's byte. -/
+theorem own_not_got {σ : RtState} {d : DataMem} (h : GotSlots σ d) {p : BitVec 64} (hp : σ.own p) : ¬ GotB p :=
+  fun ⟨l, hl, hin⟩ => by
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (h.1 l hl).2.1 hin
+    exact (h.1 l hl).2.2 i hi hp
+
+/-- A live block holds no GOT slot's byte. -/
+theorem live_not_got {σ : RtState} {d : DataMem} (h : GotSlots σ d) {b : BitVec 64 × Nat} (hb : b ∈ σ.live)
+    {p : BitVec 64} (hp : InRange b.1 b.2 p) : ¬ GotB p :=
+  fun ⟨l, hl, hin⟩ => by
+    refine h.2.1 b hb l hl _ hin ?_
+    rwa [eq_add_off]
+
+/-- **What the runtime could change at `transform`'s call is in its footprint**: none of it is a GOT slot's byte. -/
+theorem rtMem_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) {bb : BitVec 64 × Nat} {os : List (BitVec 64 × Nat)}
+    {p : BitVec 64} (hp : RtMem σ T lines d.dmem p) : TrW Sr σ0 σ T pool wp sc lines m0 bb os d p := by
+  rcases hp with ho | hu | ⟨i, hi, hl⟩
+  · exact ⟨own_not_got hrt.1.2.2 ho, .inl (.inr (.inl ho))⟩
+  · refine ⟨fun ⟨l, hl, hin⟩ => ?_, .inl (.inr (.inr (.inl hu)))⟩
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hrt.1.2.2.1 l hl).2.1 hin
+    exact not_none_of_some ((hrt.1.2.2.1 l hl).1.1 i hi) hu
+  · exact ⟨live_not_got hrt.1.2.2 ((hrt.2.2.1.1.2.2.2.1 i hi).2.1 (line_pos hl)) hl,
+      .inl (.inr (.inr (.inr (.inr (.inl ⟨i, hi, .inr hl⟩)))))⟩
+
 /-- **A byte of the fragment's outer memory**: no GOT slot's, and the runtime's, unmapped, a scratch's, the pool's
 at the start, or below the frame. -/
 theorem out_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) {a : BitVec 64}
     (hng : ¬ GotB a)
-    (ha : σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a ∨ PoolMem pool wp T m0.dmem a ∨
+    (ha : σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a ∨ (PoolMem pool wp T m0.dmem a ∨ 2 ≤ T ∧ LateMem σ0 T
+      sc.tbs a) ∨
       InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) a) :
     OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
   have hF := h.2.2.1
@@ -95,21 +128,23 @@ theorem out_of (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) 
     · rw [List.mem_singleton.mp hr] at hin
       exact .inr hin
   · exact .inl ⟨.inr (.inr (.inr (.inl hpm))), hk _
-      (fun hf => (hF.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩)
-      fun ht => hF.sharedApart.1 a hpm (.inl ht)⟩
+      (fun hf => (hF.written hpm).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hf⟩)
+      fun ht => hpm.elim (fun hp => hF.sharedApart.1 a hp (.inl ht)) fun ⟨hT, hl⟩ =>
+        (h.2.2.2.2.1.2.2.1 hT a hl).2.2.1 (.inl ht)⟩
   · exact .inl (outK_below h hS hb)
 
 /-- **`transform`'s footprint is the fragment's outer memory**, at a call from the frame's base after the dispatches
 since the start. -/
 theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {a : BitVec 64}
     {os : List (BitVec 64 × Nat)} (ha : TrW Sr σ0 σ T pool wp sc lines m0 bb os d a) : OutK S σ0 pool wp T sc m0 a ∨ Unm m0 a := by
   have hS : 8 ≤ S := by omega
   obtain ⟨hng, hx⟩ := ha
   have own : σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (sc.regions T) a := fun ho => by
-    rcases hrt.2.2.2.2.2.2 a ho with h1 | h1 | h1
+    rcases hrt.2.2.2.2.2.2.1 a ho with h1 | h1 | h1
     · exact .inl h1
     · exact .inr (.inl h1)
     · exact .inr (.inr (blocks_regions h1))
@@ -120,12 +155,12 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
   rcases hx with (hs | ho | hu | hpm | (⟨i, hi, hc | hl⟩ | ho | hu)) | hb | (⟨ho, -⟩ | ⟨c, hc, hc0, -, hin⟩)
   · exact .inr (.inr (.inr (.inr (Fragment.callee_scratch h.2.2.2.1.1 hSr hd hs).1)))
   · exact (own ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
-  · exact .inr (.inl (unm_of_kept hk hu))
-  · exact .inr (.inr (.inr (.inl (hrt.2.2.2.1 a hpm))))
+  · exact (rtMem_out (rtMem_of_none hk hu)).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
+  · exact .inr (.inr (.inr (.inl (pool_start hrt hpm))))
   · exact .inr (.inr (.inl ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩))
   · exact (rtm (hrt.2.2.2.2.1 i hi a hl)).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact (own ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
-  · exact .inr (.inl (unm_of_kept hk hu))
+  · exact (rtMem_out (rtMem_of_none hk hu)).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact (hfb.byte hb).elim .inl fun h1 => .inr (.inl h1)
   · exact (rtMem_out ho).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
   · exact (rtm (hrt.2.2.2.2.2.1 c hc hc0 a hin)).elim .inl fun h1 => .inr (h1.elim .inl fun h2 => .inr (.inl h2))
@@ -133,11 +168,13 @@ theorem trW_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
 /-- **A protected byte is not in `transform`'s footprint**, off the callee's stack and none of the pool's at the
 start. -/
 theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64} (hP : Prot σ0 T sc m0 p)
-    (hns : ¬ scratch d Sr p) (hnp : ¬ PoolMem pool wp T m0.dmem p) {os : List (BitVec 64 × Nat)} :
+    (hns : ¬ scratch d Sr p) (hnp : ¬ (PoolMem pool wp T m0.dmem p ∨ 2 ≤ T ∧ LateMem σ0 T sc.tbs p))
+      {os : List (BitVec 64 × Nat)} :
     ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ T sc.lines m0 os p) := by
-  have hsome : (d.dmem.get? p).isSome := hk p hP.2.1
+  have hsome : (d.dmem.get? p).isSome := hP.mapped hk
   have hnone : ¬ (d.dmem.get? p).isNone := fun hu => by
     rw [Option.isNone_iff_eq_none.mp hu] at hsome
     cases hsome
@@ -146,7 +183,7 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
   · exact hns hs
   · exact hP.not_own hrt ho
   · exact hnone hu
-  · exact hnp (hrt.2.2.2.1 p hpm)
+  · exact hnp (pool_start hrt hpm)
   · exact hsc ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self⟩, hc⟩
   · exact hsc ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
   · exact hP.not_own hrt ho
@@ -167,7 +204,8 @@ theorem prot_not_trW {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Mach
 frame's base. -/
 theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} :
     ¬ (DispatchMem Sr σ pool wp T { sc with lines := lines } d p ∨ InRange bb.1 bb.2 p ∨ NewB σ0 σ T sc.lines m0 os p) := by
@@ -177,12 +215,13 @@ theorem frame_not_out (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · have := (Fragment.callee_scratch h.2.2.2.1.1 hSr hd hs).2
     have hp' : (rspOf m0).toNat - 8 ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat + 2888 := hF.inFrag_iff.mp hp
     omega
-  · exact (hF.reads (.inl hpm)).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
+  · exact (hF.written hpm).2.2.2 ⟨_, List.mem_append_right _ List.mem_cons_self, hp⟩
 
 /-- **A frame byte is not in `transform`'s footprint** at a call from the frame's base. -/
 theorem frame_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
     {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : MachineData}
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) 
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
     (hd : rspOf d = Fragment.fragBase m0) {bb : BitVec 64 × Nat} (hfb : FreshK σ0 σ m0 bb d) {p : BitVec 64}
     (hp : Fragment.InFrag m0 2888 p) {os : List (BitVec 64 × Nat)} : ¬ TrW Sr σ0 σ T pool wp sc lines m0 bb os d p :=
   fun hx => frame_not_out h hSr hrt hk hd hfb hp hx.2
@@ -204,10 +243,10 @@ theorem fresh_not_trW (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc m
   · have := live_mapped hla hf.1 hp
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
-  · have hpm0 := hrt.2.2.2.1 p hpm
-    exact old ⟨(hF.reads (.inl hpm0)).2.1, poolReads_mapped h.2.2.2.2.1 (.inl (.inl hpm0))⟩
-  · have htls := h.2.2.2.2.1.2.2.2.1 i hi
-    exact old ⟨(htls.2.2.2 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
+  · have hpm0 := pool_start hrt hpm
+    exact old ⟨(hF.written hpm0).2.1, used_mapped h (hpm0.imp .inl fun ⟨hT, hl⟩ => lateMem_worker hT hl)⟩
+  · have htls := h.2.2.2.2.1.1.2.2.2.1 i hi
+    exact old ⟨(htls.2.2.2.1 p hc).1, mapped_at htls.1.2.2.2.2.2.2.2.2.1 hc⟩
   · exact hl i hi p hl' hp
   · exact live_not_own hla hf.1 hp ho
   · have := live_mapped hla hf.1 hp
@@ -264,7 +303,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat} 
 
 /-- **A byte of the regions from `cL` on** (`rsL`, `labsL`: the frame, the GOT slots of `malloc`, `free`, `memcpy`)
 is a frame byte or a GOT slot's. -/
-theorem regionL (hA : At2 k m0 8 Out H A P g st) (hrs : A.rs = rsL) (hl : A.labels = labsL) {r : Nat}
+theorem regionL {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs = rsL)
+    (hl : A.labels = labsL) {r : Nat}
     {b : BitVec 64} {n : Nat} (hr : (A.envAt k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     Fragment.InFrag m0 2888 (b + BitVec.ofNat 64 i) ∨ GotB (b + BitVec.ofNat 64 i) := by
   have hnw := hA.wf.noWrap r b n hr
@@ -341,9 +381,11 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     (hcomp : j.Composes Jb H) (hJR : SinkReady rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt Sr σ0 T pool wp cell sc m0 msg j H J)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rt σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
-      (PT rt σ0 T pool wp cell sc m0 msg J) g' s ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s) st := by
+      (PT rt σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ AtStop s)
+        st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
   have hF := h.2.2.1
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -364,7 +406,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     rw [sub_nat hw0 (g 48).isLt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (g 48).isLt; omega)]
   have hrsp := rsp_frag hA hrs hm rsp
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem st1.data.dmem :=
+    hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   refine (At2.callS (Stp := AtStop) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data) hA hm hpc
@@ -372,7 +415,7 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
       hsteps hcomp hAw) hpre rfl hok fun st2 hq => ?_).mono fun s h => h.elim (fun h => .inl ⟨_, h, by rw [e48]; omega⟩) .inr
   obtain ⟨σ', lines', deferred, deep, maxG, bs, dd, hbl, hsame, ⟨hD2, hsaved, hdf2, hso⟩, hheap, u0, u8, u16, u24, u32,
     hsd, hdN, hby, hdef1, hdef2, hrows⟩ := hq
-  have hk12 : Kept st1.data.dmem st2.data.dmem := hsaved.2
+  have hk12 : KeptOff (RtMem σ T lines st1.data.dmem) st1.data.dmem st2.data.dmem := hsaved.2
   have hfoot := hJT b (g 48).toNat (g 42) ev tb σ lines st1.data bs dd hb1 hw0 hwb hJ1 hbl hsame
   -- what neither the result's slot, the builder's, nor `transform`'s footprint holds keeps its bytes
   have keep12 : ∀ a, ¬ InLim (cL.envAt k g st.data) climL a →
@@ -385,7 +428,8 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   refine ⟨⟨fun a ha => keep12 a (fun h => ha (.inl h)) (fun h => ha (.inr (.inl h))),
       fun a ha => trW_out h hSr hrt1 hk1 hrsp hfb1 ha, fun r b' n hr i hi hx =>
         (regionL hA rfl rfl hr hi).elim (fun hf => frame_not_trW h hSr hrt1 hk1 hrsp hfb1 hf hx) fun hg => hx.1 hg,
-      hk12, hsaved.1⟩, fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide),
+      hk12.map_rt fun p hp => ⟨rtMem_trW hrt1 hp, .inl (rtMem_start hrt1 hk1 hp)⟩, hsaved.1⟩, fun c hc => absurd hc
+        List.not_mem_nil, fresh2_none (by decide),
     fun q hq => by simp [cT] at hq, fun q hq => by simp [cT] at hq,
     fun a ha => .inl (covered_all (l := cL.dirty ++ limL ++ climL) (gC_gok _ _ _ _ st2.data) hcov
       (ha.resolve_right fun h => h)), ?_⟩
@@ -404,10 +448,12 @@ theorem cL_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
     by show _ ∨ _; rw [look 38 (by decide)]; exact hfl, (look 43 (by decide)).trans v43,
     (look 47 (by decide)).trans v47, (look 49 (by decide)).trans (v49.trans (look 38 (by decide)).symm),
     (look 46 (by decide)).trans v46, by omega, σ', lines', ev, tb,
-    DispatchRt.trans hrt1 hD2 hk1 ⟨(rtK_start h).1, (rtK_start h).2.1, (rtK_start h).2.2.1⟩ h.2.2.2.2.1
-      (fun _ h => absurd h List.not_mem_nil), ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep
-        (live_step hD2 (hft r hr hn).1.1 hn (hft r hr hn).2.1) hk12, offLines_step hD2 hrt1.1.2.1 (hft r hr hn).1.1
-        (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep (live_step hD2 hfb1.1 hpos8 hlb) hk12,
+    DispatchRt.trans hrt1 hD2 (hk1.mono fun _ => .inl) ⟨(rtK_start h).1, (rtK_start h).2.1, (rtK_start h).2.2.1⟩
+      h.2.2.2.2.1
+      (fun _ h => absurd h List.not_mem_nil), ⟨?_, fun r hr hn => ⟨(hft r hr hn).1.keep_rt
+        hrt1.1.2.1 (hft r hr hn).2.1 (live_step hD2 (hft r hr hn).1.1 hn (hft r hr hn).2.1) hk12, offLines_step hD2
+          hrt1.1.2.1 (hft r hr hn).1.1
+        (hft r hr hn).2.1, (hft r hr hn).2.2⟩⟩, hfb1.keep_rt hrt1.1.2.1 hlb (live_step hD2 hfb1.1 hpos8 hlb) hk12,
     offLines_step hD2 hrt1.1.2.1 hfb1.1 hlb, hal, ?_, ?_⟩
   · -- the table: its slot and buffers keep their bytes
     refine nttAt_agree hN1 (noWrap_slot h (by decide) (by decide)) fun a ⟨r, hr, ha⟩ => keep12 a ?_ ?_

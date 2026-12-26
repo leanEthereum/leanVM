@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Link
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldEDyingNext
@@ -42,7 +42,7 @@ theorem split_of (hpre : DyingNextPre rt S σ0 fr m0) {n : Node} {h kk : Nat} (h
   exact path_split n h kk none hF hk
 
 /-- **A word the cut knows**, which the leaf did not write. -/
-theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy : SState}
+theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {r o : Nat} {v : Sym} (hw : ⟨r, o, 8, v⟩ ∈ A.words)
     {b : BitVec 64} {n : Nat} (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) (hon : o + 8 ≤ n)
     (hnone : ∀ t < 8, findWrite r (o + t) Sy.mem = none) :
@@ -55,7 +55,7 @@ theorem known_usize (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) {Sy 
   exact this
 
 /-- The length's new value at a cut of `BaseA`. -/
-theorem len_word (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true)
+theorem len_word (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : lenW ∈ A.words)
     (hnone : ∀ t < 8, findWrite 2 (64 + t) Sy.mem = none) {c : Nat} (hc64 : c < 2 ^ 64)
     (h23 : g 23 = BitVec.ofNat 64 c) : UsizeAt st'.data.dmem (off (reg m0 .rsi) 64) c := by
@@ -80,7 +80,7 @@ theorem load_len {F : List (BitVec 64 × Nat)} (hM : Mem rt σ0 m0 fr.blocks F s
 
 /-- **The leaf's entry**: the function returns its handle, the front the edge after it. -/
 theorem leaf_ret (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
     {n : Node} {h kk : Nat} (hs : Sit fr n h kk) (hk : kk < count n) {s : Step} {post : List Step}
     (hsp : Split m0.dmem n h kk [] s post) (hM : Mem rt σ0 m0 fr.blocks [] st.data)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) {a : Sym}
@@ -124,7 +124,7 @@ theorem off0 (a : BitVec 64) : off a 0 = a := BitVec.add_zero a
 
 /-- **At the front edge's leaf.** -/
 theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn ed (PEd rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn ed (PEd rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 0 g st := by
   obtain ⟨n, h, kk, ⟨hs, hk, hM, h1, h23⟩, hfr, h19, h21, h22⟩ := hA.p
   have hc : Std ed = true := rfl
@@ -202,7 +202,7 @@ theorem ed_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
 
 /-- **At the first leaf after the lazy root's descent.** -/
 theorem rt_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn DyingNext.rt (PRt rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn DyingNext.rt (PRt rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 1 g st := by
   obtain ⟨n, h, ⟨hs, hk, hM, h1, h23⟩, hfr, h19, hfe0⟩ := hA.p
   have hc : Std DyingNext.rt = true := rfl

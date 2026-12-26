@@ -266,7 +266,7 @@ off the call's stack, apart from the GOT slots, and no byte of a fresh block (on
 allocated, as every block it frees) in it. From `StartStatics`' placement only: no other
 assumption. -/
 theorem rhintJt_obj (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem)
-    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) :
+    (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) :
     CallerObjs σ d c.S [rhintJtRegion] ∧ GotApart rhintJtRegion.1 rhintJtRegion.2 ∧
       ∀ b, ProverX64V3Clmul.Shim.FreshB c.rc b → ∀ i < b.2,
         ¬ InRange rhintJtRegion.1 rhintJtRegion.2 (b.1 + BitVec.ofNat 64 i) := by
@@ -277,7 +277,7 @@ theorem rhintJt_obj (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.
   refine ⟨fun q hq ↦ ?_, hgot, fun b hf i hi hin ↦ ?_⟩
   · simp only [List.mem_singleton] at hq
     subst hq
-    refine ⟨fun i hi ↦ hk _ (held_rhintJt h hi).1, hnw, fun i hi ↦ ⟨fun ho ↦
+    refine ⟨fun i hi ↦ hk.getRt (held_rhintJt h hi).2.1 (held_rhintJt h hi).1, hnw, fun i hi ↦ ⟨fun ho ↦
       (held_rhintJt h hi).not_fresh (hn.2.2.2 _ ho), fun hs ↦ ?_⟩⟩
     unfold scratchRet at hs
     rw [hlo] at hs
@@ -295,7 +295,7 @@ theorem base_region {A : Cut2} (hrs : A.rs.take 6 = baseRs) {g : Nat → BitVec 
 theorem held_base (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st (rtRel c.σ₀.own)) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt c.k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     c.Held (b + BitVec.ofNat 64 i) := by
   have hreg : (A.envAt c.k g st.data).regions[r]? = (baseRs[r]?).map fun p ↦ (g p.1, p.2) :=
@@ -350,7 +350,7 @@ theorem held_base (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 
 /-- **The runtime's precondition at a call**: RSP the frame's base. -/
 theorem rtpre_of (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc σ d.dmem)
-    (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) : RtPre c.rt c.S σ d := by
+    (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) : RtPre c.rt c.S σ d := by
   have := h.rsp
   have hb := SC.base_toNat h
   have hl := low_toNat h
@@ -360,7 +360,7 @@ theorem rtpre_of (h : SHyp c) {σ : RtState} {d : MachineData} (hn : RtNow c.rc 
   refine ⟨⟨by rw [hrsp]; omega, by rw [hrsp]; omega, fun i hi ↦ ?_⟩, hn.1, hn.2.1,
     fun p hp ho ↦ stack_not_fresh h (hin p hp) (hn.2.2.2 _ ho), hn.2.2.1, fun l hl i hi hs ↦ ?_⟩
   · rw [hlo]
-    exact hk _ (stack_byte h (by omega)).1
+    exact hk.getRt (stack_byte h (by omega)).2 (stack_byte h (by omega)).1
   · exact h.rtpre.2.2.2.2.2 l hl i hi ((stack_scratch h).mp (hin _ hs))
 
 /-- A callee's footprint: the runtime's memory at `σ`, the callees' stack, the blocks `G` it gives
@@ -369,18 +369,11 @@ def Rc (c : SC) (σ : RtState) (G : BitVec 64 → Prop) (d1 : MachineData) (a : 
   σ.own a ∨ c.Below a ∨ G a ∨ (d1.dmem.get? a).isNone
 
 /-- A byte the runtime owned at `σ`, or that was not data memory at `d`, is fresh. -/
-theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) (hk : Kept c.m0.dmem d)
+theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c.rc σ d) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d)
     {a : BitVec 64} (h : σ.own a ∨ (d.get? a).isNone) : c.rc.Fresh a := by
   rcases h with h | h
   · exact hn.2.2.2 a h
-  · refine .inr ?_
-    unfold Unm
-    cases h0 : c.m0.dmem.get? a with
-    | none => exact Option.isNone_iff_eq_none.mpr h0
-    | some _ =>
-      have := hk a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
+  · exact hk.isNoneRt h
 
 /-- **A call into the runtime is a `CallEff`**: the runtime's `RtPost` writing `W`, RSP the frame's
 base, the runtime's memory fresh, the cut's base regions those of every cut and its others (from
@@ -388,15 +381,15 @@ base, the runtime's memory fresh, the cut's base regions those of every cut and 
 theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {σ σ' : RtState} {W G : BitVec 64 → Prop}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st (rtRel c.σ₀.own)) {σ σ' : RtState} {W G : BitVec 64 → Prop}
     {d1 d2 : MachineData} (hpost : RtPost c.rt c.S σ σ' W d1 d2)
-    (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : Kept c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
+    (hown : ∀ a, σ.own a → c.rc.Fresh a) (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem) (hrsp : rspOf d1 = c.base)
     {clim : List (Nat × Nat × Nat)} (hW : ∀ a, W a → InLim (A.envAt c.k g st.data) clim a ∨ G a)
     (hG : ∀ a, G a → c.rc.Fresh a)
     (hborn : ∀ r b n, 6 ≤ r → (A.envAt c.k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬ Rc c σ G d1 (b + BitVec.ofNat 64 i))
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 where
+    CallEff (A.envAt c.k g st.data) c.Out c.m0 B g' p clim (Rc c σ G d1) d1 d2 (rtRel c.σ₀.own) where
   frame := hpost.2.2.2.1.mono fun a ha ↦ by
     rcases ha with ha | ha | ha | ha
     · exact .inr (.inl (.inl ha))
@@ -413,14 +406,7 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     · exact hf a (hown a ha)
     · exact .inl (.inr (.inl ha))
     · exact hf a (hG a ha)
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : c.m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := hk0 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp ha] at this
-        cases this
+    · exact hf a (hk0.isNoneRt ha)
   apart r b n hr i hi := by
     by_cases h6 : r < 6
     · have hh := held_base h hrs hlab hA h6 hr hi
@@ -428,33 +414,27 @@ theorem callEff_rt (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
       · exact hh.not_fresh (hown _ ha)
       · exact hh.2.2.1 ha
       · exact hh.not_fresh (hG _ ha)
-      · have := hk0 _ hh.1
+      · have := hk0.getRt hh.2.1 hh.1
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · exact hborn r b n (by omega) hr i hi
-  kept := hpost.1.2
+  kept := hpost.keep.map_rt (f := fun R a ↦ Rc c σ G d1 a ∧ (R a ∨ Unm c.m0 a))
+    fun a h ↦ ⟨.inl h, hown a h⟩
   saved := hpost.1.1
 
 /-- **The runtime after a call** that gives back fresh blocks and writes the call's held ranges `W`,
 its memory fresh before. -/
 theorem rtNow_post {σ σ' : RtState} {W : BitVec 64 → Prop} {d1 d2 : MachineData}
     (hpost : RtPost c.rt c.S σ σ' W d1 d2) (hown : ∀ a, σ.own a → c.rc.Fresh a)
-    (hk0 : Kept c.m0.dmem d1.dmem)
+    (hk0 : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem)
     (hW : ∀ a, σ'.own a → W a → ¬ σ.own a → (d1.dmem.get? a).isSome → c.rc.Fresh a) :
     RtNow c.rc σ' d2.dmem := by
-  obtain ⟨-, hinv, hla, -, hown', hgot⟩ := hpost
+  obtain ⟨-, hinv, hla, -, hown', hgot, -⟩ := hpost
   refine ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩
   by_cases hs : σ.own a
   · exact hown a hs
   by_cases hm : (d1.dmem.get? a).isNone
-  · refine .inr ?_
-    unfold Unm
-    cases h0 : c.m0.dmem.get? a with
-    | none => exact Option.isNone_iff_eq_none.mpr h0
-    | some _ =>
-      have := hk0 a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp hm] at this
-      cases this
+  · exact hk0.isNoneRt hm
   · rcases hown' a ha with h | h | h
     · exact absurd h hs
     · exact absurd h hm
@@ -486,7 +466,7 @@ theorem todo_post (h : SHyp c) {σ σ' : RtState} {todo : List HeapBlock} {dh : 
 /-- **The frame's bytes from offset `o`** as a callee's object: data memory, not wrapping, none of
 the runtime's, off the call's stack (past the return address). -/
 theorem callerObj_frame (h : SHyp c) {σ : RtState} {d : MachineData}
-    (hn : RtNow c.rc σ d.dmem) (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat}
+    (hn : RtNow c.rc σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base) {o n : Nat}
     (ho : 8 ≤ o) (hn0 : 0 < n) (hn' : o + n ≤ fsz + 8) :
     CallerObjs σ d c.S [(c.base + BitVec.ofNat 64 o, n)] := by
   intro q hq
@@ -497,7 +477,7 @@ theorem callerObj_frame (h : SHyp c) {σ : RtState} {d : MachineData}
   refine ⟨fun i hi ↦ ?_, by unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega,
     fun i hi ↦ ⟨fun ho' ↦ ?_, fun hs ↦ ?_⟩⟩
   · rw [addr_add]
-    exact hk _ (held_frame h (by omega)).1
+    exact hk.getRt (held_frame h (by omega)).2.1 (held_frame h (by omega)).1
   · rw [addr_add] at ho'
     exact (held_frame h (by omega)).not_fresh (hn.2.2.2 _ ho')
   · unfold scratchRet at hs
@@ -507,7 +487,7 @@ theorem callerObj_frame (h : SHyp c) {σ : RtState} {d : MachineData}
 
 /-- **A list of the frame's ranges** as a callee's objects. -/
 theorem callerObjs_frame (h : SHyp c) {σ : RtState} {d : MachineData}
-    (hn : RtNow c.rc σ d.dmem) (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
+    (hn : RtNow c.rc σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
     {L : List (BitVec 64 × Nat)}
     (hL : ∀ q ∈ L, ∃ o n, q = (c.base + BitVec.ofNat 64 o, n) ∧ 8 ≤ o ∧ 0 < n ∧ o + n ≤ fsz + 8) :
     CallerObjs σ d c.S L := fun q hq ↦ by
@@ -530,7 +510,7 @@ theorem base0 {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8)) {g : Nat → BitV
 /-- **A frame word of a cut**: the word `slotW X (.var j)` of the cut holds ghost `j`. -/
 theorem frame_word {A : Cut2} (hA0 : A.rs[0]? = some (17, fsz + 8))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 fsz c.Out H A P g s) {X j : Nat}
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 fsz c.Out H A P g s (rtRel c.σ₀.own)) {X j : Nat}
     (hw : slotW X (.var j) ∈ A.words) :
     ProverAsm.Runtime.wordOf s.data.dmem (c.base + BitVec.ofNat 64 (slot X)) 8 = (g j).toNat := by
   have hb : (A.envAt c.k g s.data).base 0 = c.base := Env.base_eq (base0 hA0 hA.fixed s.data _)
@@ -687,11 +667,11 @@ ranges is as it was. -/
 theorem leaf_base (h : SHyp c) (hgot : GotApart c.res 296 ∧ GotApart c.outp 32) {A : Cut2}
     (hrs : A.rs.take 6 = baseRs) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 fsz c.Out H A P g st) {S : SState} {st1 : MachineState}
+    (hA : At2 c.k c.m0 fsz c.Out H A P g st (rtRel c.σ₀.own)) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt c.k g st.data) S st1.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin S lim = true) (hlim : limOk A lim = true) {todo : List HeapBlock}
     (hb : SBase c todo st.data) :
-    SBase c todo st1.data ∧ Kept c.m0.dmem st1.data.dmem ∧
+    SBase c todo st1.data ∧ KeptRel (rtRel c.σ₀.own) c.m0.dmem st1.data.dmem ∧
       ∀ a, ¬ InLim (A.envAt c.k g st.data) lim a → st1.data.dmem.get? a = st.data.dmem.get? a := by
   have hk := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw

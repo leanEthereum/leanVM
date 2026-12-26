@@ -32,7 +32,7 @@ open ProverAsm.Witness.Commit (Ent storeAll LayOk holdsAt_storeAll mapped_of map
 set_option maxRecDepth 100000
 
 /-- The runtime owns nothing and has handed out no block. -/
-def σL : RtState := ⟨fun _ ↦ False, []⟩
+def σL : RtState := ⟨fun _ ↦ False, [], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- No worker's scratch. -/
 def scL : Scratches := ⟨fun _ ↦ 0, 0, fun _ ↦ (0, 0)⟩
@@ -43,10 +43,7 @@ abbrev poolL : BitVec 64 := 0x30000000
 
 /-- The pool's memory: the `Pool` alone (no worker). -/
 theorem poolMemL_in {d : DataMem} {q : BitVec 64} (h : PoolMem poolL 0 0 d q) : InRegions [(poolL, 640)] q := by
-  rcases h with h | h | ⟨j, hj, -⟩
-  · exact ⟨_, List.mem_singleton_self _, h⟩
-  · simp [InRange, workerBytes] at h
-  · omega
+  exact absurd h.1 (by decide)
 
 /-- `prove_execution`'s frame (RSP `0` modulo `16`), the program, the execution, the result. -/
 abbrev rspL : BitVec 64 := 0x100000
@@ -58,7 +55,7 @@ abbrev resL : BitVec 64 := 0x220000
 its instructions' count `1` at `16`; the execution, its memory's length `1` at `24` and every table empty; the
 result. -/
 def entsL : List Ent := [
-  (0, 104, z 104),
+  (0, 104, (List.replicate 13 (w 0x401000)).flatten),
   (rspL, 2888, z 192 ++ w execL.toNat ++ z 2688),
   (progL, 24, z 16 ++ w 1),
   (execL, 296, z 24 ++ w 1 ++ z 264),
@@ -66,7 +63,7 @@ def entsL : List Ent := [
 
 theorem layOkL : LayOk (entsL.map fun e ↦ (e.1, e.2.1)) := by decide
 
-theorem entsL_len : ∀ e ∈ entsL, e.2.2.length = e.2.1 := by decide
+theorem entsL_len : ∀ e ∈ entsL, e.2.2.length = e.2.1 := by decide +kernel
 
 /-- The memory. -/
 def dmL : DataMem := storeAll {} entsL
@@ -88,8 +85,9 @@ theorem execAt_sL : execAt sL = execL := by
   decide
 
 theorem gotSlotsL : GotSlots σL dmL :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-    (gotWords_of (holdL 0 (by decide) : HoldsAt dmL (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide)
+    (gotWords_of (holdL 0 (by decide) : HoldsAt dmL (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten)
+      (by decide) (by decide +kernel))
     (by decide) (fun _ h ↦ h) (fun _ h ↦ absurd h List.not_mem_nil)
 
 /-- The regions `layout_of`'s call reads and writes, the result and the words read, at `sL`. -/
@@ -109,16 +107,18 @@ theorem layoutOfFrag_pre : LayoutOfFragPre rt 0 σL poolL 0 0x6000 0 scL proveLa
   have h3 : HoldsAt dmL execL (z 24 ++ w 1 ++ z 264) := holdL 3 (by decide)
   refine ⟨rfl, by decide, ⟨by decide, noWrap_of (by decide), hm, fun i hi ↦ ⟨fun h ↦ h, ?_⟩, ?_,
     gotApart_at gotAddr_dm (by decide) (by decide) (Or.inl (by decide)),
-    fun _ hr ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
+    fun _ _ ⟨r, hr, _⟩ ↦ by simp [Scratches.regions] at hr, fun _ h ↦ absurd h List.not_mem_nil⟩,
     ⟨⟨Nat.zero_le _, by decide, by
       rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]; exact mapped_of (holdL 1 (by decide)) 8
-        (by decide)⟩, trivial, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
+        (by decide)⟩, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ h ↦ absurd h List.not_mem_nil, List.Pairwise.nil,
         fun _ h ↦ absurd h List.not_mem_nil⟩, fun _ _ h ↦ h, gotSlotsL,
       by unfold GotOffStack scratchRet InRange; decide⟩, ?_, mapped_of (holdL 4 (by decide)) 16 (by decide), ?_, ?_, ?_, ?_, ?_⟩
   · rintro ⟨r, hr, -⟩; simp [Scratches.regions] at hr
   · rw [frameL_eq, show proveLayoutOfLoc.result sL = 0x220000 from rfl]
     exact sharedApart_regions [(poolL, 640)] staticLay (fun _ ↦ poolMemL_in)
       (fun _ ↦ statics_in addr_topology addr_pool addr_panic)
+      (fun q h ↦ by rcases h with ⟨i, hi, -⟩ | ⟨h, -⟩ <;> omega)
+      (fun h ↦ absurd h (by decide)) (fun h ↦ absurd h (by decide))
       (by rw [addr_topology]; exact noWrap_of (by decide)) (by rw [addr_pool]; exact noWrap_of (by decide))
       (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide)) (regionsApart_of _ _ (by decide))
       (fun _ _ h ↦ h) gotAddr_dm (by decide) (by decide)

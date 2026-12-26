@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **RSP at a leaf** pointing `o` bytes into the frame. -/
 theorem rsp_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 6568))
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) (h0 : A.rs[0]? = some (17, 6568))
     {S : SState} {d' : MachineData} (hm : Match (A.envAt k g st.data) S d') {o : Nat}
     (hs : S.reg .rsp = some (.ptr 0 o)) : rspOf d' = c.base + BitVec.ofNat 64 o := by
   have hb : (A.envAt k g st.data).regions[0]? = some (g 17, 6568) := by
@@ -58,7 +58,7 @@ theorem base_clean_of (he : Entry c) {B : Cut2} {more : List (Nat × Nat)}
 theorem base_clean (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A.rs = baseRs ++ more)
     (hlab : A.labels = gotLs) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) {r : Nat} (hr : r < 5) {b : BitVec 64} {n : Nat}
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) {r : Nat} (hr : r < 5) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) : Clean c b n := by
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts hrs hlab hA
   exact base_clean_of he hrs h17 h5 h18 h19 h20 hr hb
@@ -67,7 +67,7 @@ theorem base_clean (he : Entry c) {A : Cut2} {more : List (Nat × Nat)} (hrs : A
 are safe. -/
 theorem RtNow.leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) {σ' : RtState} {bl : List (BitVec 64 × Nat)}
     (hrt : RtNow c σ' bl st.data) {S : SState} {d' : MachineData}
     (hm : Match (A.envAt k g st.data) S d') {lim : List (Nat × Nat × Nat)}
     (hW : writesWithin S lim = true)
@@ -81,7 +81,7 @@ theorem RtNow.leaf {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 /-- The frame's ranges are safe. -/
 theorem frame_safe (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 6568))
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) (h0 : A.rs[0]? = some (17, 6568))
     {σ' : RtState} (hown : ∀ p, σ'.own p → Heapish c p) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[0]? = some (b, n)) :
     n = frameSize + 8 ∧ ∀ i < n, Safe σ' (b + BitVec.ofNat 64 i) := by
@@ -95,13 +95,13 @@ theorem frame_safe (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pro
 /-- **A runtime call from a cut over the base regions** is a `CallEff`. -/
 theorem callEff_base (he : Entry c) {A B : Cut2} (hrs : A.rs = baseRs) (hlab : A.labels = gotLs)
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own))
     {S : SState} {d1 d2 : MachineData} (hm : Match (A.envAt k g st.data) S d1)
     {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)} (hrt : RtNow c σ' bl d1)
-    (hd : rspOf d1 = c.base) (hk0 : Kept c.m0.dmem d1.dmem)
+    (hd : rspOf d1 = c.base) (hk0 : KeptOff c.σ.own c.m0.dmem d1.dmem)
     (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2) {g' : Nat → BitVec 64} {p : Nat}
     {clim : List (Nat × Nat × Nat)} :
-    CallEff (A.envAt k g st.data) (Out c) c.m0 B g' p clim (rtFoot c σ' d1) d1 d2 := by
+    CallEff (A.envAt k g st.data) (Out c) c.m0 B g' p clim (rtFoot c σ' d1) d1 d2 (rtRel c.σ.own) := by
   have hr5 : ∀ r b n, (A.envAt k g st.data).regions[r]? = some (b, n) → r < 5 := fun r b n hb =>
     by
       have := regions_lt (B := A.toCut) (g' := g) hb
@@ -166,7 +166,7 @@ theorem NibsAt.keep {N : BitVec 64} {e : Nat} {d d' : DataMem} (h : NibsAt c N e
 /-- The frame's region of a cut whose region 0 is the frame. -/
 theorem region0 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 6568)) :
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) (h0 : A.rs[0]? = some (17, 6568)) :
     (A.envAt k g st.data).regions[0]? = some (c.base, 6568) := by
   show (A.regions g)[0]? = _
   rw [Cut.regions_get, h0]
@@ -190,7 +190,7 @@ theorem align_ok (he : Entry c) {env : Env} {n : Nat} (h0 : env.regions[0]? = so
 handed out. -/
 theorem weights_same (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) (hH : ∀ a, H g a → Heapish c a)
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) (hH : ∀ a, H g a → Heapish c a)
     (hd : ∀ q ∈ A.dirty, ∀ b n, (A.envAt k g st.data).regions[q.1]? = some (b, n) → q.2.2 ≤ n ∧
       ((b = c.base ∧ n = frameSize + 8) ∨ ∀ i < n, Heapish c (b + BitVec.ofNat 64 i))) :
     ∀ i < 24 * c.len, st.data.dmem.get? (c.w + BitVec.ofNat 64 i) =

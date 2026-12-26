@@ -18,9 +18,9 @@ below it (`PackedEq.CallAt`, `PackedEq.pre_of_call`), and may dispatch (`fill_eq
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-  ProverX64V3Clmul.Field.MultilinearMleEval
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -92,17 +92,16 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
+  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
 
 /-- **The call of `packed_eq`**: from `L11`, under `packed_eq`'s contract for the dispatch of the
-worker `w0` at `cell`, the machine reaches 35 (`AtC35`) or a stop. -/
-theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
+worker `0` at `cell`, the machine reaches 35 (`AtC35`) or a stop. -/
+theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T pool wp cell sc σ.thr))
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
-    (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (cont : ∀ σc Lc p st', AtC35 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines point m0 σc Lc p st' →
+    (cont : ∀ σc Lc p st', AtC35 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines point m0 σc Lc p st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
@@ -111,7 +110,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   unfold evalStack at hS
   have hst : StackOk m0 S := hrt.1
   obtain ⟨⟨hS0, hR8, hsmap⟩, -, -, hsown, -, -⟩ := id hrt
-  set X := mleDisp T pool wp cell w0 sc with hX
+  set X := mleDisp T pool wp cell sc σ.thr with hX
   set Rs := (rspOf m0).toNat with hRs
   have hst160 : StackOk m0 160 := ⟨by omega, hR8, fun i hi ↦ by
     have := hsmap (S - 160 + i) (by omega)
@@ -134,7 +133,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     rw [EqTabSer.toNat_add (by rw [hfbN]; omega), hfbN]
   -- The dispatch's shared bytes are off the stack, so the frame holds none of them.
   have hshS : ∀ q, scratchRet m0 S q → ¬ X.Shared sc.lines m0.dmem q := fun q hq ↦ hP.stack q hq
-  have hd := hP.dispAt hw0 hlt
+  have hd := hP.dispAt
   -- The walk from `L11`.
   set d := st.data with hd'
   let env : Env := Env.ofMachine d [(fb m0, 168)] (fun _ ↦ 0) (Host.addrOf (k + 35)).toBitVec
@@ -190,7 +189,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   set lv := lowOf n with hlv
   have hlvle : lv ≤ point.length := by rw [hn]; exact Nat.min_le_left _ _
   have hlen : (point.take lv).length = lv := by rw [List.length_take]; exact Nat.min_eq_left hlvle
-  have hptR := hrg.1 (reg m0 .rcx, 24 * point.length) (by simp [mleRegions])
+  have hptR := hrg.1.1 (reg m0 .rcx, 24 * point.length) (by simp [mleRegions])
   have hpt' : BytesAt mc.dmem (reg m0 .rcx) (point.flatMap E.toBytes) := fun i hi ↦ by
     rw [hc.agree hst (Fragment.not_scratchRet_of_offStack hst hptR.1 (FillTab.inRange_add_of_lt
       (by rwa [length_flatMap_E] at hi)))]
@@ -201,14 +200,11 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     rw [hpt i hi']
     rfl
   have hrA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * (point.take lv).length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-      (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
+    PackedEq.area_of_arg hP (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
       (by show 0 < 24 * point.length; omega)
       (by show 24 * (point.take lv).length ≤ 24 * point.length; omega) hmap
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hP htab (by simp) (by simp [tlsIndexRegions])
+    PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) htab
   have hrcx1 : reg mc .rsi = reg m0 .rcx :=
     (hreg1 _ _ hsiC).trans (H.regs .rcx (by simp))
   have hlvS : lvS.eval env = BitVec.ofNat 64 lv := by
@@ -226,7 +222,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   have hlv10 : lv ≤ 10 := Nat.min_le_right _ _
   have hlen' := hlen
   have hpreP := PackedEq.pre_of_call (r := point.take lv) (o := 72) (Sc := Sc) hc
-    hrt hd hshS
+    hrt hd hshS hP.there
     (hm1.df.trans (H.df.trans hdf0)) (by rw [hrspN]; omega)
     (by
       rw [hlen]
@@ -249,7 +245,7 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
   refine call_leafS (l := Field.MultilinearPackedEq.entryLabel) hpc1
     (hPE (S - 160) σ sc.lines (X.W sc.lines mc.dmem) (point.take lv)) hpreP
     (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
-  obtain ⟨hsv2, hdf2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, harr, hnl⟩ := hpost
+  obtain ⟨hsv2, hdf2, hhk2, σp, p, Fp, h0, h8, h16, hwts, hpos, hlive, Lp, hD, hnlA, hnlP, hsi, hnl⟩ := hpost
   set m2 := st2.data with hm2def
   have hW : 2 ^ (point.take lv).length / 8 = wOf n := by rw [hlen]
   simp only [hW] at h0 h8 h16 hwts hpos hnlP hnl
@@ -289,8 +285,8 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
     fun q hq ↦ hsv2.1 q (hcs q hq)
   have hkc' : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r14, .r15], reg mc q = reg d q := fun q hq ↦
     reg_of_keepsAll hreg1 hkC hq
-  have harr02 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m2.dmem.get? q = m0.dmem.get? q :=
-    fun hT q hq ↦ (harr hT q hq).trans (harrc hT q hq)
+  have hsi02 : 2 ≤ X.T → CallSince X.T X.p X.wp [] σ sc.lines m0.dmem σp Lp m2.dmem := fun hT ↦
+    (hd.since_frame hT F0c (fun _ h ↦ h.elim) fun q hq ↦ hc.agree hst fun hs ↦ hshS q hs hq).trans (hsi hT)
   have hrtc : RtPre rt (S - 160) σ mc := hc.rtPre hrt
   have hscr : ∀ {q : BitVec 64}, scratch mc (S - 160) q → scratch m0 S q := fun {q} hq ↦ by
     rw [KeccakGkr.scratch_iff (by rw [hrspN]; omega), hrspN] at hq
@@ -343,13 +339,14 @@ theorem packed_call (hp : Placed code k) (hPE : PackedEqSpec rt Sc (mleDisp T po
           · exact .inr (.inr (.inl ((hWc q).mp hq))))
         fun q hq ↦ hq.elim (fun h ↦ h.elim) .inl
       live := hlive
-      newLines := fun i hi q hq ↦ rtMem_of_newLine hD harr02 hi hq (by
+      newLines := fun i hi q hq ↦ rtMem_of_newLine hD hsi02 hi hq (by
         rcases hnlA i hi q hq with h | h | h
         · exact .inl h
         · exact .inr (.inl (KeccakGkr.isNone_of_kept hkc h))
         · exact .inr (.inr ((hWc q).mp h)))
       disp := hD
-      arr := harr02 }
+      since := hsi02
+      hole := (hole_writes (d := 160) (n := 160) hrt.1 hsame le_rfl (by omega)).trans hhk2 }
     nl := hnl
     wts := hwts 0
     p0 := (hpos (wOf_pos hn3)).1

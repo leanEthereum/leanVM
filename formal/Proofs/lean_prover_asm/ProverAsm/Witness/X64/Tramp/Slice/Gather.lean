@@ -3,6 +3,8 @@ module
 public import ProverAsm.Witness.X64.Tramp.Slice.GatherWalks
 public meta import ProverAsm.Witness.X64.Tramp.Slice.GatherWalks
 public import ProverAsm.Heavy
+-- The walks' states, which `decide +kernel` unfolds.
+import all ProverAsm.Witness.X64.Tramp.Slice.GatherWalks
 
 /-!
 # A turn of the slice's gather on the machine

@@ -19,18 +19,14 @@ neither does the call.
 takes the trampoline's `JobSpec`. The closure is the prover's code, whose proofs give its contract;
 `Once::call` is std's, so its contract is the runtime's.
 
-**Concurrency.** The calls on one `Once` are linearizable, the initializing call's whole run (the
-closure's run and the store of `0`) one atomic step: a concurrent caller finds the word `1`, waits
-inside `Once::call` (no futex contract of its own is needed), and returns after that step, with the
-word `0` and the value the one initializer wrote; the closure runs exactly once. So in the
-sequential view of a run (as `DrainSpecLinearizable` takes a job's claims), every call starts with
-the word `3` (it initializes) or `0` (it returns at once, changing nothing but its stack). A job
-whose claims may call `Once::call` on a shared `Once` lists the word among its atomic words (an
-aligned 4-byte word: `lock cmpxchgl`, `xchgl`, a plain `movl` acquire load) and takes the call as
-one step. A vector read of the word after its final value `0` (as `bounded_dlog`'s `vmovdqu` of the
-giant step, which covers it) is allowed (`TCB-runtime.md`, the ownership discipline). This holds because no other code reads the `OnceLock`'s value but
-after an acquire load of the word `0`, and the closure's other effects are the allocator's, which
-is thread-safe.
+**Concurrency.** `OnceCallSpec` is the sequential view: one thread runs, so a call starts with the word `3` (it initializes) or
+`0` (it returns at once, changing nothing but its stack). The pool's machine does not take an initializing call as one step: it
+begins, the closure runs as the claim's own code with other workers between its segments, and it publishes (`OnceBeginIn`,
+`OnceEndIn`, `OnceDoneIn` in `Runtime/Pool.lean`, which take `OnceCallback`, `OnceReturn` and `OncePost` apart). A caller that
+finds the word RUNNING (`1`, or `5` with a waiter) has no move until the word is another one. A vector read of the word after its
+final value `0` (as `bounded_dlog`'s `vmovdqu` of the giant step, which covers it) is allowed (`TCB-runtime.md`). It assumes that from the
+call's start to its return no other thread writes a byte that the call or its closure reads or writes, but the runtime's memory and
+the word's bit `QUEUED` (`4`), which a waiting caller sets.
 -/
 
 namespace ProverAsm.Runtime
@@ -62,19 +58,37 @@ def OnceCallback [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m1 :
     SameOutside m.dmem m1.dmem (fun p ↦ onceFrameAt m p ∨ InRange (reg m .rdi) 4 p) ∧
     RtPre rt S σ m1
 
-/-- The closure's return, from `m1` to `m2`, as `Once::call` needs it: the callee-saved registers
-kept, the direction flag clear, neither `Once::call`'s stack (from the closure's return address to
-the entry's RSP) nor the `Once` word written, and the hole left alone (`HoleKept`: the closure is
+/-- The closure's return, from `m1` to `m2`, with the runtime at `σ` at its entry, as `Once::call` needs
+it: the callee-saved registers kept, no byte unmapped but the runtime's memory (`SavedOff σ.own`), the direction flag clear, neither `Once::call`'s stack (from the closure's return address to
+the entry's return address, that one included: std's code returns by it) nor the `Once` word written, and the hole left alone (`HoleKept`: the closure is
 the prover's code, whose contract gives it). -/
-def OnceReturn (m m1 m2 : MachineData) : Prop :=
-  Saved m1 m2 ∧ m2.df = false ∧
-    (∀ p, InRange (rspOf m1) (rspOf m - rspOf m1).toNat p ∨ InRange (reg m .rdi) 4 p →
+def OnceReturn (σ : RtState) (m m1 m2 : MachineData) : Prop :=
+  SavedOff σ.own m1 m2 ∧ m2.df = false ∧
+    (∀ p, InRange (rspOf m1) ((rspOf m - rspOf m1).toNat + 8) p ∨ InRange (reg m .rdi) 4 p →
       m2.dmem.get? p = m1.dmem.get? p) ∧ HoleKept m1 m2
 
+/-- **The GOT slot of `__errno_location`**, which the pinned `Once::call` loads in its prologue
+(`movq __errno_location@GOTPCREL(%rip), %r15`), for a call with `S` bytes of stack: 8 bytes of data
+memory that do not wrap around, none of them on the stack or the return address (`scratchRet m S`), which
+the pushes write before the load. Its value is not stated: the code calls through it (`callq *%r15`) only
+after a futex wait fails, and it waits only from the word `1`, which no call starts from in the
+sequential view (module doc); from `3` or `0` the run never reaches the call. A load from bytes that
+are not data memory stops the machine, so the slot must be mapped all the same. `__errno_location` has no
+contract and is not one of `runtimeSyms`, so `RtPre` does not give this: a caller of `Once::call` carries
+it from the loaded image, whose GOT holds the slot. On the pool's machine a waiting caller
+reaches the call; there the slot is one of `threadSyms`. -/
+def OnceErrnoSlot [Kraken.Labels] (S : Nat) (m : MachineData) : Prop :=
+  Mapped m.dmem (gotAddr "__errno_location") 8 ∧ NoWrap (gotAddr "__errno_location") 8 ∧
+    ∀ i < 8, ¬ scratchRet m S (gotAddr "__errno_location" + BitVec.ofNat 64 i)
 /-- **`Once::call`'s entry**, apart from its closure's, with the runtime at `σ`, `S` bytes of stack
 for the closure and the closure at `f`: RSP `8` modulo `16` (System V), the `Once` word `3` or `0`
 (the sequential view, module doc), data memory the runtime does not own, apart from the stack and
-from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around.
+from the runtime's GOT slots, and the vtable's `call_mut` word `f`, not wrapping around, off
+`Once::call`'s stack (its frame and its return address) and off the `Once` word. The pinned code
+pushes its frame and sets the word to `1` before it loads `call_mut` (`callq *32(%rax)`), so a
+`call_mut` word in the frame or on the word would be overwritten first; every pinned call site
+passes a static `.data.rel.ro` vtable. The prologue also loads the GOT slot of `__errno_location`, which
+must be data memory off the stack (`OnceErrnoSlot`) and apart from the `Once` word.
 `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
 def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) (m : MachineData) :
     Prop :=
@@ -83,7 +97,9 @@ def OncePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (f : Int64) 
     NoWrap (reg m .rdi) 4 ∧
     (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p) ∧
     GotApart (reg m .rdi) 4 ∧ WordAt m.dmem (reg m .rdx + 32#64) 8 f.toBitVec.toNat ∧
-    NoWrap (reg m .rdx + 32#64) 8
+    NoWrap (reg m .rdx + 32#64) 8 ∧
+    (∀ p, InRange (reg m .rdx + 32#64) 8 p → ¬ scratchRet m (S + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p) ∧
+    OnceErrnoSlot (S + onceFrame) m ∧ Apart (reg m .rdi) 4 (gotAddr "__errno_location") 8
 
 /-- **`Once::call`'s return**, from its entry `m` to `m'`, with the runtime at `σ`, `S` bytes of
 stack for the closure and the closure's own post `Q`: the callee-saved registers kept, the direction
@@ -99,9 +115,9 @@ flag clear, and:
 `OnceCallSpec` and `OnceCallIn` (`Runtime/Pool.lean`) share it. -/
 def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
     (Q : MachineData → MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
-  Saved m m' ∧ m'.df = false ∧
+  SavedOff σ.own m m' ∧ m'.df = false ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt S σ m m1 ∧
-      OnceReturn m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
+      OnceReturn σ m m1 m2 ∧ Q m m1 m2 ∧ Kept m2.dmem m'.dmem ∧
       WordAt m'.dmem (reg m .rdi) 4 0 ∧
       SameOutside m2.dmem m'.dmem
         (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (S + onceFrame) p)) ∧
@@ -110,13 +126,21 @@ def OncePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState)
 
 /-- **`Once::call`'s contract**, with the runtime at `σ` and `S` bytes of stack for the closure,
 for a closure at `f` that from each entry `m` meeting `P` returns as `OnceReturn` says, with
-`Q m`, or stops: from an entry `m` meeting `P` and `OncePre`, the call either stops or returns as
-`OncePost` says. -/
+`Q m`, or stops in `Stp`: from an entry `m` meeting `P` and `OncePre`, the call either stops in `Stp`
+or returns as `OncePost` says. So the call stops only where its closure does. Trusted: `Once::call`'s own
+code reaches no stop entry. Its calls are the closure's, the `futex` wait and wake, whose failures it
+ignores, and `__errno_location`; its landing pad (`_Unwind_Resume`) is entered only when the closure
+unwinds, which is past a stop entry.
+
+`OncePre` excludes a word that is poisoned (`2`) at the entry. A closure that calls `Once::call` on the same
+word would wait there for ever; the premise on the closure excludes it, as it says that the closure's run
+ends, in its return or a stop. -/
 def OnceCallSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ (σ : RtState) (f : Int64) (P : MachineData → Prop)
+  ∀ (Stp : MachineState → Prop) (σ : RtState) (f : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → MachineData → Prop),
-    (∀ m, P m → SpecOrStop f (OnceCallback rt S σ m) (fun m1 m2 ↦ OnceReturn m m1 m2 ∧ Q m m1 m2)) →
-    SpecOrStop (Kraken.label! onceCallLabel)
+    (∀ m, P m → SpecOrStopIn Stp f (OnceCallback rt S σ m)
+      (fun m1 m2 ↦ OnceReturn σ m m1 m2 ∧ Q m m1 m2)) →
+    SpecOrStopIn Stp (Kraken.label! onceCallLabel)
       (fun m ↦ P m ∧ OncePre rt S σ f m) (OncePost rt S σ Q)
 
 end

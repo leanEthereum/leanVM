@@ -33,7 +33,8 @@ theorem new_spec [Host] {k : Nat} (hp : Placed code k) (hent : Kraken.label! new
   intro σ0 nl rw dw lw m0 hpre
   rw [hent]
   refine Cfg.spec2 node (fun _ => Hp Srt σ0 m0) (fact rt σ0 m0 nl rw dw lw) μ
-    (Q := Done rt S lanes nl rw dw lw σ0 m0) (fun j g st h => ?_) (j := 0) (entry_at (k := k) hpre hS)
+    (Q := Done rt S lanes nl rw dw lw σ0 m0) (fun j g st h => ?_) (j := 0) (rel := rtRel σ0.own)
+      (entry_at (k := k) hpre hS).toRel
   match j, h with
   | 0, h => exact step0 hp hpre hS hmal h
   | 1, h => exact step1 hp hpre hS hkf h

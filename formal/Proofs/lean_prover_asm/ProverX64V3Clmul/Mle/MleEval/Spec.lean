@@ -9,7 +9,7 @@ public import ProverX64V3Clmul.Mle.MleEval.PathC
 
 `mleEval_spec`: `MleEvalSpec`, from `mle_eval`'s entry (`head`) through its three paths, no
 coordinate (`pathA`), one or two (`pathB`), three or more (`pathC`), under its callees' contracts
-(`malloc`, `free`, `fold_ladder`, and `packed_eq` for every worker's dispatch), with
+(`malloc`, `free`, `fold_ladder`, and `packed_eq` for every dispatch of the thread), with
 `evalStack Sc` bytes of stack. The runtime's live blocks each have a byte (`LivePos`), from `RtPre`'s
 `LiveMapped` (`livePos_of_liveMapped`).
 -/
@@ -18,7 +18,7 @@ namespace ProverX64V3Clmul.Mle.MleEval
 
 open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.Statement
   ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost)
+open ProverAsm.Contract.Commit.MleEvalPar (MleEvalSpec)
 open ProverX64V3Clmul.Field.MultilinearMleEval (code)
 open ProverX64V3Clmul.Mle.FillTab (mleDisp)
 open ProverX64V3Clmul.Mle.FoldLadder (FoldLadderSpec)
@@ -28,16 +28,15 @@ public section
 
 variable [Host] {k : Nat}
 
-/-- **`mle_eval`'s contract**: `MleEvalSpec`'s. -/
-theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell : BitVec 64}
-    (hPE : ∀ T pool wp w0 (sc : Scratches), PackedEqSpec rt Sc (mleDisp T pool wp cell w0 sc))
+/-- **`mle_eval`'s contract** (`MleEvalSpec`), under `packed_eq`'s for every dispatch of the thread
+whose block is `tb`, `SCRATCH` at `off`. -/
+theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell tb : BitVec 64} {off : Nat}
+    (hPE : ∀ T pool wp (sc : Scratches) thr, sc.tbs 0 = tb → sc.off = off →
+      PackedEqSpec rt Sc (mleDisp T pool wp cell sc thr))
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : evalStack Sc ≤ S) (hSc : 160 ≤ Sc) :
-    ∀ σ T pool wp (sc : Scratches) table point,
-      SpecOrStop (Kraken.label! ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel)
-        (MleEvalPre rt S σ T pool wp cell sc table point)
-        (MleEvalParPost rt S σ T pool wp cell sc table point) := by
-  intro σ T pool wp sc table point m0 hpre
+    MleEvalSpec rt S cell tb off := by
+  intro σ T pool wp sc table point htb hoff m0 hpre
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, -, -, -, -, hpl, hle, -⟩ := hpre0
   unfold evalStack at hS
@@ -47,11 +46,10 @@ theorem mleEval_spec (hp : Placed code k) {rt : Runtime} {S Sc : Nat} {cell : Bi
     have := hst.2.2 (S - 160 + i) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 160 + i) =
       rspOf m0 - BitVec.ofNat 64 160 + BitVec.ofNat 64 i by bv_omega] at this⟩
-  obtain ⟨w0, hw0, hlt⟩ := hpre.parts.worker
   exact head hp hst160 hal (by rw [hpl]; exact hle) (fun _ h ↦ .inr h)
     (fun _ H h0 ↦ pathA hp (by omega) hpre H h0)
     (fun _ H h1 h2 ↦ pathB hp hmal hfold (by omega) hpre H h1 h2)
-    (fun _ H h3 ↦ pathC hp (hPE T pool wp w0 sc) hmal hfold hfree hS hSc hpos hpre hw0 hlt H h3)
+    (fun _ H h3 ↦ pathC hp (hPE T pool wp sc σ.thr htb hoff) hmal hfold hfree hS hSc hpos hpre H h3)
 
 end
 

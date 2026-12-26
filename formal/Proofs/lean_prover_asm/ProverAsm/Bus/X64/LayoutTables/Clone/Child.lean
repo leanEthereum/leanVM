@@ -52,7 +52,7 @@ variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {h : Nat}
 /-- **A child's clone's precondition**: entered 192 bytes below the entry's RSP, its result the
 frame's 24 bytes at `o`, the child `j` of the source at height `h - 1`. -/
 theorem child_pre (hpre : ClonePre rt S σ0 h par n m0) (hS : S' + 192 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 192) (hk : Kept m0.dmem d.dmem)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 192) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hrt : RtOk rt σ0 m0 σ d) (hsl : ∀ b ∈ σ0.live, b ∈ σ.live) (hdf : d.df = false) {o : Nat} (ho1 : 8 ≤ o) (ho2 : o + 24 ≤ 200)
     (hrdi : reg d .rdi = rspOf m0 - BitVec.ofNat 64 192 + BitVec.ofNat 64 o)
     {j : Nat} (hj : j < (edgesOf n).length) (hrsi : reg d .rsi = (edgesOf n)[j].addr)
@@ -73,12 +73,13 @@ theorem child_pre (hpre : ClonePre rt S σ0 h par n m0) (hS : S' + 192 ≤ S) {d
       omega
   have hsrc : ∀ b ∈ (edgesOf n)[j].blocks, OffStack m0 S b.1 b.2 ∧ (∀ i < b.2, ¬σ0.own (off b.1 i)) ∧
       GotApart b.1 b.2 := fun b hb => hall b (List.mem_cons_of_mem _ (hsub.subset hb))
-  refine ⟨callee_rtPre hC (by omega) hd hk hrt, hdf, ?_, hrsi, hrdx, hc,
+  refine ⟨callee_rtPre_rt hC (by omega) hd hk hrt, hdf, ?_, hrsi, hrdx, hc,
     Nat.lt_of_le_of_lt (child_count hj) hcnt, fun i hi => ?_, fun b hb => hsl b (hlive b (hsub.subset hb)),
     ⟨fun r hr => ?_, ?_⟩⟩
   · rw [hd, h192]; omega
   · rw [← hout i hi]
-    exact hk _ (frame_ok hC (frame_in hC (j := o + i) (by omega)).1 (frame_in hC (j := o + i) (by omega)).2).1
+    exact hk.getRt (frame_ok hC (frame_in hC (j := o + i) (by omega)).1 (frame_in hC (j := o + i) (by omega)).2).2.1
+      (frame_ok hC (frame_in hC (j := o + i) (by omega)).1 (frame_in hC (j := o + i) (by omega)).2).1
   · rcases List.mem_cons.mp hr with rfl | hr
     · refine ⟨⟨?_, ?_⟩, fun i hi ho => ?_, fun l hl t ht hin => ?_⟩
       · have := hfr 0 (by decide)

@@ -93,9 +93,9 @@ variable [Host] {k : Nat} {c : Call}
 `malloc(48 n)`, at `c903`. -/
 theorem c883_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r1, rdi1, wl1, wm1⟩ := w883_call
   let env := c883.envAt k g st.data
@@ -166,9 +166,9 @@ theorem c910X0_regions [Kraken.Labels] (g : Nat → BitVec 64) :
 /-- **From `malloc`'s return** (`c903`): null stops; `n < 2` is infeasible; else at `c910`,
 `memset`'s GOT slot (ghost `127`) a region. -/
 theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c903 (P903 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, wl1, wm1⟩ := w903_ok
   let env := c903.envAt k g st.data
@@ -216,7 +216,7 @@ theorem c903_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       rw [show c903.rs = rs0 from rfl, rs0_eq] at hp
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
       rw [hlow p.1 (by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide)]
-    have h0 : At2 k c.m0 2008 (Out c) NoH c910X0 (PSum c) g' st1 := by
+    have h0 : At2 k c.m0 2008 (Out c) NoH c910X0 (PSum c) g' st1 (rtRel (RelC c)) := by
       refine At2.nextF (B := c910X0) (H' := NoH) hA hm hpc e910
         (fresh_got he hms (by rw [c910X0_regions, hlowR]; rfl) rfl (by decide)
           (hA.kept.trans hk1))

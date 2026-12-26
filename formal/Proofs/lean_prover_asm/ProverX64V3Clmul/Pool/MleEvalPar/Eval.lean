@@ -84,11 +84,11 @@ theorem lane64_zero256 (j : Nat) : lane64 (0#256) j = 0#64 := by
 end
 
 public section
-variable [Host] {k : Nat} {y : MleLayout} {S i : Nat} {m : MachineData}
+variable [Host] {k : Nat} {S : Nat}
 
 /-- **The row evaluation meets its contract**, with a stack of `S ≥ 24` bytes. -/
 theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
-  intro y i m hpre
+  intro y i m hpre Rd Wr ha
   have hpre' := hpre
   obtain ⟨hrsi, hrdx, hi, hst, hinv, -, -, -, hscr, hdf⟩ := hpre'
   have hok := hinv.ok
@@ -302,6 +302,12 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
       · exact hap (by decide) fun t ht ↦ .inr (.inr (.inl (inRange_self_add ht (by decide))))
       · exact hap (by decide) (hmw _ _ wLV).2
       · exact hap (by decide) hiJ
+  have hin : EnvIn Rd Wr E := EnvIn.of ⟨rwIn fun t ht ↦ ha.stk _ (hfr _ (inRange_self_add ht (by decide))),
+    roIn (ro := [1, 2, 3, 4, 5]) (by decide) fun t ht ↦ ha.rd _ ((hmw _ _ wMC).2 t ht),
+    roIn (ro := [1, 2, 3, 4, 5]) (by decide) fun t ht ↦ ha.rd _ ((hmw _ _ wHV).2 t ht),
+    roIn (ro := [1, 2, 3, 4, 5]) (by decide) fun t ht ↦ ha.rd _ (.inr (.inr (.inl (inRange_self_add ht (by decide))))),
+    roIn (ro := [1, 2, 3, 4, 5]) (by decide) fun t ht ↦ ha.rd _ ((hmw _ _ wLV).2 t ht),
+    roIn (ro := [1, 2, 3, 4, 5]) (by decide) fun t ht ↦ ha.rd _ (hiJ t ht), trivial⟩
   have hm : Match E entryS m := by
     have h0 := match_ofMachine_ro (m := m) (regions := entryRegions y i m) (vars := fun _ ↦ 0)
       (ret := 0) (ro := [1, 2, 3, 4, 5]) (sregions := [32, 40, 16, 1, 16, 24])
@@ -379,36 +385,36 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
     rw [show mleEval = entryLabel from rfl, hp.label entry_at]
     rfl
   rw [hentry]
-  refine exec_at_ro (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) c0.run hwf
+  refine exec_atIn (b0_in_code.trans hp.1 (List.cons_ne_nil _ _)) c0.run hwf hin
     (fun _ h ↦ by rw [c0_out.1] at h; cases h) rfl hm fun s0 hm0 hpc0 ↦ ?_
   rw [c0_out.1] at hpc0
   have hpc0' := pc_cond_false hpc0 hc0
   rw [Nat.add_assoc, b0_next] at hpc0'
-  refine exec_at_ro (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) c1.run hwf
+  refine exec_atIn (b1_in_code.trans hp.1 (List.cons_ne_nil _ _)) c1.run hwf hin
     (fun _ h ↦ by rw [c1_exit] at h; cases h) hpc0' hm0 fun s1 hm1 hpc1 ↦ ?_
   rw [c1_exit] at hpc1
   have hpc1' := pc_cond_false hpc1 hc1
   rw [Nat.add_assoc, b1_next] at hpc1'
-  refine exec_at_ro (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) c2.run hwf
+  refine exec_atIn (b2_in_code.trans hp.1 (List.cons_ne_nil _ _)) c2.run hwf hin
     (fun _ h ↦ by rw [c2_exit] at h; cases h) hpc1' hm1 fun s2 hm2 hpc2 ↦ ?_
   rw [c2_exit] at hpc2
   have hpc2' := pc_cond_false hpc2 hc2
   rw [Nat.add_assoc, b2_next] at hpc2'
-  refine exec_at_ro (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) c3.run hwf
+  refine exec_atIn (b3_in_code.trans hp.1 (List.cons_ne_nil _ _)) c3.run hwf hin
     (fun _ h ↦ by rw [c3_exit] at h; cases h) hpc2' hm2 fun s3 hm3 hpc3 ↦ ?_
   rw [c3_exit] at hpc3
   have hpc3' := pc_cond_false hpc3 hc3
   rw [Nat.add_assoc, b3_next] at hpc3'
-  refine exec_at_ro (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) c4.run hwf
+  refine exec_atIn (b4_in_code.trans hp.1 (List.cons_ne_nil _ _)) c4.run hwf hin
     (fun _ h ↦ by rw [c4_exit] at h; cases h) hpc3' hm3 fun s4 hm4 hpc4 ↦ ?_
   rw [c4_exit] at hpc4
   -- To `L8`: with no chunk through `b8`, else through `b5` and the loop.
-  have hL8 : Eventually (step1 Host.exe) (AtL8 k S y i m) s4 := by
+  have hL8 : Eventually (step1Acc Rd Wr Host.exe) (AtL8 k S y i m) s4 := by
     by_cases hW : y.W8 = 0
     · have hpc4' := pc_cond_true hpc4 (by rw [hc4, decide_eq_true hW])
       rw [hp.label label_5_at, show label_5Offset = b8Offset by decide] at hpc4'
       obtain ⟨hx, hcx, hsp, hkeep, hmem, hv0, hv1, hv2, hv3⟩ := c8_out
-      refine exec_at_ro (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) c8.run hwf
+      refine exec_atIn (b8_in_code.trans hp.1 (List.cons_ne_nil _ _)) c8.run hwf hin
         (fun _ h ↦ by rw [hx] at h; cases h) hpc4' hm4 fun s8 hm8 hpc8 ↦ ?_
       rw [hx] at hpc8
       simp only [PcOk] at hpc8
@@ -420,7 +426,7 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
     · have hpc4' := pc_cond_false hpc4 (by rw [hc4, decide_eq_false hW])
       rw [Nat.add_assoc, b4_next] at hpc4'
       obtain ⟨hx, hax, hdx, h10, hcx, hsp, hkeep, hmem, hv0, hv1, hv2, hv3⟩ := c5_out
-      refine exec_at_ro (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) c5.run hwf
+      refine exec_atIn (b5_in_code.trans hp.1 (List.cons_ne_nil _ _)) c5.run hwf hin
         (fun _ h ↦ by rw [hx] at h; cases h) hpc4' hm4 fun s5 hm5 hpc5 ↦ ?_
       rw [hx] at hpc5
       simp only [PcOk] at hpc5
@@ -428,7 +434,7 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
       obtain ⟨hr, hacc, hmA, hdA⟩ := hpost _ _ hm5 hmem hsp hcx hkeep hv0 hv1 hv2 hv3
       have hreg : ∀ r v, c5.out.reg r = some v → reg s5.data r = v.eval E :=
         fun r v hv ↦ hm5.regs r v hv
-      refine loop_run hp hpre y.W8 0 s5 rfl ⟨hpc5, ?_, ?_, ?_, by omega, hr, hacc, hmA, hdA⟩
+      refine loop_run hp hpre ha y.W8 0 s5 rfl ⟨hpc5, ?_, ?_, ?_, by omega, hr, hacc, hmA, hdA⟩
       · rw [hreg _ _ hax]
         show BitVec.ofNat 64 32 + (E.load 1 16 8 + loS.eval E * BitVec.ofNat 64 8) = _
         rw [lTP, eLo]
@@ -440,8 +446,8 @@ theorem eval_spec (hp : Placed code k) (hS : 24 ≤ S) : EvalSpec S := by
         rw [lWP, BitVec.add_comm]
       · rw [hreg _ _ h10, eR10]
         rfl
-  exact Eventually.bind hL8 fun s8 h8 ↦ Eventually.bind (l8_run hp hpre h8) fun s9 h9 ↦
-    Eventually.bind (mid_run hp h9) fun s10 h10 ↦ store_run hp hpre hS h10
+  exact Eventually.bindR hL8 fun s8 h8 ↦ Eventually.bindR (l8_run hp hpre ha h8) fun s9 h9 ↦
+    Eventually.bindR (mid_run hp h9) fun s10 h10 ↦ store_run hp hpre ha hS h10
 
 end
 

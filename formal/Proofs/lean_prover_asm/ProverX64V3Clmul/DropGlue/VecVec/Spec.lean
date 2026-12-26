@@ -171,7 +171,7 @@ theorem got0 : ∀ i < 8, m0.dmem.get? (gotAddr "free" + BitVec.ofNat 64 i) =
 
 include hsh in
 /-- The value's environment is well formed. -/
-theorem tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) : (tEnv sh m0 m ret).WF := by
+theorem tEnv_wf {m : MachineData} {d : List Blk} (hk : Left σ bl d m0 m.dmem) (ret : BitVec 64) : (tEnv sh m0 m ret).WF := by
   have := hsh.pos; have := hsh.fits
   have hW : Within (reg m0 .rdi) sh.size (reg m0 .rdi) sh.size := ⟨Nat.le_refl _, Nat.le_refl _⟩
   have ho := V.area_obj (st := ⟨m, 0⟩) hk tObj_mem hW (by omega)
@@ -193,9 +193,10 @@ theorem tEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) (ret : BitVec 64) :
     exact V.apart_og tObj_mem hW (by omega)
 
 /-- A chunk's environment is well formed. -/
-theorem lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk} (hb : b ∈ bl) {c : BitVec 64}
+theorem lEnv_wf {m : MachineData} {d : List Blk} (hk : Left σ bl d m0 m.dmem) {b : Blk} (hb : b ∈ bl)
+    (hbd : b ∉ d) {c : BitVec 64}
     (hc : Within c 24 b.1 b.2) (ret : BitVec 64) : (lEnv m0 m c ret).WF := by
-  have ha := V.area_blk (st := ⟨m, 0⟩) hk hb hc (by decide)
+  have ha := V.area_blk (st := ⟨m, 0⟩) hk hb hbd hc (by decide)
   refine wf_of_list (fun x hx ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl
@@ -206,7 +207,7 @@ theorem lEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) {b : Blk} (hb : b �
     exact ha.2
 
 /-- The frame's environment is well formed. -/
-theorem nEnv_wf {m : MachineData} (hk : Kept m0.dmem m.dmem) : (nEnv m0 m).WF :=
+theorem nEnv_wf {m : MachineData} {d : List Blk} (hk : Left σ bl d m0 m.dmem) : (nEnv m0 m).WF :=
   wf_of_list (fun x hx ↦ by
     rw [List.mem_singleton] at hx
     subst hx
@@ -309,7 +310,7 @@ theorem Inv.lload (I : Inv sh rt S σ bl m0 mp n st) {b : Blk} (hb : b ∈ bl) (
     unfold Within at h1 hc ⊢
     omega
   refine LibcWitness.load_of_wordAt ⟨?_, I.tail.wordOf_blk V P hb hbd hW⟩
-  exact (V.area_blk (I.tail.kept P) hb hW (by decide)).1.1
+  exact (V.area_blk (I.tail.kept P) hb hbd hW (by decide)).1.1
 
 end
 end
@@ -428,7 +429,7 @@ theorem loop_spec {j : Nat} (hj : j < sh.K) : ∀ n i st, ncJ m0 j - i = n →
   have hcap0 : (lEnv m0 st.data (hdr m0.dmem (ra (reg m0 .rdi) j) i) 0).load 1 0 8 =
       BitVec.ofNat 64 (fieldOf m0.dmem (hdr m0.dmem (ra (reg m0 .rdi) j) i) 0) :=
     L.lload V P hbo hbod' hc (o := 0) (by decide) 0
-  refine L.tail.test hdk (Sh.sl_in hp (by omega) (by decide)) hx ((lEnv_wf V) (L.tail.kept P) hbo hc 0) hm rfl
+  refine L.tail.test hdk (Sh.sl_in hp (by omega) (by decide)) hx ((lEnv_wf V) (L.tail.kept P) hbo hbod' hc 0) hm rfl
     hmem (hsame .rsp (by simp)) hpc fun st1 B1 hm1 hd1 hpc1 ↦ ?_
   have kp : ∀ r ∈ lRegs, st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦ kept_of_same hm hm1 hsame hr
   have I1 : Inv sh rt S σ bl m0 mp (nAt m0 j i) st1 :=
@@ -466,12 +467,12 @@ theorem loop_spec {j : Nat} (hj : j < sh.K) : ∀ n i st, ncJ m0 j - i = n →
         (Host.addrOf (k + (rs j + 16) + (sh.sl (rs j + 16) 2).length)).toBitVec) = b.1 := by
       rw [hb1]
       exact I1.lload V P hbo hbod' hc (o := 8) (by decide) _
-    refine B1.call V P hdk hSf hfree (Sh.sl_in hp (by omega) (by decide)) hx' ((lEnv_wf V) (B1.kept P) hbo hc _)
+    refine B1.call V P hdk hSf hfree (Sh.sl_in hp (by omega) (by decide)) hx' ((lEnv_wf V) (B1.kept P) hbo hbod' hc _)
       rfl hm1' rfl rfl hmem' hrsp' hkeep' hrdi' hdv
       (by rw [hpc1, show k + (rs j + 13) + 3 = k + (rs j + 16) by omega]) (r := rr)
       ⟨[], by rw [List.append_nil, hbe]⟩ fun st3 B3 hpc3 hsv3 _ ↦ ?_
     have kc : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r := fun r hr ↦
-      (hsv3.1 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
+      (hsv3 r hr).trans (kp r (by cases r <;> simp_all [calleeSaved, lRegs]))
     obtain ⟨S3, x3, hx3, rfl, hmem3, hsame3⟩ := hjmp
     have hm3 := match_n (m0 := m0) B3.rsp
     refine B3.jump hdk (Sh.sl_in hp (by omega) (by decide)) hx3 ((nEnv_wf V) (B3.kept P)) hm3 rfl hmem3
@@ -594,8 +595,8 @@ theorem outer_spec {j : Nat} (hj : j + 1 < sh.K) (st : MachineState)
       (by show st1.data.regs.get64 sh.rB = b.1; rw [hb1]; exact (kp sh.rB (by simp)).trans h14)
       (by rw [hpc1, show k + (rs j + 19) + 3 = k + (rs j + 22) by omega])
       (r := rr) ⟨[], by rw [List.append_nil, hbe]⟩
-      fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3.1 sh.rT (rT_saved sh)).trans I1.rT,
-        (hsv3.1 .rbp rfl).trans I1.rbp⟩
+      fun st3 B3 hpc3 hsv3 _ ↦ .done _ ⟨?_, ?_, (hsv3 sh.rT (rT_saved sh)).trans I1.rT,
+        (hsv3 .rbp rfl).trans I1.rbp⟩
     · rw [hpc3, Sh.sl_len (by omega), show k + (rs j + 22) + 2 = k + rs (j + 1) by simp only [rs]; omega]
     · rw [hbt]
       exact B3
@@ -736,16 +737,16 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
   -- The prologue (`0` to `11`): the pushes, the value in `rT`, row `0`'s head.
   obtain ⟨S1, x, hx, rfl, hfind, hwr, hrsp1, hrT1, hrbp1, h14', h15'⟩ := hent
   let env0 : Env := Env.ofMachine m0 [frm tF m0, (reg m0 .rdi, sh.size)] (fun _ ↦ 0) 0
-  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) tObj_mem
+  have hW8 := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) tObj_mem
     (tWithin (o := 8) (n := 8) V (by omega) (by decide)) (by decide)
-  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) tObj_mem
+  have hW16 := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) tObj_mem
     (tWithin (o := 16) (n := 8) V (by omega) (by decide)) (by decide)
   have hT : Within (reg m0 .rdi) sh.size (reg m0 .rdi) sh.size := ⟨Nat.le_refl _, Nat.le_refl _⟩
-  have hTa := V.area_obj (st := ⟨m0, 0⟩) (fun _ h ↦ h) tObj_mem hT (by omega)
+  have hTa := V.area_obj (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h) tObj_mem hT (by omega)
   have hwf : env0.WF := wf_of_list (fun x hx ↦ by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
-      · exact ⟨V.frm_mapped (st := ⟨m0, 0⟩) (fun _ h ↦ h), V.frm_noWrap⟩
+      · exact ⟨V.frm_mapped (st := ⟨m0, 0⟩) (Left.of_kept fun _ h ↦ h), V.frm_noWrap⟩
       · exact hTa.1)
     (.cons (fun e he ↦ by rw [List.mem_singleton] at he; subst he; exact hTa.2)
       (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
@@ -767,7 +768,7 @@ theorem drop_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hdk : DfKept) (hfree : 
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   have P := V.pushed hwf hm1 hfind hwr hrsp1
   have I0 : Inv sh rt (S - 48) σ bl m0 st1.data (nRow m0 0) st1 :=
-    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _⟩,
+    ⟨⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.take_prefix _ _, ProverAsm.Runtime.HoleKept.refl _⟩,
       by rw [hm1.regs sh.rT _ hrT1]; exact BitVec.add_zero _, by rw [hm1.regs .rbp _ hrbp1]; rfl⟩
   simp only [PcOk] at hpc1
   rw [tz_eval e16 (wordOf_lt8 _ _), Sh.sl_len (by omega)] at hpc1

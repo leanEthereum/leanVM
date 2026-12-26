@@ -74,22 +74,29 @@ memory, the callee's stack, `Wx` (in the ranges `clim`, with `cstk`, or `OutT`) 
 unmapped; the callee-saved registers kept. -/
 theorem callEffTab (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A PA g st) (hAb : A.born = [])
-    (hA0 : A.rs[0]? = some (17, 2016)) (hk01 : Kept c.m0.dmem st1.data.dmem)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A PA g st (rtRel (RelC c))) (hAb : A.born = [])
+    (hA0 : A.rs[0]? = some (17, 2016))
     {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp : Sponge} {σc : RtState}
     (hrun : RunAt c lines bl sp σc st1.data)
     (hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000)
     {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim) {Wx : BitVec 64 → Prop}
     (hWx : ∀ p, Wx p → InLim (A.envAt k g st.data) clim p ∨ OutT c p)
     (hreg : ∀ p, InRegs (A.envAt k g st.data) p → ¬OutT c p ∧ (c.m0.dmem.get? p).isSome)
-    (hk : Kept st1.data.dmem st2.data.dmem)
+    {Gr : BitVec 64 → Prop} (hk : KeptOff (fun p ↦ σc.own p ∨ Gr p) st1.data.dmem st2.data.dmem)
     (hs : SameOutside st1.data.dmem st2.data.dmem
       (fun p ↦ σc.own p ∨ scratch st1.data c.S p ∨ Wx p ∨ (st1.data.dmem.get? p).isNone))
     (hsv : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r)
-    (g' : Nat → BitVec 64) (p : Nat) :
+    (g' : Nat → BitVec 64) (p : Nat) (hGr : ∀ q, Gr q → Prov c q := by exact fun _ h ↦ h.elim) :
     CallEff (A.envAt k g st.data) (OutT c) c.m0 B g' p clim (RcOfT c (A.envAt k g st.data))
-      st1.data st2.data := by
+      st1.data st2.data (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
+  have hrel : ∀ q, σc.own q ∨ Gr q → RcOfT c env q ∧ (RelC c q ∨ Unm c.m0 q) := fun q hq ↦ by
+    have hb : Prov c q := hq.elim (fun h ↦ prov_of_born (hrun.born (.inl h))) (hGr q)
+    have ho := prov_outT hb
+    refine ⟨⟨ho, fun hin ↦ ?_⟩, ?_⟩
+    · obtain ⟨hno, hmap⟩ := hreg q hin
+      exact ho.elim hno (not_unm_of_isSome hmap)
+    · exact rel_of_prov hb
   have hcat : ∀ q, (σc.own q ∨ scratch st1.data c.S q ∨ Wx q ∨ (st1.data.dmem.get? q).isNone) →
       InLim env clim q ∨ OutT c q ∨ Unm c.m0 q := fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
@@ -101,9 +108,9 @@ theorem callEffTab (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Mac
     · rcases hWx q hq with h | h
       · exact .inl h
       · exact .inr (.inl h)
-    · exact .inr (.inr (unm_of_kept hk01 hq))
+    · exact .inr (prov_outT (prov_of_born (hrun.born (.inr hq))))
   refine ⟨fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ hq.1, fun r b n hr i hi hq ↦
-    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩
+    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk.map_rt hrel, hsv⟩
   by_cases hin : InRegs env q
   · left
     obtain ⟨hno, hmap⟩ := hreg q hin
@@ -146,12 +153,12 @@ variable [Host] {k : Nat} {c : Call}
 `do_reserve_and_handle(&proof, len, 24)`; the call stops, or returns to `c2431` with `P2431`. -/
 theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n < 4)
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n)
     (hm : Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data)
     (hpc : Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i)) :
     Eventually (step1 Host.exe) (fun st2 ↦ AtStop st2 ∨
-      ∃ g', At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g' st2) st1 := by
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hfw, h432, h440, hrbx, hW⟩ := w1610_store n hn4 0 (by decide)
   obtain ⟨r8, rdi8, rdx8, rsi8, -, -⟩ := w1610_ok n hn4
   have hpa := slot_state he hA hn hm hfw hW
@@ -171,7 +178,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     unfold NoWrap at hnwT; simp only [psSize] at hnwT
     exact toNat_add_ofNat _ _ (by omega)
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   -- the call's registers
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ r8]
@@ -241,8 +248,8 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
     (lim := limA) (clim := reserveLim) (cp := []) (Rc := RcOfT c env) (e2431 n hn4)
     fun st2 hpost ↦ ?_).mono fun st2 h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   have hgC : gC (σCv (w1610S n 0)) [] [] env st2.data = g' := funext fun _ ↦ rfl
-  obtain ⟨σ2, pv2, hrp, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hpost
-  have hf := Frame.of_post hrp
+  obtain ⟨σ2, pv2, hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hpost
+  have hf := Frame.of_postRel hrp fun _ h ↦ .inr h
   -- the blocks of the run and the first claim's `mu`, across the call
   have hag : AgreeBl (blk1239 c g') st1.data.dmem st2.data.dmem :=
     hr.agree_frame hf fun b hb p hp ↦ ⟨fun hw ↦ he.block_not_stack hr hb hp (he.scratch_call hr1 hw),
@@ -256,7 +263,7 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
       code88_toNat he _ (by omega)
     rw [e]
     refine hf.get_eq (fun ho ↦ (he.born_off (hr.born (.inl ho))).1 hst) (fun hs ↦ ?_)
-      (fun hg ↦ ?_) (hk01 _ (he.stack_mapped hst))
+      (fun hg ↦ ?_) (hk01.getRt (he.stack_not_rel hst) (he.stack_mapped hst))
     · rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (by omega), hrs1, hpn] at hs
       omega
     · rcases hg with hg | hg
@@ -264,8 +271,8 @@ theorem grow_leaf (he : Entry c) (hR : ReserveSpec c.rt c.S) {n : Nat} (hn4 : n 
       · exact (he.psBytes_off (proofB_ps hg)).1 hst
   obtain ⟨σ', pv, hrunT, hcapT⟩ := hr.grow he hr1 hpos hrdi hrsi hpost
   rw [hgC]
-  refine ⟨callEffTab he hA rfl rfl hk01 hr hr1 (by simp [reserveLim]) (fun p hp ↦ ?_)
-      (fun p hin ↦ ?_) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _,
+  refine ⟨callEffTab he hA rfl rfl hr hr1 (by simp [reserveLim]) (fun p hp ↦ ?_)
+      (fun p hin ↦ ?_) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _ (fun _ h ↦ .inr (.inr (.inr h))),
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok (σCv (w1610S n 0)) [] [] env st2.data) (e2431_cov n hn4)
       (H' := NoH _) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
@@ -312,10 +319,10 @@ variable [Host] {k : Nat} {c : Call}
 /-- **After `do_reserve_and_handle`** (`c2431`): the walk's leaf at `.LBB220_294` (`c1651`), region
 `8` the `24` bytes after the proof's in its new block. -/
 theorem c2431_leaf (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g st (rtRel (RelC c)))
     (hm : Match (c2431.envAt k g st.data) w2431.S0 st1.data)
     (hpc : st1.pc = Host.addrOf (k + c1651.i)) :
-    At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) (gOf σSlot (c2431.envAt k g st.data)) st1 := by
+    At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) (gOf σSlot (c2431.envAt k g st.data)) st1 (rtRel (RelC c)) := by
   obtain ⟨cW, cWm⟩ := w2431_ok
   have hP := hA.p
   have hA' := at2_ofT hA rfl
@@ -428,9 +435,9 @@ theorem c2431_leaf (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState
 
 /-- **After `do_reserve_and_handle`** (`c2431`): the walk to `.LBB220_294` (`c1651`). -/
 theorem c2431_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2431 (P2431 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st') st :=
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2431 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ ⟨_, c2431_leaf he hA hm hpc⟩, trivial⟩
 
@@ -446,21 +453,21 @@ variable [Host] {k : Nat} {c : Call}
 `do_reserve_and_handle` (`grow_leaf`, `c2431_step`), to `c1651`, or a stop. -/
 theorem slot_k (hp : Placed WitnessProve.code k) (he : Entry c) (hR : ReserveSpec c.rt c.S)
     {n : Nat} (hn4 : n < 4) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st := by
   have L0 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 0) st1.data →
       Stop.Ok ((c1610k n).envAt k g st.data) k st1 (.call reserveSym c2431.i) →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st') st1 := fun st1 hm hpc ↦
+        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hpc ↦
     (grow_leaf he hR hn4 hA hn hm hpc).bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h))
       fun ⟨_, h⟩ ↦ (c2431_step hp he h).mono fun _ h ↦ .inr h
   have L1 : ∀ st1, Match ((c1610k n).envAt k g st.data) (w1610S n 1) st1.data →
       roomC.eval ((c1610k n).envAt k g st.data) = false →
       st1.pc = Host.addrOf (k + c1651.i) →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st') st1 := fun st1 hm hc hpc ↦
+        ∃ g', At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g' st' (rtRel (RelC c))) st1 := fun st1 hm hc hpc ↦
     .done _ (.inr ⟨_, room_leaf he hn4 hA hn hm hc hpc⟩)
   interval_cases n
   · exact At2.walk hp hA w1610a ⟨rfl, trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ L0 st1 hm hpc,

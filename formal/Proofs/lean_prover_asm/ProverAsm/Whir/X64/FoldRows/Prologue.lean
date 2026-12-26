@@ -20,7 +20,6 @@ namespace ProverAsm.Whir.X64.FoldRows
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Whir
 open ProverAsm.Bus.X64 (RtAt NewBlk)
-open ProverAsm.Commit.X64 (unm_of_kept)
 open ProverX64V3Clmul.Whir.WhirLanesFoldRows
 
 set_option Elab.async false
@@ -162,9 +161,9 @@ theorem w2_eval (hpre : FoldRowsPre rt S σ0 rows w r m0) {g : Nat → BitVec 64
 /-- **The 64-bit `div`.** -/
 theorem d64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen, -, hw0, -⟩ := pre_parts hpre
   have h2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -182,9 +181,9 @@ theorem d64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 /-- **The 32-bit `div`.** -/
 theorem d32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen, -, hw0, -⟩ := pre_parts hpre
   obtain ⟨hn32, hw32⟩ := hA.p.2.2 rfl
   have h2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
@@ -218,9 +217,9 @@ theorem d32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 /-- **After the 64-bit `div`**: the quotient in R12. -/
 theorem q64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h20, h21, -⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ64 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -233,9 +232,9 @@ theorem q64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) 
 /-- **After the 32-bit `div`**: the quotient in R12. -/
 theorem q32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h20, h21, hn32⟩ := hA.p
   have hn := hn32 rfl
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ32 ⟨trivial, trivial⟩ ?_
@@ -297,9 +296,9 @@ theorem c24S_eval {env : Env} {cap : Nat} (h24 : (env.vars 24).toNat = cap) (hc 
 /-- **The capacity**: below `lmax`, else `capacity_overflow`. -/
 theorem cp_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h23, h21⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, hw, -⟩ := pre_parts hpre
   have h2 : (g 2).toNat = w := by rw [show g 2 = reg m0 .rcx from hA.fixed.regs .rcx]; exact hw

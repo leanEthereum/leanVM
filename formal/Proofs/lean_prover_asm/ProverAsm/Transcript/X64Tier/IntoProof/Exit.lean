@@ -50,15 +50,16 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {S : SState}
 
 /-- **A tail jump's leaf**: RSP and the callee-saved registers as at the entry, and the frame. -/
-theorem At2.tail (hA : At2 k m0 fsz Out H A P g st) (hm : Match (A.envAt k g st.data) S st'.data)
+theorem At2.tail {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
+    (hm : Match (A.envAt k g st.data) S st'.data)
     {lim : List (Nat × Nat × Nat)} (hok : tailOk fsz A.toCut S lim = true) :
-    rspOf st'.data = rspOf m0 ∧ Saved m0 st'.data ∧
+    rspOf st'.data = rspOf m0 ∧ SavedRel rel m0 st'.data ∧
       SameOutside m0.dmem st'.data.dmem
         (fun q => InLim (A.envAt k g st.data) (A.dirty ++ lim) q ∨ H g q ∨ Out q ∨ Unm m0 q) := by
   simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
   obtain ⟨⟨hsp, hcs⟩, hlim⟩ := hok
   have hk := hm.kept_ro hA.wf
-  refine ⟨?_, ⟨fun q hq => ?_, hA.kept.trans hk⟩,
+  refine ⟨?_, SavedRel.of (fun q hq => ?_) (hA.kept.trans hk),
     (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono fun q h => ?_⟩
   · split at hsp
     · rename_i r o h
@@ -128,6 +129,7 @@ theorem HeapAt.move (hH : HeapAt rt σ0 h m0 freed d a bytes σ' hp) {d' : DataM
     inv := rt.inv_frame σ' d d' hH.inv fun p hp' => he p (.inl hp')
     apart := LibcWitness.LiveApart.kept hH.apart hk
     got := LibcWitness.GotSlots.frame hH.got hg
+    keep := fun p hn hm => hk p (hH.keep p hn hm)
     vec := ⟨hv, fun c hc => ⟨(hH.vec.2.1 c hc).1, (hH.vec.2.1 c hc).2.1.of_kept hk,
       (hH.vec.2.1 c hc).2.2⟩, fun i hi => by
         rw [he _ (.inr (inBlock_of_lt (by have := hH.vec.1.2.2.2; omega)))]
@@ -230,7 +232,7 @@ theorem pushed_zero (O : List (List UInt8)) : pushed O 0 = O.reverse.flatten := 
 /-- **The postcondition**, from the heap at the end: the result at `out` holding the proof and the
 openings, every block of the state but the proof's among the blocks taken back. -/
 theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp : VecHdr}
-    (hsv : Saved m0 m') (hso : SameOutside m0.dmem m'.dmem (PostR S σ0 h m0))
+    (hsv : ∀ r, calleeSaved r = true → m'.regs.get64 r = m0.regs.get64 r) (hso : SameOutside m0.dmem m'.dmem (PostR S σ0 h m0))
     (hH : HeapAt rt σ0 h m0 freed m'.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
     (hf : ∀ r ∈ freed, r ∈ h.blocks) (hall : ∀ b ∈ h.blocks, b ∈ h.proof.block 1 ∨ b ∈ freed)
     (hdf : m'.df = false) : IntoProofPost rt S σ0 proof O h m0 m' := by
@@ -240,7 +242,7 @@ theorem Ctx.post_of {m' : MachineData} {freed : List Region} {σ' : RtState} {hp
     apart_of_bytes (block_pos hb) hn (hH.blockNw b hb) hq fun i hi hin =>
       hc.ours_not_src (freed := []) (by simp) (hO _ hin) (hH.origin b hb i hi)
   have hsO := hc.disj
-  refine ⟨σ', hp, ⟨hsv, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got⟩, ?_, fun b => ?_,
+  refine ⟨σ', hp, ⟨⟨hsv, hH.keep_rt hf⟩, hH.inv, hH.apart, hso, fun p ho => ?_, hH.got, hH.threads⟩, ?_, fun b => ?_,
     .inr fun b hb => ?_, ?no, ?disj, hdf⟩
   case no =>
     rintro p ⟨r, hr, hin⟩ ho
@@ -370,7 +372,7 @@ theorem Ctx.open_bytes {p : BitVec 64} (hp : InRegions (h.openings.block vecSize
 /-- **The runtime's precondition** for a call with RSP `o ≤ 80` below the entry's, and the callee's
 scratch stack among what the function may change. -/
 theorem Ctx.rtPre_of {d : MachineData} {o : Nat} (ho : o ≤ 80)
-    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o) (hk : Kept m0.dmem d.dmem) {freed : List Region}
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o) {freed : List Region}
     (hf : ∀ r ∈ freed, r ∈ h.blocks) {a : BitVec 64} {bytes : List UInt8} {σ' : RtState}
     {hp : VecHdr} (hH : HeapAt rt σ0 h m0 freed d.dmem a bytes σ' hp) :
     RtPre rt S σ' d ∧ ∀ p, scratch d S p → scratch m0 (intoProofStack S) p := by
@@ -402,11 +404,33 @@ theorem Ctx.rtPre_of {d : MachineData} {o : Nat} (ho : o ≤ 80)
       rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), e2, s1]
       omega
     rw [e]
-    exact hk _ (hmap _ (by omega))
+    have hO : Ours S m0 (rspOf m0 - BitVec.ofNat 64 (intoProofStack S) + BitVec.ofNat 64 (80 - o + i)) :=
+      .inl (inRange_self_add _ (by unfold intoProofStack; omega) (by omega))
+    exact hH.keep _ (hc.ours_not_src hf hO) (hmap _ (by omega))
   · exact hc.ours_not_src hf (.inl (hin p hp').1) (hH.own p ho')
   · unfold scratch at hp'
     rw [inRange_iff (by omega), e2] at hp'
     omega
+
+/-- The stack and the return slot of a call of the runtime from within the function are the function's own memory. -/
+theorem Ctx.scratchRet_ours {d : MachineData} {o : Nat} (ho : o ≤ 80)
+    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 o) {p : BitVec 64} (hp : scratchRet d S p) : Ours S m0 p := by
+  obtain ⟨s1, s2⟩ := hc.stack_toNat
+  obtain ⟨hst1, hst2, -⟩ := hc.stack
+  have hsn := hc.stackNw
+  unfold NoWrap at hsn
+  have r0 := (rspOf m0).isLt
+  have e1 : (rspOf d).toNat = (rspOf m0).toNat - o := by
+    rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  have e2 : (rspOf d - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - o - S := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat, e1]
+    omega
+  unfold scratchRet at hp
+  rw [inRange_iff (by omega), e2] at hp
+  refine .inl ?_
+  rw [inRange_iff (by omega), s1]
+  omega
 
 omit [Host] hc in
 /-- A source of the heap is among what the function may change. -/
@@ -426,7 +450,8 @@ theorem Ctx.blocks_cases {b : Region} (hb : b ∈ h.blocks) :
   tauto
 
 /-- **The end by `ret`**, the openings' block empty. -/
-theorem Ctx.end_ret {d : MachineData} {σ' : RtState} {hp : VecHdr} (hsv : Saved m0 d)
+theorem Ctx.end_ret {d : MachineData} {σ' : RtState} {hp : VecHdr}
+    (hsv : ∀ r, calleeSaved r = true → d.regs.get64 r = m0.regs.get64 r)
     (hso : SameOutside m0.dmem d.dmem (PostR S σ0 h m0))
     (hH : HeapAt rt σ0 h m0 (freedTo h O.length) d.dmem (reg m0 .rdi) (proof ++ pushed O 0) σ' hp)
     (hcap : h.openings.cap = 0) (hdf : d.df = false) : IntoProofPost rt S σ0 proof O h m0 d :=
@@ -441,7 +466,7 @@ theorem Ctx.end_ret {d : MachineData} {σ' : RtState} {hp : VecHdr} (hsv : Saved
 as `IntoProofPost` says. -/
 theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
     (hpc : st'.pc = Kraken.label! "free") (hrsp : rspOf st'.data = rspOf m0)
-    (hret : retOf st'.data = retOf m0) (hsv : Saved m0 st'.data)
+    (hret : retOf st'.data = retOf m0) (hsv : ∀ r, calleeSaved r = true → st'.data.regs.get64 r = m0.regs.get64 r)
     (hso : SameOutside m0.dmem st'.data.dmem (PostR S σ0 h m0)) {σ' : RtState} {hp : VecHdr}
     (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st'.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
       σ' hp)
@@ -460,16 +485,19 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
     simp only [vecSize]
     omega
   have hnw := hc.blockNw hbB
-  have hk : Kept m0.dmem st'.data.dmem := hsv.2
   obtain ⟨hof, hos⟩ := hc.open_fresh hblk
   have hlive : blk ∈ σ'.live := (hH.swap blk).mpr (.inl ⟨(hc.psAt.2.2.2.1 blk hblk).1, fun hm => by
     rcases List.mem_append.mp hm with hm | hm
     · exact hof hm
     · exact hos (mem_freedTo hm)⟩)
-  obtain ⟨hpre, hscr⟩ := hc.rtPre_of (o := 0) (by omega) (by rw [hrsp]; simp) hk freed_blocks hH
+  obtain ⟨hpre, hscr⟩ := hc.rtPre_of (o := 0) (by omega) (by rw [hrsp]; simp) freed_blocks hH
   have hfp : FreePre rt S σ' blk.2 st'.data ∧ st'.data.df = false :=
-    ⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlive, by rw [hrdi]; exact (hc.psAt.2.2.2.1 blk hblk).2.1.of_kept hk,
-      by rw [hrdi]; exact hnw⟩⟩, hdf⟩
+    ⟨⟨hpre, .inr ⟨by rw [hrdi]; exact hlive, by rw [hrdi]; exact (hH.apart.2.2 blk hlive).1,
+      by
+        rw [hrdi]
+        exact ⟨hnw, fun j hj hs => (hc.open_bytes ⟨blk, hblk, inRange_self_add _ hj (by
+          have := hnw; unfold NoWrap at this; omega)⟩ (i := 0)).2.1
+            (hc.scratchRet_ours (o := 0) (by omega) (by rw [hrsp]; simp) hs)⟩⟩⟩, hdf⟩
   -- bytes of the result's header and block: not `free`'s to change
   have hbin : ∀ p, InRange blk.1 blk.2 p → ¬Ours S m0 p ∧ ¬OwnSrc σ0 h m0 [] p := fun p hin =>
     ⟨(hc.open_bytes ⟨blk, hblk, hin⟩ (i := 0)).2.1, (hc.open_bytes ⟨blk, hblk, hin⟩ (i := 0)).1⟩
@@ -491,7 +519,7 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
       subst hcm
       have ho : Ours S m0 (reg m0 .rdi + BitVec.ofNat 64 j) := ours_out hj
       refine ⟨fun hs => ?_, fun hb => (hbin _ hb).1 ho,
-        fun h2 => hc.ours_not_src freed_blocks ho (hH.own _ h2), hk _ (hc.outMapped j hj)⟩
+        fun h2 => hc.ours_not_src freed_blocks ho (hH.own _ h2), hH.keep _ (hc.ours_not_src freed_blocks ho) (hc.outMapped j hj)⟩
       have := hscr _ hs
       unfold scratch at this
       exact apart_not_both hc.stackNw hon hc.aparts.1 (inRange_widen this (by omega))
@@ -509,15 +537,15 @@ theorem Ctx.end_free (hF : FreeSpec rt S) {st' : MachineState}
   obtain ⟨σ'', ⟨h0, -⟩ | ⟨-, hR, hl⟩⟩ := hpost
   · exact absurd (hrdi.symm.trans h0) (hc.nonNull blk hbB)
   rw [hrdi] at hR hl
-  have hH2 := hH.free hk hpos hR hl hnb hsafe
-  refine hc.post_of ⟨fun r hr => (hR.1.1 r hr).trans (hsv.1 r hr), hk.trans hR.1.2⟩
+  have hH2 := hH.free hpos hR hl hnb hsafe
+  refine hc.post_of (fun r hr => (hR.1.1 r hr).trans (hsv r hr))
     ((hso.trans hR.2.2.2.1).mono fun p hp' => ?_) hH2 (fun r hr => ?_) (fun b hb => ?_) hdf2
   · rcases hp' with h1 | h1 | h1 | h1 | h1
     · exact h1
     · exact src_post freed_blocks (hH.own p h1)
     · exact .inr (.inl (hscr p h1))
     · exact .inr (.inr (.inl (.inr (.inr ⟨blk, hbB, h1⟩))))
-    · exact .inr (.inr (.inr (unm_of_kept hk h1)))
+    · exact src_post freed_blocks (hH.src h1)
   · rcases List.mem_append.mp hr with hr | hr
     · exact freed_blocks r hr
     · rw [List.mem_singleton] at hr

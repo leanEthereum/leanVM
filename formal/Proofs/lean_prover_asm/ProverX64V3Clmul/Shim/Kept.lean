@@ -42,7 +42,7 @@ at a cut past `start`. -/
 theorem kept_of (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {a : BitVec 64} (hh : c.Held a)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {a : BitVec 64} (hh : c.Held a)
     (hb : ¬ InRange c.buf c.cap a) (hs : ¬ c.Stack a) (ho : ¬ InRange (at' c.outp 16) 16 a) :
     s.data.dmem.get? a = c.m0.dmem.get? a := by
   refine (hA.frame a fun h ↦ ?_)
@@ -92,7 +92,7 @@ theorem not_inRange_of_apart {o o' : BitVec 64} {n n' : Nat} (hap : Apart o n o'
 theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 20) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 20) :
     s.data.dmem.get? (c.jt + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.jt + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, -, hsj, -, -, -, -, hoj, -, hjb⟩, -, -, hnwo, hnwj, hnwb⟩ := objs_apart he
   refine kept_of he hA0 hA2 hdirty hA (held_jt he hi) (not_inRange_of_apart hjb hnwj hnwb hi)
@@ -109,7 +109,7 @@ theorem jt_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, fra
 theorem outp_kept (he : EntryHyp c x R) {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {i : Nat} (hi : i < 16) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {i : Nat} (hi : i < 16) :
     s.data.dmem.get? (c.outp + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.outp + BitVec.ofNat 64 i) := by
   obtain ⟨⟨-, hso, -, -, -, -, -, -, hob, -⟩, -, -, hnwo, -, hnwb⟩ := objs_apart he
   refine kept_of he hA0 hA2 hdirty hA (held_outp he (by omega))

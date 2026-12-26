@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Transcript.X64Tier.AddScalar.Entry
+public import Elf.X64.Sym.Cfg.RtKeep
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.At
 public meta import Elf.X64.Sym.WalkCmd
@@ -42,13 +43,16 @@ def Done (c : Call) (st : MachineState) : Prop :=
     AddScalarPost c.rt c.S c.σ c.sponge c.proof c.openings c.h c.x c.m0 st.data) ∨ AtStop st
 
 
+/-- What the run may have released: the runtime's memory and the proof's old block. -/
+abbrev ProofRel (c : Call) : BitVec 64 → Prop := fun p => c.σ.own p ∨ InRegions c.old p
+
 /-- The ranges the walk from `slot` writes: the proof's length, the scalar's bytes. -/
 abbrev slotLim : List (Nat × Nat × Nat) := [(1, 256, 264), (3, 0, 24)]
 
 /-- **From `slot`**: the scalar's bytes stored after the proof's, the length increased by 24, the
 return, as `AddScalarPost` says. -/
 theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize slot (X c) (Pt c) g st (rtRel (ProofRel c))) :
     Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨⟨⟨σ', pv, mid, hg22⟩, hlimbs, hdf⟩, hg23⟩ := hA.p
   have hpsNO := he.psNO
@@ -59,8 +63,9 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wSlot (by simp [AllOf, Stop.RetOk])
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl ?_), trivial⟩
-  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit hm hpc (lim := slotLim) (by decide +kernel)
-  obtain ⟨-, hs⟩ := hA.leaf hm (lim := slotLim) (by decide +kernel)
+  obtain ⟨hpc', hrsp, hsaved, hsame⟩ := hA.exit_rel hm hpc (lim := slotLim) (by decide +kernel)
+  have hs : SameOutside st.data.dmem st'.data.dmem (InLim (slot.envAt k g st.data) slotLim) :=
+    hm.sameOutside_within hwf (by decide +kernel)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hwf
   -- The geometry: the `ProverState` (region 1), the 24 bytes after the proof's (region 3).
   have hPS : psSize = 288 := rfl
@@ -170,12 +175,13 @@ theorem slot_spec (hp : Placed code k) {c : Call} (he : Entry c)
   -- The proof's block is live after the call, so no GOT slot's.
   have hpvLive : (pv.ptr, 1 * pv.cap.toNat) ∈ σ'.live :=
     (mid.swap _).mpr (.inr (by rw [hpvb]; exact List.mem_singleton_self _))
-  refine ⟨hpc', hrsp, σ', pv, ⟨hsaved, ?inv, LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
+  refine ⟨hpc', hrsp, σ', pv, ⟨saved_rt _ hsaved fun _ h => h, ?inv,
+    LibcWitness.LiveApart.kept mid.liveApart hk, ?so, ?own,
     ?got⟩, ⟨?fs, ⟨⟨?cap, ?ptr, hlenW, ?le⟩, BlocksLive.keep hblk hk, ?bytes⟩, ?oh,
     BlocksLive.keep mid.oblocks hk, mid.slotsLen, ?sl, hdisj⟩,
     mid.swap, ?moved, ?no, ?sdisj, hm.df.trans hdf⟩
   case got =>
-    refine LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_
+    refine ⟨LibcWitness.GotSlots.frame mid.got fun l hl i hi => hs _ fun hR => ?_, mid.threads⟩
     rcases hRc _ hR with ⟨j, -, hj, he'⟩ | h
     · exact he.gotPs l hl i hi (he' ▸ inRange_add c.ps (by omega))
     · exact mid.got.2.1 _ hpvLive l hl i hi (by simpa only [Nat.one_mul] using hslot _ h)
@@ -309,6 +315,7 @@ theorem Mid.congr [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d d'
   inv := by rw [h]; exact hm.inv
   liveApart := by rw [h]; exact hm.liveApart
   got := by rw [h]; exact hm.got
+  threads := hm.threads
   vecNO := hm.vecNO
   own := hm.own
   swap := hm.swap
@@ -341,14 +348,14 @@ theorem Mid.loads [Kraken.Labels] {c : Call} {σ' : RtState} {pv : VecHdr} {d : 
 
 /-- **From `grown`**: the length reloaded, `slot`. -/
 theorem grown_spec (hp : Placed code k) {c : Call} (he : Entry c)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize grown (X c) (Pg c) g st (rtRel (ProofRel c))) :
     Eventually (step1 Host.exe) (Done c) st := by
   obtain ⟨⟨σ', pv, mid, hg22⟩, hlimbs, hdf⟩ := hA.p
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   refine At.walk hp hA wGrown (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hl := mid.loads (E := grown.envAt k g st.data) rfl h5
-  refine slot_spec hp he (hA.next (B := slot) hm hpc (σ := [(23, .load 1 256 8)])
+  refine slot_spec hp he (hA.next_rel (B := slot) hm hpc (σ := [(23, .load 1 256 8)])
     (p := 4) (lim := []) (by decide +kernel) (fresh_none (by decide)) (fun q hq => ?_)
     (fun q hq => by cases hq) (fun a h => h.elim id fun h => (not_inLim_nil h).elim)
     ⟨⟨⟨σ', pv, mid.congr hd, hg22⟩, hlimbs, hm.df.trans hdf⟩, hl.2⟩)

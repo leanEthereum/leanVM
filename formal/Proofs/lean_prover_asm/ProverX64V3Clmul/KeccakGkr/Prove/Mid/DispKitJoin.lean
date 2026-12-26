@@ -52,22 +52,22 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
     {lines' : Nat → BitVec 64 × Nat} (hdisp : DispAt c.X σ2 lines' d'.dmem)
     (hnew : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨ c.X.W lines d.dmem p)
-    (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
-      d'.dmem.get? q = d.dmem.get? q)
+    (hsi : 2 ≤ c.X.T → CallSince c.X.T c.X.p c.X.wp [] σc lines d.dmem σ2 lines' d'.dmem)
     (hpos : ∀ b ∈ bl, 0 < b.2) {nb : List Region}
     (hnb : ∀ b ∈ nb, b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (σc.own p ∨ (d.dmem.get? p).isNone ∨
         ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) ∧
         ∀ i < c.X.T, ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p) :
     RunAt c lines' (nb ++ bl) sp' σ2 d' := by
-  have hfc : ∀ q, c.X.Fixed d'.dmem q ↔ c.X.Fixed d.dmem q := Disp.fixed_congr harr
+  have hfc : ∀ q, c.X.Fixed d'.dmem q → c.X.Fixed d.dmem q := fun _ ↦
+    Disp.fixed_since fun hT ↦ .of_since (hsi hT) h.disp.thr
   have hfix : ∀ q, c.X.Fixed d.dmem q → c.X.Shared lines d.dmem q :=
     fun q hq ↦ Disp.shared_iff.mpr (.inl hq)
   have hwS : ∀ q, c.X.W lines d.dmem q → c.X.Shared lines d.dmem q := fun q hq ↦ .inl hq
   -- The bytes the dispatch may write: the entry's pool memory and `IN_TASK`, or a current line.
   have hWsplit : ∀ p, c.X.W lines d.dmem p → c.X.W c.lines c.m0.dmem p ∨
       ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p := fun p hp ↦ by
-    rcases (Disp.W_congr h.arr p).mp hp with hp | hp | hp
+    rcases Disp.W_since h.started hp with hp | hp | hp
     · exact .inl (.inl hp)
     · exact .inl (.inr (.inl hp))
     · exact .inr hp
@@ -75,18 +75,20 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
   have hsh' : ∀ q, c.X.Shared lines' d'.dmem q → c.X.Shared lines d.dmem q ∨
       ∃ i < c.X.T, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q := fun q hq ↦ by
     rcases Disp.shared_iff.mp hq with hq | hq
-    · exact .inl (hfix q ((hfc q).mp hq))
+    · exact .inl (hfix q (hfc q hq))
     · exact .inr hq
   -- A new line's byte: the runtime's or unmapped at the call, or a current line's.
   have hnew' : ∀ i < c.X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       σc.own p ∨ (d.dmem.get? p).isNone ∨
         ∃ j < c.X.T, InRange (lineBlock (lines j)).1 (lineBlock (lines j)).2 p :=
     fun i hi p hp ↦ by
+    by_cases hT : 2 ≤ c.X.T
+    · exact ((hsi hT).lines i hi p hp).elim id fun ⟨_, hb, _⟩ ↦ absurd hb List.not_mem_nil
     rcases hnew i hi p hp with h' | h' | h'
     · exact .inl h'
     · exact .inr (.inl h')
     · rcases Disp.shared_iff.mp (hwS p h') with hfx | hl
-      · exact absurd ((hfc p).mpr hfx) (hdisp.linesApart i hi p hp)
+      · exact absurd ((Disp.fixed_congr (fun h ↦ absurd h hT) p).mpr hfx) (hdisp.linesApart i hi p hp)
       · exact .inr (.inr hl)
   have hcur : ∀ p, (∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p) →
       c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p := fun p ⟨i, hi, hin⟩ ↦ h.linesFrom i hi p hin
@@ -117,7 +119,7 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
           · exact .inr (.inr (.inr (.inl h')))) hcur,
     fun b hb hp hnl ↦ hkeep b (h.keep b hb hp hnl) hp fun i hi he' ↦ ?_,
     fun b hb ↦ ?_, fun b hb p hp ↦ ?_, hdisp, fun i hi p hp ↦ ?_, fun q hq hs ↦ ?_, ?_,
-    fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
+    fun hT ↦ (h.since hT).trans (hsi hT)⟩
   · -- the writes
     rcases hp with hp | hp
     · exact .inl hp
@@ -161,7 +163,7 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
       · obtain ⟨i, hi, hin⟩ := hbp
         refine ⟨fun hs ↦ ?_, fun hps ↦ h.stackX p (.inr hps) (hcurS p ⟨i, hi, hin⟩)⟩
         rcases Disp.shared_iff.mp hs with hs | ⟨j, hj, hjn⟩
-        · exact h.disp.linesApart i hi p hin ((hfc p).mp hs)
+        · exact h.disp.linesApart i hi p hin (hfc p hs)
         · exact hnl j hj hjn
     · exact ⟨hblS b hb p hp, (h.blOff b hb p hp).2⟩
   · -- the new lines' bytes
@@ -179,7 +181,7 @@ theorem RunAt.dispatchW (he : Entry c) (h : RunAt c lines bl sp' σc d) {σ2 : R
         exact hq.elim this.1 this.2
       · exact h.stackX q hq (hcurS q h')
   · -- the transcript
-    refine psAt_keep h.ps hf.1 hf.2.2.2.1 (fun p hp ↦ ?_) fun b hb ↦
+    refine psAt_keep h.ps hf.2.2.2.1 (fun p hp ↦ ?_) fun b hb ↦
       hkeep b (h.psLive he b hb) (psBlocks_pos hb) (ne_line (psBlocks_pos hb)
         (h.stackX b.1 (.inr (.inr ⟨b, hb, inRange_first (psBlocks_pos hb)⟩))))
     have : ¬PsBytes c p := by
@@ -201,12 +203,12 @@ def PubW (c : Call) (d : MachineData) (p : BitVec 64) : Prop :=
 /-- **The run after an inline dispatch**, from the head's `d` (the run there, `RunAt`) to `d'`:
 the publication `d → m` and the join `m' → d'` write only `PubW`; the call `m → m'` steps the
 runtime (`RtStep`) and writes only its stack, `X` (dispatch bytes), `Bf` (the run's blocks) and the
-memory the runtime may change; after the join the pool is between two dispatches, `IN_TASK` as at
+memory the runtime may change; after the join the pool is between two dispatches, `entry` closed, `IN_TASK` as at
 the head, the workers' array kept. The new blocks `nb` as `RunAt.dispatch` takes them. -/
 theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : MachineData}
     {W1 W3 X Bf : BitVec 64 → Prop} {S : Nat} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hk1 : Kept d.dmem m.dmem) (hs1 : SameOutside d.dmem m.dmem W1) (hW1 : ∀ p, W1 p → PubW c d p)
-    (hst : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m m') (hk2 : Kept m.dmem m'.dmem)
+    (hst : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m m') (hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem m'.dmem)
     (hs2 : SameOutside m.dmem m'.dmem
       (fun q ↦ scratch m S q ∨ X q ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q))
     (hS : ∀ q, scratch m S q → scratchRet c.m0 c.n q)
@@ -214,7 +216,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     (hBf : ∀ q, Bf q → ∃ b ∈ bl, InRange b.1 b.2 q)
     (hk3 : Kept m'.dmem d'.dmem) (hs3 : SameOutside m'.dmem d'.dmem W3)
     (hW3 : ∀ p, W3 p → PubW c d p)
-    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d'.dmem)
+    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T d'.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt d'.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (hit : d'.dmem.get? c.X.it = d.dmem.get? c.X.it)
     (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       d'.dmem.get? q = d.dmem.get? q)
@@ -225,8 +228,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
         ∀ i < c.X.T, ¬InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p) :
     RunAt c lines' (nb ++ bl) sp' σ' d' := by
   have hdisp := h.disp
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
-  obtain ⟨hrt', htls', hnl, hkeep, hown', -⟩ := hst
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
+  obtain ⟨hrt', htls', hnl, hkeep, hown', -, hthr⟩ := hst
   -- A line's byte is shared; the fixed bytes are shared.
   have hlS : ∀ q, (∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) →
       c.X.Shared lines d.dmem q := fun q hq ↦ .inl (.inr (.inr hq))
@@ -238,7 +241,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
   have hstk : ∀ q, scratchRet c.m0 c.n q → ¬ σc.own q :=
     fun q hq ↦ Frame.not_own he.rt h.frame (fun _ hp ↦ (he.oldLine_off hp).1) hq
   have hstkM : ∀ q, scratchRet c.m0 c.n q → (m.dmem.get? q).isSome :=
-    fun q hq ↦ hk1 q (h.frame.1 q (he.stack_mapped hq))
+    fun q hq ↦ hk1 q (h.stackMapped he hq)
   -- `PubW`'s bytes: fixed bytes or the stack.
   have hpwF : ∀ q, PubW c d q → scratchRet c.m0 c.n q ∨ c.X.Fixed d.dmem q := fun q hq ↦ by
     rcases hq with hq | hq | hq
@@ -263,7 +266,7 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     have he' := ProverX64V3Clmul.Runtime.eq_of_inRange_one hin
     rcases hq with h1 | h1 | h1
     · exact he.rt.2.2.2.2.2 l hl i hi (he' ▸ h1)
-    · exact (hdisp.own_W (.inl h1)).2 l hl i hi hin
+    · exact (hdisp.own_W (.inl ⟨h1.1, .inl h1.2⟩)).2 l hl i hi hin
     · exact (hdisp.own_W (.inr (.inl h1))).2 l hl i hi hin
   have pwGot' : ∀ {W : BitVec 64 → Prop}, (∀ p, W p → PubW c d p) →
       ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i) := fun hW l hl i hi hw ↦
@@ -274,7 +277,8 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     Frame.of_same hrt hk1 hs1 (fun q hq ↦ pwOwn hfixOwnσ hstk q (hW1 q hq)) (pwGot' hW1)
   have f2 : Frame c.rt σc σ' (fun q ↦ scratch m S q ∨ X q ∨ Bf q)
       (fun q ↦ ∃ i < c.X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 q) m m' := by
-    refine ⟨hk2, hrt'.1, hrt'.2.1, fun q hq ↦ hs2 q fun h' ↦ hq ?_, hown', hrt'.2.2⟩
+    refine ⟨fun q hq hm ↦ hk2 q (fun h' ↦ h'.elim (fun h' ↦ hq (.inl h')) fun h' ↦ h'.elim
+      (KeccakGkr.not_isNone_of_isSome hm) fun h' ↦ hq (.inr h')) hm, hrt'.1, hrt'.2.1, fun q hq ↦ hs2 q fun h' ↦ hq ?_, hown', hrt'.2.2, hthr⟩
     rcases h' with h' | h' | h' | h' | h' | h'
     · exact .inr (.inl (.inl h'))
     · exact .inr (.inl (.inr (.inl h')))
@@ -301,9 +305,14 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
       ∃ b ∈ bl, InRange b.1 b.2 q := fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact .inl hq
-    · exact .inr (.inl (.inl hq))
+    · exact .inr (.inl (.inl ⟨hq.1, .inl hq.2⟩))
     · exact .inr (.inl (.inr (.inl hq)))
-  have hkd : Kept d.dmem d'.dmem := fun q hq ↦ hk3 q (hk2 q (hk1 q hq))
+  have hkd : ∀ q, c.X.Fixed d.dmem q → (d'.dmem.get? q).isSome := fun q hq ↦
+    hk3 q (hk2 q (fun h' ↦ by
+      rcases h' with h' | h' | ⟨i, hi, h'⟩
+      · exact hfixOwnσ q hq h'
+      · exact KeccakGkr.not_isNone_of_isSome (hmapS q (hfS q hq)) h'
+      · exact hdisp.linesApart i hi q h' hq) (hmapS q (hfS q hq)))
   -- A fixed byte off the pool's memory and `IN_TASK` is none of the writes.
   have hnotPW : ∀ q, c.X.Fixed d.dmem q → ¬ (2 ≤ c.X.T ∧ PoolMem c.X.p c.X.wp c.X.T d.dmem q) →
       q ≠ c.X.it → ¬ PubW c d q := fun q hf hp hi hq ↦ by
@@ -336,25 +345,32 @@ theorem RunAt.of_disp (he : Entry c) (h : RunAt c lines bl sp' σc d) {m m' : Ma
     · exact .inr (.inl (KeccakGkr.isNone_of_kept hk1 h1))
     · exact .inr (.inr h1)
   have htls : TlsScratch σ' c.X.T c.X.tbs c.X.off lines' d'.dmem := fun i hi ↦ by
-    obtain ⟨h1, h2, h3, h4⟩ := htls' i hi
-    refine ⟨h1.of_sameOutside hk3 hs3 fun j hj _ hw ↦ ?_, h2, h3, h4⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := htls' i hi
+    refine ⟨h1.of_sameOutside hk3 hs3 fun j hj _ hw ↦ ?_, h2, h3, h4, h5,
+      fun p hp ↦ ⟨hk3 p (h6 p hp).1, (h6 p hp).2⟩, h7⟩
     have hc : c.X.Fixed d.dmem (scratchCell (c.X.tbs i) c.X.off + BitVec.ofNat 64 j) :=
       .inr (.inr (.inr (.inr (.inl ⟨i, hi, ProverX64V3Clmul.Runtime.inRange_add (by decide) hj⟩))))
     rcases hW3 _ hw with hq | hq | hq
     · exact h.stackX _ (.inl hq) (hfS _ hc)
-    · exact (hdisp.apart _ (.inl hq)).2.2.2.1 i hi (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj)
+    · exact (hdisp.apart _ (.inl ⟨hq.1, .inl hq.2⟩)).2.2.2.1 i hi (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj)
     · exact (hdisp.apart _ (.inr (.inl hq))).2.2.2.1 i hi (ProverX64V3Clmul.Runtime.inRange_add (by decide) hj)
   have hdisp' : DispAt c.X σ' lines' d'.dmem :=
-    hdisp.of_step_pool hkd hag harr hpool hown'F htls hnl' (ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt'.2.1 hk3)
+    hdisp.of_step_pool hthr hkd (fun q hf hn ↦ hag q hf fun hp ↦ hn ⟨hp.1, .inl hp.2⟩)
+      (fun h2 ↦ ProverX64V3Clmul.Mle.FillTab.Disp.Started.of_eq (harr h2))
+      (fun h2 ↦ (hdisp.pool h2).of_pool (hpool h2).1 (harr h2) (fun q hq ↦ hown'F q (.inl ⟨h2, hq⟩)) (hpool h2).2) hown'F htls hnl' (ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt'.2.1 hk3)
       (ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt'.2.2 hs3 (pwGot' hW3))
   refine RunAt.dispatchW he h hf (fun q hq ↦ ?_) (fun b hb hp hnl ↦ hkeep b hb hnl) hdisp'
-    (fun i hi q hq ↦ ?_) harr hpos hnb
+    (fun i hi q hq ↦ ?_) (fun h2 ↦ ⟨fun q hn hm ↦ hf.1 q (fun h' ↦ hn (.inl (h'.imp_right .inr))) hm,
+      fun q hq ↦ .inl (hf.2.2.2.2.1 q hq), fun i hi q hq ↦ .inl (hnl' i hi q hq), hthr,
+      (hpool h2).1.2.2.2.2.2.2.2.1.2.trans (hdisp.pool h2).pool.2.2.2.2.2.2.2.1.2.symm, fun i hi hs ↦
+        (ProverX64V3Clmul.Mle.FillTab.Disp.Started.of_eq (harr h2) i hi hs).imp_right fun ⟨h0, ht⟩ ↦
+          ⟨h0, ht.trans (congrFun hdisp.thr i).symm⟩⟩) hpos hnb
   · rcases hq with hq | (hq | hq | hq) | hq
     · exact hpwW q (hW1 q hq)
     · exact .inl (hS q hq)
     · rcases hX q hq with hq | hq
       · exact .inl hq
-      · exact .inr (.inl (.inl hq))
+      · exact .inr (.inl (.inl ⟨hq.1, .inl hq.2⟩))
     · exact .inr (.inr (hBf q hq))
     · exact hpwW q (hW3 q hq)
   · rcases hnl' i hi q hq with h1 | h1 | h1

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.BalanceCallees.TasksNext.Group
+import ProverAsm.Heavy
 
 /-!
 # `FlatMap<…build_leaves…>::next` meets `TasksNextSpec`
@@ -18,7 +19,7 @@ open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contrac
 open ProverX64V3Clmul.Shim.Callees
 open ProverAsm.Model.Bus.Leaves hiding off
 open ProverAsm.Bus.X64.LayoutTables (usize_leaf wrote wrote_spec untouched edgeOk2_within exitOk_within and64 zero_test)
-open ProverAsm.Runtime.X64.FinishGrow (rtpost_mono inRange_nat toNat_off rsp_sub)
+open ProverAsm.Runtime.X64.FinishGrow (inRange_nat toNat_off rsp_sub)
 
 @[expose] public section
 
@@ -56,7 +57,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {shapes : List
 iterator, none of the outer memory. -/
 theorem buf_region (hpre : TasksNextPre rt S σ shapes groups it m0) (hS : 112 ≤ S) {xa : BitVec 64} {xn : Nat}
     (hx : (xa, xn) ∈ [(it.sp, 16 * shapes.length), (it.gp, 24 * groups.length)]) {o : Nat} (ho : o + 8 ≤ xn)
-    {d : DataMem} (hk : Kept m0.dmem d) (hu : ∃ v, UsizeAt m0.dmem (off xa o) v) :
+    {d : DataMem} (hk : KeptRel (rtRel σ.own) m0.dmem d) (hu : ∃ v, UsizeAt m0.dmem (off xa o) v) :
     Mapped d (off xa o) 8 ∧ NoWrap (off xa o) 8 ∧
       (∀ y ∈ frameRs 112 objs m0, Apart (off xa o) 8 y.1 y.2) ∧
       ∀ i < 8, ¬Out σ S 112 m0 [] (off xa o + BitVec.ofNat 64 i) := by
@@ -72,7 +73,12 @@ theorem buf_region (hpre : TasksNextPre rt S σ shapes groups it m0) (hS : 112 �
   have ht : (off xa o).toNat = xa.toNat + o := toNat_off hnw (by omega)
   have hnw' : NoWrap (off xa o) 8 := by unfold NoWrap at hnw ⊢; omega
   obtain ⟨v, hv⟩ := hu
-  refine ⟨fun i hi => hk _ ?_, hnw', fun y hy => ?_, fun i hi hout => ?_⟩
+  have hn : ∀ i < 8, ¬σ.own (off xa o + BitVec.ofNat 64 i) := fun i hi => by
+    have h := hown (o + i) (by omega)
+    rw [off] at h
+    rw [off, addr_add]
+    exact h
+  refine ⟨fun i hi => hk.getRt (hn i hi) ?_, hnw', fun y hy => ?_, fun i hi hout => ?_⟩
   · have := ProverAsm.Bus.X64.LayoutTables.bytes_of_usizeAt hv i hi
     rw [this]; rfl
   · simp only [frameRs, objAddrs, objs, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
@@ -122,13 +128,14 @@ theorem envE_r2 : (envE k m0).regions[2]? = some (reg m0 .rsi, 152) := by rw [en
 
 /-- The entry, DF clear. -/
 theorem atEntry (hpre : TasksNextPre rt S σ shapes groups it m0) (hS : 112 ≤ S) :
-    At2 k m0 112 (Out σ S 112 m0 []) NoH entry (fun _ d => d.df = false) (g0 112 m0) ⟨m0, Host.addrOf k⟩ :=
-  entry_at (k := k) (old := []) 0 [] (fpre_of hpre) (oldOk_nil S objs m0) hS
+    At2 k m0 112 (Out σ S 112 m0 []) NoH entry (fun _ d => d.df = false) (g0 112 m0) ⟨m0, Host.addrOf k⟩
+      (rtRel σ.own) :=
+  (entry_at (k := k) (old := []) 0 [] (fpre_of hpre) (oldOk_nil S objs m0) hS).toRel
 
 /-- The runtime at the entry. -/
 theorem rt_entry (hpre : TasksNextPre rt S σ shapes groups it m0) : RtAt rt σ m0 [] σ m0 := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre.1
-  exact ⟨hinv, hla, hg, fun _ h => .inl h⟩
+  exact ⟨hinv, hla, ProverAsm.Runtime.RtTail.refl hg, fun _ h => .inl h⟩
 
 /-- The iterator's words at the entry: the buffers, the zip's index, the shapes' length and the count. -/
 theorem entry_loads (hpre : TasksNextPre rt S σ shapes groups it m0) :
@@ -238,11 +245,11 @@ theorem to_none (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups it m
     (hit : TasksItAt st'.data.dmem (reg m0 .rsi) shapes groups it') (hr : it.rest shapes groups = [])
     (hr' : it'.rest shapes groups = []) :
     Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st' := by
-  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
+  obtain ⟨h1, h2, hdf', -, hpost, -⟩ := exit_rt_rt (fpre_of hpre) (oldOk_nil _ _ _) hS (atEntry hpre hS)
     (entry_regions 112 objs 0 [] m0) hm hpc hok limE_ok.1 limE_ok.2 hpre.2.1 (rt_entry hpre)
   have hw0 := usize_leaf hm envE_r1 (off := 0) (by decide) (wrote_spec w0)
   rw [BitVec.add_zero] at hw0
-  refine .done _ (.inl ⟨h1, h2, rtpost_mono hpost fun _ h => wr_post h, hdf', it', hit, ?_⟩)
+  refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun _ h => wr_post h, hdf', it', hit, ?_⟩)
   rw [hr]
   exact ⟨hw0, hr'⟩
 
@@ -272,7 +279,7 @@ theorem none_spent (hS : 112 ≤ S) (hpre : TasksNextPre rt S σ shapes groups i
 
 /-- `B`'s new regions are fresh: the group's size word and its shape's `κ` word. -/
 theorem fresh_B (hpre : TasksNextPre rt S σ shapes groups it m0) (hS : 112 ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) {g : Nat → BitVec 64}
+    (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem) {g : Nat → BitVec 64}
     (hreg : B.regions g =
       frameRs 112 objs m0 ++ [(off it.gp (24 * it.idx + 16), 8), (off it.sp (16 * it.idx), 8)])
     (hi : it.idx < shapes.length) : Fresh2 m0 d (Out σ S 112 m0 []) B g 3 := by
@@ -383,7 +390,7 @@ theorem to_B (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 1
   have hP : PB rt σ shapes groups it m0 (gOf σB (envE k m0)) st'.data :=
     ⟨hm.df.trans hpre.2.1, rtAt_leaf hpre hS (regions_limI (rest := []) (by rw [envE_regions, List.append_nil]))
       (by decide) (rt_entry hpre) hso hk, it.idx, hi, hit, hrest, e20, e21, e25⟩
-  exact b_step hp hS hpre (hA.next hm hpc hok (fresh_B hpre hS hk hreg hi) (alias_B hreg e22 e23 e24)
+  exact b_step hp hS hpre (hA.next hm hpc hok (fresh_B hpre hS hk.toRel hreg hi) (alias_B hreg e22 e23 e24)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) eB_cov h)) .inr) hP)
 

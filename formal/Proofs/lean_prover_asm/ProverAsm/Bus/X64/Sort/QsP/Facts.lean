@@ -136,7 +136,7 @@ theorem entry_at (hpre : Pre rt S L σ xs m0) (hS : 96 ≤ S) :
     rw [h17]
   have hfr : ∀ i < 104, (rspOf m0 - BitVec.ofNat 64 96 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat - 96 + i :=
     fun i hi => by rw [toNat_add_ofNat _ _ (by omega), hF]
-  refine At2.entry2b (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
+  refine At2.toRel <| At2.entry2b (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
     (fun r b n hr i hi hout => ?_) (bd0_ok (by rw [hrs]; rfl) (by rw [hF]; omega) (by rw [hF]; omega))
     hpre.1.1.2.2.2.2.2.2.2.1
   · rw [hrs, List.mem_singleton] at hx

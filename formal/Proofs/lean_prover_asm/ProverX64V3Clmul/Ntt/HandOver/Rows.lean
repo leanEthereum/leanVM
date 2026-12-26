@@ -2,9 +2,10 @@ module
 
 public import ProverX64V3Clmul.Ntt.HandOver.Basic
 public import ProverAsm.Contract.Commit.Layout
+public import ProverAsm.Runtime.Bytes
 
 /-!
-# `hand_over`'s closure: the rows the sink is handed, and the calls' effects
+# `hand_over`'s task loop: the rows the sink is handed, and the calls' effects
 
 - `rows_congr`: a block's rows read only the window's words;
 - `E_succ`, `E_win`: the calls' effects after one more task; they keep the window's words
@@ -88,11 +89,9 @@ theorem byte_of_wordOf {d : DataMem} {a : BitVec 64} (hm : Mapped d a 8) {u : Na
   rw [toBytes_ofLane_getElem? _ hu, Nat.mod_eq_of_lt (lt_of_lt_of_eq (wordOf_lt d a 8) (by norm_num))]
   exact WordAt.byte ⟨hm, rfl⟩ hu
 
-section
-variable {x : Ctx}
+namespace HoArgs
 
-theorem length_rows (d : DataMem) (i : Nat) : (x.rows d i).length = 2 ^ x.lr * x.numNtts := by
-  simp [Ctx.rows, handRows]
+variable {x : HoArgs}
 
 /-- The index in the window's words of word `y` of block `i`. -/
 theorem rowIdx {i y : Nat} :
@@ -100,6 +99,110 @@ theorem rowIdx {i y : Nat} :
       i * (x.numNtts * 2 ^ x.lr) + y := by
   rw [Nat.add_assoc x.firstRow, Nat.add_sub_cancel_left, Nat.add_mul, Nat.add_assoc, Nat.div_add_mod']
   rw [Nat.mul_assoc, Nat.mul_comm (2 ^ x.lr) x.numNtts]
+
+/-- Block `i`'s words are in the window, for a block of the job. -/
+theorem rowIdx_lt (hdv : 2 ^ x.lr ∣ x.held) {i y : Nat} (hi : i < x.held / 2 ^ x.lr)
+    (hy : y < 2 ^ x.lr * x.numNtts) : i * (x.numNtts * 2 ^ x.lr) + y < x.held * x.numNtts := by
+  obtain ⟨q, hq⟩ := hdv
+  have hp : 0 < 2 ^ x.lr := Nat.two_pow_pos _
+  rw [hq, Nat.mul_div_cancel_left _ hp] at hi
+  have hH : x.held * x.numNtts = q * (x.numNtts * 2 ^ x.lr) := by
+    rw [hq, Nat.mul_comm (2 ^ x.lr) q, Nat.mul_assoc, Nat.mul_comm (2 ^ x.lr) x.numNtts]
+  have h1 := Nat.mul_le_mul_right (x.numNtts * 2 ^ x.lr) (show i + 1 ≤ q by omega)
+  rw [Nat.succ_mul] at h1
+  rw [Nat.mul_comm (2 ^ x.lr) x.numNtts] at hy
+  rw [hH]
+  omega
+
+/-- **A block's rows read only the window's words.** -/
+theorem rows_congr (hdv : 2 ^ x.lr ∣ x.held) {d d' : DataMem}
+    (hw : ∀ i < 8 * (x.held * x.numNtts), d.get? (x.w + BitVec.ofNat 64 i) = d'.get? (x.w + BitVec.ofNat 64 i))
+    {i : Nat} (hi : i < x.held / 2 ^ x.lr) : x.rows d i = x.rows d' i := by
+  unfold HoArgs.rows handRows
+  refine List.map_congr_left fun y hy ↦ ?_
+  rw [List.mem_range] at hy
+  unfold winBuf
+  rw [wordOf_congr (d := d) (d' := d') fun u hu ↦ ?_]
+  simp only [winAddr]
+  rw [rowIdx, Sym.addr_add]
+  exact hw _ (by have := rowIdx_lt hdv hi hy; omega)
+
+/-- A word survives a change of memory that keeps its bytes. -/
+theorem usize_of_agree {d d' : DataMem} {a : BitVec 64} {n : Nat} (hu : UsizeAt d a n)
+    (h : ∀ i < 8, d'.get? (a + BitVec.ofNat 64 i) = d.get? (a + BitVec.ofNat 64 i)) : UsizeAt d' a n :=
+  ⟨hu.1, fun i hi ↦ by
+    rw [h i (by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hi)]
+    exact hu.2 i hi⟩
+
+/-- **The sink's facts move** to memory that agrees on its bytes and its heap's blocks
+(`SinkSeq.transfer` across the bytes off them). -/
+theorem sink_of_agree {Out : BitVec 64 → Prop} (hseq : SinkSeq x.j x.J x.H Out) (hHR : HeapReads x.J x.H)
+    {d d' : DataMem} (hag : ∀ p, x.J p ∨ HeapAt x.H d p → d'.get? p = d.get? p) :
+    x.H d = x.H d' ∧ (x.j.Inv d → x.j.Inv d') ∧ (∀ f, ¬ x.j.Done d f → ¬ x.j.Done d' f) ∧
+      (∀ k f n, x.j.Fits k f n d → x.j.Fits k f n d') ∧ ∀ f xs, x.j.Pre f xs d → x.j.Pre f xs d' := by
+  have hH : x.H d = x.H d' := hHR d d' fun p hp ↦ (hag p hp).symm
+  refine ⟨hH, hseq.transfer (fun p ↦ ¬ (x.J p ∨ HeapAt x.H d' p)) d' d
+    (fun p hp ↦ ⟨fun hj ↦ hp (.inl hj), fun hh ↦ hp (.inr hh)⟩) ⟨d, hseq.refl d, fun p hp ↦ ?_⟩⟩
+  refine hag p ?_
+  rcases not_not.mp hp with hj | ⟨b, hb, hin⟩
+  · exact .inl hj
+  · exact .inr ⟨b, by rw [hH]; exact hb, hin⟩
+
+/-- **The job's invariant moves** to memory that agrees on its regions, the sink's bytes and its
+heap's blocks. -/
+theorem Inv.of_agree {Out : BitVec 64 → Prop} (hseq : SinkSeq x.j x.J x.H Out) (hHR : HeapReads x.J x.H)
+    {d d' : DataMem} (hi : x.Inv d) (hag : ∀ p, x.Jc p ∨ HeapAt x.H d p → d'.get? p = d.get? p) :
+    x.Inv d' := by
+  obtain ⟨hH, hj, -⟩ := sink_of_agree hseq hHR fun p hp ↦ hag p (hp.imp .inr id)
+  have hR : ∀ r ∈ x.rs, ∀ i < r.2, d'.get? (r.1 + BitVec.ofNat 64 i) = d.get? (r.1 + BitVec.ofNat 64 i) :=
+    fun r hr i hi ↦ hag _ (.inl (.inl ⟨r, hr, inRange_add' hi⟩))
+  have U : ∀ {r : BitVec 64 × Nat} {o n : Nat}, r ∈ x.rs → o + 8 ≤ r.2 → UsizeAt d (r.1 + BitVec.ofNat 64 o) n →
+      UsizeAt d' (r.1 + BitVec.ofNat 64 o) n :=
+    fun hr ho hu ↦ usize_of_agree hu fun i hi ↦ by rw [Sym.addr_add]; exact hR _ hr _ (by omega)
+  have U0 : ∀ {r : BitVec 64 × Nat} {n : Nat}, r ∈ x.rs → 8 ≤ r.2 → UsizeAt d r.1 n → UsizeAt d' r.1 n :=
+    fun hr ho hu ↦ usize_of_agree hu fun i hi ↦ hR _ hr _ (by omega)
+  obtain ⟨⟨he, he0, he8, hc, hv0, hv8, hv16⟩, hw, hpf, hpl, hwin, hvt, hji, hhp⟩ := hi
+  refine ⟨⟨U0 (r := (x.env, 8)) (by simp [HoArgs.rs]) le_rfl he, U0 (r := (x.e, 16)) (by simp [HoArgs.rs])
+      (by simp) he0, U (r := (x.e, 16)) (by simp [HoArgs.rs]) le_rfl he8,
+      U0 (r := (x.clp, 8)) (by simp [HoArgs.rs]) le_rfl hc, U0 (r := (x.view, 24)) (by simp [HoArgs.rs])
+      (by simp) hv0, U (r := (x.view, 24)) (by simp [HoArgs.rs]) (by simp) hv8,
+      U (r := (x.view, 24)) (by simp [HoArgs.rs]) le_rfl hv16⟩, fun q hq ↦ ?_,
+    U0 (r := (x.pf, 8)) (by simp [HoArgs.rs]) le_rfl hpf, fun i hi ↦ ?_, fun i hi ↦ ?_,
+    ⟨hvt.1.of_agree fun i hi ↦ hR (x.s.vtable + BitVec.ofNat 64 vtableCall, 8) (by simp [HoArgs.rs]) i hi,
+      hvt.2⟩, hj hji, by rw [← hH]; exact hhp⟩
+  · have h32 : q.1 + 8 ≤ 32 := by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl | rfl | rfl <;> simp
+    exact U (r := (x.hs, 32)) (by simp [HoArgs.rs]) h32 (hw q hq)
+  · rw [hR (x.pl, 1) (by simp [HoArgs.rs]) i hi]
+    exact hpl i hi
+  · rw [show x.w + BitVec.ofNat 64 i = (winRegion x.w x.numNtts x.held).1 + BitVec.ofNat 64 i from rfl,
+      hR (winRegion x.w x.numNtts x.held) (by simp [HoArgs.rs]) i hi]
+    exact hwin i hi
+
+/-- **A claim's readiness moves** to memory that agrees on the job's regions, the sink's bytes and
+its heap's blocks. -/
+theorem Ready.of_agree {Out : BitVec 64 → Prop} (hseq : SinkSeq x.j x.J x.H Out) (hHR : HeapReads x.J x.H)
+    (hdv : 2 ^ x.lr ∣ x.held) {c : Claim} (hc : c.stop ≤ x.held / 2 ^ x.lr) {d d' : DataMem}
+    (hr : x.Ready c d) (hag : ∀ p, x.Jc p ∨ HeapAt x.H d p → d'.get? p = d.get? p) : x.Ready c d' := by
+  obtain ⟨-, -, hnd, hfi, hpr⟩ := sink_of_agree hseq hHR fun p hp ↦ hag p (hp.imp .inr id)
+  intro i h1 h2
+  obtain ⟨hn, hf, hp⟩ := hr i h1 h2
+  have hrows : x.rows d' i = x.rows d i := rows_congr hdv (fun u hu ↦
+    hag _ (.inl (.inl ⟨winRegion x.w x.numNtts x.held, by simp [HoArgs.rs], inRange_add' hu⟩))) (by omega)
+  refine ⟨hnd _ hn, hfi _ _ _ hf, ?_⟩
+  change x.j.Pre _ (x.rows d' i) d'
+  rw [hrows]
+  exact hpr _ _ hp
+
+end HoArgs
+
+section
+variable {x : Ctx}
+
+theorem length_rows (d : DataMem) (i : Nat) : (x.rows d i).length = 2 ^ x.lr * x.numNtts := by
+  simp [HoArgs.rows, handRows]
+
 
 theorem E_succ {t : Nat} (ht : x.c.start ≤ t) : x.E (t + 1) = x.body t (x.E t) := by
   unfold Ctx.E
@@ -122,37 +225,19 @@ namespace Ctx.Ok
 variable (h : x.Ok)
 include h
 
-theorem stop_le : x.c.stop ≤ x.held / 2 ^ x.lr := h.claim.2.1
-
 /-- Block `i`'s words are in the window, for a block of the job. -/
 theorem rowIdx_lt {i y : Nat} (hi : i < x.held / 2 ^ x.lr) (hy : y < 2 ^ x.lr * x.numNtts) :
-    i * (x.numNtts * 2 ^ x.lr) + y < x.held * x.numNtts := by
-  obtain ⟨q, hq⟩ := h.dvdHeld
-  have hp : 0 < 2 ^ x.lr := Nat.two_pow_pos _
-  rw [hq, Nat.mul_div_cancel_left _ hp] at hi
-  have hH : x.held * x.numNtts = q * (x.numNtts * 2 ^ x.lr) := by
-    rw [hq, Nat.mul_comm (2 ^ x.lr) q, Nat.mul_assoc, Nat.mul_comm (2 ^ x.lr) x.numNtts]
-  have h1 := Nat.mul_le_mul_right (x.numNtts * 2 ^ x.lr) (show i + 1 ≤ q by omega)
-  rw [Nat.succ_mul] at h1
-  rw [Nat.mul_comm (2 ^ x.lr) x.numNtts] at hy
-  rw [hH]
-  omega
+    i * (x.numNtts * 2 ^ x.lr) + y < x.held * x.numNtts :=
+  HoArgs.rowIdx_lt h.dvdHeld hi hy
 
 /-- The window's words do not wrap around. -/
 theorem win_nw : x.w.toNat + 8 * (x.held * x.numNtts) ≤ 2 ^ 64 :=
-  h.nw (winRegion x.w x.numNtts x.held) (by simp [Ctx.rs])
+  h.nw (winRegion x.w x.numNtts x.held) (by simp [HoArgs.rs])
 
 /-- **A block's rows read only the window's words.** -/
 theorem rows_congr {d d' : DataMem} (hw : x.WinEq d d') {i : Nat} (hi : i < x.held / 2 ^ x.lr) :
-    x.rows d i = x.rows d' i := by
-  unfold Ctx.rows handRows
-  refine List.map_congr_left fun y hy ↦ ?_
-  rw [List.mem_range] at hy
-  unfold winBuf
-  rw [wordOf_congr (d := d) (d' := d') fun u hu ↦ ?_]
-  simp only [winAddr]
-  rw [rowIdx, Sym.addr_add]
-  exact hw _ (by have := h.rowIdx_lt hi hy; omega)
+    x.rows d i = x.rows d' i :=
+  HoArgs.rows_congr h.dvdHeld hw hi
 
 end Ctx.Ok
 
@@ -167,7 +252,7 @@ include h
 theorem win_off_heap {u : Nat} (hu : u < 8 * (x.held * x.numNtts)) :
     ¬ HeapAt x.H x.m0.dmem (x.w + BitVec.ofNat 64 u) := fun ⟨b, hb, hin⟩ ↦ by
   obtain ⟨e, hi⟩ := inRange_base hin
-  exact h.inv.2.2.2.2.2.2.2 b hb _ hi (by rw [e]; exact ⟨winRegion x.w x.numNtts x.held, by simp [Ctx.rs],
+  exact h.inv.2.2.2.2.2.2.2 b hb _ hi (by rw [e]; exact ⟨winRegion x.w x.numNtts x.held, by simp [HoArgs.rs],
     inRange_add' hu⟩)
 
 /-- **The calls' effects keep the window's words** (`SinkSeq.keep`), off the heap's blocks at the claim's
@@ -180,7 +265,7 @@ theorem first_dvd (i : Nat) : 2 ^ x.lr ∣ x.first i :=
 
 omit [Host] h in
 theorem first_ne {i i' : Nat} (hne : i ≠ i') : x.first i ≠ x.first i' := fun he ↦ by
-  unfold Ctx.first at he
+  unfold HoArgs.first at he
   exact hne (Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos x.lr) (show i * 2 ^ x.lr = i' * 2 ^ x.lr by omega))
 
 /-- **The claim's blocks are ready at its start.** -/
@@ -237,10 +322,10 @@ theorem ksAt_rows {d : DataMem} (hw : x.WinEq d x.m0.dmem) {i : Nat} (hi : i < x
     have hg : (x.rows x.m0.dmem i).getD y 0 =
         winBuf x.m0.dmem x.w x.numNtts x.firstRow (x.firstRow + i * 2 ^ x.lr + y / x.numNtts)
           (y % x.numNtts) := by
-      simp [Ctx.rows, handRows, List.getD_eq_getElem?_getD, hy]
+      simp [HoArgs.rows, handRows, List.getD_eq_getElem?_getD, hy]
     rw [hg, winBuf]
     simp only [winAddr]
-    rw [rowIdx]
+    rw [HoArgs.rowIdx]
     refine byte_of_wordOf (fun v hv ↦ ?_) hu
     rw [Sym.addr_add]
     exact hmap _ (by omega)

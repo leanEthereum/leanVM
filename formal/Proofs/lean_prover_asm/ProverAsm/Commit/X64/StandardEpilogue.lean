@@ -135,9 +135,14 @@ theorem Traj.scratchRet_not_own (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : T
 theorem rtPre_top (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
     (hrsp : rspOf d = rspOf m0) : RtPre rt S σ d := by
   have hS := c.pre.1.1
-  refine ⟨⟨by rw [hrsp]; exact hS.1, by rw [hrsp]; exact hS.2.1, fun i hi => ht.kept _ (by rw [hrsp]; exact hS.2.2 i hi)⟩,
+  refine ⟨⟨by rw [hrsp]; exact hS.1, by rw [hrsp]; exact hS.2.1, fun i hi => ?_⟩,
     ht.inv, ht.live, fun p hp => ht.scratchRet_not_own c (by unfold scratchRet at hp ⊢; rwa [hrsp] at hp), ht.got,
     fun l hl i hi hp => c.pre.1.2.2.2.2.2 l hl i hi (by unfold scratchRet at hp ⊢; rwa [hrsp] at hp)⟩
+  rw [hrsp]
+  exact ht.kept _ (c.pre.1.2.2.2.1 _ (by
+    unfold scratchRet InRange
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)) (hS.2.2 i hi)
 
 omit [Kraken.Labels] in
 /-- A byte the entry had mapped and not the runtime's is none of a fresh block's. -/
@@ -235,7 +240,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
   have hlo := c.frameLo_toNat
   have hfr := c.frame_ok h.traj
   have ho := c.entry.out
-  have hoM : Mapped st.data.dmem (reg m0 .rdi) 48 := fun i hi => h.traj.kept _ (c.entry.outMapped i hi)
+  have hoM : Mapped st.data.dmem (reg m0 .rdi) 48 := fun i hi => h.traj.kept _ (ho.2.1 i hi) (c.entry.outMapped i hi)
   have got := h.traj.got.1 "free" (by simp [runtimeSyms])
   have hgo := c.pre.1.2.2.2.2.2 "free" (by simp [runtimeSyms])
   have hgA := ho.2.2 "free" (by simp [runtimeSyms])
@@ -335,11 +340,10 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     exact fresh_ne hq (hOut t ht') he
   -- `free` on the basis's block.
   have hpre : FreePre rt S σ (8 * dim) s.data := by
-    refine ⟨rtPre_top c ht hrsp, .inr ?_⟩
-    show (reg s.data .rdi, 8 * dim) ∈ σ.live ∧ Mapped s.data.dmem (reg s.data .rdi) (8 * dim) ∧
-      NoWrap (reg s.data .rdi) (8 * dim)
-    rw [hdi']
-    exact ⟨h.blkB.live, h.blkB.mapped ht, h.blkB.nowrap⟩
+    refine Cfg.freePre_live (rtPre_top c ht hrsp) (by rw [show s.data.regs.get64 .rdi = B from hdi']; exact h.blkB.live)
+      fun i hi hsr => ?_
+    rw [show s.data.regs.get64 .rdi = B from hdi'] at hsr
+    exact fresh_not_scratchRet c (h.blkB.fresh i hi) (by unfold scratchRet at hsr ⊢; rwa [hrsp] at hsr)
   refine (Spec.apply (hfree σ (8 * dim)) hpc ⟨hpre, hdf⟩).mono fun st' ⟨hpc', hrsp', ⟨σf, hpost⟩, hdf'⟩ => ?_
   simp only [hdi'] at hpost
   obtain ⟨-, hrp, hlf⟩ := hpost.1.resolve_left fun h' => h.blkB.ne h'.1
@@ -373,7 +377,8 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     W_of_get? hx fun i hi => by
       rw [addr_add]
       refine fk _ (fun hq => ?_) (fun hq => out_not_stack c (show off + i < nttBytes by simp only [nttBytes]; omega)
-        (scratch_scratchRet hq)) (fun hin => ?_) (ht.kept _ (c.entry.outMapped (off + i) (by simp only [nttBytes]; omega)))
+        (scratch_scratchRet hq)) (fun hin => ?_) (ht.kept _ (ho.2.1 (off + i) (by simp only [nttBytes]; omega))
+          (c.entry.outMapped (off + i) (by simp only [nttBytes]; omega)))
       · rcases ht.own _ hq with h' | h'
         · exact ho.2.1 _ (by simp only [nttBytes]; omega) h'
         · have := c.entry.outMapped (off + i) (by simp only [nttBytes]; omega)
@@ -411,11 +416,15 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
     intro q hq
     rcases hown q hq with h' | h' | h'
     · exact ht.own q h'
-    · exact .inr (unmapped_of_kept ht.kept h')
+    · exact own_or_unmapped ht.kept h'
     · obtain ⟨t, ht', rfl⟩ := addr_of_inRange h'
       exact h.blkB.fresh t ht'
   refine ⟨hpc'.trans ?_, by rw [hrsp', hrsp], σf, P, T, ⟨⟨fun r hr => (hsv r hr).trans (hregs r hr),
-    kept_trans ht.kept hk⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl (fun h' => .inr (.inl h')), hgot⟩,
+    (ht.kept.step hk fun q hq => hq.elim (ht.own q) fun h' => by
+      obtain ⟨t, ht', rfl⟩ := addr_of_inRange h'
+      exact h.blkB.fresh t ht').mono fun _ => .inl⟩, hinv, hlive, ?_, fun q hq => (hng q hq).elim .inl
+        (fun h' => .inr (.inl h')), hgot.1,
+    hgot.2.1.trans ht.threads.1, hgot.2.2.trans ht.threads.2⟩,
     hng, hdf', ?_, ?_, ⟨⟨?_, ?_⟩, ?_, ?_⟩, ?_, ?_, fun p hp hn => hpost.2 p hp (ht.hole p hp hn)⟩
   · simp only [retOf, hrsp, loadInt_congr fun i hi => ret_kept c ht hi]
   · intro q hq
@@ -428,7 +437,7 @@ theorem epilogue_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) (hfree : Fre
         obtain ⟨t, ht', he⟩ := addr_of_inRange hin
         rcases h.blkB.fresh t ht' with h' | h'
         · exact hq (.inl (he ▸ h'))
-        · exact hq (.inr (.inr (.inr (he ▸ h'))))) (ht.kept q hmq)]
+        · exact hq (.inr (.inr (.inr (he ▸ h'))))) (ht.kept q (fun ho' => hq (.inl ho')) hmq)]
     exact ht.same q hq
   · exact fun b hb => by
       rw [hlf]

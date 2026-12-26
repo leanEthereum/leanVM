@@ -37,9 +37,9 @@ contracts `H`. -/
 def SegStmt [Host] (H : Call → Prop) (O₁ O₂ : Call → BitVec 64 → Prop) (c₁ c₂ : Cut2)
     (P₁ P₂ : Call → (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ {k : Nat} {c : Call} {g : Nat → BitVec 64} {st : MachineState},
-    Placed WitnessProve.code k → Entry c → H c → At2 k c.m0 2008 (O₁ c) NoH c₁ (P₁ c) g st →
+    Placed WitnessProve.code k → Entry c → H c → At2 k c.m0 2008 (O₁ c) NoH c₁ (P₁ c) g st (rtRel (RelC c)) →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (O₂ c) NoH c₂ (P₂ c) g' st') st
+      ∃ g', At2 k c.m0 2008 (O₂ c) NoH c₂ (P₂ c) g' st' (rtRel (RelC c))) st
 
 /-- **The slot scans and the groups** (`267 → 702`). -/
 abbrev Scan702Stmt [Host] (H : Call → Prop) : Prop :=

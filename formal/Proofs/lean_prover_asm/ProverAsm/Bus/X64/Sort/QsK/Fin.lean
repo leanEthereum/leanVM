@@ -488,7 +488,7 @@ theorem fs_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     subst hl' hi
     have hw' := ww_of_callOk2 hok
     obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl
-    have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     obtain ⟨t17, t17n, -⟩ := frame_bounds hpre hS hA
     have b17 := base_fr hA
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 s.F := by

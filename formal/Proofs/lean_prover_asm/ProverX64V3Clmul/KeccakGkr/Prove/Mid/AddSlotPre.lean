@@ -87,10 +87,10 @@ variable [Host] {k : Nat} {c : Call}
 block. -/
 theorem At2.toOutT {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c)))
     (hpb : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
       ∀ i < n, ¬ProofB c (b + BitVec.ofNat 64 i)) :
-    At2 k c.m0 2008 (OutT c) H A P g st where
+    At2 k c.m0 2008 (OutT c) H A P g st (rtRel (RelC c)) where
   pc := hA.pc
   fixed := hA.fixed
   wf := hA.wf
@@ -110,7 +110,7 @@ theorem At2.toOutT {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 byte of the proof's old block. -/
 theorem tab_notProofB (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ [(93, 16)])
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ [(93, 16)])
     (hl : A.labels = entryC.labels) (h93 : g 93 = addrOf redLabel) :
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
       ∀ i < n, ¬ProofB c (b + BitVec.ofNat 64 i) := by
@@ -142,9 +142,9 @@ theorem c1610x_reg (x : Sym) (r : Reg64) :
 /-- **RDI the value `x` has**: at `c1610x x'`, the machine is at `c1610x x`. -/
 theorem At2.setRdi {O : BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} {x' : Sym}
-    (hA : At2 k c.m0 2008 O NoH (c1610x x') P g st) (x : Sym)
+    (hA : At2 k c.m0 2008 O NoH (c1610x x') P g st (rtRel (RelC c))) (x : Sym)
     (hx : reg st.data .rdi = x.eval ((c1610x x').envAt k g st.data)) :
-    At2 k c.m0 2008 O NoH (c1610x x) P g st :=
+    At2 k c.m0 2008 O NoH (c1610x x) P g st (rtRel (RelC c)) :=
   ⟨hA.pc, hA.fixed, hA.wf,
     { hA.m with
       regs := fun r v h ↦ by
@@ -162,7 +162,7 @@ theorem At2.setRdi {O : BitVec 64 → Prop} {P : (Nat → BitVec 64) → Machine
 /-- No byte of `base`'s dirty ranges (the frame's region, the transcript) is a read byte. -/
 theorem dirty_notRd (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
     (hl : A.labels = entryC.labels) (hd : A.dirty = [(0, 0, 2008), (3, 0, 288)]) :
     ∀ a, InLim (A.envAt k g st.data) A.dirty a → ¬c.Rd a := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -189,12 +189,12 @@ theorem dirty_notRd (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pr
 `124`, the machine is at `c1610k n` over `OutT`. -/
 theorem c1610_toK (he : Entry c) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1610 P g st) (h93 : g 93 = addrOf redLabel) {n : Nat}
+    (hA : At2 k c.m0 2008 (Out c) NoH c1610 P g st (rtRel (RelC c))) (h93 : g 93 = addrOf redLabel) {n : Nat}
     (hn : g 124 = BitVec.ofNat 64 n) :
-    At2 k c.m0 2008 (OutT c) NoH (c1610k n) P g st := by
-  have hT : At2 k c.m0 2008 (OutT c) NoH c1610 P g st :=
+    At2 k c.m0 2008 (OutT c) NoH (c1610k n) P g st (rtRel (RelC c)) := by
+  have hT : At2 k c.m0 2008 (OutT c) NoH c1610 P g st (rtRel (RelC c)) :=
     At2.toOutT hA (tab_notProofB he hA rfl rfl h93)
-  have hK : At2 k c.m0 2008 (OutT c) NoH (c1610x (.lit n)) P g st :=
+  have hK : At2 k c.m0 2008 (OutT c) NoH (c1610x (.lit n)) P g st (rtRel (RelC c)) :=
     At2.setRdi hT (.lit n) (by
       rw [show reg st.data .rdi = _ from hA.m.regs .rdi (.var 124) rfl]
       show g 124 = _

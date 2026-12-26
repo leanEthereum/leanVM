@@ -368,7 +368,7 @@ theorem entry_ok (hp : Placed code k) {rt : Runtime} {S : Nat} {σ0 : RtState} {
       · refine .inr ⟨h0, hh.2.1, fun i hi => ?_, hal', hl⟩
         rcases (hh.2.2 i hi).1 with h | h | h
         · exact .inl h
-        · exact .inr (unmapped_of_kept ht2.kept h)
+        · exact own_or_unmapped ht2.kept h
         · exact h.elim }
 
 end

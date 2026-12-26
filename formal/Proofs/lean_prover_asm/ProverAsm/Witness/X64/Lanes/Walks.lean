@@ -19,7 +19,9 @@ The checks of the walks' leaves are here, where the leaves are defined (a check 
 would need their bodies, which the module system does not export):
 - `wG_next`, `w8_next`, ...: each leaf is the next stage's start, its writes in the frame;
 - `wG_src`, `w8_src`, ...: each bit of the leaf's frame words has one source bit (`GSrcAll`,
-  `Transpose.SrcAll`), and `transpose_ok`: the composed sources are the transpose (`TransposeOk`);
+  `Transpose.SrcAll`), and `transpose_ok`: the composed sources are the transpose (`TransposeOk`).
+  One check per leaf (`wG_map`, `w8_map`, ...) gives its sources as a permutation of the bits of
+  the index (`Transpose.permW`), and the composition is checked on these maps (`TransposeMap`);
 - `wG_regs`, `w8_keeps`, ..., `wFix_regs`: the registers the word loop needs after the transpose.
 -/
 
@@ -65,6 +67,12 @@ end
 
 @[expose] public section
 
+/-- `GSrcAll`'s test of bit `c` of frame word `z` from `704`. -/
+def gOk (S : SState) (z c : Nat) : Bool :=
+  match srcOf S (704 + 8 * z) c with
+  | some (r, o', c') => r == rowsRegion && o' % 64 == 0 && decide (o' < 4096) && decide (c' < 64)
+  | none => false
+
 /-- Every bit of the 64 frame words from `704` in the gather's leaf `S` has a source, a row. -/
 def GSrcAll (S : SState) : Bool :=
   (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
@@ -109,14 +117,65 @@ public theorem w2_next : NextOk w2.S0 736 0 704 1216 = true := by heavy_decide
 public theorem w1_next : NextOk w1.S0 1248 16 704 1216 = true := by heavy_decide
 public theorem wFix_end : EndOk wFix.S0 88 1216 = true := by heavy_decide
 
-public theorem wG_src : GSrcAll wG.S0 = true := by heavy_decide
-public theorem w8_src : Transpose.SrcAll w8.S0 704 704 = true := by heavy_decide
-public theorem w4_src : Transpose.SrcAll w4.S0 704 704 = true := by heavy_decide
-public theorem w2_src : Transpose.SrcAll w2.S0 704 704 = true := by heavy_decide
-public theorem w1_src : Transpose.SrcAll w1.S0 704 704 = true := by heavy_decide
-public theorem wFix_src : Transpose.SrcAll wFix.S0 96 704 = true := by heavy_decide
+open Transpose (MapOk permW map_ok map_at permW_lt srcOk)
 
-public theorem transpose_ok : TransposeOk = true := by heavy_decide
+/-! The leaves' maps: where each bit of the index `64 * z + c` comes from. -/
+
+def mapG : List Nat := [1, 2, 4, 8, 16, 32, 1024, 2048, 64, 128, 256, 512]
+def map8 : List Nat := [1, 2, 4, 2048, 16, 32, 64, 128, 256, 512, 1024, 8]
+def map4 : List Nat := [1, 2, 1024, 8, 16, 32, 64, 128, 256, 512, 4, 2048]
+def map2 : List Nat := [1, 512, 4, 8, 16, 32, 64, 128, 256, 2, 1024, 2048]
+def map1 : List Nat := [256, 2, 4, 8, 16, 32, 64, 128, 1, 512, 1024, 2048]
+def mapFix : List Nat := [1, 2, 4, 8, 64, 128, 256, 512, 1024, 2048, 16, 32]
+
+theorem wG_map : MapOk (gOk wG.S0) (gatherSrc wG.S0) mapG = true := by heavy_decide
+theorem w8_map : MapOk (srcOk w8.S0 704 704) (srcW w8.S0 704) map8 = true := by heavy_decide
+theorem w4_map : MapOk (srcOk w4.S0 704 704) (srcW w4.S0 704) map4 = true := by heavy_decide
+theorem w2_map : MapOk (srcOk w2.S0 704 704) (srcW w2.S0 704) map2 = true := by heavy_decide
+theorem w1_map : MapOk (srcOk w1.S0 704 704) (srcW w1.S0 704) map1 = true := by heavy_decide
+theorem wFix_map : MapOk (srcOk wFix.S0 96 704) (srcW wFix.S0 96) mapFix = true := by heavy_decide
+
+public theorem wG_src : GSrcAll wG.S0 = true :=
+  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
+    (map_ok wG_map (List.mem_range.mp hz) (List.mem_range.mp hc)).1
+public theorem w8_src : Transpose.SrcAll w8.S0 704 704 = true := Transpose.srcAll_of_map w8_map
+public theorem w4_src : Transpose.SrcAll w4.S0 704 704 = true := Transpose.srcAll_of_map w4_map
+public theorem w2_src : Transpose.SrcAll w2.S0 704 704 = true := Transpose.srcAll_of_map w2_map
+public theorem w1_src : Transpose.SrcAll w1.S0 704 704 = true := Transpose.srcAll_of_map w1_map
+public theorem wFix_src : Transpose.SrcAll wFix.S0 96 704 = true := Transpose.srcAll_of_map wFix_map
+
+/-- `chainSrc` on the leaves' maps. -/
+def chainMap (z c : Nat) : Nat × Nat :=
+  let p := permW mapFix z c
+  let p := permW map1 p.1 p.2
+  let p := permW map2 p.1 p.2
+  let p := permW map4 p.1 p.2
+  permW map8 p.1 p.2
+
+theorem chainMap_lt (z c : Nat) : (chainMap z c).1 < 64 ∧ (chainMap z c).2 < 64 := permW_lt _ _ _
+
+theorem chainSrc_map {z c : Nat} (hz : z < 64) (hc : c < 64) : chainSrc z c = chainMap z c := by
+  simp only [chainSrc, chainMap]
+  rw [(map_ok wFix_map hz hc).2, map_at w1_map (permW_lt _ _ _), map_at w2_map (permW_lt _ _ _),
+    map_at w4_map (permW_lt _ _ _), map_at w8_map (permW_lt _ _ _)]
+
+/-- The maps of the gather and the stages compose to the transpose. -/
+def TransposeMap : Bool :=
+  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦
+    permW mapG (chainMap z c).1 (chainMap z c).2 == (c, z)
+
+theorem transposeMap_ok : TransposeMap = true := by heavy_decide
+
+public theorem transpose_ok : TransposeOk = true :=
+  List.all_eq_true.mpr fun z hz ↦ List.all_eq_true.mpr fun c hc ↦ by
+    have h : (permW mapG (chainMap z c).1 (chainMap z c).2 == (c, z)) = true :=
+      List.all_eq_true.mp (List.all_eq_true.mp transposeMap_ok z hz) c hc
+    have hb := chainMap_lt z c
+    show (decide ((chainSrc z c).1 < 64) && decide ((chainSrc z c).2 < 64) &&
+      gatherSrc wG.S0 (chainSrc z c).1 (chainSrc z c).2 == (c, z)) = true
+    rw [chainSrc_map (List.mem_range.mp hz) (List.mem_range.mp hc), map_at wG_map hb, h,
+      decide_eq_true hb.1, decide_eq_true hb.2]
+    rfl
 
 /-- The gather's leaf: RAX and R14 the ghosts, RSI `RAX + 1`, the callee-saved rest kept. -/
 public theorem wG_regs : wG.S0.reg .rax = some (.var 18) ∧ wG.S0.reg .r14 = some (.var 19) ∧

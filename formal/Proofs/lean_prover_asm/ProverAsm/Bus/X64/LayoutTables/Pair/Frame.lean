@@ -311,7 +311,8 @@ theorem limW_ok (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {k : Na
 /-- **The heap across a leaf** whose writes are on the frame and the `Flushes`. -/
 theorem heap_leaf (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {k : Nat} {c : Cut2}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 48 (Out σ0 bP bL S m0) H c P g st)
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) H c P g st rel)
     {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimW c lim = true) {cP cL : Buf} {xP xL : List UInt8}
     (h : Heap rt σ0 bP bL m0 cP cL xP xL st.data) : Heap rt σ0 bP bL m0 cP cL xP xL st'.data :=
@@ -356,11 +357,16 @@ theorem callee_stack (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤
 
 /-- **A callee's stack is there**, entered at the frame's base. -/
 theorem callee_stackOk (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem) : StackOk d Sg := by
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d.dmem) : StackOk d Sg := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h48 := rsp_sub (x := rspOf m0) (n := 48) (by omega)
   refine ⟨by rw [hd, h48]; omega, by rw [hd, h48]; omega, fun i hi => ?_⟩
-  have := hk _ (hpre.1.1.2.2 (S - 48 - Sg + i) (by omega))
+  have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 - Sg + i)) := by
+    unfold scratchRet InRange
+    have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+    rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
+  have hn := stack_not_x hpre hsr
+  have := hk.getRt hn.2 hn.1
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 48 - Sg + i) =
       rspOf d - BitVec.ofNat 64 Sg + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -377,7 +383,7 @@ theorem callee_byte (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ 
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
 theorem callee_rtPre (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) {σ : RtState}
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d.dmem)
     (hrt : RtOk rt (σX σ0 bP bL) m0 σ d) : RtPre rt Sg σ d := by
   refine ⟨callee_stackOk hpre hSg hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
     fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hSg hd h)⟩
@@ -408,7 +414,7 @@ theorem flushes_mine (hpre : PairPre rt S σ0 bP bL lP lL m0) {o j : Nat} (hj : 
 /-- **`grow_one`'s precondition** on the `Vec` at offset `o` of the `Flushes`, its buffer `c`, entered at
 the frame's base. -/
 theorem grow_pre (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : Kept m0.dmem d.dmem) (hdf : d.df = false)
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 48) (hk : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d.dmem) (hdf : d.df = false)
     {σ : RtState} (hrt : RtOk rt (σX σ0 bP bL) m0 σ d) {o : Nat} (ho : o + 16 ≤ 48)
     (hrdi : reg d .rdi = reg m0 .rdi + BitVec.ofNat 64 o) {c : Buf} {xs : List UInt8}
     (hc : BufOk σ0 bP bL m0 σ d c xs)
@@ -478,8 +484,8 @@ theorem grow_pre (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) 
 
 /-- A `usize` of a cut's region, kept across a leaf whose writes miss it. -/
 theorem usize_kept {Out : BitVec 64 → Prop} {k : Nat} {c : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 48 Out H c P g st) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 48 Out H c P g st rel) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) {r : Nat} {b : BitVec 64} {sz : Nat}
     (hb : (c.regions g)[r]? = some (b, sz)) {o : Nat} (ho : o + 8 ≤ sz)
     (hav : avoid c.toCut r o (o + 8) lim = true) {v : Nat} (h : UsizeAt st.data.dmem (b + BitVec.ofNat 64 o) v) :
@@ -527,14 +533,15 @@ theorem Mine.call_apart (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 
 /-- **`grow_one` on a full buffer** `c` at offset `o` of the `Flushes`, entered at the frame's base, the
 other `Vec`'s buffer `o'` kept: `heap_grow` with the header and the callee's stack the function's. -/
 theorem grow_post (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) {σ : RtState}
-    {d1 d2 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 48) (hk0 : Kept m0.dmem d1.dmem)
+    {d1 d2 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 48) (hk0 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d1.dmem)
     {o : Nat} (ho : o + 16 ≤ 48) (hrdi : reg d1 .rdi = reg m0 .rdi + BitVec.ofNat 64 o) {c o' : Buf}
     {xc xo : List UInt8} {R : List (BitVec 64 × Nat)} (hrt : RtOk rt (σX σ0 bP bL) m0 σ d1)
     (hperm : σ.live.Perm (c.block 24 ++ o'.block 24 ++ R)) (hc : BufOk σ0 bP bL m0 σ d1 c xc)
     (ho' : BufOk σ0 bP bL m0 σ d1 o' xo) (hfull : xc.length = 24 * c.cap)
     (hpost : Statement.RawVec.GrowOnePostFor 24 8 rt Sg σ ⟨BitVec.ofNat 64 c.cap, c.ptr⟩ d1 d2) :
     ∃ σ' c', c'.cap = max (2 * c.cap) 4 ∧
-      RtPost rt Sg σ σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (c.block 24) p) d1 d2 ∧
+      RtPostGive rt Sg σ σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (c.block 24) p)
+        (InRegions (c.block 24)) d1 d2 ∧
       RtOk rt (σX σ0 bP bL) m0 σ' d2 ∧ σ'.live.Perm (c'.block 24 ++ o'.block 24 ++ R) ∧
       BufOk σ0 bP bL m0 σ' d2 c' xc ∧ BufOk σ0 bP bL m0 σ' d2 o' xo ∧
       Statement.RawVec.RawVecAt d2.dmem (reg d1 .rdi) ⟨BitVec.ofNat 64 c'.cap, c'.ptr⟩ ∧ d2.df = false :=
@@ -546,9 +553,10 @@ theorem grow_post (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S)
 buffer's block and unmapped memory, and the header at RDI (`clim`). -/
 theorem callEff_grow (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤ S) {E : Env} {B : Cut2}
     {g' : Nat → BitVec 64} {p : Nat} {clim : List (Nat × Nat × Nat)} {σ σ' : RtState} {d1 d2 : MachineData}
-    {c : Buf} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 48) (hk0 : Kept m0.dmem d1.dmem)
+    {c : Buf} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 48) (hk0 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d1.dmem)
     (hrt : RtOk rt (σX σ0 bP bL) m0 σ d1) (hcb : ∀ x ∈ c.block 24, NewBlk (σX σ0 bP bL) m0 σ d1 x.1 x.2)
-    (hpost : RtPost rt Sg σ σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (c.block 24) p) d1 d2)
+    (hpost : RtPostGive rt Sg σ σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (c.block 24) p)
+      (InRegions (c.block 24)) d1 d2)
     (hcl : ∀ a, InRange (reg d1 .rdi) 16 a → InLim E clim a)
     (hmapped : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
@@ -556,31 +564,18 @@ theorem callEff_grow (hpre : PairPre rt S σ0 bP bL lP lL m0) (hSg : Sg + 48 ≤
       ¬σ.own (b + BitVec.ofNat 64 i) ∧ ¬scratch d1 Sg (b + BitVec.ofNat 64 i) ∧
         ¬InRegions (c.block 24) (b + BitVec.ofNat 64 i)) :
     CallEff E (Out σ0 bP bL S m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 Sg a ∨ InRegions (c.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a h => by
-    rcases h with h | h | (h | h) | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · exact .inl (hcl a h)
-    · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | ⟨x, hx, hin⟩ | h
-    · exact (hrt.2 a h).imp .inl id
-    · exact .inl (callee_out hpre hSg hd h).1
-    · exact (newBlk_byte (hcb x hx) hin).1.imp .inl id
-    · exact .inr (unm_of_kept hk0 h)
-  apart r b n hr i hi h := by
-    obtain ⟨h1, h2, h3⟩ := happ r b n hr i hi
-    rcases h with h | h | h | h
-    · exact h1 h
-    · exact h2 h
-    · exact h3 h
-    · have := hmapped r b n hr i hi
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
+      (fun a => σ.own a ∨ scratch d1 Sg a ∨ InRegions (c.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2
+      (rtRel (σX σ0 bP bL).own) :=
+    CallEff.of_rt_give hpost hk0 (fun _ h => hrt.2 _ h) (fun _ h => Or.inl (Or.inl h))
+      (fun a h => Or.inl (callee_out hpre hSg hd h).1) (fun a h => h.elim (fun h => Or.inl (hcl a h)) Or.inr)
+      (fun a h => let ⟨x, hx, hin⟩ := h; (newBlk_byte (hcb x hx) hin).1.imp (fun h => Or.inl h) id)
+      (fun a h => ⟨h, let ⟨x, hx, hin⟩ := h; (newBlk_byte (hcb x hx) hin).1⟩) hmapped
+      (fun r b n hr i hi h => by
+        obtain ⟨h1, h2, h3⟩ := happ r b n hr i hi
+        rcases h with h | h | h
+        · exact h1 h
+        · exact h2 h
+        · exact h3 h)
 
 /-! ## A push -/
 
@@ -688,7 +683,7 @@ theorem slot_fresh (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {B :
 /-- A byte of a region every cut has, which the cut's dirty ranges miss, is as at the entry. -/
 theorem fixed_kept (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) c P g st) {r : Nat} {b : BitVec 64} {n : Nat}
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) c P g st (rtRel (σX σ0 bP bL).own)) {r : Nat} {b : BitVec 64} {n : Nat}
     (hb : (c.regions g)[r]? = some (b, n)) (hq : ∀ q, c.rs[r]? = some q → q ∈ fixedRs)
     (hav : avoid c.toCut r 0 n c.dirty = true) {i : Nat} (hi : i < n) :
     st.data.dmem.get? (b + BitVec.ofNat 64 i) = m0.dmem.get? (b + BitVec.ofNat 64 i) := by

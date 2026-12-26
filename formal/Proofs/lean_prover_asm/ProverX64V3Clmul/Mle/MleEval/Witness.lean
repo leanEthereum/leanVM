@@ -48,7 +48,7 @@ def sP : MachineData :=
   { regs := { rsp := 0x82758, rdi := 0x827A0, rsi := 0x53000, rdx := 3 }, dmem := dm }
 
 /-- The runtime's state with `fold_ladder`'s buffer of one element, `24` bytes at `0x12000`, live. -/
-def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)]⟩
+def σF : RtState := ⟨fun _ ↦ False, [(0x12000, 24)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- `fold_ladder`'s entry on that buffer: the result at `0x64000`, the header at `0x10018`, no coordinate. -/
 def sF : MachineData :=
@@ -94,7 +94,7 @@ theorem stackOk_w : StackOk sW SW := by
   exact mapped_of h (SW + 8) (by rw [length_frobW])
 
 theorem rtPre_w : RtPre rt SW σ sW :=
-  ⟨stackOk_w, trivial,
+  ⟨stackOk_w, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide +kernel, fun b hb ↦ by
       simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
       rcases hb with rfl | rfl | rfl
@@ -124,10 +124,12 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
     rodataSafe _ (by decide +kernel) (mapped_regions_append (mapped_regions_append (mapped_regions_append
       (mapped_tables (tablesAt_of sW rfl 0 _ (by decide +kernel))) mapped_vt_fillEq) mapped_tls) mapped_panic),
     ?_, ?_, ?_, ?_,
-    by unfold OffStack NoWrap Apart; decide +kernel, tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
+    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStacks stackOk_w
+      (by unfold OffStack NoWrap Apart; decide +kernel), tlsIndex_m.1, tlsIndex_m.2, inTask_m⟩
   · have h : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
     rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at h
-  · rw [mleRegions_w]; exact regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  · rw [mleRegions_w]
+    exact RegionsRo.of_regions (regions_of _ _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel))
   · rw [mleRegions_w]; exact scratchPre _ (by decide +kernel)
   · rw [mleRegions_w]
     exact panicFree _ _ _ (by unfold OffStack NoWrap Apart; decide +kernel) (regionsApart_of _ _ (by decide +kernel))
@@ -135,8 +137,8 @@ theorem mleEval_pre3 : MleEvalPre rt SW σ 1 0x4000 0x5000 0x6000 scr tbl [0, 0,
     exact sharedApart_of _ _ _ rfl (regionsApart_of _ _ (by decide +kernel)) (regionsApart_of _ _ (by decide +kernel))
 
 /-- **The dispatch's parts** of that state. -/
-theorem dispParts3 : ∃ rs ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ro sW :=
-  ⟨_, _, mleEval_pre3.parts⟩
+theorem dispParts3 : ∃ rs ts ro, DispParts rt SW σ 1 0x4000 0x5000 0x6000 scr rs ts ro sW :=
+  ⟨_, _, _, mleEval_pre3.parts⟩
 
 /-- **`mle_eval`'s contract applies**: the state takes the path through `packed_eq` with the stack
 `mleEval_spec` asks for `Sc = 160`, from a state whose live blocks have a byte. -/
@@ -147,37 +149,34 @@ theorem spec_applies : evalStack 160 ≤ SW ∧ 3 ≤ (reg sW .r8).toNat ∧ Liv
 /-! ## `packed_eq`'s call -/
 
 /-- **`packed_eq`'s precondition** at its call from `sW`, for the dispatcher's worker. -/
-theorem packedEqPre3 : ∃ w0, PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 w0 scr)
-    scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 w0 scr).W scr.lines dm) [0, 0, 0] sP := by
+theorem packedEqPre3 : PackedEq.PackedEqPre rt (SW - 160) 160 σ (mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr)
+    scr.lines ((mleDisp 1 0x4000 0x5000 0x6000 scr σ.thr).W scr.lines dm) [0, 0, 0] sP := by
   have hP := mleEval_pre3.parts
-  obtain ⟨w0, hw0, hlt⟩ := hP.worker
   have hc : PackedEq.CallAt sW sP SW (SW - 160) 160 :=
     ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun _ h ↦ h, fun _ _ ↦ rfl⟩
   have hpt : HoldsAt dm 0x53000 (z 72) := hold 53 (by decide +kernel)
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hP mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1 (by simp)
-      (by simp [tlsIndexRegions])
-  refine ⟨w0, PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w (hP.dispAt hw0 hlt)
-    (fun q hq ↦ hP.stack q hq) rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
+    PackedEq.consts_of_parts hP (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h))
+      mleEval_pre3.2.2.2.2.2.2.2.2.2.2.1
+  refine PackedEq.pre_of_call (r := [0, 0, 0]) (o := 72) (Sc := 160) hc rtPre_w hP.dispAt
+    (fun q hq ↦ hP.stack q hq) hP.there rfl (by decide +kernel) (by decide +kernel) le_rfl (by decide +kernel) rfl
     (esAt_of_flatMap (noWrap_of (by decide +kernel))
       (by rwa [show z 72 = [(0 : E), 0, 0].flatMap E.toBytes by decide +kernel] at hpt))
-    ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A⟩
-  exact PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-    (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-    (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-    (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp) (by decide +kernel) le_rfl
-    (mapped_of hpt 72 (by decide +kernel))
+    ?_ rfl (by decide +kernel) (by decide +kernel) hone honeA hs32 hs32Al hs32A hs16 hs16Al hs16A
+  exact PackedEq.area_of_arg hP (r := (0x53000, 24 * [(0 : E), 0, 0].length)) (by rw [mleRegions_w]; simp)
+    (by decide +kernel) le_rfl (mapped_of hpt 72 (by decide +kernel))
 
 /-! ## `fold_ladder` -/
 
 theorem gotSlots_F : GotSlots σF dm :=
-  gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide +kernel)
-    (gotWords_of (hold 64 (by decide +kernel) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide +kernel)
+  gotSlots_at (g := 0) (v := 0x401000) gotAddr_dm (by decide +kernel)
+    (gotWords_of (hold 64 (by decide +kernel) :
+      HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x401000)).flatten) (by decide +kernel)
       (by decide +kernel))
     (by decide +kernel) (fun _ h ↦ h) (by decide +kernel)
 
 theorem rtPre_F : RtPre rt SW σF sF :=
-  ⟨stackOk_w, trivial,
+  ⟨stackOk_w, ProverAsm.Runtime.Witness.one_inv,
     ⟨fun _ _ _ _ h ↦ h, List.pairwise_singleton _ _, fun b hb ↦ by
       obtain rfl : b = (0x12000, 24) := by simpa [σF] using hb
       have h0 : HoldsAt dm 0x12000 ((nttTables 1).flatMap K.toBytes) := hold 15 (by decide +kernel)
@@ -237,7 +236,7 @@ theorem foldPre1 : FoldLadder.FoldPre rt SW 160 σF cF [] 0x12000 1 1 sF := by
     bufW := (word_ent 12 (by decide +kernel) _ (by decide +kernel) (by decide +kernel) :
       WordAt dm 0x10020 8 (0x12000 : BitVec 64).toNat)
     lenW := (word_ent 13 (by decide +kernel) 1 (by decide +kernel) (by decide +kernel) : WordAt dm 0x10028 8 1)
-    capPos := by decide +kernel
+    lenPos := by decide +kernel
     lenCap := le_rfl
     live := by simp [σF]
     cur := fun i hi ↦ by

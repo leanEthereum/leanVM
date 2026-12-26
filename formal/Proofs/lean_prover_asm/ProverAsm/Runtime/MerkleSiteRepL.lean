@@ -41,10 +41,10 @@ variable {cx : Ctx}
 `x`, no other claim holding one of the claim's blocks, the claim's own steps from its state
 represent the model's steps of the claim's labels, the claim's state the steps' last, the other
 claims' kept. -/
-theorem sim_claim {D L : Type} {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+theorem sim_claim {D L : Type} {Rep : D × (Claim → L) → MerkleConf → Prop} {held : L → Nat → Prop}
     {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
     (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c) (c : Claim)
-    {d : D} {ls : Claim → L} {x : Conf} (hR : Rep (d, ls) x)
+    {d : D} {ls : Claim → L} {x : MerkleConf} (hR : Rep (d, ls) x)
     (hfree : ∀ c', c' ≠ c → ∀ t ∈ claimBlocks first c, ¬ held (ls c') t) :
     Rep ((runSteps (mStepsL cstep first c) (d, ls c)).1,
         fun c' ↦ if c' = c then (runSteps (mStepsL cstep first c) (d, ls c)).2 else ls c')
@@ -86,7 +86,7 @@ theorem runTrace_blocks (b : Nat) (rows : Nat → List (List UInt8)) :
 
 /-- **A claim's labels absorb its blocks**: from its blocks at their first step, the model's steps of
 a claim's labels leave `absorbAll` over its blocks in index order, and the claim's tasks done. -/
-theorem runLabels_claim (first : Nat) (c : Claim) {x : Conf}
+theorem runLabels_claim (first : Nat) (c : Claim) {x : MerkleConf}
     (hfresh : ∀ β ∈ claimBlocks first c, x.2 β = .start (β * 2 ^ cx.sh.b) (cx.rows β)) :
     cx.runLabels (claimLabels first c) x =
       (absorbAll cx.π cx.sh.b cx.rows (claimBlocks first c) x.1,
@@ -202,7 +202,7 @@ one of its blocks. -/
 theorem rep_claim
     (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : MerkleConf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
     RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc
       ((runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1,
@@ -219,7 +219,7 @@ builder's nodes and counters, `Arena`, `Free`, the flags' pointer and `F`. -/
 theorem merkle_frame
     (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {F : BitVec 64 → Prop}
-    (hOut : MerkleOutOk F Out) {d : DataMem} {ls : Claim → L} {x : Conf}
+    (hOut : MerkleOutOk F Out) {d : DataMem} {ls : Claim → L} {x : MerkleConf}
     (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x) (hl : ls c = l0 c)
     (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
     ∀ q, ¬ InBuilder base uptr N cut q → ¬ Arena q → ¬ Free q → ¬ PtrWord p q → ¬ F q →
@@ -238,7 +238,7 @@ theorem merkle_frame_hdr
     (hOut : MerkleOutOk F Out)
     (hH : ∀ i < mbBytes, ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
     (hB : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i)) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : MerkleConf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t) :
     ∀ i < mbBytes, ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8) → ¬ F (p + BitVec.ofNat 64 i) →
       (runSteps (Ctx.mStepsL cstep first c) (d, l0 c)).1.get? (p + BitVec.ofNat 64 i) =
@@ -254,7 +254,7 @@ tasks done. -/
 theorem merkle_absorb
     (hs : cx.SimulatesL (RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc) held cstep first)
     (hheld : MerkleHeldOk first held Loc) (l0 : Claim → L) (c : Claim) {d : DataMem}
-    {ls : Claim → L} {x : Conf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
+    {ls : Claim → L} {x : MerkleConf} (hR : RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc (d, ls) x)
     (hl : ls c = l0 c) (hfree : ∀ c', c' ≠ c → ∀ t ∈ Ctx.claimBlocks first c, ¬ held (ls c') t)
     (hfresh : ∀ β ∈ Ctx.claimBlocks first c, x.2 β = .start (β * 2 ^ cx.sh.b) (cx.rows β)) :
     RepL cx p base uptr N cut d0 Arena Free Out OutFlags Loc

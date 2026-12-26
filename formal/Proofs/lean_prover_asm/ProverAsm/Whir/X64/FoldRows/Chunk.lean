@@ -139,7 +139,7 @@ theorem row_facts (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {i 
 /-- **A row's limb** as a walk loads it from the region at the row. -/
 theorem rows_limb (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk c = true) {q : Nat}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hd : DirtyOk c = true) {q : Nat}
     {i : Nat} (hi : i < rows.length) (hb : (c.envAt k g st.data).regions[q]? =
       some (reg m0 .rsi + BitVec.ofNat 64 (24 * i), 24)) (j : Fin 3) :
     (c.envAt k g st.data).load q (8 * j.val) 8 = (rows[i].limb j).lane.toBitVec := by
@@ -159,7 +159,8 @@ theorem rows_limb (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {c 
 
 /-- **A row as `B`'s region 5**, read-only, after the regions every cut has: fresh at the edge. -/
 theorem fresh_row (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {d : MachineData} (hk : Kept m0.dmem d.dmem) (hB : Std0 B = true)
+    {g' : Nat → BitVec 64} {d : MachineData} (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    (hB : Std0 B = true)
     (hlen : B.rs.length = 6) (hro : B.ro = [2, 3, 4, 5]) (hborn : B.born = [])
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 176) (h5 : g' 5 = reg m0 .rdi) {i : Nat}
     (hi : i < rows.length)
@@ -174,7 +175,7 @@ theorem fresh_row (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {B 
   subst hr5
   rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
   obtain ⟨rfl, rfl⟩ := hb
-  refine ⟨fun j hj => hk _ (hmine j hj).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
+  refine ⟨fun j hj => hk.getRt (hmine j hj).2.1 (hmine j hj).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
     fun _ j hj => (hmine j hj).not_out hpre, fun h => by simp [hborn] at h⟩
   have hr2 : r2 < 6 := by
     have := regions_lt (B := B.toCut) hb2
@@ -205,9 +206,9 @@ theorem fresh_row (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) {B 
 /-- **A chunk**: shorter than `w`, `split_at` panics; else the outputs' loop at its first row. -/
 theorem oh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' ∧
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧
         g' 26 = g 26 ∧ g' 41 = 0#64) st := by
   obtain ⟨hdf, h24, hlt, h30, h31, h34, c, hcn, h28, h29, h26, hv⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, hlen, hw, hw0, hw2, -⟩ := pre_parts hpre
@@ -264,7 +265,7 @@ theorem oh_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
     have hrow : 2 * w * c < rows.length := hcn
     have h17 := base17 hA
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have e47 : gOf σO E0 47 = reg m0 .rsi + BitVec.ofNat 64 (24 * (2 * w * c)) := by
       show g 29 = _; rw [h29, show 24 * (2 * w * c) = 48 * w * c by ring]
     refine .done _ (.inr ⟨_, hA.next (B := ih) hm hpc (σ := σO) (p := 5) (lim := [(0, 0, 176)])

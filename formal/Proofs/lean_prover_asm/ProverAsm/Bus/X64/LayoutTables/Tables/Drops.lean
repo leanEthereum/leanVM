@@ -285,18 +285,20 @@ theorem dD4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
       ((hm.regs .rdi _ dD4_regs.2).trans h30) (all_and_right dD4_writes) (X := fun _ => True)
       (fun _ => trivial)) fun st2 ⟨g', h⟩ => ⟨g', { h with p := h.p.1.1 }⟩
 
-/-- **The drops**, from `dPair` to `h343`: the four temporaries dropped and their buffers freed. -/
-theorem drops (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
+/-- **The drops**, from `dPair` to `h343`: the four temporaries dropped and their buffers freed; the drops with `Sg`
+bytes of stack, the frees with `Sr`. -/
+theorem drops (hp : Placed code k) {Sg : Nat} (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S)
+    (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp}
+    (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
-  refine Eventually.bind (dPair_step hp hdrop hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (dPair_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (dD1_step hp hfree hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (dF1_step hp hdrop hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (dF1_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (dD2_step hp hfree hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (dF2_step hp hdrop hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (dF2_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (dD3_step hp hfree hSr hpre hA) fun st ⟨g, hA⟩ => ?_
-  refine Eventually.bind (dF3_step hp hdrop hSr hpre hok hA) fun st ⟨g, hA⟩ => ?_
+  refine Eventually.bind (dF3_step hp hdrop hSg hpre hok hA) fun st ⟨g, hA⟩ => ?_
   exact dD4_step hp hfree hSr hpre hA
 
 end

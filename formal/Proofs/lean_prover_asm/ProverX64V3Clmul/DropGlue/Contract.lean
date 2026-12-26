@@ -65,10 +65,11 @@ def GluePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (objs : List
     ∀ r ∈ reads, ∃ b ∈ bl, Shim.Drop.Within r.1 r.2 b.1 b.2
 
 /-- **A drop glue's postcondition**: the runtime takes the blocks `bl` back, memory changing only in
-its memory, the stack and the blocks, the live blocks without them, the direction flag clear. -/
+its memory, the stack and the blocks, a freed block may be gone from memory, the live blocks without them,
+the direction flag clear. -/
 def GluePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (bl : List HeapBlock)
     (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InBlocks bl) m m' ∧ σ'.live = eraseAll bl σ.live ∧ m'.df = false
+  ∃ σ', RtPostRel rt S σ σ' (InBlocks bl) (InBlocks bl) m m' ∧ σ'.live = eraseAll bl σ.live ∧ m'.df = false
 
 /-- **The contract of a drop glue at `entry`** whose value at RDI (the `size` bytes of it the drop
 reads) frees the addresses

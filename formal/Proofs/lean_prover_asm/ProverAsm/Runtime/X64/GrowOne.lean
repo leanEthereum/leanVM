@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.X64.Reserve
+public import Elf.X64.Sym.Cfg.RtKeep
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Runtime.X64.Reserve
 
 /-!
@@ -143,13 +145,15 @@ def FgCore [Kraken.Labels] (rt : Runtime) (S size : Nat) (σ : RtState) (h : Vec
     (∀ r ∈ old size m, Apart r.1 r.2 (rspOf m - BitVec.ofNat 64 S) (S + 8) ∧ Apart r.1 r.2 out 24) ∧
     GotApart out 24
 
-/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, or `0` and the
-pointer (ghost 22) the new block. -/
+/-- After `finish_grow`: the new capacity (ghost 20); the tag (ghost 21) is `1`, with the error's
+alignment word (ghost 22) not `0` when the layout is valid (`AllocError`), or `0` and the pointer
+(ghost 22) the new block. -/
 def PostG [Host] (rt : Runtime) (σ0 : RtState) (S size : Nat) (h : VecHdr) (m0 : MachineData)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   d.df = false ∧ (g 20).toNat = max (2 * h.cap.toNat) 4 ∧
-    (g 21 = 1#64 ∨ (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧
-      size * (g 20).toNat + 8 ≤ 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
+    ((g 21 = 1#64 ∧ (size * (g 20).toNat + 8 ≤ 2 ^ 63 → g 22 ≠ 0)) ∨
+      (g 21 = 0#64 ∧ ∃ σ1, RtAtR rt σ0 size h m0 σ1 d ∧ HoleKept m0 d ∧
+      size * (g 20).toNat < 2 ^ 63 ∧ g 22 ≠ 0 ∧ (g 22).toNat % 8 = 0 ∧
       Handed S σ0 σ1 (InRegions (h.block size)) m0 d (g 22) (size * (g 20).toNat) ∧
       BytesAt d.dmem (g 22) (NativeRustcX64.bytesOf m0.dmem h.ptr (size * h.cap.toNat)) ∧
       σ1.live = (g 22, size * (g 20).toNat) :: (h.block size).foldl List.erase σ0.live))
@@ -382,13 +386,14 @@ theorem rtpre_calleeG (hpre : GrowOnePreFor size rt S σ0 h m0) (hS : Sf + 48 �
 
 
 /-- **The entry's walk**: the call of `finish_grow`, to the cut after it. -/
-theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPost rt Sf size σ))
+theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
+    (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ)) (hfa : 0 < al ∧ al ≤ 8)
     (hbr : ∀ σ m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hpre : GrowOnePreFor size rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g' st')
+      ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g' st' (rtRel (Reserve.RlsR σ0 size h)))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (entry n) (fun _ d => d.df = false) (g0R m0)
@@ -503,7 +508,7 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [hlo]; omega), hlo]
     omega
-  refine Eventually.mono (At2.call hA hm hpc (hfg σ0) hFg rfl (σ := [(20, ncapS)]) (res := [])
+  refine Eventually.mono (At2.call hA.toRel hm hpc (hfg σ0) hFg rfl (σ := [(20, ncapS)]) (res := [])
     (resM := [(0, 8, 21), (0, 16, 22)]) (p := 2) (lim := [(0, 0, 48)]) (clim := [(0, 8, 32)])
     (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block size) a ∨
@@ -524,7 +529,9 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
       ∀ i < n, EntR σ0 S size h m0 (b + BitVec.ofNat 64 i) :=
     fun r b n hr i hi => (regions_entG hpre hS48 hreg hr).2 i hi
   refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hr i hi ha => ?_,
-      hpost.1.2, hpost.1.1⟩,
+      hpost.keepGive.map_rt (f := fun R a => (σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block size) a ∨
+        (st1.data.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a)) fun a ha => ha.elim (fun ho => ⟨.inl ho, .inl (.inl ho)⟩)
+        fun ho => ⟨.inr (.inr (.inl (hold1 ▸ ho))), .inl (.inr (hold1 ▸ ho))⟩, hpost.regs⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_refl 2),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a hh => .inl (covered_all (ex := exOf [] [(0, 8, 21), (0, 16, 22)]) (gC_gok _ _ _ _ _)
@@ -557,14 +564,18 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
   · -- `PostG`
     refine ⟨hdf2, by rw [hg20]; exact hncap, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
-    · exact .inl hw
     have hnb' : ProverAsm.Runtime.X64.FinishGrow.nbOf size st1.data = size * (ncapS.eval ((entry n).envAt k (g0R m0) m0)).toNat := by
       unfold ProverAsm.Runtime.X64.FinishGrow.nbOf; rw [hrcx1]
+    rcases hres with ⟨hw, -, he, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
+    · exact .inl ⟨hw, fun hb => he (by rw [hnb']; have := hfa.2; omega)⟩
+    have hhk2 : HoleKept m0 st2.data :=
+      (HoleKept.of_sameOutside hso1 fun a hin => (stack_okG hpre (by have := (hfr a hin).1; omega)
+        (by have := (hfr a hin).2; omega)).1).trans hhk
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, hhk2,
+      by have := hfa.1; omega, hq, hal 3 (by decide) hnb,
       ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
@@ -603,16 +614,18 @@ theorem entry_step (hp : Placed code k) (hE : run code jt [] (entry n).i (entry 
         exact (stack_okG hpre (a := h.ptr + BitVec.ofNat 64 i) (by omega) (by omega)).2.2
           ⟨_, hmem, by unfold InRange; rw [add_ofNat_sub]; omega⟩
 
-/-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
-new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k)
+/-- **After `finish_grow`**: its error stops at `handle_error`, which every `Stp` below holds; else the `RawVecInner`
+takes the new capacity and block, and the function returns. -/
+theorem post_step (hp : NativeRustcX64.Placed code k)
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hpre : GrowOnePreFor size rt S σ0 h m0) (hS48 : 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8)
+    {Stp : MachineState → Prop}
+    (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st) :
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
-      AtStop st') st := by
+      Stp st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hreg : ((post n).envAt k g st.data).regions = frameR m0 := cut_regionsR (c := post n) rfl hA.fixed
@@ -620,7 +633,7 @@ theorem post_step (hp : Placed code k)
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨?_, ?_, trivial⟩
   · intro st' ⟨hm, hc, hpc⟩
-    exact .done _ (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))
+    exact .done _ (.inr (hpc.call_stop hstp))
   intro st' ⟨hm, hc, hpc⟩
   obtain ⟨hdf, hn, htag⟩ := hA.p
   have hn4 : 4 ≤ (g 20).toNat := by rw [hn]; omega
@@ -631,7 +644,7 @@ theorem post_step (hp : Placed code k)
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
+  obtain ⟨-, σ1, hrt, hhk, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left fun h => h21 h.1
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) rfl
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) rfl
   have hW : ∀ a, InLim ((post n).envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S size h m0 a :=
@@ -640,7 +653,7 @@ theorem post_step (hp : Placed code k)
   have hrt' : RtAtR rt σ0 size h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_gotG hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_gotG hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -657,10 +670,12 @@ theorem post_step (hp : Placed code k)
     fun j hj => (hH.2.2 j hj).1
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsG hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
-  refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
+  refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨saved_rt _ h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, hn,
     by show size * (g 20).toNat < 2 ^ 63; omega,
-    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
+    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdvd (Nat.dvd_of_mod_eq_zero hal)), ?_, ?_, ?_, ?_, ?_, ?_,
+    hhk.trans (HoleKept.of_sameOutside hso fun a hin =>
+      hA.kept.getRt (fun hr => (hW a hin).2 (Or.elim hr .inl fun h => .inr (.inr h))) (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg rfl ha with ha | ha
       · exact .inr (.inl ha)
@@ -724,46 +739,40 @@ theorem post_step (hp : Placed code k)
 
 /-- **Every copy of `RawVec<T>::grow_one` meets `GrowOneSpecFor`**, for elements of `size ≥ 2`
 bytes aligned to a divisor of `8`: given its two walks (`hE`, `hP`), the contract `Pre` of the
-`finish_grow` it calls (`fgL`) with 48 bytes less of stack, and that the state at the call meets
-`Pre` (`hbr`). -/
-theorem grow_one_gen {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+`finish_grow` it calls (`fgL`) with 48 bytes less of stack, for an alignment `al` from `1` to `8`
+(`hfa`), and that the state at the call meets `Pre` (`hbr`). -/
+theorem grow_one_gen {sym : Label} {al : Nat} (hp : NativeRustcX64.Placed code k)
+    (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL a8 r9 n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
-    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPost rt Sf size σ))
+    (hfg : ∀ σ, Spec (Kraken.label! fgL) (Pre σ) (FgPostAl al rt Sf size σ))
     (hbr : ∀ σ h m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
-    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) :
+    (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hdvd : align ∣ 8) (hfa : 0 < al ∧ al ≤ 8 := by decide) :
     GrowOneSpecFor sym size align rt S := by
   intro σ0 h m0 hpre
   rw [show Kraken.label! sym = Host.addrOf k from hp.label (j := 0) hsym]
-  exact Eventually.bind (entry_step hp hE hfg (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
-    post_step hp hP hpre (by omega) hsz hdvd hA
+  exact Eventually.bind (entry_step hp hE hfg hfa (hbr · h) hS hsz hpre) fun st ⟨g, hA⟩ =>
+    post_step (Stp := AtStop) hp hP hpre (by omega) hsz hdvd (fun _ h => ⟨_, by simp [stopEntries], h⟩) hA
 
 /-- **A copy that passes the alignment in R8 and the size in R9 meets `GrowOneSpecFor`**, given
-lane A's contract of the `finish_grow` it calls: the alignment `8`, or a smaller divisor of `8`
-for elements whose size is a multiple of `4` (`FinishGrow.AlignOk`). -/
-theorem grow_one_fg {sym : Label} (hp : Placed code k) (hsym : code[0]? = some (.label sym))
+lane A's contract of the `finish_grow` it calls, for an alignment that divides `8`. -/
+theorem grow_one_fg {sym : Label} (hp : NativeRustcX64.Placed code k) (hsym : code[0]? = some (.label sym))
     (hE : run code jt [] (entry n).i (entry n).S = some [callLeaf fgL align (some size) n])
     (hP : run code jt [] (post n).i (post n).S = some (postLeaves n))
     (hfg : FgSpec fgL rt Sf size) (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hsz64 : size < 2 ^ 64)
-    (hdvd : align ∣ 8) (h0 : 0 < align) (h4 : align = 8 ∨ 4 ∣ size) :
+    (hdvd : align ∣ 8) (h0 : 0 < align) :
     GrowOneSpecFor sym size align rt S := by
-  refine grow_one_gen (Pre := fun σ => FgPre rt Sf size σ) hp hsym hE hP hfg ?_ hS hsz hdvd
-  intro σ h m hc h8 h9
   have ha8 : align ≤ 8 := Nat.le_of_dvd (by decide) hdvd
+  refine grow_one_gen (Pre := fun σ m => FgPre rt Sf size σ m ∧ (reg m .r8).toNat = align) hp hsym
+    hE hP (fun σ m ⟨hm, hr⟩ => (hfg σ m hm).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, hr ▸ h3⟩) ?_ hS
+    hsz hdvd ⟨h0, ha8⟩
+  intro σ h m hc h8 h9
   have hr8 : (reg m .r8).toNat = align := by
     rw [h8, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   have hr9 : (reg m .r9).toNat = size := by
     rw [h9 size rfl, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hsz64
-  refine ⟨hc.1, hc.2.1, ⟨by omega, by omega, ?_⟩, hr9, hc.2.2.2⟩
-  rw [hr8]
-  rcases h4 with h4 | h4
-  · exact .inl h4
-  · refine .inr ?_
-    unfold nbOf
-    rw [hc.2.2.1]
-    have h2 : 2 ∣ max (2 * h.cap.toNat) 4 := by omega
-    exact Nat.mul_dvd_mul h4 h2
+  exact ⟨⟨hc.1, hc.2.1, ⟨by omega, by omega⟩, hr9, hc.2.2.2⟩, hr8⟩
 
 end
 

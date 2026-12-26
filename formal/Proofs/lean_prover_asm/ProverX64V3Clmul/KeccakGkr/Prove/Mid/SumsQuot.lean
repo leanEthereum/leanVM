@@ -105,13 +105,13 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A division's edge**: from `A` after `div`, memory kept, at `B` (region `0` the frame's). -/
 theorem div_edgeG (he : Entry c) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData} {s : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A P g ⟨d, Host.addrOf (k + A.i)⟩)
+    (hA : At2 k c.m0 2008 (Out c) NoH A P g ⟨d, Host.addrOf (k + A.i)⟩ (rtRel (RelC c)))
     (hms : Match (A.envAt k g d) (afterDiv A.S) s.data) (hpc : s.pc = Host.addrOf (k + B.i))
     (hok : edgeOkF 18 [] A B 8 (afterDiv A.S) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (hP : P' g s.data) :
-    At2 k c.m0 2008 (Out c) NoH B P' g s := by
+    At2 k c.m0 2008 (Out c) NoH B P' g s (rtRel (RelC c)) := by
   have hg : gOf [] (A.envAt k g d) = g := funext fun _ ↦ rfl
   have hn := At2.nextF (B := B) (P' := P') (H' := NoH) hA hms hpc hok (fresh2_none hBlen)
     (fun q hq ↦ by rw [hBal] at hq; cases hq) (fun q hq ↦ ?_)
@@ -132,10 +132,10 @@ theorem muLen (he : Entry c) : 24 * (firstM c).mu.length = 384 := by
 
 /-- **The last entry's stores, the closure, the slice** (`c970` to the division). -/
 theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hPS, hz⟩, h126⟩ := hA.p
   obtain ⟨hp883, hnle, hne, hal, tns, hf, ⟨lines, σc, hr⟩, hpos, hdj⟩ := hPS
   obtain ⟨wl1, wm1, wl2, wm2⟩ := w970_w
@@ -227,7 +227,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
       st1.pc = Host.addrOf (k + B.i) → edgeOkF 18 σDiv2 c970 B 8 S limL = true →
       (c970.dirty ++ lim0).all (covered σDiv2 [] c970 B) = true → B.rs = rs0 →
       B.aliases = [] → B.bounds = [alignFact 0 16] → ∀ {P : (Nat → BitVec 64) → MachineData → Prop},
-      P g' st1.data → At2 k c.m0 2008 (Out c) NoH B P g' st1 := fun {S st1 B} hm hpc hok hcv hrs
+      P g' st1.data → At2 k c.m0 2008 (Out c) NoH B P g' st1 (rtRel (RelC c)) := fun {S st1 B} hm hpc hok hcv hrs
       hal hbd P hP ↦ by
     refine At2.nextFO (B := B) (H' := NoH) hA hm hpc hok (fresh2_none (by rw [hrs]; decide))
       (fun q hq ↦ by rw [hal] at hq; cases hq) (fun q hq ↦ ?_) (fun a ha ↦ ?_) hP
@@ -267,8 +267,8 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **`divq %rcx`** (`c1000`): RAX the quotient `n / 512`, at `c1001`. -/
 theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st') st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st' (rtRel (RelC c))) st := by
   have hP := hA.p
   have hlt := nM_lt he
   have hax : st.data.regs.get64 .rax = BitVec.ofNat 64 (nM c) :=
@@ -292,8 +292,8 @@ theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **`divl %ecx`** (`c1006`, `n < 2^32`): RAX the quotient `n / 512`, at `c1007`. -/
 theorem c1006_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st')
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st' (rtRel (RelC c)))
       st := by
   obtain ⟨hP, h32⟩ := hA.p
   have hax : (low .W32 (st.data.regs.get64 .rax)).toNat = nM c := by
@@ -321,13 +321,13 @@ theorem c1006_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- The task count from the quotient: at the head with `P1018`. -/
 theorem quot_edge (he : Entry c) {A : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : PDiv2 c g st.data)
-    (hA : At2 k c.m0 2008 (Out c) NoH A P g st) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) (hpc : st1.pc = Host.addrOf (k + c1018.i))
     {q : Sym} (hq : q.eval (A.envAt k g st.data) = BitVec.ofNat 64 (nM c / 512))
     (hW : writesWithin S lim0 = true) (hW' : writesWithin S [(0, 8, 1576)] = true)
     (hok : edgeOkF 18 [(125, tasksOf q)] A c1018 8 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered [(125, tasksOf q)] [] A c1018) = true) :
-    At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) (gOf [(125, tasksOf q)] (A.envAt k g st.data)) st1 :=
+    At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) (gOf [(125, tasksOf q)] (A.envAt k g st.data)) st1 (rtRel (RelC c)) :=
   edge_step he hA hA0 hm hpc hW hok hcv (fun r hr ↦ by
       simp only [List.mem_singleton] at hr; subst hr; show (125 : Nat) ≠ 17; decide) rfl (by decide)
       rfl rfl
@@ -342,16 +342,16 @@ theorem quot_edge (he : Entry c) {A : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
 
 /-- **After `divq`** (`c1001`): the task count, the job's words, at the head. -/
 theorem c1001_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st')
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
       st :=
   At2.walk hp hA w1001 ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
     quot_edge he hA.p hA rfl hm hpc (q := .var 123) hA.p.quot w1001_ok.1 w1001_ok.2 e1018q e1018q_cov⟩, trivial⟩
 
 /-- **After `divl`** (`c1007`). -/
 theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st')
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
       st := by
   obtain ⟨hP, h32⟩ := hA.p
   have hq : (Sym.un .trunc .W32 (.var 123)).eval (c1007.envAt k g st.data) =
@@ -364,9 +364,9 @@ theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **From the `BitFold`s built to the sums dispatch's head** (`c883` to `c1018`), or a stop. -/
 theorem to1018 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hset : MemsetSpec c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st') st :=
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c))) st :=
   (c883_step hp he hmal hA).bind fun _ h ↦ by
     rcases h with h | ⟨_, h⟩
     · exact .done _ (.inl h)

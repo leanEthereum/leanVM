@@ -193,7 +193,7 @@ theorem alloc3_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hm
     · refine ⟨hh.2.1, fun i hi => ?_, hfr, hl'⟩
       rcases (hh.2.2 i hi).1 with h' | h' | h'
       · exact ht2.own _ h'
-      · exact .inr (unmapped_of_kept ht2.kept h')
+      · exact own_or_unmapped ht2.kept h'
       · exact h'.elim
   have hcore := core_step c hc3 hm4 hrsp4 (by rw [hmem4]; decide)
   have hs4 := same_of_writes hm4 hwf3.toWFRo (L := 6648) rfl hnw (by rw [hmem4]; decide)

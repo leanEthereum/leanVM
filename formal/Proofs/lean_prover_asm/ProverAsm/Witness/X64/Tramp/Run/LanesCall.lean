@@ -67,7 +67,7 @@ theorem Ok.dst_col (hx : Ok x) {t mm : Nat} (ht : t < x.nBlocks) (hmm : 25 * (mm
 /-- **`LanesPre` at a call of the `lanes` closure** of the task `t`, segment `mm`, on the state at
 `stb`, a live block of the trampoline's. -/
 theorem Ok.lanesPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
-    (hk1 : Kept x.m0.dmem m1.dmem) {σ : RtState} (hrt : RtAt x.rt σ m1.dmem)
+    (hk1 : KeptOff x.σ0.own x.m0.dmem m1.dmem) {σ : RtState} (hrt : RtAt x.rt σ m1.dmem)
     (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) {stb : BitVec 64} {t mm : Nat}
     (hrdi : reg m1 .rdi = x.cp) (hrsi : reg m1 .rsi = x.fr + 136#64) (hrdx : (reg m1 .rdx).toNat = mm)
     (hrcx : reg m1 .rcx = stb)
@@ -175,7 +175,7 @@ theorem Ok.lanesPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
     omega
   refine ⟨hrdi, hrsi, hrdx, hrcx, hws (x.cp, x.col.toNat) (by simp [Ctx.ws, runWords]),
     hws (x.cp + 8#64, x.n) (by simp [Ctx.ws, runWords]), hgp, ?_, ?_, hstM, hstW,
-    fun i hi ↦ hk1 _ (hx.colMapped i (by omega)), by unfold NoWrap; omega,
+    fun i hi ↦ hk1 _ (hx.colOff _ (inRange_at (i := i) (by omega))).2.1 (hx.colMapped i (by omega)), by unfold NoWrap; omega,
     by have := hx.hn; have := Nat.mul_le_mul_left 512 (show t + 1 ≤ x.nBlocks by omega); omega,
     ⟨fun l hl ↦ ?_, by simp⟩, htab, fun p hp ↦ ?_, fun p hp ↦ ?_,
     (hx.rtPre hr hk1 hrt hown).1, by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,

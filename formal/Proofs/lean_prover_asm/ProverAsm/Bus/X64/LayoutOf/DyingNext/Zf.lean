@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Edge
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.FieldEDyingNext
@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {fr : Front} 
 
 /-- **No result, and the return.** -/
 theorem zf_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zf (PZf rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zf (PZf rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Eventually (step1 Host.exe) (Done rt S σ0 fr m0) st := by
   obtain ⟨⟨hM, h0, h64⟩, hF, ht, hn⟩ := hA.p
   have hc : Std zf = true := by decide

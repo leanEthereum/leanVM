@@ -131,7 +131,7 @@ theorem cur_rs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : Lis
 
 /-- **The entry state the small sort sees from the loop.** -/
 theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem}
-    (hk : Kept m0.dmem d) (hinv : rt.Inv σ d) (hkeep : Keeps σ S m0 d) {A cur B : List Nat}
+    (hk : KeptRel (rtRel σ.own) m0.dmem d) (hinv : rt.Inv σ d) (hkeep : Keeps σ S m0 d) {A cur B : List Nat}
     (h0 : 0 < cur.length) (hv : UsizesAt d (reg m0 .rdi) (A ++ cur ++ B))
     (hperm : (A ++ cur ++ B).Perm xs) :
     QuicksortPre rt S σ 0 sizes cur e c sp
@@ -151,12 +151,18 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
       (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0 ++ ancRegion (0 : BitVec 64)) := by
     rw [hanc, List.append_nil]
     exact ⟨hrs, hpw'⟩
-  refine ⟨⟨⟨hrt.1.1, hrt.1.2.1, fun i hi => hk _ (hrt.1.2.2 i hi)⟩, hinv,
-      LibcWitness.LiveApart.kept hrt.2.2.1 hk, hrt.2.2.2.1,
+  have hsc : ∀ i < S + 8, scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := fun i hi => by
+    have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+    have := hrt.1.1; have := hrt.1.2.1
+    unfold scratchRet InRange
+    rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact hi
+  refine ⟨⟨⟨hrt.1.1, hrt.1.2.1, fun i hi => hk.getRt (hrt.2.2.2.1 _ (hsc i hi)) (hrt.1.2.2 i hi)⟩, hinv,
+      hrt.2.2.1.kept_rt hk, hrt.2.2.2.1,
       LibcWitness.GotSlots.frame hrt.2.2.2.2.1 fun l hl i hi => hkeep _ (got_mine hpre hl hi),
       hrt.2.2.2.2.2⟩,
     (UsizesAt.split (UsizesAt.split hv).1).2, ?_, fun x hx => hlt x (hcur x hx), ?_,
-    fun i hi => hk _ (hms i hi), by show cur.length ≤ (reg m0 .rcx).toNat; omega, h48,
+    fun i hi => hk.getRt (VS.ok hpre (Or.inr (inRange_lt hi))).1 (hms i hi), by show cur.length ≤ (reg m0 .rcx).toNat; omega, h48,
     by show (0 : BitVec 64).toNat % 2 ^ 32 ≤ 0; rfl, stackArg_of hpre hkeep, clos_of hpre hkeep,
     .inl rfl, hreg, hdf, ?_⟩
   · show (BitVec.ofNat 64 cur.length).toNat = cur.length
@@ -171,7 +177,7 @@ theorem virt_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {d : DataMem
 /-- The return address's bytes at a cut: as at the entry. -/
 theorem ret_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st) (hc : FrameCut B) {i : Nat} (hi : i < 8) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st (rtRel σ.own)) (hc : FrameCut B) {i : Nat} (hi : i < 8) :
     st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) = m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have ht : (rspOf m0 + BitVec.ofNat 64 i).toNat = (rspOf m0).toNat + i :=
@@ -192,7 +198,7 @@ theorem ret_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
 frame's and `v`'s or the scratch's; the small sort's, `cur`'s, the scratch's or its stack's. -/
 theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st2 : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st) (hc : FrameCut B) {A cur B' : List Nat}
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) B P g st (rtRel σ.own)) (hc : FrameCut B) {A cur B' : List Nat}
     (h0 : 0 < cur.length)
     (hv : UsizesAt st.data.dmem (reg m0 .rdi) (A ++ cur ++ B')) (hperm : (A ++ cur ++ B').Perm xs)
     (hks : keySort sizes xs = A ++ keySort sizes cur ++ B')
@@ -215,7 +221,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       loadInt_congr (fun i hi => ret_kept hpre hS hA hc hi)]
   rcases h with ⟨hpc, hrsp, ⟨⟨hsv, hinv, hla, hso, hown⟩, hsort, hdf⟩⟩ | h
   · refine .inl ⟨hpc.trans hret, hrsp, ⟨⟨⟨fun r hr => (hsv.1 r hr).trans (virt_saved hr),
-      hA.kept.trans hsv.2⟩, hinv, hla, ?_, fun p hp => .inl hp, hown.2⟩, ?_, hdf⟩⟩
+      fun p hp h => hsv.2 p hp (hA.kept.getRt (fun ho => hp (.inl ho)) h)⟩, hinv, hla, ?_, fun p hp => .inl hp, hown.2⟩, ?_, hdf⟩⟩
     · intro a ha
       have hcur : ¬InRange (reg m' .rdi) (8 * cur.length) a := fun h' =>
         ha (.inr (.inr (.inl (.inl (by
@@ -234,7 +240,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
           cases h0 : m0.dmem.get? a with
           | none => rfl
           | some _ =>
-            have := hA.kept a (by rw [h0]; rfl)
+            have := hA.kept.getRt (fun ho => ha (.inl ho)) (by rw [h0]; rfl)
             change (st.data.dmem.get? a).isNone = true at h'
             rw [Option.isNone_iff_eq_none.mp h'] at this
             cases this]
@@ -279,7 +285,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
                 obtain ⟨-, -, -, -, -, -, hk, h48, -⟩ := pre_parts hpre; omega) (by simp)
                 (show i < 8 * xs.length from hi) (by
                   rw [show 8 * 0 = 0 from rfl, BitVec.add_zero]; exact h')
-          · have := hA.kept _ (VS.mapped hpre hvs)
+          · have := hA.kept.getRt (VS.ok hpre hvs).1 (VS.mapped hpre hvs)
             change (st.data.dmem.get? _).isNone = true at h'
             rw [Option.isNone_iff_eq_none.mp h'] at this
             cases this
@@ -315,7 +321,7 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
 theorem small_from_loop (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hmg : MergeSpec rt (S - 128)) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PSL m0 sizes xs A cur B e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PSL m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
     Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, -, -, hclo, ⟨e22, e23, hv, hperm, hks⟩, h0, hN⟩ := hA.p
@@ -331,7 +337,7 @@ theorem small_from_loop (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt
   have e17 := base17 hA
   have hclo' : Clo m' e c g' := hclo
   obtain ⟨hreg, hba⟩ := rs0_regsOk hpre' (B := ss) (g := g') rfl (by decide) rfl e17 hclo'
-  have hA' : At2 k m' 128 (Out σ S m') (Hv m') ss (Pq rt σ S m' ss (PS m' cur e c)) g' st := by
+  have hA' : At2 k m' 128 (Out σ S m') (Hv m') ss (Pq rt σ S m' ss (PS m' cur e c)) g' st (rtRel σ.own) := by
     refine At2.revar (p := vgP) hA ⟨fun r => ?_, ?_, hA.fixed.base⟩ (fun q hq => ?_) (fun j hj => ?_)
       (by decide) rfl rfl (fun a h => ?_) ⟨hdf, hinv, hreg, hba, hclo', e22, e23, hN, ?_⟩
     · cases r <;> first | rfl | exact hA.fixed.regs _

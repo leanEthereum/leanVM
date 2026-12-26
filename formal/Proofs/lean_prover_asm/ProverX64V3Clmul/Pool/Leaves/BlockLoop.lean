@@ -45,11 +45,11 @@ variable [Host] {k : Nat} {x : Ctx}
 theorem stepK {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState}
     (h : Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH A PA g' st' ∧ KeepCtx g g') ∨ AtStop st') st)
-    (step : ∀ g' st', At2 k x.m0 fsz x.Out NoH A PA g' st' → Eventually (step1 Host.exe) (fun st'' ↦
-      (∃ g'', At2 k x.m0 fsz x.Out NoH B PB g'' st'' ∧ KeepCtx g' g'') ∨ AtStop st'') st') :
+      (∃ g', At2 k x.m0 fsz x.Out NoH A PA g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st)
+    (step : ∀ g' st', At2 k x.m0 fsz x.Out NoH A PA g' st' (rtRel x.σ0.own) → Eventually (step1 Host.exe) (fun st'' ↦
+      (∃ g'', At2 k x.m0 fsz x.Out NoH B PB g'' st'' (rtRel x.σ0.own) ∧ KeepCtx g' g'') ∨ AtStop st'') st') :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' ∧ KeepCtx g g') ∨ AtStop st') st :=
+      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st :=
   h.bind fun st1 h1 ↦ match h1 with
     | .inl ⟨g1, hA1, hk1⟩ => (step g1 st1 hA1).mono fun _ h2 ↦ h2.imp (fun ⟨g2, hB, hk2⟩ ↦ ⟨g2, hB, hk1.trans hk2⟩) id
     | .inr hs => .done _ (.inr hs)
@@ -57,18 +57,18 @@ theorem stepK {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop
 /-- A step that cannot stop, as one that can. -/
 theorem stopless {B : Cut2} {PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (h : Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' ∧ KeepCtx g g') st) :
+      ∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' ∧ KeepCtx g g') ∨ AtStop st') st :=
+      (∃ g', At2 k x.m0 fsz x.Out NoH B PB g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st :=
   h.mono fun _ h ↦ .inl h
 
 /-- **A block's steps**: from its head, `fill`, the products, the paddings and the three copies,
 to `m6` with the block's chunk state, or a stop entry. -/
 theorem block_body (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.S') (hms : MemcpySpec x.S') {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   refine stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK (stepK
     (stepK (block_step hp hdk hx hfs hA)
     fun _ _ h ↦ filled_step hp hx hps h)
@@ -127,11 +127,12 @@ theorem chunkEnd_of_done {g : Nat → BitVec 64} {ci j : Nat} {d : MachineData} 
 /-- **After a block**: the task's end (the chunk the task's last), the next chunk, or the next
 block, the chunks left dropping at the next chunk and the blocks left at the next block. -/
 theorem m6_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' ∧ g' 22 = g 22) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' ∧ g' 22 = g 22 ∧ (g' 28).toNat < (g 28).toNat) ∨
-      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' ∧ g' 22 = g 22 ∧ g' 28 = g 28 ∧
+      (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
+      (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
+        (g 28).toNat) ∨
+      (∃ g', At2 k x.m0 fsz x.Out NoH block (Pb x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ g' 28 = g 28 ∧
         blocksLeft g' < blocksLeft g)) st := by
   obtain ⟨ci, j, hC, hrt, hdf, hst⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -168,7 +169,7 @@ theorem m6_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
       have h1 := hc.1; simp only at h1; rw [hend] at h1; simp at h1; omega
     obtain ⟨hk, -⟩ := (hx.lowWrites hA rfl hm low_wM6_S1).symm
     obtain ⟨hrt', hst'⟩ := hx.lowKeep hA rfl hm low_wM6_S1 hrt hst
-    have hk0 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans hk
     have hr' := (hx.leaf hA (.inl rfl) rfl hm (writes_edge e_m6_block)).2.2.2
     have hG := R.group hr hgrp
     have hgl := grpOf_eq hgrp
@@ -237,10 +238,11 @@ dropping, or a stop entry. -/
 theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.S') (hms : MemcpySpec x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, blocksLeft g < n →
-      At2 k x.m0 fsz x.Out NoH block (Pb x) g st →
+      At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (fun st' ↦
-        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' ∧ g' 22 = g 22) ∨
-        (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' ∧ g' 22 = g 22 ∧ (g' 28).toNat < (g 28).toNat) ∨
+        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨
+        (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22 ∧ (g' 28).toNat <
+          (g 28).toNat) ∨
         AtStop st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
@@ -265,9 +267,9 @@ theorem blocks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
 theorem chunks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.S') (hms : MemcpySpec x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat < n →
-      At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st →
+      At2 k x.m0 fsz x.Out NoH chunk (Pc x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (fun st' ↦
-        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' ∧ g' 22 = g 22) ∨ AtStop st') st
+        (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st' (rtRel x.σ0.own) ∧ g' 22 = g 22) ∨ AtStop st') st
   | 0, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, g, st, hn, hA => by
     refine (chunk_step hp hx hA).bind fun st1 h1 ↦ ?_
@@ -289,12 +291,12 @@ theorem chunks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSp
 theorem tasks_run (hp : Placed code k) (hdk : DfKept) (hx : Ok x) (hfs : FillSpec x.rt x.S')
     (hps : ProductsIntoSpec x.S') (hms : MemcpySpec x.S') :
     ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState}, x.stop - (g 22).toNat ≤ n →
-      At2 k x.m0 fsz x.Out NoH head (Ph x) g st →
+      At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own) →
       Eventually (step1 Host.exe) (ClaimEnd x) st
   | n, g, st, hn, hA => by
     have ht : (g 22).toNat < x.stop := hA.p.2.1.2.1
     -- the task's end, from the head
-    have hend : ∀ st1 g1, At2 k x.m0 fsz x.Out NoH tend (Pt x) g1 st1 → (g1 22).toNat = (g 22).toNat →
+    have hend : ∀ st1 g1, At2 k x.m0 fsz x.Out NoH tend (Pt x) g1 st1 (rtRel x.σ0.own) → (g1 22).toNat = (g 22).toNat →
         Eventually (step1 Host.exe) (ClaimEnd x) st1 := fun st1 g1 hA1 e1 ↦ by
       refine (tend_step hp hx hA1).bind fun st2 h2 ↦ ?_
       rcases h2 with ⟨g2, hA2, e2⟩ | hc

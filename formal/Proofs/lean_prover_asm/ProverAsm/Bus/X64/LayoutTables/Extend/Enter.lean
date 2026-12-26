@@ -80,7 +80,7 @@ theorem no_reg3 (h2 : A.rs.length = 2) {d : MachineData} {bb : BitVec 64} {n : N
 /-- **Into the loop before form `0`**, from a `Std` cut with two regions and the heap with no clone, by a leaf
 that writes the frame only: the count `n` (nonzero) in ghost 34. -/
 theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st) (hAs : Std A = true)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st (rtRel (σX σ0 b).own)) (hAs : Std A = true)
     (h2 : A.rs.length = 2) (hdf : st.data.df = false) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + head.i)) {e34 : Sym} (hok : edgeOk2 (σ0Head e34) A head 2 Sy lim = true)
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 104)) = true)
@@ -88,7 +88,7 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (h34 : e34.eval (A.envAt k g st.data) = BitVec.ofNat 64 fs.length) (hne : fs ≠ []) {b' : Buf}
     (hH : Heap rt σ0 b l fs m0 b' [] st.data) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0)
-      (gOf (σ0Head e34) (A.envAt k g st.data)) st' := by
+      (gOf (σ0Head e34) (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   obtain ⟨σ, -, hv, hroom, hsz, -, -, -, -, -⟩ := id hH
   obtain ⟨-, h8, h16⟩ := vec_loads hA hAs hv
   have hfr : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 96, 104) := by
@@ -105,7 +105,7 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   have hlen : 0 < fs.length := List.length_pos_iff.mpr hne
   refine to_head h hC hA hm hpc hok rfl rfl rfl (e31 := .lit 0) (e32 := slotS) rfl rfl rfl rfl
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
-    ⟨(df_leaf hm).trans hdf, hlen, rfl, ?_, ?_, b', [], ?_, hH', ?_⟩
+    ⟨(df_leaf hm).trans hdf, hlen, rfl, ?_, ?_, b', [], ?_, hH', ?_, TreeHts.nil⟩
   · show (A.envAt k g st.data).load 1 16 8 = _
     rw [h16, Nat.add_zero]
   · show e34.eval (A.envAt k g st.data) = _
@@ -117,14 +117,14 @@ theorem start_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
 /-- **To `done` with no form**, from a `Std` cut with two regions and the heap with no clone, by a leaf that
 writes the frame only. -/
 theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st) (hAs : Std A = true)
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st (rtRel (σX σ0 b).own)) (hAs : Std A = true)
     (h2 : A.rs.length = 2) (hdf : st.data.df = false) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + done.i)) (hok : edgeOk2 [(33, .load 1 16 8)] A done 2 Sy lim = true)
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 104)) = true)
     (hcov : (A.dirty ++ lim).all (covered [(33, .load 1 16 8)] [] A done) = true) (hnil : fs = []) {b' : Buf}
     (hH : Heap rt σ0 b l fs m0 b' [] st.data) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0)
-      (gOf [(33, .load 1 16 8)] (A.envAt k g st.data)) st' := by
+      (gOf [(33, .load 1 16 8)] (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   obtain ⟨σ, -, hv, -, -, -, -, -, -, -⟩ := id hH
   obtain ⟨-, -, h16⟩ := vec_loads hA hAs hv
   have hfr : (A.envAt k g st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 96, 104) := by
@@ -141,7 +141,7 @@ theorem start_done (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
   subst hnil
   refine hA.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a ha => ha.elim (fun ha => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov ha)) .inr)
-    ⟨(df_leaf hm).trans hdf, ?_, b', [], hH', ⟨rfl, fun i hi => absurd hi (by simp)⟩⟩
+    ⟨(df_leaf hm).trans hdf, ?_, b', [], hH', ⟨rfl, fun i hi => absurd hi (by simp)⟩, TreeHts.nil⟩
   show (A.envAt k g st.data).load 1 16 8 = _
   rw [h16, List.length_nil, Nat.add_zero]
 
@@ -152,11 +152,11 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (hSr : Sr + 96 ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st) ∨
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st) ∨
-      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st)
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own)) ∨
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st (rtRel (σX σ0 b).own)) ∨
+      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) h hC
+  have hA := (entry_at (k := k) h hC).toRel (rel := rtRel (σX σ0 b).own)
   have hAs : Std entry = true := by decide
   have hstd := std_cut h hA hAs nofun
   have hv := h.2.2.2.1
@@ -168,7 +168,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
   have hfr : (entry.envAt k (g0 m0) m0).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 96, 104) := by
     rw [entry_regions]; rfl
   have hrt0 : RtOk rt (σX σ0 b) m0 σ0 m0 :=
-    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun a h => .inl (.inl h)⟩
+    ⟨⟨(pre_rt h).2.1, (pre_rt h).2.2.1, (pre_rt h).2.2.2.2.1⟩, fun a h => .inl (.inl h), rfl, rfl⟩
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- fewer than `n` free: `do_reserve_and_handle`
@@ -209,7 +209,7 @@ theorem entry_step (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 24) (h
       (res := []) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [(1, 0, 16)]) (cp := []) hok
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ InRegions (b.block 24) a ∨
         (st1.data.dmem.get? a).isNone) fun st2 hQ => ?_) fun st2 h => h.elim (fun h => .inr (.inl ⟨_, h⟩)) .inl
-    obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hQ
+    obtain ⟨σ', h', hrp, -, -, -, -, -, -, -, -, -, -, -, hdf2⟩ := id hQ
     rw [Pair.hdr_block b hcn] at hrp
     refine ⟨reserve_eff h hC hSr hrsp hk1 hrdi hrp, nofun, fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq),
@@ -253,10 +253,10 @@ sym_walk wRes := run code (jumpTable code) cuts res.i res.S
 /-- **After `do_reserve_and_handle`**: to `head`, or to `done` for an empty slice. -/
 theorem res_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st) :
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) res (ResP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st) ∨
-      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st) st := by
+      (∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st (rtRel (σX σ0 b).own)) ∨
+      ∃ g, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own)) st := by
   have hAs : Std res = true := by decide
   obtain ⟨hdf, h34, b', hH⟩ := hA.p
   have e4 : (Sym.var 4).eval (res.envAt k g st.data) = reg m0 .rsi := (base0 hA).2.2.1

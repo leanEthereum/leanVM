@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverX64V3Clmul.Pool.Leaves.Mem
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Runtime.Footprint
@@ -21,7 +22,7 @@ buffers (`leavesTask`, `lvWrite`). What the pool's contract for race-free jobs a
 - `leaves_invFrame`: the invariant reads no byte a claim writes, the output apart from the inputs;
 - `leaves_commute`: concurrent claims commute.
 
-`leaves_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, which
+`leaves_site`: under `drain`'s return on the job (`DrainReturnAt`) and the trampoline's contract (`JobSpec`, which
 `BuildLeavesJobSpec` gives), `drain`, entered with the job published, the counter at `0`, the
 invariant and the runtime in place, leaves memory the tasks' run in order (`LeavesPost`) outside the
 scratch stack, the counter and the memory the runtime may change.
@@ -63,7 +64,7 @@ def leavesAll (y : LeavesJob) (d : DataMem) : DataMem :=
 (`DrainFrame`); the callee-saved registers kept, the direction flag clear. -/
 def LeavesPost (y : LeavesJob) (S : Nat) (σ : RtState) (T : Nat) (lines : Nat → BitVec 64 × Nat)
     (m m' : MachineData) : Prop :=
-  (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p = (leavesAll y m.dmem).get? p) ∧ Saved m m' ∧
+  (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p = (leavesAll y m.dmem).get? p) ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧
     m'.df = false
 
 end
@@ -214,18 +215,20 @@ theorem leaves_commute (hf : LevelsFit y) (ha : LeavesTasksApart y)
 
 /-! ## The site -/
 
-/-- **`build_leaves`' dispatch**: under the pool's contract for race-free jobs and the trampoline's
+/-- **`build_leaves`' dispatch**: under `drain`'s return on the job (`DrainReturnAt`) and the trampoline's
 contract, `drain`, entered with the job published, the counter at `0`, the invariant, the runtime's
 state and the workers' scratches in place, the job's bytes and its stack off them (`OffRt`), and its
 stack and return address apart from the job's bytes, leaves memory the job's tasks run in order
 (`LeavesPost`). The tasks write apart (`LeavesTasksApart`), and `WORKER_ID` is no byte of the
 output. -/
 theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat} {T w0 : Nat} {vt : BitVec 64}
     (ha : LeavesTasksApart y) (hcell : ∀ i < 8, ¬ y.Out (cell + BitVec.ofNat 64 i))
     (hjob : JobSpec rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) (fun _ _ ↦ True)
-      (leavesEff y) Eq (fun _ ↦ [])) :
+      (leavesEff y) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (leavesJob y vt) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (leavesJob y vt) cell 0 w0 m ∧ LeavesInv y m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
@@ -236,12 +239,12 @@ theorem leaves_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   have hf : LevelsFit y := levelsFit_of hP.2.1
   have hap := fun l hl s hs ↦ (hP.2.1.2.2.2.2.2.2.2.2.2 l hl s hs).2.2.2
   have he := leaves_commute hf ha hap hcell
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _)
-    (hjob.in _) (fun _ _ _ ↦ rfl)
+  refine (hd _ Eq _ _ _ _ _ _ _ _ _ _ (fun _ ↦ True) (upToBlocks_eq _)
+    (hjob.in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
     (leaves_confined hf hcell) leaves_invFrame (readyFrame_true _)
     (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
     (leaves_raceFree hf ha hap)
-    (fun _ h ↦ h.elim) he.upTo m
+    (fun _ h ↦ h.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil,
       hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Hole
 public import ProverX64V3Clmul.Pool.Fixups.Claim
 public import ProverX64V3Clmul.Runtime.Common
 
@@ -146,19 +147,18 @@ theorem fixupsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime.Runti
     ProverAsm.Runtime.JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell
       (FixupsInv fx F) (F.J fx) (fun _ _ ↦ True)
       (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq (fun _ ↦ []) := by
-  intro c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
+  intro _ c ⟨hc, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
   refine (trampoline_run hp hS hc hcn hrdi hrsi hrdx hst hJ hinv).mono fun st h ↦ ?_
   rcases h with h | ⟨hpc, hrsp, hso, hsv, hdf'⟩
   · exact .inr h
-  refine .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, hsv,
+  refine .inl ⟨hpc, hrsp, σ, lines, ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, ⟨hsv.1, fun p _ h ↦ hsv.2 p h⟩,
     hdf'.trans hdf, ?_⟩, ?_⟩
   · -- The hole: the claim writes only the segments' counts, data memory, and its stack.
-    refine ProverX64V3Clmul.Runtime.holeKept_of_stack (W := fun p ↦ ∃ e < F.L, ProverAsm.Runtime.segReg fx e p) hst
-      (fun p hp ↦ ?_) fun p ⟨e, he, x, hx, hin⟩ ↦
-        ProverX64V3Clmul.Runtime.Mapped.get_of_inRange (hinv.mapped e he x hx) hin
-    rw [hso p fun h ↦ hp (Or.inr (by
-      simp only [scratch, ProverAsm.Runtime.scratchRet, InRange] at h ⊢; omega))]
-    exact tasks_same fx F _ m.dmem p fun ⟨e, he, hr⟩ ↦ hp (.inl ⟨e, he, hr⟩)
+    refine ProverAsm.Runtime.HoleKept.of_sameOutside
+      (R := fun p ↦ scratch m S p ∨ ∃ e < F.L, ProverAsm.Runtime.segReg fx e p) (fun p hp ↦ ?_) fun p hp ↦
+        hp.elim (hst.isSome_of_scratch le_rfl) fun ⟨e, he, x, hx, hin⟩ ↦ (hinv.mapped e he x hx).isSome_of_inRange hin
+    rw [hso p fun h ↦ hp (.inl h)]
+    exact tasks_same fx F _ m.dmem p fun ⟨e, he, hr⟩ ↦ hp (.inr ⟨e, he, hr⟩)
   -- Memory changed only in the job's bytes and the stack.
   have hW : SameOutside m.dmem st.data.dmem
       (fun p ↦ F.J fx p ∨ ProverAsm.Runtime.scratchRet m S p) := fun p hp ↦ by

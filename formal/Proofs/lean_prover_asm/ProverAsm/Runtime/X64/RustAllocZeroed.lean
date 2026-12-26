@@ -1,10 +1,13 @@
 module
 
+public import ProverAsm.Runtime.RtTail
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.X64.RustAlloc
 public meta import ProverAsm.Runtime.X64.RustAlloc
 public import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.RustcRustAllocZeroed
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `__rust_alloc_zeroed` (x86-64)
@@ -18,16 +21,15 @@ R14, RBX and a slot (a frame of 32 bytes with the callee's return slot), then:
   that fails or `out` is null it returns `0`, else it calls `memset(out, 0, size)` and returns
   `out`.
 
-`entry_step`: from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec`
-and `MemsetSpec` with 32 bytes less (the frame and the return address), the function returns as
-`RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`) states (`Done`). It takes
-one premise that `RustAllocZeroedSpec` does not have, `h16`: `align` is at most `16` when
-`align ≤ size`. The code tests `align ≤ size` alone before the tail call, and `calloc`'s block is
-aligned only to each power of two up to `16` and at most the size (`MallocAligned`). So this file
-does not prove `RustAllocZeroedSpec` as stated (issue #17). The callees take the size unchanged
-(`calloc` with `size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The
-walks write only their frame, data memory at the entry, `memset` writes the block and its scratch
-stack, and the C library's contracts state `HoleKept`, so the function leaves the hole alone.
+`rust_alloc_zeroed_spec`: `RustAllocZeroedSpec` (`Bridge/ProverAsm/Statement/Runtime/Alloc.lean`)
+from the C library's contracts, `CallocSpec` with the same stack, `PosixMemalignSpec` and
+`MemsetSpec` with 32 bytes less (the frame and the return address). The code tests `align ≤ size`
+alone before the tail call, and `calloc`'s block is aligned only to each power of two up to `16` and
+at most the size (`MallocAligned`), so `RustAllocZeroedSpec` takes `align` at most `16` when
+`align ≤ size` (`entry_step`'s `h16`, issue #17). The callees take the size unchanged (`calloc` with
+`size · 1`), so `RustAllocZeroedSpec`'s `0 < size` is their positive size. The walks write only
+their frame, data memory at the entry, `memset` writes the block and its scratch stack, and the C
+library's contracts state `HoleKept`, so the function leaves the hole alone.
 
 The proof follows `RustAlloc.lean`: the cuts `entry` (the frame, the GOT slots of `calloc`,
 `posix_memalign` and `memset`), `post`, after the call of `posix_memalign`, and `post2`, after the
@@ -39,7 +41,7 @@ namespace ProverAsm.Runtime.X64.RustAllocZeroed
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverX64V3Clmul.Isa.RustcRustAllocZeroed
 open ProverAsm.Runtime.X64.FinishGrow (rsp_sub add_ofNat_sub inRange_nat toNat_off unm_of_kept
-  wfro_of setWidth_replaceLow)
+  wfro_of)
 open ProverAsm.Runtime.X64.RustAlloc (aligned_of_malloc palign word_of_wordAt alignS alignS_spec
   NoH)
 
@@ -257,7 +259,7 @@ theorem entry_regions (m0 : MachineData) : entry.regions (g0 m0) = frameRs m0 :=
 /-- **The regions of `post`** are `frameRs`. -/
 theorem post_regions {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 32 O H post P g st) : post.regions g = frameRs m0 := by
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 32 O H post P g st rel) : post.regions g = frameRs m0 := by
   have h18 := hA.m.labels (gotLabel "calloc") 1 rfl
   have h19 := hA.m.labels (gotLabel "posix_memalign") 2 rfl
   have h20 := hA.m.labels (gotLabel "memset") 3 rfl
@@ -278,7 +280,7 @@ theorem post_regions {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVe
 /-- **The regions of `post2`** are `frameRs`. -/
 theorem post2_regions {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 32 O H post2 P g st) : post2.regions g = frameRs m0 := by
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 32 O H post2 P g st rel) : post2.regions g = frameRs m0 := by
   have h18 := hA.m.labels (gotLabel "calloc") 1 rfl
   have h19 := hA.m.labels (gotLabel "posix_memalign") 2 rfl
   have h20 := hA.m.labels (gotLabel "memset") 3 rfl
@@ -369,7 +371,7 @@ theorem inLim_not_got (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S) {env : Env}
 /-- The stack of a callee entered with RSP 32 bytes below the entry's: its `n` bytes below RSP and
 its return address. -/
 theorem stackOk_callee (hpre : RtPre rt S σ0 m0) {n : Nat} (hS : n + 32 ≤ S) {d : MachineData}
-    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 32) (hk : Kept m0.dmem d.dmem) : StackOk d n := by
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 32) (hk : ∀ a : BitVec 64, (rspOf m0).toNat - S ≤ a.toNat → a.toNat < (rspOf m0).toNat + 8 → (d.dmem.get? a).isSome) : StackOk d n := by
   have hS0 := hpre.1.1
   have h32 := rsp_sub (x := rspOf m0) (n := 32) (by omega)
   have h3 : (rspOf m0 - BitVec.ofNat 64 32 - BitVec.ofNat 64 n).toNat =
@@ -378,7 +380,7 @@ theorem stackOk_callee (hpre : RtPre rt S σ0 m0) {n : Nat} (hS : n + 32 ≤ S) 
   rw [hd]
   have ht : (rspOf m0 - BitVec.ofNat 64 32 - BitVec.ofNat 64 n + BitVec.ofNat 64 i).toNat =
       (rspOf m0).toNat - 32 - n + i := by rw [toNat_add_ofNat _ _ (by omega), h3]
-  exact hk _ (stack_ok hpre (by omega) (by omega)).1
+  exact hk _ (by omega) (by omega)
 
 /-- A callee's scratch stack (entered with RSP 32 bytes below the entry's) is in the entry's stack
 below the frame. -/
@@ -418,7 +420,7 @@ theorem rtpre_callee (hpre : RtPre rt S σ0 m0) (hS : Sp + 32 ≤ S) {d : Machin
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
-  refine ⟨stackOk_callee hpre hS hd hk, hinv,
+  refine ⟨stackOk_callee hpre hS hd (fun _ h1 h2 => hk _ (stack_ok hpre h1 h2).1), hinv,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs,
     fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
   unfold scratchRet at ha
@@ -449,7 +451,7 @@ theorem byte_of_inRange {p a : BitVec 64} {n : Nat} (hnw : NoWrap p n) (h : InRa
 its GOT slots, its memory what it owned at the entry or what was not data memory then. -/
 def RtAt (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (σ1 : RtState) (d : MachineData) :
     Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ RtTail σ0 σ1 m0.dmem d.dmem ∧ ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a
 
 /-- The runtime at `σ1` survives a change of memory outside its memory and its GOT slots. -/
 theorem rtAt_of_same {σ1 : RtState} {d d' : MachineData} {W : BitVec 64 → Prop}
@@ -459,7 +461,7 @@ theorem rtAt_of_same {σ1 : RtState} {d d' : MachineData} {W : BitVec 64 → Pro
     RtAt rt σ0 m0 σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ h.1 fun a ha => hw a fun hW => hown a hW ha,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept h.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside h.2.2.1 hw hgot, h.2.2.2⟩
+    RtTail.frame h.2.2.1 hw hgot, h.2.2.2⟩
 
 /-- After `posix_memalign`: DF clear, the hole as at the entry, the runtime at some `σ1`; RAX's low
 half (ghost 21) is `0` and `out` (ghost 22) a block of `size` bytes handed out, aligned to `align`
@@ -500,7 +502,7 @@ theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitV
   have hk := hs.2
   have hun : ∀ a, (d.dmem.get? a).isNone → (m.dmem.get? a).isNone := fun a ha =>
     unm_of_kept hk ha
-  refine ⟨⟨hs.trans hsv, hinv, hla, ?_, ?_, hgs⟩, ?_, hhk.trans hhk'⟩
+  refine ⟨⟨⟨fun r hr => (hsv.1 r hr).trans (hs.1 r hr), fun p hp h => hsv.2 p hp (hs.2 p h)⟩, hinv, hla, ?_, ?_, hgs⟩, ?_, hhk.trans hhk'⟩
   · refine (hw.trans hso).mono fun a ha => ?_
     rcases ha with ha | ha | ha | ha | ha
     · exact .inr (.inl ha)
@@ -526,9 +528,9 @@ theorem allocated_of_scratch {d m m' : MachineData} {σ σ' : RtState} {p : BitV
 /-! ## The walks -/
 
 /-- **After `memset`**: the return, with the zeroed block. -/
-theorem post2_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S)
+theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 32 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st) :
+    (hA : At2 k m0 32 (Out σ0 S m0) NoH post2 (Post2P rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := post2_regions hA
   obtain ⟨hdf, hhk, hne, hz, σ1, ⟨hinv1, hla1, hgs1, hown1⟩, hH, hal, hl⟩ := hA.p
@@ -540,7 +542,7 @@ theorem post2_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ 
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
   have hhk' : HoleKept m0 st'.data := fun a ha hn => by rw [hd]; exact hhk a ha hn
   have hrax : reg st'.data .rax = g 22 := hm.regs .rax (.var 22) rfl
-  refine .done _ ⟨h1, h2, ⟨σ1, ⟨⟨h3, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
+  refine .done _ ⟨h1, h2, ⟨σ1, ⟨⟨rtPost_saved h3 fun _ h => h, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
     h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩,
     .inr ⟨by rw [hrax]; exact hne, ?_, by rw [hrax]; exact hal, by rw [hrax]; exact hl⟩, hhk'⟩,
     fun _ => by rw [hrax, hd]; exact hz⟩, hm.df.trans hdf⟩
@@ -561,9 +563,9 @@ theorem post2_step (hp : Placed code k) (hpre : RtPre rt S σ0 m0) (hS : 32 ≤ 
     exact ⟨by rw [hd]; exact hH.1, hH.2⟩
 
 /-- **After `posix_memalign`**: the return of `0`, or `memset` of the block and the return. -/
-theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hn : 0 < (reg m0 .rdi).toNat) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st) :
+    (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS32 : 32 ≤ S := by omega
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := post_regions hA
@@ -597,20 +599,23 @@ theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
     have hso1 := hm.sameOutside_within hA.wf (lim := [(0, 0, 32)]) (by decide +kernel)
     have hhk1 : HoleKept st.data st1.data := HoleKept.of_sameOutside hso1 fun _ h =>
-      hA.kept _ (inLim_ent hpre hS32 hreg (L := [(0, 0, 32)]) rfl h).1
+      have he := inLim_ent hpre hS32 hreg (L := [(0, 0, 32)]) rfl h
+      hA.kept.getRt (fun h => he.2 (.inl h)) he.1
     have hrdi : reg st1.data .rdi = g 22 := hm.regs .rdi (.var 22) rfl
     have hrsi : reg st1.data .rsi = 0 := hm.regs .rsi (.lit 0) rfl
     have hrdx : reg st1.data .rdx = reg m0 .rdi :=
       (hm.regs .rdx (.var 5) rfl).trans (hA.fixed.regs .rdi)
-    have hkm : Kept m0.dmem st1.data.dmem := fun a ha => hk1 _ (hA.kept a ha)
+    have hkm : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hst : ∀ a : BitVec 64, (rspOf m0).toNat - S ≤ a.toNat → a.toNat < (rspOf m0).toNat + 8 → (st1.data.dmem.get? a).isSome :=
+      fun a h1 h2 => hkm.getRt (stack_ok hpre h1 h2).2 (stack_ok hpre h1 h2).1
     -- the block is apart from the stack
     have hbs : ∀ i < (reg m0 .rdi).toNat, ¬((rspOf m0).toNat - S ≤ (g 22 + BitVec.ofNat 64 i).toNat ∧
         (g 22 + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat + 8) :=
       fun i hi h => handed_not_stack hpre hH hi h.1 h.2
     have hnw : NoWrap (g 22) (reg m0 .rdi).toNat := hH.2.1
     have hPc : (fun m ↦ MemsetPre m ∧ StackOk m Sp ∧ m.df = false) st1.data := by
-      refine ⟨⟨stackOk_callee hpre (n := 0) (by omega) hrsp hkm, ?_, ?_, ?_⟩,
-        stackOk_callee hpre (by omega) hrsp hkm, hm.df.trans hdf⟩
+      refine ⟨⟨stackOk_callee hpre (n := 0) (by omega) hrsp hst, ?_, ?_, ?_⟩,
+        stackOk_callee hpre (by omega) hrsp hst, hm.df.trans hdf⟩
       · rw [hrdi, hrdx]; exact fun i hi => hk1 _ (hH.1 i hi)
       · rw [hrdi, hrdx]; exact hnw
       · rw [hrdi, hrdx]
@@ -659,9 +664,9 @@ theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S
       · obtain ⟨i, hi, rfl⟩ := byte_of_inRange hnw ha
         exact hk1 _ (hH.1 i hi)
       · have := scratch_low hpre hS hrsp ha
-        exact hkm _ (stack_ok hpre (by omega) (by omega)).1
+        exact hst _ (by omega) (by omega)
     rw [hrdi, hrdx, hrsi] at hbytes
-    refine ⟨⟨hso.mono fun a ha => .inr (.inl ha), hRc, fun r b n' hr i hi ha => ?_, hk2, hsv.1⟩,
+    refine ⟨⟨hso.mono fun a ha => .inr (.inl ha), hRc, fun r b n' hr i hi ha => ?_, Kept.toRel hk2, hsv.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide : post2.rs.length ≤ 4),
       (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a hh => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
@@ -691,7 +696,7 @@ theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S
           · exact ho0 h
           · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm0; cases hm0
       · rintro l hl i hi (ha | ha)
-        · exact hgs1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ha
+        · exact hgs1.1.2.1 _ (by rw [hlv]; exact List.mem_cons_self ..) l hl i hi ha
         · obtain ⟨hlo1, hlo2⟩ := scratch_low hpre hS hrsp ha
           refine hpre.2.2.2.2.2 l hl i hi ?_
           have hS1 := hpre.1.2.1
@@ -718,7 +723,7 @@ theorem post_step (hp : Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S
         rw [decide_eq_false hne, decide_eq_true h0] at hcz
         exact absurd hcz (by decide)
       · exact hl
-    refine .done _ ⟨h1, h2, ⟨σ1, ⟨⟨h3, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
+    refine .done _ ⟨h1, h2, ⟨σ1, ⟨⟨rtPost_saved h3 fun _ h => h, by rw [hd]; exact hinv1, by rw [hd]; exact hla1,
       h4.mono fun a h => ?_, fun a ha => ?_, by rw [hd]; exact hgs1⟩, .inl ⟨hrax, hl⟩, hhk'⟩,
       fun h => absurd hrax h⟩, hm.df.trans hdf⟩
     · rcases h with h | h | h | h
@@ -746,7 +751,7 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 
 /-- **The entry's walk**: the tail call of `calloc`, or the call of `posix_memalign` and what
 follows it. -/
-theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
     (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hn : 0 < (reg m0 .rdi).toNat) (hdf : m0.df = false) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
     (h16 : (reg m0 .rsi).toNat ≤ (reg m0 .rdi).toNat → (reg m0 .rsi).toNat ≤ 16) :
@@ -848,12 +853,9 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
         (reg st1.data .rdi + BitVec.ofNat 64 i).toNat < (rspOf m0).toNat - 16 := fun i hi => by
       rw [toNat_add_ofNat _ _ (by omega), hout']
       omega
-    have hPre : (fun m ↦ let out := reg m .rdi; let a := (reg m .rsi).toNat
-        RtPre rt Sp σ0 m ∧ (∃ k, 3 ≤ k ∧ a = 2 ^ k) ∧ Mapped m.dmem out 8 ∧ NoWrap out 8 ∧
-          (∀ i < 8, ¬ σ0.own (out + BitVec.ofNat 64 i) ∧ ¬ scratchRet m Sp (out + BitVec.ofNat 64 i)) ∧
-          GotApart out 8 ∧ 0 < (reg m .rdx).toNat ∧ m.df = false) st1.data := by
-      refine ⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
-        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn, hm.df.trans hdf⟩
+    have hPre : PosixMemalignPre rt Sp σ0 st1.data ∧ st1.data.df = false := by
+      refine ⟨⟨hPc, by rw [hrsi]; exact palign.1, fun i hi => ?_, by unfold NoWrap; omega,
+        fun i hi => ⟨?_, ?_⟩, fun l hl i hi hin => ?_, by rw [hrdx]; exact hn⟩, hm.df.trans hdf⟩
       · exact hk1 _ (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i)
           (by have := hob i hi; omega) (by have := hob i hi; omega)).1
       · exact (stack_ok hpre (a := reg st1.data .rdi + BitVec.ofNat 64 i) (by have := hob i hi; omega)
@@ -873,7 +875,7 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
     have hb0' : (entry.envAt k (g0 m0) m0).regions[0]? =
         some (rspOf m0 - BitVec.ofNat 64 32, 40) := by rw [hreg]; rfl
     have hnwo : NoWrap (reg st1.data .rdi) 8 := by unfold NoWrap; omega
-    refine Eventually.bind (At2.call hA hm hpc (hpm σ0) hPre rfl (B := post) (H' := NoH)
+    refine Eventually.bind (At2.call hA.toRel hm hpc (hpm σ0) hPre rfl (B := post) (H' := NoH)
       (P' := PostP rt σ0 S m0) (σ := []) (res := [(.rax, 21)]) (resM := [(0, 8, 22)]) (p := 4)
       (lim := [(0, 0, 32)]) (clim := [(0, 8, 16)]) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone)
@@ -900,7 +902,8 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
     have hg21 : gC [] [(.rax, 21)] [(0, 8, 22)] (entry.envAt k (g0 m0) m0) st2.data 21 =
         reg st2.data .rax := rfl
     refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hr i hi ha => ?_,
-        hpost.1.2, hpost.1.1⟩,
+        hpost.keep.map_rt (f := fun R a => (σ0.own a ∨ scratch st1.data Sp a ∨ (st1.data.dmem.get? a).isNone) ∧
+          (R a ∨ Unm m0 a)) fun a h => ⟨.inl h, .inl h⟩, hpost.regs⟩,
       (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 4),
       (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a hh => .inl (covered_all (ex := exOf [(.rax, 21)] [(0, 8, 22)]) (gC_gok _ _ _ _ _)
@@ -927,7 +930,7 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
         rw [Option.isNone_iff_eq_none.mp ha] at this
         cases this
     · -- `PostP`
-      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, hown2⟩, ?_⟩
+      refine ⟨hdf2, hhk1.trans hhk2, σ', ⟨hpost.2.1, hpost.2.2.1, hpost.tail, hown2⟩, ?_⟩
       rw [hg21, hg22]
       rcases hres with ⟨h0, q, -, -, hw, hH, hal, hlv⟩ | ⟨h0, -, hlv⟩
       · have hq : word st2.data.dmem (reg st1.data .rdi) = q := by
@@ -952,8 +955,18 @@ theorem entry_step (hp : Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMem
 
 end
 
+/-- **`__rust_alloc_zeroed` meets `RustAllocZeroedSpec`**, from `calloc`'s contract with the same
+stack, and `posix_memalign`'s and `memset`'s with 32 bytes less. -/
+theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
+    (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec Sp)
+    (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
+  rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩
+  rw [show Kraken.label! rustAllocZeroedLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  exact Eventually.mono (entry_step hp hcal hpm hms hS hpre hn hdf hj h16) fun _ h => h
+
 end
 
 #guard_axioms entry_step
+#guard_axioms rust_alloc_zeroed_spec
 
 end ProverAsm.Runtime.X64.RustAllocZeroed

@@ -152,7 +152,7 @@ theorem not_in_rest {y : BitVec 64 × Nat} {L : List (BitVec 64 × Nat)}
 def Safe (σ : RtState) (a : BitVec 64) : Prop :=
   ¬σ.own a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t
 
-/-- **The runtime across writes to safe bytes.** -/
+/-- **The runtime across writes to safe bytes**, which leave the hole alone. -/
 theorem RtOk.write {d' : MachineData} (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ a) :
     RtOk rt σ0 m0 σ d' :=
@@ -307,7 +307,8 @@ theorem frame_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c 
 /-- **What a runtime call may write** (its own memory, its scratch stack, what was not data memory), the call
 entered at the frame's base: no byte of the caller's and none of a live block `L` handed out during the call. -/
 theorem rc_apart (hpre : TablesPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
-    (hd1 : rspOf d1 = rspOf m0 - BitVec.ofNat 64 2064) (hk0 : Kept m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1)
+    (hd1 : rspOf d1 = rspOf m0 - BitVec.ofNat 64 2064) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+    (hrt : RtOk rt σ0 m0 σ d1)
     {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) (hL : ∀ x ∈ L, x ∈ σ.live)
     {a : BitVec 64} (h : σ.own a ∨ scratch d1 Sr a ∨ False ∨ (d1.dmem.get? a).isNone) :
     ¬Mine σ0 S m0 a ∧ ¬InRegions L a := by
@@ -316,7 +317,7 @@ theorem rc_apart (hpre : TablesPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ 
     · exact hm.not_own hrt h
     · exact (callee_out hpre hSr hd1 h).2 hm rfl
     · exact h
-    · have := hk0 a hm.1
+    · have := hk0.getRt hm.not_own0 hm.1
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
   · have hb := hnb x hx

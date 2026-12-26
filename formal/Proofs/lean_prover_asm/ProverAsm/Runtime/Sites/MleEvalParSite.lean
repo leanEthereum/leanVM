@@ -33,11 +33,10 @@ slots not wrapping around and apart from the tables, and the trampoline's 16-byt
 `.LCPI756_0` in place; the job's bytes (`MleJ`) are those. The invariant reads no byte that a
 claim writes (`mle_invFrame`).
 
-`mle_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, the one hypothesis
-left: the machine proof of the trampoline), `drain` changes no byte outside the slots, the scratch
-stack and the counter, and the slots' values (`slotVals`: a slot with its tag clear is `0`) combine
-by XOR, in worker order as the dispatcher combines them, to their combine before `drain` XOR the
-values of every row (`MlePost`); from empty slots, to the values of every row (`mle_site_empty`).
+`mlePost_of_drain`: `drain`'s result on the job (`DrainPost`) changes no byte outside the slots, the
+scratch stack, the counter and the runtime's memory, and the slots' values (`slotVals`: a slot with its
+tag clear is `0`) combine by XOR, in worker order as the dispatcher combines them, to their combine
+before `drain` XOR the values of every row (`MlePost`); from empty slots, to the values of every row (`mle_site_empty`).
 -/
 
 namespace ProverAsm.Runtime
@@ -456,7 +455,7 @@ theorem slotVals_runClaims (ev : DataMem → Nat → BitVec 192) {y : MleLayout}
 bytes (`DrainFrame`), and, when the slots are outside those, their values combine (XOR in worker
 order) to
 their combine before `drain` XOR the values of the rows `0` to `rows`, read from `m`'s tables; the
-callee-saved registers are kept. -/
+callee-saved registers are kept, and mapped memory but the runtime's (`SavedOff`). -/
 def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (σ : RtState)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ y.T lines m p → ¬ y.Slots p → m'.dmem.get? p = m.dmem.get? p) ∧
@@ -464,39 +463,20 @@ def MlePost (ev : DataMem → Nat → BitVec 192) (y : MleLayout) (S : Nat) (σ 
       combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m'.dmem) =
         combine (fun a b ↦ a ^^^ b) 0 y.T (slotVals y m.dmem) ^^^
           fold (fun a b ↦ a ^^^ b) 0 ((List.range y.rows).map (ev m.dmem))) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ y.T lines m.dmem) m m' ∧ m'.df = false
 
-/-- **`mle_eval_par`'s dispatch**: under the pool's contract for race-free jobs and the
-trampoline's contract, `drain`, entered with the job published, the counter at `0`, the job's
-invariant (`MleInv`), the runtime's state and the workers' scratches in place, the job's bytes and
-its stack off them (`OffRt`), and its stack apart from the job's bytes, folds every row's value into
-the slots (`MlePost`). -/
-theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
-    {lines : Nat → BitVec 64 × Nat}
-    {w0 : Nat} {vt : BitVec 64} (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y)
-    (hev : EvLocal y ev)
+/-- **`mle_eval_par`'s dispatch, after `drain`**: what `drain` leaves of the job (`DrainPost`, from the
+counter at `0`, no byte left unstated but `DrainFrame`'s) folds every row's value into the slots
+(`MlePost`). -/
+theorem mlePost_of_drain [Kraken.Labels] {rt : Runtime} {S off : Nat} {cell : BitVec 64} {σ : RtState}
+    {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64}
+    (ev : DataMem → Nat → BitVec 192) {y : MleLayout} (hok : MleOk y) (hev : EvLocal y ev)
     (hcell : ∀ i < 8, ¬ y.Slots (cell + BitVec.ofNat 64 i) ∧ ¬ y.Reads (cell + BitVec.ofNat 64 i))
-    (hjob : JobSpec rt S y.T tbs off (mleJob y vt) cell (MleInv y) (MleJ y cell) (fun _ _ ↦ True)
-      (mleEff ev y) Eq (fun _ ↦ [])) :
-    SpecOrStop (Kraken.label! drainLabel)
-      (fun m ↦ DrainPre S y.T (mleJob y vt) cell 0 w0 m ∧ MleInv y m.dmem ∧
-        RtAt rt σ m.dmem ∧ TlsScratch σ y.T tbs off lines m.dmem ∧
-        (∀ p, MleJ y cell p ∨ scratchRet m (S + drainFrame) p → OffRt σ y.T tbs off lines p) ∧
-        ∀ p, scratchRet m (S + drainFrame) p → ¬ MleJ y cell p)
-      (MlePost ev y S σ lines) := by
-  have he := mle_commute ev hev hcell hok
-  intro m hP
-  refine (hd y.T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
-    (fun _ _ _ ↦ rfl) (mle_confined ev hev hcell hok)
-    (mle_invFrame y) (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (mle_raceFree hok) (fun _ h ↦ h.elim) he.upTo m
-    ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
-      fun _ _ ↦ trivial⟩).mono ?_
-  refine fun st hpo ↦ hpo.imp_left ?_
-  rintro ⟨hpc, hsp, hpost⟩
-  refine ⟨hpc, hsp, ?_⟩
-  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ := hpost.inOrder (upToBlocks_eq _) he.upTo
+    {Keep : Prop} {m m' : MachineData}
+    (hpost : DrainPost S y.T (mleJob y vt) 0 (mleEff ev y) Eq (fun _ ↦ False) rt σ tbs off lines (fun _ ↦ [])
+      Keep m m') : MlePost ev y S σ lines m m' := by
+  obtain ⟨⟨cs, d, ht, rfl, hso⟩, hsv⟩ :=
+    hpost.inOrder (upToBlocks_eq _) (mle_commute ev hev hcell hok).upTo
   have hcs : ∀ c ∈ cs, ClaimOf y.T y.rows c := ht.claimOf
   -- The tasks' writes are in the slots.
   have hframe : ∀ (cs' : List Claim) (d' : DataMem), (∀ c ∈ cs', ClaimOf y.T y.rows c) →
@@ -511,7 +491,7 @@ theorem mle_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
   refine ⟨fun p hp hs ↦ by
     rw [hso p fun h ↦ hp (show DrainFrame S σ y.T lines m p from
       h.imp_right (·.imp_right (·.resolve_left id))), hframe cs _ hcs p hs], fun hf ↦ ?_, hsv⟩
-  have hvals : slotVals y st.data.dmem = slotVals y (runClaims (mleEff ev y) cs m.dmem) := by
+  have hvals : slotVals y m'.dmem = slotVals y (runClaims (mleEff ev y) cs m.dmem) := by
     funext w
     simp only [slotVals]
     split

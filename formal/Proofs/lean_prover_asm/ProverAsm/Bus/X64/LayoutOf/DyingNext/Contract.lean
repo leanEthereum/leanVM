@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 public import ProverAsm.Bus.X64.LayoutOf.StableSort
 
@@ -222,15 +223,18 @@ def DyingNextPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : F
 /-- `dying_next`'s return, after `fr.step`: memory changes only in the front handle, the length,
 the result and the blocks deallocated, which are no longer live (in order, as `free` takes them);
 the runtime takes none of the iterator or the result; the iterator in the next state, the result
-the step's handle; the direction flag clear. -/
+the step's handle; the direction flag clear; the hole left alone (`HoleKept`: `free` maps no byte of the hole).
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def DyingNextPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (fr : Front)
     (m m' : MachineData) : Prop :=
   let out := reg m .rdi; let it := reg m .rsi; let s := fr.step
-  ∃ σ' : RtState, RtPost rt S σ σ' (fun p ↦ InRange it 32 p ∨ InRange (off it 64) 8 p ∨
-      InRange out 24 p ∨ ∃ b ∈ s.2.2, InRange b.1 b.2 p) m m' ∧
+  ∃ σ' : RtState,
+    NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange it 32 p ∨ InRange (off it 64) 8 p ∨
+      InRange out 24 p ∨ ∃ b ∈ s.2.2, InRange b.1 b.2 p)
+      (fun p ↦ ∃ b ∈ s.2.2, InRange b.1 b.2 p) m m' ∧
     (∀ p, InRange it 72 p ∨ InRange out 24 p → ¬ σ'.own p) ∧
     σ'.live = s.2.2.foldl List.erase σ.live ∧ IterAt m'.dmem it s.1 ∧ HandleAt m'.dmem out s.2.1 ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 /-- **`dying_next`'s contract**: it always returns (it calls no stop entry). -/
 def DyingNextSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

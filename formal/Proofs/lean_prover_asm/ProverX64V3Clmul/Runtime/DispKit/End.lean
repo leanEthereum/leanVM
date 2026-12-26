@@ -11,7 +11,8 @@ by the frame word at `DispSite.itO` where it holds the address (`itOk`, `itH`) a
 that hold it (`DispSite.itRegs` when no frame word does). A leaf passes `endOk` when it is at
 `done`, `IN_TASK` cleared, writes only in its regions `wr` (region `0` not among them), and each of
 `outRegs` names its value (`denotes`): a register the walk's start knows (`kn`), a frame slot of
-`sl`, a frame word off the slots (the head's), an address in the frame.
+`sl`, a frame word off the slots (the head's), an address in the frame, a value the walk computes
+from such frame words (`DVal.sym`, `frameSym`).
 
 - `denotes_eval`: a value `denotes` names has the `DVal`'s value;
 - `end_leaf`: a leaf that passes `endOk` gives the end's registers and memory.
@@ -32,10 +33,10 @@ word off the slots. -/
 def wordOk (K : DispSite) (sl : List (Nat × Nat × DVal)) (o : Nat) : Bool :=
   decide ((o, 8, DVal.word o) ∈ sl) || frameFree K o 8
 
-/-- **A value names a `DVal`**, at a walk's start: a register the start knows to hold it (`kn`), a
-frame slot of `sl`, a frame word off the slots (`.word`), an address in the frame (`.lea`), a
-register kept from the head plus the head's frame word (`.addW`, either order). -/
-def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat × DVal)) :
+/-- **A value names a `DVal`** but `.sym`, at a walk's start: a register the start knows to hold it
+(`kn`), a frame slot of `sl`, a frame word off the slots (`.word`), an address in the frame
+(`.lea`), a register kept from the head plus the head's frame word (`.addW`, either order). -/
+def denotes0 (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat × DVal)) :
     Sym → DVal → Bool
   | .reg x, v => kn x v
   | .load 0 o 8, v => decide ((o, 8, v) ∈ sl) || (decide (v = .word o) && frameFree K o 8)
@@ -45,6 +46,17 @@ def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat
   | .bin .add .W64 (.reg x) (.load 0 o 8), .addW r o' =>
     decide (o = o') && kn x (.kept r) && wordOk K sl o
   | _, _ => false
+
+/-- **A value names a `DVal.sym t`**: the value is `t` itself, over the head's frame words that
+hold at the walk's start (`frameSym` with `wordOk`). -/
+def denSym (K : DispSite) (sl : List (Nat × Nat × DVal)) : Sym → DVal → Bool
+  | s, .sym t => decide (s = t) && frameSym (wordOk K sl) t
+  | _, _ => false
+
+/-- **A value names a `DVal`**, at a walk's start: `denotes0` or `denSym`. -/
+def denotes (K : DispSite) (kn : Reg64 → DVal → Bool) (sl : List (Nat × Nat × DVal)) (s : Sym)
+    (v : DVal) : Bool :=
+  denotes0 K kn sl s v || denSym K sl s v
 
 /-- `IN_TASK`'s frame word holds its address from the head on: with no `itRegs`, one of the head's
 slots, or a frame word off the slots that is no head's slot (the head's cut holds it,
@@ -106,20 +118,20 @@ theorem wordOk_eval {env : Env} (hb0 : env.base 0 = c.base) {sl : List (Nat × N
     congr 1
     exact wordOf_congr fun i hi ↦ by rw [add_add_ofNat]; exact hfr o hf i hi
 
-/-- **What `denotes` names**: in an environment whose region `0` is the frame, whose known
+/-- **What `denotes0` names**: in an environment whose region `0` is the frame, whose known
 registers hold their values, whose slots of `sl` hold theirs and whose frame words off the slots
 are the head's. -/
-theorem denotes_eval {env : Env}
+theorem denotes0_eval {env : Env}
     (hb0 : env.base 0 = c.base) {kn : Reg64 → DVal → Bool}
     (hkn : ∀ x v, kn x v = true → env.regs x = v.eval c d0) {sl : List (Nat × Nat × DVal)}
     (hsl' : ∀ s ∈ sl, s.2.1 = 8 → WordAt env.mem0 (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
       env.mem0.get? (c.base + BitVec.ofNat 64 (o + i)) = d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i)))
-    {s : Sym} {v : DVal} (h : denotes K kn sl s v = true) : s.eval env = v.eval c d0 := by
+    {s : Sym} {v : DVal} (h : denotes0 K kn sl s v = true) : s.eval env = v.eval c d0 := by
   match s, h with
   | .reg x, h => exact hkn x v h
   | .load 0 o 8, h =>
-    simp only [denotes, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [denotes0, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
     show env.load 0 o 8 = _
     rcases h with h | ⟨rfl, hf⟩
     · have hw := hsl' _ h rfl
@@ -130,29 +142,49 @@ theorem denotes_eval {env : Env}
       congr 1
       exact wordOf_congr fun i hi ↦ by rw [add_add_ofNat]; exact hfr o hf i hi
   | .ptr 0 o, h =>
-    simp only [denotes, decide_eq_true_eq] at h
+    simp only [denotes0, decide_eq_true_eq] at h
     obtain ⟨h0, rfl⟩ := h
     show env.base 0 + BitVec.ofInt 64 o = c.base + BitVec.ofNat 64 o.toNat
     rw [hb0, ← BitVec.ofInt_natCast, Int.toNat_of_nonneg h0]
   | .bin .add .W64 (.load 0 o 8) (.reg x), h =>
     cases v with
     | addW r o' =>
-      simp only [denotes, Bool.and_eq_true, decide_eq_true_eq] at h
+      simp only [denotes0, Bool.and_eq_true, decide_eq_true_eq] at h
       obtain ⟨⟨rfl, hx⟩, hw⟩ := h
       show BinOp.apply .add .W64 (env.load 0 o 8) (env.regs x) = _
       rw [ProverX64V3Clmul.Trace.add_apply, wordOk_eval hb0 hsl' hfr hw, hkn x _ hx,
         BitVec.add_comm]
       rfl
-    | _ => simp only [denotes, Bool.false_eq_true] at h
+    | _ => simp only [denotes0, Bool.false_eq_true] at h
   | .bin .add .W64 (.reg x) (.load 0 o 8), h =>
     cases v with
     | addW r o' =>
-      simp only [denotes, Bool.and_eq_true, decide_eq_true_eq] at h
+      simp only [denotes0, Bool.and_eq_true, decide_eq_true_eq] at h
       obtain ⟨⟨rfl, hx⟩, hw⟩ := h
       show BinOp.apply .add .W64 (env.regs x) (env.load 0 o 8) = _
       rw [ProverX64V3Clmul.Trace.add_apply, wordOk_eval hb0 hsl' hfr hw, hkn x _ hx]
       rfl
-    | _ => simp only [denotes, Bool.false_eq_true] at h
+    | _ => simp only [denotes0, Bool.false_eq_true] at h
+
+/-- **What `denotes` names**, in an environment as `denotes0_eval`'s. -/
+theorem denotes_eval {env : Env}
+    (hb0 : env.base 0 = c.base) {kn : Reg64 → DVal → Bool}
+    (hkn : ∀ x v, kn x v = true → env.regs x = v.eval c d0) {sl : List (Nat × Nat × DVal)}
+    (hsl' : ∀ s ∈ sl, s.2.1 = 8 → WordAt env.mem0 (c.base + BitVec.ofNat 64 s.1) 8 (s.2.2.eval c d0).toNat)
+    (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
+      env.mem0.get? (c.base + BitVec.ofNat 64 (o + i)) = d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i)))
+    {s : Sym} {v : DVal} (h : denotes K kn sl s v = true) : s.eval env = v.eval c d0 := by
+  unfold denotes at h
+  rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · exact denotes0_eval hb0 hkn hsl' hfr h
+  cases v with
+  | sym t =>
+    simp only [denSym, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨hst, ht⟩ := h
+    subst hst
+    exact frameSym_eval (fun o ho ↦ (wordOk_eval hb0 hsl' hfr ho).trans (DVal.env_load o).symm) _ ht
+  | _ => simp only [denSym, Bool.false_eq_true] at h
 
 end
 

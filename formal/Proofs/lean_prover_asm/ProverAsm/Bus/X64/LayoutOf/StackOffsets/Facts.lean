@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Cuts
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Order
 public import ProverAsm.Bus.X64.Coarsen.Push
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `stack_offsets`: the memory its cuts share
@@ -216,13 +217,14 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 80 := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- **A dirty byte** is on the stack, the runtime's at the entry, or was not data memory then. -/
 theorem dirty_cases (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) c.dirty a) : scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   simp only [DirtyOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true,
@@ -247,7 +249,7 @@ theorem dirty_cases (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-- **A byte the function only reads is as at the entry.** -/
 theorem mine_kept (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {a : BitVec 64}
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {a : BitVec 64}
     (ha : Mine σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
   rcases h with h | h | h | h
@@ -280,8 +282,9 @@ theorem frame_not_own (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 def FrOnly (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 88)
 
 /-- **A byte of a frame range.** -/
-theorem inLim_frame (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+theorem inLim_frame {rel : Option (BitVec 64 → Prop)}
+    (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st rel) (hrs0 : c.rs[0]? = some (17, 88))
     {lim : List (Nat × Nat × Nat)} (hl : FrOnly lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     (rspOf m0).toNat - 80 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
@@ -299,7 +302,7 @@ theorem inLim_frame (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 
 /-- **The runtime across a leaf** that writes the frame only. -/
 theorem rtAt_leaf (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs0 : c.rs[0]? = some (17, 88))
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs0 : c.rs[0]? = some (17, 88))
     {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {σ : RtState} (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ st.data) : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ st'.data :=
@@ -347,14 +350,21 @@ theorem callee_scratch (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80
 
 /-- **A callee's runtime precondition**, entered 80 bytes below the entry's RSP. -/
 theorem callee_rtPre (hpre : StackOffsetsPre rt S σ0 sizes m0) (hSr : Sr + 80 ≤ S) {σ : RtState}
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 80)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
     (hrt : ProverAsm.Bus.X64.RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h80 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 80) (by omega)
   refine ⟨⟨by rw [hd, h80]; omega, by rw [hd, h80]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
+    fun a ha ho => ?_, hrt.got,
     fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
-  · have := hk _ ((pre_rt hpre).1.2.2 (S - 80 - Sr + i) (by omega))
+  · have hmap := (pre_rt hpre).1.2.2 (S - 80 - Sr + i) (by omega)
+    have hsc : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i)) := by
+      unfold scratchRet InRange
+      have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+      rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show S - 80 - Sr + i < 2 ^ 64 by omega)]
+      omega
+    have := hk.getRt (stack_ok hpre hsc).2 hmap
     have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 80 - Sr + i) =
         rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq

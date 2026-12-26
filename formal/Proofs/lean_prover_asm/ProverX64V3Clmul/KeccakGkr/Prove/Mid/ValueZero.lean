@@ -221,7 +221,7 @@ theorem PBuf.keepBuf (he : Entry c) (h : PBuf c g d) (hk : Kept d.dmem d'.dmem)
     (hW : ∀ p, W p → InRange (g 131) (128 * c.X.T) p) (hdf : d'.df = false) : PBuf c g d' := by
   obtain ⟨⟨lines, σc, hr⟩, hpos, hdj⟩ := h.run
   have hb0 : (g 131, 128 * c.X.T) ∈ (g 131, 128 * c.X.T) :: blk1239 c g := List.mem_cons_self
-  have hrt : RtAt c.rt σc d.dmem := ⟨hr.frame.2.1, hr.frame.2.2.1, hr.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := hr.frame.rtAt
   have hf : Frame c.rt σc σc W (fun _ ↦ False) d d' := by
     refine Frame.of_same hrt hk hs (fun p hp ↦ (hr.block_off hb0 (hW p hp)).1) fun l hl i hi hp ↦ ?_
     exact (Frame.live_off hr.frame (hr.blocks _ hb0).1 (hW _ hp)).2 l hl i hi rfl
@@ -332,7 +332,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- The first ten regions of a loop's cut at `g'`, its slots `(s, n)`: from `A`'s at `g`. -/
 theorem zero_regions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex : List (Nat × Nat)}
     (hrs : A.rs = rs0 ++ topoRs ++ ex) (hlab : A.labels = entryC.labels ++ topoLabs)
     {B : Cut2} {gb n : Nat} (hBrs : B.rs = rs0 ++ topoRs ++ [(gb, n)]) {g' : Nat → BitVec 64}
     (e : ∀ i < 127, g' i = g i) :
@@ -345,7 +345,7 @@ theorem zero_regions {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 /-- The alignment bound of a cut over the frame, at ghosts that keep `17`. -/
 theorem bound_frame (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g g' : Nat → BitVec 64} {st : MachineState} {d : MachineData}
-    (hA : At2 k c.m0 2008 (Out c) NoH A P g st) (hB0 : B.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c))) (hB0 : B.rs[0]? = some (17, 2016))
     (hBbd : B.bounds = [alignFact 0 16]) (h17 : g' 17 = g 17) :
     ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 := fun q hq ↦ by
   rw [hBbd, List.mem_singleton] at hq
@@ -359,10 +359,10 @@ theorem bound_frame (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → Mac
 /-- **From `posix_memalign`'s return** (`c1309`): its failure or a null buffer stops; with `T ≥ 4`
 at the turns of four (`c1372`, `j = 0`), else at the turns of one (`c1389`, `i = 0`). -/
 theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r0, r1, mu3, mu4, w3, w4⟩ := w1309_ok
   obtain ⟨x3, c3, d3, m3, x4, c4, d4⟩ := w1309_regs
   have hP := hA.p
@@ -531,7 +531,7 @@ theorem inLim_append {env : Env} {l l' : List (Nat × Nat × Nat)} {a : BitVec 6
 /-- **A turn's leaf**: its writes in the turn's slots (region `10`, `o` bytes into the buffer) keep
 `PBuf` and the tags below them. -/
 theorem slots_keep (he : Entry c) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
     (hB : PBuf c g st.data) {o n : Nat}
     (hb10 : (A.envAt k g st.data).regions[10]? = some (g 131 + BitVec.ofNat 64 o, n))
     (hon : o + n ≤ 128 * c.X.T) (hn : 0 < n) {S : SState}
@@ -572,7 +572,7 @@ theorem slots_tag {A : Cut2} {g : Nat → BitVec 64} {st : MachineState} {d1 : M
 /-- **A loop's edge's frame**: `A`'s dirty ranges are `c1309`'s and its turn's slots (born), the
 leaf writes the slots only; `B` covers the rest. -/
 theorem cov_drop {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
+    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
     {n : Nat} (hAd : A.dirty = c1309.dirty ++ [(10, 0, n)]) (h10 : 10 ∈ A.born)
     (hsz : ∀ b sz, (A.regions g)[10]? = some (b, sz) → sz = n) {σ : List (Nat × Sym)}
     (hcv : (c1309.dirty ++ lim0).all (covered σ [] A B) = true) :
@@ -613,12 +613,12 @@ theorem cond_eqAdd {env : Env} {i j : Nat} {a b m : Nat} (ha : a < 2 ^ 64) (hb :
 /-- **A turn of four** (`c1372`): the next (`c1372`), the end with no rest (`c1394`), the rest
 (`c1389`). -/
 theorem c1372_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' (rtRel (RelC c)) ∧
         (g' 133).toNat = (g 133).toNat + 4) ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨z0, z1, z2, w0, w1, w2⟩ := w1372_ok
   obtain ⟨c0, d0, x2, c2, d2⟩ := w1372_regs
   obtain ⟨hB, j, hj, h132, h133, h135, h136, htags⟩ := hA.p
@@ -820,11 +820,11 @@ theorem c1372_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **A turn of one** (`c1389`): the next (`c1389`), or the end (`c1394`). -/
 theorem c1389_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c)) ∧
         (g' 139).toNat = (g 139).toNat + 128) ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨z0, w0⟩ := w1389_ok
   have d0 := w1389_regs
   obtain ⟨hB, i, hi, h137, h138, h139, h140, htags⟩ := hA.p
@@ -952,14 +952,14 @@ theorem c1389_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **The tags zeroed**: from `posix_memalign`'s return (`c1309`), a stop or `c1394`. -/
 theorem zero_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
   -- The turns of one: `512 - RDX` falls by `128` a turn.
   have rest : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
-      At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st → 512 - (g 139).toNat ≤ n →
+      At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st (rtRel (RelC c)) → 512 - (g 139).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st') st := by
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with
     | zero =>
@@ -976,9 +976,9 @@ theorem zero_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
       · exact .done _ h'
   -- The turns of four: `T - RCX` falls by `4` a turn.
   have four : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
-      At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st → c.X.T - (g 133).toNat ≤ n →
+      At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st (rtRel (RelC c)) → c.X.T - (g 133).toNat ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st') st := by
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with
     | zero =>

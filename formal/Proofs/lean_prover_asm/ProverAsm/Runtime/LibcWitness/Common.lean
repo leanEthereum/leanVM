@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Code
+public import Elf.X64.Sym.Cfg.RtKeep
 public import NativeRustcX64.Mem.Common
 public import ProverAsm.Runtime.Bytes
 public import Bridge.Elf.Infix
@@ -62,13 +63,17 @@ theorem scratch_scratchRet {m : MachineData} {S : Nat} {p : BitVec 64} (h : scra
   unfold scratch scratchRet InRange at *
   omega
 
+/-- A run that keeps every mapped byte mapped keeps those outside `R`. -/
+theorem savedOff_of_saved {R : BitVec 64 → Prop} {m m' : MachineData} (h : Saved m m') : SavedOff R m m' :=
+  ⟨h.1, fun p _ hp => h.2 p hp⟩
+
 /-- A runtime that took the state `σ` to `σ` without writing. -/
 theorem rtPost_same [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
     (hpre : RtPre rt S σ m) (hs : Saved m m') (hd : m'.dmem = m.dmem) (G : BitVec 64 → Prop) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre
-  refine ⟨hs, by rw [hd]; exact hinv, by rw [hd]; exact hla, fun _ _ => by rw [hd],
-    fun _ h => .inl h, by rw [hd]; exact hg⟩
+  refine ⟨savedOff_of_saved hs, by rw [hd]; exact hinv, by rw [hd]; exact hla, fun _ _ => by rw [hd],
+    fun _ h => .inl h, by rw [hd]; exact hg, rfl, rfl⟩
 
 /-- The live blocks stay mapped in memory that keeps the mapped bytes mapped. -/
 theorem LiveApart.kept {σ : RtState} {d d' : DataMem} (h : LiveApart σ d) (hk : Kept d d') :
@@ -105,7 +110,27 @@ theorem rtPost_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m 
     (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
     RtPost rt S σ σ G m m' := by
   obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
-  refine ⟨hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h, GotSlots.frame hg fun l hl i hi => hso _ ?_⟩
+  refine ⟨savedOff_of_saved hs, hinv, LiveApart.kept hla hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
+  rintro (h | h | h | h)
+  · exact (hg.1 l hl).2.2 i hi h
+  · exact hgo l hl i hi (scratch_scratchRet h)
+  · exact hG l hl i hi h
+  · have hm := (hg.1 l hl).1.1 i hi
+    rw [Option.isNone_iff_eq_none.mp h] at hm
+    cases hm
+
+/-- `rtPost_frame` of a run that may have released the runtime's own memory. -/
+theorem rtPost_frame_rt [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData}
+    {G : BitVec 64 → Prop} (hpre : RtPre rt S σ m) (hs : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
+    (hk : KeptRel (NativeRustcX64.Sym.Cfg.rtRel σ.own) m.dmem m'.dmem) (hinv : rt.Inv σ m'.dmem)
+    (hso : SameOutside m.dmem m'.dmem
+      (fun p ↦ σ.own p ∨ scratch m S p ∨ G p ∨ (m.dmem.get? p).isNone))
+    (hG : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ G (gotAddr l + BitVec.ofNat 64 i)) :
+    RtPost rt S σ σ G m m' := by
+  obtain ⟨-, -, hla, -, hg, hgo⟩ := hpre
+  refine ⟨⟨hs, fun p hp => hk.getRt fun h => hp (.inl h)⟩, hinv, hla.kept_rt hk, hso, fun _ h => .inl h,
+    GotSlots.frame hg fun l hl i hi => hso _ ?_, rfl, rfl⟩
   rintro (h | h | h | h)
   · exact (hg.1 l hl).2.2 i hi h
   · exact hgo l hl i hi (scratch_scratchRet h)

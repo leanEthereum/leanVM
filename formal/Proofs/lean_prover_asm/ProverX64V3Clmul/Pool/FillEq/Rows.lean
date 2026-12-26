@@ -20,7 +20,7 @@ row's registers (`RowRegs`), the blocks `q` to `L / 4` write the row's entries `
 
 namespace ProverX64V3Clmul.Pool.FillEq
 
-open NativeRustcX64 ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
 open ProverAsm.Runtime (WordAt FillLayout FillOk fillByte fillEntry word192 byte192 fieldMul
   writeBytes get?_writeBytes wordOf wordOf_congr)
 
@@ -136,22 +136,24 @@ theorem ofNat_eq_zero {r : Nat} (h64 : r < 2 ^ 64) : BitVec.ofNat 64 r = 0#64 �
   · rintro rfl
     rfl
 
-variable [h : Host] {k : Nat}
+variable [h : Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The blocks of a row**, from block `q`. -/
-theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillLayout}
+theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k Rd Wr) {y : FillLayout}
     (hok : FillOk y) {d0 : DataMem} (hlowm : Mapped d0 y.lp (24 * y.L))
     (houtm : Mapped d0 y.base (24 * y.n)) {E lo : Nat}
     {hrow : BitVec 192} (hlo : lo ≤ 24 * E) (hEL : E + y.L ≤ y.n)
     (hval : ∀ i < y.L, fillEntry fieldMul y d0 (E + i) =
-      fieldMul hrow (word192 d0 (y.lp + BitVec.ofNat 64 (24 * i)))) :
+      fieldMul hrow (word192 d0 (y.lp + BitVec.ofNat 64 (24 * i))))
+    (hRl : ∀ i < 24 * y.L, Rd (y.lp + BitVec.ofNat 64 i))
+    (hWo : ∀ i, 24 * E ≤ i → i < 24 * (E + y.L) → Rd (y.base + BitVec.ofNat 64 i) ∧ Wr (y.base + BitVec.ofNat 64 i)) :
     ∀ r q (st : MachineState), q + r = y.L / 4 → 0 < r →
       st.pc = Host.addrOf (k + b21Offset) → reg st.data .r14 = BitVec.ofNat 64 r →
       reg st.data .r15 = BitVec.ofNat 64 (96 * q) → reg st.data .r8 = y.lp + 64#64 →
       reg st.data .r10 = y.base + BitVec.ofNat 64 (24 * E) + 64#64 →
       st.data.zmms.get (.ymm .mm0) = gSpill → RowRegs hrow st.data.zmms →
       Written y d0 st.data.dmem lo (24 * E + 96 * q) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b22Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b22Offset) ∧
         (∀ r, r ≠ .r14 → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
         st'.data.zmms.get (.ymm .mm0) = gSpill ∧ RowRegs hrow st'.data.zmms ∧
         st'.data.df = st.data.df ∧ Written y d0 st'.data.dmem lo (24 * (E + y.L))) st
@@ -215,9 +217,11 @@ theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y :
       · simp only [InRange]
         rw [BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by rw [hpn]; omega)), hpn]
         omega
-    refine Eventually.bind (hv.group st hrow
+    refine Eventually.bindR (hv.group st hrow
       (fun i ↦ word192 d0 (y.lp + BitVec.ofNat 64 (24 * (4 * q + i)))) hpc hz0 hrr hlw hom
-      (by rw [hlaN]; omega) (by rw [hoaN]; omega) hap)
+      (by rw [hlaN]; omega) (by rw [hoaN]; omega) hap
+      (fun i hi ↦ by rw [hla0, addr_add]; exact hRl _ (by omega))
+      (fun i hi ↦ by rw [hoaddr, addr_add]; exact hWo _ (by omega) (by omega)))
       fun st1 ⟨hpc1, hregs1, hdf1, hz1, hrr1, hd1⟩ ↦ ?_
     have hw1 : Written y d0 st1.data.dmem lo (24 * E + 96 * q + 96) := by
       rw [hd1, hoaddr]
@@ -227,7 +231,7 @@ theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y :
       rw [show (24 * E + 96 * q) / 24 + i = E + (4 * q + i) by omega]
       exact hval _ (by omega)
     have hreg1 : ∀ r, reg st1.data r = reg st.data r := hregs1
-    refine Eventually.bind (Eventually.lift_stripZmmsDf (@groupEnd_spec (stripZmmsDfHost h) k hS st1
+    refine Eventually.bindR (Eventually.lift_stripZmmsDfAcc (@groupEnd_spec (stripZmmsDfHost h) k Rd Wr hS st1
       (by rw [hA]; exact hpc1))) fun st2 ⟨⟨hpc2, hr142, hr152, hk2, hd2⟩, hz2, hdf2⟩ ↦ ?_
     simp only [hA] at hpc2
     have hr64 : r + 1 < 2 ^ 64 := by omega
@@ -247,10 +251,10 @@ theorem group_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y :
       have hw2' : Written y d0 st2.data.dmem lo (24 * E + 96 * (q + 1)) := by
         rw [show 24 * E + 96 * (q + 1) = 24 * E + 96 * q + 96 by omega]
         exact hw2
-      refine (group_loop hp hv hok hlowm houtm hlo hEL hval r (q + 1) st2 (by omega) (by omega)
+      refine (group_loop hp hv hok hlowm houtm hlo hEL hval hRl hWo r (q + 1) st2 (by omega) (by omega)
         hpc2 hr142 ?_ ((hk .r8 (by decide) (by decide)).trans hr8)
         ((hk .r10 (by decide) (by decide)).trans hr10) (by rw [hz2]; exact hz1)
-        (by rw [hz2]; exact hrr1) hw2').mono
+        (by rw [hz2]; exact hrr1) hw2').monoR
         fun st' ⟨hpc', hk', hz', hrr', hdf', hw'⟩ ↦ ⟨hpc', fun r h1 h2 ↦ (hk' r h1 h2).trans
           (hk r h1 h2), hz', hrr', by rw [hdf', hdf2, hdf1], hw'⟩
       rw [hr152, show (96#64 : BitVec 64) = BitVec.ofNat 64 96 from rfl, ← BitVec.ofNat_add]
@@ -272,10 +276,13 @@ theorem fillEntry_row (y : FillLayout) (hL : 0 < y.L) (d0 : DataMem) (R i : Nat)
     Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
 
 /-- **The rows of a chunk**, from row `j`. -/
-theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : FillLayout}
+theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k Rd Wr) {y : FillLayout}
     (hok : FillOk y) {d0 : DataMem} (hlowm : Mapped d0 y.lp (24 * y.L))
     (houtm : Mapped d0 y.base (24 * y.n)) (hhighm : Mapped d0 y.hp (24 * y.H)) {R0 nr lo : Nat}
-    (hlo : lo ≤ 24 * (R0 * y.L)) (hRn : R0 + nr ≤ y.H) (hL4 : 4 ≤ y.L) :
+    (hlo : lo ≤ 24 * (R0 * y.L)) (hRn : R0 + nr ≤ y.H) (hL4 : 4 ≤ y.L)
+    (hRl : ∀ i < 24 * y.L, Rd (y.lp + BitVec.ofNat 64 i)) (hRh : ∀ i < 24 * y.H, Rd (y.hp + BitVec.ofNat 64 i))
+    (hWo : ∀ i, 24 * (R0 * y.L) ≤ i → i < 24 * (R0 * y.L + nr * y.L) →
+      Rd (y.base + BitVec.ofNat 64 i) ∧ Wr (y.base + BitVec.ofNat 64 i)) :
     ∀ rr j (st : MachineState), j + rr = nr → 0 < rr →
       st.pc = Host.addrOf (k + b20Offset) → reg st.data .rbx = BitVec.ofNat 64 j →
       reg st.data .rax = BitVec.ofNat 64 nr → reg st.data .rdx = BitVec.ofNat 64 (y.L / 4) →
@@ -285,7 +292,7 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
       reg st.data .rdi = y.hp + BitVec.ofNat 64 (24 * R0) →
       st.data.zmms.get (.ymm .mm0) = gSpill →
       Written y d0 st.data.dmem lo (24 * (R0 * y.L + j * y.L)) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
         (∀ r ∈ rowsKept, reg st'.data r = reg st.data r) ∧
         st'.data.zmms.get (.ymm .mm0) = gSpill ∧ st'.data.df = st.data.df ∧
         Written y d0 st'.data.dmem lo (24 * (R0 * y.L + nr * y.L))) st
@@ -300,7 +307,7 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
       rw [hn, ← Nat.add_mul, ← Nat.succ_mul]
       exact Nat.mul_le_mul_right _ (by omega)
     -- `3 j` to R14.
-    refine Eventually.bind (Eventually.lift_stripZmmsDf (@rowStart_spec (stripZmmsDfHost h) k hS st
+    refine Eventually.bindR (Eventually.lift_stripZmmsDfAcc (@rowStart_spec (stripZmmsDfHost h) k Rd Wr hS st
       (by rw [hA]; exact hpc))) fun st1 ⟨⟨hpc1, hr141, hk1, hd1⟩, hz1, hdf1⟩ ↦ ?_
     simp only [hA] at hpc1
     -- `high[R0 + j]` to the row's registers.
@@ -327,10 +334,11 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
       rw [haddr, BitVec.toNat_add, BitVec.toNat_ofNat]
       have := hok.hp_lt
       omega
-    refine Eventually.bind (hv.row st1 _ hpc1 hhw hnwr)
+    refine Eventually.bindR (hv.row st1 _ hpc1 hhw hnwr
+      fun i hi ↦ by rw [haddr, addr_add]; exact hRh _ (by omega))
       fun st2 ⟨hpc2, hreg2, hd2, hdf2, hz2, hrr2⟩ ↦ ?_
     -- The block count and `0` to R14 and R15.
-    refine Eventually.bind (Eventually.lift_stripZmmsDf (@rowMid_spec (stripZmmsDfHost h) k hS st2
+    refine Eventually.bindR (Eventually.lift_stripZmmsDfAcc (@rowMid_spec (stripZmmsDfHost h) k Rd Wr hS st2
       (by rw [hA]; exact hpc2))) fun st3 ⟨⟨hpc3, hr143, hr153, hk3, hd3⟩, hz3, hdf3⟩ ↦ ?_
     simp only [hA] at hpc3
     have hk13 : ∀ r, r ≠ .r14 → r ≠ .r15 → reg st3.data r = reg st.data r := fun r h1 h2 ↦
@@ -344,9 +352,12 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
     have hw3 : Written y d0 st3.data.dmem lo (24 * (R0 * y.L + j * y.L) + 96 * 0) := by
       rw [hd3, hd2, hd1]
       exact hw
-    refine Eventually.bind (group_loop hp hv hok hlowm houtm (by
+    refine Eventually.bindR (group_loop hp hv hok hlowm houtm (by
         have := Nat.mul_le_mul_left 24 (Nat.le_add_right (R0 * y.L) (j * y.L)); omega)
-      (by omega) hval (y.L / 4) 0 st3 (by omega) (by omega) hpc3
+      (by omega) hval hRl (fun i h1 h2 ↦ hWo i (by omega) (by
+        have := Nat.mul_le_mul_right y.L (show j + 1 ≤ nr by omega)
+        rw [Nat.add_mul, Nat.one_mul] at this
+        omega)) (y.L / 4) 0 st3 (by omega) (by omega) hpc3
       (by rw [hr143, hreg2, hk1 .rdx (by decide), hrdx])
       (by rw [hr153]) ((hk13 .r8 (by decide) (by decide)).trans hr8)
       ((hk13 .r10 (by decide) (by decide)).trans hr10) (by rw [hz3, hz2, hz1]; exact hz0)
@@ -354,7 +365,7 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
     have hk14 : ∀ r, r ≠ .r14 → r ≠ .r15 → reg st4.data r = reg st.data r := fun r h1 h2 ↦
       (hk4 r h1 h2).trans (hk13 r h1 h2)
     -- The row's end.
-    refine Eventually.bind (Eventually.lift_stripZmmsDf (@rowEnd_spec (stripZmmsDfHost h) k hS st4
+    refine Eventually.bindR (Eventually.lift_stripZmmsDfAcc (@rowEnd_spec (stripZmmsDfHost h) k Rd Wr hS st4
       (by rw [hA]; exact hpc4))) fun st5 ⟨⟨hpc5, hrbx5, hr105, hk5, hd5⟩, hz5, hdf5⟩ ↦ ?_
     simp only [hA] at hpc5
     rw [hk14 .rbx (by decide) (by decide), hrbx, hk14 .rax (by decide) (by decide), hrax]
@@ -375,19 +386,19 @@ theorem row_loop (hp : Placed Closure0Closure02.code k) (hv : VecSpecs k) {y : F
     rw [hult] at hpc5
     by_cases hlast : j + 1 < nr
     · rw [ite_eq_left (decide_eq_true hlast)] at hpc5
-      refine (row_loop hp hv hok hlowm houtm hhighm hlo hRn hL4 rr (j + 1) st5 (by omega)
+      refine (row_loop hp hv hok hlowm houtm hhighm hlo hRn hL4 hRl hRh hWo rr (j + 1) st5 (by omega)
         (by omega) hpc5 (by rw [hrbx5]; exact (BitVec.ofNat_add ..).symm)
         ((hk15 .rax (by simp [rowsKept])).trans hrax) ((hk15 .rdx (by simp [rowsKept])).trans hrdx)
         ((hk15 .r8 (by simp [rowsKept])).trans hr8) ?_ ((hk15 .r11 (by simp [rowsKept])).trans hr11)
-        ((hk15 .rdi (by simp [rowsKept])).trans hrdi) (by rw [hz5, hz4]) hw5).mono
+        ((hk15 .rdi (by simp [rowsKept])).trans hrdi) (by rw [hz5, hz4]) hw5).monoR
         fun st' ⟨hpc', hk', hz', hdf', hw'⟩ ↦ ⟨hpc', fun r hr ↦ (hk' r hr).trans (hk15 r hr), hz',
           by rw [hdf', hdf5, hdf4, hdf3, hdf2, hdf1], hw'⟩
       rw [hr105, show 24 * (R0 * y.L + (j + 1) * y.L) = 24 * (R0 * y.L + j * y.L) + 24 * y.L by
         have := Nat.add_mul j 1 y.L; omega, BitVec.ofNat_add]
       ac_rfl
     · rw [ite_eq_right (by simp [hlast])] at hpc5
-      refine (Eventually.lift_stripZmmsDf (@rowsDone_spec (stripZmmsDfHost h) k hS st5
-        (by rw [hA]; exact hpc5))).mono fun st6 ⟨⟨hpc6, hk6, hd6⟩, hz6, hdf6⟩ ↦
+      refine (Eventually.lift_stripZmmsDfAcc (@rowsDone_spec (stripZmmsDfHost h) k Rd Wr hS st5
+        (by rw [hA]; exact hpc5))).monoR fun st6 ⟨⟨hpc6, hk6, hd6⟩, hz6, hdf6⟩ ↦
           ⟨by rw [← hA]; exact hpc6, fun r hr ↦ (hk6 r).trans (hk15 r hr), by rw [hz6, hz5, hz4],
             by rw [hdf6, hdf5, hdf4, hdf3, hdf2, hdf1], ?_⟩
       rw [hd6, show nr = j + 1 by omega]

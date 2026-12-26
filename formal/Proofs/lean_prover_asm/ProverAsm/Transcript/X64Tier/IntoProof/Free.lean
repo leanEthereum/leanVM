@@ -122,7 +122,7 @@ include hc
 the proof's header and `out`. -/
 theorem Ctx.psTail_at {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st (rtRel (RtR σ0 h)))
     (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)])
     (hl : ∀ q ∈ A.dirty, (q.1 = 0 ∧ q.2.2 ≤ 88) ∨ (q.1 = 1 ∧ q.2.2 ≤ 264) ∨ (q.1 = 2 ∧ q.2.2 ≤ 24))
     {i : Nat} (hi : i < 24) :
@@ -265,9 +265,9 @@ abbrev Done (rt : Runtime) (S : Nat) (σ0 : RtState) (proof : List UInt8) (O : L
 end. -/
 theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' ∧
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 6 g st.data) st := by
   obtain ⟨hbase, hrd, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -339,7 +339,7 @@ theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
       exact ofNat_eq_zero hN64 this
     obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc exit10
     obtain ⟨hH2, -⟩ := hmove hm cp10_0 wr10_0
-    refine .done _ (.inl (.inl ⟨hpc', hrsp', hc.end_ret hsv' (hc.post_frame rfl h17 h4 h5
+    refine .done _ (.inl (.inl ⟨hpc', hrsp', hc.end_ret hsv'.regs (hc.post_frame rfl h17 h4 h5
       (by decide) hso') (by rw [hN]; exact hH2) hcap (hdf hm)⟩))
   · -- no opening: the tail jump to `free` of the openings' block
     have hcap : h.openings.cap ≠ 0 := by
@@ -355,7 +355,7 @@ theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
     obtain ⟨hrsp', hsv', hso'⟩ := At2.tail hA hm tail10
     have hso2 := hc.post_frame rfl h17 h4 h5 (by decide) hso'
     obtain ⟨hH2, -⟩ := hmove hm cp10_1 wr10_1
-    exact (hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv' hso2 (by rw [hN]; exact hH2)
+    exact (hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv'.regs hso2 (by rw [hN]; exact hH2)
       ((hm.regs .rdi _ r10_rdi).trans l272) hcap (hdf hm)).mono fun _ h => .inl h
   · -- the free loop's head, at the first opening
     have hN : O.length ≠ 0 := by
@@ -414,7 +414,7 @@ theorem Ctx.hdr_words' {d : MachineData} (hra : RdA h m0 d) {c : Nat} (hcN : c <
 /-- **The end by `ret`, from a leaf that writes nothing**. -/
 theorem Ctx.end_ret_leaf {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st (rtRel (RtR σ0 h)))
     (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)])
     (hl : ∀ q ∈ A.dirty ++ [], (q.1 = 0 ∧ q.2.2 ≤ 80) ∨ (q.1 = 1 ∧ q.2.2 ≤ 288) ∨
       (q.1 = 2 ∧ q.2.2 ≤ 24))
@@ -428,13 +428,13 @@ theorem Ctx.end_ret_leaf {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → Machi
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨hpc', hrsp', hsv', hso'⟩ := hA.exit hm hpc hex
   have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
-  exact .inl ⟨hpc', hrsp', hc.end_ret hsv' (hc.post_frame hrs h17 h4 h5 hl hso')
+  exact .inl ⟨hpc', hrsp', hc.end_ret hsv'.regs (hc.post_frame hrs h17 h4 h5 hl hso')
     (hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id) hcap (hm.df.trans hdf)⟩
 
 /-- **The end by the tail jump to `free`, from a leaf that writes nothing**. -/
 theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {S' : SState} (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    {S' : SState} (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st (rtRel (RtR σ0 h)))
     (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)])
     (hl : ∀ q ∈ A.dirty ++ [], (q.1 = 0 ∧ q.2.2 ≤ 80) ∨ (q.1 = 1 ∧ q.2.2 ≤ 288) ∨
       (q.1 = 2 ∧ q.2.2 ≤ 24))
@@ -449,13 +449,13 @@ theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
   obtain ⟨hrsp', hsv', hso'⟩ := At2.tail hA hm htl
   have hso2 := hc.post_frame hrs h17 h4 h5 hl hso'
   have hs : SameOutside st.data.dmem st'.data.dmem (fun _ => False) := same_nil hm hA.wf hw
-  exact hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv' hso2
+  exact hc.end_free hF hpc hrsp' (hc.ret_of hso2 hrsp') hsv'.regs hso2
     (hH.transport (hm.kept_ro hA.wf) (fun p _ => hs p id) fun _ _ _ _ => hs _ id) hrdi hcap (hm.df.trans hdf)
 
 /-- The openings' `Vec` at a cut of the free loop: its capacity and count. -/
 theorem Ctx.tail_loads {k : Nat} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st)
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) A P g st (rtRel (RtR σ0 h)))
     (hrs : A.rs.take 3 = [(17, 88), (4, 288), (5, 24)]) (hd : A.dirty = dirty2) :
     (A.envAt k g st.data).load 1 264 8 = h.openings.cap := by
   obtain ⟨-, h4, -⟩ := ghosts_of hA
@@ -493,12 +493,12 @@ theorem count_cond [Kraken.Labels] {env : Env} {N i : Nat} (hi : i < N) (hN : N 
 /-- **The call of `free`** from `c12`, the opening's block not empty: back at `c12r`, the block
 freed. -/
 theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st)
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h)))
     {st1 : MachineState} (hm : Match (c12.envAt k g st.data) w12.S3 st1.data)
     (hpc : Stop.Ok (c12.envAt k g st.data) k st1 (.call "free" 82))
     (hnz : ¬(c12.envAt k g st.data).load 4 0 8 = 0) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st2 ∧
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st2 (rtRel (RtR σ0 h)) ∧
         μ O h 8 g' st2.data < μ O h 7 g st.data) st1 := by
   obtain ⟨hbase, hra, i, hi, h23, h27, h29, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -532,7 +532,6 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
     ⟨r.2.1, r.1⟩
   -- the call leaf writes the return address
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 : SameOutside st.data.dmem st1.data.dmem (Frame m0) :=
     (hm.sameOutside_within hA.wf wr12c).mono fun a ha =>
       hc.frame_writes (c := c12) rfl h17 (by omega) ha
@@ -547,12 +546,15 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
   have hrS : rspOf st1.data - BitVec.ofNat 64 S = rspOf m0 - BitVec.ofNat 64 (intoProofStack S) := by
     rw [rsp1]
     exact hc.rsp_sub
-  obtain ⟨hpre, -⟩ := hc.rtPre_of (o := 80) (le_refl _) rsp1 hk01 freed_blocks hH1
+  obtain ⟨hpre, -⟩ := hc.rtPre_of (o := 80) (le_refl _) rsp1 freed_blocks hH1
   have hlive : x ∈ σ'.live := (hH1.swap x).mpr (.inl ⟨((hc.slot_vec hi).2.1 x hx).1, fun hm' =>
     (List.mem_append.mp hm').elim hxp hxf⟩)
   have hPc : FreePre rt S σ' x.2 st1.data ∧ st1.data.df = false :=
-    ⟨⟨hpre, .inr ⟨by rw [rdi1]; exact hlive, by rw [rdi1]; exact ((hc.slot_vec hi).2.1 x hx).2.1.of_kept hk01,
-      by rw [rdi1]; exact hxnw⟩⟩, hm.df.trans hbase.2.2⟩
+    ⟨⟨hpre, .inr ⟨by rw [rdi1]; exact hlive, by rw [rdi1]; exact (hH1.apart.2.2 x hlive).1,
+      by
+        rw [rdi1]
+        exact ⟨hxnw, fun j hj hs => (hxb _ (inRange_self_add _ hj (by
+          have := hxnw; unfold NoWrap at this; omega))).1 (hc.scratchRet_ours (o := 80) (le_refl _) rsp1 hs)⟩⟩⟩, hm.df.trans hbase.2.2⟩
   have rcno : ∀ p, ¬OwnSrc σ0 h m0 (freedTo h i) p →
       ¬InRange (rspOf m0 - BitVec.ofNat 64 (intoProofStack S)) S p → ¬InRange x.1 x.2 p →
       ¬(σ'.own p ∨ scratch st1.data S p ∨ InRange x.1 x.2 p) := by
@@ -570,9 +572,10 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
     rcases hcase with ⟨h0, -⟩ | ⟨-, hR, hl⟩
     · exact absurd (rdi1.symm.trans h0) (hc.nonNull x hxB)
     rw [rdi1] at hR hl
-    refine ⟨CallEff.of_rtpost hR hk01 (fun a h1 => src_out_f freed_blocks (hH1.own a h1))
+    refine ⟨CallEff.of_rt_free hR (hA.kept.trans hk1) (fun a h1 => src_rt freed_blocks (hH1.own a h1))
+      (fun a h1 => .inl (Or.elim h1 .inl fun h2 => .inr (.inr h2)))
       (fun a h1 => by unfold scratch at h1; rw [hrS] at h1; exact .inl (.inr (.inl h1)))
-      (fun a h1 => .inl (.inr (.inr ⟨x, hxB, h1⟩)))
+      (fun a h1 => .inl (.inr ⟨x, hxB, h1⟩))
       (fun r b n hb j hj => hk1 _ (hA.wf.mapped r b n hb j hj)) (fun r b n hb j hj => ?_),
       (fun c hc' => by cases hc'), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq), fun a ha => ?_, ?_⟩
@@ -614,7 +617,7 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
         · rw [hra1 p hp'] at h1
           exact a1 (.inr (.inl h1))
       · rw [freedTo_succ (by rw [hc.slots_len]; omega), block_eq hcapi]
-        refine hH1.free hk01 hpos hR hl (fun hb => (hxb _ (inRange_self_add _ hpos
+        refine hH1.free hpos hR hl (fun hb => (hxb _ (inRange_self_add _ hpos
           (by unfold NoWrap at hxnw; omega))).2 (hH1.origin x hb 0 hpos)) fun p hp' => ?_
         rcases hp' with h1 | h1
         · have hon := hc.outNw
@@ -625,7 +628,7 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
           subst hcm
           have ho : Ours S m0 (reg m0 .rdi + BitVec.ofNat 64 j) := ours_out hj
           refine ⟨fun hs => ?_, fun hb => (hxb _ hb).1 ho,
-            fun h2 => hc.ours_not_src freed_blocks ho (hH1.own _ h2), hk01 _ (hc.outMapped j hj)⟩
+            fun h2 => hc.ours_not_src freed_blocks ho (hH1.own _ h2), hH1.keep _ (hc.ours_not_src freed_blocks ho) (hc.outMapped j hj)⟩
           unfold scratch at hs
           rw [hrS] at hs
           exact hc.not_scratch (.inr (.inr (inRange_self_add _ hj (by simp only [vecSize] at hj; omega)))) hs
@@ -645,11 +648,11 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
 the next opening or the end. -/
 theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 7 g st.data) ∨
-      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st' ∧
+      (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 8 g' st'.data < μ O h 7 g st.data)) st := by
   obtain ⟨hbase, hra, i, hi, h23, h27, h29, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -749,9 +752,9 @@ theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
 /-- **From `c12r`**: after `free`, to the next opening or the end. -/
 theorem Ctx.from12r (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' ∧
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 8 g st.data) st := by
   obtain ⟨hbase, hra, i, hi, h23, h28, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA

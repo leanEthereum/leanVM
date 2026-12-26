@@ -44,11 +44,12 @@ def handleError : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error"
 
 /-- The precondition, for the runtime `rt` with a stack budget `S` for `calloc` and its state `σ`:
 the runtime's precondition with 16 more bytes of stack, the direction flag clear, `out` data memory
-apart from the stack, and `calloc`'s GOT slot. -/
+apart from the stack and from the runtime's memory, and `calloc`'s GOT slot. -/
 def PadPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m : MachineData) : Prop :=
   let r := rspOf m; let out := reg m .rdi
   RtPre rt (S + 16) σ m ∧ m.df = false ∧ Mapped m.dmem out 24 ∧ NoWrap out 24 ∧
-    Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"]
+    Apart out 24 (r - BitVec.ofNat 64 (S + 16)) (S + 24) ∧ GotAt m (S + 16) [(out, 24)] ["calloc"] ∧
+    ∀ i < 24, ¬ σ.own (out + BitVec.ofNat 64 i)
 
 /-- The postcondition: `calloc(120, 1)` was called in a state `m1` with RSP 16 below the entry's and
 memory changed only there, returned in `m2` with `CallocPost` and a nonzero buffer; `out` holds
@@ -137,7 +138,7 @@ set_option maxHeartbeats 1000000 in
 theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat}
     (hcal : CallocSpec rt S) (σ : RtState) :
     SpecOrStop (Kraken.label! entryLabel) (PadPre rt S σ) (PadPost rt S σ) := by
-  intro m ⟨hrt, hdf, hom, honw, hoap, hgot⟩
+  intro m ⟨hrt, hdf, hom, honw, hoap, hgot, hono⟩
   rw [hp.label entry_at, entry_eq]
   have hst := hrt.1
   have hS := hst.1
@@ -259,10 +260,16 @@ theorem padding_spec (hp : Placed code k) (hdk : DfKept) {rt : Runtime} {S : Nat
   -- The environment at `calloc`'s return.
   let ret3 := (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   let env2 := Env.ofMachine st'.data [(stackBelow m 16, 16 + 8), (reg m .rdi, 24)] (fun _ ↦ 0) ret3
-  have hkm2 : Kept m.dmem st'.data.dmem := fun q hq ↦ hsv.2 _ (hk1m _ hq)
+  have hkm2 : ∀ q, ¬ σ.own q → (m.dmem.get? q).isSome → (st'.data.dmem.get? q).isSome :=
+    fun q ho hq ↦ hsv.2 _ (fun h ↦ h.elim ho False.elim) (hk1m _ hq)
   have hwf2 : env2.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
-      unfold NoWrap; rw [hr16]; omega⟩, ⟨fun i hi ↦ hkm2 _ (hom i hi), show NoWrap (reg m .rdi) 24 by
+    refine Env.wf_of ⟨⟨fun i hi ↦ hkm2 _ (hrt.2.2.2.1 _ (by
+      rw [show (stackBelow m 16, 16 + 8).1 + BitVec.ofNat 64 i = rspOf m - BitVec.ofNat 64 (S + 16) + BitVec.ofNat 64 (S + i) by
+        apply BitVec.eq_of_toNat_eq
+        simp only [stackBelow, BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+        omega]
+      exact inRange_add (by omega) (by omega))) (hfm i hi), show NoWrap (rspOf m - 16#64) 24 by
+      unfold NoWrap; rw [hr16]; omega⟩, ⟨fun i hi ↦ hkm2 _ (hono i hi) (hom i hi), show NoWrap (reg m .rdi) 24 by
       unfold NoWrap; omega⟩, trivial⟩ (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
     rw [List.mem_singleton] at he; subst he
     show Apart (rspOf m - 16#64) 24 (reg m .rdi) 24

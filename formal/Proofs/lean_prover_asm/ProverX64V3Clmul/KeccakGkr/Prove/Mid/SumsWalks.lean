@@ -6,9 +6,8 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsCuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueCuts
+public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueCuts
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 

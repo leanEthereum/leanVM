@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.GPowersSite
@@ -29,7 +30,7 @@ The generic part says what such a dispatch does, as the pool's contract sees it:
   the claims commute (`blocks_commute`);
 - the trampoline's allocations are stated up to a scratch region `H` of the heap: `sameOff H`
   relates memories that agree outside `H` (`blocks_upToBlocks`), and the claims' blocks are there;
-- `blocks_site`: under `DrainSpecRaceFree` and the trampoline's contract (`JobSpec`, left as a
+- `blocks_site`: from `drain`'s return on the job (`DrainReturnAt`) and the trampoline's contract (`JobSpec`, left as a
   hypothesis), from the job's invariant `Inv` (which reads no byte a claim writes), `drain` leaves
   every byte `p` outside the scratch stack, the counter and `H` as `val (decode m) p` if a task
   writes it, else as it was;
@@ -244,22 +245,24 @@ def BlocksPost (rg : Nat → List (BitVec 64 × Nat)) {I : Type} (decode : DataM
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → ¬ H p → m'.dmem.get? p =
     if InTasksOf rg (List.range n) p then some (val (decode m.dmem) p) else m.dmem.get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
-/-- **A block dispatch on the machine**: under the pool's contract for race-free jobs and the
+/-- **A block dispatch on the machine**: under `drain`'s return on the job (`DrainReturnAt`) and the
 trampoline's contract (with the claims' effect `blocksEff`, up to the heap's scratch `H`), `drain`,
 entered with the job of `n` tasks published, the counter at `0`, the job's invariant `Inv` (which
 reads no byte a claim writes), the runtime's state and the workers' scratches in place, the job's
 bytes and its stack off them (`OffRt`), and its stack apart from the job's bytes `J`, leaves the
 tasks' bytes. -/
-theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree rt S cell off)
+theorem blocks_site [Host] {rt : Runtime} {S off : Nat}
     {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat}
     (h : BlocksOk rg decode Rd cell)
     {H : BitVec 64 → Prop} (hH : ∀ p, Rd p → ¬ H p) {T w0 : Nat} {job : Job}
     {Inv : DataMem → Prop} {J : BitVec 64 → Prop} (hinv : InvFrame Inv (blocksW rg))
     (hinvS : InvSame (sameOff H) Inv)
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff rg decode val) (sameOff H)
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T job 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -269,9 +272,9 @@ theorem blocks_site [Host] {rt : Runtime} {S off : Nat} (hd : DrainSpecRaceFree 
   have hu := blocks_upToBlocks (val := val) h hH
   have he := commuteUpTo_sameOff H (blocks_commute (val := val) h)
   intro m hP
-  refine (hd T job 0 w0 _ _ _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) hu (hjob.in _) (fun _ _ _ ↦ rfl)
+  refine (hd _ _ _ _ _ _ _ _ _ _ _ _ (fun _ ↦ True) hu (hjob.in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl)
     (blocks_confined h) hinv (readyFrame_true _)
-    hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he m
+    hinvS (readySame_true _) (freeFrame_none _ _ _) (blocks_raceFree h) (fun _ h ↦ h.elim) he hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
       fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
@@ -530,12 +533,12 @@ def BufsPost (bs : List Buf) {I : Type} (decode : DataMem → I) (val : I → Bi
     (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → ¬ H p → m'.dmem.get? p =
     if ∃ b ∈ bs, InRange b.base b.size p then some (val (decode m.dmem) p) else m.dmem.get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- **A block dispatch over buffers on the machine**: the job of `n` tasks, each buffer of at most
 `n` blocks; `drain` leaves every buffer byte as `val x p`. -/
 theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {bs : List Buf} (hb : BufsOk bs) {I : Type} {decode : DataMem → I} {val : I → BitVec 64 → UInt8}
     {Rd : BitVec 64 → Prop} (hR : ∀ b ∈ bs, ∀ p, InRange b.base b.size p → ¬ Rd p)
@@ -546,7 +549,9 @@ theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hn : ∀ b ∈ bs, b.G ≤ job.tasks) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (blocksW (bufsRanges bs))) (hinvS : InvSame (sameOff H) Inv)
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (blocksEff (bufsRanges bs) decode val) (sameOff H)
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T job 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -554,7 +559,7 @@ theorem bufs_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         ∀ p, scratchRet m (S + drainFrame) p → ¬ J p)
       (BufsPost bs decode val S H σ T lines) := by
   intro m hP
-  refine (blocks_site hd (blocksOk_bufs hb hR hdec hcell hcellR) hH hinv hinvS hjob m hP).mono ?_
+  refine (blocks_site (hd := hd) (blocksOk_bufs hb hR hdec hcell hcellR) hH hinv hinvS hjob hcg m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost, hsv⟩
   refine ⟨hpc, hsp, fun p hp hpH ↦ ?_, hsv⟩
@@ -651,7 +656,7 @@ def runBufs (col : BitVec 64) (slots nBlocks : Nat) : Option (BitVec 64 × Nat) 
 /-- **`witness::run`'s dispatch**: `drain`, entered with `run`'s job of `nBlocks` tasks published
 and the counter at `0`, leaves every byte of the column's states (and of the extent's blocks) as
 `val x p`, `x` the inputs at the start, and every other byte as it was, outside the scratch stack,
-the counter and the heap's scratch `H`. The hypotheses: the pool's contract, the trampoline's
+the counter and the heap's scratch `H`. The hypotheses: `drain`'s return on the job, the trampoline's
 contract with the effect `blocksEff`, the buffers apart and within memory, the inputs `Rd` apart
 from them and from `H`, and the written blocks at most `nBlocks`. The trampoline's contract and
 `drain`'s entry assume the job's invariant `SiteInv ws rs`: `ws` the environment's words
@@ -659,7 +664,7 @@ from them and from `H`, and the written blocks at most `nBlocks`. The trampoline
 constants), which reads no byte a claim writes (`siteInv_frame`); and the stack apart from the
 job's bytes (`SiteJ`). -/
 theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {col : BitVec 64} {slots nBlocks : Nat} {extent : Option (BitVec 64 × Nat)}
     (hb : BufsOk (runBufs col slots nBlocks extent))
@@ -678,7 +683,9 @@ theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
     (hjob : JobSpec rt S T tbs off (forEachJob runTrampoline data vt nBlocks) cell
       (SiteInv ws rs (runBufs col slots nBlocks extent)) (SiteJ ws rs (runBufs col slots nBlocks extent))
       (fun _ _ ↦ True) (blocksEff (bufsRanges (runBufs col slots nBlocks extent)) decode val) (sameOff H)
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (forEachJob runTrampoline data vt nBlocks) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline data vt nBlocks) cell 0 w0 m ∧
         SiteInv ws rs (runBufs col slots nBlocks extent) m.dmem ∧
@@ -686,8 +693,8 @@ theorem run_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
         (∀ p, SiteJ ws rs (runBufs col slots nBlocks extent) p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs (runBufs col slots nBlocks extent) p)
       (BufsPost (runBufs col slots nBlocks extent) decode val S H σ T lines) := by
-  refine bufs_site hd hb hR hdec hcell hcellR hH (fun b hb' ↦ ?_) (siteInv_frame hb)
-    (siteInv_sameOff hHw hHr hHb) hjob
+  refine bufs_site (hd := hd) hb hR hdec hcell hcellR hH (fun b hb' ↦ ?_) (siteInv_frame hb)
+    (siteInv_sameOff hHw hHr hHb) hjob hcg
   cases extent with
   | none =>
     simp only [runBufs, List.mem_singleton] at hb'
@@ -705,7 +712,7 @@ the counter and the heap's scratch `H` (each task allocates its inputs and its b
 job's invariant is `SiteInv ws rs`, `ws` the environment's words (`fromCommittedWords …`), `rs`
 the committed column and the trampoline's constants. -/
 theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {ext : BitVec 64} {written : Nat} (hb : BufsOk [extBuf ext written])
     {I : Type} {decode : DataMem → I} {val : I → BitVec 64 → UInt8} {Rd : BitVec 64 → Prop}
@@ -721,7 +728,9 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
     (hjob : JobSpec rt S T tbs off (forEachJob fromCommittedTrampoline data vt written) cell
       (SiteInv ws rs [extBuf ext written]) (SiteJ ws rs [extBuf ext written])
       (fun _ _ ↦ True) (blocksEff (bufsRanges [extBuf ext written]) decode val) (sameOff H)
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (forEachJob fromCommittedTrampoline data vt written) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob fromCommittedTrampoline data vt written) cell 0 w0 m ∧
         SiteInv ws rs [extBuf ext written] m.dmem ∧
@@ -729,8 +738,8 @@ theorem fromCommitted_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64
         (∀ p, SiteJ ws rs [extBuf ext written] p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ SiteJ ws rs [extBuf ext written] p)
       (BufsPost [extBuf ext written] decode val S H σ T lines) := by
-  refine bufs_site hd hb (fun b hb' ↦ ?_) hdec (fun b hb' ↦ ?_) hcellR hH (fun b hb' ↦ ?_)
-    (siteInv_frame hb) (siteInv_sameOff hHw hHr hHb) hjob
+  refine bufs_site (hd := hd) hb (fun b hb' ↦ ?_) hdec (fun b hb' ↦ ?_) hcellR hH (fun b hb' ↦ ?_)
+    (siteInv_frame hb) (siteInv_sameOff hHw hHr hHb) hjob hcg
   all_goals (simp only [List.mem_singleton] at hb'; subst hb')
   · exact hR
   · exact hcell

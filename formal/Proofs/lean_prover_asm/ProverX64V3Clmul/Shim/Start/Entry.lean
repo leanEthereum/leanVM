@@ -274,13 +274,13 @@ theorem entry_words (h : SHyp c) :
 /-- **The initial `SBase`**: at the entry, the runtime at `σ₀`, nothing owned. -/
 theorem sbase_entry (h : SHyp c) : SBase c [] c.m0 := by
   refine ⟨h.pre.2.1, ⟨c.σ₀, ⟨h.rtpre.2.1, h.rtpre.2.2.1, h.rtpre.2.2.2.2.1, fun a ha ↦ .inl ha⟩,
-    ⟨List.nodup_nil, fun b hb ↦ (List.not_mem_nil hb).elim⟩, fun b hb ↦ hb, fun b hb ↦ .inl hb⟩,
+    ⟨List.nodup_nil, fun b hb ↦ (List.not_mem_nil hb).elim⟩, ⟨fun b hb ↦ hb, fun b hb ↦ .inl hb⟩, rfl, rfl⟩,
     fun _ _ _ ↦ rfl⟩
 
 /-- **The entry**: the caller's state at `start`'s address is at `entry` with `SBase`. -/
 theorem entry_at (h : SHyp c) :
     AtS c entry (fun _ d ↦ SBase c [] d) (gE c) ⟨c.m0, Host.addrOf c.k⟩ :=
-  At2.entry2 (entry_wf h) (entry_words h) (entry_out h) (sbase_entry h)
+  (At2.entry2 (entry_wf h) (entry_words h) (entry_out h) (sbase_entry h)).toRel
 
 end
 

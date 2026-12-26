@@ -53,13 +53,13 @@ theorem Run.nameB_cons {r : Run} {i : Nat} (h : r.ef i 0 ≠ 0) :
 /-- **No block for the name**: the head's leaf at the name's cut. -/
 theorem head_skip (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i : Nat}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lHead L st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lName L st).i))
     (hc : (SBool.cmp .eq .W64 (.load 6 0 8) (.lit 0)).eval ((lHead L st).envAt c.k g s.data) = true)
     (hok : edgeOk2 [] (lHead L st) (lName L st) 7 S [] = true)
     (hcv : ((lHead L st).dirty ++ []).all (covered [] [] (lHead L st) (lName L st)) = true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s1 := by
+    At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s1 (rtRel c.σ₀.own) := by
   have hp := hA.p
   have h0 : r.ef i 0 = 0 := by
     have h := head_name0 (L := L) hr hp
@@ -81,7 +81,7 @@ theorem head_skip (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st 
 /-- **The name's `free`**: the head's call leaf to the name's cut. -/
 theorem head_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lHead L st) (PHead C c x r st i) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lHead L st).envAt c.k g s.data) S s1.data)
     (hpc : Stop.Ok ((lHead L st).envAt c.k g s.data) c.k s1 (.call "free" (lName L st).i))
     (hc : (SBool.cmp .eq .W64 (.load 6 0 8) (.lit 0)).eval ((lHead L st).envAt c.k g s.data) = false)
@@ -91,7 +91,7 @@ theorem head_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec 
     (hcv : ((lHead L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lHead L st) (lName L st)) = true) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s2) s1 := by
+      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lName L st) (PName C c x r st i) g s2 (rtRel c.σ₀.own)) s1 := by
   have hp := hA.p
   have hi := hp.lt
   have hrt := hp.lf.rt

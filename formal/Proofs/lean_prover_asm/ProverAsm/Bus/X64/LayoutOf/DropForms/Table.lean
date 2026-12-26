@@ -242,8 +242,8 @@ def fact (j : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
 /-- **A cut of the table**, by its node and facts. -/
 theorem at_node [Host] {k : Nat} {S : Nat} {j : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hn : node j = c) (hf : fact rt σ0 m0 fs ns j = P)
-    (h : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st) :
-    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st := by
+    (h : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) c P g st (dRel σ0 ns)) :
+    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g st (dRel σ0 ns) := by
   rw [hn, hf]; exact h
 
 theorem fact_f : fact rt σ0 m0 fs ns 0 = PF rt σ0 m0 fs ns := rfl
@@ -298,7 +298,7 @@ def Next [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (fs : List Fo
     (ns : List (Option Node)) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) :
     Prop :=
   Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j' g',
-    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 fs ns j') g' st' ∧
+    At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 fs ns j') g' st' (dRel σ0 ns) ∧
       μ ns j' g' st'.data < μ ns j g st.data) st
 
 end

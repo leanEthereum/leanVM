@@ -23,10 +23,11 @@ memory) with the runtime stepped, and the dispatch writes `B` again before the c
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar (mleValue)
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf PoolOwn clearIt)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf clearIt)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_add eq_add_of_inRange)
 
@@ -84,13 +85,16 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {linesc : Nat → BitVec 64 × Nat}
 
 /-- **The run's state after the claims**: the claims' step `mM` to `mM'` writes `A` and the
-runtime's memory; before it and after it the machine's memory is `dz` and `dz'` but at `IN_TASK`
-and the bytes `B` (the pool's publication and join, the frame's low words, the wake's stack). -/
+runtime's memory and leaves the hole alone; before it and after it the machine's memory is `dz` and
+`dz'` but at `IN_TASK` and the mapped bytes `B` (the pool's publication and join, the frame's low
+words, the wake's stack). -/
 theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec 64 → Prop}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hdz : m.dmem = dz) (hag : ∀ q, q ≠ X.it → ¬ B q → mM.dmem.get? q = dz.get? q)
     (hkM : Kept dz mM.dmem) {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
-    (hst : RtStep rt X.T X.tbs X.off σc linesc σ' lines' mM mM') (hk : Kept mM.dmem mM'.dmem)
+    (hst : RtStep rt X.T X.tbs X.off σc linesc σ' lines' mM mM')
+    (hk : KeptOff (RtMem σc X.T linesc mM.dmem) mM.dmem mM'.dmem)
+    (hhk : HoleKept mM mM') (hBm : ∀ q, B q → (dz.get? q).isSome)
     {A : BitVec 64 → Prop}
     (hso : SameOutside mM.dmem mM'.dmem (fun q ↦ A q ∨ RtMem σc X.T linesc mM.dmem q))
     (hA : ∀ q, A q → Wf S σ X lines m0 q ∧ GotApart q 1 ∧ ¬ σc.own q ∧
@@ -99,16 +103,22 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
       ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q)
     (hdz' : m'.dmem = dz') (hag' : ∀ q, q ≠ X.it → ¬ B q → dz'.get? q = mM'.dmem.get? q)
     (hk' : Kept mM'.dmem dz') (hdisp : DispAt X σ' lines' dz')
-    (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz'.get? q = m0.dmem.get? q) :
+    (hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc dz') :
     Mid rt S σ X lines m0 σ' lines' m' := by
   subst hdz hdz'
-  obtain ⟨hrt', -, hnl, hlv, hown, -⟩ := hst
+  obtain ⟨hrt', -, hnl, hlv, hown, -, hthr⟩ := hst
   have hitS : ∀ {d : DataMem} {ls : Nat → BitVec 64 × Nat}, X.Shared ls d X.it := fun {d ls} ↦
     .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
   have hitW : Wf S σ X lines m0 X.it := .inr (.inr (.inl (.inr (.inl (FillTab.inRange_self _)))))
   have hitM : (m.dmem.get? X.it).isSome := h.disp.mapped _ hitS
   have hitGot : GotApart X.it 1 := h.disp.pub.itGot
-  have hkk : Kept m.dmem m'.dmem := fun q hq ↦ hk' q (hk q (hkM q hq))
+  have hkk : KeptOff (fun q ↦ σc.own q ∨ ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q)
+      m.dmem m'.dmem :=
+    KeptOff.trans_kept (KeptOff.trans_off (R := fun _ ↦ False) (Kept.off hkM) hk (fun _ h ↦ h.elim) fun q h ↦ by
+      rcases h with h | h | h
+      · exact .inl (.inl h)
+      · exact .inr (KeccakGkr.isNone_of_kept hkM h)
+      · exact .inl (.inr h)) hk'
   -- The step's own `Frame`, from `m` to `m'`.
   have hf2 : Frame rt σc σ' (fun q ↦ A q ∨ B q ∨ q = X.it)
       (fun q ↦ ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q) m m' := by
@@ -116,7 +126,7 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
       fun q hq ↦ ?_, fun q hq ↦ ?_, GotSlots.of_sameOutside hrt'.2.2 (W := fun q ↦ B q ∨ q = X.it)
         (fun q hq ↦ hag' q (fun he ↦ hq (.inr he)) fun hb ↦ hq (.inl hb)) fun l hl i hi he ↦
           he.elim (fun hb ↦ (hB _ hb).2.1 l hl i hi (FillTab.inRange_self _))
-            fun he ↦ hitGot l hl i hi (by rw [he]; exact FillTab.inRange_self _)⟩
+            fun he ↦ hitGot l hl i hi (by rw [he]; exact FillTab.inRange_self _), hthr⟩
     · exact hag' q (fun he ↦ (hdisp.own q (he ▸ hitS)).1 hq) fun hb ↦ (hB q hb).2.2.1 hq
     · by_cases hqi : q = X.it
       · exact absurd (.inr (.inl (.inr (.inr hqi))) : _) hq
@@ -133,23 +143,20 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
       · exact .inr (.inr h')
   have hlivec : ∀ b ∈ σ.live, 0 < b.2 → (∀ i < X.T, b ≠ lineBlock (lines i)) → b ∈ σ'.live :=
     fun b hb hpos hne ↦ hlv b (h.live b hb hpos hne) (h.live_ne_line hb0 hb hpos hne)
-  refine ⟨(h.frame.trans hf2).mono (fun q hq ↦ ?_) fun q hq ↦ ?_, hlivec, fun i hi q hq ↦ ?_,
-    hdisp, harr, h.saves.of_agree fun q hq ↦ ?_⟩
-  · rcases hq with hq | hq | hq | hq
-    · exact hq
-    · exact (hA q hq).1
-    · exact (hB q hq).1
-    · exact hq ▸ hitW
-  · rcases hq with hq | ⟨i, hi, hq⟩
-    · exact hq
-    · exact h.newLines i hi q hq
-  · rcases hnl i hi q hq with h' | h' | h'
+  have hfr : Frame rt σ σ' (Wf S σ X lines m0) (Gf σ X lines m0) m0 m' :=
+    (h.frame.trans hf2).mono
+      (fun q hq ↦ hq.elim id fun hq ↦ hq.elim (fun hq ↦ (hA q hq).1) fun hq ↦ hq.elim (fun hq ↦ (hB q hq).1) fun hq ↦ hq ▸ hitW)
+      fun q hq ↦ hq.elim id fun ⟨i, hi, hq⟩ ↦ h.newLines i hi q hq
+  have hnl' : ∀ i < X.T, ∀ q, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 q → Gf σ X lines m0 q := fun i hi q hq ↦ by
+    rcases hnl i hi q hq with h' | h' | h'
     · rcases h.frame.2.2.2.2.1 q h' with h2 | h2 | h2
       · exact .inr (.inl h2)
       · exact .inr (.inr h2)
       · exact h2
-    · exact .inr (.inr (KeccakGkr.isNone_of_kept h.frame.1 (KeccakGkr.isNone_of_kept hkM h')))
+    · exact h.gf_of_none (KeccakGkr.isNone_of_kept hkM h')
     · exact h.newLines _ h'.choose_spec.1 q h'.choose_spec.2
+  refine ⟨hfr, hlivec, hnl', hdisp, fun hT ↦ FillTab.since_next ((h.since hT).trans (hsi hT)) hfr hnl',
+    h.saves.of_agree fun q hq ↦ ?_, fun q hq hn ↦ ?_⟩
   · -- The saved words: on the stack, not the runtime's, not shared, not `A`'s.
     obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
     unfold stackNeed at hS
@@ -166,6 +173,12 @@ theorem Mid.of_rtStep {m m' mM mM' : MachineData} {dz dz' : DataMem} {B : BitVec
     · exact hoq h'
     · exact KeccakGkr.not_isNone_of_isSome hmq (KeccakGkr.isNone_of_kept hkM h')
     · exact hsq (.inl (.inr (.inr h')))
+  · -- The hole: `IN_TASK`'s byte and `B`'s are mapped, the rest is the claims'.
+    have hn1 := h.hole q hq hn
+    have hqi : q ≠ X.it := fun he ↦ KeccakGkr.not_isNone_of_isSome hitM (by rw [← he]; exact hn1)
+    have hqB : ¬ B q := fun hb ↦ KeccakGkr.not_isNone_of_isSome (hBm q hb) hn1
+    rw [hag' q hqi hqB]
+    exact hhk q hq (by rw [hag q hqi hqB]; exact hn1)
 
 end
 
@@ -178,26 +191,29 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 
 /-- **After the claims**, on either path: from `AtGo`'s memory `dz`, the dispatch's own writes `B`
 before (`d1`) and after (`st2`) the claims, the claims of the job `mleY` run in index order from
-`d1` to `d2` outside `K` with the runtime stepped, the pool between two dispatches again; at the
+`d1` to `d2` outside `K` with the runtime stepped, the pool between two dispatches again (`hpool`), its workers'
+entries as `CallSince` says (`hsi`); at the
 dispatch's end (directive 340) with R14 `IN_TASK`, RBX `T` and R13 the slots, `AtDone`, the run's
 memory `st2`'s with `IN_TASK` cleared. -/
 theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X lines m0 table pt)
     {i : Nat} {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem}
     {st : MachineState} (h : AtGo i k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st)
     {B K : BitVec 64 → Prop}
-    (hB : ∀ q, B q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 64) ∨ PoolOwn X dz q)
+    (hB : ∀ q, B q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 64) ∨ X.PoolW dz q)
     {d1 d2 : MachineData} (hag1 : ∀ q, q ≠ X.it → ¬ B q → d1.dmem.get? q = dz.get? q)
     (hk1 : Kept dz d1.dmem)
-    (hK : ∀ q, K q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ PoolOwn X dz q ∨
+    (hK : ∀ q, K q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ X.PoolW dz q ∨
       RtMem σc X.T linesc d1.dmem q)
     (hran : RanInOrder X.T (mleY m0 pt table.length p hi sl X.T).rows
       (mleEff (mleEv (mleY m0 pt table.length p hi sl X.T)) (mleY m0 pt table.length p hi sl X.T)) Eq
       d1.dmem K d2.dmem)
     {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hstep : RtStep rt X.T X.tbs X.off σc linesc σ' lines' d1 d2)
-    (hnew : NewLiveIn σc σ' X.T linesc lines' []) (hk12 : Kept d1.dmem d2.dmem)
+    (hnew : NewLiveIn σc σ' X.T linesc lines' [])
+    (hk12 : KeptOff (RtMem σc X.T linesc d1.dmem) d1.dmem d2.dmem) (hhk : HoleKept d1 d2)
     {st2 : MachineState} (hag2 : ∀ q, q ≠ X.it → ¬ B q → st2.data.dmem.get? q = d2.dmem.get? q)
-    (hk2 : Kept d2.dmem st2.data.dmem) (hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem)
+    (hk2 : Kept d2.dmem st2.data.dmem) {σp : RtState} (hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σp st2.data.dmem)
+    (hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc st2.data.dmem)
     (hpc : st2.pc = Host.addrOf (k + 340)) (hrsp : rspOf st2.data = fb m0 + 8#64)
     (hdf : st2.data.df = false) (hr14 : reg st2.data .r14 = X.it)
     (hrbx : reg st2.data .rbx = BitVec.ofNat 64 X.T) (hr13 : reg st2.data .r13 = sl) :
@@ -220,9 +236,9 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     rwa [BitVec.add_zero] at this
   have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
     FillTab.scratchRet_of_scratch hq
-  have hPS : ∀ {q : BitVec 64}, PoolOwn X dz q → X.Shared linesc dz q := fun hq ↦
-    .inl (.inl hq.poolMem)
-  have hPF : ∀ {q : BitVec 64}, PoolOwn X dz q → X.Fixed dz q := fun hq ↦ .inl hq.poolMem
+  have hPS : ∀ {q : BitVec 64}, X.PoolW dz q → X.Shared linesc dz q := fun hq ↦
+    .inl (.inl hq)
+  have hPF : ∀ {q : BitVec 64}, X.PoolW dz q → X.Fixed dz q := FillTab.Disp.fixed_of_poolW
   have hsave312 : ∀ q, InRange (fb m0 + BitVec.ofNat 64 256) 56 q → InRange (fb m0) 312 q := fun q hin ↦ by
     rw [Runtime.inRange_iff (by rw [fb_off hb0 (by omega)]; omega), fb_off hb0 (by omega)] at hin
     rw [Runtime.inRange_iff hFnw]
@@ -241,7 +257,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     fun q hs hns ↦ hag1 q (hnB q hs hns).2 (hnB q hs hns).1
   -- The claims write the slots; the rest of `K` is the stack's, the pool's or the runtime's.
   set A : BitVec 64 → Prop := fun q ↦ InRange sl (128 * X.T) q ∨
-    (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ PoolOwn X dz q with hA
+    (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ X.PoolW dz q with hA
   have hso12 : SameOutside d1.dmem d2.dmem (fun q ↦ A q ∨ RtMem σc X.T linesc d1.dmem q) := by
     classical
     obtain ⟨cs, d', -, hd', hso⟩ := hran
@@ -260,8 +276,16 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       · exact ho h'
       · exact KeccakGkr.not_isNone_of_isSome (hk1 _ hm) h'
       · exact hl h'
+  -- A fixed shared byte stays mapped across the claims: the runtime may not unmap it.
+  have hkF : ∀ q, X.Fixed dz q → (d2.dmem.get? q).isSome := fun q hf ↦ by
+    have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
+    refine hk12 _ (fun hr ↦ ?_) (hk1 q (hdisp.mapped q hs))
+    rcases hr with ho | hn | ⟨j, hj, hl⟩
+    · exact (hdisp.own q hs).1 ho
+    · exact KeccakGkr.not_isNone_of_isSome (hk1 _ (hdisp.mapped q hs)) hn
+    · exact hdisp.linesApart j hj q hl hf
   -- A fixed shared byte, but the pool's own, is kept by everything before `st2`.
-  have hfix : ∀ q, X.Fixed dz q → ¬ PoolOwn X dz q → q ≠ X.it → M2.get? q = dz.get? q :=
+  have hfix : ∀ q, X.Fixed dz q → ¬ X.PoolW dz q → q ≠ X.it → M2.get? q = dz.get? q :=
     fun q hf hpo hqi ↦ by
       have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
       have hnB' : ¬ B q := fun hb ↦
@@ -290,26 +314,15 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
         · exact hoq h1'
         · exact KeccakGkr.not_isNone_of_isSome (hk1 _ hmq) h1'
         · exact hsq (Disp.shared_iff.mpr (.inr h1'))
-  -- The workers' array is none of the pool's own bytes.
-  have hnPO : ∀ (hT : 2 ≤ X.T) q, InRange X.wp (workerBytes * X.T) q → ¬ PoolOwn X dz q :=
-    fun hT q hq hpo ↦ by
-      have hpp := hdisp.pool hT
-      rcases hpo.2 with hin | ⟨j, hj, ho, hin⟩
-      · exact not_inRange_of_apart hpp.workers (PoolAt.bytes hpp.pool).2 (PoolAt.array hpp.pool).2 hq hin
-      · have := (hpp.parker j hj ho).2 (q - parkerOf dz X.wp j).toNat hin
-        rw [addr_of_sub'] at this
-        exact this.2 hq
-  have harrM2 : ∀ (hT : 2 ≤ X.T) q, InRange X.wp (workerBytes * X.T) q → M2.get? q = dz.get? q :=
-    fun hT q hq ↦ hfix q (.inl ⟨hT, .inr (.inl hq)⟩) (hnPO hT q hq) fun he' ↦
-      (hdisp.pool hT).itApart (.inr (.inl (he' ▸ hq)))
-  have harr2 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → dz2.get? q = dz.get? q :=
-    fun hT q hq ↦ (FillTab.clearIt_ne fun he' ↦ (hdisp.pool hT).itApart (.inr (.inl (he' ▸ hq)))).trans
-      (harrM2 hT q hq)
-  have hpa2 : 2 ≤ X.T → PoolAt X.p X.wp X.T dz2 := fun hT ↦ by
-    have P2 := (hdisp.pool hT).of_pool (σ' := σc) (hpool hT) (harrM2 hT) (hdisp.pool hT).own
-    exact (P2.of_agree (d' := dz2) (σ' := σc) (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
+  have hpp2 : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σp dz2 := fun hT ↦
+    (hpool hT).of_agree hT (d' := dz2) (σ' := σp) (fun q hq ↦ FillTab.clearIt_ne fun he' ↦ by
       subst he'
-      exact hq.elim P2.itApart hdisp.pub.itStatics) P2.own).pool
+      exact hq.elim (hpool hT).itApart hdisp.pub.itStatics) (hpool hT).own
+  -- The entries of the workers' array are as at `st2`, where some may have been published since `dz`.
+  have hsi2 : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc dz2 := fun hT ↦
+    (hsi hT).trans (.write FillTab.kept_clearIt (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ FillTab.clearIt_ne fun he' ↦
+      (hdisp.pool hT).itApart (he' ▸ hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ FillTab.kept_clearIt q (hk2 q hq)
   have hso2z : SameOutside d2.dmem dz2 (fun q ↦ B q ∨ q = X.it) := fun q hq ↦
     (FillTab.clearIt_ne fun he' ↦ hq (.inr he')).trans (hag2 q (fun he' ↦ hq (.inr he')) fun hb ↦ hq (.inl hb))
@@ -319,10 +332,11 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     rcases h' with hb | he'
     · rcases hB q hb with ⟨hsc, -⟩ | hpo
       · exact (hmid.stack hb0 (hsr hsc)).2.2.1 hs
-      · exact (hdisp.apart q (.inl hpo.poolMem)).2.2.2.1 j hj hq
+      · exact (hdisp.apart q (.inl hpo)).2.2.2.1 j hj hq
     · exact (hdisp.apart _ (.inr (.inl (FillTab.inRange_self _)))).2.2.2.1 j hj (he' ▸ hq)
   have hdisp2 : DispAt X σ' lines' dz2 := by
-    refine hdisp.of_step_pool (fun q hq ↦ hk2z q (hk12 q (hk1 q hq))) (fun q hf hnp ↦ ?_) harr2 hpa2
+    refine hdisp.of_step_pool hstep.2.2.2.2.2.2 (fun q hf ↦ hk2z q (hkF q hf)) (fun q hf hnp ↦ ?_)
+      (fun hT ↦ .of_since (hsi2 hT) hdisp.thr) hpp2
       (fun q hf ↦ hown' q (hdisp.mapped q (Disp.shared_iff.mpr (.inl hf)))
         (hdisp.own q (Disp.shared_iff.mpr (.inl hf))).1 fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl hf)
       (FillTab.TlsScratch.of_sameOutside hstep.2.1 hk2z hso2z hcellB)
@@ -333,17 +347,17 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     · by_cases hqi : q = X.it
       · subst hqi; rw [FillTab.clearIt_it, hdzit]
       · rw [FillTab.clearIt_ne hqi]
-        exact hfix q hf (fun hpo ↦ hnp hpo.poolMem) hqi
+        exact hfix q hf hnp hqi
     · rcases h' with hb | he'
       · rcases hB _ hb with ⟨hsc, -⟩ | hpo
         · exact (hmid.stack hb0 (hsr hsc)).2.2.2 l hl j hj (FillTab.inRange_self _)
-        · exact (hdisp.pool hpo.1).got l hl j hj hpo.poolMem.2
+        · exact (hdisp.own_W (.inl hpo)).2 l hl j hj (FillTab.inRange_self _)
       · exact hdisp.pub.itGot l hl j hj (by rw [← he']; exact FillTab.inRange_self _)
   -- What the dispatch and the claims write is the run's.
   have hnsave : ∀ q, X.Shared linesc dz q → ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q :=
     fun q hs hin ↦ (hmid.stack hb0 (hb0.fb_scratch (hsave312 q hin))).2.2.1 hs
-  have hpoW : ∀ q, PoolOwn X dz q → Wf S σ X lines m0 q := fun q hpo ↦
-    .inr (.inr (.inl (.inl ⟨hpo.1, (poolMem_congr (hmid.arr hpo.1) q).mp hpo.poolMem.2⟩)))
+  have hpoW : ∀ q, X.PoolW dz q → Wf S σ X lines m0 q := fun q hpo ↦
+    .inr (.inr (.inl (.inl (FillTab.Disp.poolW_since hmid.started hpo))))
   have hscW : ∀ q, scratch m0 S q → q.toNat < (fb m0).toNat + 64 →
       Wf S σ X lines m0 q ∧ GotApart q 1 ∧ ¬ σc.own q ∧
         ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q := fun q hsc hlt ↦ by
@@ -355,26 +369,28 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       ¬ InRange (fb m0 + BitVec.ofNat 64 256) 56 q := fun q hq ↦ by
     obtain ⟨hg, hns, -⟩ := hblkG h.slots hq
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
-    refine ⟨?_, FillTab.gotApart_byte ((hmid.frame.2.2.2.2.2).2.1 _ h.slots.live)
+    refine ⟨?_, FillTab.gotApart_byte ((hmid.frame.2.2.2.2.2.1).2.1 _ h.slots.live)
         (hla.2.2 _ h.slots.live).2.1 hj, hla.1 _ h.slots.live j hj,
       fun hin ↦ hns (hb0.fb_scratch (hsave312 _ hin))⟩
     rcases hg with hl | hb
     · exact .inr (.inr (.inl (.inr (.inr hl))))
     · exact .inr (.inr (.inr hb))
   have hmid2 : Mid rt S σ X lines m0 σ' lines' { st2.data with dmem := dz2 } := by
-    refine hmid.of_rtStep hb0 (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hso12
+    refine hmid.of_rtStep hb0 (mM := d1) (mM' := d2) (B := B) rfl hag1 hk1 hstep hk12 hhk
+      (fun q hq ↦ (hB q hq).elim (fun h' ↦ (hmid.stack hb0 (hsr h'.1)).1) fun h' ↦
+        hdisp.mapped q (hPS h')) hso12
       (fun q hq ↦ ?_) (fun q hq ↦ ?_) rfl (fun q hq hb ↦ hso2z q fun h' ↦ h'.elim hb hq) hk2z hdisp2
-      (fun hT q hq ↦ (harr2 hT q hq).trans (hmid.arr hT q hq))
+      hsi2
     · rcases hq with hsl | ⟨hsc, hlt⟩ | hpo
       · exact hslW q hsl
       · exact hscW q hsc (by omega)
-      · exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo.poolMem)).2, (hdisp.own q (hPS hpo)).1,
+      · exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo)).2, (hdisp.own q (hPS hpo)).1,
           hnsave q (hPS hpo)⟩
     · rcases hB q hq with ⟨hsc, hlt⟩ | hpo
       · obtain ⟨h1', h2', h3', h4'⟩ := hscW q hsc hlt
         obtain ⟨hmq, -, hsq, -⟩ := hmid.stack hb0 (hsr hsc)
         exact ⟨h1', h2', hown' q hmq h3' fun hl ↦ hsq (Disp.shared_iff.mpr (.inr hl)), h4'⟩
-      · exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo.poolMem)).2,
+      · exact ⟨hpoW q hpo, (hdisp.own_W (.inl hpo)).2,
           hown' q (hdisp.mapped q (hPS hpo)) (hdisp.own q (hPS hpo)).1
             (fun ⟨j, hj, hl⟩ ↦ hdisp.linesApart j hj q hl (hPF hpo)), hnsave q (hPS hpo)⟩
   -- The blocks after the claims.
@@ -462,7 +478,7 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
     rbx := hrbx
     r13 := hr13
     agree := fun q hq ↦ (FillTab.clearIt_ne hq).symm
-    itMapped := hk2 _ (hk12 _ (hk1 _ (hdisp.mapped _ hitS)))
+    itMapped := hk2 _ (hkF _ (.inr (.inl (FillTab.inRange_self _))))
     T57 := h.T57
     mid := hmid2
     words := hwords

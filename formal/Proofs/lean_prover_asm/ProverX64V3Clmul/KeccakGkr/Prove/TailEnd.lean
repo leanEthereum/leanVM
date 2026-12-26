@@ -95,16 +95,11 @@ theorem RunT.stackCall (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs)))
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q hq p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1
-      (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ho ↦ ?_)
-      fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos',
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun _ h ↦ h.elim)
+      (fun i hi hpos' ↦ (h.disp.tls i hi).2.1 hpos') fun _ hb ↦ .inl hb,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
-    psAt_keep h.ps hf.1 hsame (fun p hp ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
-    fun hT q hq ↦ (hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact h'
+    psAt_keep h.ps hsame (fun p hp ↦ ⟨fun hin ↦ ?_, fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
+    fun hT ↦ started_trans (h.started hT) (.of_eq fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq))⟩
   · rcases hp with hp | hp | hp | hp
     · exact he.ps_not_prov hin (h.born (.inl hp))
     · exact (he.psBytes_off (.inl hin)).1 (he.scratch_call hr hp)
@@ -152,7 +147,7 @@ theorem drop_region0 {B : Cut2} (hB : DropCut B) {g : Nat → BitVec 64} (hfx : 
 
 /-- A leaf of a drops cut at RSP `8` below the frame's region: RSP `2000` below the entry's. -/
 theorem drop_rsp {A : Cut2} (hAc : DropCut A) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c)))
     {S : SState} {d : MachineData} (hm : Match (A.envAt k g st.data) S d)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000 := by
   rw [show rspOf d = _ from hm.regs .rsp _ hrsp]
@@ -162,13 +157,13 @@ theorem drop_rsp {A : Cut2} (hAc : DropCut A) {P : (Nat → BitVec 64) → Machi
 
 /-- **The opening across a call** that changes only the runtime's memory, its stack, the bytes `G`
 and unmapped memory, from the leaf `d1` of a cut at `d`, which agrees with it. -/
-theorem opening_call (he : Entry c) {σc σ2 : RtState} {bl bl' : List Region} {G : BitVec 64 → Prop}
+theorem opening_call (he : Entry c) {σc σ2 : RtState} {bl bl' : List Region} {G Gr : BitVec 64 → Prop}
     {d d1 d2 : MachineData} {o : ProverAsm.Model.KeccakGkr.Opening}
     (hop : KeccakOpeningAt (fun p ↦ ¬σc.own p ∧ ¬InRegions bl p ∧ ¬scratchRet c.m0 c.n p ∧
       (d.dmem.get? p).isSome) d.dmem (reg c.m0 .rdi) o.point o.slices)
     (hag1 : ∀ p, ¬scratchRet c.m0 c.n p → d1.dmem.get? p = d.dmem.get? p)
     (hr1 : rspOf d1 = rspOf c.m0 - BitVec.ofNat 64 2000)
-    (hpost : RtPost c.rt c.S σc σ2 G d1 d2) (hG : ∀ p, G p → InRegions bl p)
+    (hpost : RtPostRel c.rt c.S σc σ2 G Gr d1 d2) (hG : ∀ p, G p → InRegions bl p)
     (hbl : ∀ p, InRegions bl' p → InRegions bl p) :
     KeccakOpeningAt (fun p ↦ ¬σ2.own p ∧ ¬InRegions bl' p ∧ ¬scratchRet c.m0 c.n p ∧
       (d2.dmem.get? p).isSome) d2.dmem (reg c.m0 .rdi) o.point o.slices := by
@@ -191,7 +186,7 @@ theorem opening_call (he : Entry c) {σc σ2 : RtState} {bl bl' : List Region} {
 writing nothing, RSP `8` below the frame's region, to `B`: the drops without it. -/
 theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : DropCut A)
     (hBc : DropCut B) {g : Nat → BitVec 64} {st : MachineState} {b : Region} {bl : List Region}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun _ d ↦ PD c pl (b :: bl) d) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun _ d ↦ PD c pl (b :: bl) d) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" i)) (hi : B.i = i)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : st1.data.regs.get64 .rdi = b.1)
@@ -199,7 +194,7 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     (hok : callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true)
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st2) st1 := by
+      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
   let env := A.envAt k g st.data
   have hb0' := drop_region0 (k := k) hAc hA.fixed.base_eq st.data
@@ -208,7 +203,6 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     fun p hns ↦ hs1 p fun hin ↦ hns (lim0_stack he hb0' hin)
   have hk1 := hm.kept_ro hA.wf
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ lim0_stack he hb0' hp
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 := drop_rsp hAc hA hm hrsp
   have hpre := hrun1.rtPre he hr1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -217,7 +211,10 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     show (st1.data.regs.get64 .rdi, b.2) ∈ _
     rw [hrdi]; exact hbl.1
   obtain ⟨hbm, hbw, hb0, -⟩ := hpre.2.2.1.2.2 _ hlive
-  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf1⟩ hi
+  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
+      show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
+      rw [show st1.data.regs.get64 .rdi = _ from hrdi]
+      exact free_off he hr1 (b := b) fun p hp ↦ he.prov_off ((hrun1.blocks b List.mem_cons_self).2 p hp)⟩⟩, hdf1⟩ hi
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOfT c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
@@ -227,9 +224,9 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
   rw [hrd] at hpost hl
   have hrun2 := hrun1.free he hr1 hpos hdisj hpost hl
   have hg' : gC [] [] [] env st2.data = g := rfl
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (List.mem_singleton_self _)
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (List.mem_singleton_self _)
       (Wx := InRange b.1 b.2) (fun p h ↦ .inr (.inl ⟨b, List.mem_cons_self, h⟩)) hpost.1.2
-      hpost.2.2.2.1 hpost.1.1 _ _,
+      hpost.2.2.2.1 hpost.1.1 _ _ (hrun1.blocks b List.mem_cons_self).2,
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _),
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcov (H' := NoH _) (fun a h ↦ h) a
@@ -245,12 +242,12 @@ theorem drop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
 block, writing nothing. -/
 theorem drop_skip {A B : Cut2} (hBc : DropCut B) (he : Entry c) {g : Nat → BitVec 64}
     {st st1 : MachineState} {cap ptr : BitVec 64} {bl : List Region}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun _ d ↦ PD c pl (vecBl cap ptr ++ bl) d) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun _ d ↦ PD c pl (vecBl cap ptr ++ bl) d) g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : st1.pc = Host.addrOf (k + B.i)) (h0 : cap = 0) (hww : writesWithin S [] = true)
     (hok : edgeOkF 18 [] A B 8 S [] = true)
     (hcov : (A.dirty ++ []).all (covered [] [] A B) = true) :
-    At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st1 := by
+    At2 k c.m0 2008 (OutT c) NoH B (fun _ d ↦ PD c pl bl d) g st1 (rtRel (RelC c)) := by
   obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
   have hv : vecBl cap ptr = [] := by unfold vecBl; simp [h0]
   rw [hv, List.nil_append] at hrun hop hpos hdisj
@@ -291,8 +288,8 @@ theorem vecBl_ne {cap ptr : BitVec 64} (h : cap ≠ 0) :
 /-- The same cut with another state predicate holding. -/
 theorem at2_withP {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A P g st) (h : P' g st.data) :
-    At2 k c.m0 2008 (OutT c) NoH A P' g st :=
+    (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c))) (h : P' g st.data) :
+    At2 k c.m0 2008 (OutT c) NoH A P' g st (rtRel (RelC c)) :=
   { hA with p := h }
 
 /-- **A conditional drop**: from a drops cut whose walk ends at `B` (capacity `0`) or in a call of
@@ -300,27 +297,27 @@ theorem at2_withP {A : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pro
 theorem cdrop (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : DropCut A)
     (hBc : DropCut B) {j jp : Nat} {blB : (Nat → BitVec 64) → List Region}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun g d ↦ PD c pl (vecBl (g j) (g jp) ++ blB g) d) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (fun g d ↦ PD c pl (vecBl (g j) (g jp) ++ blB g) d) g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) :
     -- the skip
     (st1.pc = Host.addrOf (k + B.i) → g j = 0 → writesWithin S [] = true →
       edgeOkF 18 [] A B 8 S [] = true → (A.dirty ++ []).all (covered [] [] A B) = true →
       Eventually (step1 Host.exe)
-        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (fun g d ↦ PD c pl (blB g) d) g st') st1) ∧
+        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (fun g d ↦ PD c pl (blB g) d) g st' (rtRel (RelC c))) st1) ∧
     -- the call
     (Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) → g j ≠ 0 →
       S.reg .rsp = some (.ptr 0 8) → S.reg .rdi = some (.var jp) →
       writesWithin S lim0 = true → callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true →
       (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true →
       Eventually (step1 Host.exe)
-        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (fun g d ↦ PD c pl (blB g) d) g st') st1) := by
+        (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (fun g d ↦ PD c pl (blB g) d) g st' (rtRel (RelC c))) st1) := by
   refine ⟨fun hpc h0 hww hok hcov ↦ .done _ ?_, fun hpc hne hrsp hrdi hww hok hcov ↦ ?_⟩
   · have h := drop_skip (A := A) hBc he (cap := g j) (ptr := g jp)
       (at2_withP (P' := fun _ d ↦ PD c pl (vecBl (g j) (g jp) ++ blB g) d) hA hA.p) hm hpc h0 hww
       hok hcov
     exact at2_withP h h.p
   · have hA' : At2 k c.m0 2008 (OutT c) NoH A
-        (fun _ d ↦ PD c pl ((g jp, 24 * (g j).toNat) :: blB g) d) g st :=
+        (fun _ d ↦ PD c pl ((g jp, 24 * (g j).toNat) :: blB g) d) g st (rtRel (RelC c)) :=
       at2_withP hA (by have := hA.p; rw [vecBl_ne hne] at this; exact this)
     exact (drop_free he hfree hAc hBc hA' hm hpc rfl hrsp (hm.regs .rdi _ hrdi) hww hok hcov).mono
       fun _ h ↦ at2_withP h h.p
@@ -328,9 +325,9 @@ theorem cdrop (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dro
 /-- `c2049` to `c2053`: the last claim's point. -/
 theorem s2049 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2049 (fun g d ↦ PD c pl (dropBl g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2049 (fun g d ↦ PD c pl (dropBl g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2053 (fun g d ↦ PD c pl (bl2053 g) d) g st') st :=
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2053 (fun g d ↦ PD c pl (bl2053 g) d) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2049 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ (cdrop he hfree (dropCut_tbase ..) (dropCut_tbase ..) hA hm).1 hpc
         (cond_eq0 hc.1) wa2049 e2053a e2053a_cov,
@@ -340,9 +337,9 @@ theorem s2049 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 /-- `c2053` to `c2058`: the last claim's weights. -/
 theorem s2053 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2053 (fun g d ↦ PD c pl (bl2053 g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2053 (fun g d ↦ PD c pl (bl2053 g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2058 (fun g d ↦ PD c pl (bl2058 g) d) g st') st :=
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2058 (fun g d ↦ PD c pl (bl2058 g) d) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2053 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ (cdrop he hfree (dropCut_tbase ..) (dropCut_tbase ..) hA hm).1 hpc
         (cond_eq0 hc.1) wa2053 e2058a e2058a_cov,
@@ -352,9 +349,9 @@ theorem s2053 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 /-- `c2058` to `c2063`: the first claim's point. -/
 theorem s2058 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2058 (fun g d ↦ PD c pl (bl2058 g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2058 (fun g d ↦ PD c pl (bl2058 g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2063 (fun g d ↦ PD c pl (bl2063 g) d) g st') st :=
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2063 (fun g d ↦ PD c pl (bl2063 g) d) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2058 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ (cdrop he hfree (dropCut_tbase ..) (dropCut_tbase ..) hA hm).1 hpc
         (cond_eq0 hc.1) wa2058 e2063a e2063a_cov,
@@ -364,9 +361,9 @@ theorem s2058 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 /-- `c2063` to `c2066`: the weights' clone. -/
 theorem s2063 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2063 (fun g d ↦ PD c pl (bl2063 g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2063 (fun g d ↦ PD c pl (bl2063 g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2066 (fun g d ↦ PD c pl (bl2066 g) d) g st') st :=
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2066 (fun g d ↦ PD c pl (bl2066 g) d) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2063 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ (drop_free he hfree (dropCut_tbase ..) (dropCut_tbase ..)
         (B := c2066) (b := (g 43, 38400)) (bl := bl2066 g)
@@ -377,9 +374,9 @@ theorem s2063 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 /-- `c2066` to `c2070`: the segment. -/
 theorem s2066 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2066 (fun g d ↦ PD c pl (bl2066 g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2066 (fun g d ↦ PD c pl (bl2066 g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2070 (fun _ d ↦ PD c pl [] d) g st') st :=
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2070 (fun _ d ↦ PD c pl [] d) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2066 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ (cdrop he hfree (blB := fun _ ↦ []) (dropCut_tbase ..)
         (dropCut_tbase ..) hA hm).1 hpc (cond_eq0 hc.1) wa2066 e2070a e2070a_cov,
@@ -394,9 +391,9 @@ theorem dropCut_2046 : DropCut c2046 := ⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩
 /-- **`c2046` to `c2049`**: the disabled span's drop, which writes only its stack. -/
 theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2049 (fun g d ↦ PD c pl (dropBl g) d) g st') st := by
+      (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2049 (fun g d ↦ PD c pl (dropBl g) d) g st' (rtRel (RelC c))) st := by
   refine At2.walk hp hA w2046 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, hpos, hdisj⟩ := hA.p
   let env := c2046.envAt k g st.data
@@ -407,7 +404,6 @@ theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     fun p hns ↦ hs1 p fun hin ↦ hns (lim0_stack he hb0' hin)
   have hk1 := hm.kept_ro hA.wf
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ lim0_stack he hb0' hp
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 := drop_rsp hAc hA hm r2046.1
   have hpre := hrun1.rtPre he hr1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -433,7 +429,7 @@ theorem span_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (Rc := RcOfT c env) e2049 fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨hpost, hdf2⟩ := hq
   have hrun2 := hrun1.stackCall he hr1 hpost
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (List.mem_singleton_self _)
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (List.mem_singleton_self _)
       (Wx := fun _ ↦ False) (fun _ h ↦ h.elim) hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
     fun q hq ↦ (by cases hq), fresh2_none (Nat.le_refl _),
     fun q hq ↦ (by cases hq), fun q hq ↦ ?_,
@@ -458,7 +454,7 @@ abbrev Done (c : Call)
 the cut has it, and the run's facts and the exit's give `ProvePost`. -/
 theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2070 (fun _ d ↦ PD c pl [] d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2070 (fun _ d ↦ PD c pl [] d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Done c pl) st := by
   obtain ⟨hdf, ⟨o, sp', pf', hdrive, lines, pv, σc, hrun, hop⟩, -, -⟩ := hA.p
   obtain ⟨hn1, hn2, hlo, hbase, hn, hS⟩ := he.rsp_toNat
@@ -531,7 +527,7 @@ theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
     · exact .inr (.inr (.inr h))
     · exact .inr (.inr (.inl h))
   refine .done _ ⟨h1, h2, o, sp', pf', hdrive, σc, pv,
-    ⟨hsv, hrun'.frame.2.1, hrun'.frame.2.2.1, fun p hp ↦ hso p fun h ↦ hp (hchg p h),
+    ⟨saved_rt _ hsv (fun _ h ↦ h.elim .inl fun h ↦ .inr h.symm), hrun'.frame.2.1, hrun'.frame.2.2.1, fun p hp ↦ hso p fun h ↦ hp (hchg p h),
       fun p hp ↦ ?_, hrun'.frame.2.2.2.2.2⟩,
     hm.df.trans hdf, fun p hp ↦ hprov p (hrun'.born (.inl hp)), hrun'.ps,
     openingAt_move hop fun p hp ↦ ⟨hp.1, hag p⟩, hrun'.keep, lines, hrun'.disp,
@@ -546,7 +542,7 @@ theorem ret_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → B
 `ProvePost`. -/
 theorem tail_2046 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c2046 (fun g d ↦ PD c pl (dropBl g) d) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Done c pl) st :=
   (span_step hp he hspan hA).bind fun _ h1 ↦ (s2049 hp he hfree h1).bind fun _ h2 ↦
     (s2053 hp he hfree h2).bind fun _ h3 ↦ (s2058 hp he hfree h3).bind fun _ h4 ↦

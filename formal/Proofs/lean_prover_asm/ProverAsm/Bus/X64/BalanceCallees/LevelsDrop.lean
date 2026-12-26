@@ -8,6 +8,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Bridge.ProverX64V3Clmul.Code.Field.Gf264x3F192Enumerate
 
 /-!
@@ -95,7 +96,7 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
   have hl : Kraken.label! levelsDropLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hf := fpre_of hpre
-  have hA := entry_at (k := k) (old := []) 0 [1] hf (oldOk_nil S objs m0) hS
+  have hA := (entry_at (k := k) (old := []) 0 [1] hf (oldOk_nil S objs m0) hS).toRel (rel := rtRel σ.own)
   let env := (entryC 40 objs 0 [1]).envAt k (g0 40 m0) m0
   have e0 : env.load 1 8 8 = env.load 1 0 8 := load_eq hpre (o := 0) (by simp)
   have e88 : env.load 1 96 8 = env.load 1 88 8 := load_eq hpre (o := 88) (by simp)
@@ -106,23 +107,14 @@ theorem levelsDrop_spec (hp : Placed code k) (hS : 40 ≤ S) : LevelsDropSpec rt
   · -- every range empty: the return
     have hrt : RtAt rt σ m0 [] σ m0 := by
       obtain ⟨-, hinv, hla, -, hg, -⟩ := hpre.1
-      exact ⟨hinv, hla, hg, fun _ h => .inl h⟩
+      exact ⟨hinv, hla, ProverAsm.Runtime.RtTail.refl hg, fun _ h => .inl h⟩
     obtain ⟨h1, h2, h3, -, hpost, -⟩ :=
-      exit_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
+      exit_rt_rt hf (oldOk_nil S objs m0) hS hA (entry_regions 40 objs 0 [1] m0) hm hpc exit_ok exit_lim
         exit_lim' hpre.2.1 hrt
-    refine .done _ (.inl ⟨h1, h2, ⟨hpost.1, hpost.2.1, hpost.2.2.1, hpost.2.2.2.1.mono fun a h => ?_,
-      fun a ha => ?_, hpost.2.2.2.2.2⟩, h3⟩)
-    · rcases h with h | h | (⟨j, hj, -⟩ | ⟨r, hr, -⟩) | h
-      · exact .inl h
-      · exact .inr (.inl h)
-      · cases hj
-      · cases hr
-      · exact .inr (.inr (.inr h))
-    · rcases hpost.2.2.2.2.1 a ha with h | h | (⟨j, hj, -⟩ | ⟨r, hr, -⟩)
-      · exact .inl h
-      · exact .inr (.inl h)
-      · cases hj
-      · cases hr
+    refine .done _ (.inl ⟨h1, h2, hpost.mono_rt fun a h => ?_, h3⟩)
+    rcases h with (⟨j, hj, -⟩ | ⟨r, hr, -⟩)
+    · cases hj
+    · cases hr
   -- a range not empty: unreachable
   all_goals
     exfalso

@@ -16,7 +16,8 @@ public import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape slotWeights)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -52,12 +53,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 /-- **The zeroing's loop**: from its head, a stop, the first segment's head or the end. -/
 theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
-        (PO rt S σ X lines D m0 sh c wp first count) g' st') ∨
+        (PO rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines))) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-        (PX rt S σ X lines D m0 sh c first count) g' st')
+        (PX rt S σ X lines D m0 sh c first count) g' st' (rtRel (SwRel σ X lines)))
       st :=
   Cfg.spec2 (fun _ ↦ zC) (fun _ ↦ Hb sh) (fun _ ↦ PZ rt S σ X lines D m0 sh c)
     (fun _ g _ ↦ lenOf sh - (g 27).toNat)
@@ -80,7 +81,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) (hfree : FreeSpec rt (S + frameBytes))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-      (PX rt S σ X lines D m0 sh c first count) g st) :
+      (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (Done rt S σ X lines D sh c first count m0) st := by
   obtain ⟨hL, hO⟩ := hA.p
   have hvars : (xC.envAt k g st.data).vars = g := rfl
@@ -182,8 +183,12 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
         have hm0 := this _ hsr
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hm0
         exact not_isNone_of_isSome hm0 h
-  refine free_call (n := 24 * nOf sh c) hfree hpc hpre1 hdf1 hlive
-    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
+  refine free_call_off (n := 24 * nOf sh c) hfree hpc hpre1 hdf1 hlive (fun i hi hs ↦ ?_)
+    fun st2 σ' hpc2 hrsp2 hsv2 hdf2 hf2 hl2 _ ↦ .done _ ⟨hpc2.trans hret, by rw [hrsp2, hrsp1], ?_⟩
+  · -- `eq`'s block is off the entry's stack.
+    unfold scratchRet at hs
+    rw [hrsp1, hrdi1] at hs
+    exact born_not_scratchRet hpre (heqb.2 _ (inRange_add hi (by omega))) hs
   -- What `free` keeps: memory but the runtime's, its stack and `eq`'s block.
   have hkeep2 : ∀ p, (st1.data.dmem.get? p).isSome → ¬ σc.own p →
       ¬ scratchRet m0 (S + frameBytes) p →
@@ -202,7 +207,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   -- `out`'s bytes.
   have hout2 : ∀ i < 24, st2.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
       st1.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) := fun i hi ↦ by
-    refine hkeep2 _ (hf1.1 _ (hpre.out.1 i hi)) (Area.not_own hpre.out hf1 hi) (fun hs ↦ ?_)
+    refine hkeep2 _ (hf1.1 _ (fun h ↦ h.elim (hpre.out.2.2.2.2 i hi).1 (hpre.out.2.2.2.2 i hi).2) (hpre.out.1 i hi)) (Area.not_own hpre.out hf1 hi) (fun hs ↦ ?_)
       fun hin ↦ ?_
     · rw [scratchRet_iff hT htop, toNat_add_of_lt (by omega)] at hs
       omega
@@ -243,13 +248,16 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     · rw [hrdi1] at h
       exact hR1.blOff _ List.mem_cons_self q h hs
     · exact not_isNone_of_isSome (hR1.disp.mapped q hs) h
-  refine ⟨⟨fun r hr ↦ (hsv2.1 r hr).trans (hcs' r hr), hf1.1.trans hsv2.2⟩, hdf2, σ', g 25,
+  have hF : Frame rt σ σ' (W S D m0) (oldLine X lines) m0 st2.data :=
     Frame.drop_gift ((hR1.frame.trans hf2).mono (fun p hp ↦ hp.elim id fun h ↦ .inl (by
-      unfold scratch at h ⊢; rw [hrsp1] at h; exact h)) fun _ h ↦ h) fun p hp ↦ ?_,
+      unfold scratch at h ⊢; rw [hrsp1] at h; exact h)) fun _ h ↦ h) fun p hp ↦ by
+        rw [hrdi1] at hp
+        exact (hR1.blocks _ List.mem_cons_self).2 p hp
+  refine ⟨⟨fun r hr ↦ (hsv2 r hr).trans (hcs' r hr), hF.1⟩, hdf2, σ', g 25, hF,
     w0, w8, w16, fun e he ↦ ?_, hL.bne, hL.bal, ?_, fun i hi ↦ ?_, fun b hb hpos hnl ↦ ?_, l', ?_, hR1.born,
-    fun i hi p hp hin ↦ ?_, fun hT q hq ↦ ?_⟩
-  · rw [hrdi1] at hp
-    exact (hR1.blocks _ List.mem_cons_self).2 p hp
+    fun i hi p hp hin ↦ ?_, fun hT ↦ since_give (hR1.since hT) hf2
+      (fun q hq ↦ .inl ((hR1.blocks _ List.mem_cons_self).2 q (by rw [hrdi1] at hq; exact hq)))
+      (PoolAt.array (hR1.disp.pool hT).pool).2 fun q hq ↦ hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_workers hT hq))⟩
   · -- The entries: kept by the end's walk and by `free`.
     have he' : e < lenOf sh := he
     obtain ⟨hmapo, hnwo, hoa, hborno⟩ := hL.out_sub (e := e) (n := 24) (by omega) (by omega)
@@ -302,12 +310,8 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     exact (List.mem_erase_of_ne (Ne.symm (hR1.fresh _ List.mem_cons_self b hb hpos hnl))).mpr
       (hR1.keep b hb hpos hnl)
   · -- The dispatch's shared memory.
-    refine Mle.FillTab.DispAt.of_agree hR1.disp hf2.1 (fun q hq ↦ hf2.2.2.2.1 q (hnS q hq))
-      (fun q hq ho ↦ ?_) fun i hi hpos ↦ ?_
-    · rcases hf2.2.2.2.2.1 q ho with h | h | h
-      · exact hnS q hq (.inl h)
-      · exact hnS q hq (.inr (.inr (.inr h)))
-      · exact hnS q hq (.inr (.inr (.inl h)))
+    refine hR1.disp.of_run hf2 (fun q hq ↦ hf2.2.2.2.1 q (hnS q hq)) (fun q hg hs ↦ hnS q hs (.inr (.inr (.inl hg))))
+      (fun i hi hpos ↦ ?_) fun b hb ↦ .inl (by rw [hl2] at hb; exact List.mem_of_mem_erase hb)
     · rw [hl2, hrdi1]
       refine (List.mem_erase_of_ne fun he ↦ ?_).mpr ((hR1.disp.tls i hi).2.1 hpos)
       have hp0 : 0 < (lineBlock (l' i)).2 := by
@@ -322,8 +326,6 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   · -- `buf`'s bytes are none of the new lines'.
     exact hR1.blOff _ (List.mem_cons_of_mem _ List.mem_cons_self) p hin
       (.inl (.inr (.inr ⟨i, hi, hp⟩)))
-  · -- The workers' array.
-    exact (hf2.2.2.2.1 q (hnS q (Mle.FillTab.Disp.shared_of_array hT hq))).trans (hR1.arr hT q hq)
 
 /-- **`slot_weights` meets its contract** or stops at a panic entry, given `eq_table`'s contract
 (`EqTableSpec`, with the dispatch `X`), `malloc`'s at its call and `free`'s at its tail call. -/
@@ -337,12 +339,12 @@ theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpe
     Nat.add_zero]
   -- From the end.
   have hX : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-      (PX rt S σ X lines D m0 sh c first count) g st → Eventually (step1 Host.exe) (fun st ↦
+      (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines)) → Eventually (step1 Host.exe) (fun st ↦
         (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
           SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
     (edgeX hpre hp hfree h).mono fun _ h ↦ .inl h
   -- From `malloc`'s return.
-  have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st →
+  have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines)) →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
     refine Eventually.bind (edgeM hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))

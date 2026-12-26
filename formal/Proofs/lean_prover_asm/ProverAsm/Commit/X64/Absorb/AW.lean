@@ -120,11 +120,14 @@ theorem cK_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat} {g : Nat → BitVec 64}
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
-      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0) :
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
-      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s) ∨
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s
+        (rtRel σ0.own)) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
-        (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s0 :=
+        (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
+          (rtRel σ0.own)) s0 :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cI_next h hS hA hm hc.1 hpc) fun _ h => .inl h,
       fun _ ⟨hm, hc, hpc⟩ => Eventually.mono (cM_tops h hS hSm hmc hA hm hc.1 hpc) fun _ h => .inr h, trivial⟩
@@ -135,11 +138,14 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
-      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
+      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
-      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s) ∨
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s
+        (rtRel σ0.own)) ∨
       IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
-        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s) s)
+        (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+          (rtRel σ0.own)) s)
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -174,7 +180,7 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     have hpos : 0 < fl.2 := flags_pos h hbl h24f (fun h0 => (hnone h0).1) hsome
     have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eCM_ww
     have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
     have hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
         s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
       (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
@@ -233,7 +239,8 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         (fun hs => .inl (callee_out hrt hSc hrsp hs).1) (fun hw => .inl (.inr (.inr (xn_xa (hW a hw))))),
         fun r b nr hr i hi hrc => (hregOk r b nr hr).call_apart hrt hSc hX hσ1 hrsp
           (G := BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs))
-          (fun a h => xn_xa (hW a h)) hi (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), hsv.2, hsv.1⟩,
+          (fun a h => xn_xa (hW a h)) hi (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), Kept.toRel
+            hsv.2, hsv.1⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eCM_cov h))
         (fun h => .inr (.inl h)), ?_⟩

@@ -114,7 +114,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 /-- **`v`'s bytes outside a range of its words** across a change of memory: what changed is the
 runtime's, stack, unmapped, or that range's or the scratch's. -/
 theorem v_out_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
-    {d d' : DataMem} {R : BitVec 64 → Prop} (hso : SameOutside d d' R) (hk : Kept m0.dmem d)
+    {d d' : DataMem} {R : BitVec 64 → Prop} (hso : SameOutside d d' R) (hk : KeptRel (rtRel σ.own) m0.dmem d)
     {a m : Nat} (hm : 0 < m) (ham : a + m ≤ xs.length)
     (hR : ∀ x, R x → σ.own x ∨ scratchRet m0 S x ∨
       InRange (reg m0 .rdi + BitVec.ofNat 64 (8 * a)) (8 * m) x ∨
@@ -136,7 +136,7 @@ theorem v_out_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
   · exact v_not_piece hpre (o' := 0) (m' := (reg m0 .rcx).toNat) (by
       obtain ⟨-, -, -, -, -, -, -, h48, -⟩ := pre_parts hpre; omega) (by simp) hi (by
         rw [show 8 * 0 = 0 from rfl, BitVec.add_zero]; exact h)
-  · have := hk _ (VS.mapped hpre hvs)
+  · have := hk.getRt (VS.ok hpre hvs).1 (VS.mapped hpre hvs)
     rw [Option.isNone_iff_eq_none.mp h] at this
     cases this
 
@@ -208,7 +208,7 @@ theorem cur_nodup (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A cur B : 
 
 /-- **Eager `drift::sort`'s precondition** on `cur`, the scratch, the closure `e` in R9. -/
 theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) (hdf : d.df = false) (hkeep : Keeps σ S m0 d.dmem) {A cur B : List Nat}
     (h0 : 0 < cur.length) (hv : UsizesAt d.dmem (reg m0 .rdi) (A ++ cur ++ B))
     (hperm : (A ++ cur ++ B).Perm xs) (hrdi : reg d .rdi = reg m0 .rdi + BitVec.ofNat 64 (8 * A.length))
@@ -230,7 +230,7 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
   unfold DriftSortPre
   simp only [hrdi, hrsi, hrdx, hrcx, hr9]
   refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
-    fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk _ (hms i hi),
+    fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk.getRt ((hrs _ (.tail _ (.head _))).2.1 i hi) (hms i hi),
     by omega, h48, fun _ => hr8, clos_of hpre hkeep,
     callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -241,7 +241,7 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
 /-- **`median3_rec`'s precondition** on `cur`, its three runs of `n / 8` words at `cur`'s words `0`,
 `4 (n / 8)` and `7 (n / 8)`, the closure `e` in R8. -/
 theorem median3_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) (hdf : d.df = false) (hkeep : Keeps σ S m0 d.dmem) {A cur B : List Nat}
     (h8 : 8 ≤ cur.length) (hv : UsizesAt d.dmem (reg m0 .rdi) (A ++ cur ++ B))
     (hperm : (A ++ cur ++ B).Perm xs)

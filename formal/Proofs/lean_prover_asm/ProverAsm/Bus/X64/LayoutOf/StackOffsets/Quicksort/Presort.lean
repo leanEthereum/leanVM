@@ -75,7 +75,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 /-- **A piece of the scratch across a leaf** from a cut with no born region. -/
 theorem piece_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hc : FrameCut A)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st (rtRel σ.own)) (hc : FrameCut A)
     (hb : A.born = []) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable A) = true) {o : Nat} {ys : List Nat}
     (h : o + ys.length ≤ (reg m0 .rcx).toNat) (hp : Piece m0 st.data o ys) : Piece m0 st'.data o ys :=
@@ -84,11 +84,11 @@ theorem piece_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 
 /-- The facts a leaf from a presort cut keeps. -/
 theorem sf_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hc : FrameCut A) (hb : A.born = []) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hw : writesWithin Sy (writable A) = true) (hsf : SF m0 xs e c g st.data) :
     st'.data.df = false ∧ rt.Inv σ st'.data.dmem ∧ Keeps σ S m0 st'.data.dmem ∧
-      SF m0 xs e c g st'.data ∧ Kept m0.dmem st'.data.dmem := by
+      SF m0 xs e c g st'.data ∧ KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := by
   obtain ⟨hdf, hinv, hreg, -, -⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, h5, hv⟩ := hsf
   exact ⟨(Coarsen.df_leaf hm).trans hdf, inv_leaf hpre hS hA hc hreg.bornVS hm hw hinv,
@@ -103,7 +103,7 @@ theorem room (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (h : xs.length �
 /-- The call leaf's RSP: the frame's base. -/
 theorem rsp_call {A : Cut2} (hAs : A.rs = rs0) {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hm : Match (A.envAt k g st.data) Sy st1.data)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st (rtRel σ.own)) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128 := by
   rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
   show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -118,7 +118,7 @@ theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hBs : B.rs = rs0) (hBro : B.ro = ro0) (hBb : B.born = []) (hBd : B.dirty = [(0, 0, 128)])
     (hBa : B.aliases = clos2) (hBbd : B.bounds = []) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hsf : SF m0 xs e c g st.data) (hm : Match (A.envAt k g st.data) Sy st1.data) {rdi rsi : Sym}
     (hargs : Args Sy rdi rsi spL slenL) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call sort4Label i)) (hi : B.i = i)
@@ -131,7 +131,7 @@ theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
         (j + 4 ≤ o' ∨ o' + ys.length ≤ j) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
   have hcA : FrameCut A := ⟨by rw [hAs]; rfl, fun q hq => by rw [hAd] at hq; simpa using hq⟩
@@ -173,7 +173,7 @@ theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hBs : B.rs = rs0) (hBro : B.ro = ro0) (hBb : B.born = []) (hBd : B.dirty = [(0, 0, 128)])
     (hBa : B.aliases = clos2) (hBbd : B.bounds = []) {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hsf : SF m0 xs e c g st.data) (hm : Match (A.envAt k g st.data) Sy st1.data) {rdi rdx : Sym}
     (hargs : Args Sy rdi (.lit 8) rdx cAddr) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call mergeLabel i)) (hi : B.i = i)
@@ -190,7 +190,7 @@ theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
         (b + 8 ≤ o' ∨ o' + ys.length ≤ b) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
   have hcA : FrameCut A := ⟨by rw [hAs]; rfl, fun q hq => by rw [hAd] at hq; simpa using hq⟩

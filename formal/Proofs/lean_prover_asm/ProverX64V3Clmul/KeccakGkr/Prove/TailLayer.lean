@@ -40,10 +40,10 @@ theorem perm_swap3 (A B C : List Region) : (A ++ (B ++ C)).Perm (B ++ (A ++ C)) 
 code offset `576`, the old claim's blocks to free, or a stop. -/
 theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st) :
+    (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
       At2 k c.m0 2008 (OutT c) NoH c2002
-        (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' ∨ AtStop st') st := by
+        (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st' (rtRel (RelC c)) ∨ AtStop st') st := by
   obtain ⟨⟨hdf, h30, h31, -, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
     hwh⟩, hlt⟩ := hA.p
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -60,7 +60,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
       q.1 = 0 ∧ q.2.2 ≤ 2016 := by decide
   have hs1 := hm.sameOutside_within hA.wf ww1992
   have hk1 := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' hlimW hp
   have hr1 := drop_rsp hAc hA hm rsp1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -279,8 +279,9 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
           exact ⟨b, List.mem_append_right _ (by simp [loopRest, hb]), hin⟩))
   have hg' : gC [] [] [] env st2.data = g := rfl
   have hBc : DropCut c2002 := dropCut_tbase _ _ _ _
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (clim := climPL) List.mem_cons_self
-      (fun q hq ↦ ?_) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _,
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (clim := climPL) List.mem_cons_self
+      (fun q hq ↦ ?_) hrp.1.2 hrp.2.2.2.1 hrp.1.1 _ _
+      (fun q h ↦ hrun1.gv_prov (F := []) (fun b hb ↦ by cases hb) (.inr (.inr h))),
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _),
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun x h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e2002_cov (H' := NoH _) (fun a h ↦ h) x
@@ -294,7 +295,7 @@ theorem layer_step (hp : Placed WitnessProve.code k) (he : Entry c)
         simp only; rw [inRange_iff he.apart3.2.1] at hq; omega, by
         simp only; rw [inRange_iff he.apart3.2.1] at hq; simp only [psSize] at hq; omega⟩
     · exact .inr (.inr (prov_outT (hrun1.pvFrom q hq)))
-    · rcases (Disp.W_congr hrun1.arr q).mp hq with h | h | ⟨i, hi, hin⟩
+    · rcases Disp.W_since hrun1.started hq with h | h | ⟨i, hi, hin⟩
       · exact .inr (.inr (.inl (.inl (.inr (.inr (.inl h))))))
       · exact .inr (.inr (.inl (.inl (.inr (.inr (.inr (.inl h)))))))
       · exact .inr (.inr (prov_outT (hrun1.linesFrom i hi q hin)))

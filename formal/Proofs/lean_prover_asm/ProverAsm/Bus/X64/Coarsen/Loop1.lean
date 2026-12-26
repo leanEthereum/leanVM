@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.Coarsen.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrCoarsen
@@ -53,16 +54,16 @@ def σE : List (Nat × Sym) :=
 /-- **From the entry to the first loop's head.** -/
 theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st)
+      (fun st => ∃ g, At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hdf, hrt0, -, hlen, -, -, -, -⟩ := pre_parts hpre
   have hn := len16 hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hrt : RtAt rt σ0 m0 σ0 st'.data :=
-    rtAt_leaf (lim := [(0, 0, 96)]) hpre hS hA rfl rfl hm (by decide +kernel) (by decide +kernel)
-      ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+    rtAt_leaf (lim := [(0, 0, 96)]) hpre.base hS hA rfl rfl hm (by decide +kernel) (by decide +kernel)
+      ⟨hrt0.2.1, ⟨hrt0.2.2.1, hrt0.2.2.2.2.1, rfl, rfl⟩, fun a h => .inl h⟩
   have h3 : (entry.envAt k (g0 m0) m0).vars 3 = reg m0 .rdx := g0_reg .rdx
   have h4 : (entry.envAt k (g0 m0) m0).vars 4 = reg m0 .rsi := g0_reg .rsi
   refine .done _ ⟨_, hA.next (B := h1) hm hpc (σ := σE) (p := 3) (lim := [(0, 0, 96)])
@@ -85,8 +86,7 @@ theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS
 theorem run_addr (hpre : CoarsenPre rt S σ0 ones m0) {j i : Nat} (hj : 16 * j + i < 16 * ones.length) :
     (reg m0 .rsi + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 i).toNat =
       (reg m0 .rsi).toNat + 16 * j + i := by
-  obtain ⟨-, -, -, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
-  obtain ⟨⟨hnw, -⟩, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
+  obtain ⟨⟨hnw, -⟩, -⟩ := (pre_runs hpre (by omega)).1 (reg m0 .rsi, 16 * ones.length) (by simp)
   unfold NoWrap at hnw
   simp only at hnw
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
@@ -100,8 +100,8 @@ theorem run_facts (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {j : Nat}
     NoWrap b 16 ∧ Apart b 16 (rspOf m0 - BitVec.ofNat 64 96) 104 ∧ Apart b 16 (reg m0 .rdi) 24 ∧
       ∀ i < 16, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   intro b
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  obtain ⟨-, -, -, -, -, ⟨hall, hpw⟩, -⟩ := pre_parts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre.base
+  obtain ⟨hall, hpw⟩ := pre_runs hpre (by omega)
   obtain ⟨⟨hnw, hap⟩, -⟩ := hall (reg m0 .rsi, 16 * ones.length) (by simp)
   have hb : b.toNat = (reg m0 .rsi).toNat + 16 * j := by
     have := run_addr hpre (j := j) (i := 0) (by omega)
@@ -132,18 +132,18 @@ theorem run_words (hpre : CoarsenPre rt S σ0 ones m0) {j : Nat} (hj : j < ones.
 
 /-! ## The first loop's head -/
 
-/-- The empty result. -/
-theorem nil_post (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : MachineData}
-    (hsv : Saved m0 d) (hdf : d.df = false)
+/-- The empty result, for a run that states what it keeps with `rtRel`. -/
+theorem nil_post_rt (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {d : MachineData}
+    (hsv : SavedRel (rtRel σ0.own) m0 d) (hdf : d.df = false)
     (hso : SameOutside m0.dmem d.dmem (fun a => InRange (rspOf m0 - BitVec.ofNat 64 96) 96 a ∨
       InRange (reg m0 .rdi) 24 a ∨ σ0.own a ∨ Unm m0 a ∨ Out σ0 S m0 a))
     (hrt : RtAt rt σ0 m0 σ0 d) (hc : UsizeAt d.dmem (reg m0 .rdi) 0)
     (hpw : UsizeAt d.dmem (off (reg m0 .rdi) 8) 8) (hl : UsizeAt d.dmem (off (reg m0 .rdi) 16) 0)
     (hnil : ProverAsm.Model.Gkr.coarsen ones 1 = []) : CoarsenPost rt S σ0 ones m0 d :=
-  post_of hpre hS (p := 8#64) hsv hdf hso hrt (fun _ h => h) hc hpw hl (by rw [hnil]; rfl)
+  post_of_rt hpre hS (p := 8#64) hsv hdf hso hrt (fun _ h => h) hc hpw hl (by rw [hnil]; rfl)
     (Nat.le_refl _) (by decide) (by decide) (by decide)
     (by rw [hnil]; exact ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩)
-    (.inl rfl)
+    (.inl rfl) (.inl ⟨rfl, rfl⟩)
 
 /-- The ghosts of `h1`'s state. -/
 theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt k g d).vars j = g j := rfl
@@ -151,9 +151,9 @@ theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt 
 /-- **The first loop's head**: the exit with no run left, else the run. -/
 theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st) :
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
-      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st') st := by
+      At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, j, hj, hpos, h21, hout⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH1 ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -164,7 +164,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     have hjn : j = ones.length := by rw [h0] at h21; simp at h21; omega
     subst hjn
     obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(1, 0, 24)]) (by decide +kernel)
-    have hrt' := rtAt_leaf (lim := [(1, 0, 24)]) hpre hS hA rfl rfl hm (by decide +kernel)
+    have hrt' := rtAt_leaf (lim := [(1, 0, 24)]) hpre.base hS hA rfl rfl hm (by decide +kernel)
       (by decide +kernel) hrt
     have hb1 : (h1.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
       have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
@@ -173,8 +173,8 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     have w8 := usize_leaf (off := 8) (v := .lit 8) hm hb1 (by decide) (by decide +kernel)
     have w16 := usize_leaf (off := 16) (v := .lit 0) hm hb1 (by decide) (by decide +kernel)
     rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w0
-    refine .done _ (.inl (.inl ⟨e1, e2, nil_post hpre hS e3 ((df_leaf hm).trans hdf)
-      (exit_frame hpre hS hA rfl rfl (by decide +kernel) e4) hrt' w0 w8 w16 ?_⟩))
+    refine .done _ (.inl (.inl ⟨e1, e2, nil_post_rt hpre hS e3 ((df_leaf hm).trans hdf)
+      (exit_frame hpre.base hS hA rfl rfl (by decide +kernel) e4) hrt' w0 w8 w16 ?_⟩))
     simpa only [outOf, List.take_length] using hout
   · -- a run left
     have hc1 : (BinOp.apply .and .W64 (g 21) (g 21) == 0#64) = false := by
@@ -184,7 +184,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       have : (g 21).toNat ≠ 0 := fun h => h0 (BitVec.eq_of_toNat_eq (by simpa using h))
       omega
     obtain ⟨hnw, hapf, hapr, hmine⟩ := run_facts hpre hS hjn
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have h20 : g 20 = reg m0 .rsi + BitVec.ofNat 64 (16 * j) := hpos.2
     have h17 := base17 hA
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
@@ -192,7 +192,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre hS hA rfl rfl hm (by decide +kernel)
+      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
         (by decide +kernel) hrt, j, hjn, hpos, h21, hout⟩))
     intro r hr b n hb
     have hr3 : r = 3 := by
@@ -206,8 +206,8 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
     simp only [Prod.mk.injEq] at hb'
     obtain ⟨rfl, rfl⟩ := hb'
     rw [h20]
-    refine ⟨fun i hi => hk _ (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
-      fun _ i hi => (hmine i hi).not_out hpre, fun h => by simp [l1] at h⟩
+    refine ⟨fun i hi => hk.getRt (hmine i hi).2.1 (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
+      fun _ i hi => (hmine i hi).not_out hpre.base, fun h => by simp [l1] at h⟩
     match r2, hb2 with
     | 0, hb2 =>
       have : (some (g 17, 104) : Option (BitVec 64 × Nat)) = some (b2, n2) := hb2
@@ -227,7 +227,7 @@ theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
 /-- The run's words in the current state, read by loads of region `r` at base `g 20`. -/
 theorem run_loads {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk c = true) {j r : Nat}
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk c = true) {j r : Nat}
     (hj : j < ones.length) (h20 : g 20 = reg m0 .rsi + BitVec.ofNat 64 (16 * j))
     (hb : (c.envAt k g st.data).regions[r]? = some (g 20, 16)) :
     (c.envAt k g st.data).load r 0 8 = BitVec.ofNat 64 ones[j].1 ∧
@@ -236,7 +236,7 @@ theorem run_loads {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
   obtain ⟨-, -, -, hmine⟩ := run_facts hpre hS hj
   have he : ∀ o < 16, st.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 o) =
       m0.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 o) :=
-    fun o ho => mine_kept hpre hS hA hc (hmine o ho)
+    fun o ho => mine_kept hpre.base hS hA hc (hmine o ho)
   refine ⟨load_usize hb ?_, load_usize hb ?_⟩
   · rw [h20]
     exact UsizeAt.of_eq w1 fun i hi => by rw [addr_add]; exact he (0 + i) (by omega)
@@ -287,10 +287,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {ones : Li
 /-! ## The stack of a callee -/
 
 /-- A callee's stack, entered 96 bytes below the entry's RSP with `Sr` bytes, is the function's. -/
-theorem callee_stack (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
+theorem callee_stack (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) {a : BitVec 64} (ha : scratchRet d Sr a) :
     scratchRet m0 S a ∧ a.toNat < (rspOf m0).toNat - 88 := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   unfold scratchRet at ha ⊢
   rw [hd] at ha
@@ -301,10 +301,10 @@ theorem callee_stack (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) 
   omega
 
 /-- A callee's scratch stack is the function's outer memory. -/
-theorem callee_out (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
+theorem callee_out (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
   have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
   unfold scratch at ha
   rw [hd] at ha
@@ -315,33 +315,70 @@ theorem callee_out (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) {d
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
+/-- **A callee's stack**, entered 96 bytes below the entry's RSP: its `Sr` bytes data memory. -/
+theorem callee_stackOk (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d.dmem) : StackOk d Sr := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
+  refine ⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩
+  have := hk _ (hB.1.1.2.2 (S - 96 - Sr + i) (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h96]; omega), toNat_sub_ofNat (by omega), h96]
+    omega
+  rwa [he] at this
+
+/-- **A callee's stack** under the runtime's kept memory (`rtRel`): its `Sr` bytes data memory. -/
+theorem callee_stackOk_rt (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) :
+    StackOk d Sr := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hB
+  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
+  refine ⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩
+  have hsc : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i)) := by
+    unfold scratchRet
+    rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega),
+      toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
+    omega
+  have := hk.getRt (hB.1.2.2.2.1 _ hsc) (hB.1.1.2.2 (S - 96 - Sr + i) (by omega))
+  have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i) =
+      rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
+      toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h96]; omega), toNat_sub_ofNat (by omega), h96]
+    omega
+  rwa [he] at this
+
 /-- **A callee's runtime precondition**, entered 96 bytes below the entry's RSP. -/
-theorem callee_rtPre (hpre : CoarsenPre rt S σ0 ones m0) (hSr : Sr + 96 ≤ S) {σ : RtState}
+theorem callee_rtPre (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {σ : RtState}
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d.dmem)
     (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
-  refine ⟨⟨by rw [hd, h96]; omega, by rw [hd, h96]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1,
-    fun a ha ho => ?_, hrt.2.1.2,
-    fun l hl i hi h => (pre_rt hpre).2.2.2.2.2 l hl i hi (callee_stack hpre hSr hd h).1⟩
-  · have := hk _ ((pre_rt hpre).1.2.2 (S - 96 - Sr + i) (by omega))
-    have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 96 - Sr + i) =
-        rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
-      apply BitVec.eq_of_toNat_eq
-      rw [hd, toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0,
-        toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), h96]; omega), toNat_sub_ofNat (by omega), h96]
-      omega
-    rwa [he] at this
-  · obtain ⟨hs, -⟩ := callee_stack hpre hSr hd ha
-    obtain ⟨hm, hn⟩ := stack_ok hpre hs
-    rcases hrt.2.2 a ho with h | h
-    · exact hn h
-    · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+  refine ⟨callee_stackOk hB hSr hd hk, hrt.1, hrt.2.1.1, fun a ha ho => ?_, hrt.got,
+    fun l hl i hi h => hB.1.2.2.2.2.2 l hl i hi (callee_stack hB hSr hd h).1⟩
+  obtain ⟨hs, -⟩ := callee_stack hB hSr hd ha
+  obtain ⟨hm, hn⟩ := stack_ok hB hs
+  rcases hrt.2.2 a ho with h | h
+  · exact hn h
+  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
+
+/-- **A callee's runtime precondition** under `rtRel`, entered 96 bytes below the entry's RSP. -/
+theorem callee_rtPre_rt (hB : Base rt S σ0 m0) (hSr : Sr + 96 ≤ S) {σ : RtState}
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 96) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
+    (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  refine ⟨callee_stackOk_rt hB hSr hd hk, hrt.1, hrt.2.1.1, fun a ha ho => ?_, hrt.got,
+    fun l hl i hi h => hB.1.2.2.2.2.2 l hl i hi (callee_stack hB hSr hd h).1⟩
+  obtain ⟨hs, -⟩ := callee_stack hB hSr hd ha
+  obtain ⟨hm, hn⟩ := stack_ok hB hs
+  rcases hrt.2.2 a ho with h | h
+  · exact hn h
+  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 /-- The GOT slot's base ghost is the slot's address, at a cut that places it. -/
 theorem got18 {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} {Out' : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 96 Out' H c P g st) (hrs : c.rs[2]? = some (18, 8))
+    (hA : At2 k m0 96 Out' H c P g st (rtRel σ0.own)) (hrs : c.rs[2]? = some (18, 8))
     (hl : c.S.labels.lookup (gotLabel "malloc") = some 2) : g 18 = gotAddr "malloc" := by
   have hb : (c.envAt k g st.data).regions[2]? = some (g 18, 8) := by
     show (c.regions g)[2]? = _; rw [Cut.regions_get, hrs]; rfl
@@ -350,7 +387,7 @@ theorem got18 {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g :
 
 /-- **`l1`'s regions**: the frame, or bytes the function only reads. -/
 theorem l1_regions (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st)
+    {st : MachineState} (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st (rtRel σ0.own))
     {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat}
     (h : (l1.envAt k g d).regions[r]? = some (b, n)) :
     (b = rspOf m0 - BitVec.ofNat 64 96 ∧ n = 104) ∨ ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
@@ -367,13 +404,13 @@ theorem l1_regions (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat
       Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     have h5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi
-    exact .inr fun i hi => h5 ▸ res_mine hpre hi
+    exact .inr fun i hi => h5 ▸ res_mine hpre.base hi
   | 2, h =>
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     rw [got18 hA rfl rfl]
-    exact .inr fun i hi => (got_mine hpre (by decide) hi).1
+    exact .inr fun i hi => (got_mine hpre.base (by decide) hi).1
   | 3, h =>
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at h
@@ -385,14 +422,14 @@ theorem l1_regions (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat
 /-- **The run**: back to the head when it coarsens to nothing, else `malloc(64)`. -/
 theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st) :
+    (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g' st' ∧
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g + 1) ∨
-      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g' st' ∧
+      (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g + 1)) st := by
   have hS : 96 ≤ S := by omega
-  obtain ⟨hS0, hS1⟩ := stack_facts hpre
+  obtain ⟨hS0, hS1⟩ := stack_facts hpre.base
   obtain ⟨hdf, hrt, j, hj, hpos, h21, hout⟩ := hA.p
   have h20 : g 20 = reg m0 .rsi + BitVec.ofNat 64 (16 * j) := hpos.2
   have hb3 : (l1.envAt k g st.data).regions[3]? = some (g 20, 16) := rfl
@@ -430,7 +467,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
-      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre hS hA rfl rfl hm (by decide +kernel)
+      ⟨(df_leaf hm).trans hdf, rtAt_leaf (lim := []) hpre.base hS hA rfl rfl hm (by decide +kernel)
         (by decide +kernel) hrt, j + 1, hj, ⟨hpos.1, hg20⟩, ?_, ?_⟩,
       by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le h20]⟩)
     · show (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551600) (g 21)).toNat = _
@@ -448,7 +485,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
     rw [htest] at hc1
     have hlt : (ones[j].1 + 1) / 2 < ones[j].2 / 2 := by simpa using hc1
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have h17 := base17 hA
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 96 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -457,8 +494,8 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       exact BitVec.add_zero _
     have hrdi : reg st1.data .rdi = BitVec.ofNat 64 64 := hm.regs .rdi (.lit 64) rfl
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
-      rtAt_leaf (lim := [(0, 0, 96)]) hpre hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt
-    have hPc := callee_rtPre hpre hSr hrsp hk0 hrt1
+      rtAt_leaf (lim := [(0, 0, 96)]) hpre.base hS hA rfl rfl hm (by decide +kernel) (by decide +kernel) hrt
+    have hPc := callee_rtPre_rt hpre.base hSr hrsp hk0 hrt1
     have h96 := toNat_sub_ofNat (x := rspOf m0) (n := 96) (by omega)
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; decide, (df_leaf hm).trans hdf⟩ rfl
       (σ := σM) (res := [(.rax, 22)]) (resM := []) (p := 2) (lim := [(0, 0, 96)]) (clim := [])
@@ -467,8 +504,11 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       (by decide +kernel) ?_) fun st2 h => .inr ⟨_, h, by rw [jOf_eq hpre hj hg20, jOf_eq hpre hj.le h20]⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => .inl (.inl h))
-        (fun a h => .inl (callee_out hpre hSr hrsp h)) (fun a h => h.elim)
+    have hinv := hpost.inv
+    have hapart := hpost.apart
+    have hgot := hpost.got
+    refine ⟨CallEff.of_rt hpost hk0 (fun a h => .inl h) (fun a h => .inl (.inl h))
+        (fun a h => .inl (callee_out hpre.base hSr hrsp h)) (fun a h => h.elim)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq),
@@ -485,7 +525,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
               (rspOf m0).toNat - 96 - Sr := by rw [toNat_sub_ofNat (by omega), h96]
           rw [inRange_iff (by omega), h3] at ha ⊢
           omega
-        refine ⟨?_, (callee_stack hpre hSr hrsp hs).1⟩
+        refine ⟨?_, (callee_stack hpre.base hSr hrsp hs).1⟩
         unfold scratch at ha
         rw [hrsp] at ha
         have h3 : (rspOf m0 - BitVec.ofNat 64 96 - BitVec.ofNat 64 Sr).toNat =
@@ -496,7 +536,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
       · have hfr : (rspOf m0 - BitVec.ofNat 64 96 + BitVec.ofNat 64 i).toNat =
             (rspOf m0).toNat - 96 + i := by rw [toNat_add_ofNat _ _ (by omega), h96]
         rcases h with h | h | h
-        · exact (frame_ok hpre hS (by rw [hfr]; omega) (by rw [hfr]; omega)).2.1 h
+        · exact (frame_ok hpre.base hS (by rw [hfr]; omega) (by rw [hfr]; omega)).2.1 h
         · have := (hsc h).1; rw [hfr] at this; omega
         · exact h
       · rcases h with h | h | h
@@ -528,13 +568,13 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
           ones[j].2 / 2 := by rw [← (hg 24).resolve_right (by decide)]; exact hfloor
       have e22 : gC σM [(.rax, 22)] [] (l1.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
       refine ⟨hdf2, ⟨j + 1, hj, ⟨e19 ▸ hpos.1, e20⟩, ?_⟩, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
+        ⟨hinv, ⟨hapart, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
       · show ProverAsm.Model.Gkr.coarsen (ones.take (j + 1)) 1 = _
         rw [hstep, show ProverAsm.Model.Gkr.coarsen (ones.take j) 1 = [] from hout, e23, e24]
         simp [hlt]
-      · rcases hpost.2.2.2.2.1 a h with h | h | h
+      · rcases hpost.owns a h with h | h | h
         · exact .inl h
-        · exact .inr (unm_of_kept hk0 h)
+        · exact (hk0.isNoneRt h).elim (fun h => .inl h) .inr
         · exact h.elim
       · rw [e22]
         rcases hal.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal16, hl⟩
@@ -545,7 +585,7 @@ theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 �
             hal16 4 (by decide) (by decide)⟩
           rcases (hH.2.2 i hi).1 with h | h | h
           · exact .inl h
-          · exact .inr (unm_of_kept hk0 h)
+          · exact (hk0.isNoneRt h).elim (fun h => .inl h) .inr
           · exact h.elim
 
 end

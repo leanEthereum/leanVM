@@ -222,6 +222,7 @@ theorem PK.call (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d' 
     (hGb : ∀ b ∈ segBl c g, ∀ p, InRange b.1 b.2 p → ¬G' p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
@@ -237,7 +238,7 @@ theorem PK.call (he : Entry c) {bl : List Region} {g : Nat → BitVec 64} {d d' 
   have hps := hr.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr1 hp))
     (fun p hp ↦ (hG' p hp).2.2) hpl
   refine ⟨hdf, h.g30, h.g31, ⟨lines, σ2, hr.call he hf hW' (fun p hp ↦ ⟨(hG' p hp).1,
-      (hG' p hp).2.1⟩) hlive hbl' hps⟩,
+      (hG' p hp).2.1⟩) hlive hnew hbl' hps⟩,
     sliceE_agree h.seg fun i hi ↦ hf.2.2.2.1 _ fun hx ↦ ?_, h.len, h.cap, hdisj, h.segCap0⟩
   obtain ⟨b, hb, hin⟩ := seg_bytes h hi
   obtain ⟨hno, hmap⟩ := hr.block_off (hsg b hb) hin
@@ -318,9 +319,9 @@ variable [Host] {k : Nat} {c : Call}
 `24 L = 0`, which `5 ≤ L < 64` excludes. -/
 theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r3, c1, c2, cW⟩ := w64_ok
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
@@ -344,7 +345,6 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
     omega
   · -- the point's `malloc`.
-    have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hb0 := region0 hA (A := c64) rfl
     have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp _ c1]
@@ -402,7 +402,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
           ¬PsBytes c p) →
         (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → PK c bl' g' st2.data := fun hbl' hdj ↦
       (PK.call he hP1 hrun1 (fun _ h ↦ h) hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim)
-        (fun _ _ _ _ h ↦ h) (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2).congr (hg 30 (by decide) (by decide) (by decide))
+        (fun _ _ _ _ h ↦ h) (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2).congr (hg 30 (by decide) (by decide) (by decide))
         (hg 31 (by decide) (by decide) (by decide)) (hg 35 (by decide) (by decide) (by decide))
         (hg 36 (by decide) (by decide) (by decide)) (hg 37 (by decide) (by decide) (by decide))
     have hsegc : segBl c g' = segBl c g :=
@@ -418,7 +418,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
     have hld : (Sym.load 4 8 8).eval env = BitVec.ofNat 64 iptr :=
       load_of_wordAt hb4 (wordAt_of_natAt (natAt_rd he hrun0 hip))
     have hiptr : iptr < 2 ^ 64 := Nat.lt_of_lt_of_le hip.1 (by norm_num)
-    refine ⟨callEff_rt he hA rfl hk01 hrun1
+    refine ⟨callEff_rt he hA rfl hrun1
         hr1 (List.mem_singleton_self _) (Wx := fun _ ↦ False)
         (fun _ h ↦ h.elim) (fun p hp ↦ .inl (regByte he hA ⟨rfl, rfl⟩ hp)) hpost.1.2 hpost.2.2.2.1 hpost.1.1 _ _,
       fun q hq ↦ (by cases hq), fresh2_none (Nat.le_refl _), fun q hq ↦ (by cases hq),
@@ -496,9 +496,9 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **From `c94`**: the buffer is null, a stop; else the point's buffer (`c104`). -/
 theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_,

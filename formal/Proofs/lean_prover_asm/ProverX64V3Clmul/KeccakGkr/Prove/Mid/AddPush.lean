@@ -93,7 +93,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
     Disp.shared_congr fun hT' q hq ↦ hs q (hnS q (Disp.shared_of_array hT' hq))
   -- the frame
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc W (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk hs (fun p hp ho ↦ by
       rcases hWcls p hp with h' | h' | ⟨b, hb, hin⟩
@@ -104,7 +104,7 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
         rcases hWcls _ hw with h' | h' | ⟨b, hb, hin⟩
         · exact he.rt.2.2.2.2.2 l hl i hi h'
         · exact he.gotApart.2 l hl i hi h'
-        · exact h.frame.2.2.2.2.2.2.1 b (hpvL b hb) l hl i hi hin
+        · exact h.frame.2.2.2.2.2.1.2.1 b (hpvL b hb) l hl i hi hin
   have hframe : ProverX64V3Clmul.KeccakGkr.Frame c.rt c.σ σc
       (fun p ↦ Wr c p ∨ ProofB c p ∨ InRange (reg c.m0 .rdi) 48 p)
       (fun p ↦ oldLine c p ∨ ProofB c p) c.m0 d' := by
@@ -164,12 +164,13 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
         (.inl (by rw [hlenS] at hi; simp only [stateSize] at hi; omega))⟩,
       ⟨⟨WordAt.of_agree hc fun i hi ↦ ?_, WordAt.of_agree hp fun i hi ↦ ?_, ?_,
         by rw [List.length_append]; exact hroom⟩,
-        blocksLive_keep hbl hk fun b hb ↦ hpvL b hb, fun i hi ↦ ?_⟩,
+        fun b hb ↦ ⟨hpvL b hb, fun i hi ↦ hk _ ((hbl b hb).2.1 i hi), (hbl b hb).2.2⟩, fun i hi ↦ ?_⟩,
       vecHdrAt_agree hov fun i hi ↦ by
         rw [add_add_ofNat]
         exact agA _ (by simp only [openingsOff, psSize]; omega)
           (.inr (by simp only [openingsOff]; omega)),
-      blocksLive_keep hobl hk fun b hb ↦ hlive b (hrest b (List.mem_append_left _ hb)),
+      blocksLive_keep hobl (fun b hb ↦ agB b (List.mem_append_left _ hb)) fun b hb ↦
+        hlive b (hrest b (List.mem_append_left _ hb)),
       hsl, fun i hi hs' ↦ ?_, hdis⟩
     · rw [add_add_ofNat]
       exact agA _ (by simp only [proofOff, psSize]; omega) (.inl (by simp only [proofOff]; omega))
@@ -209,15 +210,14 @@ theorem RunT.push (he : Entry c) (h : RunT c lines bl sp pf pv σc d) (hk : Kept
           b ∈ c.h.openings.block vecSize ++ c.h.slots.flatMap (·.block 1) := fun b hb ↦ by
         simp only [List.mem_append, List.mem_flatMap]
         exact .inr ⟨_, List.getElem_mem hs', hb⟩
-      refine bytesVecAt_keep (hslots i hi hs') hk (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb' b hb))
+      refine bytesVecAt_keep (hslots i hi hs') (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb' b hb))
         fun b hb ↦ hlive b (hrest b (hsb' b hb))
       rw [add_add_ofNat]
       exact agB _ hob _ (by simp only [vecSize] at *; omega)
   exact ⟨hframe, h.keep, h.blocks, fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnS q hq)) (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq, hps', h.pvFrom,
-    fun hT' q hq ↦ (hs q (hnS q (Disp.shared_of_array hT' hq))).trans (h.arr hT' q hq)⟩
+    fun hT' ↦ started_trans (h.started hT') (.of_eq fun q hq ↦ hs q (hnS q (Disp.shared_of_array hT' hq)))⟩
 
 end
 
@@ -256,7 +256,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A word of a cut's frame** (region `0` at `c.base`). -/
 theorem At2.wordAt0 {O : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 O H A P g st)
+    (hA : At2 k c.m0 2008 O H A P g st (rtRel (RelC c)))
     (hb0 : (A.envAt k g st.data).regions[0]? = some (c.base, 2016)) {o : Nat} {v : Sym}
     (hw : (⟨0, o, 8, v⟩ : Write) ∈ A.words) :
     WordAt st.data.dmem (c.base + BitVec.ofNat 64 o) 8 (v.eval (A.envAt k g st.data)).toNat := by
@@ -340,11 +340,11 @@ theorem push_leaf (he : Entry c)
     {pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c) g st (rtRel (RelC c)))
     (hm : Match (c1651.envAt k g st.data) w1651.S0 st1.data)
     (hpc : st1.pc = Host.addrOf (k + c1658.i)) :
     At2 k c.m0 2008 (OutT c) NoH c1658 (P1666 c pl)
-      (gOf σ1658 (c1651.envAt k g st.data)) st1 := by
+      (gOf σ1658 (c1651.envAt k g st.data)) st1 (rtRel (RelC c)) := by
   have hP := hA.p
   set env := c1651.envAt k g st.data with henv
   set g' := gOf σ1658 env with hg'
@@ -509,7 +509,7 @@ theorem push_leaf (he : Entry c)
     rw [Cut.regions_get]
     show some (g' 17, 2016) = _
     rw [hk 17 (by decide), hA.fixed.base_eq]
-  have hB : At2 k c.m0 2008 (OutT c) NoH c1658 (fun _ _ ↦ True) g' st1 :=
+  have hB : At2 k c.m0 2008 (OutT c) NoH c1658 (fun _ _ ↦ True) g' st1 (rtRel (RelC c)) :=
     At2.nextFO (H' := NoH) hA hm hpc e1658 (fresh2_none (by decide)) (fun q hq ↦ (by cases hq))
       (fun q hq ↦ by
         rw [show c1658.bounds = [alignFact 0 16] from rfl, List.mem_singleton] at hq

@@ -51,7 +51,7 @@ structure NibAt (c : Call) (g : Nat → BitVec 64) (st : MachineState) : Prop wh
   hTnw : (g 21).toNat + tabsLen c ≤ 2 ^ 64
 
 theorem nib_at (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) : NibAt (k := k) c g st := by
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own)) : NibAt (k := k) c g st := by
   have hP := hA.p
   obtain ⟨h17, h5, h18, h19, h20⟩ := base_ghosts (more := [(24, 192), (29, 64)]) rfl nib_labels hA
   have hel : (g 28).toNat < 24 * c.nc := by have := hP.jlt; omega
@@ -79,7 +79,7 @@ theorem nib_at (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
 /-- **After a pass's leaf** whose writes are in the frame, the result and the entry's place: the
 runtime, the tables, the nibble entries up to `e`. -/
 theorem nib_leaf (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) {S : SState} {d : MachineData}
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own)) {S : SState} {d : MachineData}
     (hm : Match (nib.envAt k g st.data) S d) (hnibs : nibsOk S = true) {lim : List (Nat × Nat × Nat)}
     (hlim : lim ⊆ limR) (hW : writesWithin S lim = true) :
     (∃ σ', RtNow c σ' [(g 26, nibsLen c), (g 21, tabsLen c)] d) ∧ TabsAt c (g 21) c.nc d.dmem ∧
@@ -145,7 +145,7 @@ theorem inLim_cons {env : Env} {q : Nat × Nat × Nat} {l : List (Nat × Nat × 
 
 /-- **A leaf back at `nib`**: the next entry `e + 1`, its ghosts given. -/
 theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) {S : SState}
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own)) {S : SState}
     (hm : Match (nib.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + nib.i))
     {σ : List (Nat × Sym)} {p : Nat} (hp5 : 5 ≤ p)
     (hok : edgeOkF 18 σ nib nib p S [(0, 0, 6560), (6, 0, 64)] = true)
@@ -159,13 +159,13 @@ theorem nib_next (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
     (g24 : gOf σ (nib.envAt k g st.data) 24 = c.w + BitVec.ofNat 64 (192 * (((g 28).toNat + 1) / 24)))
     (g32 : gOf σ (nib.envAt k g st.data) 32 =
       c.w + BitVec.ofNat 64 (192 * (((g 28).toNat + 1) / 24 + 1))) :
-    At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) (gOf σ (nib.envAt k g st.data)) st' ∧
+    At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) (gOf σ (nib.envAt k g st.data)) st' (rtRel c.σ.own) ∧
       μ c 7 (gOf σ (nib.envAt k g st.data)) st'.data < μ c 7 g st.data := by
   have hP := hA.p
   have hN := nib_at (k := k) he hA
   obtain ⟨⟨σ', hrt⟩, htabs, hnibs'⟩ := nib_leaf he hA hm hnibs (by simp [limR]) hW
   have e2 : nibsLen c = 1536 * c.nc := by simp only [nibsLen, entryBytes]; omega
-  have hk : Kept c.m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff c.σ.own c.m0.dmem st'.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hjj : ((g 28).toNat + 1) / 24 < c.nc := by omega
   have hb0 : (nib.envAt k (gOf σ (nib.envAt k g st.data)) st'.data).regions[0]? = some (c.base, 6568) := by
     show (nib.regions _)[0]? = _

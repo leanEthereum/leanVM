@@ -29,9 +29,9 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c507`**, phase `b`'s slot `s` of table `1`: the bounds check's panic, or the inner loop
 at offset `0`. -/
 theorem c507_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
   obtain ⟨r0, r1, wm2⟩ := w507_ok
   refine At2.walk hp hA w507s ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
@@ -42,11 +42,11 @@ theorem c507_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **Table `1` without its last slot weighted, table `0` with a weighted slot: table `0`'s groups**
 (`c523` to `c616`). -/
 theorem c523_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st (rtRel (RelC c)))
     (hm : Match (c523.envAt k g st.data) w523s.S5 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hl : sOf g + 1 = nSlots c 1) (hw : slotW (wM c 1) (sOf g) = false)
     (hn0 : (slotsM c 0).length ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, wm5, -, -, -⟩ := w523_ok
   obtain ⟨-, -, r13_5, r14_5, -, -, -⟩ := w523_regs
@@ -81,11 +81,11 @@ theorem c523_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- **Table `1` without its last slot weighted, table `0` without a weighted slot: table `1`'s
 groups** (`c523` to `c684`). -/
 theorem c523_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st (rtRel (RelC c)))
     (hm : Match (c523.envAt k g st.data) w523s.S7 st'.data) (hpc : st'.pc = Host.addrOf (k + c684.i))
     (hl : sOf g + 1 = nSlots c 1) (hw : slotW (wM c 1) (sOf g) = false)
     (h0 : slotsM c 0 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, wm7, -, -⟩ := w523_ok
   obtain ⟨-, -, -, -, r15_7, r13_7, -⟩ := w523_regs
@@ -122,11 +122,11 @@ theorem c523_684 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- Where phase `b`'s inner loop of table `1` leads. -/
 abbrev Next523 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
   Exit1 c k st' ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' ∧ sOf g' = sOf g + 1) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' ∧ sOf g' = sOf g ∧
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c507 (P507 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
       tOf g' = tOf g + 1) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' ∧ sOf g' = sOf g) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g' st' ∧ sOf g' = sOf g)
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c584 (P584 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) ∨
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c564 (P564 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g)
 
 omit [Host] in
 theorem σslot_523 : σslot0 w523s.S4 = σslot := by
@@ -143,7 +143,7 @@ theorem σj_523 : σj w523s.S8 .rdx = σinner := by
 /-- **From `c523`**, phase `b`'s inner loop of table `1`. -/
 theorem c523_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c523 (P523 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Next523 c k g) st := by
   have hP := hA.p
   obtain ⟨wm0, rsp1, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9⟩ := w523_ok

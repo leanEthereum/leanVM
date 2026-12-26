@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanPushB
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanGrowG
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ScanLoopG
 import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Witness::prove`'s slot scans: phase `b`'s growth by `realloc` (x86-64)
@@ -69,7 +70,7 @@ theorem RtPost.monoG {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 
     RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, fun p hp ↦ h.2.2.2.1 p fun hx ↦
       hp (hx.imp_right (Or.imp_right (Or.imp_left (hG p)))),
-    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.2.2.2.2.2⟩
+    fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right (Or.imp_right (hG p)), h.got, h.threads⟩
 
 omit [Kraken.Labels] in
 /-- **`usize`s at a new address** whose bytes are the old ones'. -/
@@ -111,7 +112,7 @@ variable [Host] {k : Nat} {c : Call}
 weighted: to `B` (`c398`, `c564`) with `PRe`, the result null or the new block holding the slots. -/
 theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {t : Nat}
     (ht : t ≤ 1) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) {b n cp : Nat}
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
@@ -129,13 +130,12 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     (hfull : g n = g cp) (h2cap : 2 * (slotsCap g t).toNat < 2 ^ 60)
     (hwt : slotW (wM c t) (sOf g) = true) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 ∧ sOf g' = sOf g) st1 := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH B (PRe c t) g' st2 (rtRel (RelC c)) ∧ sOf g' = sOf g) st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
   have hK1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hK1
   have hs1 := hm.sameOutside_within hA.wf hWm
   have hr1 := rsp_call hA hA0 hm hrsp
   have hdf1 : st1.data.df = false := hm.df.trans hP.sk.k.df
@@ -181,7 +181,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   -- `realloc`'s address in its GOT slot
   have ht15 : Int64.ofBitVec ((Sym.load 8 0 8).eval env) = Kraken.label! "realloc" := by
     obtain ⟨⟨lines0, σ0, hr0⟩, -, -⟩ := hP.sk.run
-    have hgw := (hr0.frame.2.2.2.2.2.1 "realloc" (by simp [runtimeSyms])).1
+    have hgw := (hr0.frame.2.2.2.2.2.1.1 "realloc" (by simp [runtimeSyms])).1
     have hb8 : env.base 8 = g 76 := Env.base_eq (n := 8) (by
       show (A.regions g)[8]? = _
       rw [Cut.regions_get, hArs]
@@ -222,11 +222,11 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     rw [← hgc]
     simp [hg', gC, σcap, sv, List.lookup, regOf, hrcx]
   -- the call's effect: a gift inside the old block, the old block replaced by `nb`
-  have hG : RtPost c.rt c.S σc σ2 (InRange ob.1 ob.2) st1.data st2.data := by
+  have hG : RtPostFree c.rt c.S σc σ2 (InRange ob.1 ob.2) st1.data st2.data := by
     rcases hcase with ⟨-, hp, -⟩ | ⟨-, hp, -⟩
-    · exact RtPost.monoG hp fun _ h ↦ h.elim
+    · exact (RtPost.monoG hp fun _ h ↦ h.elim).toFree
     · rw [hrdi1] at hp; exact hp
-  have hf := Frame.of_post hG
+  have hf := Frame.of_postRel hG fun _ h ↦ h
   have hag : AgreeBl keep st1.data.dmem st2.data.dmem :=
     (hr.mono hkb).agree_frame hf fun x hx p hp ↦ ⟨fun hw ↦
       he.block_not_stack hr (hkb x hx) hp (he.scratch_call hr1 hw), fun hg ↦
@@ -242,17 +242,18 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
         · exact (he.oldLine_off h).1 hp
       · exact hns hx
       · exact he.block_not_stack hr hob hx hp
-      · exact not_isNone_of_isSome (hr.frame.1 _ (he.stack_mapped hp)) hx
+      · exact not_isNone_of_isSome (hr.stackMapped he hp) hx
   have hmu := mu_call he hr1 hagS
   -- the run after the call, the old block replaced by `nb`
   have hrun : ∀ nb : List Region, (∀ x ∈ σc.live, x ∉ [ob] → x ∈ σ2.live) →
       (∀ x ∈ nb, x ∈ σ2.live ∧ 0 < x.2 ∧ ∀ p, InRange x.1 x.2 p →
         σc.own p ∨ (st1.data.dmem.get? p).isNone ∨ ∃ y ∈ [ob], InRange y.1 y.2 p) →
-      (nb.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) → MidRun c (keep ++ nb) st2.data := by
-    intro nb hlive hnb hnbd
+      (nb.Pairwise fun x y ↦ Apart x.1 x.2 y.1 y.2) → (∀ x ∈ σ2.live, x ∈ σc.live ∨ x ∈ nb) →
+      MidRun c (keep ++ nb) st2.data := by
+    intro nb hlive hnb hnbd hnew
     have hr2 := hr.replace he hr1 hpos (fun x hx ↦ by rw [List.mem_singleton] at hx; rw [hx]; exact hob)
       (G := InRange ob.1 ob.2) hf (fun p h ↦ .inr ⟨ob, List.mem_singleton_self _, h⟩) hlive
-      (fun x hx ↦ ⟨(hnb x hx).1, .inr (hnb x hx).2.2⟩)
+      (fun x hx ↦ ⟨(hnb x hx).1, .inr (hnb x hx).2.2⟩) hnew
     have hdj2 := replace_disj hr hdj hpos
       (fun x hx ↦ by rw [List.mem_singleton] at hx; rw [hx]; exact hob)
       (fun x hx ↦ ⟨(hnb x hx).2.1, .inr (hnb x hx).2.2⟩) hnbd
@@ -287,9 +288,10 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
       by rw [slotsCap_congr eT]; exact hcap4,
       ⟨by rw [hg78, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), slotsCap_congr eT],
         by rw [hg78, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega⟩, hres⟩
-  refine ⟨callEff_rt he hA hA0 hk01 hr hr1 (clim := [cstk]) (List.mem_singleton_self _)
+  refine ⟨callEff_rt he hA hA0 hr hr1 (clim := [cstk]) (List.mem_singleton_self _)
       (Wx := InRange ob.1 ob.2) (fun p h ↦ .inr (.inl ⟨ob, hob, h⟩))
-      (fun p hp ↦ ?_) hG.1.2 hG.2.2.2.1 hG.1.1 _ _,
+      (fun p hp ↦ ?_) hG.1.2 hG.2.2.2.1 hG.1.1 _ _
+      (fun q h ↦ ⟨(hr.blocks ob hob).2 q h, fun hin ↦ ?_⟩),
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBrs, rs0_eq]; decide),
     reAlias_at (show B.rs = rs0 ++ (76, 8) :: [] from hBrs)
       ((hkeepG 76 (by decide) (by decide)).trans h76) hBal (fun _ h ↦ by cases h),
@@ -301,6 +303,9 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
     · exact .inl h
     · refine .inr ⟨⟨_, cw_scanBl, h⟩, fun hx ↦ (MidRun.off_ex hr hdj (b := (g 61, 24 * (g 60).toNat))
         (by simp) (x := ob) (by rw [htb]; simp) hx h).elim⟩
+  · rcases scan_regByte he hA hArs hAlab h76 (by omega) hP.base hP.lt hP.sk hin with h' | h'
+    · exact (born_out ((hr.blocks ob hob).2 q h)).elim h'.1 (not_unm_of_isSome h'.2)
+    · exact (MidRun.off_ex hr hdj (b := (g 61, 24 * (g 60).toNat)) (by simp) (x := ob) (by rw [htb]; simp) h h').elim
   · rw [hBbd, List.mem_singleton] at hq
     subst hq
     refine align0 he ?_
@@ -311,7 +316,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
   · rcases hcase with ⟨h0, -, hl2⟩ | ⟨hne, -, hh, -, hbytes, hl2⟩
     · -- `realloc` failed: the old block dropped from the scans' blocks
       have hrk := hrun [] (fun x hx _ ↦ by rw [hl2]; exact hx) (fun x hx ↦ by cases hx)
-        List.Pairwise.nil
+        List.Pairwise.nil fun x hx ↦ .inl (by rwa [hl2] at hx)
       rw [List.append_nil] at hrk
       exact hPre (.inl (by rw [hg77]; exact h0)) hrk
     · -- the new block, holding the slots
@@ -328,7 +333,9 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
           refine ⟨by rw [hl2]; exact List.mem_cons_self, by simp only; omega, fun p hp ↦ ?_⟩
           obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hp
           exact ((hown i hi).1).imp_right (Or.imp_right fun h ↦ ⟨ob, List.mem_singleton_self _, h⟩))
-        (List.pairwise_singleton _ _)
+        (List.pairwise_singleton _ _) fun x hx ↦ by
+          rw [hl2] at hx
+          exact (List.mem_cons.mp hx).elim (fun h ↦ .inr (List.mem_singleton.mpr h)) fun h ↦ .inl (List.mem_of_mem_erase h)
       have hkr : MidRun c keep st2.data := hrk.sublist (List.sublist_append_left _ _)
       have hn78 : 8 * (g' 78).toNat = 16 * cap := by
         rw [hg78, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -358,7 +365,7 @@ theorem realloc_stepB (he : Entry c) (hre : ReallocSpec c.rt c.S) {A B : Cut2} {
 buffer (ghost `77`, capacity `78`), room in it; region `9` the push's entry. The edge sets the
 table's buffer `b` and capacity `cp` (`hpre`: the tables before `t` read neither). -/
 theorem regrow_push (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PRe c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PRe c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) {b n cp : Nat}
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
@@ -375,7 +382,7 @@ theorem regrow_push (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
     (hcv : (A.dirty ++ lim0).all (covered [(75, pushAt 77 n), (b, .var 77), (cp, .var 78)] [] A B)
       = true)
     (hne : g 77 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PPush c t) g' st' ∧ sOf g' = sOf g := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PPush c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data

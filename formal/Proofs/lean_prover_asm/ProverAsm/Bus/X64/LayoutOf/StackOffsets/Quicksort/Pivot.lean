@@ -59,7 +59,7 @@ theorem pk_regs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → 
 pivot at the next ghosts. -/
 theorem to_pk (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A' : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st (rtRel σ.own))
     (hcA : FrameCut A') (hbA : BornVS m0 A' g) (hm : Match (A'.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + pk.i)) {σ' : List (Nat × Sym)}
     (hok : edgeOkF 18 σ' A' pk 5 Sy (writable A') = true) (hw : writesWithin Sy [(0, 0, 128)] = true)
@@ -67,7 +67,7 @@ theorem to_pk (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     (hlf : LF L ℓ m0 sizes xs A cur B e c (gOf σ' (A'.envAt k g st.data)) st.data) (hℓ0 : 1 ≤ ℓ)
     {pp : Nat} (hpv : Piv cur pp (gOf σ' (A'.envAt k g st.data))) :
     At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
-      (gOf σ' (A'.envAt k g st.data)) st' := by
+      (gOf σ' (A'.envAt k g st.data)) st' (rtRel σ.own) := by
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   set g' := gOf σ' (A'.envAt k g st.data) with hg'
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
@@ -94,10 +94,10 @@ refuted; the pivot `cur`'s word `0`, `4 (n / 8)` or `7 (n / 8)` (`pk`). -/
 theorem md_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp))
-      g st) :
+      g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
-        g st) ∨ AtStop st) st := by
+        g st (rtRel σ.own)) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, ⟨⟨hlf, -, e46⟩, -, hℓ0, e44, -, -, -, -, -⟩⟩ := hA.p
   obtain ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, hanc⟩ := hlf
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
@@ -146,10 +146,10 @@ theorem md_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 theorem m3r_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) m3r (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c))
-      g st) :
+      g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
-        g st) ∨ AtStop st) st := by
+        g st (rtRel σ.own)) ∨ AtStop st) st := by
   obtain ⟨-, -, hreg, -, ⟨⟨⟨e18, e19, e20, e21, -⟩, hsub, h33, e25, hℓ, hℓL, hanc⟩, hℓ0, ⟨pp, hpv⟩, -⟩⟩ :=
     hA.p
   have hkeep := keeps_at hpre hS hA frameCut_m3r
@@ -161,9 +161,9 @@ theorem m3r_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
 /-- **After eager `drift::sort`**: `v` sorted, to the return (`x`). -/
 theorem d0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
         AtStop st) st := by
   obtain ⟨-, -, -, -, hv⟩ := hA.p
   have e17 := base17 hA

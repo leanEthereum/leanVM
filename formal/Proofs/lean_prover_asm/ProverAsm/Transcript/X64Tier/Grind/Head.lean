@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Entry
 public import ProverX64V3Clmul.Mle.FillTab.Exec
 public import ProverAsm.Runtime.DispatchRt
@@ -258,6 +259,31 @@ theorem stackOk_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 6
     omega
   rwa [e] at this
 
+/-- A callee's stack, RSP at the frame's base, memory kept from the entry but for `c.R0`: `StackOk`. -/
+theorem stackOk_at_rt {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
+    (hk : KeptRel (rtRel c.R0) c.m0.dmem d.dmem) : StackOk d c.S := by
+  have h1 := he.stack.1
+  have h2 := he.stack.2.1
+  have hB := base_toNat he
+  have hst := stk_toNat he
+  have hn := n_S c
+  refine ⟨by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega,
+    by rw [hd, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega, fun i hi => ?_⟩
+  have := he.stack.2.2 (c.n - 672 - c.S + i) (by omega)
+  have e : rspOf c.m0 - BitVec.ofNat 64 c.n + BitVec.ofNat 64 (c.n - 672 - c.S + i) =
+      rspOf d - BitVec.ofNat 64 c.S + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    have hb : (rspOf c.m0 - BitVec.ofNat 64 672 - BitVec.ofNat 64 c.S).toNat =
+        (rspOf c.m0).toNat - 672 - c.S := by
+      rw [BitVec.toNat_sub, hB, BitVec.toNat_ofNat]; omega
+    have hs' : (rspOf c.m0 - BitVec.ofNat 64 c.n).toNat = (rspOf c.m0).toNat - c.n := hst
+    rw [hd, toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega), hs', hb]
+    omega
+  rw [← e]
+  exact stk_kept he hk (inRange_add c.stk.1 (n := c.stk.2) (show c.n - 672 - c.S + i < c.stk.2 by
+    have hh : c.stk.2 = c.n + 8 := rfl
+    omega))
+
 /-- The runtime's precondition at a call whose RSP is the frame's base, memory as at the entry but
 on the stack. -/
 theorem rtPre_at {d : MachineData} (hd : rspOf d = rspOf c.m0 - BitVec.ofNat 64 672)
@@ -278,13 +304,18 @@ theorem shared_off {q : BitVec 64} (h : GrindShared c.p c.wp c.T c.tb c.cell c.m
   let ⟨hreg, hown⟩ := he.shared q h
   ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
 
+/-- Nor is the closure's vtable or `IN_TASK`'s `tls_index` (`GrindRo`). -/
+theorem ro_off {q : BitVec 64} (h : GrindRo q) : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
+  let ⟨hreg, hown⟩ := he.ro q h
+  ⟨fun hs => hreg ⟨_, List.mem_append_left _ (List.mem_cons_self ..), hs⟩, hown⟩
+
 /-- A `SCRATCH` cell is no byte of the stack and none of the runtime's. -/
 theorem cell_off {q : BitVec 64} {i : Nat} (hi : i < c.T)
     (h : InRange (scratchCell (c.sc.tbs i) c.sc.off) scratchCellBytes q) :
     ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q :=
   ⟨fun hs => he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩
       ⟨_, List.mem_cons_self .., hs⟩,
-    ((he.ready.2.2.2.1 i hi).2.2.2 q h).1⟩
+    ((he.ready.1.2.2.2.1 i hi).2.2.2.1 q h).1⟩
 
 end
 
@@ -319,7 +350,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     (hlim : writesWithin S [(0, 0, 672)] = true)
     (hrdi : S.reg .rdi = some (.label inTaskTlsIndexLabel)) (hrsp : S.reg .rsp = some (.ptr 0 0))
     (hfw : ∀ j < 200, findWrite 0 (424 + j) S.mem = tmplW p j) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g' st2)
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g' st2 (rtRel c.R0))
       st1 := by
   obtain ⟨⟨hfs, hdf, hstk⟩, hp4, s, hcp, hsp, hns⟩ := hA.p
   rw [hp] at hp4 hsp
@@ -352,25 +383,28 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     fun q hq => hstk1 q fun h => hq (InRange.mono h (Nat.le_add_right _ _))
   have hpre := rtPre_at he hrsp1 hk1 hstk1
   have htls1 : WordAt st1.data.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0 := he.tlsOff.of_agree fun i hi => off1 _
-    fun h => (shared_off he (.inr (.inr (.inr (.inl (by
+    fun h => (ro_off he (.inr (by
       rw [BitVec.add_assoc, show (8#64 : BitVec 64) + BitVec.ofNat 64 i = BitVec.ofNat 64 (8 + i) by
         rw [← BitVec.ofNat_add]]
-      exact inRange_add _ (by omega : 8 + i < 16))))))).1 h
+      exact inRange_add _ (by omega : 8 + i < 16)))).1 h
   have hcnt : (join0.envAt k g st.data).load 0 416 8 = BitVec.ofNat 64 p := by
     rw [← hsp]
     exact load_count_at (r := 0) (o := 184) hcp
   have htm : BytesAt st1.data.dmem (g 17 + BitVec.ofNat 64 424) (lanesBytes (tmplOf c.sponge)) := by
     have := tmpl_at hm hb0 hcp hsp hp4 hfw
     rwa [tmplOf, hns] at this
-  refine At2.call (B := afterTls) (H' := NoH) (P' := Pt c) hA hm hpc
+  refine At2.call (B := afterTls) (H' := NoH) (P' := Pt c) (hA.toRel (rel := rtRel c.R0)) hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt hT hplt c.σ)
     ⟨hpre, by rw [hrdi1]; exact fun i hi => hk1 _ (he.tlsMapped i hi), by rw [hrdi1]; exact he.tlsNw,
       hm.df.trans hdf⟩ rfl
     (σ := σLane) (res := [(.rax, 31)]) (resM := []) (p := 3) (lim := [(0, 0, 672)]) (clim := [])
     (cp := []) (Rc := fun a => c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) hok
     (fun st2 hq => ?_) |>.mono fun st2 h => ⟨_, h⟩
-  obtain ⟨⟨σ', ⟨hsv, hinv', hlive', hso, hown', hgot'⟩, hkl, hrax⟩, hdf2⟩ := hq
-  have hk2 : Kept c.m0.dmem st2.data.dmem := fun q h => hsv.2 _ (hk1 q h)
+  obtain ⟨⟨σ', hrt, hkl, hrax, -⟩, hdf2⟩ := hq
+  have hso := hrt.frame
+  have hown' := hrt.owns
+  have hk2 : KeptRel (rtRel c.σ.own) c.m0.dmem st2.data.dmem :=
+    (Kept.toRel (rel := rtRel c.σ.own) hk1).trans_rt hrt.keep (fun _ h => h) fun _ h => .inl h
   have unm1 : ∀ {a : BitVec 64}, Unm st1.data a → Unm c.m0 a := fun {a} h => by
     unfold Unm at h ⊢
     cases e : c.m0.dmem.get? a with
@@ -409,7 +443,9 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
       rw [Option.isNone_iff_eq_none] at h
       rw [h] at this
       exact absurd this (by decide)
-  refine ⟨⟨hso.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
+  refine ⟨⟨hso.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_,
+      hrt.keep.map_rt (f := fun R a => (c.σ.own a ∨ scratch st1.data c.S a ∨ Unm st1.data a) ∧ (R a ∨ Unm c.m0 a))
+        fun a h => ⟨.inl h, .inl (Call.R0_of_own h)⟩, hrt.regs⟩,
     (fun cc hc => by cases hc), fresh2_none (by decide : afterTls.rs.length ≤ 3),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => .inl (covered_all (ex := exOf [(.rax, 31)] []) (gC_gok _ _ _ _ _) (by decide +kernel)
@@ -462,7 +498,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
       · exact ht.2.1 h
       · exact ht.1 ⟨_, List.mem_append_left _ (List.mem_cons_self ..),
           callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))⟩
-      · have := hk1 _ (ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1 i hi)
+      · have := hk1 _ (ProverX64V3Clmul.Runtime.TopologyAt.mapped he.ready.1.1 i hi)
         unfold Unm at h
         rw [Option.isNone_iff_eq_none] at h
         rw [h] at this
@@ -498,7 +534,7 @@ theorem tls_call (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_a
     · obtain ⟨hs, -, -, ho, hmap⟩ := he.old_off hq
       rw [keep2 q ho (fun h => hs (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _))))
         (by rw [off1 q hs]; exact hmap), off1 q hs]
-    · refine DispatchRt.of_agree ⟨hinv', hlive', hgot'⟩ he.ready hk2 (fun q hq hq0 => ?_) hkl
+    · refine DispatchRt.of_agree hrt.rtAt he.ready hrt.threads hk2.off (fun q hq hq0 => ?_) hkl
         (fun q hq => ?_)
       · have hoff : ¬InRange c.stk.1 c.stk.2 q ∧ ¬c.σ.own q := by
           rcases hq with (h | h | h | h | h) | ⟨i, hi, h⟩
@@ -528,7 +564,7 @@ theorem join0_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.cod
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st) {R : MachineState → Prop}
-    (kT : ∀ g st, At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st → Eventually (step1 Host.exe) R st) :
+    (kT : ∀ g st, At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
@@ -585,7 +621,7 @@ include he
 /-- **The thread's `IN_TASK` byte** is off the stack, none of the runtime's, and no outer memory. -/
 theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   obtain ⟨hreg, hown⟩ := he.shared _ hg
@@ -595,7 +631,7 @@ theorem it_off : ¬InRange c.stk.1 c.stk.2 c.it ∧ ¬c.σ.own c.it ∧ ¬Out c 
   rintro (h | h | h | (⟨i, hi, hs⟩ | h | h) | ⟨b, hb, h⟩)
   · exact hstk (InRange.mono h (show c.n - 672 ≤ c.n + 8 by omega))
   · exact hown h
-  · exact (he.poolPre h.1).itApart h.2.1
+  · exact he.pool_it h.2
   · simp only [InScratch] at hs
     rcases hs with hs | hs
     · exact hreg ⟨_, List.mem_append_right _
@@ -625,7 +661,7 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
     obtain ⟨r, hr, hin⟩ := hq
     exact (he.shared _ h).1 ⟨r, List.mem_append_left _ hr, hin⟩
   refine ⟨fun ho => ?_, fun hr => ?_⟩
-  · rcases hrt.2.2.2.2.2.2 q ho with h | h | ⟨r, hr, h⟩
+  · rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
     · exact hown h
     · rw [Option.isNone_iff_eq_none] at h
       rw [h] at hmap
@@ -636,7 +672,8 @@ theorem rest_rt {q : BitVec 64} (hq : InRegions (c.stk :: c.rest) q) (hown : ¬c
       exact he.scratch q ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩,
         h⟩ hq
   · rcases hr with (h | h | h | h | h) | ⟨i, hi, h⟩
-    · exact off hq (.inl (.inl (hrt.2.2.2.1 q h)))
+    · exact (he.pool_off (.of_later hrt h)).1
+        ⟨_, List.mem_append_left _ hq.choose_spec.1, hq.choose_spec.2⟩
     · exact off hq (.inl (.inr (.inl (InRange.mono h (by decide)))))
     · exact off hq (.inl (.inr (.inr (.inl (InRange.mono h (by decide))))))
     · exact off hq (.inl (.inr (.inr (.inr h))))
@@ -696,8 +733,8 @@ include he
 `IN_TASK@DTPOFF`) stored at the frame's offset 64, `1024` windows from batch `0`. -/
 theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st) {R : MachineState → Prop}
-    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
+    (hA : At2 k c.m0 672 (Out c) NoH afterTls (Pt c) g st (rtRel c.R0)) {R : MachineState → Prop}
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hfs, hdf, htm, hpos, h31, hold, σ', hrt⟩ := hA.p
   have hg17 : g 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
@@ -740,8 +777,11 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show (afterTls.envAt k g st.data).vars 31 = g 31 from rfl, h31]
     rfl
-  have hitm : ∀ i < 1, (st'.data.dmem.get? (c.it + BitVec.ofNat 64 i)).isSome := fun i hi =>
-    hk1 _ (hA.kept _ (he.inTask.1 i hi))
+  have hitm : ∀ i < 1, (st'.data.dmem.get? (c.it + BitVec.ofNat 64 i)).isSome := fun i hi => by
+    obtain rfl : i = 0 := by omega
+    have h0 := he.inTask.1 0 (by decide)
+    rw [show c.it + BitVec.ofNat 64 0 = c.it from BitVec.add_zero _] at h0 ⊢
+    exact hk1 _ (Call.kept_at hA.kept (fun h => hito.2.2 (Call.R0_out h)) h0)
   have hfr : Fresh2 c.m0 st'.data (Out c) win (gOf σWin (afterTls.envAt k g st.data)) 3 := by
     intro r hr b n hb
     obtain rfl | ⟨r, rfl⟩ : r = 3 ∨ ∃ r', r = r' + 4 := by
@@ -775,9 +815,9 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
             Prod.mk.injEq] at hb2
           obtain ⟨rfl, rfl⟩ := hb2
           rw [hg' 5 (by decide) (by decide) (by decide), hg5]
-          exact hnot (by decide) fun h => (he.shared _ (.inr (.inr (.inr (.inr (by
+          exact hnot (by decide) fun h => (he.shared _ (.inr (.inr (by
             show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
-            rw [BitVec.sub_self]; decide)))))).1
+            rw [BitVec.sub_self]; decide)))).1
             ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _
               (List.mem_cons_self ..))), h⟩
         | 2, hb2 =>
@@ -831,7 +871,7 @@ theorem tls_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k
 theorem entry_win (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k) (hD : DuplexSpec)
     (hT : TlsGetAddrSpec c.rt c.S c.tb) (hplt : PltJmp "__tls_get_addr")
     {R : MachineState → Prop}
-    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st → Eventually (step1 Host.exe) R st) :
+    (kW : ∀ g st, At2 k c.m0 672 (Out c) NoH win (Pw c 0) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ :=
   entry_join he hp hD fun _ _ hA => join0_spec he hp hT hplt hA fun _ _ hA => tls_win he hp hA kW
 end

@@ -193,17 +193,17 @@ the bound's register `E`, slots `so + o ..< so + E` of the frame) to the cut `B`
 slot `F192::ONE`, memory changed only there, the registers but RAX kept. -/
 theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw : P.Walk)
     {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A PA g st) (hAi : A.i = P.head) (hBi : B.i = P.out)
+    (hA : At2 k x.m0 fsz x.Out NoH A PA g st (rtRel x.σ0.own)) (hAi : A.i = P.head) (hBi : B.i = P.out)
     {so o E : Nat} (hso : P.o0 + 8 = so) (hrsp : st.data.regs.get64 .rsp = x.fb + 8#64)
     (hrax : st.data.regs.get64 .rax = BitVec.ofNat 64 o) (hbnd : st.data.regs.get64 P.bnd = BitVec.ofNat 64 E)
     (hoE : o + 24 ≤ E) (hmod : (E - o) % 24 = 0) (hfit : so + E ≤ fsz)
-    (hr : x.y.ReadsAt st.data.dmem) (hk0 : Kept x.m0.dmem st.data.dmem)
+    (hr : x.y.ReadsAt st.data.dmem) (hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st.data.dmem)
     (hcont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + B.i) →
       (∀ i < E - o, st'.data.dmem.get? (off x.fb (so + o) + BitVec.ofNat 64 i) = some (oneByte (i % 24))) →
       SameOutside st.data.dmem st'.data.dmem (InRange (off x.fb (so + o)) (E - o)) →
       Kept st.data.dmem st'.data.dmem → (∀ r, r ≠ .rax → st'.data.regs.get64 r = st.data.regs.get64 r) →
-      st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st') :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g) st := by
+      st'.data.df = st.data.df → At2 k x.m0 fsz x.Out NoH B PB g st' (rtRel x.σ0.own)) :
+    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B PB g · (rtRel x.σ0.own)) st := by
   have hf : fsz = 64752 := rfl
   have hnw := hx.frameNoWrap
   unfold NoWrap at hnw
@@ -211,7 +211,7 @@ theorem Ok.padRun (hp : Placed code k) (hx : Ok x) {P : PadLoop} (hP : P.Ok) (hw
   have hslot := padSlot_eq (x := x) P hso (o := o)
   have hhead : PadHead P (x.fb + 8#64) E o st.data := by
     refine ⟨hrsp, hrax, hbnd, hoE, hmod, hlt, ?_, ?_, fun i hi ↦ ?_, ?_, ?_⟩
-    · rw [hslot]; exact ((hx.framePart (o := so + o) (n := E - o) (by omega)).2.1).of_kept hk0
+    · rw [hslot]; exact fun i hi ↦ hx.stackKept hk0 ((hx.framePart (o := so + o) (n := E - o) (by omega)).2.2 i hi)
     · rw [hslot]; exact (hx.framePart (o := so + o) (n := E - o) (by omega)).1
     · have := R.one hr i (by rw [one_toBytes]; simp; exact hi)
       rw [show oneA = addrOf ProverAsm.Contract.Bus.BalanceCallees.oneLabel from rfl, this]

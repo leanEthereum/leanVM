@@ -181,7 +181,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 /-- **A leaf to the half's next word** (`σJaN`), the half's first `i + 1` words sorted. -/
 theorem ja_next2 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + ja.i)) (hok : edgeOkF 18 σJaN A ja 5 Sy (writable A) = true)
     {p i : Nat} (hb : IBase p m0 sizes xs e c sp g st'.data) (hx : Idx2 m0 xs.length p i g)
@@ -189,7 +189,7 @@ theorem ja_next2 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     (h0 : Piece m0 st'.data 0 (keySort sizes (W xs 0 (xs.length / 2))))
     (hH : Piece m0 st'.data (xs.length / 2) (keySort sizes (W xs (xs.length / 2) (i + 1)))) :
     At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp))
-      (gOf σJaN (A.envAt k g st.data)) st' := by
+      (gOf σJaN (A.envAt k g st.data)) st' (rtRel σ.own) := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨hww, -⟩ := ww_of_edgeOkF hok
   have hk' := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
@@ -229,13 +229,13 @@ theorem ja_next2 (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
 /-- **A leaf at `z2`**, the hole at the half's word `0`. -/
 theorem z2_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + z2.i)) {σ' : List (Nat × Sym)}
     (hok : edgeOkF 18 σ' A z2 5 Sy (writable A) = true) {p i : Nat}
     (hP : PZ2 p i m0 sizes xs e c sp (gOf σ' (A.envAt k g st.data)) st'.data) :
     At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp))
-      (gOf σ' (A.envAt k g st.data)) st' := by
+      (gOf σ' (A.envAt k g st.data)) st' (rtRel σ.own) := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   have hk' := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
@@ -291,13 +291,13 @@ theorem jc_al (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → Bi
 /-- **A leaf at `jc`**, the hole at the half's word `j - 1`. -/
 theorem jc_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + jc.i)) {σ' : List (Nat × Sym)}
     (hok : edgeOkF 18 σ' A jc 5 Sy (writable A) = true) {p i j : Nat}
     (hP : PJC p i j m0 sizes xs e c sp (gOf σ' (A.envAt k g st.data)) st'.data) :
     At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp))
-      (gOf σ' (A.envAt k g st.data)) st' := by
+      (gOf σ' (A.envAt k g st.data)) st' (rtRel σ.own) := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_edgeOkF hok
   have hk' := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
@@ -319,8 +319,8 @@ theorem jc_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
 /-- The outcomes once the second half's word `i` is in place: the next word, the final merge. -/
 abbrev Fin2 [Kraken.Labels] (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat) (m0 : MachineData)
     (sizes xs : List Nat) (e c sp : BitVec 64) (st : MachineState) : Prop :=
-  (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st) ∨
-    (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) ∨ AtStop st
+  (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
+    (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨ AtStop st
 
 /-! ## The steps -/
 
@@ -328,9 +328,9 @@ abbrev Fin2 [Kraken.Labels] (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat
 it read; both are indices of `sizes` (the bounds checks' panics refuted). -/
 theorem ja_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p i m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st)
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, hregA, -, hb, hx, hpi, hiH, hp0, hpH⟩ := hA.p
   have ⟨⟨hclo, e22, e23, h2, hN, hv⟩, h1p, hpH', hp8, e32, e43, e44⟩ := hb
@@ -450,10 +450,10 @@ theorem ja_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st => Fin2 k rt σ S p i m0 sizes xs e c sp st ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i i m0 sizes xs e c sp)) g st))
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i i m0 sizes xs e c sp)) g st (rtRel σ.own)))
       st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, e33, e34, e30, e31, hp0, hL2⟩ := hA.p
@@ -588,7 +588,7 @@ theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (Fin2 k rt σ S p i m0 sizes xs e c sp) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, e33, e35, ⟨hh, hlt⟩, hp0⟩ := hA.p
@@ -649,9 +649,9 @@ theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 /-- **`jc`**: the word `y` before the hole read, an index of `sizes`. -/
 theorem jc_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st)
+      ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, hregA, -, hP⟩ := hA.p
   have ⟨hb, hx, hpi, hiH, h2j, hji, e33, e36, e37, e38, e39, ⟨hh, hlt⟩, hp0⟩ := hP
@@ -733,11 +733,11 @@ word left, at the half's `0` (`z2`) or back to `jc`. Else `x` fills the hole, th
 theorem jd_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i j : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st => Fin2 k rt σ S p i m0 sizes xs e c sp st ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc
-        (Pq rt σ S m0 jc (PJC p i (j - 1) m0 sizes xs e c sp)) g st)) st := by
+        (Pq rt σ S m0 jc (PJC p i (j - 1) m0 sizes xs e c sp)) g st (rtRel σ.own))) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, ⟨hb, hx, hpi, hiH, h2j, hji, e33, e36, e37, e38, e39, ⟨hh, hlt⟩, hp0⟩, e40,
     e41⟩ := hA.p

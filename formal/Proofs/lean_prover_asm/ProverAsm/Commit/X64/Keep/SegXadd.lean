@@ -60,7 +60,8 @@ def AbsorbRet (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : B
 theorem cC_ret (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : Absorb.fsz ≤ S) {c : Call}
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2)
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+        (rtRel σ0.own))
     {s : MachineState} (hs : c.Done s) :
     Eventually (step1 Host.exe) (AbsorbRet rt S σ0 st np up ups fp m0) s :=
   let ⟨_, hA⟩ := hdone s hs
@@ -83,7 +84,8 @@ theorem cXa_next (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code 
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : Absorb.fsz ≤ S) {c : Call} (hp : PreC c)
     (hHM : HashManySpec c.S0)
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2)
+      (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+        (rtRel σ0.own))
     {g : Nat → BitVec 64} {s : MachineState} (hA : At2 kq c.m0 fsz c.Out c.Hx cXa c.PA g s) :
     Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ AbsorbRet rt S σ0 st np up ups fp m0 s' ∨
       ∃ g', At2 kq c.m0 fsz c.Out c.Hx cX c.PX g' s' ∧
@@ -268,16 +270,16 @@ theorem xat_repMem {c : Call} (hp : PreC c) {B : Builder} {pc : AbsorbPc} {s : M
 
 /-- **`absorb`'s return is the sink closure's**: from the closure's entry `m`, whose tail jump enters `absorb` at
 `m1` (`Sink.Tail`), `absorb`'s return (`AbsorbRet`) returns from the closure, its callee-saved registers and
-mapped memory kept. -/
+mapped memory but the runtime's kept. -/
 theorem absorbRet_tail {m m1 : MachineData} (ht : Sink.Tail m m1) {s : MachineState}
     (h : AbsorbRet rt S σ0 st np up ups fp m1 s) :
-    s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Saved m s.data ∧ s.data.df = false ∧
+    s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ SavedOff σ0.own m s.data ∧ s.data.df = false ∧
       AbsorbRet rt S σ0 st np up ups fp m1 s := by
   obtain ⟨s0, hpc, hrsp, hdf, -, -, -, σ', fp', -, ⟨⟨hsv, hkept⟩, -⟩, -⟩ := id h
   refine ⟨hpc.trans (Sink.retOf_tail ht), hrsp.trans (by rw [Sink.rspOf_tail ht]), ⟨fun r hr => ?_, ?_⟩, hdf, h⟩
   · rw [hsv r hr]
     exact ht.2.2.2 r (by rintro rfl; exact absurd hr (by decide))
-  · rw [← ht.1]; exact hkept
+  · rw [← ht.1]; exact fun q hq ↦ hkept q fun h ↦ h.elim hq id
 
 /-- **The claim's exit**: from `XAt` with the claim's place done, or at a group the whole level, in a call of
 `complete` made by `absorb` entered at `m1` after the sink closure's tail jump from `m` (`Sink.Tail`), whose every
@@ -289,11 +291,12 @@ theorem xat_ret (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k
     (hS : Absorb.fsz ≤ S) {c : Call}
     (hp : PreC c) (hHM : HashManySpec c.S0)
     (hdone : ∀ s2, c.Done s2 → ∃ g', AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cC
-      (PC rt S lanes σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st np up ups fp done first xs) g' s2)
+      (PC rt S lanes σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st np up ups fp done first xs) g' s2
+        (rtRel σ0.own))
     {B : Builder} {pc : AbsorbPc} {s : MachineState} (hx : XAt kq c B pc s)
     (hpc : pc = .done ∨ ∃ fuel L F n, pc = .node fuel L F n ∧ n = B.width L) :
     Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ s'.pc = retOf m ∧ rspOf s'.data = rspOf m + 8#64 ∧
-      Saved m s'.data ∧ s'.data.df = false ∧ AbsorbRet rt S σ0 st np up ups fp m1 s') s := by
+      SavedOff σ0.own m s'.data ∧ s'.data.df = false ∧ AbsorbRet rt S σ0 st np up ups fp m1 s') s := by
   have hc : Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.Done s') s := by
     rcases hpc with rfl | ⟨fuel, L, F, n, rfl, hw⟩
     · exact xat_exit hpq hp hx

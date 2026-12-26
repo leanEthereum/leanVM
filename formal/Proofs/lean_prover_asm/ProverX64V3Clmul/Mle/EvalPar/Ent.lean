@@ -15,10 +15,11 @@ entry's asserts established. `MleEvalParPre.ent` gives it at the call of `packed
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp DispParts)
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp DispParts)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 open ProverX64V3Clmul.Mle.EqEval (EsAt spillWord)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff)
@@ -44,13 +45,13 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Di
   tbA : Area S σ X lines m0 (reg m0 .rsi) (8 * table.length)
   tbAt : KsAt m0.dmem (reg m0 .rsi) table
   one : WordAt m0.dmem (addrOf oneConst) 16 1
-  oneA : Area S σ X lines m0 (addrOf oneConst) 16
+  oneA : AreaRo S σ X lines m0 (addrOf oneConst) 16
   s32 : WordAt m0.dmem (addrOf spill32) 32 spill32Word
   s32Al : (addrOf spill32).toNat % 32 = 0
-  s32A : Area S σ X lines m0 (addrOf spill32) 32
+  s32A : AreaRo S σ X lines m0 (addrOf spill32) 32
   s16 : WordAt m0.dmem (addrOf spill16) 16 spillWord
   s16Al : (addrOf spill16).toNat % 16 = 0
-  s16A : Area S σ X lines m0 (addrOf spill16) 16
+  s16A : AreaRo S σ X lines m0 (addrOf spill16) 16
   /-- The statics a dispatch reads are apart from the runtime's GOT slots. -/
   staticsGot : ∀ q, Statics q → GotApart q 1
   /-- The areas are apart from the result. -/
@@ -75,35 +76,35 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.out_apart
     (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
     {r : BitVec 64 × Nat} (hr : r ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))
+      (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]))
     {i : Nat} (hi : i < r.2) : ¬ InRange (reg m .rdi) 24 (r.1 + BitVec.ofNat 64 i) := by
-  have hrg := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hpw : List.Pairwise (fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2)
-      ((reg m .rdi, 24) :: ([(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))))) :=
-    hrg.2
-  have hap : Apart (reg m .rdi) 24 r.1 r.2 := (List.pairwise_cons.mp hpw).1 r hr
-  have hR : ∀ x, x ∈ (reg m .rdi, 24) :: ([(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)))) →
-      OffStack m S x.1 x.2 := fun x hx ↦ (hrg.1 x hx).1
-  have h0 := (hR _ List.mem_cons_self).1
-  have h1 := (hR r (List.mem_cons_of_mem _ hr)).1
+  have hrg : RegionsRo σ m S ((reg m .rdi, 24) :: [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)])
+      (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) :=
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  -- A writable region is apart from the result by `Regions`, a read-only one by `RegionsRo`.
+  obtain ⟨hap, h1⟩ : Apart (reg m .rdi) 24 r.1 r.2 ∧ NoWrap r.1 r.2 := by
+    rcases List.mem_append.mp hr with hr' | hr'
+    · exact ⟨(List.pairwise_cons.mp hrg.1.2).1 r hr', (hrg.1.1 r (List.mem_cons_of_mem _ hr')).1.1⟩
+    · have : Apart r.1 r.2 (reg m .rdi) 24 := hrg.2.2 r hr' _ List.mem_cons_self
+      exact ⟨by unfold Apart at this ⊢; omega, (hrg.2.1 r hr').1.1⟩
+  have h0 := (hrg.1.1 _ List.mem_cons_self).1.1
   exact fun hq ↦ not_both_of_apart hap h0 h1 hq (FillTab.inRange_add_of_lt hi)
 
-/-- **The entry's facts** at the call of `packed_eq`, for the dispatch `mleDisp` of the worker `w0`. -/
+/-- **The entry's facts** at the call of `packed_eq`, for the dispatch `mleDisp`. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m)
-    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc) {w0 : Nat} (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T)
+    (hS : stackNeed Sc ≤ S) (hSc : 160 ≤ Sc)
     (hne : (reg m .rdx).toNat ≠ 0) (hle : (reg m .rdx).toNat ≤ 2 ^ (reg m .r8).toNat)
     (hn3 : 3 ≤ (reg m .r8).toNat) (hdvd : (reg m .rdx).toNat % 2 ^ min (reg m .r8).toNat 10 = 0)
     (hbig : ¬ ((reg m .rdx).toNat < 4096 ∧ (reg m .rdx).toNat = 2 ^ (reg m .r8).toNat)) :
-    Ent rt S Sc σ (mleDisp T pool wp cell w0 sc) sc.lines m table point := by
+    Ent rt S Sc σ (mleDisp T pool wp cell sc σ.thr) sc.lines m table point := by
   have hp := hpre.parts
   obtain ⟨-, hal16, -, -, htb, hlen, hpt, hpl, hle63, -, htab, -, -, hrg, -, -, -, -, -, -, -⟩ := id hpre
-  have hptR := hrg.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
-  have htbR := hrg.1 (reg m .rsi, 8 * table.length) (by simp [mleRegions])
+  have hptR := hrg.1.1 (reg m .rcx, 24 * point.length) (by simp [mleRegions])
+  have htbR := hrg.1.1 (reg m .rsi, 8 * table.length) (by simp [mleRegions])
   have hlen' : (reg m .rdx).toNat = table.length := hlen
   have hn' : (reg m .r8).toNat = point.length := hpl
   have hptMap : Mapped m.dmem (reg m .rcx) (24 * point.length) := fun i hi ↦ by
@@ -115,24 +116,19 @@ theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.ent (hpre : Ml
     rw [htb.2 i hi']
     rfl
   obtain ⟨hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A⟩ :=
-    PackedEq.consts_of_parts (w0 := w0) hp htab (by simp) (by simp [tlsIndexRegions])
+    PackedEq.consts_of_parts hp (fun _ h ↦ List.mem_append_left _ (List.mem_append_left _ h)) htab
   have hcm : ∀ {l : Label} {bs : List UInt8}, (l, bs) ∈ oodTables →
       ((Kraken.label! l).toBitVec, bs.length) ∈ [(reg m .rsi, 8 * table.length), (reg m .rcx, 24 * point.length),
-        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel] ++
-        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables))) :=
-    fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩))
-  refine ⟨hpre.base hS hw0 hlt, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_mleEval)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-      (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
-      le_rfl hptMap,
+        (sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+        (tableRegions oodTables ++ vtableRegions (dispatchVtables (mleEvalVtables ++ fillEqVtables)) ++
+          tlsIndexRegions [addrOf inTaskTlsIndexLabel, addrOf workerIdTlsIndexLabel]) :=
+    fun h ↦ List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, h, rfl⟩)))
+  refine ⟨hpre.base hS, hSc, hal16, hlen, hpl, hle63, by omega, by omega, by rw [← hn', ← hlen']; exact hle, by rw [← hn', ← hlen']; exact hdvd,
+    PackedEq.area_of_arg hp (r := (reg m .rcx, 24 * point.length)) (by simp [mleRegions])
+      (by show 0 < 24 * point.length; omega) le_rfl hptMap,
     MleEval.esAt_of_flatMap hptR.1.1 hpt,
-    PackedEq.area_of_arg hp (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_mleEval)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-      (r := (reg m .rsi, 8 * table.length)) (by simp [mleRegions]) (by show 0 < 8 * table.length; omega)
-      le_rfl htbMap,
+    PackedEq.area_of_arg hp (r := (reg m .rsi, 8 * table.length)) (by simp [mleRegions])
+      (by show 0 < 8 * table.length; omega) le_rfl htbMap,
     htb, hone, honeA, hs32, hs32Al, hs32A, hs16, hs16Al, hs16A,
     fun q hq ↦ (hp.reads (FillTab.DispParts.statics_reads hq)).2.2.1,
     fun i hi ↦ hpre.out_apart (r := (reg m .rcx, 24 * point.length)) (by simp) hi,
@@ -174,6 +170,25 @@ theorem Mid.area_word (h : Mid rt S σ X lines m0 σc linesc m) {a : BitVec 64} 
     (hw : WordAt m0.dmem a n v) : WordAt m.dmem a n v :=
   hw.of_agree (h.area_keep ha hap)
 
+/-- **A read-only area apart from the result keeps its bytes**: the run writes none of them (only `¬ X.W` is
+needed: `Wf` is the stack, the result, what the dispatch writes and `Born` bytes). -/
+theorem Mid.areaRo_keep (h : Mid rt S σ X lines m0 σc linesc m) {a : BitVec 64} {n : Nat}
+    (ha : AreaRo S σ X lines m0 a n) (hap : ∀ i < n, ¬ InRange (reg m0 .rdi) 24 (a + BitVec.ofNat 64 i)) :
+    ∀ i < n, m.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := by
+  intro i hi
+  obtain ⟨h1, h2, h3⟩ := ha.off hi
+  refine h.keep h1 h2 fun hw ↦ ?_
+  rcases hw with hw | hw | hw | hw
+  · exact ha.2.2.1 i hi (FillTab.scratchRet_of_scratch hw)
+  · exact hap i hi hw
+  · exact h3 hw
+  · exact hw.elim h2 (KeccakGkr.not_isNone_of_isSome h1)
+
+theorem Mid.areaRo_word (h : Mid rt S σ X lines m0 σc linesc m) {a : BitVec 64} {n v : Nat}
+    (ha : AreaRo S σ X lines m0 a n) (hap : ∀ i < n, ¬ InRange (reg m0 .rdi) 24 (a + BitVec.ofNat 64 i))
+    (hw : WordAt m0.dmem a n v) : WordAt m.dmem a n v :=
+  hw.of_agree (h.areaRo_keep ha hap)
+
 /-- **An area, as a callee from the frame's base sees it**: `n'` of its bytes from `o`, with
 `S - 304` bytes of stack. -/
 theorem Mid.area_call (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
@@ -182,9 +197,9 @@ theorem Mid.area_call (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S
     Area (S - 304) σc X linesc m (a + BitVec.ofNat 64 o) n' := by
   obtain ⟨hS, h1, h2, h5, h6⟩ := hb0.geo
   unfold stackNeed at hS
-  obtain ⟨hmap, hnw, hst, hgot, -⟩ := id ha
+  obtain ⟨-, hnw, hst, hgot, -⟩ := id ha
   unfold NoWrap at hnw
-  refine ⟨fun i hi ↦ h.frame.1 _ (by rw [FillDbl.addr_ofNat_add]; exact hmap _ (by omega)),
+  refine ⟨fun i hi ↦ by rw [FillDbl.addr_ofNat_add]; exact h.area_mapped ha _ (by omega),
     by unfold NoWrap; rw [toNat_add (by omega)]; omega, fun i hi hs ↦ ?_,
     fun l hl i hi hin ↦ hgot l hl i hi ?_, fun i hi ↦ ?_⟩
   · rw [FillDbl.addr_ofNat_add] at hs
@@ -193,6 +208,26 @@ theorem Mid.area_call (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S
   · rw [FillDbl.addr_ofNat_add]
     obtain ⟨h1, h2, h3⟩ := Area.off ha (i := o + i) (by omega)
     exact ⟨h.not_own h1 h2 h3, h.not_shared h1 h2 h3⟩
+
+/-- **A read-only area, as a callee from the frame's base sees it**: `n'` of its bytes from `o`, with `S - 304`
+bytes of stack. Only `¬ X.W` carries over (`Mid.not_W`, `Mid.not_ownW`). -/
+theorem Mid.areaRo_call (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
+    (hrsp : rspOf m = fb m0) {a : BitVec 64} {n : Nat}
+    (ha : AreaRo S σ X lines m0 a n) {o n' : Nat} (hon : o + n' ≤ n) (hn' : 0 < n') :
+    AreaRo (S - 304) σc X linesc m (a + BitVec.ofNat 64 o) n' := by
+  obtain ⟨hS, h1, h2, h5, h6⟩ := hb0.geo
+  unfold stackNeed at hS
+  obtain ⟨-, hnw, hst, hgot, -⟩ := id ha
+  unfold NoWrap at hnw
+  refine ⟨fun i hi ↦ by rw [FillDbl.addr_ofNat_add]; exact h.areaRo_mapped ha _ (by omega),
+    by unfold NoWrap; rw [toNat_add (by omega)]; omega, fun i hi hs ↦ ?_,
+    fun l hl i hi hin ↦ hgot l hl i hi ?_, fun i hi ↦ ?_⟩
+  · rw [FillDbl.addr_ofNat_add] at hs
+    exact hst (o + i) (by omega) (hb0.callee_scratchRet hrsp (by omega) hs).1
+  · exact FillTab.inRange_of_sub ha.2.1 hn' hon hin
+  · rw [FillDbl.addr_ofNat_add]
+    obtain ⟨h1, h2, h3⟩ := FillTab.AreaRo.off ha (i := o + i) (by omega)
+    exact ⟨h.not_ownW h1 h2 h3, h.not_W h1 h2 h3⟩
 
 end
 

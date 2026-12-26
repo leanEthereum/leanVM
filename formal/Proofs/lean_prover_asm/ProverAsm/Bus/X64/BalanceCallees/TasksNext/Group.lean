@@ -133,7 +133,7 @@ theorem low16_ofNat {n : Nat} (h : n < 2 ^ 16) : (low .W16 (BitVec.ofNat 64 n)).
 /-- **The next group**: from `B`, the return with the group's first run, or a panic. -/
 theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S)
     (hpre : TasksNextPre rt S σ shapes groups it m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g st) :
+    (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun s => Done rt S σ shapes groups it m0 s ∨ AtStop s) st := by
   obtain ⟨hdf, hrt, idx, hi, hit, hrest, h20, h21, h25⟩ := hA.p
   have hlen : groups.length = shapes.length := hit.2.2.2.2.2.2.2.2.2.1
@@ -147,7 +147,7 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
   let raxV := BinOp.apply .merge .W16 (g 27) (BitVec.ofNat 64 32768)
   let g1 := setG (setG g 32 (raxV.replaceLow (BitVec.ofNat 16 (32768 / n)))) 33
     ((BitVec.ofNat 64 0).replaceLow (BitVec.ofNat 16 (32768 % n)))
-  have hA1 : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g1 st :=
+  have hA1 : At2 k m0 112 (Out σ S 112 m0 []) NoH B (PB rt σ shapes groups it m0) g1 st (rtRel σ.own) :=
     At2.update (At2.update hA (by decide) (by decide) B_free.1 (fun _ => Iff.rfl) (PB_setG (by decide) hA.p))
       (by decide) (by decide) B_free.2 (fun _ => Iff.rfl) (PB_setG (by decide) (PB_setG (by decide) hA.p))
   have eg {j : Nat} (h1 : j ≠ 32) (h2 : j ≠ 33) : g1 j = g j := (setG_ne h2).trans (setG_ne h1)
@@ -181,7 +181,8 @@ theorem b_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS :
     have hwl := edgeOk2_within hok
     obtain ⟨hit', hrest'⟩ := new_front hpre hS hreg rfl hA1.wf hm hwl hi hit hrest u1 u2 w56 w64 w72 w80 w88 w96
       hv25 hR hK hR1 (fun _ => by rw [hn, hκe]; exact hrows) (by rw [hκe]; exact hn') h0 hlt
-    have hA2 : At2 k m0 112 (Out σ S 112 m0 []) NoH C (PC rt σ shapes groups it m0) (gOf σc env1) st' :=
+    have hA2 : At2 k m0 112 (Out σ S 112 m0 []) NoH C (PC rt σ shapes groups it m0) (gOf σc env1) st'
+        (rtRel σ.own) :=
       hA1.next hm hpc hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
         (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
         ⟨hm.df.trans hdf, rtAt_leaf hpre hS (regions_limI hreg) (by decide) hrt

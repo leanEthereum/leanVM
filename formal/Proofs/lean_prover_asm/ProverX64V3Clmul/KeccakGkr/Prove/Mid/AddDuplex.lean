@@ -99,7 +99,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- The transcript's region at a cut over the entry's regions. -/
 theorem base3 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
     (hl : A.labels = entryC.labels) :
     (A.envAt k g st.data).regions[3]? = some (reg c.m0 .rdx, 288) := by
   have h := regions_preTab hA hrs hl (r := 3) (by decide)
@@ -109,7 +109,7 @@ theorem base3 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 /-- **A byte of a table cut's region**: no outer memory, data memory at the entry. -/
 theorem regByteTab (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ [(93, 16)])
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ [(93, 16)])
     (hl : A.labels = entryC.labels) (h93 : g 93 = addrOf redLabel) {p : BitVec 64}
     (hp : InRegs (A.envAt k g st.data) p) : ¬Out c p ∧ (c.m0.dmem.get? p).isSome := by
   obtain ⟨r, b, n, hr, hin⟩ := hp
@@ -170,9 +170,9 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **After `duplex`** (`c1608`): the count reloaded, `0`, at `c1610`. -/
 theorem c1608_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1608 (P1608 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1608 (P1608 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨cW, cWm⟩ := w1608_ok
   have hP := hA.p
   have h3 := base3 hA tabRs_pre rfl
@@ -202,9 +202,9 @@ theorem c1608_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 `duplex` (`c1608`, then `c1610`); else `c1610`. -/
 theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : DuplexSpec)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r16, cWm1, cWm2⟩ := w1598_mu
   obtain ⟨r8, rdi8, rsi8, cW1, cW2⟩ := w1598_ok
   have hP := hA.p
@@ -253,7 +253,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
     obtain ⟨h1, h2, h3', h4n, hn, hS⟩ := he.rsp_toNat
     have hS296 : 296 ≤ c.S := dupStack_le he
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hs1 := hm.sameOutside_within hA.wf cW2
     have hpa1 : PAcc c (sp1 c) g st1.data :=
       hP.pa.keep he hk1 hs1 (fun p hp ↦ lim0_stack he hb0 hp) (mu_walk he hA rfl hm cWm2)
@@ -300,7 +300,7 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
         ProverX64V3Clmul.Runtime.StackOk.mono (hrun1.rtPre he hr1).1 (dupStack_le he), hrun1.rcAt he,
         by rw [hrsi]; exact hrun1.ps.1, fun i hi ↦ ?_, ?_, ?_⟩
       · rw [hrdi, add_add_ofNat]
-        exact hk01 _ (he.stack_mapped (he.frame_stack (by simp only [scalarSize] at hi; omega)))
+        exact hk01.getRt (he.stack_not_rel (he.frame_stack (by simp only [scalarSize] at hi; omega))) (he.stack_mapped (he.frame_stack (by simp only [scalarSize] at hi; omega)))
       · intro r hr
         simp only [stackRegion, List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl <;> unfold NoWrap <;> simp only
@@ -381,10 +381,11 @@ theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : Duplex
         · rw [ProverX64V3Clmul.KeccakGkr.scratch_iff (show duplexStack ≤ (rspOf st1.data).toNat by rw [hrs1]; simp only [duplexStack]; omega),
             hrs1, hq] at hx
           omega
-    refine ⟨callEff_rt he hA rfl hk01' hrun1 hr1 List.mem_cons_self
+    refine ⟨callEff_rt he hA rfl hrun1 hr1 List.mem_cons_self
         (Wx := fun p ↦ InRange (reg st1.data .rsi) stateSize p ∨
           InRange (reg st1.data .rdi) scalarSize p) (fun p hp ↦ .inl ?_)
-        (fun p hp ↦ .inl (regByteTab he hA rfl rfl hP.tab hp)) hsv.2
+        (fun p hp ↦ .inl (regByteTab he hA rfl rfl hP.tab hp))
+        (Gr := fun _ ↦ False) (fun p _ h ↦ hsv.2 p h)
         (hsame.mono fun p hp ↦ ?_) hsv.1 _ _,
       fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
       fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e1608_cov

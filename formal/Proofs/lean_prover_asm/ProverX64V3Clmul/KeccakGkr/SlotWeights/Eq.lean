@@ -19,7 +19,8 @@ public import ProverX64V3Clmul.Mle.EqEval.Facts
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -143,7 +144,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {st : MachineState} (hA : At2 k m0 frameBytes (Out S σ D m0) NoH entryC (PE m0) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH eC
-        (EqF rt S σ X lines D m0 sh c) g' st') st := by
+        (EqF rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines))) st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
   have hT := hpre.rt.1.1
   have htop := hpre.rt.1.2.1
@@ -164,8 +165,8 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- The slice check fails: `slice_index_fail`.
     have hS : At2 k m0 frameBytes (Out S σ D m0) NoH sC (fun _ _ ↦ True)
-        (gOf [] (entryC.envAt k g st.data)) st' :=
-      hA.nextF (B := sC) hm (by rw [hpc]; rfl) ok_entry_fail.1 (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq)
+        (gOf [] (entryC.envAt k g st.data)) st' (rtRel (SwRel σ X lines)) :=
+      hA.toRel.nextF (B := sC) hm (by rw [hpc]; rfl) ok_entry_fail.1 (fresh2_none (Nat.le_of_eq rfl)) (fun q hq ↦ by cases hq)
         (fun q hq ↦ by cases hq)
         (fun a h ↦ .inl (covered_all (ex := []) (fun _ _ ↦ rfl) ok_entry_fail.2 (h.elim id False.elim)))
         trivial
@@ -260,7 +261,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     rw [← h17, inRange_num rfl (by rw [h17n]; unfold frameBytes at *; omega)]
     unfold frameBytes
     omega
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc heq hPc rfl ok_entry.1
+  refine Eventually.mono (At2.callS (Stp := AtStop) (hA.toRel (rel := rtRel (SwRel σ X lines))) hm hpc heq hPc rfl ok_entry.1
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data S a ∨ D a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hq ↦ ?_) fun _ h ↦ h.elim (fun h ↦ .inr ⟨_, h⟩) .inl
   obtain ⟨hsv, hdf2, σ', buf, hf2, hw0, hw8, hw16, hval, hbne, -, hlive, hown, hkeep, l', hdisp, hnew,
@@ -286,7 +287,8 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   have hscr : ∀ p, scratch st1.data S p → scratch m0 (S + frameBytes) p ∧
       InRange (rspOf m0 - BitVec.ofNat 64 (S + frameBytes)) S p := fun p hp ↦
     scratch_below hT hrsp1 hp
-  refine ⟨⟨fun a ha ↦ hf2.2.2.2.1 a fun h ↦ ha ?_, fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_, hf2.1,
+  refine ⟨⟨fun a ha ↦ hf2.2.2.2.1 a fun h ↦ ha ?_, fun a h ↦ ?_, fun r b n hb i hi h ↦ ?_,
+      hf2.1.map_rt fun q h ↦ ⟨h.elim .inl fun h ↦ .inr (.inr (.inl (oldLine_d hpre h))), .inl h⟩,
       hsv.1⟩, (fun q hq ↦ by cases hq), fresh2_none (Nat.le_of_eq rfl), (fun q hq ↦ by cases hq),
     (fun q hq ↦ by cases hq),
     fun a h ↦ .inl (covered_all (gC_gok _ _ _ _ _) ok_entry.2.2.1 (h.elim id False.elim)), ?_⟩
@@ -315,11 +317,9 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
   · -- The facts after the call.
     have f1 : Frame rt σ σ (Fr m0) (fun _ ↦ False) m0 st1.data :=
       Frame.of_writes hpre.rt hk1 hso1 fun p hp ↦ frame_scratchRet hstk hp
-    -- The workers' array, and so the fixed shared bytes, are the entry's.
-    have harr0 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q →
-        st2.data.dmem.get? q = m0.dmem.get? q := fun hT q hq ↦
-      (harr.1 hT q hq).trans (hso1 q fun hf ↦ hpre.stackX q (frame_scratchRet hstk hf)
-        (Mle.FillTab.Disp.shared_of_array hT hq))
+    -- Workers may have started.
+    have harr0 : 2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σ' l' st2.data.dmem := fun hT ↦
+      (hpre.disp.since_write hT hk1 fun q hq ↦ hso1 q fun hf ↦ hpre.stackX q (frame_scratchRet hstk hf) hq).trans (harr.1 hT)
     -- `buf`'s bytes were the runtime's or unmapped at the entry.
     have hown0 : ∀ i < 24 * nOf sh c, σ.own (buf + BitVec.ofNat 64 i) ∨
         (m0.dmem.get? (buf + BitVec.ofNat 64 i)).isNone := fun i hi ↦
@@ -367,7 +367,7 @@ theorem edgeEntry (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
       rw [g22] at hp
       rcases Mle.FillTab.Disp.shared_iff.mp hs with hf | ⟨i, hi, hin⟩
       · have hs0 : X.Shared lines m0.dmem p := Mle.FillTab.Disp.shared_iff.mpr
-          (.inl ((Mle.FillTab.Disp.fixed_congr harr0 p).mp hf))
+          (.inl (Mle.FillTab.Disp.fixed_since (fun hT ↦ .of_since (harr0 hT) hpre.disp.thr) hf))
         obtain ⟨j, hj, rfl⟩ := Mle.EqTabSer.eq_add_of_inRange hp
         rcases hown0 j hj with h | h
         · exact (hpre.disp.own _ hs0).1 h

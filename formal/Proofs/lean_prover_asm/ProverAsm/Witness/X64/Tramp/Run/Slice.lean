@@ -55,7 +55,7 @@ theorem Ok.offOut (hx : Ok x) {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.S p) (h
 /-- **A byte off the claim's stack, the runtime and the column stays as at the entry** at a cut from
 the head on. -/
 theorem Ok.sameAtBase (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c P g st (rtRel x.σ0.own))
     (hrs : c.rs = rs9) (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
     (ht : (g 25).toNat ≤ x.stop) {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.S p)
     (h2 : ¬ x.σ0.own p) (h3 : ¬ InRange x.col (8 * (x.slots * x.n)) p)
@@ -66,7 +66,7 @@ theorem Ok.sameAtBase (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → Machin
 bytes `[lo, hi)` of the frame's region, which the words avoid. -/
 theorem Ok.wordsMiss (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs9) (hl : c.labels = labs)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9) (hl : c.labels = labs)
     (hborn : c.born = []) (hro : 4 ∉ c.ro) (hB : BaseG x g) {W : BitVec 64 → Prop} {lo hi : Nat}
     (hhi : hi ≤ 1320)
     (hW : ∀ p, W p → x.Out p ∨ Unm x.m0 p ∨ InRange (g 20 + BitVec.ofNat 64 lo) (hi - lo) p)
@@ -119,7 +119,7 @@ memory: not the claim's stack, not the column, not the frame. -/
 theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (hrt : RtNow x bs d)
     {b : BitVec 64 × Nat} (hb : b ∈ bs) {p : BitVec 64} (hp : InRange b.1 b.2 p) :
     (x.σ0.own p ∨ Unm x.m0 p) ∧ ¬ scratchRet x.m0 x.S p ∧ ¬ InRange x.col (8 * (x.slots * x.n)) p := by
-  obtain ⟨⟨σ, -, -, -, -, hborn⟩, -⟩ := hrt
+  obtain ⟨σ, -, -, -, -, hborn, -⟩ := hrt
   obtain ⟨e, hj⟩ := eq_add_of_inRange hp
   have h := hborn b hb _ hj
   rw [← e] at h
@@ -136,7 +136,7 @@ theorem Ok.blockByte (hx : Ok x) {bs : List (BitVec 64 × Nat)} {d : DataMem} (h
 /-- RSP at a cut from the head on: the frame. -/
 theorem rsp_cut {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9)
     (hr : c.S.reg .rsp = some (.ptr 4 8)) (h20 : g 20 = x.fr - 8#64) : rspOf st.data = x.fr := by
   rw [show rspOf st.data = _ from hA.m.regs .rsp _ hr]
   show (c.envAt k g st.data).base 4 + BitVec.ofInt 64 8 = _
@@ -145,7 +145,7 @@ theorem rsp_cut {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 /-- A frame word a cut knows. -/
 theorem frameWord_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs9) (hrsp : rspOf st.data = x.fr)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9) (hrsp : rspOf st.data = x.fr)
     (h20 : g 20 = x.fr - 8#64) {o : Nat} {v : Sym} (hw : (⟨4, o + 8, 8, v⟩ : Write) ∈ c.words) :
     frameWord st.data o = (v.eval (c.envAt k g st.data)).toNat := by
   have h := (knownWord hA hw rfl).2
@@ -159,7 +159,7 @@ theorem frameWord_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
 
 /-- **The constants at a cut from the head on**, as at the entry. -/
 theorem Ok.tablesAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c P g st (rtRel x.σ0.own))
     (hrs : c.rs = rs9) (hd : c.dirty = [(0, 0, 48), (4, 0, 1320)]) (h20 : g 20 = x.fr - 8#64)
     (ht : (g 25).toNat ≤ x.stop) : TablesIn st.data.dmem rdTables := fun t ht' ↦ by
   obtain ⟨hby, hnw, hal⟩ := hx.tables t ht'
@@ -173,9 +173,9 @@ theorem Ok.tablesAt (hx : Ok x) {c : Cut2} {P : (Nat → BitVec 64) → MachineD
 /-- **`block`'s first loop by its contract**: from `c98`, `SliceSpec` reaches `c507`, the state the
 block's inputs sliced and `u` zeros, or a stop entry. -/
 theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st' ∨ AtStop st') st := by
+      (fun st' ↦ At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st' (rtRel x.σ0.own) ∨ AtStop st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, h38, hrt, hz⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
   have hB : BaseG x g := ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩
@@ -204,7 +204,7 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st :
   have hinp : sliceInputs st.data = x.inp + BitVec.ofNat 64 (102400 * (g 25).toNat) := by
     unfold sliceInputs; rw [hr14, h104]
   -- the state and `u`, live blocks
-  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := id hrt
+  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := id hrt
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   have huL : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
@@ -235,16 +235,16 @@ theorem c98_step (hx : Ok x) (hspec : SliceSpec k) {g : Nat → BitVec 64} {st :
     apply hx.stackOf <;> rw [toNat_add_ofNat _ _ (by simp only [Ctx.rsp0] at *; omega)] <;>
       simp only [Ctx.rsp0] at * <;> omega
   have hpre : SlicePre st.data := by
-    have hk := hA.kept
+    have hk := hA.kept.off
     refine ⟨⟨by rw [hrsp]; exact hfr.1, by
-        rw [hrsp]; exact fun i hi ↦ hk _ (hx.stackMapped (frS i hi)),
+        rw [hrsp]; exact fun i hi ↦ hk _ (hx.stackOff (frS i hi)).1 (hx.stackMapped (frS i hi)),
         by rw [hrsp]; unfold NoWrap frameBytes; simp only [Ctx.rsp0] at *; omega⟩,
       by rw [hnr]; omega, by rw [hr13]; exact hstM, by rw [hr13]; exact hstW, ?_, ?_, ?_, ?_, ?_,
       ?_, fun p hp ↦ ?_⟩
     · rw [hinp, hnr]
       intro j hj
       rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-      exact hk _ (hx.inpMapped _ (by omega))
+      exact hk _ (hx.inpOff _ (inRange_at (by omega))).2.1.1 (hx.inpMapped _ (by omega))
     · rw [hinp, hnr]; unfold NoWrap
       rw [toNat_add_ofNat _ _ (by omega)]; omega
     · rw [hr13, hrsp]

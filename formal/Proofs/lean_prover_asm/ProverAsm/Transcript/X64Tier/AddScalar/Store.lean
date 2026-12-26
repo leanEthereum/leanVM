@@ -194,7 +194,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
       (fun q hq => ?al) (fun q hq => by cases hq)
       (fun a h => h.elim id fun h => .inr (.inr (.inl (.inl (h5 ▸ InRange.mono
         (inLim_single rfl nwS5 h) (by decide))))))
-      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ22⟩, hlimbs, hm.df.trans hA.p.2.2.2.2⟩, hσ23⟩)
+      ⟨⟨⟨c.σ, c.h.proof, ?mid, hσ22⟩, hlimbs, hm.df.trans hA.p.2.2.2.2⟩, hσ23⟩).toRel
   case fr =>
     intro r hr b n hb
     have hr3 : r = 3 := by
@@ -258,6 +258,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) {g : Nat → Bi
           exact he.psNO j (by simp only [stateSize, psSize] at hj ⊢; omega) hp
       liveApart := LibcWitness.LiveApart.kept he.liveApart hk
       got := he.got_keep he.got hso
+      threads := ⟨rfl, rfl⟩
       vecNO := fun p ⟨r, hr, hin⟩ => by
         rw [List.mem_singleton] at hr
         subst hr

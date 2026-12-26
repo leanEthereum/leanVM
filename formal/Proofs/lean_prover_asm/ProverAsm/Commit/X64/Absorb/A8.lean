@@ -42,13 +42,19 @@ def Block (st : Builder) (first : Nat) (g : Nat → BitVec 64) : Prop :=
   (g 20).toNat = 2 ^ (g 25).toNat ∧ (g 25).toNat < 64 ∧ first % (g 20).toNat = 0 ∧
     first + (g 20).toNat ≤ st.numLeaves ∧ (g 24).toNat = st.numLeaves >>> (g 25).toNat
 
-/-- The runtime at `σ`, which keeps what was live and owns only what it owned or what was not data memory
-at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
+/-- What is not data memory along `absorb`, whose calls release only the runtime's memory, was the runtime's at the
+entry or no data memory then. -/
+theorem own_or_unm {σ0 : RtState} {m0 : MachineData} {d : DataMem} (hk : KeptOff σ0.own m0.dmem d)
+    {a : BitVec 64} (h : (d.get? a).isNone) : σ0.own a ∨ Unm m0 a :=
+  ProverX64V3Clmul.Runtime.isNone_of_keptOff hk h
+
+/-- The runtime at `σ`, which keeps the threads and what was live, and owns only what it owned or what was not data
+memory at the entry; the builder's `OnceLock` holding `fp'`'s flags: each the runtime's at the entry, not data
 memory then or in `X` (the builder's buffers), none the runtime's now and none on the stack, flag `i` the
 byte `1` if block `i` is done; if there were no flags, `g 24` of them in a fresh heap block, else `fp`'s. -/
 def OnceAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (fp : Option (BitVec 64 × Nat)) (done : Nat → Bool) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
-  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ KeepsLive σ0 σ ∧
+  ∃ σ fp', RtIn rt σ0 m0 (fun _ => False) σ d ∧ (KeepsLive σ0 σ ∧ SameThreads σ0 σ) ∧
     OnceLockAt d.dmem (off (reg m0 .rdi) 288) (some fp') ∧ NoWrap fp'.1 fp'.2 ∧
     (∀ i < fp'.2, (σ0.own (off fp'.1 i) ∨ Unm m0 (off fp'.1 i) ∨ X (off fp'.1 i)) ∧ ¬σ.own (off fp'.1 i) ∧
       ¬scratchRet m0 S (off fp'.1 i) ∧ d.dmem.get? (off fp'.1 i) = some (if done i then 1 else 0)) ∧
@@ -169,12 +175,12 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A block a callee entered at `d1` handed out fresh is fresh since the entry. -/
-theorem fresh_entry (hrt : RtPre rt S σ0 m0) {d1 d2 : MachineData} (hk0 : Kept m0.dmem d1.dmem) {Sr : Nat}
+theorem fresh_entry (hrt : RtPre rt S σ0 m0) {d1 d2 : MachineData} (hk0 : KeptOff σ0.own m0.dmem d1.dmem) {Sr : Nat}
     {σ' : RtState} {p : BitVec 64} {n : Nat} (hf : Fresh Sr σ0 σ' d1 d2 p n) : Fresh S σ0 σ' m0 d2 p n := by
   refine ⟨⟨hf.1.1, hf.1.2.1, fun i hi => ?_⟩, hf.2.1, hf.2.2⟩
   obtain ⟨hown, hno, -⟩ := hf.1.2.2 i hi
   have hold : σ0.own (p + BitVec.ofNat 64 i) ∨ (m0.dmem.get? (p + BitVec.ofNat 64 i)).isNone :=
-    hown.elim .inl fun h => h.elim (fun h => .inr (unm_of_kept hk0 h)) False.elim
+    hown.elim .inl fun h => h.elim (own_or_unm hk0) False.elim
   refine ⟨hold.elim .inl (fun h => .inr (.inl h)), hno, fun hs => ?_⟩
   rcases hold with ho | hu
   · exact hrt.2.2.2.1 _ hs ho
@@ -193,7 +199,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 leaf's writes in the frame. -/
 theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState} {Sy : SState}
-    (hA : AtF k m0 fsz σ0 S X c P g s) (hc : DirtyF fsz c = true) (hrs : c.rs[0]? = some (17, fsz + 8))
+    (hA : AtF k m0 fsz σ0 S X c P g s (rtRel σ0.own)) (hc : DirtyF fsz c = true) (hrs : c.rs[0]? = some (17, fsz + 8))
     (hm : Match (c.envAt k g s.data) Sy s'.data) (hw : writesWithin Sy limF = true) {a : BitVec 64}
     (ha : MineF σ0 S m0 X a) : s'.data.dmem.get? a = m0.dmem.get? a := by
   refine (hm.sameOutside_within hA.wf hw a fun hl => ?_).trans (mineF_kept hrt hS hA hc ha)
@@ -204,10 +210,13 @@ theorem mineF_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 →
 theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64}
     {s0 : MachineState}
-    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
+    (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s ∨
-        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st
+        fp done first xs) g' s (rtRel σ0.own) ∨
+        AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13 (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp
+          done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
@@ -273,7 +282,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         revert this; decide
     subst hfp
     have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
     have hσ1 := rtIn_leaf hrt hS hX hA hregOk hm w8_call_ww (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ
     obtain ⟨⟨hnwp, happ⟩, -⟩ := aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [builderRegions])
     unfold NoWrap at hnwp
@@ -302,14 +311,14 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       have hS0f : fsz + Sr ≤ (rspOf m0).toNat := by omega
       have hrsiN : (reg s1.data .rsi).toNat = (rspOf m0).toNat - fsz + 24 := by
         rw [hrsi, toNat_add_ofNat _ _ (by rw [hrsp0]; omega), hrsp0]
-      refine ⟨callee_rtPre hrt hX hSr hrsp hk0 hσ1, (df_leaf hm).trans hdf, ?_, ?_, ?_,
+      refine ⟨callee_rtPre_rt hrt hX hSr hrsp (hk0.mono fun _ => .inl).rel hσ1, (df_leaf hm).trans hdf, ?_, ?_, ?_,
         ⟨(apre_vtable h).1.of_agree fun i hi =>
           mineF_leaf hrt hS hA (by decide) rfl hm w8_call_ww (slot_mine h hi), (apre_vtable h).2⟩,
         ⟨fun r hr => ?_, .cons (fun r hr => ?_) (.cons (fun r hr => ?_) (List.pairwise_singleton _ _))⟩,
-        hcntU, ?_⟩
+        hcntU, ?_, ?_⟩
       · rw [hrsp, hrsp0]; have := apre_align h; simp only [fsz] at hS ⊢; omega
       · rw [hrdi]; intro i hi; rw [addr_add]
-        exact hk0 _ (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
+        exact hk0 _ (p_mine h (show 288 + i < 328 by omega)).2.1 (apre_pmap h (288 + i) (show 288 + i < 328 by omega))
       · rw [hrdi]
         show WordAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 3
         rw [addr_add]
@@ -372,6 +381,17 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
         omega
       · rw [hcnt, Nat.shiftRight_eq_div_pow]
         exact Nat.div_pos (by rw [← hpow]; omega) (Nat.two_pow_pos _)
+      · -- `__errno_location`'s GOT slot, which `absorb` has not written
+        obtain ⟨⟨⟨he1, he2, he3⟩, hea⟩, heo⟩ := apre_errno h
+        refine ⟨⟨fun i hi => hk0 _ (heo i hi) (he1 i hi), he2, fun i hi hs => he3 i hi ?_⟩, ?_⟩
+        · unfold scratchRet at hs ⊢
+          rw [inRange_iff (by rw [hs1]; omega), hs1] at hs
+          rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
+          omega
+        · rw [hrdi]
+          show Apart (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 _ 8
+          rw [addr_add]
+          exact hea
     have hin : ∀ a, InRange (reg s1.data .rdi) 24 a → InLim (c8.envAt k g s0.data) [(1, 288, 312)] a := by
       intro a ha
       rw [hrdi, inRange_iff (by rw [hq]; omega), hq] at ha
@@ -382,8 +402,8 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (Rc := fun a => σ0.own a ∨ scratch s1.data Sr a ∨ (s1.data.dmem.get? a).isNone) eO_ok ?_)
       fun s2 h => h.elim (fun h => .inr ⟨_, .inl h⟩) .inl
     rintro s2 ⟨σ', fp', hpost, hno, hkl, hdf2, hol, hfresh, -⟩
-    refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi hrc => ?_, hpost.1.2,
-        hpost.1.1⟩,
+    refine ⟨⟨hpost.2.2.2.1.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi hrc => ?_,
+        hpost.keep.map_rt fun a h => ⟨.inl h, .inl h⟩, hpost.regs⟩,
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eO_cov h))
         (fun h => .inr (.inl h)), ?_⟩
@@ -397,7 +417,7 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       rcases h with h | h | h
       · exact .inl (.inl h)
       · exact .inl (callee_out hrt hSr hrsp h).1
-      · exact .inr (unm_of_kept hk0 h)
+      · exact (own_or_unm hk0 h).imp_left .inl
     · -- and misses `c8`'s regions
       rcases hrc with h' | h' | h'
       · exact (hregOk r b n hr).not_own hrt hS hX hσ1 hi h'
@@ -413,12 +433,13 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       have hfe := fresh_entry hrt hk0 hfr
       rw [← h2] at hfe
       refine ⟨hdf2, hshape.of_eq fun j h1 h2 => (hg j).trans (gO_low h1 h2),
-        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hkl,
+        hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 hg, ⟨σ', fp', ⟨hpost.2.1, hpost.2.2.1, hpost.got, fun a ha => ?_⟩,
+          ⟨hkl, hpost.threads⟩,
         by rw [← hrdi]; exact hol, hfe.1.2.1, fun i hi => ?_, fun _ => ⟨h2, hfe⟩, (fun f hf => by cases hf)⟩,
         fun a ha hm0 => ?_⟩
       · rcases hpost.2.2.2.2.1 a ha with h' | h' | h'
         · exact .inl h'
-        · exact .inr (.inl (unm_of_kept hk0 h'))
+        · exact (own_or_unm hk0 h').imp_right .inl
         · exact absurd ha (hno a h')
       · obtain ⟨hold, hno', hstk⟩ := hfe.1.2.2 i hi
         refine ⟨hold.elim .inl fun h' => h'.elim (fun h' => .inr (.inl h')) False.elim, hno', hstk, ?_⟩
@@ -449,13 +470,13 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       · exact ⟨f, nf, rfl⟩
     obtain ⟨w0, u288, u296, hmapf⟩ := hlast
     obtain ⟨hoff, hown⟩ := aRs_off h (r := (f, nf)) (by simp [aRs, builderRegions])
-    have hk : Kept m0.dmem s.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptOff σ0.own m0.dmem s.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
     have hpl : ∀ i < 328, s.data.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) =
         m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
       fun i hi => mineF_leaf hrt hS hA (by decide) rfl hm e13_ww (p_mine h hi)
     have hσ' := rtIn_leaf hrt hS hX hA hregOk hm e13_ww (by decide) (got_not_frame hrt hS hA rfl (by decide)) hσ
     have hol : OnceLockAt s.data.dmem (off (reg m0 .rdi) 288) (some (f, nf)) := by
-      refine ⟨?_, ?_, ?_, fun i hi => hk _ (hmapf i hi)⟩
+      refine ⟨?_, ?_, ?_, fun i hi => hk _ (hown i hi) (hmapf i hi)⟩
       · show WordAt _ (reg m0 .rdi + BitVec.ofNat 64 288 + BitVec.ofNat 64 16) 4 0
         rw [addr_add]
         exact WordAt.of_agree w0 fun i hi => by rw [addr_add]; exact hpl _ (by omega)
@@ -468,7 +489,8 @@ theorem c8_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e13_cov h)) .inr)
       ⟨(df_leaf hm).trans hdf, hshape.of_eq fun j h1 h2 => gO_low h1 h2,
         hblock hc.2.2.2.1 hc.2.2.1 hc.2.1 fun _ => rfl, ⟨σ0, (f, nf), ⟨hσ'.1, hσ'.2.1, hσ'.2.2.1, fun a ha => .inl ha⟩,
-        fun _ h => h, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' => Option.some.inj hf'⟩,
+        ⟨fun _ h => h, rfl, rfl⟩, hol, hoff.1, fun i hi => ?_, (fun h => by cases h), fun f' hf' =>
+          Option.some.inj hf'⟩,
         fun a ha _ => xa_leaf h hS hA rfl hm e13_ww hxk a (xn_xa ha)⟩)⟩)
     have hXf : Xa m0 st np up ups (some (f, nf)) (off f i) :=
       ⟨(f, nf), by simp [builderRegions], by

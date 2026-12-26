@@ -186,12 +186,14 @@ theorem builderAt_leaves (h : AbsorbPreW rt S lanes σ0 st np up ups fp done fir
     (hb : ∀ i < 328, (i < 288 ∨ 312 ≤ i) →
       d.get? (reg m0 .rdi + BitVec.ofNat 64 i) = m0.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i))
     (hY : ∀ a, Xn m0 st np up ups a → (m0.dmem.get? a).isSome → d.get? a = m0.dmem.get? a)
-    (hk : Kept m0.dmem d) {fp' : BitVec 64 × Nat} (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fp')) :
+    (hk : KeptOff σ0.own m0.dmem d) {fp' : BitVec 64 × Nat} (hol : OnceLockAt d (off (reg m0 .rdi) 288) (some fp')) :
     BuilderAt d (reg m0 .rdi) lanes (leavesSt st first xs) np up ups (some fp') := by
   have hB := apre_b h
   obtain ⟨-, ⟨K, hK, hK62⟩, -, -, -, -, -, -, -, -, hnwN, hmapN, hnodes, -⟩ := id hB
   refine builderAt_transport hB (by simp) (by simp) (by simp) (by simp) (by simp) hb
-    (fun a ha hm0 => hY a ?_ hm0) hk ?_ hol
+    (fun a ha hm0 => hY a ?_ hm0) (fun h1 i hi => hk _ (xn_not_own h
+      ⟨(np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)), by simp [builderRegions], Runtime.inRange_add hi⟩)
+        (h1 i hi)) ?_ hol
   · obtain ⟨r, hr, hin⟩ := ha
     exact ⟨r, List.mem_of_mem_tail hr, hin⟩
   · intro j i v hcj hjl hiw hv
@@ -264,7 +266,7 @@ theorem frame_apart (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {o len : Nat} (ho
 
 /-- **The frame's bytes from offset `8` on are a callee's buffer**: data memory, apart from its stack. -/
 theorem frame_buf (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {o len : Nat} (ho8 : 8 ≤ o)
+    (hk : KeptOff σ0.own m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {o len : Nat} (ho8 : 8 ≤ o)
     (ho : o + len ≤ fsz + 8) (hl : 0 < len) : BufAt d Sc (frameAt m0 o) len := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hf := frameAt_toNat hrt (show fsz ≤ S by omega) (o := o) (by omega)
@@ -275,7 +277,7 @@ theorem frame_buf (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d
         toNat_sub_ofNat hS0]
       omega
     rw [e]
-    exact hk _ (hrt.1.2.2 _ (by omega))
+    exact hk _ (hrt.2.2.2.1 _ (Runtime.inRange_add (by omega))) (hrt.1.2.2 _ (by omega))
   · unfold Apart stackOf
     rw [hf, hrsp, toNat_sub_ofNat (by rw [toNat_sub_ofNat (by omega)]; omega), toNat_sub_ofNat (by omega)]
     omega
@@ -337,9 +339,10 @@ theorem PB.of_same (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs 
 theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
-      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
-      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s)
+      (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g' s
+        (rtRel σ0.own))
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hPS, hc0, h32, h30, h31, h41⟩ := hA.p
@@ -404,7 +407,7 @@ theorem c28_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     exact builderAt_leaves h hc0
       (fun i hi hi' => (hso _ (p_mine h hi).2.2.1).trans
         (mineB_kept hrt hS hA hDB (p_mine h hi) (builder_out hnwP hi hi')))
-      (fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)) (hA.kept.trans hk1) hol
+      (fun a ha hm0 => (hso a (xa_off h (xn_xa ha))).trans (hkx a ha hm0)) (hA.kept.off.trans_kept hk1) hol
   · refine ⟨rfl, ?_, ?_⟩
     · show g 3 = reg m0 .rdx + BitVec.ofNat 64 (0 * _)
       rw [Nat.zero_mul, BitVec.add_zero]; exact hA.fixed.regs .rdx

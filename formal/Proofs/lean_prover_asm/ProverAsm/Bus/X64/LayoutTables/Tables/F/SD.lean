@@ -160,8 +160,9 @@ theorem fSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr +
   have hrdx : (reg st1.data .rdx).toNat = 1 := by
     rw [show reg st1.data .rdx = _ from hm.regs .rdx _ hr4]
     rfl
-  exact g_stateDerived (r0 := { rFN with hz := hzF }) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl
-    rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) fSD_call
+  exact g_stateDerived (r0 := { rFN with hz := hzF }) (fs0 := storeR) hsd hSr hpre hA0 (by decide) rfl rfl rfl rfl
+    (by decide) rfl rfl hA hm hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide)
+    fSD_call
     (by decide) hr1 hr2 hr5 hr6 hrsi hrdx (by decide) (by decide)
 
 end

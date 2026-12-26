@@ -14,6 +14,8 @@ space-separated, tab-separated. The tables:
 
 * every `RelJtAt _ _ jt targets` with closed `jt` and `targets` in the type or the value of a declaration of the
   scanned modules (`relJtSites`);
+* every `JumpTab _ _ jt n target` and `JumpAt _ _ jt target` (38 entries) with closed `jt`, `n` and `target` there
+  (`jumpTabSites`), its targets `target 0` to `target (n - 1)`: the setups' (`Statement/Runtime/Setup.lean`);
 * `HintsJtAt` (`hintsJtLabel`, `hintsJtTargets`), `ProgramNew.JumpTablesOk` (each of `ProgramNew.jumpTables`) and
   `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label);
 * `DecodeOp.TableAt` and `JumpTableAt`, which state their targets as directive indices of the function's code
@@ -33,7 +35,7 @@ open Lean Meta
 `JumpTableAt`'s directive indices name (`Shim/Contracts.lean` does not import it). -/
 def roots : Array Name :=
   #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
-    `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
+    `Bridge.ProverAsm.Statement.Runtime, `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/
 def scannedModule (m : Name) : Bool :=
@@ -91,6 +93,52 @@ partial def nat (e : Expr) : MetaM Nat := do
 
 def strs (e : Expr) : MetaM (List String) := do (← listElems e).mapM str
 
+/-- One reduction step of `e` for the readers below: `whnfCore` (beta, a matcher on literals, a projection), else
+the head constant's definition unfolded once. `whnf` does not do: it runs a `List.getD` into `Option.rec` over
+`getElem?` and stops there. -/
+def step? (e : Expr) : MetaM (Option Expr) := do
+  let e' ← whnfCore e
+  if e' != e then return some e'
+  unfoldDefinition? e
+
+/-- The elements of a list: a literal (`List.cons`, `List.nil`), or one a step makes so. -/
+partial def listE (e : Expr) : MetaM (List Expr) := do
+  let e := e.headBeta
+  if e.isAppOfArity ``List.cons 3 then return e.appFn!.appArg! :: (← listE e.appArg!)
+  if e.isAppOfArity ``List.nil 1 then return []
+  match ← step? e with
+  | some e' => listE e'
+  | none => throwError "not a list: {e}"
+
+/-- A numeral: one `nat` reads, or one a step makes so. -/
+partial def natW (e : Expr) : MetaM Nat := do
+  let e := e.headBeta
+  let r ← try (some <$> nat e) catch _ => pure none
+  if let some n := r then return n
+  match ← step? e with
+  | some e' => natW e'
+  | none => throwError "not a number: {e}"
+
+/-- The truth of an equation of numerals, or of an `∨` of such. -/
+partial def propE (e : Expr) : MetaM Bool := do
+  if e.isAppOfArity ``Eq 3 then return (← natW e.appFn!.appArg!) == (← natW e.appArg!)
+  if e.isAppOfArity ``Or 2 then return (← propE e.appFn!.appArg!) || (← propE e.appArg!)
+  throwError "not an equation of numerals: {e}"
+
+/-- A string: a literal, an `if` on numerals, `List.getD` of a literal list at a numeral, or one a step makes so. -/
+partial def strE (e : Expr) : MetaM String := do
+  let e := e.headBeta
+  if let .lit (.strVal s) := e then return s
+  if e.isAppOfArity ``ite 5 then
+    let a := e.getAppArgs
+    return ← strE (if ← propE a[1]! then a[3]! else a[4]!)
+  if e.isAppOfArity ``List.getD 4 then
+    let a := e.getAppArgs
+    return ← strE ((← listE a[1]!).getD (← natW a[2]!) a[3]!)
+  match ← step? e with
+  | some e' => strE e'
+  | none => throwError "not a string: {e}"
+
 /-- The labels of the ingested function `ns`'s `code` by directive index, from the ingest's kernel-checked facts
 `code[o]? = some (.label l)` (one per label, `RustcIngest/Core.lean`). -/
 def codeLabels (env : Environment) (ns : Name) : MetaM (Std.HashMap Nat String) := do
@@ -115,16 +163,51 @@ def labelAt (labels : Std.HashMap Nat String) (i : Nat) : String := labels.getD 
 def jtLine (src : Name) (jt : String) (targets : List String) : String :=
   s!"@jt\t{src}\t{jt}\t{targets.length}\t{" ".intercalate targets}"
 
+/-- No variable is free in `e`: a lemma about any table (its label or targets a bound variable) states none. -/
+def closed (e : Expr) : Bool := !e.hasLooseBVars && !e.hasFVar && !e.hasMVar
+
 /-- The distinct closed tables and targets of the `RelJtAt` the scanned declarations state. -/
 def relJtSites (env : Environment) : MetaM (Array String) := do
   let mut seen : Std.HashSet (String × List String) := {}
   let mut out := #[]
   for (n, e) in scan env (·.isAppOfArity `ProverX64V3Clmul.Shim.RelJtAt 4) do
     let args := e.getAppArgs
-    -- a lemma about any table (its `jt` or `targets` a bound variable) states none
-    let closed (x : Expr) := !x.hasLooseBVars && !x.hasFVar && !x.hasMVar
     unless closed args[2]! && closed args[3]! do continue
     let t := (← str args[2]!, ← strs args[3]!)
+    if seen.contains t then continue
+    seen := seen.insert t
+    out := out.push (jtLine n t.1 t.2)
+  return out
+
+/-- The functions of std whose tables `TopoImage` states and that the ingest does not print, so `prover-names.txt` does
+not name them, each with its number `n` in the pinned assembly (`.Lfunc_begin<n>` after its symbol): `std::fs::exists` and
+`<Component as PartialEq>::eq`. The check rejects a number that is not the table's own. -/
+def unprinted : List (String × Nat) := [("FsExists", 1108), ("PathComponentEq", 977)]
+
+/-- A block's label as the check reads it: `.L<Name>_<k>` of a function of `unprinted` is the assembly's `.LBB<n>_<k>`. -/
+def asmLabel (l : String) : String :=
+  match unprinted.find? fun (f, _) ↦ l.startsWith s!".L{f}_" with
+  | some (f, n) => s!".LBB{n}_{l.drop (f.length + 3)}"
+  | none => l
+
+/-- The distinct closed tables and targets of the `JumpTab` and `JumpAt` the scanned declarations state. -/
+def jumpTabSites (env : Environment) : MetaM (Array String) := do
+  let tab := `ProverAsm.Runtime.JumpTab
+  let at38 := `ProverAsm.Runtime.JumpAt
+  for n in [tab, at38] do
+    unless env.contains n do throwError "no {n}"
+  let mut seen : Std.HashSet (String × List String) := {}
+  let mut out := #[]
+  for (n, e) in scan env (fun e ↦ e.isAppOfArity tab 5 || e.isAppOfArity at38 4) do
+    let args := e.getAppArgs
+    unless (args.extract 2 args.size).all closed do continue
+    -- `JumpAt d t target` is `JumpTab d t 38 target`: its size is read off that definition
+    let args ← if args.size == 5 then pure args else do
+      let some e ← unfoldDefinition? e | throwError "JumpAt does not unfold"
+      unless e.isAppOfArity tab 5 do throwError "JumpAt is not a JumpTab: {e}"
+      pure e.getAppArgs
+    let targets ← (List.range (← natW args[3]!)).mapM fun i ↦ asmLabel <$> strE (mkApp args[4]! (mkNatLit i))
+    let t := (← strE args[2]!, targets)
     if seen.contains t then continue
     seen := seen.insert t
     out := out.push (jtLine n t.1 t.2)
@@ -143,7 +226,7 @@ def jtLabels (env : Environment) : Array String := Id.run do
 
 def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
   let c (n : Name) : Expr := mkConst n
-  let mut out ← relJtSites env
+  let mut out := (← relJtSites env) ++ (← jumpTabSites env)
   out := out.push (jtLine `ProverX64V3Clmul.Shim.HintsJtAt (← str (c `ProverX64V3Clmul.Shim.hintsJtLabel))
     (← strs (c `ProverX64V3Clmul.Shim.hintsJtTargets)))
   for t in ← listElems (c `ProverX64V3Clmul.Shim.ProgramNew.jumpTables) do

@@ -35,7 +35,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Dis
 
 /-- **The inline path**: the trampoline on `[0, n)`, then the tail. -/
 theorem inline_path (hp : Placed code k)
-    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt) (hdk : DfKept)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
     (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
     {st : MachineState} (h : AtDisp 271 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
@@ -132,7 +132,7 @@ theorem inline_path (hp : Placed code k)
       rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at hfr
       rw [Runtime.inRange_iff (by rw [hfb]; omega)] at hin
       omega
-    · exact hagS q (.inr (.inr (.inr (.inr (.inr hq))))) (hconst_it q hq)
+    · exact hagS q (.inr (.inr (.inr (.inr (.inr (.inl hq)))))) (hconst_it q hq)
   have hcell : WordAt M1 X.cell 8 X.w0 := hdisp.pub.cellW.of_agree fun i hi ↦
     hagS _ (.inr (.inl (.inr (.inr (Runtime.inRange_add (by decide) hi))))) fun he ↦
       hdisp.pub.itCell (by rw [← he]; exact Runtime.inRange_add (by decide) hi)
@@ -143,7 +143,7 @@ theorem inline_path (hp : Placed code k)
     have := hpre.rsp16
     rw [hrsp1, hfb]
     omega
-  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT hdk rt X.tbs X.off
+  have hjob := ProverX64V3Clmul.Pool.FillEq.fillTrampoline_live hpT rt X.tbs X.off
     (S := Sc) (T := X.T) (by omega) y (addrOf vtLabel) X.cell (fun _ _ ↦ True)
   have hpreJ : ClaimPre Sc (fillJob y (addrOf vtLabel)) X.cell (FillInv y) (FillJ y) (fun _ _ ↦ True)
       ⟨0, (fillJob y (addrOf vtLabel)).tasks, X.w0⟩ st1.data :=
@@ -154,11 +154,11 @@ theorem inline_path (hp : Placed code k)
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 htpos σc linesc d1
+  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 htpos σc linesc hdisp.cellsGot d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1,
       fun p hp ↦ hp.elim (fun hJ ↦ h.offRt hpre (.inl hJ))
         fun hs ↦ h.offRt hpre (.inr (hpre.callee_scratchRet hrsp1 hT hs))⟩) fun st2 h2 ↦ ?_
-  rcases h2 with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
+  rcases h2 with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   -- After the claims.
@@ -196,8 +196,7 @@ theorem inline_path (hp : Placed code k)
       rw [hfb] at hq
       omega
   -- The pool is untouched.
-  have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T M2 := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree (d' := M2) (σ' := σc) (fun q hq ↦ ?_) (hdisp.pool hT).own).pool
+  have hpag : ∀ (_ : 2 ≤ X.T) q, PoolMem X.p X.wp X.T dz q ∨ Statics q → M2.get? q = dz.get? q := fun hT q hq ↦ by
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
     have hqi : q ≠ X.it := fun he ↦ by
@@ -215,12 +214,18 @@ theorem inline_path (hp : Placed code k)
       · exact (hdisp.own q hs).1 ho
       · exact KeccakGkr.not_isNone_of_isSome (hk1 _ (hdisp.mapped q hs)) hn
       · exact hdisp.linesApart j hj q hl hf
+  have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc M2 := fun hT ↦
+    (hdisp.pool hT).of_agree hT (d' := M2) (σ' := σc) (hpag hT) (hdisp.pool hT).own
+  have hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc M2 := fun hT ↦
+    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hk1))))) (hk1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ hpag hT q (.inl
+      (hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
   have hrbx : reg st2.data .rbx = X.it :=
     (hsv2.1 .rbx rfl).trans ((reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep1 (by simp)).trans h.rbx)
   exact claims_tail hp hfree hpre h (B := InRange (fb m0) 8) (d1 := d1) (d2 := st2.data)
     (fun q hq ↦ .inl (hslot q hq)) hag1 hk1
-    (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hnew hsv2.2
-    (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
+    (fun q hq ↦ hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')) hran hstep hnew hsv2.2 hhk2
+    (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool hsi (hpc2.trans hret1) (by rw [hrsp2, hrsp1]) hdf2 hrbx
 
 end
 

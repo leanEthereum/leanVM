@@ -38,11 +38,11 @@ theorem flW_eq : flW = flWAt 280 := rfl
 
 /-- **`Flushes::default()` from its six words**, the leaf's at the frame's `o`. -/
 theorem flushes_default [Kraken.Labels] {env : Env} {Sy : SState} {d : MachineData} (hm : Match env Sy d)
-    {fr : BitVec 64} (hb0 : env.regions[0]? = some (fr, 2072)) {o : Nat} (ho : o + 48 ≤ 2072)
+    {fr : BitVec 64} {sz : Nat} (hb0 : env.regions[0]? = some (fr, sz)) {o : Nat} (ho : o + 48 ≤ sz)
     (h : wroteAll Sy (flWAt o) = true) : FlushesAt d.dmem (off fr o) {} flE := by
   simp only [wroteAll, flWAt, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   obtain ⟨h0, h8, h16, h24, h32, h40⟩ := h
-  have hu : ∀ o v, o + 8 ≤ 2072 → v < 2 ^ 64 → wrote Sy 0 o (.lit v) = true →
+  have hu : ∀ o v, o + 8 ≤ sz → v < 2 ^ 64 → wrote Sy 0 o (.lit v) = true →
       UsizeAt d.dmem (fr + BitVec.ofNat 64 o) v := fun o v ho hv hw => by
     have := usize_leaf hm hb0 ho (wrote_spec hw)
     simp only [Sym.eval, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hv] at this

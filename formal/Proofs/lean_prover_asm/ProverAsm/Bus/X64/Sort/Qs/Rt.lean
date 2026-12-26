@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.Qs.Base
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `quicksort<(usize, Placement)>`: the runtime now
@@ -100,13 +101,13 @@ theorem got_off (hpre : Pre At sz Le rt S L σ xs m0) : ∀ l ∈ runtimeSyms, �
 /-- **At the entry.** -/
 theorem rtNow_entry (hpre : Pre At sz Le rt S L σ xs m0) : RtNow sz rt S σ xs m0 σ m0 :=
   ⟨hpre.1.1.1.2.1, hpre.1.1.1.2.2.1, fun _ _ => rfl, fun _ h => .inl h, hpre.1.1.1.2.2.2.2.1, rfl,
-    fun _ h => (sl_byte hpre h).1⟩
+    fun _ h => (sl_byte hpre h).1, rfl, rfl⟩
 
 /-- **A leaf writing the frame and the slice** keeps the runtime now. -/
 theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtNow sz rt S σ xs m0 σc d)
     (hk : Kept d.dmem d'.dmem) (hso : SameOutside d.dmem d'.dmem (fun a => Fr F m0 a ∨ Sl sz xs m0 a)) :
     RtNow sz rt S σ xs m0 σc d' := by
-  obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno⟩ := h
+  obtain ⟨hinv, hla, hso0, hown, hgot, hlive, hno, hth⟩ := h
   have nown : ∀ a, Fr F m0 a ∨ Sl sz xs m0 a → ¬σc.own a := fun a ha ho => by
     rcases ha with ha | ha
     · obtain ⟨h1, h2⟩ := stack_byte hpre (scratch_scratchRet' (fr_scratch hpre hS ha))
@@ -115,7 +116,7 @@ theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtN
       · revert h h2; cases m0.dmem.get? a <;> simp
     · exact hno a ha ho
   refine ⟨rt.inv_frame σc _ _ hinv fun a ho => hso a fun ha => nown a ha ho, LiveApart.kept hla hk,
-    (hso0.trans hso).mono fun a h => ?_, hown, GotSlots.frame hgot fun l hl i hi => hso _ fun ha => ?_, hlive, hno⟩
+    (hso0.trans hso).mono fun a h => ?_, hown, GotSlots.frame hgot fun l hl i hi => hso _ fun ha => ?_, hlive, hno, hth⟩
   · rcases h with h | h
     · exact h
     · rcases h with h | h
@@ -127,21 +128,25 @@ theorem RtNow.leaf (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (h : RtN
     · exact h2 ha
 
 /-- **A callee's runtime precondition**, RSP `c` below the entry's, with `S' + c ≤ S` bytes of stack. -/
-theorem RtNow.rtPre (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d) (hk : Kept m0.dmem d.dmem)
-    (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) : RtPre rt S' σc d := by
+theorem RtNow.rtPre (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d)
+    (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) : RtPre rt S' σc d := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   have er : (rspOf d).toNat = (rspOf m0).toNat - c := by rw [hrsp, rsp_sub (by omega)]
   refine ⟨⟨by omega, by omega, fun i hi => ?_⟩, h.1, h.2.1, fun a ha ho => ?_, h.2.2.2.2.1,
     fun l hl i hi hs => (got_off hpre l hl i hi).1 (scratchRet_sub hpre hrsp hS hs).1⟩
-  · refine hk _ ?_
+  · have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i)) :=
+      (by unfold scratchRet InRange; rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega))
+    have hown := (stack_byte hpre hsr).1
     have := hpre.1.1.1.1.2.2 (S - c - S' + i) (by omega)
-    rwa [show rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i) =
-        rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i by
+    have e : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - c - S' + i) =
+        rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
       apply BitVec.eq_of_toNat_eq
       rw [toNat_add_ofNat _ _ (by rw [rsp_sub hS0]; omega), rsp_sub hS0,
         toNat_add_ofNat _ _ (by rw [rsp_sub (by omega), er]; omega), rsp_sub (by omega), er]
-      omega] at this
+      omega
+    rw [e] at hown this
+    exact hk.getRt hown this
   · obtain ⟨h1, h2⟩ := stack_byte hpre (scratchRet_sub hpre hrsp hS ha).1
     rcases h.2.2.2.1 a ho with h | h
     · exact h1 h
@@ -166,7 +171,7 @@ theorem RtNow.region (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ
   have hsub : ∀ i < sz * n, Sl sz xs m0 (off (off (reg m0 .rdi) (sz * j)) i) := fun i hi => by
     unfold Sl; rw [off, off, addr_add, inRange_iff (by omega), toNat_add_ofNat _ _ (by omega)]; omega
   refine ⟨⟨by unfold NoWrap; omega, by unfold Apart; rw [rsp_sub (by omega), er, e]; omega⟩,
-    fun i hi => h.2.2.2.2.2.2 _ (hsub i hi), fun l hl i hi hr => (got_off hpre l hl i hi).2 ?_⟩
+    fun i hi => h.2.2.2.2.2.2.1 _ (hsub i hi), fun l hl i hi hr => (got_off hpre l hl i hi).2 ?_⟩
   obtain ⟨t, ht, he⟩ := inRange_elim' hr
   rw [he]
   have := hsub t ht
@@ -175,18 +180,14 @@ theorem RtNow.region (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ
 /-- **Across a callee** entered at the frame's base with `S' + F ≤ S` bytes of stack, whose `RtPost` writes `G`, a
 part of the slice it leaves none of the runtime's. -/
 theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h : RtNow sz rt S σ xs m0 σc d1)
-    (hk : Kept m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F) {G : BitVec 64 → Prop}
+    (hk : KeptRel (rtRel σ.own) m0.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → Sl sz xs m0 a) (hpost : RtPost rt S' σc σc' G d1 d2) (hlive : σc'.live = σc.live)
     (hno : ∀ a, G a → ¬σc'.own a) : RtNow sz rt S σ xs m0 σc' d2 := by
-  have unm : ∀ a, (d1.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h1 => by
-    cases h0 : m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h1] at this
-      cases this
+  have unm : ∀ a, (d1.dmem.get? a).isNone → σ.own a ∨ (m0.dmem.get? a).isNone := fun a h1 => hk.isNoneRt h1
   refine ⟨hpost.2.1, hpost.2.2.1, (h.2.2.1.trans hpost.2.2.2.1).mono fun a ha => ?_, fun a ho => ?_,
-    hpost.2.2.2.2.2, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_⟩
+    hpost.got, hlive.trans h.2.2.2.2.2.1, fun a ha ho => ?_,
+    hpost.2.2.2.2.2.2.1.trans h.2.2.2.2.2.2.2.1, hpost.2.2.2.2.2.2.2.trans h.2.2.2.2.2.2.2.2⟩
   · rcases ha with ha | ha | ha | ha | ha
     · exact ha
     · rcases h.2.2.2.1 a ha with h' | h'
@@ -194,35 +195,38 @@ theorem RtNow.call (hpre : Pre At sz Le rt S L σ xs m0) (hS : S' + F ≤ S) (h 
       · exact .inr (.inr (.inr h'))
     · exact .inr (.inl (scratch_sub hpre hrsp (by omega) ha))
     · exact .inr (.inr (.inl (hG a ha)))
-    · exact .inr (.inr (.inr (unm a ha)))
+    · rcases unm a ha with h' | h'
+      · exact .inl h'
+      · exact .inr (.inr (.inr h'))
   · rcases hpost.2.2.2.2.1 a ho with h' | h' | h'
     · exact h.2.2.2.1 a h'
-    · exact .inr (unm a h')
+    · exact unm a h'
     · exact absurd ho (hno a h')
   · rcases hpost.2.2.2.2.1 a ho with h' | h' | h'
-    · exact h.2.2.2.2.2.2 a ha h'
-    · have := hk a (sl_byte hpre ha).2.1
+    · exact h.2.2.2.2.2.2.1 a ha h'
+    · have := hk.getRt (sl_byte hpre ha).1 (sl_byte hpre ha).2.1
       revert h' this; cases d1.dmem.get? a <;> simp
     · exact hno a h' ho
 
 /-- **A slice byte outside `G` is kept by a callee** whose `RtPost` writes `G`. -/
 theorem RtNow.keep (hpre : Pre At sz Le rt S L σ xs m0) (h : RtNow sz rt S σ xs m0 σc d1)
-    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S) (hk : Kept m0.dmem d1.dmem)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 c) (hS : S' + c ≤ S)
+    (hk : KeptRel (rtRel σ.own) m0.dmem d1.dmem)
     {G : BitVec 64 → Prop} (hpost : RtPost rt S' σc σc' G d1 d2) {a : BitVec 64} (ha : Sl sz xs m0 a) (hG : ¬G a) :
     d2.dmem.get? a = d1.dmem.get? a :=
   hpost.2.2.2.1 a fun h' => by
-    obtain ⟨-, h2, h3⟩ := sl_byte hpre ha
+    obtain ⟨h1, h2, h3⟩ := sl_byte hpre ha
     rcases h' with h' | h' | h' | h'
-    · exact h.2.2.2.2.2.2 a ha h'
+    · exact h.2.2.2.2.2.2.1 a ha h'
     · exact h3 (scratch_scratchRet' (scratch_sub hpre hrsp hS h'))
     · exact hG h'
-    · have := hk a h2
+    · have := hk.getRt h1 h2
       revert h' this; cases d1.dmem.get? a <;> simp
 
 /-- **At a tail call**: the runtime now is `RtPost` from the entry. -/
-theorem RtNow.post (h : RtNow sz rt S σ xs m0 σc d) (hsv : Saved m0 d) :
+theorem RtNow.post (h : RtNow sz rt S σ xs m0 σc d) (hsv : SavedOff (fun p => σ.own p ∨ False) m0 d) :
     RtPost rt S σ σc (Sl sz xs m0) m0 d :=
-  ⟨hsv, h.1, h.2.1, h.2.2.1, fun a ho => (h.2.2.2.1 a ho).elim .inl fun h => .inr (.inl h), h.2.2.2.2.1⟩
+  ⟨hsv, h.1, h.2.1, h.2.2.1, fun a ho => (h.2.2.2.1 a ho).elim .inl fun h => .inr (.inl h), h.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
 
 end
 

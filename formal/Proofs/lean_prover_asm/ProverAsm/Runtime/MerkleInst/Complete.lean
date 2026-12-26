@@ -127,7 +127,7 @@ theorem complete_fuel_stage {cx : Ctx} {π : KeccakState → KeccakState} :
 
 section Run
 
-variable {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
+variable {cx : Ctx} {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS}
 
 /-- In a run, a task about to climb holds a group of a stage, at `complete`'s place. -/
 theorem held_of_node (hR : cx.Run x B0 C B φ) {t fuel L F n : Nat} (hx : x.2 t = .node fuel L F n) :
@@ -192,7 +192,7 @@ theorem advStep_node {t fuel L F n : Nat} (hx : x.2 t = .node (fuel + 1) L F n) 
 
 /-- An arrival's part of `CompleteOk`, from `CompleteOk` of the climbs a run's tasks stand at. -/
 theorem arriveOk_of_run {fuel : Nat}
-    (IH : ∀ {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS},
+    (IH : ∀ {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS},
       cx.Run x B0 C B φ → ∀ {t L F n : Nat}, x.2 t = .node fuel L F n → CompleteOk cx.π fuel x.1 L F n)
     (hR : cx.Run x B0 C B φ) {t L F n : Nat} (hx : x.2 t = .arrive fuel L F n) :
     ArriveOk cx.π fuel x.1 L F n := by
@@ -212,7 +212,7 @@ theorem arriveOk_of_run {fuel : Nat}
 /-- **In a run, a task about to climb has its `complete` safe** (`CompleteOk`), by its own steps from there:
 its group is written (`Inv.base`), its climb and arrival are the configuration's next steps (`Ctx.Run.step`),
 whose counts are at most a unit (`units_le_of_inv`). -/
-theorem completeOk_of_run : ∀ (fuel : Nat) {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem completeOk_of_run : ∀ (fuel : Nat) {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS}, cx.Run x B0 C B φ → ∀ {t L F n : Nat}, x.2 t = .node fuel L F n →
       CompleteOk cx.π fuel x.1 L F n
   | 0, _, _, _, _, _, _, _, _, _, _, _ => trivial
@@ -384,7 +384,7 @@ end Run
 section Rep
 
 variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
-  {Arena Free : BitVec 64 → Prop} {first : Nat} {m : DataMem × (Claim → MLoc)} {x : Conf}
+  {Arena Free : BitVec 64 → Prop} {first : Nat} {m : DataMem × (Claim → MLoc)} {x : MerkleConf}
 
 /-- The representation's tree is the run's: `2^h` leaves, cut at `c`. -/
 theorem shape_of_rep (hR : Rep cx p base uptr N cut d0 Arena Free first m x) :

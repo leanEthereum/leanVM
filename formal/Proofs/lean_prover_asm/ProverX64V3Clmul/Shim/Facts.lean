@@ -126,7 +126,7 @@ output's words and buffer, the stack, the runtime's memory and memory that was n
 an allocation failure. -/
 def Final [Host] (C : Callees (EntryTypes Trace Block)) (c : Ctx) (x : Input) (st : MachineState) :
     Prop :=
-  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ Saved c.m0 st.data ∧
+  (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ SavedOff c.σ₀.own c.m0 st.data ∧
     st.data.df = false ∧ EntryPost C x c.outp c.buf c.cap st.data ∧
     SameOutside c.m0.dmem st.data.dmem (fun a ↦ OutRegion c.outp c.buf c.cap 1 a ∨ c.Stack a ∨
       c.σ₀.own a ∨ Unm c.m0 a)) ∨

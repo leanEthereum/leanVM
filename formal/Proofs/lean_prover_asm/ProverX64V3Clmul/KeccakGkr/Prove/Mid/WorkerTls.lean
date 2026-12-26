@@ -23,7 +23,8 @@ a dispatch site needs that `ProvePre` and `DispAt` leave unstated, shared by the
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.FillTab (Disp)
 
 @[expose] public section

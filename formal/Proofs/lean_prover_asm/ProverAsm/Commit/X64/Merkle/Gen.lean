@@ -33,7 +33,7 @@ def NotGot [Kraken.Labels] (a : BitVec 64) : Prop :=
 def Next [Host] (k : Nat) (rt : Runtime) (S Srt lanes : Nat) (σ0 : RtState) (m0 : MachineData)
     (nl rw dw lw : Nat) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) (st' : MachineState) : Prop :=
   Done rt S lanes nl rw dw lw σ0 m0 st' ∨ ∃ j' g', At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j')
-    (fact rt σ0 m0 nl rw dw lw j') g' st' ∧ μ j' g' st'.data < μ j g d
+    (fact rt σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) ∧ μ j' g' st'.data < μ j g d
 
 end
 
@@ -61,7 +61,8 @@ theorem ROk.notStack (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt 
 /-- **The GOT slots' ghosts** of a cut with the label regions `labs0` at the regions `2`-`5`. -/
 theorem gotG_of {k : Nat} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) H c P g st) (hl : c.labels = labs0)
+      {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) H c P g st rel) (hl : c.labels = labs0)
     (hrs : c.rs.take 6 = rs0) : GotG g := by
   obtain ⟨g1, g2, g3, g4⟩ := gotLabel_eq
   have hb : ∀ j < 4, (c.envAt k g st.data).base (2 + j) = g (18 + j) := fun j hj => by
@@ -187,14 +188,14 @@ memory, the callee's scratch stack and what was not data memory. -/
 theorem callEff_rt (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {E : Env}
     {σ σ' : RtState} {d1 d2 : MachineData} {B : Cut2} {g' : Nat → BitVec 64} {p : Nat}
     {clim : List (Nat × Nat × Nat)} (hpost : RtPost rt Srt σ σ' (fun _ ↦ False) d1 d2)
-    (hk0 : Kept m0.dmem d1.dmem) (hf : RtF rt σ0 m0 σ d1.dmem)
+    (hk0 : KeptOff σ0.own m0.dmem d1.dmem) (hf : RtF rt σ0 m0 σ d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 608)
     (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, (d1.dmem.get? (b + BitVec.ofNat 64 i)).isSome)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) → ∀ i < n, ROk Srt σ0 m0 σ (b + BitVec.ofNat 64 i)) :
     CallEff E (Out Srt σ0 m0) m0 B g' p clim
-      (fun a => σ.own a ∨ scratch d1 Srt a ∨ (fun _ ↦ False) a ∨ (d1.dmem.get? a).isNone) d1 d2 :=
-  CallEff.of_rtpost hpost hk0 (fun a h => (hf.own a h).imp_left Or.inl)
+      (fun a => σ.own a ∨ scratch d1 Srt a ∨ (fun _ ↦ False) a ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ0.own) :=
+  CallEff.of_rt hpost hk0.rel hf.own (fun _ h => .inl (.inl h))
     (fun a h => .inl (.inr (scratch_sub hpre hS hrsp (Nat.le_max_left _ _) h))) (fun _ h => h.elim) hmap
     fun r b n hr i hi h => by
       have hok := hreg r b n hr i hi

@@ -163,9 +163,9 @@ def GrindClaimSpec [Host] : Prop :=
 /-- The job a window's dispatch publishes: the environment at `data`, the closure's vtable, `512`
 tasks, the closure's `call`. With `GrindInv` as `Inv`, `GrindJ` as `J`, and the effect that
 writes `best`'s scan, the pool's `JobSpec` follows from `GrindClaimSpec`. The claims write only
-`best`, by an atomic minimum, and read it by aligned 8-byte loads, so they race only on that word
-(`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): the dispatch takes
-`DrainSpecRaceFree`. -/
+`best`, by an atomic minimum, and read it by aligned 8-byte loads, so that word is the only byte that two footprints share
+(`RaceFree` with `best`'s 8 bytes atomic) and commute (`findClaim_commute`): on the pool's machine each access to `best`
+ends a segment (`SegEnd`). -/
 def grindJob [Kraken.Labels] (data : BitVec 64) : Job :=
   ⟨data, addrOf grindVtableLabel, 512, Kraken.label! grindClaimSym⟩
 
@@ -181,12 +181,14 @@ abbrev grindStack (S : Nat) : Nat :=
 
 /-- The shared memory that `grind` reads besides the `ProverState`, with the thread's block of
 thread-local storage at `tb`: a dispatch's (`DispatchShared`: the pool, `TOPOLOGY`, `POOL` and its
-`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT`, the closure's vtable, the `tls_index` at
-`inTaskTlsIndexLabel` and the thread's `IN_TASK` byte at `tb + addrOf inTaskDtpoffLabel`. -/
+`WORKER_ID` at `cell`), `GLOBAL_PANIC_COUNT` and the thread's `IN_TASK` byte at `tb + addrOf inTaskDtpoffLabel`. What no code writes is in `GrindRo`. -/
 def GrindShared [Kraken.Labels] (p wp : BitVec 64) (T : Nat) (tb cell : BitVec 64) (d : DataMem)
     (q : BitVec 64) : Prop :=
-  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (addrOf grindVtableLabel) 48 q ∨
-    InRange (addrOf inTaskTlsIndexLabel) 16 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
+  DispatchShared p wp T cell d q ∨ InRange panicCountAddr 8 q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q
+
+/-- **What `grind` reads besides and no code writes**: the closure's vtable and the `tls_index` of `IN_TASK`. They may share bytes with the tables, which nobody writes either. -/
+def GrindRo [Kraken.Labels] (q : BitVec 64) : Prop :=
+  InRange (addrOf grindVtableLabel) 48 q ∨ InRange (addrOf inTaskTlsIndexLabel) 16 q
 
 /-- `grind(ps)`'s precondition: a call on the `ProverState` at RDI (`PsCallPre`) with no grind's
 challenge waiting, reading `first_nonce`'s tables (the round constants among them, which `duplex`
@@ -199,9 +201,10 @@ the runtime's memory and its GOT slots, its workers' parker words apart from it 
 statics not wrapping around, the scratches apart from the stack, the tables, the state and its
 blocks (`ScratchPre`); the closure's vtable holding its `call` slot; the `tls_index` at
 `inTaskTlsIndexLabel`, not wrapping around, with offset `0` (local-dynamic); the thread's `IN_TASK` at
-`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`); that shared memory apart
-from the stack, the tables, the state, its blocks and the scratches, and not the runtime's. With `T < 2` the code scans
-on the calling thread and never reads the pool: `PoolAt` only carries through to the return. -/
+`tb + addrOf inTaskDtpoffLabel` clear and none of the bytes the pool's readiness reads (`PoolReads`), the runtime's GOT slots or the closure's vtable (`vtableRegions`); the
+pool's threads write neither the vtable nor `IN_TASK`'s `tls_index` (`LateMem`); the words that only the threads' code reads (`ThreadRo`) off the memory that the call writes (the tables, which nobody writes, may share bytes with them); that shared memory apart
+from the stack, the tables, the state, its blocks and the scratches, and not the runtime's; the vtable and the `tls_index` too (`GrindRo`), but for the tables. With `T < 2` the code scans
+on the calling thread and never reads the pool, and `PoolReady` states none. -/
 def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ : RtState)
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
@@ -222,9 +225,14 @@ def GrindPre [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ 
     Commit.X64.RegionsApart [(tb + addrOf inTaskDtpoffLabel, 1)]
       (vtableRegions (dispatchVtables grindVtables)) ∧
     RodataSafe σ p wp T m.dmem (vtableRegions (dispatchVtables grindVtables)) ∧
-    ∀ q, GrindShared p wp T tb cell m.dmem q →
+    (∀ q, GrindShared p wp T tb cell m.dmem q ∨ WorkerMem σ wp T sc.tbs m.dmem q →
       ¬ InRegions (stackRegion m n :: tableRegions firstNonceTables ++ (ps, psSize) :: h.blocks ++
-        sc.regions T) q ∧ ¬ σ.own q
+        sc.regions T) q ∧ ¬ σ.own q) ∧
+    (∀ q, GrindRo q → ¬ InRegions (stackRegion m n :: (ps, psSize) :: h.blocks ++ sc.regions T) q ∧ ¬ σ.own q) ∧
+    StartReady σ T sc.tbs m.dmem ∧
+    (2 ≤ T → ∀ q, ThreadRo q →
+      ¬ InRegions (stackRegion m n :: (ps, psSize) :: h.blocks ++ sc.regions T) q ∧ ¬ σ.own q ∧ GotApart q 1) ∧
+    (2 ≤ T → ∀ q, LateMem σ T sc.tbs q → ¬ InRegions (vtableRegions (dispatchVtables grindVtables) ++ [(addrOf inTaskTlsIndexLabel, 16)]) q)
 
 /-- The nonce the specification's search finds on `sponge`, if one passes. -/
 def grindFound (sponge : Sponge) : Option E :=
@@ -248,7 +256,8 @@ def GrindPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (σ
     (T : Nat) (p wp : BitVec 64) (sc : Scratches) (sponge : Sponge) (proof : List UInt8)
     (openings : List (List UInt8)) (h : PsHeap) (m m' : MachineData) : Prop :=
   let ps := reg m .rdi; let n := grindStack S
-  ∃ σ' pv lines', DispatchRt rt σ σ' p wp cell T sc (h.proof.block 1) lines' m m' ∧ Saved m m' ∧
+  ∃ σ' pv lines', DispatchRt rt σ σ' p wp cell T sc (h.proof.block 1) lines' m m' ∧
+    SavedOff (fun q ↦ RtMem σ T sc.lines m.dmem q ∨ InRegions (h.proof.block 1) q) m m' ∧
     SameOutside m.dmem m'.dmem (fun q ↦ DispatchMem n σ p wp T sc m q ∨ InRange ps psSize q ∨
       InRegions (h.proof.block 1) q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q) ∧
     (∀ b ∈ pv.block 1, b ∈ σ'.live) ∧ MovedD n σ σ' T sc.lines m m' (h.proof.block 1) (pv.block 1) ∧
@@ -278,7 +287,7 @@ def GrindSpec [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
 /-- **The contracts `grind` calls**, with the thread's block at `tb` and its `WORKER_ID` at `cell`:
 `duplex`, `first_nonce`, the closure (whose stack fits the runtime's budget `S`),
 `__tls_get_addr`, the futex wake, `do_reserve_and_handle`, and `drain` (`DrainSpec`, as the
-runtime's `Contracts` state it; a window's job takes its race-free route, `grindJob`). `off` is the
+runtime's `Contracts` state it; a window's job is `grindJob`). `off` is the
 workers' `SCRATCH` `@DTPOFF` the pool's contract carries (`grind`'s job keeps no scratch). -/
 def GrindCallees [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   grindClaimStack ≤ S ∧ DuplexSpec ∧ FirstNonceSpec ∧ GrindClaimSpec ∧ TlsGetAddrSpec rt S tb ∧

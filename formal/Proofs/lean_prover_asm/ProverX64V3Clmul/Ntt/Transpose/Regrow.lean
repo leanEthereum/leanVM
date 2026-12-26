@@ -16,6 +16,7 @@ no block live at the entry other than the entry's lines is the old block (`old_n
 namespace ProverX64V3Clmul.Ntt.Transpose
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
+open NativeRustcX64.Sym.Cfg (rtRel)
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive InRegions NotOwned Moved)
 open ProverAsm.Statement.RawVec (RawVecAt)
 open ProverAsm.Witness.X64.Tramp (eq_add_of_inRange)
@@ -60,20 +61,19 @@ theorem block_of_pos {h : VecHdr} (h0 : 0 < h.cap.toNat) :
 /-- **A scratch whose `RawVecInner` changed**: the flag, the length and the state byte kept, the
 capacity and buffer words those of `l'`, its block aligned, mapped, not wrapping. -/
 theorem ScratchF.regrow {d d' : DataMem} {c : BitVec 64} {l l' : BitVec 64 × Nat} {f len : Nat}
-    (h : ScratchF d c l f len) (hk : Kept d d') {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
+    (h : ScratchF d c l f len) (hcm : Mapped d' c scratchCellBytes) {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     (hr : ∀ i < scratchCellBytes, (i < 8 ∨ 24 ≤ i) → ¬ R (c + BitVec.ofNat 64 i))
     (hcap : WordAt d' (c + 8#64) 8 l'.2) (hptr : WordAt d' (c + 16#64) 8 l'.1.toNat) (hlen : len ≤ l'.2)
     (hal : l'.1.toNat % lineBytes = 0) (hnw : NoWrap l'.1 (lineBytes * l'.2))
     (hmap : Mapped d' l'.1 (lineBytes * l'.2)) : ScratchF d' c l' f len := by
-  obtain ⟨h0, -, -, ⟨h24, -⟩, ⟨s, h32, hs32⟩, -, -, -, hcm, hcnw⟩ := h
+  obtain ⟨h0, -, -, ⟨h24, -⟩, ⟨s, h32, hs32⟩, -, -, -, -, hcnw⟩ := h
   have off : ∀ o n, o + n ≤ scratchCellBytes → (o + n ≤ 8 ∨ 24 ≤ o) → ∀ i < n,
       (d.get? (c + BitVec.ofNat 64 o + BitVec.ofNat 64 i)).isSome →
         ¬ R (c + BitVec.ofNat 64 o + BitVec.ofNat 64 i) := fun o n hon ho i hi _ ↦ by
     rw [add_ofNat_add]; exact hr _ (by omega) (by omega)
   exact ⟨h0.of_sameOutside hs fun i hi _ ↦ hr i (by unfold scratchCellBytes; omega) (by omega), hcap, hptr,
     ⟨h24.of_sameOutside hs (off 24 8 (by decide) (by decide)), hlen⟩,
-    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide) (by decide)), hs32⟩, hal, hnw, hmap,
-    fun i hi ↦ hk _ (hcm i hi), hcnw⟩
+    ⟨s, h32.of_sameOutside hs (off 32 1 (by decide) (by decide)), hs32⟩, hal, hnw, hmap, hcm, hcnw⟩
 
 section
 variable [Kraken.Labels] {x : Ctx}
@@ -142,18 +142,19 @@ nonempty and holding the length): worker `0`'s lines are the new block's. -/
 theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len f S : Nat}
     {σ σ' : RtState} (hrt : RtAt x.rt σ d.dmem) (hF : ScratchF d.dmem x.cell l f len)
     (hot : ∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i))
-    (hR : RtFacts x σ l) (hk0 : Kept x.m0.dmem d.dmem)
+    (hth : Threads x d.dmem σ) (hR : RtFacts x σ l) (hk0 : KeptRel (rtRel x.Rel) x.m0.dmem d.dmem)
     (hscr : ∀ p, scratch d S p → scratchRet x.m0 x.n p) {h' : VecHdr}
-    (hpost : RtPost x.rt S σ σ'
-      (fun p ↦ InRange (x.cell + 8#64) 16 p ∨ InRegions ((hdrOf l).block 64) p) d d')
+    (hpost : RtPostRel x.rt S σ σ'
+      (fun p ↦ InRange (x.cell + 8#64) 16 p ∨ InRegions ((hdrOf l).block 64) p) (InRegions ((hdrOf l).block 64)) d d')
     (hraw : RawVecAt d'.dmem (x.cell + 8#64) h') (hlen : len ≤ h'.cap.toNat) (hc0 : 0 < h'.cap.toNat)
     (hal : h'.ptr.toNat % 64 = 0) (hbl : BlocksLive σ' d'.dmem (h'.block 64))
     (hlive : σ'.live = h'.block 64 ++ ((hdrOf l).block 64).foldl List.erase σ.live)
     (hmv : Moved S σ σ' d d' ((hdrOf l).block 64) (h'.block 64))
-    (hno : NotOwned σ' [(x.cell + 8#64, 16)]) :
+    (hno : NotOwned σ' [(x.cell + 8#64, 16)]) (hhk : HoleKept d d') :
     RtIn x d' (h'.ptr, h'.cap.toNat) len f := by
   have h0 := hx.tlsT
-  have hk : Kept d.dmem d'.dmem := hpost.1.2
+  have hk : KeptRel (rtRel fun p ↦ σ.own p ∨ InRange (lineBlock l).1 (lineBlock l).2 p) d.dmem d'.dmem :=
+    KeptOff.rel fun p hp ↦ hpost.1.2 p fun h ↦ hp (h.imp_right inRegions_hdrOf)
   have hblk : h'.block 64 = [lineBlock (h'.ptr, h'.cap.toNat)] := block_of_pos hc0
   have hmem' : lineBlock (h'.ptr, h'.cap.toNat) ∈ h'.block 64 := by
     rw [hblk]; exact List.mem_singleton_self _
@@ -220,17 +221,15 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       · rw [Option.isNone_iff_eq_none.mp h] at hm
         cases hm
       · exact hs0 (.inr h)
-  have hnone : ∀ p, (d.dmem.get? p).isNone → (x.m0.dmem.get? p).isNone := fun p h ↦ by
-    cases h0 : x.m0.dmem.get? p
-    · rfl
-    · have := hk0 p (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
+  have hnone : ∀ p, (d.dmem.get? p).isNone → x.Rel p ∨ (x.m0.dmem.get? p).isNone := fun p h ↦ hk0.isNoneRt h
   have toRtMem : ∀ p, σ.own p ∨ (d.dmem.get? p).isNone ∨ InRange (lineBlock l).1 (lineBlock l).2 p →
       RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p h ↦ by
     rcases h with h | h | h
     · exact hR.2.2.2.1 p h
-    · exact .inr (.inl (hnone p h))
+    · rcases hnone p h with (h | h) | h
+      · exact .inl h
+      · exact .inr (.inr ⟨0, h0, h⟩)
+      · exact .inr (.inl h)
     · exact hR.2.1 0 h0 p (by rw [lines0_zero]; exact h)
   have hl64 : l.2 < 2 ^ 64 := by have := hF.2.2.2.2.2.2.1; unfold NoWrap lineBytes at this; omega
   have hlb : ∀ q ∈ (hdrOf l).block 64, q = lineBlock l ∧ 0 < l.2 := fun q hq ↦ by
@@ -265,8 +264,21 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
       · exact hb
       · simp only [List.foldl_cons, List.foldl_nil] at hb
         exact List.mem_of_mem_erase hb
-  refine ⟨σ', ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, ?_, fun i hi hi0 ↦ ?_, ?_⟩
-  · refine ScratchF.regrow hF hk hpost.2.2.2.1 (fun i hi hi' hRp ↦ ?_) hraw.1
+  -- A byte of a cell or of a thread's words: none of what the call may release or hand out.
+  have hoff : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p ∨ ThreadWord x.tbs i p →
+      (d.dmem.get? p).isSome ∧ ¬ σ.own p ∧ ¬ InRange (lineBlock l).1 (lineBlock l).2 p := fun i hi p hp ↦ by
+    refine ⟨?_, hp.elim (fun h ↦ ((hR.1 i hi).2.2 p h).1) fun h ↦ ((hth.1 i hi).2.1 p h).2.1,
+      fun h ↦ (hth.1 i hi).2.2 p hp _ (hR0.1 (lines_pos h)) h⟩
+    rcases hp with hp | hp
+    · by_cases hi0 : i = 0
+      · subst hi0; exact mapped_of_inRange hcm hp
+      · exact (other i hi hi0 p (.inl hp)).1
+    · exact ((hth.1 i hi).2.1 p hp).1
+  refine ⟨σ', hpost.rtAt, ?_, ⟨fun i hi hi0 ↦ ?_, fun i hi ↦ ⟨?_, fun p hp ↦ ?_, fun p hp b hb hin ↦ ?_⟩,
+    hth.2.1.trans hpost.threads, fun p hp hu ↦ hhk p hp (hth.2.2 p hp hu)⟩, ?_⟩
+  · refine ScratchF.regrow hF (fun i hi ↦
+      let hc := hoff 0 h0 _ (.inl (inRange_self hi))
+      hk.getRt (fun h ↦ h.elim hc.2.1 hc.2.2) (hcm i hi)) hpost.2.2.2.1 (fun i hi hi' hRp ↦ ?_) hraw.1
       (by rw [show x.cell + 16#64 = x.cell + 8#64 + 8#64 by rw [BitVec.add_assoc]; rfl]; exact hraw.2)
       hlen hal hnw' hmap'
     have hc : InRange x.cell scratchCellBytes (x.cell + BitVec.ofNat 64 i) := inRange_self hi
@@ -278,7 +290,8 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · have := mapped_of_inRange hcm hc
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
-  · refine (hot i hi hi0).of_sameOutside hk hpost.2.2.2.1 fun j hj _ hRp ↦ ?_
+  · refine (hot i hi hi0).of_sameOutside_rt hk hpost.2.2.2.1 (fun j hj _ hRp ↦ ?_) fun q hq h ↦
+      h.elim (other i hi (by omega) q hq).2.1 fun h ↦ (other i hi (by omega) q hq).2.2 (.inr h)
     have hs : InScratch (scratchCell (x.tbs i) x.off) (x.lines i) _ := .inl (inRange_self hj)
     obtain ⟨hm, ho, hs0⟩ := other i hi (by omega) _ hs
     rcases hRp with h | h | (h | h) | h
@@ -288,6 +301,24 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact hs0 (.inr (inRegions_hdrOf h))
     · rw [Option.isNone_iff_eq_none.mp h] at hm
       cases hm
+  · rw [hpost.threads.1]; exact (hth.1 i hi).1
+  · obtain ⟨hm, ho0, hl⟩ := hoff i hi p (.inr hp)
+    refine ⟨hk.getRt (fun h ↦ h.elim ho0 hl) hm, fun ho ↦ ?_, ((hth.1 i hi).2.1 p hp).2.2⟩
+    rcases hown' p ho with h | h | h
+    · exact ho0 h
+    · rw [Option.isNone_iff_eq_none.mp h] at hm
+      cases hm
+    · exact hl h
+  · obtain ⟨hm, ho0, hl⟩ := hoff i hi p hp
+    by_cases hbn : b ∈ h'.block 64
+    · rw [hblk, List.mem_singleton] at hbn
+      subst hbn
+      rcases hnew p hin with h | h | h
+      · exact ho0 h
+      · rw [Option.isNone_iff_eq_none.mp h] at hm
+        cases hm
+      · exact hl h
+    · exact (hth.1 i hi).2.2 p hp b (hback b hb hbn) hin
   refine ⟨fun i hi ↦ ⟨?_, fun j hj hij p hp hq ↦ ?_, fun p hp ↦ ⟨fun ho ↦ ?_, fun hq ↦ ?_⟩⟩,
     fun i hi p hp ↦ ?_, fun b hb hne ↦ ?_, fun p hp ↦ toRtMem p (hown' p hp), fun b hb hn p hp ↦ ?_,
     fun p hp ↦ ?_⟩
@@ -360,7 +391,7 @@ theorem RtIn.of_reserve (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} 
     · exact hR.2.2.2.2.1 b (hback b hb hbn) hn p hp
   · rcases hown' p hp with h | h | h
     · exact hR.2.2.2.2.2 p h
-    · exact .inr (hnone p h)
+    · exact (hnone p h).imp_left .inr
     · exact hR.linesOut h0 h
 
 end

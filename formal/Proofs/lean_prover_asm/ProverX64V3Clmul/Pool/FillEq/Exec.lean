@@ -43,7 +43,7 @@ open ProverX64V3Clmul.Pool.GPowers (noneS keepsAll)
 @[expose] public section
 
 /-- At the entry: region 0 the frame (RSP at its offset 24), region 1 the word at RDI. -/
-def entryS : SState := init [32, 8] [(.rsp, .ptr 0 24), (.rdi, .ptr 1 0)]
+def entryS : SState := initRo [1] [32, 8] [(.rsp, .ptr 0 24), (.rdi, .ptr 1 0)]
 
 /-- At the epilogue: region 0 the frame (RSP at its offset 0). -/
 def exitS : SState := init [32] [(.rsp, .ptr 0 0)]

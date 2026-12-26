@@ -61,21 +61,22 @@ theorem Cx.gotArea : (Mapped st.data.dmem got.1 got.2 ∧ NoWrap got.1 got.2) �
     Apart (frm hF m0).1 (frm hF m0).2 got.1 got.2 :=
   C.V.area_got (B.kept C.P)
 
-theorem Cx.grpArea {g : Nat} (hg : 16 * g ≤ msk m0 h) :
+theorem Cx.grpArea (hd : d <+: pre m0 h (itm m0 h)) {g : Nat} (hg : 16 * g ≤ msk m0 h) :
     (Mapped st.data.dmem (ctl m0 h + BitVec.ofNat 64 (16 * g)) 16 ∧
       NoWrap (ctl m0 h + BitVec.ofNat 64 (16 * g)) 16) ∧
     Apart (frm hF m0).1 (frm hF m0).2 (ctl m0 h + BitVec.ofNat 64 (16 * g)) 16 :=
-  C.V.area_blk (B.kept C.P) C.table_mem (C.group_in hg) (by decide)
+  C.V.area_blk (B.kept C.P) C.table_mem (C.table_not hd) (C.group_in hg) (by decide)
 
-theorem Cx.bkArea {t : Nat} (ht : t < itm m0 h) :
+theorem Cx.bkArea (hd : d <+: pre m0 h (itm m0 h)) {t : Nat} (ht : t < itm m0 h) :
     (Mapped st.data.dmem (bk m0 h t) 32 ∧ NoWrap (bk m0 h t) 32) ∧
       Apart (frm hF m0).1 (frm hF m0).2 (bk m0 h t) 32 :=
-  C.V.area_blk (B.kept C.P) C.table_mem (C.bucket_in (C.fiAt_le ht).1).1 (by decide)
+  C.V.area_blk (B.kept C.P) C.table_mem (C.table_not hd) (C.bucket_in (C.fiAt_le ht).1).1 (by decide)
 
-theorem Cx.elArea {t j : Nat} (ht : t < itm m0 h) (hj : j < vlen m0 h t) :
+theorem Cx.elArea {t j : Nat} (ht : t < itm m0 h) (hj : j < vlen m0 h t)
+    (hn : (BitVec.ofNat 64 (vptr m0 h t), 40 * vcap m0 h t) ∉ d) :
     (Mapped st.data.dmem (elem m0 h t j) 40 ∧ NoWrap (elem m0 h t j) 40) ∧
       Apart (frm hF m0).1 (frm hF m0).2 (elem m0 h t j) 40 :=
-  C.V.area_blk (B.kept C.P) (C.vec_blk ht (by omega)).2.1 (C.elem_in ht hj) (by decide)
+  C.V.area_blk (B.kept C.P) (C.vec_blk ht (by omega)).2.1 hn (C.elem_in ht hj) (by decide)
 
 end
 
@@ -131,7 +132,7 @@ theorem Cx.bk_word (hd : d <+: pre m0 h (itm m0 h)) {t : Nat} (ht : t < itm m0 h
     (ho : off + n ≤ 32) (hn : 0 < n) :
     wordOf st.data.dmem (bk m0 h t + BitVec.ofNat 64 off) n = wordOf m0.dmem (bk m0 h t + BitVec.ofNat 64 off) n :=
   B.wordOf_blk C.V C.P C.table_mem (C.table_not hd)
-    (Within.trans (within_add (C.bkArea B ht).1.2 ho hn) (C.bucket_in (C.fiAt_le ht).1).1)
+    (Within.trans (within_add (C.bkArea B hd ht).1.2 ho hn) (C.bucket_in (C.fiAt_le ht).1).1)
 
 end
 
@@ -163,7 +164,7 @@ theorem Cx.el_word {t j j' : Nat} (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m
       wordOf m0.dmem (elem m0 h t j + BitVec.ofNat 64 off) n := by
   obtain ⟨-, hm, hnot⟩ := C.vec_blk ht (by omega)
   exact T.wordOf_blk C.V C.P hm (hnot j' hj')
-    ((within_add (C.elArea T ht hj).1.2 ho hn).trans (C.elem_in ht hj))
+    ((within_add (C.elArea T ht hj (hnot j' hj')).1.2 ho hn).trans (C.elem_in ht hj))
 
 end
 

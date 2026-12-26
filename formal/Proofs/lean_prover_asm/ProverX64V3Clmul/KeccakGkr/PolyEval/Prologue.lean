@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
+public import ProverX64V3Clmul.Shim.Spec
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 /-!
@@ -8,8 +9,9 @@ public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Run
 
 **`prologue`**: from the entry, `b0` saves the callee-saved registers in the frame and calls
 `powers(&mut vec, &s, 8 n_bytes)` with the vector at offset 376 of the stack region; `powers` meets
-its contract (`PowersSpec`) or stops. On its return the machine is at `b1`, `In` with the runtime in
-the state `powers` leaves (`LiveP`: `powers`' buffer live for `n_bytes > 0`), RBX `out`.
+its contract (`PowersSpec`) or stops on an allocation failure. On its return the machine is at
+`b1`, `In` with the runtime in the state `powers` leaves (`LiveP`: `powers`' buffer live
+for `n_bytes > 0`), RBX `out`.
 
 `powers`' precondition comes from `PolyEvalPre`'s: its areas are `PolyEvalPre`'s, apart from the
 stack the pushes write (`Area.shift`, `Area.same`).
@@ -19,6 +21,7 @@ namespace ProverX64V3Clmul.KeccakGkr.PolyEval
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverX64V3Clmul.Field.Powers ProverAsm.FieldE ProverX64V3Clmul.KeccakGkr.PolyEvalNew
+open ProverAsm.Statement (AtAllocFailure)
 
 set_option Elab.async false
 
@@ -26,7 +29,8 @@ set_option Elab.async false
 
 /-- **`powers`' contract**, for the runtime `rt` with `S` bytes of stack for `malloc`. -/
 def PowersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ x, SpecOrStop (Kraken.Labels.label! powersSym) (PowersPre rt S σ x) (PowersPost rt S σ x)
+  ∀ σ x, Shim.SpecOrAlloc (Kraken.Labels.label! powersSym) (PowersPre rt S σ x)
+    (PowersPost rt S σ x)
 
 /-- The live blocks after `powers`: its buffer of `192 n` bytes for `n > 0`. -/
 def LiveP (σ : RtState) (m0 : MachineData) (pbuf : BitVec 64) (σc : RtState) : Prop :=
@@ -176,7 +180,7 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
       omega
     · exact fw_notin P (by decide) (by decide) ho (by omega) h
     · exact hown h
-    · exact not_isNone_of_isSome (fw_mapped P hk1 ho) h
+    · exact not_isNone_of_isSome (fw_mapped P (fun p _ ↦ hk1 p) ho) h
   have hfresh : ∀ p, Fresh σ d1 p → Fresh σ m0 p := fun p h ↦
     h.elim .inl fun h ↦ .inr (isNone_of_kept hk1 h)
   have I : In rt S σ s m0 pbuf σ1 st2.data := by
@@ -193,14 +197,14 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
     · rcases hlv with ⟨h, -⟩ | ⟨-, -, hf⟩
       · omega
       · exact fun i hi ↦ hfresh _ (hf i (by omega))
-  refine cont st2 σ1 pbuf hpc2 I ?_ (by rw [← hrbx1]; exact hsv.1 .rbx rfl)
+  refine cont st2 σ1 pbuf hpc2 I ?_ (by rw [← hrbx1]; exact hsv.regs .rbx rfl)
   rcases hlv with ⟨h, -, hl⟩ | ⟨h, hl, -⟩
   · exact .inl ⟨by omega, hl⟩
   · exact .inr ⟨by omega, by rw [hl, show 24 * (8 * nOf m0) = 192 * nOf m0 by ring]⟩
 
 /-- **The prologue**: `b0`, then `powers`; at `b1` the machine is `In`, RBX `out`. -/
 theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
-    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
+    (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
       LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
@@ -210,7 +214,7 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
   have htop := P.top
   have hsb := stkBase_toNat P
   have hwf := fEnv_wf (d := m0) (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec) P
-    (fun _ h ↦ h)
+    (fun _ _ h ↦ h)
   have hm0 : Match (fEnv m0 m0 (Host.addrOf (k + b0Offset + b0.length)).toBitVec) eS m0 :=
     match_baseS (o := 6592) (by decide) (by simp) P.gotBytes
   refine df_then hdk (exec_then (R := fun st ↦
@@ -234,8 +238,8 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
     simp [Sym.eval, Env.base, regsOf] at this
     exact this
   have hrsi1 : reg st1.data .rsi = reg m0 .rsi := hm1.regs .rsi _ hr_si
-  have hn8 : (reg m0 .rdx).toNat < 2 ^ 61 := P.n
-  have hn8' : nOf m0 < 2 ^ 61 := P.n
+  have hn8 : (reg m0 .rdx).toNat < 2 ^ 50 := P.n
+  have hn8' : nOf m0 < 2 ^ 50 := P.n
   have hrdx1 : reg st1.data .rdx = BitVec.ofNat 64 (8 * nOf m0) := by
     show st1.data.regs.get64 .rdx = _
     rw [hm1.regs .rdx _ hr_dx]
@@ -252,9 +256,10 @@ theorem prologue (hp : Placed code k) (hdk : DfKept) (hpow : PowersSpec rt S)
         unfold frameBytes powersFrame; omega]
       exact P.rt
     refine ⟨RtPre.of_push hrt (by rw [hrsp1]; rfl) hk1 hso1, by rw [hdf1]; exact P.df,
-      by rw [hrsp1, hsb]; have := P.rsp16; omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, P.spill16, ?_, ?_, ?_⟩
+      by rw [hrsp1, hsb]; have := P.rsp16; omega, by rw [hdx8]; omega,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, P.spill16, ?_, ?_, ?_⟩
     · rw [hrdi1]
-      refine ⟨fun i hi ↦ by rw [fw_add]; exact fw_mapped P hk1 (by omega),
+      refine ⟨fun i hi ↦ by rw [fw_add]; exact fw_mapped P (fun p _ ↦ hk1 p) (by omega),
         by unfold NoWrap; rw [fw_toNat P (by omega)]; omega, ?_,
         fun i hi ↦ P.rt.2.2.2.1 _ (hst i hi)⟩
       unfold Apart

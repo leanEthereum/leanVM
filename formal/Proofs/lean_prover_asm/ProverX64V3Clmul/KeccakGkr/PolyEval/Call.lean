@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Contract
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Rt
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `powers`' call, as a runtime `Frame`
@@ -52,9 +53,9 @@ theorem Frame.of_same (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ p, W p → ¬ σ.own p)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     Frame rt σ σ W (fun _ ↦ False) m m' :=
-  ⟨hk, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
+  ⟨fun p _ ↦ hk p, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
     fun p hp ↦ hw p fun h' ↦ hp (.inr (.inl h')), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside h.2.2 hw hgot⟩
+    GotSlots.of_sameOutside h.2.2 hw hgot, rfl, rfl⟩
 
 omit [Kraken.Labels] in
 /-- `powers`' frame is in its call's stack. -/
@@ -118,7 +119,13 @@ theorem powers_frame {S : Nat} {x : ProverAsm.FieldE.F192} (hpre : PowersPre rt 
     hpre.outGot
   rcases hc with ⟨hn, hb, hso⟩ | ⟨hn, hbne, m1, m2, σ2, -, hr1, hso1, hk1, hal, hk2, hso2⟩
   · -- `n = 0`: writes in the frame and at `out` only.
-    refine ⟨σ, buf, (Frame.of_same hrt hsv.2 hso (fun p hp ↦ hp.elim (hfr_own p) (hout_own p))
+    have hk : Kept m.dmem m'.dmem := fun p hp ↦ by
+      by_cases hw : InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame p ∨ InRange (reg m .rdi) 24 p
+      · exact hsv.kept.getRt (hw.elim (hfr_own p) (hout_own p)) hp
+      · rw [hso p hw]
+        exact hp
+    refine ⟨σ, buf, (Frame.of_same hrt hk hso
+      (fun p hp ↦ hp.elim (hfr_own p) (hout_own p))
       fun l hl i hi hp ↦ hp.elim (hfr_got l hl i hi) (hout_got l hl i hi)).mono
       (fun p hp ↦ hp.elim (fun h ↦ .inl (powersFrame_scratch hst h)) (fun h ↦ .inr (.inl h)))
       (fun _ h ↦ h), h0, h8, h16, hel, .inl ⟨hn, hb, rfl⟩⟩
@@ -149,7 +156,7 @@ theorem powers_frame {S : Nat} {x : ProverAsm.FieldE.F192} (hpre : PowersPre rt 
       · exact h
     have f3 : Frame rt σ2 σ2 (fun p ↦ InRange (rspOf m - BitVec.ofNat 64 powersFrame) powersFrame p ∨
         InRange (reg m .rdi) 24 p ∨ InRange buf (24 * n) p) (fun _ ↦ False) m2 m' :=
-      Frame.of_same ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩ hk2 hso2
+      Frame.of_same hpost.rtAt hk2 hso2
         (fun p hp ↦ by
           rcases hp with hp | hp | hp
           · exact hown2 p (hfr_map p hp) (hfr_own p hp)
@@ -159,7 +166,7 @@ theorem powers_frame {S : Nat} {x : ProverAsm.FieldE.F192} (hpre : PowersPre rt 
           rcases hp with hp | hp | hp
           · exact hfr_got l hl i hi hp
           · exact hout_got l hl i hi hp
-          · exact hpost.2.2.2.2.2.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hp
+          · exact hpost.got.2.1 _ (hlive ▸ List.mem_cons_self) l hl i hi hp
     have hS1 : ∀ p, scratch m1 S p → scratch m (S + powersFrame) p := fun p hp ↦ by
       have h1 := hst.1
       have e : (rspOf m1).toNat = (rspOf m).toNat - powersFrame := by

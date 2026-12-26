@@ -159,7 +159,7 @@ slots of `free` and `memcpy`, the jump table. -/
 theorem held_base (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlab : A.labels = labsIdx) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out H A P g st) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
+    (hA : At2 c.k c.m0 frameSize c.Out H A P g st (rtRel c.σ₀.own)) {r : Nat} (hr : r < 6) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt c.k g st.data).regions[r]? = some (b, n)) {i : Nat} (hi : i < n) :
     c.Held (b + BitVec.ofNat 64 i) := by
   have hrr : A.rs[r]? = baseRs[r]? := by rw [← hrs, List.getElem?_take_of_lt hr]

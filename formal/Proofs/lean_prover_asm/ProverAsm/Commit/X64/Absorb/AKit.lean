@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S fsz : Nat} {σ0 : RtState} {m0 : Mac
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A dirty byte** is a frame byte or a byte of the builder's `[lo, hi)`. -/
-theorem dirtyB_cases (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem dirtyB_cases (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st (rtRel σ0.own))
     {n lo hi : Nat} (hc : DirtyB fsz n lo hi c = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) c.dirty a) :
     ((rspOf m0).toNat - fsz ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8) ∨
@@ -59,7 +59,7 @@ theorem dirtyB_cases (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 f
     exact .inr ⟨Nat.le_trans (Nat.add_le_add_left hlo _) h1, Nat.lt_of_lt_of_le h2 (Nat.add_le_add_left hhi _)⟩
 
 /-- **A byte the function only reads, outside the builder's `[lo, hi)`, is as at the entry.** -/
-theorem mineB_kept (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem mineB_kept (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st (rtRel σ0.own))
     {n lo hi : Nat} (hc : DirtyB fsz n lo hi c = true) {a : BitVec 64} (ha : MineF σ0 S m0 X a)
     (hout : ¬((reg m0 .rdi).toNat + lo ≤ a.toNat ∧ a.toNat < (reg m0 .rdi).toNat + hi)) :
     st.data.dmem.get? a = m0.dmem.get? a := by
@@ -82,7 +82,7 @@ theorem builder_out {n lo hi i : Nat} (hnw : (reg m0 .rdi).toNat + n ≤ 2 ^ 64)
   omega
 
 /-- A load of a `usize` of the builder outside `[lo, hi)`, bytes the function only reads. -/
-theorem load_mineB (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem load_mineB (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st (rtRel σ0.own))
     {nb lo hi : Nat} (hc : DirtyB fsz nb lo hi c = true) {r : Nat} {sz o v : Nat}
     (hb : (c.envAt k g st.data).regions[r]? = some (reg m0 .rdi, sz))
     (hnw : (reg m0 .rdi).toNat + nb ≤ 2 ^ 64) (ho : o + 8 ≤ nb) (hout : o + 8 ≤ lo ∨ hi ≤ o)

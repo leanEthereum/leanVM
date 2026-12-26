@@ -2,7 +2,7 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Disp
 public import ProverX64V3Clmul.Mle.FillDbl.Proof
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 public import ProverX64V3Clmul.Calib.Run
 public import ProverX64V3Clmul.Pool.GPowers.Fill
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
@@ -91,6 +91,14 @@ theorem Area.byte {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a n)
   unfold NoWrap at hnw
   exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
 
+/-- **A read-only area's byte** is off the stack. -/
+theorem AreaRo.byte {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (_h : FillTabPre rt S Sc σ X lines r m0) {i : Nat} (hi : i < n) :
+    (a + BitVec.ofNat 64 i).toNat = a.toNat + i ∧ ¬ scratchRet m0 S (a + BitVec.ofNat 64 i) := by
+  have hnw := ha.2.1
+  unfold NoWrap at hnw
+  exact ⟨toNat_add (by omega), ha.2.2.1 i hi⟩
+
 /-- The frame's region is the stack's. -/
 theorem FillTabPre.fb_scratch (h : FillTabPre rt S Sc σ X lines r m0) {q : BitVec 64}
     (hq : InRange (fb m0) 248 q) : scratchRet m0 S q := by
@@ -115,9 +123,9 @@ theorem frame_of_same {T : Nat} {m m' : MachineData} {W G : BitVec 64 → Prop} 
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     Frame rt σ σ W G m m' := by
   obtain ⟨-, hinv, hla, -, hgs, -⟩ := h
-  exact ⟨hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
+  exact ⟨Kept.off hk, rt.inv_frame σ _ _ hinv fun p hp ↦ hw p fun h ↦ hown p h hp, LiveApart.of_kept hla hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun p hp ↦ .inl hp,
-    GotSlots.of_sameOutside hgs hw hgot⟩
+    GotSlots.of_sameOutside hgs hw hgot, rfl, rfl⟩
 
 /-- **The end without a runtime call**: from the entry to `m'`, the callee-saved registers and
 mapped memory kept, the direction flag clear, `out[x] = eq(r, x)`, memory changed only on the stack
@@ -138,7 +146,10 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     unfold scratchRet
     unfold InRange at hq ⊢
     omega
-  refine ⟨hsv, hdf, hval, σ, lines, frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
+  have hhk : HoleKept m0 m' := HoleKept.of_sameOutside hs fun q hq ↦
+    hq.elim (fun h' ↦ h.rt.1.isSome_of_scratch le_rfl h') fun h' ↦ h.out.1.isSome_of_inRange h'
+  refine ⟨SavedOff.of hsv.1 (Kept.off hsv.2), hdf, hhk, hval, σ, lines,
+    frame_of_same h.rt hsv.2 (fun q hq ↦ hs q fun h' ↦ hq (h'.elim .inl fun h ↦ .inr (.inl h)))
     (fun q hq ↦ ?_) (fun l hl i hi hq ↦ ?_), fun b hb _ _ ↦ hb,
     fun i hi q hq ↦ .inr (.inr ⟨i, hi, hq⟩), ?_⟩
   · rcases hq with hq | hq | hq
@@ -151,8 +162,7 @@ theorem post_of_same (h : FillTabPre rt S Sc σ X lines r m0) {m' : MachineData}
     · exact (h.disp.own_W hq).2 l hl i hi (inRange_self _)
   · have hag : ∀ q, X.Shared lines m0.dmem q → m'.dmem.get? q = m0.dmem.get? q := fun q hq ↦
       hs q fun h' ↦ h'.elim (fun hs' ↦ h.stack q (hscr q hs') hq) fun ho ↦ (hout q ho).2.1 hq
-    exact ⟨DispAt.of_agree h.disp hsv.2 hag (fun q hq ↦ (h.disp.own q hq).1)
-      fun i hi ↦ (h.disp.tls i hi).2.1, fun hT q hq ↦ hag q (Disp.shared_of_array hT hq),
+    exact ⟨h.disp.of_kept hsv.2 hag, fun hT ↦ .write hsv.2 (PoolAt.array (h.disp.pool hT).pool).2 fun q hq ↦ hag q (Disp.shared_of_workers hT hq),
       .of_live_eq rfl⟩
 
 end
@@ -242,6 +252,26 @@ theorem Area.apart_below {a : BitVec 64} {n : Nat} (ha : Area S σ X lines m0 a 
   rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
   omega
 
+/-- A read-only area's bytes outside the frame are the entry's in a memory that agrees off the frame. -/
+theorem AreaRo.keep {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) {d : DataMem}
+    (hs : SameOutside m0.dmem d (InRange (fb m0) 240)) :
+    ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) := fun i hi ↦
+  hs _ fun hin ↦ (ha.byte hpre hi).2 (hpre.fb_scratch (by unfold InRange at hin ⊢; omega))
+
+/-- A read-only area of positive size is apart from the `j + 8` bytes below the entry's RSP and its return
+address. -/
+theorem AreaRo.apart_below {a : BitVec 64} {n : Nat} (ha : AreaRo S σ X lines m0 a n)
+    (hpre : FillTabPre rt S Sc σ X lines r m0) (hn : 0 < n) {j : Nat} (hj : j ≤ S) :
+    Apart (rspOf m0 - BitVec.ofNat 64 j) (j + 8) a n := by
+  obtain ⟨-, -, h1, h2, -, h6⟩ := hpre.geo
+  have hj' : (rspOf m0 - BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - j := toNat_sub_of (by omega)
+  refine EqTabSer.apart_of_out (by omega) hn (by unfold NoWrap; omega) fun i hi hin ↦
+    (ha.byte hpre hi).2 ?_
+  rw [Runtime.inRange_iff (by omega), hj', (ha.byte hpre hi).1] at hin
+  rw [hpre.scratchRet_iff, (ha.byte hpre hi).1]
+  omega
+
 /-- A run below the entry's RSP is on the stack. -/
 theorem FillTabPre.scratch_of (hpre : FillTabPre rt S Sc σ X lines r m0) {b q : BitVec 64} {n : Nat}
     (h1 : (rspOf m0).toNat - S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat)
@@ -266,7 +296,7 @@ theorem not_written {env : Env} {S' : SState} (hb : env.regions[0]? = some (fb m
 /-- **The entry**: `n < 16` meets the contract through `fill_eq_doubling`, the asserts stop, and
 `n ≥ 16` reaches `malloc` for `low` (`AtLow`). -/
 theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
-    (hdk : DfKept) (hpre : FillTabPre rt S Sc σ X lines r m0)
+    (hpre : FillTabPre rt S Sc σ X lines r m0)
     (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
     Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
@@ -423,8 +453,8 @@ theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.
     obtain ⟨d, pc⟩ := st
     simp only at hpc
     subst hpc
-    refine df_then hdk (FillDbl.fill_eq_doubling_spec hpF r d hfill) fun st' ⟨hpc', hrsp', hpost⟩
-      hdf' ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
+    refine Eventually.bind (FillDbl.fill_eq_doubling_df hpF r d hfill)
+      fun st' ⟨hpc', hrsp', hpost, hdf'⟩ ↦ .done _ (.inl ⟨?_, ?_, ?_⟩)
     · rw [hpc']
       exact retOf_congr hrsp fun j hj ↦ hsame _ fun hin ↦ by
         rw [Runtime.inRange_iff (by rw [hfb]; omega), hfb, toNat_add (by omega)] at hin

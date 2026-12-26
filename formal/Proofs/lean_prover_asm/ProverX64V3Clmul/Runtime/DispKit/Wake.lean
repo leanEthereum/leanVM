@@ -102,7 +102,7 @@ theorem parkers_pool (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T) {d1 : Da
   rw [parkerOf_congr hi harr] at hin
   have hpk := ((hI.pool hT).parker i hi ho0).2 (q - parkerOf d0.dmem c.X.wp i).toNat hin
   rw [addr_of_sub'] at hpk
-  exact ⟨.inr (.inr ⟨i, hi, ho0, hin⟩), hpk⟩
+  exact ⟨⟨hT, .inr (.inr ⟨i, hi, ho0, hin⟩)⟩, hpk⟩
 
 /-- **`PubMemK` holds on** across the wake loop. -/
 theorem PubMemK.of_woken (hI : HeadInv K c σc lines d0)
@@ -126,7 +126,7 @@ theorem PubMemK.of_woken (hI : HeadInv K c σc lines d0)
       d.get? q = d1.get? q := fun q hs hp ↦
     hu q (fun hpm hpk ↦ hp hpm ((parkers_pool hI hT hM.arr hpk).2)) fun hst _ ↦ hS0 q hst hs
   have hPool : ∀ q, InRange c.X.p poolBytes q → d.get? q = d1.get? q := fun q hq ↦
-    huS q (hPS q (.inl hq)) fun _ h' ↦ h'.1 hq
+    huS q (hPS q ⟨hT, .inl hq⟩) fun _ h' ↦ h'.1 hq
   have hP : ∀ {o m v : Nat}, o + m ≤ poolBytes → WordAt d1 (c.X.p + BitVec.ofNat 64 o) m v →
       WordAt d (c.X.p + BitVec.ofNat 64 o) m v := fun hom hw' ↦ hw'.of_agree fun i hi ↦
     hPool _ (by
@@ -160,7 +160,7 @@ theorem PubMemK.of_woken (hI : HeadInv K c σc lines d0)
     exact hFr _ (inRange_of_lt _ (by omega)) fun h16 ↦ by
       rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb] at h16
       omega
-  · exact (huS q (.inl (.inl ⟨hT, .inr (.inl hq)⟩)) fun _ h' ↦ h'.2 hq).trans (hM.arr q hq)
+  · exact (huS q (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩)) fun _ h' ↦ h'.2 hq).trans (hM.arr q hq)
 
 /-- **The loop's context** from memory `d1` where `PubMemK` holds: `WCtx` and `GotCtx` with the
 futex wake's stack below region `0`'s `16`. -/
@@ -193,7 +193,7 @@ theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n s
   refine ⟨⟨hFt, PP.wakeOk.of_agree hM.arr,
     fun i hi ↦ hkd _ ((ProverX64V3Clmul.Runtime.PoolAt.array hpa).1 i hi),
     fun q hq ↦ hkd _ (hI.stkMapped _ (wakeSt_facts hf hSw hq).1),
-    fun q hq hst ↦ hS0 q (wakeSt_facts hf hSw hst).1 (.inl (.inl ⟨hT, .inr (.inl hq)⟩)),
+    fun q hq hst ↦ hS0 q (wakeSt_facts hf hSw hst).1 (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩)),
     fun i hi ho j hj hst ↦ hS0 _ (wakeSt_facts hf hSw hst).1
       (.inl (.inl ⟨hT, hpk ⟨i, hi, ho, ProverX64V3Clmul.Runtime.inRange_add (by decide) hj⟩⟩)),
     fun i hi ho ↦ ?_, ProverX64V3Clmul.Runtime.mul24_lt (by
@@ -202,7 +202,7 @@ theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n s
       fun i hi ho j hj hin ↦ PP.got _ hsys j hj (hpk ⟨i, hi, ho, hin⟩)⟩, hgot, hgs.2.1⟩
   have ho0 := once_congr hi (fun q hq ↦ (hM.arr q hq).symm) ho
   rw [parkerOf_congr hi hM.arr]
-  exact fun j hj ↦ hkd _ (ProverX64V3Clmul.Runtime.PoolAt.parkerMapped hpa hi ho0 j hj)
+  exact fun j hj ↦ hkd _ (ProverX64V3Clmul.Runtime.PoolAt.parkerMapped hT hpa hi ho0 j hj)
 
 end
 
@@ -251,7 +251,7 @@ theorem setup_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
     obtain ⟨rfl, rfl⟩ := h1
     obtain ⟨rfl, rfl⟩ := h2
     exact ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
-      PP.got _ hsys i hi (.inl hin)
+      PP.got _ hsys i hi ⟨hT, .inl hin⟩
   have hm0 : Match env (wake0S pR) st.data := by
     have h0 := match_ofMachine_ro (m := st.data)
       (regions := [(c.X.p, poolBytes), (gotAddr "syscall", 8)]) (vars := fun _ ↦ 0) (ret := 0)

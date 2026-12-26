@@ -125,7 +125,7 @@ theorem absorbStep_claimed (st : Builder) (f : Nat) (xs : List K) :
 /-- **`HashedOk` from the model's run**: a task `t` of a run (`π` Keccak's) holding its block claimed, from row
 `f` with the rows of `xs`: the next step's group is `GroupOk` (`MerkleInst.groupOk_of_run`), aligned, a power of
 two, inside its level, so its `complete` keeps every written node (`grows_complete`) and is safe. -/
-theorem hashedOk_of_run {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem hashedOk_of_run {cx : Ctx} {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hπ : cx.π = keccakF1600) {t f : Nat} {xs : List K}
     (hx : x.2 t = .claimed f (rowsOf x.1.leaves.rowBytes xs)) : Absorb.HashedOk x.1 f xs := by
   obtain ⟨B', φ', hR'⟩ := hR.step t
@@ -149,7 +149,7 @@ theorem hashedOk_of_run {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → N
 
 /-- **`HashedOk` at a block's first step**: a task of a run at its first step on the rows of `xs` (a sink call's
 entry, `MerklePre`), whose claim step holds the block claimed (`hashedOk_of_run`). -/
-theorem hashedOk_of_start {cx : Ctx} {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem hashedOk_of_start {cx : Ctx} {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) (hπ : cx.π = keccakF1600) {t f : Nat} {xs : List K}
     (hx : x.2 t = .start f (rowsOf x.1.leaves.rowBytes xs)) : Absorb.HashedOk x.1 f xs := by
   obtain ⟨B', φ', hR'⟩ := hR.step t

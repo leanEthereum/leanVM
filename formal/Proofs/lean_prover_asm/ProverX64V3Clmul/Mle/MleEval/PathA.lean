@@ -90,12 +90,10 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     have := H.len
     rw [hn0, hlen] at this
     simpa using this
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbl : (reg m0 .rsi, 8) ∈ rs := by simp [hrs, mleRegions, hl1]
-  have hRg : Regions σ m0 S rs := hrg
+  have hRg : Regions σ m0 S rs := hrg.1
   obtain ⟨⟨hrnw, hrap⟩, hrown, hrgot⟩ := hRg.1 _ hrdi
   obtain ⟨⟨htnw, htap⟩, -, -⟩ := hRg.1 _ htbl
   simp only at hrnw hrap hrown hrgot htnw htap
@@ -182,14 +180,14 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     rw [hreg _ _ (hpop j hj)]
     show env.load 0 (112 + 8 * j) 8 = _
     rw [EqEval.load_of_wordAt' (H.push j hj), EqEval.ofNat_toNat_eq]
-  have hsv : Saved m0 m' := ⟨fun q hq ↦ by
+  have hsv : ∀ q, calleeSaved q = true → m'.regs.get64 q = m0.regs.get64 q := fun q hq ↦ by
     cases q <;> simp [calleeSaved] at hq
     · exact hpush 0 (by omega)
     · exact hpush 5 (by omega)
     · exact hpush 1 (by omega)
     · exact hpush 2 (by omega)
     · exact hpush 3 (by omega)
-    · exact hpush 4 (by omega), hk'⟩
+    · exact hpush 4 (by omega)
   have hret : ∀ j < 8, d.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) := fun j hj ↦ H.same _ fun hin ↦ by
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hfbN,
@@ -233,7 +231,9 @@ theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     · rcases hq with hq | hq
       · exact hgo l hl i hi (FillTab.scratchRet_of_scratch hq)
       · exact hrgot l hl i hi hq
-  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf rfl hsv (hm'.df.trans (H.df.trans hdf0)) hval⟩)
+  have hhk : HoleKept m0 m' := HoleKept.of_sameOutside hso fun q hq ↦
+    hq.elim (fun h ↦ hst.isSome_of_scratch le_rfl h) fun h ↦ hmo.isSome_of_inRange h
+  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf rfl hsv (hm'.df.trans (H.df.trans hdf0)) hhk hval⟩)
   · rw [hpc']
     exact ProverX64V3Clmul.Calib.load_ret (rest := [(reg m0 .rsi, 8), (reg m0 .rdi, 24)]) hst160 hret
   · show reg m' .rsp = _

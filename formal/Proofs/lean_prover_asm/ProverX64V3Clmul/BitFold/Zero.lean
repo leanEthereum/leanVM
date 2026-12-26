@@ -80,7 +80,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A call of `memset` on the stack table** reaches `zeroed`, chunk `j`. -/
 theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.rs = baseRs)
     (hlab : A.labels = gotLs) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH A P g st (rtRel c.σ.own)) {S : SState}
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memset" 55)) {σ : List (Nat × Sym)}
     (hok : callOk2 σ [(.rbx, 24)] [] A zeroed 5 S lim0 climZ [] = true)
@@ -93,11 +93,11 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     (h23 : gOf σ (A.envAt k g st.data) 23 = BitVec.ofNat 64 j) (h22 : g 22 = BitVec.ofNat 64 c.nc)
     (hT : g 21 ≠ 0) {σ' : RtState} (hrt : RtNow c σ' [(g 21, tabsLen c)] st.data)
     (htabs : TabsAt c (g 21) j st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 frameSize (Out c) NoH zeroed (Pz c) g' st2 ∧
+    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k c.m0 frameSize (Out c) NoH zeroed (Pz c) g' st2 (rtRel c.σ.own) ∧
       g' 22 = BitVec.ofNat 64 c.nc ∧ (g' 23).toNat = j) st1 := by
   have h0 : A.rs[0]? = some (17, 6568) := by rw [hrs]; rfl
   have hreg0 := region0 hA h0
-  have hk1 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptOff c.σ.own c.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hb : rspOf st1.data = c.base := by rw [rsp_of hA h0 hm hrsp]; exact BitVec.add_zero _
   obtain ⟨h1, h2, h3, h4⟩ := he.rsp_toNat
   have hF := frameSize_eq
@@ -191,7 +191,7 @@ theorem memset_call (he : Entry c) (hset : MemsetSpec c.S) {A : Cut2} (hrs : A.r
     simp only [zeroed, baseRs, List.getElem?_cons_zero, Option.map_some]
     rw [hg 17 (by decide) (by decide), hA.fixed.base_eq]
   refine ⟨⟨fun a ha => hsame a fun h => ha (h.elim (fun h => .inl ?_) fun h => .inr (.inl h)), fun a h => .inl
-      (he.scratch_out hb h), fun r b n hbn i hi h => ?_, hkept, fun r hr => hsaved.1 r hr⟩,
+      (he.scratch_out hb h), fun r b n hbn i hi h => ?_, Kept.toRel hkept, fun r hr => hsaved.1 r hr⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq rfl), (fun q hq => by cases hq), fun q hq => ?_,
     fun a h => .inl (covered_all (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)), ?_⟩
   · -- `memset`'s range is `climZ`
@@ -245,7 +245,7 @@ theorem alloc1_region0 {g : Nat → BitVec 64} {d : MachineData} :
 /-- **After the first `malloc`**: a stop on a null pointer, or `memset` for chunk 0. -/
 theorem alloc1_step (hp : Placed code k) (he : Entry c) (hset : MemsetSpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 c) g st) : Goal k c 1 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 c) g st (rtRel c.σ.own)) : Goal k c 1 g st := by
   obtain ⟨h0r, hok, hcv, hW, hrsp, hrdi, hrdx, hrsi, hrbx⟩ := ok_alloc1
   refine At2.walk hp hA wAlloc1 ⟨trivial, rfl, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩

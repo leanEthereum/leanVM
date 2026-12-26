@@ -49,7 +49,6 @@ theorem open_pd (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
   rw [hrsi] at htc
   obtain ⟨_, hdf, _, _, _, _, _, _, _, _, _, _, hnb⟩ := id htc
   obtain ⟨lines', pv', hrun⟩ := h.tcall he hsc (fun p hp ↦ .inr (.inl hp)) hF hpos hbl' htc
-  have hk := hrun.frame.1
   obtain ⟨-, -, hap, -, -⟩ := he.apart3
   refine ⟨hdf, ⟨o, sp', pf', hdrive o sp' pf' hdr, lines', pv', σ2,
     hrun.sub fun b hb ↦ List.mem_append_right _ hb,
@@ -60,7 +59,7 @@ theorem open_pd (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     have hnp := he.opening_not_prov hp
     exact ⟨fun ho ↦ hnp (hrun.born (.inl ho)),
       fun ⟨b, hb, hin⟩ ↦ hnp ((hrun.blocks b (List.mem_append_right _ hb)).2 _ hin),
-      he.notStack_of_apart he.apart3.1 hap hi, hk _ (he.outMap i hi)⟩
+      he.notStack_of_apart he.apart3.1 hap hi, hrun.mapped hnp (he.outMap i hi)⟩
   · -- The opening's blocks, which `open` handed out.
     obtain ⟨b, hb, hin⟩ := hp
     obtain ⟨hl, -, hpb⟩ := hnb b hb

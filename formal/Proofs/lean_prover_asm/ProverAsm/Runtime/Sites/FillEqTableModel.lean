@@ -6,7 +6,7 @@ public import ProverAsm.Mle.Eq
 /-!
 # `fill_eq_table`'s dispatch against its model
 
-The dispatch's postcondition (`FillPost`, `fill_site`) gives each output entry as `mul` of the two
+The dispatch's postcondition (`FillPost`) gives each output entry as `mul` of the two
 192-bit words it reads, `high[j / L]` and `low[j % L]`. Here `mul` is `F192 * F192`, the field
 library's `FieldE.mul` on the words' three limbs (`fieldMul`), and an element of `E` is stored as
 its three limbs, little-endian (`encE`). With `low` and `high` holding the model's two tables of a

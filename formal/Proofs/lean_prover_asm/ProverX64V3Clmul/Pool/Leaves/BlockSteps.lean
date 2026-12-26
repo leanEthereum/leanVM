@@ -145,9 +145,9 @@ theorem x1_bounds {g : Nat → BitVec 64} {ci j : Nat} (hC : BlockCtx x g ci j)
 /-- **The leaves' tail**: `memcpy` of it, then `m2` with the leaves written (`Pmc 1`), or a stop
 entry. -/
 theorem x1_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, h0, ⟨g53, g56, g54, g57, g55⟩, g58⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   have hregs := copy1_regs
@@ -205,9 +205,10 @@ theorem c2_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
 
 /-- **The fours' head**: `memcpy` of it into the side's fours, then `m3`, or a panic. -/
 theorem m2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m2 (Pmc x 1) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+        st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hsr := stops_rsp
@@ -263,9 +264,9 @@ theorem x2_words : ∀ w ∈ x2.words, w.off + w.n ≤ sizeAt nt2.toCut w.r := b
 
 /-- **After the fours' head**: their loop when the rest holds a 64-byte block, then `x2`. -/
 theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH m3 (Pmh x 1 62 63 64 65) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g' st' ∧ KeepCtx g g') st := by
+      ∃ g', At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, hG⟩ := hA.p
   obtain ⟨g62, g63, g64, g65, g55⟩ := id hG
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
@@ -346,9 +347,9 @@ theorem m3_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 /-- **The fours' tail**: `memcpy` of it, then `m4` with the fours written (`Pmc 2`), or a stop
 entry. -/
 theorem x2_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x2 (Pmx x 1 62 63 64 65 66) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, h0, ⟨g62, g63, g64, g65, g55⟩, g66⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have h17 := g17_of hA
@@ -410,9 +411,10 @@ theorem c3_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Machi
 
 /-- **The sixteens' head**: `memcpy` of it into the side's sixteens, then `m5`, or a panic. -/
 theorem m4_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH m4 (Pmc x 2) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+        st := by
   obtain ⟨ci, j, h0, g55⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hsr := stops_rsp
@@ -467,9 +469,9 @@ theorem x3_words : ∀ w ∈ x3.words, w.off + w.n ≤ sizeAt nt3.toCut w.r := b
 
 /-- **After the sixteens' head**: their loop when the rest holds a 64-byte block, then `x3`. -/
 theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH m5 (Pmh x 2 71 72 73 74) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g' st' ∧ KeepCtx g g') st := by
+      ∃ g', At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, hG⟩ := hA.p
   obtain ⟨g71, g72, g73, g74, g55⟩ := id hG
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
@@ -550,9 +552,9 @@ theorem m5_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : M
 /-- **The sixteens' tail**: `memcpy` of it, then `m6` with the block's chunk state (`Pdone`), or a
 stop entry. -/
 theorem x3_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH x3 (Pmx x 2 71 72 73 74 75) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m6 (Pdone x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, h0, ⟨g71, g72, g73, g74, g55⟩, g75⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hj : j < (grpOf x.y (tk g)).length := hC.2.2.2.2.2.1

@@ -226,9 +226,8 @@ def StatusRHintAt (d : DataMem) (a : BitVec 64) : Except Nat RHint → Prop
   | .error s => u32At d a 0 = 2 ^ 32 - 1 ∧ u32At d a 4 = s
 
 /-- **`vec_with::<u32>(out, n)`'s contract** (RDI, RSI), `decode_hint`'s for `AllocArm`'s sizes:
-the family `VecWith.VwSpecAl` for elements of `4` bytes aligned to `4`. `finish_grow`'s contract
-(`FinishGrow.FgSpec`, its `AlignOk`) admits the alignment `4` only for an even count of at least
-`2`, so `VecWith.vec_with_gen` does not discharge this instance until that contract is widened. -/
+the family `VecWith.VwSpecAl` for elements of `4` bytes aligned to `4`. `VecWith.vec_with_gen`
+covers this alignment, from `finish_grow`'s contract at it (`FinishGrow.FgSpecAl`). -/
 abbrev VwU32Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
   Callees.VecWith.VwSpecAl ProverX64V3Clmul.Prove.VecWithU32.entryLabel 4 4 rt S
 

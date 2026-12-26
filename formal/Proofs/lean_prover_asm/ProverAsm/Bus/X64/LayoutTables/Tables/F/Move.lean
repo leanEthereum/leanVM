@@ -24,9 +24,10 @@ set_option Elab.async false
 /-- A leaf leaves the frame's 24 bytes at `os` alone (`os = od`) or copies them to `od`. -/
 def movedOk (S : SState) (os od : Nat) : Bool := (os == od && untouched S 0 os 24) || copied S 0 od 0 os 3
 
-/-- The leaf wrote at the frame's `od` the three words the cut `c` knows at the frame's `os`. -/
+/-- The leaf wrote at the frame's `od` the three words at the frame's `os`: each copied from there, or a word the
+cut `c` knows there. -/
 def knownCp (c : Cut2) (S : SState) (os od : Nat) : Bool :=
-  (List.range 3).all fun j => c.words.any fun w =>
+  (List.range 3).all fun j => copied S 0 (od + 8 * j) 0 (os + 8 * j) 1 || c.words.any fun w =>
     w.r == 0 && w.off == os + 8 * j && w.n == 8 && wrote S 0 (od + 8 * j) w.v
 
 /-- `movedOk`, or the leaf left the frame's 24 bytes at `os` alone and wrote the words the cut knows there at
@@ -44,14 +45,26 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A leaf's copy of words the cut knows**: the 24 bytes at the frame's `od` are those at `os` at the cut. -/
-theorem knownCp_same (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : MachineData}
+theorem knownCp_same {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64}
     (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) {os od : Nat} (hos : os + 24 ≤ 2072)
     (hod : od + 24 ≤ 2072) (hu : untouched Sy 0 os 24 = true) (hc : knownCp c Sy os od = true) :
     Same st.data.dmem d1.dmem (fr + BitVec.ofNat 64 os) (fr + BitVec.ofNat 64 od) 24 := by
   intro i hi
   obtain ⟨j, t, ht, rfl⟩ : ∃ j t, t < 8 ∧ i = 8 * j + t := ⟨i / 8, i % 8, Nat.mod_lt _ (by decide), by omega⟩
-  obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp (List.all_eq_true.mp hc j (List.mem_range.mpr (by omega)))
+  have h3 := untouched_same hm hb0 hos hu (8 * j + t) hi
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp hc j (List.mem_range.mpr (by omega))) with hcp | hk
+  · -- the word copied from the frame's `os + 8 j`
+    have hmap : Mapped (c.envAt k g st.data).mem0 ((c.envAt k g st.data).base 0 + BitVec.ofNat 64 (os + 8 * j))
+        (8 * 1) := fun i' hi' => by
+      rw [Env.base_eq hb0, addr_add]
+      exact hA.wf.mapped 0 _ _ hb0 _ (by omega)
+    have hs := copy_same hm hb0 (od := od + 8 * j) (by omega) hcp hmap t (by omega)
+    rw [Env.base_eq hb0, addr_add, addr_add] at hs
+    rw [addr_add, addr_add, show os + (8 * j + t) = os + 8 * j + t by omega,
+      show od + (8 * j + t) = od + 8 * j + t by omega]
+    exact hs
+  obtain ⟨w, hw, hwc⟩ := List.any_eq_true.mp hk
   simp only [Bool.and_eq_true, beq_iff_eq] at hwc
   obtain ⟨⟨⟨hr, ho⟩, hn⟩, hwr⟩ := hwc
   have h1 := bytes_at hm hb0 (off := od + 8 * j) (w := 8) (by omega) (wrote_spec hwr) t ht
@@ -59,7 +72,6 @@ theorem knownCp_same (hA : At2 k m0 fsz Out H c P g st) {Sy : SState} {d1 : Mach
     (fun i hi => by
       rw [hr, ho, show os + 8 * j + i = os + (8 * j + i) by omega]
       exact untouched_spec hu (8 * j + i) (by omega)) t (by rw [hn]; exact ht)
-  have h3 := untouched_same hm hb0 hos hu (8 * j + t) hi
   rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h1
   refine Eq.trans ?_ h3
   rw [BitVec.add_assoc, ← BitVec.ofNat_add, BitVec.add_assoc, ← BitVec.ofNat_add,

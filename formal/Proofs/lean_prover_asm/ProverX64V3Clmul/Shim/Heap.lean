@@ -5,6 +5,7 @@ public import Elf.X64.Sym.Cfg.EdgeFast
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 
 /-!
@@ -117,7 +118,7 @@ theorem PF.W_ok {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
 blocks given back, a status. -/
 theorem PF.toL2' (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem} {rb : List HeapBlock}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem} {rb : List HeapBlock}
     {L F : Nat} (hp : PF C c x r dp rb [] L F g s.data) (hb : (r.W C c x).bytes = none)
     {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lEntry L2 true).i)) {σ : List (Nat × Sym)}
@@ -136,7 +137,7 @@ theorem PF.toL2' (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 `length` and `fault_pc` the output's, a status. -/
 theorem PF.toL2 (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem} {rb : List HeapBlock}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem} {rb : List HeapBlock}
     {L F : Nat} (hp : PF C c x r dp rb [] L F g s.data) (hL : L = (r.W C c x).length)
     (hF : F = (r.W C c x).faultPc) (hb : (r.W C c x).bytes = none) {S : SState}
     {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data)
@@ -187,7 +188,7 @@ theorem W_err_zero {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Na
 /-- **Past the unconstrained reads' `free`.** -/
 theorem afterReads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterReads (QAfterReads C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterReads (QAfterReads C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, ⟨cells, hres⟩, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp (by simp [hres]) (by simp [hres])
@@ -199,7 +200,7 @@ theorem afterReads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
 /-- **The unconstrained reads**: their block's `free`, or none. -/
 theorem reads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH reads (QReads C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH reads (QReads C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, ⟨cells, hres⟩, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp (by simp [hres]) (by simp [hres])
@@ -243,7 +244,7 @@ theorem reads_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 /-- **An error of a niche tag**: the unconstrained reads, or a status alone. -/
 theorem errHeap_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH errHeap (QErrHeap C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH errHeap (QErrHeap C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, hnok, hnex, h48, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp hnex hnok

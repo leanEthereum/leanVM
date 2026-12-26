@@ -43,11 +43,11 @@ def Fragment2OrStop [Host] (start ok err : Int64) (P : MachineData → Prop)
 
 /-- **What a fragment that calls the runtime leaves**, from `m` with the runtime at `σ` to `m'` with it at
 `σ'`: RSP as at the start, the runtime's invariant (`RtAt`), every live block still live, the mapped memory
-kept, the runtime owning only what it owned, was unmapped or is in `W`, and memory changed only where the
+kept but for what the runtime owns (it may unmap it), the runtime owning only what it owned, was unmapped or is in `W`, and memory changed only where the
 runtime owns it, on the `S` bytes below RSP, where there was no data memory, and in `W`. -/
 def FragRt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (W : BitVec 64 → Prop)
     (m m' : MachineData) : Prop :=
-  rspOf m' = rspOf m ∧ RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ Kept m.dmem m'.dmem ∧
+  rspOf m' = rspOf m ∧ RtAt rt σ' m'.dmem ∧ KeepsLive σ σ' ∧ KeptOff σ.own m.dmem m'.dmem ∧
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ W p) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ σ.own p ∨ scratch m S p ∨ (m.dmem.get? p).isNone ∨ W p)
 

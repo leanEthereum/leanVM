@@ -52,10 +52,13 @@ def unAl (itO : Nat) : List Reg64 → List (Sym × Nat × Int)
 
 /-- The locks' release's state: the frame, `IN_TASK` (aliased by `unAl`), the `Pool` (`pR`, and
 with `lk` the frame word at `lockO` its dispatch lock; without, the release computes the lock's
-address from `pR`), `GLOBAL_PANIC_COUNT`. -/
-def unS (fsz itO lockO : Nat) (pR : Reg64) (itR : List Reg64 := []) (lk : Bool := true) : SState :=
+address from `pR`; the registers `lkR` its dispatch lock, `DispSite.lockRegs`),
+`GLOBAL_PANIC_COUNT`. -/
+def unS (fsz itO lockO : Nat) (pR : Reg64) (itR : List Reg64 := []) (lk : Bool := true)
+    (lkR : List Reg64 := []) : SState :=
   initRo [3] [fsz, 1, 640, 8] [(.rsp, .ptr 0 16), (pR, .ptr 2 0)] [(globalPanicCountLabel, 3)] []
-    (unAl itO itR ++ if lk then [(.load 0 lockO 8, 2, 536)] else [])
+    (unAl itO itR ++ (if lk then [(.load 0 lockO 8, 2, 536)] else []) ++
+      lkR.map fun y ↦ (.reg y, 2, 536))
 
 /-- The release writes in the `Pool` only the two locks' futex words and the payload's first
 word, `0`. -/
@@ -75,6 +78,20 @@ public section
 variable [Host] {code : List Directive} {K : DispSite} {k : Nat} {c : DispCtx}
   {lines : Nat → BitVec 64 × Nat} {σc : RtState}
   {n : Nat} {sh : MachineState}
+
+/-- **What a dispatch may release is none of the call's stack and none of the dispatch's fixed bytes**: both
+stay data memory across it. -/
+theorem call_mapped (hh : AtHeadK K k c σc lines n sh) {m m' : MachineData}
+    (hkm : Kept sh.data.dmem m.dmem) (hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem m'.dmem)
+    {q : BitVec 64} (hq : K.Stk c q ∨ c.X.Fixed sh.data.dmem q) : (m'.dmem.get? q).isSome := by
+  have hI := hh.inv
+  have hm : (sh.data.dmem.get? q).isSome :=
+    hq.elim (hI.stkMapped q) fun h ↦ hI.mapped q (DispPool.shared_of_fixed h)
+  refine hk2 q (fun h ↦ ?_) (hkm q hm)
+  rcases h with h | h | ⟨i, hi, hin⟩
+  · exact hq.elim (fun hs ↦ hI.stkOwn q hs h) fun hf ↦ (hI.own q (DispPool.shared_of_fixed hf)).1 h
+  · exact not_isNone_of_isSome (hkm q hm) h
+  · exact hq.elim (fun hs ↦ hI.stackX q hs (.inl (.inr (.inr ⟨i, hi, hin⟩)))) (hI.linesApart i hi q hin)
 
 /-- **What `drain` keeps**: a fixed byte of the dispatch but the counter, and a byte of the call's
 stack from region `0`'s `8`. -/
@@ -128,7 +145,7 @@ theorem drain_keeps (hh : AtHeadK K k c σc lines n sh)
       unfold drainFrame at *
       rw [Nat.mod_eq_of_lt (show Sd + 128 < 2 ^ 64 by omega)] at this
       omega
-    · refine hI.stackX q (hst) (.inl (.inl ⟨hT, .inl ?_⟩))
+    · refine hI.stackX q (hst) (.inl (.inl ⟨hT, hT, .inl ?_⟩))
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
       rw [add_add_ofNat]
       exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by unfold poolCounter poolBytes; omega)
@@ -176,8 +193,17 @@ theorem cExitJ_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax
       (BitVec.ofNat 64 63))) = true
   rw [h1, h2, h3]; decide
 
+omit [Host] in
+/-- `exited` is the joined count `0` when RAX and `exited` are `0`, `cR` `CLOSED` (`cExitR`'s form). -/
+theorem cExitR_eval [Kraken.Labels] {env : Env} {cR : Reg64} (h1 : env.regs .rax = BitVec.ofNat 64 0)
+    (h2 : env.regs cR = BitVec.ofNat 64 9223372036854775808)
+    (h3 : env.load 0 384 8 = BitVec.ofNat 64 0) : (cExitR cR).eval env = true := by
+  show CmpOp.apply .eq .W64 (env.load 0 384 8) (BinOp.apply .bzhi .W64 (env.regs .rax)
+    (BinOp.apply .merge .W8 (env.regs cR) (BitVec.ofNat 64 63))) = true
+  rw [h1, h2, h3]; decide
+
 /-- **`entry`'s read and the `CLOSED` loop**: from `drain`'s return with the `Pool` at `p` as `JoinAt`
-gives it (with `cSet`, `CLOSED` in the kept `cR`), to the locks' release (`un`): `entry` written in
+gives it (with `cSet`, `CLOSED` in the kept `cR`), to the locks' release (`un`): `entry` closed, written in
 the `Pool` only, RSP, `pR` and `kr` kept. -/
 theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)} {cuts : List Nat}
     {pR cR : Reg64} {cSet : Bool} {kr : List Reg64} {back cl un : Nat}
@@ -192,8 +218,9 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
       (∀ r ∈ Reg64.rsp :: pR :: kr, reg st'.data r = reg st.data r) ∧
       st'.data.df = st.data.df ∧ Kept st.data.dmem st'.data.dmem ∧
       (∀ q, ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      ∀ i < poolBytes, (i < 256 ∨ 264 ≤ i) →
-        st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) st := by
+      (∀ i < poolBytes, (i < 256 ∨ 264 ≤ i) →
+        st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
+      WordAt st'.data.dmem (p + BitVec.ofNat 64 poolEntry) 8 entryClosed) st := by
   have hwfP : ∀ (d : MachineData), d.dmem = st.data.dmem → (Env.ofMachine d [(p, poolBytes)]).WFRo :=
     fun d hd' ↦ (Env.wf_of (env := Env.ofMachine d [(p, poolBytes)])
       ⟨⟨by show Mapped d.dmem _ _; rw [hd']; exact hJ2.mapped, hJ2.nw⟩, trivial⟩
@@ -242,16 +269,24 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
   have hbadC : ∀ cc ∈ closeBad cR, cc.1.eval env4 = !cc.2 := by
     intro cc hcc
     simp only [closeBad, List.mem_cons, List.not_mem_nil, or_false] at hcc
-    rcases hcc with rfl | rfl
+    rcases hcc with rfl | rfl | rfl
     · exact cCas_eval hrax4 (hL hJ2.entry)
     · exact cExitJ_eval hrax4 hcR4 (hL hJ2.exited)
+    · exact cExitR_eval hrax4 hcR4 (hL hJ2.exited)
   have hwf4 := hwfP st4.data hd4
   refine walk_cases hp hC hwf4 (leavesOk_retOk okC) hpc4 (hmP st4.data hpR4) fun lf hlf st5 h5 ↦ ?_
   obtain ⟨hm5, hcs5, hpc5⟩ := h5
   have hg := leaf_good okC hbadC hlf hcs5
   simp only [closeGood, Bool.and_eq_true, decide_eq_true_eq] at hg
   obtain ⟨⟨⟨⟨hst5, hmem5⟩, hwi5⟩, hp5⟩, hk5⟩ := hg
-  obtain ⟨v5, hmem5⟩ : ∃ v, lf.S.mem = [⟨0, 256, 8, v⟩] := hmem5.elim (⟨_, ·⟩) (⟨_, ·⟩)
+  obtain ⟨v5, hmem5, hv5⟩ : ∃ v, lf.S.mem = [⟨0, 256, 8, v⟩] ∧ v.eval env4 = BitVec.ofNat 64 entryClosed := by
+    rcases hmem5 with h | h
+    · refine ⟨_, h, ?_⟩
+      show BinOp.apply .or .W64 (env4.regs .rax) (env4.regs cR) = _
+      rw [hrax4, hcR4]; decide
+    · refine ⟨_, h, ?_⟩
+      show BinOp.apply .or .W64 (env4.regs .rax) (BitVec.ofNat 64 9223372036854775808) = _
+      rw [hrax4]; decide
   rw [hst5] at hpc5
   have kp5 : ∀ r ∈ Reg64.rsp :: pR :: kr, reg st5.data r = reg st4.data r := fun r hr ↦ by
     rcases List.mem_cons.mp hr with rfl | hr
@@ -262,7 +297,7 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     · exact reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hk5 (List.mem_cons_of_mem _ hr)
   refine .done _ ⟨hpc5, fun r hr ↦ (kp5 r hr).trans (kp4 r hr),
     (hm5.df.trans hm4.df), fun q hq ↦ hm5.kept_ro hwf4 q (by
-      show (st4.data.dmem.get? q).isSome; rw [hd4]; exact hq), fun q hq ↦ ?_, fun i hi hi' ↦ ?_⟩
+      show (st4.data.dmem.get? q).isSome; rw [hd4]; exact hq), fun q hq ↦ ?_, fun i hi hi' ↦ ?_, ?_⟩
   · rw [get?_of_unwritten hm5 hwf4 hwi5 fun r hr b sz hb hin ↦ by
       rw [List.mem_singleton] at hr; subst hr; cases hb; exact hq hin]
     show st4.data.dmem.get? q = _
@@ -274,6 +309,11 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     rw [this]
     show st4.data.dmem.get? _ = _
     rw [hd4]
+  · have hb := hm5.bytesAt_write (r := 0) (b := p) (sz := poolBytes) rfl (o := 256) (n := 8) (v := v5) (by decide)
+      (fun i hi ↦ by rw [hmem5]; simp [findWrite]; omega)
+    rw [hv5] at hb
+    have h := wordAt_of_bytesAt' hb (by decide)
+    rwa [show (BitVec.ofNat 64 entryClosed).toNat = entryClosed by decide] at h
 
 /-- The locks' release's environment: the frame, `IN_TASK`, the `Pool`, `GLOBAL_PANIC_COUNT`. -/
 def unEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : MachineData) : Env :=
@@ -283,11 +323,11 @@ def unEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (p : BitVec 64) (d : Mach
 /-- **The locks' release**: from the release's head (`un`) with the `Pool` at `p` (the dispatch
 lock taken, the panic lock free and not poisoned, no payload, no panic), `IN_TASK`'s address in
 the frame word `itO` (no `itRegs`) or in the registers `itRegs`, with `lk` the lock's in the frame
-word `lockO`, to the dispatch's end: `IN_TASK` cleared, the locks released, the payload's word `0`,
-`outRegs` the named values. -/
+word `lockO`, and in the registers `lockRegs`, to the dispatch's end: `IN_TASK` cleared, the locks
+released, the payload's word `0`, `outRegs` the named values. -/
 theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     {cuts : List Nat} {pR : Reg64} {kr : List Reg64} {un lockO : Nat} {lk : Bool} {lvU : List Leaf}
-    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU)
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {d0 : MachineData} {st : MachineState}
     (hwf : (unEnv K c p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + un))
     (hrsp : reg st.data .rsp = c.base + 16#64) (hpR : reg st.data pR = p)
@@ -295,6 +335,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     (hitR : ∀ r ∈ K.itRegs, reg st.data r = c.X.it)
     (hlockW : lk = true → WordAt st.data.dmem (c.base + BitVec.ofNat 64 lockO) 8
       (p + BitVec.ofNat 64 poolDispatchLock).toNat)
+    (hlockR : ∀ r ∈ K.lockRegs, reg st.data r = p + BitVec.ofNat 64 poolDispatchLock)
     (hl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1)
     (hpl : WordAt st.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 4 0)
     (hpp : WordAt st.data.dmem (p + BitVec.ofNat 64 (poolPanicLock + 4)) 1 0)
@@ -311,7 +352,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c d0) ∧
       Kept st.data.dmem st'.data.dmem ∧ st'.data.dmem.get? c.X.it = some 0 ∧
       (∀ q, q ≠ c.X.it → ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
-      (∀ i < poolBytes, ¬ JoinOff i →
+      (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
         st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
       WordAt st'.data.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 0 ∧
       WordAt st'.data.dmem (p + BitVec.ofNat 64 poolPanicLock) 4 0 ∧
@@ -323,7 +364,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
   have hLlk (h : lk = true) : env.load 0 lockO 8 = p + BitVec.ofNat 64 poolDispatchLock := by
     rw [eval_load (v := (p + BitVec.ofNat 64 poolDispatchLock).toNat) (hlockW h),
       ProverX64V3Clmul.Trace.ofNat_toNat']
-  have hm0 : Match env (unS K.fsz K.itO lockO pR K.itRegs lk) st.data := by
+  have hm0 : Match env (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) st.data := by
     refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ ⟨rfl, trivial⟩ trivial
       (allOf_of_forall fun x hx ↦ ?_)
     · show reg st.data .rsp = c.base + BitVec.ofInt 64 16
@@ -331,6 +372,11 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     · show reg st.data pR = p + BitVec.ofInt 64 0
       rw [hpR, ProverX64V3Clmul.Trace.add_ofInt_zero]
     · rcases List.mem_append.mp hx with hx | hx
+      swap
+      · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hx
+        show reg st.data r = p + BitVec.ofInt 64 536
+        rw [hlockR r hr]; rfl
+      rcases List.mem_append.mp hx with hx | hx
       · revert hx hitW hitR
         cases K.itRegs with
         | nil =>
@@ -403,23 +449,23 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
   unfold memByte at this
   rw [keepsOff_none hko hi (by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
-    unfold JoinOff at hj
     rintro ab (rfl | rfl | rfl) <;> simp only <;> omega)] at this
   exact this
 
 /-- **The join**: from `drain`'s return (`st`, after `AtDrain`'s `md` under `drain`'s frame), through
 `entry`'s read, the `CLOSED` loop and the locks' release, to the dispatch's end: `IN_TASK` cleared,
-the pool between two dispatches, `outRegs` the named values. -/
+the pool between two dispatches, `entry` closed, `outRegs` the named values. -/
 theorem join_step (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh) (hT : 2 ≤ c.X.T) (hsl : slotsOk K = true)
     {kr : List Reg64} (hit : itOk K kr = true) {jt : List (Nat × Nat)} {cuts : List Nat} {pR : Reg64}
     {cl un lockO : Nat} {lk : Bool} (hlo : lk = true → (lockO, 8, DVal.lock) ∈ K.slots)
+    (hlr : ∀ r ∈ K.lockRegs, knDrain K kr r .lock = true)
     (hcs : (pR :: kr).all (fun r ↦ calleeSaved r) = true) {cR : Reg64} {cSet : Bool}
     {lvJ : List Leaf} (hJ : run code jt cuts K.back (joinS pR) = some lvJ)
     (okJ : j0Ok pR kr cl cR cSet lvJ = true) {lvC : List Leaf}
     (hC : run code jt cuts cl (joinS pR) = some lvC)
     (okC : leavesOk (closeGood pR kr un cR) (closeBad cR) lvC = true) {lvU : List Leaf}
-    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk) = some lvU)
+    (hU : run code jt cuts un (unS K.fsz K.itO lockO pR K.itRegs lk K.lockRegs) = some lvU)
     (okU : leavesOk (unlockGood K kr) unlockBad lvU = true) {Sd : Nat}
     (hSd : Sd + drainFrame + 8 ≤ c.S) {md : MachineState} (hd : AtDrain K k c n Sd sh.data md)
     (hpR : reg md.data pR = c.X.p)
@@ -427,7 +473,7 @@ theorem join_step (hp : Placed code k)
     (hcRs : cSet = true → calleeSaved cR = true) {Bf : BitVec 64 → Prop}
     (hBf : ∀ q, Bf q → ¬ K.Stk c q ∧ ¬ c.X.Shared lines sh.data.dmem q) {st : MachineState}
     (hpc : st.pc = retOf md.data) (hrsp : rspOf st.data = rspOf md.data + 8#64)
-    (hsv : Saved md.data st.data) (hdf : st.data.df = false)
+    (hsv : SavedOff (RtMem σc c.X.T lines md.data.dmem) md.data st.data) (hdf : st.data.df = false)
     (hso : SameOutside md.data.dmem st.data.dmem (fun q ↦ scratch md.data (Sd + drainFrame) q ∨
       InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Bf q ∨
         RtMem σc c.X.T lines md.data.dmem q)) :
@@ -436,7 +482,9 @@ theorem join_step (hp : Placed code k)
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c sh.data) ∧
       Kept st.data.dmem st'.data.dmem ∧
       SameOutside st.data.dmem st'.data.dmem (fun q ↦ q = c.X.it ∨ InRange c.X.p poolBytes q) ∧
-      st'.data.dmem.get? c.X.it = some 0 ∧ PoolAt c.X.p c.X.wp c.X.T st'.data.dmem) st := by
+      st'.data.dmem.get? c.X.it = some 0 ∧
+      PoolAt c.X.p c.X.wp c.X.T st'.data.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt st'.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v) st := by
   have hI := hh.inv
   have PP := hI.pool hT
   have hpa := PP.pool
@@ -458,24 +506,25 @@ theorem join_step (hp : Placed code k)
     fun i hi ↦ .inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
   have hncS : ∀ {q : BitVec 64}, ProverX64V3Clmul.Runtime.Statics q →
       ¬ InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q := fun hq hc ↦
-    PP.not_statics (.inl (counter_pool hc)) hq
+    PP.not_statics ⟨hT, .inl (counter_pool hc)⟩ hq
   have hstat2 : ∀ {q : BitVec 64}, ProverX64V3Clmul.Runtime.Statics q →
       st.data.dmem.get? q = md.data.dmem.get? q := fun hq ↦
     keep2 (.inl ⟨.inr (.inr (.inl hq)), hncS hq⟩)
-  have hJ2 : JoinAt c.X.p st.data.dmem := hd.join.of_agree hsv.2
-    (fun i hi1 hi2 ↦ keep2 (.inl ⟨.inl ⟨hT, .inl (hPm i hi2)⟩, not_counter hpnw hi2 (.inr (by
-      unfold ProverX64V3Clmul.Runtime.poolEntry at hi1; omega))⟩))
+  have hJ2 : JoinAt c.X.p st.data.dmem := hd.join.of_agree
+    (fun i hi ↦ call_mapped hh hkm hsv.2 (.inr (.inl ⟨hT, hT, .inl (hPm i hi)⟩)))
+    (fun i hi1 hi2 ↦ keep2 (.inl ⟨.inl ⟨hT, hT, .inl (hPm i hi2)⟩, not_counter hpnw hi2 (.inr (by
+      unfold ProverAsm.Runtime.poolEntry at hi1; omega))⟩))
     fun i hi ↦ hstat2 (hGS i hi)
   have hpRst : reg st.data pR = c.X.p := (hsv.1 pR (hcs' pR (by simp))).trans hpR
   have hback : st.pc = Host.addrOf (k + K.back) := hpc.trans hd.retA
   have hcRst : cSet = true → reg st.data cR = BitVec.ofNat 64 9223372036854775808 :=
     fun h ↦ (hsv.1 cR (hcRs h)).trans (hcR h)
   refine Eventually.bind (close_step hp hJ okJ hC okC hback hpRst hcRst hJ2) fun st5 h5 ↦ ?_
-  obtain ⟨hpc5, kp5, hdf5, hk25, hoff5, hpool5⟩ := h5
+  obtain ⟨hpc5, kp5, hdf5, hk25, hoff5, hpool5, hen5⟩ := h5
   -- Frame bytes from region `0`'s `16`: as at `md`.
   have hfr5 : ∀ {o : Nat}, 16 ≤ o → o < K.fsz →
       st5.data.dmem.get? (c.base + BitVec.ofNat 64 o) = md.data.dmem.get? (c.base + BitVec.ofNat 64 o) :=
-    fun h16 ho ↦ (hoff5 _ fun hin ↦ hS0 _ (inRange_of_lt _ ho) (.inl (.inl ⟨hT, .inl hin⟩))).trans
+    fun h16 ho ↦ (hoff5 _ fun hin ↦ hS0 _ (inRange_of_lt _ ho) (.inl (.inl ⟨hT, hT, .inl hin⟩))).trans
       (keep2 (.inr ⟨hI.fr.frame_stack ho, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩))
   have hsl8 : ∀ s ∈ K.slots, 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ (K.fsz - 8) := fun s hs ↦ by
     have := List.all_eq_true.mp hsl s hs
@@ -513,30 +562,30 @@ theorem join_step (hp : Placed code k)
     rw [add_add_ofNat]
     exact hpool5 _ (by omega) (.inr (by omega))
   have hnp5 : NoPanic st5.data.dmem := hJ2.noPanic.of_agree fun i hi ↦
-    hoff5 _ fun hp' ↦ PP.not_statics (.inl hp') (hGS i hi)
-  have hkd5 : ∀ q, (sh.data.dmem.get? q).isSome → (st5.data.dmem.get? q).isSome := fun q hq ↦
-    hk25 q (hsv.2 q (hkm q hq))
+    hoff5 _ fun hp' ↦ PP.not_statics ⟨hT, .inl hp'⟩ (hGS i hi)
+  have hkd5 : ∀ {q}, K.Stk c q ∨ c.X.Fixed sh.data.dmem q → (st5.data.dmem.get? q).isSome := fun hq ↦
+    hk25 _ (call_mapped hh hkm hsv.2 hq)
   have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by omega) (by decide)
     fun i hi hin ↦ by
       obtain rfl : i = 0 := by omega
       rw [ProverX64V3Clmul.Trace.add_ofNat_zero] at hin
       exact hS0 _ hin (shared_it rfl)
   have h02 : Apart c.base K.fsz c.X.p poolBytes := apart_of_not_inRange (by omega) (by decide)
-    fun i hi hin ↦ hS0 _ hin (.inl (.inl ⟨hT, .inl (hPm i hi)⟩))
+    fun i hi hin ↦ hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
   have h03 : Apart c.base K.fsz (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange (by omega)
     (by decide) fun i hi hin ↦ hS0 _ hin (.inr (.inl (hGS i hi)))
   have h12 : Apart c.X.it 1 c.X.p poolBytes := apart_of_not_inRange (by decide) (by decide)
     fun i hi hin ↦ PP.itApart (by
-      rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact .inl (hPm i hi))
+      rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact ⟨hT, .inl (hPm i hi)⟩)
   have h13 : Apart c.X.it 1 (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange (by decide)
     (by decide) fun i hi hin ↦ hI.pub.itStatics (by
       rw [← ProverX64V3Clmul.Runtime.eq_of_inRange_one hin]; exact hGS i hi)
   have h23 : Apart c.X.p poolBytes (addrOf globalPanicCountLabel) 8 := apart_of_not_inRange
-    (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+    (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
   have hwf5 : (unEnv K c c.X.p st5.data).WFRo :=
     (Env.wf_of (env := unEnv K c c.X.p st5.data)
-      ⟨⟨fun i hi ↦ hkd5 _ (hI.stkMapped _ (hf.frame_stack hi)), hf.frame_nw⟩,
-        ⟨fun i hi ↦ hkd5 _ (hI.pub.inTask.1 i hi), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
+      ⟨⟨fun i hi ↦ hkd5 (.inl (hf.frame_stack hi)), hf.frame_nw⟩,
+        ⟨fun i hi ↦ hkd5 (.inr (.inr (.inl (inRange_lt hi)))), by unfold NoWrap; have := c.X.it.isLt; omega⟩,
         ⟨fun i hi ↦ hk25 _ (hJ2.mapped i hi), hJ2.nw⟩, ⟨hnp5.1, hJ2.panicNw⟩, trivial⟩
       (by
         refine List.pairwise_cons.mpr ⟨?_, List.pairwise_cons.mpr ⟨?_,
@@ -580,33 +629,36 @@ theorem join_step (hp : Placed code k)
       | cons y l => intro hit _; exact hit
     exact hkn r .it (List.all_eq_true.mp hall r hr)
   refine Eventually.bind (unlock_step (K := K) (d0 := sh.data) hp hU okU hwf5 hpc5 hrsp5
-    ((kp5 pR (by simp)).trans hpRst) hit5 hitR5 hlk5 (hPW (by decide) (by decide) hJ2.lock)
+    ((kp5 pR (by simp)).trans hpRst) hit5 hitR5 hlk5 (fun r hr ↦ hkn r .lock (hlr r hr))
+    (hPW (by decide) (by decide) hJ2.lock)
     (hPW (by decide) (by decide) hJ2.panicFutex) (hPW (by decide) (by decide) hJ2.panicPoison)
     (hPW (by decide) (by decide) hJ2.payload) hnp5 hkn hslot5 hfrF) fun st6 h6 ↦ .done _ ?_
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := h6
-  have hk6 : Kept sh.data.dmem st6.data.dmem := fun q hq ↦ e5 q (hkd5 q hq)
   refine ⟨e1, e2, e3.trans (hdf5.trans hdf), e4, fun q hq ↦ e5 q (hk25 q hq), fun q hq ↦ ?_, e6,
-    ProverX64V3Clmul.Runtime.PoolAt.of_join hpa hk6 (fun i hi hpo hjo ↦ ?_) (fun q hq ↦ ?_)
-      (fun q hq ↦ ?_) e9 e10 e11⟩
+    ProverX64V3Clmul.Runtime.PoolAt.of_join hpa (fun q hq _ ↦ e5 q (hkd5 (.inr (.inl ⟨hT, hq.elim (fun h ↦ ⟨hT, .inl h⟩)
+      fun h ↦ h.elim (fun h ↦ ⟨hT, .inr (.inl h)⟩) id⟩)))) (fun i hi hpo hjo ↦ ?_) (fun q hq ↦ ?_)
+      (fun q hq ↦ ?_) e9 e10 e11, entryClosed, Nat.le_refl _, hen5.of_agree fun j hj ↦ ?_⟩
   · have hn1 : q ≠ c.X.it := fun h' ↦ hq (.inl h')
     have hn2 : ¬ InRange c.X.p poolBytes q := fun h' ↦ hq (.inr h')
     exact (e7 q hn1 hn2).trans (hoff5 q hn2)
   · unfold PubOff at hpo
     unfold JoinOff at hjo
-    rw [e8 i hi (by unfold JoinOff; omega), hpool5 i hi (by omega),
-      keep2 (.inl ⟨.inl ⟨hT, .inl (hPm i hi)⟩, not_counter hpnw hi (by omega)⟩)]
+    rw [e8 i hi (by omega), hpool5 i hi (by omega),
+      keep2 (.inl ⟨.inl ⟨hT, hT, .inl (hPm i hi)⟩, not_counter hpnw hi (by omega)⟩)]
     exact hd.pool i hi (by unfold PubOff; omega)
   · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦
       ProverX64V3Clmul.Runtime.not_inRange_of_apart PP.workers hpnw
         (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2 hq hin
-    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart (.inr (.inl (he' ▸ hq)))
-    rw [e7 q hni hnp, hoff5 q hnp, keep2 (.inl ⟨.inl ⟨hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
+    have hni : q ≠ c.X.it := fun he' ↦ PP.itApart ⟨hT, .inr (.inl (he' ▸ hq))⟩
+    rw [e7 q hni hnp, hoff5 q hnp, keep2 (.inl ⟨.inl ⟨hT, hT, .inr (.inl hq)⟩, fun hc ↦ hnp (counter_pool hc)⟩)]
     exact hd.arr q hq
-  · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦ PP.not_statics (.inl hin) hq
+  · have hnp : ¬ InRange c.X.p poolBytes q := fun hin ↦ PP.not_statics ⟨hT, .inl hin⟩ hq
     have hni : q ≠ c.X.it := fun he' ↦ hI.pub.itStatics (he' ▸ hq)
     rw [e7 q hni hnp, hoff5 q hnp, hstat2 hq]
     obtain ⟨a, b, e⟩ := statics_shared hI hT hq
     exact hd.keep.shared hI a b e
+  · rw [add_add_ofNat]
+    exact e8 _ (by unfold poolEntry poolBytes; omega) (by unfold poolEntry; omega)
 
 end
 

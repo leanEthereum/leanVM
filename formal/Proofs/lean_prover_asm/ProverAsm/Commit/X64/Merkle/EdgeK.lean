@@ -52,7 +52,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0
 /-- **From `cK`**: a stop entry, `cK` or `cM`. -/
 theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact rt σ0 m0 nl rw dw lw 2) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact rt σ0 m0 nl rw dw lw 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
   obtain ⟨σr, hcm, hn, hkf2⟩ := hA.p
   have h0 : (cK.envAt k g st.data).regions[0]? = some (g 17, 616) := by
@@ -81,7 +81,7 @@ theorem stepK (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
   have hival : (hasher rw dw lw).image = 8 * lw - 136 * zbOf dw lw := by
     simp [hasher, LeafHasher.new, zbOf, LeanVM.Protocol.KeccakHash.rate, Nat.mul_comm]
   have hmu : ∀ j' g' st', μ j' g' st'.data < μ 2 g st.data →
-      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact rt σ0 m0 nl rw dw lw j') g' st' →
+      At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) (node j') (fact rt σ0 m0 nl rw dw lw j') g' st' (rtRel σ0.own) →
       Next k rt S Srt lanes σ0 m0 nl rw dw lw 2 g st.data st' :=
     fun j' g' st' hlt h => .inr ⟨j', g', h, hlt⟩
   have hμM : ∀ g' d', μ 3 g' d' < μ 2 g st.data := fun g' d' => by

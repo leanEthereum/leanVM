@@ -16,7 +16,8 @@ public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Eq
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -120,10 +121,10 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 /-- **The division**: from `d0C`, `divb %r15b` as one step, to `d1C` with AL `24 / depth`. -/
 theorem edgeD (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe)
       (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d1C
-        (PD1 rt S σ X lines D m0 sh c) g' st')
+        (PD1 rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)))
       st := by
   obtain ⟨hE, hd24, h55⟩ := hA.p
   have hk : [divbDir .r15].IsInfixAt Host.prog (k + 30) :=

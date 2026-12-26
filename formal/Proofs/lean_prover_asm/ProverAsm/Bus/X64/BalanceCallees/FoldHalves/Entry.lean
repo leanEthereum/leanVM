@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.BalanceCallees.FoldHalves.Blk
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `from_iter<F192>`: the entry
@@ -144,16 +145,16 @@ theorem entry_at (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) :
 /-- The runtime at the entry. -/
 theorem rt_entry (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) : RtAt rt σ0 m0 σ0 m0 := by
   obtain ⟨hrt, -⟩ := pre_parts hpre
-  exact ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1⟩, fun _ h => .inl h⟩
+  exact ⟨hrt.2.1, ⟨hrt.2.2.1, hrt.2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩
 
 /-- **From the entry**: no pairs, the empty `Vec` returned; else after `malloc(24 n)`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S)
     (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) :
     Eventually (step1 Host.exe) (fun st => Done rt S σ0 v r m0 st ∨
-      ∃ g, At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 v ptr) g st) ⟨m0, Host.addrOf k⟩ := by
+      ∃ g, At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 v ptr) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hrt0, hdf, -, -, h0, h8, -, hev, hlt, -⟩ := pre_parts hpre
   have hstd : Std0 entry = true := by decide +kernel
   have hdo : DirtyOk entry = true := by decide +kernel
@@ -200,14 +201,14 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
         Nat.mod_eq_of_lt (by omega)]
     have hrt1 : RtAt rt σ0 m0 σ0 st1.data :=
       rtAt_frame hpre hS hA hstd hm wwCall (by decide) hrt
-    have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.2.1.2
+    have hPc := rtpre_callee (fpre hpre) hSr (by decide) hrsp hk1 hrt1.1 hrt1.got
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, hm.df.trans hdf⟩ rfl
       (σ := σCall) (res := [(.rax, 25)]) (resM := []) (p := 5) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)
       okCall ?_) fun st2 h => .inr ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
+    refine ⟨CallEff.of_rt hpost hk1.toRel (fun a h => .inl h) (fun a h => .inl (.inl h))
         (fun a h => .inl (scratch_out (fpre hpre) hSr hrsp h)) (fun a h => h.elim)
         (fun j b n hr i hi => hk1 _ (hA.wf.mapped j b n hr i hi)) (fun j b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -243,8 +244,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48
         hnS
       have e25 : gC σCall [(.rax, 25)] [] (entry.envAt k (g0 m0) m0) st2.data 25 = reg st2.data .rax := rfl
       refine ⟨hdf2, e20, by rw [e22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)], hn, σ1,
-        ⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_⟩
-      · rcases hpost.2.2.2.2.1 a h with h | h | h
+        ⟨hpost.inv, ⟨hpost.apart, hpost.got, hpost.threads⟩, fun a h => ?_⟩, ?_⟩
+      · rcases hpost.owns a h with h | h | h
         · exact .inl h
         · exact .inr (unm_of_kept hk1 h)
         · exact h.elim

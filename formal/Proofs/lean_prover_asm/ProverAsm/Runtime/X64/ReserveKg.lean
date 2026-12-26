@@ -6,6 +6,8 @@ public meta import ProverAsm.Runtime.X64.Reserve
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal4
 import ProverAsm.Heavy
+public import Elf.X64.Sym.Cfg.RtKeep
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `do_reserve_and_handle` of `keccak_gkr`, by its cuts
@@ -115,11 +117,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHd
   {m0 : MachineData}
 
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
-theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
+theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     (hS : Sf + 48 ≤ S) (hpre : ReservePreFor 24 8 false rt S σ0 h m0) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g' st') ∨
-      (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g' st'))
+      (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h))))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
   have hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH entry (fun _ d => d.df = false) (g0R m0)
@@ -236,7 +238,7 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [hlo]; omega), hlo]
     omega
-  refine Eventually.mono (At2.call hA hm hpc (hfg σ0) hFg rfl (σ := [(20, ncapKgS)]) (res := [])
+  refine Eventually.mono (At2.call hA.toRel hm hpc (hfg σ0) hFg rfl (σ := [(20, ncapKgS)]) (res := [])
     (resM := [(0, 8, 21), (0, 16, 22)]) (p := 2) (lim := [(0, 0, 48)]) (clim := [(0, 8, 32)])
     (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block 24) a ∨
@@ -257,7 +259,9 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
       ∀ i < n, EntR σ0 S 24 h m0 (b + BitVec.ofNat 64 i) :=
     fun r b n hr i hi => (regions_entR hpre hS48 hreg hr).2 i hi
   refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b n hr i hi ha => ?_,
-      hpost.1.2, hpost.1.1⟩,
+      hpost.keepGive.map_rt (f := fun R a => (σ0.own a ∨ scratch st1.data Sf a ∨ InRegions (h.block 24) a ∨
+        (st1.data.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a)) fun a ha => ha.elim (fun ho => ⟨.inl ho, .inl (.inl ho)⟩)
+        fun ho => ⟨.inr (.inr (.inl (hold1 ▸ ho))), .inl (.inr (hold1 ▸ ho))⟩, hpost.regs⟩,
     (fun c hc => by cases hc), fresh2_none (by decide : post.rs.length ≤ 2),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a hh => .inl (covered_all (ex := exOf [] [(0, 8, 21), (0, 16, 22)]) (gC_gok _ _ _ _ _)
@@ -293,15 +297,18 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     rw [hg4, hg3] at hn1'
     refine ⟨hdf2, by rw [hg20]; omega, by rw [hg20]; exact hn4, ?_⟩
     rw [hg21, hg22, hg20]
-    rcases hres with hw | ⟨hw0, hb, hq, hal, hH, hby, hlv⟩
+    rcases hres with ⟨hw, -⟩ | ⟨hw0, hb, hq, hal, hH, hby, hlv, hhk⟩
     · exact .inl hw
+    have hhk2 : HoleKept m0 st2.data :=
+      (HoleKept.of_sameOutside hso1 fun a hin => (stack_okR hpre (by have := (hfr a hin).1; omega)
+        (by have := (hfr a hin).2; omega)).1).trans hhk
     have hnb' : FinishGrow.nbOf 24 st1.data = 24 * (ncapKgS.eval (entry.envAt k (g0R m0) m0)).toNat := by
       unfold FinishGrow.nbOf; rw [hrcx1]
     rw [hnb'] at hb hH hby hlv
     rw [hold1] at hH hlv
     rw [hhdr] at hby
-    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2, fun a ha => ?_⟩, hb, hq, hal,
-      ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
+    refine .inr ⟨hw0, σ1, ⟨hpost.2.1, hpost.2.2.1, hpost.tail, fun a ha => ?_⟩, hhk2,
+      by omega, hq, hal 3 (by decide) hFg.2.2.1, ⟨hH.1, hH.2.1, fun i hi => ?_⟩, ?_, hlv⟩
     · rcases hown1 a ha with h1 | h1 | h1
       · exact .inl h1
       · exact .inr (.inl (unm_of_kept hk1 h1))
@@ -342,9 +349,9 @@ theorem entry_step (hp : Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
 
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
 new capacity and block, and the function returns. -/
-theorem post_step (hp : Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0 h m0)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g st) :
+    (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor 24 8 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
@@ -365,7 +372,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0
     simp only [SBool.eval, Sym.eval, hv] at hc1
     revert hc1
     decide
-  obtain ⟨-, σ1, hrt, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
+  obtain ⟨-, σ1, hrt, hhk, hb, hq, hal, hH, hby, hlv⟩ := htag.resolve_left h21
   obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc (lim := [(1, 0, 16)]) (by decide +kernel)
   have hso := hm.sameOutside_within hA.wf (lim := [(1, 0, 16)]) (by decide +kernel)
   have hW : ∀ a, InLim (post.envAt k g st.data) [(1, 0, 16)] a → EntR σ0 S 24 h m0 a :=
@@ -374,7 +381,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0
   have hrt' : RtAtR rt σ0 24 h m0 σ1 st'.data :=
     ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hin => not_entR (hrt.2.2.2 a ha) (hW a hin),
       ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-      ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso (raw_not_got hpre hb1),
+      RtTail.frame hrt.2.2.1 hso (raw_not_got hpre hb1),
       hrt.2.2.2⟩
   have hw0 := wordAt_at hm hb1 (off := 0) (v := .var 20) (by decide) (by decide +kernel)
   have hw8 := wordAt_at hm hb1 (off := 8) (v := .var 22) (by decide) (by decide +kernel)
@@ -393,9 +400,11 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0
     fun j hj => (hH.2.2 j hj).1
   have hraw : ∀ i < 16, EntR σ0 S 24 h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
-  refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
+  refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨saved_rt _ h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
     fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
-    by show 24 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_, hm.df.trans hdf⟩)
+    by show 24 * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_,
+    hhk.trans (HoleKept.of_sameOutside hso fun a hin =>
+      hA.kept.getRt (fun hr => (hW a hin).2 (Or.elim hr .inl fun h => .inr (.inr h))) (hW a hin).1), hm.df.trans hdf⟩)
   · rcases ha with ha | ha | ha | ha
     · rcases inLim_outR hS0 hS48 hnwa hreg (by decide) ha with ha | ha
       · exact .inr (.inl ha)
@@ -456,7 +465,7 @@ theorem post_step (hp : Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0
         · exact hx.2.2 hb'
 
 /-- `len + additional` overflowed: `handle_error`. -/
-theorem ovf_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
+theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => Q st' ∨ AtStop st') st := by
@@ -470,7 +479,7 @@ end
 
 /-- **`do_reserve_and_handle` of `keccak_gkr` meets `ReserveSpecFor reserveSym 24 8 false`**, given
 `finish_grow`'s contract with 48 bytes less of stack. -/
-theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf : Nat}
+theorem reserve_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf : Nat}
     (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S) :
     ReserveSpecFor reserveSym 24 8 false rt S := by
   intro σ0 h m0 hpre
@@ -482,8 +491,8 @@ theorem reserve_spec [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sf 
 
 /-- **`do_reserve_and_handle` of `keccak_gkr`**, from the allocator's contracts: `finish_grow`
 takes 48 bytes of stack and the allocator `Sr`, `do_reserve_and_handle` 48 more. -/
-theorem reserve_kg_spec [Host] {k kf : Nat} (hp : Placed code k)
-    (hpf : Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat}
+theorem reserve_kg_spec [Host] {k kf : Nat} (hp : NativeRustcX64.Placed code k)
+    (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow4.code kf) {rt : Runtime} {S Sr : Nat}
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 96 ≤ S) :
     ReserveSpecFor reserveSym 24 8 false rt S :=
   reserve_spec hp (FinishGrowKg.fg_spec hpf hmal hre (S := Sr + 48) (Nat.le_refl _)) (by omega)

@@ -15,14 +15,16 @@ tables of `s`: `powers(s, 8 n_bytes)` in chunks of eight, each chunk's `byte_sum
 (none for `n_bytes = 0`: the dangling pointer `8`), fills each table in a frame buffer (`memset`,
 then `byte_sums` inlined), copies it out by `memmove`, writes `(capacity, pointer, length) =
 (n_bytes, buf, n_bytes)` at `out`, and frees the powers' buffer by a tail call of `free`. Its
-panics (`handle_error` for a size past `isize::MAX` or a failed `malloc`, and `powers`' own) are
-stop entries, so the contract is a `SpecOrStop`.
+internal panic, `handle_error` for a size past `isize::MAX` (`n_bytes ≥ 1501199875790166`), is dead
+below `PolyEvalPre`'s `n_bytes < 2^50`. Its other stops, `handle_error` when its `malloc` or
+`powers`' fails, are allocation failures, so the contract is a `Shim.SpecOrAlloc`
+(`polyEval_spec_placed`).
 
 `PolyEvalPre rt S σ s`: the runtime's precondition with `S` bytes of stack for the runtime's
 functions below the function's own `6592` and `powers`' `160` (`RtPre rt (S + 6752) σ`), the
-direction flag clear, RSP `8` modulo `16`, `n_bytes < 2^61`, the GOT slots of `malloc`, `memset`,
-`memmove` and `free`, and `powers`' inputs: `out`, `s` and its constants as `Powers.Area`s (with
-`S + 6592` for `powers`' `S`), `out` apart from the GOT, `s`' limbs at RSI.
+direction flag clear, RSP `8` modulo `16`, `n_bytes < 2^50`, the GOT slots of `malloc`,
+`memset`, `memmove` and `free`, and `powers`' inputs: `out`, `s` and its constants as
+`Powers.Area`s (with `S + 6592` for `powers`' `S`), `out` apart from the GOT, `s`' limbs at RSI.
 
 `PolyEvalPost rt S σ s`: the callee-saved registers and data memory kept, the direction flag
 clear; `out` holds `(cap, buf, n_bytes)`, table `k`'s entry `b` at `buf + 6144 k + 24 b`, an
@@ -53,7 +55,8 @@ structure PolyEvalPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s
   rt : RtPre rt (S + frameBytes + powersFrame) σ m
   df : m.df = false
   rsp16 : (rspOf m).toNat % 16 = 8
-  n : (reg m .rdx).toNat < 2 ^ 61
+  /-- `6144 n_bytes` fits `isize`, so the size check passes, and `8 n_bytes < 2^58` (`powers`). -/
+  n : (reg m .rdx).toNat < 2 ^ 50
   got : GotAt m (S + frameBytes + powersFrame) [] gotSyms
   out : Area (S + frameBytes) σ m (reg m .rdi) 24
   outGot : GotApart (reg m .rdi) 24
@@ -72,7 +75,7 @@ structure PolyEvalPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s
 def PolyEvalPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (s : F192)
     (m m' : MachineData) : Prop :=
   let n := (reg m .rdx).toNat; let out := reg m .rdi
-  Saved m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),
+  SavedOff σ.own m m' ∧ m'.df = false ∧ ∃ (σ' : RtState) (cap buf : BitVec 64),
     KeccakF.WordAt m'.dmem out cap ∧ KeccakF.WordAt m'.dmem (out + 8#64) buf ∧
     KeccakF.WordAt m'.dmem (out + 16#64) (reg m .rdx) ∧
     (∀ k < n, ∀ b < 256, ∃ e : F192,

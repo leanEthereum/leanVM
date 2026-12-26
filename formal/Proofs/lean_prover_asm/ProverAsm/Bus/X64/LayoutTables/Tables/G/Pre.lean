@@ -93,7 +93,7 @@ theorem ret_callee (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hrt : RtOk 
 
 /-- **`prod`'s precondition** at a callee entered at the frame's base, its result the frame's 24 bytes at `o`. -/
 theorem prodPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) : ProdPre rt Sr σ d1 := by
   have hS : 2064 ≤ S := by omega
@@ -103,14 +103,14 @@ theorem prodPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt :
   have hc : ConstsAt σ Sr [(fr0 m0 + BitVec.ofNat 64 o, 24)] _ d1 :=
     consts_callee hpre hSr hrt hrsp hrod (ws := [(o, 24)]) (by simp; omega)
   rw [← hrdi] at hreg hc
-  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret, fun i hi => ?_, hreg, hc, hT, hTo⟩
+  refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret, fun i hi => ?_, hreg, hc, hT, hTo⟩
   rw [hrdi, addr_add]
-  exact hk0 _ (frame_mine hpre hS (by omega)).1
+  exact (frame_mine hpre hS (by omega)).getRt hk0
 
 /-- **`col`'s precondition** at a callee entered at the frame's base, its result the frame's 24 bytes at `o`, the
 exponent at most `1`. -/
 theorem colPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) (hrdx : (reg d1 .rdx).toNat ≤ 1) : ColPre rt Sr σ d1 := by
   obtain ⟨hR, hdf', h16, hret, hmap, hreg, hc, hT, hTo⟩ :=
@@ -186,7 +186,7 @@ theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (
 the frame's 24 bytes at `od`, `os` and `ox`, the first form sorted, the forms' trees' blocks new, live and pairwise
 apart (and so apart from the entry's constants). -/
 theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {od os ox : Nat}
     (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (os, 24), (ox, 24)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -217,13 +217,13 @@ theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
     exact ⟨w.1, h1, by omega, by rw [h24]⟩
   unfold FormAddPre
   rw [hrdi, hrsi, hrdx]
-  refine ⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, (ret_callee hpre hS hrt hrsp).1, hf, hfs, hg,
+  refine ⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, (ret_callee hpre hS hrt hrsp).1, hf, hfs, hg,
     fun x hx => ⟨(hbl x hx).1, (hbl x hx).2.1, (hbl x hx).2.2.1⟩, fun r hr => ?_, fun p ⟨r, hr, hp⟩ => ?_, hdis,
     fun c hc' => ?_, fun ts hts => ?_⟩
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr
     refine ⟨fun i hi => ?_, ((frame_regions hpre hSr hrt hrsp h8 ho).1 _ (List.mem_singleton_self _)).2.2⟩
     rw [addr_add]
-    exact hk0 _ (frame_mine hpre hS (by omega)).1
+    exact (frame_mine hpre hS (by omega)).getRt hk0
   · obtain ⟨o, h8, ho, rfl⟩ := harea r hr
     obtain ⟨h1, h2⟩ := frame_res hpre hS ho hp
     exact (frame_byte hpre hS (by omega) (by omega)).1.not_own hrt

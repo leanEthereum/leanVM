@@ -142,7 +142,7 @@ theorem Frame.own_fresh {W : BitVec 64 → Prop} (hf : Frame rt σ σc W (fun _ 
 
 variable {pbuf : BitVec 64}
 
-theorem Fr.rtAt (hf : Fr rt S σ m0 σc d) : RtAt rt σc d.dmem := ⟨hf.2.1, hf.2.2.1, hf.2.2.2.2.2⟩
+theorem Fr.rtAt (hf : Fr rt S σ m0 σc d) : RtAt rt σc d.dmem := ProverX64V3Clmul.KeccakGkr.Frame.rtAt hf
 
 /-- The entry's stack is not the runtime's. -/
 theorem Fr.not_own (P : PolyEvalPre rt S σ s m0) (hf : Fr rt S σ m0 σc d) {p : BitVec 64}
@@ -233,11 +233,12 @@ theorem scratch_ret (P : PolyEvalPre rt S σ s m0) {p : BitVec 64} (hp : scratch
   omega
 
 /-- A frame byte is data memory where the entry's is kept. -/
-theorem fw_mapped (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem) {o : Nat} (ho : o < 6600) :
+theorem fw_mapped (P : PolyEvalPre rt S σ s m0) 
+    (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem) {o : Nat} (ho : o < 6600) :
     (d.dmem.get? (fw m0 o)).isSome = true := by
   have := fw_scratchRet P ho
   unfold scratchRet at this
-  exact hk _ (Mapped.of_inRange P.rt.1.2.2 this)
+  exact hk _ (fun h ↦ h.elim (P.rt.2.2.2.1 _ this) id) (Mapped.of_inRange P.rt.1.2.2 this)
 
 omit [Kraken.Labels] in
 /-- An `F192` whose 24 bytes a change misses. -/
@@ -505,7 +506,8 @@ public section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {s : F192} {m0 d : MachineData}
 
 /-- **A block from `fS`** at a state in the frame: its `Match` and exit, the direction flag kept. -/
-theorem run_fS (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) (hk : Kept m0.dmem d.dmem)
+theorem run_fS (hdk : DfKept) (P : PolyEvalPre rt S σ s m0) 
+    (hk : KeptOff (fun p ↦ σ.own p ∨ False) m0.dmem d.dmem)
     (hrsp : rspOf d = spOf m0) (hg : GotBytes d.dmem) {b : List Directive} {kb : Nat}
     {S' : SState} {x : Exit} (hb : b.IsInfixAt Host.prog kb) (hx : exec b fS = some (S', x))
     {ret : BitVec 64} (hret : ∀ l, x = .call l → ret = (Host.addrOf (kb + b.length)).toBitVec)

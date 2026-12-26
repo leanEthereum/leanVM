@@ -1,8 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Eq
-public import ProverX64V3Clmul.Mle.FillTab.Disp
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.FillTab.There
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `eq_table`'s contract at `slot_weights`' call
@@ -19,7 +19,8 @@ public import ProverX64V3Clmul.Mle.EqTabSer.Proof
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open NativeRustcX64 ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Model.KeccakGkr (Shape)
 open LeanVM.Protocol.Verifier
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
@@ -177,12 +178,14 @@ theorem eqTabPre_of (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0
   have hwd : ∀ {a : BitVec 64} {n v : Nat}, AreaX S σ X lines D m0 a n → WordAt m0.dmem a n v →
       WordAt m.dmem a n v := fun ha hw ↦ hw.of_agree fun i hi ↦ Area.same hpre ha.1 hc.same hi
   refine ⟨hc.rt, hc.df, hc.rsp16, by rw [hlen]; exact hpre.eqStack, hpre.hSc, hc.len, hc.rdx,
-    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA hpre.one, AreaX.fill hpre hc hpre.oneA,
-    hwd hpre.s32A hpre.s32, hpre.s32Al, AreaX.fill hpre hc hpre.s32A, hwd hpre.s16A hpre.s16,
-    hpre.s16Al, AreaX.fill hpre hc hpre.s16A,
-    Mle.FillTab.DispAt.of_agree hpre.disp hc.kept (fun q hq ↦ shared_get hpre hc hq)
-      (fun q hq ↦ (hpre.disp.own q hq).1) fun i hi ↦ (hpre.disp.tls i hi).2.1,
+    hc.rAt, hrA, out_fill hpre hc, ?_, hwd hpre.oneA hpre.one, (AreaX.fill hpre hc hpre.oneA).ro,
+    hwd hpre.s32A hpre.s32, hpre.s32Al, (AreaX.fill hpre hc hpre.s32A).ro, hwd hpre.s16A hpre.s16,
+    hpre.s16Al, (AreaX.fill hpre hc hpre.s16A).ro,
+    hpre.disp.of_kept hc.kept fun q hq ↦ shared_get hpre hc hq,
     fun q hq hsh ↦ hpre.stackX q (scratchRet_call hpre hc hq) ((shared_iff hpre hc q).mp hsh),
+    fun hT ↦ (hpre.there hT).next ((hpre.there hT).entryOk hpre.rt hpre.disp hpre.stackX (hpre.disp.vtOk hpre.stackX)) hT
+      (hpre.disp.since_write hT hc.kept fun q hq ↦ shared_get hpre hc hq) (hpre.disp.of_kept hc.kept fun q hq ↦ shared_get hpre hc hq)
+      (fun _ hb _ _ ↦ hb) fun q hq ↦ shared_get hpre hc (Mle.FillTab.Disp.shared_of_ro hT hq),
     fun q hq ↦ hpre.dW q ((w_iff hpre hc q).mp hq)⟩
   -- The `Vec` in the frame and the point in the claim's buffer are apart.
   rcases Nat.eq_zero_or_pos (rOf sh c).length with h0 | hpos

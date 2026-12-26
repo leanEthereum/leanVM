@@ -34,25 +34,23 @@ end
 public section
 
 section
-variable [Kraken.Labels] {S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState}
+variable [Kraken.Labels] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
   {m : MachineData} {c : Claim}
 
 /-- A job byte is in no `Low`. -/
-theorem J_notLow (hx : Ctx S S' y cell σ m c) {p : BitVec 64} (hp : MleJ y cell p) : ¬ Low m S p :=
+theorem J_notLow (hx : Ctx S S' y cell m c) {p : BitVec 64} (hp : MleJ y cell p) : ¬ Low m S p :=
   fun h ↦ hx.J p (by
     have := hx.st.1
     unfold Low scratchRet InRange at *
     omega) hp
 
 /-- A byte the row evaluation reads is as at the claim's start, in a memory `Mid` relates to
-`dT`, `dT` as `MemOk` says. -/
-theorem J_same (hx : Ctx S S' y cell σ m c) {dT d : DataMem} (hT : MemOk S σ (fun _ ↦ False) m dT)
+`dT`, `dT` as `MemIn` says. -/
+theorem J_same (hx : Ctx S S' y cell m c) {dT d : DataMem} (hT : MemIn S y cell c.worker m dT)
     (hmid : Mid S y c.worker m dT d) {p : BitVec 64} (hp : MleJ y cell p)
-    (hs : ¬ InRange (y.slot c.worker) 32 p) : d.get? p = m.dmem.get? p := by
-  rw [hmid.1 p fun h ↦ h.elim (J_notLow hx hp) hs]
-  refine hT.same p (fun h ↦ hx.J p ?_ hp) (hx.Joff p hp) (J_mapped hx hp) id
-  unfold scratch scratchRet InRange at *
-  omega
+    (hs : ¬ y.Slots p) : d.get? p = m.dmem.get? p := by
+  rw [hmid.1 p fun h ↦ h.elim (J_notLow hx hp) fun h ↦ hs (slot_in hx.inv.ok hx.claim.2.2 h)]
+  exact hT.same p hp (.inl hs)
 
 /-- What the row evaluation reads are job bytes. -/
 theorem evalJ_J {p : BitVec 64} (h : EvalJ y p) : MleJ y cell p := by
@@ -62,17 +60,25 @@ theorem evalJ_J {p : BitVec 64} (h : EvalJ y p) : MleJ y cell p := by
   · exact .inr (.inr (.inr (.inl h)))
   · exact .inr (.inr (.inr (.inr (.inl h))))
 
+/-- What the row evaluation reads is no slot. -/
+theorem evalJ_notSlot {d : DataMem} (hinv : MleInv y d) {p : BitVec 64} (h : EvalJ y p) : ¬ y.Slots p := by
+  rcases h with h | h | h | h
+  · exact fun hs ↦ hinv.ok.apart p hs h
+  · exact inv_notSlot hinv (.inl h)
+  · exact inv_notSlot hinv (.inr (.inl h))
+  · exact inv_notSlot hinv (.inr (.inr (.inl h)))
+
 end
 
 section
-variable [Host] {S S' : Nat} {y : MleLayout} {cell : BitVec 64} {σ : RtState}
-  {m : MachineData} {c : Claim}
+variable [Host] {S S' : Nat} {y : MleLayout} {cell : BitVec 64}
+  {m : MachineData} {c : Claim} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A call of the row evaluation** on row `i`, its output at `fb + o` in the frame: back at the
 return address with RSP `fb + 16`, the callee-saved registers kept, row `i`'s value at the output,
 memory changed only at the output and below `fb + 8`. -/
-theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMem}
-    (hT : MemOk S σ (fun _ ↦ False) m dT) {st : MachineState} {next : Int64}
+theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell m c) (ha : MleIn S y cell c.worker m Rd Wr) {dT : DataMem}
+    (hT : MemIn S y cell c.worker m dT) {st : MachineState} {next : Int64}
     (hpc : st.pc = Kraken.label! mleEval) (hret : retOf st.data = next)
     (hrsp : rspOf st.data = fb m + 8#64) {o : Nat} (ho1 : 16 ≤ o) (ho2 : o + 24 ≤ 104)
     (hrdi : reg st.data .rdi = fb m + BitVec.ofNat 64 o) (hrsi : reg st.data .rsi = y.mc)
@@ -85,8 +91,8 @@ theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMe
       Mid S y c.worker m dT st'.data.dmem →
       (∀ p, ¬ InRange (fb m + BitVec.ofNat 64 o) 24 p →
         ¬ InRange (rspOf m - BitVec.ofNat 64 S) (S - 144) p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-      st'.data.df = false → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.df = false → Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st := by
   have hS := hx.hS
   have h1 := hx.st.1
   have h2 := hx.st.2.1
@@ -95,47 +101,20 @@ theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMe
     have := hx.inv.ok.rows_le
     have := hx.inv.ok.hp_lt
     omega
-  have hd : ∀ q, MleJ y cell q → ¬ InRange (y.slot c.worker) 32 q → st.data.dmem.get? q = m.dmem.get? q :=
-    fun q hq hs ↦ J_same hx hT hmid hq hs
   have hReads : ∀ q, y.Reads q → st.data.dmem.get? q = m.dmem.get? q := fun q hq ↦
-    hd q (.inr (.inl hq)) fun h ↦ hx.inv.ok.apart q (slot_in hx.inv.ok hx.claim.2.2 h) hq
-  have hkept : Kept m.dmem st.data.dmem := fun q hq ↦ hmid.2 q (hT.kept q hq)
-  have hinv : MleInv y st.data.dmem := hx.inv.of_agree hkept fun q hq ↦ hd q
-    (by rcases hq with h | h | h | h
-        · exact .inr (.inr (.inl h))
-        · exact .inr (.inr (.inr (.inl h)))
-        · exact .inr (.inr (.inr (.inr (.inl h))))
-        · exact .inr (.inr (.inr (.inr (.inr (.inl h))))))
-    (by
-      rcases hq with ⟨w, hw, h⟩ | h | h | h
-      · intro hs
-        refine (hx.inv.words_apart w hw).2 (q - w.1).toNat (by unfold InRange at h; omega) ?_
-        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-        exact slot_in hx.inv.ok hx.claim.2.2 hs
-      · intro hs
-        have : q = y.lvp := by unfold InRange at h; bv_omega
-        subst this
-        exact hx.inv.lv_apart (slot_in hx.inv.ok hx.claim.2.2 hs)
-      · intro hs
-        refine hx.inv.const_apart (q - addrOf mleConst).toNat (by unfold InRange at h; omega) ?_
-        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-        exact slot_in hx.inv.ok hx.claim.2.2 hs
-      · intro hs
-        refine hx.inv.tls_apart (q - addrOf mleTlsIndex).toNat (by unfold InRange at h; omega) ?_
-        rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-        exact slot_in hx.inv.ok hx.claim.2.2 hs)
-  have hfm : Mapped st.data.dmem (fb m) 160 := fun j hj ↦ hkept _ (frame_mapped hx j hj)
-  have hstk : StackOk st.data S' := by
-    refine ⟨by rw [hrsp]; unfold fb stackBelow; bv_omega, by rw [hrsp]; unfold fb stackBelow; bv_omega,
-      fun j hj ↦ hkept _ ?_⟩
-    have := hx.st.2.2 (S - 144 - S' + j) (by omega)
-    rwa [show rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 144 - S' + j) =
-      rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j by rw [hrsp]; unfold fb stackBelow; bv_omega] at this
-  have hscr : ∀ p, scratchRet st.data S' p → scratchRet m S p := fun p hp ↦ by
-    unfold scratchRet InRange at *
-    rw [hrsp] at hp
-    unfold fb stackBelow at hp
-    bv_omega
+    J_same hx hT hmid (.inr (.inl hq)) fun h ↦ hx.inv.ok.apart q h hq
+  have hkept : ∀ q, scratchRet m S q ∨ MleJ y cell q → (st.data.dmem.get? q).isSome := fun q hq ↦ hmid.2 q (hT.kept q hq)
+  have hinv : MleInv y st.data.dmem := mleInv_of_mapped hx.inv
+    (fun q hq ↦ hkept q (.inr (by
+      rcases hq with h | h | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact inv_inJ (.inr (.inr (.inl h)))
+      · exact inv_inJ (.inr (.inr (.inr h))))))
+    fun q hq ↦ J_same hx hT hmid (inv_inJ hq) (inv_notSlot hx.inv hq)
+  have hfm : Mapped st.data.dmem (fb m) 160 := fun j hj ↦
+    hkept _ (.inl (frame_inStack hx.st (by omega) hj))
+  obtain ⟨hstk, hscr⟩ := call_stack hS hx.st hrsp fun p hp ↦ hkept p (.inl hp)
   have hout : ∀ p, InRange (fb m + BitVec.ofNat 64 o) 24 p → InRange (fb m) 160 p := fun p hp ↦ by
     unfold InRange fb stackBelow at *
     bv_omega
@@ -160,7 +139,11 @@ theorem eval_call (hev : EvalSpec S') (hx : Ctx S S' y cell σ m c) {dT : DataMe
       rw [hrsp] at hp
       unfold fb stackBelow at hp h
       bv_omega
-  refine Eventually.bind (Spec.apply (hev y i) hpc hpre) fun st' ⟨hpc', hrsp', hpost⟩ ↦ ?_
+  have hein : EvalIn y S' st.data Rd Wr := by
+    refine ⟨fun p hp ↦ ha.rd p (evalJ_J hp) (evalJ_notSlot hx.inv hp), fun p hp ↦ ?_, fun p hp ↦ ha.stk p (hscr p hp)⟩
+    rw [hrdi] at hp
+    exact ha.stk p (frame_inStack' hx.st (by omega) (hout p hp))
+  refine Eventually.bindR (hev.apply hpc hpre hein) fun st' ⟨hpc', hrsp', hpost⟩ ↦ ?_
   obtain ⟨hw, hso, hsv, hdf'⟩ := hpost
   rw [hrdi, (mleEv_local hx.inv.ok) st.data.dmem m.dmem hReads i hiR] at hw
   have hlow : ∀ p, InRange (fb m + BitVec.ofNat 64 o) 24 p ∨ scratch st.data S' p →

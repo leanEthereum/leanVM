@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Footprint
 public import ProverAsm.Runtime.Sites.Common
@@ -309,7 +310,7 @@ registers are kept. -/
 def RegionsPost (f : Nat → DataMem → DataMem) (n S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
   (∀ p, ¬ DrainFrame S σ T lines m p → m'.dmem.get? p = (tasksRun f n m.dmem).get? p) ∧
-    Saved m m' ∧ m'.df = false
+    SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- **An invariant that reads only bytes apart from the tasks' regions** reads no byte that a
 claim writes: it holds of every memory that agrees with one where it holds on the bytes `U` and
@@ -320,20 +321,22 @@ theorem invFrame_of_apart {Inv : DataMem → Prop} {U : BitVec 64 → Prop}
     (hap : ∀ d, Inv d → ∀ t < n, ∀ p, U p → ¬ Reg t p) : InvFrame Inv (regionsW Reg n) :=
   fun d d' h hk hs ↦ hu d d' h hk fun p hp ↦ hs p fun ⟨_, t, _, _, ht, hr⟩ ↦ hap d h t ht p hp hr
 
-/-- **A dispatch of tasks on disjoint regions**: under the pool's contract for race-free jobs and
+/-- **A dispatch of tasks on disjoint regions**: from `drain`'s return on the job (`DrainReturnAt`, a hypothesis) and
 the trampoline's contract (`JobSpec`, from the job's invariant `Inv`, which reads none of the tasks'
 regions, and a stack apart from the job's bytes `J`), `drain`, entered with the job of `n` tasks
 published, the counter at `0`, the invariant holding, the runtime's state and the workers' scratches
 in place, the job's bytes and its stack off them (`OffRt`), and its stack apart from `J`, leaves
 memory as the tasks run in order leave it (`RegionsPost`). -/
 theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 n : Nat} {job : Job} (hn : job.tasks = n) {f : Nat → DataMem → DataMem}
     {Reg : Nat → BitVec 64 → Prop} (h : TaskRegions f Reg n cell) {Inv : DataMem → Prop}
     {J : BitVec 64 → Prop} (hinv : InvFrame Inv (regionsW Reg n))
     (hjob : JobSpec rt S T tbs off job cell Inv J (fun _ _ ↦ True) (regionsEff f n) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T job 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T job cell 0 w0 m ∧ Inv m.dmem ∧ RtAt rt σ m.dmem ∧
         TlsScratch σ T tbs off lines m.dmem ∧
@@ -342,10 +345,10 @@ theorem regions_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (RegionsPost f n S σ T lines) := by
   have he := regions_commute h
   intro m hP
-  refine (hd T _ 0 w0 _ Eq _ _ _ _ _ _ _ _ _ σ tbs lines _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in _)
+  refine (hd _ Eq _ _ _ _ _ _ _ _ _ _ (fun _ ↦ True) (upToBlocks_eq _) (hjob.in (fun _ ↦ rfl) _)
     (fun _ _ _ ↦ rfl)
     (regions_confined h) hinv (readyFrame_true _) (invSame_eq _) (readySame_eq _)
-    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo m
+    (freeFrame_none _ _ _) (regions_raceFree h) (fun _ hp ↦ hp.elim) he.upTo hcg m
     ⟨hP.1, hP.2.1, allReady_true _ _ _ _, heapPre_nil, hP.2.2.1, hP.2.2.2.1, hP.2.2.2.2.1, hP.2.2.2.2.2,
       fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_

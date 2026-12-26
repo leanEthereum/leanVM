@@ -123,14 +123,14 @@ theorem gC_nil [Kraken.Labels] (env : Env) (d2 : MachineData) : gC [] [] [] env 
 
 /-- **A call of `free`** on the tree block `x`, not yet freed, its address in RDI. -/
 theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNextPre rt S σ0 fr m0)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true) (hlen : A.rs.length ≤ 5)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true) (hlen : A.rs.length ≤ 5)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" i))
     (hww : writesWithin Sy [(0, 0, 8)] = true) (hrspS : Sy.reg .rsp = some (.ptr 0 0))
     (hrdiS : Sy.reg .rdi = some (.var 19))
     {x : BitVec 64 × Nat} (hx : x ∈ fr.blocks) {F : List (BitVec 64 × Nat)} (hxF : x ∉ F)
-    (hF : ∀ f ∈ F, f ∈ fr.blocks) (h19 : g 19 = x.1)
-    (hM : Mem rt σ0 m0 fr.blocks F st.data)
+    (hF : ∀ f ∈ F, f ∈ fr.blocks) (hFT : ∀ f ∈ F, f ∈ fr.step.2.2) (hxT : x ∈ fr.step.2.2)
+    (h19 : g 19 = x.1) (hM : Mem rt σ0 m0 fr.blocks F st.data)
     (h4 : ∀ b n, (A.regions g)[4]? = some (b, n) →
       ∃ y, Live fr.blocks F y ∧ y ≠ x ∧ b = y.1 ∧ n ≤ y.2)
     (hi : B.i = i) {p : Nat} {res : List (Reg64 × Nat)}
@@ -138,17 +138,16 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
     (hok : callOk2 [] res [] A B p Sy [(0, 0, 8)] [] [] = true)
     (hcov : (A.dirty ++ [(0, 0, 8)] ++ []).all (covered [] (exOf res []) A B) = true)
     (hal : B.aliases = []) (hbd : B.bounds = [])
-    (hfresh : ∀ d2 : MachineData, Kept m0.dmem d2.dmem →
-      Fresh2 m0 d2 (Out σ0 S m0 fr.blocks) B g p)
+    (hfresh : ∀ d2 : MachineData, Fresh2 m0 d2 (Out σ0 S m0 fr.blocks) B g p)
     (hP' : ∀ d2 : MachineData, Mem rt σ0 m0 fr.blocks (F ++ [x]) d2 →
       (∀ j < 72, d2.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 j) =
         st.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 j)) → P' g d2) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 => At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g st2 (Rl σ0 fr)) st1 := by
   have hS : 64 ≤ S := by omega
   obtain ⟨r0, r1, r2, r3⟩ := std_regions hA hc
   rw [got18 hA hc] at r3
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (Rl σ0 fr) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 64 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrspS]
     show (A.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -159,7 +158,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
     exact h19
   have hM1 := mem_leaf hpre hS hA hc hm hww (by decide) hF hM
   obtain ⟨hdf1, ⟨σ, hrt⟩, hkeep⟩ := hM1
-  obtain ⟨hPc, -⟩ := free_pre hpre hSr hrsp hk0 hF hrt hkeep hx hxF hrdi hdf1
+  obtain ⟨hPc, -⟩ := free_pre hpre hSr hrsp hk0 hF hrt hx hxF hrdi hdf1
   -- a byte of the cut's regions
   have hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
       ∀ j < n, ¬(σ.own (b + BitVec.ofNat 64 j) ∨ scratch st1.data Sr (b + BitVec.ofNat 64 j) ∨
@@ -196,7 +195,6 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
       exact { h with p := hp' }
   intro st2 ⟨hpost, hdf2⟩
   obtain ⟨hM2, σ', hrp⟩ := mem_free hpre hSr hrsp hk0 hF hrt hkeep hx hrdi hpost hdf2
-  have hk2 : Kept m0.dmem st2.data.dmem := hk0.trans hrp.1.2
   have hgC : gC [] res [] (A.envAt k g st.data) st2.data = g := by
     funext j
     unfold gC
@@ -206,23 +204,29 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
       have hqm : q ∈ res := List.mem_of_find?_eq_some hq
       obtain ⟨hr, hcs⟩ := hres q hqm
       simp only [beq_iff_eq] at hq1
-      rw [hrp.1.1 q.1 hcs, hm.regs q.1 _ hr, ← hq1]
+      rw [hrp.regs q.1 hcs, hm.regs q.1 _ hr, ← hq1]
       rfl
     · rfl
   rw [hgC]
-  refine ⟨CallEff.of_rtpost hrp hk0 (fun a h => ?_) (fun a h => .inl (callee_out hpre hSr hrsp h).1)
-      (fun a h => .inl (.inr (.inr ⟨x, hx, h⟩)))
+  refine ⟨CallEff.of_rt_free hrp hk0
+      (fun a h => by
+        rcases hrt.2.1 a h with h | h | ⟨f, hf, hin⟩
+        · exact .inl (.inl h)
+        · exact .inr h
+        · exact .inl (.inr ⟨f, hFT f hf, hF f hf, hin⟩))
+      (fun a h => by
+        rcases h with h | ⟨b, -, hb, hin⟩
+        · exact .inl (.inl h)
+        · exact .inl (.inr (.inr ⟨b, hb, hin⟩)))
+      (fun a h => .inl (callee_out hpre hSr hrsp h).1)
+      (fun a h => .inl (.inr ⟨x, hxT, hx, h⟩))
       (fun r b n hr j hj => hk1 _ (hA.wf.mapped r b n hr j hj)) hreg,
-    (fun c hc => by cases hc), hfresh _ hk2, (fun q hq => by rw [hal] at hq; cases hq),
+    (fun c hc => by cases hc), hfresh _, (fun q hq => by rw [hal] at hq; cases hq),
     (fun q hq => by rw [hbd] at hq; cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf res []) (fun _ _ => rfl) hcov h))
       (fun h => h.elim), ⟨hP' _ hM2 fun j hj => ?_, rfl⟩⟩
-  · rcases hrt.2.1 a h with h | h | ⟨f, hf, hin⟩
-    · exact .inl (.inl h)
-    · exact .inr h
-    · exact .inl (.inr (.inr ⟨f, hF f hf, hin⟩))
   · have hb2 : (A.envAt k g st.data).regions[2]? = some (reg m0 .rsi, 72) := r2
-    rw [hrp.2.2.2.1 _ fun h => ?_]
+    rw [hrp.frame _ fun h => ?_]
     · refine hm.sameOutside_within hA.wf hww _ fun ⟨q, hq, b, sz, hb, h1, h2⟩ => ?_
       rw [List.mem_singleton] at hq
       subst hq

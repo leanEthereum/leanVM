@@ -29,7 +29,10 @@ the constant `T.tables[r]` at its label, read only, its bytes known in words of 
   the walk's end, the registers the leaf keeps kept, memory outside the written range of the frame
   the start's, and (`stage_step`) `StageOk` again for the next stage.
 - `SrcAll`, `srcW`, `stage_bits`: every bit of 64 frame words of a leaf has a source in a window
-  of 64 frame words at the start, checked once per stage.
+  of 64 frame words at the start, checked once per stage;
+- `MapOk`, `map_ok`, `srcAll_of_map`: the same check, which also says that the stage only permutes
+  the 12 bits of the index `64 * z + c` of bit `c` of word `z` (`permW`). A check that composes
+  stages reads these maps (`map_at`), not the leaves: each leaf is evaluated by one check.
 -/
 
 namespace ProverAsm.Witness.X64.Transpose
@@ -193,6 +196,61 @@ def srcW (S : SState) (base lo z c : Nat) : Nat × Nat :=
   match srcOf S (base + 8 * z) c with
   | some (_, o', c') => ((o' - lo) / 8, c')
   | none => (0, 0)
+
+/-- `SrcAll`'s test of bit `c` of word `z`. -/
+def srcOk (S : SState) (base lo z c : Nat) : Bool :=
+  match srcOf S (base + 8 * z) c with
+  | some (r, o', c') => r == 0 && decide (lo ≤ o') && decide (o' < lo + 512) &&
+      (o' - lo) % 8 == 0 && decide (c' < 64)
+  | none => false
+
+/-- `f x`, the match making the kernel evaluate `x` to a literal before `f` copies it. -/
+def atLit {α : Type} (x : Nat) (f : Nat → α) : α :=
+  match x with
+  | 0 => f 0
+  | n + 1 => f (n + 1)
+
+/-- The sum of the `bs[k]` over the bits `k` of `i` that are `1`. -/
+def permBits : List Nat → Nat → Nat
+  | [], _ => 0
+  | b :: bs, i => atLit i fun i ↦ i % 2 * b + permBits bs (i / 2)
+
+/-- **A map of the bits of 64 words**, on the index `64 * z + c` of bit `c` of word `z`: bit `k` of
+the index goes to `bs[k]`. -/
+def permW (bs : List Nat) (z c : Nat) : Nat × Nat :=
+  atLit (permBits bs (64 * z + c)) fun i ↦ (i / 64 % 64, i % 64)
+
+/-- Every bit of 64 words passes `ok`, and its source `f` is the map `bs`'s. -/
+def MapOk (ok : Nat → Nat → Bool) (f : Nat → Nat → Nat × Nat) (bs : List Nat) : Bool :=
+  (List.range 64).all fun z ↦ (List.range 64).all fun c ↦ ok z c && f z c == permW bs z c
+
+end
+
+public section
+
+theorem atLit_eq {α : Type} (x : Nat) (f : Nat → α) : atLit x f = f x := by cases x <;> rfl
+
+theorem permW_lt (bs : List Nat) (z c : Nat) : (permW bs z c).1 < 64 ∧ (permW bs z c).2 < 64 := by
+  unfold permW
+  rw [atLit_eq]
+  exact ⟨Nat.mod_lt _ (by decide), Nat.mod_lt _ (by decide)⟩
+
+theorem map_ok {ok : Nat → Nat → Bool} {f : Nat → Nat → Nat × Nat} {bs : List Nat}
+    (h : MapOk ok f bs = true) {z c : Nat} (hz : z < 64) (hc : c < 64) :
+    ok z c = true ∧ f z c = permW bs z c := by
+  have hb := List.all_eq_true.mp (List.all_eq_true.mp h z (List.mem_range.mpr hz)) c
+    (List.mem_range.mpr hc)
+  simpa only [Bool.and_eq_true, beq_iff_eq] using hb
+
+/-- A stage's source, read from its map. -/
+theorem map_at {ok : Nat → Nat → Bool} {f : Nat → Nat → Nat × Nat} {bs : List Nat}
+    (h : MapOk ok f bs = true) {p : Nat × Nat} (hp : p.1 < 64 ∧ p.2 < 64) :
+    f p.1 p.2 = permW bs p.1 p.2 := (map_ok h hp.1 hp.2).2
+
+theorem srcAll_of_map {S : SState} {base lo : Nat} {bs : List Nat}
+    (h : MapOk (srcOk S base lo) (srcW S base lo) bs = true) : SrcAll S base lo = true :=
+  List.all_eq_true.mpr fun _ hz ↦ List.all_eq_true.mpr fun _ hc ↦
+    (map_ok h (List.mem_range.mp hz) (List.mem_range.mp hc)).1
 
 end
 

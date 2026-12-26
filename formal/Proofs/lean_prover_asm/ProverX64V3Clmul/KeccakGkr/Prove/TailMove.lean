@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopExit
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailOpenStep
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
+-- The walks' states, which `decide +kernel` unfolds.
+import all ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 
 /-!
 # `Witness::prove`'s moves before `open` (x86-64)
@@ -49,7 +51,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **The moved bytes**: those the walk wrote are the ones the cut knew. -/
 theorem moved_of_ok {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st)
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hb0 : (A.envAt k g st.data).regions[0]? = some (c.base, 2016)) {od os n : Nat}
     (hod : od + n ≤ 2016) (hok : movedOk S.mem A.S.known od os n = true) :
@@ -130,9 +132,9 @@ theorem c2032_regions_lt {g : Nat → BitVec 64} {env : Env} (hg : env.vars = g)
 
 /-- **The moves before `open`**: from `c2020`, the scratch's blocks freed, to `c2032`. -/
 theorem move_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2020 (LoopX c pl fun _ ↦ []) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2020 (LoopX c pl fun _ ↦ []) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe)
-      (fun st' ↦ ∃ g', At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g' st') st := by
+      (fun st' ↦ ∃ g', At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g' st' (rtRel (RelC c))) st := by
   refine At2.walk hp hA w2020 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hmv, hwh⟩ := hA.p
   simp only [List.nil_append] at hrun hpos hdisj
@@ -145,7 +147,7 @@ theorem move_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
   have hlimS : ∀ q ∈ limMove, q.1 = 0 ∧ q.2.2 ≤ 2016 := by decide
   have hs1 := hm.sameOutside_within hA.wf ww2020
   have hk1 := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel (RelC c)) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' hlimS hp
   -- What the walk kept: the claim, the run's blocks.
   have hkB : ∀ p, InRegions (a.taken ++ dropBl g) p → st1.data.dmem.get? p = st.data.dmem.get? p :=
@@ -187,7 +189,8 @@ theorem move_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
     obtain ⟨rfl, rfl, rfl⟩ := hreg8 r b n hb hr
     have hb8 : ∀ p, InRange (c.base - BitVec.ofNat 64 32) 32 p → Out c p :=
       fun p hp ↦ .inr (.inl (c2032_r8 he hp).2.1)
-    refine ⟨fun i hi ↦ hk01 _ (c2032_r8 he (inRange_of_lt _ hi)).2.2.1, ?_,
+    refine ⟨fun i hi ↦ hk01.getRt (he.stack_not_rel (c2032_r8 he (inRange_of_lt _ hi)).1)
+      (c2032_r8 he (inRange_of_lt _ hi)).2.2.1, ?_,
       fun r2 b2 n2 hne hb2 _ ↦ ?_, fun h ↦ absurd (List.mem_singleton_self 8) h,
       fun _ i hi ↦ .inl (.inl (hb8 _ (inRange_of_lt _ hi)))⟩
     · show _ ≤ _

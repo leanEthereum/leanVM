@@ -28,7 +28,7 @@ noncomputable def flagsOf (p : BitVec 64) (d : DataMem) : Option (BitVec 64 × N
 section
 variable {cx : Ctx} {p np up : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {lh : LeafHasher}
   {tabs : List (BitVec 64 × List UInt8)} {Arena Free : BitVec 64 → Prop} {d0 d : DataMem} {first : Nat}
-  {ls : Claim → MLoc} {x : Conf} {ups : List (BitVec 64)}
+  {ls : Claim → MLoc} {x : MerkleConf} {ups : List (BitVec 64)}
 
 /-- The builder's `OnceLock` from the places: `INCOMPLETE` before a block is begun, else the flags'
 pointer, the tree's `G0` flags, and the flags mapped. -/
@@ -111,7 +111,7 @@ theorem builderAt_of_rep (hL : Layout p np uptr N cut Arena Free)
 
 /-- **A run's counters are below `2^64`**: level `L s + H s`'s count a multiple `2^(K s - H s) ≤ 2^9` of the
 arrived groups, at most `R s ≤ 2^10`, every other level's `0`. -/
-theorem units_lt_of_run {x' : Conf} {B0 : Nat → Bool}
+theorem units_lt_of_run {x' : MerkleConf} {B0 : Nat → Bool}
     {C : Nat → Nat} {B : Nat → Bool} {φ : Nat → Nat → GS} (hrun : cx.Run x' B0 C B φ) (j u : Nat) :
     x'.1.units j u < 2 ^ 64 := by
   by_cases hs : ∃ s, cx.sh.IsStage s ∧ ¬ cx.sh.Top s ∧ j = cx.sh.L s + cx.sh.H s
@@ -139,7 +139,7 @@ theorem sinkRun_canon (hL : Layout p np uptr N cut Arena Free) {a : BitVec 64}
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, Arena (a + BitVec.ofNat 64 i))
     (hFR : ∀ q, MerkleInst.F p q → ¬ MerkleRead p up N tabs q) (Nc start numNtts k : Nat)
     (lane : Nat → Array K) :
-    ∀ (bs : List Nat) (d : DataMem) (x : Conf), Rep cx p np uptr N cut d0 Arena Free 0 (d, canonLs x.2) x →
+    ∀ (bs : List Nat) (d : DataMem) (x : MerkleConf), Rep cx p np uptr N cut d0 Arena Free 0 (d, canonLs x.2) x →
       MerkleInv p np up uptr N cut lh tabs Arena Free d → (bs.map (· / 2 ^ cx.sh.b)).Nodup →
       (∀ f ∈ bs, AtStart (x.2 (f / 2 ^ cx.sh.b))) →
       Rep cx p np uptr N cut d0 Arena Free 0

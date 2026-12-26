@@ -59,7 +59,7 @@ variable [Host] {k : Nat} {c : Call}
 label) has the entry's regions and the slot. -/
 theorem regions_got {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {j : Nat} {l : Label}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {j : Nat} {l : Label}
     (hrs : A.rs = rs0 ++ [(j, 8)]) (hlab : A.labels = entryC.labels ++ [(gotLabel l, 8)])
     (hl : gotLabel l ∉ entryC.labels.map Prod.fst) :
     (A.envAt k g st.data).regions = entryC.regions (gE c) ++ [(gotAddr l, 8)] := by
@@ -103,8 +103,8 @@ theorem regions_got {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 /-- **`memset(buf, 0, 48 n - 48)`** (`c910` to `c919`): all but the last entry zero. -/
 theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : MemsetSpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c919 (PZ k919 c) g st')
+    (hA : At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c919 (PZ k919 c) g st' (rtRel (RelC c)))
       st := by
   obtain ⟨r1, rdi1, rsi1, rdx1, wl1, wm1⟩ := w910_call
   refine At2.walk hp hA w910 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -115,7 +115,6 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
   have hlt := nM_lt he
   have hge := nM_ge he
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 := hm.sameOutside_within hA.wf wl1
   have hW : ∀ p, InLim env lim0 p → scratchRet c.m0 c.n p := fun p hp ↦ lim0_stack he hb0 hp
   have hag1 := hrun.agree_stack he hs1 hW
@@ -187,9 +186,9 @@ theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : Memse
     hp.elim (fun h ↦ .inr ⟨_, hbuf, hdst p h⟩) fun h ↦ .inl (he.scratch_call hr1 h)
   have hr2 := hr.write he hk hsame hW2
   have hmu := (agree_muWalk he hb0 (hm.sameOutside_within hA.wf wm1)).trans (mu_call he hr1 hagS)
-  refine ⟨callEff_rt he hA rfl hk01 hr hr1 (List.mem_singleton_self _)
-      (Wx := InRange (g 82) n') (fun p hp ↦ .inr (.inl ⟨_, hbuf, hdst p hp⟩)) (fun p hp ↦ ?_) hk
-      (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
+  refine ⟨callEff_rt he hA rfl hr hr1 (List.mem_singleton_self _)
+      (Wx := InRange (g 82) n') (fun p hp ↦ .inr (.inl ⟨_, hbuf, hdst p hp⟩)) (fun p hp ↦ ?_)
+      (Gr := fun _ ↦ False) (fun p _ h ↦ hk p h) (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
     fun q hq ↦ (by cases hq), fresh2_none (by decide), fun q hq ↦ (by cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) e919_cov
       (H' := NoH (gC [] [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),

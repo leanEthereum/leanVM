@@ -22,7 +22,7 @@ variable [Host] {k : Nat}
 /-- **Every cut's step.** -/
 theorem step (hp : Placed code k) {c : Call} (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hset : MemsetSpec c.S) (hcpy : MemcpySpec c.S) (j : Nat) (g : Nat → BitVec 64)
-    (st : MachineState) (hA : At2 k c.m0 frameSize (Out c) (heap c j) (node j) (fact c j) g st) :
+    (st : MachineState) (hA : At2 k c.m0 frameSize (Out c) (heap c j) (node j) (fact c j) g st (rtRel c.σ.own)) :
     Goal k c j g st :=
   match j, hA with
   | 0, hA => entry_step hp he hmal hA

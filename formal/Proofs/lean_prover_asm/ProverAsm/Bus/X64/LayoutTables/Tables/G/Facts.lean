@@ -25,6 +25,14 @@ set_option Elab.async false
 
 @[expose] public section
 
+/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
+abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
+
+/-- A byte of the caller's is still data memory after calls that release at most the runtime's memory. -/
+theorem Mine.getRt {σ0 : RtState} {S : Nat} {m0 : MachineData} {a : BitVec 64} (h : Mine σ0 S m0 a)
+    {d' : DataMem} (hk : KeptRel (rtRel σ0.own) m0.dmem d') : (d'.get? a).isSome :=
+  hk.getRt h.not_own0 h.1
+
 /-! ## The records -/
 
 /-- The `Table`s done before G (frame offset, index in `tablesRs`): XOR, MUL, SET, DEREF, KECCAK. -/
@@ -93,9 +101,6 @@ def GShape.blocks (r : GRecs) (s : GShape) : List (BitVec 64 × Nat) :=
   (tabsBlocks s.t ++ s.vecs.flatMap FormsShape.blocks) ++
     (if r.named then s.cols.block 24 ++ s.names.flatMap (·.block 1) else []) ++
     (if r.fl.isSome then s.fl.blocks else []) ++ s.forms.flatMap formBlocks
-
-/-- A `Flushes`' two buffers below `2^63` bytes, as the `Flushes` methods' contracts need them. -/
-abbrev FlCap (s : FlushesShape) : Prop := 24 * s.push.buf.cap < 2 ^ 63 ∧ 24 * s.pull.buf.cap < 2 ^ 63
 
 /-- The `Vec<Form>`s `r` has on the frame at `fr`, those at an offset of `hz` holding forms of height `0`. -/
 def VecsAt (r : GRecs) (d : DataMem) (fr : BitVec 64) (s : GShape) : Prop :=

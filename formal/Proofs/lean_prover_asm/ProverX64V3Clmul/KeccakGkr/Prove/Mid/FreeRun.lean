@@ -28,11 +28,11 @@ run without it, where the run's blocks are of positive size and apart. -/
 theorem RunAt.free (he : Entry c) {b : Region} (h : RunAt c lines (b :: bl) sp' σc d)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) (hpos : ∀ q ∈ b :: bl, 0 < q.2)
     (hdisj : (b :: bl).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) {σ2 : RtState}
-    (hpost : RtPost c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
+    (hpost : RtPostFree c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
     RunAt c lines bl sp' σ2 d' := by
   have hb := h.blocks b List.mem_cons_self
   have hboff := h.blOff b List.mem_cons_self
-  have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_post hpost
+  have hf := ProverX64V3Clmul.KeccakGkr.Frame.of_postRel hpost fun _ h ↦ h
   have hmem : ∀ q ∈ σc.live, q ≠ b → q ∈ σ2.live := fun q hq hne ↦ by
     rw [hl]; exact (List.mem_erase_of_ne hne).mpr hq
   have hb0 : 0 < b.2 := hpos b List.mem_cons_self
@@ -40,7 +40,8 @@ theorem RunAt.free (he : Entry c) {b : Region} (h : RunAt c lines (b :: bl) sp' 
   have hneb : ∀ q : Region, 0 < q.2 → ¬InRange b.1 b.2 q.1 → q ≠ b := fun q hq hn he' ↦
     hn (he' ▸ inRange_first hq)
   refine h.call he hf (fun p hp ↦ .inl (he.scratch_call hr hp))
-    (fun p hp ↦ ⟨hb.2 p hp, (hboff p hp).1⟩) (fun q hq ↦ ?_) (fun q hq ↦ ?_)
+    (fun p hp ↦ ⟨hb.2 p hp, (hboff p hp).1⟩) (fun q hq ↦ ?_)
+    (fun q hq ↦ .inl (by rw [hl] at hq; exact List.mem_of_mem_erase hq)) (fun q hq ↦ ?_)
     (h.ps_call he hf (fun p hp hps ↦ (he.psBytes_off hps).1 (he.scratch_call hr hp))
       (fun p hp ↦ (hboff p hp).2) fun q hq ↦ hmem q (h.psLive he q hq)
         (hneb q (psBlocks_pos hq) fun hin ↦ (hboff _ hin).2
@@ -60,7 +61,7 @@ theorem RunAt.free (he : Entry c) {b : Region} (h : RunAt c lines (b :: bl) sp' 
 theorem MidRun.free (he : Entry c) {b : Region} (h : MidRun c (b :: bl) d)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) {σc σ2 : RtState}
     (hrun : RunAt c lines (b :: bl) (sp1 c) σc d)
-    (hpost : RtPost c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
+    (hpost : RtPostFree c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
     MidRun c bl d' :=
   ⟨⟨lines, σ2, hrun.free he hr h.2.1 h.2.2 hpost hl⟩, fun q hq ↦ h.2.1 q (.tail _ hq),
     (List.pairwise_cons.mp h.2.2).2⟩

@@ -29,7 +29,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 /-- **The scan's start** from `pk`: the scan's ghosts at `cur`'s word `0`, its end `pp`. -/
 theorem pk_scan (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState} {d : MachineData}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c)) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own))
     (hlf : LF L ℓ m0 sizes xs A cur B e c g d) (hℓ0 : 1 ≤ ℓ) (hpv : Piv cur pp g)
     {σ' : List (Nat × Sym)}
     (e28 : gOf σ' (pk.envAt k g st.data) 28 = BitVec.ofNat 64 (cur.getD pp 0))

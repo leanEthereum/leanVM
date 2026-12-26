@@ -9,9 +9,9 @@ public import ProverX64V3Clmul.Mle.EqTab.Proof
 
 `fold_ladder_spec`: `fold_ladder` meets `FoldLadderSpec`, given `free`'s contract. The run: the
 pushes and the spills (`wEntry`, the frame `F` 80 below the entry's RSP, memory `m1`); for each
-coordinate a pass (`outer_run`); at `L7` (`wL7`) the panic on an empty `cur`, else `cur[0]`
-stored at `out`, the pops and the tail call of `free` on the buffer (a zero capacity, the plain
-return, contradicts `capPos`).
+coordinate a pass (`outer_run`); at `L7` (`wL7`) `cur[0]` stored at `out`, the pops and the tail
+call of `free` on the buffer (the panic on an empty `cur` contradicts `lenPos`; so does a zero
+capacity, the plain return, with `lenCap`).
 -/
 
 namespace ProverX64V3Clmul.Mle.FoldLadder
@@ -22,7 +22,7 @@ open ProverX64V3Clmul.Mle.EqEval (EAt EsAt load_of_wordAt' load_eq_wordOf' ofNat
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree wordAt_of_find addr_ofNat_add)
 open ProverX64V3Clmul.Mle.EqTabSer (toNat_sub_of toNat_add apart_of_out inRange_add eq_add_of_inRange)
 open ProverX64V3Clmul.Mle.EqTab (frame_of_rtAt rtAt_of_frame)
-open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono not_isNone_of_isSome free_call)
+open ProverX64V3Clmul.KeccakGkr (Frame Frame.trans Frame.mono not_isNone_of_isSome free_call_off)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 open ProverX64V3Clmul.Field.Powers (apart_of_ne)
 
@@ -71,7 +71,7 @@ public section
 
 variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat}
 
-/-- **`fold_ladder` meets its contract**, or stops. -/
+/-- **`fold_ladder` meets its contract.** -/
 theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLadderSpec rt Sc := by
   intro S σ c point buf cap len m0 hpre
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
@@ -113,8 +113,8 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
   have hb63 : 24 * cap < 2 ^ 63 := (hlive.2.2 _ hpre.live).2.2.2.1
   have hbnw' := hbnw
   unfold NoWrap at hbnw'
-  have hcap := hpre.capPos
   have hlc := hpre.lenCap
+  have hcap : 0 < cap := Nat.lt_of_lt_of_le hpre.lenPos hlc
   have hbufF : Apart F 88 buf (24 * cap) := by
     have hap := hpre.bufStk
     unfold Apart at hap ⊢
@@ -200,8 +200,8 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       reg st.data .rsi = BitVec.ofNat 64 len → st.data.df = false → Kept m1.dmem st.data.dmem →
       SameOutside m1.dmem st.data.dmem (InRange buf (24 * len)) →
       BufAt st.data.dmem buf len cf → cf 0 = V →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
-        FoldPost rt S σ c point buf cap len m0 st.data) ∨ AtStop st) st := by
+      Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+        FoldPost rt S σ c point buf cap len m0 st.data) st := by
     intro m1 st cf k01 s01 hpush hsp16 hsp24 hpc hrsp hrsi hdf k1 s1 hbuf hcf
     set d := st.data with hd
     have k0d : Kept m0.dmem d.dmem := fun q h ↦ k1 q (k01 q h)
@@ -318,19 +318,17 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
         omega
     refine walk_then hp wL7 hwf (by simp [AllOf, Stop.RetOk, env]) hpc hm
       ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
-    · -- An empty `cur`: the panic.
-      exact .done _ (.inr (h.2.2.call_stop fun st hpc ↦ ⟨_, by simp [stopEntries], hpc⟩))
+    · -- An empty `cur`, the panic: impossible.
+      have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)).eval env = true :=
+        h.2.1.1
+      rw [hrsiE] at hc
+      exact absurd (of_decide_eq_true hc) (Nat.ne_of_gt hpre.lenPos)
     · -- No capacity: impossible.
       have hc : (SBool.cmp .eq .W64 (.load 1 0 8) (.lit 0)).eval env = true := h.2.1.1
       rw [hcapNZ] at hc
       exact absurd hc (by decide)
     -- The tail call of `free`.
-    obtain ⟨hm', hc', hpc'⟩ := h
-    have hlen0 : len ≠ 0 := by
-      have hc : (SBool.cmp .eq .W64 (.bin .and .W64 (.reg .rsi) (.reg .rsi)) (.lit 0)).eval env = false :=
-        hc'.2.1
-      rw [hrsiE] at hc
-      exact of_decide_eq_false hc
+    obtain ⟨hm', -, hpc'⟩ := h
     obtain ⟨hmem', hsp', hdi', hpop'⟩ := l7Free
     set m' := st'.data with hm'def
     have hrsp' : rspOf m' = rspOf m0 := by
@@ -370,6 +368,12 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
         · exact hgoff l hl i hi (hFstk (hF80 h))
         · exact hbufGot l hl i hi h
         · exact hoA.2.2.2.1 l hl i hi h
+    have hhk' : HoleKept m0 m' := HoleKept.of_sameOutside
+      (R := fun q ↦ InRange F 80 q ∨ InRange buf (24 * cap) q ∨ InRange out 24 q) (fun q hq ↦ by
+        rw [c' q fun h ↦ hq (.inr (.inr h))]
+        exact agree0 q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr (.inl h))) fun q hq ↦
+      hq.elim (fun h ↦ hsmap' q (hFstk (hF80 h))) fun h ↦
+        h.elim (fun h ↦ hbm.isSome_of_inRange h) fun h ↦ hoA.1.isSome_of_inRange h
     have hpreF : RtPre rt Sc σ m' :=
       EqTab.RtPre.of_frame_below (d := 0) hpre.rt Fx
         (by rw [hrsp', show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]) (by omega)
@@ -377,8 +381,15 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
     have hrdi' : reg m' .rdi = buf := (hm'.regs _ _ hdi').trans (by
       show env.load 1 8 8 = buf
       rw [hagH 8 _ (by omega) hpre.bufW, ofNat_toNat_eq])
-    refine free_call (n := 24 * cap) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hpre.live)
-      fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf ↦ ?_
+    have hbufOff : ∀ i < 24 * cap, ¬ scratchRet m' Sc (buf + BitVec.ofNat 64 i) := fun i hi hs ↦ by
+      have hap := hpre.bufStk
+      unfold Apart at hap
+      rw [hsb0] at hap
+      have hr' : (rspOf m').toNat = R := by rw [hrsp']
+      rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), hr', toNat_add (by omega)] at hs
+      omega
+    refine free_call_off (n := 24 * cap) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hpre.live)
+      (by rw [hrdi']; exact hbufOff) fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf hhkf ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
     have hscr' : ∀ q, scratch m' Sc q → scratch m0 S q := fun q hq ↦ by
@@ -403,7 +414,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
           omega) (k' _ (k0d _ (hoA.1 i hi)))
     -- The result's words.
     have hcur0 : EAt env.mem0 (env.base 2 + BitVec.ofNat 64 0) V := by
-      have := hbuf 0 (by omega)
+      have := hbuf 0 hpre.lenPos
       rw [Nat.mul_zero, hcf] at this
       exact this
     obtain ⟨hv0, hv1, hv2⟩ := eAt_loads hcur0
@@ -432,9 +443,10 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
         rw [hsb0] at hap
         rw [Runtime.inRange_iff (by omega), ht] at h
         omega
-    refine .done _ (.inl ⟨by rw [hpc'']; exact ProverX64V3Clmul.Runtime.retOf_congr hrsp' hretx,
-      by rw [hrsp'', hrsp'], ⟨fun q hq ↦ (hsv''.1 q hq).trans ?_, fun q h ↦ hsv''.2 q (k0' q h)⟩,
-      hdf'', ⟨?_, ?_, ?_⟩, σf, (Fx.trans Ff).mono (fun q hq ↦ ?_) (fun q hq ↦ ?_), hlf⟩)
+    refine .done _ ⟨by rw [hpc'']; exact ProverX64V3Clmul.Runtime.retOf_congr hrsp' hretx,
+      by rw [hrsp'', hrsp'], SavedOff.of (fun q hq ↦ (hsv'' q hq).trans ?_) (KeptOff.trans_off (R := fun _ ↦ False)
+        (Kept.off k0') Ff.1 (fun _ h ↦ h.elim) fun _ ↦ .inl),
+      hdf'', hhk'.trans hhkf, ⟨?_, ?_, ?_⟩, σf, (Fx.trans Ff).mono (fun q hq ↦ ?_) (fun q hq ↦ ?_), hlf⟩
     · cases q <;> simp [calleeSaved] at hq
       · exact hpopV 0 (by omega)
       · exact hpopV 5 (by omega)

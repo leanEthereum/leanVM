@@ -206,7 +206,7 @@ theorem Ok.pcbStep (hx : Ok x) {l c n ci j : Nat} {g : Nat → BitVec 64} {d d' 
     · exact hx.stage_copyW ho (by omega) hw
   unfold NoWrap at hnw
   refine ⟨hC, ?_, hdf.trans hdf0, ?_, ?_, ?_, ?_, hpg, hs⟩
-  · refine ProverAsm.Witness.X64.Tramp.RtNowH.frame hrt hk hso fun p hp ↦ ?_
+  · refine ProverAsm.Witness.X64.Tramp.RtNow.frame hrt hk hso fun p hp ↦ ?_
     rcases hp with hp | hp
     · have ho := hdo p hp
       have hr := hx.offRt p (.inl (.inr ho))
@@ -217,11 +217,11 @@ theorem Ok.pcbStep (hx : Ok x) {l c n ci j : Nat} {g : Nat → BitVec 64} {d d' 
       fun i hi ↦ hout i hi
     have := (hx.dstApart hC hs hl (c := 0) (n := cN x.y (tk g) l) (by omega) rfl).1
     rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.add_zero] at this
-  · exact SlotsAt.keep h1 hk hso fun i hi ↦ hstage 15552 _ (by decide)
+  · exact SlotsAt.keep h1 hso fun i hi ↦ hstage 15552 _ (by decide)
       (by rw [size_lvsB]; have := lenOf_le x.y (tk g); omega) i hi
-  · exact SlotsAt.keep h4 hk hso fun i hi ↦ hstage 3264 _ (by decide)
+  · exact SlotsAt.keep h4 hso fun i hi ↦ hstage 3264 _ (by decide)
       (by rw [size_f4B]; have := lenOf_le x.y (tk g); omega) i hi
-  · exact SlotsAt.keep h16 hk hso fun i hi ↦ hstage 192 _ (by decide)
+  · exact SlotsAt.keep h16 hso fun i hi ↦ hstage 192 _ (by decide)
       (by rw [size_f16B]; have := lenOf_le x.y (tk g); omega) i hi
 
 end

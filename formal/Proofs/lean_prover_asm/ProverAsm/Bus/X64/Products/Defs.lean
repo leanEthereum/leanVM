@@ -54,7 +54,6 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Model.Gkr
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus.Callees ProverAsm.Contract.Bus.Balance
 open ProverAsm.Statement.RawVec ProverX64V3Clmul.Mle.EqTab
-open ProverX64V3Clmul.Mle.FillTab (Disp)
 open ProverAsm.Statement.TranscriptTier (VecHdr BlocksLive stackRegion NotOwned)
 
 @[expose] public section
@@ -718,7 +717,7 @@ structure Frames where
 /-- **The contracts of `prove_products_with`'s callees** that are code of the pinned tier, with the
 groups' bytes `enc`, on the runtime `rt`, the dispatch's shared memory
 `X` for `eq_table`, `WORKER_ID` at `cell`, `SCRATCH` at `@DTPOFF` `dtp`. -/
-structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Disp)
+structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : ProverX64V3Clmul.Mle.FillTab.Disp)
     (cell : BitVec 64) (dtp : Nat) : Prop where
   rms : RmsSpec F.task
   fams : FamsSpec F.task

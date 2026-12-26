@@ -31,11 +31,11 @@ theorem inRange_mono {q p : BitVec 64} {l n : Nat} (h : InRange q l p) (hl : l �
   omega
 
 section
-variable [Host] {k S : Nat}
+variable [Host] {k B S : Nat}
 
 /-- **`realloc` meets its contract**, for the witness's runtime, with `memcpy`'s contract. -/
 theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
-    (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec wrt S := by
+    (hmemcpy : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : ReallocSpec (wrt B) S := by
   intro σ n0
   refine spec_df' hdf (fun _ h => h.2.2.2.2.2.2) fun m ⟨hpre, hlive, hmap, hnw, _, hpos, _⟩ => ?_
   have hstk0 := stackOk_zero hpre.1
@@ -201,10 +201,11 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
   have hsub : ((q, n) :: σ.live.erase (p, n0)).Sublist (grant σ q n).live :=
     List.erase_sublist.cons_cons _
   obtain ⟨h', hi'⟩ := hA.inv
-  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0)⟩, .inr ⟨hA.ne,
-    ⟨hs7, ⟨h', (hi'.frame fun p' hp' => hsame7 p' hp'.2).sub fun _ hb => hsub.subset hb⟩,
+  refine ⟨⟨(grant σ q n).own, (q, n) :: σ.live.erase (p, n0), σ.tls, σ.thr, σ.arg⟩, .inr ⟨hA.ne,
+    ⟨savedOff_of_saved hs7,
+      ⟨h', (hi'.frame fun p' hp' => hsame7 p' hp'.2.1).sub fun _ hb => hsub.subset hb⟩,
       LiveApart.kept (liveApart_sub hA.apart hsub) hk37,
-      fun p' hp' => ?_, fun _ h => .inl h.1, gotSlots_sub (hA.got_frame hsame7) hsub⟩, hA.handed hpre _ hk37,
+      fun p' hp' => ?_, fun _ h => .inl h.1, gotSlots_sub (hA.got_frame hsame7) hsub, rfl, rfl⟩, hA.handed hpre _ hk37,
     fun j hj _ => aligned16 hA.al hj, ?_, rfl⟩, hA.holeKept fun p' hu => hsame7 p'
       (not_inRange_of_unm hA.mapped (by rw [hA.unm p' hu]; exact hu))⟩
   · have hno : ¬ σ.own p' := fun h => hp' (.inl h)
@@ -216,10 +217,10 @@ theorem realloc_spec (hp : Placed libc k) (hdf : DfKept)
     exact this
 
 /-- **`posix_memalign` meets its contract**, for the witness's runtime. -/
-theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSpec wrt S := by
+theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSpec (wrt B) S := by
   intro σ
-  refine spec_df' hdf (fun _ h => h.2.2.2.2.2.2.2) fun m hm => ?_
-  obtain ⟨hpre, ⟨ka, hka, ha⟩, hmo, hno, hout, hga, hpos, -⟩ := hm
+  refine spec_df' hdf (fun _ h => h.2) fun m hm => ?_
+  obtain ⟨⟨hpre, ⟨ka, hka, ha⟩, hmo, hno, hout, hga, hpos⟩, -⟩ := hm
   have hstk0 := stackOk_zero hpre.1
   rw [lbl hp (i := 41) rfl]
   refine run0 hp rfl (by simp [pm0]) e_pm0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_
@@ -362,10 +363,10 @@ theorem posixMemalign_spec (hp : Placed libc k) (hdf : DfKept) : PosixMemalignSp
     rw [h3]
     exact hm6.kept hwf p (by rw [Env.ofMachine_mem0, hd5]; exact hp')
   refine ⟨grant σ q (reg m .rdx).toNat, .inl ⟨(by rw [h4, hrax6]; rfl), q,
-    ⟨hs7, wrt.inv_frame _ _ _ hA.inv fun p hp' => by
+    ⟨savedOff_of_saved hs7, (wrt B).inv_frame _ _ _ hA.inv fun p hp' => by
       rw [h3, hst6 p (fun hr => (houtOwn p hr).1 hp'.1)], LiveApart.kept hA.apart hk37,
       fun p hp' => ?_, fun _ h => .inl h.1,
-      GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)]⟩,
+      GotSlots.frame hA.got fun l hl i hi => by rw [h3, hst6 _ (hga l hl i hi)], rfl, rfl⟩,
     fun _ h => .inl h.1, by rw [h3]; exact hw, hA.handed hpre _ hk37, ?_, rfl⟩,
     hA.holeKept fun p hu => by rw [h3, hst6 p (not_inRange_of_unm hmo hu)]⟩
   · have hno2 : ¬ σ.own p := fun h => hp' (.inl h)

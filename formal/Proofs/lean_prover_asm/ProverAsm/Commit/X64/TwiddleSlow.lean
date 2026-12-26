@@ -315,7 +315,8 @@ theorem twiddle_slow [Host] {k : Nat} (hp : Placed code k) {dim layer block : Na
   have hal : (lab ".LCPI638_0").toNat % 32 = 0 := by
     have := (htab _ (show (".LCPI638_0", [0, 1, 2, 3].flatMap wordBytes) ∈ twiddleTables by
       simp [twiddleTables])).1.2
-    exact (by simpa [Statement.tableAlign] using this : (Kraken.label! ".LCPI638_0").toBitVec.toNat % 32 = 0)
+    rw [show Statement.tableAlign ".LCPI638_0" = 32 by decide] at this
+    exact this
   have halign : ((alignFact 2 32).1.eval env).toNat < (alignFact 2 32).2 := by
     simp only [alignFact, Sym.eval, BinOp.apply, low_W64, ext_W64]
     rw [show env.base 2 = lab ".LCPI638_0" from rfl, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero,

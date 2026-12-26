@@ -27,10 +27,10 @@ theorem lenOf_le (y : LeavesJob) (t : Nat) : lenOf y t ≤ 2048 := Nat.min_le_le
 
 /-- **Slots survive a change of memory that misses them.** -/
 theorem SlotsAt.keep {d d' : DataMem} {a : BitVec 64} {xs : Array (Option LeanVM.Parameters.E)}
-    (h : SlotsAt d a xs) (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (h : SlotsAt d a xs) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ i < 24 * xs.size, ¬ W (a + BitVec.ofNat 64 i)) : SlotsAt d' a xs := by
   obtain ⟨hnw, hm, hb⟩ := h
-  refine ⟨hnw, hm.of_kept hk, fun i hi v hv j hj ↦ ?_⟩
+  refine ⟨hnw, fun i hi ↦ by rw [hs _ (hW i hi)]; exact hm i hi, fun i hi v hv j hj ↦ ?_⟩
   have hl : v.toBytes.length = 24 := eLen v
   have e : off a (24 * i) + BitVec.ofNat 64 j = a + BitVec.ofNat 64 (24 * i + j) := by
     rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
@@ -77,12 +77,12 @@ theorem Ok.notLow (hx : Ok x) {o i : Nat} (ho : 192 ≤ o) (h : o + i < fsz + 8)
 
 /-- **Writes below the stages keep the model's state in memory.** -/
 theorem StAt.low (hx : Ok x) {t : Nat} {st : Levels × Stages} {d d' : MachineData} (h : StAt x t st d)
-    (hk : Kept d.dmem d'.dmem) (hs : SameOutside d.dmem d'.dmem (InRange x.fb 192)) : StAt x t st d' := by
+    (hs : SameOutside d.dmem d'.dmem (InRange x.fb 192)) : StAt x t st d' := by
   have hl := lenOf_le x.y t
   have hf : fsz = 64752 := rfl
   obtain ⟨hlv, h1, h2, h3⟩ := h
-  refine ⟨fun p hp ↦ ?_, SlotsAt.keep h1 hk hs fun i hi ↦ ?_, SlotsAt.keep h2 hk hs fun i hi ↦ ?_,
-    SlotsAt.keep h3 hk hs fun i hi ↦ ?_⟩
+  refine ⟨fun p hp ↦ ?_, SlotsAt.keep h1 hs fun i hi ↦ ?_, SlotsAt.keep h2 hs fun i hi ↦ ?_,
+    SlotsAt.keep h3 hs fun i hi ↦ ?_⟩
   · rw [hs p fun hin ↦ ?_]
     · exact hlv p hp
     · have hnw := hx.frameNoWrap
@@ -96,7 +96,7 @@ theorem StAt.low (hx : Ok x) {t : Nat} {st : Levels × Stages} {d d' : MachineDa
 /-- **A leaf that writes only the frame's words below the stages.** -/
 theorem Ok.lowWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true) :
     SameOutside st.data.dmem d'.dmem (InRange x.fb 192) ∧ Kept st.data.dmem d'.dmem := by
   have h17 : g 17 = x.fb := by
@@ -118,7 +118,7 @@ theorem Ok.lowWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 6
 /-- A leaf writing below the stages keeps the runtime, the stages and the output. -/
 theorem Ok.lowKeep {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true)
     (hrt : Rt x st.data) {t : Nat} {sm : Levels × Stages} (hst : StAt x t sm st.data) :
     Rt x d' ∧ StAt x t sm d' := by
@@ -129,7 +129,7 @@ theorem Ok.lowKeep {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 
   have hs' : SameOutside st.data.dmem d'.dmem (scratchRet x.m0 x.S) := hs.mono fun a h ↦ by
     have := (inRange_iff (by omega)).mp h
     exact hx.frameRet this.1 (by omega)
-  exact ⟨(hx.stackKeep hs' hk hrt).1, StAt.low hx hst hk hs⟩
+  exact ⟨(hx.stackKeep hs' hk hrt).1, StAt.low hx hst hs⟩
 
 end
 
@@ -143,19 +143,19 @@ section
 variable [Host] {x : Ctx}
 
 /-- **A task's first chunk**: fresh levels over the memory before the task, fresh stages. -/
-theorem Ok.stAt_fresh (hx : Ok x) {t : Nat} {d : MachineData} (hk : Kept x.m0.dmem d.dmem)
+theorem Ok.stAt_fresh (hx : Ok x) {t : Nat} {d : MachineData} (hk : KeptRel (rtRel x.σ0.own) x.m0.dmem d.dmem)
     (hm : MemT x t d) : StAt x t (stC x.y t 0) d := by
   have hl := lenOf_le x.y t
   have hf : fsz = 64752 := rfl
   have hfit : ∀ l < 3, ∀ s < 3, NoWrap (x.y.bases l s) (24 * x.y.levelLen l s) :=
     fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.1
   refine ⟨lvAt_none hfit hm, ?_, ?_, ?_⟩
-  · obtain ⟨a, b, -⟩ := hx.framePart (o := 15552) (n := 24 * lenOf x.y t) (by omega)
-    exact slotsAt_rep (by show _ ≤ 2048; omega) a (b.of_kept hk)
-  · obtain ⟨a, b, -⟩ := hx.framePart (o := 3264) (n := 24 * (lenOf x.y t / 4)) (by omega)
-    exact slotsAt_rep (by show _ ≤ 2048 / 4; omega) a (b.of_kept hk)
-  · obtain ⟨a, b, -⟩ := hx.framePart (o := 192) (n := 24 * (lenOf x.y t / 16)) (by omega)
-    exact slotsAt_rep (by show _ ≤ 2048 / 16; omega) a (b.of_kept hk)
+  · obtain ⟨a, -, b⟩ := hx.framePart (o := 15552) (n := 24 * lenOf x.y t) (by omega)
+    exact slotsAt_rep (by show _ ≤ 2048; omega) a fun i hi ↦ hx.stackKept hk (b i hi)
+  · obtain ⟨a, -, b⟩ := hx.framePart (o := 3264) (n := 24 * (lenOf x.y t / 4)) (by omega)
+    exact slotsAt_rep (by show _ ≤ 2048 / 4; omega) a fun i hi ↦ hx.stackKept hk (b i hi)
+  · obtain ⟨a, -, b⟩ := hx.framePart (o := 192) (n := 24 * (lenOf x.y t / 16)) (by omega)
+    exact slotsAt_rep (by show _ ≤ 2048 / 16; omega) a fun i hi ↦ hx.stackKept hk (b i hi)
 
 end
 

@@ -96,7 +96,7 @@ def closureRd [Kraken.Labels] (σ : RtState) (Sc : Nat) (c nptr lock : BitVec 64
 `closureRd` and writing only `closureWr` of the entry state, `calloc` taken as one step within them
 (`step0In`), as `Once::call`'s contract runs a closure (`OnceCallIn`). -/
 def ClosureSpecIn [Host] (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ σ c nptr lock n m, ClosurePre rt Sc σ c nptr lock n m →
+  ∀ σ c nptr lock n m, rt.pre σ → ClosurePre rt Sc σ c nptr lock n m →
     Eventually (step0In Host.exe rt (closureRd σ Sc c nptr lock m) (closureWr σ Sc c lock m))
       (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) ⟨m, Kraken.label! claimOnceClosureLabel⟩
 
@@ -323,13 +323,16 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     rw [hm1.regs _ _ q0_rsp]; rfl
   have hF8 : (F0 + 8#64).toNat = F0.toNat + 8 := toNat_add_of_lt (by omega)
   -- a stop call from RSP 8 into the frame
-  have hstk : ∀ st : MachineState, rspOf st.data = F0 + 8#64 → Kept m.dmem st.data.dmem →
+  have hF0own : ∀ i < 40, ¬σ.own (F0 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have hq : (F0 + BitVec.ofNat 64 i).toNat = F0.toNat + i := toNat_add_of_lt (by omega)
+    exact hrt.2.2.2.1 _ ((hscr _).mpr (by omega))
+  have hstk : ∀ st : MachineState, rspOf st.data = F0 + 8#64 → KeptOff σ.own m.dmem st.data.dmem →
       8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8 := fun st hr hk ↦ by
     rw [hr, BitVec.add_sub_cancel]
-    exact ⟨by rw [hF8]; omega, fun i hi ↦ hk _ (hfm i (by omega))⟩
+    exact ⟨by rw [hF8]; omega, fun i hi ↦ hk _ (hF0own i (by omega)) (hfm i (by omega))⟩
   have hstop : ∀ {d d' : Nat} {lv : List Leaf}, run code (jumpTable code) [] d stopS = some lv →
       (∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') → ∀ st : MachineState,
-      st.pc = Host.addrOf (k + d) → rspOf st.data = F0 + 8#64 → Kept m.dmem st.data.dmem →
+      st.pc = Host.addrOf (k + d) → rspOf st.data = F0 + 8#64 → KeptOff σ.own m.dmem st.data.dmem →
       Eventually tr (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ AtStop st) st :=
     fun hw hl st hpc hr hk ↦ by
       obtain ⟨h8, hmap⟩ := hstk st hr hk
@@ -343,7 +346,8 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     have hpc : st1.pc = Host.addrOf (k + b9Offset) := by
       rw [hpc1, e3, hz]; simp only [beq_self_eq_true, ↓reduceIte]; rw [hp.label label_6_at, label_6_eq]
     exact hstop w9 (fun lf hlf ↦ by
-      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st1 hpc hrsp1 hk01
+      simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st1 hpc hrsp1
+        (Kept.off hk01)
   have hpc1' : st1.pc = Host.addrOf (k + b1Offset) := by
     rw [hpc1, e3]; simp only [beq_iff_eq, hz, ↓reduceIte]; rw [Nat.add_assoc, b0_next]
   -- `b1`: `n` and its sign
@@ -366,7 +370,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
       rw [hm2.regs _ _ q1_rsp]; rfl
     exact hstop w2 (fun lf hlf ↦ by
       simp only [List.mem_singleton] at hlf; subst hlf; exact ⟨_, by simp [stopEntries], rfl⟩) st2 hpc hrsp2
-      (hm2.kept hwf)
+      (Kept.off (hm2.kept hwf))
   have hpc2' : st2.pc = Host.addrOf (k + b3Offset) := by
     rw [hpc2]; simp only [hneg, Bool.not_false, ↓reduceIte]; rw [hp.label label_2_at, label_2_eq]
   have hn64 : n < 2 ^ 64 := hwn.1
@@ -465,8 +469,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     exact ⟨.inl hw, hw⟩
   obtain ⟨σ', ⟨hpost, halloc, hhk45⟩, hzero⟩ := hcp
   simp only [hnn] at halloc hzero
-  have hk45 : Kept st4.data.dmem st5.data.dmem := hpost.1.2
-  have hk05 : Kept m.dmem st5.data.dmem := hk04.trans hk45
+  have hk05 : KeptOff σ.own m.dmem st5.data.dmem := (Kept.off hk04).step hpost.keepOff fun _ h ↦ .inl h
   have hsc4 : ∀ q, scratch st4.data Sc q → F0.toNat - Sc ≤ q.toNat ∧ q.toNat < F0.toNat := fun q hq ↦ by
     rw [scratch_iff (by rw [ersp4, hF0]; simp only [hSdef, closureFrame] at hS; omega), ersp4] at hq
     exact hq
@@ -481,8 +484,9 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
   -- `b5`: the result tested
   let env2 := frameEnv m st5.data 32 [(lock, 16)]
   have hwf2 : env2.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ hk05 _ (hfm i hi), by show F0.toNat + 40 ≤ 2 ^ 64; omega⟩,
-      ⟨fun i hi ↦ hk05 _ (hlm i hi), show lock.toNat + 16 ≤ 2 ^ 64 by omega⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
+    refine Env.wf_of ⟨⟨fun i hi ↦ hk05 _ (hF0own i hi) (hfm i hi), by show F0.toNat + 40 ≤ 2 ^ 64; omega⟩,
+      ⟨fun i hi ↦ hk05 _ (hlown _ (inRange_base_add hi)) (hlm i hi), show lock.toNat + 16 ≤ 2 ^ 64 by omega⟩, trivial⟩
+        (List.pairwise_pair.mpr ?_)
     show F0.toNat + 40 ≤ lock.toNat ∨ lock.toNat + 16 ≤ F0.toNat
     omega
   have hWr2 : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env2.regions[r]? = some (b, n) → r ∉ env2.roRegions → ∀ i < n,
@@ -591,7 +595,8 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     · rw [hm7.regs _ _ hr148]; exact hpush 24 (by omega) (by omega) (v := .reg .r14) (by rw [q4_mem, q0_mem]; decide)
     · exact hkr _ (by simp)
   refine ⟨?_, ?_, hm7.df.trans hdf5, σ', pp,
-    ⟨⟨hsv, (hk05.trans hk57)⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ⟨⟨hsv, (hk05.trans_kept hk57).mono fun _ ↦ .inl⟩, ?_, LiveApart.of_kept hpost.2.2.1 hk57, ?_, ?_, ?_,
+      hpost.threads⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- the return address
     rw [hpc7]
     exact load_ret (F := 32) (rest := [(lock, 16)]) (StackOk.mono hst (by omega)) fun j hj ↦ by
@@ -618,7 +623,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
         exact hq (.inr (.inl ((scratch_iff hS).mpr (by omega))))
       · exact hq (.inr (.inr (.inl (.inl h))))
   · exact fun q ho ↦ (hown' q ho).elim .inl fun h ↦ .inr (.inl h)
-  · exact GotSlots.of_sameOutside hpost.2.2.2.2.2 hso57 hlgot
+  · exact GotSlots.of_sameOutside hpost.got hso57 hlgot
   · exact hown'
   · -- the block, handed out
     obtain ⟨hmap, hnw, hall⟩ := hhand
@@ -659,7 +664,7 @@ theorem closure_run (hp : Placed code k) {rt : Runtime} {Sc : Nat} {σ : RtState
     exact this
   · -- the hole: the frame and `c`'s word, then `calloc`'s, then `lock`, all mapped bytes
     refine ((HoleKept.of_sameOutside hso4 fun q hq ↦ ?_).trans hhk45).trans
-      (HoleKept.of_sameOutside hso57 fun q hq ↦ hk05 q (hlm.isSome_of_inRange hq))
+      (HoleKept.of_sameOutside hso57 fun q hq ↦ hk05 q (hlown q hq) (hlm.isSome_of_inRange hq))
     rcases hq with hq | hq
     · exact hfm.isSome_of_inRange (by unfold InRange at hq ⊢; omega)
     · exact hcm.isSome_of_inRange (by unfold InRange at hq ⊢; omega)
@@ -671,9 +676,10 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
     fun m' ⟨h1, h2, h3, _⟩ ↦ hcal σ m' ⟨h1, h2, h3⟩
 
 /-- **The closure meets its contract, its accesses confined**: `calloc`, called within them, one step. -/
-theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} : ClosureSpecIn rt Sc :=
-  fun σ _ _ _ _ _ hpre ↦ closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
-    fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr (.inr ⟨Sc, σ, rfl, h1, h2, h3, h4, fun _ h ↦ h⟩)))
+theorem closure_specIn (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hb : rt.budget ≤ Sc) : ClosureSpecIn rt Sc :=
+  fun σ _ _ _ _ _ hσ hpre ↦ closure_run hp hpre (fun _ _ h ↦ .inl (step1Acc_iff.mp h))
+    fun _ ⟨h1, h2, h3, h4⟩ ↦ .step _ _ (.inr (.inr
+      ⟨Sc, σ, ⟨hb, hσ⟩, rfl, h1, h2, h3, fun q hq ↦ h4 q (.inr (.inr hq)), fun _ h ↦ h⟩))
       fun _ h ↦ .done _ h
 
 end

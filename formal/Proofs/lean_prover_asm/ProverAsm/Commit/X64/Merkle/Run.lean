@@ -1,6 +1,8 @@
 module
 
 public import Elf.X64.Sym.Cfg.Rt
+public import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Contract.Commit.Merkle
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.Hole
@@ -45,6 +47,7 @@ structure RtF (σ : RtState) (d : DataMem) : Prop where
   own : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p
   blks : ∀ b ∈ σ.live, b ∉ σ0.live → Blk σ0 m0 σ b.1 b.2
   hole : ∀ p, InHole p → Unm m0 p → (d.get? p).isNone
+  threads : SameThreads σ0 σ
 
 variable {rt σ0 m0}
 
@@ -54,7 +57,8 @@ theorem RtF.mapped {σ : RtState} {d : DataMem} (h : RtF rt σ0 m0 σ d) :
   fun b hb => (h.apart.2.2 b hb).1
 
 theorem rtF_entry {S : Nat} (h : RtPre rt S σ0 m0) : RtF rt σ0 m0 σ0 m0.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h, fun _ hb hn => absurd hb hn, fun _ _ h => h⟩
+  ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, fun _ h => h, fun _ h => .inl h, fun _ hb hn => absurd hb hn, fun _ _ h => h,
+    rfl, rfl⟩
 
 /-- **A write outside the runtime's memory and its GOT slots** keeps `RtF`. -/
 theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk : Kept d d')
@@ -67,7 +71,7 @@ theorem rtF_frame {σ : RtState} {d d' : DataMem} (h : RtF rt σ0 m0 σ d) (hk :
     fun p hp hu => by
       have h0 := h.hole p hp hu
       rw [hs p fun hW => by have := hm p hW; rw [Option.isNone_iff_eq_none.mp h0] at this; cases this]
-      exact h0⟩
+      exact h0, h.threads⟩
 
 omit [Kraken.Labels] in
 theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ b n)
@@ -77,22 +81,16 @@ theorem Blk.keep {σ σ' : RtState} {b : BitVec 64} {n : Nat} (h : Blk σ0 m0 σ
 /-- **A runtime call** keeps `RtF`, given that the call keeps the live blocks and each block it makes live is
 one the run allocated. -/
 theorem rtF_post {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {d1 d2 : MachineData}
-    (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : Kept m0.dmem d1.dmem) (hp : RtPost rt S σ σ' G d1 d2)
+    (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : KeptOff σ0.own m0.dmem d1.dmem) (hp : RtPost rt S σ σ' G d1 d2)
     (hh : HoleKept d1 d2) (hG : ∀ p, G p → σ0.own p ∨ Unm m0 p) (hkeep : KeepsLive σ σ')
     (hnew : ∀ b ∈ σ'.live, b ∉ σ.live → Blk σ0 m0 σ' b.1 b.2) : RtF rt σ0 m0 σ' d2.dmem := by
-  refine ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
+  refine ⟨hp.2.1, hp.2.2.1, hp.got, fun b hb => hkeep b (h.keeps b hb), fun p hp' => ?_,
     fun b hb hb0 => if hbs : b ∈ σ.live then (h.blks b hbs hb0).keep hkeep else hnew b hb hbs,
-    fun p hp' hu => hh p hp' (h.hole p hp' hu)⟩
+    fun p hp' hu => hh p hp' (h.hole p hp' hu),
+    hp.threads.1.trans h.threads.1, hp.threads.2.trans h.threads.2⟩
   rcases hp.2.2.2.2.1 p hp' with h1 | h1 | h1
   · exact h.own p h1
-  · refine .inr ?_
-    unfold Unm
-    cases h0 : m0.dmem.get? p with
-    | none => rfl
-    | some _ =>
-      have := hk0 p (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h1] at this
-      cases this
+  · exact ProverX64V3Clmul.Runtime.isNone_of_keptOff hk0 h1
   · exact hG p h1
 
 omit [Kraken.Labels] in
@@ -120,32 +118,22 @@ theorem new_cons {σ σ' : RtState} {p : BitVec 64} {n : Nat} (h : σ'.live = (p
 
 /-- **The block an allocation handed out** is a `Blk`. -/
 theorem blk_alloc {S : Nat} {σ σ' : RtState} {d1 d2 : MachineData} {p : BitVec 64} {n : Nat}
-    (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : Kept m0.dmem d1.dmem)
+    (h : RtF rt σ0 m0 σ d1.dmem) (hk0 : KeptOff σ0.own m0.dmem d1.dmem)
     (hH : Handed S σ σ' (fun _ ↦ False) d1 d2 p n) (hn : 0 < n) (hl : σ'.live = (p, n) :: σ.live) :
     Blk σ0 m0 σ' p n := by
-  have hbyte : ∀ i < n, σ.own (p + BitVec.ofNat 64 i) ∨ Unm m0 (p + BitVec.ofNat 64 i) := by
+  have hbyte : ∀ i < n, σ0.own (p + BitVec.ofNat 64 i) ∨ Unm m0 (p + BitVec.ofNat 64 i) := by
     intro i hi
     rcases (hH.2.2 i hi).1 with h1 | h1 | h1
-    · exact .inl h1
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? (p + BitVec.ofNat 64 i) with
-      | none => rfl
-      | some _ =>
-        have := hk0 _ (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h1] at this
-        cases this
-    · exact h1.elim
-  refine ⟨by rw [hl]; exact List.mem_cons_self, fun hin => ?_, hH.2.1, fun i hi => ?_⟩
-  · have hlive := h.keeps _ hin
-    have hm := h.mapped _ hlive 0 hn
-    rcases (hH.2.2 0 hn).1 with h1 | h1 | h1
-    · exact h.apart.1 _ hlive 0 hn h1
-    · rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
-    · exact h1
-  · rcases hbyte i hi with h1 | h1
     · exact h.own _ h1
-    · exact .inr h1
+    · exact ProverX64V3Clmul.Runtime.isNone_of_keptOff hk0 h1
+    · exact h1.elim
+  refine ⟨by rw [hl]; exact List.mem_cons_self, fun hin => ?_, hH.2.1, hbyte⟩
+  have hlive := h.keeps _ hin
+  have hm := h.mapped _ hlive 0 hn
+  rcases (hH.2.2 0 hn).1 with h1 | h1 | h1
+  · exact h.apart.1 _ hlive 0 hn h1
+  · rw [Option.isNone_iff_eq_none.mp h1] at hm; cases hm
+  · exact h1
 
 omit [Kraken.Labels] in
 /-- An address the runtime does not own at the entry and that is data memory then is no byte of a

@@ -57,7 +57,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
   have hun : (rC2.recs.all fun q => untouched wGC2.S0 0 q.1 q.2) = true := gC2_writes
   have hF := GFacts.leaf hpre hS hA hA0 hm hw (fun h => cutG_lim hA (by decide) h) hun (by decide)
   have hb0 := frame_region (d := st.data) hA hA0
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hreg : ∀ (r : Reg64) (o : Nat), wGC2.S0.reg r = some (.ptr 0 o) →
       reg st1.data r = fr0 m0 + BitVec.ofNat 64 o := fun r o h => by
     rw [show reg st1.data r = _ from hm.regs r _ h]
@@ -69,7 +69,7 @@ theorem gC2_step (hp : Placed code k) (hpair : PairSpec rt Sr) (hSr : Sr + 2064 
   have hmapF : ∀ o, 8 ≤ o → o + 24 ≤ 2064 → Mapped st1.data.dmem (fr0 m0 + BitVec.ofNat 64 o) 24 :=
     fun o h8 ho j hj => by
       rw [addr_add]
-      exact hk1 _ (frame_mine hpre hS (by omega)).1
+      exact (frame_mine hpre hS (by omega)).getRt hk1
   have hshape : ∀ s, GAt rC2 st1.data.dmem (fr0 m0) s →
       ∃ v0 v1 v2 v3 v4 v5, s.vecs = [v0, v1, v2, v3, v4, v5] ∧ s.forms = [] := fun s hat => by
     have hl6 : s.vecs.length = 6 := hat.1.2.1

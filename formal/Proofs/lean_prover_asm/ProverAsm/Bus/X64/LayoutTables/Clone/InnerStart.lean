@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {h : Nat}
 
 /-- **The node over its first child's clone**, after a leaf of `ib` that writes the start. -/
 theorem start_inner (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S) (hh : 0 < h)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st (rtRel σ0.own))
     {σ : RtState} {c : Node} (h25 : g 25 = c.addr) (hB : Built rt σ0 m0 σ st.data (h - 1) c [(g 29, 640)])
     {Sy : SState} {st' : MachineState} (hm : Match (ib.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : LimStart lim = true)
@@ -197,9 +197,9 @@ theorem add1_toNat {x : BitVec 64} (hx : (SBool.cmp .eq .W64 (.bin .add .W64 (.v
 /-- **The node started**: a source without keys returns the node over its first child's clone; else
 the internal loop at key `0`. -/
 theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st) :
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ib (Pib rt σ0 m0 h n) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 h n m0 st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il 0) (Pil rt σ0 m0 h n 0) g' st') st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il 0) (Pil rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨h29, hdf, hh, h28, h26, e0, σ, c, he0, h27, hent, h25, hB⟩ := hA.p
   have hstd : Std0 ib = true := by decide +kernel
   have h4 : ib.rs[4]? = some (4, Node.size (edgesOf n)) := by

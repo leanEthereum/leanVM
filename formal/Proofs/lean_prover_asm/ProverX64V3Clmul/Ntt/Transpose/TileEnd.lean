@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {x : Ctx}
 leaves tile `t` done, the bytes the closure only reads as at the entry and the runtime as at the
 head. -/
 theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st) {S : SState} {st' : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) {S : SState} {st' : MachineState}
     (hm : Match (c30.envAt k g st.data) S st'.data) (hwi : writesWithin S [(8, 0, 8)] = true)
     (hfl : ∀ i < 8, findWrite 8 i S.mem = some (.bin .add .W64 (.load 8 0 8) (.lit 1), i)) :
     Done x ((g 30).toNat + 1) st'.data.dmem ∧ MemOk x st'.data.dmem ∧ RtNow x st'.data ∧
@@ -72,10 +72,10 @@ theorem release (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 /-- **A tile's end** (`c30`): the borrow released, then the return with every tile done (`TlmPost`), or
 the head with the next tile. -/
 theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st) :
+    (hA : At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st := by
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st := by
   obtain ⟨⟨hHG, -, hlo, hhi, -, -, hdf⟩, -⟩ := hA.p
   let env := c30.envAt k g st.data
   have hb8 : env.regions[8]? = some (x.cell, 40) := by
@@ -105,9 +105,9 @@ theorem c30_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
       exact hok.2
     obtain ⟨hD, -, hrt, hWc⟩ := release hx hA hm hwi fun i hi ↦ (hfl i hi).1
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc hok
-    obtain ⟨σ, l, hst, -⟩ := hrt
-    refine ⟨h1, h2, by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst⟩, h3,
-      (hm.df.trans hdf).trans hx.1.symm⟩
+    obtain ⟨σ, l, hst, -, hh⟩ := hrt
+    refine ⟨h1, h2, by rw [← he]; exact hD, h4.mono fun a h ↦ ?_, ⟨σ, l, hst⟩,
+      saved_rt _ h3 fun _ ↦ hx.rel_rtMem, (hm.df.trans hdf).trans hx.1.symm, hh⟩
     rcases h with h | h | h | h
     · obtain ⟨q, hq, rest⟩ := h
       simp only [c30, base, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,

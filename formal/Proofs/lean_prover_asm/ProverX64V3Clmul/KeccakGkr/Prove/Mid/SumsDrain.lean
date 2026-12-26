@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.SumsTasks
 public import ProverAsm.Runtime.Drain
 public import ProverAsm.Model.KeccakGkr.Open.StepSumsGroups
@@ -14,7 +15,7 @@ The trampoline's contract (`SumsTrampSpec`: a `JobSpec` from the job's invariant
 effect `SumsLayout.eff`, the chunks' tasks on the buffer's entries, `Same` equality, no heap) gives
 the site's two contracts:
 
-- `sumsDrainSpec`: `SumsDrainSpec`, from `drain`'s `DrainSpecRaceFree`: the tasks are on disjoint
+- `sumsDrainSpec`: `SumsDrainSpec`, from `drain`'s return on the job (`DrainReturnAt`): the tasks are on disjoint
   regions (`SumsLayout.taskRegions`), so the claims are confined, race-free and commute
   (`regions_confined`, `regions_raceFree`, `regions_commute`), and the invariant reads none of their
   bytes (`sumsInv_frame`); the claims of the tiling, in `drain`'s order, run the tasks in order;
@@ -317,20 +318,20 @@ public section
 
 variable [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64}
 
-/-- **`drain` on the published sums job**: `SumsDrainSpec` from `drain`'s contract for race-free
-jobs and the trampoline's. -/
-theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec rt S T tbs off cell) :
+/-- **`drain` on the published sums job**: `SumsDrainSpec` from `drain`'s return on the job and the trampoline's. -/
+theorem sumsDrainSpec (hd : ∀ y w0 σ lines, DrainReturnAt rt S cell off T (sumsJob y) 0 w0 σ tbs lines) (ht : SumsTrampSpec rt S T tbs off cell)
+    (hcg : CellsGot T tbs off) :
     SumsDrainSpec rt S T tbs off cell := by
   intro σ lines y w0 m ⟨hdp, ⟨hm, hrt, htls, hoff, hstk, hbuf⟩, hap⟩
   have hT := y.taskRegions hm.buf.2 (fun i hi h ↦ (hap _ h).1 (inRange_of_lt _ hi)) y.tasks
   have he := regions_commute hT
   have hu := upToBlocks_eq y.eff
-  refine (hd T (sumsJob y) 0 w0 y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
-    (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines
-    (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in _) (fun _ _ _ ↦ rfl) (regions_confined hT)
+  refine (hd y w0 σ lines y.eff Eq _ _ (regionsW y.reg y.tasks) (fun _ _ ↦ False)
+    (fun _ ↦ False) (SumsInv y) (SumsJ y) (fun _ _ ↦ True) (fun _ ↦ False)
+    (fun _ ↦ []) (fun _ ↦ True) hu ((ht y).in (fun _ ↦ rfl) _) (fun _ _ _ ↦ rfl) (regions_confined hT)
     (sumsInv_frame y)
     (readyFrame_true _) (invSame_eq _) (readySame_eq _) (freeFrame_none _ _ _)
-    (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo m
+    (regions_raceFree hT) (fun _ hp ↦ hp.elim) he.upTo hcg m
     ⟨hdp, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, allReady_true _ _ _ _, heapPre_nil,
       hrt, htls, hoff, hstk, fun _ _ ↦ trivial⟩).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
@@ -340,7 +341,7 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
       m.dmem).trans (runClaims_regions (f := y.task) (n := y.tasks) hti m.dmem))
   -- A byte of the buffer is none that `drain` leaves unstated.
   have hframe : ∀ p, InRange y.buf (48 * y.n) p → ¬ (scratch m (S + drainFrame) p ∨
-      InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p ∨ False ∨
+      (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 p ∨ Counts (reg m .rdi) p) ∨ False ∨
       (RtMem σ T lines m.dmem p ∧ ¬ NewLive σ σ' T lines lines' p)) := fun p hp ↦ by
     rintro (h | h | h | ⟨h, -⟩)
     · exact hstk p (LibcWitness.scratch_scratchRet h) (.inr hp)
@@ -357,7 +358,8 @@ theorem sumsDrainSpec (hd : DrainSpecRaceFree rt S cell off) (ht : SumsTrampSpec
 
 /-- **The trampoline on all the tasks**: `SumsInlineSpec` from the trampoline's contract on the one
 claim `[0, ⌈n / w⌉)`. -/
-theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
+theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell)
+    (hcg : CellsGot T tbs off) :
     SumsInlineSpec rt S T tbs off cell := by
   intro σ lines y w0 m ⟨hdi, hsi, hdx, hstk, h16, hdf, hcw, hw0, hm, hrt, htls, hoff, hsj, hbuf⟩
   have htn := y.tasks_eq hm.nLog9 hm.n_pos
@@ -373,7 +375,7 @@ theorem sumsInlineSpec (ht : SumsTrampSpec rt S T tbs off cell) :
   have hcell : ∀ i < 8, ¬ InRange y.buf (48 * y.n) (rspOf m + BitVec.ofNat 64 i) := fun i hi h ↦
     hsj _ (LibcWitness.slot_scratchRet hstk hi) (.inr h)
   have hT := y.taskRegions hm.buf.2 hcell y.tasks
-  refine (ht y ⟨0, y.tasks, w0⟩ hc σ lines m
+  refine (ht y hcg ⟨0, y.tasks, w0⟩ hc σ lines m
     ⟨⟨hdi, by rw [hsi]; rfl, by rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt], hstk, h16,
       hsj, hcw, ⟨⟨m.dmem, hm, fun _ h ↦ h, fun _ _ ↦ rfl⟩, hbuf⟩, trivial, hdf⟩,
       heapPre_nil, hrt, htls, hoff⟩).mono ?_

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Sort.Median3B.Cuts
 public import ProverAsm.Bus.X64.Sort.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `median3_rec<&LeafBlock>`: its contract, the memory it reads
@@ -162,7 +163,7 @@ theorem Mine.not_out (hpre : Median3BPre rt S σ v ps key m0) {a : BitVec 64} (h
 
 /-- The frame's region at a cut: its first, from 64 below the entry's RSP. -/
 theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH c P g st (rtRel σ.own))
     (hc : c.rs[0]? = some (17, 72)) {b : BitVec 64} {sz : Nat} {d : MachineData}
     (hb : (c.envAt k g d).regions[0]? = some (b, sz)) {lo hi : Nat} (hhi : hi ≤ 72) {a : BitVec 64}
     (h1 : b.toNat + lo ≤ a.toNat) (h2 : a.toNat < b.toNat + hi) :
@@ -183,7 +184,7 @@ theorem frame_region {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Pro
 /-- **The function's own bytes are as at the entry** at a cut that dirties the frame only. -/
 theorem keeps_at (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : FrameCut B) : Keeps σ S m0 st.data.dmem :=
+    (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : FrameCut B) : Keeps σ S m0 st.data.dmem :=
   fun a ha => hA.frame a fun h => by
     rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
     · obtain rfl := hc.2 q hq
@@ -196,7 +197,7 @@ theorem keeps_at (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) {B : C
 /-- **The function's own bytes are as at the entry** after a leaf from such a cut that writes the frame only. -/
 theorem keeps_leaf (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : FrameCut B)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : FrameCut B)
     (hm : Match (B.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, 64)] = true) :
     Keeps σ S m0 st'.data.dmem := fun a ha =>
   (hm.sameOutside_within hA.wf hw a fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by
@@ -217,7 +218,7 @@ theorem key_of (hpre : Median3BPre rt S σ v ps key m0) {d : DataMem} (hk : Keep
 /-- **The runtime's invariant across a leaf** that writes the frame only. -/
 theorem inv_leaf (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) {B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st) (hc : B.rs[0]? = some (17, 72))
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH B P g st (rtRel σ.own)) (hc : B.rs[0]? = some (17, 72))
     (hm : Match (B.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, 64)] = true)
     (hinv : rt.Inv σ st.data.dmem) : rt.Inv σ st'.data.dmem :=
   rt.inv_frame σ _ _ hinv fun a ho => hm.sameOutside_within hA.wf hw a fun ⟨q, hq, b, sz, hb, h1, h2⟩ => by

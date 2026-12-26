@@ -118,7 +118,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **After the store**: from `c1610k n` (the count `n`), a leaf whose writes stay in `limSlot`
 and store the reduced scalar (`stored`): the accumulators' facts on the observed sponge. -/
 theorem slot_state (he : Entry c) {n : Nat} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n) {S : SState}
     (hm : Match ((c1610k n).envAt k g st.data) S st1.data)
     (hfw : ∀ j < 240, findWrite 3 j S.mem = stored cntA (cA 0) (cA 1) c2A n j)

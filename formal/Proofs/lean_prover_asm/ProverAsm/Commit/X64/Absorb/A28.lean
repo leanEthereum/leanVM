@@ -47,12 +47,13 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
-      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
-        (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
+        (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+          (rtRel σ0.own) ∨
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
-        (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+        (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨-, -, -, ⟨h22, h21, h20, h23, hmul, -⟩, ⟨hpow, -, -, -, -⟩, -, -⟩ := hA0.p
   have hL := apre_lenB h
@@ -69,7 +70,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   -- the quotient and the remainder as ghosts 40 and 41
   have hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs)
-      (setG (setG g 40 (BitVec.ofNat 64 (R / C))) 41 (BitVec.ofNat 64 (R % C))) s0 :=
+      (setG (setG g 40 (BitVec.ofNat 64 (R / C))) 41 (BitVec.ofNat 64 (R % C))) s0 (rtRel σ0.own) :=
     At2.update (At2.update hA0 (by decide) (by decide) cS_free40 (fun _ => Iff.rfl)
       (hA0.p.of_eq fun j hj => setG_ne (by omega))) (by decide) (by decide) cS_free41 (fun _ => Iff.rfl)
       (hA0.p.of_eq fun j hj => by rw [setG_ne (by omega), setG_ne (by omega)])
@@ -114,9 +115,10 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       writesWithin Sy limF = true → st.cut ≠ 0 →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g',
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
-          (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s ∨
+          (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
+            (rtRel σ0.own) ∨
         AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
-          (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s := by
+          (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s := by
     intro Sy s hm hpc hok hw hc0'
     have hso := same_leaf hrt hS hA rfl hm hw
     have hPS : PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs g1 s.data :=

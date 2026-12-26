@@ -319,7 +319,7 @@ theorem edgeOkF_aliases {k0 : Nat} {σ : List (Nat × Sym)} {A B : Cut2} {p : Na
 theorem At2.nextF [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {S : SState} (hA : At2 k m0 fsz Out H A P g st)
+    {S : SState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {k0 : Nat} {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOkF k0 σ A B p S lim = true)
@@ -332,7 +332,7 @@ theorem At2.nextF [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
         H' (gOf σ (A.envAt k g st.data)) a)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' :=
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' rel :=
   hA.next hm hpc (edgeOk2_of_edgeOkF hok) hfr hal hbd hcov hP
 
 /-- **A leaf at a cut whose writes may also reach outer memory** (a born region the target drops):
@@ -341,7 +341,7 @@ memory at the entry. -/
 theorem At2.nextFO [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {S : SState} (hA : At2 k m0 fsz Out H A P g st)
+    {S : SState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     {k0 : Nat} {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
     (hok : edgeOkF k0 σ A B p S lim = true)
@@ -354,7 +354,7 @@ theorem At2.nextFO [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec
       InLim (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) B.dirty a ∨
         H' (gOf σ (A.envAt k g st.data)) a ∨ Out a ∨ Unm m0 a)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k m0 fsz Out H' B P' (gOf σ (A.envAt k g st.data)) st' rel := by
   have h := hA.nextF (H' := fun g a => H' g a ∨ Out a ∨ Unm m0 a) hm hpc hok hfr hal hbd hcov hP
   refine { h with frame := h.frame.mono fun a ha => ?_ }
   rcases ha with h1 | (h1 | h1 | h1) | h1 | h1

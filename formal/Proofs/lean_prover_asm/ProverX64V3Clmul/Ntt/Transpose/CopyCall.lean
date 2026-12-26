@@ -165,7 +165,7 @@ variable [Host] {k : Nat} {x : Ctx}
 a cut `A` whose regions miss them, to a cut `B` of `.L…_13`'s regions. -/
 theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st) {S : SState} {st1 : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" B.i)) {σ : List (Nat × Sym)}
     {lim : List (Nat × Nat × Nat)} (hok : callOk2 σ [] [] A B 14 S lim [] [] = true)
@@ -185,14 +185,14 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
       q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d) d) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d) d).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hP' : ∀ d : MachineData, PC x g d (o + n) → P' (gC σ [] [] (A.envAt k g st.data) d) d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) B P' g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) B P' g' st2 (rtRel x.Rel)) st1 := by
   let env := A.envAt k g st.data
   set dst := x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 o with hdst
   have hP1' := hP1
   obtain ⟨⟨hHG, hVG, hlo, hhi, hdone, hmo, hdf⟩, l, len, hIn, hle, e54, hfill, hcop⟩ := hP1'
   obtain ⟨σr, hrt, hF, -, hR⟩ := id hIn
   have h0 := hx.tlsT
-  have hk : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel x.Rel) x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   obtain ⟨hpad, htr, -, hch, -⟩ := hx.2.2.2.2.2.2.1
   have hrw : 0 < x.c.rowWords := by omega
   have hC : 0 < x.c.chunk := hch ▸ Nat.mul_pos htr hrw
@@ -227,7 +227,8 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
       hpre.1, hdf⟩
     · show Mapped st1.data.dmem (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hrdi, hrdx]
-      exact fun i hi ↦ hk _ (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 (hdstO i hi))
+      exact fun i hi ↦ hk.getRt (fun h ↦ (outByte_off hx (hdstO i hi)).2.2.2.2.1 (.inr h))
+        (mapped_of_inRange hx.2.2.2.2.2.2.2.2.1 (hdstO i hi))
     · show Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat
       rw [hrsi, hrdx, e54]
       intro i hi
@@ -291,7 +292,7 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
       rw [ProverAsm.Runtime.add_ofNat_add, show o + (j - o) = j by omega, hfill.byte hrw (by omega),
         Option.getD_some]
   let Out' : BitVec 64 → Prop := fun a ↦ x.Out a ∨ InRange dst n a
-  have hA' : At2 k x.m0 176 Out' (Hd x) A P g st :=
+  have hA' : At2 k x.m0 176 Out' (Hd x) A P g st (rtRel x.Rel) :=
     hA.reOut (fun a h ↦ h.imp id .inl)
       (fun r b m hb hr i hi h ↦ h.elim (hA.outer r b m hb hr i hi) (hreg r b m hb i hi).1)
       (fun _ a h ↦ .inl h) hA.p
@@ -305,7 +306,7 @@ theorem copy_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A B : Cut2}
           (fun a ↦ InRange dst n a ∨ scratch st1.data x.S a) :=
         fun a ha ↦ (hsc a fun h ↦ ha (.inr h)).trans (hso a fun h ↦ ha (.inl h))
       have hscr : ∀ a, scratch st1.data x.S a → scratchRet x.m0 x.n a := fun a h ↦ (hx.calleeS hrsp h).2
-      refine ⟨⟨hsame.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b m hr i hi h ↦ ?_, hkept,
+      refine ⟨⟨hsame.mono fun a h ↦ ?_, fun a h ↦ ?_, fun r b m hr i hi h ↦ ?_, Kept.toRel hkept,
           fun r hr ↦ hsaved.1 r hr⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
       rotate_left 3
       · exact fun c hc ↦ absurd hc List.not_mem_nil

@@ -7,7 +7,9 @@ public import Elf.X64.Sym.Cfg.Cut
 
 `At k m0 fsz c X P g st`: the machine `st` is at cut `c` of a function entered from `m0` (its code at `k`): the template
 holds with ghosts `g` (`Cut.S`), the fixed ghosts are the caller's (`Fixed`: ghost `r.idx` is register `r`, 16 the
-return address, 17 the frame's base, `fsz` below RSP), the caller's bytes stay mapped, memory
+return address, 17 the frame's base, `fsz` below RSP), the caller's bytes stay mapped (but the bytes `R` of
+`rel = some R`, which a call into the C library may have unmapped: `KeptRel`; the cuts of a function that
+makes such calls state `rel` from the call on, `At.ret_rel`), memory
 outside `X g` is the caller's, and the function's own facts `P g` hold. Region 0 of every cut is the frame,
 `[base, base + fsz + 8)` with ghost 17 as base and the return address its last word (`Cut.entry`).
 
@@ -122,12 +124,13 @@ def Cut.envAt (c : Cut) (k : Nat) (g : Nat → BitVec 64) (d : MachineData) : En
 
 /-- **At cut `c`** of a function entered from `m0`, with ghosts `g`. -/
 structure At (k : Nat) (m0 : MachineData) (fsz : Nat) (c : Cut) (X : (Nat → BitVec 64) → BitVec 64 → Prop)
-    (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop where
+    (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState)
+    (rel : Option (BitVec 64 → Prop) := none) : Prop where
   pc : st.pc = Host.addrOf (k + c.i)
   fixed : Fixed m0 fsz g
   wf : (c.envAt k g st.data).WFRo
   m : Match (c.envAt k g st.data) c.S st.data
-  kept : Kept m0.dmem st.data.dmem
+  kept : KeptRel rel m0.dmem st.data.dmem
   frame : SameOutside m0.dmem st.data.dmem (X g)
   p : P g st.data
 
@@ -174,7 +177,8 @@ theorem At.entry {k : Nat} {m0 : MachineData} {fsz : Nat} {rest : List (Nat × N
 /-- **A walk from a cut**: its leaves from the template. -/
 theorem At.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k : Nat} {m0 : MachineData}
     {fsz : Nat} {A : Cut} {X : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hA : At k m0 fsz A X P g st) {lv : List Leaf}
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hp : Placed code k)
+    (hA : At k m0 fsz A X P g st rel) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv)
     {R : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
@@ -183,6 +187,18 @@ theorem At.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
 
 variable {k : Nat} {m0 : MachineData} {fsz : Nat} {A B : Cut} {X X' : (Nat → BitVec 64) → BitVec 64 → Prop}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState} {S : SState}
+
+/-- **A cut of a function that may release memory**, from one that has kept it all. -/
+theorem At.toRel {rel : Option (BitVec 64 → Prop)} (hA : At k m0 fsz A X P g st) : At k m0 fsz A X P g st rel :=
+  ⟨hA.pc, hA.fixed, hA.wf, hA.m, Kept.toRel hA.kept, hA.frame, hA.p⟩
+
+omit [Host] in
+/-- What a function that may release memory keeps, after the bytes it keeps. -/
+theorem Kept.trans_rel {rel : Option (BitVec 64 → Prop)} {d₁ d₂ d₃ : DataMem} (h₁ : Kept d₁ d₂)
+    (h₂ : KeptRel rel d₂ d₃) : KeptRel rel d₁ d₃ := by
+  cases rel with
+  | none => exact Kept.trans h₁ h₂
+  | some R => exact fun p hR hp => h₂ p hR (h₁ p hp)
 
 omit [Host] in
 theorem fixed_sv {σ : List (Nat × Sym)} (h : σ.all (fun q => decide (18 ≤ q.1)) = true) {j : Nat} (hj : j < 18) :
@@ -218,17 +234,60 @@ theorem At.next (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
     wf_inherit hv hA.wf hk (hA.kept.trans hk) hinh hro hfr, match_edge hv hm hr hvr hw hal hbd, hA.kept.trans hk,
     (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono hX, hP⟩
 
-/-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
-theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
+/-- **The regions of `B` are well formed** after a run that may have released memory: `A`'s regions are
+still mapped (`hmap`), the fresh ones are mapped at `d'` (`Fresh d'`). `wf_inherit` for `Kept`. -/
+theorem wf_inherit_rel {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut} {g g' : Nat → BitVec 64}
+    {d d' : MachineData} {ret ret' : BitVec 64}
+    (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WFRo)
+    (hmap : ∀ (r' : Nat) (b : BitVec 64) (nA : Nat), (A.regions g)[r']? = some (b, nA) → Mapped d'.dmem b nA) {p : Nat}
+    (hinh : inherits σ ex A B p = true) (hro : roOk σ ex A B p = true) (hf : Fresh d' B g' p) :
+    (B.env g' d' ret').WFRo := by
+  obtain ⟨h1, h2⟩ := inherits_spec hinh
+  have inh : ∀ r b n, r < p → (B.regions g')[r]? = some (b, n) →
+      ∃ r' nA, rmap σ ex A B r = some r' ∧ (A.regions g)[r']? = some (b, nA) ∧ n ≤ nA := by
+    intro r b n hr hb
+    obtain ⟨r', hr', hs⟩ := h1 r hr
+    obtain ⟨b', nB, nA, hB, hA⟩ := rmap_spec hv hr'
+    rw [hB, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [sizeAt_of hB, sizeAt_of hA] at hs
+    exact ⟨r', nA, hr', hA, hs⟩
+  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_,
+    fun r r' b b' n n' hr hne hb hb' => ?_⟩
+  · by_cases hr : r < p
+    · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
+      have := hwf.noWrap r' b nA hA
+      omega
+    · exact (hf r (by omega) b n hb).2.1
+  · by_cases hr : r < p
+    · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
+      exact hmap r' b nA hA i (by omega)
+    · exact (hf r (by omega) b n hb).1 i hi
+  · have hr : r ∉ B.ro := hr
+    by_cases hr1 : r < p
+    · by_cases hr2 : r' < p
+      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inh r b n hr1 hb
+        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inh r' b' n' hr2 hb'
+        have hne' : r1' ≠ r2' := fun he => h2 r hr1 r' hr2 hne (by rw [hm1, hm2, he])
+        have := hwf.disjointOf r1' r2' b b' nA1 nA2 (roOk_spec hro hr1 hm1 hr) hne' hA1 hA2
+        omega
+      · have := (hf r' (by omega) b' n' hb').2.2 r b n hne hb (.inr hr)
+        unfold Apart at this
+        omega
+    · have := (hf r (by omega) b n hb).2.2 r' b' n' (Ne.symm hne) hb' (.inl hr)
+      exact this
+
+/-- **A `ret` leaf's registers**: the contract's return, RSP and the callee-saved registers, from the
+fixed ghosts. -/
+theorem Fixed.exit (hf : Fixed m0 fsz g) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
     (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : exitOk fsz A S a lim = true) :
-    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Saved m0 st'.data ∧
-      SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      ∀ q, calleeSaved q = true → st'.data.regs.get64 q = m0.regs.get64 q := by
   simp only [exitOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
-  obtain ⟨⟨⟨rfl, hsp⟩, hcs⟩, hlim⟩ := hok
-  have hk := hm.kept_ro hA.wf
-  refine ⟨hpc.trans (by rw [show (Sym.var 16).eval _ = g 16 from rfl, hA.fixed.ret]; rfl), ?_,
-    ⟨fun q hq => ?_, hA.kept.trans hk⟩, hA.frame.trans (hm.sameOutside_within hA.wf hlim)⟩
+  obtain ⟨⟨⟨rfl, hsp⟩, hcs⟩, -⟩ := hok
+  refine ⟨hpc.trans (by rw [show (Sym.var 16).eval _ = g 16 from rfl, hf.ret]; rfl), ?_,
+    fun q hq => ?_⟩
   · split at hsp
     · rename_i r o h
       simp only [Bool.and_eq_true, beq_iff_eq] at hsp
@@ -244,10 +303,56 @@ theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) 
           rfl
         rw [show rspOf st'.data = _ from hm.regs .rsp _ h]
         show (A.envAt k g st.data).base r + BitVec.ofInt 64 ((fsz + 8 : Nat) : Int) = _
-        rw [hb, BitVec.ofInt_natCast, BitVec.ofNat_add, ← BitVec.add_assoc, hA.fixed.base]
+        rw [hb, BitVec.ofInt_natCast, BitVec.ofNat_add, ← BitVec.add_assoc, hf.base]
     · cases hsp
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]
-    exact hA.fixed.regs q
+    exact hf.regs q
+
+/-- **A `ret` leaf of a cut that may have released memory**: the contract's return, RSP and `SavedRel`,
+and the frame. -/
+theorem At.exit_rel {rel : Option (BitVec 64 → Prop)} (hA : At k m0 fsz A X P g st rel)
+    (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
+    (hok : exitOk fsz A S a lim = true) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ SavedRel rel m0 st'.data ∧
+      SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
+  obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hok
+  simp only [exitOk, Bool.and_eq_true] at hok
+  exact ⟨h1, h2, .of h3 (hA.kept.trans (hm.kept_ro hA.wf)),
+    hA.frame.trans (hm.sameOutside_within hA.wf hok.2)⟩
+
+/-- **A leaf at a cut of a function that may have released memory**: `At.next`, with `B`'s fresh
+regions mapped at the leaf's state. -/
+theorem At.next_rel {rel : Option (BitVec 64 → Prop)} (hA : At k m0 fsz A X P g st rel)
+    (hm : Match (A.envAt k g st.data) S st'.data)
+    (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
+    (hok : edgeOk σ A B p S lim = true) (hfr : Fresh st'.data B (gOf σ (A.envAt k g st.data)) p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data) =
+      (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds,
+      (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
+    (hX : ∀ a, X g a ∨ InLim (A.envAt k g st.data) lim a → X' (gOf σ (A.envAt k g st.data)) a)
+    (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
+    At k m0 fsz B X' P' (gOf σ (A.envAt k g st.data)) st' rel := by
+  simp only [edgeOk, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨hfx, hr⟩, hvr⟩, hw⟩, hinh⟩, hro⟩, hlim⟩ := hok
+  have hv : GOk σ [] (A.envAt k g st.data) (gOf σ (A.envAt k g st.data)) := fun _ _ => rfl
+  have hk := hm.kept_ro hA.wf
+  exact ⟨hpc, hA.fixed.of_low fun j hj => by simp only [gOf, fixed_sv hfx hj]; rfl,
+    wf_inherit_rel hv hA.wf (fun r' b nA hA' i hi => hk _ (hA.wf.mapped r' b nA hA' i hi)) hinh hro hfr,
+    match_edge hv hm hr hvr hw hal hbd, hA.kept.trans hk,
+    (hA.frame.trans (hm.sameOutside_within hA.wf hlim)).mono hX, hP⟩
+
+/-- **A `ret` leaf**: the contract's return, RSP and `Saved`, and the frame. -/
+theorem At.exit (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st'.data) {a : Sym}
+    (hpc : st'.pc = Int64.ofBitVec (a.eval (A.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
+    (hok : exitOk fsz A S a lim = true) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ Saved m0 st'.data ∧
+      SameOutside m0.dmem st'.data.dmem (fun q => X g q ∨ InLim (A.envAt k g st.data) lim q) := by
+  obtain ⟨h1, h2, h3⟩ := hA.fixed.exit hm hpc hok
+  simp only [exitOk, Bool.and_eq_true] at hok
+  exact ⟨h1, h2, ⟨h3, hA.kept.trans (hm.kept_ro hA.wf)⟩,
+    hA.frame.trans (hm.sameOutside_within hA.wf hok.2)⟩
 
 omit [Host] in
 /-- The frame's base, from the fixed ghosts. -/
@@ -432,6 +537,66 @@ theorem At.ret {g' : Nat → BitVec 64} {st1 st2 : MachineState} (hA : At k m0 f
     simp only [Bool.or_eq_true, Bool.and_eq_true] at hc
     rcases hc with ⟨hcs, hc⟩ | ⟨hrsp, hc⟩
     · rw [hsv.1 q.1 hcs]
+      exact regOk_eval hv hm hc
+    · split at hc
+      · rename_i r o r' o' hs ht
+        simp only [Bool.and_eq_true, beq_iff_eq] at hc
+        obtain ⟨rfl, rfl⟩ := hc
+        rw [Reg64.eq_of_beq hrsp, tsub_eval hv ht]
+        show rspOf st2.data = (A.envAt k g st.data).base r + BitVec.ofInt 64 (o + 8)
+        rw [hsp2, show rspOf st1.data = _ from hm.regs .rsp _ hs, BitVec.ofInt_add, ← BitVec.add_assoc]
+        rfl
+      · cases hc
+  · obtain ⟨r', b, nA, hA', hr', hsz, hb, hby⟩ := wordOk_bytes (d' := st2.data)
+      (ret' := (Host.addrOf (k + B.ret)).toBitVec) hv hm (List.all_eq_true.mp hw w hw')
+    rw [hb, ← hby j hj]
+    exact hso _ (hR w hw' r' b nA hA' hr' j hj)
+
+/-- **A callee's return at a cut, for a callee that may release memory** (`At.ret` with `SavedRel`): the
+machine is at `B` of a function that has kept its entry's data memory but for `rel`. The bytes of `A`'s
+regions are still mapped (`hmap`). -/
+theorem At.ret_rel {rel : Option (BitVec 64 → Prop)} {g' : Nat → BitVec 64} {st1 st2 : MachineState}
+    (hA : At k m0 fsz A X P g st) (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    (hpc2 : st2.pc = Host.addrOf (k + i)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hsv : SavedRel rel st1.data st2.data) {R : BitVec 64 → Prop}
+    (hso : SameOutside st1.data.dmem st2.data.dmem R) (hi : B.i = i) {σ : List (Nat × Sym)}
+    {ex : List Nat} {p : Nat} {lim : List (Nat × Nat × Nat)} (hok : retOk σ ex A B p S lim = true)
+    (hv : GOk σ ex (A.envAt k g st.data) g')
+    (hR : ∀ w ∈ B.words, ∀ r' b nA, (A.regions g)[r']? = some (b, nA) →
+      rmap σ ex A B w.r = some r' → ∀ j < w.n, ¬R (b + BitVec.ofNat 64 (w.off + j)))
+    (hmap : ∀ (r' : Nat) (b : BitVec 64) (nA : Nat), (A.regions g)[r']? = some (b, nA) →
+      Mapped st2.data.dmem b nA)
+    (hfr : Fresh st2.data B g' p)
+    (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g' st2.data) =
+      (B.envAt k g' st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
+    (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' st2.data)).toNat < q.2)
+    (hX : ∀ a, X g a ∨ InLim (A.envAt k g st.data) lim a ∨ R a → X' g' a)
+    (hP : P' g' st2.data) : At k m0 fsz B X' P' g' st2 rel := by
+  simp only [retOk, Bool.and_eq_true] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨hfx, hex⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hro⟩, hlim⟩ := hok
+  have hk := hm.kept_ro hA.wf
+  have hsvr : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r := by
+    cases rel <;> exact hsv.1
+  have hsvk : KeptRel rel st1.data.dmem st2.data.dmem := by
+    cases rel <;> exact hsv.2
+  refine ⟨by rw [hi]; exact hpc2, hA.fixed.of_low fun j hj => ?_,
+    wf_inherit_rel hv hA.wf hmap hinh hro hfr,
+    Cut.match_of (fun q hq => ?_) (fun w hw' j hj => ?_) hal
+      (fun p hp => by simp [List.isEmpty_iff.mp hve] at hp) hbd,
+    Kept.trans_rel (hA.kept.trans hk) hsvk,
+    ((hA.frame.trans (hm.sameOutside_within hA.wf hlim)).trans hso).mono fun a h =>
+      hX a (h.elim (fun h => h.elim .inl fun h => .inr (.inl h)) fun h => .inr (.inr h)), hP⟩
+  · have hnot : ex.contains j = false := by
+      simp only [List.contains_eq_mem, decide_eq_false_iff_not]
+      intro hj'
+      have := List.all_eq_true.mp hex j hj'
+      simp only [decide_eq_true_eq] at this
+      omega
+    exact (hv j hnot).trans (by rw [fixed_sv hfx hj]; rfl)
+  · have hc := List.all_eq_true.mp hr q hq
+    simp only [Bool.or_eq_true, Bool.and_eq_true] at hc
+    rcases hc with ⟨hcs, hc⟩ | ⟨hrsp, hc⟩
+    · rw [hsvr q.1 hcs]
       exact regOk_eval hv hm hc
     · split at hc
       · rename_i r o r' o' hs ht

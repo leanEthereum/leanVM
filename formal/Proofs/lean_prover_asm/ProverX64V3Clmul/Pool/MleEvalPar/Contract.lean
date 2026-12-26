@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.Sites.MleEvalParModel
+public import ProverAsm.Runtime.ClaimTls
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # The row evaluation's contract (x86-64)
@@ -11,14 +13,15 @@ row `i`. `EvalSpec S` is its contract, with a stack of `S` bytes: from a memory 
 invariant (`MleInv`), the row inside the table (`i < rows`) and the output apart from the bytes the
 evaluation reads (`EvalJ`), it writes the row's value `mleEv y d i` (`high[i]` times `dot_base` of
 `low` and the row, reduced) to the output, as three little-endian words, and changes nothing else
-but its scratch stack; the callee-saved registers are kept and the direction flag stays clear.
+but its scratch stack; the callee-saved registers are kept and the direction flag stays clear. It reads only `EvalJ`, the output
+and its stack, and writes only the last two (`EvalIn`).
 
 The trampoline's proof uses the contract; `Eval.lean` proves it of the code.
 -/
 
 namespace ProverX64V3Clmul.Pool.MleEvalPar
 
-open NativeRustcX64 ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime
 
 @[expose] public section
 
@@ -47,9 +50,31 @@ def EvalPost (y : MleLayout) (S i : Nat) (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p ↦ InRange out 24 p ∨ scratch m S p) ∧ Saved m m' ∧
     m'.df = false
 
-/-- **The row evaluation's contract**, with a stack of `S` bytes, on every layout and row. -/
+/-- `Rd` and `Wr` hold what the row evaluation entered at `m` accesses. -/
+structure EvalIn [Kraken.Labels] (y : MleLayout) (S : Nat) (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
+  rd : ∀ p, EvalJ y p → Rd p
+  out : ∀ p, InRange (reg m .rdi) 24 p → Rd p ∧ Wr p
+  stk : ∀ p, scratchRet m S p → Rd p ∧ Wr p
+
+/-- **The row evaluation's contract**, with a stack of `S` bytes, on every layout and row: a run within any `Rd` and `Wr`
+that hold what it accesses. -/
 def EvalSpec [Host] (S : Nat) : Prop :=
-  ∀ (y : MleLayout) (i : Nat), Spec (Kraken.label! mleEval) (EvalPre y S i) (EvalPost y S i)
+  ∀ (y : MleLayout) (i : Nat) (m : MachineData), EvalPre y S i m → ∀ Rd Wr : BitVec 64 → Prop, EvalIn y S m Rd Wr →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      EvalPost y S i m st'.data) ⟨m, Kraken.label! mleEval⟩
+
+end
+
+public section
+
+theorem EvalSpec.apply [Host] {S : Nat} (h : EvalSpec S) {y : MleLayout} {i : Nat} {st : MachineState}
+    (hpc : st.pc = Kraken.label! mleEval) (hpre : EvalPre y S i st.data) {Rd Wr : BitVec 64 → Prop}
+    (ha : EvalIn y S st.data Rd Wr) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+      EvalPost y S i st.data st'.data) st := by
+  obtain ⟨m, pc⟩ := st
+  cases hpc
+  exact h y i m hpre Rd Wr ha
 
 end
 

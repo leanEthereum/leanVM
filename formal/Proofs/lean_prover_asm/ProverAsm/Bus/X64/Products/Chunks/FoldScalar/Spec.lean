@@ -144,7 +144,7 @@ theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
     (rt : Runtime) (dtp : Nat) (cell : BitVec 64) : FoldScalarJobSpec rt S dtp cell := by
   have hfw : FoldWindowSpec S' := ProverAsm.Bus.X64.FoldWindow.foldWindowSpec hpw hcpy hSm
   intro y vt a b p c e R fullRows identity values r inputs hch hnwb hw hl hd8 hsrt hR hvr hvs
-    T tbs cl hcl σ lines m hpre
+    T tbs _ cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre
   have hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m :=

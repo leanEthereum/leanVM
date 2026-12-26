@@ -29,7 +29,7 @@ elements' words are apart (`FixupsApart`, `CountsApart`), and the tasks are chun
 (`rangeTask`, `chunkLo`, `chunkHi`): the claims are confined, race-free and commute
 (`TaskRegions`).
 
-`finishFixups_site`, `finishCounts_site`: under `DrainSpecRaceFree` and the trampoline's contract
+`finishFixups_site`, `finishCounts_site`: from `drain`'s return on the job (`DrainReturnAt`, a hypothesis) and the trampoline's contract
 (`JobSpec`), `drain` leaves each element's words as the element alone leaves them, and every other
 byte as it was, outside the scratch stack and the counter. `finishCounts_site_model` and
 `finishFixups_site_model`: those words are the model's of `ProverAsm.Runtime.Sites.Cpu`, on the
@@ -248,7 +248,7 @@ stack, the counter and the memory the runtime may change (`DrainFrame`); the cal
 are kept. -/
 def FinishFixupsPost (fx : Nat → List (BitVec 64 × Nat)) (L S : Nat) (σ : RtState) (T : Nat)
     (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  FixupsBytes fx L (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false
+  FixupsBytes fx L (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- Memory that is the tasks in order outside `G` holds the segments' words there. -/
 theorem fixupsBytes_of_tasksRun {w L : Nat} (hw : 0 < w) {fx : Nat → List (BitVec 64 × Nat)}
@@ -270,13 +270,15 @@ holding, the runtime's state and the workers' scratches in place, the job's byte
 them (`OffRt`), and its stack apart from `J`, leaves each segment's words as its fixups leave them
 (`FinishFixupsPost`). `finishFixups_site_env` instantiates the invariant. -/
 theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 w L : Nat} (hw : 0 < w) {data vt : BitVec 64} {fx : Nat → List (BitVec 64 × Nat)}
     (hf : FixupsApart fx L cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (fixupsW fx w L))
     (hjob : JobSpec rt S T tbs off (finishFixupsJob data vt w L) cell Inv J
-      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ [])) :
+      (fun _ _ ↦ True) (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (finishFixupsJob data vt w L) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob data vt w L) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -285,7 +287,7 @@ theorem finishFixups_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (FinishFixupsPost fx L S σ T lines) := by
   have ht := (segs_taskRegions hf).ranges (chunks_disjoint w L) ((L + w - 1) / w)
   intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site rfl ht hinv hjob hcg hd m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost, hsv⟩
   exact ⟨hpc, hsp, fixupsBytes_of_tasksRun hw hf hpost, hsv⟩
@@ -300,7 +302,7 @@ theorem finishFixups_inline {S w L ww : Nat} (hw : 0 < w) {fx : Nat → List (Bi
     (h : ClaimPost S (regionsEff (fixupsTask fx w L) ((L + w - 1) / w)) Eq σ σ' T lines lines'
       ⟨0, (L + w - 1) / w, ww⟩ m m') :
     FixupsBytes fx L (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
   exact ⟨fixupsBytes_of_tasksRun hw hf fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
@@ -369,20 +371,22 @@ theorem fixupsInv_frame [Kraken.Labels] (fx : Nat → List (BitVec 64 × Nat)) (
 /-- **`finish`'s fixups, from their environment**: `finishFixups_site` with the job's invariant
 `FixupsInv` and the job's bytes `FixupsLayout.J`. -/
 theorem finishFixups_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {F : FixupsLayout} (hw : 0 < F.w) {vt : BitVec 64}
     {fx : Nat → List (BitVec 64 × Nat)} (hf : FixupsApart fx F.L cell)
     (hjob : JobSpec rt S T tbs off (finishFixupsJob F.data vt F.w F.L) cell (FixupsInv fx F) (F.J fx)
       (fun _ _ ↦ True) (regionsEff (fixupsTask fx F.w F.L) ((F.L + F.w - 1) / F.w)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (finishFixupsJob F.data vt F.w F.L) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishFixupsJob F.data vt F.w F.L) cell 0 w0 m ∧
         FixupsInv fx F m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, F.J fx p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ F.J fx p)
       (FinishFixupsPost fx F.L S σ T lines) :=
-  finishFixups_site hd hw hf (fixupsInv_frame fx F) hjob
+  finishFixups_site hw hf (fixupsInv_frame fx F) hjob hcg hd
 
 /-- **The fixups are the model's**: a segment's word after the dispatch is its value after the
 model of `finish`'s fixups (`finishFixups_deterministic`) on any tiling of the chunks, in any
@@ -497,7 +501,7 @@ def CountsBytes (tot : BitVec 64) (seg : Nat → BitVec 64) (K P : Nat) (G : Bit
 the callee-saved registers are kept. -/
 def FinishCountsPost (tot : BitVec 64) (seg : Nat → BitVec 64) (K P S : Nat) (σ : RtState)
     (T : Nat) (lines : Nat → BitVec 64 × Nat) (m m' : MachineData) : Prop :=
-  CountsBytes tot seg K P (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ Saved m m' ∧ m'.df = false
+  CountsBytes tot seg K P (DrainFrame S σ T lines m) m.dmem m'.dmem ∧ SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false
 
 /-- Memory that is the tasks in order outside `G` holds the serial counts there. -/
 theorem countsBytes_of_tasksRun {tot : BitVec 64} {seg : Nat → BitVec 64} {K P : Nat}
@@ -520,14 +524,16 @@ runtime's state and the workers' scratches in place, the job's bytes and its sta
 (`OffRt`), and its stack apart from `J`, makes every pc's counts serial (`FinishCountsPost`).
 `finishCounts_site_env` instantiates the invariant. -/
 theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 K P : Nat} {data vt tot : BitVec 64} {seg : Nat → BitVec 64}
     (hc : CountsApart tot seg K P cell) {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     (hinv : InvFrame Inv (countsW tot seg K P))
     (hjob : JobSpec rt S T tbs off (finishCountsJob data vt P) cell Inv J
       (fun _ _ ↦ True) (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (finishCountsJob data vt P) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob data vt P) cell 0 w0 m ∧ Inv m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -536,7 +542,7 @@ theorem finishCounts_site [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
       (FinishCountsPost tot seg K P S σ T lines) := by
   have ht := (slots_taskRegions hc).ranges (chunks_disjoint 4096 P) ((P + 4096 - 1) / 4096)
   intro m hP
-  refine (regions_site hd rfl ht hinv hjob m hP).mono ?_
+  refine (regions_site rfl ht hinv hjob hcg hd m hP).mono ?_
   refine fun _ hpo ↦ hpo.imp_left ?_
   rintro ⟨hpc, hsp, hpost, hsv⟩
   exact ⟨hpc, hsp, countsBytes_of_tasksRun hc hpost, hsv⟩
@@ -551,7 +557,7 @@ theorem finishCounts_inline {S K P ww : Nat} {tot : BitVec 64} {seg : Nat → Bi
     (h : ClaimPost S (regionsEff (countsTask tot seg K P) ((P + 4096 - 1) / 4096)) Eq σ σ' T
       lines lines' ⟨0, (P + 4096 - 1) / 4096, ww⟩ m m') :
     CountsBytes tot seg K P (RtFrame S σ σ' T lines lines' m) m.dmem m'.dmem ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨d, rfl, hso⟩, hsv, hdf, -⟩ := h
   exact ⟨countsBytes_of_tasksRun hc fun p hp ↦ by rw [hso p hp, regionsEff_whole], hsv, hdf⟩
 
@@ -609,19 +615,21 @@ theorem countsInv_frame (C : CountsLayout) :
 /-- **`finish`'s count pass, from its environment**: `finishCounts_site` with the job's invariant
 `CountsInv` and the job's bytes `CountsLayout.J`. -/
 theorem finishCounts_site_env [Host] {rt : Runtime} {S off : Nat} {cell : BitVec 64}
-    (hd : DrainSpecRaceFree rt S cell off) {σ : RtState} {tbs : Nat → BitVec 64}
+    {σ : RtState} {tbs : Nat → BitVec 64}
     {lines : Nat → BitVec 64 × Nat}
     {T w0 : Nat} {vt : BitVec 64} {C : CountsLayout} (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hjob : JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C) C.J
       (fun _ _ ↦ True) (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq
-      (fun _ ↦ [])) :
+      (fun _ ↦ []))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (finishCountsJob C.data vt C.P) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (finishCountsJob C.data vt C.P) cell 0 w0 m ∧ CountsInv C m.dmem ∧
         RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, C.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ C.J p)
       (FinishCountsPost C.tot C.seg C.K C.P S σ T lines) :=
-  finishCounts_site hd hc (countsInv_frame C) hjob
+  finishCounts_site hc (countsInv_frame C) hjob hcg hd
 
 /-- **A count after the pass**: word `q` of pc `j` holds its serial value modulo `2^32`, where its
 bytes are outside the scratch stack and the counter. -/

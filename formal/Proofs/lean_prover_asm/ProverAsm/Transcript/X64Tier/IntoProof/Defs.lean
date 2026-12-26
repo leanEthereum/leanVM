@@ -10,7 +10,7 @@ public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 `Out` is the function's outer memory: the runtime's memory at the entry, the callees' scratch stack
 below the frame, and the state's blocks. `HeapAt freed d a bytes σ' hp`: the runtime is at `σ'` in
 `d`, its live blocks mapped and its GOT slots in place, owning only what it owned, what was unmapped, the proof's old block and
-the blocks freed so far (`freed`); the `Vec<u8>` at `a` holds `bytes` in the block `hp`, which is
+the blocks freed so far (`freed`), and only those may be unmapped (`keep`); the `Vec<u8>` at `a` holds `bytes` in the block `hp`, which is
 the old one or one handed out of those bytes (`origin`); the live blocks are the entry's but the
 proof's old one and `freed`, and `hp`'s.
 -/
@@ -63,19 +63,25 @@ def Out (a : BitVec 64) : Prop :=
 /-- The heap part of every cut: the outer memory and what was not data memory. -/
 def Hp : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ a => Out S σ0 h m0 a ∨ Unm m0 a
 
+/-- The runtime's memory after a call that may give back a block of the state: its memory at the
+entry and the state's blocks, where the runtime may have unmapped its own pages. -/
+def RtR : BitVec 64 → Prop := fun p => σ0.own p ∨ InRegions h.blocks p
+
 /-- Where the runtime's memory and the proof's new blocks come from: the runtime's memory at the
 entry, what was not data memory, the proof's old block, the blocks freed. -/
 def OwnSrc (freed : List Region) (p : BitVec 64) : Prop :=
   σ0.own p ∨ Unm m0 p ∨ InRegions (h.proof.block 1) p ∨ InRegions freed p
 
-/-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, the `Vec<u8>` at `a` holding
-`bytes` in `hp`. -/
+/-- **The heap**: the runtime at `σ'` in `d`, its GOT slots in place, its threads the entry's, the
+`Vec<u8>` at `a` holding `bytes` in `hp`. -/
 structure HeapAt [Kraken.Labels] (freed : List Region) (d : DataMem) (a : BitVec 64)
     (bytes : List UInt8) (σ' : RtState) (hp : VecHdr) : Prop where
   inv : rt.Inv σ' d
   apart : LiveApart σ' d
   got : GotSlots σ' d
+  threads : SameThreads σ0 σ'
   own : ∀ p, σ'.own p → OwnSrc σ0 h m0 freed p
+  keep : KeptOff (OwnSrc σ0 h m0 freed) m0.dmem d
   vec : BytesVecAt σ' d a hp bytes
   swap : LiveSwap σ0 σ' (h.proof.block 1 ++ freed) (hp.block 1)
   origin : ∀ b ∈ hp.block 1, ∀ i < b.2, OwnSrc σ0 h m0 [] (b.1 + BitVec.ofNat 64 i)

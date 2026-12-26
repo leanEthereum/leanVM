@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.BitFold.Head
 public import ProverX64V3Clmul.BitFold.NibEval
 import Mathlib.Tactic.IntervalCases
 public import ProverAsm.Heavy
+import Elf.X64.Sym.Cfg.RtPost
 public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Cuts
 public meta import Elf.X64.Sym.WalkCmd
@@ -72,20 +73,19 @@ theorem frame_byte {b a : BitVec 64} {n : Nat} (h : b.toNat ≤ a.toNat) (h2 : a
 
 /-- **The runtime after no new block**: as `RtNow.alloc`, the live blocks unchanged. -/
 theorem RtNow.same {σ' σ'' : RtState} {bl : List (BitVec 64 × Nat)}
-    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : Kept c.m0.dmem d1.dmem)
+    {d1 d2 : MachineData} (hrt : RtNow c σ' bl d1) (hk : KeptOff c.σ.own c.m0.dmem d1.dmem)
     (hpost : RtPost c.rt c.S σ' σ'' (fun _ ↦ False) d1 d2) (hlive : σ''.live = σ'.live) :
     RtNow c σ'' bl d2 := by
-  have hk2 : Kept d1.dmem d2.dmem := hpost.1.2
   have hown : ∀ q, σ''.own q → Heapish c q := fun q hq => by
     rcases hpost.2.2.2.2.1 q hq with h | h | h
     · exact hrt.own q h
-    · exact .inr (unm_of_kept hk h)
+    · exact heapish_of_none hk h
     · exact h.elim
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hown, by rw [hlive, hrt.live], fun b hb => ?_⟩
-  obtain ⟨h1, h2, h3⟩ := hrt.handed b hb
-  refine ⟨mapped_kept hk2 h1, h2, fun i hi => ⟨(h3 i hi).1, ?_, (h3 i hi).2.2⟩⟩
+  refine ⟨hpost.rtAt, hown, ⟨hpost.2.2.2.2.2.2.1.trans hrt.threads.1, hpost.2.2.2.2.2.2.2.trans hrt.threads.2⟩,
+    by rw [hlive, hrt.live], fun b hb => ?_⟩
+  obtain ⟨-, h2, h3⟩ := hrt.handed b hb
   have hbl : b ∈ σ''.live := by rw [hlive, hrt.live]; exact List.mem_append_left _ hb
-  exact hpost.2.2.1.1 b hbl i hi
+  exact ⟨(hpost.2.2.1.2.2 b hbl).1, h2, fun i hi => ⟨(h3 i hi).1, hpost.2.2.1.1 b hbl i hi, (h3 i hi).2.2⟩⟩
 
 end
 
@@ -97,7 +97,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem base_ghosts {A : Cut2} {more : List (Nat × Nat)}
     (hrs : A.rs = baseRs ++ more) (hlab : A.labels = gotLs) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) H A P g st) :
+    (hA : At2 k c.m0 frameSize (Out c) H A P g st (rtRel c.σ.own)) :
     g 17 = c.base ∧ g 5 = c.out ∧ g 18 = gotAddr "malloc" ∧ g 19 = gotAddr "memset" ∧
       g 20 = gotAddr "memcpy" := by
   have hreg : ∀ r, r < 5 → (A.envAt k g st.data).regions[r]? =

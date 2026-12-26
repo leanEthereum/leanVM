@@ -2,12 +2,12 @@ module
 
 public import ProverX64V3Clmul.Shim.Callees.Frame
 public import ProverAsm.Bus.X64.LayoutTables.Leaf
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.Cfg.Div
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.Callees.Frame
 public import Bridge.ProverX64V3Clmul.Code.Bus.LeafLeafBlockNext
+public import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.LeafLeafBlockNext
 
 /-!

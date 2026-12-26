@@ -523,7 +523,7 @@ leaf hasher and written nodes, which memory alone does not. -/
 def RepL {L : Type} (cx : Ctx) (p base : BitVec 64) (uptr : Nat → BitVec 64) (N cut : Nat) (d0 : DataMem)
     (Arena Free : BitVec 64 → Prop) (Out : (Nat → AbsorbPc) → BitVec 64 → Option UInt8)
     (OutFlags : (Nat → AbsorbPc) → Nat → Option UInt8)
-    (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) (m : DataMem × (Claim → L)) (x : Conf) : Prop :=
+    (Loc : (Claim → L) → (Nat → AbsorbPc) → Prop) (m : DataMem × (Claim → L)) (x : MerkleConf) : Prop :=
   RepMem base uptr N cut d0 m.1 x.1 ∧
     (∀ q, ¬ InBuilder base uptr N cut q → ¬ Arena q → ¬ Free q → ¬ PtrWord p q →
       m.1.get? q = Out x.2 q) ∧

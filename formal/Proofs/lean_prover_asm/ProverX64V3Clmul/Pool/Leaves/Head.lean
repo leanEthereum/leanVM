@@ -167,8 +167,8 @@ theorem entry_words (hx : Ok x) : ∀ w ∈ labW, ∀ i < w.n,
 
 /-- **The entry**: the claim's state at the trampoline's address is at the cut `entry`. -/
 theorem entry_at (hx : Ok x) :
-    At2 k x.m0 fsz x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
-  At2.entry2 (entry_wf hx) (entry_words hx) (fun _ _ _ h _ hi ↦ entry_out hx h hi) trivial
+    At2 k x.m0 fsz x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.σ0.own) :=
+  (At2.entry2 (entry_wf hx) (entry_words hx) (fun _ _ _ h _ hi ↦ entry_out hx h hi) trivial).toRel
 
 end
 

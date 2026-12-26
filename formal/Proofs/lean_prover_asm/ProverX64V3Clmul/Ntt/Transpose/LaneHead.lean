@@ -26,10 +26,10 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **The lane loop's head**: a lane's first row, to its end (`LaneOut`), the padding rows (`c210`) or
 the message rows (`c240`). -/
 theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st) :
+    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
-      (∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' ∧ g' 47 = g 47) ∨
-      (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' ∧ g' 47 = g 47)) st := by
+      (∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47) ∨
+      (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47)) st := by
   have hPL := hA.p
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, hfill⟩ := hA.p
   have hTS0 := hTS

@@ -262,6 +262,7 @@ theorem placed_infix [Host] {code : List Directive} {k i : Nat} (hp : Placed cod
 variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState} {j : Nat} {x : BitVec 64}
+  {rel : Option (BitVec 64 → Prop)}
 
 omit [Host] in
 theorem regions_setG (hrs : ∀ p ∈ c.rs, p.1 ≠ j) : c.regions (setG g j x) = c.regions g :=
@@ -275,9 +276,9 @@ theorem envAt_setG (hrs : ∀ p ∈ c.rs, p.1 ≠ j) (d : MachineData) :
 
 /-- **A cut that does not mention ghost `j` holds with it set to any value**, its facts and its heap
 part given there. -/
-theorem At2.update (hA : At2 k m0 fsz Out H c P g st) (hj : 18 ≤ j) (hrs : ∀ p ∈ c.rs, p.1 ≠ j)
+theorem At2.update (hA : At2 k m0 fsz Out H c P g st rel) (hj : 18 ≤ j) (hrs : ∀ p ∈ c.rs, p.1 ≠ j)
     (hS : stFree (some j) c.S = true) (hH : ∀ a, H (setG g j x) a ↔ H g a)
-    (hP : P (setG g j x) st.data) : At2 k m0 fsz Out H c P (setG g j x) st := by
+    (hP : P (setG g j x) st.data) : At2 k m0 fsz Out H c P (setG g j x) st rel := by
   have he := envAt_setG (c := c) (k := k) (g := g) (x := x) hrs st.data
   have hv : VarsAgree (c.envAt k g st.data) (setG g j x) (c.envAt k g st.data).ret (some j) :=
     ⟨fun i hi => setG_ne fun h => hi (congrArg some h), fun _ => rfl⟩

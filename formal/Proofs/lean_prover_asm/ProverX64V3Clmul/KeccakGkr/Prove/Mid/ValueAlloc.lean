@@ -24,7 +24,8 @@ known words.
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier LeanVM.Protocol.Compile
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt)
 
@@ -90,8 +91,8 @@ theorem c1272T0_ro : c1272T0.ro = entryC.ro ++ [8, 9] := rfl
 
 /-- **`TOPOLOGY`'s region and `posix_memalign`'s slot are new regions of `c1272T0`.** -/
 theorem fresh_topo (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st) {d : MachineData}
-    (hk : Kept c.m0.dmem d.dmem) {σc : RtState} {lines : Nat → BitVec 64 × Nat}
+    (hA : At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st (rtRel (RelC c))) {d : MachineData}
+    (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem) {σc : RtState} {lines : Nat → BitVec 64 × Nat}
     (hdisp : DispAt c.X σc lines d.dmem) :
     Fresh2 c.m0 d (Out c) c1272T0 (gOf σTopo (c1272.envAt k g st.data)) 8 := by
   set g' := gOf σTopo (c1272.envAt k g st.data)
@@ -162,7 +163,7 @@ theorem fresh_topo (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    refine ⟨fun i hi ↦ hk _ (hpmc.2.1 i hi), hpmc.1, fun r2 b2 n2 hne hb2 hro ↦ ?_,
+    refine ⟨fun i hi ↦ hk.getRt (he.got_not_rel hpm hi) (hpmc.2.1 i hi), hpmc.1, fun r2 b2 n2 hne hb2 hro ↦ ?_,
       fun _ i hi ↦ hpmc.2.2 i hi, by rw [hnb]; simp⟩
     obtain ⟨-, hro2, he2⟩ := hother r2 b2 n2 hne hb2 hro
     exact entry_apart_got he hpm hro2 he2
@@ -171,14 +172,14 @@ theorem fresh_topo (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
 /-- **`TOPOLOGY`'s region and `posix_memalign`'s slot join the cut** (`c1272` to `c1272T`, the
 machine unchanged): the ghosts `125`, `126` their bases. -/
 theorem c1272T_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st) :
-    At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) (gOf σTopo (c1272.envAt k g st.data)) st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st (rtRel (RelC c))) :
+    At2 k c.m0 2008 (Out c) NoH c1272T (PDiv c) (gOf σTopo (c1272.envAt k g st.data)) st (rtRel (RelC c)) := by
   set g' := gOf σTopo (c1272.envAt k g st.data)
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.p.run
   have hlow : ∀ i < 125, g' i = g i := fun i hi ↦ gOf_keep fun q hq ↦ by
     simp only [σTopo, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> simp <;> omega
-  have h0 : At2 k c.m0 2008 (Out c) NoH c1272T0 (PDiv c) g' st := by
+  have h0 : At2 k c.m0 2008 (Out c) NoH c1272T0 (PDiv c) g' st (rtRel (RelC c)) := by
     have hb0 := region0 hA rfl
     refine At2.nextF (B := c1272T0) (H' := NoH) hA hA.m hA.pc e1272T (fresh_topo he hA hA.kept hr.disp)
       (fun q hq ↦ by cases hq) (fun q hq ↦ ?_) (covered_cov (fun _ _ ↦ rfl) e1272T_cov fun a h ↦ h)

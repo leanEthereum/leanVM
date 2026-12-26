@@ -118,21 +118,24 @@ theorem base_step_same {c : Cut2} (hc : c.rs = rsM) (hst : StackOk m0 firstNonce
 
 /-- **An edge to a round cut**: from `A` to `B` after `jB - 1` rounds, the states' lanes at `B`
 checked to be `X`, the rounds of the batch's states. -/
-theorem lanes_step {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem lanes_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 A (fact m0 jA) g st) (hjB : 1 ≤ jB ∧ jB ≤ 23) (hlt : jA < jB)
     (hAr : A.rs = rsM) (hAd : A.dirty = dirtyM) (hBr : B.rs = rsM) (hBd : B.dirty = dirtyM)
-    (hBb : B.bounds = boundsM) (hBa : B.aliases = []) {S : SState} {L : List (VLoc × Nat)}
+    (hBb : B.bounds = boundsM) (hBa : B.aliases = [])
+    (hAo : A.ro = roR) (hAl : A.labels = entry.labels) {S : SState} {L : List (VLoc × Nat)}
     {P : List RegMm} (hrun : run code (jumpTable code) cuts A.i A.S = some [⟨[], S, .at B.i⟩])
     (hok : edgeOk2 (sigmaOf S L P) A B 8 S limF = true)
     {M : Nat → Vector NF 25} {par : Bool} (hnf : NfOk (sigmaOf S L P) M par)
     (hpar : par = decide (jB % 2 = 1)) {X : Nat → KeccakState}
     (hrel : ∀ l < 4, ∀ i (h : i < 25), Rel (A.envAt k g st.data) (M l)[i] (X l)[i])
     (hX : ∀ l < 4, X l = afterRounds (stOf m0 g l) (jB - 1)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 B (fact m0 jB) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 B (fact m0 jB) g' st' ∧
       μ m0 jB g' st'.data < μ m0 jA g st.data) st := by
   subst hpar
   have hB := hA.p.1
-  refine At2.walk hp hA hrun (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ =>
+  refine At2.walkR hlift hp hA (main_in hAr hAo hAl hst hA hB.base) hrun (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ =>
     .done _ ⟨gOf (sigmaOf S L P) (A.envAt k g st.data), ?_, ?_⟩, trivial⟩
   · have hbase := base_step_same hAr hst hB hA.wf hm (writes_of_edge hok) (lt100_ne_first_sigmaOf S L P)
       (sigmaOf_lookup S L P (by decide))
@@ -151,20 +154,23 @@ theorem lanes_step {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackO
     omega
 
 /-- **A round edge**: from `A` after `jA - 1` rounds to `B` a round further. -/
-theorem round_step {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem round_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 A (fact m0 jA) g st) (hjA : 1 ≤ jA ∧ jA ≤ 22) (hjB : jB = jA + 1)
     (hAr : A.rs = rsM) (hAd : A.dirty = dirtyM) (hBr : B.rs = rsM) (hBd : B.dirty = dirtyM)
-    (hBb : B.bounds = boundsM) (hBa : B.aliases = []) {S : SState} {L : List (VLoc × Nat)}
+    (hBb : B.bounds = boundsM) (hBa : B.aliases = [])
+    (hAo : A.ro = roR) (hAl : A.labels = entry.labels) {S : SState} {L : List (VLoc × Nat)}
     {P : List RegMm} (hrun : run code (jumpTable code) cuts A.i A.S = some [⟨[], S, .at B.i⟩])
     (hok : edgeOk2 (sigmaOf S L P) A B 8 S limF = true)
     {M : Nat → Vector NF 25} {par : Bool} (hnf : NfOk (sigmaOf S L P) M par)
     (hpar : par = decide (jB % 2 = 1))
     (hrel : ∀ l < 4, ∀ i (h : i < 25), Rel (A.envAt k g st.data) (M l)[i]
       (roundLanes (lanes4 g l) (keccakRC.getD (jA - 1) 0))[i]) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 B (fact m0 jB) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 B (fact m0 jB) g' st' ∧
       μ m0 jB g' st'.data < μ m0 jA g st.data) st := by
   subst hjB
-  refine lanes_step hp hst hA (by omega) (by omega) hAr hAd hBr hBd hBb hBa hrun hok hnf hpar hrel
+  refine lanes_step hlift hp hst hA (by omega) (by omega) hAr hAd hBr hBd hBb hBa hAo hAl hrun hok hnf hpar hrel
     fun l hl => ?_
   have hr : afterRounds (stOf m0 g l) (jA - 1) = lanes4 g l :=
     (hA.p.2.1 hjA.1 (by omega) l hl).1.symm
@@ -172,43 +178,51 @@ theorem round_step {A B : Cut2} {jA jB : Nat} (hp : Placed code k) (hst : StackO
     Nat.add_sub_cancel, hr]
 
 /-- **From a head the mid**: round `2k`. -/
-theorem head_step {k' : Nat} (hk : k' < 11) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem head_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {k' : Nat} (hk : k' < 11) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (head k') (fact m0 (2 * k' + 1)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 (mid k') (fact m0 (2 * k' + 2)) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (mid k') (fact m0 (2 * k' + 2)) g' st' ∧
       μ m0 (2 * k' + 2) g' st'.data < μ m0 (2 * k' + 1) g st.data) st := by
   have hR := hA.p.2.1 (by omega) (by omega)
-  refine round_step hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl (runH k' hk) (chkH k' hk).1
+  refine round_step hlift hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl rfl rfl (runH k' hk) (chkH k' hk).1
     (chkH k' hk).2 (by simp) fun l hl => ?_
   rw [show 2 * k' + 1 - 1 = 2 * k' by omega]
   exact rel_roundH ((hR l hl).2 (by simp))
 
 /-- **From a mid the next head**: round `2k + 1`. -/
-theorem mid_step {k' : Nat} (hk : k' < 10) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem mid_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {k' : Nat} (hk : k' < 10) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (mid k') (fact m0 (2 * k' + 2)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head (k' + 1)) (fact m0 (2 * k' + 3)) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head (k' + 1)) (fact m0 (2 * k' + 3)) g' st' ∧
       μ m0 (2 * k' + 3) g' st'.data < μ m0 (2 * k' + 2) g st.data) st := by
-  refine round_step hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl (runM k' hk) (chkM k' hk).1
+  refine round_step hlift hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl rfl rfl (runM k' hk) (chkM k' hk).1
     (chkM k' hk).2 (by simp) fun l hl => ?_
   rw [show 2 * k' + 2 - 1 = 2 * k' + 1 by omega]
   exact rel_roundM
 
 /-- **From the last mid the rounds' end**: round 21. -/
-theorem mid10_step (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem mid10_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (mid 10) (fact m0 22) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 post (fact m0 23) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 post (fact m0 23) g' st' ∧
       μ m0 23 g' st'.data < μ m0 22 g st.data) st :=
-  round_step hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl runM10 chkM10.1 chkM10.2 (by decide)
+  round_step hlift hp hst hA (by omega) rfl rfl rfl rfl rfl rfl rfl rfl rfl runM10 chkM10.1 chkM10.2 (by decide)
     fun _ _ => rel_roundM
 
 
 /-- **From a batch's head the rounds' head**: the four states, the template with the nonces. -/
-theorem batch_step {p : Nat} (hpp : p = posOf m0) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem batch_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {p : Nat} (hpp : p = posOf m0) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (batch p) (fact m0 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head 0) (fact m0 1) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (head 0) (fact m0 1) g' st' ∧
       μ m0 1 g' st'.data < μ m0 0 g st.data) st := by
   have hB := hA.p.1
   have hp25 : p < 25 := hpp ▸ hB.pos
-  refine lanes_step hp hst hA (by omega) (by omega) rfl rfl rfl rfl rfl rfl (runB p hp25)
+  refine lanes_step hlift hp hst hA (by omega) (by omega) rfl rfl rfl rfl rfl rfl rfl rfl (runB p hp25)
     (chkB p hp25).1 (chkB p hp25).2 rfl (fun l hl => rel_inNF hp25 hB.tpl rfl hl) fun l _ => ?_
   rw [stOf, hpp]
   rfl

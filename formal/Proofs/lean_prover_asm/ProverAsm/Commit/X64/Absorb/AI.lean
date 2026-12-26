@@ -140,7 +140,7 @@ theorem bufs_range (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {x y : BitVec 64} 
 
 /-- **The scratch's halves**: buffers of a callee, `8192` bytes each, apart. -/
 theorem bufs_facts (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {x y : BitVec 64}
+    (hk : KeptOff σ0.own m0.dmem d.dmem) (hrsp : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) {x y : BitVec 64}
     (hb : Bufs m0 x y) {n n' : Nat} (hn : 0 < n) (hn8 : n ≤ 8192) (hn' : 0 < n') (hn8' : n' ≤ 8192) :
     BufAt d Sc x n ∧ Apart x n y n' ∧
       (∀ {b : BitVec 64} {m : Nat}, OffStack m0 S b m → Apart x n b m) ∧
@@ -167,7 +167,7 @@ theorem bufs_facts (hrt : RtPre rt S σ0 m0) {Sc : Nat} (hSc : Sc + fsz ≤ S) {
 /-- **`hash_many_from_state_uninit`'s entry state** on a level of the scratch: `m` nodes at `x`, `64` bytes
 per input, `ZERO_STATE`, the parents' slots at `y`. -/
 theorem hashManyPre_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) {Sh : Nat}
-    (hSh : hashManyStack Sh + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : Kept m0.dmem d1.dmem)
+    (hSh : hashManyStack Sh + fsz ≤ S) {d1 : MachineData} (hdf : d1.df = false) (hk : KeptOff σ0.own m0.dmem d1.dmem)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 fsz)
     (hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       d1.dmem.get? a = m0.dmem.get? a)
@@ -232,9 +232,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {kc : Nat} {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
-      (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0) :
+      (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
-      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s)
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s
+        (rtRel σ0.own))
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -301,9 +303,11 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManySpec Sh) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
-      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0) :
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
-      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s)
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s
+        (rtRel σ0.own))
       s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -326,7 +330,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eK_ww
   have hso := hm.sameOutside_within hA.wf eK_ww96
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
   have hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
     (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
@@ -381,7 +385,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   refine ⟨⟨hfr.mono fun a ha => ha.elim (fun ho => .inl (hscr a ho)) (fun hs => .inr (.inl hs)),
       fun a hs => .inl (callee_out hrt hSh hrsp hs).1,
       fun r b n hr i hi hrc => (hregOk r b n hr).call_apart hrt hSh hX hσ1 hrsp (G := fun _ => False)
-        (fun a h => h.elim) hi (.inr (.inl hrc)), hsv.2, hsv.1⟩,
+        (fun a h => h.elim) hi (.inr (.inl hrc)), Kept.toRel hsv.2, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eK_cov h))
       (fun h => .inr (.inl h)), ?_⟩
@@ -426,12 +430,14 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {kc t : Nat} {g : Nat → BitVec 64} {s0 s : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
-      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own))
     (hm : Match (cK.envAt k g s0.data) wK.S0 s.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = true)
     (hpc : s.pc = Host.addrOf (k + cI.i)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
-      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s)
+      (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s
+        (rtRel σ0.own))
       s := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt

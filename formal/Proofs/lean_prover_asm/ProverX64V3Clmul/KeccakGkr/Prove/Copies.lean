@@ -129,8 +129,8 @@ theorem RunAt.rdByte (he : Entry c) {lines : Nat → BitVec 64 × Nat} {bl : Lis
     {sp : Sponge} {σc : RtState} {d : MachineData} (h : RunAt c lines bl sp σc d) {p : BitVec 64}
     (hp : c.Rd p) (hm : (c.m0.dmem.get? p).isSome) :
     (d.dmem.get? p).isSome ∧ ∀ b ∈ bl, ¬InRange b.1 b.2 p := by
-  refine ⟨h.frame.1 p hm, fun b hb hin ↦ ?_⟩
   obtain ⟨ho, -, -, -, -⟩ := he.rd p hp
+  refine ⟨h.frame.1 p (fun h' ↦ h'.elim ho fun h' ↦ (he.oldLine_off h').2.2.1 hp) hm, fun b hb hin ↦ ?_⟩
   rcases (h.blocks b hb).2 p hin with h' | h' | h'
   · exact ho h'
   · exact not_unm_of_isSome hm h'
@@ -248,10 +248,10 @@ theorem P104.pv (he : Entry c) {g : Nat → BitVec 64} {d : MachineData} (h : P1
 nothing to copy (`n_log = 4`). -/
 theorem c104_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g' st') ∨
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g' st' (rtRel (RelC c))) ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p.pv he
   have h31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog := hA.p.pk.g31
   have h9 := he.shape.nLog_ge
@@ -373,9 +373,9 @@ theorem c104_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
 
 /-- **From `c124`**: to `c125`. -/
 theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp : Placed WitnessProve.code k)
-    (hA : At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c124 (P124 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   refine At2.walk hp hA w124 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact .done _ ⟨_, edge_step (B := c125) he hA rfl hm hpc w124_ok e125b e125b_cov
@@ -386,10 +386,10 @@ theorem c124_step (he : Entry c) {g : Nat → BitVec 64} {st : MachineState} (hp
 /-- **From `c125`**: the point written, at `c143` after `memcpy`, or at `c144` with no segment. -/
 theorem c125_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c125 (P124 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g' st') ∨
-        ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g' st' (rtRel (RelC c))) ∨
+        ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   have h31 : g 31 = BitVec.ofNat 64 c.w.shape.nLog := hV.pk.g31
   have h37 : g 37 = BitVec.ofNat 64 (segment c).length := hV.pk.len
@@ -533,9 +533,9 @@ theorem c125_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memcpy
 
 /-- **From `c143`**: to `c144`. -/
 theorem c143_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c143 (P143 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st') st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c144 (P143 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hV⟩ := hA.p
   refine At2.walk hp hA w143 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   exact .done _ ⟨_, edge_step (B := c144) he hA rfl hm hpc w143_ok e144b e144b_cov

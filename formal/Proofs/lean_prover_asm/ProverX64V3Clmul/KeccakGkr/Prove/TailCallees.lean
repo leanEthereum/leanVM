@@ -10,7 +10,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 Past `slot_weights` (directive `267`) `prove` calls, besides the runtime and the C library:
 
 - the allocator's Rust entries `__rust_alloc` and `__rust_alloc_zeroed` (`Scratch::new`):
-  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), stated there and not proved yet;
+  `RustAllocSpec`, `RustAllocZeroedSpec` (`Runtime/Alloc.lean`), proved in
+  `ProverAsm/Runtime/X64/RustAlloc.lean` and `RustAllocZeroed.lean`;
 - `FiatShamirState::duplex` and the transcript's `do_reserve_and_handle` (the inlined
   `add_scalar`): `TranscriptTier.DuplexSpec`, `TranscriptTier.ReserveSpec`;
 - `eq_table` (the segment's): `Mle.EqTab.EqTableSpec`;
@@ -35,7 +36,8 @@ handing out new blocks (`Gv`) apart from the workers' new lines and the transcri
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   stackRegion NotOwned RcAt rcAddr rcSize)
 open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Compile
@@ -150,8 +152,9 @@ def TCallPost (rt : Runtime) (N : Nat) (σ : RtState) (X : Disp) (lines : Nat �
     (ps : BitVec 64) (os : List (List UInt8)) (h : PsHeap) (W : BitVec 64 → Prop)
     (F nb : List Region) (sp' : Sponge) (pf' : List UInt8) (σ' : RtState) (m m' : MachineData) :
     Prop :=
-  RtPost rt N σ σ' (fun p ↦ W p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨
-      X.W lines m.dmem p ∨ InRegions F p) m m' ∧ m'.df = false ∧
+  RtPostRel rt N σ σ' (fun p ↦ W p ∨ InRange ps psSize p ∨ InRegions (h.proof.block 1) p ∨
+      X.W lines m.dmem p ∨ InRegions F p)
+      (fun p ↦ InRegions (h.proof.block 1) p ∨ LineByte X lines p ∨ InRegions F p) m m' ∧ m'.df = false ∧
     (∀ p, σ'.own p → Gv σ X lines h F m p) ∧
     (∀ b ∈ σ.live, 0 < b.2 → b ∉ h.proof.block 1 → (∀ i < X.T, b ≠ lineBlock (lines i)) →
       b ∉ F → b ∈ σ'.live) ∧

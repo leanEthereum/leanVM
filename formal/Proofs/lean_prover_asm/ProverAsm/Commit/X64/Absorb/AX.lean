@@ -55,7 +55,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- A leaf that writes only the frame keeps memory off the stack. -/
 theorem same_leaf (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {X : BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState} {Sy : SState}
-    (hA : AtF k m0 fsz σ0 S X c P g s) (hrs : c.rs[0]? = some (17, fsz + 8))
+    (hA : AtF k m0 fsz σ0 S X c P g s (rtRel σ0.own)) (hrs : c.rs[0]? = some (17, fsz + 8))
     (hm : Match (c.envAt k g s.data) Sy s'.data) (hw : writesWithin Sy limF = true) :
     SameOutside s.data.dmem s'.data.dmem (scratchRet m0 S) :=
   (hm.sameOutside_within hA.wf hw).mono fun _ hl =>
@@ -70,10 +70,10 @@ theorem once_off (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0
 theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+        (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hdf, hsh, hbl, hon, hkx⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO ⟨trivial, trivial⟩ ?_
@@ -89,10 +89,10 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
-      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
-        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s) s0 := by
+        (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h

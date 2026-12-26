@@ -5,10 +5,9 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.WalksShape
 public import ProverX64V3Clmul.KeccakGkr.Prove.Stops
 public import ProverX64V3Clmul.Pool.Basic
 public import Elf.X64.Sym.Div
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 import Mathlib.Tactic.IntervalCases
+public import ProverAsm.Heavy
 
 /-!
 # `Witness::prove`'s shape checks (x86-64)
@@ -203,7 +202,7 @@ theorem depth_facts (he : Entry c) : 0 < c.w.shape.depth ∧ c.w.shape.depth ≤
 /-- Region `0` of a cut from the entry on: the frame's region. -/
 theorem region0 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016)) :
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) :
     (A.envAt k g st.data).regions[0]? = some (c.base, 2016) := by
   show (A.regions g)[0]? = _
   rw [Cut.regions_get, h0]
@@ -212,7 +211,7 @@ theorem region0 {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 /-- **A leaf at a stop site** (`stopSites`), RSP `16` into the frame's region: the run stops. -/
 theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) AtStop st' := by
@@ -249,7 +248,7 @@ theorem align0 (he : Entry c) {env : Env} (h0 : env.regions[0]? = some (c.base, 
 /-- A leaf's writes in the frame keep memory off it. -/
 theorem keep_leaf (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hW : writesWithin S lim0 = true)
     (hk : SameOutside c.m0.dmem st.data.dmem (InFrame c)) :
     SameOutside c.m0.dmem st'.data.dmem (InFrame c) := by
@@ -279,7 +278,7 @@ theorem entry_loads (he : Entry c) :
 /-- **The entry's step**: a stop entry, or the first division. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) :
     Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
-      ∃ g, At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st) ⟨c.m0, Host.addrOf k⟩ := by
+      ∃ g, At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) he
   obtain ⟨hdep, hnl⟩ := entry_loads (k := k) he
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
@@ -335,12 +334,12 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
     (hr14 : A.S.reg r = some (.var 30))
     (hok : edgeOkF 18 [] A B 8 (afterDivb A.S j) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c)))
     (h30 : g 30 = BitVec.ofNat 64 c.w.shape.depth)
     (hj : g j = BitVec.ofNat 64 (24 / c.w.shape.depth))
     (hrax : st.data.regs.get64 .rax = 24#64)
     (hP : ∀ d, d.dmem = st.data.dmem → d.df = st.data.df → PB g d) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st') st := by
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st' (rtRel (RelC c))) st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hm := hA.m
   have hpc := hA.pc
@@ -396,8 +395,8 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
 
 /-- **The first division**, to `c33`. -/
 theorem c32_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hP, h32, h57⟩ := hA.p
   exact div_step (j := 32) hp he code_32 rfl rfl (Nat.le_refl _) rfl rfl rfl e33 e33_cov hA
     hP.g30 h32 (by rw [hA.m.regs .rax (.var 57) rfl]; exact h57)
@@ -405,8 +404,8 @@ theorem c32_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
 
 /-- **The second division**, to `c55`. -/
 theorem c54_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hP, h12, h34, h58⟩ := hA.p
   exact div_step (j := 34) hp he code_54 rfl rfl (Nat.le_refl _) rfl rfl rfl e55 e55_cov hA
     hP.g30 h34 (by rw [hA.m.regs .rax (.var 58) rfl]; exact h58)

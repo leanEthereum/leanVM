@@ -37,7 +37,7 @@ abbrev Ends [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : 
 
 theorem fin2_done (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat}
     (hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ja
-      (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st)
+      (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st)
     (hp : Placed code k) {st : MachineState} (h : Fin2 k rt σ S p i m0 sizes xs e c sp st) :
     Ends rt S σ sizes xs m0 st := by
   rcases h with ⟨g, h⟩ | ⟨g, h⟩ | h
@@ -48,12 +48,12 @@ theorem fin2_done (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c s
 theorem jc_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat}
     (hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ja
-      (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st)
+      (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st)
     (j : Nat) : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) jc
-      (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st := by
+      (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   have z2d : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) z2
-      (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st :=
+      (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st :=
     fun _ _ hA => Eventually.bind (z2_step hp hS hmg hpre hA) fun _ h =>
       fin2_done hS128 hpre hnext hp h
   induction j using Nat.strong_induction_on with
@@ -69,7 +69,7 @@ theorem jc_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 
 theorem ja_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p : Nat} (i : Nat) :
-    ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p i m0 sizes xs e c sp)) g st →
+    ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p i m0 sizes xs e c sp)) g st (rtRel σ.own) →
       Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   induction h : xs.length - xs.length / 2 - i using Nat.strong_induction_on generalizing i with
@@ -77,7 +77,7 @@ theorem ja_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
     intro g st hA
     have hi : i < xs.length - xs.length / 2 := hA.p.2.2.2.2.2.2.2.1
     have hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ja
-        (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st :=
+        (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st :=
       ih (xs.length - xs.length / 2 - (i + 1)) (by omega) (i + 1) rfl
     refine Eventually.bind (ja_step hp hS128 hpre hA) fun _ ⟨_, hA⟩ => ?_
     refine Eventually.bind (jb_step hp hS hmg hpre hA) fun st h => ?_
@@ -91,7 +91,7 @@ theorem ja_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 theorem fin1_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat}
     (hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ia
-      (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st)
+      (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st)
     {st : MachineState} (h : Fin1 k rt σ S p i m0 sizes xs e c sp st) :
     Ends rt S σ sizes xs m0 st := by
   rcases h with ⟨g, h⟩ | ⟨g, h⟩ | ⟨g, h⟩ | h
@@ -103,12 +103,12 @@ theorem fin1_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S -
 theorem ic_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat}
     (hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ia
-      (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st)
+      (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st)
     (j : Nat) : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ic
-      (Pq rt σ S m0 ic (PIC p i j m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st := by
+      (Pq rt σ S m0 ic (PIC p i j m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   have z1d : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) z1
-      (Pq rt σ S m0 z1 (PZ1 p i m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st :=
+      (Pq rt σ S m0 z1 (PZ1 p i m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st :=
     fun _ _ hA => Eventually.bind (z1_step hp hS hmg hpre hA) fun _ h =>
       fin1_done hp hS hmg hpre hnext h
   induction j using Nat.strong_induction_on with
@@ -124,7 +124,7 @@ theorem ic_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 
 theorem ia_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p : Nat} (i : Nat) :
-    ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p i m0 sizes xs e c sp)) g st →
+    ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p i m0 sizes xs e c sp)) g st (rtRel σ.own) →
       Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   induction h : xs.length / 2 - i using Nat.strong_induction_on generalizing i with
@@ -132,7 +132,7 @@ theorem ia_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
     intro g st hA
     have hi : i < xs.length / 2 := hA.p.2.2.2.2.2.2.2.1
     have hnext : ∀ g st, At2 k m0 128 (Out σ S m0) (Hv m0) ia
-        (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st → Ends rt S σ sizes xs m0 st :=
+        (Pq rt σ S m0 ia (PIA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own) → Ends rt S σ sizes xs m0 st :=
       ih (xs.length / 2 - (i + 1)) (by omega) (i + 1) rfl
     refine Eventually.bind (ia_step hp hS128 hpre hA) fun _ ⟨_, hA⟩ => ?_
     refine Eventually.bind (ib_step hp hS hmg hpre hA) fun st h => ?_
@@ -146,9 +146,9 @@ theorem ia_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
 /-- After a presort of `p` words: each half's insertion, or the final merge. -/
 theorem pres_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p : Nat} {st : MachineState}
-    (h : (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p p m0 sizes xs e c sp)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p p m0 sizes xs e c sp)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) ∨
+    (h : (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA p p m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p p m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
       AtStop st) : Ends rt S σ sizes xs m0 st := by
   rcases h with ⟨g, h⟩ | ⟨g, h⟩ | ⟨g, h⟩ | h
   · exact ia_done hp hS hmg hpre p g st h
@@ -160,7 +160,7 @@ theorem pres_done (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S -
 theorem ss_done (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hmg : MergeSpec rt (S - 128)) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st (rtRel σ.own)) :
     Ends rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   have stop : ∀ {st}, AtStop st → Ends rt S σ sizes xs m0 st := fun h => .done _ (.inr h)

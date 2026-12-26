@@ -4,6 +4,8 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopFree
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.TailLoopFree
+-- The walks' states, which `decide +kernel` unfolds.
+import all ProverX64V3Clmul.KeccakGkr.Prove.WalksLoop
 
 /-!
 # `Witness::prove`'s layer loop: its leaves' registers and writes (x86-64)

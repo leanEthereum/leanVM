@@ -70,8 +70,8 @@ variable [Host] {k : Nat} {c : Call}
 /-- **A cut over `OutT` with no born region** is one over `Out`, the proof's old block among the
 heap writes. -/
 theorem at2_ofT {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st) (hb : A.born = []) :
-    At2 k c.m0 2008 (Out c) (fun _ ↦ ProofB c) A P g st where
+    {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH A P g st (rtRel (RelC c))) (hb : A.born = []) :
+    At2 k c.m0 2008 (Out c) (fun _ ↦ ProofB c) A P g st (rtRel (RelC c)) where
   pc := hA.pc
   fixed := hA.fixed
   wf := hA.wf
@@ -95,21 +95,20 @@ the runtime's memory, the callee's stack, `Wx` and where it was unmapped, `Wx` i
 kept. -/
 theorem callEffT (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH A PA g st) (hAb : A.born = []) (hE : OnEntry A)
-    (hk01 : Kept c.m0.dmem st1.data.dmem)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A PA g st (rtRel (RelC c))) (hAb : A.born = []) (hE : OnEntry A)
     {lines : Nat → BitVec 64 × Nat} {bl : List Region} {sp' : Sponge} {pf' : List UInt8}
     {pv : VecHdr} {σc : RtState} (hrun : RunT c lines bl sp' pf' pv σc st1.data)
     (hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000)
     {clim : List (Nat × Nat × Nat)} (hcl : cstk ∈ clim) {Wx : BitVec 64 → Prop}
     (hWx : ∀ p, Wx p → InLim (A.envAt k g st.data) clim p ∨ (∃ b ∈ bl, InRange b.1 b.2 p) ∨
       OutT c p ∨ Unm c.m0 p)
-    (hk : Kept st1.data.dmem st2.data.dmem)
+    {Gr : BitVec 64 → Prop} (hk : KeptOff (fun p ↦ σc.own p ∨ Gr p) st1.data.dmem st2.data.dmem)
     (hs : SameOutside st1.data.dmem st2.data.dmem
       (fun p ↦ σc.own p ∨ scratch st1.data c.S p ∨ Wx p ∨ (st1.data.dmem.get? p).isNone))
     (hsv : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r)
-    (g' : Nat → BitVec 64) (p : Nat) :
+    (g' : Nat → BitVec 64) (p : Nat) (hGr : ∀ q, Gr q → Prov c q := by exact fun _ h ↦ h.elim) :
     CallEff (A.envAt k g st.data) (OutT c) c.m0 B g' p clim (RcOfT c (A.envAt k g st.data))
-      st1.data st2.data := by
+      st1.data st2.data (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
   have hA' := at2_ofT hA hAb
   have hprov : ∀ q, Prov c q → OutT c q ∨ Unm c.m0 q := fun q hq ↦ by
@@ -118,6 +117,18 @@ theorem callEffT (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Machi
     · exact .inr h
     · exact .inl (.inl (.inr (.inr (.inr (.inr h)))))
     · exact .inl (.inr h)
+  have hreg : ∀ q, InRegs env q → ¬(OutT c q ∨ Unm c.m0 q) := fun q hin h ↦ by
+    obtain ⟨r, b, n, hr, hrin⟩ := hin
+    obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hrin
+    rcases h with h | h
+    · exact hA.outer r b n hr (by rw [hAb]; exact List.not_mem_nil) i hi h
+    · exact not_unm_of_isSome (regByte he hA' hE ⟨r, b, n, hr, hrin⟩).2 h
+  have hrel : ∀ q, σc.own q ∨ Gr q → RcOfT c env q ∧ (RelC c q ∨ Unm c.m0 q) := fun q hq ↦ by
+    have hb : Prov c q := hq.elim (fun h ↦ hrun.born (.inl h)) (hGr q)
+    have ho := hprov q hb
+    refine ⟨⟨ho, fun hin ↦ ?_⟩, ?_⟩
+    · exact hreg q hin ho
+    · exact rel_of_prov hb
   have hcat : ∀ q, (σc.own q ∨ scratch st1.data c.S q ∨ Wx q ∨ (st1.data.dmem.get? q).isNone) →
       InLim env clim q ∨ OutT c q ∨ Unm c.m0 q := fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
@@ -130,18 +141,13 @@ theorem callEffT (he : Entry c) {A B : Cut2} {PA : (Nat → BitVec 64) → Machi
       · exact .inl h
       · exact .inr (hprov q ((hrun.blocks b hb).2 q hin))
       · exact .inr h
-    · exact .inr (.inr (unm_of_kept hk01 hq))
+    · exact .inr (hprov q (hrun.born (.inr hq)))
   refine ⟨fun q hq ↦ hs q fun hx ↦ hq ?_, fun q hq ↦ hq.1, fun r b n hr i hi hq ↦
-    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk, hsv⟩
+    hq.2 ⟨r, b, n, hr, inRange_of_lt _ hi⟩, hk.map_rt hrel, hsv⟩
   rcases hcat q hx with h | h
   · exact .inl h
   · by_cases hin : InRegs env q
-    · exfalso
-      obtain ⟨r, b, n, hr, hrin⟩ := hin
-      obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hrin
-      rcases h with h | h
-      · exact hA.outer r b n hr (by rw [hAb]; exact List.not_mem_nil) i hi h
-      · exact not_unm_of_isSome (regByte he hA' hE ⟨r, b, n, hr, hrin⟩).2 h
+    · exact (hreg q hin h).elim
     · exact .inr (.inl ⟨h, hin⟩)
 
 end

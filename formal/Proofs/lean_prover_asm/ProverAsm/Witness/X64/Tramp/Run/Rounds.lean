@@ -350,7 +350,7 @@ RSP, `LanesPre` for segment `mm` on the state, and the block task's facts at the
 writes only the frame's ranges `lim`, which miss the task word (offset `144`). -/
 theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {S : SState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st) (hrs : A.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9)
     (hd : A.dirty = [(0, 0, 48), (4, 0, 1320)]) (hB : BaseG x g) (htk : TaskG x g)
     (hbg : BlockG x g) (hm : Match (A.envAt k g st.data) S st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : writesWithin S lim = true)
@@ -362,7 +362,7 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     (hrt : RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st.data.dmem)
     (hcol : ColDone x x.start (g 25).toNat st.data.dmem) (hdf : st.data.df = false)
     (hstu : StU x g r st.data.dmem) (hseg : SegDone x (g 25).toNat mm st.data.dmem) :
-    rspOf st1.data = x.fr - 8#64 ∧ Kept x.m0.dmem st1.data.dmem ∧
+    rspOf st1.data = x.fr - 8#64 ∧ KeptOff x.σ0.own x.m0.dmem st1.data.dmem ∧
       LanesPre x.S' x.cp (x.fr + 136#64) x.col (g 32) x.n (g 25).toNat mm st1.data ∧
       RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st1.data.dmem ∧
       ColDone x x.start (g 25).toNat st1.data.dmem ∧ StU x g r st1.data.dmem ∧
@@ -376,7 +376,7 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
       scratchRet x.m0 x.S a ∧ ¬ x.σ0.own a ∧ ¬ Unm x.m0 a ∧ OffRt x.σ0 x.T x.tbs x.off x.lines a ∧
         ¬ InRange x.col (8 * (x.slots * x.n)) a :=
     fun a h ↦ hx.limOff hrs f20 hl4 h
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have hr : rspOf st1.data = x.fr - 8#64 := (rsp_call hrs hm hrsp).trans f20
   have hrt1 := hrt.frame (hm.kept_ro hA.wf) hW fun a h ↦
     ⟨(hoff a h).2.1, (hoff a h).2.2.1, (hoff a h).2.2.2.1⟩
@@ -402,7 +402,7 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
     rw [e] at h
     exact not_inLim4 hrs hnw4 (o := 144 + i) (by omega)
       (fun q hq ↦ ⟨(hlq q hq).1, by have := (hlq q hq).2.2; omega⟩) h
-  obtain ⟨⟨σ, hrtσ, htls, hlive, hown, hborn⟩, -⟩ := id hrt1
+  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn, -⟩ := id hrt1
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
   have htab : TablesIn st1.data.dmem lanesTables := fun tb htb ↦ by
@@ -423,7 +423,7 @@ theorem Ok.lanesLeaf (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → Machine
 segment `mm` committed too. -/
 theorem Ok.lanesRet (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 st2 : MachineState} {S : SState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st) (hrs : A.rs = rs9) (hl : A.labels = labs)
+    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9) (hl : A.labels = labs)
     (hborn : A.born = []) (hB : BaseG x g) (htk : TaskG x g)
     (hm : Match (A.envAt k g st.data) S st1.data) (hr : rspOf st1.data = x.fr - 8#64)
     {mm : Nat} (hmm : 25 * (mm + 1) ≤ x.slots)
@@ -434,7 +434,7 @@ theorem Ok.lanesRet (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (A.envAt k g st.data) x.Out x.m0 B g' p []
         (fun a ↦ LanesDsts x.col x.n (g 25).toNat mm a ∨ scratch st1.data x.S' a)
-        st1.data st2.data ∧
+        st1.data st2.data (rtRel x.σ0.own) ∧
       RtNow x [(g 38, blockBytes), (g 32, blockBytes)] st2.data.dmem ∧
       ColDone x x.start (g 25).toNat st2.data.dmem ∧ StU x g (x.depth * mm) st2.data.dmem ∧
       SegDone x (g 25).toNat (mm + 1) st2.data.dmem ∧ st2.data.df = false := by
@@ -455,7 +455,8 @@ theorem Ok.lanesRet (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineD
       rw [← e, Option.isNone_iff_eq_none.mp hu] at this
       cases this
     · exact hx.stackOff (hscr a h)
-  refine ⟨hx.callEff hA hrs hl hborn hB hm hr hsame hsv fun a h ↦ ?_,
+  refine ⟨hx.callEff hA hrs hl hborn hB hm hr hsame
+      (K := fun _ ↦ False) ⟨hsv.1, fun p _ ↦ hsv.2 p⟩ (fun _ h ↦ h.elim) fun a h ↦ ?_,
     hrt.frame hsv.2 hsame hoff,
     hcol.frameBlock hx tlt hsame fun a h ↦ h.elim (fun h ↦ .inl (hx.dst_block tlt hmm h))
       fun h ↦ .inr fun hc ↦ (hx.colOff a hc).1 (hscr a h),

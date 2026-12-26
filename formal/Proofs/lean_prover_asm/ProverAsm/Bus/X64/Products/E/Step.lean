@@ -214,7 +214,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 0) (onesLen 0)) (.lit 0)).eval (f.envAt k g st.data) = false)
     (hpc : Stop.Ok (f.envAt k g st.data) k st1 (.call "malloc" c0.pmC.i)) :
     Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0.pmC
-      (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 0 g d) g' st2) st1 := by
+      (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 0 g d) g' st2 (rtRel σ0.own)) st1 := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PF rt σ0 m0 a g d) fun h => ⟨h.base, h⟩
   have hpf := hA.p
   have hfx := hA.fixed
@@ -296,8 +296,8 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
       rw [hr, inRange_iff (by rw [toNat_sub_ofNat (by rw [h8]; omega)]; omega),
         toNat_sub_ofNat (by rw [h8]; omega), h8] at hx
       omega
-  refine Eventually.mono (pcall hpre hS f_std cut2_std hA' hm hpc (hmal σ0)
-    ⟨callee_rtPre hpre hSr hpf.base.loc hr hk0 hrt1,
+  refine Eventually.mono (pcall hpre hS f_std cut2_std hA'.toRel hm hpc (hmal σ0)
+    ⟨callee_rtPre hpre hSr hpf.base.loc hr (Kept.toRel hk0) hrt1,
       by rw [hrdi]; have := List.length_pos_of_ne_nil hne; omega, hm.df.trans hpf.base.df⟩
     (σ := σL ++ [(26, dS)]) (res := [(.rax, 28)]) (p := 24) (lim := [(8, 0, 3072), (9, 0, 8)]) (clim := [])
     okFPm0 (by decide) (by decide)
@@ -305,7 +305,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
                     rcases hq with rfl | rfl <;> exact .inl rfl)
     (Rc := RtFoot σ0 Sr st1.data) (Q' := PPm rt σ0 m0 a 0) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
-  obtain ⟨hce, hrt2⟩ := rt_callEff hpre hSr hA' hm hr hrt1 hal.1 (clim := []) (fun _ h => h.elim)
+  obtain ⟨hce, hrt2⟩ := rt_callEff hpre hSr hA'.toRel hm hr hrt1 hal.1 (clim := []) (fun _ h => h.elim)
     (fun _ h => h.elim) hap (B := c0.pmC) (p := 24)
     (g' := gC (σL ++ [(26, dS)]) [(.rax, 28)] [] env st2.data)
   have hpost := hal.1
@@ -343,7 +343,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
       exact List.not_mem_nil),
     hdf2, ?_⟩
   refine ⟨Base.next (fun j hj => gC_base (by decide) (by decide) hj) hpf.base hdf2,
-    ⟨fun t => ?_, ?_⟩, hlv2, ?_, hne, σ', hrt2, psPre_keep hps1 hkl hpost.1.2 hpost.2.2.2.1 hmiss, hkl,
+    ⟨fun t => ?_, ?_⟩, hlv2, ?_, hne, σ', hrt2, psPre_keep hps1 hkl hpost.2.2.2.1 hmiss, hkl,
     fun t' ht' => absurd ht' (by simp), ?_⟩
   · rw [hgC _ (by omega), hgC _ (by omega)]; exact hones.1 t
   · rw [hgC _ (by omega)]; exact hones.2

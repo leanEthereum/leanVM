@@ -2,7 +2,6 @@ module
 
 public import ProverX64V3Clmul.BitFold.Zero
 public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.BitFold.Cuts
 
 /-!

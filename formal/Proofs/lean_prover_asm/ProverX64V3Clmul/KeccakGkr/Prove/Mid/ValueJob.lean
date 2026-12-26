@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.ValueSlots
 public import ProverX64V3Clmul.KeccakGkr.Prove.Mid.WorkerTls
 public import ProverAsm.Runtime.Footprint
@@ -25,10 +26,10 @@ each, the first `F192` at `0`). It writes only its worker's accumulator (`vEff`)
 - `ValueTrampSpec`: **the trampoline's contract**, a `JobSpec` with the effect `vEff` (no block
   allocated, `Same` equality, no heap), a hypothesis of the site's proof, for `WORKER_ID`'s cell
   apart from the job's bytes;
-- `vRaceFree`: **what `DrainSpecRaceFree` asks of the job**, for the accumulators apart from what
+- `vRaceFree`: **what `DrainReturnAt` asks of the job**, for the accumulators apart from what
   the job reads and the cell apart from its bytes: the footprints (`vW`, `vR`, `vConfined`), the
   invariant's frame (`vInvFrame`), no race (`vNoRace`) and the claims' commutation (`vCommute`);
-- `vDrain`: `drain`'s contract on the job, from `DrainSpecRaceFree` and `ValueTrampSpec`.
+- `vDrain`: `drain`'s post on the job, from `DrainReturnAt` and `ValueTrampSpec`.
 -/
 
 namespace ProverX64V3Clmul.KeccakGkr.Prove
@@ -258,7 +259,7 @@ theorem vCommute [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64}
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) : CommuteUpTo Eq (vEffJ E M) :=
   Commute.upTo (commute_of_raceFree (vConfined hnw hcell) (vNoRace hnw hap))
 
-/-- **What `DrainSpecRaceFree` asks of the job**, for accumulators that do not wrap around and are
+/-- **What `DrainReturnAt` asks of the job**, for accumulators that do not wrap around and are
 apart from the bytes the job reads (as the invariant has them), and `WORKER_ID`'s cell apart from
 the job's bytes: equality as the renaming (no block allocated), no heap, the footprints `vW`, `vR`,
 the invariant's frame, no readiness (`True`), no thread-local memory, no race and no atomic word,
@@ -278,17 +279,18 @@ theorem vRaceFree [Kraken.Labels] {E : VEnv} {M : VModel} {cell : BitVec 64} (dt
     invSame_eq _, readySame_eq _, freeFrame_none _ _ _, vNoRace hnw hap, fun _ h ↦ h.elim,
     vCommute hnw hap hcell⟩
 
-/-- **The value job's dispatch**: `drain`'s contract for race-free jobs, with the trampoline's
+/-- **The value job's dispatch**: `drain`'s return on the job (`DrainReturnAt`), with the trampoline's
 contract, on the job published on `E` and `M`, its accumulators not wrapping around and apart from
 the bytes it reads, `WORKER_ID`'s cell apart from its bytes: from the counter's value `c`, the
 effect `vEff` of the claims of some tiling run in an order that keeps each worker's claims in
 order, with no heap and no thread-local memory. -/
 theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
-    {tbs : Nat → BitVec 64} {dtp : Nat} (hd : DrainSpecRaceFree rt S cell off)
+    {tbs : Nat → BitVec 64} {dtp : Nat}
     (ht : ValueTrampSpec rt S tbs off cell dtp) {E : VEnv} {M : VModel}
     (hnw : NoWrap E.slots (128 * M.T)) (hap : ∀ p, InRange E.slots (128 * M.T) p → ¬ VRd E M p)
     (hcell : ∀ i < 8, ¬ VJ E M (cell + BitVec.ofNat 64 i)) (c w0 : Nat) (σ : RtState)
-    (lines : Nat → BitVec 64 × Nat) :
+    (lines : Nat → BitVec 64 × Nat) (hcg : CellsGot M.T tbs off)
+    (hd : DrainReturnAt rt S cell off M.T (vJob E M) c w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S M.T (vJob E M) cell c w0 m ∧ VInv dtp E M m.dmem ∧
         AllReady M.T (vJob E M) c (fun _ _ ↦ True) m.dmem ∧
@@ -301,10 +303,10 @@ theorem vDrain [Host] {rt : Runtime} {S : Nat} {cell : BitVec 64} {off : Nat}
           (fun _ _ ↦ True) (vEffJ E M) Eq fun _ ↦ [])) :=
   have h := vRaceFree (cell := cell) dtp hnw hap hcell
   fun m ⟨a1, a2, a3, a4, a5, a6, a7, a8⟩ ↦
-    hd M.T (vJob E M) c w0 (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
-      (fun _ _ ↦ True) (fun _ ↦ False) σ tbs lines (fun _ ↦ []) (fun _ ↦ True) h.1
-      ((ht E M _ hcell).in _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
-      h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 m
+    hd (vEffJ E M) Eq _ _ (vW E M) (vR E M) _ (VInv dtp E M) (VJc E M cell)
+      (fun _ _ ↦ True) (fun _ ↦ False) (fun _ ↦ []) (fun _ ↦ True) h.1
+      ((ht E M _ hcell).in (fun _ ↦ rfl) _) h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2.1 h.2.2.2.2.2.2.1
+      h.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2.2.2.2 hcg m
       ⟨a1, a2, a3, a4, a5, a6, a7, a8, fun _ _ ↦ trivial⟩
 
 end

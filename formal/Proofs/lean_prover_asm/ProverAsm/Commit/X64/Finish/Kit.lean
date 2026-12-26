@@ -1,7 +1,10 @@
 module
 
+public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Bus.X64.Coarsen.Exit
 public import ProverAsm.Commit.X64.Finish.Cuts
+import Elf.X64.Sym.Cfg.RtPost
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # What `finish`'s and `drop_in_place::<Progress>`'s cut proofs share
@@ -45,6 +48,11 @@ slots, its memory what it owned at the entry, was not data memory then, or is in
 def RtIn [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (X : BitVec 64 → Prop)
     (σ : RtState) (d : MachineData) : Prop :=
   rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ GotSlots σ d.dmem ∧ ∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ X a
+
+/-- What the function's calls into the runtime may release: the runtime's memory at the entry and the blocks `X`
+that it hands back. -/
+abbrev RelF (σ0 : RtState) (X : BitVec 64 → Prop) : Option (BitVec 64 → Prop) :=
+  rtRel fun a => σ0.own a ∨ X a
 
 /-- A cut's dirty ranges lie in its frame, region 0 of `fsz + 8` bytes. -/
 def DirtyF (fsz : Nat) (c : Cut2) : Bool :=
@@ -93,6 +101,29 @@ theorem out_scratch (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : OutF σ0 S fs
   unfold scratch
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega)] at h ⊢
   omega
+
+omit [Kraken.Labels] in
+/-- A byte the function only reads is not among what its calls may release. -/
+theorem MineF.not_relF {a : BitVec 64} (h : MineF σ0 S m0 X a) : ¬(σ0.own a ∨ X a) :=
+  fun h' => h'.elim h.2.1 h.2.2.2
+
+/-- The entry's stack is still mapped, after calls that release only the runtime's memory and `X`. -/
+theorem stack_mapped_rt (hrt : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRet m0 S a) {d : MachineData}
+    (hk : KeptRel (RelF σ0 X) m0.dmem d.dmem) {i : Nat} (hi : i < S + 8) :
+    (d.dmem.get? (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i)).isSome := by
+  obtain ⟨hS0, hS1⟩ := stack_facts hrt
+  have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 i) := by
+    unfold scratchRet InRange
+    have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+    rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  exact hk.getRt (R := fun a => σ0.own a ∨ X a) (fun h => h.elim (stack_ok hrt hsr).2 fun h => hX _ h hsr)
+    (hrt.1.2.2 i hi)
+
+omit [Kraken.Labels] in
+/-- What the function's calls may release is outer memory or was not data memory at the entry. -/
+theorem relF_out {a : BitVec 64} (h : σ0.own a ∨ X a) : OutF σ0 S fsz m0 X a ∨ Unm m0 a :=
+  .inl (h.elim .inl fun h => .inr (.inr h))
 
 theorem MineF.not_out (hrt : RtPre rt S σ0 m0) {a : BitVec 64} (h : MineF σ0 S m0 X a) :
     ¬OutF σ0 S fsz m0 X a := fun ho =>
@@ -189,16 +220,23 @@ theorem callee_out (hrt : RtPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + fsz ≤ S) {
   rw [inRange_iff (by rw [toNat_sub_ofNat hS0]; omega), toNat_sub_ofNat hS0]
   omega
 
-/-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP. -/
-theorem callee_rtPre (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRet m0 S a) {Sr : Nat}
+/-- **A callee's runtime precondition**, entered `fsz` bytes below the entry's RSP, from the memory the function's
+calls may have released (`RelF`). -/
+theorem callee_rtPre_rt (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRet m0 S a) {Sr : Nat}
     (hSr : Sr + fsz ≤ S) {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
-    (hk : Kept m0.dmem d.dmem) (hrt : RtIn rt σ0 m0 X σ d) : RtPre rt Sr σ d := by
+    (hk : KeptRel (RelF σ0 X) m0.dmem d.dmem) (hrt : RtIn rt σ0 m0 X σ d) : RtPre rt Sr σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt0
   have hf := toNat_sub_ofNat (x := rspOf m0) (n := fsz) (by omega)
   refine ⟨⟨by rw [hd, hf]; omega, by rw [hd, hf]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
     fun a ha => hrt.not_stack hrt0 hX (callee_stack hrt0 hSr hd ha).1, hrt.2.2.1,
     fun l hl i hi ha => hrt0.2.2.2.2.2 l hl i hi (callee_stack hrt0 hSr hd ha).1⟩
-  have := hk _ (hrt0.1.2.2 (S - fsz - Sr + i) (by omega))
+  have hsr : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i)) := by
+    unfold scratchRet InRange
+    have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+    rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
+  have := hk.getRt (R := fun a => σ0.own a ∨ X a)
+    (fun h => h.elim (stack_ok hrt0 hsr).2 fun h => hX _ h hsr) (hrt0.1.2.2 (S - fsz - Sr + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sr + i) =
       rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -206,6 +244,12 @@ theorem callee_rtPre (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRe
       toNat_add_ofNat _ _ (by rw [toNat_sub_ofNat (by omega), hf]; omega), toNat_sub_ofNat (by omega), hf]
     omega
   rwa [he] at this
+
+/-- **A callee's runtime precondition**, in a function that has kept all data memory so far. -/
+theorem callee_rtPre (hrt0 : RtPre rt S σ0 m0) (hX : ∀ a, X a → ¬scratchRet m0 S a) {Sr : Nat}
+    (hSr : Sr + fsz ≤ S) {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz)
+    (hk : Kept m0.dmem d.dmem) (hrt : RtIn rt σ0 m0 X σ d) : RtPre rt Sr σ d :=
+  callee_rtPre_rt hrt0 hX hSr hd hk.toRel hrt
 
 end
 
@@ -232,64 +276,40 @@ theorem load_of_wordAt {env : Env} {r o n v : Nat}
 theorem RtPost.mono [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G G' : BitVec 64 → Prop}
     {m m' : MachineData} (h : RtPost rt S σ σ' G m m') (hG : ∀ a, G a → G' a) : RtPost rt S σ σ' G' m m' :=
   ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.mono fun a h => h.imp id fun h => h.imp id fun h => h.imp (hG a) id,
-    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.2.2.2.2.2⟩
+    fun a ha => (h.2.2.2.2.1 a ha).imp id fun h => h.imp id (hG a), h.got, h.threads⟩
 
-/-- **Two runtime calls in a row**, the second with RSP where the first began and no more stack,
-its gift in the first's. -/
-theorem RtPost.trans [Kraken.Labels] {rt : Runtime} {S S' : Nat} {σ0 σ1 σ2 : RtState} {G G' : BitVec 64 → Prop}
-    {m0 m1 m2 : MachineData} (h1 : RtPost rt S σ0 σ1 G m0 m1) (h2 : RtPost rt S' σ1 σ2 G' m1 m2)
-    (hrsp : rspOf m1 = rspOf m0) (hS : S' ≤ S) (hG : ∀ a, G' a → G a) (hS0 : S ≤ (rspOf m0).toNat) :
-    RtPost rt S σ0 σ2 G m0 m2 := by
-  have hk := h1.1.2
-  have hunm : ∀ a, (m1.dmem.get? a).isNone → (m0.dmem.get? a).isNone := fun a h => by
-    cases h0 : m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  have hscr : ∀ a, scratch m1 S' a → scratch m0 S a := fun a h => by
-    unfold scratch at h ⊢
-    rw [hrsp] at h
-    rw [inRange_iff (by rw [toNat_sub_ofNat (by omega)]; have := (rspOf m0).isLt; omega), toNat_sub_ofNat (by omega)]
-      at h ⊢
-    omega
-  have hown : ∀ a, σ1.own a → σ0.own a ∨ (m0.dmem.get? a).isNone ∨ G a := h1.2.2.2.2.1
-  refine ⟨⟨fun r hr => (h2.1.1 r hr).trans (h1.1.1 r hr), hk.trans h2.1.2⟩, h2.2.1, h2.2.2.1,
-    h1.2.2.2.1.trans h2.2.2.2.1 |>.mono fun a h => ?_, fun a ha => ?_, h2.2.2.2.2.2⟩
-  · rcases h with (h | h | h | h) | (h | h | h | h)
-    · exact .inl h
-    · exact .inr (.inl h)
-    · exact .inr (.inr (.inl h))
-    · exact .inr (.inr (.inr h))
-    · exact (hown a h).elim .inl fun h => h.elim (fun h => .inr (.inr (.inr h))) fun h => .inr (.inr (.inl h))
-    · exact .inr (.inl (hscr a h))
-    · exact .inr (.inr (.inl (hG a h)))
-    · exact .inr (.inr (.inr (hunm a h)))
-  · rcases h2.2.2.2.2.1 a ha with h | h | h
-    · exact hown a h
-    · exact .inr (.inl (hunm a h))
-    · exact .inr (.inr (hG a h))
+/-- A call's post as one that may release only `Gr` of its gift: what it keeps is given (`hk`, outside the runtime's memory
+and `Gr`). -/
+theorem RtPostGive.of_free [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {G Gr : BitVec 64 → Prop}
+    {m m' : MachineData} (h : RtPostFree rt S σ σ' G m m')
+    (hk : KeptRel (rtRel fun p => σ.own p ∨ Gr p) m.dmem m'.dmem) : RtPostGive rt S σ σ' G Gr m m' :=
+  ⟨rtPostFree_saved (G := Gr) (SavedRel.of h.regs hk) fun _ h => h, h.inv, h.apart, h.frame, h.owns, h.got, h.threads⟩
 
 /-! ## The cuts -/
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S fsz : Nat} {σ0 : RtState} {m0 : MachineData}
   {X : BitVec 64 → Prop} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-  {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState}
+  {g : Nat → BitVec 64} {st st' : MachineState} {Sy : SState} {rel : Option (BitVec 64 → Prop)}
 
 /-- A cut's state in the function, with no heap part. -/
 abbrev AtF (k : Nat) (m0 : MachineData) (fsz : Nat) (σ0 : RtState) (S : Nat) (X : BitVec 64 → Prop)
-    (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) :
-    Prop :=
-  At2 k m0 fsz (OutF σ0 S fsz m0 X) (fun _ _ => False) c P g st
+    (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState)
+    (rel : Option (BitVec 64 → Prop) := none) : Prop :=
+  At2 k m0 fsz (OutF σ0 S fsz m0 X) (fun _ _ => False) c P g st rel
+
+/-- A cut's state in a function that calls into the runtime: `AtF`, its data memory kept but for what the calls
+may release (`RelF`). -/
+abbrev AtR (k : Nat) (m0 : MachineData) (fsz : Nat) (σ0 : RtState) (S : Nat) (X : BitVec 64 → Prop)
+    (c : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
+  AtF k m0 fsz σ0 S X c P g st (RelF σ0 X)
 
 /-- The frame's base. -/
-theorem base17 (hA : AtF k m0 fsz σ0 S X c P g st) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
+theorem base17 (hA : AtF k m0 fsz σ0 S X c P g st rel) : g 17 = rspOf m0 - BitVec.ofNat 64 fsz := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- **A dirty byte** is a frame byte. -/
-theorem dirty_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem dirty_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st rel)
     (hc : DirtyF fsz c = true) {a : BitVec 64} (h : InLim (c.envAt k g st.data) c.dirty a) :
     (rspOf m0).toNat - fsz ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
@@ -305,7 +325,7 @@ theorem dirty_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fs
   omega
 
 /-- **A byte the function only reads is as at the entry.** -/
-theorem mineF_kept (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem mineF_kept (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st rel)
     (hc : DirtyF fsz c = true) {a : BitVec 64} (ha : MineF σ0 S m0 X a) :
     st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
@@ -397,7 +417,7 @@ theorem inLim_region {env : Env} (hwf : env.WFRo) {lim : List (Nat × Nat × Nat
 /-- **The runtime across a leaf** whose writes lie in the cut's regions. -/
 theorem rtIn_leaf (hrt0 : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hX : ∀ a, X a → ¬scratchRet m0 S a)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 fsz Out H c P g st)
+    (hA : At2 k m0 fsz Out H c P g st rel)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (c.envAt k g st.data).regions[r]? = some (b, n) →
       RegOk σ0 S m0 X fsz b n)
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
@@ -412,7 +432,7 @@ theorem rtIn_leaf (hrt0 : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hX : ∀ a, X a �
 
 /-- A byte of ranges of the frame below its return address is on the scratch stack. -/
 theorem inLim_scratch (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} (hA : At2 k m0 fsz Out H c P g st)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} (hA : At2 k m0 fsz Out H c P g st rel)
     (hrs : c.rs[0]? = some (17, fsz + 8)) {l : List (Nat × Nat × Nat)}
     (hl : l.all (fun q => q.1 == 0 && decide (q.2.2 ≤ fsz)) = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) l a) : scratch m0 S a := by
@@ -433,14 +453,14 @@ theorem inLim_scratch (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {Out : BitVec 6
 /-- No byte of the runtime's GOT slots is in ranges of the frame below its return address
 (`GotOffStack`). -/
 theorem got_not_frame (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) {Out : BitVec 64 → Prop}
-    {H : (Nat → BitVec 64) → BitVec 64 → Prop} (hA : At2 k m0 fsz Out H c P g st)
+    {H : (Nat → BitVec 64) → BitVec 64 → Prop} (hA : At2 k m0 fsz Out H c P g st rel)
     (hrs : c.rs[0]? = some (17, fsz + 8)) {l : List (Nat × Nat × Nat)}
     (hl : l.all (fun q => q.1 == 0 && decide (q.2.2 ≤ fsz)) = true) :
     ∀ s ∈ runtimeSyms, ∀ i < 8, ¬InLim (c.envAt k g st.data) l (gotAddr s + BitVec.ofNat 64 i) :=
   fun s hs i hi h => hrt.2.2.2.2.2 s hs i hi (scratch_ret (inLim_scratch hrt hS hA hrs hl h))
 
 /-- A load of a `usize` of bytes the function only reads. -/
-theorem load_mine (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st)
+theorem load_mine (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz σ0 S X c P g st rel)
     (hc : DirtyF fsz c = true) {r : Nat} {b : BitVec 64} {sz o v : Nat}
     (hb : (c.envAt k g st.data).regions[r]? = some (b, sz)) (hu : UsizeAt m0.dmem (b + BitVec.ofNat 64 o) v)
     (hm : ∀ i < 8, MineF σ0 S m0 X (b + BitVec.ofNat 64 o + BitVec.ofNat 64 i)) :
@@ -450,7 +470,7 @@ theorem load_mine (hrt : RtPre rt S σ0 m0) (hS : fsz ≤ S) (hA : AtF k m0 fsz 
 
 /-- A GOT slot's base ghost is the slot's address, at a cut that places it. -/
 theorem got_ghost {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 fsz Out H c P g st) {r j : Nat} {l : Label} (hrs : c.rs[r]? = some (j, 8))
+    (hA : At2 k m0 fsz Out H c P g st rel) {r j : Nat} {l : Label} (hrs : c.rs[r]? = some (j, 8))
     (hl : c.S.labels.lookup (gotLabel l) = some r) : g j = gotAddr l := by
   have hb : (c.envAt k g st.data).regions[r]? = some (g j, 8) := by
     show (c.regions g)[r]? = _; rw [Cut.regions_get, hrs]; rfl
@@ -474,10 +494,10 @@ def tailOk (fsz : Nat) (A : Cut) (Sy : SState) (lim : List (Nat × Nat × Nat)) 
 /-- **A tail-call leaf**: the machine at the callee's label, RSP and the return address the entry's,
 the callee-saved registers the entry's, memory changed only in the cut's frame, the leaf's ranges,
 the outer memory and where the entry had no data memory. -/
-theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    (hA : At2 k m0 fsz Out H c P g st) (hm : Match (c.envAt k g st.data) Sy st'.data)
+theorem At2.tail_rt {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 fsz Out H c P g st rel) (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hok : tailOk fsz c.toCut Sy lim = true) :
-    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ Saved m0 st'.data ∧
+    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ SavedRel rel m0 st'.data ∧
       SameOutside m0.dmem st'.data.dmem
         (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨ H g q ∨ Out q ∨ Unm m0 q) := by
   simp only [tailOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true, bne_iff_ne,
@@ -527,7 +547,7 @@ theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
     exact hkn
   have hw' : word st'.data.dmem (rspOf st'.data) = g 16 := by
     rw [hrsp]; exact ProverAsm.Commit.X64.word_of_bytes hra
-  refine ⟨hrsp, ?_, ⟨fun q hq => ?_, hA.kept.trans hk⟩, ?_⟩
+  refine ⟨hrsp, ?_, SavedRel.of (fun q hq => ?_) (hA.kept.trans hk), ?_⟩
   · rw [retOf_eq_word, retOf_eq_word, hw', hA.fixed.ret]
   · rw [hm.regs q _ (hcs q (calleeSaved_mem hq))]
     exact hA.fixed.regs q
@@ -538,6 +558,15 @@ theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 
     · exact .inr (.inr (.inl h))
     · exact .inr (.inr (.inr h))
     · exact .inl (inLim_append.mpr (.inr h))
+
+/-- **A tail-call leaf**, in a function that has kept all data memory so far. -/
+theorem At2.tail {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    (hA : At2 k m0 fsz Out H c P g st) (hm : Match (c.envAt k g st.data) Sy st'.data)
+    {lim : List (Nat × Nat × Nat)} (hok : tailOk fsz c.toCut Sy lim = true) :
+    rspOf st'.data = rspOf m0 ∧ retOf st'.data = retOf m0 ∧ Saved m0 st'.data ∧
+      SameOutside m0.dmem st'.data.dmem
+        (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨ H g q ∨ Out q ∨ Unm m0 q) :=
+  At2.tail_rt hA hm hok
 
 end
 

@@ -36,6 +36,7 @@ structure RtNow [Kraken.Labels] (c : Call) (σ' : RtState) (blocks : List (BitVe
     (d : MachineData) : Prop where
   at' : RtAt c.rt σ' d.dmem
   own : ∀ p, σ'.own p → Heapish c p
+  threads : SameThreads c.σ σ'
   live : σ'.live = blocks ++ c.σ.live
   handed : ∀ b ∈ blocks, Handed c.n c.σ σ' (fun _ ↦ False) c.m0 d b.1 b.2
 
@@ -120,10 +121,10 @@ slot's. -/
 theorem RtNow.keep {c : Call} {σ' : RtState} {bl : List (BitVec 64 × Nat)} {d d' : MachineData}
     (h : RtNow c σ' bl d) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ' a) : RtNow c σ' bl d' := by
-  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hlive, hhand⟩ := h
+  obtain ⟨⟨hinv, ⟨hla1, hla2, hla3⟩, ⟨hg1, hg2⟩⟩, hown, hth, hlive, hhand⟩ := h
   refine ⟨⟨c.rt.inv_frame σ' _ _ hinv fun p hp => hs p fun hr => (hR p hr).1 hp,
     ⟨hla1, hla2, fun b hb => ⟨mapped_kept hk (hla3 b hb).1, (hla3 b hb).2⟩⟩,
-    ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hlive,
+    ⟨fun l hl => ⟨⟨mapped_kept hk (hg1 l hl).1.1, ?_⟩, (hg1 l hl).2⟩, hg2⟩⟩, hown, hth, hlive,
     fun b hb => ⟨mapped_kept hk (hhand b hb).1, (hhand b hb).2⟩⟩
   rw [← (hg1 l hl).1.2]
   unfold wordOf

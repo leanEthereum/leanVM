@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.DropFacts
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Finish.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressProgress
@@ -133,12 +134,13 @@ theorem rtIn0 (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
 theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S)
     (hpre : DropPre rt S σ0 up ups cnt fp n m0) :
     Eventually (step1 Host.exe)
-      (fun st => ∃ g, AtF k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st)
+      (fun st => ∃ g, AtR k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega
   have hrt := dpre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
-  have hA := dentry_at (k := k) hpre hS
+  have hA0 := dentry_at (k := k) hpre hS
+  have hA := hA0.toRel (rel := RelF σ0 (Xd ups cnt fp n))
   have hX := fun a h => xd_off (a := a) hpre h
   have hreg : ∀ (r : Nat) (b : BitVec 64) (sz : Nat),
       (dEntry.envAt k (dg0 m0) m0).regions[r]? = some (b, sz) → RegOk σ0 S m0 (Xd ups cnt fp n) 48 b sz :=
@@ -169,7 +171,7 @@ theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hS
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h))
         .inr)
       ⟨hm.df.trans hdf, σ0, rtIn_leaf hrt hS hX hA hreg hm (lim := [(0, 0, 48)]) (by decide +kernel)
-        (by decide +kernel) (got_not_frame hrt hS hA rfl (by decide)) (rtIn0 hpre), LiveIn.same (LiveIn.nil σ0) rfl (fp, n)⟩⟩
+        (by decide +kernel) (got_not_frame hrt hS hA rfl (by decide)) (rtIn0 hpre), LiveIn.same (LiveIn.nil σ0) rfl ⟨rfl, rfl⟩ (fp, n)⟩⟩
   · -- `free` of the flags' buffer
     have hn : n ≠ 0 := by
       have := hc.1
@@ -198,28 +200,30 @@ theorem dentry_step (hp : Placed code k) {Sr : Nat} (hfree : FreeSpec rt Sr) (hS
     have hnw : NoWrap fp n := (dRs_off hpre (List.mem_cons_of_mem _ hmemD)).1.1
     have hXf : ∀ a, InRange fp n a → Xd ups cnt fp n a := fun a h => ⟨(fp, n), hmemI, h⟩
     refine Eventually.mono (At2.call hA hm hpc (hfree σ0 n)
-      ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ hmap.of_kept hk1, hrdi ▸ hnw⟩⟩, hm.df.trans hdf⟩ rfl
+      ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ hmap.of_kept hk1,
+        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, hm.df.trans hdf⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 3) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ InRange fp n a ∨ (st1.data.dmem.get? a).isNone)
       (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     rw [hrdi] at hal
-    have hpost : RtPost rt Sr σ0 σ1 (InRange fp n) st1.data st2.data ∧
+    have hpost : RtPostFree rt Sr σ0 σ1 (InRange fp n) st1.data st2.data ∧
         LiveIn σ0 σ1 [(fp, n)] := by
       rcases hal with ⟨-, hp1, hl⟩ | ⟨-, hp1, hl⟩
-      · exact ⟨RtPost.mono hp1 fun _ h => h.elim, LiveIn.same (LiveIn.nil σ0) hl (fp, n)⟩
-      · exact ⟨hp1, LiveIn.erase (LiveIn.nil σ0) (Nat.pos_of_ne_zero hn) hl⟩
-    refine ⟨CallEff.of_rtpost hpost.1 hk1 (fun a h => .inl (.inl h))
+      · exact ⟨(hp1.mono_rt fun _ h => h.elim).toFree, LiveIn.same (LiveIn.nil σ0) hl hp1.2.2.2.2.2.2 (fp, n)⟩
+      · exact ⟨hp1, LiveIn.erase (LiveIn.nil σ0) (Nat.pos_of_ne_zero hn) hl hp1.2.2.2.2.2.2⟩
+    have hk1r : KeptRel (RelF σ0 (Xd ups cnt fp n)) m0.dmem st1.data.dmem := hk1.toRel
+    refine ⟨CallEff.of_rt_free hpost.1 hk1r (fun a h => .inl (.inl h)) (fun a h => h.elim (fun h => .inl (.inl h)) (fun h => .inl (.inr (.inr h))))
         (fun a h => .inl (callee_out (X := Xd ups cnt fp n) hrt hSr hrsp h).1)
-        (fun a h => .inl (.inr (.inr (hXf a h))))
+        (fun a h => .inl (.inr (hXf a h)))
         (fun r b sz hr i hi => hk1 _ (hA.wf.mapped r b sz hr i hi))
         (fun r b sz hr i hi => (hreg r b sz hr).call_apart hrt hSr hX (rtIn0 hpre) hrsp hXf hi),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), ?_⟩
-    refine ⟨hdf2, σ1, ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2, fun a h => ?_⟩, hpost.2⟩
-    rcases hpost.1.2.2.2.2.1 a h with h | h | h
+    refine ⟨hdf2, σ1, ⟨hpost.1.inv, hpost.1.apart, hpost.1.got, fun a h => ?_⟩, hpost.2⟩
+    rcases hpost.1.owns a h with h | h | h
     · exact .inl h
     · exact .inr (.inl (unm_of_kept hk1 h))
     · exact .inr (.inr (hXf a h))

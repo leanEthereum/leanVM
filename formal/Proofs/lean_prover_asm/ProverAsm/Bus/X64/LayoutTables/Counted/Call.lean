@@ -48,17 +48,19 @@ theorem vec_byte (hC : Ctx 144 S (formBlocks tc) σ0 m0) {a : BitVec 64} (h : In
 /-- **`spec_extend`'s effect on the cut's regions**, entered at the frame's base: it writes the `Vec` (the frame's
 bytes 16 to 40), the old buffer, the runtime's memory, its stack and what was unmapped. -/
 theorem pass_eff (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hSr : S' + 144 ≤ S)
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st)
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc)))
     (hstd : StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g)
     (hno5 : ∀ r, 5 ≤ r → (c.regions g)[r]? = none)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 144)
     {σ σ' : RtState} (hrt1 : RtOk rt σ0 m0 σ d1) {sh : FormsShape}
     (hnb : ∀ x ∈ sh.buf.block 24, NewBlk σ0 m0 σ d1 x.1 x.2)
-    (hpost : RtPost rt S' σ σ' (fun a => InRange (frAt m0 16) 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2)
+    (hpost : RtPostGive rt S' σ σ' (fun a => InRange (frAt m0 16) 24 a ∨ InRegions (sh.buf.block 24) a)
+      (InRegions (sh.buf.block 24)) d1 d2)
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (c.envAt k g st.data) (Out 144 (formBlocks tc) σ0 S m0) m0 B g' p [(0, 16, 40)]
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 :=
-  ext_eff hC hSr (by decide) hA hstd hno5 hk1 hrsp hrt1 hnb hpost
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2
+      (rtRel (TRel σ0 tc)) :=
+  ext_eff_rt (fun _ => trel_own) (fun _ => trel_out) hC hSr (by decide) hA hstd hno5 hk1 hrsp hrt1 hnb hpost
 
 /-- **A byte a leaf writes on the frame** (region 0, within its 152 bytes): a frame byte, at the range's
 offsets. -/
@@ -95,7 +97,7 @@ def FrameLim (lim : List (Nat × Nat × Nat)) : Bool :=
 theorem inv_leaf {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Option Node)} {fc : FormRs}
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     {fx : List (Nat × BitVec 64)} {fs : List FormRs}
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st)
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st (rtRel (TRel σ0 tc)))
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : WriteOk 5 [1] c lim = true)
     (hl0 : FrameLim lim = true) : Inv rt σ0 m0 tc fx fs g st1.data := by
@@ -139,7 +141,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hC : Ctx 144 S (formBlocks tc) σ0 m0)
     (hspec : SpecExtendSpec rt Sr) (hS : countedClosureStack Sr H ≤ S) {fx : List (Nat × BitVec 64)}
     {fs : List FormRs}
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st)
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c (Inv rt σ0 m0 tc fx fs) g st (rtRel (TRel σ0 tc)))
     (hc : Std c = true) {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data)
     {i : Nat} (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call specExtendLabel i)) (hi : B.i = i)
     (hok : callOk2 [] [] [] c B 5 Sy [(0, 0, 8)] [(0, 16, 40)] [] = true)
@@ -162,13 +164,12 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
     (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) B
-      (Inv rt σ0 m0 tc fx (fs ++ fs2)) g' st2) ∨ AtStop st2) st1 := by
+      (Inv rt σ0 m0 tc fx (fs ++ fs2)) g' st2 (rtRel (TRel σ0 tc))) ∨ AtStop st2) st1 := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have hfx := hA.p.2.2.1
   have hstd := std_cut h hC hA hc
   have hno5 : ∀ r, 5 ≤ r → (c.regions g)[r]? = none := fun r hr => std_none hc hr
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hw : writesWithin Sy [(0, 0, 8)] = true := callOk2_within hok
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hsp]
@@ -177,6 +178,9 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.ptr 0 16) hdi]
     exact hstd.ptr 16
   obtain ⟨hdf1, hkx1, -, σ1, sh1, hrt1, hB1⟩ := inv_leaf h hC hA hc hm hw hl (by decide)
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem :=
+    keptRel_of_rel (hA.kept.trans hk1) (fun _ => trel_live h) (fun x hx => hB1.2.2.1.mem_iff.mpr
+      (List.mem_append_right _ hx)) hrt1.1.2.1
   have hpre := pass_pre (H := H) hC (pre_rt h).2.2.1 hSr h.2.2.1 hrsp hk0 hrt1 hdf1 hB1 hrdi hrdx hsl hhs hhs'
     hq htsL htsS htspw
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
@@ -196,7 +200,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))
       (fun h => .inr (.inl h)),
     hdf2, ?_, fun q hq => hfx q hq, σ', sh', hrt2, hB2⟩
-  refine hkx1.frame hrp.2.2.2.1 fun a hR hx => ?_
+  refine hkx1.frame hrp.frame fun a hR hx => ?_
   obtain ⟨hm0, hno, hns⟩ := hC.xs a hx
   rcases hR with ho | hsc | hG | hu
   · rcases hrt1.2 a ho with h' | h'
@@ -210,7 +214,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
       rcases ((hB1.2.2.2.1 x (List.mem_append_left _ hx')).2.2 j hj).1 with h' | h'
       · exact hno h'
       · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm0; cases hm0
-  · have := hk0 _ hm0
+  · have := hk0.getRt hno hm0
     rw [Option.isNone_iff_eq_none.mp hu] at this
     cases this
 

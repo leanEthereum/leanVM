@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 
 /-- **A table of references of the entry, for a callee** entered at the frame's base: as `TablesPre` has it, none
 of it the runtime's. -/
 theorem refTable_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {l : Label} {refs : List (Label × Nat)}
     (h : RefTableAt σ0 S l refs m0) : RefTableAt σ Sr l refs d1 := by
   obtain ⟨hbuf, hal, hown, hw⟩ := h
@@ -100,7 +100,7 @@ theorem flushesConsts_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) 
 /-- **`flushes_arith`'s precondition** at a callee entered at the frame's base, its result the frame's 48 bytes at
 `fo`. -/
 theorem flushesArithPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
-    (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hdf : d1.df = false)
+    (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {fo : Nat} (h8 : 8 ≤ fo)
     (hfo : fo + 48 ≤ 2064) (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 fo) {mul : Bool}
     (hrdx : (reg d1 .rdx).toNat % 256 = mul.toNat) : FlushesArithPre rt Sr σ mul d1 := by
@@ -111,11 +111,11 @@ theorem flushesArithPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S
   have hc : FlushesConstsAt σ Sr (frameAreas m0 [(fo, 48)] ++ []) d1 :=
     flushesConsts_of hpre hSr hrt hrsp hrod (ws := [(fo, 48)]) (by simp; omega) (bs := []) (by simp)
   rw [List.append_nil, show frameAreas m0 [(fo, 48)] = [(fr0 m0 + BitVec.ofNat 64 fo, 48)] from rfl, ← hrdi] at hc
-  refine ⟨⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩, hrdx, fun i hi => ?_,
+  refine ⟨⟨rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt, hdf, h16, hret⟩, hrdx, fun i hi => ?_,
     by rw [hrdi]; exact frame_regions hpre hSr hrt hrsp h8 hfo, hc, hT', fun t ht => ?_, hTo',
     refTable_callee hpre hSr hrt hrsp hk0 hrod hRc, refTable_callee hpre hSr hrt hrsp hk0 hrod hRt⟩
   · rw [hrdi, addr_add]
-    exact hk0 _ (frame_mine hpre hS (by omega)).1
+    exact (frame_mine hpre hS (by omega)).getRt hk0
   · obtain ⟨-, -, hnw, hap⟩ := hT t ht
     rw [hrdi]
     exact apart_symm (apart_frame_off hpre hS ⟨hnw, hap⟩ (by omega) (by omega))
@@ -170,7 +170,7 @@ theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack S
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   obtain ⟨σ', sh, hpost, hflA, hcP, hcL, hNB, hno, hdf2⟩ := hq
   rw [hrsi] at hflA
-  refine ⟨σ', sh.blocks, _, hpost, fun a h => .inl ⟨(r.fo, 48), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
+  refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(r.fo, 48), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], sh.blocks, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
     fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ hat2 => ?_⟩

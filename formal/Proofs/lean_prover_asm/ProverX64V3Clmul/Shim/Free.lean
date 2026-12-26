@@ -32,7 +32,7 @@ direction flag and the buffer's bytes. -/
 theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {todo : List HeapBlock} {dh : DataMem}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
     (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call "free" i)) (hi : B.i = i)
@@ -52,7 +52,7 @@ theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s2.data.dmem c.buf bs) →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
+      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hrt1, hk1, hsame⟩ := leaf_rt he hrs hA hm hw hlim hrt
   obtain ⟨σ, hn1, ht1⟩ := hrt1
   have hA0 : A.rs[0]? = some (17, frameSize + 8) := by
@@ -66,7 +66,7 @@ theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
   have hpre : FreePre c.rt c.S σ b.2 s1.data := by
     refine ⟨rtpre_of he hn1 hk1 hrsp1, .inr ?_⟩
     rw [hrdi]
-    exact ⟨hlb, hmb, hnwb⟩
+    exact ⟨hlb, hmb, hnwb, fun i hi hs ↦ stackRet_not_fresh he hrsp1 hs (hfb i hi)⟩
   have hfreshG : ∀ a, InRange b.1 b.2 a → c.Fresh a := fun a hin ↦ by
     obtain ⟨j, hj, rfl⟩ := inRange_exists hnwb hin
     exact hfb j hj
@@ -81,7 +81,7 @@ theorem free_call (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
   obtain ⟨σ', h0 | ⟨-, hrp, -⟩⟩ := hpost
   · exact absurd (hrdi ▸ h0.1) (hn1.2.1.2.2 b hlb).2.2.1
   rw [hrdi] at hrp
-  refine ⟨callEff_rt he hrs hlab hA hrp hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h) hfreshG ?_,
+  refine ⟨callEff_rt_give he hrs hlab hA hrp hn1.2.2.2 hk1 hrsp1 (fun a h ↦ .inr h) hfreshG (fun _ h ↦ h) ?_,
     fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none hBlen, ?_, ?_,
     fun a h ↦ .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcv (h.elim id False.elim)),
     ?_⟩
@@ -127,7 +127,7 @@ theorem eval_eq0 [Kraken.Labels] (env : Env) (j : Nat) :
 from the runtime, the direction flag and the buffer's bytes. -/
 theorem next_edge (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {todo : List HeapBlock} {dh : DataMem}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {todo : List HeapBlock} {dh : DataMem}
     (hrt : Rt c todo dh s.data.dmem) (hdf : s.data.df = false) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + B.i))
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)}
@@ -141,7 +141,7 @@ theorem next_edge (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs
     (hP : Rt c todo dh s1.data.dmem → s1.data.df = false →
       (∀ bs, bs.length ≤ c.cap → BytesAt s.data.dmem c.buf bs → BytesAt s1.data.dmem c.buf bs) →
       P' (gOf σ (A.envAt c.k g s.data)) s1.data) :
-    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 := by
+    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hw : writesWithin S lim = true := by
     simp only [edgeOk2, Bool.and_eq_true] at hok
     exact hok.1.1.2

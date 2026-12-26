@@ -23,6 +23,8 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Po
 open ProverX64V3Clmul.Pool.GPowers (mapped24 ult_ofNat keepsAll)
 open ProverAsm.Runtime (WordAt)
 
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)
+
 @[expose] public section
 
 /-- What the head leaves: memory unchanged, the registers of `headKept` and R9 kept, the chunk's
@@ -152,10 +154,10 @@ theorem div32_apply (n w : Nat) (hn : n < 2 ^ 32) (hw : w < 2 ^ 32) :
   simp [udivW, umodW, UnOp.apply, low, ext, Width.bits,
     Nat.mod_eq_of_lt (show n < 4294967296 by omega), Nat.mod_eq_of_lt (show w < 4294967296 by omega)]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- From `b7` on (`L9`), whichever `div` the count came from. -/
-private theorem tail {env : Env} (hS : ScalarAt k) (hwf : env.WFRo) {S S' : SState} {x : Exit}
+private theorem tail {env : Env} (hS : ScalarAt k) (hwf : env.WFRo) (hin : EnvIn Rd Wr env) {S S' : SState} {x : Exit}
     (hx : exec b7 S = some (S', x))
     (h7 : x = .jump label_10 ∧ S'.reg .rdi = some fS ∧ S'.reg .r8 = some lenS ∧
       S'.reg .r10 = some ptrS ∧ S'.reg .r9 = some (.ptr 0 0) ∧ keepsAll S' headKept = true ∧
@@ -167,10 +169,10 @@ private theorem tail {env : Env} (hS : ScalarAt k) (hwf : env.WFRo) {S S' : SSta
     (hw : wS.eval env = BitVec.ofNat 64 w) (hn : nS.eval env = BitVec.ofNat 64 n)
     (hb : baseS.eval env = base) (hf : fS.eval env = f) (hn64 : n < 2 ^ 64) (hw64 : w < 2 ^ 64)
     (ht : w * t < n) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧
       HeadOut f base w n t m st'.data) st := by
   obtain ⟨hx7, hrdi, hr8, hr10, hr9', hkeep, hmem⟩ := h7
-  refine exec_at_ro hS.b7 hx hwf (fun _ h ↦ by rw [hx7] at h; cases h) hpc hm fun s hm' hp ↦ ?_
+  refine exec_atIn hS.b7 hx hwf hin (fun _ h ↦ by rw [hx7] at h; cases h) hpc hm fun s hm' hp ↦ ?_
   rw [hx7] at hp
   have hoff : offS.eval env = BitVec.ofNat 64 (w * t) := by
     simp only [offS, Sym.eval, hw, hrsi]
@@ -199,8 +201,9 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     (hb : WordAt st.data.dmem v 8 base.toNat) (hw : WordAt st.data.dmem (v + 8#64) 8 w)
     (hn : WordAt st.data.dmem (v + 16#64) 8 n)
     (hew : e.toNat + 16 ≤ 2 ^ 64) (hvw : v.toNat + 24 ≤ 2 ^ 64) (hn64 : n < 2 ^ 64)
-    (hw64 : w < 2 ^ 64) (hw0 : 0 < w) (ht : t < (n + w - 1) / w) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧
+    (hw64 : w < 2 ^ 64) (hw0 : 0 < w) (ht : t < (n + w - 1) / w)
+    (hRe : ∀ i < 16, Rd (e + BitVec.ofNat 64 i)) (hRv : ∀ i < 24, Rd (v + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧
       HeadOut f base w n t st.data st'.data) st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc hr9 hrsi hf hv hb hw hn ⊢
@@ -232,6 +235,7 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     intro r r' b b' n n' hr _ h1 _
     have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
     exact absurd (show r ∈ [0, 1] by rcases (by omega : r = 0 ∨ r = 1) with rfl | rfl <;> simp) hr
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨roIn (ro := [0, 1]) (by decide) hRe, roIn (ro := [0, 1]) (by decide) hRv, trivial⟩
   have hword : ∀ (r off : Nat) (x : Nat) (hx : x < 2 ^ 64),
       WordAt m.dmem (env.base r + BitVec.ofNat 64 off) 8 x →
         (Sym.load r off 8).eval env = BitVec.ofNat 64 x := fun r off x _ h ↦ by
@@ -261,7 +265,7 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hw64] at this
     omega
   -- `b4`: the width is not zero.
-  refine exec_at_ro hS.b4 h4.run hwf (fun _ h ↦ by rw [h4_exit] at h; cases h) rfl hm
+  refine exec_atIn hS.b4 h4.run hwf hin (fun _ h ↦ by rw [h4_exit] at h; cases h) rfl hm
     fun s4 hm4 hp4 ↦ ?_
   rw [h4_exit] at hp4
   have hp4' := pc_cond_false hp4 (by
@@ -270,7 +274,7 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     exact hw0')
   rw [Nat.add_assoc, b4_next] at hp4'
   -- `b5`: `n` and `w` below `2 ^ 32` or not.
-  refine exec_at_ro hS.b5 h5.run hwf (fun _ h ↦ by rw [h5_exit] at h; cases h) hp4' hm4
+  refine exec_atIn hS.b5 h5.run hwf hin (fun _ h ↦ by rw [h5_exit] at h; cases h) hp4' hm4
     fun s5 hm5 hp5 ↦ ?_
   rw [h5_exit] at hp5
   have hc5 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 nS wS) (.lit 32)) (.lit 0)).eval env =
@@ -304,7 +308,7 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
   · -- The 32-bit `div` (`L4`, `b9`).
     have hp5' := pc_cond_true hp5 (by rw [hc5]; exact decide_eq_true h32)
     rw [hS.l4] at hp5'
-    refine exec_at_ro (hS.b9.slice' 0 3 (by decide)) h9a.run hwf
+    refine exec_atIn (hS.b9.slice' 0 3 (by decide)) h9a.run hwf hin
       (fun _ h ↦ by rw [h9a_regs.1] at h; cases h) (by rw [hp5', Nat.add_zero]) hm5
       fun s9 hm9 hp9 ↦ ?_
     rw [h9a_regs.1] at hp9
@@ -317,7 +321,7 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     have hr10' := hm9.regs .r10 _ hr10
     simp only [Sym.eval, hlen, hwidth] at hrax' hr10'
     obtain ⟨hq, hrm⟩ := div32_apply n w h32.1 h32.2
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r10) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divAcc (Or.inl rfl) (r := .r10) (i := 0) (j := 1)
       (by have h := hS.b9.slice' 3 1 (by decide)
           rwa [show slice b9 3 1 = [divDir .W32 .r10] by decide +kernel] at h)
       hm9 (by rw [hm9.regs .rdx _ hrdx]; rfl) (by
@@ -330,17 +334,17 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
         omega)
       (by rw [hv0, hrax', hr10', hq]) (by rw [hv1, hrax', hr10', hrm])) fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine exec_at_ro (hS.b9.slice' 4 4 (by decide)) h9b.run hwf
+    refine exec_atIn (hS.b9.slice' 4 4 (by decide)) h9b.run hwf hin
       (fun _ h ↦ by rw [h9b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h9b_exit] at hp'
     have hp9 := pc_cond_true hp' hlt
     rw [hS.l9] at hp9
-    exact tail hS hwf h7b.run h7b_out hp9 hm' rfl hregs hr9e hrsi' hwidth hlen hbase hclo hn64
+    exact tail hS hwf hin h7b.run h7b_out hp9 hm' rfl hregs hr9e hrsi' hwidth hlen hbase hclo hn64
       hw64 hwt
   · -- The 64-bit `div` (`b6`).
     have hp5' := pc_cond_false hp5 (by rw [hc5]; exact decide_eq_false h32)
     rw [Nat.add_assoc, b5_next] at hp5'
-    refine exec_at_ro (hS.b6.slice' 0 2 (by decide)) h6a.run hwf
+    refine exec_atIn (hS.b6.slice' 0 2 (by decide)) h6a.run hwf hin
       (fun _ h ↦ by rw [h6a_regs.1] at h; cases h) (by rw [hp5', Nat.add_zero]) hm5
       fun s6 hm6 hp6 ↦ ?_
     rw [h6a_regs.1] at hp6
@@ -353,19 +357,19 @@ theorem head_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addr
     have hr10' := hm6.regs .r10 _ hr10
     simp only [hlen, hwidth] at hrax' hr10'
     obtain ⟨hq, hrm⟩ := div64_apply n w hn64 hw64
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r10) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divAcc (Or.inr rfl) (r := .r10) (i := 0) (j := 1)
       (by have h := hS.b6.slice' 2 1 (by decide)
           rwa [show slice b6 2 1 = [divDir .W64 .r10] by decide +kernel] at h)
       hm6 (by rw [hm6.regs .rdx _ hrdx]; rfl) (by rw [hr10']; exact hw0')
       (by rw [hv0, hrax', hr10', hq]) (by rw [hv1, hrax', hr10', hrm])) fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine exec_at_ro (hS.b6.slice' 3 4 (by decide)) h6b.run hwf
+    refine exec_atIn (hS.b6.slice' 3 4 (by decide)) h6b.run hwf hin
       (fun _ h ↦ by rw [h6b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h6b_exit] at hp'
     have hp7 := pc_cond_false hp' (by simp only [SBool.eval] at hlt ⊢; rw [hlt]; rfl)
     rw [show (slice b6 3 4).length = 4 by decide, Nat.add_assoc, Nat.add_assoc,
       show 3 + 4 = b6.length by decide, b6_next] at hp7
-    exact tail hS hwf h7a.run h7a_out hp7 hm' rfl hregs hr9e hrsi' hwidth hlen hbase hclo hn64
+    exact tail hS hwf hin h7a.run h7a_out hp7 hm' rfl hregs hr9e hrsi' hwidth hlen hbase hclo hn64
       hw64 hwt
 
 end

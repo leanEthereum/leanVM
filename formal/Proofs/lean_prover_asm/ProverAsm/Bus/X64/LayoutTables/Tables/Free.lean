@@ -101,10 +101,11 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hblk6 := region6_live hAr (g := g) (hliveBK _ (List.mem_append_right _ h22K))
   -- the leaf
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 := hm.sameOutside_within hA.wf (callOk2_within hok)
   have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-    RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hA0 hrt (lim := [(0, 0, 2064)]) rfl hblk6 ha
+    RtOk.write hrt hs1 hk1 fun a ha =>
+      lim_safe hpre hS hA hA0 hrt (lim := [(0, 0, 2064)]) rfl hblk6 ha
   have hag : Agree st.data.dmem st1.data.dmem ([blk] ++ K) := fun p ⟨x, hx, hp⟩ => hs1 p fun hl =>
     hnotMine hx hp (frame_lim hpre hS hA hA0 (by decide) hl)
   have hunH : ((recsH 280).all fun q => untouched Sy 0 q.1 q.2) = true := by
@@ -117,11 +118,15 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   -- `free`'s precondition
   have hptr : b.ptr ≠ 0 := hhdr.2.2.2.2.2.1
   have hPc : FreePre rt Sr σ (24 * b.cap) st1.data ∧ st1.data.df = false :=
-    ⟨⟨rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt1, .inr ⟨by rw [hrdi]; exact hliveBK blk (by simp),
-      by rw [hrdi]; exact hB1.1, by rw [hrdi]; exact hB1.2.1⟩⟩, hm.df.trans hdf⟩
+    ⟨freePre_live (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1)
+      (by show (reg st1.data .rdi, 24 * b.cap) ∈ σ.live; rw [hrdi]; exact hliveBK blk (by simp))
+      fun i hi h => by
+        exact NewBlk.not_stack hpre hB1 hi (by
+          have := (rtPre_callee_stack (pre_rt hpre) hSr hrsp h).1
+          rwa [show st1.data.regs.get64 .rdi = b.ptr from hrdi] at this), hm.df.trans hdf⟩
   have hRc : ∀ {a}, σ.own a ∨ scratch st1.data Sr a ∨ InRegions [blk] a ∨ (st1.data.dmem.get? a).isNone →
       ¬Mine σ0 S m0 a ∧ ¬InRegions K a := fun h =>
-    rc_split hpre hSr hrsp hk0 hrt1 hnb1 (fun y hy => hliveBK y (List.mem_append_right _ hy)) hFK h
+    rc_split_rt hpre hSr hrsp hk0 hrt1 hnb1 (fun y hy => hliveBK y (List.mem_append_right _ hy)) hFK h
   have hG : ∀ a, InRange (reg st1.data .rdi) (24 * b.cap) a → InRegions [blk] a := fun a h =>
     ⟨blk, List.mem_singleton_self _, by rw [hrdi] at h; exact h⟩
   refine Eventually.mono (At2.call hA hm hpc (hfree σ (24 * b.cap)) hPc rfl
@@ -131,17 +136,17 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   intro st2 ⟨⟨σ', hcase⟩, hdf2⟩
   obtain ⟨h0, -⟩ | ⟨-, hpost0, hl⟩ := hcase
   · exact absurd (hrdi.symm.trans h0) hptr
-  have hpost := RtPost.mono (G' := InRegions [blk]) hpost0 hG
-  have hframe := hpost.2.2.2.1
+  have hpost := RtPostFree.mono_rt (G' := InRegions [blk]) hpost0 hG
+  have hframe := hpost.frame
   have hlive2 : σ'.live.Perm (K ++ σ0.live) := by
     rw [hl, hrdi]
     simpa using hpermBK.erase blk
-  obtain ⟨hrt2, hnbK⟩ := post_split hpost hk0 hrt1 hnb1 hFK
+  obtain ⟨hrt2, hnbK⟩ := post_split_rt hpost hk0 hrt1 hnb1 hFK
   have hB' : ∀ s', hBlocks (gC σs [] [] E0 st2.data) s' = hBlocks g s' := fun s' => by
     simp only [hBlocks, h22]
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
+  refine ⟨CallEff.of_rt_free hpost hk0 hrt1.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hpre hSr hrsp h).1)
-      (fun a ⟨x, hx, hxa⟩ => ((newBlk_byte (S := S) hnb1 ⟨x, List.mem_append_left _ hx, hxa⟩).1).imp_left .inl)
+      (fun a ⟨x, hx, hxa⟩ => (newBlk_byte (S := S) hnb1 ⟨x, List.mem_append_left _ hx, hxa⟩).1)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
       (fun r b n hr i hi h => regions_miss hpre hS hA0 hAr hA (R := fun a => σ.own a ∨ scratch st1.data Sr a ∨
         InRegions [blk] a) (fun a h => ⟨(hRc (h.imp_right (Or.imp_right Or.inl))).1, fun hp =>

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Frag.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Layout.X64.Frag.Walks
 public import ProverAsm.Runtime.LibcWitness.Bcmp
 public meta import ProverAsm.Layout.X64.Frag.Walks
@@ -66,7 +67,8 @@ theorem stop_site (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.a
 /-- **A leaf at the stop call**, RSP 8 into the frame region. -/
 theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 8 Out H A P g st)
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)}
+    (hA : At2 k m0 8 Out H A P g st rel)
     (hrs : A.rs[0]? = some (17, 2888 + 8)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hpc : st'.pc = Host.addrOf (k + 1266)) :
     Eventually (step1 Host.exe) AtStop st' :=
@@ -79,9 +81,9 @@ variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} 
 stack) returns at `cL` with `PL`, or the run stops. -/
 theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S) (hlo : LayoutOfSpec rt Sl) {st : MachineState}
-    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st) :
+    (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
-      (PL rt S σ0 m0) g st2) ∨ AtStop st2) st := by
+      (PL rt S σ0 m0) g st2 (rtRel σ0.own)) ∨ AtStop st2) st := by
   obtain ⟨d, pc⟩ := st
   have hd : m0 = d := hA.p.symm
   subst hd
@@ -213,7 +215,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
   obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
-  refine ⟨CallEff.of_rtpost_in hpost hk1 (fun a ha => .inl (outL_own h hS8 ha))
+  refine ⟨CallEff.of_rt_in hpost hk1.toRel (fun a ha => .inl ha) (fun a ha => .inl (outL_own h hS8 ha))
       (fun a ha => .inl (outL_below h hS8 (Fragment.callee_scratch hstk hSl hrsp ha).1))
       (fun a ha => ?_) (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi => ?_),
     fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cL] at hq,
@@ -235,7 +237,7 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
       Runtime.inRange_add hi⟩
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
-    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, hkl,
+    refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.got⟩, hkl,
       fun p hp => ?_, fun b hb => ?_, hin⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]

@@ -188,7 +188,7 @@ theorem loc_after {ls : Claim → MLoc} {pcs : Nat → AbsorbPc} {c : Claim} {t 
 off the builder and represents the builder `x'.1`, which a run reaches; claim `c` moved its task `t`
 from `pc` to `pc'`, neither a first step, no other claim holding `t`. -/
 theorem rep_after (hL : Layout p base uptr N cut Arena Free) {d d' : DataMem} {ls : Claim → MLoc}
-    {x x' : Conf} {c : Claim} {t : Nat} {pc' : AbsorbPc}
+    {x x' : MerkleConf} {c : Claim} {t : Nat} {pc' : AbsorbPc}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (ht : t ∈ Ctx.claimBlocks first c)
     (hfree : ∀ c', c' ≠ c → ls c' t = none) (h0 : ¬ AtStart (x.2 t)) (h1 : ¬ AtStart pc')
     (hx' : x'.2 = upd x.2 t pc') (hM : RepMem base uptr N cut d0 d' x'.1)

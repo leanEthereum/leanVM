@@ -323,7 +323,7 @@ theorem fillEnv_keccak : FillEnvAt dmF .keccak (envF 2) argsF := by
 /-! ## `TABLES` built -/
 
 /-- The runtime: owning nothing, `TABLES`' two buffers live. -/
-def σG : RtState := ⟨fun _ ↦ False, [(0x1000000, 8 * 2 ^ 16), (0x2000000, 8 * 2 ^ 16)]⟩
+def σG : RtState := ⟨fun _ ↦ False, [(0x1000000, 8 * 2 ^ 16), (0x2000000, 8 * 2 ^ 16)], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 theorem h_gpt : HoldsAt dmF 0x7000 (gptWs.flatMap w) :=
   holdF (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _

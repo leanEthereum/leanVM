@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.Grind.Exit
 public import ProverAsm.Transcript.X64Tier.Grown
 public meta import Elf.X64.Sym.Cfg.Call2
@@ -81,38 +82,18 @@ include he
 `POOL`'s and `GLOBAL_PANIC_COUNT`'s bytes, the `WORKER_ID` word. -/
 theorem reads_mapped {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q) :
     (c.m0.dmem.get? q).isSome := by
-  obtain ⟨htopo, ⟨hpool, -⟩, ⟨w0, hw0, -⟩, -⟩ := he.ready
-  rcases h with h | h | h | h | h
-  · exact hpool.2.2.2.2.2.2.2.2.2.2.2.1 q h
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact ProverX64V3Clmul.Runtime.TopologyAt.mapped htopo i hi
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    unfold poolStaticBytes at hi
-    by_cases h8 : i < 8
-    · exact hpool.1.1 i h8
-    · have := hpool.2.1.1 (i - 8) (by omega)
-      rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add,
-        show 8 + (i - 8) = i by omega] at this
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact hw0.1 i hi
-  · obtain ⟨i, hi, rfl⟩ := InRange.exists h
-    exact hpool.2.2.2.2.2.2.2.2.2.2.2.2.1 i hi
+  exact ProverAsm.Runtime.PoolReady.reads_mapped he.ready (.inl h)
 
-/-- **A byte a dispatch reads, after calls that dispatch**: shared memory at the entry, mapped
-then. -/
+/-- **A byte a dispatch reads, after calls that dispatch**: off the call's memory and the runtime's at the entry,
+mapped then. -/
 theorem reads_shared {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × Nat}
     {d : MachineData} (hrt : DispatchRt c.rt c.σ σ' c.p c.wp c.cell c.T c.sc f lines' c.m0 d)
     {q : BitVec 64} (h : DispatchReads c.p c.wp c.T c.cell d.dmem q) :
-    GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem q ∧
-      (c.m0.dmem.get? q).isSome := by
-  have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := h.imp_left (hrt.2.2.2.1 q)
-  refine ⟨?_, reads_mapped he h0⟩
-  rcases h0 with h | h | h | h | h
-  · exact .inl (.inl h)
-  · exact .inl (.inr (.inl (InRange.mono h (by decide))))
-  · exact .inl (.inr (.inr (.inl (InRange.mono h (by decide)))))
-  · exact .inl (.inr (.inr (.inr h)))
-  · exact .inr (.inl h)
+    (¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) ∧ (c.m0.dmem.get? q).isSome := by
+  rcases h with h | h
+  · exact ⟨he.pool_off (.of_later hrt h), he.pool_mapped (.of_later hrt h)⟩
+  · have h0 : DispatchReads c.p c.wp c.T c.cell c.m0.dmem q := .inr h
+    exact ⟨he.shared q (grindShared_of_reads (.inl h0)), reads_mapped he h0⟩
 
 /-- **A byte `PoolReady` reads, after calls that dispatch** and may hand back some of the proof's
 old block: none of the runtime's, in none of the stack, the tables, the state and its blocks. -/
@@ -122,9 +103,9 @@ theorem reads_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 �
     ¬σ'.own q ∧ ¬InRegions (c.stk :: c.rest) q := by
   rcases hq with h | ⟨i, hi, h⟩
   · obtain ⟨hg, hmap⟩ := reads_shared he hrt h
-    exact ⟨shared_rt he hg hmap hrt hf,
-      fun ⟨r, hr, hin⟩ => (he.shared q hg).1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
-  · exact ⟨((hrt.2.2.1.2.2.2.1 i hi).2.2.2 q h).1, fun hr => he.scratch q
+    exact ⟨shared_rt (off_call hg) hmap hrt hf,
+      fun ⟨r, hr, hin⟩ => hg.1 ⟨r, List.mem_append_left _ hr, hin⟩⟩
+  · exact ⟨((hrt.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q h).1, fun hr => he.scratch q
       ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, h⟩ hr⟩
 
 end
@@ -138,13 +119,13 @@ challenge stored as the ground (`fsAt_ground`), then `ReserveSpec` on the runtim
 path's dispatches. The call stops, or returns to `grown` with `Mid`: the proof's block grown, the
 runtime after the dispatches and the swap (`DispatchRt.of_swap`, `.trans`). -/
 theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st)
+    {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0))
     {st1 : MachineState} (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st1) :
     Eventually (step1 Host.exe)
-      (fun st2 => (∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2) ∨ AtStop st2) st1 := by
+      (fun st2 => (∃ g', At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g' st2 (rtRel c.R)) ∨ AtStop st2) st1 := by
   obtain ⟨hm, -, hpc⟩ := hl
   obtain ⟨hrdi, hrsi, hrdx, hrsp, hlimS, hok, hcov, hfw⟩ := reserve_leafS
   obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
@@ -155,7 +136,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
   have hb0 : env.regions[0]? = some (rspOf c.m0 - BitVec.ofNat 64 672, 680) := by rw [← hg17]; rfl
   have hb1 : env.regions[1]? = some (c.ps, 288) := by rw [← hg5]; rfl
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel c.R0) c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 := hm.sameOutside_within hA.wf hlimS
   have hpnw := he.ps_nw
   have hnF := frame_nw he
@@ -215,7 +196,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
     simpa only [PsHeap.blocks, List.append_assoc] using he.ps.2.2.2.2.2.2
   -- `do_reserve_and_handle`'s precondition.
   have hpre : ReservePreFor 1 1 false c.rt c.S σ1 c.h.proof st1.data := by
-    refine ⟨hm.df.trans hdf, ⟨stackOk_at he hrsp1 hk01, hrt1.1.1, hrt1.1.2.1,
+    refine ⟨hm.df.trans hdf, ⟨stackOk_at_rt he hrsp1 hk01, hrt1.1.1, hrt1.1.2.1,
       fun q h => stkNO q (callee_stk he hrsp1 h), hrt1.1.2.2,
       fun l hl i hi h => he.gotOff l hl i hi (callee_stk he hrsp1 h)⟩, ?_, ?_, hvec1.2.1, nofun,
       ?_, ?_, ?_⟩
@@ -271,13 +252,15 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       rw [hrdi1] at hin
       exact he.gotPs l hl i hi (InRange.of_off hin (by decide) he.ps_nw)
   -- The call: it stops, or returns as `ReservePost` says.
-  refine (At2.callS (Stp := AtStop) hA hm hpc (hR σ1 c.h.proof) hpre rfl (σ := []) (res := [])
+  refine (At2.callS (Stp := AtStop) (hA.relax_rt fun _ h => Call.R0_R h) hm hpc (hR σ1 c.h.proof) hpre rfl (σ := []) (res := [])
     (resM := []) (p := 2) (lim := limR) (clim := climR) (cp := [])
     (Rc := fun q => σ1.own q ∨ scratch st1.data c.S q ∨ InRegions c.old q ∨
       (st1.data.dmem.get? q).isNone) hok fun st2 hq => ?_).mono
     fun st2 h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ2, pv, ⟨hsv, hinv, hla, hso2, hown2, hgot⟩, hraw2, hroom, -, -, hbl2, hby2, hlive2,
-    hmoved, hvno, -, hdf2⟩ := hq
+  obtain ⟨σ2, pv, hpost, hraw2, hroom, -, -, hbl2, hby2, hlive2,
+    hmoved, hvno, -, -, hdf2⟩ := hq
+  have hso2 := hpost.frame
+  have hown2 := hpost.owns
   rw [hrdi1] at hso2 hown2 hraw2 hvno
   rw [hrsi1] at hby2
   rw [hrsi1, hrdx1] at hroom
@@ -297,7 +280,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       exact absurd hmap (by decide)
   have hGps : ∀ i < psSize, (i < 240 ∨ 256 ≤ i) →
       st2.data.dmem.get? (c.ps + BitVec.ofNat 64 i) = st1.data.dmem.get? (c.ps + BitVec.ofNat 64 i) :=
-    fun i hi hi' => hG _ (hk01 _ (he.psMap i hi)) (ps_rt he hi hrt1).1 (ps_off he hi).1
+    fun i hi hi' => hG _ (ps_kept he hk01 (inRange_add c.ps (n := psSize) hi)) (ps_rt he hi hrt1).1 (ps_off he hi).1
       (not_inRange_off (o := proofOff) (n := 16) (m := psSize) he.ps_nw hi (by unfold proofOff psSize; omega)
         (hi'.imp id fun h => by unfold proofOff; omega))
       fun h => (he.old_off h).2.1 (inRange_add _ hi)
@@ -313,12 +296,34 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       ¬InRegions c.old q := fun i hi q hq ⟨b, hb, hin⟩ => he.scratch q
     ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_self ..⟩, hq⟩
     ⟨b, old_rest hb, hin⟩
+  have oldReg : ∀ {q}, InRegions c.old q → InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q :=
+    fun ⟨b, hb, hin⟩ => ⟨b, List.mem_append_left _ (old_rest hb), hin⟩
+  have hlinesNo : ∀ i < c.T, 0 < (lines1 i).2 → lineBlock (lines1 i) ∉ c.old := fun i hi hpos hb => by
+    have hpos' := VecHdr.pos_of_mem hb (by decide)
+    have hq : InRange (lineBlock (lines1 i)).1 (lineBlock (lines1 i)).2 (lineBlock (lines1 i)).1 := by
+      unfold InRange
+      rw [BitVec.sub_self]
+      exact hpos'
+    have hoff := he.old_off ⟨_, hb, hq⟩
+    rcases hrt1.2.2.2.2.1 i hi _ hq with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
+    · exact hoff.2.2.2.1 h
+    · rw [Option.isNone_iff_eq_none] at h
+      have := hoff.2.2.2.2
+      rw [h] at this
+      exact absurd this (by decide)
+    · exact he.scratch _ ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
+        List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨_, old_rest hb, hq⟩
+    · cases hr
   have hrt2' : DispatchRt c.rt σ1 σ2 c.p c.wp c.cell c.T { c.sc with lines := lines1 } c.old lines1
       st1.data st2.data := by
-    refine DispatchRt.of_swap ⟨hinv, hla, hgot⟩ hrt1.2.2.1 hsv.2 (fun q hq hmap => ?_) hswap
-      (fun b hb _ q hq => hbyNew b hb q hq) (fun q hq => ?_) (fun i hi hpos hb => ?_) hcell
-      fun q hq ⟨b, hb, hin⟩ => (he.shared q (.inl (.inl (hrt1.2.2.2.1 q hq)))).1
-        ⟨b, List.mem_append_left _ (old_rest hb), hin⟩
+    refine DispatchRt.of_swap hpost.rtAt hrt1.2.2.1 hpost.threads hpost.keepGive.off (fun q hq hmap => ?_) hswap
+      (fun b hb _ q hq => hbyNew b hb q hq) (fun q hq => ?_) (fun i hi hpos hb => ?_)
+      (fun i hi q hq hb => hq.elim (hcell i hi q · hb) fun hw =>
+        (he.threadWord_off hi hw).1 (oldReg hb))
+      (fun q hq hb => (he.pool_off (.of_later hrt1 hq)).1 (oldReg hb))
+      fun i h0 hi hb => (he.pool_off (.of_record h0 hi (inRange_self (show 0 < threadBytes by decide)))).1
+        (oldReg ⟨_, (congrFun (disp_threads hrt1).2 i) ▸ hb,
+          inRange_self (show 0 < threadBytes by decide)⟩)
     · obtain ⟨hno, hreg⟩ := reads_rt he hrt1 (by simp) hq
       refine hG q hmap hno (fun h => hreg ⟨_, List.mem_cons_self .., h⟩) (fun h => hreg ⟨_,
         List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_cons_self ..)),
@@ -328,24 +333,9 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact .inr (.inl h)
       · exact absurd hq (hvno q ⟨_, List.mem_singleton_self _, h⟩)
       · exact .inr (.inr h)
-    · -- A scratch line is no block of the proof's: its bytes are none of it.
-      have hpos' := VecHdr.pos_of_mem hb (by decide)
-      have hq : InRange (lineBlock (lines1 i)).1 (lineBlock (lines1 i)).2 (lineBlock (lines1 i)).1 := by
-        unfold InRange
-        rw [BitVec.sub_self]
-        exact hpos'
-      have hoff := he.old_off ⟨_, hb, hq⟩
-      rcases hrt1.2.2.2.2.1 i hi _ hq with (h | h | ⟨j, hj, h⟩) | ⟨r, hr, -⟩
-      · exact hoff.2.2.2.1 h
-      · rw [Option.isNone_iff_eq_none] at h
-        have := hoff.2.2.2.2
-        rw [h] at this
-        exact absurd this (by decide)
-      · exact he.scratch _ ⟨_, List.mem_flatMap.mpr ⟨j, List.mem_range.mpr hj,
-          List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, h⟩ ⟨_, old_rest hb, hq⟩
-      · cases hr
+    · exact hlinesNo i hi hpos hb
   have hrt2 : DispatchRt c.rt c.σ σ2 c.p c.wp c.cell c.T c.sc c.old lines1 c.m0 st2.data := by
-    have h := hrt1.trans hrt2' hk01 ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
+    have h := hrt1.trans hrt2' (hk01.off.mono fun _ h => .inl h) ⟨he.inv, he.liveApart, he.got⟩ he.ready (by simp)
     rwa [List.nil_append] at h
   -- The bytes of the new block: the runtime's at the entry, unmapped then, the old block's, or a
   -- scratch line's.
@@ -353,12 +343,16 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       c.σ.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.old q ∨
         ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q := by
     rintro q (h | h | h)
-    · rcases hrt1.2.2.2.2.2.2 q h with h | h | ⟨r, hr, h⟩
+    · rcases disp_owns hrt1 h with h | h | ⟨r, hr, h⟩
       · exact .inl h
       · exact .inr (.inl h)
       · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
         exact .inr (.inr (.inr ⟨i, List.mem_range.mp hi, h⟩))
-    · exact .inr (.inl (none_of_kept' hk01 h))
+    · exact (hk01.isNoneRt h).elim (fun hr => by
+        rcases hr with h | h | ⟨i, hi, h⟩
+        · exact .inl h
+        · exact .inr (.inl h)
+        · exact .inr (.inr (.inr ⟨i, hi, h⟩))) fun h => .inr (.inl h)
     · exact .inr (.inr (.inl h))
   have hsrcStk : ∀ q, (c.σ.own q ∨ (c.m0.dmem.get? q).isNone ∨ InRegions c.old q ∨
       ∃ i < c.T, InRange (lineBlock (c.sc.lines i)).1 (lineBlock (c.sc.lines i)).2 q) →
@@ -469,7 +463,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       obtain ⟨i, hi, rfl⟩ := InRange.exists hin
       rcases hown2 _ ho with h | h | h | h
       · exact (ps_rt he hi hrt1).1 h
-      · have := hk01 _ (he.psMap i hi)
+      · have := ps_kept he hk01 (inRange_add c.ps (n := psSize) hi)
         rw [Option.isNone_iff_eq_none] at h
         rw [h] at this
         exact absurd this (by decide)
@@ -482,17 +476,17 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       rcases hr with h | ⟨i, hi, h⟩
       · obtain ⟨hg, hmap⟩ := reads_shared he hrt2 h
         rcases hby with h | h | ⟨r, hr, hin⟩
-        · exact shared_rt he hg hmap hrt1 (by simp) h
-        · have := hk01 _ hmap
+        · exact shared_rt (off_call hg) hmap hrt1 (by simp) h
+        · have := Call.kept_at hk01 (not_R0_off hg hmap) hmap
           rw [Option.isNone_iff_eq_none] at h
           rw [h] at this
           exact absurd this (by decide)
-        · exact (he.shared q hg).1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
+        · exact hg.1 ⟨r, List.mem_append_left _ (old_rest hr), hin⟩
       · rcases hby with h' | h' | h'
-        · exact ((hrt1.2.2.1.2.2.2.1 i hi).2.2.2 q h).1 h'
-        · have hm0 := (he.ready.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
+        · exact ((hrt1.2.2.1.1.2.2.2.1 i hi).2.2.2.1 q h).1 h'
+        · have hm0 := (he.ready.1.2.2.2.1 i hi).1.2.2.2.2.2.2.2.2.1 _ h
           rw [eq_add_off] at hm0
-          have := hk01 _ hm0
+          have := Call.kept_at hk01 (not_R0_cell he hi h hm0) hm0
           rw [Option.isNone_iff_eq_none] at h'
           rw [h'] at this
           exact absurd this (by decide)
@@ -505,7 +499,9 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
         exact absurd this (by decide)
       · exact (he.old_off h).2.2.1 (by show (c.it - c.it).toNat < 1; rw [BitVec.sub_self]; decide) }
   have hL : env.regions = [(g 17, 680), (g 5, 288)] := rfl
-  refine ⟨⟨hso2.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_, hsv.2, hsv.1⟩,
+  refine ⟨⟨hso2.mono fun a h => ?_, fun a h => ?_, fun r b n hr i hi h => ?_,
+      hpost.keepGive.map_rt (f := fun R a => (σ1.own a ∨ scratch st1.data c.S a ∨ InRegions c.old a ∨
+        (st1.data.dmem.get? a).isNone) ∧ (R a ∨ Unm c.m0 a)) fun a h => ?_, hpost.regs⟩,
     (fun cc hc => by cases hc), fresh2_none (by show rsH.length ≤ 2; decide),
     (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))
@@ -529,7 +525,7 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact .inl (.inr (.inr (.inr (.inl (.inl ⟨j, hj, .inr h⟩)))))
     · exact .inl (callee_out he hrsp1 h)
     · exact .inl (.inr (.inr (.inr (.inr h))))
-    · exact .inr (none_of_kept' hk01 h)
+    · exact (hk01.isNoneRt h).elim (fun hr => .inl (Call.R0_out hr)) .inr
   · -- The footprint is apart from the frame and the state.
     rw [hL] at hr
     match r, hr with
@@ -542,7 +538,8 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact stkNO _ hin h
       · exact callee_frame he hrsp1 hi h
       · exact (he.old_off h).1 hin
-      · have := hk01 _ (frame_mapped he i hi)
+      · have := frame_kept he hk01 (q := rspOf c.m0 - BitVec.ofNat 64 672 + BitVec.ofNat 64 i)
+          (inRange_add _ (n := 680) (by omega)) (frame_mapped he i hi)
         rw [Option.isNone_iff_eq_none] at h
         rw [h] at this
         exact absurd this (by decide)
@@ -555,16 +552,25 @@ theorem reserve_call (hR : ReserveSpec c.rt c.S) {x : UInt64} {g : Nat → BitVe
       · exact (ps_rt he hi hrt1).1 h
       · exact (ps_off he hi).1 (callee_stk he hrsp1 (InRange.mono h (Nat.le_add_right _ _)))
       · exact (he.old_off h).2.1 (inRange_add _ hi)
-      · have := hk01 _ (he.psMap i hi)
+      · have := ps_kept he hk01 (inRange_add c.ps (n := psSize) hi)
         rw [Option.isNone_iff_eq_none] at h
         rw [h] at this
         exact absurd this (by decide)
     | r + 2, hr => simp at hr
+  · -- What the call may release lies in the cut's `c.R`.
+    rcases h with h | h
+    · refine ⟨.inl h, ?_⟩
+      rcases hsrc a (.inl h) with h | h | h | ⟨j, hj, h⟩
+      · exact .inl (.inl (Call.R0_of_own h))
+      · exact .inr h
+      · exact .inl (.inr h)
+      · exact .inl (.inl (.inr (.inr ⟨j, hj, h⟩)))
+    · exact ⟨.inr (.inr (.inl h)), .inl (.inr h)⟩
 
 /-- **From `grown`**: the proof's length reloaded, to `push`, memory as it was. -/
 theorem grown_push (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g st) {R : MachineState → Prop}
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st → Eventually (step1 Host.exe) R st) :
+    (hA : At2 k c.m0 672 (Out c) (HIt c) grown (Pr c x) g st (rtRel c.R)) {R : MachineState → Prop}
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨⟨σ', pv, lines', mid⟩, hx⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
@@ -589,9 +595,9 @@ theorem grown_push (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st
 /-- **Without room**: from `ground`'s leaf at the call of `do_reserve_and_handle`, the call stops
 (`hstop`), or returns to `grown` and the walk goes on to `push` (`kP`). -/
 theorem reserve_leaf (hp : Placed code k) (hR : ReserveSpec c.rt c.S) {x : UInt64}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0))
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st)
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st → Eventually (step1 Host.exe) R st)
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st)
     (st1 : MachineState) (hl : Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],

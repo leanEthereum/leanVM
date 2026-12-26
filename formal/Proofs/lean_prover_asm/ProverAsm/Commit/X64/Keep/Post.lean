@@ -235,7 +235,7 @@ theorem root_post (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (Nat → BitVec 64 × Nat) → MachineData → Prop} {A : Cut2} (hArs : A.rs = rsL ++ [(59, 32)])
     {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st)
+      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st (relK σ0 T sc m0))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy s.data)
     (W : ∀ {o : Nat} {x : Sym}, (o, x) ∈ outW → ∀ t < 8, findWrite 0 (o + t) Sy.mem = some (x, t)) :
     DigestsAt s.data.dmem (frameAt m0 2688) [treeRoot (codeLogOf m0)
@@ -291,7 +291,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     (hw128 : (⟨0, 128, 8, .var 25⟩ : Write) ∈ A.words) (hw168 : (⟨0, 168, 8, .var 23⟩ : Write) ∈ A.words)
     {g : Nat → BitVec 64} {st s : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A
-      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st)
+      (fun g d => PX rt S σ0 T pool wp cell sc m0 msg X g d ∧ RootG g) g st (relK σ0 T sc m0))
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy s.data) (rsp : Sy.reg .rsp = some (.ptr 0 8))
     (rbp : Sy.reg .rbp = some (.var 28)) (r13 : Sy.reg .r13 = some (.var 22))
     (r14 : Sy.reg .r14 = some (.var 24)) {ws : List (Nat × Sym)} (hws : WordsIs Sy (outW ++ ws) = true)
@@ -341,7 +341,7 @@ theorem post_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
   have hcN : ∀ {t : CutTree}, t.cut = cutOf (codeLogOf m0) → t.cut ≤ codeLogOf m0 := fun hc => by
     rw [hc]; unfold cutOf; split <;> omega
   obtain ⟨hcw1, hcw2⟩ := hcw deferred deep maxG σ lines hpl hrt hx
-  refine ⟨σ, ev, tb, g 57, ?rsp, ?regs, ?slots, ⟨lines, hrt⟩, fun p hp => hk p (hA.kept p hp), ?same, ?root, ?ntt,
+  refine ⟨σ, ev, tb, g 57, ?rsp, ?regs, ?slots, ⟨lines, hrt⟩, hA.kept.off.trans_kept hk, ?same, ?root, ?ntt,
     ?fev, ?ftb, by rw [← hlen]; exact hcw1, hcw2, ?rw, ?tree, ?nodes⟩
   case rsp =>
     show reg s.data .rsp = reg m0 .rsp
@@ -566,12 +566,13 @@ theorem codeword_nothing (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLo
 /-- **From `cY`: the results' copies**, the codeword keeping the buffer, to the stop with `CommitPost`. -/
 theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY (PYC rt S σ0 T pool wp cell sc m0 msg) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
   obtain ⟨-, -, v43, -⟩ := hA.p.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY
-      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st :=
+      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (XC σ0 T m0 msg g) g' d ∧ RootG g') g st (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
   have h0 := Fragment.region0 hA (show cY.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨⟨rsp, rbp, r13, r14, hws, hun, hwr⟩, -⟩ := wY_ok
@@ -584,12 +585,14 @@ theorem cY_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
 /-- **From `cY2`: the results' copies**, the plan keeping nothing, to the stop with `CommitPost`. -/
 theorem cY2_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2 (PY2 rt S σ0 T pool wp cell sc m0 msg) g st) :
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2 (PY2 rt S σ0 T pool wp cell sc m0 msg) g st
+      (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 3673) ∧
       CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 s.data) st := by
   have hG := hA.p.1.1
   have hA' : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cY2
-      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st :=
+      (fun g' d => PX rt S σ0 T pool wp cell sc m0 msg (fun _ _ _ _ _ => True) g' d ∧ RootG g') g st
+        (relK σ0 T sc m0) :=
     ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, hA.p⟩
   have h0 := Fragment.region0 hA (show cY2.rs[0]? = some (17, 2888 + 8) from rfl) st.data
   obtain ⟨-, ⟨rsp, rbp, r13, r14, hws, hun, hwr⟩⟩ := wY_ok

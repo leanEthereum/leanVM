@@ -274,7 +274,7 @@ the sink's `Same`, with the sink's heap. (pinned assembly: the closure
 
 With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
 not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
-realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
+realized by the claims (`SinkCodeSteps`). -/
 def DeepInPlaceSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (p : Plan) (lt firstRow held : Nat) (defer : Bool) (env e clp cl view w ntt ev tb : BitVec 64)
@@ -370,7 +370,7 @@ heap's blocks, which read only its bytes and themselves (`HeapReads`).
 
 With the Merkle sink this is a job of the linearizable route: `JobSpec` states one claim on its own,
 not the concurrency of the claims. The dispatch of this job needs, besides it, the sink's steps
-realized by the claims (decision 10's `StepsRealized`, or the trusted route of today). -/
+realized by the claims (`SinkCodeSteps`). -/
 def HandOverSpec [Host] (rt : Runtime) (S Ss : Nat) (cell : BitVec 64) (tbs : Nat → BitVec 64) (off : Nat) :
     Prop :=
   ∀ T (numNtts firstRow held lr : Nat) (env e clp hs view w pf pl : BitVec 64) (s : Sink) (j : SinkJob)

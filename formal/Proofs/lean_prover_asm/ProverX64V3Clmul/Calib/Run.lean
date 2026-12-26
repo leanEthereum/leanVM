@@ -157,7 +157,7 @@ variable [Host] {env : Env}
 /-- **The path's blocks placed**: block `i` at `ks[i]`, and where the path goes after it: the next
 block's place (the last's: `kf`), right after it where the path falls through, `l`'s address where it
 branches to `l`. -/
-def Linked : List (List Directive × Option Label) → List Nat → Nat → Prop
+@[expose] def Linked : List (List Directive × Option Label) → List Nat → Nat → Prop
   | [], [], _ => True
   | (b, o) :: ps, k :: ks, kf => b.IsInfixAt Host.prog k ∧
       (match o with

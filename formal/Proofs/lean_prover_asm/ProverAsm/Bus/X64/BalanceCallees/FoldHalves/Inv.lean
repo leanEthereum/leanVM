@@ -148,7 +148,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {v : List E} 
 
 /-- **Scalars the function only reads**, as at the entry. -/
 theorem esAt_kept (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk c = true) {a : BitVec 64} {xs : List E}
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hd : DirtyOk c = true) {a : BitVec 64} {xs : List E}
     (h : EsAt m0.dmem a xs) (hm : ∀ j < 24 * xs.length, Mine σ0 S m0 (a + BitVec.ofNat 64 j)) :
     EsAt st.data.dmem a xs :=
   ⟨h.1, fun j hj => by
@@ -157,7 +157,7 @@ theorem esAt_kept (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 
 /-- **The iterator's word at `o`**, as a walk loads it from region 2. -/
 theorem it_load (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) (hd : DirtyOk c = true)
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) (hd : DirtyOk c = true)
     {o x : Nat} (ho : o + 8 ≤ 24) (hu : UsizeAt m0.dmem (reg m0 .rsi + BitVec.ofNat 64 o) x) :
     (c.envAt k g st.data).load 2 o 8 = BitVec.ofNat 64 x := by
   have hb := region_get (k := k) (g := g) (d := st.data) hc (i := 2) (by decide)
@@ -171,7 +171,7 @@ theorem it_load (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 
 /-- **`r`'s limbs**, from region `5` at `r`'s address. -/
 theorem r_load (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk c = true)
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hd : DirtyOk c = true)
     (hb : (c.envAt k g st.data).base 5 = rp) (j : Fin 3) :
     (c.envAt k g st.data).load 5 (8 * j.val) 8 = (r.limb j).lane.toBitVec := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hr, -⟩ := pre_parts hpre
@@ -181,7 +181,7 @@ theorem r_load (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
 
 /-- **Pair `i`'s scalars**, from region `5` at its address. -/
 theorem pair_load (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st) (hd : DirtyOk c = true) {i : Nat} (hi : i < nOf v)
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hd : DirtyOk c = true) {i : Nat} (hi : i < nOf v)
     (hb : (c.envAt k g st.data).base 5 = ptr + BitVec.ofNat 64 (48 * i)) (j : Fin 3) :
     (c.envAt k g st.data).load 5 (0 + 8 * j.val) 8 = ((loOf v i).limb j).lane.toBitVec ∧
       (c.envAt k g st.data).load 5 (24 + 8 * j.val) 8 = ((hiOf v i).limb j).lane.toBitVec := by
@@ -287,7 +287,7 @@ theorem region_pos {l : List (Nat × Nat)} {g' : Nat → BitVec 64} {j : Nat} {b
 
 /-- **`r`'s region at the edge to `rc`.** -/
 theorem fresh_rc (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) {g' : Nat → BitVec 64} (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) {g' : Nat → BitVec 64} (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48)
     (h5 : g' 5 = reg m0 .rdi) (h21 : g' 21 = rp) : Fresh2 m0 d (Ou σ0 S m0) rc g' 5 := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨hall, hpw⟩⟩ := pre_parts hpre
   have hrdi := List.pairwise_cons.mp hpw
@@ -303,7 +303,7 @@ theorem fresh_rc (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S) {
   obtain ⟨rfl, rfl⟩ := hb'
   rw [h21]
   have hmine : ∀ i < 24, Mine σ0 S m0 (rp + BitVec.ofNat 64 i) := fun i hi => rp_mine hpre hi
-  refine ⟨fun i hi => hk _ (hmine i hi).1, (hall (rp, 24) (by simp)).1.1, fun j2 b2 n2 hne hb2 hro => ?_,
+  refine ⟨fun i hi => hk.getRt (hmine i hi).2.1 (hmine i hi).1, (hall (rp, 24) (by simp)).1.1, fun j2 b2 n2 hne hb2 hro => ?_,
     fun _ i hi => (hmine i hi).not_out hpre, fun h => by simp [rc] at h⟩
   have hb2' : (rc.regions g')[j2]? = some (b2, n2) := hb2
   rw [Cut.regions_get] at hb2'

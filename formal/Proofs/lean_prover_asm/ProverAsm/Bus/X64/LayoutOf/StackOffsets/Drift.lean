@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `stack_offsets`: the call of `driftsort_main`
@@ -39,9 +40,9 @@ theorem kind_apart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {�
 sort stops. -/
 theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -55,7 +56,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wSd ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hso := hm.sameOutside_within hA.wf (lim := [(0, 0, 80)]) (by decide +kernel)
   have hrt1 : RtAt rt σ0 m0 σ1 st1.data :=
     rtAt_leaf (lim := [(0, 0, 80)]) hpre hS hA rfl hm (by decide +kernel) (by decide +kernel) hbuf.1
@@ -199,7 +200,7 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     fun a h => by
       obtain ⟨i, hi, rfl⟩ := inRange_elim h
       rw [hrdi]; exact (hbufb i hi).1
-  refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2.2 a h).imp Or.inl id)
+  refine ⟨CallEff.of_rt hpost hk0 hrt1.2.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_scratch hpre hSr hrsp h).1) (fun a h => (hbufG a h).imp Or.inl id)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
       (call_apart hpre hS hSr hA (fun r hr => by interval_cases r <;> rfl) rfl (by decide)
@@ -208,7 +209,8 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
       (by decide +kernel) h)) (fun h => .inr (.inl h)),
-    hdf2, h27, by omega, σ2, ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
+    hdf2, h27, by omega, σ2,
+    ⟨⟨hpost.2.1, ⟨hpost.2.2.1, hrt1.call hpost⟩, fun a h => ?_⟩, ?_, ?_, hbuf.2.2.2⟩, ?_⟩
   · -- the regions are not the buffer
     obtain ⟨hn0, hok⟩ := std_ok hpre hS (std_mem hA (fun r hr => by interval_cases r <;> rfl) rfl
       (regions_lt (B := sd.toCut) hb) hb)
@@ -221,10 +223,10 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm'; cases hm'
   · rcases hpost.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+    · exact hk0.isNoneRt h
     · exact hbufG a h
   · rw [hlive]; exact hbuf.2.1
-  · refine ⟨fun i hi => hpost.1.2 _ (hnb1.1 i hi), hnb1.2.1, fun i hi => ⟨(hnb1.2.2 i hi).1, ?_⟩⟩
+  · refine ⟨fun i hi => hpost.keep.getRt (hnb1.2.2 i hi).2 (hnb1.1 i hi), hnb1.2.1, fun i hi => ⟨(hnb1.2.2 i hi).1, ?_⟩⟩
     refine hnown _ ?_
     rw [hrdi]
     unfold InRange

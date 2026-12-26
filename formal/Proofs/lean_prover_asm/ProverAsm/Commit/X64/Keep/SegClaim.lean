@@ -43,9 +43,9 @@ theorem claim_seg {kc ka lanes : Nat} (hpc : Placed ProverX64V3Clmul.Whir.Closur
     (hS : Absorb.fsz ≤ S) {Sr : Nat} (honce : OnceInitSpec rt Sr) (hSr : Sr + Absorb.fsz ≤ S) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
       AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cX
-        (PX rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s ∧
+        (PX rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s (rtRel σ0.own) ∧
       step1 Host.exe s (fun s' ↦ ∃ g', AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cXs
-        (PXs rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g' s'))
+        (PXs rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g' s' (rtRel σ0.own)))
       ⟨m, Kraken.label! Sink.closureLabel⟩ :=
   (closure_to_xchg hpc hkc hpa hrm hrnw hdm hdnw hpre hS honce hSr).mono fun _ h ↦
     h.imp_right fun ⟨m1, ht, g, hA⟩ ↦ ⟨m1, ht, g, hA, Absorb.cX_xchg hpa (hpre m1 ht) hS hA⟩
@@ -66,11 +66,12 @@ theorem start_seg {ka kq : Nat} (hpa : Placed ProverX64V3Clmul.Commit.MerkleBuil
     (hSc : Sc + Absorb.fsz ≤ S) (hHM : HashManySpec S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
-      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0) :
+      (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s ↦ AtStop s ∨ AbsorbRet rt S σ0 st np up ups fp m0 s ∨
       ∃ c : Complete.Call, c.S = Sc ∧ c.S0 = S0 ∧ c.pin = (· = c.st) ∧ Complete.PreC c ∧
         (∀ s2, c.Done s2 → ∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
-          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2) ∧
+          (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s2
+            (rtRel σ0.own)) ∧
         ∃ g', At2 kq c.m0 Complete.fsz c.Out c.Hx Complete.cX c.PX g' s ∧
           (g' 20).toNat = c.n ∧ (g' 21).toNat = c.level ∧ (g' 22).toNat = c.first) s0 := by
   refine (Absorb.cXs_step hpa h hS hA).bind fun s hs ↦ ?_

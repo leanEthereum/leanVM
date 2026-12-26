@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Clone.Child
 public import ProverAsm.Bus.X64.LayoutTables.Clone.KeyLoop
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `clone_subtree`: a child's clone, by the contract
@@ -40,7 +41,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
 `h - 1`) to `B`: a stop, or `B` with `P'` of the ghosts the continuation gets. -/
 theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (hh : 0 < h)
     (hpre : ClonePre rt S σ0 h par n m0) {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st) (hc : Std0 A = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A P g st (rtRel σ0.own)) (hc : Std0 A = true)
     (h4 : A.rs[4]? = some (4, Node.size (edgesOf n))) (hB5 : B.rs.length = A.rs.length)
     (hal : B.aliases = []) {bd : List (Sym × Nat)} (hbd : B.bounds = bd)
     {σ : RtState} (hrt : RtOk rt σ0 m0 σ st.data) (hsl : ∀ b ∈ σ0.live, b ∈ σ.live)
@@ -63,7 +64,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     (hx : (x.eval (A.envAt k g st.data)).toNat = h - 1)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP' : ∀ (st2 : MachineState) (σ' : RtState) (c : Node) (bs : List (BitVec 64 × Nat)),
-      RtOk rt σ0 m0 σ' st2.data → Kept st1.data.dmem st2.data.dmem →
+      RtOk rt σ0 m0 σ' st2.data → KeptRel (rtRel σ.own) st1.data.dmem st2.data.dmem →
       SameOutside st1.data.dmem st2.data.dmem (fun p => σ.own p ∨ scratch st1.data (S - 192) p ∨
         ((m0.dmem.get? p).isSome ∧ ¬σ0.own p) ∨
         (st1.data.dmem.get? p).isNone) →
@@ -75,7 +76,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
       (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data (rj + 2)).toNat = count (edgesOf n)[j] →
       st2.data.df = false →
       P' (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B P' g' st2) ∨
+    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B P' g' st2 (rtRel σ0.own)) ∨
       AtStop st2) st1 := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
   have hS' : cloneStack Sr (h - 1) ≤ S - 192 := by
@@ -86,7 +87,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   have hC := ctx hpre hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hstd := src_std hpre hS hA hc h4
-  have hk1 : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hk1' : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   -- the source after the leaf: its bytes are the function's to read
   have hsrc : NodeAt st1.data.dmem h par n :=
@@ -140,11 +141,12 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   have hbase0 : (A.envAt k g st.data).base 0 = rspOf m0 - BitVec.ofNat 64 192 := Env.base_eq hb0
   have hlo := rsp_sub (x := rspOf m0) (n := 192) (by omega)
   have hown' : ∀ p, σ'.own p → σ.own p ∨ (st1.data.dmem.get? p).isNone := hown
-  have hrtc : RtOk rt σ0 m0 σ' st2.data := ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun p hp =>
-    (hown' p hp).elim (hrt1.2 p) fun h => .inr (unm_of_kept hk1 h)⟩
+  have hrtc : RtOk rt σ0 m0 σ' st2.data := ⟨hpost.rtAt, fun p hp =>
+    (hown' p hp).elim (hrt1.2 p) (fun h => hk1.isNoneRt h),
+    hpost.threads.1.trans hrt1.threads.1, hpost.threads.2.trans hrt1.threads.2⟩
   have hnew : ∀ b ∈ bs, NewBlk σ0 m0 σ' st2.data b.1 b.2 := fun b hb =>
     ⟨(hhand b hb).1, (hhand b hb).2.1, fun i hi => ⟨((hhand b hb).2.2 i hi).1.elim (hrt1.2 _)
-      fun h => h.elim (fun h => .inr (unm_of_kept hk1 h)) False.elim, ((hhand b hb).2.2 i hi).2.1⟩⟩
+      fun h => h.elim (fun h => hk1.isNoneRt h) False.elim, ((hhand b hb).2.2 i hi).2.1⟩⟩
   -- the frame's words the call wrote
   have hw0 : gC σc [] (resC o rj) (A.envAt k g st.data) st2.data rj = c.addr := by
     simp only [gC, resC, List.find?, beq_self_eq_true]
@@ -171,13 +173,15 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
     dsimp only
     rw [hlo]
     omega
-  refine ⟨⟨hpost.2.2.2.1.mono fun a ha => ?_, fun a ha => ?_, fun r b sz hr i hi ha => ?_,
-      hpost.1.2, hpost.1.1⟩,
+  refine ⟨⟨hpost.frame.mono fun a ha => ?_, fun a ha => ?_, fun r b sz hr i hi ha => ?_,
+      hpost.keep.map_rt (f := fun R a =>
+        (σ.own a ∨ scratch st1.data (S - 192) a ∨ (st1.data.dmem.get? a).isNone) ∧ (R a ∨ Unm m0 a))
+        (fun a h => ⟨.inl h, hrt1.2 a h⟩), hpost.regs⟩,
     (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq hB5), (fun q hq => by rw [hal] at hq; cases hq),
     (fun q hq => by rw [hbd] at hq; exact hbdok _ q hq),
     fun a ha => ha.elim (fun ha => .inl (covered_all (ex := exOf [] (resC o rj)) (gC_gok _ _ _ _ _) cov ha))
       (fun ha => .inr (.inl ha)),
-    hP' st2 σ' c bs hrtc hpost.1.2 (hpost.2.2.2.1.mono fun a ha => ha.imp_right (Or.imp_right
+    hP' st2 σ' c bs hrtc hpost.keep (hpost.frame.mono fun a ha => ha.imp_right (Or.imp_right
       (Or.imp_left fun h => lim_not_built hpre hS hA hc (lim := [(0, o, o + 24)])
         (by simp [LimFR]; omega) (hG a h)))) hown' hnode hent hperm hnew hl' hw0 hw8 hw16 hdf2⟩
   · rcases ha with ha | ha | ha | ha
@@ -188,7 +192,7 @@ theorem child_call (hIH : CloneAt rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S) (
   · rcases ha with ha | ha | ha
     · exact (hrt1.2 a ha).elim (fun h => .inl (.inl h)) .inr
     · exact .inl (callee_out hC (by omega) hrsp ha).1
-    · exact .inr (unm_of_kept hk1 ha)
+    · exact (hk1.isNoneRt ha).elim (fun h => .inl (.inl h)) .inr
   · have hmap := hk1' _ (hA.wf.mapped r b sz hr i hi)
     rcases Nat.lt_or_ge r 5 with h5 | h5
     · rcases ha with ha | ha | ha

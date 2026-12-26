@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Ent
-public import ProverX64V3Clmul.Mle.FillTab.Proof
+public import ProverX64V3Clmul.Mle.FillTab.Inline
 public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
 
 /-!
@@ -15,11 +15,11 @@ its contract (`FillTabSpec`), to directive 83 (`AtSlots`): `high` holds `eq(poin
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar ProverX64V3Clmul.Field.MultilinearMleEvalPar
-open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf mleDisp FillTabSpec FillTabPre FillTabPost
+open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area AreaRo Born Gf mleDisp FillTabSpec FillTabPre FillTabPost
   stackFor levelBytes)
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff)
@@ -140,10 +140,10 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hstop : ∀ {i j : Nat} {l : Label} {S' : SState} {st' : MachineState},
       run code (jumpTable code) [] i stopS = some [⟨[], S', .call l j⟩] → l ∈ stopEntries →
       st'.pc = Host.addrOf (k + i) → reg st'.data .rsp - 8#64 = fb m0 →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st' :=
+      Mapped st'.data.dmem (fb m0) 312 → Eventually (step1 Host.exe) R st' :=
     fun {i j l S' st'} hw hl hpc hr hk ↦ by
       have hmap : Mapped st'.data.dmem (fb m0) 8 :=
-        EqTabSer.Mapped.sub (fun i hi ↦ hk _ (hmid.fb_mapped hb0 i hi)) le_rfl (by omega) (by omega)
+        EqTabSer.Mapped.sub hk le_rfl (by omega) (by omega)
       rw [← hr] at hmap
       exact stop_of_walk hp hw hl hpc hmap (by rw [hr]; unfold NoWrap; omega) hR
   have hr8 : ∀ {st' : MachineState} {S' : SState} {env : Env}, Match env S' st'.data →
@@ -153,7 +153,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       rw [hm.regs _ _ hs]
       show env.base 0 + BitVec.ofInt 64 8 - 8#64 = fb m0
       rw [hb, show BitVec.ofInt 64 8 = 8#64 from rfl, BitVec.add_sub_cancel]
-  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2).1 "malloc" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmid.frame.2.2.2.2.2.1).1 "malloc" (by simp [runtimeSyms])
   have hgap : Apart (fb m0) 312 (gotAddr "malloc") 8 :=
     EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦
       hb0.rt.2.2.2.2.2 "malloc" (by simp [runtimeSyms]) j hj (hb0.fb_scratch hin)
@@ -162,11 +162,13 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     ⟨fun st4 h4 hk34 _ ↦ ?_, fun st4 h4 hk34 hu34 ↦ ?_, fun st4 h4 hk34 _ ↦ ?_, trivial⟩
   · -- `n < low_vars`: `slice_index_fail`.
     obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop486 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.1 rfl) hk34
+    exact hstop wStop486 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.1 rfl)
+      fun i hi ↦ hk34 _ (hmid.fb_mapped hb0 i hi)
   swap
   · -- The shift above `58`: `handle_error`.
     obtain ⟨hm, -, hpc⟩ := h4
-    exact hstop wStop58 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.2 rfl) hk34
+    exact hstop wStop58 (by simp [stopEntries]) hpc (hr8 hm highAFacts.2.2.2.2.2.2.2.2 rfl)
+      fun i hi ↦ hk34 _ (hmid.fb_mapped hb0 i hi)
   -- `malloc(24 · 2^(n - low_vars))`.
   obtain ⟨hm, -, hpc, hret4⟩ := h4
   obtain ⟨hrdi4, hrbp4, hr13_4, hr14_4, hrsp4, hkeep4, hmem4, -, -⟩ := highAFacts
@@ -222,8 +224,8 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   have hsub2 : ∀ b ∈ σc.live, b ∈ σ2.live := fun b hb ↦ by
     rcases hal.2 with ⟨-, he⟩ | ⟨-, -, -, he⟩ <;> rw [he] <;> simp [hb]
   have hmid5 : Mid rt S σ X lines m0 σ2 linesc st5.data :=
-    hmid4.call hb0 hrsp4' hTc hal.1 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
-      (hmid4.live b hb hpos hne)) hll
+    hmid4.call hb0 hrsp4' hTc hal.1 hal.2.2 (fun _ h ↦ h.elim) (fun b hb hpos hne ↦ hsub2 b
+      (hmid4.live b hb hpos hne)) hll (FillTab.allocated_fresh hal)
   have hsv5 := hal.1.1
   have hfr5 : Frame rt σc σ2 (scratch st4.data Sc) (fun _ ↦ False) st4.data st5.data :=
     KeccakGkr.Frame.of_post hal.1
@@ -247,7 +249,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   · -- `malloc` failed: `handle_error`.
     obtain ⟨hm6, -, hpc6⟩ := h6
     exact hstop wStop58 (by simp [stopEntries]) hpc6 (hr8 hm6 highFacts.2.2.2.2.2.2.2.2.2 rfl)
-      (fun q hq ↦ hk56 _ (hsv5.2 _ (hk34 _ hq)))
+      fun i hi ↦ hk56 _ (hmid5.fb_mapped hb0 i hi)
   obtain ⟨hm6, hc6, hpc6, hret6⟩ := h6
   obtain ⟨hrdi6, hrsi6, hrdx6, hrcx6, hrsp6, hmem6, hr14_6, hr15_6, hkeep6, -⟩ := highFacts
   have hhi0 : reg st5.data .rax ≠ 0 := FillTab.ne_zero_of_cond hc6.1
@@ -267,7 +269,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       · exact .inr (.inl h')
       · exact .inr (.inr h')
       · exact h'
-    · exact .inr (.inr (KeccakGkr.isNone_of_kept hmid4.frame.1 hn'))
+    · exact hmid4.gf_of_none hn'
     · exact hf.elim
   have hhiOff : ∀ i < X.T, ∀ j < 24 * hOf pt,
       ¬ InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 (hi + BitVec.ofNat 64 j) :=
@@ -347,7 +349,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
     out := by
       rw [hrdx6', hlen]
       refine ⟨fun i hi' ↦ hk56 _ (hha.1 i hi'), hha.2.1, fun i hi' hs ↦ hb0.gf_not_stack (hhiGf i hi')
-        (hb0.callee_scratchRet hrsp6 hT304 hs).1, (hmid6.frame.2.2.2.2.2).2.1 _ hhiLive,
+        (hb0.callee_scratchRet hrsp6 hT304 hs).1, (hmid6.frame.2.2.2.2.2.1).2.1 _ hhiLive,
         fun i hi' ↦ ⟨(hha.2.2 i hi').2.1, hmid6.gf_not_shared hb0 (hhiGf i hi')
           fun ⟨j, hj, hl⟩ ↦ hhiOff j hj i hi' hl⟩⟩
     apOR := fun hpos ↦ by
@@ -355,22 +357,23 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
       rw [hlen] at hpos
       exact gf_apart hHpos (by omega) hha.2.1 hhiGf fun j hj ↦ by
         rw [FillDbl.addr_ofNat_add]
-        exact he.ptA.off (by omega)
-    one := hmid6.area_word he.oneA he.outOne he.one
-    oneA := by simpa using hmid6.area_call hb0 hrsp6 he.oneA (o := 0) (by omega) (by decide)
-    s32 := hmid6.area_word he.s32A he.outS32 he.s32
+        exact he.ptA.ro.off (i := 24 * lvOf pt + j) (by omega)
+    one := hmid6.areaRo_word he.oneA he.outOne he.one
+    oneA := by simpa using hmid6.areaRo_call hb0 hrsp6 he.oneA (o := 0) (by omega) (by decide)
+    s32 := hmid6.areaRo_word he.s32A he.outS32 he.s32
     s32Al := he.s32Al
-    s32A := by simpa using hmid6.area_call hb0 hrsp6 he.s32A (o := 0) (by omega) (by decide)
-    s16 := hmid6.area_word he.s16A he.outS16 he.s16
+    s32A := by simpa using hmid6.areaRo_call hb0 hrsp6 he.s32A (o := 0) (by omega) (by decide)
+    s16 := hmid6.areaRo_word he.s16A he.outS16 he.s16
     s16Al := he.s16Al
-    s16A := by simpa using hmid6.area_call hb0 hrsp6 he.s16A (o := 0) (by omega) (by decide)
+    s16A := by simpa using hmid6.areaRo_call hb0 hrsp6 he.s16A (o := 0) (by omega) (by decide)
     apOConst := by
       rw [hrdx6', hlen]
       exact ⟨gf_apart hHpos (by decide) hha.2.1 hhiGf fun j hj ↦ he.oneA.off hj,
         gf_apart hHpos (by decide) hha.2.1 hhiGf fun j hj ↦ he.s32A.off hj,
         gf_apart hHpos (by decide) hha.2.1 hhiGf fun j hj ↦ he.s16A.off hj⟩
     disp := hmid6.disp
-    stack := fun q hq ↦ (hmid6.stack hb0 (hb0.callee_scratchRet hrsp6 hT304 hq).1).2.2.1 }
+    stack := fun q hq ↦ (hmid6.stack hb0 (hb0.callee_scratchRet hrsp6 hT304 hq).1).2.2.1
+    there := hmid6.there hb0 }
   obtain ⟨d6, pc6⟩ := st6
   simp only at hpc6 hret6
   subst hpc6
@@ -378,15 +381,15 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hFill : FillTa
   rcases h7 with ⟨hpc7, hrsp7, hpost⟩ | hstop7
   swap
   · exact .done _ (hR _ hstop7)
-  obtain ⟨hsv7, hdf7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, harr7, hnew7⟩ := hpost
-  have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 (fun q hq ↦ by
+  obtain ⟨hsv7, hdf7, hhk7, hval7, σ3, lines3, hfr7, hlive7, hnl7, hdisp7, hsi7, hnew7⟩ := hpost
+  have hmid7 := hmid6.compose hb0 hrsp6 hT304 hfr7 hhk7 (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl hq
       · rw [hrdx6', hlen] at hq
         obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
         exact .inr (.inr (.inr (.inl (hhiGf j hj))))
       · exact .inr (.inr (.inl hq)))
-    (fun q hq ↦ hq) hlive7 hnl7 hdisp7 harr7
+    (fun q hq ↦ hq) hlive7 hnl7 hdisp7 hsi7
   have hw7 : ∀ {o n v : Nat}, 8 ≤ o → o + n ≤ 312 → WordAt d6.dmem (fb m0 + BitVec.ofNat 64 o) n v →
       WordAt st7.data.dmem (fb m0 + BitVec.ofNat 64 o) n v := fun ho hon hw ↦
     hmid6.frame_word hb0 hrsp6 hT304 hfr7 (fun q hq ↦ by

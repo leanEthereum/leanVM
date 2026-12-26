@@ -110,7 +110,7 @@ variable [Host] {k : Nat} {c : Call}
 with the entry fresh and its alias. -/
 theorem grp_edge (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hE : OnEntry A)
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hE : OnEntry A)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
     (hW : writesWithin S lim0 = true) (hWm : writesWithin S limMu = true)
@@ -126,7 +126,7 @@ theorem grp_edge (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → Ma
     (hP : Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) limMu) →
       st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
   set g' := gOf σ env with hg'
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hE.rs]; rfl

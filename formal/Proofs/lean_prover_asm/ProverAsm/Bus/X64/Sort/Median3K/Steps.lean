@@ -91,7 +91,7 @@ variable [Host] {α : Type} {rt : Runtime} {S S' N : Nat} {σ : RtState} {At : D
 /-- **New regions of the function's own bytes**: from `p` on, read only, not wrapping; the one region that is not
 read only the frame; none born. -/
 theorem fresh_mine (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
-    {p : Nat} {d : MachineData} (hk : Kept m0.dmem d.dmem) (hborn : B.born = [])
+    {p : Nat} {d : MachineData} (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem) (hborn : B.born = [])
     (hel : ∀ r, p ≤ r → ∀ bb n, (B.regions g')[r]? = some (bb, n) →
       r ∈ B.ro ∧ 0 < n ∧ NoWrap bb n ∧ ∀ i < n, Mine σ S m0 (bb + BitVec.ofNat 64 i))
     (hnro : ∀ r b2 n2, (B.regions g')[r]? = some (b2, n2) → r ∉ B.ro →
@@ -100,7 +100,7 @@ theorem fresh_mine (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S) {
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   intro r hr bb n hb
   obtain ⟨hro, hn, hnw, hmine⟩ := hel r hr bb n hb
-  refine ⟨fun i hi => hk _ (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro' => ?_,
+  refine ⟨fun i hi => hk.getRt (hmine i hi).2.1 (hmine i hi).1, hnw, fun r2 b2 n2 hne hb2 hro' => ?_,
     fun _ i hi => (hmine i hi).not_out hpre, fun h => by rw [hborn] at h; cases h⟩
   have hro2 : r2 ∉ B.ro := hro'.resolve_left (not_not.mpr hro)
   have he := hnro r2 b2 n2 hb2 hro2
@@ -116,7 +116,7 @@ theorem fresh_mine (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S) {
 theorem md_at (hmap : ElemMapped At s.sz) (hsz : 0 < s.sz)
     (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS : 64 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} {σ' : List (Nat × Sym)} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st)
+    {Sy : SState} {σ' : List (Nat × Sym)} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own))
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + (md s).i))
     (hok : edgeOkF 18 σ' A (md s) 1 Sy frW = true)
     (hcov : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ frW) a ∨ NoH g a →
@@ -124,8 +124,8 @@ theorem md_at (hmap : ElemMapped At s.sz) (hsz : 0 < s.sz)
         NoH (gOf σ' (A.envAt k g st.data)) a)
     (e17 : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 64)
     (hP : PMd rt σ s.sz v xs.length (gOf σ' (A.envAt k g st.data)) st'.data) :
-    At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) (gOf σ' (A.envAt k g st.data)) st' := by
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) (gOf σ' (A.envAt k g st.data)) st' (rtRel σ.own) := by
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   set g' := gOf σ' (A.envAt k g st.data) with hg'
   obtain ⟨-, -, e19, e20, e21⟩ := id hP
   refine hA.nextF (B := md s) hm hpc (k0 := 18) (σ := σ') (p := 1) (lim := frW) hok ?_
@@ -155,14 +155,15 @@ variable (C : Code s) (hloc : Local At s.sz) (hmap : ElemMapped At s.sz)
 
 include hloc hmap in
 /-- **From the entry**: below 8 to `md`; from 8 the first call, to `k1`. -/
-theorem e_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N)
+theorem e_step {Stp : MachineState → Prop} (hp : Placed C.code k)
+    (hrec : SpecLtS Stp C.l rt S' At s.sz N)
     (hS' : S' + 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st) ∨
-      (∃ g, At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st) ∨ AtStop st)
+      (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 64 ≤ S := by omega
-  have hA := entry_at (k := k) s hpre hS
+  have hA := (entry_at (k := k) s hpre hS).toRel (rel := rtRel σ.own)
   obtain ⟨-, -, hn1, hrun, -, -, -⟩ := id hpre
   obtain ⟨S0, S1, hw, okMd, ww0, cov0, okK1, ww1, cov1, r1, r2, r3, r4, r5⟩ := C.wE
   have h5 : g0 m0 5 = reg m0 .rdi := g0_reg .rdi
@@ -225,7 +226,7 @@ theorem e_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N)
       · rw [hrdi]; exact RunAt.mono ha (by omega)
       · rw [hrsi]; exact RunAt.shift ha (by omega)
       · rw [hrdx]; exact RunAt.shift ha (by omega)
-    refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hrec σ xs v) hPc rfl
+    refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc (hrec σ xs v) hPc rfl
       (σ := σK1 C.o4 C.o7) (res := [(.rax, 25)]) (resM := []) (p := 1) (lim := frW) (clim := [])
       (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data S' a ∨ False ∨ (st1.data.dmem.get? a).isNone)
@@ -246,7 +247,7 @@ include hloc hmap in
 start in ghost `j`. -/
 theorem kcall_pre (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS' : S' + 64 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st) (hc : FrameCut A) (hrs : A.rs = rs0)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH A P g st (rtRel σ.own)) (hc : FrameCut A) (hrs : A.rs = rs0)
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hw : writesWithin Sy frW = true)
     (hdf : st.data.df = false) (hinv : rt.Inv σ st.data.dmem)
     (h26 : g 26 = BitVec.ofNat 64 (q8v m0)) (h27 : g 27 = BitVec.ofNat 64 (s.sz * (4 * q8v m0)))
@@ -296,11 +297,12 @@ theorem kcall_pre (hpre : Median3Pre rt S σ At s.sz xs v m0) (hS' : S' + 64 ≤
 
 include hloc hmap in
 /-- **The second call**, on the runs at `b`. -/
-theorem k1_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
+theorem k1_step {Stp : MachineState → Prop} (hp : Placed C.code k)
+    (hrec : SpecLtS Stp C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st) :
+    {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25⟩ := hA.p
   obtain ⟨S0, hw, okK, ww, cov, regs⟩ := C.wK1
@@ -311,7 +313,7 @@ theorem k1_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N) (hS' 
   obtain ⟨hrsp, hPc⟩ := kcall_pre hloc hmap hpre hS' hA (frameCut_k1 s) rfl hm ww hdf hinv h26 h27 h28 hn8 hN
     (j := 4) (by rw [h4]; exact hruns _ (by simp)) regs
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hrec σ xs v) hPc rfl
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc (hrec σ xs v) hPc rfl
     (σ := σK2) (res := [(.rax, 29)]) (resM := []) (p := 1) (lim := frW) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data S' a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     okK ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
@@ -324,11 +326,12 @@ theorem k1_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N) (hS' 
 
 include hloc hmap in
 /-- **The third call**, on the runs at `c`. -/
-theorem k2_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
+theorem k2_step {Stp : MachineState → Prop} (hp : Placed C.code k)
+    (hrec : SpecLtS Stp C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g st) :
+    {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g' st') ∨ AtStop st') st := by
+      (∃ g', At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25, e29⟩ := hA.p
   obtain ⟨S0, hw, okK, ww, cov, regs⟩ := C.wK2
@@ -339,7 +342,7 @@ theorem k2_step (hp : Placed C.code k) (hrec : SpecLt C.l rt S' At s.sz N) (hS' 
   obtain ⟨hrsp, hPc⟩ := kcall_pre hloc hmap hpre hS' hA (frameCut_k2 s) rfl hm ww hdf hinv h26 h27 h28 hn8 hN
     (j := 3) (by rw [h3]; exact hruns _ (by simp)) regs
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hrec σ xs v) hPc rfl
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc (hrec σ xs v) hPc rfl
     (σ := σK3) (res := [(.rax, 30)]) (resM := []) (p := 1) (lim := frW) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data S' a ∨ False ∨ (st1.data.dmem.get? a).isNone)
     okK ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
@@ -354,9 +357,9 @@ include hmap in
 /-- **Back to the median's block**: the three results are `a`, `b`, `c`. -/
 theorem k3_step (hp : Placed C.code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g st) :
+    (hA : At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e25, e29, e30⟩ := hA.p
   obtain ⟨S0, hw, okMd, ww, cov⟩ := C.wK3
   refine At2.walk hp hA (cuts := cuts s) (jt := C.jt) hw ⟨trivial, trivial⟩ ?_

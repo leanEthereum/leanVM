@@ -66,7 +66,7 @@ variable [Host] {k : Nat} {c : Call}
 `At2.nextFO`, the entry's bytes (a block of the run) outer memory or unmapped at the entry. -/
 theorem edge_stepO (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hArs : A.rs = rs0 ++ [(74, 24)])
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hArs : A.rs = rs0 ++ [(74, 24)])
     (hAd : A.dirty = [(0, 0, 2008), (3, 0, 288), (8, 0, 24)])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
@@ -76,7 +76,7 @@ theorem edge_stepO (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → 
     (hBal : B.aliases = []) (hBbd : B.bounds = [alignFact 0 16])
     (h8 : ∀ i < 24, Out c (g 74 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 74 + BitVec.ofNat 64 i))
     (hP : PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   let env := A.envAt k g st.data
   have hb8 : env.regions[8]? = some (g 74, 24) := by
     show (A.regions g)[8]? = _
@@ -191,10 +191,10 @@ theorem cnt_eq {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hd : TblDone
 /-- **From table `0`'s push** (`c605`): the next group (`c616`), table `1`'s groups (`c684`), or the
 groups built (`c702`, table `1` without a weighted slot). -/
 theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st') ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' ∧ g' 71 = g 71) st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) ∧ g' 71 = g 71) st := by
   obtain ⟨w0, w1, w2, p0, p1, p2⟩ := w605_ok
   obtain ⟨r0, r1a, r1b, r2a, r2b⟩ := w605_regs
   have henv : (c605.envAt k g st.data).vars = g := rfl
@@ -279,9 +279,9 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **From table `1`'s push** (`c673`): the next group (`c684`) or the groups built (`c702`). -/
 theorem c673_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' ∧ g' 71 = g 71) st := by
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c)) ∧ g' 71 = g 71) st := by
   obtain ⟨w0, p0⟩ := w673_ok
   obtain ⟨r0a, r0b⟩ := w673_regs
   have henv : (c673.envAt k g st.data).vars = g := rfl

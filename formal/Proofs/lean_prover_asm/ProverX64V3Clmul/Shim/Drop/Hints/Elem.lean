@@ -149,7 +149,7 @@ theorem Cx.rh_env {t j j' : Nat} (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0
     (h15 : st.data.regs.get64 .r15 = jtA) :
     (rhE (k := k) (m0 := m0) st.data (elem m0 h t j)).WF ∧
       Match (rhE (k := k) (m0 := m0) st.data (elem m0 h t j)) rhS st.data := by
-  refine ⟨wf3 (C.frmOk T) (C.elArea T ht hj) (C.jtArea T) (C.gotArea T) (apart_symm (C.jt_el ht hj))
+  refine ⟨wf3 (C.frmOk T) (C.elArea T ht hj ((C.vec_blk ht (by omega)).2.2 j' hj')) (C.jtArea T) (C.gotArea T) (apart_symm (C.jt_el ht hj))
     (C.el_got ht hj) C.jt_got, m_rh T.rsp _ h14 h15 ?_ fun _ hi ↦ C.got_byte T hi⟩
   have := C.el_word T ht hj hj' (off := 0) (n := 4) (by decide) (by decide)
   rw [BitVec.add_zero] at this
@@ -201,7 +201,7 @@ theorem Cx.rh_free {t j : Nat} (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 m
   · show (rhE (k := k) (m0 := m0) m (elem m0 h t j)).load 1 o 8 = _
     rw [load_rest (r := 0) rfl, ← hdm, C.el_word T L.ht L.hj L.hj.le ho (by decide), hb1]
   · rw [pfx_rh hrb] at T3
-    refine cont st3 T3 (L.keep (fun r hr ↦ hsv.1 r (by
+    refine cont st3 T3 (L.keep (fun r hr ↦ hsv r (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)) fun off hoff ↦ C.loc_word hloc (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hoff; omega) (by

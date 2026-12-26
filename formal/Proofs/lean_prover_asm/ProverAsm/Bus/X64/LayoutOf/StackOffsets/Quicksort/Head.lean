@@ -69,11 +69,11 @@ theorem clo_σSc (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A : Cut2} {
 /-- **The small sort's head.** -/
 theorem ss_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k1 (Pq rt σ S m0 k1 (PK1 m0 sizes xs e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k1 (Pq rt σ S m0 k1 (PK1 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
       AtStop st) st := by
   obtain ⟨hdf, hinv, hreg, -, hclo, e22, e23, hN, hv⟩ := hA.p
   have hS128 : 128 ≤ S := by omega
@@ -89,7 +89,7 @@ theorem ss_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
   have leaf : ∀ {st' : MachineState} {Sy : SState}, Match (ss.envAt k g st.data) Sy st'.data →
       writesWithin Sy (writable ss) = true →
       st'.data.df = false ∧ rt.Inv σ st'.data.dmem ∧ Keeps σ S m0 st'.data.dmem ∧
-        UsizesAt st'.data.dmem (reg m0 .rdi) xs ∧ Kept m0.dmem st'.data.dmem := fun hm hw =>
+        UsizesAt st'.data.dmem (reg m0 .rdi) xs ∧ KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := fun hm hw =>
     ⟨(Coarsen.df_leaf hm).trans hdf, inv_leaf hpre hS128 hA frameCut_ss hreg.bornVS hm hw hinv,
       keeps_leaf hpre hS128 hA frameCut_ss hreg.bornVS hm hw,
       v_leaf hpre hS128 hA frameCut_ss rfl hm hw hv, hA.kept.trans (hm.kept_ro hA.wf)⟩

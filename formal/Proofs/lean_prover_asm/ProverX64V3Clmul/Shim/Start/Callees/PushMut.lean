@@ -363,7 +363,8 @@ theorem to_slot {c : Copy} (hc : c.Ok) (F : Facts c.size rt S σ e m0)
   have hS := F.hS
   have hso := hm.sameOutside_within hA.wf hc.wE0
   have hrt0 : RtAt rt σ m0 [] σ m0 :=
-    ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, F.fpre.2.1.2.2.2.2.1, fun a h => .inl h⟩
+    ⟨F.fpre.2.1.2.1, F.fpre.2.1.2.2.1, ProverAsm.Runtime.RtTail.refl F.fpre.2.1.2.2.2.2.1,
+      fun a h => .inl h⟩
   have hrt : RtAt rt σ m0 [] σ st1.data :=
     hrt0.frame hso (hm.kept_ro hA.wf)
       (fun a h => inLim_ent F.fpre (oldOk_nil _ _ _) hS hreg (wr := []) rfl h)
@@ -587,7 +588,7 @@ theorem slot_exit {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (F : Facts c.siz
     unfold memByte
     rw [hc.x1 i hi]
     exact hv16 i hi
-  refine ⟨h1, h2, hm.df.trans hdf, σ, ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h ↦ ?_,
+  refine ⟨h1, h2, hm.df.trans hdf, σ, ⟨⟨h3.1, fun p _ ↦ h3.2 p⟩, hrt'.1, hrt'.2.1, h4.mono fun a h ↦ ?_,
     fun a h ↦ .inl h, hrt'.2.2.1⟩, fun a h ↦ .inl h, rfl, ?_, ?_, ?_, ?_⟩
   · -- the frame
     rcases h with ⟨q, hq, b, sz, hb, hlo, hhi⟩ | h | (h | h | h) | h

@@ -29,7 +29,7 @@ section Sim
 variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat} {d0 : DataMem}
   {Arena Free : BitVec 64 → Prop} {first : Nat} {fa : DataMem → BitVec 64}
 theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat} {d : DataMem}
-    {ls : Claim → MLoc} {x : Conf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
+    {ls : Claim → MLoc} {x : MerkleConf} (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
     (h1 : Skip cx p Arena d t) :
     Rep cx p base uptr N cut d0 Arena Free first
@@ -66,7 +66,7 @@ theorem sim_skip (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat
 held `claimed`; the model's first step of the block, which claims it. -/
 theorem sim_claim (hL : Layout p base uptr N cut Arena Free)
     (hfa : ∀ d, NoWrap (fa d) cx.G0 ∧ ∀ i < cx.G0, Arena (fa d + BitVec.ofNat 64 i))
-    {c : Claim} {t : Nat} {d : DataMem} {ls : Claim → MLoc} {x : Conf}
+    {c : Claim} {t : Nat} {d : DataMem} {ls : Claim → MLoc} {x : MerkleConf}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (ht : t ∈ Ctx.claimBlocks first c)
     (hc : ls c t = none) (hfree : ∀ c', c' ≠ c → ls c' t = none)
     (h1 : ¬ Skip cx p Arena d t) :

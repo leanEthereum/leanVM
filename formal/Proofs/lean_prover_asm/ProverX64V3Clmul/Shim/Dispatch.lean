@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Kept
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 public meta import ProverX64V3Clmul.Shim.Targets
@@ -65,7 +66,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 /-- **The jump table's target**: at the dispatch, RAX the index `j` below `5`, the jump's
 address is the `j`th target's. -/
 theorem jump_target (he : EntryHyp c x R) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch P g s)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch P g s (rtRel c.σ₀.own))
     {j : Nat} (hj : j < 5) (h47 : g 47 = BitVec.ofNat 64 j) :
     Int64.ofBitVec ((Sym.bin .add .W64 (.label ".LJTI32_0") (.un (.sext .W32) .W64
       (.loadx 5 0 (.bin .mul .W64 (.var 47) (.lit 4)) 4))).eval (dispatch.envAt c.k g s.data)) =
@@ -114,7 +115,7 @@ theorem jump_target (he : EntryHyp c x R) {P : (Nat → BitVec 64) → MachineDa
 /-- **The dispatch to an error's block.** -/
 theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch (QDispatch C c x r dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH dispatch (QDispatch C c x r dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨hp, hnok, h47, h48⟩ := hA.p
   have hlt := errIdx_lt (r.cpu C x)
@@ -125,7 +126,7 @@ theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
   have edge : ∀ (i j : Nat), errIdx (r.cpu C x) = j → s1.pc = Host.addrOf (c.k + (target i).i) →
       edgeOk2 [] dispatch (target i) 6 _ [] = true →
       ((dispatch).dirty ++ []).all (covered [] [] dispatch (target i)) = true →
-      At2 c.k c.m0 frameSize c.Out NoH (target i) (QTarget C c x r j dp rb) g s1 :=
+      At2 c.k c.m0 frameSize c.Out NoH (target i) (QTarget C c x r j dp rb) g s1 (rtRel c.σ₀.own) :=
     fun i j hj hpc hok hcv ↦ by
       have h := PF.next H.he (B := target i) rfl rfl rfl hA hp hm hpc hok rfl hcv
         (fun _ _ _ _ _ _ _ ↦ rfl) hp.gw.len hp.gw.fpc hp.gw.lt
@@ -142,10 +143,10 @@ theorem dispatch_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 
 /-- **Past `cpu::prove`**: its result a proof, or an error to the dispatch. -/
 theorem afterProve_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
-    (KO : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s →
+    (KO : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own) →
       Eventually (step1 Host.exe) (Final C c x) s)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hp := hA.p
   have h70 := (g 70).isLt

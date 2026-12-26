@@ -36,9 +36,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **At `l`**: the flag set, back to `h`; else a panic. -/
 theorem fl_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : AtF k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g s) :
+    (hA : AtR k m0 64 σ0 S (Xf st np) fL (PFl rt σ0 st np fp m0) g s) :
     Eventually (step1 Host.exe) (fun s' => AtStop s' ∨
-      ∃ g', AtF k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
+      ∃ g', AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g' s' ∧ g' 20 = g 20 ∧
         (g' 21).toNat = (g 21).toNat + 1) s := by
   have hrt := fpre_rt h
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.LoopKit
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `stack_offsets`: what its calls of the runtime share
@@ -48,7 +49,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : L
 /-- **A callee of the runtime misses a cut's regions**: the entry's, and region 10, a part of a
 buffer the function allocated. -/
 theorem call_apart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) (hSr : Sr + 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hrs : ∀ r < 10, c.rs[r]? = rs0[r]?)
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hrs : ∀ r < 10, c.rs[r]? = rs0[r]?)
     (hcl : c.labels = labels0) (hlen : c.rs.length ≤ 11) {σ : RtState} {d1 : MachineData}
     (hrt : RtAt rt σ0 m0 σ d1) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 80)
     (h10 : ∀ (b : BitVec 64) (n : Nat), (c.regions g)[10]? = some (b, n) → ∀ i < n,
@@ -129,13 +130,12 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     (h8 : (g' 26).toNat % 8 = 0) (hord : UsizesAt d1.dmem (g' 26) (offsetsOrder sizes))
     (h27 : (g' 27).toNat = 8 * sizes.length) (hn : 0 < sizes.length)
     (hrdi : (reg d1 .rdi).toNat = 8 * sizes.length) (hrsi : (reg d1 .rsi).toNat = 1)
-    (hk0 : Kept m0.dmem d1.dmem)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hscr : ∀ i < 8 * sizes.length, ¬scratch d1 Sr (g' 26 + BitVec.ofNat 64 i))
     (hpost : CallocPost rt Sr σ1 d1 d2) (hdf2 : d2.df = false) (h32 : g' 32 = reg d2 .rax) :
     PPc rt σ0 m0 sizes g' d2 := by
   obtain ⟨σ2, hal, hz⟩ := hpost
   have hp := hal.1
-  have hk12 : Kept d1.dmem d2.dmem := hp.1.2
   have hlen : (offsetsOrder sizes).length = sizes.length := by simp [offsetsOrder]
   have hrdsi : (reg d1 .rdi).toNat * (reg d1 .rsi).toNat = 8 * sizes.length := by
     rw [hrdi, hrsi, Nat.mul_one]
@@ -144,10 +144,10 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     · exact (hnb.2.2 i hi).2 h
     · have := hnb.1 i hi; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
     · exact h
-  have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, ⟨hp.2.2.1, hp.2.2.2.2.2⟩, fun a h => by
+  have hrt2 : RtAt rt σ0 m0 σ2 d2 := ⟨hp.2.1, ⟨hp.2.2.1, hrt1.call hp⟩, fun a h => by
     rcases hp.2.2.2.2.1 a h with h | h | h
     · exact hrt1.2.2 a h
-    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+    · exact hk0.isNoneRt h
     · exact h.elim⟩
   have hord2 : UsizesAt d2.dmem (g' 26) (offsetsOrder sizes) := UsizesAt.of_eq hord fun i hi => by
     rw [hlen] at hi
@@ -158,7 +158,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
     · exact h
     · have := hnb.1 i hi; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   refine ⟨hdf2, h27, hn, hord2, σ2, hrt2,
-    ⟨fun i hi => hk12 _ (hnb.1 i hi), hnb.2.1, fun i hi => ⟨(hnb.2.2 i hi).1, hnot2 i hi⟩⟩, h0, h8, ?_⟩
+    ⟨fun i hi => hp.keep.getRt (hnb.2.2 i hi).2 (hnb.1 i hi), hnb.2.1, fun i hi => ⟨(hnb.2.2 i hi).1, hnot2 i hi⟩⟩, h0, h8, ?_⟩
   rw [h32]
   rcases hal.2 with ⟨hq, hl⟩ | ⟨hq, hH, hal8, hl⟩
   · exact .inl ⟨hq, by rw [hl, hlive]⟩
@@ -168,7 +168,7 @@ theorem calloc_pc [Kraken.Labels] {σ1 : RtState} {d1 d2 : MachineData} {g' : Na
       hal8 3 (by decide) (by omega), usizesAt_zeros hH.2.1 hzb⟩
     rcases (hH.2.2 i hi).1 with h | h | h
     · exact hrt1.2.2 _ h
-    · exact .inr (ProverAsm.Commit.X64.unm_of_kept hk0 h)
+    · exact hk0.isNoneRt h
     · exact h.elim
 
 end

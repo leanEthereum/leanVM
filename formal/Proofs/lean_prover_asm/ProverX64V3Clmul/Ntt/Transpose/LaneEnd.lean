@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **The next lane** (`c192`) after a lane's last row, from a cut `A` of the lane loop. -/
 theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st (rtRel x.Rel))
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset")
     (hPL : PL x g st.data) {S : SState} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 192))
@@ -56,7 +56,7 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
     (hW : ∀ a, InLim (A.envAt k g st.data) lim a → InRange (g 54) (8 * x.c.chunk) a)
     (hne : (g 47).toNat + 1 ≠ x.c.rowWords)
     (hfill : Filled x (g 54) (g 30).toNat ((g 47).toNat + 1) st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' ∧ (g' 47).toNat = (g 47).toNat + 1 := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel) ∧ (g' 47).toNat = (g 47).toNat + 1 := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, -⟩ := hPL
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, hmo, -⟩ := hTS0
@@ -84,7 +84,7 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
     show g 55 + BitVec.ofNat 64 8 = _
     rw [e55, BitVec.add_assoc, ← BitVec.ofNat_add, Nat.mul_succ]
   have e54' : g' 54 = l.1 := e54
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hb14 : (c192.regions g')[14]? = some (g' 55, 8) := rfl
   refine ⟨g', lane_edge hA hm hpc hok hcov rfl (fun a h ↦ (hR.linesOut hx.tlsT (hcw a (hW a h))).elim
       .inl .inr) ?_ ?_ (fun q hq ↦ by simp [c192, base] at hq) ?_, e47n⟩
@@ -125,13 +125,13 @@ theorem next_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
 
 /-- **The copy out** (`c306`) after the last lane's last row, from a cut `A` of the lane loop. -/
 theorem end_lane (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st (rtRel x.Rel))
     (hPL : PL x g st.data) {S : SState} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + 306))
     (hok : edgeOk2 [] A c306 14 S lim = true) (hcov : A.dirty.all (covered [] [] A c306) = true)
     (hW : ∀ a, InLim (A.envAt k g st.data) lim a → InRange (g 54) (8 * x.c.chunk) a)
     (hfill : Filled x (g 54) (g 30).toNat x.c.rowWords st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st' := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g' st' (rtRel x.Rel) := by
   obtain ⟨hTS, -, -, -, -, -, -, -, -, l, len, hIn, hle, e54, -⟩ := hPL
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, -, -⟩ := hTS0

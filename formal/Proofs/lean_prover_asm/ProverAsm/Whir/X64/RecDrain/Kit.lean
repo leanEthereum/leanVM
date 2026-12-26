@@ -143,12 +143,12 @@ theorem rs_get (hc : Std0 cu = true) {i : Nat} (hi : i < 10) : cu.rs[i]? = rs0[i
   rw [← hc.1, List.getElem?_take, if_pos hi]
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) :
+theorem base17 (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) :
     g 17 = rspOf m0 - BitVec.ofNat 64 112 := by
   rw [← hA.fixed.base]; bv_omega
 
 /-- The table's base. -/
-theorem base18 (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) : g 18 = tabA := by
+theorem base18 (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) : g 18 = tabA := by
   have hl : cu.labels = labsAt := by simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
   have h2 := hA.m.labels tabLabel 2 (by show cu.S.labels.lookup _ = _; simp only [Cut2.S, init]; rw [hl]; rfl)
   rw [Env.base_eq (show (cu.envAt k g st.data).regions[2]? = some (g 18, 16) by
@@ -175,7 +175,7 @@ theorem regions_eq [Kraken.Labels] (hc : Std0 cu = true) (h17 : g 17 = rspOf m0 
   | 9, _ => simp [rs0, regs0, h26]
 
 /-- **The regions every cut has.** -/
-theorem region_get (hpre : Pre rt S P c σ0 m0) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st)
+theorem region_get (hpre : Pre rt S P c σ0 m0) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
     (hc : Std0 cu = true) (hb : Bases P c g) {d : MachineData} {i : Nat} (hi : i < 10) :
     (cu.envAt k g d).regions[i]? = (regs0 m0 P c)[i]? :=
   regions_eq hc (base17 hA) ((hA.fixed.regs .rdi).trans hpre.1) (base18 hA hc) hb hi
@@ -254,7 +254,7 @@ def OnFS (lim : List (Nat × Nat × Nat)) : Bool :=
 def OnF (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ 120)
 
 /-- **A byte of ranges on the frame or the slot**: a frame byte or a slot byte. -/
-theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st)
+theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own))
     (hc : Std0 cu = true) (hb : Bases P c g) {d : MachineData} {lim : List (Nat × Nat × Nat)}
     (hl : OnFS lim = true) {a : BitVec 64} (h : InLim (cu.envAt k g d) lim a) :
     ((rspOf m0).toNat - 112 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8) ∨
@@ -277,7 +277,7 @@ theorem onFS_cases (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) (hA : At2 k m0 
 
 /-- **A byte the function reads, not the slot's, is as at the entry.** -/
 theorem mine_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) {a : BitVec 64} (ha : Mine σ0 S m0 a)
     (hs : ∀ j < 32, a ≠ P.slot c.worker + BitVec.ofNat 64 j) : st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
@@ -291,7 +291,7 @@ theorem mine_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
 
 /-- **A byte the function reads is as at the entry** at a cut whose dirty ranges are the frame's. -/
 theorem mine_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnF cu.dirty = true) {a : BitVec 64} (ha : Mine σ0 S m0 a) :
     st.data.dmem.get? a = m0.dmem.get? a := by
   refine hA.frame a fun h => ?_
@@ -315,7 +315,7 @@ theorem mine_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
 
 /-- A byte of ranges on the frame or the slot was data memory at the entry and not the runtime's. -/
 theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     {d : MachineData} {lim : List (Nat × Nat × Nat)} (hl : OnFS lim = true) {a : BitVec 64}
     (h : InLim (cu.envAt k g d) lim a) : (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
   rcases onFS_cases hpre hS hA hc hb hl h with ⟨h1, h2⟩ | ⟨j, hj, rfl⟩
@@ -328,7 +328,7 @@ theorem wr_of_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
 open ProverAsm.Bus.X64 (RtAt) in
 /-- **The runtime across a leaf** that writes the frame and the slot only. -/
 theorem rtAt_lim (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     {Sy : SState} {st' : MachineState} (hm : Match (cu.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : OnFS lim = true)
     {σ : RtState} (hrt : RtH rt σ0 m0 σ st.data) : RtH rt σ0 m0 σ st'.data :=
@@ -365,7 +365,7 @@ theorem load_word {env : Env} {r off : Nat} {b : BitVec 64} {n v : Nat}
 
 /-- **A word of the bytes the function reads** at a cut, as at the entry. -/
 theorem word_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) {a : BitVec 64} {v : Nat} (h : WordAt m0.dmem a 8 v)
     (hm : ∀ j < 8, Mine σ0 S m0 (a + BitVec.ofNat 64 j))
     (hs : ∀ j < 8, ∀ i < 32, a + BitVec.ofNat 64 j ≠ P.slot c.worker + BitVec.ofNat 64 i) :
@@ -374,7 +374,7 @@ theorem word_kept (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
 
 /-- A word of the bytes the function reads at a cut whose dirty ranges are the frame's. -/
 theorem word_kept_f (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnF cu.dirty = true) {a : BitVec 64} {v : Nat} (h : WordAt m0.dmem a 8 v)
     (hm : ∀ j < 8, Mine σ0 S m0 (a + BitVec.ofNat 64 j)) : WordAt st.data.dmem a 8 v :=
   WordAt.of_agree h fun j hj => mine_kept_f hpre hS hA hc hb hd (hm j hj)
@@ -465,7 +465,7 @@ def KeptR (σ0 : RtState) (S : Nat) (m0 : MachineData) (P : Prm) (c : Claim) (d 
   ∀ a, Mine σ0 S m0 a → (∀ j < 32, a ≠ P.slot c.worker + BitVec.ofNat 64 j) → d.get? a = m0.dmem.get? a
 
 theorem keptR (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
-    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st) (hc : Std0 cu = true) (hb : Bases P c g)
+    (hA : At2 k m0 112 (Out σ0 S m0) noH cu Pf g st (rtRel σ0.own)) (hc : Std0 cu = true) (hb : Bases P c g)
     (hd : OnFS cu.dirty = true) : KeptR σ0 S m0 P c st.data.dmem :=
   fun _ ha hs => mine_kept hpre hS hA hc hb hd ha hs
 

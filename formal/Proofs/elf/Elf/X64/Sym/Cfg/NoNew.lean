@@ -68,16 +68,16 @@ cut's facts. -/
 theorem At2.of_and [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (h : At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st) :
-    At2 k m0 fsz Out H A P g st ∧ Q g st.data :=
+    {rel : Option (BitVec 64 → Prop)} (h : At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st rel) :
+    At2 k m0 fsz Out H A P g st rel ∧ Q g st.data :=
   ⟨⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p.1⟩, h.p.2⟩
 
 /-- A fact joined to a cut's facts: the facts of a table of cuts (`Cfg.spec2`) with `NoNew`. -/
 theorem At2.and_fact [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (h : At2 k m0 fsz Out H A P g st) (hq : Q g st.data) :
-    At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st :=
+    {rel : Option (BitVec 64 → Prop)} (h : At2 k m0 fsz Out H A P g st rel) (hq : Q g st.data) :
+    At2 k m0 fsz Out H A (fun g d => P g d ∧ Q g d) g st rel :=
   ⟨h.pc, h.fixed, h.wf, h.m, h.kept, h.frame, h.outer, h.born, h.p, hq⟩
 
 /-- **`Unm` leaves a frame** when the bytes the entry did not map are still unmapped: a frame `R`

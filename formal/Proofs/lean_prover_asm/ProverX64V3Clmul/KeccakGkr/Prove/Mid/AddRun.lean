@@ -89,7 +89,7 @@ theorem inRange_state {a p : BitVec 64} (h : InRange a stateSize p) : InRange a 
 the rest of its bytes and its blocks as they were. -/
 theorem psAt_state {σ σ' : RtState} {d d' : DataMem} {a : BitVec 64} {sp sp' : Sponge}
     {pf : List UInt8} {os : List (List UInt8)} {h : PsHeap} (hp : ProverStateAt σ d a sp pf os h)
-    (hk : Kept d d') {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
     (hW : ∀ p, W p → (∀ i, stateSize ≤ i → i < psSize → p ≠ a + BitVec.ofNat 64 i) ∧
       ¬InRegions h.blocks p)
     (hl : ∀ b ∈ h.blocks, b ∈ σ'.live) (hfs : FsAt d' a sp') :
@@ -102,7 +102,7 @@ theorem psAt_state {σ σ' : RtState} {d d' : DataMem} {a : BitVec 64} {sp sp' :
       d'.get? (b.1 + BitVec.ofNat 64 i) = d.get? (b.1 + BitVec.ofNat 64 i) :=
     fun b hb i hi ↦ hs _ fun hw ↦ (hW _ hw).2 ⟨b, hb, inRange_of_lt _ hi⟩
   refine ⟨hfs,
-    bytesVecAt_keep hpv hk (fun i hi ↦ by
+    bytesVecAt_keep hpv (fun i hi ↦ by
         rw [add_add_ofNat]; exact agA _ (by simp only [proofOff, stateSize]; omega)
           (by simp only [proofOff, psSize]; omega))
       (fun b hb ↦ agB b (by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb)))
@@ -111,7 +111,8 @@ theorem psAt_state {σ σ' : RtState} {d d' : DataMem} {a : BitVec 64} {sp sp' :
       rw [add_add_ofNat]
       exact agA _ (by simp only [openingsOff, stateSize]; omega)
         (by simp only [openingsOff, psSize]; omega),
-    blocksLive_keep hobl hk fun b hb ↦ hl b (by
+    blocksLive_keep hobl (fun b hb ↦ agB b (by
+      simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inr hb))) fun b hb ↦ hl b (by
       simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inr hb)),
     hsl, fun i hi hs' ↦ ?_, hdis⟩
   have hle := hov.2.2.2
@@ -126,7 +127,7 @@ theorem psAt_state {σ σ' : RtState} {d d' : DataMem} {a : BitVec 64} {sp sp' :
   have hsb : ∀ b ∈ h.slots[i].block 1, b ∈ h.blocks := fun b hb ↦ by
     simp only [PsHeap.blocks, List.mem_append, List.mem_flatMap]
     exact .inr ⟨_, List.getElem_mem hs', hb⟩
-  refine bytesVecAt_keep (hslots i hi hs') hk (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb b hb))
+  refine bytesVecAt_keep (hslots i hi hs') (fun j hj ↦ ?_) (fun b hb ↦ agB b (hsb b hb))
     fun b hb ↦ hl b (hsb b hb)
   rw [add_add_ofNat]
   exact agB _ hob _ (by simp only [vecSize] at *; omega)
@@ -162,7 +163,7 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
     {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p ∨ InRange (reg c.m0 .rdx) stateSize p)
     (hfs : FsAt d'.dmem (reg c.m0 .rdx) sp') : RunAt c lines bl sp' σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have hG : ∀ p, oldLine c p → ¬scratchRet c.m0 c.n p := fun _ hp ↦ (he.oldLine_off hp).1
   have f2 : Frame c.rt σc σc W (fun _ ↦ False) d d' := by
     refine Frame.of_same hrt hk hs (fun p hp ho ↦ ?_) fun l hl i hi hp ↦ ?_
@@ -182,11 +183,10 @@ theorem RunAt.state (he : Entry c) (h : RunAt c lines bl sp σc d) (hk : Kept d.
   refine ⟨ProverX64V3Clmul.KeccakGkr.SlotWeights.Frame.drop_born ((h.frame.trans f2).mono (fun _ h ↦ h) fun _ h ↦ h.elim id False.elim)
       fun p hp ↦ ?_, h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q hq ↦ hs q (hnS q hq))
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q (hnS q hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
-    psAt_state h.ps hk hs (fun p hp ↦ stateW_off he (hW p hp)) (h.psLive he) hfs,
-    fun hT q hq ↦ (hs q (hnS q (Disp.shared_of_array hT hq))).trans (h.arr hT q hq)⟩
+    psAt_state h.ps hs (fun p hp ↦ stateW_off he (hW p hp)) (h.psLive he) hfs,
+    fun hT ↦ (h.since hT).trans (h.disp.since_write hT hk fun q hq ↦ hs q (hnS q hq))⟩
   rcases hW p hp with hst | hin
   · exact .inl (.inl hst)
   · exact .inl (.inr (.inl (inRange_state hin)))
@@ -239,7 +239,7 @@ theorem RunAt.toRunT (h : RunAt c lines bl sp σc d) : RunT c lines bl sp c.pf c
   stackX := fun q hq ↦ h.stackX q (hq.elim .inl fun h' ↦ .inr (h'.elim .inl .inr))
   ps := h.ps
   pvFrom := fun _ hp ↦ .inr (.inr (.inr hp))
-  arr := h.arr
+  started := h.started
 
 end
 

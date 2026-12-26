@@ -167,7 +167,7 @@ theorem entry_at (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (align_ok hC h.2.2.1 (by decide) (fun o ho => by simp only [List.mem_singleton] at ho; subst ho; decide)
       (by rw [Cut.regions_get]; show some (g0 m0 17, 152) = _; rw [g0, entryG_low (by decide)]; rfl))
     ⟨h.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl, fun _ hb => by cases hb⟩
+      rtOk_entry hrt0, rfl, fun _ hb => by cases hb⟩
   · simp only [labW, gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil,
       or_false] at hw
     subst hw
@@ -208,10 +208,10 @@ theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ suf.length + 3 ≤ 384307168202282325 ∧
       ∃ g, At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
-        (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st)
+        (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc)))
       ⟨m0, Host.addrOf k⟩ := by
   have hC := ctx h hSr
-  have hA := entry_at (k := k) h hC
+  have hA := (entry_at (k := k) h hC).toRel (rel := rtRel (TRel σ0 tc))
   have hstd := std_cut h hC hA (by decide +kernel)
   have hn := suf_lt h
   have m2 : (reg m0 .rsi, 24) ∈ rsA m0 := by simp [rsA]
@@ -266,9 +266,9 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     (hcap : suf.length + 3 ≤ 384307168202282325)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
-      (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st) :
+      (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g' st') st := by
+      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g' st' (rtRel (TRel σ0 tc))) st := by
   have hstd := std_cut h hC hA (by decide +kernel)
   have hn := suf_lt h
   have h23 : g 23 = BitVec.ofNat 64 suf.length := hA.p.2.2.1 (23, BitVec.ofNat 64 suf.length) (by simp [fix])
@@ -286,7 +286,7 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     have hdi : (reg st1.data .rdi).toNat = 24 * (suf.length + 3) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi sizeG rfl]
       exact hsize
-    exact Eventually.mono (malloc_call_of (B := post) hC (by omega) hmal hA hstd (by decide +kernel) (by decide) hm
+    exact Eventually.mono (malloc_call_of_rt (fun _ => trel_own) (fun _ => trel_out) (fun _ => trel_live h) (B := post) hC (by omega) hmal hA hstd (by decide +kernel) (by decide) hm
       hpc rfl rfl hdi (σs := []) (j := 27) (p := 5) (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
       (fix_gC (by rw [fix_ids]; decide) hA.p.2.2.1) (by omega))

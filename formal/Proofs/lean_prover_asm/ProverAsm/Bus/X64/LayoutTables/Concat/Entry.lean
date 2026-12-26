@@ -150,7 +150,7 @@ theorem entry_at (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ 
   have m2 : (reg m0 .rsi, 48) ∈ objs sa sb m0 := by simp [objs]
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
     ⟨hpre.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, rfl, fun _ hb => by cases hb⟩
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     simp only at hi ⊢
@@ -182,11 +182,11 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ fa.length + fb.length < 384307168202282326 ∧
       ∃ g, At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot
-        (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st)
+        (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hC := ctx hpre hS
   have hA := entry_at (k := k) hpre hS
-  have hstd := std_cut hpre hS hA (by decide +kernel)
+  have hstd := std_cut hpre hS hA.toRel (by decide +kernel)
   have hva := hpre.2.2.2.2.1.1
   have hvb := hpre.2.2.2.2.2.1.1
   have hl16 : (entry.envAt k (g0 m0) m0).load 2 16 8 = BitVec.ofNat 64 fa.length := entry_len hpre (by omega) hva.2.2.1
@@ -209,7 +209,7 @@ theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre r
       have := (ult_test _ _ hc.1).mp rfl
       rw [hsum, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by norm_num)] at this
       exact this
-    have hB := allocd_next (B := tot) hC hA hstd (by decide +kernel) (by decide) hm hpc
+    have hB := allocd_next (B := tot) hC (hA.toRel (rel := rtRel σ0.own)) hstd (by decide +kernel) (by decide) hm hpc
       (σs := [(21, .bin .add .W64 (.load 2 16 8) (.load 2 40 8))]) (p := 4)
       (lim := [(0, 0, 64)]) (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) rfl
       (fun q hq => by cases hq) (by decide +kernel) (by decide +kernel)
@@ -245,11 +245,11 @@ sym_walk wTot := run code (jumpTable code) cuts tot.i tot.S
 theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' ∨
+      At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' (rtRel σ0.own) ∨
       0 < fa.length + fb.length ∧ At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
-        (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g' st') st := by
+        (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g' st' (rtRel σ0.own)) st := by
   have hS : 64 ≤ S := by omega
   have hC := ctx hpre hS
   have hstd := std_cut hpre hS hA (by decide +kernel)
@@ -276,7 +276,8 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, by rw [hz]; rfl, by show BitVec.ofNat 64 8 ≠ 0; decide,
         by show (BitVec.ofNat 64 8).toNat % 8 = 0; decide, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
         by rw [hl]; rfl, fun x hx => by cases hx⟩)⟩
   · -- `malloc(24 · total)`
     have hnz : fa.length + fb.length ≠ 0 := fun h0 => by
@@ -284,7 +285,8 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
       cases this
     have hdi : (reg st1.data .rdi).toNat = 24 * (fa.length + fb.length) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi sizeS rfl, hsz, hsz']
-    exact Eventually.mono (malloc_call_of (B := post) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm
+    exact Eventually.mono (malloc_call_of_rt (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h)
+      (B := post) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm
       hpc rfl rfl hdi (σs := []) (j := 22) (p := 4) (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
       (fix_gC (by rw [show (fixT (fa.length + fb.length)).map (·.1) = [21] from rfl]; decide) hA.p.2.2.1)
@@ -297,9 +299,9 @@ sym_walk wPost := run code (jumpTable code) cuts post.i post.S
 theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
     (hn0 : 0 < fa.length + fb.length) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st) :
+      (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st') st := by
+      ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' (rtRel σ0.own)) st := by
   have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) := hA.p.2.2.1 (21, BitVec.ofNat 64 (fa.length + fb.length)) (List.mem_singleton_self _)
   have hb : fa.length + fb.length < 2 ^ 64 := by
     have := hpre.2.2.2.2.1.1.2.2.2.2.1
@@ -323,7 +325,8 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, h21', h0, h8, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
         ?_, ?_⟩⟩)
     · show σ.live = (bufOf g).block 24 ++ σ0.live
       rw [hbl, hl]

@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Counted.Built
 
 A function with a frame of `F` bytes below its return address builds a `Vec<Form>` at the frame's offset `o`
 (`vecAt`) and extends it by `spec_extend` from a leaf whose RSP is the frame's base. `spec_extend`'s
-precondition there (`ext_pre`), and its effect on the cut's regions (`ext_eff`): it writes the `Vec`, the old
+precondition there (`ext_pre`), and its effect on the cut's regions (`ext_eff_rt`): it writes the `Vec`, the old
 buffer, the runtime's memory, its stack and what was unmapped. `counted`'s closure and `concat` are instances.
 -/
 
@@ -61,14 +61,15 @@ theorem callee_byte' (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S)
   rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
-/-- **`spec_extend`'s precondition**, entered at the frame's base: RDI the `Vec` at the frame's offset `o`
+/-- **`spec_extend`'s precondition**, from what its callee needs (`hcall`) and the bytes kept (`hkeep`), entered at the frame's base: RDI the `Vec` at the frame's offset `o`
 (`Built`), RSI and RDX the slice's ends; the slice's forms `fs2`, their trees `ts2` (live at the entry, off its
 stack, pairwise apart) and heights `hs`; a nonempty slice data memory at the entry, none of the runtime's, apart
 from the `Vec`, the callee's stack and the trees. -/
-theorem ext_pre (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + F ≤ S) (h8 : 8 ≤ o)
+theorem ext_pre_of (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + F ≤ S) (h8 : 8 ≤ o)
     (ho : o + 24 ≤ F) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0)
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
-    (hk0 : Kept m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
+    (hcall : RtPre rt S' σ d1) (hkeep : ∀ a, (m0.dmem.get? a).isSome → ¬σ0.own a → (d1.dmem.get? a).isSome)
+    (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
     (hB : Built σ0 m0 σ d1 (vecAt m0 F o) fs sh) (hrdi : reg d1 .rdi = vecAt m0 F o)
     (hrdx : reg d1 .rdx = off (reg d1 .rsi) (24 * fs2.length)) (hsl : FormSliceAt d1.dmem (reg d1 .rsi) fs2 ts2)
     (hhs : hs.length = fs2.length)
@@ -140,11 +141,11 @@ theorem ext_pre (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' 
   have hvB : ∀ x ∈ sh.buf.block 24, Apart (vecAt m0 F o) 24 x.1 x.2 := fun x hx =>
     Or.symm (hnew x hx (by omega) fun i hi => (hvF i hi).2)
   have hvnw : NoWrap (vecAt m0 F o) 24 := by unfold NoWrap; rw [hfrO]; omega
-  refine ⟨callee_rtPre hC (by omega) hrsp hk0 hrt1, hdf, by rw [hrsp, hlo]; omega, by rw [hrdi]; exact hvec,
+  refine ⟨hcall, hdf, by rw [hrsp, hlo]; omega, by rw [hrdi]; exact hvec,
     hcap, hrdx, hsl, hhs, hhs', fun x hx => ?_, ?_, ?_, ?_⟩
   · rcases List.mem_append.mp hx with hx | hx
     · exact ⟨hsw.mem_iff.mpr (List.mem_append_left _ (hbuf x hx)), (hnb x (hbuf x hx)).1, (hnb x (hbuf x hx)).2.1⟩
-    · exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ (htsL x hx)), fun i hi => hk0 _ ((htsM x hx).1 i hi),
+    · exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ (htsL x hx)), fun i hi => hkeep _ ((htsM x hx).1 i hi) (hL.1 x (htsL x hx) i hi),
         (htsM x hx).2⟩
   · intro a ha
     obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha
@@ -212,53 +213,93 @@ theorem ext_pre (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' 
           · exact Or.symm (hnew y hy hqP hqF)
           · exact hqT y hy
 
-/-- **`spec_extend`'s effect on the cut's regions**, entered at the frame's base: it writes the `Vec` (the frame's
-bytes `o` to `o + 24`), the old buffer, the runtime's memory, its stack and what was unmapped. The cut has no
-region from `N` on. -/
-theorem ext_eff (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F + 8) {c B : Cut2}
+/-- **`spec_extend`'s precondition**, entered at the frame's base: RDI the `Vec` at the frame's offset `o`
+(`Built`), RSI and RDX the slice's ends; the slice's forms `fs2`, their trees `ts2` (live at the entry, off its
+stack, pairwise apart) and heights `hs`; a nonempty slice data memory at the entry, none of the runtime's, apart
+from the `Vec`, the callee's stack and the trees. -/
+theorem ext_pre (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + F ≤ S) (h8 : 8 ≤ o)
+    (ho : o + 24 ≤ F) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    (hk0 : Kept m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
+    (hB : Built σ0 m0 σ d1 (vecAt m0 F o) fs sh) (hrdi : reg d1 .rdi = vecAt m0 F o)
+    (hrdx : reg d1 .rdx = off (reg d1 .rsi) (24 * fs2.length)) (hsl : FormSliceAt d1.dmem (reg d1 .rsi) fs2 ts2)
+    (hhs : hs.length = fs2.length)
+    (hhs' : ∀ i (h : i < hs.length), UsizeAt d1.dmem (off (reg d1 .rsi) (24 * i + 8)) hs[i] ∧ hs[i] ≤ H)
+    (hq : fs2 ≠ [] → NoWrap (reg d1 .rsi) (24 * fs2.length) ∧
+      (∀ i < 24 * fs2.length, (m0.dmem.get? (reg d1 .rsi + BitVec.ofNat 64 i)).isSome ∧
+        ¬σ0.own (reg d1 .rsi + BitVec.ofNat 64 i)) ∧
+      Apart (vecAt m0 F o) 24 (reg d1 .rsi) (24 * fs2.length) ∧
+      Apart (reg d1 .rsi) (24 * fs2.length) (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 S') (S' + 8) ∧
+      ∀ x ∈ ts2.flatMap formBlocks, Apart (reg d1 .rsi) (24 * fs2.length) x.1 x.2)
+    (htsL : ∀ x ∈ ts2.flatMap formBlocks, x ∈ σ0.live)
+    (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
+    (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
+    SpecExtendPre rt S' H σ sh.buf fs.length fs2 ts2 hs d1 :=
+  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre hC (by omega) hrsp hk0 hrt1) (fun a h _ => hk0 a h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
+
+/-- `ext_pre` in a function that states what it keeps with `rtRel`.
+
+**`spec_extend`'s precondition**, entered at the frame's base: RDI the `Vec` at the frame's offset `o`
+(`Built`), RSI and RDX the slice's ends; the slice's forms `fs2`, their trees `ts2` (live at the entry, off its
+stack, pairwise apart) and heights `hs`; a nonempty slice data memory at the entry, none of the runtime's, apart
+from the `Vec`, the callee's stack and the trees. -/
+theorem ext_pre_rt (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' + F ≤ S) (h8 : 8 ≤ o)
+    (ho : o + 24 ≤ F) (h16 : (rspOf m0).toNat % 16 = 8) (hF16 : F % 16 = 0)
+    (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt1 : RtOk rt σ0 m0 σ d1) (hdf : d1.df = false)
+    (hB : Built σ0 m0 σ d1 (vecAt m0 F o) fs sh) (hrdi : reg d1 .rdi = vecAt m0 F o)
+    (hrdx : reg d1 .rdx = off (reg d1 .rsi) (24 * fs2.length)) (hsl : FormSliceAt d1.dmem (reg d1 .rsi) fs2 ts2)
+    (hhs : hs.length = fs2.length)
+    (hhs' : ∀ i (h : i < hs.length), UsizeAt d1.dmem (off (reg d1 .rsi) (24 * i + 8)) hs[i] ∧ hs[i] ≤ H)
+    (hq : fs2 ≠ [] → NoWrap (reg d1 .rsi) (24 * fs2.length) ∧
+      (∀ i < 24 * fs2.length, (m0.dmem.get? (reg d1 .rsi + BitVec.ofNat 64 i)).isSome ∧
+        ¬σ0.own (reg d1 .rsi + BitVec.ofNat 64 i)) ∧
+      Apart (vecAt m0 F o) 24 (reg d1 .rsi) (24 * fs2.length) ∧
+      Apart (reg d1 .rsi) (24 * fs2.length) (rspOf m0 - BitVec.ofNat 64 F - BitVec.ofNat 64 S') (S' + 8) ∧
+      ∀ x ∈ ts2.flatMap formBlocks, Apart (reg d1 .rsi) (24 * fs2.length) x.1 x.2)
+    (htsL : ∀ x ∈ ts2.flatMap formBlocks, x ∈ σ0.live)
+    (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
+    (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
+    SpecExtendPre rt S' H σ sh.buf fs.length fs2 ts2 hs d1 :=
+  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre_rt hC (by omega) hrsp hk0 hrt1) (fun a h hn => hk0.getRt hn h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
+
+/-- **The effect of the call of `spec_extend`** on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` holds the runtime's memory at the
+entry, `hRl0`, and lies in the outer memory, `hR`). -/
+theorem ext_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F + 8) {c B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel Rel)) (hstd : StdCut F N W xs σ0 S m0 c g)
     (hnoN : ∀ r, N ≤ r → (c.regions g)[r]? = none)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {σ σ' : RtState} (hrt1 : RtOk rt σ0 m0 σ d1)
     (hnb : ∀ x ∈ sh.buf.block 24, NewBlk σ0 m0 σ d1 x.1 x.2)
-    (hpost : RtPost rt S' σ σ' (fun a => InRange (vecAt m0 F o) 24 a ∨ InRegions (sh.buf.block 24) a) d1 d2)
+    (hpost : RtPostGive rt S' σ σ' (fun a => InRange (vecAt m0 F o) 24 a ∨ InRegions (sh.buf.block 24) a)
+      (InRegions (sh.buf.block 24)) d1 d2)
     {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p [(0, o, o + 24)]
-      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a h => by
-    rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · rcases h with h | h
-      · obtain ⟨hS0, hS1⟩ := hC.stack
-        have hlo := rsp_sub (x := rspOf m0) (n := F) (by have := hC.hS; omega)
-        have hfr := frame_toNat hC (F := F) (j := o) (by omega)
-        rw [inRange_iff (by rw [hfr]; have := hC.hS; omega), hfr] at h
-        exact .inl ⟨(0, o, o + 24), List.mem_singleton_self _, _, _, hstd.frame', by simp only [hlo]; omega,
-          by simp only [hlo]; omega⟩
-      · exact .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact (hrt1.2 a h).imp_left .inl
-    · exact .inl (callee_out hC hSr hrsp h).1
-    · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
-      exact ((hnb x hx).2.2 i hi).1.imp_left .inl
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := (hA.kept.trans hk1) a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-  apart r b n hr i hi h := by
-    have hN : r < N := Classical.byContradiction fun hN => by
+      (fun a => σ.own a ∨ scratch d1 S' a ∨ InRegions (sh.buf.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2
+      (rtRel Rel) := by
+  obtain ⟨hS0, hS1⟩ := hC.stack
+  refine CallEff.of_rt_give hpost (hA.kept.trans hk1) (fun a h => (hrt1.2 a h).imp_left (hRl0 a)) hR
+    (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => ?_) (fun a h => ?_)
+    (fun a h => ⟨h, ?_⟩)
+    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi h => ?_
+  · rcases h with h | h
+    · have hlo := rsp_sub (x := rspOf m0) (n := F) (by have := hC.hS; omega)
+      have hfr := frame_toNat hC (F := F) (j := o) (by omega)
+      rw [inRange_iff (by rw [hfr]; have := hC.hS; omega), hfr] at h
+      exact .inl ⟨(0, o, o + 24), List.mem_singleton_self _, _, _, hstd.frame', by simp only [hlo]; omega,
+        by simp only [hlo]; omega⟩
+    · exact .inr h
+  · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
+    exact ((hnb x hx).2.2 i hi).1.imp_left .inl
+  · obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases h
+    exact ((hnb x hx).2.2 i hi).1.imp_left (hRl0 _)
+  · have hN : r < N := Classical.byContradiction fun hN => by
       have hr' : (c.regions g)[r]? = some (b, n) := hr
       rw [hnoN r (by omega)] at hr'
       cases hr'
-    rcases h with h | h | h | h
+    rcases h with h | h | h
     · exact reg0_not_own hC hstd hrt1 hN hr hi h
     · exact scratch_miss hC hSr hstd hrsp (fun r hN b n hr => by
         have hr' : (c.regions g)[r]? = some (b, n) := hr
@@ -272,11 +313,6 @@ theorem ext_eff (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F
       · unfold Unm at h'
         rw [Option.isNone_iff_eq_none.mp h'] at hm
         cases hm
-    · have := hk1 _ (hA.wf.mapped r b n hr i hi)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
 
 end
 

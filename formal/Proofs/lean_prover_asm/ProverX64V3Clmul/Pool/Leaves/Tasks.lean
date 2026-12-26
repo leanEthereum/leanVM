@@ -54,19 +54,19 @@ theorem ro_chunk : ∀ r < chunk.rs.length, r ∉ chunk.ro → r = 0 := by decid
 
 theorem g17_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) : g 17 = x.fb := by
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) : g 17 = x.fb := by
   have := hA.fixed.base
   simp only [Ctx.fb, Ctx.rsp0]
   rw [← this, BitVec.add_sub_cancel]
 
 /-- What a task's head reaches: the task's end, its first chunk, or a stop entry. -/
 @[expose] def HeadEnd (x : Ctx) (t : Nat) (st : MachineState) : Prop :=
-  (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st ∧ (g' 22).toNat = t) ∨
-    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st ∧ (g' 22).toNat = t) ∨ AtStop st
+  (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨
+    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨ AtStop st
 
 /-- **The task loop's head.** -/
 theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH head (Ph x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (HeadEnd (k := k) x (g 22).toNat) st := by
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
@@ -125,7 +125,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       have h1 : SBool.eval env _ = false := hc.1
       rw [hempty] at h1; simp at h1; omega
     obtain ⟨hs, hk, -, hr'⟩ := hx.leaf hA (.inl rfl) rfl hm (writes_edge e_head_chunk)
-    have hk0 : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have b4 : env.base 4 = x.y.c := (base_of rfl).trans f20
     have l4 : ∀ o v, UsizeAt st.data.dmem (off x.y.c o) v → (Sym.load 4 o 8).eval env = BitVec.ofNat 64 v :=
       fun o v h ↦ load_usize (by rw [b4]; exact h)
@@ -214,8 +214,8 @@ theorem ro_head' : ∀ r < head.rs.length, r ∉ head.ro → r = 0 := by decide
 
 /-- **A task's end**: the next task's head, or the claim's `ret`. -/
 theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH tend (Pt x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' ∧
+    (hA : At2 k x.m0 fsz x.Out NoH tend (Pt x) g st (rtRel x.σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
       (g' 22).toNat = (g 22).toNat + 1) ∨ ClaimEnd x st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ht1, ht2, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
@@ -241,7 +241,7 @@ theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     simp only [exitOk, Bool.and_eq_true] at hex
     obtain ⟨hs, hk, -, -⟩ := hx.leaf hA (.inl rfl) rfl hm hex.2
     obtain ⟨h1, h2, h3, h4⟩ := hA.exit hm hpc e_tend_exit
-    refine .done _ (.inr (Or.inl ⟨h1, h2, h3, h4.mono fun q h ↦ ?_, (hx.stackKeep hs hk hrt).1,
+    refine .done _ (.inr (Or.inl ⟨h1, h2, saved_rt _ h3 fun _ h ↦ h, h4.mono fun q h ↦ ?_, (hx.stackKeep hs hk hrt).1,
       by rw [← hl]; exact hx.memT hs hmem, hm.df.trans hdf⟩))
     rcases h with h | h | h | h
     · have h' : InLim (tend.envAt k g st.data) [(0, 0, fsz)] q := by
@@ -265,7 +265,7 @@ theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       rw [hcond] at h1; simpa using h1
     have htl : t + 1 < x.y.tasks.length := by omega
     obtain ⟨hs, hk, -, hr'⟩ := hx.leaf hA (.inl rfl) rfl hm (writes_edge e_tend_head)
-    have hk0 : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel x.σ0.own) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have nwTp := R.nwTp hr
     unfold NoWrap at nwTp
     have e22 : gOf σH env 22 = BitVec.ofNat 64 (t + 1) := by

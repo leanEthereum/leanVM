@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Live
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `dying_next`: the memory its cuts share
@@ -40,13 +41,21 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (bs : List (BitVec 64 × Na
 /-- The heap part of the frame: none (the outer memory has the blocks). -/
 def Hn : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
+/-- **What the function may release**: the runtime's memory at the entry, and the tree blocks it
+frees (`fr.step.2.2`, the blocks it gives back to the runtime with `free`). -/
+abbrev RelB (σ0 : RtState) (fr : Front) (a : BitVec 64) : Prop :=
+  σ0.own a ∨ ∃ b ∈ fr.step.2.2, b ∈ fr.blocks ∧ InRange b.1 b.2 a
+
+/-- The last argument of `At2` for the function: its calls into the runtime may release `RelB`. -/
+abbrev Rl (σ0 : RtState) (fr : Front) : Option (BitVec 64 → Prop) := rtRel (RelB σ0 fr)
+
 /-- **The runtime at `σ` in `d`** after the blocks `F` were freed: its invariant, its live blocks
 apart and mapped, its GOT slots; it owns what it owned at the entry, what was not data memory then
-and the blocks freed; its live blocks the entry's without `F`. -/
+and the blocks freed; its live blocks the entry's without `F`; its threads the entry's. -/
 def RtI [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (F : List (BitVec 64 × Nat))
     (σ : RtState) (d : MachineData) : Prop :=
   RtAt rt σ d.dmem ∧ (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InBlocks F a) ∧
-    σ.live = F.foldl List.erase σ0.live
+    σ.live = F.foldl List.erase σ0.live ∧ HoleKept m0 d ∧ SameThreads σ0 σ
 
 /-- **The memory at a cut**, the blocks `F` freed: the direction flag clear, the runtime, the
 blocks not freed. -/
@@ -81,6 +90,30 @@ theorem blk_facts (hpre : DyingNextPre rt S σ0 fr m0) {b : BitVec 64 × Nat} (h
   obtain ⟨h4, h5, h6, -⟩ := hrt.2.2.1.2.2 b (hlive b hb)
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hpw
   exact ⟨h1, h2, h3, h4, h5, h6, hpw.1.2 b hb, hpw.2.1 b hb⟩
+
+/-- **A tree block not yet freed** is data memory in a state `d` of the function. -/
+theorem blk_mapped (hpre : DyingNextPre rt S σ0 fr m0) {F : List (BitVec 64 × Nat)} {d : MachineData}
+    (hM : Mem rt σ0 m0 fr.blocks F d) {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks) (hbF : b ∉ F) :
+    ∀ i < b.2, (d.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome := fun i hi => by
+  rw [hM.2.2 b hb hbF i hi]
+  exact (blk_facts hpre hb).2.2.2.1 i hi
+
+/-- **A byte that is not data memory** in a state `d` of the function, the blocks `F` freed: it was the
+runtime's or not data memory at the entry, or lies in a block freed. -/
+theorem none_own (hpre : DyingNextPre rt S σ0 fr m0) {F : List (BitVec 64 × Nat)} {d : MachineData}
+    (hk : KeptRel (Rl σ0 fr) m0.dmem d.dmem) (hkeep : Keep m0 fr.blocks F d) {a : BitVec 64}
+    (h : (d.dmem.get? a).isNone) : σ0.own a ∨ Unm m0 a ∨ InBlocks F a := by
+  rcases hk.isNoneRt h with hR | hu
+  · rcases hR with ho | ⟨b, -, hb, hin⟩
+    · exact .inl ho
+    · by_cases hbF : b ∈ F
+      · exact .inr (.inr ⟨b, hbF, hin⟩)
+      · obtain ⟨-, -, -, hmap, hnw, -⟩ := blk_facts hpre hb
+        obtain ⟨i, hi, rfl⟩ := addr_of_range (inRange_nat hnw hin).1 (inRange_nat hnw hin).2
+        have h2 := hmap i hi
+        rw [← hkeep b hb hbF i hi, Option.isNone_iff_eq_none.mp h] at h2
+        cases h2
+  · exact .inr (.inl hu)
 
 /-- **Two tree blocks** at different places in the list are apart. -/
 theorem blk_apart (hpre : DyingNextPre rt S σ0 fr m0) :
@@ -177,12 +210,12 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) :
+theorem base17 (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st (Rl σ0 fr)) :
     g 17 = rspOf m0 - BitVec.ofNat 64 64 := by
   rw [← hA.fixed.base, BitVec.add_sub_cancel]
 
 /-- **The standard regions** at a cut: the frame, the result, the iterator, the GOT slot. -/
-theorem std_regions (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) (hc : Std c = true) :
+theorem std_regions (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st (Rl σ0 fr)) (hc : Std c = true) :
     (c.regions g)[0]? = some (rspOf m0 - BitVec.ofNat 64 64, 72) ∧
       (c.regions g)[1]? = some (reg m0 .rdi, 24) ∧ (c.regions g)[2]? = some (reg m0 .rsi, 72) ∧
       (c.regions g)[3]? = some (g 18, 8) := by
@@ -197,7 +230,7 @@ theorem std_regions (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) (hc 
 
 /-- **A byte of a leaf's writes** is one a leaf may write. -/
 theorem std_lim (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) (hc : Std c = true)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st (Rl σ0 fr)) (hc : Std c = true)
     {lim : List (Nat × Nat × Nat)} (hl : StdLim lim = true) {a : BitVec 64}
     (h : ∃ p ∈ lim, ∃ b sz, (c.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) : StdW m0 a := by
@@ -230,21 +263,22 @@ theorem blk_lt (hpre : DyingNextPre rt S σ0 fr m0) {b : BitVec 64 × Nat} (hb :
 
 /-- **The memory across a leaf** whose writes are standard. -/
 theorem mem_leaf (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st) (hc : Std c = true)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn c P g st (Rl σ0 fr)) (hc : Std c = true)
     {st' : MachineState} {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : StdLim lim = true)
     {F : List (BitVec 64 × Nat)} (hF : ∀ f ∈ F, f ∈ fr.blocks)
     (hM : Mem rt σ0 m0 fr.blocks F st.data) : Mem rt σ0 m0 fr.blocks F st'.data := by
   have hso := hm.sameOutside_within hA.wf hw
   have hk := hm.kept_ro hA.wf
-  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive⟩, hkeep⟩ := hM
+  obtain ⟨hdf, ⟨σ, ⟨hinv, hla, hgot⟩, hown, hlive, hhole, hth⟩, hkeep⟩ := hM
   have hW : ∀ a, (∃ p ∈ lim, ∃ b sz, (c.envAt k g st.data).regions[p.1]? = some (b, sz) ∧
       b.toNat + p.2.1 ≤ a.toNat ∧ a.toNat < b.toNat + p.2.2) → StdW m0 a :=
     fun a h => std_lim hpre hS hA hc hl h
   refine ⟨hm.df.trans hdf, ⟨σ, ⟨rt.inv_frame σ _ _ hinv fun a ho => hso a fun h => ?_,
     LibcWitness.LiveApart.kept hla hk,
     LibcWitness.GotSlots.frame hgot fun l hl i hi => hso _ fun h =>
-      (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive⟩, fun b hb hbF i hi => ?_⟩
+      (stdW_facts hpre hS (hW _ h).wide).2.2.2.1 l hl i hi rfl⟩, hown, hlive,
+    hhole.trans (holeKept_of_match hm hA.wf rfl), hth⟩, fun b hb hbF i hi => ?_⟩
   · obtain ⟨hmap, hn0, hnb, -, -⟩ := stdW_facts hpre hS (hW a h).wide
     rcases hown a ho with h' | h' | ⟨f, hf, hin⟩
     · exact hn0 h'
@@ -272,16 +306,17 @@ theorem apart_got (hpre : DyingNextPre rt S σ0 fr m0) {x : BitVec 64} {n : Nat}
 /-- **A node region is new at an edge**: bytes `o` to `o + n` of a tree block, data memory, apart
 from the standard regions, outer memory (a born region). -/
 theorem fresh_node (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {B : Cut2}
-    {g' : Nat → BitVec 64} {d : MachineData} (hk : Kept m0.dmem d.dmem)
+    {g' : Nat → BitVec 64} {d : MachineData}
     (h0 : (B.regions g')[0]? = some (rspOf m0 - BitVec.ofNat 64 64, 72))
     (h1 : (B.regions g')[1]? = some (reg m0 .rdi, 24))
     (h2 : (B.regions g')[2]? = some (reg m0 .rsi, 72))
     (h3 : (B.regions g')[3]? = some (gotAddr "free", 8)) (hlen : B.rs.length = 5)
-    (hborn : B.born = [4]) {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks) {o n : Nat}
+    (hborn : B.born = [4]) {b : BitVec 64 × Nat} (hb : b ∈ fr.blocks)
+    (hmapd : ∀ i < b.2, (d.dmem.get? (b.1 + BitVec.ofNat 64 i)).isSome) {o n : Nat}
     (hn : 0 < n) (hon : o + n ≤ b.2) (h4 : (B.regions g')[4]? = some (b.1 + BitVec.ofNat 64 o, n)) :
     Fresh2 m0 d (Out σ0 S m0 fr.blocks) B g' 4 := by
   obtain ⟨hS0, hS1⟩ := stack_bounds hpre
-  obtain ⟨⟨-, hap⟩, -, hga, hmap, hnw, -, hai, hao⟩ := blk_facts hpre hb
+  obtain ⟨⟨-, hap⟩, -, hga, -, hnw, -, hai, hao⟩ := blk_facts hpre hb
   have hlt := blk_lt hpre hb
   have hgf := apart_got hpre hga hnw (by omega)
   have hsub := LayoutTables.rsp_sub (x := rspOf m0) hS0
@@ -298,7 +333,7 @@ theorem fresh_node (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S) {B : Cut
   subst hr4
   rw [h4, Option.some.injEq, Prod.mk.injEq] at hb'
   obtain ⟨rfl, rfl⟩ := hb'
-  refine ⟨fun i hi => hk _ (by rw [addr_add]; exact hmap _ (by omega)), by unfold NoWrap; omega,
+  refine ⟨fun i hi => by rw [addr_add]; exact hmapd _ (by omega), by unfold NoWrap; omega,
     fun r2 b2 n2 hne hb2 _ => ?_, fun h => absurd (by simp [hborn]) h, fun _ i hi => .inl ?_⟩
   · have hr2 : r2 < 4 := by
       have := (Cut.regions_get B.toCut g' r2).symm.trans hb2

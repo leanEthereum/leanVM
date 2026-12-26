@@ -84,7 +84,7 @@ variable [Host] {k : Nat} {c : Call}
 from there). -/
 theorem mu_walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) (hw : writesWithin S [(0, 8, 1576)] = true) :
     AgreeOn st.data.dmem st1.data.dmem (BitVec.ofNat 64 (fr c 1560)) 384 :=
   agree_mu (hm.sameOutside_within hA.wf hw) fun i hi ↦
@@ -111,10 +111,10 @@ theorem nM_lt32 [Kraken.Labels] (he : Entry c) {env : Env} (h83 : env.vars 83 = 
 /-- **From the seam `c1239`**: `n = 0` stops; else at `divq` (`c1250`) or, `n >> 32` being `0`, at
 `divl` (`c1254`), the chunk `512` and the task count `n >> 9` set. -/
 theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g' st') ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g' st') st := by
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g' st' (rtRel (RelC c))) ∨
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r16, cW, cW1576⟩ := w1239_ok
   have hP := hA.p
   have h83 : (c1239.envAt k g st.data).vars 83 = BitVec.ofNat 64 (nM c) := hP.ai.sumsLen.2.1
@@ -146,7 +146,7 @@ theorem c1239_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- The registers at the division: RAX `n`, RDI the chunk `512`, RDX `0`. -/
 theorem div_regs {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
     (hrax : A.S.reg .rax = some (.var 83)) (hrdi : A.S.reg .rdi = some (.var 122))
     (hrdx : A.S.reg .rdx = some (.lit 0)) (hP : PDiv c g st.data) :
     st.data.regs.get64 .rax = BitVec.ofNat 64 (nM c) ∧ st.data.regs.get64 .rdi = 512#64 ∧
@@ -158,13 +158,13 @@ theorem div_regs {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {
 `PDiv`. -/
 theorem div_edge (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {d : MachineData} {s : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A P g ⟨d, Host.addrOf (k + A.i)⟩)
+    (hA : At2 k c.m0 2008 (Out c) NoH A P g ⟨d, Host.addrOf (k + A.i)⟩ (rtRel (RelC c)))
     (hms : Match (A.envAt k g d) (afterDiv A.S) s.data) (hpc : s.pc = Host.addrOf (k + B.i))
     (hok : edgeOkF 18 [] A B 8 (afterDiv A.S) [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A B) = true)
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) (hP : PDiv c g s.data) :
-    At2 k c.m0 2008 (Out c) NoH B (PDiv c) g s := by
+    At2 k c.m0 2008 (Out c) NoH B (PDiv c) g s (rtRel (RelC c)) := by
   have hg : gOf [] (A.envAt k g d) = g := funext fun _ ↦ rfl
   have hn := At2.nextF (B := B) (P' := PDiv c) (H' := NoH) hA hms hpc hok (fresh2_none hBlen)
     (fun q hq ↦ by rw [hBal] at hq; cases hq) (fun q hq ↦ ?_)
@@ -181,8 +181,8 @@ theorem div_edge (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → Machin
 
 /-- **`divq %rdi`** (`c1250`): RAX the task count `n / 512`, at `c1251`. -/
 theorem c1250_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1251 (PDiv c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c1250 (PDiv c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1251 (PDiv c) g st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨hax, hdi, hdx⟩ := div_regs hA rfl rfl rfl hP
   obtain ⟨d, pc⟩ := st
@@ -204,8 +204,8 @@ theorem c1250_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **`divl %edi`** (`c1254`, `n < 2^32`): RAX the task count `n / 512`, at `c1255`. -/
 theorem c1254_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st') st := by
+    (hA : At2 k c.m0 2008 (Out c) NoH c1254 (PDivL c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hP, h32⟩ := hA.p
   obtain ⟨hax, hdi, hdx⟩ := div_regs hA rfl rfl rfl hP
   obtain ⟨d, pc⟩ := st
@@ -229,14 +229,14 @@ theorem c1254_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **A walk from a cut to a cut**, `PDiv` carried, its writes on the stack below the first claim's
 `mu`. -/
 theorem pdiv_edge (he : Entry c) {A B : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PDiv c) g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PDiv c) g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : st1.pc = Host.addrOf (k + B.i)) (hW : writesWithin S lim0 = true)
     (hW' : writesWithin S [(0, 8, 1576)] = true) (hok : edgeOkF 18 [] A B 8 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered [] [] A B) = true)
     (hB0 : B.rs[0]? = some (17, 2016)) (hBlen : B.rs.length ≤ 8) (hBal : B.aliases = [])
     (hBbd : B.bounds = [alignFact 0 16]) :
-    At2 k c.m0 2008 (Out c) NoH B (PDiv c) g st1 := by
+    At2 k c.m0 2008 (Out c) NoH B (PDiv c) g st1 (rtRel (RelC c)) := by
   have hg : gOf [] (A.envAt k g st.data) = g := funext fun _ ↦ rfl
   have h := edge_step (PB := PDiv c) he hA hA0 hm hpc hW hok hcv (fun q hq ↦ by cases hq) hB0 hBlen
     hBal hBbd fun hk hs hdf ↦ by
@@ -247,25 +247,25 @@ theorem pdiv_edge (he : Entry c) {A B : Cut2} {g : Nat → BitVec 64} {st st1 : 
 
 /-- **`divq`'s next directive**: the jump to `.LBB220_227` (`c1255`). -/
 theorem c1251_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1251 (PDiv c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st') st :=
+    (hA : At2 k c.m0 2008 (Out c) NoH c1251 (PDiv c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w1251 ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _
     (pdiv_edge he hA rfl hm hpc w1251_ok.1 w1251_ok.2 e1255 e1255_cov rfl (by decide) rfl rfl),
     trivial⟩
 
 /-- **The closures** (`1256`–`1271`), at `TOPOLOGY`'s read (`c1272`). -/
 theorem c1255_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st') st :=
+    (hA : At2 k c.m0 2008 (Out c) NoH c1255 (PDiv c) g st (rtRel (RelC c))) :
+    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w1255 ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _
     (pdiv_edge he hA rfl hm hpc w1255_ok.1 w1255_ok.2 e1272 e1272_cov rfl (by decide) rfl rfl),
     trivial⟩
 
 /-- **From the seam `c1239` to `TOPOLOGY`'s read** (`c1272`), or a stop. -/
 theorem to1272 (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g' st') st :=
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c1272 (PDiv c) g' st' (rtRel (RelC c))) st :=
   (c1239_step hp he hA).bind fun _ h ↦ by
     rcases h with h | ⟨g', h⟩ | ⟨g', h⟩
     · exact .done _ (.inl h)

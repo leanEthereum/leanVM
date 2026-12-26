@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Heap
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 
@@ -109,13 +110,13 @@ theorem niche_word0 {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : N
 /-- **A niche tag's block to `errHeap`**: the status `st`, R15 the tag. -/
 theorem niche_errHeap (H : Hyp PR c x R r) {i j st : Nat} (hj : j ≠ 1) (hst : st < 2 ^ 32)
     {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target i) (QTarget C c x r j dp rb) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target i) (QTarget C c x r j dp rb) g s (rtRel c.σ₀.own))
     (hW : (r.W C c x).status = st) {S : SState} {s1 : MachineState}
     (hm : Match ((target i).envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + errHeap.i))
     (hok : edgeOk2 [(29, .lit st)] (target i) errHeap 6 S [] = true)
     (hcv : ((target i).dirty ++ []).all (covered [(29, .lit st)] [] (target i) errHeap) = true) :
     At2 c.k c.m0 frameSize c.Out NoH errHeap (QErrHeap C c x r dp rb)
-      (gOf [(29, .lit st)] ((target i).envAt c.k g s.data)) s1 := by
+      (gOf [(29, .lit st)] ((target i).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   obtain ⟨hp, hnok, hj', h48⟩ := hA.p
   have hnex : ∀ e, r.cpu C x ≠ .error (.execution e) := fun e h ↦ by
     rw [h] at hj'
@@ -151,7 +152,7 @@ theorem niche_msb {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64} {
 /-- **The niche tags' blocks**, each a status then `errHeap`. -/
 theorem t87_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 87) (QTarget C c x r 0 dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 87) (QTarget C c x r 0 dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT87 ⟨trivial, trivial, trivial⟩
@@ -172,7 +173,7 @@ theorem t87_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g :
 
 theorem t168_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 168) (QTarget C c x r 4 dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 168) (QTarget C c x r 4 dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT168 ⟨trivial, trivial, trivial⟩
@@ -193,7 +194,7 @@ theorem t168_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
 
 theorem t171_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 171) (QTarget C c x r 2 dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 171) (QTarget C c x r 2 dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT171 ⟨trivial, trivial, trivial⟩
@@ -214,7 +215,7 @@ theorem t171_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g 
 
 theorem t174_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 174) (QTarget C c x r 3 dp rb) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (target 174) (QTarget C c x r 3 dp rb) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have hmsb := niche_msb hA.p (by decide)
   refine At2.walk H.hp hA wT174 ⟨trivial, trivial, trivial⟩

@@ -149,7 +149,7 @@ include he
 /-- **The nonce's store and the last `duplex`** from `join1`, `p` scalars waiting: the state the
 sponge's with the nonce absorbed (`fsAt_nonce`), then `dup_call` to `ground`. -/
 theorem store1_call (hD : DuplexSpec) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st) {p : Nat} (hp : (g 39).toNat = p)
+    (hA : At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st (rtRel c.R0)) {p : Nat} (hp : (g 39).toNat = p)
     {S : SState} {st1 : MachineState} (hm : Match (join1.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (join1.envAt k g st.data) k st1 (.call duplexSym 418))
     (hlimS : writesWithin S limH = true) (hrsp : S.reg .rsp = some (.ptr 0 0))
@@ -158,7 +158,7 @@ theorem store1_call (hD : DuplexSpec) {x : UInt64} {g : Nat → BitVec 64} {st :
     (hcov : (join1.dirty ++ limH ++ climH).all (covered [] (exOf [] []) join1 ground) = true)
     (hfw : ∀ j < 240, findWrite 1 j S.mem = nonceW p j) :
     Eventually (step1 Host.exe)
-      (fun st2 => ∃ g', At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g' st2) st1 := by
+      (fun st2 => ∃ g', At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g' st2 (rtRel c.R0)) st1 := by
   obtain ⟨hQ, hfs, hcnt⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi
   have hfs1 := fsAt_nonce hm (b := g 5) (sz := 288) rfl (by decide) hfs (hcnt.symm.trans hp)
@@ -169,9 +169,9 @@ theorem store1_call (hD : DuplexSpec) {x : UInt64} {g : Nat → BitVec 64} {st :
 /-- **From `join1` to `ground`**: the lane's bound holds (`4 p < 22`), then the nonce's store at the
 literal lane `4 p` and the last `duplex` (`store1_call`). -/
 theorem join1_ground (hp : Placed code k) (hD : DuplexSpec) {x : UInt64} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st)
+    {st : MachineState} (hA : At2 k c.m0 672 (Out c) (HIt c) join1 (Pj1 c x) g st (rtRel c.R0))
     {R : MachineState → Prop}
-    (kG : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st →
+    (kG : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   have hc4 : (g 39).toNat < 4 := by rw [hA.p.2.2]; exact sH_lt (FsAt.count_le he.fs)

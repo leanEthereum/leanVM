@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Srt lanes : Nat} {σ0 : RtState} {m0
 /-- **From the entry**: a stop entry, or `cA`. -/
 theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hmal : MallocSpec rt Srt) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact rt σ0 m0 nl rw dw lw 0) g st) :
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact rt σ0 m0 nl rw dw lw 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Next k rt S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
   obtain ⟨hnl, -⟩ := NewPre.args hpre
   have hN : (entry.envAt k g st.data).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
@@ -65,7 +65,7 @@ theorem step0 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS :
       show (entry.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
       rw [Env.base_eq (b := g 17) (n := 616) rfl, hbase]
       exact BitVec.add_zero _
-    have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptOff σ0.own m0.dmem st1.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
     have hreg := regs_rs0 hpre hS hA.fixed hgot (c := entry) rfl σ0
     have hrtf1 : RtF rt σ0 m0 σ0 st1.data.dmem :=
       rtf_walk hA.p.1 hA.wf hm (lim := [(0, 0, 608)]) (by decide +kernel)

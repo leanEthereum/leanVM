@@ -134,7 +134,7 @@ variable [Host] {k : Nat} {c : Call}
 the entry; the scans' facts kept, and for each choice of the next ghosts (the length one more, the
 slots left from after the group) the groups with the new one. -/
 theorem push_mem (he : Entry c) {t : Nat} (ht : t < 2) {A : Cut2} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PGp c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PGp c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(74, 24)]) (hAal : A.aliases = [(grpAt, 8, 0)])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hWg : writesWithin S limG = true)
     (hpw : PushW S t = true) :

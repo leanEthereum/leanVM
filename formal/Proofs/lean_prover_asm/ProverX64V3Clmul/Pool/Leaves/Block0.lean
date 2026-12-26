@@ -98,7 +98,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **A block cut's region bytes**: the frame's, `memcpy`'s GOT slot's, or input bytes. -/
 theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) :
     (r = 0 ∧ b = x.fb ∧ i < fsz + 8) ∨ (b = gotAddr "memcpy" ∧ i < 8) ∨ x.y.inputs (b + BitVec.ofNat 64 i) := by
@@ -154,7 +154,7 @@ theorem Ok.blockIn (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} 
 /-- **A block cut's region bytes were data memory at the entry**, off the runtime then. -/
 theorem Ok.blockMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) : ¬ Unm x.m0 (b + BitVec.ofNat 64 i) ∧ ¬ x.σ0.own (b + BitVec.ofNat 64 i) := by
   have hn : ∀ a, (x.m0.dmem.get? a).isSome → ¬ Unm x.m0 a := fun a h hu ↦ by
@@ -221,9 +221,9 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A call between frame cuts**: the callee's contract, which may stop, changing memory only in
 the frame's ranges `clim`, the outer memory and what was not data memory, keeping the callee-saved
-registers and the mapped memory; `B` then under the call's ghosts. -/
+registers and the mapped memory but what the runtime may own; `B` then under the call's ghosts. -/
 theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st1 : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hA0 : A.rs[0]? = some (17, fsz + 8)) (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = [])
     (hmap : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
       ¬ Unm x.m0 (b + BitVec.ofNat 64 i))
@@ -238,7 +238,7 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hB0 : B.rs[0]? = some (17, fsz + 8)) (hBd : B.dirty = [(0, 0, fsz)])
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       SameOutside st1.data.dmem st2.data.dmem (fun a ↦ InLim (A.envAt k g st.data) clim a ∨ x.Out a ∨
-        Unm x.m0 a) ∧ Kept st1.data.dmem st2.data.dmem ∧
+        Unm x.m0 a) ∧ KeptRel (rtRel fun a ↦ x.σ0.own a ∨ Unm x.m0 a) st1.data.dmem st2.data.dmem ∧
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) ∧
       Fresh2 x.m0 st2.data x.Out B (gC σ res [] (A.envAt k g st.data) st2.data) p ∧
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) =
@@ -247,12 +247,15 @@ theorem frameCall {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
         (q.1.eval (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
+      At2 k x.m0 fsz x.Out NoH B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 (rtRel x.σ0.own) ∨ Stp st2)
+        st1 := by
   obtain ⟨hσ, hres⟩ := call_fixed hok
   refine At2.callS hA hm hpc hspec hPc hi (Rc := fun a ↦ x.Out a ∨ Unm x.m0 a) hok fun st2 hq ↦ ?_
   obtain ⟨hso, hk, hsv, hfr, hal, hbd, hP⟩ := hB st2 hq
   have h17 : gC σ res [] (A.envAt k g st.data) st2.data 17 = g 17 := gC_low hσ hres (by decide)
-  refine ⟨⟨hso.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hb j hj hrc ↦ ?_, hk, hsv⟩,
+  refine ⟨⟨hso.mono fun a h ↦ ?_, fun a h ↦ h, fun r b n hb j hj hrc ↦ ?_,
+      hk.map_rt (f := fun R a ↦ (x.Out a ∨ Unm x.m0 a) ∧ (R a ∨ Unm x.m0 a))
+        fun a h ↦ ⟨h.imp_left fun h ↦ .inr (.inl h), h⟩, hsv⟩,
     fun c hc ↦ absurd hc List.not_mem_nil, hfr, hal, hbd, fun a h ↦ ?_, hP⟩
   · rcases h with h | h | h
     · exact .inl h
@@ -284,7 +287,8 @@ theorem RtNow.noGift {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m1 m
     {bs' : List (BitVec 64 × Nat)}
     (htls0 : ProverAsm.Runtime.TlsScratch σ0 T tbs off' lines m0.dmem)
     (htls : ProverAsm.Runtime.TlsScratch σ T tbs off' lines m1.dmem)
-    (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) (hk0 : Kept m0.dmem m1.dmem)
+    (hown : ∀ p, σ.own p → σ0.own p ∨ Unm m0 p) (hthr0 : SameThreads σ0 σ) (hk0 : KeptOff σ0.own m0.dmem m1.dmem)
+    (hhole : ∀ q, InHole q → Unm m0 q → (m1.dmem.get? q).isNone) (hhk : HoleKept m1 m2)
     (hpost : RtPost rt S σ σ' G m1 m2) (hng : NoGift σ σ' m1)
     (hGc : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off') scratchCellBytes p → ¬ G p)
     (hcell : ∀ i < T, ∀ p, InRange (scratchCell (tbs i) off') scratchCellBytes p → ¬ scratch m1 S p)
@@ -292,39 +296,54 @@ theorem RtNow.noGift {S : Nat} {σ σ' : RtState} {G : BitVec 64 → Prop} {m1 m
     (hborn : ∀ b ∈ bs', ∀ i < b.2,
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i)) :
     ProverAsm.Witness.X64.Tramp.RtNow rt T tbs off' lines σ0 m0 bs' m2.dmem := by
-  obtain ⟨hsv, hinv, hla, hso, -, hgot⟩ := hpost
-  have mapped1 : ∀ p, ¬ Unm m0 p → (m1.dmem.get? p).isSome := fun p hu ↦ hk0 p (by
-    unfold Unm at hu
-    cases h : m0.dmem.get? p
-    · rw [h] at hu; exact absurd rfl hu
-    · rfl)
+  obtain ⟨hsv, hinv, hla, hso, -, hgot, hthr⟩ := hpost
+  -- A byte that was mapped at the entry, neither the runtime's then nor now, does not come to it.
+  have notOwn' : ∀ p, ¬ σ.own p → ¬ σ0.own p ∧ ¬ Unm m0 p → ¬ σ'.own p := fun p hn h0 ho ↦ by
+    rcases hng p ho with h | h
+    · exact hn h
+    · exact (ProverAsm.Witness.X64.Tramp.own_or_unm hk0 h).elim h0.1 h0.2
   refine ⟨σ', ⟨hinv, hla, hgot⟩, fun i hi ↦ ⟨?_, fun hpos ↦ ?_, (htls i hi).2.2.1,
-    fun p hp ↦ ⟨fun ho ↦ ?_, ((htls i hi).2.2.2 p hp).2⟩⟩, hlive, fun p hp ↦ ?_, hborn⟩
-  · refine (htls i hi).1.of_sameOutside hsv.2 hso fun j hj hm hR ↦ ?_
+    fun p hp ↦ ⟨notOwn' p ((htls i hi).2.2.2.1 p hp).1 (ProverAsm.Witness.X64.Tramp.cell_off htls0 hi hp),
+      ((htls i hi).2.2.2.1 p hp).2⟩,
+    (congrFun hthr.1 i).trans (htls i hi).2.2.2.2.1,
+    fun p hp ↦
+      let hw := (htls i hi).2.2.2.2.2.1 p hp
+      ⟨hsv.2 p (fun h ↦ h.elim hw.2.1 id) hw.1,
+        notOwn' p hw.2.1 (ProverAsm.Witness.X64.Tramp.word_off htls0 hi hp), hw.2.2⟩,
+    fun p hp b hb hin ↦ ?_⟩, hlive, fun p hp ↦ ?_, hborn,
+    fun q hq hu ↦ hhk q hq (hhole q hq hu), hthr.1.trans hthr0.1, hthr.2.trans hthr0.2⟩
+  · refine (htls i hi).1.of_inScratch (fun q hq hm ↦ ?_) hso fun j hj hm hR ↦ ?_
+    · -- The cell is none of the runtime's memory; the line is a live block after the call.
+      rcases hq with hq | hq
+      · exact hsv.2 q (fun h ↦ h.elim ((htls i hi).2.2.2.1 q hq).1 id) hm
+      · have hpos : 0 < (lines i).2 := by
+          rcases Nat.eq_zero_or_pos (lines i).2 with h0 | h0
+          · exfalso; unfold InRange lineBlock at hq; simp [h0] at hq
+          · exact h0
+        obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hq
+        exact (hla.2.2 _ (by rw [hlive]; exact List.mem_append_right _ ((htls0 i hi).2.1 hpos))).1 j hj
     have hin : InRange (scratchCell (tbs i) off') scratchCellBytes
         (scratchCell (tbs i) off' + BitVec.ofNat 64 j) := by
       rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
       simp only [scratchCellBytes] at hj ⊢
       omega
     rcases hR with h | h | h | h
-    · exact ((htls i hi).2.2.2 _ hin).1 h
+    · exact ((htls i hi).2.2.2.1 _ hin).1 h
     · exact hcell i hi _ hin h
     · exact hGc i hi _ hin h
     · rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
   · rw [hlive]
     exact List.mem_append_right _ ((htls0 i hi).2.1 hpos)
-  · rcases hng p ho with h | h
-    · exact ((htls i hi).2.2.2 p hp).1 h
-    · have := mapped1 p (ProverAsm.Witness.X64.Tramp.cell_off htls0 hi hp).2
-      rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+  · -- A live block is the entry's, or its bytes were the runtime's or unmapped at the entry.
+    rw [hlive] at hb
+    rcases List.mem_append.mp hb with hb | hb
+    · obtain ⟨j, hj, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
+      have h0 := hp.elim (ProverAsm.Witness.X64.Tramp.cell_off htls0 hi) (ProverAsm.Witness.X64.Tramp.word_off htls0 hi)
+      exact (hborn b hb j hj).elim h0.1 h0.2
+    · exact (htls0 i hi).2.2.2.2.2.2 p hp b hb hin
   · rcases hng p hp with h | h
     · exact hown p h
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? p
-      · rfl
-      · have := hk0 p (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · exact ProverAsm.Witness.X64.Tramp.own_or_unm hk0 h
 
 end
 
@@ -364,16 +383,17 @@ theorem Ok.calleeRet' (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fb) {a :
   exact hx.stackOf (by omega) (by omega)
 
 /-- **The runtime's precondition at a call** from RSP the frame's base. -/
-theorem Ok.rtPreF (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fb) (hk : Kept x.m0.dmem m1.dmem)
+theorem Ok.rtPreF (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fb)
+    (hk : KeptRel (rtRel x.σ0.own) x.m0.dmem m1.dmem)
     {σ : RtState} (hrt : RtAt x.rt σ m1.dmem) (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) :
     RtPre x.rt x.S' σ m1 := by
   have hfb := hx.fb_toNat
   have := hx.big
   have := hx.rsp_toNat
-  refine ⟨⟨by rw [hr]; omega, by rw [hr]; omega, fun i hi ↦ hk _ (hx.stackMapped (hx.calleeRet' hr (by
+  refine ⟨⟨by rw [hr]; omega, by rw [hr]; omega, fun i hi ↦ hx.stackKept hk (hx.calleeRet' hr (by
       unfold scratchRet InRange
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
-      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)))⟩,
+      exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi))⟩,
     hrt.1, hrt.2.1, fun p hp ho ↦ ?_, hrt.2.2, fun l hl i hi h ↦ ?_⟩
   · have hs := hx.calleeRet' hr hp
     rcases hown p ho with h | h
@@ -412,7 +432,7 @@ variable [Host] {k : Nat} {x : Ctx}
 ranges, labels and read-only regions, its words pure and `A`'s, at the run's end, given its
 registers, aliases and bounds there. -/
 theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -424,7 +444,7 @@ theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pr
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' := by
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) := by
   have hreg : (B.envAt k g st'.data).regions = (A.envAt k g st.data).regions := by
     show B.regions g = A.regions g
     unfold Cut.regions; rw [hrs]
@@ -459,7 +479,7 @@ theorem At2.stay {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Pr
 
 /-- **`At2.stay` for a run that keeps the registers `kp`**: `B`'s registers are `A`'s, pure, kept. -/
 theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st) (kp : Reg64 → Prop)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (kp : Reg64 → Prop)
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -472,7 +492,7 @@ theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' := by
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) := by
   have hreg : (B.envAt k g st'.data).regions = (A.envAt k g st.data).regions := by
     show B.regions g = A.regions g
     unfold Cut.regions; rw [hrs]
@@ -482,7 +502,7 @@ theorem At2.stayR {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
 
 /-- **`At2.stay` for a run that keeps every register but RAX.** -/
 theorem At2.stayK {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st)
+    {st st' : MachineState} (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born) (hd : B.dirty = A.dirty)
     (hlu : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hv : B.vregs = [])
     (hw : ∀ w ∈ B.words, w ∈ A.words ∧ pureS w.v = true)
@@ -495,7 +515,7 @@ theorem At2.stayK {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
     (hal : ∀ q ∈ B.aliases, q.1.eval (B.envAt k g st'.data) =
       (B.envAt k g st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g st'.data)).toNat < q.2)
-    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' :=
+    (hP : P' g st'.data) : At2 k x.m0 fsz x.Out NoH B P' g st' (rtRel x.σ0.own) :=
   At2.stayR hA (· ≠ .rax) hrs hro hborn hd hlu hv hw hBr hpc hk hso hR hwR hkr hal hbd hP
 
 end

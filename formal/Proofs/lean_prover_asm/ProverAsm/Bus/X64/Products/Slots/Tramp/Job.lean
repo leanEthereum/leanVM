@@ -59,7 +59,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop}
     (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q) :
     SlotJobSpec rt S dtp cell i y vt tasks P inputs val out W := by
-  rintro tbs c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
+  rintro tbs - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
     -, hrt, hts, hoff⟩
   have hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m :=
     { hS, hk, cellNW := hcellNW, hn := by have := tc.m3_pos; omega, st := hst, al := hal, inv := hinv, ro := hro,
@@ -73,7 +73,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
   change Eventually _ _ ({ data := m, pc := Kraken.label! (trampoline i) } : MachineState)
   rw [hent]
   refine Eventually.bind (entry_run hp htls hplt hx hrt) fun st1 ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121,
-    hrax1, hT1, hH1, hdf1, σ', hinv', hlive', hgot', hkl, hown'⟩ ↦ ?_
+    hrax1, hT1, hH1, hdf1, σ', hinv', hlive', hgot', hthr, hkl, hown'⟩ ↦ ?_
   refine Eventually.bind (b1_run hp hx hcellNW hcell hT1 hpc1 hsp1 hr121 hrax1)
     fun st2 ⟨hpc2, hmem2, hsp2, hr122, hrax2, hkeep2, hdf2⟩ ↦ ?_
   rw [← hmem2] at hinv' hlive' hgot'
@@ -132,8 +132,8 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     have hJdT : ∀ p, JS y cell inputs W p → dT.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
     have hWJS : ∀ j, j < c.stop → ∀ p, InRegions (outs j) p → JS y cell inputs W p := fun j hj p h ↦
       .inr (.inr (.inr (hok.inW j (lt_of_lt_of_le hj hc.2.1) p h)))
-    have hkeptT : Kept m.dmem st'.data.dmem := fun q hq ↦
-      hk' q (hmidE.2 q (eT_kept hloc _ q (hT.kept q hq)))
+    have hkeptT : KeptOff σ.own m.dmem st'.data.dmem := fun q hno hq ↦
+      hk' q (hmidE.2 q (eT_kept hloc _ q (hT.kept q hno hq)))
     have hnoNew : ∀ p, ¬ NewLive σ σ' y.T lines lines p := fun p ⟨b, hb, hnew, hnl, _⟩ ↦
       hnew.elim (fun h ↦ h (hkl ▸ hb)) (fun ⟨j, hj, he⟩ ↦ hnl j hj he)
     have hlowS : ∀ p, Low m S p → scratch m S p := fun p h ↦ by
@@ -170,15 +170,19 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
           hj (hWJS j hj' p hw)
         rw [loopEff_same hloc c dT hnw, loopEff_same hloc c m.dmem hnw]
         exact hT.same p hns hno hmp
-  · exact hkeptT
+  · exact fun q hno hq ↦ hkeptT q (fun h ↦ hno (.inl h)) hq
   · -- The hole: the entry and `__tls_get_addr` leave it alone (`entry_run`); then the claim writes
     -- only its stack, its slot and its tasks' outputs, data memory.
     have hH2 : HoleKept m st2.data := fun p hp hn ↦ by rw [← hdT, hmem2]; exact hH1 p hp hn
     refine hH2.trans (HoleKept.of_sameOutside (m := st2.data)
       (R := fun p ↦ Low m S p ∨ y.SlotB c.worker p ∨ ∃ j, c.start ≤ j ∧ j < c.stop ∧ InRegions (outs j) p)
-      (fun p hp ↦ ?_) fun p h ↦ hT.kept p ?_)
+      (fun p hp ↦ ?_) fun p h ↦ hT.kept p ?_ ?_)
     · rw [hout p (fun h ↦ hp (.inr (.inl h))) (fun h ↦ hp (.inl h))]
       exact eT_same hloc fun j h1 h2 hw ↦ hp (.inr (.inr ⟨j, h1, h2, hw⟩))
+    · rcases h with h | h | ⟨j, _, hj, hw⟩
+      · exact (hx.offRt p (.inr (hlowR p h))).1
+      · exact (hx.offRt p (.inl (hx.slotB_JS h))).1
+      · exact (hx.offRt p (.inl (hWJS j hj p hw))).1
     · rcases h with h | h | ⟨j, _, hj, hw⟩
       · have := (low_iff hx).mp h
         have hi := hst.2.2 (p - (rspOf m - BitVec.ofNat 64 S)).toNat (by
@@ -215,8 +219,8 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hgot' hso fun l hl j hj h ↦
         (hCoff _ h).2.1 l hl j hj (hin1 _)⟩,
       fun j hj ↦ ?_, fun j hj p hp ↦ .inr (.inr ⟨j, hj, hp⟩), fun b hb _ ↦ by rw [hkl]; exact hb,
-      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn⟩
-    obtain ⟨hsa, hlv, hdis, hcown⟩ := hts j hj
+      fun p hp ↦ (hown' p hp).elim .inl fun h ↦ .inr (.inl h), fun b hb hn ↦ absurd (hkl ▸ hb) hn, hthr⟩
+    obtain ⟨hsa, hlv, hdis, hcown, htls, htw, hnl⟩ := hts j hj
     have hsoM : SameOutside m.dmem st'.data.dmem (fun p ↦ scratch m S p ∨ σ.own p ∨
         (m.dmem.get? p).isNone ∨ C p) := fun p hp ↦ by
       rw [hso p fun h ↦ hp (.inr (.inr (.inr h)))]
@@ -224,8 +228,20 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       cases hq : m.dmem.get? p
       · exact absurd (by rw [hq]; rfl) fun h ↦ hp (.inr (.inr (.inl h)))
       · rfl
-    refine ⟨ScratchAt.of_sameOutside hsa hkeptT hsoM fun q hq hm h ↦ ?_, fun h ↦ by rw [hkl]; exact hlv h,
-      hdis, fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩⟩
+    have hscrOwn : ∀ q, InScratch (scratchCell (tbs j) dtp) (lines j) q → ¬ σ.own q := fun q hq ↦ by
+      rcases hq with hq | hq
+      · exact (hcown q hq).1
+      · have hpos : 0 < (lines j).2 := by
+          by_contra hz
+          rw [Nat.not_lt, Nat.le_zero] at hz
+          simp [InRange, lineBlock, hz] at hq
+        have e : q = (lineBlock (lines j)).1 + BitVec.ofNat 64 (q - (lineBlock (lines j)).1).toNat := by
+          rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+        rw [e]
+        exact hrt.2.1.1 _ (hlv hpos) _ hq
+    refine ⟨ScratchAt.of_inScratch hsa (fun q hq hm ↦ hkeptT q (hscrOwn q hq) hm) hsoM fun q hq hm h ↦ ?_,
+      fun h ↦ by rw [hkl]; exact hlv h, hdis, fun q hq ↦ ⟨fun h ↦ ?_, (hcown q hq).2⟩, by rw [hthr.1]; exact htls,
+      fun p hp ↦ ?_, fun p hp b hb ↦ hnl p hp b (by rwa [hkl] at hb)⟩
     · have hq' : InScratch (scratchCell (tbs j) dtp) (lines j) (scratchCell (tbs j) dtp + BitVec.ofNat 64 q) :=
         .inl (inRange_self_add hq (by decide))
       rcases h with h | h | h | h
@@ -241,6 +257,11 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       · have := hsa.2.2.2.2.2.2.2.2.1 (q - scratchCell (tbs j) dtp).toNat hq
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
         simp_all
+    · obtain ⟨hm, hno, hap⟩ := htw p hp
+      refine ⟨hkeptT p hno hm, fun h ↦ ?_, hap⟩
+      rcases hown' p h with h | h
+      · exact hno h
+      · rw [Option.isNone_iff_eq_none] at h; rw [h] at hm; exact absurd hm (by decide)
 
 end
 

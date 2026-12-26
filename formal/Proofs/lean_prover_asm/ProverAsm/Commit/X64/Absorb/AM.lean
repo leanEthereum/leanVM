@@ -170,12 +170,14 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sm : Nat} (hSm : Sm + fsz ≤ S) (hmc : MemcpySpec Sm) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
-      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0)
+      (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
+        (rtRel σ0.own))
     (hm : Match (cK.envAt k g s0.data) wK.S1 s1.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = false)
     (hpc : Stop.Ok (cK.envAt k g s0.data) k s1 (.call "memcpy" 208)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
-      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s) s1 := by
+      (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
+        (rtRel σ0.own)) s1 := by
   have hrt := apre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   obtain ⟨hPH, htc, h43, h42, h44, hbufs, hclimb⟩ := hA.p
@@ -243,7 +245,7 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (aRs_off h (r := (reg m0 .rdi, builderBytes)) (by simp [aRs, builderRegions])).1.1
   have hleafS : SameOutside s0.data.dmem s1.data.dmem (scratchRet m0 S) := same_leaf hrt hS hA rfl hm eM_ww
   have hk1 : Kept s0.data.dmem s1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem s1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptOff σ0.own m0.dmem s1.data.dmem := hA.kept.off.trans_kept hk1
   have hmine : ∀ a, MineF σ0 S m0 (Xa m0 st np up ups fp) a → ¬InRange (off (reg m0 .rdi) 288) 24 a →
       s1.data.dmem.get? a = m0.dmem.get? a := fun a ha hno =>
     (hleafS a ha.2.2.1).trans (mineB_kept hrt hS hA hDB ha fun hb => hno (once_of_lt hnwP hb))
@@ -285,7 +287,8 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   have hPc : MemcpyPre s1.data ∧ StackOk s1.data Sm ∧ s1.data.df = false := by
     refine ⟨?_, stackOk_callee hrt hSm hk0 hrsp, (df_leaf hm).trans hdf⟩
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
-    refine ⟨stackOk_callee hrt (by omega) hk0 hrsp, fun i hi => hk0 _ (hO _ (Runtime.inRange_add hi)).2.2.2.1,
+    refine ⟨stackOk_callee hrt (by omega) hk0 hrsp, fun i hi => hk0 _ (hO _ (Runtime.inRange_add hi)).2.2.1
+        (hO _ (Runtime.inRange_add hi)).2.2.2.1,
       hbY.1, hnwO, hbY.2.1, hTY, ?_⟩
     have := hoffO.2
     unfold Apart at this ⊢
@@ -317,7 +320,7 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       (fun hs => .inl (callee_out hrt hSm hrsp hs).1) (fun ht => .inl (.inr (.inr (hO a ht).1))),
       fun r b nr hr i hi hrc => (hregOk r b nr hr).call_apart hrt hSm hX hσ1 hrsp
         (G := InRange tops (32 * w)) (fun a h => (hO a h).1) hi
-        (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), hkept, hsv.1⟩,
+        (hrc.elim (fun h => .inr (.inl h)) (fun h => .inr (.inr h))), Kept.toRel hkept, hsv.1⟩,
     (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) eM_cov h))
       (fun h => .inr (.inl h)), ?_⟩
@@ -428,7 +431,8 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
         (hkx a ha hm0 fun hw' => hno (hmono a hw'))
     · -- the builder after chunk `kc`
       refine builderAt_transport (hB fl hol0) (by simp) (by simp) (by simp) (by simp) (by simp)
-        (fun i hi _ => hst2 _ (p_mine h hi).2.2.1 (hnotB i hi)) (fun a ha _ => ?_) (hk1.trans hkept) ?_ hol'
+        (fun i hi _ => hst2 _ (p_mine h hi).2.2.1 (hnotB i hi)) (fun a ha _ => ?_)
+          (fun h1 i hi => hkept _ (hk1 _ (h1 i hi))) ?_ hol'
       · rw [builderRegions_congr _ _ _ _ _ (cutSt_numLeaves st first xs c kc) (cutSt_cut st first xs c kc)] at ha
         obtain ⟨r, hr, hin⟩ := ha
         have hxn : Xn m0 st np up ups a := ⟨r, List.mem_of_mem_tail hr, hin⟩

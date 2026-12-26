@@ -4,7 +4,7 @@ import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTab.Contract
 public import ProverX64V3Clmul.Mle.EqTab.Exec
 public import ProverX64V3Clmul.Mle.FillTab.Mid
-public import ProverX64V3Clmul.Mle.EqTabSer.Proof
+public import ProverX64V3Clmul.Mle.EqTabSer.Facts
 
 /-!
 # `eq_table`'s contract (x86-64)
@@ -23,8 +23,9 @@ unmapped at the entry (`Frame.drop_born`).
 
 namespace ProverX64V3Clmul.Mle.EqTab
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
   ProverX64V3Clmul.Field.MultilinearEqTable
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Mle.EqEval (EAt EsAt spillWord load_of_wordAt' ofNat_toNat_eq)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 eAt_of_agree wordAt_of_find)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area FillTabPre FillTabPost FillTabSpec Born
@@ -50,13 +51,13 @@ theorem frame_of_rtAt (h : RtAt rt σ m.dmem) (hk : Kept m.dmem m'.dmem)
     (hw : SameOutside m.dmem m'.dmem W) (hown : ∀ q, W q → ¬ σ.own q)
     (hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ W (gotAddr l + BitVec.ofNat 64 i)) :
     Frame rt σ σ W G m m' :=
-  ⟨hk, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
+  ⟨Kept.off hk, rt.inv_frame σ _ _ h.1 fun p hp ↦ hw p fun h' ↦ hown p h' hp, LiveApart.of_kept h.2.1 hk,
     fun p hp ↦ hw p fun h ↦ hp (.inr (.inl h)), fun _ hp ↦ .inl hp,
-    GotSlots.of_sameOutside h.2.2 hw hgot⟩
+    GotSlots.of_sameOutside h.2.2 hw hgot, rfl, rfl⟩
 
 /-- The runtime's state at a `Frame`'s end. -/
 theorem rtAt_of_frame (h : Frame rt σ σ' W G m m') : RtAt rt σ' m'.dmem :=
-  ⟨h.2.1, h.2.2.1, h.2.2.2.2.2⟩
+  h.rtAt
 
 /-- **The runtime's precondition below the entry**: at a state `d` bytes below the entry's RSP,
 with `T + d` of the entry's `S` bytes of stack, after a run from the entry whose gifts are off the
@@ -65,7 +66,7 @@ theorem RtPre.of_frame_below {S T d : Nat} (h : RtPre rt S σ m0) (hf : Frame rt
     (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 d) (hT : T + d ≤ S)
     (hG : ∀ p, G p → ¬ scratchRet m0 S p) : RtPre rt T σ' m := by
   obtain ⟨⟨hS, htop, hmap⟩, -, -, hsc, -, hgo⟩ := h
-  obtain ⟨hk, hinv, hla, -, ho, hgs⟩ := hf
+  obtain ⟨hk, hinv, hla, -, ho, hgs, -⟩ := hf
   have hrd : (rspOf m).toNat = (rspOf m0).toNat - d := by rw [hr, toNat_sub_of (by omega)]
   have h1 : T ≤ (rspOf m).toNat := by rw [hrd]; omega
   have h2 : (rspOf m).toNat + 8 ≤ 2 ^ 64 := by rw [hrd]; omega
@@ -77,7 +78,8 @@ theorem RtPre.of_frame_below {S T d : Nat} (h : RtPre rt S σ m0) (hf : Frame rt
     unfold scratchRet InRange at hp
     have := hmap _ hp
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
-  refine ⟨⟨by omega, by omega, fun i hi ↦ hk _ (hmap0 _ ?_)⟩, hinv, hla, fun p hp ho' ↦ ?_, hgs,
+  refine ⟨⟨by omega, by omega, fun i hi ↦
+    (fun h ↦ hk _ (fun h' ↦ h'.elim (hsc _ h) fun h' ↦ hG _ h' h) (hmap0 _ h)) ?_⟩, hinv, hla, fun p hp ho' ↦ ?_, hgs,
     fun l hl i hi hp ↦ hgo l hl i hi (hin _ hp)⟩
   · refine hin _ ?_
     unfold scratchRet
@@ -264,10 +266,12 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have F02 : Frame rt σ σ1 (scratch m0 S) (fun _ ↦ False) m0 m2 :=
     (F01.trans F12).mono (fun q hq ↦ hq.elim id (hsc1 q)) fun _ h ↦ h.elim id id
   have hrsp2' : reg m2 .rsp = F + 8#64 := by rw [show reg m2 .rsp = rspOf m2 from rfl, hrsp2, hrsp1]
-  have k02 : Kept m0.dmem m2.dmem := F02.1
+  have hFown : ∀ i < 72, ¬ σ.own (F + BitVec.ofNat 64 i) := fun i hi ↦
+    hsown _ (hFstk le_rfl (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hFnw hi))
+  have hFmap2 : Mapped m2.dmem F 72 := fun i hi ↦ KeccakGkr.Frame.kept_at F02 (hFmap i hi) (hFown i hi) id
   -- The second walk.
   let env2 : Env := Env.ofMachine m2 [(F, 72)] (fun _ ↦ 0) (Host.addrOf (k + 31)).toBitVec
-  have hwf2 : env2.WFRo := Env.wf_of_ro ⟨⟨Mapped.of_kept hFmap k02, hFnw⟩, trivial⟩
+  have hwf2 : env2.WFRo := Env.wf_of_ro ⟨⟨hFmap2, hFnw⟩, trivial⟩
     fun q q' _ _ _ _ _ hne h1 h2 ↦ by
       have := (List.getElem?_eq_some_iff.mp h1).1
       have := (List.getElem?_eq_some_iff.mp h2).1
@@ -286,8 +290,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     have hsp : reg st.data .rsp = F + 8#64 := hm3.regs _ _ allocErr
     refine stop_of_walk hp wErr (by simp [stopEntries]) hpc3 ?_ ?_ fun st h ↦ .inr h
     · rw [hsp, BitVec.add_sub_cancel]
-      exact Mapped.of_kept (Mapped.of_kept (Mapped.sub hFmap le_rfl (by omega) (by omega)) k02)
-        (hm3.kept_ro hwf2)
+      exact Mapped.of_kept (Mapped.sub hFmap2 le_rfl (by omega) (by omega)) (hm3.kept_ro hwf2)
     · rw [hsp, BitVec.add_sub_cancel]; unfold NoWrap; omega
   -- `fill_eq_table(r, n, buf, 2^n)` from `m3`.
   obtain ⟨hm3, hc3, hpc3⟩ := h
@@ -327,7 +330,8 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       (fun q hq ↦ hFscr (by omega) hq) fun _ h ↦ h
   have F03 : Frame rt σ σ1 (scratch m0 S) (fun _ ↦ False) m0 m3 :=
     (F02.trans F23).mono (fun q hq ↦ hq.elim id id) fun _ h ↦ h.elim id id
-  have k03 : Kept m0.dmem m3.dmem := F03.1
+  have k03 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → (m3.dmem.get? q).isSome := fun q hm ho ↦
+    KeccakGkr.Frame.kept_at F03 hm ho id
   have hrsp3 : rspOf m3 = F := (hm3.regs _ _ hsp3).trans (BitVec.add_zero _)
   have hrsp3' : rspOf m3 = rspOf m0 - BitVec.ofNat 64 64 := hrsp3
   set S' := S - 64 with hS'
@@ -342,8 +346,9 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hnownS : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ¬ σ1.own q := fun q hm ho ↦
     ProverX64V3Clmul.Mle.FillTab.Frame.not_own F03 hm ho id
   have hdisp3 : DispAt X σ1 lines m3.dmem :=
-    FillTab.DispAt.of_agree hdisp0 k03 hagS (fun q hq ↦ hnownS q (hdisp0.mapped q hq) (hdisp0.own q hq).1)
-      fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos)
+    hdisp0.of_frame F03 hagS (fun _ h ↦ False.elim h) (fun _ _ _ _ h ↦ h)
+      (fun i hi hpos ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ ((hdisp0.tls i hi).2.1 hpos))
+      fun b hb ↦ (FillTab.allocated_fresh hal b hb).imp_right fun h q hq ↦ (h q hq).imp_right (isNone_of_kept k01)
   -- The stack below `m3`'s RSP is the entry's.
   have hstk3 : ∀ q, scratchRet m3 S' q → scratchRet m0 S q := fun q hq ↦ by
     rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by rw [hrsp3, hF]; omega) (by rw [hrsp3, hF]; omega),
@@ -353,10 +358,17 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hArea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → Area S' σ1 X lines m3 a n :=
     fun {a n} ha ↦ by
       obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
-      exact ⟨fun i hi ↦ k03 _ (hm i hi), hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
+      exact ⟨fun i hi ↦ k03 _ (hm i hi) (hos i hi).1, hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
         fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hs ↦ (hos i hi).2 ((hsh3 _).mp hs)⟩⟩
-  -- An area's bytes in `m3` are the entry's.
-  have areaKeep : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n →
+  -- A read-only area of the entry is one at `m3`: only `¬ X.W` carries over.
+  have hAreaRo : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n →
+      FillTab.AreaRo S' σ1 X lines m3 a n :=
+    fun {a n} ha ↦ by
+      obtain ⟨hm, hnw, hap, hga, hos⟩ := ha
+      exact ⟨fun i hi ↦ k03 _ (hm i hi) (hos i hi).1, hnw, fun i hi hs ↦ hap i hi (hstk3 _ hs), hga,
+        fun i hi ↦ ⟨hnownS _ (hm i hi) (hos i hi).1, fun hw ↦ (hos i hi).2 ((FillTab.Disp.W_congr harr3 _).mp hw)⟩⟩
+  -- A read-only area's bytes in `m3` are the entry's.
+  have areaKeep : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n →
       ∀ i < n, m3.dmem.get? (a + BitVec.ofNat 64 i) = m0.dmem.get? (a + BitVec.ofNat 64 i) :=
     fun {a n} ha i hi ↦ by
       refine ProverX64V3Clmul.KeccakGkr.Frame.get_eq F03 (ha.2.2.2.2 i hi).1 (fun hs ↦ ?_) id (ha.1 i hi)
@@ -369,7 +381,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       (∀ j < n, (m0.dmem.get? (a + BitVec.ofNat 64 j)).isSome ∧ ¬ σ.own (a + BitVec.ofNat 64 j)) →
       Apart buf N a n := fun a n hn h ↦
     apart_of_ne hN hn hh.2.1 fun i hi j hj ↦ hbne _ (h j hj).1 (h j hj).2 i hi
-  have hAreaBuf : ∀ {a : BitVec 64} {n : Nat}, 0 < n → Area S σ X lines m0 a n → Apart buf N a n :=
+  have hAreaBuf : ∀ {a : BitVec 64} {n : Nat}, 0 < n → FillTab.AreaRo S σ X lines m0 a n → Apart buf N a n :=
     fun hn ha ↦ hbufAp _ _ hn fun j hj ↦ ⟨ha.1 j hj, (ha.2.2.2.2 j hj).1⟩
   have hbufArea : Area S' σ1 X lines m3 buf N := by
     refine ⟨fun i hi ↦ k23 _ (hh.1 i hi), hh.2.1, ?_, fun l hl i hi hin ↦ ?_, fun i hi ↦
@@ -402,42 +414,51 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       rw [hrdi3]
       exact eAt_of_agree (hpre.rAt i hi) fun t ht ↦ by
         rw [ProverX64V3Clmul.Mle.FillDbl.addr_ofNat_add]
-        exact areaKeep hpre.rA _ (by omega)
+        exact areaKeep hpre.rA.ro _ (by omega)
     rA := hrdi3 ▸ hArea hpre.rA
     out := hrdx3 ▸ hbufArea
-    apOR := fun hl ↦ by rw [hrdx3, hrdi3]; exact hAreaBuf (by omega) hpre.rA
+    apOR := fun hl ↦ by rw [hrdx3, hrdi3]; exact hAreaBuf (by omega) hpre.rA.ro
     one := hpre.one.of_agree fun i hi ↦ areaKeep hpre.oneA i hi
-    oneA := hArea hpre.oneA
+    oneA := hAreaRo hpre.oneA
     s32 := hpre.s32.of_agree fun i hi ↦ areaKeep hpre.s32A i hi
     s32Al := hpre.s32Al
-    s32A := hArea hpre.s32A
+    s32A := hAreaRo hpre.s32A
     s16 := hpre.s16.of_agree fun i hi ↦ areaKeep hpre.s16A i hi
     s16Al := hpre.s16Al
-    s16A := hArea hpre.s16A
+    s16A := hAreaRo hpre.s16A
     apOConst := by
       rw [hrdx3]
       exact ⟨hAreaBuf (by omega) hpre.oneA, hAreaBuf (by omega) hpre.s32A,
         hAreaBuf (by omega) hpre.s16A⟩
     disp := hdisp3
-    stack := fun q hq hs ↦ hpre.stack q (hstk3 q hq) ((hsh3 q).mp hs) }
+    stack := fun q hq hs ↦ hpre.stack q (hstk3 q hq) ((hsh3 q).mp hs)
+    there := fun hT ↦ by
+      have h0 := hpre.there hT
+      exact h0.next (h0.entryOk hpre.rt hdisp0 hpre.stack (hdisp0.vtOk hpre.stack)) hT (hdisp0.since_frame hT F03 (fun _ h ↦ h.elim) hagS)
+        hdisp3 (fun b hb _ _ ↦ by rw [hlive1]; exact List.mem_cons_of_mem _ hb) fun q hq ↦ hagS q (FillTab.Disp.shared_of_ro hT hq) }
   refine call_leafS hpc3 (hfill S' σ1 lines r) hFP (fun st4 hpc4 hrsp4 hpost4 ↦ ?_)
     fun st h ↦ .done _ (.inr h)
   -- Back from `fill_eq_table` in `m4`.
   set m4 := st4.data with hm4def
-  obtain ⟨hsv34, hdf4, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, harr4, hnew24⟩ := hpost4
+  obtain ⟨hsv34, hdf4, -, hvals4, σ2, lines', Ffill, hlive2, hnl2, hdisp4, hsi4, hnew24⟩ := hpost4
   rw [hrdx3] at hvals4 Ffill
   have hrsp4' : reg m4 .rsp = F + 8#64 := by
     rw [show reg m4 .rsp = rspOf m4 from rfl, hrsp4, hrsp3]
   have hreg34 : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg m4 q = reg m3 q :=
-    fun q hq ↦ hsv34.1 q (hcs q hq)
+    fun q hq ↦ hsv34.regs q (hcs q hq)
   have hrbx4 : reg m4 .rbx = reg m0 .rdi :=
     (hreg34 .rbx (by simp)).trans ((reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep3
       (by simp)).trans ((hreg12 .rbx (by simp)).trans hregs1.2.2.1))
   have hr124 : reg m4 .r12 = buf := (hreg34 .r12 (by simp)).trans (hm3.regs _ _ h123)
   have hr134 : reg m4 .r13 = BitVec.ofNat 64 (2 ^ r.length) :=
     (hreg34 .r13 (by simp)).trans ((hm3.regs _ _ h133).trans hshl)
-  have k34 : Kept m3.dmem m4.dmem := hsv34.2
-  have k04 : Kept m0.dmem m4.dmem := fun p h ↦ k34 p (k03 p h)
+  have k04 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → ¬ X.Shared lines m0.dmem q →
+      (m4.dmem.get? q).isSome := fun q hm ho hs ↦ by
+    refine hsv34.keep _ ?_ (k03 q hm ho)
+    rintro (h' | h' | h')
+    · exact hnownS q hm ho h'
+    · exact not_isNone_of_isSome (k03 q hm ho) h'
+    · exact hs (.inl (.inr (.inr h')))
   -- The stack is shared at no point.
   have hstkNS : ∀ q, scratchRet m0 S q → ¬ X.Shared lines m3.dmem q := fun q hq hs ↦
     hpre.stack q hq ((hsh3 q).mp hs)
@@ -447,7 +468,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     have hst : scratchRet m0 S p := hsr.mpr ⟨by omega, h2⟩
     have hmap0 := hsmap' p hst
     rw [ProverX64V3Clmul.KeccakGkr.Frame.get_eq Ffill (hnown1 p hst) (fun hw ↦ ?_) (fun hg ↦ ?_)
-      (k03 p hmap0)]
+      (k03 p hmap0 (hsown p hst))]
     · rw [s23 p fun h ↦ by rw [Runtime.inRange_iff (by omega)] at h; omega]
       exact ProverX64V3Clmul.KeccakGkr.Frame.get_eq F12 (hsown p hst) (fun hs ↦ by
         unfold scratch at hs
@@ -468,8 +489,10 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
   have hFeq : stackBelow m0 64 = F := rfl
   have hout := hpre.out
   have hwf4 : env4.WF := by
-    refine Env.wf_of ⟨⟨fun i hi ↦ k04 _ (hFmap i hi), hFnw⟩, ⟨fun i hi ↦ k04 _ (hout.1 i hi),
-      hout.2.1⟩, trivial⟩ (List.pairwise_pair.mpr ?_)
+    refine Env.wf_of ⟨⟨fun i hi ↦ k04 _ (hFmap i hi) (hFown i hi)
+      (hpre.stack _ (hFstk le_rfl (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hFnw hi))), hFnw⟩,
+      ⟨fun i hi ↦ k04 _ (hout.1 i hi) (hout.2.2.2.2 i hi).1 (hout.2.2.2.2 i hi).2, hout.2.1⟩, trivial⟩
+      (List.pairwise_pair.mpr ?_)
     show Apart F 72 (reg m0 .rdi) 24
     exact apart_of_out (by omega) (by omega) hFnw fun j hj hin ↦
       hout.2.2.1 j hj (hFstk le_rfl hin)
@@ -500,7 +523,6 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       rw [Runtime.inRange_iff (by omega)]
       omega)
   have k45 : Kept m4.dmem m5.dmem := hm5.kept hwf4
-  have k05 : Kept m0.dmem m5.dmem := fun p h ↦ k45 p (k04 p h)
   have hret : ∀ j < 8, m4.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) := fun j hj ↦ by
     have ht : (rspOf m0 + BitVec.ofNat 64 j).toNat = R + j := toNat_add (by omega)
@@ -539,7 +561,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     fun q hm ho hs h2 ↦ by
       rcases Ffill.2.2.2.2.1 q h2 with h' | h' | ⟨i, hi, hl⟩
       · exact hnownS q hm ho h'
-      · exact not_isNone_of_isSome (k03 q hm) h'
+      · exact not_isNone_of_isSome (k03 q hm ho) h'
       · exact hs (.inl (.inr (.inr ⟨i, hi, hl⟩)))
   have hout_q : ∀ q, InRange (reg m0 .rdi) 24 q →
       (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ X.Shared lines m0.dmem q ∧ GotApart q 1 := fun q hq ↦ by
@@ -594,7 +616,10 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
       · exact .inl h''
       · exact .inr (.inl h'')
       · exact h''.elim
-    · exact .inr (.inl (isNone_of_kept k03 h'))
+    · rcases F03.none_at h' with (h'' | h'') | h''
+      · exact .inl h''
+      · exact h''.elim
+      · exact .inr (.inl h'')
     · exact .inr (.inr (hpre.dW p (.inr (.inr ⟨j, hj, hl⟩))))
   have hnlB : ∀ i < X.T, ∀ p, InRange (lineBlock (lines' i)).1 (lineBlock (lines' i)).2 p →
       ¬ InRange buf N p := fun i hi p hp hb ↦ by
@@ -605,22 +630,21 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     · have hs : X.Shared lines m0.dmem (buf + BitVec.ofNat 64 j) := .inl (.inr (.inr ⟨l, hl, hin⟩))
       exact hbne _ (hdisp0.mapped _ hs) (hdisp0.own _ hs).1 j hj rfl
   -- The dispatch's shared memory at the return.
-  have harr40 : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m4.dmem.get? q = m0.dmem.get? q :=
-    fun hT q hq ↦ (harr4 hT q hq).trans (harr3 hT q hq)
+  have hsi40 : 2 ≤ X.T → CallSince X.T X.p X.wp [] σ lines m0.dmem σ2 lines' m4.dmem :=
+    fun hT ↦ (hdisp0.since_frame hT F03 (fun _ h ↦ h.elim) hagS).trans (hsi4 hT)
   have hnoutS : ∀ q, X.Shared lines' m4.dmem q → ¬ InRange (reg m0 .rdi) 24 q := fun q hs hq ↦ by
     obtain ⟨hm, ho, hns, -⟩ := hout_q q hq
     rcases FillTab.Disp.shared_iff.mp hs with hf | ⟨i, hi, hl⟩
-    · rw [FillTab.Disp.fixed_congr harr40] at hf
+    · replace hf := FillTab.Disp.fixed_since (fun hT ↦ .of_since (hsi40 hT) hdisp0.thr) hf
       exact hns (FillTab.Disp.shared_iff.mpr (.inl hf))
     · rcases hnl2 i hi q hl with h' | h' | ⟨j, hj, hl'⟩
       · exact hnownS q hm ho h'
-      · exact not_isNone_of_isSome (k03 q hm) h'
+      · exact not_isNone_of_isSome (k03 q hm ho) h'
       · exact hns (.inl (.inr (.inr ⟨j, hj, hl'⟩)))
   have hdisp5 : DispAt X σ2 lines' m5.dmem :=
-    FillTab.DispAt.of_agree hdisp4 k45 (fun q hq ↦ c45 q (hnoutS q hq))
-      (fun q hq ↦ (hdisp4.own q hq).1) fun i hi hpos ↦ (hdisp4.tls i hi).2.1 hpos
-  have hsv05 : Saved m0 m5 := by
-    refine ⟨fun q hq ↦ ?_, k05⟩
+    FillTab.DispAt.of_kept hdisp4 k45 fun q hq ↦ c45 q (hnoutS q hq)
+  have hsv05 : SavedOff (RtMem σ X.T lines m0.dmem) m0 m5 := by
+    refine SavedOff.of (fun q hq ↦ ?_) (F05.1.mono fun _ h ↦ h.elim .inl fun h ↦ .inr (.inr h))
     cases q <;> simp [calleeSaved] at hq
     · exact popVal 0 (by omega)
     · exact popVal 5 (by omega)
@@ -635,7 +659,7 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     fun i hi ↦ by
       have := hbuf_born _ (ProverX64V3Clmul.Mle.EqTabSer.inRange_add hh.2.1 hi)
       exact this,
-    hlive02, lines', hdisp5, hnl0, hnlB, fun hT q hq ↦ ?_,
+    hlive02, lines', hdisp5, hnl0, hnlB, fun hT ↦ (hsi40 hT).trans (hdisp4.since_write hT k45 fun q hq ↦ c45 q (hnoutS q hq)),
     (NewLiveIn.of_sub (σ' := σ1) fun b hb ↦ by
       rw [hlive1] at hb
       exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr).trans_nil hnew24⟩)
@@ -645,8 +669,6 @@ theorem eq_table_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hfill : Fi
     rwa [hr124] at this
   · have := hword 16 .r13 (by omega) fun t ht ↦ (vecWrites_find t ht).2.2
     rwa [hr134, hpowN] at this
-  · have hs : X.Shared lines m0.dmem q := FillTab.Disp.shared_of_array hT hq
-    exact (c45 q fun hin ↦ (hout_q q hin).2.2.1 hs).trans (harr40 hT q hq)
 
 end
 

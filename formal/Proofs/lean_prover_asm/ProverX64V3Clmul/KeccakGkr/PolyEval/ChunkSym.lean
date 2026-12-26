@@ -2,11 +2,10 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.PolyEval.Table
 public meta import ProverX64V3Clmul.KeccakGkr.PolyEval.Table
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public import Elf.X64.Sym.Tactic
 public meta import Elf.X64.Sym.Tactic
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.PolyEvalNew
+public import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.PolyEvalNew
 
 /-!

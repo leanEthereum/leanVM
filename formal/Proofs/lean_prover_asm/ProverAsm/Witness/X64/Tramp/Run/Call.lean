@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {x : Ctx}
 /-- **The bytes of a cut's regions from the head on were data memory at the entry.** -/
 theorem Ok.regionMapped (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H c P g st) (hrs : c.rs = rs9) (hl : c.labels = labs)
+    (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rs9) (hl : c.labels = labs)
     (hB : BaseG x g) {r : Nat} {b : BitVec 64} {n : Nat} (hb : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) : (x.m0.dmem.get? (b + BitVec.ofNat 64 i)).isSome := by
   obtain ⟨⟨f20, f21⟩, -, f22, f23, f24, -⟩ := hB
@@ -83,29 +83,25 @@ runtime's memory at the entry, what was not data memory, the claim's blocks or t
 the mapped memory and the callee-saved registers kept. -/
 theorem Ok.callEff (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out H A P g st) (hrs : A.rs = rs9) (hl : A.labels = labs)
+    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9) (hl : A.labels = labs)
     (hborn : A.born = []) (hB : BaseG x g) {S : SState} {st1 st2 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data) (hr : rspOf st1.data = x.fr - 8#64)
     {Rc : BitVec 64 → Prop} (hframe : SameOutside st1.data.dmem st2.data.dmem Rc)
-    (hsv : Saved st1.data st2.data)
+    {K : BitVec 64 → Prop} (hsv : SavedOff K st1.data st2.data)
+    (hK : ∀ a, K a → Rc a ∧ (x.σ0.own a ∨ Unm x.m0 a))
     (hRc : ∀ a, Rc a → x.σ0.own a ∨ Unm x.m0 a ∨ x.Cols x.start x.stop a ∨
       (st1.data.dmem.get? a).isNone ∨ scratch st1.data x.S' a)
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
-    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] Rc st1.data st2.data := by
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    CallEff (A.envAt k g st.data) x.Out x.m0 B g' p [] Rc st1.data st2.data (rtRel x.σ0.own) := by
+  have hk1 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem := (hA.kept.trans (hm.kept_ro hA.wf)).off
   have rc : ∀ a, Rc a → x.Out a ∨ Unm x.m0 a := fun a h ↦ by
     rcases hRc a h with h | h | h | h | h
     · exact .inl (.inr (.inl h))
     · exact .inr h
     · exact .inl (.inr (.inr h))
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : x.m0.dmem.get? a
-      · rfl
-      · have := hk1 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · exact (own_or_unm hk1 h).imp_left fun h ↦ .inr (.inl h)
     · exact .inl (.inl (hx.calleeStack hr h))
-  refine ⟨hframe.mono fun a h ↦ .inr (.inl h), rc, fun r b n hb i hi hrc ↦ ?_, hsv.2, hsv.1⟩
+  refine ⟨hframe.mono fun a h ↦ .inr (.inl h), rc, fun r b n hb i hi hrc ↦ ?_, hsv.2.map_rt hK, hsv.1⟩
   have hout := hA.outer r b n hb (by rw [hborn]; exact List.not_mem_nil)
   rcases rc _ hrc with h | h
   · exact hout i hi h
@@ -130,7 +126,7 @@ theorem Ok.calleeRet (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64
 /-- **The runtime's precondition at a call**: from the runtime at `σ` in memory, owning only what
 it owned at the entry or what was not data memory then, with RSP the frame less `8`. -/
 theorem Ok.rtPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
-    (hk : Kept x.m0.dmem m1.dmem) {σ : RtState} (hrt : RtAt x.rt σ m1.dmem)
+    (hk : KeptOff x.σ0.own x.m0.dmem m1.dmem) {σ : RtState} (hrt : RtAt x.rt σ m1.dmem)
     (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) : RtPre x.rt x.S' σ m1 := by
   have hfr := hx.fr_toNat
   have hlo := hx.lo_toNat
@@ -138,7 +134,10 @@ theorem Ok.rtPre (hx : Ok x) {m1 : MachineData} (hr : rspOf m1 = x.fr - 8#64)
   unfold StackOk at hst
   refine ⟨⟨by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; simp only [Ctx.rsp0] at *; omega,
       by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; simp only [Ctx.rsp0] at *; omega,
-      fun i hi ↦ hk _ (hx.stackMapped (hx.calleeRet hr (by
+      fun i hi ↦ hk _ (hx.stackOff (hx.calleeRet hr (by
+        simp only [scratchRet, InRange]
+        rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+        exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi))).1 (hx.stackMapped (hx.calleeRet hr (by
         simp only [scratchRet, InRange]
         rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi)))⟩,

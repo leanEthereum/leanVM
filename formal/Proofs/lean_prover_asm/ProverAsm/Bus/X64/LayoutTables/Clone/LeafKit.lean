@@ -18,7 +18,7 @@ namespace ProverAsm.Bus.X64.LayoutTables.Clone
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus
 open ProverAsm.Bus.X64.LayoutTables ProverAsm.Bus.X64.LayoutTables.Frame
-open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize load_word)
+open ProverAsm.Bus.X64.LayoutOf.DyingNext (usize_wrote load_usize)
 open ProverAsm.Bus.X64.LayoutOf (DyingNext.zext16 DyingNext.cmp_ult DyingNext.cmp_eq DyingNext.and_self)
 
 set_option Elab.async false
@@ -38,17 +38,6 @@ theorem size_leaf' {d : DataMem} {par : Option (BitVec 64 × Nat)} {a : BitVec 6
     edges = [] := by
   rw [NodeAt.eq_def] at hn
   exact hn.2.2.2.2.1 rfl
-
-/-- A word of two bytes from its bytes. -/
-theorem word16_of_bytes {d : DataMem} {a : BitVec 64} {v : Nat} (hv : v < 2 ^ 16)
-    (h : ∀ t < 2, d.get? (a + BitVec.ofNat 64 t) = some (byteOf (BitVec.ofNat 64 v) t)) :
-    WordAt d a 2 v := by
-  refine ⟨fun t ht => by rw [h t ht]; rfl, ?_⟩
-  unfold wordOf
-  rw [show List.range 2 = [0, 1] from rfl]
-  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, h 0 (by decide),
-    h 1 (by decide), Option.getD_some, byteOf, BitVec.toNat_ofNat, UInt8.toNat_ofNat']
-  omega
 
 /-- **A two-byte word a leaf wrote**: the literal `v` at `o` of region `r`. -/
 theorem word16_wrote [Kraken.Labels] {env : Env} {Sy : SState} {m : MachineData} (hm : Match env Sy m)
@@ -85,7 +74,7 @@ def LimFR (lim : List (Nat × Nat × Nat)) : Bool :=
 /-- **A byte of a range on the frame or the result** was data memory at the entry and not the
 runtime's: none of the copy's. -/
 theorem lim_not_built (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hl : LimFR lim = true) {d : MachineData} {a : BitVec 64}
     (ha : InLim (c.envAt k g d) lim a) :
     (m0.dmem.get? a).isSome ∧ ¬σ0.own a := by
@@ -183,7 +172,7 @@ theorem cond_zero_load [Kraken.Labels] {env : Env} {o L : Nat} (hL : L < 2 ^ 64)
     omega
 
 /-- The source's region at a cut: region 4, the source node. -/
-theorem src_region (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st)
+theorem src_region (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
     (hpre : ClonePre rt S σ0 h par n m0) {sz : Nat} (h4 : c.rs[4]? = some (4, sz)) {d : MachineData} :
     (c.envAt k g d).regions[4]? = some (n.addr, sz) := by
   show (c.regions g)[4]? = _
@@ -192,7 +181,7 @@ theorem src_region (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st
   rw [show g 4 = n.addr from (hA.fixed.regs .rsi).trans (pre_parts hpre).2.2.2.1]
 
 /-- **A word of the source a cut loads**: the source's memory is the entry's. -/
-theorem src_word (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st)
+theorem src_word (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own))
     (hpre : ClonePre rt S σ0 h par n m0) {sz : Nat} (h4 : c.rs[4]? = some (4, sz)) {o v : Nat}
     (hu : UsizeAt st.data.dmem (off n.addr o) v) : (c.envAt k g st.data).load 4 o 8 = BitVec.ofNat 64 v :=
   load_usize (by rw [Env.base_eq (src_region hA hpre h4)]; exact hu)
@@ -208,7 +197,7 @@ def LimPush (i : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
 
 /-- **A byte of a leaf's ranges**: the entry's (the frame's, the result's), or the append's. -/
 theorem push_cases (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {d : MachineData}
     (h5 : (c.envAt k g d).regions[5]? = some (g 20, 544)) (hnw : NoWrap (g 20) 544) {i : Nat}
     {lim : List (Nat × Nat × Nat)} (hl : LimPush i lim = true) {a : BitVec 64}
     (ha : InLim (c.envAt k g d) lim a) :
@@ -306,7 +295,7 @@ theorem push_words {env : Env} {Sy : SState} {m : MachineData} (hm : Match env S
 /-- **Key `i` appended to the leaf copy** by a leaf: its buffer `p` of length `L` holding the
 source's key, the source's value. -/
 theorem push_leaf (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     (h4 : c.rs[4]? = some (4, 544)) (h5r : c.rs[5]? = some (20, 544)) (h6 : c.rs.length = 6)
     {σ : RtState} {ks : List (Buf × List Nat × E)} {xs : List (BitVec 64 × Nat)}
     (hB : Built rt σ0 m0 σ st.data 0 (.mk (g 20) ks []) xs) (hi : ks.length < 11)
@@ -409,7 +398,7 @@ theorem map_take_succ {α β : Type} {l : List α} {i : Nat} (hi : i < l.length)
 
 /-- **The return of a leaf copy** holding all the source's keys: `ClonePost`. -/
 theorem leaf_done (hpre : ClonePre rt S σ0 0 par n m0) (hS : 192 ≤ S)
-    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     (h5r : c.rs[5]? = some (20, 544)) {Sy : SState} {st' : MachineState}
     (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}

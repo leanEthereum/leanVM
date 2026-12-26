@@ -89,9 +89,9 @@ def onceInitRd [Kraken.Labels] (σ : RtState) (Sc : Nat) (m0 : MachineData) (q :
 /-- **`Once::call`'s return** from its entry `m`, as `OnceCallSpec` states it (`OncePost`), `S` the closure's
 stack `Sc + closureFrame`, the closure's run as `ClosurePost` says, for `initialize` entered at `m0`. -/
 def CallRet [Kraken.Labels] (rt : Runtime) (Sc n : Nat) (σ : RtState) (m0 m m' : MachineData) : Prop :=
-  Saved m m' ∧ m'.df = false ∧
+  SavedOff σ.own m m' ∧ m'.df = false ∧
     (WordAt m.dmem (reg m .rdi) 4 3 → ∃ m1 m2, OnceCallback rt (Sc + closureFrame) σ m m1 ∧
-      OnceReturn m m1 m2 ∧ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2 ∧
+      OnceReturn σ m m1 m2 ∧ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2 ∧
       Kept m2.dmem m'.dmem ∧ WordAt m'.dmem (reg m .rdi) 4 0 ∧
       SameOutside m2.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (Sc + closureFrame + onceFrame) p)) ∧
     (WordAt m.dmem (reg m .rdi) 4 0 → Kept m.dmem m'.dmem ∧
@@ -335,7 +335,7 @@ theorem closure_pre (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m
   have hdNr : (reg m1 .rdi).toNat = (rspOf m0).toNat - 32 := by rw [hrdi1, a.rsi, hDN]
   refine ⟨hrt1, hdf1, ?_, UsizeAt.of_eq a.cap (hfr _ _ hcN (by omega) (by omega)),
     UsizeAt.of_eq a.lock (hfr _ ((rspOf m0).toNat - 16) (by rw [off, toNat_add_of_lt (by omega), hcN]; omega) (by omega)
-      (by omega)), hn1, h.2.2.2.2.2.2.2.2, fun i hi ↦ hk1 _ (a.kept _ (h.2.2.2.1 i (by omega))),
+      (by omega)), hn1, h.2.2.2.2.2.2.2.2.1, fun i hi ↦ hk1 _ (a.kept _ (h.2.2.2.1 i (by omega))),
     fun r hr ↦ ?_, ?_⟩
   · rw [hrdi1, a.rsi]; exact UsizeAt.of_eq a.data (hfr _ _ hDN (by omega) (by omega))
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -362,7 +362,7 @@ theorem closure_pre (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m
 /-- **The closure's return**, as `Once::call` needs it: it writes neither `Once::call`'s stack nor the word. -/
 theorem closure_ret (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m0 m) {m1 m2 : MachineData}
     (hcb : OnceCallback rt (Sc + closureFrame) σ m m1)
-    (hpost : ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) : OnceReturn m m1 m2 := by
+    (hpost : ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) : OnceReturn σ m m1 m2 := by
   obtain ⟨⟨j, hj, hrsp1⟩, -, -, -, hk1, -, -⟩ := hcb
   obtain ⟨hdf2, σ', p, hpost, -, -, -, -, -, -, hhk⟩ := hpost
   obtain ⟨hT, htop, -⟩ := nums h
@@ -373,7 +373,7 @@ theorem closure_ret (h : OnceInitPre rt (initStack Sc) σ n fp m0) (a : AtCall m
   have hcN : (off (stackBelow m0 48) 24).toNat = (rspOf m0).toNat - 24 := by rw [off, toNat_add_of_lt (by omega), hB]; omega
   have hcR : ∀ q, InRange (off (stackBelow m0 48) 24) 8 q → (rspOf m0).toNat - 24 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat - 16 :=
     fun q h' ↦ by rw [inRange_num hcN (by omega)] at h'; omega
-  refine ⟨hpost.1, hdf2, fun q hq ↦ ?_, hhk⟩
+  refine ⟨⟨hpost.regs, hpost.keepOff⟩, hdf2, fun q hq ↦ ?_, hhk⟩
   rw [hjN, inRange_num hr1 (by omega), a.rdi] at hq
   rcases hq with hq | hq
   · have hs : scratchRet m0 (initStack Sc) q := (sr_iff h q).2 (by omega)
@@ -419,7 +419,10 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
       (∀ p, InRange (reg m .rdi) 4 p → ¬ σ.own p ∧ ¬ scratchRet m (Sc + closureFrame + onceFrame) p) ∧
       GotApart (reg m .rdi) 4 ∧
       WordAt m.dmem (reg m .rdx + 32#64) 8 (Kraken.label! claimOnceClosureLabel).toBitVec.toNat ∧
-      NoWrap (reg m .rdx + 32#64) 8 := by
+      NoWrap (reg m .rdx + 32#64) 8 ∧
+      (∀ p, InRange (reg m .rdx + 32#64) 8 p →
+        ¬ scratchRet m (Sc + closureFrame + onceFrame) p ∧ ¬ InRange (reg m .rdi) 4 p) ∧
+      OnceErrnoOk (Sc + closureFrame + onceFrame) m (reg m .rdi) := by
   obtain ⟨hT, htop, hreg, -⟩ := nums h
   obtain ⟨hLw, hLo⟩ := hreg _ List.mem_cons_self
   obtain ⟨hVw, hVo⟩ := hreg claimOnceSlot (by simp)
@@ -455,7 +458,23 @@ theorem once_pre (h : OnceInitPre rt (initStack Sc) σ n none m0) (a : AtCall m0
       have hs := frame_scratch h (o := 0) (len := 48) (by omega) (by rwa [off, BitVec.add_zero])
       rw [sr_iff h, toNat_add_of_lt (by omega)] at hs
       omega
-  exact ⟨hpreO, a.df, h16, hw3, hnwW, hwOff, hgotW, hvt2, by rw [eV]; exact hVw⟩
+  have hsr : ∀ p, scratchRet m (Sc + closureFrame + onceFrame) p → scratchRet m0 (initStack Sc) p := fun p hs ↦ by
+    have hso : Sc + closureFrame + onceFrame = Sc + 144 := rfl
+    rw [scratchRet_iff (by rw [hrsp2N, hso]; omega) (by rw [hrsp2N]; omega), hrsp2N, hso] at hs
+    exact (sr_iff h p).2 (by omega)
+  have hLV := (List.pairwise_cons.mp h.2.2.2.2.2.2.1.2).1 claimOnceSlot (by simp)
+  unfold Apart at hLV
+  simp only [claimOnceSlot] at hLV
+  obtain ⟨⟨he1, he2, he3⟩, hea⟩ := h.2.2.2.2.2.2.2.2.2
+  refine ⟨hpreO, a.df, h16, hw3, hnwW, hwOff, hgotW, hvt2, by rw [eV]; exact hVw, fun p hp ↦ ?_,
+    ⟨fun i hi ↦ a.kept _ (he1 i hi), he2, fun i hi hs ↦ he3 i hi (hsr _ hs)⟩, by rw [a.rdi]; exact hea⟩
+  rw [eV, inRange_num rfl hVw] at hp
+  refine ⟨fun hs ↦ ?_, fun hw ↦ ?_⟩
+  · have := (sr_iff h p).1 (hsr p hs)
+    omega
+  · rw [a.rdi] at hw
+    have := (word_lock h hw).2
+    omega
 
 /-- **`Once::call`'s accesses**, the `Once` word, the vtable's `call_mut` word and its stack, within
 `initialize`'s. -/
@@ -524,7 +543,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     (hlift : ∀ s P, step1Acc (onceInitRd σ Sc m0) (onceInitWr σ Sc m0) Host.exe s P → tr s P)
     (h : OnceInitPre rt (initStack Sc) σ n none m0)
     (a : AtCall m0 m) {st3 : MachineState} (hpc3 : st3.pc = Host.addrOf (k + b3Offset))
-    (hrsp3 : rspOf st3.data = rspOf m + 8#64) (hsv23 : Saved m st3.data) (hdf3 : st3.data.df = false)
+    (hrsp3 : rspOf st3.data = rspOf m + 8#64) (hsv23 : SavedOff σ.own m st3.data) (hdf3 : st3.data.df = false)
     {m1 m2 : MachineData} (hcb : OnceCallback rt (Sc + closureFrame) σ m m1)
     (hpost : ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2)
     (hk23 : Kept m2.dmem st3.data.dmem) (hw0 : WordAt st3.data.dmem (reg m .rdi) 4 0)
@@ -582,25 +601,29 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
       · exact hq.elim (fun hq ↦ hsown _ hq h') fun hq ↦ (lock_off h hq).1 h'
       · exact not_isNone_of_isSome (hk21 _ (hk02 _ (hq.elim (smap h) fun hq ↦ (lock_off h hq).2.1))) h'
       · exact h'
+  -- What was data memory at the entry and is none of the runtime's is data memory at `Once::call`'s return.
+  have hkAll : ∀ q, ¬ σ.own q → (m0.dmem.get? q).isSome → (st3.data.dmem.get? q).isSome := fun q ho hm ↦
+    hk23 q (hpost.1.2 q (fun h' ↦ h'.elim ho id) (hk21 q (hk02 q hm)))
   -- The run's effect on the runtime, from the entry to `Once::call`'s return.
   have hF02 : Frame rt σ σ (InRange (stackBelow m0 48) 48) (fun _ ↦ False) m0 m :=
     Frame.of_writes h.1 hk02 a.same fun q h' ↦ hscrR q (hB48 q h')
   have hF21 : Frame rt σ σ (onceFrameAt m) (InRange (off (reg m0 .rdi) 16) 4) m m1 :=
-    ⟨hk21, hrt1.2.1, hrt1.2.2.1, fun q hq ↦ hs21 q fun h' ↦ hq (h'.elim (fun h' ↦ .inr (.inl h'))
-      fun h' ↦ .inr (.inr (.inl (by rw [← a.rdi]; exact h')))), fun _ h' ↦ .inl h', hrt1.2.2.2.2.1⟩
+    ⟨fun q _ ↦ hk21 q, hrt1.2.1, hrt1.2.2.1, fun q hq ↦ hs21 q fun h' ↦ hq (h'.elim (fun h' ↦ .inr (.inl h'))
+      fun h' ↦ .inr (.inr (.inl (by rw [← a.rdi]; exact h')))), fun _ h' ↦ .inl h', hrt1.2.2.2.2.1, rfl, rfl⟩
   have hF12 : Frame rt σ σ' (fun q ↦ scratch m1 (Sc + closureFrame) q ∨ InRange (off (stackBelow m0 48) 24) 8 q) (InRange (reg m0 .rdi) 16) m1 m2 :=
-    ⟨hpost.1.2, hpost.2.1, hpost.2.2.1, fun q hq ↦ hpost.2.2.2.1 q fun h' ↦ hq (by
+    ⟨fun q hq ↦ hpost.1.2 q fun h' ↦ hq (h'.elim .inl False.elim), hpost.2.1, hpost.2.2.1, fun q hq ↦ hpost.2.2.2.1 q
+      fun h' ↦ hq (by
       rcases h' with h' | h' | h' | h'
       · exact .inl h'
       · exact .inr (.inl (.inl h'))
       · exact h'.elim (fun h' ↦ .inr (.inl (.inr h'))) fun h' ↦ .inr (.inr (.inl h'))
-      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.2.2.2.2.2⟩
+      · exact .inr (.inr (.inr h'))), fun q hq ↦ (hgift q hq).imp_right .inl, hpost.got, hpost.threads⟩
   have hF23 : Frame rt σ' σ' (scratch m (Sc + closureFrame + onceFrame)) (InRange (off (reg m0 .rdi) 16) 4) m2 st3.data := by
     have hno : ∀ q, InRange (off (reg m0 .rdi) 16) 4 q ∨ scratch m (Sc + closureFrame + onceFrame) q → ¬ σ'.own q :=
       fun q h' ↦ hmine q (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hscrR q (hs2S q h')))
-    refine ⟨hk23, rt.inv_frame σ' _ _ hF12.2.1 fun q hq ↦ hs23 q fun h' ↦ hno q h' hq,
+    refine ⟨fun q _ ↦ hk23 q, rt.inv_frame σ' _ _ hF12.2.1 fun q hq ↦ hs23 q fun h' ↦ hno q h' hq,
       LiveApart.of_kept hF12.2.2.1 hk23, fun q hq ↦ hs23 q fun h' ↦ hq ?_, fun _ h' ↦ .inl h',
-      GotSlots.of_sameOutside hF12.2.2.2.2.2 hs23 fun l hl i hi h' ↦ ?_⟩
+      GotSlots.of_sameOutside hF12.2.2.2.2.2.1 hs23 fun l hl i hi h' ↦ ?_, rfl, rfl⟩
     · rcases h' with h' | h'
       · exact .inr (.inr (.inl h'))
       · exact .inr (.inl h')
@@ -627,9 +650,10 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     obtain ⟨hLw, hLo⟩ := hreg _ List.mem_cons_self
     simp only at hLw hLo
     have hB := base_toNat h
-    refine Env.wf_of ⟨⟨fun i hi ↦ hF.1 _ (smap h (frame_scratch h (o := 0) (len := 56) (by omega)
-      (by rw [off, BitVec.add_zero]; exact inRange_add hi (by omega)))), ?_⟩,
-      ⟨fun i hi ↦ hF.1 _ (h.2.2.2.1 i hi), hLw⟩, trivial⟩
+    have hfs : ∀ i < 56, scratchRet m0 (initStack Sc) (stackBelow m0 48 + BitVec.ofNat 64 i) := fun i hi ↦
+      frame_scratch h (o := 0) (len := 56) (by omega) (by rw [off, BitVec.add_zero]; exact inRange_add hi (by omega))
+    refine Env.wf_of ⟨⟨fun i hi ↦ hkAll _ (hsown _ (hfs i hi)) (smap h (hfs i hi)), ?_⟩,
+      ⟨fun i hi ↦ hkAll _ (lock_off h (Cfg.inRange_base_add hi)).1 (h.2.2.2.1 i hi), hLw⟩, trivial⟩
       (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
     · show (stackBelow m0 48).toNat + (48 + 8) ≤ 2 ^ 64; omega
     · rw [List.mem_singleton] at he; subst he
@@ -655,8 +679,9 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     rcases hq with hq | hq
     · exact hq (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hscrR q (hs2S q h')))
     · exact h'.elim (hL16 q hq).2.1 (hL16 q hq).2.2
-  refine ⟨?_, ?_, σ', (p, n), RtPost.of_frame
-      (fun r hr ↦ (hsv34.1 r hr).trans ((hsv23.1 r hr).trans (a.saved.1 r hr))) (hF.congr hd4) fun _ h ↦ h,
+  refine ⟨?_, ?_, σ', (p, n), RtPost.of_frame_rt
+      (fun r hr ↦ (hsv34.1 r hr).trans ((hsv23.1 r hr).trans (a.saved.1 r hr))) (hF.congr hd4) (fun _ h ↦ h)
+      fun q hq hm ↦ by rw [hd4]; exact hkAll q (lock_off h hq).1 hm,
     fun x hx ↦ hmine x (.inr hx), fun b hb ↦ by rw [hlive]; exact List.mem_cons_of_mem _ hb,
     hm4.df.trans hdf3, ⟨by rw [hd4]; exact hw0, ?_, ?_, fun i hi ↦ by rw [hd4]; exact hk23 _ (hhand.1 i hi)⟩,
     fun _ ↦ ⟨rfl, fun g hg ↦ by rw [hag23 _ (.inl (hnew g hg))]; exact hzero g hg, ?_⟩,
@@ -686,7 +711,7 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
       exact ⟨h1.imp_right fun h' ↦ h'.imp_left (isNone_of_kept fun x h' ↦ hk21 x (hk02 x h')), h2,
         fun hs ↦ hnew i hi (.inl hs)⟩
     · have hla := hrt1.2.2.1
-      have hn0 := h.2.2.2.2.2.2.2.2
+      have hn0 := h.2.2.2.2.2.2.2.2.1
       rcases (hhand.2.2 0 hn0).1 with h' | h' | h'
       · exact hla.1 _ hb 0 hn0 h'
       · exact not_isNone_of_isSome ((hla.2.2 _ hb).1 0 hn0) h'
@@ -697,8 +722,10 @@ theorem back_step (hp : Placed code k) {tr : MachineState → (MachineState → 
     refine ((((HoleKept.of_sameOutside a.same fun q h' ↦ hm0 q (.inl (hB48 q h'))).trans
       (HoleKept.of_sameOutside hs21 fun q h' ↦ hk02 q (hm0 q (h'.elim (fun h' ↦ .inl (honceS q h'))
         fun h' ↦ .inr (hWL q (by rwa [a.rdi] at h')))))).trans hhk12).trans
-      (HoleKept.of_sameOutside hs23 fun q h' ↦ hpost.1.2 q (hk21 q (hk02 q (hm0 q
-        (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hs2S q h'))))))).trans fun q _ hn ↦ ?_
+      (HoleKept.of_sameOutside hs23 fun q h' ↦ hpost.1.2 q
+        (fun ho ↦ ho.elim (h'.elim (fun h' ↦ (lock_off h (hWL q h')).1) fun h' ↦ hsown q (hscrR q (hs2S q h'))) id)
+        (hk21 q (hk02 q (hm0 q (h'.elim (fun h' ↦ .inr (hWL q h')) fun h' ↦ .inl (hs2S q h'))))))).trans
+      fun q _ hn ↦ ?_
     rwa [hd4]
 
 /-- **From `Once::call`'s entry** with the word `3`: `Once::call`'s run to its return (`hcall`, as its
@@ -837,7 +864,8 @@ theorem once_init_run (hp : Placed code k) {σ : RtState} {n : Nat} {fp : Option
     · show st2.data.regs.get64 .rsp = _
       rw [hm2.regs .rsp _ q1_rsp]
       exact frame_rsp (m := m0) (rest := [(reg m0 .rdi, 24)]) 48 8
-    · exact RtPost.of_frame hsv.1 ((Frame.refl h.1).congr hd2) (W := fun _ ↦ False) (fun _ h ↦ h.elim)
+    · exact RtPost.of_frame_rt hsv.1 ((Frame.refl h.1).congr hd2) (W := fun _ ↦ False) (fun _ h ↦ h.elim)
+        fun q _ hm ↦ by rw [hd2]; exact hm
   | none =>
     -- The word `3`: `b2` calls `Once::call`.
     rw [wordNe_eval (env := env0 k m0) (v := 3) (by exact hlock) (.inr rfl)] at hpc1
@@ -861,35 +889,37 @@ theorem once_init_spec (hp : Placed code k) (honce : OnceCallSpec rt (Sc + closu
   change OnceInitPre rt (initStack Sc) σ n fp m0 at h
   refine once_init_run hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) fun hfp st2 a hpc ↦ ?_
   subst hfp
-  refine eventually_at hpc (honce σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
+  refine eventually_at hpc ((honce AtStop σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
-    (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a; exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩))
+    (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a
+        exact ⟨rfl, h1, h2, h3, .inl h4, h5, h6, h7, h8, h9⟩)).mono
+      fun _ h' ↦ h'.imp_right And.left)
   rintro m rfl m1 hcb1
   exact (hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).mono fun st h' ↦
-    h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
+    h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) fun h ↦ ⟨h, h⟩
 
 /-- **`OnceLock::initialize`'s contract, its accesses confined**: `OnceInitSpec` at the stack `initStack Sc`,
 each step reading only `onceInitRd` and writing only `onceInitWr` of the entry state, `Once::call` taken as
 one step within them (`OnceCallIn`), the closure it calls within them too. -/
 def OnceInitSpecIn (rt : Runtime) (Sc : Nat) : Prop :=
-  ∀ σ n fp m, OnceInitPre rt (initStack Sc) σ n fp m →
+  ∀ σ n fp m, rt.pre σ → OnceInitPre rt (initStack Sc) σ n fp m →
     Eventually (SegStepIn Host.exe rt (onceInitRd σ Sc m) (onceInitWr σ Sc m))
       (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n fp) m st ∨ AtStop st) ⟨m, Kraken.label! onceInitLabel⟩
 
 /-- **`OnceLock::initialize` meets its contract, its accesses confined**, from the closure's confined
 contract: `Once::call` one step (`OnceCallIn`) within `initialize`'s accesses, the closure's within them. -/
 theorem once_init_specIn (hp : Placed code k) (hcl : Once.ClosureSpecIn rt Sc) : OnceInitSpecIn rt Sc := by
-  intro σ n fp m0 h
+  intro σ n fp m0 hσ h
   refine once_init_run hp h (fun _ _ h ↦ .inl (.inl (step1Acc_iff.mp h))) fun hfp st2 a hpc ↦ ?_
   subst hfp
   obtain ⟨hpreO, hdf2, h16, hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩ := once_pre h a
   obtain ⟨hRd, hWr⟩ := call_in h a
   refine .step _ _ (.inr ⟨Sc + closureFrame, σ, Kraken.label! claimOnceClosureLabel, onceInitRd σ Sc m0,
     onceInitWr σ Sc m0, fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2,
-    hpc, ⟨hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩, fun q hq ↦ hRd q hq, fun q hq ↦ hWr q hq,
+    hpc, ⟨hσ, hpreO, hdf2, h16, .inl hw3, hnwW, hwOff, hgotW, hvt2, hvnw⟩, fun q hq ↦ hRd q hq, fun q hq ↦ hWr q hq,
     fun _ m1 hcb1 ↦ ?_, fun _ h ↦ h⟩) fun _ h ↦ .done _ h
   obtain ⟨hcRd, hcWr⟩ := closure_in h a hcb1
-  exact ((hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 (closure_pre h a hcb1)).of_imp
+  exact ((hcl σ (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) n m1 hσ (closure_pre h a hcb1)).of_imp
     fun _ _ h ↦ Keccak.X64.step0In_mono hcRd hcWr h).monoR fun st h' ↦
       h'.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩) id
 

@@ -20,7 +20,8 @@ count `27`), the last sixteen by the loop's last turn and its tail; then the seg
 
 namespace ProverX64V3Clmul.KeccakGkr.SlotWeights
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime hiding Disp
 open ProverX64V3Clmul.Runtime ProverX64V3Clmul.KeccakGkr
 open ProverAsm.Model.KeccakGkr (Shape)
 open ProverX64V3Clmul.Mle.FillTab (Disp)
@@ -408,9 +409,9 @@ theorem bounds_table (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m
 head with nothing zeroed. -/
 theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st')
+      ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)))
         st := by
   have hvars : (mC.envAt k g st.data).vars = g := rfl
   refine At2.walk hp hA wM ⟨rfl, trivial, trivial⟩
@@ -456,7 +457,7 @@ theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 entries zeroed before and these, memory changed only in the frame and the output. -/
 theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st)
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines)))
     {S1 : SState} {st' : MachineState} (hm : Match (zC.envAt k g st.data) S1 st'.data) {t : Nat}
     (ht0 : 0 < t) (ht : t ≤ 16) (hlen : (g 27).toNat - 8 + t ≤ lenOf sh)
     (hw : writesWithin S1 (lim0 ++ [(6, 0, 24 * t)]) = true)
@@ -518,14 +519,14 @@ theorem zero_turn (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
 segment's head (`count ≠ 0`) or the end (`count = 0`). -/
 theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st) :
+    (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' ∧
+      (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)) ∧
         lenOf sh - (g' 27).toNat < lenOf sh - (g 27).toNat) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
-        (PO rt S σ X lines D m0 sh c wp first count) g' st') ∨
+        (PO rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines))) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-        (PX rt S σ X lines D m0 sh c first count) g' st')
+        (PX rt S σ X lines D m0 sh c first count) g' st' (rtRel (SwRel σ X lines)))
       st := by
   have hvars : (zC.envAt k g st.data).vars = g := rfl
   obtain ⟨hL, h8, hmod, hle, h26, hz⟩ := hA.p

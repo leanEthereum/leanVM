@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat} 
 /-- **From `x` to the return**: `QuicksortPost`. -/
 theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (Done rt S σ sizes xs m0) st := by
   obtain ⟨hdf, hinv, hreg, -, hv⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -63,7 +63,7 @@ theorem x_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S �
     rw [inRange_iff (by rw [ProverAsm.Commit.X64.toNat_sub_ofNat hS0]; omega), ProverAsm.Commit.X64.toNat_sub_ofNat hS0]
     have := ha.1; have := ha.2; omega
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨hR, -⟩, -⟩ := pre_parts hpre
-  refine ⟨e1, e2, ⟨LibcWitness.rtPost_frame hpre.1 e3 (hA.kept.trans (hm.kept_ro hA.wf))
+  refine ⟨e1, e2, ⟨LibcWitness.rtPost_frame_rt hpre.1 e3.regs (hA.kept.trans (hm.kept_ro hA.wf))
     (rt.inv_frame σ _ _ hinv fun a _ => hso a (hnone a)) (e4.mono fun a h => ?_) fun l hl i hi h =>
       h.elim (fun h => (hR _ (List.mem_cons_self ..)).2.2 l hl i hi h)
         fun h => (hR _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))).2.2 l hl i hi h,

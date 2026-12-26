@@ -6,6 +6,7 @@ public import Elf.X64.Sym.Walk
 public import ProverX64V3Clmul.Runtime.Common
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverX64V3Clmul.Calib.Run
+public import ProverAsm.Runtime.Hole
 
 /-!
 # What the `Rows::append` trampolines' proofs share (x86-64)
@@ -149,6 +150,24 @@ theorem doneTo_out (hc : Consecutive L.pos L.len) {p : BitVec 64} (hp : OffRows 
   induction l generalizing d with
   | nil => rfl
   | cons t l ih => rw [List.foldl_cons, ih, get?_taskW_out hc hp]
+
+/-- **A claim's rows leave the hole alone** (`ClaimPost`'s `HoleKept`): memory changes only in the
+rows and the scratch stack, both mapped (`AppendInv`'s `mapped`, `StackOk`). -/
+theorem holeKept_of_rows (hc : Consecutive L.pos L.len) {m m' : MachineData} (hinv : AppendInv k L m.dmem)
+    {S : Nat} (hst : StackOk m S) {s t : Nat}
+    (hso : SameOutside (doneTo k L s t 0 m.dmem) m'.dmem (scratch m S)) : HoleKept m m' := fun p _ hn ↦ by
+  by_cases hs : scratch m S p
+  · have h := hst.isSome_of_scratch le_rfl hs
+    rw [Option.isNone_iff_eq_none.mp hn] at h
+    cases h
+  rw [hso p hs]
+  by_cases hr : ∃ i, L.pos 0 ≤ i ∧ i < L.pos L.n ∧ rowReg k L.chunkPtr i p
+  · obtain ⟨i, h0, hi, hrr⟩ := hr
+    have h := (hinv.mapped i h0 hi).isSome_of_inRange hrr
+    rw [Option.isNone_iff_eq_none.mp hn] at h
+    cases h
+  · rw [doneTo_out hc (fun i h0 hi hrr ↦ hr ⟨i, h0, hi, hrr⟩)]
+    exact hn
 
 theorem kept_rowWrite (e : Nat) (d : DataMem) : Kept d (rowWrite k L.chunkPtr L.bytes e d) :=
   fun p hp ↦ by
@@ -856,8 +875,10 @@ theorem rtStep_of_sameOutside [Kraken.Labels] {rt : Runtime} {σ : RtState} {T :
       (Or.inl (by
         rw [InRange, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
         simp only [scratchCellBytes] at hj ⊢
-        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2⟩,
-    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp, fun _ hb hn ↦ absurd hb hn⟩
+        omega)), (htls i hi).2.1, (htls i hi).2.2.1, (htls i hi).2.2.2.1, (htls i hi).2.2.2.2.1,
+      fun p hp ↦ ((htls i hi).2.2.2.2.2.1 p hp).imp_left (hsv.2 p), (htls i hi).2.2.2.2.2.2⟩,
+    fun i hi _ hp ↦ Or.inr (Or.inr ⟨i, hi, hp⟩), fun b hb _ ↦ hb, fun p hp ↦ Or.inl hp,
+    fun _ hb hn ↦ absurd hb hn, rfl, rfl⟩
 
 end
 

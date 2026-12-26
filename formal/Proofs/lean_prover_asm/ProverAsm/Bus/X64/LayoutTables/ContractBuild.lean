@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutTables.ContractFlushes
 
 /-!
@@ -75,11 +76,13 @@ buffers, the blocks `gone` of the forms moved in, the runtime's memory, the stac
 (`sP`), and `pull` likewise with `pull` (`sL`); each new buffer below `2^63` bytes, live, the old one or handed out
 of the runtime's memory, unmapped memory or either old buffer; the live blocks the old ones with the old buffers and
 `gone` replaced by the new buffers and the rows' blocks, those handed out of the runtime's memory, unmapped memory
-or `gone`, pairwise apart; the `Flushes` not the runtime's; the direction flag clear. -/
+or `gone`, pairwise apart; the `Flushes` not the runtime's; the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def RowsPost (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (bP bL : Buf) (lP lL : Nat)
     (push pull : List FormRs) (gone : List (BitVec 64 × Nat)) (m m' : MachineData) : Prop :=
   let old := bP.block 24 ++ bL.block 24
-  ∃ σ' bP' bL' sP sL, RtPost rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions (old ++ gone) p) m m' ∧
+  ∃ σ' bP' bL' sP sL, NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions (old ++ gone) p)
+      (InRegions (old ++ gone)) m m' ∧
     VecHdrAt m'.dmem a bP' (lP + 1) ∧ VecHdrAt m'.dmem (off a 24) bL' (lL + 1) ∧
     24 * bP'.cap < 2 ^ 63 ∧ 24 * bL'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem bP'.ptr (bytesOf m.dmem bP.ptr (24 * lP)) ∧
@@ -457,11 +460,13 @@ def KeccakPlacedPre (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (
 /-- `placed`'s postcondition: the runtime goes to some `σ'`, memory changes only in the result, `base`, the
 runtime's memory, the stack, `base`'s tree's blocks and what was unmapped; the result holds
 `keccakPlacedRs place base k`, its tree's blocks handed out of the runtime's memory, unmapped memory or `base`'s
-tree, pairwise apart, replacing `base`'s tree's among the live blocks; the direction flag clear. -/
+tree, pairwise apart, replacing `base`'s tree's among the live blocks; the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def KeccakPlacedPost (rt : Runtime) (S : Nat) (σ : RtState) (place : List Nat) (fb : FormRs) (tb : Option Node)
     (m m' : MachineData) : Prop :=
   let gone := formBlocks tb
-  ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rdx) 24 p ∨ InRegions gone p) m m' ∧
+  ∃ σ' n, NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rdx) 24 p ∨ InRegions gone p)
+      (InRegions gone) m m' ∧
     FormAt m'.dmem (reg m .rdi) (keccakPlacedRs place fb (reg m .rcx).toNat) n ∧
     SwapLive σ σ' gone (formBlocks n) ∧ (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false

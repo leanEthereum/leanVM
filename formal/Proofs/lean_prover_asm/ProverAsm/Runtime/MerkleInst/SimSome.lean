@@ -30,7 +30,7 @@ variable {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {N cut : Nat
 
 /-- In a run, a task neither at a first step, claimed, nor done holds a group: about to climb it, or
 to arrive with it. -/
-theorem holder_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem holder_of_run {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t : Nat} (h0 : ¬ AtStart (x.2 t))
     (hcl : ∀ f rows, x.2 t ≠ .claimed f rows)
     (hd : x.2 t ≠ .done) : ∃ s g, φ s g = .held t ∨ φ s g = .climbed t := by
@@ -53,7 +53,7 @@ theorem holder_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat 
   · exact absurd h hd
 
 /-- In a run, a task at a first step is not begun. -/
-theorem fresh_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem fresh_of_run {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t : Nat} (hlt : t < cx.G0) (h0 : AtStart (x.2 t)) :
     x.2 t = .start (t * 2 ^ cx.sh.b) (cx.rows t) := by
   have hB : B t = false := by
@@ -80,7 +80,7 @@ theorem fresh_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat �
 
 /-- **In a run, a claimed task is a block of the tree not begun**, claimed at its block's first row with
 its rows. -/
-theorem claimed_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
+theorem claimed_of_run {x : MerkleConf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat → Bool}
     {φ : Nat → Nat → GS} (hR : cx.Run x B0 C B φ) {t f : Nat} {rows : List (List UInt8)}
     (h : x.2 t = .claimed f rows) :
     t < cx.G0 ∧ B t = false ∧ f = t * 2 ^ cx.sh.b ∧ rows = cx.rows t := by
@@ -110,7 +110,7 @@ theorem claimed_of_run {x : Conf} {B0 : Nat → Bool} {C : Nat → Nat} {B : Nat
 
 /-- **A step of a task the claim holds.** -/
 theorem sim_some (hL : Layout p base uptr N cut Arena Free) {c : Claim} {t : Nat} {d : DataMem}
-    {ls : Claim → MLoc} {x : Conf} {pc : AbsorbPc}
+    {ls : Claim → MLoc} {x : MerkleConf} {pc : AbsorbPc}
     (hR : Rep cx p base uptr N cut d0 Arena Free first (d, ls) x) (hc : ls c t = some pc)
     (hfree : ∀ c', c' ≠ c → ls c' t = none) :
     Rep cx p base uptr N cut d0 Arena Free first

@@ -113,7 +113,7 @@ it out. -/
 theorem RunT.shared (h : RunT c lines bl sp pf pv σc d) {q : BitVec 64}
     (hq : c.X.Shared lines d.dmem q) : c.X.Shared c.lines c.m0.dmem q ∨ Prov c q := by
   rcases Disp.shared_iff.mp hq with hq | ⟨i, hi, hin⟩
-  · exact .inl (Disp.shared_iff.mpr (.inl ((Disp.fixed_congr h.arr q).mp hq)))
+  · exact .inl (Disp.shared_iff.mpr (.inl (Disp.fixed_since h.started hq)))
   · exact .inr (h.linesFrom i hi q hin)
 
 /-- **A byte the run neither wrote nor may have handed out**, data memory at the entry, keeps its
@@ -141,7 +141,6 @@ theorem RunT.tcallPre (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {j N :
     TCallPre c.rt N σc c.X lines (reg c.m0 .rdx) sp pf c.os (hT c pv) rs d := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hla := h.frame.2.2.1
-  have hk := h.frame.1
   obtain ⟨hnwL, hstkL, hopL, hpwL⟩ := he.apartRest
   obtain ⟨nw1, nw3, a1, a3, a13⟩ := he.apart3
   have hrc_nw : NoWrap rcAddr rcSize := hnwL _ (.head _)
@@ -203,10 +202,10 @@ theorem RunT.tcallPre (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {j N :
       · exact he.objX _ (.inr (.inl hp)) (.inl hw)
   · -- A region of `rs`: not wrapping, data memory.
     rcases hrs r hr with rfl | hf | hb
-    · exact ⟨nw1, fun i hi ↦ hk _ (he.outMap i hi)⟩
+    · exact ⟨nw1, fun i hi ↦ h.mapped (he.opening_not_prov (inRange_of_lt _ hi)) (he.outMap i hi)⟩
     · exact ⟨he.framePiece_noWrap hf, fun i hi ↦ by
         have hp := inRange_of_lt r.1 hi
-        exact hk _ (he.stack_mapped (he.framePiece_bytes hf hp).1)⟩
+        exact h.stackMapped he (he.framePiece_bytes hf hp).1⟩
     · obtain ⟨hm, hnw, -, -⟩ := hla.2.2 r (h.blocks r hb).1
       exact ⟨hnw, hm⟩
   · -- A byte of a region of `rs`.

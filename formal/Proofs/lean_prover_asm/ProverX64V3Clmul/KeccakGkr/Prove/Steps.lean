@@ -97,12 +97,13 @@ theorem PV.call (he : Entry c) {bl : List Region} {vs : List (Nat × List LeanVM
     (hGb : ∀ b ∈ bl, ∀ p, InRange b.1 b.2 p → ¬G' p)
     (hlive : ∀ b ∈ σc.live, b ∈ σ2.live ∨ (b.2 ≠ 0 ∧ ∀ p, InRange b.1 b.2 p → G' p ∧
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p)))
+    (hnew : ∀ b ∈ σ2.live, b ∈ σc.live ∨ ∀ p, InRange b.1 b.2 p → ¬c.X.Shared lines d.dmem p)
     {bl' : List Region}
     (hbl' : ∀ b ∈ bl', b ∈ σ2.live ∧ ∀ p, InRange b.1 b.2 p →
       (c.σ.own p ∨ Unm c.m0 p ∨ oldLine c p) ∧ ¬c.X.Shared lines d.dmem p ∧ ¬PsBytes c p)
     (hdisj : bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) (hdf : d'.df = false)
     (hsub : ∀ b ∈ bl, b ∈ bl') (hpos : ∀ b ∈ bl', 0 < b.2) : PV c bl' vs g d' := by
-  refine ⟨h.pk.call he hr hsg hr1 hf hG' (fun b hb ↦ hGb b (hsg b hb)) hlive hbl' hdisj hdf, hpos,
+  refine ⟨h.pk.call he hr hsg hr1 hf hG' (fun b hb ↦ hGb b (hsg b hb)) hlive hnew hbl' hdisj hdf, hpos,
     vals_agree h.vals fun p hv ↦ ?_, fun p hv ↦ ?_⟩
   · obtain ⟨b, hb, hin⟩ := h.inBl p hv
     obtain ⟨hno, hmap⟩ := hr.block_off hb hin
@@ -127,7 +128,7 @@ variable [Host] {k : Nat} {c : Call}
 `B`'s facts from memory kept but on the stack. -/
 theorem edge_step (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
     (hW : writesWithin S lim0 = true) (hok : edgeOkF 18 σ A B 8 S lim0 = true)
@@ -138,7 +139,7 @@ theorem edge_step (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → M
     (hP : Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratchRet c.m0 c.n p) →
       st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   have hb0 := region0 hA hA0
   refine At2.nextF (H' := NoH) hA hm hpc hok (fresh2_none hBlen)
     (fun q hq ↦ by rw [hBal] at hq; cases hq) (fun q hq ↦ ?_)
@@ -161,7 +162,7 @@ of the run, `8`-aligned, and `PV` with it. The run's blocks keep their bytes fro
 call's stack (`scratchRet` of the entry) off the callee's keeps its bytes from the leaf. -/
 theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hE : OnEntry A) {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -187,10 +188,9 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
             vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
       PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
-      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -225,7 +225,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
       (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+      (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
   have hf2 := Frame.of_post hpost
   -- The stack off the callee's, from the leaf: neither the runtime's nor unmapped.
@@ -239,7 +239,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         · exact (he.oldLine_off h).1 hp
       · exact hns hx
       · exact hx
-      · exact not_isNone_of_isSome (hrun1.frame.1 _ (he.stack_mapped hp)) hx
+      · exact not_isNone_of_isSome (hrun1.stackMapped he hp) hx
   -- The run's blocks: off the walk's writes (the stack) and the callee's frame.
   have hagB : ∀ b ∈ bl, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
       st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
@@ -253,7 +253,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       · exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hx)
       · exact hx
       · exact not_isNone_of_isSome hmap hx
-  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1
+  refine ⟨callEff_rt he hA hA0 hrun1 hr1
       (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim)
       (fun p hp ↦ .inl (regByte he hA hE hp)) hpost.1.2
       hpost.2.2.2.1 hpost.1.1 _ _,
@@ -303,7 +303,7 @@ theorem lt_rs0_of_getElem? {r j n : Nat} (h : rs0[r]? = some (j, n)) : r < rs0.l
 first eight regions are the entry's. -/
 theorem regions_pre {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
     (hlab : A.labels = entryC.labels) {r : Nat} (hr : r < 8) :
     (A.envAt k g st.data).regions[r]? = (entryC.regions (gE c))[r]? := by
   have hlab' : ∀ l r, entryC.labels.lookup l = some r →
@@ -338,7 +338,7 @@ theorem regions_pre {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
 memory, data memory at the entry. -/
 theorem regByte_pre (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
     (hlab : A.labels = entryC.labels) {r : Nat} (hr : r < 8) {b : BitVec 64} {n : Nat}
     (hb : (A.envAt k g st.data).regions[r]? = some (b, n)) {p : BitVec 64} (hp : InRange b n p) :
     ¬Out c p ∧ (c.m0.dmem.get? p).isSome := by
@@ -351,7 +351,7 @@ theorem regByte_pre (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Pr
 memory, data memory at the entry), or in a region from `8` on. -/
 theorem regByte_split (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
     (hlab : A.labels = entryC.labels) {p : BitVec 64} (hp : InRegs (A.envAt k g st.data) p) :
     (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨ ∃ r b n, 8 ≤ r ∧
       (A.envAt k g st.data).regions[r]? = some (b, n) ∧ InRange b n p := by
@@ -365,7 +365,7 @@ the ranges `lim`, `B`'s new regions from `p` on fresh (`hfr`), its aliases and b
 frame's alignment given; `B`'s facts from memory kept but in `lim`. -/
 theorem edge_stepX (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c)))
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)} {p : Nat}
     {lim : List (Nat × Nat × Nat)}
@@ -380,7 +380,7 @@ theorem edge_stepX (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → 
     (hP : Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (InLim (A.envAt k g st.data) lim) →
       st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   refine At2.nextF (H' := NoH) hA hm hpc hok hfr hal (fun q hq ↦ ?_)
     (covered_cov (fun _ _ ↦ rfl) hcv fun a h ↦ h)
     (hP (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hW) hm.df)
@@ -400,7 +400,7 @@ regions the entry's or in a block of the run (`hreg`, from `regByte_split`); `B`
 on fresh (none, `hBlen`), its aliases given (`hal`). -/
 theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
     (hreg : ∀ p, InRegs (A.envAt k g st.data) p → (¬Out c p ∧ (c.m0.dmem.get? p).isSome) ∨
@@ -432,10 +432,9 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
             vs (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d)) →
       PB (gC σ' [(.rax, j)] [] (A.envAt k g st.data) d) d) :
     Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB
-      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      (gC σ' [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -470,7 +469,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (bl'.Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) → (∀ b ∈ bl, b ∈ bl') →
       (∀ b ∈ bl', 0 < b.2) → PV c bl' vs g' st2.data := fun hbl' hdj hsub hpos ↦
     (hP1.call he hrun1 hsg hr1 (Frame.of_post hpost) (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h)
-      (fun b hb ↦ .inl (hlive2 b hb)) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
+      (fun b hb ↦ .inl (hlive2 b hb)) (hrun1.disp.new_off ⟨hpost, hres⟩) hbl' hdj hdf2 hsub hpos).congr fun i hi ↦
         hg i (List.mem_cons_of_mem _ hi)
   have hf2 := Frame.of_post hpost
   have hagS : ∀ p, scratchRet c.m0 c.n p → ¬scratch st1.data c.S p →
@@ -483,7 +482,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
         · exact (he.oldLine_off h).1 hp
       · exact hns hx
       · exact hx
-      · exact not_isNone_of_isSome (hrun1.frame.1 _ (he.stack_mapped hp)) hx
+      · exact not_isNone_of_isSome (hrun1.stackMapped he hp) hx
   have hagB : ∀ b ∈ bl, ∀ i < b.2, st2.data.dmem.get? (b.1 + BitVec.ofNat 64 i) =
       st.data.dmem.get? (b.1 + BitVec.ofNat 64 i) := fun b hb i hi ↦ by
     have hin := inRange_of_lt b.1 hi
@@ -496,7 +495,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       · exact he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hx)
       · exact hx
       · exact not_isNone_of_isSome hmap hx
-  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1
+  refine ⟨callEff_rt he hA hA0 hrun1 hr1
       (List.mem_singleton_self _) (Wx := fun _ ↦ False) (fun _ h ↦ h.elim)
       (fun p hp ↦ (hreg p hp).imp_right fun h ↦ ⟨h, fun h' ↦ h'.elim⟩) hpost.1.2
       hpost.2.2.2.1 hpost.1.1 _ _,
@@ -543,7 +542,7 @@ and the values; to `B`, the cut of `memcpy`'s return, with `PB`, given `PV` afte
 copy. -/
 theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -569,11 +568,10 @@ theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
         (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
       PB (gC σ [] [] (A.envAt k g st.data) d) d) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k c.m0 2008 (Out c) NoH B PB (gC σ [] [] (A.envAt k g st.data) st2.data) st2) st1 := by
+      At2 k c.m0 2008 (Out c) NoH B PB (gC σ [] [] (A.envAt k g st.data) st2.data) st2 (rtRel (RelC c))) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hr1 : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
     show env.base 0 + BitVec.ofInt 64 8 = _
@@ -611,9 +609,9 @@ theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
     hok fun st2 hq ↦ ?_
   obtain ⟨hpost, hdf2⟩ := hq
   obtain ⟨hsame, hcopy, hsv, hk⟩ := memcpy_post hpost
-  refine ⟨callEff_rt he hA hA0 hk01 hrun1 hr1 hcl
-      (Wx := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) (fun p hp ↦ ?_) hreg hk
-      (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
+  refine ⟨callEff_rt he hA hA0 hrun1 hr1 hcl
+      (Wx := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) (fun p hp ↦ ?_) hreg
+      (Gr := fun _ ↦ False) (fun p _ h ↦ hk p h) (hsame.mono fun p hp ↦ hp.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ .inr (.inl h)) hsv _ _,
     fun q hq ↦ (by cases hq), fresh2_none hBlen, fun q hq ↦ (by rw [hBal] at hq; cases hq),
     fun q hq ↦ ?_, fun a h ↦ (covered_cov (gC_gok σ [] [] env st2.data) hcv
       (H' := NoH (gC σ [] [] env st2.data)) (fun a h ↦ h) a h).elim .inl fun h ↦ .inr (.inl h),
@@ -645,7 +643,7 @@ theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
 /-- **`memcpy_stepG` with no ghost set**: the ghosts kept, `B`'s new regions from `8` on. -/
 theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
     (hP : PV c bl vs g st.data) (hsg : ∀ b ∈ segBl c g, b ∈ bl)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -669,7 +667,7 @@ theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
       SameOutside st1.data.dmem d.dmem
         (fun p ↦ InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat p ∨ scratch st1.data c.S p) →
       PB g d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
   have hg : ∀ d, gC [] [] [] (A.envAt k g st.data) d = g := fun _ ↦ funext fun _ ↦ rfl
   refine (memcpy_stepG he hmc hA hA0 hP hsg hm hpc hW hrsp hcl hreg hok hcv
     (fun _ _ _ h ↦ by cases h) hB0 hBlen hBal hBbd hpre hD fun d hV hc hs ↦ ?_).mono

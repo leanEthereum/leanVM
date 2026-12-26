@@ -96,19 +96,20 @@ theorem pathB (hp : Placed code k)
     ⟨point.head (by intro h; rw [h] at hpl'; simp at hpl'; omega), point.tail, (List.cons_head_tail _).symm⟩
   have hrl : rest.length + 1 = (reg m0 .r8).toNat := by simpa using hpl'
   -- The regions: the result, the table, the point, off the stack and apart.
-  set rs := mleRegions m0 table.length (p0 :: rest).length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
+  set rs := mleRegions m0 table.length (p0 :: rest).length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have htbR : (reg m0 .rsi, 8 * table.length) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * (p0 :: rest).length) ∈ rs := by simp [hrs, mleRegions]
-  have hcR : (addrOf reduceConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
-  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]
-    exact .inr (.inl (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
-  have hRg : Regions σ m0 S rs := hrg
+  -- The two constants are tables, one object in the linked prover.
+  have hcR : (addrOf reduceConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI751_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
+  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
+  have hRg : Regions σ m0 S rs := hrg.1
   have area : ∀ {r : BitVec 64 × Nat}, r ∈ rs → Mapped m0.dmem r.1 r.2 → FoldLadder.Area S σ m0 r.1 r.2 :=
     fun hr hm ↦ areaOf hRg hr hm
   have hptM : Mapped m0.dmem (reg m0 .rcx) (24 * (p0 :: rest).length) := fun i hi ↦ by
@@ -119,8 +120,8 @@ theorem pathB (hp : Placed code k)
   have hcT := tableWord htabs (l := ".LCPI751_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   have hfT := tableWord htabs (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hcT hfT
-  have hcA := area hcR hcT.1.1
-  have hfA := area hfR hfT.1.1
+  have hcA := areaOfRo hrg hcR hcT.1.1
+  have hfA := areaOfRo hrg hfR hfT.1.1
   have hoA := area hrdi hmo
   -- An area is apart from the frame.
   have areaF : ∀ {a : BitVec 64} {n' : Nat}, FoldLadder.Area S σ m0 a n' → Apart (fb m0) 168 a n' :=
@@ -253,7 +254,12 @@ theorem pathB (hp : Placed code k)
     exact hscr.mpr ⟨by omega, by omega⟩
   have F02 : Frame rt σ σ1 (scratch m0 S) (fun _ ↦ False) m0 m2 :=
     (F0c.trans Fmal).mono (fun q hq ↦ hq.elim id hsc2) fun _ h ↦ h.elim id id
-  have hk02 : Kept m0.dmem m2.dmem := F02.1
+  have hk02 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → (m2.dmem.get? q).isSome := fun q hm ho ↦
+    KeccakGkr.Frame.kept_at F02 hm ho id
+  have hFb : ∀ i < 168, scratchRet m0 S (fb m0 + BitVec.ofNat 64 i) := fun i hi ↦ by
+    have ht : (fb m0 + BitVec.ofNat 64 i).toNat = R - 160 + i := by
+      rw [EqTabSer.toNat_add (by rw [hfbN]; omega), hfbN]
+    exact hsr.mpr ⟨by omega, by omega⟩
   -- A byte off the stack, none of the runtime's: as at the entry.
   have agree02 : ∀ {q : BitVec 64}, ¬ scratch m0 S q → ¬ σ.own q → (m0.dmem.get? q).isSome →
       m2.dmem.get? q = m0.dmem.get? q := fun hs ho hm ↦ KeccakGkr.Frame.get_eq F02 ho hs id hm
@@ -314,8 +320,9 @@ theorem pathB (hp : Placed code k)
     (hreg2 .r15 (by simp)).trans ((hkc' .r15 (by simp)).trans (H.r15.trans hrdx))
   have hrbx : reg m2 .rbx = reg m0 .r8 := (hreg2 .rbx (by simp)).trans ((hkc' .rbx (by simp)).trans H.rbx)
   -- The walk from 178: the null check, the loop's set-up.
-  have hcM : Mapped m2.dmem (addrOf reduceConst) 16 := fun i hi ↦ hk02 _ (hcT.1.1 i hi)
-  have hFm2 : Mapped m2.dmem (fb m0) 168 := fun i hi ↦ hk02 _ (hst160.2.2 i (by omega))
+  have hcM : Mapped m2.dmem (addrOf reduceConst) 16 := fun i hi ↦ hk02 _ (hcT.1.1 i hi) (hcA.2.2.2.2 i hi)
+  have hFm2 : Mapped m2.dmem (fb m0) 168 := fun i hi ↦
+    hk02 _ (hsmap' _ (hFb i hi)) (hsown _ (hFb i hi))
   let env2 : Env := { Env.ofMachine m2 [(fb m0, 168), (addrOf reduceConst, 16)] (fun _ ↦ 0) 0 with
     roRegions := [1] }
   have hwf2 : env2.WFRo := by
@@ -353,8 +360,9 @@ theorem pathB (hp : Placed code k)
       simp only [show tableAlign ".LCPI751_0" = 16 by decide] at this
       exact Nat.lt_one_iff.mpr this
   obtain ⟨hmB2, hax2, hcx2, hdx2, hsi2, hdi2, hbp2, hsp2, hk2, hv62, hv12, hv02, hsp20⟩ := b2_loop
-  have hk02' : ∀ {m' : MachineData}, Match env2 wB2.S1 m' ∨ Match env2 wB2.S0 m' → Kept m0.dmem m'.dmem :=
-    fun h ↦ fun q hq ↦ (h.elim (fun h ↦ h.kept_ro hwf2) fun h ↦ h.kept_ro hwf2) q (hk02 q hq)
+  have hk02' : ∀ {m' : MachineData}, Match env2 wB2.S1 m' ∨ Match env2 wB2.S0 m' →
+      Mapped m'.dmem (fb m0) 168 :=
+    fun h ↦ fun i hi ↦ (h.elim (fun h ↦ h.kept_ro hwf2) fun h ↦ h.kept_ro hwf2) _ (hFm2 i hi)
   refine walk_then hp wB2 hwf2 (by simp [AllOf, Stop.RetOk]) hpc2 hm2
     ⟨fun st3 h ↦ ?_, fun st3 h ↦ ?_, trivial⟩
   · -- A null result: `handle_error`.
@@ -438,10 +446,11 @@ theorem pathB (hp : Placed code k)
   have hrbp4 : reg d4 .rbp = buf := (hr4 .rbp (by simp)).trans (hreg3 _ _ hbp2)
   have hr144 : reg d4 .r14 = BitVec.ofNat 64 n := (hr4 .r14 (by simp)).trans ((hk3 .r14 (by simp)).trans hr14)
   have hrbx4 : reg d4 .rbx = reg m0 .r8 := (hr4 .rbx (by simp)).trans ((hk3 .rbx (by simp)).trans hrbx)
-  have hk04 : Kept m0.dmem d4.dmem := fun q h ↦ hk4 q (by rw [hd12]; exact hk02 q h)
+  have hk04 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → (d4.dmem.get? q).isSome := fun q h ho ↦
+    hk4 q (by rw [hd12]; exact hk02 q h ho)
   -- The walk from 268: the `Vec` header, `fold_ladder`.
   let env4 : Env := Env.ofMachine d4 [(fb m0, 168)] (fun _ ↦ 0) (Host.addrOf (k + 278)).toBitVec
-  have hwf4 : env4.WFRo := Env.wf_of_ro ⟨⟨fun i hi ↦ hk04 _ (hst160.2.2 i (by omega)),
+  have hwf4 : env4.WFRo := Env.wf_of_ro ⟨⟨fun i hi ↦ hk04 _ (hsmap' _ (hFb i hi)) (hsown _ (hFb i hi)),
       ProverX64V3Clmul.Calib.frame_noWrap hst160⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
     have := (List.getElem?_eq_some_iff.mp h1).1
     have := (List.getElem?_eq_some_iff.mp h2).1
@@ -480,14 +489,18 @@ theorem pathB (hp : Placed code k)
       rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN]
       omega)
   have hk45 : Kept d4.dmem m4.dmem := hm5.kept_ro hwf4
-  have hk05 : Kept m0.dmem m4.dmem := fun q h ↦ hk45 q (hk04 q h)
+  have hk05 : ∀ q, (m0.dmem.get? q).isSome → ¬ σ.own q → (m4.dmem.get? q).isSome := fun q h ho ↦
+    hk45 q (hk04 q h ho)
   -- The run from the entry: the frame and the buffer written, `malloc`'s block handed out.
+  have hs24 : SameOutside m2.dmem m4.dmem (fun q ↦ scratch m0 S q ∨ InRange buf (24 * n) q) := fun q hq ↦ by
+    rw [hs45 q fun h ↦ hq (.inl (by
+      rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN] at h
+      exact hscr.mpr ⟨by omega, by omega⟩)), hs4 q fun h ↦ hq (.inr h), hd12]
+  have hhk24 : HoleKept m2 m4 := HoleKept.of_sameOutside hs24 fun q hq ↦
+    hq.elim (fun h ↦ hk02 q (hsmap' q (FillTab.scratchRet_of_scratch h)) (hsown q (FillTab.scratchRet_of_scratch h))) fun h ↦ hh.1.isSome_of_inRange h
   have F24 : Frame rt σ1 σ1 (fun q ↦ scratch m0 S q ∨ InRange buf (24 * n) q) (fun _ ↦ False) m2 m4 := by
     refine EqTab.frame_of_rtAt (EqTab.rtAt_of_frame F02) (fun q h ↦ hk45 q (hk4 q (by rw [hd12]; exact h)))
-      (fun q hq ↦ ?_) (fun q hq ↦ ?_) fun l hl i hi hq ↦ ?_
-    · rw [hs45 q fun h ↦ hq (.inl (by
-          rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN] at h
-          exact hscr.mpr ⟨by omega, by omega⟩)), hs4 q fun h ↦ hq (.inr h), hd12]
+      hs24 (fun q hq ↦ ?_) fun l hl i hi hq ↦ ?_
     · rcases hq with hq | hq
       · exact FillTab.Frame.not_own F02 (hsmap' q (FillTab.scratchRet_of_scratch hq))
           (hsown q (FillTab.scratchRet_of_scratch hq)) id
@@ -533,7 +546,7 @@ theorem pathB (hp : Placed code k)
       fun i hi ↦ by rw [FillDbl.addr_ofNat_add, EqTabSer.toNat_add (by rw [hfbN]; omega), hfbN]; omega
     have hsr32 : ∀ i < 24, scratchRet m0 S (fb m0 + BitVec.ofNat 64 32 + BitVec.ofNat 64 i) :=
       fun i hi ↦ hsr.mpr (by rw [ht i hi]; omega)
-    refine ⟨fun i hi ↦ hk05 _ (hsmap' _ (hsr32 i hi)), ?_, ?_, fun l hl i hi hin ↦ ?_,
+    refine ⟨fun i hi ↦ hk05 _ (hsmap' _ (hsr32 i hi)) (hsown _ (hsr32 i hi)), ?_, ?_, fun l hl i hi hin ↦ ?_,
       fun i hi ↦ FillTab.Frame.not_own F04 (hsmap' _ (hsr32 i hi)) (hsown _ (hsr32 i hi)) id⟩
     · unfold NoWrap; rw [EqTabSer.toNat_add (by rw [hfbN]; omega), hfbN]; omega
     · unfold Apart
@@ -608,7 +621,7 @@ theorem pathB (hp : Placed code k)
       have := hw32 (o := 48) (by omega) fun t ht ↦ (l41Writes_find t ht).2.2.2
       rwa [show (Sym.reg .r14).eval env4 = BitVec.ofNat 64 n from hr144, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hn64] at this
-    capPos := by omega
+    lenPos := by omega
     lenCap := le_rfl
     live := by rw [hlive1]; exact List.mem_cons_self
     cur := hcur
@@ -654,9 +667,9 @@ theorem pathB (hp : Placed code k)
       rw [hk5 .rdi (by simp), hrdi4, hrsi5]
       exact FoldLadder.Apart.symm' (FoldLadder.Apart.mono' (Apart.sub_left (o := 32) (areaF hoA)
         (ProverX64V3Clmul.Calib.frame_noWrap hst160) (by omega)) (by omega) le_rfl) }
-  refine call_leafS (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
-    hfpre (fun st6 hpc6 hrsp6 hpost6 ↦ ?_) fun st h ↦ .done _ (.inr h)
-  obtain ⟨hsv6, hdf6, hval6, σ2, Ffold, hlive2⟩ := hpost6
+  refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc5 (hfold (S - 160) σ1 c rest buf n n)
+    hfpre fun st6 hpc6 hrsp6 hpost6 ↦ ?_
+  obtain ⟨hsv6, hdf6, hhk6, hval6, σ2, Ffold, hlive2⟩ := hpost6
   rw [hk5 .rdi (by simp), hrdi4] at hval6 Ffold
   set m5 := st6.data with hm5def
   have hrsp6' : reg m5 .rsp = fb m0 + 8#64 := by
@@ -686,7 +699,7 @@ theorem pathB (hp : Placed code k)
         rcases hw with hw | hw | hw
         · rw [KeccakGkr.scratch_iff (by rw [hrsp5, hfbN]; omega), hrsp5, hfbN, ht] at hw; omega
         · exact hno hw
-        · exact hnb hw) hnb (hk05 _ (hsmap' _ hq)),
+        · exact hnb hw) hnb (hk05 _ (hsmap' _ hq) (hsown _ hq)),
       hs45 _ fun hin ↦ by rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN, ht] at hin; omega,
       hs4 _ hnb, hd12,
       KeccakGkr.Frame.get_eq Fmal (hsown _ hq) (fun hs ↦ by
@@ -701,10 +714,20 @@ theorem pathB (hp : Placed code k)
       obtain ⟨rfl, rfl⟩ := hb
       rw [ht, hfbN] at *
       omega
-  have hk06 : Kept m0.dmem m5.dmem := fun q h ↦ hsv6.2 q (hk05 q h)
+  have hFm5 : Mapped m5.dmem (fb m0) 168 := fun i hi ↦
+    KeccakGkr.Frame.kept_at Ffold (hk05 _ (hsmap' _ (hFb i hi)) (hsown _ (hFb i hi)))
+      (FillTab.Frame.not_own F04 (hsmap' _ (hFb i hi)) (hsown _ (hFb i hi)) id) fun hb ↦ by
+        have ht : (fb m0 + BitVec.ofNat 64 i).toNat = R - 160 + i := by
+          rw [EqTabSer.toNat_add (by rw [hfbN]; omega), hfbN]
+        have := hFbuf
+        have hbn := hh.2.1
+        unfold Apart at this
+        unfold NoWrap at hbn
+        rw [Runtime.inRange_iff hbn, ht] at hb
+        omega
   -- The epilogue.
   let env6 : Env := Env.ofMachine m5 [(fb m0, 168)] (fun _ ↦ 0) 0
-  have hwf6 : env6.WFRo := Env.wf_of_ro ⟨⟨fun i hi ↦ hk06 _ (hst160.2.2 i (by omega)),
+  have hwf6 : env6.WFRo := Env.wf_of_ro ⟨⟨hFm5,
       ProverX64V3Clmul.Calib.frame_noWrap hst160⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
     have := (List.getElem?_eq_some_iff.mp h1).1
     have := (List.getElem?_eq_some_iff.mp h2).1
@@ -735,14 +758,14 @@ theorem pathB (hp : Placed code k)
         rw [FillDbl.addr_ofNat_add]
         exact hhigh _ (by omega) (by omega)
     rw [EqEval.load_of_wordAt' (env := env6) (r := 0) hw, EqEval.ofNat_toNat_eq]
-  have hsv : Saved m0 mf := ⟨fun q hq ↦ by
+  have hsv : ∀ q, calleeSaved q = true → mf.regs.get64 q = m0.regs.get64 q := fun q hq ↦ by
     cases q <;> simp [calleeSaved] at hq
     · exact hpush 0 (by omega)
     · exact hpush 5 (by omega)
     · exact hpush 1 (by omega)
     · exact hpush 2 (by omega)
     · exact hpush 3 (by omega)
-    · exact hpush 4 (by omega), fun q h ↦ hm7.kept_ro hwf6 q (hk06 q h)⟩
+    · exact hpush 4 (by omega)
   have hret : ∀ j < 8, m5.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) := fun j hj ↦ by
     rw [← ProverX64V3Clmul.Calib.frame_add 160 j, hhigh _ (by omega) (by omega)]
@@ -777,7 +800,11 @@ theorem pathB (hp : Placed code k)
   have hval : BytesAt mf.dmem (reg m0 .rdi) (mleValue table (p0 :: rest)).toBytes := by
     rw [mleValue_cons _ _ _ (by omega), ← hnr, hdf7]
     exact bytes_of_eAt hoA.2.1 hval6
-  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hval⟩)
+  have hhk05 : HoleKept m0 m5 :=
+    (((hole_writes (d := 160) (n := 160) ⟨hS0, hR8, hsmap⟩ hsc le_rfl (by omega)).trans hal.2.2).trans
+      hhk24).trans hhk6
+  have hhk : HoleKept m0 mf := fun q hq hn ↦ by rw [hdf7]; exact hhk05 q hq hn
+  refine .done _ (.inl ⟨?_, ?_, post_plain hpre hf hlive hsv (hm7.df.trans hdf6) hhk hval⟩)
   · rw [hpc7]
     exact ProverX64V3Clmul.Calib.load_ret (rest := []) hst160 hret
   · show reg mf .rsp = _

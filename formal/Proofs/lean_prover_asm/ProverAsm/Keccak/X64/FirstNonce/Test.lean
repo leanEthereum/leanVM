@@ -107,14 +107,16 @@ section
 variable [Host] {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From the rounds' end the test**. -/
-theorem post_step (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem post_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 post (fact m0 23) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
+    Eventually tr (fun st' => ∃ g', At2 k m0 24 Out0 H0 (test 0) (fact m0 24) g' st' ∧
       μ m0 24 g' st'.data < μ m0 23 g st.data) st := by
   obtain ⟨hB, hR, -⟩ := hA.p
   have hR := hR (by omega) (by omega)
   have hs : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
-  refine At2.walk hp hA wP (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ =>
+  refine At2.walkR hlift hp hA (main_in rfl rfl rfl hst hA hB.base) wP (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ =>
     .done _ ⟨gOf (σT wP.S0) (post.envAt k g st.data), ?_, ?_⟩, trivial⟩
   · replace hm : Match (post.envAt k g st.data) wP.S0 st'.data := hm
     replace hpc : st'.pc = Host.addrOf (k + (test 0).i) := hpc
@@ -334,16 +336,18 @@ theorem none_leaf (hst : StackOk m0 firstNonceStack) {t : Nat} (ht : t < 4)
 
 /-- **The test at lane `t`**: the lane passes and the function returns it; or the next lane; or
 the next batch, its first nonce 4 more; or the range is done and the function returns none. -/
-theorem test_step {t : Nat} (ht : t < 4) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
+theorem test_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    {t : Nat} (ht : t < 4) (hp : Placed code k) (hst : StackOk m0 firstNonceStack)
     (hA : At2 k m0 24 Out0 H0 (test t) (fact m0 (24 + t)) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done m0 st' ∨ ∃ j' g',
+    Eventually tr (fun st' => Done m0 st' ∨ ∃ j' g',
       At2 k m0 24 Out0 H0 (node (posOf m0) j') (fact m0 j') g' st' ∧
         μ m0 j' g' st'.data < μ m0 (24 + t) g st.data) st := by
   obtain ⟨hB, -, hT⟩ := hA.p
   replace hT : TestF m0 t g := by simpa using hT (by omega)
   have hs : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
   have h8 : g 8 = reg m0 .r8 := hA.fixed.regs .r8
-  refine At2.walk hp hA (runT t ht) (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, hc, hpc⟩ =>
+  refine At2.walkR hlift hp hA (main_in rfl rfl rfl hst hA hB.base) (runT t ht) (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, hc, hpc⟩ =>
     .done _ (.inl (found_leaf hst ht hA hB hT h8 hm hpc hc.1)), fun st' ⟨hm, hc, hpc⟩ =>
     .done _ (.inr ⟨_, _, by rw [node_test]; exact next_leaf hst ht hA hB hT h8 hm hpc hc.1 hc.2.1⟩),
     fun st' ⟨hm, hc, hpc⟩ => .done _ (.inr ⟨0, _, by

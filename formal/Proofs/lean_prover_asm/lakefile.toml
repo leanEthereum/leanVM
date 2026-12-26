@@ -490,7 +490,15 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.TaskRegions", "ProverAsm.Runtime.TraceAppendSite", "ProverAsm.Runtime.FinishSite",
   "ProverAsm.Runtime.FixupsTable",
   "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
-  "ProverX64V3Clmul.Runtime.+"]
+  "ProverX64V3Clmul.Runtime.+", "ProverAsm.Runtime.BarFix",
+  "ProverAsm.Runtime.CallPost", "ProverAsm.Runtime.ClaimIn", "ProverAsm.Runtime.ClaimTls",
+  "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
+  "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
+  "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
+  "ProverAsm.Runtime.OpenVal", "ProverAsm.Runtime.OpenView", "ProverAsm.Runtime.Placed",
+  "ProverAsm.Runtime.PoolCarry", "ProverAsm.Runtime.QuietKit", "ProverAsm.Runtime.Realize",
+  "ProverAsm.Runtime.RegsIn", "ProverAsm.Runtime.RtCuts", "ProverAsm.Runtime.RtTail",
+  "ProverAsm.Runtime.SlotJob", "ProverAsm.Runtime.ThereOf"]
 
 # `F64`'s algebra: Kraken's carry-less product as the product in `GF(2)[x]`, and the reductions of
 # `gf2_64.rs` as `K`'s product.
@@ -720,7 +728,7 @@ globs = ["ProverX64V3Clmul.Trace.+"]
 [[lean_lib]]
 name = "ProverX64V3ClmulMle"
 roots = []
-globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block"]
+globs = ["ProverX64V3Clmul.Mle.+", "ProverX64V3Clmul.Block", "ProverX64V3Clmul.BlockAcc"]
 
 # The machine proofs of the Keccak GKR's carry-less kernels' out-of-line functions
 # (`keccak_gkr::{skip_clmul, basis}`) on the `x86v3clmul` prover pin.

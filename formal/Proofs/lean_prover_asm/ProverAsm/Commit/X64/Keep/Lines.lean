@@ -57,7 +57,7 @@ theorem offLines_start {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {
     (hf : FreshK σ0 σ m0 b d) : OffLines T sc.lines b := by
   intro i hi p hl hp
   obtain ⟨j, hj, rfl⟩ := Fragment.off_of_inRange hf.2.2.2.1 hp
-  have hlive := (hready.2.2.2.1 i hi).2.1 (line_pos hl)
+  have hlive := (hready.1.2.2.2.1 i hi).2.1 (line_pos hl)
   rcases hf.2.2.2.2 j hj with ho | hu
   · exact live_not_own hla hlive hl ho
   · have := live_mapped hla hlive hl
@@ -98,10 +98,24 @@ scratches holding the start's lines. -/
 theorem rtK_dispatch {rt : Runtime} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     {m0 d : MachineData} (h : RtK rt σ0 T pool wp cell sc m0 σ d) :
     DispatchRt rt σ0 σ pool wp cell T sc [] sc.lines m0 d :=
-  ⟨⟨h.1, h.2.1, h.2.2.1⟩, fun b hb hn _ => h.2.2.2.2.1 b hb hn, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
+  ⟨⟨h.1, h.2.1, h.2.2.1⟩, fun b hb hn _ => h.2.2.2.2.1 b hb hn, h.2.2.2.2.2.1, fun q hq => .inl (h.2.2.2.2.2.2.1 q hq),
     fun i hi _ hp => .inl (.inr (.inr ⟨i, hi, hp⟩)),
     fun b hb hn p hp => .inl ((h.2.2.2.2.2.2.2.1 b hb hn p hp).imp_right .inl),
-    fun p hp => (h.2.2.2.1 p hp).imp_right .inl⟩
+    fun p hp => (h.2.2.2.1 p hp).imp_right .inl, h.2.2.2.2.2.2.2.2.2⟩
+
+/-- What the runtime could change at the start holds no byte of the start's stack or return address. -/
+theorem rtMem_not_ret {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+    {msg : List K} {m0 : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {a : BitVec 64}
+    (hs : scratchRet m0 S a) : (m0.dmem.get? a).isSome ∧ ¬ RtMem σ0 T sc.lines m0.dmem a := by
+  have hm : (m0.dmem.get? a).isSome := by
+    have := h.2.2.2.1.1.2.2 _ hs
+    rwa [eq_add_off] at this
+  refine ⟨hm, ?_⟩
+  rintro (ho | hu | ⟨i, hi, hl⟩)
+  · exact h.2.2.2.1.2.2.2.1 a hs ho
+  · exact not_none_of_some hm hu
+  · exact h.2.2.1.stackScratch hs ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi,
+      List.mem_cons_of_mem _ List.mem_cons_self⟩, hl⟩
 
 /-- **A callee's runtime precondition after dispatches**: the runtime from the start a call that dispatches, the
 callee entered at the frame's base with `Sr + 8 ≤ S` bytes. What the runtime owns of the callee's stack it owned
@@ -109,17 +123,34 @@ at the start, or it was unmapped then: the start's scratch lines are off that st
 theorem rtPre_dispatch {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {T : Nat} {pool wp cell : BitVec 64}
     {sc : Scratches} {msg : List K} {m0 d : MachineData} {lines : Nat → BitVec 64 × Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hSr : Sr + 8 ≤ S)
-    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d) (hk : Kept m0.dmem d.dmem)
-    (hd : rspOf d = Fragment.fragBase m0) : RtPre rt Sr σ d :=
-  Fragment.callee_rtPre_on h.2.2.2.1 hSr hd hk hrt.1.1 hrt.1.2.1 hrt.1.2.2 fun a ha ho => by
-    rcases hrt.2.2.2.2.2.2 a ho with h1 | h1 | ⟨r, hr, hin⟩
-    · exact .inl h1
-    · exact .inr h1
-    · exfalso
-      rw [List.nil_append] at hr
-      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
-      exact h.2.2.1.stackScratch h.2.2.2.1.1 (Fragment.callee_scratchRet h.2.2.2.1.1 hSr hd ha)
-        ⟨_, List.mem_flatMap.mpr ⟨i, hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hin⟩
+    (hrt : DispatchRt rt σ0 σ pool wp cell T sc [] lines m0 d)
+    (hk : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem d.dmem)
+    (hd : rspOf d = Fragment.fragBase m0) : RtPre rt Sr σ d := by
+  have hRt := h.2.2.2.1
+  have hS0 := hRt.1.1
+  have hl := (rspOf m0).isLt
+  have hb := Fragment.fragBase_toNat (m := m0) (by omega)
+  refine ⟨⟨by rw [hd, hb]; omega, by rw [hd, hb]; omega, fun i hi => ?_⟩, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_,
+      hrt.1.2.2,
+    fun l hl i hi hs => hRt.2.2.2.2.2 l hl i hi (Fragment.callee_scratchRet hRt.1 hSr hd hs)⟩
+  · have hr := rtMem_not_ret h (Fragment.callee_scratchRet hRt.1 hSr hd
+      (ProverAsm.Runtime.inRange_add (a := rspOf d - BitVec.ofNat 64 Sr) hi))
+    exact hk _ hr.2 hr.1
+  · have hr := rtMem_not_ret h (Fragment.callee_scratchRet hRt.1 hSr hd ha)
+    exact (rtMem_trans hrt (hk.mono fun _ => .inl) (.inl ho)).elim hr.2 fun ⟨_, hr, _⟩ => absurd hr List.not_mem_nil
+
+omit [Kraken.Labels] in
+/-- **A block handed out along the fragment, off the scratches' lines, across a dispatch**: the dispatch unmaps none of
+its bytes. -/
+theorem FreshK.keep_rt {σ0 σ σ' : RtState} {T : Nat} {lines : Nat → BitVec 64 × Nat} {m0 d d' : MachineData}
+    {b : BitVec 64 × Nat} (h : FreshK σ0 σ m0 b d) (hla : LiveApart σ d.dmem) (hoff : OffLines T lines b)
+    (hl : b ∈ σ'.live) (hk : KeptOff (RtMem σ T lines d.dmem) d.dmem d'.dmem) : FreshK σ0 σ' m0 b d' :=
+  h.keep_off hl hk fun i hi => by
+    have hin : InRange b.1 b.2 (b.1 + BitVec.ofNat 64 i) := ProverAsm.Runtime.inRange_add hi
+    rintro (ho | hu | ⟨j, hj, hl⟩)
+    · exact live_not_own hla h.1 hin ho
+    · exact not_none_of_some (live_mapped hla h.1 hin) hu
+    · exact hoff j hj _ hl hin
 
 omit [Kraken.Labels] in
 /-- A byte of the scratches' line blocks is one of their regions. -/
@@ -144,11 +175,12 @@ theorem dispatchRt_walk {rt : Runtime} {S : Nat} {σ0 σ : RtState} {T : Nat} {p
     fun a hw _ => not_poolReads_of h hS hrt.2.2.2.1 (.inr (.inr (hW a hw)))
   refine ⟨⟨rt.inv_frame σ _ _ hrt.1.1 fun p hp => hs p fun hw => ?_, LibcWitness.LiveApart.kept hrt.1.2.1 hk,
     LibcWitness.GotSlots.frame hrt.1.2.2 fun l hl i hi => hs _ fun hw => hF.gotApart l hl i hi (hfr _ hw)⟩,
-    hrt.2.1, PoolReady.of_agree hrt.2.2.1 hk (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
+    hrt.2.1, PoolReady.of_agree hrt.2.2.1 ⟨rfl, rfl⟩ (LibcWitness.LiveApart.kept hrt.1.2.1 hk) (Kept.off hk)
+      (fun q hq hm => hs q fun hw => hP q hw hm hq) (fun _ hb => hb)
       (fun _ hb => hb) fun _ ho => .inl ho,
     fun q hq => hrt.2.2.2.1 q (poolMem_back hrt.2.2.1 hs hP hq), hrt.2.2.2.2⟩
   exact hF.not_own hstk hS (X := fun a => InRegions ([] ++ sc.blocks T) a)
-    (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2 a ho) (hfr p hw) hp
+    (fun a hx hf => (hF.byte hf).2 (blocks_regions hx)) (fun a ho => hrt.2.2.2.2.2.2.1 a ho) (hfr p hw) hp
 
 /-- RSP at a call from the frame's base is `8` modulo `16`, the System V entry. -/
 theorem rsp_call {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}

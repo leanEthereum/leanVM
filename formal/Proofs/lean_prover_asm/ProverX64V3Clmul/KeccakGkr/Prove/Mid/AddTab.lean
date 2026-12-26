@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {c : Call}
 there. -/
 theorem regions_preTab {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : ∀ r < 8, A.rs[r]? = rs0[r]?)
     (hl : A.labels = entryC.labels) {r : Nat} (hr : r < 8) :
     (A.regions g)[r]? = (entryC.regions (gE c))[r]? := by
   have hlab : ∀ l r, entryC.labels.lookup l = some r →
@@ -95,7 +95,7 @@ theorem tab_apart (he : Entry c) {r : Nat} {b : BitVec 64} {n : Nat} (hro : r �
 /-- **A cut with the table as region `8`** over the entry's regions, ghost `93` the table's
 address: fresh from region `8` on. -/
 theorem fresh_tab (he : Entry c) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
-    (hk : Kept c.m0.dmem d.dmem) (hrs : B.rs = rs0 ++ [(93, 16)]) (hro : B.ro = entryC.ro ++ [8])
+    (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem) (hrs : B.rs = rs0 ++ [(93, 16)]) (hro : B.ro = entryC.ro ++ [8])
     (hborn : B.born = []) (hpre : ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]?)
     (h93 : g' 93 = addrOf redLabel) : Fresh2 c.m0 d (Out c) B g' 8 := by
   have hnone : ∀ r, 8 < r → (B.regions g')[r]? = none := fun r hr ↦ by
@@ -109,7 +109,7 @@ theorem fresh_tab (he : Entry c) {B : Cut2} {g' : Nat → BitVec 64} {d : Machin
     rfl
   rw [hb8] at hb
   cases hb
-  refine ⟨fun i hi ↦ hk _ (red_rd he hi).2, he.t220.1.2.1, fun r2 b2 n2 hne hr2 hro2 ↦ ?_,
+  refine ⟨fun i hi ↦ hk.getRt (he.rd_not_rel (red_rd he hi).1) (red_rd he hi).2, he.t220.1.2.1, fun r2 b2 n2 hne hr2 hro2 ↦ ?_,
     fun _ i hi ho ↦ rd_notOutT he (red_rd he hi).1 (.inl ho),
     fun h ↦ by rw [hborn] at h; cases h⟩
   have hr2' : r2 < 8 := by
@@ -128,7 +128,7 @@ from a walk over the entry's frame, its writes in the frame, ghost `93` the tabl
 facts from memory kept but on the stack. -/
 theorem edge_stepTab (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st) (hA0 : A.rs[0]? = some (17, 2016))
+    (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     (hAp : ∀ r < 8, A.rs[r]? = rs0[r]?) (hAl : A.labels = entryC.labels)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) {σ : List (Nat × Sym)}
@@ -141,7 +141,7 @@ theorem edge_stepTab (he : Entry c) {A B : Cut2} {PA PB : (Nat → BitVec 64) �
     (hP : Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratchRet c.m0 c.n p) →
       st'.data.df = st.data.df → PB (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   have hb0 := region0 hA hA0
   set g' := gOf σ (A.envAt k g st.data) with hg'
   have hkeep : ∀ j, j ≤ 20 → g' j = g j := fun j hj ↦

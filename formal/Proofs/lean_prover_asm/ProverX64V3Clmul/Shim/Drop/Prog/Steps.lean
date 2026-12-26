@@ -122,7 +122,7 @@ theorem Cx.s_b1 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp [] st)
     rw [load_rest (r := 0) rfl, C.pword T (j := 1) rfl (by decide)]
   · rw [List.nil_append, ← hv] at T3
     rw [Nat.add_assoc, b1_next] at hpc3
-    exact cont st3 T3 ((hsv.1 .r13 rfl).trans h13) hpc3
+    exact cont st3 T3 ((hsv .r13 rfl).trans h13) hpc3
 
 /-! ## The hint map -/
 
@@ -175,7 +175,7 @@ theorem Cx.s_b2 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (b1s m0 a) 
     show a + BitVec.ofInt 64 72 = _
     rw [show BitVec.ofInt 64 72 = BitVec.ofNat 64 72 by decide]
   · rw [Nat.add_assoc, b2_next] at hpc3
-    exact cont st3 T3 ((hsv.1 .r13 rfl).trans h13) hpc3
+    exact cont st3 T3 ((hsv .r13 rfl).trans h13) hpc3
 
 /-! ## `fn_ranges`' names -/
 
@@ -317,7 +317,7 @@ theorem Cx.capfree (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st)
     hmc hrc hkc' hdc (hdv st1 _ T1 h14a) hpc1 (r := []) (by rw [← hv]; exact hp) fun st3 T3 hpc3 hsv _ ↦ ?_
   rw [← hv] at T3
   rw [Nat.add_assoc, hnext] at hpc3
-  exact cont st3 T3 ((hsv.1 .r13 rfl).trans h13a) ((hsv.1 .r14 rfl).trans h14a) hpc3
+  exact cont st3 T3 ((hsv .r13 rfl).trans h13a) ((hsv .r14 rfl).trans h14a) hpc3
 
 /-- **`fn_ranges`', `src_lines`' and `stacked_bytecode`'s buffers** (`b10` to `b15`); then `b16`. -/
 theorem Cx.s_bufs

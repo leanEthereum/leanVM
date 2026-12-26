@@ -1195,6 +1195,10 @@ def sllvLane (x c : Sym) : Sym := mkIte (mkCmp .ult .W64 c (.lit 64)) (mkBin .sh
 /-- `~~~x &&& y` of two 64-bit lanes (`VPANDN`). -/
 def andnLane (x y : Sym) : Sym := mkBin .and .W64 (mkUn .not .W64 x) y
 
+/-- The first `n` lanes of `ls` are all zero. -/
+def allZero (n : Nat) (ls : List Sym) : SBool :=
+  (List.range n).foldr (fun j acc => .and (.cmp .eq .W64 (vlaneAt ls j) (.lit 0)) acc) (.lit true)
+
 /-- Byte `t` of a number. -/
 def byteAt (c t : Nat) : Nat := c / 2 ^ (8 * t) % 256
 
@@ -1334,6 +1338,17 @@ def movmskB (n : Nat) (ls : List Sym) : Sym :=
   (List.range n).foldl
     (fun acc p => mkBin .or .W64 acc (mkBin .shl .W64 (mkBin .shr .W64 (laneByte ls p) (.lit 7)) (.lit p)))
     (.lit 0)
+
+/-- The mask of the top bits of the first `n` qword lanes of `ls` (`VMOVMSKPD`): bit `j` is the top
+bit of lane `j`. -/
+def movmskQ (n : Nat) (ls : List Sym) : Sym :=
+  (List.range n).foldl
+    (fun acc j => mkBin .or .W64 acc (mkBin .shl .W64 (mkBin .shr .W64 (vlaneAt ls j) (.lit 63)) (.lit j)))
+    (.lit 0)
+
+/-- Whether the first `n` qword lanes of `ls` are all zero (`VPTEST`'s ZF and CF). -/
+def zeroLanes (n : Nat) (ls : List Sym) : SBool :=
+  (List.range n).foldl (fun acc j => mkAnd acc (mkCmp .eq .W64 (vlaneAt ls j) (.lit 0))) (.lit true)
 
 /-- Lane `j` of a byte shuffle by any mask lanes: its bytes put in place. -/
 def shufLaneSym (a m : List Sym) (j : Nat) : Sym := assembleLane (shufByteSym a m) j
@@ -1882,10 +1897,23 @@ def bcastb (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) : Option (SSt
   let S' ← S.writeV dst (mkLanes (vlanes w) fun _ => rep8 (mkUn .trunc .W8 x))
   fall S'
 
+/-- `VPTEST a, b`: ZF that `a &&& b` is zero, CF that `~~~a &&& b` is, SF and OF cleared. -/
+def ptest (a b : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
+  let lb ← S.readV b
+  let la ← S.readV a
+  fall (S.setFlags ⟨some (allZero (vlanes w) (zipL (vlanes w) andnLane la lb)),
+    some (allZero (vlanes w) (zipL (vlanes w) (mkBin .and .W64) la lb)), some (.lit false), some (.lit false)⟩)
+
 /-- `VPMOVMSKB dst, src`: the top bit of each byte of `src`, in the low bits of the 32-bit `dst`. -/
 def movmskb (dst : Reg .W32) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
   let ls ← S.vreg src.base
   let S' ← S.setR dst (movmskB (8 * vlanes w) ls)
+  fall S'
+
+/-- `VMOVMSKPD dst, src`: the top bit of each qword of `src`, in the low bits of the 32-bit `dst`. -/
+def movmskq (dst : Reg .W32) (src : AvxReg w) (S : SState) : Option (SState × Exit) := do
+  let ls ← S.vreg src.base
+  let S' ← S.setR dst (movmskQ (vlanes w) ls)
   fall S'
 
 /-- `VMOVSD dst, src1, src2` between registers: the low qword of `src2`, the rest of `src1`. -/
@@ -1976,8 +2004,10 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
   | _, .vpbroadcast .W32 dst src, S => VStep.bcastd dst src S
   | _, .vpbroadcast .W16 dst src, S => VStep.bcastw dst src S
   | _, .vpbroadcast .W8 dst src, S => VStep.bcastb dst src S
+  | _, .vptest a b, S => VStep.ptest a b S
   | .W128, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
   | .W256, .vmovmsk .W8 dst src, S => VStep.movmskb dst src S
+  | _, .vmovmsk .W64 dst src, S => VStep.movmskq dst src S
   | _, .vbroadcastsd dst src, S => VStep.bcastq dst src S
   | _, .vmovddup dst src, S => VStep.bcastq dst src S
   | _, .vpinsr (sw := .W64) .W64 dst src1 src2 imm, S => VStep.pinsrq dst src1 src2 imm S
@@ -2020,7 +2050,7 @@ def stepAvx : {w : AvxWidth} → AvxOperation w → SState → Option (SState ×
       | .W32 => VStep.vex2 (fun a b => some (zip32 (vlanes w) cmpeqDword a b)) dst src1 src2 S
       | .W64 => VStep.vex2 (fun a b => some (zipL (vlanes w) cmpeqQ a b)) dst src1 src2 S
       | _ => none
-  | _, .vextracti128 dst src imm, S => VStep.ext128 dst src imm S
+  | _, .vextracti128 dst src imm, S | _, .vextractf128 dst src imm, S => VStep.ext128 dst src imm S
   | _, _, _ => none
 
 /-- One directive's symbolic step: a label and an alignment padded with no-ops are no-ops, data is

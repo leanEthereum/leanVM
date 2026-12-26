@@ -5,6 +5,7 @@ public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Leaf
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Climb
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.End
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Zf
+public import ProverAsm.Heavy
 
 /-!
 # `dying_next`: the contract
@@ -27,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {fr : Fron
 /-- **Each cut of the table** reaches the return or a cut of smaller measure. -/
 theorem cut_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre : DyingNextPre rt S σ0 fr m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j) (fact rt σ0 m0 fr j) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn (node j) (fact rt σ0 m0 fr j) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 j g st := by
   have hS : 64 ≤ S := by omega
   match j, hA with

@@ -89,7 +89,7 @@ theorem load_of_wordAt {E : Env} {r o : Nat} {a x : BitVec 64} (hb : E.base r = 
 
 /-- **`env2` is well formed** at a memory that keeps the entry's mapped memory and its job bytes. -/
 theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W σ c m)
-    {st : MachineData} (hk : Kept m.dmem st.dmem)
+    {st : MachineData} (hk : KeptOff σ.own m.dmem st.dmem)
     (hJ : ∀ p, JS y cell inputs W p → st.dmem.get? p = m.dmem.get? p) (ret : BitVec 64) :
     (env2 n m y c.worker st ret).WFRo := by
   have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) →
@@ -100,7 +100,7 @@ theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W σ c m)
   have Js : ∀ i < 8 + 32 * n, JS y cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
     hx.slotB_JS (hx.slotB_add hi)
   have hrcNW : y.rc.toNat + 8 ≤ 2 ^ 64 := (hx.inv.1 (y.rc, y.env.toNat) (by simp [SlotView.words])).2.1
-  refine Env.wf_of_ro ⟨⟨fun i hi ↦ hk _ (hx.frame_mapped i hi), hx.frame_noWrap⟩,
+  refine Env.wf_of_ro ⟨⟨fun i hi ↦ hk _ (hx.frame_off hi) (hx.frame_mapped i hi), hx.frame_noWrap⟩,
     ⟨hmJ Jd, hx.inv.2.2.2.2.2.2.1⟩, ⟨hmJ Jv, hx.inv.2.2.2.2.2.2.2⟩, ⟨hmJ Jr, hrcNW⟩,
     ⟨hmJ Js, hx.slot_lt⟩, trivial⟩ ?_
   intro r r' b b' k k' hro hne h1 h2
@@ -173,7 +173,7 @@ theorem b1_run (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {cell : BitVe
   have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) →
       Mapped st.data.dmem a k := fun h i hi ↦ by rw [hJT _ (h i hi)]; exact hx.JS_mapped (h i hi)
   have hwf : E.WFRo := by
-    refine Env.wf_of_ro ⟨⟨fun i hi ↦ hT.kept _ (hx.frame_mapped i hi), hx.frame_noWrap⟩,
+    refine Env.wf_of_ro ⟨⟨fun i hi ↦ hT.kept _ (hx.frame_off hi) (hx.frame_mapped i hi), hx.frame_noWrap⟩,
       ⟨hmJ Jv, hx.inv.2.2.2.2.2.2.2⟩, ⟨hmJ Jc, hcellNW⟩, trivial⟩ ?_
     intro r r' b b' k k' hro hne h1 h2
     have hr' : r' < 3 := (List.getElem?_eq_some_iff.mp h2).1

@@ -101,14 +101,14 @@ def ObjsKept (sa sb : FormsShape) (m0 : MachineData) (d : DataMem) : Prop :=
 /-- **A cut keeps the objects.** -/
 theorem objs_kept (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk 64 c = true) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk 64 c = true) :
     ObjsKept sa sb m0 st.data.dmem := fun _ hx _ hi =>
   mine_kept (ctx hpre hS) hA hc (objs_mine hpre hS hx hi)
 
 /-- **A leaf after a cut keeps the objects**, its writes on the frame. -/
 theorem objs_leaf (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk 64 c = true) {Sy : SState}
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : DirtyOk 64 c = true) {Sy : SState}
     (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) : ObjsKept sa sb m0 st'.data.dmem :=
   fun _ hx _ hi => mine_leaf (ctx hpre hS) hA hc hm hw hl (objs_mine hpre hS hx hi)
@@ -182,7 +182,7 @@ theorem std_dirty (hc : Std c = true) : DirtyOk 64 c = true := by
   exact hc.2
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+theorem base0 (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 64 ∧ g 5 = reg m0 .rdi ∧ g 4 = reg m0 .rsi ∧
       g 18 = gotAddr "malloc" := by
   have hl : c.labels = labs := by simp only [Std, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.1.2
@@ -193,7 +193,7 @@ theorem base0 (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc :
 
 /-- **A `Std` cut is standard**: `N = 4`, the result apart from the GOT slots. -/
 theorem std_cut (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std c = true) :
     StdCut 64 4 [1] [] σ0 S m0 c g := by
   obtain ⟨h17, h5, h4, h18⟩ := base0 hA hc
   have hO : ∀ x ∈ objs sa sb m0, 0 < x.2 → 0 < x.2 ∧ NoWrap x.1 x.2 ∧

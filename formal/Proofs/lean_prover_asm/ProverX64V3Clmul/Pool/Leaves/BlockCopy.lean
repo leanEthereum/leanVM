@@ -52,13 +52,15 @@ section
 variable [Host] {k : Nat} {x : Ctx}
 
 /-- An output byte is data memory wherever the entry's memory is kept. -/
-theorem Ok.outKept (hx : Ok x) {d : DataMem} (hk : Kept x.m0.dmem d) {p : BitVec 64} (ho : x.y.Out p) :
+theorem Ok.outKept (hx : Ok x) {d : DataMem} (hk : KeptRel (rtRel x.σ0.own) x.m0.dmem d) {p : BitVec 64}
+    (ho : x.y.Out p) :
     (d.get? p).isSome := by
   have hu := hx.outMapped ho
   unfold Unm at hu
-  exact hk _ (by cases h : x.m0.dmem.get? p
-                 · rw [h] at hu; exact absurd rfl hu
-                 · rfl)
+  exact hk.getRt (hx.offRt p (.inl (.inr ho))).1 (by
+    cases h : x.m0.dmem.get? p
+    · rw [h] at hu; exact absurd rfl hu
+    · rfl)
 
 /-- **A copy cut's bound**: the block's side below `3`. -/
 theorem ccut_bounds {c : Cut2} (hrs : c.rs = rsB) (hbd : c.bounds = [(sideS, 3)]) {g : Nat → BitVec 64}
@@ -75,7 +77,8 @@ theorem ccut_bounds {c : Cut2} (hrs : c.rs = rsB) (hbd : c.bounds = [(sideS, 3)]
 /-- **A leaf below the stages keeps a copy's facts.** -/
 theorem Ok.pcbLow (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState} {d' : MachineData}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8)) {S : SState}
+      {d' : MachineData}
     (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limW = true) {l c' ci j : Nat} (hl : l < 3)
     (h : PCb x l c' ci j g st.data) (hc : c' ≤ cN x.y (tk g) l) : PCb x l c' ci j g d' := by
   obtain ⟨hs, hk⟩ := hx.lowWrites hA hr0 hm hw
@@ -88,7 +91,7 @@ the `n` bytes at `D` those at the frame's offset `o`, memory written only there 
 stack, the callee-saved registers kept; then `B`, or a stop entry. -/
 theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A P g st) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
+    (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {ci j : Nat} (hC : BlockCtx x g ci j)
     (hrt : Rt x st1.data) (hdf : st1.data.df = false) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
@@ -108,19 +111,20 @@ theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
       (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st2.data)).toNat < q.2) ∧
       P' (gOf σ (A.envAt k g st.data)) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 fsz x.Out NoH B P' (gOf σ (A.envAt k g st.data)) st2 ∨ AtStop st2) st1 := by
+      At2 k x.m0 fsz x.Out NoH B P' (gOf σ (A.envAt k g st.data)) st2 (rtRel x.σ0.own) ∨ AtStop st2) st1 := by
   have h17 := g17_of hA
   have hrs : rspOf st1.data = x.fb := by
     rw [rsp_leaf (o := 0) (by rw [hArs]; rfl) hm hrsp, h17]; exact BitVec.add_zero _
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  obtain ⟨⟨σr, hrtσ, -, -, hown, -⟩, -⟩ := hrt
+  have hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  obtain ⟨σr, hrtσ, -, -, hown, -, -⟩ := hrt
   have hstk : StackOk st1.data x.S' := (hx.rtPreF hrs hk1 hrtσ hown).1
-  obtain ⟨hfnw, hfm, -⟩ := hx.framePart (o := o) (n := n) hon
+  obtain ⟨hfnw, -, hfs⟩ := hx.framePart (o := o) (n := n) hon
+  have hfm : Mapped st1.data.dmem (off x.fb o) n := fun i hi ↦ hx.stackKept hk1 (hfs i hi)
   have hmapD : Mapped st1.data.dmem D n := fun i hi ↦ hx.outKept hk1 (hDo i hi)
   have hpre : MemcpyPre st1.data := by
     unfold MemcpyPre
     simp only [hrdi, hrsi, hrdx, hrs]
-    exact ⟨stackOk_zero hstk, hmapD, hfm.of_kept hk1, hDnw, hfnw, hap, hapR⟩
+    exact ⟨stackOk_zero hstk, hmapD, hfm, hDnw, hfnw, hap, hapR⟩
   refine (frameCall hA (by rw [hArs]; rfl) hAd hAb (hx.blockMap hA hArs hAl hC) hm hpc
       (Pc := fun m ↦ MemcpyPre m ∧ StackOk m x.S' ∧ m.df = false)
       (Qc := fun m m' ↦ UpToScratch x.S' MemcpyPost m m' ∧ m'.df = false) (Stp := AtStop)
@@ -128,7 +132,7 @@ theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
       (fun q hq ↦ absurd hq List.not_mem_nil) (by rw [hBrs]; rfl) hBd fun st2 ⟨hpost, hdf2⟩ ↦ ?_).mono
     fun st2 h ↦ by rwa [gC_nil] at h
   have hsrc : Mapped st1.data.dmem (reg st1.data .rsi) (reg st1.data .rdx).toNat := by
-    rw [hrsi, hrdx]; exact hfm.of_kept hk1
+    rw [hrsi, hrdx]; exact hfm
   have hsc : ∀ i < (reg st1.data .rdx).toNat,
       ¬ scratch st1.data x.S' (reg st1.data .rdi + BitVec.ofNat 64 i) := by
     rw [hrdi, hrdx]
@@ -141,7 +145,7 @@ theorem Ok.memcpyCall (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     hso.mono fun p h ↦ h.imp_right fun h ↦ .inr (hx.calleeOut hrs h).1
   obtain ⟨hal, hbd, hP⟩ := hB st2 hcp hso' hk2 hsv hdf2
   rw [gC_nil]
-  refine ⟨hso.mono fun p h ↦ ?_, hk2, hsv, fresh2_none (by rw [hBrs]; decide), hal, hbd, hP⟩
+  refine ⟨hso.mono fun p h ↦ ?_, Kept.toRel hk2, hsv, fresh2_none (by rw [hBrs]; decide), hal, hbd, hP⟩
   rcases h with h | h
   · obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
     exact .inr (.inl (.inr (.inr (hDo i hi))))
@@ -163,7 +167,7 @@ theorem Ok.inputs_copy (hx : Ok x) {d1 d2 : DataMem} {D : BitVec 64} {n : Nat}
 entry. -/
 theorem Ok.copyHead (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A P g st) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
+    (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hArs : A.rs = rsB) (hAl : A.labels = labsAt)
     (hAd : A.dirty = [(0, 0, fsz)]) (hAb : A.born = []) {l ci j : Nat} (hl : l < 3)
     (h0 : PCb x l 0 ci j g st1.data) (hin : ∀ p, x.y.inputs p → st1.data.dmem.get? p = x.m0.dmem.get? p)
     {S : SState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
@@ -177,7 +181,8 @@ theorem Ok.copyHead (hx : Ok x) (hms : MemcpySpec x.S') {A B : Cut2}
     (hkeep : KeepCtx g (gOf σ (A.envAt k g st.data)))
     (hpg : ∀ q ∈ [40, 41, 44, 46], gOf σ (A.envAt k g st.data) q = g q) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH B (Pmh x l gd gh gr gb) g' st2 ∧ KeepCtx g g') ∨ AtStop st2) st1 := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH B (Pmh x l gd gh gr gb) g' st2 (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st2)
+        st1 := by
   obtain ⟨hC, hrt, hdf, -, -, -, -, -, hs⟩ := id h0
   have hcN : cH x.y (tk g) ci j l ≤ cN x.y (tk g) l := Nat.min_le_left _ _
   obtain ⟨h8, hnw, hout⟩ := hx.dstOut hC hs hl
@@ -249,9 +254,9 @@ theorem m24var_eval {env : Env} {S : Sym} {a : Nat} (h : S.eval env = BitVec.ofN
 
 /-- **The side checked**: after the paddings, the side below `3`, or a panic. -/
 theorem ones16_side (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH side (Pside x) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH side (Pside x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, hbp, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hC := hbp.1
   have hsr := stops_rsp
@@ -328,9 +333,10 @@ theorem dst1_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Mac
 
 /-- **The leaves' head**: `memcpy` of its bytes into the side's leaves, then `m1`, or a panic. -/
 theorem side_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH side (Pside x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH side (Pside x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g' st' ∧ KeepCtx g g') ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
+        st := by
   obtain ⟨ci, j, h0, f50, f51⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hsr := stops_rsp
@@ -379,7 +385,7 @@ theorem side_step (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec x.S') {g : 
 /-- A block cut's word bytes are no output bytes. -/
 theorem Ok.bwordsNotOut (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out H c P g st) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hrs : c.rs = rsB) (hl : c.labels = labsAt) {ci j : Nat}
     (hC : BlockCtx x g ci j) {ws : List Write} (hwd : ∀ w ∈ ws, w.off + w.n ≤ sizeAt c.toCut w.r)
     {R : BitVec 64 → Prop} (hR : ∀ p, R p → x.y.Out p) :
     ∀ w ∈ ws, ∀ i < w.n, ¬ R ((c.envAt k g st.data).base w.r + BitVec.ofNat 64 (w.off + i)) := by
@@ -402,7 +408,7 @@ theorem Ok.bwordsNotOut (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → P
 then `B` with `Pmx`. -/
 theorem Ok.copyLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw : L.Walk) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH A P g st) (hAi : A.i = L.head) (hBi : B.i = L.out)
+    (hA : At2 k x.m0 fsz x.Out NoH A P g st (rtRel x.σ0.own)) (hAi : A.i = L.head) (hBi : B.i = L.out)
     (hArs : A.rs = rsB) (hAl : A.labels = labsAt) (hAd : A.dirty = [(0, 0, fsz)])
     (hBrs : B.rs = A.rs) (hBro : B.ro = A.ro) (hBborn : B.born = A.born) (hBd : B.dirty = A.dirty)
     (hBl : ∀ p ∈ B.labels, A.labels.lookup p.1 = some p.2) (hBv : B.vregs = [])
@@ -414,7 +420,7 @@ theorem Ok.copyLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (h
     (hB0 : g gB = BitVec.ofNat 64 (cB x.y (tk g) ci j l)) (hpos : 0 < cB x.y (tk g) ci j l)
     (hhead : NtHead L (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
       (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 st.data) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g) st := by
+    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g · (rtRel x.σ0.own)) st := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hcHN : cH x.y (tk g) ci j l ≤ cN x.y (tk g) l := Nat.min_le_left _ _
   have hcB : cB x.y (tk g) ci j l = (cN x.y (tk g) l - cH x.y (tk g) ci j l) -
@@ -487,7 +493,7 @@ theorem hl1_eval {env : Env} {D B : BitVec 64} {pos len : Nat} (hD : D = B + Bit
 
 /-- **A copy's rest without a 64-byte block**: the cut after the loop straight after the head. -/
 theorem Ok.midSkip (hx : Ok x) {A X : Cut2} {g : Nat → BitVec 64} {st st1 : MachineState}
-    {l gd gh gr gb gB : Nat} (hl : l < 3) (hA : At2 k x.m0 fsz x.Out NoH A (Pmh x l gd gh gr gb) g st)
+    {l gd gh gr gb gB : Nat} (hl : l < 3) (hA : At2 k x.m0 fsz x.Out NoH A (Pmh x l gd gh gr gb) g st (rtRel x.σ0.own))
     (hArs : A.rs = rsB) (hAd : A.dirty = [(0, 0, fsz)]) (hXrs : X.rs = rsB) (hXd : X.dirty = [(0, 0, fsz)])
     (hXal : X.aliases = blockAl) (hXbd : X.bounds = [(sideS, 3)]) {ci j : Nat}
     (h0 : PCb x l (cH x.y (tk g) ci j l) ci j g st.data) (hG : CopyG x l gd gh gr gb (tk g) ci j g)
@@ -498,7 +504,8 @@ theorem Ok.midSkip (hx : Ok x) {A X : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
     (hc : SBool.eval (A.envAt k g st.data)
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var gr) (.lit mask64)) (.lit 0)) = true)
     (hpc : st1.pc = Host.addrOf (k + X.i)) :
-    At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB) (gOf (σOf S [(.rax, gB)]) (A.envAt k g st.data)) st1 := by
+    At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB) (gOf (σOf S [(.rax, gB)]) (A.envAt k g st.data)) st1
+      (rtRel x.σ0.own) := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
   let env := A.envAt k g st.data
@@ -549,7 +556,7 @@ theorem Ok.midSkip (hx : Ok x) {A X : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
 (`Ok.copyLoop`) to `X`. The loop's registers at `N` are given by the edge's ghosts (`hregs`). -/
 theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hwk : L.Walk) {A N X : Cut2}
     {g : Nat → BitVec 64} {st st1 : MachineState} {l gd gh gr gb gB : Nat} (hl : l < 3)
-    (hA : At2 k x.m0 fsz x.Out NoH A (Pmh x l gd gh gr gb) g st)
+    (hA : At2 k x.m0 fsz x.Out NoH A (Pmh x l gd gh gr gb) g st (rtRel x.σ0.own))
     (hArs : A.rs = rsB) (hAd : A.dirty = [(0, 0, fsz)]) (hNrs : N.rs = rsB) (hNd : N.dirty = [(0, 0, fsz)])
     (hNl : N.labels = labsAt) (hNal : N.aliases = blockAl) (hNbd : N.bounds = [(sideS, 3)]) (hNi : N.i = L.head)
     (hXi : X.i = L.out) (hXrs : X.rs = N.rs) (hXro : X.ro = N.ro) (hXborn : X.born = N.born)
@@ -570,7 +577,7 @@ theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw
         ntVars (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
           (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 jj) :
     Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB)
-      (gOf σ (A.envAt k g st.data))) st1 := by
+      (gOf σ (A.envAt k g st.data)) · (rtRel x.σ0.own)) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
   let env := A.envAt k g st.data
@@ -580,7 +587,7 @@ theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw
   have hkeep : KeepCtx g (gOf σ env) := keep_gOf (env := env) hσ
   have h0' := hx.pcbLow hA hr0 hm hw hl h0 hcHN
   have hr1 := (hx.leaf hA (.inl hAd) hr0 hm (writes_edge hok)).2.2.2
-  have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk1 : KeptRel (rtRel x.σ0.own) x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hC2 : BlockCtx x (gOf σ env) ci j := hC.congr hkeep
   have h22 : tk (gOf σ env) = tk g := by simp only [tk, hkeep 22 (by decide)]
   have hs2 : (blkOf x.y (tk (gOf σ env)) j).side < 3 := by rw [h22]; exact hs
@@ -603,7 +610,7 @@ theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw
     · rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]
       exact hx.outKept hk1 (hout (cH x.y (tk g) ci j l + i) (by omega))
     · rw [ProverAsm.Witness.X64.Tramp.add_ofNat_add]
-      exact hk1 _ (hfr.2.1 _ (by omega))
+      exact hx.stackKept hk1 (hfr.2.2 _ (by omega))
   have hG' : CopyG x l gd gh gr gb (tk (gOf σ env)) ci j (gOf σ env) := by
     rw [h22]
     exact ⟨(hov gd (by simp)).trans g53, (hov gh (by simp)).trans g56, (hov gr (by simp)).trans g54,
@@ -624,14 +631,14 @@ theorem x1_words : ∀ w ∈ x1.words, w.off + w.n ≤ sizeAt nt1.toCut w.r := b
 
 /-- **The leaves' loop**: the rest's 64-byte blocks copied, then `x1`. -/
 theorem m1_loop (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g st) {ci j : Nat}
+    (hA : At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g st (rtRel x.σ0.own)) {ci j : Nat}
     (h0 : PCb x 0 (cH x.y (tk g) ci j 0) ci j g st.data) (hG : CopyG x 0 53 56 54 57 (tk g) ci j g)
     (hm : Match (m1.envAt k g st.data) wM1.S1 st1.data)
     (hc : SBool.eval (m1.envAt k g st.data)
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 54) (.lit mask64)) (.lit 0)) = false)
     (hpc : st1.pc = Host.addrOf (k + nt1.i)) :
     Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58)
-      (gOf (σOf wM1.S1 [(.rax, 58), (.rbp, 59), (.rcx, 60)]) (m1.envAt k g st.data))) st1 := by
+      (gOf (σOf wM1.S1 [(.rax, 58), (.rbp, 59), (.rcx, 60)]) (m1.envAt k g st.data)) · (rtRel x.σ0.own)) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
   let env := m1.envAt k g st.data
@@ -690,9 +697,9 @@ theorem m1_loop (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st st1
 
 /-- **After the leaves' head**: the leaves' loop when the rest holds a 64-byte block, then `x1`. -/
 theorem m1_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g st) :
+    (hA : At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g' st' ∧ KeepCtx g g') st := by
+      ∃ g', At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, ⟨g53, g56, g54, g57, g55⟩⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h

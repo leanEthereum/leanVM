@@ -2,7 +2,9 @@ module
 
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.Setup
 public import Bridge.ProverAsm.Statement.Runtime.Tls
 public import Bridge.ProverAsm.Statement.Runtime.Once
 
@@ -19,7 +21,9 @@ at `cell`; `off` is the `@DTPOFF` of the NTT's `SCRATCH` in every thread's block
 - a futex wake by `syscall`, `__tls_get_addr` and its procedure linkage table entry (`PltJmp`),
   `log10`, and the registration of a thread-local's destructor, `__cxa_thread_atexit_impl`;
 - the thread pool: its setup (`TOPOLOGY`, `POOL`) and its dispatch (`drain`);
-- std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`).
+- std's `Once::call`, for a closure meeting its own contract (`OnceCallSpec`);
+- `S` is at least the stack that the runtime's functions may use (`Runtime.budget`), which a call taken as one step
+  has (`LeafCallIn`, `RtCallIn`, `FreeIn`, `ReallocIn`), and `cell` is at `WORKER_ID`'s `@DTPOFF` in the block `tb`.
 
 `RuntimeContracts rt S Sw tb cell off` is what the end statements take: `Contracts` at the budget
 `S`, `drain`'s contract at every budget from `S` to `Sw`, the stack a worker thread gives a job,
@@ -40,14 +44,21 @@ namespace ProverAsm.Runtime
 
 @[expose] public section
 
+/-- The `@DTPOFF` operand of std's thread-local `CURRENT`, a thread's own handle. -/
+def currentDtpoffLabel : Label := "_RNvNtNtCs8ZKwes1zzDd_3std6thread7current7CURRENT@DTPOFF"
+
+/-- The runtime `rt` fits the budget `S` and the pinned code: its functions need at most `S` bytes of stack, and its law on the threads' records (`Runtime.inv_rec`) speaks of
+the pinned code's `CURRENT`. It narrows no caller's state (`Runtime.pre`). -/
+def RuntimeFits [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop := rt.budget ≤ S ∧ rt.current = addrOf currentDtpoffLabel ∧ ∀ σ, rt.pre σ
+
 /-- **The runtime's contracts.** -/
 def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
+  RuntimeFits rt S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧
     CxaThreadAtexitSpec rt S ∧
-    TopologyInitSpec rt S ∧ PoolInitSpec rt S off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
+    TopologyInitSpec rt S tb ∧ PoolInitSpec rt S tb off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
 
 /-- **The runtime's contracts at the end statements**: `Contracts` at the budget `S`, `drain`'s at
 every budget from `S` to the workers' `Sw`, and `Once::call`'s at every budget. -/

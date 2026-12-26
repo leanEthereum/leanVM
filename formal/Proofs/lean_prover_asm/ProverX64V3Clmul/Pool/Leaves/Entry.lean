@@ -108,14 +108,15 @@ theorem frame_apart (hx : Ok x) {b : BitVec 64} {n : Nat} (hnw : NoWrap b n) (hn
 /-- **New regions of input bytes are fresh**: at an edge to `B`, whose only writable region is
 the frame and whose regions from `p` on are input bytes not wrapping. -/
 theorem fresh_in (hx : Ok x) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {p : Nat}
-    (hk : Kept x.m0.dmem d.dmem) (hro : ∀ r < B.rs.length, r ∉ B.ro → r = 0) (hborn : B.born = [])
+    (hk : KeptRel (rtRel x.σ0.own) x.m0.dmem d.dmem) (hro : ∀ r < B.rs.length, r ∉ B.ro → r = 0) (hborn : B.born = [])
     (hr0 : B.rs[0]? = some (17, fsz + 8)) (h17 : g' 17 = x.fb) (hp : 1 ≤ p)
     (hnew : ∀ r, p ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) →
       0 < n ∧ NoWrap b n ∧ ∀ i < n, x.y.inputs (b + BitVec.ofNat 64 i)) :
     Fresh2 x.m0 d x.Out B g' p := by
   intro r hr b n hb
   obtain ⟨hn, hnw, hin⟩ := hnew r hr b n hb
-  refine ⟨fun i hi ↦ hk _ (hx.inputOff (hin i hi)).1, hnw, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
+  refine ⟨fun i hi ↦ hk.getRt (hx.inputOff (hin i hi)).2.2.1.1 (hx.inputOff (hin i hi)).1, hnw, fun r2 b2 n2 hne hb2
+      hro2 ↦ ?_,
     fun _ i hi ↦ hx.inputNotOut (hin i hi), fun h ↦ by rw [hborn] at h; cases h⟩
   have hr2 : r2 = 0 := by
     rcases hro2 with h | h
@@ -131,7 +132,7 @@ theorem fresh_in (hx : Ok x) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineDat
 /-- **A leaf that writes only the frame**: memory changes only on the claim's stack. -/
 theorem Ok.frameWrites {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st) (hr0 : c.rs[0]? = some (17, fsz + 8))
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own)) (hr0 : c.rs[0]? = some (17, fsz + 8))
     {S : SState} {d' : MachineData} (hm : Match (c.envAt k g st.data) S d') (hw : writesWithin S limF = true) :
     SameOutside st.data.dmem d'.dmem (scratchRet x.m0 x.S) ∧ Kept st.data.dmem d'.dmem := by
   have h17 : g 17 = x.fb := by
@@ -156,11 +157,16 @@ theorem Ok.stackOff (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.S p) :
   rw [Option.isNone_iff_eq_none.mp hu] at this
   cases this
 
+/-- A stack byte is still data memory: no call releases it. -/
+theorem Ok.stackKept (hx : Ok x) {d : DataMem} (hk : KeptRel (rtRel x.σ0.own) x.m0.dmem d) {p : BitVec 64}
+    (hp : scratchRet x.m0 x.S p) : (d.get? p).isSome :=
+  hk.getRt (hx.stackOff hp).1 (hx.stackMapped hp)
+
 /-- **Stack writes keep the runtime and the output's bytes.** -/
 theorem Ok.stackKeep (hx : Ok x) {d d' : MachineData} (hs : SameOutside d.dmem d'.dmem (scratchRet x.m0 x.S))
     (hk : Kept d.dmem d'.dmem) (hrt : Rt x d) :
     Rt x d' ∧ ∀ q, x.y.Out q → d'.dmem.get? q = d.dmem.get? q :=
-  ⟨ProverAsm.Witness.X64.Tramp.RtNowH.frame hrt hk hs fun _ h ↦ hx.stackOff h,
+  ⟨ProverAsm.Witness.X64.Tramp.RtNow.frame hrt hk hs fun _ h ↦ hx.stackOff h,
     fun q hq ↦ hs q fun h ↦ hx.apart q h (.inr hq)⟩
 
 /-- **The frame's dirty range carries over** an edge or a call whose source's dirty ranges, the

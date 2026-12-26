@@ -20,7 +20,7 @@ namespace ProverAsm.Witness.Merkle
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Witness.TranscriptTier XmssAsm.Witness
-open ProverAsm.Runtime.Witness (trivialRuntime)
+open ProverAsm.Runtime.Witness (trivialRuntime trivial_inv)
 open LeanVM.Protocol.KeccakHash
 
 set_option maxRecDepth 100000
@@ -83,7 +83,7 @@ theorem toNat_slot {i : Nat} (hi : i < 13) : (BitVec.ofNat 64 (0x2000 + 8 * i)).
   Nat.mod_eq_of_lt (by omega)
 
 /-- **The runtime's GOT slots**: each its own 8 bytes, holding its function's address. -/
-theorem gotSlotsN : GotSlots ⟨fun _ ↦ False, []⟩ dmN := by
+theorem gotSlotsN : GotSlots ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩ dmN := by
   refine ⟨fun l hl ↦ ⟨?_, ?_, fun _ _ h ↦ h⟩, fun _ hb ↦ by simp at hb,
     gotPairwise_of (base := 0x2000) fun l hl ↦ by
       rw [gotAddr_eqN hl]
@@ -100,7 +100,7 @@ theorem gotSlotsN : GotSlots ⟨fun _ ↦ False, []⟩ dmN := by
     omega
 
 /-- **`new(1, 1, 1, 1)`'s precondition holds**, at the stack `newS`. -/
-theorem new_pre : NewPre trivialRuntime newS ⟨fun _ ↦ False, []⟩ 1 1 1 1 mN := by
+theorem new_pre : NewPre trivialRuntime newS ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩ 1 1 1 1 mN := by
   have hstack : HoldsAt dmN (BitVec.ofNat 64 (rspN - newS)) (List.replicate newS 0) := holdsN (by simp [segsN])
   have hret : HoldsAt dmN (BitVec.ofNat 64 rspN) (wordBytes 0x12345678) := holdsN (by simp [segsN])
   have hres : HoldsAt dmN (BitVec.ofNat 64 resN) (List.replicate builderBytes 0) := holdsN (by simp [segsN])
@@ -116,7 +116,7 @@ theorem new_pre : NewPre trivialRuntime newS ⟨fun _ ↦ False, []⟩ 1 1 1 1 m
     have := hgot l hl
     simp only [InRange, BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat] at hr
     omega
-  refine ⟨⟨⟨by rw [mN_rsp]; decide, by rw [mN_rsp]; decide, fun i hi ↦ ?_⟩, trivial,
+  refine ⟨⟨⟨by rw [mN_rsp]; decide, by rw [mN_rsp]; decide, fun i hi ↦ ?_⟩, trivial_inv,
       ⟨fun _ hb ↦ by simp at hb, List.Pairwise.nil, fun _ hb ↦ by simp at hb⟩, fun _ _ h ↦ h, gotSlotsN,
       fun l hl i hi h ↦ ?_⟩,
     rfl, by rw [mN_rsp]; rfl, by rw [mN_rdi]; exact mapped_of hres (by simp), ?_, ⟨fun r hr ↦ ?_, ?_⟩,

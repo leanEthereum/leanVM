@@ -29,6 +29,7 @@ namespace ProverX64V3Clmul.KeccakGkr.WitLayer
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.WitnessLayer
 open NativeRustcX64.Sym.Cfg (stopS stop_call)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll)
+open NativeRustcX64.Sym.Cfg (stopS stop_call)
 
 @[expose] public section
 

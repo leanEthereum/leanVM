@@ -14,7 +14,8 @@ rows `[0, rows)` (`inline_spec` under `mle_jobSpec_live`), then the combine and 
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf clearIt)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff)
@@ -41,7 +42,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
     exact hq.2
   have hFnw := hb0.fb_noWrap
   unfold NoWrap at hFnw
-  have harea : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ¬ InRange a n q := fun ha hin ↦ by
+  have harea : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n → ¬ InRange a n q := fun ha hin ↦ by
     obtain ⟨j, hj', he'⟩ := eq_add_of_inRange hin
     exact ha.2.2.1 j hj' (he' ▸ hq0)
   have hblk : ∀ {a : BitVec 64} {n : Nat}, Blk σ X lines m0 σc linesc a n → ¬ InRange a n q := fun hb hin ↦ by
@@ -56,7 +57,7 @@ theorem AtGo.stack_not_J (h : AtGo i k rt S σ X lines m0 σc linesc pt table.le
   · rcases hJ with hJ | hJ | hJ
     · exact hblk h.high hJ
     · exact hblk h.low hJ
-    · exact harea he.tbA hJ
+    · exact harea he.tbA.ro hJ
   · obtain ⟨o, ho1, ho2, he'⟩ := mleY_word_frame hw
     rw [he'] at hJ
     exact hframe ho1 (by omega) hJ
@@ -108,7 +109,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     obtain ⟨-, ⟨hc, -⟩, -⟩ := h1'
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .r12) (reg st.data .r12))
       (BitVec.ofNat 64 0) = true at hc
-    rw [FillTab.and64_self, h.r12] at hc
+    rw [FillTab.and64_self_apply, h.r12] at hc
     simp only [CmpOp.apply, low_W64, beq_iff_eq] at hc
     have h0 := congrArg BitVec.toNat hc
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show table.length / 2 ^ lvOf pt < 2 ^ 64 from hrows64)] at h0
@@ -166,11 +167,12 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   -- The trampoline's precondition.
   have hnf : ∀ q, ¬ scratchRet m0 S q → ¬ InRange (fb m0) 8 q := fun q hs hin ↦
     hs (hb0.fb_scratch (by unfold InRange at hin ⊢; omega))
-  have hareaAg : ∀ {a : BitVec 64} {n : Nat}, Area S σ X lines m0 a n → ∀ q, InRange a n q →
+  have hareaAg : ∀ {a : BitVec 64} {n : Nat}, FillTab.AreaRo S σ X lines m0 a n → ∀ q, InRange a n q →
       st1.data.dmem.get? q = dz.get? q := fun ha q hq ↦ by
     obtain ⟨j, hj', rfl⟩ := eq_add_of_inRange hq
-    obtain ⟨o1, o2, o3⟩ := Area.off ha hj'
-    exact hag1 _ (fun he' ↦ hmid.not_shared o1 o2 o3 (he' ▸ hitS)) (hnf _ (ha.2.2.1 j hj'))
+    obtain ⟨o1, o2, o3⟩ := FillTab.AreaRo.off ha hj'
+    exact hag1 _ (fun he' ↦ hmid.not_W o1 o2 o3 (he' ▸ .inr (.inl (FillTab.inRange_self _))))
+      (hnf _ (ha.2.2.1 j hj'))
   have hfrw : ∀ {o : Nat} {q : BitVec 64}, 8 ≤ o → o + 8 ≤ 312 → InRange (fb m0 + BitVec.ofNat 64 o) 8 q →
       st1.data.dmem.get? q = dz.get? q := fun {o q} ho1 ho2 hq ↦ by
     rw [Runtime.inRange_iff (by rw [fb_off hb0 (by omega)]; omega), fb_off hb0 (by omega)] at hq
@@ -222,9 +224,9 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
   obtain ⟨d1, pc1⟩ := st1
   simp only at hpc1 hret1 hrsp1 hr14 hrbx hr13
   subst hpc1
-  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc d1
+  refine Eventually.bind (inline_spec hjob hdisp.pub.w0 hrowsP σc linesc hdisp.cellsGot d1
     ⟨hpreJ, heapPre_nil, ⟨hrtpre.2.1, hrtpre.2.2.1, hrtpre.2.2.2.2.1⟩, htls1, hoff⟩) fun st2 h2' ↦ ?_
-  rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2⟩ | hstop
+  rcases h2' with ⟨hpc2, hrsp2, hran, ⟨σ', lines', hstep, hnew⟩, hsv2, hdf2, hhk2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
   -- The claims write only the slots, the callee's stack and the runtime's memory.
@@ -243,9 +245,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
         rw [get?_mleEff, ite_eq_right_iff]; intro h; exact absurd (slot_in hok h.1.2.2 h.2) hq)
       (fun c hc ↦ hq (.inl (.inl hc))) _ _
   -- The pool is untouched.
-  have hpool : 2 ≤ X.T → PoolAt X.p X.wp X.T st2.data.dmem := fun hT ↦ by
-    refine ((hdisp.pool hT).of_agree (d' := st2.data.dmem) (σ' := σc) (fun q hq ↦ ?_)
-      (hdisp.pool hT).own).pool
+  have hpag : ∀ (_ : 2 ≤ X.T) q, PoolMem X.p X.wp X.T dz q ∨ Statics q → st2.data.dmem.get? q = dz.get? q := fun hT q hq ↦ by
     have hf : X.Fixed dz q := hq.elim (fun h ↦ .inl ⟨hT, h⟩) fun h ↦ .inr (.inr (.inl (.inl h)))
     have hs : X.Shared linesc dz q := Disp.shared_iff.mpr (.inl hf)
     have hqi : q ≠ X.it := fun he' ↦ by
@@ -263,17 +263,23 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
       · exact (hdisp.own q hs).1 ho
       · exact KeccakGkr.not_isNone_of_isSome (hkd1 _ (hdisp.mapped q hs)) hn
       · exact hdisp.linesApart j hj' q hl hf
+  have hpool : 2 ≤ X.T → PoolPre X.p X.wp X.T X.it X.cell σc st2.data.dmem := fun hT ↦
+    (hdisp.pool hT).of_agree hT (d' := st2.data.dmem) (σ' := σc) (hpag hT) (hdisp.pool hT).own
+  have hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc st2.data.dmem := fun hT ↦
+    .write_off (fun q hn hq ↦ hsv2.2 q (fun h ↦ hn (.inl (h.imp_right (·.imp_left (KeccakGkr.isNone_of_kept hkd1))))) (hkd1 q hq)) (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ hpag hT q (.inl
+      (hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
+        (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
   have hB : ∀ q, InRange (fb m0) 8 q → (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 64) ∨
-      FillTab.PoolOwn X dz q := fun q hq ↦ by
+      X.PoolW dz q := fun q hq ↦ by
     refine .inl ⟨hb0.fb_scratch' (by unfold InRange at hq ⊢; omega), ?_⟩
     rw [Runtime.inRange_iff (by omega)] at hq
     omega
   have hK : ∀ q, (scratch d1 Sc q ∨ RtMem σc X.T linesc d1.dmem q) →
-      (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ FillTab.PoolOwn X dz q ∨
+      (scratch m0 S q ∧ q.toNat < (fb m0).toNat) ∨ X.PoolW dz q ∨
         RtMem σc X.T linesc d1.dmem q := fun q hq ↦
     hq.elim (fun hsc ↦ .inl (hscr hsc)) fun h' ↦ .inr (.inr h')
   have hdone := claims_done hb0 he h (B := InRange (fb m0) 8) hB (d1 := d1) (d2 := st2.data) hag1 hkd1 hK
-    hran hstep hnew hsv2.2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool (hpc2.trans hret1)
+    hran hstep hnew hsv2.2 hhk2 (st2 := st2) (fun _ _ _ ↦ rfl) (fun _ h ↦ h) hpool hsi (hpc2.trans hret1)
     (by rw [hrsp2, hrsp1]) hdf2 ((hsv2.1 .r14 rfl).trans hr14) ((hsv2.1 .rbx rfl).trans hrbx)
     ((hsv2.1 .r13 rfl).trans hr13)
   exact tail_spec hp hfree hb0 he.rsp16 hdone

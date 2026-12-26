@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Desc
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormForm2
@@ -50,7 +50,7 @@ theorem rx_mid (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
     (hok : edgeOk2 [(19, .load 2 544 8)] (rx j) (rx (j + 1)) 2 Sy [] = true)
     (hcov : ((rx j).dirty ++ []).all (covered [(19, .load 2 544 8)] [] (rx j) (rx (j + 1))) = true)
     (hww : writesWithin Sy [] = true)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx j) (PRx rt σ0 m0 fs ns j) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx j) (PRx rt σ0 m0 fs ns j) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + j) g st := by
   obtain ⟨i, n, h, hT, ⟨hk, h23⟩, h8, h8', hND⟩ := hA.p
   rw [show (g 29).toNat - j = ((g 29).toNat - j - 1) + 1 by omega] at hND
@@ -70,43 +70,43 @@ theorem rx_mid (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS 
     exact inTree_lt (hg 4 (by decide)) (hg 20 (by decide)) (by unfold desc; omega)
 
 theorem rx0_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 0) (PRx rt σ0 m0 fs ns 0) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 0) (PRx rt σ0 m0 fs ns 0) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 0) g st :=
   rx_mid hp hpre hS (by decide) wRx0 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx1_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 1) (PRx rt σ0 m0 fs ns 1) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 1) (PRx rt σ0 m0 fs ns 1) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 1) g st :=
   rx_mid hp hpre hS (by decide) wRx1 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx2_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 2) (PRx rt σ0 m0 fs ns 2) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 2) (PRx rt σ0 m0 fs ns 2) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 2) g st :=
   rx_mid hp hpre hS (by decide) wRx2 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx3_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 3) (PRx rt σ0 m0 fs ns 3) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 3) (PRx rt σ0 m0 fs ns 3) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 3) g st :=
   rx_mid hp hpre hS (by decide) wRx3 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx4_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 4) (PRx rt σ0 m0 fs ns 4) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 4) (PRx rt σ0 m0 fs ns 4) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 4) g st :=
   rx_mid hp hpre hS (by decide) wRx4 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx5_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 5) (PRx rt σ0 m0 fs ns 5) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 5) (PRx rt σ0 m0 fs ns 5) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 5) g st :=
   rx_mid hp hpre hS (by decide) wRx5 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 theorem rx6_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 6) (PRx rt σ0 m0 fs ns 6) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 6) (PRx rt σ0 m0 fs ns 6) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 6) g st :=
   rx_mid hp hpre hS (by decide) wRx6 (by heavy_decide) (by heavy_decide) (by heavy_decide) hA
 
 /-- **The last load of 8**: 8 more steps, or the first leaf. -/
 theorem rx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 7) (PRx rt σ0 m0 fs ns 7) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (rx 7) (PRx rt σ0 m0 fs ns 7) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 (9 + 7) g st := by
   obtain ⟨i, n, h, hT, ⟨hk, h23⟩, h8, h8', hND⟩ := hA.p
   rw [show (g 29).toNat - 7 = ((g 29).toNat - 8) + 1 by omega] at hND
@@ -153,7 +153,7 @@ theorem rx7_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (h
 
 /-- **The descent a step at a time**: another step, the first leaf, or the loop by 8. -/
 theorem rd_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) rd (PRd rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) rd (PRd rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 8 g st := by
   obtain ⟨i, n, h, hT, ⟨hk, h23⟩, h22, hlt, h28, hND⟩ := hA.p
   have hle : (g 28).toNat ≤ h := by omega

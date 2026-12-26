@@ -37,7 +37,7 @@ theorem loop_regions {pc ret : Nat} {w : List Write} (g : Nat → BitVec 64) :
     (loopCut pc ret w).regions g = [(g 17, 104), (g 5, 24), (g 30, 24), (g 35, 24)] := rfl
 
 /-- **The loop's bases**: the source form at `start + 24 i`, the slot at `ptr + 24 l + 24 i`. -/
-theorem loop_bases {pc ret : Nat} {w : List Write} (hA : At2 k m0 96 Ou Hh (loopCut pc ret w) P g st) :
+theorem loop_bases {pc ret : Nat} {w : List Write} (hA : At2 k m0 96 Ou Hh (loopCut pc ret w) P g st (rtRel (σX σ0 b).own)) :
     g 30 = g 4 + g 31 ∧ g 35 = g 32 + g 31 := by
   have h2 := hA.m.aliases srcAt 2 0 rfl
   have h3 := hA.m.aliases dstAt 3 0 rfl
@@ -50,7 +50,8 @@ theorem loop_bases {pc ret : Nat} {w : List Write} (hA : At2 k m0 96 Ou Hh (loop
 /-- **The source form `i` and its slot are new regions** of a loop cut: the form the function's to read, the slot
 `l + i < cap` of the buffer, apart from the frame, the `Vec` and each other. -/
 theorem fresh_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
-    {d : MachineData} (hk : Kept m0.dmem d.dmem) {g' : Nat → BitVec 64} {pc ret : Nat} {w : List Write}
+    {d : MachineData} (hk : KeptRel (rtRel (σX σ0 b).own) m0.dmem d.dmem) {g' : Nat → BitVec 64} {pc ret : Nat}
+    {w : List Write}
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 96) (h5 : g' 5 = reg m0 .rdi) {i : Nat} (hi : i < fs.length)
     (h30 : g' 30 = off (reg m0 .rsi) (24 * i)) {b' : Buf} (h35 : g' 35 = b'.ptr + BitVec.ofNat 64 (24 * (l + i)))
     (hli : l + i < b'.cap) {σ : RtState} {ts' : List (Option Node)}
@@ -108,7 +109,7 @@ theorem fresh_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [h30]
-    refine ⟨fun j hj => hk _ (hsrc j hj).1, hnw2, fun r2 b2 n2 hne hb2 _ => ?_, fun _ j hj => (hsrc j hj).not_out hC,
+    refine ⟨fun j hj => hk.getRt (hsrc j hj).2.1 (hsrc j hj).1, hnw2, fun r2 b2 n2 hne hb2 _ => ?_, fun _ j hj => (hsrc j hj).not_out hC,
       fun hb => absurd hb (by simp [loopCut])⟩
     rw [loop_regions] at hb2
     match r2, hb2 with
@@ -135,7 +136,7 @@ theorem fresh_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
 /-- **A leaf to `head`** before form `i`, under `σ` (the low ghosts kept; 30 and 35 `start` and the slots' start
 plus RBX's new value): the source form and its slot new. -/
 theorem to_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {A : Cut2}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st) {Sy : SState} {st' : MachineState}
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st (rtRel (σX σ0 b).own)) {Sy : SState} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + head.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A head 2 Sy lim = true)
     (h4 : sv σ 4 = .var 4) (h5 : sv σ 5 = .var 5) (h17 : sv σ 17 = .var 17) {e31 e32 : Sym}
@@ -146,7 +147,7 @@ theorem to_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
         Hp (σX σ0 b) m0 (gOf σ (A.envAt k g st.data)) a)
     {i : Nat} (hP : LoopP rt σ0 b l fs m0 i (gOf σ (A.envAt k g st.data)) st'.data) :
     At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i)
-      (gOf σ (A.envAt k g st.data)) st' := by
+      (gOf σ (A.envAt k g st.data)) st' (rtRel (σX σ0 b).own) := by
   have e4 : gOf σ (A.envAt k g st.data) 4 = reg m0 .rsi := by
     simp only [gOf, h4, Sym.eval]; exact hA.fixed.regs .rsi
   have e5 : gOf σ (A.envAt k g st.data) 5 = reg m0 .rdi := by
@@ -178,7 +179,7 @@ theorem to_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S []
 /-- **A leaf of the loop keeps the heap**: it writes the frame (region 0) or the slot (region 3) after the clones
 `fs'` (their trees `ts1` among the heap's); the heap's trees keep their bytes. -/
 theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {A : Cut2}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st) {Sy : SState} {st' : MachineState}
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) A P g st (rtRel (σX σ0 b).own)) {Sy : SState} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true)
     (hl : lim.all (fun q => (q.1 == 0 && decide (q.2.2 ≤ 104)) || (q.1 == 3 && decide (q.2.2 ≤ 24))) = true)
@@ -228,8 +229,8 @@ theorem heap_leaf (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
       obtain ⟨j, hj, rfl⟩ := addr_of_range (b := b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length))) (a := a) (n := 24)
         (by rw [e]; omega) (by rw [e]; omega)
       exact .inr ⟨j, by omega, hlt, addr_add _ _ _⟩
-  refine heap_frame hH hsl hsub hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (fun a ha => ?_)
-    fun lb hl t ht ha => ?_
+  refine heap_frame hH hsl hsub hle (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+    (fun a ha => ?_) fun lb hl t ht ha => ?_
   · rcases hcase a ha with ⟨hsr, hmap, hno, -⟩ | ⟨j, hj, hlt, rfl⟩
     · exact ⟨fun hv => (hvec a hv).2.2.1 hsr, .inl ⟨hmap, hno⟩⟩
     · refine ⟨fun hv => not_mine_of_new (buf_byte hnb (o := 24 * (l + fs'.length) + j) (by omega)).1

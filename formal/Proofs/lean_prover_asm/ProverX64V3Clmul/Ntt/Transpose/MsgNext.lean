@@ -23,7 +23,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A message lane's next row** (`c240` to `c240`), its row `r` copied. -/
 theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st) (hPL : PL x g st.data)
+    (hA : At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g st (rtRel x.Rel)) (hPL : PL x g st.data)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {st' : MachineState}
     (hm : Match (c240.envAt k g st.data) w240.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + 240))
     (hW : ∀ a, InLim (c240.envAt k g st.data) [(14, 0, 8)] a → InRange (g 54) (8 * x.c.chunk) a)
@@ -34,7 +34,7 @@ theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (e59 : g 59 = BitVec.ofNat 64 (8 * (x.c.tileRows - 1 - r)))
     (hR' : Rows x (g 54) (g 30).toNat (g 47).toNat (r + 1) st'.data.dmem)
     (hF' : Filled x (g 54) (g 30).toNat (g 47).toNat st'.data.dmem) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' ∧ g' 47 = g 47 ∧
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 ∧
       (g' 57).toNat < (g 57).toNat := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, -⟩ := hPL
   have hTS0 := hTS
@@ -57,7 +57,7 @@ theorem msg_next (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have hg := hx.geom
   set lane := (g 47).toNat with hl
   set t := (g 30).toNat with htd
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hcL : x.c.chunk ≤ 8 * l.2 := by omega
   have hnwT : (g 54).toNat + 8 * x.c.chunk ≤ 2 ^ 64 := by rw [e54]; omega
   have hs1 : (r + 1) * x.c.rowWords = r * x.c.rowWords + x.c.rowWords := Nat.succ_mul _ _

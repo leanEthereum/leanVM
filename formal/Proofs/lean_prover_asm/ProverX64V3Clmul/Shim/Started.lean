@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Start
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 public meta import ProverX64V3Clmul.Shim.Start
@@ -35,7 +36,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 /-- **Past the rate's and the buffer's checks**: from `startOk` to the second drop loop (a bad
 input) or `cpu::prove`'s call. -/
 theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
   have he := G.he
@@ -122,7 +123,7 @@ theorem startOk_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : Machine
 /-- **The run `start` returned**: its words in the slot of `d`, its blocks handed out since the
 call `m1`, to give back. -/
 theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow c σ m1.dmem)
-    (hk1 : Kept c.m0.dmem m1.dmem) (hn2 : RtNow c σ' d) {A : Areas}
+    (hk1 : KeptRel (rtRel c.σ₀.own) c.m0.dmem m1.dmem) (hn2 : RtNow c σ' d) {A : Areas}
     {pI pH pA pNB pNL pS pE pV : Nat} {o : List Bool} (henc : Encodes x A)
     (hmf : x.adv.mainFrame < 2 ^ 32)
     (hareas : ProverAsm.Model.Shim.AreaOk pI A.instructions.length 8 ∧
@@ -173,7 +174,7 @@ theorem run_of {σ σ' : RtState} {m1 : MachineData} {d : DataMem} (hn1 : RtNow 
 /-- **After `start`**: its failure, the return with its status; its success, the run, then the
 checks and `cpu::prove`. -/
 theorem started_final (G : Hyps PR C c x R) {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have he := G.he
   obtain ⟨hdf, hg66, hg67, σ, m1, σ', hn1, hk1, hn2, A, pI, pH, pA, pNB, pNL, pS, pE, pV, o, henc,

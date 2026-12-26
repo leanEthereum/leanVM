@@ -49,7 +49,7 @@ def Out (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : ProductsArgs) (x : Bit
 /-- The frame's heap part: what `ProductsPost` lets the body change besides the stack, the frame's
 writes `DispatchMem` (the runtime's memory, the unmapped, the pool's, the workers' scratches) and the
 arguments' regions. -/
-def Hp (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
+def Hp [Kraken.Labels] (S : Nat) (σ0 : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (a : ProductsArgs)
     (m0 : MachineData) : (Nat → BitVec 64) → BitVec 64 → Prop :=
   fun _ p => DispatchMem S σ0 pool wp T sc m0 p ∨ InRegions (a.regions m0) p
 
@@ -345,7 +345,7 @@ theorem static_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {l : Labe
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
-  have hsa := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2
+  have hsa := fun (x : BitVec 64) (h : DispatchReads pool wp T cell m0.dmem x) => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.2.2.2.1 x (.inl h)
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hnw hlnw
   have hx : ∀ i < n, (addrOf l + BitVec.ofNat 64 i).toNat = (addrOf l).toNat + i :=
@@ -378,7 +378,7 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
   have hRS := hpre.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hPF := hpre.2.2.2.2.2.2.2.2.2.2.2.1
   obtain ⟨-, hNT, hNP, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, hpool, -, -⟩ := hpre.2.2.2.1
+  obtain ⟨⟨perf, eff, ht0, ht8, ht16, -⟩, -, -, -, -, -, -, hpoolm, hnp⟩ := hpre.2.2.2.1.1
   obtain ⟨⟨hlnw, -⟩, -, -⟩ := leaves_region hpre
   unfold NoWrap at hlnw
   have hlr : (reg m0 .rsi, 3 * leavesBytes) ∈ a.regions m0 := by simp [ProductsArgs.regions]
@@ -402,13 +402,13 @@ theorem consts_ok (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) : ∀ c �
     omega
   · exact static_ok (n := 20) hpre hNT (by decide) (Mapped.append (Mapped.append ht0.1 ht8.1) ht16.1)
       (fun i hi => .inr (.inl (inRange_add_self (by unfold topoBytes; omega)))) (by decide)
-  · exact static_ok (n := 12) hpre hNP (by decide) (Mapped.append hpool.pool.1.1 hpool.pool.2.1.1)
+  · exact static_ok (n := 12) hpre hNP (by decide) hpoolm
       (fun i hi => .inr (.inr (.inl (inRange_add_self (by unfold poolStaticBytes; omega))))) (by decide)
   · obtain ⟨⟨hnw, hst⟩, hra⟩ := hPF
     have hpc : TranscriptTier.panicCountAddr = addrOf globalPanicCountLabel := rfl
     rw [hpc] at hnw hst hra
     unfold NoWrap at hnw
-    refine ⟨hnw, (ProverX64V3Clmul.Runtime.PoolAt.noPanic hpool.pool).1, hst, ?_,
+    refine ⟨hnw, hnp.1, hst, ?_,
       fun i hi => (hRS _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))).2 i hi |>.1,
       by rw [show tableAlign globalPanicCountLabel = 1 by decide]; exact Nat.mod_one _,
       fun i hi ⟨r, hr, hx⟩ => hra _ ⟨_, List.mem_singleton_self _, inRange_add_self hi⟩
@@ -538,7 +538,7 @@ theorem stack_fresh (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 4
 /-- **The runtime at the entry**, as `RtAt` states it. -/
 theorem rtAt_entry (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) :
     RtAt rt σ0 m0 σ0 m0 :=
-  ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1⟩, fun _ h => .inl h⟩
+  ⟨(pre_rt hpre).2.1, ⟨(pre_rt hpre).2.2.1, (pre_rt hpre).2.2.2.2.1, rfl, rfl⟩, fun _ h => .inl h⟩
 
 /-- **The runtime across writes to the stack** (the frame, the local area): its state kept. -/
 theorem rtAt_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
@@ -590,7 +590,7 @@ theorem callee_out (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Na
 /-- **A callee's runtime precondition**, entered by a call from the local area's base. -/
 theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : Nat}
     (hSr : Sr + 3200 ≤ S) {l : BitVec 64} (hl : LocOk m0 l) {σ : RtState} {d : MachineData}
-    (hd : rspOf d = l - 8#64) (hk : Kept m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+    (hd : rspOf d = l - 8#64) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hrt : RtAt rt σ0 m0 σ d) : RtPre rt Sr σ d := by
   have hs := pre_stack hpre
   have := hs.1
   have := hs.2.1
@@ -598,7 +598,7 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
   obtain ⟨-, hl1, hl2⟩ := hl'
   have h8 : (l - 8#64).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
   refine ⟨⟨by rw [hd]; omega, by rw [hd]; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1.1, fun x hx ho => ?_,
-    hrt.2.1.2, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
+    hrt.got, fun l' hl' i hi h => (pre_rt hpre).2.2.2.2.2 l' hl' i hi (callee_stack hpre hSr hl hd h).1⟩
   · have he : rspOf d - BitVec.ofNat 64 Sr + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (l.toNat - 8 - Sr + i - ((rspOf m0).toNat - S)) := by
       apply BitVec.eq_of_toNat_eq
@@ -606,7 +606,9 @@ theorem callee_rtPre (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {Sr : 
         toNat_add_ofNat _ _ (by rw [rsp_sub_toNat hs le_rfl]; omega), rsp_sub_toNat hs le_rfl]
       omega
     rw [he]
-    exact hk _ (hs.2.2 _ (by omega))
+    refine hk.getRt (fun ho => (pre_rt hpre).2.2.2.1 _ ?_ ho) (hs.2.2 _ (by omega))
+    unfold scratchRet
+    exact inRange_add_self (by omega)
   · obtain ⟨hsr, -⟩ := callee_stack hpre hSr hl hd hx
     rcases hrt.2.2 x ho with h | h
     · exact (pre_rt hpre).2.2.2.1 x hsr h
@@ -764,13 +766,13 @@ theorem LeavesIn.stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {d d
 /-- **The transcript across writes** that keep the live blocks and memory and miss the arguments'
 regions and the round constants where they are data memory. -/
 theorem psPre_keep {σ σ' : RtState} {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hl : KeepsLive σ σ')
-    (hk : Kept d d') {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
+    {R : BitVec 64 → Prop} (hs : SameOutside d d' R)
     (hR : ∀ x, InRegions (a.regions m0 ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) x →
       (d.get? x).isSome → ¬R x) :
     PsPre σ' (reg m0 .rdx) a.ps d' := by
   obtain ⟨hP, hg, hrc⟩ := h
   have hlen : ProverAsm.Statement.Keccak.rcBytes.length = TranscriptTier.rcSize := ProverAsm.Keccak.X64.Scalar.rcBytes_length
-  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keep_regions hP hl hk hs fun p ⟨r, hr, hp⟩ => ?_, hg,
+  refine ⟨ProverAsm.Transcript.X64Tier.ProverStateAt.keepL_rt hP hl hs fun p ⟨r, hr, hp⟩ => ?_, hg,
     fun i hi => (hs _ (hR _ ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
       ProverAsm.Transcript.X64Tier.inRange_add _ (hlen ▸ hi)⟩ (by rw [hrc i hi]; rfl))).trans (hrc i hi)⟩
   obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hp
@@ -832,9 +834,9 @@ theorem inputs_not_rodata (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {
 
 /-- **The transcript across writes to the stack.** -/
 theorem psPre_stack (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) {σ : RtState}
-    {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (hk : Kept d d') {R : BitVec 64 → Prop}
+    {d d' : DataMem} (h : PsPre σ (reg m0 .rdx) a.ps d) (_ : Kept d d') {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hR : ∀ x, R x → scratchRet m0 S x) : PsPre σ (reg m0 .rdx) a.ps d' :=
-  psPre_keep h (fun _ h => h) hk hs fun x hx _ hr => regionsRc_not_stack hpre hx (hR x hr)
+  psPre_keep h (fun _ h => h) hs fun x hx _ hr => regionsRc_not_stack hpre hx (hR x hr)
 
 end
 

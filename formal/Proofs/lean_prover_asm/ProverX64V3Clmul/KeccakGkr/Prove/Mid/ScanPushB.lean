@@ -66,7 +66,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **The entry's address** at a push's cut (alias `pushAt b n` of region `9`): ghost `75`. -/
 theorem g75_eq {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
     (hrs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
     (hal : A.aliases = reAlias :: [(pushAt b n, 9, 0)]) :
     (pushAt b n).eval (A.envAt k g st.data) = g 75 := by
@@ -82,7 +82,7 @@ theorem g75_eq {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
 /-- **From phase `b`'s inner loop to a push** (`c361` to `c337`, `c523` to `c584`): the pair's
 weight `o` nonzero, so slot `s` weighted; room in the `Vec`; region `9` the entry. -/
 theorem push_entryB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) {b n cp : Nat}
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
@@ -95,7 +95,7 @@ theorem push_entryB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
     (hcv : (A.dirty ++ lim0).all (covered [(75, pushAt b n)] [] A B) = true)
     (hroom : (SBool.cmp .eq .W64 (.var n) (.var cp)).eval (A.envAt k g st.data) = false)
     {o : Nat} (ho : o < 2) (hw : (wTest o).eval (A.envAt k g st.data) = false) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PPush c t) g' st' ∧ sOf g' = sOf g := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PPush c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -169,7 +169,7 @@ theorem push_entryB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
 /-- **A push's leaf** (from `c337`, `c414`, `c584`): the leaf writes below `mu` and the entry, the
 slot into it; the scans' facts kept, the `Vec` with slot `s` pushed. -/
 theorem push_doneB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
     (hAal : A.aliases = reAlias :: [(pushAt b n, 9, 0)])
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n)
@@ -237,7 +237,7 @@ theorem push_doneB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
 /-- **A push's entry's bytes**: in its table's `Vec`'s block, outer memory or unmapped at the
 entry. -/
 theorem push_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
     (hAal : A.aliases = reAlias :: [(pushAt b n, 9, 0)])
     (hbV : ∀ g, slotsBuf g t = g b) (hnV : ∀ g, slotsCnt g t = g n) :
@@ -261,7 +261,7 @@ theorem push_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState
 /-- **A push's leaf at a cut** that drops the entry (region `9`), its new regions from `p` on
 fresh: `edge_stepD` with `push_doneB`'s facts. -/
 theorem push_edge (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PPush c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (75, 8)]) {b n : Nat}
     (hAal : A.aliases = reAlias :: [(pushAt b n, 9, 0)])
     (hAd : A.dirty = [(0, 0, 2008), (3, 0, 288), (9, 0, 8)])
@@ -282,7 +282,7 @@ theorem push_edge (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat 
     (hP : ScanK c (preBl g t ++ tblBl g t) g st'.data → Prior c t g st'.data →
       UsizesAt st'.data.dmem (slotsBuf g t) (slotsUpto (wM c t) (sOf g + 1)) →
       PB' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k c.m0 2008 (Out c) NoH B PB' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k c.m0 2008 (Out c) NoH B PB' (gOf σ (A.envAt k g st.data)) st' (rtRel (RelC c)) := by
   obtain ⟨hsk, hpr, hu⟩ := push_doneB he ht hA hArs hAal hbV hnV hm hW hw
   exact edge_stepD he hA (r := 9) (b := g 75) (n := 8) (regions9 hArs) hAd hm hpc hok hcv h17 hB0
     (hfr hsk) hal hBbd hbd (push_out hA hArs hAal hbV hnV) (hP hsk hpr hu)

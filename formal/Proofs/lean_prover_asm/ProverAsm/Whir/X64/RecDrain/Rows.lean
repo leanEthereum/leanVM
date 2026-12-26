@@ -65,7 +65,7 @@ theorem erow (hpre : Pre rt S P c σ0 m0) {i : Nat} (hi : i < P.eq.length) :
 
 /-- **The rows' regions of an inner loop's head**, fresh at its edges. -/
 theorem fresh_rows (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' : Nat → BitVec 64}
-    {d : MachineData} (hk : Kept m0.dmem d.dmem) (hB : Std0 B = true) (hlen : B.rs.length = 12)
+    {d : MachineData} (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hB : Std0 B = true) (hlen : B.rs.length = 12)
     (hro : B.ro = ro0 ++ [10, 11]) (hborn : B.born = [])
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 112) (h5 : g' 5 = P.data) (h18 : g' 18 = tabA)
     (hb : Bases P c g') {i : Nat} (hi : i < P.p.length)
@@ -93,7 +93,7 @@ theorem fresh_rows (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S) {B : Cut2} {g' 
     · exact ⟨enw, em, es⟩
   obtain ⟨hnw, hm, hsl⟩ := hfacts
   have hrr : rr = 10 ∨ rr = 11 := by rcases hrow with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
-  refine ⟨fun j hj => hk _ (hm j hj).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
+  refine ⟨fun j hj => hk.getRt (hm j hj).2.1 (hm j hj).1, hnw, fun r2 b2 n2 hne hb2 hro2 => ?_,
     fun _ j hj => (hm j hj).not_out hpre, fun h => by simp [hborn] at h⟩
   have hr2 : r2 < 12 := by have := regions_lt (B := B.toCut) hb2; omega
   rw [hro] at hro2

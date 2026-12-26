@@ -6,7 +6,7 @@ public import ProverX64V3Clmul.Runtime.Live
 /-!
 # `mle_eval_par`'s run from the entry to `high` (x86-64)
 
-- `MleEvalParPre.base`: the entry's `Base`, for the dispatch `mleDisp` of the worker `w0`.
+- `MleEvalParPre.base`: the entry's `Base`, for the dispatch `mleDisp`.
 - `Mid.start`: `Mid` at the call of `packed_eq` (`AtPacked`), the frame's `304` bytes written.
 - `Mid.compose`: `Mid` across a callee whose effect is a `Frame` from the frame's base that writes
   its stack, the frame's locals, the dispatch's bytes, `Born` bytes and the result, gives the runtime
@@ -17,7 +17,8 @@ public import ProverX64V3Clmul.Runtime.Live
 
 namespace ProverX64V3Clmul.Mle.EvalPar
 
-open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverX64V3Clmul.Runtime
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Commit.MleEvalPar
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt Area Born Gf gf_iff mleDisp DispParts)
@@ -32,17 +33,14 @@ public section
 variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {T : Nat}
   {pool wp cell : BitVec 64} {sc : Scratches} {table : List K} {point : List E} {m : MachineData}
 
-/-- **The entry's `Base`**, for the dispatch `mleDisp` of the worker `w0` at `cell`. -/
+/-- **The entry's `Base`**, for the dispatch `mleDisp`. -/
 theorem _root_.ProverAsm.Contract.Commit.MleEvalPar.MleEvalParPre.base
-    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) (hS : stackNeed Sc ≤ S) {w0 : Nat}
-    (hw0 : WordAt m.dmem cell 8 w0) (hlt : w0 < T) :
-    Base rt S Sc σ (mleDisp T pool wp cell w0 sc) sc.lines m := by
+    (hpre : MleEvalParPre rt S σ T pool wp cell sc table point m) (hS : stackNeed Sc ≤ S) :
+    Base rt S Sc σ (mleDisp T pool wp cell sc σ.thr) sc.lines m := by
   have hp := hpre.parts
   have hmap : Mapped m.dmem (reg m .rdi) 24 := hpre.2.2.2.2.2.2.2.2.2.1
-  refine ⟨hp.rt, hS, hp.dispAt hw0 hlt, fun q hq ↦ hp.stack q hq, ?_⟩
+  refine ⟨hp.rt, hS, hp.dispAt, fun q hq ↦ hp.stack q hq, ?_, hp.there⟩
   exact hp.area (r := (reg m .rdi, 24)) (by simp [mleRegions])
-    (fun h ↦ by cases congrArg Prod.snd h) (fun h ↦ by cases congrArg Prod.snd h)
-    (fun h ↦ by have := congrArg Prod.snd h; simp [vtableCall] at this)
     (fun h ↦ by cases congrArg Prod.snd h) le_rfl hmap
 
 end
@@ -65,10 +63,10 @@ theorem Mid.start (hb0 : Base rt S Sc σ X lines m0) {st : MachineState} (h : At
       (fun l hl i hi hq ↦ hb0.rt.2.2.2.2.2 l hl i hi (hfr _ hq))).mono
       (fun q hq ↦ .inl (hb0.fb_scratch' hq)) fun _ h ↦ False.elim h,
     fun b hb _ _ ↦ hb, fun i hi q hq ↦ .inl ⟨i, hi, hq⟩,
-    DispAt.of_agree hb0.disp h.kept (fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq)
-      (fun q hq ↦ (hb0.disp.own q hq).1) fun i hi ↦ (hb0.disp.tls i hi).2.1,
-    fun hT q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 (Disp.shared_of_array hT hq),
-    ⟨fun j hj ↦ hsame _ fun hin ↦ ?_, h.push⟩⟩
+    hb0.disp.of_kept h.kept fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq,
+    fun hT ↦ hb0.disp.since_write hT h.kept fun q hq ↦ hsame q fun hin ↦ (hb0.stack_byte (hfr q hin)).2.2.1 hq,
+    ⟨fun j hj ↦ hsame _ fun hin ↦ ?_, h.push⟩,
+    HoleKept.of_sameOutside hsame fun q hq ↦ (hb0.stack_byte (hfr q hq)).1⟩
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   rw [Runtime.inRange_iff (by rw [h5]; omega), h5, toNat_add (by omega)] at hin
@@ -80,8 +78,8 @@ variable [Kraken.Labels] in
 theorem Mid.W_wf {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) {q : BitVec 64} (hq : X.W linesc m.dmem q) :
     Wf S σ X lines m0 q := by
-  rcases hq with ⟨hT, hpm⟩ | hit | hl
-  · exact .inr (.inr (.inl (.inl ⟨hT, (poolMem_congr (h.arr hT) q).mp hpm⟩)))
+  rcases hq with hp | hit | hl
+  · exact .inr (.inr (.inl (.inl (FillTab.Disp.poolW_since h.started hp))))
   · exact .inr (.inr (.inl (.inr (.inl hit))))
   · obtain ⟨i, hi, hl⟩ := hl
     rcases h.newLines i hi q hl with hl' | hb
@@ -90,13 +88,14 @@ theorem Mid.W_wf {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machin
 
 /-- **`Mid` across a callee** from the frame's base, with `T ≤ S - 304` bytes of stack: its effect a
 `Frame` that writes its stack, the frame's first `256` bytes, the dispatch's bytes, `Born` bytes and
-the result, gives the runtime the scratches' lines, keeps the live blocks but the lines, and leaves
-the dispatch's shared memory with new lines made of the memory the runtime could change. -/
+the result, gives the runtime the scratches' lines, keeps the live blocks but the lines, leaves the
+hole alone, and leaves the dispatch's shared memory with new lines made of the memory the runtime
+could change. -/
 theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : MachineData}
     (h : Mid rt S σ X lines m0 σc linesc m) (hb0 : Base rt S Sc σ X lines m0)
     (hrsp : rspOf m = fb m0) {T : Nat} (hT : T + 304 ≤ S) {σc' : RtState}
     {linesc' : Nat → BitVec 64 × Nat} {Wc Gc : BitVec 64 → Prop} {m' : MachineData}
-    (hf : Frame rt σc σc' Wc Gc m m')
+    (hf : Frame rt σc σc' Wc Gc m m') (hhk : HoleKept m m')
     (hW : ∀ q, Wc q → scratch m T q ∨ InRange (fb m0) 256 q ∨ X.W linesc m.dmem q ∨ Gf σ X lines m0 q ∨
       InRange (reg m0 .rdi) 24 q)
     (hG : ∀ q, Gc q → ∃ i < X.T, InRange (lineBlock (linesc i)).1 (lineBlock (linesc i)).2 q)
@@ -104,7 +103,7 @@ theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Mac
     (hnl : ∀ i < X.T, ∀ q, InRange (lineBlock (linesc' i)).1 (lineBlock (linesc' i)).2 q →
       RtMem σc X.T linesc m.dmem q)
     (hD : DispAt X σc' linesc' m'.dmem)
-    (harr : 2 ≤ X.T → ∀ q, InRange X.wp (workerBytes * X.T) q → m'.dmem.get? q = m.dmem.get? q) :
+    (hsi : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc m.dmem σc' linesc' m'.dmem) :
     Mid rt S σ X lines m0 σc' linesc' m' := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
@@ -116,8 +115,8 @@ theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Mac
     exact h.newLines i hi q hl
   refine ⟨(h.frame.trans hf).mono (fun q hq ↦ hq.elim id fun hw ↦ ?_) (fun q hq ↦ hq.elim id (hgf q)),
     fun b hb hpos hne ↦ hlive b (h.live b hb hpos hne) hpos (h.live_ne_line hb0 hb hpos hne),
-    fun i hi q hq ↦ ?_, hD, fun hT' q hq ↦ (harr hT' q hq).trans (h.arr hT' q hq),
-    h.saves.of_agree fun q hq ↦ ?_⟩
+    fun i hi q hq ↦ ?_, hD, fun hT' ↦ (h.since hT').trans (hsi hT'),
+    h.saves.of_agree fun q hq ↦ ?_, h.hole.trans hhk⟩
   · rcases hW q hw with hw | hw | hw | hw | hw
     · exact .inl (hsc q hw)
     · exact .inl (hb0.fb_scratch' (by unfold InRange at hw ⊢; omega))
@@ -131,7 +130,7 @@ theorem Mid.compose {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Mac
       · exact .inr (.inl h')
       · exact .inr (.inr h')
       · exact h'
-    · exact .inr (.inr (KeccakGkr.isNone_of_kept h.frame.1 hn))
+    · exact h.gf_of_none hn
     · obtain ⟨j, hj, hl⟩ := hl
       exact h.newLines j hj q hl
   · -- The saved words: above the callee's stack, the frame's locals and the result.
@@ -273,8 +272,8 @@ theorem packed_mid (hb0 : Base rt S Sc σ X lines m0) {pt : List E}
   have hW8 : 0 < 2 ^ min (reg m0 .r8).toNat 10 / 8 := by
     have : 2 ^ 3 ≤ 2 ^ min (reg m0 .r8).toNat 10 := Nat.pow_le_pow_right (by decide) (by omega)
     omega
-  obtain ⟨hsv, hdf, σ', p, hfr, hcap, hptr, hlenW, hval, hblk, hlive, lines', hD, hnl, hoff, harr, hnew⟩ :=
-    hpost
+  obtain ⟨hsv, hdf, hhk, σ', p, hfr, hcap, hptr, hlenW, hval, hblk, hlive, lines', hD, hnl, hoff, hsi,
+    hnew⟩ := hpost
   rw [hlen] at hcap hlenW hval hblk hnew hoff
   obtain ⟨-, hpal, hplive, hpgf⟩ := hblk hW8
   have hrdi : reg st.data .rdi = fb m0 + BitVec.ofInt 64 160 := h.rdi
@@ -285,11 +284,11 @@ theorem packed_mid (hb0 : Base rt S Sc σ X lines m0) {pt : List E}
     rcases hnl i hi q hq with ho | hn' | hd
     · exact .inl ho
     · exact .inr (.inl hn')
-    · rcases hd with ⟨hT, hpm⟩ | hit | hl
-      · exact absurd (.inl ⟨hT, (poolMem_congr (harr hT) q).mpr hpm⟩) (hD.linesApart i hi q hq)
+    · rcases hd with hp | hit | hl
+      · exact ((hsi hp.1).lines i hi q hq).rtMem
       · exact absurd (.inr (.inl hit)) (hD.linesApart i hi q hq)
       · exact .inr (.inr hl)
-  have hmid' := hmid.compose hb0 h.rsp (T := S - 304) (by omega) hfr
+  have hmid' := hmid.compose hb0 h.rsp (T := S - 304) (by omega) hfr hhk
     (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl hq
@@ -297,7 +296,7 @@ theorem packed_mid (hb0 : Base rt S Sc σ X lines m0) {pt : List E}
         exact .inr (.inl (FillTab.inRange_of_sub (by
           have := hb0.fb_noWrap; unfold NoWrap at this ⊢; omega) (by decide) (by decide) hq))
       · exact .inr (.inr (.inl hq)))
-    (fun q hq ↦ hq) hlive hnl' hD harr
+    (fun q hq ↦ hq) hlive hnl' hD hsi
   -- A frame word above the return slot, off `low`'s `Vec`, is kept.
   have hkeep : ∀ o, 8 ≤ o → o + 8 ≤ 312 → (o + 8 ≤ 160 ∨ 184 ≤ o) → ∀ v,
       WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v →

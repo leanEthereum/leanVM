@@ -20,6 +20,7 @@ namespace NativeRustcX64.Sym.Cfg
 variable {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
   {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
   {P P' : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st st' : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- Two cuts with the same regions and base ghosts have the same regions. -/
 theorem regions_same (hrs : B.rs = A.rs) (hg : ∀ q ∈ A.rs, g' q.1 = g q.1) :
@@ -38,7 +39,7 @@ theorem inLim_mono {E E' : Env} (he : E'.regions = E.regions) {l l' : List (Nat 
 ghosts, read-only and born regions, the fixed ghosts kept, `A`'s dirty ranges among `B`'s,
 the heap part growing, the piece's writes `W` within `B`'s frame, mapped memory kept, and `B`'s
 template and facts at `st'`. -/
-theorem At2.ofRange [Host] (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Host.addrOf (k + B.i))
+theorem At2.ofRange [Host] (hA : At2 k m0 fsz Out H A P g st rel) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hrs : B.rs = A.rs) (hro : B.ro = A.ro) (hborn : B.born = A.born)
     (hg : ∀ q ∈ A.rs, g' q.1 = g q.1) (hfix : ∀ j < 18, g' j = g j)
     (hdirty : ∀ q ∈ A.dirty, q ∈ B.dirty) (hH : ∀ a, H g a → H' g' a)
@@ -46,7 +47,7 @@ theorem At2.ofRange [Host] (hA : At2 k m0 fsz Out H A P g st) (hpc : st'.pc = Ho
     (hframe : SameOutside st.data.dmem st'.data.dmem W)
     (hW : ∀ a, W a → InLim (B.envAt k g' st'.data) B.dirty a ∨ H' g' a ∨ Out a ∨ Unm m0 a)
     (hm : Match (B.envAt k g' st'.data) B.S st'.data) (hP : P' g' st'.data) :
-    At2 k m0 fsz Out H' B P' g' st' := by
+    At2 k m0 fsz Out H' B P' g' st' rel := by
   have hreg : B.regions g' = A.regions g := regions_same hrs hg
   have hregE : (B.envAt k g' st'.data).regions = (A.envAt k g st.data).regions := hreg
   have hroE : (B.envAt k g' st'.data).roRegions = (A.envAt k g st.data).roRegions := hro

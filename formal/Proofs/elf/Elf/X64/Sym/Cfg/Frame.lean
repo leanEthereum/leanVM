@@ -6,7 +6,8 @@ public import Elf.X64.Sym.Run
 # Frames, words and ranges for the cut framework
 
 What `Sym.Cfg` (`Elf.X64.Sym.Cfg.Cut`, `Elf.X64.Sym.Cfg.At`) needs besides the executor: the algebra
-of `Kept` and `SameOutside` (a function's frame composes and widens), a word of memory (`word`, the
+of `Kept` and `SameOutside` (a function's frame composes and widens), what is kept across a call that may
+release memory (`KeptRel`, `SavedRel`), a word of memory (`word`, the
 8 bytes `ret` pops) and its bytes (`get?_of_word`), a pointer's value (`eval_ptr`), and a walk's
 writes inside ranges of regions (`writesWithin`, `Match.sameOutside_within`).
 
@@ -21,6 +22,64 @@ theorem Kept.refl (d : DataMem) : Kept d d := fun _ h => h
 
 theorem Kept.trans {d₁ d₂ d₃ : DataMem} (h₁ : Kept d₁ d₂) (h₂ : Kept d₂ d₃) : Kept d₁ d₃ :=
   fun p hp => h₂ p (h₁ p hp)
+
+/-- What a run keeps of its data memory: with `rel = none`, every byte (`Kept`, by definition); with
+`rel = some R`, every byte outside `R`. `R` holds the bytes that a call may release to the operating
+system: the C library may unmap its own pages. (An `Option`, not a set that may be empty, so that
+the fact of a function that calls no such code is `Kept` itself.) -/
+def KeptRel (rel : Option (BitVec 64 → Prop)) (d d' : DataMem) : Prop :=
+  match rel with
+  | none => Kept d d'
+  | some R => ∀ p, ¬R p → (d.get? p).isSome → (d'.get? p).isSome
+
+/-- What a function keeps from `m` to `m'`: `Saved` with `rel = none` (by definition); with
+`rel = some R` the callee-saved registers and every byte of data memory outside `R`. -/
+def SavedRel (rel : Option (BitVec 64 → Prop)) (m m' : MachineData) : Prop :=
+  match rel with
+  | none => Saved m m'
+  | some R => (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧
+      ∀ p, ¬R p → (m.dmem.get? p).isSome → (m'.dmem.get? p).isSome
+
+section
+variable {rel : Option (BitVec 64 → Prop)} {d₁ d₂ d₃ : DataMem} {p : BitVec 64}
+
+theorem Kept.toRel (h : Kept d₁ d₂) : KeptRel rel d₁ d₂ := by
+  cases rel with
+  | none => exact h
+  | some R => exact fun p _ hp => h p hp
+
+theorem KeptRel.trans (h₁ : KeptRel rel d₁ d₂) (h₂ : Kept d₂ d₃) : KeptRel rel d₁ d₃ := by
+  cases rel with
+  | none => exact Kept.trans h₁ h₂
+  | some R => exact fun p hR hp => h₂ p (h₁ p hR hp)
+
+/-- A byte that is not released is kept. -/
+theorem KeptRel.get (h : KeptRel rel d₁ d₂) (hR : ∀ R, rel = some R → ¬R p) (hp : (d₁.get? p).isSome) :
+    (d₂.get? p).isSome := by
+  cases rel with
+  | none => exact h p hp
+  | some R => exact h p (hR R rfl) hp
+
+/-- What is not data memory after a run was not before it, or the run may have released it. -/
+theorem KeptRel.isNone (h : KeptRel rel d₁ d₂) (hn : (d₂.get? p).isNone) :
+    (∃ R, rel = some R ∧ R p) ∨ (d₁.get? p).isNone := by
+  refine Classical.byContradiction fun hc => ?_
+  have hp : (d₁.get? p).isSome := by
+    cases h1 : d₁.get? p with
+    | none => exact absurd (.inr (by rw [h1]; rfl)) hc
+    | some _ => rfl
+  have := h.get (fun R hR hr => hc (.inl ⟨R, hR, hr⟩)) hp
+  rw [Option.isNone_iff_eq_none.mp hn] at this
+  cases this
+
+theorem SavedRel.of {m m' : MachineData}
+    (hr : ∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r)
+    (hk : KeptRel rel m.dmem m'.dmem) : SavedRel rel m m' := by
+  cases rel with
+  | none => exact ⟨hr, hk⟩
+  | some R => exact ⟨hr, hk⟩
+
+end
 
 theorem SameOutside.refl (d : DataMem) (R : BitVec 64 → Prop) : SameOutside d d R := fun _ _ => rfl
 

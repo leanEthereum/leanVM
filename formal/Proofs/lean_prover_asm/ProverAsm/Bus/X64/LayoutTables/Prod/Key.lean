@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- The key's words from `blk1`'s ghosts: `min(a, b)` and `max(a, b)`. -/
 theorem keyOk_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) c P g st) {g' : Nat → BitVec 64}
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) {g' : Nat → BitVec 64}
     (h30 : g' 30 = minS.eval (c.envAt k g st.data)) (h31 : g' 31 = maxS.eval (c.envAt k g st.data)) :
     KeyOk m0 g' := by
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -86,9 +86,9 @@ theorem rs1_ns {c : Cut2} (hrs : c.rs = rs1) (hC : Ctx 144 S [] σ0 m0) {σ1 : R
 
 /-- **After `malloc(16)`**: a null block ends at `handle_alloc_error`; a block is the key's buffer. -/
 theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g' st') st := by
+      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, σ1, hrt, hcase⟩ := hA.p
@@ -132,10 +132,10 @@ theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
 accumulator `E::ONE`, `gpow(0)`; any other to the loop's head. -/
 theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') ∨
-      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st') st := by
+      (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -165,7 +165,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       rw [h2] at this
       rw [expo, this]; rfl
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show E0.base 0 + BitVec.ofInt 64 0 = _
@@ -174,7 +174,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
     have hrt1 : RtOk rt σ0 m0 σ1 st1.data :=
       rtOk_leaf hC hA hstd hm (lim := [(0, 0, 144), (5, 0, 16)]) (by decide +kernel)
         (by decide +kernel) hrt hblk
-    have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
+    have hPc := callee_rtPre_rt hC hSr hrsp hk0 hrt1
     have hpos : 0 < (reg st1.data .rdi).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
     refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
@@ -184,11 +184,11 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       (by decide +kernel) ?_) fun st2 h => .inl ⟨_, h⟩
     intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
     have hpost := hal.1
-    obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi => by
+    obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi => by
       obtain ⟨-, rfl, rfl⟩ := hr5 r b n hb hr
       exact ⟨(hnb.2.2 i hi).2, newBlk_not_stack hC hnb hi⟩) hpost
     have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
-      rcases hpost.2.2.2.2.1 a h with h | h | h
+      rcases hpost.owns a h with h | h | h
       · exact .inl h
       · exact .inr h
       · exact h.elim
@@ -197,7 +197,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
       hdf2, hn0, h8, keyOk_of hA rfl rfl, by rw [hz]; exact one_eq_gpow0, σ2, hrt2,
-      (hnb.kept hk1).step hpost.1.2 hown2, ?_⟩
+      (hnb.kept hk1).step_rt hpost.keep hown2 fun i hi => (hnb.2.2 i hi).2, ?_⟩
     have h22 : gC [(23, .lit 1), (24, .lit 0), (25, .lit 0), (30, minS), (31, maxS)] [(.rax, 22)] []
       E0 st2.data 22 = reg st2.data .rax := rfl
     have h21 : gC [(23, .lit 1), (24, .lit 0), (25, .lit 0), (30, minS), (31, maxS)] [(.rax, 22)] []
@@ -208,7 +208,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
     rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
     · exact .inl ⟨h0, by rw [hl2, hl]⟩
     · rw [hrdi] at hl2 hH hal8
-      exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
+      exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed_rt hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
   · -- any other exponent: the loop's head
     have hnz : expo m0 ≠ 0 := by
       have h0 : g 2 ≠ 0 := fun h => by

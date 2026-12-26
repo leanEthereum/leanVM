@@ -179,7 +179,7 @@ variable [Host]
 /-- From cut `j` at `st`: the return, a stop, or a cut of lower measure. -/
 def Goal (k : Nat) (c : Call) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
   Eventually (step1 Host.exe) (fun st' ↦ Q c st' ∨ ∃ j' g',
-    At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' ∧
+    At2 k c.m0 frameSize (Out c) (heap c j') (node j') (fact c j') g' st' (rtRel c.σ.own) ∧
       μ c j' g' st'.data < μ c j g st.data) st
 
 end

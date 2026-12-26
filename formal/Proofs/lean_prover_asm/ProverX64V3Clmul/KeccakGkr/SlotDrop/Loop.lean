@@ -36,6 +36,7 @@ An instance runs its blocks, proves one slot's drop, and assembles the contract:
 namespace ProverX64V3Clmul.KeccakGkr.SlotDrop
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime ProverX64V3Clmul.Calib
+open NativeRustcX64.Sym.Cfg (RtPostFree)
 
 @[expose] public section
 
@@ -132,12 +133,12 @@ structure VecPre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtStat
   wptr : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 8) p
   wlen : KeccakF.WordAt m.dmem (reg m .rdi + BitVec.ofNat 64 16) lenBV
 
-/-- **The drop's postcondition**: the runtime's `RtPost` with the blocks the slots free and the
+/-- **The drop's postcondition**: the runtime's `RtPostFree` with the blocks the slots free and the
 buffer given back, and the live blocks without them. -/
 def Post [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf : BitVec 64)
     (len nOut : Nat) (bl : Nat → List Blk) (m m' : MachineData) : Prop :=
   let ds := upTo bl len ++ outl cap0 buf nOut
-  ∃ σ', RtPost rt (S + L.P + 8) σ σ' (InBlocks ds) m m' ∧ σ'.live = eraseAll ds σ.live ∧ m'.df = false
+  ∃ σ', RtPostFree rt (S + L.P + 8) σ σ' (InBlocks ds) m m' ∧ σ'.live = eraseAll ds σ.live ∧ m'.df = false
 
 /-- The stack frame: the `P + 8` bytes below the entry's RSP and the return address. -/
 abbrev frm (L : Lay) (m0 : MachineData) : Blk := (stackBelow m0 (L.P + 8), L.P + 8 + 8)
@@ -403,9 +404,10 @@ theorem Pre.scratch_in {a : BitVec 64} (h : scratch mp (S + 8) a) : scratchRet m
 
 omit V in
 include P in
-theorem Tail.kept (B : Tail L rt S σ buf m0 mp d st) : Kept m0.dmem st.data.dmem := by
+theorem Tail.kept (B : Tail L rt S σ buf m0 mp d st) :
+    KeptOff (fun p ↦ σ.own p ∨ InBlocks d p) m0.dmem st.data.dmem := by
   obtain ⟨σ', hf, -⟩ := B.frame
-  exact fun a h ↦ hf.1 a (P.kept a h)
+  exact fun a ha h ↦ hf.1 a ha (P.kept a h)
 
 include P in
 /-- **Memory a run has not given back**: a byte the runtime does not own, off the drop's stack, in
@@ -440,6 +442,19 @@ theorem Tail.get_live (B : Tail L rt S σ buf m0 mp d st) (hd : d <+: upTo bl le
   B.get_eq V P (V.live_own hb ha) (V.live_off hb ha) (V.live_not_blocks hd hb hbd ha)
     (V.live_mapped hb ha)
 
+/-- The header's bytes are in none of the blocks freed. -/
+theorem Pre.hdr_not_blocks (hd : d <+: upTo bl len) {j : Nat} (hj : j < L.H) :
+    ¬ InBlocks d (reg m0 .rdi + BitVec.ofNat 64 j) := fun ⟨b, hb, h⟩ ↦ by
+  have hnw := V.hnw
+  have hbl := V.live b (hd.subset hb)
+  have hba := V.hdrApart b (hd.subset hb)
+  have hbw := (V.pre.2.2.1.2.2 b hbl).2.1
+  unfold NoWrap at hnw hbw
+  unfold Apart at hba
+  have ha : (reg m0 .rdi + BitVec.ofNat 64 j).toNat = (reg m0 .rdi).toNat + j := toNat_add_of_lt (by omega)
+  rw [Runtime.inRange_iff hbw, ha] at h
+  omega
+
 include P in
 /-- The header's bytes keep their entry values. -/
 theorem Tail.get_hdr (B : Tail L rt S σ buf m0 mp d st) (hd : d <+: upTo bl len) {j : Nat} (hj : j < L.H) :
@@ -449,16 +464,9 @@ theorem Tail.get_hdr (B : Tail L rt S σ buf m0 mp d st) (hd : d <+: upTo bl len
   unfold NoWrap Apart at *
   rw [V.stk] at hap
   have ha : (reg m0 .rdi + BitVec.ofNat 64 j).toNat = (reg m0 .rdi).toNat + j := toNat_add_of_lt (by omega)
-  refine B.get_eq V P (V.hown j hj) (fun h ↦ ?_) (fun ⟨b, hb, h⟩ ↦ ?_) (V.hm j hj)
-  · rw [scratchRet_iff V.T V.top, ha] at h
-    omega
-  · have hbl := V.live b (hd.subset hb)
-    have hba := V.hdrApart b (hd.subset hb)
-    have hbw := (V.pre.2.2.1.2.2 b hbl).2.1
-    unfold NoWrap at hbw
-    unfold Apart at hba
-    rw [Runtime.inRange_iff hbw, ha] at h
-    omega
+  refine B.get_eq V P (V.hown j hj) (fun h ↦ ?_) (V.hdr_not_blocks hd hj) (V.hm j hj)
+  rw [scratchRet_iff V.T V.top, ha] at h
+  omega
 
 include P in
 /-- A word of the header keeps its entry value. -/
@@ -490,14 +498,20 @@ theorem Tail.get_got (B : Tail L rt S σ buf m0 mp d st) (hd : d <+: upTo bl len
 /-! ## The environments -/
 
 /-- The frame is data memory. -/
-theorem Pre.frm_mapped (hk : Kept m0.dmem st.data.dmem) : Mapped st.data.dmem (stackBelow m0 (L.P + 8)) (L.P + 8 + 8) :=
-  fun j hj ↦ hk _ (by
+theorem Pre.frm_mapped (hk : KeptOff (fun p ↦ σ.own p ∨ InBlocks d p) m0.dmem st.data.dmem) (hd : d <+: upTo bl len) :
+    Mapped st.data.dmem (stackBelow m0 (L.P + 8)) (L.P + 8 + 8) :=
+  fun j hj ↦ by
+    have hsr : scratchRet m0 (S + L.P + 8) (stackBelow m0 (L.P + 8) + BitVec.ofNat 64 j) := by
+      have := V.T; have := V.top
+      rw [scratchRet_iff V.T V.top, toNat_add_of_lt (by rw [V.F]; omega), V.F]
+      omega
+    refine hk _ (fun h ↦ h.elim (V.pre.2.2.2.1 _ hsr) fun h ↦ V.blocks_off hd h hsr) ?_
     have := V.pre.1.2.2 (S + j) (by omega)
     rwa [show rspOf m0 - BitVec.ofNat 64 (S + L.P + 8) + BitVec.ofNat 64 (S + j) =
       stackBelow m0 (L.P + 8) + BitVec.ofNat 64 j from BitVec.eq_of_toNat_eq (by
         have := V.T; have := V.top
         rw [toNat_add_of_lt (by rw [V.stk]; omega), V.stk, toNat_add_of_lt (by rw [V.F]; omega), V.F]
-        omega)] at this)
+        omega)] at this
 
 theorem Pre.frm_noWrap : NoWrap (stackBelow m0 (L.P + 8)) (L.P + 8 + 8) := by
   unfold NoWrap; rw [V.F]; have := V.T; have := V.top; omega
@@ -530,7 +544,8 @@ theorem Pre.slot_in (hL : L.Ok) (hi : i < len) {j : Nat} (hj : j < L.W) :
   rw [Runtime.inRange_iff (by omega), toNat_add_of_lt (by omega)]
   omega
 
-theorem Pre.wf_h (hL : L.Ok) (hi : i < len) (hk : Kept m0.dmem st.data.dmem) (ret : BitVec 64) :
+theorem Pre.wf_h (hL : L.Ok) (hi : i < len)
+    (hk : KeptOff (fun p ↦ σ.own p ∨ InBlocks d p) m0.dmem st.data.dmem) (hd : d <+: upTo bl len) (ret : BitVec 64) :
     (hEnv L m0 q i st.data ret).WF := by
   obtain ⟨hO, h0, h1, h2, hap⟩ := V.outB hi
   have hsb := V.sb_toNat hL hi
@@ -538,11 +553,11 @@ theorem Pre.wf_h (hL : L.Ok) (hi : i < len) (hk : Kept m0.dmem st.data.dmem) (re
   have := V.T; have := V.top; have hF := V.F
   unfold Apart at hap
   rw [V.stk] at hap
-  refine Env.wf_of ⟨⟨V.frm_mapped hk, V.frm_noWrap⟩, ⟨fun j hj ↦ hk _ ?_, ?_⟩, trivial⟩
+  refine Env.wf_of ⟨⟨V.frm_mapped hk hd, V.frm_noWrap⟩, ⟨fun j hj ↦ hk _ (fun h ↦ ?_) ?_, ?_⟩, trivial⟩
     (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil))
-  · obtain ⟨e, hjn⟩ := inRange_eq_add (V.slot_in hL hi hj)
-    rw [e]
-    exact (V.pre.2.2.1.2.2 _ hO).1 _ hjn
+  · exact h.elim (V.live_own hO (V.slot_in hL hi hj))
+      (V.live_not_blocks hd hO (fun h ↦ (V.out (by omega)).2.2.2 (hd.subset h)) (V.slot_in hL hi hj))
+  · exact V.live_mapped hO (V.slot_in hL hi hj)
   · unfold NoWrap; rw [hsb]; omega
   · rw [List.mem_singleton] at he
     subst he
@@ -551,7 +566,8 @@ theorem Pre.wf_h (hL : L.Ok) (hi : i < len) (hk : Kept m0.dmem st.data.dmem) (re
     rw [hF, hsb]
     omega
 
-theorem Pre.wf_t (hk : Kept m0.dmem st.data.dmem) (ret : BitVec 64) : (tEnv L m0 st.data ret).WF := by
+theorem Pre.wf_t (hk : KeptOff (fun p ↦ σ.own p ∨ InBlocks d p) m0.dmem st.data.dmem) (hd : d <+: upTo bl len)
+    (ret : BitVec 64) : (tEnv L m0 st.data ret).WF := by
   obtain ⟨-, hgnw, hgs, hga⟩ := V.got.1 "free" (List.mem_singleton_self _)
   have hgo := hga _ (List.mem_singleton_self _)
   have := V.T; have := V.top; have hF := V.F
@@ -561,8 +577,10 @@ theorem Pre.wf_t (hk : Kept m0.dmem st.data.dmem) (ret : BitVec 64) : (tEnv L m0
   unfold Apart at hap hgs hgo
   unfold NoWrap at hnw hgnw
   rw [V.stk] at hap hgs
-  refine Env.wf_of ⟨⟨V.frm_mapped hk, V.frm_noWrap⟩, ⟨fun j hj ↦ hk _ (V.hm j hj), V.hnw⟩,
-    ⟨fun j hj ↦ hk _ (V.got.mapped (List.mem_singleton_self _) j hj), hgnw⟩, trivial⟩
+  refine Env.wf_of ⟨⟨V.frm_mapped hk hd, V.frm_noWrap⟩, ⟨fun j hj ↦ hk _ (fun h ↦ h.elim (V.hown j hj) (V.hdr_not_blocks hd hj)) (V.hm j hj), V.hnw⟩,
+    ⟨fun j hj ↦ hk _ (fun h ↦ h.elim ((V.pre.2.2.2.2.1.1 "free" (by decide)).2.2 j hj)
+      fun ⟨b, hb, h⟩ ↦ V.pre.2.2.2.2.1.2.1 b (V.live b (hd.subset hb)) "free" (by decide) j hj h)
+      (V.got.mapped (List.mem_singleton_self _) j hj), hgnw⟩, trivial⟩
     (.cons (fun e he ↦ ?_) (.cons (fun e he ↦ ?_) (.cons (fun _ h ↦ absurd h List.not_mem_nil) .nil)))
   · rcases List.mem_cons.mp he with rfl | he
     · show Apart (stackBelow m0 (L.P + 8)) (L.P + 8 + 8) (reg m0 .rdi) L.H
@@ -649,7 +667,8 @@ theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     (hkeep : keeps S0 S' = true) (hrdi : S'.reg .rdi = some dv) (hdv : dv.eval env = b.1)
     (hpc : st.pc = Host.addrOf kc) (hl : b ∈ eraseAll d σ.live) (hp : d ++ [b] <+: upTo bl len)
     (cont : ∀ st3, Body L rt S σ buf q len bl m0 mp i (d ++ [b]) st3 →
-      st3.pc = Host.addrOf (kc + bc.length) → Saved st.data st3.data → Eventually (step1 Host.exe) R st3) :
+      st3.pc = Host.addrOf (kc + bc.length) →
+      (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → Eventually (step1 Host.exe) R st3) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨σ', hf, hlv⟩ := B.frame
   have hpre : RtPre rt (S + 8) σ' st.data := RtPre.of_frame P.pre hf (B.rsp.trans P.rsp.symm) le_rfl
@@ -660,19 +679,22 @@ theorem Body.call (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     rw [B.rsp, toNat_sub_of_le (S := 8) (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)]
     omega
   refine block_call_free (n := b.2) hdk hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
-    B.df (by rw [hlv]; exact hl) fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3
+    B.df (by rw [hlv]; exact hl)
+    (fun i hi h ↦ V.live_off (V.live b (hp.subset (List.mem_append_right _ List.mem_cons_self))) (inRange_lt hi)
+      (V.scratchRet_mp P.rsp (by rwa [scratchRet_congr (B.rsp.trans P.rsp.symm)] at h)))
+    fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3
       { rsp := hrsp3.trans B.rsp
-        hdr := (hsv3.1 L.rHdr (hL.cs _ List.mem_cons_self)).trans B.hdr
-        regs := fun x hx ↦ (hsv3.1 x.1 (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        hdr := (hsv3 L.rHdr (hL.cs _ List.mem_cons_self)).trans B.hdr
+        regs := fun x hx ↦ (hsv3 x.1 (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hx))))))).trans (B.regs x hx)
         df := hdf3
         frame := ⟨σ'', (hf.trans hf3).mono
           (fun q hq ↦ hq.elim id fun h ↦ by rwa [scratch_congr (B.rsp.trans P.rsp.symm)] at h)
           (fun q hq ↦ InBlocks.concat hq), by rw [hl3, hlv, eraseAll_concat]⟩
-        cnt := (hsv3.1 L.rCnt (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        cnt := (hsv3 L.rCnt (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self)))).trans B.cnt
-        cur := (hsv3.1 L.rCur (hL.cs _ (List.mem_cons_of_mem _ List.mem_cons_self))).trans B.cur
-        free := (hsv3.1 L.rFree (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+        cur := (hsv3 L.rCur (hL.cs _ (List.mem_cons_of_mem _ List.mem_cons_self))).trans B.cur
+        free := (hsv3 L.rFree (hL.cs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self))))).trans B.free
         pfx := hp
         il := B.il } hpc3 hsv3
@@ -730,7 +752,7 @@ theorem vec_phase (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S) {env : Env}
         b.1 :=
       B1.load_slot V P hL ho hwb (env := hEnv L m0 q i st1.data (Host.addrOf (kc + bc.length)).toBitVec)
         rfl rfl
-    exact B1.call V P hL hdk hfree hk hx (V.wf_h hL B1.il (B1.toTail.kept P) _) rfl (B1.match_h _) rfl rfl
+    exact B1.call V P hL hdk hfree hk hx (V.wf_h hL B1.il (B1.toTail.kept P) B1.pfx _) rfl (B1.match_h _) rfl rfl
       hmem hrsp hkeep hrdi hdv hpc1 hl hp' fun st3 B3 hpc3 _ ↦
         .done _ ⟨.inr ⟨rfl, hpc3⟩, by rw [opt_true]; exact B3⟩
 
@@ -888,7 +910,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
     (B : Tail L rt S σ buf m0 mp (upTo bl len) st) (hpc : st.pc = Host.addrOf kT) :
     Eventually (step1 Host.exe) (Done L rt S σ cap0 buf len nOut bl m0) st := by
   have hpfx : upTo bl len <+: upTo bl len := List.prefix_refl _
-  have hwf := V.wf_t (B.kept P) (st := st) 0
+  have hwf := V.wf_t (B.kept P) (List.prefix_refl _) (st := st) 0
   have hm := B.match_t V P 0
   have := V.T; have := V.top
   obtain ⟨hret, hwords, hbufw⟩ := B.frame_words V P hL
@@ -904,7 +926,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
   -- `bT` keeps `tailRegs` and writes nothing.
   have B1 : Tail L rt S σ buf m0 mp (upTo bl len) st1 :=
     B.keep (fun r hr ↦ reg_kept hm hm1 (hrT r hr).1 (hrT r hr).2) hd1 hdf1
-  have hwf1 := V.wf_t (B1.kept P) (st := st1) 0
+  have hwf1 := V.wf_t (B1.kept P) (List.prefix_refl _) (st := st1) 0
   have hm1t := B1.match_t V P 0
   have hst : StackOk m0 (L.P + 8) := StackOk.mono V.pre.1 (by omega)
   have hw1 : ∀ x ∈ L.saved, (tEnv L m0 st1.data 0).load 0 x.2 8 = m0.regs.get64 x.1 := fun x hx ↦
@@ -933,7 +955,7 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
       hwf1 (fun _ h ↦ by cases h) hpc1 hm1t fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩)
       fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ .done _ ?_
     have hd2 : st2.data.dmem = st.data.dmem := (hm2.dmem_eq hwf1 hmR).trans hd1
-    refine ⟨?_, ?_, σ', RtPost.of_frame (hsaved hm2 hsR heR)
+    refine ⟨?_, ?_, σ', RtPostFree.of_frame (hsaved hm2 hsR heR)
       ((hf0.congr hd2).mono (fun _ h ↦ h) fun q h ↦ ?_) (fun _ h ↦ h), ?_, hdf2.trans (hdf1.trans B.df)⟩
     · simp only [PcOk] at hpc2
       rw [hpc2]
@@ -969,10 +991,14 @@ theorem tail_spec (hL : L.Ok) (hdk : DfKept) (hfree : FreeSpec rt S)
       · rw [h0, upTo_zero]; exact List.not_mem_nil
       · exact (V.out h0).2.2.2
     simp only [PcOk] at hpc2
-    refine free_call (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
+    refine free_call_off (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
       (by rw [erdi, hl0]; exact mem_eraseAll (V.outLive hc) hOd)
-      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ .done _ ⟨?_, ?_, σ'', RtPost.of_frame
-        (fun r hr ↦ (hsv3.1 r hr).trans (hsaved hm2 hsC heC r hr))
+      (fun i hi h ↦ V.live_off (V.outLive hc) (a := buf + BitVec.ofNat 64 i) (inRange_lt hi) (by
+        rw [erdi, scratchRet_iff (by rw [ersp]; omega) (by rw [ersp]; omega), ersp] at h
+        rw [scratchRet_iff V.T V.top]
+        omega))
+      fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, σ'', RtPostFree.of_frame
+        (fun r hr ↦ (hsv3 r hr).trans (hsaved hm2 hsC heC r hr))
         ((hf2.trans hf3).mono (fun q hq ↦ ?_) fun q hq ↦ ?_) (fun _ h ↦ h), ?_, hdf3⟩
     · rw [hpc3]
       exact retOf_congr ersp fun j hj ↦ by rw [hd2]; exact hret j hj
@@ -1048,7 +1074,7 @@ theorem entry_spec (hL : L.Ok) (hdk : DfKept) (V : Pre L rt S σ cap0 buf q len 
       st.pc = Host.addrOf kH → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf k0⟩ := by
   have := V.T; have := V.top
-  have hwf := V.wf_t (st := ⟨m0, Host.addrOf k0⟩) (fun _ h ↦ h) 0
+  have hwf := V.wf_t (st := ⟨m0, Host.addrOf k0⟩) (fun _ _ h ↦ h) List.nil_prefix 0
   have hm0 : Match (tEnv L m0 m0 0) (eS L) m0 := by
     have hb := match_ofMachine (m := m0) (regions := [frm L m0, (reg m0 .rdi, L.H), (gotAddr "free", 8)])
       (vars := fun _ ↦ 0) (ret := 0) (sregions := [L.P + 8 + 8, L.H, 8])

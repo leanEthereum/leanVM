@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtPost
 public import ProverAsm.Transcript.X64Tier.AddScalar.Store
 
 /-!
@@ -183,10 +184,11 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     rw [← hpc.1]
   rw [hst]
   refine Eventually.bind (hR c.σ c.h.proof st1.data hpre) fun st2 h2 => ?_
-  rcases h2 with ⟨hpc2, hsp2, σ', pv, ⟨hsv, hinv, hla, hso2, hown, hgot⟩, hraw2, hroom, -, -, hbl2,
-    hby2, hlive2, hmoved, hvno, -, hdf2⟩ | hstop
+  rcases h2 with ⟨hpc2, hsp2, σ', pv, hrt2, hraw2, hroom, -, -, hbl2,
+    hby2, hlive2, hmoved, hvno, -, -, hdf2⟩ | hstop
   swap
   · exact .done _ (.inr hstop)
+  obtain ⟨hsv, hinv, hla, hso2, hown, -⟩ := id hrt2
   have hso2' : SameOutside st1.data.dmem st2.data.dmem (Rres c st1.data) := by
     have h := hso2
     rw [hrdi1] at h
@@ -244,7 +246,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
     rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, addr_add, addr_add]
     exact nRps _ (by omega) (.inr (by omega))
   have hopen2 : OpenAt c σ' st2.data.dmem := by
-    refine (OpenAt.keep hopen1 hsv.2 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
+    refine (OpenAt.keep_rt hopen1 hso2' fun p hp => ⟨fun h => ?_, fun q hq h => ?_⟩).relive
       fun q hq => (hswap q).mpr
         (.inl ⟨(hopen1.live he.ps.2.2.2.2.1 q hq).1, he.oblock_not_old hq⟩)
     · obtain ⟨j, hj, rfl⟩ := InRange.exists h
@@ -274,7 +276,8 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
   have hMid : Mid c σ' pv st2.data := {
     inv := hinv
     liveApart := hla
-    got := hgot
+    got := hrt2.got
+    threads := hrt2.threads
     vecNO := by rw [← hrdi1]; exact hvno
     own := fun p hp => by
       rcases hown p hp with h | h | h | h
@@ -372,8 +375,42 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : Reserv
         rw [h4]
         exact aSlot (hnew he.clear_x (show 0 < scalarSize by decide))
   refine grown_spec hp he
-    (At.ret (B := grown) hA hm (hpc2.trans hpc.2) hsp2 hsv hso2' rfl hok hv ?hR hfr
-      (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX ⟨⟨σ', pv, hMid, hg22⟩, hlimbs, hdf2⟩)
+    (At.ret_rel (B := grown) hA hm (hpc2.trans hpc.2) hsp2 (SavedRel.of_contract hsv) hso2' rfl hok hv
+      ?hR ?hmap hfr (fun q hq => by cases hq) (fun q hq => by cases hq) ?hX
+      ⟨⟨σ', pv, hMid, hg22⟩, hlimbs, hdf2⟩)
+  case hmap =>
+    intro r' b nA hb i hi
+    have hr : r' < 3 := by
+      by_contra hge
+      have : (join.regions g)[r']? = none :=
+        List.getElem?_eq_none (by simp [join, afterDuplex, Cut.regions]; omega)
+      rw [this] at hb
+      cases hb
+    -- A byte of a clear region is data memory after the call: it is neither the runtime's nor the old block's.
+    have hclr : ∀ {q : Region}, Clear c q → ∀ i < q.2,
+        (st2.data.dmem.get? (q.1 + BitVec.ofNat 64 i)).isSome := fun {q} hq i hi => by
+      obtain ⟨hnwq, hmapq, hnoq, holdq⟩ := hq
+      exact hsv.2 _ (fun h => h.elim (hnoq i hi) fun ⟨r, hr, h⟩ =>
+        not_inRange_of_apart (holdq r hr) hnwq (he.psBlocks r (Entry.old_mem r hr)).2 hi h)
+        (hk _ (hmapq i hi))
+    interval_cases r'
+    · have hb' : some (g 17, frameSize + 8) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      have hin := he.frame_in hA.fixed (n := frameSize + 8) (le_refl _) (inRange_add (g 17) hi)
+      obtain ⟨i', hi', hp⟩ := InRange.exists hin
+      rw [hp]
+      exact hclr he.clear_stk i' hi'
+    · have hb' : some (g 5, psSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h5]
+      exact hclr he.clear_ps i hi
+    · have hb' : some (g 4, scalarSize) = some (b, nA) := hb
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb'
+      obtain ⟨rfl, rfl⟩ := hb'
+      rw [h4]
+      exact hclr he.clear_x i hi
   case hR =>
     intro w hw r' b nA hb hr j hj
     have hw0 : w.r = 0 ∧ 328 ≤ w.off ∧ w.off + w.n ≤ 368 := by

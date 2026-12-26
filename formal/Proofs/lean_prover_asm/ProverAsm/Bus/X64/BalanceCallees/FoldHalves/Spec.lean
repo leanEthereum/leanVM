@@ -51,9 +51,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {v : List 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 v r ptr rp j) g st) :
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 v r ptr rp j) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 v r m0 st' ∨ ∃ j' g',
-      At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 v r ptr rp j') g' st' ∧
+      At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 v r ptr rp j') g' st' (rtRel σ0.own) ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hb : ∀ g : Nat → BitVec 64, 2 * (g 28).toNat + 1 < big := fun g => by
     have := (g 28).isLt; unfold big; omega

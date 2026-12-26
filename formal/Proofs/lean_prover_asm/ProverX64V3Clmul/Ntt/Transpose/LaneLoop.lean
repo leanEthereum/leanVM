@@ -208,7 +208,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **An edge of the lane loop**: its writes in the lines, its cuts' dirty ranges the same. -/
 theorem lane_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st) {S : SState}
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) A P g st (rtRel x.Rel)) {S : SState}
     {σ : List (Nat × Sym)} {p : Nat} {lim : List (Nat × Nat × Nat)} {st' : MachineState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + B.i))
     (hok : edgeOk2 σ A B p S lim = true) (hcov : A.dirty.all (covered σ [] A B) = true)
@@ -219,7 +219,7 @@ theorem lane_edge {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → P
       (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st'.data)).toNat < q.2)
     (hP : P' (gOf σ (A.envAt k g st.data)) st'.data) :
-    At2 k x.m0 176 x.Out (Hh x) B P' (gOf σ (A.envAt k g st.data)) st' := by
+    At2 k x.m0 176 x.Out (Hh x) B P' (gOf σ (A.envAt k g st.data)) st' (rtRel x.Rel) := by
   refine hA.next_out hm hpc hok hfr hal hbd (fun a h ↦ ?_) hP
   rcases h with h | h
   · rcases inLim_append.mp h with h | h

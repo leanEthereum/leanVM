@@ -195,7 +195,7 @@ theorem traceDrop_spec (hp : Placed ProverX64V3Clmul.Execute.TraceTraceTrace2.co
   have hrows := rowsOk_glue hA hlive hdis hk hok hpre.2.2.2.2.2.2.2.2
   rw [show ProverX64V3Clmul.Execute.TraceTraceTrace2.entryLabel = code2.entry from rfl, hp.label facts2.2.2.1]
   exact Eventually.bind (walk_spec facts2 hp hdk hfree (by omega) V hrows) fun st h ↦ by
-    obtain ⟨hpc, hrsp, σ', hpost, hl, hdf⟩ := h
+    obtain ⟨hpc, hrsp, σ', hpost, hl, hdf⟩ := h.spec
     have eS : S - 48 + tF.P + 8 = S := by show S - 48 + 40 + 8 = S; omega
     rw [hrun, eS] at hpost
     rw [hrun] at hl

@@ -29,9 +29,9 @@ variable [Kraken.Labels] {rt : Runtime} {σ0 : RtState} {m0 : MachineData} {fs :
 /-- **The memory, its live blocks reordered.** -/
 theorem memL_perm {L L' : List (BitVec 64 × Nat)} (hp : L.Perm L') {d : MachineData}
     (h : MemL rt σ0 m0 ns L d) : MemL rt σ0 m0 ns L' d := by
-  obtain ⟨F, hdf, hLF, ⟨σ, σr, hrt, h0, h1⟩, hkeep⟩ := h
+  obtain ⟨F, hdf, hLF, ⟨σ, σr, hrt, h0, h1⟩, hkeep, hhole⟩ := h
   exact ⟨F, hdf, (hp.append_right F).symm.trans hLF, ⟨σ, σr, hrt, h0, h1.trans (hp.append_right σr)⟩,
-    fun b hb => hkeep b (hp.mem_iff.mpr hb)⟩
+    fun b hb => hkeep b (hp.mem_iff.mpr hb), hhole⟩
 
 /-- **A form's tree at its drop's start**: the tree whole, the front before its first entry. -/
 theorem tree_start {i : Nat} {n : Node} {h : Nat} {g : Nat → BitVec 64} {d : MachineData}
@@ -42,12 +42,6 @@ theorem tree_start {i : Nat} {n : Node} {h : Nat} {g : Nat → BitVec 64} {d : M
     Nat.zero_le _, restBlocks n 0, by simp, memL_perm ?_ hM⟩
   rw [drop_tree hn]
   exact ((blocks_start n).append_right _).trans (by simp)
-
-/-- A live block is a tree block. -/
-theorem memL_tree {L : List (BitVec 64 × Nat)} {d : MachineData} (h : MemL rt σ0 m0 ns L d)
-    {b : BitVec 64 × Nat} (hb : b ∈ L) : b ∈ treeBlocks ns := by
-  obtain ⟨F, -, hp, -⟩ := h
-  exact hp.mem_iff.mp (List.mem_append_left _ hb)
 
 /-- **A tree across a step** that keeps the form's index and moves the memory. -/
 theorem TreeAt.step {i : Nat} {n : Node} {h k j : Nat} {C : List (BitVec 64 × Nat)}

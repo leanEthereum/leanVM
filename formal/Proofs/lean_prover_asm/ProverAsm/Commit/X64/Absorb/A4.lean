@@ -49,9 +49,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **From `c4` to `c8`**, or a panic. -/
 theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
-    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0) :
+    (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g s0
+      (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun s => AtStop s ∨
-      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s)
+      ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8 (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s
+        (rtRel σ0.own))
       s0 := by
   have hrt := apre_rt h
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
@@ -67,7 +69,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
   have hn64 : (g 20).toNat < 2 ^ 64 := (g 20).isLt
   have hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c4 (P4 rt σ0 m0 (Xa m0 st np up ups fp) st xs)
       (setG (setG g 40 (BitVec.ofNat 64 ((g 20).toNat / min (g 20).toNat 256))) 41
-        (BitVec.ofNat 64 ((g 20).toNat % min (g 20).toNat 256))) s0 :=
+        (BitVec.ofNat 64 ((g 20).toNat % min (g 20).toNat 256))) s0 (rtRel σ0.own) :=
     At2.update (At2.update hA0 (by decide) (by decide) c4_free40 (fun _ => Iff.rfl)
       (P4_setG (by decide) hA0.p)) (by decide) (by decide) c4_free41 (fun _ => Iff.rfl)
       (P4_setG (by decide) (P4_setG (by decide) hA0.p))
@@ -142,7 +144,7 @@ theorem c4_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       writesWithin Sy limF = true → (g 20).toNat * st.leaves.rowBytes = 8 * xs.length →
       (st.cut ≠ 0 → 0 < (g 20).toNat >>> st.cut ∧ (g 20).toNat % min (g 20).toNat 256 = 0) →
       Eventually (step1 Host.exe) (fun s => AtStop s ∨ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c8
-        (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s) s :=
+        (P8 rt σ0 m0 (Xa m0 st np up ups fp) st xs) g' s (rtRel σ0.own)) s :=
     fun hm hpc hok hw hmul hc => .done _ (.inr ⟨_, hA.nextF (B := c8) hm hpc (k0 := 18) (σ := σ8) (p := 3)
       (lim := limF) hok (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) e8_cov h)) .inr)

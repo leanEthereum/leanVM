@@ -1,7 +1,10 @@
 module
 
+public import ProverAsm.Runtime.DrainAt
+public import ProverAsm.Runtime.BlocksSite
 public import ProverAsm.Witness.X64.Tramp.Run.Claim
 public import ProverAsm.Witness.X64.Lanes.Spec
+public import ProverAsm.Witness.X64.Linear.Spec
 
 /-!
 # `run`'s trampoline meets the pool's contract
@@ -9,7 +12,7 @@ public import ProverAsm.Witness.X64.Lanes.Spec
 `run_jobSpec`: `witness::run`'s trampoline meets `JobSpec` for the effect `blocksEff` of the
 column's blocks with the model's values (`runVal`), under the callees' contracts. `run_site_ok`:
 `drain` on `run`'s job then leaves every byte of the column the model's (`BufsPost`); `run_site_placed` takes `LanesSpec` from the `lanes` closure's
-placement (`lanes_spec`).
+placement (`lanes_spec`) and `LinearSpec` from `positions::linear`'s (`linear_spec`).
 
 The job (`RunEnv`): the environment's words (`RunEnv.ws`, no extent), the column, the padding
 lanes, the inputs and the model's shape. Its invariant (`RunEnv.Inv`) is `SiteInv` of the words,
@@ -243,14 +246,14 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     {vt cell : BitVec 64} {H : BitVec 64 → Prop} :
     JobSpec rt S T tbs off (forEachJob runTrampoline e.data vt e.nBlocks) cell e.Inv e.J
       (fun _ _ ↦ True) e.eff (sameOff H) (fun _ ↦ []) := by
-  rintro cl hcl σ lines m ⟨hpre, -, hrt, hts, hoff⟩
+  rintro - cl hcl σ lines m ⟨hpre, -, hrt, hts, hoff⟩
   let x := e.ctx m rt S S' T tbs off σ lines cl
   have hx : Ok x := RunEnv.ok he hcl hpre hrt hts hoff
   have hentry : (forEachJob runTrampoline e.data vt e.nBlocks).entry = Host.addrOf (k + 0) :=
     hp.label (j := 0) rfl
   rw [hentry]
   refine (run_claim (x := x) hp hx hcs hfs hmc hls hlin).mono fun st' h ↦ h.imp (fun h ↦ ?_) id
-  obtain ⟨hpc, hsp, hsv, hdf, ⟨⟨σ', hrtσ, htls, hlive, hown, -⟩, hhole⟩, hcol, hso⟩ := h
+  obtain ⟨hpc, hsp, hsv, hdf, ⟨σ', hrtσ, htls, hlive, hown, -, hhole, hthr⟩, hcol, hso⟩ := h
   have hsize := colBuf_size he.hn
   have hok : RangesOk (bufsRanges e.bufs) := fun g r hr ↦ by
     obtain ⟨b, hb, hr⟩ := List.mem_flatMap.1 hr
@@ -265,11 +268,10 @@ theorem run_jobSpec (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} (hcs : 
     rcases hnew with h | ⟨i, hi, he'⟩
     · exact h hb
     · exact hnl i hi he'
-  refine ⟨hpc, hsp, σ', lines, ⟨⟨e.eff cl m.dmem, fun _ _ ↦ rfl, fun p hp ↦ ?_⟩, hsv, hdf,
-    hhole.holeKept⟩,
+  refine ⟨hpc, hsp, σ', lines, ⟨⟨e.eff cl m.dmem, fun _ _ ↦ rfl, fun p hp ↦ ?_⟩, ⟨hsv.1, fun p hn ↦ hsv.2 p fun h ↦ hn (.inl h)⟩, hdf, hhole⟩,
     ⟨hrtσ, htls, fun i hi p hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun b hb _ ↦ by rw [hlive]; exact hb,
       fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),
-      fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn⟩, fun _ h ↦ by cases h⟩
+      fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn, hthr⟩, fun _ h ↦ by cases h⟩
   rw [RunEnv.eff, get?_blocksEff hok]
   split
   · -- a byte of the claim's blocks: the model's
@@ -314,7 +316,7 @@ theorem padWord_lt (hpl : e.padLen = 512 * e.slots) {s i j : Nat} (hs : s < e.sl
 /-- **`run`'s dispatch on the machine**: `drain` on `run`'s job leaves every byte of the column the
 model's, outside the scratch stack, the counter and the heap's scratch `H`. -/
 theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : Nat}
-    {cell : BitVec 64} (hd : DrainSpecRaceFree rt S cell off) (hcs : CallocSpec rt S')
+    {cell : BitVec 64} (hcs : CallocSpec rt S')
     (hfs : FreeSpec rt S') (hmc : MemcpySpec S') (hls : LanesSpec S')
     (hlin : ProverAsm.Statement.Keccak.LinearSpec) {σ : RtState} {T : Nat}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64} {w0 : Nat}
@@ -323,7 +325,9 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
     {H : BitVec 64 → Prop} (hH : ∀ p, inputsBytes e.inp e.nInputs p → ¬ H p)
     (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
     (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
-    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i)) :
+    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (forEachJob runTrampoline e.data vt e.nBlocks) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -350,7 +354,7 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
       simp only [RunEnv.bufs, List.mem_singleton] at hb'
       subst hb'
       rwa [hsize] at this
-  refine bufs_site hd hb (fun b hb' p h hin ↦ ?_) (decodeInputs_congr e.inp (by
+  refine bufs_site (hd := hd) hb (fun b hb' p h hin ↦ ?_) (decodeInputs_congr e.inp (by
       have := he.inpNoWrap; unfold NoWrap at this; omega))
     (fun b hb' i hi h ↦ ?_) hcellR hH
     (fun b hb' ↦ by simp only [RunEnv.bufs, List.mem_singleton] at hb'; subst hb'; exact le_rfl)
@@ -373,7 +377,7 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
         rw [← hsame _ (hHr _ (List.mem_append_right _ (List.mem_map.mpr ⟨t, ht, rfl⟩)) i
           (by simpa using hi))]
         exact (htab t ht).1 i hi, (htab t ht).2⟩⟩)
-    (run_jobSpec hp he hcs hfs hmc hls hlin)
+    (run_jobSpec hp he hcs hfs hmc hls hlin) hcg
   · simp only [RunEnv.bufs, List.mem_singleton] at hb'
     subst hb'
     rw [hsize] at h
@@ -383,30 +387,34 @@ theorem run_site_ok (hp : Placed code k) (he : e.Ok S S') {rt : Runtime} {off : 
     rw [hsize] at h
     exact hcell i hi h
 
-/-- **`run`'s dispatch, the `lanes` closure placed**: `run_site_ok` with `LanesSpec` from the
-closure's placement at `kL` and `memcpy`'s contract with `S''` bytes, `S' = S'' + 1328`
-(`lanes_spec`). -/
-theorem run_site_placed (hp : Placed code k) {kL S'' : Nat}
-    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL) (he : e.Ok S (S'' + 1328))
-    {rt : Runtime} {off : Nat} {cell : BitVec 64} (hd : DrainSpecRaceFree rt S cell off)
+/-- **`run`'s dispatch, the `lanes` closure and `positions::linear` placed**: `run_site_ok` with
+`LanesSpec` from the closure's placement at `kL` and `memcpy`'s contract with `S''` bytes,
+`S' = S'' + 1328` (`lanes_spec`), and `LinearSpec` from `linear`'s placement at `kLin`
+(`linear_spec`). -/
+theorem run_site_placed (hp : Placed code k) {kL kLin S'' : Nat}
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (he : e.Ok S (S'' + 1328))
+    {rt : Runtime} {off : Nat} {cell : BitVec 64}
     (hcs : CallocSpec rt (S'' + 1328)) (hfs : FreeSpec rt (S'' + 1328))
-    (hmc : MemcpySpec (S'' + 1328)) (hmcL : MemcpySpec S'')
-    (hlin : ProverAsm.Statement.Keccak.LinearSpec) {σ : RtState} {T : Nat}
+    (hmc : MemcpySpec (S'' + 1328)) (hmcL : MemcpySpec S'') {σ : RtState} {T : Nat}
     {tbs : Nat → BitVec 64} {lines : Nat → BitVec 64 × Nat} {vt : BitVec 64} {w0 : Nat}
     (hcell : ∀ i < 8, ¬ InRange e.col (8 * (e.slots * e.n)) (cell + BitVec.ofNat 64 i))
     (hcellR : ∀ i < 8, ¬ inputsBytes e.inp e.nInputs (cell + BitVec.ofNat 64 i))
     {H : BitVec 64 → Prop} (hH : ∀ p, inputsBytes e.inp e.nInputs p → ¬ H p)
     (hHw : ∀ w ∈ e.ws, ∀ i < 8, ¬ H (w.1 + BitVec.ofNat 64 i))
     (hHr : ∀ r ∈ e.rs, ∀ i < r.2, ¬ H (r.1 + BitVec.ofNat 64 i))
-    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i)) :
+    (hHb : ∀ i < 8 * (e.slots * e.n), ¬ H (e.col + BitVec.ofNat 64 i))
+    (hcg : CellsGot T tbs off)
+    (hd : DrainReturnAt rt S cell off T (forEachJob runTrampoline e.data vt e.nBlocks) 0 w0 σ tbs lines) :
     SpecOrStop (Kraken.label! drainLabel)
       (fun m ↦ DrainPre S T (forEachJob runTrampoline e.data vt e.nBlocks) cell 0 w0 m ∧
         e.Inv m.dmem ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, e.J p ∨ scratchRet m (S + drainFrame) p → OffRt σ T tbs off lines p) ∧
         ∀ p, scratchRet m (S + drainFrame) p → ¬ e.J p)
       (BufsPost e.bufs (decodeInputs e.inp e.nInputs) (runVal e.shape e.col) S H σ T lines) :=
-  run_site_ok (vt := vt) (w0 := w0) hp he hd hcs hfs hmc
-    (ProverAsm.Witness.X64.Lanes.lanes_spec hpL hmcL) hlin hcell hcellR hH hHw hHr hHb
+  run_site_ok (vt := vt) (w0 := w0) (hd := hd) hp he hcs hfs hmc
+    (ProverAsm.Witness.X64.Lanes.lanes_spec hpL hmcL) (ProverAsm.Witness.X64.Linear.linear_spec hpLin)
+    hcell hcellR hH hHw hHr hHb hcg
 
 end
 

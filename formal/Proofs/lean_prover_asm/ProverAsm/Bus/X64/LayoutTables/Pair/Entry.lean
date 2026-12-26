@@ -146,10 +146,10 @@ theorem entry_step (hp : Placed code k)
     (hgrow : Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ S)
     (hpre : PairPre rt S σ0 bP bL lP lL m0) :
     Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
-      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st)
+      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel (σX σ0 bP bL).own)
   obtain ⟨-, hdf, hvP, hvL, -⟩ := id hpre
   have hr1 : (entry.envAt k (g0 m0) m0).regions[1]? = some (reg m0 .rdi, 48) := by rw [entry_regions]; rfl
   have hb1 : (entry.envAt k (g0 m0) m0).base 1 = reg m0 .rdi := Env.base_eq hr1
@@ -196,7 +196,8 @@ theorem entry_step (hp : Placed code k)
       rw [w16, w0] at h
       have := congrArg BitVec.toNat h
       rwa [hn hlP, hn hcP] at this
-    have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+    have hk1 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem st1.data.dmem :=
+      hA.kept.trans (hm.kept_ro hA.wf)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 48 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
@@ -251,7 +252,7 @@ theorem entry_step (hp : Placed code k)
         (fun a h => by
           rw [hrdi] at h
           exact inLim_hdr hr1 (arg_facts (r := (reg m0 .rdi, 48)) hpre (by simp)).2.1 (by decide) h)
-        (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi))
+        (fun r b n hr i hi => hk1.getRt (fun h => (hmine r b n hr i hi).2 (.inl h)) (hA.wf.mapped r b n hr i hi))
         (fun r b n hr i hi => (hmine r b n hr i hi).call_apart hpre hSg hrsp hrt hcP'),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq), (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] [(1, 0, 20), (1, 8, 21)])

@@ -123,7 +123,7 @@ theorem RunAt.mono {lines : Nat → BitVec 64 × Nat} {bl bl' : List Region}
     {sp : LeanVM.Protocol.Compile.Sponge} {σc : RtState} (h : RunAt c lines bl sp σc d)
     (hs : ∀ b ∈ bl', b ∈ bl) : RunAt c lines bl' sp σc d :=
   ⟨h.frame, h.keep, fun b hb ↦ h.blocks b (hs b hb), fun b hb ↦ h.blOff b (hs b hb), h.disp,
-    h.linesFrom, h.stackX, h.ps, h.arr⟩
+    h.linesFrom, h.stackX, h.ps, h.since⟩
 
 theorem MidRun.sublist {bl bl' : List Region} (h : MidRun c bl d) (hs : bl'.Sublist bl) :
     MidRun c bl' d :=

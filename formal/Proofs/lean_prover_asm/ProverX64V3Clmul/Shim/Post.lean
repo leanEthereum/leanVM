@@ -111,7 +111,7 @@ witness and the program left to give back, as in `dp`, which agrees with `start`
 the status (`29`, the second loop's) the entry's, the buffer's bytes the entry's. -/
 theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {L : LoopIdx}
     {st : Bool} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem}
+    {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem}
     (hrt : Rt c (r.elems 0 ++ r.wb ++ r.bl) dp s.data.dmem)
     (hag : ∀ b ∈ r.elems 0 ++ r.wb ++ r.bl, ∀ i < b.2,
       dp.get? (b.1 + BitVec.ofNat 64 i) = r.dh.get? (b.1 + BitVec.ofNat 64 i))
@@ -124,7 +124,7 @@ theorem to_entry (he : EntryHyp c x R) {A : Cut2} (hrs : A.rs.take 6 = baseRs) {
       else (r.W C c x).status = 0)
     (hbytes : ∀ bs, (r.W C c x).bytes = some bs → bs.length ≤ c.cap ∧ BytesAt s.data.dmem c.buf bs) :
     At2 c.k c.m0 frameSize c.Out NoH (lEntry L st) (PEntry C c x r st)
-      (gOf σ (A.envAt c.k g s.data)) s1 := by
+      (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   refine next_edge he hrs hA (Rt.dh hrt hag) hdf hm hpc hok hlim hcv
     (fresh2_none (by simp [lEntry, mk, baseRs])) (fun _ hq ↦ (List.not_mem_nil hq).elim)
     (fun _ hq ↦ (List.not_mem_nil hq).elim) fun hrt' hdf' hb ↦
@@ -170,7 +170,7 @@ ghosts `PF` reads, `B`'s aliases the output's. -/
 theorem PF.next (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hB : B.rs.length = 6) (hB2 : B.rs[2]? = some (Reg64.rsi.idx, 32))
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem} {rb pend : List HeapBlock}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem} {rb pend : List HeapBlock}
     {L F : Nat} (hp : PF C c x r dp rb pend L F g s.data) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) (hpc : s1.pc = Host.addrOf (c.k + B.i))
     {σ : List (Nat × Sym)} {lim : List (Nat × Nat × Nat)} (hok : edgeOk2 σ A B 6 S lim = true)
@@ -183,7 +183,7 @@ theorem PF.next (he : EntryHyp c x R) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (q.1.eval (B.envAt c.k (gOf σ (A.envAt c.k g s.data)) s1.data)).toNat < q.2)
     (hP : PF C c x r dp rb pend L' F' (gOf σ (A.envAt c.k g s.data)) s1.data →
       P' (gOf σ (A.envAt c.k g s.data)) s1.data) :
-    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 := by
+    At2 c.k c.m0 frameSize c.Out NoH B P' (gOf σ (A.envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   have hrsi : gOf σ (A.envAt c.k g s.data) Reg64.rsi.idx = c.outp :=
     (hσ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       (hA.fixed.regs .rsi)
@@ -198,7 +198,7 @@ theorem PF.free (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hrs : A.rs.take 6 = baseRs) (hlab : A.labels = labsIdx) (hA6 : A.rs.length = 6)
     (hB : B.rs.length = 6) (hB2 : B.rs[2]? = some (Reg64.rsi.idx, 32))
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s) {dp : DataMem} {rb : List HeapBlock}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g s (rtRel c.σ₀.own)) {dp : DataMem} {rb : List HeapBlock}
     {b : HeapBlock} {pend : List HeapBlock} {L F : Nat}
     (hp : PF C c x r dp rb (b :: pend) L F g s.data) {S : SState} {s1 : MachineState}
     (hm : Match (A.envAt c.k g s.data) S s1.data) {i : Nat}
@@ -214,7 +214,7 @@ theorem PF.free (he : EntryHyp c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hP : ∀ s2 : MachineState, PF C c x r dp rb pend L' F' (gOf sg (A.envAt c.k g s.data)) s2.data →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2) s1 := by
+      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   have hrsi : gOf sg (A.envAt c.k g s.data) Reg64.rsi.idx = c.outp :=
     (hσ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
       (hA.fixed.regs .rsi)

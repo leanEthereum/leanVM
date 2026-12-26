@@ -307,6 +307,12 @@ def muRegs : List (Reg64 × Sym) :=
 /-- **After the copy of `mu[1..]`** (directive `218`). -/
 def c218 : Cut2 := muCut 218 ((.r15, .ptr 8 0) :: muRegs) mu0Words 220
 
+/-- `c218` for `free`, which takes the table: no region for the table, R15 its address, the ghost `47`. -/
+def c218F : Cut2 := base 218 ((.r15, .var 47) :: muRegs) mu0Words 220
+
+/-- From `c218` to `c218F`. -/
+def σ218F : List (Nat × Sym) := [(47, .ptr 8 0)]
+
 /-- **After the `mu` table's `free`** (directive `220`). -/
 def c220 : Cut2 := base 220 muRegs mu0Words 227
 

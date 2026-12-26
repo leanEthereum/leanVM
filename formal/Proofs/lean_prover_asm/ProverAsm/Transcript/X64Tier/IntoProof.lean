@@ -33,9 +33,11 @@ include hc
 /-- **Each cut's step**: to the end or another cut at a smaller measure. -/
 theorem Ctx.step (hR : ReserveSpec rt S) (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
-    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st) :
+    (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j) (fact rt σ0 proof O h m0 j) g st
+      (rtRel (RtR σ0 h))) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ j' g',
-      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j') (fact rt σ0 proof O h m0 j') g' st' ∧
+      At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) (node j') (fact rt σ0 proof O h m0 j') g' st'
+        (rtRel (RtR σ0 h)) ∧
         μ O h j' g' st'.data < μ O h j g st.data) st := by
   match j, hA with
   | 0, hA =>

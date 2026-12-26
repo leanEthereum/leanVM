@@ -1,10 +1,10 @@
 module
 
 public import ProverAsm.FieldE.F64
-import ProverAsm.Heavy
 public meta import ProverAsm.FieldE.F64
 public meta import ProverAsm.Field.Reduce
 public meta import Common.Clmul.Rust
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # The words of `FROBENIUS`
@@ -15,11 +15,12 @@ evaluates: the binary holds the 3 × 256 words here (`frobeniusLit6`, `frobenius
 which builds the table as the Rust's `const fn` does (`frobeniusTable_6`, `frobeniusTable_12`,
 `frobeniusTable_24`), so a machine proof that reads the static's bytes reads `frobeniusTable k`.
 
-A table is checked in two steps, so the squarings run once per basis word rather than once per
-entry: its 64 basis words (`frobeniusBasisLit6`, …, checked by `frobeniusBasis_6`, …), then its
-256 entries as `xor`s of those words (`frobeniusEntryOf_6`, …), joined by
-`frobeniusTable_of_basis`. The checks sit in this module alone, so their cost does not reach the
-proofs.
+A table is checked in two steps: its 64 basis words (`frobeniusBasisLit6`, …, checked by
+`frobeniusBasis_6`, …), then its 256 entries as `xor`s of those words (`frobeniusEntryOf_6`, …),
+joined by `frobeniusTable_of_basis`. Only the 6 squarings of the first basis run: `m + k` squarings
+are a lookup in the table for `k` of the word squared `m` times (`frobeniusBasis_add`), so the basis
+for 12 is read from the table for 6 and the basis for 24 from the table for 12, by `xor`s. The checks
+sit in this module alone, so their cost does not reach the proofs.
 -/
 
 namespace ProverAsm.FieldE
@@ -40,6 +41,34 @@ theorem frobeniusTable_of_basis {k : Nat} {basis : List (BitVec 64)} {i : Fin 25
     frobeniusTable k i.val = w := by
   rw [frobeniusTable, frobeniusEntry, frobeniusEntryOf_congr hb (by omega)]
   exact he
+
+/-- `m + k` squarings: `frobenius` with the table for `k`, on the word squared `m` times. -/
+theorem frobeniusBasis_add (m k i : Nat) :
+    frobeniusBasis (m + k) i = frobenius64 (frobeniusBasis m i) (frobeniusTable k) := by
+  have h : kOf (frobeniusBasis (m + k) i) = kOf (frobenius64 (frobeniusBasis m i) (frobeniusTable k)) := by
+    rw [kOf_frobenius64, kOf_frobeniusBasis, kOf_frobeniusBasis, ← pow_mul, ← pow_add]
+  exact congrArg (fun x : LeanVM.Parameters.K ↦ x.lane.toBitVec) h
+
+/-- `frobenius` reads its table at the 256 entries only. -/
+theorem frobenius64_congr {f g : Nat → BitVec 64} (h : ∀ i < 256, f i = g i) (v : BitVec 64) :
+    frobenius64 v f = frobenius64 v g := by
+  have hk : kOf (frobenius64 v f) = kOf (frobenius64 v g) := by
+    rw [kOf_frobenius64_sum, kOf_frobenius64_sum]
+    refine Finset.sum_congr rfl fun p hp ↦ ?_
+    have hp := Finset.mem_range.mp hp
+    have hn : (v >>> (4 * p)).toNat &&& 15 ≤ 15 := Nat.and_le_right
+    rw [h _ (by omega)]
+  exact congrArg (fun x : LeanVM.Parameters.K ↦ x.lane.toBitVec) hk
+
+/-- The basis for `m + k` squarings from the checked basis for `m`, the checked table for `k` and
+the checked lookups. -/
+theorem frobeniusBasis_of_table {m k : Nat} {basis table : List (BitVec 64)} {i : Nat} {w : BitVec 64}
+    (hb : frobeniusBasis m i = basis.getD i 0#64)
+    (ht : ∀ j : Fin 256, frobeniusTable k j = table.getD j 0#64)
+    (hw : frobenius64 (basis.getD i 0#64) (fun j ↦ table.getD j 0#64) = w) :
+    frobeniusBasis (m + k) i = w := by
+  rw [frobeniusBasis_add, hb, frobenius64_congr (g := fun j ↦ table.getD j 0#64) fun j hj ↦ ht ⟨j, hj⟩]
+  exact hw
 
 /-- `frobenius_table(6)`'s `basis`: word `i` is `x^i` squared 6 times. -/
 def frobeniusBasisLit6 : List (BitVec 64) := [
@@ -131,13 +160,13 @@ def frobeniusLit6 : List (BitVec 64) := [
 /-- The 6 squarings of each basis word, evaluated once. -/
 theorem frobeniusBasis_6 :
     ∀ i : Fin 64, frobeniusBasis 6 i = frobeniusBasisLit6.getD i 0#64 := by
-  heavy_decide
+  decide +kernel
 
 /-- The 256 words from the basis words, by `xor` alone. -/
 theorem frobeniusEntryOf_6 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit6.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit6.getD i 0#64 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`FROBENIUS[0]` holds these words.** -/
 theorem frobeniusTable_6 (i : Fin 256) : frobeniusTable 6 i = frobeniusLit6.getD i 0#64 :=
@@ -230,16 +259,22 @@ def frobeniusLit12 : List (BitVec 64) := [
   0x2fb3f46c2e8e9f4b#64, 0x3bac2716d31f1226#64, 0x5fa37ca8411468c1#64, 0x4bbcafd2bc85e5ac#64,
   0x3a01fe95faa3644e#64, 0x2e1e2def0732e923#64, 0x4a117651953993c4#64, 0x5e0ea52b68a81ea9#64]
 
-/-- The 12 squarings of each basis word, evaluated once. -/
-theorem frobeniusBasis_12 :
-    ∀ i : Fin 64, frobeniusBasis 12 i = frobeniusBasisLit12.getD i 0#64 := by
-  heavy_decide
+/-- The words squared 6 times, looked up in the table for 6. -/
+theorem frobeniusLookup_12 : ∀ i : Fin 64,
+    frobenius64 (frobeniusBasisLit6.getD i 0#64) (fun j ↦ frobeniusLit6.getD j 0#64) =
+      frobeniusBasisLit12.getD i 0#64 := by
+  decide +kernel
+
+/-- The 12 squarings of each basis word. -/
+theorem frobeniusBasis_12 (i : Fin 64) :
+    frobeniusBasis 12 i = frobeniusBasisLit12.getD i 0#64 :=
+  frobeniusBasis_of_table (m := 6) (k := 6) (frobeniusBasis_6 i) frobeniusTable_6 (frobeniusLookup_12 i)
 
 /-- The 256 words from the basis words, by `xor` alone. -/
 theorem frobeniusEntryOf_12 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit12.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit12.getD i 0#64 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`FROBENIUS[1]` holds these words.** -/
 theorem frobeniusTable_12 (i : Fin 256) : frobeniusTable 12 i = frobeniusLit12.getD i 0#64 :=
@@ -332,16 +367,22 @@ def frobeniusLit24 : List (BitVec 64) := [
   0xc62c939204e23462#64, 0x6f30f8ebab584478#64, 0x1cdc10bbbb86dbbe#64, 0xb5c07bc2143caba4#64,
   0x996fc7abf56ad3cb#64, 0x3073acd25ad0a3d1#64, 0x439f44824a0e3c17#64, 0xea832ffbe5b44c0d#64]
 
-/-- The 24 squarings of each basis word, evaluated once. -/
-theorem frobeniusBasis_24 :
-    ∀ i : Fin 64, frobeniusBasis 24 i = frobeniusBasisLit24.getD i 0#64 := by
-  heavy_decide
+/-- The words squared 12 times, looked up in the table for 12. -/
+theorem frobeniusLookup_24 : ∀ i : Fin 64,
+    frobenius64 (frobeniusBasisLit12.getD i 0#64) (fun j ↦ frobeniusLit12.getD j 0#64) =
+      frobeniusBasisLit24.getD i 0#64 := by
+  decide +kernel
+
+/-- The 24 squarings of each basis word. -/
+theorem frobeniusBasis_24 (i : Fin 64) :
+    frobeniusBasis 24 i = frobeniusBasisLit24.getD i 0#64 :=
+  frobeniusBasis_of_table (m := 12) (k := 12) (frobeniusBasis_12 i) frobeniusTable_12 (frobeniusLookup_24 i)
 
 /-- The 256 words from the basis words, by `xor` alone. -/
 theorem frobeniusEntryOf_24 : ∀ i : Fin 256,
     frobeniusEntryOf (fun j ↦ frobeniusBasisLit24.getD j 0#64) (i.val / 16) (i.val % 16) =
       frobeniusLit24.getD i 0#64 := by
-  heavy_decide
+  decide +kernel
 
 /-- **`FROBENIUS[2]` holds these words.** -/
 theorem frobeniusTable_24 (i : Fin 256) : frobeniusTable 24 i = frobeniusLit24.getD i 0#64 :=

@@ -127,7 +127,7 @@ the ghosts `res`, so the next cut's regions and facts are the returned state's. 
 theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
     (hS' : S' + 128 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty)
     (hbd : B.bounds = []) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128)
@@ -152,7 +152,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
         (B.envAt k (gC σ' res [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       Q' (gC σ' res [] (A.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   have hok' := hok
   simp only [callOk2, Bool.and_eq_true] at hok'
@@ -163,7 +163,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     simpa [exOf] using this
   set E := A.envAt k g st.data with hE
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hkeep1 := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
   refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc hspec hPc hi hok
     (Rc := fun a => (σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) ∧
@@ -178,7 +178,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       · exact ha.2.1 h
       · exact ha.2.2.1 (callee_scratch hpre hS' hrsp h).2.2
       · exact ha.2.2.2 (hG a h)
-      · have := hk01 a ha.1
+      · have := hk01.getRt ha.2.1 ha.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this).trans (hkeep1 a ha)
   obtain ⟨hreg, hba, hal, hQ'⟩ := hB st2.data hq hkeep2 hpost.2.2.2.1
@@ -186,7 +186,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     rw [gC_low hres (by decide), fixed_sv hfx (by decide), ← base17 hA]
     rfl
   refine ⟨call_eff hpre hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
-    (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans hpost.1.2) hreg hba,
+    (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans_rt hpost.keep (fun _ h => h) fun _ h => .inl h) hreg hba,
     hal, (fun q hq => by rw [hbd] at hq; cases hq), (fun a h => ?_),
     hdf2, hpost.2.1, hreg, hba, hQ'⟩
   rcases h with h | h
@@ -233,7 +233,7 @@ theorem inLim_vs {A : Cut2} {g : Nat → BitVec 64} {d : MachineData} {clim : Li
 /-- A leaf that writes only the frame keeps `v`'s and the scratch's bytes. -/
 theorem frame_kept (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st) (hc : FrameCut A)
+    {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st (rtRel σ.own)) (hc : FrameCut A)
     (hm : Match (A.envAt k g st.data) Sy st'.data) (hw : writesWithin Sy [(0, 0, 128)] = true)
     {a : BitVec 64} (ha : VS m0 a) : st'.data.dmem.get? a = st.data.dmem.get? a :=
   hm.sameOutside_within hA.wf hw a fun h =>
@@ -254,8 +254,9 @@ theorem LF.keep (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {L' ℓ : Nat
   ⟨h.1, h.2.1.keep hpre hk, h.2.2⟩
 
 /-- The frame's base from RSP at a call. -/
-theorem rsp_at {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st' : MachineState} {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st)
+theorem rsp_at {rel : Option (BitVec 64 → Prop)} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    {g : Nat → BitVec 64}
+    {st st' : MachineState} {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A P g st rel)
     (hc : FrameCut A) (hm : Match (A.envAt k g st.data) Sy st'.data)
     (h : Sy.reg .rsp = some (.ptr 0 0)) : rspOf st'.data = rspOf m0 - BitVec.ofNat 64 128 := by
   rw [show rspOf st'.data = _ from hm.regs .rsp _ h]
@@ -278,7 +279,7 @@ theorem d0_regsOk {g : Nat → BitVec 64} (e17 : g 17 = rspOf m0 - BitVec.ofNat 
 memory and its stack, and leaves `cur` sorted. -/
 theorem sorted_of_cur (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
     {d1 d2 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128)
-    (hk : Kept m0.dmem d1.dmem) {A cur B : List Nat} (h0 : 0 < cur.length)
+    (hk : KeptRel (rtRel σ.own) m0.dmem d1.dmem) {A cur B : List Nat} (h0 : 0 < cur.length)
     (hv : UsizesAt d1.dmem (reg m0 .rdi) (A ++ cur ++ B)) (hperm : (A ++ cur ++ B).Perm xs)
     (hks : keySort sizes xs = A ++ keySort sizes cur ++ B)
     (hso : SameOutside d1.dmem d2.dmem (fun a => σ.own a ∨ scratch d1 S' a ∨
@@ -362,7 +363,7 @@ theorem md_regs (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → 
 
 /-- `v`'s and the scratch's bytes across a call that writes neither. -/
 theorem vs_kept_call (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} (hS' : S' + 128 ≤ S)
-    {d1 d2 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d1.dmem)
+    {d1 d2 : MachineData} (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d1.dmem)
     {G : BitVec 64 → Prop} (hG : ∀ a, VS m0 a → ¬G a)
     (hso : SameOutside d1.dmem d2.dmem
       (fun a => σ.own a ∨ scratch d1 S' a ∨ G a ∨ (d1.dmem.get? a).isNone))
@@ -372,17 +373,17 @@ theorem vs_kept_call (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Na
     · exact (VS.ok hpre ha).1 h
     · exact (VS.ok hpre ha).2.1 (callee_scratch hpre hS' hd h).2.2
     · exact hG a ha h
-    · have := hk _ (VS.mapped hpre ha)
+    · have := hk.getRt (VS.ok hpre ha).1 (VS.mapped hpre ha)
       rw [Option.isNone_iff_eq_none.mp h] at this
       cases this
 
 /-- `lp` to `dc`, the limit `0`. -/
 theorem lp_dc (hS : 200 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own))
     (hm : Match (lp.envAt k g st.data) wLp.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + dc.i)) :
     At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c))
-      (gOf [] (lp.envAt k g st.data)) st' := by
+      (gOf [] (lp.envAt k g st.data)) st' (rtRel σ.own) := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, hreg, -, ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, hanc⟩, e45, e46⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
@@ -429,14 +430,14 @@ theorem lp_dc (hS : 200 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0
 /-- `lp` to `median3_rec`, from `64` words. -/
 theorem lp_m3 (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128)) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own))
     (hm : Match (lp.envAt k g st.data) wLp.S1 st'.data)
     (hpc : st'.pc = Kraken.Labels.label! median3Label ∧ retOf st'.data = Host.addrOf (k + 82))
     (h64 : 64 ≤ cur.length)
     (hℓ0 : 1 ≤ ℓ) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) m3r
-        (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c)) g st) ∨ AtStop st) st' := by
+        (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) ∨ AtStop st) st' := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, hreg, -, ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, hanc⟩, e45, e46⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
@@ -476,7 +477,7 @@ theorem lp_m3 (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128)) (hpre : Quicksort
   have hrsp1 := rsp_at hA frameCut_lp hm a1
   have hww := (ww_of_callOk2 okLpM3).1
   have hkeep1 := keeps_leaf hpre hS128 hA frameCut_lp hreg.bornVS hm hww
-  have hk01 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hv1 : UsizesAt st'.data.dmem (reg m0 .rdi) (A ++ cur ++ B) :=
     StackOffsets.UsizesAt.of_eq hv fun i hi =>
       hk1 _ (v_vs hpre (by simp only [List.length_append] at hi; omega))
@@ -520,11 +521,11 @@ theorem lp_m3 (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128)) (hpre : Quicksort
 /-- `lp` to `md`, below `64` words. -/
 theorem lp_md (hS : 200 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own))
     (hm : Match (lp.envAt k g st.data) wLp.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + md.i))
     (h64 : cur.length < 64) (hℓ0 : 1 ≤ ℓ) :
     At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp))
-      (gOf σLpMd (lp.envAt k g st.data)) st' := by
+      (gOf σLpMd (lp.envAt k g st.data)) st' (rtRel σ.own) := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, hreg, -, ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, hanc⟩, e45, e46⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
@@ -628,12 +629,12 @@ bounds checks' panics refuted, `md`). -/
 theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) m3r
-        (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c)) g st) ∨
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp)) g st) ∨
+        (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMD L ℓ m0 sizes xs A cur B e c sp)) g st (rtRel σ.own)) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, ⟨⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, -⟩, e45, -⟩⟩ := hA.p
@@ -710,9 +711,9 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : Median3Spec rt (S - 
 theorem dc_step (hp : Placed code k) (hS : 200 ≤ S) {Sd : Nat} (hSd : Sd + 128 ≤ S)
     (hdr : DriftSortSpec rt Sd true) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat}
     {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st) :
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
-      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st) ∨
+      (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st (rtRel σ.own)) ∨
       AtStop st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, hreg, -, ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, -⟩⟩ := hA.p
@@ -728,7 +729,7 @@ theorem dc_step (hp : Placed code k) (hS : 200 ≤ S) {Sd : Nat} (hSd : Sd + 128
   have hrsp1 := rsp_at hA frameCut_dc hm a1
   have hww := (ww_of_callOk2 okDcD0).1
   have hkeep1 := keeps_leaf hpre hS128 hA frameCut_dc hreg.bornVS hm hww
-  have hk01 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hv1 : UsizesAt st'.data.dmem (reg m0 .rdi) (A ++ cur ++ B) :=
     StackOffsets.UsizesAt.of_eq hv fun i hi =>
       hk1 _ (v_vs hpre (by simp only [List.length_append] at hi; omega))

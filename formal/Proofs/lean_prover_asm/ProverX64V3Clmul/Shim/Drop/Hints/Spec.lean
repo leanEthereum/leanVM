@@ -107,9 +107,10 @@ variable (C : Cx k rt S Sf σ h m0 mp)
 include C
 
 /-- A `Bk` after a call of `free`: the callee-saved registers and the locals as before. -/
-theorem Cx.bk_call {st3 : MachineState} (K : Bk m0 h t g B st) (hsv : Saved st.data st3.data)
+theorem Cx.bk_call {st3 : MachineState} (K : Bk m0 h t g B st) 
+    (hsv : ∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r)
     (hloc : ∀ a, Loc hF m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) : Bk m0 h t g B st3 :=
-  K.keep (fun r hr ↦ hsv.1 r (by
+  K.keep (fun r hr ↦ hsv r (by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl <;> rfl)) fun off hoff ↦ C.loc_word hloc (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hoff; omega) (by
@@ -125,7 +126,7 @@ theorem Cx.bucket_end (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp
   have ht := K.ht
   have hd : pre m0 h t ++ ups (rbk m0 h t) (vlen m0 h t) <+: pre m0 h (itm m0 h) := pfx_el ht le_rfl
   refine C.run T b17_in_code (List.cons_ne_nil _ _) (q17_exit ▸ q17.run) (fun _ h ↦ by cases h)
-    (wf1 (ret := 0) (a := (bk m0 h t, 32)) (C.frmOk T) (C.bkArea T ht)) (m_k T.rsp 0 K.l32)
+    (wf1 (ret := 0) (a := (bk m0 h t, 32)) (C.frmOk T) (C.bkArea T hd ht)) (m_k T.rsp 0 K.l32)
     (by rw [q17_mem]; simp) ⟨q17_regs .rsp (by simp), rfl⟩ hpc fun st1 T1 hm1 hfw1 hpc1 ↦ ?_
   have K1 : Bk m0 h t g B st1 := K.keep
     (fun r hr ↦ reg_kept (m_k T.rsp 0 K.l32) hm1 (q17_regs r (reg_sub (by decide) hr))
@@ -243,18 +244,19 @@ theorem grp0 (c : BitVec 64) : c + BitVec.ofNat 64 (16 * 0) = c := by
 (`HX`), its blocks `all` given back to the runtime, its callees' stack `S`. -/
 @[expose] def HintsDropSpec (rt : Runtime) (S : Nat) : Prop :=
   ∀ (h : BitVec 64) (all : List Blk) (σ : RtState), Spec (Kraken.label! entryLabel)
-    (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m) (Post hF rt S σ all)
+    (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m)
+      (fun m m' ↦ Post hF rt S σ all m m' ∧ HoleKept m m')
 
 /-- **The hint map's drop meets its contract**, using `free`'s (`FreeSpec`, its stack `Sf` within the
 drop's callees' `S`): the map at RDI, its blocks `all` given back. -/
 theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (h : BitVec 64) (all : List Blk) (σ : RtState) :
     Spec (Kraken.label! entryLabel) (fun m ↦ Pre hF rt S σ (objs h) all m ∧ HX h all m)
-      (Post hF rt S σ all) := by
+      (fun m m' ↦ Post hF rt S σ all m m' ∧ HoleKept m m') := by
   intro m0 ⟨V, hrdi, hall, htab, hjt⟩
   subst hall
   rw [hp.label entry_at, entry_eq]
-  have hst : Kept m0.dmem (⟨m0, 0⟩ : MachineState).data.dmem := fun _ h ↦ h
+  have hst := Left.of_kept (σ := σ) (all := hintsBlocks m0.dmem h) (m := m0) (dm := (⟨m0, 0⟩ : MachineState).data.dmem) fun _ h ↦ h
   have hwf : (E m0 m0 [(h, 32)] 0).WF :=
     wf1 ⟨V.frm_mapped hst, V.frm_noWrap⟩ (V.area_obj hst (o := (h, 32)) (by simp [objs]) within_self (by simp))
   have hm := m_e hrdi
@@ -277,7 +279,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
       unfold hintsBlocks; simp only [show fieldOf m0.dmem h 1 = 0 from hm0, ↓reduceIte]
     have P := V.pushed hwf hm1 q0_find q0_written q0_rsp
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st1.data [] st1 :=
-      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, ProverAsm.Runtime.HoleKept.refl _⟩
     rw [hnil] at V T ⊢
     exact ret_done V P hdk T (rest := []) (b22_in_code.trans hp.1 (List.cons_ne_nil _ _))
       (q22_exit ▸ q22.run) (wf0 ⟨V.frm_mapped (T.kept P), V.frm_noWrap⟩) (m_n T.rsp 0) q22_mem q22_regs.1
@@ -291,7 +293,8 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
     have P := V.pushed hwf hm2 q1_find q1_written q1_regs.1
     have C : Cx k rt S Sf σ h m0 st2.data := ⟨V, P, hp, hdk, hfree, hSf, hrdi, htab, hjt, hm0⟩
     have T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 st2.data [] st2 :=
-      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix⟩
+      ⟨P.rsp, hdf2.trans (hdf1.trans V.df), ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix,
+        ProverAsm.Runtime.HoleKept.refl _⟩
     have h8 : LW m0 st2.data.dmem 8 h.toNat := by
       unfold LW
       rw [loc_written hm2 rfl (by decide) q1_find8]
@@ -323,7 +326,7 @@ theorem hints_spec (hp : Placed code k) (hdk : DfKept) (hfree : FreeSpec rt Sf) 
       have hal := C.grp_al (g := 0) (by omega)
       rw [grp0] at hal
       have hwf2 := wf2 (ret := 0) (a := (h, 32)) (b := (ctl m0 h, 16)) (C.frmOk T)
-        (C.mapA T) (by have := C.grpArea T (g := 0) (by omega); rwa [grp0] at this)
+        (C.mapA T) (by have := C.grpArea T List.nil_prefix (g := 0) (by omega); rwa [grp0] at this)
         (by have := C.map_grp (g := 0) (by omega); rwa [grp0] at this)
       have hc : wordOf st2.data.dmem h 8 = (ctl m0 h).toNat := by
         have := C.field T (j := 0) (by decide)

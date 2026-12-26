@@ -26,7 +26,7 @@ namespace ProverAsm.Witness.SortPcs
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort ProverAsm.Witness.TranscriptTier XmssAsm.Witness
-open ProverAsm.Runtime.Witness (trivialRuntime)
+open ProverAsm.Runtime.Witness (trivialRuntime trivial_inv)
 open LeanVM.Protocol.KeccakHash
 
 set_option maxRecDepth 100000
@@ -74,7 +74,7 @@ theorem holds {a : BitVec 64} {bs : List UInt8} (h : (a, bs) ∈ segs) : HoldsAt
   exact holdsAt_storeAll ∅ segs segs_ok _ h
 
 /-- The runtime owns nothing; no block is live. -/
-def σ0 : RtState := ⟨fun _ ↦ False, []⟩
+def σ0 : RtState := ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩
 
 /-- An entry state on `dm`: RSP `rspN`, the arguments in RDI, RSI, RDX, RCX. -/
 def mk (rdi rsi rdx rcx : Nat) : MachineData where
@@ -123,7 +123,7 @@ theorem gotSlotsS : GotSlots σ0 dm := by
 /-- **A call into the runtime** from any entry state on `dm`. -/
 theorem rtPre {a b c e : Nat} : RtPre trivialRuntime S σ0 (mk a b c e) := by
   have hstack : HoldsAt dm (BitVec.ofNat 64 (rspN - S)) (List.replicate (S + 8) 0) := holds (by simp [segs])
-  refine ⟨⟨by rw [mk_rsp]; decide, by rw [mk_rsp]; decide, ?_⟩, trivial,
+  refine ⟨⟨by rw [mk_rsp]; decide, by rw [mk_rsp]; decide, ?_⟩, trivial_inv,
     ⟨fun _ hb ↦ by simp [σ0] at hb, List.Pairwise.nil, fun _ hb ↦ by simp [σ0] at hb⟩, fun _ _ h ↦ h, gotSlotsS,
     fun l hl i hi h ↦ ?_⟩
   · rw [mk_rsp, show BitVec.ofNat 64 rspN - BitVec.ofNat 64 S = BitVec.ofNat 64 (rspN - S) by decide]

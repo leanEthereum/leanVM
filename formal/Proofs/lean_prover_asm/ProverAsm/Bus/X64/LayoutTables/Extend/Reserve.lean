@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Extend.Entry
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `spec_extend`: `do_reserve_and_handle`
@@ -77,7 +78,7 @@ theorem reserve_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 
   have hV16 : NoWrap (reg m0 .rdi) 16 := by unfold NoWrap; omega
   have hVS : Apart (reg m0 .rdi) 16 (rspOf d1 - BitVec.ofNat 64 Sr) (Sr + 8) :=
     apart_callee hC hSr hrsp (by decide) hV16 (by unfold Apart at hstV' ⊢; omega)
-  refine ⟨⟨hdf, callee_rtPre hC hSr hrsp hk hrt, ?_, by rw [hrsi, hcap]; exact hl, ?_,
+  refine ⟨⟨hdf, callee_rtPre_rt hC hSr hrsp (Kept.toRel hk) hrt, ?_, by rw [hrsi, hcap]; exact hl, ?_,
     ⟨fun h => absurd h Bool.false_ne_true, ?_, ?_, ?_⟩⟩, hrcx⟩
   · rw [hrdi]
     refine ⟨Pair.wordAt_of_usizeAt ?_, Pair.wordAt_of_usizeAt ?_⟩
@@ -120,10 +121,11 @@ theorem reserve_pre (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 
 /-- **A byte of the function's own, off the header** at RDI, across `do_reserve_and_handle`. -/
 theorem mine_post (hC : Ctx 96 S [] (σX σ0 b) m0) (hSr : Sr + 96 ≤ S) {d1 d2 : MachineData}
     (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96) (hk : Kept m0.dmem d1.dmem) {σ' : RtState}
-    (hpost : RtPost rt Sr σ0 σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (b.block 24) p) d1 d2)
+    (hpost : RtPostGive rt Sr σ0 σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (b.block 24) p)
+      (InRegions (b.block 24)) d1 d2)
     {p : BitVec 64} (hp : Mine [] (σX σ0 b) S m0 p) (hv : ¬InRange (reg d1 .rdi) 16 p) :
     d2.dmem.get? p = d1.dmem.get? p :=
-  hpost.2.2.2.1 p fun hR => by
+  hpost.frame p fun hR => by
     rcases hR with h | h | (h | h) | h
     · exact hp.2.1 (.inl h)
     · exact hp.2.2.1 (callee_out hC hSr hrsp h).2.2
@@ -143,7 +145,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
   obtain ⟨hnwV, -, -, hnoV⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
   have hnwV' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnwV
   have hcn : b.cap < 2 ^ 64 := by omega
-  obtain ⟨σ', h', hrp, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, -⟩ := hpost
+  obtain ⟨σ', h', hrp, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, -, -⟩ := hpost
   rw [Pair.hdr_block b hcn] at hrp hlive hmov
   let b' : Buf := ⟨h'.cap.toNat, h'.ptr⟩
   have hb' : b'.block 24 = h'.block 24 := Pair.buf_block h'
@@ -156,13 +158,14 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     obtain ⟨j, hj, rfl⟩ := addr_of_range hp.1 hp.2
     exact vec_mine h hj
   have hown : ∀ a, σ'.own a → (σX σ0 b).own a ∨ Unm m0 a := fun a ho => by
-    rcases hrp.2.2.2.2.1 a ho with h1 | h1 | h1 | h1
+    rcases hrp.owns a ho with h1 | h1 | h1 | h1
     · exact .inl (.inl h1)
     · exact .inr (unm_of_kept hk h1)
     · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h1⟩)
     · exact .inl (.inr h1)
-  refine ⟨b', σ', ⟨⟨hrp.2.1, hrp.2.2.1, hrp.2.2.2.2.2⟩, hown⟩, ⟨?_, ?_, ?_, by show l ≤ h'.cap.toNat; omega, by show h'.cap.toNat < 2 ^ 63; omega,
-    (hrp.2.2.1.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, by show l + fs.length ≤ h'.cap.toNat; omega, hsz, ?_, ?_,
+  refine ⟨b', σ', ⟨hrp.rtAt, hown, hrp.threads⟩,
+    ⟨?_, ?_, ?_, by show l ≤ h'.cap.toNat; omega, by show h'.cap.toNat < 2 ^ 63; omega,
+    (hrp.apart.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, by show l + fs.length ≤ h'.cap.toNat; omega, hsz, ?_, ?_,
     fun x hx => ?_, ?_, ?_⟩
   · rw [← hrdi]
     exact usizeAt_of_wordAt hraw.1 (BitVec.isLt _)
@@ -185,7 +188,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     rw [hlive, List.flatMap_nil, List.append_nil]
   · rw [List.flatMap_nil, List.append_nil] at hx
     obtain ⟨hxl, hxm, hxn⟩ := hbl x hx
-    refine ⟨hxm, hxn, fun i hi => ⟨?_, hrp.2.2.1.1 x hxl i hi⟩⟩
+    refine ⟨hxm, hxn, fun i hi => ⟨?_, hrp.apart.1 x hxl i hi⟩⟩
     rcases hmov with he | hH
     · rw [he] at hx
       exact .inl (.inr ⟨x, hx, inRange_add hi⟩)
@@ -204,62 +207,54 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     by_cases h16 : InRange (reg d1 .rdi) 16 p
     · exact hno p ⟨_, List.mem_singleton_self _, h16⟩ ho
     · have hm := hvm p hin
-      rcases hrp.2.2.2.2.1 p ho with h1 | h1 | h1 | h1
+      rcases hrp.owns p ho with h1 | h1 | h1 | h1
       · exact hm.2.1 (.inl h1)
       · have := hk _ hm.1; rw [Option.isNone_iff_eq_none.mp h1] at this; cases this
       · exact h16 h1
       · exact hm.2.1 (.inr h1)
 
 /-- **`do_reserve_and_handle`'s effect on the entry's regions**: it writes the header (`(1, 0, 16)`), the
-runtime's memory, its stack, the old buffer and what was unmapped. -/
+runtime's memory, its stack and what was unmapped, and may release the old buffer (`RtPostGive`). -/
 theorem reserve_eff (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : Sr + 96 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
     (hk : Kept m0.dmem d1.dmem) (hrdi : reg d1 .rdi = reg m0 .rdi) {σ' : RtState}
-    (hpost : RtPost rt Sr σ0 σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (b.block 24) p) d1 d2)
+    (hpost : RtPostGive rt Sr σ0 σ' (fun p ↦ InRange (reg d1 .rdi) 16 p ∨ InRegions (b.block 24) p)
+      (InRegions (b.block 24)) d1 d2)
     {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (entry.envAt k (g0 m0) m0) (Out 96 [] (σX σ0 b) S m0) m0 B g' p [(1, 0, 16)]
-      (fun a => σ0.own a ∨ scratch d1 Sr a ∨ InRegions (b.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a hx => by
-    rcases hx with hx | hx | (hx | hx) | hx
-    · exact .inr (.inl (.inl hx))
-    · exact .inr (.inl (.inr (.inl hx)))
+      (fun a => σ0.own a ∨ scratch d1 Sr a ∨ InRegions (b.block 24) a ∨ (d1.dmem.get? a).isNone) d1 d2
+      (rtRel (σX σ0 b).own) := by
+  have hkey : ∀ (r : Nat) (bb : BitVec 64) (n : Nat), (entry.envAt k (g0 m0) m0).regions[r]? = some (bb, n) → ∀ i < n,
+      (m0.dmem.get? (bb + BitVec.ofNat 64 i)).isSome ∧ ¬(σX σ0 b).own (bb + BitVec.ofNat 64 i) ∧
+        (¬scratchRet m0 S (bb + BitVec.ofNat 64 i) ∨
+          (rspOf m0).toNat - 96 ≤ (bb + BitVec.ofNat 64 i).toNat) := by
+    intro r bb n hr i hi
+    rw [entry_regions] at hr
+    match r, hr with
+    | 0, hr =>
+      cases hr
+      have hf := frame_ok hC (frame_in hC hi).1 (frame_in hC hi).2
+      exact ⟨hf.1, hf.2.1, .inr (frame_in hC hi).1⟩
+    | 1, hr => cases hr; exact ⟨(vec_mine h hi).1, (vec_mine h hi).2.1, .inl (vec_mine h hi).2.2.1⟩
+  refine CallEff.of_rt_give hpost (Kept.toRel hk) (fun a h => .inl (.inl h)) (fun a h => .inl (.inl h))
+    (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => ?_) (fun a h => .inl (.inl (.inr h)))
+    (fun a h => ⟨h, .inl (.inr h)⟩) (fun r bb n hr i hi => hk _ (hkey r bb n hr i hi).1)
+    (fun r bb n hr i hi h => ?_)
+  · rcases h with hx | hx
     · obtain ⟨hnwV, -, -, -⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
       have hnwV' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnwV
       rw [hrdi, inRange_iff (by omega)] at hx
       exact .inl ⟨(1, 0, 16), List.mem_singleton_self _, reg m0 .rdi, 24, by rw [entry_regions]; rfl,
         by simp only; omega, by simp only; omega⟩
-    · exact .inr (.inl (.inr (.inr (.inl hx))))
-    · exact .inr (.inl (.inr (.inr (.inr hx))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact .inl (.inl (.inl h))
-    · exact .inl (callee_out hC hSr hrsp h).1
-    · exact .inl (.inl (.inr h))
-    · exact .inr (unm_of_kept hk h)
-  apart r bb n hr i hi hR := by
-    rw [entry_regions] at hr
-    have hm : (m0.dmem.get? (bb + BitVec.ofNat 64 i)).isSome ∧ ¬(σX σ0 b).own (bb + BitVec.ofNat 64 i) ∧
-        ¬scratchRet m0 S (bb + BitVec.ofNat 64 i) ∨
-        ((rspOf m0).toNat - 96 ≤ (bb + BitVec.ofNat 64 i).toNat ∧
-          (m0.dmem.get? (bb + BitVec.ofNat 64 i)).isSome ∧ ¬(σX σ0 b).own (bb + BitVec.ofNat 64 i)) := by
-      match r, hr with
-      | 0, hr =>
-        cases hr
-        have hf := frame_ok hC (frame_in hC hi).1 (frame_in hC hi).2
-        exact .inr ⟨(frame_in hC hi).1, hf.1, hf.2.1⟩
-      | 1, hr => cases hr; exact .inl ⟨(vec_mine h hi).1, (vec_mine h hi).2.1, (vec_mine h hi).2.2.1⟩
-    have hmap : (m0.dmem.get? (bb + BitVec.ofNat 64 i)).isSome := hm.elim (·.1) (·.2.1)
-    have hno : ¬(σX σ0 b).own (bb + BitVec.ofNat 64 i) := hm.elim (·.2.1) (·.2.2)
-    rcases hR with h1 | h1 | h1 | h1
-    · exact hno (.inl h1)
+    · exact .inr hx
+  · have hm := hkey r bb n hr i hi
+    rcases h with h1 | h1 | h1
+    · exact hm.2.1 (.inl h1)
     · obtain ⟨-, hlt, hsr⟩ := callee_out hC hSr hrsp h1
-      rcases hm with h2 | h2
-      · exact h2.2.2 hsr
+      rcases hm.2.2 with h2 | h2
+      · exact h2 hsr
       · omega
-    · exact hno (.inr h1)
-    · have := hk _ hmap; rw [Option.isNone_iff_eq_none.mp h1] at this; cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
+    · exact hm.2.1 (.inr h1)
 
 end
 

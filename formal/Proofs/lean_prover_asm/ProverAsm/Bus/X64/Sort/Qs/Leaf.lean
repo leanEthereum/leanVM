@@ -168,7 +168,7 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
     AtQ sz F k S σ xs m0 B P' (gOf σ' (A.envAt k g st.data)) st' := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have e17 : gOf σ' (A.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 F := h17.trans (base_fr hA)
   have hF := rsp_sub (x := rspOf m0) (n := F) (by omega)
   -- a byte of a region beyond the frame
@@ -183,9 +183,15 @@ theorem to_cut (hpre : Pre At sz Le rt S L σ xs m0) (hS : F ≤ S) (hA : AtQ sz
         exact ⟨h2, h3, fun _ => .inr (.inr hs), fun h => absurd hbn h⟩
       · obtain ⟨h1, h2, h3⟩ := hout hbn i hi
         exact ⟨h2, h3, fun h => absurd h hbn, fun _ => h1⟩
+  have hbown : ∀ r, 1 ≤ r → ∀ b n, (B.regions (gOf σ' (A.envAt k g st.data)))[r]? = some (b, n) → ∀ i < n,
+      ¬σ.own (b + BitVec.ofNat 64 i) := fun r hr b n hb i hi => by
+    obtain ⟨-, -, hin, hout⟩ := hreg r hr b n hb
+    by_cases hbn : r ∈ B.born
+    · exact (sl_byte hpre ((hin hbn).byte hpre hi)).1
+    · exact fun h => (hout hbn i hi).1 (.inl h)
   refine hA.next hm hpc hok (fun r hr b n hb => ?_) hal hbd (fun a h => ?_) hP
   · obtain ⟨hn, hnw, -, -⟩ := hreg r hr b n hb
-    refine ⟨fun i hi => hk _ (hbyte r hr b n hb i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
+    refine ⟨fun i hi => hk.getRt (hbown r hr b n hb i hi) (hbyte r hr b n hb i hi).1, hnw, fun r2 b2 n2 hne hb2 hro => ?_,
       fun hbn i hi => (hbyte r hr b n hb i hi).2.2.2 hbn, fun hbn i hi => .inl ((hbyte r hr b n hb i hi).2.2.1 hbn)⟩
     by_cases h2 : 1 ≤ r2
     · exact hap r r2 b n b2 n2 hr h2 (Ne.symm hne) hb hb2 hro

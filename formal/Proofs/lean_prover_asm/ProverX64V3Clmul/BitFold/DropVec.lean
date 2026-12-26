@@ -173,7 +173,7 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
   have hk8 : b8.IsInfixAt Host.prog (k + b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   -- `b4`, `b5`: the tables' vector.
   refine Eventually.bind (vec_phase V' P hL hdk hfree hk4 (q4_exit ▸ q4.run)
-    (V'.wf_h hL hil (B.toTail.kept P) 0) (B.match_h 0) rfl q4_mem q4_loop
+    (V'.wf_h hL hil (B.toTail.kept P) B.pfx 0) (B.match_h 0) rfl q4_mem q4_loop
     (cap_test (B.load_slot V' P hL (o := 0) (by decide) hc0 rfl rfl)) (by rw [Nat.add_assoc, b4_next])
     hk5 (q5_exit ▸ q5.run) q5_mem q5_regs.1 q5_keeps q5_regs.2 (by decide) hb0 B hpc
     (b := ((es i).tab.buf, (es i).tab.n)) (r := vb (es i).nib)
@@ -183,7 +183,7 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
     (fun h ↦ by rw [h.2, Nat.add_assoc, b5_next])
   -- `b6`, `b7`: the nibbles' vector, then `b8` back to the move on.
   refine Eventually.bind (vec_phase V' P hL hdk hfree hk6 (q6_exit ▸ q6.run)
-    (V'.wf_h hL hil (B1.toTail.kept P) 0) (B1.match_h 0) rfl q6_mem q6_loop
+    (V'.wf_h hL hil (B1.toTail.kept P) B1.pfx 0) (B1.match_h 0) rfl q6_mem q6_loop
     (cap_test (B1.load_slot V' P hL (o := 24) (by decide) hc1 rfl rfl)) (by rw [Nat.add_assoc, b6_next])
     hk7 (q7_exit ▸ q7.run) q7_mem q7_regs.1 q7_keeps q7_regs.2 (by decide) hb1 B1 hpc1
     (b := ((es i).nib.buf, (es i).nib.n)) (r := [])
@@ -194,7 +194,7 @@ theorem slot_spec (V : ElemPre rt S σ cap0 p lenBV nOut es m0) (P : Pushed L rt
   · refine .done _ ⟨?_, B2'⟩
     rw [h, hp.label label_6_at, label_6_eq]
   · rw [Nat.add_assoc, b7_next] at h
-    refine B2'.jump hdk hk8 (q8_exit ▸ q8.run) (V'.wf_h hL hil (B2'.toTail.kept P) 0) (B2'.match_h 0) rfl
+    refine B2'.jump hdk hk8 (q8_exit ▸ q8.run) (V'.wf_h hL hil (B2'.toTail.kept P) B2'.pfx 0) (B2'.match_h 0) rfl
       q8_mem q8_loop h fun st3 B3 hpc3 ↦ .done _ ⟨?_, B3⟩
     rw [hpc3, hp.label label_6_at, label_6_eq]
 

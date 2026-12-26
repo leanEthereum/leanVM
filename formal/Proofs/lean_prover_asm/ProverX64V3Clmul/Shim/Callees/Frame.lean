@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import Elf.X64.Sym.Cfg.Call2
 public import Elf.X64.Sym.Cfg.Rt
 public import ProverAsm.Runtime.X64.FinishGrow
@@ -81,10 +82,10 @@ theorem oldOk_nil (S : Nat) (objs : List (Reg64 × Nat)) (m0 : MachineData) : Ol
 abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ => False
 
 /-- The runtime at `σ1` in `d`: its invariant, its live blocks apart from its memory and mapped,
-its GOT slots, its memory what it owned at the entry, was not data memory then or is in `old`. -/
+its GOT slots and the entry's threads (`RtTail`), its memory what it owned at the entry, was not data memory then or is in `old`. -/
 def RtAt [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (old : List (BitVec 64 × Nat))
     (σ1 : RtState) (d : MachineData) : Prop :=
-  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ GotSlots σ1 d.dmem ∧
+  rt.Inv σ1 d.dmem ∧ LiveApart σ1 d.dmem ∧ ProverAsm.Runtime.RtTail σ0 σ1 m0.dmem d.dmem ∧
     ∀ a, σ1.own a → σ0.own a ∨ Unm m0 a ∨ InRegions old a
 
 /-- The entry: the frame, the objects at their registers; the calls of its walks return to `ret`;
@@ -251,12 +252,13 @@ theorem not_ent {a : BitVec 64} (h : σ0.own a ∨ Unm m0 a ∨ InRegions old a)
   · have := he.1; unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at this; cases this
   · exact he.2 (.inr (.inr h))
 
-/-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sf` bytes and
-return address are the function's stack. -/
-theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+/-- **A callee's stack after the function's own calls**: entered with RSP `fsz` bytes below the
+entry's, its `Sf` bytes and return address are the function's stack, none of it the runtime's at
+`σ1` (`RtAt`: it owns only what it owned at the entry or what was not data memory). -/
+theorem rtpre_at (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
     {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
-    (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d := by
-  obtain ⟨⟨hS0, hS1, hmap⟩, -, hla, -, -, hoff⟩ := hpre.2.1
+    {σ1 : RtState} (hrt : RtAt rt σ0 m0 [] σ1 d) : RtPre rt Sf σ1 d := by
+  obtain ⟨⟨hS0, hS1, hmap⟩, -, -, -, -, hoff⟩ := hpre.2.1
   have hlo := rsp_sub (x := rspOf m0) hS0
   have hf' := rsp_sub (x := rspOf m0) (n := fsz) (by omega)
   have hin : ∀ a, scratchRet d Sf a → scratchRet m0 S a := fun a ha => by
@@ -267,9 +269,8 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     rw [inRange_iff (by omega), h3] at ha
     rw [inRange_iff (by rw [rsp_sub hS0]; omega), rsp_sub hS0]
     omega
-  refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hinv,
-    ProverX64V3Clmul.Runtime.LiveApart.of_kept hla hk, fun a ha ho => ?_, hgs,
-    fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
+  refine ⟨⟨by rw [hd, hf']; omega, by rw [hd, hf']; omega, fun i hi => ?_⟩, hrt.1, hrt.2.1,
+    fun a ha ho => ?_, hrt.2.2.1.1, fun l hl i hi h => hoff l hl i hi (hin _ h)⟩
   · have := hk _ (hmap (S - fsz - Sf + i) (by omega))
     have he : rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf + BitVec.ofNat 64 i =
         rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fsz - Sf + i) := by
@@ -284,7 +285,22 @@ theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 
     have h3 : (rspOf m0 - BitVec.ofNat 64 fsz - BitVec.ofNat 64 Sf).toNat =
         (rspOf m0).toNat - fsz - Sf := by rw [rsp_sub (by omega), hf']
     rw [inRange_iff (by omega), h3] at ha
-    exact (stack_ok hpre (a := a) (by omega) (by omega)).2 ho
+    have hst := stack_ok hpre (a := a) (by omega) (by omega)
+    rcases hrt.2.2.2 a ho with h | h | ⟨_, hr, _⟩
+    · exact hst.2 h
+    · unfold Unm at h
+      have := hst.1
+      rw [Option.isNone_iff_eq_none.mp h] at this
+      cases this
+    · cases hr
+
+/-- **A callee's stack**: entered with RSP `fsz` bytes below the entry's, its `Sf` bytes and
+return address are the function's stack. -/
+theorem rtpre_callee (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) (hf : 8 ≤ fsz)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hk : Kept m0.dmem d.dmem)
+    (hinv : rt.Inv σ0 d.dmem) (hgs : GotSlots σ0 d.dmem) : RtPre rt Sf σ0 d :=
+  rtpre_at hpre hS hf hd hk
+    ⟨hinv, ProverX64V3Clmul.Runtime.LiveApart.of_kept hpre.2.1.2.2.1 hk, .refl hgs, fun _ h ↦ .inl h⟩
 
 /-- A callee's scratch stack is the function's outer memory. -/
 theorem scratch_out (hpre : FPre rt S σ0 objs m0) (hS : Sf + fsz ≤ S) {d : MachineData}
@@ -398,14 +414,15 @@ theorem RtAt.frame {σ1 : RtState} {d d' : MachineData} (hrt : RtAt rt σ0 m0 ol
     RtAt rt σ0 m0 old σ1 d' :=
   ⟨rt.inv_frame σ1 _ _ hrt.1 fun a ha => hso a fun hw => not_ent (hrt.2.2.2 a ha) (hW a hw),
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
-    ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2.1 hso hgot, hrt.2.2.2⟩
+    ProverAsm.Runtime.RtTail.frame hrt.2.2.1 hso hgot, hrt.2.2.2⟩
 
 /-- **A `ret` leaf**, its writes in the frame's first `fsz` bytes and the writable objects `wr`:
 the return, DF clear, the runtime at `σ1`, the frame as `RtPost` says. -/
-theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS : fsz ≤ S)
+theorem exit_rt_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS : fsz ≤ S)
     {wr : List Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
-    (hA : At2 k m0 fsz (Out σ0 S fsz m0 old) NoH c P g st) (hreg : c.regions g = frameRs fsz objs m0)
+    (hA : At2 k m0 fsz (Out σ0 S fsz m0 old) NoH c P g st (rtRel σ0.own))
+    (hreg : c.regions g = frameRs fsz objs m0)
     (hm : Match (c.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
     (hok : exitOk fsz c.toCut S' (.var 16) lim = true)
@@ -428,8 +445,8 @@ theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS 
   have hrt' := hrt.frame hso (hm.kept_ro hA.wf) (fun a h => inLim_ent hpre hold hS hreg hlimq h)
     (inLim_not_got hpre hS hreg hlimq)
   have hS0 := hpre.2.1.1.1
-  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨h3, hrt'.1, hrt'.2.1, h4.mono fun a h => ?_,
-    fun a ha => ?_, hrt'.2.2.1⟩, hso.mono fun a h => inLim_ent hpre hold hS hreg hlimq h,
+  refine ⟨h1, h2, hm.df.trans hdf, hrt', ⟨rtPost_saved h3 fun _ h => h, hrt'.1, hrt'.2.1,
+    h4.mono fun a h => ?_, fun a ha => ?_, hrt'.2.2.1⟩, hso.mono fun a h => inLim_ent hpre hold hS hreg hlimq h,
     hm.kept_ro hA.wf⟩
   · rcases h with h | h | h | h
     · rcases (inLim_out hpre hS hreg hL h).2 hL' with h | h
@@ -448,6 +465,24 @@ theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS 
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inr h))
+
+/-- `exit_rt_rt` for cuts that keep all data memory. -/
+theorem exit_rt (hpre : FPre rt S σ0 objs m0) (hold : OldOk S objs old m0) (hS : fsz ≤ S)
+    {wr : List Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 fsz (Out σ0 S fsz m0 old) NoH c P g st) (hreg : c.regions g = frameRs fsz objs m0)
+    (hm : Match (c.envAt k g st.data) S' st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
+    (hok : exitOk fsz c.toCut S' (.var 16) lim = true)
+    (hL : (c.dirty ++ lim).all (okq fsz objs wr) = true)
+    (hL' : (c.dirty ++ lim).all (fun q => q.1 != 0 || decide (q.2.2 ≤ fsz)) = true)
+    (hdf : st.data.df = false) {σ1 : RtState} (hrt : RtAt rt σ0 m0 old σ1 st.data) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
+      RtAt rt σ0 m0 old σ1 st'.data ∧
+      RtPost rt S σ0 σ1 (fun a ↦ WrIn objs wr m0 a ∨ InRegions old a) m0 st'.data ∧
+      SameOutside st.data.dmem st'.data.dmem (Ent σ0 S fsz m0 old) ∧
+      Kept st.data.dmem st'.data.dmem :=
+  exit_rt_rt hpre hold hS hA.toRel hreg hm hpc hok hL hL' hdf hrt
 
 /-- **A block a callee handed out** is one handed out to the function, its gift `G` in `G'`, in
 `old`. -/
@@ -515,6 +550,36 @@ theorem apart_of_disj {x y : BitVec 64} {n n' : Nat} (hy : NoWrap y n')
   obtain ⟨a, ⟨h1, h2⟩, h3, h4⟩ := NativeRustcX64.Sym.Cfg.common_of_not_apart hn hn' hc
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := x) (a := a) (n := n) h1 h2
   exact h i hi ((inRange_nat hy).mpr ⟨h3, h4⟩)
+
+/-! ## The hole (decision 11) -/
+
+/-- **A walk's leaf leaves the hole as it was**: it changes only its regions, which are data
+memory where it starts (`Match.outside`, `Env.WFRo.mapped`). -/
+theorem hole_match [Kraken.Labels] {m0 d d' : MachineData} {env : Env} {S' : SState} (hh : HoleKept m0 d)
+    (hwf : env.WFRo) (h0 : env.mem0 = d.dmem) (hm : Match env S' d') : HoleKept m0 d' := by
+  intro p hp hn
+  have hnd := hh p hp hn
+  rw [hm.outside p fun r b n hr ⟨h1, h2⟩ ↦ ?_, h0]
+  · exact hnd
+  · have hb := hwf.noWrap r b n hr
+    have := hwf.mapped r b n hr (p.toNat - b.toNat) (by omega)
+    have e : b + BitVec.ofNat 64 (p.toNat - b.toNat) = p := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : p.toNat - b.toNat < 2 ^ 64),
+        show b.toNat + (p.toNat - b.toNat) = p.toNat by omega]
+      exact Nat.mod_eq_of_lt p.isLt
+    rw [h0, e, Option.isNone_iff_eq_none.mp hnd] at this
+    cases this
+
+/-- **A change of bytes that were data memory at the entry leaves the hole as it was.** -/
+theorem hole_ent {m0 d d' : MachineData} {W : BitVec 64 → Prop} (hh : HoleKept m0 d)
+    (hso : SameOutside d.dmem d'.dmem W) (hW : ∀ a, W a → (m0.dmem.get? a).isSome) :
+    HoleKept m0 d' := fun p hp hn ↦ by
+  rw [hso p fun hw ↦ by
+    have := hW p hw
+    rw [Option.isNone_iff_eq_none.mp hn] at this
+    cases this]
+  exact hh p hp hn
 
 end
 

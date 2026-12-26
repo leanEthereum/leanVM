@@ -63,9 +63,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {P : Prm} {c : Claim} {σ0 : 
 /-- **The row's product**: its coefficients. -/
 theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, -⟩ := hA.p
   have hc : Std0 h15 = true := by decide +kernel
   have hkr := keptR hpre hS hA hc hb (by decide +kernel)
@@ -86,9 +86,9 @@ theorem h15_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
 theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH l115 (P115 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧ g' 48 = g 48) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hc : Std0 l115 = true := by decide +kernel
   set E0 := l115.envAt k g st.data with hE0
@@ -117,12 +117,12 @@ theorem l115_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
 or that sum written back after the claim's last chunk. -/
 theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g st) :
+    (hA : At2 k m0 112 (Out σ0 S m0) noH l215 (P215 rt σ0 m0 P c) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' ∧ g' 30 = g 30 ∧
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30 ∧
         (-(g' 48)).toNat + 1 = (-(g 48)).toNat) ∨
-      (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' ∧ (g' 30).toNat = (g 30).toNat + 1) ∨
-      ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st') st := by
+      (∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ (g' 30).toNat = (g 30).toNat + 1) ∨
+      ∃ g', At2 k m0 112 (Out σ0 S m0) noH ex (PX rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, j, hLp, hRw, hRB, hSl, hAcc, h0, h1, h2⟩ := hA.p
   have hLp0 := hLp
   obtain ⟨hst, htl, h30, h31, h32, h33, h34, h39, h40, h41, h42, h43, h44⟩ := hLp0
@@ -187,7 +187,7 @@ theorem l215_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 �
       ⟨by show BinOp.apply .add .W64 (g 52) (BitVec.ofNat 64 24) = _; rw [h52]; exact base_next P.pp,
         by show BinOp.apply .add .W64 (g 53) (BitVec.ofNat 64 24) = _; rw [h53]; exact base_next P.ep⟩
     have hi : chunkLo t + (j + 1) < P.p.length := by unfold rowsOf chunkHi at *; omega
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     refine .done _ (.inl ⟨_, hA.next (B := h15) hm hpc (σ := σNx8) (p := 10) (lim := [])
       (by decide +kernel)
       (fresh_rows hpre hS hk (by decide +kernel) rfl rfl rfl ((gl 17 (by decide)).trans h17)

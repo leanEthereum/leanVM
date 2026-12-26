@@ -2,14 +2,14 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.Term.Facts
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `col` and `prod`: the entry and a callee's stack
 
 The entry cut (`entryCut`: the frame, the result, `malloc`'s GOT slot, `E::ONE`, `E::GEN`) from
 `TermPre` (`entry_at`); a callee entered `F` bytes below the entry's RSP (`callee_rtPre`,
-`callee_out`); the constants' words (`one_words`, `gen_words`); the runtime after a `malloc`
-(`rtAt_of_malloc`).
+`callee_out`); the constants' words (`one_words`, `gen_words`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -241,16 +241,22 @@ theorem callee_rtPre (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState
   · exact hn h
   · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
-/-- The runtime after a `malloc`: its invariant and live blocks, and what it owns, the entry's, what
-was not data memory then. -/
-theorem rtAt_of_malloc {σ σ' : RtState} {d d' : MachineData} (hk0 : Kept m0.dmem d.dmem)
-    (hpost : RtPost rt Sr σ σ' (fun _ => False) d d') (hrt : RtOk rt σ0 m0 σ d) :
-    RtOk rt σ0 m0 σ' d' := by
-  refine ⟨⟨hpost.2.1, hpost.2.2.1, hpost.2.2.2.2.2⟩, fun a h => ?_⟩
-  rcases hpost.2.2.2.2.1 a h with h | h | h
-  · exact hrt.2 a h
-  · exact .inr (unm_of_kept hk0 h)
-  · exact h.elim
+/-- `callee_stackOk` in a function that states what it keeps with `rtRel`. -/
+theorem callee_stackOk_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {d : MachineData}
+    (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) : StackOk d Sr :=
+  callee_stackOk_of hC.stack.1 hC.stack.2 hSr hd fun _ ha => hk.getRt (stack_ok hC ha).2 (stack_ok hC ha).1
+
+/-- `callee_rtPre` in a function that states what it keeps with `rtRel`. -/
+theorem callee_rtPre_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {σ : RtState}
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 F)
+    (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem) (hrt : RtOk rt σ0 m0 σ d) : RtPre rt Sr σ d := by
+  refine ⟨callee_stackOk_rt hC hSr hd hk, hrt.1.1, hrt.1.2.1, fun a ha ho => ?_, hrt.1.2.2,
+    fun l hl i hi h => hC.got l hl i hi (callee_stack hC hSr hd h).1⟩
+  obtain ⟨hs, -⟩ := callee_stack hC hSr hd ha
+  obtain ⟨hm, hn⟩ := stack_ok hC hs
+  rcases hrt.2 a ho with h | h
+  · exact hn h
+  · unfold Unm at h; rw [Option.isNone_iff_eq_none.mp h] at hm; cases hm
 
 end
 

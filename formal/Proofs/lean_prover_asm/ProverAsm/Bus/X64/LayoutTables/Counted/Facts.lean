@@ -35,6 +35,11 @@ abbrev rsP (m0 : MachineData) (p s : BitVec 64) (n : Nat) : List (BitVec 64 × N
 abbrev blks (tp ts : List (Option Node)) (tc : Option Node) : List (BitVec 64 × Nat) :=
   tp.flatMap formBlocks ++ ts.flatMap formBlocks ++ formBlocks tc
 
+/-- **What the function may release of the entry's data memory**: the runtime's memory at the entry, and the
+counter's tree's blocks, which `drop_glue` gives back. -/
+def TRel (σ0 : RtState) (tc : Option Node) : BitVec 64 → Prop :=
+  fun a => σ0.own a ∨ InRegions (formBlocks tc) a
+
 /-- A `usize`'s bytes are data memory. -/
 theorem usize_mapped {d : DataMem} {a : BitVec 64} {n : Nat} (h : UsizeAt d a n) : Mapped d a 8 :=
   fun i hi => by rw [bytes_of_usizeAt h i hi]; rfl
@@ -93,6 +98,20 @@ theorem pre_blk (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) {b
   refine ⟨hlive.1, hlive.2.1, hlive.2.2, ?_⟩
   unfold Apart at hst ⊢
   omega
+
+omit [Host] in
+/-- `TRel` holds the runtime's memory. -/
+theorem trel_own {a : BitVec 64} (h : σ0.own a) : TRel σ0 tc a := .inl h
+
+omit [Host] in
+/-- `TRel` lies in the outer memory (`Out`). -/
+theorem trel_out {S : Nat} {a : BitVec 64} (h : TRel σ0 tc a) : Out 144 (formBlocks tc) σ0 S m0 a ∨ Unm m0 a :=
+  h.elim (fun h => .inl (.inl h)) fun h => .inl (.inr (.inr h))
+
+/-- Off the runtime's memory, `TRel` lies in blocks live at the entry. -/
+theorem trel_live (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) {a : BitVec 64} (ha : TRel σ0 tc a) :
+    σ0.own a ∨ ∃ x ∈ σ0.live, InRange x.1 x.2 a :=
+  ha.imp id fun ⟨x, hx, hin⟩ => ⟨x, (pre_blk h (List.mem_append_right _ hx)).1, hin⟩
 
 /-- The trees' blocks are pairwise apart. -/
 theorem pre_blks_pw (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) :
@@ -189,7 +208,7 @@ theorem region_get (hc : Std c = true) (i : Nat) :
   rw [Cut.regions_get, hc.1]
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc))) (hc : Std c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 144 ∧ g 5 = reg m0 .rdi ∧ g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧
       g 18 = gotAddr "malloc" := by
   have hl : c.labels = labsAt := by simp only [Std, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -201,7 +220,7 @@ theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) 
 /-- **A `Std` cut is standard**: `N = 5`, the result apart from the GOT slots. -/
 theorem std_cut (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std c = true) :
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc))) (hc : Std c = true) :
     StdCut 144 5 [1] (formBlocks tc) σ0 S m0 c g := by
   obtain ⟨h17, h5, h4, h3, h18⟩ := base0 hA hc
   have hA' : ∀ r ∈ rsA m0, ∀ j < r.2, NoWrap r.1 r.2 ∧ Mine (formBlocks tc) σ0 S m0 (r.1 + BitVec.ofNat 64 j) :=

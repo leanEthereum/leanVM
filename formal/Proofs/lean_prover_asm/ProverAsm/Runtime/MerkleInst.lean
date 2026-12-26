@@ -111,7 +111,7 @@ variable {L : Type} {cx : Ctx} {p base : BitVec 64} {uptr : Nat → BitVec 64} {
 theorem hdr_out
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    {m : DataMem × (Claim → L)} {x : Conf}
+    {m : DataMem × (Claim → L)} {x : MerkleConf}
     (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) {i : Nat}
     (hi : i < mbBytes) (hp : ¬ (mbFlagsPtr ≤ i ∧ i < mbFlagsPtr + 8)) :
     m.1.get? (p + BitVec.ofNat 64 i) = Out cx p d0 x.2 (p + BitVec.ofNat 64 i) :=
@@ -121,7 +121,7 @@ theorem hdr_out
 theorem once_word
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    {m : DataMem × (Claim → L)} {x : Conf}
+    {m : DataMem × (Claim → L)} {x : MerkleConf}
     (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
     WordAt m.1 (p + BitVec.ofNat 64 mbOnce) 4 (if Begun cx x.2 then 0 else onceIncomplete) := by
   refine wordAt_of_digits (by split <;> decide) fun k hk ↦ ?_
@@ -135,7 +135,7 @@ theorem once_word
 theorem len_word
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    {m : DataMem × (Claim → L)} {x : Conf}
+    {m : DataMem × (Claim → L)} {x : MerkleConf}
     (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) (hb : Begun cx x.2) :
     WordAt m.1 (p + BitVec.ofNat 64 mbFlagsLen) 8 cx.G0 := by
   have hG : cx.G0 < 256 ^ 8 := by
@@ -153,7 +153,7 @@ theorem len_word
 theorem onceDone_iff
     (hH : ∀ i < mbBytes, ¬ InBuilder base uptr N cut (p + BitVec.ofNat 64 i) ∧
       ¬ Arena (p + BitVec.ofNat 64 i) ∧ ¬ Free (p + BitVec.ofNat 64 i))
-    {m : DataMem × (Claim → L)} {x : Conf}
+    {m : DataMem × (Claim → L)} {x : MerkleConf}
     (hR : RepL cx p base uptr N cut d0 Arena Free (Out cx p d0) OutFlags Loc m x) :
     OnceDone p m.1 ↔ Begun cx x.2 := by
   have h := (once_word hH hR).2

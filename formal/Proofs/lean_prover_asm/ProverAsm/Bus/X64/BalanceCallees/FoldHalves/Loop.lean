@@ -32,9 +32,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {v : List E} 
 /-- **After `malloc`**: a null block ends at `handle_error`; else `r`'s address. -/
 theorem pm_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 v ptr) g st) :
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 v ptr) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 v r m0 st' ∨
-      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rc (PRc rt σ0 m0 v r ptr rp) g' st') st := by
+      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rc (PRc rt σ0 m0 v r ptr rp) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h20, h22, hn, σ1, hrt, hcase⟩ := hA.p
   have hstd : Std0 pm = true := by decide +kernel
   have hdo : DirtyOk pm = true := by decide +kernel
@@ -50,7 +50,7 @@ theorem pm_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
     have h0 : g 25 ≠ 0#64 := fun h => by rw [h] at hc1; simp at hc1
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
     have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans hk
     have e21 : gOf σRc (pm.envAt k g st.data) 21 = rp := by
       show (pm.envAt k g st.data).load 2 16 8 = rp
       rw [l16]; simp
@@ -70,9 +70,9 @@ theorem pm_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
 /-- **`r`'s limbs**, then the loop's head with no output done. -/
 theorem rc_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rc (PRc rt σ0 m0 v r ptr rp) g st) :
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rc (PRc rt σ0 m0 v r ptr rp) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g' st') st := by
+      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h20, h22, hn, h21, hblk⟩ := hA.p
   have hstd : Std0 rc = true := by decide +kernel
   have hdo : DirtyOk rc = true := by decide +kernel
@@ -107,9 +107,9 @@ theorem rc_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m
 /-- **The product of pair `i`**: `lo`'s limbs and the coefficients of `r · (lo + hi)`, unreduced. -/
 theorem hd_step (hp : Placed code k) (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g st) :
+    (hA : At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) hd (PHd rt σ0 m0 v r ptr) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rq (PRq rt σ0 m0 v r ptr) g' st' ∧ g' 28 = g 28) st := by
+      ∃ g', At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) rq (PRq rt σ0 m0 v r ptr) g' st' (rtRel σ0.own) ∧ g' 28 = g 28) st := by
   obtain ⟨i, hdf, h20, h22, h30, h31, h34, hi, h27, h28, h40, h41, hblk⟩ := hA.p
   have hdo : DirtyOk hd = true := by decide +kernel
   have hb5 : (hd.envAt k g st.data).base 5 = ptr + BitVec.ofNat 64 (48 * i) := by

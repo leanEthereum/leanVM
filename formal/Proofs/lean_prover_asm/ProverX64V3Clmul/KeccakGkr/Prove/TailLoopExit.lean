@@ -107,7 +107,7 @@ on `b`, writing only the return address, RSP `8` below the frame's region, to `B
 theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : DropCut A)
     (hBc : DropCut B) {ob obR : (Nat → BitVec 64) → List Region} {g : Nat → BitVec 64}
     {st : MachineState} {b : Region} (hob : ob g = b :: obR g)
-    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopX c pl ob) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopX c pl ob) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" i)) (hi : B.i = i)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) (hrdi : st1.data.regs.get64 .rdi = b.1)
@@ -115,7 +115,7 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
     (hok : callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true)
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
     Eventually (step1 Host.exe)
-      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopX c pl obR) g st2) st1 := by
+      (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopX c pl obR) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hmv, hwh⟩ := hA.p
   rw [hob, List.cons_append] at hrun hpos hdisj
   let env := A.envAt k g st.data
@@ -124,7 +124,6 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
   have hk1 := hm.kept_ro hA.wf
   have hrun1 := hrun.stackWrite he hk1 hs1 fun p hp ↦ inLim_stack he hb0' (fun q hq ↦ by
     simp only [limRet, List.mem_singleton] at hq; subst hq; exact ⟨rfl, by norm_num⟩) hp
-  have hk01 : Kept c.m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hr1 := drop_rsp hAc hA hm hrsp
   have hpre := hrun1.rtPre he hr1
   have hdf1 : st1.data.df = false := hm.df.trans hdf
@@ -133,7 +132,10 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
     show (st1.data.regs.get64 .rdi, b.2) ∈ _
     rw [hrdi]; exact hbl.1
   obtain ⟨hbm, hbw, hb0, -⟩ := hpre.2.2.1.2.2 _ hlive
-  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw⟩⟩, hdf1⟩ hi
+  refine (At2.call hA hm hpc (hfree σc b.2) ⟨⟨hpre, .inr ⟨hlive, hbm, hbw, by
+      show ∀ i < _, ¬scratchRet st1.data c.S (st1.data.regs.get64 .rdi + BitVec.ofNat 64 i)
+      rw [show st1.data.regs.get64 .rdi = _ from hrdi]
+      exact free_off he hr1 (b := b) fun p hp ↦ he.prov_off ((hrun1.blocks b List.mem_cons_self).2 p hp)⟩⟩, hdf1⟩ hi
     (σ := []) (res := []) (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := [])
     (Rc := RcOfT c env) hok fun st2 hq ↦ ?_).mono fun _ h ↦ h
   obtain ⟨⟨σ2, hcase⟩, hdf2⟩ := hq
@@ -162,9 +164,9 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
   have hmv2 := movedAt_held (F := FrameP c) hmv (fun p hp ↦ frameP_of (by norm_num) (by norm_num) hp)
     (fun p hp ↦ frameP_of (by norm_num) (by norm_num) hp) (fun b hb ↦ by simp [hb]) hkeep
   have hg' : gC [] [] [] env st2.data = g := rfl
-  refine ⟨callEffT he hA hAc.born hAc.entry hk01 hrun1 hr1 (List.mem_singleton_self _)
+  refine ⟨callEffT he hA hAc.born hAc.entry hrun1 hr1 (List.mem_singleton_self _)
       (Wx := InRange b.1 b.2) (fun p h ↦ .inr (.inl ⟨b, List.mem_cons_self, h⟩)) hpost.1.2
-      hpost.2.2.2.1 hpost.1.1 _ _,
+      hpost.2.2.2.1 hpost.1.1 _ _ (hrun1.blocks b List.mem_cons_self).2,
     fun q hq ↦ (by cases hq), fresh2_none (by rw [hBc.entry.rs]; exact Nat.le_refl _),
     fun q hq ↦ (by rw [hBc.aliases] at hq; cases hq), fun q hq ↦ ?_,
     fun a h ↦ (covered_cov (gC_gok [] [] [] env st2.data) hcov (H' := NoH _) (fun a h ↦ h) a
@@ -177,10 +179,10 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
 
 /-- **Back to the head**: the step not `depth`, the walk writing nothing. -/
 theorem loop_back (he : Entry c) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g st)
+    (hA : At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g st (rtRel (RelC c)))
     (hm : Match (c1990.envAt k g st.data) w1990.S2 st1.data)
     (hpc : st1.pc = Host.addrOf (k + c1992.i)) (hne : g 30 ≠ g 76) :
-    At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st1 := by
+    At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st1 (rtRel (RelC c)) := by
   have hBc : DropCut c1992 := dropCut_tbase _ _ _ _
   obtain ⟨hdf, h30, h31, hle, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc, hmv,
     hwh⟩ := hA.p

@@ -76,7 +76,7 @@ theorem region_get (hc : Std0 c = true) {d : MachineData} {i : Nat} (hi : i < 5)
   rw [Cut.regions_get, rs_get hc hi]
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) :
+theorem base0 (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 176 ∧ g 5 = reg m0 .rdi ∧ g 8 = reg m0 .r8 ∧
       g 18 = gotAddr "malloc" ∧ g 19 = tabAddr := by
   have hl : c.labels = labsAt := by simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -90,7 +90,7 @@ theorem base0 (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0
 
 /-- **The regions every cut has**: the frame, or bytes the function only reads. -/
 theorem reg0_cases (hpre : FoldRowsPre rt S σ0 rows w r m0)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {d : MachineData}
     {i : Nat} (hi : i < 5) {b : BitVec 64} {n : Nat} (h : (c.envAt k g d).regions[i]? = some (b, n)) :
     (i = 0 ∧ b = rspOf m0 - BitVec.ofNat 64 176 ∧ n = 184) ∨
       (0 < i ∧ 0 < n ∧ NoWrap b n ∧ ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j)) := by
@@ -151,7 +151,7 @@ def FrOnly (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => q.1 == 0 
 
 /-- **A byte of a frame range** is a frame byte. -/
 theorem inLim_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true)
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true)
     {lim : List (Nat × Nat × Nat)} (hl : FrOnly lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     (rspOf m0).toNat - 176 ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat + 8 := by
@@ -169,7 +169,7 @@ theorem inLim_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
 
 /-- **The runtime across a leaf** that writes the frame only. -/
 theorem rtAt_frame (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {Sy : SState}
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrOnly lim = true)
     {σ : RtState} (hrt : RtAt rt σ0 m0 σ st.data) : RtAt rt σ0 m0 σ st'.data :=
@@ -185,7 +185,7 @@ theorem df_leaf {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.d
 
 /-- A frame range is covered by `B`'s frame range `(0, 0, 176)` when `B` is `Std0` and `σ` keeps the
 frame's base. -/
-theorem kept_frame (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 c = true) {d : MachineData} :
+theorem kept_frame (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)) (hc : Std0 c = true) {d : MachineData} :
     (c.envAt k g d).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 176, 184) := by
   rw [region_get hc (by decide), ← (base0 hA hc).1]
   rfl

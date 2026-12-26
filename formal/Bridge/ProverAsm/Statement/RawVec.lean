@@ -59,17 +59,17 @@ def ReservePreFor [Kraken.Labels] (size align : Nat) (layoutArgs : Bool) (rt : R
 
 /-- **A `RawVecInner` grown**, for elements of `size` bytes aligned to `align`, from `m` to `m'`, its
 new capacity satisfying `P`, its first `keep` elements kept: the runtime goes to some `σ'`, memory
-changes only in the `RawVecInner` at RDI and its old block (`RtPost`); the `RawVecInner` holds a
+changes only in the `RawVecInner` at RDI and its old block, which `realloc` may unmap (`RtPostRel`); the `RawVecInner` holds a
 capacity `cap'` with `P cap'`, of fewer than `2^63` bytes, and a pointer aligned to `align`; its block
 is live and holds the old block's first `keep` elements; it is the old block or one handed out
 (`Moved`), and it replaces the old block among the live blocks (`h'.block size ++` the old list less
 the old block, as `ReallocSpec` has it). What a next call on the same `Vec` needs again holds: the
 runtime does not own the `RawVecInner`, and it, the stack and the new block are pairwise apart; the
-direction flag is clear. -/
+hole is left alone (`HoleKept`); the direction flag is clear. -/
 def GrownPost [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (P : Nat → Prop) (keep : Nat) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
-  ∃ σ' h', RtPost rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block size) p) m m' ∧
+  ∃ σ' h', RtPostRel rt S σ σ' (fun p ↦ InRange a 16 p ∨ InRegions (h.block size) p) (InRegions (h.block size)) m m' ∧
     RawVecAt m'.dmem a h' ∧ P h'.cap.toNat ∧
     size * h'.cap.toNat < 2 ^ 63 ∧ h'.ptr.toNat % align = 0 ∧
     BlocksLive σ' m'.dmem (h'.block size) ∧
@@ -77,7 +77,7 @@ def GrownPost [Kraken.Labels] (size align : Nat) (rt : Runtime) (S : Nat) (σ : 
     σ'.live = h'.block size ++ (h.block size).foldl List.erase σ.live ∧
     Moved S σ σ' m m' (h.block size) (h'.block size) ∧
     NotOwned σ' [(a, 16)] ∧ Disjoint ((a, 16) :: stackRegion m S :: h'.block size) ∧
-    m'.df = false
+    HoleKept m m' ∧ m'.df = false
 
 /-- `do_reserve_and_handle`'s postcondition: the `RawVecInner` grown (`GrownPost`) to a capacity of
 at least `len + additional` (RSI, RDX), its first `len` elements kept. -/

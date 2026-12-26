@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutTables.ContractBuild
 
 /-!
@@ -89,12 +90,15 @@ blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the re
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
 memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
 `add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
-the call); the three forms not the runtime's; the direction flag clear. -/
+the call); the three forms not the runtime's; the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
   let gone := formBlocks tf ++ formBlocks tg
-  ∃ σ' n, RtPost rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi) 24 p ∨
-      InRange (reg m .rdx) 24 p ∨ InRegions gone p) m m' ∧
+  ∃ σ' n,
+    NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange (reg m .rdi) 24 p ∨ InRange (reg m .rsi) 24 p ∨
+      InRange (reg m .rdx) 24 p ∨ InRegions gone p)
+      (InRegions gone) m m' ∧
     FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧

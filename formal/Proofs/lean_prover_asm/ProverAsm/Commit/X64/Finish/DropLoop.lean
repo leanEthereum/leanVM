@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Finish.DropExit
 public import Elf.X64.Sym.WalkCmd
+import Elf.X64.Sym.Cfg.RtPost
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Commit.X64.Finish.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Commit.MerkleProgressProgress
@@ -126,7 +127,7 @@ theorem dhc_regOk (hpre : DropPre rt S σ0 up ups cnt fp n m0) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hrs : c.rs = [(17, 56), (5, 36), (18, 8), (19, 16)])
     (hl : c.S.labels.lookup (gotLabel "free") = some 2)
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) c P g st) {j : Nat} (hj : j < ups.length)
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) c P g st) {j : Nat} (hj : j < ups.length)
     (h19 : g 19 = up + BitVec.ofNat 64 (16 * j)) {d : MachineData} {r : Nat} {b : BitVec 64} {sz : Nat}
     (h : (c.envAt k g d).regions[r]? = some (b, sz)) : RegOk σ0 S m0 (Xd ups cnt fp n) 48 b sz := by
   have hr : (c.envAt k g d).regions = [(g 17, 56), (g 5, 36), (g 18, 8), (g 19, 16)] := by
@@ -161,7 +162,7 @@ theorem dhc_regOk (hpre : DropPre rt S σ0 up ups cnt fp n m0) {c : Cut2}
 /-- The regions of `dA`. -/
 theorem da_regOk (hpre : DropPre rt S σ0 up ups cnt fp n m0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) dA P g st) {d : MachineData} {r : Nat} {b : BitVec 64}
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dA P g st) {d : MachineData} {r : Nat} {b : BitVec 64}
     {sz : Nat} (h : (dA.envAt k g d).regions[r]? = some (b, sz)) :
     RegOk σ0 S m0 (Xd ups cnt fp n) 48 b sz := by
   have hr : (dA.envAt k g d).regions = [(g 17, 56), (g 5, 36), (g 18, 8)] := rfl
@@ -189,7 +190,8 @@ theorem da_regOk (hpre : DropPre rt S σ0 up ups cnt fp n m0)
 theorem dfresh (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {g' : Nat → BitVec 64}
     (h17 : g' 17 = rspOf m0 - BitVec.ofNat 64 48) (h5 : g' 5 = reg m0 .rdi) {j : Nat}
     (hj : j < ups.length) (h19 : g' 19 = up + BitVec.ofNat 64 (16 * j)) {d : MachineData}
-    (hk : Kept m0.dmem d.dmem) : Fresh2 m0 d (OutF σ0 S 48 m0 (Xd ups cnt fp n)) dH g' 3 := by
+    (hk : KeptRel (RelF σ0 (Xd ups cnt fp n)) m0.dmem d.dmem) :
+    Fresh2 m0 d (OutF σ0 S 48 m0 (Xd ups cnt fp n)) dH g' 3 := by
   have hrt := dpre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hmemU : (up, 16 * ups.length) ∈ dRs m0 up ups cnt fp n := List.mem_cons_of_mem _ List.mem_cons_self
@@ -213,7 +215,8 @@ theorem dfresh (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {g' 
   simp only [Option.some.injEq, Prod.mk.injEq] at hbr'
   obtain ⟨rfl, rfl⟩ := hbr'
   rw [h19]
-  refine ⟨fun i hi => hk _ (entry_mine hpre hj hi).1, by unfold NoWrap; omega,
+  refine ⟨fun i hi => hk.getRt (fun h => h.elim (entry_mine hpre hj hi).2.1 (entry_mine hpre hj hi).2.2.2)
+      (entry_mine hpre hj hi).1, by unfold NoWrap; omega,
     fun r2 b2 n2 hne hb2 hro => ?_, fun _ i hi => (entry_mine hpre hj hi).not_out hrt,
     fun h => by simp [dH] at h⟩
   match r2, hb2 with
@@ -259,7 +262,7 @@ theorem dj_eq (hpre : DropPre rt S σ0 up ups cnt fp n m0) {g : Nat → BitVec 6
 /-- The frame's ranges, the outer memory, where the entry had no data memory. -/
 theorem dso (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {d : MachineData} (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
+    {d : MachineData} (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
     (hrs : c.rs[0]? = some (17, 56)) {l : List (Nat × Nat × Nat)}
     (hl : l.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 48)) = true)
     (h : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g st.data) l q ∨ False ∨
@@ -280,9 +283,9 @@ def σdA : List (Nat × Sym) :=
 /-- **At `dA`**: the return when there is no level, else level 0 at `dH`. -/
 theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st) :
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st) :
     Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
-      ∃ g', AtF k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st') st := by
+      ∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st') st := by
   have hrt := dpre_rt hpre
   have hX := fun a h => xd_off (a := a) hpre h
   obtain ⟨hdf, σ, hσ, hl⟩ := hA.p
@@ -324,7 +327,7 @@ theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
     have e21 : (gOf σdA (dA.envAt k g st.data) 21).toNat = ups.length - 0 := by
       show ((dA.envAt k g st.data).load 1 8 8).toNat = _
       rw [hl8, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen64, Nat.sub_zero]
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (RelF σ0 (Xd ups cnt fp n)) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have e17 : gOf σdA (dA.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 48 := by
       have := base17 hA; exact this
     exact .done _ (.inr ⟨_, hA.next (B := dH) hm hpc (σ := σdA) (p := 3) (lim := [])
@@ -348,7 +351,7 @@ theorem gOf_low {σ : List (Nat × Sym)} {env : Env} {j : Nat} (h : σ.lookup j 
 /-- **The next level, at `dH`**, from a leaf of `dH` or `dC` at level `j` whose next level exists. -/
 theorem next_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
+    {Sy : SState} (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
     (hrs : c.rs = [(17, 56), (5, 36), (18, 8), (19, 16)])
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + dH.i))
     (hok : edgeOk2 σdN c dH 3 Sy [] = true) (hdirty : c.dirty = [(0, 0, 48)])
@@ -356,7 +359,7 @@ theorem next_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c 
     (h21 : (g 21).toNat = ups.length - j) {σ : RtState}
     (hσ : RtIn rt σ0 m0 (Xd ups cnt fp n) σ st'.data) (hl : LiveIn σ0 σ (freedL ups cnt fp n (j + 1)))
     (hdf : st'.data.df = false) :
-    AtF k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n)
+    AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n)
       (gOf σdN (c.envAt k g st.data)) st' ∧ dj (gOf σdN (c.envAt k g st.data)) = j + 1 := by
   have hb3 : (c.envAt k g st.data).regions[3]? = some (g 19, 16) := by
     show (c.regions g)[3]? = _; rw [Cut.regions_get, hrs]; rfl
@@ -374,7 +377,7 @@ theorem next_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c 
   have e17 : gOf σdN (c.envAt k g st.data) 17 = rspOf m0 - BitVec.ofNat 64 48 :=
     (gOf_low rfl).trans (base17 hA)
   have e5 : gOf σdN (c.envAt k g st.data) 5 = reg m0 .rdi := (gOf_low rfl).trans (hA.fixed.regs .rdi)
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (RelF σ0 (Xd ups cnt fp n)) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   refine ⟨?_, dj_eq hpre hj e20 e19⟩
   refine hA.next (B := dH) hm hpc (σ := σdN) (p := 3) (lim := []) hok
     (dfresh hpre hS e17 e5 hj e19 hk) (fun q hq => by cases hq) (fun q hq => by cases hq)
@@ -393,7 +396,7 @@ theorem next_at (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c 
 theorem tail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {Sr : Nat}
     (hfree : FreeSpec rt Sr) (hSr : Sr ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
+    {Sy : SState} (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) c P g st)
     (hrs : c.rs[0]? = some (17, 56)) (hdirty : c.dirty = [(0, 0, 48)])
     (hm : Match (c.envAt k g st.data) Sy st'.data) (hpc : st'.pc = Kraken.Labels.label! "free")
     (hok : tailOk 48 c.toCut Sy [] = true) (hrdi : Sy.reg .rdi = some (.var 20)) (h20 : g 20 = up)
@@ -401,7 +404,7 @@ theorem tail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {
     (hl : LiveIn σ0 σ (freedL ups cnt fp n ups.length)) (hdf : st'.data.df = false)
     (hlen : 0 < ups.length) :
     Eventually (step1 Host.exe) (DDone rt S σ0 up ups cnt fp n m0) st' := by
-  obtain ⟨e1, e2, e3, e4⟩ := At2.tail hA hm hok
+  obtain ⟨e1, e2, e3, e4⟩ := At2.tail_rt hA hm hok
   refine dtail_done hpre hfree hSr hpc e1 e2 e3 hdf (dso hpre hS hA hrs ?_ e4) hσ hl
     ((hm.regs .rdi _ hrdi).trans h20) hlen
   rw [hdirty]; decide
@@ -409,7 +412,7 @@ theorem tail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {
 /-- Level `j`'s words: its counters' box and their count. -/
 theorem lvl_loads (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) c P g st) (hc : DirtyF 48 c = true)
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) c P g st) (hc : DirtyF 48 c = true)
     (hrs : c.rs = [(17, 56), (5, 36), (18, 8), (19, 16)]) {j : Nat} (hj : j < ups.length)
     (h19 : g 19 = up + BitVec.ofNat 64 (16 * j)) :
     (c.envAt k g st.data).load 3 0 8 = BitVec.ofNat 64 (ups.getD j 0).toNat ∧
@@ -428,11 +431,11 @@ theorem lvl_loads (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {
 call. -/
 theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat}
     (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g st) :
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g st) :
     Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
-      (∃ g', AtF k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
+      (∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
         dj g' = dj g + 1) ∨
-      (∃ g', AtF k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g' st' ∧
+      (∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g' st' ∧
         dj g' = dj g)) st := by
   have hS : 48 ≤ S := by omega
   have hrt := dpre_rt hpre
@@ -456,20 +459,20 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
     refine Eventually.mono (tail_done hpre hS hfree (by omega) hA rfl rfl hm hpc (by decide +kernel) rfl
       h20 hσ' ?_ ((df_leaf hm).trans hdf) (by omega)) fun _ h => .inl h
     rw [hlen, freedL_succ]
-    exact hl.same rfl _
+    exact hl.same rfl ⟨rfl, rfl⟩ _
   · -- an empty level: the next
     have hlast := sub1_ne0 (by have := hc.1; simpa only [SBool.eval, Sym.eval] using this)
     have hσ' := rtIn_leaf hrt hS hX hA hreg hm (lim := []) (by decide +kernel) (by decide) (fun _ _ _ _ h => by obtain ⟨_, hq, _⟩ := h; cases hq) hσ
     have hl1 : (g 21).toNat ≠ 1 := hlast
     have hj1 : j + 1 < ups.length := by omega
     have hA' := next_at hpre hS hA rfl hm hpc (by decide +kernel) rfl hj1 h20 h19 h21 hσ'
-      (by rw [freedL_succ]; exact hl.same rfl _) ((df_leaf hm).trans hdf)
+      (by rw [freedL_succ]; exact hl.same rfl ⟨rfl, rfl⟩ _) ((df_leaf hm).trans hdf)
  
     exact .done _ (.inr (.inl ⟨_, hA'.1, by rw [hA'.2, hJ]⟩))
   · -- `free` of level `j`'s counters
     have hn0 : cnt j ≠ 0 := ofNat_ne0 (by have := hc.1; simpa only [SBool.eval, Sym.eval, hl8] using this)
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (RelF σ0 (Xd ups cnt fp n)) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 48 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (dH.envAt k g st.data).base 0 + BitVec.ofInt 64 0 = _
@@ -481,7 +484,7 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
       rw [hl0, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     have hσ1 := rtIn_leaf hrt hS hX hA hreg hm (lim := [(0, 0, 48)]) (by decide +kernel) (by decide)
       (got_not_frame hrt hS hA rfl (by decide)) hσ
-    have hPc := callee_rtPre hrt hX hSr hrsp hk0 hσ1
+    have hPc := callee_rtPre_rt hrt hX hSr hrsp hk0 hσ1
     have hpos : 0 < (lvl ups cnt j).2 := by show 0 < 8 * cnt j; omega
     obtain ⟨hlive0, hmap⟩ := dpre_blocks hpre _ (lvl_mem hj) hpos
     have hlive : lvl ups cnt j ∈ σ.live := hl.mem hlive0 hpos fun f hf _ => lvl_apart hpre hj hf
@@ -489,42 +492,44 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
       (dRs_off hpre (List.mem_cons_of_mem _ (lvl_mem (up := up) (fp := fp) (n := n) hj))).1.1
     have hXf : ∀ a, InRange (ups.getD j 0) (8 * cnt j) a → Xd ups cnt fp n a := fun a h => lvl_x hj h
     refine Eventually.mono (At2.call hA hm hpc (hfree σ (8 * cnt j))
-      ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ hmap.of_kept hk0, hrdi ▸ hnw⟩⟩, (df_leaf hm).trans hdf⟩ rfl
+      ⟨⟨hPc, .inr ⟨hrdi ▸ hlive, hrdi ▸ (show Mapped st1.data.dmem (lvl ups cnt j).1 (lvl ups cnt j).2 from (hσ1.2.1.2.2 _ hlive).1),
+        by rw [hrdi]; exact ⟨hnw, fun i hi h => hX _ (hXf _ (inRange_lt hi)) (callee_stack hrt hSr hrsp h).1⟩⟩⟩, (df_leaf hm).trans hdf⟩ rfl
       (σ := []) (res := []) (resM := []) (p := 4) (lim := [(0, 0, 48)]) (clim := []) (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRange (ups.getD j 0) (8 * cnt j) a ∨
         (st1.data.dmem.get? a).isNone)
       (B := dC) (by decide +kernel) ?_) fun st2 h => .inr (.inr ⟨_, h, rfl⟩)
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     rw [hrdi] at hal
-    have hpost : RtPost rt Sr σ σ1 (InRange (ups.getD j 0) (8 * cnt j)) st1.data st2.data ∧
+    have hpost : RtPostFree rt Sr σ σ1 (InRange (ups.getD j 0) (8 * cnt j)) st1.data st2.data ∧
         LiveIn σ0 σ1 (freedL ups cnt fp n (j + 1)) := by
       rw [freedL_succ]
       rcases hal with ⟨-, hp1, hl1⟩ | ⟨-, hp1, hl1⟩
-      · exact ⟨RtPost.mono hp1 fun _ h => h.elim, hl.same hl1 _⟩
-      · exact ⟨hp1, hl.erase hpos hl1⟩
-    refine ⟨CallEff.of_rtpost hpost.1 hk0
-        (fun a h => (hσ1.2.2.2 a h).elim (fun h => .inl (.inl h)) fun h => h.elim .inr fun h => .inl (.inr (.inr h)))
+      · exact ⟨(hp1.mono_rt fun _ h => h.elim).toFree, hl.same hl1 hp1.2.2.2.2.2.2 _⟩
+      · exact ⟨hp1, hl.erase hpos hl1 hp1.2.2.2.2.2.2⟩
+    refine ⟨CallEff.of_rt_free hpost.1 hk0
+        (fun a h => (hσ1.2.2.2 a h).elim (fun h => .inl (.inl h)) fun h => h.elim .inr fun h => .inl (.inr h))
+        (fun a h => relF_out h)
         (fun a h => .inl (callee_out (X := Xd ups cnt fp n) hrt hSr hrsp h).1)
-        (fun a h => .inl (.inr (.inr (hXf a h))))
+        (fun a h => .inl (.inr (hXf a h)))
         (fun r b sz hr i hi => hk1 _ (hA.wf.mapped r b sz hr i hi))
         (fun r b sz hr i hi => (hreg r b sz hr).call_apart hrt hSr hX hσ1 hrsp hXf hi),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), ?_⟩
-    refine ⟨hdf2, h20, j, hj, h19, h21, σ1, ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2, fun a h => ?_⟩,
+    refine ⟨hdf2, h20, j, hj, h19, h21, σ1, ⟨hpost.1.inv, hpost.1.apart, hpost.1.got, fun a h => ?_⟩,
       hpost.2⟩
-    rcases hpost.1.2.2.2.2.1 a h with h | h | h
+    rcases hpost.1.owns a h with h | h | h
     · exact hσ1.2.2.2 a h
-    · exact .inr (.inl (unm_of_kept hk0 h))
+    · exact (hk0.isNoneRt h).elim (fun h => h.elim .inl fun h => .inr (.inr h)) fun h => .inr (.inl h)
     · exact .inr (.inr (hXf a h))
 
 /-- **At `dC`**: the next level, or the tail call. -/
 theorem dc_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat}
     (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : AtF k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g st) :
+    (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g st) :
     Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
-      ∃ g', AtF k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
+      ∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
         dj g' = dj g + 1) st := by
   have hS : 48 ≤ S := by omega
   have hrt := dpre_rt hpre

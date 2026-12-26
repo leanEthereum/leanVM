@@ -3,7 +3,6 @@ module
 public import ProverAsm.Layout.X64.Tables.CallocPad
 public meta import ProverAsm.Layout.X64.Tables.CallocPad
 public import Elf.X64.Sym.WalkCmd
-public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding
 public meta import Bridge.ProverX64V3Clmul.Code.Witness.TablePadding
@@ -87,9 +86,29 @@ theorem wC_ok : wC.S0.reg .rsp = some (.ptr 0 8) ∧ wC.S0.reg .rbx = some (.ptr
     ∀ w ∈ wC.S0.mem, (w.r = 0 ∧ 8 ≤ w.off ∧ w.off + w.n ≤ 496) ∨ (w.r = 1 ∧ w.off + w.n ≤ 1096) := by
   decide +kernel
 
+/-! The padding row's bytes, in four parts of 274: a kernel check for each bounds its memory. -/
+
+theorem wC_row0 : ∀ i < 274, litByte? (findWrite 1 i wC.S0.mem) = some (padBytes.getD i 0) := by
+  decide +kernel
+theorem wC_row1 : ∀ i < 274, litByte? (findWrite 1 (274 + i) wC.S0.mem) = some (padBytes.getD (274 + i) 0) := by
+  decide +kernel
+theorem wC_row2 : ∀ i < 274, litByte? (findWrite 1 (548 + i) wC.S0.mem) = some (padBytes.getD (548 + i) 0) := by
+  decide +kernel
+theorem wC_row3 : ∀ i < 274, litByte? (findWrite 1 (822 + i) wC.S0.mem) = some (padBytes.getD (822 + i) 0) := by
+  decide +kernel
+
 /-- **The loop writes the padding row**: each byte of the buffer the walk leaves is the row's. -/
-theorem wC_row : ∀ i < 1096, litByte? (findWrite 1 i wC.S0.mem) = some (padBytes.getD i 0) := by
-  heavy_decide
+theorem wC_row (i : Nat) (hi : i < 1096) : litByte? (findWrite 1 i wC.S0.mem) = some (padBytes.getD i 0) := by
+  rcases Nat.lt_or_ge i 274 with h0 | h0
+  · exact wC_row0 i h0
+  rcases Nat.lt_or_ge i 548 with h1 | h1
+  · have h := wC_row1 (i - 274) (by omega)
+    rwa [show 274 + (i - 274) = i by omega] at h
+  rcases Nat.lt_or_ge i 822 with h2 | h2
+  · have h := wC_row2 (i - 548) (by omega)
+    rwa [show 548 + (i - 548) = i by omega] at h
+  · have h := wC_row3 (i - 822) (by omega)
+    rwa [show 822 + (i - 822) = i by omega] at h
 
 theorem wD_ok : wD.S0.mem = [⟨1, 16, 8, .lit 137⟩, ⟨1, 8, 8, .reg .rbx⟩, ⟨1, 0, 8, .lit 137⟩] ∧
     wD.S0.reg .rsp = some (.ptr 0 520) ∧ wD.S0.reg .rax = some (.ptr 1 0) ∧

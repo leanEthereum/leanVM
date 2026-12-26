@@ -4,12 +4,11 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
 public import Elf.X64.Sym.WalkCmd
 public import Elf.X64.Sym.Cfg.EdgeFast
 public import Elf.X64.Sym.Div
+public import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.KeccakGkr.Prove.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import Elf.X64.Sym.Div
-public import ProverAsm.Heavy
-public meta import ProverAsm.Heavy
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessProve
 
 /-!
@@ -34,7 +33,7 @@ public section
 
 sym_walk w199 := run code jt stopSites c199.i c199.S
 sym_walk w207 := run code jt stopSites c207.i c207.S
-sym_walk w218 := run code jt stopSites c218.i c218.S
+sym_walk w218 := run code jt stopSites c218F.i c218F.S
 sym_walk w220 := run code jt stopSites c220.i c220.S
 sym_walk w227 := run code jt stopSites c227.i c227.S
 sym_walk w244 := run code jt ([252] ++ stopSites) c244.i c244.S
@@ -56,7 +55,7 @@ theorem w207_ok : w207.S0.reg .rsp = some (.ptr 0 8) ∧ w207.S0.reg .rdi = some
     w207.S0.reg .rsi = some (.ptr 8 24) ∧ w207.S0.reg .rdx = some (.lit 360) ∧
     writesWithin w207.S0 lim0 = true := by
   heavy_decide
-theorem w218_ok : w218.S0.reg .rsp = some (.ptr 0 8) ∧ w218.S0.reg .rdi = some (.ptr 8 0) ∧
+theorem w218_ok : w218.S0.reg .rsp = some (.ptr 0 8) ∧ w218.S0.reg .rdi = some (.var 47) ∧
     writesWithin w218.S0 lim0 = true ∧ writesWithin w218.S0 [(0, 8, 16)] = true := by
   heavy_decide
 theorem w220_ok : w220.S0.reg .rsp = some (.ptr 0 8) ∧ w220.S0.reg .rdi = some (.ptr 0 1600) ∧
@@ -92,11 +91,12 @@ theorem e218_cov :
     (c207.dirty ++ lim0 ++ [cstk, (0, 592, 952)]).all
       (covered σ218 (exOf [] []) c207 c218) = true := by
   heavy_decide
-theorem e220 : callOk2 [] [] [] c218 c220 8 w218.S0 lim0 [cstk, (8, 0, 384)] [] = true := by
+theorem e218F : edgeOkF 18 σ218F c218 c218F 8 c218.S [] = true := by
   heavy_decide
-/-- `c218`'s ranges but the `mu` table's, which `free` takes. -/
+theorem e220 : callOk2 [] [] [] c218F c220 8 w218.S0 lim0 [cstk] [] = true := by
+  heavy_decide
 theorem e220_cov :
-    ([(0, 0, 2008), (3, 0, 288)] ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c218 c220) = true := by
+    (c218F.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) c218F c220) = true := by
   heavy_decide
 theorem c218_dirty : c218.dirty = [(0, 0, 2008), (3, 0, 288), (8, 0, 384)] := rfl
 theorem e227 : callOk2 [] [] [] c220 c227 8 w220.S0 lim0 [cstk, (0, 1600, 1960)] [] = true := by

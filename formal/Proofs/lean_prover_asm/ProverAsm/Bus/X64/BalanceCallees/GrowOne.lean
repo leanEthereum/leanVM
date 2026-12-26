@@ -63,28 +63,28 @@ less of stack. -/
 theorem leaf_block_grow_one_spec (hp : Placed LeafLeafBlockGrowOne.code k) (hfg : FgSpec fgSym rt Sf 88)
     (hS : Sf + 48 ≤ S) : LeafBlockGrowOneSpec rt S :=
   grow_one_fg hp rfl (leafBlockWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 88) 16]))
-    (leafBlockWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (leafBlockWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 /-- **`RawVec<(Source, F192)>::grow_one` meets `TermGrowOneSpec`**, given `finish_grow`'s contract with 48 bytes
 less of stack. -/
 theorem term_grow_one_spec (hp : Placed LeafSourceGrowOne.code k) (hfg : FgSpec fgSym rt Sf 48)
     (hS : Sf + 48 ≤ S) : TermGrowOneSpec rt S :=
   grow_one_fg hp rfl (termWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 48) 16]))
-    (termWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (termWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 /-- **`RawVec<(usize, usize)>::grow_one` meets `PairGrowOneSpec`**, given `finish_grow`'s contract with 48 bytes
 less of stack. -/
 theorem pair_grow_one_spec (hp : Placed RawVecGrowOne6.code k) (hfg : FgSpec fgSym rt Sf 16)
     (hS : Sf + 48 ≤ S) : PairGrowOneSpec rt S :=
   grow_one_fg hp rfl (pairWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 16) 16]))
-    (pairWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (pairWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 /-- **`RawVec<ColumnClaim>::grow_one` meets `ColumnClaimGrowOneSpec`**, given `finish_grow`'s contract with 48
 bytes less of stack. -/
 theorem column_claim_grow_one_spec (hp : Placed LeafColumnClaimGrowOne.code k) (hfg : FgSpec fgSym rt Sf 56)
     (hS : Sf + 48 ≤ S) : ColumnClaimGrowOneSpec rt S :=
   grow_one_fg hp rfl (columnClaimWE.trans (rfl : _ = some [callLeaf fgSym 8 (some 56) 16]))
-    (columnClaimWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide) (.inl rfl)
+    (columnClaimWP.trans rfl) hfg hS (by decide) (by decide) (by decide) (by decide)
 
 end
 

@@ -23,7 +23,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A message lane's first row**: to `c240`. -/
 theorem msg_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st) (hPL : PL x g st.data)
+    (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) (hPL : PL x g st.data)
     (e18 : g 18 = gotAddr "memcpy") (e19 : g 19 = gotAddr "memset") {st' : MachineState}
     (hm : Match (c192.envAt k g st.data) w192.S4 st'.data) (hpc : st'.pc = Host.addrOf (k + 240))
     (hp' : x.c.pad ≤ (g 47).toNat)
@@ -31,7 +31,7 @@ theorem msg_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
       (.bin .mul .W64 (.bin .add .W64 (.var 37) (.un .not .W64 (.var 47))) (.load 12 0 8))).eval
         (c192.envAt k g st.data) = BitVec.ofNat 64 (msgIdx x (g 30).toNat (g 47).toNat 0))
     (hmi : msgIdx x (g 30).toNat (g 47).toNat 0 + x.c.tileRows ≤ x.c.msgLen) :
-    ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' ∧ g' 47 = g 47 := by
+    ∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47 := by
   obtain ⟨hTS, h36, h37, hlane, e55, e48, e52, e49, e53, l, len, hIn, hle, e54, hfill⟩ := hPL
   have hTS0 := hTS
   obtain ⟨hHG, hVG, -, -, -, -, -⟩ := hTS0
@@ -53,7 +53,7 @@ theorem msg_start (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
   have htr0 : 0 < x.c.tileRows := hg.2.1
   have htrl : x.c.tileRows < 2 ^ 64 := hx.capture.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   set lane := (g 47).toNat with hl
-  have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+  have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
   have hlc : lane < x.c.chunk := by omega
   have hcL : x.c.chunk ≤ 8 * l.2 := by omega
   have hmL : msgIdx x (g 30).toNat lane 0 < x.c.msgLen := by omega

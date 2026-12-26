@@ -23,14 +23,14 @@ variable [Host] {k : Nat} {c : Call}
 /-- Where table `0`'s scan leaves: a stop, table `1`'s first slot, table `0`'s groups, or the
 groups built. -/
 abbrev Exit0 (c : Call) (k : Nat) (st : MachineState) : Prop :=
-  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st ∨
-    At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st
+  AtStop st ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st (rtRel (RelC c)) ∨
+    At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st (rtRel (RelC c)) ∨ At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st (rtRel (RelC c))
 
 /-- **From `c289`**, phase `a`'s slot `s`: the bound's panic, or the inner loop at offset `0`. -/
 theorem c289_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' (rtRel (RelC c)) ∧ g' 64 = g 64 ∧ g' 66 = 0) st := by
   have hP := hA.p
   obtain ⟨r0, wm1⟩ := w289_ok
   refine At2.walk hp hA w289s ⟨trivial, trivial, trivial⟩
@@ -76,10 +76,10 @@ theorem σj_298 : σj w298s.S4 .rsi = σinner := by
 
 /-- **Table `0` without a weighted slot, into table `1`'s first slot** (`c298` to `c457`). -/
 theorem c298_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c)))
     (hm : Match (c298.envAt k g st.data) w298s.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c457.i))
     (h0 : slotsM c 0 = []) (hne : nSlots c 1 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, wm2, -, -, -, -, -, -, -, -, -, rdx2⟩ := w298_ok
   let env := c298.envAt k g st.data
@@ -118,10 +118,10 @@ theorem c298_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Both tables without a weighted slot, to the groups built** (`c298` to `c702`). -/
 theorem c298_702 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c)))
     (hm : Match (c298.envAt k g st.data) w298s.S3 st'.data) (hpc : st'.pc = Host.addrOf (k + c702.i))
     (h0 : slotsM c 0 = []) (h1 : slotsM c 1 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, wm3, -, -, -, -, -, -, -, -, -⟩ := w298_ok
   let env := c298.envAt k g st.data
@@ -142,11 +142,11 @@ next step, the next slot, or out of the table (no weighted slot): table `1`'s fi
 groups built. -/
 theorem c298_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g' st') ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' ∧ sOf g' = sOf g + 1) ∨
-      (∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' ∧ sOf g' = sOf g ∧
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g' st' (rtRel (RelC c))) ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c289 (P289 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
+      (∃ g', At2 k c.m0 2008 (Out c) NoH c298 (P298 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
         tOf g' = tOf g + 1)) st := by
   have hP := hA.p
   obtain ⟨r0, rdi0, wl0, wm0, -, -, -, wm4, r5, rdi5, wl5, wm5, -, -, -, -⟩ := w298_ok
@@ -195,9 +195,9 @@ theorem c298_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 
 /-- **From `c317`**: a null block stops (`handle_error`); otherwise the block (`c319`). -/
 theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c317 (P317 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' ∧ sOf g' = sOf g) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨r0, wm1⟩ := w317_ok
   refine At2.walk hp hA w317s ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
@@ -207,7 +207,7 @@ theorem c317_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- The facts after the first slot's push (`c319`'s, `c491`'s leaves): `ScanK` with the block, the
 tables before kept, the slot at the block's start. -/
 theorem push_first (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (69, 32)]) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data)
     (hW : writesWithin S (limMu ++ [(9, 0, 32)]) = true)
@@ -266,7 +266,7 @@ theorem slotsM_one {t s : Nat} (hnone : ProverAsm.Model.KeccakGkr.slotsUpto (wM 
 
 /-- The first push's block's bytes: outer memory or unmapped at the entry. -/
 theorem c319_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PAb c t) g st (rtRel (RelC c))) :
     ∀ i < 32, Out c (g 69 + BitVec.ofNat 64 i) ∨ Unm c.m0 (g 69 + BitVec.ofNat 64 i) := by
   obtain ⟨⟨lines, σc, hr⟩, -, -⟩ := hA.p.sk.run
   exact fun i hi ↦ hr.block_out (ex_scanBl _ (List.mem_append_right _ (List.mem_singleton_self _)))
@@ -274,10 +274,10 @@ theorem c319_out {A : Cut2} {t : Nat} {g : Nat → BitVec 64} {st : MachineState
 
 /-- **Table `0` done with one slot, table `1` empty**: table `0`'s groups (`c319` to `c616`). -/
 theorem c319_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st (rtRel (RelC c)))
     (hm : Match (c319.envAt k g st.data) w319s.S0 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hl : sOf g + 1 = nSlots c 0) (h1 : slotsM c 1 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨w0, -, -, f0, -⟩ := w319_ok
   let env := c319.envAt k g st.data
@@ -307,10 +307,10 @@ theorem c319_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Table `0` done with one slot**: table `1`'s first slot (`c319` to `c457`). -/
 theorem c319_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st (rtRel (RelC c)))
     (hm : Match (c319.envAt k g st.data) w319s.S1 st'.data) (hpc : st'.pc = Host.addrOf (k + c457.i))
     (hl : sOf g + 1 = nSlots c 0) (hne : nSlots c 1 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, w1, -, -, f1, -, rdx1, -⟩ := w319_ok
   let env := c319.envAt k g st.data
@@ -347,10 +347,10 @@ theorem c319_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **Table `0`'s next slot, phase `b`** (`c319` to `c347`): the `Vec` the first push's block. -/
 theorem c319_347 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st (rtRel (RelC c)))
     (hm : Match (c319.envAt k g st.data) w319s.S2 st'.data) (hpc : st'.pc = Host.addrOf (k + c347.i))
     (hlt : sOf g + 1 < nSlots c 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   obtain ⟨-, -, w2, -, -, f2, -, r12_2, rcx2⟩ := w319_ok
   let env := c319.envAt k g st.data
@@ -400,9 +400,9 @@ theorem c319_347 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 phase `b` (`c347`), table `1`'s first slot (`c457`), or table `0`'s groups (`c616`, table `1`
 empty). -/
 theorem c319_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c319 (P319 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ Exit0 c k st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) st := by
   have hP := hA.p
   have hv : (c319.envAt k g st.data).vars = g := rfl
   have hlast : ∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))
@@ -473,7 +473,7 @@ theorem push0_no702 {g : Nat → BitVec 64} {d : MachineData} (hP : PPush c 0 g 
 
 /-- **Table `0`'s push to its next slot** (`c337`, `c414` to `c347`). -/
 theorem push0_347 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st (rtRel (RelC c))) {S : SState}
     (hm : Match ((push0 i).envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + c347.i))
     (hW : writesWithin S (limMu ++ [(9, 0, 8)]) = true)
     (hw : ∀ i < 8, findWrite 9 (0 + i) S.mem = some (.var 64, i))
@@ -485,7 +485,7 @@ theorem push0_347 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
     (hcv : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all
       (covered (σslot0 S ++ [(67, regOf S .r13)]) [] (push0 i) c347) = true)
     (hlt : sOf g + 1 < nSlots c 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   let env := (push0 i).envAt k g st.data
   have hv64 : env.vars 64 = BitVec.ofNat 64 (sOf g) := (toNat_ofNat_eq (g 64)).symm
@@ -532,7 +532,7 @@ theorem push0_347 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
 
 /-- **Table `0`'s push at its last slot, to table `1`'s first slot** (`c337`, `c414` to `c457`). -/
 theorem push0_457 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st (rtRel (RelC c))) {S : SState}
     (hm : Match ((push0 i).envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + c457.i))
     (hW : writesWithin S (limMu ++ [(9, 0, 8)]) = true)
     (hw : ∀ i < 8, findWrite 9 (0 + i) S.mem = some (.var 64, i))
@@ -543,7 +543,7 @@ theorem push0_457 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
     (hcv : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all
       (covered (σ457c S ++ [(67, regOf S .r13)]) [] (push0 i) c457) = true)
     (hl : sOf g + 1 = nSlots c 0) (hne : nSlots c 1 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   let env := (push0 i).envAt k g st.data
   have hσ : σ457c S ++ [(67, regOf S .r13)] = [(64, .lit 0),
@@ -580,7 +580,7 @@ theorem push0_457 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
 /-- **Table `0`'s push at its last slot, table `1` empty: table `0`'s groups** (`c337`, `c414` to
 `c616`). -/
 theorem push0_616 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st) {S : SState}
+    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st (rtRel (RelC c))) {S : SState}
     (hm : Match ((push0 i).envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hW : writesWithin S (limMu ++ [(9, 0, 8)]) = true)
     (hw : ∀ i < 8, findWrite 9 (0 + i) S.mem = some (.var 64, i))
@@ -591,7 +591,7 @@ theorem push0_616 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
     (hcv : ([(0, 0, 2008), (3, 0, 288)] ++ lim0).all
       (covered (σ616b S ++ [(67, regOf S .r13)]) [] (push0 i) c616) = true)
     (hl : sOf g + 1 = nSlots c 0) (h1 : slotsM c 1 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   let env := (push0 i).envAt k g st.data
   have hσ : σ616b S ++ [(67, regOf S .r13)] = [(70, .lit 0), (71, .bin .add .W64 (.var 67) (.lit 1)),
@@ -630,11 +630,11 @@ theorem push0_616 (he : Entry c) {i : Nat} {g : Nat → BitVec 64} {st st' : Mac
 
 /-- Where a push of table `0` leads (`Exit0`, or the next slot in phase `b`). -/
 abbrev PushExit0 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
-  Exit0 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1
+  Exit0 c k st' ∨ ∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1
 
 /-- The tests of a push's leaves: the next slot, table `1` empty. -/
 theorem push0_tests {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH (push0 i) (PPush c 0) g st (rtRel (RelC c))) :
     (∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 64) (.lit 1))
       (.bin .shr .W64 (.var 62) (.lit 6))).eval ((push0 i).envAt k g st.data) = b →
       b = decide (sOf g + 1 < nSlots c 0)) ∧
@@ -653,7 +653,7 @@ theorem last_of_not {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hP : PP
 
 /-- **From a push of table `0`'s slot without growth** (`c337`). -/
 theorem c337_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   have hP := hA.p
   obtain ⟨w0, w2, w3⟩ := w337_ok
@@ -676,7 +676,7 @@ theorem c337_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **From a push of table `0`'s slot after growth** (`c414`). -/
 theorem c414_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (PushExit0 c k g) st := by
   have hP := hA.p
   obtain ⟨w0, w1, w3⟩ := w414_ok

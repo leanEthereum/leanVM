@@ -9,14 +9,14 @@ public import ProverX64V3Clmul.Mle.MleEval.CRows
 From `L24` (247, `AtC247`): `wL24` writes the rows' `Vec` `(R, buf, R)` at `24(%rsp)` and calls
 `fold_ladder(out, &vec, point[L..])`, which folds the rows by the remaining coordinates into the
 result and frees `buf`. `fold_c` ends at 261 (`AtC261`) with the value at the result
-(`mleValue_ge3`), or at a stop.
+(`mleValue_ge3`).
 -/
 
 namespace ProverX64V3Clmul.Mle.MleEval
 
-open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime
-  ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-  ProverX64V3Clmul.Field.MultilinearMleEval
+open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters LeanVM.Prover ProverAsm.Statement
+  ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverX64V3Clmul.Field.MultilinearMleEval
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Contract.Commit.MleEvalPar (MleEvalPre MleEvalParPost mleRegions mleValue length_flatMap_E)
 open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Disp DispAt DispParts mleDisp Born Gf)
@@ -53,25 +53,25 @@ end
 public section
 
 variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {T : Nat} {pool wp cell : BitVec 64}
-  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData} {w0 : Nat}
+  {sc : Scratches} {table : List K} {point : List E} {m0 : MachineData}
   {Lc : Nat → BitVec 64 × Nat} {p buf : BitVec 64}
 
-/-- **`fold_ladder` on the rows**: from `L24`, to 261 (`AtC261`) or a stop. -/
+/-- **`fold_ladder` on the rows**: from `L24`, to 261 (`AtC261`). -/
 theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalStack Sc ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
-    (hw0 : WordAt m0.dmem cell 8 w0) (hlt : w0 < T) {st : MachineState}
-    (H : AtC247 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc Lc p buf st)
-    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
-    (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell w0 sc) sc.lines table point m0 σc' Lc
+    {st : MachineState}
+    (H : AtC247 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc Lc p buf st)
+    (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop}
+    (cont : ∀ σc' st', AtC261 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc' Lc
       p st' → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hP := hpre.parts
-  have hd0 := hP.dispAt hw0 hlt
+  have hd0 := hP.dispAt
   have hpre0 := hpre
   obtain ⟨hdf0, hal, hrt, -, htab, hlen, hpt, hpl, hle, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre0
   unfold evalStack at hS
   obtain ⟨⟨hS0, hR8, hsmap⟩, -, -, hsown, hgot, hgoff⟩ := id hrt
-  set X := mleDisp T pool wp cell w0 sc with hX
+  set X := mleDisp T pool wp cell sc σ.thr with hX
   set Rs := (rspOf m0).toNat with hRs
   have hst160 : StackOk m0 160 := ⟨by omega, hR8, fun i hi ↦ by
     have := hsmap (S - 160 + i) (by omega)
@@ -106,7 +106,8 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   have hbnw : NoWrap buf (24 * rOf n) := (H.run.frame.2.2.1.2.2 _ H.bufLive).2.1
   -- The walk from `L24`: the `Vec` header, `fold_ladder`.
   set d := st.data with hd
-  have hFm : Mapped d.dmem (fb m0) 168 := fun i hi ↦ H.run.frame.1 _ (hst160.2.2 i (by omega))
+  have hFm : Mapped d.dmem (fb m0) 168 := fun i hi ↦
+    H.run.stack_kept hrt hshS (hFsr (FillTab.inRange_add_of_lt hi))
   let env : Env := Env.ofMachine d [(fb m0, 168)] (fun _ ↦ 0) (Host.addrOf (k + 261)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hFm, hfnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
     have := (List.getElem?_eq_some_iff.mp h1).1
@@ -154,44 +155,30 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
   have hrsp1' : rspOf m1 = rspOf m0 - BitVec.ofNat 64 160 := hrsp1
   have hrt1 : RtPre rt (S - 160) σc m1 := C1.rtPre hrt hshS hrsp1' (by omega)
   -- The regions the call reads.
-  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
-    tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
-    (tableRegions oodTables ++ vtableRegions (dispatchVtables fillEqVtables)) with hrs
-  have hrsP := List.pairwise_append.mp hP.regions.2
+  set rs := mleRegions m0 table.length point.length ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] with hrs
   have hrdi : (reg m0 .rdi, 24) ∈ rs := by simp [hrs, mleRegions]
   have hptR : (reg m0 .rcx, 24 * point.length) ∈ rs := by simp [hrs, mleRegions]
-  have hfInA : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
-      vtableRegions (dispatchVtables fillEqVtables) :=
-    List.mem_append_left _ (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩)
-  have hfR : (addrOf FoldLadder.foldConst, 16) ∈ rs := by
-    simp only [hrs, List.mem_append]; exact .inr (by simpa using hfInA)
+  -- `.LCPI761_0` is a table: one object with `.LCPI751_0`, `.LCPI756_0` and `.LCPI758_1` in the linked prover.
+  have hfT' : (addrOf FoldLadder.foldConst, 16) ∈ tableRegions oodTables ++
+      vtableRegions (dispatchVtables fillEqVtables) ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] :=
+    List.mem_append_left _ (List.mem_append_left _
+      (List.mem_map.mpr ⟨(".LCPI761_0", reduceShuffleBytes), by simp [oodTables], rfl⟩))
   have hfT := tableWord htabs (l := ".LCPI761_0") (bs := reduceShuffleBytes) (by simp [oodTables])
   rw [bytesVal_reduceShuffle] at hfT
   have hptM : Mapped m0.dmem (reg m0 .rcx) (24 * point.length) := fun i hi ↦ by
     rw [hpt i (by rw [length_flatMap_E]; exact hi)]; rfl
   have hRA : FillTab.Area S σ X sc.lines m0 (reg m0 .rdi) 24 :=
-    hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by cases congrArg Prod.snd e)
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hmo
+    hP.area hrdi (fun e ↦ by cases congrArg Prod.snd e) le_rfl hmo
   have hPA : FillTab.Area S σ X sc.lines m0 (reg m0 .rcx) (24 * point.length) :=
-    PackedEq.area_of_arg hP (by simp [tlsIndexRegions])
-      (by simp only [List.mem_append]; exact .inr FillTab.vtMem_fillEq)
-      (by simp only [List.mem_append]; exact .inl FillTab.constMem_tables)
-      (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions]) (by show 0 < 24 * point.length; omega)
-      le_rfl hptM
-  have hFA : FillTab.Area S σ X sc.lines m0 (addrOf FoldLadder.foldConst) 16 :=
-    hP.area hfR (fun e ↦ by cases congrArg Prod.snd e)
-      (PackedEq.ne_of_apart (FoldLadder.Apart.symm' (hrsP.2.2 _ (by simp [tlsIndexRegions]) _ hfInA))
-        (by simp))
-      (fun e ↦ by have := congrArg Prod.snd e; simp [vtableCall] at this)
-      (fun e ↦ by cases congrArg Prod.snd e) le_rfl hfT.1.1
+    PackedEq.area_of_arg hP (r := (reg m0 .rcx, 24 * point.length)) (by simp [mleRegions])
+      (by show 0 < 24 * point.length; omega) le_rfl hptM
+  have hFA : FillTab.AreaRo S σ X sc.lines m0 (addrOf FoldLadder.foldConst) 16 := hP.areaRo hfT' le_rfl hfT.1.1
   have notRdi : ∀ {r : BitVec 64 × Nat}, r ∈ rs → r.2 ≠ 24 → ∀ {q : BitVec 64}, InRange r.1 r.2 q →
       ¬ InRange (reg m0 .rdi) 24 q := fun {_} hr h24 {_} hq hq' ↦
     hP.region_apart hr hrdi (fun e ↦ h24 (congrArg Prod.snd e)) hq hq'
-  have hoA : FoldLadder.Area S σ m0 (reg m0 .rdi) 24 := areaOf hrg hrdi hmo
-  have hptA : FoldLadder.Area S σ m0 (reg m0 .rcx) (24 * point.length) := areaOf hrg hptR hptM
-  have hfA : FoldLadder.Area S σ m0 (addrOf FoldLadder.foldConst) 16 := areaOf hrg hfR hfT.1.1
+  have hoA : FoldLadder.Area S σ m0 (reg m0 .rdi) 24 := areaOf hrg.1 hrdi hmo
+  have hptA : FoldLadder.Area S σ m0 (reg m0 .rcx) (24 * point.length) := areaOf hrg.1 hptR hptM
+  have hfA : FoldLadder.Area S σ m0 (addrOf FoldLadder.foldConst) 16 := areaOfRo hrg hfT' hfT.1.1
   have areaF : ∀ {a : BitVec 64} {n' : Nat}, FoldLadder.Area S σ m0 a n' → Apart (fb m0) 168 a n' :=
     fun {a n'} h ↦ by
       have hap := h.2.2.1
@@ -244,7 +231,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     rw [FillDbl.addr_ofNat_add]; exact hFsr (FillTab.inRange_add_of_lt (by omega))
   have hdrA : FoldLadder.Area (S - 160) σc m1 (fb m0 + BitVec.ofNat 64 32) 24 := by
     have ht : (fb m0 + BitVec.ofNat 64 32).toNat = Rs - 160 + 32 := hfbo 32 (by omega)
-    refine ⟨fun i hi ↦ C1.frame.1 _ (stack_mapped hrt (hsr32 i hi)), ?_, ?_, fun l hl i hi hin ↦ ?_,
+    refine ⟨fun i hi ↦ C1.stack_kept hrt hshS (hsr32 i hi), ?_, ?_, fun l hl i hi hin ↦ ?_,
       fun i hi ↦ C1.stack_own hrt hshS (hsr32 i hi)⟩
     · unfold NoWrap; rw [ht]; omega
     · unfold Apart
@@ -288,7 +275,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       have := hw32 (o := 48) (by omega) fun t ht ↦ (l24Writes_find t ht).2.2.2
       rwa [show (Sym.reg .rcx).eval env = BitVec.ofNat 64 (rOf n) from H.rcx, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt hRn] at this
-    capPos := by omega
+    lenPos := by omega
     lenCap := le_rfl
     live := H.bufLive
     cur := fun x hx ↦ FillDbl.eAt_of_agree (H.rows x hx) fun t ht ↦ hs1 _ fun hin ↦ by
@@ -309,8 +296,8 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
         show Width.W64.bits = 64 from rfl]
       omega
     pointAt := by rw [hrdx1]; exact hrestE
-    const := hfT.1.of_agree fun i hi ↦ C1.agree_area hFA
-      (fun j hj ↦ notRdi hfR (by simp) (FillTab.inRange_add_of_lt hj)) hi
+    const := hfT.1.of_agree fun i hi ↦ C1.agree_areaRo hFA
+      (fun j hj hq ↦ hP.region_table_apart hrdi hfT' hq (FillTab.inRange_add_of_lt hj)) hi
     constAl := by
       have := hfT.2.1
       simp only [show tableAlign ".LCPI761_0" = 16 by decide] at this
@@ -318,7 +305,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     outA := by rw [hk1 .rdi (by simp), H.rdi]; exact below hoA hRA
     hdrA := by rw [hrsi1]; exact hdrA
     pointA := by rw [hrdx1]; exact below hrestA hrestFA
-    constA := below hfA hFA
+    constA := Area.below hfA hS0 C1.frame hrsp1' (by omega) fun i hi ↦ areaRo_not_gf hFA hi
     outBuf := by
       rw [hk1 .rdi (by simp), H.rdi]
       exact apartBuf (by omega) hoA.2.1 fun i hi ↦ area_not_gf hRA hi
@@ -330,7 +317,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       have := Apart.sub_left (o := 24 * L) (apartBuf (by omega) hptA.2.1 fun i hi ↦ area_not_gf hPA hi)
         hptA.2.1 (by omega)
       rwa [show 24 * point.length - 24 * L = 24 * (point.drop L).length by simp; omega] at this
-    constBuf := apartBuf (by omega) hfA.2.1 fun i hi ↦ area_not_gf hFA hi
+    constBuf := apartBuf (by omega) hfA.2.1 fun i hi ↦ areaRo_not_gf hFA hi
     bufStk := apartBuf (by omega) (by
         unfold NoWrap
         rw [hrsp1', show rspOf m0 - BitVec.ofNat 64 160 - BitVec.ofNat 64 (S - 160) =
@@ -342,10 +329,10 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       rw [hk1 .rdi (by simp), H.rdi, hrsi1]
       exact FoldLadder.Apart.symm' (FoldLadder.Apart.mono' (Apart.sub_left (o := 32) (areaF hoA)
         hfnw (by omega)) (by omega) le_rfl) }
-  refine call_leafS (l := Field.MultilinearFoldLadder.entryLabel) hpc1
+  refine call_leaf (l := Field.MultilinearFoldLadder.entryLabel) hpc1
     (hfold (S - 160) σc (rowsFn table point) (point.drop L) buf (rOf n) (rOf n))
-    hfpre (fun st2 hpc2 hrsp2 hpost ↦ ?_) fun st h ↦ .done _ (hR _ h)
-  obtain ⟨hsv2, hdf2, hval2, σ2, Ff, hl2⟩ := hpost
+    hfpre fun st2 hpc2 hrsp2 hpost ↦ ?_
+  obtain ⟨hsv2, hdf2, hhk2, hval2, σ2, Ff, hl2⟩ := hpost
   set m2 := st2.data with hm2def
   rw [hk1 .rdi (by simp), H.rdi] at hval2 Ff
   have hscm : ∀ {q : BitVec 64}, scratch m1 (S - 160) q → scratch m0 S q := fun {q} hq ↦ by
@@ -356,7 +343,7 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
     obtain ⟨j, hj, rfl⟩ := EqTabSer.eq_add_of_inRange hq
     exact H.bufBorn j hj
   have hdj : σc.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := C1.frame.2.2.1.2.1
-  have C2 : CRun rt S σ X sc.lines m0 σ2 Lc m2 := C1.step Ff
+  have C2 : CRun rt S σ X sc.lines m0 σ2 Lc m2 := C1.step Ff hhk2
     (fun q hq ↦ by
       rcases hq with hq | hq | hq
       · exact .inl (.inl (hscm hq))
@@ -390,12 +377,14 @@ theorem fold_c (hp : Placed code k) (hfold : FoldLadderSpec rt Sc) (hS : evalSta
       rw [e]
       have := FillTab.inRange_add_of_lt (a := buf) (n := 24 * rOf n) (i := 0) hN
       rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this)
+    (fun i hi q hq hb ↦ C1.disp.thread_not_live hi hq H.bufLive hb)
+    fun b hb ↦ .inl (by rw [hl2] at hb; exact List.mem_of_mem_erase hb)
   -- The frame above offset `56`, as at `L24`.
   have keep2 : ∀ {q : BitVec 64}, Rs - 104 ≤ q.toNat → q.toNat < Rs + 8 → m2.dmem.get? q = d.dmem.get? q :=
     fun {q} h1 h2 ↦ by
       have hq : scratchRet m0 S q := hsr.mpr ⟨by omega, h2⟩
       rw [KeccakGkr.Frame.get_eq Ff (C1.stack_own hrt hshS hq) (fun hw ↦ ?_) (fun hb ↦ gfOff (hbufG hb) hq)
-        (C1.frame.1 _ (stack_mapped hrt hq))]
+        (C1.stack_kept hrt hshS hq)]
       · exact hs1 _ fun hin ↦ by
           rw [Runtime.inRange_iff (by rw [hfbN]; omega), hfbN] at hin
           omega

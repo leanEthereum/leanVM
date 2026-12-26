@@ -31,9 +31,6 @@ variable [Kraken.Labels]
 /-- The transcript's heap with its proof's block `pv`. -/
 def hT (c : Call) (pv : VecHdr) : PsHeap := { c.h with proof := pv }
 
-/-- A byte of the proof's block at the entry. -/
-def ProofB (c : Call) (p : BitVec 64) : Prop := InRegions (c.h.proof.block 1) p
-
 /-- A byte the run may hand out: the runtime's, unmapped, an old line's or the proof's old
 block's at the entry. -/
 def Prov (c : Call) (p : BitVec 64) : Prop :=
@@ -58,8 +55,7 @@ structure RunT (c : Call) (lines : Nat → BitVec 64 × Nat) (bl : List Region) 
     InRegions (hT c pv).blocks q → ¬c.X.Shared lines d.dmem q
   ps : ProverStateAt σc d.dmem (reg c.m0 .rdx) sp' pf' c.os (hT c pv)
   pvFrom : ∀ p, InRegions (pv.block 1) p → Prov c p
-  arr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
-    d.dmem.get? q = c.m0.dmem.get? q
+  started : 2 ≤ c.X.T → c.X.Started c.m0.dmem d.dmem
 
 end
 
@@ -104,10 +100,6 @@ theorem hT_blocks [Kraken.Labels] {c : Call} {pv : VecHdr} {p : BitVec 64}
   · exact .inl ⟨b, hb, hin⟩
   · exact .inr ⟨b, by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inr hb), hin⟩
   · exact .inr ⟨b, by simp only [PsHeap.blocks, List.mem_append]; exact .inr hb, hin⟩
-
-theorem proofB_ps [Kraken.Labels] {c : Call} {p : BitVec 64} (hp : ProofB c p) : PsBytes c p := by
-  obtain ⟨b, hb, hin⟩ := hp
-  exact .inr ⟨b, by simp only [PsHeap.blocks, List.mem_append]; exact .inl (.inl hb), hin⟩
 
 variable [Kraken.Labels] {c : Call}
 
@@ -167,12 +159,34 @@ theorem RunT.born (h : RunT c lines bl sp' pf' pv σc d) {p : BitVec 64}
     · exact .inr (.inl h')
     · exact .inr (.inr (.inl h'))
     · exact .inr (.inr (.inr h'))
-  · exact .inr (.inl (isNone_of_kept h.frame.1 hp))
+  · rcases h.frame.1.rel.isNoneRt hp with (h' | h') | h'
+    · exact .inl h'
+    · exact .inr (.inr h')
+    · exact .inr (.inl h')
+
+omit [Kraken.Labels] in
+/-- What the run releases it may hand out. -/
+theorem prov_of_rel {p : BitVec 64} : RelC c p → Prov c p := fun h ↦ h.elim .inl fun h ↦ .inr (.inr h)
+
+omit [Kraken.Labels] in
+/-- What the run may hand out it may release, or it was unmapped at the entry. -/
+theorem rel_of_prov {p : BitVec 64} (h : Prov c p) : RelC c p ∨ Unm c.m0 p :=
+  h.elim (fun h ↦ .inl (.inl h)) fun h ↦ h.elim .inr fun h ↦ .inl (.inr h)
+
+/-- Memory the run may not hand out stays data memory. -/
+theorem RunT.mapped (h : RunT c lines bl sp' pf' pv σc d) {p : BitVec 64} (hp : ¬Prov c p)
+    (hm : (c.m0.dmem.get? p).isSome) : (d.dmem.get? p).isSome :=
+  h.frame.1 p (fun h' ↦ hp (prov_of_rel h')) hm
+
+/-- The call's stack stays data memory. -/
+theorem RunT.stackMapped (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d) {p : BitVec 64}
+    (hp : scratchRet c.m0 c.n p) : (d.dmem.get? p).isSome :=
+  h.mapped (fun h' ↦ he.prov_off h' hp) (he.stack_mapped hp)
 
 /-- **The run across a stretch that changes no byte.** -/
 theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dmem)
     (hag : ∀ p, d'.dmem.get? p = d.dmem.get? p) : RunT c lines bl sp' pf' pv σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc (fun _ ↦ False) (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk (fun p _ ↦ hag p) (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h
   have hsh : ∀ q, c.X.Shared lines d'.dmem q ↔ c.X.Shared lines d.dmem q :=
@@ -180,17 +194,16 @@ theorem RunT.same (h : RunT c lines bl sp' pf' pv σc d) (hk : Kept d.dmem d'.dm
   refine ⟨(h.frame.trans f2).mono (fun _ h ↦ h.elim id False.elim)
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk (fun q _ ↦ hag q)
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q _ ↦ hag q,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
-    psAt_keep h.ps hk (W := fun _ ↦ False) (fun p _ ↦ hag p) (fun _ h ↦ h.elim) (psAt_live h.ps),
-    h.pvFrom, fun hT q hq ↦ (hag q).trans (h.arr hT q hq)⟩
+    psAt_keep h.ps (W := fun _ ↦ False) (fun p _ ↦ hag p) (fun _ h ↦ h.elim) (psAt_live h.ps),
+    h.pvFrom, fun hT ↦ started_trans (h.started hT) (.of_eq fun q _ ↦ hag q)⟩
 
 /-- **The run across writes on the stack** (the function's own, a call's return address). -/
 theorem RunT.stackWrite (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
     (hk : Kept d.dmem d'.dmem) {W : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem W)
     (hW : ∀ p, W p → scratchRet c.m0 c.n p) : RunT c lines bl sp' pf' pv σc d' := by
-  have hrt : RtAt c.rt σc d.dmem := ⟨h.frame.2.1, h.frame.2.2.1, h.frame.2.2.2.2.2⟩
+  have hrt : RtAt c.rt σc d.dmem := h.frame.rtAt
   have f2 : ProverX64V3Clmul.KeccakGkr.Frame c.rt σc σc W (fun _ ↦ False) d d' :=
     Frame.of_same hrt hk hs (fun p hp ho ↦ he.prov_off (h.born (.inl ho)) (hW p hp))
       fun l hl i hi hp ↦ he.rt.2.2.2.2.2 l hl i hi (hW _ hp)
@@ -201,14 +214,12 @@ theorem RunT.stackWrite (he : Entry c) (h : RunT c lines bl sp' pf' pv σc d)
   refine ⟨(h.frame.trans f2).mono (fun p hp ↦ hp.elim id fun hw ↦ .inl (.inl (hW p hw)))
       (fun _ h ↦ h.elim id False.elim), h.keep, h.blocks,
     fun b hb p hp ↦ by rw [hsh]; exact h.blOff b hb p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hk
-      (fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw)) hq)
-      (fun q hq ↦ (h.disp.own q hq).1) fun i hi ↦ (h.disp.tls i hi).2.1,
+    h.disp.of_kept hk fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw)) hq,
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
-    psAt_keep h.ps hk hs (fun p hp ↦ ⟨fun hin ↦ (he.psBytes_off (.inl hin)).1 (hW p hp),
+    psAt_keep h.ps hs (fun p hp ↦ ⟨fun hin ↦ (he.psBytes_off (.inl hin)).1 (hW p hp),
       fun hin ↦ ?_⟩) (psAt_live h.ps), h.pvFrom,
-    fun hT q hq ↦ (hs q fun hw ↦ h.stackX q (.inl (hW q hw))
-      (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
+    fun hT ↦ started_trans (h.started hT) (.of_eq fun q hq ↦ hs q fun hw ↦ h.stackX q (.inl (hW q hw))
+      (Disp.shared_of_array hT hq))⟩
   rcases hT_blocks hin with h' | h'
   · exact he.prov_off (h.pvFrom p h') (hW p hp)
   · exact (he.psBytes_off (.inr h')).1 (hW p hp)
@@ -224,11 +235,11 @@ run without it, where the run's blocks are of positive size and apart. -/
 theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf' pv σc d)
     (hr : rspOf d = rspOf c.m0 - BitVec.ofNat 64 2000) (hpos : ∀ q ∈ b :: bl, 0 < q.2)
     (hdisj : (b :: bl).Pairwise fun a b ↦ Apart a.1 a.2 b.1 b.2) {σ2 : RtState}
-    (hpost : RtPost c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
+    (hpost : RtPostFree c.rt c.S σc σ2 (InRange b.1 b.2) d d') (hl : σ2.live = σc.live.erase b) :
     RunT c lines bl sp' pf' pv σ2 d' := by
   have hb := h.blocks b List.mem_cons_self
   have hboff := h.blOff b List.mem_cons_self
-  have hf := Frame.of_post hpost
+  have hf := Frame.of_postRel hpost fun _ h ↦ h
   have hla := h.frame.2.2.1
   have hmem : ∀ q ∈ σc.live, q ≠ b → q ∈ σ2.live := fun q hq hne ↦ by
     rw [hl]; exact (List.mem_erase_of_ne hne).mpr hq
@@ -267,11 +278,11 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
       (fun p hp ↦ hp.elim id fun hs ↦ .inl (.inl (he.scratch_call hr hs))) fun _ h ↦ h)
       (fun p hp ↦ ?_), fun q hq hpos' hpf hnl ↦ ?_, fun q hq ↦ ?_,
     fun q hq p hp ↦ by rw [hsh]; exact h.blOff q (.tail _ hq) p hp,
-    ProverX64V3Clmul.Mle.FillTab.DispAt.of_agree h.disp hf.1
-      (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ho ↦ ?_) fun i hi hpos' ↦ ?_,
+    h.disp.of_run hf (fun q hq ↦ hsame q fun hc ↦ hnS q hc hq) (fun q hq ↦ (hboff q hq).1) (fun i hi hpos' ↦ ?_)
+      fun q hq ↦ .inl (by rw [hl] at hq; exact List.mem_of_mem_erase hq),
     h.linesFrom, fun q hq ↦ by rw [hsh]; exact h.stackX q hq,
-    psAt_keep h.ps hf.1 hsame (fun p hp ↦ hpsW p hp) fun q hq ↦ ?_, h.pvFrom,
-    fun hT q hq ↦ (hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq)).trans (h.arr hT q hq)⟩
+    psAt_keep h.ps hsame (fun p hp ↦ hpsW p hp) fun q hq ↦ ?_, h.pvFrom,
+    fun hT ↦ started_trans (h.started hT) (.of_eq fun q hq ↦ hsame q fun hc ↦ hnS q hc (Disp.shared_of_array hT hq))⟩
   · -- `b`'s bytes, given back, were the runtime's, unmapped or given at the entry.
     rcases hb.2 p hp with h' | h' | h' | h'
     · exact .inl h'
@@ -285,10 +296,6 @@ theorem RunT.free (he : Entry c) {b : Region} (h : RunT c lines (b :: bl) sp' pf
     have hap := (List.pairwise_cons.mp hdisj).1 q hq
     rw [he'] at hap
     exact not_apart_self (hpos b List.mem_cons_self) hap
-  · rcases hf.2.2.2.2.1 q ho with h' | h' | h'
-    · exact hnS q (.inl h') hq
-    · exact hnS q (.inr (.inr (.inr h'))) hq
-    · exact hnS q (.inr (.inr (.inl h'))) hq
   · refine hmem _ ((h.disp.tls i hi).2.1 hpos') fun he' ↦ ?_
     have h0 := inRange_first (hpos b List.mem_cons_self)
     exact (hboff b.1 h0).1 (.inl (.inr (.inr ⟨i, hi, by rw [he']; exact h0⟩)))

@@ -100,7 +100,7 @@ theorem Ok.pushFixed (hx : Ok x) {i : Nat} (hi : i < 56) :
 slots'. -/
 theorem base_ghosts {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs.take 4 = rs6.take 4)
+    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hc : c.rs.take 4 = rs6.take 4)
     (hl : c.labels = labs) :
     g 17 = x.rsp0 - 48#64 ∧ g 5 = x.data ∧ g 18 = gotAddr "calloc" ∧ g 19 = gotAddr "free" := by
   have b2 : (c.envAt k g st.data).base 2 = g 18 := Env.base_eq (b := g 18) (n := 8) (by
@@ -120,7 +120,7 @@ theorem base_ghosts {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineDat
 labels and the base ghosts' meanings. -/
 theorem regions_fixed {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st) (hc : c.rs = rs9) (hl : c.labels = labs)
+    (hx : Ok x) (hA : At2 k x.m0 48 x.Out H c P g st (rtRel x.σ0.own)) (hc : c.rs = rs9) (hl : c.labels = labs)
     (hb : BaseG x g) {r : Nat} {b : BitVec 64} {n : Nat} (hr : (c.regions g)[r]? = some (b, n))
     {i : Nat} (hi : i < n) : FixedByte x (b + BitVec.ofNat 64 i) := by
   obtain ⟨g17, g5, g18, g19⟩ := base_ghosts hx hA (by rw [hc]; rfl) hl

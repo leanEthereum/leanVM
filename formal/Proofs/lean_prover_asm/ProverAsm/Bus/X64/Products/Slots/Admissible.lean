@@ -6,7 +6,7 @@ public import ProverAsm.Runtime.Footprint
 /-!
 # A slot job is admissible: disjoint per-slot writes
 
-The pool's dispatch contract for race-free jobs (`DrainSpecRaceFree`) asks of a job's effect that it
+`drain`'s return on a job without data races (`DrainReturnAt`) asks of a job's effect that it
 be confined to footprints (`Confined`), that concurrent claims not race (`RaceFree`) and that the
 invariant read no footprint (`InvFrame`), for every claim, also those no dispatch makes. A slot job's
 effect (`slotJobEff`) writes its worker's slot, which for a worker past the slots is no slot at all,
@@ -52,8 +52,8 @@ theorem jobSpec_congr [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64
     {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
     (he : ∀ c, ClaimOf T job.tasks c → eff c = eff' c) :
     JobSpec rt S T tbs off job cell Inv J Ready eff' Same H := by
-  intro c hc σ lines
-  have := h c hc σ lines
+  intro hcg c hc σ lines
+  have := h hcg c hc σ lines
   simpa only [ClaimPost, he c hc] using this
 
 namespace SlotView

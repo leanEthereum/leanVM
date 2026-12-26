@@ -96,13 +96,13 @@ theorem gSlot_keep {S : SState} {env : Env} {j : Nat} (h64 : j ≠ 64) (h65 : j 
 /-- **With room**: the leaf of `.LBB220_291` at the count `n` that skips the growth, at
 `.LBB220_294` (`c1651`), the scalar observed, its slot after the proof's bytes in their block. -/
 theorem room_leaf (he : Entry c) {n : Nat} (hn4 : n < 4) {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st)
+    {st st1 : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH (c1610k n) (P1610 c) g st (rtRel (RelC c)))
     (hn : (preAbs (sp1 c)).pending.length = n)
     (hm : Match ((c1610k n).envAt k g st.data) (w1610S n 1) st1.data)
     (hc : roomC.eval ((c1610k n).envAt k g st.data) = false)
     (hpc : st1.pc = Host.addrOf (k + c1651.i)) :
     At2 k c.m0 2008 (OutT c) NoH c1651 (P1651 c)
-      (gOf (σCv (w1610S n 1) ++ σSlot) ((c1610k n).envAt k g st.data)) st1 := by
+      (gOf (σCv (w1610S n 1) ++ σSlot) ((c1610k n).envAt k g st.data)) st1 (rtRel (RelC c)) := by
   obtain ⟨hfw, h432, h440, hrbx, hW⟩ := w1610_store n hn4 1 (by decide)
   have hpa := slot_state he hA hn hm hfw hW
   have hA' := at2_ofT hA rfl

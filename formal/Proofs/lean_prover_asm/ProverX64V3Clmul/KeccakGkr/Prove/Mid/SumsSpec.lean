@@ -51,7 +51,7 @@ the runtime stepped (`RtStep`).
 
 `Mid/SumsDrain.lean` proves both from the trampoline's `JobSpec` (`SumsTrampSpec`, the machine
 proof of `for_each<for_each_chunks_mut<[F192; 2], chunks_mut<step_sums::{closure}>>>`'s trampoline)
-and, for `drain`, `DrainSpecRaceFree` (claims that do not allocate: `Same` equality; footprints the
+and, for `drain`, its return on the job, `DrainReturnAt` (claims that do not allocate: `Same` equality; footprints the
 chunks' entries, `SumsLayout.taskRegions`; nothing atomic): `sumsInlineSpec`, `sumsDrainSpec`. They
 are no stronger than `DrainPost`'s frame and `ClaimPost`'s.
 -/
@@ -198,7 +198,7 @@ runtime may change (`RtMem`). -/
 def SumsPost (S : Nat) (X : BitVec 64 → Prop) (rt : Runtime) (σ : RtState) (T : Nat)
     (tbs : Nat → BitVec 64) (off : Nat) (lines : Nat → BitVec 64 × Nat) (y : SumsLayout)
     (m m' : MachineData) : Prop :=
-  Saved m m' ∧ m'.df = false ∧
+  SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false ∧
     ∃ (σ' : RtState) (lines' : Nat → BitVec 64 × Nat),
       RtStep rt T tbs off σ lines σ' lines' m m' ∧
       PairsAt (fun _ ↦ True) m'.dmem y.buf.toNat y.sums ∧
@@ -232,15 +232,15 @@ def SumsInlineSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : N
 
 /-- **`drain(pool)` on the published sums job** (`DrainPre` from the counter `0`), with `S` bytes
 of stack for the claims and `drainFrame` for itself, the buffer apart from `WORKER_ID`'s word at
-`cell` (which the claims must not write) and from the pool's counter (which `drain` writes): open
+`cell` (which the claims must not write) and from the pool's counter and its counts of workers (which `drain` and the workers write): open
 hypothesis (see the module's docstring). -/
 def SumsDrainSpec (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
     (cell : BitVec 64) : Prop :=
   ∀ σ lines y w0, SpecOrStop (Kraken.label! drainLabel)
     (fun m ↦ DrainPre S T (sumsJob y) cell 0 w0 m ∧ SumsMemPre (S + drainFrame) rt σ T tbs off lines y m ∧
       ∀ q, InRange y.buf (48 * y.n) q →
-        ¬ InRange cell 8 q ∧ ¬ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q)
-    (fun m m' ↦ SumsPost (S + drainFrame) (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8)
+        ¬ InRange cell 8 q ∧ ¬ (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q))
+    (fun m m' ↦ SumsPost (S + drainFrame) (fun q ↦ InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q)
       rt σ T tbs off lines y m m')
 
 end

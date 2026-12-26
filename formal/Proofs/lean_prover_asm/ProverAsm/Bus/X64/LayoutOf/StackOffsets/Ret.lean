@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 
 /-- **The return**: `StackOffsetsPost`. -/
 theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st) :
+    (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 sizes m0) st := by
   obtain ⟨hdf, hcase⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -106,8 +106,8 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       ((pre_parts hpre).2.2.2.2.2.2.2.1.1 (reg m0 .rdi, 32) (by simp)).2.2 l hl i hi (hresR _ h)
   have hpost : ∀ {σ : RtState}, RtAt rt σ0 m0 σ st.data →
       RtPost rt S σ0 σ (InRange (reg m0 .rdi) 32) m0 st'.data := fun hrt =>
-    ⟨e3, (hrtx hrt).1, (hrtx hrt).2.1.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl,
-      (hrtx hrt).2.1.2⟩
+    ⟨rtPost_saved e3 fun _ h => h, (hrtx hrt).1, (hrtx hrt).2.1.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl,
+      (hrtx hrt).last⟩
   have hcap : sizes.length < 2 ^ 63 := by omega
   refine .done _ (.inl ⟨e1, e2, ?_⟩)
   rcases hcase with ⟨hn0, h32, h37, hrt⟩ | ⟨hn, σ, hrt, hlive, hnb, h32z, h32a, hoffs, h37⟩

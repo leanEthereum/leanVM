@@ -6,7 +6,6 @@ public import ProverX64V3Clmul.Trace.Common
 public import ProverX64V3Clmul.Pool.GPowers.Exec
 public import ProverX64V3Clmul.Pool.Fixups.Common
 public import ProverAsm.Transcript.X64Tier.Grind.DispatchIface
-public import ProverAsm.Transcript.X64Tier.Grind.DispatchWake
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateGrind
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Pool.GPowers.Exec
@@ -21,15 +20,14 @@ import ProverAsm.Heavy
 From `.LBB151_9` (directive 153, `DispatchPre`), the frame at `F` (RSP): `POOL`'s test, the
 dispatch lock (`lock cmpxchg` at `p + 536`), `GLOBAL_PANIC_COUNT`, the lock guard's "was panicking"
 flag (`F + 12`, directive 170) and the lock's address (`F + 16`, directive 160), the poison byte,
-the job's words (the environment `F + 88`, the closure's vtable, `512` tasks), the counters at
-`128`, `384` and `256`, `lock incq` of the epoch and the workers' count, to the wake loop's setup
-(`.LBB151_26`, directive 280) with R12 the `Pool` and RBX `24 T` (`lock_spec`).
+the job's words (the environment `F + 88`, the closure's vtable, `512` tasks) and the counters at
+`128` and `384`, to the store that opens the dispatch (directive 182), `Pool::entry` still closed, with
+R12 the `Pool` (`lock_spec`). From that store on, workers join and run claims (`DispatchOpen.lean`).
 
 The slow paths are stops of the walk (`stopCuts`): `POOL`'s setup (314), `lock_contended` (318,
 335), a panic in progress (326, 342, 372, 380), the poison byte (452, 473), no worker (465), a
 futex wake on unlock (349, 361), a payload (501). Under `DispatchPre` the walk reaches none of
-them. With one worker the code goes straight to `drain`'s call (191); `DispatchPre.two` rules that
-out, the workers' count being `T` (`PoolAt.workers`).
+them.
 -/
 
 namespace ProverAsm.Transcript.X64Tier.Grind.Lock
@@ -46,19 +44,14 @@ open ProverX64V3Clmul.Pool.GPowers (keepsAll)
 /-- The slow paths' blocks, where the walk stops. -/
 def stopCuts : List Nat := [314, 318, 326, 335, 342, 349, 361, 372, 380, 452, 465, 473, 501]
 
-/-- The walk's cuts: `drain`'s call (191), the wake loop's setup (280) and the slow paths. -/
-def cuts : List Nat := [191, 280] ++ stopCuts
+/-- The walk's cuts: the store that opens the dispatch (182) and the slow paths. -/
+def cuts : List Nat := 182 :: stopCuts
 
 /-- At the lock: region 0 the frame (`F`, RSP), region 1 `POOL`'s 12 bytes, region 2
 `GLOBAL_PANIC_COUNT` (both read-only), region 3 the `Pool` (`POOL`'s word). -/
 def lockS : SState :=
   initRo [1, 2] [672, 12, 8, 640] [(.rsp, .ptr 0 0)] [(poolLabel, 1), (globalPanicCountLabel, 2)]
     [] [(.load 1 0 8, 3, 0)]
-
-/-- The workers' bytes, `24 T`, from the workers' count. -/
-abbrev wBytes : Sym :=
-  .bin .add .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3))
-    (.bin .mul .W64 (.bin .shl .W64 (.load 3 584 8) (.lit 3)) (.lit 2))
 
 end
 
@@ -68,25 +61,22 @@ sym_walk wLock := run code (jumpTable code) cuts 153 lockS
 
 /-! ## The walk's facts -/
 
-/-- To the wake loop: RSP the frame, R12 the `Pool`, RBX the workers' bytes, R15 and RBP kept; the
-writes in the frame and the `Pool`. -/
-public theorem lockFacts : wLock.S4.reg .rsp = some (.ptr 0 0) ∧ wLock.S4.reg .r12 = some (.load 1 0 8) ∧
-    wLock.S4.reg .rbx = some wBytes ∧ keepsAll wLock.S4 [.r15, .rbp] = true ∧
-    writesIn [0, 3] wLock.S4 = true := by
+/-- At the opening: RSP the frame, R12 the `Pool`, R15 and RBP kept; the writes in the frame and the `Pool`. -/
+public theorem lockFacts : wLock.S3.reg .rsp = some (.ptr 0 0) ∧ wLock.S3.reg .r12 = some (.load 1 0 8) ∧
+    keepsAll wLock.S3 [.r15, .rbp] = true ∧ writesIn [0, 3] wLock.S3 = true := by
   decide +kernel
 
 /-- What the lock writes, offset by offset: in the frame only the guard's `12` bytes at `12`, in the
-`Pool` only the publication's offsets; the job's words, the counters, the lock, the guard. -/
+`Pool` only the publication's offsets, but not the generation or `Pool::entry`; the job's words, the counters, the lock, the guard. -/
 public theorem lockWrites :
-    keepsOff 0 672 [(12, 24)] wLock.S4.mem = true ∧
-    keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] wLock.S4.mem = true ∧
-    wroteAt 3 512 8 (.ptr 0 88) wLock.S4.mem = true ∧
-    wroteAt 3 520 8 (.label grindVtableLabel) wLock.S4.mem = true ∧
-    wroteAt 3 528 8 (.lit 512) wLock.S4.mem = true ∧ wroteAt 3 128 8 (.lit 0) wLock.S4.mem = true ∧
-    wroteAt 3 256 8 (.lit 0) wLock.S4.mem = true ∧ wroteAt 3 384 8 (.lit 0) wLock.S4.mem = true ∧
-    wroteAt 3 536 4 (.lit 1) wLock.S4.mem = true ∧ wroteAt 0 12 4 (.lit 0) wLock.S4.mem = true ∧
-    wroteAt 0 16 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S4.mem = true ∧
-    untouched 3 poolWorkers 8 wLock.S4.mem = true := by
+    keepsOff 0 672 [(12, 24)] wLock.S3.mem = true ∧
+    keepsOff 3 640 [(128, 136), (384, 392), (512, 540)] wLock.S3.mem = true ∧
+    wroteAt 3 512 8 (.ptr 0 88) wLock.S3.mem = true ∧
+    wroteAt 3 520 8 (.label grindVtableLabel) wLock.S3.mem = true ∧
+    wroteAt 3 528 8 (.lit 512) wLock.S3.mem = true ∧ wroteAt 3 128 8 (.lit 0) wLock.S3.mem = true ∧
+    wroteAt 3 384 8 (.lit 0) wLock.S3.mem = true ∧
+    wroteAt 3 536 4 (.lit 1) wLock.S3.mem = true ∧
+    wroteAt 0 16 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S3.mem = true := by
   decide +kernel
 
 /-! ## What the lock leaves -/
@@ -96,36 +86,34 @@ public theorem lockWrites :
 section
 variable [Kraken.Labels]
 
-/-- **What the lock leaves**, from memory `d`, the frame at `F`: RSP `F`, the direction flag clear,
-R12 the `Pool` at `p`, RBX `24 T`; memory kept and changed only in the lock guard's `12` bytes at
-`F + 12` and in the `Pool`, there only at the publication's offsets (`PubOff`). The job's words (the
-environment `F + 88`, the closure's vtable, `512` tasks), the counter, `entry` and `exited` `0`, the
-lock taken; the guard's "was panicking" flag `0` and the lock's address; the workers' array's
-address. -/
-structure GLockOut (F p wp : BitVec 64) (T : Nat) (d : DataMem) (m : MachineData) : Prop where
+/-- The offsets of the `Pool` that the lock writes: the publication's but the generation's and `Pool::entry`'s, which the site
+writes from the opening on. -/
+def LockOff (i : Nat) : Prop := 128 ≤ i ∧ i < 136 ∨ 384 ≤ i ∧ i < 392 ∨ 512 ≤ i ∧ i < 540
+
+/-- **What the lock leaves**, from memory `d` and the registers `R`, the frame at `F`: RSP `F`, the direction flag clear,
+R12 the `Pool` at `p`, R15 and RBP kept; memory kept and changed only in the lock guard's `12` bytes at
+`F + 12` and in the `Pool`, there only at the lock's offsets (`LockOff`). The job's words (the
+environment `F + 88`, the closure's vtable, `512` tasks), the counter and `exited` `0`, the
+lock taken; the lock's address in the guard. -/
+structure GLockOut (F p : BitVec 64) (R : Reg64 → BitVec 64) (d : DataMem) (m : MachineData) : Prop where
   rsp : reg m .rsp = F
   df : m.df = false
   r12 : reg m .r12 = p
-  rbx : reg m .rbx = BitVec.ofNat 64 (24 * T)
+  r15 : reg m .r15 = R .r15
+  rbp : reg m .rbp = R .rbp
   kept : Kept d m.dmem
   same : SameOutside d m.dmem (fun q ↦ InRange (F + 12#64) 12 q ∨ InRange p poolBytes q)
   data : WordAt m.dmem (p + BitVec.ofNat 64 poolJob) 8 (frameData F).toNat
   vt : WordAt m.dmem (p + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf grindVtableLabel).toNat
   tasks : WordAt m.dmem (p + BitVec.ofNat 64 (poolJob + 16)) 8 512
   counter : WordAt m.dmem (p + BitVec.ofNat 64 poolCounter) 8 0
-  entry : WordAt m.dmem (p + BitVec.ofNat 64 poolEntry) 8 0
   exited : WordAt m.dmem (p + BitVec.ofNat 64 poolExited) 8 0
   lock : WordAt m.dmem (p + BitVec.ofNat 64 poolDispatchLock) 4 1
-  flag : WordAt m.dmem (F + 12#64) 4 0
   lockAddr : WordAt m.dmem (F + 16#64) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat
-  workers : WordAt m.dmem (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat
-  poolKeep : ∀ i < poolBytes, ¬ PubOff i →
+  poolKeep : ∀ i < poolBytes, ¬ LockOff i →
     m.dmem.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i)
 
 end
-
-theorem and64_self_apply (a : BitVec 64) : BinOp.apply .and .W64 a a = a := by
-  simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
 
 /-- The frame's bytes are the dispatch's area's. -/
 theorem area_of_frame {F q : BitVec 64} {ds n : Nat} (hds : ds ≤ F.toNat) (hnw : NoWrap F n)
@@ -163,12 +151,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {cell : BitVec 64} {σ : RtSt
   {tmpl : LeanVM.Semantics.KeccakState} {pos bits w : Nat}
 
 /-- **The dispatch lock and the job's words**: from `DispatchPre` at directive 153, the lock taken,
-the job published, to the wake loop's setup (directive 280, `Wake.WSetup`, R15 and RBP as at the
-dispatch) with `GLockOut`. -/
+the job published, to the store that opens the dispatch (directive 182) with `GLockOut`. -/
 theorem lock_spec (hp : Placed code k) {st : MachineState}
     (h : DispatchPre k rt S cell σ T p wp sc it tmpl pos bits w st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wake.WSetup k (rspOf st.data) p wp (reg st.data) T st' ∧
-      GLockOut (rspOf st.data) p wp T st.data.dmem st'.data) st := by
+    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 182) ∧
+      GLockOut (rspOf st.data) p (reg st.data) st.data.dmem st'.data) st := by
   set F := rspOf st.data with hFdef
   set d := st.data.dmem with hd
   have PP := h.pool
@@ -184,7 +171,7 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
   have hGS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
     .inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi))
   have hPm : ∀ i < poolBytes, PoolMem p wp T d (p + BitVec.ofNat 64 i) := fun i hi ↦
-    .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
+    ⟨h.two, .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)⟩
   let env : Env := { Env.ofMachine st.data [(F, 672), (addrOf poolLabel, poolStaticBytes),
     (addrOf globalPanicCountLabel, 8), (p, poolBytes)] with roRegions := [1, 2] }
   have hwf : env.WFRo := by
@@ -205,9 +192,9 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
     have h03 : Apart F 672 p poolBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (hfr hin).1 (hPm i hi)
     have h31 : Apart p poolBytes (addrOf poolLabel) poolStaticBytes :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hPS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨h.two, .inl hin⟩ (hPS i hi)
     have h32 : Apart p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨h.two, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -235,10 +222,6 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
       rw [BitVec.add_zero]; exact PoolAt.noPanic hpa)
   have hLlock : env.load 3 536 4 = BitVec.ofNat 64 0 := eval_load (PoolAt.lock hpa)
   have hLpoison : env.load 3 540 1 = BitVec.ofNat 64 0 := eval_load (PoolAt.poison hpa)
-  have hLlen : env.load 3 584 8 = BitVec.ofNat 64 T := eval_load (PoolAt.workers hpa).2
-  have h24 : 24 * T < 2 ^ 64 :=
-    mul24_lt (by have := (PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)
-  have hTlt : T < 2 ^ 64 := by omega
   have c_once : ((SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 8 4)) (.lit 0)).not).eval env =
       false := by
     show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 1 8 4) (env.load 1 8 4))
@@ -258,38 +241,17 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
     show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32 (env.load 3 540 1))
       (UnOp.apply (.zext .W8) .W32 (env.load 3 540 1))) (BitVec.ofNat 64 0)) = false
     rw [hLpoison]; decide
-  have c_len : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 3 584 8) (.load 3 584 8)) (.lit 0)).eval env =
-      decide (T = 0) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 3 584 8) (env.load 3 584 8))
-      (BitVec.ofNat 64 0) = _
-    rw [hLlen, and64_self_apply, eq_apply hTlt (by decide)]
-  have e24 : wBytes.eval env = BitVec.ofNat 64 (24 * T) := by
-    show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.load 3 584 8) (BitVec.ofNat 64 3))
-      (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.load 3 584 8) (BitVec.ofNat 64 3))
-        (BitVec.ofNat 64 2)) = _
-    rw [hLlen, shl_apply _ _ (by decide), mul_apply, add_ofNat_apply]
-    congr 1
-    omega
-  have c_24 : ((SBool.cmp .eq .W64 wBytes (.lit 24)).not).eval env = !decide (T = 1) := by
-    show (!CmpOp.apply .eq .W64 (wBytes.eval env) (BitVec.ofNat 64 24)) = _
-    rw [e24, eq_apply h24 (by decide)]
-    simp only [Bool.not_inj_iff, decide_eq_decide]
-    omega
-  have hT2 := h.two
-  refine walk_then hp wLock hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    h.pc hm0 ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  refine walk_then hp wLock hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    h.pc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_once] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_panic] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_poison] at hc1; cases hc1
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_len] at hc1
-    have := of_decide_eq_true hc1; omega
   · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩
-    obtain ⟨hsp, h12, hbx, hkeep, hwi⟩ := lockFacts
-    obtain ⟨hfw, hpw, w512, w520, w528, w128, w256, w384, w536, w12, w16, uW⟩ := lockWrites
+    obtain ⟨hsp, h12, hkeep, hwi⟩ := lockFacts
+    obtain ⟨hfw, hpw, w512, w520, w528, w128, w384, w536, w16⟩ := lockWrites
     have hb0 : env.regions[0]? = some (F, 672) := rfl
     have hb3 : env.regions[3]? = some (p, poolBytes) := rfl
     have hsame : ∀ q, ¬ InRange (F + 12#64) 12 q → ¬ InRange p poolBytes q →
@@ -307,52 +269,39 @@ theorem lock_spec (hp : Placed code k) {st : MachineState}
         · rw [hb0] at hb; cases hb; exact hin hin'
         · rw [hb3] at hb; cases hb; exact hpq hin'
     have hw8 : ∀ {o : Nat} {v : Sym} {rr : Nat} {b : BitVec 64} {sz : Nat},
-        env.regions[rr]? = some (b, sz) → o + 8 ≤ sz → wroteAt rr o 8 v wLock.S4.mem = true →
+        env.regions[rr]? = some (b, sz) → o + 8 ≤ sz → wroteAt rr o 8 v wLock.S3.mem = true →
         WordAt d'.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
       fun hb ho hw ↦ wordAt_of_bytesAt (hm'.bytesAt_write hb ho (wroteAt_get hw))
     have hrsp : reg d' .rsp = F := (hm'.regs .rsp _ hsp).trans (add_ofInt_zero F)
     have hr12 : reg d' .r12 = p := (hm'.regs .r12 _ h12).trans hLp
-    have hrbx : reg d' .rbx = BitVec.ofNat 64 (24 * T) := (hm'.regs .rbx _ hbx).trans e24
+    have hkr : ∀ r ∈ [Reg64.r15, .rbp], reg d' r = reg st.data r := fun r hr ↦
+      ProverX64V3Clmul.Pool.Fixups.reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
     have hdf : d'.df = false := hm'.df.trans h.df
     have hkept : Kept d d'.dmem := fun q hq ↦ hm'.kept_ro hwf q hq
-    have hwk : WordAt d'.dmem (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat :=
-      wordAt_untouched hm' hb3 (by decide) uW (PoolAt.workers hpa).1
-    refine .done _ ⟨⟨hpc', hT2, hrsp, hdf, hr12, hrbx, fun r hr ↦
-        ProverX64V3Clmul.Pool.Fixups.reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep
-          (by simpa [Wake.keep] using hr),
-        ⟨fun i hi ↦ hkept _ ((PoolAt.bytes hpa).1 i hi), (PoolAt.bytes hpa).2⟩, hwk⟩,
-      hrsp, hdf, hr12, hrbx, hkept,
-      fun q hq ↦ hsame q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr h), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-      hwk, fun i hi hP ↦ ?_⟩
+    refine .done _ ⟨hpc', hrsp, hdf, hr12, hkr .r15 (by simp), hkr .rbp (by simp), hkept,
+      fun q hq ↦ hsame q (fun h ↦ hq (.inl h)) fun h ↦ hq (.inr h), ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun i hi hP ↦ ?_⟩
     · have := hw8 (o := 512) (v := .ptr 0 88) hb3 (by decide) w512
       rwa [show (Sym.ptr 0 88).eval env = frameData F by
         show F + BitVec.ofInt 64 88 = F + 88#64; rfl] at this
     · exact hw8 (o := 520) (v := .label grindVtableLabel) hb3 (by decide) w520
     · exact hw8 (o := 528) (v := .lit 512) hb3 (by decide) w528
     · exact hw8 (o := 128) (v := .lit 0) hb3 (by decide) w128
-    · exact hw8 (o := 256) (v := .lit 0) hb3 (by decide) w256
     · exact hw8 (o := 384) (v := .lit 0) hb3 (by decide) w384
     · exact ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb3 (off := 536) (n := 4) (by decide)
         (wroteAt_get (v := .lit 1) w536) rfl (by decide) (by decide)
-    · exact ProverX64V3Clmul.Pool.Fixups.wordAt_of_write hm' hb0 (off := 12) (n := 4) (by decide)
-        (wroteAt_get (v := .lit 0) w12) rfl (by decide) (by decide)
     · have := hw8 (o := 16) (v := .bin .add .W64 (.load 1 0 8) (.lit 536)) hb0 (by decide) w16
       rwa [show (Sym.bin .add .W64 (.load 1 0 8) (.lit 536)).eval env =
           p + BitVec.ofNat 64 poolDispatchLock by
         show BinOp.apply .add .W64 (env.load 1 0 8) (BitVec.ofNat 64 536) = _
         rw [ProverX64V3Clmul.Trace.add_apply, hLp]; rfl] at this
-    · -- The pool's other bytes: the lock's writes are at the publication's offsets.
+    · -- The pool's other bytes: the lock's writes are at its offsets.
       have := hm'.mem 3 p poolBytes hb3 i hi
       unfold memByte at this
       rw [keepsOff_none hpw hi (by
         simp only [List.mem_cons, List.not_mem_nil, or_false]
-        unfold PubOff at hP
-        rintro ab (rfl | rfl | rfl | rfl | rfl) <;> simp only <;> omega)] at this
+        unfold LockOff at hP
+        rintro ab (rfl | rfl | rfl) <;> simp only <;> omega)] at this
       exact this
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_24] at hc1
-    simp only [Bool.not_eq_false', decide_eq_true_eq] at hc1
-    omega
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_lock] at hc1; cases hc1
 

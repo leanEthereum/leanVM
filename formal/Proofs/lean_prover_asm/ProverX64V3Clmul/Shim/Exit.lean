@@ -136,7 +136,7 @@ given the direction flag clear at the cut, and `EntryPost` from the output's wor
 (ghosts `66` and `67`) and the memory the cut's. -/
 theorem exit_with (he : EntryHyp c x R) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)
@@ -172,7 +172,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
       rw [this]
       show some (byteOf (g 67) i) = _
       rw [h67]
-  refine .inl ⟨h1, h2, h3, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
+  refine .inl ⟨h1, h2, ⟨h3.regs, h3.kept.off⟩, hm.df.trans hdf, hpost hout hsame, h4.mono fun q hq ↦ ?_⟩
   rcases hq with hq | hq | hq | hq
   · rw [hdirty, List.append_nil] at hq
     rcases dirty0_final he hA0 hA2 hA.fixed hq with h | h
@@ -189,7 +189,7 @@ theorem exit_with (he : EntryHyp c x R) {A : Cut2}
 and the buffer's bytes. -/
 theorem exit_final (he : EntryHyp c x R) {r : Run} (hr : RunOk PR c x r) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st) (hA0 : A.rs[0]? = some (17, frameSize + 8))
+    (hA : At2 c.k c.m0 frameSize c.Out NoH A P g st (rtRel c.σ₀.own)) (hA0 : A.rs[0]? = some (17, frameSize + 8))
     (hA2 : A.rs[2]? = some (Reg64.rsi.idx, 32)) (hdirty : A.dirty = dirty0)
     (hw : ∀ w ∈ outW, w ∈ A.words) {S : SState} {a : Sym}
     (hm : Match (A.envAt c.k g st.data) S st'.data) (hdf : st.data.df = false)

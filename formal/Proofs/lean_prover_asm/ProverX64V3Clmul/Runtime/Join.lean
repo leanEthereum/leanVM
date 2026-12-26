@@ -47,12 +47,6 @@ open NativeRustcX64 ProverAsm.Runtime
 
 /-! ## The `Pool`'s words the join reads and writes -/
 
-/-- The offset of `Pool::entry`: the joined workers' count, with `CLOSED` its top bit. -/
-def poolEntry : Nat := 256
-
-/-- The offset of `Pool::exited`: the joined workers that finished draining. -/
-def poolExited : Nat := 384
-
 /-- `CLOSED`, the top bit of `Pool::entry`. -/
 def closedBit : Nat := 2 ^ 63
 
@@ -177,7 +171,8 @@ theorem JoinAt.of_lock {p wp : BitVec 64} {T : Nat} {d0 d : DataMem} (hp : PoolA
 
 /-- **The join's facts survive** a change of memory that keeps data memory mapped, the `Pool`'s
 bytes from `entry` on, and `GLOBAL_PANIC_COUNT`: what `drain`'s contract allows. -/
-theorem JoinAt.of_agree {p : BitVec 64} {d d' : DataMem} (h : JoinAt p d) (hk : Kept d d')
+theorem JoinAt.of_agree {p : BitVec 64} {d d' : DataMem} (h : JoinAt p d)
+    (hmap : ∀ i < poolBytes, (d'.get? (p + BitVec.ofNat 64 i)).isSome)
     (hag : ∀ i, poolEntry ≤ i → i < poolBytes →
       d'.get? (p + BitVec.ofNat 64 i) = d.get? (p + BitVec.ofNat 64 i))
     (hgpc : ∀ i < 8, d'.get? (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) =
@@ -189,7 +184,7 @@ theorem JoinAt.of_agree {p : BitVec 64} {d d' : DataMem} (h : JoinAt p d) (hk : 
   exact ⟨hw (by decide) (by decide) h.entry, hw (by decide) (by decide) h.exited,
     hw (by decide) (by decide) h.lock, hw (by decide) (by decide) h.poison,
     hw (by decide) (by decide) h.panicLock, hw (by decide) (by decide) h.payload,
-    fun i hi ↦ hk _ (h.mapped i hi), h.nw, h.noPanic.of_agree hgpc, h.panicNw⟩
+    hmap, h.nw, h.noPanic.of_agree hgpc, h.panicNw⟩
 
 end
 
@@ -234,7 +229,8 @@ publication, memory that keeps data memory mapped, the `Pool`'s bytes but at the
 the join's offsets, the workers' array and the statics, with both locks' futex words and the
 payload back to `0`. -/
 theorem PoolAt.of_join {p wp : BitVec 64} {T : Nat} {d0 d : DataMem} (hp : PoolAt p wp T d0)
-    (hk : Kept d0 d)
+    (hk : ∀ q, InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ PoolMem p wp T d0 q →
+      (d0.get? q).isSome → (d.get? q).isSome)
     (hag : ∀ i < poolBytes, ¬ PubOff i → ¬ JoinOff i →
       d.get? (p + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i))
     (harr : ∀ q, InRange wp (workerBytes * T) q → d.get? q = d0.get? q)
@@ -267,12 +263,16 @@ theorem PoolAt.of_join {p wp : BitVec 64} {T : Nat} {d0 d : DataMem} (hp : PoolA
     hS (fun i hi ↦ .inr (.inl (by
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_off]
       exact inRange_add (by decide) (by unfold poolStaticBytes; omega)))) h2,
-    fun i hi ↦ hk _ (h3 i hi), h4,
+    fun i hi ↦ hk _ (.inl (inRange_add (by decide) hi)) (h3 i hi), h4,
     hpo (by decide) (by unfold PubOff JoinOff poolDispatchLock; omega) h5 hl,
     hpo (by decide) (by unfold PubOff JoinOff poolPanicLock; omega) h6 hpl, hpay,
     hP (by decide) (fun j _ ↦ by unfold PubOff JoinOff poolWorkers; omega) h8,
     hP (by decide) (fun j _ ↦ by unfold PubOff JoinOff poolWorkersLen; omega) h9,
-    fun i hi ↦ hk _ (h10 i hi), h11, fun q hq ↦ hk _ (h12 q ((poolMem_congr harr q).mp hq)),
+    fun i hi ↦ hk _ (.inr (.inl (by
+      unfold InRange
+      rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      exact lt_of_le_of_lt (Nat.mod_le _ _) hi))) (h10 i hi), h11,
+    fun q hq ↦ hk _ (.inr (.inr ((poolMem_congr harr q).mp hq))) (h12 q ((poolMem_congr harr q).mp hq)),
     hS (fun i hi ↦ .inr (.inr (inRange_add (by decide) hi))) h13⟩
 
 /-- **The dispatching thread's facts after the join**: `IN_TASK` cleared, the statics and the
@@ -319,7 +319,7 @@ theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
     (hu : UpToBlocks eff Same B P) (he : CommuteUpTo Same eff)
     (h : DrainPost S T job 0 eff Same Free rt σ tbs off lines H Keep m m') :
     RanInOrder T job.tasks eff Same m.dmem (fun q ↦ DrainFrame S σ T lines m q ∨ Free q) m'.dmem ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, hsv⟩ := h.inOrder hu he
   refine ⟨⟨cs, d, ht, hs, fun q hq ↦ hso q fun h' ↦ hq ?_⟩, hsv⟩
   rcases h' with h' | h' | h' | h'
@@ -332,14 +332,15 @@ theorem DrainPost.ranInOrder [Kraken.Labels] {S T : Nat} {job : Job}
 itself, on the tasks `[0, n)` as its worker `w0`. Under the trampoline's contract that call leaves
 the claims run in index order (`RanInOrder`, one claim), outside the scratch stack and the runtime's
 memory, the runtime stepped (`RtStep`) with no block newly live but the scratches' lines (the claim
-keeps the live blocks, `KeepsLiveJob`), the callee-saved registers and data memory kept, or reaches
-a stop entry. -/
+keeps the live blocks, `KeepsLiveJob`), the callee-saved registers and data memory kept, the hole
+left alone (`HoleKept`), or reaches a stop entry. -/
 theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
     {job : Job} {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop}
     {Ready : Claim → DataMem → Prop} {eff : Claim → DataMem → DataMem}
     {Same : DataMem → DataMem → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     (hjob : KeepsLiveJob rt S T tbs off job cell Inv J Ready eff Same H) {w0 : Nat} (hw0 : w0 < T)
-    (hn : 0 < job.tasks) (σ : RtState) (lines : Nat → BitVec 64 × Nat) :
+    (hn : 0 < job.tasks) (σ : RtState) (lines : Nat → BitVec 64 × Nat)
+    (hcg : CellsGot T tbs off) :
     SpecOrStop job.entry
       (fun m ↦ ClaimPre S job cell Inv J Ready ⟨0, job.tasks, w0⟩ m ∧
         HeapPre S σ T tbs off lines H m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
@@ -347,13 +348,13 @@ theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} 
       (fun m m' ↦ RanInOrder T job.tasks eff Same m.dmem
           (fun q ↦ scratch m S q ∨ RtMem σ T lines m.dmem q) m'.dmem ∧
         (∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m m' ∧ NewLiveIn σ σ' T lines lines' []) ∧
-        Saved m m' ∧ m'.df = false) := by
+        SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false ∧ HoleKept m m') := by
   intro m hP
-  refine (hjob ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
+  refine (hjob hcg ⟨0, job.tasks, w0⟩ ⟨hn, Nat.le_refl _, hw0⟩ σ lines m hP).mono fun _ hpo ↦
     hpo.imp_left ?_
-  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, -⟩, hst, -, -, hnew⟩
+  rintro ⟨hpc, hsp, σ', lines', ⟨⟨d, hs, hso⟩, hsv, hdf, hhk⟩, hst, -, hnew⟩
   exact ⟨hpc, hsp, ⟨[⟨0, job.tasks, w0⟩], d, ⟨rfl, hn, Nat.le_refl _, hw0, Nat.le_refl _⟩, hs,
-    fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst, hnew⟩, hsv, hdf⟩
+    fun q hq ↦ hso q fun h' ↦ hq (h'.imp_right And.left)⟩, ⟨σ', lines', hst, hnew⟩, hsv, hdf, hhk⟩
 
 end
 

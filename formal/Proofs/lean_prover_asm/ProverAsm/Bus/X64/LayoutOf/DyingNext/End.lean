@@ -1,8 +1,8 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutOf.DyingNext.Link
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.LayoutOf.DyingNext.Cuts
@@ -63,7 +63,7 @@ theorem baseB_iter {F F' : List (BitVec 64 × Nat)} {d d' : MachineData}
 /-- **At a path's node** (`z` or `za`), its region 4, the first `j` freed: below the root, to
 `zl` with the parent; at the root, to `zc`. -/
 theorem node_end (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true)
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
     {n : Node} {h kk j : Nat} (hs : Sit fr n h kk) (hj : j < (path n kk).length)
     (hB : BaseB rt σ0 m0 fr (freedTo n kk j) st.data)
     (h4 : (A.regions g)[4]? = some ((stepAt n kk j).addr, 544)) {Sy : SState}
@@ -92,15 +92,17 @@ theorem node_end (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
 
 /-- **The parent's region at `zl`**, new at the edge. -/
 theorem parent_fresh (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st) (hc : Std A = true) {Sy : SState}
-    (hm : Match (A.envAt k g st.data) Sy st'.data) {n : Node} {h kk j : Nat} (hs : Sit fr n h kk)
-    (hj1 : j + 1 < (path n kk).length) {σ : List (Nat × Sym)}
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn A P g st (Rl σ0 fr)) (hc : Std A = true)
+    {n : Node} {h kk j : Nat} (hs : Sit fr n h kk)
+    (hj1 : j + 1 < (path n kk).length) (hM : Mem rt σ0 m0 fr.blocks (freedTo n kk j) st'.data)
+    {σ : List (Nat × Sym)}
     (hσ : σ.all (fun q => q.1 != 17 && q.1 != 5 && q.1 != 4 && q.1 != 18) = true)
     (hl : (sv σ 25).eval (A.envAt k g st.data) = (stepAt n kk (j + 1)).addr) :
     Fresh2 m0 st'.data (Out σ0 S m0 fr.blocks) zl (gOf σ (A.envAt k g st.data)) 4 := by
   obtain ⟨-, hx1, -⟩ := freed_facts hpre hs hj1
   have hsz := path_size n kk (stepAt n kk (j + 1)) (by rw [stepAt_eq hj1]; exact List.getElem_mem hj1)
-  refine fresh_mk hpre hS hA hc hm hσ rfl rfl rfl hx1 (o := 0) (n := 544) (by decide)
+  refine fresh_mk hpre hS hA hc hσ rfl rfl rfl hx1 (next_notFreed hpre hs hj1) hM (o := 0) (n := 544)
+    (by decide)
     (by simpa [Step.blk] using hsz) ?_
   show some (gOf σ (A.envAt k g st.data) 25, 544) = _
   rw [BitVec.add_zero]
@@ -108,7 +110,7 @@ theorem parent_fresh (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
 
 /-- **At the path's `j`th node.** -/
 theorem z_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn z (PZ rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn z (PZ rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 23 g st := by
   obtain ⟨n, h, kk, j, hs, hck, hB, hj, h19⟩ := hA.p
   have hc : Std z = true := rfl
@@ -129,7 +131,7 @@ theorem z_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
     obtain ⟨hsame, hB', hpar, -⟩ := node_end hpre hS hA hc hs hj hB h4 hm (by heavy_decide) hcd.1
     obtain ⟨hj1, hl⟩ := hpar rfl
     have hB2 := next_std (B := zl) (P' := PZl rt σ0 m0 fr) (σ := [(19, .ptr 4 0), (25, .load 4 0 8)]) (p := 4) (lim := []) hA hm
-      hpc (by heavy_decide) rfl rfl (by heavy_decide) (parent_fresh hpre hS hA hc hm hs hj1 (by decide) hl)
+      hpc       (by heavy_decide) rfl rfl (by heavy_decide) (parent_fresh hpre hS hA hc hs hj1 hB'.1 (by decide) hl)
       ⟨n, h, kk, j, hs, hck, hB', hj1, by rw [gOf_ptr rfl rfl]; exact h19, by rw [gOf_some rfl]; exact hl⟩
     refine .done _ (.inr ⟨24, _, hB2, ?_⟩)
     rw [μ_zl, μ_z, gOf_ptr rfl rfl]
@@ -138,7 +140,7 @@ theorem z_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 6
 
 /-- **After `free` of the node below**: at the path's `j + 1`th node, its region 4. -/
 theorem za_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 64 ≤ S)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn za (PZa rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn za (PZa rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 25 g st := by
   obtain ⟨n, h, kk, j, hs, hck, hB, hj, h25⟩ := hA.p
   have hc : Std za = true := rfl
@@ -154,7 +156,7 @@ theorem za_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
     obtain ⟨hj1, hl⟩ := hpar rfl
     have hB2 := next_std (B := zl) (P' := PZl rt σ0 m0 fr) (σ := [(19, .ptr 4 0), (25, .load 4 0 8)])
       (p := 4) (lim := []) hA hm hpc (by heavy_decide) rfl rfl (by heavy_decide)
-      (parent_fresh hpre hS hA hc hm hs hj1 (by decide) hl)
+      (parent_fresh hpre hS hA hc hs hj1 hB'.1 (by decide) hl)
       ⟨n, h, kk, j + 1, hs, hck, hB', hj1, by rw [gOf_ptr rfl rfl]; exact h25,
         by rw [gOf_some rfl]; exact hl⟩
     refine .done _ (.inr ⟨24, _, hB2, ?_⟩)
@@ -177,7 +179,7 @@ theorem za_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS : 
 /-- **`free` of a path's node below the root.** -/
 theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre : DyingNextPre rt S σ0 fr m0)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zl (PZl rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zl (PZl rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 24 g st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨n, h, kk, j, hs, hck, hB, hj1, h19, h25⟩ := hA.p
@@ -196,8 +198,9 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
     omega
   refine Eventually.mono (free_step (B := za) (P' := PZa rt σ0 m0 fr) (p := 5) (res := [])
     hfree hSr hpre hA rfl (by decide) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hx hxF
-    hFb h19 hB.1 (fun b n' hb => ⟨_, ⟨hx1, hyF⟩, hyx, ?_⟩) rfl (by simp) (by heavy_decide)
-    (by heavy_decide) rfl rfl (fun _ _ => fresh2_none (by decide))
+    hFb (end_free_T hs hck hj).1 (end_free_T hs hck hj).2 h19 hB.1
+    (fun b n' hb => ⟨_, ⟨hx1, hyF⟩, hyx, ?_⟩) rfl (by simp) (by heavy_decide)
+    (by heavy_decide) rfl rfl (fun _ => fresh2_none (by decide))
     fun d2 hM2 hit => ⟨n, h, kk, j, hs, hck, baseB_iter hit (hfx ▸ hM2) hB, hj1, h25⟩)
     fun st2 hA2 => .inr ⟨25, g, hA2, ?_⟩
   · replace hb : some (g 25, 544) = some (b, n') := hb
@@ -210,7 +213,7 @@ theorem zl_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
 /-- **`free` of the root**: the path freed, the result none. -/
 theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre : DyingNextPre rt S σ0 fr m0)
-    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zc (PZc rt σ0 m0 fr) g st) :
+    (hA : At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn zc (PZc rt σ0 m0 fr) g st (Rl σ0 fr)) :
     Next k rt S σ0 fr m0 26 g st := by
   obtain ⟨n, h, kk, j, hs, hck, hB, hjl, h19⟩ := hA.p
   have hj : j < (path n kk).length := by omega
@@ -222,7 +225,9 @@ theorem zc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤
   refine ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   refine Eventually.mono (free_step (B := zf) (P' := PZf rt σ0 m0 fr) (p := 4) (res := [])
     hfree hSr hpre hA rfl (by decide) hm hpc (by heavy_decide) (by heavy_decide) (by heavy_decide) hx hxF
-    hFb h19 hB.1 (fun b n' hb => by cases hb) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl (fun _ _ => fresh2_none (by decide))
+    hFb (end_free_T hs hck hj).1 (end_free_T hs hck hj).2 h19 hB.1
+    (fun b n' hb => by cases hb) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
+    (fun _ => fresh2_none (by decide))
     fun d2 hM2 hit => ⟨by rw [hstep]; exact baseB_iter hit (hall ▸ hfx ▸ hM2) hB, ?_, by rw [hstep],
       by rw [hstep]⟩)
     fun st2 hA2 => .inr ⟨27, g, hA2, ?_⟩

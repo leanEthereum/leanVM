@@ -42,7 +42,7 @@ def Mine (σ0 : RtState) (S : Nat) (m0 : MachineData) (a : BitVec 64) : Prop :=
 /-- At a cut of `tables`: the frame of 2064 bytes, the outer memory `Out`, the heap part `Hp`. -/
 abbrev AtT [Host] (k S : Nat) (σ0 : RtState) (m0 : MachineData) (c : Cut2)
     (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k m0 2064 (Out σ0 S m0) (Hp σ0 m0) c P g st
+  At2 k m0 2064 (Out σ0 S m0) (Hp σ0 m0) c P g st (rtRel σ0.own)
 
 /-- The regions every cut has: the frame, the result, the four GOT slots. -/
 def rs0 : List (Nat × Nat) := [(17, 2072), (5, 24), (18, 8), (19, 8), (20, 8), (21, 8)]

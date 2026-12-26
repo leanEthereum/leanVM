@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **Phase `b`'s slot to its inner loop** (`c347` to `c361`, `c507` to `c523`): the offset `0`. -/
 theorem inner0B (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PB c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PB c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAal : A.aliases = [reAlias])
     (hBrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hBal : B.aliases = [reAlias])
     (hBbd : B.bounds = alignFact 0 16 :: [(.var 66, 1489)])
@@ -77,7 +77,7 @@ theorem inner0B (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
     (hWm : writesWithin S limMu = true)
     (hok : edgeOkF 18 [(66, .lit 0)] A B 10 S lim0 = true)
     (hcv : (A.dirty ++ lim0).all (covered [(66, .lit 0)] [] A B) = true) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PBi c t) g' st' ∧ sOf g' = sOf g ∧ tOf g' = 0 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PBi c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -103,7 +103,7 @@ theorem inner0B (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
 
 /-- **Phase `b`'s inner loop's next step** (`c361`, `c523`, back to themselves). -/
 theorem inner_nextB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAal : A.aliases = [reAlias])
     (hAbd : A.bounds = alignFact 0 16 :: [(.var 66, 1489)])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + A.i))
@@ -113,7 +113,7 @@ theorem inner_nextB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat 
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
     (hend : endTest.eval (A.envAt k g st.data) = false) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH A (PBi c t) g' st' ∧ sOf g' = sOf g ∧ tOf g' = tOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH A (PBi c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = tOf g + 1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -155,7 +155,7 @@ theorem inner_nextB (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat 
 /-- **The next slot of phase `b`** (`c361` to `c347`, `c523` to `c507`): the inner loop's last
 step's weights zero, so slot `s` is not weighted; `s + 1` below the slots. -/
 theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias])
     (hBrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hBal : B.aliases = [reAlias])
@@ -170,7 +170,7 @@ theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
     (hend : endTest.eval (A.envAt k g st.data) = true) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PB c t) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PB c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -220,7 +220,7 @@ theorem slot_nextB (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
 
 /-- **A weight of phase `b`'s pair nonzero**: slot `s` weighted. -/
 theorem PBi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) {o : Nat} (ho : o < 2)
     (h : (wTest o).eval (A.envAt k g st.data) = false) : slotW (wM c t) (sOf g) = true := by
   have hP := hA.p
@@ -236,7 +236,7 @@ theorem PBi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
 
 /-- **Phase `b`'s inner loop's last step, both weights zero**: slot `s` not weighted. -/
 theorem PBi.zero (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PBi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)

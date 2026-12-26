@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Transpose.Facts
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.Hole
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -55,6 +56,10 @@ theorem Ok.offRt (hx : Ok x) {p : BitVec 64} (hp : scratchRet x.m0 x.n p) :
   ⟨hx.stackNotOwn hp, fun _ hl _ hi h ↦ hx.gotOffStack hl hi (inRange_one.mp h ▸ hp),
     fun i hi hs ↦ hx.scratchOff i hi p hs hp⟩
 
+/-- What the calls may release is memory that the runtime could change at the entry. -/
+theorem Ok.rel_rtMem (hx : Ok x) {p : BitVec 64} (h : x.Rel p) : RtMem x.σ0 x.T x.lines x.m0.dmem p :=
+  h.elim .inl fun h ↦ .inr (.inr ⟨0, hx.tlsT, h⟩)
+
 /-- **No task**: at the entry walk's return leaf, the closure returns meeting `TlmPost`. -/
 theorem noTask_post (hx : Ok x) {st' : MachineState}
     (hm : Match (entry.envAt k (g0 x) x.m0) wEntry.S0 st'.data)
@@ -86,7 +91,9 @@ theorem noTask_post (hx : Ok x) {st' : MachineState}
     exact this hlt
   have hrt : RtAt x.rt x.σ0 x.m0.dmem := ⟨hx.rtPre.2.1, hx.rtPre.2.2.1, hx.got⟩
   refine ⟨h1, h2, fun t ht1 ht2 ↦ absurd (Nat.lt_of_le_of_lt ht1 ht2) hnt,
-    hW.mono fun a h ↦ .inr (.inl (hf a h).2), ⟨x.σ0, x.lines 0, ?_⟩, h3, hm.df⟩
+    hW.mono fun a h ↦ .inr (.inl (hf a h).2), ⟨x.σ0, x.lines 0, ?_⟩,
+    saved_rt _ h3 fun _ ↦ hx.rel_rtMem, hm.df,
+    HoleKept.of_sameOutside hW fun a h ↦ hx.stack.2.2.isSome_of_inRange (hf a h).1⟩
   rw [Function.update_eq_self]
   exact rtStep_of_offRt hrt hx.2.2.2.1 hk hW fun p h ↦ hx.offRt (hf p h).1
 

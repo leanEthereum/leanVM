@@ -51,9 +51,9 @@ theorem bufOf_eq {d : DataMem} {a : BitVec 64} {f : ProverAsm.Model.KeccakGkr.Wi
 /-- **A round by its contract**: from a round's start, `RoundSpec` takes the machine to the round's
 end with the state and `u` after the round, or to a stop entry. -/
 theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' ∧ LowEq g g' ∧ rnd g' = rnd g) ∨
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g) ∨
         AtStop st') st := by
   obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   have hB := hb0.1
@@ -91,7 +91,7 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
   have hu0 : BitVec.ofNat 64 (frameWord st.data 8) = g 38 := by
     rw [fw8, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   -- the state and `u`, live blocks
-  obtain ⟨⟨σ, hrtσ, -, hlive, -, -⟩, -⟩ := id hrt
+  obtain ⟨σ, hrtσ, -, hlive, -, -⟩ := id hrt
   have hstL : (g 32, blockBytes) ∈ σ.live := by rw [hlive]; simp
   have huL : (g 38, blockBytes) ∈ σ.live := by rw [hlive]; simp
   obtain ⟨hstM, hstW, -⟩ := hrtσ.2.1.2.2 _ hstL
@@ -138,7 +138,7 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
   have hpre : RoundPre st.data := by
     simp only [RoundPre, hst0, hu0, stateBytes]
     refine ⟨⟨by rw [hrsp]; exact hfr.1, by
-        rw [hrsp]; exact fun i hi ↦ hA.kept _ (hx.stackMapped (hx.frS hi)),
+        rw [hrsp]; exact fun i hi ↦ hA.kept.getRt (hx.stackOff (hx.frS hi)).1 (hx.stackMapped (hx.frS hi)),
         by rw [hrsp]; unfold NoWrap frameBytes; omega⟩,
       ⟨by rw [hrsp]; omega, fun i hi ↦ ?_⟩,
       by rw [hrbx]; exact hr1, by rw [hrbx]; unfold rnd at hrl; omega, fw40,
@@ -146,7 +146,9 @@ theorem c586_step (hx : Ok x) (hspec : RoundSpec k) {g : Nat → BitVec 64} {st 
       fun p h ↦ ?_, fun t ht' ↦ htabs t (List.mem_append_left _ ht'),
       htabs _ (List.mem_append_right _ (List.mem_singleton_self _)), hdf⟩
     · rw [hrsp]
-      refine hA.kept _ (hx.stackMapped (hx.fabS hrs0 ?_))
+      have key : ∀ {p}, scratchRet x.m0 x.S p → (st.data.dmem.get? p).isSome := fun hs ↦
+        hA.kept.getRt (hx.stackOff hs).1 (hx.stackMapped hs)
+      refine key (hx.fabS hrs0 ?_)
       exact inRange_add (Nat.lt_of_lt_of_le hi (Nat.le_add_right _ _))
     · have := hx.stackOff (fab p h)
       exact notBlk p this.1 (by
@@ -315,10 +317,10 @@ theorem lowEq_gC0 {env : Env} {d : MachineData} : LowEq env.vars (gC [] [] [] en
 next round, or at a segment's start the `lanes` call for it. `depth = 0` and the 64-bit `div` are
 contradictions. -/
 theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c718 (P718 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g' st' ∧ LowEq g g' ∧ rnd g' = rnd g) st := by
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g) st := by
   obtain ⟨hpl, h40, h41⟩ := hA.p
   have hpl' := hpl
   obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hpl
@@ -482,10 +484,10 @@ theorem c718_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
 /-- **After a segment's `lanes` call**: the frees after the last round, every segment committed and
 so block `t` done; else the next round. -/
 theorem c747_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c747 (P747 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' ∧ g' 25 = g 25) st := by
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) st := by
   have hpl' := hA.p
   obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, hr1, hrl, hstu, hseg⟩ := hA.p
   obtain ⟨hB, ht, hbg, hcol, hdf⟩ := hb0
@@ -525,11 +527,11 @@ theorem c747_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
 block done, or a stop entry. -/
 theorem round_iter (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') (hspec : RoundSpec k)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' ∧ g' 25 = g 25 ∧
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25 ∧
         rnd g' = rnd g + 1) ∨
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' ∧ g' 25 = g 25) ∨ AtStop st') st := by
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) ∨ AtStop st') st := by
   refine (c586_step hx hspec hA).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, hA1, he1, hr1⟩ | hstop
   · refine (c718_step hp hx hls hA1).bind fun st2 h2 ↦ ?_
@@ -546,9 +548,9 @@ theorem round_iter (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') (hspe
 entry. -/
 theorem rounds_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') (hspec : RoundSpec k) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState),
-      At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st → 24 - x.depth - rnd g ≤ n →
+      At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g st (rtRel x.σ0.own) → 24 - x.depth - rnd g ≤ n →
       Eventually (step1 Host.exe) (fun st' ↦
-        (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' ∧ g' 25 = g 25) ∨ AtStop st') st
+        (∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) ∨ AtStop st') st
   | n, g, st, hA, hn => by
     refine (round_iter hp hx hls hspec hA).bind fun st1 h1 ↦ ?_
     rcases h1 with ⟨g1, hA1, h25, hr⟩ | h | h

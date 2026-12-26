@@ -72,6 +72,7 @@ abbrev genAddr [Kraken.Labels] : BitVec 64 := (Kraken.Labels.label! genLabel).to
 
 section
 variable [Host] {rt : Runtime} {S F : Nat} {xs : List (BitVec 64 × Nat)} {σ0 : RtState} {m0 : MachineData}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **A frame's context**: at the entry, `S` bytes of stack (`StackOk`), none of them the memory `σ0` owns,
 holding no GOT slot's byte; a frame of `F` bytes inside it; the regions `xs` data memory, none of `σ0`'s, off the
@@ -207,14 +208,14 @@ variable {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {st : MachineState}
 
 /-- The frame's base. -/
-theorem base17 (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) :
+theorem base17 (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) :
     g 17 = rspOf m0 - BitVec.ofNat 64 F := by
   rw [← hA.fixed.base, BitVec.add_sub_cancel]
 
 /-- **A byte of a range on the frame or a born region** (a dirty byte, a leaf's write) is on the
 stack, the runtime's at the entry, in `xs`, or was not data memory then. -/
 theorem dirty_cases (hC : Ctx F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true)
     {lim : List (Nat × Nat × Nat)} (hl : LimOk c lim = true) {a : BitVec 64}
     (h : InLim (c.envAt k g st.data) lim a) :
     scratchRet m0 S a ∨ σ0.own a ∨ Unm m0 a ∨ InRegions xs a := by
@@ -246,7 +247,7 @@ theorem dirty_cases (hC : Ctx F S xs σ0 m0)
 
 /-- **A byte the function only reads is as at the entry.** -/
 theorem mine_kept (hC : Ctx F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {a : BitVec 64}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true) {a : BitVec 64}
     (ha : Mine xs σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
   have hl : LimOk c c.dirty = true := by
     simp only [DirtyOk, Bool.and_eq_true] at hc
@@ -265,7 +266,7 @@ theorem mine_kept (hC : Ctx F S xs σ0 m0)
 /-- **A byte the function only reads, after a leaf** whose writes are on the frame or born regions,
 is as at the entry. -/
 theorem mine_leaf (hC : Ctx F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hc : DirtyOk F c = true) {Sy : SState}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : DirtyOk F c = true) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data) {lim : List (Nat × Nat × Nat)}
     (hw : writesWithin Sy lim = true) (hl : LimOk c lim = true) {a : BitVec 64} (ha : Mine xs σ0 S m0 a) :
     st'.data.dmem.get? a = m0.dmem.get? a := by
@@ -299,6 +300,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
   {σ0 : RtState} {m0 : MachineData} {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- **The regions every cut has**: the frame, or bytes the function only reads. -/
 theorem StdCut.cases (hstd : StdCut F N W xs σ0 S m0 c g) {d : MachineData}
@@ -409,7 +411,7 @@ theorem lim_ok (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g)
     exact ⟨hown i hi, fun l hl t ht => blk_not_got hga hn.le hi hl ht⟩
 
 /-- **The runtime across a leaf** whose writes are on the frame, regions of `W` or blocks. -/
-theorem rtOk_leaf (hC : Ctx F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st)
+theorem rtOk_leaf (hC : Ctx F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel)
     (hstd : StdCut F N W xs σ0 S m0 c g) {Sy : SState}
     {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : WriteOk N W c lim = true)
@@ -496,6 +498,7 @@ def Std0 (F : Nat) (c : Cut2) : Bool := c.rs.take 5 == rs0 F && c.labels == labs
 section
 variable [Host] {k : Nat} {rt : Runtime} {S F : Nat} {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 set_option linter.deprecated false in
 omit [Host] in
@@ -516,7 +519,7 @@ theorem frame0 (hc : Std0 F c = true) (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 F
   rfl
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true) :
+theorem base0 (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std0 F c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 F ∧ g 5 = reg m0 .rdi ∧ g 18 = gotAddr "malloc" ∧
       g 19 = oneAddr ∧ g 20 = genAddr := by
   have hl : c.labels = labsAt := by simp only [Std0, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2
@@ -534,7 +537,7 @@ theorem base0 (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : S
 
 /-- **A `Std0` cut is standard**, with `N = 5` and the result (region 1) apart from the GOT slots. -/
 theorem std0_cut (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0)
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true) :
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std0 F c = true) :
     StdCut F 5 [1] [] σ0 S m0 c g := by
   obtain ⟨h17, h5, h18, h19, h20⟩ := base0 hA hc
   obtain ⟨-, -, -, -, ⟨hall, -⟩, hgs, -, hone, hgen⟩ := pre_parts hT

@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.Transpose.Contract
 public import ProverX64V3Clmul.Ntt.Transpose.Stops
 public import ProverAsm.Witness.X64.Tramp.Run.Facts
 public import ProverAsm.Witness.X64.Tramp.Glue
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `transpose_lane_major`'s task closure: a call and its entry
@@ -69,6 +70,14 @@ def cell : BitVec 64 := scratchCell (x.tbs 0) x.off
 entry, the dispatcher's lines. -/
 def Out (p : BitVec 64) : Prop :=
   InRange x.lo (x.n - 176) p ∨ x.σ0.own p ∨ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
+
+/-- **What the closure's calls may release** of the entry's memory: the runtime's, the dispatcher's lines
+(`do_reserve_and_handle` gives them back when it grows them). -/
+def Rel (p : BitVec 64) : Prop :=
+  x.σ0.own p ∨ InRange (lineBlock (x.lines 0)).1 (lineBlock (x.lines 0)).2 p
+
+/-- **The hole left alone since the entry** (`HoleKept` from the entry, on the data memory `d`). -/
+def HoleIn (d : DataMem) : Prop := ∀ p, InHole p → Unm x.m0 p → (d.get? p).isNone
 
 end Ctx
 
@@ -196,6 +205,24 @@ public theorem not_out {p : BitVec 64} (h1 : ¬ scratchRet x.m0 x.n p) (h2 : ¬ 
   · exact h2 h
   · exact h3 (.inr h)
 
+omit [Kraken.Labels] in
+/-- A byte off the runtime and the dispatcher's lines is none of what the calls may release. -/
+public theorem not_rel {p : BitVec 64} (h2 : ¬ x.σ0.own p) (h3 : ¬ InScratch x.cell (x.lines 0) p) : ¬ x.Rel p :=
+  fun h ↦ h.elim h2 (h3 ∘ .inr)
+
+omit [Kraken.Labels] in
+/-- A write to bytes that were data memory at the entry, or are now, leaves the hole alone. -/
+public theorem Ctx.HoleIn.frame {d d' : DataMem} (h : x.HoleIn d) {W : BitVec 64 → Prop} (hs : SameOutside d d' W)
+    (hW : ∀ p, W p → (x.m0.dmem.get? p).isSome ∨ (d.get? p).isSome) : x.HoleIn d' := fun p hp hu ↦ by
+  have hn := h p hp hu
+  rw [hs p fun hw ↦ ?_]
+  · exact hn
+  · unfold Unm at hu
+    rw [Option.isNone_iff_eq_none] at hu hn
+    rcases hW p hw with h | h
+    · rw [hu] at h; cases h
+    · rw [hn] at h; cases h
+
 end
 
 public section
@@ -310,8 +337,8 @@ abbrev NoH : (Nat → BitVec 64) → BitVec 64 → Prop := fun _ _ ↦ False
 
 /-- **The entry** is at the cut `entry`. -/
 public theorem entry_at (hx : Ok x) :
-    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ :=
-  At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
+    At2 k x.m0 176 x.Out NoH entry (fun _ _ ↦ True) (g0 x) ⟨x.m0, Host.addrOf k⟩ (rtRel x.Rel) :=
+  At2.toRel <| At2.entry2 (entry_wf hx) (entryGot_words fun l hl i hi ↦ by
       have hl' : l ∈ runtimeSyms := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
         rcases hl with rfl | rfl <;> decide

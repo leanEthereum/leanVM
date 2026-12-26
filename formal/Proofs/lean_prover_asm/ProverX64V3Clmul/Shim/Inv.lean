@@ -169,26 +169,19 @@ theorem inRange_of {a : BitVec 64} {n j : Nat} (hnw : NoWrap a n) (hj : j < n) :
 callees' stack calm and the entry's data memory kept), `free` of `b`'s address returns with the
 runtime giving back the rest. -/
 theorem rt_free {σ : RtState} {todo : List HeapBlock} {dh : DataMem} {m m' : MachineData}
-    (hn : RtNow c σ m.dmem) (ht : TodoOk c σ todo dh m.dmem) (hk : Kept c.m0.dmem m.dmem)
+    (hn : RtNow c σ m.dmem) (ht : TodoOk c σ todo dh m.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem m.dmem)
     (hscr : ∀ a, scratch m c.S a → ¬ c.Fresh a) {b : HeapBlock} (hb : b ∈ todo)
     (hrdi : reg m .rdi = b.1) (hpost : FreePost c.rt c.S σ b.2 m m') :
     Rt c (todo.erase b) dh m'.dmem := by
   obtain ⟨hlb, hfb, -⟩ := ht.2 b hb
   obtain ⟨hmb, hnwb, hne0⟩ := hn.2.1.2.2 b hlb
-  obtain ⟨σ', h | ⟨-, ⟨-, hinv, hla, hso, hown, hgot⟩, hlive⟩⟩ := hpost
+  obtain ⟨σ', h | ⟨-, ⟨-, hinv, hla, hso, hown, hgot, -⟩, hlive⟩⟩ := hpost
   · exact absurd (hrdi ▸ h.1) hne0.1
   rw [hrdi] at hso hown hlive
   refine ⟨σ', ⟨hinv, hla, hgot, fun a ha ↦ ?_⟩, ht.1.erase b, fun b' hb' ↦ ?_⟩
   · rcases hown a ha with h | h | h
     · exact hn.2.2.2 a h
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : c.m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := hk a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
+    · exact hk.isNoneRt h
     · obtain ⟨j, hj, rfl⟩ := inRange_exists hnwb h
       exact hfb j hj
   · have hne : b' ≠ b := fun h ↦ by

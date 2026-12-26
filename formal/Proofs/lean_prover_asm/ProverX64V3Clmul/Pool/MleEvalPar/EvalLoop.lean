@@ -141,7 +141,7 @@ theorem ks_load {env : Env} (hpre : EvalPre y S i m) (hmem : MemAt S m env.mem0)
 end
 
 public section
-variable [Host] {k : Nat} {y : MleLayout} {S i : Nat} {m : MachineData}
+variable [Host] {k : Nat} {y : MleLayout} {S i : Nat} {m : MachineData} {Rd Wr : BitVec 64 → Prop}
 
 omit [Host] in
 /-- `n + 1` less one. -/
@@ -150,9 +150,9 @@ theorem ofNat_succ_sub_one (n : Nat) : BitVec.ofNat 64 (n + 1) - 1#64 = BitVec.o
 
 /-- **One turn of the loop**: from `L7` after `c` chunks, `L7` after `c + 1`, or past the last
 chunk `L8`. -/
-theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) {c : Nat} {st : MachineState}
+theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) (ha : EvalIn y S m Rd Wr) {c : Nat} {st : MachineState}
     (h : LoopAt k S y i m c st) :
-    Eventually (step1 Host.exe)
+    Eventually (step1Acc Rd Wr Host.exe)
       (fun st' ↦ LoopAt k S y i m (c + 1) st' ∨ AtL8 k S y i m st') st := by
   have hinv := hpre.2.2.2.2.1
   have hok := hinv.ok
@@ -188,6 +188,13 @@ theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) {c : Nat} {st : 
     · intro r r' _ _ _ _ hro _ h1 _
       have : r < 2 := (List.getElem?_eq_some_iff.mp h1).1
       exact absurd (show r ∈ [0, 1] by simp; omega) hro
+  have hin : EnvIn Rd Wr env := by
+    refine EnvIn.of ⟨roIn (ro := [0, 1]) (by decide) fun t ht ↦ ha.rd _ (.inl (.inr (.inl ?_))),
+      roIn (ro := [0, 1]) (by decide) fun t ht ↦ ha.rd _ (.inl (.inr (.inr ?_))), trivial⟩
+    · have ht : t < 192 := ht
+      exact inRange_off (j := t) hwp (show 192 * c + t < 192 * y.W8 by omega)
+    · have ht : t < 64 := ht
+      exact inRange_off (j := t) htp (show 8 * (i * 2 ^ y.lv) + 64 * c + t < 8 * y.tl by omega)
   have hm : Match env loopS st.data := by
     have h0 := match_ofMachine_ro (m := st.data) (regions := [(b0, 192), (b1, 64)])
       (vars := fun _ ↦ 0) (ret := 0) (ro := [0, 1]) (sregions := [192, 64])
@@ -266,7 +273,7 @@ theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) {c : Nat} {st : 
       exact hmem0
     · rw [hmd.df]
       exact h.df
-  refine exec_at_ro hk6 c6.run hwf (fun _ hx ↦ by rw [hx6] at hx; cases hx) h.pc hm
+  refine exec_atIn hk6 c6.run hwf hin (fun _ hx ↦ by rw [hx6] at hx; cases hx) h.pc hm
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hax, hdx, h10, hregs, hacc, hmemA, hdf⟩ := post st1.data hm1
   rw [hx6] at hpc1
@@ -300,7 +307,7 @@ theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) {c : Nat} {st : 
       rw [hpc1, Nat.add_assoc, b6_next]
     have hk7 : b7.IsInfixAt Host.prog (k + b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
     obtain ⟨hx7, ho7⟩ := c7_out
-    refine exec_at_ro hk7 c7.run hwf (fun _ hx ↦ by rw [hx7] at hx; cases hx) hpc1' hm1
+    refine exec_atIn hk7 c7.run hwf hin (fun _ hx ↦ by rw [hx7] at hx; cases hx) hpc1' hm1
       fun st2 hm2 hpc2 ↦ ?_
     rw [ho7] at hm2
     obtain ⟨-, -, -, hregs2, hacc2, hmem2, hdf2⟩ := post st2.data hm2
@@ -312,15 +319,15 @@ theorem loop_step (hp : Placed code k) (hpre : EvalPre y S i m) {c : Nat} {st : 
     · rwa [show y.W8 = c + 1 by omega]
 
 /-- **The loop**: from `L7` after `c` chunks, `L8`. -/
-theorem loop_run (hp : Placed code k) (hpre : EvalPre y S i m) :
+theorem loop_run (hp : Placed code k) (hpre : EvalPre y S i m) (ha : EvalIn y S m Rd Wr) :
     ∀ (e c : Nat) (st : MachineState), e = y.W8 - c → LoopAt k S y i m c st →
-      Eventually (step1 Host.exe) (AtL8 k S y i m) st := by
+      Eventually (step1Acc Rd Wr Host.exe) (AtL8 k S y i m) st := by
   intro e
   induction e with
   | zero => intro c st he hL; have := hL.lt; omega
   | succ e ih =>
     intro c st he hL
-    refine Eventually.bind (loop_step hp hpre hL) fun st' h ↦ ?_
+    refine Eventually.bindR (loop_step hp hpre ha hL) fun st' h ↦ ?_
     rcases h with hL' | h8
     · exact ih (c + 1) st' (by omega) hL'
     · exact .done _ h8

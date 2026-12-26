@@ -52,7 +52,8 @@ script on a sponge and the proof's bytes, as the code does.
 namespace ProverX64V3Clmul.KeccakGkr.Prove
 
 open NativeRustcX64 hiding rcAddr
-open ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Statement ProverAsm.Statement.Transcript
+open ProverAsm.Runtime hiding Disp
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap Region InRegions Disjoint psSize
   RcAt rcAddr rcSize)
 open ProverAsm.Model.KeccakGkr (OutputClaim Opening)
@@ -205,12 +206,14 @@ structure ProvePre (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (Sc : Nat)
     InRange (reg m .rdx) psSize p → ¬ σ.own p
   rd : ∀ p, Rd p → ¬ σ.own p ∧ ¬ scratchRet m (S + proveFrame) p ∧ ¬ InRange (reg m .rdi) 48 p ∧
     ¬ InRange (reg m .rdx) psSize p ∧ ¬ InRegions h.blocks p
-  /-- The pool between two dispatches. -/
-  pool : ∃ p wp, PoolAt p wp X.T m.dmem
+  /-- With two threads or more, the pool between two dispatches. -/
+  pool : 2 ≤ X.T → ∃ p wp, PoolAt p wp X.T m.dmem
   /-- The dispatch's shared memory, none of it on the stack, in the opening, the round constants,
   the transcript and its blocks, or a read byte; the read bytes no GOT slot's. -/
   disp : DispAt X σ lines m.dmem
   stackX : ∀ q, scratchRet m (S + proveFrame) q → ¬ X.Shared lines m.dmem q
+  /-- With two threads or more, the pool's threads ready for a dispatch. -/
+  there : 2 ≤ X.T → X.There σ lines m.dmem
   objX : ∀ q, InRange (reg m .rdi) 48 q ∨ InRange rcAddr rcSize q ∨ InRange (reg m .rdx) psSize q ∨
     InRegions h.blocks q → ¬ X.Shared lines m.dmem q
   rdX : ∀ q, Rd q → ¬ X.Shared lines m.dmem q ∧ GotApart q 1
@@ -272,8 +275,9 @@ def ProvePost (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) (lines : Nat �
   let oldLine : BitVec 64 → Prop := fun p ↦
     ∃ i < X.T, InRange (lineBlock (lines i)).1 (lineBlock (lines i)).2 p
   ∃ o sp' pf', drive (w.prove pl committed output) sp pf = some (o, sp', pf') ∧
-    ∃ σ' pv, RtPost rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
-        InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p ∨ X.W lines m.dmem p) m m' ∧
+    ∃ σ' pv, RtPostRel rt (S + proveFrame) σ σ' (fun p ↦ InRange (reg m .rdi) 48 p ∨
+        InRange (reg m .rdx) psSize p ∨ InRegions (h.proof.block 1) p ∨ X.W lines m.dmem p)
+        (fun p ↦ InRegions (h.proof.block 1) p ∨ oldLine p) m m' ∧
       m'.df = false ∧
       (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone ∨ InRegions (h.proof.block 1) p ∨
         oldLine p) ∧

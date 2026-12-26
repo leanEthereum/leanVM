@@ -98,7 +98,7 @@ theorem got_apart_entry (he : Entry c) {l : Label} (hl : l ∈ runtimeSyms) {r :
 regions below `8` are the entry's, region `8` is read only and not born; region `9` is born and
 owned by the run, or read only, not born and read bytes. -/
 theorem fresh_scan (he : Entry c) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData} {p : Nat}
-    (hp : 8 ≤ p) (hk : Kept c.m0.dmem d.dmem)
+    (hp : 8 ≤ p) (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem)
     (hE : ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]?)
     (hro : ∀ r ∈ entryC.ro, r ∈ B.ro) (hlen : (B.regions g').length = 10)
     (h8 : (B.regions g')[8]? = some (gotAddr "realloc", 8)) (h8ro : 8 ∈ B.ro) (h8b : 8 ∉ B.born)
@@ -121,7 +121,7 @@ theorem fresh_scan (he : Entry c) {B : Cut2} {g' : Nat → BitVec 64} {d : Machi
   rcases hr89 with rfl | rfl
   · rw [h8] at hb
     cases hb
-    refine ⟨fun i hi ↦ hk _ (hgot.2.1 i hi), hgot.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
+    refine ⟨fun i hi ↦ hk.getRt (he.got_not_rel (by simp [runtimeSyms]) hi) (hgot.2.1 i hi), hgot.1, fun r2 b2 n2 hne hb2 hro2 ↦ ?_,
       fun _ ↦ hgot.2.2, fun h ↦ absurd h h8b⟩
     have hr2 : r2 < 8 ∨ r2 = 9 := by
       by_contra h
@@ -185,10 +185,9 @@ theorem RunAt.sub_owned {lines : Nat → BitVec 64 × Nat} {bl : List Region}
     · exact .inr (Option.isNone_iff_eq_none.mp h')
     · exact .inl (.inr (.inr (.inr (.inr h'))))
 
-omit [Kraken.Labels] in
 /-- **A range inside a slice of read bytes** at the entry: data memory (kept), not wrapping, read
 bytes. -/
-theorem slice_rd {d : MachineData} (hk : Kept c.m0.dmem d.dmem) {ptr : Nat}
+theorem slice_rd (he : Entry c) {d : MachineData} (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem) {ptr : Nat}
     {xs : List LeanVM.Parameters.E}
     (h : ProverAsm.Statement.SliceAt 24 8 (ProverAsm.Statement.F192At c.Rd) c.m0.dmem ptr xs)
     {o n : Nat} (hon : o + n ≤ 24 * xs.length) :
@@ -198,7 +197,8 @@ theorem slice_rd {d : MachineData} (hk : Kept c.m0.dmem d.dmem) {ptr : Nat}
   have hnw : ptr + 24 * xs.length ≤ 2 ^ 64 := h.2.2.1
   refine ⟨fun i hi ↦ ?_, ?_, fun i hi ↦ ?_⟩
   · rw [add_add_ofNat]
-    exact hk _ (sliceE_byte h (show o + i < 24 * xs.length by omega)).1
+    exact hk.getRt (he.rd_not_rel (sliceE_byte h (show o + i < 24 * xs.length by omega)).2)
+      (sliceE_byte h (show o + i < 24 * xs.length by omega)).1
   · show _ ≤ _
     rcases Nat.eq_zero_or_pos n with rfl | hn
     · exact Nat.le_of_lt (by simpa using (BitVec.ofNat 64 ptr + BitVec.ofNat 64 o).isLt)
@@ -493,7 +493,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem g76_eq {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
-    (hA : At2 k m0 fsz Out H A P g st) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ (76, 8) :: ex)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {ex : List (Nat × Nat)} (hrs : A.rs = rs0 ++ (76, 8) :: ex)
     {als : List (Sym × Nat × Int)} (hal : A.aliases = reAlias :: als) :
     g 76 = gotAddr "realloc" := by
   have h := hA.m.aliases gotRe 8 0 (by
@@ -664,7 +664,7 @@ entry's or the GOT's (no outer memory, data memory at the entry), or in `committ
 of the run. -/
 theorem scan_regByte (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) (hrs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (hrs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
     (hlab : A.labels = entryC.labels) (h76 : g 76 = gotAddr "realloc") {t s : Nat} (ht : t < 2)
     (hbase : g 65 = wBuf g t + BitVec.ofNat 64 (1536 * s)) (hs : s < nSlots c t)
     {ex : List Region} {d : MachineData} (hsk : ScanK c ex g d) {p : BitVec 64}
@@ -726,7 +726,7 @@ theorem reAlias_at {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
 /-- **The entry's regions of a target cut**, from the source's, the ghosts below `64` kept. -/
 theorem regions_pre_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g g' : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) H A P g st) {ex ex' : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
+    (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) {ex ex' : List (Nat × Nat)} (hrs : A.rs = rs0 ++ ex)
     (hlab : A.labels = entryC.labels) (hB : B.rs = rs0 ++ ex') (e : ∀ i < 64, g' i = g i) :
     ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]? := fun r hr ↦ by
   rw [regions_pre_eq hrs hB e hr]
@@ -735,7 +735,7 @@ theorem regions_pre_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : C
 /-- **Table `t`'s slot `s`, a new region `9`** of a scan's cut `B` (born for table `0`, read only
 for table `1`). -/
 theorem fresh_slot (he : Entry c) {B : Cut2} {g' : Nat → BitVec 64} {d : MachineData}
-    (hk : Kept c.m0.dmem d.dmem) (hE : ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]?)
+    (hk : KeptRel (rtRel (RelC c)) c.m0.dmem d.dmem) (hE : ∀ r < 8, (B.regions g')[r]? = (entryC.regions (gE c))[r]?)
     (hrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hro : ∀ r ∈ entryC.ro, r ∈ B.ro) (h8ro : 8 ∈ B.ro)
     (h8b : 8 ∉ B.born) (h76 : g' 76 = gotAddr "realloc") {t s : Nat} (ht : t < 2)
     (hb : (t = 0 ∧ 9 ∈ B.born) ∨ (t = 1 ∧ 9 ∉ B.born ∧ 9 ∈ B.ro))
@@ -785,7 +785,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- RSP `8` into the frame at a call's leaf: `2000` below the entry's. -/
 theorem rsp_call {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st)
+    {st st1 : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A P g st (rtRel (RelC c)))
     (hA0 : A.rs[0]? = some (17, 2016)) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) : rspOf st1.data = rspOf c.m0 - BitVec.ofNat 64 2000 := by
   rw [show rspOf st1.data = _ from hm.regs .rsp _ hrsp]
@@ -809,7 +809,7 @@ theorem perm_snoc_scanBl {x : Region} {g : Nat → BitVec 64} {ex : List Region}
 inner loop of phase `a` with slot `s` weighted, the result (ghost `69`) null or a new block. -/
 theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t : Nat}
     (ht : t ≤ 1) {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) (hBrs : B.rs = rs0 ++ [(76, 8)]) (hBal : B.aliases = [reAlias])
     (hBbd : B.bounds = [alignFact 0 16])
@@ -820,7 +820,7 @@ theorem first_malloc (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2} {t
     (hok : callOk2 [] [(.rax, 69)] [] A B 9 S lim0 [cstk] [] = true)
     (hcv : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [(.rax, 69)] []) A B) = true)
     (hw : ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2)
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAm c t) g' st2 (rtRel (RelC c)))
       st1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
@@ -935,7 +935,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **The inner loop's next step** (`c298`, `c466`, back to themselves): the pair's two weights
 zero, not the loop's last step. -/
 theorem inner_next (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAal : A.aliases = [reAlias])
     (hAbd : A.bounds = alignFact 0 16 :: [(.var 66, 1489)])
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hpc : st'.pc = Host.addrOf (k + A.i))
@@ -945,7 +945,7 @@ theorem inner_next (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
     (hend : endTest.eval (A.envAt k g st.data) = false) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH A (PAi c t) g' st' ∧ sOf g' = sOf g ∧ tOf g' = tOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH A (PAi c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = tOf g + 1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -989,7 +989,7 @@ theorem inner_next (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
 /-- **The next slot of phase `a`** (`c298` to `c289`, `c466` to `c457`): the inner loop's last
 step's weights zero, so slot `s` is not weighted; `s + 1` below the slots. -/
 theorem slot_next (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias])
     (hBrs : B.rs = rs0 ++ [(76, 8), (65, 1536)]) (hBal : B.aliases = [reAlias])
@@ -1004,7 +1004,7 @@ theorem slot_next (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat 
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
     (hend : endTest.eval (A.envAt k g st.data) = true) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PA c t) g' st' ∧ sOf g' = sOf g + 1 := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PA c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1 := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data
@@ -1131,7 +1131,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **Phase `a`'s inner loop's facts at the cut**: the pair's weights and the loop's end. -/
 theorem PAi.conds (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) :
     ∃ t' < 32, g 66 = BitVec.ofNat 64 (48 * t') ∧
       (∀ z < 2 * t', (wM c t).getD (64 * sOf g + z) 0 = 0) ∧
@@ -1147,7 +1147,7 @@ theorem PAi.conds (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat �
 
 /-- **A weight of the pair nonzero**: slot `s` weighted. -/
 theorem PAi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)]) {o : Nat} (ho : o < 2)
     (h : (wTest o).eval (A.envAt k g st.data) = false) :
     ProverAsm.Model.KeccakGkr.slotW (wM c t) (sOf g) = true := by
@@ -1160,7 +1160,7 @@ theorem PAi.weighted (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat
 
 /-- **The inner loop's last step, both weights zero**: slot `s` not weighted. -/
 theorem PAi.zero (he : Entry c) {A : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st)
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAi c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8), (65, 1536)])
     (h0 : (wTest 0).eval (A.envAt k g st.data) = true)
     (h1 : (wTest 1).eval (A.envAt k g st.data) = true)
@@ -1281,7 +1281,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **`malloc(32)`'s block not null** (`c317` to `c319`, `c489` to `c491`): the block, region `9`,
 a block of the run. -/
 theorem first_block (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Nat → BitVec 64}
-    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAm c t) g st)
+    {st st' : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH A (PAm c t) g st (rtRel (RelC c)))
     (hArs : A.rs = rs0 ++ [(76, 8)]) (hAlab : A.labels = entryC.labels)
     (hAal : A.aliases = [reAlias]) (hBrs : B.rs = rs0 ++ [(76, 8), (69, 32)])
     (hBal : B.aliases = [reAlias]) (hBbd : B.bounds = [alignFact 0 16])
@@ -1291,7 +1291,7 @@ theorem first_block (he : Entry c) {A B : Cut2} {t : Nat} (ht : t ≤ 1) {g : Na
     (hcv : (A.dirty ++ lim0).all (covered [] [] A B) = true)
     (hne : (SBool.cmp .eq .W64 (.bin .and .W64 (.var 69) (.var 69)) (.lit 0)).eval
       (A.envAt k g st.data) = false) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAb c t) g' st' ∧ sOf g' = sOf g := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH B (PAb c t) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g := by
   have hP := hA.p
   have hA0 : A.rs[0]? = some (17, 2016) := by rw [hArs]; rfl
   let env := A.envAt k g st.data

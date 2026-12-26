@@ -109,7 +109,7 @@ theorem Ok.fabS (hx : Ok x) {n : Nat} (hn : n ≤ x.S' + 8) {p : BitVec 64}
 /-- **A block task's facts across a walk** writing only the frame's region. -/
 theorem PR.leaf (hx : Ok x) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 x.Out H A P g st) (hrs : A.rs = rs9) {S : SState}
+    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hw : writesWithin S [(4, 0, 1320)] = true)
     (h : PR x g st.data) : PR x g st'.data ∧
       SameOutside st.data.dmem st'.data.dmem (fun a ↦ ¬ x.σ0.own a ∧ ¬ Unm x.m0 a ∧
@@ -130,7 +130,7 @@ theorem PR.leaf (hx : Ok x) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 �
 /-- **The rounds' facts across a walk** writing only the frame's region. -/
 theorem PL.leaf (hx : Ok x) {A : Cut2} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 x.Out H A P g st) (hrs : A.rs = rs9) {S : SState}
+    (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hw : writesWithin S [(4, 0, 1320)] = true)
     {n M : Nat} (hM : 25 * M ≤ x.slots) (h : PL x g n M st.data) : PL x g n M st'.data := by
   obtain ⟨hpr, h43, h1, h2, hstu, hseg⟩ := h
@@ -150,13 +150,13 @@ theorem Ok.segs_le (hx : Ok x) {r : Nat} (hr : r ≤ 24 - x.depth) : 25 * (r / x
 to `r`'s, round `r + 1`'s start. -/
 theorem next_round (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st) (hrs : A.rs = rs9)
+    (hA : At2 k x.m0 48 x.Out (Hh x) A P g st (rtRel x.σ0.own)) (hrs : A.rs = rs9)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + c586.i)) (hw : writesWithin S [(4, 0, 1320)] = true)
     (hok : edgeOk2 σNext A c586 9 S [(4, 0, 1320)] = true)
     (hcov : (A.dirty ++ [(4, 0, 1320)]).all (covered σNext [] A c586) = true)
     (hpl : PL x g (rnd g) (rnd g / x.depth + 1) st.data) (hlt : rnd g < 24 - x.depth) :
-    ∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' ∧ LowEq g g' ∧ rnd g' = rnd g + 1 := by
+    ∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = rnd g + 1 := by
   have hpl' := PL.leaf hx hA hrs hm hw (hx.segs_le (r := rnd g) (by omega)) hpl
   obtain ⟨⟨hb0, h32, h38, hrt, h42⟩, h43, h1, h2, hstu, hseg⟩ := hpl'
   have hB := hb0.1
@@ -180,9 +180,9 @@ theorem next_round (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
 
 /-- **The first `lanes` call**: segment `0`, from the inputs sliced. -/
 theorem c507_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st) :
+    {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c507 (P507 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      ∃ g', At2 k x.m0 48 x.Out (Hh x) c557 (P557 x) g' st' ∧ LowEq g g') st := by
+      ∃ g', At2 k x.m0 48 x.Out (Hh x) c557 (P557 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, h38, hrt, hstu⟩ := hA.p
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
@@ -228,10 +228,10 @@ theorem c507_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.S') {g : N
 /-- **After the first `lanes`**: the frees when `depth = 24` (the only segment committed), else
 round `1`. -/
 theorem c557_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (Hh x) c557 (P557 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (Hh x) c557 (P557 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' ∧ LowEq g g' ∧ rnd g' = 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' ∧ g' 25 = g 25) st := by
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) c586 (P586 x) g' st' (rtRel x.σ0.own) ∧ LowEq g g' ∧ rnd g' = 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g' st' (rtRel x.σ0.own) ∧ g' 25 = g 25) st := by
   obtain ⟨⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, h38, hrt, h42⟩, hstu, hseg⟩ := hA.p
   have hB' := hB
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB

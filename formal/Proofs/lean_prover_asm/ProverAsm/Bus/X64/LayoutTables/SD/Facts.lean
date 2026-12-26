@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.LayoutTables.SD.Cuts
 public import ProverAsm.Bus.X64.LayoutTables.Term.Alloc
+public import Elf.X64.Sym.Cfg.RtKeep
 
 /-!
 # `state_derived`: the entry state

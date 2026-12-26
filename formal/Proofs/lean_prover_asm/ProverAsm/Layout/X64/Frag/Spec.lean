@@ -31,7 +31,7 @@ theorem layoutOfFrag_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (
   intro hSl hlo σ pool wp cell T sc m h
   have hS8 : 8 ≤ S := by omega
   have h0 := start_at (k := k) h hS8 (Out := OutL S σ m) (H := fun _ _ => False) (P := P0 m) (fun _ hp => hp.2) rfl
-  exact (start_call hp h hSl hlo h0).bind fun st hst =>
+  exact (start_call hp h hSl hlo h0.toRel).bind fun st hst =>
     hst.elim (fun ⟨_, hA⟩ => cL_exit hp h hS8 hA) fun hs => .done _ (.inr (.inr hs))
 
 #guard_axioms layoutOfFrag_spec

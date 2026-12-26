@@ -78,7 +78,7 @@ stack, the runtime's memory and what was unmapped; the mapped memory kept; the s
 the return address in place. -/
 structure MemOk (n S : Nat) (σ : RtState) (m : MachineData) (d : DataMem) : Prop where
   same : ∀ p, ¬ scratch m S p → ¬ σ.own p → (m.dmem.get? p).isSome → d.get? p = m.dmem.get? p
-  kept : Kept m.dmem d
+  kept : KeptOff σ.own m.dmem d
   saves : Saves n m d
   ret : ∀ j < 8, d.get? (rspOf m + BitVec.ofNat 64 j) = m.dmem.get? (rspOf m + BitVec.ofNat 64 j)
 
@@ -334,6 +334,16 @@ theorem Ctx.JS_dT (hx : Ctx n S S' y cell tasks P inputs W σ c m) {dT : DataMem
     (hT : MemOk n S σ m dT) {p : BitVec 64} (hp : JS y cell inputs W p) : dT.get? p = m.dmem.get? p :=
   hT.same p (fun h ↦ hx.JS_off hp (by rw [scratch_iff hx.st] at h; omega))
     (hx.offRt p (.inl hp)).1 (hx.JS_mapped hp)
+
+/-- A frame byte is not the runtime's. -/
+theorem Ctx.frame_off (hx : Ctx n S S' y cell tasks P inputs W σ c m) {o : Nat} (ho : o < fr n + 8) :
+    ¬ σ.own (fb n m + BitVec.ofNat 64 o) := by
+  have := hx.rsp_ge
+  have := hx.rsp_lt
+  have := hx.fr_le
+  refine (hx.offRt _ (.inr ?_)).1
+  rw [scratchRet_iff hx.st, hx.fb_add_toNat ho]
+  omega
 
 /-- A word of the view is a job byte. -/
 theorem word_JS {y : SlotView} {cell : BitVec 64} {inputs W : BitVec 64 → Prop}

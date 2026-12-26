@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.Leaves.Facts
 public import ProverX64V3Clmul.Pool.Leaves.State
 public import ProverAsm.Bus.X64.Kit
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Runtime.LibcWitness.Heap
 
 /-!
@@ -97,7 +98,7 @@ theorem Ok.inputNotOut (hx : Ok x) {p : BitVec 64} (hp : x.y.inputs p) : ¬ x.Ou
 outer memory and the unmapped bytes. -/
 theorem Ok.inputsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st)
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own))
     (hd : c.dirty = [(0, 0, fsz)]) (hr0 : c.rs[0]? = some (17, fsz + 8)) (hH : ∀ a, ¬ H g a) :
     ∀ p, x.y.inputs p → st.data.dmem.get? p = x.m0.dmem.get? p := by
   intro p hp
@@ -126,7 +127,7 @@ theorem Ok.inputsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → Bi
 /-- **What the job reads holds at every cut.** -/
 theorem Ok.readsAt [Host] {k : Nat} (hx : Ok x) {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st)
+    {st : MachineState} (hA : At2 k x.m0 fsz x.Out H c P g st (rtRel x.σ0.own))
     (hd : c.dirty = [(0, 0, fsz)]) (hr0 : c.rs[0]? = some (17, fsz + 8)) (hH : ∀ a, ¬ H g a) :
     x.y.ReadsAt st.data.dmem :=
   hx.reads (hx.inputsAt hA hd hr0 hH)

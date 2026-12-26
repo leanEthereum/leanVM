@@ -149,6 +149,7 @@ theorem Cut.In.inherit [Kraken.Labels] {σ : List (Nat × Sym)} {ex : List Nat} 
 end
 
 variable [Host] {Rd Wr : BitVec 64 → Prop} {k : Nat} {m0 : MachineData} {fsz : Nat}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- `At.walk` within `Rd` and `Wr` (`walk_thenAcc`). -/
 theorem At.walkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {A : Cut}
@@ -170,7 +171,7 @@ theorem At.walkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List
 theorem At2.walkAcc {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) {lv : List Leaf}
+    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) →
@@ -198,7 +199,7 @@ theorem Cut.In.next {A B : Cut2} {g : Nat → BitVec 64} {d : MachineData} {σ :
 theorem At2.walkIn {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st) (hin : A.In Rd Wr g) {lv : List Leaf}
+    (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) (hin : A.In Rd Wr g) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' →
@@ -212,7 +213,7 @@ theorem At2.walkR {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) {code : List Directive}
     {jt : List (Nat × Nat)} {cuts : List Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel)
     (hin : A.In Rd Wr g) {lv : List Leaf} (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually tr R st') lv) :
@@ -265,7 +266,7 @@ theorem panic_walkR {tr : MachineState → (MachineState → Prop) → Prop}
 theorem At2.callR {tr : MachineState → (MachineState → Prop) → Prop} {Out : BitVec 64 → Prop}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    {S : SState} (hA : At2 k m0 fsz Out H A P g st) {st1 : MachineState}
+    {S : SState} (hA : At2 k m0 fsz Out H A P g st rel) {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
     {Qc : MachineData → MachineData → Prop}
     {l : Label} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i)) {Pc : MachineData → Prop}
@@ -276,7 +277,7 @@ theorem At2.callR {tr : MachineState → (MachineState → Prop) → Prop} {Out 
     (hok : callOk2 σ res resM A B p S lim clim cp = true)
     (hB : ∀ st2 : MachineState, Qc st1.data st2.data →
       CallEff (A.envAt k g st.data) Out m0 B (gC σ res resM (A.envAt k g st.data) st2.data) p clim
-        Rc st1.data st2.data ∧
+        Rc st1.data st2.data rel ∧
       (∀ c ∈ cp, ∀ j < c.2.2, st2.data.dmem.get?
         ((B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data).base c.1 +
           BitVec.ofNat 64 j) =
@@ -293,7 +294,7 @@ theorem At2.callR {tr : MachineState → (MachineState → Prop) → Prop} {Out 
         InLim (B.envAt k (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res resM (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res resM (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually tr (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2)
+    Eventually tr (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 rel)
       st1 :=
   call_leafR hpc hspec hPc fun _ hpc2 hsp2 hq =>
     .done _ (At2.call_result hA hm hi hok hpc2 hsp2 hq hB)
@@ -303,12 +304,13 @@ theorem Cfg.spec2R {tr : MachineState → (MachineState → Prop) → Prop} {Out
     (node : Nat → Cut2) (heap : Nat → (Nat → BitVec 64) → BitVec 64 → Prop)
     (fact : Nat → (Nat → BitVec 64) → MachineData → Prop)
     (μ : Nat → (Nat → BitVec 64) → MachineData → Nat) {Q : MachineState → Prop}
-    (step : ∀ j g st, At2 k m0 fsz Out (heap j) (node j) (fact j) g st →
+    (step : ∀ j g st, At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel →
       Eventually tr (fun st' => Q st' ∨ ∃ j' g',
-        At2 k m0 fsz Out (heap j') (node j') (fact j') g' st' ∧ μ j' g' st'.data < μ j g st.data) st)
+        At2 k m0 fsz Out (heap j') (node j') (fact j') g' st' rel ∧ μ j' g' st'.data < μ j g st.data) st)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (h : At2 k m0 fsz Out (heap j) (node j) (fact j) g st) : Eventually tr Q st :=
-  loop (fun n st => ∃ j g, n = μ j g st.data ∧ At2 k m0 fsz Out (heap j) (node j) (fact j) g st)
+    (h : At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel) : Eventually tr Q st :=
+  loop (fun n st => ∃ j g, n = μ j g st.data ∧
+      At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel)
     (fun _ st ⟨j, g, hn, h⟩ => Eventually.monoR (step j g st h) fun _ h' =>
       h'.imp id fun ⟨j', g', h2, hlt⟩ => ⟨_, hn ▸ hlt, j', g', rfl, h2⟩) ⟨j, g, rfl, h⟩
 

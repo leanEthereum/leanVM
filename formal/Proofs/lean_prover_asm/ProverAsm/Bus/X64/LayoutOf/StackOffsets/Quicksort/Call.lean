@@ -105,16 +105,21 @@ theorem callee_scratch (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' :
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
 theorem callee_rtPre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hkeep : Keeps σ S m0 d.dmem) (hinv : rt.Inv σ d.dmem) : RtPre rt S' σ d := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h128 := ProverAsm.Commit.X64.toNat_sub_ofNat (x := rspOf m0) (n := 128) (by omega)
   refine ⟨⟨by rw [hd, h128]; omega, by rw [hd, h128]; omega, fun i hi => ?_⟩, hinv,
-    LibcWitness.LiveApart.kept hpre.1.2.2.1 hk,
+    ProverAsm.Runtime.LiveApart.kept_rt hpre.1.2.2.1 hk,
     fun a ha => hpre.1.2.2.2.1 a (callee_stack hpre hS' hd ha).1,
     LibcWitness.GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ (got_mine hpre hl hi),
     fun l hl i hi h => hpre.1.2.2.2.2.2 l hl i hi (callee_stack hpre hS' hd h).1⟩
-  have := hk _ (hpre.1.1.2.2 (S - 128 - S' + i) (by omega))
+  have hsc : scratchRet m0 S (rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 128 - S' + i)) := by
+    unfold scratchRet InRange
+    have hcan : ∀ x y : BitVec 64, x + y - x = y := fun x y => by bv_omega
+    rw [hcan, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show S - 128 - S' + i < 2 ^ 64 by omega)]
+    omega
+  have := hk.getRt (hpre.1.2.2.2.1 _ hsc) (hpre.1.1.2.2 (S - 128 - S' + i) (by omega))
   have he : rspOf m0 - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - 128 - S' + i) =
       rspOf d - BitVec.ofNat 64 S' + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -183,7 +188,7 @@ is in the call's written ranges `clim`. -/
 theorem call_eff (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
     (hS' : S' + 128 ≤ S) {A B : Cut2} {g g' : Nat → BitVec 64} {d0 d1 d2 : MachineData}
     {p : Nat} {clim : List (Nat × Nat × Nat)} (hreg : RegsOk σ S m0 A g)
-    (hk1 : Kept d0.dmem d1.dmem) (hk01 : Kept m0.dmem d1.dmem) (hwf : (A.envAt k g d0).WFRo)
+    (hk1 : Kept d0.dmem d1.dmem) (hk01 : KeptRel (rtRel σ.own) m0.dmem d1.dmem) (hwf : (A.envAt k g d0).WFRo)
     (hd : rspOf d1 = rspOf m0 - BitVec.ofNat 64 128) {G : BitVec 64 → Prop}
     (hG : ∀ a, G a → VS m0 a) (hpost : RtPost rt S' σ σ G d1 d2)
     (hcl : ∀ r b n, (A.regions g)[r]? = some (b, n) → r ∈ A.born → ∀ i < n,
@@ -191,7 +196,7 @@ theorem call_eff (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     CallEff (A.envAt k g d0) (Out σ S m0) m0 B g' p clim
       (fun a => (σ.own a ∨ scratch d1 S' a ∨ G a ∨ (d1.dmem.get? a).isNone) ∧
         ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) → ∀ i < n,
-          a ≠ b + BitVec.ofNat 64 i) d1 d2 where
+          a ≠ b + BitVec.ofNat 64 i) d1 d2 (rtRel σ.own) where
   frame a ha := by
     refine hpost.2.2.2.1 a fun h => ?_
     by_cases hin : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.regions g)[r]? = some (b, n) →
@@ -214,17 +219,16 @@ theorem call_eff (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     · exact .inl (.inl h)
     · exact .inl (callee_scratch hpre hS' hd h).1
     · exact .inl (.inr (.inr (hG a h)))
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := hk01 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
+    · rcases hk01.isNoneRt h with h1 | h1
+      · exact .inl (.inl h1)
+      · exact .inr h1
   apart r b n hr i hi h := h.2 r b n hr i hi rfl
-  kept := hpost.1.2
-  saved := hpost.1.1
+  kept := hpost.keep.map_rt (f := fun R a => ((σ.own a ∨ scratch d1 S' a ∨ G a ∨
+      (d1.dmem.get? a).isNone) ∧ ∀ (r : Nat) (b : BitVec 64) (n : Nat),
+      (A.regions g)[r]? = some (b, n) → ∀ i < n, a ≠ b + BitVec.ofNat 64 i) ∧ (R a ∨ Unm m0 a))
+    fun a h => ⟨⟨.inl h, fun r b n hr i hi he =>
+      ((hreg r b n hr).not_callee hpre hS hS' hd hi).1 (he ▸ h)⟩, .inl h⟩
+  saved := hpost.regs
 
 /-- **A call leaf** to the cut after the call: the callee returns with `RtPost` over `G`, bytes of
 `v` and the scratch, the direction flag clear; or it stops. Where `G` meets a born region of the
@@ -232,7 +236,7 @@ cut, it is in the call's written ranges `clim`. -/
 theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
     (hS' : S' + 128 ≤ S) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
-    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st)
+    (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty)
     (hbd : B.bounds = []) (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128)
@@ -258,13 +262,13 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
         (fun a => σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) →
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_callOk2 hok
   set E := A.envAt k g st.data with hE
   set g' := gOf σ' E with hg'
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk01 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hkeep1 := keeps_leaf hpre hS hA hcA hregA.bornVS hm hww
   have e17 : g' 17 = rspOf m0 - BitVec.ofNat 64 128 := by
     rw [← base17 hA]
@@ -284,12 +288,12 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
       · exact ha.2.1 h
       · exact ha.2.2.1 (callee_scratch hpre hS' hrsp h).2.2
       · exact ha.2.2.2 (hG a h)
-      · have := hk01 a ha.1
+      · have := hk01.getRt ha.2.1 ha.1
         rw [Option.isNone_iff_eq_none.mp h] at this
         cases this).trans (hkeep1 a ha)
   rw [gC_nil]
   refine ⟨call_eff hpre hS hS' hregA hk1 hk01 hA.wf hrsp hG hpost hcl,
-    (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans hpost.1.2) hreg hba,
+    (fun cc hcc => by cases hcc), fresh_of hpre hS (hk01.trans_rt hpost.keep (fun _ h => h) fun _ h => .inl h) hreg hba,
     hal st2.data hkeep2, (fun q hq => by rw [hbd] at hq; cases hq), (fun a h => ?_),
     hdf2, hpost.2.1, hreg, hba, hQ' st2.data hq hkeep2 hpost.2.2.2.1⟩
   rcases h with h | h
@@ -330,7 +334,7 @@ theorem mem_keySort_window {ys : List Nat} {o m x : Nat}
 /-- **`sort4_stable`'s precondition** on the four words of `xs` from the `o`th, its output at the
 scratch's word `j`. -/
 theorem sort4_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) (hdf : d.df = false) (hkeep : Keeps σ S m0 d.dmem)
     (hv : UsizesAt d.dmem (reg m0 .rdi) xs) {o j : Nat} (ho : o + 4 ≤ xs.length)
     (hj : j + 4 ≤ (reg m0 .rcx).toNat)
@@ -363,7 +367,8 @@ theorem sort4_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' +
   · rw [hrdi]; exact UsizesAt.window hv (by decide) ho
   · rw [hrsi]
     intro i hi
-    have := hk _ (hms (8 * j + i) (by omega))
+    have := hk.getRt (VS.ok hpre (Or.inr (inRange_lt (show 8 * j + i < 8 * (reg m0 .rcx).toNat by omega)))).1
+      (hms (8 * j + i) (by omega))
     rwa [addr_add]
   · rw [hrdx]; exact sizes_of hpre hkeep
   · rw [hrcx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hsp.1.1; unfold NoWrap at this; omega)]
@@ -424,7 +429,7 @@ theorem InVS.ok (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {x : BitVec 6
 /-- **`bidirectional_merge`'s precondition**: the runs `l` and `r` at RDI, the destination at RDX,
 both ranges of `v` or the scratch and apart. -/
 theorem merge_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' + 128 ≤ S)
-    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : Kept m0.dmem d.dmem)
+    {d : MachineData} (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 128) (hk : KeptRel (rtRel σ.own) m0.dmem d.dmem)
     (hinv : rt.Inv σ d.dmem) (hdf : d.df = false) (hkeep : Keeps σ S m0 d.dmem) {l r : List Nat}
     (hsrc : UsizesAt d.dmem (reg d .rdi) (l ++ r)) (hrsi : (reg d .rsi).toNat = (l ++ r).length)
     (hl : l.length = (l ++ r).length / 2) (h2 : 2 ≤ (l ++ r).length) (hls : l.Pairwise (KeyLe sizes))
@@ -443,7 +448,7 @@ theorem merge_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS' : S' +
       (List.pairwise_cons.mp (List.pairwise_cons.mp hpw).2).2 (a' := (c, 16)) (by simp)
     exact this
   refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, hsrc, hrsi, hl, h2, hls, hrs, hnd, hlt,
-    fun i hi => hk _ (hd4 i hi), by rw [hrcx]; exact (clos_of hpre hkeep).2, ?_, hdf⟩
+    fun i hi => hk.getRt (hd1.2.1 i hi) (hd4 i hi), by rw [hrcx]; exact (clos_of hpre hkeep).2, ?_, hdf⟩
   rw [hrcx]
   refine callee_regions hpre hS' hd (fun x hx => ?_) ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

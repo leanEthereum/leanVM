@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Shim.Copy
 import ProverAsm.Heavy
 public meta import Elf.X64.Sym.Cfg.EdgeFast
 public meta import ProverX64V3Clmul.Shim.Cuts
+import all ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
 public meta import ProverX64V3Clmul.Shim.Heap
 
@@ -66,7 +67,7 @@ variable [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : C
 `GW`'s. -/
 theorem prog_at' {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     (hr : RunOk PR c x r) {L F : Nat} (hgw : GW r L F g) (hw : ∀ w ∈ progW, w ∈ A.words) :
     BytesAt s.data.dmem (c.base + BitVec.ofNat 64 424) r.pbytes := by
   intro i hi
@@ -78,7 +79,7 @@ theorem prog_at' {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
 `g0, g0 + 1, …` from `off`: `fieldOf` reads the ghost. -/
 theorem frame_field {A : Cut2} (hA0 : A.rs[0]? = some (17, frameSize + 8))
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s)
+    {g : Nat → BitVec 64} {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out H A P g s (rtRel c.σ₀.own))
     {off g0 n : Nat} (hw : ∀ w ∈ wordsOf off g0 n, w ∈ A.words) {j : Nat} (hj : j < n) :
     fieldOf s.data.dmem (c.base + BitVec.ofNat 64 off) j = (g (g0 + j)).toNat := by
   have hb : ∀ i < 8, s.data.dmem.get? (c.base + BitVec.ofNat 64 off + BitVec.ofNat 64 (8 * j) +
@@ -115,7 +116,7 @@ theorem witness_frame (hr : RunOk PR c x r) {d : DataMem}
 
 /-- **A list of the frame's ranges as a callee's objects.** -/
 theorem callerObjs_frame (he : EntryHyp c x R) {σ : RtState} {d : MachineData}
-    (hn : RtNow c σ d.dmem) (hk : Kept c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
+    (hn : RtNow c σ d.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d.dmem) (hrsp : rspOf d = c.base)
     {L : List (BitVec 64 × Nat)}
     (hL : ∀ q ∈ L, ∃ o n, q = (c.base + BitVec.ofNat 64 o, n) ∧ 8 ≤ o ∧ 0 < n ∧ o + n ≤ frameSize + 8) :
     CallerObjs σ d c.S L := fun q hq ↦ by
@@ -139,23 +140,16 @@ theorem resM13_none {j : Nat} (hj : j < 70 ∨ 83 ≤ j) : resM13.find? (fun q �
 
 /-- A byte the runtime owned at `σ` or that was not data memory in `d`, the entry's data memory
 kept until `d`, is fresh. -/
-theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c σ d) (hk : Kept c.m0.dmem d)
+theorem fresh_of_new {σ : RtState} {d : DataMem} (hn : RtNow c σ d) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d)
     {a : BitVec 64} (h : σ.own a ∨ (d.get? a).isNone) : c.Fresh a := by
   rcases h with h | h
   · exact hn.2.2.2 a h
-  · refine .inr ?_
-    unfold Unm
-    cases h0 : c.m0.dmem.get? a with
-    | none => rfl
-    | some _ =>
-      have := hk a (by rw [h0]; rfl)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
+  · exact hk.isNoneRt h
 
 /-- **The blocks to give back after a call that hands out `bl`** (`Owned` since `d1`, the runtime
 at `σ` then): `bl` then the old ones `old`, live at `σ'`, as in the memory `d2` after the call. -/
 theorem todo_owned {σ σ' : RtState} {old bl : List HeapBlock} {dh : DataMem} {d1 : MachineData}
-    {d2 : DataMem} (hn : RtNow c σ d1.dmem) (hk : Kept c.m0.dmem d1.dmem)
+    {d2 : DataMem} (hn : RtNow c σ d1.dmem) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem d1.dmem)
     (ht : TodoOk c σ old dh d1.dmem) (hO : Owned σ d1 σ' bl) (hold : ∀ b ∈ old, b ∈ σ'.live) :
     TodoOk c σ' (bl ++ old) d2 d2 := by
   refine ⟨List.nodup_append.mpr ⟨hO.1, ht.1, fun b hb b' hb' he ↦ ?_⟩, fun b hb ↦ ?_⟩
@@ -192,7 +186,7 @@ theorem frame_held (he : EntryHyp c x R) {o n : Nat} (hon : o + n ≤ frameSize 
 with `PF` in the memory the call leaves (or an allocation failure), then the entry's end. -/
 theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s) :
+    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own)) :
     Eventually (step1 Host.exe) (Final C c x) s := by
   have he := H.he
   have hr := H.hr
@@ -321,7 +315,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       · exact absurd h hns
       · rw [Option.isNone_iff_eq_none.mp h] at hsome
         cases hsome
-    have hk2 : Kept c.m0.dmem s2.data.dmem := hk1.trans hrp.1.2
+    have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk1.trans_rt hrp.keep (fun _ h ↦ h) hn1.2.2.2
     refine ⟨callEff_rt he rfl rfl hA hrp hn1.2.2.2 hk1 hrsp1 (G := fun _ ↦ False)
         (fun a h ↦ .inl ⟨(0, 48, 344), List.mem_singleton_self _, c.base, frameSize + 8, hb0, ?_⟩)
         (fun _ h ↦ h.elim) (fun r' b n h6 hr' ↦ absurd (regions_lt hr') (by
@@ -351,7 +345,7 @@ theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
       have hmap : Mapped s2.data.dmem (c.base + BitVec.ofNat 64 48 + BitVec.ofNat 64 (8 * k)) 8 :=
         fun i hi ↦ by
           rw [addr_add, addr_add]
-          exact hk2 _ (held_frame he (by omega)).1
+          exact hk2.getRt (held_frame he (by omega)).2.1 (held_frame he (by omega)).1
       simp only [resF, gC, List.find?_nil, resM13_find hk, Env.base_eq hb0]
       rw [show c.base + BitVec.ofNat 64 (48 + 8 * k) = c.base + BitVec.ofNat 64 48 +
         BitVec.ofNat 64 (8 * k) from (addr_add _ _ _).symm, word_eq hmap, BitVec.toNat_ofNat,

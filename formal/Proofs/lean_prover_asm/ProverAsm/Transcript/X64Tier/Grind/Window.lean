@@ -44,11 +44,11 @@ theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × N
     (hf : ∀ b ∈ f, b ∈ c.old := by simp) :
     ¬σ'.own c.it ∧ ¬PoolReads c.p c.wp c.T c.cell c.sc.tbs c.sc.off d.dmem c.it := by
   have hg : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨fun ho => ?_, fun hr => he.itReads ?_⟩
-  · rcases hrt.2.2.2.2.2.2 _ ho with h | h | ⟨r, hr, h⟩
+  · rcases disp_owns hrt ho with h | h | ⟨r, hr, h⟩
     · exact (it_off he).2.1 h
     · have := he.inTask.1 0 (by decide)
       rw [show c.it + BitVec.ofNat 64 0 = c.it from BitVec.add_zero _] at this
@@ -63,7 +63,7 @@ theorem it_rt {σ' : RtState} {f : List Region} {lines' : Nat → BitVec 64 × N
       exact (he.shared _ hg).1 ⟨_, List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, hi,
         List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩), h⟩
   · rcases hr with (h | h) | h
-    · exact .inl (.inl (hrt.2.2.2.1 _ h))
+    · exact (he.pool_it (.of_later hrt h)).elim
     · exact .inl (.inr h)
     · exact .inr h
 
@@ -84,7 +84,7 @@ theorem pl_frame {n : Nat} {g g' : Nat → BitVec 64} {d d' : MachineData} (hP :
   obtain ⟨hfs, hdf0, htm, hpos, h34, hn, h32, h33, hno, hold, σ', lines', hrt⟩ := hP
   have hito := it_off he
   have hgi : GrindShared c.p c.wp c.T c.tb c.cell c.m0.dmem c.it := by
-    refine .inr (.inr (.inr (.inr ?_)))
+    refine .inr (.inr ?_)
     show ((c.tb + addrOf inTaskDtpoffLabel) - (c.tb + addrOf inTaskDtpoffLabel)).toNat < 1
     rw [BitVec.sub_self]; decide
   refine ⟨?_, hdf.trans hdf0, ?_, ?_, ?_, hn, ?_, ?_, hno, fun q hq => (hs q fun h => (hW q h).elim
@@ -154,7 +154,7 @@ theorem dirtyW {A : Cut2} (hrs : A.rs = rsW) (hd : A.dirty = [(0, 0, 672), (3, 0
 /-- **`first_nonce`'s tables at a cut** whose dirty bytes are the frame and `IN_TASK` are as at the
 entry. -/
 theorem tables_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH A P g st)
+    {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH A P g st (rtRel c.R0))
     (hdirty : ∀ a, InLim (A.envAt k g st.data) A.dirty a →
       InRange c.stk.1 c.stk.2 a ∨ InRange c.it 1 a)
     {q : BitVec 64} (hq : InRegions (tableRegions firstNonceTables) q) :
@@ -173,7 +173,7 @@ theorem tables_keep {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 
 /-- **The window's facts after the window head's stores** (the frame's 72 to 160, `IN_TASK`). -/
 theorem pl_keep {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) NoH win (Pw c n) g st) {S : SState} {st' : MachineState}
+    (hA : At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0)) {S : SState} {st' : MachineState}
     (hm : Match (win.envAt k g st.data) S st'.data)
     (hlim : writesWithin S [(0, 72, 160), (3, 0, 1)] = true) {g' : Nat → BitVec 64}
     (hg : ∀ j, j ≠ 36 → g' j = g j) : Pl c n g' st'.data := by
@@ -203,16 +203,16 @@ theorem pl_keep {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
 /-- **The window head**: `IN_TASK` clear and `TOPOLOGY` initialized, so to the scan (fewer than two
 threads) or the dispatch (two or more), `IN_TASK` set. -/
 theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code k) {n : Nat}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH win (Pw c n) g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 672 (Out c) NoH win (Pw c n) g st (rtRel c.R0))
     {R : MachineState → Prop}
-    (kS : ∀ g st, At2 k c.m0 672 (Out c) NoH scan (fun g d => Pl c n g d ∧ g 36 = 0#64) g st →
+    (kS : ∀ g st, At2 k c.m0 672 (Out c) NoH scan (fun g d => Pl c n g d ∧ g 36 = 0#64) g st (rtRel c.R0) →
       Eventually (step1 Host.exe) R st)
-    (kD : ∀ g st, At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st →
+    (kD : ∀ g st, At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0) →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   obtain ⟨hl, hit⟩ := hA.p
   obtain ⟨hfs, hdf, htm, hpos, h34, hn, h32, h33, hno, -, σ', lines', hrt⟩ := hl
-  obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1
+  obtain ⟨perf, eff, hw0, hw8, hw16, hT, -⟩ := hrt.2.2.1.1.1
   have hb2 : (win.envAt k g st.data).base 2 = addrOf topologyLabel := hA.m.labels topologyLabel 2 rfl
   have hb3 : (win.envAt k g st.data).base 3 = c.it :=
     (Env.base_eq (env := win.envAt k g st.data) (r := 3) (b := g 34) (n := 1) rfl).trans h34
@@ -239,7 +239,7 @@ theorem win_spec (hp : Placed ProverX64V3Clmul.Transcript.ProverStateGrind.code 
     exact absurd hc.1 (by decide)
   · -- Two threads or more: the dispatch.
     have h2 : 2 ≤ c.T := by
-      have hpe := hrt.2.2.1.1
+      have hpe := hrt.2.2.1.1.1
       by_contra hlt
       have hs : eff + perf < 2 := by omega
       simp only [CondsOk, AllOf, SBool.eval, Sym.eval, hl0, hl8] at hc

@@ -193,14 +193,16 @@ theorem old_not_line {b : Region} (hb : b ∈ c.old) : b ∉ c.sc.blocks c.T := 
 /-- **The proof's `Vec` as at the entry**, its header (`TailAt`) and its old block (`OldAt`) kept, the
 block live at `σ'`. -/
 theorem vec_now {σ' : RtState} {d : MachineData} (ht : TailAt c d) (ho : OldAt c d)
-    (hk : Kept c.m0.dmem d.dmem) (hl : ∀ b ∈ c.old, b ∈ σ'.live) :
+    (hk : KeptRel (rtRel c.R0) c.m0.dmem d.dmem) (hl : ∀ b ∈ c.old, b ∈ σ'.live) :
     BytesVecAt σ' d.dmem (c.ps + BitVec.ofNat 64 proofOff) c.h.proof c.proof := by
   have h0 := he.ps.2.1
   have hso : SameOutside c.m0.dmem d.dmem (fun q => d.dmem.get? q ≠ c.m0.dmem.get? q) :=
     fun q hq => by by_contra h; exact hq h
   have hle := h0.1.2.2.2
   refine ⟨VecHdrAt.keep h0.1 hso fun i hi h => h ?_, fun b hb => ⟨hl b hb,
-    fun i hi => hk _ ((h0.2.1 b hb).2.1 i hi), (h0.2.1 b hb).2.2⟩,
+    fun i hi => Call.kept_at hk (not_R0_of he ⟨b, old_rest hb, inRange_add b.1 hi⟩
+      (he.old_off ⟨b, hb, inRange_add b.1 hi⟩).2.2.2.1 ((h0.2.1 b hb).2.1 i hi)) ((h0.2.1 b hb).2.1 i hi),
+    (h0.2.1 b hb).2.2⟩,
     BytesAt.keep h0.2.2 hso fun i hi h => h ?_⟩
   · rw [addr_add]
     exact ht (proofOff + i) (by unfold proofOff; omega) (by unfold proofOff psSize; unfold vecSize at hi; omega)
@@ -327,12 +329,12 @@ theorem reserve_leafS :
 /-- **From `ground`**: the challenge kept as the state's ground, then with 24 bytes free in the
 proof's block `push` (`kP`), its old block; else the call of `do_reserve_and_handle` (`kR`). -/
 theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st) {R : MachineState → Prop}
+    (hA : At2 k c.m0 672 (Out c) (HIt c) ground (Pg c x) g st (rtRel c.R0)) {R : MachineState → Prop}
     (kR : ∀ st', Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
         wGround.S0, .call reserveSym 499⟩ st' → Eventually (step1 Host.exe) R st')
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st → Eventually (step1 Host.exe) R st) :
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk hp hA wGround (by simp [AllOf, Stop.RetOk]; rfl) ⟨kR, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
@@ -421,11 +423,11 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
       fun b hb h => (he.old_off ⟨b, hb, h⟩).2.2.1 (by
         show (c.it - c.it).toNat < 1
         rw [BitVec.sub_self]; decide)⟩
-  exact kP _ _ (hA.next (B := push) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
+  exact kP _ _ ((hA.next (B := push) (H' := HIt c) (P' := Pp c x) hm hpc (σ := σPush) (p := 2) (lim := [(1, 0, 32)])
     (by decide +kernel) (push_fresh he mid hg5 hg17 h41) (push_alias mid hg5 h40 h41)
     (fun q hq => by cases hq)
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-    ⟨⟨σ', c.h.proof, lines', mid, h41⟩, h40, hx⟩)
+    ⟨⟨σ', c.h.proof, lines', mid, h41⟩, h40, hx⟩).relax_rt fun _ h => Call.R0_R h)
 
 end
 

@@ -56,12 +56,12 @@ theorem eTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
 /-- **The padding's last element**, from `eTS` to `eTL`. -/
 theorem eTS_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eTS (TabS rt σ0 m0 8 rTE 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8) g' st') st :=
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8 55 (24 * 8 - 24)) g' st') st :=
   g_tabLast hp hpre hS wETS eTS_edge eTS_within eTS_cov (by decide) (by decide) hA
 
 /-- **SET's `Table`** at the frame's 920, from `eTL` to F's entry `fE`. -/
 theorem eTL_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8) g st) :
+    {st : MachineState} (hA : AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8 55 (24 * 8 - 24)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st') st :=
   g_table (i := 2) (op := 2) (ot := 920) hp hpre hS wETL eTL_edge eTL_within eTL_cov rfl rfl rfl rfl rfl (by decide)
     (by decide) tab2 (by decide) (by decide) (by decide) (by decide) (by decide) eTL_words.2.2.2.2

@@ -85,14 +85,6 @@ theorem Env0.fbase_toNat (c : Env0 rt S σ0 dim m0) : (fbase m0).toNat = (rspOf 
   have := c.rsp; have := c.hS
   exact toNat_sub_of_le (by omega)
 
-/-- **The frame's region** is data memory that does not wrap around, all along the run. -/
-theorem Env0.frame_ok (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) :
-    Mapped d (frameLo m0) 6648 ∧ NoWrap (frameLo m0) 6648 := by
-  have := c.rsp; have := c.hS
-  refine ⟨fun i hi => ht.kept _ (mapped_sub c.pre.1.1.2.2 (j := 6640) (by omega) (by omega) i hi), ?_⟩
-  show _ + _ ≤ _
-  rw [c.frameLo_toNat]; omega
-
 /-- A byte of the frame's region is one of the entry's stack or its return address: mapped at the entry and not the
 runtime's. -/
 theorem Env0.frame_byte (c : Env0 rt S σ0 dim m0) {i : Nat} (hi : i < 6648) :
@@ -103,6 +95,14 @@ theorem Env0.frame_byte (c : Env0 rt S σ0 dim m0) {i : Nat} (hi : i < 6648) :
   rw [inRange_iff (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega),
     Sym.toNat_add_ofNat _ _ (by rw [c.frameLo_toNat]; omega), c.frameLo_toNat]
   omega
+
+/-- **The frame's region** is data memory that does not wrap around, all along the run. -/
+theorem Env0.frame_ok (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 m0 σ d) :
+    Mapped d (frameLo m0) 6648 ∧ NoWrap (frameLo m0) 6648 := by
+  have := c.rsp; have := c.hS
+  refine ⟨fun i hi => ht.kept _ (c.frame_byte hi).2 (c.frame_byte hi).1, ?_⟩
+  show _ + _ ≤ _
+  rw [c.frameLo_toNat]; omega
 
 theorem frame_wf (c : Env0 rt S σ0 dim m0) {d : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem)
     (ret : BitVec 64 := 0) : (frameEnv m0 d ret).WF :=
@@ -185,7 +185,7 @@ theorem Env0.table (c : Env0 rt S σ0 dim m0) {d : DataMem} (ht : Traj rt S σ0 
     rw [stackOf, toNat_sub_of_le hr.1] at hA
     omega
   have hOut : (reg m0 .rdi).toNat + nttBytes ≤ 2 ^ 64 := (hreg.1 _ List.mem_cons_self).1.1
-  refine ⟨fun i hi => ?_, fun i hi => ht.kept _ (hM i hi), hW, hA', hal, fun i hi => ⟨hM i hi, hown i hi⟩⟩
+  refine ⟨fun i hi => ?_, fun i hi => ht.kept _ (hown i hi) (hM i hi), hW, hA', hal, fun i hi => ⟨hM i hi, hown i hi⟩⟩
   rw [ht.same _ fun hal' => ?_]
   · exact hB i hi
   rcases hal' with h1 | h1 | h1 | h1

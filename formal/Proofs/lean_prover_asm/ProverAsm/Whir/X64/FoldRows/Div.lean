@@ -62,7 +62,7 @@ theorem gDiv_eq {g : Nat → BitVec 64} {q rm : Nat} (i : Nat) (hi : p2021 i = f
 theorem div_step {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64)
     (hp : Placed ProverX64V3Clmul.Whir.WhirLanesFoldRows.code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) {c32 : Bool}
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) A (PD rt σ0 m0 rows.length w c32) g st)
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) A (PD rt σ0 m0 rows.length w c32) g st (rtRel σ0.own))
     (hdir : ProverX64V3Clmul.Whir.WhirLanesFoldRows.code[A.i]? = some (divDir wd .rbp)) (hfree : A.S.freeOf p2021 = true)
     (hbase : A.rs.all (fun q => !p2021 q.1) = true) (hBi : B.i = A.i + 1)
     (hedge : edgeOk2 [] A B 5 (((A.S.setReg .rax (some (.var 20))).setReg .rdx (some (.var 21))).setFlags
@@ -72,14 +72,14 @@ theorem div_step {A B : Cut2} {wd : Width} (hwd : wd = .W32 ∨ wd = .W64)
     (hq : udivW wd (reg st.data .rax) (reg st.data .rbp) = BitVec.ofNat 64 (rows.length / (2 * w)))
     (hrm : umodW wd (reg st.data .rax) (reg st.data .rbp) = BitVec.ofNat 64 (rows.length % (2 * w))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) B (PQ rt σ0 m0 rows.length w c32) g' st') st := by
+      At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) B (PQ rt σ0 m0 rows.length w c32) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen', -, hw0, hw2, -⟩ := pre_parts hpre
   have hnlt : rows.length < 2 ^ 64 := by rw [← hlen']; exact (reg m0 .rdx).isLt
   rcases st with ⟨d, pc⟩
   have hdf := hA.p.1
   have hrt := hA.p.2.1
   set g' := gDiv g (rows.length / (2 * w)) (rows.length % (2 * w)) with hg'
-  have hA' : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) A (PD rt σ0 m0 rows.length w c32) g' ⟨d, pc⟩ :=
+  have hA' : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) A (PD rt σ0 m0 rows.length w c32) g' ⟨d, pc⟩ (rtRel σ0.own) :=
     hA.vars hfree (fun i hi => by simp [p2021]; omega) (fun i hi => gDiv_eq i hi) hbase rfl hA.p
   have hpc : pc = Host.addrOf (k + A.i) := hA'.pc
   subst hpc

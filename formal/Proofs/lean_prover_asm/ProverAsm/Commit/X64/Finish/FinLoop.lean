@@ -56,10 +56,11 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : Builder}
   {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m0 : MachineData}
   {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s' : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-- A byte of ranges of the frame and the result. -/
 theorem inLim_fr (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
-    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s) (hrs0 : c.rs[0]? = some (17, 72))
+    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s rel) (hrs0 : c.rs[0]? = some (17, 72))
     (hrs1 : c.rs[1]? = some (5, 40)) {lim : List (Nat × Nat × Nat)} (hl : FrRes lim = true)
     {a : BitVec 64} (ha : InLim (c.envAt k g s.data) lim a) :
     scratch m0 S a ∨ InRange (reg m0 .rdi) 40 a := by
@@ -82,7 +83,7 @@ theorem inLim_fr (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ 
 
 /-- **The memory a leaf leaves**, writing the frame and the result. -/
 theorem fso_tail (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
-    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s) (hrs0 : c.rs[0]? = some (17, 72))
+    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s rel) (hrs0 : c.rs[0]? = some (17, 72))
     (hrs1 : c.rs[1]? = some (5, 40)) {lim : List (Nat × Nat × Nat)} (hl : FrRes (c.dirty ++ lim) = true)
     {d : MachineData}
     (hso : SameOutside m0.dmem d.dmem (fun q => InLim (c.envAt k g s.data) (c.dirty ++ lim) q ∨
@@ -97,7 +98,7 @@ theorem fso_tail (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ 
 
 /-- A leaf keeps a byte of the nodes' buffer, writing the frame and the result. -/
 theorem np_leaf (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
-    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s) (hrs0 : c.rs[0]? = some (17, 72))
+    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s rel) (hrs0 : c.rs[0]? = some (17, 72))
     (hrs1 : c.rs[1]? = some (5, 40)) {Sy : SState} (hm : Match (c.envAt k g s.data) Sy s'.data)
     {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true) (hl : FrRes lim = true)
     {i : Nat} (hi : i < 32 * lenOf st) :
@@ -112,7 +113,7 @@ theorem np_leaf (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S
 
 /-- The regions of a cut whose regions are the entry's first four. -/
 theorem fregion_h (h : FinishPre rt S lanes σ0 st np up ups fp m0)
-    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s)
+    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s rel)
     (hrs : c.rs.take 4 = [(17, 72), (5, 40), (4, 328), (18, 8)])
     (hl : c.S.labels.lookup (gotLabel "realloc") = some 3) {d : MachineData} {r : Nat}
     (hr : r < 4) {b : BitVec 64} {n : Nat} (hb : (c.envAt k g d).regions[r]? = some (b, n)) :
@@ -141,7 +142,7 @@ theorem fregion_h (h : FinishPre rt S lanes σ0 st np up ups fp m0)
 
 /-- A builder's word, loaded at a cut whose region 2 is the builder. -/
 theorem fload_p (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
-    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s) (hc : DirtyF 64 c = true)
+    (hA : AtF k m0 64 σ0 S (Xf st np) c P g s rel) (hc : DirtyF 64 c = true)
     (hrs2 : c.rs[2]? = some (4, 328)) {o v : Nat} (ho : o + 8 ≤ 328)
     (hu : UsizeAt m0.dmem (off (reg m0 .rsi) o) v) :
     (c.envAt k g s.data).load 2 o 8 = BitVec.ofNat 64 v := by

@@ -57,13 +57,13 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : Nat}
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) :
     Eventually (step1 Host.exe)
-      (fun st => (∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st) ∨
-        ∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st)
+      (fun st => (∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st (rtRel σ0.own)) ∨
+        ∃ g, At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) ie (Pe rt σ0 m0 h) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 192 ≤ S := by omega
-  have hA := entry_at (k := k) hpre hS
+  have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
   obtain ⟨hrt0, hdf, -, hrsi, hrdx, hn, -⟩ := pre_parts hpre
-  have hrt : RtOk rt σ0 m0 σ0 m0 := ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h⟩
+  have hrt : RtOk rt σ0 m0 σ0 m0 := rtOk_entry hrt0
   have hC := ctx hpre hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hstd : Std0 entry = true := by decide +kernel
@@ -77,7 +77,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       have : g0 m0 3 = 0 := (zero_test (.var 3) hc.1).mp rfl
       rw [h3] at this
       rw [← hrdx, this]; rfl
-    have hk1 : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+    have hk1 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel (hm.kept_ro hA.wf)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 192 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       show (entry.envAt k (g0 m0) m0).base 0 + BitVec.ofInt 64 0 = _
@@ -87,7 +87,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       rtOk_leaf hC hA hstdc hm (lim := [(0, 0, 192)]) (by decide +kernel) (by decide +kernel) hrt
         fun r hr b sz hb => absurd (regions_lt (B := entry.toCut) (g' := g0 m0) hb) (by
           simp [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs]; omega)
-    have hPc := callee_rtPre hC hSr hrsp hk1 hrt1
+    have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
     have hpos : 0 < (reg st1.data .rdi).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
     refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
@@ -97,7 +97,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       (by decide +kernel) ?_) fun st2 h => .inl ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    refine ⟨CallEff.of_rtpost hpost hk1 (fun a h => .inl (.inl h))
+    refine ⟨CallEff.of_rt hpost hk1 (fun a h => .inl h) (fun a h => .inl (.inl h))
         (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => h.elim)
         (fun r b sz hr i hi => hm.kept_ro hA.wf _ (hA.wf.mapped r b sz hr i hi))
         (fun r b sz hr i hi h => ?_),
@@ -105,7 +105,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), hdf2, hh0, σ1,
-        rtAt_of_malloc hk1 hpost hrt1, ?_⟩
+        RtOk.of_post_rt hk1 hpost hrt1, ?_⟩
     · have hr4 : r < 4 := by
         have := regions_lt (B := entry.toCut) hr
         simpa [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs] using this
@@ -129,7 +129,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
           hal16 4 (by decide) (by decide)⟩
         rcases (hH.2.2 i hi).1 with h | h | h
         · exact .inl h
-        · exact .inr (unm_of_kept hk1 h)
+        · exact (hk1.isNoneRt h).elim .inl .inr
         · exact h.elim
   · -- an internal node: `ie`, the source a region of 640 bytes
     have hh : 0 < h := by
@@ -145,7 +145,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       rw [blocks_mk, h640]; exact List.mem_cons_self
     have h4 : g0 m0 4 = a := by
       rw [g0, entryG_low (by decide)]; exact (fixedG_reg m0 192 .rsi).trans hrsi
-    have hk : Kept m0.dmem st1.data.dmem := hm.kept_ro hA.wf
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := Kept.toRel (hm.kept_ro hA.wf)
     have hrt1 : RtOk rt σ0 m0 σ0 st1.data :=
       rtOk_leaf hC hA hstdc hm (lim := [(0, 0, 192)]) (by decide +kernel) (by decide +kernel) hrt
         fun r hr b sz hb => absurd (regions_lt (B := entry.toCut) (g' := g0 m0) hb) (by
@@ -166,7 +166,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       obtain ⟨hb1, hb2⟩ := Prod.mk.inj (Option.some.inj hb)
       exact ⟨hb1.symm.trans h4, hb2.symm⟩
     obtain ⟨rfl, rfl⟩ := hb'
-    refine ⟨fun i hi => hk _ (src_mapped hpre hblk i hi), ?_, fun r2 b2 n2 hne hb2 hro => ?_,
+    refine ⟨fun i hi => hk.getRt (src_mine hpre hS hblk hi).2.1 (src_mapped hpre hblk i hi), ?_, fun r2 b2 n2 hne hb2 hro => ?_,
       fun _ i hi => (src_mine hpre hS hblk hi).not_out hC, fun hb => absurd hb (by decide)⟩
     · obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hall, -⟩⟩ := pre_parts hpre
       exact (hall _ (List.mem_cons_of_mem _ hblk)).1.1

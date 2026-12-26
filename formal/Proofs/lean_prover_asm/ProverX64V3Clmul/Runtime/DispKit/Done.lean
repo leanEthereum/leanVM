@@ -32,7 +32,7 @@ variable [Host] {K : DispSite} {k : Nat} {c : DispCtx} {lines : Nat → BitVec 6
 theorem rtStep_refl {d : MachineData} (hI : HeadInv K c σc lines d) :
     RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σc lines d d :=
   ⟨hI.rt, hI.tls, fun i hi _ hp ↦ .inr (.inr ⟨i, hi, hp⟩), fun _ hb _ ↦ hb, fun _ hp ↦ .inl hp,
-    fun _ hb hn ↦ absurd hb hn⟩
+    fun _ hb hn ↦ absurd hb hn, rfl, rfl⟩
 
 omit [Host] in
 /-- A frame byte from region `0`'s `16`: on the call's stack, in neither the frame's lowest `16`
@@ -73,7 +73,7 @@ theorem call_keeps (hh : AtHeadK K k c σc lines n sh)
   refine hs2 q fun hx ↦ ?_
   rcases hx with hx | hx | hx | hx
   · exact (hS q hx).elim h16 hlo
-  · exact hstS (.inl (.inl ⟨(hX q hx).1, .inl (hX q hx).2⟩))
+  · exact hstS (.inl (.inl ⟨(hX q hx).1, (hX q hx).1, .inl (hX q hx).2⟩))
   · exact (hBf q hx).1 hq
   · rcases hx with hx | hx | ⟨i, hi, hin⟩
     · exact hI.stkOwn q hq hx
@@ -92,7 +92,7 @@ theorem done_of {Bf : BitVec 64 → Prop}
       m.dmem.get? q = sh.data.dmem.get? q)
     {σ' : RtState}
     {lines' : Nat → BitVec 64 × Nat} (hst : RtStep c.rt c.X.T c.X.tbs c.X.off σc lines σ' lines' m m')
-    (hk2 : Kept m.dmem m'.dmem) {S : Nat} {X : BitVec 64 → Prop}
+    (hk2 : KeptOff (RtMem σc c.X.T lines m.dmem) m.dmem m'.dmem) {S : Nat} {X : BitVec 64 → Prop}
     (hs2 : SameOutside m.dmem m'.dmem
       (fun q ↦ scratch m S q ∨ X q ∨ Bf q ∨ RtMem σc c.X.T lines m.dmem q))
     (hS : ∀ q, scratch m S q → InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q)
@@ -104,7 +104,8 @@ theorem done_of {Bf : BitVec 64 → Prop}
     (hslots : ∀ s ∈ K.hslots,
       WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) s.2.1 (s.2.2.eval c sh.data).toNat)
     (hit : st.data.dmem.get? c.X.it = some 0)
-    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T st.data.dmem)
+    (hpool : 2 ≤ c.X.T → PoolAt c.X.p c.X.wp c.X.T st.data.dmem ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (c.X.p + BitVec.ofNat 64 poolEntry) 8 v)
     (harr : 2 ≤ c.X.T → ∀ q, InRange c.X.wp (workerBytes * c.X.T) q →
       st.data.dmem.get? q = sh.data.dmem.get? q)
     (hpc : st.pc = Host.addrOf (k + K.done)) (hrsp : rspOf st.data = c.base + 16#64)
@@ -136,7 +137,7 @@ theorem done_of {Bf : BitVec 64 → Prop}
       rcases hx with hx | hx | hx | hx | hx
       · exact hq (.inl (.inr (.inl hx)))
       · exact hq (.inl (.inr (.inr (.inr (.inr hx)))))
-      · exact hq (.inl (.inr (.inr (.inr (.inl ⟨hx.1, .inl hx.2⟩)))))
+      · exact hq (.inl (.inr (.inr (.inr (.inl ⟨hx.1, hx.1, .inl hx.2⟩)))))
       · exact hq (.inr (.inl hx))
       · rcases hx with hx | hx | hx
         · exact hq (.inr (.inr (.inl hx)))
@@ -146,7 +147,8 @@ theorem done_of {Bf : BitVec 64 → Prop}
     · exact (hfr3 q hnD hin).trans (e2.trans (hfr1 q hnD hin))
     · exact (hs3 q fun hw ↦ hnD (hPS q (hW3 q hw) hin)).trans
         (e2.trans (hs1 q fun hw ↦ hnD (hPS q hw hin)))
-  have hkst : Kept d0.dmem st.data.dmem := fun q hq ↦ hk3 q (hk2 q (hkm q hq))
+  have hkst : KeptOff (RtMem σc c.X.T lines d0.dmem) d0.dmem st.data.dmem := fun q hq hm ↦
+    hk3 q (hk2 q (fun h ↦ hq (h.imp_right fun h ↦ h.imp_left (isNone_of_kept hkm))) (hkm q hm))
   refine ⟨hpc, hrsp, hdf, hregs, hslots, ⟨hkst, hsame⟩, m, m', hval, fun q hq ↦ ?_,
     ⟨hk1, hs1, hfr1, hst, hk2, hs2', hk3, fun q hq ↦ hs3 q fun hw ↦ hq (hW3 q hw), hfr3, hpool,
       hit, harr⟩⟩

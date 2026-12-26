@@ -23,7 +23,8 @@ variable [Host]
 theorem At2.instrAt {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H A P g st) {i : Instr} (hi : code[A.i]? = some (.instr i)) :
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {i : Instr}
+    (hi : code[A.i]? = some (.instr i)) :
     ∃ sz, Host.exe.program[k + A.i]? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf (k + A.i) = st.pc ∧ Host.exe.addrOf (k + A.i + 1) = Host.addrOf (k + A.i + 1) := by
   have hd : Host.prog[k + A.i]? = some (.instr i) := hp.1.getElem?_of hi rfl
@@ -35,7 +36,8 @@ operand `e` whose symbolic address is `x` names, in Kraken's semantics with 64-b
 theorem At2.instrAddr {code : List Directive} {k : Nat} (hp : Placed code k) {m0 : MachineData} {fsz : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 fsz Out H A P g st) {i : Instr} (hi : code[A.i]? = some (.instr i)) {e : AddrExpr} {x : Sym}
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {i : Instr}
+    (hi : code[A.i]? = some (.instr i)) {e : AddrExpr} {x : Sym}
     (hx : A.S.addr e = some x) :
     ∃ k' sz, Host.exe.program[k']? = some { directive := .instr i, size := sz } ∧ 0 < sz ∧
       Host.exe.addrOf k' = st.pc ∧

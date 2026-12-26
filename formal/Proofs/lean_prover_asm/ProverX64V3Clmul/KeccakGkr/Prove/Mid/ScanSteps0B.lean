@@ -31,9 +31,9 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c347`**, phase `b`'s slot `s`: the bounds check's panic, or the inner loop at offset
 `0`. -/
 theorem c347_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
   obtain ⟨r0, r1, wm2⟩ := w347_ok
   refine At2.walk hp hA w347s ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hA rfl hm r0 (by decide) hpc).mono fun _ h ↦ .inl h,
@@ -43,9 +43,9 @@ theorem c347_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **From `c398`**, after `realloc`: its failure's stop, or the push into the new block (`c414`). -/
 theorem c398_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c398 (P398 c) g st) :
+    {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c398 (P398 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
-      ∃ g', At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g' st' ∧ sOf g' = sOf g) st := by
+      ∃ g', At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨wm0, r1⟩ := w398_ok
   refine At2.walk hp hA w398s ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (.inr (regrow_push (B := c414) he (t := 0) (by decide) hA rfl
@@ -58,10 +58,10 @@ theorem c398_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 
 /-- **Table `0` without its last slot weighted, into table `1`'s first slot** (`c361` to `c457`). -/
 theorem c361_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c)))
     (hm : Match (c361.envAt k g st.data) w361s.S5 st'.data) (hpc : st'.pc = Host.addrOf (k + c457.i))
     (hl : sOf g + 1 = nSlots c 0) (hw : slotW (wM c 0) (sOf g) = false) (hne : nSlots c 1 ≠ 0) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c457 (P457 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, wm5, -, -, -, -⟩ := w361_ok
   obtain ⟨-, -, rdx5, -, -, -⟩ := w361_regs
@@ -99,11 +99,11 @@ theorem c361_457 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- **Table `0` without its last slot weighted, table `1` empty: table `0`'s groups** (`c361` to
 `c616`). -/
 theorem c361_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st)
+    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c)))
     (hm : Match (c361.envAt k g st.data) w361s.S6 st'.data) (hpc : st'.pc = Host.addrOf (k + c616.i))
     (hl : sOf g + 1 = nSlots c 0) (hw : slotW (wM c 0) (sOf g) = false)
     (h1 : slotsM c 1 = []) :
-    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' := by
+    ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) := by
   have hP := hA.p
   obtain ⟨-, -, -, -, -, -, -, -, -, -, wm6, -, -, -⟩ := w361_ok
   obtain ⟨-, -, -, r13_6, r14_6, -⟩ := w361_regs
@@ -149,11 +149,11 @@ theorem c361_616 (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 /-- Where phase `b`'s inner loop of table `0` leads. -/
 abbrev Next361 (c : Call) (k : Nat) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
   Exit0 c k st' ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' ∧ sOf g' = sOf g + 1) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' ∧ sOf g' = sOf g ∧
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g + 1) ∨
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧
       tOf g' = tOf g + 1) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g' st' ∧ sOf g' = sOf g) ∨
-    (∃ g', At2 k c.m0 2008 (Out c) NoH c398 (P398 c) g' st' ∧ sOf g' = sOf g)
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c337 (P337 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) ∨
+    (∃ g', At2 k c.m0 2008 (Out c) NoH c398 (P398 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g)
 
 omit [Host] in
 theorem σnext_361 : σnext w361s.S4 .rcx = σslot := by
@@ -170,7 +170,7 @@ theorem σj_361 : σj w361s.S8 .rdx = σinner := by
 /-- **From `c361`**, phase `b`'s inner loop of table `0`. -/
 theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st) :
+    (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (Next361 c k g) st := by
   have hP := hA.p
   obtain ⟨wm0, rsp1, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9, -⟩ := w361_ok

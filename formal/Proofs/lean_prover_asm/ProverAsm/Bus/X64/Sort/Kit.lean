@@ -397,8 +397,8 @@ theorem post_of {Sorted : List α → Prop} (hpre : SortPre rt S σ At sz n0 xs 
       omega
     · exact .inr (.inr (.inr h))
   have hgot := (hpre.2.2.2.2.2.2.1.1 _ List.mem_cons_self).2.2
-  refine ⟨σ, L, ⟨hsv, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
-    gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1⟩, rfl,
+  refine ⟨σ, L, ⟨⟨hsv.1, fun p _ => hsv.2 p⟩, hinv, LiveApart.kept hrt.2.2.1 hk, hsame, fun a h => .inl h,
+    gotSlots_post hrt.2.2.2.2.1 hrt.2.2.2.2.2 hsame hgot (fun _ h => .inl h) hrt.2.2.2.2.1.2.1, rfl, rfl⟩, rfl,
     fun a ha ho => ?_, hv, hperm, hsort, hdf⟩
   obtain ⟨i, hi, rfl⟩ := inRange_elim' ha
   exact slice_not_own hpre hi ho

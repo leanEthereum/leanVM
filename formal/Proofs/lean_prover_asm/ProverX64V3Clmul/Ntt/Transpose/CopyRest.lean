@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {x : Ctx}
 the rest's last `restOf % 64` bytes, to `c354` with the whole tile there. -/
 theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st) {S : SState} {st1 : MachineState}
+    (hA : At2 k x.m0 176 x.Out (Hd x) A P g st (rtRel x.Rel)) {S : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" 354)) {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A c354 14 S lim [] [] = true)
@@ -44,7 +44,8 @@ theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
       ¬ InRange (x.c.outAddr (g 30).toNat 0 + BitVec.ofNat 64 (fstOf x g + blocksOf x g))
         (restOf x g % 64) (b + BitVec.ofNat 64 i) ∧
         (r ∈ A.born → ¬ scratchRet x.m0 x.n (b + BitVec.ofNat 64 i))) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st2) st1 := by
+    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st2
+        (rtRel x.Rel)) st1 := by
   let env := A.envAt k g st.data
   obtain ⟨⟨hHG, hVG, -⟩, -⟩ := id hP1
   obtain ⟨hB, -, -, hle, hlt, h8, hsum, hb64, -⟩ := hP1.counts hx
@@ -66,9 +67,9 @@ theorem last_call (hx : Ok x) (hcpy : MemcpySpec x.S) {A : Cut2}
 /-- **After the first `memcpy`** (`c322`): the last `memcpy` to `c354` when the rest has no 64-byte
 block, else the blocks' loop with none copied. -/
 theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st') ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st') st := by
+    {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hd x) c322 (P322 x) g st (rtRel x.Rel)) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hd x) c354 (P30 x) g' st' (rtRel x.Rel)) ∨
+      ∃ g', At2 k x.m0 176 x.Out (Hd x) c334 (P334 x) g' st' (rtRel x.Rel)) st := by
   obtain ⟨hPC, h60, h61⟩ := hA.p
   obtain ⟨⟨hHG, hVG, hlo, hhi, -⟩, -⟩ := id hPC
   obtain ⟨hB, -, -, hle, hlt, h8, hsum, hb64, -⟩ := hPC.counts hx
@@ -134,7 +135,7 @@ theorem c322_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) {g : 
       · show BitVec.ofNat 64 32 + (g 60 + g 54) = _; rw [h60]; rfl
       · show BitVec.ofNat 64 32 + (g 60 + g 44) = _; rw [h60]; rfl
       · rw [hb]; unfold blocksOf at *; omega
-    have hk' : Kept x.m0.dmem st'.data.dmem := hA.kept.trans hk
+    have hk' : KeptRel (rtRel x.Rel) x.m0.dmem st'.data.dmem := hA.kept.trans hk
     have hal := c334_al (k := k) hx hP'
     refine .done _ (.inr ⟨gOf σ env, copy_edge hA hm hpc hok w322_1_cov rfl
       (fun a ⟨q, hq, _⟩ ↦ absurd hq List.not_mem_nil)

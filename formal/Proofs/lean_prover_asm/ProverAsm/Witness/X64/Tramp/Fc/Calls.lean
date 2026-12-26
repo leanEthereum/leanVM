@@ -9,7 +9,7 @@ public import Elf.X64.Sym.Cfg.Rt
 The task loop allocates three blocks of `102400` bytes (the inputs, the state, `u`), each by
 `calloc(102400, 1)` through its GOT slot, from a cut with the head's regions to the cut after the
 call. `calloc_call` is that step once: `calloc`'s precondition from the cut (the callee's stack
-below the frame, the runtime now), its effect a `CallEff` (`CallEff.of_rtpost`), and after it the
+below the frame, the runtime now), its effect a `CallEff` (`CallEff.of_rt`), and after it the
 runtime now with the new block on top of the trampoline's (`RtNow.calloc`), or the failure.
 
 The block is no region of the cuts: its bytes were the runtime's or unmapped at the entry
@@ -49,7 +49,7 @@ theorem Ok.calleeRet (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64
 /-- **`calloc`'s precondition** from the frame: RSP at the frame region's base, the runtime now at
 `σ`. -/
 theorem Ok.rtPre (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64)
-    (hk : Kept x.m0.dmem m.dmem) {σ : RtState} (hrt : RtAt x.rt σ m.dmem)
+    (hk : KeptOff x.σ0.own x.m0.dmem m.dmem) {σ : RtState} (hrt : RtAt x.rt σ m.dmem)
     (hown : ∀ p, σ.own p → x.σ0.own p ∨ Unm x.m0 p) : RtPre x.rt x.S' σ m := by
   obtain ⟨-, h2, -, h4⟩ := hx.fr_toNat
   have hlo := hx.lo_toNat
@@ -64,7 +64,8 @@ theorem Ok.rtPre (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64)
     · exact (hx.stackOff hs).2.1 h
   refine ⟨⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩, hrt.1, hrt.2.1, notOwn,
     hrt.2.2, fun l hl i hi hs ↦ hx.gotOffStack hl hi (hx.calleeRet hrsp hs) rfl⟩
-  refine hk _ (hx.stackMapped (hx.calleeRet hrsp ?_))
+  have key : ∀ {p}, scratchRet x.m0 x.S p → (m.dmem.get? p).isSome := fun hs ↦ hk _ (hx.stackOff hs).1 (hx.stackMapped hs)
+  refine key (hx.calleeRet hrsp ?_)
   unfold scratchRet InRange
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) hi
@@ -122,14 +123,14 @@ def CallocRes [Kraken.Labels] (x : Ctx) (bs : List (BitVec 64 × Nat)) (m1 m2 : 
       BytesAt m2.dmem (reg m2 .rax) (List.replicate 102400 0) ∧
       x.RtNow ((reg m2 .rax, 102400) :: bs) m2.dmem)) ∧
   SameOutside m1.dmem m2.dmem (fun a ↦ x.σ0.own a ∨ Unm x.m0 a ∨ scratch m1 x.S' a) ∧
-  Kept m1.dmem m2.dmem ∧ m2.df = false
+  KeptOff (fun a ↦ x.σ0.own a ∨ Unm x.m0 a) m1.dmem m2.dmem ∧ m2.df = false
 
 /-- **A call of `calloc(102400, 1)`** from a cut `A` with the head's regions, at the call leaf of a
 walk (`hm`, `hpc`), to the cut `B` after it with RAX the ghost `j`: given the runtime now at the
 call with the trampoline's blocks `bs`, `B`'s facts follow from what the call leaves. -/
 theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc : List (Nat × Sym)}
     {H H' : (Nat → BitVec 64) → BitVec 64 → Prop} {P P' : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st)
+    {g : Nat → BitVec 64} {st st1 : MachineState} (hA : At2 k x.m0 48 x.Out H A P g st (rtRel x.σ0.own))
     (hArs : A.rs = rs9) (hAl : A.labels = labs) (hb : BaseG x g) {S : SState}
     (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "calloc" B.i))
@@ -145,9 +146,10 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
     (hP : ∀ st2 : MachineState, CallocRes x bs st1.data st2.data →
       P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
     Eventually (step1 Host.exe) (fun st2 ↦
-      At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2) st1 := by
-  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn⟩ := hrt
-  have hk0 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+      At2 k x.m0 48 x.Out H' B P' (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel x.σ0.own)) st1 := by
+  obtain ⟨σ, hrtσ, htls, hlive, hown, hborn, hhole, hthr⟩ := hrt
+  have hkr := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk0 : KeptOff x.σ0.own x.m0.dmem st1.data.dmem := hkr.off
   have hcell : ∀ i < x.T, ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p →
       ¬ scratch st1.data x.S' p := fun i hi p hp hs ↦
     (hx.offStack p (hx.callee_out hrsp hs).1).2.2 i hi (.inl hp)
@@ -157,11 +159,11 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   refine At2.call hA hm hpc (σ := σc) (hcal σ) ⟨hx.rtPre hrsp hk0 hrtσ hown, by rw [hrdi, hrsi]; decide, hdf⟩ rfl
     (Rc := fun a ↦ σ.own a ∨ scratch st1.data x.S' a ∨ (fun _ ↦ False) a ∨
       (st1.data.dmem.get? a).isNone) hok fun st2 ⟨hq, hdf2⟩ ↦ ?_
-  obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hborn hk0 hcell hq
-  have hce := CallEff.of_rtpost (E := A.envAt k g st.data) (Out := x.Out) (B := B)
+  obtain ⟨σ', hpost, hres⟩ := RtNow.calloc hx.tls htls hlive hown hthr hborn hk0 hhole hcell hq
+  have hce := CallEff.of_rt (E := A.envAt k g st.data) (Out := x.Out) (B := B)
     (g' := gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) (p := 9) (clim := [])
-    hpost hk0 (fun a h ↦ (hown a h).imp_left .inr) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))
-    (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk0 _ (hx.fixed_off (fixA r b n hr i hi)).2.2.2)
+    hpost hkr hown (fun _ h ↦ .inl (.inr h)) (fun a h ↦ .inl (.inl (hx.callee_out hrsp h).2))
+    (fun _ h ↦ h.elim) (fun r b n hr i hi ↦ hk0 _ (hx.fixed_off (fixA r b n hr i hi)).1 (hx.fixed_off (fixA r b n hr i hi)).2.2.2)
     (fun r b n hr i hi h ↦ by
       have hf := fixA r b n hr i hi
       rcases h with h | h | h
@@ -186,7 +188,8 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
   have hfr : Fresh2 x.m0 st2.data x.Out B (gC σc [(.rax, j)] [] (A.envAt k g st.data) st2.data) 9 :=
     fresh2_none (by rw [hBrs]; decide)
   refine ⟨hce, (fun c hc ↦ absurd hc List.not_mem_nil), hfr, hab.1, hab.2,
-    hcov st2.data, hP st2 ⟨?_, ?_, hpost.1.2, hdf2⟩⟩
+    hcov st2.data, hP st2 ⟨?_, ?_, fun p hn hp ↦
+      hpost.1.2 p (fun h ↦ h.elim (fun h ↦ hn (hown p h)) False.elim) hp, hdf2⟩⟩
   · simp only [hn] at hres
     rcases hres with ⟨h0, hr⟩ | ⟨hne, hh, -, hz, hr⟩
     · exact .inl ⟨h0, hr⟩
@@ -196,12 +199,7 @@ theorem calloc_call (hx : Ok x) (hcal : CallocSpec x.rt x.S') {A B : Cut2} {σc 
     · exact (hown a h).elim .inl fun h ↦ .inr (.inl h)
     · exact .inr (.inr h)
     · exact h.elim
-    · refine .inr (.inl ?_)
-      unfold Unm
-      cases h0 : x.m0.dmem.get? a
-      · rfl
-      · have := hk0 a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this; cases this
+    · exact (own_or_unm hk0 h).elim .inl fun h ↦ .inr (.inl h)
 
 end
 

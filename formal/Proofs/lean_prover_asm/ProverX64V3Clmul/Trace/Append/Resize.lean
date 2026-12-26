@@ -115,14 +115,13 @@ variable [Kraken.Labels]
 /-- **What the resize keeps**, the runtime at `σ`: the runtime's state; the frame and the stack
 below it (`low`) and the chunks' header data memory that the runtime does not own and no live block
 holds; the bytes `K` as at the dispatch's entry `m0`, data memory, not the runtime's and in no live
-block; `m0`'s data memory kept. -/
+block. -/
 structure RsRt (rt : Runtime) (S : Nat) (m0 : MachineData) (F : BitVec 64) (K : BitVec 64 → Prop)
     (hb : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   rt : RtAt rt σ d
   lowOk : ∀ q, low F S q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
   hdrOk : ∀ q, hdr hb q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
   keep : ∀ q, K q → d.get? q = m0.dmem.get? q ∧ (m0.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
-  kept : Kept m0.dmem d
 
 /-- The resize's facts about its places, none of them memory: the frame's place, the runtime's GOT
 slots apart from the frame, the stack and the header, the header apart from the frame, the bytes
@@ -143,11 +142,11 @@ theorem RsRt.of_agree {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64
     (hr : RsRt rt S m0 F K hb σ d) (hy : RHyp S F K hb) (hk : Kept d d')
     (hag : ∀ q, ¬ low F S q → ¬ hdr hb q → ¬ InLive σ q → d'.get? q = d.get? q) :
     RsRt rt S m0 F K hb σ d' := by
-  obtain ⟨⟨hinv, hla, hgs⟩, hlow, hhdr, hkeep, hkept⟩ := hr
+  obtain ⟨⟨hinv, hla, hgs⟩, hlow, hhdr, hkeep⟩ := hr
   have hown : ∀ q, σ.own q → d'.get? q = d.get? q := fun q hq ↦
     hag q (fun h ↦ (hlow q h).2.1 hq) (fun h ↦ (hhdr q h).2.1 hq) fun h ↦ h.not_own hla hq
   refine ⟨⟨rt.inv_frame σ d d' hinv hown, ⟨hla.1, hla.2.1, fun b hb ↦ ?_⟩, ⟨fun l hl ↦ ?_, hgs.2⟩⟩,
-    fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ hk q (hkept q hq)⟩
+    fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · obtain ⟨h1, h2, h3⟩ := hla.2.2 b hb
     exact ⟨fun i hi ↦ hk _ (h1 i hi), h2, h3⟩
   · obtain ⟨hw, hnw, hno⟩ := hgs.1 l hl
@@ -252,12 +251,12 @@ theorem RsRt.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64}
     rcases hcase with ⟨-, e⟩ | ⟨-, -, -, e⟩ <;> rw [e]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
-  refine ⟨⟨⟨hinv', hla', hgs'⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hq ↦ hsv.2 q (hr.kept q hq)⟩, hkeep, fun q hq ↦ ?_, fun q hq ↦ ?_, hsub, fun hp ↦ ?_⟩
+  refine ⟨⟨⟨hinv', hla', hgs'.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩,
+    hkeep, fun q hq ↦ ?_, fun q hq ↦ ?_, hsub, fun hp ↦ ?_⟩
   · obtain ⟨h1, h2, h3⟩ := hr.lowOk q hq
-    exact ⟨hsv.2 q h1, hown q h1 h2, hnl q h1 h2 h3⟩
+    exact ⟨hsv.2 q (fun h ↦ h.elim h2 False.elim) h1, hown q h1 h2, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3⟩ := hr.hdrOk q hq
-    exact ⟨hsv.2 q h1, hown q h1 h2, hnl q h1 h2 h3⟩
+    exact ⟨hsv.2 q (fun h ↦ h.elim h2 False.elim) h1, hown q h1 h2, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3, h4⟩ := hr.keep q hq
     have hm : (m.dmem.get? q).isSome := by rw [h1]; exact h2
     exact ⟨(hkeep q h3 hm (hy.keepLow q hq)).trans h1, h2, hown q hm h3, hnl q hm h3 h4⟩
@@ -529,7 +528,7 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
       (p ≠ 0 → (p, n) ∈ σ'.live ∧ ∀ i < n, ¬ low X.F S (p + BitVec.ofNat 64 i) ∧
         ¬ hdr X.hb (p + BitVec.ofNat 64 i) ∧ ¬ K (p + BitVec.ofNat 64 i) ∧
         ¬ InLive σ (p + BitVec.ofNat 64 i)) := by
-  have hsv : Saved m m' := ha.1.1
+  have hsv := ha.1.1
   obtain ⟨hrs', hkeep, hfr, hhd, hsub, hnew⟩ := hs.rs.malloc hy hrsp ha
   have hF := hy.frame
   have hla := hs.rs.rt.2.1
@@ -551,7 +550,8 @@ theorem AState.malloc {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVec 64
     ⟨hhw (fun i hi ↦ by simpa only [add_ofNat_zero] using hHd (o := 0) (i := i) (by omega)) hs.vec.1,
       hhw (fun i hi ↦ by rw [e72]; exact hHd (by omega)) hs.vec.2⟩,
     hhw (fun i hi ↦ by rw [e80]; exact hHd (by omega)) hs.len, hs.capC, hs.jle, hs.cap63,
-    fun b hb ↦ ⟨hsub b (hs.live b hb).1, fun i hi ↦ hsv.2 _ ((hs.live b hb).2.1 i hi),
+    fun b hb ↦ ⟨hsub b (hs.live b hb).1, fun i hi ↦ hsv.2 _ (fun h ↦ h.elim (InLive.not_own hla ⟨b, (hs.live b hb).1, NativeRustcX64.inRange_lt hi⟩) False.elim)
+        ((hs.live b hb).2.1 i hi),
       (hs.live b hb).2.2⟩,
     hs.old, fun c hcj ↦ hbw (fun i hi ↦ ?_) (hs.ptrs c hcj),
     fun c h0 hcj ↦ ⟨hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).1, hbw (fun i hi ↦ ?_) (hs.fresh c h0 hcj).2⟩,
@@ -672,7 +672,7 @@ theorem mal_step {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed
     rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hT.cb64, hx.cbT]
   refine Eventually.bind (hmal σ d1 ⟨hs1.rs.rtPre hy hrsp1, by rw [hrdi, hx.cbT]; exact hT.cbPos, hdf1⟩)
     fun st2 ⟨hpc2, hrsp2, ⟨σ', ha⟩, hdf2⟩ ↦ ?_
-  have hsv : Saved d1 st2.data := ha.1.1
+  have hsv := ha.1.1
   obtain ⟨hs2, hnew⟩ := hs1.malloc hy hrsp1 ha
   rw [hrdi] at hnew
   have hrsp2' : reg st2.data .rsp = X.F := by
@@ -1402,7 +1402,8 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
     (hrdi : reg m .rdi = X.hb) (hrsi : (reg m .rsi).toNat = X.c0)
     (hrdx : (reg m .rdx).toNat = chunksOf X.E - X.c0) (hx : RFacts T X)
     (hpost : ReservePostFor 24 8 rt S X.σ0 X.hc0 m m') :
-    ∃ σ' hc', AState rt S m0 K X σ' hc' X.cp0 X.c0 X.c0 m'.dmem ∧ m'.df = false ∧ Saved m m' := by
+    ∃ σ' hc', AState rt S m0 K X σ' hc' X.cp0 X.c0 X.c0 m'.dmem ∧ m'.df = false ∧
+      SavedOff (fun p ↦ X.σ0.own p ∨ InRegions (X.hc0.block 24) p) m m' := by
   obtain ⟨σ', h', ⟨hsv, hinv, hla, hso, hown, hgs⟩, hraw, hP, hc63, -, hbl, hbytes, hlive, hmv, hno, -,
     hdf⟩ := hpost
   rw [hrdi] at hraw hso hown hno
@@ -1467,14 +1468,15 @@ theorem AState.of_reserve {rt : Runtime} {S : Nat} {m0 : MachineData} {K : BitVe
   have hHd : ∀ {o i : Nat}, o + i < 24 → hdr X.hb (X.hb + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun h ↦ by unfold hdr; rw [add_ofNat_add_ofNat]; exact inRange_off0 h (by decide)
   have e80 : X.hb + 16#64 = X.hb + BitVec.ofNat 64 16 := rfl
-  refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_,
-    fun q hq ↦ hsv.2 q (hi.rs.kept q hq)⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
+  refine ⟨σ', h', ⟨⟨⟨hinv, hla, hgs.1⟩, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩, fun q hq ↦ ?_, hraw, ?_, by omega, by omega, hc63, hbl,
     fun _ _ ↦ rfl, fun c hc ↦ ?_, fun _ h1 h2 ↦ absurd h2 (by omega), fun c hc ↦ ?_, fun q h1 h2 ↦ ?_⟩,
-    hdf, hsv⟩
+    hdf.2, hsv⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.lowOk q hq
-    exact ⟨hsv.2 q h1, hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
+    exact ⟨hsv.2 q (fun h ↦ h.elim h2 (fun h' ↦ h3 (inLive_of_block hi.live h'))) h1,
+      hown' q h1 h2 (fun hh ↦ hy.hdrLow q hh hq) h3, hnl q h1 h2 h3⟩
   · obtain ⟨h1, h2, h3⟩ := hi.rs.hdrOk q hq
-    refine ⟨hsv.2 q h1, fun ho ↦ ?_, hnl q h1 h2 h3⟩
+    refine ⟨hsv.2 q (fun h ↦ h.elim h2 (fun h' ↦ h3 (inLive_of_block hi.live h'))) h1, fun ho ↦ ?_,
+      hnl q h1 h2 h3⟩
     by_cases hv : InRange (X.hb) 16 q
     · exact hno q ⟨_, List.mem_singleton_self _, hv⟩ ho
     rcases hown q ho with h | h | h

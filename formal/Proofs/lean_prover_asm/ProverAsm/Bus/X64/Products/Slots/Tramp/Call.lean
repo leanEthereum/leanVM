@@ -125,7 +125,8 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
   have hi64 : i < 2 ^ 64 := by have := hx.rdx; have := (reg m .rdx).isLt; omega
   have hloc := hok.loc
   -- Memory at the call, against the claim's start.
-  have hkept : Kept m.dmem st.data.dmem := fun q hq ↦ hmid.2 q (eT_kept hloc i q (hT.kept q hq))
+  have hkept : KeptOff σ.own m.dmem st.data.dmem := fun q hno hq ↦
+    hmid.2 q (eT_kept hloc i q (hT.kept q hno hq))
   have hsame : ∀ p, ¬ Low m S p → ¬ y.SlotB c.worker p → ¬ W p → ¬ scratch m S p → ¬ σ.own p →
       (m.dmem.get? p).isSome → st.data.dmem.get? p = m.dmem.get? p := fun p hl hs hw hsc ho hm ↦ by
     rw [hmid.1 p fun h ↦ h.elim hl hs, eT_same hloc fun j _ hj hw' ↦ hw (hok.inW j (by omega) p hw')]
@@ -136,11 +137,17 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
   -- The callee's stack, inside the trampoline's below its saved registers.
   have hrspN : (rspOf st.data).toNat = (rspOf m).toNat - fr n := by rw [hrsp, hfb]
   have hst : StackOk st.data S' := by
-    refine ⟨by omega, by omega, fun j hj ↦ hkept _ ?_⟩
-    have := hx.st.2.2 (S - fr n - S' + j) (by omega)
-    rw [stack_shift (by omega) (by omega)] at this
-    rw [hrsp]
-    exact this
+    have hstk : ∀ j < S' + 8, ¬ σ.own (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j) ∧
+        (m.dmem.get? (rspOf st.data - BitVec.ofNat 64 S' + BitVec.ofNat 64 j)).isSome := fun j hj ↦ by
+      have hm := hx.st.2.2 (S - fr n - S' + j) (by omega)
+      have hsr : scratchRet m S (rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 (S - fr n - S' + j)) :=
+        inRange_add_lt (by omega) (by omega)
+      have hof := (hx.offRt _ (.inr hsr)).1
+      have e := stack_shift (a := rspOf m) (S := S) (F := fr n) (S' := S') (j := j) (by omega) (by omega)
+      rw [e] at hm hof
+      rw [hrsp]
+      exact ⟨hof, hm⟩
+    refine ⟨by omega, by omega, fun j hj ↦ hkept _ (hstk j hj).1 (hstk j hj).2⟩
   have hstkN : (rspOf st.data - BitVec.ofNat 64 S').toNat = (rspOf m).toNat - fr n - S' := by
     rw [BitVec.toNat_sub, BitVec.toNat_ofNat, hrspN]; omega
   have hretLow : ∀ p, scratchRet st.data S' p → Low m S p := fun p h ↦ by
@@ -225,7 +232,10 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
         (hJsame p (.inr (.inr (.inl hp))) (hx.ap p (.inl hp)).1 (hx.ap p (.inl hp)).2)
     · intro r hr
       rcases List.mem_cons.mp hr with rfl | hr
-      · refine ⟨fun j hj ↦ hkept _ ?_, ?_⟩
+      · refine ⟨fun j hj ↦ hkept _ ?_ ?_, ?_⟩
+        · show ¬ σ.own (reg st.data .rdi + BitVec.ofNat 64 j)
+          rw [hrdi, BitVec.add_assoc, ← BitVec.ofNat_add]
+          exact hx.frame_off (by omega)
         · show (m.dmem.get? (reg st.data .rdi + BitVec.ofNat 64 j)).isSome
           rw [hrdi, BitVec.add_assoc, ← BitVec.ofNat_add]
           exact hx.frame_mapped _ (by omega)
@@ -234,7 +244,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
           refine ⟨hbufNW, Or.inr ?_⟩
           rw [hstkN, hx.fb_add_toNat (by omega)]
           omega
-      · exact ⟨fun j hj ↦ hkept _ (hx.JS_mapped (hrW r hr j hj)),
+      · exact ⟨fun j hj ↦ hkept _ (hx.offRt _ (.inl (hrW r hr j hj))).1 (hx.JS_mapped (hrW r hr j hj)),
           hoffJS (hok.noWrap i hiT r hr) (hok.pos i hiT r hr) (hrW r hr)⟩
     · refine List.Pairwise.cons (fun r hr ↦ ?_) (hok.apart i hiT)
       show Apart (reg st.data .rdi) (24 * y.k) r.1 r.2

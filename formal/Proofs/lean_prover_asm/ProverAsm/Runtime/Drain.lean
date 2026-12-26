@@ -35,13 +35,17 @@ theorem InvFrame.runClaims {Inv : DataMem → Prop} {W : Claim → BitVec 64 →
     InvFrame.runClaims h hw hk cs (eff c d)
       (h d _ hd (hk c d) fun p hp ↦ hw c d p fun h' ↦ hp ⟨c, h'⟩)
 
-/-- `JobSpec` gives `JobSpecIn` for every `Fresh`: its precondition is the weaker. -/
+/-- `JobSpec` gives `JobSpecIn` for every `Fresh` when the job's heap is empty: its precondition is the
+weaker, and an empty heap gains nothing (`HeapOld`). -/
 theorem JobSpec.in [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {job : Job}
     {cell : BitVec 64} {Inv : DataMem → Prop} {J : BitVec 64 → Prop} {Ready : Claim → DataMem → Prop}
     {eff : Claim → DataMem → DataMem} {Same : DataMem → DataMem → Prop}
     {H : DataMem → List (BitVec 64 × Nat)} (h : JobSpec rt S T tbs off job cell Inv J Ready eff Same H)
-    (Fresh : BitVec 64 → Prop) : JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
-  fun c hc σ lines m hm ↦ h c hc σ lines m hm.1
+    (hH : ∀ d, H d = []) (Fresh : BitVec 64 → Prop) :
+    JobSpecIn rt S T tbs off job cell Inv J Ready eff Same H Fresh :=
+  fun hcg c hc σ lines m hm ↦ (h hcg c hc σ lines m hm.1).mono fun _ h' ↦ h'.imp_left
+    fun ⟨hpc, hrsp, σ', lines', h1, h2, h3⟩ ↦
+      ⟨hpc, hrsp, σ', lines', h1, h2, h3, fun _ hb ↦ absurd (hH _ ▸ hb) List.not_mem_nil⟩
 
 /-- **What the runtime could hand out after a claim it could hand out before**: a claim's runtime
 step (`RtStep`) that keeps mapped memory mapped hands out only what the runtime owned, unmapped
@@ -65,6 +69,15 @@ theorem RtStep.rtMem_back [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat �
       cases this
   · exact h.2.2.1 i hi p hl
 
+/-- **`RtFreshAt` carries across a claim's runtime step**: what the runtime could hand out after a claim
+(`RtStep`, mapped memory kept) it could hand out before, so `JobSpecIn`'s `Fresh` clause at `drain`'s entry holds
+at every claim's start. -/
+theorem RtFreshAt.of_drain [Kraken.Labels] {rt : Runtime} {T : Nat} {tbs : Nat → BitVec 64} {off : Nat}
+    {σ σ' : RtState} {lines lines' : Nat → BitVec 64 × Nat} {m m' : MachineData} {Fresh : BitVec 64 → Prop}
+    (h : RtStep rt T tbs off σ lines σ' lines' m m') (hk : Kept m.dmem m'.dmem)
+    (hf : RtFreshAt Fresh σ T lines m.dmem) : RtFreshAt Fresh σ' T lines' m'.dmem :=
+  fun _ hp ↦ hf _ (h.rtMem_back hk hp)
+
 /-! A job whose claims need no readiness of their own takes `Ready := fun _ _ ↦ True`: its
 obligations hold outright. -/
 
@@ -76,6 +89,11 @@ theorem readySteps_true {L : Type} (Pre : DataMem → Prop) (l0 : Claim → L)
     ReadySteps Pre (fun _ ↦ True) l0 (fun _ _ ↦ True) steps n :=
   ⟨fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial,
     fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩
+
+/-- An invariant that holds of every memory is framed by any footprints and blocks. -/
+theorem invFrameB_true (W : Claim → BitVec 64 → Prop) (B : DataMem → BitVec 64 → Prop) :
+    InvFrameB (fun _ ↦ True) W B :=
+  fun _ _ _ _ _ ↦ trivial
 
 /-- Equality keeps every invariant and every readiness. -/
 theorem invSame_eq (Inv : DataMem → Prop) : InvSame Eq Inv := fun _ _ h hi ↦ h ▸ hi
@@ -133,9 +151,9 @@ theorem DrainPost.inOrder {S T : Nat} {job : Job} {c : Nat} {eff : Claim → Dat
     (∃ cs d, Tiles T c job.tasks cs ∧ Same d (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q)) ∧
-      Saved m m' ∧ m'.df = false := by
+      SavedOff (RtMem σ T lines m.dmem) m m' ∧ m'.df = false := by
   obtain ⟨⟨cs, π, d, _σ', _l, ht, hr, hs, hso, -⟩, hsv⟩ := h
   exact ⟨⟨cs, d, ht, hu.trans _ _ _ hs (runClaims_reorder_upTo hu.refl hu.trans hu.congr he
     ht.pairwise hr _),
@@ -156,7 +174,7 @@ theorem DrainPost.inOrder_model {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, d, ht, hs, hso⟩, -⟩ := h.inOrder hu he
   exact ⟨cs, d, ht, habs _ _ hs, hso⟩
@@ -176,7 +194,7 @@ theorem DrainPost.ofLinearizable {M : Type} {S T : Nat} {job : Job} {c : Nat}
     ∃ cs d, Tiles T c job.tasks cs ∧ abs d = abs (runClaims eff cs m.dmem) ∧
       SameOutside d m'.dmem
         (fun q ↦ scratch m (S + drainFrame) q ∨
-          InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Free q ∨
+          (InRange (reg m .rdi + BitVec.ofNat 64 poolCounter) 8 q ∨ Counts (reg m .rdi) q) ∨ Free q ∨
           RtMem σ T lines m.dmem q) := by
   obtain ⟨⟨cs, π, d, _σ', _l, ht, hp, hs, hso, -⟩, -⟩ := h
   exact ⟨cs, d, ht, (habs _ _ hs).trans (hord cs π ht hp),

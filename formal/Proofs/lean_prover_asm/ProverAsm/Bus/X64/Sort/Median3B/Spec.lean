@@ -18,7 +18,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Sort
 open ProverAsm.Bus.X64.LayoutTables (rsp_sub)
-open ProverAsm.Runtime.LibcWitness (LiveApart.kept GotSlots.frame)
+open ProverAsm.Runtime.LibcWitness (GotSlots.frame)
 open ProverX64V3Clmul.Bus.LeafLeafBlockClosure0
 
 set_option Elab.async false
@@ -50,9 +50,9 @@ theorem getD_mem {i : Nat} (hi : i < ps.length) : ps.getD i 0 ∈ ps := by
 
 /-- **From the median's block to the blocks' `offset`s.** -/
 theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ v ps key m0)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe)
-      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g' st') st := by
+      (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, ⟨ia, hia, ha⟩, ⟨ib, hib, hb⟩, ⟨ic, hic, hcc⟩⟩ := id hA.p
   have z0 : BitVec.ofInt 64 0 = 0#64 := rfl
   have hkA := keeps_at hpre hS hA frameCut_md
@@ -65,7 +65,7 @@ theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ
     load_idx hpre (by omega) (show some (g 21, 8) = _ by rw [hcc]) hkA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMd ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hkeep := keeps_leaf hpre hS hA frameCut_md hm wwMd
   set g' := gOf σMS E with hg'
   have e22 : g' 22 = off (BitVec.ofNat 64 (ps.getD ia 0)) 32 := by
@@ -126,7 +126,7 @@ theorem md_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ
 /-- **A return from `ms`** with a word of the slice in RAX: `Median3BPost`. -/
 theorem ret_post (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
-    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH ms P g st) (hdf : st.data.df = false)
+    {Sy : SState} (hA : At2 k m0 64 (Out σ S m0) NoH ms P g st (rtRel σ.own)) (hdf : st.data.df = false)
     (hinv : rt.Inv σ st.data.dmem) (hm : Match (ms.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (ms.envAt k g st.data)))
     (hok : exitOk 64 ms.toCut Sy (.var 16) [(0, 0, 64)] = true)
@@ -135,12 +135,12 @@ theorem ret_post (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S)
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc (lim := [(0, 0, 64)]) hok
   have e17 : g 17 = rspOf m0 - BitVec.ofNat 64 64 := by rw [← hA.fixed.base]; simp
-  have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hkeep := keeps_leaf hpre hS hA frameCut_ms hm hw
-  refine ⟨e1, e2, ⟨e3, inv_leaf hpre hS hA rfl hm hw hinv, LiveApart.kept hpre.1.2.2.1 hk,
+  refine ⟨e1, e2, ⟨rtPost_saved e3 fun _ h => h, inv_leaf hpre hS hA rfl hm hw hinv, hpre.1.2.2.1.kept_rt hk,
     e4.mono fun a h => ?_, fun a h => .inl h,
     GotSlots.frame hpre.1.2.2.2.2.1 fun l hl i hi => hkeep _ ⟨(hpre.1.2.2.2.2.1.1 l hl).1.1 i hi,
-      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩⟩, hrax, (Coarsen.df_leaf hm).trans hdf⟩
+      (hpre.1.2.2.2.2.1.1 l hl).2.2 i hi, hpre.1.2.2.2.2.2 l hl i hi⟩, rfl, rfl⟩, hrax, (Coarsen.df_leaf hm).trans hdf⟩
   rcases h with ⟨q, hq, b, sz, hb, h1, h2⟩ | h | h | h
   · simp only [ms, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
     have key : ∀ {b : BitVec 64} {sz : Nat}, (ms.envAt k g st.data).regions[0]? = some (b, sz) →
@@ -163,7 +163,7 @@ theorem ret_post (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S)
 
 /-- **From `ms` to the return.** -/
 theorem x_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ v ps key m0)
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g st) :
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH ms (PMd rt σ v ps.length) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (Done rt S σ v ps m0) st := by
   obtain ⟨hdf, hinv, e19, e20, e21⟩ := id hA.p
   let E := ms.envAt k g st.data
@@ -190,7 +190,7 @@ theorem median3_lt (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S
   have hS : 64 ≤ S := by omega
   have hl : Kraken.label! median3Label = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st) →
+  have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st (rtRel σ.own)) →
       Eventually (step1 Host.exe) (Done rt S σ v ps m0) st := fun st ⟨_, hA⟩ =>
     Eventually.bind (md_step hp hS hpre hA) fun _ ⟨_, hA'⟩ => x_step hp hS hpre hA'
   refine Eventually.bind (e_step hp hrec hS' hpre hN) fun st h => ?_

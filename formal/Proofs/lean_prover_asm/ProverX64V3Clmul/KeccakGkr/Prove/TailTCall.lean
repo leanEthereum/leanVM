@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCall
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
+import Elf.X64.Sym.Cfg.RtPost
 
 /-!
 # `Witness::prove`'s run across a transcript call (x86-64)
@@ -122,7 +123,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
       (fun p ↦ InRegions ((hT c pv).proof.block 1) p ∨ LineByte c.X lines p ∨ InRegions F p)
       d d' := by
     refine ⟨hrp.1.2, hrp.2.1, hrp.2.2.1, fun p hp ↦ hrp.2.2.2.1 p fun hx ↦ hp ?_,
-      fun p hp ↦ ?_, hrp.2.2.2.2.2⟩
+      fun p hp ↦ ?_, hrp.got, hrp.threads⟩
     · rcases hx with hx | hx | hx | hx
       · exact .inl hx
       · exact .inr (.inl (.inl hx))
@@ -158,7 +159,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
       · exact hPW p ((h.blocks b hb).2 p hin)
     · exact .inl (.inl (.inr (.inl hp)))
     · exact hPW p (h.pvFrom p hp)
-    · rcases (Disp.W_congr h.arr p).mp hp with hp | hp | ⟨i, hi, hin⟩
+    · rcases Disp.W_since h.started hp with hp | hp | ⟨i, hi, hin⟩
       · exact .inl (.inl (.inr (.inr (.inl hp))))
       · exact .inl (.inl (.inr (.inr (.inr (.inl hp)))))
       · exact hPW p (h.linesFrom i hi p hin)
@@ -174,7 +175,7 @@ theorem RunT.tcall (he : Entry c) (h : RunT c lines bl sp pf pv σc d) {N : Nat}
     · exact .inr (hlinesG i hi q hin)
   refine ⟨lines', pv', hframe, fun b hb hpos' hpf hnl ↦ ?_, fun b hb ↦ ?_, fun b hb p hp ↦ ?_,
     hdisp, fun i hi p hp ↦ hGv p (hlinesG i hi p hp), fun q hq ↦ ?_, hps,
-    fun p hp ↦ hGv p (hpvG p hp), fun hT q hq ↦ (harr hT q hq).trans (h.arr hT q hq)⟩
+    fun p hp ↦ hGv p (hpvG p hp), fun hT ↦ started_trans (h.started hT) (.of_eq (harr hT))⟩
   · -- The entry's live blocks: none of their bytes the call may hand out.
     have hnp := he.live_not_prov hb hpos' hpf hnl
     have h0 := inRange_first hpos'

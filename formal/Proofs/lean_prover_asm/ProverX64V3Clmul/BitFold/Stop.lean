@@ -1,12 +1,11 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.BitFold.Cuts
 public import Bridge.ProverAsm.Statement.Runtime.Basic
 public import Elf.X64.Sym.Cfg.Rt
 public meta import Elf.X64.Sym.Cfg.Rt
-public import ProverX64V3Clmul.Runtime.StopCall
 public meta import ProverX64V3Clmul.BitFold.Cuts
-public meta import ProverX64V3Clmul.Runtime.StopCall
 public meta import Elf.X64.Sym.WalkCmd
 
 /-!
@@ -16,7 +15,7 @@ A walk's calls must all return to its cut's `ret` (`Stop.RetOk`), so the calls o
 whose return address is another are cuts of the main walks (`cuts`): `capacity_overflow` at 31,
 `panic_fmt` at `.LBB744_50` (299), `handle_error` at `.LBB744_52` (307) and `.LBB744_15` (311).
 From any machine state at one of them whose stack has room for the return address, the call is
-reached (`Runtime.StopCall`'s `stop_call`): the run is at a stop entry.
+reached (`stop_call`, a walk from a one-region environment of the stack): the run is at a stop entry.
 -/
 
 namespace ProverX64V3Clmul.BitFold
@@ -67,7 +66,7 @@ theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ stopCuts) {st : Mac
 at a stop. -/
 theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st st' : MachineState} (hA : At2 k m0 fsz Out H A P g st)
+    {g : Nat → BitVec 64} {st st' : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel)
     {b : BitVec 64} {n : Nat} (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     {d : Nat} (hd : d ∈ stopCuts) (hpc : st'.pc = Host.addrOf (k + d)) :

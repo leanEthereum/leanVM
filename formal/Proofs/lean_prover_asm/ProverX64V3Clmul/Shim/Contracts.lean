@@ -179,10 +179,11 @@ def ProgramDropPre [Kraken.Labels] (PR : ProgramRepr) (rt : Runtime) (S : Nat) (
     ∀ b ∈ bl, ∀ i < b.2, ¬ InRange (reg m .rdi) 216 (b.1 + BitVec.ofNat 64 i) ∧
       ¬ InRange jt 64 (b.1 + BitVec.ofNat 64 i) ∧ ¬ scratchRet m S (b.1 + BitVec.ofNat 64 i)
 
-/-- **The drop glue's contract**: the runtime takes the program's blocks back. -/
+/-- **The drop glue's contract**: the runtime takes the program's blocks back, and may release them. -/
 def ProgramDropSpec [Host] (PR : ProgramRepr) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ p bl, Spec (Kraken.label! dropProgramLabel) (ProgramDropPre PR rt S σ p bl)
-    (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m') ∧
+    (fun m m' ↦ (∃ σ', RtPostRel rt S σ σ' (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a)
+      (fun a ↦ ∃ b ∈ bl, InRange b.1 b.2 a) m m') ∧
       m'.df = false)
 
 /-! ## The jump table -/

@@ -58,10 +58,10 @@ theorem tabs_right (hpre0 : ProdPre rt S σ0 m0) :
 the base. -/
 theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      (At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' ∨
-        At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st') ∧ ctr g' = ctr g) st := by
+      (At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' (rtRel σ0.own) ∨
+        At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st' (rtRel σ0.own)) ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -89,7 +89,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
         cases this
       omega
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hb0 := hstd.frame' (k := k) (d := st.data)
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -112,7 +112,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
     have htab := callee_tables hC hSr hA (by decide) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       hrsp (tabs_left hpre0).1 (tabs_left hpre0).2 fun _ _ _ _ => not_inRegions_nil
     have hPc : EMulPre Sr (accOf g) (baseOf g) st1.data :=
-      ⟨callee_stackOk hC hSr hrsp hk0, htab, by rw [hrsi]; exact hx,
+      ⟨callee_stackOk_rt hC hSr hrsp hk0, htab, by rw [hrsi]; exact hx,
         by rw [hrdx]; exact hy, by rw [hrdi]; exact frame_mapped hA hstd hk1 (by decide),
         by rw [hrdi]; exact frame_offStack hC hSr hrsp (by decide) (by decide) (by decide),
         by rw [hrsi]; exact frame_offStack hC hSr hrsp (by decide) (by decide) (by decide),
@@ -126,7 +126,7 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
       rtOk_leaf hC hA hstd hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) hrt hblk
     obtain ⟨heff, hrt2⟩ := ecall_eff hC hSr hstd hrsp (o := 72) (by decide) hrdi hrt1
       (rs1_ns (c := head) rfl hC hnb) hsv hso
-    refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
+    refine ⟨heff.toRel, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
       align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8]) (c := mulR)
         (g := gC [] [] [(0, 72, 35), (0, 80, 36), (0, 88, 37)] (head.envAt k g st.data) st2.data)
         (by decide) (frame0 (by decide +kernel) (by rw [← base17 hA]; rfl)),
@@ -154,9 +154,9 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
 /-- **`E::square(64(%rsp), base)`.** -/
 theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g' st' ∧ ctr g' = ctr g) st := by
+      At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -167,7 +167,7 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wSqC ⟨rfl, trivial⟩ ?_
   refine ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hb0 := hstd.frame' (k := k) (d := st.data)
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
@@ -184,7 +184,7 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
   have htab := callee_tables hC hSr hA (by decide) hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
     hrsp (tabs_right hpre0).1 (tabs_right hpre0).2 fun _ _ _ _ => not_inRegions_nil
   have hPc : ESquarePre Sr (baseOf g) st1.data :=
-    ⟨callee_stackOk hC hSr hrsp hk0, htab, by rw [hrsi]; exact hy,
+    ⟨callee_stackOk_rt hC hSr hrsp hk0, htab, by rw [hrsi]; exact hy,
       by rw [hrdi]; exact frame_mapped hA hstd hk1 (by decide),
       by rw [hrdi]; exact frame_offStack hC hSr hrsp (by decide) (by decide) (by decide),
       by rw [hrsi]; exact frame_offStack hC hSr hrsp (by decide) (by decide) (by decide),
@@ -198,7 +198,7 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
     rtOk_leaf hC hA hstd hm (lim := [(0, 0, 8)]) (by decide +kernel) (by decide +kernel) hrt hblk
   obtain ⟨heff, hrt2⟩ := ecall_eff hC hSr hstd hrsp (o := 72) (by decide) hrdi hrt1
     (rs1_ns (c := sqC) rfl hC hnb) hsv hso
-  refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
+  refine ⟨heff.toRel, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8, 40]) (c := sqR)
       (g := gC [] [] [(0, 72, 32), (0, 80, 33), (0, 88, 34)] (sqC.envAt k g st.data) st2.data)
       (by decide) (frame0 (by decide +kernel) (by rw [← base17 hA]; rfl)),
@@ -223,9 +223,9 @@ theorem sqC_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 144 ≤
 
 /-- **The product copied to the accumulator.** -/
 theorem mulR_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' ∧ ctr g' = ctr g) st := by
+      At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨⟨hdf, hn0, h8, σ1, hrt, hl, hnb⟩, hkey, hc0, hpow⟩ := hA.p
@@ -248,10 +248,10 @@ theorem mulR_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
 accumulator `gpow(n)`, anything else back to the head with half the counter. -/
 theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
-    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g st) :
+    (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') ∨
-      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' ∧ ctr g' = ctr g / 2) st := by
+      (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g / 2) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -265,13 +265,13 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     have hz : ctr g / 2 = 0 := (shr_test 29 hc.1).mp rfl
     rw [hz] at hpow
     have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 144 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) rfl]
       exact (hstd.ptr 0).trans (BitVec.add_zero _)
     have hrt1 : RtOk rt σ0 m0 σ1 st1.data :=
       rtOk_leaf hC hA hstd hm (lim := [(0, 0, 64)]) (by decide +kernel) (by decide +kernel) hrt hblk
-    have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
+    have hPc := callee_rtPre_rt hC hSr hrsp hk0 hrt1
     have hpos : 0 < (reg st1.data .rdi).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
     refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
@@ -280,10 +280,10 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
       (by decide +kernel) ?_) fun st2 h => .inl ⟨_, h⟩
     intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
     have hpost := hal.1
-    obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi =>
+    obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi =>
       ⟨(hblk r hr b n hb).2.2 i hi, rs1_ns (c := sqR) rfl hC hnb r hr b n hb i hi⟩) hpost
     have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
-      rcases hpost.2.2.2.2.1 a h with h | h | h
+      rcases hpost.owns a h with h | h | h
       · exact .inl h
       · exact .inr h
       · exact h.elim
@@ -291,7 +291,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
-      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, (hnb.kept hk1).step hpost.1.2 hown2, ?_⟩
+      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, (hnb.kept hk1).step_rt hpost.keep hown2 fun i hi => (hnb.2.2 i hi).2, ?_⟩
     have h22 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
     have h21 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 21 = g 21 := rfl
     rw [h22, h21]
@@ -300,7 +300,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
     · exact .inl ⟨h0, by rw [hl2, hl]⟩
     · rw [hrdi] at hl2 hH hal8
-      exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
+      exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed_rt hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
   · -- the counter goes on: the head
     have hnz : ctr g / 2 ≠ 0 := fun h => by
       have := (shr_test 29 hc.1).mpr h
@@ -321,17 +321,17 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
 /-- **The loop ends at `malloc(544)`**: each turn halves the counter. -/
 theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr) (hsq : ESquareSpec Sr)
     (hSr : Sr + 144 ≤ S) (hpre0 : ProdPre rt S σ0 m0) (c : Nat) :
-    ∀ g st, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st → ctr g = c →
+    ∀ g st, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own) → ctr g = c →
       Eventually (step1 Host.exe)
-        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') st := by
+        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   induction c using Nat.strong_induction_on with
   | _ c ih =>
   intro g st hA hc
   have hS : 144 ≤ S := by omega
   -- the square, then the head again or the end
-  have turn : ∀ g st, ctr g = c → At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st →
+  have turn : ∀ g st, ctr g = c → At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g st (rtRel σ0.own) →
       Eventually (step1 Host.exe)
-        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st') st :=
+        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st :=
     fun g2 st2 hc2 hA2 =>
       Eventually.bind (sqC_step hp hsq hSr hpre0 hA2) fun st3 ⟨g3, hA3, hc3⟩ =>
         Eventually.bind (sqR_step hp hmal hSr hpre0 hA3) fun st4 h4 => by

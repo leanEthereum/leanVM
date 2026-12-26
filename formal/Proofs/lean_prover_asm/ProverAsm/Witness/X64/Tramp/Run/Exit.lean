@@ -35,7 +35,7 @@ def H846 (x : Ctx) (_ : Nat → BitVec 64) : BitVec 64 → Prop := x.Cols x.star
 at the entry, the claim's blocks the model's, and memory changed only on the scratch stack, in the
 claim's blocks, the runtime's memory at the entry and where there was no data memory. -/
 def RunPost [Kraken.Labels] (x : Ctx) (m' : MachineData) : Prop :=
-  Saved x.m0 m' ∧ m'.df = false ∧ RtNow x [] m'.dmem ∧ ColDone x x.start x.stop m'.dmem ∧
+  SavedOff x.σ0.own x.m0 m' ∧ m'.df = false ∧ RtNow x [] m'.dmem ∧ ColDone x x.start x.stop m'.dmem ∧
     SameOutside x.m0.dmem m'.dmem
       (fun q ↦ scratch x.m0 x.S q ∨ x.Cols x.start x.stop q ∨ x.σ0.own q ∨ Unm x.m0 q)
 
@@ -77,10 +77,10 @@ theorem frameAlign_ok (hx : Ok x) {c : Cut2} (hrs : c.rs = rs9) (hb : c.bounds =
 
 /-- **A task's end**: the head at the next task, or the epilogue after the claim's last one. -/
 theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
-        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st') st := by
+      (∃ g', At2 k x.m0 48 x.Out (Hh x) head (Ph x) g' st' (rtRel x.σ0.own) ∧ (g' 25).toNat = (g 25).toNat + 1) ∨
+        ∃ g', At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩, ht, hrt, hcol, hdf⟩ := hA.p
   have tlt : (g 25).toNat < x.nBlocks := by have := ht.2.1; have := hx.stopLe; omega
   have hstop : x.stop < 2 ^ 64 := by rw [← hx.rdx]; exact BitVec.isLt _
@@ -175,7 +175,7 @@ theorem c34_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : 
 
 /-- **The return**: from the epilogue, the trampoline returns with `RunPost`. -/
 theorem c846_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g st) :
+    (hA : At2 k x.m0 48 x.Out (H846 x) c846 (P846 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf x.m0 ∧
       rspOf st'.data = rspOf x.m0 + 8#64 ∧ RunPost x st'.data) st := by
   obtain ⟨⟨⟨f20, _⟩, _⟩, hrt, hcol, hdf⟩ := hA.p
@@ -186,7 +186,7 @@ theorem c846_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
   have hso := hm.sameOutside_within hA.wf (lim := []) chk_846.2
   have hk := hm.kept_ro hA.wf
   have none : ∀ a, InLim (c846.envAt k g st.data) [] a → False := fun a ⟨q, hq, _⟩ ↦ by cases hq
-  refine .done _ ⟨h1, h2, h3, hm.df.trans hdf, hrt.frame hk hso fun a h ↦ (none a h).elim,
+  refine .done _ ⟨h1, h2, saved_rt _ h3 fun _ h ↦ h, hm.df.trans hdf, hrt.frame hk hso fun a h ↦ (none a h).elim,
     hcol.frame hx (by have := hx.stopLe; omega) hso fun a h ↦ (none a h).elim, h4.mono ?_⟩
   rintro q (h | h | h | h)
   · rw [List.append_nil] at h

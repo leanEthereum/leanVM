@@ -122,7 +122,8 @@ theorem AtDisp.fillInv (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R d
     fun q hq ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
       exact ⟨(hpre.out.byte hpre hj).2, (hpre.out.off hj).2.2⟩
-  refine ⟨h.words, hok, fun j hj ↦ hmid.frame.1 _ (hpre.out.1 j hj),
+  refine ⟨h.words, hok, fun j hj ↦
+      hmid.kept_at (hpre.out.off hj).1 (hpre.out.off hj).2.1 (hpre.out.off hj).2.2,
     by have := ((hla.2.2 _ h.high.live).1); rwa [hdl] at this,
     by have := ((hla.2.2 _ h.low.live).1); rwa [hlen] at this,
     hmid.disp.const.1, hmid.disp.const.2.1, fun w hw ↦ ⟨?_, fun j hj hj' ↦ ?_⟩, fun j hj hj' ↦ ?_, ?_⟩
@@ -130,7 +131,7 @@ theorem AtDisp.fillInv (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R d
     rw [he, fb_off hpre (by omega)]; omega
   · exact (hout _ hj').1 (layout_word_byte hpre hw (Runtime.inRange_add (by decide) hj)).2
   · have hs : X.Shared linesc dz (addrOf fillConst + BitVec.ofNat 64 j) :=
-      .inr (.inr (.inr (.inr (.inr (Runtime.inRange_add (by decide) hj)))))
+      .inr (.inr (.inr (.inr (.inr (.inl (Runtime.inRange_add (by decide) hj))))))
     obtain ⟨jj, hjj, he⟩ := eq_add_of_inRange hj'
     have ⟨h1, h2, h3⟩ := hpre.out.off hjj
     rw [he] at hs
@@ -154,7 +155,7 @@ theorem AtDisp.offRt (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R dz 
     OffRt σc X.T X.tbs X.off linesc q := by
   have hmid := h.mid
   have hla := hmid.frame.2.2.1
-  have hgs := hmid.frame.2.2.2.2.2
+  have hgs := hmid.frame.2.2.2.2.2.1
   have hlen : (r.take 10).length = 10 := by simp; have := h.n16; omega
   have hdl : (r.drop 10).length = r.length - 10 := by simp
   have hstack : ∀ q, scratchRet m0 S q → OffRt σc X.T X.tbs X.off linesc q := fun q hq ↦ by
@@ -175,7 +176,7 @@ theorem AtDisp.offRt (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi R dz 
     · exact htab h.high q (by rwa [hdl])
     · exact htab h.low q (by rwa [hlen])
   · exact hstack q (layout_word_byte hpre hw hq).2
-  · have hf : X.Fixed dz q := .inr (.inr (.inr (.inr (.inr (.inr hq)))))
+  · have hf : X.Fixed dz q := .inr (.inr (.inr (.inr (.inr (.inr (.inl hq))))))
     obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hq
     obtain ⟨h1, h2⟩ := hmid.disp.own_const hj
     exact ⟨h1, h2, fun i' hi' hin ↦ hin.elim (hmid.disp.constCell i' hi' j hj)
@@ -209,7 +210,7 @@ theorem AtDisp.stack_not_J (h : AtDisp i k rt S σ X lines r m0 σc linesc lo hi
   · have := (layout_word_byte hpre hw hJ).1
     rw [Runtime.inRange_iff (by rw [fb_off hpre (by omega)]; omega), fb_off hpre (by omega)] at this
     omega
-  · exact (h.mid.stack hpre hq0).2.2.1 (.inr (.inr (.inr (.inr (.inr hJ)))))
+  · exact (h.mid.stack hpre hq0).2.2.1 (.inr (.inr (.inr (.inr (.inr (.inl hJ))))))
 
 end
 

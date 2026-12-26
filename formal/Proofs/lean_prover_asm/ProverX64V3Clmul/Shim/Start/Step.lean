@@ -66,8 +66,8 @@ theorem call_step (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {S : SState} {s1 : MachineState} (hm : Match (A.envAt c.k g s.data) S s1.data) {l : Label}
     {i : Nat} (hpc : Stop.Ok (A.envAt c.k g s.data) c.k s1 (.call l i))
     {lim : List (Nat × Nat × Nat)}
-    {todo : List HeapBlock} {σ : RtState} (hn : RtNow c.rc σ s1.data.dmem)
-    (hk : Kept c.m0.dmem s1.data.dmem) (hrsp : rspOf s1.data = c.base)
+    {todo : List HeapBlock} {σ : RtState} (hn : RtNow c.rc σ s1.data.dmem) (hth : SameThreads c.σ₀ σ)
+    (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem) (hrsp : rspOf s1.data = c.base)
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
     (hspec : Spec (Kraken.label! l) Pc Qc) (hPc : Pc s1.data) (hi : B.i = i)
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
@@ -80,34 +80,36 @@ theorem call_step (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (∀ a, W a → InLim (A.envAt c.k g s.data) clim a ∨ G a) ∧
       (∀ a, σ'.own a → σ.own a ∨ (s1.data.dmem.get? a).isNone) ∧
       (∀ b ∈ todo, b ∈ σ'.live ∧ ∀ j < b.2, ¬ W (b.1 + BitVec.ofNat 64 j)) ∧
-      (RtNow c.rc σ' s2.data.dmem → (TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
-          TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → Kept c.m0.dmem s2.data.dmem →
+      (RtNow c.rc σ' s2.data.dmem → SameThreads c.σ₀ σ' → (TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
+          TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem →
         P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2.data)) :
     Eventually (step1 Host.exe)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   refine At2.call hA hm hpc hspec hPc hi (Rc := Rc c σ G s1.data) hok fun s2 hq ↦ ?_
   obtain ⟨σ', W, hpost, hW, hown, hlive, hP'⟩ := hQ s2 hq
-  have hk2 : Kept c.m0.dmem s2.data.dmem := hk.trans hpost.1.2
+  have hk2 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem := hk.trans_rt hpost.keep (fun _ h ↦ h) hn.2.2.2
   have hn2 : RtNow c.rc σ' s2.data.dmem := rtNow_post hpost hn.2.2.2 hk fun a ha _ hns hsome ↦ by
     rcases hown a ha with h' | h'
     · exact absurd h' hns
     · rw [Option.isNone_iff_eq_none.mp h'] at hsome
       cases hsome
   have hce : CallEff (A.envAt c.k g s.data) c.Out c.m0 B
-      (gC σs res resM (A.envAt c.k g s.data) s2.data) 6 clim (Rc c σ G s1.data) s1.data s2.data :=
+      (gC σs res resM (A.envAt c.k g s.data) s2.data) 6 clim (Rc c σ G s1.data) s1.data s2.data
+      (rtRel c.σ₀.own) :=
     callEff_rt h hrs hlab hA hpost hn.2.2.2 hk hrsp hW hG fun r b n h6 hr j hj hrc ↦ by
       have hh := hheld r b n h6 hr j hj
       rcases hrc with h' | h' | h' | h'
       · exact hh.not_fresh (hn.2.2.2 _ h')
       · exact hh.2.2.1 h'
       · exact hh.not_fresh (hG _ h')
-      · have := hk _ hh.1
+      · have := hk.getRt hh.2.1 hh.1
         rw [Option.isNone_iff_eq_none.mp h'] at this
         cases this
   refine ⟨hce, fun _ hc ↦ (List.not_mem_nil hc).elim, fresh2_none hB6,
     (fun q hq ↦ by rw [hBal] at hq; cases hq), (fun q hq ↦ by rw [hBbd] at hq; cases hq),
     (fun a ha ↦ .inl (covered_all (gC_gok _ _ _ _ _) hcv (ha.elim id False.elim))),
-    hP' hn2 (fun ht ↦ todo_post h hn ht (W := W) (hpost.2.2.2.1.mono fun a ha ↦ by
+    hP' hn2 ⟨hpost.threads.1.trans hth.1, hpost.threads.2.trans hth.2⟩
+      (fun ht ↦ todo_post h hn ht (W := W) (hpost.2.2.2.1.mono fun a ha ↦ by
         rcases ha with ha | ha | ha | ha
         · exact .inl ha
         · refine .inr (.inl ?_)

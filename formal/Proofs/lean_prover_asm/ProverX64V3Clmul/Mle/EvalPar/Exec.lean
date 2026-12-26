@@ -80,18 +80,6 @@ region 3 the `Pool` (at `POOL`'s word). -/
 def lockS : SState := initRo [1, 2] [frameBytes, 12, 8, 640] [(.rsp, .ptr 0 8)]
   [(poolLabel, 1), (globalPanicCountLabel, 2)] [] [(.load 1 0 8, 3, 0)]
 
-/-- The wake loop's setup: region 0 the `Pool` (R13), region 1 `syscall`'s GOT slot. -/
-def wake0S : SState :=
-  (initRo [1] [640, 8] [(.r13, .ptr 0 0)] (aliases := [(.label "syscall@GOTPCREL", 1, 0)])).withKnownBytes
-    1 0 8 (.label "syscall")
-
-/-- The wake loop's registers: the counter R12, the limit RBX, the workers' array R14, `syscall`'s
-address R15; RBP (`CLOSED`) and R13 (the `Pool`) kept for the join. -/
-def mleWakeRegs : ProverX64V3Clmul.Runtime.WakeLoop.WakeRegs := ⟨.r12, .rbx, .r14, .r15, [.rbp, .r13]⟩
-
-/-- After `drain`: region 0 the `Pool` (R13). -/
-def joinS : SState := init [640] [(.r13, .ptr 0 0)]
-
 /-- The locks' release: region 0 the frame, region 1 the `Pool` (R13, and the frame's word at
 `F + 48`, the dispatch lock), region 2 `GLOBAL_PANIC_COUNT`. -/
 def unlockS : SState := initRo [2] [frameBytes, 640, 8] [(.rsp, .ptr 0 8), (.r13, .ptr 1 0)]
@@ -149,12 +137,11 @@ end
 set_option Elab.async false
 
 /-- The cuts: the empty table (62), the slots (153), the zeroing loops (171, 182, 188, 193), the
-dispatch's split (220), the inline path (333), `drain`'s call (259), the join's loops (264, 275)
-and their end (280), the wake loop (398, 408, 415, 426), the dispatch's end (340), the combine
+dispatch's split (220), the inline path (333), the end of the wait (280), the dispatch's end (340), the combine
 loop (378, 431), the frees (447, 454, 463), the epilogue (467), and the blocks that call a stop
 entry or a slow path. -/
-public abbrev cuts : List Nat := [58, 62, 124, 153, 171, 182, 188, 193, 220, 259, 264, 275, 280,
-  328, 333, 340, 358, 378, 398, 408, 415, 426, 431, 447, 454, 463, 467, 476, 481, 486, 492, 495, 501, 504,
+public abbrev cuts : List Nat := [58, 62, 124, 153, 171, 182, 188, 193, 220, 259, 280,
+  328, 333, 340, 358, 378, 398, 431, 447, 454, 463, 467, 476, 481, 486, 492, 495, 501, 504,
   507, 514, 522, 533, 540, 547, 553, 564, 574, 584, 590]
 
 /-- The combine's cuts: `cuts` and its three `VPCMPGTQ`s (363, 370, 436), which `cmpgtAt` steps. -/
@@ -216,15 +203,7 @@ sym_walk wZero1h := run code (jumpTable code) cuts 182 frS
 sym_walk wZero1 := run code (jumpTable code) cuts 188 zero1S
 sym_walk wTls := run code (jumpTable code) cuts 193 frS
 sym_walk wTask := run code (jumpTable code) cuts 204 taskS
-sym_walk wLock := run code (jumpTable code) cuts 220 lockS
-sym_walk wWake0 := run code (jumpTable code) cuts 398 wake0S
-sym_walk wWake := run code (jumpTable code) cuts 408 mleWakeRegs.wakeS
-sym_walk wPark := run code (jumpTable code) cuts 415 mleWakeRegs.parkS
-sym_walk wWoke := run code (jumpTable code) cuts 426 (init [])
-sym_walk wCall := run code (jumpTable code) cuts 259 frS
-sym_walk wJoin0 := run code (jumpTable code) cuts 262 joinS
-sym_walk wClose := run code (jumpTable code) cuts 264 joinS
-sym_walk wSpin := run code (jumpTable code) cuts 275 joinS
+sym_walk wLock := run code (jumpTable code) (250 :: cuts) 220 lockS
 sym_walk wUnlock := run code (jumpTable code) cuts 280 unlockS
 sym_walk wInline := run code (jumpTable code) cuts 333 frS
 sym_walk wDone := run code (jumpTable code) cuts 340 doneS
@@ -378,85 +357,23 @@ public theorem inlineFacts : wInline.S1.reg .rdi = some (.ptr 0 184) ∧ wInline
     keepsAll wInline.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
   decide +kernel
 
-/-- The lock taken and the job published, to the wake loop: R13 the `Pool`, RBX the workers' bytes. -/
-public theorem lockFacts : wLock.S4.reg .rsp = some (.ptr 0 8) ∧ wLock.S4.reg .r13 = some (.load 1 0 8) ∧
-    wLock.S4.reg .rbx = some FillTab.wBytesS ∧ keepsAll wLock.S4 [.rbp, .r12, .r14] = true ∧
-    ProverX64V3Clmul.Trace.writesIn [0, 3] wLock.S4 = true := by
+/-- The lock taken and the job published, to the store that opens the dispatch: R13 the `Pool`. -/
+public theorem lockFacts : wLock.S3.reg .rsp = some (.ptr 0 8) ∧ wLock.S3.reg .r13 = some (.load 1 0 8) ∧
+    keepsAll wLock.S3 [.rbp, .r12, .r14] = true ∧ ProverX64V3Clmul.Trace.writesIn [0, 3] wLock.S3 = true := by
   decide +kernel
 
 /-- What the lock writes, offset by offset: in the frame only offsets `16` to `32` and `56` to `64`,
-in the `Pool` only the publication's offsets; the job's words (the environment `F + 176`, the vtable,
+in the `Pool` only the counters, the job's words and the lock; the job's words (the environment `F + 176`, the vtable,
 the rows), the counters, the lock, the frame's `IN_TASK` and lock addresses. -/
 public theorem lockWrites :
-    keepsOff 0 312 [(16, 32), (56, 64)] wLock.S4.mem = true ∧
-    keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] wLock.S4.mem = true ∧
-    wroteAt 3 512 8 (.ptr 0 184) wLock.S4.mem = true ∧
-    wroteAt 3 520 8 (.label vtLabel) wLock.S4.mem = true ∧
-    wroteAt 3 528 8 (.reg .r12) wLock.S4.mem = true ∧ wroteAt 3 128 8 (.lit 0) wLock.S4.mem = true ∧
-    wroteAt 3 256 8 (.lit 0) wLock.S4.mem = true ∧ wroteAt 3 384 8 (.lit 0) wLock.S4.mem = true ∧
-    wroteAt 3 536 4 (.lit 1) wLock.S4.mem = true ∧ wroteAt 0 16 8 (.reg .r14) wLock.S4.mem = true ∧
-    wroteAt 0 56 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S4.mem = true := by
-  decide +kernel
-
-/-- The wake loop's setup: the workers' array in R14, `syscall` in R15, R12 `0`, RBX `24 (T - 1)`. -/
-public theorem wake0Facts : wWake0.S0.reg .r12 = some (.lit 0) ∧
-    wWake0.S0.reg .r15 = some (.label "syscall") ∧ wWake0.S0.reg .r14 = some (.load 0 576 8) ∧
-    wWake0.S0.reg .rbx = some (.bin .add .W64 (.lit 18446744073709551592) (.reg .rbx)) ∧
-    wWake0.S0.reg .r13 = some (.ptr 0 0) ∧ wWake0.S0.mem = [] ∧ keepsAll wWake0.S0 [.rsp, .rbp] = true := by
-  decide +kernel
-
-/-- **The dispatch's wake loop.** -/
-@[expose] public def mleWake : ProverX64V3Clmul.Runtime.WakeLoop.WakeCode code mleWakeRegs where
-  jt := jumpTable code
-  cuts := cuts
-  head := 408
-  park := 415
-  back := 426
-  done := 259
-  h0 := wWake.S0
-  h1 := wWake.S1
-  h2 := wWake.S2
-  wH_eq := by rw [wWake]; rfl
-  h0_S := by decide +kernel
-  h1_S := by decide +kernel
-  h2_S := by decide +kernel
-  p0 := wPark.S0
-  p1 := wPark.S1
-  wP_eq := by rw [wPark]; rfl
-  p0_S := by decide +kernel
-  p1_S := by decide +kernel
-  o0 := wWoke.S0
-  wO_eq := by rw [wWoke]; rfl
-  o0_S := by decide +kernel
-  saved := by decide
-
-/-- `drain(p)`: RDI the `Pool` (R13), the return address pushed. -/
-public theorem callFacts : wCall.S0.reg .rdi = some (.reg .r13) ∧ wCall.S0.reg .rsp = some (.ptr 0 0) ∧
-    wCall.S0.mem = [⟨0, 0, 8, .retAddr⟩] ∧
-    keepsAll wCall.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
-  decide +kernel
-
-/-- `entry`'s read. -/
-public theorem join0Facts : wJoin0.S0.reg .rax = some (.load 0 256 8) ∧ wJoin0.S0.mem = [] ∧
-    wJoin0.S0.reg .r13 = some (.ptr 0 0) ∧ keepsAll wJoin0.S0 [.rsp, .rbp] = true := by
-  decide +kernel
-
-/-- `exited` is the joined count, `entry` without `CLOSED` (RBP). -/
-public abbrev cExitJ : SBool := .cmp .eq .W64 (.load 0 384 8)
-  (.bin .bzhi .W64 (.reg .rax) (.bin .merge .W8 (.bin .or .W64 (.reg .rax) (.reg .rbp)) (.lit 63)))
-
-/-- The `CLOSED` loop's leaves: to the locks' release (280), `CLOSED` set; or a failed `cmpxchg`,
-or `exited` short of the joined count. -/
-public theorem closeLeaves : ∀ lv, run code (jumpTable code) cuts 264 joinS = some lv → ∀ lf ∈ lv,
-    FillTab.isAt lf.stop = true ∧ ((lf.stop = .at 280 ∧
-      lf.S.mem = [⟨0, 256, 8, .bin .or .W64 (.reg .rax) (.reg .rbp)⟩] ∧
-      ProverX64V3Clmul.Trace.writesIn [0] lf.S = true ∧ lf.S.reg .r13 = some (.ptr 0 0) ∧
-      keepsAll lf.S [.rsp] = true) ∨
-      (FillTab.cCas, false) ∈ lf.conds ∨ (cExitJ, false) ∈ lf.conds) := by
-  intro lv h
-  rw [wClose] at h
-  injection h with h
-  subst h
+    keepsOff 0 312 [(16, 32), (56, 64)] wLock.S3.mem = true ∧
+    keepsOff 3 640 [(128, 136), (384, 392), (512, 540)] wLock.S3.mem = true ∧
+    wroteAt 3 512 8 (.ptr 0 184) wLock.S3.mem = true ∧
+    wroteAt 3 520 8 (.label vtLabel) wLock.S3.mem = true ∧
+    wroteAt 3 528 8 (.reg .r12) wLock.S3.mem = true ∧ wroteAt 3 128 8 (.lit 0) wLock.S3.mem = true ∧
+    wroteAt 3 384 8 (.lit 0) wLock.S3.mem = true ∧
+    wroteAt 3 536 4 (.lit 1) wLock.S3.mem = true ∧ wroteAt 0 16 8 (.reg .r14) wLock.S3.mem = true ∧
+    wroteAt 0 56 8 (.bin .add .W64 (.load 1 0 8) (.lit 536)) wLock.S3.mem = true := by
   decide +kernel
 
 /-- The locks' release's leaves: to the dispatch's end (340), both locks free and no payload, RBX

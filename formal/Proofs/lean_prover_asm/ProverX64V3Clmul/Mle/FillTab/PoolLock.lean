@@ -8,9 +8,9 @@ public meta import ProverX64V3Clmul.Mle.FillTab.Exec
 
 From `POOL`'s test (directive 159, `AtDisp`) with two tasks and two threads: `POOL` initialized,
 the dispatch lock taken, no panic, the lock not poisoned, the job's words written (the environment
-`F + 64`, the vtable, the task count), the counters `0`, the generation incremented, and in the
-frame the "was panicking" flag, `IN_TASK`'s and the lock's addresses; to the wake loop's setup
-(directive 298, `AtLock`).
+`F + 64`, the vtable, the task count), the counters `0`, and in the
+frame the "was panicking" flag, `IN_TASK`'s and the lock's addresses; to the store that opens the dispatch
+(directive 189, `AtOpen`).
 
 `PubMem` is what the pool's path keeps of memory from the lock to `drain`'s call: memory is `dz`
 off `IN_TASK`, the frame's low words and the pool's own bytes (`PB`); the `Pool` is `dz`'s off the
@@ -31,7 +31,7 @@ section
 variable [Kraken.Labels]
 
 /-- The bytes the pool's path writes before the claims: the frame's low words (the return slot,
-the futex wake's stack, the lock's flag and addresses) and the pool's own bytes. -/
+the lock's flag and addresses) and the pool's own bytes. -/
 def PB (S : Nat) (m0 : MachineData) (X : Disp) (dz : DataMem) (q : BitVec 64) : Prop :=
   (scratch m0 S q ∧ q.toNat < (fb m0).toNat + 32) ∨ PoolOwn X dz q
 
@@ -49,7 +49,6 @@ structure PubMem (S : Nat) (m0 : MachineData) (X : Disp) (dz : DataMem) (data : 
   vt : WordAt d (X.p + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf vtLabel).toNat
   tasks : WordAt d (X.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
   counter : WordAt d (X.p + BitVec.ofNat 64 poolCounter) 8 0
-  entry : WordAt d (X.p + BitVec.ofNat 64 poolEntry) 8 0
   exited : WordAt d (X.p + BitVec.ofNat 64 poolExited) 8 0
   lock : WordAt d (X.p + BitVec.ofNat 64 poolDispatchLock) 4 1
   itW : WordAt d (fb m0 + BitVec.ofNat 64 16) 8 X.it.toNat
@@ -60,17 +59,16 @@ end
 section
 variable [Host]
 
-/-- **At the wake loop's setup** (directive 298): RSP `F`, R14 the `Pool`, R12 `CLOSED`, R15
-`24 T`; memory `PubMem`. -/
-structure AtLock (k : Nat) (S : Nat) (m0 : MachineData) (X : Disp) (dz : DataMem) (data : BitVec 64)
+/-- **At the store that opens the dispatch** (directive 189): RSP `F`, R14 the `Pool`; memory `PubMem`, `Pool::entry` still
+closed. -/
+structure AtOpen (k : Nat) (S : Nat) (m0 : MachineData) (X : Disp) (dz : DataMem) (data : BitVec 64)
     (n : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + 298)
+  pc : st.pc = Host.addrOf (k + 189)
   rsp : rspOf st.data = fb m0 + 8#64
   df : st.data.df = false
   r14 : reg st.data .r14 = X.p
-  r12 : reg st.data .r12 = BitVec.ofNat 64 (2 ^ 63)
-  r15 : reg st.data .r15 = BitVec.ofNat 64 (24 * X.T)
   mem : PubMem S m0 X dz data n st.data.dmem
+  shut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (X.p + BitVec.ofNat 64 poolEntry) 8 v
 
 end
 
@@ -107,12 +105,12 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
   {lines : Nat → BitVec 64 × Nat} {r : List E} {m0 : MachineData}
 
 /-- **The dispatch lock and the job's words**: from `POOL`'s test with two tasks and two threads,
-to the wake loop's setup. -/
+to the store that opens the dispatch. -/
 theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState}
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
     {st : MachineState} (hT : 2 ≤ X.T)
     (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
-    Eventually (step1 Host.exe) (AtLock k S m0 X dz (layout m0 lo hi R r).data
+    Eventually (step1 Host.exe) (AtOpen k S m0 X dz (layout m0 lo hi R r).data
       (layout m0 lo hi R r).tasks) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
@@ -128,7 +126,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     (hmid.stack hpre (hpre.fb_scratch hq)).2.2.1
   -- The pool's facts in the machine's memory (`dz` but at `IN_TASK`).
   have PP : PoolPre X.p X.wp X.T X.it X.cell σc d :=
-    (hdisp.pool hT).of_agree (fun q hq ↦ h.agree q fun he ↦ by
+    (hdisp.pool hT).of_agree hT (fun q hq ↦ h.agree q fun he ↦ by
       subst he
       exact hq.elim (hdisp.pool hT).itApart hdisp.pub.itStatics) (hdisp.pool hT).own
   have hpa := PP.pool
@@ -140,7 +138,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
   have hPm : ∀ i < poolBytes, InRange X.p poolBytes (X.p + BitVec.ofNat 64 i) := fun i hi ↦
     Runtime.inRange_add (by decide) hi
   have hPsh : ∀ {q : BitVec 64}, InRange X.p poolBytes q → X.Shared linesc dz q := fun hq ↦
-    .inl (.inl ⟨hT, .inl hq⟩)
+    .inl (.inl ⟨hT, .inl ⟨hT, .inl hq⟩⟩)
   let env : Env := { Env.ofMachine st.data [(fb m0, 248), (addrOf poolLabel, poolStaticBytes),
     (addrOf globalPanicCountLabel, 8), (X.p, poolBytes)] with roRegions := [1, 2] }
   have hfm : Mapped d (fb m0) 248 := fun i hi ↦ by
@@ -164,9 +162,9 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     have h03 : Apart (fb m0) 248 X.p poolBytes :=
       EqTabSer.apart_of_out (by decide) (by decide) hFnw fun j hj hin ↦ hfr_ns _ hin (hPsh (hPm j hj))
     have h31 : Apart X.p poolBytes (addrOf poolLabel) poolStaticBytes :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hPS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hPS i hi)
     have h32 : Apart X.p poolBytes (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics (.inl hin) (hGS i hi)
+      apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ PP.not_statics ⟨hT, .inl hin⟩ (hGS i hi)
     rcases hr03 with rfl | rfl <;> cases h1
     · rcases (show r' = 1 ∨ r' = 2 ∨ r' = 3 by omega) with rfl | rfl | rfl <;> cases h2
       · exact h01
@@ -187,8 +185,6 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       exact h.rsp
     · show env.load 1 0 8 = X.p + BitVec.ofInt 64 0
       rw [hLp, Trace.add_ofInt_zero]
-  have hwP : ∀ {o m v : Nat}, o + m ≤ poolBytes → WordAt d (X.p + BitVec.ofNat 64 o) m v →
-      WordAt env.mem0 (X.p + BitVec.ofNat 64 o) m v := fun _ hw ↦ hw
   have hLonce : env.load 1 8 4 = BitVec.ofNat 64 0 := eval_load hpa.2.1
   have hLpanic : env.load 2 0 8 = BitVec.ofNat 64 0 :=
     eval_load (by
@@ -196,10 +192,6 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       rw [BitVec.add_zero]; exact PoolAt.noPanic hpa)
   have hLlock : env.load 3 536 4 = BitVec.ofNat 64 0 := eval_load (PoolAt.lock hpa)
   have hLpoison : env.load 3 540 1 = BitVec.ofNat 64 0 := eval_load (PoolAt.poison hpa)
-  have hLlen : env.load 3 584 8 = BitVec.ofNat 64 X.T := eval_load (PoolAt.workers hpa).2
-  have h24 : 24 * X.T < 2 ^ 64 :=
-    mul24_lt (by have := (PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)
-  have hTlt : X.T < 2 ^ 64 := by omega
   have c_once : ((SBool.cmp .eq .W32 (.bin .and .W32 (.load 1 8 4) (.load 1 8 4)) (.lit 0)).not).eval env =
       false := by
     show (!CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (env.load 1 8 4) (env.load 1 8 4))
@@ -219,39 +211,19 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     show (!CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (UnOp.apply (.zext .W8) .W32 (env.load 3 540 1))
       (UnOp.apply (.zext .W8) .W32 (env.load 3 540 1))) (BitVec.ofNat 64 0)) = false
     rw [hLpoison]; decide
-  have c_len : (SBool.cmp .eq .W64 (.bin .and .W64 (.load 3 584 8) (.load 3 584 8)) (.lit 0)).eval env =
-      decide (X.T = 0) := by
-    show CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (env.load 3 584 8) (env.load 3 584 8))
-      (BitVec.ofNat 64 0) = _
-    rw [hLlen, and64_self, eq_apply hTlt (by decide)]
-  have e24 : wBytesS.eval env = BitVec.ofNat 64 (24 * X.T) := by
-    show BinOp.apply .add .W64 (BinOp.apply .shl .W64 (env.load 3 584 8) (BitVec.ofNat 64 3))
-      (BinOp.apply .mul .W64 (BinOp.apply .shl .W64 (env.load 3 584 8) (BitVec.ofNat 64 3))
-        (BitVec.ofNat 64 2)) = _
-    rw [hLlen, shl_apply _ _ (by decide), ProverX64V3Clmul.Trace.mul_apply, add_ofNat_apply]
-    congr 1
-    omega
-  have c_24 : ((SBool.cmp .eq .W64 wBytesS (.lit 24)).not).eval env = !decide (X.T = 1) := by
-    show (!CmpOp.apply .eq .W64 (wBytesS.eval env) (BitVec.ofNat 64 24)) = _
-    rw [e24, eq_apply h24 (by decide)]
-    simp only [Bool.not_inj_iff, decide_eq_decide]
-    omega
-  refine walk_then hp wLock hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
-    h.pc hm0 ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  refine walk_then hp wLock hwf ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+    h.pc hm0 ⟨?_, ?_, ?_, ?_, ?_, trivial⟩
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_once] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_panic] at hc1; cases hc1
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_poison] at hc1; cases hc1
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_len] at hc1
-    have := of_decide_eq_true hc1; omega
   · rintro ⟨d', pc⟩ ⟨hm', -, hpc'⟩
-    obtain ⟨hsp, h14, h12, h15, hmem, hwi⟩ := lockFacts
+    obtain ⟨hsp, h14, hwi⟩ := lockFacts
     have hb0 : env.regions[0]? = some (fb m0, 248) := rfl
     have hb3 : env.regions[3]? = some (X.p, poolBytes) := rfl
-    obtain ⟨hfw, hpw, w512, w520, w528, w128, w256, w384, w536, w16, w24⟩ := lockWrites
+    obtain ⟨hfw, hpw, w512, w520, w528, w128, w384, w536, w16, w24⟩ := lockWrites
     have hb0' : env.regions[0]? = some (fb m0 + 8#64 - 8#64, 248) := by rw [BitVec.add_sub_cancel]; rfl
     have hag : ∀ q, ¬ PB S m0 X dz q → d'.dmem.get? q = d.get? q := fun q hq ↦ by
       refine frame_same hm' hwf hb0' (rs := [3]) hwi (P := fun i ↦ 12 ≤ i ∧ i < 32)
@@ -276,15 +248,15 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       rw [region_byte hm' hb3 hj (keepsOff_none hpw hj (by
         simp only [List.mem_cons, List.not_mem_nil, or_false]
         unfold PubOff at hn
-        rintro ab (rfl | rfl | rfl | rfl | rfl) <;> simp only <;> omega))]
-      exact h.agree _ fun he ↦ PP.itApart (.inl (he ▸ hPm j hj))
+        rintro ab (rfl | rfl | rfl) <;> simp only <;> omega))]
+      exact h.agree _ fun he ↦ PP.itApart ⟨hT, .inl (he ▸ hPm j hj)⟩
     have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
       Trace.scratchRet_of_scratch hq
     have hitB : ¬ PB S m0 X dz X.it := fun hq ↦ hq.elim
       (fun ⟨hsc, _⟩ ↦ (hmid.stack hpre (hsr hsc)).2.2.1 hitS)
       fun hpo ↦ (hdisp.pool hT).itApart hpo.poolMem.2
     have hw8 : ∀ {o : Nat} {v : Sym} {rr : Nat} {b : BitVec 64} {sz : Nat},
-        env.regions[rr]? = some (b, sz) → o + 8 ≤ sz → wroteAt rr o 8 v wLock.S4.mem = true →
+        env.regions[rr]? = some (b, sz) → o + 8 ≤ sz → wroteAt rr o 8 v wLock.S3.mem = true →
         WordAt d'.dmem (b + BitVec.ofNat 64 o) 8 (v.eval env).toNat :=
       fun hb ho hw ↦ wordAt_of_bytesAt (hm'.bytesAt_write hb ho (wroteAt_get hw))
     have htn : y.tasks < 2 ^ 64 := by
@@ -293,14 +265,21 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       omega
     refine .done _ ⟨hpc', (hm'.regs .rsp _ hsp).trans (by
         show fb m0 + BitVec.ofInt 64 8 = fb m0 + 8#64; rfl), hm'.df.trans h.df,
-      (hm'.regs .r14 _ h14).trans hLp, (hm'.regs .r12 _ h12).trans rfl,
-      (hm'.regs .r15 _ h15).trans e24, ?_⟩
+      (hm'.regs .r14 _ h14).trans hLp, ?_, ?_⟩
+    swap
+    · obtain ⟨v, hv, hw⟩ := PP.closed
+      refine ⟨v, hv, hw.of_agree fun i hi ↦ ?_⟩
+      rw [FillDbl.addr_ofNat_add]
+      exact region_byte hm' hb3 (by unfold poolEntry poolBytes; omega) (keepsOff_none hpw (by unfold poolEntry; omega) (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+        unfold poolEntry
+        rintro ab (rfl | rfl | rfl) <;> simp only <;> omega))
     have hkd : Kept dz d := fun q hq ↦ by
       by_cases hqi : q = X.it
       · subst hqi; rw [h.itSet]; rfl
       · rw [h.agree q hqi]; exact hq
     refine ⟨fun q hq ↦ hm'.kept_ro hwf q (hkd q hq), fun q hqi hq ↦ (hag q hq).trans (h.agree q hqi),
-      hpool, (hag _ hitB).trans h.itSet, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      hpool, (hag _ hitB).trans h.itSet, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · have := hw8 (o := 512) (v := .ptr 0 72) hb3 (by decide) w512
       exact this
     · exact hw8 (o := 520) (v := .label vtLabel) hb3 (by decide) w520
@@ -308,7 +287,6 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
       rwa [show (Sym.reg .r15).eval env = BitVec.ofNat 64 y.tasks from h.r15, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt htn] at this
     · exact hw8 (o := 128) (v := .lit 0) hb3 (by decide) w128
-    · exact hw8 (o := 256) (v := .lit 0) hb3 (by decide) w256
     · exact hw8 (o := 384) (v := .lit 0) hb3 (by decide) w384
     · exact wordAt_of_bytesAt_n (x := BitVec.ofNat 64 1) (n := 4)
         (hm'.bytesAt_write hb3 (o := 536) (v := .lit 1) (by decide) (wroteAt_get w536)) (by decide)
@@ -320,10 +298,6 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
         X.p + BitVec.ofNat 64 poolDispatchLock by
           show BinOp.apply .add .W64 (env.load 1 0 8) (BitVec.ofNat 64 536) = _
           rw [ProverX64V3Clmul.Trace.add_apply, hLp]; rfl] at this
-  · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
-    rw [c_24] at hc1
-    simp only [Bool.not_eq_false', decide_eq_true_eq] at hc1
-    omega
   · rintro st' ⟨-, ⟨hc1, -⟩, -⟩
     rw [c_lock] at hc1; cases hc1
 

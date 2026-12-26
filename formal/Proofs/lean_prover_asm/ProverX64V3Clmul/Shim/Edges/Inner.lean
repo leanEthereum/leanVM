@@ -57,10 +57,10 @@ theorem Run.col_cons {r : Run} {i j : Nat} (h : fieldOf r.dh (r.colA i j) 0 ≠ 
 /-- **No block for the column**: the column's facts past its test. -/
 theorem inner_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i j : Nat} {g : Nat → BitVec 64}
     {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i j) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i j) g s (rtRel c.σ₀.own))
     (hc : (SBool.cmp .eq .W64 (.load 7 0 8) (.lit 0)).eval ((lInnerHead L st).envAt c.k g s.data) =
       true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PCol C c x r st i j) g s := by
+    At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PCol C c x r st i j) g s (rtRel c.σ₀.own) := by
   obtain ⟨hp, hcol⟩ := hA.p
   have h := col_cap0 hr (A := lInnerHead L st) rfl hp.lf.rt (fun b hb ↦ by simp [hb]) hp.lt hcol
   rw [hc] at h
@@ -73,7 +73,7 @@ theorem inner_skip (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool} {i j : Nat} {
 /-- **A column's `free`**: the column's call leaf to the cut past it. -/
 theorem inner_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec c.rt c.S)
     {L : LoopIdx} {st : Bool} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i j) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInnerHead L st).envAt c.k g s.data) S s1.data)
     (hpc : Stop.Ok ((lInnerHead L st).envAt c.k g s.data) c.k s1 (.call "free" (lInnerCol L st).i))
     (hc : (SBool.cmp .eq .W64 (.load 7 0 8) (.lit 0)).eval ((lInnerHead L st).envAt c.k g s.data) =
@@ -84,7 +84,7 @@ theorem inner_free (he : EntryHyp c x R) (hr : RunOk PR c x r) (hfree : FreeSpec
     (hcv : ((lInnerHead L st).dirty ++ [(0, 0, 8)] ++ []).all
       (covered [] (exOf [] []) (lInnerHead L st) (lInnerCol L st)) = true) :
     Eventually (step1 Host.exe)
-      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lInnerCol L st) (PCol C c x r st i j) g s2) s1 := by
+      (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH (lInnerCol L st) (PCol C c x r st i j) g s2 (rtRel c.σ₀.own)) s1 := by
   obtain ⟨hp, hcol⟩ := hA.p
   have hi := hp.lt
   have hrt := hp.lf.rt
@@ -153,7 +153,7 @@ theorem left_test {i j : Nat} {g : Nat → BitVec 64} (hcol : ColAt r i j g) {A 
 /-- **To the next column.** -/
 theorem inner_next (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInner a ret st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lInnerHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 44) (.lit 1)) (.lit 0)).eval
@@ -163,7 +163,7 @@ theorem inner_next (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
     (hcv : ((lInner a ret st).dirty ++ []).all
       (covered sigII [] (lInner a ret st) (lInnerHead L st)) = true) :
     At2 c.k c.m0 frameSize c.Out NoH (lInnerHead L st) (PInner C c x r st i (j + 1))
-      (gOf sigII ((lInner a ret st).envAt c.k g s.data)) s1 := by
+      (gOf sigII ((lInner a ret st).envAt c.k g s.data)) s1 (rtRel c.σ₀.own) := by
   obtain ⟨hp, hcol⟩ := hA.p
   have hi := hp.lt
   have hrt := hp.lf.rt
@@ -221,7 +221,7 @@ theorem inner_next (he : EntryHyp c x R) (hr : RunOk PR c x r) {L : LoopIdx} {st
 /-- **Past the columns.** -/
 theorem inner_cols (he : EntryHyp c x R) {L : LoopIdx} {st : Bool}
     {a ret : Nat} {i j : Nat} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s)
+    (hA : At2 c.k c.m0 frameSize c.Out NoH (lInner a ret st) (PCol C c x r st i j) g s (rtRel c.σ₀.own))
     {S : SState} {s1 : MachineState} (hm : Match ((lInner a ret st).envAt c.k g s.data) S s1.data)
     (hpc : s1.pc = Host.addrOf (c.k + (lColsHead L st).i))
     (hc : (SBool.cmp .eq .W64 (.bin .sub .W64 (.var 44) (.lit 1)) (.lit 0)).eval
@@ -229,7 +229,7 @@ theorem inner_cols (he : EntryHyp c x R) {L : LoopIdx} {st : Bool}
     (hok : edgeOk2 [] (lInner a ret st) (lColsHead L st) 7 S [] = true)
     (hcv : ((lInner a ret st).dirty ++ []).all (covered [] [] (lInner a ret st) (lColsHead L st)) =
       true) :
-    At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i) g s1 := by
+    At2 c.k c.m0 frameSize c.Out NoH (lColsHead L st) (PCols C c x r st i) g s1 (rtRel c.σ₀.own) := by
   obtain ⟨hp, hcol⟩ := hA.p
   have hlt : r.nc i < 2 ^ 64 := LibcWitness.wordOf_lt _ _
   rw [left_test hcol] at hc

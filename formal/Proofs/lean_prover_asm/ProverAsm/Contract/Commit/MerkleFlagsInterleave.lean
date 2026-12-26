@@ -29,8 +29,8 @@ none of the dispatch's, the builder every interleaving `ι` of the workers' step
 builder of the claims absorbed whole in any order `l'` of the dispatch's blocks, meet `FlagsAt` of
 `done` and the dispatch's blocks, in memory `d'` whose flags at `f` are those blocks. -/
 theorem interleaved_flagsAt {cx : Ctx} {first T c n : Nat} {cs : List Claim} (ht : Tiles T c n cs)
-    {ι : List (Conf → Conf)} (hι : Interleaving (cx.modelWorkers first T cs) ι)
-    {x : Conf} {B0 : Nat → Bool} {φ0 : Nat → Nat → GS} (hR : cx.Run x B0 (fun _ ↦ 0) B0 φ0)
+    {ι : List (MerkleConf → MerkleConf)} (hι : Interleaving (cx.modelWorkers first T cs) ι)
+    {x : MerkleConf} {B0 : Nat → Bool} {φ0 : Nat → Nat → GS} (hR : cx.Run x B0 (fun _ ↦ 0) B0 φ0)
     (hblk : ∀ i, c ≤ i → i < n → first + i < cx.G0 ∧ B0 (first + i) = false)
     {d d' : DataMem} {fp : Option (BitVec 64 × Nat)} {done : Nat → Bool} {f : BitVec 64}
     (hf : FlagsAt d x.1 fp done) (hfp : ∀ f0 n0, fp = some (f0, n0) → n0 = cx.G0)

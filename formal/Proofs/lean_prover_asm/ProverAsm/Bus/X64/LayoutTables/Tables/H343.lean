@@ -97,7 +97,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     rw [hlen] at h0
     exact absurd h0 (by decide)
   · have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-    have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
+    have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
     have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 2064 := by
       rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) h343_regs.1]
       show E0.base 0 + BitVec.ofInt 64 0 = _
@@ -106,8 +106,9 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     have hw : writesWithin wH343.S1 [(0, 0, 2064)] = true := callOk2_within h343_call
     have hs1 := hm.sameOutside_within hA.wf hw
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-      RtOk.write hrt hs1 hk1 fun a ha => lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
-    have hPc := rtPre_callee_rtPre (pre_rt hpre) hSr hrsp hk0 hrt1
+      RtOk.write hrt hs1 hk1 fun a ha =>
+        lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
+    have hPc := rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1
     refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by
         rw [show reg st1.data .rdi = _ from hm.regs .rdi padBytes h343_regs.2.1, padBytes_eval hlen]; decide,
       hm.df.trans hdf⟩ rfl
@@ -116,7 +117,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
       h343_call ?_) fun st2 h => ⟨_, h⟩
     intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
     have hpost := hal.1
-    have hk2 : Kept st1.data.dmem st2.data.dmem := hpost.1.2
+    have hk2 : KeptRel (rtRel σ.own) st1.data.dmem st2.data.dmem := hpost.keep
     have hrdi : (reg st1.data .rdi).toNat = 336 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi padBytes h343_regs.2.1, padBytes_eval hlen]
       rfl
@@ -141,16 +142,17 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
           rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;> decide) (hun q hq)) hf
     -- the call
     have hR := fun {a} h => rc_apart hpre hSr hrsp hk0 hrt1 hL (fun x hx => hlive x hx) (a := a) h
-    have ht2 := HTables.keep hpre hS ht1 (by decide) hpost.2.2.2.1 fun a h =>
+    have ht2 := HTables.keep hpre hS ht1 (by decide) hpost.frame fun a h =>
       ⟨(hR h).1, fun hp => (hR h).2 (by obtain ⟨x, hx, hxa⟩ := hp; exact ⟨x, List.mem_cons_of_mem _ hx, hxa⟩)⟩
     have hown2 : ∀ a, σ1.own a → σ.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
-      rcases hpost.2.2.2.2.1 a h with h | h | h
+      rcases hpost.owns a h with h | h | h
       · exact .inl h
       · exact .inr h
       · exact h.elim
-    have hrt2 := RtOk.of_post hk0 hpost hrt1
-    have hold : ∀ x ∈ hBlocks g s, NewBlk σ0 m0 σ1 st2.data x.1 x.2 := fun x hx => (hL x hx).step hk2 hown2
-    refine ⟨CallEff.of_rtpost hpost hk0 (fun a h => (hrt1.2 a h).imp_left .inl)
+    have hrt2 := RtOk.of_post_rt hk0 hpost hrt1
+    have hold : ∀ x ∈ hBlocks g s, NewBlk σ0 m0 σ1 st2.data x.1 x.2 := fun x hx =>
+      (hL x hx).step_rt hk2 hown2 fun i hi => ((hL x hx).2.2 i hi).2
+    refine ⟨CallEff.of_rt hpost hk0 hrt1.2 (fun a h => .inl (.inl h))
         (fun a h => .inl (callee_out hpre hSr hrsp h).1) (fun a h => h.elim)
         (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
       (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
@@ -188,7 +190,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
             refine ⟨hH.1, hH.2.1, fun i hi => ⟨?_, (hH.2.2 i hi).2.1⟩⟩
             rcases (hH.2.2 i hi).1 with h | h | h
             · exact hrt1.2 _ h
-            · exact .inr (unm_of_kept hk0 h)
+            · exact hk0.isNoneRt h
             · exact h.elim
           · exact hold x hx
 

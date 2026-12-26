@@ -52,11 +52,22 @@ def RtFacts [Kraken.Labels] (x : Ctx) (σ : RtState) (l : BitVec 64 × Nat) : Pr
     (∀ b ∈ σ.live, b ∉ x.σ0.live → ∀ p, InRange b.1 b.2 p → RtMem x.σ0 x.T x.lines x.m0.dmem p) ∧
     ∀ p, σ.own p → x.Out p ∨ Unm x.m0 p
 
+/-- What `RtNow` says beside `ScratchAt` and `RtFacts`: `TlsScratch`'s clauses on each thread's block and words, the
+threads those of the entry (`RtStep`), the hole left alone. -/
+def Threads [Kraken.Labels] (x : Ctx) (d : DataMem) (σ : RtState) : Prop :=
+  (∀ i < x.T, σ.tls i = x.tbs i ∧
+    (∀ p, ThreadWord x.tbs i p → (d.get? p).isSome ∧ ¬ σ.own p ∧
+      ∀ j < x.T, ¬ InRange (scratchCell (x.tbs j) x.off) scratchCellBytes p) ∧
+    ∀ p, InRange (scratchCell (x.tbs i) x.off) scratchCellBytes p ∨ ThreadWord x.tbs i p →
+      ∀ b ∈ σ.live, ¬ InRange b.1 b.2 p) ∧
+  SameThreads x.σ0 σ ∧ x.HoleIn d
+
 /-- **The runtime while a tile borrows the scratch**: as `RtNow`, worker `0`'s scratch at lines `l`,
 length `len` and flag `f`. -/
 def RtIn [Kraken.Labels] (x : Ctx) (d : MachineData) (l : BitVec 64 × Nat) (len f : Nat) : Prop :=
   ∃ σ, RtAt x.rt σ d.dmem ∧ ScratchF d.dmem x.cell l f len ∧
-    (∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ RtFacts x σ l
+    ((∀ i < x.T, 0 < i → ScratchAt d.dmem (scratchCell (x.tbs i) x.off) (x.lines i)) ∧ Threads x d.dmem σ) ∧
+    RtFacts x σ l
 
 end
 
@@ -100,18 +111,26 @@ omit [Kraken.Labels] in
 theorem lines0_ne {l : BitVec 64 × Nat} {i : Nat} (h : i ≠ 0) : lines0 x l i = x.lines i :=
   Function.update_of_ne h ..
 
+/-- A write that keeps the mapped memory and the hole keeps the threads' facts. -/
+theorem Threads.frame {d d' : DataMem} {σ : RtState} (h : Threads x d σ) (hk : Kept d d') (hh : x.HoleIn d') :
+    Threads x d' σ :=
+  ⟨fun i hi ↦ ⟨(h.1 i hi).1, fun p hp ↦ ⟨hk p ((h.1 i hi).2.1 p hp).1, ((h.1 i hi).2.1 p hp).2⟩, (h.1 i hi).2.2⟩,
+    h.2.1, hh⟩
+
 /-- **`RtNow` is `RtIn` with the flag `0`.** -/
 theorem rtNow_iff (hx : Ok x) {d : MachineData} :
     RtNow x d ↔ ∃ l len, RtIn x d l len 0 := by
   constructor
-  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨σ, l, ⟨hrt, hts, h3, h4, h5, h6, hth⟩, ho, hh⟩
     obtain ⟨len, hf⟩ := ScratchF.of_scratchAt (hts 0 hx.tlsT).1
-    refine ⟨l, len, σ, hrt, by rw [← lines0_zero (x := x) (l := l)]; exact hf, fun i hi hi0 ↦ ?_,
-      fun i hi ↦ (hts i hi).2, h3, h4, h5, h6, ho⟩
+    refine ⟨l, len, σ, hrt, by rw [← lines0_zero (x := x) (l := l)]; exact hf,
+      ⟨fun i hi hi0 ↦ ?_, fun i hi ↦ (hts i hi).2.2.2.2, hth, hh⟩,
+      fun i hi ↦ ⟨(hts i hi).2.1, (hts i hi).2.2.1, (hts i hi).2.2.2.1⟩, h3, h4, h5, h6, ho⟩
     have := (hts i hi).1
     rwa [show Function.update x.lines 0 l i = x.lines i from Function.update_of_ne (by omega) ..] at this
-  · rintro ⟨l, len, σ, hrt, hf, hot, ⟨hts, h3, h4, h5, h6, ho⟩⟩
-    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi)⟩, h3, h4, h5, h6⟩, ho⟩
+  · rintro ⟨l, len, σ, hrt, hf, ⟨hot, htl, hth, hh⟩, ⟨hts, h3, h4, h5, h6, ho⟩⟩
+    refine ⟨σ, l, ⟨hrt, fun i hi ↦ ⟨?_, (hts i hi).1, (hts i hi).2.1, (hts i hi).2.2, htl i hi⟩, h3, h4, h5, h6, hth⟩,
+      ho, hh⟩
     by_cases hi0 : i = 0
     · subst hi0
       show ScratchAt _ _ (lines0 x l 0)
@@ -173,7 +192,7 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     (hW : ∀ p, W p → scratchRet x.m0 x.n p ∨ InRange (lineBlock l).1 (lineBlock l).2 p ∨
       InRange x.cell scratchCellBytes p)
     (hf : ScratchF d'.dmem x.cell l f' len') : RtIn x d' l len' f' := by
-  obtain ⟨σ, hrt, -, hot, hF⟩ := h
+  obtain ⟨σ, hrt, hf0, ⟨hot, hth⟩, hF⟩ := h
   have h0 := hx.tlsT
   have notOwn : ∀ p, W p → ¬ σ.own p := fun p hp hown ↦ by
     rcases hW p hp with h | h | h
@@ -183,7 +202,8 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
   refine ⟨σ, ⟨x.rt.inv_frame σ _ _ hrt.1 fun p hp ↦ hs p fun hw ↦ notOwn p hw hp,
     ProverX64V3Clmul.Runtime.LiveApart.of_kept hrt.2.1 hk,
     ProverX64V3Clmul.Runtime.GotSlots.of_sameOutside hrt.2.2 hs fun s hs' i hi hw ↦ ?_⟩, hf,
-    fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_, hF⟩
+    ⟨fun i hi hi0 ↦ (hot i hi hi0).of_sameOutside hk hs fun j hj _ hw ↦ ?_,
+      hth.frame hk (hth.2.2.frame hs fun p hp ↦ ?_)⟩, hF⟩
   · rcases hW _ hw with h | h | h
     · exact hx.gotOffStack hs' hi h
     · exact (RtIn.linesOff hrt hF h0 h).2.1 s hs' i hi (inRange_one.mpr rfl)
@@ -195,6 +215,10 @@ theorem RtIn.frame' (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len
     · have := (hF.1 0 h0).2.1 i hi (by omega) _ (.inl h)
       rw [lines0_ne (by omega)] at this
       exact this hin
+  · rcases hW p hp with h | h | h
+    · exact .inl (hx.stackMapped h)
+    · exact .inr (mapped_of_inRange hf0.2.2.2.2.2.2.2.1 h)
+    · exact .inr (mapped_of_inRange hf0.2.2.2.2.2.2.2.2.1 h)
 
 /-- **A write on the call's stack or in the lines** keeps the runtime. -/
 theorem RtIn.frame (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len f : Nat}
@@ -211,19 +235,24 @@ theorem RtIn.frame (hx : Ok x) {d d' : MachineData} {l : BitVec 64 × Nat} {len 
   · exact (hx.linesOff _ (.inl hin)).1 h
   · exact ((hF.1 0 h0).2.2 _ hin).2 (by rw [lines0_zero]; exact h)
 
-/-- The lines' bytes are outer memory or were not data memory at the entry. -/
-theorem RtFacts.linesOut {σ : RtState} {l : BitVec 64 × Nat} (h : RtFacts x σ l) (h0 : 0 < x.T)
-    {p : BitVec 64} (hp : InRange (lineBlock l).1 (lineBlock l).2 p) : x.Out p ∨ Unm x.m0 p := by
+/-- The lines' bytes were at the entry what the calls may release, or no data memory. -/
+theorem RtFacts.linesRel {σ : RtState} {l : BitVec 64 × Nat} (h : RtFacts x σ l) (h0 : 0 < x.T)
+    {p : BitVec 64} (hp : InRange (lineBlock l).1 (lineBlock l).2 p) : x.Rel p ∨ Unm x.m0 p := by
   have hp' : InRange (lineBlock (lines0 x l 0)).1 (lineBlock (lines0 x l 0)).2 p := by
     rw [lines0_zero]; exact hp
   rcases h.2.1 0 h0 p hp' with h' | h' | ⟨i, hi, h'⟩
-  · exact .inl (.inr (.inl h'))
+  · exact .inl (.inl h')
   · exact .inr h'
   · by_cases hi0 : i = 0
-    · subst hi0; exact .inl (.inr (.inr h'))
+    · subst hi0; exact .inl (.inr h')
     · have := (h.1 0 h0).2.1 i hi (Ne.symm hi0) _ (.inr hp')
       rw [lines0_ne hi0] at this
       exact absurd (.inr h') this
+
+/-- The lines' bytes are outer memory or were not data memory at the entry. -/
+theorem RtFacts.linesOut {σ : RtState} {l : BitVec 64 × Nat} (h : RtFacts x σ l) (h0 : 0 < x.T)
+    {p : BitVec 64} (hp : InRange (lineBlock l).1 (lineBlock l).2 p) : x.Out p ∨ Unm x.m0 p :=
+  (h.linesRel h0 hp).imp_left .inr
 
 end
 

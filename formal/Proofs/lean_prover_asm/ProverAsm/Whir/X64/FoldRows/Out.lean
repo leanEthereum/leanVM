@@ -125,7 +125,7 @@ theorem VInv.snoc [Kraken.Labels] {cap len : Nat} {p : BitVec 64} {d d' : Machin
   have hgot : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i) := fun l hl i hi h => by
     rcases hR _ h with h | ⟨j, hj, he⟩
     · exact h.2.2 l hl i hi rfl
-    · refine hrt.2.1.2.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
+    · refine hrt.got.2.1 _ (by rw [hlive]; exact List.mem_cons_self ..) l hl i hi ?_
       rw [he, hslot j hj]
       exact ProverAsm.Commit.X64.inRange_add _ (by omega)
   refine ⟨σ, hrt.frame hs hk hnot hgot, hkl, h0, h8, by omega, ?_, fun _ => ⟨hlive, hnb.kept hk⟩⟩
@@ -208,10 +208,10 @@ theorem inLim_slot {env : Env} {b : BitVec 64} (hb : env.regions[5]? = some (b, 
 /-- **The output stored**: the next row, the next chunk, or the `Vec` returned. -/
 theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g st) :
+    (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 rows w r m0 st' ∨
-      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 41 + g 26) ∨
-      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
+      (∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) oh (POh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 41 + g 26) ∨
+      ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ih (PIh rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, h56, ⟨h50, h51, h54⟩, h0, h1, h2⟩ := hA.p
   obtain ⟨hdf, h24, hlt, h30, h31, h34, hcn, ht, hLw, h29, h26, h40, h42, h43, h44, h45, h46, hv⟩ := hBs
   obtain ⟨-, -, -, -, -, -, -, hw, hw0, hw2, -⟩ := pre_parts hpre
@@ -334,7 +334,7 @@ theorem l2_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (
       cases this
     have ht1 : t + 1 < w := by omega
     have hrow := lo_lt hcn ht1 hLw
-    have hk : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+    have hk : KeptRel (rtRel σ0.own) m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
     have hv' := hsnoc hm (lim := []) (by decide +kernel) (by decide +kernel)
       (hstore hm (by decide +kernel) (by decide +kernel) (by decide +kernel))
     have e40 : gOf σNx E0 40 = BitVec.ofNat 64 (16 + 24 * (t + 1)) := by

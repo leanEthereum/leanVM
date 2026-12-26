@@ -30,7 +30,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {po
 /-- The regions of a cut whose one region is the frame (`rsF`): the frame's. -/
 theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 8 Out H c P g st) (d : MachineData) :
+    {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H c P g st rel) (d : MachineData) :
     (c.envAt k g d).regions = oodRegions m0 := by
   show c.rs.map (fun r => (g r.1, r.2)) = _
   rw [hc]
@@ -42,10 +42,10 @@ theorem env_regions {c : Cut2} (hc : c.rs = rsF) {Out : BitVec 64 → Prop}
 theorem cD_step (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) (hS8 : 8 ≤ S)
     (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cD
-      (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PD rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
     {R : MachineState → Prop}
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wD ⟨trivial, trivial⟩ ⟨fun s ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨s0, ⟨σ, lines, p, zcap, zp, hrt, hD, hps, hrc, hz, hfr⟩, h0, hobs, hlimbs, hdf⟩ := hA.p
@@ -81,12 +81,12 @@ theorem cM_step (hp : Placed code k)
     {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cM
-      (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st)
+      (PM rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g st (rl0 σ0 T sc))
     (hDS : ProverAsm.Statement.TranscriptTier.duplexStack + 8 ≤ S)
     (hDup : ProverAsm.Statement.TranscriptTier.DuplexSpec)
     {R : MachineState → Prop} (hR : ∀ st, AtStop st → R st)
     (hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
-      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' → Eventually (step1 Host.exe) R st') :
+      (PJ rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hrs : cM.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wM ⟨trivial, trivial, rfl, trivial⟩ ?_
@@ -125,7 +125,7 @@ theorem cM_step (hp : Placed code k)
   · -- four scalars waiting: `duplex`, its challenge at `480`
     obtain ⟨hm, hc, hpc⟩ := hlf
     obtain ⟨hMid, hlimbs, hdf⟩ := hA.p
-    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hreg, hpw⟩, -, hapF, -, -,
+    obtain ⟨-, -, hF, hRt, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hapF, -, -,
       -⟩ := id h
     have hstk : StackOk m0 S := hRt.1
     have h8 := hF.1
@@ -192,18 +192,16 @@ theorem cM_step (hp : Placed code k)
       have := congrArg BitVec.toNat this
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at this
       exact this
-    have hkS : Kept m0.dmem s.data.dmem := hA.kept.trans hk1
+    have hkS : KeptRel (rl0 σ0 T sc) m0.dmem s.data.dmem := hA.kept.trans hk1
     have hoff0 := regionsOff_start h hS8
     -- the arguments' regions and the callee's stack
     have hDSv : ProverAsm.Statement.TranscriptTier.duplexStack = 296 := rfl
     have hrcM : rcR ∈ argRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel) := by
       rw [argRegions_eq]
       exact List.mem_cons_of_mem _ (by simp)
+    have hreg := ood_regs h
     have hrcOff := (hreg _ hrcM).1
-    have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := by
-      have hpw' : List.Pairwise (fun r r' : BitVec 64 × Nat => Apart r.1 r.2 r'.1 r'.2)
-          ((proveOodLoc.ps m0, 288) :: restRegions m0 buf cap0 stack.length (sc.tbs 0 + addrOf inTaskDtpoffLabel) (addrOf inTaskTlsIndexLabel)) := hpw
-      exact (List.pairwise_cons.mp hpw').1 _ (by simp)
+    have hpsrc : Apart (proveOodLoc.ps m0) 288 rcR.1 rcR.2 := ps_apart h (r := rcR) (by simp)
     have h480rc : Apart (frameAt m0 480) 24 rcR.1 rcR.2 :=
       Fragment.apart_of_disjoint (show 0 < 24 by decide) (show 0 < 192 by decide)
         (by unfold NoWrap; rw [h480N]; unfold NoWrap at hnwF; omega)
@@ -225,7 +223,9 @@ theorem cM_step (hp : Placed code k)
       · rw [hrdi]
         intro i hi
         have hi' : i < 24 := hi
-        exact hkS _ (by
+        have hfr : Fragment.InFrag m0 2888 (frameAt m0 480 + BitVec.ofNat 64 i) :=
+          hF.inFrag_slot (o := 480) (n := 24) (by decide) (ProverAsm.Transcript.X64Tier.inRange_add _ hi')
+        exact hkS.getRt (fun h0 => h0.elim (hF.byte hfr).1 fun hl => (hF.byte hfr).2 (blocks_regions hl)) (by
           rw [show frameAt m0 480 + BitVec.ofNat 64 i = rspOf m0 + BitVec.ofNat 64 (480 + i) from off_add _ _ _]
           exact hF.2.2.1 (480 + i) (show 480 + i < 2888 by omega))
       · rw [hrdi, hrsi]
@@ -260,7 +260,7 @@ theorem cM_step (hp : Placed code k)
       rw [hrsi, hrdi] at hq
       exact hq
     refine ⟨⟨(hso2.mono fun a ha => ?_), fun a ha => .inl (outO_of_outF (Fragment.outF_below hoff0
-        (Fragment.callee_scratch hstk hDS hrsp ha).1)), fun r b n hr i hi hsc => ?_, hsv2.2, hsv2.1⟩,
+        (Fragment.callee_scratch hstk hDS hrsp ha).1)), fun r b n hr i hi hsc => ?_, Kept.toRel hsv2.2, hsv2.1⟩,
       fun c hc => absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq => by simp [cD] at hq,
       fun q hq => by simp [cD] at hq, fun a ha => .inl (covered_all (gC_gok [] [] [] _ st2.data)
         (by decide +kernel : (cM.dirty ++ [(0, 0, 8)] ++ [(0, 488, 512), (0, 968, 1208)]).all

@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym.Cfg.Got
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Whir.X64.FoldRows.Cuts
 public import ProverAsm.Field.F192Lanes
 public import ProverAsm.Whir.X64.RecDrain.Contract

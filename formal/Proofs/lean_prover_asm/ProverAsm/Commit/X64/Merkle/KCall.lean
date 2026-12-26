@@ -64,7 +64,7 @@ theorem tab_byte (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ 
 /-- **The round constants are as at the entry** at a leaf of a walk from `cA` or `cK`. -/
 theorem tab_same (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S) {c : Cut2}
     (hc0 : c.rs = rs0) (hcd : c.dirty = [(0, 0, 608)]) {P : (Nat → BitVec 64) → MachineData → Prop}
-    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own))
     {S1 : SState} {d1 : MachineData} (hm : Match (c.envAt k g st.data) S1 d1)
     (hlim : writesWithin S1 [(0, 0, 608)] = true) {i : Nat} (hi : i < tabB.length) :
     d1.dmem.get? (tabA + BitVec.ofNat 64 i) = m0.dmem.get? (tabA + BitVec.ofNat 64 i) := by
@@ -117,7 +117,7 @@ theorem ofInt_lit (n : Nat) : BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n :=
 theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {c : Cut2} (hc0 : c.rs = rs0) (hcd : c.dirty = [(0, 0, 608)]) (hcl : c.labels = labs0)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st) {S1 : SState} {st1 : MachineState}
+    (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) c P g st (rtRel σ0.own)) {S1 : SState} {st1 : MachineState}
     (hm : Match (c.envAt k g st.data) S1 st1.data)
     (hpc : Stop.Ok (c.envAt k g st.data) k st1 (.call ProverAsm.Statement.Keccak.keccakFSym 83))
     (hrsp : S1.reg .rsp = some (.ptr 0 0)) (hrdi : S1.reg .rdi = some (.ptr 0 136))
@@ -131,7 +131,8 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
       BytesAt d2.dmem (g 17 + BitVec.ofNat 64 136) (lanesBytes (LeanVM.Semantics.keccakF1600 s)) →
       P' (gC σ [] [] (c.envAt k g st.data) d2) d2) :
     Eventually (step1 Host.exe)
-      (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK P' (gC σ [] [] (c.envAt k g st.data) st2.data) st2)
+      (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK P' (gC σ [] [] (c.envAt k g st.data) st2.data) st2
+        (rtRel σ0.own))
       st1 := by
   have hpre' := hpre
   obtain ⟨hby, -, hnw, hap, -, -⟩ := tab_facts hpre
@@ -156,10 +157,10 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     rw [NativeRustcX64.reg, hm.regs .rdi _ hrdi]
     show (c.envAt k g st.data).base 0 + BitVec.ofInt 64 (136 : Nat) = _
     rw [Env.base_eq h0, ofInt_lit 136]
-  have hk : Kept m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
+  have hk : KeptOff σ0.own m0.dmem st1.data.dmem := hA.kept.off.trans_kept (hm.kept_ro hA.wf)
   have hrsp0 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 608 := hrsp1.trans hb
   have hfr : ∀ i < 616, (st1.data.dmem.get? (g 17 + BitVec.ofNat 64 i)).isSome := fun i hi =>
-    hk _ (hb ▸ (frame_ent (Srt := Srt) hpre hS hi).1)
+    hb ▸ hk _ (frame_ent (Srt := Srt) hpre hS hi).2.1 (frame_ent (Srt := Srt) hpre hS hi).1
   have hf1 : RtF rt σ0 m0 σr st1.data.dmem :=
     rtf_walk hf hA.wf hm hlim (fun q hq b sz hbq => by
       simp only [List.mem_singleton] at hq
@@ -183,7 +184,7 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
           scratch_sub hpre hS hrsp0 hSc (by
             rw [inRange_iff (by rw [hx]; omega), toNat_add_ofNat _ _ (by rw [hx]; omega), hx]
             omega)
-        exact hk _ (stack_m0 hpre hS hs).1
+        exact hk _ (stack_m0 hpre hS hs).2 (stack_m0 hpre hS hs).1
       · have := hfr (i - 280) (by omega)
         rwa [show g 17 + BitVec.ofNat 64 (i - 280) =
             rspOf st1.data - BitVec.ofNat 64 ProverAsm.Statement.Keccak.keccakFStack + BitVec.ofNat 64 i from
@@ -240,7 +241,7 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
     fun x hx => scratch_sub hpre hS hrsp0 hSc hx
   refine And.intro ⟨hso.mono fun x hx => hx.elim (fun h => .inl (hW x h)) fun h => .inr (.inl h),
       fun x hx => .inl (.inr (hstk x hx)), fun r b n hr i hi hx =>
-        (hreg r b n hr i hi).notStack hpre hS (hstk _ hx), hsv.2, hsv.1⟩
+        (hreg r b n hr i hi).notStack hpre hS (hstk _ hx), Kept.toRel hsv.2, hsv.1⟩
     (And.intro (fun _ hc => nomatch hc) (And.intro (fresh2_none (by decide)) (And.intro (fun _ hq => nomatch hq)
       (And.intro (fun _ hq => nomatch hq) (And.intro (fun a h => ?_) ?_)))))
   · rcases h with h | h
@@ -249,7 +250,8 @@ theorem keccak_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
   · refine hP' st2.data (rtF_frame hf1 hsv.2 hso (fun x hx => hx.elim
       (fun hx => (show Mapped st1.data.dmem (NativeRustcX64.reg st1.data .rdi) 200 from fun i hi => by
         rw [hrdi1, addr_add]; exact hfr _ (by omega)).isSome_of_inRange hx)
-      fun hx => hk _ (stack_m0 hpre hS (hstk x hx)).1) (fun x hx ho => ?_) fun l hl i hi hx => ?_) hdf2 ?_
+      fun hx => hk _ (stack_m0 hpre hS (hstk x hx)).2 (stack_m0 hpre hS (hstk x hx)).1) (fun x hx ho => ?_) fun l hl i
+        hi hx => ?_) hdf2 ?_
     · rcases hx with hx | hx
       · obtain ⟨q, hq, b, sz, hbq, h1, h2⟩ := hW x hx
         simp only [List.mem_singleton] at hq

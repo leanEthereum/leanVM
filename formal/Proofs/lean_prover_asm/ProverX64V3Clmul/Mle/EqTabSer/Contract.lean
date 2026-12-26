@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Mle.FillDbl.Contract
+public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTableSerial
 
 /-!
 # `eq_table_serial`'s contract (x86-64)
@@ -9,13 +11,14 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 `eq_table_serial(r) -> Vec<F192>` (`primitives::multilinear`): the `Vec`'s 24 bytes `out` at RDI,
 `r` at RSI with its length `n` in RDX. It allocates `24 · 2^n` bytes by `malloc` through its GOT
 slot and fills them by `fill_eq_doubling(r, ONE, buf)` (`FillDbl.fill_eq_doubling_spec`), then
-writes `(capacity, pointer, length) = (2^n, buf, 2^n)` at `out`. Its panics (`capacity_overflow`
-for `n & 63 ≥ 59`, `handle_error` when `malloc` fails) are stop entries, so the contract is a
-`SpecOrStop`.
+writes `(capacity, pointer, length) = (2^n, buf, 2^n)` at `out`. It stops only on an allocation
+failure (`SpecOrAlloc`): `handle_error` when `malloc` fails. `capacity_overflow`, for
+`n & 63 ≥ 59`, is dead below `n < 59`, which the caller owes. The prover's only callers
+(`build_eq_split_ext`, inlined in the PCS opening and in WHIR) pass the two parts of a point.
 
 `TabPre rt S σ r`: the runtime's precondition with `S ≥ 152` bytes of stack below the function's
 own 64 (`RtPre rt (S + 64) σ`; `fill_eq_doubling` uses 160 of them), the direction flag clear,
-`n < 64`, `r` at RSI, and `out`, `r` and `fill_eq_doubling`'s three constants data memory apart
+`n < 59`, `r` at RSI, and `out`, `r` and `fill_eq_doubling`'s three constants data memory apart
 from the stack and from the runtime's memory (`Area`).
 
 `TabPost rt S σ r`: the callee-saved registers and data memory kept; `out` holds
@@ -57,7 +60,7 @@ structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : Li
   rt : RtPre rt (S + frameSize) σ m
   df : m.df = false
   hS : 152 ≤ S
-  len : r.length < 64
+  len : r.length < 59
   rdx : reg m .rdx = BitVec.ofNat 64 r.length
   rAt : EsAt m.dmem (reg m .rsi) r
   rA : Area S σ m (reg m .rsi) (24 * r.length)
@@ -75,7 +78,7 @@ structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : Li
 def TabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m m' : MachineData) : Prop :=
   let N := 2 ^ r.length; let out := reg m .rdi
-  Saved m m' ∧ ∃ buf : BitVec 64,
+  SavedOff σ.own m m' ∧ ∃ buf : BitVec 64,
     WordAt m'.dmem out 8 N ∧ WordAt m'.dmem (out + 8#64) 8 buf.toNat ∧
     WordAt m'.dmem (out + 16#64) 8 N ∧
     (∀ x < N, EAt m'.dmem (buf + BitVec.ofNat 64 (24 * x)) (ProverAsm.Mle.eqWeight r x)) ∧
@@ -85,6 +88,12 @@ def TabPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
       Kept m.dmem m1.dmem ∧ Allocated rt S σ σ' m1 m2 buf (24 * N) (MallocAligned (24 * N)) ∧
       Kept m2.dmem m'.dmem ∧
       SameOutside m2.dmem m'.dmem (fun a ↦ Stk S m a ∨ InRange out 24 a ∨ InRange buf (24 * N) a)
+
+/-- **`eq_table_serial`'s contract**, `S` bytes of stack for `malloc`: for every runtime state and
+`r`, it returns as `TabPost` or stops on an allocation failure. -/
+def EqTableSerialSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ r, Shim.SpecOrAlloc (Kraken.label! Field.MultilinearEqTableSerial.entryLabel)
+    (TabPre rt S σ r) (TabPost rt S σ r)
 
 end
 

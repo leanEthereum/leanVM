@@ -1,5 +1,6 @@
 module
 
+public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverAsm.Bus.X64.LayoutTables.Contract
 
 /-!
@@ -64,12 +65,13 @@ tree `c`, then `tP` and `tF`), and `pull` buffer `bL'` and `lL + 1` rows, the ol
 the old one or handed out of the runtime's memory, unmapped memory or either old buffer, and the live blocks the
 old ones with the old buffers replaced by the new and the blocks the call built (`stateDerivedFresh`) added, those
 handed out of the runtime's memory or unmapped memory and pairwise apart; the `Flushes` not the runtime's; the
-direction flag clear. -/
+direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def StateDerivedPost (rt : Runtime) (S : Nat) (σ : RtState) (bP bL : Buf) (lP lL : Nat) (fP fF : FormRs)
     (tP tF : Option Node) (m m' : MachineData) : Prop :=
   let a := reg m .rdi
   let old := bP.block 24 ++ bL.block 24
-  ∃ σ' bP' bL' sP sL c, RtPost rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions old p) m m' ∧
+  ∃ σ' bP' bL' sP sL c, NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun p ↦ InRange a 48 p ∨ InRegions old p) (InRegions old) m m' ∧
     VecHdrAt m'.dmem a bP' (lP + 1) ∧ VecHdrAt m'.dmem (off a 24) bL' (lL + 1) ∧
     24 * bP'.cap < 2 ^ 63 ∧ 24 * bL'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem bP'.ptr (bytesOf m.dmem bP.ptr (24 * lP)) ∧
@@ -117,9 +119,10 @@ def DropFormPre (rt : Runtime) (S : Nat) (σ : RtState) (f : FormRs) (t : Option
 
 /-- `drop_glue::<Form>`'s postcondition: the runtime goes to some `σ'`, memory changes only in the runtime's memory,
 the stack, the tree's blocks and what was unmapped (`RtPost`, the tree's blocks given back); the tree's blocks
-freed, the other live blocks kept; the direction flag clear. -/
+freed, the other live blocks kept; the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostFree`). -/
 def DropFormPost (rt : Runtime) (S : Nat) (σ : RtState) (t : Option Node) (m m' : MachineData) : Prop :=
-  ∃ σ', RtPost rt S σ σ' (InRegions (formBlocks t)) m m' ∧ σ.live.Perm (formBlocks t ++ σ'.live) ∧ m'.df = false
+  ∃ σ', NativeRustcX64.Sym.Cfg.RtPostFree rt S σ σ' (InRegions (formBlocks t)) m m' ∧ σ.live.Perm (formBlocks t ++ σ'.live) ∧ m'.df = false
 
 end
 
@@ -180,11 +183,12 @@ old block; the live blocks the old ones with the old buffer replaced by the new 
 handed out of the runtime's memory, unmapped memory or the old block. The old block (`Handed`'s `G`) gives bytes
 only once it is no longer live in `σ'`: the runtime takes it back when the buffer grows. While it stays the buffer
 (`b' = b`), the clones' blocks are pairwise apart from it, so none of their bytes is one of its. The new buffer
-and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear. -/
+and the clones' blocks are pairwise apart; the `Vec` is not the runtime's; the direction flag is clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def SpecExtendPost (rt : Runtime) (S : Nat) (σ : RtState) (b : Buf) (l : Nat) (fs : List FormRs)
     (m m' : MachineData) : Prop :=
   let v := reg m .rdi
-  ∃ σ' b' ts', RtPost rt S σ σ' (fun a ↦ InRange v 24 a ∨ InRegions (b.block 24) a) m m' ∧
+  ∃ σ' b' ts', NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun a ↦ InRange v 24 a ∨ InRegions (b.block 24) a) (InRegions (b.block 24)) m m' ∧
     VecHdrAt m'.dmem v b' (l + fs.length) ∧ 24 * b'.cap < 2 ^ 63 ∧
     BytesAt m'.dmem b'.ptr (bytesOf m.dmem b.ptr (24 * l)) ∧ FormSliceAt m'.dmem (off b'.ptr (24 * l)) fs ts' ∧
     BlocksLive σ' m'.dmem (b'.block 24) ∧ SwapLive σ σ' (b.block 24) (b'.block 24 ++ ts'.flatMap formBlocks) ∧
@@ -242,10 +246,12 @@ def CountedClosurePre (rt : Runtime) (S H : Nat) (σ : RtState) (p s : BitVec 64
 runtime's memory, the stack, the counter's tree's blocks and what was unmapped (`RtPost`, the counter's tree given
 back); the result a `Vec<Form>` holding `pre ++ fc :: suf` in the blocks `sh` (a copy of each tree, the counter's
 too), the call's new live blocks, handed out of the runtime's memory or unmapped memory and pairwise apart; the
-counter's tree freed (`SwapLive`); the direction flag clear. -/
+counter's tree freed (`SwapLive`); the direction flag clear.
+The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def CountedClosurePost (rt : Runtime) (S : Nat) (σ : RtState) (pre suf : List FormRs) (fc : FormRs)
     (tc : Option Node) (m m' : MachineData) : Prop :=
-  ∃ σ' sh, RtPost rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a) m m' ∧
+  ∃ σ' sh, NativeRustcX64.Sym.Cfg.RtPostGive rt S σ σ' (fun a ↦ InRange (reg m .rdi) 24 a ∨ InRegions (formBlocks tc) a)
+      (InRegions (formBlocks tc)) m m' ∧
     FormsAt m'.dmem (reg m .rdi) (pre ++ fc :: suf) sh ∧ SwapLive σ σ' (formBlocks tc) sh.blocks ∧
     (∀ b ∈ sh.blocks, Handed S σ σ' (fun _ ↦ False) m m' b.1 b.2) ∧
     sh.blocks.Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧ m'.df = false

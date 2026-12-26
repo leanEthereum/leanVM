@@ -140,6 +140,6 @@ public abbrev At1658 [Host] (k : Nat) (c : Call)
     (pl : ProverAsm.Model.KeccakGkr.Witness.WitnessM → Nat → LeanVM.Protocol.Verifier.KeccakClaim →
       LeanVM.Prover.Script LeanVM.Protocol.Verifier.KeccakClaim)
     (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  At2 k c.m0 2008 (OutT c) NoH c1658 (P1666 c pl) g st
+  At2 k c.m0 2008 (OutT c) NoH c1658 (P1666 c pl) g st (rtRel (RelC c))
 
 end ProverX64V3Clmul.KeccakGkr.Prove

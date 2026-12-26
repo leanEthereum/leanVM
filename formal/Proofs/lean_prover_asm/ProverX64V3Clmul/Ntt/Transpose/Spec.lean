@@ -39,15 +39,15 @@ variable [Host] {k : Nat} {x : Ctx}
 theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st) :
+    (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
-      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st := by
+      ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st := by
   have from98 : ∀ {g' : Nat → BitVec 64} {st' : MachineState},
-      At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' → Eventually (step1 Host.exe)
+      At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel) → Eventually (step1 Host.exe)
         (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
           TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
-        ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st') st' := fun h ↦
+        ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st' := fun h ↦
     Eventually.bind (c98_lane hp hx hres hset h) fun _ h ↦ h.elim
       (fun ⟨_, h⟩ ↦ Eventually.bind (lane_loop hp hx _ (Nat.lt_succ_self _) h) fun _ ⟨_, h⟩ ↦
         Eventually.bind (copy_out hp hx hcpy h) fun _ ⟨_, h⟩ ↦
@@ -64,7 +64,7 @@ theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
     (hres : ReserveSpecFor pcsReserveSym lineBytes lineBytes true x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S) :
     ∀ n t {g : Nat → BitVec 64} {st : MachineState}, (reg x.m0 .rdx).toNat - t < n →
-      At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st →
+      At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st (rtRel x.Rel) →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧
         rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') st

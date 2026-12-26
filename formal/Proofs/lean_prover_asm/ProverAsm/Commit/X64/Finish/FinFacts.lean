@@ -108,7 +108,7 @@ theorem fRs_off (h : FinishPre rt S lanes σ0 st np up ups fp m0) {r : BitVec 64
 theorem got_not_res (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S) {k : Nat}
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s : MachineState}
-    (hA : At2 k m0 64 Out H c P g s) (hrs0 : c.rs[0]? = some (17, 72)) (hrs1 : c.rs[1]? = some (5, 40))
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 64 Out H c P g s rel) (hrs0 : c.rs[0]? = some (17, 72)) (hrs1 : c.rs[1]? = some (5, 40))
     {l : List (Nat × Nat × Nat)}
     (hl : l.all (fun q => (q.1 == 0 && decide (q.2.2 ≤ 64)) || (q.1 == 1 && decide (q.2.2 ≤ 40))) = true) :
     ∀ x ∈ runtimeSyms, ∀ i < 8, ¬InLim (c.envAt k g s.data) l (gotAddr x + BitVec.ofNat 64 i) := by

@@ -2,8 +2,8 @@ module
 
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.End
 public import ProverAsm.Bus.X64.LayoutOf.DropForms.Advance
-public import ProverAsm.Heavy
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Heavy
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.Cfg.Call2
 public meta import ProverAsm.Bus.X64.LayoutOf.DropForms.Cuts
@@ -64,7 +64,7 @@ theorem link_facts (hpre : DropFormsPre rt S σ0 fs ns m0) {i : Nat} {n : Node} 
 
 /-- **The climb**: the path's `j`th node, below the entry's; its parent's `free`. -/
 theorem cl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) cl (PCl rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) cl (PCl rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 18 g st := by
   obtain ⟨i, n, h, kk, pre, s, post, j, hT, ⟨hk, h23⟩, hsp, hj, h19, h22⟩ := hA.p
   have hc : Std0 cl = true := by decide
@@ -72,10 +72,11 @@ theorem cl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
   have hj0 : j < (path n kk).length := by omega
   have hj1 : j + 1 < (path n kk).length := by omega
   have hlen := (path_facts hpre hT).2.2.2.1
-  obtain ⟨hx, hxF, -⟩ := freed_split hpre hT hj0
-  obtain ⟨hy, -, -⟩ := freed_split hpre hT hj1
+  obtain ⟨hx, hxF, hfj⟩ := freed_split hpre hT hj0
+  obtain ⟨hy, hyF, -⟩ := freed_split hpre hT hj1
   obtain ⟨L, hM, hL⟩ := hT.live
   have hLx := hL _ ⟨hx, hxF⟩
+  have hLy := hL _ ⟨hy, fun h' => hyF (by rw [hfj]; exact List.mem_append_left _ h')⟩
   have hr : (cl.regions g)[2]? = some ((stepAt n kk j).addr, 544) := by
     rw [Cut.regions_get]; simp [cl, mk, rs0, h19]
   obtain ⟨hpa, -⟩ := parent_word (A := cl) (k := k) (st := st) hpre hT hj0 hM hLx hr
@@ -105,8 +106,8 @@ theorem cl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; exact hpl
     have hB := next_df (B := cc) (P' := PCc rt σ0 m0 fs ns) (σ := σ) (p := 2) (lim := []) hA hm hpc
       (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-        rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) g25 ⟨by decide, by simp [Step.blk, h640]⟩)
+      (fresh_node hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+        rfl rfl rfl hLy g25 ⟨by decide, by simp [Step.blk, h640]⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, j, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
           (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hj,
@@ -120,7 +121,7 @@ theorem cl_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
 /-- **The climb's `free`.** -/
 theorem cc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) cc (PCc rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) cc (PCc rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 19 g st := by
   obtain ⟨i, n, h, kk, pre, s, post, j, hT, hl, hsp, hj, h19, h25, h24, h22⟩ := hA.p
   have hlen := split_len hsp
@@ -141,7 +142,7 @@ theorem cc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
     hfree hSr hpre hA (by decide) hm hpc (by heavy_decide) (by heavy_decide) (v := .var 19) (by heavy_decide)
     (x := (stepAt n kk j).blk) h19 hLx hM
     (fun r b n' hr2 hb => ?_) rfl (by simp) (by heavy_decide) (by heavy_decide) rfl rfl
-    (fun _ _ => fresh2_none (by decide))
+    (fun _ _ _ => fresh2_none (by decide))
     fun d2 hM2 => ⟨i, n, h, kk, pre, s, post, j, by rw [hfx]; exact hcont g d2 rfl hM2, hl, hsp, hj, h25,
       h24, h22⟩)
     fun st2 hA2 => .inr ⟨20, g, at_node rt σ0 m0 fs ns node_ca (fact_ca rt σ0 m0 fs ns) hA2, ?_⟩
@@ -160,7 +161,7 @@ theorem cc_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤
 
 /-- **After the climb's `free`**: at the parent, climb on, or the descent to the next leaf edge. -/
 theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S)
-    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ca (PCa rt σ0 m0 fs ns) g st) :
+    (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) ca (PCa rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
     Next k rt S σ0 fs ns m0 20 g st := by
   obtain ⟨i, n, h, kk, pre, s, post, j, hT, ⟨hk, h23⟩, hsp, hj, h25, h24, h22⟩ := hA.p
   have hc : Std0 ca = true := by decide
@@ -201,7 +202,7 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
   have hdesc : (stepAt n kk (j + 1)).idx < (stepAt n kk (j + 1)).len →
       ∃ hne : pre ≠ [], pre.length = j + 1 ∧ stepAt n kk (j + 1) = s ∧
         TreeAt rt σ0 m0 fs ns i n h kk kk (pre.map Step.blk) g st.data ∧
-        s.blk ∈ restBlocks n kk ∧ s.size = 640 ∧
+        s.blk ∈ L ∧ s.size = 640 ∧
         SlotD m0.dmem (restBlocks n kk) (pre.map Step.blk) (frontEdge n (kk + 1)) pre.length
           (s.addr + BitVec.ofNat 64 (544 + 8 * (s.idx + 1))) ∧
         BinOp.apply .add .W64 (BitVec.ofNat 64 552) (BinOp.apply .add .W64
@@ -209,8 +210,9 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
           s.addr + BitVec.ofNat 64 (544 + 8 * (s.idx + 1)) := fun hlt => by
     obtain ⟨hpj, hys⟩ := hs_at hlt
     have hne : pre ≠ [] := List.ne_nil_of_length_pos (by omega)
-    obtain ⟨hsb, -, hsz, -, -, hsd⟩ := slot_start hpre hT hk hsp hne
-    refine ⟨hne, hpj, hys, by rw [← freedTo_pre hsp.1, hpj]; exact hT, hsb, hsz, hsd, ?_⟩
+    obtain ⟨hsb, hsF, hsz, -, -, hsd⟩ := slot_start hpre hT hk hsp hne
+    refine ⟨hne, hpj, hys, by rw [← freedTo_pre hsp.1, hpj]; exact hT,
+      hL _ ⟨hsb, by rw [← hpj, freedTo_pre hsp.1]; exact hsF⟩, hsz, hsd, ?_⟩
     rw [ptr_eval hr, h24, slot_addr]
     simp only [Step.blk]
     rw [hys]
@@ -232,8 +234,8 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
         omega
     have hB := next_df (B := cl) (P' := PCl rt σ0 m0 fs ns) (σ := [(19, .ptr 2 0)]) (p := 2) (lim := [])
       hA hm hpc (by heavy_decide) rfl (by heavy_decide)
-      (fresh_node hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-        rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hy) (gOf_ptr rfl hr) ⟨by decide, by simp [Step.blk, h640]⟩)
+      (fresh_node hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+        rfl rfl rfl hLy (gOf_ptr rfl hr) ⟨by decide, by simp [Step.blk, h640]⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, j + 1, hT.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
           (lim := []) (by heavy_decide) (by decide) hL', ⟨hk, by rw [gOf_cut rfl]; exact h23⟩, hsp, hlt,
@@ -267,8 +269,8 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
     have g29 : (gOf σ (ca.envAt k g st.data) 29).toNat = j + 1 := by rw [gOf_some rfl]; exact h22n
     have hB := next_df (B := nx 0) (P' := PNx rt σ0 m0 fs ns 0) (σ := σ) (p := 2) (lim := [])
       hA hm hpc (by heavy_decide) rfl (by heavy_decide)
-      (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-        rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hsb) (o := 544 + 8 * (s.idx + 1)) g26
+      (fresh_in hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+        rfl rfl rfl hsb (o := 544 + 8 * (s.idx + 1)) g26
         ⟨by decide, by simp only [Step.blk, hsz]; have := hsp.2.2.1; have := hlen11; rw [hys] at this; omega⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, ⟨hT'.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm
@@ -309,8 +311,8 @@ theorem ca_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS
       rw [gOf_some rfl]; simp only [Sym.eval, envAt_vars]; rw [and7_toNat, h22n]
     have hB := next_df (B := nr) (P' := PNr rt σ0 m0 fs ns) (σ := σ) (p := 2) (lim := [])
       hA hm hpc (by heavy_decide) rfl (by heavy_decide)
-      (fresh_in hpre hS (hA.kept.trans (hm.kept_ro hA.wf)) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
-        rfl rfl rfl ((rest_tree hT.2.2.1 kk).subset hsb) (o := 544 + 8 * (s.idx + 1)) g26
+      (fresh_in hpre hS (memL_leaf hpre hS hA hc hm (lim := []) (by heavy_decide) (by decide) hM) (by rw [gOf_cut rfl]; exact (base0 hA hc).1)
+        rfl rfl rfl hsb (o := 544 + 8 * (s.idx + 1)) g26
         ⟨by decide, by simp only [Step.blk, hsz]; have := hsp.2.2.1; have := hlen11; rw [hys] at this; omega⟩)
       (fun q hq => by cases hq)
       ⟨i, n, h, kk, pre, s, post, ⟨hT'.step (gOf_cut rfl) fun _ hL' => memL_leaf hpre hS hA hc hm

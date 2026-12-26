@@ -897,7 +897,7 @@ theorem comb_spec (hp : Placed code k) {it : BitVec 64} {st : MachineState}
     obtain ⟨-, ⟨hc, -⟩, -⟩ := h1
     change CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (reg st.data .rbx) (reg st.data .rbx))
       (BitVec.ofNat 64 0) = true at hc
-    rw [FillTab.and64_self, hrbxT, Trace.eq_apply (by omega) (by decide)] at hc
+    rw [FillTab.and64_self_apply, hrbxT, Trace.eq_apply (by omega) (by decide)] at hc
     exact absurd (of_decide_eq_true hc) (by omega)
   · -- `T = 1`: the last slot alone.
     obtain ⟨hm1, ⟨hc, -⟩, hpc1⟩ := h1

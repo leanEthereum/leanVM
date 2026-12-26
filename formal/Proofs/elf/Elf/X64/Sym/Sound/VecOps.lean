@@ -11,7 +11,8 @@ shapes are sound once the lanes they compute are the vector's (`vex2_ok`, `vex1_
 `leg1_ok`); each instruction's lanes are proved from Kraken's lane functions
 (`NativeRustcX64.Sym.Lanes`): lane-wise addition, rotation and shifts, byte and dword shuffles, the
 carry-less product by qwords (`BitVec.clmulQwords`), qword unpacks and permutations, dword blends,
-broadcasts, and 128-bit inserts and extracts.
+broadcasts, and 128-bit inserts and extracts. The masks of top bits (`VPMOVMSKB`, `VMOVMSKPD`) and
+`VPTEST`'s flags are folds over the lanes.
 -/
 
 namespace NativeRustcX64.Sym
@@ -2077,12 +2078,12 @@ theorem vecOk_cmpgtB {w : AvxWidth} {la lb r : List Sym} {a b : BitVec w.bits}
 
 omit [Kraken.Labels] in
 set_option linter.unusedSimpArgs false in
-/-- The mask of top bits, Kraken's fold. -/
-theorem signBits_bit {n : Nat} (x : BitVec n) :
+/-- The mask of top bits of lanes of `c` bits, Kraken's fold. -/
+theorem signBits_bit {n c : Nat} (x : BitVec n) :
     ∀ (m : Nat) (i : Nat), m ≤ 32 → i < 32 →
       ((List.range m).foldl
-        (fun acc i => acc ||| (BitVec.ofBool (x.lane 8 i).msb).setWidth 32 <<< i) 0#32).getLsbD i =
-      (decide (i < m) && (x.lane 8 i).msb) := by
+        (fun acc i => acc ||| (BitVec.ofBool (x.lane c i).msb).setWidth 32 <<< i) 0#32).getLsbD i =
+      (decide (i < m) && (x.lane c i).msb) := by
   intro m
   induction m with
   | zero => intro i _ _; simp
@@ -2156,6 +2157,90 @@ theorem ok_movmskb {w : AvxWidth} {dst : Reg .W32} {src : AvxReg w} {S S' : SSta
   · have : ¬ i < 8 * vlanes w := by omega
     simp [this]
     exact BitVec.getLsbD_of_ge _ _ (by omega)
+
+set_option linter.unusedSimpArgs false in
+/-- The mask of top bits of qwords, the executor's fold. -/
+theorem movmskQ_bit {w : AvxWidth} {ls : List Sym} {x : BitVec w.bits} (hx : VecOk env ls x) :
+    ∀ (m : Nat) (i : Nat), m ≤ vlanes w → i < 64 →
+      ((movmskQ m ls).eval env).getLsbD i = (decide (i < m) && (x.lane 64 i).msb) := by
+  intro m
+  induction m with
+  | zero => intro i _ _; simp [movmskQ, Sym.eval]
+  | succ m ih =>
+    intro i hm hi
+    have hw := bits_eq_lanes w
+    have ih' := ih i (by omega) hi
+    unfold movmskQ at ih' ⊢
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    rw [eval_mkBin, eval_mkBin, eval_mkBin]
+    have hb : (vlaneAt ls m).eval env = lane64 x m := (hx m (by omega)).symm
+    have hm63 : m < 64 := by cases w <;> simp only [vlanes] at hm <;> omega
+    simp only [BinOp.apply, low_W64, ext_W64, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
+      BitVec.getLsbD_ushiftRight, hb, Sym.eval, ih']
+    rw [shiftCount_lit .W64 63 (by decide), shiftCount_lit .W64 m (by show m < 64; omega)]
+    simp only [BitVec.getLsbD_ushiftRight, getLsbD_lane64, BitVec.lane,
+      BitVec.getLsbD_extractLsb', BitVec.msb_eq_getLsbD_last]
+    by_cases h1 : i < m
+    · simp [h1, show i < m + 1 by omega, show ¬ m ≤ i by omega]
+    · by_cases h2 : i = m
+      · subst h2
+        simp [hi, lane64]
+      · have h3 : ¬ 63 + (i - m) < 64 := by omega
+        simp [h1, h2, show ¬ i < m + 1 by omega, lane64, h3]
+
+theorem ok_movmskq {w : AvxWidth} {dst : Reg .W32} {src : AvxReg w} {S S' : SState} {x : Exit}
+    {m : MachineData} (p : Std.Rco Int64) (hm : Match env S m)
+    (h : VStep.movmskq dst src S = some (S', x)) (hn : vlanes w ≤ 32) :
+    (Kraken.Effects.done ⟨m.setReg dst ((m.zmms.get src).signBits Width.W64.bits), p.upper⟩).AllEnv
+      env (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.movmskq, Option.bind_eq_bind, Option.bind_eq_some_iff, fall,
+    Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨ls, hls, S₁, hS, rfl, rfl⟩ := h
+  refine done_fall (hm.setR hS ?_)
+  have hx := hm.getV hls
+  have hw := bits_eq_lanes w
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [movmskQ_bit hx _ i (Nat.le_refl _) hi]
+  simp only [ext, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and, BitVec.signBits,
+    Width.bits]
+  symm
+  by_cases h32 : i < 32
+  · rw [signBits_bit (m.zmms.get src) _ i (by omega) h32, show w.bits / 64 = vlanes w by omega]
+  · have : ¬ i < vlanes w := by omega
+    simp [this]
+    exact BitVec.getLsbD_of_ge _ _ (by omega)
+
+/-- The executor's test that the first `m` lanes are zero is whether they are. -/
+theorem eval_zeroLanes_aux {n : Nat} {ls : List Sym} {x : BitVec n} (hx : VecOk env ls x) :
+    ∀ m, 64 * m ≤ n → (zeroLanes m ls).eval env = decide (∀ j < m, lane64 x j = 0) := by
+  intro m
+  induction m with
+  | zero => intro _; simp [zeroLanes, SBool.eval]
+  | succ m ih =>
+    intro hm
+    have ih' := ih (by omega)
+    unfold zeroLanes at ih' ⊢
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, eval_mkAnd, ih',
+      eval_mkCmp, ← hx m (by omega)]
+    simp only [CmpOp.apply, low_W64, Sym.eval, Nat.forall_lt_succ_right, Bool.decide_and]
+    rfl
+
+/-- **`VPTEST`'s zero test**: the executor's test of the lanes is whether the vector is zero. -/
+theorem eval_zeroLanes {n k : Nat} (hk : n = 64 * k) {ls : List Sym} {x : BitVec n}
+    (hx : VecOk env ls x) : (zeroLanes k ls).eval env = (x == 0) := by
+  rw [eval_zeroLanes_aux hx k (by omega)]
+  rw [Bool.eq_iff_iff, decide_eq_true_iff, beq_iff_eq]
+  constructor
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have := congrArg (·.getLsbD (i % 64)) (h (i / 64) (by omega))
+    simp only [getLsbD_lane64, Nat.mod_lt _ (by omega : 64 > 0), decide_true, Bool.true_and] at this
+    rw [show 64 * (i / 64) + i % 64 = i by omega] at this
+    simpa using this
+  · rintro rfl j _
+    simp [lane64]
 
 omit [Kraken.Labels] in
 /-- Bit `k` of a vector is bit `k mod L` of its lane `k / L` of `L` bits. -/
@@ -2348,6 +2433,57 @@ theorem blendv_ok {w : AvxWidth} (f : w.type → w.type → w.type → w.type)
 
 /-! ## Every vector instruction -/
 
+omit [Kraken.Labels] in
+/-- A vector of `n` lanes is zero when each lane is. -/
+theorem eq_zero_iff_lanes {n : Nat} (x : BitVec (64 * n)) :
+    x = 0#(64 * n) ↔ ∀ j < n, lane64 x j = 0#64 := by
+  constructor
+  · rintro rfl j _
+    simp [lane64]
+  · intro h
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    have hj : i / 64 < n := by omega
+    have := congrArg (fun v => v.getLsbD (i % 64)) (h _ hj)
+    simp only [getLsbD_lane64, show i % 64 < 64 by omega, decide_true, Bool.true_and,
+      show 64 * (i / 64) + i % 64 = i by omega, BitVec.getLsbD_zero] at this
+    simp [this]
+
+/-- A conjunction's value is the conjuncts' `all`. -/
+theorem eval_foldr_and (P : Nat → SBool) (l : List Nat) :
+    (l.foldr (fun j acc => SBool.and (P j) acc) (.lit true)).eval env = l.all fun j => (P j).eval env := by
+  induction l with
+  | nil => rfl
+  | cons j l ih => simp only [List.foldr_cons, SBool.eval, ih, List.all_cons]
+
+/-- **`allZero` of a vector's lanes** is its zero test. -/
+theorem eval_allZero {k : Nat} (n : Nat) (hk : k = 64 * n) {ls : List Sym} {x : BitVec k}
+    (h : VecOk env ls x) : (allZero n ls).eval env = (x == 0#k) := by
+  subst hk
+  unfold allZero
+  rw [eval_foldr_and, Bool.eq_iff_iff, List.all_eq_true, beq_iff_eq, eq_zero_iff_lanes]
+  simp only [List.mem_range, SBool.eval, CmpOp.apply, low_W64, Sym.eval, beq_iff_eq]
+  refine forall_congr' fun j => imp_congr_right fun hj => ?_
+  rw [h j (by omega)]
+
+/-- **`VPTEST`** is sound: its flags are Kraken's. -/
+theorem ok_ptest {w : AvxWidth} {a b : AvxRegOrMem w} {S S' : SState} {x : Exit} {m : MachineData}
+    (hwf : env.WFRo) (hm : Match env S m) (h : VStep.ptest a b S = some (S', x)) (p : Std.Rco Int64) :
+    (b.interp m p (fun vb s => a.interp s p (fun va s =>
+      (fun m' => Kraken.Effects.done ⟨m', p.upper⟩)
+        { s with status := { cf := ~~~va &&& vb == 0, pf := false, af := false,
+                             zf := va &&& vb == 0, sf := false, of := false } }))).AllEnv env
+      (fun st => Match env S' st.data ∧ PcOk env x p.upper st) := by
+  simp only [VStep.ptest, Option.bind_eq_bind, Option.bind_eq_some_iff, fall, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨lb, hb, la, ha, rfl, rfl⟩ := h
+  have hk := bits_eq_lanes w
+  exact hm.readV hwf hb p fun vb hvb => hm.readV hwf ha p fun va hva =>
+    done_fall (hm.setFlags _ ⟨fun c hc => by
+        cases hc; exact (eval_allZero _ hk (vecOk_andn _ hk hva hvb)).symm,
+      fun c hc => by cases hc; exact (eval_allZero _ hk (vecOk_and _ hk hva hvb)).symm,
+      fun c hc => by cases hc; rfl, fun c hc => by cases hc; rfl⟩)
+
 /-- The bitwise operations' lanes, as the executor's shapes read them. -/
 theorem vecOk_zip {w : AvxWidth} (f : Sym → Sym → Sym) (g : w.type → w.type → w.type)
     (hfg : ∀ (la lb : List Sym) (a b : w.type), VecOk env la a → VecOk env lb b →
@@ -2525,6 +2661,7 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
       | W128 => exact ok_movmskb p hm h (by decide)
       | W256 => exact ok_movmskb p hm h (by decide)
       | W512 => cases h
+    | W64 => cases w <;> exact ok_movmskq p hm h (by decide)
     | _ => cases h
   | vperm2i128 dst src1 src2 imm =>
     exact vex2i_ok (fun k a b => a.permute2Halves b k)
@@ -2566,7 +2703,8 @@ theorem stepAvx_ok {w : AvxWidth} (op : AvxOperation w) : AvxOk env op := by
   | @vpinsr n sw dst src1 src2 imm =>
     cases n <;> cases sw <;> first | exact ok_pinsrq hwf hm h p | exact ok_pinsrd hwf hm h p | cases h
   | vinserti128 dst src1 src2 imm => exact ok_ins128 hwf hm h p _
-  | vextracti128 dst src imm => exact ok_ext128 hwf hm h p
+  | vextracti128 dst src imm | vextractf128 dst src imm => exact ok_ext128 hwf hm h p
+  | vptest a b => exact ok_ptest hwf hm h p
   | _ => cases h
 
 end

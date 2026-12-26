@@ -138,18 +138,18 @@ a step of claim `c` on one of its own blocks `t`, when no other claim holds `t` 
 a claim's state holding the place of a task it runs). Only the claim that runs a task knows where
 the task is (in its registers), so a claim steps only its own blocks, and a tiling gives each block
 to one claim (`sim_runL`). -/
-def SimulatesL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop) (held : L → Nat → Prop)
+def SimulatesL (cx : Ctx) (Rep : D × (Claim → L) → MerkleConf → Prop) (held : L → Nat → Prop)
     (cstep : Claim → Nat → D × L → D × L) (first : Nat) : Prop :=
   ∀ c t, t ∈ claimBlocks first c → ∀ d ls x, Rep (d, ls) x → (∀ c', c' ≠ c → ¬ held (ls c') t) →
     Rep (liftStep c (cstep c t) (d, ls)) (cx.advStep t x)
 
 /-- **The steps of claims whose blocks are apart simulate the model's**: each step on a block of its
 own claim, the claims outside `cs` holding none of their blocks. -/
-theorem sim_runL {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+theorem sim_runL {Rep : D × (Claim → L) → MerkleConf → Prop} {held : L → Nat → Prop}
     {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
     (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
     {cs : List Claim} (hap : BlocksApart first cs) :
-    ∀ (ℓ : List (Claim × Nat)) (m : D × (Claim → L)) (x : Conf),
+    ∀ (ℓ : List (Claim × Nat)) (m : D × (Claim → L)) (x : MerkleConf),
       (∀ a ∈ ℓ, a.1 ∈ cs ∧ a.2 ∈ claimBlocks first a.1) → Rep m x →
       (∀ c', c' ∉ cs → ∀ c ∈ cs, ∀ t ∈ claimBlocks first c, ¬ held (m.2 c') t) →
       Rep (ℓ.foldl (fun m a ↦ liftStep a.1 (cstep a.1 a.2) m) m)
@@ -169,18 +169,18 @@ theorem sim_runL {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat 
 
 /-- A dispatch's start, on the machine: the memory, with the claims' initial states, represents
 one. -/
-def MPreL (cx : Ctx) (Rep : D × (Claim → L) → Conf → Prop) (l0 : Claim → L) (d : D) : Prop :=
+def MPreL (cx : Ctx) (Rep : D × (Claim → L) → MerkleConf → Prop) (l0 : Claim → L) (d : D) : Prop :=
   ∃ x, Rep (d, l0) x ∧ cx.Pre x
 
 /-- Both memories represent, with some claims' states, the same configuration. -/
-def SameConfL (Rep : D × (Claim → L) → Conf → Prop) (a b : D) : Prop :=
+def SameConfL (Rep : D × (Claim → L) → MerkleConf → Prop) (a b : D) : Prop :=
   ∃ la lb x, Rep (a, la) x ∧ Rep (b, lb) x
 
 /-- A reading of memory that sees only the represented configuration. -/
-def ReadsConfL {A : Type} (Rep : D × (Claim → L) → Conf → Prop) (abs : D → A) : Prop :=
+def ReadsConfL {A : Type} (Rep : D × (Claim → L) → MerkleConf → Prop) (abs : D → A) : Prop :=
   ∀ a b la lb x, Rep (a, la) x → Rep (b, lb) x → abs a = abs b
 
-theorem ReadsConfL.same {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {abs : D → A}
+theorem ReadsConfL.same {A : Type} {Rep : D × (Claim → L) → MerkleConf → Prop} {abs : D → A}
     (h : ReadsConfL Rep abs) {a b : D} (hs : SameConfL Rep a b) : abs a = abs b := by
   obtain ⟨la, lb, x, hx, hy⟩ := hs
   exact h a b la lb x hx hy
@@ -230,7 +230,7 @@ theorem mem_flatMap_claimPairs {first : Nat} {cs : List Claim} {a : Claim × Nat
 claims hold only their own blocks, none at their first state: every interleaving of the workers'
 steps, from a memory that represents a dispatch's start, ends in a memory that represents the same
 configuration as the claims run whole in index order. -/
-theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+theorem sim_linearizableL {Rep : D × (Claim → L) → MerkleConf → Prop} {held : L → Nat → Prop}
     {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
     (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
     (l0 : Claim → L) (h0 : ∀ c t, ¬ held (l0 c) t) (T : Nat) :
@@ -272,7 +272,7 @@ theorem sim_linearizableL {Rep : D × (Claim → L) → Conf → Prop} {held : L
 
 /-- **A reading that sees only the builder does not see the claims' order**: from a memory that
 represents a dispatch's start, the claims of a tiling run whole in any order. -/
-theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {held : L → Nat → Prop}
+theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → MerkleConf → Prop} {held : L → Nat → Prop}
     {cstep : Claim → Nat → D × L → D × L} {first : Nat} (hs : SimulatesL cx Rep held cstep first)
     (hown : ∀ d ls x, Rep (d, ls) x → ∀ c t, held (ls c) t → t ∈ claimBlocks first c)
     {l0 : Claim → L} (h0 : ∀ c t, ¬ held (l0 c) t)
@@ -300,12 +300,12 @@ theorem sim_orderL {A : Type} {Rep : D × (Claim → L) → Conf → Prop} {held
 contract states it): the model's steps, with no claim-local state, from a dispatch's start, every
 interleaving ending in the configuration of the claims run whole in index order. -/
 theorem model_linearizable (first T : Nat) :
-    Linearizable (fun x : Conf ↦ cx.Pre x) Eq
-      (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first) (fun _ ↦ ())
-      (fun c d ↦ (runSteps (mStepsL (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first c)
+    Linearizable (fun x : MerkleConf ↦ cx.Pre x) Eq
+      (mStepsL (fun _ t (p : MerkleConf × Unit) ↦ (cx.advStep t p.1, p.2)) first) (fun _ ↦ ())
+      (fun c d ↦ (runSteps (mStepsL (fun _ t (p : MerkleConf × Unit) ↦ (cx.advStep t p.1, p.2)) first c)
         (d, ())).1) T := by
   have hs : SimulatesL cx (fun m x ↦ m.1 = x) (fun _ _ ↦ False)
-      (fun _ t (p : Conf × Unit) ↦ (cx.advStep t p.1, p.2)) first :=
+      (fun _ t (p : MerkleConf × Unit) ↦ (cx.advStep t p.1, p.2)) first :=
     fun _ _ _ _ _ _ h _ ↦ by subst h; rfl
   -- `MPreL` of this representation is `Pre`.
   have hP : MPreL cx (fun m x ↦ m.1 = x) (fun _ : Claim ↦ ()) = fun x ↦ cx.Pre x := by

@@ -120,7 +120,7 @@ theorem nib_conds [Kraken.Labels] {env : Env} {e jj nc : Nat} {w : BitVec 64}
 
 /-- **The return**: after the last entry, `NewPost`. -/
 theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st)
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own))
     (hm : Match (nib.envAt k g st.data) wNib.S0 st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (nib.envAt k g st.data)))
     (hlast : (g 28).toNat + 1 = 24 * c.nc) : Q c st' := by
@@ -145,8 +145,8 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
   have w22 := hwords 0 (.var 22) (by simp [outWords])
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at w22
   refine .inl ⟨h1, h2, hP.rows.1, hP.rows.2, σ', g 21, g 26,
-    ⟨h3, hrt.at'.1, hrt.at'.2.1, h4.mono fun q h => ?_, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h),
-      hrt.at'.2.2⟩, hrt.handed (g 21, tabsLen c) (by simp), hrt.handed (g 26, nibsLen c) (by simp), hrt.live,
+    ⟨rtPost_saved h3 fun _ h => h, hrt.at'.1, hrt.at'.2.1, h4.mono fun q h => ?_, fun p hp => (hrt.own p hp).elim .inl fun h => .inr (.inl h),
+      hrt.at'.2.2, hrt.threads⟩, hrt.handed (g 21, tabsLen c) (by simp), hrt.handed (g 26, nibsLen c) (by simp), hrt.live,
     usize_of w22 g22, usize_of (hwords 8 (.var 21) (by simp [outWords])) rfl,
     usize_of (hwords 16 (.var 22) (by simp [outWords])) g22,
     usize_of (hwords 24 (.var 34) (by simp [outWords]))
@@ -203,7 +203,7 @@ theorem nib_ret (he : Entry c) {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- **A pass of the nibble loop.** -/
 theorem nib_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st) : Goal k c 7 g st := by
+    (hA : At2 k c.m0 frameSize (Out c) (Hn c) nib (Pn c) g st (rtRel c.σ.own)) : Goal k c 7 g st := by
   obtain ⟨hokR, hnR, hokJ, hcvJ, hnJ, hokO, hcvO, hnO, hWR, hWJ, hWO, hout⟩ := ok_nib
   have hP := hA.p
   have hN := nib_at (k := k) he hA

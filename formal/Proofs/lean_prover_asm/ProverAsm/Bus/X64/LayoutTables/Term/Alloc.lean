@@ -12,8 +12,7 @@ regions `xs` only its callees write are as at the entry; the ghosts `fix` keep t
 (a word it read). After a `malloc` its result is null with the blocks as they were, or one more block
 (`AllocdPost`).
 
-The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of`; `malloc_call` for a literal
-size), and the null test after it (`post_blk`).
+The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of_rt`), and the null test after it (`post_blk`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -112,7 +111,7 @@ theorem blkLive_ghosts {bs : List (Nat × Nat)} {g g' : Nat → BitVec 64} (h : 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
   {σ0 : RtState} {m0 : MachineData} {c B : Cut2} {bs : List (Nat × Nat)} {fix : List (Nat × BitVec 64)}
-  {g : Nat → BitVec 64} {st : MachineState}
+  {g : Nat → BitVec 64} {st : MachineState} {rel : Option (BitVec 64 → Prop)}
 
 /-- A block the call allocated is no byte of `xs` and none of the stack. -/
 theorem NewBlk.facts (hC : Ctx F S xs σ0 m0) {σ : RtState} {d : MachineData} {b : BitVec 64} {n : Nat}
@@ -176,7 +175,7 @@ theorem lim_not_xs (hC : Ctx F S xs σ0 m0) (hstd : StdCut F N W xs σ0 S m0 c g
 
 /-- **A leaf to a cut** keeps the blocks: `B`'s ghosts of `bs` and `fix` as `A`'s. -/
 theorem allocd_next (hC : Ctx F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st rel)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
@@ -189,7 +188,7 @@ theorem allocd_next (hC : Ctx F S xs σ0 m0)
     (hcov : (c.dirty ++ lim).all (covered σs [] c B) = true)
     (hg : GhostsKept σs [] (bs.map (·.1) ++ fix.map (·.1)) = true) :
     At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs bs fix) (gOf σs (c.envAt k g st.data))
-      st' := by
+      st' rel := by
   obtain ⟨hdf, hkx, hfx, σ, hrt, hl0, hnb⟩ := hA.p
   have hb := Allocd.blk hC hreg hsz hrt hl0 fun b hb => (hnb b hb).2.2
   have hgk : ∀ b ∈ bs, gOf σs (c.envAt k g st.data) b.1 = g b.1 := fun b hb =>
@@ -205,10 +204,28 @@ theorem allocd_next (hC : Ctx F S xs σ0 m0)
   rw [hgk b hbs]
   exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, (hnb b hbs).2.2.kept hk⟩
 
-/-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of `n` bytes (the leaf's RDI): at the cut `B`
+omit [Host] in
+/-- **What a function that may release `Rel` keeps of the entry's data memory, outside the runtime's**: the
+bytes of `Rel` off the runtime's memory lie in blocks live at the entry (`hRl`), and those stay live (`hsub`),
+so they are still data memory (`LiveApart`). -/
+theorem keptRel_of_rel {Rel : BitVec 64 → Prop} {σ σ' : RtState} {m0 d : MachineData}
+    (hk : KeptRel (rtRel Rel) m0.dmem d.dmem)
+    (hRl : ∀ a, Rel a → σ.own a ∨ ∃ x ∈ σ.live, InRange x.1 x.2 a)
+    (hsub : ∀ x ∈ σ.live, x ∈ σ'.live) (hla : LiveApart σ' d.dmem) :
+    KeptRel (rtRel σ.own) m0.dmem d.dmem :=
+  hk.shrink_rt fun a ha => (hRl a ha).imp id fun ⟨x, hx, hr⟩ _ => (hla.2.2 x (hsub x hx)).1.isSome_of_inRange hr
+
+/-- **A call of `malloc` from a leaf**, in a function that states what it keeps with `rtRel Rel`: `Rel` holds the runtime's memory
+at the entry (`hRl0`), lies in the outer memory (`hR`) and, off the runtime's memory, in blocks live at the
+entry (`hRl`).
+
+**A call of `malloc` from a leaf** of a cut with the blocks `bs`, of `n` bytes (the leaf's RDI): at the cut `B`
 it returns to, RAX (ghost `j`) null or one more block of `n` bytes. -/
-theorem malloc_call_of (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
+theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a)
+    (hRl : ∀ a, Rel a → σ0.own a ∨ ∃ x ∈ σ0.live, InRange x.1 x.2 a)
+    (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st (rtRel Rel))
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
@@ -222,36 +239,49 @@ theorem malloc_call_of (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
     (h8 : 8 ≤ n) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
-      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 := by
+      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
+      (rtRel Rel)) st1 := by
   obtain ⟨hdf, hkx, -, σ1, hrt, hl0, hnb⟩ := hA.p
   have hb := Allocd.blk hC hreg hsz hrt hl0 fun b hb => (hnb b hb).2.2
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
-  have hk0 : Kept m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F := by
     rw [show rspOf st1.data = _ from hm.regs .rsp (.ptr 0 0) hsp]
     exact (hstd.ptr 0).trans (BitVec.add_zero _)
   have hrt1 : RtOk rt σ0 m0 σ1 st1.data :=
     rtOk_leaf hC hA hstd hm hw hl hrt fun r hr b n hb' => ⟨(hb r hr b n hb').1, (hb r hr b n hb').2.1,
       fun i hi => ((hb r hr b n hb').2.2 i hi).1⟩
+  have hk0 : KeptRel (rtRel Rel) m0.dmem st1.data.dmem := hA.kept.trans hk1
+  have hk0s : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem :=
+    keptRel_of_rel hk0 hRl (fun x hx => by rw [hl0]; exact List.mem_append_right _ hx) hrt1.1.2.1
   have hkx1 : KeptXs xs m0 st1.data :=
     hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi =>
       ((hb r hr b n hb').2.2 i hi).2.2)
-  have hPc := callee_rtPre hC hSr hrsp hk0 hrt1
+  have hPc := callee_rtPre_rt hC hSr hrsp hk0s hrt1
   refine At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hdi]; omega, (df_leaf hm).trans hdf⟩ hi hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) ?_
   intro st2 ⟨⟨σ2, hal2⟩, hdf2⟩
   have hpost := hal2.1
-  obtain ⟨heff, hrt2⟩ := malloc_eff hC hSr hA hstd hk1 hrsp hrt1 (B := B)
-    (g' := gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) (p := p) (clim := [])
-    (fun r hr b n hb' i hi => ⟨((hb r hr b n hb').2.2 i hi).1, ((hb r hr b n hb').2.2 i hi).2.1⟩) hpost
+  have heff : CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B
+      (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) p [] (fun a => σ1.own a ∨ scratch st1.data Sr a ∨
+        False ∨ (st1.data.dmem.get? a).isNone) st1.data st2.data (rtRel Rel) :=
+    CallEff.of_rt hpost hk0 (fun a h => (hrt1.2 a h).imp_left (hRl0 a)) hR
+      (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => h.elim)
+      (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi h => by
+        rcases h with h | h | h
+        · rcases Nat.lt_or_ge r N with h5 | h5
+          · exact reg0_not_own hC hstd hrt1 h5 hr hi h
+          · exact ((hb r h5 b n hr).2.2 i hi).1 h
+        · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => ((hb r h5 b n hr).2.2 i hi).2.1) hr hi h
+        · exact h
+  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0s hpost hrt1
   have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
-    rcases hpost.2.2.2.2.1 a h with h | h | h
+    rcases hpost.owns a h with h | h | h
     · exact .inl h
     · exact .inr h
     · exact h.elim
   have hgk : ∀ b ∈ bs, gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data b.1 = g b.1 :=
     fun b hbs => ghostsKept_gC hg (List.mem_map.mpr ⟨b, hbs, rfl⟩)
-  have hkx2 : KeptXs xs m0 st2.data := hkx1.frame hpost.2.2.2.1 fun a h hx => by
+  have hkx2 : KeptXs xs m0 st2.data := hkx1.frame hpost.frame fun a h hx => by
     obtain ⟨hm0, hno, hns⟩ := hC.xs a hx
     rcases h with h | h | h | h
     · rcases hrt1.2 a h with h' | h'
@@ -269,18 +299,19 @@ theorem malloc_call_of (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
       rw [List.append_nil] at h ⊢; exact hcov) h)) (fun h => .inr (.inl h)),
     hdf2, hkx2, fun p hp => hfx p hp st2.data, σ2, hrt2, fun b hbs => ?_, ?_⟩
   · rw [hgk b hbs]
-    exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, ((hnb b hbs).2.2.kept hk1).step hpost.1.2 hown2⟩
+    have hnbk := (hnb b hbs).2.2.kept hk1
+    exact ⟨(hnb b hbs).1, (hnb b hbs).2.1, hnbk.step_rt hpost.keep hown2 fun i hi => (hnbk.2.2 i hi).2⟩
   · have hj : gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data j = reg st2.data .rax := by
       simp only [gC, List.find?, beq_self_eq_true]
     rw [hj, blkLive_ghosts hgk]
     rcases hal2.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
     · exact .inl ⟨h0, by rw [hl2, hl0]⟩
     · rw [hdi] at hl2 hH hal8
-      exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed hk0 hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
+      exact .inr ⟨h0, by rw [hl2, hl0], newBlk_of_handed_rt hk0s hrt1.2 hH, hal8 3 (by decide) (by simpa using h8)⟩
 
-/-- **A call of `malloc` from a leaf** of a cut with the blocks `bs`, of a literal `n` bytes. -/
-theorem malloc_call (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st)
+/-- **A `malloc` call from a leaf**, in a function that states what it keeps with `rtRel σ0.own`. -/
+theorem malloc_call_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : MallocSpec rt Sr)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (Allocd rt σ0 m0 xs bs fix) g st (rtRel σ0.own))
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     (hsz : bs.all (fun b => decide (b.2 < 2 ^ 64)) = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (c.envAt k g st.data) Sy st1.data) {i : Nat}
@@ -294,8 +325,10 @@ theorem malloc_call (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Malloc
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
     (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
-      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2) st1 :=
-  malloc_call_of hC hSr hmal hA hstd hreg hsz hm hpc hi hsp (by
+      (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
+      (rtRel σ0.own)) st1 :=
+  malloc_call_of_rt (fun _ h => h) (fun _ h => .inl (.inl h)) (fun _ h => .inl h) hC hSr hmal hA hstd hreg
+    hsz hm hpc hi hsp (by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit n) hdi]
       show (BitVec.ofNat 64 n).toNat = n
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]) hok hp hw hl hal hbd hcov hg hfx h8
@@ -303,7 +336,7 @@ theorem malloc_call (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Malloc
 /-- **After a `malloc`, its result nonzero**: at the cut `B`, whose last region `p` is the new block (base
 ghost `j`, `n` bytes, born) and whose others are `c`'s, one more block. -/
 theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (AllocdPost rt σ0 m0 xs bs fix j n) g st)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c (AllocdPost rt σ0 m0 xs bs fix j n) g st rel)
     (hstd : StdCut F N W xs σ0 S m0 c g) (hreg : BlkRegs N bs c = true)
     {Sy : SState} {st' : MachineState} (hm : Match (c.envAt k g st.data) Sy st'.data)
     (hpc : st'.pc = Host.addrOf (k + B.i)) (hnz : g j ≠ 0) (hn0 : 0 < n) {p : Nat}
@@ -314,7 +347,7 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (hbd : ∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf [] (c.envAt k g st.data)) st'.data)).toNat < q.2)
     (hcov : (c.dirty ++ []).all (covered [] [] c B) = true) :
     At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B (Allocd rt σ0 m0 xs ((j, n) :: bs) fix)
-      (gOf [] (c.envAt k g st.data)) st' := by
+      (gOf [] (c.envAt k g st.data)) st' rel := by
   obtain ⟨hdf, hkx, hfx, σ, hrt, hnb, hcase⟩ := hA.p
   obtain ⟨-, hl, hnbj, h8⟩ := hcase.resolve_left fun h => hnz h.1
   have hsame : ∀ a, st'.data.dmem.get? a = st.data.dmem.get? a := fun a =>
@@ -328,7 +361,8 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
     ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), hfx, σ,
-      hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+      hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+          (fun _ _ _ _ h => h),
       by rw [hg, hl]; rfl, fun b hb => ?_⟩
   · rw [hg]
     refine fresh2_new hlen hborn (b := g j) (n := n) (by rw [Cut.regions_get, hpB]; rfl) hnbj'.1 hnbj'.2.1
@@ -356,10 +390,13 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
 
 
 /-- **A call that may write `xs` and the ranges `clim`** (its gift `G`) from a leaf whose RSP is `F` below the
-entry's: its effect on the cut's regions, which are data memory and none of the runtime's memory, the scratch
-stack or `xs`. -/
-theorem gift_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+entry's, its effect on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` as in `malloc_call_of_rt`, without
+`hRl`). -/
+theorem gift_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a)
+    (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel Rel))
+    (hstd : StdCut F N W xs σ0 S m0 c g)
     {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
     {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
@@ -369,42 +406,50 @@ theorem gift_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → Bit
     (hG : ∀ a, G a → InLim (c.envAt k g st.data) clim a ∨ InRegions xs a)
     (hpost : RtPost rt Sr σ1 σ2 G d1 d2) {g' : Nat → BitVec 64} {p : Nat} :
     CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
-      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ InRegions xs a ∨ (d1.dmem.get? a).isNone) d1 d2 where
-  frame := hpost.2.2.2.1.mono fun a h => by
-    rcases h with h | h | h | h
-    · exact .inr (.inl (.inl h))
-    · exact .inr (.inl (.inr (.inl h)))
-    · exact (hG a h).elim .inl fun h => .inr (.inl (.inr (.inr (.inl h))))
-    · exact .inr (.inl (.inr (.inr (.inr h))))
-  rc a h := by
-    rcases h with h | h | h | h
-    · exact (hrt1.2 a h).imp_left .inl
-    · exact .inl (callee_out hC hSr hrsp h).1
-    · exact .inl (.inr (.inr h))
-    · refine .inr ?_
-      unfold Unm
-      cases h0 : m0.dmem.get? a with
-      | none => rfl
-      | some _ =>
-        have := (hA.kept.trans hk1) a (by rw [h0]; rfl)
-        rw [Option.isNone_iff_eq_none.mp h] at this
-        cases this
-  apart r b n hr i hi h := by
-    rcases h with h | h | h | h
-    · rcases Nat.lt_or_ge r N with h5 | h5
-      · exact reg0_not_own hC hstd hrt1 h5 hr hi h
-      · exact (hblk r h5 b n hr i hi).1 h
-    · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2.1) hr hi h
-    · rcases Nat.lt_or_ge r N with h5 | h5
-      · rcases hstd.cases h5 hr with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
-        · exact (hC.xs _ h).2.2 (frame_stack hC (frame_in hC hi).1 (frame_in hC hi).2)
-        · exact (hmine i hi).2.2.2 h
-      · exact (hblk r h5 b n hr i hi).2.2 h
-    · have := hk1 _ (hA.wf.mapped r b n hr i hi)
-      rw [Option.isNone_iff_eq_none.mp h] at this
-      cases this
-  kept := hpost.1.2
-  saved := hpost.1.1
+      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ InRegions xs a ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel Rel) :=
+  CallEff.of_rt_mix hpost (hA.kept.trans hk1) (fun a h => (hrt1.2 a h).imp_left (hRl0 a)) hR
+    (fun a h => .inl (callee_out hC hSr hrsp h).1) hG (fun a h => .inl (.inr (.inr h)))
+    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi h => by
+      rcases h with h | h | h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · exact reg0_not_own hC hstd hrt1 h5 hr hi h
+        · exact (hblk r h5 b n hr i hi).1 h
+      · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2.1) hr hi h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · rcases hstd.cases h5 hr with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
+          · exact (hC.xs _ h).2.2 (frame_stack hC (frame_in hC hi).1 (frame_in hC hi).2)
+          · exact (hmine i hi).2.2.2 h
+        · exact (hblk r h5 b n hr i hi).2.2 h
+
+/-- `gift_eff_rt` for a call that gives back the blocks `xs` (`drop_glue`), in a function whose `rtRel Rel` holds
+them (`hRx`). -/
+theorem gift_eff_free_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hRx : ∀ a, InRegions xs a → Rel a)
+    (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel Rel))
+    (hstd : StdCut F N W xs σ0 S m0 c g)
+    {d1 d2 : MachineData} (hk1 : Kept st.data.dmem d1.dmem) (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 F)
+    {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
+    (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      ¬σ1.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i) ∧
+        ¬InRegions xs (b + BitVec.ofNat 64 i))
+    (hpost : RtPostFree rt Sr σ1 σ2 (InRegions xs) d1 d2) {g' : Nat → BitVec 64} {p : Nat}
+    {clim : List (Nat × Nat × Nat)} :
+    CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
+      (fun a => σ1.own a ∨ scratch d1 Sr a ∨ InRegions xs a ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel Rel) :=
+  CallEff.of_rt_free hpost (hA.kept.trans hk1) (fun a h => (hrt1.2 a h).imp_left (hRl0 a)) hR
+    (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => .inl (hRx a h))
+    (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) fun r b n hr i hi h => by
+      rcases h with h | h | h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · exact reg0_not_own hC hstd hrt1 h5 hr hi h
+        · exact (hblk r h5 b n hr i hi).1 h
+      · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => (hblk r h5 b n hr i hi).2.1) hr hi h
+      · rcases Nat.lt_or_ge r N with h5 | h5
+        · rcases hstd.cases h5 hr with ⟨-, rfl, rfl⟩ | ⟨-, -, -, hmine⟩
+          · exact (hC.xs _ h).2.2 (frame_stack hC (frame_in hC hi).1 (frame_in hC hi).2)
+          · exact (hmine i hi).2.2.2 h
+        · exact (hblk r h5 b n hr i hi).2.2 h
 
 end
 

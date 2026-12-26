@@ -17,6 +17,7 @@ namespace ProverX64V3Clmul.Mle.FillTab
 
 open NativeRustcX64 NativeRustcX64.Sym LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
   ProverX64V3Clmul.Field.MultilinearFillEqTable
+open NativeRustcX64.Sym.Cfg (freePre_live)
 open ProverX64V3Clmul.Mle.EqEval (EAt)
 open ProverX64V3Clmul.Mle.FillDbl (eAt_of_agree)
 open ProverX64V3Clmul.KeccakGkr (Frame scratch_iff inRange_num)
@@ -74,8 +75,8 @@ variable [Kraken.Labels] {rt : Runtime} {S Sc : Nat} {σ : RtState} {X : Disp}
 /-- `Mid` reads only memory. -/
 theorem Mid.congr (h : Mid rt S σ X lines r m0 σc linesc m) (hd : m'.dmem = m.dmem) :
     Mid rt S σ X lines r m0 σc linesc m' :=
-  ⟨h.frame.congr hd, h.live, h.newLines, hd ▸ h.disp, fun hT q hq ↦ by rw [hd]; exact h.arr hT q hq,
-    hd ▸ h.saves⟩
+  ⟨h.frame.congr hd, h.live, h.newLines, hd ▸ h.disp, fun hT ↦ by rw [hd]; exact h.since hT,
+    hd ▸ h.saves, fun q hq hn ↦ by rw [hd]; exact h.hole q hq hn⟩
 
 /-- A block of `m0`'s live ones of at least one byte is none of the run's blocks. -/
 theorem Block.ne_live {a : BitVec 64} {n : Nat} (hb : Block σ m0 X σc linesc a n)
@@ -111,7 +112,7 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
     (hrsp : rspOf st.data = fb m0) (hrdi : reg st.data .rdi = a) (hdf : st.data.df = false)
     {R : MachineState → Prop}
     (cont : ∀ st' σc', st'.pc = retOf st.data → rspOf st'.data = fb m0 + 8#64 →
-      st'.data.df = false → Saved st.data st'.data → σc'.live = σc.live.erase (a, n) →
+      st'.data.df = false → σc'.live = σc.live.erase (a, n) →
       Mid rt S σ X lines r m0 σc' linesc st'.data →
       (∀ q, InRange (fb m0 + 8#64) 232 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
       (∀ q, ¬ InRange a n q → (st.data.dmem.get? q).isSome → ¬ σc.own q →
@@ -123,11 +124,14 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   have hla := hmid.frame.2.2.1
-  obtain ⟨hbm, hbnw, -⟩ := hla.2.2 _ hb.live
+  have hoff : ∀ i < n, ¬ scratchRet st.data Sc (reg st.data .rdi + BitVec.ofNat 64 i) := by
+    rw [hrdi]
+    exact fun i hi hs ↦ hpre.born_not_stack (hb.born i hi) (hpre.callee_scratchRet hrsp hT hs)
   refine Eventually.bind (Spec.apply (hfree σc n) hpc
-    ⟨⟨hmid.rtPre hpre hrsp hT, .inr ⟨by rw [hrdi]; exact hb.live, by rw [hrdi]; exact hbm,
-      by rw [hrdi]; exact hbnw⟩⟩, hdf⟩) fun st' ⟨hpc', hrsp', ⟨σ', hp⟩, hdf'⟩ ↦ ?_
-  rcases hp with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
+    ⟨freePre_live (hmid.rtPre hpre hrsp hT) (by show (reg st.data .rdi, n) ∈ _; rw [hrdi]; exact hb.live) hoff, hdf⟩)
+    fun st' ⟨hpc', hrsp', ⟨σ', hp⟩, hdf'⟩ ↦ ?_
+  have hhk := hp.2
+  rcases hp.1 with ⟨h0, -⟩ | ⟨-, hpost, hlive⟩
   · exact absurd (h0.symm.trans hrdi) (fun he ↦ by
       have := (hla.2.2 _ hb.live).2.2.1; exact this he.symm)
   rw [hrdi] at hpost hlive
@@ -135,16 +139,17 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange hq
     exact ⟨hb.born i hi, hmid.born_not_shared hpre (hb.born i hi)
       fun ⟨j, hj, hin⟩ ↦ hb.offLines j hj i hi hin⟩
-  have hmid' := hmid.call hpre hrsp hpost hG
+  have hmid' := hmid.call hpre hrsp hpost hhk hG
     (fun b hbl hpos hne ↦ by
       rw [hlive]
       exact List.mem_erase_of_ne (hb.ne_live hpre hbl hpos) |>.mpr (hmid.live b hbl hpos hne))
     (fun i hi hpos ↦ by
       rw [hlive]
       exact List.mem_erase_of_ne (hb.ne_line hi) |>.mpr ((hmid.disp.tls i hi).2.1 hpos))
-  refine cont st' σ' hpc' (by rw [hrsp', hrsp]) hdf' hpost.1 hlive hmid'
+    (fun b hbl ↦ .inl (List.mem_of_mem_erase (hlive ▸ hbl)))
+  refine cont st' σ' hpc' (by rw [hrsp', hrsp]) hdf' hlive hmid'
     (fun q hq ↦ hmid.frame_keep hpre hrsp hT hpost (fun q hg ↦ (hG q hg).1) hq) fun q hq hm ho hs ↦ ?_
-  refine KeccakGkr.Frame.get_eq (KeccakGkr.Frame.of_post hpost) ho (fun hsc ↦ hs ?_) hq hm
+  refine KeccakGkr.Frame.get_eq (KeccakGkr.Frame.of_postRel hpost fun _ h ↦ h) ho (fun hsc ↦ hs ?_) hq hm
   exact hpre.callee_scratchRet hrsp hT (by unfold scratch at hsc; unfold scratchRet InRange at *; omega)
 
 end
@@ -200,7 +205,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     · exact KeccakGkr.not_isNone_of_isSome (hout i hi).1 (he ▸ h')
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   -- `IN_TASK` cleared and `free(high)`'s call.
-  obtain ⟨hgw, hgnw, -⟩ := (hmidz.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw, hgnw, -⟩ := (hmidz.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have hgit : ∀ i < 8, gotAddr "free" + BitVec.ofNat 64 i ≠ X.it := fun i hi he ↦
     hdisp.pub.itGot "free" (by simp [runtimeSyms]) i hi (by rw [he]; exact inRange_self _)
   have hgw' : WordAt st.data.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat :=
@@ -303,10 +308,10 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     show env.load 0 88 8 = hi
     rw [Trace.eval_load (hwz (by decide) h.highPtr), Trace.ofNat_toNat']
   refine free_step hfree hpre hmid1 h.high hpc1 hrsp1 hrdi1 (hm1.df.trans h.df)
-    fun st2 σ1 hpc2 hrsp2 hdf2 hsv2 hlive1 hmid2 hframe2 hkeep2 ↦ ?_
+    fun st2 σ1 hpc2 hrsp2 hdf2 hlive1 hmid2 hframe2 hkeep2 ↦ ?_
   -- `free(low)`'s call.
   have hrsp2' : rspOf st2.data = fb m0 + 8#64 := hrsp2
-  obtain ⟨hgw2, hgnw2, -⟩ := (hmid2.frame.2.2.2.2.2).1 "free" (by simp [runtimeSyms])
+  obtain ⟨hgw2, hgnw2, -⟩ := (hmid2.frame.2.2.2.2.2.1).1 "free" (by simp [runtimeSyms])
   have hw2 : ∀ {o v : Nat}, 8 ≤ o → o + 8 ≤ 240 → WordAt dz (fb m0 + BitVec.ofNat 64 o) 8 v →
       WordAt st2.data.dmem (fb m0 + BitVec.ofNat 64 o) 8 v := fun {o v} h1 h2 hw ↦
     hw.of_agree fun i hi ↦ by
@@ -346,7 +351,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     ⟨h.low.pos, by rw [hlive1]; exact (List.mem_erase_of_ne hne).mpr h.low.live, h.low.born,
       h.low.offLines⟩
   refine free_step hfree hpre hmid3 hlow1 hpc3 hrsp3 hrdi3 (hm3.df.trans hdf2)
-    fun st4 σ2 hpc4 hrsp4 hdf4 hsv4 hlive2 hmid4 hframe4 hkeep4 ↦ ?_
+    fun st4 σ2 hpc4 hrsp4 hdf4 hlive2 hmid4 hframe4 hkeep4 ↦ ?_
   -- The pops and `ret`.
   obtain ⟨hbx5, h125, h135, h145, h155, hbp5, hsp5, hmem5⟩ := exitFacts
   refine fr_then hp wExit (by rw [hpc4, hret3]) hrsp4 (hmid4.fb_mapped hpre) hFnw (fun _ ↦ 0) 0
@@ -378,7 +383,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     rcases hb with rfl | rfl
     · exact absurd hb2 hlo
     · exact absurd hb2 hhi
-  refine .done _ (.inl ⟨?_, ?_, hmid5.post ⟨fun q hq ↦ ?_, hmid5.frame.1⟩ (hm5.df.trans hdf4) hnew ?_⟩)
+  refine .done _ (.inl ⟨?_, ?_, hmid5.post (fun q hq ↦ ?_) (hm5.df.trans hdf4) hnew ?_⟩)
   · rw [hpc5]
     exact load_ret (m := st4.data) (rest := []) hstk fun j hj ↦ hmid4.saves.ret j hj
   · show st5.data.regs.get64 .rsp = _
@@ -408,9 +413,9 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     have hn8 : ¬ InRange (fb m0) 8 (reg m0 .rdx + BitVec.ofNat 64 (24 * x + t)) :=
       (hinFb (n := 8)).resolve_right (by omega)
     have hm1q : (st1.data.dmem.get? (reg m0 .rdx + BitVec.ofNat 64 (24 * x + t))).isSome :=
-      hmid1.frame.1 _ hmq
+      hmid1.kept_at hmq hoq hsq
     have hm3q : (st3.data.dmem.get? (reg m0 .rdx + BitVec.ofNat 64 (24 * x + t))).isSome :=
-      hmid3.frame.1 _ hmq
+      hmid3.kept_at hmq hoq hsq
     rw [hd5, hkeep4 _ (hnotBlock h.low _ hi') hm3q (hmid3.not_own hmq hoq hsq) hstq, hs23 _ hn8,
       hkeep2 _ (hnotBlock h.high _ hi') hm1q (hmid1.not_own hmq hoq hsq) hstq, hsz8 _ hn8]
 

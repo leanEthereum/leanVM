@@ -36,6 +36,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S F N : Nat} {W : List Nat} {xs : List (BitVec 64 × Nat)}
   {σ0 : RtState} {m0 : MachineData} {c : Cut2}
   {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
+  {rel : Option (BitVec 64 → Prop)}
 
 /-! ## Words and tests -/
 
@@ -106,7 +107,7 @@ theorem region_same {c' : Cut2} (hc : Std0 F c = true) (hc' : Std0 F c' = true) 
   rw [region_get hc' hi, region_get hc hi]
 
 /-- **A leaf's byte of a word the cut knows** that the leaf did not write. -/
-theorem known_byte (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) {Sy : SState} {d' : MachineData}
+theorem known_byte (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {w : Write} (hw : w ∈ c.words) {b : BitVec 64} {n : Nat}
     (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + w.n ≤ n)
     (hnone : ∀ i < w.n, findWrite w.r (w.off + i) Sy.mem = none) :
@@ -155,7 +156,7 @@ theorem newBlk_not_stack (hC : Ctx F S xs σ0 m0) {σ : RtState} {d : MachineDat
 /-- **The exit's frame**: memory changes only on the runtime's memory, the scratch stack, the bytes `R`
 of the regions of `W`, `xs`, and what was not data memory. -/
 theorem exit_frame (hC : Ctx F S xs σ0 m0)
-    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st) (hstd : StdCut F N W xs σ0 S m0 c g)
+    (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st rel) (hstd : StdCut F N W xs σ0 S m0 c g)
     {R : BitVec 64 → Prop}
     (hR : ∀ i ∈ W, ∀ b n, (c.regions g)[i]? = some (b, n) → ∀ j < n, R (b + BitVec.ofNat 64 j))
     {lim : List (Nat × Nat × Nat)} (hx : ExOk F W c lim = true)
@@ -217,7 +218,7 @@ theorem notOwned_res (hT : TermPre rt S σ0 m0) {σ : RtState} {d : MachineData}
 /-- **The exit's frame at a `Std0` cut**: memory changes only on the runtime's memory, the scratch stack,
 the result and what was not data memory. -/
 theorem exit_frame_res (hT : TermPre rt S σ0 m0) (hC : Ctx F S [] σ0 m0)
-    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st) (hc : Std0 F c = true)
+    (hA : At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) c P g st rel) (hc : Std0 F c = true)
     {lim : List (Nat × Nat × Nat)} (hx : ExOk F [1] c lim = true)
     (h : SameOutside m0.dmem st'.data.dmem (fun q => InLim (c.envAt k g st.data) (c.dirty ++ lim) q ∨
       Hp σ0 m0 g q ∨ Out F [] σ0 S m0 q ∨ Unm m0 q)) :

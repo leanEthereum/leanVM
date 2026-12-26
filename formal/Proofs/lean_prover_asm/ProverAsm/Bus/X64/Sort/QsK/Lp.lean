@@ -328,7 +328,7 @@ theorem lp_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) 
     have hw' := ww_of_callOk2 hok
     obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm hw' hl0
     have hv' := leaf_keep pairAt_local hpre hS hA hA0 hm hw' hfr hlen' hv
-    have hk01 : Kept m0.dmem st'.data.dmem := hA.kept.trans hk1
+    have hk01 : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hA.kept.trans hk1
     obtain ⟨t17, t17n, -⟩ := frame_bounds hpre hS hA
     have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
     have b17 := base_fr hA

@@ -50,12 +50,13 @@ theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks 
   have hsl := hx.slot_lt
   have hfr48 : 48 ≤ fr (3 * tc.m3) := by unfold fr; omega
   let env := frameEnv m st.data (fr (3 * tc.m3)) [(y.slot c.worker, 8 + 32 * (3 * tc.m3))]
-  have hkept : Kept m.dmem st.data.dmem := fun q hq ↦ h.mid.2 q (eT_kept hok.loc _ q (hT.kept q hq))
+  have hkept : KeptOff σ.own m.dmem st.data.dmem := fun q hno hq ↦
+    h.mid.2 q (eT_kept hok.loc _ q (hT.kept q hno hq))
   have Js : ∀ i < 8 + 32 * (3 * tc.m3), JS y cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
     hx.slotB_JS (hx.slotB_add hi)
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hx.frame_mid hok hT h.mid, hx.frame_noWrap⟩,
-      ⟨fun i hi ↦ hkept _ (hx.slot_mapped i hi), hsl⟩, trivial⟩
+      ⟨fun i hi ↦ hkept _ (hx.offRt _ (.inl (Js i hi))).1 (hx.slot_mapped i hi), hsl⟩, trivial⟩
       (List.pairwise_pair.mpr (hx.frame_apart (by omega) Js))
   have hm : Match env (exitS (3 * tc.m3)) st.data :=
     match_withY (match_ofMachine (m := st.data) (regions := [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8), (y.slot c.worker, 8 + 32 * (3 * tc.m3))])
