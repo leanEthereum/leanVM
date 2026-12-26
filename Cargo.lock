@@ -535,10 +535,7 @@ dependencies = [
 name = "lean_pcs"
 version = "0.1.0"
 dependencies = [
- "allocator",
- "bench_harness",
  "fiat_shamir_prover",
- "isa",
  "pcs",
  "primitives",
  "rand",

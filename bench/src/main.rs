@@ -25,9 +25,10 @@ fn run(cli: Cli) {
             xmss,
             sphincs,
             pcs,
+            pcs_variables,
             blobs,
         } => {
-            benchmark::run_aggregation(xmss, sphincs, pcs, blobs, cli.log_inv_rate, plan);
+            benchmark::run_aggregation(xmss, sphincs, pcs, pcs_variables, blobs, cli.log_inv_rate, plan);
         }
         Command::Recursion {
             n,
@@ -103,7 +104,7 @@ enum Command {
         /// leanSPHINCS signatures to aggregate.
         #[arg(long, default_value = "0")]
         sphincs: usize,
-        /// leanPCS openings of 2^16 words to aggregate, under one statement.
+        /// leanPCS openings to aggregate, under one statement. Committing and opening them is timed apart.
         #[arg(
             long,
             default_value_t = 0,
@@ -111,6 +112,14 @@ enum Command {
                 .range(0..=lean_pcs::MAX_CLAIMS_PER_STATEMENT as u64)
         )]
         pcs: usize,
+        /// Variables of each leanPCS polynomial, of 2^variables words.
+        #[arg(
+            long,
+            default_value_t = lean_pcs::MIN_VARIABLES,
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
+                .range(lean_pcs::MIN_VARIABLES as u64..=lean_pcs::MAX_VARIABLES as u64)
+        )]
+        pcs_variables: usize,
         /// Blobs in one LeanDA commitment (128 KiB each).
         #[arg(
             long,

@@ -17,11 +17,4 @@ verifier.workspace = true
 
 [dev-dependencies]
 primitives = { workspace = true, features = ["test-util"] }
-allocator.workspace = true
-bench_harness.workspace = true
-isa.workspace = true
 rand.workspace = true
-
-[[bench]]
-name = "throughput"
-harness = false

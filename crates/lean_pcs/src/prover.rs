@@ -20,13 +20,13 @@ use crate::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed
 /// The words [`commit`] takes.
 pub use primitives::field::F64;
 
-/// The trees of leanPCS, of SHAKE256-320.
-struct ShakeTree;
+/// The hash of leanPCS's trees, SHAKE256-320.
+struct Shake256_320;
 
 // SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong
 // length.
 #[allow(unsafe_code)]
-unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
+unsafe impl TreeHash<DIGEST_BYTES> for Shake256_320 {
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
         shake256_320_hash_many_from_state_uninit(data, len, state, out);
     }
@@ -48,7 +48,7 @@ pub struct Committed {
     commitment: Commitment,
     config: WhirConfig,
     words: Vec<F64>,
-    oracle: ProverData<DIGEST_BYTES, ShakeTree>,
+    oracle: ProverData<DIGEST_BYTES, Shake256_320>,
 }
 
 impl Committed {
@@ -69,7 +69,7 @@ pub fn commit(words: Vec<F64>) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
     let config = config(n).expect("a supported number of words");
-    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, LOG_INV_RATE);
+    let oracle: ProverData<DIGEST_BYTES, Shake256_320> = commit_oracle(&words, n, LOG_INV_RATE);
     let root = Digest(oracle.root());
     let ood_point = field_point(&ood_point(n as u8, &root));
     let ood = tracing::info_span!("OOD").in_scope(|| mle_eval_par(&words, &ood_point));

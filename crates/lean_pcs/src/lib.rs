@@ -34,7 +34,7 @@ pub use params::{
     INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
 };
 pub use prover::{Committed, F64, commit, open};
-pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, h40, statement};
+pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, statement};
 
 use hash::ShakeTree;
 use verifier::{

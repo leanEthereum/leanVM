@@ -10,6 +10,7 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 fn blobs(n: usize, seed: u64) -> Vec<lean_da::Blob> {
     let mut rng = StdRng::seed_from_u64(seed);
@@ -70,15 +71,38 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
     (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("at most DA_MAX_ROWS blobs"))
 }
 
-/// `n` openings of distinct polynomials of `2^16` words, with their claims.
-fn openings(n: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
-    (0..n as u64)
+/// `n` openings of distinct polynomials of `2^variables` words, with their claims. Prints what a commitment and an
+/// opening took: the work before the aggregation.
+fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
+    let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
+    let openings: Vec<_> = (0..n as u64)
         .map(|seed| {
-            let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
-            let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
-            lean_pcs::open(lean_pcs::commit(words), &point)
+            let words = (0..1u64 << variables).map(|i| F64(i ^ seed)).collect();
+            let point: Vec<verifier::E> = (0..variables as u64)
+                .map(|i| verifier::E::new(i + seed, 1, 2))
+                .collect();
+            let started = Instant::now();
+            let committed = lean_pcs::commit(words);
+            commit_time.push(started.elapsed().as_secs_f64());
+            let started = Instant::now();
+            let opening = lean_pcs::open(committed, &point);
+            open_time.push(started.elapsed().as_secs_f64());
+            opening
         })
-        .collect()
+        .collect();
+    println!("leanPCS, {} polynomials of 2^{variables} words", pretty_integer(n));
+    for (label, time) in [("commit ", commit_time), ("opening", open_time)] {
+        println!(
+            "  {label}                     : {} ms{}",
+            pretty_f64(time.mean() * 1000.0),
+            time.spread()
+        );
+    }
+    println!(
+        "  opening size                : {:.1} KiB",
+        openings[0].1.len() as f64 / 1024.0
+    );
+    openings
 }
 
 /// How a benchmark names a leaf of either scheme or of both.
@@ -90,7 +114,8 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     }
 }
 
-/// Prove signatures and `n_blobs` blobs in one leaf, then verify it.
+/// Prove signatures, `n_pcs` leanPCS openings of `2^pcs_variables` words and `n_blobs` blobs in one leaf, then verify
+/// it.
 ///
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
 /// passes; see [`bench_harness`] for why the first pass is not
@@ -99,6 +124,7 @@ pub fn run_aggregation(
     n_lean_xmss: usize,
     n_lean_sphincs: usize,
     n_pcs: usize,
+    pcs_variables: usize,
     n_blobs: usize,
     log_inv_rate: usize,
     plan: Plan,
@@ -112,7 +138,11 @@ pub fn run_aggregation(
     let raw_lean_xmss = signers(0, n_lean_xmss);
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
     // The openings, under one statement.
-    let raw_lean_pcs = if n_pcs > 0 { vec![openings(n_pcs)] } else { vec![] };
+    let raw_lean_pcs = if n_pcs > 0 {
+        vec![openings(n_pcs, pcs_variables)]
+    } else {
+        vec![]
+    };
     let blobs = blobs(n_blobs, 0);
     // Only the final measured pass of each stage is traced: the tree describes the
     // proof the reported timings are about, instead of repeating itself per pass.
@@ -189,7 +219,7 @@ pub fn run_recursion(
         per_leaf > 0 || lean_sphincs_per_leaf > 0 || blobs_per_leaf > 0,
         "a leaf needs signatures or blobs"
     );
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     let guest_instructions = aggregation::unified_guest().code_len();
     let load_time = started.elapsed();
     let shape = LeafShape {

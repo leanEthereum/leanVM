@@ -189,15 +189,18 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_vm::lean_pcs::{Commitment, DIGEST_BYTES, Digest, E, PcsClaim, statement};
+    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, F64, PcsClaim, commit, open, statement};
     setup(0);
-    let open = |seed: u64| -> (PcsClaim, Vec<u8>) {
-        let words: Vec<_> = (0..1u64 << 16).map(|i| lean_pcs::F64(i + seed)).collect();
-        let committed = lean_pcs::commit(words);
+    let opening = |seed: u64| -> (PcsClaim, Vec<u8>) {
+        let words: Vec<F64> = (0..1u64 << 16).map(|i| F64(i + seed)).collect();
+        let committed: Committed = commit(words);
+        let commitment: Commitment = committed.commitment();
         let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
-        lean_pcs::open(committed, &point)
+        let (claim, proof) = open(committed, &point);
+        assert_eq!(claim.commitment, commitment);
+        (claim, proof)
     };
-    let openings = vec![open(1), open(2)];
+    let openings = vec![opening(1), opening(2)];
     assert!(lean_pcs::verify(&openings[0].0, &openings[0].1));
     let wanted: LeanPcsStatement = statement(&[openings[0].0.clone(), openings[1].0.clone()]).unwrap();
     // A claim's bytes start with their version, and its table has from 16 to 32 variables.

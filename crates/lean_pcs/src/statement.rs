@@ -20,7 +20,7 @@ pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 /// # Panics
 ///
 /// If the tag is longer than 32 bytes.
-pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
+fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
     let mut tag32 = [0; 32];
     tag32[..tag.len()].copy_from_slice(tag);
     crate::shake256_320(&[&tag32, x].concat()).0
