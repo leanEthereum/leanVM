@@ -1,7 +1,7 @@
 //go:build cgo
 
-// Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
-// aggregation, and the consensus VRF.
+// Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, the leanPCS
+// polynomial commitment, their recursive aggregation, and the consensus VRF.
 //
 // On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
 // proved in Lean, and the final link must keep them as they are. cgo does not allow
@@ -25,12 +25,28 @@ package leanpq
 import "C"
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"runtime"
 	"sort"
 	"sync"
 	"unsafe"
+)
+
+// The limits and lengths of leanPCS.
+const (
+	// PcsMinVariables and PcsMaxVariables bound n: a commitment binds 2^n words.
+	PcsMinVariables = 16
+	PcsMaxVariables = 32
+	// PcsMaxClaimsPerStatement is the most claims a statement takes.
+	PcsMaxClaimsPerStatement = 16
+	// PcsMaxRawOpenings is the most raw openings one aggregation takes, over all its statements.
+	PcsMaxRawOpenings = 16
+	// PcsElementLen is the length of a field element: a point is n elements.
+	PcsElementLen    = 24
+	PcsCommitmentLen = 64
+	PcsStatementLen  = 40
 )
 
 const (
@@ -46,7 +62,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_5()
+	C.lpq_abi_6()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -74,6 +90,12 @@ type SphincsSignedMessage struct {
 	Signature SphincsSignature
 }
 
+// PcsOpenedClaim is a leanPCS claim with the opening that proves it, as input to aggregation.
+type PcsOpenedClaim struct {
+	Claim   []byte
+	Opening []byte
+}
+
 // Claim states that PublicKey signed Message.
 type Claim struct {
 	PublicKey [40]byte
@@ -99,8 +121,14 @@ type VrfKey struct {
 	state *owned[*C.lpq_vrf_key]
 }
 
-// Aggregate owns a verified recursive proof that each of its claims was signed. Call Close when
-// finished.
+// PcsCommitted owns the words committed to by PcsCommit, and their encoding, until it is opened.
+// Call Close when finished, opened or not.
+type PcsCommitted struct {
+	state *owned[*C.lpq_pcs_committed]
+}
+
+// Aggregate owns a verified recursive proof that each of its claims was signed, and of its leanPCS
+// statements. Call Close when finished.
 type Aggregate struct {
 	state *owned[*C.lpq_aggregate]
 }
@@ -528,20 +556,112 @@ func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 	})
 }
 
-// AggregateSignatures proves the union of the children's claims and the raw signatures' claims.
-// Raw signatures are verified first; children are neither consumed nor closed. At least one input
-// is required, and at most 32 children, within the size budget.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, false)
+// PcsCommit commits to 2^n words, PcsMinVariables <= n <= PcsMaxVariables (2^16 to 2^32 words).
+// The words are copied. It runs on the prover's threads, as an aggregation does, and starts the
+// prover if nothing did: call Setup first to choose the thread count.
+func PcsCommit(words []uint64) (*PcsCommitted, error) {
+	var handle *C.lpq_pcs_committed
+	if err := call(func() C.int32_t {
+		return C.lpq_pcs_commit((*C.uint64_t)(unsafe.Pointer(unsafe.SliceData(words))), C.size_t(len(words)), &handle)
+	}); err != nil {
+		return nil, err
+	}
+	return &PcsCommitted{state: newOwned(handle)}, nil
 }
 
-// AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims,
-// in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, true)
+// Commitment returns the 64-byte commitment: the root, then the out-of-domain value. It stays
+// available once opened.
+func (committed *PcsCommitted) Commitment() ([64]byte, error) {
+	var commitment [64]byte
+	handle, release, err := committed.acquire()
+	if err != nil {
+		return commitment, err
+	}
+	defer release()
+	err = fixedResult(commitment[:], "leanPCS commitment", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_pcs_committed_commitment(handle, output)
+	})
+	return commitment, err
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, only bool) (*Aggregate, error) {
+// Open opens the committed polynomial at point, n elements of 24 bytes, and returns the claim,
+// which ends with the value there, and the opening that proves it. A commitment opens once, which
+// frees the words and their encoding; a point of another length leaves it unopened.
+func (committed *PcsCommitted) Open(point []byte) (claim, opening []byte, err error) {
+	handle, release, err := committed.acquire()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	var claimBuffer, openingBuffer C.lpq_buffer
+	if err := call(func() C.int32_t {
+		return C.lpq_pcs_committed_open(handle, bytesPointer(point), C.size_t(len(point)), &claimBuffer, &openingBuffer)
+	}); err != nil {
+		return nil, nil, err
+	}
+	claim, claimErr := takeBuffer(&claimBuffer)
+	opening, openingErr := takeBuffer(&openingBuffer)
+	if err := errors.Join(claimErr, openingErr); err != nil {
+		return nil, nil, err
+	}
+	return claim, opening, nil
+}
+
+// Close releases the native commitment, closing every copy of it. It is safe to call repeatedly.
+func (committed *PcsCommitted) Close() {
+	if committed == nil {
+		return
+	}
+	C.lpq_pcs_committed_destroy(committed.state.take())
+}
+
+func (committed *PcsCommitted) acquire() (*C.lpq_pcs_committed, func(), error) {
+	if committed == nil {
+		return nil, nil, errors.New("leanpq: leanPCS commitment is nil")
+	}
+	return committed.state.acquire("leanPCS commitment")
+}
+
+// PcsVerify returns nil when opening proves claim.
+func PcsVerify(claim, opening []byte) error {
+	return call(func() C.int32_t {
+		return C.lpq_pcs_verify(
+			bytesPointer(claim), C.size_t(len(claim)),
+			bytesPointer(opening), C.size_t(len(opening)),
+		)
+	})
+}
+
+// PcsStatement returns the 40-byte statement of an ordered list of 1 to PcsMaxClaimsPerStatement
+// (16) claims, which may repeat. It checks each claim's form, not its opening.
+func PcsStatement(claims [][]byte) ([40]byte, error) {
+	var statement [40]byte
+	var encoded []byte
+	for _, claim := range claims {
+		encoded = appendPrefixed(encoded, claim)
+	}
+	err := fixedResult(statement[:], "leanPCS statement", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_pcs_statement(bytesPointer(encoded), C.size_t(len(encoded)), output)
+	})
+	return statement, err
+}
+
+// AggregateSignatures proves the union of the children's claims and statements, the raw
+// signatures' claims and the statement (PcsStatement) of each list in pcs. Raw signatures and
+// openings are verified first; children are neither consumed nor closed. At least one input is
+// required, and at most 32 children, within the size budget. Each list in pcs holds 1 to 16
+// claims, with at most PcsMaxRawOpenings (16) openings over all of them.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, pcs [][]PcsOpenedClaim) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, pcs, nil, false)
+}
+
+// AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
+// and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcs [][]PcsOpenedClaim, pcsStatements [][40]byte) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, pcs, pcsStatements, true)
+}
+
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, pcs [][]PcsOpenedClaim, pcsStatements [][40]byte, only bool) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -561,6 +681,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	}
 	xmssClaimRecords := claimRecords(xmssClaims)
 	sphincsClaimRecords := claimRecords(sphincsClaims)
+	pcsLists := openingLists(pcs)
+	pcsStatementRecords := statementRecords(pcsStatements)
 	var output *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		if only {
@@ -570,6 +692,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 				bytesPointer(xmssClaimRecords), C.size_t(len(xmssClaims)),
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
+				bytesPointer(pcsLists), C.size_t(len(pcsLists)),
+				bytesPointer(pcsStatementRecords), C.size_t(len(pcsStatements)),
 				&output,
 			)
 		}
@@ -577,6 +701,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			aggregatePointer(handles), C.size_t(len(handles)),
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
+			bytesPointer(pcsLists), C.size_t(len(pcsLists)),
 			&output,
 		)
 	}); err != nil {
@@ -585,18 +710,21 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	return &Aggregate{state: newOwned(output)}, nil
 }
 
-// AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims, which
-// may be in any order; a repeated claim counts once. The encoding is the proof alone: send the claims
-// alongside it or have the receiver rebuild them. Any other claim set is rejected.
-func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
+// AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims and
+// leanPCS statements, which may be in any order; a repeat counts once. The encoding is the proof
+// alone: send the claims and statements alongside it or have the receiver rebuild them. Any other
+// set is rejected.
+func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, pcsStatements [][40]byte) (*Aggregate, error) {
 	xmssRecords := claimRecords(xmssClaims)
 	sphincsRecords := claimRecords(sphincsClaims)
+	pcsStatementRecords := statementRecords(pcsStatements)
 	var handle *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		return C.lpq_aggregate_from_bytes(
 			bytesPointer(bytes), C.size_t(len(bytes)),
 			bytesPointer(xmssRecords), C.size_t(len(xmssClaims)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincsClaims)),
+			bytesPointer(pcsStatementRecords), C.size_t(len(pcsStatements)),
 			&handle,
 		)
 	}); err != nil {
@@ -605,7 +733,7 @@ func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggre
 	return &Aggregate{state: newOwned(handle)}, nil
 }
 
-// Bytes returns the aggregate's proof encoding, without its claims.
+// Bytes returns the aggregate's proof encoding, without its claims and statements.
 func (aggregate *Aggregate) Bytes() ([]byte, error) {
 	handle, release, err := aggregate.acquire()
 	if err != nil {
@@ -629,6 +757,29 @@ func (aggregate *Aggregate) SphincsClaims() ([]Claim, error) {
 	return aggregate.claims(func(handle *C.lpq_aggregate, output *C.lpq_buffer) C.int32_t {
 		return C.lpq_aggregate_sphincs_claims(handle, output)
 	})
+}
+
+// PcsStatements returns the leanPCS statements the aggregate proves, strictly sorted by their bytes.
+func (aggregate *Aggregate) PcsStatements() ([][40]byte, error) {
+	handle, release, err := aggregate.acquire()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	encoded, err := bufferResult(func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_aggregate_pcs_statements(handle, output)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(encoded)%PcsStatementLen != 0 {
+		return nil, fmt.Errorf("leanpq: native statement data is not a multiple of %d bytes", PcsStatementLen)
+	}
+	statements := make([][40]byte, len(encoded)/PcsStatementLen)
+	for index := range statements {
+		copy(statements[index][:], encoded[index*PcsStatementLen:])
+	}
+	return statements, nil
 }
 
 // Close releases the native aggregate, closing every copy of it. It is safe to call repeatedly.
@@ -671,6 +822,35 @@ func claimRecords(claims []Claim) []byte {
 		records = append(records, claims[index].Message[:]...)
 	}
 	return records
+}
+
+// statementRecords concatenates leanPCS statements.
+func statementRecords(statements [][40]byte) []byte {
+	records := make([]byte, 0, len(statements)*PcsStatementLen)
+	for index := range statements {
+		records = append(records, statements[index][:]...)
+	}
+	return records
+}
+
+// openingLists packs raw leanPCS statements as the native bridge takes them: each its number of
+// claims, then each claim and its opening, each after its length.
+func openingLists(statements [][]PcsOpenedClaim) []byte {
+	var lists []byte
+	for _, statement := range statements {
+		lists = binary.LittleEndian.AppendUint32(lists, uint32(len(statement)))
+		for _, opened := range statement {
+			lists = appendPrefixed(lists, opened.Claim)
+			lists = appendPrefixed(lists, opened.Opening)
+		}
+	}
+	return lists
+}
+
+// appendPrefixed appends value after its length, 4 bytes little-endian.
+func appendPrefixed(buffer, value []byte) []byte {
+	buffer = binary.LittleEndian.AppendUint32(buffer, uint32(len(value)))
+	return append(buffer, value...)
 }
 
 func (aggregate *Aggregate) acquire() (*C.lpq_aggregate, func(), error) {

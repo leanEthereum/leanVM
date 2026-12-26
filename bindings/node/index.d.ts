@@ -4,6 +4,12 @@ export declare class Aggregate {
   toBytes(): Buffer
   get xmssClaims(): Array<Claim>
   get sphincsClaims(): Array<Claim>
+  get pcsStatements(): Array<Buffer>
+}
+
+export declare class PcsCommitted {
+  commitment(): Buffer
+  open(point: Buffer): Promise<PcsOpening>
 }
 
 export declare class SphincsSecretKey {
@@ -33,9 +39,9 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, pcs?: Array<Array<PcsOpening>> | undefined | null, onlyPcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
-export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>): Promise<Aggregate>
+export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, pcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
 /** A `(public key, message)` pair an aggregate proves. */
 export interface Claim {
@@ -46,6 +52,39 @@ export interface Claim {
 export declare function generateSphincsSecretKey(): Promise<SphincsSecretKey>
 
 export declare function generateXmssSecretKey(): Promise<XmssSecretKey>
+
+/** Byte length of a leanPCS commitment. */
+export const PCS_COMMITMENT_LEN: number
+
+/** Byte length of a leanPCS element: a coordinate of a point, a value. */
+export const PCS_ELEMENT_LEN: number
+
+/** The most claims in a leanPCS statement. */
+export const PCS_MAX_CLAIMS_PER_STATEMENT: number
+
+/** The most raw leanPCS openings one aggregation takes, over all its statements. */
+export const PCS_MAX_RAW_OPENINGS: number
+
+/** The most variables of a leanPCS committed polynomial: at most `2^32` words. */
+export const PCS_MAX_VARIABLES: number
+
+/** The fewest variables of a leanPCS committed polynomial: at least `2^16` words. */
+export const PCS_MIN_VARIABLES: number
+
+/** Byte length of a leanPCS statement. */
+export const PCS_STATEMENT_LEN: number
+
+export declare function pcsCommit(words: BigUint64Array): Promise<PcsCommitted>
+
+/** A leanPCS claim and the opening that proves it. */
+export interface PcsOpening {
+  claim: Buffer
+  opening: Buffer
+}
+
+export declare function pcsStatement(claims: Array<Buffer>): Buffer
+
+export declare function pcsVerify(claim: Buffer, opening: Buffer): void
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export const PROTOCOL_VERSION: number

@@ -1,7 +1,9 @@
-"""Python bindings for leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF."""
+"""Python bindings for leanXMSS and leanSPHINCS signatures, leanPCS, their aggregation, and the consensus VRF."""
 
 from collections.abc import Sequence
 from typing import final
+
+from typing_extensions import Buffer
 
 __all__ = [
     "__version__",
@@ -11,6 +13,14 @@ __all__ = [
     "SphincsSecretKey",
     "VrfKey",
     "Aggregate",
+    "PcsCommitted",
+    "PCS_MIN_VARIABLES",
+    "PCS_MAX_VARIABLES",
+    "PCS_MAX_CLAIMS_PER_STATEMENT",
+    "PCS_MAX_RAW_OPENINGS",
+    "PCS_ELEMENT_LEN",
+    "PCS_COMMITMENT_LEN",
+    "PCS_STATEMENT_LEN",
     "setup",
     "set_low_memory",
     "warm_memory",
@@ -18,11 +28,23 @@ __all__ = [
     "sphincs_verify",
     "vrf_verify",
     "aggregate",
+    "pcs_commit",
+    "pcs_verify",
+    "pcs_statement",
 ]
 
 __version__: str
 # Proofs and signatures are compatible only between builds with the same protocol version.
 PROTOCOL_VERSION: int
+# A commitment binds 2^n words, PCS_MIN_VARIABLES <= n <= PCS_MAX_VARIABLES.
+PCS_MIN_VARIABLES: int
+PCS_MAX_VARIABLES: int
+PCS_MAX_CLAIMS_PER_STATEMENT: int
+# The most raw openings one aggregation takes, over all its statements.
+PCS_MAX_RAW_OPENINGS: int
+PCS_ELEMENT_LEN: int
+PCS_COMMITMENT_LEN: int
+PCS_STATEMENT_LEN: int
 
 class LeanPqError(Exception): ...
 
@@ -79,12 +101,28 @@ class Aggregate:
         data: bytes,
         xmss_claims: Sequence[tuple[bytes, bytes]] = (),
         sphincs_claims: Sequence[tuple[bytes, bytes]] = (),
+        pcs_statements: Sequence[bytes] = (),
     ) -> "Aggregate": ...
     def to_bytes(self) -> bytes: ...
     @property
     def xmss_claims(self) -> list[tuple[bytes, bytes]]: ...
     @property
     def sphincs_claims(self) -> list[tuple[bytes, bytes]]: ...
+    @property
+    def pcs_statements(self) -> list[bytes]: ...
+
+@final
+class PcsCommitted:
+    def commitment(self) -> bytes: ...
+    def open(self, point: bytes) -> tuple[bytes, bytes]:
+        """Returns (claim, opening). A commitment opens once."""
+
+def pcs_commit(words: Buffer) -> PcsCommitted:
+    """Commits to 2^n words, 16 <= n <= 32: a one-dimensional buffer of unsigned 64-bit integers."""
+
+def pcs_verify(claim: bytes, opening: bytes) -> None: ...
+def pcs_statement(claims: Sequence[bytes]) -> bytes:
+    """The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening."""
 
 def setup(threads: int = 0) -> None: ...
 def set_low_memory(on: bool) -> None: ...
@@ -98,4 +136,7 @@ def aggregate(
     sphincs: Sequence[tuple[bytes, bytes, bytes]] = (),
     xmss_claims: Sequence[tuple[bytes, bytes]] | None = None,
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
-) -> Aggregate: ...
+    pcs: Sequence[Sequence[tuple[bytes, bytes]]] = (),
+    pcs_statements: Sequence[bytes] | None = None,
+) -> Aggregate:
+    """Each entry of `pcs` is one statement: 1 to 16 (claim, opening), at most 16 openings in all."""

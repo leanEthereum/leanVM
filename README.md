@@ -71,7 +71,7 @@ leanVM is designed for security:
 
 ## bindings
 
-Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
+Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS, leanPCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
 | language | package                                                                                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

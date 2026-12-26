@@ -31,7 +31,7 @@ Everything else, leaves first (the shared crates):
 - `guest/digests.txt`: the hashes of the compiled guest and of its Lean sources; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`formal/Proofs/lean_vm/LeanVM/Dsl/README.md`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
-- `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
+- `bindings/`: language bindings of the schemes, leanPCS and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
 - `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers and the leanVM verifier, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
@@ -106,7 +106,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 
 ## Allocator and thread pool
 
-- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation (`bindings/rust/src/aggregate.rs`).
+- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation, leanPCS commitment or opening (`bindings/rust/src/aggregate.rs`).
 - The prover skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`.
 - Drop a large buffer where its last use ends.
 - No rayon. One pool per process: never add a second pool. The CPU tiers share the prover's.

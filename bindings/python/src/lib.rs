@@ -1,6 +1,8 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::{Mutex, PoisonError};
 
-use lean_pq::{sphincs, vrf, xmss, Message};
+use lean_pq::{pcs, sphincs, vrf, xmss, Message};
+use pyo3::buffer::PyUntypedBuffer;
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
 use pyo3::prelude::*;
@@ -13,6 +15,8 @@ create_exception!(py_lean_pq, LeanPqError, PyException);
 fn api_error(error: lean_pq::Error) -> PyErr {
     match error {
         lean_pq::Error::InvalidLength { .. }
+        | lean_pq::Error::InvalidPcsWords { .. }
+        | lean_pq::Error::InvalidPcsPoint { .. }
         | lean_pq::Error::InvalidXmssCache
         | lean_pq::Error::InvalidVrfCache => PyValueError::new_err(error.to_string()),
         _ => LeanPqError::new_err(error.to_string()),
@@ -260,6 +264,106 @@ impl PyVrfKey {
     }
 }
 
+fn pcs_claim(bytes: &[u8]) -> PyResult<pcs::Claim> {
+    pcs::Claim::from_bytes(bytes).map_err(api_error)
+}
+
+#[pyclass(name = "PcsCommitted", frozen, module = "py_lean_pq")]
+struct PyPcsCommitted {
+    /// `None` once opened.
+    inner: Mutex<Option<pcs::Committed>>,
+    commitment: pcs::Commitment,
+    variables: usize,
+}
+
+#[pymethods]
+impl PyPcsCommitted {
+    fn commitment<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
+        PyBytes::new(py, &self.commitment)
+    }
+
+    /// Opens at `point`, `24 n` bytes, and returns `(claim, opening)`. A commitment opens once.
+    fn open<'py>(
+        &self,
+        py: Python<'py>,
+        point: &[u8],
+    ) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>)> {
+        // Checked before the commitment is taken: a wrong length leaves it to open.
+        let expected = pcs::point_len(self.variables);
+        if point.len() != expected {
+            return Err(api_error(lean_pq::Error::InvalidPcsPoint {
+                expected,
+                actual: point.len(),
+            }));
+        }
+        let committed = self
+            .inner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .ok_or_else(|| api_error(lean_pq::Error::PcsOpened))?;
+        let (claim, opening) = native(py, move || committed.open(point))?.map_err(api_error)?;
+        Ok((
+            PyBytes::new(py, &claim.to_bytes()),
+            PyBytes::new(py, &opening),
+        ))
+    }
+}
+
+/// Commits to `2^n` words, `16 <= n <= 32`: a one-dimensional buffer of unsigned 64-bit integers.
+#[pyfunction]
+fn pcs_commit(py: Python<'_>, words: &Bound<'_, PyAny>) -> PyResult<PyPcsCommitted> {
+    let buffer = PyUntypedBuffer::get(words)?;
+    if buffer.dimensions() != 1 {
+        return Err(PyValueError::new_err(format!(
+            "words must be one-dimensional, got {} dimensions",
+            buffer.dimensions()
+        )));
+    }
+    // An empty buffer's pointer need not be aligned, which the typed view refuses: the commitment
+    // reports its length instead.
+    let words = if buffer.item_count() == 0 {
+        Vec::new()
+    } else {
+        // Copied while the GIL is held: the caller may write to the buffer once it is released.
+        buffer.as_typed::<u64>()?.to_vec(py)?
+    };
+    let committed = native(py, move || pcs::commit(words))?.map_err(api_error)?;
+    Ok(PyPcsCommitted {
+        commitment: committed.commitment(),
+        variables: committed.variables(),
+        inner: Mutex::new(Some(committed)),
+    })
+}
+
+/// Raises `LeanPqError` if `opening` does not prove `claim`.
+#[pyfunction]
+fn pcs_verify(py: Python<'_>, claim: &[u8], opening: &[u8]) -> PyResult<()> {
+    let claim = pcs_claim(claim)?;
+    native(py, || claim.verify(opening))?.map_err(api_error)
+}
+
+/// The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening.
+#[pyfunction]
+fn pcs_statement<'py>(
+    py: Python<'py>,
+    claims: Vec<PyBackedBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let claims = claims
+        .iter()
+        .map(|claim| pcs_claim(claim))
+        .collect::<PyResult<Vec<_>>>()?;
+    let statement = pcs::statement(&claims).map_err(api_error)?;
+    Ok(PyBytes::new(py, &statement))
+}
+
+fn pcs_statement_list(statements: &[PyBackedBytes]) -> PyResult<Vec<pcs::Statement>> {
+    statements
+        .iter()
+        .map(|statement| fixed(statement, "statement"))
+        .collect()
+}
+
 #[pyclass(name = "Aggregate", frozen, module = "py_lean_pq")]
 struct PyAggregate {
     inner: lean_pq::Aggregate,
@@ -279,8 +383,8 @@ fn claims<'py, const N: usize>(
 impl PyAggregate {
     #[classmethod]
     #[pyo3(
-        signature = (data, xmss_claims = Vec::new(), sphincs_claims = Vec::new()),
-        text_signature = "(data, xmss_claims=(), sphincs_claims=())"
+        signature = (data, xmss_claims = Vec::new(), sphincs_claims = Vec::new(), pcs_statements = Vec::new()),
+        text_signature = "(data, xmss_claims=(), sphincs_claims=(), pcs_statements=())"
     )]
     fn from_bytes(
         _cls: &Bound<'_, PyType>,
@@ -288,11 +392,13 @@ impl PyAggregate {
         data: &[u8],
         xmss_claims: Vec<Claim>,
         sphincs_claims: Vec<Claim>,
+        pcs_statements: Vec<PyBackedBytes>,
     ) -> PyResult<Self> {
         let (xmss_claims, sphincs_claims) = claim_lists(&xmss_claims, &sphincs_claims)?;
+        let pcs_statements = pcs_statement_list(&pcs_statements)?;
         Ok(Self {
             inner: native(py, || {
-                lean_pq::Aggregate::from_bytes(data, &xmss_claims, &sphincs_claims)
+                lean_pq::Aggregate::from_bytes(data, &xmss_claims, &sphincs_claims, &pcs_statements)
             })?
             .map_err(api_error)?,
         })
@@ -325,6 +431,15 @@ impl PyAggregate {
                 .into_iter()
                 .map(|(key, message)| (key.to_bytes(), message)),
         )
+    }
+
+    #[getter]
+    fn pcs_statements<'py>(&self, py: Python<'py>) -> Vec<Bound<'py, PyBytes>> {
+        self.inner
+            .pcs_statements()
+            .iter()
+            .map(|statement| PyBytes::new(py, statement))
+            .collect()
     }
 }
 
@@ -414,9 +529,10 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 
 #[pyfunction]
 #[pyo3(
-    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None),
-    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None)"
+    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, pcs = Vec::new(), pcs_statements = None),
+    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, pcs=(), pcs_statements=None)"
 )]
+#[allow(clippy::too_many_arguments)]
 fn aggregate(
     py: Python<'_>,
     children: Vec<Bound<'_, PyAggregate>>,
@@ -424,6 +540,8 @@ fn aggregate(
     sphincs: Vec<SignedMessage>,
     xmss_claims: Option<Vec<Claim>>,
     sphincs_claims: Option<Vec<Claim>>,
+    pcs: Vec<Vec<(PyBackedBytes, PyBackedBytes)>>,
+    pcs_statements: Option<Vec<PyBackedBytes>>,
 ) -> PyResult<PyAggregate> {
     let children = children
         .iter()
@@ -449,20 +567,37 @@ fn aggregate(
             ))
         })
         .collect::<PyResult<Vec<_>>>()?;
-    // Either list asks for exactly those claims; the other, omitted, means none.
-    let only = if xmss_claims.is_none() && sphincs_claims.is_none() {
+    let pcs = pcs
+        .iter()
+        .map(|openings| {
+            openings
+                .iter()
+                .map(|(claim, opening)| Ok((pcs_claim(claim)?, opening.to_vec())))
+                .collect::<PyResult<Vec<_>>>()
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    // Any of these lists asks for exactly those claims and statements; an omitted one means none.
+    let only = if xmss_claims.is_none() && sphincs_claims.is_none() && pcs_statements.is_none() {
         None
     } else {
-        Some(claim_lists(
+        let (xmss_claims, sphincs_claims) = claim_lists(
             &xmss_claims.unwrap_or_default(),
             &sphincs_claims.unwrap_or_default(),
-        )?)
+        )?;
+        let pcs_statements = pcs_statement_list(&pcs_statements.unwrap_or_default())?;
+        Some((xmss_claims, sphincs_claims, pcs_statements))
     };
     native(py, || match &only {
-        None => lean_pq::aggregate(&children, &xmss, &sphincs),
-        Some((xmss_claims, sphincs_claims)) => {
-            lean_pq::aggregate_only(&children, &xmss, &sphincs, xmss_claims, sphincs_claims)
-        }
+        None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs),
+        Some((xmss_claims, sphincs_claims, pcs_statements)) => lean_pq::aggregate_only(
+            &children,
+            &xmss,
+            &sphincs,
+            xmss_claims,
+            sphincs_claims,
+            &pcs,
+            pcs_statements,
+        ),
     })?
     .map(|inner| PyAggregate { inner })
     .map_err(api_error)
@@ -486,11 +621,22 @@ fn pep440_version(version: &str) -> String {
 fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("__version__", pep440_version(env!("CARGO_PKG_VERSION")))?;
     module.add("PROTOCOL_VERSION", lean_pq::PROTOCOL_VERSION)?;
+    module.add("PCS_MIN_VARIABLES", pcs::MIN_VARIABLES)?;
+    module.add("PCS_MAX_VARIABLES", pcs::MAX_VARIABLES)?;
+    module.add(
+        "PCS_MAX_CLAIMS_PER_STATEMENT",
+        pcs::MAX_CLAIMS_PER_STATEMENT,
+    )?;
+    module.add("PCS_MAX_RAW_OPENINGS", pcs::MAX_RAW_OPENINGS)?;
+    module.add("PCS_ELEMENT_LEN", pcs::ELEMENT_LEN)?;
+    module.add("PCS_COMMITMENT_LEN", pcs::COMMITMENT_LEN)?;
+    module.add("PCS_STATEMENT_LEN", pcs::STATEMENT_LEN)?;
     module.add("LeanPqError", py.get_type::<LeanPqError>())?;
     module.add_class::<PyXmssSecretKey>()?;
     module.add_class::<PySphincsSecretKey>()?;
     module.add_class::<PyVrfKey>()?;
     module.add_class::<PyAggregate>()?;
+    module.add_class::<PyPcsCommitted>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
     module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;
     module.add_function(wrap_pyfunction!(warm_memory, module)?)?;
@@ -498,5 +644,8 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(sphincs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(vrf_verify, module)?)?;
     module.add_function(wrap_pyfunction!(aggregate, module)?)?;
+    module.add_function(wrap_pyfunction!(pcs_commit, module)?)?;
+    module.add_function(wrap_pyfunction!(pcs_verify, module)?)?;
+    module.add_function(wrap_pyfunction!(pcs_statement, module)?)?;
     Ok(())
 }

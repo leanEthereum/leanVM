@@ -43,11 +43,12 @@ pub fn build(b: *std.Build) void {
 }
 EOF
 
-# Insert the README's aggregate example into main, before its closing brace.
+# Insert the README's aggregate and leanPCS examples into main, before its closing brace.
 example() { sed -n "/^## $1\$/,/^## /p" "$readme" | sed -n '/^```zig$/,/^```$/p' | sed '1d;$d'; }
 {
     example Example | sed '$d'
     example Aggregate | sed 's/^./    &/'
+    example leanPCS | sed 's/^./    &/'
     printf '}\n'
 } > src/main.zig
 test -s src/main.zig

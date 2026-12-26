@@ -701,6 +701,7 @@ if (!nativeBinding) {
 
 module.exports = nativeBinding
 module.exports.Aggregate = nativeBinding.Aggregate
+module.exports.PcsCommitted = nativeBinding.PcsCommitted
 module.exports.SphincsSecretKey = nativeBinding.SphincsSecretKey
 module.exports.VrfKey = nativeBinding.VrfKey
 module.exports.XmssSecretKey = nativeBinding.XmssSecretKey
@@ -708,6 +709,16 @@ module.exports.aggregate = nativeBinding.aggregate
 module.exports.aggregateFromBytes = nativeBinding.aggregateFromBytes
 module.exports.generateSphincsSecretKey = nativeBinding.generateSphincsSecretKey
 module.exports.generateXmssSecretKey = nativeBinding.generateXmssSecretKey
+module.exports.PCS_COMMITMENT_LEN = nativeBinding.PCS_COMMITMENT_LEN
+module.exports.PCS_ELEMENT_LEN = nativeBinding.PCS_ELEMENT_LEN
+module.exports.PCS_MAX_CLAIMS_PER_STATEMENT = nativeBinding.PCS_MAX_CLAIMS_PER_STATEMENT
+module.exports.PCS_MAX_RAW_OPENINGS = nativeBinding.PCS_MAX_RAW_OPENINGS
+module.exports.PCS_MAX_VARIABLES = nativeBinding.PCS_MAX_VARIABLES
+module.exports.PCS_MIN_VARIABLES = nativeBinding.PCS_MIN_VARIABLES
+module.exports.PCS_STATEMENT_LEN = nativeBinding.PCS_STATEMENT_LEN
+module.exports.pcsCommit = nativeBinding.pcsCommit
+module.exports.pcsStatement = nativeBinding.pcsStatement
+module.exports.pcsVerify = nativeBinding.pcsVerify
 module.exports.PROTOCOL_VERSION = nativeBinding.PROTOCOL_VERSION
 module.exports.setLowMemory = nativeBinding.setLowMemory
 module.exports.setup = nativeBinding.setup

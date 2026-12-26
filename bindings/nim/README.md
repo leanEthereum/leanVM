@@ -1,6 +1,6 @@
 # lean-pq Nim bindings
 
-Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -106,11 +106,53 @@ doAssert received.xmssClaims().expect("claims").len == 1
 ```
 
 - `LeanPqAggregate.init` verifies raw signatures first and takes at most `MaxAggregateChildren` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
-- `LeanPqAggregate.initOnly` takes the claims the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) alongside it.
-- `LeanPqAggregate.fromBytes` takes the claims in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.
+- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) openings, in its last argument `pcs`.
+- `LeanPqAggregate.initOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`pcsStatements`) alongside it.
+- `LeanPqAggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.
 - `leanPqSetup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 - A process forked after the prover started cannot aggregate.
+
+## leanPCS
+
+A polynomial commitment to `2^n` 64-bit words, `16 <= n <= 32`, and aggregation of the statements that its openings prove:
+
+```nim
+import lean_pq
+
+proc main() =
+  var words = newSeq[uint64](1 shl PcsMinVariables)
+  for i in 0 ..< words.len:
+    words[i] = uint64(i)
+  # 16 elements of 24 bytes: any bytes of this length are a point.
+  let point = newSeq[byte](PcsMinVariables * PcsElementLen)
+
+  let
+    committed = pcsCommit(words).expect("commit")
+    commitment = committed.commitment().expect("commitment")
+    (claim, opening) = committed.open(point).expect("opening")
+  doAssert pcsVerify(claim, opening)
+  doAssert claim[2 ..< 2 + PcsCommitmentLen] == commitment
+  doAssert committed.open(point).isErr() # a commitment opens once
+
+  let
+    statement = pcsStatement([claim]).expect("statement")
+    leaf = LeanPqAggregate.init(pcs = [@[(claim: claim, opening: opening)]]).expect("leaf")
+    received = LeanPqAggregate.fromBytes(
+      leaf.toBytes().expect("bytes"), pcsStatements = [statement]).expect("verifies")
+  doAssert received.pcsStatements().expect("statements") == @[statement]
+
+main()
+```
+
+- A claim is a `seq[byte]` of `90 + 24 n` bytes: the version `1`, `n`, the commitment (64 bytes), the point (`24 n` bytes) and the value, its last 24 bytes. To build the claim you expect, concatenate them in that order.
+- An element (a coordinate of a point, or a value) is 24 bytes: `c_0 + c_1 y + c_2 y^2` as the big-endian integer `c_0 + c_1 2^64 + c_2 2^128`. A point is `n` elements. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- A `PcsCommitted` opens once. It holds the words and their encoding, about `40 * 2^n` bytes and more, until it is opened; `close` frees it. A point of another length is refused and leaves it to open.
+- `pcsVerify` returns `false` for an opening that does not prove the claim and for bytes that are not a claim.
+- `pcsStatement` hashes an ordered list of 1 to 16 claims, which may repeat, into 40 bytes, without checking any opening.
+- Each entry of the `pcs` argument of `LeanPqAggregate.init` is one statement, a `seq[PcsClaimOpening]` of 1 to 16 claims with their openings, and one aggregation takes at most 16 raw openings in all (`PcsMaxRawOpenings`); the size budget admits fewer beside other inputs. The result proves the statements, not the claims, and a parent carries a child's statements up. `pcsStatements` lists them sorted by their bytes.
+- `pcsCommit` and `open` run on the prover's threads, as an aggregation does ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)): call `leanPqSetup` first to choose the thread count.
+- leanPCS is not zero knowledge: an opening reveals linear functions of the words.
 
 ## VRF
 

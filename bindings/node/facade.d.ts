@@ -11,6 +11,27 @@ export interface SignedMessage {
   signature: Buffer
 }
 
+/** A leanPCS claim and the opening that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
+export interface PcsOpening {
+  claim: Buffer
+  opening: Buffer
+}
+
+/** The fewest variables `n` of a leanPCS commitment: at least `2^16` words. */
+export declare const PCS_MIN_VARIABLES: number
+/** The most variables `n` of a leanPCS commitment: at most `2^32` words. */
+export declare const PCS_MAX_VARIABLES: number
+/** The most claims in a leanPCS statement. */
+export declare const PCS_MAX_CLAIMS_PER_STATEMENT: number
+/** The most raw leanPCS openings one aggregation takes, over all its statements. */
+export declare const PCS_MAX_RAW_OPENINGS: number
+/** Byte length of a leanPCS element: a coordinate of a point, a value. */
+export declare const PCS_ELEMENT_LEN: number
+/** Byte length of a leanPCS commitment. */
+export declare const PCS_COMMITMENT_LEN: number
+/** Byte length of a leanPCS statement. */
+export declare const PCS_STATEMENT_LEN: number
+
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export declare const PROTOCOL_VERSION: number
 
@@ -132,35 +153,73 @@ export declare class VrfKey {
  */
 export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): void
 
+/** A commitment to `2^n` words of 64 bits under leanPCS, built by `pcsCommit`, which opens once. */
+export declare class PcsCommitted {
+  private constructor()
+  /** The 64-byte commitment: the Merkle root, then the value at the out-of-domain point. */
+  commitment(): Buffer
+  /**
+   * Opens the committed polynomial at `point`, `n` elements of 24 bytes each, and resolves to the
+   * claim, whose last 24 bytes are the value there, and its opening. A commitment opens once. A point
+   * of another length rejects and leaves it to open.
+   */
+  open(point: Buffer): Promise<PcsOpening>
+}
+
 /**
- * A recursive proof that each listed public key signed its message. Every instance has been
- * proven by `aggregate` or verified by `Aggregate.fromBytes`. Its encoding is the proof alone:
- * send the claims alongside it, or let the receiver rebuild them.
+ * Commits to `2^n` words, `16 <= n <= 32`, on the prover's threads. Call `setup` first to choose the
+ * thread count. Rejects any other number of words.
+ */
+export declare function pcsCommit(words: BigUint64Array): Promise<PcsCommitted>
+
+/** Throws if `claim` is not a leanPCS claim or `opening` does not prove it. */
+export declare function pcsVerify(claim: Buffer, opening: Buffer): void
+
+/**
+ * The 40-byte statement of an ordered list of 1 to 16 claims, which an aggregate proves. It does not
+ * check any opening. Throws for another number of claims or for bytes that are not a claim.
+ */
+export declare function pcsStatement(claims: Array<Buffer>): Buffer
+
+/**
+ * A recursive proof that each listed public key signed its message, and that the claims of each
+ * listed leanPCS statement hold. Every instance has been proven by `aggregate` or verified by
+ * `Aggregate.fromBytes`. Its encoding is the proof alone: send the claims and statements alongside
+ * it, or let the receiver rebuild them.
  */
 export declare class Aggregate {
   private constructor()
   /**
-   * Verifies that a proof proves exactly the given claims, which may come in any order; a repeated
-   * claim counts once. An omitted list means no claims of that scheme. Rejects when the bytes are
-   * not a proof of exactly these claims.
+   * Verifies that a proof proves exactly the given claims and leanPCS statements, which may come in
+   * any order; a repeat counts once. An omitted list means none. Rejects when the bytes are not a
+   * proof of exactly these.
    */
-  static fromBytes(data: Buffer, claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }): Promise<Aggregate>
-  /** The proof alone, without its claims. */
+  static fromBytes(
+    data: Buffer,
+    claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; pcsStatements?: Array<Buffer> },
+  ): Promise<Aggregate>
+  /** The proof alone, without its claims and statements. */
   toBytes(): Buffer
   /** Strictly sorted. */
   get xmssClaims(): Array<Claim>
   /** Strictly sorted. */
   get sphincsClaims(): Array<Claim>
+  /** The 40-byte leanPCS statements, strictly sorted by their bytes. */
+  get pcsStatements(): Array<Buffer>
 }
 
 /**
- * Proves every raw signature and every child's claims in one aggregate whose claims are their
- * union, or exactly `only`'s claims, in any order, each one the inputs cover (an omitted list means
- * none). Raw signatures are verified first; at most 32 children, within the size budget; empty input is rejected.
+ * Proves every raw signature, every raw leanPCS statement and every child's claims and statements in
+ * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
+ * one the inputs cover (an omitted list means none). Each entry of `pcs` is one statement: an ordered
+ * list of 1 to 16 openings, of which the result proves the statement (`pcsStatement`), at most 16 raw
+ * openings in all. Raw signatures and openings are verified first; at most 32 children, within the size
+ * budget; empty input is rejected.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
-  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }
+  pcs?: Array<Array<PcsOpening>>
+  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; pcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

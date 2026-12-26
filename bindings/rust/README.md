@@ -1,6 +1,6 @@
 # lean-pq
 
-The Rust facade that the Python, Node.js, Java, .NET, Go, Zig and Nim bindings wrap: leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF tree. It is internal and unpublished; Rust code uses [`lean_vm`](../README.md#install) directly.
+The Rust facade that the Python, Node.js, Java, .NET, Go, Zig and Nim bindings wrap: leanXMSS and leanSPHINCS signatures, the leanPCS polynomial commitment, their aggregation, and the consensus VRF tree. It is internal and unpublished; Rust code uses [`lean_vm`](../README.md#install) directly.
 
 ## Sign and verify
 
@@ -44,7 +44,7 @@ A key is a 32-byte seed. `Key::new(seed)` builds the key over the full tree, who
 
 ## Aggregate
 
-Aggregation is the default `aggregation` feature; without it the crate only signs, verifies and builds VRF trees.
+Aggregation and leanPCS are the default `aggregation` feature; without it the crate only signs, verifies and builds VRF trees.
 
 ```rust,no_run
 use lean_pq::{aggregate, sphincs, xmss, Aggregate};
@@ -57,19 +57,48 @@ let leaf = aggregate(
     &[],
     &[(xmss_key.public_key(), message, xmss_key.sign(&message, 7)?)],
     &[(sphincs_key.public_key(), message, sphincs_key.sign(&message))],
+    &[],
 )?;
-let root = aggregate(&[&leaf], &[], &[])?;
+let root = aggregate(&[&leaf], &[], &[], &[])?;
 
-let received = Aggregate::from_bytes(&root.to_bytes(), &root.xmss_claims(), &root.sphincs_claims())?;
+let received = Aggregate::from_bytes(&root.to_bytes(), &root.xmss_claims(), &root.sphincs_claims(), &[])?;
 assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- `aggregate` verifies raw signatures before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims.
-- `aggregate_only` takes the claims the result proves too, in any order; each must be one the inputs cover.
-- `to_bytes` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
-- `Aggregate::from_bytes` accepts exactly the claims passed, in any order, and fails otherwise.
+- `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) openings before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
+- `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
+- `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
+- `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
 - `setup(threads)`: see [Proving](../README.md#proving). A process forked after the prover started cannot aggregate.
+
+## leanPCS
+
+```rust
+use lean_pq::{aggregate, pcs, Aggregate};
+
+let words: Vec<u64> = (0..1 << 16).collect(); // 2^n words, 16 <= n <= 32
+let committed = pcs::commit(words)?;
+let commitment = committed.commitment(); // 64 bytes
+
+let point = [0; 24 * 16]; // n elements of 24 bytes each
+let (claim, opening) = committed.open(&point)?; // a commitment opens once
+claim.verify(&opening)?;
+assert_eq!(claim.to_bytes()[2..66], commitment);
+
+let statement = pcs::statement(&[claim.clone()])?; // 40 bytes
+let node = aggregate(&[], &[], &[], &[vec![(claim, opening)]])?; // statements, each a list of openings
+assert_eq!(node.pcs_statements(), [statement]);
+let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
+# Ok::<(), lean_pq::Error>(())
+```
+
+- The bytes of an element, a point, a commitment, a claim and a statement, and what each call refuses: [leanPCS](../README.md#leanpcs). A claim's value is the last 24 bytes of `Claim::to_bytes()`, and `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
+- `pcs::commit` takes `2^n` words, `pcs::MIN_VARIABLES` (16) `<= n <= pcs::MAX_VARIABLES` (32). The `Committed` holds the words and their encoding until `open` consumes it or it is dropped.
+- `pcs::statement` takes 1 to `pcs::MAX_CLAIMS_PER_STATEMENT` (16) claims, in order and with their repeats.
+- `aggregate`'s last argument is the statements it adds, each a list of `(claim, opening)`: at most `pcs::MAX_RAW_OPENINGS` (16) openings in all, fewer beside other inputs. An opening that does not verify fails with `Error::InvalidPcsInput`, which names its statement and its index there.
+- `Aggregate::pcs_statements` lists the proven statements, sorted by their bytes.
+- `pcs::commit` and `Committed::open` run on the prover's threads, one prover call at a time, as an aggregation: `setup(threads)` first chooses the thread count. `Claim::verify` and `pcs::statement` need no prover.
 
 ## Build and test
 

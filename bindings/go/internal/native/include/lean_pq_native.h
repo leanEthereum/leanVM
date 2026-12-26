@@ -14,6 +14,14 @@
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 40 bytes and
  * proofs 1320: the slot's 40-byte secret, then its leaf's 32 40-byte siblings.
+ *
+ * leanPCS commits to 2^n 64-bit words, 16 <= n <= 32. An element is 24 bytes, a point n elements,
+ * a commitment 64 bytes: its root (40), then its out-of-domain value (one element). A claim is
+ * version (1 byte, 1) | n (1 byte) | commitment (64) | point (24 n) | value (24): 90 + 24 n bytes.
+ * An opening is a byte string whose length depends on n. A statement is 40 bytes.
+ *
+ * A list of byte strings of varying lengths is one buffer: each string after its length, 4 bytes
+ * little-endian. A length that runs past the buffer's end is a checked error.
  */
 #ifndef LEAN_PQ_NATIVE_H
 #define LEAN_PQ_NATIVE_H
@@ -27,16 +35,24 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_5(void);
+void lpq_abi_6(void);
 
 /* The most children an aggregation takes. The size budget admits fewer. */
 #define LPQ_MAX_CHILDREN 32
+/* The fewest and the most variables n of a leanPCS commitment, which binds 2^n words. */
+#define LPQ_PCS_MIN_VARIABLES 16
+#define LPQ_PCS_MAX_VARIABLES 32
+/* The most claims in a leanPCS statement. */
+#define LPQ_PCS_MAX_CLAIMS_PER_STATEMENT 16
+/* The most raw leanPCS openings an aggregation takes, over all its statements. The size budget admits fewer beside other inputs. */
+#define LPQ_PCS_MAX_RAW_OPENINGS 16
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;
 typedef struct lpq_sphincs_secret_key lpq_sphincs_secret_key;
 typedef struct lpq_aggregate lpq_aggregate;
 typedef struct lpq_vrf_key lpq_vrf_key;
+typedef struct lpq_pcs_committed lpq_pcs_committed;
 
 /* Returns 0 on success, 1 for a checked error, and 2 when Rust caught a panic. */
 int32_t lpq_last_error(lpq_buffer *out);
@@ -122,33 +138,79 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
  * consumes nor retains them.
  *
+ * pcs holds the raw leanPCS statements the aggregate adds, pcs_len bytes, in any order. Each
+ * statement is its number of claims (4 bytes little-endian, 1 to 16), then for each claim, in the
+ * statement's order: claim length (4 bytes little-endian) | claim | opening length (4 bytes
+ * little-endian) | opening. The statements hold at most LPQ_PCS_MAX_RAW_OPENINGS openings in all.
+ * The result proves the statement (lpq_pcs_statement) of each list of claims.
+ *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
  * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
  * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
- * leanSPHINCS signature, and the leanXMSS budget otherwise.
+ * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw openings are verified next, as
+ * lpq_pcs_verify verifies them; one that does not verify is named by the position of its
+ * statement and its position there.
  */
-int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, lpq_aggregate **out);
+int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *pcs, size_t pcs_len, lpq_aggregate **out);
 /*
- * lpq_aggregate_create, but the result proves exactly these claims, given as lpq_aggregate_from_bytes
- * takes them; each must be one the inputs cover.
+ * lpq_aggregate_create, but the result proves exactly these claims and these leanPCS statements, given
+ * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover.
  */
-int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, lpq_aggregate **out);
+int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *pcs, size_t pcs_len, const uint8_t *pcs_statements, size_t pcs_statement_count, lpq_aggregate **out);
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
- * | message (40) records in any order; a repeated claim counts once. A returned handle is always a
- * verified aggregate. Returning 1 does not always mean the proof is invalid: it also does when the
- * library cannot start the thread that verifies, a resource failure whose lpq_last_error message
- * starts with "cannot start a thread", and in a process forked while its parent was building the
- * aggregation guest.
+ * | message (40) records in any order, and exactly these leanPCS statements, given as concatenated
+ * 40-byte records in any order; a repeated claim or statement counts once. A returned handle is
+ * always a verified aggregate. Returning 1 does not always mean the proof is invalid: it also does
+ * when the library cannot start the thread that verifies, a resource failure whose lpq_last_error
+ * message starts with "cannot start a thread", and in a process forked while its parent was
+ * building the aggregation guest.
  */
-int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, lpq_aggregate **out);
-/* The proof alone, without its claims. */
+int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, const uint8_t *pcs_statements, size_t pcs_statement_count, lpq_aggregate **out);
+/* The proof alone, without its claims and statements. */
 int32_t lpq_aggregate_to_bytes(lpq_aggregate *aggregate, lpq_buffer *out);
 /* Claims are concatenated 80-byte public key (40) | message (40) records, strictly sorted. */
 int32_t lpq_aggregate_xmss_claims(lpq_aggregate *aggregate, lpq_buffer *out);
 int32_t lpq_aggregate_sphincs_claims(lpq_aggregate *aggregate, lpq_buffer *out);
+/* The proven leanPCS statements: concatenated 40-byte records, strictly sorted by their bytes. */
+int32_t lpq_aggregate_pcs_statements(lpq_aggregate *aggregate, lpq_buffer *out);
 void lpq_aggregate_destroy(lpq_aggregate *aggregate);
+
+/*
+ * Commits to word_count 64-bit words, which the call copies: words needs no alignment. Fails unless
+ * word_count is 2^n with LPQ_PCS_MIN_VARIABLES <= n <= LPQ_PCS_MAX_VARIABLES. Bit i of a word is its
+ * coefficient of x^i. The handle holds the words and their encoding until it is opened or destroyed.
+ *
+ * Committing and opening run on the prover's threads, one prover call at a time, as an aggregation
+ * does: lpq_setup first chooses the thread count, and both fail in a process forked after the prover
+ * started.
+ */
+int32_t lpq_pcs_commit(const uint64_t *words, size_t word_count, lpq_pcs_committed **out);
+/* The commitment's 64 bytes: its root (40), then its out-of-domain value (24). It stays available once opened. */
+int32_t lpq_pcs_committed_commitment(lpq_pcs_committed *committed, lpq_buffer *out);
+/*
+ * Opens the committed polynomial at point, n elements, 24 n bytes, and returns the claim, which ends
+ * with the value there, and the opening that proves it. A commitment opens once: the call frees the
+ * words and their encoding, a later one fails, and the handle is still destroyed with
+ * lpq_pcs_committed_destroy. A call refused for an argument, such as a point of another length,
+ * writes neither buffer and leaves the commitment to open.
+ */
+int32_t lpq_pcs_committed_open(lpq_pcs_committed *committed, const uint8_t *point, size_t point_len, lpq_buffer *claim, lpq_buffer *opening);
+void lpq_pcs_committed_destroy(lpq_pcs_committed *committed);
+/*
+ * Returns 0 when the opening proves the claim; 1, with lpq_last_error set, when it does not or when
+ * the claim is malformed (not version 1, 16 <= n <= 32 and 90 + 24 n bytes); and 2 when Rust caught a panic. The check runs on a thread of this
+ * library's own: the caller's stack size does not matter. Returning 1 also happens when that thread
+ * cannot start, a resource failure whose lpq_last_error message starts with "cannot start a thread".
+ */
+int32_t lpq_pcs_verify(const uint8_t *claim, size_t claim_len, const uint8_t *opening, size_t opening_len);
+/*
+ * The 40-byte statement of a list of 1 to LPQ_PCS_MAX_CLAIMS_PER_STATEMENT claims, in their order and
+ * with their repeats: each claim after its length (4 bytes little-endian), claims_len bytes in all.
+ * It checks each claim's form, not its opening.
+ */
+int32_t lpq_pcs_statement(const uint8_t *claims, size_t claims_len, lpq_buffer *out);
 
 /* The key over the full tree. Slow: it hashes all 2^32 slots, so keep its cache. */
 int32_t lpq_vrf_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_vrf_key **out);

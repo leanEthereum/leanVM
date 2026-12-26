@@ -115,6 +115,62 @@ pub enum Error {
         index: usize,
     },
 
+    /// leanPCS was asked to commit to a number of words that is not `2^n` with `16 <= n <= 32`.
+    #[error("leanPCS commits to 2^n words with 16 <= n <= 32, got {count} words")]
+    InvalidPcsWords {
+        /// The number of words supplied.
+        count: usize,
+    },
+
+    /// A leanPCS point does not have the length its commitment gives: 24 bytes for each of its
+    /// `n` coordinates.
+    #[error("leanPCS point must be {expected} bytes, got {actual}")]
+    InvalidPcsPoint {
+        /// The length of a point of `n` coordinates.
+        expected: usize,
+        /// The length that was supplied.
+        actual: usize,
+    },
+
+    /// The bytes are not a leanPCS claim: another version, a number of variables outside 16 to
+    /// 32, or a length other than the one they give.
+    #[error("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words")]
+    MalformedPcsClaim,
+
+    /// A leanPCS opening does not verify.
+    #[error("leanPCS opening does not verify")]
+    PcsVerify,
+
+    /// A leanPCS commitment was opened a second time. [`Committed::open`](crate::pcs::Committed::open)
+    /// consumes its commitment: a binding that keeps it behind a handle returns this.
+    #[error("this leanPCS commitment is already opened")]
+    PcsOpened,
+
+    /// A leanPCS statement was asked for over no claim or more than 16.
+    #[error("a leanPCS statement takes 1 to 16 claims, got {count}")]
+    PcsClaimCount {
+        /// The number of claims supplied.
+        count: usize,
+    },
+
+    /// A raw leanPCS opening handed to aggregation does not verify.
+    #[error("leanPCS opening {index} of statement {statement} does not verify")]
+    InvalidPcsInput {
+        /// Position of the statement in the list of raw leanPCS statements.
+        statement: usize,
+        /// Position of the opening in that statement's list.
+        index: usize,
+    },
+
+    /// One aggregation was given more raw leanPCS openings than one proof verifies.
+    #[error("aggregation takes at most {max} raw leanPCS openings, got {count}")]
+    TooManyPcsOpenings {
+        /// The number of openings supplied, over every statement.
+        count: usize,
+        /// The most openings one proof accepts.
+        max: usize,
+    },
+
     /// One aggregation was given more children than one proof can recurse over.
     #[error("aggregation takes at most {max} children, got {count}")]
     TooManyChildren {

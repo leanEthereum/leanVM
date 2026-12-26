@@ -1,6 +1,6 @@
 const native = require('./index.js')
 
-const { Aggregate, SphincsSecretKey, VrfKey, XmssSecretKey } = native
+const { Aggregate, PcsCommitted, SphincsSecretKey, VrfKey, XmssSecretKey } = native
 
 // A native call that refuses an argument (a BigInt leaf index, a seed of the wrong type) throws before it
 // returns its Promise: these reject instead, as the types promise.
@@ -47,14 +47,18 @@ VrfKey.fromCacheBytes = rejecting(native.vrfKeyFromCacheBytes)
 const setup = rejecting(native.setup)
 const warmMemory = rejecting(native.warmMemory)
 
+const pcsCommit = rejecting(native.pcsCommit)
+PcsCommitted.prototype.open = rejecting(PcsCommitted.prototype.open)
+
 Aggregate.fromBytes = async function fromBytes(data, claims) {
-  const { xmss = [], sphincs = [] } = claims ?? {}
-  return native.aggregateFromBytes(data, xmss, sphincs)
+  const { xmss = [], sphincs = [], pcsStatements = [] } = claims ?? {}
+  return native.aggregateFromBytes(data, xmss, sphincs, pcsStatements)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs)
-  return native.aggregate(children, xmss, sphincs, only.xmss ?? [], only.sphincs ?? [])
+  const { children = [], xmss = [], sphincs = [], pcs = [], only } = input ?? {}
+  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, pcs)
+  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], pcsStatements = [] } = only
+  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, pcs, pcsStatements)
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so
@@ -69,5 +73,16 @@ module.exports.SphincsSecretKey = SphincsSecretKey
 module.exports.sphincsVerify = native.sphincsVerify
 module.exports.VrfKey = VrfKey
 module.exports.vrfVerify = native.vrfVerify
+module.exports.PCS_MIN_VARIABLES = native.PCS_MIN_VARIABLES
+module.exports.PCS_MAX_VARIABLES = native.PCS_MAX_VARIABLES
+module.exports.PCS_MAX_CLAIMS_PER_STATEMENT = native.PCS_MAX_CLAIMS_PER_STATEMENT
+module.exports.PCS_MAX_RAW_OPENINGS = native.PCS_MAX_RAW_OPENINGS
+module.exports.PCS_ELEMENT_LEN = native.PCS_ELEMENT_LEN
+module.exports.PCS_COMMITMENT_LEN = native.PCS_COMMITMENT_LEN
+module.exports.PCS_STATEMENT_LEN = native.PCS_STATEMENT_LEN
+module.exports.PcsCommitted = PcsCommitted
+module.exports.pcsCommit = pcsCommit
+module.exports.pcsVerify = native.pcsVerify
+module.exports.pcsStatement = native.pcsStatement
 module.exports.Aggregate = Aggregate
 module.exports.aggregate = aggregate

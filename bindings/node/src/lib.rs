@@ -1,9 +1,11 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{mpsc, Arc};
+use std::sync::{mpsc, Arc, Mutex, PoisonError};
 use std::thread;
 
-use lean_pq::{sphincs, vrf, xmss, Message};
-use napi::bindgen_prelude::{AsyncTask, Buffer, Either, Error, Object, Result, Status, Task};
+use lean_pq::{pcs, sphincs, vrf, xmss, Message};
+use napi::bindgen_prelude::{
+    AsyncTask, BigUint64Array, Buffer, Either, Error, Object, Result, Status, Task,
+};
 use napi::{Env, JsDeferred};
 use napi_derive::napi;
 
@@ -140,6 +142,47 @@ impl From<SignedMessage> for RawSignedMessage {
     }
 }
 
+/// A leanPCS claim and the opening that proves it.
+#[napi(object)]
+pub struct PcsOpening {
+    pub claim: Buffer,
+    pub opening: Buffer,
+}
+
+struct RawPcsOpening {
+    claim: Vec<u8>,
+    opening: Vec<u8>,
+}
+
+impl From<PcsOpening> for RawPcsOpening {
+    fn from(entry: PcsOpening) -> Self {
+        Self {
+            claim: entry.claim.to_vec(),
+            opening: entry.opening.to_vec(),
+        }
+    }
+}
+
+/// The raw statements of an aggregation, each an ordered list of openings.
+fn raw_statements(statements: Option<Vec<Vec<PcsOpening>>>) -> Vec<Vec<RawPcsOpening>> {
+    statements
+        .unwrap_or_default()
+        .into_iter()
+        .map(|openings| openings.into_iter().map(RawPcsOpening::from).collect())
+        .collect()
+}
+
+fn pcs_claim(bytes: &[u8]) -> Result<pcs::Claim> {
+    pcs::Claim::from_bytes(bytes).map_err(api_error)
+}
+
+fn statement_list(statements: &[Vec<u8>]) -> Result<Vec<pcs::Statement>> {
+    statements
+        .iter()
+        .map(|statement| array(statement, "statement"))
+        .collect()
+}
+
 #[napi]
 pub struct XmssSecretKey {
     inner: Arc<xmss::SecretKey>,
@@ -272,6 +315,101 @@ impl Aggregate {
                 message: message.to_vec().into(),
             })
             .collect()
+    }
+
+    #[napi(getter)]
+    pub fn pcs_statements(&self) -> Vec<Buffer> {
+        self.inner
+            .pcs_statements()
+            .into_iter()
+            .map(|statement| statement.to_vec().into())
+            .collect()
+    }
+}
+
+#[napi]
+pub struct PcsCommitted {
+    /// `None` once opened.
+    inner: Arc<Mutex<Option<pcs::Committed>>>,
+    variables: usize,
+    commitment: pcs::Commitment,
+}
+
+#[napi]
+impl PcsCommitted {
+    #[napi]
+    pub fn commitment(&self) -> Buffer {
+        self.commitment.to_vec().into()
+    }
+
+    #[napi(ts_return_type = "Promise<PcsOpening>")]
+    pub fn open<'env>(&self, env: &'env Env, point: Buffer) -> Result<Object<'env>> {
+        on_own_thread(
+            env,
+            PcsOpenTask {
+                committed: self.inner.clone(),
+                variables: self.variables,
+                point: point.to_vec(),
+            },
+        )
+    }
+}
+
+pub struct PcsCommitTask {
+    words: Vec<u64>,
+}
+
+impl Task for PcsCommitTask {
+    type Output = pcs::Committed;
+    type JsValue = PcsCommitted;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        pcs::commit(std::mem::take(&mut self.words)).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(PcsCommitted {
+            variables: output.variables(),
+            commitment: output.commitment(),
+            inner: Arc::new(Mutex::new(Some(output))),
+        })
+    }
+}
+
+pub struct PcsOpenTask {
+    committed: Arc<Mutex<Option<pcs::Committed>>>,
+    variables: usize,
+    point: Vec<u8>,
+}
+
+impl Task for PcsOpenTask {
+    type Output = (pcs::Claim, Vec<u8>);
+    type JsValue = PcsOpening;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        // Checked before the commitment is taken: a refused point leaves it to open.
+        let expected = pcs::point_len(self.variables);
+        if self.point.len() != expected {
+            return Err(api_error(lean_pq::Error::InvalidPcsPoint {
+                expected,
+                actual: self.point.len(),
+            }));
+        }
+        // The lock is released before the opening is proven.
+        let committed = self
+            .committed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+            .ok_or_else(|| api_error(lean_pq::Error::PcsOpened))?;
+        committed.open(&self.point).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, (claim, opening): Self::Output) -> Result<Self::JsValue> {
+        Ok(PcsOpening {
+            claim: claim.to_bytes().into(),
+            opening: opening.into(),
+        })
     }
 }
 
@@ -480,6 +618,7 @@ pub struct AggregateFromBytesTask {
     data: Vec<u8>,
     xmss: Vec<RawClaim>,
     sphincs: Vec<RawClaim>,
+    pcs_statements: Vec<Vec<u8>>,
 }
 
 impl Task for AggregateFromBytesTask {
@@ -488,7 +627,9 @@ impl Task for AggregateFromBytesTask {
 
     fn compute(&mut self) -> Result<Self::Output> {
         let (xmss, sphincs) = claim_lists(&self.xmss, &self.sphincs)?;
-        lean_pq::Aggregate::from_bytes(&self.data, &xmss, &sphincs).map_err(api_error)
+        let pcs_statements = statement_list(&self.pcs_statements)?;
+        lean_pq::Aggregate::from_bytes(&self.data, &xmss, &sphincs, &pcs_statements)
+            .map_err(api_error)
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -530,8 +671,16 @@ pub struct AggregateTask {
     children: Vec<Arc<lean_pq::Aggregate>>,
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
+    pcs: Vec<Vec<RawPcsOpening>>,
     /// The claims to prove, all covered ones if `None`.
-    only: Option<(Vec<RawClaim>, Vec<RawClaim>)>,
+    only: Option<Only>,
+}
+
+/// The claims and leanPCS statements of `aggregate`'s `only`.
+struct Only {
+    xmss: Vec<RawClaim>,
+    sphincs: Vec<RawClaim>,
+    pcs_statements: Vec<Vec<u8>>,
 }
 
 impl Task for AggregateTask {
@@ -561,12 +710,30 @@ impl Task for AggregateTask {
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
+        let pcs = std::mem::take(&mut self.pcs)
+            .into_iter()
+            .map(|openings| {
+                openings
+                    .into_iter()
+                    .map(|entry| Ok((pcs_claim(&entry.claim)?, entry.opening)))
+                    .collect::<Result<Vec<_>>>()
+            })
+            .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs),
-            Some((xmss_claims, sphincs_claims)) => {
-                let (xmss_claims, sphincs_claims) = claim_lists(xmss_claims, sphincs_claims)?;
-                lean_pq::aggregate_only(&children, &xmss, &sphincs, &xmss_claims, &sphincs_claims)
+            None => lean_pq::aggregate(&children, &xmss, &sphincs, &pcs),
+            Some(only) => {
+                let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
+                let pcs_statements = statement_list(&only.pcs_statements)?;
+                lean_pq::aggregate_only(
+                    &children,
+                    &xmss,
+                    &sphincs,
+                    &xmss_claims,
+                    &sphincs_claims,
+                    &pcs,
+                    &pcs_statements,
+                )
             }
         }
         .map_err(api_error)
@@ -582,6 +749,34 @@ impl Task for AggregateTask {
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 #[napi]
 pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
+
+/// The fewest variables of a leanPCS committed polynomial: at least `2^16` words.
+#[napi]
+pub const PCS_MIN_VARIABLES: u32 = pcs::MIN_VARIABLES as u32;
+
+/// The most variables of a leanPCS committed polynomial: at most `2^32` words.
+#[napi]
+pub const PCS_MAX_VARIABLES: u32 = pcs::MAX_VARIABLES as u32;
+
+/// The most claims in a leanPCS statement.
+#[napi]
+pub const PCS_MAX_CLAIMS_PER_STATEMENT: u32 = pcs::MAX_CLAIMS_PER_STATEMENT as u32;
+
+/// The most raw leanPCS openings one aggregation takes, over all its statements.
+#[napi]
+pub const PCS_MAX_RAW_OPENINGS: u32 = pcs::MAX_RAW_OPENINGS as u32;
+
+/// Byte length of a leanPCS element: a coordinate of a point, a value.
+#[napi]
+pub const PCS_ELEMENT_LEN: u32 = pcs::ELEMENT_LEN as u32;
+
+/// Byte length of a leanPCS commitment.
+#[napi]
+pub const PCS_COMMITMENT_LEN: u32 = pcs::COMMITMENT_LEN as u32;
+
+/// Byte length of a leanPCS statement.
+#[napi]
+pub const PCS_STATEMENT_LEN: u32 = pcs::STATEMENT_LEN as u32;
 
 /// When `on`, lower peak memory, slower proving. Off by default.
 #[napi]
@@ -763,23 +958,53 @@ pub fn vrf_verify(root: Buffer, slot: f64, proof: Buffer) -> Result<()> {
     vrf::verify(&root, slot, &proof).map_err(api_error)
 }
 
+#[napi(ts_return_type = "Promise<PcsCommitted>")]
+pub fn pcs_commit(env: &Env, words: BigUint64Array) -> Result<Object<'_>> {
+    on_own_thread(
+        env,
+        PcsCommitTask {
+            words: words.to_vec(),
+        },
+    )
+}
+
+#[napi(catch_unwind)]
+pub fn pcs_verify(claim: Buffer, opening: Buffer) -> Result<()> {
+    pcs_claim(&claim)?.verify(&opening).map_err(api_error)
+}
+
+#[napi(catch_unwind)]
+pub fn pcs_statement(claims: Vec<Buffer>) -> Result<Buffer> {
+    let claims = claims
+        .iter()
+        .map(|claim| pcs_claim(claim))
+        .collect::<Result<Vec<_>>>()?;
+    let statement = pcs::statement(&claims).map_err(api_error)?;
+    Ok(statement.to_vec().into())
+}
+
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate_from_bytes(
     env: &Env,
     data: Buffer,
     xmss: Vec<Claim>,
     sphincs: Vec<Claim>,
+    pcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'_>> {
+    let pcs_statements = pcs_statements.unwrap_or_default();
     on_own_thread(
         env,
         AggregateFromBytesTask {
             data: data.to_vec(),
             xmss: xmss.into_iter().map(RawClaim::from).collect(),
             sphincs: sphincs.into_iter().map(RawClaim::from).collect(),
+            pcs_statements: pcs_statements.iter().map(|bytes| bytes.to_vec()).collect(),
         },
     )
 }
 
+// Each argument is one of the JavaScript function's, in its order.
+#[allow(clippy::too_many_arguments)]
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate<'env>(
     env: &'env Env,
@@ -788,6 +1013,8 @@ pub fn aggregate<'env>(
     sphincs: Vec<SignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
+    pcs: Option<Vec<Vec<PcsOpening>>>,
+    only_pcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'env>> {
     let raw = |claims: Option<Vec<Claim>>| {
         claims
@@ -796,14 +1023,23 @@ pub fn aggregate<'env>(
             .map(RawClaim::from)
             .collect()
     };
-    let only = (only_xmss.is_some() || only_sphincs.is_some())
-        .then(|| (raw(only_xmss), raw(only_sphincs)));
+    let only = (only_xmss.is_some() || only_sphincs.is_some() || only_pcs_statements.is_some())
+        .then(|| Only {
+            xmss: raw(only_xmss),
+            sphincs: raw(only_sphincs),
+            pcs_statements: only_pcs_statements
+                .unwrap_or_default()
+                .iter()
+                .map(|bytes| bytes.to_vec())
+                .collect(),
+        });
     on_own_thread(
         env,
         AggregateTask {
             children: children.iter().map(|child| child.inner.clone()).collect(),
             xmss: xmss.into_iter().map(RawSignedMessage::from).collect(),
             sphincs: sphincs.into_iter().map(RawSignedMessage::from).collect(),
+            pcs: raw_statements(pcs),
             only,
         },
     )

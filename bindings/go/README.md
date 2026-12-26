@@ -1,6 +1,6 @@
 # lean-pq Go bindings
 
-Go bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Go bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -101,7 +101,7 @@ func main() {
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`GenerateSphincsSecretKey`, `SphincsSecretKeyFromSeed`, `SphincsSecretKeyFromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `Sign` hashes only what the signature needs.
 - `Bytes()` is the key's 32-byte seed, which is secret, so `XmssSecretKeyFromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `XmssSecretKeyFromSeedPruned` and its `b`, or from its cache.
 - `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
+- Copies of a key, a `PcsCommitted` or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF
 
@@ -137,12 +137,13 @@ leaf, err := leanpq.AggregateSignatures(
     nil,
     []leanpq.XmssSignedMessage{{PublicKey: xmssPublicKey, Message: message, Signature: xmssSignature}},
     []leanpq.SphincsSignedMessage{{PublicKey: sphincsPublicKey, Message: message, Signature: sphincsSignature}},
+    nil,
 )
 if err != nil {
     log.Fatal(err)
 }
 defer leaf.Close()
-root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil)
+root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil, nil)
 if err != nil {
     log.Fatal(err)
 }
@@ -156,6 +157,7 @@ received, err := leanpq.AggregateFromBytes(
     encoded,
     []leanpq.Claim{{PublicKey: xmssPublicKey, Message: message}},
     []leanpq.Claim{{PublicKey: sphincsPublicKey, Message: message}},
+    nil,
 )
 if err != nil {
     log.Fatal(err)
@@ -163,11 +165,66 @@ if err != nil {
 defer received.Close()
 ```
 
-- `AggregateSignatures` verifies raw signatures first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
-- `AggregateSignaturesOnly` takes the claims the result proves too, in any order; each must be one the inputs cover.
-- `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) alongside it.
-- `AggregateFromBytes` takes the claims in any order (a repeat counts once) and rejects any other set, so every `Aggregate` is proven.
+- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) openings and statements: pass `nil` for none.
+- `AggregateSignatures` verifies raw signatures and openings first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
+- `AggregateSignaturesOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
+- `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`PcsStatements()`) alongside it.
+- `AggregateFromBytes` takes the claims and statements in any order (a repeat counts once) and rejects any other set, so every `Aggregate` is proven.
 - `Setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
+
+## leanPCS
+
+A polynomial commitment to `2^n` 64-bit words, `16 <= n <= 32`: commit to them, open them at a point, and aggregate the openings into a proof. It is not zero knowledge: an opening reveals linear functions of the words.
+
+```go
+words := make([]uint64, 1<<16)
+for i := range words {
+    words[i] = uint64(i)
+}
+committed, err := leanpq.PcsCommit(words)
+if err != nil {
+    log.Fatal(err)
+}
+defer committed.Close()
+commitment, err := committed.Commitment() // 64 bytes, available before the point is chosen
+if err != nil {
+    log.Fatal(err)
+}
+point := make([]byte, 16*leanpq.PcsElementLen) // n elements: in a protocol, the verifier's random point
+claim, opening, err := committed.Open(point)
+if err != nil {
+    log.Fatal(err)
+}
+if err := leanpq.PcsVerify(claim, opening); err != nil {
+    log.Fatal(err)
+}
+statement, err := leanpq.PcsStatement([][]byte{claim})
+if err != nil {
+    log.Fatal(err)
+}
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpenedClaim{{{Claim: claim, Opening: opening}}})
+if err != nil {
+    log.Fatal(err)
+}
+defer proof.Close()
+proofBytes, err := proof.Bytes()
+if err != nil {
+    log.Fatal(err)
+}
+decoded, err := leanpq.AggregateFromBytes(proofBytes, nil, nil, [][40]byte{statement})
+if err != nil {
+    log.Fatal(err)
+}
+defer decoded.Close()
+log.Printf("committed to %x and proved statement %x", commitment, statement)
+```
+
+- A claim says a committed polynomial takes a value at a point. It is `90 + 24n` bytes: the version (`1`), `n`, the commitment (64), the point (`24n`) and the value (its last 24). To build one from a commitment, a point and a value, concatenate them in that order after the version and `n`.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- `Open` takes a point of `n` elements. A commitment opens once; a point of another length leaves it unopened. `Close` it in every case.
+- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `AggregateSignatures` takes one list of claims and openings per statement, at most 16 openings in all, and the result proves the statements, not the claims. Sixteen openings fill the node's size budget, leaving no room for a signature or a child.
+- `PcsStatements()` returns the proven statements strictly sorted by their bytes, without repeats.
+- `PcsCommit` and `Open` run on the prover, one prover call at a time per process, as an aggregation does: call `Setup` before the first one to choose the thread count. A commitment holds about `40 * 2^n` bytes and more until it is opened or closed. `PcsVerify` and `PcsStatement` do not use the prover.
 
 ## Build from source
 

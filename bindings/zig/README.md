@@ -1,6 +1,6 @@
 # lean-pq Zig bindings
 
-Zig bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Zig bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -61,7 +61,7 @@ pub fn main() !void {
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `sign` hashes only what the signature needs.
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `fromSeedPruned` and its `b`, or from its cache.
 - `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
+- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `PcsCommitted` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
 - A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 
 ## Aggregate
@@ -79,9 +79,9 @@ var leaf = try lpq.Aggregate.create(&.{}, &.{.{
     .public_key = try sphincs_key.publicKey(),
     .message = message,
     .signature = sphincs_signature,
-}});
+}}, &.{});
 defer leaf.deinit();
-var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{});
+var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{});
 defer root.deinit();
 
 const encoded = try root.toBytes(allocator);
@@ -92,16 +92,55 @@ var received = try lpq.Aggregate.fromBytes(encoded, &.{.{
 }}, &.{.{
     .public_key = try sphincs_key.publicKey(),
     .message = message,
-}});
+}}, &.{});
 defer received.deinit();
 ```
 
 - `Aggregate.create` verifies raw signatures first and takes at most `max_children` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor retains.
-- `Aggregate.createOnly` takes the claims the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) alongside it.
-- `Aggregate.fromBytes` takes the claims in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
+- The last argument of `Aggregate.create` holds raw [leanPCS](#leanpcs) openings. Zig has no default arguments: pass `&.{}` for none, and likewise for the lists of `createOnly` and `fromBytes`.
+- `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`pcsStatements`) alongside it.
+- `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
 - `setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 - A process forked after the prover started cannot aggregate.
+
+## leanPCS
+
+leanPCS is a polynomial commitment: commit to `2^n` 64-bit words, `16 <= n <= 32`, and open the polynomial they form at a point. It is not zero knowledge: an opening reveals linear functions of the words. With the imports and `message` above:
+
+```zig
+const pcs_allocator = std.heap.page_allocator;
+const words = try pcs_allocator.alloc(u64, 1 << 16);
+defer pcs_allocator.free(words);
+for (words, 0..) |*word, i| word.* = i;
+
+var committed = try lpq.PcsCommitted.commit(words);
+defer committed.deinit();
+const commitment = try committed.commitment();
+const point = [_]u8{0x07} ** (16 * lpq.pcs_element_len);
+const opened = try committed.open(pcs_allocator, &point);
+defer pcs_allocator.free(opened.claim);
+defer pcs_allocator.free(opened.opening);
+try lpq.pcsVerify(opened.claim, opened.opening);
+try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.pcs_commitment_len]);
+
+const statement = try lpq.pcsStatement(&.{opened.claim});
+var pcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{opened}});
+defer pcs_leaf.deinit();
+const pcs_encoded = try pcs_leaf.toBytes(pcs_allocator);
+defer pcs_allocator.free(pcs_encoded);
+var pcs_received = try lpq.Aggregate.fromBytes(pcs_encoded, &.{}, &.{}, &.{statement});
+defer pcs_received.deinit();
+```
+
+- Words are a `[]const u64`; bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first. `commit` copies them.
+- A claim is `90 + 24 n` bytes: the version byte 1, `n`, the commitment (64 bytes), the point (`n` elements of 24 bytes) and the value (24 bytes), its last. To build the claim a verifier expects from a commitment, a point and a value, concatenate them in that order after the two bytes. A commitment is a `PcsCommitment` (64 bytes) and a statement a `PcsStatement` (40 bytes).
+- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it unopened. `deinit` it once, opened or not. `open` returns a `PcsClaimOpening`, whose two slices belong to the allocator you pass.
+- `pcsVerify` returns `error.InvalidOpening` for a malformed claim or an opening that does not prove it.
+- A statement is the hash of an ordered list of 1 to 16 claims (`pcsStatement`), repeats counted.
+- Each entry of the last argument of `Aggregate.create` is one statement: a list of claims with their openings. The result proves the statement of each list, not the claims, and a parent carries its children's statements. One call takes at most 16 raw openings in all, fewer beside signatures or children.
+- `create`, `createOnly` and `pcsStatement` encode these lists in memory of `std.heap.c_allocator`.
+- `commit` and `open` run on the prover's threads, as an aggregation does: call `setup` first to choose their number, and they fail in a process forked after the prover started. `pcsVerify` and `pcsStatement` have neither constraint.
 
 ## VRF
 

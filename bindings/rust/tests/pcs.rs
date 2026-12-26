@@ -1,0 +1,386 @@
+//! leanPCS commitments, openings and statements, and their aggregation, through the safe facade.
+#![cfg(feature = "aggregation")]
+
+use std::fmt::Write;
+use std::sync::LazyLock;
+
+use lean_pq::pcs::{self, Claim, Statement};
+use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Error, Message};
+
+const MESSAGE: Message = [0x33; 40];
+
+/// The commitments, values, opening lengths and opening hashes (FNV-1a 64) every binding's tests
+/// pin, for the seeds 1 and 2.
+const VECTORS: [(&str, &str, usize, u64); 2] = [
+    (
+        "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
+         f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f",
+        "0019894023964876000d628cda7e47f100802d6ed580eaaa",
+        233_792,
+        0xe173_9e3b_3232_63da,
+    ),
+    (
+        "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac\
+         974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d",
+        "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
+        225_248,
+        0xed0e_ab5d_4174_03e9,
+    ),
+];
+
+/// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]` and `[c1, c1]`, which every binding's tests pin.
+const S12: &str =
+    "d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6";
+const S21: &str =
+    "6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258";
+const S1: &str = "d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c";
+const S11: &str =
+    "08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec";
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut hex, byte| {
+        write!(hex, "{byte:02x}").unwrap();
+        hex
+    })
+}
+
+fn unhex(hex: &str) -> Vec<u8> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+fn statement_of(hex: &str) -> Statement {
+    unhex(hex).try_into().unwrap()
+}
+
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// The `2^16` words `i + seed`.
+fn words(seed: u64) -> Vec<u64> {
+    (0..1 << 16).map(|i| i + seed).collect()
+}
+
+/// The point whose coordinate `j` is the element `(j + seed, 1, 2)`.
+fn point(seed: u64) -> Vec<u8> {
+    (0..16)
+        .flat_map(|j| [2, 1, j + seed])
+        .flat_map(u64::to_be_bytes)
+        .collect()
+}
+
+/// The claims and openings of the seeds 1 and 2, shared to commit and open once.
+static OPENINGS: LazyLock<[(Claim, Vec<u8>); 2]> = LazyLock::new(|| {
+    [1, 2].map(|seed| {
+        pcs::commit(words(seed))
+            .unwrap()
+            .open(&point(seed))
+            .unwrap()
+    })
+});
+
+/// `(c1, o1)` and `(c2, o2)`.
+fn openings() -> ((Claim, Vec<u8>), (Claim, Vec<u8>)) {
+    let [first, second] = OPENINGS.clone();
+    (first, second)
+}
+
+/// The opening with its last bit flipped.
+fn tampered(opening: &[u8]) -> Vec<u8> {
+    let mut tampered = opening.to_vec();
+    *tampered.last_mut().unwrap() ^= 1;
+    tampered
+}
+
+#[test]
+fn shared_vectors() {
+    for ((seed, vector), shared) in (1..).zip(VECTORS).zip(&*OPENINGS) {
+        let (commitment, value, opening_len, opening_hash) = vector;
+        let committed = pcs::commit(words(seed)).unwrap();
+        assert_eq!(committed.variables(), 16);
+        assert_eq!(hex(&committed.commitment()), commitment);
+        assert_eq!(format!("{committed:?}"), "Committed { variables: 16, .. }");
+        let (claim, opening) = committed.open(&point(seed)).unwrap();
+        // version | n | commitment | point | value
+        let bytes = claim.to_bytes();
+        let expected = format!("0110{commitment}{}{value}", hex(&point(seed)));
+        assert_eq!(hex(&bytes), expected);
+        assert_eq!(bytes.len(), pcs::claim_len(16));
+        assert_eq!(Claim::from_bytes(&bytes).unwrap(), claim);
+        assert_eq!(
+            (opening.len(), fnv1a(&opening)),
+            (opening_len, opening_hash)
+        );
+        claim.verify(&opening).unwrap();
+        // The shared openings are these.
+        assert_eq!(shared, &(claim, opening));
+    }
+    // A statement keeps the order and the repeats of its claims.
+    let ((c1, _), (c2, _)) = openings();
+    let statement = |claims: &[Claim]| hex(&pcs::statement(claims).unwrap());
+    assert_eq!(statement(&[c1.clone(), c2.clone()]), S12);
+    assert_eq!(statement(&[c2, c1.clone()]), S21);
+    assert_eq!(statement(std::slice::from_ref(&c1)), S1);
+    assert_eq!(statement(&[c1.clone(), c1]), S11);
+}
+
+#[test]
+fn rejects_a_number_of_words_that_is_not_a_supported_power_of_two() {
+    for count in [0, (1 << 16) - 1, 1 << 15, 3 << 15] {
+        let error = pcs::commit(vec![0; count]).unwrap_err();
+        assert_eq!(error, Error::InvalidPcsWords { count });
+    }
+    assert_eq!(
+        pcs::commit(vec![0; 65535]).unwrap_err().to_string(),
+        "leanPCS commits to 2^n words with 16 <= n <= 32, got 65535 words"
+    );
+    assert_eq!((pcs::MIN_VARIABLES, pcs::MAX_VARIABLES), (16, 32));
+}
+
+#[test]
+fn rejects_a_point_of_another_length() {
+    let long = point(1).repeat(2);
+    for actual in [0, 360, 383, 385] {
+        let committed = pcs::commit(words(1)).unwrap();
+        assert_eq!(
+            committed.open(&long[..actual]).unwrap_err(),
+            Error::InvalidPcsPoint {
+                expected: 384,
+                actual
+            }
+        );
+    }
+    let error = Error::InvalidPcsPoint {
+        expected: pcs::point_len(16),
+        actual: 383,
+    };
+    assert_eq!(
+        error.to_string(),
+        "leanPCS point must be 384 bytes, got 383"
+    );
+    // What a binding over a handle answers to a second opening.
+    assert_eq!(
+        Error::PcsOpened.to_string(),
+        "this leanPCS commitment is already opened"
+    );
+}
+
+#[test]
+fn rejects_an_opening_that_does_not_prove_the_claim() {
+    let ((c1, o1), (c2, o2)) = openings();
+    c1.verify(&o1).unwrap();
+    c2.verify(&o2).unwrap();
+    for (claim, opening) in [
+        (&c1, &tampered(&o1)),
+        (&c1, &o2),
+        (&c2, &o1),
+        (&c1, &vec![]),
+    ] {
+        assert_eq!(claim.verify(opening), Err(Error::PcsVerify));
+    }
+    assert_eq!(
+        Error::PcsVerify.to_string(),
+        "leanPCS opening does not verify"
+    );
+    // Another value at the same point.
+    let mut bytes = c1.to_bytes();
+    *bytes.last_mut().unwrap() ^= 1;
+    let moved = Claim::from_bytes(&bytes).unwrap();
+    assert_eq!(moved.verify(&o1), Err(Error::PcsVerify));
+}
+
+#[test]
+fn rejects_bytes_that_are_not_a_claim() {
+    let bytes = OPENINGS[0].0.to_bytes();
+    let mut version = bytes.clone();
+    version[0] = 2;
+    let mut variables = bytes.clone();
+    variables[1] = 15;
+    let longer = [&bytes[..], &[0]].concat();
+    for malformed in [
+        &bytes[..bytes.len() - 1],
+        &version,
+        &variables,
+        &longer,
+        &[],
+    ] {
+        assert_eq!(
+            Claim::from_bytes(malformed).unwrap_err(),
+            Error::MalformedPcsClaim
+        );
+    }
+    assert_eq!(
+        Error::MalformedPcsClaim.to_string(),
+        "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
+    );
+    // Any bytes of a claim's length, with its version and a supported `n`, are a claim.
+    for n in [16, 32] {
+        let mut zeros = vec![0; pcs::claim_len(n.into())];
+        zeros[..2].copy_from_slice(&[pcs::VERSION, n]);
+        assert_eq!(Claim::from_bytes(&zeros).unwrap().to_bytes(), zeros);
+    }
+}
+
+#[test]
+fn a_statement_takes_1_to_16_claims() {
+    let claim = OPENINGS[0].0.clone();
+    for count in [0, 17] {
+        let error = pcs::statement(&vec![claim.clone(); count]).unwrap_err();
+        assert_eq!(error, Error::PcsClaimCount { count });
+        assert_eq!(
+            error.to_string(),
+            format!("a leanPCS statement takes 1 to 16 claims, got {count}")
+        );
+    }
+    pcs::statement(&vec![claim; pcs::MAX_CLAIMS_PER_STATEMENT]).unwrap();
+}
+
+#[test]
+fn aggregates_openings_alone_with_signatures_and_recursively() {
+    let ((c1, o1), (c2, o2)) = openings();
+    let [s12, s21, s1] = [S12, S21, S1].map(statement_of);
+
+    // Openings alone: the leaf proves the statement of its list, not the claims.
+    let leaf = aggregate(&[], &[], &[], &[vec![(c1.clone(), o1.clone()), (c2, o2)]]).unwrap();
+    assert_eq!(leaf.pcs_statements(), [s12]);
+    assert_eq!(
+        (leaf.xmss_claims(), leaf.sphincs_claims()),
+        (vec![], vec![])
+    );
+    assert_eq!(
+        format!("{leaf:?}"),
+        "Aggregate { xmss_claims: 0, sphincs_claims: 0, pcs_statements: 1, .. }"
+    );
+
+    // The bytes are the proof alone: the receiver supplies the statements, a repeat counting once.
+    let bytes = leaf.to_bytes();
+    for statements in [&[s12][..], &[s12, s12]] {
+        let received = Aggregate::from_bytes(&bytes, &[], &[], statements).unwrap();
+        assert_eq!(received.pcs_statements(), [s12]);
+        assert_eq!(received.to_bytes(), bytes);
+    }
+    // None, the other order's, and one more: each is a different statement of the proof.
+    for statements in [&[][..], &[s21], &[s12, s1]] {
+        assert_eq!(
+            Aggregate::from_bytes(&bytes, &[], &[], statements).unwrap_err(),
+            Error::AggregateRejected
+        );
+    }
+
+    // With a signature and a child: the statements are the union, sorted by their bytes.
+    let key = xmss::SecretKey::pruned([8; 32], 3).unwrap();
+    let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
+    let mixed = aggregate(&[&leaf], &[signed], &[], &[vec![(c1, o1)]]).unwrap();
+    assert!(s12 < s1);
+    assert_eq!(mixed.pcs_statements(), [s12, s1]);
+    assert_eq!(mixed.xmss_claims(), [(key.public_key(), MESSAGE)]);
+    let received =
+        Aggregate::from_bytes(&mixed.to_bytes(), &mixed.xmss_claims(), &[], &[s1, s12]).unwrap();
+    assert_eq!(received.pcs_statements(), [s12, s1]);
+
+    // Only one statement kept, and no signature claim.
+    let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], &[s1, s1]).unwrap();
+    assert_eq!(kept.pcs_statements(), [s1]);
+    assert_eq!(kept.xmss_claims(), []);
+    Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s1]).unwrap();
+
+    // A statement the inputs do not cover.
+    let uncovered = aggregate_only(&[&leaf], &[], &[], &[], &[], &[], &[s1]).unwrap_err();
+    assert!(
+        uncovered.to_string().contains("not covered by the inputs"),
+        "{uncovered}"
+    );
+}
+
+#[test]
+fn rejects_an_invalid_raw_opening_by_statement_and_index() {
+    let ((c1, o1), (c2, o2)) = openings();
+    // Mutation: the last bit of the second statement's second opening.
+    //
+    //     pcs[0][0]    valid
+    //     pcs[1][0]    valid
+    //     pcs[1][1]    (c1, o1 with a flipped bit)  -> rejected
+    let forged = (c1.clone(), tampered(&o1));
+    let error = aggregate(&[], &[], &[], &[vec![(c1, o1)], vec![(c2, o2), forged]]).unwrap_err();
+    assert_eq!(
+        error,
+        Error::InvalidPcsInput {
+            statement: 1,
+            index: 1
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "leanPCS opening 1 of statement 1 does not verify"
+    );
+}
+
+#[test]
+fn rejects_more_claims_and_more_openings_than_one_proof_takes() {
+    // The counts are checked before any opening is verified.
+    let ((c1, o1), second) = openings();
+    let first = (c1, o1);
+    assert_eq!(pcs::MAX_RAW_OPENINGS, 16);
+
+    let error = aggregate(&[], &[], &[], &[vec![first.clone(); 16], vec![second]]).unwrap_err();
+    assert_eq!(error, Error::TooManyPcsOpenings { count: 17, max: 16 });
+    assert_eq!(
+        error.to_string(),
+        "aggregation takes at most 16 raw leanPCS openings, got 17"
+    );
+
+    for count in [17, 0] {
+        let error = aggregate(&[], &[], &[], &[vec![first.clone(); count]]).unwrap_err();
+        assert_eq!(error, Error::PcsClaimCount { count });
+    }
+}
+
+#[test]
+fn commits_opens_and_verifies_from_a_thread_with_a_small_stack() {
+    // Committing and opening run on the library's thread and verifying on a thread of its own: the
+    // caller's stack holds none of them.
+    std::thread::Builder::new()
+        .stack_size(64 << 10)
+        .spawn(|| {
+            let (claim, opening) = pcs::commit(words(3)).unwrap().open(&point(3)).unwrap();
+            claim.verify(&opening).unwrap();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn a_refused_commitment_leaves_the_thread_count_to_setup() {
+    // In a process of its own, where nothing started the pool.
+    const FRESH: &str = "LEAN_PQ_TEST_FRESH_PROCESS";
+    if std::env::var_os(FRESH).is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "a_refused_commitment_leaves_the_thread_count_to_setup",
+            ])
+            .env(FRESH, "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    pcs::commit(vec![0; 3]).unwrap_err();
+    // Verifying and hashing a statement do not start the prover.
+    let zeros = vec![pcs::VERSION, 16]
+        .into_iter()
+        .chain(vec![0; pcs::claim_len(16) - 2])
+        .collect::<Vec<_>>();
+    let claim = Claim::from_bytes(&zeros).unwrap();
+    assert_eq!(claim.verify(&[]), Err(Error::PcsVerify));
+    pcs::statement(&[claim]).unwrap();
+    lean_pq::setup(1).unwrap();
+    let (claim, opening) = pcs::commit(words(4)).unwrap().open(&point(4)).unwrap();
+    claim.verify(&opening).unwrap();
+}

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
 const test = require('node:test')
 
 const lpq = require('..')
@@ -226,4 +227,177 @@ test('rejects VRF slots outside the range and bad encodings', async () => {
   assert.throws(() => key.proof(99), /VRF slot 99/)
   assert.throws(() => key.proof(200), /VRF slot 200/)
   assert.throws(() => lpq.vrfVerify(key.root(), 150, key.proof(150).subarray(1)), /proof must be 1320 bytes/)
+})
+
+// The words of seed `s` are `i + s`, and coordinate `j` of its point is the element `(j + s, 1, 2)`.
+const pcsWords = (s) => BigUint64Array.from({ length: 2 ** 16 }, (_, i) => BigInt(i + s))
+const pcsPoint = (s) => {
+  const point = Buffer.alloc(16 * 24)
+  for (let j = 0; j < 16; j++) {
+    point.writeBigUInt64BE(2n, 24 * j)
+    point.writeBigUInt64BE(1n, 24 * j + 8)
+    point.writeBigUInt64BE(BigInt(j + s), 24 * j + 16)
+  }
+  return point
+}
+
+const PCS_VECTORS = [
+  {
+    commitment: '8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f',
+    value: '0019894023964876000d628cda7e47f100802d6ed580eaaa',
+    openingLength: 233792,
+    openingSha256: '396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185',
+  },
+  {
+    commitment: 'a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d',
+    value: '02d532bf6ba0c98e015825711195464303a11f9f6b027d42',
+    openingLength: 225248,
+    openingSha256: '6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3',
+  },
+]
+
+// The statements of the lists of the two claims.
+const S12 = Buffer.from('d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6', 'hex')
+const S21 = Buffer.from('6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258', 'hex')
+const S1 = Buffer.from('d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c', 'hex')
+const S11 = Buffer.from('08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec', 'hex')
+
+let openings
+const pcsOpenings = () =>
+  (openings ??= Promise.all(
+    [1, 2].map(async (s) => (await lpq.pcsCommit(pcsWords(s))).open(pcsPoint(s))),
+  ))
+
+const flipped = (bytes) => {
+  const copy = Buffer.from(bytes)
+  copy[copy.length - 1] ^= 1
+  return copy
+}
+
+test('leanPCS commits, opens and verifies the test vectors', async () => {
+  assert.deepEqual(
+    [lpq.PCS_MIN_VARIABLES, lpq.PCS_MAX_VARIABLES, lpq.PCS_MAX_CLAIMS_PER_STATEMENT, lpq.PCS_MAX_RAW_OPENINGS],
+    [16, 32, 16, 16],
+  )
+  assert.deepEqual([lpq.PCS_ELEMENT_LEN, lpq.PCS_COMMITMENT_LEN, lpq.PCS_STATEMENT_LEN], [24, 64, 40])
+
+  for (const [index, vector] of PCS_VECTORS.entries()) {
+    const s = index + 1
+    const committed = await lpq.pcsCommit(pcsWords(s))
+    assert.equal(committed.commitment().toString('hex'), vector.commitment)
+    const { claim, opening } = await committed.open(pcsPoint(s))
+    assert.equal(claim.toString('hex'), `0110${vector.commitment}${pcsPoint(s).toString('hex')}${vector.value}`)
+    assert.equal(claim.subarray(-24).toString('hex'), vector.value)
+    assert.equal(opening.length, vector.openingLength)
+    assert.equal(createHash('sha256').update(opening).digest('hex'), vector.openingSha256)
+    lpq.pcsVerify(claim, opening)
+  }
+
+  const [{ claim: c1 }, { claim: c2 }] = await pcsOpenings()
+  assert.deepEqual(lpq.pcsStatement([c1, c2]), S12)
+  assert.deepEqual(lpq.pcsStatement([c2, c1]), S21)
+  assert.deepEqual(lpq.pcsStatement([c1]), S1)
+  assert.deepEqual(lpq.pcsStatement([c1, c1]), S11)
+})
+
+test('leanPCS rejects bad words, points, openings and claims', async () => {
+  for (const count of [2 ** 16 - 1, 2 ** 15, 3 * 2 ** 15, 0]) {
+    await assert.rejects(lpq.pcsCommit(new BigUint64Array(count)), {
+      message: `leanPCS commits to 2^n words with 16 <= n <= 32, got ${count} words`,
+    })
+  }
+  await assert.rejects(lpq.pcsCommit([1n, 2n]))
+
+  const [{ claim: c1, opening: o1 }, { claim: c2, opening: o2 }] = await pcsOpenings()
+  const committed = await lpq.pcsCommit(pcsWords(1))
+  for (const length of [383, 24 * 15]) {
+    await assert.rejects(committed.open(pcsPoint(1).subarray(0, length)), {
+      message: `leanPCS point must be 384 bytes, got ${length}`,
+    })
+  }
+  await assert.rejects(committed.open('point'))
+  assert.deepEqual((await committed.open(pcsPoint(1))).claim, c1)
+  await assert.rejects(committed.open(pcsPoint(1)), /this leanPCS commitment is already opened/)
+  assert.equal(committed.commitment().toString('hex'), PCS_VECTORS[0].commitment)
+
+  for (const [claim, opening] of [[c1, flipped(o1)], [c1, o2], [c2, o1], [c1, Buffer.alloc(0)]]) {
+    assert.throws(() => lpq.pcsVerify(claim, opening), /leanPCS opening does not verify/)
+  }
+  const otherVersion = Buffer.from(c1)
+  otherVersion[0] = 2
+  const otherSize = Buffer.from(c1)
+  otherSize[1] = 15
+  const malformed = /malformed leanPCS claim/
+  for (const claim of [c1.subarray(0, -1), otherVersion, otherSize, Buffer.alloc(0)]) {
+    assert.throws(() => lpq.pcsVerify(claim, o1), malformed)
+    assert.throws(() => lpq.pcsStatement([claim]), malformed)
+  }
+  assert.throws(() => lpq.pcsStatement([]), /a leanPCS statement takes 1 to 16 claims, got 0/)
+  assert.throws(() => lpq.pcsStatement(Array(17).fill(c1)), /a leanPCS statement takes 1 to 16 claims, got 17/)
+  assert.equal(lpq.pcsStatement(Array(16).fill(c1)).length, 40)
+})
+
+test('aggregates leanPCS openings', async () => {
+  const [first, second] = await pcsOpenings()
+
+  const leaf = await lpq.aggregate({ pcs: [[first, second]] })
+  assert.deepEqual(leaf.pcsStatements, [S12])
+  assert.deepEqual(leaf.xmssClaims, [])
+  assert.deepEqual(leaf.sphincsClaims, [])
+
+  const proof = leaf.toBytes()
+  for (const pcsStatements of [[S12], [S12, S12]]) {
+    const received = await lpq.Aggregate.fromBytes(proof, { pcsStatements })
+    assert.deepEqual(received.pcsStatements, [S12])
+  }
+  const rejected = /does not prove the given claims/
+  for (const pcsStatements of [[], [S21], [S12, S1]]) {
+    await assert.rejects(lpq.Aggregate.fromBytes(proof, { pcsStatements }), rejected)
+  }
+  await assert.rejects(lpq.Aggregate.fromBytes(proof), rejected)
+  await assert.rejects(
+    lpq.Aggregate.fromBytes(proof, { pcsStatements: [S12.subarray(1)] }),
+    /statement must be 40 bytes, got 39/,
+  )
+
+  const message = Buffer.alloc(40, 0x11)
+  const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), 4)
+  const mixed = await lpq.aggregate({
+    children: [leaf],
+    xmss: [{ publicKey: key.publicKey, message, signature: await key.sign(message, 0) }],
+    pcs: [[first]],
+  })
+  const xmssClaims = [{ publicKey: key.publicKey, message }]
+  assert.deepEqual(mixed.pcsStatements, [S12, S1])
+  assert.deepEqual(mixed.xmssClaims, xmssClaims)
+  await lpq.Aggregate.fromBytes(mixed.toBytes(), { xmss: xmssClaims, pcsStatements: [S1, S12] })
+
+  const kept = await lpq.aggregate({ children: [mixed], only: { pcsStatements: [S1, S1] } })
+  assert.deepEqual(kept.pcsStatements, [S1])
+  assert.deepEqual(kept.xmssClaims, [])
+  await lpq.Aggregate.fromBytes(kept.toBytes(), { pcsStatements: [S1] })
+  await assert.rejects(
+    lpq.aggregate({ children: [leaf], only: { pcsStatements: [S1] } }),
+    /not covered by the inputs/,
+  )
+})
+
+test('aggregation refuses bad leanPCS openings before proving', async () => {
+  const [first, second] = await pcsOpenings()
+  const bad = { claim: first.claim, opening: flipped(first.opening) }
+  await assert.rejects(lpq.aggregate({ pcs: [[first], [second, bad]] }), {
+    message: 'leanPCS opening 1 of statement 1 does not verify',
+  })
+  await assert.rejects(lpq.aggregate({ pcs: [Array(16).fill(first), [second]] }), {
+    message: 'aggregation takes at most 16 raw leanPCS openings, got 17',
+  })
+  for (const [statement, count] of [[Array(17).fill(first), 17], [[], 0]]) {
+    await assert.rejects(lpq.aggregate({ pcs: [statement] }), {
+      message: `a leanPCS statement takes 1 to 16 claims, got ${count}`,
+    })
+  }
+  await assert.rejects(
+    lpq.aggregate({ pcs: [[{ claim: first.claim.subarray(1), opening: first.opening }]] }),
+    /malformed leanPCS claim/,
+  )
 })

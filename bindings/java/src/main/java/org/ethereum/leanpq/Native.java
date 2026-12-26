@@ -31,10 +31,12 @@ final class Native {
     static final int XMSS_SIGNATURE_LENGTH = 2264;
     static final int SPHINCS_SIGNATURE_LENGTH = 6772;
     static final int VRF_ROOT_LENGTH = 40;
+    static final int PCS_STATEMENT_LENGTH = 40;
 
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
     private static final long U32_MAX = 0xffff_ffffL;
+    private static final String PCS_DOES_NOT_VERIFY = "leanPCS opening does not verify";
     private static final ValueLayout.OfLong SIZE = ValueLayout.JAVA_LONG;
     private static final MemoryLayout BUFFER = MemoryLayout.structLayout(ValueLayout.ADDRESS, SIZE);
     private static final Linker LINKER = Linker.nativeLinker();
@@ -48,7 +50,7 @@ final class Native {
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
     /** The ABI revision marker: a library of another revision fails to load here. */
-    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_5", FunctionDescriptor.ofVoid());
+    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_6", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
     private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
@@ -77,13 +79,21 @@ final class Native {
     private static final MethodHandle SPHINCS_DESTROY = downcall("lpq_sphincs_secret_key_destroy", DESTROY);
     private static final MethodHandle SPHINCS_VERIFY = downcall("lpq_sphincs_verify", VERIFY);
 
-    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_TO_BYTES = downcall("lpq_aggregate_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_XMSS_CLAIMS = downcall("lpq_aggregate_xmss_claims", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_SPHINCS_CLAIMS = downcall("lpq_aggregate_sphincs_claims", HANDLE_TO_BUFFER);
+    private static final MethodHandle AGGREGATE_PCS_STATEMENTS = downcall("lpq_aggregate_pcs_statements", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_DESTROY = downcall("lpq_aggregate_destroy", DESTROY);
+
+    private static final MethodHandle PCS_COMMIT = downcall("lpq_pcs_commit", BYTES_TO_HANDLE);
+    private static final MethodHandle PCS_COMMITTED_COMMITMENT = downcall("lpq_pcs_committed_commitment", HANDLE_TO_BUFFER);
+    private static final MethodHandle PCS_COMMITTED_OPEN = downcall("lpq_pcs_committed_open", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+    private static final MethodHandle PCS_COMMITTED_DESTROY = downcall("lpq_pcs_committed_destroy", DESTROY);
+    private static final MethodHandle PCS_VERIFY = downcall("lpq_pcs_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE));
+    private static final MethodHandle PCS_STATEMENT = downcall("lpq_pcs_statement", BYTES_TO_HANDLE);
 
     private static final MethodHandle VRF_KEY_FROM_SEED = downcall("lpq_vrf_key_from_seed", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle VRF_KEY_FROM_SEED_PRUNED = downcall("lpq_vrf_key_from_seed_pruned", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -225,37 +235,47 @@ final class Native {
         invoke(SPHINCS_DESTROY, pointer);
     }
 
-    /** Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width. */
-    static MemorySegment aggregate(List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount) {
+    /**
+     * Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width;
+     * {@code pcs} is the raw leanPCS statements in the C ABI's length-prefixed form.
+     */
+    static MemorySegment aggregate(
+            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] pcs) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
-                copy(arena, sphincs), sphincsCount);
+                copy(arena, sphincs), sphincsCount,
+                copy(arena, pcs), (long) pcs.length);
         }
     }
 
     /** {@link #aggregate}, proving exactly the given claims, as {@link #aggregateFromBytes} takes them. */
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
-            byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount) {
+            byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
+            byte[] pcs, byte[] pcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
                 copy(arena, xmssClaims), xmssClaimCount,
-                copy(arena, sphincsClaims), sphincsClaimCount);
+                copy(arena, sphincsClaims), sphincsClaimCount,
+                copy(arena, pcs), (long) pcs.length,
+                copy(arena, pcsStatements), (long) pcsStatements.length / PCS_STATEMENT_LENGTH);
         }
     }
 
-    /** Claims are concatenated 80-byte {@code pk|msg} records. */
-    static MemorySegment aggregateFromBytes(byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount) {
+    /** Claims are concatenated 80-byte {@code pk|msg} records, statements concatenated 40-byte ones. */
+    static MemorySegment aggregateFromBytes(
+            byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount, byte[] pcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
                 copy(arena, bytes), (long) bytes.length,
                 copy(arena, xmssClaims), xmssCount,
-                copy(arena, sphincsClaims), sphincsCount);
+                copy(arena, sphincsClaims), sphincsCount,
+                copy(arena, pcsStatements), (long) pcsStatements.length / PCS_STATEMENT_LENGTH);
         }
     }
 
@@ -271,6 +291,11 @@ final class Native {
     /** Returns concatenated 80-byte {@code pk|msg} records. */
     static byte[] sphincsClaims(MemorySegment aggregate) {
         return buffer(AGGREGATE_SPHINCS_CLAIMS, aggregate);
+    }
+
+    /** Returns concatenated 40-byte statements. */
+    static byte[] pcsStatements(MemorySegment aggregate) {
+        return buffer(AGGREGATE_PCS_STATEMENTS, aggregate);
     }
 
     static void destroyAggregate(MemorySegment pointer) {
@@ -320,6 +345,56 @@ final class Native {
                 copy(arena, root), (long) root.length,
                 slot,
                 copy(arena, proof), (long) proof.length));
+        }
+    }
+
+    /** {@code words} holds native-order 64-bit words; a heap segment is copied off the heap. */
+    static MemorySegment pcsCommit(MemorySegment words) {
+        if (words.byteSize() % Long.BYTES != 0) {
+            throw new IllegalArgumentException("words must be a whole number of 64-bit words, got " + words.byteSize() + " bytes");
+        }
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment input = words.isNative() ? words : arena.allocate(words.byteSize(), Long.BYTES).copyFrom(words);
+            return handle(PCS_COMMIT, input, words.byteSize() / Long.BYTES);
+        }
+    }
+
+    static byte[] pcsCommitment(MemorySegment committed) {
+        return buffer(PCS_COMMITTED_COMMITMENT, committed);
+    }
+
+    static PcsOpening pcsOpen(MemorySegment committed, byte[] point) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment claim = arena.allocate(BUFFER);
+            MemorySegment opening = arena.allocate(BUFFER);
+            check(status(PCS_COMMITTED_OPEN, committed, copy(arena, point), (long) point.length, claim, opening));
+            return new PcsOpening(take(claim), take(opening));
+        }
+    }
+
+    static void destroyPcsCommitted(MemorySegment pointer) {
+        invoke(PCS_COMMITTED_DESTROY, pointer);
+    }
+
+    /** False only for an opening that does not prove the claim: every other failure throws. */
+    static boolean pcsVerify(byte[] claim, byte[] opening) {
+        try (Arena arena = Arena.ofConfined()) {
+            int status = status(PCS_VERIFY, copy(arena, claim), (long) claim.length, copy(arena, opening), (long) opening.length);
+            if (status == OK) {
+                return true;
+            }
+            String message = errorMessage();
+            if (status == CHECKED_ERROR && message.equals(PCS_DOES_NOT_VERIFY)) {
+                return false;
+            }
+            throw new LeanPqException(message);
+        }
+    }
+
+    /** {@code claims} holds each claim after its length, 4 bytes little-endian. */
+    static byte[] pcsStatement(byte[] claims) {
+        try (Arena arena = Arena.ofConfined()) {
+            return buffer(PCS_STATEMENT, copy(arena, claims), (long) claims.length);
         }
     }
 
@@ -482,16 +557,21 @@ final class Native {
             Object[] all = Arrays.copyOf(arguments, arguments.length + 1);
             all[arguments.length] = out;
             check(status(function, all));
-            MemorySegment data = out.get(ValueLayout.ADDRESS, 0);
-            long length = out.get(SIZE, ValueLayout.ADDRESS.byteSize());
-            try {
-                if (length < 0 || length > Integer.MAX_VALUE) {
-                    throw new LeanPqException("native buffer length is invalid: " + length);
-                }
-                return length == 0 ? new byte[0] : data.reinterpret(length).toArray(ValueLayout.JAVA_BYTE);
-            } finally {
-                invoke(BUFFER_FREE, data, length);
+            return take(out);
+        }
+    }
+
+    /** Copies the {@code lpq_buffer} at {@code out} to the heap and frees it. */
+    private static byte[] take(MemorySegment out) {
+        MemorySegment data = out.get(ValueLayout.ADDRESS, 0);
+        long length = out.get(SIZE, ValueLayout.ADDRESS.byteSize());
+        try {
+            if (length < 0 || length > Integer.MAX_VALUE) {
+                throw new LeanPqException("native buffer length is invalid: " + length);
             }
+            return length == 0 ? new byte[0] : data.reinterpret(length).toArray(ValueLayout.JAVA_BYTE);
+        } finally {
+            invoke(BUFFER_FREE, data, length);
         }
     }
 

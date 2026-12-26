@@ -1,6 +1,6 @@
 # lean-pq for Java
 
-Java bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Java bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, the consensus VRF tree, and the leanPCS polynomial commitment, whose openings aggregate with the signatures.
 
 ## Install
 
@@ -46,7 +46,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 ```
 
 - Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
-- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `AutoCloseable`: use try-with-resources.
+- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `PcsCommitted` and `Aggregate` are `AutoCloseable`: use try-with-resources.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.fromSeedPruned(seed, b)` builds a key with the leaf indices `0` to `2^b - 1` only (the specification's `keygen S b`), for testnets as in the example. Never use one seed with two values of `b`. A `b` above 32 and a leaf index outside the key throw `LeanPqException`.
@@ -70,6 +70,36 @@ A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tr
 
 `cacheToBytes()` encodes the key's cache, its range and cached layer (about `40 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
+## leanPCS
+
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their polynomial takes at a point. A statement is the 40-byte hash of an ordered list of 1 to 16 claims, and an aggregate proves statements.
+
+```java
+import java.util.List;
+import org.ethereum.leanpq.*;
+
+long[] words = new long[1 << 16];
+byte[] point = new byte[16 * LeanPq.PCS_ELEMENT_LENGTH];
+try (PcsCommitted committed = LeanPq.pcsCommit(words)) {
+    byte[] commitment = committed.commitment();
+    PcsOpening opened = committed.open(point); // once
+    boolean valid = LeanPq.pcsVerify(opened.claim(), opened.opening());
+    byte[] statement = LeanPq.pcsStatement(List.of(opened.claim()));
+
+    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(opened)));
+         Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
+        List<byte[]> statements = received.pcsStatements();
+    }
+}
+```
+
+- Words are unsigned 64-bit integers in a `long[]`, or in a `MemorySegment` in native byte order. A `long[]` holds fewer than `2^31` of them, so `n = 31` and `n = 32` need a `MemorySegment`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
+- Claims, openings, points, commitments and statements are `byte[]`. An element is 24 bytes and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so it can be built from those parts.
+- `PcsCommitted.open` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The same words and point give the same claim and opening.
+- `pcsVerify` returns `false` for an opening that does not prove the claim, and throws `LeanPqException` for bytes that are not a claim. It needs no prover.
+- `pcsCommit` and `open` run on the prover's threads, under the rules of aggregation: call `setup` first to choose the thread count.
+- leanPCS is not zero knowledge: an opening reveals linear functions of the words.
+
 ## Aggregate
 
 ```java
@@ -88,10 +118,10 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 }
 ```
 
-- `aggregate(children, xmss, sphincs)` verifies raw signatures before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims.
-- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims)` proves exactly the given claims, in any order; each must be one the inputs cover.
-- `toBytes()` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
-- `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims)` accepts exactly those claims, in any order, and throws `LeanPqException` otherwise. `xmssClaims()` and `sphincsClaims()` are sorted.
+- `aggregate(children, xmss, sphincs, pcs)` verifies raw signatures and openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. Each list in `pcs` is one statement: 1 to 16 `PcsOpening`s in their claims' order, at most 16 openings in all. `pcs` may be left out.
+- `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, pcs, pcsStatements)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `pcs` and `pcsStatements` may be left out together.
+- `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
+- `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, pcsStatements)` accepts exactly those claims and statements, in any order, and throws `LeanPqException` otherwise. `pcsStatements` may be left out. `xmssClaims()`, `sphincsClaims()` and `pcsStatements()` are sorted, statements by their bytes.
 - `setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 
 ## Build and test

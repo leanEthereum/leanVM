@@ -1,5 +1,5 @@
-//! Safe Zig bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation, and
-//! the VRF tree of the consensus `pq` feature.
+//! Safe Zig bindings for leanXMSS and leanSPHINCS signatures, leanPCS polynomial commitments, their
+//! recursive aggregation, and the VRF tree of the consensus `pq` feature.
 //!
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
 //! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most 130,687
@@ -7,8 +7,8 @@
 //! thousand Keccak permutations, and the key keeps them for signing.
 //! Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
 //! signature's first four bytes are its leaf index, big-endian. Secret keys, VRF
-//! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
-//! once, then use none.
+//! keys, leanPCS commitments and aggregates own native handles, shared by every copy of the struct:
+//! `deinit` one copy once, then use none.
 const std = @import("std");
 
 const c = @cImport({
@@ -27,6 +27,19 @@ pub const vrf_root_len = 40;
 pub const vrf_proof_len = 1320;
 /// The most child aggregates one `Aggregate.create` call accepts. The size budget admits fewer.
 pub const max_children = c.LPQ_MAX_CHILDREN;
+/// The fewest and the most variables `n` of a leanPCS commitment, which binds `2^n` words.
+pub const pcs_min_variables = c.LPQ_PCS_MIN_VARIABLES;
+pub const pcs_max_variables = c.LPQ_PCS_MAX_VARIABLES;
+/// The most claims in a leanPCS statement.
+pub const pcs_max_claims_per_statement = c.LPQ_PCS_MAX_CLAIMS_PER_STATEMENT;
+/// The most raw leanPCS openings one aggregation takes, over all its statements. The size budget
+/// admits fewer beside other inputs.
+pub const pcs_max_raw_openings = c.LPQ_PCS_MAX_RAW_OPENINGS;
+/// An element of the field leanPCS opens in. A point is `n` of them.
+pub const pcs_element_len = 24;
+/// The root (40 bytes), then the out-of-domain value (one element).
+pub const pcs_commitment_len = 64;
+pub const pcs_statement_len = 40;
 
 pub const PublicKey = [public_key_len]u8;
 pub const Message = [message_len]u8;
@@ -35,6 +48,9 @@ pub const XmssSignature = [xmss_signature_len]u8;
 pub const SphincsSignature = [sphincs_signature_len]u8;
 pub const VrfRoot = [vrf_root_len]u8;
 pub const VrfProof = [vrf_proof_len]u8;
+pub const PcsCommitment = [pcs_commitment_len]u8;
+/// The hash of an ordered list of leanPCS claims.
+pub const PcsStatement = [pcs_statement_len]u8;
 
 pub const Error = error{
     /// The native library reported a checked error; `lastError` has its message.
@@ -45,7 +61,11 @@ pub const Error = error{
     InvalidNativeEncoding,
     /// The signature or VRF proof does not verify; `lastError` has the reason.
     InvalidSignature,
+    /// The leanPCS claim is malformed or its opening does not verify; `lastError` has the reason.
+    InvalidOpening,
     TooManyChildren,
+    /// A leanPCS list or byte string has more than `2^32 - 1` entries or bytes.
+    InputTooLong,
 };
 
 /// A raw leanXMSS signature input to `Aggregate.create`. Its layout is the native record.
@@ -66,6 +86,14 @@ pub const SphincsSignedMessage = extern struct {
 pub const Claim = extern struct {
     public_key: PublicKey,
     message: Message,
+};
+
+/// A leanPCS claim and the opening that proves it: what `PcsCommitted.open` returns and what
+/// `Aggregate.create` takes. A claim is the version byte 1, `n`, the commitment (64 bytes), the
+/// point (`24 n`) and the value (24), its last bytes.
+pub const PcsClaimOpening = struct {
+    claim: []const u8,
+    opening: []const u8,
 };
 
 comptime {
@@ -313,44 +341,132 @@ pub fn vrfVerify(root: VrfRoot, slot: u64, proof: *const VrfProof) Error!void {
     try checkVerification(c.lpq_vrf_verify(&root, root.len, slot, proof, proof.len));
 }
 
-/// A verified proof that each listed public key signed its message.
+/// A leanPCS commitment to `2^n` words, which opens once. It holds the words and their encoding,
+/// about `40 * 2^n` bytes and more, until it is opened or `deinit`ed.
+pub const PcsCommitted = struct {
+    handle: *c.lpq_pcs_committed,
+
+    /// Commits to a copy of `words`, `2^16` to `2^32` of them (`2^n` for `n` from
+    /// `pcs_min_variables` to `pcs_max_variables`), else `error.NativeFailure`. Bit `i` of a word
+    /// is its coefficient of `x^i`. It runs on the prover's threads, as an aggregation does.
+    pub fn commit(words: []const u64) Error!PcsCommitted {
+        var output: ?*c.lpq_pcs_committed = null;
+        try checkStatus(c.lpq_pcs_commit(if (words.len == 0) null else words.ptr, words.len, &output));
+        return .{ .handle = output orelse return error.InvalidNativeEncoding };
+    }
+
+    pub fn deinit(self: *PcsCommitted) void {
+        c.lpq_pcs_committed_destroy(self.handle);
+        self.* = undefined;
+    }
+
+    /// Available before and after `open`.
+    pub fn commitment(self: *const PcsCommitted) Error!PcsCommitment {
+        var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        try checkStatus(c.lpq_pcs_committed_commitment(self.handle, &output));
+        return takeFixed(pcs_commitment_len, output);
+    }
+
+    /// Opens the polynomial at `point`, `n` elements (`24 n` bytes), returning the claim, which ends
+    /// with the value there, and its opening. The caller owns both slices. A commitment opens once:
+    /// a later call is `error.NativeFailure`. A point of another length is `error.NativeFailure` too
+    /// and leaves it unopened. If `allocator` fails after the proof, the commitment is opened and
+    /// the result is lost.
+    pub fn open(self: *const PcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!PcsClaimOpening {
+        var claim_output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        var opening_output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        try checkStatus(c.lpq_pcs_committed_open(self.handle, bytesPtr(point), point.len, &claim_output, &opening_output));
+        defer freeBuffer(claim_output);
+        defer freeBuffer(opening_output);
+        const claim = try allocator.dupe(u8, try nativeBytes(claim_output));
+        errdefer allocator.free(claim);
+        const opening = try allocator.dupe(u8, try nativeBytes(opening_output));
+        return .{ .claim = claim, .opening = opening };
+    }
+};
+
+/// Returns `error.InvalidOpening` when `opening` does not prove `claim`, or `claim` is malformed.
+/// Needs no `setup` and works in a forked process.
+pub fn pcsVerify(claim: []const u8, opening: []const u8) Error!void {
+    const status = c.lpq_pcs_verify(bytesPtr(claim), claim.len, bytesPtr(opening), opening.len);
+    checkAbi();
+    return switch (status) {
+        0 => {},
+        1 => error.InvalidOpening,
+        2 => error.NativePanic,
+        else => error.InvalidNativeStatus,
+    };
+}
+
+/// The statement of `claims`, 1 to `pcs_max_claims_per_statement` of them, ordered and repeats
+/// counted: the statement an aggregate proves for them. It checks no opening. `error.NativeFailure`
+/// for another count or a malformed claim.
+pub fn pcsStatement(claims: []const []const u8) (Error || std.mem.Allocator.Error)!PcsStatement {
+    var encoded: std.ArrayList(u8) = .empty;
+    defer encoded.deinit(scratch);
+    for (claims) |claim| try appendPrefixed(&encoded, claim);
+    var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+    try checkStatus(c.lpq_pcs_statement(bytesPtr(encoded.items), encoded.items.len, &output));
+    return takeFixed(pcs_statement_len, output);
+}
+
+/// A verified proof that each listed public key signed its message, and of each listed leanPCS
+/// statement.
 pub const Aggregate = struct {
     handle: *c.lpq_aggregate,
 
-    /// Verifies the raw signatures, then proves the union of their claims and the children's.
-    /// At least one input is required. Children are neither consumed nor retained.
+    /// Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
+    /// statements and the children's. At least one input is required. Children are neither consumed
+    /// nor retained. Each entry of `pcs` is one statement: 1 to `pcs_max_claims_per_statement`
+    /// claims with their openings, in order, `pcs_max_raw_openings` openings in all; pass `&.{}` for
+    /// none. The result proves the statement of each list (`pcsStatement`). `pcs` is encoded in
+    /// memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-    ) Error!Aggregate {
-        return createWith(children, xmss, sphincs, null);
+        pcs: []const []const PcsClaimOpening,
+    ) (Error || std.mem.Allocator.Error)!Aggregate {
+        return createWith(children, xmss, sphincs, pcs, null);
     }
 
-    /// `create`, but the result proves exactly `xmss_claims` and `sphincs_claims`, in any order, a
-    /// repeat counting once; each must be one the inputs cover.
+    /// `create`, but the result proves exactly `xmss_claims`, `sphincs_claims` and `pcs_statements`,
+    /// in any order, a repeat counting once; each must be one the inputs cover.
     pub fn createOnly(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
-    ) Error!Aggregate {
-        return createWith(children, xmss, sphincs, .{ xmss_claims, sphincs_claims });
+        pcs: []const []const PcsClaimOpening,
+        pcs_statements: []const PcsStatement,
+    ) (Error || std.mem.Allocator.Error)!Aggregate {
+        return createWith(children, xmss, sphincs, pcs, .{ xmss_claims, sphincs_claims, pcs_statements });
     }
 
     fn createWith(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        only: ?struct { []const Claim, []const Claim },
-    ) Error!Aggregate {
+        pcs: []const []const PcsClaimOpening,
+        only: ?struct { []const Claim, []const Claim, []const PcsStatement },
+    ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
         var handles: [max_children]?*c.lpq_aggregate = undefined;
         for (children, handles[0..children.len]) |child, *handle| handle.* = child.handle;
         const children_ptr: [*c]const ?*c.lpq_aggregate = if (children.len == 0) null else &handles;
         const xmss_ptr = bytesPtr(std.mem.sliceAsBytes(xmss));
         const sphincs_ptr = bytesPtr(std.mem.sliceAsBytes(sphincs));
+        var encoded: std.ArrayList(u8) = .empty;
+        defer encoded.deinit(scratch);
+        for (pcs) |statement| {
+            try appendLen(&encoded, statement.len);
+            for (statement) |input| {
+                try appendPrefixed(&encoded, input.claim);
+                try appendPrefixed(&encoded, input.opening);
+            }
+        }
+        const pcs_ptr = bytesPtr(encoded.items);
 
         var output: ?*c.lpq_aggregate = null;
         if (only) |claims| {
@@ -365,21 +481,26 @@ pub const Aggregate = struct {
                 claims[0].len,
                 bytesPtr(std.mem.sliceAsBytes(claims[1])),
                 claims[1].len,
+                pcs_ptr,
+                encoded.items.len,
+                bytesPtr(std.mem.sliceAsBytes(claims[2])),
+                claims[2].len,
                 &output,
             ));
         } else {
-            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, &output));
+            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, pcs_ptr, encoded.items.len, &output));
         }
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
-    /// Verifies that a proof from `Aggregate.toBytes` proves exactly `xmss_claims` and
-    /// `sphincs_claims`. Claims may come in any order; a repeated claim counts once. Fails with
-    /// `error.NativeFailure` for malformed bytes or any other claim set.
+    /// Verifies that a proof from `Aggregate.toBytes` proves exactly `xmss_claims`,
+    /// `sphincs_claims` and `pcs_statements`. They may come in any order; a repeat counts once.
+    /// Fails with `error.NativeFailure` for malformed bytes or any other set.
     pub fn fromBytes(
         data: []const u8,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
+        pcs_statements: []const PcsStatement,
     ) Error!Aggregate {
         var output: ?*c.lpq_aggregate = null;
         try checkStatus(c.lpq_aggregate_from_bytes(
@@ -389,6 +510,8 @@ pub const Aggregate = struct {
             xmss_claims.len,
             bytesPtr(std.mem.sliceAsBytes(sphincs_claims)),
             sphincs_claims.len,
+            bytesPtr(std.mem.sliceAsBytes(pcs_statements)),
+            pcs_statements.len,
             &output,
         ));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
@@ -399,7 +522,7 @@ pub const Aggregate = struct {
         self.* = undefined;
     }
 
-    /// The proof alone, without its claims. The caller owns the returned slice.
+    /// The proof alone, without its claims and statements. The caller owns the returned slice.
     pub fn toBytes(self: *const Aggregate, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_aggregate_to_bytes(self.handle, &output));
@@ -410,21 +533,29 @@ pub const Aggregate = struct {
     pub fn xmssClaims(self: *const Aggregate, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]Claim {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_aggregate_xmss_claims(self.handle, &output));
-        return takeClaims(allocator, output);
+        return takeRecords(Claim, allocator, output);
     }
 
     /// The leanSPHINCS claims, strictly sorted. The caller owns the returned slice.
     pub fn sphincsClaims(self: *const Aggregate, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]Claim {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_aggregate_sphincs_claims(self.handle, &output));
-        return takeClaims(allocator, output);
+        return takeRecords(Claim, allocator, output);
+    }
+
+    /// The proven leanPCS statements, strictly sorted by their bytes. The caller owns the returned
+    /// slice.
+    pub fn pcsStatements(self: *const Aggregate, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]PcsStatement {
+        var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+        try checkStatus(c.lpq_aggregate_pcs_statements(self.handle, &output));
+        return takeRecords(PcsStatement, allocator, output);
     }
 };
 
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_5();
+    c.lpq_abi_6();
 }
 
 fn checkStatus(status: i32) Error!void {
@@ -468,13 +599,27 @@ fn takeFixed(comptime len: usize, buffer: c.lpq_buffer) Error![len]u8 {
     return data[0..len].*;
 }
 
-fn takeClaims(allocator: std.mem.Allocator, buffer: c.lpq_buffer) (Error || std.mem.Allocator.Error)![]Claim {
+fn takeRecords(comptime T: type, allocator: std.mem.Allocator, buffer: c.lpq_buffer) (Error || std.mem.Allocator.Error)![]T {
     const data = try nativeBytes(buffer);
     defer freeBuffer(buffer);
-    if (data.len % @sizeOf(Claim) != 0) return error.InvalidNativeEncoding;
-    const claims = try allocator.alloc(Claim, data.len / @sizeOf(Claim));
-    @memcpy(std.mem.sliceAsBytes(claims), data);
-    return claims;
+    if (data.len % @sizeOf(T) != 0) return error.InvalidNativeEncoding;
+    const records = try allocator.alloc(T, data.len / @sizeOf(T));
+    @memcpy(std.mem.sliceAsBytes(records), data);
+    return records;
+}
+
+/// The memory the leanPCS lists are encoded in for the native calls.
+const scratch = std.heap.c_allocator;
+
+/// A list's count or a byte string's length, as 4 bytes little-endian.
+fn appendLen(list: *std.ArrayList(u8), len: usize) (Error || std.mem.Allocator.Error)!void {
+    const short = std.math.cast(u32, len) orelse return error.InputTooLong;
+    try list.appendSlice(scratch, &std.mem.toBytes(std.mem.nativeToLittle(u32, short)));
+}
+
+fn appendPrefixed(list: *std.ArrayList(u8), bytes: []const u8) (Error || std.mem.Allocator.Error)!void {
+    try appendLen(list, bytes.len);
+    try list.appendSlice(scratch, bytes);
 }
 
 fn freeBuffer(buffer: c.lpq_buffer) void {
