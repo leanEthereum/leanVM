@@ -80,11 +80,17 @@ macro_rules! tiers {
                 match self {
                     $(#[$cfg] Tier::$tier => {
                         let (oracle, root) = $tier::BaseProver::commit_shake(words, log_inv_rate);
-                        (ShakeOracle::new(oracle, $tier::BaseProver::open_shake), root)
+                        let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
+                            $tier::BaseProver::open_shake(oracle, words, config, seed, claims)
+                        });
+                        (ShakeOracle(open), root)
                     })*
                     Tier::base => {
                         let (oracle, root) = base::BaseProver::commit_shake(words, log_inv_rate);
-                        (ShakeOracle::new(oracle, base::BaseProver::open_shake), root)
+                        let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
+                            base::BaseProver::open_shake(oracle, words, config, seed, claims)
+                        });
+                        (ShakeOracle(open), root)
                     }
                 }
             }
@@ -110,16 +116,6 @@ pub struct ShakeOracle(Box<OpenShake>);
 type OpenShake = dyn FnOnce(Vec<u64>, &WhirConfig, [[u64; 4]; 2], [(&[E], E); 2]) -> Vec<u8> + Send + Sync;
 
 impl ShakeOracle {
-    /// A tier's `oracle` with that tier's `open_shake`.
-    fn new<O: Send + Sync + 'static>(
-        oracle: O,
-        open: fn(O, Vec<u64>, &WhirConfig, [[u64; 4]; 2], [(&[E], E); 2]) -> Vec<u8>,
-    ) -> Self {
-        let open: Box<OpenShake> =
-            Box::new(move |words, config, seed, claims| open(oracle, words, config, seed, claims));
-        Self(open)
-    }
-
     /// [`base::BaseProver::open_shake`], in the tier that committed.
     pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
         (self.0)(words, config, seed, claims)
