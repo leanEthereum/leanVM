@@ -236,45 +236,45 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
-example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 176 := by
+example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 181 := by
   decide +kernel
 
-/-- Its first instruction, `DEREF *(fp[10]·g^0) = fp[53]`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 10 0 53
+/-- Its first instruction, `DEREF *(fp[12]·g^0) = fp[55]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 12 0 55
     .cell).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[152] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 175)) = some (OffsetInstruction.jump 152 0
+/-- Its last, the return `JUMP if fp[154] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 180)) = some (OffsetInstruction.jump 154 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 175) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 180) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[13]`, writing its state from `fp[153]` in the odd layout (`state`, `outOdd`). -/
+slots at `fp[15]`, writing its state from `fp[155]` in the odd layout (`state`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 128)) =
-    some (OffsetInstruction.keccak 2 3 4 5 6 17 13 153 13 13
+    some (OffsetInstruction.keccak 2 3 4 5 6 10 15 155 15 15
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 128) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[250]`, writing the digest's two cells from `fp[11]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 174)) =
-    some (OffsetInstruction.keccak 254 255 256 244 245 258 250 11 13 13
+`fp[252]`, writing the digest's two cells from `fp[13]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 179)) =
+    some (OffsetInstruction.keccak 256 257 258 259 260 265 252 13 15 15
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 174) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 179) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `fp[10] = 1`. -/
-example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 10 1 0
+/-- `main`'s first instruction, `fp[13] = 1`. -/
+example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 13 1 0
     0).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[103]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 11930)) =
-    some (OffsetInstruction.keccak 87 88 102 97 90 105 91 103 91 91
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[140]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12384)) =
+    some (OffsetInstruction.keccak 124 125 139 134 127 142 128 140 128 128
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 11930) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12384) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -283,7 +283,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[175]? = some (OffsetInstruction.jump 152 0 1) := by
+example : stmtDigest.code[180]? = some (OffsetInstruction.jump 154 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -484,10 +484,11 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsBytesOf`. -/
+at, each child's proof by `VerifySub.vsBytesOf`, each raw leanPCS statement's claims and openings by
+`Pcs.pcsWitOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
-      (B1.VerifySub.vsBytesOf bytecode) := by
+      (B1.VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf := by
   rw [decode_eq hκ]
 
 end
@@ -515,27 +516,34 @@ open LeanVM.Protocol.Verifier
 
 /-- The statement with no claims and its deferred claim at the zero point, value `v`. -/
 def emptyStatement (v : E) : NodeStatement :=
-  ⟨⟨[], [], zeroDigest⟩, ⟨List.replicate 23 0, v⟩⟩
+  ⟨⟨[], [], [], zeroDigest⟩, ⟨List.replicate 23 0, v⟩⟩
 
 /-- A witness holds the empty statement, whatever the IV and the deferred value: its digest
 ranges over an IV and a field element, so almost every public input is one's. -/
 example (iv : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
-  refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
-  unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
+  refine ⟨⟨[], [], [], [], none, hints⟩, ?_⟩
+  unfold NodeRelation SignatureClaimsHeld PcsStatementsHeld DaDigestHeld ChildrenProven
+    DeferredClaimBatched
   refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
     ⟨[], by simp [emptyStatement], by simp⟩⟩,
+    ⟨by simp, [], by simp [emptyStatement], by simp⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
 /-- That witness is within the deployed limits. -/
 example (v : E) (hints : BatchingHints) :
-    DeployedLimits (emptyStatement v) ⟨[], [], [], none, hints⟩ :=
+    DeployedLimits (emptyStatement v) ⟨[], [], [], [], none, hints⟩ :=
   ⟨by simp [nodeWeight, nodeBudget]⟩
 
 /-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
-example : nodeWeight 16 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 ≤ nodeBudget := by
+example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
+  decide
+
+/-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening. -/
+example : nodeWeight 0 0 0 0 LeanPcs.maxClaimsPerStatement 0 ≤ nodeBudget ∧
+    ¬ nodeWeight 0 0 0 0 (LeanPcs.maxClaimsPerStatement + 1) 0 ≤ nodeBudget := by
   decide
 
 end

@@ -248,7 +248,7 @@ theorem gen_pow_add_ne {a b : ℕ} (ha : a < 2 ^ 34) (hb : b < 2 ^ 34) :
 /-- `da_verify_blob_loop0`'s statements before its `ret`. -/
 def cellLP : List Stmt := cellLPre ⧺ [.callIf (.n (val% «da_verify_blob_loop0» "s7#3")) fn_idx% «da_verify_blob_loop0» [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")]]
 
-theorem cellL_body_split : Fn.body (coreProgram.getD idx% «da_verify_blob_loop0» default) = cellLP ⧺ [.ret []] := by
+theorem cellL_body_split : Fn.body (fn% «da_verify_blob_loop0») = cellLP ⧺ [.ret []] := by
   rw [dv_loops_body.2.2, cellLBody, cellLP, List.append_assoc]
   rfl
 
@@ -349,7 +349,7 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
   have hargs : [V.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")].map σ = [gen ^ (k + 1), gen ^ bw, gen ^ bb] := by
     show [gen ^ k * word 2 0, gen ^ bw, gen ^ bb] = _
     rw [word_gen, gen_pow_mul_gen]
-  have hpar : (coreProgram.getD idx% «da_verify_blob_loop0» default).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] :=
+  have hpar : (fn% «da_verify_blob_loop0»).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] :=
     dv_loops_shape.2.2
   have hreg' : ∀ {j : ℕ}, j < 641 → RegionL Lin (bb + j) := fun hj =>
     regionL_of_mem hBm (by rw [length_regionCells]; exact hj)
@@ -430,7 +430,7 @@ theorem cellL_completeAtTB {B : ℕ}
   exact h0.toDTB fun rd t rets hn hv hb => hT rd t _ rets hn rfl hv hb
 
 theorem cellL_body_mute : Stmt.muteList (fun _ => true)
-    (coreProgram.getD idx% «da_verify_blob_loop0» default).body = true := by decide +kernel
+    (fn% «da_verify_blob_loop0»).body = true := by decide +kernel
 
 /-- **An iteration of the cell loop pops its callees' entries**: its cell's, then the next iteration's. -/
 theorem cellL_iter_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}

@@ -6,7 +6,7 @@ run once at those signatures, which must not grow.
 
 `results()` returns `{name: dict(pass, sig, cs)}` for the functions whose certificate is complete, and the reasons of the
 others (`heapall.py` takes them as its first round)."""
-import os, re, sys, collections
+import os, re, sys, collections, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
@@ -55,11 +55,14 @@ def shape_ok(k):
 
 
 def candidates():
-    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch)."""
+    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch), or with runs exempt at
+    entry (`sem.xpre`): a heap signature's run may be one of `CFun.xpre` only in the check with calls (`CoreMode.sigOk`),
+    so a body without a call that has such runs is checked as one with calls."""
+    import sem
     out = []
     for k, (params, body) in sorted(CORE.items()):
         acc = kinds(body, collections.Counter())
-        if (acc['call'] or acc['callIf'] or acc['dispatch']) and shape_ok(k):
+        if shape_ok(k) and (acc['call'] or acc['callIf'] or acc['dispatch'] or sem.xpre(k)[1]):
             out.append(k)
     return out
 
@@ -453,6 +456,9 @@ def own_sig(G, np, nr, gl=None):
                 raise No('exempt runs and links')
             h.ghosts = [('vg', v) for v in vg]
             h.preR += [x for x in xs if x not in h.preR]
+        # its passed stream's ghost and run (`CoreMode.lkSlotsF`, `sem.py`'s `LK_LOOPS`), after its own parameter words'
+        if (gl and sem.lk_len(CORE_BODY['k']) is not None) or not sem.lk_ghost(h, CORE_BODY['k']):
+            raise No('passed stream and links')
     ret_ok = lambda o: (o - 2 < np and o in G['entry']) or (np <= o - 2 < np + nr and o in G['ret'])
     # guarantees over the body's values: products of parameters' words and of words a
     # top-level `load` reads past a parameter's, over the slots of `nv`
@@ -834,6 +840,11 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
                     raise No('callee argument word')
                 if a[0] == 'gw' and hp_val_s(body, args[a[1][0]], a[1][1]) is None:
                     raise No('callee parameter word')
+                if a[0] == 'lk':
+                    # the callee's passed stream: the caller's own, or the value it owns (`sem.lk_arg`)
+                    import sem
+                    if sem.lk_len(k) is None and sem.lk_src(k) is None:
+                        raise No('callee passed stream')
             exp_bounds(h, args, body, np, exp_cells(G), k, arg_res, strict=(f, len(args), nr) not in hcs)
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')
@@ -858,7 +869,8 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
     def arms(keep=None):
         certs, hit_c, hit_r = [], set(), set()
         for r in (range(sp[1]) if sp else [None]):
-            with I.at_arm(k, (sp[0], r) if sp else None):
+            with I.at_arm(k, (sp[0], r) if sp else None), \
+                    (EM.C.at_root(sp[0], r, arm_root(k)) if sp else contextlib.nullcontext()):
                 G0 = own.clone()
                 I.SIGS[k] = G0
                 P = I.Pass(k, G0).run()
@@ -872,15 +884,20 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
             hit_c |= Sv.fac_hit
             hit_r |= Sv.far_hit
         return certs, hit_c, hit_r
-    certs, hit_c, hit_r = arms()
-    if sp:
-        # the arms share `HCert.fac` and `far`, every candidate at first (`emitc.solve`): the pass again with those
-        # some arm's witnesses cite (their serials move)
-        H0 = certs[0]
-        used = [q for q in H0.fac if (tuple(q[0]), q[1], q[2]) in hit_c]
-        fused = [q for q in H0.far if tuple(q) in hit_r]
-        if len(used) < len(H0.fac) or len(fused) < len(H0.far):
-            certs = arms((used, fused))[0]
+    # a witness with a residual `allow` rejects tried last (`emitc.Solver.taken`)
+    EM.RES_OK[0] = (lambda k_, r: allow(k_, [r])) if allow else None
+    try:
+        certs, hit_c, hit_r = arms()
+        if sp:
+            # the arms share `HCert.fac` and `far`, every candidate at first (`emitc.solve`): the pass again with
+            # those some arm's witnesses cite (their serials move)
+            H0 = certs[0]
+            used = [q for q in H0.fac if (tuple(q[0]), q[1], q[2]) in hit_c]
+            fused = [q for q in H0.far if tuple(q) in hit_r]
+            if len(used) < len(H0.fac) or len(fused) < len(H0.far):
+                certs = arms((used, fused))[0]
+    finally:
+        EM.RES_OK[0] = None
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words
     for g, ks, ms in H.gargs:
@@ -902,7 +919,8 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
     if _ck is not None:
         raise No('recheck ' + str(_ck)[:300])
     if H.res and not (allow and allow(k, H.res)):
-        raise No('residuals')
+        # (the first residual no family takes, for `--why`)
+        raise No('residuals: ' + str(next((r for r in H.res if not (allow and allow(k, [r]))), H.res[0]))[:300])
     hk = sigs[k]
     if has_fa(body) and (hk.post or hk.postR or hk.postP or hk.postPR or hk.postQ or hk.postN or hk.postRN):
         # guarantees met without the frame run cells (`HCert.fas` empty) if they can; else the frame run cells
@@ -921,21 +939,34 @@ def split_of(k):
     return fnrules.first('split', k)
 
 
+def arm_root(k):
+    """Whether each arm of `k`'s split starts on the path holding the arm's condition (`HCert.rooted`,
+    `heapc.at_root`; its rule file's `arm_root` hook): the path's facts on the selector are used and the residuals are
+    stated under the arm. Else the arms start on the empty path and share the residuals, which hold in every arm."""
+    import fnrules
+    return fnrules.some('arm_root', k)
+
+
 def arm_cert(H, r):
-    """`HCert.arm`: arm `r`'s certificate of a split, its per-arm parts, the shared ones `H`'s."""
+    """`HCert.arm`: arm `r`'s certificate of a split, its per-arm parts, its residuals (`HArm.resAt`), the shared parts
+    `H`'s."""
     A = H.arms[r]
     out = _em().C.HCert(H.sig)
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
-    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res, H.gargs, H.fas, H.ders, H.fac, H.far
+    o, n = A.res_at
+    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res[o:o + n], H.gargs, H.fas, H.ders, H.fac, H.far
     return out
 
 
 def split_merge(k, certs, x):
-    """The arms' certificates as one split (`HCert.arms`): their residuals pooled, the reads of every arm (the first
-    arm's witness), the ghost words, frame run cells and words at cells shared."""
+    """The arms' certificates as one split (`HCert.arms`): their residuals one list, each arm's a part of it
+    (`HArm.resAt`), the reads of every arm (the first arm's witness), the ghost words, frame run cells and words at
+    cells shared. Arms that start on their conditions (`arm_root`) hold their own residuals, one arm after another;
+    the other arms share one pool, which is each arm's part."""
     EM = _em()
     H = EM.C.HCert(certs[0].sig)
+    rooted = arm_root(k)
     pool = {}
 
     def idx(q):
@@ -945,15 +976,23 @@ def split_merge(k, certs, x):
         return pool[q]
     arms = []
     for Hr in certs:
-        f = lambda i, Hr=Hr: idx(Hr.res[i])
+        if rooted:
+            # the arm's residuals as it numbers them, from `o` in the certificate's
+            o = len(H.res)
+            H.res.extend(Hr.res)
+            f = lambda i: i
+        else:
+            o = 0
+            f = lambda i, Hr=Hr: idx(Hr.res[i])
         A = EM.C.HCert(Hr.sig)
+        A.res_at = (o, len(Hr.res))
         A.reads = {key: EM.wit_res(w, f) for key, w in Hr.reads.items()}
         A.calls = [[EM.wit_res(w, f) for w in ws] for ws in Hr.calls]
         A.rets = [[EM.wit_res(w, f) for w in ws] for ws in Hr.rets]
         A.divs, A.hvs, A.eqs, A.dups = Hr.divs, Hr.hvs, Hr.eqs, Hr.dups
         arms.append(A)
         for key, w in A.reads.items():
-            H.reads.setdefault(key, w)
+            H.reads.setdefault(key, EM.wit_res(w, lambda i, o=o: o + i))
         for g in Hr.gargs:
             same = [g2 for g2 in H.gargs if g2[0] == g[0] and list(g2[1]) == list(g[1])]
             if not same:
@@ -963,7 +1002,13 @@ def split_merge(k, certs, x):
         if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
     H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
-    H.sel, H.arms = x, arms
+    if not rooted:
+        for A in arms:
+            A.res_at = (0, len(H.res))
+    H.sel, H.arms, H.rooted = x, arms, rooted
+    # `CoreMode.selRuns`: where each arm's check starts on the path holding its condition
+    if H.rooted and not EM.C.selRuns(x, CORE[k][1]):
+        raise No('split: the selector not read on every returning path')
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):
         for s in I.stmts(I.sel_body(CORE[k][1], x, r)):
@@ -975,12 +1020,12 @@ def split_merge(k, certs, x):
 
 
 def split_check(k, H, sigOf):
-    """`emitc.check`, of each arm of a split at its arm."""
+    """`emitc.check`, of each arm of a split at its arm, from the path `CoreMode.armRoot` (`heapc.at_root`)."""
     EM = _em()
     if not getattr(H, 'arms', None):
         return EM.check(k, H, sigOf)
     for r in range(len(H.arms)):
-        with I.at_arm(k, (H.sel, r)):
+        with I.at_arm(k, (H.sel, r)), EM.C.at_root(H.sel, r, H.rooted):
             e = EM.check(k, arm_cert(H, r), sigOf)
         if e is not None:
             return ('arm', r, e)

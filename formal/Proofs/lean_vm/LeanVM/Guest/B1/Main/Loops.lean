@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.Loops
 
   B1 for `main`'s loop helpers: the vocabulary of their checks by evaluation, and a two-digest hash
-  in a block; the children's statements' loop (`main_loop4`) in `Loop4`, their proofs' (`main_loop5`) in
-  `Loop5`, the raw signatures' (`main_loop2`, `main_loop3`) in `Loops2`.
+  in a block; the children's statements' loop (`main_loop7`) in `KidStatements`, their proofs' (`main_loop8`) in
+  `KidProofs`, the raw signatures' (`main_loop3`, `main_loop4`) in `Loops2`.
 -/
 
 module
@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.Main.LoopsShared
 /-!
 # `main`'s loops
 
-Each helper's body (`loopPre`) is checked by evaluation (`l5Ok` in `Loop4`; the raw signatures'
-`l3Ok`, `l4Ok` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
+Each helper's body (`loopPre`) is checked by evaluation (`kidStOk` in `KidStatements`; the raw signatures'
+`rawXOk`, `rawSOk` in `Loops2`), and its run at `x` gives one iteration's facts (`LoopsC`: `RawXStepC`, `RawSStepC`,
 `KidStepC`) and the run at `x·g` (`loop_stepF`). `pairHashOk`: a two-digest hash in a block, its
 digest loaded (`pairHash_sound`), its cells' top limbs zero (`pairHash_tops`).
 
@@ -31,6 +31,13 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Guest.B1.Digest
 
 @[expose] public section
+
+/-- **A loop helper's `n` parameters** are its cells `0` to `n - 1`, in order. -/
+theorem loopShapeF_params {fn : Fn} {f : FnId} (hs : loopShapeF fn f = true) {n : ℕ}
+    (hn : fn.params.length = n) : fn.params = (List.range n).map V.n := by
+  simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
+  subst hn
+  exact hs.1.2
 
 /-! ## A two-digest hash in a block -/
 
@@ -87,7 +94,7 @@ theorem pairHash_sound {rd : Reader} {σ : Val}
   rw [hd.2] at l1
   exact ⟨l0, l1⟩
 
-/-! ## `main_loop4`: the children -/
+/-! ## `main_loop7`: the children -/
 
 def isLoad (atoms : List Atom) (x p : V) (o : ℕ) : Bool := atoms.any (isLoadAt x p o)
 

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and leanSPHINCS claims (`(pubkey, message)` pairs), LeanDA blob encoding claims, and child proofs.
+A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and leanSPHINCS claims (`(pubkey, message)` pairs), leanPCS statements (each the 40-byte hash of a list of claims), LeanDA blob encoding claims, and child proofs. leanPCS is a polynomial commitment on leanVM's WHIR, also used on its own (`crates/lean_pcs`).
 
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
@@ -23,6 +23,7 @@ Everything else, leaves first (the shared crates):
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
+| `lean_pcs` | leanPCS: the verifier, with the statement of a list of claims and a test `whir_table` that derives its query and fold-grind tables, and the prover (`prover.rs`) |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
@@ -37,10 +38,10 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `dispatch::TieredProver`.
+- Shared crates prove only through `dispatch::TieredProver`, except `lean_pcs` ("Three verifiers, one protocol").
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
-- A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
+- A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`. An item that `lean_vm` does not reach, such as those of `lean_pcs` that `aggregation` reads, needs no prefix, only `#[doc(hidden)]`.
 - `keccak256` is `no_std` without its `std` feature, and so are `lean_xmss` and `lean_sphincs` without their default `std` feature: their `verify` links into a bare-metal program with no allocator (`rust.yml`'s clippy job). Gate on `std` only what holds or builds a `Vec`, a `Mutex` or an `Arc`, or asks the OS for the CPU's features (`keccak256`'s backends, with `lean_xmss`'s `std`).
 
 ## What must change together
@@ -49,7 +50,8 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **`crates/verifier`'s verdict or the proof's bytes**: the port `formal/Bridge/rustc_vm/vm`, its pinned assembly (`formal/Bridge/rustc_vm/build.sh --pin`) and the machine-code proofs (`formal-vm-asm-repair`). Until the port is in sync, the machine-code theorems do not establish correctness against the changed verifier, and the Linux bindings can reject proofs it accepts.
-- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, `pcs_openings.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **leanPCS's verifier** (`crates/lean_pcs`, all but the prover, `prover.rs` and `prover/`): its Lean, `formal/Spec/Schemes/LeanPcsVerifier.lean`, in the same PR; `formal/check-all.sh`'s `lean-pcs-diff` step runs it on the Rust's openings. Nothing is proved of leanPCS, and its prover has no Lean. `aggregation` computes statements with it and verifies raw openings with its `replay`, which accepts what `verify` accepts. The guest verifies its openings too: a change to what the verifier accepts, the claim's bytes, the claim and statement hashes, the parameters or the SHAKE256-320 tree changes the guest or its placeholders (`aggregation`'s `placeholders.rs`, `pcs_openings.rs`) in the same PR. A change to its parameters (`params.rs`, which `print_whir_query_table` prints): the Lean `queryTable` and `foldGrindingTable`, which the Rust test `whir_table` reads. A change to `crates/prover/pcs` must keep both leanVM's proofs and leanPCS's bytes (`lean_pcs`'s pinned-bytes tests).
 - **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`. Any edit to them, or to another source `crates/aggregation/guest_sources.rs` finds (a comment too), changes `guest/digests.txt`, which the next build writes. A changed Rust placeholder changes the compiled guest too, and no build sees it: run `formal/Proofs/lean_vm/scripts/compile-guest --digest`.
 - **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/prover/lean_vm_core/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/prover/lean_vm_core/tests/suite/inputs.rs`.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
@@ -72,7 +74,7 @@ cargo machete --with-metadata     # unused dependencies
 - One test binary per crate: a new `lean_vm_core` integration test, such as one on a compiled test program, is a module of its `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
-- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
+- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`. CI runs none of them. After a change to what a leanPCS opening runs through (the guest's leanPCS functions and the helpers they call, `crates/lean_pcs`, `aggregation`'s `pcs_openings.rs` and `placeholders.rs`, `crates/verifier`'s `whir.rs`, `transcript.rs` and `hash.rs`, `crates/prover/pcs`, `fiat_shamir_prover`'s grind, `keccak256`'s batched SHAKE in `lanes.rs`), run those that guard leanPCS: `pcs_open_accepts_every_size`, `forged_large_pcs_opening_hints_are_rejected`, `a_statement_of_the_largest_openings_aggregates` (`aggregation`) and `the_bytes_are_pinned_at_large_sizes` (`lean_pcs`).
 - Heavy benches: `cargo bench -p <package> --bench <name>`, with `hash_batch` (`keccak_gkr`), `throughput` (`pcs`), `hash_throughput` (`keccak256`).
 - Timing is the `tracing` span tree only: `--tracing` on the CLI, `BENCH_TRACING=1` on the benches. A new stage gets an `info_span!` (`stage!` in `lean_vm_core`), never an `Instant` behind an env var.
 - An x86-only `cfg` arm never compiles on an Apple machine. Type-check it before pushing (`rustup target add x86_64-unknown-linux-gnu`):
@@ -87,12 +89,13 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 ## Benchmarking
 
 ```bash
-cargo leanvm-bench aggregate --xmss <n> --sphincs <n> --blobs <b>
+cargo leanvm-bench aggregate --xmss <n> --sphincs <n> --pcs <n> --pcs-variables <v> --blobs <b>
 cargo leanvm-bench recursion --n <children> --xmss-per-leaf <n>
 cargo leanvm-bench fibonacci --n <steps>
 cargo leanvm-bench sign --xmss <n> --sphincs <n>
 ```
 
+- `--pcs` (at most 16) counts leanPCS openings, aggregated under one statement, each of a polynomial of `2^v` words (`--pcs-variables`, 16 to 32). The command commits and opens them first, and prints what that took.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate. `--json` prints its times as Bencher Metric Format.
@@ -123,6 +126,7 @@ Security and Fiat-Shamir:
 
 - Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the PCS an error is `N/|E|`, `N < 2^64` and `|E| = 2^192`, so only the WHIR queries grind (`QUERY_GRINDING_BITS`).
 - The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
+- leanPCS is the same WHIR opening with its own parameters (`lean_pcs::config`): `2^-160` round-by-round error (its `SECURITY_BITS`), a Merkle tree of SHAKE256-320 with 40-byte digests, grinds in the fold rounds as well as the queries, and its own levels after the first (`lean_pcs::INITIAL_REDUCTION` and `SUBSEQUENT_FOLD`: the domain shrinks by 4 bits after level 0, and every later level folds 5 variables). Its commitment is the root and one OOD value. Its prover runs on the workspace's `pcs` and `primitives` directly, not through `dispatch::TieredProver`, so it runs at the build's own target features.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
 - `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.
 - Grinding takes the smallest valid nonce, in parallel too.
@@ -132,11 +136,12 @@ The Rust verifier:
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
 - Reading the proof is not a check: a proof that ends early or has bytes left over fails in both modes.
-- `aggregate` verifies its raw signatures natively (`AggregateError::InvalidSignature`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
+- `aggregate` verifies its raw signatures and raw leanPCS openings natively (`AggregateError::InvalidSignature`, `AggregateError::InvalidOpening`) but not its children. It replays them and recomputes each one's deferred value (`AggregateError::InvalidChild` if a replay fails or a value differs), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
+- It verifies leanPCS openings (`verify_lean_pcs_statement`): it must accept an opening exactly when `lean_pcs::verify` accepts it, for every size from `MIN_VARIABLES` to `MAX_VARIABLES`. Its shapes come from `lean_pcs::config`, through `aggregation`'s placeholders, not from leanVM's own ladder, but for `PCS_SLOW_YR`: where a level's variables split in two runs follows the stacked opening's constants, whose code that level shares. A node's raw statements hold at most `MAX_RAW_PCS_OPENINGS` claims in all: the guest checks it, and the host's size budget refuses more (`RAW_PCS_WEIGHT`).
 - It verifies proofs of itself, so it is compiled to a fixed point on its own size, by a compiler written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`). The compiler is not trusted: the theorems are about the bytecode, and Lean's kernel checks that each compiled function computes what its core IR does (`GuestChecks`, `formal/AGENTS.md`, "lean_vm").
 - Its output, `guest/compiled.txt`, is not committed, but `guest/digests.txt` is: its hash, and that of the Lean sources it is compiled from (`crates/aggregation/guest_sources.rs`). Building `aggregation` takes the file `LEANVM_COMPILED_GUEST` names. Else, while the sources have the committed hash, it takes the file of the committed hash in `guest/`, or downloads it from the release `compiled-guests`, which `rust.yml` fills from `main`, or, if that fails, compiles it. Once the sources differ, it compiles the guest and writes both hashes, to commit with the edit. Compiling needs elan and python3. The build embeds only a file of the committed hash, and `unified_guest` loads it only if it was compiled at this tree's placeholders.
 - To change the guest, install elan, edit `formal/Proofs/lean_vm/LeanVM/Guest/Program/` (guide: `formal/Proofs/lean_vm/LeanVM/Dsl/README.md`), then follow "Changing the spec" in `formal/AGENTS.md`. To only run the edited guest, `cargo` is enough. If a check refuses a function, follow "When a guest function's placed check fails" there.

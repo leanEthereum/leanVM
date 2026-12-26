@@ -1650,7 +1650,23 @@ class Solver:
         armj = []
         ok = True
         lastj = None
+        # the arms the function's own family rules out (`arm_range`): its bounds on the selector stated
+        import fnrules
+        rng = fnrules.first('arm_range', self.k, x, len(fs))
+        # (on the selector's value, `.val x`, whatever its monomial: the text its family reads)
+        gp = tuple(dict.fromkeys(self.X.path))
+
+        def bound(r):
+            return [self.use(('arm_range', x, r, gp), ('under', gp, r) if gp else r)]
+        below = bound(('lt', ('num', rng[0] - 1), ('val', x))) if rng and 0 < rng[0] <= C.CAPE else None
+        above = bound(('lt', ('val', x), ('num', rng[1]))) if rng and rng[1] < len(fs) else None
         for j, g in enumerate(fs):
+            if rng and not rng[0] <= j < rng[1]:
+                arms.append(('skip', below if j < rng[0] else above))
+                arms_j[j] = arms[-1]
+                armj.append(j)
+                self.stats['skip'] += 1
+                continue
             f = self.factU(st, mx, j) if lastj is None else None
             if f is None:
                 f = self.factU_eq(st, mx, j)
@@ -2495,10 +2511,10 @@ def lcert(H, sig_only=False, data=False):
         # a split at a selector (`HCert.arms`): each arm's parts its own declaration
         names = []
         for r, A in enumerate(H.arms):
-            body = lreads(ax, A, f'a{r}_') + larm(ax, A, f'a{r}_')
+            body = lreads(ax, A, f'a{r}_') + '  resAt := (%d, %d)\n' % A.res_at + larm(ax, A, f'a{r}_')
             ax.defs.append(f'def arm{r} : CoreMode.HArm where\n{body}')
             names.append(f'arm{r}')
-        out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n'
+        out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n' + ('  rooted := true\n' if H.rooted else '')
     if H.fas:
         out += '  fas := [' + wrap(f'({a}, {b})' for a, b in H.fas) + ']\n'
     if getattr(H, 'fac', None):

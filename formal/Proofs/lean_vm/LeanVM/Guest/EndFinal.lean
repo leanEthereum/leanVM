@@ -77,27 +77,41 @@ open scoped ENNReal
 
 attribute [local instance] lexOrd
 
-/-- **What the decoder takes from the schemes and the claim lists**: on every valid execution, at
-its located relation, `sp_layer`'s calls are in its relation (`B1.Main.LayerAt`); the claim
-lists' statements. -/
+/-- **What the decoder takes from the schemes, the claim lists and the leanPCS verifier**: on every
+valid execution, at its located relation, `sp_layer`'s calls are in its relation
+(`B1.Main.LayerAt`); the claim lists' statements; `verify_lean_pcs_statement`'s, its claims and
+openings those the decoder reads (`B1.Pcs.pcsWitOf`). -/
 structure DecoderObligations : Prop where
   layer : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
     B1.Main.LayerAt (Located.RLg t.memory) t.memory.read
   claimList : Digest.claim_list_digest_sound_Spec
   childClaimList : Digest.child_claim_list_digest_sound_Spec
+  pcs : B1.Pcs.PcsSoundW B1.Pcs.pcsWitOf
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory
 directly, with `main`'s row of the table of places and the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     decode L = ⟨B1.Main.decIv (mainValWith L.read), B1.Main.decStmt (mainValWith L.read) L.read,
       B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
-        (VerifySub.vsBytesOf bytecode)⟩ := by
+        (VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf⟩ := by
   have hV : Located.frameVFast (Located.selfTest L.read)
       (Located.statesIn (Extraction.powIndex κ) (Extraction.powIndex guestProgram.logSize) guestProgram L
         Located.replayFuel ⟨addressOfIndex 0, 1⟩) L.read = Located.replayFrameV L := by
     rw [Located.replayFrameV, Located.readIn_powIndex hκ]
     exact (Located.frameVWith_eq_frameVFast _ L.read).symm
   simp only [decode, Located.readTable_powTable hκ, Located.statesTable_eq hκ, hV]
+
+/-- A valid execution's memory has fewer than `2^64` words. -/
+private theorem logMemorySize_lt {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) : t.logMemorySize < 64 := by
+  have := hv.1.2.1
+  unfold maxLogMem at this
+  omega
+
+/-- A valid execution's memory is an image of `2` to `2^32` words. -/
+private theorem memOk_of {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) : MemOk t.memory.read :=
+  ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
 
 set_option linter.concreteInstances false
 
@@ -121,19 +135,29 @@ valid execution of the guest on a public input decodes, from its memory, to a st
 of the input's digest under the decoded IV and a witness holding it. -/
 theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode := by
   intro input t hv
-  have hκ : t.logMemorySize < 64 := by
-    have := hv.1.2.1
-    unfold maxLogMem at this
-    omega
   show ExplainsPublicInput input (decode t.memory)
-  rw [decode_eq hκ]
+  rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, h0, h1⟩ := mainBodyP_of hv
-  have hm : MemOk t.memory.read :=
-    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
-    t.memory.read hm _ _ (Located.unfoldsV_replay Located.placesAgree hv)
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+    t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
+
+/-- **A node opens at most `PCS_MAX_OPENINGS` raw leanPCS claims**: on a valid execution of the
+guest, the claims of the decoded witness's raw statements are together at most the guest's cap, and
+each cell of `main`'s chain `pcs_opened`, up to the raw statements' count, holds `g^A` with
+`A ≤ PCS_MAX_OPENINGS`. -/
+theorem guest_rawPcsCapped (hD : DecoderObligations) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
+    B1.Main.RawPcsCapped B1.Main.pcsMaxOpenings (decode t.memory).witness ∧
+      ∀ j ≤ B1.Main.lg (mainValWith t.memory.read) 8, ∃ A ≤ B1.Main.pcsMaxOpenings,
+        LoadHolds t.memory.read (B1.Main.pcsOpened (mainValWith t.memory.read)) j (Verifier.gen ^ A) := by
+  rw [decode_eq (logMemorySize_lt hv)]
+  obtain ⟨hb, -, -⟩ := mainBodyP_of hv
+  exact B1.Main.main_rawPcsCapped_V hD.claimList hD.childClaimList
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+    t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
+    (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
 
 /-- **Every child's read is accepted**: on a valid execution of the guest, the deferring verifier's
 typed run accepts what each child's `verify_sub` frame read (`VerifySub.vsPiOf` at the replayed
@@ -153,8 +177,6 @@ theorem guest_children_typed (hD : DecoderObligations) {input : PublicInput}
             (Located.replayFrameV t.memory)).openings, []⟩ = some (true, st') ∧
       st'.stream = [] := by
   obtain ⟨hb, -, -⟩ := mainBodyP_of hv
-  have hm : MemOk t.memory.read :=
-    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
   exact B1.Main.kids_of_sub_V hD.claimList hD.childClaimList
     (Q := fun rd σ V ↦ ∃ (claim : Verifier.BytecodeClaim) (pi iv : Digest256)
       (st' : B1.TypedState), B1.runTyped (m := Id) keccak256 keccakF1600
@@ -163,7 +185,7 @@ theorem guest_children_typed (hD : DecoderObligations) {input : PublicInput}
           (VerifySub.vsPiOf rd σ V).openings, []⟩ = some (true, st') ∧ st'.stream = [])
     (fun L hκ rd hrd C V hU hLe σ rets hb hpre ↦
       B1.VerifySub.verify_sub_typed bytecode bytecode_length L hκ rd hrd C V hU hLe σ rets hb hpre)
-    t.memory.read hm _ _ (Located.unfoldsV_replay Located.placesAgree hv)
+    t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb hc
 
 /-- **What a consumer learns**: a valid execution of the guest on the digest of its statement

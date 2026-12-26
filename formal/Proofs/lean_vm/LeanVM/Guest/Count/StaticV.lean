@@ -140,9 +140,9 @@ theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
       (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
-/-- **A frame's weight by its core index**: `Deployed.pathMax`'s entry, but at `main_loop2`. -/
+/-- **A frame's weight by its core index**: `Deployed.pathMax`'s entry, but at `main_loop3`. -/
 theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
-    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop2)) :
+    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop3)) :
     Deployed.ωArm C op f = (Deployed.pmaxOf (j + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0 := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
@@ -155,10 +155,10 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     rw [hi]
     simp [hx]
 
-/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop3` aside). -/
 noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
-  | some j => if f = fn_idx% main_loop2 then Deployed.ωArm Deployed.xmssArmC op f
+  | some j => if f = fn_idx% main_loop3 then Deployed.ωArm Deployed.xmssArmC op f
       else (Deployed.pmaxOf (j + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0
   | none => Deployed.ωArm Deployed.xmssArmC op f
 

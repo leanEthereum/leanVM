@@ -441,9 +441,10 @@ instance : Parse Da.MatrixWitness where
   parse := parseMatrixWitness
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A node's claims: leanXMSS's, leanSPHINCS's, the DA digest. -/
+/-- A node's claims: leanXMSS's, leanSPHINCS's, the leanPCS statements, the DA digest. -/
 def parseNodeClaims : Array ℕ → ℕ → Option (NodeClaims × ℕ) :=
-  via (fun c : NodeClaims ↦ ((c.xmss, c.sphincs), c.daDigest)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+  via (fun c : NodeClaims ↦ (((c.xmss, c.sphincs), c.pcs), c.daDigest)) fun y ↦
+    ⟨y.1.1.1, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeClaims where
   parse := parseNodeClaims
@@ -475,11 +476,12 @@ instance : Parse BatchingHints where
   parse := parseBatchingHints
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A node's witness: the children, the signatures, the DA matrix, the batching's hints. -/
+/-- A node's witness: the children, the signatures, the raw leanPCS statements, the DA matrix, the
+batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
-  via (fun w : NodeWitness ↦ ((((w.children, w.xmssSignatures), w.sphincsSignatures),
-      w.daMatrix), w.batchingHints)) fun y ↦
-    ⟨y.1.1.1.1, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
+  via (fun w : NodeWitness ↦ (((((w.children, w.xmssSignatures), w.sphincsSignatures),
+      w.pcsStatements), w.daMatrix), w.batchingHints)) fun y ↦
+    ⟨y.1.1.1.1.1, y.1.1.1.1.2, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeWitness where
   parse := parseNodeWitness

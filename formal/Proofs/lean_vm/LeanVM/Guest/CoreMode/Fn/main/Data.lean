@@ -19,10 +19,11 @@ open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- **The bounds of the children's loop's counts of slots**, `lx_slots_g` and `lean_sphincs_slots_g`: each a product of
-two addresses of the memory. -/
+/-- **The bounds of the children's loop's counts of slots**, `lx_slots_g`, `lean_sphincs_slots_g` and `pc_slots_g`:
+each a product of two addresses of the memory. -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
-  [(fn_idx% «main_loop4», 4, 0, 8589934592), (fn_idx% «main_loop4», 6, 0, 8589934592)]
+  [(fn_idx% «main_loop7», 4, 0, 8589934592), (fn_idx% «main_loop7», 6, 0, 8589934592),
+    (fn_idx% «main_loop7», 8, 0, 8589934592)]
 
 end
 

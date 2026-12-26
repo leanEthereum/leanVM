@@ -31,6 +31,8 @@ import Mathlib.Algebra.Order.Group.Nat
 
 **Under a selector.** A `dispatch` on `x` also keeps its arms' guarantees under `x`'s monomial, one entry per dispatch indexed by arm (`condE`, `CSt.cd`: arm `j` ran if `x = g^j`), replacing an equal earlier entry (`CSt.addCd`); a later dispatch on the same monomial checks arm `j`'s preconditions in the state with those of every earlier dispatch's arm `j` pushed, from the next serials (`condSt`).
 
+**Split at a selector.** A certificate with arms (`HCert.arms`) is checked once per arm `r` of its selector `V.n sel` (`heapOkC`, `selArmsOk`): the function at the arm (`selF`: every `match` and `dispatch` on the selector taking its arm `r`) by the arm's certificate (`HCert.arm`), whose residuals are a part of the certificate's (`HArm.resAt`): the arm's pass reads no other arm's. Where the certificate asks (`HCert.rooted`), the pass over arm `r` starts on the path holding `arm sel r` (`armRoot`), so the arm has the path's facts on the selector and its residuals under that condition. The condition then holds on every returning path at its arm: such a path reads the selector (`selRuns`, in `splitOk`).
+
 **Ghosts.** A signature with `ghosts = n` has `n` ghost slots after its parameters (`m + j`), in `preR`, `preP`, `prePR` only: words its callers name, no argument (a caller's object, which a cursor parameter points into). In the own pass ghost `j` is the value `V.n (GB + j)`, its own base (`ghostMs`), which the body may not name (`noGhost`): the run does not depend on it. A call of `g` on `args` names `g`'s ghosts by the monomials the certificate lists for that callee and those arguments (`HCert.gargs`, `gargsOf`), as many as `g` has; the semantics evaluates them at the caller's valuation (`gargsW`, `CallPre`), and each callee instance is given those words (`setG`, `CoreGhost.lean`).
 
 **Words at cells.** A caller may name a callee's ghost by the word at a cell it never loads (a record's pointer
@@ -689,10 +691,17 @@ noncomputable def reqG (X : CX) (st0 : CSt) (ma : List CCell) (g : FnId) (args :
 def hasFU (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
   F.any fun p ↦ p.1.beq a && p.2.bases.isEmpty && Nat.ble p.2.off j && Nat.blt p.2.off capE
 
+/-- A fact `(g^h, a)` with `j ≤ h`, `h < 2^62`: the exponent of `a` above `j`. -/
+def hasFL (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
+  F.any fun p ↦ p.2.beq a && p.1.bases.isEmpty && Nat.ble j p.1.off && Nat.blt p.1.off capE
+
+/-- A fact putting the exponent of `a` below `j` (`hasFU`) or above it (`hasFL`). -/
+def hasFN (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool := hasFU F a j || hasFL F a j
+
 /-- **A dispatch arm left out**, arm `j` of the selector `mx`: `skip res` and a fact of `res` putting
-`mx`'s exponent below `j` (`j < 2^62`). The witnesses left. -/
+`mx`'s exponent below `j` or above it (`j < 2^62`). The witnesses left. -/
 noncomputable def armSkip (X : CX) (st : CSt) (mx : CCell) (j : ℕ) : List Wit → Option (List Wit)
-  | .skip res :: ws => bif Nat.blt j capE && hasFU (facts X st.env res) mx j then some ws else none
+  | .skip res :: ws => bif Nat.blt j capE && hasFN (facts X st.env res) mx j then some ws else none
   | _ => none
 
 /-- Signature cells at the slots `ms`. -/
@@ -1645,19 +1654,21 @@ def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then 
 
 /-- **The heap check with calls and loops, one certificate.** The parameters `V.n i`, the preconditions over them, no
 ghost value named, the entry state, then the pass over the body, or a loop helper's
-(`term = [(.val 0, end)]`, no returned word). -/
-noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Bool :=
+(`term = [(.val 0, end)]`, no returned word). The pass starts on the path `root`: branch conditions that hold on every
+path of the body (an arm of a split with `HCert.rooted`, its selector's; else none). -/
+noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (root : List CCond := []) :
+    Bool :=
   paramsN f.params 0 && preOver f.params.length H.sig.pre &&
     H.sig.term.all (fun p ↦ idxOver f.params.length p.1 && idxOver f.params.length p.2) && noGhost f &&
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas &&
     H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
       (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦ (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩ with
+        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, root, EQ, H.fas, H.ders, H.fac, H.far⟩ with
         | some st0 => match H.sig.term with
-          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩
+          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, root, EQ, H.fas, H.ders, H.fac, H.far⟩
               (bodyC H.dups f.body) st0).isSome
           | [(.val 0, ei)] => H.sig.retM.isEmpty && H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty &&
-            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩ f ei st0
+            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, root, EQ, H.fas, H.ders, H.fac, H.far⟩ f ei st0
           | _ => false
         | none => false
 
@@ -1678,17 +1689,32 @@ noncomputable def readsArms (R : Trie (List (ℕ × ℕ × Wit))) (f : Fn) (H : 
   | _, [] => true
   | r, a :: as => (H.arm a).readT.seq (fun Ra ↦ readsIn R Ra (selL H.sel r f.body)) && readsArms R f H (r + 1) as
 
+/-- **The selector `V.n x` is read on every returning path** of a block: a `match` or a `dispatch` on it at the top
+level, no `ret` at any depth in a statement before it. -/
+def selRuns (x : ℕ) (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false
+    (fun s _ r ↦ match s with
+      | .match_ y _ => selIs x y || Memory.Stmt.noRet s && r
+      | .dispatch y .. => selIs x y || r
+      | s => Memory.Stmt.noRet s && r) ss
+
+/-- **The path the check of arm `r` starts on**: the arm's condition where the certificate asks (`HCert.rooted`), else
+none. -/
+def armRoot (H : HCert) (r : ℕ) : List CCond := bif H.rooted then [.arm H.sel r] else []
+
 /-- **A split's shared checks**: the parameters, no ghost value, the words at cells, no termination fact, at least one
-arm and at most `n` arms at every `match` and `dispatch` on the selector, each arm's reads covering the
-certificate's. -/
+arm and at most `n` arms at every `match` and `dispatch` on the selector, the selector read on every returning path
+(`selRuns`) where the arms start on their conditions (`HCert.rooted`), each arm's reads covering the certificate's. -/
 noncomputable def splitOk (f : Fn) (H : HCert) : Bool :=
   paramsN f.params 0 && noGhost f && dersOk H.ders && H.sig.term.isEmpty && Nat.blt 0 H.arms.length &&
-    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length f.body && H.readT.seq fun R ↦ readsArms R f H 0 H.arms
+    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length f.body && (!H.rooted || selRuns H.sel f.body) &&
+    H.readT.seq fun R ↦ readsArms R f H 0 H.arms
 
-/-- Each arm's check (`heapOkC1` at the function at its arm), arms from `r`. -/
+/-- Each arm's check (`heapOkC1` at the function at its arm, from the path `armRoot`), arms from `r`. -/
 noncomputable def selArmsOk (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : ℕ → List HArm → Bool
   | _, [] => true
-  | r, a :: as => heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) && selArmsOk pows sigOf f H (r + 1) as
+  | r, a :: as => heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) (armRoot H r) &&
+      selArmsOk pows sigOf f H (r + 1) as
 
 /-- **The heap check with calls and loops**: `heapOkC1`, or, the certificate split at a selector (`HCert.arms`), its
 shared checks (`splitOk`) and each arm's (`selArmsOk`). -/
@@ -1723,13 +1749,14 @@ theorem heapOkC_cases {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCe
 theorem splitOk_spec {f : Fn} {H : HCert} (h : splitOk f H = true) :
     paramsN f.params 0 = true ∧ noGhost f = true ∧ dersOk H.ders = true ∧ H.sig.term = [] ∧ 0 < H.arms.length ∧
       H.arms.length < capE ∧ armLeL H.sel H.arms.length f.body = true ∧
-      readsArms H.readT f H 0 H.arms = true := by
-  simp only [splitOk, Bool.and_eq_true, Nat.blt_eq, List.isEmpty_iff, Trie.seq_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+      (H.rooted = true → selRuns H.sel f.body = true) ∧ readsArms H.readT f H 0 H.arms = true := by
+  simp only [splitOk, Bool.and_eq_true, Nat.blt_eq, List.isEmpty_iff, Trie.seq_eq, Bool.or_eq_true,
+    Bool.not_eq_true'] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, fun hr ↦ h8.resolve_left (by rw [hr]; decide), h9⟩
 
 theorem selArmsOk_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} {a : HArm}
-    {as : List HArm} (h : heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) = true)
+    {as : List HArm} (h : heapOkC1 pows sigOf (selF H.sel r f) (H.arm a) (armRoot H r) = true)
     (hs : selArmsOk pows sigOf f H (r + 1) as = true) : selArmsOk pows sigOf f H r (a :: as) = true := by
   simp [selArmsOk, h, hs]
 

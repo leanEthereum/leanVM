@@ -101,24 +101,6 @@ theorem getD_toArray_map_range {α : Type} (f : ℕ → α) (x : α) {n i : ℕ}
 
 /-! ## Logarithms -/
 
-theorem idxBelow_lt (w : ℕ) : ∀ (tab : List ℕ) (i m : ℕ), 0 < m → idxBelow w tab i m < i + m
-  | [], _, _, hm => by simp only [idxBelow]; omega
-  | _ :: _, _, 0, hm => absurd hm (by omega)
-  | t :: ts, i, m + 1, _ => by
-    simp only [idxBelow]
-    split
-    · omega
-    · rcases m with _ | m
-      · cases ts <;> simp only [idxBelow] <;> omega
-      · have := idxBelow_lt w ts (i + 1) (m + 1) (by omega)
-        omega
-
-theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWith lanes x b < b := by
-  unfold logGTWith
-  split
-  · simpa using idxBelow_lt _ lanes 0 b hb
-  · exact hb
-
 /-- **The exponent `k < b` with `x = g^k`, off the lane table** (`0` if none): one lookup where
 `logGTWith` searches the lanes (`logGTR_eq`). -/
 def logGTR (d : Dict) (x : E) (b : ℕ) : ℕ :=
@@ -198,6 +180,45 @@ theorem gLogR_eq {d : Dict} {dl₀ : K → Option ℕ} (h : DiscreteLogSpec (dlR
     gLogR d dl₀ x = B1.Main.gLog x := by
   rw [← gLogWith_eq h]
   rfl
+
+/-- **The exponent below `512` off the lane table**, `0` if the table has none below `512`: one
+lookup, never the fallback logarithm. -/
+def idxLogR (d : Dict) (x : E) : ℕ :=
+  match d.get (tagKey tagLanes (laneCode (x.limb 0))) with
+  | 0 => 0
+  | c + 1 => if c < 512 then c else 0
+
+/-- **The lane table holds the first `512` powers** (or more): the bound of the readers'
+`idxLogR`. -/
+def Lanes512 (d : Dict) : Prop := ∃ N, PowsOK d tagLanes N ∧ N ≤ 2 ^ 64 - 1 ∧ 512 ≤ N
+
+theorem Lanes512.lanes256 {d : Dict} (hl : Lanes512 d) : Lanes256 d :=
+  let ⟨N, hd, hN, h512⟩ := hl
+  ⟨N, hd, hN, by omega⟩
+
+/-- **Off a lane table of the first `512` powers, the lookup is `gLogR` where it is below `512`**,
+else `0`. -/
+theorem Lanes512.idxLogR_eq {d : Dict} (hl : Lanes512 d) {dl₀ : K → Option ℕ}
+    (hdl : DiscreteLogSpec (dlR d dl₀)) (x : E) :
+    idxLogR d x = if gLogR d dl₀ x < 512 then gLogR d dl₀ x else 0 := by
+  obtain ⟨N, hd, -, h512⟩ := hl
+  unfold idxLogR gLogR
+  rcases hg : d.get (tagKey tagLanes (laneCode (x.limb 0))) with _ | c
+  · rcases hn : dlR d dl₀ (x.limb 0) with _ | n
+    · simp
+    · have hs := (hdl _ n).1 hn
+      have hnot : ¬n < 512 := fun hlt ↦ by
+        have := (hd _ n).2 ⟨by omega, hs.1⟩
+        rw [laneCode] at hg
+        omega
+      dsimp only
+      split_ifs <;> omega
+  · have hdlr : dlR d dl₀ (x.limb 0) = some c := by
+      unfold dlR
+      rw [hg]
+    rw [hdlr]
+    dsimp only
+    split_ifs <;> omega
 
 /-- `gLogR` of each word. -/
 def gLogList (d : Dict) (dl₀ : K → Option ℕ) : List E → List ℕ

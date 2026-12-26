@@ -49,7 +49,8 @@ as they are. `--report` appends one row per literal: file, line, class, literal,
 from `lean_vm`; then `scripts/val-names/gen.py` writes the names' data.
 """
 import os, re, subprocess, sys
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path += [HERE, os.path.join(HERE, "..")]  # `-I` leaves the script's directory out
 import coredata  # noqa: E402
 
 import gen  # noqa: E402

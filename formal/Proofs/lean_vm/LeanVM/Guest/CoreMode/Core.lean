@@ -111,25 +111,49 @@ guaranteeing a pointer run (its path's `frameAddr`s hold again at the next itera
 noncomputable def faTail (Cf : CFun) : Bool :=
   ((Cf.sm Cf.fn.id).isSome || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body
 
-/-- What an event writes whatever the reader: an atom's write, a call's guaranteed cells and runs. -/
-def EvWS (sigOf : FnId → HSig) (σ : Val) : Ev → K → Prop
+/-- What an event writes, for a semantic obligation: an atom's write, a call's guaranteed cells and runs, and the
+cells its guaranteed pointer facts and pointer runs name at the reader. -/
+def EvWS (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
   | .atom a, x => Writes σ a x
-  | .call f args rets, x => SigSet (sigOf f).post (sigOf f).postR ((args ++ rets).map σ) x
+  | .call f args rets, x => SigSet (sigOf f).post (sigOf f).postR ((args ++ rets).map σ) x ∨
+      PtrSigSet rd (sigOf f).postP (sigOf f).postPR ((args ++ rets).map σ) x
   | _, _ => False
 
-/-- **Written after the events `es`, whatever the reader**: `WrittenC` without the pointer facts, which a reader
-names: the own preconditions' cells and runs, an atom's write, a call's guaranteed cells and runs. -/
-def WrittenS (sigOf : FnId → HSig) (H : HCert) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) : Prop :=
-  SigSet H.sig.pre H.sig.preR (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvWS sigOf σ e x
+/-- **Written after the events `es`**, for a semantic obligation: `WrittenC` without the own pointer preconditions,
+the frame run cells at reads and a call's runs at words: the own preconditions' cells and runs, an atom's write, a
+call's guaranteed cells, runs, pointer facts and pointer runs. -/
+def WrittenS (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) :
+    Prop :=
+  SigSet H.sig.pre H.sig.preR (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvWS sigOf rd σ e x
 
 theorem WrittenS.writtenC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
-    {x : K} (h : WrittenS sigOf H σ ws0 es x) : WrittenC sigOf H rd σ ws0 es x :=
+    {x : K} (h : WrittenS sigOf H rd σ ws0 es x) : WrittenC sigOf H rd σ ws0 es x :=
   h.imp .inl fun ⟨e, he, hw⟩ ↦ ⟨e, he, by
     cases e with
     | atom a => exact .inl hw
-    | call f args rets => exact .inl hw
+    | call f args rets => exact hw.imp id .inl
     | inK c => cases hw
     | skip f args => cases hw⟩
+
+/-- **A run a call's callee guarantees is written after the events.** -/
+theorem WrittenS.of_callR {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
+    {g : FnId} {args rets : List V} {q : CRun} {y : K} (he : Ev.call g args rets ∈ es) (hq : q ∈ (sigOf g).postR)
+    (hy : q.Set (slotW ((args ++ rets).map σ)) y) : WrittenS sigOf H rd σ ws0 es y :=
+  .inr ⟨_, he, .inl (.inr ⟨q, hq, hy⟩)⟩
+
+/-- **A cell a call's callee guarantees is written after the events.** -/
+theorem WrittenS.of_callC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
+    {g : FnId} {args rets : List V} {c : CCell} (he : Ev.call g args rets ∈ es) (hc : c ∈ (sigOf g).post) :
+    WrittenS sigOf H rd σ ws0 es (c.addrW (slotW ((args ++ rets).map σ))) :=
+  .inr ⟨_, he, .inl (.inl ⟨c, hc, rfl⟩)⟩
+
+/-- **A cell behind a pointer run a call's callee guarantees is written after the events**: past the word the reader
+has at a cell `a` of the run, at one of its offsets. -/
+theorem WrittenS.of_callPR {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
+    {g : FnId} {args rets : List V} {p : CRun × List ℕ} {a y : K} (he : Ev.call g args rets ∈ es)
+    (hp : p ∈ (sigOf g).postPR) (ha : p.1.Set (slotW ((args ++ rets).map σ)) a) (hy : PtrSet rd a p.2 y) :
+    WrittenS sigOf H rd σ ws0 es y :=
+  .inr ⟨_, he, .inr (.inr ⟨p, hp, a, ha, hy⟩)⟩
 
 /-- **The addresses the semantic contracts give written after the events `pre`**: the own contract's entry set at the
 parameters' words, and the return set of each call entered among `pre`, at its words. -/
@@ -154,18 +178,18 @@ structure SemF (Cf : CFun) (rd : Reader) (σ : Val) : Prop where
   call : ∀ t g, Trie.get Cf.ents t = some g → g ≠ Cf.fn.id → ∀ pre args rets es vs S,
     walk σ Cf.fn.body = .ret (pre ++ Ev.call g args rets :: es) vs →
     Cf.sm g = some S → S.np = args.length ∧ S.nr = rets.length ∧ ∀ y, S.pre rd (args.map σ) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y
   tail : ∀ pre args es vs S, walk σ Cf.fn.body = .ret (pre ++ Ev.call Cf.fn.id args [] :: es) vs →
     Cf.sm Cf.fn.id = some S → S.np = args.length ∧ S.nr = 0 ∧ ∀ y, S.pre rd (args.map σ) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y ∨ FaS σ pre y
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y ∨ SemW Cf rd σ pre y ∨ FaS σ pre y
   ret : ∀ es vs S, walk σ Cf.fn.body = .ret es vs → Cf.sm Cf.fn.id = some S → ∀ y,
     S.post rd (Cf.fn.params.map σ ++ vs.map σ) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y ∨
         (faNeed Cf = true ∧ FAW σ Cf.H.fas es y)
   xpre : ∀ q ∈ Cf.xpre, ∀ y, q.Set (slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ)) y → SemW Cf rd σ [] y
   xpost : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ q ∈ Cf.xpost, ∀ y,
     q.Set (slotW (Cf.fn.params.map σ ++ vs.map σ)) y →
-      WrittenS Cf.sigOf Cf.H σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y
+      WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es y ∨ SemW Cf rd σ es y
 
 /-- **No semantic contract in sight**: the obligations of a function with none, whose callees have none, with no run
 exempt from the static checks. -/

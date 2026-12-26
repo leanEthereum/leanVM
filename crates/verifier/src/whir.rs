@@ -3,7 +3,7 @@
 use crate::field::{E, K, powers};
 use crate::hash::Digest;
 use crate::layout::{MAX_STACKED_LOG, MIN_STACKED_LOG};
-use crate::multilinear::{eq_eval, multilinear_eval};
+use crate::multilinear::{eq_eval, multilinear_eval, poly_eval};
 use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
 
@@ -24,7 +24,7 @@ pub const RESIDUAL_MAX_LOG: usize = 5;
 /// Before each level's query message: its positions and, below the final level, the level's lambda.
 pub const QUERY_GRINDING_BITS: u32 = 17;
 
-// A fold raises the rate by its size minus the domain's reduction (`derive_config`).
+// A fold raises the rate by its size minus the domain's reduction (`WhirConfig::new`).
 const _: () = assert!(RS_DOMAIN_INITIAL_REDUCTION_FACTOR <= INITIAL_FOLDING_FACTOR);
 const _: () = assert!(RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR <= SUBSEQUENT_FOLDING_FACTOR);
 // The recursion guest rotates the terminal point left by the lane fold to index it by witness coordinate, and the
@@ -40,10 +40,60 @@ const WHIR_QUERIES: [[&[usize]; MAX_STACKED_LOG - MIN_STACKED_LOG + 1]; MAX_LOG_
     [&[56,32,22], &[56,32,22], &[56,32,23], &[56,32,23], &[56,32,23,17], &[56,32,23,17], &[56,32,23,18], &[56,32,23,18], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,15], &[56,32,23,18,15,12], &[57,32,23,18,15,12], &[57,33,23,18,15,12]],
 ];
 
+/// The shape of the opening of `2^log_n` words: each level's fold count, rate exponent, query count and fold grind.
 pub struct WhirConfig {
+    pub log_n: usize,
     pub log_inv_rates: Vec<usize>,
     pub folds: Vec<usize>,
     pub queries: &'static [usize],
+    /// The bits of the proof of work before each fold challenge of a level. leanVM's are zero.
+    pub fold_grinding_bits: Vec<u32>,
+}
+
+impl WhirConfig {
+    /// The ladder of `2^log_n` words at `log_inv_rate`, with a query count and a fold grind for each level.
+    ///
+    /// Level 0 folds [`INITIAL_FOLDING_FACTOR`] variables and the domain then shrinks by `initial_reduction` bits.
+    /// Every later level folds `subsequent_fold` variables, or the ones left, and the domain shrinks by
+    /// [`RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR`] bits, until at most [`RESIDUAL_MAX_LOG`] variables remain. A fold
+    /// raises the rate exponent by its size minus the domain's reduction, so the caller must keep `initial_reduction`
+    /// at most [`INITIAL_FOLDING_FACTOR`] and `subsequent_fold` at least the later reduction.
+    pub fn new(
+        log_n: usize,
+        log_inv_rate: usize,
+        initial_reduction: usize,
+        subsequent_fold: usize,
+        queries: &'static [usize],
+        fold_grinding_bits: Vec<u32>,
+    ) -> Result<Self, VerifierError> {
+        let mut folds = vec![INITIAL_FOLDING_FACTOR];
+        let mut log_inv_rates = vec![log_inv_rate];
+        let mut remaining = log_n
+            .checked_sub(INITIAL_FOLDING_FACTOR)
+            .ok_or(VerifierError::WhirShape)?;
+        while remaining > RESIDUAL_MAX_LOG {
+            let reduction = if folds.len() == 1 {
+                initial_reduction
+            } else {
+                RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR
+            };
+            log_inv_rates.push(log_inv_rates[log_inv_rates.len() - 1] + folds[folds.len() - 1] - reduction);
+            let fold = subsequent_fold.min(remaining);
+            remaining -= fold;
+            folds.push(fold);
+        }
+        require(
+            queries.len() == folds.len() && fold_grinding_bits.len() == folds.len(),
+            VerifierError::QueryCountLadder,
+        )?;
+        Ok(Self {
+            log_n,
+            log_inv_rates,
+            folds,
+            queries,
+            fold_grinding_bits,
+        })
+    }
 }
 
 /// The tabulated query counts at stacked size `log_n` and rate, `None` outside the admitted shapes.
@@ -55,29 +105,61 @@ pub fn whir_queries(log_n: usize, log_inv_rate: usize) -> Option<&'static [usize
         .copied()
 }
 
-/// The opening shape at this size and rate: the ladder geometry, then the tabulated query counts.
+/// leanVM's opening shape at this size and rate: the ladder of this file's constants, the tabulated query counts and no
+/// fold grind.
 pub fn derive_config(log_n: usize, log_inv_rate: usize) -> Result<WhirConfig, VerifierError> {
     let queries = whir_queries(log_n, log_inv_rate).ok_or(VerifierError::WhirShape)?;
-    let mut folds = vec![INITIAL_FOLDING_FACTOR];
-    let mut log_inv_rates = vec![log_inv_rate];
-    let mut remaining = log_n - INITIAL_FOLDING_FACTOR;
-    while remaining > RESIDUAL_MAX_LOG {
-        let reduction = if folds.len() == 1 {
-            RS_DOMAIN_INITIAL_REDUCTION_FACTOR
-        } else {
-            RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR
-        };
-        log_inv_rates.push(log_inv_rates[log_inv_rates.len() - 1] + folds[folds.len() - 1] - reduction);
-        let fold = SUBSEQUENT_FOLDING_FACTOR.min(remaining);
-        remaining -= fold;
-        folds.push(fold);
-    }
-    require(queries.len() == folds.len(), VerifierError::QueryCountLadder)?;
-    Ok(WhirConfig {
-        log_inv_rates,
-        folds,
+    WhirConfig::new(
+        log_n,
+        log_inv_rate,
+        RS_DOMAIN_INITIAL_REDUCTION_FACTOR,
+        SUBSEQUENT_FOLDING_FACTOR,
         queries,
-    })
+        vec![0; queries.len()],
+    )
+}
+
+/// The Merkle trees of an opening's oracles: how a root is read, and how leaves open against it.
+pub trait Tree {
+    type Root: Copy;
+
+    /// Reads the root of the next oracle, bound into the transcript.
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<Self::Root, VerifierError>;
+
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`: each leaf is
+    /// `leaf_words - row_words` zeros, then the row the proof carries.
+    fn open(
+        &mut self,
+        transcript: &mut Transcript,
+        root: Self::Root,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError>;
+}
+
+/// leanVM's tree, of Keccak-256.
+pub struct KeccakTree;
+
+impl Tree for KeccakTree {
+    type Root = Digest;
+
+    fn next_root(&mut self, transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+        transcript.next_digest()
+    }
+
+    fn open(
+        &mut self,
+        transcript: &mut Transcript,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        transcript.merkle(root, height, queries, row_words, leaf_words)
+    }
 }
 
 /// Regroup a level's leaf words into the E values they encode, three per lane.
@@ -213,24 +295,42 @@ struct GluedClaim {
     weight_at: WeightAt,
 }
 
-/// Verify the base-field multilevel opening with a one-point terminal check.
+/// A level's `rounds` fold rounds on `claim`, each a degree-2 sumcheck round whose challenge follows a grind of
+/// `grinding_bits`: the challenges and the claim at them.
+fn fold_rounds(
+    transcript: &mut Transcript,
+    mut claim: E,
+    rounds: usize,
+    grinding_bits: u32,
+) -> Result<(Vec<E>, E), VerifierError> {
+    let mut point = Vec::with_capacity(rounds);
+    for _ in 0..rounds {
+        let message = transcript.sumcheck_round_poly(3, claim, None)?;
+        transcript.grind_check(grinding_bits)?;
+        let challenge = transcript.sample();
+        point.push(challenge);
+        claim = poly_eval(&message, challenge);
+    }
+    Ok((point, claim))
+}
+
+/// Verify the base-field multilevel opening at `config`, in `tree`, with a one-point terminal check.
 ///
 /// Each fold round is a degree-2 sumcheck round, its challenge folding the next lane variable of the oracle and of the
 /// weight, so the folds are the weight's point. A non-final level then commits the folded polynomial, and glues its
 /// OOD claim and its queries, each opened row folded as the lanes were. The final level sends the folded polynomial,
 /// checks the queries against it, and closes with a sumcheck over it. Level 0 commits the first `lanes` of its lanes,
 /// the others zero.
-pub fn verify_whir(
+pub fn verify_whir<T: Tree>(
     transcript: &mut Transcript,
-    log_n: usize,
+    tree: &mut T,
+    config: &WhirConfig,
     lanes: usize,
-    log_inv_rate: usize,
     target: E,
-    root: Digest,
+    root: T::Root,
     evaluate_basis: &dyn Fn(&[E]) -> E,
 ) -> Result<(), VerifierError> {
-    let config = derive_config(log_n, log_inv_rate)?;
-    let levels = config.folds.len();
+    let (log_n, levels) = (config.log_n, config.folds.len());
 
     let mut claim = target;
     let mut folds: Vec<E> = Vec::new();
@@ -238,7 +338,7 @@ pub fn verify_whir(
     let mut current_root = root;
 
     for (level, (&fold_count, &level_rate)) in config.folds.iter().zip(&config.log_inv_rates).enumerate() {
-        let (level_folds, folded) = sumcheck(transcript, claim, 3, &vec![None; fold_count])?;
+        let (level_folds, folded) = fold_rounds(transcript, claim, fold_count, config.fold_grinding_bits[level])?;
         claim = folded;
         folds.extend(&level_folds);
 
@@ -262,7 +362,7 @@ pub fn verify_whir(
             let residual = transcript.next_scalars(1 << mu)?;
             transcript.grind_check(QUERY_GRINDING_BITS)?;
             let queries = sample_queries(transcript, depth, config.queries[level]);
-            let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
+            let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
             if transcript.checked() {
                 let subspace = Subspace::new(mu);
                 for (&query, row) in queries.iter().zip(words) {
@@ -287,7 +387,7 @@ pub fn verify_whir(
             return require(terminal == claim, VerifierError::WhirTerminal);
         }
 
-        let next_root = transcript.next_digest()?;
+        let next_root = tree.next_root(transcript)?;
         let ood_point = transcript.samples(mu);
         let ood_value = transcript.next_scalar()?;
         // The queries and lambda, one message.
@@ -295,7 +395,7 @@ pub fn verify_whir(
         let queries = sample_queries(transcript, depth, config.queries[level]);
         let lambda = transcript.sample();
         let query_weights = powers(lambda, queries.len());
-        let words = transcript.merkle(current_root, depth, &queries, row_words, leaf_words)?;
+        let words = tree.open(transcript, current_root, depth, &queries, row_words, leaf_words)?;
         let batched: E = words
             .iter()
             .zip(&query_weights)

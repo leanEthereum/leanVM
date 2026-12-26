@@ -251,7 +251,7 @@ theorem loop0_slots {rd : Reader} (hm : MemOk rd) {n N : ℕ} {ch mk entries : E
     (h0 : ∃ s ≤ N, RecOk rd (monoRecAt ch 0) entries (slotCells * s))
     (hk : 0 < n → KidE rd fn_idx% «child_claim_list_mono_loop0» [1, gen ^ n, ch, mk] []) :
     ∀ q, q ≤ n → ∃ s ≤ N, RecOk rd (monoRecAt ch q) entries (slotCells * s) := fun q hq ↦
-  loop_slots hm (coreProgram_find?_at (j := idx% «child_claim_list_mono_loop0») rfl) cBig_eq (by decide) (by decide)
+  loop_slots hm (find% «child_claim_list_mono_loop0») cBig_eq (by decide) (by decide)
     mlp_linked0 (by decide +kernel) loop0_gaps hn hN n 0 (by omega) (fun q' _ h ↦ hrec q' h) h0
     (by rw [pow_zero]; exact hk) q (Nat.zero_le _) hq
 
@@ -261,7 +261,7 @@ theorem loop1_slots {rd : Reader} (hm : MemOk rd) {n N : ℕ} {ch mk entries : E
     (h0 : ∃ s ≤ N, RecOk rd (monoRecAt ch 0) entries (slotCells * s))
     (hk : 0 < n → KidE rd fn_idx% «child_claim_list_mono_loop1» [1, gen ^ n, ch, mk] []) :
     ∀ q, q ≤ n → ∃ s ≤ N, RecOk rd (monoRecAt ch q) entries (slotCells * s) := fun q hq ↦
-  loop_slots hm (coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl) cGroup_eq (by decide) (by decide)
+  loop_slots hm (find% «child_claim_list_mono_loop1») cGroup_eq (by decide) (by decide)
     mlp_linked1 (by decide +kernel) loop1_gaps hn hN n 0 (by omega) (fun q' _ h ↦ hrec q' h) h0
     (by rw [pow_zero]; exact hk) q (Nat.zero_le _) hq
 

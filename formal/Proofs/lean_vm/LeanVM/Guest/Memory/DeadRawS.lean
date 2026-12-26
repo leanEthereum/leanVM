@@ -1,0 +1,24 @@
+/-
+  LeanVM.Guest.Memory.DeadRawS
+
+  `main_loop4`'s body names no dead value but as a range row's unread second output: `deadB`, by the kernel.
+-/
+
+module
+
+public import LeanVM.Guest.Memory.DeadList
+import LeanVM.Guest.CoreRef
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+/-- **`main_loop4`'s body** is `atomDeadOk` throughout. -/
+theorem deadBody_rawS : listDeadOk (deadList (fn_idx% «main_loop4»)) (fn% «main_loop4»).body = true :=
+  listDeadB_sound (m := deadMask lDeadIdx) (by decide +kernel) _ (by rw [← deadB.kc_eq]; decide +kernel)
+
+end
+
+end LeanVM.Guest.Memory

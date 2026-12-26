@@ -204,6 +204,27 @@ private theorem claim_vec40Of {b l : List UInt8} (hl : 40 ≤ b.length) (hb : �
       List.getD_eq_getElem?_getD, List.getElem?_drop]
     rw [← List.getD_eq_getElem?_getD, hb _ (by omega), Nat.add_comm, List.getD_eq_getElem?_getD]
 
+/-- Bytes `a` to `b` of cells, read off all the cells' bytes. -/
+theorem getD_cellsBytesRange {cells : List E} {a b i : ℕ} (hi : i < b - a) :
+    (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).getD (a + i) 0 := by
+  simp only [Node.cellsBytesRange, List.getD_eq_getElem?_getD,
+    List.getElem?_take, hi, ↓reduceIte, List.getElem?_drop]
+
+/-- **A leanPCS statement of cells**, their bytes read once (`pcsOfCells_eq`): their first `40`
+bytes. -/
+def pcsOfCells (cells : List E) : LeanPcs.Statement :=
+  vec40Of (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray 40 0 0
+
+theorem pcsOfCells_eq (cells : List E) : Node.pcsStatementOfCells cells = pcsOfCells cells := by
+  refine Vector.ext fun i hi ↦ ?_
+  have h := getD_cellsBytesRange (cells := cells) (a := 0) (b := 40) (i := i) (by omega)
+  rw [Nat.zero_add] at h
+  simp only [Node.pcsStatementOfCells, Node.bytesVector, pcsOfCells, vec40Of, Vector.getElem_ofFn,
+    List.getD_toArray, hi, ↓reduceIte, Nat.zero_add]
+  exact h
+
+ram_rewrite pcsOfCells_eq
+
 /-! ## A statement's claims from their five cells (`Guest/ClaimCells.lean`), the bytes read once -/
 
 /-- A claim's five cells' `80` bytes, as an array. -/

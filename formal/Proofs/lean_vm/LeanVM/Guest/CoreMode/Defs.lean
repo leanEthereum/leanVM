@@ -307,9 +307,11 @@ def sigOfL (id : FnId) (s : HSig) (l : List (FnId × HSig)) (f : FnId) : HSig :=
 def HSig.empty : HSig := {}
 
 /-- **One arm of a certificate split at a selector** (`HCert.arms`): the per-arm parts of a certificate, the
-others shared. -/
+others shared. Its residuals are `resAt.2` of the certificate's from the `resAt.1`-th (`HCert.arm`), which its
+witnesses number from `0`. -/
 structure HArm where
   reads : List (ℕ × List (ℕ × ℕ × Wit))
+  resAt : ℕ × ℕ
   calls : List (List Wit) := []
   rets : List (List Wit) := []
   divs : List ℕ := []
@@ -359,12 +361,21 @@ structure HCert where
   read of every arm. -/
   sel : ℕ := 0
   arms : List HArm := []
+  /-- With a split, each arm `r` is checked on the path holding its condition `arm sel r` (`HeapC.lean`,
+  `selArmsOk`), the selector then read on every returning path (`selRuns`). -/
+  rooted : Bool := false
   deriving Repr, Inhabited
 
-/-- **The certificate of arm `a`** of a split: its per-arm parts, the shared ones `H`'s, no split. -/
+/-- **The certificate of arm `a`** of a split: its per-arm parts, its residuals among `H`'s (`HArm.resAt`), the
+shared parts `H`'s, no split. -/
 def HCert.arm (H : HCert) (a : HArm) : HCert :=
-  { sig := H.sig, reads := a.reads, res := H.res, calls := a.calls, rets := a.rets, divs := a.divs, hvs := a.hvs,
-    gargs := H.gargs, eqs := a.eqs, fas := H.fas, fac := H.fac, far := H.far, ders := H.ders, dups := a.dups }
+  { sig := H.sig, reads := a.reads, res := (H.res.drop a.resAt.1).take a.resAt.2, calls := a.calls, rets := a.rets,
+    divs := a.divs, hvs := a.hvs, gargs := H.gargs, eqs := a.eqs, fas := H.fas, fac := H.fac, far := H.far,
+    ders := H.ders, dups := a.dups }
+
+/-- An arm's residuals are the certificate's. -/
+theorem HCert.arm_res_sub (H : HCert) (a : HArm) {r : CRes} (h : r ∈ (H.arm a).res) : r ∈ H.res :=
+  List.mem_of_mem_drop (List.mem_of_mem_take (show r ∈ (H.res.drop a.resAt.1).take a.resAt.2 from h))
 
 /-- A value's number, `n` for `V.n n`. -/
 def vnum (v : V) : Option ℕ := bif v.path.isEmpty && Nat.beq v.tag 0 then some v.idx else none

@@ -20,13 +20,15 @@ fast_copy_modules Spec Security LeanVM.Cli LeanVM.Core.Word LeanVM.Guest.Accepta
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
 
 `lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
-(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 5`): a real
+(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 6`): a real
 aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
 
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
-  signature verifies and every signature claim is a raw signature's or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
+  signature verifies and every signature claim is a raw signature's or a child's, every raw leanPCS
+  statement is that of its claims with their openings accepted and every listed statement is a raw
+  one or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Spec/Guest/Prover.lean`)
   are the Rust streams, stream by stream and entry by entry;
@@ -60,12 +62,13 @@ def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
     (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
     w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x.toE) 0 == 0
 
-/-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
-declared, by raw signatures or in the children's lists (the sub-multiset, by counts), each by name. -/
-def held {α W : Type} [BEq α] (children : List Child) (kind : String) (claims : List α)
+/-- Every raw item of a kind (a `raw`: a signature, a statement) verifies, and every claim of the
+kind is held as often as it is declared, by raw items or in the children's lists (the sub-multiset,
+by counts), each by name. -/
+def held {α W : Type} [BEq α] (children : List Child) (kind raw : String) (claims : List α)
     (raws : List (α × W)) (verifies : α → W → Bool) (listOf : Child → List α) :
     List (String × Bool) :=
-  raws.zipIdx.map (fun ((claim, σ), i) => (s!"{kind} raw signature {i} verifies", verifies claim σ)) ++
+  raws.zipIdx.map (fun ((claim, σ), i) => (s!"{kind} raw {raw} {i} verifies", verifies claim σ)) ++
     claims.zipIdx.map fun (claim, i) => (s!"{kind} claim {i} held as often as declared",
       claims.count claim ≤ (raws.map (·.1)).count claim +
         (children.map fun ch => (listOf ch).count claim).sum)
@@ -82,12 +85,16 @@ def nodeRel (c : Case) : List (String × Bool) :=
     [(s!"child {i}'s deferred claim is shaped", shaped ch.statement.deferredClaim),
       (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
-  held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
+  held w.children "leanXMSS" "signature" s.claims.xmss w.xmssSignatures (fun cl σ
       => LeanXmss.verify cl.1 cl.2 σ)
     (·.statement.claims.xmss) ++
-  held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
+  held w.children "leanSPHINCS" "signature" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
+  held w.children "leanPCS" "statement" s.claims.pcs w.pcsStatements (fun statement openings =>
+      LeanPcs.statement (openings.map (·.1)) == some statement &&
+        openings.all fun (claim, proof) => LeanPcs.verify claim proof)
+    (·.statement.claims.pcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
       [("the DA digest is the directly checked claim's", digestEq s.claims.daDigest
@@ -115,9 +122,9 @@ def limits (c : Case) : List (String × Bool) :=
   ([(s!"at most {Batch.maxRecursions} children", w.children.length ≤ Batch.maxRecursions),
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
-        w.xmssSignatures.length w.sphincsSignatures.length
-        (w.children.map fun ch =>
-          ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length).sum ≤ nodeBudget)] :
+        w.xmssSignatures.length w.sphincsSignatures.length (w.pcsStatements.map (·.2.length)).sum
+        (w.children.map fun ch => ch.statement.claims.xmss.length +
+          ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))
 
 def showLimbs (x : E) : String :=
@@ -204,6 +211,7 @@ def main (args : List String) : IO UInt32 := do
     let c ← readCase path
     IO.println s!"case {c.name} ({path}): {c.witness.children.length} children, \
       {c.statement.claims.xmss.length} leanXMSS, {c.statement.claims.sphincs.length} leanSPHINCS, \
+      {c.statement.claims.pcs.length} leanPCS ({c.witness.pcsStatements.length} raw), \
       {if c.witness.daMatrix.isSome then "a blob matrix" else "no blob matrix"}, DA digest \
       {if c.statement.claims.daDigest == zeroDigest then "zero" else "nonzero"}, read in {(← IO.monoMsNow) - start} ms"
     let report := fun (what : String) (problem : Option String) (time : Nat) => do

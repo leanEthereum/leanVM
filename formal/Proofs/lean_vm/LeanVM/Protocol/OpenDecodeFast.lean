@@ -97,7 +97,8 @@ theorem firstFrom_or {P Q : Opening → Bool} : ∀ {ops : List Opening} {n : �
 
 private theorem sib_ne (i : ℕ) : sibling i ≠ i := by unfold sibling; split <;> omega
 
-private theorem sib_sib (i : ℕ) : sibling (sibling i) = i := by
+/-- A node is its sibling's sibling. -/
+theorem sib_sib (i : ℕ) : sibling (sibling i) = i := by
   unfold sibling
   split <;> split <;> omega
 

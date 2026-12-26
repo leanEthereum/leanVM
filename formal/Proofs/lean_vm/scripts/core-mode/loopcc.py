@@ -24,8 +24,8 @@ HELD = set()
 
 def candidates(S=None):
     """Loop helpers: atoms and calls, the tail `callIf` to itself with a word per parameter, `ret []`; or
-    a body with branches and `match`es, its statements before the tail (nested ones included) atoms, calls, branches,
-    `match`es."""
+    a body with a branch, a `match` or a dispatch, its statements before the tail (nested ones included) atoms, calls,
+    branches, `match`es, dispatches and conditional calls of other functions."""
     out = []
     for k in sorted(I.IS_LOOP):
         params, body = CORE[k]
@@ -39,7 +39,7 @@ def candidates(S=None):
         if k in HELD:
             continue
         # conditional calls of other functions too
-        if kinds & {'ite', 'match'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
+        if kinds & {'ite', 'match', 'dispatch'} and nkinds <= {'a', 'call', 'ite', 'match', 'callIf', 'dispatch'} and \
                 all(I.callee(s[2]) != k for s in I.stmts(body[:-2]) if s[0] == 'callIf'):
             out.append(k)
             continue
@@ -61,11 +61,6 @@ def own_of(k, S, drop=(), extra=()):
         raise No('no self cell')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
-    # a range check or `touch` reads memory only where the loop guarantees no pointer run (a
-    # `frameAddr`'s cells are written at the tail call, `CoreMode.faTail`, which the frame walk checks)
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
-    if mem_read and G['postLP']:
-        raise No('memory read')
     # the parameters' cells the tail call passes on unchanged
     ps = [2 + b for b, a in enumerate(body[-2][3]) if a == params[b]]
     G2 = dict(G)
@@ -91,6 +86,9 @@ def own_of(k, S, drop=(), extra=()):
             raise No('exempt runs and links')
         own.ghosts = [('vg', v) for v in vg]
         own.preR += [x for x in xs if x not in own.preR]
+    # its passed stream's ghost and run (`CoreMode.lkSlotsF`, `sem.py`'s `LK_LOOPS`), last
+    if not sem.lk_ghost(own, k):
+        raise No('passed stream and links')
     if I.loop_params(k)[0] != 0:
         raise No('counter not 0')
     return own
@@ -104,7 +102,6 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
     np = len(params)
     G = S[k]
     own = own_of(k, S, drop, extra)
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     cs = {}
     calls = []
     for s in I.stmts(body[:-2]):
@@ -129,7 +126,7 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
                 raise No('callee arity')
             cs[f] = h
             continue
-        # no pointer cell guaranteed
+        # a callee that guarantees a pointer cell is refused
         h = callc.callee_sig(Gf, len(s[2]), len(s[3]), ext=False)
         # no returned word's monomial at a loop's call
         h.retM = {}
@@ -215,7 +212,8 @@ def infer_one(k, S, hcsig=None, drop=(), extra=()):
             if x not in H.res:
                 H.res.append(x)
     if H.res and not callcres.res_ok(k, H.res):
-        raise No('residuals')
+        # (the first residual no family takes, for `--why`)
+        raise No('residuals: ' + str(next((r for r in H.res if not callcres.res_ok(k, [r])), H.res[0]))[:300])
     return dict(cert=H, cs=hs, own=own)
 
 

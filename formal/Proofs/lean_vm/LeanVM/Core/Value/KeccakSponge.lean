@@ -10,6 +10,7 @@ module
 public import LeanVM.Core.Value.KeccakLayout
 public import Spec.Verifier.Transcript
 public import LeanVM.Core.Word
+public import LeanVM.Protocol.KeccakPad
 import LeanVM.ToMathlib.List
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.Ring
@@ -58,7 +59,8 @@ def absorbChunks : ℕ → KeccakState → List UInt8 → KeccakState
 def digestOf (S : KeccakState) : Digest256 :=
   #v[Keccak.lane S 0, Keccak.lane S 1, Keccak.lane S 2, Keccak.lane S 3]
 
-/-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block. -/
+/-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block,
+`padBytesWith` at `padFirst`. -/
 def padBytes (data : List UInt8) : List UInt8 :=
   data.take (rate * (data.length / rate)) ++ padBlock (data.drop (rate * (data.length / rate)))
 
@@ -204,11 +206,15 @@ def xorByte (cs : List E) (pos v : ℕ) : List E := cs.modify (pos / 16) (· + b
 /-- The cells the last of the `len / 136 + 1` blocks reads up to (`read`). -/
 def padRead (len : ℕ) : ℕ := 17 * (len / rate) / 2 + 9
 
-/-- **The padded cells of a message of `len` bytes**: the cells zero-extended to
-`padRead len`, `0x01` XORed into byte `len` and `0x80` into the last block's last byte. -/
-def padCells (cells : List E) (len : ℕ) : List E :=
-  xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len 0x01)
+/-- **The cells a sponge absorbs for a message of `len` bytes followed by the byte `sfx`**: the
+cells zero-extended to `padRead len`, `sfx` XORed into byte `len` and `0x80` into the last block's
+last byte. -/
+def padCellsWith (sfx : ℕ) (cells : List E) (len : ℕ) : List E :=
+  xorByte (xorByte (cells ++ List.replicate (padRead len - cells.length) 0) len sfx)
     (rate * (len / rate + 1) - 1) 0x80
+
+/-- **The padded cells of a message of `len` bytes**, Keccak-256's: `padCellsWith` at `0x01`. -/
+def padCells (cells : List E) (len : ℕ) : List E := padCellsWith 0x01 cells len
 
 /-! ## Bytes of cells, one at a time -/
 
@@ -288,27 +294,24 @@ theorem getD_xorByte (cs : List E) {pos : ℕ} (v : ℕ) (hpos : pos / 16 < cs.l
   · simp only [Ne.symm h, h, ↓reduceIte, UInt8.xor_zero]
     rcases cs[j / 16]? <;> rfl
 
-/-- The pad bytes' cells hold their byte where `xor_byte` puts it (checked on the sixteen
-positions). -/
-theorem cellByte_byteCell_pad (v : ℕ) (hv : v = 1 ∨ v = 0x80) (p b : ℕ) (hp : p < 16)
-    (hb : b < 16) :
+/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the paddings' `0x01`,
+`0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
+theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h1 : ∀ p, p < 16 → ∀ b, b < 16 → cellByte (byteCell p 1) b = if b = p then 1 else 0 := by
-    decide
-  have h2 : ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p 0x80) b = if b = p then 0x80 else 0 := by
-    decide
-  rcases hv with rfl | rfl
-  · exact h1 p hp b hb
-  · exact h2 p hp b hb
+  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
+      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
+  refine h v ?_ p hp b hb
+  rcases hv with hv | rfl
+  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
+  · exact List.mem_cons_self
 
-/-- `xor_byte` of a pad byte: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_pad (cs : List E) {pos v : ℕ} (hv : v = 1 ∨ v = 0x80)
+/-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
+theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
     (hpos : pos / 16 < cs.length) (j : ℕ) :
     (cellsBytes (xorByte cs pos v)).getD j 0 =
       (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
   rw [getD_xorByte cs v hpos, ← byteCell_mod,
-    cellByte_byteCell_pad v hv _ _ (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))]
+    cellByte_byteCell hv (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))]
   congr 1
   by_cases h : j = pos
   · simp [h]
@@ -324,77 +327,35 @@ theorem length_xorByte (cs : List E) (pos v : ℕ) : (xorByte cs pos v).length =
 theorem getD_padBlock (rest : List UInt8) (hr : rest.length < rate) {i : ℕ} (hi : i < rate) :
     (padBlock rest).getD i 0 =
       rest.getD i 0 ^^^ (if i = rest.length then 1 else 0) ^^^
-        (if i = rate - 1 then 0x80 else 0) := by
-  have hbase : (rest ++ List.replicate (rate - rest.length) 0)[i]? = some (rest.getD i 0) := by
-    by_cases h : i < rest.length
-    · rw [List.getElem?_append_left h, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
-      rfl
-    · rw [List.getElem?_append_right (by omega), List.getElem?_replicate,
-        ite_eq_left (by omega), getD_of_length_le (by omega)]
-  simp only [padBlock, List.getD_eq_getElem?_getD (l := List.modify _ _ _), List.getElem?_modify,
-    hbase, Option.map_eq_map, Option.map_some, Option.getD_some, padFirst, padLast]
-  have e1 : i = rest.length ↔ rest.length = i := eq_comm
-  have e2 : i = rate - 1 ↔ rate - 1 = i := eq_comm
-  simp only [e1, e2]
-  by_cases h1 : rest.length = i <;> by_cases h2 : rate - 1 = i <;>
-    simp [h1, h2]
+        (if i = rate - 1 then 0x80 else 0) :=
+  getD_padBlockWith padFirst rest hr hi
 
 theorem length_padBlock (rest : List UInt8) (hr : rest.length ≤ rate) :
-    (padBlock rest).length = rate := by
-  simp [padBlock]; omega
+    (padBlock rest).length = rate :=
+  length_padBlockWith padFirst rest hr
 
 /-- Byte `j` of the padded message: the message's, `0x01` at its length, `0x80` at the end. -/
 theorem getD_padBytes (data : List UInt8) {j : ℕ} (hj : j < rate * (data.length / rate + 1)) :
     (padBytes data).getD j 0 = data.getD j 0 ^^^ (if j = data.length then 1 else 0) ^^^
-      (if j = rate * (data.length / rate + 1) - 1 then 0x80 else 0) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hq' : data.length < rate * (data.length / rate + 1) := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at this ⊢; nlinarith
-  rw [padBytes]
-  by_cases hjq : j < rate * (data.length / rate)
-  · rw [getD_append_left' (by simp; omega), List.getD_eq_getElem?_getD, List.getElem?_take,
-      ite_eq_left hjq, ← List.getD_eq_getElem?_getD,
-      ite_eq_right (show ¬ j = data.length by omega),
-      ite_eq_right (show ¬ j = rate * (data.length / rate + 1) - 1 by simp only [rate] at *; omega)]
-    simp
-  · rw [getD_append_right' (by simp; omega), List.length_take, min_eq_left (by omega),
-      getD_padBlock _ (by simp only [List.length_drop, rate] at *; omega)
-        (by simp only [rate] at *; omega)]
-    rw [List.getD_drop, List.length_drop,
-      show rate * (data.length / rate) + (j - rate * (data.length / rate)) = j by omega]
-    have c1 : j - rate * (data.length / rate) = data.length - rate * (data.length / rate) ↔
-        j = data.length := by omega
-    have c2 : j - rate * (data.length / rate) = rate - 1 ↔
-        j = rate * (data.length / rate + 1) - 1 := by simp only [rate] at *; omega
-    simp only [c1, c2]
+      (if j = rate * (data.length / rate + 1) - 1 then 0x80 else 0) :=
+  getD_padBytesWith padFirst data hj
 
 theorem length_padBytes (data : List UInt8) :
-    (padBytes data).length = rate * (data.length / rate + 1) := by
-  have hq := Nat.mul_div_le data.length rate
-  have hr : data.length - rate * (data.length / rate) < rate := by
-    have := Nat.lt_div_mul_add (a := data.length) (b := rate) (by simp [rate])
-    simp only [rate] at *; omega
-  rw [padBytes, List.length_append, List.length_take, length_padBlock _ (by simp; omega)]
-  simp only [rate] at *; omega
+    (padBytes data).length = rate * (data.length / rate + 1) :=
+  length_padBytesWith padFirst data
 
 /-- Lists of equal length agreeing at every index are equal. -/
 theorem ext_getD {l l' : List UInt8} (hl : l.length = l'.length)
-    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' := by
-  apply List.ext_getElem hl
-  intro j h1 h2
-  have := h j h1
-  rwa [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
-    List.getElem?_eq_getElem h2, Option.getD_some, Option.getD_some] at this
+    (h : ∀ j < l.length, l.getD j 0 = l'.getD j 0) : l = l' :=
+  List.ext_getD 0 hl h
 
-/-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
-cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
-literal `0`; the bytes past `len` in the last cell are the caller's), the first
-`136 (len / 136 + 1)` bytes of `padCells cells len` are `padBytes` of the message. -/
-theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
-    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
-    (cellsBytes (padCells cells len)).take (rate * (len / rate + 1)) =
-      padBytes ((cellsBytes cells).take len) := by
+/-- **The padded cells hold the padded message**: for `len ≤ 16 n` bytes of `n` cells whose bytes
+past `len` are zero, the first `136 (len / 136 + 1)` bytes of `padCellsWith sfx cells len` are
+`padBytesWith sfx` of the message. -/
+theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : List E) (len : ℕ)
+    (hlen : len ≤ 16 * cells.length) (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
+    (cellsBytes (padCellsWith sfx cells len)).take (rate * (len / rate + 1)) =
+      padBytesWith sfx.toUInt8 ((cellsBytes cells).take len) := by
   set ext := cells ++ List.replicate (padRead len - cells.length) 0 with hext
   have hextl : ext.length = max cells.length (padRead len) := by
     simp [hext]; omega
@@ -417,19 +378,30 @@ theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.l
     · rw [ite_eq_left hj, List.getD_eq_getElem?_getD]
     · rw [ite_eq_right hj, Option.getD_none, hz j (by omega)]
   apply ext_getD
-  · rw [length_padBytes, hdata, List.length_take, length_cellsBytes, padCells, length_xorByte,
-      length_xorByte, hextl]
+  · rw [length_padBytesWith, hdata, List.length_take, length_cellsBytes, padCellsWith,
+      length_xorByte, length_xorByte, hextl]
     simp only [rate] at *
     omega
   · intro j hj
     rw [List.length_take] at hj
     have hj : j < rate * (len / rate + 1) := lt_of_lt_of_le hj (min_le_left _ _)
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
-      ← List.getD_eq_getElem?_getD, getD_padBytes _ (by rw [hdata]; exact hj), hdata, padCells,
-      getD_xorByte_pad _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_pad _ (Or.inl rfl) (by rw [hextl]; simp only [padRead, rate] at *; omega),
-      hextb]
+      ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
+      padCellsWith,
+      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
+      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
+        (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
     rfl
+
+/-- **The compiler's padded cells hold the padded message**: for `len ≤ 16 · n` bytes of `n`
+cells whose bytes past `len` are zero (the compiler requires a cell wholly past `len` to be a
+literal `0`; the bytes past `len` in the last cell are the caller's), the first
+`136 (len / 136 + 1)` bytes of `padCells cells len` are `padBytes` of the message. -/
+theorem padCells_bytes (cells : List E) (len : ℕ) (hlen : len ≤ 16 * cells.length)
+    (hz : ∀ j, len ≤ j → (cellsBytes cells).getD j 0 = 0) :
+    (cellsBytes (padCells cells len)).take (rate * (len / rate + 1)) =
+      padBytes ((cellsBytes cells).take len) :=
+  padCellsWith_bytes (.inl rfl) cells len hlen hz
 
 /-! ## The hash computed by a chain -/
 
@@ -444,13 +416,8 @@ theorem absorbChunks_take (n : ℕ) (S : KeccakState) (bs : List UInt8) :
 
 /-- A prefix of whole blocks passes through the padding. -/
 theorem padBytes_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :
-    padBytes (pre ++ data) = pre ++ padBytes data := by
-  have hl : (pre ++ data).length / rate = n + data.length / rate := by
-    rw [List.length_append, h, Nat.mul_comm, Nat.add_comm,
-      Nat.add_mul_div_right _ _ (by simp [rate]),
-      Nat.add_comm]
-  rw [padBytes, padBytes, hl, Nat.mul_add, ← h, List.take_length_add_append,
-    List.drop_length_add_append, List.append_assoc]
+    padBytes (pre ++ data) = pre ++ padBytes data :=
+  padBytesWith_append padFirst pre data n h
 
 /-- **Keccak-256 after a prefix of whole blocks**: the prefix's blocks, then the padded rest. -/
 theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rate * n) :

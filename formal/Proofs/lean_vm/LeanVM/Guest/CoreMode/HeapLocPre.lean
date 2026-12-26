@@ -401,7 +401,8 @@ theorem readsArmsF_eq {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {B : List S
 /-- **`splitOk`** of a function whose body is `B`, by the recursors. -/
 def splitOkF (f : Fn) (H : HCert) (B : List Stmt) : Bool :=
   paramsN f.params 0 && noGhostF f B && dersOk H.ders && H.sig.term.isEmpty && Nat.blt 0 H.arms.length &&
-    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length B && H.readT.seq fun R ↦ readsArmsF R B H 0 H.arms
+    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length B && (!H.rooted || selRuns H.sel B) &&
+    H.readT.seq fun R ↦ readsArmsF R B H 0 H.arms
 
 theorem splitOkF_eq {f : Fn} {H : HCert} {B : List Stmt} (h : B = f.body) : splitOkF f H B = splitOk f H := by
   rw [splitOkF, splitOk, noGhostF_eq h, h]
@@ -440,7 +441,8 @@ def armsPre (R : Trie (List (ℕ × ℕ × Wit))) (f : Fn) (H : HCert) (B : List
 body is built once (`selD`) for its reads and its `preBody`. -/
 def splitPreF (f : Fn) (H : HCert) (B : List Stmt) (Ts : List (Tabs × ℕ)) : Bool :=
   paramsN f.params 0 && noGhostF f B && dersOk H.ders && H.sig.term.isEmpty && Nat.blt 0 H.arms.length &&
-    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length B && H.readT.seq fun R ↦ armsPre R f H B Ts 0 H.arms
+    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length B && (!H.rooted || selRuns H.sel B) &&
+    H.readT.seq fun R ↦ armsPre R f H B Ts 0 H.arms
 
 theorem readsArmsF_of_pre {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {H : HCert} {B : List Stmt} :
     ∀ (Ts : List (Tabs × ℕ)) (r : ℕ) (as : List HArm), armsPre R f H B Ts r as = true → readsArmsF R B H r as = true

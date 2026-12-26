@@ -8,6 +8,7 @@
 module
 
 import LeanVM.Guest.B1.Opening.QueriesPlacedP3
+import LeanVM.Guest.B1.Common.Layout
 import LeanVM.Guest.B1.Bits.QueryWindowsAt
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Core.StmtsAppend
@@ -43,8 +44,6 @@ open LeanVM.Guest.B1.Main (MemL RegionL)
 @[expose] public section
 
 variable {rd : Reader}
-
-theorem regionL_nil (i : ℕ) : ¬ RegionL [] i := by simp [RegionL]
 
 /-! ## The function's own words -/
 
@@ -322,7 +321,7 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   obtain ⟨hOwn, hLin⟩ := hL
   obtain ⟨hl0, hlj, hrun⟩ := oqOwn_mem hOwn
   have hm := hmem rd hl hLin
-  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
+  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi regionL_nil)
   have hbase := fun j (hj : j < N) ↦ posOk_base (S := N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   set Rj : ℕ → ℕ → Prop := fun j i ↦ RegionL Lin i ∨ (lb ≤ i ∧ i < lb + (N + 2)) ∨
     (1 ≤ j ∧ ra (j - 1) ≤ i ∧ i < ra (j - 1) + oqL s) with hRj
@@ -545,7 +544,7 @@ theorem oqMain1_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hf
   obtain ⟨hOwn, hLin⟩ := hL'
   obtain ⟨hl0, hlj, hrun⟩ := oqOwn_mem hOwn
   have hm := hmem rd hl hLin
-  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi (regionL_nil i))
+  refine RelAtInP.dmono (D := fun _ ↦ False) ?_ (fun i hi ↦ absurd hi regionL_nil)
   have hbase := fun j (hj : j < odd + 2 * N) ↦
     posOk_base (S := 2 * N + 2) hst hreg hm hl0 hlj hrun (by omega) hj
   have h64 : rowLen s.base s.folds = 64 := by rw [rowLen, ite_pos' hb1, hf6]; rfl

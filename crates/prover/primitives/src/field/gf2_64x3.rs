@@ -226,6 +226,14 @@ impl From<F64> for F192 {
     }
 }
 
+/// The verifier's element with the same coefficients.
+impl From<F192> for verifier::E {
+    #[inline]
+    fn from(v: F192) -> Self {
+        Self::new(v.c0, v.c1, v.c2)
+    }
+}
+
 /// The element with the verifier's element's coefficients.
 impl From<verifier::E> for F192 {
     #[inline]

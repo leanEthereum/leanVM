@@ -24,11 +24,11 @@ import LeanVM.Guest.ExecHeapCheck
 output's word zero past the value (`Guest.Memory.PastZero`). On a reference run (`EndExec.PRef`) whose dead values
 are canonical (`Memory.DeadSlot`, `Memory.deadList`), `ref_placed`:
 
-* only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s (`placedFns_core`, from
+* only `main_loop3`, `main_loop4` and `sp_layer` have placed `KECCAK`s (`placedFns_core`, from
   `B1.Sig.PlacedZero.placedChunk`'s chunks);
 * a dead output is a write at byte `0` (`Memory.atomDeadOk`) whose second cell the tree holds canonical;
 * a bad value not dead (`B1.Sig.PlacedZero.badNonDead`) is named before its write
-  (`B1.Sig.PlacedZero.named_loop2`, `named_loop3`, `named_spLayer`), so nothing is asked of it;
+  (`B1.Sig.PlacedZero.named_rawX`, `named_rawS`, `named_spLayer`), so nothing is asked of it;
 * any other output is at byte `0`, its second cell a canonical slot (`B1.Sig.PlacedZero.placedZero_insts`).
 
 A write at byte `0` writes two cells, the first all value bytes but past them none (`pastZero_zero_zero`), the
@@ -173,11 +173,11 @@ private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : �
     have := h (i + 1) (by omega)
     rwa [List.drop_drop, show k + k * i = k * (i + 1) by ring]
 
-/-- **Only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
-theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
-    Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
+/-- **Only `main_loop3`, `main_loop4` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
+theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop3») ||
+    Nat.beq fn.id (fn_idx% «main_loop4») || Nat.beq fn.id (fn_idx% «sp_layer») ||
     (blockAtoms fn.body).all fun a ↦ !B1.Sig.PlacedZero.isPlaced a) = true := by
-  have hc : ∀ i < 16, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
+  have hc : ∀ i < 24, B1.Sig.PlacedZero.placedChunk i = true := fun i hi ↦
     match i, hi with
     | 0, _ => B1.Sig.PlacedZero.placed_c0
     | 1, _ => B1.Sig.PlacedZero.placed_c1
@@ -195,8 +195,16 @@ theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «ma
     | 13, _ => B1.Sig.PlacedZero.placed_c13
     | 14, _ => B1.Sig.PlacedZero.placed_c14
     | 15, _ => B1.Sig.PlacedZero.placed_c15
-    | _ + 16, h => absurd h (by omega)
-  refine all_chunks _ 64 16 coreProgram (by rw [coreProgram_length]; decide) fun i hi ↦ ?_
+    | 16, _ => B1.Sig.PlacedZero.placed_c16
+    | 17, _ => B1.Sig.PlacedZero.placed_c17
+    | 18, _ => B1.Sig.PlacedZero.placed_c18
+    | 19, _ => B1.Sig.PlacedZero.placed_c19
+    | 20, _ => B1.Sig.PlacedZero.placed_c20
+    | 21, _ => B1.Sig.PlacedZero.placed_c21
+    | 22, _ => B1.Sig.PlacedZero.placed_c22
+    | 23, _ => B1.Sig.PlacedZero.placed_c23
+    | _ + 24, h => absurd h (by omega)
+  refine all_chunks _ 64 24 coreProgram (by rw [coreProgram_length]; decide) fun i hi ↦ ?_
   simpa only [B1.Sig.PlacedZero.placedChunk] using hc i hi
 
 /-! ## The reference run -/
@@ -216,8 +224,8 @@ value.** -/
 theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) : r.T.PlacedZero coreProgram := by
   have hA : r.T.AllAt (fun (_ : Unit) _ _ => ()) (fun _ t => (∃ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T,
       J.t = t) ∨ ∃ f σ, t = .phantom f σ) () :=
-    EndExec.allAt_honest hr (G := fun _ => ()) (by unfold Res.KidCtx; intros; rfl)
-      (fun J hJ => Or.inl ⟨J, hJ, rfl⟩) (fun _ f σ => Or.inr ⟨f, σ, rfl⟩) (fun _ _ => rfl)
+    EndExec.allAt_honest hr (G := fun _ _ => True) (by unfold Res.KidCtx; intros; trivial)
+      (fun J hJ _ _ => Or.inl ⟨J, hJ, rfl⟩) (fun _ f σ => Or.inr ⟨f, σ, rfl⟩) (fun _ _ => trivial)
   intro s hs ins outs fl c hev hc j hj hnn
   obtain ⟨-, f, σ, bufs, kids, fn, hp, hQ, hf, hσ, hpar, hpre⟩ := steps_at _ _ _ hA hd s hs
   rw [hσ]
@@ -241,7 +249,7 @@ theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) :
     simpa [keccakOutCount, KeccakFlagBits.written, hc] using hl
   -- the function is one of the three
   have hid : fn.id = f := Program.id_of_find? hf
-  have h3 : f = fn_idx% «main_loop2» ∨ f = fn_idx% «main_loop3» ∨ f = fn_idx% «sp_layer» := by
+  have h3 : f = fn_idx% «main_loop3» ∨ f = fn_idx% «main_loop4» ∨ f = fn_idx% «sp_layer» := by
     have hc3 := List.all_eq_true.mp placedFns_core fn (List.mem_of_find?_eq_some hf)
     have hat : Atom.keccak ins outs fl ∈ blockAtoms fn.body := walk_blockAtoms (σ := σ) fn.body (by rw [hw]; exact hmem)
     rw [hid] at hc3
@@ -271,15 +279,15 @@ theorem ref_placed {r : PRef} (hr : r.Ok) (hd : r.T.Every (DeadSlot deadList)) :
   · -- a bad value not dead: named before its write
     have hB : has (bmOf f) outs[j] = true := by
       rcases h3 with rfl | rfl | rfl
-      · exact B1.Sig.PlacedZero.bmOf_loop2 _ hbv
-      · exact B1.Sig.PlacedZero.bmOf_loop3 _ hbv
+      · exact B1.Sig.PlacedZero.bmOf_rawX _ hbv
+      · exact B1.Sig.PlacedZero.bmOf_rawS _ hbv
       · exact B1.Sig.PlacedZero.bmOf_spLayer _ hbv
     have hchk : B1.Sig.PlacedZero.nmB (bmOf f) fn = true := by
       rcases h3 with rfl | rfl | rfl
-      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.loop2_found)]
-        exact B1.Sig.PlacedZero.named_loop2
-      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.loop3_found)]
-        exact B1.Sig.PlacedZero.named_loop3
+      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.rawX_found)]
+        exact B1.Sig.PlacedZero.named_rawX
+      · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.rawS_found)]
+        exact B1.Sig.PlacedZero.named_rawS
       · rw [Option.some.inj (hf.symm.trans B1.Sig.PlacedZero.spLayer_found)]
         exact B1.Sig.PlacedZero.named_spLayer
     have hn := B1.Sig.PlacedZero.nmB_sound hchk hw s.pre ins outs fl post hpost (by rw [hc]; rfl) _

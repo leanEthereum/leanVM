@@ -60,8 +60,8 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,356 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
-| [`Security/`](/formal/Security/) |            525 | proves the security of the aggregation²                                             |
+| [`Spec/`](/formal/Spec/)         |          4,785 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
+| [`Security/`](/formal/Security/) |            536 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |         10,794 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
 
@@ -139,6 +139,28 @@ aggregation, 32 blobs
   proving time                : 0.655 s ± 2.5%      peak memory 5.704 GiB
   blob throughput             : 48.849 blobs/s, 6.106 MiB/s
   verifying                   : 8.307 ms
+```
+
+### leanPCS aggregation
+
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
+
+```bash
+cargo leanvm-bench aggregate --pcs 16 --pcs-variables 20 --log-inv-rate 1 --repeat 3
+```
+
+```
+leanPCS, 16 polynomials of 2^20 words
+  commit                      : 1.821 ms ± 25.1%
+  opening                     : 6.793 ms ± 9.0%
+  opening size                : 338.0 KiB
+
+aggregation, 16 leanPCS openings
+  cycles (VM steps)           : 4,023,102 = 2^21.94
+    details                   : MUL 2^20.284 (31.7%)  XOR 2^19.971 (25.6%)  DEREF 2^19.882 (24.0%)  SET 2^18.895 (12.1%)  JUMP 2^17.515 (4.7%)  KECCAK 2^16.242 (1.9%)  MEMORY 2^22.456  BYTECODE 2^18.774  TOTAL_COMMITTED 2^26.812
+  proof size                  : 361.1 KiB
+  proving time                : 0.85 s ± 3.7%      peak memory 6.644 GiB
+  verifying                   : 8.109 ms
 ```
 
 ### recursion

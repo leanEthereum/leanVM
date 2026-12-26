@@ -25,6 +25,8 @@ demands, and the lemmas here return the entered callees' layouts with the caller
 * `completeAt_flatDemO`, `completeAt_walkDemO`, `loop_stepDemO`: `completeAt_flatDem`,
   the walk of a function that is not a loop and `loop_stepDem`, returning the entered callees' layouts after the frame
   runs (and, for `completeAt_walkDemO`, the buffers it returns).
+* `loop_stepDemOK`: `loop_stepDemO` keeping the callees' and the rest's trees' predicate, as
+  `loop_stepDemK`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -515,9 +517,11 @@ theorem completeAt_walkDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = som
 
 /-! ## Loops -/
 
-/-- **One iteration on the rest of the loop, returning its callees' layouts** (`loop_stepDem` with
-`KidO` callees): its returned layout its frame runs `Lret`, the entered callees' and the rest's. -/
-theorem loop_stepDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+/-- **One iteration on the rest of the loop, returning its callees' layouts** (`loop_stepDemK` with
+`KidO` callees): its returned layout its frame runs `Lret`, the entered callees' and the rest's;
+its tree the node at the valuation, its callees and the rest on every walk of its body satisfying
+`T` (`KidsT`). -/
+theorem loop_stepDemOK {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = true) (κ : ℕ) (Lin : ℕ → Layout) (args : List E)
     {pre : List Stmt} {c0 : V} {args' : List V} {vs : List V}
     (hb : fn.body = pre ++ [.callIf c0 f args', .ret vs])
@@ -572,7 +576,9 @@ theorem loop_stepDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
             outRegion (atAllO [] [] [] (kids fp) fps outs dems) outs i)) ∧
         Q fp fps rd σ) :
     CompleteAtLRDem fs cert κ f Lin args Res
-      (fun rd t ↦ ∃ fp fps σ ks, Q fp fps rd σ ∧ t = .node f σ [] ks)
+      (fun rd t ↦ ∃ fp fps σ ks, Q fp fps rd σ ∧ t = .node f σ [] ks ∧ ∀ es vs', walk σ fn.body = .ret es vs' →
+        KidsT (calls es) ((kids fp).map (fun _ => T rd) ++ [T rd]) ks ∧
+          (calls es).length ≤ ((kids fp).map (fun _ => T rd) ++ [T rd]).length)
       (fs f + if tk then Bt else fs (tailKey f)) Bd := by
   obtain ⟨Bt', hBt'⟩ : ∃ x, x = if tk then Bt else fs (tailKey f) := ⟨_, rfl⟩
   rw [← hBt']
@@ -757,8 +763,77 @@ theorem loop_stepDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
       · exact Or.inr (Or.inl (Or.inr (regionL_takenOuts h)))
       · exact Or.inr (Or.inr ⟨hR1t i h, h⟩))
   rw [hal, List.sum_nil, Nat.zero_add] at h
-  obtain ⟨t, ht, ks, rfl, -⟩ := h
-  exact ⟨_, ht, fp, fps, σ, ks, hQ, rfl⟩
+  obtain ⟨t, ht, ks, rfl, hk⟩ := h
+  refine ⟨_, ht, fp, fps, σ, ks, hQ, rfl, fun es' vs' hw' => ?_⟩
+  rw [hw] at hw'
+  injection hw' with he
+  subst he
+  refine ⟨hk, ?_⟩
+  rw [hcalls, List.length_append, List.length_append, List.length_map, callsMatch_length hcm,
+    length_atAllO [] [] [] _ _ _ _ hlen holen hdlen]
+  exact le_rfl
+
+/-- **One iteration on the rest of the loop, returning its callees' layouts** (`loop_stepDemOK`),
+its tree the node at the valuation. -/
+theorem loop_stepDemO {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hl : coreProgram.loop f = true) (κ : ℕ) (Lin : ℕ → Layout) (args : List E)
+    {pre : List Stmt} {c0 : V} {args' : List V} {vs : List V}
+    (hb : fn.body = pre ++ [.callIf c0 f args', .ret vs])
+    (hst : pre.all Stmt.flat = true) (hnl : pre.all noLoadIte = true)
+    (Lret Lfr : ℕ → List ℕ → Layout)
+    (hfw : ∀ fp fps, Within (Lret fp fps ++ Lfr fp fps) fp (fs f))
+    (hfd : ∀ fp fps, DisjL (Lret fp fps ++ Lfr fp fps))
+    (kids : ℕ → List KidO) (Bs : List ℕ) (NB : ℕ) (T : Reader → Tree → Prop)
+    (hkc : ∀ fp, KidsDemO fs cert κ T (kids fp) Bs) (hkB : ∀ fp, kidsOBound fs (kids fp) Bs ≤ NB)
+    (tk : Bool) (argsT : ℕ → List ℕ → List (List E × Layout) → List Layout → List E)
+    (LinT : ℕ → List ℕ → List (List E × Layout) → List Layout → ℕ → Layout)
+    (OutT : ℕ → List E → Layout → Layout → Prop) (hOutT : ∀ fp r Lo Ld, OutT fp r Lo Ld → r = [])
+    (Bt : ℕ) (BdT : ℕ → Prop)
+    (htail : tk = true → ∀ fp fps outs dems, CompleteAtLRDem fs cert κ f (LinT fp fps outs dems)
+      (argsT fp fps outs dems) OutT T Bt BdT)
+    (Bd : ℕ → Prop)
+    (hBd : ∀ x, (tk = true → BdT x) → (tk = false → x = fs (tailKey f)) → ∀ y ≤ NB, Bd (fs f + y + x))
+    (rets : ℕ → List ℕ → List (List E × Layout) → List Layout → Layout × Layout → List E)
+    (Dem : ℕ → List ℕ → List (List E × Layout) → List Layout → Layout × Layout → Layout)
+    (Res : ℕ → List E → Layout → Layout → Prop)
+    (Q : ℕ → List ℕ → Reader → Val → Prop)
+    (hσ : ∀ fp (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout)
+        (rest : Layout × Layout),
+      fps.length = (kids fp).length → outs.length = (kids fp).length → dems.length = (kids fp).length →
+      OutsOk (atAllO [] [] [] (kids fp) fps outs dems) outs → SkipNil (kids fp) outs dems →
+      (tk = true → ∃ r, OutT (fp + fs f) r rest.1 rest.2) →
+      Res fp (rets fp fps outs dems rest)
+        (Lret fp fps ++ takenOuts (atAllO [] [] [] (kids fp) fps outs dems) outs ++ (if tk then rest.1 else []))
+        (Dem fp fps outs dems rest) ∧
+      ∀ rd, LowDef κ rd → MemL rd (Lret fp fps ++ Lfr fp fps) → MemL rd (Lin fp) →
+      MemL rd (Dem fp fps outs dems rest) →
+      MemL rd (takenOuts (atAllO [] [] [] (kids fp) fps outs dems) outs) →
+      (tk = true → MemL rd rest.1) →
+      MemL rd (Kid.lins (atAllO [] [] [] (kids fp) fps outs dems)) ∧
+      (tk = true → MemL rd (LinT fp fps outs dems (fp + fs f) ++ rest.2)) ∧
+      RegionsOk (fun i => RegionL (Lin fp) i ∨ RegionL (Dem fp fps outs dems rest) i ∨
+          RegionL (Lret fp fps ++ Lfr fp fps) i)
+        (fun _ => False) (atAllO [] [] [] (kids fp) fps outs dems) outs ∧
+      (tk = true → ∀ i, RegionL (LinT fp fps outs dems (fp + fs f) ++ rest.2) i →
+        RegionL (Lin fp) i ∨ RegionL (Dem fp fps outs dems rest) i ∨ RegionL (Lret fp fps ++ Lfr fp fps) i ∨
+          outRegion (atAllO [] [] [] (kids fp) fps outs dems) outs i) ∧
+      ∃ σ : Val, fn.params.map σ = args ∧ (∀ s ∈ pre, DispOk σ s) ∧
+        Stmt.HoldsList (fun _ _ _ => True) rd σ fn.body False (fun r => r = rets fp fps outs dems rest) ∧
+        (pre.filterMap Main.Stmt.allocSz) = [] ∧
+        (∀ q ∈ pre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert f q.2))) ∧
+        (∀ i, RegionL (Lret fp fps ++ Lfr fp fps) i →
+          ∃ q ∈ runs (pre.flatMap (flEvs σ)), fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2) ∧
+        CallsMatch σ (flatCalls pre σ) (atAllO [] [] [] (kids fp) fps outs dems) outs ∧
+        (σ c0 ≠ 0 ↔ tk = true) ∧ args'.map σ = argsT fp fps outs dems ∧
+        (∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
+          (RegionL (Lin fp) i ∨ RegionL (Dem fp fps outs dems rest) i ∨ RegionL (Lret fp fps ++ Lfr fp fps) i ∨
+            outRegion (atAllO [] [] [] (kids fp) fps outs dems) outs i)) ∧
+        Q fp fps rd σ) :
+    CompleteAtLRDem fs cert κ f Lin args Res
+      (fun rd t ↦ ∃ fp fps σ ks, Q fp fps rd σ ∧ t = .node f σ [] ks)
+      (fs f + if tk then Bt else fs (tailKey f)) Bd :=
+  (loop_stepDemOK hf hl κ Lin args hb hst hnl Lret Lfr hfw hfd kids Bs NB T hkc hkB tk argsT LinT OutT hOutT Bt BdT
+    htail Bd hBd rets Dem Res Q hσ).monoV fun _ _ _ _ ⟨fp, fps, σ, ks, hQ, ht, _⟩ => ⟨fp, fps, σ, ks, hQ, ht⟩
 
 end
 end LeanVM.Guest.B1

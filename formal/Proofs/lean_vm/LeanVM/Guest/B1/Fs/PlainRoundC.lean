@@ -17,7 +17,7 @@ public import LeanVM.Core.Memory.Atoms
 Its body is straight, without a `HeapBuf`, its one frame run the permutation's thirteen outputs
 from `.n 31`, its pointer `.n 47` returned first through `.n 48`. Its relation is its meaning
 (`plain_round_holds`), which a memory holding the input state's run, the two words and the output
-run satisfies, so `Tables.completeAtFBT_of_runLeaf` places it.
+run satisfies, so `Pcs.completeAtFBT_of_runLeaf` places it.
 -/
 
 namespace LeanVM.Guest.B1

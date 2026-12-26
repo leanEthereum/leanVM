@@ -1,0 +1,59 @@
+/-
+  LeanVM.Guest.Pcs.ShakeChain
+
+  SHAKE256-320 over Keccak-f[1600] as `absorbChunks` of its padded message, and a chain of `KECCAK`
+  atoms over cells that hold the padded message.
+-/
+
+module
+
+public import LeanVM.Protocol.Pcs.Shake
+public import LeanVM.Core.Value.KeccakSponge
+
+/-!
+# SHAKE256-320 as a chain of `KECCAK`s
+
+A chain of `KECCAK` atoms over message cells is `absorbChunks` of the cells' bytes, with no padding
+(`chain_absorb`, `Value/KeccakSponge.lean`). SHAKE256's padding is not the compiler's: a program
+writes it as data, in cells that hold `shakePadBytes` of the message.
+
+* `shake256_320`: SHAKE256-320 over Keccak-f[1600];
+* `shake256_320_eq_absorbChunks`: it is `absorbChunks` of the padded message from the zero state;
+* `shake256_320_pair`: a node's hash is Keccak-f[1600] of `pairBlock`.
+-/
+
+@[expose] public section
+
+namespace LeanPcs
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile (Bytes)
+open LeanVM.Core.Value.Keccak
+
+/-- **SHAKE256-320** over Keccak-f[1600]. -/
+def shake256_320 (data : Bytes) : Digest320 := shake256_320With (M := Id) keccakF1600 data
+
+/-- `absorbChunksWith` over Keccak-f[1600] in `Id` is `absorbChunks`. -/
+theorem absorbChunksWith_keccakF : ∀ (n : ℕ) (state : KeccakState) (bytes : Bytes),
+    absorbChunksWith (m := Id) keccakF1600 n state bytes =
+      absorbChunks n state bytes
+  | 0, _, _ => rfl
+  | n + 1, _, _ => absorbChunksWith_keccakF n _ _
+
+/-- **SHAKE256-320 is `absorbChunks` of the padded message from the zero state**, read to its first
+five lanes. -/
+theorem shake256_320_eq_absorbChunks (data : Bytes) :
+    shake256_320 data =
+      digest320Of (absorbChunks (data.length / rate + 1) zeroState (shakePadBytes data)) := by
+  rw [shake256_320, shake256_320With_eq_absorbChunksWith, absorbChunksWith_keccakF]
+  rfl
+
+/-- **A node's hash is Keccak-f[1600] of `pairBlock`**, read to its first five lanes. -/
+theorem shake256_320_pair (left right : Digest320) :
+    shake256_320 (digestBytes left ++ digestBytes right) =
+      digest320Of (keccakF1600 (pairBlock left right)) :=
+  hashPairWith_eq (M := Id) keccakF1600 left right
+
+end LeanPcs
+
+end

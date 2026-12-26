@@ -21,9 +21,9 @@ import Mathlib.Tactic.NormNum
 
 The deployed budget is linear in the node's work (`Budget`: the words a run allocates and the instructions of each
 opcode it executes, each a constant plus a coefficient per declared claim, coverage slot, raw signature or blob,
-blob row, child and child's claim, and a function of each child's announced stack log and rate, the opening arm its
-`verify_sub` takes, `work s w`), at `Execution.committedSize`'s formula (`Budget.size`, `sizeOf`). The memory
-is `2^23` words at least (`Memory.logMem`).
+raw leanPCS statement and opening, blob row, child and child's claim, and a function of each child's announced stack
+log and rate, the opening arm its `verify_sub` takes, `work s w`), at `Execution.committedSize`'s formula (`Budget.size`,
+`sizeOf`). The memory is `2^23` words at least (`Memory.logMem`).
 -/
 
 namespace LeanVM.Guest.End
@@ -46,6 +46,8 @@ structure Linear where
   coverage : ℕ
   rawXmss : ℕ
   rawSphincs : ℕ
+  rawPcs : ℕ
+  rawPcsOpenings : ℕ
   rawDa : ℕ
   rawDaRows : ℕ
   rawDaPad : ℕ
@@ -56,7 +58,8 @@ structure Linear where
 /-- The bound at the work `u`. -/
 def Linear.eval (l : Linear) (u : Work) : ℕ :=
   l.base + l.declared * u.declared + l.coverage * u.coverage + l.rawXmss * u.rawXmss +
-    l.rawSphincs * u.rawSphincs + l.rawDa * u.rawDa + l.rawDaRows * u.rawDaRows +
+    l.rawSphincs * u.rawSphincs + l.rawPcs * u.rawPcs + l.rawPcsOpenings * u.rawPcsOpenings +
+    l.rawDa * u.rawDa + l.rawDaRows * u.rawDaRows +
     l.rawDaPad * u.rawDaPad + l.children * u.children + l.childClaims * u.childClaims +
     (u.childShapes.map fun p ↦ l.childShape p.1 p.2).sum
 

@@ -485,9 +485,10 @@ lean_vm_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
-  leanvm-execute guest-run aggregate-diff test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
+EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors lean-pcs-diff guest-diff leanvm-verify
+  leanvm-prove leanvm-execute guest-run aggregate-diff test-runs)
+RUNS=(node-vectors scheme-vectors lean-pcs-diff guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run
+  aggregate-diff)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other four, so that their modules build beside lean_vm's instead of one
@@ -594,11 +595,12 @@ vectors() {
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
     marked fixtures Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh Proofs/lean_vm/tests/fixtures/verifier
-  bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
-    cargo test --release -p verifier --test whir_table
+  bg "leanvm: the WHIR tables, leanPCS's too, and the fold rounds' certificate are the search's (the verifiers' whir_table)" \
+    cargo test --release -p verifier -p lean_pcs --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted, and the aggregation API makes the Rust's proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
+  bg "leanvm: leanPCS's openings, the Rust's, against the statement's verifier (lean-pcs-diff)" lean_pcs_diff
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
@@ -638,6 +640,14 @@ guest_diff() {
   while read -r out _; do [ ! -e "$out" ] || cat "$out"; done < "$gd/processes"
   rm -rf "$gd"
   return "$rc"
+}
+lean_pcs_diff() {
+  local ld
+  ld=$(mktemp -d)
+  Proofs/lean_vm/scripts/export-lean-pcs-rust.sh "$ld"
+  await exes
+  in_lean_vm .lake/build/bin/lean-pcs-diff "$ld"
+  rm -rf "$ld"
 }
 fuzz_verifier() {
   cargo build --release --manifest-path Proofs/lean_vm/scripts/rust-verifier-cli/Cargo.toml

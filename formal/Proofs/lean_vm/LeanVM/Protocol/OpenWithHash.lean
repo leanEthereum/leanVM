@@ -400,7 +400,7 @@ section Partial
 variable (H : Bytes → Option Digest256)
 
 /-- A list hashed element by element, each answered. -/
-private theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : List α) {l' : List β},
+theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : List α) {l' : List β},
     l.mapM f = some l' → List.Forall₂ (fun a b ↦ f a = some b) l l'
   | [], l', h => by
     simp only [List.mapM_nil, pure, Option.some.injEq] at h
@@ -655,7 +655,8 @@ section InId
 
 variable (H : Bytes → Id Digest256)
 
-private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
+/-- `mapM` in the identity monad is `map`. -/
+theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
   | [] => rfl
   | a :: l => by rw [List.mapM_cons, mapM_id f l]; rfl
 

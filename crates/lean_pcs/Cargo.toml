@@ -1,0 +1,20 @@
+[package]
+name = "lean_pcs"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "leanPCS, leanVM's WHIR as a polynomial commitment scheme"
+
+[lints]
+workspace = true
+
+[dependencies]
+fiat_shamir_prover.workspace = true
+pcs.workspace = true
+primitives.workspace = true
+tracing.workspace = true
+verifier.workspace = true
+
+[dev-dependencies]
+primitives = { workspace = true, features = ["test-util"] }
+rand.workspace = true

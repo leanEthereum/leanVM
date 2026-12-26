@@ -11,6 +11,7 @@ module
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
 public import LeanVM.Core.Lemmas
+public import LeanVM.Core.Pow
 import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Parameters.Field
@@ -86,6 +87,10 @@ theorem word_gen : word 2 0 = gen := by rw [word_eOfNat]; rfl
 theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
   rw [word_eOfNat, gen_pow_eq_eOfNat h]
 
+/-- `E(Pow.gpowM e)` is `g^e`: the form of a power the kernel reads past `g^63`. -/
+theorem word_gpowM {e : ℕ} (he : e < 2 ^ 20) : word (Pow.gpowM e) 0 = gen ^ e := by
+  rw [word_eOfNat, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM he, ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
+
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 
 /-- `Y_SQ = y²`, the data's `word 0 0 1`. -/
@@ -116,6 +121,13 @@ theorem isInK_mul_ofK {p : E} {c : K} (hc : c ≠ 0) : IsInK (p * ofK c) ↔ IsI
 theorem limb0_mul_ofK (p : E) (c : K) : (p * ofK c).limb 0 = p.limb 0 * c := by
   rw [eq_ofLimbs p, ofLimbs_mul_ofK]
   simp
+
+/-- The address of the cell `a + b` behind a pointer: `b` cells past the pointer moved `a` cells. -/
+theorem limb0_mul_addr_addr (p : E) (a b : ℕ) :
+    (p * ofK (Parameters.addressOfIndex a) * ofK (Parameters.addressOfIndex b)).limb 0 =
+      p.limb 0 * Parameters.addressOfIndex (a + b) := by
+  rw [limb0_mul_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex,
+    Parameters.addressOfIndex, Parameters.addressOfIndex, ← pow_add]
 
 /-! ## Memory runs -/
 
@@ -222,6 +234,33 @@ def Val.ofArgs (args : List E) : Val := fun v => args.getD v.idx 0
 
 /-- `σ` with the values from `.n b` on set to the words `l`. -/
 abbrev setl (σ : Val) (b : ℕ) (l : List E) : Val := setv σ b l.length (fun k => l.getD k 0)
+
+/-- A value below those `setl` sets. -/
+theorem setl_lt {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : i < b) :
+    setl σ b l (.n i) = σ (.n i) := set_n_lt h
+
+/-- A value `setl` sets. -/
+theorem setl_in {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h1 : b ≤ i) (h2 : i < b + l.length) :
+    setl σ b l (.n i) = l.getD (i - b) 0 := set_n_in h1 h2
+
+/-- A value `setl` sets, by its place in the list. -/
+theorem setl_at {σ : Val} {b : ℕ} {l : List E} {c : ℕ} (hc : c < l.length) :
+    setl σ b l (.n (b + c)) = l.getD c 0 := by
+  rw [setl_in (Nat.le_add_right b c) (Nat.add_lt_add_left hc b), Nat.add_sub_cancel_left]
+
+/-- A value past those `setl` sets. -/
+theorem setl_ge {σ : Val} {b : ℕ} {l : List E} {i : ℕ} (h : b + l.length ≤ i) :
+    setl σ b l (.n i) = σ (.n i) := by
+  unfold setl setv
+  split
+  · rename_i h'
+    exact absurd h'.2.2.2 (by simp only; omega)
+  · rfl
+
+theorem setl_nil (σ : Val) (b : ℕ) : setl σ b [] = σ := by
+  funext v
+  show (if v.path = [] ∧ v.tag = 0 ∧ b ≤ v.idx ∧ v.idx < b + 0 then _ else σ v) = σ v
+  rw [ite_eq_right fun h ↦ by have := h.2.2.1; have := h.2.2.2; omega]
 
 theorem ofArgs_n (args : List E) (k : ℕ) : Val.ofArgs args (.n k) = args.getD k 0 := rfl
 

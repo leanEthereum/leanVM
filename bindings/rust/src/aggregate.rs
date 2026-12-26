@@ -327,13 +327,12 @@ fn prove(
         start(0)?;
         let _proving = Proving(memory());
         let output = only.as_ref().map_or(OutputClaims::All, OutputClaims::Only);
-        // No DA blobs.
+        // No leanPCS openings and no DA blobs.
         let (claims, proof) =
-            lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE).map_err(
-                |reason| Error::Aggregation {
+            lean_vm::aggregate(&children, xmss, sphincs, vec![], None, output, LOG_INV_RATE)
+                .map_err(|reason| Error::Aggregation {
                     reason: reason.to_string(),
-                },
-            )?;
+                })?;
         Ok(Aggregate { claims, proof })
     })
 }
@@ -537,7 +536,8 @@ fn statement(
                 .iter()
                 .map(|(key, message)| (key.0, *message)),
         ),
-        // These bindings neither make nor accept leanDA blob commitments.
+        // These bindings neither make nor accept leanPCS claims or LeanDA blob commitments.
+        lean_pcs: vec![],
         da_commitment: None,
     }
 }

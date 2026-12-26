@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssEnd
 
-  `verify_lean_xmss`'s statements in `main_loop2` are sound.
+  `verify_lean_xmss`'s statements in `main_loop3` are sound.
 -/
 
 module
@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Sig.XmssSig
 /-!
 # `verify_lean_xmss`, sound
 
-`verify_lean_xmss_sound`: `xSeg`, `verify_lean_xmss(signer, tabs)`'s statements in `main_loop2`, is
+`verify_lean_xmss_sound`: `xSeg`, `verify_lean_xmss(signer, tabs)`'s statements in `main_loop3`, is
 sound (`verify_lean_xmss_sound_Spec`) for the claim and the signature the names'
 words `xMap.rho σ` hold: the link (`xmss_fwd`) makes the words satisfy `xmssRef`, whose meaning is
 `xmssRef_out`.

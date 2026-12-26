@@ -22,7 +22,7 @@ use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
-        aggregation::aggregate(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
+        aggregation::aggregate(children, xmss, sphincs, vec![], blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
     };
     let symbols: Vec<u128> = (0..2 * lean_da::BLOB_SYMBOLS as u128)
         .map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15))

@@ -21,8 +21,14 @@ fn run(cli: Cli) {
         bench_harness::init_tracing();
     }
     match cli.command {
-        Command::Aggregate { xmss, sphincs, blobs } => {
-            benchmark::run_aggregation(xmss, sphincs, blobs, cli.log_inv_rate, plan);
+        Command::Aggregate {
+            xmss,
+            sphincs,
+            pcs,
+            pcs_variables,
+            blobs,
+        } => {
+            benchmark::run_aggregation(xmss, sphincs, pcs, pcs_variables, blobs, cli.log_inv_rate, plan);
         }
         Command::Recursion {
             n,
@@ -90,7 +96,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Prove signatures and blobs, then verify the proof. At least one count must be nonzero.
+    /// Prove signatures, openings and blobs, then verify the proof. At least one count must be nonzero.
     Aggregate {
         /// leanXMSS signatures to aggregate.
         #[arg(long, default_value = "0")]
@@ -98,6 +104,22 @@ enum Command {
         /// leanSPHINCS signatures to aggregate.
         #[arg(long, default_value = "0")]
         sphincs: usize,
+        /// leanPCS openings to aggregate, under one statement. Committing and opening them is timed apart.
+        #[arg(
+            long,
+            default_value_t = 0,
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
+                .range(0..=lean_pcs::MAX_CLAIMS_PER_STATEMENT as u64)
+        )]
+        pcs: usize,
+        /// Variables of each leanPCS polynomial, of 2^variables words.
+        #[arg(
+            long,
+            default_value_t = lean_pcs::MIN_VARIABLES,
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
+                .range(lean_pcs::MIN_VARIABLES as u64..=lean_pcs::MAX_VARIABLES as u64)
+        )]
+        pcs_variables: usize,
         /// Blobs in one LeanDA commitment (128 KiB each).
         #[arg(
             long,

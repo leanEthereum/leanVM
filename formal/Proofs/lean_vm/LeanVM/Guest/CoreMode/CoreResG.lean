@@ -40,8 +40,10 @@ theorem gwFam_nil (fn : Fn) (r : CRes) : gwFam fn [] r = false := rfl
 /-! ## Ghost words that are values of the body
 
 A function the registry lists (`vgK`) has ghost words that are values of its own body: ghost `j` the value `vs[j]`. A
-residual of its family (`vgSub`) says a cell is in a run that, with each ghost named by its value, starts at that cell:
-true whatever the valuation (`vgSub_holds`). -/
+residual of its family (`vgSub`) says a cell is in a run that, with each ghost named by its value, starts at that cell,
+or that a run is in the run that, with each ghost named by its value, is that run: true whatever the valuation. Or,
+with each ghost named by its value, it is a ghost-free residual of the function's own family (`vgOwn`): true where that
+family is (`vgSub_holds`). -/
 
 /-- The value a slot stands for: ghost `j` the body value `vs[j]`, any other slot itself. -/
 def vgV (vs : List ℕ) (b : ℕ) : ℕ := bif Nat.ble GB b then vs.getD (b - GB) b else b
@@ -60,14 +62,43 @@ def vgSubOk (vs : List ℕ) (g : List CCond) (c : CCell) (r : CRun) : Bool :=
         | _ => false
     | .mono _ => false
 
+/-- An index, each ghost named by the body value it is. -/
+def vgI (vs : List ℕ) : CIdx → CIdx
+  | .num n => .num n
+  | .val b => .val (vgV vs b)
+  | .mono c => .mono (vgC vs c)
+
+/-- A run, each ghost named by the body value it is. -/
+def vgR (vs : List ℕ) (r : CRun) : CRun := ⟨vgC vs r.base, r.stride, vgI vs r.lo, vgI vs r.hi⟩
+
+/-- **A run in the same run over ghosts**, the ghosts the body values `vs`: `r`, each ghost named by its value, is
+`q`. -/
+def vgRunOk (vs : List ℕ) (q r : CRun) : Bool := (vgR vs r).eqK q
+
 /-- A residual of the family, at the ghosts' values `vs`. -/
 def vgRes (vs : List ℕ) : CRes → Bool
   | .sub c r => vgSubOk vs [] c r
+  | .subR q r => vgRunOk vs q r
   | .under g (.sub c r) => vgSubOk vs g c r
+  | .under _ (.subR q r) => vgRunOk vs q r
   | _ => false
 
+/-- **A residual, each ghost named by the body value it is**; the conditions of an `under` are kept. -/
+def vgRn (vs : List ℕ) : CRes → CRes
+  | .lt a b => .lt (vgI vs a) (vgI vs b)
+  | .nz v => .nz v
+  | .sub c r => .sub (vgC vs c) (vgR vs r)
+  | .subR q r => .subR (vgR vs q) (vgR vs r)
+  | .under g r => .under g (vgRn vs r)
+  | .subP c cs => .subP (vgC vs c) (cs.map (vgC vs))
+
+/-- **A residual over ghosts that the function's own family proves of the body values** `vs`: with each ghost named
+by its value, a ghost-free residual of its own family (`ownFam`). -/
+noncomputable def vgOwn (fn : Fn) (vs : List ℕ) (r : CRes) : Bool :=
+  ownFam fn (vgRn vs r) && (vgRn vs r).vals.all (Nat.blt · GB)
+
 /-- **A residual of the family of ghost words that are body values** (`vgK`). -/
-def vgSub (fn : Fn) (r : CRes) : Bool := (vgK fn).any fun vs ↦ vgRes vs r
+noncomputable def vgSub (fn : Fn) (r : CRes) : Bool := (vgK fn).any fun vs ↦ vgRes vs r || vgOwn fn vs r
 
 theorem vgV_w {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (b : ℕ) :
     vw σ (vgV vs b) = vw σ b := by
@@ -130,8 +161,72 @@ theorem vgSubOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v 
   · rw [Nat.mul_zero, hval]
     simp [CCell.addrW, addressOfIndex]
 
-/-- **A residual of the family holds** at a valuation whose ghost words are the listed body values. -/
-theorem vgSub_holds {fn : Fn} {σ : Val}
+theorem vgI_valW {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ i : CIdx, (idxC (vgI vs i)).valW (vw σ) = (idxC i).valW (vw σ)
+  | .num _ => rfl
+  | .val b => by
+    show (baseC (vgV vs b)).valW (vw σ) = (baseC b).valW (vw σ)
+    rw [valW_baseC, valW_baseC, vgV_w hg]
+  | .mono c => vgC_valW hg c
+
+/-- A run's cells are those of the run with each ghost named by its value. -/
+theorem vgR_set {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (r : CRun)
+    {x : K} : (vgR vs r).Set (vw σ) x ↔ r.Set (vw σ) x :=
+  runSet_congr (vgC_valW hg r.base) (vgI_valW hg r.lo) (vgI_valW hg r.hi)
+
+theorem vgRunOk_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v))
+    {q r : CRun} (h : vgRunOk vs q r = true) : ∀ x, q.Set (vw σ) x → r.Set (vw σ) x := by
+  rw [vgRunOk, CRun.eqK_iff] at h
+  subst h
+  exact fun x hx ↦ (vgR_set hg r).mp hx
+
+theorem vgRes_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ x, vgRes vs x = true → x.Holds σ := by
+  intro x hx
+  cases x with
+  | sub c r => exact vgSubOk_holds hg hx fun _ h ↦ by cases h
+  | subR q r => exact vgRunOk_holds hg hx
+  | under g r =>
+    cases r with
+    | sub c r => exact fun hc ↦ vgSubOk_holds hg hx hc
+    | subR q r => exact fun _ ↦ vgRunOk_holds hg hx
+    | _ => simp [vgRes] at hx
+  | _ => simp [vgRes] at hx
+
+theorem vgC_addrW {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) (c : CCell) :
+    (vgC vs c).addrW (vw σ) = c.addrW (vw σ) := by
+  unfold CCell.addrW
+  rw [vgC_valW hg]
+
+/-- A residual holds where the residual with each ghost named by its value does. -/
+theorem vgRn_holds {vs : List ℕ} {σ : Val} (hg : ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
+    ∀ r : CRes, (vgRn vs r).Holds σ ↔ r.Holds σ
+  | .lt a b => by
+    show LtF (vw σ) (idxC (vgI vs a)) (idxC (vgI vs b)) ↔ LtF (vw σ) (idxC a) (idxC b)
+    unfold LtF
+    rw [vgI_valW hg a, vgI_valW hg b]
+  | .nz _ => Iff.rfl
+  | .sub c r => by
+    show (vgR vs r).Set (vw σ) ((vgC vs c).addrW (vw σ)) ↔ r.Set (vw σ) (c.addrW (vw σ))
+    rw [vgC_addrW hg]
+    exact vgR_set hg r
+  | .subR q r => forall_congr' fun _ ↦ imp_congr (vgR_set hg q) (vgR_set hg r)
+  | .under _ r => imp_congr Iff.rfl (vgRn_holds hg r)
+  | .subP c cs => by
+    show (∃ c' ∈ cs.map (vgC vs), (vgC vs c).addrW (vw σ) = c'.addrW (vw σ)) ↔
+      ∃ c' ∈ cs, c.addrW (vw σ) = c'.addrW (vw σ)
+    rw [vgC_addrW hg]
+    constructor
+    · rintro ⟨_, hm, h⟩
+      obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hm
+      exact ⟨c', hc', by rwa [vgC_addrW hg] at h⟩
+    · rintro ⟨c', hc', h⟩
+      exact ⟨vgC vs c', List.mem_map.mpr ⟨c', hc', rfl⟩, by rwa [vgC_addrW hg]⟩
+
+/-- **A residual of the family holds** at a valuation `σ` whose ghost words are the listed body values, and which
+agrees below `GB` with one, `σ₀`, where the function's own family holds. -/
+theorem vgSub_holds {fn : Fn} {σ σ₀ : Val} (hown : ∀ x, ownFam fn x = true → x.Holds σ₀)
+    (hag : ∀ m < GB, σ (V.n m) = σ₀ (V.n m))
     (hg : ∀ vs, vgK fn = some vs → ∀ j v, vs[j]? = some v → σ (V.n (GB + j)) = σ (V.n v)) :
     ∀ x, vgSub fn x = true → x.Holds σ := by
   intro x hx
@@ -139,24 +234,33 @@ theorem vgSub_holds {fn : Fn} {σ : Val}
   cases hk : vgK fn with
   | none => rw [hk] at hx; cases hx
   | some vs =>
-    rw [hk, Option.any_some] at hx
-    cases x with
-    | sub c r => exact vgSubOk_holds (hg vs hk) hx fun _ h ↦ by cases h
-    | under g r =>
-      cases r with
-      | sub c r => exact fun hc ↦ vgSubOk_holds (hg vs hk) hx hc
-      | _ => simp [vgRes] at hx
-    | _ => simp [vgRes] at hx
+    rw [hk, Option.any_some, Bool.or_eq_true] at hx
+    rcases hx with hx | hx
+    · exact vgRes_holds (hg vs hk) x hx
+    · simp only [vgOwn, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at hx
+      exact (vgRn_holds (hg vs hk) x).mp
+        ((CRes.holds_congr fun m hm ↦ hag m (hx.2 m hm)).mpr (hown _ hx.1))
 
 theorem vgSub_none {fn : Fn} (h : vgK fn = none) (x : CRes) : vgSub fn x = false := by
   simp [vgSub, h]
 
+/-- **The family of a function with a passed stream** (`FnReg.lkFams` under its name). -/
+noncomputable def lkFam (fn : Fn) : Option (Fn → ℕ → CRes → Bool) := FnReg.lkFams.lookup fn.id
+
+/-- **A residual of a passed stream's family** (`lk`), of a function with a passed stream (`lkK`), its ghost the value
+`GB + n`, after its `n` own parameter words. -/
+noncomputable def lkSub (fn : Fn) (n : ℕ) (r : CRes) : Bool :=
+  (lkK fn).isSome && (lkFam fn).any fun p ↦ p fn (GB + n) r
+
+theorem lkSub_none {fn : Fn} (h : lkK fn = none) (n : ℕ) (r : CRes) : lkSub fn n r = false := by
+  simp [lkSub, h]
+
 /-- **A residual of a family**, ghost-free (`resFam`, `resQ`, `rcPts`, `rcTab`, the function's own `ownFam`, its values
 below `GB`), or of a ghost family (`ml`, `st`, `cm`, the function's own over its own parameter words `gwFam`, its
-ghosts values of its body `vgSub`). -/
+ghosts values of its body `vgSub`, its passed stream's `lkSub`). -/
 noncomputable def resFamG (fn : Fn) (as : List Atom) (xc : List ℕ) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
   ((resFam fn as xc r || resQ fn as r || rcPts as r || rcTab as r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
-    mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r
+    mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r || lkSub fn gw.length r
 
 /-! ## The atoms the residuals need
 
@@ -164,11 +268,13 @@ The families look values up among a function's top-level atoms, one scan a looku
 atoms a chain of lookups from the residuals' values can reach. The families hold of any atoms on the path, so nothing
 is asked of the choice but that they are the function's (`slimA_sub`). -/
 
-/-- Whether bit `i` of `m` is set. -/
-def hasV (m i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m i) 1) 1
+/-- Whether the value `i` is in the set `m`: its bit `64 + i`. The low 64 bits count the values added, so that two
+sets met in one evaluation differ there, where the kernel hashes a number. -/
+def hasV (m i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m (Nat.add i 64)) 1) 1
 
-/-- `m` with bit `i`, a ghost's left out. -/
-def addV (m i : ℕ) : ℕ := bif Nat.blt i GB then Nat.lor m (Nat.shiftLeft 1 i) else m
+/-- `m` with the value `i`, a ghost's left out. -/
+def addV (m i : ℕ) : ℕ :=
+  bif Nat.blt i GB && !hasV m i then Nat.succ (Nat.lor m (Nat.shiftLeft 1 (Nat.add i 64))) else m
 
 /-- `m` with the values `l`. -/
 def addVs (l : List ℕ) (m : ℕ) : ℕ := l.foldl addV m
@@ -236,6 +342,43 @@ theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) 
 noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
   H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
+/-- **The residuals `[a, a + c)` of `H` of a family**, over the atoms `as`: `resOkF` on a run of the residuals. A
+certificate of many residuals has its check decided a run at a time (`resOkF_of_runs`), each run its own kernel
+evaluation, whose memory grows with the residuals it meets; the runs read the atoms the residuals need (`resAtoms`)
+as a value computed once. -/
+noncomputable def resRunB (fn : Fn) (H : HCert) (xc : List ℕ) (as : List Atom) (a c : ℕ) : Bool :=
+  ((H.res.drop a).take c).all (resFamG fn as xc H.sig.gw)
+
+/-- **`resOkF` from its runs** `[c * i, c * i + c)`, `i < n`, which cover the residuals, over its atoms `as`. -/
+theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} {as : List Atom} (has : resAtoms fn H = as) (c n : ℕ)
+    (hn : Nat.ble H.res.length (c * n) = true) (h : ∀ i < n, resRunB fn H xc as (c * i) c = true) :
+    resOkF fn H xc = true := by
+  subst has
+  unfold resOkF
+  rw [List.all_eq_true]
+  intro r hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hle : H.res.length ≤ c * n := Nat.le_of_ble_eq_true hn
+  have hc : 0 < c := by
+    rcases Nat.eq_zero_or_pos c with h0 | h0
+    · rw [h0, Nat.zero_mul] at hle
+      omega
+    · exact h0
+  have h1 : c * (j / c) ≤ j := Nat.mul_div_le j c
+  have h2 : j < c * (j / c) + c := by
+    have := Nat.lt_mul_div_succ j hc
+    rwa [Nat.mul_succ] at this
+  have hrun := h (j / c) (Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_le hj hle))
+  unfold resRunB at hrun
+  rw [List.all_eq_true] at hrun
+  apply hrun
+  refine List.mem_iff_getElem.mpr ⟨j - c * (j / c), ?_, ?_⟩
+  · rw [List.length_take, List.length_drop]
+    omega
+  · rw [List.getElem_take, List.getElem_drop]
+    congr 1
+    omega
+
 /-- **The caller's cells of a function's ghost words**: a callee's over its claim table (`cmK`: the table, `limit`), a
 stream-cursor loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
 instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function its
@@ -273,13 +416,14 @@ noncomputable def gwSlotsF (fn : Fn) (H : HCert) : Bool :=
   Nat.beq H.sig.ghosts H.sig.gw.length && decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
     (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn
 
-/-- **An instance's ghost words, its own parameter words** (`gwSlotsF`): ghost `j` the reference's word at the `j`-th
-cell's address at `σ` (`setG`), `GwR`. -/
-theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : Val} (h : gwSlotsF fn H = true) :
-    GwR img H.sig (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
+/-- **An instance's ghost words, its own parameter words then the words `tl`**: ghost `j` the reference's word at the
+`j`-th cell's address at `σ` (`setG`), `GwR`. -/
+theorem gwR_setG_app {κ : ℕ} {img : MemoryImage κ} {H : HCert} {σ : Val} {tl : List E}
+    (hgh : H.sig.ghosts = H.sig.gw.length + tl.length)
+    (hix : H.sig.gw.map (·.2) = List.range H.sig.gw.length)
+    (hlt : ∀ x ∈ H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) :
+    GwR img H.sig (setG σ ((H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl)) := by
   intro c j hc
-  simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
-  obtain ⟨⟨⟨hgh, hix⟩, hlt⟩, -⟩ := h
   obtain ⟨i, hi, hci⟩ := List.getElem_of_mem hc
   have hij : j = i := by
     have h1 := congrArg (·[i]?) hix
@@ -287,19 +431,47 @@ theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : 
     rw [List.getElem?_range hi] at h1
     exact Option.some.inj h1
   subst hij
-  have haddr : c.addrW (vw (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0))) =
+  have haddr : c.addrW (vw (setG σ ((H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl))) =
       c.addrW (vw σ) := by
     unfold CCell.addrW
     rw [valW_congr fun b hb ↦ ?_]
     exact setG_eq (show (V.n b.1).idx < GB from hlt (c, j) hc b hb)
   rw [haddr]
   have hO := ownG_setG (G := H.sig) (σ := σ)
-    (gw := H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) (by rw [List.length_map, hgh])
-  have hj : j < H.sig.ghosts := by rw [hgh]; exact hi
+    (gw := (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) ++ tl)
+    (by rw [List.length_append, List.length_map, hgh])
+  have hj : j < H.sig.ghosts := by rw [hgh]; omega
   have h2 := congrArg (·[j]?) hO
-  simp only [ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some, List.getElem?_eq_getElem hi,
-    hci] at h2
+  simp only [ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some,
+    List.getElem?_append_left (show j < (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0).length by
+      rw [List.length_map]; exact hi), List.getElem?_eq_getElem hi, hci] at h2
   exact Option.some.inj h2
+
+/-- **An instance's ghost words, its own parameter words** (`gwSlotsF`): `gwR_setG_app` with no word after them. -/
+theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : Val} (h : gwSlotsF fn H = true) :
+    GwR img H.sig (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
+  simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
+  obtain ⟨⟨⟨hgh, hix⟩, hlt⟩, -⟩ := h
+  have := gwR_setG_app (img := img) (σ := σ) (tl := []) (by rw [hgh]; rfl) hix hlt
+  rwa [List.append_nil] at this
+
+/-- **A passed stream's ghost** (`lkK`): one ghost slot after the own parameter words', which are ghost slots as
+`gwSlotsF` asks; its run's length below `2^62`; its family registered (`lkFam`); the function names no ghost value
+(`ngB`) and is of no other ghost family. -/
+noncomputable def lkSlotsF (fn : Fn) (H : HCert) : Bool :=
+  (lkK fn).any (Nat.blt · capE) && Nat.beq H.sig.ghosts (H.sig.gw.length + 1) &&
+    decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
+    (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn && (lkFam fn).isSome &&
+    (cmK fn).isNone && (stK fn).isNone && (mlK fn).isNone
+
+theorem lkSlotsF_spec {fn : Fn} {H : HCert} (h : lkSlotsF fn H = true) :
+    H.sig.ghosts = H.sig.gw.length + 1 ∧ H.sig.gw.map (·.2) = List.range H.sig.gw.length ∧
+      (∀ x ∈ H.sig.gw, ∀ b ∈ x.1.bases, b.1 < GB) ∧ ngB fn = true ∧ (lkFam fn).isSome = true ∧ cmK fn = none ∧
+      stK fn = none ∧ mlK fn = none := by
+  simp only [lkSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq,
+    Option.isNone_iff_eq_none] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, hgh⟩, hix⟩, hlt⟩, hng⟩, hfam⟩, hcm⟩, hst⟩, hml⟩ := h
+  exact ⟨hgh, hix, hlt, hng, hfam, hcm, hst, hml⟩
 
 end
 

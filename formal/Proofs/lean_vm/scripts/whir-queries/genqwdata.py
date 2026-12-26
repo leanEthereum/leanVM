@@ -68,9 +68,8 @@ abbrev QwIs (name : FnId) (body : List Stmt) : Prop := QwIsP coreProgram name bo
 names = []
 for (d, cd), n, i in shapes:
     t = 'qw_L%d_L%d' % (d, cd); names.append(t)
-    out.append('''set_option maxRecDepth 100000 in
-theorem %s : QwIs fn_idx%% «%s» (qwBody %d %d) :=
-  ⟨fn%% «%s», coreProgram_find?_at (j := idx%% «%s») rfl, rfl, qwBody_L%d_L%d⟩
+    out.append('''theorem %s : QwIs fn_idx%% «%s» (qwBody %d %d) :=
+  ⟨fn%% «%s», find%% «%s», rfl, qwBody_L%d_L%d⟩
 ''' % (t, n, d, cd, n, n, d, cd))
 out.append('''/-- **Every deployed specialization is its template.** -/
 theorem queryWindows_data : ∀ p ∈ queryWindowsShapes, QwIs p.1 (qwBody p.2.1 p.2.2) := by

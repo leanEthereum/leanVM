@@ -75,19 +75,19 @@ def cellLPre : List Stmt :=
 def cellLBody : List Stmt :=
   cellLPre ⧺ [.callIf (.n (val% «da_verify_blob_loop0» "s7#3")) fn_idx% «da_verify_blob_loop0» [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], .ret []]
 
-theorem dv_loops_body : Fn.body (coreProgram.getD idx% «da_verify_loop0» default) = blobLPre ++
+theorem dv_loops_body : Fn.body (fn% «da_verify_loop0») = blobLPre ++
     tailAt fn_idx% «da_verify_loop0» 8 3 ∧
-    Fn.body (coreProgram.getD idx% «da_pad_loop0» default) = padLPre ++
+    Fn.body (fn% «da_pad_loop0») = padLPre ++
       tailAt fn_idx% «da_pad_loop0» 10 3 ∧
-    Fn.body (coreProgram.getD idx% «da_verify_blob_loop0» default) = cellLBody := by
+    Fn.body (fn% «da_verify_blob_loop0») = cellLBody := by
   refine ⟨stmtsEqb_sound ?_, stmtsEqb_sound ?_, stmtsEqb_sound ?_⟩ <;> decide +kernel
 
 theorem dv_loops_shape :
-    (loopShapeF (coreProgram.getD idx% «da_verify_loop0» default) fn_idx% «da_verify_loop0» = true ∧
-      (coreProgram.getD idx% «da_verify_loop0» default).params.length = 4) ∧
-    (loopShapeF (coreProgram.getD idx% «da_pad_loop0» default) fn_idx% «da_pad_loop0» = true ∧
-      (coreProgram.getD idx% «da_pad_loop0» default).params.length = 4) ∧
-    (coreProgram.getD idx% «da_verify_blob_loop0» default).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] := by
+    (loopShapeF (fn% «da_verify_loop0») fn_idx% «da_verify_loop0» = true ∧
+      (fn% «da_verify_loop0»).params.length = 4) ∧
+    (loopShapeF (fn% «da_pad_loop0») fn_idx% «da_pad_loop0» = true ∧
+      (fn% «da_pad_loop0»).params.length = 4) ∧
+    (fn% «da_verify_blob_loop0»).params = [.n (val% «da_verify_blob_loop0» "xb"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")] := by
   decide +kernel
 
 end
@@ -129,12 +129,10 @@ theorem loopPre_of_body {fn : Fn} {pre : List Stmt} {c : V} {f : FnId} {args : L
     loopPre fn = pre := by
   simp [loopPre, h, splitLoopF_append pre hf]
 
-theorem find_blobL : coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD
-    idx% «da_verify_loop0» default) :=
+theorem find_blobL : coreProgram.find? fn_idx% «da_verify_loop0» = some (fn% «da_verify_loop0») :=
   dv_loops_idx.1
 
-theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgram.getD
-    idx% «da_pad_loop0» default) :=
+theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (fn% «da_pad_loop0») :=
   dv_loops_idx.2
 
 /-! ## The blocks -/
@@ -143,7 +141,7 @@ theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgr
 theorem padL_block {x N roots nb : E}
     (h0 : LoadHolds rd (roots * (nb * nb) * (x * x)) 0 (digestHalves daPadBlobDigest).1)
     (h1 : LoadHolds rd (roots * (nb * nb) * (x * x)) 1 (digestHalves daPadBlobDigest).2) :
-    LoopBlock rd (coreProgram.getD idx% «da_pad_loop0» default) x N [roots, nb] := by
+    LoopBlock rd (fn% «da_pad_loop0») x N [roots, nb] := by
   obtain ⟨-, ⟨hs, hl⟩, -⟩ := dv_loops_shape
   have e := daPadBlob_cells
   simp only [Prod.ext_iff] at e

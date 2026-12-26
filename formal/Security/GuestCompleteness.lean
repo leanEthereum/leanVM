@@ -23,14 +23,18 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-- **The deployed limits**: the node's size budget (`nodeWeight`), which `aggregate` enforces,
 within which its run fits `2^30` committed words. `NodeRelation` gives the others: at most
 `maxRecursions` children (`batch`), a child's stack log at most `30` and rate in `[1, 4]`
-(`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`), and
-the declared claims at most the claims held (`SignatureClaimsHeld`). -/
+(`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`), the
+declared claims at most the claims held (`SignatureClaimsHeld`), a raw leanPCS statement of at
+most `LeanPcs.maxClaimsPerStatement` claims, and the declared leanPCS statements at most those
+held (`PcsStatementsHeld`). -/
 structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : Prop where
   withinBudget :
     nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
       witness.xmssSignatures.length witness.sphincsSignatures.length
+      (witness.pcsStatements.map (·.2.length)).sum
       (witness.children.map fun child ↦
-        child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ≤ nodeBudget
+        child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
+          child.statement.claims.pcs.length).sum ≤ nodeBudget
 
 /-! ## The guest program's completeness -/
 

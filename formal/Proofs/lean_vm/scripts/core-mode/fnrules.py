@@ -17,6 +17,8 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
   CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry
   SEM_XPOST, SEM_XPRE: the semantic contracts' exemptions of the static signatures (`sem.py`, `CFun.xpost`, `xpre`)
+  LK_LOOPS     the functions with a passed stream, the length of its run (`sem.py`, `CoreMode.lkK`)
+  LK_SRC       the functions that own a stream they pass down, its value (`sem.py`, `CoreMode.lkSrcK`)
   FA_STORES    functions whose loads through their own frame runs' addresses, of cells their frame has written, are
                stores (`infer.FA_STORES`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):
@@ -41,6 +43,12 @@ Hooks (functions; each answers for its own core names only, else `None`/`False`)
   gl(k, np)        the caller's cells linked to a ghost family's or a frame loop's slots,
                    `{d: (slot, k)}`, `np` its parameters' count
   split(k)         `(x, n)`: its heap certificate split at the top-level selector `x` of `n` arms (`HCert.arms`)
+  arm_root(k)      its split's arms each start on the path holding the arm's condition (`HCert.rooted`): the path's
+                   facts on the selector are used and its residuals are stated under the arm; the selector is then
+                   read on every returning path (`CoreMode.selRuns`)
+  arm_range(k, x, n) `(lo, hi)`: of its dispatch of `n` arms on the value `x`, only the arms `lo <= j < hi` can run; the
+                   others are left out (`Wit.skip`) by the residuals `lo - 1 < e(x)` and `e(x) < hi`, stated under
+                   the site's path, which its family proves (`fam`)
   own_gen()        its own generated data: `{f: (what, text)}`, the module `CoreMode/Gen/Own/<f>.lean` (`fnreg.py`)
 Count hooks (`scripts/count`; a function's may name its callees, as its counts are made of theirs):
   count_arms(g)    the opening arms, by stack log (`gen.G.os_names`)
@@ -48,6 +56,9 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   count_walk(C, k, n): its instructions at opcode index `k` by its tree's shape, from its family's counts `C`
   count_words_by_name(g): text appended to `Count/Words.lean`'s tables
   count_parts(g, OPS): its parts of the count modules (`vscount.write`)
+  count_roots(g): more functions the count family's certificates cover with what they call: the callees, counted by
+                   their certificates, of functions counted by their trees' shapes (`Budget.Shp`)
+  count_modules(g): modules under `Count/` it writes whole, each `(name, text)`
   count_os_words(fs, L, f): its words' bound as a callee of an opening arm that no certificate bounds (`vsos.py`)
   deployed_value(W, name), deployed_parts(W): its values of `B1.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)

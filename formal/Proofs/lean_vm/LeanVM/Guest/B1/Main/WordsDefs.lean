@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.WordsDefs
 
   The constants of `main`'s words budget (`MainWords.lean`), in the frame sizes `fs` and the static
-  bounds `SB`, `SK`: `da_verify`'s, the claim lists' digests', the children's loop's and
-  `aggregate_claims`'. Definitions only, so that the deployed numbers (`Count/Deployed*`) need not
+  bounds `SB`, `SK`: `da_verify`'s, the claim lists' digests', the children's loop's, the raw leanPCS statements'
+  loop's and `aggregate_claims`'. Definitions only, so that the deployed numbers (`Count/Deployed*`) need not
   wait for `main`'s proofs.
 -/
 
@@ -99,18 +99,23 @@ def ccS : ℕ :=
 
 /-! ## The children's loop -/
 
-/-- A child's constant words in the children's loop: the iteration's frame, its claim lists'
+/-- A child's constant words in the children's loop: the iteration's frame, its three claim lists'
 digests' constants, `statement_digest`. -/
-def l5A1 : ℕ := fs fn_idx% «main_loop4» + 2 * ccC fs SB + SB fn_idx% «statement_digest»
+def kidStA1 : ℕ := fs fn_idx% «main_loop7» + 3 * ccC fs SB + SB fn_idx% «statement_digest»
 
 /-- The children's loop's words per child's claim. -/
-def l5A2 : ℕ := ccS fs
+def kidStA2 : ℕ := ccS fs
 
 /-- The children's loop's constant words: its last call's phantom. -/
-def l5A0 : ℕ := fs (tailKey fn_idx% «main_loop4»)
+def kidStA0 : ℕ := fs (tailKey fn_idx% «main_loop7»)
 
 /-- The children's proofs' loop's constant words: its last call's phantom. -/
-def l6A0 : ℕ := fs (tailKey fn_idx% «main_loop5»)
+def kidPfA0 : ℕ := fs (tailKey fn_idx% «main_loop8»)
+
+/-! ## The raw leanPCS statements' loop -/
+
+/-- The raw leanPCS statements' loop's constant words: its last call's phantom. -/
+def rawPA0 : ℕ := fs (tailKey fn_idx% «main_loop5»)
 
 /-! ## `aggregate_claims` -/
 

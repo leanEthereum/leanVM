@@ -25,7 +25,7 @@ preconditions), and the guarantees, those over values included, the returned wor
 at return (`ret_of`), the guarantees written by the events or among the frame run cells (`FAW`, `fax_faw`).
 `okBody_spec`: `HeapCSpec`; `okSplit_spec`, a body split at a selector, by its arms (`HeapCSpec.of_arms`);
 `okSel_spec`, a body checked arm by arm at a dispatch's selector, the certificate shared: each arm's walk from the root
-`arm x r` (`okArm_spec`, `reads_of` and `ret_of` from the root's conditions), the dispatch running (`selRuns_sel`).
+`arm x r` (`okArm_spec`, `reads_of` and `ret_of` from the root's conditions), the selector read on the path (`sel_arm`).
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -332,52 +332,6 @@ theorem walk_dispL (σ : Val) : ∀ ss : List Stmt, Memory.walk σ (dispL ss) = 
 
 /-! ## Bodies checked arm by arm at a dispatch's selector -/
 
-/-- **A dispatch a path passes picks a callee**: the selector's word is the `g`-power of an index below their
-count. -/
-theorem pick_pow {σ : Val} {y : V} {a r : List V} : ∀ (fs : List FnId) (j : ℕ), pick σ y a r j fs ≠ .stuck →
-    ∃ i < fs.length, σ y = ofK (addressOfIndex (j + i))
-  | [], _, h => absurd rfl h
-  | f :: fs, j, h => by
-    unfold pick at h
-    split_ifs at h with hy
-    · exact ⟨0, by simp, by simpa using hy⟩
-    · obtain ⟨i, hi, hy'⟩ := pick_pow fs (j + 1) h
-      exact ⟨i + 1, by simpa using hi, by rw [hy']; congr 2; omega⟩
-
-/-- The statement a block that `selRuns` starts with: the dispatch on `V.n x`, or one with no `ret` before a block
-that `selRuns`. -/
-theorem selRuns_cons {x : ℕ} {s : Stmt} {ss : List Stmt} (h : selRuns x (s :: ss) = true) :
-    (∃ fs a r, s = .dispatch (V.n x) fs a r) ∨ (Memory.Stmt.noRet s = true ∧ selRuns x ss = true) := by
-  cases s with
-  | dispatch y fs a r =>
-    have h' : (selIs x y || selRuns x ss) = true := h
-    by_cases hy : y = V.n x
-    · exact .inl ⟨fs, a, r, by rw [hy]⟩
-    · rw [show selIs x y = false from decide_eq_false hy, Bool.false_or] at h'
-      exact .inr ⟨rfl, h'⟩
-  | _ => simp only [selRuns, Bool.and_eq_true] at h; exact .inr h
-
-/-- **The dispatch on `V.n x` runs on a returning walk** (`selRuns`): the selector's word is the `g`-power of an
-index below `n`, where every `dispatch` on it has at most `n` callees (`armLeL`). -/
-theorem selRuns_sel {σ : Val} {x n : ℕ} : ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, selRuns x ss = true →
-    armLeL x n ss = true → Memory.walk σ ss = .ret es vs → ∃ i < n, σ (V.n x) = ofK (addressOfIndex i)
-  | [], _, _, h, _, _ => absurd h Bool.false_ne_true
-  | s :: ss, _, _, h, hle, hw => by
-    have hle' : (armLeS x n s && armLeL x n ss) = true := hle
-    simp only [Bool.and_eq_true] at hle'
-    rcases selRuns_cons h with ⟨fs, a, r, rfl⟩ | ⟨hn, h'⟩
-    · have hne : pick σ (V.n x) a r 0 fs ≠ .stuck := fun h1 ↦ by
-        rw [Memory.walk, show walk1 σ (.dispatch (V.n x) fs a r) = pick σ (V.n x) a r 0 fs by rw [walk1], h1] at hw
-        cases hw
-      have hl : (!selIs x (V.n x) || Nat.ble fs.length n) = true := hle'.1
-      rw [show selIs x (V.n x) = true from decide_eq_true rfl] at hl
-      obtain ⟨i, hi, hx⟩ := pick_pow fs 0 hne
-      exact ⟨i, by simp at hl; omega, by simpa using hx⟩
-    · rw [Memory.walk] at hw
-      rcases Bridge.seq_eq_ret hw with ⟨_, _, -, hw', -⟩ | h1
-      · exact selRuns_sel h' hle'.2 hw'
-      · rcases Memory.walk1_noRet (σ := σ) s hn with ⟨_, h2⟩ | h2 <;> rw [h2] at h1 <;> cases h1
-
 /-- **A dispatch arm `okArm` accepts is sound** where the selector's word is `g^r`: on a returning path of the function
 at the arm, its events holding, every event's needs are written before it and, the calls having their callees'
 returned words, the guarantees, returned words' monomials and equations hold at return. -/
@@ -395,22 +349,15 @@ theorem okArm_spec {x r : ℕ} (h : okArm T pows sigOf f H x r n ends I = true) 
   have hG := fun q hr hm ↦ arm_good h hpw hx (semOf_ok (f := selF x r f) hw hh) hres hgw (q := q) hr hm
   exact ⟨reads_of W he hw hres hroot hG, fun hM ↦ ret_of W hfa hterm he hpar hw hres hroot hM hG⟩
 
-/-- **`HeapCSpec` from `okSel`**: on a returning path the dispatch runs, so the selector's word is `g^r` for the
-only `r` below the arm count it can be (`selRuns_sel`, `exists_sel`), and the function at arm `r` walks as the body
-(`walk_sel`), checked by its certificate (`okArm_spec`). -/
+/-- **`HeapCSpec` from `okSel`**: a returning path reads the selector, so its word is `g^r` for an arm `r` and the
+function at arm `r` walks as the body (`sel_arm`), checked by its certificate (`okArm_spec`). -/
 theorem okSel_spec {x : ℕ} {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSel pows sigOf f H x Ts = true) :
     HeapCSpec pows sigOf f H := by
   obtain ⟨h0, hn, hle, hsr, ha⟩ := okSel_parts h
   obtain ⟨hpar, -, -, hterm, -⟩ := preBody_parts (okArm_parts (ha 0 h0)).2.1
   refine ⟨hpar, fun ei ht ↦ (by rw [hterm] at ht; cases ht), fun hpw _ σ _ es vs hw hh _ hres _ hgw ↦ ?_⟩
-  obtain ⟨i, hi, hxi⟩ := selRuns_sel (σ := σ) hsr hle hw
-  obtain ⟨r, hr, hu⟩ := exists_sel (σ := σ) x h0 (by omega)
-  obtain rfl := hu i hi hxi
-  have hw' : Memory.walk σ (selL x i f.body) = .ret es vs := by
-    rcases walk_sel hu f.body hle with h' | h'
-    · rw [h', hw]
-    · rw [hw] at h'; cases h'
-  exact okArm_spec (ha i hr) hpw hxi hw' hh hres hgw
+  obtain ⟨r, hr, hw', hxr⟩ := sel_arm (σ := σ) h0 (by omega) hle hw
+  exact okArm_spec (ha r hr) hpw (hxr hsr) hw' hh hres hgw
 
 end
 

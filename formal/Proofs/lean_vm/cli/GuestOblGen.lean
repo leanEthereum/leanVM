@@ -58,9 +58,9 @@ def handFacts : List (String × String) := [
   ("verify_sub", "`vsIdx`, `vsFacts` (GuestTab), `evalVs`, `vs_fn`, `vs_xpre` (Eval/Misc), GuestB1"),
   ("verify_bus_gkr", "`lookTab` (Lookup), `guestXIdx`"),
   ("exponent_tables", "`guestTab_xpost` (Eval/Misc), `ExpPost` (Guest)"),
-  ("main_loop2", "`guestTab.pows` (`g^255`), its range checks' bound"),
-  ("main_loop3", "`guestTab.pows` (`g^127`), its range checks' bound"),
-  ("main_loop5", "`guestTab`'s entry, the exponent table its argument `5`"),
+  ("main_loop3", "`guestTab.pows` (`g^255`), its range checks' bound"),
+  ("main_loop4", "`guestTab.pows` (`g^127`), its range checks' bound"),
+  ("main_loop8", "`guestTab`'s entry, the exponent table its argument `5`"),
   ("list_split", "`postIds` (Eval/Misc)"),
   ("log2_ceil_in_the_exponent__L0_L34", "`postIds` (Eval/Misc)")]
 
@@ -71,19 +71,19 @@ def postNames : List String := ["list_split", "log2_ceil_in_the_exponent__L0_L34
 def tabFamilies : List String := ["open_stacked__L"]
 
 /-- The runs of `Eval/E{kk}`, module by module, by the stable name of each run's first function:
-the costly function alone (`main_loop2`), the others in runs of a few seconds. -/
+the costly function alone (`main_loop3`), the others in runs of a few seconds. -/
 def anchors : List (List String) := [
   ["main", "exponent_tables", "g_power_of_word", "verify_tables", "verify_keccak",
     "ring_switch_target"],
   ["statement_digest"],
-  ["main_loop2"],
-  ["main_loop3", "eq_prefix_run_rev__L7", "rs_eq_rows__L3", "rs_eq_rows__L7", "padding_weight__L22"],
+  ["main_loop3"],
+  ["main_loop4", "eq_prefix_run_rev__L7", "rs_eq_rows__L3", "rs_eq_rows__L7", "padding_weight__L22"],
   ["plus_one_run__L32", "block_selector__L28", "index_mle__L28", "keccak_layer__L0",
     "squeeze_point_from__L28"],
-  ["child_claim_list_any_loop0", "child_claim_list_last__L13", "child_claim_list_mono_last__L9",
-    "da_factors__L6_L7_L128"],
-  ["gkr_layer__L3_L0", "decode_query_windows__L14_L2"],
-  ["decode_query_windows__L20_L8", "gkr_layer__L0_L1_loop0"]]
+  ["da_factors__L6_L7_L128"],
+  ["decode_query_windows__L14_L2", "gkr_layer__L3_L0"],
+  ["decode_query_windows__L20_L8", "gkr_layer__L0_L1_loop0"],
+  ["level0_row__L6_L4"]]
 
 /-- `XWalk0/1`'s entries per run, `XWalkI`'s, `XLq`'s runs, `XOs0/1`'s entries per run. -/
 def walkRun : Nat := 4

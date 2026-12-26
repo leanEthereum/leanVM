@@ -23,7 +23,8 @@ hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bou
   `fwList_le_code`), `main`'s (`mw_le`, `mwList_le`);
 * `n` words from an address (`wordsFromR_le`): `cW + 600` a word;
 * the logarithms (`gLogR_le`, `cursorLenR_le`);
-* the IV (`decIvR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`).
+* the IV (`decIvR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`);
+* a power in `E` by squaring (`powSqE_le`): `4900` a bit.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -433,6 +434,33 @@ theorem fr_le (h : ReadOK d L dl₀ pdl₀ cW cL) (j : ℕ) (args rets : List E)
     frRC.price d j args rets ≤ 20 * (w * w) + 4000 * w + 5000 := by
   have := frR_le h j (args := args) (rets := rets) (by omega)
   rwa [hw] at this
+
+/-! ## Powers in `E` -/
+
+/-- `x ^ n` in `E` by squaring, `n < 2^k`: at most `k` rounds. -/
+theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
+    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 4900 + 130
+  | 0, n, hn, _ => by
+    obtain rfl : n = 0 := by omega
+    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
+    simp only [↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+  | k + 1, n, hn, hk => by
+    have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
+    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
+    rcases Nat.eq_zero_or_pos n with rfl | hpos
+    · simp only [↓reduceIte]
+      bound_ops
+      link_norm
+      omega
+    · have ih := powSqE_le (a * a) k (n / 2) (by rw [pow_succ] at hn; omega) (by omega)
+      simp only [show n ≠ 0 by omega, ↓reduceIte, show n / 2 < n by omega]
+      have : n % 2 < 2 := Nat.mod_lt _ (by omega)
+      bound_ops
+      link_norm
+      split <;> omega
 
 end
 

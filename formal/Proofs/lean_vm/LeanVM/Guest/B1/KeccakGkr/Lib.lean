@@ -48,6 +48,10 @@ theorem rateCell_snd (ps : List (E × ℕ)) (k : ℕ) (hk : k < ps.length) :
     Keccak.rateCell ps (2 * k + 1) = (Keccak.scalarCells ps[k].1 ps[k].2).2 :=
   congrArg Prod.snd (Keccak.rateCell_scalar ps k hk)
 
+theorem rateOf_nil : rateOf [] = [0, 0, 0, 0, 0, 0, 0, 0] := by
+  simp only [rateOf, range8, List.map_cons, List.map_nil,
+    Keccak.rateCell_past [] (Nat.zero_le _)]
+
 theorem rateOf_two (a b : E × ℕ) :
     rateOf [a, b] = [(Keccak.scalarCells a.1 a.2).1, (Keccak.scalarCells a.1 a.2).2,
       (Keccak.scalarCells b.1 b.2).1, (Keccak.scalarCells b.1 b.2).2, 0, 0, 0, 0] := by

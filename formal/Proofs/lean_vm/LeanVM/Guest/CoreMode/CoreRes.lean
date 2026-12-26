@@ -66,7 +66,10 @@ ghost words (`CRes.holds_congr`). These name ghosts:
   `EndExec.CmLoopOk`);
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
   `[ghost₀]·[0, 4096)` (its ghosts the caller's stream and frame)
-  (`EndExecCoreSt`).
+  (`EndExecCoreSt`);
+* `lk` (`lkSub`, `CoreResG.lean`): a function with a passed stream (`lkK`): its residuals over its last ghost, the
+  word its callers pass down to it, are its family's (`FnReg.lkFams`), whose soundness is its function's own
+  (`EndExec.LkFnOk`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
 `FnReg.fams`, `FnReg.gwFams`, `CoreMode/FnReg.lean`).
@@ -83,6 +86,11 @@ def FnReg.semOf (f : FnId) : Option SemC := FnReg.sems.lookup f
 
 /-- The runs function `f`'s semantic obligations take as written at entry (`FnReg.semReqs`), none by default. -/
 def FnReg.semReqOf (f : FnId) : List CRun := (FnReg.semReqs.lookup f).getD []
+
+/-- What function `f`'s semantic obligations take as written by a callee, by callee (`FnReg.semPosts`), none by
+default: cells and runs it guarantees, then pointer runs it guarantees, each with its offsets. -/
+def FnReg.semPostOf (f : FnId) : List (FnId × List CCell × List CRun × List (CRun × List ℕ)) :=
+  (FnReg.semPosts.lookup f).getD []
 
 /-- **The body values a function's ghost words are** (`FnReg.vgLoops`), if it is listed: ghost `j` the value `vs[j]`. -/
 def vgK (fn : Fn) : Option (List ℕ) := FnReg.vgLoops.lookup fn.id
@@ -418,6 +426,23 @@ def stSub (fn : Fn) : CRes → Bool
   | .sub c q => (stK fn).any fun p ↦ decide (c.bases = [(p.2.1, 1)]) && Nat.blt c.off p.2.2 &&
       decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 4096⟩)
   | _ => false
+
+/-! ## Passed streams
+
+A function may read a run `[M]·[0, L)` whose base `M` no cell of its own holds and no parameter reaches: a word of a
+function above it, the one that hinted the run (the leanPCS verifier's stream, a value of `pcs_open` that the levels
+read through a cursor loaded from a record). It is a ghost word like the others, the last one, after the own parameter
+words', and the run over it is a precondition of the heap signature: each caller names the word by a monomial of its
+certificate (`HCert.gargs`), the function that owns the stream by its value (`lkSrcK`), a function with a passed stream
+by its own last ghost (`EndExec.linkB`), and its heap check has the run written at the call. -/
+
+/-- **The functions with a passed stream** (`lk`): `(f, L)`, the run `[0, L)` at the word its callers pass down, over
+its last ghost slot; each its function's own (`FnReg.lkLoops`). -/
+def lkK (fn : Fn) : Option ℕ := FnReg.lkLoops.lookup fn.id
+
+/-- **The functions that own a stream they pass down** (`FnReg.lkSrc`): `(f, v)`, the value `V.n v` of `f`'s body is
+the word `f` names as the passed stream of the functions it calls. -/
+def lkSrcK (fn : Fn) : Option ℕ := FnReg.lkSrc.lookup fn.id
 
 /-! ## The callees over a caller's claim table -/
 

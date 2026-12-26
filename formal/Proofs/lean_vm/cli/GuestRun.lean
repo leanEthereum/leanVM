@@ -13,7 +13,7 @@ fast_copy_modules Spec Security LeanVM.Cli
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
 
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
-`guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's IV,
+`guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 6`: a real aggregation's IV,
 statement and witness) and, from the statement and the witness alone, runs the statement's
 witness generation and prover (`Spec/Guest/Prover.lean`) on the guest program,
 `guestProgram`:

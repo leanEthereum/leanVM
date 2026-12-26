@@ -394,9 +394,9 @@ def carry_hints(F, carried, up, own, kc):
 
 def exp_hints(L):
     """The exponent bounds' sub-spines, by function index, the events of its spine (`Memory.spineE`) its call sites'
-    constants are (`constExpS`), its range check and that check's constant (`rcExpS`), or its product and the touches through both
-    factors (`mulExpS`); a site whose argument neither
-    pins is left to `armExpB`."""
+    constants are (`constExpS`), or its range check and that check's constant (`rcExpS`), or its product with the
+    product's constant and the other factor's range check, or with the touches through both factors (`mulExpS`); a site
+    whose argument none pins is left to `armExpB`."""
     F = carry.functions()
     names = dict(coredata.name_strings(os.path.join(resgen.ROOT, 'Data'))[0])
     keys = coredata.keys(os.path.join(resgen.ROOT, 'Data'))
@@ -419,6 +419,15 @@ def exp_hints(L):
         return []
 
     def mul(sp, v, lo, hi):
+        for i, e in enumerate(sp):
+            if e[0] == 'a' and e[1][0] == 'mul' and e[1][1] == v:
+                for x, k in ((e[1][2], e[1][3]), (e[1][3], e[1][2])):
+                    for j, c in enumerate(sp):
+                        if c[0] == 'a' and c[1][0] == 'const' and c[1][1] == k and pow1(c[1][2]) is not None and \
+                                lo <= pow1(c[1][2]):
+                            r = rc(sp, x, 0, max(0, hi - pow1(c[1][2])))
+                            if r:
+                                return [i, j] + r
         if lo != 0 or hi < 2 ** 33:
             return []
         touch = {e[1][2]: i for i, e in reversed(list(enumerate(sp))) if e[0] == 'a' and e[1][0] == 'touch'}
@@ -435,7 +444,8 @@ def exp_hints(L):
                 if p < len(args):
                     pin = next(([i] for i, e in enumerate(sp) if e[0] == 'a' and e[1][0] == 'const' and
                                 e[1][1] == args[p] and pow1(e[1][2]) is not None and lo <= pow1(e[1][2]) < hi), [])
-                    # or its range check and the check's constant (`rcExpS`), or its product and touches (`mulExpS`)
+                    # or its range check and the check's constant (`rcExpS`)
+                    # or its product with a constant of a range-checked value, or of two touched values (`mulExpS`)
                     sub.update(pin or rc(sp, args[p], lo, hi) or mul(sp, args[p], lo, hi))
         out[j] = sub
     return out, by

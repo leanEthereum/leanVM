@@ -30,6 +30,7 @@ import Mathlib.RingTheory.SimpleRing.Basic
 * `what_factor`: `1 + Ŵ_t(x)` is `1 + W_t(x)·inv_t`, the guest's chain times the vanishing
   inverse;
 * `level_inner`: a level's scale times its product chain is `λ³` times its induced weight;
+* `glued_terms`: a level's three terms on plain numbers, `lvl_terms` its instance at a level's row;
 * `eqEval_prod`: an out-of-domain weight is `Π (1 + z_t + p_t)`.
 -/
 
@@ -228,25 +229,23 @@ abbrev ptFrom (G T : List E) (F : ℕ) : List E := (G ++ T).drop F
 /-- A level's basis row. -/
 def dOf (lv : OsLv) (X : ℕ → E) (t : ℕ) : E := (1 + X t) / (X t * invW lv t)
 
-theorem osVals_ofK {lv : OsLv} (hF : ∀ t ≤ lv.logCols,
-    K.ofBits (vanishVal (lv.vanish + t)) = (subspaceRoots lv.logCols).getD t 0) :
-    ∀ i < lv.logCols, (osVals lv.vanish lv.logCols).getD i 0 =
-      ofK ((subspaceRoots lv.logCols).getD i 0) := by
+theorem osVals_ofK {vo mu : ℕ} (hF : ∀ t ≤ mu,
+    K.ofBits (vanishVal (vo + t)) = (subspaceRoots mu).getD t 0) :
+    ∀ i < mu, (osVals vo mu).getD i 0 = ofK ((subspaceRoots mu).getD i 0) := by
   intro i hi
   rw [osVals_getD hi, word_eOfNat, eOfNat, hF i (by omega)]
 
-theorem invW_ofK {lv : OsLv} (hF : ∀ t ≤ lv.logCols,
-    K.ofBits (vanishInv (lv.vanish + t)) = ((subspaceRoots lv.logCols).getD t 0)⁻¹) :
-    ∀ t < lv.logCols, word (vanishInv (lv.vanish + t)) 0 =
-      ofK ((subspaceRoots lv.logCols).getD t 0)⁻¹ := by
+theorem invW_ofK {vo mu : ℕ} (hF : ∀ t ≤ mu,
+    K.ofBits (vanishInv (vo + t)) = ((subspaceRoots mu).getD t 0)⁻¹) :
+    ∀ t < mu, word (vanishInv (vo + t)) 0 = ofK ((subspaceRoots mu).getD t 0)⁻¹ := by
   intro t ht
   rw [word_eOfNat, eOfNat, hF t (by omega)]
 
-theorem invW_ne {lv : OsLv} (hmu : lv.logCols < 64) (hF : ∀ t ≤ lv.logCols,
-    K.ofBits (vanishInv (lv.vanish + t)) = ((subspaceRoots lv.logCols).getD t 0)⁻¹) :
-    ∀ t < lv.logCols, invW lv t ≠ 0 := by
+theorem invW_ne {vo mu : ℕ} (hmu : mu < 64) (hF : ∀ t ≤ mu,
+    K.ofBits (vanishInv (vo + t)) = ((subspaceRoots mu).getD t 0)⁻¹) :
+    ∀ t < mu, word (vanishInv (vo + t)) 0 ≠ 0 := by
   intro t ht
-  rw [invW, invW_ofK hF t ht]
+  rw [invW_ofK hF t ht]
   refine ofK_ne_zero (inv_ne_zero ?_)
   rw [subspaceRoots_getD (by omega)]
   exact LeanVM.Protocol.Whir.vanishingAt_basisVec_ne_zero (by omega)
@@ -275,10 +274,87 @@ theorem slow_inner {lam : E} (qs : List ℕ) {mu vo Q : ℕ} (hQ : qs.length = Q
   rw [e]
   ring
 
+/-- A level's `d` at coordinate `t`, the vanishing inverses from `vo`: `dZv` at the zero flag of the
+product of its `n` coordinates `X` (`dZ`, on plain numbers). -/
+def dZN (vo n : ℕ) (X : ℕ → E) (t : ℕ) : E :=
+  dZv (X t) (word (vanishInv (vo + t)) 0) (zeroOf (∏ s ∈ Finset.range n, X s))
+
+/-- The chains over the `Q` queries of a level of `mu` columns, the vanishing values from `vo`
+(`resAll`, on plain numbers): `MeaningLevelResidual`'s two returns, at `vo = lrVo mu`. -/
+def resAllN (Q mu vo : ℕ) (D : ℕ → E) (Pos Fold : ℕ → E) (li : E) : E × E :=
+  resFold (fun x ↦ residualProd (osVals vo mu) x D mu) li (0, 0)
+    ((List.range Q).map fun k ↦ (Pos k, Fold k))
+
+theorem resAll_eq (lv : OsLv) (D Pos Fold : ℕ → E) (li : E) :
+    resAll lv D Pos Fold li = resAllN lv.queries lv.logCols lv.vanish D Pos Fold li := rfl
+
+theorem dZ_eq (lv : OsLv) (n : ℕ) (X : ℕ → E) : dZ lv n X = dZN lv.vanish n X := rfl
+
+/-- **A level's three terms, on plain numbers**: for a level of `mu` columns whose vanishing tables
+start at `vo`, its `Q` queries `qs` with their rows' folds `folds`, its out-of-domain point `z0`,
+its challenge `lam` with `li` its inverse where it is not zero, and the `mu` coordinates `x` of the
+closing point after its folds. The scale `λ²·λ^Q·Π_t (x_t·inv_t)` times the product chain plus the
+slow sum is `λ²` times its induced weight; `λ²·λ^Q` times the coordinates' product times the chain
+of folds is `λ²` times the batch `Σ_k λ^k fold_k` times the coordinates' product; and the
+out-of-domain weight is `λ·eqEval`. Where the coordinates' product is zero the scale is, and the
+slow sum is the weight; where `λ` is zero every term is. -/
+theorem glued_terms {Q mu vo : ℕ} (hmu : mu < 64)
+    (hval : ∀ t ≤ mu, K.ofBits (vanishVal (vo + t)) = (subspaceRoots mu).getD t 0)
+    (hinv : ∀ t ≤ mu, K.ofBits (vanishInv (vo + t)) = ((subspaceRoots mu).getD t 0)⁻¹)
+    {lam li : E} (hli : lam ≠ 0 → lam * li = 1) {qs : List ℕ} (hql : qs.length = Q)
+    (folds : List E) {z0 x : List E} (hz0 : z0.length = mu) (hx : x.length = mu) :
+    lam ^ 2 * lam ^ Q * (∏ t ∈ Finset.range mu, (x.getD t 0 * word (vanishInv (vo + t)) 0)) *
+        (resAllN Q mu vo (dZN vo mu fun t ↦ x.getD t 0) (fun k ↦ eOfNat (qs.getD k 0))
+          (fun k ↦ folds.getD k 0) li).1 +
+      slowVal Q mu vo (fun k ↦ eOfNat (qs.getD k 0)) (fun t ↦ x.getD t 0) lam
+        (zeroOf (∏ t ∈ Finset.range mu, x.getD t 0)) =
+      lam * lam * inducedWeight mu qs (powers lam qs.length) x ∧
+    lam ^ 2 * lam ^ Q * (∏ t ∈ Finset.range mu, x.getD t 0) *
+        (resAllN Q mu vo (dZN vo mu fun t ↦ x.getD t 0) (fun k ↦ eOfNat (qs.getD k 0))
+          (fun k ↦ folds.getD k 0) li).2 =
+      lam ^ 2 * (∑ k ∈ Finset.range Q, lam ^ k * folds.getD k 0) * x.prod ∧
+    lam * ∏ t ∈ Finset.range mu, (1 + z0.getD t 0 + x.getD t 0) = lam * eqEval z0 x := by
+  have hpos : (List.range Q).map (fun k ↦ eOfNat (qs.getD k 0)) = qs.map eOfNat := by
+    rw [← hql]; exact range_map_pos qs
+  refine ⟨?_, ?_, ?_⟩
+  · by_cases hP0 : ∏ t ∈ Finset.range mu, x.getD t 0 = 0
+    · -- a zero challenge: the scale is zero, the slow sum the weight
+      have hs0 : ∏ t ∈ Finset.range mu, (x.getD t 0 * word (vanishInv (vo + t)) 0) = 0 := by
+        rw [Finset.prod_mul_distrib, hP0, zero_mul]
+      rw [hs0, mul_zero, zero_mul, zero_add, slowVal, zeroOf_eq_one hP0]
+      simp only [one_ne_zero, ↓reduceIte]
+      exact slow_inner qs hql x hx (osVals_ofK hval) (invW_ofK hinv)
+    · rw [slowVal, zeroOf_eq_zero hP0]
+      simp only [↓reduceIte, add_zero]
+      by_cases hl0 : lam = 0
+      · simp [hl0]
+      have hne : ∀ t < mu, x.getD t 0 * word (vanishInv (vo + t)) 0 ≠ 0 :=
+        fun t ht ↦ mul_ne_zero (prod_ne_factor hP0 ht) (invW_ne hmu hinv t ht)
+      have hd : dZN vo mu (fun t ↦ x.getD t 0) =
+          fun t ↦ (1 + x.getD t 0) / (x.getD t 0 * word (vanishInv (vo + t)) 0) := by
+        funext t
+        simp only [dZN, dZv, zeroOf_eq_zero hP0, add_zero, mul_one]
+      rw [hd, resAllN, resFold_fst, List.map_map,
+        show (Prod.fst ∘ fun k ↦ (eOfNat (qs.getD k 0), folds.getD k 0)) =
+          fun k ↦ eOfNat (qs.getD k 0) from rfl, hpos,
+        ← level_inner (hli hl0) qs x hx (osVals_ofK hval) (invW_ofK hinv) hne, hql]
+      ring
+  · by_cases hl0 : lam = 0
+    · simp [hl0]
+    have hp : ∏ t ∈ Finset.range mu, x.getD t 0 = x.prod := by rw [← hx]; exact prod_getD_range x
+    have e : lam ^ Q * (resAllN Q mu vo (dZN vo mu fun t ↦ x.getD t 0)
+        (fun k ↦ eOfNat (qs.getD k 0)) (fun k ↦ folds.getD k 0) li).2 =
+        ∑ k ∈ Finset.range Q, lam ^ k * folds.getD k 0 := by
+      rw [resAllN, resFold_snd, List.map_map]
+      exact chain_range_mul_pow (hli hl0) (fun k ↦ folds.getD k 0) Q
+    rw [hp]
+    linear_combination (lam ^ 2 * x.prod) * e
+  · rw [eqEval_prod, hz0, hx, min_self]
+
 /-- **A level's three terms**: the scale times the product chain plus the slow sum is `λ³` times
 its induced weight, the batching scalar times the product after times the chain of values is
 `λ²·recH` times the challenges after the level, and the out-of-domain weights are `λ·eqEval`,
-`λ²·eqEval`.
+`λ²·eqEval` (`glued_terms` at the level's row).
 Where the coordinates' product is zero the scale is, and the slow sum is the weight; where `λ` is
 zero every term is. -/
 theorem lvl_terms {c : OsCfg} {lv lv' : OsLv} (hF : LvFin c lv lv') {r : OsRec} {G T : List E}
@@ -303,49 +379,13 @@ theorem lvl_terms {c : OsCfg} {lv lv' : OsLv} (hF : LvFin c lv lv') {r : OsRec} 
   have hPl : (ptFrom G T r.F).length = lv.logCols := by
     simp only [ptFrom, List.length_drop, List.length_append, hG, hT, hrF]
     have := hF.cols; have := hF.le; omega
-  have hpos : (List.range lv.queries).map (fun k ↦ eOfNat (r.qs.getD k 0)) = r.qs.map eOfNat := by
-    rw [← hql]; exact range_map_pos r.qs
-  refine ⟨?_, ?_, ?_⟩
-  · by_cases hP0 : ∏ t ∈ Finset.range lv.logCols, (ptFrom G T r.F).getD t 0 = 0
-    · -- a zero challenge: the scale is zero, the slow sum the weight
-      have hs0 : ∏ t ∈ Finset.range lv.logCols, ((ptFrom G T r.F).getD t 0 * invW lv t) = 0 := by
-        rw [Finset.prod_mul_distrib, hP0, zero_mul]
-      rw [hs0, mul_zero, zero_mul, zero_add, slowVal, zeroOf_eq_one hP0]
-      simp only [one_ne_zero, ↓reduceIte]
-      rw [hrmu]
-      exact slow_inner r.qs hql (ptFrom G T r.F) hPl (osVals_ofK hF.val) (invW_ofK hF.inv)
-    · rw [slowVal, zeroOf_eq_zero hP0]
-      simp only [↓reduceIte, add_zero]
-      by_cases hl0 : r.lam = 0
-      · simp [hl0]
-      have hne : ∀ t < lv.logCols, (ptFrom G T r.F).getD t 0 * word (vanishInv (lv.vanish + t)) 0 ≠ 0 :=
-        fun t ht ↦ mul_ne_zero (prod_ne_factor hP0 ht) (invW_ne hF.mu64 hF.inv t ht)
-      have hd : dZ lv lv.logCols (fun t ↦ (ptFrom G T r.F).getD t 0) =
-          dOf lv (fun t ↦ (ptFrom G T r.F).getD t 0) := by
-        funext t
-        simp only [dZ, dZv, dOf, zeroOf_eq_zero hP0, add_zero, mul_one]
-      rw [hd]
-      unfold resAll
-      rw [resFold_fst, List.map_map, show (Prod.fst ∘ fun k ↦ (eOfNat (r.qs.getD k 0), r.folds.getD k 0)) =
-        fun k ↦ eOfNat (r.qs.getD k 0) from rfl, hpos]
-      have h := level_inner (hli hl0) r.qs (ptFrom G T r.F) hPl (osVals_ofK hF.val) (invW_ofK hF.inv)
-        hne
-      rw [hrmu, ← h, hql]
-      unfold resP dOf invW
-      ring
-  · by_cases hl0 : r.lam = 0
-    · simp [hl0]
-    have hp : ∏ t ∈ Finset.range lv.logCols, (ptFrom G T r.F).getD t 0 = (G.drop r.F).prod * T.prod := by
-      rw [← hPl, prod_getD_range, ptFrom, List.drop_append_of_le_length (by rw [hG, hrF]; exact hF.le),
-        List.prod_append]
-    rw [hp]
-    have e : r.lam ^ lv.queries * (resAll lv (dZ lv lv.logCols fun t ↦ (ptFrom G T r.F).getD t 0)
-        (fun k ↦ eOfNat (r.qs.getD k 0)) (fun k ↦ r.folds.getD k 0) li).2 = recH r := by
-      unfold resAll
-      rw [resFold_snd, List.map_map, recH, hql]
-      exact chain_range_mul_pow (hli hl0) (fun k ↦ r.folds.getD k 0) lv.queries
-    linear_combination (r.lam ^ 2 * ((G.drop r.F).prod * T.prod)) * e
-  · rw [eqEval_prod, hz0, hPl, min_self]
+  have hp : (ptFrom G T r.F).prod = (G.drop r.F).prod * T.prod := by
+    rw [ptFrom, List.drop_append_of_le_length (by rw [hG, hrF]; exact hF.le), List.prod_append]
+  obtain ⟨h1, h2, h3⟩ := glued_terms hF.mu64 hF.val hF.inv hli hql r.folds hz0 hPl
+  rw [hrmu, resAll_eq, dZ_eq]
+  refine ⟨h1, h2.trans ?_, h3⟩
+  rw [hp, recH, hql]
+  ring
 
 /-! ## The point -/
 

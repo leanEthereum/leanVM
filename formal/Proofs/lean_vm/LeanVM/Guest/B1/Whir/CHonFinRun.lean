@@ -225,7 +225,7 @@ theorem hffm : osKindOf (foldFinalMsgName (hdOf μ r lanes Ls).c.yrLog) =
   simp only [foldFinalMsgNames, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   show osKindOf (foldFinalMsgName (osCfgR (μ - minOpenLog) (r - 1)).yrLog) =
     some (.ffm (osCfgR (μ - minOpenLog) (r - 1)).yrLog)
-  rcases hm with ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e] <;> decide
+  rcases hm with ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ | ⟨-, e⟩ <;> rw [e] <;> decide
 
 end HonRun
 

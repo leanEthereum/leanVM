@@ -25,7 +25,7 @@ three calls read verifies that message under that key (`sp_verify`, `verifyBytes
 gives the digest the windows spell (`sp_messageDigest`), and the top path's root is the key's, held
 at byte `8` of the digest input's cells `2` and `3` (`sp_root_cells`).
 
-Linked (`verify_lean_sphincs_sound`): the check's statements in `main_loop3` (`sphSeg`) hold as its
+Linked (`verify_lean_sphincs_sound`): the check's statements in `main_loop4` (`sphSeg`) hold as its
 commands at the link map's words (`sphincs_fwd_le`), and each layer's call, at the frame map's
 valuation of `sp_layer`'s names (`spLayersOf`), satisfies `sp_layer`'s commands
 (`spLayersAt_of_framesP`).
@@ -129,7 +129,7 @@ theorem spLayersAt_of_framesP {P : Program} {C : CallRel} {V : B1.FrameMap} {σ 
     SpLayersAt rd σ (spLayersOf σ V) := fun l hl =>
   sp_layer_frame hP hV (sphincs_calls hh l hl)
 
-/-- **`verify_lean_sphincs(signer, tabs)` is sound**, inline in `main_loop3` as `sphSeg`: the claim at
+/-- **`verify_lean_sphincs(signer, tabs)` is sound**, inline in `main_loop4` as `sphSeg`: the claim at
 the pointer is the claim of the key and the message the hint spells, and, on a memory image's reader
 and main's window table, the signature the check and its layers' calls read verifies the message
 under the key (`sp_parts`, `sp_verify`). -/

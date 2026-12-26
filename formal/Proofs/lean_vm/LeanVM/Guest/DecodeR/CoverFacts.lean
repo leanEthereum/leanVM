@@ -25,21 +25,26 @@ namespace LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
 open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile (Bytes Proof)
 
 @[expose] public section
 
 /-- **Every slot holds its writer's mark**, `MARK` times a power of `g` below the number of slots. -/
-theorem writers_mark_gpow {rd : Reader} {lxt lst : E} {S : Segs} {X Y : ℕ} {sl : ℕ → ℕ}
-    (W : Writers rd lxt lst S X Y sl) {s : ℕ} (hs : s < X + Y) :
-    ∃ k < X + Y, markCell rd lxt lst X s = markE * gen ^ k := by
+theorem writers_mark_gpow {rd : Reader} {lxt lst lpt : E} {S : Segs} {X Y Z : ℕ} {sl : ℕ → ℕ}
+    (W : Writers rd lxt lst lpt S X Y Z sl) {s : ℕ} (hs : s < X + Y + Z) :
+    ∃ k < X + Y + Z, markCell rd lxt lst lpt X Y s = markE * gen ^ k := by
   obtain ⟨m, hm, rfl⟩ := W.onto s hs
   exact ⟨S.wmark m, W.wmark_lt hm, markCell_of (W.wr m hm)⟩
 
-/-- **The raw signatures' offsets of a run**, at some claims and signatures of its checks (`raw_slots`). -/
+/-- **The raw checks' offsets of a run**, at some claims, signatures and openings of its checks (`raw_slots`). -/
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig) :
-    ∃ wX wS rx rs, RawSlots rd σ wX wS rx rs := by
+    (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
+    (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
+    {wP : List E → List E → List (Bytes × Proof)}
+    (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
+      Pcs.PcsPre rd [slot, tabsW σ] →
+      rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets)) :
+    ∃ wX wS rx rs rp, RawSlots rd σ wX wS wP rx rs rp := by
   -- a claim and a signature of each scheme, where no check runs
   have : Nonempty Node.LeanXmssClaim := ⟨.ofClaim (.replicate 5 0)⟩
   have : Nonempty Node.LeanSphincsClaim := ⟨.ofClaim (.replicate 5 0)⟩
@@ -47,36 +52,41 @@ theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF 
   have : Nonempty Sphincs.Signature := ⟨⟨.replicate _ 0⟩⟩
   choose! clX sigX hwX using hX
   choose! clS sigS hwS using hS
-  obtain ⟨rx, rs, hR⟩ := raw_slots (wX := fun args ↦ (clX args, sigX args)) (wS := fun args ↦ (clS args, sigS args))
-    hm MF hwX hwS
-  exact ⟨_, _, rx, rs, hR⟩
+  obtain ⟨rx, rs, rp, hR⟩ := raw_slots (wX := fun args ↦ (clX args, sigX args))
+    (wS := fun args ↦ (clS args, sigS args)) hm MF hwX hwS hP
+  exact ⟨_, _, rx, rs, rp, hR⟩
 
-/-- `main`'s marks: each slot's is `MARK · g^k`, `k` below the number of slots `LXS + LSS`. -/
+/-- `main`'s marks: each slot's is `MARK · g^k`, `k` below the number of slots `LXS + LSS + LPS`. -/
 theorem mark_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
     (hccl : child_claim_list_digest_sound_Spec) (MF : MainFacts C rd σ)
-    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cl sig, Loop2Out C rd args cl sig)
-    (hS : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, Loop3Out C rd args cl sig)
-    {s : ℕ} (hs : s < LXS σ + LSS σ) :
-    ∃ k < LXS σ + LSS σ, markCell rd (σ (.n (val% «main» "lx_table")))
-      (σ (.n (val% «main» "lean_sphincs_table"))) (LXS σ) s = markE * gen ^ k := by
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk C rd σ c (Kr c) := by
+    (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
+    (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
+    {wP : List E → List E → List (Bytes × Proof)}
+    (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
+      Pcs.PcsPre rd [slot, tabsW σ] →
+      rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets))
+    {s : ℕ} (hs : s < LXS σ + LSS σ + LPS σ) :
+    ∃ k < LXS σ + LSS σ + LPS σ, markCell rd (σ (.n (val% «main» "lx_table")))
+      (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "pc_table")))
+      (LXS σ) (LSS σ) s = markE * gen ^ k := by
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 9, KidOk C rd σ c (Kr c) := by
     choose! Kr hK using kid_rec hm hccl MF
     exact ⟨Kr, hK⟩
-  obtain ⟨_, _, rx, rs, hR⟩ := raw_slots_of hm MF hX hS
+  obtain ⟨_, _, rx, rs, rp, hR⟩ := raw_slots_of hm MF hX hS hP
   exact writers_mark_gpow (writers MF hK hR) hs
 
 /-- The table's size is below the memory's: `n_total_g` is an address of it. -/
 theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {rd : Reader}
-    (hrd : rd = L.read) {σ : Val} (MF : MainFacts C rd σ) : LXS σ + LSS σ < 2 ^ κ := by
+    (hrd : rd = L.read) {σ : Val} (MF : MainFacts C rd σ) : LXS σ + LSS σ + LPS σ < 2 ^ κ := by
   obtain ⟨w, hx, hr⟩ := MF.addr (val% «main» "n_total_g") (by simp)
   rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
   rw [hrd] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
   have hpow : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hT := MF.total
-  have he : gen ^ (LXS σ + LSS σ) = gen ^ i.val := by
+  have he : gen ^ (LXS σ + LSS σ + LPS σ) = gen ^ i.val := by
     rw [← hT.1, eq_ofK_limb hx, hi, gen_pow_eq_ofK]
-  have := gen_pow_inj (by unfold LXS LSS; omega) (by omega) he
+  have := gen_pow_inj (by unfold LXS LSS LPS; omega) (by omega) he
   omega
 
 variable {input : PublicInput} {t : Execution guestProgram}
@@ -88,17 +98,31 @@ set_option linter.concreteInstances false
 
 variable [Compiled.Cpl.GuestChecks]
 
-/-- **The raw checks on a valid execution**, each iteration's claim and signature. -/
-theorem loop2Out_valid (hv : ValidExecution guestProgram input t) (args : List E)
-    (h : Located.RLg t.memory fn_idx% «main_loop2» args []) :
-    ∃ cl sig, Loop2Out (Located.RLg t.memory) t.memory.read args cl sig :=
-  ⟨_, _, loop2Out_ofV Sig.verify_lean_xmss_sound (Located.unfoldsV_replay Located.placesAgree hv) h⟩
-
-theorem loop3Out_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (args : List E)
+/-- **The raw signatures' checks on a valid execution**, each iteration's claim and signature. -/
+theorem rawXOut_valid (hv : ValidExecution guestProgram input t) (args : List E)
     (h : Located.RLg t.memory fn_idx% «main_loop3» args []) :
-    ∃ cl sig, Loop3Out (Located.RLg t.memory) t.memory.read args cl sig :=
-  ⟨_, _, loop3Out_ofV Sig.verify_lean_sphincs_sound (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh)
+    ∃ cl sig, RawXOut (Located.RLg t.memory) t.memory.read args cl sig :=
+  ⟨_, _, rawXOut_ofV Sig.verify_lean_xmss_sound (Located.unfoldsV_replay Located.placesAgree hv) h⟩
+
+theorem rawSOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (args : List E)
+    (h : Located.RLg t.memory fn_idx% «main_loop4» args []) :
+    ∃ cl sig, RawSOut (Located.RLg t.memory) t.memory.read args cl sig :=
+  ⟨_, _, rawSOut_ofV Sig.verify_lean_sphincs_sound (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh)
     (Located.unfoldsV_replay Located.placesAgree hv) (hD.layer input t hv) h⟩
+
+/-- The claims and openings of the raw leanPCS check called on `args` and returning `rets`, off its frame. -/
+noncomputable def pcsWitV (t : Execution guestProgram) (args rets : List E) : List (Bytes × Proof) :=
+  Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args rets)
+    (Located.replayFrameV t.memory)
+
+/-- **A raw leanPCS statement's check on a valid execution**, at the claims and openings its frame holds. -/
+theorem pcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (bb0 slot : E)
+    (rets : List E) (h : Located.RLg t.memory fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets)
+    (hpre : Pcs.PcsPre t.memory.read [slot, bb0]) :
+    rets = Pcs.pcsRets (pcsWitV t [slot, bb0] rets) ∧
+      Pcs.PcsStatementOut t.memory.read slot (pcsWitV t [slot, bb0] rets) :=
+  pcsOut_ofV hD.pcs (memOk_valid hv) (Located.unfoldsV_replay Located.placesAgree hv)
+    (Located.rlg_le_rel t.memory) h hpre
 
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s places), on
 its memory, the decoder's obligations holding. -/
@@ -106,22 +130,25 @@ theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guest
     MainFacts (Located.RLg t.memory) t.memory.read
       (End.mainValWith t.memory.read) :=
   main_facts (unfolds_of_V (Located.unfoldsV_replay Located.placesAgree hv)) (Located.rlg_le_rel t.memory)
-    (memOk_valid hv) exponent_tables_holds hD.claimList (loop2Out_valid hv) (loop3Out_valid hD hv)
+    (memOk_valid hv) exponent_tables_holds hD.claimList (rawXOut_valid hv) (rawSOut_valid hD hv)
     (End.mainBodyP_of hv).1
 
 /-- **On a valid execution, every slot's mark is `MARK · g^k`, `k` below the memory's size.** -/
 theorem mark_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     {s : ℕ} (hs : s < lxSlots (End.mainValWith t.memory.read) +
-      lsSlots (End.mainValWith t.memory.read)) :
+      lsSlots (End.mainValWith t.memory.read) + pcSlots (End.mainValWith t.memory.read)) :
     ∃ k < 2 ^ t.logMemorySize, markCell t.memory.read
       (End.mainValWith t.memory.read (.n (val% «main» "lx_table")))
       (End.mainValWith t.memory.read (.n (val% «main» "lean_sphincs_table")))
-      (lxSlots (End.mainValWith t.memory.read)) s = markE * gen ^ k := by
+      (End.mainValWith t.memory.read (.n (val% «main» "pc_table")))
+      (lxSlots (End.mainValWith t.memory.read)) (lsSlots (End.mainValWith t.memory.read)) s = markE * gen ^ k := by
   have MF := mainFacts_valid hD hv
   have hT := total_lt hv.1.2.1 (L := t.memory) rfl MF
-  rw [lxSlots_eq MF, lsSlots_eq MF] at hs
-  rw [lxSlots_eq MF]
-  obtain ⟨k, hk, h⟩ := mark_gpow (memOk_valid hv) hD.childClaimList MF (loop2Out_valid hv) (loop3Out_valid hD hv) hs
+  obtain ⟨eX, eS, eP⟩ := slots_eq MF
+  rw [eX, eS, eP] at hs
+  rw [eX, eS]
+  obtain ⟨k, hk, h⟩ := mark_gpow (memOk_valid hv) hD.childClaimList MF (rawXOut_valid hv) (rawSOut_valid hD hv)
+    (wP := pcsWitV t) (pcsOut_valid hD hv _) hs
   exact ⟨k, by omega, h⟩
 
 omit [Compiled.Cpl.GuestChecks] in
@@ -137,12 +164,14 @@ theorem marksR_words_pow (hD : End.DecoderObligations) (hv : ValidExecution gues
     (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) (hκ : 2 ^ t.logMemorySize ≤ N)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) :
     ∀ x ∈ markWordsR cellTabs d t.memory (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lx_slots_g")))
-        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lean_sphincs_slots_g"))),
+        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lean_sphincs_slots_g")))
+        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "pc_slots_g"))),
       ∃ k < 2 ^ t.logMemorySize, x.limb 0 = addressOfIndex k := by
   have hdR := dlR_spec hd hN hdl
   have hr := rdR_eq hd hN hκ t.memory
   intro x hx
-  rw [mw_eq d t.memory, mw_eq d t.memory, gLogR_eq hdR, gLogR_eq hdR, markWordsR_eq, hr] at hx
+  rw [mw_eq d t.memory, mw_eq d t.memory, mw_eq d t.memory, gLogR_eq hdR, gLogR_eq hdR, gLogR_eq hdR,
+    markWordsR_eq, hr] at hx
   obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hx
   obtain ⟨k, hk, h⟩ := mark_gpow_valid hD hv (s := s) (List.mem_range.mp hs)
   exact ⟨k, hk, (congrArg (·.limb 0) h).trans (markE_limb k).1⟩
@@ -153,7 +182,8 @@ theorem marksR_words_lane (hD : End.DecoderObligations) (hv : ValidExecution gue
     (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) (hκ : 2 ^ t.logMemorySize ≤ N)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) :
     ∀ x ∈ markWordsR cellTabs d t.memory (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lx_slots_g")))
-        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lean_sphincs_slots_g"))),
+        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "lean_sphincs_slots_g")))
+        (gLogR d dl₀ (mw cellTabs d t.memory (val% «main» "pc_slots_g"))),
       ∃ k < 2 ^ t.logMemorySize, d.get (tagKey tagLanes (laneCode (x.limb 0))) = k + 1 := by
   intro x hx
   obtain ⟨k, hk, h⟩ := marksR_words_pow hD hv hd hN hκ hdl x hx

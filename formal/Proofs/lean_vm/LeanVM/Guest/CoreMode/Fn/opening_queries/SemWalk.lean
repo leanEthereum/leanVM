@@ -16,7 +16,9 @@ public import LeanVM.Core.Memory.Eval
 A block of atoms, `match`es of atom arms, calls and dispatches (`B1.FlatC`) never returns: its path falls through or
 is stuck (`walk_flatC`). On a path that falls through:
 
-* each top-level atom is an event (`atom_mem_walk`);
+* each statement fell through, its events among the block's (`stmt_mem_walk`);
+* each top-level atom is an event (`atom_mem_walk`), and each top-level call (`callS_mem_walk`);
+* a dispatch's callee is at the index whose power of `g` is the selector's word (`pick_fall_idx`);
 * each call event is a top-level call's, or a dispatch's on one of its callees, with its words (`call_mem_walk`);
 * each dispatch has its call event (`dispatch_mem_walk`);
 * events that hold make the block hold, statement by statement, calls in any relation (`blockOkC_of_walk`).
@@ -26,7 +28,7 @@ is stuck (`walk_flatC`). On a path that falls through:
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
 
 public section
 
@@ -113,6 +115,38 @@ theorem walk_flatC_ret {A B : List Stmt} (hA : FlatC A) {es : List Ev} {vs : Lis
       exact ⟨esA, esB, hA', by rw [h.2], h.1.symm⟩
     | stuck => rw [hB] at h; simp [Out.pre] at h
   · rw [hA'] at h; simp [Out.seq] at h
+
+/-- **A statement of a block that falls through** falls through, its events among the block's. -/
+theorem stmt_mem_walk {s : Stmt} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es → s ∈ ss →
+    ∃ es1, walk1 σ s = .fall es1 ∧ ∀ e ∈ es1, e ∈ es
+  | [], _, _, h => by simp at h
+  | a :: ss, es, h, hs => by
+    rw [walk] at h
+    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall h
+    rcases List.mem_cons.mp hs with rfl | hs
+    · exact ⟨e1, h1, fun e he ↦ List.mem_append_left _ he⟩
+    · obtain ⟨es1, hw, hsub⟩ := stmt_mem_walk h2 hs
+      exact ⟨es1, hw, fun e he ↦ List.mem_append_right _ (hsub e he)⟩
+
+/-- **A top-level call of a block that falls through is an event.** -/
+theorem callS_mem_walk {g : FnId} {args rets : List V} {ss : List Stmt} {es : List Ev}
+    (h : walk σ ss = .fall es) (hm : Stmt.call g args rets ∈ ss) : Ev.call g args rets ∈ es := by
+  obtain ⟨es1, h1, hsub⟩ := stmt_mem_walk h hm
+  simp only [walk1, Out.fall.injEq] at h1
+  exact hsub _ (by rw [← h1]; exact List.mem_singleton_self _)
+
+/-- The callee a dispatch picks is at the index whose power of `g` is the selector's word. -/
+theorem pick_fall_idx {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev},
+    pick σ x args rets j fs = .fall es →
+      ∃ a, ∃ h : a < fs.length, σ x = ofK (addressOfIndex (j + a)) ∧ es = [.call fs[a] args rets]
+  | [], _, _, h => by simp [pick] at h
+  | f :: fs, j, es, h => by
+    unfold pick at h
+    split_ifs at h with hx
+    · simp only [Out.fall.injEq] at h
+      exact ⟨0, Nat.zero_lt_succ _, hx, h.symm⟩
+    · obtain ⟨a, ha, hxa, rfl⟩ := pick_fall_idx fs (j + 1) h
+      exact ⟨a + 1, Nat.succ_lt_succ ha, by rw [hxa, show j + 1 + a = j + (a + 1) by omega], rfl⟩
 
 /-- **A top-level atom of a block that falls through is an event.** -/
 theorem atom_mem_walk {a : Atom} : ∀ {ss : List Stmt} {es : List Ev}, walk σ ss = .fall es → Stmt.atom a ∈ ss →

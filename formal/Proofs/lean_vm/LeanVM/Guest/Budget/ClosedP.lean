@@ -22,8 +22,7 @@ import LeanVM.Guest.Start
 # `main` within the deployed budget, with its pops
 
 * `completeAtDTBR_lin_mono`: a callee's bounded completeness reading fewer words holds reading more;
-* `ChildListPopsHyp`, `childListPopsHyp`: each child's claim lists'
-  digests popping their slots' pushes.
+* `ChildListPopsHyp`, `childListPopsHyp`: each child's three claim lists' digests popping their slots' pushes.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -53,13 +52,13 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode bytecode_length)
-open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS xPlan sPlan MainPops pvH)
+open LeanVM.Guest.B1.Main (VerifySubGoalsTBR ChildListGoalsTBR hKid hMonoX hMonoS hMonoP xPlan sPlan pPlan MainPops pvH)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
-/-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
-the deployed frame sizes, the values at the cells `cert`. -/
+/-- **Each child's three claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**,
+at the deployed frame sizes, the values at the cells `cert`. -/
 def ChildListPopsHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
     ChildListGoalsTBR Deployed.fs cert 0 iv s w
@@ -67,8 +66,11 @@ def ChildListPopsHyp (cert : FnId → V → ℕ) : Prop :=
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun rd c t => B1.Main.ccHonest (hKid s w c).es (hMonoS s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
+      (fun rd c t => B1.Main.ccHonest (hKid s w c).ep (hMonoP s w c) t ∧
+        t.pops coreProgram rd = Hints.childSlotPushes ((pPlan s w).childSlots.getD c []))
       (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoX s w c) (hKid s w c).ex)
       (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
+      (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoP s w c) (hKid s w c).ep)
 
 /-- **`ChildListPopsHyp` holds** (`childListGoalsTBR_honest`). -/
 theorem childListPopsHyp (cert : FnId → V → ℕ) : ChildListPopsHyp cert := fun _ _ _ _ hl =>

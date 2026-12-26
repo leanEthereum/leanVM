@@ -17,7 +17,7 @@ open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Para
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Coverage (coveragePlan planSlots)
-open LeanVM.Guest.B1.Main (xPlan sPlan coverage_eq plan_lt slotsOf)
+open LeanVM.Guest.B1.Main (xPlan sPlan pPlan coverage_eq plan_lt slotsOf)
 open LeanVM.Guest.CoreMode (slotStride)
 
 public section
@@ -121,6 +121,59 @@ private theorem daHints_name {c : DaClaim} {w : Da.MatrixWitness} : ∀ p ∈ Hi
   obtain ⟨row, -, rfl⟩ := List.mem_map.mp hp
   simp
 
+private theorem pcsQueryPushes_name {walked : ℕ} {positions : List ℕ} {place : ℕ} {q : LeanPcs.Opening × ℕ} :
+    ∀ p ∈ Hints.pcsQueryPushes walked positions place q, SlotPop p := by
+  intro p hp
+  refine slotPop_of_name ?_
+  unfold Hints.pcsQueryPushes at hp
+  dsimp only at hp
+  rcases List.mem_append.mp hp with hp | hp
+  · rcases List.mem_append.mp hp with hp | hp
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl <;> simp
+    · split at hp
+      · rw [List.mem_singleton.mp hp]; simp
+      · simp at hp
+  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
+    simp
+
+private theorem pcsLevelHints_name {openings : List LeanPcs.Opening} :
+    ∀ p ∈ Hints.pcsLevelHints openings, SlotPop p := by
+  intro p hp
+  unfold Hints.pcsLevelHints at hp
+  dsimp only at hp
+  rcases List.mem_append.mp hp with hp | hp
+  · refine slotPop_of_name ?_
+    simp only [Hints.pcsCapPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl <;> simp
+  · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+    exact pcsQueryPushes_name p hp
+
+private theorem pcsStatementHints_name {openings : List (Bytes × Proof)} :
+    ∀ p ∈ Hints.pcsStatementHints openings, SlotPop p := by
+  intro p hp
+  unfold Hints.pcsStatementHints at hp
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact slotPop_of_name (by simp)
+  obtain ⟨⟨bytes, proof⟩, -, hp⟩ := List.mem_flatMap.mp hp
+  dsimp only at hp
+  unfold Hints.pcsOpeningHints at hp
+  split at hp
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · exact slotPop_of_name (by simp)
+    rcases List.mem_append.mp hp with hp | hp
+    · rcases List.mem_append.mp hp with hp | hp
+      · refine slotPop_of_name ?_
+        unfold Hints.pcsClaimHints at hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · simp
+        · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
+          simp
+      · rw [List.mem_singleton.mp hp]; exact slotPop_of_name (by simp)
+    · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+      exact pcsLevelHints_name p hp
+  · simp at hp
+
 variable {s : NodeStatement} {w : NodeWitness}
 
 private theorem xSlots_lt (hl : GuestLimits s w) {xs : List ℕ} (h : xs ∈ (xPlan s w).childSlots) :
@@ -141,6 +194,15 @@ private theorem sSlots_lt (hl : GuestLimits s w) {xs : List ℕ} (h : xs ∈ (sP
   simp only [sPlan] at h2
   omega
 
+private theorem pSlots_lt (hl : GuestLimits s w) {xs : List ℕ} (h : xs ∈ (pPlan s w).childSlots) :
+    ∀ o ∈ xs, o < 2 ^ 32 := fun o ho ↦ by
+  have hm : o ∈ slotsOf (pPlan s w) := List.mem_append_right _ (List.mem_flatten.mpr ⟨xs, h, ho⟩)
+  have h1 := plan_lt _ _ _ o hm
+  have h2 := hl.planSlotsBelow2Pow23
+  rw [coverage_eq] at h2
+  simp only [pPlan] at h2
+  omega
+
 /-- **An honest run's pushes are of whole slots.** -/
 theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLimits s w) :
     ∀ p ∈ Hints.honestPushes bytecode iv s w, SlotPop p := by
@@ -152,6 +214,8 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
   · refine slotPop_of_name ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl <;> simp
+  rcases List.mem_append.mp hp with hp | hp
+  · exact listPushes_name (by simp) p hp
   rcases List.mem_append.mp hp with hp | hp
   · exact listPushes_name (by simp) p hp
   rcases List.mem_append.mp hp with hp | hp
@@ -170,8 +234,14 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
     · exact slotPop_of_name (by simp)
     · exact sphincsHints_name p hp
   rcases List.mem_append.mp hp with hp | hp
-  · obtain ⟨⟨⟨c, xs⟩, ss⟩, hm, hp⟩ := List.mem_flatMap.mp hp
-    have h1 := List.of_mem_zip hm
+  · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact slotPop_of_name (by simp)
+    · exact pcsStatementHints_name p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨⟨⟨⟨c, xs⟩, ss⟩, ps⟩, hm, hp⟩ := List.mem_flatMap.mp hp
+    have h0 := List.of_mem_zip hm
+    have h1 := List.of_mem_zip h0.1
     have h2 := List.of_mem_zip h1.1
     dsimp only at hp
     simp only [List.cons_append] at hp
@@ -181,6 +251,8 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
     · exact childSlotPushes_slotPop (xSlots_lt hl h2.2) p hp
     rcases List.mem_append.mp hp with hp | hp
     · exact childSlotPushes_slotPop (sSlots_lt hl h1.2) p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact childSlotPushes_slotPop (pSlots_lt hl h0.2) p hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact slotPop_of_name (by simp)
     rcases List.mem_cons.mp hp with rfl | hp

@@ -230,9 +230,9 @@ theorem osCntOk {m : ℕ} (h : osCntOkB m = true) (op : Opcode) :
   rw [Bool.and_eq_true] at this
   exact ⟨Nat.eq_of_beq_eq_true this.1, this.2⟩
 
-/-- `main_loop2`, whose arms are counted apart, is outside `level_queries`' closure. -/
-theorem lq_xmss : (coreProgram[wIdx fn_idx% main_loop2]?).map Fn.id = some (fn_idx% main_loop2) ∧
-    wIdx fn_idx% main_loop2 ∉ krLqJ :=
+/-- `main_loop3`, whose arms are counted apart, is outside `level_queries`' closure. -/
+theorem lq_xmss : (coreProgram[wIdx fn_idx% main_loop3]?).map Fn.id = some (fn_idx% main_loop3) ∧
+    wIdx fn_idx% main_loop3 ∉ krLqJ :=
   ⟨wNameB_spec (by decide +kernel), by decide +kernel⟩
 
 /-- **A checked callee's tree within `wSBos`, on arguments the arm passes it, weighs at most

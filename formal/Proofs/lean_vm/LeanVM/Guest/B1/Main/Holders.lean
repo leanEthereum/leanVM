@@ -13,6 +13,7 @@ import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.B1.Main.Decode
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.B1.Main.KidCoverAt
 import LeanVM.Guest.B1.Digest.Range
 import Common.LeanXmss.Bridge
 import Common.LeanSphincs.Bridge
@@ -25,9 +26,9 @@ import Mathlib.Tactic.IntervalCases
   (`claimAt`);
 * `claim_digest`, `xmss_digest`, `sphincs_digest`: a list of claims read at slots whose cells are
   `cells`, whose top limbs are zero, hashes as `cells` (`bytes_ofClaim`);
+* `pcs_digest`: a list of leanPCS statements read at slots whose cells are `cells`, the slots
+  holding nothing past a statement's `40` bytes (`PcsPadAt`), hashes as `cells`;
 * `daDigestAt_of_loads`: a DA digest slot of `da_digests` of two loads, its bytes theirs;
-* `statementDigest_parts`: a statement's digest from the bytes of its header cells and deferred
-  cells (`stmtBytes`);
 * `deferOfCells_cells`, `fixedOfCells_cells`, `readCells_of_readsAt`: the deferred claims of
   `24` cells.
 -/
@@ -63,6 +64,14 @@ theorem slotsHold_of_slotsAt {p : E} {n : ℕ} {cells : List E} (h : SlotsAt rd 
   rw [slotAt_claim j hi] at this
   rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; exact claimCells_lt hj hi),
     Option.getD_some]
+
+/-- A child's list's slots hold its cells, its offsets being slots' (`Windows.dvd`). -/
+theorem KidList.slotsHold {table base limit d0 d1 : E} {n : ℕ} {mono : Bool}
+    {o : ℕ → ℕ} {cells : List E}
+    (h : KidList rd table base limit n mono o cells d0 d1)
+    (hd : ∀ j < n, slotCells * (o j / slotCells) = o j) :
+    SlotsHold rd table (fun j => o j / slotCells) n cells :=
+  ⟨h.len, fun j hj i hi => by rw [hd j hj]; exact (h.entry j hj).2.2 i hi⟩
 
 /-- A slot's five cells. -/
 theorem claimAt_slots {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells)
@@ -114,6 +123,32 @@ theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p
       keccak256 (cellsBytes cells) :=
   sphincs_digest h ht
 
+/-- **A list of leanPCS statements read at the slots `o j` of a table hashes as the slots' cells**
+when every slot holds nothing past a statement's `40` bytes (`PcsPadAt`): a slot is read as its
+first `40` bytes, and its statement's `80` bytes in the list end with `40` zeros. -/
+theorem pcs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
+    (h : SlotsHold rd p o n cells) (hpad : ∀ j < n, PcsPadAt rd p (o j)) :
+    claimListDigest pcsStatementBytes ((List.range n).map fun j => pcsAt rd p (o j)) =
+      keccak256 (cellsBytes cells) := by
+  have hp : ∀ j < n, (cells.getD (5 * j + 2) 0).limb 1 = 0 ∧ cells.getD (5 * j + 3) 0 = 0 ∧
+      cells.getD (5 * j + 4) 0 = 0 := by
+    intro j hj
+    have := hpad j hj
+    unfold PcsPadAt at this
+    rwa [cellAt_eq_memAt, memAt_of_load (h.2 j hj 2 (by decide)),
+      memAt_of_load (h.2 j hj 3 (by decide)), memAt_of_load (h.2 j hj 4 (by decide))] at this
+  unfold claimListDigest claimListPreimage
+  rw [← pcs_bytes cells n h.1 hp]
+  refine congrArg (fun l : List LeanPcs.Statement => keccak256 (l.flatMap pcsStatementBytes))
+    (List.map_congr_left fun j hj => ?_)
+  rw [pcsAt, claimAt_slots h (List.mem_range.mp hj)]
+
+theorem pcs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells)
+    (hpad : ∀ j < n, PcsPadAt rd p j) :
+    claimListDigest pcsStatementBytes ((List.range n).map (pcsAt rd p)) =
+      keccak256 (cellsBytes cells) :=
+  pcs_digest h hpad
+
 /-! ## DA digests -/
 
 /-- Two zero cells decode to the zero digest. -/
@@ -139,22 +174,6 @@ theorem digestBytes_of_cells {d : Digest256} {a b : E} (h : [a, b] = digestCells
   rw [digestBytes_eq_cells]
   simp only [digestCells, List.cons.injEq, and_true] at h
   rw [h.1, h.2]
-
-theorem cellsBytes_eight (a b c d e f g h : E) :
-    cellsBytes [a, b, c, d, e, f, g, h] =
-      cellsBytes [a, b] ++ cellsBytes [c, d] ++ cellsBytes [e, f] ++ cellsBytes [g, h] := by
-  simp [cellsBytes]
-
-/-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
-theorem statementDigest_parts {iv : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
-    {defer : List E} (hiv : digestBytes iv = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest LeanXmssClaim.bytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest LeanSphincsClaim.bytes s.claims.sphincs) = cellsBytes [y0, y1])
-    (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
-    (hdef : s.deferredClaim.toWords = defer) :
-    statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
-  unfold statementDigest statementPreimage stmtBytes
-  rw [hiv, hx, hs, hda, hdef, cellsBytes_eight]
 
 /-! ## Deferred claims of 24 cells -/
 
@@ -192,12 +211,15 @@ end LeanVM.Guest.B1.Main
 tables' writers (`writers`), every slot its writer's (`Writers.onto`):
 
 * the statement's digest (`own_digest`): the bytes `statement_digest` hashes are the decoded
-  statement's (`statementDigest_parts`), and its two cells are the public input's;
+  statement's (`statementDigest_of_parts`), and its two cells are the public input's;
 * each child's statement's digest (`kid_digest`), so each child's proof is the deferring
   verifier's on the decoded child's statement (`verify_sub`'s contract);
 * the raw signatures, each at the slot its mark is in, verify; every declared signature claim's
   holder, by the mark in its slot: a raw signature or the child whose segment holds the mark
   (`signatures_held`);
+* the raw leanPCS statements, each the statement its check wrote in the slot its mark is in, its
+  openings accepted; every declared statement's holder, likewise (`pcs_held`); and the node's raw
+  openings counted by the chain `pcs_opened` (`opened_eq`, `raw_pcs_capped`);
 * the DA digest, by the slot `da_pick`: the direct DA check's claim, zeros, or a child's
   (`da_rel`);
 * the deferred claim: the leaf's zero point, or the batching (`aggregate_claims`' contract).
@@ -248,38 +270,51 @@ variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 
 /-! ## A child's statement's digest -/
 
-/-- **Child `c`'s statement's digest** is the one its `statement_digest` call computes. -/
-theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (K c))
-    {rx rs : ℕ → ℕ} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
-    {wS : List E → LeanSphincsClaim × Sphincs.Signature} (hR : RawSlots rd σ wX wS rx rs)
-    (hW : Writers rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (segsOf σ K) (LXS σ) (LSS σ) (slOf σ K rx rs))
-    {c : ℕ}
-    (hc : c < lg σ 6) :
+/-- **Child `c`'s statement's digest** is the one its `statement_digest` call computes, the leanPCS
+table's slots holding nothing past a statement's `40` bytes (`PcsPadZero`). -/
+theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
+    {rx rs rp : ℕ → ℕ} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
+    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List E → List (Bytes × Proof)}
+    (hR : RawSlots rd σ wX wS wP rx rs rp) (hW : MainWriters rd σ K rx rs rp)
+    (hpad : PcsPadZero rd σ) {c : ℕ} (hc : c < lg σ 9) :
     [(K c).p0, (K c).p1] = digestCells (statementDigest (decIv σ) (kidStmt rd σ c)) := by
   have k := hK c hc
-  rw [kidStmt_eq MF hK hR hW hc]
-  have hx := xmss_digest (o := (K c).ox) (n := (K c).ex) (p := σ (.n (val% «main» "lx_table")))
-    ⟨k.xlen, fun j hj i hi => by rw [kid_px MF hK hR hc hj]; exact (k.xrec j hj).2.2 i hi⟩ k.xtops
-  have hs := sphincs_digest (o := (K c).os) (n := (K c).es) (p := σ (.n (val% «main» "lean_sphincs_table")))
-    ⟨k.slen, fun j hj i hi => by rw [kid_ps MF hK hR hc hj]; exact (k.srec j hj).2.2 i hi⟩ k.stops
+  rw [kidStmt_eq MF hK hW hc]
   have hxd : digestBytes (claimListDigest LeanXmssClaim.bytes
-      ((List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j))) =
-      cellsBytes [(K c).cx0, (K c).cx1] := by
-    rw [hx]; exact digestBytes_of_cells k.xdig
+      ((List.range ((K c).len 0)).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).slot 0 j))) =
+      cellsBytes [(K c).c0 0, (K c).c1 0] := by
+    rw [xmss_digest (p := σ (.n (val% «main» "lx_table"))) (o := (K c).slot 0)
+      ((k.list 0 (by omega)).slotsHold fun j hj => kid_off MF hK hR hc (by omega) hj)
+      (k.list 0 (by omega)).tops]
+    exact digestBytes_of_cells (k.list 0 (by omega)).dig
   have hsd : digestBytes (claimListDigest LeanSphincsClaim.bytes
-      ((List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j))) =
-      cellsBytes [(K c).cs0, (K c).cs1] := by
-    rw [hs]; exact digestBytes_of_cells k.sdig
+      ((List.range ((K c).len 1)).map fun j =>
+        sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).slot 1 j))) =
+      cellsBytes [(K c).c0 1, (K c).c1 1] := by
+    rw [sphincs_digest (p := σ (.n (val% «main» "lean_sphincs_table"))) (o := (K c).slot 1)
+      ((k.list 1 (by omega)).slotsHold fun j hj => kid_off MF hK hR hc (by omega) hj)
+      (k.list 1 (by omega)).tops]
+    exact digestBytes_of_cells (k.list 1 (by omega)).dig
+  have hpp : ∀ j < (K c).len 2, PcsPadAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j) :=
+    fun j hj => hpad _ (by rw [(slots_eq MF).2.2]; exact (kid_w MF hK hc (r := 2) (by omega) hj).slot_lt)
+  have hpd : digestBytes (claimListDigest pcsStatementBytes
+      ((List.range ((K c).len 2)).map fun j => pcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j))) =
+      cellsBytes [(K c).c0 2, (K c).c1 2] := by
+    rw [pcs_digest (p := σ (.n (val% «main» "pc_table"))) (o := (K c).slot 2)
+      ((k.list 2 (by omega)).slotsHold fun j hj => kid_off MF hK hR hc (by omega) hj) hpp]
+    exact digestBytes_of_cells (k.list 2 (by omega)).dig
   have hda := (daDigestAt_of_loads k.da0 k.da1).2
   have hdef :
       (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).toWords = (K c).defer := by
     rw [readCells_of_readsAt k.defreads k.deflen]; exact deferOfCells_cells k.deflen
-  have hst := statementDigest_parts (iv := decIv σ)
-    (s := ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),
-        (List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j),
+  have hst := statementDigest_of_parts (iv := decIv σ)
+    (s := ⟨⟨(List.range ((K c).len 0)).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).slot 0 j),
+        (List.range ((K c).len 1)).map fun j =>
+          sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).slot 1 j),
+        (List.range ((K c).len 2)).map fun j => pcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j),
         daDigestAt rd σ c⟩,
        deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩)
-    (digestBytes_decIv σ) hxd hsd hda hdef
+    (digestBytes_decIv σ) hxd hsd hpd hda hdef
   rw [k.pdig, hst]
 
 end
@@ -290,19 +325,33 @@ end LeanVM.Guest.B1.Main
 
 `signatures_held`: the decoded witness (`decWit`) holds the decoded claims (`decStmt`), as
 `SignatureClaimsHeld` asks. The `j`-th raw leanXMSS signature is read at the slot holding the mark
-`j` (`slotOf`, the writer's slot `slOf … j`, `slotOf_lx`; no other writer stores a raw
+`j` (`slotOf`, the writer's slot `slOf … j`, `slotOf_raw`; no other writer stores a raw
 signature's mark, `slot_raw`): its writer's check is at that slot (`CalleesWC.xmss`), so it
 verifies its slot's claim (`xmss_raw_verify`); likewise for leanSPHINCS at the mark `n_raw_x + j`
-(`sphincs_raw_verify`). A slot has its writer `m` (`Writers.onto`); in the leanXMSS region the
-writer is a raw leanXMSS signature (`m < RX`, the `m`-th raw signature, at that slot) or a
-child's claim (the child `kid m`, whose rebuilt list holds the slot's claim at entry
-`m - a (kid m)`): `xmss_writer`. Every holder's claim is its slot's read back (`xmssAt`,
-`kidStmt_eq`) and the declared claims' slots are distinct, so the declared claims are a
-sub-multiset of the holders' (`map_range_subperm`): `xmss_covered`; likewise for leanSPHINCS.
+(`sphincs_raw_verify`). A slot of region `r` has its writer (`Writers.onto`), of that region: a raw
+check of the region, at the slot holding its mark (`raw_slotOf`), or an entry of a child's list of
+the region (`writer`). Every holder's reading is its slot's read back (`xmssAt`, `kidStmt_eq`) and
+the declared slots are distinct, so the declared readings are a sub-multiset of the holders'
+(`map_range_subperm`, `covered_of`): `xmss_covered`, `sphincs_covered`.
 
 Every cell of a claim list the guest hashes has a zero top limb (`MainFacts.xlist`), so the five cells
 of each declared claim's slot are canonical and the claim's bytes are its slot's cells
 (`bytes_ofClaim`), which `statement_digest` hashes: `own_digest`.
+
+`pcs_held`: the same argument on the third region. The `j`-th raw leanPCS statement is the one in
+the slot holding the mark `n_raw_x + n_raw_s + j` (`rawPcsSlot`, `rawPcsSlot_eq`); its check's
+contract (`CalleesWC.pcs`, read in `raw_slots`) holds at the word the call returned (`pcs_raw_call`),
+`g^(its claims)`,
+so the chain `pcs_opened`'s cells are powers of `g`, each at most the last, which is
+range-checked (`opened_le`). The decoder names the returned word by the exponents of two cells of
+the chain (`rawPcsRets`), which is that word (`pcs_raw_step`), so the cells in the statement's slot
+hold the statement of its claims and every opening is accepted (`pcs_raw_out`, `pcs_raw_verify`).
+The chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_eq`), so the node's
+raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
+The declared statements are covered as the claims are, on the third region (`pcs_covered`). A
+list's hash absorbs a slot's `80` bytes, so the digests are the
+decoded statements' on slots holding nothing past a statement's `40` bytes (`PcsPadZero`, which
+`own_digest` and `kid_digest` take): `main_loop6` checks every slot of the table (`pcsPadZero`).
 
 `da_rel`: the DA digest at the slot `da_pick` is, with the direct DA check, the
 node's own slot, the digest of the claim `da_verify` returns (`CalleesWC.da` opens it); without it,
@@ -331,12 +380,6 @@ theorem slot_claimAt {p : E} {k : ℕ} {c : Claim} (h : Sig.ClaimAt rd (p * gen 
   rw [Vector.getElem_ofFn, cellAt_eq_memAt, memAt_of_load (k := slotLen * k + i) hl]
   simp [List.getD_eq_getElem?_getD, hi]
 
-theorem region_raw (S : Segs) (m : ℕ) :
-    (m < S.RX → S.region m = 0) ∧ (S.RX ≤ m → m < S.RX + S.RS → S.region m = 1) := by
-  refine ⟨fun h => ?_, fun h1 h2 => ?_⟩ <;> unfold Segs.region
-  · rw [ite_pos' h]
-  · rw [ite_neg' (by omega), ite_pos' h2]
-
 /-- **The claims of distinct slots are a sub-multiset of their holders' claims**: when every slot
 below `n` is in the list `S` of the holders' slots, the claims of the slots below `n` are a
 sub-multiset of the holders' claims, each holder's claim its slot's. -/
@@ -351,145 +394,99 @@ theorem decKid_statement {wV : List E → Proof} (c : ℕ) : (decKid rd σ wV c)
 
 section Held
 
-variable (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (Kr c)) {rx rs : ℕ → ℕ}
-  (hW : Writers rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (segsOf σ Kr) (LXS σ) (LSS σ) (slOf σ Kr rx rs))
+variable (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
+  (hW : MainWriters rd σ Kr rx rs rp)
 include MF hW
 
-omit MF in
-/-- The raw signatures' marks lie below the table's size. -/
-theorem raw_le_total : lg σ 2 + lg σ 5 ≤ LXS σ + LSS σ := by
-  have h := (segsOf σ Kr).a_mono (Nat.zero_le (segsOf σ Kr).NC)
-  rw [hW.total, Segs.a.eq_1, segsOf_RX, segsOf_RS] at h
-  exact h
-
-/-- The slot of the leanXMSS region holding a raw signature's mark is its writer's. -/
-theorem slotOf_lx {m : ℕ} (hm : m < lg σ 2 + lg σ 5) (hr : slOf σ Kr rx rs m < LXS σ) :
-    slotOf rd σ 0 (lxSlots σ) m = slOf σ Kr rx rs m := by
-  have hT := hW.small
-  have hRT := raw_le_total hW
+/-- **The slot of a region holding a raw writer's mark** is its writer's, relative to the region
+`[lo, lo + len)` its slot lies in. -/
+theorem slotOf_raw {lo len m : ℕ} (hm : m < (segsOf σ Kr).raws)
+    (h1 : lo ≤ slOf σ Kr rx rs rp m) (h2 : slOf σ Kr rx rs rp m < lo + len)
+    (hlen : lo + len ≤ LXS σ + LSS σ + LPS σ) :
+    slotOf rd σ lo len m = slOf σ Kr rx rs rp m - lo := by
+  have hRT := (segsOf σ Kr).a_mono (Nat.zero_le (segsOf σ Kr).NC)
+  rw [hW.total, Segs.a.eq_1] at hRT
   unfold slotOf
-  rw [lxSlots_eq MF]
-  refine find_unique hr ?_ (fun t ht hp => ?_)
-  · simp only [Nat.zero_add, markOf_eq MF, decide_eq_true_eq]
-    rw [markAt_sl hW (by omega), (segsOf σ Kr).wmark_raw (by rw [segsOf_RX, segsOf_RS]; omega)]
-  · simp only [Nat.zero_add, markOf_eq MF, decide_eq_true_eq] at hp
-    exact slot_raw hW (by omega) (by rw [segsOf_RX, segsOf_RS]; omega) hp
-
-/-- The slot of the leanSPHINCS region holding a raw signature's mark is its writer's, less the
-leanXMSS region. -/
-theorem slotOf_ls {m : ℕ} (hm : m < lg σ 2 + lg σ 5) (h1 : LXS σ ≤ slOf σ Kr rx rs m)
-    (h2 : slOf σ Kr rx rs m < LXS σ + LSS σ) :
-    slotOf rd σ (lxSlots σ) (lsSlots σ) m = slOf σ Kr rx rs m - LXS σ := by
-  have hRT := raw_le_total hW
-  unfold slotOf
-  rw [lxSlots_eq MF, lsSlots_eq MF]
   refine find_unique (by omega) ?_ (fun t ht hp => ?_)
   · simp only [markOf_eq MF, decide_eq_true_eq, Nat.add_sub_cancel' h1]
-    rw [markAt_sl hW (by omega), (segsOf σ Kr).wmark_raw (by rw [segsOf_RX, segsOf_RS]; omega)]
+    rw [markAt_sl hW (by omega), (segsOf σ Kr).wmark_raw hm]
   · simp only [markOf_eq MF, decide_eq_true_eq] at hp
-    have := slot_raw hW (by omega) (by rw [segsOf_RX, segsOf_RS]; omega) hp
+    have := slot_raw hW (show lo + t < LXS σ + LSS σ + LPS σ by omega) hm hp
     omega
 
-omit MF in
-/-- The writer of a mark at or past the raw writers is a child's, in its segment. -/
-theorem mark_kid {m : ℕ} (h0 : (segsOf σ Kr).a 0 ≤ m) (hm : m < LXS σ + LSS σ) :
-    (segsOf σ Kr).kid m < lg σ 6 ∧ (segsOf σ Kr).a ((segsOf σ Kr).kid m) ≤ m ∧
-      m < (segsOf σ Kr).a ((segsOf σ Kr).kid m + 1) := by
-  have := (segsOf σ Kr).kid_spec h0 (by rw [hW.total]; exact hm)
-  rwa [segsOf_NC] at this
-
-/-- **The writer of leanXMSS slot `k`** (`Writers.onto`): a raw signature, at the slot holding its
-mark, or a child's claim. -/
-theorem xmss_writer {k : ℕ} (hk : k < LXS σ) :
-    (∃ j < lg σ 2, slotOf rd σ 0 (lxSlots σ) j = k) ∨
-      ∃ c < lg σ 6, ∃ j < (Kr c).ex, (Kr c).ox j = k := by
-  have hT := MF.total.2
-  have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
-  have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
-  obtain ⟨m, hm, hsm⟩ := hW.onto k (by omega)
-  have hr0 : (segsOf σ Kr).region m = 0 :=
-    (inRegion_iff (hW.reg m hm) (region_le _ _)).1.mp (by omega)
-  obtain ⟨rr0, rr1⟩ := region_raw (segsOf σ Kr) m
-  simp only [segsOf_RX, segsOf_RS] at rr0 rr1
-  by_cases hraw : m < lg σ 2
-  · exact Or.inl ⟨m, hraw, by rw [slotOf_lx MF hW (m := m) (by omega) (by omega), hsm]⟩
-  · have h0 : (segsOf σ Kr).a 0 ≤ m := by
-      rw [Segs.a.eq_1, segsOf_RX, segsOf_RS]
-      by_contra hlt
-      rw [rr1 (by omega) (by omega)] at hr0
-      omega
-    obtain ⟨hc, h1, h2⟩ := mark_kid hW h0 hm
-    set c := (segsOf σ Kr).kid m
-    have hj := (region_kid' (by rw [segsOf_NC]; exact hc) h1 h2).1.mp hr0
-    rw [segsOf_ex] at hj
-    refine Or.inr ⟨c, hc, m - (segsOf σ Kr).a c, by omega, ?_⟩
-    rw [← slOf_x (rx := rx) (rs := rs) hc (by omega), Nat.add_sub_cancel' h1, hsm]
-
-/-- **The writer of leanSPHINCS slot `k`**: a raw signature, at the slot holding its mark
-`n_raw_x + j`, or a child's claim. -/
-theorem sphincs_writer {k : ℕ} (hk : k < LSS σ) :
-    (∃ j < lg σ 5, slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j) = k) ∨
-      ∃ c < lg σ 6, ∃ j < (Kr c).es, (Kr c).os j = k := by
-  have hT := MF.total.2
-  have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
-  have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
-  obtain ⟨m, hm, hsm⟩ := hW.onto (LXS σ + k) (by omega)
-  have hr1 : (segsOf σ Kr).region m = 1 :=
-    (inRegion_iff (hW.reg m hm) (region_le _ _)).2.mp (by omega)
-  obtain ⟨rr0, rr1⟩ := region_raw (segsOf σ Kr) m
-  simp only [segsOf_RX, segsOf_RS] at rr0 rr1
-  have hRX : lg σ 2 ≤ m := by by_contra h; rw [rr0 (by omega)] at hr1; omega
-  by_cases hraw : m < lg σ 2 + lg σ 5
-  · refine Or.inl ⟨m - lg σ 2, by omega, ?_⟩
-    rw [nRawX_eq, Nat.add_sub_cancel' hRX, slotOf_ls MF hW (m := m) hraw (by omega) (by omega),
-      hsm, Nat.add_sub_cancel_left]
-  · have h0 : (segsOf σ Kr).a 0 ≤ m := by
-      rw [Segs.a.eq_1, segsOf_RX, segsOf_RS]; omega
-    obtain ⟨hc, h1, h2⟩ := mark_kid hW h0 hm
-    set c := (segsOf σ Kr).kid m
-    have hj := (region_kid' (by rw [segsOf_NC]; exact hc) h1 h2).2.mp hr1
-    rw [segsOf_ex, segsOf_es] at hj
-    refine Or.inr ⟨c, hc, m - (segsOf σ Kr).a c - (Kr c).ex, by omega, ?_⟩
-    have := slOf_s (σ := σ) (K := Kr) (rx := rx) (rs := rs) hc
-      (j := m - (segsOf σ Kr).a c - (Kr c).ex) (by omega)
-    rw [show (segsOf σ Kr).a c + (Kr c).ex + (m - (segsOf σ Kr).a c - (Kr c).ex) = m by omega,
-      hsm] at this
-    omega
+/-- **The writer of slot `k` of region `r`** (`Writers.onto`): a raw check, at the slot holding its mark, or an
+entry of a child's list. -/
+theorem writer {r k : ℕ} (hr : r ≤ 2) (hk : k < byRegion (LXS σ) (LSS σ) (LPS σ) r) :
+    (∃ j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r,
+        slotOf rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r)
+          ((segsOf σ Kr).rawLo r + j) = k) ∨
+      ∃ c < lg σ 9, ∃ j < (Kr c).len r, (Kr c).slot r j = k := by
+  have hend := regionLo_end (X := LXS σ) (Y := LSS σ) (Z := LPS σ) hr
+  obtain ⟨m, hm, hsm⟩ := hW.onto (regionLo (LXS σ) (LSS σ) r + k) (by omega)
+  have hreg : (segsOf σ Kr).region m = r :=
+    (hW.reg m hm).unique ⟨by omega, by omega⟩ (region_le _ _) hr
+  rcases (segsOf σ Kr).raw_or_entry (by rw [hW.total]; exact hm) with
+    ⟨r', hr', j, hj, rfl⟩ | ⟨c, hc, r', hr', j, hj, rfl⟩
+  · -- a raw check of the slot's region
+    obtain ⟨hlt, e⟩ := (segsOf σ Kr).raw hr' hj
+    rw [e] at hreg
+    subst hreg
+    refine Or.inl ⟨j, hj, ?_⟩
+    rw [slotOf_raw MF hW hlt (by omega) (by omega) hend, hsm, Nat.add_sub_cancel_left]
+  · -- an entry of a child's list of the slot's region
+    rw [((segsOf σ Kr).entry hc hr' hj).2] at hreg
+    subst hreg
+    have := slOf_kid (σ := σ) (K := Kr) (rx := rx) (rs := rs) (rp := rp) hc hr' hj
+    exact Or.inr ⟨c, hc, j, hj, by omega⟩
 
 variable {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
   {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+  {wP : List E → List E → List (Bytes × Proof)}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
 include hK in
+/-- **The offset of raw check `j` of region `r` is that of the slot holding its mark.** -/
+theorem raw_slotOf (hR : RawSlots rd σ wX wS wP rx rs rp) {r j : ℕ} (hr : r ≤ 2)
+    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+    slotCells * slotOf rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r)
+      ((segsOf σ Kr).rawLo r + j) = byRegion rx rs rp r j := by
+  have hs := slOf_raw (σ := σ) (K := Kr) (rx := rx) (rs := rs) (rp := rp) hr hj
+  -- the check's slot is in its region
+  have h1 : regionLo (LXS σ) (LSS σ) r ≤ slOf σ Kr rx rs rp ((segsOf σ Kr).rawLo r + j) := by
+    rw [hs]; exact Nat.le_add_right _ _
+  have h2 : slOf σ Kr rx rs rp ((segsOf σ Kr).rawLo r + j) <
+      regionLo (LXS σ) (LSS σ) r + byRegion (LXS σ) (LSS σ) (LPS σ) r := by
+    rw [hs]; exact Nat.add_lt_add_left (hR.win (K := Kr) hr hj).slot_lt _
+  rw [slotOf_raw MF hW ((segsOf σ Kr).raw hr hj).1 h1 h2 (regionLo_end hr), hs, Nat.add_sub_cancel_left]
+  exact raw_off MF hK hR hr hj
+
+include hK in
 /-- **The claim at a raw leanXMSS check's slot is the one its check writes**, the slot the one
 holding its mark. -/
-theorem xmss_raw_claim (hR : RawSlots rd σ wX wS rx rs) {j : ℕ} (hj : j < lg σ 2) :
-    (rawXmss σ wX j).1.toClaim = claimAt rd (σ (.n (val% «main» "lx_table"))) (slotOf rd σ 0 (lxSlots σ) j) := by
-  have hRT := raw_le_total hW
-  obtain ⟨hf, -, hout⟩ := hR.x j hj
-  have hq := raw_px MF hK hR hj
-  rw [slotOf_lx MF hW (by omega) (by simp only [slotCells] at *; omega), slot_claimAt (c := (rawXmss σ wX j).1.toClaim)]
-  rw [hq]; exact claimAt_of_xmssOut hout
+theorem xmss_raw_claim (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j < lg σ 2) :
+    (rawXmss σ wX j).1.toClaim = claimAt rd (σ (.n (val% «main» "lx_table"))) (slotOf rd σ 0 (LXS σ) j) := by
+  have hq := raw_slotOf MF hK hW hR (r := 0) (by omega) hj
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo, Nat.zero_add] at hq
+  rw [slot_claimAt (c := (rawXmss σ wX j).1.toClaim)]
+  rw [hq]; exact claimAt_of_xmssOut (hR.x j hj).2
 
 include hK in
 /-- **The claim at a raw leanSPHINCS check's slot is the one its check writes**, the slot the one
 holding its mark `n_raw_x + j`. -/
-theorem sphincs_raw_claim (hR : RawSlots rd σ wX wS rx rs) {j : ℕ} (hj : j < lg σ 5) :
+theorem sphincs_raw_claim (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j < lg σ 5) :
     (rawSphincs σ wS j).1.toClaim =
-      claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) (slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)) := by
-  have hRT := raw_le_total hW
-  obtain ⟨hf, -, hout⟩ := hR.s j hj
-  have hq := raw_ps MF hK hR hj
-  rw [nRawX_eq, slotOf_ls MF hW (by omega) (by simp only [slotCells] at *; omega) (by simp only [slotCells] at *; omega),
-    slot_claimAt (c := (rawSphincs σ wS j).1.toClaim)]
-  rw [Nat.mul_sub, ← hq, Nat.add_sub_cancel_left]; exact claimAt_of_sphincsOut hout
+      claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) (slotOf rd σ (LXS σ) (LSS σ) (lg σ 2 + j)) := by
+  have hq := raw_slotOf MF hK hW hR (r := 1) (by omega) hj
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo] at hq
+  rw [slot_claimAt (c := (rawSphincs σ wS j).1.toClaim)]
+  rw [hq]; exact claimAt_of_sphincsOut (hR.s j hj).2
 
 omit MF hW in
 /-- **Every raw leanXMSS signature verifies its claim.** -/
 theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    ∀ raw ∈ (decWit σ rd wX wS wP wD wV wA).xmssSignatures,
       LeanXmss.verify raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
@@ -501,44 +498,204 @@ theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
 omit MF hW in
 /-- **Every raw leanSPHINCS signature verifies its claim.** -/
 theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    ∀ raw ∈ (decWit σ rd wX wS wP wD wV wA).sphincsSignatures,
       Sphincs.verify raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawS_eq] at hj
   have hc := cw.sphincs _ (MF.raws j hj)
-  have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
-  generalize wS (gen ^ j :: l3Args σ) = r at hc e
-  rw [l3Args] at hc
+  have e : rawSphincs σ wS j = wS (gen ^ j :: rawSArgs σ) := rfl
+  generalize wS (gen ^ j :: rawSArgs σ) = r at hc e
+  rw [rawSArgs] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e]
   rw [Sphincs.verify_eq_verifyWithKeccak]
   exact hout.2 hm MF.bytes
 
+/-! ### The raw leanPCS statements -/
+
 include hK
 
 omit hK hW in
+/-- The slot of the raw leanPCS statement `j`, in the regions' sizes. -/
+theorem rawPcsSlot_region (j : ℕ) :
+    rawPcsSlot rd σ j = slotOf rd σ (LXS σ + LSS σ) (LPS σ) (lg σ 2 + lg σ 5 + j) := by
+  obtain ⟨eX, eS, eP⟩ := slots_eq MF
+  unfold rawPcsSlot
+  rw [nRawX_eq, nRawS_eq, eX, eS, eP]
+
+/-- **A raw leanPCS statement's offset is that of the slot holding its mark** (`rawPcsSlot`). -/
+theorem rawPcsSlot_eq (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j < lg σ 8) :
+    slotLen * rawPcsSlot rd σ j = rp j := by
+  have hq := raw_slotOf MF hK hW hR (r := 2) (by omega) hj
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo] at hq
+  rw [rawPcsSlot_region MF]
+  exact hq
+
+/-- **A raw leanPCS statement's call, at the word it returned**, given the chain's cell before it:
+the first three cells of its slot hold the statement of the claims `wP` names at the call's words, every
+opening accepted, the returned word is `g^(their number)` (`RawSlots.p`, from `CalleesWC.pcs`), and the
+chain's next cell is the cell before times it. -/
+theorem pcs_raw_call (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
+    (hj : j < lg σ 8) (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
+    ∃ nc : E, Pcs.PcsStatementOut rd
+        (σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ j))
+        (wP (pcsArgs rd σ j) [nc]) ∧
+      nc = gen ^ (wP (pcsArgs rd σ j) [nc]).length ∧
+      LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ A * nc) := by
+  obtain ⟨-, nc, base, hout, hnc, hb0, hb1⟩ := hR.p j hj
+  rw [loadHolds_unique hb0 hA] at hb1
+  have hslot := rawPcsSlot_eq MF hK hW hR hj
+  refine ⟨nc, ?_, ?_, hb1⟩
+  · rw [pcsArgs, hslot]; exact hout
+  · rw [pcsArgs, hslot]; exact hnc
+
+/-- **Every cell of the chain holds at most `g^PCS_MAX_OPENINGS`**: its exponent is at most the
+last cell's, which `main` range-checks. -/
+theorem opened_le (hR : RawSlots rd σ wX wS wP rx rs rp) :
+    ∀ d j, j + d = lg σ 8 → ∀ A ≤ LeanPcs.maxClaimsPerStatement * j,
+      LoadHolds rd (pcsOpened σ) j (gen ^ A) → A ≤ pcsMaxOpenings := by
+  have h8 := (MF.counts 8 (by simp)).2
+  have hM : LeanPcs.maxClaimsPerStatement ≤ 2 ^ 16 := by decide
+  have hcap : pcsMaxOpenings < 2 ^ 32 := by decide
+  have hsmall : ∀ j ≤ lg σ 8, ∀ A ≤ LeanPcs.maxClaimsPerStatement * j, A < 2 ^ 64 - 1 := by
+    intro j hj A hA
+    have : LeanPcs.maxClaimsPerStatement * j ≤ 2 ^ 16 * 2 ^ 32 := Nat.mul_le_mul hM (by omega)
+    omega
+  intro d
+  induction d with
+  | zero =>
+    intro j hj A hA hl
+    obtain rfl : j = lg σ 8 := by omega
+    obtain ⟨e, he, hN⟩ := MF.openedN
+    rw [gen_pow_inj (hsmall _ le_rfl A hA) (by omega) (loadHolds_unique hl hN)]
+    exact he
+  | succ d ih =>
+    intro j hj A hA hl
+    obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hK hW hR (by omega) hl
+    have := hout.length.2
+    rw [hnc, ← pow_add] at hnext
+    have := ih (j + 1) (by omega) _ (by rw [Nat.mul_succ]; omega) hnext
+    omega
+
+/-- **A raw leanPCS statement's check, given the chain's cell before it**: the first three cells of
+its slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
+`CalleesWC.pcs` at the words `rawPcs` reads: the call's returned word is `g` to the difference of
+the exponents of the chain's cells), and the chain's next cell counts its claims in. -/
+theorem pcs_raw_step (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
+    (hj : j < lg σ 8) (hAle : A ≤ LeanPcs.maxClaimsPerStatement * j)
+    (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
+    Pcs.PcsStatementOut rd
+        (σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ j))
+        (rawPcs rd σ wP j).2 ∧
+      LoadHolds rd (pcsOpened σ) (j + 1) (gen ^ (A + (rawPcs rd σ wP j).2.length)) := by
+  obtain ⟨nc, hout, hnc, hnext⟩ := pcs_raw_call MF hK hW hR hj hA
+  have hlen := hout.length.2
+  have hnext' := hnext
+  rw [hnc, ← pow_add] at hnext'
+  have hcap : pcsMaxOpenings < 2 ^ 34 := by decide
+  have h0 := opened_le MF hK hW hR (lg σ 8 - j) j (by omega) A hAle hA
+  have h1 := opened_le MF hK hW hR (lg σ 8 - (j + 1)) (j + 1) (by omega) _
+    (by rw [Nat.mul_succ]; omega) hnext'
+  have hrets : rawPcsRets rd σ j = [nc] := by
+    unfold rawPcsRets
+    rw [cellAt_eq_memAt, memAt_of_load hnext', memAt_of_load hA, gLog_gen_pow (by omega),
+      gLog_gen_pow (by omega), Nat.add_sub_cancel_left, ← hnc]
+  have hw : (rawPcs rd σ wP j).2 = wP (pcsArgs rd σ j) [nc] := by
+    show wP (pcsArgs rd σ j) (rawPcsRets rd σ j) = _
+    rw [hrets]
+  rw [hw]
+  exact ⟨hout, hnext'⟩
+
+/-- The claims the raw leanPCS statements before the `j`-th open. -/
+noncomputable def openedBefore (rd : Reader) (σ : Val)
+    (wP : List E → List E → List (Bytes × Proof)) (j : ℕ) : ℕ :=
+  ((List.range j).map fun i => (rawPcs rd σ wP i).2.length).sum
+
+omit MF hK hW in
+theorem openedBefore_succ (j : ℕ) :
+    openedBefore rd σ wP (j + 1) = openedBefore rd σ wP j + (rawPcs rd σ wP j).2.length := by
+  unfold openedBefore
+  rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
+
+/-- **The chain `pcs_opened`**: its cell `j` holds `g^(the claims opened before statement j)`. -/
+theorem opened_eq (hR : RawSlots rd σ wX wS wP rx rs rp) :
+    ∀ j ≤ lg σ 8, openedBefore rd σ wP j ≤ LeanPcs.maxClaimsPerStatement * j ∧
+      LoadHolds rd (pcsOpened σ) j (gen ^ openedBefore rd σ wP j) := by
+  intro j
+  induction j with
+  | zero =>
+    intro _
+    have := MF.opened0
+    rw [show openedBefore rd σ wP 0 = 0 by simp [openedBefore], pow_zero]
+    exact ⟨Nat.le_refl _, this⟩
+  | succ j ih =>
+    intro hj
+    obtain ⟨hle, hl⟩ := ih (by omega)
+    obtain ⟨hout, hnext⟩ := pcs_raw_step MF hK hW hR (by omega) hle hl
+    have := hout.length.2
+    rw [openedBefore_succ]
+    exact ⟨by rw [Nat.mul_succ]; omega, hnext⟩
+
+/-- **Every raw leanPCS statement's check**: the cells at its slot hold the statement of its
+claims, every opening accepted. -/
+theorem pcs_raw_out (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ}
+    (hj : j < lg σ 8) :
+    Pcs.PcsStatementOut rd
+      (σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ j))
+      (rawPcs rd σ wP j).2 :=
+  (pcs_raw_step MF hK hW hR hj (opened_eq MF hK hW hR j (by omega)).1
+    (opened_eq MF hK hW hR j (by omega)).2).1
+
+/-- **Every raw leanPCS statement is the statement of its claims, each opening accepted.** -/
+theorem pcs_raw_verify (hR : RawSlots rd σ wX wS wP rx rs rp) :
+    ∀ raw ∈ (decWit σ rd wX wS wP wD wV wA).pcsStatements,
+      LeanPcs.statement (raw.2.map (·.1)) = some raw.1 ∧
+        ∀ opening ∈ raw.2, LeanPcs.verify opening.1 opening.2 = true := by
+  intro raw hraw
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
+  rw [List.mem_range, nRawP_eq] at hj
+  rw [rawPcs_fst]
+  exact pcsAt_of_out (pcs_raw_out MF hK hW hR hj)
+
+/-- **A node's raw leanPCS openings are at most `PCS_MAX_OPENINGS`**: the chain's last cell holds
+`g^(their number)`, and `main` range-checks it. -/
+theorem raw_pcs_capped (hR : RawSlots rd σ wX wS wP rx rs rp) :
+    RawPcsCapped pcsMaxOpenings (decWit σ rd wX wS wP wD wV wA) := by
+  obtain ⟨hle, hl⟩ := opened_eq MF hK hW hR (lg σ 8) le_rfl
+  have e1 : ((decWit σ rd wX wS wP wD wV wA).pcsStatements.map (·.2.length)).sum =
+      openedBefore rd σ wP (lg σ 8) := by
+    show (((List.range (nRawP σ)).map (rawPcs rd σ wP)).map (·.2.length)).sum = _
+    rw [nRawP_eq, List.map_map, openedBefore]
+    rfl
+  rw [RawPcsCapped, e1]
+  exact opened_le MF hK hW hR 0 (lg σ 8) (Nat.add_zero _) _ hle hl
+
+omit hK hW in
 /-- **The decoded statement's digest** is the one `statement_digest` computes: the hashed cells'
-top limbs are zero, so each declared claim's bytes are its slot's cells'. -/
-theorem own_digest :
+top limbs are zero, so each declared claim's bytes are its slot's cells', and each declared leanPCS
+statement's are its slot's cells' when the slot holds nothing past them (`PcsPadZero`). -/
+theorem own_digest (hpad : PcsPadZero rd σ) :
     [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] =
       digestCells (statementDigest (decIv σ) (decStmt σ rd)) := by
-  have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
-  have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
   obtain ⟨cells, hlen, hreads, hrets⟩ := (statement_digest_sound rd _ _ MF.stmt)
   obtain ⟨cx, hlx, hrx, hdx, htx⟩ := MF.xlist
   obtain ⟨cs, hls, hrs, hds, hts⟩ := MF.slist
-  have hX := slotsHold_of_slotsAt hrx hlx
-  have hS := slotsHold_of_slotsAt hrs hls
-  have hx := xmss_digest_id hX htx
-  have hs := sphincs_digest_id hS hts
+  obtain ⟨cp, hlp, hrp, hdp, -⟩ := MF.plist
+  have hx := xmss_digest_id (slotsHold_of_slotsAt hrx hlx) htx
+  have hs := sphincs_digest_id (slotsHold_of_slotsAt hrs hls) hts
+  have hp := pcs_digest_id (slotsHold_of_slotsAt hrp hlp)
+    fun j hj => hpad j (by have := (slots_eq MF).2.2; have := (regions_eq σ).2.2; omega)
   obtain ⟨p0, p1⟩ := pick_cells MF
   have eXd : (decStmt σ rd).claims.xmss =
       (List.range (lg σ 0)).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
     unfold decStmt; simp only [gLog_lg]
   have eSd : (decStmt σ rd).claims.sphincs =
       (List.range (lg σ 3)).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
+    unfold decStmt; simp only [gLog_lg]
+  have ePd : (decStmt σ rd).claims.pcs =
+      (List.range (lg σ 6)).map (pcsAt rd (σ (.n (val% «main» "pc_table")))) := by
     unfold decStmt; simp only [gLog_lg]
   have eD : (decStmt σ rd).claims.daDigest = daDigestAt rd σ (lg σ (val% «main» "da_pick")) := by
     unfold decStmt; simp only [gLog_lg]
@@ -550,107 +707,142 @@ theorem own_digest :
   have hsd : digestBytes (claimListDigest LeanSphincsClaim.bytes (decStmt σ rd).claims.sphincs) =
       cellsBytes [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))] := by
     rw [eSd, hs]; exact digestBytes_of_cells hds
+  have hpd : digestBytes (claimListDigest pcsStatementBytes (decStmt σ rd).claims.pcs) =
+      cellsBytes [σ (.n (val% «main» "pd_0")), σ (.n (val% «main» "pd_1"))] := by
+    rw [ePd, hp]; exact digestBytes_of_cells hdp
   have hda : digestBytes (decStmt σ rd).claims.daDigest =
       cellsBytes [σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3"))] := by
     rw [eD]; exact (daDigestAt_of_loads p0 p1).2
-  rw [hrets.2, statementDigest_parts (digestBytes_decIv σ) hxd hsd hda hdef]
+  rw [hrets.2, statementDigest_of_parts (digestBytes_decIv σ) hxd hsd hpd hda hdef]
+
+omit hK in
+/-- **The readings of region `r`'s first `n` slots are a sub-multiset of their holders'**, for a reading `F` of
+a slot: every slot of the region is a raw check's, the slot holding its mark, or an entry's of a child's list
+(`writer`), the slots below `n` are distinct, and each holder's reading is its slot's (`hraw`, `hkid`). -/
+theorem covered_of {α : Type} {F : ℕ → α} {π : NodeStatement → List α} {raws : List α} {r n : ℕ}
+    (hr : r ≤ 2) (hn : n ≤ byRegion (LXS σ) (LSS σ) (LPS σ) r)
+    (hraw : raws = ((List.range (byRegion (lg σ 2) (lg σ 5) (lg σ 8) r)).map fun j =>
+      slotOf rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r)
+        ((segsOf σ Kr).rawLo r + j)).map F)
+    (hkid : ∀ c < lg σ 9, π (kidStmt rd σ c) = (List.range ((Kr c).len r)).map fun j => F ((Kr c).slot r j)) :
+    ((List.range n).map F).Subperm
+      (raws ++ ((decWit σ rd wX wS wP wD wV wA).children.map fun k => π k.statement).flatten) := by
+  have eC : (decWit σ rd wX wS wP wD wV wA).children = (List.range (nKids σ)).map (decKid rd σ wV) := rfl
+  -- the children's readings, each its slot's
+  have e2 : (((List.range (nKids σ)).map (decKid rd σ wV)).map fun k => π k.statement).flatten =
+      (((List.range (lg σ 9)).map fun c => (List.range ((Kr c).len r)).map ((Kr c).slot r)).flatten).map F := by
+    rw [List.map_flatten, List.map_map, List.map_map, nKids_eq]
+    refine congrArg List.flatten (List.map_congr_left fun c hc => ?_)
+    rw [Function.comp_apply, Function.comp_apply, decKid_statement, hkid c (List.mem_range.mp hc)]
+    simp only [List.map_map, Function.comp_def]
+  rw [hraw, eC, e2, ← List.map_append]
+  refine map_range_subperm _ fun k hk => ?_
+  rcases writer MF hW hr (k := k) (by omega) with ⟨j, hj, hjk⟩ | ⟨c, hc, j, hj, hjk⟩
+  · exact List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩)
+  · exact List.mem_append_right _ (List.mem_flatten.mpr ⟨_,
+      List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩,
+      List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩⟩)
 
 /-- **Every declared leanXMSS claim, with its multiplicity, is a raw check's claim or in a child's
 list.** -/
-theorem xmss_covered (hR : RawSlots rd σ wX wS rx rs) :
+theorem xmss_covered (hR : RawSlots rd σ wX wS wP rx rs rp) :
     (decStmt σ rd).claims.xmss.Subperm
       (((List.range (nRawX σ)).map (rawXmss σ wX)).map (·.1) ++
-        ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.xmss)).flatten) := by
-  have hT := MF.total.2
-  have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
-  have eD : (decStmt σ rd).claims.xmss = (List.range (lg σ 0)).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
+        ((decWit σ rd wX wS wP wD wV wA).children.map (·.statement.claims.xmss)).flatten) := by
+  have eD : (decStmt σ rd).claims.xmss =
+      (List.range (lg σ 0)).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
     unfold decStmt; simp only [gLog_lg]
-  have eC : (decWit σ rd wX wS wD wV wA).children = (List.range (nKids σ)).map (decKid rd σ wV) := rfl
-  -- the holders' claims, each its slot's: the raw signatures', then each child's list's
-  have e1 : ((List.range (nRawX σ)).map (rawXmss σ wX)).map (·.1) =
-      ((List.range (lg σ 2)).map (slotOf rd σ 0 (lxSlots σ))).map (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
-    rw [List.map_map, List.map_map, nRawX_eq]
-    exact List.map_congr_left fun j hj => by
-      rw [Function.comp_apply, Function.comp_apply, xmssAt, ← xmss_raw_claim MF hK hW hR (List.mem_range.mp hj),
-        LeanXmssClaim.ofClaim_toClaim]
-  have e2 : (((List.range (nKids σ)).map (decKid rd σ wV)).map (·.statement.claims.xmss)).flatten =
-      (((List.range (lg σ 6)).map fun c => (List.range (Kr c).ex).map (Kr c).ox).flatten).map
-        (xmssAt rd (σ (.n (val% «main» "lx_table")))) := by
-    rw [List.map_flatten, List.map_map, List.map_map, nKids_eq]
-    refine congrArg List.flatten (List.map_congr_left fun c hc => ?_)
-    rw [Function.comp_apply, Function.comp_apply, decKid_statement,
-      kidStmt_eq MF hK hR hW (List.mem_range.mp hc)]
-    simp only [List.map_map, Function.comp_def]
-  rw [eD, eC, e1, e2, ← List.map_append]
-  refine map_range_subperm _ fun k hk => ?_
-  rcases xmss_writer MF hW (k := k) (by omega) with ⟨j, hj, hjk⟩ | ⟨c, hc, j, hj, hjk⟩
-  · exact List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩)
-  · exact List.mem_append_right _ (List.mem_flatten.mpr ⟨_,
-      List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩,
-      List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩⟩)
+  rw [eD]
+  refine covered_of MF hW (π := fun s => s.claims.xmss) (r := 0) (by omega)
+    (show lg σ 0 ≤ LXS σ from Nat.le_add_right _ _) ?_
+    fun c hc => congrArg (fun s : NodeStatement => s.claims.xmss) (kidStmt_eq MF hK hW hc)
+  -- the raw signatures' claims, each its slot's
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo, Nat.zero_add]
+  rw [List.map_map, List.map_map, nRawX_eq]
+  exact List.map_congr_left fun j hj => by
+    rw [Function.comp_apply, Function.comp_apply, xmssAt, ← xmss_raw_claim MF hK hW hR (List.mem_range.mp hj),
+      LeanXmssClaim.ofClaim_toClaim]
 
 /-- **Every declared leanSPHINCS claim, with its multiplicity, is a raw check's claim or in a
 child's list.** -/
-theorem sphincs_covered (hR : RawSlots rd σ wX wS rx rs) :
+theorem sphincs_covered (hR : RawSlots rd σ wX wS wP rx rs rp) :
     (decStmt σ rd).claims.sphincs.Subperm
       (((List.range (nRawS σ)).map (rawSphincs σ wS)).map (·.1) ++
-        ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.sphincs)).flatten) := by
-  have hT := MF.total.2
-  have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
-  have eD : (decStmt σ rd).claims.sphincs = (List.range (lg σ 3)).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
+        ((decWit σ rd wX wS wP wD wV wA).children.map (·.statement.claims.sphincs)).flatten) := by
+  have eD : (decStmt σ rd).claims.sphincs =
+      (List.range (lg σ 3)).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
     unfold decStmt; simp only [gLog_lg]
-  have eC : (decWit σ rd wX wS wD wV wA).children = (List.range (nKids σ)).map (decKid rd σ wV) := rfl
-  -- the holders' claims, each its slot's: the raw signatures', then each child's list's
-  have e1 : ((List.range (nRawS σ)).map (rawSphincs σ wS)).map (·.1) =
-      ((List.range (lg σ 5)).map (fun j => slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j))).map
-        (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
-    rw [List.map_map, List.map_map, nRawS_eq]
-    exact List.map_congr_left fun j hj => by
-      rw [Function.comp_apply, Function.comp_apply, sphincsAt,
-        ← sphincs_raw_claim MF hK hW hR (List.mem_range.mp hj), LeanSphincsClaim.ofClaim_toClaim]
-  have e2 : (((List.range (nKids σ)).map (decKid rd σ wV)).map (·.statement.claims.sphincs)).flatten =
-      (((List.range (lg σ 6)).map fun c => (List.range (Kr c).es).map (Kr c).os).flatten).map
-        (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))) := by
-    rw [List.map_flatten, List.map_map, List.map_map, nKids_eq]
-    refine congrArg List.flatten (List.map_congr_left fun c hc => ?_)
-    rw [Function.comp_apply, Function.comp_apply, decKid_statement,
-      kidStmt_eq MF hK hR hW (List.mem_range.mp hc)]
-    simp only [List.map_map, Function.comp_def]
-  rw [eD, eC, e1, e2, ← List.map_append]
-  refine map_range_subperm _ fun k hk => ?_
-  rcases sphincs_writer MF hW (k := k) (by omega) with ⟨j, hj, hjk⟩ | ⟨c, hc, j, hj, hjk⟩
-  · exact List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩)
-  · exact List.mem_append_right _ (List.mem_flatten.mpr ⟨_,
-      List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩,
-      List.mem_map.mpr ⟨j, List.mem_range.mpr hj, hjk⟩⟩)
+  rw [eD]
+  refine covered_of MF hW (π := fun s => s.claims.sphincs) (r := 1) (by omega)
+    (show lg σ 3 ≤ LSS σ from Nat.le_add_right _ _) ?_
+    fun c hc => congrArg (fun s : NodeStatement => s.claims.sphincs) (kidStmt_eq MF hK hW hc)
+  -- the raw signatures' claims, each its slot's
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo]
+  rw [List.map_map, List.map_map, nRawS_eq]
+  exact List.map_congr_left fun j hj => by
+    rw [Function.comp_apply, Function.comp_apply, sphincsAt,
+      ← sphincs_raw_claim MF hK hW hR (List.mem_range.mp hj), LeanSphincsClaim.ofClaim_toClaim]
 
 /-- **The decoded witness holds the decoded signature claims** (`SignatureClaimsHeld`): the raw
 signatures' claims are the ones their checks write (`xmss_raw_claim`, `sphincs_raw_claim`). -/
-theorem signatures_held (hm : MemOk rd) (hR : RawSlots rd σ wX wS rx rs)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wD wV wA) :=
+theorem signatures_held (hm : MemOk rd) (hR : RawSlots rd σ wX wS wP rx rs rp)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
   ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw, xmss_covered MF hK hW hR,
     sphincs_covered MF hK hW hR⟩
+
+/-- **Every declared leanPCS statement, with its multiplicity, is a raw statement or in a child's
+list.** -/
+theorem pcs_covered :
+    (decStmt σ rd).claims.pcs.Subperm
+      (((List.range (nRawP σ)).map (rawPcs rd σ wP)).map (·.1) ++
+        ((decWit σ rd wX wS wP wD wV wA).children.map (·.statement.claims.pcs)).flatten) := by
+  have eD : (decStmt σ rd).claims.pcs =
+      (List.range (lg σ 6)).map (pcsAt rd (σ (.n (val% «main» "pc_table")))) := by
+    unfold decStmt; simp only [gLog_lg]
+  rw [eD]
+  refine covered_of MF hW (π := fun s => s.claims.pcs) (r := 2) (by omega)
+    (show lg σ 6 ≤ LPS σ from Nat.le_add_right _ _) ?_
+    fun c hc => congrArg (fun s : NodeStatement => s.claims.pcs) (kidStmt_eq MF hK hW hc)
+  -- the raw statements, each its slot's
+  simp only [regionLo_eq, byRegion_eq, segsOf_rawLo]
+  rw [List.map_map, List.map_map, nRawP_eq]
+  exact List.map_congr_left fun j _ => by
+    rw [Function.comp_apply, Function.comp_apply, rawPcs_fst, rawPcsSlot_region MF]
+
+/-- **The decoded witness holds the decoded leanPCS statements** (`PcsStatementsHeld`): each raw
+statement is the one its check wrote in its slot (`pcs_raw_verify`), and the declared statements
+are covered as the signature claims are, on the third region (`pcs_covered`). -/
+theorem pcs_held (hR : RawSlots rd σ wX wS wP rx rs rp) :
+    PcsStatementsHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
+  ⟨pcs_raw_verify MF hK hW hR, pcs_covered MF hK hW⟩
+
+omit hK hW in
+/-- **Every slot of the leanPCS table holds nothing past a statement's `40` bytes** (`PcsPadZero`):
+`main_loop6` checks each one (`MainFacts.pcsPad`). -/
+theorem pcsPadZero : PcsPadZero rd σ :=
+  fun s hs => MF.pcsPad s (by have := (slots_eq MF).2.2; have := (regions_eq σ).2.2; omega)
 
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
 theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+    {wP : List E → List E → List (Bytes × Proof)}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
-    (∀ c m, (decWit σ rd wX wS wD wV wA).daMatrix = some (c, m) →
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
+    (∀ c m, (decWit σ rd wX wS wP wD wV wA).daMatrix = some (c, m) →
       (decStmt σ rd).claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge) ∧
-    ((decWit σ rd wX wS wD wV wA).daMatrix = none → (decStmt σ rd).claims.daDigest = zeroDigest ∨
-      ∃ c ∈ (decWit σ rd wX wS wD wV wA).children,
+    ((decWit σ rd wX wS wP wD wV wA).daMatrix = none → (decStmt σ rd).claims.daDigest = zeroDigest ∨
+      ∃ c ∈ (decWit σ rd wX wS wP wD wV wA).children,
         c.statement.claims.daDigest = (decStmt σ rd).claims.daDigest) := by
   have eD : (decStmt σ rd).claims.daDigest = daDigestAt rd σ (lg σ (val% «main» "da_pick")) := by
     unfold decStmt; simp only [gLog_lg]
   obtain ⟨-, hpl, hp1⟩ := MF.pick
   have h7 := MF.direct.2
   have hown := MF.own
-  by_cases hd : lg σ 7 = 1
-  · have hdec : (decWit σ rd wX wS wD wV wA).daMatrix =
+  by_cases hd : lg σ 10 = 1
+  · have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix =
         some (dvClaim σ, wD [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))]) := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
     refine ⟨fun c m h => ?_, fun h => (by rw [hdec] at h; cases h)⟩
@@ -680,16 +872,16 @@ theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Si
       cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]
     simp [Keccak.cellBytes, E.toBytes, List.append_assoc]
     decide +kernel
-  · have hd0 : lg σ 7 = 0 := by omega
-    have hdec : (decWit σ rd wX wS wD wV wA).daMatrix = none := by
+  · have hd0 : lg σ 10 = 0 := by omega
+    have hdec : (decWit σ rd wX wS wP wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
     refine ⟨fun c m h => (by rw [hdec] at h; cases h), fun _ => ?_⟩
-    rcases Nat.lt_or_ge (lg σ (val% «main» "da_pick")) (lg σ 6) with hlt | hge
+    rcases Nat.lt_or_ge (lg σ (val% «main» "da_pick")) (lg σ 9) with hlt | hge
     · show _ ∨ ∃ c ∈ (List.range (nKids σ)).map (decKid rd σ wV), _
       refine Or.inr ⟨decKid rd σ wV (lg σ (val% «main» "da_pick")),
         List.mem_map.mpr ⟨lg σ (val% «main» "da_pick"), List.mem_range.mpr (by rw [nKids_eq]; exact hlt), rfl⟩, ?_⟩
       rw [eD]; rfl
-    · have hpe : lg σ (val% «main» "da_pick") = lg σ 6 := by omega
+    · have hpe : lg σ (val% «main» "da_pick") = lg σ 9 := by omega
       obtain ⟨z0, z1⟩ := MF.daz hd0
       rw [hown, loadHolds_gen_pow_iff, Nat.add_zero] at z0
       rw [hown, loadHolds_gen_pow_iff] at z1

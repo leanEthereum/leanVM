@@ -208,13 +208,6 @@ def ccA : ℕ :=
   (omT op).getD 1 0 + kcLs op + max ((omT op).getD 3 0) ((omT op).getD 4 0) +
     7 * max (kcCcLp op 1) (kcCcLp op 3) + max (B1.lmax (kcCclT op)) (B1.lmax (kcCcmT op))
 
-theorem getD_le_lmax (l : List ℕ) (k : ℕ) : l.getD k 0 ≤ B1.lmax l := by
-  by_cases hk : k < l.length
-  · rw [List.getD_eq_getElem _ _ hk]
-    exact B1.le_lmax (List.getElem_mem hk)
-  · rw [List.getD_eq_default _ _ (by omega)]
-    exact Nat.zero_le _
-
 theorem walkW_le {n K0 K1 K M : ℕ} (h0 : K0 ≤ K) (h1 : K1 ≤ M) :
     walkW K0 K1 n ≤ 7 * M + n * ((K + 135) / 136) := by
   have hG7 : groupsOf n ≤ 7 := by unfold groupsOf; omega
@@ -235,7 +228,7 @@ theorem ccW_le (n : ℕ) (mono : Bool) : ccW op n mono ≤ ccA op + n * ccS op :
   · cases mono
     · simp only [Bool.false_eq_true, ↓reduceIte]
       unfold anyW
-      have := getD_le_lmax (kcCclT op) (lastIdx n)
+      have := B1.getD_le_lmax (kcCclT op) (lastIdx n)
       have := walkW_le (n := n) (K0 := kcCcLp op 0) (K1 := kcCcLp op 1)
         (K := max (kcCcLp op 0) (kcCcLp op 2)) (M := max (kcCcLp op 1) (kcCcLp op 3))
         (le_max_left _ _) (le_max_left _ _)
@@ -244,7 +237,7 @@ theorem ccW_le (n : ℕ) (mono : Bool) : ccW op n mono ≤ ccA op + n * ccS op :
       omega
     · simp only [↓reduceIte]
       unfold monoW
-      have := getD_le_lmax (kcCcmT op) (lastIdx n)
+      have := B1.getD_le_lmax (kcCcmT op) (lastIdx n)
       have := walkW_le (n := n) (K0 := kcCcLp op 2) (K1 := kcCcLp op 3)
         (K := max (kcCcLp op 0) (kcCcLp op 2)) (M := max (kcCcLp op 1) (kcCcLp op 3))
         (le_max_right _ _) (le_max_right _ _)

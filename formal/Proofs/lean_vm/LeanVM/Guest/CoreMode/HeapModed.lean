@@ -714,10 +714,10 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
       rw [List.map_append, hpk, hvk]
       exact hy
   have hsemS : ∀ ents pre y, (∃ rest, es = pre ++ rest) →
-      WrittenS (semCf fn (hc f) (csigs f) D ents).sigOf (hc f) σ' (fn.params.map σ') pre y →
+      WrittenS (semCf fn (hc f) (csigs f) D ents).sigOf (hc f) rd σ' (fn.params.map σ') pre y →
         Avail S A fn.params σ kids pre y := by
     intro ents pre y hpre hy
-    have hy' := hy.writtenC (rd := rd)
+    have hy' := hy.writtenC
     rw [show (semCf fn (hc f) (csigs f) D ents).sigOf = sg from sigOfL_eq hself] at hy'
     exact hconv pre y hpre hy'
   have hreads' : ∀ pre e rest, es = pre ++ e :: rest →

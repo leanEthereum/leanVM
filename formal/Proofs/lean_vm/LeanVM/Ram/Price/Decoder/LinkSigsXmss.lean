@@ -11,7 +11,7 @@ import LeanVM.Ram.Price.Decoder.LinkSplit
 /-!
 # Compiled prices: a raw leanXMSS check off its frame
 
-`xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop2`'s words off its frame (`xwR_le`), the
+`xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop3`'s words off its frame (`xwR_le`), the
 digest's number (`xDigestR_le`), `80` chains' values off the grid or the hinted start cells
 (`xChainNumR_le`, a digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's
 `20` bytes off a window of two or three cells' number (`windowNumR_le`, `digest20Onto_le`), the

@@ -17,8 +17,9 @@ import LeanVM.Guest.B1.Main.Basic
 
 With the claim tables covered (`Writers` of `writers`, every slot its writer's, `Writers.onto`):
 `markOf` is the mark of the slot's writer (`markAt_sl`), `countOf` the base `a c` (`countOf_eq`),
-a list's slots in a region (`kidSlots_eq`: its count, and by slot or by mark its slots), so a
-child's statement is its records' (`kidStmt_eq`).
+a list's slots in a region (`kidSlots_eq`: its count, and by slot or by mark its slots), so child `c`'s
+list of region `r` is its records' (`kid_writer`, `kid_slots`), and its statement, its three lists each in its
+region, is its records' (`kidStmt_eq`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -37,30 +38,32 @@ variable {rd : Reader} {σ : Val} {K : ℕ → KidRec} {sl : ℕ → ℕ}
 
 theorem lg_eq_gLog (σ : Val) (v : ℕ) : lg σ v = gLog (σ (.n v)) := by unfold lg; rfl
 
-theorem lxSlots_eq (MF : MainFacts C rd σ) : lxSlots σ = LXS σ := by
+/-- The region sizes the decoders read are the regions'. -/
+theorem slots_eq (MF : MainFacts C rd σ) : lxSlots σ = LXS σ ∧ lsSlots σ = LSS σ ∧ pcSlots σ = LPS σ := by
   have hT := MF.total.2
-  unfold lxSlots; rw [MF.lxs, gLog_gen_pow (by omega)]
+  unfold lxSlots lsSlots pcSlots
+  rw [MF.lxs, MF.lss, MF.pcs]
+  exact ⟨gLog_gen_pow (by omega), gLog_gen_pow (by omega), gLog_gen_pow (by omega)⟩
 
-theorem lsSlots_eq (MF : MainFacts C rd σ) : lsSlots σ = LSS σ := by
-  have hT := MF.total.2
-  unfold lsSlots; rw [MF.lss, gLog_gen_pow (by omega)]
-
-theorem nKids_eq (σ : Val) : nKids σ = lg σ 6 := by unfold nKids; rw [lg_eq_gLog]
+theorem nKids_eq (σ : Val) : nKids σ = lg σ 9 := by unfold nKids; rw [lg_eq_gLog]
 
 theorem nRawX_eq (σ : Val) : nRawX σ = lg σ 2 := by unfold nRawX; rw [lg_eq_gLog]
 theorem nRawS_eq (σ : Val) : nRawS σ = lg σ 5 := by unfold nRawS; rw [lg_eq_gLog]
-theorem nDirect_eq (σ : Val) : nDirect σ = lg σ 7 := by unfold nDirect; rw [lg_eq_gLog]
+theorem nRawP_eq (σ : Val) : nRawP σ = lg σ 8 := by unfold nRawP; rw [lg_eq_gLog]
+theorem nDirect_eq (σ : Val) : nDirect σ = lg σ 10 := by unfold nDirect; rw [lg_eq_gLog]
 
-theorem countOf_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (K c)) {c : ℕ}
-    (hc : c ≤ lg σ 6) : countOf rd σ c = (segsOf σ K).a c := by
+theorem countOf_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c : ℕ}
+    (hc : c ≤ lg σ 9) : countOf rd σ c = (segsOf σ K).a c := by
   have hb := a_lt MF hK hc
   unfold countOf
   rw [cellAt_eq_memAt, memAt_of_load (written_eq MF hK c hc), gLog_mark (by omega)]
 
 /-! ## The marks -/
 
-theorem markOf_eq (MF : MainFacts C rd σ) (s : ℕ) : markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (LXS σ) s := by
-  unfold markOf markAt; rw [lxSlots_eq MF]
+theorem markOf_eq (MF : MainFacts C rd σ) (s : ℕ) :
+    markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s := by
+  unfold markOf markAt; rw [(slots_eq MF).1, (slots_eq MF).2.1]
 
 /-! ## A list's slots in a region -/
 
@@ -136,127 +139,79 @@ theorem kidSlots_eq {lo len a b n : ℕ} {mono : Bool} (f : ℕ → ℕ)
         simp only [Bool.false_eq_true, ↓reduceIte] at this
         rw [show j' = j by omega]
 
-/-! ## Regions of a child's writers -/
-
-/-- The region of a writer in child `c`'s segment. -/
-theorem region_kid {S : Segs} {c m : ℕ} (hc : c < S.NC) (h1 : S.a c ≤ m) (h2 : m < S.a (c + 1)) :
-    S.region m = if m - S.a c < S.ex c then 0 else 1 := by
-  have ha0 : S.a 0 ≤ S.a c := S.a_mono (Nat.zero_le c)
-  have h0 : S.a 0 = S.RX + S.RS := rfl
-  have hk : S.kid m = c := S.kid_eq hc h1 h2
-  unfold Segs.region
-  rw [ite_neg' (by omega), ite_neg' (by omega), hk]
-
-theorem region_kid' {S : Segs} {c m : ℕ} (hc : c < S.NC) (h1 : S.a c ≤ m) (h2 : m < S.a (c + 1)) :
-    (S.region m = 0 ↔ m < S.a c + S.ex c) ∧
-      (S.region m = 1 ↔ S.a c + S.ex c ≤ m ∧ m < S.a c + S.ex c + S.es c) := by
-  rw [region_kid hc h1 h2]
-  have hs : S.a (c + 1) = S.a c + (S.ex c + S.es c) := rfl
-  by_cases ha : m - S.a c < S.ex c
-  · rw [ite_pos' ha]
-    exact ⟨⟨fun _ => by omega, fun _ => rfl⟩, ⟨fun h => absurd h (by decide), fun h => by omega⟩⟩
-  · rw [ite_neg' ha]
-    exact ⟨⟨fun h => absurd h (by decide), fun h => by omega⟩, ⟨fun _ => ⟨by omega, by omega⟩,
-      fun _ => rfl⟩⟩
-
 /-! ## A child's statement -/
 
 section Kid
 
-variable {rx rs : ℕ → ℕ} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
-  {wS : List E → LeanSphincsClaim × Sphincs.Signature}
+variable {rx rs rp : ℕ → ℕ}
 
-/-- The writer of a slot of the table, its mark in child `c`'s segment: one of the child's. -/
-theorem kid_writer (hW : Writers rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (segsOf σ K) (LXS σ) (LSS σ) (slOf σ K rx rs)) {c s : ℕ}
-    (hc : c < lg σ 6) (hs : s < LXS σ + LSS σ)
-    (h1 : (segsOf σ K).a c ≤ markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (LXS σ) s)
-    (h2 : markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (LXS σ) s < (segsOf σ K).a (c + 1)) :
-    (s < LXS σ → ∃ j < (K c).ex, (K c).ox j = s) ∧
-      (LXS σ ≤ s → ∃ j < (K c).es, LXS σ + (K c).os j = s) := by
-  obtain ⟨m, hm, rfl⟩ := hW.onto s hs
-  rw [markAt_sl hW hm] at h1 h2
-  have hcN : c < (segsOf σ K).NC := by rw [segsOf_NC]; exact hc
-  obtain ⟨hm1, hm2⟩ := (segsOf σ K).wmark_seg (by rw [hW.total]; exact hm) hcN h1 h2
-  obtain ⟨r0, r1⟩ := region_kid' hcN hm1 hm2
-  obtain ⟨i0, i1⟩ := inRegion_iff (hW.reg m hm) (region_le _ _)
-  have hsucc := (segsOf σ K).a_succ c
-  simp only [segsOf_ex, segsOf_es] at r0 r1 hsucc
-  refine ⟨fun hlt => ?_, fun hge => ?_⟩
-  · have hx := r0.mp (i0.mp hlt)
-    refine ⟨m - (segsOf σ K).a c, by omega, ?_⟩
-    rw [← slOf_x (rx := rx) (rs := rs) hc (by omega), Nat.add_sub_cancel' hm1]
-  · have hx := r1.mp (i1.mp ⟨hge, hW.lt hm⟩)
-    refine ⟨m - (segsOf σ K).a c - (K c).ex, by omega, ?_⟩
-    rw [← slOf_s (rx := rx) (rs := rs) hc (by omega)]
-    congr 1; omega
+/-- The writer of a slot of region `r`, its mark in child `c`'s segment: an entry of the child's list of
+region `r`. -/
+theorem kid_writer (hW : MainWriters rd σ K rx rs rp) {c r s : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2)
+    (hs : s < byRegion (LXS σ) (LSS σ) (LPS σ) r)
+    (h1 : (segsOf σ K).a c ≤ markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) (regionLo (LXS σ) (LSS σ) r + s))
+    (h2 : markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) (regionLo (LXS σ) (LSS σ) r + s) <
+        (segsOf σ K).a (c + 1)) :
+    ∃ j < (K c).len r, (K c).slot r j = s := by
+  have hend := regionLo_end (X := LXS σ) (Y := LSS σ) (Z := LPS σ) hr
+  obtain ⟨m, hm, hsm⟩ := hW.onto (regionLo (LXS σ) (LSS σ) r + s) (by omega)
+  rw [← hsm, markAt_sl hW hm] at h1 h2
+  -- the writer is an entry of the child's, of the slot's region
+  obtain ⟨r', hr', j, hj, rfl⟩ := (segsOf σ K).entry_of_wmark (by rw [hW.total]; exact hm) hc h1 h2
+  have hreg : r' = r := by
+    have := (hW.reg _ hm).unique ⟨by omega, by omega⟩ (region_le _ _) hr
+    rwa [((segsOf σ K).entry hc hr' hj).2] at this
+  subst hreg
+  have := slOf_kid (σ := σ) (K := K) (rx := rx) (rs := rs) (rp := rp) hc hr' hj
+  exact ⟨j, hj, by omega⟩
+
+/-- **Child `c`'s list of region `r`, read off the region's marks**: the region's count of the list's marks
+is the list's length, and `kidSlots` reads the list's slots in order. -/
+theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
+    (hW : MainWriters rd σ K rx rs rp) {c r : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2) :
+    segCount rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) ((segsOf σ K).lo c r)
+        ((segsOf σ K).a (c + 1)) = (K c).len r ∧
+      kidSlots rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) ((segsOf σ K).lo c r)
+        ((segsOf σ K).a (c + 1)) = (List.range ((K c).len r)).map ((K c).slot r) := by
+  obtain ⟨hlo1, hlo2⟩ := (segsOf σ K).lo_le c hr
+  have hmk : ∀ s, markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
+      (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) s := fun s => markOf_eq MF s
+  refine kidSlots_eq (mono := (K c).mono r) ((K c).slot r) (fun j hj => ?_) (fun i hi j hj h => ?_)
+    (fun hm _ _ hij hj => ((hK c hc).list r hr).slot_mono hm hij hj) hlo2 (fun s hs h1 h2 => ?_)
+  · -- entry `j`'s slot holds its mark
+    refine ⟨(kid_w MF hK hc hr hj).slot_lt, ?_⟩
+    rw [hmk, ← slOf_kid (rx := rx) (rs := rs) (rp := rp) hc hr hj, markAt_sl hW (kid_lt MF hK hc hr hj),
+      (segsOf σ K).wmark_entry hc hr hj, segsOf_mono]
+    split <;> simp
+  · -- no two entries share a slot
+    have := hW.inj _ (kid_lt MF hK hc hr hi) _ (kid_lt MF hK hc hr hj)
+      (by rw [slOf_kid hc hr hi, slOf_kid hc hr hj, h])
+    omega
+  · -- a slot of the region with a mark of the list is an entry's
+    rw [hmk] at h1 h2
+    exact kid_writer hW hc hr hs (le_trans hlo1 h1) h2
 
 /-- **Child `c`'s statement, read off the marks**, is its records'. -/
-theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c (K c))
-    (hR : RawSlots rd σ wX wS rx rs) (hW : Writers rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (segsOf σ K) (LXS σ) (LSS σ) (slOf σ K rx rs)) {c : ℕ}
-    (hc : c < lg σ 6) :
+theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
+    (hW : MainWriters rd σ K rx rs rp) {c : ℕ}
+    (hc : c < lg σ 9) :
     kidStmt rd σ c =
-      ⟨⟨(List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j),
-        (List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j),
+      ⟨⟨(List.range ((K c).len 0)).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).slot 0 j),
+        (List.range ((K c).len 1)).map fun j =>
+          sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).slot 1 j),
+        (List.range ((K c).len 2)).map fun j => pcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j),
         daDigestAt rd σ c⟩,
        deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩ := by
-  have hT := MF.total.2
-  have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
-  have eS : LSS σ = lg σ 3 + lg σ 4 := rfl
-  have hcN : c < (segsOf σ K).NC := by rw [segsOf_NC]; exact hc
-  have htot := hW.total
-  have hab : (segsOf σ K).a (c + 1) ≤ LXS σ + LSS σ := by
-    rw [← htot]; exact (segsOf σ K).a_mono (by omega)
-  have hsucc : (segsOf σ K).a (c + 1) = (segsOf σ K).a c + ((K c).ex + (K c).es) := by
-    rw [Segs.a_succ, segsOf_ex, segsOf_es]
-  have hmk : ∀ s, markOf rd σ s = markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table"))) (LXS σ) s := fun s => markOf_eq MF s
-  -- the leanXMSS list
-  obtain ⟨hnx, hX⟩ := kidSlots_eq (rd := rd) (σ := σ) (lo := 0) (len := LXS σ)
-    (a := (segsOf σ K).a c) (b := (segsOf σ K).a (c + 1)) (mono := (K c).mx) (K c).ox
-    (fun j hj => by
-      refine ⟨by have := (kid_wx MF hK hc hj).1; have := kid_px MF hK hR hc hj; simp only [slotCells] at *; omega, ?_⟩
-      rw [Nat.zero_add, hmk, ← slOf_x (rx := rx) (rs := rs) hc hj, markAt_sl hW (by omega),
-        (segsOf σ K).wmark_x hcN (by omega) (by rw [segsOf_ex]; omega), segsOf_mx]
-      split <;> simp)
-    (fun i hi j hj h => by
-      rw [← slOf_x (rx := rx) (rs := rs) hc hi, ← slOf_x (rx := rx) (rs := rs) hc hj] at h
-      have := hW.inj _ (by omega) _ (by omega) h
-      omega)
-    (fun hm i j hij hj => by
-      have := (hK c hc).xmono hm i j hij hj
-      have := kid_px MF hK hR hc hj
-      have := kid_px MF hK hR hc (show i < (K c).ex by omega)
-      simp only [slotCells] at *; omega) (by omega)
-    (fun s hs h1 h2 => by
-      rw [Nat.zero_add, hmk] at h1 h2
-      exact (kid_writer hW hc (by omega) h1 h2).1 hs)
-  -- the leanSPHINCS list
-  obtain ⟨-, hS⟩ := kidSlots_eq (rd := rd) (σ := σ) (lo := LXS σ) (len := LSS σ)
-    (a := (segsOf σ K).a c + (K c).ex) (b := (segsOf σ K).a (c + 1)) (mono := (K c).ms) (K c).os
-    (fun j hj => by
-      refine ⟨by have := (kid_ws MF hK hc hj).1; have := kid_ps MF hK hR hc hj; simp only [slotCells] at *; omega, ?_⟩
-      rw [hmk, ← slOf_s (rx := rx) (rs := rs) hc hj, markAt_sl hW (by omega),
-        (segsOf σ K).wmark_s hcN (by rw [segsOf_ex]; omega)
-          (by rw [Segs.a_succ, segsOf_ex, segsOf_es]; omega), segsOf_ms, segsOf_ex]
-      split <;> simp)
-    (fun i hi j hj h => by
-      have h' : slOf σ K rx rs ((segsOf σ K).a c + (K c).ex + i) =
-          slOf σ K rx rs ((segsOf σ K).a c + (K c).ex + j) := by
-        rw [slOf_s hc hi, slOf_s hc hj, h]
-      have := hW.inj _ (by omega) _ (by omega) h'
-      omega)
-    (fun hm i j hij hj => by
-      have := (hK c hc).smono hm i j hij hj
-      have := kid_ps MF hK hR hc hj
-      have := kid_ps MF hK hR hc (show i < (K c).es by omega)
-      simp only [slotCells] at *; omega) (by omega)
-    (fun s hs h1 h2 => by
-      rw [hmk] at h1 h2
-      obtain ⟨j, hj, he⟩ := (kid_writer hW hc (by omega) (by omega) h2).2 (by omega)
-      exact ⟨j, hj, by omega⟩)
+  obtain ⟨hnx, hX⟩ := kid_slots MF hK hW hc (r := 0) (by omega)
+  obtain ⟨hns, hS⟩ := kid_slots MF hK hW hc (r := 1) (by omega)
+  obtain ⟨-, hP⟩ := kid_slots MF hK hW hc (r := 2) (by omega)
+  obtain ⟨eX, eS, eP⟩ := slots_eq MF
+  simp only [regionLo_eq, byRegion_eq, segsOf_lo] at hnx hX hns hS hP
   unfold kidStmt
-  simp only [countOf_eq MF hK (show c ≤ lg σ 6 by omega),
-    countOf_eq MF hK (show c + 1 ≤ lg σ 6 by omega), lxSlots_eq MF, lsSlots_eq MF, hnx, hX, hS,
-    List.map_map]
+  simp only [countOf_eq MF hK (show c ≤ lg σ 9 by omega),
+    countOf_eq MF hK (show c + 1 ≤ lg σ 9 by omega), eX, eS, eP, hnx, hns, hX, hS, hP, List.map_map]
   rfl
 
 end Kid

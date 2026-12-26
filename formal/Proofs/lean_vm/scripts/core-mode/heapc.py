@@ -36,6 +36,23 @@ def at_sel(x, r):
         SEL = None
 
 
+# a body checked at arm `r` of the selector `V.n x` of a split certificate with `HCert.rooted` (`CoreMode.armRoot`),
+# `(x, r)`: the path holds `arm x r` from the root; `x`'s monomial stays its own
+ROOT = None
+
+
+@contextlib.contextmanager
+def at_root(x, r, on=True):
+    """Passes and checks of arm `r` of a certificate split at the selector `V.n x`, its arms starting on their
+    conditions (`ROOT`); nothing if not `on`."""
+    global ROOT
+    ROOT = (x, r) if on else None
+    try:
+        yield
+    finally:
+        ROOT = None
+
+
 def mono0(k):
     """Value `k`'s base, its own monomial."""
     return (((k, 1),), 0)
@@ -122,6 +139,8 @@ class HCert:
         self.far = []            # frame run cells at reads: `(d, kp, k)`, at a read into `d`, cell `k` of `frameAddr kp run`
         self.ders = []           # words at cells: value `DB + k` is the word at the cell `ders[k]`
         self.dups = []           # `ite`s (by guard) whose continuation is checked in each branch (`dupB`)
+        self.rooted = False      # a split's arms each start on the path holding their condition (`armRoot`)
+        self.res_at = None       # an arm's residuals among its split's: `(o, n)`, `n` of them from the `o`-th (`HArm.resAt`)
 
 
 def nth(l, n):
@@ -288,6 +307,14 @@ def hasFC(F, k, b):
 
 def hasFU(F, a, j):
     return any(p[0] == a and not p[1][0] and p[1][1] <= j and p[1][1] < CAPE for p in F)
+
+
+def hasFL(F, a, j):
+    return any(p[1] == a and not p[0][0] and j <= p[0][1] < CAPE for p in F)
+
+
+def hasFN(F, a, j):
+    return hasFU(F, a, j) or hasFL(F, a, j)
 
 
 def expOf(bs, k):
@@ -551,7 +578,8 @@ class X:
         self.sig = H.sig
         self.dv, self.hv, self.eqk = set(H.divs), set(H.hvs), set(H.eqs)
         self.solver = solver
-        self.path = [('arm',) + SEL] if SEL is not None else []
+        root = SEL if SEL is not None else ROOT
+        self.path = [('arm',) + root] if root is not None else []
 
     def resAt(self, i):
         r = nth(self.H.res, i)
@@ -1022,7 +1050,7 @@ def reqG(X, st, ma, g, args, ws, i):
 
 
 def armSkip(X, st, mx, j, ws, i):
-    if i < len(ws) and ws[i][0] == 'skip' and j < CAPE and hasFU(X.facts(st.env, ws[i][1]), mx, j):
+    if i < len(ws) and ws[i][0] == 'skip' and j < CAPE and hasFN(X.facts(st.env, ws[i][1]), mx, j):
         return i + 1
     return None
 
@@ -1751,6 +1779,17 @@ def hint_heap(h):
         return None
     d = h[idx]
     return (d[1], d[2], d[3]) if d[0] == 'heap' else None
+
+
+def selRuns(x, ss):
+    """`CoreMode.selRuns`: the selector `x` is read on every returning path of the block, by a `match` or a `dispatch`
+    on it at the top level with no `ret` at any depth in a statement before it."""
+    for s in ss:
+        if s[0] in ('match', 'dispatch') and s[1] == x:
+            return True
+        if any(t[0] == 'ret' for t in stmts([s])):
+            return False
+    return False
 
 
 def stmts(ss):

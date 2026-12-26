@@ -315,16 +315,16 @@ kernel_rfl packRem_body459 : (fn% «keccak_layer__L0_loop1»).body = packRemT
 
 theorem find_pack8_456 : coreProgram.find? fn_idx% «keccak_layer__L1_loop0» = some
     fn% «keccak_layer__L1_loop0» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L1_loop0») rfl
+  find% «keccak_layer__L1_loop0»
 theorem find_packRem_457 : coreProgram.find? fn_idx% «keccak_layer__L1_loop1» = some
     fn% «keccak_layer__L1_loop1» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L1_loop1») rfl
+  find% «keccak_layer__L1_loop1»
 theorem find_pack8_458 : coreProgram.find? fn_idx% «keccak_layer__L0_loop0» = some
     fn% «keccak_layer__L0_loop0» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L0_loop0») rfl
+  find% «keccak_layer__L0_loop0»
 theorem find_packRem_459 : coreProgram.find? fn_idx% «keccak_layer__L0_loop1» = some
     fn% «keccak_layer__L0_loop1» :=
-  coreProgram_find?_at (j := idx% «keccak_layer__L0_loop1») rfl
+  find% «keccak_layer__L0_loop1»
 
 /-- The loops' parameters: `[x, bound, rounds, prev_point, point]`. -/
 def loopParams : List V := [.n 0, .n 1, .n 2, .n 3, .n 4]

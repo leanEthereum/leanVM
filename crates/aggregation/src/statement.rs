@@ -3,11 +3,11 @@
 use super::cells::{cell_bytes, count, low_limb, pack_16_bytes, word_bytes};
 use super::deferred::DeferredBytecodeClaim;
 use super::guest::fiat_shamir_iv_scalars;
-use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
+use super::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F192;
 
-/// Claims the guest hashes a loop frame: 85 cells, five whole block pairs.
+/// Entries the guest hashes a loop frame: 85 cells, five whole block pairs.
 pub(super) const CLAIM_GROUP: usize = 17;
 const _: () = assert!((CLAIM_GROUP * CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
 /// Groups of [`CLAIM_GROUP`] the guest's main list loop hashes a frame.
@@ -17,7 +17,7 @@ const CLAIM_BIG: usize = CLAIM_GROUP * BIG_GROUPS;
 /// How the guest splits a list of `n` claims: the whole frames of [`CLAIM_BIG`], then
 /// the whole groups of [`CLAIM_GROUP`], then the claims after them. Its own product
 /// identity and range checks pin all three, so this only has to agree with them
-/// (`list_split` in the guest). A list is never empty here: both claim lists are
+/// (`list_split` in the guest). A list is never empty here: every list is
 /// guarded at the call, since the guest hashes an empty one without a split at all.
 pub(super) fn list_split(n: usize) -> Vec<F192> {
     assert!(n > 0, "an empty list has no split");
@@ -29,19 +29,31 @@ pub(super) fn list_split(n: usize) -> Vec<F192> {
     ]
 }
 
-/// One scheme's declared claims, hashed plainly: a claim's cells one after another, and an empty list hashes the
-/// empty string. The guest computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
-pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F192; CLAIM_CELLS]>) -> [F192; 2] {
-    cell_hash(claims.into_iter().flatten())
+/// One list's declared entries, hashed plainly: an entry's cells one after another, and an empty list hashes the
+/// empty string. The guest computes this same digest [`CLAIM_GROUP`] entries at a time (`claim_list_digest`).
+pub(super) fn claim_list_digest(entries: impl IntoIterator<Item = [F192; CLAIM_CELLS]>) -> [F192; 2] {
+    cell_hash(entries.into_iter().flatten())
 }
 
-/// The cells a claim of either scheme has in a list, 80 bytes, 16 a cell: its key's root, its public parameter `P`,
-/// then the message ([`claim_cells`]).
+/// The cells an entry has in a list, 80 bytes, 16 a cell. A claim of either scheme is its key's root, its public
+/// parameter `P`, then the message ([`claim_cells`]); a leanPCS statement is its 40 bytes, then zeros
+/// ([`lean_pcs_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
 
 /// The cells of a slot of the guest's claim tables (`SLOT_CELLS`): a claim's cells, then its coverage mark.
 pub(super) const SLOT_CELLS: usize = CLAIM_CELLS + 1;
 
+/// A leanPCS statement's cells in a list.
+pub(super) fn lean_pcs_cells(statement: &LeanPcsStatement) -> [F192; CLAIM_CELLS] {
+    let zero = F192::ZERO;
+    [
+        pack_16_bytes(statement),
+        pack_16_bytes(&statement[16..]),
+        low_limb(&statement[32..]),
+        zero,
+        zero,
+    ]
+}
 /// The cells the guest hints for a raw signature's claim ([`claim_hint`]). The guest reads `h[0..6]`, the 32-bit
 /// values, each as a value slot's second cell, and `h[6..13]` in `K`, in pairs and the last beside an edge cell.
 pub(super) const CLAIM_HINT: usize = 13;
@@ -107,12 +119,13 @@ const _: () = {
     assert!(lx::DIGEST_INPUT_LEN == 124 && sp::DIGEST_INPUT_LEN == 120);
 };
 
-/// The statement's fixed header, ahead of the deferred cells: the IV, the two
-/// claim-list digests (leanXMSS then leanSPHINCS), and the DA digest ([`verifier::da::digest`]).
+/// The statement's fixed header, ahead of the deferred cells: the IV, the three
+/// claim-list digests (leanXMSS, leanSPHINCS, leanPCS statements), and the DA digest
+/// ([`verifier::da::digest`]).
 /// Fed to the guest as `STMT_HEADER`, which pins where its deferred cells start;
 /// the header cells themselves are written out again there, and only the
 /// end-to-end statement check holds the two spellings together.
-pub(super) const STATEMENT_HEADER: usize = 8;
+pub(super) const STATEMENT_HEADER: usize = 10;
 
 /// A plain hash over cells: what the guest gets from `keccak_cells` over the same cells.
 fn cell_hash(cells: impl IntoIterator<Item = F192>) -> [F192; 2] {
@@ -122,20 +135,21 @@ fn cell_hash(cells: impl IntoIterator<Item = F192>) -> [F192; 2] {
 /// A node's public statement, hashed to the two words the VM publishes as its public input. The
 /// guest's `statement_digest` computes exactly this, both for itself and when it
 /// rebuilds a child's, which is what forces a whole tree onto one bytecode and
-/// each child's claims, bound by the two list digests, onto its parent's lists.
+/// each child's claims, bound by the three list digests, onto its parent's lists.
 ///
 /// Fixed-length preimage, so a plain hash, with no domain tag of its own: every
 /// field has a fixed width, and the header leads with the environment digest, which
 /// binds this bytecode and the proof system's version and so already separates the
 /// preimage from every other use of the hash here. The header cells, each a digest half
 /// hashed as its two lanes, then the deferred words, 24 bytes each ([`word_bytes`]).
-/// Each claim list's digest binds its own length through the hash's padding, so the pair
-/// binds both lists whole.
+/// Each list's digest binds its own length through the hash's padding, so the three
+/// digests bind the three lists whole.
 pub(super) fn statement_digest(claims: &AggregateClaims, defer: &DeferredBytecodeClaim) -> [F192; 2] {
     let header: [[F192; 2]; STATEMENT_HEADER / 2] = [
         fiat_shamir_iv_scalars(),
         claim_list_digest(claims.lean_xmss.iter().map(lean_xmss_claim_cells)),
         claim_list_digest(claims.lean_sphincs.iter().map(lean_sphincs_claim_cells)),
+        claim_list_digest(claims.lean_pcs.iter().map(lean_pcs_cells)),
         hash_to_scalars(&verifier::da::digest(claims.da_commitment)),
     ];
     let mut preimage = cell_bytes(header.into_iter().flatten());
