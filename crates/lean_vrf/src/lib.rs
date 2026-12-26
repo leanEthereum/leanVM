@@ -202,6 +202,33 @@ impl VrfKey {
     }
 }
 
+/// The tree's building blocks, for key generators. Not the API: that is the crate root.
+pub mod internals {
+    use std::ops::Range;
+
+    use crate::VrfValue;
+
+    /// The secrets of the slots `below` and the levels of the subtrees of height `height` over them.
+    pub fn subtrees(
+        seed: &[u8; 32],
+        range: &Range<u64>,
+        below: Range<u64>,
+        height: usize,
+    ) -> (Vec<VrfValue>, Vec<Vec<VrfValue>>) {
+        crate::subtrees(seed, range, below, height)
+    }
+
+    /// The surrogate at height `level` and index `index`.
+    pub fn surrogate(seed: &[u8; 32], level: usize, index: u64) -> VrfValue {
+        crate::surrogate(seed, level, index)
+    }
+
+    /// The cached layer's height and its first and last node index.
+    pub fn layer(slots: &Range<u64>) -> (usize, u64, u64) {
+        crate::layer(slots)
+    }
+}
+
 /// The secrets of the slots `below` and the levels of the subtrees of height `height` over them, from
 /// the leaves up, each level hashed in one batch. A node above no slot of `range` is its surrogate.
 fn subtrees(
