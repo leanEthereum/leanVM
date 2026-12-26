@@ -16,12 +16,13 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
   `Res.mulNzB`) in one pass of its named values (`Res.namePassB`, its hints `namepass.py`'s);
 * `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf semD (csigsOf n) n Fn.«f».core` (`n` its index);
 * `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (xpreOf n, xpostOf n) n Fn.«f».core = true`: the back-solved
-  products' check from `names_ok`, the others one kernel evaluation of their kernel form (`EndExec.famRestK`), or, for a
-  body of more than `HEAVY` atoms, one each; a certificate of more than `RES_RUN` residuals has its residuals' check in
-  runs (`Fn.«f».res_r{i}`, `Fn.«f».res_ok`).
+  products' check from `names_ok`, each of the others its own kernel evaluation (`EndExec.famRest_of`: decided
+  together they cost more), the semantic one on its kernel form (`EndExec.semBK`); a certificate of more than `RES_RUN`
+  residuals has its residuals' check in runs (`Fn.«f».res_r{i}`, `Fn.«f».res_ok`).
 
 `Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `xpreOf`, `xpostOf` (a trie keyed by the
-function's index, `HeapAll.idLook`), the semantic data `semD`, each function's `ent_eq`/`hc_eq`/`xpre_eq`/`xpost_eq`.
+function's index, `HeapAll.idLook`), the semantic data `semD`, a caller's view of a function from its entry (`view_nil`,
+`view_eq`), each function's `ent_eq`.
 `Gen/CertAll.lean`: `CoreMode.certOk_all` over `coreProgram`, `main`'s signature facts. `Gen/All.lean`: `CoreMode.famOk_all` and `moded_ref` (`EndExec.moded_of_ref`
 applied).
 """
@@ -51,10 +52,9 @@ SEMK = '(EndExec.semB_of_K (by decide +kernel))'
 # the estimated kernel work (thousands of heartbeats, `heapwin.fn_cost`) of the one-piece heap checks one `Ok` module
 # holds at most, and its functions at most
 OK_COST, OK_FNS = 200000, 40
-# a body of more atoms has its families' checks decided apart: the kernel's memory grows with one evaluation
-HEAVY = 20000
 # a certificate of more residuals has its residuals' check decided in runs of this many (`CoreMode.resRunB`,
-# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets
+# `resOkF_of_runs`): one evaluation's memory grows with the residuals it meets. The runs read the atoms the residuals
+# need as a value computed once (`kernel_lit`)
 RES_RUN = 512
 # the atoms after which the walk of a body's named values is cut (`namepass.cuts`), for the same reason
 NAMES_PIECE = 50000
@@ -419,11 +419,12 @@ def files_of(R):
             ag = 'HeapAll.agree_nil'
             for c in reversed(sorted(R[k]['cs'])):
                 g = f'Fn.«{I.callee(c)}»'
-                vw = 'viewOf_nil' if xrun_lits(I.callee(c), R) is None else 'viewOf_eq'
-                ag = f'(HeapAll.agree_cons (HeapModed.{vw} {g}.hc_eq {g}.xpre_eq {g}.xpost_eq)\n    {ag})'
+                vw = 'view_nil' if xrun_lits(I.callee(c), R) is None else 'view_eq'
+                ag = f'(HeapAll.agree_cons (CoreMode.{vw} {g}.ent_eq)\n    {ag})'
             cert.append(f'theorem {f}.certOk : HeapModed.CertOk (powsOf {names[k]}) hcertOf semD (csigsOf {names[k]}) '
-                        f'{names[k]} {f}.core :=\n  HeapAll.certOk_of_local {f}.hc_eq (congrArg HeapAll.HcEnt.pows '
-                        f'{f}.ent_eq)\n    (congrArg HeapAll.HcEnt.csigs {f}.ent_eq) rfl {f}.localOk\n    {ag}\n\n')
+                        f'{names[k]} {f}.core :=\n  HeapAll.certOk_of_local (congrArg HeapAll.HcEnt.hcert {f}.ent_eq) '
+                        f'(congrArg HeapAll.HcEnt.pows {f}.ent_eq)\n    (congrArg HeapAll.HcEnt.csigs {f}.ent_eq) rfl '
+                        f'{f}.localOk\n    {ag}\n\n')
         files[os.path.join(GEN, pack, 'Cert.lean')] = (
             head(f'{NS}.«{pack}».Cert', f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more checked '
                  '(`HeapModed.CertOk`).') + f'public import {NS}.Hc\n' + ''.join(f'public import {o}\n' for o in oks) +
@@ -442,28 +443,27 @@ def files_of(R):
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(names_text(k, hints[k][1:]) for k in ks) +
             '\nend\n\nend LeanVM.Guest\n')
         def res_runs(k):
-            """`k`'s residuals' check in runs, for a certificate of more than `RES_RUN` residuals: the runs' theorems
-            and `Fn.«k».res_ok`, else nothing."""
+            """`k`'s residuals' check in runs, for a certificate of more than `RES_RUN` residuals: the atoms its
+            residuals need (`Fn.«k».resAtoms`), the runs' theorems and `Fn.«k».res_ok`, else nothing."""
             f, n, m = f'Fn.«{k}»', names[k], -(-len(R[k]['cert'].res) // RES_RUN)
             if m < 2:
                 return ''
-            return (''.join(f'theorem {f}.res_r{i} : resRunB {f}.core (hcertOf {n}) (xcOf {n}) {RES_RUN * i} {RES_RUN} = '
-                            'true := by decide +kernel\n' for i in range(m)) +
+            return (f'kernel_lit {f}.resAtoms : List Core.Atom := resAtoms {f}.core (hcertOf {n})\n' +
+                    ''.join(f'theorem {f}.res_r{i} : resRunB {f}.core (hcertOf {n}) (xcOf {n}) {f}.resAtoms '
+                            f'{RES_RUN * i} {RES_RUN} = true := by decide +kernel\n' for i in range(m)) +
                     f'theorem {f}.res_ok : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true :=\n'
-                    f'  resOkF_of_runs {RES_RUN} {m} (by decide +kernel) fun i hi ↦ match i, hi with\n' +
+                    f'  resOkF_of_runs {f}.resAtoms_eq {RES_RUN} {m} (by decide +kernel) fun i hi ↦ match i, hi with\n' +
                     ''.join(f'    | {i}, _ => {f}.res_r{i}\n' for i in range(m)) +
                     f'    | _ + {m}, h => absurd h (by omega)\n')
         fam = ''.join(res_runs(k) +
                       f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (xpreOf {names[k]}, xpostOf {names[k]}) '
-                      f'{names[k]} Fn.«{k}».core = true :=\n  EndExec.famB_of ' +
-                      (f'(EndExec.famRest_of Fn.«{k}».res_ok{" (by decide +kernel)" * 5} {SEMK})' if res_runs(k) else
-                       f'(EndExec.famRest_of{" (by decide +kernel)" * 6} {SEMK})' if hints[k][0] > HEAVY else
-                       '(EndExec.famRest_of_K (by decide +kernel))') +
+                      f'{names[k]} Fn.«{k}».core = true :=\n  EndExec.famB_of (EndExec.famRest_of ' +
+                      (f'Fn.«{k}».res_ok' if res_runs(k) else DK) + f'{" (by decide +kernel)" * 5} {SEMK})' +
                       f'\n    (Res.namePassB_mulNz Fn.«{k}».names_ok (by decide +kernel))\n' for k in ks)
         files[os.path.join(GEN, pack, 'Fam.lean')] = (
             head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
             f'public import {NS}.Hc\npublic import LeanVM.Guest.CoreMode.FamK\n' +
-            f'public import {NS}.«{pack}».Names\n' + cores +
+            f'public import {NS}.«{pack}».Names\n' + cores + 'public meta import LeanVM.Guest.KernelLit\n' +
             # the longest bodies' checks pass the default heartbeats
             '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
             'namespace LeanVM.Guest\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + fam + '\nend\n\nend LeanVM.Guest\n')
@@ -475,12 +475,7 @@ def files_of(R):
         return f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, {xr(k, "xpre")}, {xr(k, "xpost")}⟩'
     ent = trie({names[k]: entT(k) for k in R})
     eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt {names[k]} = {entT(k)} :=\n  HeapAll.idLook_eq (by kernel_rfl)\n'
-                  f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf {names[k]} = Fn.«{k}».hcert := '
-                  f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n'
-                  f'theorem Fn.«{k}».xpre_eq : CoreMode.xpreOf {names[k]} = {xr(k, "xpre")} := '
-                  f'congrArg HeapAll.HcEnt.xpre Fn.«{k}».ent_eq\n'
-                  f'theorem Fn.«{k}».xpost_eq : CoreMode.xpostOf {names[k]} = {xr(k, "xpost")} := '
-                  f'congrArg HeapAll.HcEnt.xpost Fn.«{k}».ent_eq\n' for k in sorted(R))
+                  for k in sorted(R))
     files[os.path.join(GEN, 'Hc.lean')] = (
         head(f'{NS}.Hc', 'Every function\'s heap certificate, powers of `g` and view of its callees, by index.') +
         'public import LeanVM.Guest.CoreMode.HeapAll\n'
@@ -511,6 +506,16 @@ def files_of(R):
         'of a body, the exempt runs. -/\n'
         'noncomputable def semD : HeapModed.SemD :=\n'
         '  ⟨fun f ↦ FnReg.sems.lookup f, xpreOf, xpostOf, fun f ↦ FnReg.vgLoops.lookup f⟩\n\n'
+        '/-- **A caller\'s view of a function with no exempt run** is its signature, from its entry. -/\n'
+        'theorem view_nil {g : FnId} {H : HCert} {P : PowTree} {C : List (FnId × HSig)} (h : hcEnt g = ⟨H, P, C, [], []⟩) :\n'
+        '    HeapModed.viewOf hcertOf semD g = H.sig :=\n'
+        '  HeapModed.viewOf_nil (congrArg HeapAll.HcEnt.hcert h) (congrArg HeapAll.HcEnt.xpre h) '
+        '(congrArg HeapAll.HcEnt.xpost h)\n\n'
+        '/-- **A caller\'s view of a function** at its exempt runs, from its entry. -/\n'
+        'theorem view_eq {g : FnId} {H : HCert} {P : PowTree} {C : List (FnId × HSig)} {a b : List CRun}\n'
+        '    (h : hcEnt g = ⟨H, P, C, a, b⟩) : HeapModed.viewOf hcertOf semD g = HeapModed.viewS H.sig a b :=\n'
+        '  HeapModed.viewOf_eq (congrArg HeapAll.HcEnt.hcert h) (congrArg HeapAll.HcEnt.xpre h) '
+        '(congrArg HeapAll.HcEnt.xpost h)\n\n'
         'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
         '\nend\n\nend LeanVM.Guest\n')
     files.update(all_files(order, names, sorted(packs)))

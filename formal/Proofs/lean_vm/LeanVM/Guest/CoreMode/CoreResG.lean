@@ -342,15 +342,18 @@ theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) 
 noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
   H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
-/-- **The residuals `[a, a + c)` of `H` of a family**: `resOkF` on a run of the residuals. A certificate of many
-residuals has its check decided a run at a time (`resOkF_of_runs`), each run its own kernel evaluation, whose memory
-grows with the residuals it meets. -/
-noncomputable def resRunB (fn : Fn) (H : HCert) (xc : List ℕ) (a c : ℕ) : Bool :=
-  ((H.res.drop a).take c).all (resFamG fn (resAtoms fn H) xc H.sig.gw)
+/-- **The residuals `[a, a + c)` of `H` of a family**, over the atoms `as`: `resOkF` on a run of the residuals. A
+certificate of many residuals has its check decided a run at a time (`resOkF_of_runs`), each run its own kernel
+evaluation, whose memory grows with the residuals it meets; the runs read the atoms the residuals need (`resAtoms`)
+as a value computed once. -/
+noncomputable def resRunB (fn : Fn) (H : HCert) (xc : List ℕ) (as : List Atom) (a c : ℕ) : Bool :=
+  ((H.res.drop a).take c).all (resFamG fn as xc H.sig.gw)
 
-/-- **`resOkF` from its runs** `[c * i, c * i + c)`, `i < n`, which cover the residuals. -/
-theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} (c n : ℕ) (hn : Nat.ble H.res.length (c * n) = true)
-    (h : ∀ i < n, resRunB fn H xc (c * i) c = true) : resOkF fn H xc = true := by
+/-- **`resOkF` from its runs** `[c * i, c * i + c)`, `i < n`, which cover the residuals, over its atoms `as`. -/
+theorem resOkF_of_runs {fn : Fn} {H : HCert} {xc : List ℕ} {as : List Atom} (has : resAtoms fn H = as) (c n : ℕ)
+    (hn : Nat.ble H.res.length (c * n) = true) (h : ∀ i < n, resRunB fn H xc as (c * i) c = true) :
+    resOkF fn H xc = true := by
+  subst has
   unfold resOkF
   rw [List.all_eq_true]
   intro r hr

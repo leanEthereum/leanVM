@@ -40,9 +40,6 @@ The counted arms (`Deployed/ArmBound.lean`), the counts as weights (`Deployed/Cn
 counts off the temporaries (`Deployed/KRetemp.lean`) and `main`'s jump table are the modules below.
 -/
 
--- One kernel check at a time: `tailN_le_all`'s ranges would otherwise run at once.
-set_option Elab.async false
-
 namespace LeanVM.Guest.Deployed
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
@@ -221,46 +218,39 @@ theorem two_le_fsN (j : ℕ) : 2 ≤ fsN j := by
   · exact le_max_left _ _
   · exact two_le_mainFrame
 
-/-- A check over the indices `[a, a + n + m)`, by `[a, a + n)` and `[a + n, a + n + m)`. -/
-theorem all_range'_add {p : ℕ → Bool} {a n m : ℕ} (h₁ : (List.range' a n).all p = true)
-    (h₂ : (List.range' (a + n) m).all p = true) : (List.range' a (n + m)).all p = true := by
-  rw [← List.range'_append_1, List.all_append, h₁, h₂]
-  rfl
+/-- **`tailN j ≤ fsN j` from index `j` on**, over the functions from `j` on and the frame sizes from `j` on: one walk
+of both lists, where a lookup by index (`coreOf`, `fsAt`) walks its list from the head. -/
+noncomputable def tailNLe : List Fn → List ℕ → ℕ → Bool
+  | [], _, _ => true
+  | fn :: fns, sizes, j =>
+    Nat.ble (2 + fn.params.length + 1) (bif Nat.beq j 1 then mainFrame else max 2 (sizes.getD 0 0)) &&
+      tailNLe fns (sizes.drop 1) (j + 1)
 
-/-- `tailN j ≤ fsN j` over the indices `[a, a + n)`: each declaration reads at most `100` functions, whose
-lookups (`coreOf`, `fsAt`) walk the lists from their heads. -/
-noncomputable def tailNLe (a n : ℕ) : Bool := (List.range' a n).all fun j => decide (tailN j ≤ fsN j)
+theorem tailNLe_spec : ∀ {fns : List Fn} {sizes : List ℕ} {j : ℕ}, tailNLe fns sizes j = true →
+    ∀ {i : ℕ} (hi : i < fns.length),
+      2 + fns[i].params.length + 1 ≤ bif Nat.beq (j + i) 1 then mainFrame else max 2 (sizes.getD i 0)
+  | _ :: _, _, _, h, 0, _ => by
+    simp only [tailNLe, Bool.and_eq_true] at h
+    exact Nat.le_of_ble_eq_true h.1
+  | _ :: _, sizes, j, h, i + 1, hi => by
+    simp only [tailNLe, Bool.and_eq_true] at h
+    have h2 := tailNLe_spec h.2 (i := i) (Nat.lt_of_succ_lt_succ hi)
+    have hs : (sizes.drop 1).getD i 0 = sizes.getD (i + 1) 0 := by cases sizes <;> rfl
+    rw [hs, show j + 1 + i = j + (i + 1) by omega] at h2
+    exact h2
 
-theorem tailN_le_1 : tailNLe 1 100 = true := by decide +kernel
-theorem tailN_le_101 : tailNLe 101 100 = true := by decide +kernel
-theorem tailN_le_201 : tailNLe 201 100 = true := by decide +kernel
-theorem tailN_le_301 : tailNLe 301 100 = true := by decide +kernel
-theorem tailN_le_401 : tailNLe 401 100 = true := by decide +kernel
-theorem tailN_le_501 : tailNLe 501 100 = true := by decide +kernel
-theorem tailN_le_601 : tailNLe 601 100 = true := by decide +kernel
-theorem tailN_le_701 : tailNLe 701 100 = true := by decide +kernel
-theorem tailN_le_801 : tailNLe 801 100 = true := by decide +kernel
-theorem tailN_le_901 : tailNLe 901 100 = true := by decide +kernel
-theorem tailN_le_1001 : tailNLe 1001 100 = true := by decide +kernel
-theorem tailN_le_1101 : tailNLe 1101 100 = true := by decide +kernel
-theorem tailN_le_1201 : tailNLe 1201 100 = true := by decide +kernel
-theorem tailN_le_1301 : tailNLe 1301 100 = true := by decide +kernel
-theorem tailN_le_1401 : tailNLe 1401 (coreProgram.length - 1400) = true := by decide +kernel
-
-/-- **Every function's skipped call reserves at most its frame**, by the kernel, `100` functions a declaration. -/
-theorem tailN_le_all :
-    (List.range' 1 coreProgram.length).all (fun j => decide (tailN j ≤ fsN j)) = true := by
-  have h := all_range'_add tailN_le_1 <| all_range'_add tailN_le_101 <| all_range'_add tailN_le_201 <|
-    all_range'_add tailN_le_301 <| all_range'_add tailN_le_401 <| all_range'_add tailN_le_501 <|
-    all_range'_add tailN_le_601 <| all_range'_add tailN_le_701 <| all_range'_add tailN_le_801 <|
-    all_range'_add tailN_le_901 <| all_range'_add tailN_le_1001 <| all_range'_add tailN_le_1101 <|
-    all_range'_add tailN_le_1201 <| all_range'_add tailN_le_1301 tailN_le_1401
-  rwa [show 100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 +
-    (coreProgram.length - 1400)))))))))))))) = coreProgram.length by rw [coreProgram_length]] at h
+/-- **Every function's skipped call reserves at most its frame**, by the kernel. -/
+theorem tailN_le_all : tailNLe coreProgram (Data.frameSizes.drop 1) 1 = true := by decide +kernel
 
 theorem tailN_le {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : tailN j ≤ fsN j := by
-  have := coreProgram_length_succ
-  exact of_decide_eq_true (List.all_eq_true.mp tailN_le_all j (List.mem_range'_1.mpr ⟨h1, by omega⟩))
+  have hi : j - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
+  have h := tailNLe_spec tailN_le_all hi
+  have hs : (Data.frameSizes.drop 1).getD (j - 1) 0 = fsAt j := by
+    rw [fsAt, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop,
+      show 1 + (j - 1) = j by omega]
+  rw [hs, show 1 + (j - 1) = j by omega] at h
+  unfold tailN coreOf fsN
+  rwa [Check.nth_eq hi]
 
 /-- Every compiled frame is below `2^30`, by the kernel. -/
 theorem fsAt_lt (j : ℕ) : fsAt j < 2 ^ 30 := by
