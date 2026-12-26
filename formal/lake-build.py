@@ -13,6 +13,8 @@ the real ones unchanged, with Lake's arguments and environment, once it admits t
 Admission: at most `--jobs` modules at once (default: the cores), within `--mem` (default: the machine's memory less
 4 GB) counting each running module's estimate (or its current anonymous memory, if larger) and once the largest
 file-backed memory among them: the `.olean`s a `lean` maps are shared. A module that alone exceeds it runs alone.
+Lake's links and `check-all.sh`'s background checks are outside the budget: if memory runs out, Linux kills a module
+first (`oom_score_adj`), because only a module is run again.
 Among the waiting modules the longest path to the end of the build goes first, the module's own time included. The
 first that cannot be admitted holds its memory back, so a large module is not starved. The estimates are the peak
 anonymous memory from `DIR/.lake/lake-build.tsv`, which every run updates with each module's wall time, CPU time,
@@ -155,6 +157,10 @@ def wrap(tool: str, args: list[str]) -> None:
                     os.kill(child.pid, signal.SIGCONT)
                 else:
                     child = subprocess.Popen([real, *args], env=env, stdout=out, stderr=err)
+                try:  # Linux kills it before any other process
+                    Path(f"/proc/{child.pid}/oom_score_adj").write_text("1000", encoding="ascii")
+                except OSError:  # macOS, or it is done
+                    pass
                 say(f"pid {child.pid}")
                 _, status, usage = os.wait4(child.pid, 0)
                 finish_ns = time.monotonic_ns()
