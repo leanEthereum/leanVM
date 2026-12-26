@@ -44,21 +44,20 @@ noncomputable def copyExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
     | .atom (.copy d s) => Res.veq d v && constExpS s lo hi sp
     | _ => false
 
-/-- **`v` copied from a constant `g^e`, `lo ≤ e < hi`, on the spine of every arm of a top-level
-`match`**, before any statement that may return. -/
+/-- **`v` copied from a constant `g^e`, `lo ≤ e < hi`, on the spine of every arm of a top-level `match`**, before any
+statement that may return. -/
 noncomputable def armExpB (v : V) (lo hi : ℕ) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
       | .match_ _ (a :: as) => (a :: as).all fun b ↦ copyExpS v lo hi (spineE b)
       | _ => false) || (Bridge.noRet [s] && armExpB v lo hi ss)
 
-/-- **`v` is `g^e`, `lo ≤ e < hi`, on every returning path of `body`**: a constant of its spine, or
-`armExpB`. -/
+/-- **`v` is `g^e`, `lo ≤ e < hi`, on every returning path of `body`**: a constant of its spine, or `armExpB`. -/
 noncomputable def valExpB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
   constExpS v lo hi (spineE body) || armExpB v lo hi body
 
-/-- **A spine pins `v` by a range check**: a `rangeCheck` of `v` against a value a `const` atom of
-the spine sets to `g^e`, `e < hi`, with no lower bound asked. -/
+/-- **A spine pins `v` by a range check**: a `rangeCheck` of `v` against a value a `const` atom of the spine sets to
+`g^e`, `e < hi`, with no lower bound asked. -/
 noncomputable def rcExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
   Nat.beq lo 0 && sp.any fun
     | .atom (.rangeCheck x _ _ _ k) => Res.veq x v && sp.any fun
@@ -102,16 +101,13 @@ noncomputable def mulExpS (v : V) (lo hi : ℕ) (sp : List Ev) : Bool :=
 noncomputable def valExpRB (body : List Stmt) (v : V) (lo hi : ℕ) : Bool :=
   valExpB body v lo hi || rcExpS v lo hi (spineE body) || mulExpS v lo hi (spineE body)
 
-/-- **`v` is a parameter of `fn` whose own carried bound** `(fn, parameter, lo', hi')` of `L` is
-within `lo, hi`. -/
+/-- **`v` is a parameter of `fn` whose own carried bound** `(fn, parameter, lo', hi')` of `L` is within `lo, hi`. -/
 def paramExpB (L : List (FnId × ℕ × ℕ × ℕ)) (fn : Fn) (v : V) (lo hi : ℕ) : Bool :=
-  L.any fun c ↦ c.1 == fn.id && decide (fn.params[c.2.1]? = some v) && Nat.ble lo c.2.2.1 &&
-      Nat.ble c.2.2.2 hi
+  L.any fun c ↦ c.1 == fn.id && decide (fn.params[c.2.1]? = some v) && Nat.ble lo c.2.2.1 && Nat.ble c.2.2.2 hi
 
-/-- **Every call site of `fn` carries the listed parameters' bounds**: for each
-`(callee, parameter, lo, hi)` of `L`, a call of the callee passes at that parameter a value `fn`
-pins to `g^e`, `lo ≤ e < hi` (`valExpRB`), or a parameter of `fn` whose own bound `L` carries within
-them (`paramExpB`). -/
+/-- **Every call site of `fn` carries the listed parameters' bounds**: for each `(callee, parameter, lo, hi)` of `L`, a
+call of the callee passes at that parameter a value `fn` pins to `g^e`, `lo ≤ e < hi` (`valExpRB`), or a parameter of
+`fn` whose own bound `L` carries within them (`paramExpB`). -/
 noncomputable def carryExpB (L : List (FnId × ℕ × ℕ × ℕ)) (fn : Fn) : Bool :=
   Res.sitesB (fun f args _ ↦ L.all fun c ↦ c.1 != f || match args[c.2.1]? with
     | some a => valExpRB fn.body a c.2.2.1 c.2.2.2 || paramExpB L fn a c.2.2.1 c.2.2.2

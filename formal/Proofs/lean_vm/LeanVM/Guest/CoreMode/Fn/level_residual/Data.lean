@@ -1,9 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.level_residual.Data
 
-  `level_residual`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query
-  counts `batches_g`, `rest_g`, which `open_stacked` binds per rate (`level_rate`), carried down
-  from its callers (`CoreMode.carryExpB`).
+  `level_residual`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query counts `batches_g`, `rest_g`, which `open_stacked` binds per rate (`level_rate`), carried down from its callers (`CoreMode.carryExpB`).
 -/
 
 module
@@ -44,8 +42,8 @@ def fns : List FnId :=
     fn_idx% «level_residual__L8»,
     fn_idx% «level_residual__L9»]
 
-/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site
-passing a value its caller pins so (`open_stacked`, from its rates' constants). -/
+/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
+caller pins so (`open_stacked`, from its rates' constants). -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% level_residual "batches_g", 0, 268435456)) ++
     ((fns).map fun k ↦ (k, param% level_residual "rest_g", 0, 268435456))

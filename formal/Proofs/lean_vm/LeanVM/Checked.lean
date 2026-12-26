@@ -6,8 +6,6 @@
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Compiled.Placed.Checks
 public import LeanVM.Guest.DecodeBounds
 public import LeanVM.Guest.DecodeR.Counts
@@ -17,6 +15,8 @@ public import LeanVM.Ram.End.Decoder
 public import LeanVM.Ram.End.DecoderFacts
 public import LeanVM.Ram.End.DecoderObligations
 public import LeanVM.Ram.Price.Decoder.LinkTotal
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # The guest's theorems, without the checks as an argument

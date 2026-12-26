@@ -473,7 +473,7 @@ theorem exponent_tables_body :
   kernel_rfl
 
 theorem find_exponent_tables : coreProgram.find? fn_idx% «exponent_tables» = some fn% «exponent_tables» :=
-  find% «exponent_tables»
+  coreProgram_find?_at (j := idx% «exponent_tables») rfl
 
 /-- The word the body writes at offset `t` is the honest one. -/
 theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord t := by

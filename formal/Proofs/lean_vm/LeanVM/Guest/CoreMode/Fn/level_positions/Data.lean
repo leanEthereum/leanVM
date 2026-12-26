@@ -1,9 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.level_positions.Data
 
-  `level_positions`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its count of
-  squeezes `squeezes_g`, at least `g^2`, which `open_stacked` binds per rate (`level_rate`), carried
-  down from its callers (`CoreMode.carryExpB`).
+  `level_positions`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its count of squeezes `squeezes_g`, at least `g^2`, which `open_stacked` binds per rate (`level_rate`), carried down from its callers (`CoreMode.carryExpB`).
 -/
 
 module
@@ -45,8 +43,8 @@ def fns : List FnId :=
     fn_idx% «level_positions__L8_L2»,
     fn_idx% «level_positions__L9_L3»]
 
-/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site
-passing a value its caller pins so (`open_stacked`, from its rates' constants). -/
+/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a value its
+caller pins so (`open_stacked`, from its rates' constants). -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% level_positions "squeezes_g", 2, 268435456))
 

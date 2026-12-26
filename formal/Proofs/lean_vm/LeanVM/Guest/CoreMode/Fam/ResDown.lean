@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.ResDown
 
-  The facts carried to callees from their one walk at the generator's hints (`Res.downH`,
-  `Fam/DownDefs.lean`): each family's check.
+  The facts carried to callees from their one walk at the generator's hints (`Res.downH`, `Fam/DownDefs.lean`): each
+  family's check.
 -/
 
 module
@@ -143,8 +143,7 @@ theorem retNz_mono {j : ℕ} {s : Stmt} (h : retNz j sp s = true) : retNz j sp' 
   | none => exact id
   | some v => exact nzOf_mono (fun _ h ↦ h) hs
 
-theorem selTabAt_mono {sels : List (V × ℕ)} {T J : V} {off : ℕ}
-    (h : selTabAt sp sels T J off = true) :
+theorem selTabAt_mono {sels : List (V × ℕ)} {T J : V} {off : ℕ} (h : selTabAt sp sels T J off = true) :
     selTabAt sp' sels T J off = true := by
   unfold selTabAt at h ⊢
   refine any_imp (fun _ h ↦ h) (fun c hc ↦ ?_) h
@@ -182,8 +181,7 @@ theorem pins_mono {ag : List (List (List Atom))} {t : Atom → Bool} (h : pins s
   simp only [Bool.or_eq_true] at h ⊢
   exact h.imp (any_sub hs) id
 
-theorem ptrOk_mono {ag : List (List (List Atom))} {p : V} (h : ptrOk sp ag p = true) :
-    ptrOk sp' ag p = true := by
+theorem ptrOk_mono {ag : List (List (List Atom))} {p : V} (h : ptrOk sp ag p = true) : ptrOk sp' ag p = true := by
   unfold ptrOk at h ⊢
   simp only [Bool.and_eq_true, Bool.or_eq_true] at h ⊢
   exact ⟨h.1.imp (any_sub hs) (pins_mono hs), h.2.imp (pins_mono hs) (any_sub hs)⟩
@@ -211,8 +209,7 @@ theorem selTabB_of {body : List Stmt} {sp : List Ev} (hs : ∀ e ∈ sp, e ∈ s
   simp only [Bool.and_eq_true, Bool.or_eq_true] at he ⊢
   exact ⟨he.1, he.2.imp (selTabAt_mono hs) (selTabAt_mono hs)⟩
 
-theorem kvNzH_sub {T O : NTab ℕ} (hT : tabOk carriedNz T id = true) (hO : tabOk ownNz O id = true)
-    (fn : Fn) :
+theorem kvNzH_sub {T O : NTab ℕ} (hT : tabOk carriedNz T id = true) (hO : tabOk ownNz O id = true) (fn : Fn) :
     ∀ x ∈ kvNzH T O fn, x ∈ kvNz fn := by
   intro x hx
   simp only [kvNzH, kvNz, List.mem_append, List.mem_filterMap, List.mem_map] at hx ⊢
@@ -230,8 +227,7 @@ variable {fn : Fn} {f : FnId} {args : List V}
 theorem siteC_of {T : NTab (ℕ × Kd)} (hT : tabIn carried T id = true) {sp : List Atom}
     (hs : ∀ a ∈ sp, a ∈ spine fn.body) {rets : List V} (h : siteCH T fn sp f args = true) :
     siteC fn f args rets = true := by
-  refine tab_all hT (φ := id)
-      (P := fun c ↦ match args[c.1]? with | some a => pin fn c.2 a | none => false)
+  refine tab_all hT (φ := id) (P := fun c ↦ match args[c.1]? with | some a => pin fn c.2 a | none => false)
     (fun c hc ↦ ?_) h
   revert hc
   obtain ⟨i, k⟩ := c
@@ -244,12 +240,10 @@ theorem siteC_of {T : NTab (ℕ × Kd)} (hT : tabIn carried T id = true) {sp : L
     | inK => exact kOf_mono hs
     | tab => exact id
 
-theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : List V}
-    {sp sp' : List Ev} (hk : ∀ x ∈ kv, x ∈ kv') (hs : ∀ e ∈ sp, e ∈ sp')
-    (h : siteNzH T kv sp f args = true) :
+theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : List V} {sp sp' : List Ev}
+    (hk : ∀ x ∈ kv, x ∈ kv') (hs : ∀ e ∈ sp, e ∈ sp') (h : siteNzH T kv sp f args = true) :
     siteNz kv' sp' f args = true := by
-  refine tab_all hT (φ := id)
-      (P := fun i ↦ match args[i]? with | some a => nzOf kv' sp' nzDepth a | none => false)
+  refine tab_all hT (φ := id) (P := fun i ↦ match args[i]? with | some a => nzOf kv' sp' nzDepth a | none => false)
     (fun i hi ↦ ?_) h
   revert hi
   show (match args[i]? with | some a => nzOf kv sp nzDepth a | none => false) = true →
@@ -322,8 +316,7 @@ theorem mulExpS_mono {v : V} {lo hi : ℕ} {sp sp' : List Ev} (hs : ∀ e ∈ sp
 theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true)
     {sp : List Ev} (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp f args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-      | some a =>
-          CoreMode.valExpRB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
+      | some a => CoreMode.valExpRB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
       | none => false) = true := by
   refine tab_all (tabOk.all hT) (φ := id)
     (P := fun c ↦ match args[c.1]? with
@@ -334,9 +327,8 @@ theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ 
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
       | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
-          CoreMode.rcExpS a lo hi sp || CoreMode.mulExpS a lo hi sp ||
-          (T.at fn.id).any fun e' ↦
-              decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
+          CoreMode.rcExpS a lo hi sp || CoreMode.mulExpS a lo hi sp || (T.at fn.id).any fun e' ↦ decide (fn.params[e'.1]? = some a) &&
+            Nat.ble lo e'.2.1 && Nat.ble e'.2.2 hi
       | none => false) = true →
     (match args[i]? with
       | some a => CoreMode.valExpRB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
@@ -364,8 +356,7 @@ theorem siteExp_of {L : List (FnId × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ 
 theorem siteG_of {R : List (FnId × FnId)} {T : NTab ℕ} (hT : tabIn R T id = true)
     (h : siteGH T fn fn.id f f = true) :
     (R.all fun p ↦ p.1 != f || fn.id == p.2 || (fn.id == f && fn.loop)) = true := by
-  have := tab_all hT (φ := id) (P := fun c ↦ fn.id == c || (fn.id == f && fn.loop))
-      (fun c hc ↦ ?_) h
+  have := tab_all hT (φ := id) (P := fun c ↦ fn.id == c || (fn.id == f && fn.loop)) (fun c hc ↦ ?_) h
   · simpa only [Bool.or_assoc] using this
   simp only [Bool.or_eq_true, id_eq] at hc ⊢
   refine hc.imp (fun h ↦ ?_) id
@@ -388,13 +379,11 @@ variable {D : DownT} {fn : Fn} {w : DownHints}
 
 /-- The walk's parts. -/
 private theorem downH_parts (h : downH D fn w = true) :
-    allB (fun _ s ↦
-        stmtD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
+    allB (fun _ s ↦ stmtD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
       (pickB w.exp (spineE fn.body)) fn.id s) fn.body (spineE fn.body) = true ∧
     (D.up.at fn.id).all (upChkH fn (pickB w.nz (spineE fn.body))) = true ∧
     ((D.own.at fn.id).all fun v ↦ ownChkH fn (pickB w.nz (spineE fn.body)) (V.n v)) = true ∧
-    allB (fun ctx s ↦ witS fn (pickB w.g (spine fn.body)) ctx s) fn.body
-    (spineE fn.body) = true := by
+    allB (fun ctx s ↦ witS fn (pickB w.g (spine fn.body)) ctx s) fn.body (spineE fn.body) = true := by
   unfold downH downWalk downRest at h
   simp only [natSeq_eq, Bool.and_eq_true] at h
   refine ⟨allB_ctx (ctx0 := []) (fun _ _ _ hq ↦ ?_) _ _ (fun _ h ↦ by cases h) h.1, h.2.1, h.2.2,
@@ -425,8 +414,7 @@ theorem downWins_spec : ∀ (ss : List Stmt) (ns : List ℕ), downWins D fn w ss
     rfl
 
 /-- **The facts carried to callees, from their walk in windows.** -/
-theorem downH_of_wins {ns : List ℕ} (h : downWins D fn w fn.body ns = true) :
-    downH D fn w = true := by
+theorem downH_of_wins {ns : List ℕ} (h : downWins D fn w fn.body ns = true) : downH D fn w = true := by
   obtain ⟨h1, h2⟩ := downWins_spec fn.body ns h
   unfold downH
   rw [h1, h2]
@@ -444,8 +432,7 @@ private theorem siteD_parts {spA : List Atom} {kv : List V} {spN spX : List Ev} 
 
 /-- A family's check of every call site, from the walk. -/
 private theorem sites_of {p : FnId → List V → List V → Bool}
-    (hp : ∀ f args rets,
-        siteD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
+    (hp : ∀ f args rets, siteD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
       (pickB w.exp (spineE fn.body)) fn.id f args f = true → p f args rets = true)
     (h : downH D fn w = true) : sitesB p fn.body = true := by
   refine allB_sites (fun s hs ↦ ?_) fn.body _ (downH_parts h).1
@@ -457,8 +444,7 @@ private theorem sites_of {p : FnId → List V → List V → Bool}
     exact all_imp (fun f hf ↦ hp f args rets (by rw [natSeq_eq] at hf; exact hf)) hs
   | _ => rfl
 
-theorem downH_carryG (hT : tabIn carried D.carried id = true) (h : downH D fn w = true) :
-    carryG fn = true := by
+theorem downH_carryG (hT : tabIn carried D.carried id = true) (h : downH D fn w = true) : carryG fn = true := by
   have hs : ∀ a ∈ pickB w.g (spine fn.body), a ∈ spine fn.body := fun _ ↦ mem_pickB
   simp only [carryG, Bool.and_eq_true]
   refine ⟨sites_of (fun f args rets hd ↦ siteC_of hT hs (siteD_parts hd).1) h,
@@ -473,11 +459,9 @@ theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.
   have hs : ∀ e ∈ pickB w.nz (spineE fn.body), e ∈ spineE fn.body := fun _ ↦ mem_pickB
   have hk := kvNzH_sub hT hO fn
   simp only [carryNzG, Bool.and_eq_true]
-  refine ⟨⟨allB_ctx (ctx0 := spineE fn.body) (fun ctx s hc hq ↦ ?_) fn.body _
-      (fun _ h ↦ h) hw, ?_⟩, ?_⟩
+  refine ⟨⟨allB_ctx (ctx0 := spineE fn.body) (fun ctx s hc hq ↦ ?_) fn.body _ (fun _ h ↦ h) hw, ?_⟩, ?_⟩
   · have hc' : ∀ e ∈ pickB w.nz (spineE fn.body), e ∈ ctx := fun e he ↦ hc e (hs e he)
-    have hsite : ∀ f args,
-        siteD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
+    have hsite : ∀ f args, siteD D fn (pickB w.g (spine fn.body)) (kvNzH D.cnz D.own fn) (pickB w.nz (spineE fn.body))
         (pickB w.exp (spineE fn.body)) fn.id f args f = true → siteNz (kvNz fn) ctx f args = true :=
       fun _ _ hd ↦ siteNz_of (tabOk.all hT) hk hc' (siteD_parts hd).2.1
     cases s with
@@ -495,8 +479,7 @@ theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.
       rw [stmtD] at hq
       exact all_imp (fun f hf ↦ hsite f args (by rw [natSeq_eq] at hf; exact hf)) hq
     | _ => rfl
-  · refine tab_all hU (φ := id) (P := upChk fn) (Q := upChkH fn (pickB w.nz (spineE fn.body)))
-      (fun i hi ↦ ?_) h2
+  · refine tab_all hU (φ := id) (P := upChk fn) (Q := upChkH fn (pickB w.nz (spineE fn.body))) (fun i hi ↦ ?_) h2
     dsimp only [id] at hi
     unfold upChkH at hi
     unfold upChk
@@ -518,14 +501,12 @@ theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.
     simp only [Bool.or_eq_true] at hv ⊢
     exact hv.elim (fun h ↦ .inr (selTabB_of hs h)) .inl
 
-theorem downH_carryExp {L : List (FnId × ℕ × ℕ × ℕ)} (hT : tabOk L D.exp id = true)
-    (h : downH D fn w = true) :
+theorem downH_carryExp {L : List (FnId × ℕ × ℕ × ℕ)} (hT : tabOk L D.exp id = true) (h : downH D fn w = true) :
     CoreMode.carryExpB L fn = true := by
   unfold CoreMode.carryExpB
   exact sites_of (fun _ _ _ hd ↦ siteExp_of hT (fun _ ↦ mem_pickB) (siteD_parts hd).2.2.1) h
 
-theorem downH_term {R : List (FnId × FnId)} (hT : tabIn R D.term id = true)
-    (h : downH D fn w = true) :
+theorem downH_term {R : List (FnId × FnId)} (hT : tabIn R D.term id = true) (h : downH D fn w = true) :
     callersG R fn = true := by
   unfold callersG
   exact sites_of (fun _ _ _ hd ↦ siteG_of hT (siteD_parts hd).2.2.2.1) h
@@ -535,8 +516,7 @@ theorem downH_gl {R : List (FnId × List FnId)} (hT : tabIn R D.gl id = true)
   unfold callersM
   exact sites_of (fun _ _ _ hd ↦ siteM_of hT (siteD_parts hd).2.2.2.2.1) h
 
-theorem downH_mono {R : List (FnId × FnId)} (hT : tabIn R D.mono id = true)
-    (h : downH D fn w = true) :
+theorem downH_mono {R : List (FnId × FnId)} (hT : tabIn R D.mono id = true) (h : downH D fn w = true) :
     callersG R fn = true := by
   unfold callersG
   exact sites_of (fun _ _ _ hd ↦ siteG_of hT (siteD_parts hd).2.2.2.2.2) h

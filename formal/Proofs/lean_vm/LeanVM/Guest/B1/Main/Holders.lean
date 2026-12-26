@@ -74,8 +74,7 @@ theorem KidList.slotsHold {table base limit d0 d1 : E} {n : ℕ} {mono : Bool}
   ⟨h.len, fun j hj i hi => by rw [hd j hj]; exact (h.entry j hj).2.2 i hi⟩
 
 /-- A slot's five cells. -/
-theorem claimAt_slots {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold rd p o n cells)
+theorem claimAt_slots {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells)
     {j : ℕ} (hj : j < n) :
     claimAt rd p (o j) = Vector.ofFn fun i : Fin 5 ↦ cells.getD (5 * j + i) 0 := by
   unfold claimAt
@@ -92,8 +91,7 @@ theorem canonical_slot {cells : List E} {j : ℕ} (ht : ∀ x ∈ cells, x.limb 
 claim is canonical, for a reading `ofClaim` whose canonical claims' bytes are their cells'. -/
 theorem claim_digest {α : Type} {ofClaim : Claim → α} {bytes : α → List UInt8}
     (hb : ∀ c, Canonical c → bytes (ofClaim c) = Node.cellBytes c) {p : E} {o : ℕ → ℕ} {n : ℕ}
-    {cells : List E}
-    (h : SlotsHold rd p o n cells) (ht : ∀ x ∈ cells, x.limb 2 = 0) :
+    {cells : List E} (h : SlotsHold rd p o n cells) (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest bytes ((List.range n).map fun j => ofClaim (claimAt rd p (o j))) =
       keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
@@ -102,28 +100,24 @@ theorem claim_digest {α : Type} {ofClaim : Claim → α} {bytes : α → List U
   rw [claimAt_slots h (List.mem_range.mp hj)]
   exact hb _ (canonical_slot ht)
 
-theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold rd p o n cells)
+theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanXmssClaim.bytes ((List.range n).map fun j => xmssAt rd p (o j)) =
       keccak256 (cellsBytes cells) :=
   claim_digest (ofClaim := LeanXmssClaim.ofClaim) (fun _ hc => LeanXmssClaim.bytes_ofClaim hc) h ht
 
-theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E}
-    (h : SlotsHold rd p o n cells)
+theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanSphincsClaim.bytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
       keccak256 (cellsBytes cells) :=
   claim_digest (ofClaim := LeanSphincsClaim.ofClaim) (fun _ hc => LeanSphincsClaim.bytes_ofClaim hc) h ht
 
-theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E}
-    (h : SlotsHold rd p id n cells)
+theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanXmssClaim.bytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
   xmss_digest h ht
 
-theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E}
-    (h : SlotsHold rd p id n cells)
+theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells)
     (ht : ∀ x ∈ cells, x.limb 2 = 0) :
     claimListDigest LeanSphincsClaim.bytes ((List.range n).map (sphincsAt rd p)) =
       keccak256 (cellsBytes cells) :=

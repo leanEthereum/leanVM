@@ -95,8 +95,7 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
 /-- **Each raw check owns a slot of its region** (`writers`: no two writers share a slot): each list's raw
 checks are at most its slots. -/
 theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
-    gLog (End.mainValWith t.memory.read (.n 2)) ≤
-        gLog (End.mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) ∧
+    gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) ∧
       gLog (End.mainValWith t.memory.read (.n 5)) ≤
         gLog (End.mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) ∧
       gLog (End.mainValWith t.memory.read (.n 8)) ≤

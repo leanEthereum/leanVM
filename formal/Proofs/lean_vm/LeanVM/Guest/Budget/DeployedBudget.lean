@@ -53,7 +53,8 @@ noncomputable def mainCounts (op : Opcode) :
   agg := kcAgg_le op
   clA := kcClA op
   clS := kcClS op
-  cl := fun _ _ _ _ n _ hv hb hT hn => (Budget.cl_weight_le op hn hT hv hb).trans (Budget.clW_le op n)
+  cl := fun _ _ _ _ n _ hv hb hT hn =>
+    (Budget.cl_weight_le op hn hT hv hb).trans (Budget.clW_le op n)
   dvA := kcDvA op
   dvR := kcDvR op
   dvP := kcDvP op

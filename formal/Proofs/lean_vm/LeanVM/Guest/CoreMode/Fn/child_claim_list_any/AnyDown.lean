@@ -188,7 +188,7 @@ theorem anyQ_step (hO : AnyOk) (hr : r.Ok) :
   rcases hcaller with rfl | ⟨rfl, hl⟩
   · -- called by `child_claim_list_any`
     have hfa : coreProgram.find? fn_idx% «child_claim_list_any» = some fn% «child_claim_list_any» :=
-      find% «child_claim_list_any»
+      coreProgram_find?_at (j := idx% «child_claim_list_any») rfl
     obtain rfl : fnI = fn% «child_claim_list_any» := Option.some.inj (hfI.symm.trans hfa)
     have hO' := hO.origin
     simp only [anyOriginB, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hO'

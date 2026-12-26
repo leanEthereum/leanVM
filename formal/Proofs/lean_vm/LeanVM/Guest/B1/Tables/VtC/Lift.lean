@@ -52,7 +52,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-! ## Kernel facts of the body -/
 
 theorem vt_find : coreProgram.find? fn_idx% «verify_tables» = some fn% «verify_tables» :=
-  find% «verify_tables»
+  coreProgram_find?_at (j := idx% «verify_tables») rfl
 
 theorem vt_body : (fn% «verify_tables»).body = vtPre ⧺ [.ret vtRets] := by
   obtain ⟨fn, hf, -, hb⟩ := vtFound

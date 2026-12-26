@@ -21,8 +21,7 @@ open LeanVM.Core
 
 @[expose] public section
 
-/-- **`main`'s families still open, every node exact**: `MainExactHyp`, at any cells the instance reads as placed
-(`DeployedRuns`). -/
+/-- **`main`'s families still open, every node exact**: `MainExactHyp`, at any cells the instance reads as placed (`DeployedRuns`). -/
 theorem mainExactHyp {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert) : MainExactHyp cert :=
   mainExactHyp_of_vs (B1.Pcs.pcsCompleteW hR) (vsExactHyp hR)
 

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.level_residual_sum.Data
 
-  `level_residual_sum`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query
-  counts `batches_g`, `rest_g`, carried down from `level_residual_slow` (`CoreMode.carryExpB`).
+  `level_residual_sum`'s own routing data (`CoreMode/FnReg.lean`): the exponent bounds of its query counts `batches_g`, `rest_g`, carried down from `level_residual_slow` (`CoreMode.carryExpB`).
 -/
 
 module
@@ -43,9 +42,7 @@ def fns : List FnId :=
     fn_idx% «level_residual_sum__L8_L4_L78»,
     fn_idx% «level_residual_sum__L8_L5_L91»]
 
-/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site
-passing a parameter whose bound its caller carries (`level_residual_slow`'s, `CoreMode.paramExpB`).
--/
+/-- **Its carried exponent bounds**: callee, parameter, lower and upper bound, every call site passing a parameter whose bound its caller carries (`level_residual_slow`'s, `CoreMode.paramExpB`). -/
 def expCarry : List (FnId × ℕ × ℕ × ℕ) :=
   ((fns).map fun k ↦ (k, param% level_residual_sum "batches_g", 0, 268435456)) ++
     ((fns).map fun k ↦ (k, param% level_residual_sum "rest_g", 0, 268435456))

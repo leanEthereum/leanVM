@@ -207,8 +207,7 @@ theorem claimFromR_le {L : MemoryImage κ} {cW cL : ℕ} (h : ReadOK d L dl₀ p
   omega
 
 /-- **A table's claim**: its five cells, at slot `s < 2^40`, read. -/
-theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ}
-    (hs : s < 2 ^ 40) :
+theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ} (hs : s < 2 ^ 40) :
     claimAtR.c0.price d L a s ≤ 60000 := by
   have := cellPow_le (c := 6 * s) (k := 43) (by omega) (by omega)
   have := claimFromR_le (h L) (a * addressOfIndex (6 * s))
@@ -372,15 +371,10 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := (h L).word ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c)
   have := (h L).word ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1))
   have := daDigest_le h L (mw T d L (val% «main» "da_digests")) hc
-  have := wordsFromR_le (h L) 24
-      ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) (by omega)
-  have := deferOfCells_le
-      (wordsFromR d L
-        ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)
-  have ha :=
-      gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c))
-  have hb := gLogR_lt d dl₀
-      (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1)))
+  have := wordsFromR_le (h L) 24 ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) (by omega)
+  have := deferOfCells_le (wordsFromR d L ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)
+  have ha := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c))
+  have hb := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1)))
   rw [kidStmtR.c0.price_eq]
   bound_by [hmw, hgl]
   simp only [kidStmtR, List.length_map, length_claimsR, length_pcsListR]
@@ -443,7 +437,6 @@ theorem subArgs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   bound_ops
   link_norm
   omega
-
 /-- **Child `c < 2^34`**: its statement, its fixed claim, its proof the bytes of its walk. -/
 theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {tx ts tp : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts)
@@ -456,10 +449,8 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have := kidStmt_le h hT L hx hs hp (pdl₀ := pdl₀) hc
   have := mw_le (h L) hT.main (k := (val% «main» "child_fresh")) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
-  have := wordsFromR_le (h L) 24
-      ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) (by omega)
-  have := fixedOfCells_le
-      (wordsFromR d L ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24)
+  have := wordsFromR_le (h L) 24 ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) (by omega)
+  have := fixedOfCells_le (wordsFromR d L ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24)
   rw [decKidRC.price_eq]
   bound_ops
   link_norm

@@ -287,8 +287,7 @@ before the first and after the last, each slot once. -/
 theorem kidClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts tp : Array ℕ × Array ℕ)
     (hx : Fast.Ascends tx.1) (hs : Fast.Ascends ts.1) (wc : ℕ → ℕ)
-    (hwc : ∀ j, gLogR d dl₀
-      (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j) :
+    (hwc : ∀ j, gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j) :
     ∀ (outs : List (List UInt8)) (c : ℕ), (∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) →
       kidClaims (kidsR T d L dl₀ tx ts tp outs c) + Fast.lowerBound tx.1 (wc c) 0 tx.1.size +
           Fast.lowerBound ts.1 (wc c) 0 ts.1.size ≤
@@ -313,8 +312,7 @@ theorem kidClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
 theorem kidClaims_le_size {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts tp : Array ℕ × Array ℕ)
     (hx : Fast.Ascends tx.1) (hs : Fast.Ascends ts.1) (wc : ℕ → ℕ)
-    (hwc : ∀ j, gLogR d dl₀
-      (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j)
+    (hwc : ∀ j, gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j)
     (outs : List (List UInt8)) (c : ℕ)
     (hm : ∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) :
     kidClaims (kidsR T d L dl₀ tx ts tp outs c) ≤ tx.1.size + ts.1.size := by
@@ -473,8 +471,7 @@ theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution gue
     {c : ℕ} (hc : c < gLogR (replayDict t) dlFallback
       (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) :
     KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
-      (frR (replayDict t) (fn_idx% verify_sub)
-          (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
+      (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
   obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_empty tagLanes)
     (fresh_empty tagEntries) Fast.discreteLog_discreteLogSpec hD hv hc
   exact ⟨h1, h2, h3⟩
