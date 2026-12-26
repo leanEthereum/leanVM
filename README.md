@@ -141,7 +141,7 @@ aggregation, 32 blobs
   verifying                   : 8.307 ms
 ```
 
-### leanPCS aggregation
+### leanPCS
 
 Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
