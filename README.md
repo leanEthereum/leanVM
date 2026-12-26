@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS aggregation
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`784e312`](https://github.com/leanEthereum/leanPCS/tree/784e312ef546aedc616c4bc0aff0b5a4304272fa).
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
 ```bash
 cargo leanvm-bench aggregate --pcs 16 --pcs-variables 20 --log-inv-rate 1 --repeat 3
