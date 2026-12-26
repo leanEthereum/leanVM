@@ -1,14 +1,13 @@
 use std::collections::BTreeSet;
 
-use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION, config, replay,
-    shake256_320, verify, verify_with,
-};
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig};
 
-use crate::{Committed, commit, open};
+use crate::{
+    Commitment, Committed, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION,
+    commit, config, open, replay, shake256_320, verify, verify_with,
+};
 
 fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
     (0..n).map(|_| E::from(rng.random::<F192>())).collect()

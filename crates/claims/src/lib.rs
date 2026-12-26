@@ -10,7 +10,7 @@ pub type LeanXmssClaim = (LeanXmssPublicKey, lean_xmss::Message);
 /// One leanSPHINCS claim: a pubkey, and the message it signed.
 pub type LeanSphincsClaim = (LeanSphincsPublicKey, lean_sphincs::Message);
 
-/// The statement of a list of leanPCS claims (`lean_pcs_verifier::statement`).
+/// The statement of a list of leanPCS claims (`lean_pcs::statement`).
 pub type LeanPcsStatement = [u8; 40];
 
 /// The claims of an aggregate proof. It proves that every `(pubkey, message)` claim of two lists, one of leanXMSS and
@@ -18,7 +18,7 @@ pub type LeanPcsStatement = [u8; 40];
 /// blobs (`lean_da::BlobMatrix`).
 ///
 /// It also carries a list of leanPCS statements: the proof attests that each is the statement
-/// (`lean_pcs_verifier::statement`) of a list of claims that all had a valid opening.
+/// (`lean_pcs::statement`) of a list of claims that all had a valid opening.
 ///
 /// Each list is strictly sorted (so without duplicates), and may be empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

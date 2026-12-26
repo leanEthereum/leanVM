@@ -108,7 +108,7 @@ enum Command {
             long,
             default_value_t = 0,
             value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
-                .range(0..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT as u64)
+                .range(0..=lean_pcs::MAX_CLAIMS_PER_STATEMENT as u64)
         )]
         pcs: usize,
         /// Blobs in one LeanDA commitment (128 KiB each).

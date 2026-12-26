@@ -5,7 +5,7 @@ use super::cells::count;
 use super::child::{QUERY_WINDOW_BITS, whir_levels};
 use super::error::AggregateError;
 use super::hints::SubHints;
-use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
+use lean_pcs::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
 use lean_vm_core::cpu::from_scalar;
 use primitives::field::F192;
 
@@ -54,13 +54,13 @@ pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
     MIN_VARIABLES..=MAX_VARIABLES
 }
 
-/// The levels of the opening of `2^n` words (`lean_pcs_verifier::config`).
+/// The levels of the opening of `2^n` words (`lean_pcs::config`).
 ///
 /// # Panics
 ///
 /// If `n` is no size of leanPCS.
 pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
-    let config = lean_pcs_verifier::config(n).expect("a size of leanPCS");
+    let config = lean_pcs::config(n).expect("a size of leanPCS");
     let (mus, depths) = whir_levels(&config);
     (0..config.folds.len())
         .map(|level| PcsLevel {
@@ -184,9 +184,9 @@ fn tree_hints(shape: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
 ///
 /// # Errors
 ///
-/// [`AggregateError::InvalidOpening`] if `lean_pcs_verifier::verify` rejects the opening.
+/// [`AggregateError::InvalidOpening`] if `lean_pcs::verify` rejects the opening.
 pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, AggregateError> {
-    let replay = lean_pcs_verifier::replay(claim, proof).map_err(|_| AggregateError::InvalidOpening)?;
+    let replay = lean_pcs::replay(claim, proof).map_err(|_| AggregateError::InvalidOpening)?;
     let mut stream: Vec<F192> = replay.scalars.iter().copied().map(from_scalar).collect();
     assert_eq!(
         stream.len(),
@@ -223,9 +223,9 @@ fn lean_pcs_claim_hints(claim: &PcsClaim) -> SubHints {
 ///
 /// # Panics
 ///
-/// If the statement holds no claim or more than `lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`.
+/// If the statement holds no claim or more than `lean_pcs::MAX_CLAIMS_PER_STATEMENT`.
 pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
-    assert!((1..=lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
+    assert!((1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
     let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
     for (claim, proof) in openings {
         // This refuses every opening the native verifier refuses, one of a size leanPCS has not among them, so the

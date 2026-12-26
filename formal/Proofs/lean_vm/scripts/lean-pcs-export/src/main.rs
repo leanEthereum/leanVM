@@ -1,12 +1,10 @@
 //! `leanvm-export-lean-pcs <output dir> [n...]`: leanPCS's openings, written to the files `cli/LeanPcsDiff.lean` reads
 //! (`scripts/export-lean-pcs-rust.sh`, which documents them).
 
-use lean_pcs_prover::{commit, open};
-use lean_pcs_verifier::{
-    DIGEST_BYTES, EXT_BYTES, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, config, replay,
-    statement, verify, verify_with,
+use lean_pcs::{
+    DIGEST_BYTES, EXT_BYTES, F64, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, commit,
+    config, open, replay, statement, verify, verify_with,
 };
-use primitives::field::F64;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::path::Path;
 use verifier::{E, VerifierError};

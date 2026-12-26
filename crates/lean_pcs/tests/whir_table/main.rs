@@ -4,9 +4,7 @@
 
 mod search;
 
-use lean_pcs_verifier::{
-    INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
-};
+use lean_pcs::{INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config};
 
 const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
 
@@ -43,7 +41,7 @@ fn lean_value(source: &str, head: &str) -> String {
 
 #[test]
 fn lean_tables_match_the_search() {
-    let path = format!("{}/../../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
     let [queries, fold_grinding_bits] = tables();
     for (head, rows) in [
@@ -76,7 +74,7 @@ fn lean_tables_match_the_search() {
 fn whir_query_table_matches_the_search() {
     for log_n in MIN_VARIABLES..=MAX_VARIABLES {
         let levels = search::levels(log_n);
-        let stale = "crates/lean_pcs/verifier's WHIR_QUERIES or WHIR_FOLD_GRINDING is stale, regenerate them with \
+        let stale = "crates/lean_pcs's WHIR_QUERIES or WHIR_FOLD_GRINDING is stale, regenerate them with \
                      print_whir_query_table";
         let config = config(log_n).unwrap_or_else(|| panic!("log_n {log_n}: {stale}"));
         let column = |f: fn(&search::WhirLevelConfig) -> usize| levels.iter().map(f).collect::<Vec<_>>();
@@ -97,9 +95,9 @@ fn whir_query_table_matches_the_search() {
 }
 
 /// Regenerates the literals the pins above check: the first row goes over `WHIR_QUERIES`, the second over
-/// `WHIR_FOLD_GRINDING`, in `crates/lean_pcs/verifier/src/params.rs`, and the last two lines over `queryTable` and
+/// `WHIR_FOLD_GRINDING`, in `crates/lean_pcs/src/params.rs`, and the last two lines over `queryTable` and
 /// `foldGrindingTable` in the Lean verifier.
-/// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
+/// `cargo test --release -p lean_pcs --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]
 #[ignore = "manual table regeneration"]
 fn print_whir_query_table() {

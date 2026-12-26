@@ -12,7 +12,7 @@ public import LeanVM.Guest.Program.LeanPcsClaim
 /-!
 # leanPCS openings
 
-`pcs_open` verifies one opening as lean_pcs_verifier::verify does: `pcs_level` runs a level before the final one, `pcs_final` the final one, `pcs_glued` a level's weights at the closing point. A level's tree is checked by `pcs_tree`: a hinted cap (`pcs_cap`), then each query's row hashed up its path into it (`pcs_queries`).
+`pcs_open` verifies one opening as lean_pcs::verify does: `pcs_level` runs a level before the final one, `pcs_final` the final one, `pcs_glued` a level's weights at the closing point. A level's tree is checked by `pcs_tree`: a hinted cap (`pcs_cap`), then each query's row hashed up its path into it (`pcs_queries`).
 -/
 
 namespace LeanVM.Guest.Program
@@ -489,7 +489,7 @@ guest_fn pcsShape (i : Nat) (shape : Word) : Ex := do
   return 0
 
 set_option maxHeartbeats 4000000 in
-/-- One opening, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs_verifier's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. Returns nothing. -/
+/-- One opening, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. Returns nothing. -/
 guest_fn pcsOpen (nsel crec point oodp tabs : Word) : Unit := do
   let shape ← B.heapBuf (PCS_HEAD + PCS_LS * PCS_MAX_LEVELS)
   let stream ← B.heapBuf PCS_STREAM_CAP

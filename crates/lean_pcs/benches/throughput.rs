@@ -6,7 +6,7 @@
 //! PCS_LOG_N          number of variables = log2(witness length)   [default 22]
 //! BENCH_TRACING      print the final pass's trace tree (`RUST_LOG` adjusts it)
 //!
-//! PCS_LOG_N=24 BENCH_REPEAT=5 cargo bench -p lean_pcs_prover --bench throughput
+//! PCS_LOG_N=24 BENCH_REPEAT=5 cargo bench -p lean_pcs --bench throughput
 //! ```
 //!
 //! The level-0 codeword is twice the input, so a large `PCS_LOG_N` needs much memory.
@@ -16,9 +16,8 @@ use std::time::Instant;
 
 use bench_harness::{Plan, Timing, env_usize};
 use isa::pretty_integer;
-use lean_pcs_prover::{commit, open};
-use lean_pcs_verifier::{LOG_INV_RATE, config, verify};
-use primitives::field::{F64, F192};
+use lean_pcs::{F64, LOG_INV_RATE, commit, config, open, verify};
+use primitives::field::F192;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::E;
 

@@ -596,7 +596,7 @@ vectors() {
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
     marked fixtures Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh Proofs/lean_vm/tests/fixtures/verifier
   bg "leanvm: the WHIR tables, leanPCS's too, and the fold rounds' certificate are the search's (the verifiers' whir_table)" \
-    cargo test --release -p verifier -p lean_pcs_verifier --test whir_table
+    cargo test --release -p verifier -p lean_pcs --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted, and the aggregation API makes the Rust's proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors

@@ -82,21 +82,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean_pcs_prover"
+name = "lean_pcs"
 version = "0.1.0"
 dependencies = [
  "fiat_shamir_prover",
- "lean_pcs_verifier",
  "pcs",
  "primitives",
  "tracing",
- "verifier",
-]
-
-[[package]]
-name = "lean_pcs_verifier"
-version = "0.1.0"
-dependencies = [
  "verifier",
 ]
 
@@ -132,9 +124,7 @@ dependencies = [
 name = "leanvm-export-lean-pcs"
 version = "0.0.0"
 dependencies = [
- "lean_pcs_prover",
- "lean_pcs_verifier",
- "primitives",
+ "lean_pcs",
  "rand",
  "verifier",
 ]
@@ -160,8 +150,7 @@ dependencies = [
  "isa",
  "keccak256",
  "lean_da",
- "lean_pcs_prover",
- "lean_pcs_verifier",
+ "lean_pcs",
  "lean_sphincs",
  "lean_vm_core",
  "lean_xmss",

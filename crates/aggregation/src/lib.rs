@@ -57,8 +57,8 @@ mod deferred;
 mod error;
 mod guest;
 mod hints;
-mod lean_pcs;
 mod node;
+mod pcs_openings;
 mod placeholders;
 mod proof;
 #[cfg(any(test, feature = "signers-cache"))]

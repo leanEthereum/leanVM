@@ -15,7 +15,7 @@ use super::statement::{
 use super::*;
 use dispatch::TieredProver;
 use lean_da::{BLOB_SYMBOLS, DA_MAX_ROWS};
-use lean_pcs_verifier::PcsClaim;
+use lean_pcs::PcsClaim;
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::cpu::{execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -2578,13 +2578,13 @@ fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut word = || rand::Rng::random::<u64>(&mut rng);
     let words = (0..1usize << n).map(|_| F64(word())).collect();
     let point: Vec<verifier::E> = (0..n).map(|_| verifier::E::new(word(), word(), word())).collect();
-    lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
+    lean_pcs::open(lean_pcs::commit(words), &point)
 }
 
 /// The statement of the claims of `openings`.
 fn statement_of(openings: &[(PcsClaim, Vec<u8>)]) -> LeanPcsStatement {
     let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-    lean_pcs_verifier::statement(&claims).expect("1 to 16 claims")
+    lean_pcs::statement(&claims).expect("1 to 16 claims")
 }
 
 fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
@@ -2675,7 +2675,7 @@ fn the_guest_refuses_too_many_raw_openings() {
     let opening = opening(16, 0);
     let second = [opening.clone()];
     let slot = lean_pcs_cells(&statement_of(&second));
-    let witness = super::lean_pcs::lean_pcs_hints(&second).expect("an honest opening");
+    let witness = super::pcs_openings::lean_pcs_hints(&second).expect("an honest opening");
     FORGE.with(|forge| {
         *forge.borrow_mut() = Some(Box::new(move |hints| {
             let meta = hints.entry_mut("meta", 0);
@@ -2755,7 +2755,7 @@ fn assert_statement_aggregates(k: usize, n: usize) {
 #[test]
 #[ignore = "proving the largest openings takes much memory and time"]
 fn pcs_open_accepts_every_size() {
-    for n in lean_pcs_verifier::MIN_VARIABLES..=lean_pcs_verifier::MAX_VARIABLES {
+    for n in lean_pcs::MIN_VARIABLES..=lean_pcs::MAX_VARIABLES {
         assert_statement_aggregates(1, n);
     }
 }
@@ -2765,7 +2765,7 @@ fn pcs_open_accepts_every_size() {
 /// least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
-    let most = lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT;
+    let most = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
     for (k, n) in [(6, 16), (most, 16), (1, 22), (1, 23)] {
         assert_statement_aggregates(k, n);
     }
@@ -2809,7 +2809,7 @@ fn pcs_open_refuses_another_claim() {
 /// meets an earlier path at. From `2^19` words on, the forged ties and owners include merges above a path's first
 /// window.
 fn pcs_open_refuses_forgeries(n: usize) {
-    use super::lean_pcs::{levels, stream_cap, stream_len};
+    use super::pcs_openings::{levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
     let leaf = pcs_leaf(&opening(n, 0));
     assert_eq!(pcs_leaf_refusal(&leaf, &|_| {}), None, "n = {n}");
@@ -2983,10 +2983,7 @@ fn forged_large_pcs_opening_hints_are_rejected() {
 #[test]
 #[ignore = "the largest node of leanPCS openings"]
 fn a_statement_of_the_largest_openings_aggregates() {
-    assert_statement_aggregates(
-        lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT,
-        lean_pcs_verifier::MAX_VARIABLES,
-    );
+    assert_statement_aggregates(lean_pcs::MAX_CLAIMS_PER_STATEMENT, lean_pcs::MAX_VARIABLES);
 }
 
 /// Why the guest refuses a node of the raw statement of `claims` once `forgery` edits its hints: a failed check, not a
@@ -3019,7 +3016,7 @@ fn forged_lean_pcs_sizes_are_rejected() {
     }
     // The first claim read as larger, with the second's entries behind its own, and the second read as smaller.
     for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
-        let size = count(n - lean_pcs_verifier::MIN_VARIABLES);
+        let size = count(n - lean_pcs::MIN_VARIABLES);
         let refused = pcs_forgery_refusal(&claims, &format!("claim {claim} read as 2^{n}"), forge(claim, size));
         // The transcript of another claim fails its first grind.
         assert_refused_at(&refused, "pcs_fold_rounds", "assert rebuilt * GEN ^ nbits == lane");
@@ -3046,7 +3043,7 @@ fn forged_lean_pcs_counts_are_rejected() {
     let refused = pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
     assert_refused_at(&refused, "pcs_statement", published);
     // A third claim's witness, so that no stream runs out.
-    let third = super::lean_pcs::lean_pcs_hints(&claims[1..]).unwrap();
+    let third = super::pcs_openings::lean_pcs_hints(&claims[1..]).unwrap();
     let refused = pcs_forgery_refusal(
         &claims,
         "one claim more",

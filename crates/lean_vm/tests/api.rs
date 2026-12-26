@@ -189,13 +189,13 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_pcs::{Commitment, DIGEST_BYTES, Digest, E, PcsClaim, statement};
+    use lean_vm::lean_pcs::{Commitment, DIGEST_BYTES, Digest, E, PcsClaim, statement};
     setup(0);
     let open = |seed: u64| -> (PcsClaim, Vec<u8>) {
-        let words: Vec<_> = (0..1u64 << 16).map(|i| lean_pcs_prover::F64(i + seed)).collect();
-        let committed = lean_pcs_prover::commit(words);
+        let words: Vec<_> = (0..1u64 << 16).map(|i| lean_pcs::F64(i + seed)).collect();
+        let committed = lean_pcs::commit(words);
         let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
-        lean_pcs_prover::open(committed, &point)
+        lean_pcs::open(committed, &point)
     };
     let openings = vec![open(1), open(2)];
     assert!(lean_pcs::verify(&openings[0].0, &openings[0].1));

@@ -1,4 +1,4 @@
-//! Prover of leanPCS. [`commit`] commits to `2^n` words of `K`. [`open`] proves the value of their multilinear
+//! The prover of leanPCS. [`commit`] commits to `2^n` words of `K`. [`open`] proves the value of their multilinear
 //! extension at a point of `E^n`, a [`PcsClaim`]. The commitment and the opening are leanVM's WHIR prover (`pcs`), in
 //! a Merkle tree of SHAKE256-320.
 
@@ -8,13 +8,14 @@ mod tests;
 use std::mem::MaybeUninit;
 
 use fiat_shamir_prover::ProverState;
-use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
 use pcs::stack_open::{StackClaim, open_points};
 use pcs::whir::{ProverData, TreeHash, commit_oracle};
 use primitives::field::F192;
 use primitives::hash::{STATE_LANES, shake256_320_hash_many_from_state_uninit};
 use primitives::multilinear::mle_eval_par;
 use verifier::{E, WhirConfig};
+
+use crate::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
 
 /// The words [`commit`] takes.
 pub use primitives::field::F64;
@@ -24,6 +25,7 @@ struct ShakeTree;
 
 // SAFETY: `shake256_320_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong
 // length.
+#[allow(unsafe_code)]
 unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
         shake256_320_hash_many_from_state_uninit(data, len, state, out);

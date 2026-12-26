@@ -12,7 +12,7 @@ dependencies = [
  "isa",
  "keccak256",
  "lean_da",
- "lean_pcs_verifier",
+ "lean_pcs",
  "lean_sphincs",
  "lean_vm_core",
  "lean_xmss",
@@ -510,9 +510,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "lean_pcs_verifier"
+name = "lean_pcs"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
+ "pcs",
+ "primitives",
+ "tracing",
  "verifier",
 ]
 
@@ -531,7 +535,7 @@ dependencies = [
  "claims",
  "dispatch",
  "lean_da",
- "lean_pcs_verifier",
+ "lean_pcs",
  "lean_sphincs",
  "lean_vrf",
  "lean_xmss",

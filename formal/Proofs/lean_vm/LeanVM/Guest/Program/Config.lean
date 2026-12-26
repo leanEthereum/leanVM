@@ -572,7 +572,7 @@ def MAX_RECURSIONS : Nat := LeanVM.Guest.Placeholders.MAX_RECURSIONS
 
 /-! ## leanPCS openings -/
 
-/-! A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs_verifier::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level. -/
+/-! A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level. -/
 
 def PCS_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_LEVELS
 def PCS_LEVELS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_LEVELS
@@ -735,7 +735,7 @@ def DA_REGION : Nat := DA_SUM + DA_CELLS + 1
 
 /-! ## leanPCS: the claim's constants -/
 
-/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs_verifier), and the most claims of a statement. PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input. -/
+/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs), and the most claims of a statement. PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input. -/
 
 def PCS_VERSION : Nat := LeanVM.Guest.Placeholders.PCS_VERSION
 def PCS_MIN_VARIABLES : Nat := LeanVM.Guest.Placeholders.PCS_MIN_VARIABLES

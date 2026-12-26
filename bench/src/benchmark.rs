@@ -5,7 +5,7 @@
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, signers_cache};
 use bench_harness::{Plan, Timing};
 use isa::{Stats, pretty_f64, pretty_integer};
-use lean_pcs_prover::F64;
+use lean_pcs::F64;
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -71,12 +71,12 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
 }
 
 /// `n` openings of distinct polynomials of `2^16` words, with their claims.
-fn openings(n: usize) -> Vec<(lean_pcs_verifier::PcsClaim, Vec<u8>)> {
+fn openings(n: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
     (0..n as u64)
         .map(|seed| {
             let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
             let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
-            lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
+            lean_pcs::open(lean_pcs::commit(words), &point)
         })
         .collect()
 }

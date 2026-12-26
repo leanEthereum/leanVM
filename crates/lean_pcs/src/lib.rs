@@ -1,5 +1,5 @@
-//! Verifier of leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round
-//! error of each verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
+//! leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round error of each
+//! verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
 //!
 //! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
 //! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
@@ -19,17 +19,21 @@
 //! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
 //! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds
 //! of [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
+//!
+//! [`commit`] commits to the words and [`open`] proves a claim, with leanVM's WHIR prover (`pcs`).
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 mod hash;
 mod params;
+mod prover;
 mod statement;
 
 pub use hash::{DIGEST_BYTES, Digest, ShakePath, shake256_320};
 pub use params::{
     INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config,
 };
+pub use prover::{Committed, F64, commit, open};
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, h40, statement};
 
 use hash::ShakeTree;
@@ -130,8 +134,7 @@ pub const OOD_TAG: &[u8] = b"leanPCS-ood";
 
 /// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
 /// `keccak256("leanPCS-ood" || VERSION || n || root || b)`.
-#[doc(hidden)]
-pub fn ood_point(n: u8, root: &Digest) -> Vec<E> {
+pub(crate) fn ood_point(n: u8, root: &Digest) -> Vec<E> {
     let coordinate = |b: u8| {
         let digest = keccak_hash(&[OOD_TAG, &[VERSION, n], &root.0, &[b]].concat());
         element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
@@ -141,8 +144,7 @@ pub fn ood_point(n: u8, root: &Digest) -> Vec<E> {
 
 /// The seed of the opening transcript, its IV then its public input: the five words of the SHAKE256-320 hash of the
 /// encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
-#[doc(hidden)]
-pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
+pub(crate) fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     let mut seed = [[0u8; 32]; 2];
     seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);
     seed.map(verifier::Digest)

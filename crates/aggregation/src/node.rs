@@ -11,7 +11,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
-use super::lean_pcs::lean_pcs_hints;
+use super::pcs_openings::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
@@ -21,7 +21,7 @@ use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
 use lean_da::CELLS_PER_ROW;
-use lean_pcs_verifier::PcsClaim;
+use lean_pcs::PcsClaim;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -33,7 +33,7 @@ const NODE_BUDGET: usize = 200_000;
 
 /// The most raw leanPCS openings of a node, which the guest checks (`PCS_MAX_OPENINGS`): a statement of the most claims
 /// fits one node.
-pub(super) const MAX_RAW_PCS_OPENINGS: usize = lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT;
+pub(super) const MAX_RAW_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
 /// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_PCS_OPENINGS`] of them.
 const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;
@@ -44,8 +44,8 @@ const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
 /// - `raw_lean_pcs`: the statements this node adds, in any order, each an ordered list of 1 to
-///   [`lean_pcs_verifier::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
-///   ([`lean_pcs_verifier::statement`]). [`lean_pcs_verifier::verify`] must accept every opening, and the guest
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] `(claim, opening)` pairs, listed under its statement
+///   ([`lean_pcs::statement`]). [`lean_pcs::verify`] must accept every opening, and the guest
 ///   verifies each one again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
@@ -129,7 +129,7 @@ pub fn aggregate(
     // A statement is `None` outside 1 to 16 claims.
     let mut raw_lean_pcs: Vec<_> = (raw_lean_pcs.into_iter())
         .map(|openings| {
-            let statement = lean_pcs_verifier::statement(openings.iter().map(|(claim, _)| claim))?;
+            let statement = lean_pcs::statement(openings.iter().map(|(claim, _)| claim))?;
             Some((statement, openings))
         })
         .collect::<Option<_>>()

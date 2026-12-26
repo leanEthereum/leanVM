@@ -23,7 +23,7 @@
 //!   checked against the final polynomial, `(1 - gamma_i)^omega_i`;
 //! - each tail sumcheck round: `2 / q`.
 //!
-//! Round-by-round soundness means every entry individually clears [`lean_pcs_verifier::SECURITY_BITS`], a ground
+//! Round-by-round soundness means every entry individually clears [`lean_pcs::SECURITY_BITS`], a ground
 //! message with its grind: the Fiat-Shamir error per random-oracle query is the maximum of the entries, not their
 //! sum. The search compares the negative `log2` of the entries in floating point.
 //!
@@ -31,10 +31,10 @@
 //! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind,
 //! and the fewest queries at which that grind is within the cap.
 
-use lean_pcs_verifier::{INITIAL_REDUCTION, LOG_INV_RATE, SUBSEQUENT_FOLD};
+use lean_pcs::{INITIAL_REDUCTION, LOG_INV_RATE, SUBSEQUENT_FOLD};
 use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR};
 
-const SECURITY_BITS: f64 = lean_pcs_verifier::SECURITY_BITS as f64;
+const SECURITY_BITS: f64 = lean_pcs::SECURITY_BITS as f64;
 
 /// What a query message must clear on its own, the grind paying the rest.
 const QUERY_BITS: f64 = SECURITY_BITS - QUERY_GRINDING_BITS as f64;
@@ -253,7 +253,7 @@ pub(crate) fn levels(log_n: usize) -> Vec<WhirLevelConfig> {
 
 /// Prints each level's query count and its fold, OOD, batching and query bounds in bits, from `WHIR_NUM_VARS` (default
 /// 22):
-/// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_counts -- --ignored --nocapture`
+/// `cargo test --release -p lean_pcs --test whir_table print_whir_query_counts -- --ignored --nocapture`
 #[test]
 #[ignore = "manual parameter report; configure it through environment variables"]
 fn print_whir_query_counts() {

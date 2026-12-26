@@ -14,7 +14,7 @@ use super::*;
 use crate::aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use lean_da::BLOB_SYMBOLS;
 use dispatch::TieredProver;
-use lean_pcs_verifier::PcsClaim;
+use lean_pcs::PcsClaim;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use primitives::field::{F64, F192};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -30,13 +30,13 @@ type Openings = Vec<(PcsClaim, Vec<u8>)>;
 fn opening(n: u64, seed: u64) -> (PcsClaim, Vec<u8>) {
     let words = (0..1u64 << n).map(|i| F64(i ^ seed)).collect();
     let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
-    lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
+    lean_pcs::open(lean_pcs::commit(words), &point)
 }
 
 /// The statement of the claims of `openings`.
 fn statement_of(openings: &Openings) -> LeanPcsStatement {
     let claims: Vec<PcsClaim> = openings.iter().map(|(claim, _)| claim.clone()).collect();
-    lean_pcs_verifier::statement(&claims).expect("1 to 16 claims")
+    lean_pcs::statement(&claims).expect("1 to 16 claims")
 }
 
 thread_local! {
