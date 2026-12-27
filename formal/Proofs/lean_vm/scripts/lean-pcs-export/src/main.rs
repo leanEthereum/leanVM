@@ -104,7 +104,7 @@ fn write_cases(dir: &Path, claim: &PcsClaim, proof: &[u8], flips: (usize, usize)
     let on_claim = |name: &str, edits: Vec<Edit>| (name.to_string(), edits, vec![]);
     let on_proof = |name: &str, edit: Edit| (name.to_string(), vec![], vec![edit]);
     let mut cases = vec![
-        ("the opening".to_string(), vec![], vec![]),
+        ("the opening proof".to_string(), vec![], vec![]),
         on_claim("version 2", vec![Xor(0, VERSION ^ 2)]),
         on_claim(&format!("{below} variables"), vec![variables(below)]),
         on_claim(&format!("{above} variables"), vec![variables(above)]),

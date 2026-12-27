@@ -66,7 +66,7 @@ CONTRACTS = {
     'pcs_open_loop1': _loop1(),
 }
 
-# `pcs_open` hints the opening's stream and owns it (`sem.py`'s `LK_SRC`): it names the value `stream` as the passed
+# `pcs_open` hints the opening proof's stream and owns it (`sem.py`'s `LK_SRC`): it names the value `stream` as the passed
 # stream of level 0, of the levels' loop and of the final level, whose run `[0, PCS_STREAM_CAP)` at it its heap check
 # meets by the hint's points (`ptsrun-long`). The levels' loop passes its own on to its level (`LK_LOOPS`).
 LK_SRC = {'pcs_open': lambda: fnrules.val('pcs_open', 'stream')}

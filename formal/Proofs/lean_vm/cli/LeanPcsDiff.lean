@@ -83,8 +83,8 @@ def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) 
   let name := s!"n = {n}:"
   report failures s!"{name} the claim is of n variables" (claim[1]? == some n.toUInt8)
   let lines := ((← IO.FS.readFile (dir ++ "/cases.txt")).splitOn "\n").filter (· != "")
-  report failures s!"{name} cases.txt starts with the opening, accepted, and has a rejected case"
-    ((lines.head?.map (·.splitOn "\t")) == some ["1", "the opening"] && lines.any (·.startsWith "0\t"))
+  report failures s!"{name} cases.txt starts with the opening proof, accepted, and has a rejected case"
+    ((lines.head?.map (·.splitOn "\t")) == some ["1", "the opening proof"] && lines.any (·.startsWith "0\t"))
   -- consecutive cases of one name are one line of the report
   let mut differ := 0
   let mut group : Option (String × Nat × List String) := none

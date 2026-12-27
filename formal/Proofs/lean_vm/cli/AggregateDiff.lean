@@ -110,7 +110,7 @@ def readApiCase (path : System.FilePath) : IO Case := do
 def describe : AggregateError → String
   | .invalidInput reason => s!"invalid input: {reason}"
   | .invalidSignature => "a raw signature is invalid"
-  | .invalidOpening => "a raw leanPCS opening is invalid"
+  | .invalidOpening => "a raw leanPCS opening proof is invalid"
   | .invalidChild => "a child is invalid"
   | .provingFailed => "proving failed"
 

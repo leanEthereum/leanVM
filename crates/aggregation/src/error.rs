@@ -25,7 +25,7 @@ impl std::fmt::Display for AggregateError {
         match self {
             Self::InvalidInput(reason) => write!(f, "invalid input: {reason}"),
             Self::InvalidSignature => write!(f, "a raw signature is invalid"),
-            Self::InvalidOpening => write!(f, "a raw leanPCS opening is invalid"),
+            Self::InvalidOpening => write!(f, "a raw leanPCS opening proof is invalid"),
             Self::InvalidChild => write!(f, "a child is invalid"),
             Self::ProvingFailed => write!(f, "proving failed"),
         }
