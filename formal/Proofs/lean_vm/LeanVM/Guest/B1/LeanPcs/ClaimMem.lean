@@ -16,14 +16,9 @@ import LeanVM.Core.Value.Tower
 /-!
 # `lean_pcs_claim`'s loads, from the honest memory
 
-For a commitment and a claim of `2^n` words, on a memory defined below `2^16` that holds the
-window table, the claim's record at `out`, and in `lean_pcs_claim`'s own buffers the elements its pairs
-pop, the tag's cells then the claim's, and the carries (`ClaimRole.lean`), the loads of the forward
-condition hold (`ClaimLoads`): the range checks by the memory's low cells, the first cells and the
-first carry as the body sums them (`head_cells`), the last cell of an even size and the record's
-cells by the claim's layout (`layout_iff`, `claimOutCells_eq`).
-
-* **`claimLoads_of_mem`**.
+On a memory defined below `2^16` that holds the window table, the claim's record at `out` and
+`lean_pcs_claim`'s own buffers (`ClaimRole.lean`), the loads of the forward condition hold
+(`claimLoads_of_mem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -48,10 +43,9 @@ theorem gen_sel_mul {n : ℕ} (h16 : 16 ≤ n) : gen ^ (n - 16) * word 65536 0 =
   congr 1
   omega
 
-/-- **The loads of `lean_pcs_claim`'s forward condition, on the honest memory** of a claim of `2^n`
-words: the root's lanes `r0`, …, `r4`, the first element and the value at `out`,
-and the hashes' words. The elements' buffer holds what the pairs pop: all the elements at an even
-size, all but the value at an odd one. -/
+/-- **The loads of `lean_pcs_claim`'s forward condition hold on the honest memory** of a claim of
+`2^n` words, the elements' buffer holding what the pairs pop: all the elements at an even size, all
+but the value at an odd one. -/
 theorem claimLoads_of_mem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs rd tabs)
     {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : LeanPcs.Claim) (hsz : claim.point.length = n)
     {out msg el carry : E} {r0 r1 r2 r3 r4 : ℕ}

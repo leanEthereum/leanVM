@@ -18,21 +18,12 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `lean_pcs_claim`
 
-`lean_pcs_claim(nsel, tabs, point, oodp, out)` (`LeanVM/Guest/Program/`) reads a claim of `2^n`
-words, `nsel = g^(n - 16)`: it hints the root's five lanes and the `n + 2` elements, lays the
-claim's bytes out in the cells of a message buffer after the claim tag's two, hashes them
-(`lean_pcs_shake`, twice), writes the claim's record, the point and the out-of-domain point.
-
-The body's condition (`vc`) is its start, then a `match` on `nsel` of seventeen arms, each
-followed by the rest of the body. An arm and what follows it is one statement at the arm's eight
-words (`ClaimArm`, `ClaimTail`), the arms' words one table (`claimRows`, `lean_pcs_claim_shape`'s by
-`claimRows_eq`), so the seventeen arms are met by unfolding, once (`lean_pcs_claim_raw`).
-
-* `claimArm_iff`, `claimTail_iff`: an arm and the tail, on the loops' bodies (`PairsBody`,
-  `OodBody`) and the callees' meanings (`lean_pcs_pair_holds`, `lean_pcs_odd_value_holds`);
-* `pairs_layout`, `even_layout`, `odd_layout`, `layout_iff`: the pairs' loads are the cells of the
-  claim's digits (`cellsOfDigits`) and its carries, the elements the pairs pop at `el` and, at an
-  odd size, the value where `lean_pcs_odd_value` writes it, the record's cell;
+`lean_pcs_claim(nsel, tabs, point, oodp, out)` reads a claim of `2^n` words, `nsel = g^(n - 16)`: it
+hints the root's five lanes and the `n + 2` elements, lays the claim's bytes out in the cells of a
+message buffer after the claim tag's two, hashes them twice, and writes the claim's record, the
+point and the out-of-domain point. Its `match` on `nsel` has seventeen arms, each followed by the
+rest of the body: an arm and what follows it is one statement at the arm's eight words (`ClaimArm`,
+`claimRows`), so the seventeen are met by unfolding once (`lean_pcs_claim_raw`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -136,9 +127,8 @@ def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp 
                           [] = rets
 
 /-- **An arm of `lean_pcs_claim` and what follows it**, at the arm's eight words: the range check of the
-pairs' count, the loop of the pairs, the last cells and the record's value by parity (at an odd
-size `lean_pcs_odd_value` writes the value to the record, at an even one it is copied from the
-elements), then the tail. -/
+pairs' count, the loop of the pairs, the last cells and the record's value by parity, then the tail.
+-/
 def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss
     pad : E) (rets : List E) : Prop :=
   ∃ y t1, LoadHolds rd pairs 0 t1 ∧ word 131072 0 = pairs * y ∧
@@ -803,11 +793,9 @@ def claimOutCells (rs : List ℕ) (x0 xv h01 h23 h45 s01 s23 s45 : E) : List E :
     ofK (h23.limb 0), ofK (h23.limb 1), ofK (h45.limb 0)]
 
 /-- **What `lean_pcs_claim` establishes of a claim of `2^n` words**, before its hashes are read: the
-root's five lanes `rs` as numbers, the `n + 2` elements `xs`, the message cells at `msg` (the
-tag's two, then the claim's bytes' cells), the elements its pairs pop in a buffer (all of them at
-an even size, all but the value at an odd one), the two hashes' relations on those cells with
-their words' top limbs zero, the record at `out`, the point at `point`, and each coordinate of the
-out-of-domain point by its relation. -/
+root's lanes `rs`, the elements `xs`, the message cells at `msg`, the two hashes' relations on them,
+the record at `out`, the point at `point` and each coordinate of the out-of-domain point by its
+relation. -/
 structure ClaimWalk (rd : Reader) (n : ℕ) (tabs point oodp out : E) (rs : List ℕ) (xs : List E)
     (msg h01 h23 h45 s01 s23 s45 : E) : Prop where
   rs_length : rs.length = 5

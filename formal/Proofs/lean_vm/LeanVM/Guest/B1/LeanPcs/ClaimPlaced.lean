@@ -19,21 +19,11 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `lean_pcs_claim`, placed
 
-`lean_pcs_claim(nsel, tabs, point, oodp, out)` pops the root's five lanes, takes each to its pieces
-(`lean_pcs_lane`), lays out the claim's bytes in the cells of its buffer `msg` from the elements its
-pairs' loop pops (`lean_pcs_claim_loop0`, then `lean_pcs_odd_value` at an odd size, which pops the value
-into the record's cell), hashes them
-(`lean_pcs_shake`, twice), writes the claim's record to `out`, and copies the point and computes
-the out-of-domain point (`lean_pcs_claim_loop1`). On a claim of `2^n` words its honest memory is the
-caller's words and its three buffers (`claimOwnBufs`), and the call is complete placed by
-`node_complete`: its honest valuation is that of `lean_pcs_claim_sem` on the loads of
-`claimLoads_of_mem`, its walk that of `claim_walk`.
-
-* `claimKidShps`, `claimSpecs`, `claimKids`: the callees' shapes, their entries and predicates,
-  and the callees, in call order, at the parity `b`;
-* `claim_kids`: the callees are complete placed, within their shapes' words;
-* `claim_val`: the honest valuation and what `node_complete` asks of it;
-* **`lean_pcs_claim_placed`**, `leanPcsClaimPlaced`: the placed lemma, as `lean_pcs_claim_opening_proof` takes it.
+`lean_pcs_claim(nsel, tabs, point, oodp, out)` pops the root's five lanes, lays out the claim's
+bytes in its buffer `msg` from the elements it pops, hashes them twice, writes the claim's record to
+`out`, copies the point and computes the out-of-domain point. On a claim of `2^n` words its honest
+memory is the caller's words and its three buffers (`claimOwnBufs`), and the call is complete placed
+by `node_complete`, at the valuation of `lean_pcs_claim_sem` on the loads of `claimLoads_of_mem`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -358,10 +348,9 @@ theorem load_inB {σ : Val} {v : V} {e j k : ℕ} {Lin LB : Layout} {ws : List E
 attribute [local irreducible] co claimPath
 
 /-- **`lean_pcs_claim`'s honest valuation**: on a memory defined below `2^16` that holds the caller's
-words and the function's buffers, at the callees' results, the valuation of `lean_pcs_claim_sem` holds
-of the body, walks the flat list of the size's arm and parity, allocates the three buffers,
-matches the callees, loads the caller's words and the buffers, and pops the root's lanes before
-its callees' entries. -/
+words and the function's buffers, at the callees' results, the valuation of `lean_pcs_claim_sem`
+gives what `node_complete` asks of the body, its walk, its buffers, its callees, its loads and its
+pops. -/
 theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b = true ↔ n % 2 = 1)
     (claim : LeanPcs.Claim) (hsz : claim.point.length = n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4]) {s0 s1 s2 k0 k1 k2 : E}
@@ -642,11 +631,10 @@ theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b
 
 /-! ## The placed lemma -/
 
-/-- **`lean_pcs_claim`, placed**: for a claim of `2^n` words, `16 ≤ n ≤ 32`, on a
-layout that holds the exponent table, the claim's point at `point`, the commitment's
-out-of-domain point at `oodp` and the claim's record at `out`, the call at `g^(n - 16)` is
-complete, by a tree of the shape `claimShp n`, exact at every node, within that shape's words,
-which pops the claim's hints. -/
+/-- **`lean_pcs_claim`, placed**: for a claim of `2^n` words, `16 ≤ n ≤ 32`, on a layout that holds
+the exponent table, the claim's point at `point`, the commitment's out-of-domain point at `oodp` and
+the claim's record at `out`, the call at `g^(n - 16)` is complete by a tree of the shape
+`claimShp n` that pops the claim's hints and is exact at every node, within that shape's words. -/
 theorem lean_pcs_claim_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (claim : LeanPcs.Claim)
     (hsz : claim.point.length = n) (sqE pointE oodpE outE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hpoint : (pointE, claim.point) ∈ Lin)

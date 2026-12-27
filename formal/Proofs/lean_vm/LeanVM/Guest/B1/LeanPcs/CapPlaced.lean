@@ -17,16 +17,9 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `lean_pcs_cap`, placed
 
-`lean_pcs_cap`, its loop and `lean_pcs_cap_node` allocate nothing, pop nothing and pin their computed hints,
-so the relation on the honest cap (`lean_pcs_cap_of_pushes`) is placed at every frame pointer by a tree
-that reads the caller's words only.
-
-* `lean_pcs_cap_pure`, `lean_pcs_cap_noWit`, `lean_pcs_cap_exactFree`: the three kernel checks of the subtree;
-* **`lean_pcs_cap_placed_all`**: `lean_pcs_cap(cap, flags, g^(2^cd))`, on a layout
-  whose memories hold the `lean_pcs_caps` entry from the cell `3` of `cap`, the root's flag at the cell
-  `1` of `flags` and the `lean_pcs_cap_active` entry from its cell `2`, is complete within the words of
-  the leaf `lean_pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of that leaf popping nothing, exact at
-  every node.
+`lean_pcs_cap`, its loop and `lean_pcs_cap_node` allocate nothing, pop nothing and pin their
+computed hints, so the relation on the honest cap (`lean_pcs_cap_of_pushes`) is placed at every
+frame pointer by a tree that reads the caller's words only.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -55,11 +48,11 @@ theorem lean_pcs_cap_noWit : NoWitG fn_idx% «lean_pcs_cap» :=
 theorem lean_pcs_cap_exactFree : ExactFreeG fn_idx% «lean_pcs_cap» :=
   exactFreeG_of (j := idx% «lean_pcs_cap») (by decide +kernel)
 
-/-- **`lean_pcs_cap`, placed on a memory that holds the honest cap pushes**: for a cap of `cd` levels in
-the tree of a walk's openings, on a layout whose memories hold the `lean_pcs_caps` entry from the cell
-`3` of the cap, the root's flag and the `lean_pcs_cap_active` entry from the cell `2` of the flags, the
-call is complete within the words `v` of the leaf `lean_pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of
-that leaf that pops nothing and is exact at every node, on every memory. -/
+/-- **`lean_pcs_cap`, placed on a memory that holds the honest cap pushes**: on a layout whose
+memories hold the `lean_pcs_caps` entry from the cell `3` of the cap, the root's flag and the
+`lean_pcs_cap_active` entry from the cell `2` of the flags, the call is complete within the words
+`v` of the leaf `lean_pcs_cap` at `nodes_g = g^(2^cd)`, by a tree of that leaf that pops nothing and
+is exact at every node. -/
 theorem lean_pcs_cap_placed_all {cd height : ℕ} {root : Digest320} {ops : List Opening}
     (hcd : cd ≤ height) (hw : Walk treeHash root height ops) (hne : ops ≠ []) (capE flagsE : ℕ)
     (Lin : Main.Layout)

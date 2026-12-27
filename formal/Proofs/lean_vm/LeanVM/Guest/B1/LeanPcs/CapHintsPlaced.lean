@@ -19,23 +19,11 @@ import LeanVM.Core.StmtsAppend
 /-!
 # `lean_pcs_cap_hints`, placed
 
-`lean_pcs_cap_hints(depth)` allocates the cap's buffer, `3 · 2^(depth + 1)` words, and its flags',
-`2^(depth + 1)`, stores `0` at the first cell of each and `1` at the root's flag, hints the
-`lean_pcs_caps` entry from the cell `3` of the cap and the `lean_pcs_cap_active` entry from the cell `2` of
-the flags, checks the cap (`lean_pcs_cap`) and returns the cap and the pointers to its leaves and to
-their flags.
-
-* `chHints`, `chRest`, `chBody`, `chCheck_all`, `chFound`: the six deployed specializations are
-  one template;
-* `capBuf`, `flagsBuf`, `CapOut`, `capOut_mem`: the two buffers' honest final words, what a call
-  returns (the cap's pointer, its leaves' and their flags', and the buffers as its output's
-  layout) and what a memory holding them holds;
-* `chVal`: the body's honest valuation;
-* `capShp`: the call's shape, the node of its two buffers above `lean_pcs_cap`'s leaf;
-* **`lean_pcs_cap_hints_placed`**: on a walk's openings, at every frame pointer the call is complete
-  within its frame, its two buffers and `lean_pcs_cap`'s words, by a tree of that shape that pops the
-  two entries and is exact at every node;
-* `capHintsArms_eq`: the count's arms are the functions of `capHintsNames`.
+`lean_pcs_cap_hints(depth)` allocates the cap's buffer and its flags', hints the `lean_pcs_caps` and
+`lean_pcs_cap_active` entries into them, checks the cap (`lean_pcs_cap`) and returns it with the
+pointers to its leaves and their flags. Its six deployed specializations are one template
+(`chBody`). On a walk's openings the call is complete within its frame, its two buffers and
+`lean_pcs_cap`'s words, by an exact tree that pops the two entries (`lean_pcs_cap_hints_placed`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -249,9 +237,9 @@ theorem chVal_fallPops {rd : Reader} {d capE flagsE height : ℕ} {ops : List Op
     exact chVal_pops hc hfl
 
 /-- **`lean_pcs_cap_hints`, placed**, at a deployed depth, on the openings `ops` of a walk to `root` in
-a tree of `height` levels: on any layout, at every frame pointer, the call is complete within its
-frame, its two buffers and the words `y` of `lean_pcs_cap`'s leaf, returning the buffers at the honest
-cap pushes, by a tree of its shape that pops the two entries and is exact at every node. -/
+a tree of `height` levels: at every frame pointer the call is complete within its frame, its two
+buffers and the words `y` of `lean_pcs_cap`'s leaf, by a tree of its shape that pops the two entries
+and is exact at every node. -/
 theorem lean_pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {height : ℕ}
     (hcd : p.2 ≤ height) {root : Digest320} {ops : List Opening}
     (hw : Walk treeHash root height ops) (hne : ops ≠ []) (Lin : Layout) {y : ℕ}

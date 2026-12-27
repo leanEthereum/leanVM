@@ -16,18 +16,8 @@ public import LeanVM.Protocol.LeanPcs.AgreeOwnedHonest
 # `lean_pcs_final`, placed: the statement
 
 `lean_pcs_final(lv, ls, pt, tabs, yi)` keeps two `HeapBuf`s, the final polynomial and the query
-records, and returns two words and no buffer: the statement is `PlacedAt`.
-
-* `FinalHonest`: what an accepted final level read and drew, as its call sees it;
-  `FinalHonest.Ok`: the fold rounds run, the final polynomial has `2^Y` words, the query grind
-  passes, the openings are at the sampled positions and agree with the polynomial, and the closing
-  rounds run.
-* `LeanPcsFinalPlaced H n`: the placed statement, on the caller's words.
-* `completeAtDTBR_of_fbt`: a function complete at the frame pointer on words that do not depend on
-  it, whose result is fixed, is complete placed returning that result and no buffer.
-* `CompleteAtFBT.chooseRun`: a callee that returns a pointer to a run it wrote returns it at an
-  address that is a function of its frame pointer.
-* `FinalSel`: the level's three selectors at a valuation.
+records, and returns two words and no buffer, so its placed statement is a `PlacedAt`
+(`LeanPcsFinalPlaced`), on the words of an accepted final level (`FinalHonest`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -48,11 +38,8 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The honest words -/
 
-/-- **What an accepted final level read and drew**, as its call sees it: the sponge `S` and the
-claim it starts from, its tree's root, the fold rounds' words, their challenges, the claim and the
-sponge after them, the final polynomial, the query nonce, the closing rounds' words, their
-challenges, their claim and the sponge after them, and its queries' openings in the order they
-were sampled. -/
+/-- **What an accepted final level read and drew**, as its call sees it, its queries' openings in
+the order they were sampled. -/
 structure FinalHonest where
   S : KeccakState
   claim : E
@@ -80,11 +67,9 @@ def Q : KeccakState := ((⟨H.S1, []⟩ : Fs).absorbAll H.fold dsObserve).nonceS
 /-- The state after the positions' `sq` squeezes: the sponge the closing rounds start from. -/
 def S5 (sq : ℕ) : KeccakState := sqStates H.Q (sq - 1)
 
-/-- **The final level is accepted**, for `2^n` words: its fold rounds run from its sponge and
-claim, the final polynomial has `2^Y` words, the query grind passes, its openings are its
-queries', at the positions the squeezes give, each row's fold is the polynomial at its position,
-the closing rounds run from the sponge the positions' squeezes left, each row has the level's
-width, and the opened queries walk to the level's root. -/
+/-- **The final level is accepted**, for `2^n` words: its fold rounds run, the final polynomial has
+`2^Y` words, the query grind passes, its openings are at the sampled positions and agree with the
+polynomial, the closing rounds run, and the opened queries walk to the level's root. -/
 structure Ok (n : ℕ) : Prop where
   rounds : H.rounds.length = leanPcsFold
   run : foldRun (levelFoldGrind n (levelCount n - 1)) H.rounds H.S H.claim =
@@ -110,15 +95,11 @@ end FinalHonest
 
 /-! ## The statement -/
 
-/-- **`lean_pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`. The
-caller's words hold: the tables; the level's start (the sponge's pointer, the stream's cursor, the
-claim and the root's two scalars); the sponge's cells; the shape's cells it loads (the queries'
-count, then the squeezes less two, the grind's bits, the pair, the cap's selector and the
-windows'); the stream's words it reads (the fold rounds', the final polynomial, the query nonce
-and the closing rounds'); and the challenges it writes at `pt`, the level's then the closing
-rounds'. It returns the closing claim and the polynomial at the closing challenges; its tree has
-the shape `finalShp n (levelCount n - 1)`, pops the level's Merkle hints and is exact at every
-node. -/
+/-- **`lean_pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`: on
+caller's words that hold the tables, the level's start, the sponge's cells, the shape's cells, the
+stream's words it reads and the challenges it writes at `pt`, it returns the closing claim and the
+polynomial at the closing challenges, by a tree of the shape `finalShp n (levelCount n - 1)` that
+pops the level's Merkle hints and is exact at every node. -/
 def LeanPcsFinalPlaced (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) : Prop :=
   ∀ (lvE lsE ptE sqE fsE curE : ℕ) (Lin : Layout),
     (sqE, expTabAllWords) ∈ Lin →

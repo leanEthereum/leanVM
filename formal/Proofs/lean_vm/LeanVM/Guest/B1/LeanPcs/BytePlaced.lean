@@ -26,20 +26,10 @@ import Mathlib.Tactic.NormNum
 /-!
 # The claim's byte functions, placed
 
-`lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element` (`LeanVM/Guest/Program/`) hint a word's bytes in the
-exponent (`hint_windows_exponent`), range check each below `256` and read its word in the window
-table. Their bodies are atoms and a `ret`. Each is complete placed within its frame, on a memory
-defined below `2^16` that holds the exponent table, by a tree that pops nothing and is exact at
-its node: its window hints hold the bytes of the word, which is what the honest prover writes.
-
-The honest valuation comes from the forward condition of the function with its hints' cells and
-its loads' pointers as parameters (`Obs.lean`): the hinted cells are `g^b` for the word's bytes
-`b`, and the pointers `tabs·g^b`.
-
-* `byteWin_low`: a hinted byte's range check and table read, on a memory defined below `2^16`;
-* **`lean_pcs_lane_complete`**: `lean_pcs_lane(tabs, r)` returns `lanePieces r`, `r < 2^64`;
-* **`lean_pcs_reverse_complete`**: `lean_pcs_reverse(tabs, k)` returns `reverseK k`;
-* **`lean_pcs_element_complete`**: `lean_pcs_element(tabs, x)` returns `elementPieces x`.
+`lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element` are complete placed within their frames,
+on a memory defined below `2^16` that holds the exponent table, by trees that pop nothing and are
+exact: their window hints hold the bytes of the word. The honest valuation comes from the function's
+forward condition with its hints' cells and its loads' pointers as parameters (`Obs.lean`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

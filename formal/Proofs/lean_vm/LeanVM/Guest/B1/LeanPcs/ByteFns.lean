@@ -21,17 +21,11 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `lean_pcs_lane`, `lean_pcs_reverse`, `lean_pcs_element`
 
-Each (`LeanVM/Guest/Program/`) hints the eight bytes of a word of `K` in the exponent, range
-checks each below `256`, reads its word in the window table, and asserts the hinted word equal to
-what the bytes rebuild. On a memory image and the window table, a hinted byte with its range check
-and its read is a number below `256` and its word (`byteWin_iff`, eight at a time `limbWin_iff`),
-so each function's relation is its meaning, both ways:
-
-* **`lean_pcs_lane_holds`**: `x` is in `K` and the function returns its pieces (`lanePieces`);
-* **`lean_pcs_reverse_holds`**: `x` is in `K` and the function returns it with its bytes reversed
-  (`reverseK`);
-* **`lean_pcs_element_holds`**: the function returns the four pieces of `x`'s `24` big-endian bytes
-  (`elementPieces`).
+Each hints the eight bytes of a word of `K` in the exponent, range checks them below `256`, reads
+their words in the window table and asserts the hinted word equal to what the bytes rebuild. So on a
+memory image and the window table each relation is its meaning: the lane's pieces (`lanePieces`),
+the word with its bytes reversed (`reverseK`), the four pieces of an element's bytes
+(`elementPieces`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

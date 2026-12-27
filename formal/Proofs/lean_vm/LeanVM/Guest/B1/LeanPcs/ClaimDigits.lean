@@ -15,19 +15,11 @@ import Mathlib.Tactic.NormNum
 /-!
 # A claim's bytes, a lane at a time
 
-`lean_pcs_claim` (`LeanVM/Guest/Program/`) lays a claim's bytes out in cells, sixteen bytes a cell, from
-pieces of the root's lanes and of the elements. Here the bytes are a list of numbers below `256`
-(`claimDigits`), lane `k` the number of its eight bytes from `8 k` (`chunkNat`), and the cells
-those of the lanes two at a time (`cellsOfDigits`).
-
-* `cellsBytes_cellsOfDigits`: the cells' bytes are the digits', then zeros up to a whole cell;
-* `encode_eq_digits`: a claim's bytes are `claimDigits` of its root's words and its elements;
-* `chunkNat_claim_head`: lanes `0` to `5`, from the root's lanes and the first element;
-* `chunkNat_claim_q`, `chunkNat_claim_r`, `chunkNat_claim_s`, `chunkNat_claim_last`: an element's
-  lanes, from its pieces (`pNat`, `qNat`, `rNat`, `sNat`, with `elementPieces_nat`);
-* `carryNat`, `chunkNat_claim_p`, `chunkNat_claim_end`: the lane an element starts in;
-* `oodDigits`, `oodBytes_eq_digits`, `chunkNat_ood`: the input of an out-of-domain coordinate's
-  hash before its counter byte, and its lanes.
+`lean_pcs_claim` lays a claim's bytes out in cells, sixteen bytes a cell, from pieces of the root's
+lanes and of the elements. Here the bytes are a list of numbers below `256` (`claimDigits`), lane
+`k` the number of its eight bytes from `8 k` (`chunkNat`), and the cells those of the lanes two at a
+time (`cellsOfDigits`). Each lane of a claim, and of the input of an out-of-domain coordinate's hash
+(`oodDigits`), is given from those pieces.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

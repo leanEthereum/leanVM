@@ -21,16 +21,8 @@ import LeanVM.Protocol.LeanPcs.OpenPruned
 /-!
 # The parts of a claim's honest memory
 
-* `claimHints_eq`: a claim's hints are its root's lanes, then its elements;
-* `rowAt_tail`, `claim_hash_placed`, `claim_seed_placed`: the two hashes of a claim, placed, at
-  the words of the size's row;
-* `claim_ptrs`, `claim_conds`, `claim_ood_words`, `claim_ood_input`: the words of `lean_pcs_claim`'s
-  observed values, as pointers, powers and the cells of the out-of-domain input;
-* `claim_pairs`, `claim_odd`: the cells and carries the pairs' loop and `lean_pcs_odd_value` write;
-* `claimSizes`, `claimOwnBufs`, `claimLay`, `claimLay_sub`: `lean_pcs_claim`'s three buffers and the
-  slices its callees read, of them and of the caller's record;
-* `region_subs`, `memL_subs`: a callee's words, slices of the buffers and of the caller's words,
-  then the caller's words.
+A claim's hints, its two hashes placed at the words of the size's row, the words of
+`lean_pcs_claim`'s observed values, and its three buffers with the slices its callees read.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

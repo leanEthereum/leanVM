@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.Final
 
-  B1 for `lean_pcs_final`: the final level of leanPCS's opening runs the verifier's, soundly.
+  B1 for `lean_pcs_final`: the final level of a leanPCS opening proof runs the verifier's, soundly.
 -/
 
 module
@@ -29,26 +29,13 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `lean_pcs_final`
 
-`lean_pcs_final(lv, ls, pt, tabs, yrsel)` (`LeanVM/Guest/Program/`) is the final level of leanPCS's
-opening: its fold rounds, the final polynomial and the query nonce (`opening_message`), the query
-grind, the positions, the tree, whose root is the record's, every query checked against the
-polynomial (`lean_pcs_final_folds`), the closing sumcheck and the polynomial at its challenges
-(`lean_pcs_closing`). It dispatches on the grind's bits, on the pair of the tree's depth and its cap's,
-and three times on `yrsel = g^(yr - 1)`, `yr` the polynomial's variables.
-
-* `FinalV`: the body's values by name (`scripts/val-names/names.tsv`).
-* `finalBody`: its body, a template in segments (`lean_pcs_final_body`, the kernel's check): the loads
-  of the record and the shape (`finalLoads`), the buffers and the range checks (`finalChecks`),
-  the fold rounds and the message (`finalMessage`), the inline grind, the queries
-  (`finalQueries`) and the closing (`finalClosing`).
-* `final_holds`: the template, soundly, at a valuation whose calls are the program's: the final
-  level runs (`FinalRuns`), its phase the one the tree's call opens.
-
-The tree's call is assumed to open a given phase (`MeaningLeanPcsTreeAt`), which is then the level's:
-
-* **`lean_pcs_final_soundW`**: under a call relation that unfolds at a frame map `V`, a call runs the
-  final level, its phase the one the witness reads off the frames (`finalPhaseOf`,
-  `leanPcsLevelOf`'s).
+`lean_pcs_final(lv, ls, pt, tabs, yrsel)` is the final level of a leanPCS opening proof,
+`yrsel = g^(yr - 1)` for a final polynomial of `yr` variables: its fold rounds, the final polynomial
+and the query nonce, the query grind, the positions, the tree, whose root is the record's, every
+query checked against the polynomial, the closing sumcheck and the polynomial at its challenges. Its
+body is a template in segments (`finalBody`), sound at a valuation whose calls are the program's
+(`final_holds`). The tree's call is assumed to open a given phase (`MeaningLeanPcsTreeAt`), which is
+then the level's (`lean_pcs_final_soundW`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -241,9 +228,8 @@ theorem readsAt_one {rd : Reader} {p x : E} {j : ℕ} (h : LoadHolds rd p j x) :
 /-! ## Soundness -/
 
 /-- **The template, soundly**, at a valuation `σ` whose calls are the program's: on a memory image,
-from the level's start, the final level's shape, `yrsel` and the tables, the final level runs, its
-phase the one the tree's call opens (`ph`, by the call's words), and the body's last two values are
-the closing claim and the final polynomial at the closing point. -/
+from the level's start, the final level runs, its phase the one the tree's call opens, and the
+body's last two values are the closing claim and the final polynomial at the closing point. -/
 theorem final_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {ph : List E → List E → List LeanPcs.Opening}
     (htree : ∀ a r, C fn_idx% «lean_pcs_tree__L0_L5» a r →

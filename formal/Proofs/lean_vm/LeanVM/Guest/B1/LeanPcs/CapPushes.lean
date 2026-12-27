@@ -13,18 +13,10 @@ public import LeanVM.Guest.B1.LeanPcs.CapHonest
 
 The statement's prover pushes a level's cap as two entries (`Prover.leanPcsCapPushes`): the nodes'
 cells, level by level from the root (`lean_pcs_caps`), and the flags of the levels below the root
-(`lean_pcs_cap_active`). `lean_pcs_cap_hints` writes the first from the cell `3` of `cap` and the second from
-the cell `2` of `flags`, so the node `i` of the level `c` lies at the cells of the node `2^c + i`.
-
-* `capCellsOf`, `capFlagsOf`: the two entries, with their lengths
-  (`length_capCellsOf`, `length_capFlagsOf`), the sizes `lean_pcs_cap_hints` hints;
-* `capLeafCells`, `capLeafFlags`: the entries' last blocks, the cap's leaves and their flags, which
-  the queries' paths read (`capCellsOf_leaves`, `capFlagsOf_leaves`);
-* `queryPushes`, `leanPcsLevelHints_eq`: a level's pushes are its cap's, then its queries';
-* `readsAt_flatMap_range`: blocks one after another in memory, each at its offset;
-* **`capMem_of_pushes`**: the entries in memory, with the root's flag, are `CapMem` of the
-  labelling a walk's openings give;
-* **`lean_pcs_cap_of_pushes`**: so `lean_pcs_cap`'s relation holds on them.
+(`lean_pcs_cap_active`). `lean_pcs_cap_hints` writes the first from the cell `3` of `cap` and the
+second from the cell `2` of `flags`, so the node `i` of the level `c` lies at the cells of the node
+`2^c + i`. So the entries in memory are `CapMem` of a walk's labelling, and `lean_pcs_cap` holds on
+them.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -206,9 +198,8 @@ theorem capFlagsOf_flag {rd : Reader} {p : E} {height cd : ℕ} {ops : List Open
 
 /-! ## The cap in memory -/
 
-/-- **The honest cap pushes in memory are `CapMem`** of the labelling a walk's openings give: the
-`lean_pcs_caps` entry from the cell `3` of `cap`, the `lean_pcs_cap_active` entry from the cell `2` of
-`flags`, and the root's flag `1`, for a cap of `cd` levels in the walk's tree. -/
+/-- **The honest cap pushes in memory are `CapMem`** of the labelling a walk's openings give, for a
+cap of `cd` levels in the walk's tree. -/
 theorem capMem_of_pushes {rd : Reader} {cap flags : E} {cd height : ℕ} {root : Digest320}
     {ops : List Opening} (hcd : cd ≤ height) (hw : Walk treeHash root height ops) (hne : ops ≠ [])
     (hroot : LoadHolds rd flags 1 1)

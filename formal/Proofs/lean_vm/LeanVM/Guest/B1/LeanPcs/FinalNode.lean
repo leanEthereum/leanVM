@@ -13,19 +13,10 @@ public import LeanVM.Guest.B1.LeanPcs.PlacedNode
 /-!
 # `lean_pcs_final`'s node
 
-`completeAt_flatGRBK` gives `lean_pcs_final`'s tree as the node at its honest valuation, every callee's
-tree of one predicate. Here that node is read: its callees are the six of `finalShp`, in call
-order, so a predicate that names each callee's function gives the node's shape, its pops and its
-exactness (`placedT_flat`).
-
-* `finalFlat_cflat`, `finalFlat_flatND`, `finalFlat_noLoadIte`, `finalFlat_pops`,
-  `finalFlat_calls`, `finalFlat_taken`: the body before its `ret` is flat, pops nothing itself and
-  sets up six frames.
-* `finalKidNames`, `finalKidShps`, `finalKidPops`: the callees' functions, shapes and pops;
-  `FinalKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops.
-* **`finalNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
-  level's three selectors, its path's events exact and its callees' trees of `FinalKidT`, is placed
-  at `finalShp n (levelCount n - 1)`, popping the level's Merkle hints.
+`completeAt_flatGRBK` gives `lean_pcs_final`'s tree as the node at its honest valuation, every
+callee's tree of one predicate. That node's callees are the six of `finalShp`, in call order, so a
+predicate that names each callee's function gives the node's shape, its pops and its exactness
+(`finalNode_placedT`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

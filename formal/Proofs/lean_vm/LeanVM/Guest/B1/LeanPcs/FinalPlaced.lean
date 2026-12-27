@@ -24,25 +24,9 @@ import LeanVM.Guest.B1.Common.Find
 `completeAt_flatGRBK` composes `lean_pcs_final` from its six callees at a valuation with the honest
 values of `finalW` (`final_body_holds`): its two buffers hold the final polynomial and the query
 records, and a callee reads the caller's words, the buffers and the runs earlier callees returned.
-
-* `finalLoadOk`, `finalFlat_loads`, `final_loadsAt`: every load of the body is through the record,
-  the shape or the inlined grind's table reads, and lies in the caller's words.
-* `final_exact`: the body's events are exact at the honest valuation.
-* `finalFlat_disp`, `finalFlat_callsAt`: the body dispatches on its three selectors and sets up six
-  frames.
-* `finalBuf_runs`, `finalCaller_runs`: the runs inside the query records' buffer (the level's,
-  `levelQueriesW_subs`) and inside the caller's stream and point.
-* `finalFoldL`, `finalMsgL`, `finalChecksL`, `finalClosingL` and the level's `levelPosL` and
-  `levelTreeL`, with their `_sub` lemmas: each callee's words, inside the caller's, the buffers and
-  a run an earlier callee returned.
-* `finalKid_closing`, `finalKid_at`: the closing, placed on the entries it reads, and a placed
-  callee as a callee of the node; the fold rounds, the positions and the tree are every level's
-  (`LevelKids.lean`), the message and the queries' checks the leaves of `FinalLeaves.lean`.
-* `finalKidsG`, `finalKids_complete`, `finalOuts`, `finalKids_reads`, `finalKids_calls`: the six
-  callees, complete at the frame pointer; what they return; the memory that holds what they read;
-  the frames that match them.
-* **`lean_pcs_final_placed_of_tree`**: `LeanPcsFinalPlaced H n`, from the tree's placed statement: the node
-  at the honest valuation, its callees' trees of `FinalKidT`, within the words of `finalShp`.
+The fold rounds, the positions and the tree are every level's (`LevelKids.lean`), the message and
+the queries' checks the leaves of `FinalLeaves.lean`, and the tree's placed statement is a
+hypothesis (`lean_pcs_final_placed_of_tree`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

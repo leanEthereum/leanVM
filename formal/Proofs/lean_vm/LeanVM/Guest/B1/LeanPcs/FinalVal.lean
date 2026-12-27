@@ -13,15 +13,9 @@ public import LeanVM.Guest.B1.LeanPcs.GluedLeaves
 /-!
 # `lean_pcs_final`'s honest valuation
 
-`completeAt_flatGRBK` asks, on every memory holding the caller's words, for a valuation under
-which the body holds with its calls unconstrained.
-
-* `finalW`: the words of the honest call of the accepted final level `H`, its two buffers'
-  pointers and the pointers its callees return left free.
-* **`final_body_holds`**: on a memory defined below `2^16` holding the caller's tables, record
-  and shape cells, the body holds at a valuation with the honest values of `finalW`
-  (`FinalValAt`), its calls unconstrained, and returns the closing claim and the polynomial at the
-  closing challenges.
+`completeAt_flatGRBK` asks, on every memory holding the caller's words, for a valuation under which
+the body holds with its calls unconstrained: the honest values of `finalW`, the buffers' pointers
+and the pointers its callees return left free (`final_body_holds`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -77,9 +71,9 @@ def finalW (H : FinalHonest) (n : ℕ) (lvE lsE ptE sqE fsE curE : ℕ)
 
 /-- **`lean_pcs_final`'s body holds at an honest valuation, its calls unconstrained**: for `2^n`
 words on the accepted final level `H`, on a memory defined below `2^16` that holds the caller's
-tables, the level's start and the shape's cells, at a valuation with the honest values of the
-words `finalW`, whatever the buffers' and the returned pointers. It returns the closing claim and
-the polynomial at the closing challenges. -/
+tables, the level's start and the shape's cells, at a valuation with the honest values of `finalW`,
+whatever the buffers' and the returned pointers, it returns the closing claim and the polynomial at
+the closing challenges. -/
 theorem final_body_holds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest) (hok : H.Ok n)
     {rd : Reader} (hlow : LowDef 16 rd) {lvE lsE ptE sqE fsE curE : ℕ} {Lin : Layout}
     (hLin : MemL rd Lin) (hsq : (sqE, expTabAllWords) ∈ Lin)

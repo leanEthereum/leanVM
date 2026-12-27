@@ -14,15 +14,9 @@ import LeanVM.Core.Value.Bits
 # The honest cap passes `lean_pcs_cap`
 
 The statement's prover hints a level's cap level by level from the root (`Prover.leanPcsCapPushes`):
-the node `i` of the level `c` below the root at the cells of the node `2^c + i`, and its flag, `1`
-where a path passes through it. `CapMem` says that a cap `capK`, `flagK`, by level and index
-(`LeanPcs.CapOk`'s numbering), lies in memory so.
-
-* **`capSteps_of_capMem`**: where the cap passes `LeanPcs.CapOk` and its root is flagged, every
-  node passes `lean_pcs_cap`'s check (`CapStep`);
-* **`lean_pcs_cap_of_capMem`**: so `lean_pcs_cap`'s relation holds on it;
-* **`lean_pcs_cap_of_walk`**: the instance at the cap the openings of a walk give (`labelOf`,
-  `capFlag`, which the statement's `Prover.leanPcsCapNode` and `leanPcsCapFlag` are, `Guest/LeanPcs/Ties.lean`).
+the node `i` of the level `c` below the root at the cells of the node `2^c + i`, with its flag, `1`
+where a path passes through it (`CapMem`). A cap in memory so, that passes `LeanPcs.CapOk` with its
+root flagged, passes `lean_pcs_cap`, and the cap a walk's openings give is one.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -33,10 +27,9 @@ open _root_.LeanPcs
 
 @[expose] public section
 
-/-- **A cap of `cd` levels lies in memory, level by level**, in a tree of `height` levels: for
-`c ≤ cd` and `i < 2^c`, the node `capK (height - c) i` at the cells of the node `2^c + i`; below
-the root, its flag's cell holds `1` where `flagK (height - c) i` and `0` where not; the root's flag
-cell holds `1`. -/
+/-- **A cap of `cd` levels lies in memory, level by level**, in a tree of `height` levels: the node
+`capK (height - c) i` at the cells of the node `2^c + i`, its flag's cell `1` where
+`flagK (height - c) i` and `0` where not, and the root's flag `1`. -/
 structure CapMem (rd : Reader) (cap flags : E) (cd height : ℕ) (capK : ℕ → ℕ → Digest320)
     (flagK : ℕ → ℕ → Prop) : Prop where
   root : LoadHolds rd flags 1 1

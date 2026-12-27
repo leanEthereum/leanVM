@@ -17,22 +17,10 @@ import Mathlib.Tactic.NormNum
 /-!
 # Bytes as numbers
 
-The functions that read a leanPCS claim (`lean_pcs_lane`, `lean_pcs_reverse`, `lean_pcs_element`,
-`LeanVM/Guest/Program/`) hint each byte in the exponent, read its word in the window table and rebuild
-words of `K` from them by sums and shifts. Here a byte is a number below `256`, a run of bytes a
-list of them, lowest first, of number `leNat`.
-
-* `word_add_shl`, `word_shl_add`, `word_add_disjoint`, `word_limbs`: the guest's sums of shifted
-  words, as the word of a number.
-* `digits8 n`: the eight bytes of a number below `2^64`, with `leNat_digits8`, `digits8_leNat`,
-  `exists_digits8`.
-* `toBytes_ofBits_digits`, `bytePiece_digits`: a word's bytes are its digits, and the word of at
-  most eight bytes is their number's.
-* `reverseK`, `reverseK_eq`, **`elementOfBytes_reverse`**: a word of `K` with its bytes
-  reversed, and the element three such words spell.
-* `lanePieces`: the pieces of a lane `lean_pcs_lane` returns, as numbers.
-* `elementDigits`, `elementBytes_eq_digits`, `elementPieces_eq`, **`elementPieces_ofDigits`**: an
-  element's `24` big-endian bytes and its four pieces, from its limbs' digits.
+The functions that read a leanPCS claim rebuild words of `K` from hinted bytes by sums and shifts.
+Here a byte is a number below `256` and a run of bytes a list of them, lowest first, of number
+`leNat`: the guest's sums are the words of such numbers, and so are a lane's and an element's
+pieces.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

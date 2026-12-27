@@ -15,15 +15,9 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `lean_pcs_final`'s static facts
 
-What `completeAt_flatGRBK` and `lean_pcs_final_placed_of_tree` take of `lean_pcs_final`'s body that no
-valuation decides.
-
-* `finalFlat_allocs`, `finalFlat_addrs`: two `HeapBuf`s and no frame pointer.
-* `finalBody_pins`: the body's computed hints but the inline grind's window hints are pinned.
-* `messageArms_eq`, `finalFoldsArms_eq`, `closingArms_eq`: the dispatches' arms are the shape's
-  (the fold rounds' and the positions' are `foldArms_eq` and `positionsArms_eq`).
-* `finalKidNames_nodup`: the six callees' functions are distinct, at every size.
-* `finalShp_eval`: the words of `finalShp` are the frame's, the buffers' and the callees'.
+What `completeAt_flatGRBK` and `lean_pcs_final_placed_of_tree` take of `lean_pcs_final`'s body that
+no valuation decides: its buffers, its pinned hints, its dispatches' arms, its callees' distinct
+functions and the words of `finalShp`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

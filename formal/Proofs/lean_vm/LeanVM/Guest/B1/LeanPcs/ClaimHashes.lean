@@ -14,17 +14,11 @@ import Mathlib.Data.List.GetD
 /-!
 # A claim's hashes
 
-`lean_pcs_claim` (`LeanVM/Guest/Program/`) writes the claim tag's two cells, then the claim's cells,
-and hashes them with `lean_pcs_shake` twice: over the tag and the claim, for the claim's hash, and over
-the claim, for the transcript seed, each at the constants of the claim's size (`claimShape`,
-`B1/LeanPcs/HashShape.lean`) and with the one pad, `0x1F` at the byte after the claim.
-
-* `claimTagCells_bytes`: the tag's two cells (`claimTagCells`, `HashShape.lean`) hold the tag
-  padded to `32` bytes.
-* `claimHashWords`: the words the calls return.
-* **`claim_hashes_sound`**: on the tag's cells and cells that hold a claim's bytes `b`, the two
-  calls at `claimShape n`'s words return words of `MeaningClaimHashes b` (`Roles.lean`), for every
-  size `16 ≤ n ≤ 32`.
+`lean_pcs_claim` writes the claim tag's two cells, then the claim's cells, and hashes them with
+`lean_pcs_shake` twice: over the tag and the claim, for the claim's hash, and over the claim, for
+the transcript seed, at the constants of the claim's size (`claimShape`). On cells that hold a
+claim's bytes `b` the two calls return words of `MeaningClaimHashes b`, for every size
+`16 ≤ n ≤ 32`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -91,9 +85,9 @@ theorem meaningClaimHashes_words (b : Bytes) : MeaningClaimHashes b (claimHashWo
     (LeanPcs.digestOfBytes_h40 claimTag b).trans (shake256_320_cells _)⟩
 
 /-- **A claim's hashes are its two** (`MeaningClaimHashes`): on the tag's two cells at `msg` and
-cells after them that hold the claim's bytes `b`, of `90 + 24 n` bytes, `lean_pcs_shake` over the tag
-and the claim and `lean_pcs_shake` over the claim, at the words of `claimShape n`, return the claim
-hash's five words and the seed's. -/
+cells after them that hold the claim's bytes `b`, of `90 + 24 n` bytes, the two calls of
+`lean_pcs_shake` at the words of `claimShape n` return the claim hash's five words and the seed's.
+-/
 theorem claim_hashes_sound {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {msg : E}
     {b : Bytes} (hb : b.length = 90 + 24 * n) {cells : List E}
     (hl : cells.length = (11 + 3 * n) / 2 + 1) (htag : ReadsAt rd msg claimTagCells)

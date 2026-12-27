@@ -22,19 +22,12 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_closing`
 
-`lean_pcs_closing(fs0, cursor, claim, tail, msg, yr)` (`LeanVM/Guest/Program/`) runs the closing
-sumcheck over the final polynomial's `yr` variables: `yr` calls of `plain_round`, each on the
-sponge, the cursor and the claim the one before returned, its challenge stored at `tail·g^j`; then
-`fold_final_msg` evaluates the polynomial at `msg` at those challenges. It returns the last claim
-and that value. One specialization a `yr`, `1 ≤ yr ≤ LEAN_PCS_YR_CAP`.
-
-* `closingPre yr`, `closingBody yr`: its body, a template over `yr` (`closingTable_ok`, the
-  kernel's check of the specializations).
-* `ClosingOut yr rd S cur claim tail msg rets`: what a call establishes through a pointer naming
-  `S`: the rounds' words at the cursor, a run of them at zero bits (`foldRun 0`, a run of
-  `sumcheck _ 3`, `closing_runsTo`), its challenges at `tail`, the polynomial's `2^yr` words at
-  `msg`, and the returned claim and value.
-* **`lean_pcs_closing_sound`**: every specialization's relation gives `ClosingOut`.
+`lean_pcs_closing(fs0, cursor, claim, tail, msg, yr)` runs the closing sumcheck over the final
+polynomial's `yr` variables: `yr` calls of `plain_round`, each on the sponge, the cursor and the
+claim the one before returned, its challenge stored at `tail·g^j`, then `fold_final_msg` evaluates
+the polynomial at `msg` at those challenges. Its body is a template over `yr`,
+`1 ≤ yr ≤ LEAN_PCS_YR_CAP`, and every specialization's relation gives `ClosingOut`
+(`lean_pcs_closing_sound`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

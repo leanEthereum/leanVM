@@ -16,16 +16,10 @@ import Mathlib.Tactic.Ring
 /-!
 # The final level's run
 
-* `finalStep_eq`: the final level is its fold rounds, then the rest of leanVM's final level
-  (`Whir.levelLast`).
-* `levelLast_runs`: that rest runs in leanPCS's tree: the final polynomial `fold` read, the
-  query nonce read and its grind passing, the positions sampled from its challenge, one phase of
-  openings the tree's check accepts at the positions, each row's fold the polynomial's novel
-  evaluation at its position, and a run of the closing rounds (`foldRun 0`).
-* **`finalStep_runs`**: with a run of the fold rounds before it, `finalStep` runs from any Spec
-  state. Both runs of rounds are affine in the claim (`foldRun_claim`), so the Spec's target is the
-  closing run's claim plus the difference of the claims the level started from times every
-  challenge.
+The final level is its fold rounds, then the rest of leanVM's final level (`Whir.levelLast`), which
+runs in leanPCS's tree (`levelLast_runs`). Both runs of rounds are affine in the claim
+(`foldRun_claim`), so the Spec's target is the closing run's claim plus the difference of the claims
+the level started from times every challenge (`finalStep_runs`).
 -/
 
 @[expose] public section
@@ -126,10 +120,9 @@ theorem levelLast_runs (logN laneFolds index : ℕ) (level : Whir.Level) (s : Wh
   · simp
 
 /-- **The final level runs**, from the sponge state `S` and any Spec state `ws`: on a run of the
-fold rounds from the claim `claim` on the rounds' words, the rest of the level as `levelLast_runs`
-takes it from the state the rounds leave, and a run of the closing rounds from the claim the fold
-rounds left. The end's target is the closing run's claim plus the difference of the claims the
-level started from times every challenge of the level. -/
+fold rounds from `claim`, the rest of the level as `levelLast_runs` takes it, and a run of the
+closing rounds from the claim the fold rounds left. The end's target is the closing run's claim plus
+the difference of the claims the level started from times every challenge of the level. -/
 theorem finalStep_runs (logN laneFolds index : ℕ) (level : Level) (ws : WhirState)
     {rounds : List (E × E × E)} (hrounds : rounds.length = level.whir.fold) {S S1 : KeccakState}
     {claim claim1 : E} {as : List E}

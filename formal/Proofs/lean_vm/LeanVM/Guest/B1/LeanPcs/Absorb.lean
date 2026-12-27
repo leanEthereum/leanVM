@@ -21,14 +21,9 @@ meta import LeanVM.Guest.B1.LeanPcs.AbsorbRef
 /-!
 # `lean_pcs_absorb`, linked
 
-`lean_pcs_absorb_pair`, `lean_pcs_absorb`'s loop and `lean_pcs_absorb` are each linked to their reference
-functions (`ap_linked`, `al_linked`, `ab_linked`: one kernel evaluation of the link check each,
-against a map computed when this module is elaborated).
-
-* **`lean_pcs_absorb_pair_iff`**: the pair's core relation is `AbsorbPairM`.
-* `lean_pcs_absorb_loop_iff`: the loop from `1`, guarded as `lean_pcs_absorb` calls it, holds exactly when
-  `pairs_g = g^m` and every pair `j < m` holds (`guarded_loop_rel_iff`).
-* **`lean_pcs_absorb_iff`**: `lean_pcs_absorb`'s core relation is `AbsorbM`.
+`lean_pcs_absorb_pair`, `lean_pcs_absorb`'s loop and `lean_pcs_absorb` are linked to their reference
+functions by one kernel evaluation each, which gives their core relations: `AbsorbPairM`, the pairs
+`j < m` of the guarded loop, and `AbsorbM`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

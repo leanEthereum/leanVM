@@ -25,29 +25,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_claim`'s loops, placed
 
-`lean_pcs_claim_loop0(x, N, tabs, el, cells, carry)` calls `lean_pcs_pair(tabs, el · x², cells · x³,
-carry · x)` at the counter `x = g^j`, then itself at `x · g` unless that is `N = g^p`: pair `j`
-pops two elements into `el[2 j]`, `el[2 j + 1]` and writes the cells `cells[2 + 3 j ..]` and the
-carry `carry[j + 1]` from them and `carry[j]`.
-
-`lean_pcs_claim_loop1(x, N, point, el, oodp, tabs, c0, c1, c2, c3)` copies `el[b + 1]` to `point[b]`
-at the counter `x = g^b` and stores `lean_pcs_ood_coordinate(tabs, c0, c1, c2, c3, x)` at `oodp[b]`,
-then calls itself at `x · g` unless that is `N = g^n`.
-
-Each body is a straight block (`claimLoop0Blk`, `claimLoop1Blk`), so one iteration on the rest of
-the loop is `loop_stepKid` at the honest valuation (`claimLoop0σ`, `claimLoop1σ`), and the loop is
-complete from every counter by induction from the last one (`claimLoop0_chain`,
-`claimLoop1_chain`). The words are an iteration's exact count a counter and the frame of the call
-not entered, within the loop's bound in a shape (`Budget/ClaimLoopWords.lean`).
-
-* **`claimLoop0_placed`**: on a layout holding the exponent table, the `2 p` elements at `el`,
-  the `3 p` cells from `cells + 2` and the `p + 1` carries at `carry`, each pair's cells and next
-  carry those of its elements and its carry, the loop from `g^0` to `g^p` is complete by a tree of
-  the shape `.loop lean_pcs_claim_loop0 0 p` that pops the elements in order and is exact.
-* **`claimLoop1_placed`**: on a layout holding the exponent table, the point's `n` coordinates
-  at `el + 1` and at `point` and the out-of-domain point's at `oodp`, with four cells that hold
-  the out-of-domain input, the loop from `g^0` to `g^n` is complete by a tree of the shape
-  `.loop lean_pcs_claim_loop1 0 n` that pops nothing and is exact.
+At the counter `x = g^j`, `lean_pcs_claim_loop0` calls `lean_pcs_pair`, which pops two elements into
+`el[2 j]`, `el[2 j + 1]` and writes the cells `cells[2 + 3 j ..]` and the carry `carry[j + 1]`, and
+`lean_pcs_claim_loop1` copies `el[j + 1]` to `point[j]` and stores the out-of-domain coordinate at
+`oodp[j]`. Each body is a straight block, so one iteration on the rest of the loop is `loop_stepKid`
+at the honest valuation, and the loop is complete from every counter by induction from the last one.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -298,11 +280,9 @@ theorem claimLoop0_chain {p : ℕ} (hp : p ≤ 17) {xs ws cs : List E} {sqE elE 
     rw [Nat.add_one_mul (t + 1)]
     omega
 
-/-- **`lean_pcs_claim`'s loop over the pairs, placed**: on a layout holding the exponent table, the
-`2 p` elements `xs` at `el`, the `3 p` cells `ws` from `cells + 2` and the `p + 1` carries `cs` at
-`carry`, pair `j`'s cells and next carry those of its two elements and its carry, the loop from
-`g^0` to `g^p` is complete by a tree of the shape `.loop lean_pcs_claim_loop0 0 p` that pops the
-elements in order from `lean_pcs_elem` and is exact, within the shape's words. -/
+/-- **`lean_pcs_claim`'s loop over the pairs, placed**: from `g^0` to `g^p` it is complete by a tree
+of the shape `.loop lean_pcs_claim_loop0 0 p` that pops the elements in order and is exact, within
+the shape's words. -/
 theorem claimLoop0_placed : ClaimLoop0Placed cert := by
   intro p xs ws cs sqE elE cellsE carryE Lin hp1 hp17 hxl hwl hcl hrel hsq hel hcells hcarry
   obtain ⟨v, hv, hle⟩ := claimLoop0_words_le (p := p) (by omega) (by omega)
@@ -484,11 +464,9 @@ theorem claimLoop1_chain {n : ℕ} (hn : n ≤ 32) {root : Digest320} {xs : List
     rw [Nat.add_one_mul (t + 1)]
     omega
 
-/-- **`lean_pcs_claim`'s loop over the point's coordinates, placed**: on a layout holding the exponent
-table, the point's `n` coordinates `xs` at `el + 1` and at `point` and the out-of-domain point's
-at `oodp`, with four cells of zero top limbs that hold the out-of-domain input, the loop from
-`g^0` to `g^n` is complete by a tree of the shape `.loop lean_pcs_claim_loop1 0 n` that pops nothing
-and is exact, within the shape's words. -/
+/-- **`lean_pcs_claim`'s loop over the point's coordinates, placed**: from `g^0` to `g^n` it is
+complete by a tree of the shape `.loop lean_pcs_claim_loop1 0 n` that pops nothing and is exact,
+within the shape's words. -/
 theorem claimLoop1_placed : ClaimLoop1Placed cert := by
   intro n root xs c0 c1 c2 rend sqE pointE elE oodpE Lin hn1 hn32 hxl hbytes htop hsq hel hpoint
     hoodp

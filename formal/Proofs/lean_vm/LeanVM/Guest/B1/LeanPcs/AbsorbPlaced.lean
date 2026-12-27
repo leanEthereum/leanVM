@@ -29,21 +29,9 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_absorb`, placed
 
-`lean_pcs_absorb` writes the states after each pair of blocks in a chain of records, its own `HeapBuf`:
-record `j` holds the state after `2 j` blocks of the pairs' cells, record `0` the zero state
-(`absorbChain`). Its loop and `lean_pcs_absorb_pair` place nothing, so they are complete placed from
-their relations on a memory holding the cells and the chain (`absorbLoop_rel`).
-
-`lean_pcs_absorb` returns a pointer into its own buffer, which its caller's tail reads. So its
-completeness is at the frame pointer (`CompleteAtFBT`): its output layout is the chain's records
-at `fp + fs lean_pcs_absorb`, the returned record the last of them.
-
-* `CompleteAtDTB.toFBTE`, `CompleteAtFBT.noPops`, `flat_exact`, `range_of_lowDef`: tools, the
-  tree of a function exact on every valid path or without a witness hint, the events of a flat
-  body whose computed hints are pinned by the next atom, and a range check's reads.
-* `absorbChain`, `absorbChain_rec`: the honest chain and its records.
-* `lean_pcs_absorb_loop_completeAt`: the loop, placed.
-* **`lean_pcs_absorb_completeAt`**: `lean_pcs_absorb` at `p ≤ LEAN_PCS_MAX_BLOCK_PAIRS` pairs.
+`lean_pcs_absorb` writes the state after each pair of blocks in a chain of records in its own
+buffer, record `0` the zero state (`absorbChain`). It returns a pointer into that buffer, so it is
+complete at the frame pointer (`CompleteAtFBT`), with the chain's records as its output layout.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -259,10 +247,9 @@ theorem abσ (ρ : AbName → E) :
 
 /-! ## `lean_pcs_absorb`, placed -/
 
-/-- **`lean_pcs_absorb` is complete, placed at its frame pointer**, by an exact tree: at `p` pairs,
-`p ≤ LEAN_PCS_MAX_BLOCK_PAIRS`, on their `17 p` cells with zero top limbs at `g^msgE` among the caller's
-words. It returns its chain's records as its output layout, the pointer to the last and the cells
-after the pairs. -/
+/-- **`lean_pcs_absorb` is complete, placed at its frame pointer**, by an exact tree, on
+`p ≤ LEAN_PCS_MAX_BLOCK_PAIRS` pairs of cells with zero top limbs at `g^msgE` among the caller's
+words: its output layout is its chain's records. -/
 theorem lean_pcs_absorb_completeAt {p : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) {cells : List E}
     (hl : cells.length = pairCells * p) (htop : ∀ c ∈ cells, c.limb 2 = 0) {msgE : ℕ}
     {Lin : Layout} (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :

@@ -16,24 +16,9 @@ public import LeanVM.Guest.B1.Fs.LeafPlaced
 # `lean_pcs_closing`, placed
 
 `lean_pcs_closing__L{yr}` is flat: `yr` calls of `plain_round`, each followed by the load of its
-challenge's cell, then `fold_final_msg` on the final polynomial and the challenges, and two copies.
-A round reads the sponge's run through the pointer the call before returned, and that run lies in
-the frame of the call before. So a call's words depend on the frame pointers before it (`KidO`,
-`completeAt_flatDemO`).
-
-* `mem_closingPre`, `closingPre_calls`: the statements of the body before its return, and its
-  frames.
-* `clKids`: the rounds as callees, the first on the caller's run, each later one on the run at
-  `fp + cert plain_round (.n 31)` of the frame before (`clNext`), then the evaluation
-  (`clMsgKid`).
-* `clKids_run`: what the callees' results are at any frame pointers, the words they read and the
-  frames that match them.
-* `clσ`: the honest valuation, read off the callees' results.
-* `closing_completeAt_of`: a function whose body is the template is complete, from the
-  evaluation's completeness.
-* **`lean_pcs_closing_completeAt`**: every specialization is complete on its caller's words, the first
-  sponge's run, the rounds' words, the challenges and the polynomial. It returns the last claim and
-  the polynomial at the challenges.
+challenge's cell, then `fold_final_msg` and two copies. A round reads the sponge's run through the
+pointer the call before returned, and that run lies in the frame of the call before, so a call's
+words depend on the frame pointers before it (`KidO`, `completeAt_flatDemO`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -228,12 +213,9 @@ theorem clKids_dem (hfit : Lift.RunsFit fs cert) (κ : ℕ) {M : KidO} {Bm : ℕ
         (fun fp rets L h ↦ ⟨by rw [List.getLastD_concat]; exact h, rfl⟩),
       clKids_dem hfit κ hM rest _ _ _ _⟩
 
-/-- **The callees, at any frame pointers.** A round's results are four words, the third the claim
-after it and the last its challenge. The evaluation returns the polynomial at the challenges. A
-memory holding the first sponge's run, the rounds' words, the polynomial, the challenges and the
-returned runs holds what the callees read, in those regions. The frames `g i` and `gm` match the
-callees once the first's arguments are the sponge, the cursor and the claim, each later round's
-the three words the call before returned first, and `gm`'s the polynomial and the challenges. -/
+/-- **The callees, at any frame pointers**: their results, a round's third word the claim after it
+and its last the challenge, the regions that hold what they read, and the frames `g i` and `gm` that
+match them, each round's arguments the three words the call before returned first. -/
 theorem clKids_run {fm : FnId} {fold tail : List E} {msgE tlE : ℕ} :
     ∀ (rounds : List (E × E × E)) (sp : List ℕ → ℕ) (S : KeccakState)
     (claim : E) (curE : ℕ) (pre : List ℕ) (po : List (List E × Main.Layout)) (pd : List Main.Layout)
@@ -428,11 +410,8 @@ theorem clσ_args (args : List E) {yr i : ℕ} {outs : List (List E × Main.Layo
 
 /-! ## Completeness -/
 
-/-- **A function whose body is the template is complete, placed**: on a memory holding the first
-sponge's run at `g^fsE`, the rounds' words at `g^curE`, their challenges at `g^tlE` and the
-polynomial's words at `g^msgE`, where the evaluation is complete within `Bm` words, it returns the
-final claim and the polynomial at the challenges, within its frame, a frame of `plain_round` a
-round and `Bm`. -/
+/-- **A function whose body is the template is complete, placed** (`CompleteAtDem`), under the
+hypotheses of `lean_pcs_closing_completeAt`. -/
 theorem closing_completeAt_of (hfit : Lift.RunsFit fs cert) {name : FnId} {yr : ℕ}
     (hf : FnIs name (osParams 5) (closingBody yr)) (hl : coreProgram.loop name = false) (κ : ℕ)
     {rounds : List (E × E × E)} {S : KeccakState} {claim : E} {out : List E × E × KeccakState}

@@ -18,21 +18,10 @@ import LeanVM.Core.Value.Tower
 # `lean_pcs_claim`, at its honest valuation
 
 `lean_pcs_claim`'s observed function (`Obs.lean`) takes, beside its five arguments, the thirty-three
-values a placed proof reads of its body, in the body's order: its three buffers, the root's five
-lanes, the pointer of `n`'s byte, the eight words its `match` on the size sets (odd, the pad, the
-pairs, the last cell, the claim hash's pairs and tail, the seed's pairs and tail), the loops'
-conditions and arguments, the branch's condition, the pointer of the record's value cell, the
-pointer of the last element, the hashes' message pointers and the out-of-domain words. `claimObsW`
-gives each its honest word, written as the body computes it, so that every equation of the forward
-condition on an observed value holds by definition.
-
-* `claimC`: the call relation that gives each callee's returns: a lane's pieces, the two hashes'
-  words, told apart by their tails (`rowAt_sel_ne`), nothing for the loops and `lean_pcs_odd_value`;
-* `claim_arms`: the condition of a `match` of seventeen arms of constants, each followed by the
-  same rest, at the arm of the size; `claim_branch`: a branch whose two arms end alike, the
-  nonzero one after two copies;
-* `ClaimLoads`: what the condition asks of the memory, as loads;
-* **`lean_pcs_claim_sem`**: on those loads, the observed function's relation holds at the honest words.
+values a placed proof reads of its body. `claimObsW` gives each its honest word, written as the body
+computes it, so that every equation of the forward condition on an observed value holds by
+definition. On the loads of the claim's memory (`ClaimLoads`) the relation holds there
+(`lean_pcs_claim_sem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -129,11 +118,9 @@ noncomputable def claimObsW (n : ℕ) (tabs out el msg carry : E) (r0 r1 r2 r3 r
         (word (r3 / 2 ^ 24) 0 + word (r4 % 2 ^ 24) 0 * word 1099511627776 0),
     word (r4 / 2 ^ 24) 0]
 
-/-- **What `lean_pcs_claim`'s forward condition asks of the memory**, as loads: the tag's cells, the
-range checks' reads, the root's lanes at `out`, `n`'s byte, the claim's first two cells and its
-first carry as the body sums them, at an even number of variables the claim's last cell and the
-value `xv` copied from the elements to `out`, the first element `x0` copied to `out`, and the
-hashes' words `k0`, `k1`, `k2`, `s0`, `s1`, `s2` split into `out`. -/
+/-- **What `lean_pcs_claim`'s forward condition asks of the memory**, as loads, for the root's lanes
+`r0`, …, `r4`, the first element `x0`, the value `xv` and the hashes' words `k0`, `k1`, `k2`, `s0`,
+`s1`, `s2`. -/
 structure ClaimLoads (rd : Reader) (n : ℕ) (tabs out el msg carry : E) (r0 r1 r2 r3 r4 : ℕ)
     (x0 xv k0 k1 k2 s0 s1 s2 : E) : Prop where
   hr0 : r0 < 2 ^ 64

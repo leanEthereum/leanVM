@@ -19,18 +19,10 @@ import Mathlib.Tactic.Ring
 /-!
 # The whole blocks of a claim's and a statement's hashes, from their source
 
-A claim's hash and a statement's hash absorb their whole blocks in pairs, a pair a loop frame
-(`lean_pcs_absorb`), through a heap chain of state records as a claim list's (`B1/Digest/RecRef.lean`):
-record `j` holds the state after `j` pairs, record `0` the zero state.
-
-* `apRef`: `lean_pcs_absorb_pair(blk, st)` read line by line, the seventeen cells at `blk` absorbed in
-  two blocks from the record at `st` into the record after it; `AbsorbPairM` is its meaning
-  (`apRef_sem`).
-* `alRef`: the loop's body, the pair at `x` then the self-call (`alRef_semC`).
-* `abRef`: `lean_pcs_absorb(msg, pairs_g)`, the range check, the zero record, the loop, the returned
-  record and cells; `AbsorbM` is its meaning (`abRef_sem`).
-* `AbsorbM.out`, `absorbM_of_pairs`: `AbsorbM` at `pairs_g = g^p` is `p` pairs of blocks of the
-  `17 p` cells at `msg`, absorbed from the zero state into the returned record.
+`lean_pcs_absorb` absorbs the whole blocks in pairs, a pair a loop frame, through a heap chain of
+state records as a claim list's (`B1/Digest/RecRef.lean`): record `j` holds the state after `j`
+pairs. Its three functions are read line by line (`apRef`, `alRef`, `abRef`), with their meanings
+`AbsorbPairM` and `AbsorbM`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -247,9 +239,7 @@ def abRef (loop : FnId) (R : Reader → List E → List E → Prop) : Func AbNam
 def AbsorbRange (rd : Reader) (pg : E) : Prop :=
   ∃ y t1 t2, LoadHolds rd pg 0 t1 ∧ word (2 ^ leanPcsMaxBlockPairs) 0 = pg * y ∧ LoadHolds rd y 0 t2
 
-/-- **`lean_pcs_absorb(msg, pairs_g)` on the record chain `chain`, its loop's relation `R`**: the range
-check, the zero record, the loop from `1` unless `pairs_g = 1`, and the returned record and
-cells. -/
+/-- **`abRef`'s relation on the record chain `chain`**, its loop's relation `R`. -/
 def AbsorbAt (R : List E → List E → Prop) (rd : Reader) (chain : E) : List E → List E → Prop
   | [msg, pg], rets => AbsorbRange rd pg ∧ RecAt rd chain zeroRec ∧
       (IsInK (1 + pg) ∧ (1 + pg ≠ 0 → R [1, pg, msg, chain] [])) ∧

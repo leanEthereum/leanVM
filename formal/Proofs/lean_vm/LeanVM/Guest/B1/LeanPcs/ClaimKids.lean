@@ -21,16 +21,9 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_claim`'s callees
 
-* `ClaimLoop0Placed`, `ClaimLoop1Placed`: the placed lemmas of `lean_pcs_claim`'s two loops, as
-  `lean_pcs_claim`'s assembly takes them: the pairs' loop on the elements, the cells and the carries it
-  lays out, popping the elements in order; the points' loop on the point, the elements and the
-  out-of-domain point;
-* `CompleteAtDTBR.leafEq`, `CompleteAtDTBR.ofPlacedT`: a callee's lemma as a predicate of
-  `node_complete`: its shape, its pops as a list, its exactness;
-* `sameStreams_single`: pops of one stream that agree stream by stream are equal;
-* `lane_words_le`, `odd_words_le`: the exact words of `lean_pcs_lane` and `lean_pcs_odd_value` are within
-  their leaves' bounds, by one kernel comparison with their words certificates;
-* `slice_map_range`: a slice of a list given by its entries.
+The placed lemmas of `lean_pcs_claim`'s two loops as statements (`ClaimLoop0Placed`,
+`ClaimLoop1Placed`), a callee's lemma as a predicate of `node_complete` (its shape, its pops as a
+list, its exactness), and the words of the two leaves placed by hand within their bounds.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

@@ -17,15 +17,11 @@ import LeanVM.Guest.LeanPcs.ShakeChain
 /-!
 # `lean_pcs_cap_node`
 
-`lean_pcs_cap_node(node, kid)` reads a cap node's two children, the six cells at `kid`, each a node in
-the odd layout, and the node's three cells at `node`. One `KECCAK` hashes the children: the left
-one's cells as they lie, the right one's lanes moved to the even layout beside them, the padding of
-SHAKE256 after eighty bytes. Its output's first three cells, in the odd layout, are the node's.
-
-* `capPairCells`, `stateOfCells_capPairCells`: the cells of that `KECCAK` hold `pairBlock`, the
-  state a node's hash permutes;
-* `MeaningLeanPcsCapNode`, `lean_pcs_cap_node_relN`, **`lean_pcs_cap_node_holds`**: the function's relation, at
-  any depth, is that the two children are nodes at `kid` and the node at `node` is their hash.
+`lean_pcs_cap_node(node, kid)` reads a cap node's two children, the six cells at `kid`, and the
+node's three cells at `node`, each a node in the odd layout. One `KECCAK` hashes the children, the
+right one's lanes moved to the even layout beside the left one's, with SHAKE256's padding after
+eighty bytes (`capPairCells`). So its relation is that the node at `node` is the hash of the two at
+`kid`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

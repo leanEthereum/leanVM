@@ -15,16 +15,9 @@ import Mathlib.Tactic.NormNum
 /-!
 # The claim's cells, from pieces
 
-`lean_pcs_claim` (`LeanVM/Guest/Program/`) writes the claim's cells as sums of pieces: the root's lanes two
-bytes up, then for each pair of elements three cells and a carry, the two lanes the next pair's
-first cell starts from. Each such sum is a cell of the claim's digits (`cellAt`) or a carry
-(`carryCell`):
-
-* `head_cells`: the first two cells and the first carry, from the root's lanes;
-* `pair_cells`: a pair's three cells and the next carry, from the carry and the two elements'
-  pieces;
-* `odd_cells`, `even_cell`: the last cells, for an odd and an even number of variables;
-* `ood_cells`: the four words an out-of-domain coordinate's hash starts from.
+`lean_pcs_claim` writes the claim's cells as sums of pieces: the root's lanes two bytes up, then for
+each pair of elements three cells and a carry, the two lanes the next pair's first cell starts from.
+Each such sum is a cell of the claim's digits (`cellAt`) or a carry (`carryCell`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

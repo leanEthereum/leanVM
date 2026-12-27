@@ -23,15 +23,8 @@ import LeanVM.Guest.Data.Consts
 `lean_pcs_claim`'s body has one `match`, on its first parameter, of seventeen arms of constants, and one
 branch, whose zero arm calls `lean_pcs_odd_value` and whose other arm copies the last carry and the
 value. At a valuation whose selector is `g^r` and whose branch condition vanishes exactly when `b`
-holds, the body walks the flat list `claimPath r b`: the `match` replaced by its arm `r`
-(`Memory.selL`), the branch by its condition and its taken arm (`brPath`).
-
-* `brPath`, `selL_brPath`, `walk_selBr`: a body with a selector and branches of one known
-  condition walks its flat list;
-* `obs_getD`: an observed value's word;
-* `claim_walk`: `lean_pcs_claim`'s walk; `claim_flat`, `claim_allocs`, `claim_loads`, `claim_calls`,
-  `claim_pops`: the flat list's facts, at every arm and both branches, in terms of the function's
-  parameters and observed values (`co k`).
+holds, the body walks the flat list `claimPath r b`, whose allocations, loads, calls and pops are
+given at every arm and both branches.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

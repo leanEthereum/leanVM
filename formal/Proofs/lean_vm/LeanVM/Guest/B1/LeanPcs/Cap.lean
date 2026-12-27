@@ -19,24 +19,11 @@ import Mathlib.Tactic.Ring
 /-!
 # The cap of a leanPCS level
 
-`lean_pcs_cap_hints(depth)` allocates a cap's two buffers, hints its nodes and flags, checks them by
-`lean_pcs_cap(cap, flags, nodes_g)` and returns the cap with the pointers to its leaves and their flags:
-node `x`'s three cells at the cells `3 x` on of `cap`, the root `x = 1`, its flag at the cell `x`
-of `flags`. The loop `lean_pcs_cap_loop0` runs over the nodes `1 ≤ x < nodes`, the cap's
-leaves `nodes ≤ x < 2 nodes` left to the queries (`lean_pcs_reach`).
-
-* `lean_pcs_cap_loop_iff`, `lean_pcs_cap_iff`: the loop's body and the function, from their core IR;
-* `CapStep`: what the loop checks of the node `x`. A flagged node is the hash of its children
-  (`lean_pcs_cap_node`), and an unflagged one has its children's flags zero;
-* **`lean_pcs_cap_sound`**, `lean_pcs_cap_complete`: the function's relation and every node below `nodes`
-  passing `CapStep`, each way;
-* `capFlagAt`: a node's flag read off memory. **`capHeap_of_steps`**, **`lean_pcs_cap_capHeap`**: the
-  cap's nodes read off memory (`capNode`, the witness's reading) and these flags satisfy `CapHeap`,
-  so `CapHeap.capOk` gives `LeanPcs.CapOk` of them;
-* `MeaningLeanPcsCapHints`, **`lean_pcs_cap_hints_holds`**: the hints constrain nothing, the root's flag
-  is `1`, `lean_pcs_cap` holds on the two buffers and the count of the cap's leaves, and the returned
-  pointers are the leaves' and their flags'. **`capHints_capHeap`**: so the cap it returns
-  satisfies `CapHeap`.
+`lean_pcs_cap_hints(depth)` hints a cap's nodes and flags and checks them by `lean_pcs_cap`: node
+`x`'s three cells are at the cells `3 x` on of `cap`, the root `x = 1`, and its flag at the cell `x`
+of `flags`. Every node above the cap's leaves passes `CapStep`: flagged, it is the hash of its
+children, and unflagged, its children are unflagged. So the nodes and flags read off memory satisfy
+`CapHeap` (`capHints_capHeap`); the cap's leaves are left to the queries (`lean_pcs_reach`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -272,9 +259,8 @@ theorem lean_pcs_cap_capHeap {rd : Reader} {cap flags : E} {rets : List E} {cd :
 
 /-! ## The hints, checked -/
 
-/-- **`lean_pcs_cap_hints()`** at a cap of `depth` levels: it returns the cap's buffer, the pointer to
-its leaves, `3 · 2^depth` cells on, and the pointer to their flags, `2^depth` cells into the flags'
-buffer; the first cell of each buffer is `0`, the root's flag is `1`, and `lean_pcs_cap` holds on the
+/-- **`lean_pcs_cap_hints()`** at a cap of `depth` levels: it returns the cap's buffer and the
+pointers to its leaves and to their flags, the root's flag is `1`, and `lean_pcs_cap` holds on the
 two buffers and `g^(2^depth)`, the count of the cap's leaves. Its hints constrain nothing. -/
 def MeaningLeanPcsCapHints (depth : ℕ) (rd : Reader) : List E → List E → Prop
   | [], rets => ∃ cap flags : E,

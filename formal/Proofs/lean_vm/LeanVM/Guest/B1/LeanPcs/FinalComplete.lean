@@ -16,19 +16,9 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_final`, completely
 
-The converse of `Final.lean`, at the body.
-
-* `FinalWords`: the words of a call, those its body loads, allocates and gets back from its
-  callees.
-* `finalRuns rd W`, `finalVal rd W`: the body's honest valuation, by its runs: each named value's
-  word, and the words of each range check and of the inline grind from its first value on
-  (`valOfRuns`).
-* `FinalValAt`, `finalVal_at`: a valuation that holds those runs, and the values a proof reads of
-  it, each named for what it holds.
-* `FinalWords.Ok`, `FinalMem`: the words are an honest final level's, and the memory holds them.
-* **`final_body_complete`**: at that valuation the body holds, its calls unconstrained, on a memory
-  defined below `2^16` (`LowDef`) that holds the words: `finalLoads_holds`, `finalChecks_holds`,
-  `finalMessage_holds`, `finalQueries_holds`, `finalClosing_holds`.
+The converse of `Final.lean`, at the body: at its honest valuation (`finalVal`, given by its runs),
+its calls unconstrained, the body holds on a memory defined below `2^16` that holds the words of an
+honest final level (`final_body_complete`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -43,12 +33,8 @@ open _root_.LeanPcs
 
 /-! ## The honest valuation -/
 
-/-- **The words of a `lean_pcs_final` call**: its record `lv`, shape `ls`, point `pt` and the tables;
-the record's sponge, cursor and claim; the shape's counts, as exponents, the squeezes as the
-record stores them, less two, and its two selectors;
-the two buffers; what the fold rounds, the message, the positions, the tree and the closing return:
-pointers to sponges' runs (`p1`, `p2`, `p3`), cursors, claims, the positions' first word, the
-proof-of-work lane, the root's three cells, the closing claim and the polynomial's value. -/
+/-- **The words of a `lean_pcs_final` call**: those its body loads, allocates and gets back from its
+callees, the shape's counts as exponents and the squeezes as the record stores them, less two. -/
 structure FinalWords where
   lv : E
   ls : E

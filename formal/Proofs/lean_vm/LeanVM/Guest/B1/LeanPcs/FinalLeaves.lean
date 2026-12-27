@@ -27,18 +27,10 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # Two callees of `lean_pcs_final`, placed
 
-At the final level of `2^n` words, `Y = residualVars n`, on the accepted level `H`
-(`FinalHonest`), each of these callees of `lean_pcs_final` is complete, placed, at its leaf of
-`finalShp`, popping nothing and exact at every node:
-
-* `opening_message_placed`: `opening_message__L{2^Y}_L1` reads the final polynomial and the query
-  nonce at the cursor, copies the polynomial and returns a pointer to the run of the state the
-  positions are drawn from;
-* `lean_pcs_final_folds_placed`: `lean_pcs_final_folds__L{Y}` writes the polynomial's scaled copy in its own
-  buffer and checks each query's fold against it, a node of the `final_folds` it calls.
-
-The message's frame, and the checks' frame, buffer and `final_folds`' frames, are compared with
-their leaves' bounds by the kernel (`messageOk_all`, `finalFoldsOk_all`).
+At the final level of `2^n` words, on the accepted level `H` (`FinalHonest`), the final polynomial's
+message (`opening_message_placed`) and the queries' checks (`lean_pcs_final_folds_placed`) are
+complete, placed, each at its leaf of `finalShp`, popping nothing and exact at every node. The
+kernel compares their frames with their leaves' bounds (`messageOk_all`, `finalFoldsOk_all`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

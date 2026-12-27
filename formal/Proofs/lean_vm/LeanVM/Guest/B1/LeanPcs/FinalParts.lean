@@ -23,24 +23,12 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_final_folds`
 
-The final level of leanPCS's opening checks every query's row against the final polynomial, of
-`yr` variables, `1 ≤ yr ≤ LEAN_PCS_YR_CAP` (`LeanVM/Guest/Program/`).
-`lean_pcs_final_folds(queries, msg, n_g, yr)` allocates `2^yr` cells, writes there the polynomial's
-coefficients at `msg`, coefficient `c` times the normalizers of the basis elements whose bits `c`
-has (`hsNorm`), a product of the table's inverses folded into one constant, and calls
-`final_folds__L{yr}` on that copy: every query's fold is the scaled polynomial's value at its
-position (`MeaningFinalFolds`).
-
-* `scaledSteps`: the copy's statements, by recursion on the coefficients; `scaledEnd`: the next
-  value after them; `mem_scaledSteps`: a step is a load, a constant or a product.
-* `finalFoldsPre yr ff`, `finalFoldsBody yr ff`: the body, a template over `yr`
-  (`finalFoldsTable_ok`, the kernel's check of the specializations).
-* `MeaningLeanPcsFinalFolds yr`; **`lean_pcs_final_folds_sound`**.
-* `scaledVals`, `scaledSteps_complete`: the copy's honest values, at which its statements hold on
-  a memory that holds both copies; `scaledW`: the copy; `finalFoldsVal`,
-  `finalFoldsPre_complete`: the body's honest valuation, at which it holds.
-* **`final_check`**: on the polynomial `fold` at `msg`, a query at the position `q` has the fold
-  `novelEval fold (subspaceAt yr (K.ofBits q))`, what the verifier requires.
+The final level of a leanPCS opening proof checks every query's row against the final polynomial, of
+`yr` variables, `1 ≤ yr ≤ LEAN_PCS_YR_CAP`. `lean_pcs_final_folds(queries, msg, n_g, yr)` copies the
+polynomial's coefficients at `msg`, coefficient `c` times the normalizers of the basis elements
+whose bits `c` has (`hsNorm`), and calls `final_folds__L{yr}` on that copy. So a query at the
+position `q` has the fold `novelEval fold (subspaceAt yr (K.ofBits q))`, what the verifier requires
+(`final_check`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
