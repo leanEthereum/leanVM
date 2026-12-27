@@ -46,7 +46,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 ## Proving
 
 - Prebuilt packages hold the prover once per CPU tier and run the fastest one the CPU supports, except Python, Java and .NET on Windows. A source build gets the tiers with `RUSTC_WRAPPER` set to the checkout's `scripts/tier-rustc` (not on Windows), or matches them with `RUSTFLAGS="-C target-cpu=native"` on the proving machine.
-- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening, `1` a child's claim or statement. At most 24 children fit, and at most 16 raw openings.
+- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `1` a child's claim or statement. At most 24 children fit, and at most 16 raw opening proofs.
 - `setup(threads)`, before the first aggregation, leanPCS commitment or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs, leanPCS commitments and leanPCS openings run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
@@ -55,7 +55,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 
 ## leanPCS
 
-leanPCS is a polynomial commitment on leanVM's WHIR, with 160 bits of security. A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states that `f` takes a value at a point, and an opening proves a claim. A statement is the hash of an ordered list of 1 to 16 claims: an aggregate proves statements, and the aggregation that adds one verifies the opening of each of its claims. leanPCS is not zero knowledge: an opening reveals linear functions of the words.
+leanPCS is a polynomial commitment on leanVM's WHIR, with 160 bits of security. A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states that `f` takes a value at a point, and an opening proof proves a claim. A statement is the hash of an ordered list of 1 to 16 claims: an aggregate proves statements, and the aggregation that adds one verifies the opening proof of each of its claims. leanPCS is not zero knowledge: an opening proof reveals linear functions of the words.
 
 In Python (each binding's README has the example in its language):
 
@@ -63,14 +63,14 @@ In Python (each binding's README has the example in its language):
 from array import array
 import py_lean_pq as lpq
 
-committed = lpq.pcs_commit(array("Q", range(1 << 16)))  # 2^16 words
+committed = lpq.leanpcs_commit(array("Q", range(1 << 16)))  # 2^16 words
 commitment = committed.commitment()  # 64 bytes
-claim, opening = committed.open(bytes(24 * 16))  # at a point of 16 elements; a commitment opens once
-lpq.pcs_verify(claim, opening)
+claim, opening_proof = committed.open(bytes(24 * 16))  # at a point of 16 elements; a commitment opens once
+lpq.leanpcs_verify(claim, opening_proof)
 
-statement = lpq.pcs_statement([claim])  # 40 bytes
-node = lpq.aggregate(pcs_openings=[[(claim, opening)]])  # one list of (claim, opening) per statement
-received = lpq.Aggregate.from_bytes(node.to_bytes(), pcs_statements=[statement])
+statement = lpq.leanpcs_statement([claim])  # 40 bytes
+node = lpq.aggregate(leanpcs_opening_proofs=[[(claim, opening_proof)]])  # one list of (claim, opening_proof) per statement
+received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[statement])
 ```
 
 Words are unsigned 64-bit integers, bit `i` of a word its coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`. Everything else is bytes:
@@ -81,14 +81,14 @@ Words are unsigned 64-bit integers, bit `i` of a word its coefficient of `x^i` i
 | point | `24 n` | `n` elements |
 | commitment | 64 | the Merkle root of the encoded words (40), then the value of `f` at the out-of-domain point the root fixes (one element) |
 | claim | `90 + 24 n` | the version `1` (1 byte), `n` (1 byte), the commitment, the point, the value (one element) |
-| opening | depends on `n` | the proof of a claim |
+| opening proof | depends on `n` | the proof of a claim |
 | statement | 40 | the hash of a list of claims |
 
 - A verifier that holds a commitment, a point and a value builds the claim from them.
 - `commit` refuses a number of words that is not `2^n` with `16 <= n <= 32`, and `open` a point that is not `24 n` bytes. A commitment opens once: commit again for another point. It holds the words, 8 bytes each, and their encoding besides until it is opened or released: a commitment larger than the free memory can get the process killed.
-- `verify` refuses bytes that are not a claim, and an opening that does not prove the claim.
+- `verify` refuses bytes that are not a claim, and an opening proof that does not prove the claim.
 - A statement keeps the order and the repeats of its claims: `[a, b]`, `[b, a]` and `[a, a]` are three statements.
-- `aggregate` takes the raw openings, one list per statement ([Proving](#proving) for how many). It verifies each before proving and names one that does not verify by its statement and its index there. The result proves the statement of each list and its children's statements, not the claims: keep the claims to check a statement against them.
+- `aggregate` takes the raw opening proofs, one list per statement ([Proving](#proving) for how many). It verifies each before proving and names one that does not verify by its statement and its index there. The result proves the statement of each list and its children's statements, not the claims: keep the claims to check a statement against them.
 - An aggregate lists its statements sorted by their bytes. `aggregate_only` keeps exactly the statements it is given, and `from_bytes` accepts exactly the statements it is given, in any order.
 - `commit` and `open` run on the prover's threads, under the rules of an aggregation ([Proving](#proving)): `setup` first chooses the thread count, and a process forked after the prover started cannot commit or open. `verify` and `statement` need no prover.
 

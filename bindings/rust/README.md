@@ -66,7 +66,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) openings before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
+- `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
 - `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
@@ -75,27 +75,27 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 ## leanPCS
 
 ```rust
-use lean_pq::{aggregate, pcs, Aggregate};
+use lean_pq::{aggregate, leanpcs, Aggregate};
 
 let words: Vec<u64> = (0..1 << 16).collect(); // 2^n words, 16 <= n <= 32
-let committed = pcs::commit(words)?;
+let committed = leanpcs::commit(words)?;
 let commitment = committed.commitment(); // 64 bytes
 
 let point = [0; 24 * 16]; // n elements of 24 bytes each
-let (claim, opening) = committed.open(&point)?; // a commitment opens once
-claim.verify(&opening)?;
+let (claim, opening_proof) = committed.open(&point)?; // a commitment opens once
+claim.verify(&opening_proof)?;
 
-let statement = pcs::statement(&[claim.clone()])?; // 40 bytes
-let node = aggregate(&[], &[], &[], &[vec![(claim, opening)]])?; // one list of openings per statement
-assert_eq!(node.pcs_statements(), [statement]);
+let statement = leanpcs::statement(&[claim.clone()])?; // 40 bytes
+let node = aggregate(&[], &[], &[], &[vec![(claim, opening_proof)]])?; // one list of opening proofs per statement
+assert_eq!(node.leanpcs_statements(), [statement]);
 let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- The bytes of an element, a point, a commitment, a claim and a statement, the limits and what each call refuses: [leanPCS](../README.md#leanpcs). The limits are `pcs::MIN_VARIABLES`, `pcs::MAX_VARIABLES`, `pcs::MAX_CLAIMS_PER_STATEMENT` and `pcs::MAX_RAW_OPENINGS`.
+- The bytes of an element, a point, a commitment, a claim and a statement, the limits and what each call refuses: [leanPCS](../README.md#leanpcs). The limits are `leanpcs::MIN_VARIABLES`, `leanpcs::MAX_VARIABLES`, `leanpcs::MAX_CLAIMS_PER_STATEMENT` and `leanpcs::MAX_RAW_OPENING_PROOFS`.
 - `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
-- `open` takes `&self` and opens once: a second call fails with `Error::PcsOpened`, and `commitment` still answers.
-- An opening that does not verify fails `aggregate` with `Error::InvalidPcsInput`, which names its statement and its index there.
+- `open` takes `&self` and opens once: a second call fails with `Error::LeanpcsOpened`, and `commitment` still answers.
+- An opening proof that does not verify fails `aggregate` with `Error::InvalidLeanpcsInput`, which names its statement and its index there.
 
 ## Build and test
 

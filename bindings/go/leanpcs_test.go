@@ -15,12 +15,12 @@ import (
 )
 
 // The vectors are pinned across the bindings.
-var pcsVectors = []struct {
-	seed          uint64
-	commitment    string
-	value         string
-	openingLen    int
-	openingSHA256 string
+var leanpcsVectors = []struct {
+	seed               uint64
+	commitment         string
+	value              string
+	openingProofLen    int
+	openingProofSHA256 string
 }{
 	{
 		1,
@@ -39,33 +39,33 @@ var pcsVectors = []struct {
 }
 
 const (
-	pcsS12 = "d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6"
-	pcsS21 = "6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258"
-	pcsS1  = "d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c"
-	pcsS11 = "08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec"
+	leanpcsS12 = "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca"
+	leanpcsS21 = "14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab"
+	leanpcsS1  = "d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1"
+	leanpcsS11 = "353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877"
 )
 
-const pcsMalformed = "leanpq: malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
+const leanpcsMalformed = "leanpq: malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
 
-// pcsOpenedClaims opens both vectors' commitments, once for all the tests.
-var pcsOpenedClaims = sync.OnceValues(func() (opened [2]PcsOpenedClaim, err error) {
-	for i, vector := range pcsVectors {
-		committed, err := PcsCommit(pcsWords(vector.seed))
+// leanpcsOpenedClaims opens both vectors' commitments, once for all the tests.
+var leanpcsOpenedClaims = sync.OnceValues(func() (opened [2]LeanpcsOpenedClaim, err error) {
+	for i, vector := range leanpcsVectors {
+		committed, err := LeanpcsCommit(leanpcsWords(vector.seed))
 		if err != nil {
 			return opened, err
 		}
 		defer committed.Close()
-		if opened[i].Claim, opened[i].Opening, err = committed.Open(pcsPoint(vector.seed)); err != nil {
+		if opened[i].Claim, opened[i].OpeningProof, err = committed.Open(leanpcsPoint(vector.seed)); err != nil {
 			return opened, err
 		}
 	}
 	return opened, nil
 })
 
-func TestPcsVectors(t *testing.T) {
-	opened := mustPcsOpenedClaims(t)
-	for i, vector := range pcsVectors {
-		committed := mustPcsCommit(t, pcsWords(vector.seed))
+func TestLeanpcsVectors(t *testing.T) {
+	opened := mustLeanpcsOpenedClaims(t)
+	for i, vector := range leanpcsVectors {
+		committed := mustLeanpcsCommit(t, leanpcsWords(vector.seed))
 		commitment, err := committed.Commitment()
 		if err != nil {
 			t.Fatal(err)
@@ -73,92 +73,92 @@ func TestPcsVectors(t *testing.T) {
 		if got := hex.EncodeToString(commitment[:]); got != vector.commitment {
 			t.Fatalf("commitment %d = %s, want %s", vector.seed, got, vector.commitment)
 		}
-		claim, opening := opened[i].Claim, opened[i].Opening
+		claim, openingProof := opened[i].Claim, opened[i].OpeningProof
 		want := append([]byte{1, 16}, commitment[:]...)
-		want = append(want, pcsPoint(vector.seed)...)
+		want = append(want, leanpcsPoint(vector.seed)...)
 		want = append(want, unhex(t, vector.value)...)
 		if !bytes.Equal(claim, want) {
 			t.Fatalf("claim %d = %x, want %x", vector.seed, claim, want)
 		}
-		if len(opening) != vector.openingLen {
-			t.Fatalf("opening %d has %d bytes, want %d", vector.seed, len(opening), vector.openingLen)
+		if len(openingProof) != vector.openingProofLen {
+			t.Fatalf("opening proof %d has %d bytes, want %d", vector.seed, len(openingProof), vector.openingProofLen)
 		}
-		if sum := sha256.Sum256(opening); hex.EncodeToString(sum[:]) != vector.openingSHA256 {
-			t.Fatalf("opening %d has SHA-256 %x, want %s", vector.seed, sum, vector.openingSHA256)
+		if sum := sha256.Sum256(openingProof); hex.EncodeToString(sum[:]) != vector.openingProofSHA256 {
+			t.Fatalf("opening proof %d has SHA-256 %x, want %s", vector.seed, sum, vector.openingProofSHA256)
 		}
-		if err := PcsVerify(claim, opening); err != nil {
-			t.Fatalf("opening %d must verify: %v", vector.seed, err)
+		if err := LeanpcsVerify(claim, openingProof); err != nil {
+			t.Fatalf("opening proof %d must verify: %v", vector.seed, err)
 		}
 	}
 	c1, c2 := opened[0].Claim, opened[1].Claim
 
-	s12, s21, s1, s11 := mustPcsStatement(t, c1, c2), mustPcsStatement(t, c2, c1), mustPcsStatement(t, c1), mustPcsStatement(t, c1, c1)
+	s12, s21, s1, s11 := mustLeanpcsStatement(t, c1, c2), mustLeanpcsStatement(t, c2, c1), mustLeanpcsStatement(t, c1), mustLeanpcsStatement(t, c1, c1)
 	for _, check := range []struct {
 		statement [40]byte
 		want      string
-	}{{s12, pcsS12}, {s21, pcsS21}, {s1, pcsS1}, {s11, pcsS11}} {
+	}{{s12, leanpcsS12}, {s21, leanpcsS21}, {s1, leanpcsS1}, {s11, leanpcsS11}} {
 		if got := hex.EncodeToString(check.statement[:]); got != check.want {
 			t.Fatalf("statement = %s, want %s", got, check.want)
 		}
 	}
 }
 
-func TestPcsRejectsBadInput(t *testing.T) {
-	opened := mustPcsOpenedClaims(t)
-	c1, c2, o1, o2 := opened[0].Claim, opened[1].Claim, opened[0].Opening, opened[1].Opening
+func TestLeanpcsRejectsBadInput(t *testing.T) {
+	opened := mustLeanpcsOpenedClaims(t)
+	c1, c2, o1, o2 := opened[0].Claim, opened[1].Claim, opened[0].OpeningProof, opened[1].OpeningProof
 
 	for _, count := range []int{1<<16 - 1, 1 << 15, 3 << 15, 0} {
-		refused, err := PcsCommit(make([]uint64, count))
+		refused, err := LeanpcsCommit(make([]uint64, count))
 		refused.Close()
-		wantPcsError(t, err, fmt.Sprintf("leanpq: leanPCS commits to 2^n words with 16 <= n <= 32, got %d words", count))
+		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: leanPCS commits to 2^n words with 16 <= n <= 32, got %d words", count))
 	}
-	committed := mustPcsCommit(t, pcsWords(1))
-	point := pcsPoint(1)
+	committed := mustLeanpcsCommit(t, leanpcsWords(1))
+	point := leanpcsPoint(1)
 	for _, length := range []int{383, 24 * 15} {
 		_, _, err := committed.Open(point[:length])
-		wantPcsError(t, err, fmt.Sprintf("leanpq: leanPCS point must be 384 bytes, got %d", length))
+		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: leanPCS point must be 384 bytes, got %d", length))
 	}
 	if claim, _, err := committed.Open(point); err != nil || !bytes.Equal(claim, c1) {
 		t.Fatalf("a refused point must leave the commitment to open: %v", err)
 	}
 	_, _, err := committed.Open(point)
-	wantPcsError(t, err, "leanpq: this leanPCS commitment is already opened")
-	if commitment, err := committed.Commitment(); err != nil || hex.EncodeToString(commitment[:]) != pcsVectors[0].commitment {
+	wantLeanpcsError(t, err, "leanpq: this leanPCS commitment is already opened")
+	if commitment, err := committed.Commitment(); err != nil || hex.EncodeToString(commitment[:]) != leanpcsVectors[0].commitment {
 		t.Fatalf("an opened commitment must keep its bytes: %v", err)
 	}
 	copied := *committed
 	committed.Close()
 	_, err = copied.Commitment()
-	wantPcsError(t, err, errClosed("leanPCS commitment").Error())
+	wantLeanpcsError(t, err, errClosed("leanPCS commitment").Error())
 	copied.Close()
 
 	tampered := bytes.Clone(o1)
 	tampered[len(tampered)-1] ^= 1
 	for _, check := range [][2][]byte{{c1, tampered}, {c1, o2}, {c2, o1}, {c1, nil}} {
-		wantPcsError(t, PcsVerify(check[0], check[1]), "leanpq: leanPCS opening does not verify")
+		wantLeanpcsError(t, LeanpcsVerify(check[0], check[1]), "leanpq: leanPCS opening proof does not verify")
 	}
 	version, variables := bytes.Clone(c1), bytes.Clone(c1)
 	version[0], variables[1] = 2, 15
 	for _, malformed := range [][]byte{c1[:len(c1)-1], version, variables, nil} {
-		wantPcsError(t, PcsVerify(malformed, o1), pcsMalformed)
-		_, err := PcsStatement([][]byte{malformed})
-		wantPcsError(t, err, pcsMalformed)
+		wantLeanpcsError(t, LeanpcsVerify(malformed, o1), leanpcsMalformed)
+		_, err := LeanpcsStatement([][]byte{malformed})
+		wantLeanpcsError(t, err, leanpcsMalformed)
 	}
 	for _, count := range []int{0, 17} {
-		_, err := PcsStatement(repeat(c1, count))
-		wantPcsError(t, err, fmt.Sprintf("leanpq: a leanPCS statement takes 1 to 16 claims, got %d", count))
+		_, err := LeanpcsStatement(repeat(c1, count))
+		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: a leanPCS statement takes 1 to 16 claims, got %d", count))
 	}
-	if _, err := PcsStatement(repeat(c1, 16)); err != nil {
+	if _, err := LeanpcsStatement(repeat(c1, 16)); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func TestPcsAggregates(t *testing.T) {
-	opened := mustPcsOpenedClaims(t)
+func TestLeanpcsAggregates(t *testing.T) {
+	opened := mustLeanpcsOpenedClaims(t)
 	first, second := opened[0], opened[1]
 	c1, c2 := first.Claim, second.Claim
-	s12, s21, s1 := mustPcsStatement(t, c1, c2), mustPcsStatement(t, c2, c1), mustPcsStatement(t, c1)
-	leaf, err := AggregateSignatures(nil, nil, nil, [][]PcsOpenedClaim{{first, second}})
+	s12, s21, s1 := mustLeanpcsStatement(t, c1, c2), mustLeanpcsStatement(t, c2, c1), mustLeanpcsStatement(t, c1)
+	leaf, err := AggregateSignatures(nil, nil, nil, [][]LeanpcsOpenedClaim{{first, second}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestPcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]PcsOpenedClaim{{first}},
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]LeanpcsOpenedClaim{{first}},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -241,34 +241,34 @@ func TestPcsAggregates(t *testing.T) {
 	}
 }
 
-// Raw openings are verified, and the limits refused, before any proving.
-func TestPcsAggregationRefusesBadOpenings(t *testing.T) {
-	opened := mustPcsOpenedClaims(t)
+// Raw opening proofs are verified, and the limits refused, before any proving.
+func TestLeanpcsAggregationRefusesBadOpeningProofs(t *testing.T) {
+	opened := mustLeanpcsOpenedClaims(t)
 	first, second := opened[0], opened[1]
-	tampered := bytes.Clone(second.Opening)
+	tampered := bytes.Clone(second.OpeningProof)
 	tampered[len(tampered)-1] ^= 1
 
-	sixteen := make([]PcsOpenedClaim, 16)
+	sixteen := make([]LeanpcsOpenedClaim, 16)
 	for i := range sixteen {
 		sixteen[i] = first
 	}
 	for _, check := range []struct {
-		pcsOpenings [][]PcsOpenedClaim
-		want        string
+		leanpcsOpeningProofs [][]LeanpcsOpenedClaim
+		want                 string
 	}{
-		{[][]PcsOpenedClaim{{first}, {second, {second.Claim, tampered}}}, "leanpq: leanPCS opening 1 of statement 1 does not verify"},
-		{[][]PcsOpenedClaim{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS openings, got 17"},
-		{[][]PcsOpenedClaim{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
-		{[][]PcsOpenedClaim{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
+		{[][]LeanpcsOpenedClaim{{first}, {second, {second.Claim, tampered}}}, "leanpq: leanPCS opening proof 1 of statement 1 does not verify"},
+		{[][]LeanpcsOpenedClaim{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS opening proofs, got 17"},
+		{[][]LeanpcsOpenedClaim{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
+		{[][]LeanpcsOpenedClaim{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
 	} {
-		refused, err := AggregateSignatures(nil, nil, nil, check.pcsOpenings)
+		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs)
 		refused.Close()
-		wantPcsError(t, err, check.want)
+		wantLeanpcsError(t, err, check.want)
 	}
 }
 
-// pcsWords returns the 2^16 words seed, seed+1, ...
-func pcsWords(seed uint64) []uint64 {
+// leanpcsWords returns the 2^16 words seed, seed+1, ...
+func leanpcsWords(seed uint64) []uint64 {
 	words := make([]uint64, 1<<16)
 	for i := range words {
 		words[i] = uint64(i) + seed
@@ -276,8 +276,8 @@ func pcsWords(seed uint64) []uint64 {
 	return words
 }
 
-// pcsPoint returns the 16 elements whose coordinate j is (j+seed, 1, 2), 24 bytes each.
-func pcsPoint(seed uint64) []byte {
+// leanpcsPoint returns the 16 elements whose coordinate j is (j+seed, 1, 2), 24 bytes each.
+func leanpcsPoint(seed uint64) []byte {
 	var point []byte
 	for j := range uint64(16) {
 		point = binary.BigEndian.AppendUint64(point, 2)
@@ -287,18 +287,18 @@ func pcsPoint(seed uint64) []byte {
 	return point
 }
 
-func mustPcsOpenedClaims(t *testing.T) [2]PcsOpenedClaim {
+func mustLeanpcsOpenedClaims(t *testing.T) [2]LeanpcsOpenedClaim {
 	t.Helper()
-	opened, err := pcsOpenedClaims()
+	opened, err := leanpcsOpenedClaims()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return opened
 }
 
-func mustPcsCommit(t *testing.T, words []uint64) *PcsCommitted {
+func mustLeanpcsCommit(t *testing.T, words []uint64) *LeanpcsCommitted {
 	t.Helper()
-	committed, err := PcsCommit(words)
+	committed, err := LeanpcsCommit(words)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,16 +306,16 @@ func mustPcsCommit(t *testing.T, words []uint64) *PcsCommitted {
 	return committed
 }
 
-func mustPcsStatement(t *testing.T, claims ...[]byte) [40]byte {
+func mustLeanpcsStatement(t *testing.T, claims ...[]byte) [40]byte {
 	t.Helper()
-	statement, err := PcsStatement(claims)
+	statement, err := LeanpcsStatement(claims)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return statement
 }
 
-func wantPcsError(t *testing.T, err error, want string) {
+func wantLeanpcsError(t *testing.T, err error, want string) {
 	t.Helper()
 	if err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
@@ -324,7 +324,7 @@ func wantPcsError(t *testing.T, err error, want string) {
 
 func wantStatements(t *testing.T, aggregate *Aggregate, want ...[40]byte) {
 	t.Helper()
-	statements, err := aggregate.PcsStatements()
+	statements, err := aggregate.LeanpcsStatements()
 	if err != nil {
 		t.Fatal(err)
 	}

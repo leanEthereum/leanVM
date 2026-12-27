@@ -117,7 +117,7 @@ pub enum Error {
 
     /// leanPCS was asked to commit to a number of words that is not `2^n` with `16 <= n <= 32`.
     #[error("leanPCS commits to 2^n words with 16 <= n <= 32, got {count} words")]
-    InvalidPcsWords {
+    InvalidLeanpcsWords {
         /// The number of words supplied.
         count: usize,
     },
@@ -125,38 +125,38 @@ pub enum Error {
     /// The bytes are not a leanPCS claim: another version, a number of variables outside 16 to
     /// 32, or a length other than the one they give.
     #[error("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words")]
-    MalformedPcsClaim,
+    MalformedLeanpcsClaim,
 
-    /// A leanPCS opening does not verify.
-    #[error("leanPCS opening does not verify")]
-    PcsVerify,
+    /// A leanPCS opening proof does not verify.
+    #[error("leanPCS opening proof does not verify")]
+    LeanpcsVerify,
 
-    /// A leanPCS commitment was opened a second time: `pcs::Committed::open` opens once.
+    /// A leanPCS commitment was opened a second time: `leanpcs::Committed::open` opens once.
     #[error("this leanPCS commitment is already opened")]
-    PcsOpened,
+    LeanpcsOpened,
 
     /// A leanPCS statement was asked for over no claim or more than 16.
     #[error("a leanPCS statement takes 1 to 16 claims, got {count}")]
-    PcsClaimCount {
+    LeanpcsClaimCount {
         /// The number of claims supplied.
         count: usize,
     },
 
-    /// A raw leanPCS opening handed to aggregation does not verify.
-    #[error("leanPCS opening {index} of statement {statement} does not verify")]
-    InvalidPcsInput {
-        /// Position of the opening's list in `pcs_openings`, which has one list per statement.
+    /// A raw leanPCS opening proof handed to aggregation does not verify.
+    #[error("leanPCS opening proof {index} of statement {statement} does not verify")]
+    InvalidLeanpcsInput {
+        /// Position of the opening proof's list in `leanpcs_opening_proofs`, which has one list per statement.
         statement: usize,
-        /// Position of the opening in that list.
+        /// Position of the opening proof in that list.
         index: usize,
     },
 
-    /// One aggregation was given more raw leanPCS openings than one proof verifies.
-    #[error("aggregation takes at most {max} raw leanPCS openings, got {count}")]
-    TooManyPcsOpenings {
-        /// The number of openings supplied, over every statement.
+    /// One aggregation was given more raw leanPCS opening proofs than one proof verifies.
+    #[error("aggregation takes at most {max} raw leanPCS opening proofs, got {count}")]
+    TooManyLeanpcsOpeningProofs {
+        /// The number of opening proofs supplied, over every statement.
         count: usize,
-        /// The most openings one proof accepts.
+        /// The most opening proofs one proof accepts.
         max: usize,
     },
 
@@ -224,7 +224,7 @@ pub enum Encoding {
     /// A 6772-byte leanSPHINCS signature.
     SphincsSignature,
     /// A leanPCS point: 24 bytes for each of the `n` variables of its commitment.
-    PcsPoint,
+    LeanpcsPoint,
 }
 
 impl fmt::Display for Encoding {
@@ -237,7 +237,7 @@ impl fmt::Display for Encoding {
             Self::SphincsPublicKey => "leanSPHINCS public key",
             Self::SphincsSecretKey => "leanSPHINCS secret key",
             Self::SphincsSignature => "leanSPHINCS signature",
-            Self::PcsPoint => "leanPCS point",
+            Self::LeanpcsPoint => "leanPCS point",
         })
     }
 }

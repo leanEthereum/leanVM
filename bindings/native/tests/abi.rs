@@ -508,20 +508,20 @@ fn prefixed(bytes: &[u8]) -> Vec<u8> {
     [&len[..], bytes].concat()
 }
 
-/// One list of raw leanPCS openings as an aggregation takes it: its number of claims, then each
-/// claim and its opening, each after its length.
-fn pcs_opening_list(openings: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
-    let count = u32::try_from(openings.len()).unwrap().to_le_bytes();
-    let pairs = openings.iter().flat_map(|(claim, opening)| {
-        [prefixed(claim.as_ref()), prefixed(opening.as_ref())].concat()
+/// One list of raw leanPCS opening proofs as an aggregation takes it: its number of claims, then each
+/// claim and its opening proof, each after its length.
+fn leanpcs_opening_proof_list(opening_proofs: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
+    let count = u32::try_from(opening_proofs.len()).unwrap().to_le_bytes();
+    let pairs = opening_proofs.iter().flat_map(|(claim, opening_proof)| {
+        [prefixed(claim.as_ref()), prefixed(opening_proof.as_ref())].concat()
     });
     count.into_iter().chain(pairs).collect()
 }
 
 /// The vectors every binding's tests pin: the `2^16` words `i + seed`, and the point whose
-/// coordinate `j` is the element `(j + seed, 1, 2)`. `bindings/rust/tests/pcs.rs` says where the
+/// coordinate `j` is the element `(j + seed, 1, 2)`. `bindings/rust/tests/leanpcs.rs` says where the
 /// expected values come from.
-fn pcs_words_and_point(seed: u64) -> (Vec<u64>, Vec<u8>) {
+fn leanpcs_words_and_point(seed: u64) -> (Vec<u64>, Vec<u8>) {
     let words = (0..1 << 16).map(|i| i + seed).collect();
     let point = (0..16)
         .flat_map(|j| [2, 1, j + seed])
@@ -530,101 +530,119 @@ fn pcs_words_and_point(seed: u64) -> (Vec<u64>, Vec<u8>) {
     (words, point)
 }
 
-/// Commits to the vector's words and opens at its point: the claim and its opening.
-unsafe fn pcs_opening(seed: u64) -> (Vec<u8>, Vec<u8>) {
-    let (words, point) = pcs_words_and_point(seed);
+/// Commits to the vector's words and opens at its point: the claim and its opening proof.
+unsafe fn leanpcs_opening_proof(seed: u64) -> (Vec<u8>, Vec<u8>) {
+    let (words, point) = leanpcs_words_and_point(seed);
     let mut committed = ptr::null_mut();
     assert_eq!(
-        lpq_pcs_commit(words.as_ptr(), words.len(), &mut committed),
+        lpq_leanpcs_commit(words.as_ptr(), words.len(), &mut committed),
         OK
     );
-    let (mut claim, mut opening) = (LpqBuffer::default(), LpqBuffer::default());
+    let (mut claim, mut opening_proof) = (LpqBuffer::default(), LpqBuffer::default());
     assert_eq!(
-        lpq_pcs_committed_open(
+        lpq_leanpcs_committed_open(
             committed,
             point.as_ptr(),
             point.len(),
             &mut claim,
-            &mut opening
+            &mut opening_proof
         ),
         OK
     );
-    lpq_pcs_committed_destroy(committed);
-    (take(claim), take(opening))
+    lpq_leanpcs_committed_destroy(committed);
+    (take(claim), take(opening_proof))
 }
 
 /// The leanPCS statements an aggregate proves, as 40-byte records.
-unsafe fn pcs_statements(aggregate: *mut AggregateHandle) -> Vec<u8> {
+unsafe fn leanpcs_statements(aggregate: *mut AggregateHandle) -> Vec<u8> {
     let mut buffer = LpqBuffer::default();
-    assert_eq!(lpq_aggregate_pcs_statements(aggregate, &mut buffer), OK);
+    assert_eq!(lpq_aggregate_leanpcs_statements(aggregate, &mut buffer), OK);
     take(buffer)
 }
 
 #[test]
-fn native_abi_commits_opens_and_verifies_lean_pcs() {
+fn native_abi_commits_opens_and_verifies_leanpcs() {
     const COMMITMENT: &str = "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
                               f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f";
     const VALUE: &str = "0019894023964876000d628cda7e47f100802d6ed580eaaa";
     const S12: &str =
-        "d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6";
+        "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca";
     let _prover = prover();
     unsafe {
-        let (words, point) = pcs_words_and_point(1);
+        let (words, point) = leanpcs_words_and_point(1);
         // The words are read as bytes: here from an odd address.
         let mut unaligned = vec![0u8];
         unaligned.extend(words.iter().flat_map(|word| word.to_ne_bytes()));
         let mut committed = ptr::null_mut();
         assert_eq!(
-            lpq_pcs_commit(unaligned[1..].as_ptr().cast(), words.len(), &mut committed),
+            lpq_leanpcs_commit(unaligned[1..].as_ptr().cast(), words.len(), &mut committed),
             OK
         );
         let commitment = |committed| {
             let mut buffer = LpqBuffer::default();
-            assert_eq!(lpq_pcs_committed_commitment(committed, &mut buffer), OK);
+            assert_eq!(lpq_leanpcs_committed_commitment(committed, &mut buffer), OK);
             hex(&take(buffer))
         };
         assert_eq!(commitment(committed), COMMITMENT);
 
         // A call refused for an argument writes no buffer and leaves the commitment to open.
-        let (mut claim, mut opening) = (LpqBuffer::default(), LpqBuffer::default());
+        let (mut claim, mut opening_proof) = (LpqBuffer::default(), LpqBuffer::default());
         for len in [0, 360, 383, 385] {
             assert_error(
-                lpq_pcs_committed_open(committed, point.as_ptr(), len, &mut claim, &mut opening),
+                lpq_leanpcs_committed_open(
+                    committed,
+                    point.as_ptr(),
+                    len,
+                    &mut claim,
+                    &mut opening_proof,
+                ),
                 &format!("leanPCS point must be 384 bytes, got {len}"),
             );
         }
         // The point is a byte string as any other: its pointer and length are checked first.
         assert_error(
-            lpq_pcs_committed_open(committed, ptr::null(), 384, &mut claim, &mut opening),
+            lpq_leanpcs_committed_open(committed, ptr::null(), 384, &mut claim, &mut opening_proof),
             "point must not be null when its length is non-zero",
         );
         let len = usize::MAX;
         assert_error(
-            lpq_pcs_committed_open(committed, point.as_ptr(), len, &mut claim, &mut opening),
+            lpq_leanpcs_committed_open(
+                committed,
+                point.as_ptr(),
+                len,
+                &mut claim,
+                &mut opening_proof,
+            ),
             "point length overflow",
         );
-        for (claim, opening) in [
-            (ptr::null_mut(), &raw mut opening),
+        for (claim, opening_proof) in [
+            (ptr::null_mut(), &raw mut opening_proof),
             (&raw mut claim, ptr::null_mut()),
         ] {
             assert_error(
-                lpq_pcs_committed_open(committed, point.as_ptr(), point.len(), claim, opening),
+                lpq_leanpcs_committed_open(
+                    committed,
+                    point.as_ptr(),
+                    point.len(),
+                    claim,
+                    opening_proof,
+                ),
                 "buffer output pointer must not be null",
             );
         }
-        assert!(claim.data.is_null() && opening.data.is_null());
+        assert!(claim.data.is_null() && opening_proof.data.is_null());
 
         // It opens once, and keeps its commitment.
-        let open = |claim: &mut LpqBuffer, opening: &mut LpqBuffer| {
-            lpq_pcs_committed_open(committed, point.as_ptr(), point.len(), claim, opening)
+        let open = |claim: &mut LpqBuffer, opening_proof: &mut LpqBuffer| {
+            lpq_leanpcs_committed_open(committed, point.as_ptr(), point.len(), claim, opening_proof)
         };
-        assert_eq!(open(&mut claim, &mut opening), OK);
-        let (claim, opening) = (take(claim), take(opening));
+        assert_eq!(open(&mut claim, &mut opening_proof), OK);
+        let (claim, opening_proof) = (take(claim), take(opening_proof));
         assert_eq!(
             hex(&claim),
             format!("0110{COMMITMENT}{}{VALUE}", hex(&point))
         );
-        assert_eq!(opening.len(), 233_792);
+        assert_eq!(opening_proof.len(), 233_792);
         let (mut again, mut other) = (LpqBuffer::default(), LpqBuffer::default());
         assert_error(
             open(&mut again, &mut other),
@@ -632,25 +650,36 @@ fn native_abi_commits_opens_and_verifies_lean_pcs() {
         );
         assert!(again.data.is_null() && other.data.is_null());
         assert_eq!(commitment(committed), COMMITMENT);
-        lpq_pcs_committed_destroy(committed);
+        lpq_leanpcs_committed_destroy(committed);
 
-        // Verification: the opening, a changed one, and bytes that are not a claim.
-        let verify = |claim: &[u8], opening: &[u8]| {
-            lpq_pcs_verify(claim.as_ptr(), claim.len(), opening.as_ptr(), opening.len())
+        // Verification: the opening proof, a changed one, and bytes that are not a claim.
+        let verify = |claim: &[u8], opening_proof: &[u8]| {
+            lpq_leanpcs_verify(
+                claim.as_ptr(),
+                claim.len(),
+                opening_proof.as_ptr(),
+                opening_proof.len(),
+            )
         };
-        assert_eq!(verify(&claim, &opening), OK);
-        let mut tampered = opening.clone();
+        assert_eq!(verify(&claim, &opening_proof), OK);
+        let mut tampered = opening_proof.clone();
         *tampered.last_mut().unwrap() ^= 1;
-        assert_error(verify(&claim, &tampered), "leanPCS opening does not verify");
-        assert_error(verify(&claim, &[]), "leanPCS opening does not verify");
-        let malformed = lean_pq::Error::MalformedPcsClaim.to_string();
-        assert_error(verify(&claim[..claim.len() - 1], &opening), &malformed);
-        assert_error(verify(&[], &opening), &malformed);
+        assert_error(
+            verify(&claim, &tampered),
+            "leanPCS opening proof does not verify",
+        );
+        assert_error(verify(&claim, &[]), "leanPCS opening proof does not verify");
+        let malformed = lean_pq::Error::MalformedLeanpcsClaim.to_string();
+        assert_error(
+            verify(&claim[..claim.len() - 1], &opening_proof),
+            &malformed,
+        );
+        assert_error(verify(&[], &opening_proof), &malformed);
 
         // A statement: its claims in order, each after its length.
-        let (second, _) = pcs_opening(2);
+        let (second, _) = leanpcs_opening_proof(2);
         let statement = |claims: &[u8], out: &mut LpqBuffer| {
-            lpq_pcs_statement(claims.as_ptr(), claims.len(), out)
+            lpq_leanpcs_statement(claims.as_ptr(), claims.len(), out)
         };
         let mut buffer = LpqBuffer::default();
         let claims = [prefixed(&claim), prefixed(&second)].concat();
@@ -660,7 +689,7 @@ fn native_abi_commits_opens_and_verifies_lean_pcs() {
         for (count, claims) in [(0, vec![]), (17, prefixed(&claim).repeat(17))] {
             assert_error(
                 statement(&claims, &mut buffer),
-                &lean_pq::Error::PcsClaimCount { count }.to_string(),
+                &lean_pq::Error::LeanpcsClaimCount { count }.to_string(),
             );
         }
         assert_eq!(statement(&prefixed(&claim).repeat(16), &mut buffer), OK);
@@ -679,35 +708,36 @@ fn native_abi_commits_opens_and_verifies_lean_pcs() {
 }
 
 #[test]
-fn native_abi_aggregates_lean_pcs_openings() {
+fn native_abi_aggregates_leanpcs_opening_proofs() {
     let _prover = prover();
     unsafe {
-        let ((c1, o1), (c2, o2)) = (pcs_opening(1), pcs_opening(2));
+        let ((c1, o1), (c2, o2)) = (leanpcs_opening_proof(1), leanpcs_opening_proof(2));
         let statement = |claims: &[&Vec<u8>]| {
             let claims: Vec<u8> = claims.iter().flat_map(|claim| prefixed(claim)).collect();
             let mut buffer = LpqBuffer::default();
             assert_eq!(
-                lpq_pcs_statement(claims.as_ptr(), claims.len(), &mut buffer),
+                lpq_leanpcs_statement(claims.as_ptr(), claims.len(), &mut buffer),
                 OK
             );
             take(buffer)
         };
         let (s12, s1) = (statement(&[&c1, &c2]), statement(&[&c1]));
         let null: *const u8 = ptr::null();
-        let create = |children: &[*mut AggregateHandle], pcs_openings: &[u8], out: &mut *mut _| {
-            let (children, count) = (children.as_ptr(), children.len());
-            lpq_aggregate_create(
-                children,
-                count,
-                null,
-                0,
-                null,
-                0,
-                pcs_openings.as_ptr(),
-                pcs_openings.len(),
-                out,
-            )
-        };
+        let create =
+            |children: &[*mut AggregateHandle], leanpcs_opening_proofs: &[u8], out: &mut *mut _| {
+                let (children, count) = (children.as_ptr(), children.len());
+                lpq_aggregate_create(
+                    children,
+                    count,
+                    null,
+                    0,
+                    null,
+                    0,
+                    leanpcs_opening_proofs.as_ptr(),
+                    leanpcs_opening_proofs.len(),
+                    out,
+                )
+            };
         let from_bytes = |bytes: &[u8], statements: &[u8], out: &mut *mut _| {
             let count = statements.len() / 40;
             let statements = statements.as_ptr();
@@ -724,11 +754,11 @@ fn native_abi_aggregates_lean_pcs_openings() {
             )
         };
 
-        // One statement of two openings: the aggregate proves it.
+        // One statement of two opening proofs: the aggregate proves it.
         let mut leaf = ptr::null_mut();
-        let pcs_openings = pcs_opening_list(&[(&c1, &o1), (&c2, &o2)]);
-        assert_eq!(create(&[], &pcs_openings, &mut leaf), OK);
-        assert_eq!(pcs_statements(leaf), s12);
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1), (&c2, &o2)]);
+        assert_eq!(create(&[], &leanpcs_opening_proofs, &mut leaf), OK);
+        assert_eq!(leanpcs_statements(leaf), s12);
         let mut buffer = LpqBuffer::default();
         assert_eq!(lpq_aggregate_to_bytes(leaf, &mut buffer), OK);
         let bytes = take(buffer);
@@ -736,7 +766,7 @@ fn native_abi_aggregates_lean_pcs_openings() {
         // Decoding takes the statements the proof must prove, as 40-byte records.
         let mut decoded = ptr::null_mut();
         assert_eq!(from_bytes(&bytes, &s12, &mut decoded), OK);
-        assert_eq!(pcs_statements(decoded), s12);
+        assert_eq!(leanpcs_statements(decoded), s12);
         lpq_aggregate_destroy(decoded);
         let mut rejected = ptr::null_mut();
         let both = [&s12[..], &s1].concat();
@@ -750,10 +780,10 @@ fn native_abi_aggregates_lean_pcs_openings() {
 
         // A parent adds a statement, and the statements come sorted by their bytes.
         let mut parent = ptr::null_mut();
-        let pcs_openings = pcs_opening_list(&[(&c1, &o1)]);
-        assert_eq!(create(&[leaf], &pcs_openings, &mut parent), OK);
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1)]);
+        assert_eq!(create(&[leaf], &leanpcs_opening_proofs, &mut parent), OK);
         assert!(s12 < s1);
-        assert_eq!(pcs_statements(parent), both);
+        assert_eq!(leanpcs_statements(parent), both);
 
         // Only one of them kept.
         let mut only = ptr::null_mut();
@@ -778,7 +808,7 @@ fn native_abi_aggregates_lean_pcs_openings() {
             )
         };
         assert_eq!(create_only(&s1, &mut only), OK);
-        assert_eq!(pcs_statements(only), s1);
+        assert_eq!(leanpcs_statements(only), s1);
         lpq_aggregate_destroy(only);
         let s2 = statement(&[&c2]);
         let code = create_only(&s2, &mut rejected);
@@ -792,53 +822,54 @@ fn native_abi_aggregates_lean_pcs_openings() {
         lpq_aggregate_destroy(parent);
         lpq_aggregate_destroy(leaf);
 
-        // A raw opening that does not verify is named by its statement and its index there.
+        // A raw opening proof that does not verify is named by its statement and its index there.
         let mut forged = o1.clone();
         *forged.last_mut().unwrap() ^= 1;
-        let pcs_openings = [
-            pcs_opening_list(&[(&c2, &o2)]),
-            pcs_opening_list(&[(&c1, &o1), (&c1, &forged)]),
+        let leanpcs_opening_proofs = [
+            leanpcs_opening_proof_list(&[(&c2, &o2)]),
+            leanpcs_opening_proof_list(&[(&c1, &o1), (&c1, &forged)]),
         ]
         .concat();
         assert_error(
-            create(&[], &pcs_openings, &mut rejected),
-            "leanPCS opening 1 of statement 1 does not verify",
+            create(&[], &leanpcs_opening_proofs, &mut rejected),
+            "leanPCS opening proof 1 of statement 1 does not verify",
         );
 
-        // The limits: 16 claims a statement, 16 openings in all.
-        let sixteen = pcs_opening_list(&[(&c1, &o1); 16]);
-        let pcs_openings = [sixteen, pcs_opening_list(&[(&c2, &o2)])].concat();
+        // The limits: 16 claims a statement, 16 opening proofs in all.
+        let sixteen = leanpcs_opening_proof_list(&[(&c1, &o1); 16]);
+        let leanpcs_opening_proofs = [sixteen, leanpcs_opening_proof_list(&[(&c2, &o2)])].concat();
         assert_error(
-            create(&[], &pcs_openings, &mut rejected),
-            "aggregation takes at most 16 raw leanPCS openings, got 17",
+            create(&[], &leanpcs_opening_proofs, &mut rejected),
+            "aggregation takes at most 16 raw leanPCS opening proofs, got 17",
         );
         for count in [17, 0] {
-            let pcs_openings = pcs_opening_list(&vec![(&c1[..], &o1[..]); count]);
+            let leanpcs_opening_proofs =
+                leanpcs_opening_proof_list(&vec![(&c1[..], &o1[..]); count]);
             assert_error(
-                create(&[], &pcs_openings, &mut rejected),
+                create(&[], &leanpcs_opening_proofs, &mut rejected),
                 &format!("a leanPCS statement takes 1 to 16 claims, got {count}"),
             );
         }
 
         // A buffer that ends early, a forged count, and bytes that are not a claim.
-        let pcs_openings = pcs_opening_list(&[(&c1, &o1)]);
-        let mut forged_count = pcs_openings.clone();
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1)]);
+        let mut forged_count = leanpcs_opening_proofs.clone();
         forged_count[..4].copy_from_slice(&u32::MAX.to_le_bytes());
         for truncated in [
-            &pcs_openings[..pcs_openings.len() - 1],
-            &pcs_openings[..3],
-            &pcs_openings[..4],
+            &leanpcs_opening_proofs[..leanpcs_opening_proofs.len() - 1],
+            &leanpcs_opening_proofs[..3],
+            &leanpcs_opening_proofs[..4],
             &forged_count[..],
         ] {
             assert_error(
                 create(&[], truncated, &mut rejected),
-                "leanPCS openings are truncated",
+                "leanPCS opening proofs are truncated",
             );
         }
-        let pcs_openings = pcs_opening_list(&[(&c1[1..], &o1)]);
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1[1..], &o1)]);
         assert_error(
-            create(&[], &pcs_openings, &mut rejected),
-            &lean_pq::Error::MalformedPcsClaim.to_string(),
+            create(&[], &leanpcs_opening_proofs, &mut rejected),
+            &lean_pq::Error::MalformedLeanpcsClaim.to_string(),
         );
         assert!(rejected.is_null());
     }
@@ -846,17 +877,20 @@ fn native_abi_aggregates_lean_pcs_openings() {
 
 #[test]
 fn the_header_states_the_limits_of_the_library() {
-    use lean_pq::pcs;
+    use lean_pq::leanpcs;
     let header = include_str!("../include/lean_pq_native.h");
     for (name, value) in [
         ("LPQ_MAX_CHILDREN", lean_pq::MAX_CHILDREN),
-        ("LPQ_PCS_MIN_VARIABLES", pcs::MIN_VARIABLES),
-        ("LPQ_PCS_MAX_VARIABLES", pcs::MAX_VARIABLES),
+        ("LPQ_LEANPCS_MIN_VARIABLES", leanpcs::MIN_VARIABLES),
+        ("LPQ_LEANPCS_MAX_VARIABLES", leanpcs::MAX_VARIABLES),
         (
-            "LPQ_PCS_MAX_CLAIMS_PER_STATEMENT",
-            pcs::MAX_CLAIMS_PER_STATEMENT,
+            "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
+            leanpcs::MAX_CLAIMS_PER_STATEMENT,
         ),
-        ("LPQ_PCS_MAX_RAW_OPENINGS", pcs::MAX_RAW_OPENINGS),
+        (
+            "LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS",
+            leanpcs::MAX_RAW_OPENING_PROOFS,
+        ),
     ] {
         let define = format!("#define {name} {value}");
         assert!(header.lines().any(|line| line == define), "{define}");
@@ -874,12 +908,15 @@ fn native_abi_releases_the_memory_of_a_commitment_destroyed_unopened() {
     unsafe {
         let mut committed = ptr::null_mut();
         let words = vec![1u64; WORDS];
-        assert_eq!(lpq_pcs_commit(words.as_ptr(), WORDS, &mut committed), OK);
+        assert_eq!(
+            lpq_leanpcs_commit(words.as_ptr(), WORDS, &mut committed),
+            OK
+        );
         drop(words);
         // Past the release that follows the commitment, which the handle's memory outlives.
         std::thread::sleep(IDLE);
         let held = resident().unwrap();
-        lpq_pcs_committed_destroy(committed);
+        lpq_leanpcs_committed_destroy(committed);
         let idle = Instant::now();
         // The handle held its copy of the words, 8 bytes each, at least.
         while let Some(after) = resident().filter(|after| after + 4 * WORDS > held) {
@@ -1117,41 +1154,44 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
         let code = lpq_aggregate_create(ptr::null(), 0, null, 0, null, 0, null, 5, &mut aggregate);
         assert_error(
             code,
-            "leanPCS openings must not be null when its length is non-zero",
+            "leanPCS opening proofs must not be null when its length is non-zero",
         );
         let code =
             lpq_aggregate_from_bytes(null, 0, null, 0, null, 0, one, 1 << 60, &mut aggregate);
         assert_error(code, "leanPCS statements length overflow");
         let mut committed = ptr::null_mut();
         for count in [0, 3, 1 << 15, 1 << 33, usize::MAX] {
-            let code = lpq_pcs_commit(one.cast(), count, &mut committed);
-            assert_error(code, &lean_pq::Error::InvalidPcsWords { count }.to_string());
+            let code = lpq_leanpcs_commit(one.cast(), count, &mut committed);
+            assert_error(
+                code,
+                &lean_pq::Error::InvalidLeanpcsWords { count }.to_string(),
+            );
         }
         assert_error(
-            lpq_pcs_commit(ptr::null(), 1 << 16, &mut committed),
+            lpq_leanpcs_commit(ptr::null(), 1 << 16, &mut committed),
             "words must not be null",
         );
         assert_error(
-            lpq_pcs_commit(one.cast(), 1 << 16, ptr::null_mut()),
+            lpq_leanpcs_commit(one.cast(), 1 << 16, ptr::null_mut()),
             "leanPCS commitment output pointer must not be null",
         );
         assert!(committed.is_null());
         let mut buffer = LpqBuffer::default();
         assert_error(
-            lpq_pcs_committed_commitment(ptr::null_mut(), &mut buffer),
+            lpq_leanpcs_committed_commitment(ptr::null_mut(), &mut buffer),
             "leanPCS commitment handle must not be null",
         );
         assert_error(
-            lpq_pcs_committed_open(ptr::null_mut(), null, 0, &mut buffer, &mut buffer),
+            lpq_leanpcs_committed_open(ptr::null_mut(), null, 0, &mut buffer, &mut buffer),
             "leanPCS commitment handle must not be null",
         );
-        lpq_pcs_committed_destroy(ptr::null_mut());
+        lpq_leanpcs_committed_destroy(ptr::null_mut());
         assert_error(
-            lpq_pcs_verify(null, 474, null, 0),
+            lpq_leanpcs_verify(null, 474, null, 0),
             "claim must not be null when its length is non-zero",
         );
         assert_error(
-            lpq_pcs_statement(null, 4, &mut buffer),
+            lpq_leanpcs_statement(null, 4, &mut buffer),
             "leanPCS claims must not be null when its length is non-zero",
         );
         assert!(buffer.data.is_null());

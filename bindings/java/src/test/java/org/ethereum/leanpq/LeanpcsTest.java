@@ -20,7 +20,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
-class PcsTest {
+class LeanpcsTest {
     private static final int VARIABLES = 16;
 
     private static final Vector VECTOR1 = new Vector(
@@ -36,19 +36,19 @@ class PcsTest {
         225248,
         "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3");
 
-    private static final byte[] S12 = hex("d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6");
-    private static final byte[] S21 = hex("6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258");
-    private static final byte[] S1 = hex("d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c");
-    private static final byte[] S2 = hex("0a4dfd05703f347025ecc840c9bc695ee9036855baac3cc2eeba875c98cebeba6574a7979028470d");
-    private static final byte[] S11 = hex("08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec");
+    private static final byte[] S12 = hex("17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca");
+    private static final byte[] S21 = hex("14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab");
+    private static final byte[] S1 = hex("d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1");
+    private static final byte[] S2 = hex("d8f0af620fd835a86c409867f75245be0d71b14e1cd8602869280733f716b31e03ccd68a5df6ee41");
+    private static final byte[] S11 = hex("353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877");
 
     private static final String MALFORMED =
         "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words";
 
-    private static PcsOpenedClaim first;
-    private static PcsOpenedClaim second;
+    private static LeanpcsOpenedClaim first;
+    private static LeanpcsOpenedClaim second;
 
-    private record Vector(int seed, String commitment, String value, int openingLength, String openingSha256) {}
+    private record Vector(int seed, String commitment, String value, int openingProofLength, String openingProofSha256) {}
 
     @BeforeAll
     static void commitAndOpen() {
@@ -59,36 +59,36 @@ class PcsTest {
     @Test
     void matchesThePinnedVectors() throws NoSuchAlgorithmException {
         List<Vector> vectors = List.of(VECTOR1, VECTOR2);
-        List<PcsOpenedClaim> openings = List.of(first, second);
+        List<LeanpcsOpenedClaim> openingProofs = List.of(first, second);
         for (int index = 0; index < vectors.size(); index++) {
             Vector vector = vectors.get(index);
-            PcsOpenedClaim opened = openings.get(index);
+            LeanpcsOpenedClaim opened = openingProofs.get(index);
             byte[] claim = opened.claim();
             byte[] value = hex(vector.value());
             assertArrayEquals(claim(vector), claim);
-            assertArrayEquals(value, Arrays.copyOfRange(claim, claim.length - LeanPq.PCS_ELEMENT_LENGTH, claim.length));
-            assertEquals(vector.openingLength(), opened.opening().length);
+            assertArrayEquals(value, Arrays.copyOfRange(claim, claim.length - LeanPq.LEANPCS_ELEMENT_LENGTH, claim.length));
+            assertEquals(vector.openingProofLength(), opened.openingProof().length);
             assertArrayEquals(
-                hex(vector.openingSha256()), MessageDigest.getInstance("SHA-256").digest(opened.opening()));
-            assertTrue(LeanPq.pcsVerify(claim, opened.opening()));
+                hex(vector.openingProofSha256()), MessageDigest.getInstance("SHA-256").digest(opened.openingProof()));
+            assertTrue(LeanPq.leanpcsVerify(claim, opened.openingProof()));
         }
         byte[] c1 = first.claim();
         byte[] c2 = second.claim();
-        assertArrayEquals(S12, LeanPq.pcsStatement(List.of(c1, c2)));
-        assertArrayEquals(S21, LeanPq.pcsStatement(List.of(c2, c1)));
-        assertArrayEquals(S1, LeanPq.pcsStatement(List.of(c1)));
-        assertArrayEquals(S2, LeanPq.pcsStatement(List.of(c2)));
-        assertArrayEquals(S11, LeanPq.pcsStatement(List.of(c1, c1)));
+        assertArrayEquals(S12, LeanPq.leanpcsStatement(List.of(c1, c2)));
+        assertArrayEquals(S21, LeanPq.leanpcsStatement(List.of(c2, c1)));
+        assertArrayEquals(S1, LeanPq.leanpcsStatement(List.of(c1)));
+        assertArrayEquals(S2, LeanPq.leanpcsStatement(List.of(c2)));
+        assertArrayEquals(S11, LeanPq.leanpcsStatement(List.of(c1, c1)));
     }
 
     @Test
     void commitsToASegment() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment words = arena.allocateFrom(ValueLayout.JAVA_LONG, words(1));
-            try (PcsCommitted committed = LeanPq.pcsCommit(words)) {
+            try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words)) {
                 assertArrayEquals(hex(VECTOR1.commitment()), committed.commitment());
             }
-            assertThrows(IllegalArgumentException.class, () -> LeanPq.pcsCommit(words.asSlice(0, 7)));
+            assertThrows(IllegalArgumentException.class, () -> LeanPq.leanpcsCommit(words.asSlice(0, 7)));
         }
     }
 
@@ -97,16 +97,16 @@ class PcsTest {
         for (int count : new int[] {(1 << 16) - 1, 1 << 15, 3 << 15, 0}) {
             assertFails(
                 "leanPCS commits to 2^n words with 16 <= n <= 32, got " + count + " words",
-                () -> LeanPq.pcsCommit(new long[count]));
+                () -> LeanPq.leanpcsCommit(new long[count]));
         }
     }
 
     @Test
     void opensOnceAndOnlyAtAPointOfItsSize() {
         byte[] point = point(1);
-        PcsCommitted committed = LeanPq.pcsCommit(words(1));
+        LeanpcsCommitted committed = LeanPq.leanpcsCommit(words(1));
         try (committed) {
-            for (int length : new int[] {383, 15 * LeanPq.PCS_ELEMENT_LENGTH}) {
+            for (int length : new int[] {383, 15 * LeanPq.LEANPCS_ELEMENT_LENGTH}) {
                 assertFails("leanPCS point must be 384 bytes, got " + length, () -> committed.open(new byte[length]));
             }
             assertEquals(first, committed.open(point));
@@ -118,11 +118,11 @@ class PcsTest {
     }
 
     @Test
-    void rejectsATamperedOrForeignOpening() {
-        assertFalse(LeanPq.pcsVerify(first.claim(), tampered(first.opening())));
-        assertFalse(LeanPq.pcsVerify(first.claim(), second.opening()));
-        assertFalse(LeanPq.pcsVerify(second.claim(), first.opening()));
-        assertFalse(LeanPq.pcsVerify(first.claim(), new byte[0]));
+    void rejectsATamperedOrForeignOpeningProof() {
+        assertFalse(LeanPq.leanpcsVerify(first.claim(), tampered(first.openingProof())));
+        assertFalse(LeanPq.leanpcsVerify(first.claim(), second.openingProof()));
+        assertFalse(LeanPq.leanpcsVerify(second.claim(), first.openingProof()));
+        assertFalse(LeanPq.leanpcsVerify(first.claim(), new byte[0]));
     }
 
     @Test
@@ -133,37 +133,37 @@ class PcsTest {
         byte[] variables = claim.clone();
         variables[1] = 15;
         for (byte[] malformed : List.of(Arrays.copyOf(claim, claim.length - 1), version, variables, new byte[0])) {
-            assertFalse(LeanPq.pcsVerify(malformed, first.opening()));
-            assertFails(MALFORMED, () -> LeanPq.pcsStatement(List.of(malformed)));
+            assertFalse(LeanPq.leanpcsVerify(malformed, first.openingProof()));
+            assertFails(MALFORMED, () -> LeanPq.leanpcsStatement(List.of(malformed)));
             assertFails(MALFORMED, () -> LeanPq.aggregate(
-                List.of(), List.of(), List.of(), List.of(List.of(new PcsOpenedClaim(malformed, first.opening())))));
+                List.of(), List.of(), List.of(), List.of(List.of(new LeanpcsOpenedClaim(malformed, first.openingProof())))));
         }
     }
 
     @Test
     void takesOneToSixteenClaimsAStatement() {
         byte[] claim = first.claim();
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 0", () -> LeanPq.pcsStatement(List.of()));
+        assertFails("a leanPCS statement takes 1 to 16 claims, got 0", () -> LeanPq.leanpcsStatement(List.of()));
         assertFails(
             "a leanPCS statement takes 1 to 16 claims, got 17",
-            () -> LeanPq.pcsStatement(Collections.nCopies(17, claim)));
-        assertEquals(LeanPq.PCS_STATEMENT_LENGTH, LeanPq.pcsStatement(Collections.nCopies(16, claim)).length);
+            () -> LeanPq.leanpcsStatement(Collections.nCopies(17, claim)));
+        assertEquals(LeanPq.LEANPCS_STATEMENT_LENGTH, LeanPq.leanpcsStatement(Collections.nCopies(16, claim)).length);
     }
 
     @Test
-    void aggregatesOpeningsAloneAndWithSignatures() {
+    void aggregatesOpeningProofsAloneAndWithSignatures() {
         byte[] message = new byte[40];
         Arrays.fill(message, (byte) 0x11);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(new byte[32], 4);
              Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(first, second)))) {
-            assertStatements(List.of(S12), leaf.pcsStatements());
+            assertStatements(List.of(S12), leaf.leanpcsStatements());
             assertEquals(List.of(), leaf.xmssClaims());
             assertEquals(List.of(), leaf.sphincsClaims());
 
             byte[] proof = leaf.toBytes();
             for (List<byte[]> statements : List.of(List.of(S12), List.of(S12, S12))) {
                 try (Aggregate received = Aggregate.fromBytes(proof, List.of(), List.of(), statements)) {
-                    assertStatements(List.of(S12), received.pcsStatements());
+                    assertStatements(List.of(S12), received.leanpcsStatements());
                 }
             }
             for (List<byte[]> statements : List.of(List.<byte[]>of(), List.of(S21), List.of(S12, S1))) {
@@ -177,13 +177,13 @@ class PcsTest {
             SignatureClaim signatureClaim = new SignatureClaim(xmss.publicKey(), message);
             try (Aggregate mixed = LeanPq.aggregate(
                     List.of(leaf), List.of(signed), List.of(), List.of(List.of(first)))) {
-                assertStatements(List.of(S12, S1), mixed.pcsStatements());
+                assertStatements(List.of(S12, S1), mixed.leanpcsStatements());
                 assertEquals(List.of(signatureClaim), mixed.xmssClaims());
                 Aggregate.fromBytes(mixed.toBytes(), List.of(signatureClaim), List.of(), List.of(S1, S12)).close();
 
                 try (Aggregate kept = LeanPq.aggregateOnly(
                         List.of(mixed), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(S1, S1))) {
-                    assertStatements(List.of(S1), kept.pcsStatements());
+                    assertStatements(List.of(S1), kept.leanpcsStatements());
                     assertEquals(List.of(), kept.xmssClaims());
                     Aggregate.fromBytes(kept.toBytes(), List.of(), List.of(), List.of(S1)).close();
                 }
@@ -195,15 +195,15 @@ class PcsTest {
     }
 
     @Test
-    void namesARawOpeningThatDoesNotVerify() {
-        PcsOpenedClaim bad = new PcsOpenedClaim(first.claim(), tampered(first.opening()));
-        assertFails("leanPCS opening 1 of statement 1 does not verify", () -> LeanPq.aggregate(
+    void namesARawOpeningProofThatDoesNotVerify() {
+        LeanpcsOpenedClaim bad = new LeanpcsOpenedClaim(first.claim(), tampered(first.openingProof()));
+        assertFails("leanPCS opening proof 1 of statement 1 does not verify", () -> LeanPq.aggregate(
             List.of(), List.of(), List.of(), List.of(List.of(first), List.of(second, bad))));
     }
 
     @Test
-    void refusesTooManyOpeningsBeforeProving() {
-        assertFails("aggregation takes at most 16 raw leanPCS openings, got 17", () -> LeanPq.aggregate(
+    void refusesTooManyOpeningProofsBeforeProving() {
+        assertFails("aggregation takes at most 16 raw leanPCS opening proofs, got 17", () -> LeanPq.aggregate(
             List.of(), List.of(), List.of(), List.of(Collections.nCopies(16, first), List.of(second))));
         assertFails("a leanPCS statement takes 1 to 16 claims, got 17", () -> LeanPq.aggregate(
             List.of(), List.of(), List.of(), List.of(Collections.nCopies(17, first))));
@@ -212,8 +212,8 @@ class PcsTest {
     }
 
     /** Opens the commitment of the vector's words at its point, checking the commitment. */
-    private static PcsOpenedClaim opened(Vector vector) {
-        try (PcsCommitted committed = LeanPq.pcsCommit(words(vector.seed()))) {
+    private static LeanpcsOpenedClaim opened(Vector vector) {
+        try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words(vector.seed()))) {
             assertArrayEquals(hex(vector.commitment()), committed.commitment());
             return committed.open(point(vector.seed()));
         }
@@ -227,7 +227,7 @@ class PcsTest {
 
     /** Coordinate {@code j} is the element {@code (j + seed, 1, 2)}, its limbs written last first. */
     private static byte[] point(int seed) {
-        ByteBuffer point = ByteBuffer.allocate(VARIABLES * LeanPq.PCS_ELEMENT_LENGTH);
+        ByteBuffer point = ByteBuffer.allocate(VARIABLES * LeanPq.LEANPCS_ELEMENT_LENGTH);
         for (int coordinate = 0; coordinate < VARIABLES; coordinate++) {
             point.putLong(2).putLong(1).putLong(coordinate + seed);
         }
@@ -236,7 +236,7 @@ class PcsTest {
 
     private static byte[] claim(Vector vector) {
         byte[] point = point(vector.seed());
-        return ByteBuffer.allocate(2 + LeanPq.PCS_COMMITMENT_LENGTH + point.length + LeanPq.PCS_ELEMENT_LENGTH)
+        return ByteBuffer.allocate(2 + LeanPq.LEANPCS_COMMITMENT_LENGTH + point.length + LeanPq.LEANPCS_ELEMENT_LENGTH)
             .put((byte) 1)
             .put((byte) VARIABLES)
             .put(hex(vector.commitment()))

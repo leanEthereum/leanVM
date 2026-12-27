@@ -278,7 +278,7 @@ func TestNilHandlesFail(t *testing.T) {
 	var sphincsKey *SphincsSecretKey
 	var vrfKey *VrfKey
 	var aggregate *Aggregate
-	var committed *PcsCommitted
+	var committed *LeanpcsCommitted
 	message := bytes40(0x42)
 	calls := map[string]func() error{
 		"XmssSecretKey.Bytes":      func() error { _, err := xmssKey.Bytes(); return err },
@@ -288,17 +288,17 @@ func TestNilHandlesFail(t *testing.T) {
 			_, _, err := xmssKey.LeafIndices()
 			return err
 		},
-		"XmssSecretKey.Sign":         func() error { _, err := xmssKey.Sign(message, 0); return err },
-		"SphincsSecretKey.Bytes":     func() error { _, err := sphincsKey.Bytes(); return err },
-		"SphincsSecretKey.PublicKey": func() error { _, err := sphincsKey.PublicKey(); return err },
-		"SphincsSecretKey.Sign":      func() error { _, err := sphincsKey.Sign(message); return err },
-		"VrfKey.CacheBytes":          func() error { _, err := vrfKey.CacheBytes(); return err },
-		"VrfKey.Root":                func() error { _, err := vrfKey.Root(); return err },
-		"VrfKey.Proof":               func() error { _, err := vrfKey.Proof(0); return err },
-		"Aggregate.Bytes":            func() error { _, err := aggregate.Bytes(); return err },
-		"Aggregate.PcsStatements":    func() error { _, err := aggregate.PcsStatements(); return err },
-		"PcsCommitted.Commitment":    func() error { _, err := committed.Commitment(); return err },
-		"PcsCommitted.Open":          func() error { _, _, err := committed.Open(nil); return err },
+		"XmssSecretKey.Sign":          func() error { _, err := xmssKey.Sign(message, 0); return err },
+		"SphincsSecretKey.Bytes":      func() error { _, err := sphincsKey.Bytes(); return err },
+		"SphincsSecretKey.PublicKey":  func() error { _, err := sphincsKey.PublicKey(); return err },
+		"SphincsSecretKey.Sign":       func() error { _, err := sphincsKey.Sign(message); return err },
+		"VrfKey.CacheBytes":           func() error { _, err := vrfKey.CacheBytes(); return err },
+		"VrfKey.Root":                 func() error { _, err := vrfKey.Root(); return err },
+		"VrfKey.Proof":                func() error { _, err := vrfKey.Proof(0); return err },
+		"Aggregate.Bytes":             func() error { _, err := aggregate.Bytes(); return err },
+		"Aggregate.LeanpcsStatements": func() error { _, err := aggregate.LeanpcsStatements(); return err },
+		"LeanpcsCommitted.Commitment": func() error { _, err := committed.Commitment(); return err },
+		"LeanpcsCommitted.Open":       func() error { _, _, err := committed.Open(nil); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {

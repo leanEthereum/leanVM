@@ -11,26 +11,26 @@ export interface SignedMessage {
   signature: Buffer
 }
 
-/** A leanPCS claim and the opening that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
-export interface PcsOpenedClaim {
+/** A leanPCS claim and the opening proof that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
+export interface LeanpcsOpenedClaim {
   claim: Buffer
-  opening: Buffer
+  openingProof: Buffer
 }
 
 /** The fewest variables `n` of a leanPCS commitment: at least `2^16` words. */
-export declare const PCS_MIN_VARIABLES: number
+export declare const LEANPCS_MIN_VARIABLES: number
 /** The most variables `n` of a leanPCS commitment: at most `2^32` words. */
-export declare const PCS_MAX_VARIABLES: number
+export declare const LEANPCS_MAX_VARIABLES: number
 /** The most claims in a leanPCS statement. */
-export declare const PCS_MAX_CLAIMS_PER_STATEMENT: number
-/** The most raw leanPCS openings one aggregation takes, over all its statements. */
-export declare const PCS_MAX_RAW_OPENINGS: number
+export declare const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
+/** The most raw leanPCS opening proofs one aggregation takes, over all its statements. */
+export declare const LEANPCS_MAX_RAW_OPENING_PROOFS: number
 /** Byte length of a leanPCS element: a coordinate of a point, a value. */
-export declare const PCS_ELEMENT_LEN: number
+export declare const LEANPCS_ELEMENT_LEN: number
 /** Byte length of a leanPCS commitment. */
-export declare const PCS_COMMITMENT_LEN: number
+export declare const LEANPCS_COMMITMENT_LEN: number
 /** Byte length of a leanPCS statement. */
-export declare const PCS_STATEMENT_LEN: number
+export declare const LEANPCS_STATEMENT_LEN: number
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export declare const PROTOCOL_VERSION: number
@@ -153,33 +153,33 @@ export declare class VrfKey {
  */
 export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): void
 
-/** A commitment to `2^n` words of 64 bits under leanPCS, built by `pcsCommit`, which opens once. */
-export declare class PcsCommitted {
+/** A commitment to `2^n` words of 64 bits under leanPCS, built by `leanpcsCommit`, which opens once. */
+export declare class LeanpcsCommitted {
   private constructor()
   /** The 64-byte commitment: the Merkle root, then the value at the out-of-domain point. */
   commitment(): Buffer
   /**
    * Opens the committed polynomial at `point`, `n` elements of 24 bytes each, and resolves to the
-   * claim, whose last 24 bytes are the value there, and its opening. A commitment opens once. A point
+   * claim, whose last 24 bytes are the value there, and its opening proof. A commitment opens once. A point
    * of another length rejects and leaves it to open.
    */
-  open(point: Buffer): Promise<PcsOpenedClaim>
+  open(point: Buffer): Promise<LeanpcsOpenedClaim>
 }
 
 /**
  * Commits to `2^n` words, `16 <= n <= 32`, on the prover's threads. Call `setup` first to choose the
  * thread count. Rejects any other number of words.
  */
-export declare function pcsCommit(words: BigUint64Array): Promise<PcsCommitted>
+export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCommitted>
 
-/** Throws if `claim` is not a leanPCS claim or `opening` does not prove it. */
-export declare function pcsVerify(claim: Buffer, opening: Buffer): void
+/** Throws if `claim` is not a leanPCS claim or `openingProof` does not prove it. */
+export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 
 /**
  * The 40-byte statement of an ordered list of 1 to 16 claims, which an aggregate proves. It does not
- * check any opening. Throws for another number of claims or for bytes that are not a claim.
+ * check any opening proof. Throws for another number of claims or for bytes that are not a claim.
  */
-export declare function pcsStatement(claims: Array<Buffer>): Buffer
+export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 
 /**
  * A recursive proof that each listed public key signed its message, and that the claims of each
@@ -196,7 +196,7 @@ export declare class Aggregate {
    */
   static fromBytes(
     data: Buffer,
-    claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; pcsStatements?: Array<Buffer> },
+    claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> },
   ): Promise<Aggregate>
   /** The proof alone, without its claims and statements. */
   toBytes(): Buffer
@@ -205,21 +205,21 @@ export declare class Aggregate {
   /** Strictly sorted. */
   get sphincsClaims(): Array<Claim>
   /** The 40-byte leanPCS statements, strictly sorted by their bytes. */
-  get pcsStatements(): Array<Buffer>
+  get leanpcsStatements(): Array<Buffer>
 }
 
 /**
- * Proves every raw signature, every raw leanPCS opening and every child's claims and statements in
+ * Proves every raw signature, every raw leanPCS opening proof and every child's claims and statements in
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
- * one the inputs cover (an omitted list means none). `pcsOpenings` is one list per statement: an ordered
- * list of 1 to 16 openings, of which the result proves the statement (`pcsStatement`), at most 16 raw
- * openings in all. Raw signatures and openings are verified first; at most 32 children, within the size
+ * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` is one list per statement: an ordered
+ * list of 1 to 16 opening proofs, of which the result proves the statement (`leanpcsStatement`), at most 16 raw
+ * opening proofs in all. Raw signatures and opening proofs are verified first; at most 32 children, within the size
  * budget; empty input is rejected.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
-  pcsOpenings?: Array<Array<PcsOpenedClaim>>
-  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; pcsStatements?: Array<Buffer> }
+  leanpcsOpeningProofs?: Array<Array<LeanpcsOpenedClaim>>
+  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

@@ -19,11 +19,11 @@ public sealed unsafe class Aggregate : IDisposable
     /// <exception cref="LeanPqException">The bytes are not a proof of exactly these claims and statements.</exception>
     public static Aggregate FromBytes(
         ReadOnlySpan<byte> proof, IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
-        IReadOnlyList<byte[]>? pcsStatements = null)
+        IReadOnlyList<byte[]>? leanpcsStatements = null)
     {
         byte[] xmssRecords = ClaimRecords(xmssClaims);
         byte[] sphincsRecords = ClaimRecords(sphincsClaims);
-        byte[] statementRecords = StatementRecords(pcsStatements);
+        byte[] statementRecords = StatementRecords(leanpcsStatements);
         fixed (byte* proofPointer = proof)
         fixed (byte* xmssPointer = xmssRecords)
         fixed (byte* sphincsPointer = sphincsRecords)
@@ -33,7 +33,7 @@ public sealed unsafe class Aggregate : IDisposable
                 proofPointer, (nuint)proof.Length,
                 xmssPointer, (nuint)(xmssRecords.Length / Native.ClaimLength),
                 sphincsPointer, (nuint)(sphincsRecords.Length / Native.ClaimLength),
-                statementPointer, (nuint)(statementRecords.Length / LeanPq.PcsStatementLength),
+                statementPointer, (nuint)(statementRecords.Length / LeanPq.LeanpcsStatementLength),
                 out AggregateHandle handle);
             return new(Native.Created(status, handle));
         }
@@ -51,14 +51,14 @@ public sealed unsafe class Aggregate : IDisposable
         Claims(Native.Take(Native.AggregateSphincsClaims(Handle, out Native.Buffer buffer), buffer));
 
     /// <summary>The proven leanPCS statements, 40 bytes each, strictly sorted by their bytes.</summary>
-    public IReadOnlyList<byte[]> GetPcsStatements()
+    public IReadOnlyList<byte[]> GetLeanpcsStatements()
     {
-        byte[] records = Native.Take(Native.AggregatePcsStatements(Handle, out Native.Buffer buffer), buffer);
-        if (records.Length % LeanPq.PcsStatementLength != 0)
+        byte[] records = Native.Take(Native.AggregateLeanpcsStatements(Handle, out Native.Buffer buffer), buffer);
+        if (records.Length % LeanPq.LeanpcsStatementLength != 0)
         {
-            throw new LeanPqException($"native statement data is not a multiple of {LeanPq.PcsStatementLength} bytes");
+            throw new LeanPqException($"native statement data is not a multiple of {LeanPq.LeanpcsStatementLength} bytes");
         }
-        return [.. records.Chunk(LeanPq.PcsStatementLength)];
+        return [.. records.Chunk(LeanPq.LeanpcsStatementLength)];
     }
 
     /// <inheritdoc/>
@@ -81,12 +81,12 @@ public sealed unsafe class Aggregate : IDisposable
     internal static byte[] StatementRecords(IReadOnlyList<byte[]>? statements)
     {
         byte[][] copy = statements is null ? [] : [.. statements];
-        byte[] records = new byte[checked(copy.Length * LeanPq.PcsStatementLength)];
+        byte[] records = new byte[checked(copy.Length * LeanPq.LeanpcsStatementLength)];
         for (int index = 0; index < copy.Length; index++)
         {
             byte[] statement = copy[index] ?? throw new ArgumentNullException(nameof(statements), "a statement is null");
-            Native.RequireLength(statement, LeanPq.PcsStatementLength, nameof(statements));
-            statement.CopyTo(records.AsSpan(index * LeanPq.PcsStatementLength));
+            Native.RequireLength(statement, LeanPq.LeanpcsStatementLength, nameof(statements));
+            statement.CopyTo(records.AsSpan(index * LeanPq.LeanpcsStatementLength));
         }
         return records;
     }

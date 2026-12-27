@@ -61,8 +61,8 @@ pub fn main() !void {
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `sign` hashes only what the signature needs.
 - `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `fromSeedPruned` and its `b`, or from its cache.
 - `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `PcsCommitted` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
-- A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.InvalidOpening`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
+- Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
+- A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.InvalidOpeningProof`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 
 ## Aggregate
 
@@ -97,49 +97,49 @@ defer received.deinit();
 ```
 
 - `Aggregate.create` verifies raw signatures first and takes at most `max_children` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor retains.
-- The last argument of `Aggregate.create` holds raw [leanPCS](#leanpcs) openings. Zig has no default arguments: pass `&.{}` for none, and likewise for the lists of `createOnly` and `fromBytes`.
+- The last argument of `Aggregate.create` holds raw [leanPCS](#leanpcs) opening proofs. Zig has no default arguments: pass `&.{}` for none, and likewise for the lists of `createOnly` and `fromBytes`.
 - `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`pcsStatements`) alongside it.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
 - `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
 - `setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 - A process forked after the prover started cannot aggregate.
 
 ## leanPCS
 
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words. With the imports above:
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening proof reveals linear functions of the words. With the imports above:
 
 ```zig
-const pcs_allocator = std.heap.page_allocator;
-const words = try pcs_allocator.alloc(u64, 1 << 16);
-defer pcs_allocator.free(words);
+const leanpcs_allocator = std.heap.page_allocator;
+const words = try leanpcs_allocator.alloc(u64, 1 << 16);
+defer leanpcs_allocator.free(words);
 for (words, 0..) |*word, i| word.* = i;
 
-var committed = try lpq.PcsCommitted.commit(words);
+var committed = try lpq.LeanpcsCommitted.commit(words);
 defer committed.deinit();
 const commitment = try committed.commitment();
-const point = [_]u8{0x07} ** (16 * lpq.pcs_element_len);
-const opened = try committed.open(pcs_allocator, &point);
-defer pcs_allocator.free(opened.claim);
-defer pcs_allocator.free(opened.opening);
-try lpq.pcsVerify(opened.claim, opened.opening);
-try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.pcs_commitment_len]);
+const point = [_]u8{0x07} ** (16 * lpq.leanpcs_element_len);
+const opened = try committed.open(leanpcs_allocator, &point);
+defer leanpcs_allocator.free(opened.claim);
+defer leanpcs_allocator.free(opened.opening_proof);
+try lpq.leanpcsVerify(opened.claim, opened.opening_proof);
+try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.leanpcs_commitment_len]);
 
-const statement = try lpq.pcsStatement(&.{opened.claim});
-var pcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{opened}});
-defer pcs_leaf.deinit();
-const pcs_encoded = try pcs_leaf.toBytes(pcs_allocator);
-defer pcs_allocator.free(pcs_encoded);
-var pcs_received = try lpq.Aggregate.fromBytes(pcs_encoded, &.{}, &.{}, &.{statement});
-defer pcs_received.deinit();
+const statement = try lpq.leanpcsStatement(&.{opened.claim});
+var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{opened}});
+defer leanpcs_leaf.deinit();
+const leanpcs_encoded = try leanpcs_leaf.toBytes(leanpcs_allocator);
+defer leanpcs_allocator.free(leanpcs_encoded);
+var leanpcs_received = try lpq.Aggregate.fromBytes(leanpcs_encoded, &.{}, &.{}, &.{statement});
+defer leanpcs_received.deinit();
 ```
 
 - Words are a `[]const u64`, which `commit` copies. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the version (`1`), `n`, the commitment (64), the point (`24 n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order. A commitment is a `PcsCommitment` (64 bytes) and a statement a `PcsStatement` (40 bytes).
-- A `PcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it to open. It holds the words and their encoding until it is opened or `deinit`ed: `deinit` it once, opened or not.
-- `pcsVerify` returns `error.InvalidOpening` for a malformed claim or an opening that does not prove it.
-- A statement (`pcsStatement`) is the hash of an ordered list of 1 to 16 claims, repeats counted. `pcs_openings` takes one list of `PcsOpenedClaim` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statements, not the claims; `pcsStatements` returns them sorted by their bytes.
-- `commit` and `open` run on the prover's threads, under the rules of an aggregation: call `setup` first to choose their number. `pcsVerify` and `pcsStatement` do not use the prover.
-- `open` returns a `PcsOpenedClaim`, whose two slices belong to the allocator you pass. `create`, `createOnly` and `pcsStatement` encode their lists in memory of `std.heap.c_allocator`.
+- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the version (`1`), `n`, the commitment (64), the point (`24 n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order. A commitment is a `LeanpcsCommitment` (64 bytes) and a statement a `LeanpcsStatement` (40 bytes).
+- A `LeanpcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it to open. It holds the words and their encoding until it is opened or `deinit`ed: `deinit` it once, opened or not.
+- `leanpcsVerify` returns `error.InvalidOpeningProof` for a malformed claim or an opening proof that does not prove it.
+- A statement (`leanpcsStatement`) is the hash of an ordered list of 1 to 16 claims, repeats counted. `leanpcs_opening_proofs` takes one list of `LeanpcsOpenedClaim` per statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves the statements, not the claims; `leanpcsStatements` returns them sorted by their bytes.
+- `commit` and `open` run on the prover's threads, under the rules of an aggregation: call `setup` first to choose their number. `leanpcsVerify` and `leanpcsStatement` do not use the prover.
+- `open` returns a `LeanpcsOpenedClaim`, whose two slices belong to the allocator you pass. `create`, `createOnly` and `leanpcsStatement` encode their lists in memory of `std.heap.c_allocator`.
 
 ## VRF
 

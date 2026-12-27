@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Ethereum.PostQuantum.Tests;
 
-public class PcsTests
+public class LeanpcsTests
 {
     private const string Uncovered = "not covered by the inputs";
 
@@ -20,56 +20,56 @@ public class PcsTests
         Convert.FromHexString("02d532bf6ba0c98e015825711195464303a11f9f6b027d42"),
     ];
 
-    private static readonly int[] OpeningLengths = [233792, 225248];
+    private static readonly int[] OpeningProofLengths = [233792, 225248];
 
-    private static readonly string[] OpeningHashes =
+    private static readonly string[] OpeningProofHashes =
     [
         "396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185",
         "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3",
     ];
 
-    private static readonly byte[] S12 = Convert.FromHexString("d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6");
-    private static readonly byte[] S21 = Convert.FromHexString("6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258");
-    private static readonly byte[] S1 = Convert.FromHexString("d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c");
-    private static readonly byte[] S11 = Convert.FromHexString("08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec");
+    private static readonly byte[] S12 = Convert.FromHexString("17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca");
+    private static readonly byte[] S21 = Convert.FromHexString("14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab");
+    private static readonly byte[] S1 = Convert.FromHexString("d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1");
+    private static readonly byte[] S11 = Convert.FromHexString("353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877");
 
     private byte[][] _commitments = null!;
-    private (byte[] Claim, byte[] Opening) _first;
-    private (byte[] Claim, byte[] Opening) _second;
+    private (byte[] Claim, byte[] OpeningProof) _first;
+    private (byte[] Claim, byte[] OpeningProof) _second;
 
     [OneTimeSetUp]
     public void CommitAndOpen()
     {
         _commitments = new byte[2][];
-        var openings = new (byte[] Claim, byte[] Opening)[2];
+        var openingProofs = new (byte[] Claim, byte[] OpeningProof)[2];
         for (int seed = 1; seed <= 2; seed++)
         {
-            using PcsCommitted committed = LeanPq.PcsCommit(Words(seed));
+            using LeanpcsCommitted committed = LeanPq.LeanpcsCommit(Words(seed));
             _commitments[seed - 1] = committed.GetCommitment();
-            openings[seed - 1] = committed.Open(Point(seed));
+            openingProofs[seed - 1] = committed.Open(Point(seed));
         }
-        (_first, _second) = (openings[0], openings[1]);
+        (_first, _second) = (openingProofs[0], openingProofs[1]);
     }
 
     [Test]
     public void MatchesThePinnedVectors()
     {
-        (byte[] Claim, byte[] Opening)[] openings = [_first, _second];
+        (byte[] Claim, byte[] OpeningProof)[] openingProofs = [_first, _second];
         for (int index = 0; index < 2; index++)
         {
-            (byte[] claim, byte[] opening) = openings[index];
+            (byte[] claim, byte[] openingProof) = openingProofs[index];
             Assert.That(_commitments[index], Is.EqualTo(Commitments[index]));
             Assert.That(claim, Is.EqualTo((byte[])[1, 16, .. Commitments[index], .. Point(index + 1), .. Values[index]]));
-            Assert.That(claim[^LeanPq.PcsElementLength..], Is.EqualTo(Values[index]));
-            Assert.That(opening, Has.Length.EqualTo(OpeningLengths[index]));
-            Assert.That(Convert.ToHexStringLower(SHA256.HashData(opening)), Is.EqualTo(OpeningHashes[index]));
-            Assert.That(LeanPq.PcsVerify(claim, opening), Is.True);
+            Assert.That(claim[^LeanPq.LeanpcsElementLength..], Is.EqualTo(Values[index]));
+            Assert.That(openingProof, Has.Length.EqualTo(OpeningProofLengths[index]));
+            Assert.That(Convert.ToHexStringLower(SHA256.HashData(openingProof)), Is.EqualTo(OpeningProofHashes[index]));
+            Assert.That(LeanPq.LeanpcsVerify(claim, openingProof), Is.True);
         }
 
-        Assert.That(LeanPq.PcsStatement([_first.Claim, _second.Claim]), Is.EqualTo(S12));
-        Assert.That(LeanPq.PcsStatement([_second.Claim, _first.Claim]), Is.EqualTo(S21));
-        Assert.That(LeanPq.PcsStatement([_first.Claim]), Is.EqualTo(S1));
-        Assert.That(LeanPq.PcsStatement([_first.Claim, _first.Claim]), Is.EqualTo(S11));
+        Assert.That(LeanPq.LeanpcsStatement([_first.Claim, _second.Claim]), Is.EqualTo(S12));
+        Assert.That(LeanPq.LeanpcsStatement([_second.Claim, _first.Claim]), Is.EqualTo(S21));
+        Assert.That(LeanPq.LeanpcsStatement([_first.Claim]), Is.EqualTo(S1));
+        Assert.That(LeanPq.LeanpcsStatement([_first.Claim, _first.Claim]), Is.EqualTo(S11));
     }
 
     [Test]
@@ -77,7 +77,7 @@ public class PcsTests
     {
         foreach (int count in new[] { (1 << 16) - 1, 1 << 15, 3 << 15, 0 })
         {
-            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.PcsCommit(new ulong[count]).Dispose())!.Message,
+            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.LeanpcsCommit(new ulong[count]).Dispose())!.Message,
                 Is.EqualTo($"leanPCS commits to 2^n words with 16 <= n <= 32, got {count} words"));
         }
     }
@@ -85,7 +85,7 @@ public class PcsTests
     [Test]
     public void ACommitmentOpensOnce()
     {
-        PcsCommitted committed = LeanPq.PcsCommit(Words(1));
+        LeanpcsCommitted committed = LeanPq.LeanpcsCommit(Words(1));
         byte[] point = Point(1);
         foreach (int length in new[] { 383, 360, 0 })
         {
@@ -106,10 +106,10 @@ public class PcsTests
     [Test]
     public void VerifyAndStatementRefuseBadInput()
     {
-        Assert.That(LeanPq.PcsVerify(_first.Claim, Flipped(_first.Opening)), Is.False);
-        Assert.That(LeanPq.PcsVerify(_first.Claim, _second.Opening), Is.False);
-        Assert.That(LeanPq.PcsVerify(_second.Claim, _first.Opening), Is.False);
-        Assert.That(LeanPq.PcsVerify(_first.Claim, []), Is.False);
+        Assert.That(LeanPq.LeanpcsVerify(_first.Claim, Flipped(_first.OpeningProof)), Is.False);
+        Assert.That(LeanPq.LeanpcsVerify(_first.Claim, _second.OpeningProof), Is.False);
+        Assert.That(LeanPq.LeanpcsVerify(_second.Claim, _first.OpeningProof), Is.False);
+        Assert.That(LeanPq.LeanpcsVerify(_first.Claim, []), Is.False);
 
         byte[] version = (byte[])_first.Claim.Clone();
         version[0] = 2;
@@ -117,25 +117,25 @@ public class PcsTests
         variables[1] = 15;
         foreach (byte[] malformed in new[] { _first.Claim[..^1], version, variables, [] })
         {
-            Assert.That(LeanPq.PcsVerify(malformed, _first.Opening), Is.False);
-            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.PcsStatement([malformed]))!.Message,
+            Assert.That(LeanPq.LeanpcsVerify(malformed, _first.OpeningProof), Is.False);
+            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.LeanpcsStatement([malformed]))!.Message,
                 Is.EqualTo("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"));
         }
 
         foreach (int count in new[] { 0, 17 })
         {
-            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.PcsStatement(Enumerable.Repeat(_first.Claim, count).ToArray()))!.Message,
+            Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, count).ToArray()))!.Message,
                 Is.EqualTo($"a leanPCS statement takes 1 to 16 claims, got {count}"));
         }
-        Assert.That(LeanPq.PcsStatement(Enumerable.Repeat(_first.Claim, LeanPq.PcsMaxClaimsPerStatement).ToArray()),
-            Has.Length.EqualTo(LeanPq.PcsStatementLength));
+        Assert.That(LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, LeanPq.LeanpcsMaxClaimsPerStatement).ToArray()),
+            Has.Length.EqualTo(LeanPq.LeanpcsStatementLength));
     }
 
     [Test]
-    public void AggregatesOpeningsAloneAndWithSignatures()
+    public void AggregatesOpeningProofsAloneAndWithSignatures()
     {
         using Aggregate leaf = LeanPq.Aggregate([], [], [], [[_first, _second]]);
-        Assert.That(leaf.GetPcsStatements(), Is.EqualTo(new[] { S12 }));
+        Assert.That(leaf.GetLeanpcsStatements(), Is.EqualTo(new[] { S12 }));
         Assert.That(leaf.GetXmssClaims(), Is.Empty);
         Assert.That(leaf.GetSphincsClaims(), Is.Empty);
 
@@ -143,7 +143,7 @@ public class PcsTests
         foreach (byte[][] statements in new byte[][][] { [S12], [S12, S12] })
         {
             using Aggregate received = Aggregate.FromBytes(proof, [], [], statements);
-            Assert.That(received.GetPcsStatements(), Is.EqualTo(new[] { S12 }));
+            Assert.That(received.GetLeanpcsStatements(), Is.EqualTo(new[] { S12 }));
         }
         foreach (byte[][] statements in new byte[][][] { [], [S21], [S12, S1] })
         {
@@ -158,36 +158,36 @@ public class PcsTests
         SignedMessage signed = new(xmss.GetPublicKey(), message, xmss.Sign(message, 0));
         SignatureClaim claim = new(xmss.GetPublicKey(), message);
         using Aggregate mixed = LeanPq.Aggregate([leaf], [signed], [], [[_first]]);
-        Assert.That(mixed.GetPcsStatements(), Is.EqualTo(new[] { S12, S1 }));
+        Assert.That(mixed.GetLeanpcsStatements(), Is.EqualTo(new[] { S12, S1 }));
         Assert.That(mixed.GetXmssClaims(), Is.EqualTo(new[] { claim }));
         using (Aggregate received = Aggregate.FromBytes(mixed.ToBytes(), [claim], [], [S1, S12]))
         {
-            Assert.That(received.GetPcsStatements(), Is.EqualTo(new[] { S12, S1 }));
+            Assert.That(received.GetLeanpcsStatements(), Is.EqualTo(new[] { S12, S1 }));
         }
 
-        using (Aggregate kept = LeanPq.AggregateOnly([mixed], [], [], [], [], pcsStatements: [S1, S1]))
+        using (Aggregate kept = LeanPq.AggregateOnly([mixed], [], [], [], [], leanpcsStatements: [S1, S1]))
         {
-            Assert.That(kept.GetPcsStatements(), Is.EqualTo(new[] { S1 }));
+            Assert.That(kept.GetLeanpcsStatements(), Is.EqualTo(new[] { S1 }));
             Assert.That(kept.GetXmssClaims(), Is.Empty);
             using Aggregate received = Aggregate.FromBytes(kept.ToBytes(), [], [], [S1]);
-            Assert.That(received.GetPcsStatements(), Is.EqualTo(new[] { S1 }));
+            Assert.That(received.GetLeanpcsStatements(), Is.EqualTo(new[] { S1 }));
         }
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([leaf], [], [], [], [], pcsStatements: [S1]))!.Message,
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([leaf], [], [], [], [], leanpcsStatements: [S1]))!.Message,
             Does.Contain(Uncovered));
     }
 
     [Test]
-    public void AggregationRefusesBadOpenings()
+    public void AggregationRefusesBadOpeningProofs()
     {
-        (byte[], byte[]) tampered = (_first.Claim, Flipped(_first.Opening));
+        (byte[], byte[]) tampered = (_first.Claim, Flipped(_first.OpeningProof));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[_first], [_second, tampered]]))!.Message,
-            Is.EqualTo("leanPCS opening 1 of statement 1 does not verify"));
+            Is.EqualTo("leanPCS opening proof 1 of statement 1 does not verify"));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [[tampered]]))!.Message,
-            Is.EqualTo("leanPCS opening 0 of statement 0 does not verify"));
+            Is.EqualTo("leanPCS opening proof 0 of statement 0 does not verify"));
 
-        var sixteen = Enumerable.Repeat(_first, LeanPq.PcsMaxRawOpenings).ToArray();
+        var sixteen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxRawOpeningProofs).ToArray();
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [sixteen, [_second]]))!.Message,
-            Is.EqualTo("aggregation takes at most 16 raw leanPCS openings, got 17"));
+            Is.EqualTo("aggregation takes at most 16 raw leanPCS opening proofs, got 17"));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[.. sixteen, _first]]))!.Message,
             Is.EqualTo("a leanPCS statement takes 1 to 16 claims, got 17"));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[]]))!.Message,
@@ -207,10 +207,10 @@ public class PcsTests
     /// <summary>16 elements, coordinate <c>j</c> being <c>(j + seed, 1, 2)</c>.</summary>
     private static byte[] Point(int seed)
     {
-        byte[] point = new byte[16 * LeanPq.PcsElementLength];
+        byte[] point = new byte[16 * LeanPq.LeanpcsElementLength];
         for (int j = 0; j < 16; j++)
         {
-            Span<byte> element = point.AsSpan(j * LeanPq.PcsElementLength, LeanPq.PcsElementLength);
+            Span<byte> element = point.AsSpan(j * LeanPq.LeanpcsElementLength, LeanPq.LeanpcsElementLength);
             BinaryPrimitives.WriteUInt64BigEndian(element, 2);
             BinaryPrimitives.WriteUInt64BigEndian(element[8..], 1);
             BinaryPrimitives.WriteUInt64BigEndian(element[16..], (ulong)(j + seed));

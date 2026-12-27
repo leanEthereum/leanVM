@@ -80,7 +80,7 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
     assert_eq!(received.to_bytes(), bytes);
     assert_eq!(
         format!("{received:?}"),
-        "Aggregate { xmss_claims: 2, sphincs_claims: 1, pcs_statements: 0, .. }"
+        "Aggregate { xmss_claims: 2, sphincs_claims: 1, leanpcs_statements: 0, .. }"
     );
 }
 

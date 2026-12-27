@@ -30,11 +30,11 @@ public final class Aggregate implements AutoCloseable {
      * if the bytes are not a proof of exactly these.
      */
     public static Aggregate fromBytes(
-            byte[] bytes, List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims, List<byte[]> pcsStatements) {
+            byte[] bytes, List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims, List<byte[]> leanpcsStatements) {
         Objects.requireNonNull(bytes, "bytes");
         byte[] xmssRecords = claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims"));
         byte[] sphincsRecords = claimRecords(Objects.requireNonNull(sphincsClaims, "sphincsClaims"));
-        byte[] statements = statementRecords(Objects.requireNonNull(pcsStatements, "pcsStatements"));
+        byte[] statements = statementRecords(Objects.requireNonNull(leanpcsStatements, "leanpcsStatements"));
         return new Aggregate(Native.aggregateFromBytes(
             bytes, xmssRecords, xmssRecords.length / Native.CLAIM_LENGTH,
             sphincsRecords, sphincsRecords.length / Native.CLAIM_LENGTH, statements));
@@ -62,17 +62,17 @@ public final class Aggregate implements AutoCloseable {
     }
 
     /** The proven 40-byte leanPCS statements, strictly sorted by their bytes. */
-    public List<byte[]> pcsStatements() {
+    public List<byte[]> leanpcsStatements() {
         byte[] records;
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
-            records = Native.pcsStatements(borrowed.pointer());
+            records = Native.leanpcsStatements(borrowed.pointer());
         }
-        if (records.length % Native.PCS_STATEMENT_LENGTH != 0) {
-            throw new LeanPqException("native statement data is not a multiple of " + Native.PCS_STATEMENT_LENGTH + " bytes");
+        if (records.length % Native.LEANPCS_STATEMENT_LENGTH != 0) {
+            throw new LeanPqException("native statement data is not a multiple of " + Native.LEANPCS_STATEMENT_LENGTH + " bytes");
         }
-        List<byte[]> statements = new ArrayList<>(records.length / Native.PCS_STATEMENT_LENGTH);
-        for (int offset = 0; offset < records.length; offset += Native.PCS_STATEMENT_LENGTH) {
-            statements.add(Arrays.copyOfRange(records, offset, offset + Native.PCS_STATEMENT_LENGTH));
+        List<byte[]> statements = new ArrayList<>(records.length / Native.LEANPCS_STATEMENT_LENGTH);
+        for (int offset = 0; offset < records.length; offset += Native.LEANPCS_STATEMENT_LENGTH) {
+            statements.add(Arrays.copyOfRange(records, offset, offset + Native.LEANPCS_STATEMENT_LENGTH));
         }
         return List.copyOf(statements);
     }
@@ -97,10 +97,10 @@ public final class Aggregate implements AutoCloseable {
 
     static byte[] statementRecords(List<byte[]> statements) {
         List<byte[]> copy = List.copyOf(statements);
-        byte[] records = new byte[Math.multiplyExact(copy.size(), Native.PCS_STATEMENT_LENGTH)];
+        byte[] records = new byte[Math.multiplyExact(copy.size(), Native.LEANPCS_STATEMENT_LENGTH)];
         for (int index = 0; index < copy.size(); index++) {
-            byte[] statement = Native.requireLength(copy.get(index), Native.PCS_STATEMENT_LENGTH, "statement");
-            System.arraycopy(statement, 0, records, index * Native.PCS_STATEMENT_LENGTH, statement.length);
+            byte[] statement = Native.requireLength(copy.get(index), Native.LEANPCS_STATEMENT_LENGTH, "statement");
+            System.arraycopy(statement, 0, records, index * Native.LEANPCS_STATEMENT_LENGTH, statement.length);
         }
         return records;
     }

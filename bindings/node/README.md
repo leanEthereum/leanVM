@@ -37,7 +37,7 @@ Examples below use `await` inside such an async function, or at the top level of
 
 - Public keys and messages are 40-byte `Buffer`s; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian.
 - An invalid argument to any Promise-returning call rejects it; it never throws.
-- Creating a key, `sign`, `setup`, `warmMemory`, `pcsCommit`, `open`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `pcsVerify` and `pcsStatement` are synchronous.
+- Creating a key, `sign`, `setup`, `warmMemory`, `leanpcsCommit`, `open`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `leanpcsVerify` and `leanpcsStatement` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
@@ -72,35 +72,35 @@ const proof = root.toBytes()
 const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, sphincs: root.sphincsClaims })
 ```
 
-- `aggregate({ children, xmss, sphincs, pcsOpenings })` verifies raw signatures and raw leanPCS openings before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, pcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
-- `Aggregate.fromBytes(data, { xmss, sphincs, pcsStatements })` accepts exactly those `{ publicKey, message }` claims and statements, in any order, and rejects otherwise; an omitted list means none. `xmssClaims`, `sphincsClaims` and `pcsStatements` are sorted.
+- `Aggregate.fromBytes(data, { xmss, sphincs, leanpcsStatements })` accepts exactly those `{ publicKey, message }` claims and statements, in any order, and rejects otherwise; an omitted list means none. `xmssClaims`, `sphincsClaims` and `leanpcsStatements` are sorted.
 - `setup` rejects if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 
 ## leanPCS
 
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening proof reveals linear functions of the words.
 
 ```js
 const words = BigUint64Array.from({ length: 2 ** 16 }, (_, i) => BigInt(i))
 const point = Buffer.alloc(16 * 24, 1) // 16 elements of 24 bytes
 
-const committed = await lpq.pcsCommit(words)
+const committed = await lpq.leanpcsCommit(words)
 const commitment = committed.commitment() // 64 bytes
-const { claim, opening } = await committed.open(point) // the value is claim.subarray(-24)
-lpq.pcsVerify(claim, opening)
+const { claim, openingProof } = await committed.open(point) // the value is claim.subarray(-24)
+lpq.leanpcsVerify(claim, openingProof)
 
-const statement = lpq.pcsStatement([claim]) // 40 bytes
-const proven = await lpq.aggregate({ pcsOpenings: [[{ claim, opening }]] })
-await lpq.Aggregate.fromBytes(proven.toBytes(), { pcsStatements: [statement] })
+const statement = lpq.leanpcsStatement([claim]) // 40 bytes
+const proven = await lpq.aggregate({ leanpcsOpeningProofs: [[{ claim, openingProof }]] })
+await lpq.Aggregate.fromBytes(proven.toBytes(), { leanpcsStatements: [statement] })
 ```
 
 - `words` is a `BigUint64Array`, and another number of words rejects. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
 - An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the byte `1`, the byte `n`, the commitment (64 bytes), the point, then the value, its last 24 bytes. So a verifier that holds a commitment, a point and a value builds the claim with `Buffer.concat([Buffer.from([1, n]), commitment, point, value])`.
-- A commitment opens once: a second `open` rejects. A point of another length rejects and leaves it to open. A `PcsCommitted` holds the words and their encoding until it is opened or garbage collected.
-- `pcsVerify` throws for a malformed claim or an opening that does not verify.
-- A statement is the hash of 1 to 16 claims in order, which may repeat. `pcsOpenings` is one list of `{ claim, opening }` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statement of each list, not the claims themselves, and lists its statements sorted by their bytes.
-- `pcsCommit` and `open` run on the prover's threads, one prover call at a time: call `setup` first to choose the thread count. `pcsVerify` and `pcsStatement` need no prover.
+- A commitment opens once: a second `open` rejects. A point of another length rejects and leaves it to open. A `LeanpcsCommitted` holds the words and their encoding until it is opened or garbage collected.
+- `leanpcsVerify` throws for a malformed claim or an opening proof that does not verify.
+- A statement is the hash of 1 to 16 claims in order, which may repeat. `leanpcsOpeningProofs` is one list of `{ claim, openingProof }` per statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves the statement of each list, not the claims themselves, and lists its statements sorted by their bytes.
+- `leanpcsCommit` and `open` run on the prover's threads, one prover call at a time: call `setup` first to choose the thread count. `leanpcsVerify` and `leanpcsStatement` need no prover.
 
 ## Build and test
 

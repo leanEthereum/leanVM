@@ -31,7 +31,7 @@ final class Native {
     static final int XMSS_SIGNATURE_LENGTH = 2264;
     static final int SPHINCS_SIGNATURE_LENGTH = 6772;
     static final int VRF_ROOT_LENGTH = 40;
-    static final int PCS_STATEMENT_LENGTH = 40;
+    static final int LEANPCS_STATEMENT_LENGTH = 40;
 
     private static final int OK = 0;
     private static final int CHECKED_ERROR = 1;
@@ -84,15 +84,15 @@ final class Native {
     private static final MethodHandle AGGREGATE_TO_BYTES = downcall("lpq_aggregate_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_XMSS_CLAIMS = downcall("lpq_aggregate_xmss_claims", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_SPHINCS_CLAIMS = downcall("lpq_aggregate_sphincs_claims", HANDLE_TO_BUFFER);
-    private static final MethodHandle AGGREGATE_PCS_STATEMENTS = downcall("lpq_aggregate_pcs_statements", HANDLE_TO_BUFFER);
+    private static final MethodHandle AGGREGATE_LEANPCS_STATEMENTS = downcall("lpq_aggregate_leanpcs_statements", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_DESTROY = downcall("lpq_aggregate_destroy", DESTROY);
 
-    private static final MethodHandle PCS_COMMIT = downcall("lpq_pcs_commit", BYTES_TO_HANDLE);
-    private static final MethodHandle PCS_COMMITTED_COMMITMENT = downcall("lpq_pcs_committed_commitment", HANDLE_TO_BUFFER);
-    private static final MethodHandle PCS_COMMITTED_OPEN = downcall("lpq_pcs_committed_open", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
-    private static final MethodHandle PCS_COMMITTED_DESTROY = downcall("lpq_pcs_committed_destroy", DESTROY);
-    private static final MethodHandle PCS_VERIFY = downcall("lpq_pcs_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE));
-    private static final MethodHandle PCS_STATEMENT = downcall("lpq_pcs_statement", BYTES_TO_HANDLE);
+    private static final MethodHandle LEANPCS_COMMIT = downcall("lpq_leanpcs_commit", BYTES_TO_HANDLE);
+    private static final MethodHandle LEANPCS_COMMITTED_COMMITMENT = downcall("lpq_leanpcs_committed_commitment", HANDLE_TO_BUFFER);
+    private static final MethodHandle LEANPCS_COMMITTED_OPEN = downcall("lpq_leanpcs_committed_open", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
+    private static final MethodHandle LEANPCS_COMMITTED_DESTROY = downcall("lpq_leanpcs_committed_destroy", DESTROY);
+    private static final MethodHandle LEANPCS_VERIFY = downcall("lpq_leanpcs_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE));
+    private static final MethodHandle LEANPCS_STATEMENT = downcall("lpq_leanpcs_statement", BYTES_TO_HANDLE);
 
     private static final MethodHandle VRF_KEY_FROM_SEED = downcall("lpq_vrf_key_from_seed", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle VRF_KEY_FROM_SEED_PRUNED = downcall("lpq_vrf_key_from_seed_pruned", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -236,16 +236,16 @@ final class Native {
 
     /**
      * Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width;
-     * {@code pcsOpenings} is the raw leanPCS openings, one list per statement, in the C ABI's length-prefixed form.
+     * {@code leanpcsOpeningProofs} is the raw leanPCS opening proofs, one list per statement, in the C ABI's length-prefixed form.
      */
     static MemorySegment aggregate(
-            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] pcsOpenings) {
+            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
-                copy(arena, pcsOpenings), (long) pcsOpenings.length);
+                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length);
         }
     }
 
@@ -253,7 +253,7 @@ final class Native {
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
             byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
-            byte[] pcsOpenings, byte[] pcsStatements) {
+            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
@@ -261,20 +261,20 @@ final class Native {
                 copy(arena, sphincs), sphincsCount,
                 copy(arena, xmssClaims), xmssClaimCount,
                 copy(arena, sphincsClaims), sphincsClaimCount,
-                copy(arena, pcsOpenings), (long) pcsOpenings.length,
-                copy(arena, pcsStatements), (long) pcsStatements.length / PCS_STATEMENT_LENGTH);
+                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
+                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH);
         }
     }
 
     /** Claims are concatenated 80-byte {@code pk|msg} records, statements concatenated 40-byte ones. */
     static MemorySegment aggregateFromBytes(
-            byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount, byte[] pcsStatements) {
+            byte[] bytes, byte[] xmssClaims, long xmssCount, byte[] sphincsClaims, long sphincsCount, byte[] leanpcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_FROM_BYTES,
                 copy(arena, bytes), (long) bytes.length,
                 copy(arena, xmssClaims), xmssCount,
                 copy(arena, sphincsClaims), sphincsCount,
-                copy(arena, pcsStatements), (long) pcsStatements.length / PCS_STATEMENT_LENGTH);
+                copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH);
         }
     }
 
@@ -293,8 +293,8 @@ final class Native {
     }
 
     /** Returns concatenated 40-byte statements. */
-    static byte[] pcsStatements(MemorySegment aggregate) {
-        return buffer(AGGREGATE_PCS_STATEMENTS, aggregate);
+    static byte[] leanpcsStatements(MemorySegment aggregate) {
+        return buffer(AGGREGATE_LEANPCS_STATEMENTS, aggregate);
     }
 
     static void destroyAggregate(MemorySegment pointer) {
@@ -348,43 +348,43 @@ final class Native {
     }
 
     /** {@code words} holds native-order 64-bit words; a heap segment is copied off the heap. */
-    static MemorySegment pcsCommit(MemorySegment words) {
+    static MemorySegment leanpcsCommit(MemorySegment words) {
         if (words.byteSize() % Long.BYTES != 0) {
             throw new IllegalArgumentException("words must be a whole number of 64-bit words, got " + words.byteSize() + " bytes");
         }
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment input = words.isNative() ? words : arena.allocate(words.byteSize(), Long.BYTES).copyFrom(words);
-            return handle(PCS_COMMIT, input, words.byteSize() / Long.BYTES);
+            return handle(LEANPCS_COMMIT, input, words.byteSize() / Long.BYTES);
         }
     }
 
-    static byte[] pcsCommitment(MemorySegment committed) {
-        return buffer(PCS_COMMITTED_COMMITMENT, committed);
+    static byte[] leanpcsCommitment(MemorySegment committed) {
+        return buffer(LEANPCS_COMMITTED_COMMITMENT, committed);
     }
 
-    static PcsOpenedClaim pcsOpen(MemorySegment committed, byte[] point) {
+    static LeanpcsOpenedClaim leanpcsOpen(MemorySegment committed, byte[] point) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment claim = arena.allocate(BUFFER);
-            MemorySegment opening = arena.allocate(BUFFER);
-            check(status(PCS_COMMITTED_OPEN, committed, copy(arena, point), (long) point.length, claim, opening));
-            return new PcsOpenedClaim(take(claim), take(opening));
+            MemorySegment openingProof = arena.allocate(BUFFER);
+            check(status(LEANPCS_COMMITTED_OPEN, committed, copy(arena, point), (long) point.length, claim, openingProof));
+            return new LeanpcsOpenedClaim(take(claim), take(openingProof));
         }
     }
 
-    static void destroyPcsCommitted(MemorySegment pointer) {
-        invoke(PCS_COMMITTED_DESTROY, pointer);
+    static void destroyLeanpcsCommitted(MemorySegment pointer) {
+        invoke(LEANPCS_COMMITTED_DESTROY, pointer);
     }
 
-    static boolean pcsVerify(byte[] claim, byte[] opening) {
+    static boolean leanpcsVerify(byte[] claim, byte[] openingProof) {
         try (Arena arena = Arena.ofConfined()) {
-            return verified(status(PCS_VERIFY, copy(arena, claim), (long) claim.length, copy(arena, opening), (long) opening.length));
+            return verified(status(LEANPCS_VERIFY, copy(arena, claim), (long) claim.length, copy(arena, openingProof), (long) openingProof.length));
         }
     }
 
     /** {@code claims} holds each claim after its length, 4 bytes little-endian. */
-    static byte[] pcsStatement(byte[] claims) {
+    static byte[] leanpcsStatement(byte[] claims) {
         try (Arena arena = Arena.ofConfined()) {
-            return buffer(PCS_STATEMENT, copy(arena, claims), (long) claims.length);
+            return buffer(LEANPCS_STATEMENT, copy(arena, claims), (long) claims.length);
         }
     }
 

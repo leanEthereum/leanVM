@@ -281,47 +281,47 @@ fn claimLessThan(_: void, a: lpq.Claim, b: lpq.Claim) bool {
     return std.mem.order(u8, std.mem.asBytes(&a), std.mem.asBytes(&b)) == .lt;
 }
 
-const statement_s12 = "d8664d3571042dbca1ecaf3c66198d65eb795d81e7a9c2e19be3c30d43da23c10c191167cd6132c6";
-const statement_s21 = "6ccf7367ca02e15d432eda1b841bbf4e1f37e5625d6272476cb7d1773879450fde7b738d01d4d258";
-const statement_s1 = "d8ef6caec862cec7c2437a2576b10e6a83d177e1ef19fe8e8640af25c725700444ab046c78b7974c";
-const statement_s11 = "08e7f6ed2316631254c9d39834c14b56be9f6dcd2b33fc84b3e80f29d2a6a4fe0d7b2fffe1f9c8ec";
+const statement_s12 = "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca";
+const statement_s21 = "14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab";
+const statement_s1 = "d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1";
+const statement_s11 = "353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877";
 
-const PcsVector = struct {
+const LeanpcsVector = struct {
     commitment: []const u8,
     value: []const u8,
-    opening_len: usize,
-    opening_sha256: []const u8,
+    opening_proof_len: usize,
+    opening_proof_sha256: []const u8,
 };
 
-const pcs_vectors = [2]PcsVector{
+const leanpcs_vectors = [2]LeanpcsVector{
     .{
         .commitment = "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f",
         .value = "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-        .opening_len = 233792,
-        .opening_sha256 = "396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185",
+        .opening_proof_len = 233792,
+        .opening_proof_sha256 = "396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185",
     },
     .{
         .commitment = "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d",
         .value = "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-        .opening_len = 225248,
-        .opening_sha256 = "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3",
+        .opening_proof_len = 225248,
+        .opening_proof_sha256 = "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3",
     },
 };
 
-const pcs_point_len = 16 * lpq.pcs_element_len;
+const leanpcs_point_len = 16 * lpq.leanpcs_element_len;
 
 /// `2^16` words, word `i` being `i + seed`.
-fn pcsWords(allocator: std.mem.Allocator, seed: u64) ![]u64 {
+fn leanpcsWords(allocator: std.mem.Allocator, seed: u64) ![]u64 {
     const words = try allocator.alloc(u64, 1 << 16);
     for (words, 0..) |*word, i| word.* = i + seed;
     return words;
 }
 
 /// 16 elements, coordinate `j` being `(j + seed, 1, 2)`.
-fn pcsPoint(seed: u64) [pcs_point_len]u8 {
-    var point: [pcs_point_len]u8 = undefined;
+fn leanpcsPoint(seed: u64) [leanpcs_point_len]u8 {
+    var point: [leanpcs_point_len]u8 = undefined;
     for (0..16) |j| {
-        const element = point[j * lpq.pcs_element_len ..][0..lpq.pcs_element_len];
+        const element = point[j * lpq.leanpcs_element_len ..][0..lpq.leanpcs_element_len];
         std.mem.writeInt(u64, element[0..8], 2, .big);
         std.mem.writeInt(u64, element[8..16], 1, .big);
         std.mem.writeInt(u64, element[16..24], j + seed, .big);
@@ -335,22 +335,22 @@ fn fromHex(comptime len: usize, hex: []const u8) ![len]u8 {
     return bytes;
 }
 
-var pcs_fixture: ?[2]lpq.PcsOpenedClaim = null;
+var leanpcs_fixture: ?[2]lpq.LeanpcsOpenedClaim = null;
 
-/// The two claims and openings of the vectors, built once for every test and never freed.
-fn pcsOpenings() ![2]lpq.PcsOpenedClaim {
-    if (pcs_fixture) |openings| return openings;
+/// The two claims and opening proofs of the vectors, built once for every test and never freed.
+fn leanpcsOpeningProofs() ![2]lpq.LeanpcsOpenedClaim {
+    if (leanpcs_fixture) |opening_proofs| return opening_proofs;
     const allocator = std.heap.page_allocator;
-    var openings: [2]lpq.PcsOpenedClaim = undefined;
-    for (&openings, 1..) |*opening, seed| {
-        const words = try pcsWords(allocator, seed);
+    var opening_proofs: [2]lpq.LeanpcsOpenedClaim = undefined;
+    for (&opening_proofs, 1..) |*opening_proof, seed| {
+        const words = try leanpcsWords(allocator, seed);
         defer allocator.free(words);
-        var committed = try lpq.PcsCommitted.commit(words);
+        var committed = try lpq.LeanpcsCommitted.commit(words);
         defer committed.deinit();
-        opening.* = try committed.open(allocator, &pcsPoint(seed));
+        opening_proof.* = try committed.open(allocator, &leanpcsPoint(seed));
     }
-    pcs_fixture = openings;
-    return openings;
+    leanpcs_fixture = opening_proofs;
+    return opening_proofs;
 }
 
 /// `result` fails with `expected`, and the native message is `text`.
@@ -361,47 +361,47 @@ fn expectNative(expected: anyerror, text: []const u8, result: anytype) !void {
     try std.testing.expectEqualStrings(text, reason);
 }
 
-fn expectStatements(aggregate: *const lpq.Aggregate, expected: []const lpq.PcsStatement) !void {
-    const statements = try aggregate.pcsStatements(std.testing.allocator);
+fn expectStatements(aggregate: *const lpq.Aggregate, expected: []const lpq.LeanpcsStatement) !void {
+    const statements = try aggregate.leanpcsStatements(std.testing.allocator);
     defer std.testing.allocator.free(statements);
-    try std.testing.expectEqualSlices(lpq.PcsStatement, expected, statements);
+    try std.testing.expectEqualSlices(lpq.LeanpcsStatement, expected, statements);
 }
 
 test "leanPCS matches its vectors and round trips" {
     const allocator = std.testing.allocator;
-    const openings = try pcsOpenings();
-    for (pcs_vectors, openings, 1..) |vector, opening, seed| {
-        const words = try pcsWords(allocator, seed);
+    const opening_proofs = try leanpcsOpeningProofs();
+    for (leanpcs_vectors, opening_proofs, 1..) |vector, opening_proof, seed| {
+        const words = try leanpcsWords(allocator, seed);
         defer allocator.free(words);
-        var committed = try lpq.PcsCommitted.commit(words);
+        var committed = try lpq.LeanpcsCommitted.commit(words);
         defer committed.deinit();
-        const commitment = try fromHex(lpq.pcs_commitment_len, vector.commitment);
+        const commitment = try fromHex(lpq.leanpcs_commitment_len, vector.commitment);
         try std.testing.expectEqual(commitment, try committed.commitment());
 
-        const value = try fromHex(lpq.pcs_element_len, vector.value);
-        const claim = [_]u8{ 1, 16 } ++ commitment ++ pcsPoint(seed) ++ value;
-        try std.testing.expectEqualSlices(u8, &claim, opening.claim);
-        try std.testing.expectEqualSlices(u8, &value, opening.claim[opening.claim.len - lpq.pcs_element_len ..]);
-        try std.testing.expectEqual(vector.opening_len, opening.opening.len);
+        const value = try fromHex(lpq.leanpcs_element_len, vector.value);
+        const claim = [_]u8{ 1, 16 } ++ commitment ++ leanpcsPoint(seed) ++ value;
+        try std.testing.expectEqualSlices(u8, &claim, opening_proof.claim);
+        try std.testing.expectEqualSlices(u8, &value, opening_proof.claim[opening_proof.claim.len - lpq.leanpcs_element_len ..]);
+        try std.testing.expectEqual(vector.opening_proof_len, opening_proof.opening_proof.len);
         var digest: [32]u8 = undefined;
-        std.crypto.hash.sha2.Sha256.hash(opening.opening, &digest, .{});
-        try std.testing.expectEqual(try fromHex(32, vector.opening_sha256), digest);
-        try lpq.pcsVerify(opening.claim, opening.opening);
+        std.crypto.hash.sha2.Sha256.hash(opening_proof.opening_proof, &digest, .{});
+        try std.testing.expectEqual(try fromHex(32, vector.opening_proof_sha256), digest);
+        try lpq.leanpcsVerify(opening_proof.claim, opening_proof.opening_proof);
     }
 
-    const c1 = openings[0].claim;
-    const c2 = openings[1].claim;
-    try std.testing.expectEqual(try fromHex(lpq.pcs_statement_len, statement_s12), try lpq.pcsStatement(&.{ c1, c2 }));
-    try std.testing.expectEqual(try fromHex(lpq.pcs_statement_len, statement_s21), try lpq.pcsStatement(&.{ c2, c1 }));
-    try std.testing.expectEqual(try fromHex(lpq.pcs_statement_len, statement_s1), try lpq.pcsStatement(&.{c1}));
-    try std.testing.expectEqual(try fromHex(lpq.pcs_statement_len, statement_s11), try lpq.pcsStatement(&.{ c1, c1 }));
+    const c1 = opening_proofs[0].claim;
+    const c2 = opening_proofs[1].claim;
+    try std.testing.expectEqual(try fromHex(lpq.leanpcs_statement_len, statement_s12), try lpq.leanpcsStatement(&.{ c1, c2 }));
+    try std.testing.expectEqual(try fromHex(lpq.leanpcs_statement_len, statement_s21), try lpq.leanpcsStatement(&.{ c2, c1 }));
+    try std.testing.expectEqual(try fromHex(lpq.leanpcs_statement_len, statement_s1), try lpq.leanpcsStatement(&.{c1}));
+    try std.testing.expectEqual(try fromHex(lpq.leanpcs_statement_len, statement_s11), try lpq.leanpcsStatement(&.{ c1, c1 }));
 }
 
 test "leanPCS rejects wrong inputs" {
     const allocator = std.testing.allocator;
-    const openings = try pcsOpenings();
-    const c1 = openings[0].claim;
-    const o1 = openings[0].opening;
+    const opening_proofs = try leanpcsOpeningProofs();
+    const c1 = opening_proofs[0].claim;
+    const o1 = opening_proofs[0].opening_proof;
 
     const words = try allocator.alloc(u64, 3 << 15);
     defer allocator.free(words);
@@ -409,31 +409,31 @@ test "leanPCS rejects wrong inputs" {
     for ([_]usize{ (1 << 16) - 1, 1 << 15, 3 << 15, 0 }) |count| {
         var buffer: [128]u8 = undefined;
         const message_text = try std.fmt.bufPrint(&buffer, "leanPCS commits to 2^n words with 16 <= n <= 32, got {d} words", .{count});
-        try expectNative(error.NativeFailure, message_text, lpq.PcsCommitted.commit(words[0..count]));
+        try expectNative(error.NativeFailure, message_text, lpq.LeanpcsCommitted.commit(words[0..count]));
     }
 
-    const words_1 = try pcsWords(allocator, 1);
+    const words_1 = try leanpcsWords(allocator, 1);
     defer allocator.free(words_1);
-    var committed = try lpq.PcsCommitted.commit(words_1);
+    var committed = try lpq.LeanpcsCommitted.commit(words_1);
     defer committed.deinit();
-    const point = pcsPoint(1);
+    const point = leanpcsPoint(1);
     try expectNative(error.NativeFailure, "leanPCS point must be 384 bytes, got 383", committed.open(allocator, point[0..383]));
     try expectNative(error.NativeFailure, "leanPCS point must be 384 bytes, got 360", committed.open(allocator, point[0..360]));
     const opened = try committed.open(allocator, &point);
     defer allocator.free(opened.claim);
-    defer allocator.free(opened.opening);
+    defer allocator.free(opened.opening_proof);
     try std.testing.expectEqualSlices(u8, c1, opened.claim);
     try expectNative(error.NativeFailure, "this leanPCS commitment is already opened", committed.open(allocator, &point));
-    try std.testing.expectEqual(try fromHex(lpq.pcs_commitment_len, pcs_vectors[0].commitment), try committed.commitment());
+    try std.testing.expectEqual(try fromHex(lpq.leanpcs_commitment_len, leanpcs_vectors[0].commitment), try committed.commitment());
 
-    const does_not_verify = "leanPCS opening does not verify";
+    const does_not_verify = "leanPCS opening proof does not verify";
     const tampered = try allocator.dupe(u8, o1);
     defer allocator.free(tampered);
     tampered[tampered.len - 1] ^= 1;
-    try expectNative(error.InvalidOpening, does_not_verify, lpq.pcsVerify(c1, tampered));
-    try expectNative(error.InvalidOpening, does_not_verify, lpq.pcsVerify(c1, openings[1].opening));
-    try expectNative(error.InvalidOpening, does_not_verify, lpq.pcsVerify(openings[1].claim, o1));
-    try expectNative(error.InvalidOpening, does_not_verify, lpq.pcsVerify(c1, &.{}));
+    try expectNative(error.InvalidOpeningProof, does_not_verify, lpq.leanpcsVerify(c1, tampered));
+    try expectNative(error.InvalidOpeningProof, does_not_verify, lpq.leanpcsVerify(c1, opening_proofs[1].opening_proof));
+    try expectNative(error.InvalidOpeningProof, does_not_verify, lpq.leanpcsVerify(opening_proofs[1].claim, o1));
+    try expectNative(error.InvalidOpeningProof, does_not_verify, lpq.leanpcsVerify(c1, &.{}));
 
     const malformed = "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words";
     const bad_version = try allocator.dupe(u8, c1);
@@ -443,23 +443,23 @@ test "leanPCS rejects wrong inputs" {
     defer allocator.free(bad_variables);
     bad_variables[1] = 0x0f;
     for ([_][]const u8{ c1[0 .. c1.len - 1], bad_version, bad_variables, &.{} }) |claim| {
-        try expectNative(error.InvalidOpening, malformed, lpq.pcsVerify(claim, o1));
-        try expectNative(error.NativeFailure, malformed, lpq.pcsStatement(&.{claim}));
+        try expectNative(error.InvalidOpeningProof, malformed, lpq.leanpcsVerify(claim, o1));
+        try expectNative(error.NativeFailure, malformed, lpq.leanpcsStatement(&.{claim}));
     }
 
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.pcsStatement(&.{}));
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.pcsStatement(&([_][]const u8{c1} ** 17)));
-    _ = try lpq.pcsStatement(&([_][]const u8{c1} ** lpq.pcs_max_claims_per_statement));
+    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.leanpcsStatement(&.{}));
+    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.leanpcsStatement(&([_][]const u8{c1} ** 17)));
+    _ = try lpq.leanpcsStatement(&([_][]const u8{c1} ** lpq.leanpcs_max_claims_per_statement));
 }
 
-test "aggregates leanPCS openings" {
+test "aggregates leanPCS opening proofs" {
     const allocator = std.testing.allocator;
-    const openings = try pcsOpenings();
-    const first = openings[0];
-    const second = openings[1];
-    const s12 = try fromHex(lpq.pcs_statement_len, statement_s12);
-    const s21 = try fromHex(lpq.pcs_statement_len, statement_s21);
-    const s1 = try fromHex(lpq.pcs_statement_len, statement_s1);
+    const opening_proofs = try leanpcsOpeningProofs();
+    const first = opening_proofs[0];
+    const second = opening_proofs[1];
+    const s12 = try fromHex(lpq.leanpcs_statement_len, statement_s12);
+    const s21 = try fromHex(lpq.leanpcs_statement_len, statement_s21);
+    const s1 = try fromHex(lpq.leanpcs_statement_len, statement_s1);
 
     var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{ first, second }});
     defer leaf.deinit();
@@ -470,12 +470,12 @@ test "aggregates leanPCS openings" {
 
     const leaf_bytes = try leaf.toBytes(allocator);
     defer allocator.free(leaf_bytes);
-    for ([_][]const lpq.PcsStatement{ &.{s12}, &.{ s12, s12 } }) |statements| {
+    for ([_][]const lpq.LeanpcsStatement{ &.{s12}, &.{ s12, s12 } }) |statements| {
         var received = try lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements);
         defer received.deinit();
         try expectStatements(&received, &.{s12});
     }
-    for ([_][]const lpq.PcsStatement{ &.{}, &.{s21}, &.{ s12, s1 } }) |statements| {
+    for ([_][]const lpq.LeanpcsStatement{ &.{}, &.{s21}, &.{ s12, s1 } }) |statements| {
         try std.testing.expectError(error.NativeFailure, lpq.Aggregate.fromBytes(leaf_bytes, &.{}, &.{}, statements));
         const reason = try lpq.lastError(allocator);
         defer allocator.free(reason);
@@ -516,20 +516,20 @@ test "aggregates leanPCS openings" {
     try std.testing.expect(std.mem.indexOf(u8, uncovered, "not covered by the inputs") != null);
 }
 
-test "refuses leanPCS openings before proving" {
+test "refuses leanPCS opening proofs before proving" {
     const allocator = std.testing.allocator;
-    const openings = try pcsOpenings();
-    const first = openings[0];
-    const second = openings[1];
-    const tampered = try allocator.dupe(u8, first.opening);
+    const opening_proofs = try leanpcsOpeningProofs();
+    const first = opening_proofs[0];
+    const second = opening_proofs[1];
+    const tampered = try allocator.dupe(u8, first.opening_proof);
     defer allocator.free(tampered);
     tampered[tampered.len - 1] ^= 1;
-    const bad: lpq.PcsOpenedClaim = .{ .claim = first.claim, .opening = tampered };
+    const bad: lpq.LeanpcsOpenedClaim = .{ .claim = first.claim, .opening_proof = tampered };
 
-    try expectNative(error.NativeFailure, "leanPCS opening 1 of statement 1 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &.{first}, &.{ second, bad } }));
-    const sixteen = [_]lpq.PcsOpenedClaim{first} ** lpq.pcs_max_raw_openings;
-    try expectNative(error.NativeFailure, "aggregation takes at most 16 raw leanPCS openings, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &sixteen, &.{second} }));
-    const seventeen = [_]lpq.PcsOpenedClaim{first} ** 17;
+    try expectNative(error.NativeFailure, "leanPCS opening proof 1 of statement 1 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &.{first}, &.{ second, bad } }));
+    const sixteen = [_]lpq.LeanpcsOpenedClaim{first} ** lpq.leanpcs_max_raw_opening_proofs;
+    try expectNative(error.NativeFailure, "aggregation takes at most 16 raw leanPCS opening proofs, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &sixteen, &.{second} }));
+    const seventeen = [_]lpq.LeanpcsOpenedClaim{first} ** 17;
     try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&seventeen}));
     try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{}}));
 }

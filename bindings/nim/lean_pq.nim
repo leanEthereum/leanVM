@@ -12,13 +12,13 @@
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. leanPCS claims,
-## openings and points are byte sequences, and commitments and statements fixed-size arrays. A leanXMSS
+## opening proofs and points are byte sequences, and commitments and statements fixed-size arrays. A leanXMSS
 ## signature's first four bytes are its leaf index, big-endian. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature,
-## proof or opening that does not verify. A panic the native library caught is a bug, not an invalid signature, and
+## proof or opening proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
 ## raises a `Defect` with its message.
 ##
-## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `PcsCommitted` and `LeanPqAggregate` are
+## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `LeanPqAggregate` are
 ## references to native handles. The garbage collector frees a handle once nothing refers to it;
 ## `close` frees it at once, after which every call on that value returns an error. Do not `close`
 ## a value while another thread uses it.
@@ -44,17 +44,17 @@ const
     ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
   MaxAggregateChildren* = 32
     ## The most child aggregates one `LeanPqAggregate.init` call accepts. The size budget admits fewer.
-  PcsMinVariables* = 16
-  PcsMaxVariables* = 32
-    ## A leanPCS commitment binds `2^n` words, `PcsMinVariables <= n <= PcsMaxVariables`.
-  PcsMaxClaimsPerStatement* = 16
-  PcsMaxRawOpenings* = 16
-    ## The most raw openings one aggregation takes, over all its statements. The size budget admits
+  LeanpcsMinVariables* = 16
+  LeanpcsMaxVariables* = 32
+    ## A leanPCS commitment binds `2^n` words, `LeanpcsMinVariables <= n <= LeanpcsMaxVariables`.
+  LeanpcsMaxClaimsPerStatement* = 16
+  LeanpcsMaxRawOpeningProofs* = 16
+    ## The most raw opening proofs one aggregation takes, over all its statements. The size budget admits
     ## fewer beside other inputs.
-  PcsElementLen* = 24
+  LeanpcsElementLen* = 24
     ## A coordinate of a point, or a value. A point is `n` of them.
-  PcsCommitmentLen* = 64
-  PcsStatementLen* = 40
+  LeanpcsCommitmentLen* = 64
+  LeanpcsStatementLen* = 40
 
 type
   LeanPqMessage* = array[LeanPqMessageLen, byte]
@@ -65,10 +65,10 @@ type
   SphincsSignature* = array[SphincsSignatureLen, byte]
   VrfRoot* = array[VrfRootLen, byte]
   VrfProof* = array[VrfProofLen, byte]
-  PcsCommitment* = array[PcsCommitmentLen, byte]
-  PcsStatement* = array[PcsStatementLen, byte]
-  PcsOpenedClaim* = tuple[claim: seq[byte], opening: seq[byte]]
-    ## A claim and the opening that proves it: the result of `open`, and a raw input to
+  LeanpcsCommitment* = array[LeanpcsCommitmentLen, byte]
+  LeanpcsStatement* = array[LeanpcsStatementLen, byte]
+  LeanpcsOpenedClaim* = tuple[claim: seq[byte], openingProof: seq[byte]]
+    ## A claim and the opening proof that proves it: the result of `open`, and a raw input to
     ## `LeanPqAggregate.init`.
 
   XmssSignedMessage* = object
@@ -106,10 +106,10 @@ type
   VrfKey* = ref VrfKeyObj
     ## A VRF key: a seed and its slots, the whole tree unless pruned.
 
-  PcsCommittedObj = object
-    handle: ptr LpqPcsCommitted
+  LeanpcsCommittedObj = object
+    handle: ptr LpqLeanpcsCommitted
 
-  PcsCommitted* = ref PcsCommittedObj
+  LeanpcsCommitted* = ref LeanpcsCommittedObj
     ## Committed words, which open once. It holds the words and their encoding until it is opened
     ## or freed.
 
@@ -142,9 +142,9 @@ proc `=destroy`(key: var VrfKeyObj) =
     lpqVrfKeyDestroy(key.handle)
     key.handle = nil
 
-proc `=destroy`(committed: var PcsCommittedObj) =
+proc `=destroy`(committed: var LeanpcsCommittedObj) =
   if not committed.handle.isNil:
-    lpqPcsCommittedDestroy(committed.handle)
+    lpqLeanpcsCommittedDestroy(committed.handle)
     committed.handle = nil
 
 proc `=destroy`(aggregate: var LeanPqAggregateObj) =
@@ -155,7 +155,7 @@ proc `=destroy`(aggregate: var LeanPqAggregateObj) =
 proc `=copy`(dest: var XmssSecretKeyObj, source: XmssSecretKeyObj) {.error.}
 proc `=copy`(dest: var SphincsSecretKeyObj, source: SphincsSecretKeyObj) {.error.}
 proc `=copy`(dest: var VrfKeyObj, source: VrfKeyObj) {.error.}
-proc `=copy`(dest: var PcsCommittedObj, source: PcsCommittedObj) {.error.}
+proc `=copy`(dest: var LeanpcsCommittedObj, source: LeanpcsCommittedObj) {.error.}
 proc `=copy`(dest: var LeanPqAggregateObj, source: LeanPqAggregateObj) {.error.}
 
 ##############################################################
@@ -239,7 +239,7 @@ func nativeHandle(key: VrfKey): Result[ptr LpqVrfKey, string] =
   else:
     ok(key.handle)
 
-func nativeHandle(committed: PcsCommitted): Result[ptr LpqPcsCommitted, string] =
+func nativeHandle(committed: LeanpcsCommitted): Result[ptr LpqLeanpcsCommitted, string] =
   if committed.isNil or committed.handle.isNil:
     err("leanPCS commitment is closed")
   else:
@@ -498,11 +498,11 @@ proc vrfVerify*(root: VrfRoot, slot: uint64, proof: VrfProof): bool =
 # leanPCS
 ##############################################################
 
-doAssert lpqPcsMinVariables == PcsMinVariables, "the header's LPQ_PCS_MIN_VARIABLES"
-doAssert lpqPcsMaxVariables == PcsMaxVariables, "the header's LPQ_PCS_MAX_VARIABLES"
-doAssert lpqPcsMaxClaimsPerStatement == PcsMaxClaimsPerStatement,
-  "the header's LPQ_PCS_MAX_CLAIMS_PER_STATEMENT"
-doAssert lpqPcsMaxRawOpenings == PcsMaxRawOpenings, "the header's LPQ_PCS_MAX_RAW_OPENINGS"
+doAssert lpqLeanpcsMinVariables == LeanpcsMinVariables, "the header's LPQ_LEANPCS_MIN_VARIABLES"
+doAssert lpqLeanpcsMaxVariables == LeanpcsMaxVariables, "the header's LPQ_LEANPCS_MAX_VARIABLES"
+doAssert lpqLeanpcsMaxClaimsPerStatement == LeanpcsMaxClaimsPerStatement,
+  "the header's LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT"
+doAssert lpqLeanpcsMaxRawOpeningProofs == LeanpcsMaxRawOpeningProofs, "the header's LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS"
 
 func addLength(buffer: var seq[byte], length: int): Result[void, string] =
   ## A length or a count as the bridge reads it: 4 bytes, little-endian.
@@ -517,58 +517,58 @@ func addPrefixed(buffer: var seq[byte], data: openArray[byte]): Result[void, str
   buffer.add data
   ok()
 
-proc pcsCommit*(words: openArray[uint64]): Result[PcsCommitted, string] =
+proc leanpcsCommit*(words: openArray[uint64]): Result[LeanpcsCommitted, string] =
   ## Commits to `2^n` words, `16 <= n <= 32` (`2^16` to `2^32` words), which it copies. Bit `i` of a
   ## word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0
   ## first. Runs on the prover's threads, as an aggregation does.
   let wordsPtr: pointer = if words.len == 0: nil else: cast[pointer](addr words[0])
-  var handle: ptr LpqPcsCommitted
-  ? check(lpqPcsCommit(wordsPtr, csize_t(words.len), addr handle))
+  var handle: ptr LpqLeanpcsCommitted
+  ? check(lpqLeanpcsCommit(wordsPtr, csize_t(words.len), addr handle))
   if handle.isNil:
     return err("native leanPCS commitment is null")
-  ok(PcsCommitted(handle: handle))
+  ok(LeanpcsCommitted(handle: handle))
 
-proc commitment*(committed: PcsCommitted): Result[PcsCommitment, string] =
+proc commitment*(committed: LeanpcsCommitted): Result[LeanpcsCommitment, string] =
   ## The root (40 bytes), then the out-of-domain value (24). It stays available once opened.
   let handle = ? committed.nativeHandle()
   var buffer: LpqBuffer
-  ? check(lpqPcsCommittedCommitment(handle, addr buffer))
-  takeArray[PcsCommitmentLen](buffer, "leanPCS commitment")
+  ? check(lpqLeanpcsCommittedCommitment(handle, addr buffer))
+  takeArray[LeanpcsCommitmentLen](buffer, "leanPCS commitment")
 
-proc open*(committed: PcsCommitted, point: openArray[byte]): Result[PcsOpenedClaim, string] =
+proc open*(committed: LeanpcsCommitted, point: openArray[byte]): Result[LeanpcsOpenedClaim, string] =
   ## Opens the committed polynomial at `point`, `n` elements of 24 bytes. The claim ends with the
   ## value there. A commitment opens once; a point of another length is refused and leaves it to open.
   let handle = ? committed.nativeHandle()
-  var claimBuffer, openingBuffer: LpqBuffer
-  ? check(lpqPcsCommittedOpen(
-    handle, bytesPtr(point), csize_t(point.len), addr claimBuffer, addr openingBuffer))
+  var claimBuffer, openingProofBuffer: LpqBuffer
+  ? check(lpqLeanpcsCommittedOpen(
+    handle, bytesPtr(point), csize_t(point.len), addr claimBuffer, addr openingProofBuffer))
   # Both buffers are freed before either error is returned.
   let
     claim = takeBytes(claimBuffer)
-    opening = takeBytes(openingBuffer)
-  ok((claim: ? claim, opening: ? opening))
+    openingProof = takeBytes(openingProofBuffer)
+  ok((claim: ? claim, openingProof: ? openingProof))
 
-proc close*(committed: PcsCommitted) =
+proc close*(committed: LeanpcsCommitted) =
   ## Frees the native commitment now. Safe to call more than once.
   if not committed.isNil and not committed.handle.isNil:
-    lpqPcsCommittedDestroy(committed.handle)
+    lpqLeanpcsCommittedDestroy(committed.handle)
     committed.handle = nil
 
-proc pcsVerify*(claim, opening: openArray[byte]): bool =
-  ## Whether `opening` proves `claim`. `false` too for bytes that are not a claim, and if the library
+proc leanpcsVerify*(claim, openingProof: openArray[byte]): bool =
+  ## Whether `openingProof` proves `claim`. `false` too for bytes that are not a claim, and if the library
   ## cannot start the thread that verifies.
-  lpqPcsVerify(
-    bytesPtr(claim), csize_t(claim.len), bytesPtr(opening), csize_t(opening.len)).verified()
+  lpqLeanpcsVerify(
+    bytesPtr(claim), csize_t(claim.len), bytesPtr(openingProof), csize_t(openingProof.len)).verified()
 
-proc pcsStatement*(claims: openArray[seq[byte]]): Result[PcsStatement, string] =
-  ## The statement of 1 to 16 claims (`PcsMaxClaimsPerStatement`), in their order and with their
-  ## repeats. It checks no opening.
+proc leanpcsStatement*(claims: openArray[seq[byte]]): Result[LeanpcsStatement, string] =
+  ## The statement of 1 to 16 claims (`LeanpcsMaxClaimsPerStatement`), in their order and with their
+  ## repeats. It checks no opening proof.
   var encoded: seq[byte]
   for claim in claims:
     ? encoded.addPrefixed(claim)
   var buffer: LpqBuffer
-  ? check(lpqPcsStatement(bytesPtr(encoded), csize_t(encoded.len), addr buffer))
-  takeArray[PcsStatementLen](buffer, "leanPCS statement")
+  ? check(lpqLeanpcsStatement(bytesPtr(encoded), csize_t(encoded.len), addr buffer))
+  takeArray[LeanpcsStatementLen](buffer, "leanPCS statement")
 
 ##############################################################
 # Aggregation
@@ -606,8 +606,8 @@ proc create(
     only: bool,
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
-    pcsStatements: openArray[PcsStatement] = [],
+    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
+    leanpcsStatements: openArray[LeanpcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
     return err("at most " & $MaxAggregateChildren & " child aggregates, got " & $children.len)
@@ -622,13 +622,13 @@ proc create(
     xmssClaimsPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsClaimsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
   var encoded: seq[byte]
-  for statement in pcsOpenings:
+  for statement in leanpcsOpeningProofs:
     ? encoded.addLength(statement.len)
-    for (claim, opening) in statement:
+    for (claim, openingProof) in statement:
       ? encoded.addPrefixed(claim)
-      ? encoded.addPrefixed(opening)
+      ? encoded.addPrefixed(openingProof)
   let statementsPtr =
-    if pcsStatements.len == 0: nil else: cast[ptr byte](addr pcsStatements[0])
+    if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
   var handle: ptr LpqAggregate
   if only:
     ? check(lpqAggregateCreateOnly(
@@ -638,7 +638,7 @@ proc create(
       xmssClaimsPtr, csize_t(xmssClaims.len),
       sphincsClaimsPtr, csize_t(sphincsClaims.len),
       bytesPtr(encoded), csize_t(encoded.len),
-      statementsPtr, csize_t(pcsStatements.len),
+      statementsPtr, csize_t(leanpcsStatements.len),
       addr handle))
   else:
     ? check(lpqAggregateCreate(
@@ -656,16 +656,16 @@ proc init*(
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
-    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
+    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
 ): Result[LeanPqAggregate, string] =
-  ## Verifies the raw signatures and leanPCS openings, then proves the union of their claims and
+  ## Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
   ## statements and the children's. At least one input is required. Children are neither consumed
   ## nor closed.
   ##
-  ## `pcsOpenings` holds the raw openings, one list per statement: 1 to 16 claims with their
-  ## openings, in order, and at most 16 openings in all (`PcsMaxRawOpenings`). The result proves the
-  ## `pcsStatement` of each list's claims.
-  create(children, xmss, sphincs, only = false, pcsOpenings = pcsOpenings)
+  ## `leanpcsOpeningProofs` holds the raw opening proofs, one list per statement: 1 to 16 claims with their
+  ## opening proofs, in order, and at most 16 opening proofs in all (`LeanpcsMaxRawOpeningProofs`). The result proves the
+  ## `leanpcsStatement` of each list's claims.
+  create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
 
 proc initOnly*(
     T: type LeanPqAggregate,
@@ -674,35 +674,35 @@ proc initOnly*(
     sphincs: openArray[SphincsSignedMessage] = [],
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcsOpenings: openArray[seq[PcsOpenedClaim]] = [],
-    pcsStatements: openArray[PcsStatement] = [],
+    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
+    leanpcsStatements: openArray[LeanpcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
-  ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `pcsStatements`, in
+  ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `leanpcsStatements`, in
   ## any order, a repeat counting once; each must be one the inputs cover.
-  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, pcsOpenings, pcsStatements)
+  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)
 
 proc fromBytes*(
     T: type LeanPqAggregate,
     bytes: openArray[byte],
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    pcsStatements: openArray[PcsStatement] = [],
+    leanpcsStatements: openArray[LeanpcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   ## Verifies that a proof from `toBytes` proves exactly `xmssClaims`, `sphincsClaims` and
-  ## `pcsStatements`, in any order, a repeat counting once. The encoding holds no claims or
+  ## `leanpcsStatements`, in any order, a repeat counting once. The encoding holds no claims or
   ## statements: send them alongside the proof or rebuild them on the receiving side. Every
   ## `LeanPqAggregate` is proven.
   let
     xmssPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
     statementsPtr =
-      if pcsStatements.len == 0: nil else: cast[ptr byte](addr pcsStatements[0])
+      if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
   var handle: ptr LpqAggregate
   ? check(lpqAggregateFromBytes(
     bytesPtr(bytes), csize_t(bytes.len),
     xmssPtr, csize_t(xmssClaims.len),
     sphincsPtr, csize_t(sphincsClaims.len),
-    statementsPtr, csize_t(pcsStatements.len),
+    statementsPtr, csize_t(leanpcsStatements.len),
     addr handle))
   if handle.isNil:
     return err("native aggregate is null")
@@ -729,15 +729,15 @@ proc sphincsClaims*(aggregate: LeanPqAggregate): Result[seq[LeanPqClaim], string
   ? check(lpqAggregateSphincsClaims(handle, addr buffer))
   takeClaims(buffer)
 
-proc pcsStatements*(aggregate: LeanPqAggregate): Result[seq[PcsStatement], string] =
+proc leanpcsStatements*(aggregate: LeanPqAggregate): Result[seq[LeanpcsStatement], string] =
   ## The proven leanPCS statements, strictly sorted by their bytes.
   let handle = ? aggregate.nativeHandle()
   var buffer: LpqBuffer
-  ? check(lpqAggregatePcsStatements(handle, addr buffer))
+  ? check(lpqAggregateLeanpcsStatements(handle, addr buffer))
   let bytes = ? takeBytes(buffer)
-  if bytes.len mod PcsStatementLen != 0:
-    return err("native statement data is not a multiple of " & $PcsStatementLen & " bytes")
-  var statements = newSeq[PcsStatement](bytes.len div PcsStatementLen)
+  if bytes.len mod LeanpcsStatementLen != 0:
+    return err("native statement data is not a multiple of " & $LeanpcsStatementLen & " bytes")
+  var statements = newSeq[LeanpcsStatement](bytes.len div LeanpcsStatementLen)
   if statements.len > 0:
     copyMem(addr statements[0], addr bytes[0], bytes.len)
   ok(statements)

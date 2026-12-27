@@ -1,4 +1,4 @@
-//! Recursive aggregation of leanXMSS and leanSPHINCS signatures and of leanPCS openings into one
+//! Recursive aggregation of leanXMSS and leanSPHINCS signatures and of leanPCS opening proofs into one
 //! leanVM proof.
 //!
 //! It is the argument-based multi-signature of Drake, Khovratovich, Kudinov and Wagner.
@@ -22,7 +22,7 @@ use std::thread::JoinHandle;
 pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
 
-use crate::{pcs, sphincs, xmss, Error, Message};
+use crate::{leanpcs, sphincs, xmss, Error, Message};
 
 /// The most children one aggregation recurses over. The size budget admits fewer.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
@@ -249,19 +249,19 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
     }
 }
 
-/// Proves raw signatures, raw leanPCS openings and child aggregates together as one aggregate.
+/// Proves raw signatures, raw leanPCS opening proofs and child aggregates together as one aggregate.
 ///
 /// ```text
 ///     claims(result)     = claims(children) + claims(raw inputs)
 ///                          sorted, one entry per (public key, message)
-///     statements(result) = statements(children) + statements(raw openings)
+///     statements(result) = statements(children) + statements(raw opening proofs)
 ///                          sorted, one entry per statement
 /// ```
 ///
-/// - `pcs_openings` holds the raw leanPCS openings, one list per statement: each list is 1 to 16
-///   claims in order, repeats allowed, each with its opening. The result proves the statement
-///   ([`pcs::statement`]) of each list, not the claims themselves.
-/// - Raw signatures and raw openings are verified first, so a bad one is named by its index.
+/// - `leanpcs_opening_proofs` holds the raw leanPCS opening proofs, one list per statement: each list is 1 to 16
+///   claims in order, repeats allowed, each with its opening proof. The result proves the statement
+///   ([`leanpcs::statement`]) of each list, not the claims themselves.
+/// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
 ///   holds the raw signatures' verification, as [`xmss::PublicKey::verify`] and
@@ -270,10 +270,10 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// # Errors
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
-/// - Fails when a list of `pcs_openings` has no claim or more than 16, or when the lists hold more
-///   than 16 openings in all.
+/// - Fails when a list of `leanpcs_opening_proofs` has no claim or more than 16, or when the lists hold more
+///   than 16 opening proofs in all.
 /// - Fails when a raw signature does not verify, naming its list and index.
-/// - Fails when a raw leanPCS opening does not verify, naming its statement and its index there.
+/// - Fails when a raw leanPCS opening proof does not verify, naming its statement and its index there.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
 /// - Fails when the library's thread does not start.
@@ -281,13 +281,13 @@ pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, pcs_openings, None)
+    prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
 }
 
 /// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any order, a repeat
-/// counting once. Raw signatures and raw openings whose claims and statements it drops are still verified and proven.
+/// counting once. Raw signatures and raw opening proofs whose claims and statements it drops are still verified and proven.
 ///
 /// # Errors
 ///
@@ -298,15 +298,19 @@ pub fn aggregate_only(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
-    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
-    pcs_statements: &[pcs::Statement],
+    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
+    leanpcs_statements: &[leanpcs::Statement],
 ) -> Result<Aggregate, Error> {
     prove(
         children,
         xmss,
         sphincs,
-        pcs_openings,
-        Some(exact_claims(xmss_claims, sphincs_claims, pcs_statements)),
+        leanpcs_opening_proofs,
+        Some(exact_claims(
+            xmss_claims,
+            sphincs_claims,
+            leanpcs_statements,
+        )),
     )
 }
 
@@ -314,7 +318,7 @@ fn prove(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    pcs_openings: &[Vec<(pcs::Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
@@ -326,14 +330,14 @@ fn prove(
             max: MAX_CHILDREN,
         });
     }
-    let pcs_statements = (pcs_openings.iter())
-        .map(|openings| pcs::statement_of(openings.iter().map(|(claim, _)| claim)))
+    let leanpcs_statements = (leanpcs_opening_proofs.iter())
+        .map(|opening_proofs| leanpcs::statement_of(opening_proofs.iter().map(|(claim, _)| claim)))
         .collect::<Result<Vec<_>, _>>()?;
-    let count: usize = pcs_openings.iter().map(Vec::len).sum();
-    if count > pcs::MAX_RAW_OPENINGS {
-        return Err(Error::TooManyPcsOpenings {
+    let count: usize = leanpcs_opening_proofs.iter().map(Vec::len).sum();
+    if count > leanpcs::MAX_RAW_OPENING_PROOFS {
+        return Err(Error::TooManyLeanpcsOpeningProofs {
             count,
-            max: pcs::MAX_RAW_OPENINGS,
+            max: leanpcs::MAX_RAW_OPENING_PROOFS,
         });
     }
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
@@ -350,7 +354,7 @@ fn prove(
             .verify(message, signature)
             .map_err(|_| Error::InvalidSphincsInput { index })?;
     }
-    pcs::verify_openings(pcs_openings)?;
+    leanpcs::verify_opening_proofs(leanpcs_opening_proofs)?;
     let children: Vec<_> = children
         .iter()
         .map(|child| (child.claims.clone(), child.proof.clone()))
@@ -363,12 +367,13 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
-    let pcs_openings: Vec<Vec<_>> = pcs_openings
+    let leanpcs_opening_proofs: Vec<Vec<_>> = leanpcs_opening_proofs
         .iter()
-        .map(|openings| {
-            let opening =
-                |(claim, opening): &(pcs::Claim, Vec<u8>)| (claim.0.clone(), opening.clone());
-            openings.iter().map(opening).collect()
+        .map(|opening_proofs| {
+            let opening_proof = |(claim, opening_proof): &(leanpcs::Claim, Vec<u8>)| {
+                (claim.0.clone(), opening_proof.clone())
+            };
+            opening_proofs.iter().map(opening_proof).collect()
         })
         .collect();
     // `start` fixes the thread count, so a request the prover refuses for its claims fails first.
@@ -381,7 +386,7 @@ fn prove(
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
         only.as_ref().map(|claims| &claims.lean_sphincs[..]),
     )? + published(
-        pcs_statements.into_iter(),
+        leanpcs_statements.into_iter(),
         children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
         only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;
@@ -397,7 +402,7 @@ fn prove(
             &children,
             xmss,
             sphincs,
-            pcs_openings,
+            leanpcs_opening_proofs,
             None,
             output,
             LOG_INV_RATE,
@@ -504,7 +509,7 @@ fn invalid_input(reason: &'static str) -> Error {
 }
 
 /// A verified recursive proof that each listed public key signed its message, and that each listed
-/// leanPCS statement is the statement of a list of claims whose openings all verified.
+/// leanPCS statement is the statement of a list of claims whose opening proofs all verified.
 ///
 /// - Every value was either proven here or decoded and verified against the claims and the
 ///   statements it lists.
@@ -534,9 +539,9 @@ impl Aggregate {
         bytes: &[u8],
         xmss_claims: &[(xmss::PublicKey, Message)],
         sphincs_claims: &[(sphincs::PublicKey, Message)],
-        pcs_statements: &[pcs::Statement],
+        leanpcs_statements: &[leanpcs::Statement],
     ) -> Result<Self, Error> {
-        let claims = exact_claims(xmss_claims, sphincs_claims, pcs_statements);
+        let claims = exact_claims(xmss_claims, sphincs_claims, leanpcs_statements);
         on_own_thread(|| {
             build_guest()?;
             let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
@@ -593,7 +598,7 @@ impl Aggregate {
 
     /// Returns the proven leanPCS statements, strictly sorted by their bytes.
     #[must_use]
-    pub fn pcs_statements(&self) -> Vec<pcs::Statement> {
+    pub fn leanpcs_statements(&self) -> Vec<leanpcs::Statement> {
         self.claims.lean_pcs.clone()
     }
 }
@@ -605,7 +610,7 @@ impl fmt::Debug for Aggregate {
         f.debug_struct("Aggregate")
             .field("xmss_claims", &self.claims.lean_xmss.len())
             .field("sphincs_claims", &self.claims.lean_sphincs.len())
-            .field("pcs_statements", &self.claims.lean_pcs.len())
+            .field("leanpcs_statements", &self.claims.lean_pcs.len())
             .finish_non_exhaustive()
     }
 }
@@ -614,7 +619,7 @@ impl fmt::Debug for Aggregate {
 fn exact_claims(
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
-    pcs_statements: &[pcs::Statement],
+    leanpcs_statements: &[leanpcs::Statement],
 ) -> AggregateClaims {
     AggregateClaims {
         lean_xmss: sorted_claims(xmss_claims.iter().map(|(key, message)| (key.0, *message))),
@@ -623,7 +628,7 @@ fn exact_claims(
                 .iter()
                 .map(|(key, message)| (key.0, *message)),
         ),
-        lean_pcs: sorted_claims(pcs_statements.iter().copied()),
+        lean_pcs: sorted_claims(leanpcs_statements.iter().copied()),
         // These bindings neither make nor accept LeanDA blob commitments.
         da_commitment: None,
     }

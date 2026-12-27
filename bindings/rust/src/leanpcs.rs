@@ -2,7 +2,7 @@
 //!
 //! A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear
 //! polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states
-//! that `f` takes a value at a point, and an opening proves a claim.
+//! that `f` takes a value at a point, and an opening proof proves a claim.
 //!
 //! ```text
 //!     element     24 bytes: c_0 + c_1 y + c_2 y^2 as the big-endian integer c_0 + c_1 2^64 + c_2 2^128
@@ -16,7 +16,7 @@
 //! element lies in the extension of that field by `y^3 + y + 1`.
 //!
 //! An aggregate proves statements ([`aggregate`](crate::aggregate())): the node that adds one verifies the
-//! opening of each of its claims. leanPCS is not zero knowledge: an opening reveals linear
+//! opening proof of each of its claims. leanPCS is not zero knowledge: an opening proof reveals linear
 //! functions of the words.
 
 use std::fmt;
@@ -38,9 +38,9 @@ pub const MAX_VARIABLES: usize = lean_pcs::MAX_VARIABLES;
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
-/// The most raw openings one aggregation takes, over all its statements. The size budget admits
+/// The most raw opening proofs one aggregation takes, over all its statements. The size budget admits
 /// fewer beside other inputs.
-pub const MAX_RAW_OPENINGS: usize = lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS;
+pub const MAX_RAW_OPENING_PROOFS: usize = lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS;
 
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;
@@ -95,7 +95,7 @@ pub fn commit(words: Vec<u64>) -> Result<Committed, Error> {
     let count = words.len();
     let variables = count.trailing_zeros() as usize;
     if !count.is_power_of_two() || !(MIN_VARIABLES..=MAX_VARIABLES).contains(&variables) {
-        return Err(Error::InvalidPcsWords { count });
+        return Err(Error::InvalidLeanpcsWords { count });
     }
     on_library_thread(move || {
         start(0)?;
@@ -116,7 +116,7 @@ fn commitment_bytes(commitment: &lean_pcs::Commitment) -> Commitment {
     bytes
 }
 
-/// Committed words and the prover's state for one opening. It holds the words and their encoding
+/// Committed words and the prover's state for one opening proof. It holds the words and their encoding
 /// until it is opened or dropped, and its commitment for as long as it lives.
 pub struct Committed {
     variables: usize,
@@ -133,7 +133,7 @@ impl Committed {
     }
 
     /// Opens the committed polynomial at `point`, `n` elements, and returns the claim, which
-    /// carries the value there, and the opening that proves it. A commitment opens once: the call
+    /// carries the value there, and the opening proof that proves it. A commitment opens once: the call
     /// frees the words and their encoding, and a later one fails. Commit again for another point.
     ///
     /// It runs as [`commit`] does, one prover call at a time.
@@ -141,7 +141,7 @@ impl Committed {
     /// # Errors
     ///
     /// - Fails when the point is not `24 n` bytes long: the commitment is then still to open.
-    /// - Fails with [`Error::PcsOpened`] once a call has opened the commitment, or failed in one of
+    /// - Fails with [`Error::LeanpcsOpened`] once a call has opened the commitment, or failed in one of
     ///   the two ways below.
     /// - Fails in a process forked while or after its parent started the pool.
     /// - Fails when the library's thread does not start.
@@ -149,18 +149,18 @@ impl Committed {
         let (coordinates, rest) = point.as_chunks::<ELEMENT_LEN>();
         if coordinates.len() != self.variables || !rest.is_empty() {
             return Err(Error::InvalidLength {
-                encoding: Encoding::PcsPoint,
+                encoding: Encoding::LeanpcsPoint,
                 expected: ELEMENT_LEN * self.variables,
                 actual: point.len(),
             });
         }
         let point: Vec<E> = coordinates.iter().map(element).collect();
-        let committed = lock(&self.unopened).take().ok_or(Error::PcsOpened)?;
+        let committed = lock(&self.unopened).take().ok_or(Error::LeanpcsOpened)?;
         on_library_thread(move || {
             start(0)?;
             let _proving = Proving(memory());
-            let (claim, opening) = lean_pcs::open(committed, &point);
-            Ok((Claim(claim), opening))
+            let (claim, opening_proof) = lean_pcs::open(committed, &point);
+            Ok((Claim(claim), opening_proof))
         })
     }
 }
@@ -198,7 +198,7 @@ impl Claim {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         PcsClaim::decode(bytes)
             .map(Self)
-            .ok_or(Error::MalformedPcsClaim)
+            .ok_or(Error::MalformedLeanpcsClaim)
     }
 
     /// Encodes the claim: its version, `n`, the commitment, the point and the value, which is its
@@ -208,27 +208,27 @@ impl Claim {
         self.0.encode()
     }
 
-    /// Checks an opening of this claim, on a thread of the library's own: the caller's stack does
+    /// Checks an opening proof of this claim, on a thread of the library's own: the caller's stack does
     /// not matter.
     ///
     /// # Errors
     ///
-    /// - Fails when the opening does not verify.
+    /// - Fails when the opening proof does not verify.
     /// - Fails with [`Error::Thread`] when the verifying thread does not start: a resource
-    ///   failure, not an invalid opening.
-    pub fn verify(&self, opening: &[u8]) -> Result<(), Error> {
+    ///   failure, not an invalid opening proof.
+    pub fn verify(&self, opening_proof: &[u8]) -> Result<(), Error> {
         on_own_thread(|| {
-            if lean_pcs::verify(&self.0, opening) {
+            if lean_pcs::verify(&self.0, opening_proof) {
                 Ok(())
             } else {
-                Err(Error::PcsVerify)
+                Err(Error::LeanpcsVerify)
             }
         })
     }
 }
 
 /// The statement of a list of claims, in their order and with their repeats: the 40 bytes an
-/// aggregate proves once each claim's opening is verified. It does not check the claims.
+/// aggregate proves once each claim's opening proof is verified. It does not check the claims.
 ///
 /// # Errors
 ///
@@ -241,20 +241,22 @@ pub(crate) fn statement_of<'a>(
     claims: impl ExactSizeIterator<Item = &'a Claim>,
 ) -> Result<Statement, Error> {
     let count = claims.len();
-    lean_pcs::statement(claims.map(|claim| &claim.0)).ok_or(Error::PcsClaimCount { count })
+    lean_pcs::statement(claims.map(|claim| &claim.0)).ok_or(Error::LeanpcsClaimCount { count })
 }
 
-/// Checks the raw openings of an aggregation, on one thread of the library's own, naming the first
+/// Checks the raw opening proofs of an aggregation, on one thread of the library's own, naming the first
 /// that does not verify by its statement and its index there.
-pub(crate) fn verify_openings(pcs_openings: &[Vec<(Claim, Vec<u8>)>]) -> Result<(), Error> {
-    if pcs_openings.is_empty() {
+pub(crate) fn verify_opening_proofs(
+    leanpcs_opening_proofs: &[Vec<(Claim, Vec<u8>)>],
+) -> Result<(), Error> {
+    if leanpcs_opening_proofs.is_empty() {
         return Ok(());
     }
     on_own_thread(|| {
-        for (statement, openings) in pcs_openings.iter().enumerate() {
-            for (index, (claim, opening)) in openings.iter().enumerate() {
-                if !lean_pcs::verify(&claim.0, opening) {
-                    return Err(Error::InvalidPcsInput { statement, index });
+        for (statement, opening_proofs) in leanpcs_opening_proofs.iter().enumerate() {
+            for (index, (claim, opening_proof)) in opening_proofs.iter().enumerate() {
+                if !lean_pcs::verify(&claim.0, opening_proof) {
+                    return Err(Error::InvalidLeanpcsInput { statement, index });
                 }
             }
         }

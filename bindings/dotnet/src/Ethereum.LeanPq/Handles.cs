@@ -32,11 +32,11 @@ internal sealed class VrfKeyHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHan
     }
 }
 
-internal sealed class PcsCommittedHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
+internal sealed class LeanpcsCommittedHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
 {
     protected override bool ReleaseHandle()
     {
-        Native.PcsCommittedDestroy(handle);
+        Native.LeanpcsCommittedDestroy(handle);
         return true;
     }
 }

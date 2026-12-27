@@ -101,7 +101,7 @@ func main() {
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`GenerateSphincsSecretKey`, `SphincsSecretKeyFromSeed`, `SphincsSecretKeyFromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `Sign` hashes only what the signature needs.
 - `Bytes()` is the key's 32-byte seed, which is secret, so `XmssSecretKeyFromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `XmssSecretKeyFromSeedPruned` and its `b`, or from its cache.
 - `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- Copies of a key, a `PcsCommitted` or an `Aggregate` share one native object: `Close` on any closes all.
+- Copies of a key, a `LeanpcsCommitted` or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF
 
@@ -165,23 +165,23 @@ if err != nil {
 defer received.Close()
 ```
 
-- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) openings and statements: pass `nil` for none.
-- `AggregateSignatures` verifies raw signatures and openings first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
+- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) opening proofs and statements: pass `nil` for none.
+- `AggregateSignatures` verifies raw signatures and opening proofs first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
 - `AggregateSignaturesOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
-- `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`PcsStatements()`) alongside it.
+- `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`LeanpcsStatements()`) alongside it.
 - `AggregateFromBytes` takes the claims and statements in any order (a repeat counts once) and rejects any other set, so every `Aggregate` is proven.
 - `Setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
 
 ## leanPCS
 
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening reveals linear functions of the words.
+leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening proof reveals linear functions of the words.
 
 ```go
 words := make([]uint64, 1<<16)
 for i := range words {
     words[i] = uint64(i)
 }
-committed, err := leanpq.PcsCommit(words)
+committed, err := leanpq.LeanpcsCommit(words)
 if err != nil {
     log.Fatal(err)
 }
@@ -190,19 +190,19 @@ commitment, err := committed.Commitment() // 64 bytes, available before the poin
 if err != nil {
     log.Fatal(err)
 }
-point := make([]byte, 16*leanpq.PcsElementLen) // n elements: in a protocol, the verifier's random point
-claim, opening, err := committed.Open(point)
+point := make([]byte, 16*leanpq.LeanpcsElementLen) // n elements: in a protocol, the verifier's random point
+claim, openingProof, err := committed.Open(point)
 if err != nil {
     log.Fatal(err)
 }
-if err := leanpq.PcsVerify(claim, opening); err != nil {
+if err := leanpq.LeanpcsVerify(claim, openingProof); err != nil {
     log.Fatal(err)
 }
-statement, err := leanpq.PcsStatement([][]byte{claim})
+statement, err := leanpq.LeanpcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.PcsOpenedClaim{{{Claim: claim, Opening: opening}}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.LeanpcsOpenedClaim{{{Claim: claim, OpeningProof: openingProof}}})
 if err != nil {
     log.Fatal(err)
 }
@@ -222,9 +222,9 @@ log.Printf("committed to %x and proved statement %x", commitment, statement)
 - Words are a `[]uint64`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
 - An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24n` bytes: the version (`1`), `n`, the commitment (64), the point (`24n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order.
 - A commitment opens once; a point of another length is refused and leaves it to open. It holds the words and their encoding until it is opened or closed: `Close` it in every case.
-- `PcsVerify` returns an error for bytes that are not a claim and for an opening that does not prove the claim.
-- A statement (`PcsStatement`) is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `pcsOpenings` takes one list of `PcsOpenedClaim` per statement, at most 16 openings in all, fewer beside other inputs. The result proves the statements, not the claims; `PcsStatements()` returns them sorted by their bytes, without repeats.
-- `PcsCommit` and `Open` run on the prover, under the rules of an aggregation: call `Setup` before the first one to choose the thread count. `PcsVerify` and `PcsStatement` do not use the prover.
+- `LeanpcsVerify` returns an error for bytes that are not a claim and for an opening proof that does not prove the claim.
+- A statement (`LeanpcsStatement`) is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` takes one list of `LeanpcsOpenedClaim` per statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves the statements, not the claims; `LeanpcsStatements()` returns them sorted by their bytes, without repeats.
+- `LeanpcsCommit` and `Open` run on the prover, under the rules of an aggregation: call `Setup` before the first one to choose the thread count. `LeanpcsVerify` and `LeanpcsStatement` do not use the prover.
 
 ## Build from source
 
