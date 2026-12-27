@@ -1105,10 +1105,7 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
     }
     for k in 1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT {
-        assert!(
-            (32 + lean_pcs::DIGEST_BYTES * k + 1) % 136 != 0,
-            "a statement of {k} claims"
-        );
+        assert!(!(32 + lean_pcs::DIGEST_BYTES * k + 1).is_multiple_of(136), "a statement of {k} claims");
     }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
     ph.set("PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);
