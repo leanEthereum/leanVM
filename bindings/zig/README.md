@@ -97,7 +97,7 @@ defer received.deinit();
 ```
 
 - `Aggregate.create` verifies raw signatures first and takes at most `max_children` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor retains.
-- The last argument of `Aggregate.create` holds raw [leanPCS](#leanpcs) opening proofs. Zig has no default arguments: pass `&.{}` for none, and likewise for the lists of `createOnly` and `fromBytes`.
+- The last argument of `Aggregate.create` holds the raw [leanPCS](#leanpcs) opening proofs of at most one statement. Zig has no default arguments: pass `&.{}` for none, and likewise for the lists of `createOnly` and `fromBytes`.
 - `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
 - `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
@@ -125,7 +125,7 @@ try lpq.leanpcsVerify(opened.claim, opened.opening_proof);
 try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.leanpcs_commitment_len]);
 
 const statement = try lpq.leanpcsStatement(&.{opened.claim});
-var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{opened}});
+var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{opened});
 defer leanpcs_leaf.deinit();
 const leanpcs_encoded = try leanpcs_leaf.toBytes(leanpcs_allocator);
 defer leanpcs_allocator.free(leanpcs_encoded);
@@ -137,7 +137,7 @@ defer leanpcs_received.deinit();
 - An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the version (`1`), `n`, the commitment (64), the point (`24 n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order. A commitment is a `LeanpcsCommitment` (64 bytes) and a statement a `LeanpcsStatement` (40 bytes).
 - A `LeanpcsCommitted` opens once: a later `open` is `error.NativeFailure`, while a point of another length leaves it to open. It holds the words and their encoding until it is opened or `deinit`ed: `deinit` it once, opened or not.
 - `leanpcsVerify` returns `error.InvalidOpeningProof` for a malformed claim or an opening proof that does not prove it.
-- A statement (`leanpcsStatement`) is the hash of an ordered list of 1 to 16 claims, repeats counted. `leanpcs_opening_proofs` takes one list of `LeanpcsOpenedClaim` per statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves the statements, not the claims; `leanpcsStatements` returns them sorted by their bytes.
+- A statement (`leanpcsStatement`) is the hash of an ordered list of 1 to 16 claims, repeats counted. `leanpcs_opening_proofs` takes the `LeanpcsOpenedClaim`s of at most one statement, in order: several statements are proved one per aggregation and merged as children. The size budget admits fewer beside other inputs. The result proves the statement of their claims, not the claims themselves; `leanpcsStatements` returns them sorted by their bytes.
 - `commit` and `open` run on the prover's threads, under the rules of an aggregation: call `setup` first to choose their number. `leanpcsVerify` and `leanpcsStatement` do not use the prover.
 - `open` returns a `LeanpcsOpenedClaim`, whose two slices belong to the allocator you pass. `create`, `createOnly` and `leanpcsStatement` encode their lists in memory of `std.heap.c_allocator`.
 

@@ -452,7 +452,7 @@ suite "lean_pq leanPCS":
       check:
         not leanpcsVerify(claim, o1)
         leanpcsStatement([claim]).error() == malformedClaim
-        LeanPqAggregate.init(leanpcsOpeningProofs = [@[(claim: claim, openingProof: o1)]]).error() == malformedClaim
+        LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
 
   test "a statement takes 1 to 16 claims":
     let none: seq[seq[byte]] = @[]
@@ -463,7 +463,7 @@ suite "lean_pq leanPCS":
 
   test "aggregates opening proofs, alone and with signatures":
     let
-      leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [@[one, two]]).expect("leaf")
+      leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [one, two]).expect("leaf")
       encoded = leaf.toBytes().expect("bytes")
     check:
       leaf.leanpcsStatements().expect("statements") == @[s12]
@@ -482,7 +482,7 @@ suite "lean_pq leanPCS":
       publicKey = key.publicKey().expect("public key")
       mixed = LeanPqAggregate.init([leaf], [XmssSignedMessage(
         publicKey: publicKey, message: message,
-        signature: key.sign(message, 1).expect("signature"))], leanpcsOpeningProofs = [@[one]]).expect("mixed")
+        signature: key.sign(message, 1).expect("signature"))], leanpcsOpeningProofs = [one]).expect("mixed")
       claim = LeanPqClaim(publicKey: publicKey, message: message)
     check:
       mixed.leanpcsStatements().expect("statements") == @[s12, s1]
@@ -498,14 +498,9 @@ suite "lean_pq leanPCS":
       LeanPqAggregate.initOnly([leaf], leanpcsStatements = [s1]).error().contains(notCovered)
 
   test "names a raw opening proof that does not verify":
-    check LeanPqAggregate.init(leanpcsOpeningProofs = [@[one], @[two, (claim: c1, openingProof: flipLast(o1))]]).error() ==
-      "leanPCS opening proof 1 of statement 1 does not verify"
+    check LeanPqAggregate.init(leanpcsOpeningProofs = [one, two, (claim: c1, openingProof: flipLast(o1))]).error() ==
+      "leanPCS opening proof 2 does not verify"
 
-  test "refuses too many opening proofs and claims":
-    let none: seq[LeanpcsOpenedClaim] = @[]
-    check:
-      LeanPqAggregate.init(leanpcsOpeningProofs = [newSeqWith(16, one), @[two]]).error() ==
-        "aggregation takes at most 16 raw leanPCS opening proofs, got 17"
-      LeanPqAggregate.init(leanpcsOpeningProofs = [newSeqWith(17, one)]).error() ==
-        "a leanPCS statement takes 1 to 16 claims, got 17"
-      LeanPqAggregate.init(leanpcsOpeningProofs = [none]).error() == "a leanPCS statement takes 1 to 16 claims, got 0"
+  test "refuses more opening proofs than a statement takes":
+    check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(17, one)).error() ==
+      "a leanPCS statement takes 1 to 16 claims, got 17"

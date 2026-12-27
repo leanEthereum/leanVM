@@ -46,7 +46,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 ## Proving
 
 - Prebuilt packages hold the prover once per CPU tier and run the fastest one the CPU supports, except Python, Java and .NET on Windows. A source build gets the tiers with `RUSTC_WRAPPER` set to the checkout's `scripts/tier-rustc` (not on Windows), or matches them with `RUSTFLAGS="-C target-cpu=native"` on the proving machine.
-- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `1` a child's claim or statement. At most 24 children fit, and at most 16 raw opening proofs.
+- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `1` a child's claim or statement. At most 24 children fit, and the raw opening proofs are those of at most one statement.
 - `setup(threads)`, before the first aggregation, leanPCS commitment or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs, leanPCS commitments and leanPCS openings run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
@@ -69,7 +69,7 @@ claim, opening_proof = committed.open(bytes(24 * 16))  # at a point of 16 elemen
 lpq.leanpcs_verify(claim, opening_proof)
 
 statement = lpq.leanpcs_statement([claim])  # 40 bytes
-node = lpq.aggregate(leanpcs_opening_proofs=[[(claim, opening_proof)]])  # one list of (claim, opening_proof) per statement
+node = lpq.aggregate(leanpcs_opening_proofs=[(claim, opening_proof)])  # the (claim, opening_proof) pairs of one statement
 received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[statement])
 ```
 
@@ -88,7 +88,7 @@ Words are unsigned 64-bit integers, bit `i` of a word its coefficient of `x^i` i
 - `commit` refuses a number of words that is not `2^n` with `16 <= n <= 32`, and `open` a point that is not `24 n` bytes. A commitment opens once: commit again for another point. It holds the words, 8 bytes each, and their encoding besides until it is opened or released: a commitment larger than the free memory can get the process killed.
 - `verify` refuses bytes that are not a claim, and an opening proof that does not prove the claim.
 - A statement keeps the order and the repeats of its claims: `[a, b]`, `[b, a]` and `[a, a]` are three statements.
-- `aggregate` takes the raw opening proofs, one list per statement ([Proving](#proving) for how many). It verifies each before proving and names one that does not verify by its statement and its index there. The result proves the statement of each list and its children's statements, not the claims: keep the claims to check a statement against them.
+- An aggregation takes the opening proofs of at most one statement: several statements are proved one per aggregation and merged as children. It verifies each opening proof before proving and names one that does not verify by its index. The result proves the statement of their claims and its children's statements, not the claims: keep the claims to check a statement against them.
 - An aggregate lists its statements sorted by their bytes. `aggregate_only` keeps exactly the statements it is given, and `from_bytes` accepts exactly the statements it is given, in any order.
 - `commit` and `open` run on the prover's threads, under the rules of an aggregation ([Proving](#proving)): `setup` first chooses the thread count, and a process forked after the prover started cannot commit or open. `verify` and `statement` need no prover.
 

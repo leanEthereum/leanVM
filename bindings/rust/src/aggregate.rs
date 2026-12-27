@@ -254,13 +254,14 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// ```text
 ///     claims(result)     = claims(children) + claims(raw inputs)
 ///                          sorted, one entry per (public key, message)
-///     statements(result) = statements(children) + statements(raw opening proofs)
+///     statements(result) = statements(children) + the statement of the raw opening proofs' claims
 ///                          sorted, one entry per statement
 /// ```
 ///
-/// - `leanpcs_opening_proofs` holds the raw leanPCS opening proofs, one list per statement: each list is 1 to 16
+/// - `leanpcs_opening_proofs` holds the raw leanPCS opening proofs of at most one statement: none, or 1 to 16
 ///   claims in order, repeats allowed, each with its opening proof. The result proves the statement
-///   ([`leanpcs::statement`]) of each list, not the claims themselves.
+///   ([`leanpcs::statement`]) of the claims, not the claims themselves. To prove several statements, aggregate
+///   each on its own and give the aggregates to one aggregation as children.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
@@ -270,10 +271,9 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// # Errors
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
-/// - Fails when a list of `leanpcs_opening_proofs` has no claim or more than 16, or when the lists hold more
-///   than 16 opening proofs in all.
+/// - Fails when `leanpcs_opening_proofs` holds more than 16 opening proofs.
 /// - Fails when a raw signature does not verify, naming its list and index.
-/// - Fails when a raw leanPCS opening proof does not verify, naming its statement and its index there.
+/// - Fails when a raw leanPCS opening proof does not verify, naming its index.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
 /// - Fails when the library's thread does not start.
@@ -281,7 +281,7 @@ pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
 ) -> Result<Aggregate, Error> {
     prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
 }
@@ -298,7 +298,7 @@ pub fn aggregate_only(
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
-    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     leanpcs_statements: &[leanpcs::Statement],
 ) -> Result<Aggregate, Error> {
     prove(
@@ -318,7 +318,7 @@ fn prove(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
-    leanpcs_opening_proofs: &[Vec<(leanpcs::Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
@@ -330,16 +330,9 @@ fn prove(
             max: MAX_CHILDREN,
         });
     }
-    let leanpcs_statements = (leanpcs_opening_proofs.iter())
-        .map(|opening_proofs| leanpcs::statement_of(opening_proofs.iter().map(|(claim, _)| claim)))
-        .collect::<Result<Vec<_>, _>>()?;
-    let count: usize = leanpcs_opening_proofs.iter().map(Vec::len).sum();
-    if count > leanpcs::MAX_RAW_OPENING_PROOFS {
-        return Err(Error::TooManyLeanpcsOpeningProofs {
-            count,
-            max: leanpcs::MAX_RAW_OPENING_PROOFS,
-        });
-    }
+    let leanpcs_statement = (!leanpcs_opening_proofs.is_empty())
+        .then(|| leanpcs::statement_of(leanpcs_opening_proofs.iter().map(|(claim, _)| claim)))
+        .transpose()?;
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
     for (index, (public_key, message, signature)) in xmss.iter().enumerate() {
         public_key
@@ -367,14 +360,9 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
-    let leanpcs_opening_proofs: Vec<Vec<_>> = leanpcs_opening_proofs
+    let leanpcs_opening_proofs: Vec<_> = leanpcs_opening_proofs
         .iter()
-        .map(|opening_proofs| {
-            let opening_proof = |(claim, opening_proof): &(leanpcs::Claim, Vec<u8>)| {
-                (claim.0.clone(), opening_proof.clone())
-            };
-            opening_proofs.iter().map(opening_proof).collect()
-        })
+        .map(|(claim, opening_proof)| (claim.0.clone(), opening_proof.clone()))
         .collect();
     // `start` fixes the thread count, so a request the prover refuses for its claims fails first.
     let claims = published(
@@ -386,7 +374,7 @@ fn prove(
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
         only.as_ref().map(|claims| &claims.lean_sphincs[..]),
     )? + published(
-        leanpcs_statements.into_iter(),
+        leanpcs_statement.into_iter(),
         children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
         only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;

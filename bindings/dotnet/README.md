@@ -74,7 +74,7 @@ using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaim
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
 ```
 
-- `LeanPq.Aggregate(children, xmss, sphincs, leanpcsOpeningProofs)`, with the raw [leanPCS](#leanpcs) opening proofs `leanpcsOpeningProofs` optional, verifies raw signatures and opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims and statements.
+- `LeanPq.Aggregate(children, xmss, sphincs, leanpcsOpeningProofs)`, with the raw [leanPCS](#leanpcs) opening proofs `leanpcsOpeningProofs` optional, verifies raw signatures and opening proofs before proving, takes the opening proofs of at most one statement, and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims and statements.
 - `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)`, with the last two optional, proves exactly the given claims and statements, in any order; each must be one the inputs cover.
 - `ToBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.FromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)`, with `leanpcsStatements` optional, accepts exactly those claims and statements, in any order (a repeat counts once), and throws `LeanPqException` otherwise. `GetXmssClaims()`, `GetSphincsClaims()` and `GetLeanpcsStatements()` are sorted, statements by their bytes.
@@ -96,7 +96,7 @@ byte[] commitment = committed.GetCommitment();
 bool valid = LeanPq.LeanpcsVerify(claim, openingProof);
 byte[] statement = LeanPq.LeanpcsStatement([claim]);
 
-using Aggregate proof = LeanPq.Aggregate([], [], [], [[(claim, openingProof)]]);
+using Aggregate proof = LeanPq.Aggregate([], [], [], [(claim, openingProof)]);
 using Aggregate received = Aggregate.FromBytes(proof.ToBytes(), [], [], [statement]);
 ```
 
@@ -104,7 +104,7 @@ using Aggregate received = Aggregate.FromBytes(proof.ToBytes(), [], [], [stateme
 - Claims, opening proofs, commitments and statements are `byte[]`. An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so a verifier builds it from those parts.
 - `Open(point)` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The commitment holds the words and their encoding until it is opened or disposed, and `GetCommitment()` stays available once opened.
 - `LeanPq.LeanpcsVerify(claim, openingProof)` returns `false` for an opening proof that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start.
-- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` holds one list of `(Claim, OpeningProof)` pairs for each statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves each list's statement, not its claims.
+- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` is the `(Claim, OpeningProof)` pairs of at most one statement, in order: several statements are proved one per aggregation and merged as children. The size budget admits fewer pairs beside other inputs. The result proves the statement of their claims, not the claims themselves.
 - `LeanpcsCommit` and `Open` run on the prover's threads, one prover call at a time, as an aggregation does ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)): call `LeanPq.Setup` first to choose the thread count. `LeanpcsVerify` and `LeanpcsStatement` need no prover.
 - A span holds fewer than `2^31` words, so `n <= 30`.
 

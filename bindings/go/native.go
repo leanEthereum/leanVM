@@ -42,8 +42,6 @@ const (
 	LeanpcsMaxVariables = 32
 	// LeanpcsMaxClaimsPerStatement is the most claims a statement takes.
 	LeanpcsMaxClaimsPerStatement = 16
-	// LeanpcsMaxRawOpeningProofs is the most raw opening proofs one aggregation takes, over all its statements.
-	LeanpcsMaxRawOpeningProofs = 16
 	// LeanpcsElementLen is the length of a field element: a point is n elements.
 	LeanpcsElementLen    = 24
 	LeanpcsCommitmentLen = 64
@@ -651,22 +649,22 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 }
 
 // AggregateSignatures proves the union of the children's claims and statements, the raw
-// signatures' claims and the statement (LeanpcsStatement) of each list in leanpcsOpeningProofs. Raw signatures
+// signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs. Raw signatures
 // and opening proofs are verified first; children are neither consumed nor closed. At least one input is
-// required, and at most 32 children, within the size budget. leanpcsOpeningProofs holds the raw opening proofs,
-// one list per statement: 1 to 16 claims each with its opening proof, at most LeanpcsMaxRawOpeningProofs (16) in
-// all.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs [][]LeanpcsOpenedClaim) (*Aggregate, error) {
+// required, and at most 32 children, within the size budget. leanpcsOpeningProofs holds the raw opening proofs of
+// at most one statement: none, or 1 to 16 claims in order, each with its opening proof. Several statements are
+// proved one per aggregation and merged as children.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
 }
 
 // AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
 // and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs [][]LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true)
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs [][]LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -686,7 +684,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	}
 	xmssClaimRecords := claimRecords(xmssClaims)
 	sphincsClaimRecords := claimRecords(sphincsClaims)
-	leanpcsLists, err := openingProofLists(leanpcsOpeningProofs)
+	leanpcsRecords, err := openingProofRecords(leanpcsOpeningProofs)
 	if err != nil {
 		return nil, err
 	}
@@ -700,7 +698,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 				bytesPointer(xmssClaimRecords), C.size_t(len(xmssClaims)),
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
-				bytesPointer(leanpcsLists), C.size_t(len(leanpcsLists)),
+				bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
 				bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
 				&output,
 			)
@@ -709,7 +707,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			aggregatePointer(handles), C.size_t(len(handles)),
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
-			bytesPointer(leanpcsLists), C.size_t(len(leanpcsLists)),
+			bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
 			&output,
 		)
 	}); err != nil {
@@ -841,41 +839,28 @@ func statementRecords(statements [][40]byte) []byte {
 	return records
 }
 
-// openingProofLists packs the raw leanPCS opening proofs as the native bridge takes them: for each list its
-// number of claims, then each claim and its opening proof, each after its length.
-func openingProofLists(leanpcsOpeningProofs [][]LeanpcsOpenedClaim) ([]byte, error) {
-	var lists []byte
+// openingProofRecords packs the raw leanPCS opening proofs as the native bridge takes them: each claim and its
+// opening proof, each after its length.
+func openingProofRecords(leanpcsOpeningProofs []LeanpcsOpenedClaim) ([]byte, error) {
+	var records []byte
 	var err error
-	for _, statement := range leanpcsOpeningProofs {
-		if lists, err = appendLength(lists, len(statement)); err != nil {
+	for _, opened := range leanpcsOpeningProofs {
+		if records, err = appendPrefixed(records, opened.Claim); err != nil {
 			return nil, err
 		}
-		for _, opened := range statement {
-			if lists, err = appendPrefixed(lists, opened.Claim); err != nil {
-				return nil, err
-			}
-			if lists, err = appendPrefixed(lists, opened.OpeningProof); err != nil {
-				return nil, err
-			}
+		if records, err = appendPrefixed(records, opened.OpeningProof); err != nil {
+			return nil, err
 		}
 	}
-	return lists, nil
+	return records, nil
 }
 
-// appendLength appends a length or a count, 4 bytes little-endian.
-func appendLength(buffer []byte, length int) ([]byte, error) {
-	if uint64(length) > math.MaxUint32 {
-		return nil, fmt.Errorf("leanpq: a leanPCS length or count of %d does not fit 32 bits", length)
-	}
-	return binary.LittleEndian.AppendUint32(buffer, uint32(length)), nil
-}
-
-// appendPrefixed appends value after its length.
+// appendPrefixed appends value after its length, 4 bytes little-endian.
 func appendPrefixed(buffer, value []byte) ([]byte, error) {
-	buffer, err := appendLength(buffer, len(value))
-	if err != nil {
-		return nil, err
+	if uint64(len(value)) > math.MaxUint32 {
+		return nil, fmt.Errorf("leanpq: a leanPCS length of %d does not fit 32 bits", len(value))
 	}
+	buffer = binary.LittleEndian.AppendUint32(buffer, uint32(len(value)))
 	return append(buffer, value...), nil
 }
 

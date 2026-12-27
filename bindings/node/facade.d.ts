@@ -23,8 +23,6 @@ export declare const LEANPCS_MIN_VARIABLES: number
 export declare const LEANPCS_MAX_VARIABLES: number
 /** The most claims in a leanPCS statement. */
 export declare const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
-/** The most raw leanPCS opening proofs one aggregation takes, over all its statements. */
-export declare const LEANPCS_MAX_RAW_OPENING_PROOFS: number
 /** Byte length of a leanPCS element: a coordinate of a point, a value. */
 export declare const LEANPCS_ELEMENT_LEN: number
 /** Byte length of a leanPCS commitment. */
@@ -211,15 +209,15 @@ export declare class Aggregate {
 /**
  * Proves every raw signature, every raw leanPCS opening proof and every child's claims and statements in
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
- * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` is one list per statement: an ordered
- * list of 1 to 16 opening proofs, of which the result proves the statement (`leanpcsStatement`), at most 16 raw
- * opening proofs in all. Raw signatures and opening proofs are verified first; at most 32 children, within the size
- * budget; empty input is rejected.
+ * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the opening proofs of at most one
+ * statement: none, or 1 to 16 in order, of whose claims the result proves the statement (`leanpcsStatement`). Several
+ * statements are proved one per aggregation and merged as `children`. Raw signatures and opening proofs are verified
+ * first; at most 32 children, within the size budget; empty input is rejected.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
-  leanpcsOpeningProofs?: Array<Array<LeanpcsOpenedClaim>>
+  leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

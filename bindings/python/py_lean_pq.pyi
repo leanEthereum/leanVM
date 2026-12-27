@@ -17,7 +17,6 @@ __all__ = [
     "LEANPCS_MIN_VARIABLES",
     "LEANPCS_MAX_VARIABLES",
     "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
-    "LEANPCS_MAX_RAW_OPENING_PROOFS",
     "LEANPCS_ELEMENT_LEN",
     "LEANPCS_COMMITMENT_LEN",
     "LEANPCS_STATEMENT_LEN",
@@ -40,8 +39,6 @@ PROTOCOL_VERSION: int
 LEANPCS_MIN_VARIABLES: int
 LEANPCS_MAX_VARIABLES: int
 LEANPCS_MAX_CLAIMS_PER_STATEMENT: int
-# The most raw opening proofs one aggregation takes, over all its statements.
-LEANPCS_MAX_RAW_OPENING_PROOFS: int
 LEANPCS_ELEMENT_LEN: int
 LEANPCS_COMMITMENT_LEN: int
 LEANPCS_STATEMENT_LEN: int
@@ -136,7 +133,7 @@ def aggregate(
     sphincs: Sequence[tuple[bytes, bytes, bytes]] = (),
     xmss_claims: Sequence[tuple[bytes, bytes]] | None = None,
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
-    leanpcs_opening_proofs: Sequence[Sequence[tuple[bytes, bytes]]] = (),
+    leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
     leanpcs_statements: Sequence[bytes] | None = None,
 ) -> Aggregate:
-    """`leanpcs_opening_proofs` is one list per statement, of 1 to 16 (claim, opening_proof), at most 16 opening proofs in all."""
+    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement: none, or 1 to 16 in order."""

@@ -518,21 +518,12 @@ type Inputs<'a> = (
     Vec<(sphincs::PublicKey, Message, sphincs::Signature)>,
 );
 
-/// Reads a 4-byte little-endian number off the front of `data`.
-fn take_u32(data: &mut &[u8], name: &str) -> Result<usize, String> {
-    let (number, rest) = data
-        .split_first_chunk::<4>()
-        .ok_or_else(|| format!("{name} are truncated"))?;
-    *data = rest;
-    Ok(u32::from_le_bytes(*number) as usize)
-}
-
 /// Reads a 4-byte little-endian length and that many bytes off the front of `data`.
 fn take_prefixed<'a>(data: &mut &'a [u8], name: &str) -> Result<&'a [u8], String> {
-    let len = take_u32(data, name)?;
-    let (bytes, rest) = data
-        .split_at_checked(len)
-        .ok_or_else(|| format!("{name} are truncated"))?;
+    let truncated = || format!("{name} are truncated");
+    let (len, rest) = data.split_first_chunk::<4>().ok_or_else(truncated)?;
+    let len = u32::from_le_bytes(*len) as usize;
+    let (bytes, rest) = rest.split_at_checked(len).ok_or_else(truncated)?;
     *data = rest;
     Ok(bytes)
 }
@@ -549,31 +540,20 @@ unsafe fn leanpcs_claims(data: *const u8, len: usize) -> Result<Vec<leanpcs::Cla
     Ok(claims)
 }
 
-/// An aggregation call's raw leanPCS opening proofs, one list per statement: its claims, each with its
-/// opening proof.
-type LeanpcsOpeningProofs = Vec<Vec<(leanpcs::Claim, Vec<u8>)>>;
-
-/// Reads the raw leanPCS opening proofs: each list its number of claims, then each claim and its opening proof,
-/// each after its length.
+/// An aggregation call's raw leanPCS opening proofs: each claim then its opening proof, each after its length.
 unsafe fn leanpcs_opening_proofs(
     data: *const u8,
     len: usize,
-) -> Result<LeanpcsOpeningProofs, String> {
+) -> Result<Vec<(leanpcs::Claim, Vec<u8>)>, String> {
     let name = "leanPCS opening proofs";
     let mut rest = bytes(data, len, name)?;
-    let mut lists = Vec::new();
+    let mut opening_proofs = Vec::new();
     while !rest.is_empty() {
-        // A forged count allocates nothing: each claim is read before it is counted.
-        let count = take_u32(&mut rest, name)?;
-        let mut opening_proofs = Vec::new();
-        for _ in 0..count {
-            let claim = leanpcs::Claim::from_bytes(take_prefixed(&mut rest, name)?)
-                .map_err(|e| e.to_string())?;
-            opening_proofs.push((claim, take_prefixed(&mut rest, name)?.to_vec()));
-        }
-        lists.push(opening_proofs);
+        let claim = leanpcs::Claim::from_bytes(take_prefixed(&mut rest, name)?)
+            .map_err(|e| e.to_string())?;
+        opening_proofs.push((claim, take_prefixed(&mut rest, name)?.to_vec()));
     }
-    Ok(lists)
+    Ok(opening_proofs)
 }
 
 /// leanPCS statements, from concatenated 40-byte records.

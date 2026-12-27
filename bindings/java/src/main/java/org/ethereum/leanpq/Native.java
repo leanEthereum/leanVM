@@ -236,7 +236,7 @@ final class Native {
 
     /**
      * Records are concatenated {@code pk|msg|sig} entries of the scheme's fixed record width;
-     * {@code leanpcsOpeningProofs} is the raw leanPCS opening proofs, one list per statement, in the C ABI's length-prefixed form.
+     * {@code leanpcsOpeningProofs} is the raw leanPCS opening proofs of at most one statement, in the C ABI's length-prefixed form.
      */
     static MemorySegment aggregate(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs) {

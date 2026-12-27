@@ -32,9 +32,6 @@ pub const leanpcs_min_variables = c.LPQ_LEANPCS_MIN_VARIABLES;
 pub const leanpcs_max_variables = c.LPQ_LEANPCS_MAX_VARIABLES;
 /// The most claims in a leanPCS statement.
 pub const leanpcs_max_claims_per_statement = c.LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT;
-/// The most raw leanPCS opening proofs one aggregation takes, over all its statements. The size budget
-/// admits fewer beside other inputs.
-pub const leanpcs_max_raw_opening_proofs = c.LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS;
 /// An element of the field leanPCS opens in. A point is `n` of them.
 pub const leanpcs_element_len = 24;
 /// The root (40 bytes), then the out-of-domain value (one element).
@@ -417,15 +414,15 @@ pub const Aggregate = struct {
 
     /// Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
     /// statements and the children's. At least one input is required. Children are neither consumed
-    /// nor retained. `leanpcs_opening_proofs` holds the raw opening proofs, one list per statement: 1 to
-    /// `leanpcs_max_claims_per_statement` claims with their opening proofs, in order, at most
-    /// `leanpcs_max_raw_opening_proofs` opening proofs in all; pass `&.{}` for none. The result proves the statement
-    /// of each list (`leanpcsStatement`). `leanpcs_opening_proofs` is encoded in memory of `std.heap.c_allocator`.
+    /// nor retained. `leanpcs_opening_proofs` holds the raw opening proofs of at most one statement: 1 to
+    /// `leanpcs_max_claims_per_statement` claims with their opening proofs, in order; pass `&.{}` for none. The
+    /// result proves the statement (`leanpcsStatement`) of the claims. Several statements are proved one per
+    /// aggregation and merged as children. `leanpcs_opening_proofs` is encoded in memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        leanpcs_opening_proofs: []const []const LeanpcsOpenedClaim,
+        leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null);
     }
@@ -438,7 +435,7 @@ pub const Aggregate = struct {
         sphincs: []const SphincsSignedMessage,
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
-        leanpcs_opening_proofs: []const []const LeanpcsOpenedClaim,
+        leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
         leanpcs_statements: []const LeanpcsStatement,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements });
@@ -448,7 +445,7 @@ pub const Aggregate = struct {
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
-        leanpcs_opening_proofs: []const []const LeanpcsOpenedClaim,
+        leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
         only: ?struct { []const Claim, []const Claim, []const LeanpcsStatement },
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
@@ -459,12 +456,9 @@ pub const Aggregate = struct {
         const sphincs_ptr = bytesPtr(std.mem.sliceAsBytes(sphincs));
         var encoded: std.ArrayList(u8) = .empty;
         defer encoded.deinit(scratch);
-        for (leanpcs_opening_proofs) |statement| {
-            try appendLen(&encoded, statement.len);
-            for (statement) |input| {
-                try appendPrefixed(&encoded, input.claim);
-                try appendPrefixed(&encoded, input.opening_proof);
-            }
+        for (leanpcs_opening_proofs) |input| {
+            try appendPrefixed(&encoded, input.claim);
+            try appendPrefixed(&encoded, input.opening_proof);
         }
         const opening_proofs_ptr = bytesPtr(encoded.items);
 
@@ -611,14 +605,10 @@ fn takeRecords(comptime T: type, allocator: std.mem.Allocator, buffer: c.lpq_buf
 /// The memory the leanPCS lists are encoded in for the native calls.
 const scratch = std.heap.c_allocator;
 
-/// A list's count or a byte string's length, as 4 bytes little-endian.
-fn appendLen(list: *std.ArrayList(u8), len: usize) (Error || std.mem.Allocator.Error)!void {
-    const short = std.math.cast(u32, len) orelse return error.InputTooLong;
-    try list.appendSlice(scratch, &std.mem.toBytes(std.mem.nativeToLittle(u32, short)));
-}
-
+/// Appends `bytes` after their length, 4 bytes little-endian.
 fn appendPrefixed(list: *std.ArrayList(u8), bytes: []const u8) (Error || std.mem.Allocator.Error)!void {
-    try appendLen(list, bytes.len);
+    const len = std.math.cast(u32, bytes.len) orelse return error.InputTooLong;
+    try list.appendSlice(scratch, &std.mem.toBytes(std.mem.nativeToLittle(u32, len)));
     try list.appendSlice(scratch, bytes);
 }
 

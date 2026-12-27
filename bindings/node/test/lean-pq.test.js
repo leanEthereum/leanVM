@@ -276,8 +276,8 @@ const flipped = (bytes) => {
 
 test('leanPCS commits, opens and verifies the test vectors', async () => {
   assert.deepEqual(
-    [lpq.LEANPCS_MIN_VARIABLES, lpq.LEANPCS_MAX_VARIABLES, lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT, lpq.LEANPCS_MAX_RAW_OPENING_PROOFS],
-    [16, 32, 16, 16],
+    [lpq.LEANPCS_MIN_VARIABLES, lpq.LEANPCS_MAX_VARIABLES, lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT],
+    [16, 32, 16],
   )
   assert.deepEqual([lpq.LEANPCS_ELEMENT_LEN, lpq.LEANPCS_COMMITMENT_LEN, lpq.LEANPCS_STATEMENT_LEN], [24, 64, 40])
 
@@ -340,7 +340,7 @@ test('leanPCS rejects bad words, points, opening proofs and claims', async () =>
 test('aggregates leanPCS opening proofs', async () => {
   const [first, second] = await leanpcsOpeningProofs()
 
-  const leaf = await lpq.aggregate({ leanpcsOpeningProofs: [[first, second]] })
+  const leaf = await lpq.aggregate({ leanpcsOpeningProofs: [first, second] })
   assert.deepEqual(leaf.leanpcsStatements, [S12])
   assert.deepEqual(leaf.xmssClaims, [])
   assert.deepEqual(leaf.sphincsClaims, [])
@@ -365,7 +365,7 @@ test('aggregates leanPCS opening proofs', async () => {
   const mixed = await lpq.aggregate({
     children: [leaf],
     xmss: [{ publicKey: key.publicKey, message, signature: await key.sign(message, 0) }],
-    leanpcsOpeningProofs: [[first]],
+    leanpcsOpeningProofs: [first],
   })
   const xmssClaims = [{ publicKey: key.publicKey, message }]
   assert.deepEqual(mixed.leanpcsStatements, [S12, S1])
@@ -385,19 +385,14 @@ test('aggregates leanPCS opening proofs', async () => {
 test('aggregation refuses bad leanPCS opening proofs before proving', async () => {
   const [first, second] = await leanpcsOpeningProofs()
   const bad = { claim: first.claim, openingProof: flipped(first.openingProof) }
-  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [[first], [second, bad]] }), {
-    message: 'leanPCS opening proof 1 of statement 1 does not verify',
+  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [first, second, bad] }), {
+    message: 'leanPCS opening proof 2 does not verify',
   })
-  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [Array(16).fill(first), [second]] }), {
-    message: 'aggregation takes at most 16 raw leanPCS opening proofs, got 17',
+  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(17).fill(first) }), {
+    message: 'a leanPCS statement takes 1 to 16 claims, got 17',
   })
-  for (const [statement, count] of [[Array(17).fill(first), 17], [[], 0]]) {
-    await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [statement] }), {
-      message: `a leanPCS statement takes 1 to 16 claims, got ${count}`,
-    })
-  }
   await assert.rejects(
-    lpq.aggregate({ leanpcsOpeningProofs: [[{ claim: first.claim.subarray(1), openingProof: first.openingProof }]] }),
+    lpq.aggregate({ leanpcsOpeningProofs: [{ claim: first.claim.subarray(1), openingProof: first.openingProof }] }),
     /malformed leanPCS claim/,
   )
 })

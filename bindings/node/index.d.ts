@@ -39,7 +39,7 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<Array<LeanpcsOpenedClaim>> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
 export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
@@ -61,9 +61,6 @@ export const LEANPCS_ELEMENT_LEN: number
 
 /** The most claims in a leanPCS statement. */
 export const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
-
-/** The most raw leanPCS opening proofs one aggregation takes, over all its statements. */
-export const LEANPCS_MAX_RAW_OPENING_PROOFS: number
 
 /** The most variables of a leanPCS committed polynomial: at most `2^32` words. */
 export const LEANPCS_MAX_VARIABLES: number

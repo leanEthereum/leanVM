@@ -522,7 +522,7 @@ fn aggregate(
     sphincs: Vec<SignedMessage>,
     xmss_claims: Option<Vec<Claim>>,
     sphincs_claims: Option<Vec<Claim>>,
-    leanpcs_opening_proofs: Vec<Vec<(PyBackedBytes, PyBackedBytes)>>,
+    leanpcs_opening_proofs: Vec<(PyBackedBytes, PyBackedBytes)>,
     leanpcs_statements: Option<Vec<PyBackedBytes>>,
 ) -> PyResult<PyAggregate> {
     let children = children
@@ -551,12 +551,7 @@ fn aggregate(
         .collect::<PyResult<Vec<_>>>()?;
     let leanpcs_opening_proofs = leanpcs_opening_proofs
         .iter()
-        .map(|opening_proofs| {
-            opening_proofs
-                .iter()
-                .map(|(claim, opening_proof)| Ok((leanpcs_claim(claim)?, opening_proof.to_vec())))
-                .collect::<PyResult<Vec<_>>>()
-        })
+        .map(|(claim, opening_proof)| Ok((leanpcs_claim(claim)?, opening_proof.to_vec())))
         .collect::<PyResult<Vec<_>>>()?;
     // Any of these lists asks for exactly those claims and statements; an omitted one means none.
     let only = if xmss_claims.is_none() && sphincs_claims.is_none() && leanpcs_statements.is_none()
@@ -609,10 +604,6 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add(
         "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
         leanpcs::MAX_CLAIMS_PER_STATEMENT,
-    )?;
-    module.add(
-        "LEANPCS_MAX_RAW_OPENING_PROOFS",
-        leanpcs::MAX_RAW_OPENING_PROOFS,
     )?;
     module.add("LEANPCS_ELEMENT_LEN", leanpcs::ELEMENT_LEN)?;
     module.add("LEANPCS_COMMITMENT_LEN", leanpcs::COMMITMENT_LEN)?;

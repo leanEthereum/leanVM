@@ -461,7 +461,7 @@ test "aggregates leanPCS opening proofs" {
     const s21 = try fromHex(lpq.leanpcs_statement_len, statement_s21);
     const s1 = try fromHex(lpq.leanpcs_statement_len, statement_s1);
 
-    var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{ first, second }});
+    var leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second });
     defer leaf.deinit();
     try expectStatements(&leaf, &.{s12});
     const leaf_claims = try leaf.xmssClaims(allocator);
@@ -489,7 +489,7 @@ test "aggregates leanPCS opening proofs" {
         .public_key = claim.public_key,
         .message = message,
         .signature = try key.sign(message, 1),
-    }}, &.{}, &.{&.{first}});
+    }}, &.{}, &.{first});
     defer mixed.deinit();
     try expectStatements(&mixed, &.{ s12, s1 });
     const mixed_claims = try mixed.xmssClaims(allocator);
@@ -526,10 +526,7 @@ test "refuses leanPCS opening proofs before proving" {
     tampered[tampered.len - 1] ^= 1;
     const bad: lpq.LeanpcsOpenedClaim = .{ .claim = first.claim, .opening_proof = tampered };
 
-    try expectNative(error.NativeFailure, "leanPCS opening proof 1 of statement 1 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &.{first}, &.{ second, bad } }));
-    const sixteen = [_]lpq.LeanpcsOpenedClaim{first} ** lpq.leanpcs_max_raw_opening_proofs;
-    try expectNative(error.NativeFailure, "aggregation takes at most 16 raw leanPCS opening proofs, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ &sixteen, &.{second} }));
+    try expectNative(error.NativeFailure, "leanPCS opening proof 2 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second, bad }));
     const seventeen = [_]lpq.LeanpcsOpenedClaim{first} ** 17;
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&seventeen}));
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{&.{}}));
+    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &seventeen));
 }

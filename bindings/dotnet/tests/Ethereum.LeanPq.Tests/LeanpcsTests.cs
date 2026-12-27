@@ -134,7 +134,7 @@ public class LeanpcsTests
     [Test]
     public void AggregatesOpeningProofsAloneAndWithSignatures()
     {
-        using Aggregate leaf = LeanPq.Aggregate([], [], [], [[_first, _second]]);
+        using Aggregate leaf = LeanPq.Aggregate([], [], [], [_first, _second]);
         Assert.That(leaf.GetLeanpcsStatements(), Is.EqualTo(new[] { S12 }));
         Assert.That(leaf.GetXmssClaims(), Is.Empty);
         Assert.That(leaf.GetSphincsClaims(), Is.Empty);
@@ -157,7 +157,7 @@ public class LeanpcsTests
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(new byte[LeanPq.SeedLength], 4);
         SignedMessage signed = new(xmss.GetPublicKey(), message, xmss.Sign(message, 0));
         SignatureClaim claim = new(xmss.GetPublicKey(), message);
-        using Aggregate mixed = LeanPq.Aggregate([leaf], [signed], [], [[_first]]);
+        using Aggregate mixed = LeanPq.Aggregate([leaf], [signed], [], [_first]);
         Assert.That(mixed.GetLeanpcsStatements(), Is.EqualTo(new[] { S12, S1 }));
         Assert.That(mixed.GetXmssClaims(), Is.EqualTo(new[] { claim }));
         using (Aggregate received = Aggregate.FromBytes(mixed.ToBytes(), [claim], [], [S1, S12]))
@@ -180,18 +180,14 @@ public class LeanpcsTests
     public void AggregationRefusesBadOpeningProofs()
     {
         (byte[], byte[]) tampered = (_first.Claim, Flipped(_first.OpeningProof));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[_first], [_second, tampered]]))!.Message,
-            Is.EqualTo("leanPCS opening proof 1 of statement 1 does not verify"));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [[tampered]]))!.Message,
-            Is.EqualTo("leanPCS opening proof 0 of statement 0 does not verify"));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [_first, _second, tampered]))!.Message,
+            Is.EqualTo("leanPCS opening proof 2 does not verify"));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [tampered]))!.Message,
+            Is.EqualTo("leanPCS opening proof 0 does not verify"));
 
-        var sixteen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxRawOpeningProofs).ToArray();
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [sixteen, [_second]]))!.Message,
-            Is.EqualTo("aggregation takes at most 16 raw leanPCS opening proofs, got 17"));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[.. sixteen, _first]]))!.Message,
+        var seventeen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxClaimsPerStatement + 1).ToArray();
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], seventeen))!.Message,
             Is.EqualTo("a leanPCS statement takes 1 to 16 claims, got 17"));
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], [[]]))!.Message,
-            Is.EqualTo("a leanPCS statement takes 1 to 16 claims, got 0"));
     }
 
     private static byte[] Flipped(byte[] bytes)

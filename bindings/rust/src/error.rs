@@ -143,21 +143,10 @@ pub enum Error {
     },
 
     /// A raw leanPCS opening proof handed to aggregation does not verify.
-    #[error("leanPCS opening proof {index} of statement {statement} does not verify")]
+    #[error("leanPCS opening proof {index} does not verify")]
     InvalidLeanpcsInput {
-        /// Position of the opening proof's list in `leanpcs_opening_proofs`, which has one list per statement.
-        statement: usize,
-        /// Position of the opening proof in that list.
+        /// Position of the opening proof in `leanpcs_opening_proofs`.
         index: usize,
-    },
-
-    /// One aggregation was given more raw leanPCS opening proofs than one proof verifies.
-    #[error("aggregation takes at most {max} raw leanPCS opening proofs, got {count}")]
-    TooManyLeanpcsOpeningProofs {
-        /// The number of opening proofs supplied, over every statement.
-        count: usize,
-        /// The most opening proofs one proof accepts.
-        max: usize,
     },
 
     /// One aggregation was given more children than one proof can recurse over.

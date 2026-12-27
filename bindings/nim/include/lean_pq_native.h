@@ -44,8 +44,6 @@ void lpq_abi_6(void);
 #define LPQ_LEANPCS_MAX_VARIABLES 32
 /* The most claims in a leanPCS statement. */
 #define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 16
-/* The most raw leanPCS opening proofs an aggregation takes, over all its statements. The size budget admits fewer beside other inputs. */
-#define LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS 16
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;
@@ -139,19 +137,19 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
  * consumes nor retains them.
  *
- * leanpcs_opening_proofs holds the raw leanPCS opening proofs, leanpcs_opening_proofs_len bytes, one list per statement, in
- * any order. Each list is its number of claims (4 bytes little-endian, 1 to 16), then for each
- * claim, in order, repeats allowed: claim length (4 bytes little-endian) | claim | opening proof length
- * (4 bytes little-endian) | opening proof. The lists hold at most LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS opening proofs in
- * all. The result proves the statement (lpq_leanpcs_statement) of each list's claims.
+ * leanpcs_opening_proofs holds the raw leanPCS opening proofs of at most one statement, leanpcs_opening_proofs_len
+ * bytes, none for no statement: for each of 1 to LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, in order, repeats
+ * allowed, claim length (4 bytes little-endian) | claim | opening proof length (4 bytes little-endian) | opening
+ * proof. The result proves the statement (lpq_leanpcs_statement) of the claims. To prove several statements,
+ * aggregate each on its own and give the aggregates to one call as children. The size budget admits fewer claims
+ * beside other inputs.
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
  * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
  * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
  * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next, as
- * lpq_leanpcs_verify verifies them; one that does not verify is named by the position of its
- * statement and its position there.
+ * lpq_leanpcs_verify verifies them; one that does not verify is named by its index.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, lpq_aggregate **out);
 /*

@@ -166,7 +166,7 @@ defer received.Close()
 ```
 
 - The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) opening proofs and statements: pass `nil` for none.
-- `AggregateSignatures` verifies raw signatures and opening proofs first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
+- `AggregateSignatures` verifies raw signatures and opening proofs first, takes the opening proofs of at most one statement, and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
 - `AggregateSignaturesOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`LeanpcsStatements()`) alongside it.
 - `AggregateFromBytes` takes the claims and statements in any order (a repeat counts once) and rejects any other set, so every `Aggregate` is proven.
@@ -202,7 +202,7 @@ statement, err := leanpq.LeanpcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, [][]leanpq.LeanpcsOpenedClaim{{{Claim: claim, OpeningProof: openingProof}}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, []leanpq.LeanpcsOpenedClaim{{Claim: claim, OpeningProof: openingProof}})
 if err != nil {
     log.Fatal(err)
 }
@@ -223,7 +223,7 @@ log.Printf("committed to %x and proved statement %x", commitment, statement)
 - An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24n` bytes: the version (`1`), `n`, the commitment (64), the point (`24n`) and the value (its last 24). A verifier builds the claim it expects by concatenating them in that order.
 - A commitment opens once; a point of another length is refused and leaves it to open. It holds the words and their encoding until it is opened or closed: `Close` it in every case.
 - `LeanpcsVerify` returns an error for bytes that are not a claim and for an opening proof that does not prove the claim.
-- A statement (`LeanpcsStatement`) is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` takes one list of `LeanpcsOpenedClaim` per statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves the statements, not the claims; `LeanpcsStatements()` returns them sorted by their bytes, without repeats.
+- A statement (`LeanpcsStatement`) is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` takes the `LeanpcsOpenedClaim`s of at most one statement, in order: several statements are proved one per aggregation and merged as children. The size budget admits fewer beside other inputs. The result proves the statement of their claims, not the claims themselves; `LeanpcsStatements()` returns them sorted by their bytes, without repeats.
 - `LeanpcsCommit` and `Open` run on the prover, under the rules of an aggregation: call `Setup` before the first one to choose the thread count. `LeanpcsVerify` and `LeanpcsStatement` do not use the prover.
 
 ## Build from source

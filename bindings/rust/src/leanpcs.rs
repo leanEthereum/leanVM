@@ -38,10 +38,6 @@ pub const MAX_VARIABLES: usize = lean_pcs::MAX_VARIABLES;
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
-/// The most raw opening proofs one aggregation takes, over all its statements. The size budget admits
-/// fewer beside other inputs.
-pub const MAX_RAW_OPENING_PROOFS: usize = lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS;
-
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;
 
@@ -245,19 +241,17 @@ pub(crate) fn statement_of<'a>(
 }
 
 /// Checks the raw opening proofs of an aggregation, on one thread of the library's own, naming the first
-/// that does not verify by its statement and its index there.
+/// that does not verify by its index.
 pub(crate) fn verify_opening_proofs(
-    leanpcs_opening_proofs: &[Vec<(Claim, Vec<u8>)>],
+    leanpcs_opening_proofs: &[(Claim, Vec<u8>)],
 ) -> Result<(), Error> {
     if leanpcs_opening_proofs.is_empty() {
         return Ok(());
     }
     on_own_thread(|| {
-        for (statement, opening_proofs) in leanpcs_opening_proofs.iter().enumerate() {
-            for (index, (claim, opening_proof)) in opening_proofs.iter().enumerate() {
-                if !lean_pcs::verify(&claim.0, opening_proof) {
-                    return Err(Error::InvalidLeanpcsInput { statement, index });
-                }
+        for (index, (claim, opening_proof)) in leanpcs_opening_proofs.iter().enumerate() {
+            if !lean_pcs::verify(&claim.0, opening_proof) {
+                return Err(Error::InvalidLeanpcsInput { index });
             }
         }
         Ok(())

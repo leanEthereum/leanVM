@@ -88,7 +88,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 10);
 }
 ```
 
-- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs)` verifies raw signatures and opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs`, the raw [leanPCS](#leanpcs) opening proofs, may be left out.
+- `aggregate(children, xmss, sphincs, leanpcsOpeningProofs)` verifies raw signatures and opening proofs before proving, takes the opening proofs of at most one statement, and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements. `leanpcsOpeningProofs`, the raw [leanPCS](#leanpcs) opening proofs, may be left out.
 - `aggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)` proves exactly the given claims and statements, in any order; each must be one the inputs cover. `leanpcsOpeningProofs` and `leanpcsStatements` may be left out together.
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.fromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)` accepts exactly those claims and statements, in any order, and throws `LeanPqException` otherwise. `leanpcsStatements` may be left out. `xmssClaims()`, `sphincsClaims()` and `leanpcsStatements()` are sorted, statements by their bytes.
@@ -110,7 +110,7 @@ try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words)) {
     boolean valid = LeanPq.leanpcsVerify(opened.claim(), opened.openingProof());
     byte[] statement = LeanPq.leanpcsStatement(List.of(opened.claim()));
 
-    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(opened)));
+    try (Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(opened));
          Aggregate received = Aggregate.fromBytes(leaf.toBytes(), List.of(), List.of(), List.of(statement))) {
         List<byte[]> statements = received.leanpcsStatements();
     }
@@ -121,7 +121,7 @@ try (LeanpcsCommitted committed = LeanPq.leanpcsCommit(words)) {
 - Claims, opening proofs, points, commitments and statements are `byte[]`. An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A commitment is 64 bytes. A claim is `90 + 24 n` bytes: the version `1`, `n`, the commitment, the point and the value, which is its last 24 bytes, so a verifier builds it from those parts.
 - `LeanpcsCommitted.open` consumes the commitment: a second call throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. The commitment holds the words and their encoding until it is opened or closed.
 - `leanpcsVerify` returns `false` for an opening proof that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start.
-- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` holds one list of `LeanpcsOpenedClaim`s for each statement, at most 16 opening proofs in all, fewer beside other inputs. The result proves each list's statement, not its claims.
+- A statement is the 40-byte hash of an ordered list of 1 to 16 claims, which may repeat. `leanpcsOpeningProofs` is the `LeanpcsOpenedClaim`s of at most one statement, in order: several statements are proved one per aggregation and merged as children. The size budget admits fewer beside other inputs. The result proves the statement of their claims, not the claims themselves.
 - `leanpcsCommit` and `open` run on the prover's threads, under the rules of aggregation: call `setup` first to choose the thread count. `leanpcsVerify` and `leanpcsStatement` need no prover.
 - A `long[]` holds fewer than `2^31` words, so `n = 31` and `n = 32` need a `MemorySegment`.
 

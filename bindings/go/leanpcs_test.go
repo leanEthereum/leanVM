@@ -158,7 +158,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 	first, second := opened[0], opened[1]
 	c1, c2 := first.Claim, second.Claim
 	s12, s21, s1 := mustLeanpcsStatement(t, c1, c2), mustLeanpcsStatement(t, c2, c1), mustLeanpcsStatement(t, c1)
-	leaf, err := AggregateSignatures(nil, nil, nil, [][]LeanpcsOpenedClaim{{first, second}})
+	leaf, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first, second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, [][]LeanpcsOpenedClaim{{first}},
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, []LeanpcsOpenedClaim{first},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -241,25 +241,23 @@ func TestLeanpcsAggregates(t *testing.T) {
 	}
 }
 
-// Raw opening proofs are verified, and the limits refused, before any proving.
+// Raw opening proofs are verified, and the limit refused, before any proving.
 func TestLeanpcsAggregationRefusesBadOpeningProofs(t *testing.T) {
 	opened := mustLeanpcsOpenedClaims(t)
 	first, second := opened[0], opened[1]
 	tampered := bytes.Clone(second.OpeningProof)
 	tampered[len(tampered)-1] ^= 1
 
-	sixteen := make([]LeanpcsOpenedClaim, 16)
-	for i := range sixteen {
-		sixteen[i] = first
+	seventeen := make([]LeanpcsOpenedClaim, 17)
+	for i := range seventeen {
+		seventeen[i] = first
 	}
 	for _, check := range []struct {
-		leanpcsOpeningProofs [][]LeanpcsOpenedClaim
+		leanpcsOpeningProofs []LeanpcsOpenedClaim
 		want                 string
 	}{
-		{[][]LeanpcsOpenedClaim{{first}, {second, {second.Claim, tampered}}}, "leanpq: leanPCS opening proof 1 of statement 1 does not verify"},
-		{[][]LeanpcsOpenedClaim{sixteen, {second}}, "leanpq: aggregation takes at most 16 raw leanPCS opening proofs, got 17"},
-		{[][]LeanpcsOpenedClaim{append(sixteen[:16:16], first)}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
-		{[][]LeanpcsOpenedClaim{{}}, "leanpq: a leanPCS statement takes 1 to 16 claims, got 0"},
+		{[]LeanpcsOpenedClaim{first, second, {second.Claim, tampered}}, "leanpq: leanPCS opening proof 2 does not verify"},
+		{seventeen, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
 	} {
 		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs)
 		refused.Close()

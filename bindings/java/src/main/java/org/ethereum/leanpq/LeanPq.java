@@ -14,8 +14,6 @@ public final class LeanPq {
     public static final int LEANPCS_MAX_VARIABLES = 32;
     /** The most claims of one leanPCS statement. */
     public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 16;
-    /** The most raw leanPCS opening proofs one aggregation takes, over all its statements. */
-    public static final int LEANPCS_MAX_RAW_OPENING_PROOFS = 16;
     /** The length of an element: a point of a polynomial of {@code 2^n} words is {@code n} of them. */
     public static final int LEANPCS_ELEMENT_LENGTH = 24;
     public static final int LEANPCS_COMMITMENT_LENGTH = 64;
@@ -129,13 +127,14 @@ public final class LeanPq {
 
     /**
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
-     * statement ({@link #leanpcsStatement}) of each list in {@code leanpcsOpeningProofs}: 1 to 16 opening proofs in their
-     * claims' order, at most 16 opening proofs in all. Raw signatures and opening proofs are verified first; at
-     * most 32 children are accepted, within the size budget, and the input must not be empty.
+     * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, the opening proofs of
+     * at most one statement: none, or 1 to 16 in their claims' order. Several statements are proved one per
+     * aggregation and merged as children. Raw signatures and opening proofs are verified first; at most 32
+     * children are accepted, within the size budget, and the input must not be empty.
      */
     public static Aggregate aggregate(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<List<LeanpcsOpenedClaim>> leanpcsOpeningProofs) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs) {
         return prove(children, xmss, sphincs, leanpcsOpeningProofs, null, null, null);
     }
 
@@ -154,7 +153,7 @@ public final class LeanPq {
     public static Aggregate aggregateOnly(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims,
-            List<List<LeanpcsOpenedClaim>> leanpcsOpeningProofs, List<byte[]> leanpcsStatements) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, List<byte[]> leanpcsStatements) {
         return prove(
             children, xmss, sphincs, leanpcsOpeningProofs,
             Aggregate.claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims")),
@@ -168,7 +167,7 @@ public final class LeanPq {
      */
     private static Aggregate prove(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<List<LeanpcsOpenedClaim>> leanpcsOpeningProofs, byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements) {
         Objects.requireNonNull(children, "children");
         byte[] xmssRecords = records(Objects.requireNonNull(xmss, "xmss"), Native.XMSS_SIGNATURE_LENGTH, "leanXMSS");
         byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
@@ -197,30 +196,21 @@ public final class LeanPq {
         }
     }
 
-    /** Each statement's number of opening proofs, then each claim and opening proof after its length. */
-    private static byte[] openingProofRecords(List<List<LeanpcsOpenedClaim>> statements) {
+    /** Each claim and its opening proof, each after its length. */
+    private static byte[] openingProofRecords(List<LeanpcsOpenedClaim> openingProofs) {
         ByteArrayOutputStream records = new ByteArrayOutputStream();
-        for (List<LeanpcsOpenedClaim> statement : statements) {
-            // A copy, so that the count written is the number of entries that follow it.
-            List<LeanpcsOpenedClaim> openingProofs = List.copyOf(statement);
-            writeLength(records, openingProofs.size());
-            for (LeanpcsOpenedClaim openingProof : openingProofs) {
-                writePrefixed(records, openingProof.claim());
-                writePrefixed(records, openingProof.openingProof());
-            }
+        for (LeanpcsOpenedClaim openingProof : openingProofs) {
+            writePrefixed(records, openingProof.claim());
+            writePrefixed(records, openingProof.openingProof());
         }
         return records.toByteArray();
     }
 
-    /** Writes {@code length} as 4 bytes, little-endian. */
-    private static void writeLength(ByteArrayOutputStream out, int length) {
-        for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
-            out.write(length >>> shift);
-        }
-    }
-
+    /** Writes the length of {@code bytes} as 4 bytes, little-endian, then {@code bytes}. */
     private static void writePrefixed(ByteArrayOutputStream out, byte[] bytes) {
-        writeLength(out, bytes.length);
+        for (int shift = 0; shift < Integer.SIZE; shift += Byte.SIZE) {
+            out.write(bytes.length >>> shift);
+        }
         out.writeBytes(bytes);
     }
 

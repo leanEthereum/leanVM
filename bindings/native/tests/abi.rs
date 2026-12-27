@@ -508,14 +508,12 @@ fn prefixed(bytes: &[u8]) -> Vec<u8> {
     [&len[..], bytes].concat()
 }
 
-/// One list of raw leanPCS opening proofs as an aggregation takes it: its number of claims, then each
-/// claim and its opening proof, each after its length.
+/// Raw leanPCS opening proofs as an aggregation takes them: each claim then its opening proof, each after its length.
 fn leanpcs_opening_proof_list(opening_proofs: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
-    let count = u32::try_from(opening_proofs.len()).unwrap().to_le_bytes();
     let pairs = opening_proofs.iter().flat_map(|(claim, opening_proof)| {
         [prefixed(claim.as_ref()), prefixed(opening_proof.as_ref())].concat()
     });
-    count.into_iter().chain(pairs).collect()
+    pairs.collect()
 }
 
 /// The vectors every binding's tests pin: the `2^16` words `i + seed`, and the point whose
@@ -822,44 +820,33 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
         lpq_aggregate_destroy(parent);
         lpq_aggregate_destroy(leaf);
 
-        // A raw opening proof that does not verify is named by its statement and its index there.
+        // A raw opening proof that does not verify is named by its index.
         let mut forged = o1.clone();
         *forged.last_mut().unwrap() ^= 1;
-        let leanpcs_opening_proofs = [
-            leanpcs_opening_proof_list(&[(&c2, &o2)]),
-            leanpcs_opening_proof_list(&[(&c1, &o1), (&c1, &forged)]),
-        ]
-        .concat();
+        let leanpcs_opening_proofs =
+            leanpcs_opening_proof_list(&[(&c2, &o2), (&c1, &o1), (&c1, &forged)]);
         assert_error(
             create(&[], &leanpcs_opening_proofs, &mut rejected),
-            "leanPCS opening proof 1 of statement 1 does not verify",
+            "leanPCS opening proof 2 does not verify",
         );
 
-        // The limits: 16 claims a statement, 16 opening proofs in all.
-        let sixteen = leanpcs_opening_proof_list(&[(&c1, &o1); 16]);
-        let leanpcs_opening_proofs = [sixteen, leanpcs_opening_proof_list(&[(&c2, &o2)])].concat();
+        // The limit: 16 claims in the statement.
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1); 17]);
         assert_error(
             create(&[], &leanpcs_opening_proofs, &mut rejected),
-            "aggregation takes at most 16 raw leanPCS opening proofs, got 17",
+            "a leanPCS statement takes 1 to 16 claims, got 17",
         );
-        for count in [17, 0] {
-            let leanpcs_opening_proofs =
-                leanpcs_opening_proof_list(&vec![(&c1[..], &o1[..]); count]);
-            assert_error(
-                create(&[], &leanpcs_opening_proofs, &mut rejected),
-                &format!("a leanPCS statement takes 1 to 16 claims, got {count}"),
-            );
-        }
 
-        // A buffer that ends early, a forged count, and bytes that are not a claim.
+        // A buffer that ends early, a forged length, a claim without its opening proof, and bytes that
+        // are not a claim.
         let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1)]);
-        let mut forged_count = leanpcs_opening_proofs.clone();
-        forged_count[..4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let mut forged_length = leanpcs_opening_proofs.clone();
+        forged_length[..4].copy_from_slice(&u32::MAX.to_le_bytes());
         for truncated in [
             &leanpcs_opening_proofs[..leanpcs_opening_proofs.len() - 1],
             &leanpcs_opening_proofs[..3],
-            &leanpcs_opening_proofs[..4],
-            &forged_count[..],
+            &leanpcs_opening_proofs[..4 + c1.len()],
+            &forged_length[..],
         ] {
             assert_error(
                 create(&[], truncated, &mut rejected),
@@ -886,10 +873,6 @@ fn the_header_states_the_limits_of_the_library() {
         (
             "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
             leanpcs::MAX_CLAIMS_PER_STATEMENT,
-        ),
-        (
-            "LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS",
-            leanpcs::MAX_RAW_OPENING_PROOFS,
         ),
     ] {
         let define = format!("#define {name} {value}");

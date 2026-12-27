@@ -48,9 +48,6 @@ const
   LeanpcsMaxVariables* = 32
     ## A leanPCS commitment binds `2^n` words, `LeanpcsMinVariables <= n <= LeanpcsMaxVariables`.
   LeanpcsMaxClaimsPerStatement* = 16
-  LeanpcsMaxRawOpeningProofs* = 16
-    ## The most raw opening proofs one aggregation takes, over all its statements. The size budget admits
-    ## fewer beside other inputs.
   LeanpcsElementLen* = 24
     ## A coordinate of a point, or a value. A point is `n` of them.
   LeanpcsCommitmentLen* = 64
@@ -502,18 +499,13 @@ doAssert lpqLeanpcsMinVariables == LeanpcsMinVariables, "the header's LPQ_LEANPC
 doAssert lpqLeanpcsMaxVariables == LeanpcsMaxVariables, "the header's LPQ_LEANPCS_MAX_VARIABLES"
 doAssert lpqLeanpcsMaxClaimsPerStatement == LeanpcsMaxClaimsPerStatement,
   "the header's LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT"
-doAssert lpqLeanpcsMaxRawOpeningProofs == LeanpcsMaxRawOpeningProofs, "the header's LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS"
-
-func addLength(buffer: var seq[byte], length: int): Result[void, string] =
-  ## A length or a count as the bridge reads it: 4 bytes, little-endian.
-  if uint64(length) > uint64(high(uint32)):
-    return err("a leanPCS length or count of " & $length & " does not fit 32 bits")
-  for shift in [0, 8, 16, 24]:
-    buffer.add byte((uint32(length) shr shift) and 0xff'u32)
-  ok()
 
 func addPrefixed(buffer: var seq[byte], data: openArray[byte]): Result[void, string] =
-  ? buffer.addLength(data.len)
+  ## `data` after its length as the bridge reads it: 4 bytes, little-endian.
+  if uint64(data.len) > uint64(high(uint32)):
+    return err("a leanPCS length of " & $data.len & " does not fit 32 bits")
+  for shift in [0, 8, 16, 24]:
+    buffer.add byte((uint32(data.len) shr shift) and 0xff'u32)
   buffer.add data
   ok()
 
@@ -606,7 +598,7 @@ proc create(
     only: bool,
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
+    leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
@@ -622,11 +614,9 @@ proc create(
     xmssClaimsPtr = if xmssClaims.len == 0: nil else: cast[ptr byte](addr xmssClaims[0])
     sphincsClaimsPtr = if sphincsClaims.len == 0: nil else: cast[ptr byte](addr sphincsClaims[0])
   var encoded: seq[byte]
-  for statement in leanpcsOpeningProofs:
-    ? encoded.addLength(statement.len)
-    for (claim, openingProof) in statement:
-      ? encoded.addPrefixed(claim)
-      ? encoded.addPrefixed(openingProof)
+  for (claim, openingProof) in leanpcsOpeningProofs:
+    ? encoded.addPrefixed(claim)
+    ? encoded.addPrefixed(openingProof)
   let statementsPtr =
     if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
   var handle: ptr LpqAggregate
@@ -656,15 +646,15 @@ proc init*(
     children: openArray[LeanPqAggregate] = [],
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
-    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
+    leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
   ## statements and the children's. At least one input is required. Children are neither consumed
   ## nor closed.
   ##
-  ## `leanpcsOpeningProofs` holds the raw opening proofs, one list per statement: 1 to 16 claims with their
-  ## opening proofs, in order, and at most 16 opening proofs in all (`LeanpcsMaxRawOpeningProofs`). The result proves the
-  ## `leanpcsStatement` of each list's claims.
+  ## `leanpcsOpeningProofs` holds the raw opening proofs of at most one statement: none, or 1 to 16 claims with
+  ## their opening proofs, in order. The result proves the `leanpcsStatement` of the claims. Several statements
+  ## are proved one per aggregation and merged as children.
   create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
 
 proc initOnly*(
@@ -674,7 +664,7 @@ proc initOnly*(
     sphincs: openArray[SphincsSignedMessage] = [],
     xmssClaims: openArray[LeanPqClaim] = [],
     sphincsClaims: openArray[LeanPqClaim] = [],
-    leanpcsOpeningProofs: openArray[seq[LeanpcsOpenedClaim]] = [],
+    leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `leanpcsStatements`, in

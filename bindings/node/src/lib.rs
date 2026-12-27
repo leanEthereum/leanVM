@@ -163,22 +163,6 @@ impl From<LeanpcsOpenedClaim> for RawLeanpcsOpenedClaim {
     }
 }
 
-/// The raw opening proofs of an aggregation, one ordered list per statement.
-fn raw_opening_proofs(
-    leanpcs_opening_proofs: Option<Vec<Vec<LeanpcsOpenedClaim>>>,
-) -> Vec<Vec<RawLeanpcsOpenedClaim>> {
-    leanpcs_opening_proofs
-        .unwrap_or_default()
-        .into_iter()
-        .map(|opening_proofs| {
-            opening_proofs
-                .into_iter()
-                .map(RawLeanpcsOpenedClaim::from)
-                .collect()
-        })
-        .collect()
-}
-
 fn leanpcs_claim(bytes: &[u8]) -> Result<leanpcs::Claim> {
     leanpcs::Claim::from_bytes(bytes).map_err(api_error)
 }
@@ -656,7 +640,7 @@ pub struct AggregateTask {
     children: Vec<Arc<lean_pq::Aggregate>>,
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
-    leanpcs_opening_proofs: Vec<Vec<RawLeanpcsOpenedClaim>>,
+    leanpcs_opening_proofs: Vec<RawLeanpcsOpenedClaim>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<Only>,
 }
@@ -697,12 +681,7 @@ impl Task for AggregateTask {
             .collect::<Result<Vec<_>>>()?;
         let leanpcs_opening_proofs = std::mem::take(&mut self.leanpcs_opening_proofs)
             .into_iter()
-            .map(|opening_proofs| {
-                opening_proofs
-                    .into_iter()
-                    .map(|entry| Ok((leanpcs_claim(&entry.claim)?, entry.opening_proof)))
-                    .collect::<Result<Vec<_>>>()
-            })
+            .map(|entry| Ok((leanpcs_claim(&entry.claim)?, entry.opening_proof)))
             .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
@@ -746,10 +725,6 @@ pub const LEANPCS_MAX_VARIABLES: u32 = leanpcs::MAX_VARIABLES as u32;
 /// The most claims in a leanPCS statement.
 #[napi]
 pub const LEANPCS_MAX_CLAIMS_PER_STATEMENT: u32 = leanpcs::MAX_CLAIMS_PER_STATEMENT as u32;
-
-/// The most raw leanPCS opening proofs one aggregation takes, over all its statements.
-#[napi]
-pub const LEANPCS_MAX_RAW_OPENING_PROOFS: u32 = leanpcs::MAX_RAW_OPENING_PROOFS as u32;
 
 /// Byte length of a leanPCS element: a coordinate of a point, a value.
 #[napi]
@@ -1003,7 +978,7 @@ pub fn aggregate<'env>(
     sphincs: Vec<SignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
-    leanpcs_opening_proofs: Option<Vec<Vec<LeanpcsOpenedClaim>>>,
+    leanpcs_opening_proofs: Option<Vec<LeanpcsOpenedClaim>>,
     only_leanpcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'env>> {
     let raw = |claims: Option<Vec<Claim>>| {
@@ -1029,7 +1004,11 @@ pub fn aggregate<'env>(
             children: children.iter().map(|child| child.inner.clone()).collect(),
             xmss: xmss.into_iter().map(RawSignedMessage::from).collect(),
             sphincs: sphincs.into_iter().map(RawSignedMessage::from).collect(),
-            leanpcs_opening_proofs: raw_opening_proofs(leanpcs_opening_proofs),
+            leanpcs_opening_proofs: leanpcs_opening_proofs
+                .unwrap_or_default()
+                .into_iter()
+                .map(RawLeanpcsOpenedClaim::from)
+                .collect(),
             only,
         },
     )

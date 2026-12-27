@@ -712,7 +712,6 @@ module.exports.generateXmssSecretKey = nativeBinding.generateXmssSecretKey
 module.exports.LEANPCS_COMMITMENT_LEN = nativeBinding.LEANPCS_COMMITMENT_LEN
 module.exports.LEANPCS_ELEMENT_LEN = nativeBinding.LEANPCS_ELEMENT_LEN
 module.exports.LEANPCS_MAX_CLAIMS_PER_STATEMENT = nativeBinding.LEANPCS_MAX_CLAIMS_PER_STATEMENT
-module.exports.LEANPCS_MAX_RAW_OPENING_PROOFS = nativeBinding.LEANPCS_MAX_RAW_OPENING_PROOFS
 module.exports.LEANPCS_MAX_VARIABLES = nativeBinding.LEANPCS_MAX_VARIABLES
 module.exports.LEANPCS_MIN_VARIABLES = nativeBinding.LEANPCS_MIN_VARIABLES
 module.exports.LEANPCS_STATEMENT_LEN = nativeBinding.LEANPCS_STATEMENT_LEN

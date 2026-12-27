@@ -57,7 +57,7 @@ def opening_proofs():
 
 def test_limits():
     assert (lpq.LEANPCS_MIN_VARIABLES, lpq.LEANPCS_MAX_VARIABLES) == (16, 32)
-    assert (lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT, lpq.LEANPCS_MAX_RAW_OPENING_PROOFS) == (16, 16)
+    assert lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT == 16
     assert (lpq.LEANPCS_ELEMENT_LEN, lpq.LEANPCS_COMMITMENT_LEN, lpq.LEANPCS_STATEMENT_LEN) == (24, 64, 40)
 
 
@@ -131,7 +131,7 @@ def test_rejects_malformed_claims(opening_proofs):
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
             lpq.leanpcs_statement([claim])
         with pytest.raises(lpq.LeanPqError, match=MALFORMED):
-            lpq.aggregate(leanpcs_opening_proofs=[[(claim, o1)]])
+            lpq.aggregate(leanpcs_opening_proofs=[(claim, o1)])
 
 
 def test_counts_the_claims_of_a_statement(opening_proofs):
@@ -146,7 +146,7 @@ def test_aggregates_opening_proofs(opening_proofs):
     first, second = opening_proofs[1], opening_proofs[2]
     (c1, o1), (c2, o2) = first, second
 
-    leaf = lpq.aggregate(leanpcs_opening_proofs=[[first, second]])
+    leaf = lpq.aggregate(leanpcs_opening_proofs=[first, second])
     assert leaf.leanpcs_statements == [S12]
     assert leaf.xmss_claims == []
     assert leaf.sphincs_claims == []
@@ -163,7 +163,7 @@ def test_aggregates_opening_proofs(opening_proofs):
     message = b"\x44" * 40
     key = lpq.XmssSecretKey.from_seed_pruned(b"\x0a" * 32, 4)
     claim = (key.public_key, message)
-    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], leanpcs_opening_proofs=[[first]])
+    mixed = lpq.aggregate([leaf], [(*claim, key.sign(message, 0))], leanpcs_opening_proofs=[first])
     assert mixed.leanpcs_statements == [S12, S1]
     assert mixed.xmss_claims == [claim]
     received = lpq.Aggregate.from_bytes(mixed.to_bytes(), [claim], [], [S1, S12])
@@ -176,14 +176,11 @@ def test_aggregates_opening_proofs(opening_proofs):
     with pytest.raises(lpq.LeanPqError, match="not covered by the inputs"):
         lpq.aggregate([leaf], leanpcs_statements=[S1])
 
-    with pytest.raises(lpq.LeanPqError, match="leanPCS opening proof 1 of statement 1 does not verify"):
-        lpq.aggregate(leanpcs_opening_proofs=[[first], [second, (c1, flip_last(o1))]])
+    with pytest.raises(lpq.LeanPqError, match="leanPCS opening proof 2 does not verify"):
+        lpq.aggregate(leanpcs_opening_proofs=[first, second, (c1, flip_last(o1))])
 
 
-def test_refuses_too_many_opening_proofs(opening_proofs):
-    first, second = opening_proofs[1], opening_proofs[2]
-    with pytest.raises(lpq.LeanPqError, match="aggregation takes at most 16 raw leanPCS opening proofs, got 17"):
-        lpq.aggregate(leanpcs_opening_proofs=[[first] * 16, [second]])
-    for count in (17, 0):
-        with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 16 claims, got {count}"):
-            lpq.aggregate(leanpcs_opening_proofs=[[first] * count])
+def test_refuses_more_opening_proofs_than_a_statement_takes(opening_proofs):
+    first = opening_proofs[1]
+    with pytest.raises(lpq.LeanPqError, match="a leanPCS statement takes 1 to 16 claims, got 17"):
+        lpq.aggregate(leanpcs_opening_proofs=[first] * 17)

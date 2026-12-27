@@ -122,7 +122,6 @@ let
   lpqLeanpcsMaxVariables* {.importc: "LPQ_LEANPCS_MAX_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxClaimsPerStatement* {.importc: "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
     header: lpqHeader.}: cint
-  lpqLeanpcsMaxRawOpeningProofs* {.importc: "LPQ_LEANPCS_MAX_RAW_OPENING_PROOFS", header: lpqHeader.}: cint
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}

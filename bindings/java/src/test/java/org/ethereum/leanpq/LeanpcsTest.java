@@ -136,7 +136,7 @@ class LeanpcsTest {
             assertFalse(LeanPq.leanpcsVerify(malformed, first.openingProof()));
             assertFails(MALFORMED, () -> LeanPq.leanpcsStatement(List.of(malformed)));
             assertFails(MALFORMED, () -> LeanPq.aggregate(
-                List.of(), List.of(), List.of(), List.of(List.of(new LeanpcsOpenedClaim(malformed, first.openingProof())))));
+                List.of(), List.of(), List.of(), List.of(new LeanpcsOpenedClaim(malformed, first.openingProof()))));
         }
     }
 
@@ -155,7 +155,7 @@ class LeanpcsTest {
         byte[] message = new byte[40];
         Arrays.fill(message, (byte) 0x11);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(new byte[32], 4);
-             Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(List.of(first, second)))) {
+             Aggregate leaf = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(first, second))) {
             assertStatements(List.of(S12), leaf.leanpcsStatements());
             assertEquals(List.of(), leaf.xmssClaims());
             assertEquals(List.of(), leaf.sphincsClaims());
@@ -176,7 +176,7 @@ class LeanpcsTest {
             SignedMessage signed = new SignedMessage(xmss.publicKey(), message, xmss.sign(message, 0));
             SignatureClaim signatureClaim = new SignatureClaim(xmss.publicKey(), message);
             try (Aggregate mixed = LeanPq.aggregate(
-                    List.of(leaf), List.of(signed), List.of(), List.of(List.of(first)))) {
+                    List.of(leaf), List.of(signed), List.of(), List.of(first))) {
                 assertStatements(List.of(S12, S1), mixed.leanpcsStatements());
                 assertEquals(List.of(signatureClaim), mixed.xmssClaims());
                 Aggregate.fromBytes(mixed.toBytes(), List.of(signatureClaim), List.of(), List.of(S1, S12)).close();
@@ -197,18 +197,14 @@ class LeanpcsTest {
     @Test
     void namesARawOpeningProofThatDoesNotVerify() {
         LeanpcsOpenedClaim bad = new LeanpcsOpenedClaim(first.claim(), tampered(first.openingProof()));
-        assertFails("leanPCS opening proof 1 of statement 1 does not verify", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), List.of(List.of(first), List.of(second, bad))));
+        assertFails("leanPCS opening proof 2 does not verify", () -> LeanPq.aggregate(
+            List.of(), List.of(), List.of(), List.of(first, second, bad)));
     }
 
     @Test
-    void refusesTooManyOpeningProofsBeforeProving() {
-        assertFails("aggregation takes at most 16 raw leanPCS opening proofs, got 17", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), List.of(Collections.nCopies(16, first), List.of(second))));
+    void refusesMoreOpeningProofsThanAStatementTakesBeforeProving() {
         assertFails("a leanPCS statement takes 1 to 16 claims, got 17", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), List.of(Collections.nCopies(17, first))));
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 0", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), List.of(List.of())));
+            List.of(), List.of(), List.of(), Collections.nCopies(17, first)));
     }
 
     /** Opens the commitment of the vector's words at its point, checking the commitment. */

@@ -36,9 +36,6 @@ public static unsafe class LeanPq
     /// <summary>The most claims in a leanPCS statement.</summary>
     public const int LeanpcsMaxClaimsPerStatement = 16;
 
-    /// <summary>The most raw leanPCS opening proofs one aggregation takes, over all its statements.</summary>
-    public const int LeanpcsMaxRawOpeningProofs = 16;
-
     /// <summary>The length of a leanPCS field element, in bytes.</summary>
     public const int LeanpcsElementLength = 24;
 
@@ -189,16 +186,17 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Proves the union of the children's claims and statements, the raw signatures' claims and the statement of each
-    /// list in <paramref name="leanpcsOpeningProofs"/>. Raw signatures and opening proofs are verified first; at most 32 children are accepted, within
-    /// the size budget, and the input must not be empty.
+    /// Proves the union of the children's claims and statements, the raw signatures' claims and the statement of the
+    /// claims in <paramref name="leanpcsOpeningProofs"/>. Raw signatures and opening proofs are verified first; at most
+    /// 32 children are accepted, within the size budget, and the input must not be empty.
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
     /// <param name="leanpcsOpeningProofs">
-    /// The raw leanPCS opening proofs, one list per statement: 1 to 16 claims with their opening proofs, at most 16 opening proofs in all.
-    /// The result proves the <see cref="LeanpcsStatement"/> of each list's claims.
+    /// The raw leanPCS opening proofs of at most one statement: none, or 1 to 16 claims in order, each with its opening
+    /// proof. The result proves the <see cref="LeanpcsStatement"/> of the claims. Several statements are proved one per
+    /// aggregation and merged as children.
     /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">
@@ -207,7 +205,7 @@ public static unsafe class LeanPq
     /// </exception>
     public static Aggregate Aggregate(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>>? leanpcsOpeningProofs = null) =>
+        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null) =>
         Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), []);
 
     /// <summary>
@@ -222,7 +220,7 @@ public static unsafe class LeanPq
     public static Aggregate AggregateOnly(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
         IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
-        IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>>? leanpcsOpeningProofs = null,
+        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null,
         IReadOnlyList<byte[]>? leanpcsStatements = null) =>
         Prove(
             children, xmss, sphincs,
@@ -294,37 +292,25 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Packs the raw opening proofs as the native side takes them: each statement's number of claims, then each claim and opening proof after
-    /// its length, every number 4 bytes little-endian.
+    /// Packs the raw opening proofs as the native side takes them: each claim and its opening proof, each after its length.
     /// </summary>
-    private static byte[] LeanpcsRecords(IReadOnlyList<IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>>? statements)
+    private static byte[] LeanpcsRecords(IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? openingProofs)
     {
         ArrayBufferWriter<byte> packed = new();
-        for (int index = 0; index < (statements?.Count ?? 0); index++)
+        for (int index = 0; index < (openingProofs?.Count ?? 0); index++)
         {
-            IReadOnlyList<(byte[] Claim, byte[] OpeningProof)> statement =
-                statements![index] ?? throw new ArgumentNullException("leanpcsOpeningProofs", "a statement is null");
-            // The count written is the number of entries written, should the list's size change meanwhile.
-            (byte[] Claim, byte[] OpeningProof)[] openingProofs = [.. statement];
-            WriteLength(packed, openingProofs.Length);
-            foreach ((byte[] claim, byte[] openingProof) in openingProofs)
-            {
-                WritePrefixed(packed, claim ?? throw new ArgumentNullException("leanpcsOpeningProofs", "a claim is null"));
-                WritePrefixed(packed, openingProof ?? throw new ArgumentNullException("leanpcsOpeningProofs", "an opening proof is null"));
-            }
+            (byte[] claim, byte[] openingProof) = openingProofs![index];
+            WritePrefixed(packed, claim ?? throw new ArgumentNullException("leanpcsOpeningProofs", "a claim is null"));
+            WritePrefixed(packed, openingProof ?? throw new ArgumentNullException("leanpcsOpeningProofs", "an opening proof is null"));
         }
         return packed.WrittenSpan.ToArray();
     }
 
-    private static void WriteLength(ArrayBufferWriter<byte> packed, int length)
-    {
-        BinaryPrimitives.WriteInt32LittleEndian(packed.GetSpan(sizeof(int)), length);
-        packed.Advance(sizeof(int));
-    }
-
+    /// <summary>Writes the length of <paramref name="bytes"/> as 4 bytes, little-endian, then <paramref name="bytes"/>.</summary>
     private static void WritePrefixed(ArrayBufferWriter<byte> packed, ReadOnlySpan<byte> bytes)
     {
-        WriteLength(packed, bytes.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(packed.GetSpan(sizeof(int)), bytes.Length);
+        packed.Advance(sizeof(int));
         packed.Write(bytes);
     }
 
