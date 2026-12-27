@@ -16,17 +16,9 @@ import Mathlib.Tactic.Ring
 
 `ChainR.state` and `ChainR.honest_state` (`B1/Digest/Chain.lean`) read a chain of whole blocks from
 the state after a prefix of bytes. leanPCS's hashes carry their state through records, a pair of
-blocks a record, so their frames are read from the state a record holds, whatever it is:
-
-* `ChainR.stateFrom`: a chain of `B` blocks without padding from the state `S0` writes
-  `absorbChunks B S0` of its cells' bytes;
-* `ChainR.of_stateFrom`: the cells of that state hold the chain;
-* `RecState.of_chain`: the same on records;
-* `absorbChunks_add`, `cellsBytes_take`, `readsAt_sub`: blocks absorbed in two runs, and a run's
-  cells in the middle of a longer one;
-* `cellN`, `RecState.load`, `RecState.load_eq`: a record's cells, by number;
-* **`keccakWords_block`**: one `KECCAK` on rate words that are a state's cells plus a block's is
-  `absorbBlock` of the block (`blockWords`); `keccakWrites_range`: the thirteen cells it writes.
+blocks a record, so their frames are read from the state a record holds, whatever it is
+(`ChainR.stateFrom`, `RecState.of_chain`). One `KECCAK` on rate words that are a state's cells plus
+a block's is `absorbBlock` of the block (`keccakWords_block`).
 -/
 
 namespace LeanVM.Guest.B1.Digest

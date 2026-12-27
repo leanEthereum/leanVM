@@ -14,19 +14,10 @@ import Mathlib.Tactic.Ring
 /-!
 # A tail's state, as a hash
 
-`lean_pcs_absorb` and a tail absorb the cells of a message in blocks, the padding added as words: the
-caller's `pad` at the message's last cell and `0x80` at the last block's last byte. This module
-reads the state they leave (`tailState`, `B1/LeanPcs/TailRef.lean`) as a sponge's.
-
-* `padCellsWith_getD`: the cells of `padCellsWith sfx cells len` (`Value/KeccakSponge.lean`, any
-  byte `sfx` after the message, `0x1F` for SHAKE256) are the message's plus the padding's words.
-* `absorbBlock_congr`: a block's permutation reads its cells where its layout holds lanes.
-* **`tailState_eq_absorbChunks`**: over cells that hold a message `M`, a tail with the pad
-  `byteCell M.length sfx` leaves `absorbChunks` of the padded message.
-* **`tail_shake`**: after the pairs, a tail leaves the state of SHAKE256 of the cells' message
-  (`spongeState`).
-* `cellsBytes_xorByte`: cells that hold a message, with a byte after it.
-* `tailState_add_last`: a word added to a tail's last cell is a word of its pad.
+`lean_pcs_absorb` and a tail absorb the cells of a message in blocks, the padding added as words:
+the caller's `pad` at the message's last cell and `0x80` at the last block's last byte. The state
+they leave (`tailState`, `B1/LeanPcs/TailRef.lean`) is a sponge's: over cells that hold a message, a
+tail whose pad is `0x1F` after it leaves the state of SHAKE256 of the message (`tail_shake`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

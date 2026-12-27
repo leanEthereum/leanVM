@@ -25,23 +25,12 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_fold_rounds`, placed, from its loop
 
-`lean_pcs_fold_rounds__L{bits}(fs0, cursor, claim, alphas, tabs, g^n)` allocates the chain, a `HeapBuf`
-of `PAIR_SLOTS · (n + 1)` cells at the end of its frame, stores `fs0` and `claim` in its first
-pair, runs its loop helper behind its guard and returns the last pair with the cursor past the
-rounds. The loop helper writes the other pairs. Each holds a pointer to a run of a sponge state in
-the frames of its iteration's subtree, so the helper names the pairs' words with its tree, as a
-demand, and the function lays the chain out after it.
-
-* `foldLoopLin`, `FoldLoopOut`, `FoldLoopAt`: what the iterations from round `k` on read, what
-  they return and demand, and the helper placed (`CompleteAtLRDem`) at every round.
-* `foldLoop_bound`, `foldLoopOut_cons`, `chain_cells`: what an iteration's placement takes from the
-  rest's, at any grind width: its words' bound, its result and demand, and the chain's cells it
-  reads and writes.
-* `completeAtDem_keep`: a function complete with a demand returns less, the rest among its own
-  words. `regionL_within`: an entry within an entry of a layout lies in its region.
-* `foldRoundsFn_completeAt`: from the helper placed, the function is complete on its caller's
-  words, returning a pointer to its own run of the last state, within `foldRoundsWords`, by the
-  node of its valuation over the helper's tree.
+`lean_pcs_fold_rounds__L{bits}(fs0, cursor, claim, alphas, tabs, g^n)` allocates the chain, a
+`HeapBuf` of `PAIR_SLOTS · (n + 1)` cells at the end of its frame, stores `fs0` and `claim` in its
+first pair, runs its loop helper behind its guard and returns the last pair with the cursor past the
+rounds. The helper writes the other pairs, each a pointer to a run of a sponge state in the frames
+of its iteration's subtree, so the helper names the pairs' words with its tree, as a demand
+(`FoldLoopAt`), and the function lays the chain out after it (`foldRoundsFn_completeAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -300,11 +289,10 @@ theorem one_add_gen_pow_ne {n : ℕ} (hn0 : 0 < n) (hn : n < 2 ^ 32) : (1 : E) +
     (by rw [pow_zero]; exact e_add_eq_zero_iff.mp h)
   omega
 
-/-- **`lean_pcs_fold_rounds` is complete, placed, from its loop helper placed**: on rounds that run,
-the caller's words holding the sponge's run, the rounds' words, their challenges and, when the
-level grinds, the exponent table, it returns a pointer to its own run of the last state, the
-cursor past the rounds and the last claim, within `foldRoundsWords`, by the node of its valuation
-over the helper's tree. -/
+/-- **`lean_pcs_fold_rounds` is complete, placed, from its loop helper placed** (`FoldLoopAt`), by
+the node of its valuation over the helper's tree: on rounds that run, it returns a pointer to its
+own run of the last state, the cursor past the rounds and the last claim, within `foldRoundsWords`.
+-/
 theorem foldRoundsFn_completeAt (κ : ℕ) {e : ℕ × FnId × FnId} (he : FoldRoundsIs e)
     (hnl : coreProgram.loop e.2.1 = false) {T : Reader → Tree → Prop}
     (hloop : FoldLoopAt fs cert κ e T) {rounds : List (E × E × E)} {S : KeccakState} {claim : E}

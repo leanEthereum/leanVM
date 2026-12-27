@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ByteFns
 
-  B1 for `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`: a word of a leanPCS claim, tied to its bytes.
+  B1 for `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`: a word of a leanPCS claim, tied
+  to its bytes.
 -/
 
 module
@@ -242,8 +243,8 @@ theorem lean_pcs_reverse_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht
 
 /-! ## `lean_pcs_element` -/
 
-/-- **What `lean_pcs_element`'s sums ask** of the bytes of three limbs, lowest first: `x` has the limbs
-they rebuild, and the returned words are its pieces. -/
+/-- **What `lean_pcs_element`'s sums ask** of the bytes of three limbs, lowest first: `x` has the
+limbs they rebuild, and the returned words are its pieces. -/
 theorem element_sums {a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 c0 c1 c2 c3 c4 c5 c6 c7 : ℕ}
     (ha0 : a0 < 256) (ha1 : a1 < 256) (ha2 : a2 < 256) (ha3 : a3 < 256) (ha4 : a4 < 256)
     (ha5 : a5 < 256) (ha6 : a6 < 256) (ha7 : a7 < 256) (hb0 : b0 < 256) (hb1 : b1 < 256)

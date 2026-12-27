@@ -19,14 +19,8 @@ import LeanVM.Core.Value.Bits
 
 `lean_pcs_level` and `lean_pcs_final` are flat bodies that inline `grind_check` on the query nonce's
 permutation. Their window hints are the grind's, so their events are exact where the grind's own
-values are the honest ones and every other computed hint is pinned.
-
-* `noWinS`, `noWin_of_flEvs`: a run of atoms, calls and dispatches without a window hint has none
-  on its path.
-* **`flat_exact_gc`**: the events of a flat body `A ++ gcInlineT b o w tabs ++ B` whose computed
-  hints but the window hints are pinned, where it holds at a valuation with the grind's honest
-  values, are exact.
-* `gcLoadOk`, **`gc_loadAt`**: a load of the inlined grind reads the exponent table.
+values are the honest ones and every other computed hint is pinned (`flat_exact_gc`), and the
+grind's loads read the exponent table (`gc_loadAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

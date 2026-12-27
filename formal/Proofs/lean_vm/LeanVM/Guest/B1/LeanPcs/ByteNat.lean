@@ -255,8 +255,8 @@ theorem elementOfBytes_reverse (a b c : K) :
 
 /-! ## A lane's pieces -/
 
-/-- **The pieces of a lane** of number `r`, as `lean_pcs_lane` returns them: the lane, its bytes `0` to
-`2`, `3` to `7`, `0` to `5`, and `6` and `7`. -/
+/-- **The pieces of a lane** of number `r`, as `lean_pcs_lane` returns them: the lane, its bytes `0`
+to `2`, `3` to `7`, `0` to `5`, and `6` and `7`. -/
 def lanePieces (r : ℕ) : List E :=
   [word r 0, word (r % 2 ^ 24) 0, word (r / 2 ^ 24) 0, word (r % 2 ^ 48) 0, word (r / 2 ^ 48) 0]
 

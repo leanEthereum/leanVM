@@ -19,21 +19,13 @@ import LeanVM.Guest.Data.NameStrings
 # `verify_lean_pcs_statement`, completely: the statement
 
 `LeanPcsCompleteW fs cert hints T B`, in the form of `verify_sub`'s `Main.vs_completeRE`
-(`B1/Main/VsDeployedE.lean`). For the claims and opening proofs `w` of the statement `st`
-(`LeanPcs.statement` of the claims' bytes), each opening proof accepted by `LeanPcs.verify`, on a
-memory whose layout holds the exponent table at `sqE` and the three cells the call writes at `slotE`
-(`leanPcsWritten st`), the call
-`verify_lean_pcs_statement(ptr slotE, ptr sqE · g^WIN_TAB_AT)` is complete at every frame pointer,
-within `B w` words, returning nothing, by a tree that
-
-* satisfies `T w`, the shape and the instruction counts of the count family;
-* pops exactly the raw statement's honest hints `hints w`, stream by stream (`SameStreams`);
-* is exact at every node (`ExactAt`).
-
-The three parameters come from other modules: `hints` is the statement's honest pushes
-(`Spec/Guest/Prover.lean`'s `leanPcsStatementHints` on the opening proofs), `T` and `B` the budget's
-count family and bound as functions of the opening proofs. `main` reads the statement at the
-deployed `fs` and `cert`.
+(`B1/Main/VsDeployedE.lean`): for the claims and opening proofs `w` of the statement `st`, each
+opening proof accepted by `LeanPcs.verify`, on a memory whose layout holds the exponent table at
+`sqE` and the three cells the call writes at `slotE` (`leanPcsWritten st`), the call is complete at
+every frame pointer, within `B w` words, returning nothing, by a tree that satisfies `T w`, pops
+exactly the honest hints `hints w`, stream by stream (`SameStreams`), and is exact at every node.
+`hints` is the statement's honest pushes (`Spec/Guest/Prover.lean`'s `leanPcsStatementHints`), `T`
+and `B` the budget's count family and bound.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

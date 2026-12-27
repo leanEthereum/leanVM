@@ -87,10 +87,10 @@ def FinalKidT (openings : List LeanPcs.Opening) (n : ℕ) (rd : Reader) (t : Tre
 
 /-! ## The node -/
 
-/-- **`lean_pcs_final`'s node is placed at its shape**, at the final level of `2^n` words: a valid node
-at a valuation whose dispatches are in range, at the level's three selectors, its path's events
-exact and its callees' trees of `FinalKidT`, has the shape `finalShp n (levelCount n - 1)`, pops
-the level's Merkle hints and is exact at every node. -/
+/-- **`lean_pcs_final`'s node is placed at its shape**, at the final level of `2^n` words: a valid
+node at a valuation whose dispatches are in range, at the level's three selectors, its path's events
+exact and its callees' trees of `FinalKidT`, has the shape `finalShp n (levelCount n - 1)`, pops the
+level's Merkle hints and is exact at every node. -/
 theorem finalNode_placedT {n : ℕ} (openings : List LeanPcs.Opening)
     (hnd : (finalKidNames n).Nodup)
     {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}

@@ -18,19 +18,11 @@ import LeanVM.Protocol.LeanPcs.Ladder
 /-!
 # The hashes' shapes, by size
 
-`lean_pcs_claim_shape(n)` and `lean_pcs_statement_shape(k)` (`LeanVM/Guest/Program/`) give the constants a
-claim's and a statement's hashes need: the pairs of whole blocks and the tail of each hash, and
-the word each adds to the cell of the message's end: SHAKE256's padding byte, after the count byte
-for a statement.
-
-* `claimTag0`, `claimTag1`, `claimTagCells`, `oodHead`: the claim tag's two cells and the first
-  cell of an out-of-domain coordinate's hash input, the guest's constants.
-* `claimShape n`, `statementShape k`: the constants, in the guest's order.
-* `ShakeShapeOk D p s`: what `tail_shake` asks of a message of `D` bytes absorbed in `p` pairs and
-  the tail `s`, as arithmetic.
-* `claimShape_ok`, `statementShape_ok`: every size's constants are such a shape, decided once.
-* `pad_eq`, `statementPad_eq`: a claim's pad is the padding's first byte where the message ends,
-  and a statement's the count byte there, then that byte.
+`lean_pcs_claim_shape(n)` and `lean_pcs_statement_shape(k)` give the constants a claim's and a
+statement's hashes need: the pairs of whole blocks and the tail of each hash, and the word each adds
+to the cell of the message's end, SHAKE256's padding byte, after the count byte for a statement.
+Every size's constants are what `tail_shake` asks of the message's length (`ShakeShapeOk`), decided
+once (`claimShape_ok`, `statementShape_ok`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -153,9 +145,9 @@ def statementOff (k : ℕ) : ℕ := 8 * (k % 2)
 def statementSel (k : ℕ) : ℕ :=
   2 + statementHalf k - 17 * statementWhole k / 2 + 9 * (statementWhole k % 2)
 
-/-- **`lean_pcs_statement_shape(k)`**: `g` to the whole cells of the hashes, `k`'s parity, `g` to the
-last lane, the block pairs and the tail of its hash, and what it adds to the cell after the whole
-cells. -/
+/-- **`lean_pcs_statement_shape(k)`**: `g` to the whole cells of the hashes, `k`'s parity, `g` to
+the last lane, the block pairs and the tail of its hash, and what it adds to the cell after the
+whole cells. -/
 def statementShape (k : ℕ) : List E :=
   [word (2 ^ statementHalf k) 0, word (k % 2) 0, word (Pow.gpowM (5 * k - 1)) 0,
     word (2 ^ (statementWhole k / 2)) 0, word (2 ^ statementSel k) 0,

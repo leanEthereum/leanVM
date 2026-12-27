@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimCells
 
-  The cells `lean_pcs_claim` writes, as the cells of the claim's bytes: from the root's lanes and the
-  elements' pieces to `cellsOfDigits`.
+  The cells `lean_pcs_claim` writes, as the cells of the claim's bytes: from the root's lanes and
+  the elements' pieces to `cellsOfDigits`.
 -/
 
 module

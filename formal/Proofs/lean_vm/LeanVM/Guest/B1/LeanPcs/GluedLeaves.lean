@@ -32,23 +32,12 @@ import LeanVM.KernelRfl
 /-!
 # The callees of `lean_pcs_glued`, placed
 
-`lean_pcs_glued` is a node of the count's shapes, and each of its five callees a leaf, counted by its
-words certificate at the exponents the node gives it. Each is complete placed within that bound
-(`shpW`, its leaf's words at the deployed certificates and frame sizes), on a layout holding the
-caller's words it reads and writes:
-
-* `vanishInvs_placed`: `lean_pcs_vanish_invs__L{m + 6}`, a pure function, on the cells it writes;
-* `basisRow_placed`: `lean_pcs_basis_row`, a node of its two loops and `is_zero`, with its two chains'
-  buffers, within `basisRowWords`, the sum of its frame, its buffers and its callees' bounds;
-* `levelResidual_placed`: `level_residual__L{m + 6}`, by `level_residual_completeAtB`;
-* `residualSlow_placed`: `lean_pcs_residual_slow__L{m + 6}_L{yr}`, a node of the `level_residual_slow`
-  it calls (`level_residual_slow_completeAt`), within its frame and that callee's leaf;
-* `eq_prefix_chain` is `eqc_kid_completeB`.
-
-`glued_pops_nil`, `glued_exactOk`: a valid tree of `lean_pcs_glued` pops no witness entry and is exact at
-every node: `is_zero`'s limbs hint is pinned by its body (`iz_events_exact`), no other function
-under it has a computed hint, and none has a witness hint (`glued_kids`, a decision a part of each
-list of callees).
+`lean_pcs_glued` is a node of the count's shapes, and each of its five callees a leaf, counted by
+its words certificate at the exponents the node gives it. Each is complete placed within that bound
+(`shpW`), on a layout holding the caller's words it reads and writes. A valid tree of
+`lean_pcs_glued` pops no witness entry and is exact at every node (`glued_pops_nil`,
+`glued_exactOk`): `is_zero`'s limbs hint is pinned by its body, and no other function under it has a
+computed or a witness hint.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -209,8 +198,8 @@ private theorem glued_callees : Stmt.blockCallees Fn.«lean_pcs_glued».core.bod
     vanishInvsNames ++ [fn_idx% «lean_pcs_basis_row»] ++ lrNames ++ slowNames ++
       [fn_idx% «eq_prefix_chain»] := by decide +kernel
 
-/-- No function under a callee of `lean_pcs_glued` pops a witness entry, and every valid tree of each
-callee is exact at every node. -/
+/-- No function under a callee of `lean_pcs_glued` pops a witness entry, and every valid tree of
+each callee is exact at every node. -/
 private theorem glued_kids :
     ∀ g ∈ Stmt.blockCallees Fn.«lean_pcs_glued».core.body, NoWitG g ∧ ExactOk g := by
   intro g hg
@@ -262,8 +251,8 @@ theorem vanishInvs_placed {m : ℕ} (hm : m < 21) (κ : ℕ) {Lin : Layout} {b :
 
 /-! ## `lean_pcs_basis_row` -/
 
-/-- `lean_pcs_basis_row`'s body before its `ret`: its two chains' buffers of `mu + 1` cells, the first
-loop, `is_zero` of the challenges' product, the second loop. -/
+/-- `lean_pcs_basis_row`'s body before its `ret`: its two chains' buffers of `mu + 1` cells, the
+first loop, `is_zero` of the challenges' product, the second loop. -/
 def basisRowPre : List Stmt :=
   [osCst 5 (gw 1), osMul 6 4 5, .atom (.hint (.allocDyn (.n 7) (.n 6))),
     osCst 8 (gw 1), osMul 9 4 8, .atom (.hint (.allocDyn (.n 10) (.n 9))),
@@ -298,8 +287,8 @@ theorem brLoop1_pure : coreProgram.PureIn [fn_idx% «lean_pcs_basis_row_loop1»]
 noncomputable def acW (mu : ℕ) (X : ℕ → E) : List E :=
   (List.range (mu + 1)).map fun j ↦ ∏ t ∈ Finset.range j, X t
 
-/-- `lean_pcs_basis_row`'s second chain: the scale times the prefix products of the challenges and the
-inverses. -/
+/-- `lean_pcs_basis_row`'s second chain: the scale times the prefix products of the challenges and
+the inverses. -/
 noncomputable def scW (mu : ℕ) (scale : E) (X I : ℕ → E) : List E :=
   (List.range (mu + 1)).map fun j ↦ scale * ∏ t ∈ Finset.range j, (X t * I t)
 
@@ -319,16 +308,17 @@ noncomputable abbrev basisRowKids (L : Layout) (pts row invs : E) (mu b : ℕ) (
       [1, gen ^ mu, pts, invs, row, 1 + zeroOf P, zeroOf P, ofK (addressOfIndex (b + (mu + 1)))],
       L, Returns []⟩]
 
-/-- **`lean_pcs_basis_row`'s words** on `mu` challenges: its frame, its two buffers of `mu + 1` cells,
-its two loops' runs and `is_zero`. -/
+/-- **`lean_pcs_basis_row`'s words** on `mu` challenges: its frame, its two buffers of `mu + 1`
+cells, its two loops' runs and `is_zero`. -/
 noncomputable def basisRowWords (mu : ℕ) : ℕ :=
   Deployed.fs fn_idx% «lean_pcs_basis_row» + 2 * (mu + 1) +
     (shpW (.loop fn_idx% «lean_pcs_basis_row_loop0» 0 mu) + (shpW (.leaf fn_idx% «is_zero» []) +
       shpW (.loop fn_idx% «lean_pcs_basis_row_loop1» 0 mu)))
 
-/-- **`lean_pcs_basis_row` is complete, placed, within `basisRowWords`**, `0 < mu`, on a layout holding
-the challenges `X` at `pts`, nonzero inverses `I` at `invs` and the row's cells `dZv` at `row`: it
-returns `scale` times the challenges and the inverses, the challenges' product and its zero flag. -/
+/-- **`lean_pcs_basis_row` is complete, placed, within `basisRowWords`**, `0 < mu`, on a layout
+holding the challenges `X` at `pts`, nonzero inverses `I` at `invs` and the row's cells `dZv` at
+`row`: it returns `scale` times the challenges and the inverses, the challenges' product and its
+zero flag. -/
 theorem basisRow_placed {mu : ℕ} (hmu0 : 0 < mu) (hmu : mu < 2 ^ 32) (κ : ℕ) {Lin : Layout}
     {pts row invs scale : E} {X I : ℕ → E} (hI0 : ∀ t < mu, I t ≠ 0)
     (hmem : ∀ rd, MemL rd Lin → (∀ t < mu, LoadHolds rd pts t (X t)) ∧
@@ -529,8 +519,8 @@ def slowWrapVal (q pts lam z qb qr c t r : E) : Val := fun v ↦
 private theorem slow_notLoop : slowNames.all (fun g ↦ !coreProgram.loop g) = true := by
   decide +kernel
 
-/-- **`lean_pcs_residual_slow__L{m + 6}_L{yr}` is complete, placed, within its frame and the words of
-the `level_residual_slow` it calls**, at `Q` queries, `resBatch ≤ Q ≤ 2^20`, a flag `z ∈ {0, 1}`,
+/-- **`lean_pcs_residual_slow__L{m + 6}_L{yr}` is complete, placed, within its frame and the words
+of the `level_residual_slow` it calls**, at `Q` queries, `resBatch ≤ Q ≤ 2^20`, a flag `z ∈ {0, 1}`,
 on a layout holding the positions `p` at `g^qE` and the challenges `cs` at `g^ptsE`. -/
 theorem residualSlow_placed (hR : B1.VerifySub.DeployedRuns cert) {m : ℕ} (hm : m < 21) {Q : ℕ}
     (hQ8 : resBatch ≤ Q) (hQ20 : Q ≤ 2 ^ 20) {κ : ℕ} (hκ : 11 ≤ κ) {Lin : Layout} {qE ptsE : ℕ}

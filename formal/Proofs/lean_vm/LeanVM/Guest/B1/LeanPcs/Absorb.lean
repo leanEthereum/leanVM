@@ -106,8 +106,8 @@ theorem lean_pcs_absorb_pair_iff (rd : Reader) (args rets : List E) :
   ((rel_iff_sem find% «lean_pcs_absorb_pair» _ _).trans (Map.check_sem_iff ap_linked _ _)).trans
     (apRef_sem _ _)
 
-/-- **`lean_pcs_absorb`'s loop from `1`**, guarded as `lean_pcs_absorb` calls it: `pairs_g = g^m`, and every
-pair `j < m` holds. -/
+/-- **`lean_pcs_absorb`'s loop from `1`**, guarded as `lean_pcs_absorb` calls it: `pairs_g = g^m`,
+and every pair `j < m` holds. -/
 theorem lean_pcs_absorb_loop_iff (rd : Reader) (pg msg chain : E) :
     (IsInK (1 + pg) ∧
         (1 + pg ≠ 0 → coreProgram.Rel rd fn_idx% «lean_pcs_absorb_loop0» [1, pg, msg, chain] [])) ↔

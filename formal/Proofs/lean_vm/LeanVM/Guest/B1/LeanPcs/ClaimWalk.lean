@@ -35,8 +35,8 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-! ## The arms of the `match` on the size -/
 
-/-- **The rows of `lean_pcs_claim`'s `match` on `nsel`**: arm `i` sets these eight words, in the order
-of `claimShape`. -/
+/-- **The rows of `lean_pcs_claim`'s `match` on `nsel`**: arm `i` sets these eight words, in the
+order of `claimShape`. -/
 def claimRows : List (List E) :=
   [
     [word 512 0, word 0 0, word 536870912 0, word 2 0, word 32768 0,
@@ -106,8 +106,8 @@ theorem disjFrom_zero_iff (P : ℕ → Prop) (k : ℕ) : disjFrom P 0 k ↔ ∃ 
 
 /-! ## The body, as `vc` computes it -/
 
-/-- **`lean_pcs_claim` after its last cell**: the two hashes, the record's cells from the fifth but the
-value's, and the loop of the point and the out-of-domain point. -/
+/-- **`lean_pcs_claim` after its last cell**: the two hashes, the record's cells from the fifth but
+the value's, and the loop of the point and the out-of-domain point. -/
 def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp ss pad : E)
     (rets : List E) : Prop :=
   ∃ h01 h23 h45, coreProgram.Rel rd fn_idx% «lean_pcs_shake» [msg, kp, ks, pad] [h01, h23, h45] ∧
@@ -126,8 +126,9 @@ def ClaimTail (rd : Reader) (tabs point oodp out msg el ng c0 c1 c2 c3 kp ks sp 
                           [word 1 0, ng, point, el, oodp, tabs, c0, c1, c2, c3] []) ∧
                           [] = rets
 
-/-- **An arm of `lean_pcs_claim` and what follows it**, at the arm's eight words: the range check of the
-pairs' count, the loop of the pairs, the last cells and the record's value by parity, then the tail.
+/-- **An arm of `lean_pcs_claim` and what follows it**, at the arm's eight words: the range check of
+the pairs' count, the loop of the pairs, the last cells and the record's value by parity, then the
+tail.
 -/
 def ClaimArm (rd : Reader) (tabs point oodp out msg carry ng c0 c1 c2 c3 pairs odd endg kp ks sp ss
     pad : E) (rets : List E) : Prop :=
@@ -202,8 +203,8 @@ theorem claimPre_elim {rd : Reader} {nsel tabs out : E}
   obtain ⟨nv, -, -, -, carry, -, hk⟩ := h
   exact hK _ _ _ _ _ _ _ _ _ _ _ _ _ hk
 
-/-- **`lean_pcs_claim`'s body, walked to its arm**: its start, then the arm of `nsel`, the four words
-of the out-of-domain hashes summed from `n`'s byte and the root's pieces. -/
+/-- **`lean_pcs_claim`'s body, walked to its arm**: its start, then the arm of `nsel`, the four
+words of the out-of-domain hashes summed from `n`'s byte and the root's pieces. -/
 def ClaimRaw (rd : Reader) (nsel tabs point oodp out : E) (rets : List E) : Prop :=
   ClaimPre rd nsel tabs out fun msg carry nv a1 a2 b1 b2 d1 d2 e1 e2 f1 f2 ↦
     ∃ i, i ≤ 16 ∧ nsel = ofK (addressOfIndex i) ∧
@@ -212,8 +213,8 @@ def ClaimRaw (rd : Reader) (nsel tabs point oodp out : E) (rets : List E) : Prop
         (a2 + b1 * word 1099511627776 0 + word 0 1 * (b2 + d1 * word 1099511627776 0))
         (d2 + e1 * word 1099511627776 0 + word 0 1 * (e2 + f1 * word 1099511627776 0)) f2 rets i
 
-/-- **`lean_pcs_claim`'s core IR, walked to its arm.** The arms' conditions are `ClaimArmRow` at their
-rows by unfolding, one check for the seventeen. -/
+/-- **`lean_pcs_claim`'s core IR, walked to its arm.** The arms' conditions are `ClaimArmRow` at
+their rows by unfolding, one check for the seventeen. -/
 theorem lean_pcs_claim_raw (rd : Reader) (nsel tabs point oodp out : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «lean_pcs_claim» [nsel, tabs, point, oodp, out] rets ↔
       ClaimRaw rd nsel tabs point oodp out rets := by
@@ -385,8 +386,8 @@ def TailOut (rd : Reader) (out el : E) (h01 h23 h45 s01 s23 s45 : E) : Prop :=
     LoadHolds rd out 11 (ofK (h01.limb 1)) ∧ LoadHolds rd out 12 (ofK (h23.limb 0)) ∧
     LoadHolds rd out 13 (ofK (h23.limb 1)) ∧ LoadHolds rd out 14 (ofK (h45.limb 0))
 
-/-- **The tail of `lean_pcs_claim`**, at `ng = g^n`: the two hashes' relations, their words' top limbs
-zero, the record's cells, and the body of the points' loop at every coordinate. -/
+/-- **The tail of `lean_pcs_claim`**, at `ng = g^n`: the two hashes' relations, their words' top
+limbs zero, the record's cells, and the body of the points' loop at every coordinate. -/
 theorem claimTail_iff {rd : Reader}
     {tabs point oodp out msg el c0 c1 c2 c3 kp ks sp ss pad : E} {rets : List E} {n : ℕ}
     (hn : n < ordG) :

@@ -20,13 +20,10 @@ meta import LeanVM.Guest.B1.LeanPcs.HashFnsRef
 /-!
 # `lean_pcs_shake`, linked
 
-`sh_linked` is one kernel evaluation of the link check, calls included, of `lean_pcs_shake` against
-`shRef`, on a map computed when this module is elaborated.
-
-* `lean_pcs_shake_iff`: its core relation is `HashM` on its callees' core relations.
-* **`lean_pcs_shake_out`**: at `pairs_g = g^p` and `sel = g^s`, the cells read at `msg`, `17 p` in the
-  pairs and up to the tail's last, and the returned words, cells of `tailState` from the state
-  after the pairs.
+`lean_pcs_shake` is linked to `shRef`, calls included, by one kernel evaluation (`sh_linked`), so
+its core relation is `HashM` on its callees' core relations. At `pairs_g = g^p` and `sel = g^s` it
+reads the cells at `msg`, `17 p` in the pairs and up to the tail's last, and returns cells of
+`tailState` from the state after the pairs (`lean_pcs_shake_out`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -107,8 +104,8 @@ private theorem hashCells_of {rd : Reader} {msg : E} {p s : ℕ} {c1 c2 : List E
   refine ⟨⟨by rw [List.length_append, hl1, hl2]; omega,
     readsAt_append.mpr ⟨hr1, by rw [hl1]; exact hr2⟩, by rw [e1]; exact ht1⟩, e1, e2⟩
 
-/-- **`lean_pcs_shake` at `pairs_g = g^p` and `sel = g^s`**: the cells it reads, the tail's top limbs
-zero, and the first three cells of the state it leaves. -/
+/-- **`lean_pcs_shake` at `pairs_g = g^p` and `sel = g^s`**: the cells it reads, the tail's top
+limbs zero, and the first three cells of the state it leaves. -/
 theorem lean_pcs_shake_out {rd : Reader} {msg pad : E} {p s : ℕ} {rets : List E}
     (hp : p < ordG) (hs : s < leanPcsTails)
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake» [msg, gen ^ p, gen ^ s, pad] rets) :

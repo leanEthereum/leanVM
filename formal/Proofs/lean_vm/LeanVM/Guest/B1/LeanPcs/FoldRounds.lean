@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.FoldRounds
 
-  B1 for `lean_pcs_fold_rounds`: a level's fold rounds of leanPCS's opening, each after its grind,
-  soundly.
+  B1 for `lean_pcs_fold_rounds`: the fold rounds of a level of a leanPCS opening proof, each after
+  its grind, soundly.
 -/
 
 module
@@ -25,24 +25,13 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_fold_rounds`
 
-`lean_pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g, nbits)` (`LeanVM/Guest/Program/`)
-runs a level's `rounds_g = g^rounds` fold rounds: a run-time loop over `x = g^j`, the sponge's
-pointer and the claim carried in a heap chain of two cells a round (`chain·x²`), the round's words
-read at the cursor (`cursor·x²`, or `cursor·x³` when the level grinds), its challenge stored at
-`alphas·x`. A round is `plain_round` at zero bits, else `lean_pcs_grind_round`, inlined: `c0`, `c2` and
-the nonce absorbed (`fs_next`, `fs_absorb_nonce`), the permutation, its challenge and its proof of
-work (`challenge_lanes`, `grind_check`). One specialization a grind width, `0 ≤ nbits <
-LEAN_PCS_GRIND_ARMS`, each with its loop helper.
-
-* `foldRoundsBody bits loop`, `plainLoopBody self`, `grindLoopBody bits self`: the bodies, as
-  templates over the grind width (`foldRoundsTable_ok`, the kernel's check of the
-  specializations).
-* `RoundAt bits rd chain cursor alphas x`: what the loop's iteration at `x` establishes
-  (`plainLoop_step`, `grindLoop_step`).
-* `rounds_of_roundAt`: the iterations in order are a run of the rounds (`foldRun`).
-* `FoldRoundsOut bits n rd S cur claim alphas rets`: what a call on `g^n` establishes through a
-  pointer naming `S`; **`lean_pcs_fold_rounds_sound`**: every specialization's relation gives it, on a
-  memory image of `2^κ` words, `8 ≤ κ ≤ 32`, for `n` below the order of `g`.
+`lean_pcs_fold_rounds(fs0, cursor, claim, alphas, tabs, rounds_g, nbits)` runs a level's
+`rounds_g = g^rounds` fold rounds: a run-time loop over `x = g^j`, the sponge's pointer and the
+claim carried in a heap chain of two cells a round (`chain·x²`), the round's words read at the
+cursor (`cursor·x²`, or `cursor·x³` when the level grinds), its challenge stored at `alphas·x`. A
+round is `plain_round` at zero bits, else `lean_pcs_grind_round`, inlined. The bodies are templates
+over the grind width, `0 ≤ nbits < LEAN_PCS_GRIND_ARMS`, and the iterations in order are a run of
+the rounds (`foldRun`), which every specialization's relation gives (`lean_pcs_fold_rounds_sound`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -103,8 +92,8 @@ def grindRoundHead : List Stmt :=
     .atom (.mul (.n 10) (.n 9) (.n 0)), .atom (.mul (.n 11) (.n 3) (.n 10)),
     .atom (.load (.n 12) (.n 7) 1)]
 
-/-- A grinding round's sponge (`lean_pcs_grind_round` up to its `grind_check`): `c0` at `13`, `c2` at
-`22` and the nonce at `31`, each read and packed, the five loads through the pointer, the
+/-- A grinding round's sponge (`lean_pcs_grind_round` up to its `grind_check`): `c0` at `13`, `c2`
+at `22` and the nonce at `31`, each read and packed, the five loads through the pointer, the
 permutation of the three scalars into the run from `54`, its proof-of-work lane at `70` and its
 challenge at `73`. -/
 def grindRoundFs : List Stmt :=
@@ -407,8 +396,8 @@ theorem rounds_of_roundAt {bits : ℕ} {chain cursor alphas : E} :
 
 /-! ## The function -/
 
-/-- **What `lean_pcs_fold_rounds__L{bits}(fs0, cursor, claim, alphas, tabs, g^n)` establishes**, `fs0`
-naming the sponge `S`: `n` rounds' words at the cursor, their run from `S` and the claim
+/-- **What `lean_pcs_fold_rounds__L{bits}(fs0, cursor, claim, alphas, tabs, g^n)` establishes**,
+`fs0` naming the sponge `S`: `n` rounds' words at the cursor, their run from `S` and the claim
 (`foldRun`, a run of `LeanPcs.foldRounds`, `foldRounds_runsTo`), the challenges at `alphas`; it
 returns a pointer naming the state left, the cursor past the words and the final claim. -/
 def FoldRoundsOut (bits n : ℕ) (rd : Reader) (S : KeccakState) (cur claim alphas : E)

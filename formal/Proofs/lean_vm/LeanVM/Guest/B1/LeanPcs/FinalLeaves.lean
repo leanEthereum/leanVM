@@ -354,8 +354,8 @@ theorem finalFolds_completeAt {Y Q : ℕ} (hY1 : 1 ≤ Y) (hY5 : Y ≤ 5) (hQ : 
     · exact ⟨fp + Deployed.fs f + j, ptr_limb _ j,
         Or.inr ⟨_, hBm, Nat.le_add_right _ _, by rw [hwl]; omega⟩⟩
 
-/-- **`lean_pcs_final_folds__L{Y}`, placed**: on the queries' positions at `queriesE`, their folds in
-their fold cells and the final polynomial at `fmsgE`, it returns `0`. -/
+/-- **`lean_pcs_final_folds__L{Y}`, placed**: on the queries' positions at `queriesE`, their folds
+in their fold cells and the final polynomial at `fmsgE`, it returns `0`. -/
 theorem lean_pcs_final_folds_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (H : FinalHonest)
     (hok : H.Ok n) {Lin : Layout} {queriesE fmsgE : ℕ}
     (hq : (queriesE, (levelPosW H.Q n (levelCount n - 1)).take

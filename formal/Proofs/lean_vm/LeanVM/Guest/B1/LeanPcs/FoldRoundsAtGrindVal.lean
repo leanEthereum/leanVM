@@ -21,17 +21,9 @@ import Mathlib.Tactic.Ring
 /-!
 # A grinding iteration at its honest valuation
 
-A grinding iteration holds of a valuation, the honest one (`grindVal`). The placement names it: the iteration's tree is the node of `grindVal`, whose window hints are the honest ones, and the statements after the iteration's block are the loop's guarded call and its return.
-
-* `RoundHeld bits rd chain cursor alphas j fs claim S r c S' fs'`: the honest memory of the round at `g^j`: the chain's four cells, the capacity of `S` at the sponge's pointer, the round's words at its cursor, its challenge at `alphas·g^j`, and a run of the state left at the next pointer.
-* `grindVal`: the iteration's honest valuation, `grindAt` on its first values, the grind's own (`gcVals`), then `grindTailVals`.
-* `grindLoop_holdsAt`: on a round's honest memory (`RoundHeld`), the block `grindLoopA` holds of
-  `grindVal` before any statements that hold, and the valuation's proof-of-work lane (the value
-  `70`) is the lane of the state left.
-* `grindLoop_valAt`: what the placement reads of that valuation, at pointers that are addresses:
-  its parameters, the pointers its loads go through, the run's address, the loop's guard and
-  step, the inlined grind's own values (`gcVals`), whose atoms are exact
-  (`gcInline_exact_of_vals`).
+On a round's honest memory (`RoundHeld`), the block `grindLoopA` holds of the valuation `grindVal`,
+whatever statements follow it (`grindLoop_holdsAt`). The placement names that valuation: the
+iteration's tree is its node, whose window hints are the honest ones (`grindLoop_valAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -349,11 +341,10 @@ theorem grindLoop_holdsAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bit
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega),
       Option.getD_some, getElem_vRun, eq_comm] at hr
 
-/-- **A grinding iteration's honest valuation, as the placement reads it**: the chain at `chE`, the
-cursor at `curE`, the challenges at `alE`, the window table in the exponent table at `sqE`, the
-sponge's run at `a` and the run of the state left at `q0`. The block holds of it before any
-statements that hold; its pointers, its guard and its step are the honest ones; the inlined
-grind's own values are `gcVals` on the lane of the state left, and its atoms are exact. -/
+/-- **A grinding iteration's honest valuation, as the placement reads it**, at pointers that are
+addresses: the block holds of it before any statements that hold, its pointers, its guard and its
+step are the honest ones, and the inlined grind's own values are `gcVals` on the lane of the state
+left, whose atoms are exact. -/
 theorem grindLoop_valAt {κ : ℕ} (hκ : 8 ≤ κ) (hlow : LowDef κ rd) {bits : ℕ}
     (hb : bits ∈ grindBitsDeployed) (hb0 : bits ≠ 0) {n k chE curE alE sqE a q0 : ℕ}
     {S S' : KeccakState} {claim c : E} {r : E × E × E}

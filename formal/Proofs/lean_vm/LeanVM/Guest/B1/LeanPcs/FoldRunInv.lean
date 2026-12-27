@@ -13,13 +13,10 @@ import LeanVM.Guest.B1.Whir.CInvRound
 # The fold rounds, backwards
 
 `foldRounds_runsTo` runs the verifier's `foldRounds` on given words. Completeness starts from the
-other end: the verifier accepted, and the words are to be found. **`foldRun_of_runLeanPcs`**: an
-accepted run of `LeanPcs.foldRounds` from a sponge the guest carries as `⟨S, []⟩` read the words of
-some rounds, on which `foldRun` returns what the run returned, and left a sponge carried as the
-state `foldRun` leaves. At zero bits `foldRounds` is the closing sumcheck (`foldRounds_zero`).
-
-The proof reads leanVM's carried run backwards (`Whir.runTc` and its primitives), which
-`runTyped_spongeOnly` takes leanPCS's run to.
+other end: an accepted run of `LeanPcs.foldRounds` from a sponge the guest carries read the words of
+some rounds, on which `foldRun` returns what the run returned (`foldRun_of_runLeanPcs`). The proof
+reads leanVM's carried run backwards (`Whir.runTc`), which `runTyped_spongeOnly` takes leanPCS's run
+to.
 -/
 
 @[expose] public section

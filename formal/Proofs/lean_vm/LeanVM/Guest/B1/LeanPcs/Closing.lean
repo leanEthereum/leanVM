@@ -52,8 +52,8 @@ theorem closingIn_succ (j : ℕ) : closingIn (j + 1) = 4 * j + 5 := by
 theorem closingIn_pos {j : ℕ} (h : 0 < j) : closingIn j = 4 * j + 1 := by
   rw [closingIn, ite_eq_right (by omega)]
 
-/-- Round `j` of `lean_pcs_closing`: `plain_round` on the sponge, the cursor and the claim at the values
-from `closingIn j`, its returns at `4j + 5 .. 4j + 8`, the challenge stored at `tail·g^j`. -/
+/-- Round `j` of `lean_pcs_closing`: `plain_round` on the sponge, the cursor and the claim at the
+values from `closingIn j`, its returns at `4j + 5 .. 4j + 8`, the challenge stored at `tail·g^j`. -/
 def closingRound (j : ℕ) : List Stmt :=
   [.call fn_idx% «plain_round» [.n (closingIn j), .n (closingIn j + 1), .n (closingIn j + 2)]
       [.n (4 * j + 5), .n (4 * j + 6), .n (4 * j + 7), .n (4 * j + 8)],
@@ -187,8 +187,8 @@ theorem closing_sound_of {name : FnId} {yr : ℕ} (hf : FnIs name (osParams 5) (
   exact ⟨rounds, hlen, hreads, out.1, out.2.1, out.2.2, hrun, htl, m, hml, hmR,
     by rw [e1, e2, hclaim, hret]⟩
 
-/-- **`lean_pcs_closing` is sound**, at every specialization: through a pointer naming `S`, its relation
-gives `ClosingOut`. -/
+/-- **`lean_pcs_closing` is sound**, at every specialization: through a pointer naming `S`, its
+relation gives `ClosingOut`. -/
 theorem lean_pcs_closing_sound : ∀ e ∈ closingTable, ∀ (rd : Reader) {fs0 cur claim tail msg : E}
     {rets : List E} {S : KeccakState}, PtrOf rd fs0 S →
     coreProgram.Rel rd e.2 [fs0, cur, claim, tail, msg] rets →

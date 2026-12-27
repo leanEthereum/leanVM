@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.GluedParts
 
-  B1 for the helpers of `lean_pcs_glued`: `lean_pcs_vanish_invs`, `lean_pcs_residual_slow` and `lean_pcs_basis_row`,
-  soundly.
+  B1 for the helpers of `lean_pcs_glued`: `lean_pcs_vanish_invs`, `lean_pcs_residual_slow` and
+  `lean_pcs_basis_row`, soundly.
 -/
 
 module
@@ -27,23 +27,13 @@ import LeanVM.KernelRfl
 /-!
 # The helpers of `lean_pcs_glued`
 
-`lean_pcs_glued` (`LeanVM/Guest/Program/`) dispatches on a level's count `mu` of message variables,
-from `LEAN_PCS_LEVEL_MU_MIN`, to three families, one specialization a count, and calls `lean_pcs_basis_row`:
-
-* `lean_pcs_vanish_invs__L{mu}` writes the `mu` inverses of the subspace-vanishing values of `mu`
-  columns (`vanishInvs_sound`: the cells `word (vanishInv (lrVo mu + t)) 0`);
-* `lean_pcs_residual_slow__L{mu}_L{yr}` calls `level_residual_slow` on the `mu` challenges at `pts`, the
-  last `yr` of them the run that function takes second (`residualSlow_sound`: it returns
-  `slowVal`);
-* `lean_pcs_basis_row(pts, row, invs, scale, mu_g)` walks the `mu` challenges twice, by two loops
-  (`basisRow_sound`: the row `dZv` of each challenge at the zero flag of their product, and its
-  returns, `scale` times the challenges and the inverses, the challenges' product and its zero
-  flag).
-
-`vanishInvsNames`, `lrNames` and `slowNames` are the lists `lean_pcs_glued` dispatches on.
-
-Converses on a memory holding the honest words: `vanishInvs_complete`, `brLoop0_complete`,
-`brLoop1_complete` and `basisRow_loops`.
+`lean_pcs_glued` dispatches on a level's count `mu` of message variables, from
+`LEAN_PCS_LEVEL_MU_MIN`, to three families, one specialization a count, and calls
+`lean_pcs_basis_row`. `lean_pcs_vanish_invs__L{mu}` writes the `mu` inverses of the
+subspace-vanishing values of `mu` columns, `lean_pcs_residual_slow__L{mu}_L{yr}` calls
+`level_residual_slow` on the `mu` challenges at `pts`, the last `yr` of them the run that function
+takes second, and `lean_pcs_basis_row` walks the `mu` challenges twice, by two loops. Each is sound,
+with converses on a memory holding the honest words.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -125,8 +115,8 @@ private theorem vanishInvs_found :
       (shapeB [.n 0] fun i ↦ vanishInvsBody (i + 6)) = true := by
   decide +kernel
 
-/-- **`lean_pcs_vanish_invs__L{m + 6}`, soundly**: the `m + 6` cells at `invs` hold the inverses of the
-subspace-vanishing values of `m + 6` columns. -/
+/-- **`lean_pcs_vanish_invs__L{m + 6}`, soundly**: the `m + 6` cells at `invs` hold the inverses of
+the subspace-vanishing values of `m + 6` columns. -/
 theorem vanishInvs_sound {m : ℕ} (hm : m < 21) {rd : Reader} {invs : E} {rets : List E}
     (h : coreProgram.Rel rd (vanishInvsNames.getD m 0) [invs] rets) :
     ∀ t < m + 6, LoadHolds rd invs t (word (vanishInv (lrVo (m + 6) + t)) 0) := by
@@ -141,8 +131,8 @@ theorem vanishInvs_sound {m : ℕ} (hm : m < 21) {rd : Reader} {invs : E} {rets 
   rw [← hblk.1]
   exact hblk.2
 
-/-- **`lean_pcs_vanish_invs__L{m + 6}`, completely**: on a memory whose `m + 6` cells at `invs` hold the
-inverses, it returns `0`. -/
+/-- **`lean_pcs_vanish_invs__L{m + 6}`, completely**: on a memory whose `m + 6` cells at `invs` hold
+the inverses, it returns `0`. -/
 theorem vanishInvs_complete {m : ℕ} (hm : m < 21) {rd : Reader} {invs : E}
     (h : ∀ t < m + 6, LoadHolds rd invs t (word (vanishInv (lrVo (m + 6) + t)) 0)) :
     coreProgram.Rel rd (vanishInvsNames.getD m 0) [invs] [0] := by
@@ -174,8 +164,8 @@ theorem vanishInvs_complete {m : ℕ} (hm : m < 21) {rd : Reader} {invs : E}
 (`LEAN_PCS_SLOW_YR`). -/
 def slowYr (m : ℕ) : ℕ := 2 + m % 4
 
-/-- **`lean_pcs_residual_slow`'s body**: `level_residual_slow` (`lrs`) on the challenges at `pts`, the
-second run from `pts·g^pre`. -/
+/-- **`lean_pcs_residual_slow`'s body**: `level_residual_slow` (`lrs`) on the challenges at `pts`,
+the second run from `pts·g^pre`. -/
 def slowWrapBody (pre : ℕ) (lrs : FnId) : List Stmt :=
   [.atom (.const (.n 6) (gw pre)), .atom (.mul (.n 7) (.n 1) (.n 6)),
     .call lrs [.n 0, .n 1, .n 7, .n 2, .n 3, .n 4, .n 5] [.n 8], .ret [.n 8]]
@@ -210,8 +200,8 @@ theorem slowWrap_is {m : ℕ} (hm : m < 21) : ∃ f, coreProgram.find? (slowName
     f.body = slowWrapBody (m + 6 - slowYr m) (lrsNames.getD m 0) :=
   coreRunB_shape slow_found (i := m) hm
 
-/-- The `level_residual_slow` that `lean_pcs_residual_slow__L{m + 6}_L{yr}` calls, in the slow family's
-table. -/
+/-- The `level_residual_slow` that `lean_pcs_residual_slow__L{m + 6}_L{yr}` calls, in the slow
+family's table. -/
 theorem slow_lrs_mem {m : ℕ} (hm : m < 21) : ∃ e ∈ lrsTable, e.1 = lrsNames.getD m 0 ∧
     e.2.1 = m + 6 - slowYr m ∧ e.2.2.1 = slowYr m ∧ e.2.2.2.1 = lrVo (m + 6) := by
   obtain ⟨e, he, hE⟩ := List.any_eq_true.mp
@@ -219,8 +209,8 @@ theorem slow_lrs_mem {m : ℕ} (hm : m < 21) : ∃ e ∈ lrsTable, e.1 = lrsName
   simp only [Bool.and_eq_true, beq_iff_eq] at hE
   exact ⟨e, he, hE.1.1.1, hE.1.1.2, hE.1.2, hE.2⟩
 
-/-- **`lean_pcs_residual_slow__L{m + 6}_L{yr}`, soundly**: at `Q` queries, `resBatch ≤ Q < ord g`, on the
-`Q` positions at `q` and the `m + 6` challenges at `pts`, it returns `slowVal`. -/
+/-- **`lean_pcs_residual_slow__L{m + 6}_L{yr}`, soundly**: at `Q` queries, `resBatch ≤ Q < ord g`,
+on the `Q` positions at `q` and the `m + 6` challenges at `pts`, it returns `slowVal`. -/
 theorem residualSlow_sound {m : ℕ} (hm : m < 21) {rd : Reader} {q pts lam z qb qr : E}
     {rets : List E} (h : coreProgram.Rel rd (slowNames.getD m 0) [q, pts, lam, z, qb, qr] rets)
     {Q : ℕ} (hQ8 : resBatch ≤ Q) (hQo : Q < ordG) (hqb : qb = gen ^ (Q / resBatch))
@@ -370,10 +360,10 @@ theorem brLoop1_sound {rd : Reader} {n : ℕ} (hn0 : 0 < n) (hn : n < ordG) (pts
     · rw [t2, p0, p1]
     · simp only [List.map_cons, List.map_nil, t4, p0, p1, p2, p3, p4, p5, p6, p7]
 
-/-- **`lean_pcs_basis_row(pts, row, invs, scale, g^mu)`, soundly**, `0 < mu < ord g`, on the challenges
-`X` at `pts` and the inverses `I` at `invs`: the row's cell `t < mu` holds `dZv (X t) (I t)` at the
-zero flag of the challenges' product, and it returns `scale` times the challenges and the inverses,
-the challenges' product and its zero flag. -/
+/-- **`lean_pcs_basis_row(pts, row, invs, scale, g^mu)`, soundly**, `0 < mu < ord g`, on the
+challenges `X` at `pts` and the inverses `I` at `invs`: the row's cell `t < mu` holds
+`dZv (X t) (I t)` at the zero flag of the challenges' product, and it returns `scale` times the
+challenges and the inverses, the challenges' product and its zero flag. -/
 theorem basisRow_sound {rd : Reader} {pts row invs scale mug : E} {rets : List E} {mu : ℕ}
     (hmu0 : 0 < mu) (hmu : mu < ordG) (hmug : mug = gen ^ mu)
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_basis_row» [pts, row, invs, scale, mug] rets)
@@ -511,9 +501,9 @@ theorem basisDen_ne {c iv P : E} (hiv : iv ≠ 0) (hc : P ≠ 0 → c ≠ 0) :
   · rw [zeroOf_eq_zero hP, add_zero, add_zero, mul_one]
     exact mul_ne_zero (hc hP) hiv
 
-/-- **The two loops of `lean_pcs_basis_row`, completely**, `0 < mu`, on a memory holding the challenges
-`X` at `pts`, nonzero inverses `I` at `invs`, the row's cells `dZv` and the two chains at `ac` and
-`sc`: each runs behind its guard. -/
+/-- **The two loops of `lean_pcs_basis_row`, completely**, `0 < mu`, on a memory holding the
+challenges `X` at `pts`, nonzero inverses `I` at `invs`, the row's cells `dZv` and the two chains at
+`ac` and `sc`: each runs behind its guard. -/
 theorem basisRow_loops {rd : Reader} {pts row invs scale : E} {mu : ℕ} (hmu0 : 0 < mu) {X I : ℕ → E}
     (hX : ∀ t < mu, LoadHolds rd pts t (X t)) (hI : ∀ t < mu, LoadHolds rd invs t (I t))
     (hI0 : ∀ t < mu, I t ≠ 0)

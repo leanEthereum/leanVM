@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.FinalParts
 
-  B1 for `lean_pcs_final_folds`: the final polynomial scaled by its basis' normalizers, and every query
-  checked against it.
+  B1 for `lean_pcs_final_folds`: the final polynomial scaled by its basis' normalizers, and every
+  query checked against it.
 -/
 
 module
@@ -180,8 +180,8 @@ theorem scaledSteps_complete {C : CallRel} {rd : Reader} (vo yr : ℕ) (v : ℕ 
 /-- The value `lean_pcs_final_folds` returns, at `yr` variables. -/
 def finalFoldsRet (yr : ℕ) : ℕ := scaledEnd (lrVo yr) yr (2 ^ yr) 0 4
 
-/-- `lean_pcs_final_folds`' body before its `ret`: the copy's buffer at the value `3`, the polynomial
-scaled into it, `final_folds` at its variables on it, and `0`. -/
+/-- `lean_pcs_final_folds`' body before its `ret`: the copy's buffer at the value `3`, the
+polynomial scaled into it, `final_folds` at its variables on it, and `0`. -/
 def finalFoldsPre (yr : ℕ) (ff : FnId) : List Stmt :=
   .atom (.hint (.alloc (.n 3) (2 ^ yr))) :: scaledSteps (lrVo yr) yr (2 ^ yr) 0 4 ⧺
     [.call ff [.n 0, .n 3, .n 2] [], .atom (.const (.n (finalFoldsRet yr)) (word 0 0))]

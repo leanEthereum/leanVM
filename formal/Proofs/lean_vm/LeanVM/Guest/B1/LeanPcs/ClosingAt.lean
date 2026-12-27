@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClosingAt
 
-  `lean_pcs_closing` complete, placed: its rounds' `plain_round` calls, each on the run the call before
-  returned, then `fold_final_msg`, by a tree that pops nothing and is exact at every node.
+  `lean_pcs_closing` complete, placed: its rounds' `plain_round` calls, each on the run the call
+  before returned, then `fold_final_msg`, by a tree that pops nothing and is exact at every node.
 -/
 
 module
@@ -159,8 +159,8 @@ noncomputable def clMsgKid (fm : FnId) (fold tail : List E) (msgE tlE : ℕ) : K
   Lin := fun _ _ _ ↦ [(msgE, fold), (tlE, tail)]
   Out := fun _ rets Lout Ldem ↦ Returns [multilinearEval fold tail] rets Lout ∧ Ldem = []
 
-/-- **`lean_pcs_closing`'s callees**: the rounds, the first on the run at `sp`, each later one on the run
-the call before returned, then the callee `M`. -/
+/-- **`lean_pcs_closing`'s callees**: the rounds, the first on the run at `sp`, each later one on
+the run the call before returned, then the callee `M`. -/
 noncomputable def clKids (cert : FnId → V → ℕ) (M : KidO) :
     (List ℕ → ℕ) → List (E × E × E) → KeccakState → E → ℕ → List KidO
   | _, [], _, _, _ => [M]

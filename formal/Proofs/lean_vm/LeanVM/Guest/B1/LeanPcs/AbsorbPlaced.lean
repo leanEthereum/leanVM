@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.AbsorbPlaced
 
-  `lean_pcs_absorb_pair`, `lean_pcs_absorb`'s loop and `lean_pcs_absorb` complete, placed: the whole blocks of a
-  claim's and a statement's hashes on the honest chain of records.
+  `lean_pcs_absorb_pair`, `lean_pcs_absorb`'s loop and `lean_pcs_absorb` complete, placed: the whole
+  blocks of a claim's and a statement's hashes on the honest chain of records.
 -/
 
 module
@@ -164,8 +164,8 @@ theorem absorbLoop_pure :
 theorem absorbLoop_exactOk : ExactOk fn_idx% «lean_pcs_absorb_loop0» :=
   .free (exactFreeG_of_callee (j := idx% «lean_pcs_absorb») (by decide +kernel))
 
-/-- **`lean_pcs_absorb`'s loop on the honest memory**: `17 p` cells with zero top limbs at `msg`, and a
-chain whose record `j ≤ p` holds the state after their first `2 j` blocks. -/
+/-- **`lean_pcs_absorb`'s loop on the honest memory**: `17 p` cells with zero top limbs at `msg`,
+and a chain whose record `j ≤ p` holds the state after their first `2 j` blocks. -/
 theorem absorbLoop_rel {msg chain : E} {p : ℕ} {cells : List E} (hp0 : p ≠ 0) (hp : p < ordG)
     (hl : cells.length = pairCells * p) (hrd : ReadsAt rd msg cells)
     (htop : ∀ c ∈ cells, c.limb 2 = 0)
@@ -176,8 +176,9 @@ theorem absorbLoop_rel {msg chain : E} {p : ℕ} {cells : List E} (hp0 : p ≠ 0
     ⟨p, hp, rfl, pairsAt_of_states hl hrd htop hS⟩
   exact h fun h0 ↦ hp0 ((gen_pow_eq_one_iff hp).mp (e_add_eq_zero_iff.mp h0).symm)
 
-/-- **`lean_pcs_absorb`'s relation on the honest memory**: `p ≤ LEAN_PCS_MAX_BLOCK_PAIRS` pairs of cells with
-zero top limbs at `g^msgE`, and the honest chain at `g^c`, on a memory defined below `2^16`. -/
+/-- **`lean_pcs_absorb`'s relation on the honest memory**: `p ≤ LEAN_PCS_MAX_BLOCK_PAIRS` pairs of
+cells with zero top limbs at `g^msgE`, and the honest chain at `g^c`, on a memory defined below
+`2^16`. -/
 theorem absorb_rel_of_chain {msgE c p : ℕ} {cells : List E} (hlow : LowDef 16 rd)
     (hp : p ≤ leanPcsMaxBlockPairs) (hl : cells.length = pairCells * p)
     (hrd : ReadsAt rd (gen ^ msgE) cells) (htop : ∀ x ∈ cells, x.limb 2 = 0)

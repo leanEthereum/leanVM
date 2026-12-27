@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimRole
 
-  `lean_pcs_claim`'s role: the claim it reads, with its record, its point and its out-of-domain point.
+  `lean_pcs_claim`'s role: the claim it reads, with its record, its point and its out-of-domain
+  point.
 -/
 
 module
@@ -248,7 +249,8 @@ theorem claimOut_of_walk {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Win
     rw [← hw]
     exact hload
 
-/-- `lean_pcs_claim`'s sizes: `LEAN_PCS_MIN_VARIABLES` is `16` and `LEAN_PCS_MAX_VARIABLES` is `32`. -/
+/-- `lean_pcs_claim`'s sizes: `LEAN_PCS_MIN_VARIABLES` is `16` and `LEAN_PCS_MAX_VARIABLES` is `32`.
+-/
 theorem leanPcsVars_eq : leanPcsMinVars = 16 ∧ leanPcsMaxVars = 32 := ⟨rfl, rfl⟩
 
 /-- **`lean_pcs_claim` is sound**, on a memory image: it returns nothing, and for

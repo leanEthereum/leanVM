@@ -29,16 +29,16 @@ open _root_.LeanPcs
 
 /-! ## The entries -/
 
-/-- **The `lean_pcs_caps` entry** of a cap of `cd` levels in a tree of `height` levels, from the opened
-queries' openings: the three cells of each node, the root then each level below it, a level's nodes
-by index. -/
+/-- **The `lean_pcs_caps` entry** of a cap of `cd` levels in a tree of `height` levels, from the
+opened queries' openings: the three cells of each node, the root then each level below it, a level's
+nodes by index. -/
 def capCellsOf (height cd : ℕ) (ops : List Opening) : List E :=
   (List.range (cd + 1)).flatMap fun c ↦
     (List.range (2 ^ c)).flatMap fun i ↦
       Prover.leanPcsNodeCells (Prover.leanPcsCapNode height ops (height - c) i)
 
-/-- **The `lean_pcs_cap_active` entry**: the flags of the levels below the root, in the same order, `1`
-where a path passes. -/
+/-- **The `lean_pcs_cap_active` entry**: the flags of the levels below the root, in the same order,
+`1` where a path passes. -/
 def capFlagsOf (height cd : ℕ) (ops : List Opening) : List E :=
   (List.range' 1 cd).flatMap fun c ↦
     (List.range (2 ^ c)).map fun i ↦ if Prover.leanPcsCapFlag ops (height - c) i then 1 else 0
@@ -171,8 +171,8 @@ theorem capFlagsOf_leaves {rd : Reader} {p : E} {height cd : ℕ} {ops : List Op
   exact readsAt_flatMap_range (off := fun a ↦ 2 ^ (1 + a) - 2) rfl
     (fun a _ ↦ flagOff_succ height ops a) h a (by omega)
 
-/-- The node `i` of the level `c`, in the `lean_pcs_caps` entry at `p`: after the levels above it and
-the nodes before it. -/
+/-- The node `i` of the level `c`, in the `lean_pcs_caps` entry at `p`: after the levels above it
+and the nodes before it. -/
 theorem capCellsOf_node {rd : Reader} {p : E} {height cd : ℕ} {ops : List Opening}
     (h : ReadsAt rd p (capCellsOf height cd ops)) {c : ℕ} (hc : c ≤ cd) {i : ℕ} (hi : i < 2 ^ c) :
     ReadsAt rd (p * gen ^ (3 * (2 ^ c - 1 + i)))

@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.B1.LeanPcs.FinalComplete
 
-  `lean_pcs_final`, completely: on a memory holding what an honest run of the final level writes, the
-  function's body holds at its honest valuation, its calls unconstrained, and returns the closing
-  claim and the final polynomial at the closing point.
+  `lean_pcs_final`, completely: on a memory holding what an honest run of the final level writes,
+  the function's body holds at its honest valuation, its calls unconstrained, and returns the
+  closing claim and the final polynomial at the closing point.
 -/
 
 module

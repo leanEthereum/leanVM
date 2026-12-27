@@ -23,19 +23,13 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_shake`, placed
 
-`lean_pcs_shake` calls `lean_pcs_absorb`, range checks its selector and dispatches on it to a tail. The tail
-reads the record `lean_pcs_absorb` returns, in `lean_pcs_absorb`'s own chain, and the message's cells after
-the pairs. So the tail's words are the caller's and the chain that `lean_pcs_absorb` returns as its
-output layout (`lean_pcs_absorb_completeAt`), at `lean_pcs_absorb`'s frame pointer.
-
-The tails place nothing: they are complete placed from their relation
-(`lean_pcs_shake_tail_completeAt`), one statement for the eighteen specializations.
-
-* `HashBody`, `hash_completeAt`: a body of the form of `lean_pcs_shake`'s, and its placed completeness
-  from its honest valuation and its tail's.
-* **`lean_pcs_shake_sponge_placed`**: the hash as a leaf of the shapes (`PlacedAt`), on the cells at
-  `g^msgE` that hold a message, with the pad after it, read on every memory holding the caller's
-  words, returning the cells of SHAKE256's state.
+`lean_pcs_shake` calls `lean_pcs_absorb`, range checks its selector and dispatches on it to a tail.
+The tail reads the record `lean_pcs_absorb` returns, in `lean_pcs_absorb`'s own chain, and the
+message's cells after the pairs, so its words are the caller's and the chain that `lean_pcs_absorb`
+returns as its output layout, at `lean_pcs_absorb`'s frame pointer. The tails place nothing, so they
+are complete placed from their relation, one statement for the eighteen specializations. On cells
+that hold a message, with the pad after it, the hash is a leaf of the shapes that returns cells of
+SHAKE256's state (`lean_pcs_shake_sponge_placed`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -384,8 +378,8 @@ theorem hash_bound (p : ℕ) : Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB
 
 /-! ## On cells that hold a message -/
 
-/-- **`lean_pcs_shake` on cells that hold a message, complete and placed**, by an exact tree: with the
-pad `0x1F` after the message, it returns the first three cells of SHAKE256's state of the
+/-- **`lean_pcs_shake` on cells that hold a message, complete and placed**, by an exact tree: with
+the pad `0x1F` after the message, it returns the first three cells of SHAKE256's state of the
 message. -/
 theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Compile.Bytes}
     {p s : ℕ} (hok : ShakeShapeOk data.length p s) (hp : p ≤ leanPcsMaxBlockPairs)
@@ -402,9 +396,9 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
     (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
   rwa [hashState_shake hok hl hdata] at h
 
-/-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and placed**,
-by an exact tree: with the pad a byte `v` below `32` after the message, then `0x1F`, it returns
-the first three cells of SHAKE256's state of the message and the byte. -/
+/-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and
+placed**, by an exact tree: with the pad a byte `v` below `32` after the message, then `0x1F`, it
+returns the first three cells of SHAKE256's state of the message and the byte. -/
 theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
     {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 32)
     (hok : ShakeShapeOk (data.length + 1) p s) (hp : p ≤ leanPcsMaxBlockPairs)

@@ -34,8 +34,8 @@ open LeanVM.Protocol.Verifier (gen kToNat)
 
 /-! ## The callees' returns -/
 
-/-- What each callee of `lean_pcs_claim` returns: a lane's pieces, the claim hash's words `kw` for the
-hash whose tail is `ks`, the seed's words `sw` for the other, nothing for the others. -/
+/-- What each callee of `lean_pcs_claim` returns: a lane's pieces, the claim hash's words `kw` for
+the hash whose tail is `ks`, the seed's words `sw` for the other, nothing for the others. -/
 noncomputable def claimH (ks : E) (kw sw : List E) : FnId → List E → List E := fun f as ↦
   if f = fn_idx% «lean_pcs_lane» then lanePieces (kToNat ((as.getD 1 0).limb 0))
   else if f = fn_idx% «lean_pcs_shake» then (if as.getD 2 0 = ks then kw else sw) else []
@@ -74,8 +74,8 @@ theorem rowAt_sel_ne {i : ℕ} (hi : i ≤ 16) : rowAt i 6 ≠ rowAt i 4 := by
 
 /-! ## A `match` of constants and a branch -/
 
-/-- **The seventeen arms of `lean_pcs_claim`'s `match`**, each its selector's word, its eight constants
-and the same rest `R`: at the arm `i`, whose constants are the observed words. -/
+/-- **The seventeen arms of `lean_pcs_claim`'s `match`**, each its selector's word, its eight
+constants and the same rest `R`: at the arm `i`, whose constants are the observed words. -/
 theorem claim_arms {a0 o9 o10 o11 o12 o13 o14 o15 o16 : E} {R : Prop} {i : ℕ}
     (hi : i ≤ 16) (h0 : a0 = ofK (addressOfIndex i)) (e9 : o9 = rowAt i 1)
     (e10 : o10 = rowAt i 7) (e11 : o11 = rowAt i 0) (e12 : o12 = rowAt i 2)

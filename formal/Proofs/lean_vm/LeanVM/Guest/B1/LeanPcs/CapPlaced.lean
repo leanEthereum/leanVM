@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.CapPlaced
 
-  `lean_pcs_cap`, placed: on the honest cap pushes in the caller's buffers, a tree of its shape's leaf
-  that pops nothing and is exact at every node.
+  `lean_pcs_cap`, placed: on the honest cap pushes in the caller's buffers, a tree of its shape's
+  leaf that pops nothing and is exact at every node.
 -/
 
 module

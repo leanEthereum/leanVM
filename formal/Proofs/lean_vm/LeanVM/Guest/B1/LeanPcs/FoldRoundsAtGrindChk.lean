@@ -16,17 +16,9 @@ public import LeanVM.Guest.Exact.Pins
 /-!
 # A grinding iteration's block, statically
 
-The block `grindLoopA bits` inlines `grind_check`, whose length depends on the grind width, so
-what the placement reads of it is checked by the kernel, once over the deployed widths, and once
-over the specializations for the pinned hints.
-
-* `grindLoadOk`: a load of the block: the chain's two pairs through the value `7`, the round's
-  three words through `11`, the sponge's capacity through `8`, the challenge's cell, or a window's
-  table read.
-* `grindLoop_chk`: the block is flat atoms, with one frame run, the state left at the value `54`,
-  and only such loads.
-* `grindLoop_pins`: every computed hint of a grinding helper but its window hints is pinned by the
-  atoms around it (`pinsAll`).
+The block `grindLoopA bits` inlines `grind_check`, whose length depends on the grind width, so what
+the placement reads of it is checked by the kernel, once over the deployed widths (`grindLoop_chk`),
+and once over the specializations for the pinned hints (`grindLoop_pins`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -36,7 +28,9 @@ open LeanVM.Core.Memory
 
 @[expose] public section
 
-/-- A load of a grinding iteration's block, by its pointer's value and its offset. -/
+/-- A load of a grinding iteration's block, by its pointer's value and its offset: the chain's two
+pairs through the value `7`, the round's three words through `11`, the sponge's capacity through
+`8`, the challenge's cell, or a window's table read. -/
 def grindLoadOk (bits : ℕ) (q : V × ℕ) : Bool :=
   (decide (q.1 = .n 7) && decide (q.2 < 4)) || (decide (q.1 = .n 11) && decide (q.2 < 3)) ||
     (decide (q.1 = .n 8) && decide (8 ≤ q.2 ∧ q.2 < 13)) ||

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.FoldRoundsAt
 
-  `lean_pcs_fold_rounds` complete, placed, within its exact words, by a tree that pops nothing and is
-  exact at every node.
+  `lean_pcs_fold_rounds` complete, placed, within its exact words, by a tree that pops nothing and
+  is exact at every node.
 -/
 
 module
@@ -14,14 +14,9 @@ public import LeanVM.Guest.B1.LeanPcs.PowerAt
 /-!
 # `lean_pcs_fold_rounds`, placed
 
-The function from its loop helper placed (`foldRoundsFn_completeAt`), at the helper of each
-specialization: `plainLoop_at` at zero bits, `grindLoop_at` where the level grinds.
-
-* `foldRounds_loops`: a specialization's function is not a loop, its helper is one.
-* `lean_pcs_fold_rounds_completeAt`: every specialization, on rounds that run. Its tree pops nothing
-  (`foldRounds_noWit`). At zero bits it is exact whatever the memory (`foldRounds0_exactOk`). Where
-  the level grinds, the function's node has no computed hint and the helper's tree is exact by its
-  honest valuation.
+Every specialization is complete placed from its loop helper (`foldRoundsFn_completeAt`):
+`plainLoop_at` at zero bits, where the tree is exact whatever the memory, and `grindLoop_at` where
+the level grinds, where the helper's tree is exact by its honest valuation.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

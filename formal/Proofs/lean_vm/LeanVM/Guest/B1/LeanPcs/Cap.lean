@@ -45,9 +45,10 @@ def capHintsNames : List (FnId × ℕ) :=
 
 /-! ## The loop and the function, from their core IR -/
 
-/-- **An iteration of `lean_pcs_cap_loop0`** at the counter `x`, the loop's end `N`: the flag read at
-`flags · x`, zero with the two flags at `flags · x²` zero or nonzero with `lean_pcs_cap_node` on the
-node at `cap · x³` and its children at `cap · x⁶`; then the next iteration unless `x · g = N`. -/
+/-- **An iteration of `lean_pcs_cap_loop0`** at the counter `x`, the loop's end `N`: the flag read
+at `flags · x`, zero with the two flags at `flags · x²` zero or nonzero with `lean_pcs_cap_node` on
+the node at `cap · x³` and its children at `cap · x⁶`; then the next iteration unless `x · g = N`.
+-/
 theorem lean_pcs_cap_loop_iff (rd : Reader) (d : ℕ) (x N flags cap : E) (rets : List E) :
     coreProgram.relN rd (d + 1) fn_idx% «lean_pcs_cap_loop0» [x, N, flags, cap] rets ↔
       rets = [] ∧
@@ -88,8 +89,9 @@ theorem lean_pcs_cap_iff (rd : Reader) (cap flags nodesG : E) (rets : List E) :
 
 /-! ## What the loop checks of a node -/
 
-/-- **`lean_pcs_cap`'s check of the node `x`**: its flag is in `K`; if it is zero, so are its children's
-flags; if not, its children are nodes at their cells and the node at its cells is their hash. -/
+/-- **`lean_pcs_cap`'s check of the node `x`**: its flag is in `K`; if it is zero, so are its
+children's flags; if not, its children are nodes at their cells and the node at its cells is their
+hash. -/
 def CapStep (rd : Reader) (cap flags : E) (x : ℕ) : Prop :=
   ∃ f : E, LoadHolds rd flags x f ∧ IsInK f ∧
     (f = 0 → LoadHolds rd flags (2 * x) 0 ∧ LoadHolds rd flags (2 * x + 1) 0) ∧
@@ -104,8 +106,8 @@ private theorem gen_pow_sixth (x : ℕ) :
 
 private theorem gen_pow_sq (x : ℕ) : gen ^ x * gen ^ x = gen ^ (2 * x) := by ring
 
-/-- The loop's body at the counter `g^x` is the check of the node `x`, `lean_pcs_cap_node`'s call read
-through a relation `R` that is its meaning. -/
+/-- The loop's body at the counter `g^x` is the check of the node `x`, `lean_pcs_cap_node`'s call
+read through a relation `R` that is its meaning. -/
 theorem capStep_iff {rd : Reader} {R : List E → List E → Prop}
     (hR : ∀ args rets, R args rets ↔ MeaningLeanPcsCapNode rd args rets) (cap flags : E) (x : ℕ) :
     (∃ f, LoadHolds rd (flags * gen ^ x) 0 f ∧ IsInK f ∧
@@ -305,8 +307,8 @@ theorem lean_pcs_cap_hints_holds : ∀ p ∈ capHintsNames, ∀ (rd : Reader) (a
   · cap_hints_arm «lean_pcs_cap_hints__L6»
   · cap_hints_arm «lean_pcs_cap_hints__L7»
 
-/-- **The cap a call of `lean_pcs_cap_hints` returns is checked**: `CapHeap` of the nodes and flags read
-off memory, for a cap of at least one level. -/
+/-- **The cap a call of `lean_pcs_cap_hints` returns is checked**: `CapHeap` of the nodes and flags
+read off memory, for a cap of at least one level. -/
 theorem capHints_capHeap {rd : Reader} {depth : ℕ} {rets : List E} (hd1 : 1 ≤ depth)
     (hlt : 2 ^ depth < ordG) (h : MeaningLeanPcsCapHints depth rd [] rets) :
     ∃ cap flags : E, rets = [cap, cap * gen ^ (3 * 2 ^ depth), flags * gen ^ 2 ^ depth] ∧

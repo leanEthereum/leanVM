@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimPlaced
 
-  `lean_pcs_claim`, placed: a node of the root's lanes, the pairs' loop, `lean_pcs_odd_value` at an odd size,
-  the two hashes and the points' loop, popping the claim's hints.
+  `lean_pcs_claim`, placed: a node of the root's lanes, the pairs' loop, `lean_pcs_odd_value` at an
+  odd size, the two hashes and the points' loop, popping the claim's hints.
 -/
 
 module
@@ -42,8 +42,8 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## Shapes, entries and callees -/
 
-/-- **The shapes of `lean_pcs_claim`'s callees**, in call order, `lean_pcs_odd_value` among them at an odd
-size (`b`). -/
+/-- **The shapes of `lean_pcs_claim`'s callees**, in call order, `lean_pcs_odd_value` among them at
+an odd size (`b`). -/
 def claimKidShps (n : ℕ) (b : Bool) : List Shp :=
   [.leaf fn_idx% «lean_pcs_lane» [], .leaf fn_idx% «lean_pcs_lane» [], .leaf fn_idx% «lean_pcs_lane» [],
     .leaf fn_idx% «lean_pcs_lane» [], .leaf fn_idx% «lean_pcs_lane» [],
@@ -347,10 +347,10 @@ theorem load_inB {σ : Val} {v : V} {e j k : ℕ} {Lin LB : Layout} {ws : List E
 
 attribute [local irreducible] co claimPath
 
-/-- **`lean_pcs_claim`'s honest valuation**: on a memory defined below `2^16` that holds the caller's
-words and the function's buffers, at the callees' results, the valuation of `lean_pcs_claim_sem`
-gives what `node_complete` asks of the body, its walk, its buffers, its callees, its loads and its
-pops. -/
+/-- **`lean_pcs_claim`'s honest valuation**: on a memory defined below `2^16` that holds the
+caller's words and the function's buffers, at the callees' results, the valuation of
+`lean_pcs_claim_sem` gives what `node_complete` asks of the body, its walk, its buffers, its
+callees, its loads and its pops. -/
 theorem claim_val {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (b : Bool) (hb : b = true ↔ n % 2 = 1)
     (claim : LeanPcs.Claim) (hsz : claim.point.length = n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4]) {s0 s1 s2 k0 k1 k2 : E}

@@ -14,19 +14,12 @@ import LeanVM.Guest.B1.Sumcheck.Run
 /-!
 # The fold rounds, run
 
-A level of leanPCS's opening folds by rounds of a plain degree-two sumcheck, each challenge drawn
-after a grind of the level's bits (`LeanPcs.foldRounds`); a level whose bits are zero has no nonce.
-On the sponge the guest carries, a round reads `c0`, `c2` and, when the level grinds, a nonce:
-
-* `roundWords bits r`, `foldWords bits rounds`: a round's words and the rounds', in the stream's
-  order;
-* `foldStep bits S r`: one round from the state `S`, its challenge and the state left, `none` when
-  its proof of work fails;
-* `foldRun bits rounds S claim`: the rounds in order, the claim `c0 + r (claim + (1 + r) c2)` a
-  round: the challenges, the final claim, the state left;
-* **`foldRounds_runsTo`**: a `foldRun` that returns is a run of `LeanPcs.foldRounds`;
-  `foldRounds_zero`, **`closing_runsTo`**: at zero bits `foldRounds` is `sumcheck _ 3` over plain
-  rounds, the closing sumcheck of the final level, so the run is one of it too.
+A level of a leanPCS opening proof folds by rounds of a plain degree-two sumcheck, each challenge
+drawn after a grind of the level's bits (`LeanPcs.foldRounds`); a level whose bits are zero has no
+nonce. `foldRun` runs the rounds on the sponge the guest carries, the claim
+`c0 + r (claim + (1 + r) c2)` a round, and a `foldRun` that returns is a run of `LeanPcs.foldRounds`
+(`foldRounds_runsTo`). At zero bits it is also a run of the closing sumcheck of the final level
+(`closing_runsTo`).
 -/
 
 @[expose] public section

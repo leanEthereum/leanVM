@@ -126,7 +126,8 @@ theorem capCell5 {k5 : E} (h2 : k5.limb 2 = 0) :
   rw [word_y_inv, split_hi h2, ofK_eq_ofLimbs, word, add_limbs]
   simp
 
-/-- **The cells `lean_pcs_cap_node` hashes are `capPairCells`** of the two children read off their cells.
+/-- **The cells `lean_pcs_cap_node` hashes are `capPairCells`** of the two children read off their
+cells.
 -/
 theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h00 : k0.limb 0 = 0) (h02 : k0.limb 2 = 0)
     (h1 : k1.limb 2 = 0) (h2 : k2.limb 2 = 0) (h30 : k3.limb 0 = 0) (h32 : k3.limb 2 = 0)
@@ -142,8 +143,8 @@ theorem capCells_eq {k0 k1 k2 k3 k4 k5 : E} (h00 : k0.limb 0 = 0) (h02 : k0.limb
 
 /-! ## The function -/
 
-/-- **`lean_pcs_cap_node(node, kid)`**: it returns nothing, the six cells at `kid` are two nodes, and the
-node at `node` is their hash. -/
+/-- **`lean_pcs_cap_node(node, kid)`**: it returns nothing, the six cells at `kid` are two nodes,
+and the node at `node` is their hash. -/
 def MeaningLeanPcsCapNode (rd : Reader) : List E → List E → Prop
   | [node, kid], rets => rets = [] ∧ ∃ l r : Digest320, NodeAt rd kid l ∧
       NodeAt rd (kid * gen ^ 3) r ∧ NodeAt rd node (treeHash (digestBytes l ++ digestBytes r))

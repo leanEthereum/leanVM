@@ -24,18 +24,12 @@ import LeanVM.Facts.NodeRelation
 # `verify_lean_pcs_statement`: the interface
 
 `verify_lean_pcs_statement(slot, tabs)` checks one raw leanPCS statement: it reads a count of `1` to
-`LEAN_PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening proof as `LeanPcs.verify`
-does, and writes the statement of the claims' bytes to the three cells at `slot`: the first three of
-a statement's five in the leanPCS table, `main` writing the other two (`leanPcsWritten`).
-
-* `LeanPcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
-  opening proof;
-* `LeanPcsPre`: what its caller establishes, the window table and the split tables at `tabs`;
-* `LeanPcsSoundW wOf`: its soundness, the claims named by `wOf` off the valuation, the memory and the
-  frame map, as `Main.SubSoundW` for `verify_sub`.
-
-`main` reads this module alone of leanPCS's (`Main/Interface.lean`, `LoopsC.lean`'s `CalleesWC`).
-The roles inside the check are `LeanPcs/Roles.lean`'s, its completeness `LeanPcs/InterfaceC.lean`'s.
+`LEAN_PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening proof as
+`LeanPcs.verify` does, and writes the statement of the claims' bytes to the three cells at `slot`,
+the first three of a statement's five in the leanPCS table, `main` writing the other two
+(`leanPcsWritten`). `main` reads this module alone of leanPCS's: what a call establishes
+(`LeanPcsStatementOut`), what its caller establishes (`LeanPcsPre`) and its soundness statement
+(`LeanPcsSoundW`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -94,8 +88,8 @@ def LeanPcsPre (rd : Reader) : List E → Prop
   | [_, tabs] => WinTabs rd tabs ∧ SplitTabs rd tabs
   | _ => False
 
-/-- **`verify_lean_pcs_statement`'s statement, its claims and opening proofs named by `wOf`**: on a memory
-image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
+/-- **`verify_lean_pcs_statement`'s statement, its claims and opening proofs named by `wOf`**: on a
+memory image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
 `coreProgram.Rel`, a run of its body whose `tabs` holds the tables returns nothing, and the three
 cells at its `slot` hold the statement of the claims `wOf rd σ V`, every opening proof accepted. -/
 def LeanPcsSoundW (wOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim) : Prop :=

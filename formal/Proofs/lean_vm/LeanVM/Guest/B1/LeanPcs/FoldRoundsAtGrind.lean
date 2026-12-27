@@ -25,23 +25,14 @@ import Mathlib.Tactic.Ring
 /-!
 # The loop helper where the level grinds, placed and exact
 
-Iteration `k` of `lean_pcs_fold_rounds__L{bits}_loop0`, `bits ≠ 0`, inlines a grinding round: it reads
-the chain's pair `k` and the round's three words, permutes the sponge into a run of its own frame
-(the value `54`), checks the proof of work through the window table, and stores the run's pointer
-and the folded claim in the pair `k + 1`, the challenge at `alphas·g^k`. Its frames are consecutive,
-but the pair is named as a demand, as at zero bits, so that the function reads one interface.
-
-Its tree is the node of the honest valuation `grindVal`. That node is exact: the window hints of
-the inlined `grind_check` are the honest windows (`gcInline_exact_of_vals`), and every other
-computed hint is pinned by the atoms around it (`grindLoop_pins`).
-
-* `grindLoopA_winExact`, `grindNode_exact`: the block's window hints are exact where the inlined
-  grind's atoms are, so a valid node at such a valuation is exact.
-* `grindLoop_loadsAt`: the iteration's loads lie in its words, at the honest pointers.
-* `grindLoop_stepAt`: iteration `k` on the rest of the loop (`loop_stepDemK`), exact at every
-  node.
-* `grindLoop_at`: the helper placed at every round (`FoldLoopAt`), by induction on the rounds
-  left.
+Iteration `k` of `lean_pcs_fold_rounds__L{bits}_loop0`, `bits ≠ 0`, inlines a grinding round: it
+reads the chain's pair `k` and the round's three words, permutes the sponge into a run of its own
+frame, checks the proof of work through the window table, and stores the run's pointer and the
+folded claim in the pair `k + 1`, the challenge at `alphas·g^k`. Its frames are consecutive, but the
+pair is named as a demand, as at zero bits, so that the function reads one interface. Its tree is
+the node of the honest valuation `grindVal`, exact because the window hints of the inlined
+`grind_check` are the honest windows (`gcInline_exact_of_vals`) and every other computed hint is
+pinned by the atoms around it (`grindLoop_pins`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

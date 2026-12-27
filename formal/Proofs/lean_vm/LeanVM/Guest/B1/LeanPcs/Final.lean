@@ -88,9 +88,9 @@ abbrev rcPair : ℕ := val% «lean_pcs_final» "pair.rc"
 abbrev rcStored : ℕ := val% «lean_pcs_final» "stored.rc"
 abbrev rcNq : ℕ := val% «lean_pcs_final» "n_g.rc"
 
-/-- `g^LEAN_PCS_FOLD`, and what the fold rounds return: the sponge's pointer, the cursor and the claim;
-what the message returns: the nonce's challenge, its proof-of-work lane, the sponge's pointer and
-the cursor; the inline grind's first value. -/
+/-- `g^LEAN_PCS_FOLD`, and what the fold rounds return: the sponge's pointer, the cursor and the
+claim; what the message returns: the nonce's challenge, its proof-of-work lane, the sponge's pointer
+and the cursor; the inline grind's first value. -/
 abbrev foldG : ℕ := val% «lean_pcs_final» "folds_g"
 abbrev p1 : ℕ := val% «lean_pcs_final» "fs0@2"
 abbrev cur1 : ℕ := val% «lean_pcs_final» "cursor@2"
@@ -113,8 +113,8 @@ abbrev r2 : ℕ := val% «lean_pcs_final» "r2"
 abbrev pin : ℕ := val% «lean_pcs_final» "pin_lo"
 abbrev checked : ℕ := val% «lean_pcs_final» "checked"
 
-/-- `g^LEAN_PCS_FOLD` and the closing point's pointer; the closing claim and the final polynomial at the
-closing point; the two returned words. -/
+/-- `g^LEAN_PCS_FOLD` and the closing point's pointer; the closing claim and the final polynomial at
+the closing point; the two returned words. -/
 abbrev tailG : ℕ := val% «lean_pcs_final» "tail_g"
 abbrev tail : ℕ := val% «lean_pcs_final» "tail"
 abbrev claimF : ℕ := val% «lean_pcs_final» "claim@3"
@@ -430,7 +430,8 @@ theorem treeFn_last {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
   rw [treeFn, ite_eq_right (by omega)]
 
 /-- **The phase of the final level**, off the frames: `leanPcsLevelOf`'s at the last level, from the
-call `lean_pcs_final(lv, ls, pt, tabs, yrsel)` that returned `claim` and `residual`, and its tree's. -/
+call `lean_pcs_final(lv, ls, pt, tabs, yrsel)` that returned `claim` and `residual`, and its tree's.
+-/
 noncomputable def finalPhaseOf (rd : Reader) (V : FrameMap) (n : ℕ)
     (lv ls pt tabs claim residual : E) : List LeanPcs.Opening :=
   let σl := V (fn_idx% «lean_pcs_final») [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
@@ -442,11 +443,11 @@ noncomputable def finalPhaseOf (rd : Reader) (V : FrameMap) (n : ℕ)
       [σl (.n FinalV.r0), σl (.n FinalV.r1), σl (.n FinalV.r2)])
     queries tabs
 
-/-- **`lean_pcs_final` is sound, on the frames**: under a call relation `C` that unfolds at the frame
-map `V`, for `2^n` words, `16 ≤ n ≤ 32`, on a memory image, from the level's start, the final
-level's shape, `yrsel = g^(the final polynomial's variables - 1)` and the tables, a call returns
-the closing claim and the final polynomial at the closing point, and the final level runs
-(`FinalRuns`), its phase the one the witness reads off the frames. -/
+/-- **`lean_pcs_final` is sound, on the frames**: under a call relation `C` that unfolds at the
+frame map `V`, for `2^n` words, `16 ≤ n ≤ 32`, on a memory image, from the level's start, the final
+level's shape, `yrsel = g^(the final polynomial's variables - 1)` and the tables, a call returns the
+closing claim and the final polynomial at the closing point, and the final level runs (`FinalRuns`),
+its phase the one the witness reads off the frames. -/
 theorem lean_pcs_final_soundW {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {rd : Reader} {C : CallRel}
     {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
     (htree : TreeSoundW rd C V n (levelCount n - 1)) {lv ls pt tabs yrsel : E} {rets : List E}

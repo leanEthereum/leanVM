@@ -24,20 +24,14 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # `lean_pcs_glued`
 
-`lean_pcs_glued(lv, ls, pts, pts1, acc)` (`LeanVM/Guest/Program/`) adds a level's two glued claims'
-weights at the closing point to the running weight, and the level's query batch to the running
-claim. It reads the level's glued part from its record and its counts from its shape, and
-dispatches on the count `mu` of variables the level leaves:
-
-* `lean_pcs_vanish_invs` and `lean_pcs_basis_row` build the row `dZN` of the closing point's `mu` coordinates
-  and the scale `λ² λ^Q Π_t (x_t · inv_t)`;
-* `level_residual` returns the two chains over the level's `Q` queries (`resAllN`), and
-  `lean_pcs_residual_slow` the unfactored sum where a coordinate is zero (`slowVal`);
-* `eq_prefix_chain` gives `λ Π_t (ood_t + 1 + x_t)`, the out-of-domain claim's weight.
-
+`lean_pcs_glued(lv, ls, pts, pts1, acc)` adds a level's two glued claims' weights at the closing
+point to the running weight, and the level's query batch to the running claim. It builds them from
+the row of the closing point's coordinates and the scale `λ² λ^Q Π_t (x_t · inv_t)`, the two chains
+over the level's queries (`level_residual`), the unfactored sum where a coordinate is zero
+(`lean_pcs_residual_slow`) and the out-of-domain claim's weight `λ Π_t (ood_t + 1 + x_t)`.
 `glued_terms` (`Whir/Finish.lean`) is the identity that makes these the Spec's weights
-(`glued_values`): **`lean_pcs_glued_sound`**, `MeaningLeanPcsGlued` from the function's relation, at every
-level before the final one of every size.
+(`glued_values`), which gives `MeaningLeanPcsGlued` at every level before the final one of every
+size (`lean_pcs_glued_sound`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -94,8 +88,9 @@ theorem batched_eq (d : LevelData) (i : ℕ) (hl : (d.folds i).length = d.querie
   have hk' : k < (d.folds i).length := by rw [hl]; exact Finset.mem_range.mp hk
   rw [one_mul, List.getD_eq_getElem _ _ hk', List.getD_eq_getElem _ _ hk']
 
-/-- **A level's two cells**: the weights and the batch `GluedOut` states are the sums `lean_pcs_glued`
-forms, of the scale `λ² λ^Q`, the two chains (`resAllN`), the slow sum and the out-of-domain chain.
+/-- **A level's two cells**: the weights and the batch `GluedOut` states are the sums
+`lean_pcs_glued` forms, of the scale `λ² λ^Q`, the two chains (`resAllN`), the slow sum and the
+out-of-domain chain.
 -/
 theorem glued_values {Q m : ℕ} (hm : m < 21) (d : LevelData) (i : ℕ) {li : E} {x : List E}
     (hli : d.lam ≠ 0 → li = d.lam⁻¹) (hql : d.queries.length = Q)

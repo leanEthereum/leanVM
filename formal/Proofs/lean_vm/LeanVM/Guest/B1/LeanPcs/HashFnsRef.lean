@@ -14,13 +14,10 @@ import Mathlib.Data.List.GetD
 /-!
 # A hash of message cells: the pairs, then the tail
 
-`lean_pcs_shake(msg, pairs_g, sel, pad)` absorbs the pairs of whole blocks (`lean_pcs_absorb`), range checks
-`sel` and runs the tail `sel` on the record and the cells `lean_pcs_absorb` returned, by a `match` of
-calls.
-
-* `shRef`: the function read line by line, its callees' relations a parameter.
-* `HashM`: its meaning on the callees' relations (`shRef_sem`): the pairs' call, the range check's
-  reads, and the tail `s` at `sel = g^s`, which returns three words.
+`lean_pcs_shake(msg, pairs_g, sel, pad)` absorbs the pairs of whole blocks (`lean_pcs_absorb`),
+range checks `sel` and runs the tail `sel` on the record and the cells `lean_pcs_absorb` returned,
+by a `match` of calls. `shRef` is the function read line by line, and `HashM` its meaning on its
+callees' relations (`shRef_sem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -74,9 +71,9 @@ def shRef (absorb : FnId) (tails : List FnId) (R : FnId → Reader → List E �
 def TailRange (rd : Reader) (sel : E) : Prop :=
   ∃ y t1 t2, LoadHolds rd sel 0 t1 ∧ word (2 ^ (leanPcsTails - 1)) 0 = sel * y ∧ LoadHolds rd y 0 t2
 
-/-- **`lean_pcs_shake`'s meaning**, on its callees' relations `R`: the pairs' call returns a record and
-the cells after the pairs, the range check reads its words, and the tail `s`, `sel = g^s`, on the
-record, the cells and the pad returns the three words. -/
+/-- **`lean_pcs_shake`'s meaning**, on its callees' relations `R`: the pairs' call returns a record
+and the cells after the pairs, the range check reads its words, and the tail `s`, `sel = g^s`, on
+the record, the cells and the pad returns the three words. -/
 def HashM (absorb : FnId) (tails : List FnId) (R : FnId → List E → List E → Prop) (rd : Reader)
     (msg pg sel pad : E) (rets : List E) : Prop :=
   rets.length = 3 ∧ ∃ st blk, R absorb [msg, pg] [st, blk] ∧ TailRange rd sel ∧

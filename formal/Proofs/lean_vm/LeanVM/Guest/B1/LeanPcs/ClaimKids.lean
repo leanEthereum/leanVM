@@ -42,9 +42,9 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The loops -/
 
-/-- **`lean_pcs_claim_loop0`, placed**: `p` pairs of elements `xs` at `el`, laid out in the cells `ws`
-from `cells[2]` with the carries `cs`, each pair's three cells and next carry as `lean_pcs_pair` writes
-them; the loop pops the elements in order. -/
+/-- **`lean_pcs_claim_loop0`, placed**: `p` pairs of elements `xs` at `el`, laid out in the cells
+`ws` from `cells[2]` with the carries `cs`, each pair's three cells and next carry as
+`lean_pcs_pair` writes them; the loop pops the elements in order. -/
 def ClaimLoop0Placed (cert : FnId → V → ℕ) : Prop :=
   ∀ (p : ℕ) (xs ws cs : List E) (sqE elE cellsE carryE : ℕ) (Lin : Layout), 1 ≤ p → p ≤ 17 →
     xs.length = 2 * p → ws.length = 3 * p → cs.length = p + 1 →
@@ -62,9 +62,9 @@ def ClaimLoop0Placed (cert : FnId → V → ℕ) : Prop :=
       [gen ^ 0, gen ^ p, ptr sqE * gen ^ winTabAt, ptr elE, ptr cellsE, ptr carryE] (Returns [])
       (.loop fn_idx% lean_pcs_claim_loop0 0 p) (xs.map fun x ↦ ("lean_pcs_elem", [x]))
 
-/-- **`lean_pcs_claim_loop1`, placed**: the point's `n` coordinates `xs`, the elements from the second
-at `el`, copied to `point`, and the out-of-domain point of the root computed into `oodp` from the
-four words of its hashes' input. -/
+/-- **`lean_pcs_claim_loop1`, placed**: the point's `n` coordinates `xs`, the elements from the
+second at `el`, copied to `point`, and the out-of-domain point of the root computed into `oodp` from
+the four words of its hashes' input. -/
 def ClaimLoop1Placed (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ) (root : Digest320) (xs : List E) (c0 c1 c2 rend : E) (sqE pointE elE oodpE : ℕ)
     (Lin : Layout), 1 ≤ n → n ≤ 32 → xs.length = n →

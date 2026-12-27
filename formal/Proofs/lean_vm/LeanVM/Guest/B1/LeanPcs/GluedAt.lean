@@ -19,16 +19,11 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `lean_pcs_glued`, placed at its shape
 
-`lean_pcs_glued_placedMQ` gives a node of `gluedKidShps`' leaves within `gluedWords`, the sum of the
-function's frame, its buffers and its callees' words, at a count `m + 6` of variables and `Q`
-queries. Here it is put at level `i` of an opening of `2^n` words, in the form `PlacedAt`:
-
-* `gluedShp_eq`: `Budget.gluedShp n i` is that node, the count's arms the lists of names
-  `lean_pcs_glued`'s dispatches enter;
-* `gluedOk_all`: the kernel checks, at every level before the final one of every size, that each
-  leaf and loop under `lean_pcs_glued` has a words bound and that `gluedWords` is at most the shape's
-  (`gluedOkG`, at the certificates by index);
-* **`lean_pcs_glued_placed`**: `PlacedAt «lean_pcs_glued» Lin args (Returns []) (gluedShp n i) []`.
+`lean_pcs_glued_placedMQ` gives a node of `gluedKidShps`' leaves within `gluedWords`, at a count
+`m + 6` of variables and `Q` queries. Here it is put at level `i` of an opening proof of `2^n`
+words, as a `PlacedAt` at `Budget.gluedShp n i` (`lean_pcs_glued_placed`): the kernel checks, at
+every level before the final one of every size, that `gluedWords` is at most the shape's words
+(`gluedOk_all`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -109,14 +104,10 @@ theorem gluedOk {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < leve
 
 /-! ## The placed lemma -/
 
-/-- **`lean_pcs_glued(lv, ls, pts, pts1, acc)` is complete, placed, at level `i` of an opening of `2^n`
-words**, `16 ≤ n ≤ 32`, before the final level: on a layout holding the level's glued cells (the
-pointer to its queries, `λ`, its inverse, the scale `λ² λ^Q` and the pointer to its out-of-domain
-point), its counts' cells of the shape record, the queries' positions and folds, the out-of-domain
-point, the closing point's coordinates `x` after the level's folds, each plus one, and the four
-cells of `acc`, the two it writes with the values `GluedOut` states. Its tree has the shape
-`gluedShp n i`, pops nothing and is exact at every node, within the shape's words. The folds are a
-function `fo` of the positions. -/
+/-- **`lean_pcs_glued(lv, ls, pts, pts1, acc)` is complete, placed, at level `i` of an opening proof
+of `2^n` words**, `16 ≤ n ≤ 32`, before the final level: on the layout of `lean_pcs_glued_placedMQ`,
+at the closing point's coordinates `x` after the level's folds, by a tree of the shape
+`gluedShp n i` that pops nothing and is exact at every node, within the shape's words. -/
 theorem lean_pcs_glued_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i + 1 < levelCount n) (d : LevelData) (x : List E) {lamInv scale : E}
     (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹) (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)

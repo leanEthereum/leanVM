@@ -111,8 +111,8 @@ theorem finalPreA_noWin : finalPreA.all noWinS = true := rfl
 
 theorem finalPreB_noWin : finalPreB.all noWinS = true := rfl
 
-/-- **`lean_pcs_final`'s events are exact at a valuation under which its body holds**, with the inlined
-grind's honest values on its own. -/
+/-- **`lean_pcs_final`'s events are exact at a valuation under which its body holds**, with the
+inlined grind's honest values on its own. -/
 theorem final_exact {C : CallRel} {rd rd0 : Reader} {σ : Val} (hdo : ∀ s ∈ finalFlat, DispOk σ s)
     {kret : List E → Prop} (hh : Stmt.HoldsList C rd σ finalBody False kret)
     (hv : ∀ k, 2 ≤ k → k < gcLen queryGrind →
@@ -223,8 +223,8 @@ def finalClosingL (H : FinalHonest) (n a3 cur2E tlE fmsgE : ℕ) : Layout :=
   [(a3, cellsList (H.S5 (levelSqueezes n (levelCount n - 1)))), (cur2E, foldWords 0 H.crounds),
     (tlE, H.tail), (fmsgE, H.fold)]
 
-/-- `lean_pcs_final`'s two buffers, entered at `fp`, the positions' arm at `p2`: the final polynomial
-and the query records. -/
+/-- `lean_pcs_final`'s two buffers, entered at `fp`, the positions' arm at `p2`: the final
+polynomial and the query records. -/
 def finalBufL (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (fp p2 : ℕ) :
     Layout :=
   [(finalMsgAt fp, H.fold), (finalQueriesAt fp,
@@ -416,9 +416,9 @@ def finalRun2 (q0 : ℕ → ℕ) (q1 : ℕ → ℕ → ℕ → ℕ) (fp : ℕ) (
 def finalRun3 (q0 : ℕ → ℕ) (q1 : ℕ → ℕ → ℕ → ℕ) (i5 : ℕ → E → ℕ) (fp : ℕ) (ps : List ℕ) : ℕ :=
   i5 (ps.getD 2 0) (ptr (finalRun2 q0 q1 fp ps))
 
-/-- **`lean_pcs_final`'s six callees**, entered at `fp`, each on the words it reads: the fold rounds,
-the message, the positions, the tree, the queries' checks and the closing. `q0` and `q1` give the
-runs the fold rounds and the message return, `i5` the positions' last row's. -/
+/-- **`lean_pcs_final`'s six callees**, entered at `fp`, each on the words it reads: the fold
+rounds, the message, the positions, the tree, the queries' checks and the closing. `q0` and `q1`
+give the runs the fold rounds and the message return, `i5` the positions' last row's. -/
 def finalKidsG (cert : FnId → V → ℕ) (H : FinalHonest) (n : ℕ) (loop : FnId) (q0 : ℕ → ℕ)
     (q1 : ℕ → ℕ → ℕ → ℕ) (i5 : ℕ → E → ℕ) (ptE sqE fsE curE fp : ℕ) : List KidG :=
   [{ f := (finalKidNames n).getD 0 0, taken := true
@@ -708,9 +708,9 @@ end Node
 
 /-! ## The node -/
 
-/-- **`lean_pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`, from its
-tree's placed statement, where `v` is the words of `finalShp`: its tree is the node at the honest
-valuation, its dispatches in range, at the level's selectors, its path's events exact and its
+/-- **`lean_pcs_final` is complete, placed**, for `2^n` words on the accepted final level `H`, from
+its tree's placed statement, where `v` is the words of `finalShp`: its tree is the node at the
+honest valuation, its dispatches in range, at the level's selectors, its path's events exact and its
 callees' trees of `FinalKidT`. -/
 theorem lean_pcs_final_placed_of_tree (hR : B1.VerifySub.DeployedRuns cert) {n : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) {H : FinalHonest} (hok : H.Ok n)

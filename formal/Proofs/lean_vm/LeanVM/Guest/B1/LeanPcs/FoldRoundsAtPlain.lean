@@ -18,16 +18,12 @@ import Mathlib.Tactic.Ring
 /-!
 # The loop helper at zero bits, placed
 
-Iteration `k` of `lean_pcs_fold_rounds__L0_loop0` reads the chain's pair `k`, calls `plain_round` on the
-sponge's run and the round's two words, and stores the pointer `plain_round` returns and the folded
-claim in the pair `k + 1`, the challenge at `alphas·g^k`. The returned run lies in `plain_round`'s
-frame, among the iteration's subtree, so the pair's pointer is known with the tree: the iteration
-names the pair as its demand, before the pairs of the iterations after it.
-
-* `plainKid`: the call of `plain_round`, its run at `fp + cert plain_round (.n 31)`.
-* `plainLoop_stepAt`: iteration `k` on the rest of the loop (`loop_stepDemO`).
-* `plainLoop_at`: the helper placed at every round (`FoldLoopAt`), by induction on the rounds
-  left.
+Iteration `k` of `lean_pcs_fold_rounds__L0_loop0` reads the chain's pair `k`, calls `plain_round` on
+the sponge's run and the round's two words, and stores the pointer `plain_round` returns and the
+folded claim in the pair `k + 1`, the challenge at `alphas·g^k`. The returned run lies in
+`plain_round`'s frame, so the pair's pointer is known with the tree: the iteration names the pair as
+its demand, before the pairs of the iterations after it. The helper is placed at every round by
+induction on the rounds left (`plainLoop_at`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

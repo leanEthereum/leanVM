@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.BytePlaced
 
-  `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`, placed: on the window table, within their frames, by
-  trees that pop nothing and are exact.
+  `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`, placed: on the window table, within
+  their frames, by trees that pop nothing and are exact.
 -/
 
 module
@@ -146,8 +146,8 @@ values. -/
 theorem lane_wins : winHints lanePre = [(.n 1, 0, 8, 8, (fnObs fn% «lean_pcs_lane»).take 8)] := by
   decide +kernel
 
-/-- **`lean_pcs_lane`'s observed function on the honest words**: the bytes of `r` in the exponent and
-their pointers in the window table. -/
+/-- **`lean_pcs_lane`'s observed function on the honest words**: the bytes of `r` in the exponent
+and their pointers in the window table. -/
 theorem lean_pcs_lane_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs rd tabs) {r : ℕ}
     (hr : r < 2 ^ 64) (C : CallRel) :
     (obsFn fn% «lean_pcs_lane» (fnObs fn% «lean_pcs_lane»)).Sem C rd
@@ -176,8 +176,8 @@ theorem lean_pcs_lane_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
   simp only [List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
 
-/-- **`lean_pcs_lane`, placed**: on a layout that holds the exponent table, at a lane `r < 2^64`, the
-call is complete within its frame, returns `lanePieces r`, pops nothing and is exact. -/
+/-- **`lean_pcs_lane`, placed**: on a layout that holds the exponent table, at a lane `r < 2^64`,
+the call is complete within its frame, returns `lanePieces r`, pops nothing and is exact. -/
 theorem lean_pcs_lane_complete {r : ℕ} (hr : r < 2 ^ 64) (sqE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) :
     CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «lean_pcs_lane» Lin

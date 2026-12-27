@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.GluedPlaced
 
-  `lean_pcs_glued` complete, placed: a node of its five callees, popping nothing, exact at every node,
-  within its frame, its buffers and its callees' words.
+  `lean_pcs_glued` complete, placed: a node of its five callees, popping nothing, exact at every
+  node, within its frame, its buffers and its callees' words.
 -/
 
 module
@@ -20,20 +20,12 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_glued`, placed
 
-`lean_pcs_glued(lv, ls, pts, pts1, acc)` at a level that leaves `m + 6` variables and has `Q` queries:
-the honest memory is a layout holding the level's glued cells, its four shape cells, its queries'
-positions and folds, its out-of-domain point, the closing point's coordinates `x` and each plus
-one, and the four cells of `acc`, the two it writes with the values `GluedOut` states.
-
-* `gluedPre`, `glued_is`: the body, a template the kernel checks;
-* `gluedVal`: the honest valuation, the range checks' witnesses read from the memory;
-* `gluedKids`: its five callees in call order, each on the caller's words and the function's own
-  three buffers (`gluedOwn`: the inverses, the row and the out-of-domain chain);
-* **`lean_pcs_glued_placedMQ`**: the function is complete placed by a node whose callees are the leaves
-  `gluedKidShps m Q`, popping nothing, exact at every node, within `gluedWords m Q`.
-
-The folds are a function `fo` of the positions: `level_residual`'s completeness is stated so
-(`level_residual_completeAtB`), and the verifier reads one leaf a distinct position.
+At a level that leaves `m + 6` variables and has `Q` queries, `lean_pcs_glued` is complete placed by
+a node whose callees are the leaves `gluedKidShps m Q`, each on the caller's words and the
+function's own three buffers (`gluedOwn`), popping nothing, exact at every node, within
+`gluedWords m Q` (`lean_pcs_glued_placedMQ`). The folds are a function `fo` of the positions:
+`level_residual`'s completeness is stated so (`level_residual_completeAtB`), and the verifier reads
+one leaf a distinct position.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -77,7 +69,8 @@ def gluedPre : List Stmt :=
 theorem glued_is : FnIs fn_idx% «lean_pcs_glued» (osParams 5) (gluedPre ⧺ [.ret []]) :=
   ⟨_, find% «lean_pcs_glued», rfl, by kernel_rfl⟩
 
-/-- The frames `lean_pcs_glued` sets up: the three dispatches' callees by the selector's exponent. -/
+/-- The frames `lean_pcs_glued` sets up: the three dispatches' callees by the selector's exponent.
+-/
 theorem gluedPre_calls (σ : Val) : flatCalls gluedPre σ =
     [⟨vanishInvsNames.getD (logG (σ (.n 10))) 0, [.n 14], [.n 33], true⟩,
       ⟨fn_idx% «lean_pcs_basis_row», [.n 2, .n 15, .n 14, .n 8, .n 11], [.n 34, .n 35, .n 36], true⟩,
@@ -97,8 +90,8 @@ noncomputable def rowW (m : ℕ) (x : List E) : List E :=
 noncomputable abbrev gluedOwn (m : ℕ) (lam : E) (ood x : List E) : List (List E) :=
   [vanishW (m + 6), rowW m x, eqPrefixW lam ood (x.map (1 + ·))]
 
-/-- **`lean_pcs_glued`'s honest valuation**, its buffers from `g^b`: the range checks' witnesses `rc`,
-the scale's product `S`, the coordinates' product `P`, the two chains `h1`, `h2`, the slow sum
+/-- **`lean_pcs_glued`'s honest valuation**, its buffers from `g^b`: the range checks' witnesses
+`rc`, the scale's product `S`, the coordinates' product `P`, the two chains `h1`, `h2`, the slow sum
 `sv` and the out-of-domain chain's end `oc`. -/
 noncomputable def gluedVal (lvE lsE ptsE pts1E accE queriesE oodE : ℕ) (lam lamInv scale : E)
     (m Q b : ℕ) (rc : List E) (S P h1 h2 sv oc a0 a1 : E) : Val := fun v ↦
@@ -167,8 +160,8 @@ def gluedLeaves (m Q : ℕ) : List Shp :=
     .leaf fn_idx% «eq_prefix_chain» []]
 
 /-- **`lean_pcs_glued`'s words**: its frame, its three buffers, and its callees': the vanishing
-inverses' leaf, `lean_pcs_basis_row`'s exact words, `level_residual`'s leaf, `lean_pcs_residual_slow`'s
-frame with the leaf of the slow sum it calls, and the chain's leaf. -/
+inverses' leaf, `lean_pcs_basis_row`'s exact words, `level_residual`'s leaf,
+`lean_pcs_residual_slow`'s frame with the leaf of the slow sum it calls, and the chain's leaf. -/
 noncomputable def gluedWords (m Q : ℕ) : ℕ :=
   Deployed.fs fn_idx% «lean_pcs_glued» + 82 +
     (shpW (.leaf (vanishInvsNames.getD m 0) []) + (basisRowWords (m + 6) +
@@ -192,12 +185,12 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTB.leafR {fs : FnId → ℕ} {cert : F
 /-! ## The placed lemma -/
 
 /-- **`lean_pcs_glued` is complete, placed**, at a level that leaves `m + 6` variables and has `Q`
-queries, `m < 21`, `resBatch ≤ Q < 2^9`: on a layout holding the level's glued cells (the pointer
-to its queries, `λ`, its inverse, the scale `λ² λ^Q` and the pointer to its out-of-domain point),
-its counts' cells, the queries' positions and folds, the out-of-domain point, the closing point's
-coordinates `x`, each plus one, and the four cells of `acc`, the function's tree is a node of the
-leaves `gluedKidShps m Q`, pops nothing and is exact at every node, within `gluedWords m Q`. The
-folds are a function `fo` of the positions. -/
+queries, `m < 21`, `resBatch ≤ Q < 2^9`: on a layout holding the level's glued cells (the pointer to
+its queries, `λ`, its inverse, the scale `λ² λ^Q` and the pointer to its out-of-domain point), its
+counts' cells, the queries' positions and folds, the out-of-domain point, the closing point's
+coordinates `x`, each plus one, and the four cells of `acc`, the two it writes with the values
+`GluedOut` states, by a node of the leaves `gluedKidShps m Q` that pops nothing and is exact at
+every node, within `gluedWords m Q`. -/
 theorem lean_pcs_glued_placedMQ (hR : B1.VerifySub.DeployedRuns cert) {m Q : ℕ} (hm : m < 21)
     (hQ8 : resBatch ≤ Q) (hQ9 : Q < 2 ^ 9) (d : LevelData) (i : ℕ) (x : List E) {lamInv scale : E}
     (hli : d.lam ≠ 0 → lamInv = d.lam⁻¹) (hs : scale = d.lam * d.lam * d.lam ^ d.queries.length)

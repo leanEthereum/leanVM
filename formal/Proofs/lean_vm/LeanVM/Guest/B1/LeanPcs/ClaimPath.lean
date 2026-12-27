@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimPath
 
-  `lean_pcs_claim`'s walk along its honest arm and branch: a flat list, and what it allocates, loads,
-  calls and pops.
+  `lean_pcs_claim`'s walk along its honest arm and branch: a flat list, and what it allocates,
+  loads, calls and pops.
 -/
 
 module
@@ -20,11 +20,11 @@ import LeanVM.Guest.Data.Consts
 /-!
 # The path of `lean_pcs_claim`
 
-`lean_pcs_claim`'s body has one `match`, on its first parameter, of seventeen arms of constants, and one
-branch, whose zero arm calls `lean_pcs_odd_value` and whose other arm copies the last carry and the
-value. At a valuation whose selector is `g^r` and whose branch condition vanishes exactly when `b`
-holds, the body walks the flat list `claimPath r b`, whose allocations, loads, calls and pops are
-given at every arm and both branches.
+`lean_pcs_claim`'s body has one `match`, on its first parameter, of seventeen arms of constants, and
+one branch, whose zero arm calls `lean_pcs_odd_value` and whose other arm copies the last carry and
+the value. At a valuation whose selector is `g^r` and whose branch condition vanishes exactly when
+`b` holds, the body walks the flat list `claimPath r b`, whose allocations, loads, calls and pops
+are given at every arm and both branches.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -199,8 +199,8 @@ theorem claim_pops : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
 theorem claim_pin : Stmt.blockPinOk isComputed pinsAll [] (Fn.body fn% «lean_pcs_claim») = true := by
   decide +kernel
 
-/-- **`lean_pcs_claim`'s walk at its honest arm and branch**: its selector's word `g^r`, `r < 17`, its
-branch condition zero exactly when `b`. -/
+/-- **`lean_pcs_claim`'s walk at its honest arm and branch**: its selector's word `g^r`, `r < 17`,
+its branch condition zero exactly when `b`. -/
 theorem claim_walk {σ : Val} {C : CallRel} {rd : Reader} {r : ℕ} (hr : r < 17) {b : Bool}
     (hx : σ (.n 0) = ofK (addressOfIndex r)) (hc : σ (co 20) = 0 ↔ b = true) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (Fn.body fn% «lean_pcs_claim») False kret) :

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.AbsorbRef
 
-  `lean_pcs_absorb_pair`, `lean_pcs_absorb` and its loop: their reference functions and what they mean.
+  `lean_pcs_absorb_pair`, `lean_pcs_absorb` and its loop: their reference functions and what they
+  mean.
 -/
 
 module
@@ -37,7 +38,8 @@ open LeanVM.Protocol.Verifier (gen)
 /-- The cells of a pair of blocks, `272` bytes. -/
 abbrev pairCells : ℕ := 17
 
-/-- `LEAN_PCS_MAX_BLOCK_PAIRS`: the most pairs of whole blocks of a claim's or a statement's hash. -/
+/-- `LEAN_PCS_MAX_BLOCK_PAIRS`: the most pairs of whole blocks of a claim's or a statement's hash.
+-/
 abbrev leanPcsMaxBlockPairs : ℕ := guest_const% LEAN_PCS_MAX_BLOCK_PAIRS
 
 variable {rd : Reader}
@@ -79,9 +81,9 @@ def apRef : Func ApName where
     recLoads .out (.v .st) keccakState
   rets := []
 
-/-- **`lean_pcs_absorb_pair(blk, st)`'s meaning**: it returns nothing, and the seventeen cells at `blk`
-are hashed in two whole blocks from the state `init` of the record at `st` into the record after
-it. -/
+/-- **`lean_pcs_absorb_pair(blk, st)`'s meaning**: it returns nothing, and the seventeen cells at
+`blk` are hashed in two whole blocks from the state `init` of the record at `st` into the record
+after it. -/
 def AbsorbPairM (rd : Reader) : List E → List E → Prop
   | [blk, st], rets => rets = [] ∧ ∃ init, RecAt rd st init ∧
       ∃ cells : List E, cells.length = pairCells ∧ ReadsAt rd blk cells ∧
@@ -224,9 +226,9 @@ instance : Coded AbName where
 /-- `1`. -/
 def abOne : Tm AbName := .const (word 1 0)
 
-/-- **`lean_pcs_absorb(msg, pairs_g)`**: the range check of `pairs_g`, the zero record at the heap chain,
-the loop (`loop`, relation `R`) from `1` unless `pairs_g = 1`; it returns the record and the cells
-after the pairs. -/
+/-- **`lean_pcs_absorb(msg, pairs_g)`**: the range check of `pairs_g`, the zero record at the heap
+chain, the loop (`loop`, relation `R`) from `1` unless `pairs_g = 1`; it returns the record and the
+cells after the pairs. -/
 def abRef (loop : FnId) (R : Reader → List E → List E → Prop) : Func AbName where
   params := [.msg, .pg]
   body := [.range (.v .pg) (.v .y) (.v .t1) (.v .t2) (.const (word (2 ^ leanPcsMaxBlockPairs) 0))] ++
@@ -340,8 +342,8 @@ theorem pairsAt_of_states {msg chain : E} {p : ℕ} {cells : List E}
 
 /-! ## `lean_pcs_absorb`'s meaning -/
 
-/-- **`lean_pcs_absorb(msg, pairs_g)`'s meaning**: the range check's reads, and a record chain from the
-zero record on which `pairs_g = g^m` pairs of blocks are absorbed (`PairsAt`); it returns the
+/-- **`lean_pcs_absorb(msg, pairs_g)`'s meaning**: the range check's reads, and a record chain from
+the zero record on which `pairs_g = g^m` pairs of blocks are absorbed (`PairsAt`); it returns the
 record and the cells after the pairs. -/
 def AbsorbM (rd : Reader) : List E → List E → Prop
   | [msg, pg], rets => AbsorbRange rd pg ∧ ∃ chain, RecAt rd chain zeroRec ∧

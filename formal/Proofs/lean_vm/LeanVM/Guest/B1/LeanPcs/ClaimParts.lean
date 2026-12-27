@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimParts
 
-  What `lean_pcs_claim`'s placed lemma takes of a claim's honest words: its hints, its hashes' calls,
-  the words of its observed values, and the pieces of its buffers its callees read.
+  What `lean_pcs_claim`'s placed lemma takes of a claim's honest words: its hints, its hashes'
+  calls, the words of its observed values, and the pieces of its buffers its callees read.
 -/
 
 module
@@ -212,8 +212,8 @@ theorem word_one_add_pow_ne {m : ℕ} (h0 : 0 < m) (hm : m < 2 ^ 64 - 1) :
   have := (gen_pow_eq_one_iff hm).mp h.symm
   omega
 
-/-- **`lean_pcs_claim`'s conditions**: both loops run, and the branch's condition vanishes exactly at
-an odd size. -/
+/-- **`lean_pcs_claim`'s conditions**: both loops run, and the branch's condition vanishes exactly
+at an odd size. -/
 theorem claim_conds {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     word 1 0 + rowAt (n - 16) 0 ≠ 0 ∧ word 1 0 + gen ^ (n - 16) * word 65536 0 ≠ 0 ∧
       (rowAt (n - 16) 1 + word 1 0 = 0 ↔ n % 2 = 1) := by
@@ -412,9 +412,10 @@ def claimOwnBufs (n : ℕ) (claim : LeanPcs.Claim) : List (List E) :=
   [(claimElements claim).take (2 * (n / 2 + 1)),
     claimTagCells ++ claimCells n claim, claimCarries n claim]
 
-/-- **The slices its callees read, of `lean_pcs_claim`'s buffers, at `B`, and of the caller's record,
-at `outE`**: the pairs' elements, cells and carries, the message, the claim's cells, the point,
-and, at an odd size (`b`), the record's value cell, the last carry and the last three cells. -/
+/-- **The slices its callees read, of `lean_pcs_claim`'s buffers, at `B`, and of the caller's
+record, at `outE`**: the pairs' elements, cells and carries, the message, the claim's cells, the
+point, and, at an odd size (`b`), the record's value cell, the last carry and the last three cells.
+-/
 noncomputable def claimLay (b : Bool) (n : ℕ) (claim : LeanPcs.Claim) (B outE : ℕ) : Layout :=
   [(B, (claimElements claim).take (2 * (n / 2 + 1))),
     (B + 34 + 2 + 2, ((claimCells n claim).drop 2).take (3 * (n / 2 + 1))),
@@ -434,8 +435,8 @@ theorem subOf_drop_take {L : Layout} {e : ℕ} {xs : List E} (h : SubOf L (e, xs
   subOf_sub h off _ (by rw [List.length_take, List.length_drop]; omega)
     (by rw [List.length_take]; exact List.take_eq_take_min)
 
-/-- **The callees' slices lie in `lean_pcs_claim`'s buffers or in the caller's words**, which hold the
-claim's record at `outE`. -/
+/-- **The callees' slices lie in `lean_pcs_claim`'s buffers or in the caller's words**, which hold
+the claim's record at `outE`. -/
 theorem claimLay_sub {n : ℕ} (b : Bool) (hb : b = true → n % 2 = 1) (claim : LeanPcs.Claim)
     (hsz : claim.point.length = n) {r0 r1 r2 r3 r4 : ℕ}
     (hrs : rootNats claim.commitment.root = [r0, r1, r2, r3, r4]) (B : ℕ) {outE : ℕ} {Lin : Layout}

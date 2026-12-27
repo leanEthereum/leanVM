@@ -45,8 +45,8 @@ variable {cert : FnId → V → ℕ}
 /-- `g^n` as the guest's literal. -/
 def gLit (n : ℕ) : E := word (Pow.gpowM n) 0
 
-/-- **`lean_pcs_cap_hints`' atoms before its call** at a cap of `d` levels: the two buffers, the three
-stores, the two hints and the count of the cap's leaves. -/
+/-- **`lean_pcs_cap_hints`' atoms before its call** at a cap of `d` levels: the two buffers, the
+three stores, the two hints and the count of the cap's leaves. -/
 def chHints (d : ℕ) : List Atom :=
   [.const (.n 0) (gLit (3 * 2 ^ (d + 1))), .hint (.allocDyn (.n 1) (.n 0)),
     .const (.n 2) (gLit (2 ^ (d + 1))), .hint (.allocDyn (.n 3) (.n 2)),
@@ -57,15 +57,15 @@ def chHints (d : ℕ) : List Atom :=
     .hint (.witness "lean_pcs_cap_active" (.heap (.n 3) 2 (2 ^ (d + 1) - 2))),
     .const (.n 7) (gLit (2 ^ d))]
 
-/-- `lean_pcs_cap_hints`' statements from its call on, without the return: `lean_pcs_cap` on the two buffers
-and the count, then the returned words. -/
+/-- `lean_pcs_cap_hints`' statements from its call on, without the return: `lean_pcs_cap` on the two
+buffers and the count, then the returned words. -/
 def chRest (d : ℕ) : List Stmt :=
   [.call fn_idx% «lean_pcs_cap» [.n 1, .n 3, .n 7] [], .atom (.copy (.n 8) (.n 1)),
     .atom (.const (.n 9) (gLit (3 * 2 ^ d))), .atom (.mul (.n 10) (.n 1) (.n 9)),
     .atom (.const (.n 11) (gLit (2 ^ d))), .atom (.mul (.n 12) (.n 3) (.n 11))]
 
-/-- The values `lean_pcs_cap_hints` returns: the cap, the pointer to its leaves, the pointer to their
-flags. -/
+/-- The values `lean_pcs_cap_hints` returns: the cap, the pointer to its leaves, the pointer to
+their flags. -/
 def chRets : List V := [.n 8, .n 10, .n 12]
 
 /-- `lean_pcs_cap_hints`' statements before its return. -/
@@ -131,8 +131,8 @@ theorem length_flagsBuf (height cd : ℕ) (ops : List Opening) :
   show 2 + _ = _
   omega
 
-/-- **What `lean_pcs_cap_hints` returns** at a cap of `cd` levels in a tree of `height` levels, on the
-opened queries' openings `ops`: the cap's pointer, its leaves' and their flags', and the two
+/-- **What `lean_pcs_cap_hints` returns** at a cap of `cd` levels in a tree of `height` levels, on
+the opened queries' openings `ops`: the cap's pointer, its leaves' and their flags', and the two
 buffers at their honest words as its output's layout. -/
 def CapOut (height cd : ℕ) (ops : List Opening) : List E → Layout → Prop := fun rets L ↦
   ∃ capE flagsE : ℕ, rets = [ptr capE, ptr (capE + 3 * 2 ^ cd), ptr (flagsE + 2 ^ cd)] ∧
@@ -145,9 +145,9 @@ def capPops (height cd : ℕ) (ops : List Opening) : List Pop :=
 theorem capPops_eq (height : ℕ) (ops : List Opening) :
     capPops height (Prover.leanPcsCapDepth height) ops = Prover.leanPcsCapPushes height ops := rfl
 
-/-- **What a memory holding `lean_pcs_cap_hints`' buffers holds**: the two entries where `lean_pcs_cap`
-reads them, the root's flag, the cap's leaves and their flags where the queries read them, and
-the root's cells. -/
+/-- **What a memory holding `lean_pcs_cap_hints`' buffers holds**: the two entries where
+`lean_pcs_cap` reads them, the root's flag, the cap's leaves and their flags where the queries read
+them, and the root's cells. -/
 theorem capOut_mem {rd : Reader} {height cd : ℕ} {root : Digest320} {ops : List Opening}
     (hw : Walk treeHash root height ops) (hne : ops ≠ []) (hcd1 : 1 ≤ cd) {capE flagsE : ℕ}
     (hm : MemL rd [(capE, capBuf height cd ops), (flagsE, flagsBuf height cd ops)]) :
@@ -217,8 +217,8 @@ theorem chVal_pops {rd : Reader} {d capE flagsE height : ℕ} {ops : List Openin
 /-! ## Placed -/
 
 /-- **The shape of a call of `lean_pcs_cap_hints`** at the function `f` of a cap of `cd` levels: its
-node, the cap's and its flags' buffers its `HeapBuf`s, six words and two a leaf, above `lean_pcs_cap`'s
-leaf at the count of the cap's leaves. -/
+node, the cap's and its flags' buffers its `HeapBuf`s, six words and two a leaf, above
+`lean_pcs_cap`'s leaf at the count of the cap's leaves. -/
 def capShp (f : FnId) (cd : ℕ) : Shp :=
   .node f (8 * 2 ^ cd) [.leaf fn_idx% «lean_pcs_cap» [(2, 2 ^ cd)]]
 
@@ -236,8 +236,8 @@ theorem chVal_fallPops {rd : Reader} {d capE flagsE height : ℕ} {ops : List Op
   · rw [evPops, List.flatMap_map]
     exact chVal_pops hc hfl
 
-/-- **`lean_pcs_cap_hints`, placed**, at a deployed depth, on the openings `ops` of a walk to `root` in
-a tree of `height` levels: at every frame pointer the call is complete within its frame, its two
+/-- **`lean_pcs_cap_hints`, placed**, at a deployed depth, on the openings `ops` of a walk to `root`
+in a tree of `height` levels: at every frame pointer the call is complete within its frame, its two
 buffers and the words `y` of `lean_pcs_cap`'s leaf, by a tree of its shape that pops the two entries
 and is exact at every node. -/
 theorem lean_pcs_cap_hints_placed {p : FnId × ℕ} (hp : p ∈ capHintsNames) {height : ℕ}

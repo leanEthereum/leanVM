@@ -13,15 +13,11 @@ import LeanVM.Parameters.Generator
 /-!
 # Nodes and runs behind a frame's address
 
-`lean_pcs_leaf0`, `lean_pcs_leaf1`, `shake_window` and `shake_part` (`LeanVM/Guest/Program/`) return the address of
-a run of their own frame (`addr`). The core semantics of `addr` (`Atom.frameAddr`) says what a word
-read through the address is, not that one is read: a caller learns the run's cells from its own
-loads. So a node or a run behind such an address is stated on what a load reads.
-
-* `ReadsIf rd p xs`: `p` is in `K`, and a word read at `p·g^k` is `xs[k]`; `ReadsIf.load` gives a
-  load's word, `readsIf_mul_gen_pow` moves the pointer.
-* `NodeIf`, `RunIf`: `NodeAt` and `RunAt` on `ReadsIf`.
-* `WalkedIf`: a walk along named siblings, on `NodeIf` and `RunIf`.
+`lean_pcs_leaf0`, `lean_pcs_leaf1`, `shake_window` and `shake_part` return the address of a run of
+their own frame (`addr`). The core semantics of `addr` (`Atom.frameAddr`) says what a word read
+through the address is, not that one is read: a caller learns the run's cells from its own loads. So
+a node or a run behind such an address is stated on what a load reads (`ReadsIf`, `NodeIf`, `RunIf`,
+`WalkedIf`).
 -/
 
 @[expose] public section
