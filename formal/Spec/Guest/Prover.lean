@@ -21,8 +21,8 @@ blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA di
 (`daPick`). The raw signatures are taken in the witness's order, repeats included, where the
 deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
 prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
-scheme's own definitions over Keccak-f[1600], and an opening proof's are what leanPCS's verifier reads of
-it (`leanPcsRead`).
+scheme's own definitions over Keccak-f[1600], and an opening proof's are what leanPCS's verifier
+reads of it (`leanPcsRead`).
 -/
 
 @[expose] public section
@@ -497,8 +497,8 @@ def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String �
 
 /-! ## A raw leanPCS statement -/
 
-/-- A leanPCS statement's cells in a list, `16` bytes a cell (`leanPcsStatementBytes`): its five 8-byte
-words as two pairs, the last beside a zero, then two zero cells. -/
+/-- A leanPCS statement's cells in a list, `16` bytes a cell (`leanPcsStatementBytes`): its five
+8-byte words as two pairs, the last beside a zero, then two zero cells. -/
 def leanPcsStatementCells (statement : LeanPcs.Statement) : Entry :=
   cellsOfBytes (leanPcsStatementBytes statement)
 
@@ -537,8 +537,8 @@ def leanPcsSiblingCells (d : LeanPcs.Digest320) : Entry :=
   [E.ofLimbs (K.ofLane d[0]) (K.ofLane d[1]) 0, E.ofLimbs (K.ofLane d[4]) 0 0,
     E.ofLimbs (K.ofLane d[2]) (K.ofLane d[3]) 0]
 
-/-- A leanPCS level's cap depth, from its tree's depth: the least from `leanPcsCapMin` that leaves whole
-windows of `queryWindowBits` levels below the cap. -/
+/-- A leanPCS level's cap depth, from its tree's depth: the least from `leanPcsCapMin` that leaves
+whole windows of `queryWindowBits` levels below the cap. -/
 def leanPcsCapDepth (depth : Nat) : Nat := leanPcsCapMin + (depth - leanPcsCapMin) % queryWindowBits
 
 /-- A level's queries with their openings, in the order of their positions, a position's queries
@@ -588,8 +588,8 @@ def leanPcsTieAt (walked : Nat) (positions : List Nat) : Nat → LeanPcsTie
   | 0 => .first
   | j + 1 => leanPcsTieOf walked (positions.getD j 0) (positions.getD (j + 1) 0)
 
-/-- The owner of level `t` for the path at place `j` of a level's walk (`lean_pcs_merge`): the last path
-before it hashed through more than `t` levels, as its place in the walk, `0` if none. -/
+/-- The owner of level `t` for the path at place `j` of a level's walk (`lean_pcs_merge`): the last
+path before it hashed through more than `t` levels, as its place in the walk, `0` if none. -/
 def leanPcsOwnerAt (walked : Nat) (positions : List Nat) (t : Nat) : Nat → Nat
   | 0 => 0
   | j + 1 =>
@@ -597,8 +597,9 @@ def leanPcsOwnerAt (walked : Nat) (positions : List Nat) (t : Nat) : Nat → Nat
 
 /-- The pushes of the opened query at place `place` of a level's walk, the walked paths at the
 positions `positions`: the query and its tie's number (`merkle_slots`), its leaf's cells
-(`lean_pcs_rows`), under a tie `level` the owner of the level where its hashes stop (`lean_pcs_owners`), and
-its path's siblings through its hashed levels, an entry each (`lean_pcs_siblings`). -/
+(`lean_pcs_rows`), under a tie `level` the owner of the level where its hashes stop
+(`lean_pcs_owners`), and its path's siblings through its hashed levels, an entry each
+(`lean_pcs_siblings`). -/
 def leanPcsQueryPushes (walked : Nat) (positions : List Nat) (place : Nat)
     (p : LeanPcs.Opening × Nat) : List (String × Entry) :=
   let tie := leanPcsTieAt walked positions place
@@ -633,9 +634,9 @@ def leanPcsCapFlag (opened : List LeanPcs.Opening) (k i : Nat) : Bool :=
   opened.any fun o ↦ o.leafIndex / 2 ^ k == i
 
 /-- A level's cap pushes, from its tree's depth and its opened queries' openings
-(`lean_pcs_cap_hints`): the cap's nodes (`leanPcsCapNode`), the root then each level below it down to the
-cap's depth, a level's nodes by index (`lean_pcs_caps`), and the flags of the levels below the root, in
-the same order (`lean_pcs_cap_active`, `leanPcsCapFlag`). -/
+(`lean_pcs_cap_hints`): the cap's nodes (`leanPcsCapNode`), the root then each level below it down
+to the cap's depth, a level's nodes by index (`lean_pcs_caps`), and the flags of the levels below
+the root, in the same order (`lean_pcs_cap_active`, `leanPcsCapFlag`). -/
 def leanPcsCapPushes (depth : Nat) (opened : List LeanPcs.Opening) : List (String × Entry) :=
   let capDepth := leanPcsCapDepth depth
   [("lean_pcs_caps", (List.range (capDepth + 1)).flatMap fun c ↦
@@ -643,8 +644,8 @@ def leanPcsCapPushes (depth : Nat) (opened : List LeanPcs.Opening) : List (Strin
     ("lean_pcs_cap_active", (List.range' 1 capDepth).flatMap fun c ↦
       (List.range (2 ^ c)).map fun i ↦ if leanPcsCapFlag opened (depth - c) i then 1 else 0)]
 
-/-- One level's Merkle hints, from its queries' openings, as the guest walks them (`lean_pcs_tree`): the
-cap's pushes (`leanPcsCapPushes`), then each query's in position order (`leanPcsOpenedQueries`,
+/-- One level's Merkle hints, from its queries' openings, as the guest walks them (`lean_pcs_tree`):
+the cap's pushes (`leanPcsCapPushes`), then each query's in position order (`leanPcsOpenedQueries`,
 `leanPcsQueryPushes`). -/
 def leanPcsLevelHints (openings : List LeanPcs.Opening) : List (String × Entry) :=
   let depth := (openings.head?.map (·.path.length)).getD 0
@@ -654,10 +655,11 @@ def leanPcsLevelHints (openings : List LeanPcs.Opening) : List (String × Entry)
   leanPcsCapPushes depth (opened.map (·.1)) ++
     opened.zipIdx.flatMap fun (p, place) ↦ leanPcsQueryPushes walked positions place p
 
-/-- One claim's hints, from its bytes and its opening proof (`lean_pcs_claim_opening_proof`): its number of
-variables above `LeanPcs.minVariables` (`lean_pcs_n`), the claim's hints (`leanPcsClaimHints`), the scalars
-the verifier reads of the opening proof, zero-padded to `leanPcsStreamCap` (`lean_pcs_stream`), and every
-level's Merkle hints (`leanPcsLevelHints`). Nothing for an opening proof the verifier rejects. -/
+/-- One claim's hints, from its bytes and its opening proof (`lean_pcs_claim_opening_proof`): its
+number of variables above `LeanPcs.minVariables` (`lean_pcs_n`), the claim's hints
+(`leanPcsClaimHints`), the scalars the verifier reads of the opening proof, zero-padded to
+`leanPcsStreamCap` (`lean_pcs_stream`), and every level's Merkle hints (`leanPcsLevelHints`).
+Nothing for an opening proof the verifier rejects. -/
 def leanPcsOpeningProofHints (bytes proof : Bytes) : List (String × Entry) :=
   match leanPcsRead bytes proof with
   | some (n, read) =>
@@ -667,8 +669,8 @@ def leanPcsOpeningProofHints (bytes proof : Bytes) : List (String × Entry) :=
   | none => []
 
 /-- The raw leanPCS statement's hints, from its claims' bytes with their opening proofs
-(`verify_lean_pcs_statement`): the claims' count less one (`lean_pcs_claims`), then each claim's hints
-(`leanPcsOpeningProofHints`). -/
+(`verify_lean_pcs_statement`): the claims' count less one (`lean_pcs_claims`), then each claim's
+hints (`leanPcsOpeningProofHints`). -/
 def leanPcsStatementHints (claims : List OpenedLeanPcsClaim) : List (String × Entry) :=
   ("lean_pcs_claims", [count (claims.length - 1)]) ::
     claims.flatMap fun opened ↦ leanPcsOpeningProofHints opened.claim opened.openingProof

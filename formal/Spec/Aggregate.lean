@@ -10,9 +10,9 @@ What an aggregate proof proves and how it travels: the claims (`AggregateClaims`
 aggregation that makes a proof (`aggregate`: the node `assemble` builds, then the guest's prover).
 The proof's statement is a node's (`NodeStatement`, `Guest/Node.lean`): the claims, with the DA
 root as its digest, and the claim on the bytecode the node defers, which the receiver checks last.
-A node proves leanXMSS and leanSPHINCS signatures, one leanPCS statement by its claims' opening proofs, a
-matrix of blobs and its children's proofs, all of the one guest program; it batches its children's
-claims on the bytecode with the ones their verifications raise into the one it defers
+A node proves leanXMSS and leanSPHINCS signatures, one leanPCS statement by its claims' opening
+proofs, a matrix of blobs and its children's proofs, all of the one guest program; it batches its
+children's claims on the bytecode with the ones their verifications raise into the one it defers
 (`Guest.Batch.prove`). The module holds an honest prover, so no soundness statement imports it.
 -/
 
@@ -137,8 +137,8 @@ def AggregateClaims.Sorted (claims : AggregateClaims) : Bool :=
   StrictlySorted LeanXmssClaim.key claims.xmss && StrictlySorted LeanSphincsClaim.key claims.sphincs &&
     StrictlySorted (·.toList) claims.leanPcs
 
-/-- **The claims' bytes**: for leanXMSS, then leanSPHINCS, the count on eight little-endian bytes and
-each claim's key and message; for leanPCS, the count on eight little-endian bytes and each
+/-- **The claims' bytes**: for leanXMSS, then leanSPHINCS, the count on eight little-endian bytes
+and each claim's key and message; for leanPCS, the count on eight little-endian bytes and each
 statement's `40` bytes; then `0`, or `1` and the DA root. -/
 def AggregateClaims.toBytes (claims : AggregateClaims) : List UInt8 :=
   wordBytes claims.xmss.length.toUInt64 ++ claims.xmss.flatMap LeanXmssClaim.key ++
@@ -321,12 +321,11 @@ def child (iv : Digest256) (claims : AggregateClaims) (proof : AggregateProof) :
 /-- **The node an aggregation proves**: the claims it publishes, its statement and its witness, of
 the claims of `children` (each with its claims, at most `maxRecursions`), of the raw leanXMSS and
 leanSPHINCS signatures (in any order; of several on one claim, the first given is kept, valid or
-not), of the raw leanPCS statement's claims `rawLeanPcs`, in order, each its bytes with its opening proof
-(none for no raw statement), and of the blob matrix `blobs`, at the rate `2^-logInvRate` (`1` to
-`4`); the claims it publishes are `output`'s. The children's and the requested lists must be
-sorted, the raw leanPCS statement of at most `LeanPcs.maxClaimsPerStatement` claims, and the node
-within the size budget (`nodeWeight`). The checks run in this order, the first that fails giving
-the error. -/
+not), of the raw leanPCS statement's claims `rawLeanPcs` (in order, at most
+`LeanPcs.maxClaimsPerStatement`, none for no raw statement), and of the blob matrix `blobs`, at the
+rate `2^-logInvRate` (`1` to `4`); the claims it publishes are `output`'s. The children's and the
+requested lists must be sorted, and the node within the size budget (`nodeWeight`). The checks run
+in this order, the first that fails giving the error. -/
 def assemble (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))

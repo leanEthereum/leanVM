@@ -78,12 +78,11 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
-/-- **Every leanPCS statement is held**: the opening proof of each of the witness's claims is accepted
-(`LeanPcs.verify`, on its `claim` and its `openingProof`); and the declared statements are a
-sub-multiset (`IsSubMultiset`) of the raw statement, if there is one, and the entries of the
-children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). The raw
-statement is that of the witness's claims' bytes, in order (`LeanPcs.statement` of their `claim`s):
-there is one for `1` to `LeanPcs.maxClaimsPerStatement` claims, and none otherwise. -/
+/-- **Every leanPCS statement is held**: the opening proof of each of the witness's claims is
+accepted (`LeanPcs.verify`), and the declared statements are a sub-multiset (`IsSubMultiset`) of
+the raw statement and the entries of the children's lists. The raw statement is that of the
+witness's claims, in order (`LeanPcs.statement`): none unless there are `1` to
+`LeanPcs.maxClaimsPerStatement` claims. -/
 def LeanPcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ opened ∈ witness.leanPcsClaims, LeanPcs.verify opened.claim opened.openingProof = true) ∧
   IsSubMultiset statement.claims.leanPcs
