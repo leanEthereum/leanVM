@@ -7,11 +7,11 @@ import LeanVM.Ram.Decoder.CompiledLog
 import LeanVM.Ram.Decoder.CompiledReplay
 
 /-!
-# A leanPCS opening's walk, as the decoder's program runs it
+# A leanPCS opening proof's walk, as the decoder's program runs it
 
 The sibling of `Ram/Decoder/CompiledWalk.lean` for leanPCS's tree of five-word digests.
-`LeanPcs.proofOfRead` walks the opening's skeleton over the scalars and the phases of openings a
-run read. The program runs an equal form:
+`LeanPcs.proofOfRead` walks the opening proof's skeleton over the scalars and the phases of openings
+a run read. The program runs an equal form:
 
 * a digest's bytes written out before a tail (`digestBytesOnto`), on `wordBytesOnto`,
   `ksBytesOnto` and `eBytesOnto`: no list of lists flattened;
@@ -169,10 +169,10 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × �
         · dsimp only
           rw [ih, prunedK_eq, List.append_assoc]
 
-/-! ## The opening -/
+/-! ## The opening proof -/
 
-/-- **`proofOfRead`**: the opening's skeleton built from `n`, then walked from the commitment's
-tree, the front before the back. -/
+/-- **`proofOfRead`**: the opening proof's skeleton built from `n`, then walked from the
+commitment's tree, the front before the back. -/
 def proofOfReadK (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
   skelBytesK (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os []
 
@@ -185,10 +185,10 @@ end
 end LeanVM.Ram.Decoder.Pcs
 
 /-!
-# The fast decoder compiled: a leanPCS opening's walk
+# The fast decoder compiled: a leanPCS opening proof's walk
 
-A digest's bytes, a phase's pruned bytes before the back (`prunedK`), the walk of an opening's
-skeleton over what its run read (`skelBytesK`), the skeleton (`skOpen`) and the opening's proof
+A digest's bytes, a phase's pruned bytes before the back (`prunedK`), the walk of an opening proof's
+skeleton over what its run read (`skelBytesK`), the skeleton (`skOpen`) and the opening proof
 (`proofOfReadK`).
 -/
 

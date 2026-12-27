@@ -15,7 +15,7 @@ public import Security.GuestSoundness
 read each through its lemma here, and build the relation with `NodeRelation.intro`, so no proof
 depends on a condition's position. Likewise `PcsStatementsHeld`'s parts: a raw statement is its
 claims' (`raw_statement`), of `1` to `LeanPcs.maxClaimsPerStatement` claims (`raw_length`), each
-opening accepted (`raw_verify`), and the declared statements are a sub-multiset of those held
+opening proof accepted (`raw_verify`), and the declared statements are a sub-multiset of those held
 (`isSubMultiset`).
 -/
 

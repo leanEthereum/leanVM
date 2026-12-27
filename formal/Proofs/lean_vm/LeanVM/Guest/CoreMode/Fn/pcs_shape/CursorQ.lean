@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorQ
 
-  The stream cursor at every honest instance of the levels of a leanPCS opening that the stream is
-  passed down to (`cursorM_of`): the row its parameters are at and its record's cursor in the stream.
+  The stream cursor at every honest instance of the levels of a leanPCS opening proof that the
+  stream is passed down to (`cursorM_of`): the row its parameters are at and its record's cursor in
+  the stream.
 -/
 
 module
@@ -55,7 +56,8 @@ open LeanVM.Prover.Exec (maxCells)
 
 @[expose] public section
 
-/-- The functions a leanPCS opening's stream is passed down to: the levels' loop, the levels and the final level. -/
+/-- The functions a leanPCS opening proof's stream is passed down to: the levels' loop, the levels
+and the final level. -/
 def passedFns : List FnId :=
   [fn_idx% «pcs_open_loop0», fn_idx% «pcs_level__L1_L6», fn_idx% «pcs_level__L0_L5»,
       fn_idx% «pcs_final»]
@@ -88,8 +90,8 @@ public section
 theorem lkSrc_open : ∀ p ∈ CoreMode.FnReg.lkSrc, p.1 = fn_idx% «pcs_open» ∧ V.n p.2 = openStream := by
   decide +kernel
 
-/-- **The functions with a passed stream in the registry** (`FnReg.lkLoops`) are those the opening's stream is
-passed down to. -/
+/-- **The functions with a passed stream in the registry** (`FnReg.lkLoops`) are those the opening
+proof's stream is passed down to. -/
 theorem lkLoops_passed : ∀ p ∈ CoreMode.FnReg.lkLoops, p.1 ∈ passedFns := by
   decide +kernel
 

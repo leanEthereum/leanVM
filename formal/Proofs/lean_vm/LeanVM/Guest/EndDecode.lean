@@ -27,8 +27,8 @@ through the tables (`Located.statesTable`), each call given the valuation by pla
 frame at which the run entered its callee, its self test passing there (decided,
 `Located.selfTest`) and its argument and return words the call's. So each leanXMSS and leanSPHINCS signature is read off the frames of its check,
 the DA matrix off `da_verify`'s and its callees' frames, each child's proof off its `verify_sub`
-frame and the memory (`VerifySub.vsBytesOf`), each raw leanPCS statement's claims and openings off
-its `verify_lean_pcs_statement` frame, its callees' and the memory (`B1.Pcs.pcsWitOf`), the
+frame and the memory (`VerifySub.vsBytesOf`), each raw leanPCS statement's claims and opening proofs
+off its `verify_lean_pcs_statement` frame, its callees' and the memory (`B1.Pcs.pcsWitOf`), the
 batching's hints off `aggregate_claims`' frame and the memory.
 -/
 

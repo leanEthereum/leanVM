@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 
 /-- **The budget**: `main`'s words (`mainWords`) at the static bounds `SB`, `SK`,
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r` and
-`verify_lean_pcs_statement`'s words `pcsW` a raw statement and `pcsWS` an opening, and its
+`verify_lean_pcs_statement`'s words `pcsW` a raw statement and `pcsWS` an opening proof, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
 `kidStLin (c5 op) (s5 op)`, the children's proofs' loop's `kidPfLin (v5 op)` and the jump table's `jt`. -/
 def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) (ω : Opcode → FnId → ℕ)
@@ -70,7 +70,7 @@ theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Hold
 
 /-- **`main`'s raw leanPCS statements' loop's instructions** on its honest tree, statement `j`'s
 `verify_lean_pcs_statement` tree of the shape of a statement at its claims' sizes: the loop's frame and `pcsA` per
-statement, `pcsS` per opening. -/
+statement, `pcsS` per opening proof. -/
 theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
     (hPw : ∀ j (hj : j < w.pcsStatements.length) (t : Tree), Pws j t →

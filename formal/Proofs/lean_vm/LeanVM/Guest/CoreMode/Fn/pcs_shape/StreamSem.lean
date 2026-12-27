@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.StreamSem
 
   The semantic contracts' obligations (`CoreMode.SemF`) of the functions that read a leanPCS
-  opening's stream and of `pcs_open`, which enters them.
+  opening proof's stream and of `pcs_open`, which enters them.
 -/
 
 module

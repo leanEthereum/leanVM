@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.StreamLk
 
   The passed stream's families, sound (`EndExec.LkFnOk`): the levels and the final level of a
-  leanPCS opening, and the levels' loop, which reads nothing through the stream.
+  leanPCS opening proof, and the levels' loop, which reads nothing through the stream.
 -/
 
 module

@@ -7,13 +7,14 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 /-!
 # `lean-pcs-diff`: the statement's leanPCS verifier against the Rust's, compiled
 
-`lake exe lean-pcs-diff <dir>` reads the openings the Rust makes (`scripts/export-lean-pcs-rust.sh`,
-which documents the files) and checks, for `2^n` words at each `n` of `sizes.txt`, that the claim is
-of `n` variables, and that on every case of `cases.txt`, the Rust's opening and changes to its claim
-and to its proof, at least one rejected, `LeanPcs.verify` gives the Rust's verdict. The changes are
-another version, a number of variables outside the sizes, a claim or a proof of another length, a
-byte that the verifier reads from neither end, a root whose sixth word is not zero, and one byte
-changed at positions spread over the scalars and over the whole proof.
+`lake exe lean-pcs-diff <dir>` reads the opening proofs the Rust makes
+(`scripts/export-lean-pcs-rust.sh`, which documents the files) and checks, for `2^n` words at each
+`n` of `sizes.txt`, that the claim is of `n` variables, and that on every case of `cases.txt`, the
+Rust's opening proof and changes to its claim and to its proof, at least one rejected,
+`LeanPcs.verify` gives the Rust's verdict. The changes are another version, a number of variables
+outside the sizes, a claim or a proof of another length, a byte that the verifier reads from neither
+end, a root whose sixth word is not zero, and one byte changed at positions spread over the scalars
+and over the whole proof.
 
 Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
 the Rust's (`statement.bin`), and so are those of 6 and of 16 copies of the first claim
@@ -74,7 +75,8 @@ def runCase (claim proof : List UInt8) (line : String) : Option (String × Bool)
 /-- The cases the verifier runs on at once, each on a thread of its own. -/
 def jobs : Nat := 8
 
-/-- The openings of `2^n` words: their cases, and how many have another verdict than the Rust's. -/
+/-- The opening proofs of `2^n` words: their cases, and how many have another verdict than the
+Rust's. -/
 def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) := do
   let claim ← readBytes (dir ++ "/claim.bin")
   let proof ← readBytes (dir ++ "/proof.bin")

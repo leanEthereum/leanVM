@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.Pcs.Ladder
 
-  The levels of a leanPCS opening in closed form, for every size.
+  The levels of a leanPCS opening proof in closed form, for every size.
 -/
 
 module
@@ -19,7 +19,7 @@ variables (`6` then `5`) at the rate exponent `levelRate i` (`1`, then `4 i - 1`
 `levelQueries n i` queries and a fold grind of `levelFoldGrind n i` bits, the tables' entries.
 A kernel check of every size ranges over `sizes`, and its reader cites `mem_sizes`.
 
-What a run of the opening meets, in these terms:
+What a run of the opening proof meets, in these terms:
 
 * `levelVars n i`: the variables left after level `i`'s folds, `residualVars n` after the last
   (`levelVars_last`), the final polynomial's;
@@ -95,7 +95,7 @@ theorem levelsOf_eq_cons {n : ℕ} (h16 : 16 ≤ n) :
   refine congrArg _ (List.map_congr_left fun i _ ↦ ?_)
   simp only [Function.comp_apply, Nat.succ_eq_add_one, Nat.add_comm]
 
-/-! ## What a run of the opening meets -/
+/-! ## What a run of the opening proof meets -/
 
 /-- The variables left after the folds of level `i`. -/
 def levelVars (n i : ℕ) : ℕ := n - 6 - 5 * i

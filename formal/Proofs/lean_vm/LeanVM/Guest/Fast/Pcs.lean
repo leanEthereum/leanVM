@@ -10,8 +10,8 @@ import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 /-!
 # A raw leanPCS statement's witness, its frames numbered
 
-`B1.Pcs.pcsWitOf rd σ V` reads a raw leanPCS statement's claims and openings off the frame map `V`,
-every frame by its callee's index. Each index it names is a function's (`canon_levelFn`,
+`B1.Pcs.pcsWitOf rd σ V` reads a raw leanPCS statement's claims and opening proofs off the frame map
+`V`, every frame by its callee's index. Each index it names is a function's (`canon_levelFn`,
 `canon_treeFn`, `canon_leafFn`, `canon_queriesFn`, `canon_pcsPathName`, `witness_lists_canon`), so
 it reads the same off any frame map that agrees with `V` at the functions' indices
 (`pcsWitOf_congr`), and off `V` read through `canonIndex` (**`pcsWitOf_canon`**): the form the
@@ -70,7 +70,7 @@ theorem canon_pcsPathName {c w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 
     canonIndex (pcsPathName c w) = pcsPathName c w :=
   canon_of_all witness_lists_canon.1 (ppPlace_shape w hw1 hw4 c hc).1
 
-/-- The windows of a level of an opening of `2^n` words, `16 ≤ n ≤ 32`: one to four. -/
+/-- The windows of a level of an opening proof of `2^n` words, `16 ≤ n ≤ 32`: one to four. -/
 theorem levelWindows_range {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     1 ≤ levelWindows n i ∧ levelWindows n i ≤ 4 :=
   ⟨(levelTables h16 h32 hi).windows_pos,

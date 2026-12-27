@@ -7,17 +7,17 @@ import LeanVM.Ram.Price.Decoder.LinkWalk
 import LeanVM.Ram.Price.Decoder.LinkConst
 
 /-!
-# The decoder compiled: a leanPCS opening's walk
+# The decoder compiled: a leanPCS opening proof's walk
 
-The sibling of `Ram/Price/Decoder/LinkWalk.lean` for leanPCS. The walk of an opening's skeleton
-over what its run read (`skelBytesK`, `Ram/Decoder/PcsWalk.lean`) within its bound, on a skeleton
-that fits (`OpFit`) and phases of at most `512` openings whose leaves have at most `96` words and
-positions below `2^64` (**`skelBytesK_price_le`**): `7000` an operation, `20000` a commitment,
-`60000` an opening's operation, and for the openings read, `430400` each (its part of the pruned
-bytes: its row and a sibling a level) and `1300` times the square of each phase's number, for the
-scans that find each position's leaf and first opening.
+The sibling of `Ram/Price/Decoder/LinkWalk.lean` for leanPCS. The walk of an opening proof's
+skeleton over what its run read (`skelBytesK`, `Ram/Decoder/PcsWalk.lean`) within its bound, on a
+skeleton that fits (`OpFit`) and phases of at most `512` openings whose leaves have at most `96`
+words and positions below `2^64` (**`skelBytesK_price_le`**): `7000` an operation, `20000` a
+commitment, `60000` an opening's operation, and for the openings read, `430400` each (its part of
+the pruned bytes: its row and a sibling a level) and `1300` times the square of each phase's number,
+for the scans that find each position's leaf and first opening.
 
-* **`proofOfReadK_price_le`**: an opening's proof, its skeleton built from `n`;
+* **`proofOfReadK_price_le`**: an opening proof, its skeleton built from `n`;
 * `openWalkBound_le`: `openWalkBound n` is at most `348000000`, for `16 ≤ n ≤ 32`.
 -/
 
@@ -174,7 +174,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest320 × ℕ
           link_norm
           omega
 
-/-- **A leanPCS opening's proof**: the skeleton built from `n`, then the walk over the scalars
+/-- **A leanPCS opening proof**: the skeleton built from `n`, then the walk over the scalars
 and the phases of openings. -/
 theorem proofOfReadK_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (root : Digest320)
     (xs : List E) (os : List (List Opening)) (hos : OpeningsFit os) :
@@ -201,13 +201,13 @@ theorem proofOfReadK_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (root 
   link_norm
   omega
 
-/-! ## An opening of `2^n` words -/
+/-! ## An opening proof of `2^n` words -/
 
-/-- The squares of the levels' numbers of queries of an opening of `2^n` words. -/
+/-- The squares of the levels' numbers of queries of an opening proof of `2^n` words. -/
 def openSquareCount (n : ℕ) : ℕ :=
   ((List.range (levelCount n)).map fun i ↦ levelQueries n i * levelQueries n i).sum
 
-/-- **The bound on the price of the proof of an opening of `2^n` words**: the skeleton built and
+/-- **The bound on the price of an opening proof of `2^n` words**: the skeleton built and
 walked, `430400` a query, `1300` times the square of each level's number of queries. -/
 def openWalkBound (n : ℕ) : ℕ :=
   9300000 + openQueryCount n * 430400 + openSquareCount n * 1300

@@ -15,10 +15,10 @@ import LeanVM.Guest.Data.ValNames.«pcs_queries__L»
 import LeanVM.Guest.Data.ValNames.«pcs_queries__L_loop0»
 
 /-!
-# A raw leanPCS statement's claims and openings, off the sites
+# A raw leanPCS statement's claims and opening proofs, off the sites
 
 `pcsWitR T d L fo` reads what a `verify_lean_pcs_statement` call checked (`B1.Pcs.pcsWitOf`:
-each claim's bytes with its opening's proof) off its frame `fo`, the dictionary `d` an argument and
+each claim's bytes with its opening proof) off its frame `fo`, the dictionary `d` an argument and
 every frame word at the sites' cells:
 
 * a frame's words at a site's run of cells (`siteWords`);
@@ -29,7 +29,7 @@ every frame word at the sites' cells:
   siblings of its position off the memory where its tie reaches the cap (`capDownR`, `capPathR`,
   `withCapR`), and their openings rebuilt (`fullFromP`: `LeanPcs.fullOpenings` with the cap's
   siblings given, `fullFromP_eq`), one a sampled query by its mark (`queryMarksR`): `pcsPhaseR`;
-* the levels (`pcsLevelR`, `pcsLevelsR`), a claim's bytes (`claimBytesL`) and its opening
+* the levels (`pcsLevelR`, `pcsLevelsR`), a claim's bytes (`claimBytesL`) and its opening proof
   (`pcsOpeningR`), the statement's claims (`pcsOpeningsR`).
 
 **`pcsWitR_eq`**: off a lane table of `256` powers and a logarithm, the reader is `pcsWitOf` of the
@@ -233,7 +233,7 @@ def pcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
       (withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws) []).toArray
     queries (levelQueries n i) 0
 
-/-- **The phase of level `i` of the opening of `2^n` words** (`pcsLevelOf`), off `pcs_open`'s
+/-- **The phase of level `i` of the opening proof of `2^n` words** (`pcsLevelOf`), off `pcs_open`'s
 words `ow`: its chain, shape, point, stream and `pcs_final`'s returns. -/
 def pcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
     (ow : Array E) (tabs : E) (i : ℕ) : List LeanPcs.Opening :=
@@ -276,7 +276,7 @@ def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
     (wordR d L (p.limb 0 * addressOfIndex 3)).c0.lane,
     (wordR d L (p.limb 0 * addressOfIndex 4)).c0.lane]
 
-/-- **One claim of a statement and its opening** (`pcsOpeningOf`), off its `pcs_claim_opening`
+/-- **One claim of a statement and its opening proof** (`pcsOpeningOf`), off its `pcs_claim_opening`
 call at `hl`. -/
 def pcsOpeningR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (hl tabs : E) : OpenedPcsClaim :=
@@ -300,7 +300,7 @@ def pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
   | m + 1, c =>
     pcsOpeningR T d L (hashPtr hl c) tabs :: pcsOpeningsR T d L hl tabs m (c + 1)
 
-/-- **The claims and openings a `verify_lean_pcs_statement` call checked, off its frame `fo`**
+/-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked, off its frame `fo`**
 (`pcsWitOf`). -/
 def pcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List OpenedPcsClaim :=
@@ -946,7 +946,7 @@ theorem pcsWords_run {f k n : ℕ} (hk : k + n ≤ pcsWordsList.length)
   fun t ht ↦ by rw [pcsWords_at (by omega), hf t ht]
 
 include hls hdl in
-/-- **A level's phase of an opening off the sites is the witness's** (`pcsLevelOf`). -/
+/-- **A level's phase of an opening proof off the sites is the witness's** (`pcsLevelOf`). -/
 theorem pcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val} {ow : Array E}
     (how : OpenWords ow σo) (tabs : E) {i : ℕ} (hi : i < levelCount n) :
     pcsLevelR cellTabs d L n ow tabs i = pcsLevelOf (rdR d L) (framesR d L) n σo tabs i := by
@@ -1021,7 +1021,7 @@ theorem claimBytesL_eq (n : ℕ) (point crec : E) :
   rfl
 
 include hls hdl in
-/-- **A claim and its opening off the sites are the witness's** (`pcsOpeningOf`). -/
+/-- **A claim and its opening proof off the sites are the witness's** (`pcsOpeningOf`). -/
 theorem pcsOpeningR_eq (hl tabs : E) :
     pcsOpeningR cellTabs d L hl tabs = pcsOpeningOf (rdR d L) (framesR d L) hl tabs := by
   generalize hσc' : framesR d L (fn_idx% «pcs_claim_opening») [hl, tabs] [] = σc

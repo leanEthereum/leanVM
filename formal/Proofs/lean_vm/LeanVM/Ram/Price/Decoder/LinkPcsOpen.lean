@@ -19,15 +19,15 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # The decoder's readers within their bounds: a raw leanPCS statement
 
-The readers of a raw leanPCS statement's claims and openings (`Guest/DecodeR/Pcs.lean`) compiled,
-under `ReadOK`, on the two lower layers `LinkPcsPath.lean` and `LinkPcsFull.lean`:
+The readers of a raw leanPCS statement's claims and opening proofs (`Guest/DecodeR/Pcs.lean`)
+compiled, under `ReadOK`, on the two lower layers `LinkPcsPath.lean` and `LinkPcsFull.lean`:
 
 * `LevelFit n i`: what the prices take of a level's shape, from the ladder's tables
   (`levelFit`);
 * the shape's small functions (`levelCapDepth_price_le`, `levelWindows_price_le`,
   `treeShapeArgs_price_le`, the pointers into the records);
 * **`pcsWalkR_le`**: a level's walked paths, `walkedM` a query;
-* **`pcsOpeningR_le`**, **`pcsWitR_le`**: a claim with its opening within `openingM`, and a
+* **`pcsOpeningR_le`**, **`pcsWitR_le`**: a claim with its opening proof within `openingM`, and a
   statement's claims, `openingM` each;
 * **`rawPcsR_le`**, **`rawPcsListR_le`**: a raw statement off `main`'s frame and the raw
   statements' loop, the slot's search, the statement's cells, the window table and the chain
@@ -61,7 +61,7 @@ structure LevelFit (n i : ℕ) : Prop where
   cap : levelCapDepth n i + qw * levelWindows n i = levelDepth n i
   capDepth : levelCapDepth n i < pcsCapMin + Guest.B1.Pcs.pcsCaps
 
-/-- **Every level of an opening of `2^n` words fits**, for `16 ≤ n ≤ 32`. -/
+/-- **Every level of an opening proof of `2^n` words fits**, for `16 ≤ n ≤ 32`. -/
 theorem levelFit {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     LevelFit n i := by
   obtain ⟨-, hq, -, -, hd⟩ := LeanPcs.level_bounds h16 h32 hi
@@ -148,7 +148,7 @@ theorem treeShapeArgs_price_le {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8)
   link_norm
   link_omega
 
-/-- A level's record in the opening's chain. -/
+/-- A level's record in the opening proof's chain. -/
 theorem levelRecPtr_price_le (chain : E) {i : ℕ} (hi : i ≤ 8) :
     Auto.LeanVM.Guest.B1.Pcs.levelRecPtr.c0.price chain i ≤ 152000 := by
   have hlv : Guest.B1.Pcs.pcsLv ≤ 16 := by decide
@@ -329,8 +329,8 @@ theorem residualVars_price_le {n : ℕ} (hn : n ≤ 32) :
   link_norm
   link_omega
 
-/-- **The phase of a level of an opening** off `pcs_open`'s words: the level's record and shape
-cells, its `pcs_level` call's frame (`pcs_final`'s at the last level) and four words, its
+/-- **The phase of a level of an opening proof** off `pcs_open`'s words: the level's record and
+shape cells, its `pcs_level` call's frame (`pcs_final`'s at the last level) and four words, its
 `pcs_tree` call's frame, then the phase. -/
 theorem pcsLevelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ}
     (h16 : 16 ≤ n)
@@ -406,7 +406,7 @@ theorem pcsLevelR_fit {n i : ℕ} (h16 : 16 ≤ n)
   dsimp only
   split <;> exact pcsPhaseR_fit hf T d L _ _ _
 
-/-! ## An opening's levels -/
+/-! ## An opening proof's levels -/
 
 /-- The levels `i, i + 1, …`, `m` of them: each level's queries' openings, each fitting. -/
 theorem pcsLevelsR_fit {n : ℕ} (h16 : 16 ≤ n)
@@ -429,7 +429,7 @@ def pcsLevelsM (cW n : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
   | m + 1, i => phaseM cW n i + pcsLevelsM cW n m (i + 1)
 
-/-- **The phases of the levels `i, i + 1, …` of an opening**, `m` of them. -/
+/-- **The phases of the levels `i, i + 1, …` of an opening proof**, `m` of them. -/
 theorem pcsLevelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n : ℕ}
     (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (ow : Array E) (tabs : E) : ∀ (m i : ℕ), i + m ≤ levelCount n →
@@ -453,8 +453,8 @@ theorem pcsLevelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
     link_norm
     link_omega
 
-/-- A query's part of an opening's price: a walked path, the cap's siblings at the deepest cap,
-an opening rebuilt, a mark. -/
+/-- A query's part of an opening proof's price: a walked path, the cap's siblings at the deepest
+cap, an opening rebuilt, a mark. -/
 def perQM (cW : ℕ) : ℕ :=
   Pcs.walkedM cW + (pcsCapMin + Guest.B1.Pcs.pcsCaps) * Pcs.capNodeM cW + Pcs.capTopM +
     Pcs.fullStepM +
@@ -597,16 +597,16 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
   link_norm
   link_omega
 
-/-! ## A claim and its opening -/
+/-! ## A claim and its opening proof -/
 
-/-- **The bound on a claim with its opening**: `perQM` a query of at most `492`, `fullAccM` a pair
-of queries of a level, the walk of the proof, and the frames, words and bytes around them. -/
+/-- **The bound on a claim with its opening proof**: `perQM` a query of at most `492`, `fullAccM` a
+pair of queries of a level, the walk of the proof, and the frames, words and bytes around them. -/
 def openingM (cW : ℕ) : ℕ :=
   492 * perQM cW + Pcs.fullAccM * 100000 + 348000000 + 250 * cW + 16500000
 
-/-- **A claim with its opening** off its `pcs_claim_opening` call: the claim's and `pcs_open`'s
-frames and words, the commitment and the claim's bytes, the scalars, the levels' phases, the walk
-of the proof. -/
+/-- **A claim with its opening proof** off its `pcs_claim_opening` call: the claim's and
+`pcs_open`'s frames and words, the commitment and the claim's bytes, the scalars, the levels'
+phases, the walk of the proof. -/
 theorem pcsOpeningR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (hl tabs : E) :
     pcsOpeningRC.price T d L hl tabs ≤ openingM cW := by
@@ -721,7 +721,7 @@ theorem length_pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (hl t
   | 0, _ => rfl
   | m + 1, c => by rw [pcsOpeningsR, List.length_cons, length_pcsOpeningsR T d L hl tabs m (c + 1)]
 
-/-- **The claims `c, c + 1, …` of a statement with their openings**, `m` of them, each within
+/-- **The claims `c, c + 1, …` of a statement with their opening proofs**, `m` of them, each within
 `openingM`. -/
 theorem pcsOpeningsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (hl tabs : E) :
@@ -745,7 +745,7 @@ theorem pcsOpeningsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
     link_norm
     link_omega
 
-/-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its frame: its
+/-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked**, off its frame: its
 three words, then each of its `k ≤ 16` claims within `openingM`. -/
 theorem pcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (fo : Option K) :

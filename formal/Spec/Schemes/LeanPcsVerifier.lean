@@ -7,9 +7,9 @@ public import Spec.Verifier.Whir
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the value `f` takes at a point that the
-commitment fixes. The opening is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of these two
-claims, batched by a challenge `ε`, at parameters chosen for a target of `securityBits` bits of
-security, with three differences:
+commitment fixes. The opening proof is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of
+these two claims, batched by a challenge `ε`, at parameters chosen for a target of `securityBits`
+bits of security, with three differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`takeRoot`);
@@ -17,7 +17,7 @@ security, with three differences:
   (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
-It is not zero knowledge: an opening reveals linear functions of the words.
+It is not zero knowledge: an opening proof reveals linear functions of the words.
 
 Nothing is proved of leanPCS (`formal/LIMITATIONS.md`, the leanPCS item): `securityBits` is the
 target its parameters were chosen for.
@@ -126,7 +126,7 @@ def foldGrindingTable : List (List Nat) := [
   [16, 7, 8, 3], [14, 8, 9, 7], [15, 9, 10, 11], [16, 10, 12, 15, 12], [15, 11, 13, 4, 8],
   [16, 12, 14, 5, 13], [16, 13, 15, 6, 8], [16, 14, 16, 7, 9], [16, 15, 8, 8, 10, 14]]
 
-/-- One level of the opening: a level of leanVM's opening, and its fold grind. -/
+/-- One level of the opening proof: a level of leanVM's opening, and its fold grind. -/
 structure Level where
   /-- `ℓ_i`, `ν_i` and `ω_i`: the fold rounds, the rate exponent and the queries. -/
   whir : Whir.Level
@@ -368,7 +368,7 @@ def foldRounds (bits : Nat) : Nat → E → VerifierProgram (List E × E)
     let (point, final) ← foldRounds bits rounds (polyEval message challenge)
     return (challenge :: point, final)
 
-/-- **One level of the opening and every level after it**: leanVM's `whirLevels`, with a grind
+/-- **One level of the opening proof and every level after it**: leanVM's `whirLevels`, with a grind
 before each fold challenge of a level (`foldRounds`). -/
 def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     Nat → List Level → WhirState → VerifierProgram Unit
@@ -411,10 +411,10 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevels logN laneFolds evaluateBasis (index + 1) rest s
 
-/-- **The verifier's program of the opening** on `levels` of the claim `(point, value)` and of the
-out-of-domain claim `(oodPoint, oodValue)` on `2^n` words, the root of level `0` being commitment
-`0`: a challenge `ε` batches the two claims, the target `value + ε oodValue` and the weight
-`eq(point, ·) + ε eq(oodPoint, ·)`. -/
+/-- **The verifier's program of the opening proof** on `levels` of the claim `(point, value)` and of
+the out-of-domain claim `(oodPoint, oodValue)` on `2^n` words, the root of level `0` being
+commitment `0`: a challenge `ε` batches the two claims, the target `value + ε oodValue` and the
+weight `eq(point, ·) + ε eq(oodPoint, ·)`. -/
 def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (oodPoint : List E)
     (oodValue : E) : VerifierProgram Unit := do
   let epsilon ← VerifierProgram.sampleChallenge
@@ -486,17 +486,17 @@ def oodPointWith (n : Nat) (root : Digest320) : M (List E) :=
       [version.toUInt8, n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
     pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
 
-/-- **The sponge's seed of an opening**, over `π`, as leanVM's `spongeSeedWith`: `π` of its seed
-input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the IV
-and its fifth the first word of the public input, the others zero. -/
+/-- **The sponge's seed of an opening proof**, over `π`, as leanVM's `spongeSeedWith`: `π` of its
+seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
+IV and its fifth the first word of the public input, the others zero. -/
 def claimSeedWith (claim : PcsClaim) : M KeccakState := do
   let digest ← shake256_320With π claim.encode
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
-/-- **What the verifier read of an accepted opening** of `claim` on `2^n` words, over `π` (`Read`),
-or none if the opening is rejected. It rejects a size with no levels, and otherwise runs
-`verifyWhir` from `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of `2^(ℓ_0)`
-words. Every byte of the proof must be read. -/
+/-- **What the verifier read of an accepted opening proof** of `claim` on `2^n` words, over `π`
+(`Read`), or none if the opening proof is rejected. It rejects a size with no levels, and otherwise
+runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of
+`2^(ℓ_0)` words. Every byte of the proof must be read. -/
 def verifyReadWith (claim : PcsClaim) (proof : Proof) : M (Option Read) :=
   let n := claim.point.length
   let commitment := claim.commitment
@@ -512,7 +512,7 @@ def verifyReadWith (claim : PcsClaim) (proof : Proof) : M (Option Read) :=
   | _ => pure none
 
 /-- **The verifier on bytes**, over `π`: whether `bytes` encode a claim (`PcsClaim.decode`) whose
-opening `proof` is accepted (`verifyReadWith`). -/
+opening proof `proof` is accepted (`verifyReadWith`). -/
 def verifyBytesWith (bytes proof : Bytes) : M Bool :=
   match PcsClaim.decode bytes with
   | none => pure false
@@ -551,7 +551,7 @@ end Statement
 
 /-! ## Over Keccak-f[1600] -/
 
-/-- **The verifier**: whether the opening `proof` of the claim that `bytes` encode is accepted
+/-- **The verifier**: whether the opening proof `proof` of the claim that `bytes` encode is accepted
 (`verifyBytesWith`). -/
 def verify (bytes proof : Bytes) : Bool :=
   Id.run (verifyBytesWith (M := Id) keccakF1600 bytes proof)

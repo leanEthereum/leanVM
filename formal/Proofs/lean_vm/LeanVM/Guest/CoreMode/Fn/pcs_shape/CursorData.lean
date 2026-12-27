@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorData
 
-  The cursor family's data: for each level function of a leanPCS opening, the kind of rows it can be
-  at, its listed count values and its cursor values.
+  The cursor family's data: for each level function of a leanPCS opening proof, the kind of rows it
+  can be at, its listed count values and its cursor values.
 -/
 
 module

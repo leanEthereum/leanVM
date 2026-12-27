@@ -9,12 +9,12 @@ import LeanVM.Ram.Decoder.CompiledReplay
 import LeanVM.Ram.Decoder.CompiledFlat
 
 /-!
-# The fast decoder compiled: a raw leanPCS statement's claims and openings
+# The fast decoder compiled: a raw leanPCS statement's claims and opening proofs
 
 `Guest/DecodeR/Pcs.lean`: a frame's words at a site (`siteWords`), a hashed window's data
 (`shakeDataR`), a walked path (`pathWitnessR`, `walkedAtP`), a level's walked paths and its phase
-of openings (`pcsWalkR`, `pcsPhaseR`, `pcsLevelR`), a claim with its opening (`pcsOpeningR`) and
-a statement's (`pcsWitR`). The opening's proof is written by the walk of
+of openings (`pcsWalkR`, `pcsPhaseR`, `pcsLevelR`), a claim with its opening proof (`pcsOpeningR`)
+and a statement's (`pcsWitR`). The opening proof is written by the walk of
 `Ram/Decoder/PcsWalk.lean` (`proofOfRead_eq`).
 -/
 

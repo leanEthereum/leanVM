@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Pcs.Counts
 
-  What a run of a leanPCS opening reads, counted along its skeleton: its scalars, and each
+  What a run of a leanPCS opening proof reads, counted along its skeleton: its scalars, and each
   opening's queries, their leaves, their paths and their positions' range, for every size.
 -/
 
@@ -11,7 +11,7 @@ public import LeanVM.Guest.Pcs.SkelBytes
 public import LeanVM.Protocol.Pcs.OpenLength
 
 /-!
-# The counts and the ranges of an opening's run
+# The counts and the ranges of an opening proof's run
 
 A typed run that returns performs its program's skeleton (`fits_typedHist`), and the skeleton
 fixes what the run takes: the scalars (`skScalars`: one a read and a nonce, two a commitment's
@@ -23,13 +23,13 @@ sampled at (`skQueries`).
   give, its leaves and paths of its commitment's shape;
 * `SkQuery.Opens.length`, `SkQuery.Opens.lt`: such a phase has one opening a query, at positions
   below `2^depth` (`length_positionsOf`, `positionsOf_lt`);
-* `openScalars n`, `openQueries n`: the scalars and the openings of an opening of `2^n` words;
+* `openScalars n`, `openQueries n`: the scalars and the openings of an opening proof of `2^n` words;
   `openScalars_le`: at most `137` scalars;
-* **`whirOpen_reads`**: a typed run of the opening of `2^n` words takes exactly `openScalars n`
-  scalars and `levelCount n` phases, phase `i` of `levelQueries n i` openings, each a leaf of
-  `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
+* **`whirOpen_reads`**: a typed run of the opening proof of `2^n` words takes exactly
+  `openScalars n` scalars and `levelCount n` phases, phase `i` of `levelQueries n i` openings, each
+  a leaf of `levelWidth i` words and a path of `levelDepth n i` siblings at a position below
   `2^(levelDepth n i)`;
-* `openQueryCount_le`: an opening has at most `492` queries.
+* `openQueryCount_le`: an opening proof has at most `492` queries.
 -/
 
 @[expose] public section
@@ -247,15 +247,15 @@ end Run
 
 /-! ## Every size -/
 
-/-- The scalars an opening of `2^n` words reads. -/
+/-- The scalars an opening proof of `2^n` words reads. -/
 def openScalars (n : ℕ) : ℕ := skScalars (skOpen n)
 
-/-- The openings of an opening of `2^n` words, from the commitment's tree. -/
+/-- The openings of an opening proof of `2^n` words, from the commitment's tree. -/
 def openQueries (n : ℕ) : List SkQuery := skQueries (skOpen n) 0 [(levelDepth n 0, 64, 64)]
 
-/-- Whether the opening of `2^n` words opens, at level `i`, a tree of height `levelDepth n i` and
-leaves of `levelWidth i` words, carried whole, at `levelQueries n i` positions of as many bits as
-the tree is high, drawn from enough challenges. -/
+/-- Whether the opening proof of `2^n` words opens, at level `i`, a tree of height `levelDepth n i`
+and leaves of `levelWidth i` words, carried whole, at `levelQueries n i` positions of as many bits
+as the tree is high, drawn from enough challenges. -/
 def openQueriesCheck (n : ℕ) : Bool :=
   ((openQueries n).all fun q ↦ decide (q.depth = q.height ∧ 1 ≤ q.depth ∧ q.depth ≤ 192 ∧
       sqSamples q.depth q.count q.count ≤ q.context)) &&
@@ -268,14 +268,14 @@ private theorem openQueriesCheck_all : sizes.all openQueriesCheck = true := by d
 private theorem openScalarsCheck_all :
     sizes.all (fun n ↦ decide (openScalars n ≤ 137)) = true := by decide +kernel
 
-/-- **An opening of `2^n` words reads at most `137` scalars**, for `16 ≤ n ≤ 32`. -/
+/-- **An opening proof of `2^n` words reads at most `137` scalars**, for `16 ≤ n ≤ 32`. -/
 theorem openScalars_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openScalars n ≤ 137 :=
   of_decide_eq_true (List.all_eq_true.mp openScalarsCheck_all n (mem_sizes h16 h32))
 
-/-- **What a typed run of the opening of `2^n` words takes**, from the commitment's tree: exactly
-`openScalars n` scalars and `levelCount n` phases of openings; phase `i` has `levelQueries n i`
-openings, each a leaf of `levelWidth i` words and a path of `levelDepth n i` siblings, at a
-position below `2^(levelDepth n i)`. -/
+/-- **What a typed run of the opening proof of `2^n` words takes**, from the commitment's tree:
+exactly `openScalars n` scalars and `levelCount n` phases of openings; phase `i` has
+`levelQueries n i` openings, each a leaf of `levelWidth i` words and a path of `levelDepth n i`
+siblings, at a position below `2^(levelDepth n i)`. -/
 theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
     (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
     {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
@@ -318,13 +318,14 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
   rw [hw, hr] at this
   omega
 
-/-- The queries of an opening of `2^n` words, over its levels. -/
+/-- The queries of an opening proof of `2^n` words, over its levels. -/
 def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum
 
 private theorem openQueryCountCheck_all :
     sizes.all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
 
-/-- **An opening of `2^n` words has at most `492` queries**, over its levels, for `16 ≤ n ≤ 32`. -/
+/-- **An opening proof of `2^n` words has at most `492` queries**, over its levels, for
+`16 ≤ n ≤ 32`. -/
 theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 492 :=
   of_decide_eq_true (List.all_eq_true.mp openQueryCountCheck_all n (mem_sizes h16 h32))
 

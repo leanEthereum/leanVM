@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Fam
 
   The residual families of the functions that read the leanPCS shape record (`CoreMode/FnReg.lean`):
-  the rows families, and the cursor families of those that read the opening's stream.
+  the rows families, and the cursor families of those that read the opening proof's stream.
 -/
 
 module

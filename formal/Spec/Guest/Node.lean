@@ -12,11 +12,11 @@ public import Spec.Data.Bytecode
 
 A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, leanPCS
 statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
-(`NodeWitness`: raw signatures, raw leanPCS statements with their openings, a blob matrix, children
-carrying proofs, the batching's hints). Its public input is its statement's digest under an IV
-(`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest program is
-`guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`, and what a
-proof of it names, are `Security/GuestSoundness.lean`'s.
+(`NodeWitness`: raw signatures, raw leanPCS statements with their opening proofs, a blob matrix,
+children carrying proofs, the batching's hints). Its public input is its statement's digest under an
+IV (`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest program
+is `guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`, and what
+a proof of it names, are `Security/GuestSoundness.lean`'s.
 
 The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
@@ -157,7 +157,7 @@ structure Child where
   freshClaim : BytecodeClaim
   proof : Proof
 
-/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening. -/
+/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening proof. -/
 structure OpenedPcsClaim where
   claim : Bytes
   opening : Proof
@@ -184,14 +184,14 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- A raw leanPCS opening's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
-holds one raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`) and no more
-openings. -/
+/-- A raw leanPCS opening proof's weight on the size budget: a sixteenth of `nodeBudget`, so that a
+node holds one raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`) and no more
+opening proofs. -/
 def rawPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
-leanXMSS and leanSPHINCS signatures and raw leanPCS openings (over all its raw statements), and
-the number of entries of its children's three lists. -/
+leanXMSS and leanSPHINCS signatures and raw leanPCS opening proofs (over all its raw statements),
+and the number of entries of its children's three lists. -/
 def nodeWeight (children blobRows xmss sphincs pcsOpenings childClaims : Nat) : Nat :=
   8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawPcsWeight * pcsOpenings +
     childClaims

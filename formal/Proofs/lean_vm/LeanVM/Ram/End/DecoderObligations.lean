@@ -13,8 +13,8 @@ import LeanVM.Guest.B1.Pcs.Sound
 **`decoderObligations_hold`**: `DecoderObligations`. `sp_layer`'s calls are in its relation
 (`layer_obligation_proved`: a located call runs its body at some frame, `Program.RelL`, so its words are
 in `sp_layer`'s relation, `sp_layer_sem_iff`), the claim lists' statements (`B1.Digest.claim_list_digest_sound`,
-`B1.Digest.child_claim_list_digest_sound`), and `verify_lean_pcs_statement`'s on the claims and openings read
-off the frames (`B1.Pcs.pcsSoundW`).
+`B1.Digest.child_claim_list_digest_sound`), and `verify_lean_pcs_statement`'s on the claims and
+opening proofs read off the frames (`B1.Pcs.pcsSoundW`).
 -/
 
 namespace LeanVM.Ram.End
