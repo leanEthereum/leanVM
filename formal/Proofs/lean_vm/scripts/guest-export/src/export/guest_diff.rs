@@ -749,9 +749,10 @@ fn repeat() {
 }
 
 /// A leaf over one leanXMSS signature and a raw leanPCS statement of several claims with one repeated. Then a node
-/// over that leaf twice and a raw statement of one claim, publishing only the leaf's statement (`OutputClaims::Only`),
-/// so the children's carried statements are duplicates and the node's own is dropped. Then the calls `aggregate`
-/// refuses for a raw statement or a statement list, over that leaf.
+/// over that leaf and a raw statement of one claim, publishing both statements. Then a node over that node twice,
+/// publishing only the leaf's statement (`OutputClaims::Only`), so the children's carried statements are duplicates
+/// and one of each is dropped. Then the calls `aggregate` refuses for a raw statement or a statement list, over the
+/// node of two statements.
 ///
 /// The claims are of `2^16` words, the smallest size, and of `2^22`, whose opening has what the smallest lacks: levels
 /// between the first and the last, a grind in a later level's rounds, paths of two windows, and cap nodes that no query
@@ -764,12 +765,13 @@ fn pcs() {
     let mut bad = a.clone();
     *bad.1.last_mut().unwrap() ^= 1;
     let leaf = export("pcs", vec![], xmss.clone(), vec![], several.clone(), &[], None, false);
+    let node = export("pcs_node", vec![leaf], vec![], vec![], one, &[], None, false);
     let only = AggregateClaims {
         lean_pcs: vec![statement_of(&several)],
         ..AggregateClaims::default()
     };
-    export("pcs_node", vec![leaf.clone(), leaf.clone()], vec![], vec![], one, &[], Some(&only), false);
-    pcs_refusals(&leaf, &xmss, &a, &bad);
+    export("pcs_pair", vec![node.clone(), node.clone()], vec![], vec![], vec![], &[], Some(&only), false);
+    pcs_refusals(&node, &xmss, &a, &bad);
 }
 
 /// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 17 claims, a child's
@@ -777,7 +779,7 @@ fn pcs() {
 /// rejected opening after an accepted one, and, a rejected signature being checked first, both. The openings of a call
 /// refused before its openings are verified are one byte.
 fn pcs_refusals(
-    leaf: &(AggregateClaims, AggregateProof),
+    node: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
     good: &(PcsClaim, Vec<u8>),
     bad: &(PcsClaim, Vec<u8>),
@@ -806,10 +808,10 @@ fn pcs_refusals(
         claims.lean_pcs.reverse();
         claims
     };
-    let unsorted_child = [(reversed(&leaf.0), leaf.1.clone())];
+    let unsorted_child = [(reversed(&node.0), node.1.clone())];
     refused("pcs_child_unsorted", &call(&unsorted_child, &[], &[], None, None), InvalidChild);
-    let one = std::slice::from_ref(leaf);
-    let unsorted = reversed(&leaf.0);
+    let one = std::slice::from_ref(node);
+    let unsorted = reversed(&node.0);
     refused(
         "pcs_only_unsorted",
         &call(one, &[], &[], None, Some(&unsorted)),
