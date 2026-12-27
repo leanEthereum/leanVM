@@ -82,7 +82,7 @@ abbrev pcsYrCap : ℕ := guest_const% PCS_YR_CAP
 /-- `PCS_PAIRS`: the pairs of a tree's depth and its cap's the guest dispatches on. -/
 abbrev pcsPairs : ℕ := guest_const% PCS_PAIRS
 
-/-- `PCS_STREAM_CAP`: the scalars of an opening, zero padded to it. -/
+/-- `PCS_STREAM_CAP`: the scalars of an opening proof, zero padded to it. -/
 abbrev pcsStreamCap : ℕ := guest_const% PCS_STREAM_CAP
 
 /-- `PCS_Q_BITS`: a query count is below `2^PCS_Q_BITS`. -/

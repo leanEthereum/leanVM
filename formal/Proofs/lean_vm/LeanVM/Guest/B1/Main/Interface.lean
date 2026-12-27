@@ -40,7 +40,7 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 **`main`**. Its callees with a witness, each through a witness function of the call's words
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
 or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
-openings `wP args rets` of a raw leanPCS statement (`verify_lean_pcs_statement`,
+opening proofs `wP args rets` of a raw leanPCS statement (`verify_lean_pcs_statement`,
 `Pcs.PcsStatementOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
 `verifyDeferred` of the child's public input under the IV, its fresh claim at the call's pointer,
@@ -62,7 +62,7 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 **The statement** (`SoundVX.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
 (decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The run also
-caps the decoded witness's raw leanPCS openings, `RawPcsCapped pcsMaxOpenings (decWit …)`
+caps the decoded witness's raw leanPCS opening proofs, `RawPcsCapped pcsMaxOpenings (decWit …)`
 (`main_rawPcsCapped_C`), a statement of its own beside `NodeRelation`.
 -/
 
@@ -389,9 +389,9 @@ cells `j + 1` and `j`. -/
 noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
   [gen ^ (gLog (cellAt rd (pcsOpened σ) (j + 1)) - gLog (cellAt rd (pcsOpened σ) j))]
 
-/-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
-together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its chain
-`pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop (`SoundVX.lean`'s
+/-- **A node's raw leanPCS opening proofs are at most `cap`**: the claims of the witness's raw
+statements, together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its
+chain `pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop (`SoundVX.lean`'s
 `main_rawPcsCapped_C`). The decoder's budget reads it. -/
 def RawPcsCapped (cap : ℕ) (w : NodeWitness) : Prop :=
   (w.pcsStatements.map (·.2.length)).sum ≤ cap

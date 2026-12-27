@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenPlaced
 
-  `pcs_open` is complete, placed, on every accepted opening.
+  `pcs_open` is complete, placed, on every accepted opening proof.
 -/
 
 module
@@ -17,13 +17,13 @@ import LeanVM.Guest.Data.ValNames.«pcs_open»
 /-!
 # `pcs_open`, placed
 
-`pcs_open(nsel, crec, point, oodp, tabs)` verifies one opening: it writes the shape record, hints
-the scalars, seeds the sponge from the claim's record, runs the levels, the final level and the
-glued weights, and checks the terminal's equation. Here its ten callees are composed
+`pcs_open(nsel, crec, point, oodp, tabs)` verifies one opening proof: it writes the shape record,
+hints the scalars, seeds the sponge from the claim's record, runs the levels, the final level and
+the glued weights, and checks the terminal's equation. Here its ten callees are composed
 (`completeAt_flatDemO`) at the honest valuation, and the node is read back into its shape, its
 pops and its exactness.
 
-* `OpenDat.placed`: on the honest words `D` of an accepted opening (`OpenDat.Facts`,
+* `OpenDat.placed`: on the honest words `D` of an accepted opening proof (`OpenDat.Facts`,
   `OpenDat.Rec`), from the levels' and the final level's placed statements, `pcs_open` is placed
   at `openShp n`, popping the scalars then every level's Merkle hints.
 * `openDat`, `openDat_facts`, `openDat_rec`: the honest words from the chain of accepted levels
@@ -61,7 +61,7 @@ namespace OpenDat
 
 variable {D : OpenDat} {n : ℕ}
 
-/-- **`pcs_open` is complete, placed, on the honest words of an accepted opening**: from the
+/-- **`pcs_open` is complete, placed, on the honest words of an accepted opening proof**: from the
 levels' and the final level's placed statements, on a layout holding the tables, the claim's
 record, its point and the out-of-domain point, by a tree of the shape `openShp n` that pops the
 scalars then every level's Merkle hints and is exact at every node, within the shape's words. -/
@@ -181,7 +181,7 @@ theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n 
 
 end OpenDat
 
-/-! ## The honest words of an accepted opening -/
+/-! ## The honest words of an accepted opening proof -/
 
 /-- A digest's five lanes. -/
 theorem digestLanes_eq (d : Digest320) : digestLanes d =
@@ -201,9 +201,9 @@ theorem getD_of_some {W : List E} {k : ℕ} {v : E} (h : W[k]? = some v) : W.get
   rw [List.getD_eq_getElem?_getD, h]
   rfl
 
-/-- **The honest words of an accepted opening**, from its levels `H0 :: Hs` before the final one
-and its final level `F`: the shape record, the scalars zero padded, the closing point, the running
-claims and the four eq chains. -/
+/-- **The honest words of an accepted opening proof**, from its levels `H0 :: Hs` before the final
+one and its final level `F`: the shape record, the scalars zero padded, the closing point, the
+running claims and the four eq chains. -/
 def openDat (n : ℕ) (H0 : LevelHonest) (Hs : List LevelHonest) (F : FinalHonest)
     (point oodp : List E) (eps : E) : OpenDat where
   H0 := H0
@@ -387,7 +387,7 @@ theorem openDat_rec {n : ℕ} {claim : PcsClaim} {H0 : LevelHonest}
 
 /-! ## The end theorem -/
 
-/-- **`pcs_open` is complete, placed, on every accepted opening** (`PcsOpenPlaced`): from the
+/-- **`pcs_open` is complete, placed, on every accepted opening proof** (`PcsOpenPlaced`): from the
 placed statement of `pcs_level` on every accepted level before the final one and of `pcs_final` on
 every accepted final level. -/
 theorem pcs_open_placed (hDR : B1.VerifySub.DeployedRuns cert)

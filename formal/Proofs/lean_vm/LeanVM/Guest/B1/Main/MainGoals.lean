@@ -60,7 +60,7 @@ def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXms
 def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
   w.sphincsSignatures
 
-/-- The raw leanPCS statements, each with its claims' bytes and openings. -/
+/-- The raw leanPCS statements, each with its claims' bytes and opening proofs. -/
 def hRawP (_ : NodeStatement) (w : NodeWitness) : List RawPcsStatement :=
   w.pcsStatements
 
@@ -78,7 +78,7 @@ theorem hOpened_succ {j : ℕ} (hj : j < (hRawP s w).length) :
   rw [hOpened, hOpened, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some,
     List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
 
-/-- The claims of all the raw leanPCS statements: the openings' count. -/
+/-- The claims of all the raw leanPCS statements: the opening proofs' count. -/
 theorem hOpened_all : hOpened s w (hRawP s w).length = (w.pcsStatements.map (·.2.length)).sum := by
   rw [hOpened, hRawP, List.take_length]
 

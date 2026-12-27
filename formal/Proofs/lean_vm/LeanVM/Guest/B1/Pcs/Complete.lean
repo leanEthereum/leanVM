@@ -25,7 +25,7 @@ public section
 
 variable {cert : FnId → V → ℕ}
 
-/-- **`verify_lean_pcs_statement` is complete on the claims and openings of a statement**, each opening accepted, at the deployed frame sizes: by a tree of the statement's shape, popping its honest hints, exact at every node, within its shape's words. -/
+/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement**, each opening proof accepted, at the deployed frame sizes: by a tree of the statement's shape, popping its honest hints, exact at every node, within its shape's words. -/
 theorem pcsCompleteW (hR : B1.VerifySub.DeployedRuns cert) :
     PcsCompleteW Deployed.fs cert Prover.pcsStatementHints pcsT pcsB :=
   pcsCompleteW_of_callees pcsClaimPlaced (pcs_open_placedAll hR)

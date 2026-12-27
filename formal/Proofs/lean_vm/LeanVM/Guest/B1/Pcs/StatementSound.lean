@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Pcs.StatementSound
 
   B1 for `verify_lean_pcs_statement` and `pcs_claim_opening`, soundly: the statement's soundness
-  with its claims and openings read off the frames, from its callees' roles.
+  with its claims and opening proofs read off the frames, from its callees' roles.
 -/
 
 module
@@ -32,7 +32,7 @@ a call relation `C` that unfolds at a frame map `V`:
 * `commitmentAt_of`, `claimAt_of`: the commitment and the claim the witness reads off a claim's
   record and point are the ones the record holds;
 * **`claimOpening_sound`**: a call of `pcs_claim_opening` at `hl` establishes `ClaimOpeningOut` of
-  the claim and opening the witness reads off its frame (`pcsOpeningOf`);
+  the claim and opening proof the witness reads off its frame (`pcsOpeningOf`);
 * **`pcsSoundW_of`**: `PcsSoundW pcsWitOf` from `Callees` and `OpenSoundW`.
 -/
 
@@ -195,7 +195,7 @@ theorem claimAt_of {n : ℕ} {crec point : E} {claim : PcsClaim} (hsz : claim.po
 
 /-- **`pcs_claim_opening` is sound, on the frames**: on a memory image and the tables, a call at
 `hl` returns nothing, the hash of the claim the witness reads off its frame lies at `hl`, and that
-claim's opening is accepted. -/
+claim's opening proof is accepted. -/
 theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
     (hopen : OpenSoundW rd C V) (hG : GrindImage rd) {hl tabs : E} {rets : List E}
     (hwt : WinTabs rd tabs) (hsp : SplitTabs rd tabs)
@@ -286,8 +286,8 @@ theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl ta
     rw [mNext, cNext, e0, e1, e2, e3, word_gen, ← pow_succ] at this
     exact this
 
-/-- **`verify_lean_pcs_statement` is sound, its claims and openings read off the frames**, from its
-callees' roles and `pcs_open`'s soundness on the frames. -/
+/-- **`verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames**,
+from its callees' roles and `pcs_open`'s soundness on the frames. -/
 theorem pcsSoundW_of
     (hcal : ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       CallRel.Le C (coreProgram.Rel rd) → GrindImage rd → Callees rd C V)

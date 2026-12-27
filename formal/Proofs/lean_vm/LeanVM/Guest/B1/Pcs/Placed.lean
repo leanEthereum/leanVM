@@ -39,7 +39,7 @@ same with the caller's words and the output read at the callee's frame pointer.
   its pops and its exactness: the shape follows from the call's words;
 * `pcsSizes`, `pcsT`, `pcsB`: the instance of `PcsCompleteW`: the statement's shape at
   its claims' sizes and its words; `pcsSizes_bounds`: the sizes of accepted
-  openings are leanPCS's;
+  opening proofs are leanPCS's;
 * `pcsCompleteW_of_placed`: `PcsCompleteW` at them from `PlacedAt` of
   `verify_lean_pcs_statement`.
 -/
@@ -157,7 +157,7 @@ def pcsT (w : List OpenedPcsClaim) (t : Tree) : Prop :=
 noncomputable def pcsB (w : List OpenedPcsClaim) : ℕ :=
   ((statementShp (pcsSizes w)).eval true wcertOf LeanVM.Guest.Deployed.fs).getD 0
 
-/-- The sizes of accepted openings are leanPCS's. -/
+/-- The sizes of accepted opening proofs are leanPCS's. -/
 theorem pcsSizes_bounds {w : List OpenedPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
     ∀ n ∈ pcsSizes w, pcsMinVars ≤ n ∧ n ≤ pcsMaxVars := by
   intro n hn

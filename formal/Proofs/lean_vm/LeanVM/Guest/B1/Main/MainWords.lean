@@ -3,7 +3,8 @@
 
   `main`'s words on an honest run (`Bmain`) bounded by a budget linear in the work
   (`End.Linear`): its buffers and each callee's bound, every bound linear in the claims, the raw
-  signatures, the raw leanPCS statements and their openings, the checked blob matrix's rows and the children.
+  signatures, the raw leanPCS statements and their opening proofs, the checked blob matrix's rows
+  and the children.
 -/
 
 module
@@ -24,7 +25,7 @@ import Mathlib.Tactic.Linarith
 /-!
 # `main`'s words, linear in the work
 
-Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their openings; the loop's words are `Budget/RawPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
+Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their opening proofs; the loop's words are `Budget/RawPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -315,7 +316,8 @@ theorem sum_childBv (Bvf : ℕ → ℕ → ℕ) (s : NodeStatement) (w : NodeWit
 
 /-- **`main`'s words budget**, linear in the work: `main`'s frame and buffers, `exponent_tables`',
 and each callee's frame and bound, child `c`'s `verify_sub` within `Bvf` at its announced stack log
-and rate, a raw leanPCS statement's `verify_lean_pcs_statement` within `pcsW` and `pcsWS` per opening. -/
+and rate, a raw leanPCS statement's `verify_lean_pcs_statement` within `pcsW` and `pcsWS` per
+opening proof. -/
 def mainWords (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) : End.Linear where
   base := fs fn_idx% «main» + 28 + fs fn_idx% «exponent_tables» +
     3 * (clC fs SB + fs fn_idx% «claim_list_digest») +
@@ -402,7 +404,7 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
 
 /-- **`main`'s words on the honest run within the budget**, child `c`'s `verify_sub` within
 `childBv Bvf w c`, raw leanPCS statement `j`'s `verify_lean_pcs_statement` within `Bw j`, itself within `pcsW` and
-`pcsWS` per opening of the statement. -/
+`pcsWS` per opening proof of the statement. -/
 theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : ℕ}
     (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)

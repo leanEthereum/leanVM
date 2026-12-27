@@ -75,8 +75,8 @@ def HashAt (rd : Reader) (hl : E) (x : Bytes) : Prop :=
 /-- Where claim `c`'s hash lies in a statement's hashes at `hl`. -/
 def hashPtr (hl : E) (c : ℕ) : E := hl * gen ^ (5 * c)
 
-/-- **What `pcs_claim_opening(hl, tabs)` establishes for a claim's bytes and its opening**: the
-claim's hash lies at `hl`, and the opening is accepted. -/
+/-- **What `pcs_claim_opening(hl, tabs)` establishes for a claim's bytes and its opening proof**:
+the claim's hash lies at `hl`, and the opening proof is accepted. -/
 def ClaimOpeningOut (rd : Reader) (hl : E) (o : OpenedPcsClaim) : Prop :=
   HashAt rd hl (h40 claimTag o.1) ∧ LeanPcs.verify o.1 o.2 = true
 

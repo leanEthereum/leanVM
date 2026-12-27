@@ -218,8 +218,8 @@ tables' writers (`writers`), every slot its writer's (`Writers.onto`):
   holder, by the mark in its slot: a raw signature or the child whose segment holds the mark
   (`signatures_held`);
 * the raw leanPCS statements, each the statement its check wrote in the slot its mark is in, its
-  openings accepted; every declared statement's holder, likewise (`pcs_held`); and the node's raw
-  openings counted by the chain `pcs_opened` (`opened_eq`, `raw_pcs_capped`);
+  opening proofs accepted; every declared statement's holder, likewise (`pcs_held`); and the node's
+  raw opening proofs counted by the chain `pcs_opened` (`opened_eq`, `raw_pcs_capped`);
 * the DA digest, by the slot `da_pick`: the direct DA check's claim, zeros, or a child's
   (`da_rel`);
 * the deferred claim: the leaf's zero point, or the batching (`aggregate_claims`' contract).
@@ -345,9 +345,9 @@ contract (`CalleesWC.pcs`, read in `raw_slots`) holds at the word the call retur
 so the chain `pcs_opened`'s cells are powers of `g`, each at most the last, which is
 range-checked (`opened_le`). The decoder names the returned word by the exponents of two cells of
 the chain (`rawPcsRets`), which is that word (`pcs_raw_step`), so the cells in the statement's slot
-hold the statement of its claims and every opening is accepted (`pcs_raw_out`, `pcs_raw_verify`).
-The chain's cell `j` holds `g^(the claims opened before statement j)` (`opened_eq`), so the node's
-raw openings are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
+hold the statement of its claims and every opening proof is accepted (`pcs_raw_out`,
+`pcs_raw_verify`). The chain's cell `j` holds `g^(the claims opened before statement j)`
+(`opened_eq`), so the node's raw opening proofs are at most `PCS_MAX_OPENINGS` (`raw_pcs_capped`).
 The declared statements are covered as the claims are, on the third region (`pcs_covered`). A
 list's hash absorbs a slot's `80` bytes, so the digests are the
 decoded statements' on slots holding nothing past a statement's `40` bytes (`PcsPadZero`, which
@@ -535,8 +535,8 @@ theorem rawPcsSlot_eq (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j 
 
 /-- **A raw leanPCS statement's call, at the word it returned**, given the chain's cell before it:
 the first three cells of its slot hold the statement of the claims `wP` names at the call's words, every
-opening accepted, the returned word is `g^(their number)` (`RawSlots.p`, from `CalleesWC.pcs`), and the
-chain's next cell is the cell before times it. -/
+opening proof accepted, the returned word is `g^(their number)` (`RawSlots.p`, from
+`CalleesWC.pcs`), and the chain's next cell is the cell before times it. -/
 theorem pcs_raw_call (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
     (hj : j < lg σ 8) (hA : LoadHolds rd (pcsOpened σ) j (gen ^ A)) :
     ∃ nc : E, Pcs.PcsStatementOut rd
@@ -580,7 +580,7 @@ theorem opened_le (hR : RawSlots rd σ wX wS wP rx rs rp) :
     omega
 
 /-- **A raw leanPCS statement's check, given the chain's cell before it**: the first three cells of
-its slot hold the statement of its claims, every opening accepted (`Pcs.PcsStatementOut`, from
+its slot hold the statement of its claims, every opening proof accepted (`Pcs.PcsStatementOut`, from
 `CalleesWC.pcs` at the words `rawPcs` reads: the call's returned word is `g` to the difference of
 the exponents of the chain's cells), and the chain's next cell counts its claims in. -/
 theorem pcs_raw_step (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
@@ -639,7 +639,7 @@ theorem opened_eq (hR : RawSlots rd σ wX wS wP rx rs rp) :
     exact ⟨by rw [Nat.mul_succ]; omega, hnext⟩
 
 /-- **Every raw leanPCS statement's check**: the cells at its slot hold the statement of its
-claims, every opening accepted. -/
+claims, every opening proof accepted. -/
 theorem pcs_raw_out (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ}
     (hj : j < lg σ 8) :
     Pcs.PcsStatementOut rd
@@ -648,7 +648,7 @@ theorem pcs_raw_out (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ}
   (pcs_raw_step MF hK hW hR hj (opened_eq MF hK hW hR j (by omega)).1
     (opened_eq MF hK hW hR j (by omega)).2).1
 
-/-- **Every raw leanPCS statement is the statement of its claims, each opening accepted.** -/
+/-- **Every raw leanPCS statement is the statement of its claims, each opening proof accepted.** -/
 theorem pcs_raw_verify (hR : RawSlots rd σ wX wS wP rx rs rp) :
     ∀ raw ∈ (decWit σ rd wX wS wP wD wV wA).pcsStatements,
       LeanPcs.statement (raw.2.map (·.1)) = some raw.1 ∧
@@ -659,8 +659,8 @@ theorem pcs_raw_verify (hR : RawSlots rd σ wX wS wP rx rs rp) :
   rw [rawPcs_statement]
   exact pcsAt_of_out (pcs_raw_out MF hK hW hR hj)
 
-/-- **A node's raw leanPCS openings are at most `PCS_MAX_OPENINGS`**: the chain's last cell holds
-`g^(their number)`, and `main` range-checks it. -/
+/-- **A node's raw leanPCS opening proofs are at most `PCS_MAX_OPENINGS`**: the chain's last cell
+holds `g^(their number)`, and `main` range-checks it. -/
 theorem raw_pcs_capped (hR : RawSlots rd σ wX wS wP rx rs rp) :
     RawPcsCapped pcsMaxOpenings (decWit σ rd wX wS wP wD wV wA) := by
   obtain ⟨hle, hl⟩ := opened_eq MF hK hW hR (lg σ 8) le_rfl
