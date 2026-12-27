@@ -31,32 +31,33 @@ use std::sync::{Mutex, PoisonError};
 /// The most a node weighs.
 const NODE_BUDGET: usize = 200_000;
 
-/// The most raw leanPCS openings of a node, over all its statements, which the guest checks (`PCS_MAX_OPENINGS`): a
-/// statement of the most claims fits one node.
+/// The most raw leanPCS opening proofs of a node, over all its statements, which the guest checks (`PCS_MAX_OPENINGS`):
+/// a statement of the most claims fits one node.
 pub const MAX_RAW_LEAN_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
-/// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_LEAN_PCS_OPENINGS`] of them.
+/// The weight of a raw leanPCS opening proof in a node's size budget, which admits [`MAX_RAW_LEAN_PCS_OPENINGS`] of
+/// them.
 const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_LEAN_PCS_OPENINGS;
 
-/// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
+/// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS opening proofs, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
 /// - `raw_lean_pcs`: lists of `(claim, opening)` pairs, in any order. Each list holds 1 to
 ///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] pairs, in order, and adds one statement to the proof's claims:
-///   [`lean_pcs::statement`] of its claims. If [`lean_pcs::verify`] refuses an opening, the call returns
-///   [`AggregateError::InvalidOpening`]. The guest verifies each opening again.
+///   [`lean_pcs::statement`] of its claims. If [`lean_pcs::verify`] refuses an opening proof, the call returns
+///   [`AggregateError::InvalidOpening`]. The guest verifies each opening proof again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `12500` a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
+///   leanSPHINCS claim, `12500` a raw leanPCS opening proof (so at most 16 of them), `1` a child's claim of any
 ///   list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of
-/// openings under one statement, the first in the given order is the one used, valid or not.
+/// opening proofs under one statement, the first in the given order is the one used, valid or not.
 ///
 /// # WARNING
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
@@ -115,7 +116,7 @@ pub fn aggregate(
     };
 
     // The request's checks, on the claim lists alone, come before any costly work. The size budget comes after the raw
-    // statements are hashed: it counts the openings of each statement once.
+    // statements are hashed: it counts the opening proofs of each statement once.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
     }

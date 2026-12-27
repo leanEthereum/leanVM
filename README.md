@@ -150,7 +150,7 @@ cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1
 ```
 
 ```
-aggregation, 4 leanPCS openings
+aggregation, 4 leanPCS opening proofs
   cycles (VM steps)           : 1,364,652 = 2^20.38
     details                   : MUL 2^18.658 (30.3%)  XOR 2^18.32 (24.0%)  DEREF 2^18.258 (23.0%)  SET 2^17.622 (14.8%)  JUMP 2^16.168 (5.4%)  KECCAK 2^15.085 (2.5%)  MEMORY 2^20.981  BYTECODE 2^18.774  TOTAL_COMMITTED 2^25.355
   proof size                  : 317.4 KiB

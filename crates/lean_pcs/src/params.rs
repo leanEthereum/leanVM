@@ -1,5 +1,5 @@
 //! The shapes of leanPCS: for each number of variables, the query count and the fold grind of each level of the
-//! opening.
+//! opening proof.
 
 use verifier::{INITIAL_FOLDING_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, WhirConfig};
 
@@ -39,7 +39,7 @@ const WHIR_FOLD_GRINDING: [&[u32]; MAX_VARIABLES - MIN_VARIABLES + 1] = [
 /// The rate exponent: leanPCS commits at rate `1/2`.
 pub const LOG_INV_RATE: usize = 1;
 
-/// The opening of `2^n` words: leanVM's level 0 (`2^6` lanes), residual and later reductions, with
+/// The shape of the opening proof of `2^n` words: leanVM's level 0 (`2^6` lanes), residual and later reductions, with
 /// [`INITIAL_REDUCTION`], [`SUBSEQUENT_FOLD`] and the tabulated query counts and fold grinds. `None` for an unsupported
 /// size, or a table without one query count and one fold grind a level.
 pub fn config(n: usize) -> Option<WhirConfig> {

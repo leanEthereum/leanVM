@@ -1,5 +1,5 @@
 //! The prover of leanPCS. [`commit`] commits to `2^n` words of `K`. [`open`] proves the value of their multilinear
-//! extension at a point of `E^n`, a [`PcsClaim`]. The commitment and the opening are leanVM's WHIR prover, in a
+//! extension at a point of `E^n`, a [`PcsClaim`]. Committing and opening are leanVM's WHIR prover, in a
 //! Merkle tree of SHAKE256-320, in the fastest CPU tier (`dispatch::TieredProver`).
 
 #[cfg(test)]
