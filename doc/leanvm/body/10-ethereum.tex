@@ -54,9 +54,7 @@ For each list, the prover lays out a table of entries, one per slot: first the p
 \end{itemize}
 No slot is matched twice, and the guest checks that there are as many verified entries as slots. So every slot is matched, and every published entry was verified.
 
-A match writes a mark next to the slot's entry. Memory is write-once and the marks differ, so a slot cannot be matched twice.
-
-Concretely, a slot is six cells: the entry's five, then the mark. The prover chooses each match's offset, which the guest checks to lie in the table. A mark is $1+y^2$ times a power of $\gen$, one power for each match, or for a whole child's list, whose offsets must then increase. Its top limb is nonzero and an entry cell's is zero, so two matches cannot overlap either. A leanPCS slot is zero past the statement's $40$ bytes.
+A match writes a mark next to the slot's entry. Memory is write-once, and the guest gives any two matches different marks or checks that their slots differ, so a slot cannot be matched twice.
 
 \subsubsection{Deferred evaluation claims}\label{sec:deferred-claims}
 
