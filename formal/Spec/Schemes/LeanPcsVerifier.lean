@@ -16,7 +16,7 @@ value, with three differences:
   (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
-Nothing is proved of leanPCS (`formal/LIMITATIONS.md`), and it is not zero knowledge.
+Nothing is proved of leanPCS, and it is not zero knowledge.
 -/
 
 @[expose] public section
