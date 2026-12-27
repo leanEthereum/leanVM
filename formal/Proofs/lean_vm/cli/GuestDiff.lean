@@ -91,9 +91,10 @@ def nodeRel (c : Case) : List (String × Bool) :=
   held w.children "leanSPHINCS" "signature" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
+  w.pcsClaims.zipIdx.map (fun (opened, i) =>
+    (s!"leanPCS raw opening proof {i} verifies", LeanPcs.verify opened.claim opened.opening)) ++
   held w.children "leanPCS" "statement" s.claims.pcs
-    ((LeanPcs.statement (w.pcsClaims.map (·.claim))).map (·, w.pcsClaims)).toList (fun _ claims =>
-      claims.all fun opened => LeanPcs.verify opened.claim opened.opening)
+    ((LeanPcs.statement (w.pcsClaims.map (·.claim))).toList.map (·, ())) (fun _ _ => true)
     (·.statement.claims.pcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
