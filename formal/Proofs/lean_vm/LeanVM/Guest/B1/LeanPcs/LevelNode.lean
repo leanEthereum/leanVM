@@ -202,8 +202,8 @@ theorem levelKidNames_nodup {n i : ℕ} (hg : levelFoldGrind n i < foldArms.leng
 
 /-- **`lean_pcs_level`'s node is placed at its shape**: a valid node at a valuation whose dispatches
 are in range, at the level's three selectors, its path's events exact and its callees' trees of
-`LevelKidT`, has the shape `levelShp n i`, pops the level's Merkle hints and is exact at every node.
--/
+`LevelKidT`, has the shape `levelShp n i`, pops the level's Merkle hints and is exact at every
+node. -/
 theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n i).Nodup)
     {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node (levelFn i) σ bufs ks).Valid coreProgram rd args rets)

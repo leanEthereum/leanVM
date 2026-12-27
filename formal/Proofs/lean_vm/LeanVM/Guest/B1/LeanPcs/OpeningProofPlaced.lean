@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpeningProofPlaced
 
-  `lean_pcs_claim_opening_proof`, placed: a node of `lean_pcs_claim` and `lean_pcs_open`, popping one claim's hints,
-  exact at every node, within its shape's words.
+  `lean_pcs_claim_opening_proof`, placed: a node of `lean_pcs_claim` and `lean_pcs_open`, popping
+  one claim's hints, exact at every node, within its shape's words.
 -/
 
 module
@@ -21,20 +21,11 @@ import LeanVM.Core.StmtsAppend
 /-!
 # `lean_pcs_claim_opening_proof`, placed
 
-`lean_pcs_claim_opening_proof(hl, tabs)` pops the claim's size, reads and hashes the claim (`lean_pcs_claim`),
-copies its hash's five lanes to `hl` and verifies its opening proof (`lean_pcs_open`). On a claim whose
-opening proof the verifier accepts, its honest memory is a layout holding the exponent table and the
-hash's five lanes at `hl`; its own three buffers hold the claim's point, the commitment's
-out-of-domain point and the claim's record.
-
-* `LeanPcsClaimPlaced`: what it takes of `lean_pcs_claim`, in the form of `Placed.lean`;
-* `PlacedAt.at`: a placed lemma at its shape's bound;
-* `claimOpeningProofPre`, `claimOpeningProofVal`, `openingProofKids`: the body before its `ret`, its honest
-  valuation and its two callees;
-* **`lean_pcs_claim_opening_proof_placed`**: `PlacedAt` at the shape `openingProofShp n`, popping
-  `Prover.leanPcsOpeningProofHints` of the claim's bytes and its opening proof;
-  `lean_pcs_claim_opening_proof_placed_of_verify`: the same on bytes and an opening proof `LeanPcs.verify`
-  accepts.
+`lean_pcs_claim_opening_proof(hl, tabs)` pops the claim's size, reads and hashes the claim
+(`lean_pcs_claim`), copies its hash's five lanes to `hl` and verifies its opening proof
+(`lean_pcs_open`). `lean_pcs_claim_opening_proof_placed`: on a claim whose opening proof the
+verifier accepts, it is `PlacedAt` at the shape `openingProofShp n`, popping
+`Prover.leanPcsOpeningProofHints` of the claim's bytes and its opening proof.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -55,9 +46,9 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## What it takes of `lean_pcs_claim` -/
 
-/-- **`lean_pcs_claim` is complete, placed, on every claim of a size of leanPCS**: on a layout holding
-the exponent table, the claim's point, the commitment's out-of-domain point and the claim's record,
-by a tree of the shape `claimShp n` popping the claim's hints. -/
+/-- **`lean_pcs_claim` is complete, placed, on every claim of a size of leanPCS**: on a layout
+holding the exponent table, the claim's point, the commitment's out-of-domain point and the claim's
+record, by a tree of the shape `claimShp n` popping the claim's hints. -/
 def LeanPcsClaimPlaced (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ), 16 ≤ n → n ≤ 32 → ∀ (claim : LeanPcs.Claim), claim.point.length = n →
     ∀ (sqE pointE oodpE outE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
@@ -99,16 +90,16 @@ theorem claimOpeningProof_calls (σ : Val) : flatCalls claimOpeningProofPre σ =
 
 /-! ## The honest values -/
 
-/-- **`lean_pcs_claim_opening_proof`'s honest valuation**, its buffers from `g^b`: the size's selector, the
-range check's witnesses `rc` and the claim's hash's five lanes `lanes`. -/
+/-- **`lean_pcs_claim_opening_proof`'s honest valuation**, its buffers from `g^b`: the size's
+selector, the range check's witnesses `rc` and the claim's hash's five lanes `lanes`. -/
 noncomputable def claimOpeningProofVal (hlE sqE n b : ℕ) (rc lanes : List E) : Val := fun v ↦
   [ptr hlE, ptr sqE * gen ^ winTabAt, gen ^ (n - leanPcsMinVars), rcBound leanPcsNSizes,
     rc.getD 0 0, rc.getD 1 0, rc.getD 2 0,
     ptr b, ptr (b + leanPcsMaxVars), ptr (b + leanPcsMaxVars + leanPcsMaxVars),
     lanes.getD 0 0, lanes.getD 1 0, lanes.getD 2 0, lanes.getD 3 0, lanes.getD 4 0].getD v.idx 0
 
-/-- **`lean_pcs_claim_opening_proof`'s callees**, in call order, its buffers from `g^b`, each on the words
-`Lk`. -/
+/-- **`lean_pcs_claim_opening_proof`'s callees**, in call order, its buffers from `g^b`, each on the
+words `Lk`. -/
 noncomputable abbrev openingProofKids (n sqE b : ℕ) (Lk : Layout) : List Kid :=
   [⟨fn_idx% «lean_pcs_claim», true,
       [gen ^ (n - leanPcsMinVars), ptr sqE * gen ^ winTabAt, ptr b, ptr (b + leanPcsMaxVars),
@@ -116,8 +107,8 @@ noncomputable abbrev openingProofKids (n sqE b : ℕ) (Lk : Layout) : List Kid :
     ⟨fn_idx% «lean_pcs_open», true,
       leanPcsOpenArgs n (b + leanPcsMaxVars + leanPcsMaxVars) b (b + leanPcsMaxVars) sqE, Lk, Returns []⟩]
 
-/-- **`lean_pcs_claim_opening_proof`'s own buffers**: the claim's point, the commitment's out-of-domain point
-and the claim's record. -/
+/-- **`lean_pcs_claim_opening_proof`'s own buffers**: the claim's point, the commitment's
+out-of-domain point and the claim's record. -/
 noncomputable abbrev claimOwn (n : ℕ) (claim : LeanPcs.Claim) : List (List E) :=
   [claim.point, oodPointWith (M := Id) keccakF1600 n claim.commitment.root,
     (claimRecOf claim).cells]
@@ -148,11 +139,11 @@ theorem leanPcsOpeningProofHints_eq {n : ℕ} {bytes : Bytes} {proof : Proof} {r
 
 /-! ## The placed lemma -/
 
-/-- **`lean_pcs_claim_opening_proof(hl, tabs)` is complete, placed, on a claim whose opening proof the verifier
-accepts**: for a claim `claim`, of `2^n` words, whose opening proof `proof` the honest
-prover reads (`Prover.leanPcsRead`), on a layout holding the exponent table and, at `hl`, the five
-lanes of the claim's hash, by a tree of the shape `openingProofShp n`, exact at every node, within that
-shape's words, which pops one claim's hints (`Prover.leanPcsOpeningProofHints`). -/
+/-- **`lean_pcs_claim_opening_proof(hl, tabs)` is complete, placed, on a claim whose opening proof
+the verifier accepts**: for a claim of `2^n` words whose opening proof the honest prover reads
+(`Prover.leanPcsRead`), on a layout holding the exponent table and, at `hl`, the five lanes of the
+claim's hash, by a tree of the shape `openingProofShp n`, exact at every node, which pops one
+claim's hints (`Prover.leanPcsOpeningProofHints`). -/
 theorem lean_pcs_claim_opening_proof_placed (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert) {n : ℕ}
     (claim : LeanPcs.Claim) (proof : Proof) (read : LeanPcs.Read)
     (hread : LeanVM.Guest.Prover.leanPcsRead claim.encode proof = some (n, read))
@@ -331,9 +322,9 @@ theorem claimSize_encode {m : ℕ} (h32 : m ≤ 32) (claim : LeanPcs.Claim)
   simp only [List.getD_cons_succ, List.getD_cons_zero]
   rw [hm]
 
-/-- **`lean_pcs_claim_opening_proof` is complete, placed, on a claim's bytes and an opening proof the verifier
-accepts**: on a layout holding the exponent table and, at `hl`, the five lanes of the claim's
-hash, by a tree of the shape of the size the bytes hold, popping the claim's hints. -/
+/-- **`lean_pcs_claim_opening_proof` is complete, placed, on a claim's bytes and an opening proof
+the verifier accepts**: on a layout holding the exponent table and, at `hl`, the five lanes of the
+claim's hash, by a tree of the shape of the size the bytes hold, popping the claim's hints. -/
 theorem lean_pcs_claim_opening_proof_placed_of_verify (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert)
     {bytes : Bytes} {proof : Proof} (hv : LeanPcs.verify bytes proof = true) (sqE hlE : ℕ)
     (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)

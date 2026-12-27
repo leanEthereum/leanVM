@@ -42,7 +42,7 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The leaves' words -/
 
-/-- The kids of an opening's shape have bounds, at every size. -/
+/-- The kids of `lean_pcs_open`'s shape have bounds, at every size. -/
 theorem openKids_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     ∃ v, Shp.evalL true wcertOf LeanVM.Guest.Deployed.fs
       [armShp leanPcsShapeArms (n - leanPcsMinVars) [], levelShp n 0,

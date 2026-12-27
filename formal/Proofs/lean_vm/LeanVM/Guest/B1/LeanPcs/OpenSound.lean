@@ -84,7 +84,7 @@ theorem prefixProd_eqEval (seed : E) (as xs : List E) (h : as.length = xs.length
     List.getElem_map, List.getD_eq_getElem xs 0 ht']
   ring
 
-/-- **A run of a whole opening reads `openScalars n` scalars.** -/
+/-- **A run on a whole opening proof reads `openScalars n` scalars.** -/
 theorem OpenRun.length_xs {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
     xs.length = openScalars n := by
@@ -105,8 +105,8 @@ theorem permOf_seed (d : Digest320) :
   exact congrArg keccakF1600 (congrArg (stateOfCells · false) (funext fun c ↦ by
     fin_cases c <;> rfl))
 
-/-- **The opening's sponge**: for the seed `seed` at the claim's record, the batching challenge is
-the first challenge of the sponge seeded by it, and the pointer names the sponge after it. -/
+/-- **`lean_pcs_open`'s sponge**: for the seed `seed` at the claim's record, the batching challenge
+is the first challenge of the sponge seeded by it, and the pointer names the sponge after it. -/
 theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed : Digest320}
     (hseed : ReadsAt rd (σ oCrec * gen ^ 7) (digestEven seed))
     (h : Stmt.HoldsList C rd σ openSeed next kret) :
@@ -305,7 +305,7 @@ theorem eq_pair {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {eqa eqb seed pnt pt
     (by rw [List.length_take, List.length_drop]; omega), List.take_append_drop] at hres
   exact hres
 
-/-! ## The opening -/
+/-! ## The opening proof -/
 
 /-- The phase the witness reads of a level before the final one is the level's call's. -/
 theorem leanPcsLevelOf_level {n : ℕ} (σo : Val) (tabs : E) {k : ℕ} (hk : k + 1 < levelCount n) :

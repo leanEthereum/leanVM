@@ -42,7 +42,7 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The words and the addresses -/
 
-/-- The stream's cursor at level `k` of an opening of `2^n` words. -/
+/-- The stream's cursor at level `k` of an opening proof for `2^n` words. -/
 abbrev openCur (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
 
 /-- **The honest words of an accepted opening proof**: its levels, the claim's point, the

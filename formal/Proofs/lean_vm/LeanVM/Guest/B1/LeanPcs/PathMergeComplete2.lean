@@ -16,31 +16,12 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A merged path's call, conversely
 
-`MergeV` is what an honest call of `lean_pcs_path` at a tie `3 + d` is made of: the tie's level and the
-path's place, the positions of the path, of the path before and of the owner, the call's argument
-words, the words its loads read (the windows pointers, the owner's run), the path's node at the
-parting level, and, as free words, what the `shake` calls return: each walked window's run and the
-part's.
-
-* `MergeV.val`: the honest value of each number from the windows pointer on: the first
-  `lean_pcs_parted` (`partedVal`), the owner's checks (`ownerVal`), the second `lean_pcs_parted`, the walk
-  (`pwV`), the part (`selVal`, `partTailVal`), then the owner's run, the node's and the sibling's
-  cells and the record's rest (`MergeV.tailVal`). The memory enters through the range checks' words
-  only (`rcLow`);
-* `PpMergeAt rd σ M`: the valuation `σ` holds the call's arguments and honest values;
-  `ppMergeVal rd M`: the frame that does (`ppMergeVal_params`, `ppMergeVal_at`);
-* `ppMergeLoads M`: the words the call loads, part by part;
-* **`ppMerge_in`**: at such a valuation, each load of `lean_pcs_merge` reads a word of `ppMergeLoads`
-  and every other statement holds, on a memory defined below `2^κ`, for any call relation in
-  which the `shake_window` and `shake_part` calls and `lean_pcs_same_digest`'s hold;
-* `ppMerge_pre_in`, **`ppMerge_holds`**: so do the body's statements before its return, and the
-  body holds, returning `0`, on a memory that holds the loads;
-* `PpMergeAt.owner_eq`, `PpMergeAt.walk`, `PpMergeAt.sel_eq`, `PpMergeAt.prun_eq`,
-  `PpMergeAt.same_eq`: the valuation at the hinted owner, at each dispatch's selector and result,
-  and at `lean_pcs_same_digest`'s arguments;
-* **`ppMergeLoads_held`**: a memory holds the loads where it holds the three positions' windows,
-  the split tables, the cells of the path's and of the owner's records, the owner's sibling and
-  the path's node at the parting level.
+`MergeV` is what an honest call of `lean_pcs_path` at a tie `3 + d` is made of: the tie's level and
+the path's place, the positions of the path, of the path before and of the owner, the call's
+argument words, the words its loads read and, as free words, what the `shake` calls return.
+`ppMerge_holds`: at the frame that holds its honest values (`ppMergeVal`), the body holds, returning
+`0`, on a memory that holds its loads (`ppMergeLoads`, `ppMergeLoads_held`), for any call relation
+in which the `shake_window` and `shake_part` calls and `lean_pcs_same_digest`'s hold.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -429,11 +410,10 @@ theorem leanPcsPathA_merge (d w : ℕ) : leanPcsPathA (3 + d) w = ppMergeT d w :
 theorem ppRet_merge (d w : ℕ) : ppRet (3 + d) w = ppMergeY d w + 8 := by
   rw [ppRet, ite_eq_right (by omega), ite_eq_right (by omega), Nat.add_sub_cancel_left]
 
-/-- **`lean_pcs_merge` at the honest frame**: each of its loads reads a word of `MergeV.loads`, and
-every other statement holds, on a memory defined below `2^κ`, `6 ≤ κ`: for a tie's level in the
-tree, an owner before the path with a rest at most `d`, a window whose parting bit is `1`, and any
-call relation in which the walked windows' `shake_window` calls, the part's `shake_part` call and
-`lean_pcs_same_digest` on the node's cells hold. -/
+/-- **`lean_pcs_merge` at the honest frame**: each of its loads reads a word of `ppMergeLoads`, and
+every other statement holds, on a memory defined below `2^κ`, `6 ≤ κ`, for an owner before the path
+with a rest at most `d`, a window whose parting bit is `1`, and any call relation in which the
+`shake_window`, `shake_part` and `lean_pcs_same_digest` calls hold. -/
 theorem ppMerge_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} {M : MergeV}
     (hσ : PpMergeAt rd σ M) (hd : M.d < qw * M.w) (hw4 : M.w ≤ 4) (hoj : M.o < M.j)
     (hj : M.j ≤ 2 ^ κ) (hrest : M.rest ≤ M.d)
@@ -550,7 +530,7 @@ theorem ppMerge_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} 
     · exact t7.trans (word_two_pow (by omega)).symm
 
 /-- **`lean_pcs_path`'s statements before its return**, at a tie `3 + d` and the honest frame: their
-loads read words of `MergeV.loads`, and the others hold. -/
+loads read words of `ppMergeLoads`, and the others hold. -/
 theorem ppMerge_pre_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} {M : MergeV}
     (hσ : PpMergeAt rd σ M) (hd : M.d < qw * M.w) (hw4 : M.w ≤ 4) (hoj : M.o < M.j)
     (hj : M.j ≤ 2 ^ κ) (hrest : M.rest ≤ M.d)
@@ -567,8 +547,8 @@ theorem ppMerge_pre_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : V
   rw [ppRet_merge, hσ.tail_eq 8]
   exact word_zero.symm
 
-/-- **`lean_pcs_path`'s body holds at the honest frame of a tie `3 + d`, returning `0`**, on a memory
-that holds the call's loads. -/
+/-- **`lean_pcs_path`'s body holds at the honest frame of a tie `3 + d`, returning `0`**, on a
+memory that holds the call's loads. -/
 theorem ppMerge_holds {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {σ : Val} {M : MergeV}
     (hσ : PpMergeAt rd σ M) (hd : M.d < qw * M.w) (hw4 : M.w ≤ 4) (hoj : M.o < M.j)
     (hj : M.j ≤ 2 ^ κ) (hrest : M.rest ≤ M.d)
@@ -596,11 +576,9 @@ theorem sib_load {p : E} {n : ℕ} {d : Digest320}
   rw [List.getD_eq_getElem _ _ hl]
   exact (loadHolds_mul_gen_pow rd p n k _).mp (h k hl)
 
-/-- **A memory holds the call's loads** where it holds: the windows of the path, of the path
-before and of the owner behind their pointers, the positions parting at the tie's level; the split
-tables; the windows pointers, the owner's rest and its run of the parting window in their
-records; the walked windows' runs and the part's in the path's record, with its rest; the path's
-node at the parting level behind its pointer, and the owner's sibling there in the owner's run. -/
+/-- **A memory holds the call's loads** where it holds the three positions' windows, the split
+tables, the cells of the path's and of the owner's records, the path's node at the parting level and
+the owner's sibling there. -/
 theorem ppMergeLoads_held {M : MergeV} (hd : M.d < qw * M.w)
     (hq : M.q < 2 ^ (qw * M.w + M.cd)) (hqp : M.qp < 2 ^ (qw * M.w + M.cd))
     (hqo : M.qo < 2 ^ (qw * M.w + M.cd))

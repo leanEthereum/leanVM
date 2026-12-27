@@ -223,7 +223,7 @@ theorem claimOpeningProof_body : FnIs fn_idx% «lean_pcs_claim_opening_proof» (
 
 /-! ## `lean_pcs_open` -/
 
-/-- **The opening's head**: its buffers `shape` (`5`), `stream` (`6`), `pt` (`7`), `pt1` (`8`),
+/-- **`lean_pcs_open`'s head**: its buffers `shape` (`5`), `stream` (`6`), `pt` (`7`), `pt1` (`8`),
 `chain` (`9`), `acc` (`10`), `eqc` (`11`), the range check of `nsel`, the shape record written, and
 the scalars hinted. -/
 def openHead : List Stmt :=
@@ -240,7 +240,7 @@ def openHead : List Stmt :=
 abbrev openSeedIns : List V :=
   [.n 17, .n 18, .n 19, .n 21, .n 21, .n 22, .n 23, .n 24, .n 21, .n 21, .n 22, .n 23, .n 24]
 
-/-- **The opening's sponge**: the seed's three cells loaded from the claim's record, its
+/-- **`lean_pcs_open`'s sponge**: the seed's three cells loaded from the claim's record, its
 permutation from the zero state (output run from `25`), the first squeeze (output run from `38`),
 the batching challenge `ε` (`53`) and the pointer naming the sponge (`54`). -/
 def openSeed : List Stmt :=

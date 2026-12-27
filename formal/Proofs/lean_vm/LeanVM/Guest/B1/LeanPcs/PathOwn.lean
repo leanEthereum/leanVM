@@ -18,15 +18,9 @@ import LeanVM.Core.Value.Bits
 # The runs of a path's own call
 
 A call of `lean_pcs_path` hashes its path a window at a time. Each window's call leaves a run in its
-own frame, which the path's record points to and which the path reads back: the node above the
-window through the run, to start the next window from, and the node above its last window.
-
-* `Walked.Ok.node_eq`, `Walked.Ok.window_node`: a walked path's nodes are climbs from its leaf's
-  node, and within a window from the node below the window, at the window's order bits;
-* `shakeWindow_rel`: a window's call from the run's words;
-* **`ownWalk`**: for a path's first `n` whole windows, their runs given: the node above `m ≤ n`
-  windows is read through the run of window `m - 1`, and each window's call holds;
-* `partRun_node`: the node above a merged path's part lies in the part's run.
+own frame, which the path's record points to and which the path reads back for the node above the
+window. `ownWalk`: for a path's first `n` whole windows, their runs given, the node above `m ≤ n`
+windows is read through the run of window `m - 1`, and each window's call holds.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -156,8 +150,8 @@ theorem ownWalk (hok : p.Ok treeHash cap flag depth height ws j) {n : ℕ}
     (htop v hv.le) (hruns v hv)⟩
 
 /-- **The node above a part's levels lies in the part's run**: for a walked path that hashes `b`
-levels of window `v`, `b < QW`, its node there lies `LEAN_PCS_BLK · b` cells into the run of the part's
-call. -/
+levels of window `v`, `b < QW`, its node there lies `LEAN_PCS_BLK · b` cells into the run of the
+part's call. -/
 theorem partRun_node (hok : p.Ok treeHash cap flag depth height ws j) {v b : ℕ}
     (hb : b < qw) (hlen : p.siblings.length = qw * v + b) {run : E}
     (hrun : ReadsAt rd run (shakeRunW (pathWindow p.leafIndex v % 2 ^ b) b

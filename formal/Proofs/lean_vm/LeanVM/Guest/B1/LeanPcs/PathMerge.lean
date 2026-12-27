@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathMerge
 
-  `lean_pcs_merge`: a path hashed up to the level where it parts from the path before, its node there an
-  earlier path's sibling.
+  `lean_pcs_merge`: a path hashed up to the level where it parts from the path before, its node
+  there an earlier path's sibling.
 -/
 
 module
@@ -16,23 +16,11 @@ import LeanVM.Core.Value.Bits
 # A path that parts below the cap
 
 A path of tie `3 + d` parts from the path before `d` levels below the cap's leaves, at bit
-`b = ppB d` of window `i = ppI w d`, level `qw · w - 1 - d` (`tieLevel`).
-
-* `ppParted_sound`: `lean_pcs_parted`, the positions part at that bit, and the returned word is
-  `g^(the window's bits above b)`;
-* `range_pows`, `owner_chain`: the hinted owner is an earlier path, its record the one read, whose
-  rest is at most `d`;
-* `MergeTies`, `ppMerge_ties`: what `lean_pcs_merge` checks before it hashes. The load through the
-  windows pointer of the record before gives a path before, from which the position parts. The
-  hinted owner is an earlier path, by the range check against `xi · g⁻¹`. Its record is the one at
-  `links · (owner · g)^LEAN_PCS_REC`, and by the range check on that record's rest it hashes the parting
-  level. The position parts from the owner's at the same bit;
-* `ppPart_arm`: the selector of the part's dispatch is `g^a` with `a = 2^b - 2 + (the window's bits
-  below b)`, so the arm is `shake_part`'s of `b` levels at those bits;
-* **`ppMerge_sound`**: from `PathPre`, the window walk along `s1` and the part's run along `s2`,
-  `PathAt` of the walked path of tie `3 + d` with the siblings `s1 ++ s2`. The owner's sibling at
-  the parting level is read from the run of window `i` that the owner's record holds, since the
-  owner hashes that level, and `lean_pcs_same_digest` equates it with this path's node there.
+`b = ppB d` of window `i = ppI w d`, level `qw · w - 1 - d` (`tieLevel`). `ppMerge_sound`: from
+`PathPre`, the window walk along `s1` and the part's run along `s2`, `PathAt` of the walked path of
+tie `3 + d` with the siblings `s1 ++ s2`. The hinted owner is an earlier path that hashes the
+parting level (`MergeTies`), so its sibling there is read from the run its record holds, and
+`lean_pcs_same_digest` equates it with this path's node.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -116,8 +104,8 @@ theorem ppParted_sound {owins : V} {i above b n w cd q q' : ℕ} (hia : i + abov
 
 /-! ## The checks before the hashes -/
 
-/-- **What `lean_pcs_merge` checks before it hashes**, at the `j`-th path, of position `q`, the owner
-the `o`-th: the position parts at the tie's level from the path before and from the owner, an
+/-- **What `lean_pcs_merge` checks before it hashes**, at the `j`-th path, of position `q`, the
+owner the `o`-th: the position parts at the tie's level from the path before and from the owner, an
 earlier path whose record is the one read and which hashes that level. `upper` and `bit` are what
 the part's selector is computed from. -/
 structure MergeTies (w cd d : ℕ) (rd : Reader) (σ : Val) (j : ℕ) (ws : List Walked)
@@ -399,9 +387,9 @@ theorem ppPart_arm {d w cd q : ℕ} (hd : d < qw * w) (hb : ppB d ≠ 0)
 
 /-! ## The path -/
 
-/-- **`lean_pcs_merge`**: the walked path of the guest's cells, hashed along `s1` up its first windows
-and along `s2` up the part of the window where it parts from the path before, its node there the
-owner's sibling. -/
+/-- **`lean_pcs_merge`**: the walked path of the guest's cells, hashed along `s1` up its first
+windows and along `s2` up the part of the window where it parts from the path before, its node there
+the owner's sibling. -/
 theorem ppMerge_sound {d w cd : ℕ} (hw4 : w ≤ 4) (hd : d < qw * w)
     (hsame : ∀ args rets, C fn_idx% «lean_pcs_same_digest» args rets → MeaningLeanPcsSameDigest args rets)
     (hB : BlockOkC C rd σ (ppMergeT d w)) {j : ℕ} {ws : List Walked} {folds : List E} {q : ℕ}

@@ -14,16 +14,10 @@ import LeanVM.Guest.Exact.Free
 /-!
 # `lean_pcs_path`, placed: a path that parts below the cap
 
-At a tie `3 + d` the call hashes the whole windows below the level where the path parts from the
-path before, then the part of the window that holds the level, and checks its node there against
-its owner's sibling. Its placed lemma (`PathPlacedHyp`'s text at these ties) returns the runs of
-its `shake_window` and `shake_part` calls and demands the record's cells that hold their
-addresses.
-
-* `mRunE`, `mergeMf`: where the call's runs lie, its callees' frames at `fps`, and the honest call
-  there;
-* `kidsT_range'`: the predicate of an entered callee's tree, call by call;
-* **`ppMerge_placed`**: the tie.
+`ppMerge_placed`: at a tie `3 + d` the call hashes the whole windows below the level where the path
+parts from the path before, then the part of the window that holds the level, and checks its node
+there against its owner's sibling. It returns the runs of its `shake_window` and `shake_part` calls
+and demands the record's cells that hold their addresses (`PathPlacedHyp`'s text at these ties).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -75,8 +69,8 @@ theorem pathPops_level {p : Walked} {d : ℕ} (h : p.tie = .level d) :
 
 variable {X : Lvl} {A : Adr} {P : Pos} {L : Main.Layout}
 
-/-- **`lean_pcs_path` placed, at a tie that parts below the cap**: path `j` of a walk that passes the
-guest's checks, parting `d` levels below the cap's leaves. On a layout that holds what the path
+/-- **`lean_pcs_path` placed, at a tie that parts below the cap**: path `j` of a walk that passes
+the guest's checks, parting `d` levels below the cap's leaves. On a layout that holds what the path
 reads, the call returns `0` and its windows' and its part's runs, demands the record's cells that
 hold their addresses, pops its owner and its siblings and is exact, within its frame and its
 callees' frames. -/

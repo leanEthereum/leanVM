@@ -351,8 +351,8 @@ private theorem leaf0_noLate :
     noLateB [(1, qFold)] (leanPcsLeaf0H ⧺ pl0Load) = true := by decide +kernel
 
 /-- **`lean_pcs_leaf0`'s run at an honest row**: on the level's weights and the row's fold in the
-fold cell, a valuation from the row's cells satisfies every atom, and its last state is the row's.
--/
+fold cell, a valuation from the row's cells satisfies every atom, and its last state is the
+row's. -/
 private theorem leaf0_late (h64 : row.length = 64) {alphas : List E} (hal : alphas.length = 6)
     {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (l0Weights alphas))
     (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 1 row) alphas))

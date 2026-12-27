@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PairPlaced
 
-  `lean_pcs_pair` and `lean_pcs_odd_value`, placed: they pop their elements and lay them out in the claim's
-  cells.
+  `lean_pcs_pair` and `lean_pcs_odd_value`, placed: they pop their elements and lay them out in the
+  claim's cells.
 -/
 
 module
@@ -22,15 +22,9 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # The claim's elements, placed
 
-`lean_pcs_pair(tabs, el, cells, carry)` pops two elements of the stream `lean_pcs_elem` into `el`, takes
-each to its four pieces (`lean_pcs_element`) and writes three cells of the claim and the next carry.
-`lean_pcs_odd_value` does the same for the last element of a claim of an odd number of variables.
-Each is complete placed on a layout that holds the exponent table and the caller's words the call
-reads and writes, by a tree that pops its elements, in order, and is exact at every node.
-
-* `loadAt`, `loadAt_add`: a word of a layout's run, as a load;
-* `elemC`: the call relation that gives `lean_pcs_element`'s returns;
-* **`lean_pcs_pair_complete`**, **`lean_pcs_odd_value_complete`**.
+`lean_pcs_pair_complete`, `lean_pcs_odd_value_complete`: each function is complete placed on a
+layout that holds the exponent table and the caller's words the call reads and writes, by a tree
+that pops its elements from the stream `lean_pcs_elem`, in order, and is exact at every node.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -117,10 +111,10 @@ theorem lean_pcs_pair_sem {rd : Reader} {tabs el cells carry x x' c : E}
   · rw [word_pack]
     exact h5
 
-/-- **`lean_pcs_pair`, placed**: on a layout that holds the exponent table, the two elements `x`, `x'`
-at `el`, the carry `c` and the next one at `carry`, and the three claim cells from `cells[2]`, the
-call is complete, pops `x` then `x'` from `lean_pcs_elem` and is exact, within its frame and two of
-`lean_pcs_element`'s. -/
+/-- **`lean_pcs_pair`, placed**: on a layout that holds the exponent table, the two elements `x`,
+`x'` at `el`, the carry `c` and the next one at `carry`, and the three claim cells from `cells[2]`,
+the call is complete, pops `x` then `x'` from `lean_pcs_elem` and is exact, within its frame and two
+of `lean_pcs_element`'s. -/
 theorem lean_pcs_pair_complete (x x' c : E) (sqE elE cellsE carryE : ℕ) (Lin : Main.Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin) (hel : (elE, [x, x']) ∈ Lin)
     (hcells : (cellsE + 2, [c + word 0 1 * word (2 ^ 16 * pNat x) 0, Sig.cellOf (qNat x) (rNat x),

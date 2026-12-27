@@ -223,7 +223,7 @@ local macro "lmem" : tactic =>
 
 /-- **What `lean_pcs_open`'s tree keeps of its valuation**: its dispatches are in range at the
 size's selector, the hinted stream is the honest one, and the first loop is entered unless the
-opening has two levels. -/
+opening proof has two levels. -/
 def Keep (D : OpenDat) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
   (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ oNsel) = n - leanPcsMinVars ∧
     Dest.words rd σ (.heap oStream 0 leanPcsStreamCap) = D.stream ∧

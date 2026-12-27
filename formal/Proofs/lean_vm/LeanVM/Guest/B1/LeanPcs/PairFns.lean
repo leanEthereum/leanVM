@@ -19,11 +19,10 @@ import LeanVM.Core.Value.FieldBits
 # `lean_pcs_pair`, `lean_pcs_odd_value`
 
 `lean_pcs_pair(tabs, el, cells, carry)` (`LeanVM/Guest/Program/`) hints two elements of a claim into
-`el[0]`, `el[1]`, takes their pieces (`lean_pcs_element`) and writes three of the claim's cells and the
-carry of the next pair. `lean_pcs_odd_value(tabs, el_value, carry, at)` does the same for the last
-element of a claim of an odd number of variables. On a memory image and the window table their
-relations are their meanings, both ways (`lean_pcs_pair_holds`, `lean_pcs_odd_value_holds`), the cells as
-numbers of the elements' pieces (`pNat`, `qNat`, `rNat`, `sNat`).
+`el`, takes their pieces (`lean_pcs_element`) and writes three of the claim's cells and the carry of
+the next pair; `lean_pcs_odd_value` does the same for the last element of a claim of an odd number
+of variables. On a memory image and the window table their relations are their meanings, both ways
+(`lean_pcs_pair_holds`, `lean_pcs_odd_value_holds`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -35,9 +34,9 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-! ## `lean_pcs_pair` -/
 
-/-- **What `lean_pcs_pair` establishes** of the elements `x`, `x'` at `el` and the carry `c` at `carry`:
-the three cells from `cells[2]` are `c` joined by `x`'s piece `P`, `x`'s `Q` and `R`, `x`'s `S`
-with `x'`'s `P` and `Q`, and the next carry is `x'`'s `R` and `S`. -/
+/-- **What `lean_pcs_pair` establishes** of the elements `x`, `x'` at `el` and the carry `c` at
+`carry`: the three cells from `cells[2]` are `c` joined by `x`'s piece `P`, `x`'s `Q` and `R`, `x`'s
+`S` with `x'`'s `P` and `Q`, and the next carry is `x'`'s `R` and `S`. -/
 def PairOut (rd : Reader) (el cells carry : E) (x x' c : E) : Prop :=
   LoadHolds rd el 0 x ∧ LoadHolds rd el 1 x' ∧ LoadHolds rd carry 0 c ∧
     LoadHolds rd cells 2 (c + word 0 1 * word (2 ^ 16 * pNat x) 0) ∧
@@ -77,8 +76,9 @@ theorem lean_pcs_pair_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : 
 
 /-! ## `lean_pcs_odd_value` -/
 
-/-- **What `lean_pcs_odd_value` establishes** of the element `x` at `el` and the carry `c` at `carry`:
-the three cells at `dst` are `c` joined by `x`'s piece `P`, `x`'s `Q` and `R`, and `x`'s `S`. -/
+/-- **What `lean_pcs_odd_value` establishes** of the element `x` at `el` and the carry `c` at
+`carry`: the three cells at `dst` are `c` joined by `x`'s piece `P`, `x`'s `Q` and `R`, and `x`'s
+`S`. -/
 def OddValueOut (rd : Reader) (el carry dst : E) (x c : E) : Prop :=
   LoadHolds rd el 0 x ∧ LoadHolds rd carry 0 c ∧
     LoadHolds rd dst 0 (c + word 0 1 * word (2 ^ 16 * pNat x) 0) ∧

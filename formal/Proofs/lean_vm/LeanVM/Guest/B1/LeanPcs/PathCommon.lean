@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathCommon
 
-  What `lean_pcs_path`'s three shapes share: blocks with calls, a position's windows, a path's nodes, the
-  record before, and the walked path of the guest's cells.
+  What `lean_pcs_path`'s three shapes share: blocks with calls, a position's windows, a path's
+  nodes, the record before, and the walked path of the guest's cells.
 -/
 
 module
@@ -21,20 +21,10 @@ import LeanVM.Parameters.Generator
 /-!
 # What the shapes of `lean_pcs_path` share
 
-* `blockOkC_append`: a block with calls, part by part;
-* `WinsRun.window`, `WinsRun.capIndex`: a word loaded through a position's windows pointer;
-  `eq_of_pathWindows`: positions with the same windows are one;
-* `climbNode_prefix`, `climbNode_low`, `climbNode_split`: a path's node reads the siblings below it
-  and the position's bits below it; `RunIf.of_low`: so does a window's run;
-* `NodeIf.cells`, `nodeOfCells_eq`, `sibCells`: a node's and a sibling's cells from their loads;
-* `PathRecOf.winsRun` to `PathRecOf.run`: a walked path's record from loads through it;
-  `PathRecOf.of_runs`: the record from its cells;
-  `PathPre.before`: a load through the windows pointer of the record before gives the path before
-  and its record;
-* `pathOf_node`, `pathOf_ok`: the nodes of the walked path of the guest's cells, and its checks
-  from its tie's;
-* `walk_wins`, `pwTop_load`: the walk loads the windows it hashes, and the node above them is read
-  through `pwTopV` at `pwTopOff`.
+A word loaded through a position's windows pointer (`WinsRun.window`), a path's node from the
+siblings and the position's bits below it (`climbNode_split`), a walked path's record from loads
+through it (`PathRecOf.of_runs`), the record before (`PathPre.before`), and the walked path of the
+guest's cells with its checks (`pathOf_node`, `pathOf_ok`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

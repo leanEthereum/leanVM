@@ -21,25 +21,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_open`'s body at a valuation
 
-`lean_pcs_open`'s body binds 144 values. Most are the constant, the product or the sum their atom
-writes. The others are free: the parameters, the buffers' pointers, the range checks' hinted
-words, the callees' results, the loaded words and the frame pointer's word. The two permutations'
-runs are the cells of the seed's state and of the first squeeze's.
-
-* `OpenIn`: the free words; `OpenIn.S1`, `OpenIn.S2`, `OpenIn.eps`, `OpenIn.last`: the two
-  sponge states, the batching challenge and the last level's counter, as the body computes them.
-* `openVal`: the valuation, a list; every value that is not free is literally what its atom
-  writes, so those atoms hold by `rfl`.
-* `OpenSide`: what the other atoms ask of the memory and of the free words: the loads and the
-  stores, the two range checks, the size's selector, the seed's cells, the frame pointer and the
-  terminal's equation.
-* **`open_holds`**: the body holds at `openVal I` under `OpenSide rd I`, whatever its callees
-  are.
-* `openVal_params`, `openVal_calls`, `openVal_eps`,
-  `openVal_loadPtrs`: the valuation's words that a caller of `open_holds` matches against its
-  callees and its memory.
-* `OpenIn.Ptrs`: the buffers and the two points at pointers, the shape record's two counters at
-  powers of `g`; `OpenIn.Ptrs.calls`: the ten frames' words then, as pointers.
+`open_holds`: the body holds at `openVal I` under `OpenSide rd I`, whatever its callees are. Most of
+the body's values are the constant, the product or the sum their atom writes, and `openVal` writes
+them so: those atoms hold by `rfl`. The others are free (`OpenIn`): the parameters, the buffers'
+pointers, the range checks' hinted words, the callees' results, the loaded words and the frame
+pointer's word.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -149,8 +135,9 @@ end OpenIn
 
 /-! ## The valuation -/
 
-/-- **`lean_pcs_open`'s valuation from its free words**: every value that is not free is the constant,
-the product or the sum its atom writes, and the two permutations' runs are their states' cells. -/
+/-- **`lean_pcs_open`'s valuation from its free words**: every value that is not free is the
+constant, the product or the sum its atom writes, and the two permutations' runs are their states'
+cells. -/
 noncomputable def openVal (I : OpenIn) : Val := fun v ↦
   [-- 0: the parameters
     I.nsel, I.crec, I.point, I.oodp, I.tabs,
@@ -218,8 +205,8 @@ noncomputable def openVal (I : OpenIn) : Val := fun v ↦
 
 /-! ## What the body asks beyond its own writes -/
 
-/-- **What `lean_pcs_open`'s body asks of the memory and of the free words**: one field for each atom
-that does not hold by what the valuation writes. A load is named for the word it loads
+/-- **What `lean_pcs_open`'s body asks of the memory and of the free words**: one field for each
+atom that does not hold by what the valuation writes. A load is named for the word it loads
 (`OpenIn`'s field), a store `…Stored`. -/
 structure OpenSide (rd : Reader) (I : OpenIn) : Prop where
   /-- The size's selector names an arm of the two dispatches. -/
@@ -376,11 +363,8 @@ end Words
 
 /-! ## The words at pointers -/
 
-/-- **The buffers and the two points at pointers**: the shape record at `g^b`, the closing point
-and its `1 +` at `g^ptE` and `g^pt1E`, the levels' records, the running claims and the eq chains
-at `g^chainE`, `g^accE` and `g^eqcE`, the claim's point and the out-of-domain point at `g^pointE`
-and `g^oodpE`; the shape record's counters of `L` levels and of `r` coordinates after level `0`'s
-folds. -/
+/-- **The buffers and the two points at pointers**, each at `g` to its address, and the shape
+record's counters of `L` levels and of `r` coordinates after level `0`'s folds. -/
 structure OpenIn.Ptrs (I : OpenIn) (b ptE pt1E chainE accE eqcE pointE oodpE L r : ℕ) :
     Prop where
   shape : I.shape = ptr b

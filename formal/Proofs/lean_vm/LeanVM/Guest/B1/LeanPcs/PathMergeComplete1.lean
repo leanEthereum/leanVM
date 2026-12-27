@@ -18,18 +18,11 @@ import LeanVM.Core.Lemmas
 /-!
 # The parts of `lean_pcs_merge`, conversely
 
-A path of tie `3 + d` parts from the path before at bit `b = ppB d` of window `i = ppI w d`. Each
-part of `lean_pcs_merge` but the window walk is given its honest values, as a function of the value's
-place, and the words it loads, as a list (`Loads`): at any valuation that has the values, a load
-of the part reads a word of the list and every other statement holds (`BlockIn`).
-
-* `partedVal`, `partedLoads`, **`ppParted_in`**: `lean_pcs_parted`; `partedLoads_held`: the memory
-  holds its loads for two positions that part (`partsAt_window`, `partsAt_above`), their windows
-  held, on the split tables;
-* `ownerVal`, `ownerLoads`, **`ppOwner_in`**: the owner's checks, the owner an earlier path whose
-  rest is at most `d`, its range checks on a memory defined below `2^κ` (`rcLow`);
-* `partArmOf`, `selVal`, `partTailVal`, `partLoads`, **`ppPart_in`**: the part of window `i` below
-  bit `b`, its selector `g^(partArmOf b window)`, where the `shake_part` call holds.
+Each part of `lean_pcs_merge` but the window walk is given its honest values, as a function of the
+value's place, and the words it loads, as a list (`Loads`): at any valuation that has the values, a
+load of the part reads a word of the list and every other statement holds (`BlockIn`). The parts are
+`lean_pcs_parted` (`ppParted_in`), the owner's checks (`ppOwner_in`) and the part of the window
+below the parting bit (`ppPart_in`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -84,9 +77,10 @@ theorem partsAt_above {q q' i b w cd j : ℕ} (hb : b < qw) (hq : q < 2 ^ (qw * 
 
 /-! ## `lean_pcs_parted` -/
 
-/-- **The honest values of `lean_pcs_parted`**, value `n + o`, of a position `q` that parts from `q'`
-at bit `b` of window `i`: the windows above, each twice; the other's window and its place in the
-split tables; this one's and its place; the tables' word `g^(the window's bits above b)`, twice. -/
+/-- **The honest values of `lean_pcs_parted`**, value `n + o`, of a position `q` that parts from
+`q'` at bit `b` of window `i`: the windows above, each twice; the other's window and its place in
+the split tables; this one's and its place; the tables' word `g^(the window's bits above b)`,
+twice. -/
 def partedVal (tabs : E) (q q' i above b w cd o : ℕ) : E :=
   if o < 2 * above then gen ^ qwVal (qw * w + cd) cd q (i + 1 + o / 2)
   else if o = 2 * above then gen ^ pathWindow q' i
@@ -95,8 +89,8 @@ def partedVal (tabs : E) (q q' i above b w cd o : ℕ) : E :=
   else if o = 2 * above + 3 then tabs * gen ^ pathWindow q i
   else gen ^ (pathWindow q i / 2 ^ (b + 1))
 
-/-- **The words `lean_pcs_parted` loads**: the windows above window `i` through both pointers, the two
-windows `i`, and the split tables' word at this position's window and at the other's. -/
+/-- **The words `lean_pcs_parted` loads**: the windows above window `i` through both pointers, the
+two windows `i`, and the split tables' word at this position's window and at the other's. -/
 def partedLoads (wins owins tabs : E) (q q' i above b w cd : ℕ) : Loads :=
   ((List.range above).flatMap fun t ↦
     [(wins, i + 1 + t, gen ^ qwVal (qw * w + cd) cd q (i + 1 + t)),
@@ -151,8 +145,8 @@ theorem partedVal_5 :
 
 end Parted
 
-/-- **`lean_pcs_parted` at its honest values**: its loads are `partedLoads`, and its other statements
-hold. -/
+/-- **`lean_pcs_parted` at its honest values**: its loads are `partedLoads`, and its other
+statements hold. -/
 theorem ppParted_in {owins : V} {wins owinsE tabs : E} {i above b n w cd q q' : ℕ}
     (hwins : σ ppWins = wins) (howins : σ owins = owinsE) (htabs : σ ppTabs = tabs)
     (hσ : ∀ o < 2 * above + 6, σ (.n (n + o)) = partedVal tabs q q' i above b w cd o) :
@@ -247,8 +241,8 @@ theorem partedLoads_held {wins owins tabs : E} {i above b w cd q q' : ℕ} (hia 
 
 /-- **The honest values of the owner's checks**, value `ppOwner d + k`, `k < 18`, at the `j`-th
 path, its owner the `o`-th, whose record holds the windows pointer `owins` and `g^rest`: the hinted
-`g^o` and its range check below `g^j`, the owner's record `links · (g^o · g)^LEAN_PCS_REC`, the bound
-`g^d`, its rest and the range check at most `d`, and its windows pointer. -/
+`g^o` and its range check below `g^j`, the owner's record `links · (g^o · g)^LEAN_PCS_REC`, the
+bound `g^d`, its rest and the range check at most `d`, and its windows pointer. -/
 noncomputable def ownerVal (rd : Reader) (links owins : E) (j o d rest k : ℕ) : E :=
   match k with
   | 0 => gen ^ o
@@ -270,8 +264,8 @@ noncomputable def ownerVal (rd : Reader) (links owins : E) (j o d rest k : ℕ) 
   | 16 => (rcLow rd rest (d + 1)).2.2
   | _ => owins
 
-/-- **The words the owner's checks load** before `lean_pcs_parted`: its record's rest and its windows
-pointer. -/
+/-- **The words the owner's checks load** before `lean_pcs_parted`: its record's rest and its
+windows pointer. -/
 def ownerLoads (links owins : E) (o rest : ℕ) : Loads :=
   [(pathRecPtr links o, recRest, gen ^ rest), (pathRecPtr links o, recWins, owins)]
 
@@ -379,11 +373,11 @@ def selVal (b nh k : ℕ) : E :=
   else if k = b + 5 then oqGInv
   else gen ^ partArmOf b nh
 
-/-- **The honest values after the selector**, value `ppPartV b x + k`, `1 ≤ k`: the range check
-of the arm `a` below `g^LEAN_PCS_PART_ARMS`, past the first window the pointer `top` to the node above
+/-- **The honest values after the selector**, value `ppPartV b x + k`, `1 ≤ k`: the range check of
+the arm `a` below `g^LEAN_PCS_PART_ARMS`, past the first window the pointer `top` to the node above
 the walked windows, and the part's run. The bound is the template's word, not
-`g^(LEAN_PCS_PART_ARMS - 1)`: to compare a closed power with a value read off this definition, the kernel
-computes it. -/
+`g^(LEAN_PCS_PART_ARMS - 1)`: to compare a closed power with a value read off this definition, the
+kernel computes it. -/
 noncomputable def partTailVal (rd : Reader) (a i : ℕ) (top run : E) (k : ℕ) : E :=
   match k with
   | 1 => word (2 ^ (leanPcsPartArms - 1)) 0

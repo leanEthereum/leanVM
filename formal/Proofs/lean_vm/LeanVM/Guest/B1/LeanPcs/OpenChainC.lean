@@ -528,9 +528,9 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       rw [htg, tailPoint_cons, List.prod_append, deficitTerms, hcl]
       ring
 
-/-! ## The whole opening -/
+/-! ## The whole opening proof -/
 
-/-- The sponge an opening starts from: the claim's seed, nothing waiting. -/
+/-- The sponge the verifier of an opening proof starts from: the claim's seed, nothing waiting. -/
 def openSeedFs (claim : LeanPcs.Claim) : Fs :=
   ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩
 
@@ -637,7 +637,7 @@ def finalWordsLen (n : ℕ) : ℕ :=
   roundLen (levelFoldGrind n (levelCount n - 1)) * leanPcsFold +
     (2 ^ residualVars n + 1 + 2 * residualVars n)
 
-/-- The scalars an opening of `2^n` words reads. -/
+/-- The scalars the verifier reads of an opening proof for `2^n` words. -/
 def streamLen (n : ℕ) : ℕ :=
   ((List.range' 0 (levelCount n - 1)).map (levelWordsLen n)).sum + finalWordsLen n
 

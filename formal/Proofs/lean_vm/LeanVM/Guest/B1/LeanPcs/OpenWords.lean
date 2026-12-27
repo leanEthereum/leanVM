@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenWords
 
-  The honest words of `lean_pcs_open`'s buffers on an accepted opening proof, and the facts its callees'
-  placed statements ask of them.
+  The honest words of `lean_pcs_open`'s buffers on an accepted opening proof, and the facts its
+  callees' placed statements ask of them.
 -/
 
 module
@@ -19,24 +19,12 @@ import Mathlib.Tactic.Ring
 /-!
 # The words of an accepted opening proof's buffers
 
-`lean_pcs_open` keeps seven buffers: the shape record, the stream of scalars, the closing point and its
-`1 +`, the levels' chain, the running weights `acc` and the four eq chains `eqc`. On an accepted
-opening proof (`ChainC`, `OpenChainC.lean`) this module gives the words of each but the chain, with
-no memory and no guest code, and where each callee's words sit in them:
-
-* `padW`: a list zero padded, which keeps its slices (`SubAt.pad`);
-* `ChainC.at_level` and its corollaries: a chain's level `k`, its acceptance, and the sponge, the
-  claim and the root the next level starts from;
-* `streamW`, `curOff`: the scalars, zero padded to `LEAN_PCS_STREAM_CAP`, and each level's cursor;
-* `ptOff`, `ChainC.pt_alphas`, `ChainC.pt_tail_eq`: where each level's fold challenges, and the
-  coordinates after them, sit in the closing point `tailPoint (chainData n 0 Hs) (F.data n)`;
-* `accW`, `accA0`, `accA1`, `acc_level`: the running weight and claim before each level's glued
-  weights, and the four cells `lean_pcs_glued` takes at a level;
-* `eqcW`, `eqcSeed`: the four eq chains' cells, and **`ChainC.terminal`**: the terminal's assertion
-  on the cells `lean_pcs_open` loads, from the terminal's equation of `open_inv`;
-* `LevelHonest.Ok.queries_slice`, `LevelHonest.Ok.folds_slice` and the lemmas beside them: what
-  `lean_pcs_glued`'s placed statement asks of a level's record and query buffer;
-* `shapeW`: the shape record's words, and its cells by level.
+`lean_pcs_open` keeps seven buffers: the shape record, the stream of scalars, the closing point and
+its `1 +`, the levels' chain, the running weights `acc` and the four eq chains `eqc`. On an accepted
+opening proof (`ChainC`, `OpenChainC.lean`), with no memory and no guest code, this module gives the
+words of each but the chain (`shapeW`, `streamW`, `tailPoint`, `accW`, `eqcW`), where each callee's
+words sit in them, and the terminal's assertion on the cells `lean_pcs_open` loads
+(`ChainC.terminal`).
 -/
 
 @[expose] public section
@@ -321,8 +309,8 @@ theorem pt_final (h : ChainC n 0 S g root Hs F) :
     List.drop_eq_nil_of_le (Nat.le_of_eq (length_chainData n 0 Hs))] at e
   exact e
 
-/-- **The coordinates after level `k`'s folds**, what `lean_pcs_glued` reads at level `k`: the closing
-point from `LEAN_PCS_FOLD_0 + LEAN_PCS_FOLD · k` on. -/
+/-- **The coordinates after level `k`'s folds**, what `lean_pcs_glued` reads at level `k`: the
+closing point from `LEAN_PCS_FOLD_0 + LEAN_PCS_FOLD · k` on. -/
 theorem pt_tail_eq (h : ChainC n 0 S g root Hs F) {k : ℕ} (hk : k < Hs.length) :
     (tailPoint (chainData n 0 Hs) (F.data n)).drop (leanPcsFold0 + leanPcsFold * k) =
       tailPoint ((chainData n 0 Hs).drop (k + 1)) (F.data n) :=
@@ -636,10 +624,10 @@ theorem eqcW_end3 (h16 : 16 ≤ n) (h32 : n ≤ 32) (hp : point.length = n) (ho 
 
 end Eqc
 
-/-- **The terminal's assertion holds on the honest cells**: where the terminal's equation holds of
-the chain's words (as `open_inv` gives it), the running weight after the last level plus the two
-last cells of the eq chains, times the final polynomial's value, is the running claim after the
-last level. The four cells are those `lean_pcs_open` loads. -/
+/-- **The terminal's assertion holds on the honest cells** `lean_pcs_open` loads: where the
+terminal's equation holds of the chain's words (as `open_inv` gives it), the running weight after
+the last level plus the two last cells of the eq chains, times the final polynomial's value, is the
+running claim after the last level. -/
 theorem ChainC.terminal {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
     {root : Digest320} {Hs : List LevelHonest} {F : FinalHonest} (h : ChainC n 0 S g root Hs F)
     {point oodp : List E} {eps : E} (hp : point.length = n) (ho : oodp.length = n)

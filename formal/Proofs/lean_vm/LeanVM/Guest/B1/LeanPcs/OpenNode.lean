@@ -157,7 +157,7 @@ theorem openPre_dispOk {σ : Val} {i : ℕ} (hi : i < leanPcsNSizes) (h0 : σ oN
 
 /-! ## The callees -/
 
-/-- **The callees' functions** of an opening of `2^n` words, in call order. -/
+/-- **The callees' functions** of an opening proof for `2^n` words, in call order. -/
 def openKidNames (n : ℕ) : List FnId :=
   [shapeFns.getD (n - leanPcsMinVars) 0, fn_idx% «lean_pcs_level__L1_L6», fn_idx% «lean_pcs_open_loop0»,
     fn_idx% «lean_pcs_final», plusOneArms.getD (n - leanPcsMinVars) 0, fn_idx% «lean_pcs_open_loop1»,
@@ -188,8 +188,8 @@ def OpenKidT (n : ℕ) (ops : List (List LeanPcs.Opening)) (rd : Reader) (t : Tr
 /-- The callee of a call, up to the four eq chains, which are one. -/
 def openKidCls (j : ℕ) : ℕ := [0, 1, 2, 3, 4, 5, 6, 6, 6, 6].getD j 0
 
-/-- **The functions an opening calls are distinct across its calls**, the four eq chains one, at
-every size: one kernel check over the arms. -/
+/-- **The functions `lean_pcs_open` calls are distinct across its calls**, the four eq chains one,
+at every size: one kernel check over the arms. -/
 theorem openNames_nodup : ((List.range leanPcsNSizes).all fun i ↦
     decide ([shapeFns.getD i 0, fn_idx% «lean_pcs_level__L1_L6», fn_idx% «lean_pcs_open_loop0»,
       fn_idx% «lean_pcs_final», plusOneArms.getD i 0, fn_idx% «lean_pcs_open_loop1»,

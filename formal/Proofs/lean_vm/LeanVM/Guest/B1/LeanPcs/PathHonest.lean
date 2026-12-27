@@ -17,20 +17,10 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `lean_pcs_path` at its honest values: what the shapes share
 
-The converse of each shape of `lean_pcs_path` gives a valuation of the body, a function of the honest
-data and of the words its callees return, and shows that the body holds at it, its loads entries
-of a list (`BlockIn`).
-
-* `leanPcsPathT_complete`: the body from its statements before the return;
-* `ppFrame`: a frame of `lean_pcs_path`, its arguments then values by their number;
-* `rangeCheck_holds`: a range check at a power of `g` below its bound, on a memory defined below
-  the bound (`LowDef`);
-* `WinsHeld`: a position's windows, held at a pointer;
-* `pwWinV`, `PwHonest`: the walk's honest values, a window at a time, and a valuation that holds
-  them; `pwV`, `pwHonest_of`: the same by the offset from the walk's first value;
-* `pwLoads`: the walk's loads;
-* **`leanPcsWalk_in`**: the walk's statements hold at such a valuation, each window's call given;
-  `PwHonest.top_eq`, `PwHonest.topV_eq`: the pointer to the node above the walked windows.
+The converse of each shape of `lean_pcs_path` gives a valuation of the body, a function of the
+honest data and of the words its callees return, and shows that the body holds at it, its loads
+entries of a list (`BlockIn`). The shapes share the walk: `leanPcsWalk_in`, its statements hold at a
+valuation holding its honest values (`PwHonest`), each window's call given.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -356,10 +346,8 @@ theorem pwWin_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins re
       blockIn_cons.mpr ⟨stmtIn_load_of rfl hr hrec, blockIn_nil⟩⟩
 
 /-- **The walk holds at its honest values**: on a memory defined below `2^κ`, `6 ≤ κ`, at a
-valuation holding the walk's honest values, the windows loaded through the windows pointer and the
-runs stored in the record entries of the loads' list, and each window's call given: the arm of the
-window's order bits, from the leaf's pointer or the node above the window before, returning the
-window's run. -/
+valuation holding the walk's honest values, the windows and the record's runs entries of the loads'
+list, and each window's call given, returning the window's run. -/
 theorem leanPcsWalk_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) {leaf wins rec : V}
     (hσ : PwHonest rd σ c w q run)
     (hwins : ∀ v < w, (σ wins, v, gen ^ pathWindow q v) ∈ L)

@@ -51,8 +51,8 @@ def levelOodL (cert : FnId → V → ℕ) (H : LevelHonest) (n i fp : ℕ) : Lay
   [(levelRootRunAt cert i fp, cellsList H.S2), (levelOodAt i fp, H.oodW (levelVars n i))]
 
 /-- **`lean_pcs_level`'s six callees**, entered at `fp`, with `loop` the positions' helper's loop:
-the fold rounds, the out-of-domain point, the positions, `is_zero`, the tree and `lean_pcs_power`.
--/
+the fold rounds, the out-of-domain point, the positions, `is_zero`, the tree and
+`lean_pcs_power`. -/
 def levelKidsG (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (loop : FnId)
     (ptE sqE fsE curE fp : ℕ) : List KidG :=
   [⟨foldArms.getD (levelFoldGrind n i) 0, true,

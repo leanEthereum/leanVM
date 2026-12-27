@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.Level
 
-  B1 for `lean_pcs_level`: a level of leanPCS's opening before the final one, soundly.
+  B1 for `lean_pcs_level`: a level of a leanPCS opening proof before the final one, soundly.
 -/
 
 module

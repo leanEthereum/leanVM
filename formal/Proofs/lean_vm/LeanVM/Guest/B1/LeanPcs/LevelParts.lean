@@ -59,8 +59,8 @@ theorem dispatch_arm {C : CallRel} {arms : List FnId} {x : E} {args rets : List 
 theorem length_foldArms : foldArms.length = leanPcsGrindArms := rfl
 
 /-- **The fold rounds' dispatch**, at the grind `g^bits`: on a memory image, through a pointer
-naming `S`, on the window table, at `g^n` rounds, what `lean_pcs_fold_rounds__L{bits}` establishes.
--/
+naming `S`, on the window table, at `g^n` rounds, what `lean_pcs_fold_rounds__L{bits}`
+establishes. -/
 theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
     (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (hrd : rd = L.read)
     {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState} {bits n : ℕ}

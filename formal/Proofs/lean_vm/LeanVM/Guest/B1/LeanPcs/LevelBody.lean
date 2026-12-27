@@ -20,9 +20,9 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_level`'s body
 
-`lean_pcs_level(lv, ls, pt, tabs, base, folds)` (`LeanVM/Guest/Program/`) is a level of leanPCS's
-opening before the final one. Its two specializations, level `0`'s and a later level's, differ in
-the constant `g^folds` and in the tree they call, so one template serves both (`levelBody`:
+`lean_pcs_level(lv, ls, pt, tabs, base, folds)` (`LeanVM/Guest/Program/`) is a level of a leanPCS
+opening proof before the final one. Its two specializations, level `0`'s and a later level's, differ
+in the constant `g^folds` and in the tree they call, so one template serves both (`levelBody`:
 `levelHead`, `levelMid`, `levelTail`), which the kernel checks (`levelTable_ok`).
 -/
 

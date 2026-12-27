@@ -37,7 +37,7 @@ open _root_.LeanPcs
 
 /-! ## Where a level's cells lie -/
 
-/-- Where level `i`'s fold challenges start in the opening's point at `pt`: level `0`'s first,
+/-- Where level `i`'s fold challenges start in the opening proof's point at `pt`: level `0`'s first,
 then `LEAN_PCS_FOLD` a level. -/
 def levelPt (pt : E) (i : ℕ) : E := if i = 0 then pt else pt * gen ^ (1 + leanPcsFold * i)
 
@@ -398,7 +398,7 @@ theorem glued_chain {rd : Reader} {n : ℕ} {acc : E} {fd : FinalData} :
     · convert ih.2 using 1
       ring
 
-/-! ## The whole opening -/
+/-! ## The whole opening proof -/
 
 /-- A returned value runs, reading nothing. -/
 theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Digest320 × ℕ × ℕ × ℕ)) :

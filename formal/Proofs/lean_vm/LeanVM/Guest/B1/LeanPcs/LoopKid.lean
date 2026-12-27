@@ -87,8 +87,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 given. Where the callee is complete by a tree of `T1`, the rest of the loop, unless the iteration is
 the `last`, by a tree of `T2`, and a valid node of the two is of `T` (`hnode`), the loop is complete
 from this iteration by a tree of `T`, within its frame, the callee's words and the rest's. On each
-memory holding the caller's words a valuation of the body is given, its loads in the caller's words.
--/
+memory holding the caller's words a valuation of the body is given, its loads in the caller's
+words. -/
 theorem loop_stepKidT {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = true) {blk : List Stmt} (hb : fn.body = blk ++ [.ret []])
     (hst : blk.all Main.Stmt.straight = true) (hsz : blk.filterMap Main.Stmt.allocSz = [])
