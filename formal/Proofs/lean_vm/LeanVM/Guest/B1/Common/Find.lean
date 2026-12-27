@@ -15,10 +15,9 @@ public import LeanVM.KernelRfl
 # Functions by position
 
 The function at position `j` is the one its index finds (`coreProgram_find?_at`), from
-`coreProgram[j]? = some f` and `f.id = n`. A proof that names a function writes `find% «f»`: the
-kernel alone reads the position, so no proof depends on it. The other form,
-`coreProgram_find?_at (j := idx% «f») rfl`, has the elaborator walk the list to position `j`: it
-builds at a small `j` and fails at the elaborator's recursion depth at a large one. A family of
+`coreProgram[j]? = some f` and `f.id = n`. A proof that names a function writes `find% «f»`, where
+the kernel alone reads the position: `coreProgram_find?_at (j := idx% «f») rfl` has the elaborator
+walk the list to position `j` and fails at its recursion depth for a large `j`. A family of
 specializations checked against a template, at positions by stable names, uses `coreRunB`
 (`Common/Family.lean`).
 -/
@@ -53,9 +52,8 @@ theorem coreProgram_find?_nth {n : FnId} {j : ℕ} {f : Fn} (hj : nthR coreProgr
 
 end
 
-/-- `find% «f»`: `coreProgram` finds the function of stable name `f` at its index, a proof of
-`coreProgram.find? fn_idx% «f» = some fn% «f»`. The kernel alone checks the position and the index
-(`coreProgram_find?_nth`, `kernel_rfl`), once per function and module. -/
+/-- `find% «f»`: a proof of `coreProgram.find? fn_idx% «f» = some fn% «f»`. The kernel alone checks
+the position and the index (`coreProgram_find?_nth`, `kernel_rfl`), once per function and module. -/
 macro:max "find% " f:ident : term =>
   `(coreProgram_find?_nth (n := fn_idx% $f) (j := idx% $f) (f := fn% $f) (by kernel_rfl) (by kernel_rfl))
 

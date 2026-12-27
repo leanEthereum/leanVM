@@ -16,13 +16,9 @@ import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 /-!
 # The statements before a conditional call
 
-`lean_pcs_open` and its loops are lines of atoms, calls, conditional calls and dispatches. A semantic
-obligation at one of their conditional calls (`CoreMode.SemF`) names the events before it.
-`before p body` is the body's statements before the first one `p` accepts, and `walk_before` splits
-a returning path there: the events of `before p body`, the conditional call's, the rest. Which
-statements lie before is a Bool test on the body (`isCall`, `isIf`, `isDisp`, decided by the kernel
-on the deployed body), and a statement of a block that falls through has its events on the path
-(`callIf_walk`; `callS_mem_walk` of `opening_queries/SemWalk.lean` for a call).
+A semantic obligation at a conditional call (`CoreMode.SemF`) names the events before it.
+`before p body` is the body's statements before the first one `p` accepts, a Bool test the kernel
+decides on the deployed body, and `walk_before` splits a returning path there.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_open

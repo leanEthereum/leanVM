@@ -13,12 +13,6 @@ public import LeanVM.Guest.CoreMode.Fam.Down
 
 /-!
 # A block's path, statement by statement
-
-* `walk_body`: a block ending in `ret []` after statements that do not return falls through those
-  statements.
-* `walk_calls`, `walk_callIn`: a call event of a path passes the check of the block's call sites
-  (`Res.sitesB`).
-* `walk_take`: the events of a prefix are those before the rest's.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_claim

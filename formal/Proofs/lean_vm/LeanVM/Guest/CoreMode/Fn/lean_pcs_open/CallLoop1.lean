@@ -29,23 +29,11 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_open»
 /-!
 # `lean_pcs_open`: what `lean_pcs_open_loop1` reads is written before its call
 
-`lean_pcs_open_loop1` at the counter `g^0` and the bound `last = g^(levels - 1)` needs `lean_pcs_glued`'s
-entry set at each level `k < levels - 1` (`gluedLoopPre`): the cells behind level `k`'s record, and
-the coordinates `LEAN_PCS_FOLD_0 + LEAN_PCS_FOLD·k ≤ i < n` at `pt` and at `pt1`, `n` the opening proof's
-size. Before the call:
-
-* level `0`'s record's cells are in `lean_pcs_level__L1_L6`'s return set, a later level's in
-  `lean_pcs_open_loop0`'s, the loop entered as `last` is not `g`;
-* `pt[i]`, `i < 1 + LEAN_PCS_FOLD·(levels - 1)`, is a challenge of the level `(i - 1) / LEAN_PCS_FOLD`, in
-  `lean_pcs_open_loop0`'s return set; a later one is in the run `lean_pcs_final` guarantees at return
-  (`hfinal`, a run of the callee's static contract), its count `LEAN_PCS_FOLD` and the final polynomial's
-  variables (`shape[SH_YR]`);
-* `pt1[i]`, `i < n`, is in the run `plus_one_run__L{n}` guarantees at return, the arm of the
-  dispatch on `nsel` (`hplus`, a run of the callee's static contract).
-
-The counts are the shape record's (`SizeAt`), whose levels and variables add up to `n` (`ladder`).
-`open_call_loop1`: the field's part at `lean_pcs_open_loop1`, where the record of a size `n` lies at
-`shape`.
+`lean_pcs_open_loop1` needs `lean_pcs_glued`'s entry set at each level `k` before the final one
+(`gluedLoopPre`): the cells behind the level's record, and the coordinates
+`LEAN_PCS_FOLD_0 + LEAN_PCS_FOLD·k ≤ i < n` of `pt` and `pt1`. Before the call, the records' cells and the
+levels' challenges are in the return sets of level `0` and of `lean_pcs_open_loop0`, and the rest of `pt` and
+all of `pt1` in the runs `lean_pcs_final` and `plus_one_run__L{n}` guarantee at return.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_open
@@ -100,11 +88,9 @@ public section
 theorem loop1If_sound (s : Stmt) (h : loop1If s = true) :
     s = .callIf oGluedCond fn_idx% «lean_pcs_open_loop1» (gluedArgs.map V.n) := isIf_sound h
 
-/-- **What the kernel reads off `lean_pcs_open`'s body**: its call of `lean_pcs_open_loop1`, the only one,
-after statements free of `ret`, among them level `0`'s call, the levels' loop's, the final level's
-and the dispatch of `plus_one_run`; the loops' counters and bounds, `levels = shape·g^LEAN_PCS_HEAD`,
-`last = shape[SH_MID]·g`, the final level's place `pt·g·last^LEAN_PCS_FOLD` and its
-`yrsel = shape[SH_YR]`. -/
+/-- **What the kernel reads off `lean_pcs_open`'s body**: its only call of `lean_pcs_open_loop1` comes after
+statements free of `ret`, among them the calls of level `0`, of the levels' loop, of the final level and
+of `plus_one_run`, and the products that give the loops' bounds and the final level's place. -/
 theorem open_scan :
     openBody.any loop1If = true ∧ (before loop1If openBody).all Memory.Stmt.noRet = true ∧
     Res.sitesB (fun f _ _ ↦ f != fn_idx% «lean_pcs_open_loop1») (before loop1If openBody) = true ∧
@@ -320,11 +306,10 @@ theorem call_loop1_of {rd : Reader} {Cf : CFun} {σ : Val} (hbody : Cf.fn.body =
           (i := leanPcsFold0 + leanPcsFold * k + j)
         (by unfold capE; omega) (by rw [h5, h6]; omega)
 
-/-- **`lean_pcs_open`'s obligation at its call of `lean_pcs_open_loop1`** (`SemF.call`'s last part, the
-callee's entry set `gluedLoopPre`): for core data of the deployed function whose context gives level
-`0` and the levels' loop their return sets, and whose heap signatures give the final level and
-`plus_one_run`'s arms their static runs; at a valuation where the shape record of a size `n` lies at
-`shape` and `nsel = g^(n - LEAN_PCS_MIN_VARIABLES)`, on a path whose events hold. -/
+/-- **`lean_pcs_open`'s obligation at its call of `lean_pcs_open_loop1`** (`SemF.call`'s last part): the
+callee's entry set `gluedLoopPre` is written, where the shape record of a size `n` lies at `shape` and
+`nsel = g^(n - LEAN_PCS_MIN_VARIABLES)`, given the return sets of level `0` and of the levels' loop and the
+static runs of the final level and of `plus_one_run`'s arms. -/
 theorem open_call_loop1 {rd : Reader} {Cf : CFun} {σ : Val}
     (hfind : coreProgram.find? fn_idx% «lean_pcs_open» = some Cf.fn)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) {S1 SL : SemC}

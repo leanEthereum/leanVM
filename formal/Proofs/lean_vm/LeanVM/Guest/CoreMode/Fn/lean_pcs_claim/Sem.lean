@@ -26,13 +26,8 @@ import Mathlib.Tactic.Ring
 /-!
 # The claim's cells written
 
-* `pair_semF`, `odd_semF`: the stores of `lean_pcs_pair` and `lean_pcs_odd_value`;
-* `loop0_semF`: the step's `lean_pcs_pair`, then the tail call's cells;
-* `loop1_semF`: the elements it reads are owed at its entry, its tail call's the same;
-* `claim_semF`: `lean_pcs_claim` owes `loop1` the elements `el[1]` to `el[n]`, which its pairs' loop
-  wrote.
-
-Each states what it reads of the body as a Bool check, run by the kernel on the body (`*_facts`).
+Each obligation states what it reads of the body as a Bool check, run by the kernel on the body
+(`*_facts`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_claim

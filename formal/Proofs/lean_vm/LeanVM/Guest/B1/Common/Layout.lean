@@ -12,13 +12,6 @@ public import LeanVM.Guest.B1.KeccakGkr.WinTab
 
 /-!
 # Layouts and flat bodies: small facts
-
-* `mem_at1` to `mem_at4`: an entry of a list, by its place; `cons_len`, `list_six`, `list_ten`: a list of a known length, by its entries.
-* `memL_nil`, `load_of_readsAt`, `load_of_memL`, `load_ptr_add`, `load_of_memL_add`, `regionL_nil`, `regionL_of_mem`, `regionL_within`, `regionL_right`: a layout's memory and region, entry by entry.
-* `SubAt W k ys`: the words `ys` sit in `W` from the offset `k`, with its lemmas.
-* `InRun L q`: the run `q` lies inside an entry of the layout `L`. A memory that holds `L` holds `q` (`InRun.reads`, from `readsAt_run`), and the cells of `q` are in `L`'s region (`InRun.region`); `memL_of_inRun` and `regionL_of_inRun` say so of a layout of runs inside one layout, `memL_of_subs` and `region_of_subs` of one of runs inside three.
-* `dispIn`, `dispOk_of_dispIn`, `dispOk_of_noDisp`: the dispatches of a body that a `Bool` check reads are in range; `dispS`, `dispOk_of_dispS`: those of a body whose dispatches are computed.
-* `loop_frames`, `loop_words`, `loop_guard`: a loop's frames and words, an iteration's and the rest's, and its guard at a counter, entered unless the counter is the last.
 -/
 
 namespace LeanVM.Guest.B1

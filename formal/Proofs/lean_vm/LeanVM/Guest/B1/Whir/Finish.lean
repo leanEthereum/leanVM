@@ -290,14 +290,11 @@ theorem resAll_eq (lv : OsLv) (D Pos Fold : ℕ → E) (li : E) :
 
 theorem dZ_eq (lv : OsLv) (n : ℕ) (X : ℕ → E) : dZ lv n X = dZN lv.vanish n X := rfl
 
-/-- **A level's three terms, on plain numbers**: for a level of `mu` columns whose vanishing tables
-start at `vo`, its `Q` queries `qs` with their rows' folds `folds`, its out-of-domain point `z0`,
-its challenge `lam` with `li` its inverse where it is not zero, and the `mu` coordinates `x` of the
-closing point after its folds. The scale `λ²·λ^Q·Π_t (x_t·inv_t)` times the product chain plus the
+/-- **A level's three terms, on plain numbers**, for a level of `mu` columns and `Q` queries whose
+vanishing tables start at `vo`. The scale `λ²·λ^Q·Π_t (x_t·inv_t)` times the product chain plus the
 slow sum is `λ²` times its induced weight; `λ²·λ^Q` times the coordinates' product times the chain
 of folds is `λ²` times the batch `Σ_k λ^k fold_k` times the coordinates' product; and the
-out-of-domain weight is `λ·eqEval`. Where the coordinates' product is zero the scale is, and the
-slow sum is the weight; where `λ` is zero every term is. -/
+out-of-domain weight is `λ·eqEval`. -/
 theorem glued_terms {Q mu vo : ℕ} (hmu : mu < 64)
     (hval : ∀ t ≤ mu, K.ofBits (vanishVal (vo + t)) = (subspaceRoots mu).getD t 0)
     (hinv : ∀ t ≤ mu, K.ofBits (vanishInv (vo + t)) = ((subspaceRoots mu).getD t 0)⁻¹)

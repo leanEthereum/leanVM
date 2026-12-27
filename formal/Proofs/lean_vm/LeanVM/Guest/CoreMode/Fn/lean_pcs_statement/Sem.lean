@@ -26,31 +26,10 @@ import Mathlib.Data.List.TakeWhile
 /-!
 # `lean_pcs_statement`: the message's cells
 
-`lean_pcs_statement` has no contract of its own. Its static contract states the `5 k` lanes it reads at
-`hl`, at `k` claims, as five strands of stride five (`stmtStrand`, cited through the registry's
-`semReqs`).
-
-It calls `lean_pcs_pack`, whose contract needs the lanes `0` to `2 h - 1` at entry (`packLanes`),
-`h = statementHalf k` the whole cells: lane `m` is cell `m / 5` of the strand `m % 5`. On the odd
-branch it reads the last lane, `5 k - 1`, at `hl·lane_g`: cell `k - 1` of the last strand
-(`laneSub`).
-
-It calls `lean_pcs_shake`, whose contract needs the message's cells at entry (`hashMsg`): cells `0` to
-`statementHalf k + 2` of its own buffer `msg`. They are written before the call: the two tag cells
-by its own stores, the cells `2` to `statementHalf k + 1` by `lean_pcs_pack`, which its static contract
-guarantees as a run (`packRun`, cited through the registry's `semPosts`), and the last cell by the
-store of either side of the branch on `k`'s parity.
-
-The body is a `match` on `ksel` of constants, then a flat run with that branch. Where `ksel = g^r`,
-the path is the flat run at arm `r` (`B1.LeanPcs.snSel r`, `walk_sel_ret`), and the kernel checks each
-arm's run before its call of `lean_pcs_shake` (`snArmB`): the stores, `lean_pcs_pack`'s call, the branch, and
-the constants that are the arm's shape.
-
-* `snSemB`, `snArmB`, `snArm_all`: the check and its decision at the sixteen arms.
-* `strand_cell`, `lanes_written`: the lanes `lean_pcs_pack` reads are written at entry.
-* `msg_written`: the message's cells are written before the call.
-* `statement_semF`: the obligations.
-* `lane_holds`, `laneFam_holds`: the read of the last lane, a residual of its family (`laneFam`).
+`lean_pcs_statement` has no contract of its own. It owes `lean_pcs_pack` the lanes it reads (`packLanes`),
+cells of its own five strands at `hl` (`stmtStrand`), and `lean_pcs_shake` the message's cells (`hashMsg`),
+written before the call by its own stores and by `lean_pcs_pack`'s run (`packRun`). The body is a `match` on
+`ksel` of constants, then a flat run: the kernel checks each of the sixteen arms' runs (`snArmB`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_statement
@@ -266,10 +245,9 @@ theorem load_mem_atomsOf {l : List Stmt} {p : V} {off : ℕ} (h : l.any (isLoadS
     | _ => cases hp
   | _ => cases hp
 
-/-- **The message's cells are written before `lean_pcs_shake`'s call**: where the statements `A` of a
-run pass the check at the shape `(h, p, s)` with `hashLast p s = h + 2`, their events are among
-`pre` and hold, and `pack`'s static contract guarantees its run, an address of the message `hashMsg`
-names is written by an event of `pre`. -/
+/-- **The message's cells are written before `lean_pcs_shake`'s call**: where the statements `A` pass the
+check at the shape `(h, p, s)`, `hashLast p s = h + 2`, and their events are among `pre` and hold, an
+event of `pre` writes each address `hashMsg` names. -/
 theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre : List Ev}
     (hchk : snSemB pack A h p s = true) (hh : h < 64) (hp : p < 64) (hs : s < 64)
     (hlast : hashLast p s = h + 2)
@@ -379,10 +357,9 @@ theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (h
   · rw [e] at hw
     cases hw
 
-/-- **`lean_pcs_statement`'s obligations**: for core data of the deployed function, `lean_pcs_shake`'s
-contract `leanPcsShakeSem`, `lean_pcs_pack`'s `leanPcsPackSem`, itself with none, no run exempt, its heap
-signature with the five strands of the lanes, `lean_pcs_pack`'s static contract guaranteeing its run; at
-a valuation where `ksel` is `g^r`, `r < LEAN_PCS_MAX_CLAIMS`, on a path whose events hold. -/
+/-- **`lean_pcs_statement`'s obligations**, at a valuation where `ksel` is `g^r`, `r < LEAN_PCS_MAX_CLAIMS`:
+for core data of the deployed function with the contracts `leanPcsShakeSem` and `leanPcsPackSem`, the five
+strands in its heap signature and `lean_pcs_pack`'s run in its static contract. -/
 theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
     (hsmK : Cf.sm fn_idx% «lean_pcs_shake» = some leanPcsShakeSem)
     (hsmP : Cf.sm fn_idx% «lean_pcs_pack» = some leanPcsPackSem)

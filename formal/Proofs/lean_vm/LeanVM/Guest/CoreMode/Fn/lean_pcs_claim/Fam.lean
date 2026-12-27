@@ -17,14 +17,10 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_claim»
 /-!
 # The size's bounds and the value's read
 
-At the size `n = 16 + e(nsel)` the size's word `ng` is `g^n` and the pairs' bound `pairs_g` is
-`g^(n / 2 + 1)`. `sizeRes` takes the bounds of `e(nsel)` and `e(ng)`.
-
-For an even `n` the body reads the value at `el[n + 1]`, the second element of the last pair.
-`valueRes` takes that read as a cell of the run of the pairs' second elements, on a path where the
-parity's guard is not `0`. For an odd `n` the guard is `0`, the body does not read the cell, and no
-pair writes it.
-
+At the size `n = 16 + e(nsel)`, `ng = g^n` and `pairs_g = g^(n / 2 + 1)`: `sizeRes` takes the bounds
+of `e(nsel)` and `e(ng)`. For an even `n` the body reads the value at `el[n + 1]`, the second
+element of the last pair, and `valueRes` takes that read. For an odd `n` the parity's guard is `0`
+and the body does not read the cell.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_claim

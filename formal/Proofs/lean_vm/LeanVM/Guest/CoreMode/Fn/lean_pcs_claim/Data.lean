@@ -18,12 +18,6 @@ public import LeanVM.Core.Value.Bits
 `lean_pcs_claim` writes the claim's message by its own stores and through `lean_pcs_claim_loop0` (`lean_pcs_pair`)
 and `lean_pcs_odd_value`, and `lean_pcs_claim_loop1` reads the elements the first loop hinted. A function's
 proof by hand cannot read a callee's static guarantees, so each writer guarantees its cells here.
-
-* `pairSem`: `lean_pcs_pair` writes two elements at `el` and three cells of the message from `cells·g^2`;
-* `oddSem`: `lean_pcs_odd_value` writes the element at `el_value` and three cells at `at`;
-* `loop0Sem`: from `m = g^k` to `pairs = g^p`, the cells of `lean_pcs_pair` at `el·g^(2j)` and
-  `cells·g^(3j)`, `k <= j < p`;
-* `loop1Sem`: at entry the elements `el[1]` to `el[n]`, `ng = g^n`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_claim

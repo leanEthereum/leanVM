@@ -23,11 +23,9 @@ import Clean.Circuit.Explicit
 /-!
 # `lean_pcs_statement`'s registry entries, sound
 
-`statement_semF` at an honest instance: `ksel` is a power of `g` below `LEAN_PCS_MAX_CLAIMS` by its
-top-level range check (`sn_rc`); `lean_pcs_shake`'s and `lean_pcs_pack`'s contracts are the registry's,
-`lean_pcs_statement` has none (`noSem`); its strands are its heap signature's and `lean_pcs_pack`'s run is its
-static contract's, which the registry's `semReqs` and `semPosts` entries have the kernel check.
-`fams_ok`: the read of the last lane at an honest instance (`lane_holds`).
+`statement_semF` and `lane_holds` at an honest instance, where `ksel` is a power of `g` below
+`LEAN_PCS_MAX_CLAIMS` by its top-level range check (`sn_rc`). Its strands and `lean_pcs_pack`'s run are its
+static contracts', which the kernel checks through the registry's `semReqs` and `semPosts` entries.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_statement

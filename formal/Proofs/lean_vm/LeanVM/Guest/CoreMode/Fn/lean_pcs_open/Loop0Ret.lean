@@ -26,16 +26,9 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_open_loop0`: the levels' cells at return
 
-An iteration at `xl = g^l` calls `lean_pcs_level__L0_L5` on level `l`'s records, `chain·xl^LEAN_PCS_LV` and
-`levels·xl^LEAN_PCS_LS`, and its place in the point, `pt·g·xl^LEAN_PCS_FOLD`, then the next iteration unless
-`xl·g = last`. Its return set (`levelLoopPost`) is a level's (`levelPost LEAN_PCS_FOLD`) at each level
-`k` from `l` to its bound:
-
-* level `l`'s is the return set of the iteration's call, by the body's products (`loop0_scan`);
-* a later level's is the tail call's return set, the call taken as `l + 1` is below the bound.
-
-`open_loop0_ret`: the field, for core data of the deployed function, the two contracts' return sets
-as named.
+An iteration at `xl = g^l` calls `lean_pcs_level__L0_L5` on level `l`, then the next iteration unless
+`xl·g = last`. Its return set (`levelLoopPost`) is a level's (`levelPost LEAN_PCS_FOLD`) at each level from
+`l` to its bound: level `l`'s is the return set of the iteration's call, a later level's the tail call's.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_open

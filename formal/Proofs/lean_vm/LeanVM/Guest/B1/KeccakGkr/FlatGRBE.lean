@@ -16,11 +16,10 @@ import LeanVM.Guest.B1.KeccakGkr.FlatGI
 /-!
 # Flat bodies with frame runs, returning their buffers
 
-`completeAt_flatGRBK`: a flat function with frame runs, complete and placed, whose caller's words and result depend on the frame pointer (`CompleteAtFBT`), its buffers returned before its returned runs (`bufL … ++ Lret`), its callees complete by trees of any predicate `Tk`. Its tree is the node at a valuation under which its dispatches are in range and its path's events are exact, which satisfies a chosen `Q`, its callees' trees of `Tk` (`KidsT`): a caller reads the node's shape and pops off it.
-
-`completeAt_flatGRBE`: the same by a tree exact at every node, its callees' trees of `exT` (`every_node_of_exact`).
-
-`CompleteAtFBT.monoN`: a weaker tree predicate, given the tree's name and validity.
+`completeAt_flatGRBK` places a flat function with frame runs (`CompleteAtFBT`), its buffers returned before its
+returned runs (`bufL … ++ Lret`), by the node at a valuation that satisfies a chosen `Q`, its path's events
+exact and its callees' trees of any predicate `Tk` (`KidsT`): a caller reads the node's shape and pops off it.
+`completeAt_flatGRBE` is the same by a tree exact at every node (`every_node_of_exact`).
 -/
 
 namespace LeanVM.Guest.B1
