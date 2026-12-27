@@ -19,16 +19,9 @@ import LeanVM.Guest.Exact.Ok
 # `lean_pcs_shape`, placed
 
 `lean_pcs_shape__L{i}(shape)` stores a constant a cell of the caller's shape record, so it is a pure
-leaf that loads the caller's words: complete on every memory that holds the record
-(`lean_pcs_shape_complete`), by a tree that pops nothing and is exact at every node.
-
-* `shapeArm_words`: the arm's leaf has a bound, read off an opening's (`openingProofShp_words`);
-* `shape_dload`, `shape_pure`, `shape_noWit`, `shape_exactOk`: the seventeen specializations load
-  through `shape` within the record, place nothing, pop nothing and have no inexact hint, a kernel
-  check each;
-* `lean_pcs_shape_completeAt`: completeness at any frame sizes, within a bound of its trees' words;
-* **`lean_pcs_shape_placed`**: `PlacedAt` at the arm `n - LEAN_PCS_MIN_VARIABLES` of `lean_pcs_open`'s dispatch,
-  the shape `openShp n` lists for it.
+leaf that loads the caller's words: complete on every memory that holds the record, by a tree that
+pops nothing and is exact at every node. `lean_pcs_shape_placed` is `PlacedAt` at its arm of
+`lean_pcs_open`'s dispatch.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -48,7 +41,7 @@ variable {cert : FnId → V → ℕ}
 /-- The arms of `lean_pcs_open`'s first dispatch, as the count's data lists them, are `shapeFns`. -/
 theorem leanPcsShapeArms_eq : leanPcsShapeArms = shapeFns := by decide
 
-/-- **The arm's leaf has a bound**, at every size: an opening's shape has one. -/
+/-- **The arm's leaf has a bound**, at every size. -/
 theorem shapeArm_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     ∃ v, (armShp leanPcsShapeArms (n - leanPcsMinVars) []).eval true wcertOf LeanVM.Guest.Deployed.fs =
       some v := by
@@ -92,10 +85,9 @@ theorem shapeFns_getD_mem {i : ℕ} (hi : i < shapeFns.length) : shapeFns.getD i
 
 variable {fs : FnId → ℕ}
 
-/-- **`lean_pcs_shape` is complete, placed**: specialization `i`, on words of its caller that hold the
-shape record of `2^(LEAN_PCS_MIN_VARIABLES + i)` words at `shapeE` and cover the record's buffer,
-returns `0`, within a bound `B` of its trees' words, by a tree that pops nothing and is exact at
-every node. -/
+/-- **`lean_pcs_shape` is complete, placed**: on words of its caller that hold the shape record at
+`shapeE` and cover its buffer, specialization `i` returns `0`, by a tree that pops nothing and is
+exact at every node. -/
 theorem lean_pcs_shape_completeAt (κ : ℕ) {i : ℕ} (hi : i < shapeFns.length) (shapeE : ℕ)
     (Lin : Layout)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
@@ -114,8 +106,8 @@ theorem lean_pcs_shape_completeAt (κ : ℕ) {i : ℕ} (hi : i < shapeFns.length
           exact Tables.ptrIn_ofK hreg)
         (lean_pcs_shape_complete hi (hmem rd hl hm))).toR
 
-/-- **`lean_pcs_shape`, placed**: the arm of `lean_pcs_open`'s dispatch at a size `16 ≤ n ≤ 32`, on words
-that hold the shape record of `2^n` words at `shapeE` and cover the record's buffer. -/
+/-- **`lean_pcs_shape`, placed**: the arm of `lean_pcs_open`'s dispatch at a size `16 ≤ n ≤ 32`, on
+words that hold the shape record of `2^n` words at `shapeE` and cover the record's buffer. -/
 theorem lean_pcs_shape_placed {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (shapeE : ℕ) (Lin : Layout)
     (hmem : ∀ rd, LowDef 16 rd → MemL rd Lin → ShapeAt rd (VerifySub.ptr shapeE) n)
     (hreg : ∀ k < shapeLen, RegionL Lin (shapeE + k)) :

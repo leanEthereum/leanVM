@@ -16,14 +16,9 @@ import LeanVM.Core.Value.Bits
 /-!
 # A path's windows (`lean_pcs_walk`)
 
-* `climbNode_window`: a path's nodes above its first levels are a climb from the node there, at the
-  position's bits from there on, read through a window of them;
-* `walkedIf_of`: the walk's statements, each window's call leaving a run of given siblings, walk the
-  path's windows along those siblings (`WalkedIf`), the node above them read through `pwTop`;
-* `pwSibs`: the walk's siblings read off the frames of its windows' calls, the arm of a window the
-  one its order bits pick (`logGT`);
-* **`leanPcsWalk_walked`**: under a call relation unfolding at a frame map, the walk's statements walk
-  the path's windows along `pwSibs`.
+`leanPcsWalk_walked`: under a call relation unfolding at a frame map, the walk's statements walk a
+path's windows (`WalkedIf`) along the siblings read off the frames of its windows' calls
+(`pwSibs`), the arm of a window the one its order bits pick.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

@@ -18,18 +18,10 @@ import Mathlib.Data.List.GetD
 /-!
 # A statement's hash, from its source
 
-`lean_pcs_statement(hl, slot, ksel)` (`LeanVM/Guest/Program/`) reads `k` claim hashes' lanes at `hl`,
-`ksel = g^(k - 1)`: it range checks `ksel`, sets the shape of `k` by a `match`
-(`lean_pcs_statement_shape`), writes the tag's two cells to a heap buffer `msg`, packs the lanes two a
-cell after them (`lean_pcs_pack`), writes the cell after the whole cells (the last lane when `k` is odd,
-else zero), hashes the cells (`lean_pcs_shake`, whose pad adds the count byte `k` to that cell before
-the padding), and writes the state's first two cells and the low limb of its third to `slot`.
-
-* `pkRef`, `ppRef`: `lean_pcs_pack`'s loop and `lean_pcs_pack`; `PackWordAt`, `PackM`: their meanings
-  (`pkRef_semC`, `ppRef_sem`); `packAt_iff`: on lanes that are words of `K`, an iteration writes
-  `pairCell`.
-* `snRef`: `lean_pcs_statement`, its callees' relations a parameter; `StatementAt`: its meaning at a
-  count `k` and a buffer `msg` (`snRef_sem`).
+`lean_pcs_statement(hl, slot, ksel)` (`LeanVM/Guest/Program/`) reads `k` claim hashes' lanes at
+`hl`, `ksel = g^(k - 1)`, and writes the statement's three cells at `slot`. `pkRef`, `ppRef` and
+`snRef` are the reference functions of `lean_pcs_pack`'s loop, `lean_pcs_pack` and
+`lean_pcs_statement`, and `PackM` and `StatementAt` what they mean (`ppRef_sem`, `snRef_sem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -219,8 +211,8 @@ def snArm (k : ℕ) : List (Cmd SnName) :=
 /-- The cell after the whole cells, at `msg · half_g`. -/
 def snTail : Tm SnName := .mul (.v .msg) (.v .half)
 
-/-- **`lean_pcs_statement(hl, slot, ksel)`**, `lean_pcs_pack` (`pack`) of relation `Rp` and `lean_pcs_shake`
-(`shake`) of relation `Rk`. -/
+/-- **`lean_pcs_statement(hl, slot, ksel)`**, `lean_pcs_pack` (`pack`) of relation `Rp` and
+`lean_pcs_shake` (`shake`) of relation `Rk`. -/
 def snRef (pack shake : FnId) (Rp Rk : Reader → List E → List E → Prop) : Func SnName where
   params := [.hl, .slot, .ksel]
   body := [.range (.v .ksel) (.v .y) (.v .t1) (.v .t2) (.const (word (2 ^ (leanPcsMaxClaims - 1)) 0)),
@@ -246,11 +238,10 @@ def KselRange (rd : Reader) (ksel : E) : Prop :=
 def HalfRange (rd : Reader) (half : E) : Prop :=
   ∃ y t1 t2, LoadHolds rd half 0 t1 ∧ word (2 ^ leanPcsStmtCells) 0 = half * y ∧ LoadHolds rd y 0 t2
 
-/-- **`lean_pcs_statement` at `k` claims and the message buffer `msg`**, its callees' relations `Rp` and
-`Rk`: the tag's cells at `msg`, the lanes packed after them, the cell after the whole cells (the
-last lane when `k` is odd, else zero), the hash of the cells at the shape of `k`, its pad the count
-byte and the padding's, and at `slot` its first two words and the low limb of the third, whose top
-limb is zero. -/
+/-- **`lean_pcs_statement` at `k` claims and the message buffer `msg`**, its callees' relations `Rp`
+and `Rk`: the tag's cells at `msg`, the lanes packed after them, the last lane or zero in the cell
+after the whole cells, the cells hashed at the shape of `k`, and at `slot` the hash's first two
+words and the low limb of the third, whose top limb is zero. -/
 def StatementAt (Rp Rk : List E → List E → Prop) (rd : Reader) (hl slot : E) (k : ℕ) (msg : E) :
     Prop :=
   ReadsAt rd msg statementTagCells ∧ HalfRange rd (gen ^ statementHalf k) ∧
@@ -354,7 +345,6 @@ private theorem snArms_iff (ρ : SnName → E) :
     obtain ⟨i, rfl⟩ : ∃ i, k = i + 1 := ⟨k - 1, by omega⟩
     exact ⟨i, h16, hsel, harm⟩
 
-/-- The three cells at `slot`. -/
 private theorem slot_reads {slot d0 d1 lo : E} :
     (LoadHolds rd slot 0 d0 ∧ LoadHolds rd slot 1 d1 ∧ LoadHolds rd slot 2 lo) ↔
       ReadsAt rd slot [d0, d1, lo] := by
@@ -368,7 +358,6 @@ private theorem slot_reads {slot d0 d1 lo : E} :
   · intro h
     exact ⟨h 0 (by simp), h 1 (by simp), h 2 (by simp)⟩
 
-/-- The two tag cells at `msg`. -/
 private theorem tag_reads {msg : E} :
     (LoadHolds rd msg 0 (statementTagCells.getD 0 0) ∧
         LoadHolds rd msg 1 (statementTagCells.getD 1 0)) ↔ ReadsAt rd msg statementTagCells := by
@@ -381,10 +370,8 @@ private theorem tag_reads {msg : E} :
   · intro h
     exact ⟨h 0 (by simp [statementTagCells]), h 1 (by simp [statementTagCells])⟩
 
-/-- **The honest valuation satisfies `snRef`'s commands**: at `k` claims, on the reads of the two
-range checks, the tag's cells at `msg`, `lean_pcs_pack`'s relation, the cell after the whole cells
-(the last lane `last` at an odd count, else zero), `lean_pcs_shake`'s relation and the three cells at
-`slot`. -/
+/-- **The honest valuation satisfies `snRef`'s commands** at `k` claims, given what each command
+reads and its callees' relations. -/
 theorem snRef_sat (pack shake : FnId) (Rp Rk : Reader → List E → List E → Prop)
     {hl slot y t1 t2 msg y' t1' t2' last d0 d1 d2 : E} {k : ℕ} (h1 : 1 ≤ k)
     (h16 : k ≤ leanPcsMaxClaims)
@@ -419,9 +406,9 @@ theorem snRef_sat (pack shake : FnId) (Rp Rk : Reader → List E → List E → 
     rw [← word_y_inv] at hsplit
     exact hsplit.mpr ⟨hd2, rfl⟩
 
-/-- **`snRef`'s relation**: it returns nothing, the range check of `ksel` reads its words, and at
-some count `k` of `1` to `LEAN_PCS_MAX_CLAIMS` with `ksel = g^(k - 1)` and some buffer `msg`,
-`StatementAt` holds. -/
+/-- **`snRef`'s relation**: it returns nothing, `ksel` passes its range check, and `StatementAt`
+holds at some count `k` of `1` to `LEAN_PCS_MAX_CLAIMS` with `ksel = g^(k - 1)` and some buffer
+`msg`. -/
 theorem snRef_sem (pack shake : FnId) (Rp Rk : Reader → List E → List E → Prop)
     (hl slot ksel : E) (rets : List E) :
     (snRef pack shake Rp Rk).Sem rd [hl, slot, ksel] rets ↔

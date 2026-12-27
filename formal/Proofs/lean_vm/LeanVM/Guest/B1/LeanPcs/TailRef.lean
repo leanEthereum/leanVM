@@ -18,13 +18,9 @@ import Mathlib.Data.List.GetD
 
 After the pairs of whole blocks (`lean_pcs_absorb`), a hash is finished by a tail specialized on
 `sel = j + 9 odd`: one whole block if `odd`, then the last block, which reads the message's cells
-`0` to `j` of that block, adds a word `pad` to cell `j` and the padding's last byte `0x80` to
-cell `8` (`lean_pcs_last_block`). The padding's first bytes are the caller's, in `pad`.
-
-* `lastCells cs j odd pad`: the nine words the last block absorbs; `tailState S cells j odd pad`:
-  the state a tail leaves from `S` over the cells `cells` after the pairs.
-* `stailRef j odd`: `lean_pcs_shake_tail`; it returns its state's first three cells.
-* **`stailRef_sem`**: from a record holding `S`, its relation is `STailM`, on `tailState`.
+`0` to `j` of that block, adds the caller's word `pad`, the padding's first bytes, to cell `j` and
+the padding's last byte `0x80` to cell `8` (`lean_pcs_last_block`). `stailRef j odd` is the tail's
+reference function and `STailM` what it means (`stailRef_sem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -124,16 +120,16 @@ def lastBase (odd : Bool) (i : ℕ) : Tm TlName := if odd then .v (.prev i) else
 /-- The last block's read of its message cell `i`. -/
 def lastMsg (odd : Bool) (i : ℕ) : Tm TlName := .v (.m (if odd then 1 else 0) (tailOff odd + i))
 
-/-- **`lean_pcs_last_block`'s cell `i`**: the state's cell, the message's up to cell `j`, `pad` at cell
-`j`, the padding's last byte at cell `8`. -/
+/-- **`lean_pcs_last_block`'s cell `i`**: the state's cell, the message's up to cell `j`, `pad` at
+cell `j`, the padding's last byte at cell `8`. -/
 def lastCellT (j : ℕ) (odd : Bool) (i : ℕ) : Tm TlName :=
   let v := lastBase odd i
   let v := if i ≤ j then .add v (lastMsg odd i) else v
   let v := if i = j then .add v (.v .pad) else v
   if i = 8 then .add v (.const (endWord odd)) else v
 
-/-- `lean_pcs_last_block`'s reads: the record's rate cells unless `odd`, and the message's cells up to
-`j`. -/
+/-- `lean_pcs_last_block`'s reads: the record's rate cells unless `odd`, and the message's cells up
+to `j`. -/
 def lastLoads (j : ℕ) (odd : Bool) : List (Cmd TlName) :=
   unroll 0 9 fun i =>
     (if odd then [] else [.load (.v (.s i)) (.v .st) i]) ++
@@ -357,8 +353,8 @@ theorem tail_pre_of {st blk pad : E} {S : KeccakState} {cells : List E} {j : ℕ
 
 /-! ## The tail's meaning -/
 
-/-- **`lean_pcs_shake_tail`'s meaning at `sel = j + 9 odd`**, from a record holding `S`: the cells after
-the pairs at `blk`, and the first three cells of the state the tail leaves with `pad`. -/
+/-- **`lean_pcs_shake_tail`'s meaning at `sel = j + 9 odd`**, from a record holding `S`: the cells
+after the pairs at `blk`, and the first three cells of the state the tail leaves with `pad`. -/
 def STailM (j : ℕ) (odd : Bool) (rd : Reader) (S : KeccakState) (blk pad : E) (rets : List E) :
     Prop :=
   ∃ cells : List E, cells.length = tailOff odd + j + 1 ∧ ReadsAt rd blk cells ∧
@@ -371,7 +367,6 @@ theorem sLastFlags_writes (odd : Bool) (O : KeccakState) (F : ℕ → E) :
     KeccakWrites (sLastFlags odd) O ((List.range 13).map F) ↔ ∀ c < 13, F c = cellN O false c := by
   cases odd <;> exact keccakWrites_range rfl rfl O F
 
-/-- `stailRef`'s commands at a valuation. -/
 private theorem stail_body_iff (ρ : TlName → E) (j : ℕ) (odd : Bool) :
     Cmd.SatList rd ρ (stailRef j odd).body ↔
       (odd = true → Cmd.SatList rd ρ wholeBlock) ∧ Cmd.SatList rd ρ (lastLoads j odd) ∧

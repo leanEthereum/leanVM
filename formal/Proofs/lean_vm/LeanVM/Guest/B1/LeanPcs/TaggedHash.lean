@@ -14,15 +14,10 @@ import Mathlib.Data.List.GetD
 /-!
 # The hash of cells that hold a message
 
-`lean_pcs_shake` hashes whatever cells it is given, with whatever pad. On cells that hold a message then
-zeros, at a shape of the message's length (`ShakeShapeOk`) and with the pad of that length:
-
-* **`lean_pcs_shake_sponge`**: `lean_pcs_shake` returns the first three cells of SHAKE256's state of the
-  message.
-* `lean_pcs_shake_sponge_byte`: with a pad that adds a byte after the message, then the pad, the state
-  is that of the message and the byte.
-* `shake256_320_cells`: the digest's five words in those cells, as a claim's seed, its hash and a
-  statement's read them.
+`lean_pcs_shake` hashes whatever cells it is given, with whatever pad. On cells that hold a message
+then zeros (`HoldsBytes`), at a shape of the message's length (`ShakeShapeOk`) and with the pad of
+that length, it returns the first three cells of SHAKE256's state of the message
+(`lean_pcs_shake_sponge`), which hold the digest's five words (`shake256_320_cells`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -83,8 +78,8 @@ theorem hashState_shake {cells : List E} {data : Bytes} {p s : ℕ}
     hashState cells p s (byteCell data.length 0x1F) = spongeState 0x1F data :=
   tail_shake (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) hl hdata hok.2.2.1 hok.2.2.2
 
-/-- The state `lean_pcs_shake` leaves when its pad adds a byte `v` below `32` after the message, then
-`0x1F`: SHAKE256's of the message and the byte. No cell or block ends after the byte. -/
+/-- The state `lean_pcs_shake` leaves when its pad adds a byte `v` below `32` after the message,
+then `0x1F`: SHAKE256's of the message and the byte. No cell or block ends after the byte. -/
 theorem hashState_shake_byte {cells : List E} {data : Bytes} {p s v : ℕ} (hv : v < 32)
     (hok : ShakeShapeOk (data.length + 1) p s) (hl : cells.length = hashLast p s + 1)
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) :
@@ -145,8 +140,8 @@ theorem lean_pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : B
   rw [← hashState_shake hok hl hdata]
   exact lean_pcs_shake_state hok.2.1 hok.1 hl hrd h
 
-/-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad**: at a shape of the
-message and the byte, with the pad a byte `v` below `32` after the message, then `0x1F`, it
+/-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad**: at a shape of
+the message and the byte, with the pad a byte `v` below `32` after the message, then `0x1F`, it
 returns the first three cells of SHAKE256's state of the message and the byte. -/
 theorem lean_pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {data : Bytes} {p s v : ℕ}
     (hv : v < 32) (hok : ShakeShapeOk (data.length + 1) p s)
@@ -162,8 +157,8 @@ theorem lean_pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {dat
 
 /-! ## The digest in the state's cells -/
 
-/-- **SHAKE256-320's five words** from the three cells `lean_pcs_shake` returns: the two limbs of its
-state's cells `0` and `1`, and the low limb of its cell `2`. -/
+/-- **SHAKE256-320's five words** from the three cells `lean_pcs_shake` returns: the two limbs of
+its state's cells `0` and `1`, and the low limb of its cell `2`. -/
 theorem shake256_320_cells (data : Bytes) :
     LeanPcs.shake256_320 data =
       #v[((cellN (spongeState 0x1F data) false 0).limb 0).lane,

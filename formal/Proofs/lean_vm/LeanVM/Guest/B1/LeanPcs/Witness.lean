@@ -34,37 +34,12 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_leaf1»
 /-!
 # The witness of a raw leanPCS statement, off the frames
 
-`verify_lean_pcs_statement(slot, tabs)` checks the opening proofs of a statement's claims.
-**`leanPcsWitOf rd σ V`** is what it checked, each claim's bytes with its opening proof, read off its
-valuation `σ`, the memory and the frame map `V`, with no hash computed and no choice made: the
-function `LeanPcs.LeanPcsSoundW` names, which `main`'s decoder (`B1.Main.decWit`'s `wP`) and the compiled
-decoder (`Guest/DecodeR/LeanPcs.lean`) read.
-
-From the statement down, each frame by its callee's index and its call's words:
-
-* `leanPcsWitOf`: the claims' count off `last = g^(k - 1)`, claim `c`'s `lean_pcs_claim_opening_proof` call at
-  `hl · g^(5c)`;
-* `leanPcsOpeningProofOf`: a claim's size off `nsel`, its commitment and value off the claim's record
-  (`ClaimRec.cells`), its point off the memory, so its bytes (`LeanPcs.Claim.encode`); its opening
-  proof's scalars the first `openScalars n` words of `lean_pcs_open`'s stream, and its levels' phases
-  (`leanPcsLevelOf`), so its proof (`LeanPcs.proofOfRead`);
-* `leanPcsLevelOf`: level `i`'s `lean_pcs_level` call, or `lean_pcs_final`'s at the last level, on the level's
-  record, shape and point, then its `lean_pcs_tree` call, its arguments the shape's numbers;
-* `leanPcsPhaseOf`: the level's `lean_pcs_queries` call on the cap's leaves and their flags; the walked
-  paths (`leanPcsWalkOf`), their openings rebuilt against the cap in memory
-  (`LeanPcs.fullOpenings`, `capNode`), one a sampled query, by the query's mark (`qMark`);
-* `leanPcsWalkOf`, `walkedAt`: the `j`-th walked path, off the loop's frame at `g^j`: its tie, its
-  query's position, its row off its leaf's call's frame (`leafRow`), and the path read at its
-  `lean_pcs_path` call's frame (`pathWitness`);
-* `pathWitness c w rd V σ q row`: the walked path of tie `c` and `w` windows at `lean_pcs_path`'s frame
-  `σ`, in the numbering of its template (`PathT.lean`, `WalkT.lean`, `ShakeT.lean`): its owner the
-  hinted exponent under a tie below the cap's leaves, and, off the frames of the `shake_window`
-  and `shake_part` calls it made (`pathFrames`), each level's hinted sibling (`frameSibs`) and
-  the node above it (`frameNodes`, `ShakeFrame.lean`), after the leaf's node. Nothing is read
-  through a run's pointer: a frame's cells are read as its values.
-
-The specializations are functions of their constants: `levelFn`, `treeFn`, `leafFn`, `queriesFn`,
-`queriesLoopFn`, with `leanPcsPathName`, `shakeWindowNames` and `shakePartNames` of the templates.
+`leanPcsWitOf rd σ V` is what a `verify_lean_pcs_statement(slot, tabs)` call checked, each claim's
+bytes with its opening proof, read off its valuation `σ`, the memory and the frame map `V`, with no
+hash computed and no choice made. It is the function `LeanPcs.LeanPcsSoundW` names, which `main`'s
+decoder (`B1.Main.decWit`'s `wP`) and the compiled decoder (`Guest/DecodeR/LeanPcs.lean`) read.
+From the statement down, each definition reads a callee's frame, found by the callee's index and
+its call's words.
 -/
 
 @[expose] public section
@@ -115,7 +90,8 @@ def treeFn (i : ℕ) : ℕ :=
 /-- The fold rounds of level `i`: `LEAN_PCS_FOLD_0` at level `0`, else `LEAN_PCS_FOLD`. -/
 def levelFolds (i : ℕ) : ℕ := if i = 0 then leanPcsFold0 else leanPcsFold
 
-/-- The function that hashes a row of level `i`: `lean_pcs_leaf0` at level `0`, else `lean_pcs_leaf1`. -/
+/-- The function that hashes a row of level `i`: `lean_pcs_leaf0` at level `0`, else
+`lean_pcs_leaf1`. -/
 def leafFn (i : ℕ) : ℕ := if i = 0 then fn_idx% «lean_pcs_leaf0» else fn_idx% «lean_pcs_leaf1»
 
 /-- `lean_pcs_queries`' specialization of level `i` at `w` windows. -/
@@ -164,16 +140,16 @@ def partFrame (V : FrameMap) (σ : Val) (d w : ℕ) : List (ℕ × ℕ × Val) :
         [σ (.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w)))])]
 
 /-- **The `shake_window` and `shake_part` calls of a path of tie `c` and `w` windows**, from its
-leaf up, off `lean_pcs_path`'s frame `σ`: all its windows under the first and the cap tie, none at the
-position of the path before, else the windows below the one the paths part in and that window's
-part. -/
+leaf up, off `lean_pcs_path`'s frame `σ`: all its windows under the first and the cap tie, none at
+the position of the path before, else the windows below the one the paths part in and that
+window's part. -/
 def pathFrames (V : FrameMap) (σ : Val) (c w : ℕ) : List (ℕ × ℕ × Val) :=
   if c < 2 then walkFrames V σ (ppReachK c) w
   else if c = 2 then []
   else walkFrames V σ (ppMergeK (c - 3)) (ppI w (c - 3)) ++ partFrame V σ (c - 3) w
 
-/-- The leaf's node as `lean_pcs_path`'s frame `σ` holds it where the path hashes no level: the three
-cells `lean_pcs_same` loads, or those `lean_pcs_merge` loads at the parting level. -/
+/-- The leaf's node as `lean_pcs_path`'s frame `σ` holds it where the path hashes no level: the
+three cells `lean_pcs_same` loads, or those `lean_pcs_merge` loads at the parting level. -/
 def pathLeafNode (σ : Val) (c w : ℕ) : Digest320 :=
   if c = 2 then
     nodeOfCells (σ (.n (ppSameA w + 3))) (σ (.n (ppSameA w + 5))) (σ (.n (ppSameA w + 7)))
@@ -181,10 +157,10 @@ def pathLeafNode (σ : Val) (c w : ℕ) : Digest320 :=
     nodeOfCells (σ (.n (ppMergeY (c - 3) w + 1))) (σ (.n (ppMergeY (c - 3) w + 2)))
       (σ (.n (ppMergeY (c - 3) w + 3)))
 
-/-- **The walked path of tie `c` and `w` windows at `lean_pcs_path`'s frame `σ`**, its position `q` and
-its row given: its owner the hinted exponent under a tie below the cap's leaves, its siblings those
-its `shake_window` and `shake_part` calls were hinted, and its nodes, its leaf's then the node
-above each level it hashes. The memory is not read. -/
+/-- **The walked path of tie `c` and `w` windows at `lean_pcs_path`'s frame `σ`**, its position `q`
+and its row given: its owner the hinted exponent under a tie below the cap's leaves, its siblings
+those its `shake_window` and `shake_part` calls were hinted, and its nodes, its leaf's then the
+node above each level it hashes. The memory is not read. -/
 noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Val) (q : ℕ)
     (row : List K) : Walked :=
   let fs := pathFrames V σ c w
@@ -204,7 +180,8 @@ noncomputable def pathWitness (c w : ℕ) (_rd : Reader) (V : FrameMap) (σ : Va
 def leafRowVal (i : ℕ) : ℕ :=
   if i = 0 then val% «lean_pcs_leaf0» "cells[0]" else val% «lean_pcs_leaf1» "cells[0]"
 
-/-- The hinted cells of a row of level `i`: `LANES_0 / 2` at level `0`, `LEAN_PCS_ROW_CELLS` later. -/
+/-- The hinted cells of a row of level `i`: `LANES_0 / 2` at level `0`, `LEAN_PCS_ROW_CELLS`
+later. -/
 def leafRowCells (i : ℕ) : ℕ := if i = 0 then leanPcsLanes0 / 2 else leanPcsRowCells
 
 /-- **A row of level `i` off the frame of its leaf's call**: its hinted cells (`lean_pcs_leaf0`,
@@ -215,8 +192,7 @@ def leafRow (i : ℕ) (σ : Val) : List K :=
 
 /-- **The `j`-th walked path of level `i`, of `w` windows**, off the frames: the loop's frame at
 `g^j` on its other arguments `la`, the tie it dispatches on, its query's position, its row off its
-leaf's call's frame, and the path at its `lean_pcs_path` call's frame (`pathWitness`), on its leaf, its
-record and the one before in `links`, and the cap's leaves. -/
+leaf's call's frame, and the path at its `lean_pcs_path` call's frame (`pathWitness`). -/
 noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ)
     (links eqw tabs leaves reached : E) (la : List E) (j : ℕ) : Walked :=
   let σ := V (queriesLoopFn i w) (gen ^ j :: la) []
@@ -231,8 +207,8 @@ noncomputable def walkedAt (rd : Reader) (V : FrameMap) (i w : ℕ)
 
 /-! ## A level's phase -/
 
-/-- The value of `lean_pcs_tree`'s frame that holds its cap's buffer, at level `i`'s specialization: the
-first word its `lean_pcs_cap_hints` call returns. -/
+/-- The value of `lean_pcs_tree`'s frame that holds its cap's buffer, at level `i`'s
+specialization: the first word its `lean_pcs_cap_hints` call returns. -/
 def treeCapVal (i : ℕ) : ℕ :=
   if i = 0 then val% «lean_pcs_tree__L1_L6» "cap" else val% «lean_pcs_tree__L0_L5» "cap"
 
@@ -251,13 +227,14 @@ specialization: level `0`'s weights, a later level's eq table. -/
 def treeTabVal (i : ℕ) : ℕ :=
   if i = 0 then val% «lean_pcs_tree__L1_L6» "weights" else val% «lean_pcs_tree__L0_L5» "eqs"
 
-/-- The pointer `lean_pcs_queries` takes to the table at `x` its rows fold by: level `0`'s weights, a
-later level's eq table's last row. -/
+/-- The pointer `lean_pcs_queries` takes to the table at `x` its rows fold by: level `0`'s weights,
+a later level's eq table's last row. -/
 def treeEqw (i : ℕ) (x : E) : E := if i = 0 then x else x * gen ^ (2 ^ levelFolds i - 2)
 
-/-- **The paths `lean_pcs_queries` walked at level `i` of `2^n` words**, in the order of the walk, off
-`lean_pcs_tree`'s frame `σt`, its queries at `queries`: the `lean_pcs_queries` call on the cap's leaves and
-their flags and the table its rows fold by (`treeEqw`), then its loop's iterations (`walkedAt`). -/
+/-- **The paths `lean_pcs_queries` walked at level `i` of `2^n` words**, in the order of the walk,
+off `lean_pcs_tree`'s frame `σt`, its queries at `queries`: the `lean_pcs_queries` call on the
+cap's leaves and their flags and the table its rows fold by (`treeEqw`), then its loop's
+iterations (`walkedAt`). -/
 noncomputable def leanPcsWalkOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt : Val) (queries tabs : E) :
     List Walked :=
   let w := levelWindows n i
@@ -283,15 +260,15 @@ noncomputable def leanPcsPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (σt :
   (List.range (levelQueries n i)).map fun q ↦
     full.getD (idxLog (memRead rd queries (qMark + q))) default
 
-/-- The arguments of level `i`'s `lean_pcs_tree` call after its queries, its point and the tables: its
-queries' count, its cap's depth from `LEAN_PCS_CAP_MIN` and its windows less one, each in the exponent
-(`LevelShapeAt`). -/
+/-- The arguments of level `i`'s `lean_pcs_tree` call after its queries, its point and the tables:
+its queries' count, its cap's depth from `LEAN_PCS_CAP_MIN` and its windows less one, each in the
+exponent (`LevelShapeAt`). -/
 def treeShapeArgs (n i : ℕ) : List E :=
   [gen ^ levelQueries n i, gen ^ (levelCapDepth n i - leanPcsCapMin), gen ^ (levelWindows n i - 1)]
 
-/-- **The phase of level `i` of the opening of `2^n` words**, off `lean_pcs_open`'s frame `σo`: the
-level's record, shape and point, its `lean_pcs_level` call's frame, or `lean_pcs_final`'s at the last level,
-then its `lean_pcs_tree` call's (`leanPcsPhaseOf`). -/
+/-- **The phase of level `i` of the opening proof of `2^n` words**, off `lean_pcs_open`'s frame
+`σo`: the level's record, shape and point, its `lean_pcs_level` call's frame, or `lean_pcs_final`'s
+at the last level, then its `lean_pcs_tree` call's (`leanPcsPhaseOf`). -/
 noncomputable def leanPcsLevelOf (rd : Reader) (V : FrameMap) (n : ℕ) (σo : Val) (tabs : E) (i : ℕ) :
     List LeanPcs.Opening :=
   let lv := levelRecPtr (σo (.n (val% «lean_pcs_open» "chain"))) i
@@ -331,9 +308,9 @@ def claimAt (rd : Reader) (n : ℕ) (point crec : E) : LeanPcs.Claim :=
 theorem length_point_claimAt (rd : Reader) (n : ℕ) (point crec : E) :
     (claimAt rd n point crec).point.length = n := by simp [claimAt]
 
-/-- **One claim of a statement and its opening proof**, off its `lean_pcs_claim_opening_proof` call at `hl`:
-the claim's bytes off its record and its point, and the opening proof written from what its
-`lean_pcs_open` call read, the scalars of its stream and each level's phase. -/
+/-- **One claim of a statement and its opening proof**, off its `lean_pcs_claim_opening_proof` call
+at `hl`: the claim's bytes off its record and its point, and the opening proof written from what
+its `lean_pcs_open` call read, the scalars of its stream and each level's phase. -/
 noncomputable def leanPcsOpeningProofOf (rd : Reader) (V : FrameMap) (hl tabs : E) : OpenedLeanPcsClaim :=
   let σc := V (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []
   let nsel := σc (.n (val% «lean_pcs_claim_opening_proof» "nsel"))

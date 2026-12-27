@@ -13,14 +13,11 @@ public import LeanVM.Guest.B1.LeanPcs.TreeAt
 /-!
 # `lean_pcs_tree`, sound on the frames
 
-`lean_pcs_level_soundW` and the final level's soundness take one fact of the level's tree, `TreeSoundW`:
-a call of `lean_pcs_tree` on the level's shape opens the phase the witness reads off its frame
-(`leanPcsPhaseOf`).
-
-* **`treeSoundW`**: `TreeSoundW` from `lean_pcs_queries`' soundness on the witness's walk
-  (`QueriesSoundW`, `TreeAt.lean`), for a size and a level of leanPCS: the body unfolded
-  (`pt_sound_at`), the cap in memory (`CapHeap`), and the paths' meaning composed with it, each
-  query's path the one its mark names (`treeOpens_of_cap_queries_marks`).
+`treeSoundW` proves the one fact the levels' soundness takes of a level's tree, `TreeSoundW`: a
+call of `lean_pcs_tree` on the level's shape opens the phase the witness reads off its frame
+(`leanPcsPhaseOf`). It composes the body unfolded (`pt_sound_at`) with `lean_pcs_queries`'
+soundness on the witness's walk (`QueriesSoundW`), each query's path the one its mark names
+(`treeOpens_of_cap_queries_marks`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -59,8 +56,8 @@ theorem treeReachedVal_eq (i : ℕ) :
   · rw [ite_eq_right h, ite_eq_right h, ite_eq_right h]
     rfl
 
-/-- The pointer the witness reads `lean_pcs_queries`' table through is the template's: the buffer at
-value `7`, where the level's rows read it. -/
+/-- The pointer the witness reads `lean_pcs_queries`' table through is the template's: the buffer
+at value `7`, where the level's rows read it. -/
 theorem treeEqw_eq (i : ℕ) (σ : Val) :
     treeEqw i (σ (.n (treeTabVal i))) =
       σ (.n 7) * gen ^ Whir.lqTabOff (levelBase i) (levelFolds i) := by
@@ -72,9 +69,9 @@ theorem treeEqw_eq (i : ℕ) (σ : Val) :
     rw [treeEqw, ite_eq_right h, treeTabVal, ite_eq_right h, Whir.lqTabOff, hb,
       ite_eq_right (show ¬ (0 : ℕ) = 1 by decide)]
 
-/-- **`lean_pcs_tree` opens the phase the witness reads off its frame**: `TreeSoundW`, at a size and a
-level of leanPCS, under a call relation below the program's that unfolds at the frame map, given
-`lean_pcs_queries`' soundness with the walk named (`QueriesSoundW`). -/
+/-- **`lean_pcs_tree` opens the phase the witness reads off its frame** (`TreeSoundW`), at a size
+and a level of leanPCS, under a call relation below the program's that unfolds at the frame map,
+given `lean_pcs_queries`' soundness with the walk named (`QueriesSoundW`). -/
 theorem treeSoundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) {rd : Reader}
     {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hq : QueriesSoundW rd C V n i) : TreeSoundW rd C V n i := by

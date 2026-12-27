@@ -15,21 +15,9 @@ public import LeanVM.Core.StmtsAppend
 /-!
 # The templates of `shake_window` and `shake_part`
 
-`shake_window(node, k)` and `shake_part(node, a)` (`LeanVM/Guest/Program/`, with `shake_levels`
-inline) are the first `levels` levels of a window whose order bits are `k`'s: six for a window, and
-for a part `partLevels a` levels of bits `partBits a`. `shakeLevelsT k levels` is their body:
-
-* the node's three cells loaded through the parameter, the values `1` to `3`;
-* a level `r` (`shLevelT`), from the value `shC k r`: its sibling's three cells hinted, the middle
-  one asserted in `K`; at bit `0` the padding beside the sibling's last lane and the node as it
-  lies, at bit `1` the node's last cell copied after the sibling's and its first lane beside the
-  sibling's last; level `0` then emits the zero/padding run (`oqPadT`), whose zeros are every
-  level's capacity and value slots; the `KECCAK` writes the thirteen cells of its state in the odd
-  layout from `shO k r`, the node above in the first three;
-* the run's address (`shRun`: a block of `LEAN_PCS_BLK` cells a level, the cells no statement writes
-  numbered after the address), copied and returned.
-
-`shakeWindowNames`, `shakePartNames` list the specializations by their constant.
+`shakeLevelsT k levels` is the body of `shake_window(node, k)` and of `shake_part(node, a)`
+(`LeanVM/Guest/Program/`, with `shake_levels` inline): the first `levels` levels of a window whose
+order bits are `k`'s, six for a window, `partLevels a` levels of bits `partBits a` for a part.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

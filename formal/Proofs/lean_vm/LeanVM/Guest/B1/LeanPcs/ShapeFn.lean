@@ -16,19 +16,10 @@ public import LeanVM.Core.StmtsAppend
 /-!
 # `lean_pcs_shape`
 
-`lean_pcs_shape__L{i}(shape)` (`LeanVM/Guest/Program/`) writes the shape record of the opening of
-`2^(LEAN_PCS_MIN_VARIABLES + i)` words and returns `0`. Its body is one constant `g^e` and one store a
-cell, the cells read from the `LEAN_PCS_*` tables:
-
-* `shapeFns`: the specializations, by `i`: the arms of `lean_pcs_open`'s dispatch;
-* `shapeCells i`: the cells it writes, each an offset from `shape` and an exponent, in the body's
-  order: the head's three, then a level's eight and, before the final level, two more;
-* `shapeBody i`: the template, and `lean_pcs_shape_found`, the kernel's check of the seventeen
-  specializations against it;
-* **`lean_pcs_shape_holds`**: the relation is `rets = [0]` and each cell holding its power of `g`;
-* **`lean_pcs_shape_sound`**: the relation gives the shape record of the size (`ShapeAt`), the tables'
-  rows being the verifier's levels (`sizeTables`, `levelTables`); `shapeAt_iff` equates the record with the
-  cells.
+`lean_pcs_shape__L{i}(shape)` (`LeanVM/Guest/Program/`) writes the shape record of
+`2^(LEAN_PCS_MIN_VARIABLES + i)` words and returns `0`: one constant `g^e` and one store a cell,
+read from the `LEAN_PCS_*` tables. The kernel checks the seventeen specializations against the
+template `shapeBody`, and `lean_pcs_shape_sound` reads the record (`ShapeAt`) off the relation.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -58,8 +49,8 @@ def shapeHeadCells (i : ℕ) : List (ℕ × ℕ) :=
   [(shMid, shapeLevels i - 2), (shYr, leanPcsTab Data.arr_LEAN_PCS_YR i - 1),
     (shRest, leanPcsMinVars + i - leanPcsFold0)]
 
-/-- Level `l`'s cells of size index `i`, in the body's order: offset and exponent, from the row
-`r` of the per-level tables. -/
+/-- A level's cells at offset `at'`, in the body's order: offset and exponent, from the row `r` of
+the per-level tables, two more before the final level. -/
 def shapeRowCells (r at' : ℕ) (last : Bool) : List (ℕ × ℕ) :=
   [(at' + lsQ, leanPcsTab Data.arr_LEAN_PCS_Q r), (at' + lsQb, leanPcsTab Data.arr_LEAN_PCS_Q r / leanPcsResBatch),
     (at' + lsQr, leanPcsTab Data.arr_LEAN_PCS_Q r % leanPcsResBatch),
@@ -146,8 +137,8 @@ theorem shapeBodyOf_iff {P : Core.Program} {f : FnId} {fn : Fn} (hfind : P.find?
     rw [e0, ej j hj]
     exact hcells j hj
 
-/-- **`lean_pcs_shape`'s core IR is its cells**, every specialization: it returns `0` and each cell of
-`shapeCells i` holds its power of `g`. -/
+/-- **`lean_pcs_shape`'s core IR is its cells**, every specialization: it returns `0` and each cell
+of `shapeCells i` holds its power of `g`. -/
 theorem lean_pcs_shape_holds {i : ℕ} (hi : i < shapeFns.length) (rd : Reader) (shape : E)
     (rets : List E) :
     coreProgram.Rel rd (shapeFns.getD i 0) [shape] rets ↔

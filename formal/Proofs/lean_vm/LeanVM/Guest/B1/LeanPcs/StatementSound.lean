@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.StatementSound
 
-  B1 for `verify_lean_pcs_statement` and `lean_pcs_claim_opening_proof`, soundly: the statement's soundness
-  with its claims and opening proofs read off the frames, from its callees' roles.
+  `verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames, from its
+  callees' roles.
 -/
 
 module
@@ -22,18 +22,10 @@ import Mathlib.Tactic.Ring
 /-!
 # `verify_lean_pcs_statement`, soundly
 
-The statement's check is a loop of `lean_pcs_claim_opening_proof` over its claims, then `lean_pcs_statement`. Under
-a call relation `C` that unfolds at a frame map `V`:
-
-* `body_of`, `rcT_sound`, `loop_calls`: a call's body at its frame, a range check on a memory
-  image, and a counted loop's calls;
-* `Callees rd C V`: what the assembly takes of the functions it calls;
-* `OpenSoundW rd C V`: what it takes of `lean_pcs_open` (`OpenSound.lean` proves it from `Callees`);
-* `commitmentAt_of`, `claimAt_of`: the commitment and the claim the witness reads off a claim's
-  record and point are the ones the record holds;
-* **`claimOpeningProof_sound`**: a call of `lean_pcs_claim_opening_proof` at `hl` establishes `ClaimOpeningProofOut` of
-  the claim and opening proof the witness reads off its frame (`leanPcsOpeningProofOf`);
-* **`leanPcsSoundW_of`**: `LeanPcsSoundW leanPcsWitOf` from `Callees` and `OpenSoundW`.
+The statement's check is a loop of `lean_pcs_claim_opening_proof` over its claims, then
+`lean_pcs_statement`. Under a call relation `C` that unfolds at a frame map `V`, `leanPcsSoundW_of`
+gives `LeanPcsSoundW leanPcsWitOf` from what the assembly takes of the functions it calls
+(`Callees`) and of `lean_pcs_open` (`OpenSoundW`, which `OpenSound.lean` proves from `Callees`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -97,15 +89,8 @@ theorem loop_calls {f : FnId} {m : ℕ} {P : ℕ → Prop} {A : ℕ → List E}
 
 /-! ## What the assembly takes of its callees -/
 
-/-- **The callees' roles**, under a call relation `C` that unfolds at the frame map `V`:
-
-* `claim` (`lean_pcs_claim`): for `nsel = g^i`, a size of leanPCS, on a memory image and the window
-  table, there is a claim of that size whose record, point and out-of-domain point it leaves
-  (`ClaimOut`);
-* `statement` (`lean_pcs_statement(hl, slot, ksel)`): for `ksel = g^(k - 1)`, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`,
-  and `k` hashes of `40` bytes at `hl`, the three cells at `slot` are the statement's;
-* `tree` (`lean_pcs_tree`): a level's tree's call opens the phase the witness reads off its frame;
-* `shape` (`lean_pcs_shape`): the shape record of a size. -/
+/-- **The callees' roles**, under a call relation `C` that unfolds at the frame map `V`: what the
+assembly takes of `lean_pcs_claim`, `lean_pcs_statement`, `lean_pcs_tree` and `lean_pcs_shape`. -/
 structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
   claim : ∀ nsel tabs point oodp out rets,
     C fn_idx% «lean_pcs_claim» [nsel, tabs, point, oodp, out] rets → rets = [] ∧
@@ -122,8 +107,8 @@ structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
   shape : ∀ i (hi : i < shapeFns.length) shape rets, C shapeFns[i] [shape] rets →
     rets = [0] ∧ ShapeAt rd shape (leanPcsMinVars + i)
 
-/-- **What the statement's body takes of `lean_pcs_open`**: for `nsel = g^i`, a size of leanPCS, on the
-tables and the claim `lean_pcs_claim` left, a call returns nothing and the whole opening runs on the
+/-- **What the statement's body takes of `lean_pcs_open`**: for `nsel = g^i`, a size of leanPCS, on
+the tables and the claim `lean_pcs_claim` left, a call returns nothing and `OpenRun` holds of the
 scalars and the levels' phases the witness reads off its frame. -/
 def OpenSoundW (rd : Reader) (C : CallRel) (V : FrameMap) : Prop :=
   ∀ (i : ℕ) (crec point oodp tabs : E) (rets : List E), leanPcsMinVars + i ≤ leanPcsMaxVars →
@@ -194,9 +179,9 @@ theorem claimAt_of {n : ℕ} {crec point : E} {claim : LeanPcs.Claim} (hsz : cla
 
 /-! ## One claim of a statement -/
 
-/-- **`lean_pcs_claim_opening_proof` is sound, on the frames**: on a memory image and the tables, a call at
-`hl` returns nothing, the hash of the claim the witness reads off its frame lies at `hl`, and that
-claim's opening proof is accepted. -/
+/-- **`lean_pcs_claim_opening_proof` is sound, on the frames**: on a memory image and the tables, a
+call at `hl` returns nothing, the hash of the claim the witness reads off its frame lies at `hl`,
+and that claim's opening proof is accepted. -/
 theorem claimOpeningProof_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
     (hopen : OpenSoundW rd C V) (hG : GrindImage rd) {hl tabs : E} {rets : List E}
     (hwt : WinTabs rd tabs) (hsp : SplitTabs rd tabs)
@@ -259,7 +244,8 @@ theorem claimOpeningProof_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
 
 /-! ## The statement -/
 
-/-- The loop over a statement's claims calls `lean_pcs_claim_opening_proof` on each claim's place. -/
+/-- The loop over a statement's claims calls `lean_pcs_claim_opening_proof` on each claim's
+place. -/
 theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl tabs : E} :
     ∀ j, j < m → C fn_idx% «verify_lean_pcs_statement_loop0» [gen ^ j, gen ^ m, hl, tabs] [] →
       ∀ k, j ≤ k → k < m → C fn_idx% «lean_pcs_claim_opening_proof» [hashPtr hl k, tabs] [] := by

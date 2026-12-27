@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.StatementPlaced
 
-  `lean_pcs_pack` and `lean_pcs_statement` complete, placed: a statement's hash of its claims' hashes.
+  `lean_pcs_pack` and `lean_pcs_statement` complete, placed: a statement's hash of its claims'
+  hashes.
 -/
 
 module
@@ -23,19 +24,11 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_statement`, placed
 
-`lean_pcs_statement` writes its message in its own `HeapBuf`: the tag's two cells, the claims' hashes'
-lanes two a cell (`lean_pcs_pack`), then the last lane alone or a zero cell (`statementCells`). It
-hashes the message with `lean_pcs_shake`, the count byte in its pad, and writes the statement's three
-cells at `slot`.
-
-Its body is a `match` on `ksel` of constants, then a flat run with a branch on the count's parity.
-At the honest valuation the selector's word is `g^(k - 1)`, so the body walks the flat run at that
-arm (`walk_selFlat`), the same calls, buffer and loads at every arm (`snSel_parts`).
-
-* `lean_pcs_pack_completeAt`: `lean_pcs_pack` places nothing, so it is complete placed from its relation.
-* **`lean_pcs_statement_placed`**: `lean_pcs_statement` as a leaf of the statement's shape (`PlacedAt`), on
-  the claims' hashes' lanes at `g^hlE` and the statement's three cells at `g^slotE` among the
-  caller's words.
+`lean_pcs_statement` writes its message (`statementCells`) in its own `HeapBuf`, hashes it with
+`lean_pcs_shake` and writes the statement's three cells at `slot`. Its body is a `match` on `ksel`
+of constants, then a flat run with a branch on the count's parity. At the honest `ksel = g^(k - 1)`
+the body walks the flat run at that arm (`walk_selFlat`), with the same calls, buffer and loads at
+every arm (`snSel_parts`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -113,8 +106,8 @@ theorem mem_loadsAll {σ : Val} {q : V × ℕ} : ∀ {pre : List Stmt},
       | _ => exact h
     · exact Or.inr (mem_loadsAll h)
 
-/-- The loads of `lean_pcs_statement`: its message's tag cells, the last lane, the cell after the whole
-cells and the three cells at `slot`. -/
+/-- The loads of `lean_pcs_statement`: its message's tag cells, the last lane, the cell after the
+whole cells and the three cells at `slot`. -/
 def snLoads : List (V × ℕ) :=
   [(.n (val% «lean_pcs_statement» "msg"), 0), (.n (val% «lean_pcs_statement» "msg"), 1),
     (.n (val% «lean_pcs_statement» "s8.t.s0#0"), 0), (.n (val% «lean_pcs_statement» "tail"), 2),
@@ -177,8 +170,8 @@ noncomputable def statementB (k : ℕ) : ℕ :=
     (packC + packS * statementHalf k +
       (hashC + absorbIter * (statementWhole k / 2)))
 
-/-- `lean_pcs_statement`'s callees at `k` hashes: `lean_pcs_pack` on the lanes and the message, `lean_pcs_shake`
-on the message, at the buffer `g^c`. -/
+/-- `lean_pcs_statement`'s callees at `k` hashes: `lean_pcs_pack` on the lanes and the message,
+`lean_pcs_shake` on the message, at the buffer `g^c`. -/
 noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
   [⟨fn_idx% «lean_pcs_pack», true,
       [gen ^ hlE, gen ^ (c + 2), gen ^ statementHalf hashes.length],
@@ -193,8 +186,8 @@ noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
         cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2]⟩]
 
 /-- **`lean_pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
-hashes of `40` bytes, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's three
-cells at `g^slotE` among the caller's words. -/
+hashes of `40` bytes, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's
+three cells at `g^slotE` among the caller's words. -/
 theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ leanPcsMaxClaims) (hb40 : ∀ x ∈ hashes, x.length = 40) {hlE slotE : ℕ}
     {Lin : Layout}
@@ -389,9 +382,8 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
     · exact ⟨slotE + 2, by rw [sSlot]; exact Da.limb0_gen_pow_mul _ 2,
         Or.inl (hsl3 _ (by omega) (by omega))⟩
 
-/-- **`lean_pcs_statement`, placed**: the statement of `k` claims' hashes, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`,
-each `40` bytes, their lanes at `g^hlE` in claim order and the statement's three cells at
-`g^slotE` among the caller's words. -/
+/-- **`lean_pcs_statement`, placed**: `lean_pcs_statement_completeAt` as a leaf of the statement's
+shape. -/
 theorem lean_pcs_statement_placed {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ leanPcsMaxClaims) (hb40 : ∀ x ∈ hashes, x.length = 40) (hlE slotE : ℕ)
     (Lin : Layout) (hhl : (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin)

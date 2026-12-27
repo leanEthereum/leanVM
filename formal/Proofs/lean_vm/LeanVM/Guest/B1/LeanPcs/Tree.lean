@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.Tree
 
-  `lean_pcs_tree`: a level's eq table, its cap checked up to its root, and its queries walked into it.
+  `lean_pcs_tree`: a level's eq table, its cap checked up to its root, and its queries walked into
+  it.
 -/
 
 module
@@ -21,30 +22,11 @@ import Mathlib.Tactic.IntervalCases
 # A leanPCS level's tree
 
 `lean_pcs_tree(queries, alphas, tabs, n_g, capsel, wsel)`, specialized on the level's base and fold
-rounds, allocates and writes what the level's rows fold by, as `level_queries` does (`lqTabT`:
-level `0`'s weights, a later level's eq table), has the cap allocated, hinted and checked
-(`lean_pcs_cap_hints`, by the cap's depth, which returns the cap and the pointers to its leaves and
-their flags), has the queries opened and walked into the cap's leaves (`lean_pcs_queries`, by the
-windows below the cap), and returns the root's three cells.
-
-* `ptBody`, `ptCheck_all`: the two deployed specializations are one template, its table
-  `level_queries`' (`lqTabT`, in the buffer at value `7`);
-* `ptCap`: the value of the frame that holds the cap's buffer, the pointers to its leaves and to
-  their flags the next two;
-* `lqTabT_atoms`, `ptPre_mem`: the body before its return is atoms and two dispatches;
-* `holdsList_ptCalls`, **`pt_unfold`**: what the body gives under any call relation, at its
-  valuation: the fold table (`FoldTabAt`), the two dispatches' arms and the root's cells;
-* `capHints_arm`: the arm of `lean_pcs_cap_hints` a selector names returns the cap of its depth,
-  checked, with the pointers to its leaves and their flags;
-* **`pt_sound_at`**: under a call relation below the program's, for a cap of `cd` levels and `w`
-  windows below it: the fold table, `CapHeap` of the cap in memory for some flags' buffer, the
-  `lean_pcs_queries` call on the cap's leaves, and the returned words, the cells of the cap's node `1`;
-* `capLeaf_of_flag`, **`treeOpens_of_cap_queries_marks`**: a leaf the walk flags is flagged in the cap
-  and has its node, so the cap's checks and the queries' paths (`MeaningLeanPcsQueries`) open the
-  level's tree against the cap's root, with each query's path the one its mark names: the phase
-  the witness reads;
-* `treeFn_mem`, `levelFolds_eq`, `rowLen_level`, `leanPcsQueriesFns_getElem`: a level's
-  specializations are deployed ones, at its base, folds and windows.
+rounds, writes what the level's rows fold by (`lqTabT`, as `level_queries` does), has the cap
+hinted and checked (`lean_pcs_cap_hints`, by the cap's depth) and the queries walked into the cap's
+leaves (`lean_pcs_queries`, by the windows below the cap), and returns the root's three cells.
+`pt_sound_at` reads this off the body, and `treeOpens_of_cap_queries_marks` opens the level's tree
+against the cap's root, each query's path the one its mark names.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -76,11 +58,10 @@ def ptChecks (k : ℕ) : List Stmt :=
     .atom (.const (.n (k + 4)) (word 8 0)),
     .atom (.rangeCheck (.n 5) (.n (k + 5)) (.n (k + 6)) (.n (k + 7)) (.n (k + 4)))]
 
-/-- `lean_pcs_tree`'s calls and loads, from the value `k`: the cap allocated, hinted and checked, its
-three returned words the cap and the pointers to its leaves and to their flags, the table's
-pointer `off` words on (`eqwT`), the queries walked into the cap's leaves, and the root's cells
-loaded. With them, the value that holds the table's pointer and the value of the queries' return,
-the root's cells in the three values after it. -/
+/-- `lean_pcs_tree`'s calls and loads, from the value `k`: the cap's hints, whose three returned
+words are the cap and the pointers to its leaves and to their flags, the table's pointer `off`
+words on (`eqwT`), the queries, and the root's cells loaded. With them, the value that holds the
+table's pointer and the value of the queries' return. -/
 def ptCalls (k off : ℕ) (queries : List FnId) : List Stmt × ℕ × ℕ :=
   let w := eqwT off (k + 3)
   (.dispatch (.n 4) capHintsFns [] [.n k, .n (k + 1), .n (k + 2)] :: (w.1 ++
@@ -91,18 +72,17 @@ def ptCalls (k off : ℕ) (queries : List FnId) : List Stmt × ℕ × ℕ :=
 /-- The values `lean_pcs_tree` returns, the root's three cells, after the value `r`. -/
 def ptRets (r : ℕ) : List V := [.n (r + 1), .n (r + 2), .n (r + 3)]
 
-/-- The value of `lean_pcs_tree`'s frame that holds the cap's buffer, at a base and `folds` fold
-rounds: the first after the table's and the range checks'. The pointer to the cap's leaves is the
-next and the pointer to their flags the one after. -/
+/-- The value of `lean_pcs_tree`'s frame that holds the cap's buffer, the first after the table's
+and the range checks'. The next two hold the pointers to the cap's leaves and to their flags. -/
 def ptCap (base folds : ℕ) : ℕ := lqTabEnd base folds + 8
 
 /-- `lean_pcs_tree`'s calls and loads at a base and `folds` fold rounds. -/
 def ptC (base folds : ℕ) : List Stmt × ℕ × ℕ :=
   ptCalls (ptCap base folds) (lqTabOff base folds) (leanPcsQueriesFns base)
 
-/-- **`lean_pcs_tree`'s body before its return** at a base and `folds` fold rounds: what the level's
-rows fold by, from the challenges at `alphas` (value `1`) into the buffer at value `7` (`lqTabT`),
-the range checks, the calls and the loads. -/
+/-- **`lean_pcs_tree`'s body before its return** at a base and `folds` fold rounds: what the
+level's rows fold by, from the challenges at `alphas` (value `1`) into the buffer at value `7`
+(`lqTabT`), the range checks, the calls and the loads. -/
 def ptPre (base folds : ℕ) : List Stmt :=
   lqTabT base folds ++ ptChecks (lqTabEnd base folds) ++ (ptC base folds).1
 
@@ -182,8 +162,8 @@ theorem ptPre_mem {base folds : ℕ} {s : Stmt} (h : s ∈ ptPre base folds) :
 
 /-! ## The body, unfolded -/
 
-/-- **What the level's rows fold by, as `lean_pcs_tree` writes it** (`lqTabT`): for `folds` challenges
-at `alphas`, the buffer at value `7` holds their fold table where the rows read it. -/
+/-- **What the level's rows fold by, as `lean_pcs_tree` writes it** (`lqTabT`): for `folds`
+challenges at `alphas`, the buffer at value `7` holds their fold table where the rows read it. -/
 theorem foldTabAt_of_lqTab {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} (hf : 1 ≤ folds)
     (hb6 : base = 1 → folds = 6) (hT : AllOk C rd σ (lqTabT base folds)) {as : List E}
     (hl : as.length = folds) (hal : ReadsAt rd (σ (.n 1)) as) :
@@ -217,9 +197,9 @@ theorem EqwOk.val {σ : Val} {off k : ℕ} (h : EqwOk σ off k) (hoff : off < u1
     rw [eqwT_zero, pow_zero, mul_one]
   · rw [eqwT_pos h0, (h h0).2, (h h0).1, Whir.gw_eq hoff]
 
-/-- **`lean_pcs_tree`'s calls and loads** at the cap's value `k` and the table's pointer `off` words
-on hold exactly where the two dispatches' arms do, the second on the table's pointer, the pointer
-is materialized, and the root's three cells are in the values after the queries' return. -/
+/-- **`lean_pcs_tree`'s calls and loads** at the cap's value `k` and the table's pointer `off`
+words on hold exactly where the two dispatches' arms do, the second on the table's pointer, the
+pointer is materialized, and the root's three cells are in the values after the queries' return. -/
 theorem holdsList_ptCalls {C : CallRel} {rd : Reader} {σ : Val} {k off : ℕ} {queries : List FnId}
     {next : Prop} {kret : List E → Prop} :
     Stmt.HoldsList C rd σ (ptCalls k off queries).1 next kret ↔
@@ -251,11 +231,9 @@ theorem lqTabOff_lt {base folds : ℕ} (hfl : 2 ^ folds - 2 < 64) :
     split <;> omega
   exact lt_trans h (by decide)
 
-/-- **`lean_pcs_tree`'s body, unfolded** under a call relation `C` at a valuation `σ`: the fold table
-of the challenges at `alphas`; the arm of `lean_pcs_cap_hints` the cap's selector names, which returns
-the cap and the pointers to its leaves and to their flags; the arm of `lean_pcs_queries` the windows'
-selector names, on those two pointers, the fold table, the query records, the tables and `n_g`;
-and the returned words, the three cells of the cap's node `1`. -/
+/-- **`lean_pcs_tree`'s body, unfolded** under a call relation `C` at a valuation `σ`: the fold
+table of the challenges at `alphas`, the two dispatches' arms, the second on what the first
+returned, and the returned words, the three cells of the cap's node `1`. -/
 theorem pt_unfold {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} {rets : List E}
     (hf : 1 ≤ folds) (hb6 : base = 1 → folds = 6) (hfl : 2 ^ folds - 2 < 64)
     (hb : Stmt.HoldsList C rd σ (ptBody base folds) False (· = rets)) :
@@ -287,9 +265,10 @@ theorem pt_unfold {C : CallRel} {rd : Reader} {σ : Val} {base folds : ℕ} {ret
 
 /-! ## The cap and the root, at a valuation -/
 
-/-- **The arm of `lean_pcs_cap_hints` a selector names**: under a call relation below the program's,
-the arm `j` returns a cap's buffer and the pointers to its leaves and, in some flags' buffer, to
-their flags, for a cap of `j + LEAN_PCS_CAP_MIN` levels, and the cap is checked (`CapHeap`). -/
+/-- **The arm of `lean_pcs_cap_hints` a selector names**: under a call relation below the
+program's, the arm `j` returns a cap's buffer and the pointers to its leaves and, in some flags'
+buffer, to their flags, for a cap of `j + LEAN_PCS_CAP_MIN` levels, and the cap is checked
+(`CapHeap`). -/
 theorem capHints_arm {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.Rel rd)) {j : ℕ}
     (hj : j < capHintsFns.length) {cap leaves reached : E}
     (h : C capHintsFns[j] [] [cap, leaves, reached]) :
@@ -312,12 +291,9 @@ theorem capHints_arm {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram
   obtain ⟨rfl, rfl, rfl⟩ := hr
   exact ⟨flags', rfl, rfl, hheap⟩
 
-/-- **`lean_pcs_tree`'s body under a call relation below the program's**, at a valuation `σ`, for a cap
-of `cd` levels (`capsel = g^(cd - LEAN_PCS_CAP_MIN)`) and `w` windows below it (`wsel = g^(w - 1)`): the
-fold table of the challenges at `alphas`; `CapHeap` of the cap and some flags' buffer, read off
-memory, the two values after the cap's the pointers to its leaves and to their flags; the call of
-`lean_pcs_queries` at `w` windows on those pointers, the fold table, the query records, the tables and
-`n_g`; and the returned words, the cells of the cap's node `1`. -/
+/-- **`lean_pcs_tree`'s body under a call relation below the program's**, for a cap of `cd` levels
+(`capsel = g^(cd - LEAN_PCS_CAP_MIN)`) and `w` windows below it (`wsel = g^(w - 1)`): `pt_unfold`
+with the cap checked in memory (`CapHeap`) and the call of `lean_pcs_queries` at `w` windows. -/
 theorem pt_sound_at {C : CallRel} {rd : Reader} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val}
     {base folds : ℕ} {rets : List E} (hf : 1 ≤ folds) (hb6 : base = 1 → folds = 6)
     (hfl : 2 ^ folds - 2 < 64)
@@ -378,9 +354,8 @@ theorem capLeaf_of_flag (rd : Reader) (cap flags : E) (pd cd i : ℕ)
   exact ⟨⟨1, (loadHolds_mul_gen_pow rd flags _ i 1).mp h, one_ne_zero⟩, rfl⟩
 
 /-- **A level's tree, its phase read off the marks**, of a level of fewer than `2^34` queries: the
-phase is the rebuilt opening, for each sampled query, of the walked path its mark names, the mark
-read by a logarithm `lg` exact below the query count, as the witness of an opening proof reads it
-(`leanPcsPhaseOf`, by `idxLog`). -/
+phase is, for each sampled query, the rebuilt opening of the walked path its mark names, the mark
+read by a logarithm `lg` exact below the query count. -/
 theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs : E}
     {base folds w cd n : ℕ} {ws : List Walked} {rets : List E}
     (hcap : CapHeap rd cap flags cd (capNode rd cap) (capFlagAt rd flags))

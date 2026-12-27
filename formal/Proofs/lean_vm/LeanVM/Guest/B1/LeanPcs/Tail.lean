@@ -18,13 +18,9 @@ meta import LeanVM.Guest.B1.LeanPcs.TailRef
 /-!
 # The tails, linked
 
-`lean_pcs_shake_tail__L{sel}`, `sel = j + 9 odd < LEAN_PCS_TAILS`, is linked to `stailRef j odd`
-(`stail_linked`: one kernel evaluation of the specializations' link checks, each against a map
-computed when this module is elaborated).
-
-* `stailFns`: the specializations, by `sel`; `stailMaps`: their maps.
-* **`lean_pcs_shake_tail_iff`**: from a record holding `S`, a specialization's core relation is `STailM`
-  at its `sel`.
+`lean_pcs_shake_tail__L{sel}`, `sel = j + 9 odd < LEAN_PCS_TAILS`, is linked to `stailRef j odd` by
+one kernel evaluation of the specializations' link checks, each against a map computed when this
+module is elaborated. `lean_pcs_shake_tail_iff` reads `STailM` off the link.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -75,8 +71,8 @@ private theorem stail_linked :
       (fun s fn ↦ (stailMaps.getD s ⟨[]⟩).check fn (stailRef (tailJ s) (tailOdd s))) = true := by
   decide +kernel
 
-/-- **`lean_pcs_shake_tail`'s core IR is its meaning**, at every specialization, from a record holding
-`S`. -/
+/-- **`lean_pcs_shake_tail`'s core IR is its meaning**, at every specialization, from a record
+holding `S`. -/
 theorem lean_pcs_shake_tail_iff {s : ℕ} (hs : s < leanPcsTails) {rd : Reader} {st blk pad : E}
     {S : KeccakState} (hS : RecState rd st S) (rets : List E) :
     coreProgram.Rel rd (stailFns.getD s 0) [st, blk, pad] rets ↔

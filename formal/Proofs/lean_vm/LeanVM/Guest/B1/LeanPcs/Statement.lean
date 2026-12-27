@@ -22,16 +22,9 @@ meta import LeanVM.Guest.B1.LeanPcs.StatementRef
 /-!
 # `lean_pcs_statement`, linked
 
-`lean_pcs_pack`'s loop, `lean_pcs_pack` and `lean_pcs_statement` are each linked to their reference functions
-(`pk_linked`, `pp_linked`, `sn_linked`: one kernel evaluation of the link check each, calls
-included, on maps computed when this module is elaborated; `lean_pcs_statement`'s by `inferOwned`, as
-`split_limbs` reads its hinted limb in a sum before the `assert_in_k` that names it).
-
-* `lean_pcs_pack_iff`: `lean_pcs_pack`'s core relation is `PackM`.
-* `lean_pcs_statement_iff`: `lean_pcs_statement`'s core relation is `StatementAt` at some count and buffer.
-* **`lean_pcs_statement_sound`**: for `ksel = g^(k - 1)` and `k` hashes of `40` bytes whose lanes lie at
-  `hl`, the three cells at `slot` are those of the statement, the tagged hash of the hashes and
-  their count, and `8` zero bytes.
+`lean_pcs_pack`'s loop, `lean_pcs_pack` and `lean_pcs_statement` are each linked to their reference
+function by one kernel evaluation of the link check, calls included, on maps computed when this
+module is elaborated. `lean_pcs_statement_sound` reads the statement's three cells off the link.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -82,14 +75,11 @@ def tempCopies : List Stmt → List (V × LeanVM.Parameters.E × V)
   | _ :: rest => tempCopies rest
   | [] => []
 
-/-- **`lean_pcs_statement`'s map**, by three walks of the inference. The message buffer's pointer is a
-hinted value its loads read before a call names it, and the limb `split_limbs` hints is read in a
-sum before the `assert_in_k` that names it: the second walk starts from the first's entries up to
-the buffer's pointer, the third from the second's up to the limb, which owns its name (as
-`inferSeeded` and `inferOwned`; a hint's value is one past the values before it). In the first arm
-of the `match`, a word set through a temporary is the temporary's by the walk: the name goes to the
-value copied to, which the other arms set, and the temporary keeps its constant. Unverified: the
-kernel checks the map. -/
+/-- **`lean_pcs_statement`'s map**, by three walks of the inference. The message buffer's pointer
+and the limb `split_limbs` hints are read before the statements that name them, so each later walk
+starts from the entries of the one before, up to that value. In the first arm of the `match`, the
+name of a word set through a temporary goes to the value copied to (`tempCopies`), and the
+temporary keeps its constant. Unverified: the kernel checks the map. -/
 def snMapOf (f : Fn) : Map SnName :=
   let hints := f.body.zipIdx.filterMap fun (s, i) => match s with
     | .atom (.hint _) => some i
@@ -190,9 +180,8 @@ theorem sn_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
     trivial, trivial⟩, fun _ _ => Iff.rfl, trivial, trivial, trivial, trivial, trivial⟩
   exact Cmd.callsOkArms_of_noCallsArms _ (by decide +kernel)
 
-/-- **`lean_pcs_statement`'s core IR is its meaning**: it returns nothing, the range check of `ksel`
-reads its words, and `StatementAt` holds at some count `k` with `ksel = g^(k - 1)` and some
-buffer. -/
+/-- **`lean_pcs_statement`'s core IR is its meaning**: it returns nothing, `ksel` passes its range
+check, and `StatementAt` holds at some count `k` with `ksel = g^(k - 1)` and some buffer. -/
 theorem lean_pcs_statement_iff (rd : Reader) (hl slot ksel : E) (rets : List E) :
     coreProgram.Rel rd fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets ↔
       rets = [] ∧ KselRange rd ksel ∧ ∃ k, 1 ≤ k ∧ k ≤ leanPcsMaxClaims ∧ ksel = gen ^ (k - 1) ∧
@@ -341,9 +330,9 @@ theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     ring
   exact ⟨by rw [hD]; exact hK, by rw [length_statementCells, hKl]; rfl, hD⟩
 
-/-- **`lean_pcs_statement` writes the statement of the claims' hashes**: it returns nothing, and for
-`ksel = g^(k - 1)`, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes whose lanes lie at `hl`,
-the three cells at `slot` are the statement's: the tagged hash of the hashes and their count
+/-- **`lean_pcs_statement` writes the statement of the claims' hashes**: it returns nothing, and
+for `ksel = g^(k - 1)`, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes whose lanes lie
+at `hl`, the three cells at `slot` hold the tagged hash of the hashes and their count
 (`statementInput`), then `8` zero bytes. -/
 theorem lean_pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets) :

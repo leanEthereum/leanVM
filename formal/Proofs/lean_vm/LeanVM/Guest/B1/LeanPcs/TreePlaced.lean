@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.TreePlaced
 
-  `lean_pcs_tree`, placed: on a level's honest phase, a tree of its shape that pops the level's pushes
-  and is exact at every node, within its shape's words.
+  `lean_pcs_tree`, placed: on a level's honest phase, a tree of its shape that pops the level's
+  pushes and is exact at every node, within its shape's words.
 -/
 
 module
@@ -22,19 +22,8 @@ import Mathlib.Tactic.IntervalCases
 # `lean_pcs_tree`, placed
 
 `lean_pcs_tree`'s body is flat: what its rows fold by, then two calls, the second reading what the
-first returned. Its placed lemma composes theirs (`completeAt_flatDepRBPR`).
-
-* the kernel checks of the two deployed bodies: flat, no frame address, no branch, one buffer,
-  where they load, no witness hint, every computed hint pinned;
-* `treeKids`: the two callees, the queries on the buffers `lean_pcs_cap_hints` returned
-  (`treeKids_placed`, `treeKids_regions`, `treeKids_mem`);
-* `tree_sigma`: the honest valuation's facts on a memory holding the callees' results;
-* `tree_placedT`: a valid node whose callees' trees are placed is placed;
-* **`lean_pcs_tree_placedW`**: level `i` of `2^n` words, on the phase `openings` whose sorted openings
-  are a walk to `root` and the fold challenges `alphas` in the caller's layout, given
-  `lean_pcs_queries`' placed lemma (`QueriesPlacedW`): the call is complete within the words of
-  `treeShp n i`, returning `root`'s cells, by a tree of that shape that pops the level's pushes
-  (`Prover.leanPcsLevelHints`) and is exact at every node (`TreePlacedW`).
+first returned. Its placed lemma, `lean_pcs_tree_placedW`, composes theirs
+(`completeAt_flatDepRBPR`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -186,8 +175,9 @@ abbrev treeBuf (i : ℕ) (alphas : List E) (b : ℕ) : Main.Layout :=
 /-- Where level `i`'s rows read `lean_pcs_tree`'s buffer at `b`. -/
 abbrev treeEqwE (i b : ℕ) : ℕ := b + lqTabOff (levelBase i) (levelFolds i)
 
-/-- **What `lean_pcs_queries` reads below `lean_pcs_tree`**: the cap's leaves and their flags in the buffers
-at `capE` and `flagsE`, what the level's rows fold by at `eqwE`, then the level's `Lq`. -/
+/-- **What `lean_pcs_queries` reads below `lean_pcs_tree`**: the cap's leaves and their flags in
+the buffers at `capE` and `flagsE`, what the level's rows fold by at `eqwE`, then the level's
+`Lq`. -/
 def queriesLin (n i : ℕ) (openings : List Opening) (alphas : List E) (Lq : Main.Layout)
     (capE flagsE eqwE : ℕ) : Main.Layout :=
   [(capE + 3 * 2 ^ levelCapDepth n i, capLeafCells (levelDepth n i) (levelCapDepth n i)
@@ -197,10 +187,9 @@ def queriesLin (n i : ℕ) (openings : List Opening) (alphas : List E) (Lq : Mai
     (eqwE, foldTabW (levelBase i) alphas)] ++ Lq
 
 open Classical in
-/-- **`lean_pcs_tree`'s two callees** at level `i`, in order: the level's arm of `lean_pcs_cap_hints`; the
-level's arm of `lean_pcs_queries` on the cap's leaves and their flags in the buffers it returned, what
-the level's rows fold by at `eqwE`, and the level's `Lq`. Where the first result is no cap's, the
-queries read a layout no memory holds. -/
+/-- **`lean_pcs_tree`'s two callees** at level `i`, in order: the level's arm of
+`lean_pcs_cap_hints`, then the level's arm of `lean_pcs_queries` on `queriesLin` at the buffers the
+first returned. Where the first result is no cap's, the queries read a layout no memory holds. -/
 noncomputable def treeKids (n i : ℕ) (openings : List Opening) (alphas : List E)
     (queries tabs : E) (Lq : Main.Layout) (eqwE : ℕ) : List KidD :=
   [fun _ ↦ ⟨leanPcsCapHintsArms.getD (levelCapDepth n i - leanPcsCapMin) 0, true, [], [],
@@ -298,8 +287,8 @@ theorem levelCapDepth_eq (n i : ℕ) :
 /-! ## The callees, placed -/
 
 open Classical in
-/-- **`lean_pcs_tree`'s two callees are placed**, each within its bound in the tree's shape: the cap's
-hints, which check the cap, and `lean_pcs_queries` by its placed lemma (`QueriesPlacedW`). -/
+/-- **`lean_pcs_tree`'s two callees are placed**, each within its bound in the tree's shape: the
+cap's hints, which check the cap, and `lean_pcs_queries` by its placed lemma (`QueriesPlacedW`). -/
 theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.leanPcsOpenedQueries openings).map (·.1)))
@@ -355,8 +344,8 @@ theorem treeKids_placed {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < 
     exact completeAtDTBR_of_noMem [0] not_memL_noLayout
 
 /-- **The callees read the caller's words, the table's buffer or the cap's buffers**:
-`lean_pcs_queries` runs of the buffers the cap's hints returned, what the rows fold by in `lean_pcs_tree`'s
-own buffer at `b`, and the level's `Lq`. -/
+`lean_pcs_queries` reads runs of the buffers the cap's hints returned, what the rows fold by in
+`lean_pcs_tree`'s own buffer at `b`, and the level's `Lq`. -/
 theorem treeKids_regions {n i : ℕ} {openings : List Opening} {alphas : List E} {queries tabs : E}
     {Lq Lin : Main.Layout} (hLq : ∀ e ∈ Lq, e ∈ Lin) (has : alphas.length = levelFolds i)
     (hf : 1 ≤ levelFolds i) (b : ℕ) {outs : List (List E × Main.Layout)}
@@ -594,8 +583,8 @@ theorem tree_sigma {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < level
 
 /-! ## The tree -/
 
-/-- **A valid node of `lean_pcs_tree` whose callees' trees are placed is placed**: it has the tree's
-shape, pops the level's pushes and is exact at every node. -/
+/-- **A valid node of `lean_pcs_tree` whose callees' trees are placed is placed**: it has the
+tree's shape, pops the level's pushes and is exact at every node. -/
 theorem tree_placedT {n i : ℕ} {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.leanPcsOpenedQueries openings).map (·.1)))
     {fn : Fn} (hfind : coreProgram.find? (treeFn i) = some fn)
@@ -654,13 +643,10 @@ theorem tree_placedT {n i : ℕ} {root : Digest320} {openings : List Opening} (h
 
 /-! ## Placed -/
 
-/-- **`lean_pcs_tree`, placed**, at level `i` of `2^n` words: on the phase `openings`, whose openings
-sorted by position are a walk to `root` in the level's tree, and the level's fold challenges
-`alphas`, given `lean_pcs_queries`' placed lemma on the level's memory `Lq` (`QueriesPlacedW`) and a
-bound of the tree's shape: on any layout that holds `Lq` and the challenges, the call
-`lean_pcs_tree(queries, pt, tabs, n_g, capsel, wsel)` on the level's counts is complete within the
-shape's words, returning the root's cells, by a tree of `treeShp n i` that pops the level's pushes
-and is exact at every node (`TreePlacedW`). -/
+/-- **`lean_pcs_tree`, placed**, at level `i` of `2^n` words (`TreePlacedW`): on the phase
+`openings`, whose openings sorted by position are a walk to `root` in the level's tree, and the
+level's fold challenges `alphas`, given `lean_pcs_queries`' placed lemma on the level's memory `Lq`
+(`QueriesPlacedW`) and a bound of the tree's shape. -/
 theorem lean_pcs_tree_placedW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {root : Digest320} {openings : List Opening} (hne : openings ≠ [])
     (hw : Walk treeHash root (levelDepth n i) ((Prover.leanPcsOpenedQueries openings).map (·.1)))

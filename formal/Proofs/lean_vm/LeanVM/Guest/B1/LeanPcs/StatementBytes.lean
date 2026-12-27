@@ -18,18 +18,10 @@ import Mathlib.Tactic.Ring
 /-!
 # A statement's message cells
 
-`lean_pcs_statement` (`LeanVM/Guest/Program/`) hashes the statement tag's two cells, then the `k`
-claim hashes' `5 k` lanes, two a cell (`lean_pcs_pack`), the last lane alone in its cell when `k` is
-odd and a zero cell after them when `k` is even. The count byte is not in these cells: the hash's
-pad adds it to the last one.
-
-* `hashLanes hashes`: the lanes of `40`-byte hashes, in order (`hashLanes_bytes`: their bytes are
-  the hashes'; `hashLanes_words`: as words, the hashes' `digestLanes`).
-* `pairCell ls j`: lanes `2 j` and `2 j + 1` of `ls` as a cell, zero past the lanes.
-* `statementCells hashes`: the message's cells; **`statement_holdsBytes`**: they hold the padded
-  tag and the hashes' bytes.
-* `slotCells_eq`: the three cells of a tagged hash and `8` zero bytes, from the cells of SHAKE256's
-  state of the padded tag and the data.
+`statementCells hashes` are the cells `lean_pcs_statement` (`LeanVM/Guest/Program/`) hashes: the
+statement tag's two, then the claim hashes' lanes two a cell (`lean_pcs_pack`). The count byte is
+not in these cells: the hash's pad adds it to the last one. `statement_holdsBytes`: the cells hold
+the padded tag and the hashes' bytes.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

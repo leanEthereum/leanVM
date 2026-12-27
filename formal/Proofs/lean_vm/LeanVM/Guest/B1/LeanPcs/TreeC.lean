@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.TreeC
 
-  `lean_pcs_tree`, completely: its body holds at the honest valuation, on a memory that holds what its
-  rows fold by and the root's cells, under a call relation that holds of its two calls.
+  `lean_pcs_tree`, completely: its body holds at the honest valuation, on a memory that holds what
+  its rows fold by and the root's cells, under a call relation that holds of its two calls.
 -/
 
 module
@@ -15,18 +15,9 @@ import LeanVM.Core.Value.Bits
 /-!
 # `lean_pcs_tree`'s body at its honest valuation
 
-The converse of `pt_unfold`, at the relation. What the level's rows fold by is `level_queries`'
-(`lqTabT`), so its honest words and values are `level_queries`' (`lqTabW`, `lqTabVals`,
-`lqTabA_complete`).
-
-* `ptVal`: the body's honest valuation: the arguments and the table's buffer, the table's values,
-  the range checks', then the calls' (`ptVal_head`, `ptVal_tab`, `ptVal_check`, `ptVal_call`);
-* `ptCalls_vals`, `ptCalls_complete`: the calls' honest values by what holds them, and the calls
-  and the loads hold at them;
-* **`pt_body_complete`**: at that valuation the body holds, under any call relation that holds of
-  the arm of `lean_pcs_cap_hints` and of the arm of `lean_pcs_queries` at the honest words, on a
-  memory defined below `2^κ` (the two selectors' range checks) that holds the fold challenges, the
-  table's words and the root's three cells.
+The converse of `pt_unfold`: `pt_body_complete` holds the body at the honest valuation `ptVal`.
+What the level's rows fold by is `level_queries`' (`lqTabT`), so its honest words and values are
+`level_queries`' (`lqTabW`, `lqTabVals`, `lqTabA_complete`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -136,9 +127,9 @@ theorem ptCalls_vals {σ : Val} {k off : ℕ} {tab cap leaves reached r r0 r1 r2
       fun _ ↦ ⟨e3, by rw [e4, h7, e3]⟩, hσ 5 (by simp), hσ 6 (by simp), hσ 7 (by simp),
       hσ 8 (by simp)⟩
 
-/-- **`lean_pcs_tree`'s calls and loads hold at their honest values**, from the cap's value `k`, the
-table's pointer `off` words on: under a call relation that holds of the two arms, on a memory that
-holds the root's three cells. The returned values hold those cells. -/
+/-- **`lean_pcs_tree`'s calls and loads hold at their honest values**, from the cap's value `k`,
+the table's pointer `off` words on: under a call relation that holds of the two arms, on a memory
+that holds the root's three cells. The returned values hold those cells. -/
 theorem ptCalls_complete {C : CallRel} {rd : Reader} {σ : Val} {k off : ℕ} {queries : List FnId}
     (hoff : off < u128Bound) {tab cap leaves reached r r0 r1 r2 : E}
     (hσ : ∀ j < (ptCallVals off tab cap leaves reached r r0 r1 r2).length,
@@ -162,13 +153,10 @@ theorem ptCalls_complete {C : CallRel} {rd : Reader} {σ : Val} {k off : ℕ} {q
 
 /-! ## The body -/
 
-/-- **`lean_pcs_tree`'s body holds at its honest valuation**, under a call relation that holds of its
-two calls: on a memory defined below `2^κ`, `3 ≤ κ`, that holds the `folds` challenges at
-`alphas`, what the rows fold by at `tab` (`lqTabW`) and the root's three cells at the cells `3` to
-`5` of `cap`, for the cap's selector `g^jc` and the windows' `g^jw`, where the arm `jc` of
-`lean_pcs_cap_hints` returns the cap and the pointers `leaves` and `reached`, and the arm `jw` of
-`lean_pcs_queries` holds on those pointers, the table where the rows read it, the query records, the
-tables and `n_g`. It returns the root's cells. -/
+/-- **`lean_pcs_tree`'s body holds at its honest valuation** and returns the root's cells, on a
+memory defined below `2^κ`, `3 ≤ κ`, that holds the fold challenges at `alphas`, what the rows fold
+by at `tab` (`lqTabW`) and the root's cells at the cells `3` to `5` of `cap`, under a call relation
+that holds of its two calls at the honest words. -/
 theorem pt_body_complete {κ : ℕ} (hκ : 3 ≤ κ) {rd : Reader} (hlow : LowDef κ rd) {C : CallRel}
     {base folds : ℕ} (hf : 1 ≤ folds) (hb6 : base = 1 → folds = 6) (hfl : 2 ^ folds - 2 < 64)
     {queries alphas tabs tab cap leaves reached r r0 r1 r2 : E} {nq jc jw : ℕ} {as : List E}

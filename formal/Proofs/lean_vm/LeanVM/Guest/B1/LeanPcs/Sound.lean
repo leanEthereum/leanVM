@@ -17,15 +17,8 @@ import LeanVM.Guest.B1.LeanPcs.QueriesSound
 # The leanPCS statement's check, soundly
 
 The assembly (`StatementSound.lean`, `OpenSound.lean`) takes four roles of the functions it calls
-(`Callees`). Each is a proved theorem:
-
-* `claim`: `lean_pcs_claim_sound` (`ClaimRole.lean`);
-* `statement`: `lean_pcs_statement_sound` (`Statement.lean`);
-* `tree`: `treeSoundW` (`TreeSound.lean`) on `lean_pcs_queries_soundW` (`QueriesSound.lean`);
-* `shape`: `lean_pcs_shape_sound` (`ShapeFn.lean`).
-
-So **`leanPcsSoundW : LeanPcsSoundW leanPcsWitOf`**, what `main`'s soundness takes of a raw leanPCS statement's
-check.
+(`Callees`). `callees_of` proves them, so `leanPcsSoundW : LeanPcsSoundW leanPcsWitOf`, what
+`main`'s soundness takes of a raw leanPCS statement's check.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

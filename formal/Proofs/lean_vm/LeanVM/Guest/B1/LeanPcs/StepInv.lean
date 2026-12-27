@@ -19,18 +19,10 @@ import LeanVM.Protocol.Compile.Prog
 # The levels, backwards
 
 `levelStep_runs` and `finalStep_runs` run a level on given words. Completeness starts from the
-other end: the verifier accepted, and the words are to be found.
-
-* `levelNext_inv`, `levelLast_inv`: an accepted run of a level's rest after its fold rounds read
-  the words and the phase `levelNext_runs`, `levelLast_runs` take, with their conditions.
-* **`levelStep_inv`**, **`finalStep_inv`**: an accepted run of a level from a sponge the guest
-  carries as `⟨S, []⟩` read the words and the phase `levelStep_runs`, `finalStep_runs` take, with
-  their conditions at the Spec's claim, and returned what they return.
-
-A level's fold rounds are `foldRun_of_runLeanPcs`'s. Each stretch of the rest that moves the sponge
-alone is read in leanVM's carried run (`Whir.runTc` and its primitives), which
-`runTyped_spongeOnly` takes leanPCS's run to; a commitment, a query and a `require` are read in
-leanPCS's run.
+other end: `levelStep_inv` and `finalStep_inv` read, off an accepted run of a level, the words and
+the phase those take, with their conditions. A stretch that moves the sponge alone is read in
+leanVM's carried run (`Whir.runTc`), which `runTyped_spongeOnly` takes leanPCS's run to. A
+commitment, a query and a `require` are read in leanPCS's run.
 -/
 
 @[expose] public section
@@ -311,9 +303,8 @@ theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : Whi
 /-! ## The levels, backwards -/
 
 /-- **A level before the final one, backwards**: an accepted run of `levelStep` from a sponge the
-guest carries as `⟨S, []⟩`, against a commitment already read, read the words of some fold rounds
-on which `foldRun` runs from the Spec's claim, then `x0, x1, y0, nn` and one phase, with
-`levelStep_runs`' conditions, and returned what it returns. -/
+guest carries as `⟨S, []⟩`, against a commitment already read, read words and one phase that meet
+`levelStep_runs`' conditions at the Spec's claim, and returned what it returns. -/
 theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws : WhirState}
     {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E}
     {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
@@ -373,9 +364,8 @@ theorem levelStep_inv {logN index : ℕ} {level : Level} {next : Whir.Level} {ws
     orest, hrl, hfold, hroot, hx1, rfl, hok, hqs, rfl, hopen, rfl, rfl, rfl, hsp', rfl⟩
 
 /-- **The final level, backwards**: an accepted run of `finalStep` from a sponge the guest carries
-as `⟨S, []⟩` read the words of some fold rounds on which `foldRun` runs from the Spec's claim, the
-final polynomial, the query nonce, one phase and the closing rounds' words, with
-`finalStep_runs`' conditions, and returned what it returns. -/
+as `⟨S, []⟩` read words and one phase that meet `finalStep_runs`' conditions at the Spec's claim,
+and returned what it returns. -/
 theorem finalStep_inv {logN laneFolds index : ℕ} {level : Level} {ws : WhirState}
     {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp) {xs : List E}
     {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}

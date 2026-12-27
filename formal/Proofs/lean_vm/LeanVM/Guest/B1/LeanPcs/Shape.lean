@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.Shape
 
-  The guest's `LEAN_PCS_*` shape tables are leanPCS's levels, for every size:
-  one kernel check.
+  The guest's `LEAN_PCS_*` shape tables are leanPCS's levels, for every size.
 -/
 
 module
@@ -15,21 +14,12 @@ public import LeanVM.Guest.GuestConst
 /-!
 # The guest's leanPCS shape tables
 
-The guest runs every size of a leanPCS opening on one level code, which reads a size's levels from a
-shape record (`lean_pcs_shape`, `LeanVM/Guest/Program/`). That record is written from the `LEAN_PCS_*` tables,
-one row a size from `LEAN_PCS_MIN_VARIABLES`, a level's value at `size · LEAN_PCS_MAX_LEVELS + level`. The
-tables are the deployed placeholders, as the source data holds them (`Data.arr_LEAN_PCS_*`); nothing here
-is trusted.
-
-A level's numbers that the verifier's levels fix are `LeanVM.Protocol.LeanPcs.Ladder`'s (`levelQueries`,
-`levelFoldGrind`, `levelDepth`, `levelVars`, `levelWidth`). The guest's own are closed forms here:
-
-* `levelCapDepth n i`: the depth of the cap level `i`'s paths are walked into;
-* `levelPair n i`: the guest's index of the pair of that tree's depth and its cap's;
-* `levelWindows n i`: the windows of `QW` levels a path walks below the cap;
-* `levelSqueezes n i`: the words level `i`'s positions are squeezed from.
-
-`SizeTables n` and `LevelTables n i` say that a size's and a level's rows of the tables are these numbers, within the bounds the guest's dispatches take. **`tablesCheck_all`** decides them for the seventeen sizes, and `sizeTables`, `levelTables`, `constTables` read them; a fact of one is read by its name (`(levelTables h16 h32 hi).pair_lt`, `constTables.fold_eq`).
+The guest runs every size of a leanPCS opening proof on one level code, which reads a size's levels
+from a shape record (`lean_pcs_shape`, `LeanVM/Guest/Program/`) written from the `LEAN_PCS_*`
+tables, a level's value at `size · LEAN_PCS_MAX_LEVELS + level`. `SizeTables n` and
+`LevelTables n i` say that a size's and a level's rows hold the verifier's levels
+(`LeanVM.Protocol.LeanPcs.Ladder`) and the guest's own closed forms below, within the bounds the
+guest's dispatches take. `tablesCheck_all` decides them for the seventeen sizes.
 -/
 
 @[expose] public section
@@ -112,8 +102,8 @@ def leanPcsTab (a : List (ℕ × ℕ × ℕ)) (i : ℕ) : ℕ := (elemR a i (0, 
 /-- The row of level `i` of `2^n` words in the per-level tables. -/
 def leanPcsRow (n i : ℕ) : ℕ := (n - leanPcsMinVars) * leanPcsMaxLevels + i
 
-/-- The pair of level `i`'s tree's depth and its cap's, as the guest's index into `LEAN_PCS_PAIR_DEPTH`
-and `LEAN_PCS_PAIR_CAP`: what its positions' decoder is dispatched on. -/
+/-- The pair of level `i`'s tree's depth and its cap's, as the guest's index into
+`LEAN_PCS_PAIR_DEPTH` and `LEAN_PCS_PAIR_CAP`: what its positions' decoder is dispatched on. -/
 def levelPair (n i : ℕ) : ℕ := leanPcsTab Data.arr_LEAN_PCS_PAIR (leanPcsRow n i)
 
 /-- **The constants are the verifier's**: the sizes, the most claims of a statement, the version,
@@ -133,8 +123,8 @@ theorem fold_eq (h : ConstTables) : leanPcsFold = levelFold 1 := h.2.2.2.2.2.1
 
 end ConstTables
 
-/-- **A size's rows**: its levels, within `LEAN_PCS_MAX_LEVELS`, and its final polynomial's variables,
-within `LEAN_PCS_YR_CAP`. -/
+/-- **A size's rows**: its levels, within `LEAN_PCS_MAX_LEVELS`, and its final polynomial's
+variables, within `LEAN_PCS_YR_CAP`. -/
 def SizeTables (n : ℕ) : Prop :=
   leanPcsTab Data.arr_LEAN_PCS_LEVELS (n - leanPcsMinVars) = levelCount n ∧ levelCount n ≤ leanPcsMaxLevels ∧
     leanPcsTab Data.arr_LEAN_PCS_YR (n - leanPcsMinVars) = residualVars n ∧ residualVars n ≤ leanPcsYrCap
@@ -152,9 +142,7 @@ theorem yr_eq (h : SizeTables n) : leanPcsTab Data.arr_LEAN_PCS_YR (n - leanPcsM
 
 end SizeTables
 
-/-- **A level's row**: its queries, its fold grind, its tree's depth and its cap's through the pair
-it dispatches on, its windows, its squeezes and the variables it leaves, each within the bound its
-dispatch takes. -/
+/-- **A level's row**: the level's numbers, each within the bound its dispatch takes. -/
 def LevelTables (n i : ℕ) : Prop :=
   leanPcsTab Data.arr_LEAN_PCS_Q (leanPcsRow n i) = levelQueries n i ∧ levelQueries n i < 2 ^ leanPcsQBits ∧
     leanPcsTab Data.arr_LEAN_PCS_GRIND (leanPcsRow n i) = levelFoldGrind n i ∧

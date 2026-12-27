@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.StatementNodePlaced
 
-  `verify_lean_pcs_statement` and its loop over the claims, placed: each a node of its shape,
-  popping the statement's hints, exact at every node, within its shape's words; and the
-  completeness of `verify_lean_pcs_statement` in the form `main` reads.
+  `verify_lean_pcs_statement` and its loop over the claims, placed, and its completeness in the
+  form `main` reads.
 -/
 
 module
@@ -29,21 +28,10 @@ import LeanVM.Core.StmtsAppend
 # `verify_lean_pcs_statement`, placed
 
 `verify_lean_pcs_statement(slot, tabs)` pops the claims' count less one, allocates the buffer `hl`
-of the claims' hashes, runs its loop over the claims (`lean_pcs_claim_opening_proof` on `hl · xc^5` at the
-counter `xc`) and hashes the hashes into the slot (`lean_pcs_statement`). On claims whose opening proofs the verifier accepts, its honest memory is a layout holding the
-exponent table and the three cells it writes (`leanPcsWritten`); its own buffer holds the hashes' lanes
-(`hlWords`).
-
-* `stmtLoopPre`, `stmtLoopTail`, `stmtLoopσ`: the loop's body and honest valuation;
-  `stmtLoop_step`: one iteration, placed, given the claim's opening proof and the rest of the loop;
-  **`stmtLoop_placed`**: the loop from its first claim, at the shape `claimsShp` of the claims'
-  sizes;
-* `stmtPre`, `stmtVal`, `stmtKids`: `verify_lean_pcs_statement`'s body, honest valuation and two
-  callees, the loop and `lean_pcs_statement` (`lean_pcs_statement_placed`);
-  **`verify_lean_pcs_statement_placed`**: `PlacedAt` at the shape `statementShp`, popping
-  `Prover.leanPcsStatementHints`;
-* **`leanPcsCompleteW_of_callees`**: `LeanPcsCompleteW` at the deployed frame sizes and certificates, from
-  the placed lemmas of `lean_pcs_claim` and `lean_pcs_open`.
+of the claims' hashes, runs its loop over the claims (`lean_pcs_claim_opening_proof` on `hl · xc^5`
+at the counter `xc`) and hashes the hashes into the slot (`lean_pcs_statement`).
+`verify_lean_pcs_statement_placed` places it on claims whose opening proofs the verifier accepts,
+on a layout holding the exponent table and the three cells it writes (`leanPcsWritten`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -200,9 +188,9 @@ theorem stmtLoop_holds (rd : Reader) :
 
 end Honest
 
-/-- **One claim of the loop, placed, given the rest of the loop**: the claim's opening proof by a
-tree of the shape `S1` popping `p1`, the next iteration's by one of `S2` popping `p2`, nothing after
-the last claim. The iteration is a node of the two. -/
+/-- **One claim of the loop, placed, given the rest of the loop**: a node of the claim's opening
+proof's tree, of the shape `S1` popping `p1`, and of the next iteration's, of `S2` popping `p2`,
+nothing after the last claim. -/
 theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S1 S2 : Shp}
     {p1 p2 : List Pop} (hk : k < 2 ^ 34) (hc : c + 1 ≤ k) (hp2 : c + 1 = k → p2 = [])
     (htail : c + 1 < k → CompleteAtLR Deployed.fs cert 16
@@ -242,10 +230,10 @@ theorem _root_.LeanVM.Guest.Budget.Shp.eval_node2 {α : Bool} {cert : FnId → C
       some (ω f + (bif α then heap else 0) + (va + (vb + 0))) := by
   simp only [Shp.eval, Shp.evalL, ha, hb, Option.map_some]
 
-/-- **The loop over the claims is complete, placed, from every claim**: on claims `w` whose
-opening proofs the verifier accepts, on a layout holding the exponent table and the hashes' lanes at
-`hl`, from claim `c`, by a tree of the shape `claimsShp` of the sizes from `c`, popping the
-remaining claims' hints, exact at every node. -/
+/-- **The loop over the claims is complete, placed, from every claim `c`**: on claims `w` whose
+opening proofs the verifier accepts, on a layout holding the exponent table and the hashes' lanes
+at `hl`, by a tree of the shape `claimsShp` of the sizes from `c` that pops the remaining claims'
+hints. -/
 theorem stmtLoop_chain (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert)
     {w : List OpenedLeanPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
@@ -328,9 +316,8 @@ theorem stmtLoop_chain (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPl
     obtain ⟨vr, hvr, hR⟩ := ih (c + 1) (by omega)
     exact step c (by omega) vr hvr (fun h ↦ absurd h (by omega)) fun _ ↦ hR
 
-/-- **The loop over the claims is complete, placed, from its first claim**: on at least one claim,
-each opening proof accepted, by a tree of the shape `claimsShp` of the claims' sizes, popping every
-claim's hints, exact at every node. -/
+/-- **The loop over the claims is complete, placed, from its first claim**, on at least one claim:
+by a tree of the shape `claimsShp` of the claims' sizes that pops every claim's hints. -/
 theorem stmtLoop_placed (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert)
     {w : List OpenedLeanPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (h1 : 1 ≤ w.length)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
@@ -377,11 +364,10 @@ noncomputable abbrev stmtKids (k slotE sqE b : ℕ) (Lk : Layout) : List Kid :=
       stmtLoopArgs 0 k b (ptr sqE * gen ^ winTabAt), Lk, Returns []⟩,
     ⟨fn_idx% «lean_pcs_statement», true, [ptr b, ptr slotE, gen ^ (k - 1)], Lk, Returns []⟩]
 
-/-- **`verify_lean_pcs_statement(slot, tabs)` is complete, placed, on the claims and opening proofs of a
-statement, each opening proof accepted**: on a layout holding the exponent table and the three cells it
-writes at `slot`, it returns nothing, by a tree of the shape `statementShp`
-of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
-hints (`Prover.leanPcsStatementHints`). -/
+/-- **`verify_lean_pcs_statement(slot, tabs)` is complete, placed, on a statement's claims and
+accepted opening proofs**: on a layout holding the exponent table and the three cells it writes at
+`slot`, it returns nothing, by a tree of the shape `statementShp` of the claims' sizes that pops
+the statement's hints (`Prover.leanPcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert)
     (st : LeanPcs.Statement) (w : List OpenedLeanPcsClaim)
     (hst : LeanPcs.statement (w.map (·.1)) = some st)
@@ -516,10 +502,8 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
 
 /-! ## Completeness, as `main` reads it -/
 
-/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement**, at
-the deployed frame sizes and certificates, by a tree of the statement's shape, popping its honest
-hints, exact at every node, within its shape's words: from the placed lemmas of `lean_pcs_claim` and
-`lean_pcs_open`. -/
+/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement**, in
+the form `main` reads, from the placed lemmas of `lean_pcs_claim` and `lean_pcs_open`. -/
 theorem leanPcsCompleteW_of_callees (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert) :
     LeanPcsCompleteW Deployed.fs cert Prover.leanPcsStatementHints leanPcsT leanPcsB :=
   leanPcsCompleteW_of_placed (verify_lean_pcs_statement_placed hclaim hopen)
