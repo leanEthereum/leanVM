@@ -877,7 +877,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
         );
         c.positions(lv) * (path / QUERY_WINDOW_BITS + 1)
     });
-    // The guest's leanPCS openings share these buffers and tables with the stacked opening.
+    // The guest's checks of leanPCS opening proofs share these buffers and tables with the stacked opening.
     let lean_pcs_most =
         |f: fn(&lean_pcs_openings::LeanPcsLevel) -> usize| lean_pcs_shapes.iter().flatten().map(f).max().unwrap();
     ph.set(
@@ -892,7 +892,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     );
     let max_cols = most(|c, lv| c.log_message_columns[lv]);
     ph.set("LIG_LOG_MSG_COLS_CAP", max_cols);
-    // The final polynomial's variables, a stacked opening's or a leanPCS opening's.
+    // The final polynomial's variables, a stacked opening's or a leanPCS opening proof's.
     ph.set(
         "YR_LOG_CAP",
         most(|c, _| c.yr_log_len()).max(lean_pcs_openings::final_variables_cap(lean_pcs_shapes)),
@@ -923,7 +923,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F192::from(v.inv())));
 }
 
-/// The guest's leanPCS openings (`pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
+/// The guest's leanPCS opening proofs (`pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
 /// size, a level's value at `size * PCS_MAX_LEVELS + level`.
 fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_openings::LeanPcsLevel>]) {
     let max_levels = shapes.iter().map(Vec::len).max().unwrap();
@@ -1087,11 +1087,11 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     let mut head = [0; 16];
     head[..tag.len()].copy_from_slice(tag);
     head[tag.len()] = lean_pcs::VERSION;
-    // The guest hashes `tag32 || x`, `x` a claim or a statement's claim hashes, by SHAKE256: its whole blocks in a
-    // chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80 at the block's
-    // last byte (one byte 0x9F when `x` ends one byte short of a block, and a block of padding alone when it ends on
-    // one, as a statement of six claims does). The 0x1F goes in the claim's last cell, at byte 10 - 8 (n % 2): a claim
-    // never ends on a cell.
+    // The guest hashes `tag32 || x`, `x` a claim or a statement's claim hashes and their count byte, by SHAKE256: its
+    // whole blocks in a chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80
+    // at the block's last byte (one byte 0x9F when `x` ends one byte short of a block). The 0x1F goes in the claim's
+    // last cell, at byte 10 - 8 (n % 2): a claim never ends on a cell. A statement's count byte and 0x1F are one
+    // constant, added to the cell after the hashes: its input never ends on a block, so both are in its last block.
     for n in lean_pcs_openings::sizes() {
         let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
         let commitment = lean_pcs::Commitment { root, ood: zero };
@@ -1103,6 +1103,12 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         };
         let length = claim.encode().len();
         assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
+    }
+    for k in 1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT {
+        assert!(
+            (32 + lean_pcs::DIGEST_BYTES * k + 1) % 136 != 0,
+            "a statement of {k} claims"
+        );
     }
     ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
     ph.set("PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);

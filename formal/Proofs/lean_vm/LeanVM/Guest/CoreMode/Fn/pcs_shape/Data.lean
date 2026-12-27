@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Data
 
   The routing data of the shape record's family (`CoreMode/FnReg.lean`): the callers of the
-  functions it is carried to, and the functions a leanPCS opening's stream is passed down to.
+  functions it is carried to, and the functions a leanPCS opening proof's stream is passed down to.
 -/
 
 module

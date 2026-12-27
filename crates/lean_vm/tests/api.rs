@@ -222,7 +222,7 @@ fn public_api_lean_pcs() {
         value: claim.value,
     };
     assert_eq!(&rebuilt, claim);
-    // An opening the native verifier refuses is refused before proving.
+    // An opening proof the native verifier refuses is refused before proving.
     let mut forged = openings[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
     let refused = aggregate(
@@ -235,7 +235,7 @@ fn public_api_lean_pcs() {
         MIN_LOG_INV_RATE,
     );
     assert_eq!(refused.err(), Some(AggregateError::InvalidOpening));
-    // A leaf verifies the openings, and a parent carries the statement up.
+    // A leaf verifies the opening proofs, and a parent carries the statement up.
     let leaf = aggregate(&[], vec![], vec![], openings, None, OutputClaims::All, MIN_LOG_INV_RATE).unwrap();
     assert!(leaf.1.verify(&leaf.0));
     assert_eq!(leaf.0.lean_pcs, vec![wanted]);

@@ -1,5 +1,5 @@
 //! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in the Lean guest,
-//! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its openings (`pcs_open`).
+//! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its opening proofs (`pcs_open`).
 
 use super::cells::count;
 use super::child::{QUERY_WINDOW_BITS, whir_levels};
@@ -10,7 +10,7 @@ use lean_pcs::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
 use lean_vm_core::cpu::from_scalar;
 use primitives::field::F192;
 
-/// One level of the opening of `2^n` words, as the guest runs it.
+/// One level of the opening proof of `2^n` words, as the guest runs it.
 pub(super) struct LeanPcsLevel {
     pub(super) queries: usize,
     /// The bits of the grind before each of its fold challenges.
@@ -50,12 +50,12 @@ fn cap_depth(depth: usize) -> usize {
     CAP_MIN + (depth - CAP_MIN) % QUERY_WINDOW_BITS
 }
 
-/// The sizes of an opening, `n` from [`MIN_VARIABLES`] to [`MAX_VARIABLES`].
+/// The sizes of an opening proof, `n` from [`MIN_VARIABLES`] to [`MAX_VARIABLES`].
 pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
     MIN_VARIABLES..=MAX_VARIABLES
 }
 
-/// The levels of the opening of `2^n` words (`lean_pcs::config`).
+/// The levels of the opening proof of `2^n` words (`lean_pcs::config`).
 ///
 /// # Panics
 ///
@@ -80,7 +80,7 @@ pub(super) fn all_levels() -> Vec<Vec<LeanPcsLevel>> {
     sizes().map(levels).collect()
 }
 
-/// The variables of the final polynomial of an opening of `levels`.
+/// The variables of the final polynomial of an opening proof of `levels`.
 pub(super) fn final_variables(levels: &[LeanPcsLevel]) -> usize {
     levels[levels.len() - 1].mu
 }
@@ -94,7 +94,7 @@ pub(super) fn final_variables_cap(shapes: &[Vec<LeanPcsLevel>]) -> usize {
         .expect("a size")
 }
 
-/// The scalars an opening of `levels` reads: each fold round's two, and its nonce under a grind; a level's next
+/// The scalars an opening proof of `levels` reads: each fold round's two, and its nonce under a grind; a level's next
 /// root, out-of-domain value and query nonce; the final polynomial, its query nonce and the closing rounds.
 pub(super) fn stream_len(levels: &[LeanPcsLevel]) -> usize {
     let rounds: usize = levels.iter().map(|l| l.folds * (2 + usize::from(l.grind > 0))).sum();
@@ -102,7 +102,7 @@ pub(super) fn stream_len(levels: &[LeanPcsLevel]) -> usize {
     rounds + 4 * (levels.len() - 1) + (1 << yr) + 1 + 2 * yr
 }
 
-/// The most scalars an opening reads, which the guest's stream is padded to.
+/// The most scalars an opening proof reads, which the guest's stream is padded to.
 pub(super) fn stream_cap(shapes: &[Vec<LeanPcsLevel>]) -> usize {
     shapes.iter().map(|levels| stream_len(levels)).max().expect("a size")
 }
@@ -187,12 +187,12 @@ fn tree_hints(level: &LeanPcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
     hints.extend(queries);
 }
 
-/// The guest's witness of the opening `proof` of `claim` (`pcs_open`): its scalars, zero padded, and each level's
-/// Merkle witness ([`tree_hints`]).
+/// The guest's witness of `proof`, the opening proof of `claim` (`pcs_open`): its scalars, zero padded, and each
+/// level's Merkle witness ([`tree_hints`]).
 ///
 /// # Errors
 ///
-/// [`AggregateError::InvalidOpening`] if `lean_pcs::verify` rejects the opening.
+/// [`AggregateError::InvalidOpening`] if `lean_pcs::verify` rejects the opening proof.
 pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, AggregateError> {
     let replay = lean_pcs::replay(claim, proof).map_err(|_| AggregateError::InvalidOpening)?;
     let mut stream: Vec<F192> = replay.scalars.iter().copied().map(from_scalar).collect();
@@ -200,7 +200,7 @@ pub(super) fn opening_hints(claim: &PcsClaim, proof: &[u8]) -> Result<SubHints, 
     assert_eq!(
         stream.len(),
         stream_len(&levels),
-        "the scalars of an opening of this size"
+        "the scalars of an opening proof of this size"
     );
     stream.resize(stream_cap(&all_levels()), F192::ZERO);
     let mut hints: SubHints = vec![("pcs_stream", stream)];
@@ -223,11 +223,11 @@ fn claim_hints(claim: &PcsClaim) -> SubHints {
 }
 
 /// The raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
-/// its bytes' hints ([`claim_hints`]) and its opening's ([`opening_hints`]), built on the thread pool.
+/// its bytes' hints ([`claim_hints`]) and its opening proof's ([`opening_hints`]), built on the thread pool.
 ///
 /// # Errors
 ///
-/// [`AggregateError::InvalidOpening`] if the native verifier rejects an opening.
+/// [`AggregateError::InvalidOpening`] if the native verifier rejects an opening proof.
 ///
 /// # Panics
 ///
@@ -235,14 +235,14 @@ fn claim_hints(claim: &PcsClaim) -> SubHints {
 pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
     assert!((1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
     let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
-    // One opening per worker: nothing inside dispatches.
+    // One opening proof per worker: nothing inside dispatches.
     let witnesses = TieredProver::map_collect(openings.len(), |i| {
         let (claim, proof) = &openings[i];
         opening_hints(claim, proof)
     });
     for ((claim, _), opening) in openings.iter().zip(witnesses) {
-        // This refuses every opening the native verifier refuses, one of a size leanPCS has not among them, so the
-        // size below is in range.
+        // This refuses every opening proof the native verifier refuses, one of a size leanPCS has not among them, so
+        // the size below is in range.
         let opening = opening?;
         hints.push(("pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
         hints.extend(claim_hints(claim));

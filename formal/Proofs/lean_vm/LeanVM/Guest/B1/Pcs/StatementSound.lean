@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Pcs.StatementSound
 
   B1 for `verify_lean_pcs_statement` and `pcs_claim_opening`, soundly: the statement's soundness
-  with its claims and openings read off the frames, from its callees' roles.
+  with its claims and opening proofs read off the frames, from its callees' roles.
 -/
 
 module
@@ -32,7 +32,7 @@ a call relation `C` that unfolds at a frame map `V`:
 * `commitmentAt_of`, `claimAt_of`: the commitment and the claim the witness reads off a claim's
   record and point are the ones the record holds;
 * **`claimOpening_sound`**: a call of `pcs_claim_opening` at `hl` establishes `ClaimOpeningOut` of
-  the claim and opening the witness reads off its frame (`pcsOpeningOf`);
+  the claim and opening proof the witness reads off its frame (`pcsOpeningOf`);
 * **`pcsSoundW_of`**: `PcsSoundW pcsWitOf` from `Callees` and `OpenSoundW`.
 -/
 
@@ -116,7 +116,8 @@ structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
       hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
       (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
       ReadsAt rd slot
-        (LeanVM.Guest.Prover.cellsOfBytes (h40 statementTag hashes.flatten ++ List.replicate 8 0))
+        (LeanVM.Guest.Prover.cellsOfBytes
+          (h40 statementTag (statementInput hashes) ++ List.replicate 8 0))
   tree : ∀ n i, 16 ≤ n → n ≤ 32 → i < levelCount n → TreeSoundW rd C V n i
   shape : ∀ i (hi : i < shapeFns.length) shape rets, C shapeFns[i] [shape] rets →
     rets = [0] ∧ ShapeAt rd shape (pcsMinVars + i)
@@ -195,7 +196,7 @@ theorem claimAt_of {n : ℕ} {crec point : E} {claim : PcsClaim} (hsz : claim.po
 
 /-- **`pcs_claim_opening` is sound, on the frames**: on a memory image and the tables, a call at
 `hl` returns nothing, the hash of the claim the witness reads off its frame lies at `hl`, and that
-claim's opening is accepted. -/
+claim's opening proof is accepted. -/
 theorem claimOpening_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
     (hopen : OpenSoundW rd C V) (hG : GrindImage rd) {hl tabs : E} {rets : List E}
     (hwt : WinTabs rd tabs) (hsp : SplitTabs rd tabs)
@@ -286,8 +287,8 @@ theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl ta
     rw [mNext, cNext, e0, e1, e2, e3, word_gen, ← pow_succ] at this
     exact this
 
-/-- **`verify_lean_pcs_statement` is sound, its claims and openings read off the frames**, from its
-callees' roles and `pcs_open`'s soundness on the frames. -/
+/-- **`verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames**,
+from its callees' roles and `pcs_open`'s soundness on the frames. -/
 theorem pcsSoundW_of
     (hcal : ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       CallRel.Le C (coreProgram.Rel rd) → GrindImage rd → Callees rd C V)
@@ -357,8 +358,9 @@ theorem pcsSoundW_of
       show e + 1 ≤ 16
       omega
     have hstq := statement_eq h1 h16
-    have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
-    generalize h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten = x at hr hstq hx
+    have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))
+    generalize h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag))) = x
+      at hr hstq hx
     refine ⟨bytesVector 40 x, hstq, ?_, fun o ho ↦ ?_⟩
     · rw [pcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
       exact hr

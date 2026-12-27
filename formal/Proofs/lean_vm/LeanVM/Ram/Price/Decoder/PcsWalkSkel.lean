@@ -5,7 +5,7 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
-# The decoder compiled: a leanPCS opening's skeleton
+# The decoder compiled: a leanPCS opening proof's skeleton
 
 `skOpen n` (`Guest/Pcs/Skel.lean`, compiled in `Ram/Decoder/PcsWalk.lean`) within its bounds, on
 the extractor's bounds of the pieces of leanVM's skeleton
@@ -248,7 +248,7 @@ theorem skLevels_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ) 
     link_norm
     omega
 
-/-! ## The opening's skeleton -/
+/-! ## The opening proof's skeleton -/
 
 /-- Whether the levels of `2^n` words are at most six, small, and fold down to a final polynomial
 of at most `2^5` words. -/
@@ -260,7 +260,7 @@ def levelsCheck (n : ℕ) : Bool :=
 
 theorem levelsCheck_all : sizes.all levelsCheck = true := by decide +kernel
 
-/-- **The skeleton of an opening of `2^n` words, built**, for `16 ≤ n ≤ 32`. -/
+/-- **The skeleton of an opening proof of `2^n` words, built**, for `16 ≤ n ≤ 32`. -/
 theorem skOpen_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : skOpenC.price n ≤ 6500000 := by
   have hc := List.all_eq_true.mp levelsCheck_all n (mem_sizes h16 h32)
   rw [levelsCheck, decide_eq_true_eq] at hc
@@ -309,14 +309,14 @@ structure SkelFit (sk : List Op) : Prop where
   queries : (queryShapes sk).length ≤ 6
   ops : ∀ op ∈ sk, OpFit op
 
-/-- Whether the skeleton of an opening of `2^n` words fits. -/
+/-- Whether the skeleton of an opening proof of `2^n` words fits. -/
 def skOpenCheck (n : ℕ) : Bool :=
   decide ((skOpen n).length ≤ 320 ∧ (commitShapes (skOpen n)).length ≤ 5 ∧
     (queryShapes (skOpen n)).length ≤ 6) && (skOpen n).all opFitB
 
 theorem skOpenCheck_all : sizes.all skOpenCheck = true := by decide +kernel
 
-/-- **The skeleton of an opening of `2^n` words fits**, for `16 ≤ n ≤ 32`. -/
+/-- **The skeleton of an opening proof of `2^n` words fits**, for `16 ≤ n ≤ 32`. -/
 theorem skOpen_fit {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : SkelFit (skOpen n) := by
   have hc := List.all_eq_true.mp skOpenCheck_all n (mem_sizes h16 h32)
   rw [skOpenCheck, Bool.and_eq_true, decide_eq_true_eq] at hc

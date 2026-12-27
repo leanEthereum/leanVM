@@ -90,13 +90,13 @@ fn proof_of(replay: &Replay) -> Vec<u8> {
     proof
 }
 
-/// The replay of an honest opening accounts for every byte of the proof. Each level has one path a query, which
+/// The replay of an honest opening proof accounts for every byte of the proof. Each level has one path a query, which
 /// climbs from a position of the level's tree to its root: the claim's at level 0, then the one the level before sent.
 #[test]
 fn a_replay_is_what_the_verifier_reads() {
     let (claim, proof) = prove(16, 41);
     assert!(verify(&claim, &proof));
-    let read = replay(&claim, &proof).expect("an honest opening");
+    let read = replay(&claim, &proof).expect("an honest opening proof");
     assert_eq!(replay(&claim, &proof), Ok(read.clone()), "a second replay");
     assert_eq!(proof_of(&read), proof);
 
@@ -140,7 +140,7 @@ fn a_replay_is_what_the_verifier_reads() {
 #[test]
 fn a_replay_rejects_what_the_verifier_rejects() {
     let (claim, proof) = prove(16, 43);
-    let honest = replay(&claim, &proof).expect("an honest opening");
+    let honest = replay(&claim, &proof).expect("an honest opening proof");
     let reject = |bad: &[u8], name: &str| {
         assert!(!verify(&claim, bad), "{name}");
         assert!(replay(&claim, bad).is_err(), "{name}");
@@ -208,7 +208,8 @@ fn an_opening_grinds_the_bits_of_its_levels() {
     assert_eq!(verify_with(&claim, &shape, &proof), Err(VerifierError::GrindingNonce));
 }
 
-/// A changed out-of-domain value or stored word leaves the oracle as it was. The final sumcheck rejects the opening.
+/// A changed out-of-domain value or stored word leaves the oracle as it was. The final sumcheck rejects the opening
+/// proof.
 #[test]
 fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);

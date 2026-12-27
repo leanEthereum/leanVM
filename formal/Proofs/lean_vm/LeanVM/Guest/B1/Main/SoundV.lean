@@ -24,9 +24,9 @@ a raw leanXMSS check's claim and signature off its `main_loop3` iteration's valu
 signature off its `main_loop4` iteration's and its three `sp_layer` calls' (`Sig.spSigOf`,
 `Sig.spLayersOf`; its claim off the five cells the check writes), the DA
 matrix off `da_verify`'s and its callees' (`Da.dvWit`), a raw leanPCS statement's claims and
-openings by `pcsOf` off `verify_lean_pcs_statement`'s, a child proof by `piOf` off `verify_sub`'s
-(B1-d), the batching's hints off `aggregate_claims`' valuation and the memory (`aggHints`). It
-mentions no hash and no verifier.
+opening proofs by `pcsOf` off `verify_lean_pcs_statement`'s, a child proof by `piOf` off
+`verify_sub`'s (B1-d), the batching's hints off `aggregate_claims`' valuation and the memory
+(`aggHints`). It mentions no hash and no verifier.
 
 `main_sound_V bytecode piOf pcsOf`: under any call relation `C` that unfolds at `V`, lies below
 `coreProgram.Rel` and has `sp_layer`'s calls in its relation (`LayerAt`), a run of `main`'s body

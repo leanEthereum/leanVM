@@ -219,7 +219,7 @@ tables' writers (`writers`), every slot its writer's (`Writers.onto`):
   holder, by the mark in its slot: a raw signature or the child whose segment holds the mark
   (`signatures_held`);
 * the raw leanPCS statement, the statement its check wrote in the slot its mark is in, its
-  openings accepted; every declared statement's holder, likewise (`pcs_held`); and the node's raw
+  opening proofs accepted; every declared statement's holder, likewise (`pcs_held`); and the node's raw
   claims, at most a statement's (`raw_pcs_capped`);
 * the DA digest, by the slot `da_pick`: the direct DA check's claim, zeros, or a child's
   (`da_rel`);
@@ -342,9 +342,9 @@ of each declared claim's slot are canonical and the claim's bytes are its slot's
 `pcs_held`: the same argument on the third region. The `j`-th raw leanPCS statement is the one in
 the slot holding the mark `n_raw_x + n_raw_s + j` (`rawPcsSlot`, `rawPcsSlot_eq`); by its check's
 contract (`CalleesWC.pcs`, read in `raw_slots`) the cells in the statement's slot hold the statement
-of its claims and every opening is accepted (`pcs_raw_out`). A node has at most one
+of its claims and every opening proof is accepted (`pcs_raw_out`). A node has at most one
 (`MainFacts.rawpOne`), whose claims the decoder names (`rawPcsClaims`): their statement is the one
-in its slot (`pcs_raw_statement`), every opening accepted (`pcs_raw_verify`), and they are at most
+in its slot (`pcs_raw_statement`), every opening proof accepted (`pcs_raw_verify`), and they are at most
 `LeanPcs.maxClaimsPerStatement` (`raw_pcs_capped`).
 The declared statements are covered as the claims are, on the third region (`pcs_covered`). A
 list's hash absorbs a slot's `80` bytes, so the digests are the
@@ -532,7 +532,7 @@ theorem rawPcsSlot_eq (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j 
   exact hq
 
 /-- **Every raw leanPCS statement's check**: the first three cells of its slot hold the statement
-of the claims `wP` names at the call's words, every opening accepted (`RawSlots.p`, from
+of the claims `wP` names at the call's words, every opening proof accepted (`RawSlots.p`, from
 `CalleesWC.pcs`). -/
 theorem pcs_raw_out (hR : RawSlots rd σ wX wS wP rx rs rp) {j : ℕ} (hj : j < lg σ 8) :
     Pcs.PcsStatementOut rd
@@ -556,7 +556,7 @@ theorem pcs_raw_statement (hR : RawSlots rd σ wX wS wP rx rs rp) :
       List.range_one]
     rfl
 
-/-- **Every opening of the decoded raw leanPCS claims is accepted.** -/
+/-- **Every opening proof of the decoded raw leanPCS claims is accepted.** -/
 theorem pcs_raw_verify (hR : RawSlots rd σ wX wS wP rx rs rp) :
     ∀ opening ∈ (decWit σ rd wX wS wP wD wV wA).pcsClaims,
       LeanPcs.verify opening.1 opening.2 = true := by
@@ -721,7 +721,7 @@ theorem pcs_covered (hR : RawSlots rd σ wX wS wP rx rs rp) :
     rw [Function.comp_apply, rawPcsSlot_region MF]
 
 /-- **The decoded witness holds the decoded leanPCS statements** (`PcsStatementsHeld`): every
-opening of the raw statement's claims is accepted (`pcs_raw_verify`), and the declared statements
+opening proof of the raw statement's claims is accepted (`pcs_raw_verify`), and the declared statements
 are covered as the signature claims are, on the third region (`pcs_covered`), the raw one the
 statement of its claims (`pcs_raw_statement`). -/
 theorem pcs_held (hR : RawSlots rd σ wX wS wP rx rs rp) :

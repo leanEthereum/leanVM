@@ -300,7 +300,7 @@ theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (t
 
 /-! ## The raw leanPCS statement's claims -/
 
-/-- The raw leanPCS statement's openings, each its claim's bytes and its proof, then `tail`. -/
+/-- The raw leanPCS statement's opening proofs, each its claim's bytes and its proof, then `tail`. -/
 def flatPcsOpenings : List OpenedPcsClaim → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail => p.1.length :: flatBytes p.1 (flatProof p.2 (flatPcsOpenings ps tail))

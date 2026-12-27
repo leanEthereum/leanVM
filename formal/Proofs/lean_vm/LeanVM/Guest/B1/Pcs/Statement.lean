@@ -30,8 +30,8 @@ included, on maps computed when this module is elaborated; `pcs_statement`'s by 
 * `pcs_pack_iff`: `pcs_pack`'s core relation is `PackM`.
 * `pcs_statement_iff`: `pcs_statement`'s core relation is `StatementAt` at some count and buffer.
 * **`pcs_statement_sound`**: for `ksel = g^(k - 1)` and `k` hashes of `40` bytes whose lanes lie at
-  `hl`, the three cells at `slot` are those of the statement, the tagged hash of the hashes and `8`
-  zero bytes.
+  `hl`, the three cells at `slot` are those of the statement, the tagged hash of the hashes and
+  their count, and `8` zero bytes.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -325,11 +325,12 @@ theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.lengt
 
 /-! ## The statement -/
 
-/-- The shape of a statement's hash, on its message's cells. -/
+/-- The shape of a statement's hash, on its message's cells: they hold the tag and the hashes,
+and the count byte follows. -/
 theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ pcsMaxClaims) (h40 : ∀ x ∈ hashes, x.length = 40) :
-    ShakeShapeOk (tag32 statementTag ++ hashes.flatten).length (statementWhole hashes.length / 2)
-        (statementSel hashes.length) ∧
+    ShakeShapeOk ((tag32 statementTag ++ hashes.flatten).length + 1)
+        (statementWhole hashes.length / 2) (statementSel hashes.length) ∧
       (statementCells hashes).length =
         hashLast (statementWhole hashes.length / 2) (statementSel hashes.length) + 1 ∧
       (tag32 statementTag ++ hashes.flatten).length = 32 + 40 * hashes.length := by
@@ -342,15 +343,15 @@ theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
 
 /-- **`pcs_statement` writes the statement of the claims' hashes**: it returns nothing, and for
 `ksel = g^(k - 1)`, `1 ≤ k ≤ PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes whose lanes lie at `hl`,
-the three cells at `slot` are the statement's: the tagged hash of the hashes, then `8` zero
-bytes. -/
+the three cells at `slot` are the statement's: the tagged hash of the hashes and their count
+(`statementInput`), then `8` zero bytes. -/
 theorem pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «pcs_statement» [hl, slot, ksel] rets) :
     rets = [] ∧ ∀ k, 1 ≤ k → k ≤ pcsMaxClaims → ksel = gen ^ (k - 1) →
       ∀ hashes : List Bytes, hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
         (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
         ReadsAt rd slot (LeanVM.Guest.Prover.cellsOfBytes
-          (h40 statementTag hashes.flatten ++ List.replicate 8 0)) := by
+          (h40 statementTag (statementInput hashes) ++ List.replicate 8 0)) := by
   obtain ⟨hr, -, k', h1', h16', hsel', msg, htag, -, hpack, hlast, d0, d1, d2, hk, -, hslot⟩ :=
     (pcs_statement_iff rd hl slot ksel rets).mp h
   refine ⟨hr, fun k h1 h16 hsel hashes hlen h40 hat => ?_⟩
@@ -362,11 +363,12 @@ theorem pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
   have hLs := (hashesAt_iff hashes hl).mp hat
   have hcells := (statementAt_cells h16 hLs htag).mp ⟨hpack, hlast⟩
   obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 h40
-  rw [← hD] at hk
-  have hkr := pcs_shake_sponge hok hlc hcells (statement_holdsBytes h40) hk
+  rw [statementPad, ← hD] at hk
+  have hkr := pcs_shake_sponge_byte (lt_of_le_of_lt h16 (by decide)) hok hlc hcells
+    (statement_holdsBytes h40) (by rw [hD]; omega) hk
   simp only [List.cons.injEq, and_true] at hkr
   obtain ⟨rfl, rfl, rfl⟩ := hkr
-  rw [slotCells_eq]
+  rw [slotCells_eq, statementInput, ← List.append_assoc]
   exact hslot
 
 end

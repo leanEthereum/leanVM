@@ -26,7 +26,7 @@ CONTRACTS = {'pcs_final': sig(range(7), None, [7, 8],
 
 # ---- the stream (`CoreMode/Fn/pcs_shape/`, the cursor family)
 
-# The opening's stream is a value of `pcs_open`, which no parameter reaches: a passed stream (`sem.py`), the run
+# The opening proof's stream is a value of `pcs_open`, which no parameter reaches: a passed stream (`sem.py`), the run
 # `[0, PCS_STREAM_CAP)` at the word its callers pass down, its last ghost.
 LK_LOOPS = {'pcs_final': fnrules.guest_const('PCS_STREAM_CAP')}
 ghost, sub = fnrules.rule('pcs_shape').stream_hooks(LK_LOOPS)

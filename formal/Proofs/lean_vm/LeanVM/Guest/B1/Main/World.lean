@@ -181,7 +181,7 @@ variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → 
 
 /-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its
 mark, and what its check gives: the claim and signature (`wX`, `wS`), or the statement of the claims and
-openings `wP` names at its check's words, in the first three cells of the slot there, every opening accepted
+opening proofs `wP` names at its check's words, in the first three cells of the slot there, every opening proof accepted
 (`Pcs.PcsStatementOut`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List OpenedPcsClaim)

@@ -56,7 +56,7 @@ witness `decWitN`, so its length is a sum of:
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2344` numbers a
   leanXMSS one, `6852` a leanSPHINCS one);
-* the raw leanPCS statement's claims, `913364` at most for each claim with its opening, whatever
+* the raw leanPCS statement's claims, `913364` at most for each claim with its opening proof, whatever
   the frames hold (`length_encode_pcsOpening_le`: a claim of at most `858` bytes, a proof of at most
   `24` bytes a scalar of at most `137` and `1848` a query of at most `492`); the claims are at most
   `LeanPcs.maxClaimsPerStatement` (`guest_rawPcsCapped`);
@@ -175,8 +175,8 @@ theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
   rw [List.length_append, length_encode_proof, length_encode_proof, claim.encode_length hsz]
   omega
 
-/-- **A claim of a raw leanPCS statement with its opening, encoded**, whatever the frames hold: at
-most `913364` numbers (`length_encode_claimProof_le`). -/
+/-- **A claim of a raw leanPCS statement with its opening proof, encoded**, whatever the frames
+hold: at most `913364` numbers (`length_encode_claimProof_le`). -/
 theorem length_encode_pcsOpening_le (rd : Reader) (V : FrameMap) (hl tabs : E) :
     (encode (Pcs.pcsOpeningOf rd V hl tabs)).length ≤ 913364 := by
   have key : ∀ x : E, 16 ≤ Pcs.pcsMinVars + logGT x Pcs.pcsNSizes ∧
@@ -551,7 +551,7 @@ theorem length_sphincsRaws :
   rw [length_encode_list_eq _ 6852 fun p _ ↦ length_encode_sphincsRaw p, List.length_map,
     List.length_range]
 
-/-- The raw leanPCS statement's claims: at most `913364` for each claim with its opening, at most
+/-- The raw leanPCS statement's claims: at most `913364` for each claim with its opening proof, at most
 `cap` of them. -/
 theorem length_pcsRaws_le {cap : ℕ}
     (hcap : (decWitN bytecode σ rd Vn cl).pcsClaims.length ≤ cap) :

@@ -232,7 +232,7 @@ honest words `hLmain`:
   slot `(slotsOf p)[i]` of its region (`plan_raw`), which holds its claim, then `MARK · g` to its
   index (`hMarkX_raw`, `hMarkS_raw`), the regions' slots below `2^20` (`regions_lt`);
 * `rawPD`: the raw leanPCS statement's data (`RawPData`): raw statement `j` is the statement of its claims,
-  each opening accepted (`ps_verify`), its slot holds its five cells (`ps_claim`), then `MARK · g` to its index
+  each opening proof accepted (`ps_verify`), its slot holds its five cells (`ps_claim`), then `MARK · g` to its index
   (`ps_mark`, `hMarkP_raw`), and the exponent table is among `main`'s words;
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
@@ -416,7 +416,7 @@ theorem ps_lt {j : ℕ} (hj : j < (hRawP s w).length) : (slotsOf (pPlan s w)).ge
   rw [List.length_append] at this
   rwa [List.getD_eq_getElem _ _ hk]
 
-/-- **Raw leanPCS statement `j` is the statement of its claims, and each of its openings is accepted.** -/
+/-- **Raw leanPCS statement `j` is the statement of its claims, and each of its opening proofs is accepted.** -/
 theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim)
     {j : ℕ} (hj : j < (hRawP s w).length) :
     LeanPcs.statement (((hRawP s w).getD j d0).2.map (·.1)) = some ((hRawP s w).getD j d0).1 ∧

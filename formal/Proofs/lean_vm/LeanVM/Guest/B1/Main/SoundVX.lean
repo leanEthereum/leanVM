@@ -34,9 +34,9 @@ import LeanVM.Protocol.Verifier.DeferredShape
 signature of raw leanXMSS iteration `j` read off `main_loop3`'s frame at its arguments
 (`V "main_loop3" args []`: the check is inline in `main_loop3`), a raw leanSPHINCS iteration's off
 `main_loop4`'s and the layer valuations `layersOf` reads, a raw leanPCS statement's claims and
-openings off its `verify_lean_pcs_statement` frame (`pcsOf`). `main_sound_VX`: given the two checks'
-statements (`Sig.verify_lean_xmss_sound_Spec`, `Sig.verify_lean_sphincs_sound_Spec`), the layer
-reader's (`LayersOfV`), the claim lists' statements, `verify_sub`'s (`SubSoundW`) and
+opening proofs off its `verify_lean_pcs_statement` frame (`pcsOf`). `main_sound_VX`: given the two
+checks' statements (`Sig.verify_lean_xmss_sound_Spec`, `Sig.verify_lean_sphincs_sound_Spec`), the
+layer reader's (`LayersOfV`), the claim lists' statements, `verify_sub`'s (`SubSoundW`) and
 `verify_lean_pcs_statement`'s (`Pcs.PcsSoundW`), a run of `main`'s body whose `sp_layer` calls are
 in its relation (`LayerAt`) gives the statement of the public input's digest, held by the decoded
 witness.
@@ -52,9 +52,9 @@ unfolds and lies below `coreProgram.Rel`, given the callees' contracts on `C`'s 
 functions (`CalleesWC`) and the claim lists' statements, a run of `main`'s body gives
 the decoded IV and statement of digest `D` (`own_digest`), and `NodeRelation` of the decoded witness:
 every raw signature verifying and every declared signature claim held (`signatures_held`), every
-raw leanPCS statement the statement of its claims with its openings accepted and every declared
-statement held (`pcs_held`), the DA digest the direct DA check's, zeros or a child's (`da_rel`),
-every child's proof accepted by the deferring verifier for the child's decoded statement
+raw leanPCS statement the statement of its claims with its opening proofs accepted and every
+declared statement held (`pcs_held`), the DA digest the direct DA check's, zeros or a child's
+(`da_rel`), every child's proof accepted by the deferring verifier for the child's decoded statement
 (`kid_sub`, `kid_digest`), and the
 deferred claim the leaf's zero point or the batching of the
 children's claims (`aggregate_claims`' contract). `exponent_tables` is B1-a's
@@ -352,7 +352,7 @@ def LayerAt (C : CallRel) (rd : Reader) : Prop :=
 /-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's claim `clOf` and
 signature `sigOf` off its `main_loop3` valuation, a raw leanSPHINCS check's claim the
 one its signer's five words hold, its signature `spSigOf` off its `main_loop4` valuation `τ` at the
-layer valuations `layersOf τ V`, a raw leanPCS statement's claims and openings `pcsOf` off its
+layer valuations `layersOf τ V`, a raw leanPCS statement's claims and opening proofs `pcsOf` off its
 `verify_lean_pcs_statement` valuation. -/
 noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
     (sigOf : Val → LeanXmss.Signature)
@@ -442,8 +442,8 @@ theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
   obtain ⟨hp, hbv⟩ := body_ofV hV find_verify_sub hcall
   exact hq L hκ rd hL C V hV hle _ _ hbv (by unfold kidFrame; rw [hp]; exact ⟨hexp, hwin, hsplit⟩)
 
-/-- **A raw leanPCS statement's check, off the frame map**: `CalleesWC.pcs` at the claims and openings its
-frame holds (`pcsOf`), given `verify_lean_pcs_statement`'s statement. -/
+/-- **A raw leanPCS statement's check, off the frame map**: `CalleesWC.pcs` at the claims and
+opening proofs its frame holds (`pcsOf`), given `verify_lean_pcs_statement`'s statement. -/
 theorem pcsOut_ofV {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim} (hpcs : Pcs.PcsSoundW pcsOf)
     {rd : Reader} (hm : MemOk rd) {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) {slot bb0 : E}

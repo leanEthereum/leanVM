@@ -80,7 +80,7 @@ attribute [local instance] lexOrd
 /-- **What the decoder takes from the schemes, the claim lists and the leanPCS verifier**: on every
 valid execution, at its located relation, `sp_layer`'s calls are in its relation
 (`B1.Main.LayerAt`); the claim lists' statements; `verify_lean_pcs_statement`'s, its claims and
-openings those the decoder reads (`B1.Pcs.pcsWitOf`). -/
+opening proofs those the decoder reads (`B1.Pcs.pcsWitOf`). -/
 structure DecoderObligations : Prop where
   layer : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
     B1.Main.LayerAt (Located.RLg t.memory) t.memory.read

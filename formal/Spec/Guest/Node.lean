@@ -12,7 +12,7 @@ public import Spec.Data.Bytecode
 
 A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, leanPCS
 statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
-(`NodeWitness`: raw signatures, the claims of one raw leanPCS statement with their openings, a blob
+(`NodeWitness`: raw signatures, the claims of one raw leanPCS statement with their opening proofs, a blob
 matrix, children carrying proofs, the batching's hints). Its public input is its statement's digest
 under an IV (`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest
 program is `guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`,
@@ -157,7 +157,7 @@ structure Child where
   freshClaim : BytecodeClaim
   proof : Proof
 
-/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening. -/
+/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening proof. -/
 structure OpenedPcsClaim where
   claim : Bytes
   opening : Proof
@@ -180,12 +180,12 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- A raw leanPCS opening's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
+/-- A raw leanPCS opening proof's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
 holds a raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`). -/
 def rawPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
-leanXMSS and leanSPHINCS signatures and raw leanPCS openings, and the number of entries of its
+leanXMSS and leanSPHINCS signatures and raw leanPCS opening proofs, and the number of entries of its
 children's three lists. -/
 def nodeWeight (children blobRows xmss sphincs pcsOpenings childClaims : Nat) : Nat :=
   8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawPcsWeight * pcsOpenings +

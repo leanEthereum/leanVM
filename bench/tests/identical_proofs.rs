@@ -5,7 +5,7 @@
 //! second-level node over that node, a leaf and a raw signature; the same refusal of a node child with a flipped proof
 //! byte, which the replay walks and the guest refuses; every compiler test program, or the same refusal; a
 //! hand-assembled `DEREF` past the cells its run used; the same proof or the same fault of hand-assembled `KECCAK`
-//! rows, every valid flag word's among them; and the same leanPCS commitment and opening.
+//! rows, every valid flag word's among them; and the same leanPCS commitment and opening proof.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
@@ -83,7 +83,7 @@ fn every_tier_gives_identical_proofs() {
     }
 }
 
-/// Every tier gives the build's own claim, commitment included, and opening of `2^n` words in leanPCS, which the
+/// Every tier gives the build's own claim, commitment included, and opening proof of `2^n` words in leanPCS, which the
 /// verifier accepts.
 #[test]
 fn every_tier_gives_identical_lean_pcs_openings() {
@@ -99,7 +99,7 @@ fn every_tier_gives_identical_lean_pcs_openings() {
         for tier in other_tiers() {
             assert!(
                 __with_tier(tier, opening) == base,
-                "{tier:?}: the openings of 2^{n} words differ"
+                "{tier:?}: the opening proofs of 2^{n} words differ"
             );
         }
     }

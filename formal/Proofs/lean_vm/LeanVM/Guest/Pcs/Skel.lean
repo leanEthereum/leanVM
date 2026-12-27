@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Pcs.Skel
 
-  The skeleton of a leanPCS opening: the transcript operations its verifier performs, as data.
+  The skeleton of a leanPCS opening proof: the transcript operations its verifier performs, as data.
 -/
 
 module
@@ -11,21 +11,21 @@ public import LeanVM.Protocol.Pcs.Ladder
 public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 
 /-!
-# The skeleton of a leanPCS opening
+# The skeleton of a leanPCS opening proof
 
 The sibling of the skeleton of leanVM's opening (`LeanVM.Protocol.EndToEnd.Sound.SkelDecode`, `Op`,
-`Skel`, `Fits`) for leanPCS's levels. Whatever the values, the verifier of an opening performs the
-same transcript operations, fixed by the levels: a level's fold rounds read two coefficients, grind
-and sample (`skFoldRounds`); a level before the last commits the next level's tree, samples the
-out-of-domain point, reads its value, grinds, samples the positions and `λ`, and opens
+`Skel`, `Fits`) for leanPCS's levels. Whatever the values, the verifier of an opening proof performs
+the same transcript operations, fixed by the levels: a level's fold rounds read two coefficients,
+grind and sample (`skFoldRounds`); a level before the last commits the next level's tree, samples
+the out-of-domain point, reads its value, grinds, samples the positions and `λ`, and opens
 (`skMidTail`, leanVM's); the final level reads the final polynomial, grinds, samples the
 positions, opens, and runs the tail sumcheck (`skFinal`).
 
-* `skLevels`, `skOpenOf`: the skeleton of the levels, and of the opening after `ε`;
+* `skLevels`, `skOpenOf`: the skeleton of the levels, and of the opening proof after `ε`;
 * `skel_foldRounds`, `skel_whirLevelsOpen`: the fold rounds and the levels perform them;
-* **`skel_whirOpen`**, **`skel_verifyWhir`**: the opening up to its terminal, and the whole
+* **`skel_whirOpen`**, **`skel_verifyWhir`**: the opening proof up to its terminal, and the whole
   verifier, perform `skOpenOf levels n`;
-* `skOpen n`: the skeleton of an opening of `2^n` words, the levels
+* `skOpen n`: the skeleton of an opening proof of `2^n` words, the levels
   `levelsOf n`.
 
 A walk of the skeleton writes a proof's bytes from what a run read, without the verifier's
@@ -151,13 +151,13 @@ theorem skel_whirLevelsOpen (logN laneFolds : ℕ) : ∀ (index : ℕ) (levels :
                 fun _ _ _ _ _ _ _ ↦ rfl, hA]))).mono ?_
     simp [skMidTail, levelHeight, hA, List.append_assoc]
 
-/-! ## The opening -/
+/-! ## The opening proof -/
 
-/-- The skeleton of an opening on `levels` of `2^n` words: the batching challenge `ε`, then the
-levels. -/
+/-- The skeleton of an opening proof on `levels` of `2^n` words: the batching challenge `ε`, then
+the levels. -/
 def skOpenOf (levels : List Level) (n : ℕ) : List Op := Op.sample :: skLevels n 0 0 levels
 
-/-- **The skeleton of the opening up to its terminal.** -/
+/-- **The skeleton of the opening proof up to its terminal.** -/
 theorem skel_whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
     Skel (whirOpen levels n value oodValue) (skOpenOf levels n) := by
   unfold whirOpen
@@ -167,7 +167,7 @@ theorem skel_whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
       ⟨value + epsilon * oodValue, [], []⟩) fun _ _ ↦ Skel.ret _).mono ?_
   simp [skOpenOf]
 
-/-- **The skeleton of the verifier's program of an opening**: the terminal's check performs no
+/-- **The skeleton of the verifier's program of an opening proof**: the terminal's check performs no
 transcript operation. -/
 theorem skel_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value : E)
     (oodPoint : List E) (oodValue : E) :
@@ -176,7 +176,7 @@ theorem skel_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value 
   exact (Skel.bind (skel_whirOpen levels n value oodValue) (sk₂ := []) fun _ _ ↦
     (skel_require _).1).mono (by simp)
 
-/-- **The skeleton of an opening of `2^n` words.** -/
+/-- **The skeleton of an opening proof of `2^n` words.** -/
 def skOpen (n : ℕ) : List Op := skOpenOf (levelsOf n) n
 
 end LeanPcs

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenChainC
 
-  The levels of an accepted leanPCS opening, read off the verifier's run: each level's honest words,
-  chained, and the terminal's equation on the guest's words.
+  The levels of an accepted leanPCS opening proof, read off the verifier's run: each level's honest
+  words, chained, and the terminal's equation on the guest's words.
 -/
 
 module
@@ -20,12 +20,12 @@ import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.Ring
 
 /-!
-# The levels of an accepted opening
+# The levels of an accepted opening proof
 
 `OpenChain.lean` joins the levels' runs into a run of the whole opening. This module goes the other
 way, with no reference to the guest's code or to a memory: the verifier's typed run of an accepted
-opening is read level by level (`StepInv.lean`), and each level's words are put in the form its
-placed statement takes (`LevelHonest`, `FinalHonest`).
+opening proof is read level by level (`StepInv.lean`), and each level's words are put in the form
+its placed statement takes (`LevelHonest`, `FinalHonest`).
 
 * `sqStates_squeezeN`, `sqSample_sqStates`: the positions' squeezes as the guest's states;
 * `LevelHonest.words`, `LevelHonest.data`, `FinalHonest.words`, `FinalHonest.data`: a level's
@@ -37,8 +37,8 @@ placed statement takes (`LevelHonest`, `FinalHonest`).
   each from the sponge, the claim and the root the one before leaves;
 * **`levels_inv`**: an accepted run of the levels from level `i` is a chain, with the end's inner
   weight and target as `OpenChain.lean`'s sums over it;
-* **`open_inv`**: an opening the honest prover reads is a chain from the claim's seed, the scalars
-  and the openings read its levels', with the terminal's equation on the guest's words and
+* **`open_inv`**: an opening proof the honest prover reads is a chain from the claim's seed, the
+  scalars and the openings read its levels', with the terminal's equation on the guest's words and
   agreeing phases;
 * `streamLen`, `ChainC.stream_le`: the scalars read fit the guest's `PCS_STREAM_CAP`;
 * `LevelHonest.folds_fn`: a level's folds are a function of its positions, where its openings
@@ -429,7 +429,7 @@ inductive ChainC (n : ℕ) :
         (rootOfScalars (H.x0, H.x1)) Hs F →
       ChainC n i S g root (H :: Hs) F
 
-/-- **The levels of an accepted opening, from level `i`**: an accepted run of the levels from
+/-- **The levels of an accepted opening proof, from level `i`**: an accepted run of the levels from
 level `i` of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root
 `root` the last commitment read, on any Spec state `ws` whose folds leave level `i` its variables
 and on phases that agree, is a chain of accepted levels from `S`, any claim `g` of the guest's and
@@ -560,8 +560,8 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 def openSeedFs (claim : PcsClaim) : Fs :=
   ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩
 
-/-- **An accepted opening is a chain of accepted levels**: where the honest prover reads the
-opening `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and
+/-- **An accepted opening proof is a chain of accepted levels**: where the honest prover reads the
+opening proof `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and
 there are levels before the final one and a final level, accepted in a chain from the sponge after
 the seed's first challenge `ε`, the claim `value + ε · oodValue` and the commitment's root; the
 scalars read are their words and the openings read theirs, in order; and the terminal's equation
@@ -712,7 +712,8 @@ end ChainC
 theorem streamLen_le_all :
     sizes.all (fun n ↦ Nat.ble (streamLen n) pcsStreamCap) = true := by decide +kernel
 
-/-- **The scalars an accepted opening reads fit the stream's buffer**, `PCS_STREAM_CAP` words. -/
+/-- **The scalars an accepted opening proof reads fit the stream's buffer**, `PCS_STREAM_CAP`
+words. -/
 theorem ChainC.stream_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
     {root : Digest320} {Hs : List LevelHonest} {F : FinalHonest}
     (h : ChainC n 0 S g root Hs F) :

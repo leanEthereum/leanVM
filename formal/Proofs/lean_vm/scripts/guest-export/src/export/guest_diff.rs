@@ -1,11 +1,11 @@
 //! Real aggregations for the Lean differential check of the guest (`Proofs/lean_vm/cli/GuestDiff.lean`): per case,
 //! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
-//! raw proof, the raw signatures with their claims, the raw leanPCS statement's claims with their openings, the
+//! raw proof, the raw signatures with their claims, the raw leanPCS statement's claims with their opening proofs, the
 //! batching's hints), the streams `aggregate` installed, the public input and the run's memory size, as
 //! whitespace-separated tokens. A deferred and a fresh claim are a point and a value. The installed streams are read
-//! through `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands
-//! this module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
-//! `<dir>/<case>.txt` ([`run`]).
+//! through `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which
+//! hands this module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff`
+//! writes `<dir>/<case>.txt` ([`run`]).
 //!
 //! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
@@ -23,10 +23,11 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::fmt::Write as _;
 
-/// The raw leanPCS statement as `aggregate` takes it: its claims in order, each with its opening, none without one.
+/// The raw leanPCS statement as `aggregate` takes it: its claims in order, each with its opening proof, none without
+/// one.
 type Openings = Vec<(PcsClaim, Vec<u8>)>;
 
-/// A claim of a polynomial of `2^n` words and its opening, distinct for each `seed`.
+/// A claim of a polynomial of `2^n` words and its opening proof, distinct for each `seed`.
 fn opening(n: u64, seed: u64) -> (PcsClaim, Vec<u8>) {
     let words = (0..1u64 << n).map(|i| i ^ seed).collect();
     let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
@@ -88,7 +89,7 @@ impl Out {
         }
     }
 
-    /// The claims of the raw statement in order, each as its bytes (`PcsClaim::encode`) then its opening.
+    /// The claims of the raw statement in order, each as its bytes (`PcsClaim::encode`) then its opening proof.
     fn openings(&mut self, openings: &[(PcsClaim, Vec<u8>)]) {
         self.n(openings.len());
         for (claim, proof) in openings {
@@ -382,7 +383,7 @@ struct Call<'a> {
 /// `aggregate`'s call as the Lean API's check reads it (`Proofs/lean_vm/cli/AggregateDiff.lean`, format
 /// `leanvm-aggregate-diff 4`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
 /// passed (each its key's, message's and signature's bytes), the raw leanPCS statement's claims as passed (each its
-/// bytes and its opening), the blob matrix's rows (each its symbols' little-endian
+/// bytes and its opening proof), the blob matrix's rows (each its symbols' little-endian
 /// bytes), the output (`all`, or `only` and the requested claims' bytes), then what `aggregate` returned: the claims'
 /// and the proof's bytes, or the error's message; last, the claims and proofs that the Rust's `verify` rejected, each
 /// its name, its claims' bytes and its proof's bytes (`forgeries`). Written to `<LEANVM_GUEST_DIFF>/api/<case>.txt`.
@@ -754,9 +755,9 @@ fn repeat() {
 /// and one of each is dropped. Then the calls `aggregate` refuses for a raw statement or a statement list, over the
 /// node of two statements.
 ///
-/// The claims are of `2^16` words, the smallest size, and of `2^22`, whose opening has what the smallest lacks: levels
-/// between the first and the last, a grind in a later level's rounds, paths of two windows, and cap nodes that no query
-/// reaches.
+/// The claims are of `2^16` words, the smallest size, and of `2^22`, whose opening proof has what the smallest lacks:
+/// levels between the first and the last, a grind in a later level's rounds, paths of two windows, and cap nodes that
+/// no query reaches.
 fn pcs() {
     let xmss = get_signers(1);
     let (a, b) = (opening(16, 1), opening(22, 2));
@@ -775,9 +776,9 @@ fn pcs() {
 }
 
 /// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 17 claims, a child's
-/// or the requested list unsorted, a node past the size budget by its openings, a requested statement not covered, a
-/// rejected opening after an accepted one, and, a rejected signature being checked first, both. The openings of a call
-/// refused before its openings are verified are one byte.
+/// or the requested list unsorted, a node past the size budget by its opening proofs, a requested statement not
+/// covered, a rejected opening proof after an accepted one, and, a rejected signature being checked first, both. The
+/// opening proofs of a call refused before they are verified are one byte.
 fn pcs_refusals(
     node: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
@@ -794,7 +795,7 @@ fn pcs_refusals(
         },
         InvalidInput("a leanPCS statement takes at most 16 claims"),
     );
-    // 16 openings fill the budget, and a signature weighs past it.
+    // 16 opening proofs fill the budget, and a signature weighs past it.
     refused(
         "pcs_budget",
         &Call {

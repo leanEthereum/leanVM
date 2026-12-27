@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.InterfaceC
 
-  The completeness side of `verify_lean_pcs_statement`'s interface: on the claims and openings of a
-  statement, each accepted, a valid tree of the function that pops the statement's hints.
+  The completeness side of `verify_lean_pcs_statement`'s interface: on the claims and opening proofs
+  of a statement, each accepted, a valid tree of the function that pops the statement's hints.
 -/
 
 module
@@ -19,9 +19,9 @@ import LeanVM.Guest.Data.NameStrings
 # `verify_lean_pcs_statement`, completely: the statement
 
 `PcsCompleteW fs cert hints T B`, in the form of `verify_sub`'s `Main.vs_completeRE`
-(`B1/Main/VsDeployedE.lean`). For the claims and openings `w` of the statement `st`
-(`LeanPcs.statement` of the claims' bytes), each opening accepted by `LeanPcs.verify`, on a memory
-whose layout holds the exponent table at `sqE` and the three cells the call writes at `slotE`
+(`B1/Main/VsDeployedE.lean`). For the claims and opening proofs `w` of the statement `st`
+(`LeanPcs.statement` of the claims' bytes), each opening proof accepted by `LeanPcs.verify`, on a
+memory whose layout holds the exponent table at `sqE` and the three cells the call writes at `slotE`
 (`pcsWritten st`), the call
 `verify_lean_pcs_statement(ptr slotE, ptr sqE · g^WIN_TAB_AT)` is complete at every frame pointer,
 within `B w` words, returning nothing, by a tree that
@@ -31,9 +31,9 @@ within `B w` words, returning nothing, by a tree that
 * is exact at every node (`ExactAt`).
 
 The three parameters come from other modules: `hints` is the statement's honest pushes
-(`Spec/Guest/Prover.lean`'s `pcsStatementHints` on the openings), `T` and `B` the budget's count
-family and bound as functions of the openings. `main` reads the statement at the deployed `fs` and
-`cert`.
+(`Spec/Guest/Prover.lean`'s `pcsStatementHints` on the opening proofs), `T` and `B` the budget's
+count family and bound as functions of the opening proofs. `main` reads the statement at the
+deployed `fs` and `cert`.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -52,8 +52,8 @@ table is at `sqE`: its slot `slotE` and the window table. -/
 noncomputable def pcsCallArgs (slotE sqE : ℕ) : List E :=
   [VerifySub.ptr slotE, VerifySub.ptr sqE * gen ^ winTabAt]
 
-/-- **`verify_lean_pcs_statement` is complete on the claims and openings of a statement**, by a
-tree of `T`, popping `hints`, exact at every node, within `B` words. -/
+/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement**, by
+a tree of `T`, popping `hints`, exact at every node, within `B` words. -/
 def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (hints : List OpenedPcsClaim → List Pop)
     (T : List OpenedPcsClaim → Tree → Prop) (B : List OpenedPcsClaim → ℕ) : Prop :=

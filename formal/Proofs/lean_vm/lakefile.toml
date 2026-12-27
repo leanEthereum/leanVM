@@ -152,7 +152,7 @@ name = "scheme-vectors"
 root = "SchemeVectors"
 srcDir = "cli"
 
-# leanPCS's Lean verifier against the Rust's (cli/LeanPcsDiff.lean), on the Rust's openings and their mutations, at
+# leanPCS's Lean verifier against the Rust's (cli/LeanPcsDiff.lean), on the Rust's opening proofs and their mutations, at
 # a list of sizes; the gate's `vectors` runs it (`check-all.sh`).
 [[lean_exe]]
 name = "lean-pcs-diff"

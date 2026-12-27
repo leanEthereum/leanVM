@@ -78,7 +78,7 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
-/-- **Every leanPCS statement is held**: the opening of each of the witness's claims is accepted
+/-- **Every leanPCS statement is held**: the opening proof of each of the witness's claims is accepted
 (`LeanPcs.verify`, on its `claim` and its `opening`); and the declared statements are a
 sub-multiset (`IsSubMultiset`) of the raw statement, if there is one, and the entries of the
 children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). The raw

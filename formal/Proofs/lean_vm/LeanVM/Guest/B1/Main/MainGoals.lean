@@ -59,7 +59,7 @@ def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXms
 def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
   w.sphincsSignatures
 
-/-- The raw leanPCS statement with its claims' bytes and openings, if there is one
+/-- The raw leanPCS statement with its claims' bytes and opening proofs, if there is one
 (`NodeWitness.rawPcs`). -/
 def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List OpenedPcsClaim) :=
   w.rawPcs

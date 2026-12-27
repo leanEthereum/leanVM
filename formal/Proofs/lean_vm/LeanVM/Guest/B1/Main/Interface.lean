@@ -40,7 +40,7 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 **`main`**. Its callees with a witness, each through a witness function of the call's words
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
 or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
-openings `wP args` of the raw leanPCS statement (`verify_lean_pcs_statement`,
+opening proofs `wP args` of the raw leanPCS statement (`verify_lean_pcs_statement`,
 `Pcs.PcsStatementOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
 `verifyDeferred` of the child's public input under the IV, its fresh claim at the call's pointer,

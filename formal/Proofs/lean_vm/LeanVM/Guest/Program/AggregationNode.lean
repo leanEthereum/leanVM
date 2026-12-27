@@ -120,7 +120,7 @@ inline_fn dupSlots (table nG dupsG : Word) : Unit := do
     hint_witness dup[0:CLAIM_CELLS] "dup_claims"
 
 set_option maxHeartbeats 4000000 in
-/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, at most one leanPCS statement (n_raw_lean_pcs) and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the openings of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
+/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, at most one leanPCS statement (n_raw_lean_pcs) and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the opening proofs of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
 
 The declared lists are what the node publishes; the duplicate slots absorb claims a child covers that the set does not declare. The coverage table is one region per list, each its declared entries then its own duplicates:
 

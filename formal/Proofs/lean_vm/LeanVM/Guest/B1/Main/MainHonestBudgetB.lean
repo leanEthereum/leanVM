@@ -32,7 +32,7 @@ import LeanVM.Core.Value.Bits
 `mainPredsH iv s w Pd Pws Pvs`: `main`'s callees' predicates, of honest shape on its three claim lists' digests,
 each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pws j` on raw leanPCS statement `j`'s
 `verify_lean_pcs_statement`'s, `Pvs c` on child `c`'s `verify_sub`'s. `hWj s w j`: raw leanPCS statement `j`'s claims
-with their openings.
+with their opening proofs.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -48,7 +48,8 @@ open LeanVM.Protocol.Compile (Bytes Proof)
 abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
   w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
-/-- Raw leanPCS statement `j`'s claims' bytes with their openings, none past the last statement. -/
+/-- Raw leanPCS statement `j`'s claims' bytes with their opening proofs, none past the last
+statement. -/
 def hWj (s : NodeStatement) (w : NodeWitness) (j : ℕ) : List OpenedPcsClaim :=
   ((hRawP s w)[j]?.map (·.2)).getD []
 

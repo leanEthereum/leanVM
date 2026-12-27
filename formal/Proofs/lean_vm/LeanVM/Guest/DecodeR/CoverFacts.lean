@@ -36,7 +36,8 @@ theorem writers_mark_gpow {rd : Reader} {lxt lst lpt : E} {S : Segs} {X Y Z : �
   obtain ⟨m, hm, rfl⟩ := W.onto s hs
   exact ⟨S.wmark m, W.wmark_lt hm, markCell_of (W.wr m hm)⟩
 
-/-- **The raw checks' offsets of a run**, at some claims, signatures and openings of its checks (`raw_slots`). -/
+/-- **The raw checks' offsets of a run**, at some claims, signatures and opening proofs of its
+checks (`raw_slots`). -/
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
@@ -108,12 +109,13 @@ theorem rawSOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   ⟨_, _, rawSOut_ofV Sig.verify_lean_sphincs_sound (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh)
     (Located.unfoldsV_replay Located.placesAgree hv) (hD.layer input t hv) h⟩
 
-/-- The claims and openings of the raw leanPCS check called on `args`, off its frame. -/
+/-- The claims and opening proofs of the raw leanPCS check called on `args`, off its frame. -/
 noncomputable def pcsWitV (t : Execution guestProgram) (args : List E) : List OpenedPcsClaim :=
   Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args [])
     (Located.replayFrameV t.memory)
 
-/-- **A raw leanPCS statement's check on a valid execution**, at the claims and openings its frame holds. -/
+/-- **A raw leanPCS statement's check on a valid execution**, at the claims and opening proofs its
+frame holds. -/
 theorem pcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (bb0 slot : E)
     (h : Located.RLg t.memory fn_idx% «verify_lean_pcs_statement» [slot, bb0] [])
     (hpre : Pcs.PcsPre t.memory.read [slot, bb0]) :

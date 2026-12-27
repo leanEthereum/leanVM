@@ -1,6 +1,9 @@
 //! leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round error of each
 //! verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
 //!
+//! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit `78afe6408383550547aee57392aa265bd4aabab7`: a claim, an
+//! opening and a statement have the same bytes there and here.
+//!
 //! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
 //! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
 //!
@@ -18,7 +21,7 @@
 //!
 //! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
 //! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds
-//! of [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
+//! of [`config`]. It is not zero knowledge: an opening proof reveals linear functions of the words.
 //!
 //! [`commit`] commits to the words and [`open`] proves a claim, with leanVM's WHIR prover, in the fastest CPU tier
 //! (`dispatch`).
@@ -150,15 +153,15 @@ pub(crate) fn ood_point(n: u8, root: &Digest) -> Vec<E> {
     (0..n).map(coordinate).collect()
 }
 
-/// The seed of the opening transcript, its IV then its public input: the five words of the SHAKE256-320 hash of the
-/// encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
+/// The seed of the opening proof's transcript, its IV then its public input: the five words of the SHAKE256-320 hash of
+/// the encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
 pub(crate) fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     let mut seed = [[0u8; 32]; 2];
     seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);
     seed.map(verifier::Digest)
 }
 
-/// Verifies the opening on `config`, in `tree`: one WHIR opening of the claim and of the commitment's
+/// Verifies the opening proof on `config`, in `tree`: one WHIR opening of the claim and of the commitment's
 /// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the scalars read.
 fn verify_read(
     tree: &mut ShakeTree,
@@ -179,7 +182,7 @@ fn verify_read(
     Ok(transcript.finish()?.scalars)
 }
 
-/// Verifies the opening on `config`.
+/// Verifies the opening proof on `config`.
 ///
 /// # Errors
 ///
@@ -189,8 +192,8 @@ pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Resul
     verify_read(&mut ShakeTree(None), claim, config, proof).map(drop)
 }
 
-/// What [`verify`] reads of an opening it accepts: the scalars, nonces included, in transcript order, and each level's
-/// paths, one for each query, in the order sampled.
+/// What [`verify`] reads of an opening proof it accepts: the scalars, nonces included, in transcript order, and each
+/// level's paths, one for each query, in the order sampled.
 #[doc(hidden)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Replay {
@@ -198,7 +201,7 @@ pub struct Replay {
     pub paths: Vec<Vec<ShakePath>>,
 }
 
-/// Verifies the opening as [`verify`] does, and returns what it read.
+/// Verifies the opening proof as [`verify`] does, and returns what it read.
 ///
 /// # Errors
 ///
@@ -212,7 +215,7 @@ pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
     Ok(Replay { scalars, paths })
 }
 
-/// Verifies the opening of `claim`.
+/// Verifies the opening proof of `claim`.
 pub fn verify(claim: &PcsClaim, proof: &[u8]) -> bool {
     config(claim.n()).is_some_and(|config| verify_with(claim, &config, proof).is_ok())
 }

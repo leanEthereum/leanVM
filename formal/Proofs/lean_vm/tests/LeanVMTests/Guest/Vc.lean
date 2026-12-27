@@ -484,7 +484,7 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsBytesOf`, the raw leanPCS statement's claims and openings by
+at, each child's proof by `VerifySub.vsBytesOf`, the raw leanPCS statement's claims and opening proofs by
 `Pcs.pcsWitOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
@@ -539,7 +539,7 @@ example (v : E) (hints : BatchingHints) :
 
 /-! ### The raw leanPCS statement -/
 
-/-- A node whose raw claims have a statement, their openings accepted, holds that statement. -/
+/-- A node whose raw claims have a statement, their opening proofs accepted, holds that statement. -/
 example (claims : List OpenedPcsClaim) (st : LeanPcs.Statement)
     (hst : LeanPcs.statement (claims.map (·.claim)) = some st)
     (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.opening = true) (d : BytecodeClaim)
@@ -548,7 +548,7 @@ example (claims : List OpenedPcsClaim) (st : LeanPcs.Statement)
   refine ⟨hv, [st], List.Perm.refl _, ?_⟩
   simp [hst]
 
-/-- A witness one of whose raw openings is refused holds no statement. -/
+/-- A witness one of whose raw opening proofs is refused holds no statement. -/
 example (s : NodeStatement) (w : NodeWitness) (o : OpenedPcsClaim) (ho : o ∈ w.pcsClaims)
     (hr : LeanPcs.verify o.claim o.opening = false) : ¬ PcsStatementsHeld s w := fun h ↦ by
   have := h.1 o ho
@@ -575,7 +575,8 @@ example (claims : List LeanVM.Protocol.Compile.Bytes)
 example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
   decide
 
-/-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening. -/
+/-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening
+proof. -/
 example : nodeWeight 0 0 0 0 LeanPcs.maxClaimsPerStatement 0 ≤ nodeBudget ∧
     ¬ nodeWeight 0 0 0 0 (LeanPcs.maxClaimsPerStatement + 1) 0 ≤ nodeBudget := by
   decide

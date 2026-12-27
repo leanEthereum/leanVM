@@ -26,12 +26,12 @@ counts of `work`, each child charged at most at the largest opening arm, `μ = 3
 `coverageSlots` (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le_coverageSlots`, the
 sub-multisets of `SignatureClaimsHeld` and `PcsStatementsHeld`). Within the limits, the words are at most `2^25` (so
 the memory is `2^25` words) and each opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`: a raw
-leanPCS statement is charged with its openings, at least one, and an opening's weight `rawPcsWeight` is read by
-unfolding it, as the other items' are, and a statement's and an opening's counts by unfolding `Count.pcsStmtW`,
-`pcsClaimW`, `pcsStmtC`, `pcsClaimC` to their kernel literals), so the size is at most `2^30` (`size_le`), the
-instructions within the executor's step limit, what the executor's completeness on the guest needs
-(`EndExec.guestExecution_complete_holds`) with the coverage slots below `2^20` (`GuestLimits.of_limits`,
-`Limits.lean`).
+leanPCS statement is charged with its opening proofs, at least one, and an opening proof's weight
+`rawPcsWeight` is read by unfolding it, as the other items' are, and a statement's and an opening
+proof's counts by unfolding `Count.pcsStmtW`, `pcsClaimW`, `pcsStmtC`, `pcsClaimC` to their kernel
+literals), so the size is at most `2^30` (`size_le`), the instructions within the executor's step
+limit, what the executor's completeness on the guest needs (`EndExec.guestExecution_complete_holds`)
+with the coverage slots below `2^20` (`GuestLimits.of_limits`, `Limits.lean`).
 -/
 
 namespace LeanVM.Guest.Budget

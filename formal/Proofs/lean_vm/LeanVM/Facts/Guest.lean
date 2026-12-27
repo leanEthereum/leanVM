@@ -52,7 +52,7 @@ structure Work where
   rawSphincs : ℕ
   /-- The raw leanPCS statement: `1`, or `0` without one. -/
   rawPcs : ℕ
-  /-- Its openings. -/
+  /-- Its opening proofs. -/
   rawPcsOpenings : ℕ
   /-- The blob matrix checked directly: `1`, or `0` without one. -/
   rawDa : ℕ

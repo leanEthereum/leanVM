@@ -17,7 +17,7 @@ read each through its lemma here, and build the relation with `NodeRelation.intr
 depends on a condition's position. A witness's raw leanPCS statement with its claims is
 `NodeWitness.rawPcs`, a list of one entry at most: it is its claims' (`rawPcs_statement`), of `1` to
 `LeanPcs.maxClaimsPerStatement` claims (`rawPcs_length`). `PcsStatementsHeld`'s parts read it: each
-opening accepted (`raw_verify`), and the declared statements a sub-multiset of those held
+opening proof accepted (`raw_verify`), and the declared statements a sub-multiset of those held
 (`isSubMultiset`).
 -/
 

@@ -111,8 +111,8 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   (`RawSOut`). -/
   sphincs : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2
   /-- A raw leanPCS statement's check with the window table `bb0`, the tables at it
-  (`Pcs.PcsPre`): the first three cells at `slot` hold the statement of the claims and openings
-  `wP [slot, bb0]` and every opening is accepted (`Pcs.PcsStatementOut`). -/
+  (`Pcs.PcsPre`): the first three cells at `slot` hold the statement of the claims and opening proofs
+  `wP [slot, bb0]` and every opening proof is accepted (`Pcs.PcsStatementOut`). -/
   pcs : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] [] →
     Pcs.PcsPre rd [slot, bb0] → Pcs.PcsStatementOut rd slot (wP [slot, bb0])
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`

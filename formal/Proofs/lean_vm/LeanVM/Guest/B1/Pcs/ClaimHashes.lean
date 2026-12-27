@@ -67,13 +67,9 @@ theorem claimShape_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {b : Bytes}
     (claimShape n).drop 3 = [gen ^ (claimWhole n / 2), gen ^ claimSel n,
       gen ^ (seedWhole n / 2), gen ^ seedSel n, byteCell b.length 0x1F] := by
   obtain ⟨hK, -, hS, -, -, hoff, hov, hsel, hssel⟩ := claimShape_ok h16 h32
-  have ho : claimOff n = 0 ∨ claimOff n = 2 ∨ claimOff n = 8 ∨ claimOff n = 10 := by
-    rcases hov with h | h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inr (Or.inr (Or.inr h))
   rw [claimShape_drop, word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel,
     word_two_pow (lt_of_lt_of_le hS.2.1 le_rfl), word_two_pow hssel,
-    pad_eq (D := 90 + 24 * n) hoff ho, hb]
+    pad_eq (D := 90 + 24 * n) hoff hov, hb]
 
 /-- The pad after the tag and a claim is the pad after the claim: the tag is two cells. -/
 theorem claimPad_eq (b : Bytes) :

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.Witness
 
-  The claims and the openings a `verify_lean_pcs_statement` call checked, read off its frames and
-  the memory.
+  The claims and the opening proofs a `verify_lean_pcs_statement` call checked, read off its frames
+  and the memory.
 -/
 
 module
@@ -34,19 +34,19 @@ import LeanVM.Guest.Data.ValNames.«pcs_leaf1»
 /-!
 # The witness of a raw leanPCS statement, off the frames
 
-`verify_lean_pcs_statement(slot, tabs)` checks the openings of a statement's claims. **`pcsWitOf rd
-σ V`** is what it checked, each claim's bytes with its opening's proof, read off its valuation `σ`,
-the memory and the frame map `V`, with no hash computed and no choice made: the function
-`Pcs.PcsSoundW` names, which `main`'s decoder (`B1.Main.decWit`'s `wP`) and the compiled decoder
-(`Guest/DecodeR/Pcs.lean`) read.
+`verify_lean_pcs_statement(slot, tabs)` checks the opening proofs of a statement's claims.
+**`pcsWitOf rd σ V`** is what it checked, each claim's bytes with its opening proof, read off its
+valuation `σ`, the memory and the frame map `V`, with no hash computed and no choice made: the
+function `Pcs.PcsSoundW` names, which `main`'s decoder (`B1.Main.decWit`'s `wP`) and the compiled
+decoder (`Guest/DecodeR/Pcs.lean`) read.
 
 From the statement down, each frame by its callee's index and its call's words:
 
 * `pcsWitOf`: the claims' count off `last = g^(k - 1)`, claim `c`'s `pcs_claim_opening` call at
   `hl · g^(5c)`;
 * `pcsOpeningOf`: a claim's size off `nsel`, its commitment and value off the claim's record
-  (`ClaimRec.cells`), its point off the memory, so its bytes (`PcsClaim.encode`); its opening's
-  scalars the first `openScalars n` words of `pcs_open`'s stream, and its levels' phases
+  (`ClaimRec.cells`), its point off the memory, so its bytes (`PcsClaim.encode`); its opening
+  proof's scalars the first `openScalars n` words of `pcs_open`'s stream, and its levels' phases
   (`pcsLevelOf`), so its proof (`LeanPcs.proofOfRead`);
 * `pcsLevelOf`: level `i`'s `pcs_level` call, or `pcs_final`'s at the last level, on the level's
   record, shape and point, then its `pcs_tree` call, its arguments the shape's numbers;
@@ -316,7 +316,7 @@ noncomputable def pcsLevelOf (rd : Reader) (V : FrameMap) (n : ℕ) (σo : Val) 
           σl (.n (val% «pcs_final» "r2"))])
       queries tabs
 
-/-! ## A claim and its opening -/
+/-! ## A claim and its opening proof -/
 
 /-- **The commitment a claim's record at `crec` holds**: its root's five lanes, then its
 out-of-domain value (`ClaimRec.cells`). -/
@@ -331,9 +331,9 @@ def claimAt (rd : Reader) (n : ℕ) (point crec : E) : PcsClaim :=
 theorem length_point_claimAt (rd : Reader) (n : ℕ) (point crec : E) :
     (claimAt rd n point crec).point.length = n := by simp [claimAt]
 
-/-- **One claim of a statement and its opening**, off its `pcs_claim_opening` call at `hl`: the
-claim's bytes off its record and its point, and the proof written from what its `pcs_open` call
-read, the scalars of its stream and each level's phase. -/
+/-- **One claim of a statement and its opening proof**, off its `pcs_claim_opening` call at `hl`:
+the claim's bytes off its record and its point, and the opening proof written from what its
+`pcs_open` call read, the scalars of its stream and each level's phase. -/
 noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : OpenedPcsClaim :=
   let σc := V (fn_idx% «pcs_claim_opening») [hl, tabs] []
   let nsel := σc (.n (val% «pcs_claim_opening» "nsel"))
@@ -349,8 +349,8 @@ noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : Open
 
 /-! ## A statement -/
 
-/-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its valuation `σ`:
-as many as its hinted `last = g^(k - 1)` says, claim `c` at `hl · g^(5c)`. -/
+/-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked**, off its valuation
+`σ`: as many as its hinted `last = g^(k - 1)` says, claim `c` at `hl · g^(5c)`. -/
 noncomputable def pcsWitOf (rd : Reader) (σ : Val) (V : FrameMap) : List OpenedPcsClaim :=
   let hl := σ (.n (val% «verify_lean_pcs_statement» "hl"))
   let tabs := σ (.n (val% «verify_lean_pcs_statement» "tabs"))

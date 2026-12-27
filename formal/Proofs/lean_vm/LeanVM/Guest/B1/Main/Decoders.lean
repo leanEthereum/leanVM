@@ -3,7 +3,7 @@
 
   What `main` asks of its raw signature checks, and the witness decoder: the children, the raw
   signatures with their claims read from each check's claim cells, the raw leanPCS statement's
-  claims and openings, the direct DA check's matrix, the batching's hints.
+  claims and opening proofs, the direct DA check's matrix, the batching's hints.
 -/
 
 module
@@ -29,7 +29,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 * `rawXmss`, `rawSphincs`: the claim and the signature of the raw check
   of mark `j`, by the witness functions `wX`, `wS` of the iteration's words: an entry of the
   witness's raw signatures.
-* `rawPcsClaims`: the claims and openings `wP` names at the raw leanPCS check's words, none without
+* `rawPcsClaims`: the claims and opening proofs `wP` names at the raw leanPCS check's words, none without
   a raw statement.
 * `decWit`: the witness.
 -/
@@ -102,7 +102,7 @@ def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature
     LeanSphincsClaim × Sphincs.Signature :=
   wS (gen ^ j :: rawSArgs σ)
 
-/-- **The raw leanPCS statement's claims**: the claims and openings `wP` names at its
+/-- **The raw leanPCS statement's claims**: the claims and opening proofs `wP` names at its
 `verify_lean_pcs_statement` call's words (`pcsArgs`), none without a raw statement. -/
 noncomputable def rawPcsClaims (rd : Reader) (σ : Val) (wP : List E → List OpenedPcsClaim) :
     List OpenedPcsClaim :=

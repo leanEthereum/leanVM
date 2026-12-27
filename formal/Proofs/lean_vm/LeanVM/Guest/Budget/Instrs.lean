@@ -20,8 +20,8 @@ import Mathlib.Tactic.Ring
 callees and the claim lists' constants, the claim lists' slope per declared claim, the costliest of
 the three duplicates' loops per coverage slot (a slot is a claim or one loop's duplicate), the raw
 signatures' loops per raw signature, a frame of the raw leanPCS loop and `verify_lean_pcs_statement`'s
-constant per raw leanPCS statement and its slope per opening, `da_verify`'s constant per direct blob
-and slopes per row and padded row, the
+constant per raw leanPCS statement and its slope per opening proof, `da_verify`'s constant per
+direct blob and slopes per row and padded row, the
 children's loop (`kidStLin`): `c5` and `aggregate_claims`' per child and `s5` per child's claim, and
 the children's proofs' loop (`kidPfLin`): `v5 μ r` per child of announced stack log `μ` and rate `r`.
 `mainCount_le`: on the honest run within the limits, `mainCount` at the claim lists' and
@@ -68,7 +68,7 @@ def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (
 
 /-- **`main`'s instruction bound within the budget** on the honest run within the limits, the
 claim lists within their affine bounds on their claims, the raw leanPCS statement's loop within a frame and
-`verify_lean_pcs_statement`'s constant per statement and its slope per opening, `da_verify` on its rows, the
+`verify_lean_pcs_statement`'s constant per statement and its slope per opening proof, `da_verify` on its rows, the
 children's loops within `kidStLin c5 s5` and `kidPfLin v5`. -/
 theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ)
     {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :

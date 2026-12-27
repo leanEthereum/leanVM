@@ -40,7 +40,7 @@ the window table, the count's logarithm off the lane table, five words and the r
 def rawPcsOwnM : ℕ := 3 * 14210 + (1086 + 4400) + 556 + 5 * 1086 + 1000000
 
 /-- **The bound on a node's raw leanPCS statement**: `LeanPcs.maxClaimsPerStatement` claims with
-their openings, and the statement's own readers. -/
+their opening proofs, and the statement's own readers. -/
 def rawPcsConst : ℕ :=
   LeanPcs.maxClaimsPerStatement * (openingM 1086 + 108000) + rawPcsOwnM
 

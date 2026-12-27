@@ -19,6 +19,8 @@ zeros, at a shape of the message's length (`ShakeShapeOk`) and with the pad of t
 
 * **`pcs_shake_sponge`**: `pcs_shake` returns the first three cells of SHAKE256's state of the
   message.
+* `pcs_shake_sponge_byte`: with a pad that adds a byte after the message, then the pad, the state
+  is that of the message and the byte.
 * `shake256_320_cells`: the digest's five words in those cells, as a claim's seed, its hash and a
   statement's read them.
 -/
@@ -81,6 +83,56 @@ theorem hashState_shake {cells : List E} {data : Bytes} {p s : ℕ}
     hashState cells p s (byteCell data.length 0x1F) = spongeState 0x1F data :=
   tail_shake (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) hl hdata hok.2.2.1 hok.2.2.2
 
+/-- The state `pcs_shake` leaves when its pad adds a byte `v` below `32` after the message, then
+`0x1F`: SHAKE256's of the message and the byte. No cell or block ends after the byte. -/
+theorem hashState_shake_byte {cells : List E} {data : Bytes} {p s v : ℕ} (hv : v < 32)
+    (hok : ShakeShapeOk (data.length + 1) p s) (hl : cells.length = hashLast p s + 1)
+    (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) :
+    hashState cells p s (byteCell data.length v + byteCell (data.length + 1) 0x1F) =
+      spongeState 0x1F (data ++ [v.toUInt8]) := by
+  have hlen : (data ++ [v.toUInt8]).length = data.length + 1 := by
+    rw [List.length_append, List.length_singleton]
+  have hl' : cells.length = pairCells * p + tailOff (tailOdd s) + tailJ s + 1 := hl
+  have hL : data.length / 16 = pairCells * p + tailOff (tailOdd s) + tailJ s := by
+    have h16 : (data.length + 1) / 16 = pairCells * p + tailOff (tailOdd s) + tailJ s :=
+      hok.2.2.1
+    omega
+  have hcells : HoldsBytes (xorByte cells data.length v) (data ++ [v.toUInt8]) := by
+    rw [HoldsBytes, length_xorByte]
+    exact cellsBytes_xorByte hv hdata (by omega)
+  -- Where a whole block precedes a last block of the byte alone, the byte is past the block.
+  have hbyte : tailOdd s = true → tailJ s = 0 → (byteCell data.length v).limb 0 = 0 :=
+    fun ho hj => by
+      have hB := hok.2.2.2
+      have e8 : tailOff true = 8 := rfl
+      rw [ho, ite_pos' rfl] at hB
+      rw [ho, hj] at hL
+      simp only [rate] at hB
+      simp only [pairCells] at hL
+      exact limb0_byteCell _ (by omega)
+  rw [← hashState_shake (by rw [hlen]; exact hok) (by rw [length_xorByte]; exact hl) hcells, hlen]
+  unfold hashState
+  rw [xorByte, List.take_modify,
+    List.modify_eq_self (l := cells.take (pairCells * p)) (by rw [List.length_take]; omega)]
+  refine Eq.symm (tailState_add_last _ _ (fun i hi => ?_) hbyte)
+  rw [List.getD_drop, List.getD_drop, getD_modify' _ _ _ _ _ (by omega), hL]
+  by_cases h : i = tailOff (tailOdd s) + tailJ s
+  · rw [ite_pos' h, ite_pos'
+      (show pairCells * p + tailOff (tailOdd s) + tailJ s = pairCells * p + i by omega)]
+  · rw [ite_neg' h, ite_neg'
+      (show ¬ pairCells * p + tailOff (tailOdd s) + tailJ s = pairCells * p + i by omega), add_zero]
+
+/-- `pcs_shake` on the cells at `msg`: the first three cells of the state its hash leaves. -/
+theorem pcs_shake_state {rd : Reader} {msg pad : E} {cells : List E} {p s : ℕ} (hp : p < 64)
+    (hs : s < pcsTails) (hl : cells.length = hashLast p s + 1) (hrd : ReadsAt rd msg cells)
+    {rets : List E}
+    (h : coreProgram.Rel rd fn_idx% «pcs_shake» [msg, gen ^ p, gen ^ s, pad] rets) :
+    rets = [cellN (hashState cells p s pad) false 0, cellN (hashState cells p s pad) false 1,
+      cellN (hashState cells p s pad) false 2] := by
+  obtain ⟨cells', ⟨hl', hrd', -⟩, -, rfl⟩ := pcs_shake_out (lt_of_lt_of_le hp (by decide)) hs h
+  obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
+  rfl
+
 /-- **`pcs_shake` on cells that hold a message**, at a shape of its length and with the pad
 `0x1F` after it: it returns the first three cells of SHAKE256's state of the message. -/
 theorem pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : Bytes} {p s : ℕ}
@@ -90,10 +142,23 @@ theorem pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : Bytes}
       [msg, gen ^ p, gen ^ s, byteCell data.length 0x1F] rets) :
     rets = [cellN (spongeState 0x1F data) false 0, cellN (spongeState 0x1F data) false 1,
       cellN (spongeState 0x1F data) false 2] := by
-  obtain ⟨cells', ⟨hl', hrd', -⟩, -, rfl⟩ := pcs_shake_out
-    (lt_of_lt_of_le hok.2.1 (by decide)) hok.1 h
-  obtain rfl : cells' = cells := readsAt_unique hrd' hrd (hl'.trans hl.symm)
-  rw [hashState_shake hok hl hdata]
+  rw [← hashState_shake hok hl hdata]
+  exact pcs_shake_state hok.2.1 hok.1 hl hrd h
+
+/-- **`pcs_shake` on cells that hold a message, a byte after it in the pad**: at a shape of the
+message and the byte, with the pad a byte `v` below `32` after the message, then `0x1F`, it
+returns the first three cells of SHAKE256's state of the message and the byte. -/
+theorem pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {data : Bytes} {p s v : ℕ}
+    (hv : v < 32) (hok : ShakeShapeOk (data.length + 1) p s)
+    (hl : cells.length = hashLast p s + 1) (hrd : ReadsAt rd msg cells)
+    (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {rets : List E}
+    (h : coreProgram.Rel rd fn_idx% «pcs_shake»
+      [msg, gen ^ p, gen ^ s, byteCell data.length v + byteCell (data.length + 1) 0x1F] rets) :
+    rets = [cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 0,
+      cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 1,
+      cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 2] := by
+  rw [← hashState_shake_byte hv hok hl hdata h8]
+  exact pcs_shake_state hok.2.1 hok.1 hl hrd h
 
 /-! ## The digest in the state's cells -/
 

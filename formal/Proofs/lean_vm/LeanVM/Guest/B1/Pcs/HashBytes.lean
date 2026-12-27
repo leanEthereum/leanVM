@@ -26,6 +26,7 @@ reads the state they leave (`tailState`, `B1/Pcs/TailRef.lean`) as a sponge's.
 * **`tail_shake`**: after the pairs, a tail leaves the state of SHAKE256 of the cells' message
   (`spongeState`).
 * `cellsBytes_xorByte`: cells that hold a message, with a byte after it.
+* `tailState_add_last`: a word added to a tail's last cell is a word of its pad.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -242,6 +243,43 @@ theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 32)
       simp only [length_cellsBytes, length_xorByte] at hi
       rw [ite_pos' (by omega), ite_pos' (by simp; omega)]
       rfl
+
+/-- **A word added to a tail's last cell is a word of its pad.** A whole block before the last
+block reads its cell `8` at the low limb alone: where that is the last cell, the word's low limb is
+zero. -/
+theorem tailState_add_last (S : KeccakState) {cs cs' : List E} {j : ℕ} {odd : Bool} {b : E}
+    (pad : E)
+    (h : ∀ i ≤ tailOff odd + j, cs'.getD i 0 = cs.getD i 0 + if i = tailOff odd + j then b else 0)
+    (h8 : odd = true → j = 0 → b.limb 0 = 0) :
+    tailState S cs' j odd pad = tailState S cs j odd (b + pad) := by
+  have hlast : lastCells (cs'.drop (tailOff odd)) j odd pad =
+      lastCells (cs.drop (tailOff odd)) j odd (b + pad) := by
+    unfold lastCells
+    refine List.map_congr_left fun i _ => ?_
+    rw [List.getD_drop, List.getD_drop]
+    by_cases hij : i ≤ j
+    · rw [ite_pos' hij, ite_pos' hij, h _ (by omega)]
+      by_cases he : i = j
+      · rw [ite_pos' (show tailOff odd + i = tailOff odd + j by omega), ite_pos' he, ite_pos' he,
+          add_assoc (cs.getD _ 0)]
+      · rw [ite_neg' (show ¬ tailOff odd + i = tailOff odd + j by omega), ite_neg' he, ite_neg' he,
+          add_zero]
+    · have he : ¬ i = j := by omega
+      rw [ite_neg' hij, ite_neg' hij, ite_neg' he, ite_neg' he]
+  have hpre : preState S cs' odd = preState S cs odd := by
+    cases odd with
+    | false => rfl
+    | true =>
+      have ht : tailOff true = 8 := rfl
+      show absorbBlock S (blockBytes false cs') = absorbBlock S (blockBytes false cs)
+      refine absorbBlock_congr_even S (fun i hi => ?_) ?_
+      · rw [h i (by omega), ite_neg' (by omega), add_zero]
+      · rw [h 8 (by omega), limb_add]
+        by_cases hj : 8 = tailOff true + j
+        · rw [ite_pos' hj, h8 rfl (by omega), add_zero]
+        · rw [ite_neg' hj, limb_zero, add_zero]
+  unfold tailState
+  rw [hpre, hlast]
 
 /-- The cells after the pairs hold the message after the pairs' bytes. -/
 theorem cellsBytes_drop_pairs {cells : List E} {data : Bytes} {p : ℕ}

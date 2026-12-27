@@ -26,7 +26,7 @@ through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its p
 each case it checks
 
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
-  signature verifies and every signature claim is a raw signature's or a child's, every opening of
+  signature verifies and every signature claim is a raw signature's or a child's, every opening proof of
   the raw leanPCS statement's claims is accepted and every listed statement is the raw one or a
   child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);

@@ -51,7 +51,7 @@ abbrev coreStep : ℕ := 2 ^ 18
 /-- The core, per memory word: the lane table and the readers at counts `2^κ`. -/
 abbrev coreWord : ℕ := 6650000
 /-- The core's constant: the baby-step tables, the children's proofs, the raw leanPCS statement's
-openings, the tables, the entry. -/
+opening proofs, the tables, the entry. -/
 abbrev coreConst : ℕ := 101600000000
 /-- The flattening, per output number. -/
 abbrev flat : ℕ := 600

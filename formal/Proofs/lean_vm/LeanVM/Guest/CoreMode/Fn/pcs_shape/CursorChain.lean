@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorChain
 
-  The stream cursor of a leanPCS opening on the reference memory: the chain's records at an honest
-  instance of `pcs_open` hold its stream moved on by the earlier levels' reads (`open_chain`).
+  The stream cursor of a leanPCS opening proof on the reference memory: the chain's records at an
+  honest instance of `pcs_open` hold its stream moved on by the earlier levels' reads
+  (`open_chain`).
 -/
 
 module
@@ -33,8 +34,8 @@ import LeanVM.Guest.Program.LeanPcsOpenings
 level loads the cursor from its record, reads its words through it and stores the cursor past them
 in the next record.
 
-* `levelReads n l`, `streamCursorAt n l`: the words level `l` of an opening of `2^n` words reads,
-  and the cursor's offset at its start, in the verifier's numbers (`curOff_eq`: the tables'
+* `levelReads n l`, `streamCursorAt n l`: the words level `l` of an opening proof of `2^n` words
+  reads, and the cursor's offset at its start, in the verifier's numbers (`curOff_eq`: the tables'
   `curOff`).
 * `ChainAt rd chain M n`: record `i` of the chain holds the cursor `M · g^(streamCursorAt n i)`, for
   every level `i`.
@@ -57,10 +58,10 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **The words level `l` of an opening of `2^n` words reads from the stream**: its fold rounds'
-words, two a round, three where it grinds; then, before the final level, the next root's two words,
-the out-of-domain value and the query nonce, and at the final level the final polynomial, the query
-nonce and the closing rounds' words. -/
+/-- **The words level `l` of an opening proof of `2^n` words reads from the stream**: its fold
+rounds' words, two a round, three where it grinds; then, before the final level, the next root's two
+words, the out-of-domain value and the query nonce, and at the final level the final polynomial, the
+query nonce and the closing rounds' words. -/
 def levelReads (n l : ℕ) : ℕ :=
   (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l +
     if l + 1 = levelCount n then 2 ^ residualVars n + 1 + 2 * residualVars n else 4

@@ -317,7 +317,7 @@ def LIG_RATE_STRIDE : Nat := LIG_N_LOG_SIZES * LIG_MAX_LEVELS
 def LIG_LOG_MSG_COLS_CAP : Nat := LeanVM.Guest.Placeholders.LIG_LOG_MSG_COLS_CAP
 def YR_LOG_CAP : Nat := LeanVM.Guest.Placeholders.YR_LOG_CAP
 
-/-! The query grind, before every level's queries of both openings (a non-final level's lambda rides that message). A leanPCS opening also grinds before its fold challenges (PCS_GRIND). -/
+/-! The query grind, before every level's queries of both openings (a non-final level's lambda rides that message). A leanPCS opening proof also grinds before its fold challenges (PCS_GRIND). -/
 
 def QUERY_GRIND_BITS : Nat := LeanVM.Guest.Placeholders.QUERY_GRIND_BITS
 /-- the least push depth of an execution of this bytecode -/
@@ -570,9 +570,9 @@ def SP_TOP_Q : Nat := 21
 
 def MAX_RECURSIONS : Nat := LeanVM.Guest.Placeholders.MAX_RECURSIONS
 
-/-! ## leanPCS openings -/
+/-! ## leanPCS opening proofs -/
 
-/-! A leanPCS opening is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level. -/
+/-! A leanPCS opening proof is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level. -/
 
 def PCS_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_LEVELS
 def PCS_LEVELS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_LEVELS
@@ -616,7 +616,7 @@ def PCS_MUS : Nat := LeanVM.Guest.Placeholders.PCS_MUS
 def PCS_MU_CAP : Nat := PCS_LEVEL_MU_MIN + PCS_MUS
 def PCS_SLOW_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_SLOW_YR
 def PCS_YR_CAP : Nat := LeanVM.Guest.Placeholders.PCS_YR_CAP
-/-- the scalars of an opening, zero padded to it -/
+/-- the scalars of an opening proof, zero padded to it -/
 def PCS_STREAM_CAP : Nat := LeanVM.Guest.Placeholders.PCS_STREAM_CAP
 /-- a query count is below 2^PCS_Q_BITS -/
 def PCS_Q_BITS : Nat := LeanVM.Guest.Placeholders.PCS_Q_BITS
@@ -656,7 +656,7 @@ def LS_MUSEL : Nat := 8
 /-- g^mu -/
 def LS_MU : Nat := 9
 
-/-! A level's record in the opening's chain: what it starts from, then what the terminal check reads of it. -/
+/-! A level's record in the opening proof's chain: what it starts from, then what the terminal check reads of it. -/
 
 def LV_FS : Nat := 0
 def LV_CURSOR : Nat := 1
@@ -771,9 +771,9 @@ def PCS_STMT_CELLS : Nat := 5 * PCS_MAX_CLAIMS / 2
 
 def PCS_MSG_CELLS : Nat := PCS_CELLS_CAP + 3
 
-/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 32 + 40 k bytes, the state records of their chain, and the tails. -/
+/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 33 + 40 k bytes, the state records of their chain, and the tails. -/
 
-def PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * PCS_MAX_VARIABLES) (32 + 40 * PCS_MAX_CLAIMS) / 272
+def PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * PCS_MAX_VARIABLES) (33 + 40 * PCS_MAX_CLAIMS) / 272
 def PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
 def PCS_TAILS : Nat := 18
 

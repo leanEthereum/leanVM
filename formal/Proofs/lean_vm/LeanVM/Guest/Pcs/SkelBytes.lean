@@ -2,7 +2,7 @@
   LeanVM.Guest.Pcs.SkelBytes
 
   A leanPCS proof, as bytes, from the scalars and the openings a run read: the walk of the
-  opening's skeleton, which computes no challenge and no hash, and the verifier accepts it.
+  opening proof's skeleton, which computes no challenge and no hash, and the verifier accepts it.
 -/
 
 module
@@ -16,7 +16,7 @@ public import LeanVM.Protocol.Pcs.OpenDecodeFast
 
 A guest reads an opening proof as scalars and, per opening, one `Opening` per query. `typedBytes`
 (`LeanVM.Guest.Pcs.Decode`) writes the proof's bytes along the verifier's program, so it computes
-the challenges. `skelBytes` writes them along the opening's skeleton (`Op`,
+the challenges. `skelBytes` writes them along the opening proof's skeleton (`Op`,
 `LeanVM.Guest.Pcs.Skel`) instead, as leanVM's `DecodeR.skelBytes` does: a read and a nonce are
 their 24 bytes and a commitment's root its two scalars' 48, at the front; an opening is the next
 phase's pruned bytes, at the back, before those of the openings read earlier. `skelBytesF` writes a
@@ -27,12 +27,12 @@ phase's bytes a level at a time (`prunedOfOpeningsF`), so it computes no hash ei
 * **`typedBytes_eq_skelBytes`**: where a typed run returns and the program performs the skeleton
   along its history, the walk of the skeleton writes `typedBytes`.
 * `skelBytesF_eq`: the walk a level at a time is the walk.
-* `proofOfRead n root xs os`: the proof of an opening of `2^n` words from the commitment's root,
+* `proofOfRead n root xs os`: the opening proof of `2^n` words from the commitment's root,
   the scalars and the phases of openings its run read: the walk of `skOpen n`, its front then its
   back.
-* **`verifyReadWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening up to
-  its terminal passes the terminal's check and its phases of openings agree, the verifier accepts
-  `proofOfRead`, over any permutation and for the claim's bytes.
+* **`verifyReadWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening proof
+  up to its terminal passes the terminal's check and its phases of openings agree, the verifier
+  accepts `proofOfRead`, over any permutation and for the claim's bytes.
 -/
 
 @[expose] public section
@@ -326,11 +326,11 @@ theorem typedBytes_eq_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st :
 
 end Run
 
-/-! ## The opening -/
+/-! ## The opening proof -/
 
-/-- **A proof of an opening of `2^n` words from what its run read**: the commitment's root, the
-scalars and the phases of openings. The walk of the opening's skeleton, its front then its back,
-from the commitment's tree: no challenge and no hash is computed. -/
+/-- **An opening proof of `2^n` words from what its run read**: the commitment's root, the
+scalars and the phases of openings. The walk of the opening proof's skeleton, its front then its
+back, from the commitment's tree: no challenge and no hash is computed. -/
 def proofOfRead (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
   (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).1 ++
     (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).2
@@ -339,7 +339,7 @@ section Verify
 
 variable (F : KeccakState → Id KeccakState)
 
-/-- The roots an opening of `2^n` words starts from. -/
+/-- The roots an opening proof of `2^n` words starts from. -/
 theorem openRoots_eq (n : ℕ) (commitment : Commitment) :
     openRoots n commitment (levelAt n 0) = [(commitment.root, levelDepth n 0, 64, 64)] := by
   rw [openRoots, levelHeight_zero]
@@ -365,7 +365,7 @@ theorem openBytes_eq_proofOfRead {n : ℕ} (h16 : 16 ≤ n) {claim : PcsClaim} {
   rw [openRoots_eq]
 
 /-- **The verifier accepts the proof written from what a run read.** Where a typed run of the
-opening up to its terminal, on scalars `xs` and phases of openings `os`, passes the terminal's
+opening proof up to its terminal, on scalars `xs` and phases of openings `os`, passes the terminal's
 check, and its phases agree, the verifier of `2^n` words accepts
 `proofOfRead` of the commitment's root, `xs` and `os`. -/
 theorem verifyReadWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : PcsClaim}

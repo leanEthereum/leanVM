@@ -1,5 +1,5 @@
 """`pcs_shape`'s contracts (`sigc.py`): its specializations `pcs_shape__L{i}`, each writing the shape record of the
-opening of `2^(PCS_MIN_VARIABLES + i)` words; and the rows family of the functions that read that record
+opening proof of `2^(PCS_MIN_VARIABLES + i)` words; and the rows family of the functions that read that record
 (`row_fam`, the mirror of `CoreMode/Fn/pcs_shape/RowDefs.lean`'s `rowFam` over `RowData.lean`'s `rows`)."""
 from sigseed import sig, cell, num, run
 import fnrules
@@ -317,7 +317,7 @@ def cur_sub(k, c, run):
 
 
 def stream_hooks(names):
-    """The hooks `ghost` and `sub` of the functions `names`, which are passed the opening's stream (their `LK_LOOPS`): a
+    """The hooks `ghost` and `sub` of the functions `names`, which are passed the opening proof's stream (their `LK_LOOPS`): a
     residual of the cursor family, its run the stream's (`cur_ghost`); and a read past one of the cursor values, a cell
     of the stream's run under the site's path (`cur_sub`)."""
     def ghost(k, r):

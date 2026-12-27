@@ -20,8 +20,8 @@
 //! every level of the tree.
 //!
 //! A node also takes one raw leanPCS statement at most, an ordered list of 1 to 16 claims
-//! with their openings, and publishes it and its children's statements in one more list,
-//! with its own region of slots. The raw statement's check verifies the opening of each
+//! with their opening proofs, and publishes it and its children's statements in one more list,
+//! with its own region of slots. The raw statement's check verifies the opening proof of each
 //! of its claims and writes the statement of the bytes it verified into the slot it covers.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is

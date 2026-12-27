@@ -26,7 +26,7 @@ argument:
 * the marks, each slot's last cell, read once (`marksR`), each of the three regions' sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the raw
-  leanPCS statement's claims (`rawPcsClaimsR`: its claims and openings off its check's frame,
+  leanPCS statement's claims (`rawPcsClaimsR`: its claims and opening proofs off its check's frame,
   `pcsWitR`), the direct DA check (`daOptR`), the batching's hints (`aggHintsR`).
 
 The specification reads the memory through the reader of the dictionary's memory
@@ -412,7 +412,7 @@ def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
     rawSphincsR T d L la n (x * gen)
 
 /-- **The raw leanPCS statement's claims** (`rawPcsClaims`), off the leanPCS region's table `tp`, if
-`n_raw_p = g`: the claims and openings off its `verify_lean_pcs_statement` call's frame
+`n_raw_p = g`: the claims and opening proofs off its `verify_lean_pcs_statement` call's frame
 (`pcsWitR`), the call on the slot of its mark `base`, the raw signatures' count, and the window
 table. -/
 def rawPcsClaimsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)

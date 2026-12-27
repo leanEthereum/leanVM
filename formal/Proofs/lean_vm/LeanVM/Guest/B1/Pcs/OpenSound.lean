@@ -624,7 +624,7 @@ theorem pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.
   rw [hread, hphases]
   exact hrun
 
-/-- **`verify_lean_pcs_statement` is sound, its claims and openings read off the frames**
+/-- **`verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames**
 (`pcsWitOf`), from the roles of the functions it calls. -/
 theorem pcsSoundW_of_callees
     (hcal : ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsV rd C V →

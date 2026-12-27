@@ -20,7 +20,8 @@ import Mathlib.Tactic.Ring
 
 `pcs_statement` (`LeanVM/Guest/Program/`) hashes the statement tag's two cells, then the `k`
 claim hashes' `5 k` lanes, two a cell (`pcs_pack`), the last lane alone in its cell when `k` is
-odd and a zero cell after them when `k` is even.
+odd and a zero cell after them when `k` is even. The count byte is not in these cells: the hash's
+pad adds it to the last one.
 
 * `hashLanes hashes`: the lanes of `40`-byte hashes, in order (`hashLanes_bytes`: their bytes are
   the hashes'; `hashLanes_words`: as words, the hashes' `digestLanes`).
