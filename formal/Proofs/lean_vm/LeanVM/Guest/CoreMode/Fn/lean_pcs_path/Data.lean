@@ -37,13 +37,11 @@ def pathGhosts (c w : ℕ) : List ℕ :=
   else if c = 2 then [ppWins.idx, ppF, ppSameA w + 2]
   else [ppOwner (c - 3), ppMergeY (c - 3) w, ppWins.idx, ppF, ppOwins (c - 3)]
 
-/-- **The runs a specialisation may have exempt at entry**, one cell each, over its ghost words
-(`pathGhosts`, from slot `8`): the cells `0 .. w` behind its own windows pointer; behind the windows
-pointer of the record before, the cap leaf's index (the tie `1`), the cells `0 .. w` (the tie `2`)
-or the parting window's and those above it (a tie `c ≥ 3`); the leaf's three cells behind the leaf
-pointer of the record before (the tie `2`); and under the tie `3 + d` the cells it reads of its
-owner's record and run (`leanPcsXpre`) and the parting window's and those above it behind the owner's
-windows pointer. -/
+/-- **The runs a specialisation may have exempt at entry**, one cell each, behind its ghost words
+(`pathGhosts`, from slot `8`): its own windows' cells `0 .. w`; under the tie `1` the cap leaf's index
+of the record before; under the tie `2` that record's windows' cells and its leaf's three cells; under
+a tie `c ≥ 3` the cells it reads of its owner's record and run (`leanPcsXpre`), and the parting
+window's cell and those above it, of the record before and of the owner. -/
 def pathXpre (c w : ℕ) (q : CRun) : Bool :=
   if c < 3 then
     ptrXpre 8 0 w q || (Nat.beq c 1 && ptrXpre 9 w w q) ||

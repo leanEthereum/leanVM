@@ -26,17 +26,8 @@ import Clean.Circuit.Explicit
 # A hash and a tail at the honest instances
 
 A hash's obligations (`hash_semF`) need two facts of its frame: `sel` is a tail's power of `g`,
-which its range check gives, and the cells `lean_pcs_absorb` returned are the message's past the pairs,
-which `lean_pcs_absorb`'s relation gives at the call the honest instance made.
-
-* `hashBodyB`: the kernel's check of a hash's body: its call sites, its returned words, its
-  top-level call of `lean_pcs_absorb`, its range check of `sel` and its first three parameters.
-* `absorb_at`: at an honest instance of such a body, `pairs_g = g^e`, `e ≤ LEAN_PCS_MAX_BLOCK_PAIRS`, and
-  the cells returned are the message's past the pairs.
-* `hash_semAt`, `tail_semAt`: a hash's and a tail's obligations at an honest instance, with the
-  registry's contracts.
-* `hash_semFns_ok`: a hash's and its tails' obligations, as the registry asks them.
-* `hash_expOk`: a hash's exponent fact.
+which its range check gives, and the cells `lean_pcs_absorb` returned are the message's past the
+pairs, which `lean_pcs_absorb`'s relation gives at the call the honest instance made.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shake
@@ -178,9 +169,8 @@ theorem tail_semAt {s : ℕ} {f : FnId} (hok : tailBodyB f = true) {Cf : CFun}
       hnr hpre hpost hxpre
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
-/-- **A hash's and its tails' obligations hold** (`hash_semAt`, `tail_semAt`), its body and its tails'
-checked by the kernel, their contracts in the registry: its own needing the message's cells, each
-tail's the cells it reads. -/
+/-- **A hash's and its tails' obligations hold** (`hash_semAt`, `tail_semAt`), their bodies checked
+by the kernel and their contracts the registry's. -/
 theorem hash_semFns_ok {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {tails : List FnId}
     {st blk : V} (hbody : hashBodyB fn tails st blk = true) (hbk : blk.idx < GB)
     (htails : ∀ p ∈ tails.zipIdx, tailBodyB p.1 = true) (hlen : tails.length = leanPcsTails)

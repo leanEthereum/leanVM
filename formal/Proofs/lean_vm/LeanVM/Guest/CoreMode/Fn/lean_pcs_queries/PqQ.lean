@@ -34,17 +34,6 @@ import LeanVM.Core.Value.Bits
 `pqQ_all` (`pqQAll_of`, as one statement): `PqQ` at every honest instance, from the level at
 `lean_pcs_queries`' instances (`PqPre`, owed by its callers) and the paths' callers (`PqCallers`),
 carried down the tree in four kinds of step (`pqQ_step`).
-
-* To `lean_pcs_queries`, whatever its caller: its own level (`PqPre`), and its marks from its meaning at
-  its own frame (`lean_pcs_queries_sound`, `pq_marks`).
-* `lean_pcs_queries` to its loop: the call is entered, so there is a query; it passes the counter's start
-  `1`, the links with the windows pointer `0` before the first record, and `n_last = n_g / g`
-  (`pqQ_first`).
-* The loop to itself: the tail call is entered, so there is a next query; the iteration's path left
-  its record in the links (`pqIter_rec`, `walkRecs_snoc`), the other parameters pass unchanged
-  (`pqQ_next`).
-* The loop to `lean_pcs_path`: the iteration's block gives `PathPre` at the dispatch's arguments
-  (`pqIter_pre`, `pqQ_path`).
 -/
 
 namespace LeanVM.Guest.EndExec

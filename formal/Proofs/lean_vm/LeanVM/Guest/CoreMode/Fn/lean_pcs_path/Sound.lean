@@ -32,18 +32,6 @@ import Clean.Circuit.Explicit
 
 /-!
 # `lean_pcs_path`'s registry entries, sound
-
-* `fams_ok_of`: its family (`pathFam`) holds at every honest instance: the body holds there
-  (`inst_valid'`), and the instance starts from `PathPre` (`PqQ`).
-* `shake_semAt`: `shake_window`'s and `shake_part`'s obligations (`shake_semF`) at core data of a
-  deployed function. Its frame run cells are guaranteed at return (`faNeed`): its contract may name
-  them (`faTail`) and it is no loop.
-* `leanPcsPath_semAt`: `lean_pcs_path`'s obligations (`leanPcsPath_semF`) at an honest instance, the callees'
-  contracts the registry's, its ghost words the values of its body the registry lists (`vg_path`),
-  the part's arm from the merge's checks on `PathPre` (`part_levels`).
-* `semFns_ok_of`: the obligations of every listed function.
-
-Both rest on one hypothesis, the level at the honest instances (`PqQAll`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path

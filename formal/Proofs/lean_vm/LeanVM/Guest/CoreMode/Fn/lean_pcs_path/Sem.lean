@@ -34,23 +34,13 @@ contract (`leanPcsPathSem w`) needs at entry the cells of the records before its
 the cells behind its record's pointers and theirs (`RecPtr`, `ChainPtr`), and guarantees at return
 its own record's (`RecCells`).
 
-* At return the record's rest is the word the block stores, `g^0` (reach), `g^(QW·w)` (same) or
-  `g^(d + 1)` (merge), so a level the rest names is one the path hashed. Its window's run pointer is
-  stored in the record by an atom, and its sibling's cells are in the return set of the window's
-  callee (`shakeSem`): the walk's `shake_window`, or the merge's `shake_part`, whose levels are the
-  parting bit (`harm`, from the selector's range).
-* At entry a merged path reads cell `i` of its hinted owner's record and three sibling cells of the
-  run that cell holds, runs exempt from the static checks (`leanPcsXpre`). The owner is an earlier path
-  by its range check against `xi·g⁻¹`, and its rest is at most `d` by the range check on it, so
-  those cells are of the chain (`ChainCells`).
-* At entry every path reads cells behind pointers it loads from the records, runs exempt from the
-  static checks too (`ptrXpre`): behind its own windows pointer (`RecPtr` of its record), behind the
-  windows or the leaf pointer of the record before, and in a merge behind its owner's windows
-  pointer (`ChainPtr`). A load through the windows pointer of the record before holds only if there
-  is a path before (`PathPre.before`), and the owner is an earlier path.
-
-`leanPcsPath_semF`: the obligations of core data whose body is the template at the tie `c` of `w`
-windows.
+At return, a level the record's rest names is one the path hashed: its window's run pointer is stored
+in the record by an atom, and its sibling's cells are in the return set of the window's callee
+(`shakeSem`), the walk's `shake_window` or the merge's `shake_part`. At entry, the runs exempt from
+the static checks (`leanPcsXpre`, `ptrXpre`) are cells of the entry set: a merged path's owner is an
+earlier path by its range check against `xi·g⁻¹`, its rest at most `d` by the range check on it, and
+a load through the windows pointer of the record before holds only if there is a path before
+(`PathPre.before`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path
@@ -681,12 +671,12 @@ theorem block_semF {rd : Reader} {Cf : CFun} {A : List Stmt} {r w : ℕ} (hF : F
     rw [hpar]
     exact h
 
-/-- **`lean_pcs_path`'s obligations**, at the tie `c` of `w` windows: for core data whose body is the
-template, whose contract is `leanPcsPathSem w`, whose callees `shake_window` and `shake_part` have the
-contracts `shakeSem`, `lean_pcs_same_digest` none, whose runs exempt at entry are those of its tie
-(`pathXpre`, over its ghost words, the values `pathGhosts` of its body), none at return; on a memory
-of at most `2^32` words, at what a path starts from (`PathPre`), on a path whose events hold, given
-that the part's selector names a `shake_part` of as many levels as the parting bit (`harm`). -/
+/-- **`lean_pcs_path`'s obligations**, at the tie `c` of `w` windows: for a body that is the template,
+with the contract `leanPcsPathSem w`, `shakeSem` for `shake_window` and `shake_part`, none for
+`lean_pcs_same_digest`, and the runs of its tie exempt at entry (`pathXpre`, over the ghost words
+`pathGhosts`); on a memory of at most `2^32` words, at what a path starts from (`PathPre`), on a path
+whose events hold, where the part's selector names a `shake_part` of as many levels as the parting
+bit (`harm`). -/
 theorem leanPcsPath_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) (hκ : κ ≤ 32)
     {c w cd : ℕ} (hw4 : w ≤ 4) (hc : c < 3 + 6 * w) {Cf : CFun}
     (hbody : Cf.fn.body = leanPcsPathT c w) (hpar : Cf.fn.params = ppParams)

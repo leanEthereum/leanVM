@@ -18,12 +18,11 @@ import LeanVM.Core.Value.Bits
 /-!
 # `lean_pcs_tree`, a caller of `lean_pcs_queries`
 
-`lean_pcs_tree` (`ptBody`) writes what its level's rows fold by, has its cap hinted and checked, and enters the
-`lean_pcs_queries` its windows' selector names. Its contract (`leanPcsTreeSem`) asks at entry the windows'
-cells of the level's queries, for the window count its selector names, and gives nothing at return:
-the folds its queries leave are a run of its static contract. Its callee `lean_pcs_queries` of `w`
-windows asks those cells (`pqSem w`), and the one entered is at the selector's index
-(`call_idx_walk`), so its entry set is `lean_pcs_tree`'s own. `lean_pcs_cap_hints` has no contract.
+`lean_pcs_tree` (`ptBody`) writes what its level's rows fold by, has its cap hinted and checked, and
+enters the `lean_pcs_queries` its windows' selector names. Its contract (`leanPcsTreeSem`) asks at
+entry the windows' cells of the level's queries and gives nothing at return: the folds its queries
+leave are a run of its static contract. The `lean_pcs_queries` entered is the one at the selector's
+index (`call_idx_walk`), so its entry set (`pqSem w`) is `lean_pcs_tree`'s own.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries
@@ -69,11 +68,9 @@ theorem call_idx_walk {g : FnId} {args rets : List V} :
       · exact .inl (List.mem_cons_of_mem _ h)
       · exact .inr ⟨x, fs, a, ha, List.mem_cons_of_mem _ h, hx, hg⟩
 
-/-- **`lean_pcs_tree`'s obligations**: for core data whose body is the template, whose contract is
-`leanPcsTreeSem`, its `lean_pcs_cap_hints` callees without one, its `lean_pcs_queries` callee of `a + 1` windows
-with `pqSem (a + 1)`, with no run exempt. The `lean_pcs_queries` it enters is the one at its windows
-selector's index, so that callee's entry set, the windows' cells of the level's queries, is
-`lean_pcs_tree`'s own. -/
+/-- **`lean_pcs_tree`'s obligations**: for a body that is the template, with the contract
+`leanPcsTreeSem`, none for its `lean_pcs_cap_hints` callees, `pqSem (a + 1)` for its
+`lean_pcs_queries` callee of `a + 1` windows, and no run exempt. -/
 theorem leanPcsTree_semF {rd : Reader} {base folds : ℕ} {Cf : CFun} {σ : Val}
     (hbody : Cf.fn.body = ptBody base folds) (hpar : Cf.fn.params = (List.range 6).map V.n)
     (hsm : Cf.sm Cf.fn.id = some leanPcsTreeSem) (hsc : ∀ g ∈ capHintsFns, Cf.sm g = none)

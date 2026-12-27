@@ -13,23 +13,19 @@ public import LeanVM.Guest.B1.LeanPcs.PathT
 /-!
 # `lean_pcs_path`'s own family
 
-A path's record keeps at `REC_WINS` the pointer to its position's windows, `w` words `g^e`,
-`e < 64`, then the cap leaf's index. `lean_pcs_path` reads windows through the windows pointer of its own
-record, of the record before and, at a merge, of its hinted owner's record, and their exponents
-index the split tables and pick `shake_window`'s and `shake_part`'s functions. `pathWinFam` takes
-that fact: the exponent of a word a top-level load of the body reads at an offset below `w` through
-such a pointer (`winsPtr`).
+`pathFam` is three families of residuals.
 
-A merged path reads its hinted owner's record among the records before its own,
-`links·g^(LEAN_PCS_REC·(o + 1))` for the owner `g^o` and the path's counter `xi = g^n`. `ownerFam` takes
-the fact that bounds it, `e(owner) < e(xi)`, which the body's range check of the owner against
-`xi·g⁻¹` gives.
+`pathWinFam`: the exponent of a window read through the windows pointer of the path's record, of the
+record before or of a merge's hinted owner's (`winsPtr`). A record keeps that pointer at `REC_WINS`:
+`w` words `g^e`, `e < 64`, then the cap leaf's index. The exponents index the split tables and pick
+`shake_window`'s and `shake_part`'s functions.
 
-A merged path that parts at a bit `b ≥ 2` dispatches on `shake_part`'s functions with the selector
-`g^a`, `a = 2^b - 2 + (the window's bits below b)`. `partFam` takes the fact that the arm is none of
-fewer levels, `2^b - 3 < e(part)`.
+`ownerFam`: `e(owner) < e(xi)`, from the body's range check of the owner against `xi·g⁻¹`. A merged
+path reads its owner's record `links·g^(LEAN_PCS_REC·(o + 1))`, the owner `g^o`, the counter
+`xi = g^n`.
 
-`pathFam` is the three families.
+`partFam`: `2^b - 3 < e(part)`. A merged path that parts at a bit `b ≥ 2` dispatches on `shake_part`'s
+functions with the selector `g^a`, `a = 2^b - 2 + (the window's bits below b)`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path

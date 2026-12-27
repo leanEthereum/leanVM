@@ -1,11 +1,10 @@
 /-
   LeanVM.Guest.CoreMode.Fn.lean_pcs_queries.Data
 
-  `lean_pcs_queries`' own routing data (`CoreMode/FnReg.lean`): its semantic contract, every query's
-  fold, and its loop's, the cells of the record chain and the folds the iterations write
-  (`CoreMode/Fam/LeanPcsRecDefs.lean`); its caller `lean_pcs_tree`'s, the windows' cells of the level's
-  queries; the leaf's cells its loops' obligations cite; the exponent bound of the last query's word
-  `n_last` in its loops.
+  `lean_pcs_queries`' own routing data (`CoreMode/FnReg.lean`): the semantic contracts of its
+  specialisations, of its loops and of its caller `lean_pcs_tree`
+  (`CoreMode/Fam/LeanPcsRecDefs.lean`), the leaf's cells its loops' obligations cite, and the
+  exponent bound of the last query's word `n_last` in its loops.
 -/
 
 module

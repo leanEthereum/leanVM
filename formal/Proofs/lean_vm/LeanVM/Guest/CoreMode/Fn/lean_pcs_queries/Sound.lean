@@ -72,10 +72,8 @@ theorem semPost_loop {p : FnId × FnId × ℕ × ℕ} (hp : p ∈ rows) :
   rw [FnReg.semPostOf, h]
   exact List.mem_singleton_self _
 
-/-- **Its families**: under a tie other than the first's, a loop's counter is past `1` (`pq_tied`);
-the count of a level's queries and the last query's word, in a loop and in the function
-(`pq_loop_count`, `pq_main_count`); the last query's bound below the count's, in the function
-(`pq_main_last`). -/
+/-- **Its families**, from the level at the honest instances (`pq_tied`, `pq_loop_count`,
+`pq_main_count`, `pq_main_last`). -/
 theorem fams_ok_of (hQ : PqQAll) : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   rcases List.mem_append.mp hc with hc | hc

@@ -18,16 +18,10 @@ import Mathlib.Data.List.GetD
 /-!
 # The leanPCS hash: the message's cells
 
-A hash (`lean_pcs_shake`) calls `lean_pcs_absorb` on the message and the pairs' count, range checks `sel` and
-dispatches on it over its tails, on the record and the cells `lean_pcs_absorb` returned.
+A hash (`lean_pcs_shake`) calls `lean_pcs_absorb` on the message and the pairs' count, range checks
+`sel` and dispatches on it over its tails, on the record and the cells `lean_pcs_absorb` returned.
 Its contract needs the message's cells at entry (`hashMsg`); a tail's needs the cells it reads after
 the pairs (`tailMsg`).
-
-* `hashSiteB`: a call site of a hash's body, decided on the body by the kernel (`sitesXB`).
-* `hash_semF`: a hash's obligations. The runs exempt at entry are the pairs' cells `lean_pcs_absorb`
-  reads, cells of the message. At the dispatch the callee is the tail at `sel`'s exponent, and the
-  cells it reads at `blk`, the message's cells past the pairs, are the message's.
-* `tail_semF`: a tail's obligations. It calls nothing, and its run exempt at entry is its entry set.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shake
@@ -104,11 +98,10 @@ theorem tailCells_le (s : ℕ) : tailCells s ≤ 17 := by
   unfold tailCells tailOff
   split_ifs <;> omega
 
-/-- **A hash's obligations**, for core data whose body's call sites are a hash's (`hashSiteB`),
-returning three words, whose contract `S` needs the message's cells, `absorb` with none, each tail's
-`T` needing no more than the cells it reads (`tailMsg`); its runs exempt at entry the pairs' cells
-(`hashXpre`), none at return; at a valuation where `sel` is a tail's power of `g` and `blk` is the
-message's cells past the `g^m` pairs. -/
+/-- **A hash's obligations**, for a body whose call sites are a hash's (`hashSiteB`), whose contract
+`S` needs the message's cells, with no contract for `absorb`, each tail's needing no more than the
+cells it reads (`tailMsg`) and the pairs' cells exempt at entry (`hashXpre`): at a valuation where
+`sel` is a tail's power of `g` and `blk` is the message's cells past the `g^m` pairs. -/
 theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
     {st blk : V} {S : SemC} {tl : List E}
     (hsites : sitesXB (hashSiteB absorb tails st blk) Cf.fn.body = true)
@@ -190,9 +183,9 @@ theorem hash_semF {rd : Reader} {Cf : CFun} {absorb : FnId} {tails : List FnId}
     rw [h17] at hoff ⊢
     omega
 
-/-- **A tail's obligations**, for core data whose body has no call and returns three words, of two
-parameters or more, whose contract `S` needs no more than the cells the tail `s` reads at its second
-parameter (`tailMsg`), its run exempt at entry those cells (`tailXpre`), none at return. -/
+/-- **A tail's obligations**, for a body with no call, whose contract `S` needs no more than the
+cells the tail `s` reads at its second parameter (`tailMsg`), those cells exempt at entry
+(`tailXpre`). -/
 theorem tail_semF {rd : Reader} {Cf : CFun} {s : ℕ} {S : SemC}
     (hsites : sitesXB (fun _ _ _ _ ↦ false) Cf.fn.body = true)
     (hret : stmtsAll (retIs 3) Cf.fn.body = true) (hlen : 2 ≤ Cf.fn.params.length)

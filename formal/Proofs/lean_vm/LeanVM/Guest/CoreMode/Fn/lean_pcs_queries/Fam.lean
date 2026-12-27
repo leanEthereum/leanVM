@@ -1,9 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.lean_pcs_queries.Fam
 
-  `lean_pcs_queries`' own residual families (`CoreMode/FnReg.lean`): in its loops, `0 < e(xi)` under a
-  tie other than the first's (`tieFam`), in its functions and loops the count's bounds (`countFam`),
-  and in its functions the last query's bound below the count's (`lastFam`).
+  `lean_pcs_queries`' own residual families (`CoreMode/FnReg.lean`), checked by `FamDefs.lean`.
 -/
 
 module

@@ -15,16 +15,15 @@ import LeanVM.Guest.Data.ValNames.lean_pcs_queries__L_loop0
 /-!
 # The loop's tie family and the count family
 
-A path tied other than as the level's first has a path before it, so the loop's counter `xi` is not
-`1`. `tieFam` takes that fact: the residual `0 < e(xi)` under a condition that the tie's dispatch is
-in an arm `c`, `0 < c < capE`.
+`tieFam`: `0 < e(xi)` under a condition that the tie's dispatch is in an arm `c`, `0 < c < capE`. A
+path tied other than as the level's first has a path before it, so the loop's counter `xi` is not
+`1`.
 
-`countFam` takes `e(n_last) < e(n_g) < e(n_last·g^countOff)`, in the function and in its loops, and
-the last query's bound `e(n_last) < b`, `countCap - 1 ≤ b`, which gives the exponent of a callee's
-run bound `n_last·g`.
+`countFam`: `e(n_last) < e(n_g) < e(n_last·g^countOff)`, and `e(n_last) < b`, `countCap - 1 ≤ b`,
+which gives the exponent of a callee's run bound `n_last·g`.
 
-`lastFam` takes, in the function, `e(n_g·c·g) < e(n_g·g)` for the constant `c` whose product with
-the count is `n_last`: the loop's queries, up to `n_last·g`, are among the function's, up to `n_g`.
+`lastFam`: `e(n_g·c·g) < e(n_g·g)` for the constant `c` whose product with the count is `n_last`.
+The loop's queries, up to `n_last·g`, are among the function's, up to `n_g`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries

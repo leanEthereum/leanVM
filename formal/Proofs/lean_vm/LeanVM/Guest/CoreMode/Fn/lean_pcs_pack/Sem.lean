@@ -20,16 +20,9 @@ import Clean.Circuit.Explicit
 /-!
 # `lean_pcs_pack`: the lanes it reads
 
-`lean_pcs_pack` calls its loop over the cells and nothing else. Its contract needs the lanes it reads at
-entry (`packLanes`): its two runs exempt at entry (`packXpre`), the strands its loop's static
+`lean_pcs_pack` calls its loop over the cells and nothing else. Its contract needs the lanes it reads
+at entry (`packLanes`): its two runs exempt at entry (`packXpre`), the strands its loop's static
 contract reads.
-
-* `packBodyB`, `pack_body`: the kernel's check of its body: its call sites its loop's, no returned
-  word, its three parameters.
-* `pack_semF`: its obligations. Its loop has no contract, and an exempt run's cells are lanes of the
-  entry set.
-* `sem_pack`: its contract in the registry, which a caller cites.
-* `pack_semFnOk`: its obligations at every honest instance.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_pack
@@ -51,9 +44,9 @@ end
 
 public section
 
-/-- **`lean_pcs_pack`'s obligations**, for core data whose body the kernel checked (`packBodyB`), with
-the contract `leanPcsPackSem`, its loop another function with none; its runs exempt at entry the two
-strands of the lanes (`packXpre`), none at return. -/
+/-- **`lean_pcs_pack`'s obligations**, for a body the kernel checked (`packBodyB`), with the contract
+`leanPcsPackSem`, no contract for its loop, and the two strands of the lanes exempt at entry
+(`packXpre`). -/
 theorem pack_semF {rd : Reader} {σ : Val} {Cf : CFun} {loop : FnId}
     (hbody : packBodyB loop Cf.fn = true) (hne : Cf.fn.id ≠ loop)
     (hsm : Cf.sm Cf.fn.id = some leanPcsPackSem) (hlp : Cf.sm loop = none)

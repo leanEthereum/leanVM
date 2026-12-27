@@ -27,18 +27,10 @@ import Mathlib.Tactic.Ring
 An iteration at `xi = g^i` of `N` (`pqLoopT`) needs at entry the cells of the records before its
 path's (`ChainCells`), the windows' cells of the level's queries (`QWin`) and the cells behind those
 records' pointers (`ChainPtr`), and guarantees at return the folds of the queries marked `g^k`,
-`i ≤ k < N` (`oqTop 1`). Given that such a query with `k < i + 1` is the iteration's own (`hR`, from
-the level's marks, no two of them one):
-
-* the cells behind the pointers of the iteration's record (`RecPtr`) are written before its path:
-  the windows pointer is its query's, a query below the level's count (`oqSlot_sound`), so its cells
-  are in the own entry set; the leaf pointer is the node its leaf's call returns, whose three cells
-  that call's static contract guarantees (`hleaf`);
-* `call`: the dispatched `lean_pcs_path` needs the loop's own entry set and those cells;
-* `tail`: the next iteration's records are those before this one's, and this one's: its cells
-  `lean_pcs_path`'s return set, the cells behind its pointers as at the call;
-* `ret`: the iteration's own fold is written by the load of its query's record; a later one is in
-  the tail call's return set, the call taken.
+`i ≤ k < N` (`oqTop 1`). The cells behind the pointers of the iteration's own record (`RecPtr`) are
+written before its path: the windows pointer is its query's (`oqSlot_sound`), whose cells are in the
+own entry set, and the leaf pointer is the node its leaf's call returns, whose three cells that
+call's static contract guarantees (`hleaf`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries

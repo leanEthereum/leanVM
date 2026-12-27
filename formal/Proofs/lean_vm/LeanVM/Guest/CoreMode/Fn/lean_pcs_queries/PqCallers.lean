@@ -13,12 +13,10 @@ import LeanVM.Guest.CoreMode.Fn.lean_pcs_shape.Sound
 /-!
 # The leanPCS paths' callers
 
-`pq_callers`: the registry's callers' table (`Res.glCallers`, `lean_pcs_queries`' own entries) lists each
-loop under its specialisation of `lean_pcs_queries` and each `lean_pcs_path` under the two loops of its window
-count. `pqQAll`: the level at every honest instance, from the level at `lean_pcs_queries`' instances
-alone. `pqQ_honest`: the level at every honest instance, the level at `lean_pcs_queries`' instances being
-the shape record's (`pqPre_all` on `lean_pcs_shape`'s meaning, `Own.lean_pcs_shape.shapeSound`, and the tables
-carried from `main`, `tabsAll`).
+The registry's callers' table (`Res.glCallers`) lists each loop under its specialisation of
+`lean_pcs_queries` and each `lean_pcs_path` under the two loops of its window count (`pq_callers`).
+So the level at `lean_pcs_queries`' instances, the shape record's (`pqPre_all`), gives the level at
+every honest instance (`pqQ_honest`).
 -/
 
 namespace LeanVM.Guest.EndExec

@@ -18,12 +18,6 @@ import Clean.Circuit.Explicit
 
 /-!
 # `lean_pcs_shake`'s registry entries, sound
-
-* `shake_body`, `tails_ok`: the kernel's checks of its body (`hashBodyB`) and of its tails'
-  (`tailBodyB`).
-* `sem_shake`, `sem_tail`: its contract and its tails' in the registry.
-* `semFns_ok`: its and its tails' obligations (`hash_semFns_ok`).
-* `expFacts_ok`: its exponent fact (`hash_expOk`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shake

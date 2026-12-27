@@ -15,15 +15,6 @@ public import LeanVM.Guest.B1.LeanPcs.QueriesT
 
 /-!
 # A leanPCS level at its paths' instances
-
-* `PqRecs`: a level's records and tables, as `lean_pcs_queries` is handed them.
-* `PqPre`: `PqRecs` at an instance of `lean_pcs_queries`, owed by its callers (`lean_pcs_tree`, from the
-  level's positions and `main`'s tables).
-* `PqQ`: at an instance of `lean_pcs_queries`, the level with its marks distinct and covering its
-  queries; at a loop iteration, the level, its marks distinct, and the records of the paths walked
-  so far (`WalkRecs`, the invariant of the function's soundness proof); at an instance of
-  `lean_pcs_path`, what it starts from (`PathPre`).
-* `PqQAll`: `PqQ` at every honest instance, the statement the functions' own soundness rests on.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -42,8 +33,8 @@ their positions (`QueryRecsOk`), and the split tables are at `tabs`. -/
 def PqRecs (rd : Reader) (w : ℕ) (queries tabs : E) (n cd : ℕ) : Prop :=
   n < 512 ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ QueryRecsOk rd queries n (qw * w + cd) cd ∧ SplitTabs rd tabs
 
-/-- **The level at an instance of `lean_pcs_queries`**, at the base `base` and `w` windows: `n_g = g^n`,
-`1 ≤ n`, and the level's records and tables at its parameters. -/
+/-- **The level at an instance of `lean_pcs_queries`**, at the base `base` and `w` windows, owed by
+its callers: `n_g = g^n`, `1 ≤ n`, and the level's records and tables at its parameters. -/
 def PqPre (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ base ≤ 1, ∀ w, 1 ≤ w → w ≤ 4 → f = pqName base w →
     ∃ n cd, 1 ≤ n ∧ σ pqmN = gen ^ n ∧ PqRecs r.img.read w (σ pqmQueries) (σ pqmTabs) n cd

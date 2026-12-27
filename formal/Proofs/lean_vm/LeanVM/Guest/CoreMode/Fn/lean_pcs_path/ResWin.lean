@@ -1,9 +1,7 @@
 /-
   LeanVM.Guest.CoreMode.Fn.lean_pcs_path.ResWin
 
-  `lean_pcs_path`'s own residual family holds (`pathFam`): a window read through a record's windows
-  pointer is `g^e`, `e < 64`, a merged path's hinted owner is an earlier path, and its part's
-  dispatch picks no arm of fewer levels than the parting bit.
+  `lean_pcs_path`'s own residual family holds (`pathFam_holds`).
 -/
 
 module
@@ -21,25 +19,18 @@ import LeanVM.Guest.B1.LeanPcs.PathMerge
 /-!
 # A window through a record's windows pointer
 
-`pathWinFam c w fn` names two top-level loads of the body, a pointer `p` read at `REC_WINS` through
-a record and a word `v` read through `p` at an offset below `w`. Where the block's statements hold,
-both loads hold. From what `lean_pcs_path` starts from (`PathPre`) the record is the path's own, the
-record before, a walked path's since a word is read through its windows pointer, or the owner's, an
-earlier walked path's by the merge's checks (`ppMerge_ties`). So `p` points to a position's windows
-(`WinsRun`) and `v` is one of them, `g^e` with `e < 64`.
+Where `lean_pcs_path`'s block holds, from what the path starts from (`PathPre`):
 
-`ownerFam c` names the hinted owner and the path's counter. The merge's range check of the owner
-against `xi·g⁻¹` makes them `g^o` and `g^n` with `o < n` (`owner_chain`).
-
-`partFam c w` names the selector of the part's dispatch. From the merge's checks it is `g^a`,
-`a = 2^b - 2 + (the window's bits below b)` (`ppPart_arm`), so `2^b - 3 < a`.
+* `pathWinFam`: the record the windows pointer is read through is the path's own, the record before or
+  the owner's, each a walked path's (the owner's by the merge's checks, `ppMerge_ties`). So the pointer
+  is at a position's windows (`WinsRun`) and the word read through it is `g^e`, `e < 64`.
+* `ownerFam`: the merge's range check of the owner against `xi·g⁻¹` makes them `g^o` and `g^n` with
+  `o < n` (`owner_chain`).
+* `partFam`: the merge's checks make the selector `g^a`, `a = 2^b - 2 + (the window's bits below b)`
+  (`ppPart_arm`), so `2^b - 3 < a`.
 
 The module imports none of the soundness base: `veq_eq` and `winOf_lt` restate two small lemmas of
 `Fn/opening_queries/ResWin.lean`, which reaches it.
-
-* `win_pow`: the word such a pair of loads reads.
-* `pathWinFam_holds`, `ownerFam_holds`, `partFam_holds`: each family's residual holds.
-* `pathFam_holds`: `lean_pcs_path`'s family's residual holds.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path

@@ -16,15 +16,10 @@ import LeanVM.Guest.CoreMode.Fn.opening_queries.SemL0
 # `shake_window` and `shake_part`: the siblings behind the run
 
 The body is atoms then `ret` (`B1.LeanPcs.shakeLevelsT k levels`), so it has no calls. Its contract
-(`shakeSem levels`) has no entry set, and a return set the three cells of each level's sibling
-behind the returned run pointer. The returned value is a copy of the run's address, the value of the
-body's `frameAddr`, and cell `LEAN_PCS_BLK·r + LEAN_PCS_SIB + j` of the run is the value `shC k r + j`, a
-destination of level `r`'s `lean_pcs_siblings` hint: frame run cells guaranteed at return (`FAW`,
-`faNeed`).
-
-* `shRun_sib`: the run's cells of a level's sibling.
-* `shake_semF`: the obligations of core data whose body is the template, of at most six levels, on a
-  path whose events hold.
+(`shakeSem levels`) has no entry set. Its return set, the three cells of each level's sibling behind
+the returned run pointer, is frame run cells guaranteed at return (`FAW`, `faNeed`): cell
+`LEAN_PCS_BLK·r + LEAN_PCS_SIB + j` of the run is the value `shC k r + j`, a destination of level
+`r`'s `lean_pcs_siblings` hint.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path
@@ -61,10 +56,9 @@ theorem mem_shakeLevelsA_copy (k levels : ℕ) :
   unfold shakeLevelsA
   exact List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)
 
-/-- **`shake_window`'s and `shake_part`'s obligations** at core data whose body is the template of
-`levels ≤ 6` levels, whose contract is `shakeSem levels`, whose frame run cells are guaranteed at
-return (`faNeed`), on a path whose events hold: the return set is the levels' sibling cells, cells
-of the frame run whose address is returned, each defined by its level's `lean_pcs_siblings` hint. -/
+/-- **`shake_window`'s and `shake_part`'s obligations**, for a body that is the template of
+`levels ≤ 6` levels, with the contract `shakeSem levels` and its frame run cells guaranteed at return
+(`faNeed`), on a path whose events hold. -/
 theorem shake_semF {rd : Reader} {Cf : CFun} {σ : Val} {k levels : ℕ} (hl : levels ≤ 6)
     (hbody : Cf.fn.body = shakeLevelsT k levels) (hpar : Cf.fn.params = shakeParams)
     (hsm : Cf.sm Cf.fn.id = some (shakeSem levels)) (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])

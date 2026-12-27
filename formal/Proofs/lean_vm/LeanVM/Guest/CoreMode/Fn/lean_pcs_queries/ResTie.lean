@@ -16,10 +16,6 @@ import LeanVM.Guest.Data.ValNames.lean_pcs_queries__L_loop0
 
 /-!
 # The own families on a valuation
-
-`tieFam`'s residual holds where a tie other than the first's has `xi = g^j`, `0 < j` (`htied`).
-`countFam`'s holds where the count is `g^n` and the last query's word `g^(n - 1)`. `lastFam`'s holds
-where the count is `g^n` and its product with the constant `g^(n - 1)`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries

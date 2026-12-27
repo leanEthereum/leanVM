@@ -21,14 +21,6 @@ import LeanVM.Core.Value.Bits
 
 /-!
 # The leanPCS paths at their honest instances
-
-* `pq_main_count`, `pq_loop_count`: the level's count `1 ≤ n < countCap` at `lean_pcs_queries` and at a loop
-  iteration, with `n_g` (the loop's `bound`) `g^n` and `n_last = g^(n - 1)`.
-* `pq_loop_at`: at a loop iteration's honest instance, at `xi = g^i`, a query marked `g^k`, `i ≤ k`,
-  is the iteration's own or `i + 1 ≤ k`: its slot's record is marked `xi` (`oqSlot_sound`), and no
-  two queries hold one mark.
-* `pq_tied`: at a loop iteration's honest instance, a tie other than the first's has a path before:
-  `xi = g^j` with `0 < j` (`pqIter_tie`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries
@@ -89,7 +81,8 @@ theorem pq_loop_count {r : PRef} {I : Inst} (hQ : PqQ r I) {base w : ℕ} (hb : 
   exact ⟨n, by omega, hn, hN, hnl⟩
 
 /-- **A loop iteration's own query**: `bound = g^n`, `n_last = g^(n - 1)`, and at `xi = g^i` a query
-marked `g^k`, `i ≤ k`, is the iteration's own or `i + 1 ≤ k`. -/
+marked `g^k`, `i ≤ k`, is the iteration's own or `i + 1 ≤ k`. The iteration's slot's record is marked
+`xi` (`oqSlot_sound`), and no two queries hold one mark. -/
 theorem pq_loop_at {r : PRef} (hr : r.Ok) {I : Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) (hQ : PqQ r I) {base w : ℕ}
     (hb : base ≤ 1) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) {σ : Val} {bufs : List ℕ} {kids : List Tree}
