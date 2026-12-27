@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Budget.LeanPcsLeafWords
 
-  The exact words of the leanPCS opening proof's leaves whose placed completeness counts them before
-  a memory exists, within the bounds those leaves have in the shapes.
+  The exact words of the leanPCS opening proof's leaves placed by hand, within the bounds those
+  leaves have in the shapes.
 -/
 
 module
@@ -19,16 +19,10 @@ import LeanVM.Guest.Program.LeanPcsOpeningProofs
 /-!
 # Leaves' exact words within their certificates'
 
-A placed completeness bounds its function's words before any memory exists, by the exact count
-of its frames and `HeapBuf`s. The node above it sums its callees' bounds to its shape's
-(`Budget.Shp.eval`), where a leaf is its words certificate's bound. `leafWordsOf fs` lists the
-leaves' exact counts over the frame sizes `fs`, each a constant and a slope in one argument's
-exponent (`Budget.LeafWords`). The kernel compares the list with the certificates once
-(`leafWords_ok`), and `leafWords_le` gives each entry its bound: a proof whose leaf has outputs
-adds its entry to the list and reads that.
-
-The entries: `lean_pcs_fold_rounds__L{bits}` (`foldEntry`, with `foldRounds_words_le` in the form of
-its frames), `lean_pcs_power` (`power_words_le`).
+A placed completeness bounds its function's words before any memory exists, by the exact count of
+its frames and `HeapBuf`s. `leafWordsOf fs` lists these counts, the kernel compares the list with
+the words certificates once (`leafWords_ok`), and `leafWords_le` gives each entry its bound in a
+shape. A proof whose leaf has outputs adds its entry to the list.
 -/
 
 namespace LeanVM.Guest.Count
@@ -41,9 +35,9 @@ open LeanVM.Guest.Data LeanVM.Guest.Budget
 /-- `PAIR_SLOTS`: the cells a fold round's record takes of the chain. -/
 abbrev pairSlots : ℕ := guest_const% PAIR_SLOTS
 
-/-- **The fold rounds at `b` bits**, the arm `b` of `leanPcsFoldArms` with its loop: from one round
-on, its frame, a record of the chain and the loop's frame once (the last call's tail is at most
-it), and a record, a loop frame and, at zero bits, `plain_round`'s frame a round. -/
+/-- **The fold rounds at `b` bits**, the arm `b` of `leanPcsFoldArms` with its loop, from one round
+on: its frame, a record of the chain and the loop's frame, then a round's record, loop frame and,
+at zero bits, `plain_round`'s frame. The last call's tail is at most the loop's frame. -/
 noncomputable def foldEntry (fs : FnId → ℕ) (b : ℕ) : LeafWords :=
   ⟨leanPcsFoldArms.getD b 0, some (param% lean_pcs_fold_rounds "rounds_g"), 1,
     fs (leanPcsFoldArms.getD b 0) + pairSlots + fs (leanPcsFoldLoops.getD b 0),

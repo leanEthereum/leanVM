@@ -23,14 +23,14 @@ import Clean.Circuit.Basic
 The deployed budget (`deployedBudget deployedBvAt`: `Count.deployedWords`, `Count.deployedInstrs`) is linear in the
 counts of `work`, each child charged at most at the largest opening arm, `μ = 30` (`deployedBvAt_le`,
 `childShape_le_childMax`). `DeployedLimits` bounds the node's weight (`nodeWeight`); the coverage slots are
-`coverageSlots` (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le_coverageSlots`, the
-sub-multisets of `SignatureClaimsHeld` and `LeanPcsStatementsHeld`). Within the limits, the words are at most `2^25` (so
-the memory is `2^25` words) and each opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`: a raw
-leanPCS statement is charged with its opening proofs, at least one, and a statement's and an opening
-proof's counts are read by unfolding `Count.leanPcsStmtW`, `leanPcsClaimW`, `leanPcsStmtC`, `leanPcsClaimC` to their kernel
-literals), so the size is at most `2^30` (`size_le`), the instructions within the executor's step
-limit, what the executor's completeness on the guest needs (`EndExec.guestExecution_complete_holds`)
-with the coverage slots below `2^20` (`GuestLimits.of_limits`, `Limits.lean`).
+`coverageSlots` (`B1.Main.planSlots_eq`), and the declared claims are at most it
+(`declared_le_coverageSlots`, the sub-multisets of `SignatureClaimsHeld` and
+`LeanPcsStatementsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25`
+words) and each opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`: a raw
+leanPCS statement is charged with its opening proofs, at least one), so the size is at most `2^30`
+(`size_le`), the instructions within the executor's step limit, what the executor's completeness
+on the guest needs (`EndExec.guestExecution_complete_holds`) with the coverage slots below `2^20`
+(`GuestLimits.of_limits`, `Limits.lean`).
 -/
 
 namespace LeanVM.Guest.Budget

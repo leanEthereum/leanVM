@@ -238,9 +238,9 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     obtain ⟨σ, bufs, ks, rfl, -, hT, hc, -⟩ := hTt
     exact B1.Main.main_every hv hT hc
 
-/-- **`main` is complete within `mainBudget`, with its pops, every node exact**: raw leanPCS statement `j`'s
-`verify_lean_pcs_statement` words `Bw s w j` within `leanPcsW` and `leanPcsWS` per opening proof, its tree
-of the shape of a statement at its claims' sizes. -/
+/-- **`main` is complete within `mainBudget`, with its pops, every node exact**, given each raw
+leanPCS statement's words `Bw s w j` within `leanPcsW` and `leanPcsWS` per opening proof, and its
+tree of the shape of a statement at its claims' sizes. -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     {SB SK : FnId → ℕ} {Pws : NodeStatement → NodeWitness → ℕ → Tree → Prop}
     {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
@@ -312,9 +312,19 @@ end LeanVM.Guest.Budget
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw leanPCS statement's loop and the children's loops complete by trees of their predicates whose every node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw leanPCS statement's loop's and the children's loops' route R forms their E forms'; a raw statement's words and shape by `deployedLeanPcsB_le` and `deployedLeanPcsT_shape`.
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw
+leanPCS statement's loop and the children's loops complete by trees of their predicates whose every
+node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed
+budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw
+leanPCS statement's loop's and the children's loops' route R forms their E forms'; a raw
+statement's words and shape by `deployedLeanPcsB_le` and `deployedLeanPcsT_shape`.
 
-`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`LeanPcs.LeanPcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`rawX_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statement's loop by `mainGoalsRE_rawP`, the children's loops by `mainGoalsRR_kidStE` and `mainGoalsRR_kidPfE`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
+`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact;
+`mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on
+a raw statement (`LeanPcs.LeanPcsCompleteW`, a hypothesis), `main_loop3` exact for free
+(`rawX_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS
+statement's loop by `mainGoalsRE_rawP`, the children's loops by `mainGoalsRR_kidStE` and
+`mainGoalsRR_kidPfE`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -330,8 +340,8 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
-/-- **A raw leanPCS statement's words at the deployed instance**, within `Count.leanPcsStmtW` and `Count.leanPcsClaimW` per
-opening proof. -/
+/-- **A raw leanPCS statement's words at the deployed instance**, within `Count.leanPcsStmtW` and
+`Count.leanPcsClaimW` per opening proof. -/
 theorem deployedLeanPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
     {j : ℕ} (hj : j < w.rawLeanPcs.length) :
     deployedLeanPcsB s w j ≤ Count.leanPcsStmtW + Count.leanPcsClaimW * w.rawLeanPcs[j].2.length := by
@@ -344,8 +354,8 @@ theorem deployedLeanPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitnes
   simp only [B1.LeanPcs.leanPcsSizes, claimSizes, List.length_map] at hle
   exact hle
 
-/-- **A raw leanPCS statement's tree at the deployed instance** is of the shape of a statement at its claims'
-sizes. -/
+/-- **A raw leanPCS statement's tree at the deployed instance** is of the shape of a statement at
+its claims' sizes. -/
 theorem deployedLeanPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.rawLeanPcs.length)
     {t : Tree} (h : deployedLeanPcsT s w j t) :
     (statementShp (claimSizes (w.rawLeanPcs[j].2.map (·.claim)))).Holds coreProgram t := by
@@ -407,10 +417,10 @@ def VsExactHyp (cert : FnId → V → ℕ) : Prop :=
         t.Every (ExactAt coreProgram rd))
       (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
 
-/-- **`MainExactHyp` given `verify_lean_pcs_statement` complete on a raw statement and each child's `verify_sub`
-call's trees exact**: `main_loop3` exact for free, `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statement's loop
-by `mainGoalsRE_rawP`, the children's statements' loop by `mainGoalsRR_kidStE`, their proofs' loop by
-`mainGoalsRR_kidPfE`. -/
+/-- **`MainExactHyp` given `verify_lean_pcs_statement` complete on a raw statement and each child's
+`verify_sub` call's trees exact**: `main_loop3` exact for free, `main_loop4` by
+`mainGoalsRE_rawS`, the raw leanPCS statement's loop by `mainGoalsRE_rawP`, the children's
+statements' loop by `mainGoalsRR_kidStE`, their proofs' loop by `mainGoalsRR_kidPfE`. -/
 theorem mainExactHyp_of_vs {cert : FnId → V → ℕ}
     (hLeanPcsC : B1.LeanPcs.LeanPcsCompleteW Deployed.fs cert Prover.leanPcsStatementHints B1.LeanPcs.leanPcsT B1.LeanPcs.leanPcsB) (h : VsExactHyp cert) :
     MainExactHyp cert := fun iv s w hr hl hok =>

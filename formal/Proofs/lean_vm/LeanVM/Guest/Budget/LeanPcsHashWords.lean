@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Budget.LeanPcsHashWords
 
-  The exact words of the leanPCS hashes' leaves (`lean_pcs_shake`, `lean_pcs_statement`), within the bounds
-  those leaves have in the shapes, and their callees' words by certificate.
+  The exact words of the leanPCS hashes' leaves (`lean_pcs_shake`, `lean_pcs_statement`), within
+  the bounds those leaves have in the shapes.
 -/
 
 module
@@ -25,15 +25,9 @@ import Mathlib.Data.List.GetD
 # The hashes' words
 
 A claim's and a statement's hashes are leaves of the shapes (`Budget/LeanPcsShape.lean`), placed by
-hand: their completeness counts their words before a memory exists. The counts are their frames,
-their `HeapBuf`s and their callees' words, a callee that places nothing by its own certificate.
-
-* `absorbLoop_total_le`, `tail_total_le`, `pack_total_le`: the words of the callees that place
-  nothing, by their certificates (`absorbIter` a pair of blocks, `tailWords` the largest tail,
-  `packC`, `packS` for `lean_pcs_pack`).
-* `hashEntry`, `statementEntry`: the two leaves' counts, `hashC + absorbIter * p` for a hash of
-  `p` pairs of blocks. The kernel compares them with the certificates once (`hashWords_ok`).
-* `shake_words_le`, `leanPcsStatement_words_le`: each count is at most its leaf's bound in a shape.
+hand: their completeness counts their words before a memory exists. Each count (`hashEntry`,
+`statementEntry`) is its frame, its `HeapBuf`s and its callees' words by certificate, and is at
+most its leaf's bound in a shape (`shake_words_le`, `leanPcsStatement_words_le`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -73,9 +67,9 @@ theorem loopEval_plain {c : Cert} {a e : ℕ} (h : isPlainLoop c = true) (hae : 
 
 /-! ## The counts -/
 
-/-- **A hash of pairs of blocks** (`lean_pcs_shake`), counted in its `pairs_g`: its
-frame, `lean_pcs_absorb`'s frame and chain, the loop's frame once (the frame of the call not entered is
-at most it), the largest tail, and an iteration of the loop a pair. -/
+/-- **A hash of pairs of blocks** (`lean_pcs_shake`), counted in its `pairs_g`: its frame,
+`lean_pcs_absorb`'s frame and chain, the loop's frame, the largest tail, and an iteration of the
+loop a pair. The frame of the loop's call not entered is at most the loop's frame. -/
 noncomputable def hashEntry (fs : FnId → ℕ) (cert : FnId → Cert) : LeafWords :=
   ⟨fn_idx% «lean_pcs_shake», some (param% lean_pcs_shake "pairs_g"), 0,
     fs fn_idx% «lean_pcs_shake» +
@@ -83,8 +77,8 @@ noncomputable def hashEntry (fs : FnId → ℕ) (cert : FnId → Cert) : LeafWor
       B1.lmax (stailFns.map fun g ↦ (affOf (cert g)).1),
     loopK (cert fn_idx% «lean_pcs_absorb_loop0»)⟩
 
-/-- **`lean_pcs_statement`**: its frame and message, `lean_pcs_pack` on the most cells, `lean_pcs_shake` on the
-most pairs. -/
+/-- **`lean_pcs_statement`**: its frame and message, `lean_pcs_pack` on the most cells,
+`lean_pcs_shake` on the most pairs. -/
 noncomputable def statementEntry (fs : FnId → ℕ) (cert : FnId → Cert) : LeafWords :=
   ⟨fn_idx% «lean_pcs_statement», none, 0,
     fs fn_idx% «lean_pcs_statement» + leanPcsStmtMsg +
@@ -97,8 +91,8 @@ theorem hashWords_ok : ([hashEntry fsFast wcertFast, statementEntry fsFast wcert
     (LeafWords.ok wcertFast) = true := by
   decide +kernel
 
-/-- The forms of the callees' certificates: the tails' constant, the loop's plain, `lean_pcs_pack`'s
-affine in its count from one cell on. -/
+/-- The forms of the callees' certificates: the tails' constant, the loop's plain,
+`lean_pcs_pack`'s affine in its count from one cell on. -/
 theorem hashCerts_ok : (stailFns.all fun g ↦ constCert (wcertFast g)) = true ∧
     isPlainLoop (wcertFast fn_idx% «lean_pcs_absorb_loop0») = true ∧
     affAt (wcertFast fn_idx% «lean_pcs_pack») (param% lean_pcs_pack "n_g") 1 = true := by
@@ -181,8 +175,8 @@ theorem shake_words_le {p : ℕ} (hp : p < 2 ^ 64 - 1) :
   exact LeafWords.le (e := hashEntry Deployed.fs wcertOf)
     (List.all_eq_true.mp h _ (by simp)) true Deployed.fs (Nat.zero_le p) hp
 
-/-- **`lean_pcs_statement`'s words within its leaf's bound**: at most `LEAN_PCS_STMT_CELLS` cells packed
-and `stmtPairsMax` pairs hashed. -/
+/-- **`lean_pcs_statement`'s words within its leaf's bound**: at most `LEAN_PCS_STMT_CELLS` cells
+packed and `stmtPairsMax` pairs hashed. -/
 theorem leanPcsStatement_words_le :
     ∃ v, (Shp.leaf fn_idx% «lean_pcs_statement» []).eval true wcertOf Deployed.fs = some v ∧
       Deployed.fs fn_idx% «lean_pcs_statement» + leanPcsStmtMsg +

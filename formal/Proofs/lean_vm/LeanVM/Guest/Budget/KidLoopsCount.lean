@@ -24,7 +24,13 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops' instructions
 
-`ccW op n mono`: a child's claim list's digest's instructions (`Budget/CcCount`). `kidStB op X S P MX MS MP c`: iteration `c` of `main_loop7`: its frame's weight, the three claim lists' digests (`X c`, `S c` claims, `P c` leanPCS statements) and `statement_digest`. `kidSt_weight_le`: the iterations from `c` (`KidStFrom`) weigh at most the sum of their `kidStB`. `kidStB_le`: `kidStB` is at most a constant `kidStC op` and `ccS op` per entry (`ccW_le`). `kidPf_weight_le`: the iterations of `main_loop8` from `c` (`KidPfFrom`) weigh at most its frame's weight and `verify_sub`'s bound `V c` each.
+`ccW op n mono`: a child's claim list's digest's instructions (`Budget/CcCount`).
+`kidStB op X S P MX MS MP c`: iteration `c` of `main_loop7`: its frame's weight, the three claim
+lists' digests (`X c`, `S c` claims, `P c` leanPCS statements) and `statement_digest`.
+`kidSt_weight_le`: the iterations from `c` (`KidStFrom`) weigh at most the sum of their `kidStB`.
+`kidStB_le`: `kidStB` is at most a constant `kidStC op` and `ccS op` per entry (`ccW_le`).
+`kidPf_weight_le`: the iterations of `main_loop8` from `c` (`KidPfFrom`) weigh at most its frame's
+weight and `verify_sub`'s bound `V c` each.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -40,7 +46,8 @@ open LeanVM.Guest.B1.Main (ccHonest KidStFrom kidStCallList kidStCallsB kidStTs 
 
 @[expose] public section
 
-/-- **Iteration `c` of `main_loop7`**: its frame, the claim lists' digests on `X c` and `S c` claims and `P c` leanPCS statements, the statement's digest. -/
+/-- **Iteration `c` of `main_loop7`**: its frame, the claim lists' digests on `X c` and `S c` claims
+and `P c` leanPCS statements, the statement's digest. -/
 def kidStB (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) (c : ℕ) : ℕ :=
   (omT op).getD 2 0 + ccW op (X c) (MX c) + ccW op (S c) (MS c) + ccW op (P c) (MP c) + kcSd op
 
@@ -56,7 +63,8 @@ theorem kidSt_walk {σ : Val} {fn : Fn} {es : List Ev} {vs : List V}
   exact h1.symm
 
 set_option maxRecDepth 10000 in
-/-- **The children loop's instructions**: the iterations from child `c` weigh at most the sum of their `kidStB`. -/
+/-- **The children loop's instructions**: the iterations from child `c` weigh at most the sum of
+their `kidStB`. -/
 theorem kidSt_weight_le (op : Opcode) {ex es ep X S P : ℕ → ℕ} {MX MS MP : ℕ → Bool}
     (hX : ∀ c, X c / 17 < 2 ^ 64 - 1) (hS : ∀ c, S c / 17 < 2 ^ 64 - 1) (hP : ∀ c, P c / 17 < 2 ^ 64 - 1) :
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E),
@@ -110,7 +118,8 @@ theorem kidStB_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) 
   have : ccS op * (X c + S c + P c) = X c * ccS op + S c * ccS op + P c * ccS op := by ring
   omega
 
-/-- **The children loop's instructions, linearly**: `m` iterations from `c` within `m` constants and the slope on their entries. -/
+/-- **The children loop's instructions, linearly**: `m` iterations from `c` within `m` constants and
+the slope on their entries. -/
 theorem iterSum_kidStB_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ → Bool) : ∀ c m,
     iterSum (kidStB op X S P MX MS MP) c m ≤ m * kidStC op + ccS op * iterSum (fun i => X i + S i + P i) c m
   | _, 0 => by simp [iterSum]
@@ -123,7 +132,8 @@ theorem iterSum_kidStB_le (op : Opcode) (X S P : ℕ → ℕ) (MX MS MP : ℕ �
       ccS op * (X c + S c + P c) + ccS op * iterSum (fun i => X i + S i + P i) (c + 1) m := by ring
     omega
 
-/-- **The children's proofs' loop's instructions**: the iterations from child `c` weigh at most `main_loop8`'s frame and `verify_sub`'s bound `V c` each. -/
+/-- **The children's proofs' loop's instructions**: the iterations from child `c` weigh at most
+`main_loop8`'s frame and `verify_sub`'s bound `V c` each. -/
 theorem kidPf_weight_le (op : Opcode) {Pvs : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ c, c < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pvs c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
@@ -214,7 +224,9 @@ theorem hEs_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c :
 theorem hEp_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEp w c < 2 ^ 23 :=
   getD_map_lt_of (by norm_num) (fun _ h => (hl.childClaimListsBelow2Pow23 _ h).2.2) c
 
-/-- **The honest children's loop's instructions of `op`**: on the tree `main`'s completeness gives it (`mainPredsH`'s `T5`), at most `kidStC op` per child and `ccS op` per child's claim or leanPCS statement. -/
+/-- **The honest children's loop's instructions of `op`**: on the tree `main`'s completeness gives
+it (`mainPredsH`'s `T5`), at most `kidStC op` per child and `ccS op` per child's claim or leanPCS
+statement. -/
 theorem kidSt_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
     {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)

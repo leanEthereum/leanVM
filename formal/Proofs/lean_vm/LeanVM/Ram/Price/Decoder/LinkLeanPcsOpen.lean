@@ -19,21 +19,10 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # The decoder's readers within their bounds: a raw leanPCS statement
 
-The readers of a raw leanPCS statement's claims and opening proofs (`Guest/DecodeR/LeanPcs.lean`)
-compiled, under `ReadOK`, on the two lower layers `LinkLeanPcsPath.lean` and `LinkLeanPcsFull.lean`:
-
-* `LevelFit n i`: what the prices take of a level's shape, from the ladder's tables
-  (`levelFit`);
-* the shape's small functions (`levelCapDepth_price_le`, `levelWindows_price_le`,
-  `treeShapeArgs_price_le`, the pointers into the records);
-* **`leanPcsWalkR_le`**: a level's walked paths, `walkedM` a query;
-* **`leanPcsOpeningProofR_le`**, **`leanPcsWitR_le`**: a claim with its opening proof within `openingProofM`, and a
-  statement's claims, `openingProofM` each;
-* **`rawLeanPcsClaimsR_le`**: the raw statement's claims off `main`'s frame, the slot's search, the
-  window table and the count's logarithm each within a bound given as a hypothesis;
-* **`leanPcsPhaseR_le`**: a level's phase of openings: its walked paths, the cap's siblings, the
-  openings rebuilt, one a sampled query; `leanPcsPhaseR_fit`: as many openings as queries, each a row
-  of at most `96` words at a position below `2^64`.
+The compiled readers of a raw leanPCS statement's claims and opening proofs
+(`Guest/DecodeR/LeanPcs.lean`) stay within their bounds under `ReadOK`: a level's phase
+(`leanPcsPhaseR_le`), a claim with its opening proof (`leanPcsOpeningProofR_le`) and the statement
+(`rawLeanPcsClaimsR_le`). `LevelFit` is what the prices take of a level's shape.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -48,9 +37,7 @@ open LeanVM.CostMachine (Op limbs)
 
 /-! ## A level's shape -/
 
-/-- **What the prices take of level `i` of `2^n` words**: at most `292` queries, one to four
-windows, a tree of at most `27` levels, the cap above the windows and one of `LEAN_PCS_CAPS` depths
-from `LEAN_PCS_CAP_MIN`. -/
+/-- **What the prices take of the shape of level `i` of `2^n` words.** -/
 structure LevelFit (n i : ℕ) : Prop where
   queries : levelQueries n i ≤ 292
   windows1 : 1 ≤ levelWindows n i
@@ -201,8 +188,7 @@ theorem leanPcsWalkR_fit {n i : ℕ} (hf : LevelFit n i) (T : CellTabs) (d : Dic
   unfold leanPcsWalkR
   exact LeanPcs.walkedsR_fit _ _ _ _ hf.windows4 _ _ _ _ _ _ _ _
 
-/-- **A level's walked paths** off `lean_pcs_tree`'s words: `lean_pcs_queries`' frame, its two words, then
-`walkedM` a query. -/
+/-- **A level's walked paths** off `lean_pcs_tree`'s words: `walkedM` a query. -/
 theorem leanPcsWalkR_le (h : ReadOK d L dl₀ pdl₀ cW cL)
     {T : CellTabs} (hT : TabsSmall T) {n i : ℕ} (hn : n ≤ 32) (hi : i ≤ 8) (hf : LevelFit n i)
     (tw : Array E) (queries tabs : E) :
@@ -245,9 +231,8 @@ theorem leanPcsWalkR_le (h : ReadOK d L dl₀ pdl₀ cW cL)
 
 /-! ## A level's phase -/
 
-/-- **The bound on a level's phase, its part in the queries**: for each of the level's queries a
-walked path, the cap's siblings at the cap's depth and above it, an opening rebuilt (and
-`fullAccM` for each opening before it), a mark. -/
+/-- **The bound on a level's phase, its part in the queries**: a query's walked path, cap siblings,
+rebuilt opening and mark. -/
 def phaseM (cW n i : ℕ) : ℕ :=
   levelQueries n i * LeanPcs.walkedM cW +
     levelQueries n i * (levelCapDepth n i * LeanPcs.capNodeM cW + LeanPcs.capTopM) +
@@ -272,8 +257,7 @@ theorem leanPcsPhaseR_fit {n i : ℕ} (hf : LevelFit n i)
   exact ⟨LeanPcs.queryMarksR_length d L _ queries _ 0,
     LeanPcs.queryMarksR_fit d L (full := full.toArray) (by simpa using hff) queries _ 0⟩
 
-/-- **A level's phase of openings** off `lean_pcs_tree`'s frame: its four words, its walked paths, the
-cap's siblings of each, the openings rebuilt, one a sampled query. -/
+/-- **A level's phase of openings** off `lean_pcs_tree`'s frame. -/
 theorem leanPcsPhaseR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ}
     (hn : n ≤ 32)
     (hi : i ≤ 8) (hf : LevelFit n i) (ft : Option K) (queries tabs : E) :
@@ -327,9 +311,7 @@ theorem residualVars_price_le {n : ℕ} (hn : n ≤ 32) :
   link_norm
   link_omega
 
-/-- **The phase of a level of an opening proof** off `lean_pcs_open`'s words: the level's record and
-shape cells, its `lean_pcs_level` call's frame (`lean_pcs_final`'s at the last level) and four words, its
-`lean_pcs_tree` call's frame, then the phase. -/
+/-- **The phase of a level of an opening proof** off `lean_pcs_open`'s words. -/
 theorem leanPcsLevelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {n i : ℕ}
     (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) (ow : Array E) (tabs : E) :
@@ -451,8 +433,7 @@ theorem leanPcsLevelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT
     link_norm
     link_omega
 
-/-- A query's part of an opening proof's price: a walked path, the cap's siblings at the deepest
-cap, an opening rebuilt, a mark. -/
+/-- A query's part of an opening proof's price, at the deepest cap. -/
 def perQM (cW : ℕ) : ℕ :=
   LeanPcs.walkedM cW + (leanPcsCapMin + Guest.B1.LeanPcs.leanPcsCaps) * LeanPcs.capNodeM cW + LeanPcs.capTopM +
     LeanPcs.fullStepM +
@@ -597,14 +578,11 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
 
 /-! ## A claim and its opening proof -/
 
-/-- **The bound on a claim with its opening proof**: `perQM` a query of at most `492`, `fullAccM` a
-pair of queries of a level, the walk of the proof, and the frames, words and bytes around them. -/
+/-- **The bound on a claim with its opening proof.** -/
 def openingProofM (cW : ℕ) : ℕ :=
   492 * perQM cW + LeanPcs.fullAccM * 100000 + 348000000 + 250 * cW + 16500000
 
-/-- **A claim with its opening proof** off its `lean_pcs_claim_opening_proof` call: the claim's and
-`lean_pcs_open`'s frames and words, the commitment and the claim's bytes, the scalars, the levels'
-phases, the walk of the proof. -/
+/-- **A claim with its opening proof** off its `lean_pcs_claim_opening_proof` call. -/
 theorem leanPcsOpeningProofR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (hl tabs : E) :
     leanPcsOpeningProofRC.price T d L hl tabs ≤ openingProofM cW := by
@@ -743,8 +721,7 @@ theorem leanPcsOpeningProofsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTa
     link_norm
     link_omega
 
-/-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked**, off its frame: its
-three words, then each of its `k ≤ 16` claims within `openingProofM`. -/
+/-- **The claims and opening proofs a `verify_lean_pcs_statement` call checked**, off its frame. -/
 theorem leanPcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (fo : Option K) :
     leanPcsWitRC.price T d L fo ≤
@@ -769,9 +746,9 @@ theorem leanPcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
 
 /-! ## The raw statement -/
 
-/-- **The raw leanPCS statement's claims** off `main`'s frame, if `main` checks one: its slot, its
-call's frame and what the call checked (`leanPcsWitR_le`). The slot's search (`cS`, a slot below
-`2^40`), the window table (`cT`) and the count's logarithm (`cD`) are bounded by hypothesis. -/
+/-- **The raw leanPCS statement's claims** off `main`'s frame, if `main` checks one. The slot's
+search (`cS`), the window table (`cT`) and the count's logarithm (`cD`) are bounded by
+hypothesis. -/
 theorem rawLeanPcsClaimsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     {tp : Array ℕ × Array ℕ}
     {cS cT cD : ℕ}

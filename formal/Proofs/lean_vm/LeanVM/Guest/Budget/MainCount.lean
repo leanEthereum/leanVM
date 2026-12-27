@@ -79,10 +79,10 @@ instructions per frame, `Deployed.ωArm`):
 * `da_verify`: affine in its rows and its padded rows `2^L` on a tree of its honest shape
   (`Da.dvNH r L`);
 * `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
-  whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/LeanPcsShape.lean`);
-* the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5` and the children's loops
-  `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6` on every valid tree
-  of their predicates.
+  whose claims have the sizes `ns` (`Budget.statementShp ns`);
+* the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5` and the
+  children's loops `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`,
+  `K5`, `K6` on every valid tree of their predicates.
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
 the weight is at most `mainCount`.
 -/
@@ -208,9 +208,10 @@ theorem loop_case {f : FnId} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : 
     simpa using h1
 
 set_option maxRecDepth 10000 in
-/-- **`main`'s weight at `ω`** on its tree: its frame's and `mainCount`'s callees' bounds, the three claim lists
-within `Kx`, `Ks`, `Kp`, `da_verify` within `Kd` (a direct blob held), the raw leanPCS statement's loop within `Kr`
-and the children's loops within `K5`, `K6` on their predicates' trees. -/
+/-- **`main`'s weight at `ω`** on its tree: its frame's and `mainCount`'s callees' bounds, the
+three claim lists within `Kx`, `Ks`, `Kp`, `da_verify` within `Kd` (a direct blob held), the raw
+leanPCS statement's loop within `Kr` and the children's loops within `K5`, `K6` on their
+predicates' trees. -/
 theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tree} {p : MainPreds}
     {b : MainBs} (Kx Ks Kp Kd Kr K5 K6 : ℕ)
     (hclx : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →

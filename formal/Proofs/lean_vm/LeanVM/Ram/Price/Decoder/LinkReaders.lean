@@ -24,8 +24,8 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 
 `main`'s statement (`decStmtR`, `Guest/DecodeR/Main.lean`) compiled, under `ReadOK`: a claim is
 five words read (`claimRunR_le`) then read as a key and a message (`claimParse`), a leanPCS
-statement three words (`leanPcsRunR_le`), the DA digest two words (`daDigestR_le`), the deferred claim
-`24` words (`deferOfCells_le`). **`decStmtR_le`**: at most
+statement three words (`leanPcsRunR_le`), the DA digest two words (`daDigestR_le`), the deferred
+claim `24` words (`deferOfCells_le`). **`decStmtR_le`**: at most
 `(nx + ns)·(5·cW + 4000) + (nx + ns)·(claimParse + 600) + np·(3·cW + leanPcsAtM + 400) + 40·cW +
 4·cL + 110000`, `nx`, `ns`, `np` the claims and statements read (the `gLogR`s of `main`'s words
 `meta[0]`, `meta[3]`, `meta[6]`).

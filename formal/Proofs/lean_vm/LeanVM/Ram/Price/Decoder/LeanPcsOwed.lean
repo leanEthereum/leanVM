@@ -9,11 +9,8 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # What the two lower layers of a raw leanPCS statement's price share
 
-`LinkLeanPcsOpen.lean` assembles the price of the readers of a raw leanPCS statement
-(`Guest/DecodeR/LeanPcs.lean`) from two lower layers, `LinkLeanPcsPath.lean` (a frame's words at a site, a
-level's walked paths) and `LinkLeanPcsFull.lean` (the cap's siblings, the openings rebuilt, one a
-sampled query). Here are the constants their bounds are stated in, `OpeningFit`, and three prices
-both read: a node off its cells, an exponent off the lane table, a level's kind.
+The constants in which `LinkLeanPcsPath.lean` and `LinkLeanPcsFull.lean` state their bounds,
+`OpeningFit`, and three prices both read.
 -/
 
 namespace LeanVM.Ram.Price.Dec.LeanPcs

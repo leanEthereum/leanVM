@@ -210,8 +210,9 @@ end LeanVM.Ram.Price.Dec
 
 The witness (`decWitR`, `Guest/DecodeR/DecodeSites.lean`): the children (`kids_le`), the raw
 leanXMSS and leanSPHINCS checks off their frames (`rawXmss_le`, `rawSphincs_le`), split by their
-cells (`Price/Decoder/LinkSplit.lean`), the raw leanPCS statement's claims (their price a hypothesis), the
-direct DA check (`daOpt_le`), the batching's hints (`aggHints_le`): **`decWit_le`**.
+cells (`Price/Decoder/LinkSplit.lean`), the raw leanPCS statement's claims (their price a
+hypothesis), the direct DA check (`daOpt_le`), the batching's hints (`aggHints_le`):
+**`decWit_le`**.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -391,8 +392,9 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 /-! ## The witness -/
 
 /-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
-the walks `outs`, its raw leanPCS statement's claims at most `P`: linear in its children, their claims
-and leanPCS statements and its raw signature checks (`main`'s words `meta[2]` and `meta[5]`). -/
+the walks `outs`, its raw leanPCS statement's claims at most `P`: linear in its children, their
+claims and leanPCS statements and its raw signature checks (`main`'s words `meta[2]` and
+`meta[5]`). -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {Rg P : ℕ}
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)

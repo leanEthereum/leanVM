@@ -174,9 +174,9 @@ end LeanVM.Ram.Price.Dec
 # Compiled prices: a child's statement and claims
 
 A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `5` words read (`claimFromR_le`), a
-leanPCS statement (`leanPcsAtR`) `3` words read and `40` bytes (`leanPcsAt_le`, `leanPcsList_le`); a child's
-statement (`kidStmtR`) its slots found by search (`kidSlotsIn`), a claim per slot read as a key
-and a message (`claimParse`) or a leanPCS statement, its DA digest, its deferred claim:
+leanPCS statement (`leanPcsAtR`) `3` words read and `40` bytes (`leanPcsAt_le`, `leanPcsList_le`); a
+child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`), a claim per slot read as a
+key and a message (`claimParse`) or a leanPCS statement, its DA digest, its deferred claim:
 **`kidStmt_le`**, `kidClaim` a claim, `kidLeanPcs` a leanPCS statement.
 -/
 
@@ -262,7 +262,7 @@ theorem leanPcsOfCells_le (cells : List E) (hl : cells.length ≤ 3) :
   link_norm
   omega
 
-/-- **A leanPCS table's statement** at slot `s < 2^40`: its first three words read, its `40` bytes. -/
+/-- **A leanPCS table's statement** at slot `s < 2^40`: three words read, its `40` bytes. -/
 theorem leanPcsAt_le {cW cL : ℕ} {L : MemoryImage κ} (h : ReadOK d L dl₀ pdl₀ cW cL) (a : K) {s : ℕ}
     (hs : s < 2 ^ 40) : leanPcsAtR.c0.price d L a s ≤ 3 * cW + leanPcsAtM := by
   have := cellPow_le (c := 6 * s) (k := 43) (by omega) (by omega)

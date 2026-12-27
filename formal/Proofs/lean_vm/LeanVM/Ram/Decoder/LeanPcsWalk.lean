@@ -9,17 +9,10 @@ import LeanVM.Ram.Decoder.CompiledReplay
 /-!
 # A leanPCS opening proof's walk, as the decoder's program runs it
 
-The sibling of `Ram/Decoder/CompiledWalk.lean` for leanPCS's tree of five-word digests.
-`LeanPcs.proofOfRead` walks the opening proof's skeleton over the scalars and the phases of openings
-a run read. The program runs an equal form:
-
-* a digest's bytes written out before a tail (`digestBytesOnto`), on `wordBytesOnto`,
-  `ksBytesOnto` and `eBytesOnto`: no list of lists flattened;
-* the back of the proof as an accumulator: a phase's pruned bytes put before it a token at a time,
-  each position's leaf and each level's pass computed once (`prunedK`, `prunedK_eq`), and the walk
-  on them (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back. A commitment's
-  root is written as its two scalars. No hash is computed;
-* **`proofOfReadK_eq`**: the walk of the skeleton `skOpen n`, built from `n`, is `proofOfRead`.
+The sibling of `Ram/Decoder/CompiledWalk.lean` for leanPCS's tree of five-word digests. The program
+runs `proofOfReadK`, a form of `LeanPcs.proofOfRead` (`proofOfReadK_eq`) that flattens no list of
+lists and accumulates the back of the proof, each position's leaf and each level's pass computed
+once. No hash is computed.
 -/
 
 namespace LeanVM.Ram.Decoder.LeanPcs
@@ -88,8 +81,7 @@ theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep 5)) (acc : Bytes)
     rw [siblingsFL, siblingsF, levelFL_eq, siblingsFL_eq h]
     simp
 
-/-- The rows at the positions `qs`, each put before `acc` in turn: each position's leaf found
-once. -/
+/-- The rows at the positions `qs`, each put before `acc` in turn. -/
 def rowsOnto (ops : List Opening) (row : ℕ) : List ℕ → Bytes → Bytes
   | [], acc => acc
   | q :: qs, acc =>
@@ -106,8 +98,7 @@ theorem rowsOnto_eq (ops : List Opening) (row : ℕ) : ∀ (qs : List ℕ) (acc 
     rw [rowsOnto, rowsOnto_eq ops row qs, ksBytesOnto_eq]
     simp
 
-/-- **`prunedOfOpeningsF` before `acc`, each part computed once**: the distinct positions, each
-leaf, each level's pass. -/
+/-- **`prunedOfOpeningsF` before `acc`, each part computed once.** -/
 def prunedK (height row : ℕ) (ops : List Opening) (acc : Bytes) : Bytes :=
   let qs := distinctPositions (ops.map (·.leafIndex))
   siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)) (rowsOnto ops row qs acc)
@@ -119,8 +110,8 @@ theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
 
 /-! ## The walk -/
 
-/-- `skelBytesF`, its front before its back and `acc`, the back accumulated: a phase's bytes by
-`prunedK`, a commitment's root as its two scalars. -/
+/-- `skelBytesF`, its front before its back and `acc`: a phase's bytes by `prunedK`, a commitment's
+root as its two scalars. -/
 def skelBytesK :
     List Op → List (Digest320 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
   | [], _, _, _, acc => acc
@@ -171,8 +162,7 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest320 × ℕ × �
 
 /-! ## The opening proof -/
 
-/-- **`proofOfRead`**: the opening proof's skeleton built from `n`, then walked from the
-commitment's tree, the front before the back. -/
+/-- **`proofOfRead`**: the opening proof's skeleton built from `n`, then walked. -/
 def proofOfReadK (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
   skelBytesK (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os []
 
@@ -184,13 +174,7 @@ end
 
 end LeanVM.Ram.Decoder.LeanPcs
 
-/-!
-# The fast decoder compiled: a leanPCS opening proof's walk
-
-A digest's bytes, a phase's pruned bytes before the back (`prunedK`), the walk of an opening proof's
-skeleton over what its run read (`skelBytesK`), the skeleton (`skOpen`) and the opening proof
-(`proofOfReadK`).
--/
+/-! # The fast decoder compiled: a leanPCS opening proof's walk -/
 
 namespace LeanVM.Ram.Decoder.LeanPcs
 

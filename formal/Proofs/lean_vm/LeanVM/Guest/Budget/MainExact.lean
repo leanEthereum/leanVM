@@ -12,7 +12,9 @@ import LeanVM.Guest.B1.LeanPcs.Complete
 /-!
 # `main` exact
 
-`mainExactHyp`: `MainExactHyp` from each child's `verify_sub` call exact (`vsExactHyp`) and `verify_lean_pcs_statement`'s completeness on a raw statement (`B1.LeanPcs.leanPcsCompleteW`), through `mainExactHyp_of_vs`.
+`mainExactHyp`: `MainExactHyp` from each child's `verify_sub` call exact (`vsExactHyp`) and
+`verify_lean_pcs_statement`'s completeness on a raw statement (`B1.LeanPcs.leanPcsCompleteW`),
+through `mainExactHyp_of_vs`.
 -/
 
 namespace LeanVM.Guest.Budget

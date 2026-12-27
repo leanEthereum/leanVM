@@ -9,11 +9,8 @@ import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 /-!
 # The decoder compiled: a phase's pruned bytes of leanPCS openings
 
-The sibling of `Ram/Price/Decoder/LinkWalkOpen.lean` for leanPCS's tree of five-word digests. A
-phase of openings within its bounds, their leaves of at most `96` words and their positions below
-`2^64`: the pruned bytes put before the back (**`prunedK_price_le`**), the distinct positions,
-each's row and first opening found by a scan of the openings, a pass a level over the nodes. No
-hash is computed.
+The sibling of `Ram/Price/Decoder/LinkWalkOpen.lean` for leanPCS's tree of five-word digests: the
+pruned bytes of a phase of openings, put before the back, within their bound (`prunedK_price_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec.LeanPcs
@@ -121,8 +118,8 @@ theorem rep0_price_le (ops : List Opening) (hn : ops.length < 2 ^ 63)
 /-- What a level's pass reads of its nodes: positions and places below `2^64`. -/
 def RepsOK (reps : List (ℕ × Rep 5)) : Prop := ∀ r ∈ reps, r.1 < 2 ^ 64 ∧ r.2.1 < 2 ^ 64
 
-/-- **A level's pass**: `6200` a node; its parents no more than its nodes, the bytes it puts
-before `acc` at most `40` a node. -/
+/-- **A level's pass**: `6200` a node, with no more parents than nodes and at most `40` bytes a
+node put before `acc`. -/
 theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep 5)) (acc : Bytes), reps.length ≤ n →
     RepsOK reps →
     levelFLC.price reps acc ≤ reps.length * 6200 + 100 ∧

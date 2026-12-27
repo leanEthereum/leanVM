@@ -7,14 +7,9 @@ import LeanVM.Ram.Price.Decoder.LinkKit
 /-!
 # The decoder compiled: a leanPCS opening proof's skeleton
 
-`skOpen n` (`Guest/LeanPcs/Skel.lean`, compiled in `Ram/Decoder/LeanPcsWalk.lean`) within its bounds, on
-the extractor's bounds of the pieces of leanVM's skeleton
-(`Ram/Price/Extractor/LinkAsmDecode.lean`): a level's closed form off the tables
-(`levelAt_price_le`), a fold round (`skFoldRound_price_le`), the final level (`skFinal_price_le`),
-a level's tail at up to `512` queries (`skMidTail_price_le`), the levels (`skLevels_price_le`).
-**`skOpen_price_le`**, and what the walk reads of the skeleton (`OpFit`, **`skOpen_fit`**): at most
-`320` operations, `5` commitments and `6` openings, each commitment of height at most `27` and row
-at most `96`, each opening of a commitment among the first `6`.
+`skOpen n` (`Guest/LeanPcs/Skel.lean`, compiled in `Ram/Decoder/LeanPcsWalk.lean`) is built within
+its bound (`skOpen_price_le`), on the extractor's bounds of the pieces of leanVM's skeleton
+(`Ram/Price/Extractor/LinkAsmDecode.lean`), and holds what the walk reads of it (`skOpen_fit`).
 -/
 
 namespace LeanVM.Ram.Price.Dec.LeanPcs
@@ -282,8 +277,7 @@ theorem skOpen_price_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : skOpenC.pr
   link_norm
   omega
 
-/-- What the walk reads of an operation: a commitment's height at most `27` and its row at most
-`96`; an opening's commitment at most the sixth. -/
+/-- What the walk reads of an operation. -/
 def OpFit : Op → Prop
   | .commit h _ r => h ≤ 27 ∧ r ≤ 96
   | .query i _ _ => i ≤ 5
@@ -301,8 +295,7 @@ theorem opFit_of_opFitB {op : Op} (h : opFitB op = true) : OpFit op := by
   | query i d c => exact of_decide_eq_true (p := i ≤ 5) h
   | _ => trivial
 
-/-- What the walk reads of a skeleton: its length, its commitments, its openings, each
-operation. -/
+/-- What the walk reads of a skeleton. -/
 structure SkelFit (sk : List Op) : Prop where
   len : sk.length ≤ 320
   commits : (commitShapes sk).length ≤ 5

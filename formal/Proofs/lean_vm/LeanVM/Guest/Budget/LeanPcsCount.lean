@@ -1,9 +1,8 @@
 /-
   LeanVM.Guest.Budget.LeanPcsCount
 
-  A raw leanPCS statement's check's instructions, per opcode, and its shape's words: a constant a
-  statement and a constant a claim, the largest over the sizes, from the kernel's evaluation of
-  the shape at every size.
+  A raw leanPCS statement's check's instructions, per opcode, and its words: a constant a statement
+  and a constant a claim, the largest over the sizes.
 -/
 
 module
@@ -20,19 +19,10 @@ import Mathlib.Algebra.Order.Group.Nat
 /-!
 # A raw leanPCS statement's counts
 
-`leanPcsOpenT`, `leanPcsOpenW`: the bound of `openingProofShp n`, one claim of `2^n` words with its opening
-proof, at each size from `LEAN_PCS_MIN_VARIABLES`: the instructions of each opcode at the frames' weights
-`Deployed.ωArm Deployed.xmssArmC op`, and the words at the frame sizes `Deployed.fs`. `leanPcsBaseT`, `leanPcsBaseW`: the
-same of a statement's check without its claims, and `leanPcsIterT` the weight of a frame of its loop.
-The kernel evaluates the shapes once (`kernel_lit`: `leanPcsOpenE`, `leanPcsOpenWE`, `leanPcsBaseE`,
-`leanPcsBaseWE`), through the certificates' lookups by index, a table by size in one evaluation
-(`seqAll`), and every shape has a bound (`leanPcsOpen_ok`, `leanPcsBase_ok`). `leanPcsStmtC`, `leanPcsClaimC`, `leanPcsStmtW` and
-`leanPcsClaimW` are entries of such literals, so a bound that reads them unfolds them to numbers.
-
-* `statement_eval`: the bound of `statementShp ns` is the statement's and each claim's.
-* `statement_weight_le`: a valid tree of that shape executes at most `leanPcsStmtC op` instructions of
-  `op` and `leanPcsClaimC op` per claim, the largest over the sizes.
-* `statement_words_le`: its shape's words are at most `leanPcsStmtW` and `leanPcsClaimW` per claim.
+The kernel evaluates the bound of `openingProofShp n` at every size and of `statementShp []` once
+(`kernel_lit`). A valid tree of `statementShp ns` then executes at most `leanPcsStmtC op`
+instructions of `op` and `leanPcsClaimC op` per claim (`statement_weight_le`), and its words are at
+most `leanPcsStmtW` and `leanPcsClaimW` per claim (`statement_words_le`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -89,9 +79,9 @@ def seqBound {β : Type} (o : Option ℕ) (k : Option ℕ → β) : β :=
   Option.rec (motive := fun _ ↦ β) (k none)
     (fun x ↦ Nat.rec (motive := fun _ ↦ β) (k none) (fun v _ ↦ k (some v)) (Nat.succ x)) o
 
-/-- `k l`, each entry of `l` evaluated first, by `seq`. `kernel_lit` evaluates the entries of a
-list one by one, and the kernel shares nothing between two evaluations: a list whose entries read
-the same shapes and certificates is evaluated whole, as `seqAll seq l id`. -/
+/-- `k l`, each entry of `l` evaluated first, by `seq`. `kernel_lit` evaluates a list's entries in
+separate kernel calls, which share nothing: a list whose entries read the same shapes and
+certificates is evaluated whole, as `seqAll seq l id`. -/
 def seqAll {α β : Type} (seq : α → (α → β) → β) : List α → (List α → β) → β
   | [], k => k []
   | a :: as, k => seq a fun a ↦ seqAll seq as fun as ↦ k (a :: as)
@@ -138,10 +128,9 @@ kernel_lit leanPcsIterT : List ℕ :=
 /-- A frame of the statement's loop over its claims: its words. -/
 kernel_lit leanPcsIterW : ℕ := fsFast fn_idx% verify_lean_pcs_statement_loop0
 
-/-- Every size's shape has a bound, the table's. A shape has none when a leaf's certificate is
-missing or one of its preconditions fails at the shape's exponents. Some of `level_residual`'s
-certificates ask `0 < Q % RES_BATCH` of a level's queries `Q`: a query table with a level before the
-final one whose count is a multiple of `RES_BATCH` at such an arm fails here. -/
+/-- Every size's shape has a bound, the table's. Some of `level_residual`'s certificates ask
+`0 < Q % RES_BATCH` of a level's queries `Q`: a query table with a level before the final one whose
+count is a multiple of `RES_BATCH` at such an arm fails here. -/
 theorem leanPcsOpen_ok : (List.range 6).all (fun k ↦ (List.range leanPcsSizes.length).all fun i ↦
     evalIs ((leanPcsOpenE.getD k []).getD i none) ((leanPcsOpenT.getD k []).getD i 0)) = true := by
   decide +kernel
@@ -162,7 +151,7 @@ theorem leanPcsBaseW_ok : evalIs leanPcsBaseWE leanPcsBaseW = true := by decide 
 noncomputable def leanPcsOpenC (op : Opcode) (n : ℕ) : ℕ :=
   (leanPcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) []).getD (n - leanPcsMinVars) 0
 
-/-- A claim with its opening proof, at most, over the sizes, with its frame of the statement's loop:
+/-- A claim with its opening proof and its frame of the statement's loop, at most, over the sizes:
 the instructions of each opcode. -/
 kernel_lit leanPcsClaimT : List ℕ :=
   opcodes.map fun op ↦ leanPcsIterT.getD (LeanVM.Compiler.Complete.opIx op) 0 +
@@ -270,7 +259,8 @@ private theorem sum_le_mul {ns : List ℕ} {f : ℕ → ℕ} {M : ℕ} (h : ∀ 
   rwa [List.length_map, smul_eq_mul, Nat.mul_comm] at this
 
 /-- **A raw statement's check's instructions of `op`**: a valid tree of the shape of a statement
-whose claims have the sizes `ns` executes at most `leanPcsStmtC op` and `leanPcsClaimC op` per claim. -/
+whose claims have the sizes `ns` executes at most `leanPcsStmtC op` and `leanPcsClaimC op` per
+claim. -/
 theorem statement_weight_le (op : Opcode) {ns : List ℕ}
     (hns : ∀ n ∈ ns, leanPcsMinVars ≤ n ∧ n ≤ leanPcsMaxVars) {rd : Reader} {t : Tree}
     {args rets : List E} (hs : (statementShp ns).Holds coreProgram t)

@@ -8,16 +8,10 @@ import LeanVM.ToMathlib.List
 /-!
 # The rebuilt openings of a raw leanPCS statement within their bounds
 
-The readers that rebuild a level's openings from its walked paths (`Guest/DecodeR/LeanPcs.lean`)
-compiled, under `ReadOK`.
-
-* the cap's siblings of a path: `capDownR_le` (`capNodeM` a level), `capPathR_le` (the power of `g`
-  of the position above the cap), `withCapR_le` (`capTopM` a path);
-* the openings rebuilt: `fullStepP_le` (an opening, the lookups in the walked paths and in the
-  openings before it by the lists' lengths), `fullFromP_le` (after any openings);
-* one opening a sampled query: `queryMarksR_le`, from any query;
-* the sizes: `withCapR_length`, `withCapR_fit`, `fullFromP_length`, `fullFromP_fit`,
-  `queryMarksR_length`, `queryMarksR_fit`.
+The compiled readers that rebuild a level's openings from its walked paths
+(`Guest/DecodeR/LeanPcs.lean`) stay within their bounds under `ReadOK`: the cap's siblings
+(`withCapR_le`), the openings rebuilt (`fullFromP_le`) and one opening a sampled query
+(`queryMarksR_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec.LeanPcs
@@ -192,8 +186,7 @@ private theorem tieCode_le {t : Tie} (ht : t.code < 2 ^ 64) :
     link_omega
   | _ => simp only []; link_norm; link_omega
 
-/-- **A node off its three cells**: the two next addresses by products by `g`, three memory
-words. -/
+/-- **A node off its three cells.** -/
 theorem nodeAtR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (a : K) :
     Auto.LeanVM.Guest.DecodeR.nodeAtR.c0.price d L a ≤ 3 * cW + 1500 := by
   have h1 := h.word a
@@ -231,8 +224,7 @@ theorem capDownR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {pd q : ℕ} (
     rw [Nat.succ_mul]
     split_ifs <;> (link_norm; link_omega)
 
-/-- **The cap's siblings of a position below `2^64`**: the power of `g` of the position above the
-cap by squaring, then `capNodeM` a level. -/
+/-- **The cap's siblings of a position below `2^64`**: `capNodeM` a level. -/
 theorem capPathR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {pd cd q : ℕ}
     (hpd : pd + cd ≤ 27) (hq : q < 2 ^ 64) :
     capPathRC.price d L cap pd cd q ≤ cd * capNodeM cW + 44000 := by

@@ -12,14 +12,9 @@ import LeanVM.Ram.Price.Decoder.LinkLanes
 /-!
 # The decoder's readers within their bounds: a node's raw leanPCS statement, on a valid execution
 
-On a valid execution of the guest, the decoder's obligations holding:
-
-* `rawLeanPcsCount_le`: the node's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`
-  (`Guest/DecodeR/LeanPcsFacts.lean`);
-* **`rawLeanPcs_valid_le`**: their reader costs at most `rawLeanPcsConst`, `openingProofM` a claim and the
-  statement's own readers: the slot's search, the window table, the count's logarithm off the lane
-  table;
-* **`readers_valid_le`**: the readers' price (`readers_le`) with it.
+On a valid execution of the guest, the decoder's obligations holding, the reader of the node's raw
+leanPCS statement costs at most `rawLeanPcsConst` (`rawLeanPcs_valid_le`), which `readers_valid_le`
+puts in the readers' price (`readers_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec

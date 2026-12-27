@@ -3,9 +3,9 @@
 
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`'s claim lists and
-  `da_verify`, `Budget/LeanPcsCount`'s raw leanPCS statement), the children's
-  loops' static counts (`kidStC`, `ccS`, `kidPfV`, `Budget/KidLoopsCount`), the jump table's `SET`s and
-  `main_loop3`'s arms (`Deployed.xmssArmC`).
+  `da_verify`, `Budget/LeanPcsCount`'s raw leanPCS statement), the children's loops' static counts
+  (`kidStC`, `ccS`, `kidPfV`, `Budget/KidLoopsCount`), the jump table's `SET`s and `main_loop3`'s
+  arms (`Deployed.xmssArmC`).
 -/
 
 module
@@ -82,8 +82,9 @@ open LeanVM.Guest.End (Budget)
 @[expose] public section
 
 /-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop8`'s iteration's
-instructions `kidPfV op μ r` for a child of announced stack log `μ` and rate `r`, `verify_lean_pcs_statement`'s words
-`Count.leanPcsStmtW` a raw statement and `Count.leanPcsClaimW` an opening proof. -/
+instructions `kidPfV op μ r` for a child of announced stack log `μ` and rate `r`,
+`verify_lean_pcs_statement`'s words `Count.leanPcsStmtW` a raw statement and `Count.leanPcsClaimW`
+an opening proof. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=
   mainBudget Deployed.fs Count.wSB Count.wSK Bvf Count.leanPcsStmtW Count.leanPcsClaimW (Deployed.ωArm Deployed.xmssArmC)
     Count.mainCounts kidStC ccS kidPfV Deployed.jtSets

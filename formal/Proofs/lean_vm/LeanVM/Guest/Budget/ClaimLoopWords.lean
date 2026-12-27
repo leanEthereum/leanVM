@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Budget.ClaimLoopWords
 
-  The exact words of an iteration of `lean_pcs_claim`'s two loops, within what their words certificates
-  count an iteration.
+  The exact words of `lean_pcs_claim`'s two loops, within their bounds in a shape.
 -/
 
 module
@@ -12,18 +11,10 @@ public import LeanVM.Guest.Budget.LeanPcsHashWords
 /-!
 # The claim's loops' words
 
-`lean_pcs_claim`'s two loops are loops of the shapes (`Budget/LeanPcsShape.lean`, `claimShp`), placed by
-hand: their completeness counts their words before a memory exists. A run of `n` iterations takes
-`n` times an iteration's words (the loop's frame and its callee's words) and the frame of the call
-not entered. The shape's bound is `n` times the certificate's words an iteration and the loop's
-frame (`Budget.Shp.eval`).
-
-* `LoopWords`, `LoopWords.ok`, `LoopWords.le`: a loop's exact words an iteration, the comparison
-  with its certificate, and the run's words within the shape's bound.
-* `claimLoopWords`: the two loops' counts. The kernel compares them with the certificates once
-  (`claimLoopWords_ok`).
-* `claimLoop0_words_le`, `claimLoop1_words_le`: each run's words are at most its loop's bound in
-  a shape.
+`lean_pcs_claim`'s two loops are loops of the shapes (`Budget/LeanPcsShape.lean`, `claimShp`),
+placed by hand: their completeness counts their words before a memory exists. A run's exact words,
+an iteration's (`claimLoopWords`) each and the frame of the call not entered, are at most its
+loop's bound in a shape (`claimLoop0_words_le`, `claimLoop1_words_le`).
 -/
 
 namespace LeanVM.Guest.Count
@@ -44,8 +35,8 @@ exact count is within the certificate's. -/
 def LoopWords.ok (cert : FnId → Cert) (e : LoopWords) : Bool :=
   isPlainLoop (cert e.f) && Nat.ble e.k (loopK (cert e.f))
 
-/-- **A loop's run's exact words are at most its bound in a shape**: `e - a` iterations and a
-frame of the call not entered, at most the loop's. -/
+/-- **A loop's run's exact words are at most its bound in a shape**: `e - a` iterations and the
+frame `t` of the call not entered, at most the loop's. -/
 theorem LoopWords.le {cert : FnId → Cert} {w : LoopWords} (h : w.ok cert = true) (ω : FnId → ℕ)
     {a e t : ℕ} (hae : a < e) (he : e < 2 ^ 64 - 1) (ht : t ≤ ω w.f) :
     ∃ v, (Shp.loop w.f a e).eval true cert ω = some v ∧ (e - a) * w.k + t ≤ v := by
@@ -54,8 +45,7 @@ theorem LoopWords.le {cert : FnId → Cert} {w : LoopWords} (h : w.ok cert = tru
   exact Nat.add_le_add (Nat.mul_le_mul_left _ h.2) ht
 
 /-- **The claim's loops' exact words an iteration** over the frame sizes `fs`: the pairs' loop's
-frame and `lean_pcs_pair`'s words (its frame and two of `lean_pcs_element`'s); the points' loop's frame and
-`lean_pcs_ood_coordinate`'s words (its frame and three of `lean_pcs_reverse`'s). -/
+frame and `lean_pcs_pair`'s words, the points' loop's frame and `lean_pcs_ood_coordinate`'s. -/
 noncomputable def claimLoopWords (fs : FnId → ℕ) : List LoopWords :=
   [⟨fn_idx% «lean_pcs_claim_loop0», fs fn_idx% «lean_pcs_claim_loop0» +
       (fs fn_idx% «lean_pcs_pair» + 2 * fs fn_idx% «lean_pcs_element»)⟩,

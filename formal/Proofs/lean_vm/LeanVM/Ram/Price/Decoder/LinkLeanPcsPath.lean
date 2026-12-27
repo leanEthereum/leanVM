@@ -9,15 +9,9 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # The decoder's readers within their bounds: a level's walked paths
 
-The path readers of a raw leanPCS statement (`Guest/DecodeR/LeanPcs.lean`) compiled, under `ReadOK`,
-one bound a reader:
-
-* `siteWords_le`: a frame's words at a site's cells;
-* `shakeDataR_le`, `walkFramesR_le`, `partFrameR_le`: a hashed window's data, the windows of a
-  path and the part of a window, `pathWinM` a window;
-* `pathWitnessR_le`, `leafRowR_le`, `walkedAtP_le`: a walked path off its frames;
-* `walkedsP_le`, `walkedsR_le`: a level's walked paths, `walkedM` a path;
-* `walkedsR_fit`, `length_walkedsR`: each walked path fits (`WalkedFit`), as many as asked.
+The compiled path readers of a raw leanPCS statement (`Guest/DecodeR/LeanPcs.lean`) stay within
+their bounds under `ReadOK`: a level's walked paths cost `walkedM` a path (`walkedsR_le`), and each
+fits (`walkedsR_fit`).
 -/
 
 namespace LeanVM.Ram.Price.Dec.LeanPcs
@@ -226,7 +220,7 @@ private theorem length_pathFrames_le4 (T : CellTabs) (d : Dict) (L : MemoryImage
 
 /-! ## A site's words -/
 
-/-- A frame's words at a site's cells: the cells, the words, the array. -/
+/-- A frame's words at a site's cells. -/
 private theorem siteWords_le' (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
     (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
     siteWordsC.price d L fo a k n ≤ n * (cW + 2625) + 1270 := by
@@ -372,7 +366,7 @@ private theorem leafFn_price_le {i : ℕ} (hi : i < 2 ^ 64) :
 /-! ## A hashed window's data -/
 
 /-- **A `shake_window` or `shake_part` frame's node, siblings and nodes above**, at most six
-levels: its `39` words, two digests a level. -/
+levels. -/
 theorem shakeDataR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
     (ha : Small a) {row levels : ℕ} (hr : row < 2 ^ 32) (hl : levels ≤ 6) :
     shakeDataRC.price d L fo a row levels ≤ 39 * (cW + 2625) + 23400 := by
@@ -493,8 +487,7 @@ theorem partFrameR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
 
 /-! ## A walked path -/
 
-/-- **The walked path of a tie and `w ≤ 4` windows off `lean_pcs_path`'s frame**: its `20` words, at
-most four windows' frames, the siblings and the nodes gathered. -/
+/-- **The walked path of a tie and `w ≤ 4` windows off `lean_pcs_path`'s frame.** -/
 theorem pathWitnessR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     {c : ℕ} (hc : c < 2 ^ 32) {w : ℕ} (hw : w ≤ 4) (fo : Option K) (q : ℕ) (row : List K) :
     pathWitnessRC.price T d L c w fo q row ≤ 4 * pathWinM cW + 20 * (cW + 2625) + 18100 := by
@@ -587,8 +580,7 @@ theorem leafRowR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     link_norm
     link_omega
 
-/-- **A walked path of a level of `w ≤ 4` windows**, its powers of `g` given: its loop's frame
-and three words, its position, its row, its `lean_pcs_path` frame and its path. -/
+/-- **A walked path of a level of `w ≤ 4` windows**, its powers of `g` given. -/
 theorem walkedAtP_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) {i : ℕ}
     (hi : i < 2 ^ 64) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (links eqw tabs leaves reached : E)
     {la : List E} (hla : la.length = 8) (gj prev cur : E) :
@@ -672,8 +664,8 @@ theorem walkedsP_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     link_norm
     link_omega
 
-/-- **The walked paths `j, j + 1, …` of a level of `w ≤ 4` windows**, `n` of them: three powers
-of `g` by squaring, then `walkedM` a path. -/
+/-- **The walked paths `j, j + 1, …` of a level of `w ≤ 4` windows**, `n` of them: `walkedM` a
+path. -/
 theorem walkedsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T) (i : ℕ)
     (hi : i < 2 ^ 64) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (links eqw tabs leaves reached : E)
     {la : List E} (hla : la.length = 8) (n j : ℕ) (hj : j + n ≤ 512) :

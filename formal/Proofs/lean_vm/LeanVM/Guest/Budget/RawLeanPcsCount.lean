@@ -18,11 +18,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The raw leanPCS statement's loop's instructions and words
 
-* `lp_weight_le`: the iterations of `main_loop5` from statement `j` (`LpFrom`) weigh at most its
-  frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with
-  `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
-* `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`rawPA0`), each statement's
-  frame and `verify_lean_pcs_statement`'s bound `Bp j`.
+The iterations of `main_loop5` weigh at most its frame's weight and
+`verify_lean_pcs_statement`'s bound each (`lp_weight_le`, linear in `lp_weight_le_lin`), and the
+loop's words `lpB` are bounded likewise (`lpB_le`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -90,8 +88,8 @@ theorem lp_weight_le (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tre
     simp only [List.sum_cons, List.sum_nil] at hk'
     omega
 
-/-- **The loop's instructions, linear**: each statement's `verify_lean_pcs_statement` tree within
-`a + s · cnt j`, the `n` iterations from the first weigh at most
+/-- **The loop's instructions, linear**: if each statement's `verify_lean_pcs_statement` tree
+weighs at most `a + s · cnt j`, the `n` iterations weigh at most
 `(ω main_loop5 + a) · n + s · Σ cnt`. -/
 theorem lp_weight_le_lin (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} (a s : ℕ)
     (cnt : ℕ → ℕ) (n : ℕ)

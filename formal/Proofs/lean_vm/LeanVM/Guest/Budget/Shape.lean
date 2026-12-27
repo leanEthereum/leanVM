@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Budget.Shape
 
-  A call tree's shape for counting: which callees a function enters, each counted by its static
-  certificate at known arguments or by its own shape, and the bound such a tree's weight has.
+  A call tree's shape for counting, and the bound on the weight of a tree of that shape.
 -/
 
 module
@@ -14,31 +13,10 @@ public import LeanVM.Core.Memory.StaticWords
 /-!
 # Counting a tree by its shape
 
-A static certificate bounds a function whose loops end at constants or at its parameters, and a
-dispatch by the sum of its arms' slopes. A function that reads a loop's end or a selector from
-memory has none, or a loose one. Its tree is counted by its shape instead.
-
-`Shp` is a shape: a call counted by its certificate at arguments of known exponents (`leaf`), a
-loop helper's run between two known exponents (`loop`), a call whose entered callees have given
-shapes in call order (`node`, with the words of its own `HeapBuf`s), and a call not entered
-(`skip`).
-
-* `Shp.Holds P s t`: the tree `t` has the shape `s`. A `node` is `FlatShape`, so a function's
-  completeness gives it from its callees' trees.
-* `Shp.eval α cert ω s`: the shape's bound from the certificates `cert` and the frames' weights
-  `ω`, counting words when `α` holds (then a node's `HeapBuf`s, a loop's phantom frame and a call
-  not entered, its tail frame, count too). `none` if a certificate is missing, a precondition fails
-  or an argument it reads has no known exponent.
-* `Shp.weight_le`: a valid tree of a shape weighs at most the shape's bound, under certificates
-  checked at `ω`.
-* `Shp.leaf_total_le`, `Shp.loop_total_le`: a leaf's and a loop's words within their bounds, from
-  certificates checked counting words. A node's words are its completeness's, callee by callee.
-* `LeafWords`, `LeafWords.ok`, `LeafWords.le`: a leaf's exact words, constant or affine in one
-  argument's exponent, are at most its bound in a shape when its constant and slope are at most
-  its certificate's. A placed completeness bounds its words before a memory exists, by its exact
-  count: this moves that bound to the leaf's.
-
-The module is about any program and reads no data.
+A function that reads a loop's end or a selector from memory has no static certificate, or a loose
+one: its tree is counted by its shape `Shp`. A valid tree of a shape weighs at most the shape's
+bound `Shp.eval` (`Shp.weight_le`), and a leaf's exact words are at most its bound in a shape
+(`LeafWords.le`). The module is about any program and reads no data.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -282,7 +260,7 @@ theorem leafEval_const {c : Cert} (h : constCert c = true) : leafEval c [] = som
 
 /-- **A leaf's exact words**, to compare with its certificate's: the function, the argument its
 count grows with (none for a constant count) from the exponent `lo` on, and the count's constant
-`c` and slope `s`. -/
+`c` and slope `s`. A placed completeness bounds its words by this exact count. -/
 structure LeafWords where
   f : FnId
   arg : Option ℕ
