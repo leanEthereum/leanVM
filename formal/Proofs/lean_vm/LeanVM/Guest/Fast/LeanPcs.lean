@@ -10,12 +10,9 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L_loop0»
 /-!
 # A raw leanPCS statement's witness, its frames numbered
 
-`B1.LeanPcs.leanPcsWitOf rd σ V` reads a raw leanPCS statement's claims and opening proofs off the frame map
-`V`, every frame by its callee's index. Each index it names is a function's (`canon_levelFn`,
-`canon_treeFn`, `canon_leafFn`, `canon_queriesFn`, `canon_leanPcsPathName`, `witness_lists_canon`), so
-it reads the same off any frame map that agrees with `V` at the functions' indices
-(`leanPcsWitOf_congr`), and off `V` read through `canonIndex` (**`leanPcsWitOf_canon`**): the form the
-decoder's frame map, keyed by index, gives it.
+`B1.LeanPcs.leanPcsWitOf rd σ V` names every frame of the frame map `V` by a function's index, so
+it reads the same off `V` read through `canonIndex` (`leanPcsWitOf_canon`): the form the decoder's
+frame map, keyed by index, gives it.
 -/
 
 namespace LeanVM.Guest.Fast

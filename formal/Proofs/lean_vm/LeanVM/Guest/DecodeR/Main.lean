@@ -132,7 +132,8 @@ theorem claimsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
   | [] => rfl
   | s :: ss => by rw [claimsR, claimsR_eq d L p ss, List.map_cons, claimAt_eq]
 
-/-- The leanPCS statement of slot `s` of the table at `a` (`leanPcsAt`), off the first three of its six cells, which hold its `40` bytes. -/
+/-- The leanPCS statement of slot `s` of the table at `a` (`leanPcsAt`), off the first three of its
+six cells, which hold its `40` bytes. -/
 def leanPcsAtR (d : Dict) (L : MemoryImage κ) (a : K) (s : ℕ) : LeanPcs.Statement :=
   leanPcsStatementOfCells (wordsFromR d L (a * addressOfIndex (6 * s)) 3)
 
@@ -220,8 +221,8 @@ theorem markRunR_eq (d : Dict) (L : MemoryImage κ) (p : E) : ∀ n s,
       List.range'_succ, List.map_cons]
     rfl
 
-/-- The mark cells of the leanXMSS table's `nx` slots, then of the leanSPHINCS table's `ns` slots, then of the
-leanPCS table's `np` slots. -/
+/-- The mark cells of the leanXMSS table's `nx` slots, then of the leanSPHINCS table's `ns` slots,
+then of the leanPCS table's `np` slots. -/
 def markWordsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (nx ns np : ℕ) : List E :=
   markRunR d L ((mw T d L (val% «main» "lx_table")).limb 0 * addressOfIndex 5) nx ++
     (markRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0 * addressOfIndex 5) ns ++
@@ -251,8 +252,8 @@ theorem markWordsR_eq (d : Dict) (L : MemoryImage κ) (nx ns np : ℕ) :
   · rw [Function.comp_apply, Function.comp_apply, markCell, lineAt, ite_eq_right (by omega),
       ite_eq_right (by omega), show nx + (ns + s) - (nx + ns) = s by omega]
 
-/-- The marks of the leanXMSS region's `nx` slots, then of the leanSPHINCS region's `ns`, then of the leanPCS
-region's `np`, each read once (`markOf`). -/
+/-- The marks of the leanXMSS region's `nx` slots, then of the leanSPHINCS region's `ns`, then of
+the leanPCS region's `np`, each read once (`markOf`). -/
 def marksR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (nx ns np : ℕ) :
     Array ℕ :=
   (gLogList d dl₀ (markWordsR T d L nx ns np)).toArray
@@ -404,17 +405,17 @@ def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
   | n + 1, x => xmssCheckR T d L (frR d (fn_idx% main_loop3) (x :: la) []) ::
     rawXmssR T d L la n (x * gen)
 
-/-- The raw leanSPHINCS checks of `main_loop4`'s iterations from `x`, `n` of them (`sphincsCheckR`). -/
+/-- The raw leanSPHINCS checks of `main_loop4`'s iterations from `x`, `n` of them
+(`sphincsCheckR`). -/
 def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
     ℕ → E → List (LeanSphincsClaim × Sphincs.Signature)
   | 0, _ => []
   | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop4) (x :: la) []) ::
     rawSphincsR T d L la n (x * gen)
 
-/-- **The raw leanPCS statement's claims** (`rawLeanPcsClaims`), off the leanPCS region's table `tp`, if
-`n_raw_p = g`: the claims and opening proofs off its `verify_lean_pcs_statement` call's frame
-(`leanPcsWitR`), the call on the slot of its mark `base`, the raw signatures' count, and the window
-table. -/
+/-- **The raw leanPCS statement's claims** (`rawLeanPcsClaims`), if `n_raw_p = g`: the claims and
+opening proofs off the frame of its `verify_lean_pcs_statement` call (`leanPcsWitR`), on the slot
+of its mark `base` in the leanPCS region's table `tp`. -/
 def rawLeanPcsClaimsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (tp : Array ℕ × Array ℕ) (base : ℕ) : List OpenedLeanPcsClaim :=
   if gLogR d dl₀ (mw T d L (val% «main» "meta[8]")) = 1 then

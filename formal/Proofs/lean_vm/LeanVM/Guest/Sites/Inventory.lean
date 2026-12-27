@@ -43,11 +43,9 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
   position's function's words and siblings and its loop's words, rows and siblings (`oqsOfN`,
   `oqFirstW`, `oqIterOf`), padded to the longest row and path; a level-0 row's words in the frame
   of its row's call (`level0_row`, `level0_rows`), per count of zero lanes;
-* leanPCS (`B1.LeanPcs.leanPcsWitOf`): the words of `verify_lean_pcs_statement`, `lean_pcs_claim_opening_proof`,
-  `lean_pcs_open` and `lean_pcs_final` (`leanPcsWords`), of `lean_pcs_level` and `lean_pcs_tree` per level kind, of
-  `lean_pcs_queries` and its loop per level kind and window count, the rows in `lean_pcs_leaf0`'s and
-  `lean_pcs_leaf1`'s frames, `lean_pcs_path`'s words per tie and window count (`leanPcsPathVals`) and a
-  `shake_window`'s or `shake_part`'s node, siblings and nodes above (`leanPcsShakeVals`).
+* leanPCS (`B1.LeanPcs.leanPcsWitOf`): the words of `verify_lean_pcs_statement` and of its callees
+  the witness reads, down to `lean_pcs_path` (`leanPcsPathVals`) and a `shake_window`'s or
+  `shake_part`'s frame (`leanPcsShakeVals`), per level kind, window count and tie.
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
@@ -273,8 +271,9 @@ section LeanPcs
 
 open LeanVM.Guest.B1.LeanPcs
 
-/-- The words of `verify_lean_pcs_statement` (`leanPcsWitOf`), `lean_pcs_claim_opening_proof` and `lean_pcs_open`
-(`leanPcsOpeningProofOf`, `leanPcsLevelOf`), and `lean_pcs_final` (`leanPcsLevelOf`). -/
+/-- The words of `verify_lean_pcs_statement` (`leanPcsWitOf`), `lean_pcs_claim_opening_proof` and
+`lean_pcs_open` (`leanPcsOpeningProofOf`, `leanPcsLevelOf`), and `lean_pcs_final`
+(`leanPcsLevelOf`). -/
 def leanPcsWordsList : List (ℕ × ℕ) :=
   [(fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "hl"),
     (fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "tabs"),
@@ -302,8 +301,8 @@ def leanPcsLevelVals : List ℕ :=
 (`leanPcsLevelVals`). -/
 def leanPcsLevelWords : Site := .rows 2 4 fun i ↦ ⟨levelFn i, 0, leanPcsLevelVals⟩
 
-/-- `lean_pcs_tree`'s words at level `i`'s specialization (`leanPcsWalkOf`, `leanPcsPhaseOf`): its cap, the
-pointers to the cap's leaves and to their flags, and the table its rows fold by. -/
+/-- `lean_pcs_tree`'s words at level `i`'s specialization (`leanPcsWalkOf`, `leanPcsPhaseOf`): its
+cap, the pointers to the cap's leaves and to their flags, and the table its rows fold by. -/
 def leanPcsTreeVals (i : ℕ) : List ℕ :=
   [treeCapVal i, treeLeavesVal i, treeReachedVal i, treeTabVal i]
 
@@ -339,8 +338,8 @@ def leanPcsLeaf1Row : Site := line leanPcsRowCells (leafFn 1) (leafRowVal 1 + ·
 /-- The reads of a `lean_pcs_path` row. -/
 def leanPcsPathReads : ℕ := 20
 
-/-- **Word `t` of `lean_pcs_path` at the tie `c` and `w` windows** (`pathWitness`), the leaf's pointer
-where a read is not the specialization's:
+/-- **Word `t` of `lean_pcs_path` at the tie `c` and `w` windows** (`pathWitness`), the leaf's
+pointer where a read is not the specialization's:
 
 * `0`: the leaf's pointer; `1`: the hinted owner, under a tie below the cap's leaves;
 * `2 + 3 v + j`, `v < 4`: window `v`'s selector, the node it starts from and its run
@@ -373,8 +372,8 @@ def leanPcsPathVal (c w t : ℕ) : ℕ :=
 /-- `lean_pcs_path`'s words at the tie `c` and `w` windows (`leanPcsPathVal`). -/
 def leanPcsPathVals (c w : ℕ) : List ℕ := (List.range leanPcsPathReads).map (leanPcsPathVal c w)
 
-/-- Row `ppPlace c w`, read `t < leanPcsPathReads`: word `t` of `lean_pcs_path`'s specialization at the tie
-`c` and `w` windows (`leanPcsPathVals`). -/
+/-- Row `ppPlace c w`, read `t < leanPcsPathReads`: word `t` of `lean_pcs_path`'s specialization
+at the tie `c` and `w` windows (`leanPcsPathVals`). -/
 def leanPcsPathWords : Site := .rows leanPcsPathNames.length leanPcsPathReads fun q ↦ natSeq q fun q ↦
   ⟨getN leanPcsPathNames q 0, 0,
     leanPcsPathVals (getN leanPcsPathShapes q (0, 0)).1 (getN leanPcsPathShapes q (0, 0)).2⟩

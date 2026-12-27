@@ -11,12 +11,8 @@ import LeanVM.Core.Value.Bits
 /-!
 # The raw leanPCS claims the readers read, on a valid execution
 
-On a valid execution of the guest:
-
-* `rawLeanPcsCount_lane`: the raw statements' count the decoder reads is `g^0` or `g^1`
-  (`MainFacts.rawpOne`), so the lane table answers its logarithm;
-* `decodeSites_rawLeanPcsCapped`: the raw claims `decodeSites` reads are at most
-  `LeanPcs.maxClaimsPerStatement` (`End.guest_rawLeanPcsCapped`).
+On a valid execution of the guest, the raw statements' count the decoder reads is `g^0` or `g^1`,
+and the raw claims `decodeSites` reads are at most `LeanPcs.maxClaimsPerStatement`.
 -/
 
 namespace LeanVM.Guest.DecodeR

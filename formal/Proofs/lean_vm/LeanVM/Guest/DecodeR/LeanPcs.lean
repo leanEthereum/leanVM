@@ -17,23 +17,10 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L_loop0»
 /-!
 # A raw leanPCS statement's claims and opening proofs, off the sites
 
-`leanPcsWitR T d L fo` reads what a `verify_lean_pcs_statement` call checked (`B1.LeanPcs.leanPcsWitOf`:
-each claim's bytes with its opening proof) off its frame `fo`, the dictionary `d` an argument and
-every frame word at the sites' cells:
-
-* a frame's words at a site's run of cells (`siteWords`);
-* a `shake_window` or `shake_part` frame's node, siblings and nodes above (`shakeDataR`), the
-  frames a `lean_pcs_path` frame names (`walkFramesR`, `partFrameR`) and its walked path
-  (`pathWitnessR`);
-* a level's walked paths off its loop's frames (`walkedAtR`, `walkedsR`), each with the cap's
-  siblings of its position off the memory where its tie reaches the cap (`capDownR`, `capPathR`,
-  `withCapR`), and their openings rebuilt (`fullFromP`: `LeanPcs.fullOpenings` with the cap's
-  siblings given, `fullFromP_eq`), one a sampled query by its mark (`queryMarksR`): `leanPcsPhaseR`;
-* the levels (`leanPcsLevelR`, `leanPcsLevelsR`), a claim's bytes (`claimBytesL`) and its opening proof
-  (`leanPcsOpeningProofR`), the statement's claims (`leanPcsOpeningProofsR`).
-
-**`leanPcsWitR_eq`**: off a lane table of `256` powers and a logarithm, the reader is `leanPcsWitOf` of the
-frame map's frame.
+`leanPcsWitR T d L fo` reads what a `verify_lean_pcs_statement` call checked
+(`B1.LeanPcs.leanPcsWitOf`: each claim's bytes with its opening proof) off its frame `fo`, every
+frame word at the sites' cells. `leanPcsWitR_eq`: off a lane table of `256` powers and a logarithm,
+it is `leanPcsWitOf` of the frame map's frame.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -130,9 +117,8 @@ def walkedAtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
   walkedAtP T d L i w links eqw tabs leaves reached la (gen ^ j) (links * gen ^ (leanPcsRec * j))
     (pathRecPtr links j)
 
-/-- The walked paths from one on, `n` of them, its powers of `g` given: the loop's frame at `gj`,
-the record before its own at `prev`, a record `step` wide. Each path's powers are the products of
-the path before. -/
+/-- The `n` walked paths from the one whose loop frame is at `gj` and whose record follows the one
+at `prev`, a record `step` wide: each path's powers of `g` are products of the path before's. -/
 def walkedsP (T : CellTabs) (d : Dict) (L : MemoryImage κ) (i w : ℕ)
     (links eqw tabs leaves reached : E) (la : List E) (step : E) : ℕ → E → E → List Walked
   | 0, _, _ => []
@@ -155,8 +141,7 @@ def nodeAtR (d : Dict) (L : MemoryImage κ) (a : K) : Digest320 :=
 
 /-- **The siblings of position `q` inside the cap at `cap`, levels `pd + m - 1` down to `pd`,
 before `acc`**, the cap `cd` levels deep, by two squares a level: `p` is `g^(3·(q / 2^(pd + m)))`
-and `b` is `g^(3·2^(cd + 1 - m))`. The sibling at level `pd + m - 1` is read at `cap·b·p²·g³` or
-`cap·b·p²`, by the position's bit there. -/
+and `b` is `g^(3·2^(cd + 1 - m))`. -/
 def capDownR (d : Dict) (L : MemoryImage κ) (cap : E) (pd q : ℕ) :
     ℕ → K → K → List Digest320 → List Digest320
   | 0, _, _, acc => acc
@@ -168,8 +153,7 @@ def capDownR (d : Dict) (L : MemoryImage κ) (cap : E) (pd q : ℕ) :
     else capDownR d L cap pd q m t (b * b) (nodeAtR d L (cap.limb 0 * b * s) :: acc)
 
 /-- **The siblings of position `q` inside the cap at `cap`**, of depth `cd` over leaves at level
-`pd`, from the cap's leaves up (`capPath` of `capLevel`, `capNode`): one power of `g` for the
-position above the cap, then `capDownR`. -/
+`pd`, from the cap's leaves up (`capPath` of `capLevel`, `capNode`). -/
 def capPathR (d : Dict) (L : MemoryImage κ) (cap : E) (pd cd q : ℕ) : List Digest320 :=
   let a := addressOfIndex (q / 2 ^ (pd + cd))
   capDownR d L cap pd q cd (a * a * a) (addressOfIndex 6) []
@@ -209,8 +193,8 @@ def queryMarksR (d : Dict) (L : MemoryImage κ) (full : Array LeanPcs.Opening)
     full.getD (idxLogR d (wordR d L (queries.limb 0 * addressOfIndex (qMark + q)))) default ::
       queryMarksR d L full queries n (q + 1)
 
-/-- **The paths `lean_pcs_queries` walked at level `i` of `2^n` words** (`leanPcsWalkOf`), off `lean_pcs_tree`'s
-words `tw`: its cap, the pointers to the cap's leaves and to their flags, and the table its rows fold by. -/
+/-- **The paths `lean_pcs_queries` walked at level `i` of `2^n` words** (`leanPcsWalkOf`), off
+`lean_pcs_tree`'s words `tw` (`leanPcsTreeVals`). -/
 def leanPcsWalkR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
     (tw : Array E) (queries tabs : E) : List Walked :=
   let w := levelWindows n i
@@ -233,8 +217,8 @@ def leanPcsPhaseR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n i : ℕ)
       (withCapR d L (tw.getD 0 0) (qw * levelWindows n i) (levelCapDepth n i) ws) []).toArray
     queries (levelQueries n i) 0
 
-/-- **The phase of level `i` of the opening proof of `2^n` words** (`leanPcsLevelOf`), off `lean_pcs_open`'s
-words `ow`: its chain, shape, point, stream and `lean_pcs_final`'s returns. -/
+/-- **The phase of level `i` of the opening proof of `2^n` words** (`leanPcsLevelOf`), off
+`lean_pcs_open`'s words `ow` (`OpenWords`). -/
 def leanPcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
     (ow : Array E) (tabs : E) (i : ℕ) : List LeanPcs.Opening :=
   let lv := levelRecPtr (ow.getD 0 0) i
@@ -276,8 +260,8 @@ def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
     (wordR d L (p.limb 0 * addressOfIndex 3)).c0.lane,
     (wordR d L (p.limb 0 * addressOfIndex 4)).c0.lane]
 
-/-- **One claim of a statement and its opening proof** (`leanPcsOpeningProofOf`), off its `lean_pcs_claim_opening_proof`
-call at `hl`. -/
+/-- **One claim of a statement and its opening proof** (`leanPcsOpeningProofOf`), off its
+`lean_pcs_claim_opening_proof` call at `hl`. -/
 def leanPcsOpeningProofR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (hl tabs : E) : OpenedLeanPcsClaim :=
   let cw := siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) T.leanPcsWords 3 4
@@ -929,8 +913,8 @@ theorem leanPcsPhaseR_eq {n i : ℕ} (hw1 : 1 ≤ levelWindows n i) (hw4 : level
       (qw * levelWindows n i + levelCapDepth n i) _ _ (withCapR_fst d L _ _ _ _)
       (withCapR_snd d L _ _ _ _), ← List.range_eq_range']
 
-/-- `lean_pcs_open`'s words the levels read: its chain, shape, point and stream, and `lean_pcs_final`'s
-returns. -/
+/-- `lean_pcs_open`'s words the levels read: its chain, shape, point and stream, and
+`lean_pcs_final`'s returns. -/
 def OpenWords (ow : Array E) (σo : Val) : Prop :=
   ow.getD 0 0 = σo (.n (val% «lean_pcs_open» "chain")) ∧
     ow.getD 1 0 = σo (.n (val% «lean_pcs_open» "shape")) ∧
