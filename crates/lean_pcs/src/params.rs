@@ -29,8 +29,7 @@ const WHIR_QUERIES: [&[usize]; MAX_VARIABLES - MIN_VARIABLES + 1] = [
     &[286,94], &[286,95,36], &[287,95,39], &[287,96,40], &[287,96,41], &[287,96,41], &[287,96,41,24], &[287,96,41,26], &[287,96,41,26], &[288,96,41,26], &[288,96,41,26], &[288,96,41,26,18], &[289,96,41,27,19], &[289,96,41,27,19], &[290,96,41,27,20], &[291,96,41,27,20], &[292,96,42,27,20,15],
 ];
 
-/// The bits of the proof of work before each fold challenge of a level, by number of variables, one for each level,
-/// pinned by `whir_table`, whose parameter search gives them.
+/// Fold grinds in bits by number of variables, one for each level, pinned by `whir_table`.
 #[rustfmt::skip]
 const WHIR_FOLD_GRINDING: [&[u32]; MAX_VARIABLES - MIN_VARIABLES + 1] = [
     &[8,0], &[13,0,0], &[9,9,0], &[10,0,1], &[12,2,0], &[13,3,1], &[14,5,4,5], &[15,6,6,0], &[16,7,8,3], &[14,8,9,7], &[15,9,10,11], &[16,10,12,15,12], &[15,11,13,4,8], &[16,12,14,5,13], &[16,13,15,6,8], &[16,14,16,7,9], &[16,15,8,8,10,14],
@@ -39,9 +38,8 @@ const WHIR_FOLD_GRINDING: [&[u32]; MAX_VARIABLES - MIN_VARIABLES + 1] = [
 /// The rate exponent: leanPCS commits at rate `1/2`.
 pub const LOG_INV_RATE: usize = 1;
 
-/// The shape of the opening proof of `2^n` words: leanVM's level 0 (`2^6` lanes), residual and later reductions, with
-/// [`INITIAL_REDUCTION`], [`SUBSEQUENT_FOLD`] and the tabulated query counts and fold grinds. `None` for an unsupported
-/// size, or a table without one query count and one fold grind a level.
+/// The shape of the opening proof of `2^n` words: `WhirConfig::new` on [`INITIAL_REDUCTION`], [`SUBSEQUENT_FOLD`] and
+/// the tabulated query counts and fold grinds. `None` for an unsupported size.
 pub fn config(n: usize) -> Option<WhirConfig> {
     let size = n.checked_sub(MIN_VARIABLES)?;
     let (queries, fold_grinding_bits) = (WHIR_QUERIES.get(size)?, WHIR_FOLD_GRINDING[size]);

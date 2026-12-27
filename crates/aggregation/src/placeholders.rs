@@ -1092,18 +1092,16 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("LEAN_PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
         ph.set(&format!("LEAN_PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
     }
-    // `ood_point`'s input is the tag, the version, n, the root and a coordinate's byte. The guest builds it at the
-    // byte offsets of an 11-byte tag and a 40-byte root, and reads the claim at those of 24-byte elements.
+    // The guest builds `ood_point`'s input at the byte offsets of an 11-byte tag and a 40-byte root, and reads the
+    // claim at those of 24-byte elements.
     let tag = lean_pcs::OOD_TAG;
     assert!(tag.len() == 11 && lean_pcs::DIGEST_BYTES == 40 && lean_pcs::EXT_BYTES == 24);
     let mut head = [0; 16];
     head[..tag.len()].copy_from_slice(tag);
     head[tag.len()] = lean_pcs::VERSION;
-    // The guest hashes `tag32 || x`, `x` a claim or a statement's claim hashes and their count byte, by SHAKE256: its
-    // whole blocks in a chain, then a last block holding what is left of `x` and the padding, 0x1F after `x` and 0x80
-    // at the block's last byte (one byte 0x9F when `x` ends one byte short of a block). The 0x1F goes in the claim's
-    // last cell, at byte 10 - 8 (n % 2): a claim never ends on a cell. A statement's count byte and 0x1F are one
-    // constant, added to the cell after the hashes: its input never ends on a block, so both are in its last block.
+    // The guest puts SHAKE256's padding byte 0x1F in a claim's last cell, at byte 10 - 8 (n % 2): a claim never ends
+    // on a cell. It adds a statement's count byte and 0x1F as one constant: the input never ends on a block, so both
+    // are in its last block.
     for n in lean_pcs_opening_proofs::sizes() {
         let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
         let commitment = lean_pcs::Commitment { root, ood: zero };

@@ -1,30 +1,9 @@
-//! leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round error of each
-//! verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
+//! leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: leanVM's WHIR opening
+//! (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320 ([`shake256_320`]), with the parameters of [`config`]. It
+//! is not zero knowledge: an opening proof reveals linear functions of the words.
 //!
-//! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit `78afe6408383550547aee57392aa265bd4aabab7`: a claim, an
-//! opening and a statement have the same bytes there and here.
-//!
-//! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
-//! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
-//!
-//! ```text
-//! claim      = VERSION (1 byte) || n (1 byte) || commitment || point (n elements of E) || value (1 element of E)
-//! commitment = root (40 bytes) || ood (1 element of E)
-//! ```
-//!
-//! An element `c_0 + c_1 y + c_2 y^2` of `E` is the big-endian integer `c_0 + c_1 2^64 + c_2 2^128` in 24 bytes, the
-//! low 24 bytes of the 256-bit EVM integer.
-//!
-//! `root` is the Merkle root of the encoded words. `ood` is the value of `f` at the out-of-domain point that `n` and
-//! `root` fix. The root alone leaves a short list of polynomials. Except with the knowledge-soundness error, `ood`
-//! selects at most one of them, so each claim on one commitment is a claim on the same polynomial.
-//!
-//! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
-//! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds
-//! of [`config`]. It is not zero knowledge: an opening proof reveals linear functions of the words.
-//!
-//! [`commit`] commits to the words and [`open`] proves a claim, with leanVM's WHIR prover, in the fastest CPU tier
-//! (`dispatch`).
+//! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit
+//! `78afe6408383550547aee57392aa265bd4aabab7`, with the same bytes of a claim, an opening proof and a statement.
 
 #![forbid(unsafe_code)]
 
@@ -53,12 +32,14 @@ pub const EXT_BYTES: usize = size_of::<E>();
 /// The version of the claim's bytes.
 pub const VERSION: u8 = 1;
 
-/// The commitment to `2^n` words.
+/// The commitment to `2^n` words of `K`, as the multilinear polynomial `f` that takes word `i` at the bits of `i`, bit
+/// 0 first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Commitment {
     /// The Merkle root of the encoded words.
     pub root: Digest,
-    /// The out-of-domain value of `f`.
+    /// The value of `f` at the out-of-domain point that `n` and `root` fix. Except with the knowledge-soundness error,
+    /// it makes each claim on one commitment a claim on the same polynomial.
     pub ood: E,
 }
 
@@ -76,7 +57,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The big-endian bytes of an element of `E`.
+/// The bytes of `c_0 + c_1 y + c_2 y^2` in a claim: the big-endian integer `c_0 + c_1 2^64 + c_2 2^128`.
 fn element_bytes(x: E) -> [u8; EXT_BYTES] {
     let mut bytes = x.to_bytes();
     bytes.reverse();
@@ -101,10 +82,8 @@ impl LeanPcsClaim {
         self.point.len()
     }
 
-    /// Encodes the claim.
-    ///
-    /// The second byte is [`n`](Self::n) modulo 256. A claim of more than 255 coordinates is not a valid claim:
-    /// [`verify`] refuses it, and its encoding does not give its number of coordinates.
+    /// Encodes the claim: `VERSION || n || root || ood || point || value`, a byte each for `VERSION` and `n`. The byte
+    /// `n` is [`n`](Self::n) modulo 256: [`verify`] refuses a claim of more than 255 coordinates.
     pub fn encode(&self) -> Vec<u8> {
         let elements = std::iter::once(&self.commitment.ood)
             .chain(&self.point)
@@ -153,8 +132,8 @@ pub(crate) fn ood_point(n: u8, root: &Digest) -> Vec<E> {
     (0..n).map(coordinate).collect()
 }
 
-/// The seed of the opening proof's transcript, its IV then its public input: the five words of the SHAKE256-320 hash of
-/// the encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
+/// The seed of the opening proof's transcript, its IV then its public input: the SHAKE256-320 hash of the encoded
+/// claim, then 24 zero bytes.
 pub(crate) fn claim_seed(claim: &LeanPcsClaim) -> [verifier::Digest; 2] {
     let mut seed = [[0u8; 32]; 2];
     seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);

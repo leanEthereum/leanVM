@@ -71,7 +71,7 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
 }
 
 /// `n` opening proofs of distinct polynomials of `2^variables` words, with their claims. Prints what committing and
-/// opening took: the work before the aggregation.
+/// opening took.
 fn opening_proofs(n: usize, variables: usize) -> Vec<(lean_pcs::LeanPcsClaim, Vec<u8>)> {
     let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
     let opening_proofs: Vec<_> = (0..n as u64)

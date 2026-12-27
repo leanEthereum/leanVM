@@ -26,17 +26,14 @@ pub fn tag32(tag: &[u8]) -> [u8; 32] {
     padded
 }
 
-/// SHAKE256-320 ([`crate::shake256_320`]) of `tag32(tag) || x` ([`tag32`]), so that `x` starts on a word of the hash.
+/// SHAKE256-320 of `tag32(tag) || x` ([`tag32`]), so that `x` starts on a word of the hash.
 fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
     crate::shake256_320(&[&tag32(tag), x].concat()).0
 }
 
 /// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k || k)`, where
-/// `c_i = h40("leanPCS-claim", claim_i.encode())` and `k` is the count, one byte, so the input, `33 + 40 k` bytes,
-/// never ends on a block of the hash. `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
-///
-/// It does not check the claims: [`LeanPcsClaim::encode`] gives the bytes of a claim that [`verify`](crate::verify)
-/// refuses too.
+/// `c_i = h40("leanPCS-claim", claim_i.encode())` and `k` is the count, one byte. `None` for no claim or more than
+/// [`MAX_CLAIMS_PER_STATEMENT`]. It does not check the claims.
 pub fn statement<'a>(
     claims: impl IntoIterator<Item = &'a LeanPcsClaim, IntoIter: ExactSizeIterator>,
 ) -> Option<[u8; STATEMENT_BYTES]> {

@@ -1,6 +1,5 @@
-//! The prover of leanPCS. [`commit`] commits to `2^n` words of `K`. [`open`] proves the value of their multilinear
-//! extension at a point of `E^n`, a [`LeanPcsClaim`]. Committing and opening are leanVM's WHIR prover, in a
-//! Merkle tree of SHAKE256-320, in the fastest CPU tier (`dispatch::TieredProver`).
+//! The prover of leanPCS: leanVM's WHIR prover in a Merkle tree of SHAKE256-320, in the fastest CPU tier
+//! (`dispatch::TieredProver`).
 
 #[cfg(test)]
 mod tests;
@@ -25,9 +24,9 @@ impl Committed {
     }
 }
 
-/// Commits to `2^n` words at rate `1/2`, for `n` from [`MIN_VARIABLES`](crate::MIN_VARIABLES) to
-/// [`MAX_VARIABLES`](crate::MAX_VARIABLES). Bit `i` of a word is its coefficient of `x^i`. The process's thread pool
-/// starts here, if nothing started it: set its thread count first (`lean_vm::setup`).
+/// Commits to `2^n` words, `n` from [`MIN_VARIABLES`](crate::MIN_VARIABLES) to [`MAX_VARIABLES`](crate::MAX_VARIABLES).
+/// Bit `i` of a word is its coefficient of `x^i`. It starts the process's thread pool if nothing has: set the thread
+/// count first (`lean_vm::setup`).
 ///
 /// # Panics
 ///
@@ -48,9 +47,7 @@ pub fn commit(words: Vec<u64>) -> Committed {
     }
 }
 
-/// Opens the committed polynomial at `point` and returns the evaluation claim and its proof: one WHIR opening of the
-/// claim and of the commitment's out-of-domain claim, batched by a challenge. A commitment opens once: commit again
-/// for another point.
+/// Opens the committed polynomial at `point` and returns the claim and its opening proof. A commitment opens once.
 ///
 /// # Panics
 ///

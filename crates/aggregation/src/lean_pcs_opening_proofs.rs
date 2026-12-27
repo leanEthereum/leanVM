@@ -123,12 +123,11 @@ const TIE_CAP: usize = 1;
 const TIE_SAME: usize = 2;
 const TIE_LEVEL: usize = 3;
 
-/// One level's Merkle witness, as the guest walks it (`lean_pcs_tree`): the cap's nodes from the root, zero where no
-/// query reaches, and the flags below the root's of those the queries reach; then every query, in the order of its
-/// position and then of its index, with its path's tie to the one before, its row, and its siblings up to the level
-/// where it meets an earlier path: the cap for the first path and for one that parts from the path before inside
-/// the cap, none at the position of the path before, and else the level where the two part, with the owner of
-/// that level, the last earlier path hashed past it, counted in the order the paths are walked.
+/// One level's Merkle witness, as the guest walks it (`lean_pcs_tree`). First the cap's nodes from the root, zero where
+/// no query reaches, and the flags below the root's of those the queries reach. Then every query, by position and then
+/// by index: its path's tie to the one before, its row, and its siblings up to where it meets an earlier path, the cap
+/// at the latest. A path that parts from the one before below the cap also names that level's owner: the last earlier
+/// path hashed past it, counted in walk order.
 fn tree_hints(level: &LeanPcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
     let (cap, walked) = (level.cap, level.depth - level.cap);
     let mut nodes = vec![[0u64; 5]; 2 << cap];
@@ -213,8 +212,8 @@ pub(super) fn opening_proof_hints(claim: &LeanPcsClaim, proof: &[u8]) -> Result<
     Ok(hints)
 }
 
-/// The guest's `lean_pcs_claim` hints: the root's five lanes (`lean_pcs_root`), then `ood`, the point's coordinates and the
-/// value, one entry each (`lean_pcs_elem`).
+/// The guest's `lean_pcs_claim` hints: the root's five lanes (`lean_pcs_root`), then `ood`, the point's coordinates and
+/// the value, one entry each (`lean_pcs_elem`).
 fn claim_hints(claim: &LeanPcsClaim) -> SubHints {
     let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
     let elements = std::iter::once(&claim.commitment.ood)
@@ -244,8 +243,7 @@ pub(super) fn lean_pcs_hints(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> Resu
         opening_proof_hints(claim, proof)
     });
     for ((claim, _), opening_proof) in opening_proofs.iter().zip(witnesses) {
-        // This refuses every opening proof the native verifier refuses, one of a size leanPCS has not among them, so
-        // the size below is in range.
+        // An accepted opening proof has a size of leanPCS, so the size below is in range.
         let opening_proof = opening_proof?;
         hints.push(("lean_pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
         hints.extend(claim_hints(claim));

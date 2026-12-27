@@ -66,8 +66,6 @@ impl Tree for ShakeTree {
         Ok(Digest(words.as_flattened().try_into().expect("five words")))
     }
 
-    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`, one for each query
-    /// ([`Transcript::open_merkle`]).
     fn open(
         &mut self,
         transcript: &mut Transcript,

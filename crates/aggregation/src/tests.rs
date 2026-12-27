@@ -2183,8 +2183,7 @@ fn size_budget_weighs_each_input() {
     assert!(!refused(&children, x(186), s(2), 0));
     children[0] = two;
     assert!(refused(&children, x(186), s(2), 0));
-    // A raw opening proof weighs 12500, here 15 of them. None is verified before the refusal, so their proofs are left
-    // empty.
+    // A raw opening proof weighs 12500, here 15 of them, their proofs empty: the refusal comes before any is verified.
     let (claim, _) = opening_proof(16, 0);
     let valued = |i| LeanPcsClaim {
         value: verifier::E::new(i, 0, 0),
@@ -2696,9 +2695,8 @@ fn the_guest_refuses_two_raw_statements() {
     assert_refused_at(&refused, "main", "assert log nRawPG < 2");
 }
 
-/// A statement a child attests enters the node's table in a slot whose five cells are the witness's, a declared one or
-/// a duplicate: the guest refuses one that holds anything past the statement's 40 bytes, beside its fifth lane or in a
-/// zero cell.
+/// The guest refuses a child's statement, in a declared slot or a duplicate, whose hinted cells hold anything past its
+/// 40 bytes: beside its fifth lane or in a zero cell.
 #[test]
 fn a_child_statement_with_padding_is_refused() {
     let child = aggregate_lists(&[], vec![], vec![], statement_of_copies(1), OutputClaims::All).expect("a leaf");
@@ -2772,11 +2770,9 @@ fn statements_and_sizes_on_block_boundaries_aggregate() {
     }
 }
 
-/// The guest refuses an opening proof under another claim. A claim's bytes are hinted, so a changed lane of the root,
-/// or a changed limb of the out-of-domain value, of a coordinate of the point or of the value, is another claim: its
-/// hash seeds another transcript, which fails a grind of the opening proof, before the statement is written. A root
-/// lane outside `K` is refused sooner, where the guest rebuilds the lane from its bytes. An opening proof of `2^16`
-/// words, whose level 0 walks one window, and one of `2^19`, whose level 0 walks two.
+/// The guest refuses an opening proof under another claim: a changed lane of the root or limb of an element seeds
+/// another transcript, which fails a grind, and a root lane outside `K` fails where the guest rebuilds it. At `2^16`
+/// and `2^19` words, whose level 0 walks one window and two.
 #[test]
 fn lean_pcs_open_refuses_another_claim() {
     let grind = "assert rebuilt * GEN ^ nbits == lane";
@@ -2804,11 +2800,9 @@ fn lean_pcs_open_refuses_another_claim() {
     }
 }
 
-/// The guest refuses a changed opening proof of `2^n` words: every scalar of the transcript, cells of rows, siblings
-/// and cap nodes, each limb of a level-0 row's cell where its leaf's hash pins it, the low limb of every cap node under
-/// a hashed one, the flags of the cap, a query's slot, every other tie of its path and other owners of the level it
-/// meets an earlier path at. From `2^19` words on, the forged ties and owners include merges above a path's first
-/// window.
+/// The guest refuses a changed opening proof of `2^n` words, in every stream of its witness: the scalars, the rows,
+/// the siblings, the cap's nodes and flags, and a query's slot, tie and owner. From `2^19` words on, the forged ties
+/// and owners include merges above a path's first window.
 fn lean_pcs_open_refuses_forgeries(n: usize) {
     use super::lean_pcs_opening_proofs::{all_levels, levels, stream_cap, stream_len};
     let mut rng = StdRng::seed_from_u64(0x9C5 + n as u64);
@@ -2964,7 +2958,7 @@ fn lean_pcs_open_refuses_forgeries(n: usize) {
     }
 }
 
-/// Forged opening proofs are refused ([`lean_pcs_open_refuses_forgeries`]) where level 0's paths walk one window and two.
+/// [`lean_pcs_open_refuses_forgeries`] where level 0's paths walk one window and two.
 #[test]
 fn forged_lean_pcs_opening_proof_hints_are_rejected() {
     for n in [16, 19] {
@@ -2972,8 +2966,7 @@ fn forged_lean_pcs_opening_proof_hints_are_rejected() {
     }
 }
 
-/// Forged opening proofs are refused ([`lean_pcs_open_refuses_forgeries`]) where level 0's paths walk three windows and
-/// four.
+/// [`lean_pcs_open_refuses_forgeries`] where level 0's paths walk three windows and four.
 #[test]
 #[ignore = "aggregating these opening proofs takes much memory"]
 fn forged_large_lean_pcs_opening_proof_hints_are_rejected() {
@@ -3012,7 +3005,7 @@ fn forged_lean_pcs_sizes_are_rejected() {
     let claims = two_sizes();
     let forge =
         |claim: usize, size: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("lean_pcs_n", claim)[0] = size) };
-    // Past the sizes, zero and a word outside K, which are no powers of the generator: refused where the size is hinted.
+    // Past the sizes, zero and a word outside K, no powers of the generator, are refused where the size is hinted.
     for size in [count(17), count(18), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
         let refused = lean_pcs_forgery_refusal(&claims, &format!("the size {size:?}"), forge(0, size));
         assert_refused_at(

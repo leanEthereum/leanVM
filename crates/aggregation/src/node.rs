@@ -36,10 +36,9 @@ const NODE_BUDGET: usize = 200_000;
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`], which add one statement to the proof's claims, [`lean_pcs::statement`] of
-///   the claims. If [`lean_pcs::verify`] refuses an opening proof, the call returns
-///   [`AggregateError::InvalidOpeningProof`]. The guest verifies each opening proof again.
+/// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order, at most
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`]. If there are any, the proof's claims gain [`lean_pcs::statement`] of the
+///   claims. An opening proof that [`lean_pcs::verify`] refuses gives [`AggregateError::InvalidOpeningProof`].
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];

@@ -110,7 +110,6 @@ impl BaseProver {
     }
 
     /// Commits to `words`, `2^n` words of `K`, at the code rate `2^-log_inv_rate`, in a Merkle tree of SHAKE256-320.
-    /// Returns the oracle and its root.
     ///
     /// # Panics
     ///
@@ -136,7 +135,7 @@ impl BaseProver {
 impl ShakeOracle {
     /// Opens `words`, committed in this oracle, at both `claims`, each a point and the value there, in one WHIR
     /// opening on `config`. The transcript starts from `seed`, its IV then its public input, and its first challenge
-    /// batches the second claim. Returns the proof.
+    /// batches the second claim.
     ///
     /// # Panics
     ///

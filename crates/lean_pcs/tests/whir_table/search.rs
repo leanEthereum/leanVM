@@ -176,10 +176,8 @@ pub(crate) struct WhirLevelConfig {
     mu: usize,
 }
 
-/// The level ladder, `(log_inv_rate, kappa, fold)` per level, as `WhirConfig::new` on leanPCS's [`INITIAL_REDUCTION`]
-/// and [`SUBSEQUENT_FOLD`]: level 0 folds [`INITIAL_FOLDING_FACTOR`] variables, every later level `SUBSEQUENT_FOLD`
-/// until at most [`RESIDUAL_MAX_LOG`] remain, and a fold raises the rate exponent by its size minus the domain's
-/// reduction.
+/// The level ladder, `(log_inv_rate, kappa, fold)` per level, as `WhirConfig::new` builds it on leanPCS's
+/// [`INITIAL_REDUCTION`] and [`SUBSEQUENT_FOLD`].
 fn derive_ladder(log_n: usize, log_inv_rate: usize) -> Vec<(usize, usize, usize)> {
     let mut kappa = log_n - INITIAL_FOLDING_FACTOR;
     let mut ladder = vec![(log_inv_rate, kappa, INITIAL_FOLDING_FACTOR)];

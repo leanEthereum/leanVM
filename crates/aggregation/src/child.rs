@@ -9,10 +9,9 @@ use lean_vm_core::leaf::{self, Block};
 use primitives::field::F192;
 use verifier::layout::{block_kappa_sources, column_kappa_sources};
 
-/// Each level's message columns after its folds and its Merkle tree's depth, for a WHIR opening of the shape `config`,
-/// the stacked opening's or a leanPCS opening proof's. The hint builders need them for the real opening and the
-/// placeholder map for every candidate size, so they live here: a candidate whose shape differed from the real one
-/// would compile a guest that cannot open the proof it is handed.
+/// Each level's message columns after its folds and its Merkle tree's depth, in a WHIR opening of the shape `config`.
+/// The hint builders and the placeholder map share it, so that the guest is compiled for the shapes of the proofs it is
+/// handed.
 pub(super) fn whir_levels(config: &verifier::WhirConfig) -> (Vec<usize>, Vec<usize>) {
     let log_msg_cols: Vec<usize> = config
         .folds

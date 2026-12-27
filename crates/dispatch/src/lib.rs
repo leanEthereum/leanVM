@@ -107,9 +107,9 @@ macro_rules! tiers {
 
 include!("tiers.rs");
 
-/// Words committed in a Merkle tree of SHAKE256-320 ([`TieredProver::commit_shake`]), with the opening of the tier
-/// that committed them. It holds a closure, not the tier's oracle, so that no signature names a tier's type: rustdoc
-/// resolves signatures without the build's target features, so it sees tiers that the build does not link.
+/// Words committed in a Merkle tree of SHAKE256-320 ([`TieredProver::commit_shake`]), opened in the tier that
+/// committed them. It holds a closure, not the tier's oracle, so that no signature names a tier's type: rustdoc
+/// resolves signatures for tiers that the build does not link.
 pub struct ShakeOracle(Box<OpenShake>);
 
 /// [`base::ShakeOracle::open`] on an oracle.

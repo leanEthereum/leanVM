@@ -51,13 +51,12 @@ pub struct WhirConfig {
 }
 
 impl WhirConfig {
-    /// The ladder of `2^log_n` words at `log_inv_rate`, with a query count and a fold grind for each level.
+    /// The ladder of `2^log_n` words at `log_inv_rate`, with a query count and a fold grind for each level: the domain
+    /// shrinks by `initial_reduction` bits after level 0, and every later level folds `subsequent_fold` variables.
     ///
-    /// Level 0 folds [`INITIAL_FOLDING_FACTOR`] variables and the domain then shrinks by `initial_reduction` bits.
-    /// Every later level folds `subsequent_fold` variables, or the ones left, and the domain shrinks by
-    /// [`RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR`] bits, until at most [`RESIDUAL_MAX_LOG`] variables remain. A fold
-    /// raises the rate exponent by its size minus the domain's reduction, so the caller must keep `initial_reduction`
-    /// at most [`INITIAL_FOLDING_FACTOR`] and `subsequent_fold` at least the later reduction.
+    /// A fold raises the rate exponent by its size minus the domain's reduction, so the caller must keep
+    /// `initial_reduction` at most [`INITIAL_FOLDING_FACTOR`] and `subsequent_fold` at least
+    /// [`RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR`].
     pub fn new(
         log_n: usize,
         log_inv_rate: usize,

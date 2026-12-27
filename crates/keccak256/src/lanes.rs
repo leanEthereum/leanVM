@@ -506,11 +506,9 @@ fn absorb_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], 
     st
 }
 
-/// Batched SHAKE256 of `data` split into `len`-byte inputs, each read to 320 bits, 40 bytes, into `out`, bytes not yet
-/// written, every one of which it writes: the first five lanes of the state, which the last permutation alone computes.
-/// Every sponge starts from `state`, which has absorbed whole blocks (see
-/// [`zero_prefix_state`](crate::zero_prefix_state)): byte-identical to hashing each full image. For public inputs of
-/// any length, where [`shake256_many`](crate::shake256_many) takes one block and wipes its states.
+/// Batched SHAKE256 of `data` split into `len`-byte public inputs, each read to 40 bytes into `out`, bytes not yet
+/// written, every one of which it writes. Every sponge starts from `state`, which has absorbed whole blocks (see
+/// [`zero_prefix_state`](crate::zero_prefix_state)).
 ///
 /// # Panics
 ///
