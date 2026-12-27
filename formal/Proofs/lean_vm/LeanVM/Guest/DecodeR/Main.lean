@@ -27,8 +27,8 @@ argument:
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the raw
   leanPCS statements (`rawPcsR`: the statement in the slot its mark names, with its claims and
-  openings off its check's frame, `pcsWitR`), the direct DA check (`daOptR`), the batching's hints
-  (`aggHintsR`).
+  opening proofs off its check's frame, `pcsWitR`), the direct DA check (`daOptR`), the batching's
+  hints (`aggHintsR`).
 
 The specification reads the memory through the reader of the dictionary's memory
 (`(rdR d L)`, the one `decodeR` reads).
@@ -413,9 +413,10 @@ def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
     rawSphincsR T d L la n (x * gen)
 
 /-- **The raw leanPCS statement `j`** (`rawPcs`), off the leanPCS region's table `tp`: the statement
-in the slot of its mark `base + j`, `base` the raw signatures' count, and the claims and openings
-off its `verify_lean_pcs_statement` call's frame (`pcsWitR`), the call on that slot and the window
-table, returning the quotient of the chain `pcs_opened`'s cells `j + 1` and `j`, by exponents. -/
+in the slot of its mark `base + j`, `base` the raw signatures' count, and the claims and opening
+proofs off its `verify_lean_pcs_statement` call's frame (`pcsWitR`), the call on that slot and the
+window table, returning the quotient of the chain `pcs_opened`'s cells `j + 1` and `j`, by
+exponents. -/
 def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (tp : Array ℕ × Array ℕ) (base j : ℕ) : RawPcsStatement :=
   let pc := mw T d L (val% «main» "pc_table")

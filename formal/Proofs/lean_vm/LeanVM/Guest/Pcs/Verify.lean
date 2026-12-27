@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Pcs.Verify
 
-  leanPCS's verifier of an opening as a typed run of the opening up to its terminal, then the
-  terminal's check: both ways.
+  leanPCS's verifier of an opening proof as a typed run of the opening proof up to its terminal,
+  then the terminal's check: both ways.
 -/
 
 module
@@ -14,15 +14,15 @@ public import LeanVM.Protocol.Pcs.Claim
 import LeanVM.Protocol.Compile.Prog
 
 /-!
-# The verifier of an opening, typed
+# The verifier of an opening proof, typed
 
 `LeanPcs.verifyReadWith` runs `verifyWhir` on a proof's bytes from the claim's seed. A guest runs
-the opening up to its terminal (`whirOpen`) on the scalars and the openings the proof holds, and
-checks the terminal apart. Over any permutation `F` in `Id`, for a claim on `2^n` words with the
+the opening proof up to its terminal (`whirOpen`) on the scalars and the openings the proof holds,
+and checks the terminal apart. Over any permutation `F` in `Id`, for a claim on `2^n` words with the
 levels `first :: rest` of the size:
 
-* `openState`, `openRoots`: the typed state an opening's run starts from, the sponge seeded by the
-  claim and the commitment's root as commitment `0`;
+* `openState`, `openRoots`: the typed state an opening proof's run starts from, the sponge seeded by
+  the claim and the commitment's root as commitment `0`;
 * `verifyReadWith_isSome_iff`: the verifier accepts exactly when the statement's run of
   `verifyWhir` returns with every byte read;
 * **`runTyped_of_verifyReadWith`**: an accepted proof gives a typed run of `whirOpen` on what the
@@ -69,18 +69,18 @@ theorem runTyped_require (H : Bytes → Id Digest320) (c : Prop) [Decidable c] (
 
 /-! ## The verifier as a run -/
 
-/-- The roots an opening's run starts from: the commitment's, the tree of level `0`. -/
+/-- The roots an opening proof's run starts from: the commitment's, the tree of level `0`. -/
 def openRoots (n : ℕ) (commitment : Commitment) (first : Level) :
     List (Digest320 × ℕ × ℕ × ℕ) :=
   [(commitment.root, levelHeight n first.whir, lanes, lanes)]
 
-/-- The program the verifier runs on an opening of `2^n` words, of the levels `levels`. -/
+/-- The program the verifier runs on an opening proof of `2^n` words, of the levels `levels`. -/
 def openProgram (n : ℕ) (claim : PcsClaim) (levels : List Level) : VerifierProgram Unit :=
   verifyWhir levels n claim.point claim.value
     (oodPointWith (M := Id) F n claim.commitment.root) claim.commitment.ood
 
-/-- **What the verifier read of an opening, as a run**: of the program from the claim's seed, every
-byte read. -/
+/-- **What the verifier read of an opening proof, as a run**: of the program from the claim's seed,
+every byte read. -/
 theorem verifyReadWith_eq {n : ℕ} (claim : PcsClaim) (hn : claim.point.length = n)
     (proof : Proof) {first : Level} {rest : List Level} (hl : ladder n = some (first :: rest)) :
     verifyReadWith (M := Id) F claim proof =
@@ -118,15 +118,15 @@ theorem verifyReadWith_isSome_iff {n : ℕ} (claim : PcsClaim) (hn : claim.point
       obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj he)
       simp [hp]
 
-/-! ## The typed opening -/
+/-! ## The typed opening proof -/
 
-/-- The typed state an opening's run starts from: the sponge seeded by the claim, the scalars and
-the openings of the proof, and the commitment's root. -/
+/-- The typed state an opening proof's run starts from: the sponge seeded by the claim, the scalars
+and the openings of the proof, and the commitment's root. -/
 def openState (n : ℕ) (claim : PcsClaim) (first : Level)
     (xs : List E) (os : List (List Opening)) : TypedState :=
   ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, xs, os, openRoots n claim.commitment first⟩
 
-/-- What the verifier reads of an opening it runs to the end: the scalars and the openings. -/
+/-- What the verifier reads of an opening proof it runs to the end: the scalars and the openings. -/
 def openRead (n : ℕ) (claim : PcsClaim) (proof : Proof)
     (first : Level) (rest : List Level) : Option Read :=
   (runWithHash (m := Id) (shake256_320With (M := Id) F) F
@@ -134,7 +134,7 @@ def openRead (n : ℕ) (claim : PcsClaim) (proof : Proof)
     ⟨⟨claimSeedWith (M := Id) F claim, [], none⟩, proof,
       openRoots n claim.commitment first, {}⟩).map (·.2.read)
 
-/-- **What the statement's verifier returns as read of an accepted opening is what its run
+/-- **What the statement's verifier returns as read of an accepted opening proof is what its run
 read.** -/
 theorem openRead_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
     {proof : Proof} {first : Level} {rest : List Level}
@@ -155,7 +155,7 @@ theorem openRead_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.poin
       rfl
     · cases h
 
-/-- The bytes of a proof from the scalars and the openings of a typed run of the opening. -/
+/-- The bytes of a proof from the scalars and the openings of a typed run of the opening proof. -/
 def openBytes (n : ℕ) (claim : PcsClaim) (first : Level)
     (rest : List Level) (xs : List E) (os : List (List Opening)) : Bytes :=
   (typedBytes (shake256_320With (M := Id) F) F
@@ -165,9 +165,9 @@ def openBytes (n : ℕ) (claim : PcsClaim) (first : Level)
       (openProgram F n claim (first :: rest))
       (openState F n claim first xs os)).2
 
-/-- **An accepted opening is a typed run of the opening up to its terminal**, on the scalars and
-the openings the verifier read of the proof: it ends with nothing left, and what it returns passes
-the terminal's check at the weight of the two batched claims. -/
+/-- **An accepted opening proof is a typed run of the opening proof up to its terminal**, on the
+scalars and the openings the verifier read of the proof: it ends with nothing left, and what it
+returns passes the terminal's check at the weight of the two batched claims. -/
 theorem runTyped_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
     {proof : Proof} {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest))
@@ -194,8 +194,8 @@ theorem runTyped_of_verifyReadWith {n : ℕ} {claim : PcsClaim} (hn : claim.poin
   obtain ⟨-, rfl⟩ := Prod.mk.inj he
   exact ⟨s'.read, epsilon, opened, s'.sponge, s'.roots, by rw [openRead, hs']; rfl, hopen, hacc⟩
 
-/-- **A typed run of the opening up to its terminal that passes the terminal's check is a typed run
-of the verifier's program**. -/
+/-- **A typed run of the opening proof up to its terminal that passes the terminal's check is a
+typed run of the verifier's program**. -/
 theorem runTyped_openProgram {n : ℕ} {claim : PcsClaim}
     {levels : List Level} {st : TypedState} {epsilon : E} {opened : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
@@ -207,9 +207,9 @@ theorem runTyped_openProgram {n : ℕ} {claim : PcsClaim}
   rw [openProgram, verifyWhir_split, runTyped_bind, hrun]
   exact (runTyped_require F _ _ st' _).mpr ⟨hacc, rfl⟩
 
-/-- **A typed run of the opening up to its terminal that passes the terminal's check is an
-accepted opening**, where its phases of openings agree: the verifier accepts the bytes the run's
-scalars and openings give. -/
+/-- **A typed run of the opening proof up to its terminal that passes the terminal's check is an
+accepted opening proof**, where its phases of openings agree: the verifier accepts the bytes the
+run's scalars and openings give. -/
 theorem verifyReadWith_of_runTyped {n : ℕ} {claim : PcsClaim} (hn : claim.point.length = n)
     {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest)) {xs : List E}

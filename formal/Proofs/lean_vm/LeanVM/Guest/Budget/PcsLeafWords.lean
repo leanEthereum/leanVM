@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Budget.PcsLeafWords
 
-  The exact words of the leanPCS opening's leaves whose placed completeness counts them before a
-  memory exists, within the bounds those leaves have in the shapes.
+  The exact words of the leanPCS opening proof's leaves whose placed completeness counts them before
+  a memory exists, within the bounds those leaves have in the shapes.
 -/
 
 module

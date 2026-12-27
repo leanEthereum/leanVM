@@ -20,8 +20,8 @@ import Mathlib.Algebra.Order.Group.Nat
 /-!
 # A raw leanPCS statement's counts
 
-`pcsOpenT`, `pcsOpenW`: the bound of `openingShp n`, one claim of `2^n` words with its opening,
-at each size from `PCS_MIN_VARIABLES`: the instructions of each opcode at the frames' weights
+`pcsOpenT`, `pcsOpenW`: the bound of `openingShp n`, one claim of `2^n` words with its opening
+proof, at each size from `PCS_MIN_VARIABLES`: the instructions of each opcode at the frames' weights
 `Deployed.ωArm Deployed.xmssArmC op`, and the words at the frame sizes `Deployed.fs`. `pcsBaseT`, `pcsBaseW`: the
 same of a statement's check without its claims, and `pcsIterT` the weight of a frame of its loop.
 The kernel evaluates the shapes once (`kernel_lit`: `pcsOpenE`, `pcsOpenWE`, `pcsBaseE`,
@@ -50,7 +50,7 @@ def opcodes : List Opcode := [.xor, .mulNative, .setConstant, .deref, .jump, .ke
 /-- The sizes of a leanPCS claim, from `PCS_MIN_VARIABLES` to `PCS_MAX_VARIABLES`. -/
 def pcsSizes : List ℕ := List.range' pcsMinVars (pcsMaxVars + 1 - pcsMinVars)
 
-/-- The bound of one claim with its opening at each size, `none` if a shape has none. -/
+/-- The bound of one claim with its opening proof at each size, `none` if a shape has none. -/
 noncomputable def pcsRow (α : Bool) (cert : FnId → Cert) (ω : FnId → ℕ) : List (Option ℕ) :=
   pcsSizes.map fun n ↦ (openingShp n).eval α cert ω
 
@@ -104,11 +104,11 @@ private theorem seqAll_eq {α β : Type} {seq : α → (α → β) → β} (h : 
   | [], _ => rfl
   | a :: as, k => by rw [seqAll, h, seqAll_eq h as]
 
-/-- One claim with its opening: the bound of its shape, by opcode then by size. -/
+/-- One claim with its opening proof: the bound of its shape, by opcode then by size. -/
 kernel_lit pcsOpenE : List (List (Option ℕ)) :=
   seqAll (seqAll seqBound) (opcodes.map fun op ↦ pcsRow false (kvCertFast op) (ωArmFast op)) id
 
-/-- One claim with its opening: the bound of its shape's words, by size. -/
+/-- One claim with its opening proof: the bound of its shape's words, by size. -/
 kernel_lit pcsOpenWE : List (Option ℕ) := seqAll seqBound (pcsRow true wcertFast fsFast) id
 
 /-- A statement's check without its claims: the bound of its shape, by opcode. -/
@@ -118,10 +118,11 @@ kernel_lit pcsBaseE : List (Option ℕ) :=
 /-- A statement's check without its claims: the bound of its shape's words. -/
 kernel_lit pcsBaseWE : Option ℕ := (statementShp []).eval true wcertFast fsFast
 
-/-- **One claim with its opening: the instructions of each opcode**, by opcode then by size. -/
+/-- **One claim with its opening proof: the instructions of each opcode**, by opcode then by
+size. -/
 kernel_lit pcsOpenT : List (List ℕ) := pcsOpenE.map fun row ↦ row.map (·.getD 0)
 
-/-- **One claim with its opening: the words**, by size. -/
+/-- **One claim with its opening proof: the words**, by size. -/
 kernel_lit pcsOpenW : List ℕ := pcsOpenWE.map (·.getD 0)
 
 /-- A statement's check without its claims: the instructions of each opcode. -/
@@ -157,24 +158,24 @@ theorem pcsBaseW_ok : evalIs pcsBaseWE pcsBaseW = true := by decide +kernel
 
 /-! ## The counts -/
 
-/-- **One claim of `2^n` words with its opening: `op`'s instructions.** -/
+/-- **One claim of `2^n` words with its opening proof: `op`'s instructions.** -/
 noncomputable def pcsOpenC (op : Opcode) (n : ℕ) : ℕ :=
   (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) []).getD (n - pcsMinVars) 0
 
-/-- A claim with its opening, at most, over the sizes, with its frame of the statement's loop:
+/-- A claim with its opening proof, at most, over the sizes, with its frame of the statement's loop:
 the instructions of each opcode. -/
 kernel_lit pcsClaimT : List ℕ :=
   opcodes.map fun op ↦ pcsIterT.getD (LeanVM.Compiler.Complete.opIx op) 0 +
     B1.lmax (pcsOpenT.getD (LeanVM.Compiler.Complete.opIx op) [])
 
-/-- **A claim with its opening, at most, over the sizes: `op`'s instructions**, with its frame of
-the statement's loop. -/
+/-- **A claim with its opening proof, at most, over the sizes: `op`'s instructions**, with its frame
+of the statement's loop. -/
 noncomputable def pcsClaimC (op : Opcode) : ℕ := pcsClaimT.getD (LeanVM.Compiler.Complete.opIx op) 0
 
 /-- **A statement's check without its claims: `op`'s instructions.** -/
 noncomputable def pcsStmtC (op : Opcode) : ℕ := pcsBaseT.getD (LeanVM.Compiler.Complete.opIx op) 0
 
-/-- **A claim with its opening, at most, over the sizes: its words**, with its frame of the
+/-- **A claim with its opening proof, at most, over the sizes: its words**, with its frame of the
 statement's loop. -/
 kernel_lit pcsClaimW : ℕ := pcsIterW + B1.lmax pcsOpenW
 

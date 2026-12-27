@@ -31,8 +31,8 @@ import LeanVM.Guest.Data.ValNames.«pcs_open»
 
 `pcs_open_loop1` at the counter `g^0` and the bound `last = g^(levels - 1)` needs `pcs_glued`'s
 entry set at each level `k < levels - 1` (`gluedLoopPre`): the cells behind level `k`'s record, and
-the coordinates `PCS_FOLD_0 + PCS_FOLD·k ≤ i < n` at `pt` and at `pt1`, `n` the opening's size.
-Before the call:
+the coordinates `PCS_FOLD_0 + PCS_FOLD·k ≤ i < n` at `pt` and at `pt1`, `n` the opening proof's
+size. Before the call:
 
 * level `0`'s record's cells are in `pcs_level__L1_L6`'s return set, a later level's in
   `pcs_open_loop0`'s, the loop entered as `last` is not `g`;

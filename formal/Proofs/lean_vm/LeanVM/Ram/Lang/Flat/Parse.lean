@@ -476,7 +476,7 @@ instance : Parse BatchingHints where
   parse := parseBatchingHints
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A leanPCS claim with its opening: the claim's bytes, the opening. -/
+/-- A leanPCS claim with its opening proof: the claim's bytes, the opening proof. -/
 def parseOpenedPcsClaim : Array ℕ → ℕ → Option (OpenedPcsClaim × ℕ) :=
   via (fun c : OpenedPcsClaim ↦ (c.claim, c.opening)) fun y ↦ ⟨y.1, y.2⟩
 

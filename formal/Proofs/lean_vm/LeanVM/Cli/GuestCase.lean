@@ -76,7 +76,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
 def statementOfBytes? (bytes : List UInt8) : Option LeanPcs.Statement :=
   if h : bytes.length = 40 then some ⟨bytes.toArray, by simpa using h⟩ else none
 
-/-- A raw leanPCS statement's claims in order, each its bytes with its opening. -/
+/-- A raw leanPCS statement's claims in order, each its bytes with its opening proof. -/
 abbrev Openings := List OpenedPcsClaim
 
 def openingsR : R Openings := many do return ⟨← bytesR, ← bytesR⟩

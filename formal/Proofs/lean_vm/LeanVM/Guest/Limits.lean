@@ -42,8 +42,8 @@ by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`
 `PcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so the slots' `SLOT_CELLS` cells each below the guest's memory, which is
 at least `2^23` words (`Memory.logMem`); the deployed limits give it (`GuestLimits.of_limits`: the slots are at
-most the node's weight, `coverageSlots_le_nodeWeight`, whatever a raw leanPCS opening weighs, as
-long as it weighs one at least, `rawPcsWeight_pos`).
+most the node's weight, `coverageSlots_le_nodeWeight`, whatever a raw leanPCS opening proof weighs,
+as long as it weighs one at least, `rawPcsWeight_pos`).
 -/
 
 namespace LeanVM.Guest
@@ -127,10 +127,10 @@ section Budget
 
 variable {statement : NodeStatement} {witness : NodeWitness}
 
-/-- A raw leanPCS opening weighs at least one coverage slot. -/
+/-- A raw leanPCS opening proof weighs at least one coverage slot. -/
 theorem rawPcsWeight_pos : 0 < rawPcsWeight := by decide
 
-/-- The raw leanPCS statements are at most their openings: each has one at least. -/
+/-- The raw leanPCS statements are at most their opening proofs: each has one at least. -/
 theorem _root_.LeanVM.Node.PcsStatementsHeld.length_le_openings
     (held : PcsStatementsHeld statement witness) :
     witness.pcsStatements.length ≤ (witness.pcsStatements.map (·.2.length)).sum := by
@@ -154,8 +154,8 @@ theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
   omega
 
 /-- **The coverage slots are at most the node's weight**: a raw signature, a raw leanPCS
-opening and an entry of a child's lists each weigh one at least, and a raw leanPCS statement has an
-opening. -/
+opening proof and an entry of a child's lists each weigh one at least, and a raw leanPCS statement
+has an opening proof. -/
 theorem coverageSlots_le_nodeWeight (heldPcs : PcsStatementsHeld statement witness) :
     coverageSlots witness ≤
       nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)

@@ -18,7 +18,7 @@ of them at one position have one leaf.
 
 * `agrees_of_run`: a run on the bytes records agreeing phases, where those recorded before it
   agree;
-* **`openRead_agrees`**: every phase of what the verifier reads of an opening agrees.
+* **`openRead_agrees`**: every phase of what the verifier reads of an opening proof agrees.
 -/
 
 @[expose] public section
@@ -69,7 +69,7 @@ theorem agrees_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : PcsState)
     · rw [List.mem_singleton.mp hph]
       exact openWithHash_phaseAgrees H hop
 
-/-- **Every phase of what the verifier reads of an opening agrees.** -/
+/-- **Every phase of what the verifier reads of an opening proof agrees.** -/
 theorem openRead_agrees {n : ℕ} {claim : PcsClaim}
     {proof : Proof} {first : Level} {rest : List Level} {read : Read}
     (h : openRead F n claim proof first rest = some read) :

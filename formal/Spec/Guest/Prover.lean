@@ -21,8 +21,8 @@ blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA di
 (`daPick`). The raw signatures and the raw leanPCS statements are taken in the witness's order,
 repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the
 streams are the deployed prover's, entry for entry (`guest-diff` checks it on real aggregations). A
-signature's hints are its scheme's own definitions over Keccak-f[1600], and an opening's are what
-leanPCS's verifier reads of it (`pcsRead`).
+signature's hints are its scheme's own definitions over Keccak-f[1600], and an opening proof's are
+what leanPCS's verifier reads of it (`pcsRead`).
 -/
 
 @[expose] public section
@@ -502,15 +502,15 @@ words as two pairs, the last beside a zero, then two zero cells. -/
 def pcsStatementCells (statement : LeanPcs.Statement) : Entry :=
   cellsOfBytes (pcsStatementBytes statement)
 
-/-- The guest's `PCS_STREAM_CAP`: the scalars an opening sends are zero-padded to it. -/
+/-- The guest's `PCS_STREAM_CAP`: the scalars an opening proof sends are zero-padded to it. -/
 def pcsStreamCap : Nat := 137
 
 /-- The guest's `PCS_CAP_MIN`: the least depth of the cap of a leanPCS tree. -/
 def pcsCapMin : Nat := 2
 
-/-- **What the verifier reads of the opening** `proof` of the claim that `bytes` encode: the claim's
-number of variables, and what its run read (`LeanPcs.verifyReadWith` over Keccak-f[1600]); none
-where `LeanPcs.verify` rejects. -/
+/-- **What the verifier reads of the opening proof** `proof` of the claim that `bytes` encode: the
+claim's number of variables, and what its run read (`LeanPcs.verifyReadWith` over Keccak-f[1600]);
+none where `LeanPcs.verify` rejects. -/
 def pcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) := do
   let claim ← LeanPcs.PcsClaim.decode bytes
   let read ← Id.run (LeanPcs.verifyReadWith (M := Id) keccakF1600 claim proof)
@@ -654,10 +654,10 @@ def pcsLevelHints (openings : List LeanPcs.Opening) : List (String × Entry) :=
   pcsCapPushes depth (opened.map (·.1)) ++
     opened.zipIdx.flatMap fun (p, place) ↦ pcsQueryPushes walked positions place p
 
-/-- One claim's hints, from its bytes and its opening (`pcs_claim_opening`): its number of variables
-above `LeanPcs.minVariables` (`pcs_n`), the claim's hints (`pcsClaimHints`), the scalars the
-verifier reads of the opening, zero-padded to `pcsStreamCap` (`pcs_stream`), and every level's
-Merkle hints (`pcsLevelHints`). Nothing for an opening the verifier rejects. -/
+/-- One claim's hints, from its bytes and its opening proof (`pcs_claim_opening`): its number of
+variables above `LeanPcs.minVariables` (`pcs_n`), the claim's hints (`pcsClaimHints`), the scalars
+the verifier reads of the opening proof, zero-padded to `pcsStreamCap` (`pcs_stream`), and every
+level's Merkle hints (`pcsLevelHints`). Nothing for an opening proof the verifier rejects. -/
 def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
   match pcsRead bytes proof with
   | some (n, read) =>
@@ -666,7 +666,7 @@ def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
       read.openings.flatMap pcsLevelHints
   | none => []
 
-/-- A raw leanPCS statement's hints, from its claims' bytes with their openings
+/-- A raw leanPCS statement's hints, from its claims' bytes with their opening proofs
 (`verify_lean_pcs_statement`): the claims' count less one (`pcs_claims`), then each claim's hints
 (`pcsOpeningHints`). -/
 def pcsStatementHints (claims : List OpenedPcsClaim) : List (String × Entry) :=
