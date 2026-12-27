@@ -22,11 +22,10 @@ import LeanVM.Core.Value.Bits
 /-!
 # `lean_pcs_queries`: every query's fold
 
-`lean_pcs_queries` (`pqMainT`) needs at entry the windows' cells of the level's queries and guarantees at
-return every query's fold (`pqSem w`), the run its static signature does not give (`pqXpost`). Every
-query holds a path's mark `g^k`, `k < n` (`hcov`, from the level's marks), so its fold is in the
-loop's return set at `xi = 1` (`oqTop 1`), the loop called since `n ≥ 1`. The loop's entry set at
-`xi = 1` is the windows' cells, the function's own entry set: no record is before the first path.
+`lean_pcs_queries` (`pqMainT`) has the contract `pqSem w`. Every query holds a path's mark `g^k`,
+`k < n` (`hcov`, from the level's marks), so its fold is in the loop's return set at `xi = 1`
+(`oqTop 1`), the loop called since `n ≥ 1`. The loop's entry set at `xi = 1` is the function's own:
+no record is before the first path.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries

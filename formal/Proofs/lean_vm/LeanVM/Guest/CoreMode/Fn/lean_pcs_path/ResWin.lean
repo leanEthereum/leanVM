@@ -21,13 +21,11 @@ import LeanVM.Guest.B1.LeanPcs.PathMerge
 
 Where `lean_pcs_path`'s block holds, from what the path starts from (`PathPre`):
 
-* `pathWinFam`: the record the windows pointer is read through is the path's own, the record before or
-  the owner's, each a walked path's (the owner's by the merge's checks, `ppMerge_ties`). So the pointer
-  is at a position's windows (`WinsRun`) and the word read through it is `g^e`, `e < 64`.
-* `ownerFam`: the merge's range check of the owner against `xi·g⁻¹` makes them `g^o` and `g^n` with
-  `o < n` (`owner_chain`).
+* `pathWinFam`: the record the windows pointer is read through is a walked path's (the owner's by the
+  merge's checks, `ppMerge_ties`), so the word read through it is `g^e`, `e < 64` (`WinsRun`).
+* `ownerFam`: by the merge's range check of the owner against `xi·g⁻¹` (`owner_chain`).
 * `partFam`: the merge's checks make the selector `g^a`, `a = 2^b - 2 + (the window's bits below b)`
-  (`ppPart_arm`), so `2^b - 3 < a`.
+  (`ppPart_arm`).
 
 The module imports none of the soundness base: `veq_eq` and `winOf_lt` restate two small lemmas of
 `Fn/opening_queries/ResWin.lean`, which reaches it.

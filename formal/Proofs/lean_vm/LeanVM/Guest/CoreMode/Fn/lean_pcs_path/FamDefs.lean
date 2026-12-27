@@ -13,19 +13,11 @@ public import LeanVM.Guest.B1.LeanPcs.PathT
 /-!
 # `lean_pcs_path`'s own family
 
-`pathFam` is three families of residuals.
-
-`pathWinFam`: the exponent of a window read through the windows pointer of the path's record, of the
-record before or of a merge's hinted owner's (`winsPtr`). A record keeps that pointer at `REC_WINS`:
-`w` words `g^e`, `e < 64`, then the cap leaf's index. The exponents index the split tables and pick
-`shake_window`'s and `shake_part`'s functions.
-
-`ownerFam`: `e(owner) < e(xi)`, from the body's range check of the owner against `xi·g⁻¹`. A merged
-path reads its owner's record `links·g^(LEAN_PCS_REC·(o + 1))`, the owner `g^o`, the counter
-`xi = g^n`.
-
-`partFam`: `2^b - 3 < e(part)`. A merged path that parts at a bit `b ≥ 2` dispatches on `shake_part`'s
-functions with the selector `g^a`, `a = 2^b - 2 + (the window's bits below b)`.
+`pathFam` is three families of residuals. `pathWinFam`: a window read through a record's windows
+pointer is `g^e`, `e < 64`; the exponents index the split tables and pick `shake_window`'s and
+`shake_part`'s functions. `ownerFam`: a merged path's owner `g^o` is before the counter `xi = g^n`;
+the path reads the owner's record `links·g^(LEAN_PCS_REC·(o + 1))`. `partFam`: a merged path that
+parts at a bit `b ≥ 2` dispatches on `shake_part`'s functions with a selector `g^a`, `2^b - 3 < a`.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_path

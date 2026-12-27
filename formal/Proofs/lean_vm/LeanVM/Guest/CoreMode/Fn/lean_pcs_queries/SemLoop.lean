@@ -24,13 +24,10 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_queries`' loop: the folds it writes
 
-An iteration at `xi = g^i` of `N` (`pqLoopT`) needs at entry the cells of the records before its
-path's (`ChainCells`), the windows' cells of the level's queries (`QWin`) and the cells behind those
-records' pointers (`ChainPtr`), and guarantees at return the folds of the queries marked `g^k`,
-`i ≤ k < N` (`oqTop 1`). The cells behind the pointers of the iteration's own record (`RecPtr`) are
-written before its path: the windows pointer is its query's (`oqSlot_sound`), whose cells are in the
-own entry set, and the leaf pointer is the node its leaf's call returns, whose three cells that
-call's static contract guarantees (`hleaf`).
+An iteration at `xi = g^i` of `N` (`pqLoopT`) has the contract `pqLoopSem w`. The cells behind the
+pointers of the iteration's own record (`RecPtr`) are written before its path: the windows pointer
+is its query's (`oqSlot_sound`), whose cells are in the own entry set, and the leaf pointer is the
+node its leaf's call returns, whose three cells that call's static contract guarantees (`hleaf`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_queries
