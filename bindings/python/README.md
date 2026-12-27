@@ -51,7 +51,7 @@ proof = root.to_bytes()
 received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims)
 ```
 
-- `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=())` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving, takes the opening proofs of at most one statement, and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=())` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
 - `to_bytes()` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=())` accepts exactly those `(public_key, message)` claims and statements, in any order, and raises `LeanPqError` otherwise. `xmss_claims`, `sphincs_claims` and `leanpcs_statements` are sorted lists.
 - `setup` raises `LeanPqError` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
@@ -59,7 +59,7 @@ received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims
 
 ## leanPCS
 
-leanPCS commits to `2^n` 64-bit words, `16 <= n <= 32`, and proves the value their multilinear polynomial takes at a point. It is not zero knowledge: an opening proof reveals linear functions of the words.
+leanPCS commits to `2^n` 64-bit words and proves the value their multilinear polynomial takes at a point. [leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs) gives the limits, the bytes of each value and the rules of aggregation.
 
 ```python
 from array import array
@@ -78,12 +78,11 @@ assert node.leanpcs_statements == [statement]
 received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[statement])
 ```
 
-- `words` is a one-dimensional buffer of native unsigned 64-bit integers, such as `array("Q")`, a NumPy `uint64` array or a `memoryview` cast to `"Q"`; NumPy is not required. The words are copied. A list, or a buffer of another item type, raises `TypeError` or `BufferError`, and a wrong number of words raises `ValueError`. Bit `i` of a word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0 first.
-- An element is 24 bytes, `c_0 + c_1 y + c_2 y^2` as `c_2`, `c_1`, `c_0`, each 8 bytes big-endian, and a point is `n` elements. A claim is `90 + 24 n` bytes: the byte `1`, the byte `n`, the commitment (64 bytes), the point, then the value, its last 24 bytes. So a verifier that holds a commitment, a point and a value builds the claim as `bytes([1, n]) + commitment + point + value`.
-- A commitment opens once: a second `open` raises `LeanPqError`. A point of another length raises `ValueError` and leaves it to open. A `LeanpcsCommitted` holds the words and their encoding until it is opened or garbage collected.
+- `words` is a one-dimensional buffer of native unsigned 64-bit integers, such as `array("Q")`, a NumPy `uint64` array or a `memoryview` cast to `"Q"`, and is copied. Another object raises `TypeError` or `BufferError`, and a wrong number of words `ValueError`.
+- A verifier builds the claim as `bytes([1, n]) + commitment + point + value`.
+- A second `open` raises `LeanPqError`. A point of another length raises `ValueError` and leaves the commitment to open.
 - `leanpcs_verify` raises `LeanPqError` for a malformed claim or an opening proof that does not verify.
-- A statement is the hash of 1 to 16 claims in order, which may repeat. `leanpcs_opening_proofs` is the `(claim, opening_proof)` pairs of at most one statement, in order: several statements are proved one per aggregation and merged as children. The size budget admits fewer pairs beside other inputs. The result proves the statement of their claims, not the claims themselves, and lists its statements sorted by their bytes.
-- `leanpcs_commit` and `open` run on the prover's threads, one prover call at a time: call `setup` first to choose the thread count. `leanpcs_verify` and `leanpcs_statement` need no prover.
+- `leanpcs_opening_proofs` is the `(claim, opening_proof)` pairs of one statement, in order.
 
 ## VRF
 

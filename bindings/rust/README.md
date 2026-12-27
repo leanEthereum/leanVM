@@ -66,7 +66,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving, takes the opening proofs of at most one statement, and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
+- `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
 - `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
@@ -92,9 +92,9 @@ let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- The bytes of an element, a point, a commitment, a claim and a statement, the limits and what each call refuses: [leanPCS](../README.md#leanpcs). The limits are `leanpcs::MIN_VARIABLES`, `leanpcs::MAX_VARIABLES` and `leanpcs::MAX_CLAIMS_PER_STATEMENT`.
+- The bytes and the rules of aggregation: [leanPCS](../README.md#leanpcs). The limits are `leanpcs::MIN_VARIABLES`, `leanpcs::MAX_VARIABLES` and `leanpcs::MAX_CLAIMS_PER_STATEMENT`.
 - `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
-- `open` takes `&self` and opens once: a second call fails with `Error::LeanpcsOpened`, and `commitment` still answers.
+- A second `open` fails with `Error::LeanpcsOpened`, and `commitment` still answers.
 - An opening proof that does not verify fails `aggregate` with `Error::InvalidLeanpcsInput`, which names its index.
 
 ## Build and test
