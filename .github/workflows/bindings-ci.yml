@@ -681,7 +681,7 @@ jobs:
           use-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-zigbuild
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
 
       - name: Add Rust target support
         run: rustup target add $RUST_TARGETS
