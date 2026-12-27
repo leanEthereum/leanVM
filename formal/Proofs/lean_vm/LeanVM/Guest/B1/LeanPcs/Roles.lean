@@ -116,7 +116,7 @@ structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (claim : LeanPc
   point : ReadsAt rd point claim.point
   oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
 
-/-! ## The shape and one opening -/
+/-! ## The shape and one opening proof -/
 
 /-- **One claim of a statement from its roles**: the claim's hash's five words copied to `hl` and
 a run of its opening proof give `ClaimOpeningProofOut` of the claim's bytes and the proof written
