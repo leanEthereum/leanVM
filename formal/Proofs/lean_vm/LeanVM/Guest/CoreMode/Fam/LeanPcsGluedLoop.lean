@@ -26,9 +26,6 @@ closing point past the level's challenges, then the next iteration. Its entry se
 at every level from `l` to `m` (`gluedLoopPre`), so `lean_pcs_glued`'s entry set at the iteration's
 arguments is the loop's at `k = l` (`call`), and the next iteration's entry set is the loop's at
 `k > l` (`tail`).
-
-* `ev_call_mem`: a call event of a straight-line block is a call of it, or a taken `callIf`;
-* `gluedLoop_semF`: the loop's obligations.
 -/
 
 namespace LeanVM.Guest.CoreMode

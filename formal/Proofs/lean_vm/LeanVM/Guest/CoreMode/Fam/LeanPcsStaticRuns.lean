@@ -19,21 +19,6 @@ import LeanVM.Core.Value.Bits
 A hand proof of a semantic obligation (`CoreMode.SemF`) may take as written a run of a callee's heap
 signature (`FnReg.semPosts`). These are the runs of three shared helpers, in the callee's slots, and
 their cells.
-
-* `slotRun b n`: the `n` cells behind slot `b`. `squeeze_point_from__L{n}` guarantees `slotRun 2 n`
-  (its `point`) at `n ≥ 8` and the `n` cells one by one at `n = 6, 7`;
-  `decode_query_windows__L{d}_L{cd}` guarantees `slotRun 1 (192 / d)` (the positions at its
-  `queries`).
-* `strandRun b pw r h`: the cells `pw·i + r` behind slot `b`, `i` from `1` to below the exponent of
-  slot `h`.
-* `positionsRuns pw`: `level_positions__L{d}_L{cd}`'s runs over its `queries` (slot `2`) at
-  `pw = 192 / d` positions a squeeze, the squeezes' count the exponent of slot `4`: the first
-  squeeze's positions (`slotRun 2 pw`), and a strand a residue for the others. `positionsRuns_set`:
-  together they hold every position below `pw·s`.
-* `pointPost_written`, `positionsPost_written`: the sets a level's contract names (`pointPost`,
-  `positionsPost`, `Fam/LeanPcsGluedDefs.lean`) are written after the call of a callee whose heap
-  signature has the runs. `pointPost_written_cells`: the same for a callee whose heap signature
-  states the point's cells one by one.
 -/
 
 namespace LeanVM.Guest.CoreMode
@@ -114,9 +99,8 @@ theorem pointPost_written {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ 
   exact .of_callR he hq (slotRun_set (lt_trans hn (by decide)) hj)
 
 /-- **The point a callee writes, from its cells** (`pointPost slot n`, at the call's words) is
-written after its call, where the callee's heap signature has each of the `n` cells behind its slot
-`slot`: the form of a signature that states the cells one by one (`squeeze_point_from__L6`, `__L7`).
--/
+written after its call, where the callee's heap signature states each of the `n` cells behind its
+slot `slot` one by one (`squeeze_point_from__L6`, `__L7`). -/
 theorem pointPost_written_cells {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val}
     {ws0 : List E} {es : List Ev} {g : FnId} {args rets : List V} {slot n : ℕ}
     (hc : ∀ j < n, (⟨[(slot, 1)], j⟩ : CCell) ∈ (sigOf g).post) (he : Ev.call g args rets ∈ es)

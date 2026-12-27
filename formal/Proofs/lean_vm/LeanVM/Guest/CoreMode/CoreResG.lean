@@ -342,10 +342,9 @@ theorem resAtoms_sub {fn : Fn} {H : HCert} {a : Atom} (h : a ∈ resAtoms fn H) 
 noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool :=
   H.res.all (resFamG fn (resAtoms fn H) xc H.sig.gw)
 
-/-- **The residuals `[a, a + c)` of `H` of a family**, over the atoms `as`: `resOkF` on a run of the residuals. A
-certificate of many residuals has its check decided a run at a time (`resOkF_of_runs`), each run its own kernel
-evaluation, whose memory grows with the residuals it meets; the runs read the atoms the residuals need (`resAtoms`)
-as a value computed once. -/
+/-- **The residuals `[a, a + c)` of `H` of a family**, over the atoms `as`: `resOkF` on a run of the residuals. The
+kernel decides a certificate of many residuals a run at a time (`resOkF_of_runs`), since an evaluation's memory grows
+with the residuals it meets; the runs read the atoms the residuals need (`resAtoms`) as a value computed once. -/
 noncomputable def resRunB (fn : Fn) (H : HCert) (xc : List ℕ) (as : List Atom) (a c : ℕ) : Bool :=
   ((H.res.drop a).take c).all (resFamG fn as xc H.sig.gw)
 

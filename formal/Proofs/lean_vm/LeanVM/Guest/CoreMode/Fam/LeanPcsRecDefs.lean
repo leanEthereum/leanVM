@@ -14,33 +14,10 @@ public import LeanVM.Guest.B1.LeanPcs.ShakeT
 /-!
 # The leanPCS paths' contracts
 
-`lean_pcs_queries` walks a level's queries, a path each, and keeps a record a path in `links`
-(`B1/LeanPcs/RecCells.lean`). A path tied below the cap (`lean_pcs_merge`) reads the record of an earlier
-path, its owner: the run pointer of the window they part in, and through it the sibling of the level
-they part at. Which windows an earlier path hashed is its record's rest, a word of the memory, so no
-static signature says those cells are written. Likewise a query's fold cell is written by the path
-that opens it, picked by a hinted slot.
-
-* `shakeSem levels`: `shake_window` and `shake_part` guarantee each level's sibling's cells behind
-  the run they return (cells their static contract promises too: a caller's obligations can cite a
-  callee's semantic contract only);
-* `leanPcsPathSem w`: `lean_pcs_path` needs the cells of the records before its own (`ChainCells`) and the
-  cells behind its record's pointers and theirs (`RecPtr`, `ChainPtr`), and guarantees its own
-  record's (`RecCells`);
-* `pqLoopSem w`: the loop of `lean_pcs_queries` needs the cells of the records before the iteration's,
-  the windows' cells of the level's queries and the cells behind those records' pointers, and
-  guarantees the folds of the queries the iterations from it on open (`oqTop 1`, by their marks);
-* `pqSem w`: `lean_pcs_queries` needs the windows' cells of the level's queries and guarantees every
-  query's fold, its run exempt at return (`pqXpost`);
-* `QWin`, `RecPtr`, `ChainPtr`: the cells behind the queries' windows pointers and behind a record's
-  windows and leaf pointers, which a level writes before its tree and a leaf's hash before its path:
-  no static signature states them at a run-time count;
-* `leanPcsTreeSem`: `lean_pcs_tree` needs the windows' cells of the level's queries;
-* `leanPcsXpre i b`: a merged path's runs exempt at entry, over its ghost words, the hinted owner and
-  the owner's run of window `i`: the owner's record's cell `i`, and the run's three cells of the
-  sibling at bit `b`;
-* `ptrXpre s lo hi`: a path's run exempt at entry behind a pointer it loads from a record, the ghost
-  word of slot `s`: one cell at an offset from `lo` to `hi`.
+`lean_pcs_queries` keeps a record a path in `links` (`B1/LeanPcs/RecCells.lean`), and a path tied below the cap
+(`lean_pcs_merge`) reads the record of an earlier path, its owner. Which windows the owner hashed is a word of
+the memory, and a query's fold cell is written by the path a hinted slot picks: no static signature says those
+cells are written, so these semantic contracts do.
 -/
 
 namespace LeanVM.Guest.CoreMode

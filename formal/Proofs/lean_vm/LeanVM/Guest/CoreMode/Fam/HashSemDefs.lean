@@ -18,21 +18,9 @@ of blocks, `pairs_g = g^p`, and the tail the dispatch on `sel = g^s` picks reads
 them up to the message's last (`B1.LeanPcs.hashLast p s`). How many cells that is depends on `sel`'s
 value, so no static signature of a caller states them.
 
-* `hashMsg msg pairs sel`: the message's cells, `0` to `hashLast p s` at `msg`;
-* `leanPcsShakeSem`: `lean_pcs_shake` needs them at entry;
-* `tailMsg s blk`: the cells the tail `s` reads at `blk`, the cells after the pairs;
-* `shakeTailSem s`: `lean_pcs_shake_tail__L{s}` needs them at entry;
-* `hashXpre`, `tailXpre s`: their runs exempt at entry, the pairs' cells `lean_pcs_absorb` reads and a
-  tail's cells.
-
 `lean_pcs_pack` reads two lanes a cell at `lanes`, `n_g = g^n` cells. Its caller `lean_pcs_statement` holds
 the lanes of its claims' hashes as strands of five, so its static signature does not state
 `lean_pcs_pack`'s strands of two.
-
-* `packLanes lanes ng`: the lanes `lean_pcs_pack` reads, `0` to `2 n - 1` at `lanes`;
-* `leanPcsPackSem`: `lean_pcs_pack` needs them at entry; `packXpre`: its runs exempt at entry, the two
-  strands of them;
-* `stmtStrand d`: strand `d` of the lanes `lean_pcs_statement` reads, a run of its static signature.
 -/
 
 namespace LeanVM.Guest.CoreMode

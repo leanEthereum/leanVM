@@ -22,17 +22,8 @@ import LeanVM.Protocol.LeanPcs.Ladder
 /-!
 # `lean_pcs_level`: `SemF.ret`
 
-Each theorem is the `ret` field of `CoreMode.SemF` at the function's return set, for any core data
-of the function on an honest frame (`HonP`). Every cell is written by a callee, whose heap signature
-guarantees it: the hypotheses name those cells and runs in the callees' signatures
-(`FnReg.semPosts`).
-
-* `countRun b off c`: the run of the cells `off + j` behind slot `b`, `j` below the exponent of slot
-  `c`'s word: `lean_pcs_fold_rounds`' challenges (`countRun 3 0 5`), `lean_pcs_tree`'s folds
-  (`countRun 0 qFold 3`);
-* `level_shape`: the shape of a level before the final one at an honest instance of a row of
-  `levelTable` (`ShapeQ`);
-* `lean_pcs_level_ret`: `levelPost folds` for a row of `levelTable`, at an honest instance.
+Every cell of the return set is written by a callee, whose heap signature guarantees it: the
+hypotheses name those cells and runs in the callees' signatures (`FnReg.semPosts`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_level
@@ -118,10 +109,9 @@ theorem level_shape {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r 
     exact ⟨n, l, h16, h32, hl, hsh⟩
 
 /-- **A level's return set is written at its return** (`SemF.ret` at `levelPost`), for a row `e` of
-`levelTable`: for core data of its function at an honest instance, whose shape is the family's
-(`ShapeQ`), where the heap signatures of the fold arms, of the out-of-domain point's arms, of the
-positions' arms and of the tree have the runs; the point's two smallest arms state its cells one by
-one (`hoodC`), the others its run (`hoodR`). -/
+`levelTable` at an honest instance, where the heap signatures of the fold arms, of the out-of-domain
+point's arms, of the positions' arms and of the tree have the runs. The point's two smallest arms
+state its cells one by one (`hoodC`), the others its run (`hoodR`). -/
 theorem lean_pcs_level_ret {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r : PRef} {I : Inst}
     (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node e.2.2.1 σ bufs kids) {Cf : CFun}

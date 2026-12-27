@@ -22,17 +22,10 @@ import LeanVM.Core.StmtsAppend
 # `lean_pcs_level`: the cells it leaves written
 
 A level's body (`B1.LeanPcs.levelBody`) is a flat block of atoms, calls and dispatches, then a return.
-Every cell of its return set is written by a callee, so the theorem takes, for each callee, that a
+Every cell of its return set is written by a callee, so `level_ret` takes, for each callee, that a
 call event of it among the path's events gives the callee's set at the call's words in a set `G`,
 and concludes `G`. A caller instantiates `G` with what `SemF.ret` asks, each hypothesis by the
 callee's static run or by its semantic contract.
-
-* `level_ret`: `levelPost folds` of `levelBody folds tree`, at a valuation whose path's events hold,
-  on a level's shape (`LevelShapeAt`) before the final one. The positions are `level_positions`' at
-  the pair's arm, as many as the squeezes give (`sqCount`); the folds are the tree's; the
-  out-of-domain point is `squeeze_point_from`'s at the `musel` arm; the challenges are the fold
-  rounds'.
-* `levelRows_ok`: the kernel's check that the bodies are such blocks.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_level

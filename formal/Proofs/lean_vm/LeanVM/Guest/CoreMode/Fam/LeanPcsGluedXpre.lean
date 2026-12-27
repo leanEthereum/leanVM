@@ -21,11 +21,6 @@ its ghost slots `5` to `9` after its five parameters (`fn/lean_pcs_glued.py`'s `
 positions and folds by strands of `RES_BATCH` below `qb`'s exponent and one more strand below
 `qr`'s, and, below `mu_g`'s exponent, the out-of-domain point and the coordinates at `pts` and
 `pts1`.
-
-* `gluedVg`: the five loaded words, as values of its body;
-* `gluedXpre`: the test of such a run;
-* `glued_xpre`: at words that are the record's and the row's, with `qb`, `qr` the quotient and the
-  rest of the queries' count by `RES_BATCH`, a cell of such a run is one of `gluedEntry`.
 -/
 
 namespace LeanVM.Guest.CoreMode

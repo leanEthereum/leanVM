@@ -19,13 +19,6 @@ import LeanVM.Guest.B1.Common.Basic
 `level_positions__L{depth}_L{cap}` decodes `pw = 192 / depth` positions a squeeze and leaves, behind
 the windows pointer of each, `nw = (depth - cap) / QW + 1` cells: the position's windows and its cap
 leaf's index. Its heap signature states them as pointer runs.
-
-* `windowsPtrRuns pw nw`: those pointer runs, `nw` cells behind each pointer: the pointers of the
-  first squeeze as a block, then one strand of stride `pw` for each place in a squeeze;
-  `windowsPtrRuns_set`: every pointer below `pw` times the squeezes is in one of them.
-* `windowsPost pw w`: the cells `0 .. w` behind the pointers of the `pw·s` queries of `s` squeezes
-  (`QWin`); `windowsPost_written`: they are written after the call of a callee whose heap signature
-  has the pointer runs (`FnReg.semPosts`).
 -/
 
 namespace LeanVM.Guest.CoreMode

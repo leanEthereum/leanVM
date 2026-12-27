@@ -31,15 +31,8 @@ import LeanVM.Core.Value.Bits
 
 `lean_pcs_tree` at `wsel = g^(w - 1)` and `n_g = g^n` needs the cells `0 .. w` behind the windows pointer
 of each of the level's `n` queries (`leanPcsTreeSem`, `QWin`). A level and the final level call it after
-`level_positions`' arm of the level's pair, which decodes `192 / depth` positions a squeeze and
-leaves, behind each one's pointer, its `(depth - cap) / QW` windows and its cap leaf's index.
-
-* `treeScan`: what the kernel reads off a body: the tree's call and its arguments, the positions'
-  dispatch before it, the loads of the pair, the queries' count, the windows' and the squeezes', and
-  the squeezes' count passed on.
-* `tree_pre`: on a returning path of such a body, at a level's shape, the tree's entry set is in the
-  windows' cells of the positions' arm of the level's pair. The pair's depths are the level's and
-  its windows fill them (`B1.LeanPcs.levelTables`), so the arm leaves each cell the tree's `w` asks.
+`level_positions`' arm of the level's pair, which leaves, behind each position's pointer, its windows and its
+cap leaf's index (`tree_pre`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_level
@@ -56,10 +49,9 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- The values of a body that calls the tree, as `treeScan` reads them: the shape, the point's
-buffer and the tables; the pair, the queries' count and the windows' selector; the queries' buffer,
-the cap's selector, the squeezes' count and the stored one; the positions' first word, their sponge
-and the pointer they return; the tree's root. -/
+/-- The values of a body that calls the tree, as `treeScan` reads them: `sqzG` is the squeezes' count
+and `stored` the one the shape holds, `word0`, `fs` and `pos` the positions' first word, their sponge
+and the pointer they return. -/
 structure TreeVals where
   ls : ℕ
   pt : ℕ
@@ -79,12 +71,10 @@ structure TreeVals where
 /-- The tree's arguments. -/
 def TreeVals.args (v : TreeVals) : List ℕ := [v.queries, v.pt, v.tabs, v.nq, v.capsel, v.wsel]
 
-/-- **What the kernel reads off a body that calls the tree `tree`**, at the values `v`: its call,
-on the queries, the point, the tables, the queries' count, the cap's selector and the windows'
-selector, the statements before it free of `ret` and of another call of the tree, and its only one;
-before it the positions' dispatch on the pair, over the queries and the squeezes' count; the loads
-from the shape of the pair, the queries' count, the windows' selector and the squeezes less two;
-and the squeezes' count, the stored one times `g^2`. -/
+/-- **What the kernel reads off a body that calls the tree `tree`**, at the values `v`: its only call
+of the tree, no `ret` before it; before it the positions' dispatch on the pair; the shape's loads of
+the pair, the queries' count, the windows' selector and the stored squeezes' count; and the squeezes'
+count, the stored one times `g^2`. -/
 noncomputable def treeScan (body : List Stmt) (tree : FnId) (v : TreeVals) : Bool :=
   body.any (lean_pcs_open.isCall tree v.args v.root) &&
   (before (lean_pcs_open.isCall tree v.args v.root) body).all Memory.Stmt.noRet &&

@@ -17,19 +17,8 @@ public import LeanVM.Guest.B1.LeanPcs.Records
 `lean_pcs_glued(lv, ls, pts, pts1, acc)` reads, at counts its shape row holds: the level's query
 positions and folds behind the pointer `lv[LV_QUERIES]`, its out-of-domain point behind
 `lv[LV_OOD]`, and the closing point's coordinates after the level at `pts`, one plus them at `pts1`.
-No static signature states these runs: their pointers and counts are loaded from records, and the
-two loops of `lean_pcs_open` walk the records. These sets are what the semantic contracts of the
-functions that write the cells, of those that pass them on and of `lean_pcs_glued` state.
-
-* `ptrRun p n`: the cells `p·g^j`, `j < n`;
-* `GluedCells rd lv ls`: the cells behind a level's record `lv`, at the counts of its shape row
-  `ls`;
-* `gluedEntry`: `lean_pcs_glued`'s entry set; `gluedLoopPre`: `lean_pcs_open_loop1`'s, the levels from its
-  counter on; `gluedSem`, `gluedLoopSem`: the two contracts with these entry sets;
-* `levelPost folds`: a level's return set, its record's cells and the `folds` challenges it writes;
-  `levelLoopPost`: `lean_pcs_open_loop0`'s, the levels from its counter on;
-* the writers' return sets: `positionsPost per` (`level_positions`), `pointPost slot n`
-  (`squeeze_point_from`), `foldRoundsPost` (`lean_pcs_fold_rounds`).
+No static signature states these runs: their pointers and counts are loaded from records. These sets are
+what the semantic contracts of the functions that write the cells, pass them on or read them state.
 -/
 
 namespace LeanVM.Guest.CoreMode

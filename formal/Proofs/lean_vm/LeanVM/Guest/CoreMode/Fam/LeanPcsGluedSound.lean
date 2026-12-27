@@ -23,14 +23,8 @@ import LeanVM.Guest.B1.Common.Find
 
 Each statement takes the registry's facts it rests on as hypotheses (the two contracts,
 `lean_pcs_glued`'s ghost words): the function's `Sound.lean` closes them from the registered rows.
-
-* `gluedLoop_semFnOk`: the loop's obligations (`gluedLoop_semF`) at every honest instance, its
-  counter and its bound from the shape record's family (`shapeQ_all`).
-* `glued_semFnOk`: `lean_pcs_glued`'s obligations at every honest instance. No callee of it has a
-  contract and it returns nothing (`glued_body`, the kernel's check of its body, with `semF_sites`),
-  so what is left is its exempt runs (`glued_xpre`): its ghost words are the five words it loads
-  (`gluedVg`), the pointers behind `lv` and the counts of the level's row behind `ls`, which the
-  shape record's family gives (`shapeQ_all`, `LevelAt.shape`).
+No callee of `lean_pcs_glued` has a contract and it returns nothing, so its obligations are its exempt
+runs (`glued_xpre`).
 -/
 
 namespace LeanVM.Guest.CoreMode

@@ -21,14 +21,10 @@ import LeanVM.Protocol.LeanPcs.Ladder
 /-!
 # `lean_pcs_level` and `lean_pcs_final`: `SemF.call` at the tree
 
-Each theorem is the last part of the `call` field of `CoreMode.SemF` at the function's call of
-`lean_pcs_tree`, whose entry set is `leanPcsTreeSem`'s, for any core data of the function on an honest frame
-(`HonP`). Every cell is behind a windows pointer `level_positions` wrote, and its heap signature
-guarantees it: the hypothesis `hwin` names the pointer runs in the signature of each pair's arm
-(`FnReg.semPosts`), with the cells of the pair's windows and one more behind each pointer.
-
-* `lean_pcs_level_tree`: a row of `levelTable` at an honest instance, its shape the family's (`ShapeQ`);
-* `lean_pcs_final_tree`: `lean_pcs_final` at an honest instance, its shape the last level's.
+Every cell of the tree's entry set (`leanPcsTreeSem`) is behind a windows pointer `level_positions`
+wrote, and its heap signature guarantees it: the hypothesis `hwin` names the pointer runs in the
+signature of each pair's arm (`FnReg.semPosts`), with the cells of the pair's windows and one more
+behind each pointer.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_level
