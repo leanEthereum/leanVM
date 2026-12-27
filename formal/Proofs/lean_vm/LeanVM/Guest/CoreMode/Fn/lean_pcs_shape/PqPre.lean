@@ -35,19 +35,12 @@ import LeanVM.Guest.Program.LeanPcsOpeningProofs
 `PqPre` (`CoreMode/Fn/lean_pcs_queries/PqQDefs.lean`) asks, at an instance of
 `lean_pcs_queries__L{base}_L{w}`, the count `n_g = g^n`, the level's `n` query records decoding positions
 of depth `QW · w + cd` (`QueryRecsOk`) and the split tables at `tabs`. `pqPre_all` gives it at every
-honest instance, by `Res.insts_down`:
-
-* at a level's instance (`lean_pcs_level__L1_L6`, `lean_pcs_level__L0_L5`, `lean_pcs_final`) the shape record gives
-  its row (`ShapeQ`); its dispatch on the row's pair entered `level_positions` at the row's depths
-  on its squeezes, whose relation gives the records (`level_recs`, by
-  `B1.LeanPcs.level_positions_recs`);
-* the level passes its `queries` and `tabs` to its tree, with the row's counts (`RecAt`);
-* the tree's dispatch on `wsel = g^(windows - 1)` enters `lean_pcs_queries` at the row's windows, on the
-  same `queries`, `tabs` and `n_g` (`tree_pq`, a site that knows its dispatch, `SiteX.lean`).
+honest instance, by `Res.insts_down`: a level's dispatch entered `level_positions`, whose relation
+gives the records (`level_recs`), and the level passes them through its tree to `lean_pcs_queries`
+(`tree_pq`).
 
 The tables at a level's `tabs` are assumed (`TabsAll`): they come down from `main`'s
-`exponent_tables` through `verify_lean_pcs_statement`, `lean_pcs_claim_opening_proof` and `lean_pcs_open`, every
-step passing the same word.
+`exponent_tables`, every step passing the same word.
 -/
 
 namespace LeanVM.Guest.EndExec

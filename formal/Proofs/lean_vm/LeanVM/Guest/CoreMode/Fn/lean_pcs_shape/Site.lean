@@ -18,16 +18,9 @@ import LeanVM.Guest.B1.Common.PopsSeg
 # Arguments at a call site, read off the caller's atoms
 
 The facts carried down the honest tree to the functions under `lean_pcs_open` (`ShapeQ.lean`) pass
-through arguments that are products: a level's cells are `levels · xl^LEAN_PCS_LS`, a pointer times a
-loop counter's power. Each is read off the caller's top-level atoms, which every returning path runs
-(`atoms_hold`), by a check the kernel decides on the body:
-
-* `prodIs atoms x base ctr e k`: the factors of `x` through the `MUL`s are `base` once, `ctr` `e`
-  times and constants `g^j`, `j < 64`, whose exponents sum to `k` (`prodIs_sound`:
-  `x = base · ctr^e · g^k`);
-* `loadIs atoms d p off`: `d` is loaded through `p` at `off` (`loadIs_sound`);
-* `scanDisp p body`: a top-level dispatch satisfying `p` before any statement that may return, whose
-  entered callee is the one at its selector's exponent (`scanDisp_sound`).
+through arguments that are products: a level's cells are `levels · xl^LEAN_PCS_LS`, a pointer times
+a loop counter's power. Each is read off the caller's top-level atoms, which every returning path
+runs (`atoms_hold`), by a check the kernel decides on the body.
 -/
 
 namespace LeanVM.Guest.EndExec

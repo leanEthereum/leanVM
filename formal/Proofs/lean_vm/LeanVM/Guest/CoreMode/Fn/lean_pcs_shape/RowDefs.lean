@@ -21,17 +21,6 @@ the count values of its frame are powers of `g` whose exponents are fields of on
 (`Fn/lean_pcs_shape/ShapeQ.lean`). So a residual over those values holds at every honest instance when it
 holds at every row.
 
-* `rowFields n l`: the fields of row `(n, l)`, by code (the list's index), read from the tables.
-* `rowsOf kind`: the rows a function can be at, by kind: `0` a size alone (level `0`), `1` every
-  level, `2` the levels before the final one, `3` the final level, `4` level `0`, `5` the levels
-  between the first and the final, `6` the levels after the first.
-* `evalRes env r`: a residual `r` at an assignment `env` of exponents to value numbers. An index is
-  a number, a listed value or a monomial of listed values. A cell is compared with a run's base
-  through the listed values' exponents, the other bases equal.
-* `rowFam kind vals`: the family of a function whose listed values `vals` (value number, field code)
-  are at the rows of `kind`: `r` holds at each of them. Its soundness is
-  `Fn/lean_pcs_shape/RowSound.lean`'s `rowFam_sound`.
-
 The same evaluation in Python is `scripts/core-mode/fn/lean_pcs_shape.py`'s `row_fam`, which the rule
 files' `fam` hooks call: the solver states a residual only when it accepts it.
 -/
@@ -92,7 +81,9 @@ noncomputable def rowFields (n l : ℕ) : List ℕ :=
 /-- Field `code` of row `(n, l)`, `0` past the last code. -/
 noncomputable def field (n l code : ℕ) : ℕ := elemR (rowFields n l) code 0
 
-/-- The levels of size `n` a function of kind `kind` can be at. -/
+/-- The levels of size `n` a function of kind `kind` can be at: `0` a size alone (level `0`), `1`
+every level, `2` the levels before the final one, `3` the final level, `4` level `0`, `5` the levels
+between the first and the final, `6` the levels after the first. -/
 noncomputable def levelsAt (kind n : ℕ) : List ℕ :=
   elemR [[0], List.range (levelsOf n), List.range (Nat.sub (levelsOf n) 1),
       [Nat.sub (levelsOf n) 1], [0],

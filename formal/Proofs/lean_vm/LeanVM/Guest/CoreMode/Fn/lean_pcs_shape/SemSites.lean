@@ -18,9 +18,7 @@ public import LeanVM.Guest.CoreMode.Fam.SemReg
 function's and the call's. `semSiteB known` checks one call site: its callee has no contract in the
 registry (`semsBits`), or is one of `known` with the site's argument and return counts. Checked on
 the body (`sitesXB`, decided by the kernel), it gives those counts at every call of a returning path
-(`site_known`). `semF_sites` assembles `SemF` from it: the own contract's counts from the parameters
-and the `ret` statements, the sets a contract asks written (`call`, `tail`, `ret`) and the runs
-exempt at entry as given, none exempt at return.
+(`site_known`), and `semF_sites` assembles `SemF` from it.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shape

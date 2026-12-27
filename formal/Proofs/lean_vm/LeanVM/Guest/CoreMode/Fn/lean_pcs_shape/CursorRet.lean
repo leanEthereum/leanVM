@@ -16,15 +16,9 @@ import Mathlib.Tactic.Ring
 /-!
 # Returned cursors
 
-A level of the leanPCS opening proof passes its stream cursor to `lean_pcs_fold_rounds__L{bits}` and, at
-the final level, to `opening_message__L{2^yr}_L1`, and goes on from the cursor each returns. What
-they return is read off their relations, with no hypothesis on the memory:
-
-* `fold_cursor`: `lean_pcs_fold_rounds__L{bits}` on the cursor `cur` and `rounds_g` returns
-  `cur · rounds_g^2`, or `cur · rounds_g^3` where the level grinds (its template,
-  `foldRoundsTable_ok`);
-* `message_cursor`: `opening_message__L{n}_L{nonce}` returns `cur · g^(n + nonce)`
-  (`opening_message_holds`).
+A level of the leanPCS opening proof passes its stream cursor to `lean_pcs_fold_rounds__L{bits}`
+and, at the final level, to `opening_message__L{2^yr}_L1`, and goes on from the cursor each returns.
+What they return is read off their relations, with no hypothesis on the memory.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

@@ -24,12 +24,6 @@ level's cells to `lean_pcs_level`, `lean_pcs_final` and `lean_pcs_glued`, which 
 pass some on to `lean_pcs_tree`. `ShapeQ` says, of an instance of each of these functions, which row of
 the record its parameters are at. It holds at every honest instance (`ShapeQ.lean`'s `shapeQ_all`),
 given `lean_pcs_shape`'s meaning (`ShapeSound`).
-
-* `SizeAt rd shape n`: the record of a size `n` the guest opens lies at `shape`.
-* `LevelAt rd ls n l`: `ls` is where level `l`'s cells start in such a record.
-* `LoopAt rd σ n l`: a loop of `lean_pcs_open` over the levels at its counter `g^l`, its bound
-  `g^(levels - 1)` and its parameter `levels`, the record's cells past its head.
-* `TreeAt σ n l`: `lean_pcs_tree`'s count parameters are level `l`'s queries, cap depth and windows.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -40,10 +34,9 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **`lean_pcs_shape`'s meaning**: specialization `i` leaves the record of `2^(LEAN_PCS_MIN_VARIABLES + i)`
-words at its argument (`B1.LeanPcs.shapeFns`, by `n - LEAN_PCS_MIN_VARIABLES`, as `lean_pcs_open` dispatches on
-them). The base of the family: `B1/LeanPcs/ShapeFn.lean`'s `lean_pcs_shape_sound` (`Sound.lean`'s
-`shapeSound`). -/
+/-- **`lean_pcs_shape`'s meaning**: specialization `i` of `B1.LeanPcs.shapeFns` leaves the record of
+`2^(LEAN_PCS_MIN_VARIABLES + i)` words at its argument. Proved by `B1/LeanPcs/ShapeFn.lean`'s
+`lean_pcs_shape_sound` (`Sound.lean`'s `shapeSound`). -/
 def ShapeSound : Prop :=
   ∀ i < shapeFns.length, ∀ (rd : Reader) (shape : E) (rets : List E),
     coreProgram.Rel rd (shapeFns.getD i 0) [shape] rets → ShapeAt rd shape (leanPcsMinVars + i)

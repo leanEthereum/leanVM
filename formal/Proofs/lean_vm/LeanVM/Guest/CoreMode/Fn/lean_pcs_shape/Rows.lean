@@ -19,17 +19,9 @@ import LeanVM.Guest.Data.Consts
 # The rows at an instance
 
 `RowDefs.lean` decides a residual on the rows of the guest's tables. Here a row is tied to the
-record:
-
-* `field_level`, `field_size`: the fields of a row `(n, l)` of a size the guest opens are the
-  verifier's numbers of level `l` (`B1.LeanPcs.levelTables`, `sizeTables`, the one kernel check of the
-  tables).
-* `level_cells`, `level_cells_mu`, `head_cells`: the record's cells hold `g` to those fields, by
-  field code.
-* `loadsB`, `loads_env`: a function's listed values, each loaded from a cell of its code, are `g` to
-  the row's fields; `prodsB`, `prods_env`: a listed value that is another one times `g^k`, the two
-  fields `k` apart on every row of the kind.
-* `mem_rowsOf`, `levelsAt_mem`: a row of a kind is among the kind's rows.
+record: its fields are the verifier's numbers of its level (`field_level`, `field_size`, by the one
+kernel check of the tables), and the record's cells hold `g` to those fields (`level_cells`,
+`head_cells`).
 -/
 
 namespace LeanVM.Guest.EndExec

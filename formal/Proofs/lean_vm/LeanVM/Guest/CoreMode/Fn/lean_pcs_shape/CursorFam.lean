@@ -26,13 +26,9 @@ import LeanVM.Core.Value.Bits
 # The cursor families, sound
 
 At an honest instance of a level function and a stream `M` passed down to it (`LkW`), `CursorM`
-gives the row its parameters are at and its record's cursor in `M`. Its listed
-counts are at the row (`level_rows`, with the rows family's body checks), and its cursor values are
-`M` moved on by the row's offsets: the one it loads is the record's, the one its fold rounds return
-is that past the rounds' words (`foldDisp_sound`), and at the final level the one the message
-returns is that past the final polynomial and the nonce (`msgDisp_sound`). So a residual its family
-accepts holds at any valuation that agrees with the instance's below the ghosts and whose value `v`
-is `M` (`curFam_sound`).
+gives the row its parameters are at and its record's cursor in `M`. Its listed counts are at the row
+(`level_rows`) and its cursor values are `M` moved on by the row's offsets (`foldDisp_sound`,
+`msgDisp_sound`), so a residual its family accepts holds (`curFam_sound`).
 -/
 
 namespace LeanVM.Guest.EndExec

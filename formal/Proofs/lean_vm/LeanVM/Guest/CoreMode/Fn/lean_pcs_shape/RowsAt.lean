@@ -17,12 +17,6 @@ import LeanVM.Core.Value.Bits
 
 /-!
 # The rows at an honest instance
-
-* `level_rows`: a function handed a level's cells `ls` (`LevelAt`), whose listed values are loaded
-  from those cells at their codes' offsets (`loadsB`) or are products of such (`prodsB`): at an
-  honest instance they are `g` to the fields of the level's row.
-* `own_of_rows`: where the listed values of a function are at a row of its kind at every honest
-  instance, its rows family holds there (`EndExec.OwnOk`, by `rowFam_sound`).
 -/
 
 namespace LeanVM.Guest.EndExec

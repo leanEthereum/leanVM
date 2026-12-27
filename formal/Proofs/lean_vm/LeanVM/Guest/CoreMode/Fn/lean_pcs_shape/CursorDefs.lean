@@ -16,20 +16,6 @@ import LeanVM.Guest.GuestConst
 `lean_pcs_open` hints one stream of `LEAN_PCS_STREAM_CAP` scalars and each level reads its own from a cursor
 it loads from its chain record. Where the cursor stands depends on the size `n` and the level `l`:
 the levels before it have read their words.
-
-* `readsOf n l`: the words level `l` reads. A level before the final one reads its fold rounds'
-  words, two a round, three where the level grinds, then the next root's two words, the
-  out-of-domain value and the query nonce. The final level reads its fold rounds' words, the final
-  polynomial's `2^yr` words, the query nonce and the closing rounds' `2 yr` words.
-* `curOff n l`: the cursor's offset at level `l`, the sum of the earlier levels' reads.
-* `curField n l code`: a cursor value's offset at the row, by code: `0` at the level's start, `1`
-  after its fold rounds, `2` after the final polynomial and the nonce.
-* `substRes u al r`: the residual `r` with each value `v` of `al` replaced by the word of the slot
-  `u` times `g^x`, `(v, x) ∈ al`. It holds where `r` does when the values are those products
-  (`CursorSound.lean`).
-* `curFam u kind vals curs`: the family of a function whose listed counts `vals` are at the rows of
-  `kind` and whose cursor values `curs` (value number, code) stand at the row's offsets past the
-  stream's word, the slot `u`: `r` holds at each row.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shape

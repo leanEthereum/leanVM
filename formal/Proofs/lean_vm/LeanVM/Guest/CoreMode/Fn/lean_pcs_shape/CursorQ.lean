@@ -36,13 +36,9 @@ import LeanVM.Guest.Program.LeanPcsOpeningProofs
 
 `CursorM r J M` says, of an instance of the levels' loop of `lean_pcs_open`, of a level and of the final
 level: which row its parameters are at (as `ShapeQ`), and that its record holds the cursor of that
-row in the stream `M`.
-
-`cursorM_of`: `CursorM` at every instance and every word passed down to it as its stream (`LkW`), by
-induction on how the word is passed (`cursorM_step`). `lean_pcs_open` owns the stream (`lkSrc_open`):
-it holds its chain's cursors in it (`open_chain`) and passes the chain to level `0`, to its loop and
-to the final level. The loop keeps its chain from one iteration to the next and calls its level on
-the record at its counter.
+row in the stream `M`. `cursorM_of` proves it at every word passed down as the instance's stream
+(`LkW`), by induction on how the word is passed (`cursorM_step`), from `lean_pcs_open`, which owns the
+stream (`lkSrc_open`) and holds its chain's cursors in it (`open_chain`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -99,9 +95,8 @@ variable {r : PRef}
 
 /-! ## The steps -/
 
-/-- **The stream cursor passes down an entered call**, the stream `M` its caller's value `stream` where the
-caller is `lean_pcs_open`, or the stream of the caller's own cursor where the caller is one of the functions the stream
-is passed down to. -/
+/-- **The stream cursor passes down an entered call**: the stream `M` is `lean_pcs_open`'s value `stream`, or the
+stream of the caller's own cursor. -/
 theorem cursorM_step (hS : ShapeSound) (hr : r.Ok) {I J : Inst} {fI : FnId} {σI : Val} {fnI : Fn}
     {es : List Ev} {vs : List V} {c : Call} (K : KidCtx r I J fI σI fnI es vs c) {M : E}
     (hM : fI = fn_idx% «lean_pcs_open» ∧ M = σI openStream ∨ fI ∈ passedFns ∧ CursorM r I M) :

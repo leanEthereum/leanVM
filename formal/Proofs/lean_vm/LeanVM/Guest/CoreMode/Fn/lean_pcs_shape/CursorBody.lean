@@ -22,19 +22,7 @@ import LeanVM.Core.Value.Bits
 
 `lean_pcs_level` and `lean_pcs_final` load the cursor from their record `lv`, pass it to the fold rounds'
 dispatch and go on from the cursor it returns. Each fact is a `Bool` check on the body, which the
-kernel decides, with its soundness on a returning path whose events hold and whose callees are
-valid:
-
-* `foldDispB fn lv ls cur0 cur1 sel F`: the value `cur0` is loaded from `lv` at `LV_CURSOR`, the
-  selector `sel` from `ls` at `LS_GRIND`, and a top-level dispatch on `sel` over the fold rounds'
-  specializations takes `cur0` and the constant `g^F` and returns `cur1` (`foldDisp_sound`:
-  `cur1 = cur0 · g^(s F)`, `s` the words a round reads at the grind `ls` holds);
-* `msgDispB fn ysel cur1 cur2`: a top-level dispatch on `ysel` over the final polynomial's messages
-  takes `cur1` and returns `cur2` (`msgDisp_sound`: `cur2 = cur1 · g^(2^(y + 1) + 1)` at
-  `ysel = g^y`);
-* `nextCurB fn lv cur1 k`: the body stores `cur1 · g^k` in the next record, at `lv · g^LEAN_PCS_LV`
-  (`nextCur_sound`);
-* `level_adv`: a valid tree of a level with these moves the record's cursor on by its reads.
+kernel decides, sound on a returning path whose events hold and whose callees are valid.
 -/
 
 namespace LeanVM.Guest.EndExec

@@ -16,13 +16,14 @@ import LeanVM.Core.Memory.SizeTotal
 /-!
 # Call sites that know their dispatch
 
-`Res.sitesB p body` checks every call statement of a body, but a dispatch's callees all alike.
-`sitesXB p body` gives the check the dispatch's selector `x` and the callee's place `j` in its list
-(`some (x, j)`; `none` at a plain call). On a path, a call is at a site, and a dispatch's is the
-callee at `σ x = g^j` (`walk_sitesX`): so a callee's identity fixes the selector's exponent at its
-caller's instance.
+`Res.sitesB p body` checks every call statement of a body, a dispatch's callees all alike.
+`sitesXB p body` also gives the check the dispatch's selector `x` and the callee's place `j` in its
+list (`some (x, j)`; `none` at a plain call). On a path a dispatch's call is the callee at
+`σ x = g^j` (`walk_sitesX`), so a callee's identity fixes the selector's exponent at its caller's
+instance.
 
-`retIs n`, checked on every statement of a body (`stmtsAll`), gives every returning path `n` values (`retIs_len`).
+`retIs n`, checked on every statement of a body (`stmtsAll`), gives every returning path `n` values
+(`retIs_len`).
 -/
 
 namespace LeanVM.Guest.EndExec

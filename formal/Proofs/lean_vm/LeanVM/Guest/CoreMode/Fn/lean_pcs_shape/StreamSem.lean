@@ -34,17 +34,12 @@ import Std.Tactic.BVDecide.Normalize.Prop
 # The contracts of the functions with a passed stream meet
 
 The levels' loop, the two levels and the final level have a contract with no entry set and a return
-set (`streamSem`), the final level's empty; `lean_pcs_open` has none and calls three of
-them. A contract in sight of a row's body is a row's (`rowKnown`), so nothing is asked written
-before a call, and a row's obligations are the slot counts and its own return set (`row_semF`, the
-set as a hypothesis). Each call site's callee has no contract or is listed with the site's counts
-(`stream_sites`, the kernel's check of the five bodies), and each of the four has its parameters'
-count and its `ret` statements' (`stream_own`). `lean_pcs_open`'s body sees the rows and `calleeKnown`,
-the callees with a contract registered elsewhere (`lean_pcs_open_loop1`): such a registration makes
-`stream_sites` false until the callee is listed there. The bodies of the two levels and of
-`lean_pcs_final` see the rows and their tree (`treeKnown`), whose contract `leanPcsTreeSem` has an entry set:
-the windows' cells behind the queries' pointers, written by `level_positions` before the tree's call
-(`lean_pcs_level_tree`, `lean_pcs_final_tree`).
+set (`streamSem`), the final level's empty; `lean_pcs_open` has none and calls three of them. So a
+row asks nothing written before a call, and its obligations are the slot counts (`stream_sites`,
+`stream_own`, the kernel's checks of the five bodies) and its own return set (`row_semF`). The
+callees with a contract registered elsewhere have an entry set, written before their call: a level's
+tree (`treeKnown`) and `lean_pcs_open_loop1` (`calleeKnown`). Such a registration makes `stream_sites`
+false until the callee is listed there.
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shape
@@ -303,13 +298,9 @@ private theorem level_semFnOk (hSh : ShapeSound) {e : ℕ × ℕ × FnId × FnId
       (tree_post fun p hm ↦ hp p (List.mem_append_right _ hm)) es vs hw y (hpost _ _ _ hy))
 
 /-- **Their semantic contracts' obligations**, given `lean_pcs_shape`'s meaning: the four with a row
-(`row_semF`), each return set written at return (`open_loop0_ret`, and `lean_pcs_level_ret` for the two
-levels of `level_semFnOk`, on the callees' static guarantees of `semPosts`; `lean_pcs_final` has none),
-and the tree's entry set written before a level's call of it and `lean_pcs_final`'s (`lean_pcs_level_tree`,
-`lean_pcs_final_tree`, on `level_positions`' pointer runs); and `lean_pcs_open`, which has
-no contract: a callee of it with one is a row, which asks nothing written, or `lean_pcs_open_loop1`,
-whose entry set is written before its call (`open_call_loop1`, on `plus_one_run`'s and `lean_pcs_final`'s
-static runs). -/
+(`row_semF`), each return set written at return and the tree's entry set before its call; and
+`lean_pcs_open`, which has no contract, `lean_pcs_open_loop1`'s entry set written before its call
+(`open_call_loop1`). -/
 theorem streamSem_ok (hSh : ShapeSound) : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_cons, List.not_mem_nil, or_false] at hc

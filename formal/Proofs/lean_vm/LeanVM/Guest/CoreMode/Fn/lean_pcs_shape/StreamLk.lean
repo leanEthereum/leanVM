@@ -20,12 +20,9 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # The passed stream's families, sound
 
-What `LkFnOk` asks of a function with a passed stream, at an honest instance and a word `M` passed
-down to it as its stream (`LkW`): its family's residuals hold at a valuation whose ghost is `M`.
-
-* The levels' and the final level's are the cursor families' (`level1_fam`, `level0_fam`,
-  `final_fam`): the record's cursor is `M` moved on to the level (`cursorM_of`).
-* The levels' loop reads nothing through the stream: its family accepts no residual.
+`LkFnOk` asks of a function with a passed stream, at an honest instance and a word `M` passed down
+to it as its stream (`LkW`), that its family's residuals hold at a valuation whose ghost is `M`. At
+a level the record's cursor is `M` moved on to the level (`cursorM_of`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_shape

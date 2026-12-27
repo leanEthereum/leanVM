@@ -31,16 +31,8 @@ import LeanVM.Guest.Program.LeanPcsOpeningProofs
 
 `shapeQ_all`: `ShapeQ` at every honest instance, by `Res.insts_down` (`insts_all`). A step from a
 caller to a callee (`shapeQ_step`) reads the callee's parameters off the caller's call site, a check
-of the caller's body the kernel decides (`open_sites`, `loop0_sites`, `loop1_sites`, `level0_sites`, `level1_sites`,
-`final_sites`):
-
-* `lean_pcs_open` holds the record its dispatch's `lean_pcs_shape` wrote (`open_size`: the callee's relation,
-  from the instance's valid tree, and `ShapeSound`). It passes `shape · g^LEAN_PCS_HEAD` to level `0` and
-  to its loops, with the bound `shape[SH_MID] · g`, and `levels · last^LEAN_PCS_LS` with `shape[SH_YR]`
-  to the final level.
-* A loop passes `levels · xl^LEAN_PCS_LS` to its level, and itself on with its counter one step up, below
-  its bound (`loop_ctr_lt`).
-* A level passes the words it loads from its cells to its tree.
+of the caller's body the kernel decides. `lean_pcs_open` holds the record its dispatch's
+`lean_pcs_shape` wrote (`open_size`, by `ShapeSound`).
 -/
 
 namespace LeanVM.Guest.EndExec

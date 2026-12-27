@@ -26,10 +26,9 @@ import LeanVM.Core.Value.Bits
 
 `main` builds the exponent tables once (`exponent_tables`) and passes
 `tabs = g_squares · g^WIN_TAB_AT` to its loop over the raw leanPCS statement. From there every
-function passes the same word on: `verify_lean_pcs_statement`, its loop, `lean_pcs_claim_opening_proof`,
-`lean_pcs_open`, its loop over the levels, a level. `TabC` says, at an instance of each, that its `tabs`
-parameter holds the window and split tables (`WinTabs`, `SplitTabs`); `tabC_all` gives it at every
-honest instance, and `tabsAll` is what `PqPre.lean` assumes (`TabsAll`).
+function down to a level passes the same word on. `TabC` says, at an instance of each, that its
+`tabs` parameter holds the window and split tables (`WinTabs`, `SplitTabs`); `tabC_all` gives it at
+every honest instance, and `tabsAll` is what `PqPre.lean` assumes (`TabsAll`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -44,9 +43,8 @@ open LeanVM.Protocol.Verifier (gen)
 /-- The window and split tables at `t`. -/
 def TabsAt (rd : Reader) (t : E) : Prop := WinTabs rd t ∧ SplitTabs rd t
 
-/-- **The tables at an instance's `tabs` parameter**, by function: `main`'s loop over the raw
-leanPCS statements, `verify_lean_pcs_statement`, its loop, `lean_pcs_claim_opening_proof`, `lean_pcs_open`, its loop
-over the levels, a level. -/
+/-- **The tables at an instance's `tabs` parameter**, by function, from `main`'s loop over the raw
+leanPCS statement down to a level. -/
 def TabC (r : PRef) (J : Inst) : Prop :=
   (∀ σ bufs kids, J.t = .node fn_idx% «main_loop5» σ bufs kids → TabsAt r.img.read (σ (.n 5))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «verify_lean_pcs_statement» σ bufs kids →

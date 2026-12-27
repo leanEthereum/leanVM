@@ -32,17 +32,8 @@ import LeanVM.Guest.Program.LeanPcsOpeningProofs
 
 `lean_pcs_open` hints its stream whole and stores it as the cursor of its chain's first record. Each
 level loads the cursor from its record, reads its words through it and stores the cursor past them
-in the next record.
-
-* `levelReads n l`, `streamCursorAt n l`: the words level `l` of an opening proof of `2^n` words
-  reads, and the cursor's offset at its start, in the verifier's numbers (`curOff_eq`: the tables'
-  `curOff`).
-* `ChainAt rd chain M n`: record `i` of the chain holds the cursor `M · g^(streamCursorAt n i)`, for
-  every level `i`.
-* `open_chain`: at an honest instance of `lean_pcs_open` the chain's records hold its stream's cursors.
-  Record `0` is `lean_pcs_open`'s own store; a level's valid tree moves the cursor on by its reads
-  (`level_adv`), level `0`'s by its call in `lean_pcs_open`, the others' by induction along the loop's
-  valid tree (`loop_adv`).
+in the next record: a level's valid tree moves the cursor on by its reads (`level_adv`), along the
+loop's valid tree (`loop_adv`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -58,10 +49,9 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- **The words level `l` of an opening proof of `2^n` words reads from the stream**: its fold
-rounds' words, two a round, three where it grinds; then, before the final level, the next root's two
-words, the out-of-domain value and the query nonce, and at the final level the final polynomial, the
-query nonce and the closing rounds' words. -/
+/-- **The words level `l` of an opening proof of `2^n` words reads from the stream**: two a fold
+round, three where it grinds, then the next root's two words, the out-of-domain value and the query
+nonce, or at the final level the final polynomial, the query nonce and the closing rounds' words. -/
 def levelReads (n l : ℕ) : ℕ :=
   (if levelFoldGrind n l = 0 then 2 else 3) * levelFold l +
     if l + 1 = levelCount n then 2 ^ residualVars n + 1 + 2 * residualVars n else 4
