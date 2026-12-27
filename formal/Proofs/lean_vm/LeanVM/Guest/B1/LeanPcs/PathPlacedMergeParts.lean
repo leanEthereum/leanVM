@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathPlacedMergeParts
 
-  `lean_pcs_path`, placed, at a tie that parts below the cap: the statements, the calls and the loads.
+  `lean_pcs_path`, placed, at a tie that parts below the cap: the statements, the calls and the
+  loads.
 -/
 
 module
@@ -20,17 +21,7 @@ import LeanVM.Guest.ValRef
 At a tie `3 + d` the path is hashed up to the level where it parts from the path before: a
 `shake_window` call for each whole window below that level, a `shake_part` call when the level is
 inside a window, then `lean_pcs_same_digest` on the path's node there and its owner's sibling.
-
-* `SameDigestPlacedHyp`: `lean_pcs_same_digest`'s placed lemma, as the merge takes it;
-* `mergePre`, `mergePre_eq` and `mergePre_*`: the body before its return, around its walk, its
-  part and its call, and what the placed framework asks of its statements;
-* `partKid`, `sameKid`, `mergeKid`, `mergeKid_dem`: the calls, complete;
-* `mergeCall`, `mergePre_calls`, `mergePre_disp`: the frames the body sets up at its honest
-  values;
-* `mergeTie`, `mergeM`, `mergeLoads_held`: what the guest's checks give of the tie, the honest
-  call, and its loads held on a memory that holds the layout, the demand and the runs;
-* `loads_in_region`: loads held on every memory that holds a layout read the layout's region;
-* `flatten_merge_pops`: the callees' pops in a row.
+This file gives the body's statements, calls, frames and loads.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -112,8 +103,7 @@ def mEnd (d w : ℕ) : List Stmt :=
     .atom (.load (.n (ppMergeY d w + 7)) ppRec recRest),
     .atom (.const (.n (ppMergeY d w + 8)) (word 0 0))]
 
-/-- **`lean_pcs_path`'s statements before its return, at a tie `3 + d`**: around the owner's hint, the
-walk, the part and `lean_pcs_same_digest`'s call. -/
+/-- **`lean_pcs_path`'s statements before its return, at a tie `3 + d`.** -/
 def mergePre (d w : ℕ) : List Stmt :=
   mHead d w ⧺ (([ppOwnerHint d] : List Stmt) ⧺ (mOwner d w ⧺
     (leanPcsWalkT ppLeaf ppWins ppRec (ppI w d) (ppMergeK d) ⧺ (ppPartT d w ⧺ (mMid d w ⧺
@@ -159,8 +149,8 @@ theorem mMid_quiet : (mMid d w).all quietB = true := rfl
 
 theorem mEnd_quiet : (mEnd d w).all quietB = true := rfl
 
-/-- What the body filters to, by a filter that keeps no quiet statement: the owner's hint, the
-walk, the part and the call. -/
+/-- A filter that keeps no quiet statement keeps, of the body, only the owner's hint, the walk, the
+part and the call. -/
 theorem mergePre_filterMap {β : Type} (g : Stmt → Option β)
     (hq : ∀ l : List Stmt, l.all quietB = true → l.filterMap g = []) :
     (mergePre d w).filterMap g = [ppOwnerHint d].filterMap g ++
@@ -170,7 +160,7 @@ theorem mergePre_filterMap {β : Type} (g : Stmt → Option β)
   simp only [List.filterMap_append, hq _ (mHead_quiet d w), hq _ (mOwner_quiet d w),
     hq _ (mMid_quiet d w), hq _ (mEnd_quiet d w), List.nil_append, List.append_nil]
 
-/-- What the part filters to: what its dispatch and its load do. -/
+/-- Such a filter keeps, of the part, only its dispatch. -/
 theorem ppPartT_filterMap {β : Type} (g : Stmt → Option β)
     (hq : ∀ l : List Stmt, l.all quietB = true → l.filterMap g = []) :
     (ppPartT d w).filterMap g = if ppB d = 0 then [] else (ppPartD d w).filterMap g := by
@@ -195,7 +185,7 @@ theorem mergePre_st : (mergePre d w).all pathStB = true := by
     leanPcsWalkT_st, ppPartT_st, quiet_st (mMid_quiet d w), h2, quiet_st (mEnd_quiet d w),
     Bool.and_self]
 
-/-- The body's skeleton: the owner's entry, a frame a window, the part's and
+/-- The body's skeleton: the owner's hint, a frame for each window, the part's and
 `lean_pcs_same_digest`'s. -/
 theorem mergePre_popSD : (mergePre d w).filterMap popSD =
     some ("lean_pcs_owners", Dest.stack [.n (ppOwner d)]) :: (List.replicate (ppI w d) none ++
@@ -247,8 +237,8 @@ def partRunE (cert : FnId → V → ℕ) (a fp : ℕ) : ℕ :=
 def partRunW (p : Walked) (n a : ℕ) : List E :=
   shakeRunW (partBits a) (partLevels a) (p.nodes.getD (qw * n) default) (p.siblings.drop (qw * n))
 
-/-- **The part's call**, above `n` whole windows: the arm `a` of `shake_part`, on the node above
-the windows, which it reads; it returns the pointer to its run and the run's words. -/
+/-- **The part's call**, above `n` whole windows: the arm `a` of `shake_part` reads the node above
+the windows and returns the pointer to its run and the run's words. -/
 def partKid (cert : FnId → V → ℕ) (p : Walked) (leafE n a : ℕ) : KidO :=
   ⟨shakePartNames.getD a 0, true,
     fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE n (ps.getD (n - 1) 0))],
@@ -268,13 +258,13 @@ def mergeKid (cert : FnId → V → ℕ) (p : Walked) (leafE n nr a : ℕ) (node
     (v : ℕ) : KidO :=
   if v < n then winKid cert p leafE v else if v < nr then partKid cert p leafE n a else sameKid node
 
-/-- The words of the merge's calls' frames. -/
+/-- The words of the frame of the merge's call `v`. -/
 def mergeB (q n nr a v : ℕ) : ℕ :=
   if v < n then LeanVM.Guest.Deployed.fs (shakeWindowNames.getD (pathWindow q v) 0)
   else if v < nr then LeanVM.Guest.Deployed.fs (shakePartNames.getD a 0)
   else LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_same_digest»
 
-/-- The words of the frames of the merge's calls. -/
+/-- The words of the frames of all the merge's calls. -/
 def mergeWords (q n nr a : ℕ) : ℕ := ((List.range (nr + 1)).map (mergeB q n nr a)).sum
 
 theorem mergeKid_taken (p : Walked) (leafE n nr a : ℕ) (node : Digest320) (v : ℕ) :
@@ -433,8 +423,8 @@ theorem mergePre_disp {rd : Reader} {σ : Val} {M : MergeV} (hA : PpMergeAt rd �
 variable {X : Lvl} {A : Adr} {P : Pos} {L : Main.Layout}
 
 /-- **What the guest's checks give of a path that parts `d` levels below the cap's leaves**: the
-level is in the tree; a path is before it, from which it parts there; and its owner is an earlier
-path that hashes the level, parts from it there and has its node there as sibling. -/
+level is in the tree, the path parts there from the path before, and its owner is an earlier path
+that hashes the level, parts from it there and has its node there as sibling. -/
 theorem mergeTie {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
     (hwalk : WalkOk treeHash capf flag (qw * X.w) (qw * X.w + X.cd) X.ws) {j : ℕ}
     (hj : j < X.ws.length) {d : ℕ} (htie : (X.path j).tie = .level d) :
@@ -462,9 +452,8 @@ theorem mergeTie {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop
     rw [Nat.add_sub_cancel]
     exact ⟨hd, Nat.succ_pos k, hpartsP, hoj, hhashO, hpartsO, hsibO⟩
 
-/-- **The honest call of `lean_pcs_path` at a tie `3 + d`**, path `j` after path `jp`, its runs at the
-addresses `r`, the
-split tables behind `tabs`. -/
+/-- **The honest call of `lean_pcs_path` at a tie `3 + d`**, path `j` after path `jp`, its runs at
+the addresses `r`, the split tables behind `tabs`. -/
 def mergeM (X : Lvl) (A : Adr) (P : Pos) (j jp d : ℕ) (tabs : E) (r : ℕ → ℕ) : MergeV where
   d := d
   w := X.w
@@ -738,8 +727,7 @@ theorem loads_in_region {Lall : Main.Layout} {loads : Loads}
 
 /-! ## The pops -/
 
-/-- **The merge's callees' pops, in a row, are the path's siblings'**: the whole windows', the
-part's, and none of `lean_pcs_same_digest`. -/
+/-- **The merge's callees' pops, in a row, are the path's siblings'.** -/
 theorem flatten_merge_pops {PKf : ℕ → List Pop} {sibs : List Digest320} {n b nr : ℕ}
     (hlen : sibs.length = qw * n + b) (hnr : nr = if b = 0 then n else n + 1)
     (hw : ∀ v < n, PKf v = shakePops ((sibs.drop (qw * v)).take qw))

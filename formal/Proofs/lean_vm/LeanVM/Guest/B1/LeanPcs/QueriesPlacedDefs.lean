@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.QueriesPlacedDefs
 
-  What the placed lemmas of `lean_pcs_queries` and its loop are stated on: the words an iteration reads,
-  the boundaries they take, and the tools to compose them.
+  What the placed lemmas of `lean_pcs_queries` and its loop are stated on: the words an iteration
+  reads, the boundaries they take, and the tools to compose them.
 -/
 
 module
@@ -19,15 +19,8 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 /-!
 # `lean_pcs_queries`' loop, placed: the statements' vocabulary
 
-* `WalkIn L X A P ews j`: the layout holds what the iterations from `j` on read of their callers
-  and of the paths before `j`.
-* `loopArgs`, `LoopOut`: the loop's arguments and results at an iteration: nothing returned, no
-  layout, its demand the records from its own on (they hold addresses inside its block).
-* `iterLoads`: the words an iteration's own statements load.
-* The boundaries, as named hypotheses: `LeafPlacedHyp` (the leaves' placed lemma),
-  `PathPlacedHyp` (`lean_pcs_path`'s), `IterHonest` (the iteration's honest valuation, on the relation).
-* `CompleteAtDem.monoN`, `CompleteAtLRDem.monoN`: a weaker predicate on the valid trees of the
-  function.
+What the iterations read (`WalkIn`), the loop's arguments and results, and the boundaries the
+placed lemmas take as named hypotheses: `LeafPlacedHyp`, `PathPlacedHyp` and `IterHonest`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -71,11 +64,8 @@ theorem CompleteAtLRDem.monoN {κ : ℕ} {f : FnId} {Lin : ℕ → Main.Layout} 
 
 /-! ## What the iterations read -/
 
-/-- **The layout holds what the iterations from `j` on read**: the tables and what the rows fold by;
-the windows pointer `0` of the record before the first; of every query its windows pointer, its
-mark (the path's place in the walk) and its fold; every path's windows; the cap leaf and flag of
-every path whose tie reaches the cap; and of the paths before `j` their leaf's node, their record's
-cells from `REC_WINS`, their run pointers and their runs. -/
+/-- **The layout holds what the iterations from `j` on read** of their callers and of the paths
+before `j`. -/
 structure WalkIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (ews : List E) (j : ℕ) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   eqw : (A.eqwE, ews) ∈ L
@@ -98,8 +88,9 @@ def loopArgs (A : Adr) (n j : ℕ) : List E :=
   [gen ^ j, gen ^ n, ptr A.linksE, ptr A.queriesE, gen ^ (n - 1), ptr A.eqwE,
     ptr A.sqE * gen ^ winTabAt, ptr A.capE, ptr A.flagsE]
 
-/-- **The loop's results from iteration `j` of `n`**: nothing returned, no layout; its demand the
-`LEAN_PCS_REC · (n - j)` cells of the records from path `j`'s on. -/
+/-- **The loop's results from iteration `j` of `n`**: nothing returned, no layout, and as its
+demand the `LEAN_PCS_REC · (n - j)` cells of the records from path `j`'s on, which hold addresses
+inside its block. -/
 def LoopOut (A : Adr) (n j : ℕ) : ℕ → List E → Main.Layout → Main.Layout → Prop :=
   fun _ rets Lout Ldem ↦ rets = [] ∧ Lout = [] ∧
     ∃ W : List E, W.length = leanPcsRec * (n - j) ∧ Ldem = [(A.recE j, W)]
@@ -116,10 +107,9 @@ def iterLoads (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Loads :=
 
 /-! ## The boundaries -/
 
-/-- **The leaves' placed lemma**, as a hypothesis: on what the rows fold by and
-the query's fold cell, which it writes, `lean_pcs_leaf` returns the address `fp + off` of the run of its
-frame that holds the leaf's node, `leafRun row`, by a tree that pops the row's cells and is exact,
-within its frame. -/
+/-- **The leaves' placed lemma**, as a hypothesis: `lean_pcs_leaf` writes the query's fold cell and
+returns the address `fp + off` of the run of its frame that holds the leaf's node, `leafRun row`,
+by a tree that pops the row's cells and is exact, within its frame. -/
 def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun : List K → List E)
     (off : ℕ) : Prop :=
   ∀ (j : ℕ) (eqwE queryE : ℕ) (Lin : Main.Layout), j < X.ws.length → (eqwE, ews) ∈ Lin →
@@ -130,8 +120,8 @@ def LeafPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (ews : List E) (leafRun 
       (PopsExact [("lean_pcs_rows", Prover.leafCells (X.path j).leaf)])
       (LeanVM.Guest.Deployed.fs (leafFn X.i))
 
-/-- **`lean_pcs_path`'s placed lemma**: on a layout that holds what path `j` reads, at the path's tie,
-it returns `0` and its shake calls' runs, demands the record's run pointers, pops the path's
+/-- **`lean_pcs_path`'s placed lemma**: on a layout that holds what path `j` reads, at the path's
+tie, it returns `0` and its shake calls' runs, demands the record's run pointers, pops the path's
 entries and is exact, within `B j` words. -/
 def PathPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (B : ℕ → ℕ) : Prop :=
   ∀ (j : ℕ) (A : Adr) (P : Pos) (L : Main.Layout), j < X.ws.length → PathIn L X A P j →
@@ -139,10 +129,10 @@ def PathPlacedHyp (cert : FnId → V → ℕ) (X : Lvl) (B : ℕ → ℕ) : Prop
       (leanPcsPathName (X.path j).tie.code X.w) (fun _ ↦ L) (pathArgs A P j) (PathOut X A j)
       (PopsExact (pathPops (X.path j))) (B j)
 
-/-- **The iteration's honest valuation** (the relation level's): on a memory that holds the
-iteration's loads there is a valuation of the loop's parameters at which its statements before the
-next call hold, their loads among `iterLoads`, and whose words at the slot, the tie, the calls and
-the guard are the honest ones. -/
+/-- **The iteration's honest valuation**: on a memory that holds the iteration's loads there is a
+valuation of the loop's parameters at which its statements before the next call hold, their loads
+among `iterLoads`, and whose words at the slot, the tie, the calls and the guard are the honest
+ones. -/
 def IterHonest (X : Lvl) (n : ℕ) : Prop :=
   ∀ (j : ℕ) (A : Adr) (P : Pos) (rd : Reader), j < n → LowDef 16 rd →
     ∃ σ : Val, pqLoopParams.map σ = loopArgs A n j ∧

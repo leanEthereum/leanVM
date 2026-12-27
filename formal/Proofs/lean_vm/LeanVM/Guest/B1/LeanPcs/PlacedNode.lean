@@ -21,23 +21,8 @@ import Mathlib.Data.List.GetD
 
 A function counted by its tree (a `Shp.node`) has a placed lemma whose tree is the node at its
 honest valuation. The node's shape, its pops and its exactness follow from its callees', by
-induction on the calls.
-
-* `splice_sameStreams`: a path's entries, with callees' entries that agree stream by stream
-  spliced in, agree stream by stream. `kidsValid_of_node`: a valid node's callees' trees are valid
-  at its calls.
-* **`placedT_node`**: a valid node, exact, whose entered callees' trees are placed at the shapes
-  `shps`, popping `pops`, in call order, and whose calls not entered pop nothing, is placed at
-  `.node f heap shps`, popping its path's entries with `pops` spliced in. `placedT_node2`: its
-  form for two calls.
-* `KidT names shps pops`: one predicate for every callee's tree, which a composition over callees
-  of one predicate gives: for some `j`, the tree is named `names[j]` and placed at `shps[j]`,
-  popping `pops[j]`. `KidsSame`: calls of one function have one shape and one list of pops, so a
-  tree of `KidT` is read by its name (`KidT.at`); `kidsSame_of_nodup`: distinct functions.
-* **`placedT_flat`**: `placedT_node` for a flat body `pre ⧺ [.ret vs]` whose callees' trees are of
-  `KidT`: the node is placed at `.node f heap shps`, popping the body's skeleton with `pops`
-  spliced in. `exactAt_flat`: the node is exact where its path's events are; `forall₂_taken`: the
-  condition on the calls not entered, where every call is entered.
+induction on the calls (`placedT_node`, and `placedT_flat` for a flat body whose callees' trees
+are all of the one predicate `KidT`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -91,9 +76,6 @@ theorem kidsValid_of_node {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some 
   rw [hw'.1]
   exact hkv
 
-/-- **The callees of a valid node, placed in call order**: where each entered callee's tree is
-placed at its shape, popping its entries, and a call not entered pops nothing, the trees have the
-shapes, pop the entries stream by stream and are exact at every node. -/
 private theorem kids_placed : ∀ {cs : List Call} {ks : List Tree} {shps : List Shp}
     {pops : List (List Pop)}, Tree.KidsValid coreProgram rd σ cs ks →
     KidsT cs (List.zipWith (PlacedT · · rd) shps pops) ks →
@@ -118,9 +100,9 @@ private theorem kids_placed : ∀ {cs : List Call} {ks : List Tree} {shps : List
   | _ :: _, [], _, _, h, _, _, _ => h.elim
   | _ :: _, _ :: _, [], _, _, _, .cons _ _, hl => (Nat.succ_ne_zero _ hl.symm).elim
 
-/-- **A valid node whose callees' trees are placed is placed.** The node is exact; each entered
-callee's tree is placed at its shape of `shps`, popping its entries of `pops`, in call order; a
-call not entered pops nothing. Then the node has the shape `.node f heap shps`, pops its path's
+/-- **A valid node whose callees' trees are placed is placed.** If the node is exact, each entered
+callee's tree is placed at its shape of `shps`, popping its entries of `pops`, in call order, and a
+call not entered pops nothing, then the node has the shape `.node f heap shps`, pops its path's
 entries with `pops` spliced in, and is exact at every node. -/
 theorem placedT_node {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {bufs : List ℕ}
     {ks : List Tree} {args rets : List E}
@@ -145,9 +127,7 @@ theorem placedT_node {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {
   · rw [Tree.pops_node hf hw]
     exact splice_sameStreams es hP
 
-/-- **A valid node of two calls whose entered callees' trees are placed** (`placedT_node`): with
-its own entries `own` popped before its calls, it is a tree of the node's shape, popping `own`
-then its callees' entries, exact at every node. A call not entered pops nothing. -/
+/-- **`placedT_node` for two calls**, the node's own entries `own` popped before its calls. -/
 theorem placedT_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hpin : Stmt.blockNextOk isComputed pinsInverse fn.body = true) {bufs : List ℕ}
     {ks : List Tree} {args rets : List E}
@@ -170,7 +150,7 @@ theorem placedT_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
 /-! ## Callees' trees of one predicate -/
 
 /-- **A callee's tree, by its name**: for some `j`, the tree is named `names[j]` and placed at
-`shps[j]`, popping `pops[j]`. One predicate for every callee of a node. -/
+`shps[j]`, popping `pops[j]`. -/
 def KidT (names : List FnId) (shps : List Shp) (pops : List (List Pop)) (rd : Reader)
     (t : Tree) : Prop :=
   ∃ j, t.name = names.getD j 0 ∧ PlacedT (shps.getD j (.skip 0)) (pops.getD j []) rd t
@@ -180,15 +160,14 @@ def KidsSame (names : List FnId) (shps : List Shp) (pops : List (List Pop)) : Pr
   ∀ i < names.length, ∀ j < names.length, names.getD i 0 = names.getD j 0 →
     shps.getD i (.skip 0) = shps.getD j (.skip 0) ∧ pops.getD i [] = pops.getD j []
 
-/-- Distinct functions. -/
+/-- Distinct functions are `KidsSame`. -/
 theorem kidsSame_of_nodup {names : List FnId} (h : names.Nodup) (shps : List Shp)
     (pops : List (List Pop)) : KidsSame names shps pops := fun i hi j hj e ↦ by
   rw [List.getD_eq_getElem _ _ hi, List.getD_eq_getElem _ _ hj] at e
   obtain rfl := (List.Nodup.getElem_inj_iff h).mp e
   exact ⟨rfl, rfl⟩
 
-/-- Callee `j`'s tree, by its name: a tree of `KidT` is placed at a shape of `shps`, so it is
-named as one of `names`. -/
+/-- A tree of `KidT` named `names[j]` is placed at `shps[j]`, popping `pops[j]`. -/
 theorem KidT.at {names : List FnId} {shps : List Shp} {pops : List (List Pop)}
     (hsame : KidsSame names shps pops) (hl : shps.length = names.length) {t : Tree}
     (h : KidT names shps pops rd t) {j : ℕ} (hj : j < names.length)
@@ -206,7 +185,6 @@ theorem KidT.at {names : List FnId} {shps : List Shp} {pops : List (List Pop)}
   rw [← es, ← ep]
   exact hp
 
-/-- The callees' trees of one predicate, each read by its call, are placed in call order. -/
 private theorem kidsT_zip {T : Tree → Prop} : ∀ {cs : List Call} {ks : List Tree}
     {shps : List Shp} {pops : List (List Pop)} {m : ℕ}, Tree.KidsValid coreProgram rd σ cs ks →
     KidsT cs (List.replicate m T) ks → cs.length ≤ m → shps.length = cs.length →
@@ -237,7 +215,7 @@ theorem exactAt_flat {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {
     ExactAt coreProgram rd f σ :=
   exactAt_of_walk hf (hb ▸ walk_flat σ vs pre hflat hdo) hex
 
-/-- The condition on the calls not entered, where every call is entered. -/
+/-- Where every call is entered, no call has to pop nothing. -/
 theorem forall₂_taken : ∀ {cs : List Call} {pops : List (List Pop)},
     cs.map (·.taken) = List.replicate pops.length true →
     List.Forall₂ (fun (c : Call) (p : List Pop) ↦ c.taken = false → p = []) cs pops
@@ -248,12 +226,10 @@ theorem forall₂_taken : ∀ {cs : List Call} {pops : List (List Pop)},
   | [], _ :: _, h => by simp [List.replicate_succ] at h
   | _ :: _, [], h => by simp at h
 
-/-- **A flat body's node whose callees' trees are of one predicate is placed.** The body is
-`pre ⧺ [.ret vs]`, flat; the node is valid at a valuation whose dispatches are in range, and
-exact; its calls are of the functions `names`, in call order, calls of one function having one
-shape and one list of pops; each entered callee's tree is of `KidT names shps pops`; a call not
-entered pops nothing. Then the node has the shape `.node f heap shps`, pops the body's skeleton
-with `pops` spliced in, and is exact at every node. -/
+/-- **A flat body's node whose callees' trees are of one predicate is placed**: `placedT_node` for
+a body `pre ⧺ [.ret vs]` whose calls are of the functions `names`, in call order, each entered
+callee's tree of `KidT names shps pops` (`KidsSame`). The node pops the body's skeleton with
+`pops` spliced in. -/
 theorem placedT_flat {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) {pre : List Stmt}
     {vs : List V} (hb : fn.body = pre ⧺ [.ret vs]) (hflat : pre.all LeanVM.Core.Stmt.flat = true)
     (hnd : pre.all Digest.flatND = true) {bufs : List ℕ} {ks : List Tree} {args rets : List E}

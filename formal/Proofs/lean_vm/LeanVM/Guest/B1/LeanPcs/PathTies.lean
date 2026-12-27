@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathTies
 
-  What `lean_pcs_path` establishes of one walked path of a leanPCS level, by its tie, and the level's
-  walk from its paths one at a time.
+  What `lean_pcs_path` establishes of one walked path of a leanPCS level, by its tie, and the
+  level's walk from its paths one at a time.
 -/
 
 module
@@ -15,18 +15,10 @@ public import LeanVM.Guest.B1.Opening.WalkPath
 /-!
 # A walked path of a leanPCS level, by its tie
 
-`lean_pcs_queries` walks a level's queries one at a time. For the `j`-th it has the leaf's node, the
-position's windows and the row's fold in the path's record, then calls
-`lean_pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` at the tie `c` the prover hints.
-
-* `PathRecOf`: a walked path's record as later paths read it, on `PathRecAt`, `WinsRun`, `NodeIf`
-  and `RunIf`; `WalkRecs`: the records of the paths walked so far;
-* `MeaningLeanPcsSameDigest`: `lean_pcs_same_digest`, a node's cells and a sibling's are one digest;
-* `PathPre`, `PathAt`: what `lean_pcs_path` starts from at the `j`-th path, and what it establishes of
-  a walked path; `pathOf`: the walked path of the guest's cells;
-* `partsAt_of_windows`: two positions whose windows part at bit `b` of window `i` part at level
-  `qw · i + b`; `tieLevel`: the level of a tie `d` levels below the cap's leaves;
-* **`meaningLeanPcsQueries_of_paths`**: the level's walk from its paths one at a time.
+`lean_pcs_queries` walks a level's queries one at a time: for the `j`-th it puts the leaf's node,
+the position's windows and the row's fold in the path's record, then calls `lean_pcs_path` at the
+tie the prover hints. `PathPre` is what that call starts from, `PathAt` what it establishes, and
+`meaningLeanPcsQueries_of_paths` gives the level's walk from its paths one at a time.
 -/
 
 @[expose] public section
@@ -39,19 +31,15 @@ open _root_.LeanPcs
 
 /-! ## A walked path's record -/
 
-/-- A position's windows as `decode_query_windows` leaves them at `wins`, `w` below a cap of depth
-`cd` then the cap leaf's index: every word read there is the window's, in the exponent
-(`QueryRecsOk`). -/
+/-- A position's windows as `decode_query_windows` leaves them at `wins`: `w` windows below a cap
+of depth `cd`, then the cap leaf's index, each word the window's in the exponent. -/
 def WinsRun (rd : Reader) (wins : E) (q w cd : ℕ) : Prop :=
   FrameRun rd wins (w + 1) fun i ↦ gen ^ qwVal (qw * w + cd) cd q i
 
-/-- **The record of the walked path `p` lies at `rec`**, of a level of `w` windows below a cap of
-depth `cd`, its row's fold `fold`: the windows of its position, its fold, its leaf's node, the
-levels it does not hash, and for each window it hashes a run from its node there along its
-siblings of that window. The leaf's node and the runs are what loads through their pointers read
-(`NodeIf`, `RunIf`): the pointers are addresses of frame runs. The runs cover exactly the levels
-the path hashes, and the path holds one sibling for each of them, so a level its `rest` says it
-hashed has its sibling in the window's run. -/
+/-- **The record of the walked path `p` lies at `rec`**: the windows of its position, its fold, its
+leaf's node, the levels it does not hash, and for each window it hashes a run from its node there
+along its siblings of that window. The runs cover exactly the levels the path hashes, so a level
+its `rest` says it hashed has its sibling in the window's run. -/
 def PathRecOf (rd : Reader) (w cd : ℕ) (rec : E) (p : Walked) (fold : E) : Prop :=
   ∃ r : PathRec, PathRecAt rd rec r ∧ r.fold = fold ∧
     r.rest = qw * w - p.tie.hashed (qw * w) ∧ WinsRun rd r.wins p.leafIndex w cd ∧
@@ -68,19 +56,18 @@ def WalkRecs (rd : Reader) (w cd : ℕ) (links : E) (ws : List Walked) (folds : 
 /-! ## The roles -/
 
 /-- **`lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)`**: a node's three cells (`digestOdd`) and a
-sibling's, its even cells `0`, `1` and `2`, are one digest. -/
+sibling's even cells are one digest. -/
 def MeaningLeanPcsSameDigest : List E → List E → Prop
   | [n0, n1, n2, s0, s1, s2], rets => rets = [] ∧
       ∀ d d' : Digest320, [n0, n1, n2] = digestOdd d → [s0, s1, s2] = digestEven d' → d = d'
   | _, _ => False
 
-/-- **What `lean_pcs_path` starts from**, at the `j`-th path of a level of `w` windows below a cap of
-depth `cd`: `xi = g^j`, the records of the `j` paths `ws` before it lie in `links` after a record
-whose windows pointer is `0`, and the path's record at `rec` holds its position's windows, its
-row's fold and its leaf's node. The record with the windows pointer `0` is what makes a path
-before exist under every tie but the first: each of them loads through the previous record's
-windows. A level walks fewer than `512` paths (`small`), so the witness reads a hinted owner's
-exponent off the word by a logarithm bounded there (`idxLog`). -/
+/-- **What `lean_pcs_path` starts from**, at the `j`-th path: `xi = g^j`, the records of the `j`
+paths `ws` before it lie in `links` after a record whose windows pointer is `0`, and the path's
+record at `rec` holds its position's windows, its row's fold and its leaf's node. Every tie but
+the first loads through the previous record's windows, so the `0` pointer makes a path before
+exist. A level walks fewer than `512` paths (`small`), which bounds the logarithm that reads a
+hinted owner (`idxLog`). -/
 structure PathPre (w cd : ℕ) (rd : Reader) (leaf rec prev links xi tabs : E) (j : ℕ)
     (ws : List Walked) (folds : List E) (q : ℕ) (row : List K) (wins fold : E) : Prop where
   len : ws.length = j
@@ -105,17 +92,16 @@ theorem PathPre.lt {w cd : ℕ} {rd : Reader} {leaf rec prev links xi tabs : E} 
     (h : PathPre w cd rd leaf rec prev links xi tabs j ws folds q row wins fold) : j < ordG :=
   lt_of_lt_of_le h.small (by decide)
 
-/-- **What `lean_pcs_path` establishes of the walked path `p`**, the `j`-th among `ws`: it passes the
-guest's checks among `ws` and itself (`Walked.Ok`), its record is the one at `rec`, and under the
-tie at one position its fold is that of the path before. -/
+/-- **What `lean_pcs_path` establishes of the walked path `p`**, the `j`-th among `ws`: it passes
+the guest's checks (`Walked.Ok`), its record is the one at `rec`, and under the tie at one position
+its fold is that of the path before. -/
 def PathAt (w cd : ℕ) (rd : Reader) (rec cap flags : E) (j : ℕ) (ws : List Walked)
     (folds : List E) (fold : E) (p : Walked) : Prop :=
   p.Ok treeHash (capLeafAt rd cap) (capLeafFlag rd flags) (qw * w) (qw * w + cd) (ws ++ [p]) j ∧
     PathRecOf rd w cd rec p fold ∧ (p.tie = .same → ∃ k, j = k + 1 ∧ fold = folds.getD k 0)
 
 /-- **The walked path of the guest's cells**: the position `q`, the row `row`, the tie of number
-`c`, the owner `o` and the siblings `sibs` of the levels it hashes, of `w` windows below the
-cap. -/
+`c`, the owner `o` and the siblings `sibs` of the levels it hashes. -/
 def pathOf (w c o q : ℕ) (row : List K) (sibs : List Digest320) : Walked :=
   walkedBy treeHash (qw * w) (Tie.ofCode c) o ⟨q, row, sibs⟩
 
@@ -131,9 +117,7 @@ theorem tieLevel {w d : ℕ} (hd : d < qw * w) :
   rw [qw_eq] at hd ⊢
   omega
 
-/-- **Two positions whose windows part at bit `b` of window `i` part at level `qw · i + b`**: the
-same windows above window `i` and the same cap leaf, the same bits of window `i` above `b`, which
-is `0` in the first and `1` in the second. -/
+/-- **Two positions whose windows part at bit `b` of window `i` part at level `qw · i + b`.** -/
 theorem partsAt_of_windows {q q' w i b : ℕ} (hi : i < w) (hb : b < qw)
     (habove : ∀ j, i < j → j < w → pathWindow q' j = pathWindow q j)
     (hcap : q' / 2 ^ (qw * w) = q / 2 ^ (qw * w))

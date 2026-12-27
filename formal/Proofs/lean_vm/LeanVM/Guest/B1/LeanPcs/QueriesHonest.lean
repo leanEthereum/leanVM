@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.QueriesHonest
 
-  The honest data of a leanPCS level's walk, as layouts: the words `lean_pcs_queries` and `lean_pcs_path`
-  read and write, where they lie, and the entries they pop.
+  The honest data of a leanPCS level's walk, as layouts: the words `lean_pcs_queries` and
+  `lean_pcs_path` read and write, where they lie, and the entries they pop.
 -/
 
 module
@@ -18,19 +18,9 @@ public import LeanVM.Guest.LeanPcs.Ties
 # A level's walk, as layouts
 
 `lean_pcs_queries` walks a level's opened queries in the order of their positions. Path `j` has a
-record in the function's `links` buffer, a leaf whose node lies in a run of `lean_pcs_leaf`'s frame, and
-a run of a `shake_window` or `shake_part` frame for each window it hashes. The placed lemmas give
-these as layouts, addresses and words.
-
-* `Lvl`: a level's walk: its window count, cap depth, walked paths, queries and folds.
-  `Adr`: where its callers' words lie; `Pos`: where its own runs lie.
-* `winsWords`, `recTail`, `recWords`, `Lvl.runs`, `Lvl.runW`: a position's windows, a record's
-  cells, the runs a path's tie hashes.
-* `PathIn L X A P j`: the layout holds what path `j` reads and what it writes outside its own
-  block; `pathArgs`, `PathOut`: `lean_pcs_path`'s arguments and results.
-* `pathPops`, `iterPops`, `Lvl.popsFrom`: the entries a path, an iteration and the walk pop.
-* `placeOf`, `queriesLq`: the level's words `lean_pcs_queries` reads and writes, the layout `Lq` of
-  `QueriesPlacedW`.
+record in the function's `links` buffer, a leaf whose node lies in a run of `lean_pcs_leaf`'s
+frame, and a run of a `shake_window` or `shake_part` frame for each window it hashes. This file
+defines the layouts, addresses, words and pops the placed lemmas are stated on.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -46,9 +36,8 @@ open _root_.LeanPcs
 
 /-! ## A level's walk and where it lies -/
 
-/-- **A level's walk**, as `lean_pcs_queries` runs it: the level, its count of windows below a cap of
-depth `cd`, the walked paths in the order of their positions, each one's query and its row's
-fold. -/
+/-- **A level's walk**, as `lean_pcs_queries` runs it, the walked paths in the order of their
+positions. -/
 structure Lvl where
   /-- The level: `0` hashes rows of `K` words (`lean_pcs_leaf0`). -/
   i : ℕ
@@ -69,9 +58,7 @@ def Lvl.path (X : Lvl) (k : ℕ) : Walked := X.ws.getD k default
 /-- The levels path `k` hashes. -/
 def Lvl.hashed (X : Lvl) (k : ℕ) : ℕ := (X.path k).tie.hashed (qw * X.w)
 
-/-- **Where the words a level's walk reads of its callers lie**: the exponent tables, the `links`
-buffer, the cap's leaves and their flags, what the rows fold by, the query records, and each
-path's windows' run. -/
+/-- **Where the words a level's walk reads of its callers lie.** -/
 structure Adr where
   sqE : ℕ
   linksE : ℕ
@@ -84,8 +71,7 @@ structure Adr where
 /-- Path `k`'s record. -/
 def Adr.recE (A : Adr) (k : ℕ) : ℕ := A.linksE + leanPcsRec * (k + 1)
 
-/-- **Where the walk's own runs lie**, by path: its leaf's run, and the runs of the windows it
-hashes. They lie in the frames of the path's callees. -/
+/-- **Where the walk's own runs lie**, by path, in the frames of the path's callees. -/
 structure Pos where
   leafE : ℕ → ℕ
   runE : ℕ → ℕ → ℕ
@@ -107,9 +93,8 @@ def runsOfHashed (h : ℕ) : ℕ := (h + (qw - 1)) / qw
 /-- The runs path `k` keeps. -/
 def Lvl.runs (X : Lvl) (k : ℕ) : ℕ := runsOfHashed (X.hashed k)
 
-/-- **The words of run `v` of a path** that hashes `h` levels at the position `q`, its nodes
-`nodes` and siblings `sibs`: a whole window's (`shake_window`), or the part's below the level where
-the path stops (`shake_part`). -/
+/-- **The words of run `v` of a path** that hashes `h` levels at the position `q`: a whole
+window's (`shake_window`), or the part's below the level where the path stops (`shake_part`). -/
 def pathRunW (h q : ℕ) (nodes sibs : List Digest320) (v : ℕ) : List E :=
   if qw * (v + 1) ≤ h then
     shakeRunW (pathWindow q v) qw (nodes.getD (qw * v) default) ((sibs.drop (qw * v)).take qw)
@@ -145,10 +130,7 @@ def tieReaches : Tie → Prop
   | .cap => True
   | _ => False
 
-/-- **The layout holds what path `j` reads, and what it writes outside its own block**: the
-tables; the windows, the leaf's node and the record's cells from `REC_WINS` of every path up to
-it; the windows pointer `0` of the record before the first; the run pointers and the runs of the
-paths before it; under a tie that reaches the cap, the cap leaf's node and its flag. -/
+/-- **The layout holds what path `j` reads, and what it writes outside its own block.** -/
 structure PathIn (L : Main.Layout) (X : Lvl) (A : Adr) (P : Pos) (j : ℕ) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   wins : ∀ k ≤ j, InRun L (A.winsE k, winsWords X.w X.cd (X.path k).leafIndex)
@@ -167,9 +149,9 @@ def pathArgs (A : Adr) (P : Pos) (j : ℕ) : List E :=
   [ptr (P.leafE j), ptr (A.recE j), ptr (A.linksE + leanPcsRec * j), ptr A.linksE, gen ^ j,
     ptr A.sqE * gen ^ winTabAt, ptr A.capE, ptr A.flagsE]
 
-/-- **`lean_pcs_path`'s results** at path `j`: `0` returned; its layout the runs of the windows it
-hashes, at addresses `r` inside its callees' frames; its demand the record's cells that hold those
-addresses. -/
+/-- **`lean_pcs_path`'s results** at path `j`: `0` returned, as its layout the runs of the windows
+it hashes, at addresses `r` inside its callees' frames, and as its demand the record's cells that
+hold those addresses. -/
 def PathOut (X : Lvl) (A : Adr) (j : ℕ) : ℕ → List E → Main.Layout → Main.Layout → Prop :=
   fun _ rets Lout Ldem ↦ rets = [0] ∧ ∃ r : ℕ → ℕ,
     Lout = (List.range (X.runs j)).map (fun v ↦ (r v, X.runW j v)) ∧
@@ -212,9 +194,8 @@ theorem Lvl.popsFrom_end (X : Lvl) : X.popsFrom X.ws.length = [] := by
 def placeOf (openings : List Opening) (s : ℕ) : ℕ :=
   ((Prover.leanPcsOpenedQueries openings).map (·.2)).idxOf s
 
-/-- **What `lean_pcs_queries` reads and writes of the level's memory**: the exponent tables; in the
-query records the windows pointers, the marks it writes (each query's place in the walk) and the
-folds its leaves write; and each query's windows. -/
+/-- **What `lean_pcs_queries` reads and writes of the level's memory**: the exponent tables, the
+query records' windows pointers, marks and folds, and each query's windows. -/
 def queriesLq (i w cd : ℕ) (openings : List Opening) (alphas : List E) (sqE queriesE : ℕ)
     (winsE : ℕ → ℕ) : Main.Layout :=
   [(sqE, expTabAllWords),

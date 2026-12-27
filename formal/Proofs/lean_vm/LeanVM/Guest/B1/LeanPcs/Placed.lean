@@ -20,28 +20,10 @@ import LeanVM.Protocol.LeanPcs.Claim
 # Placed completeness of the leanPCS verifier's functions: the form
 
 `verify_lean_pcs_statement`'s completeness (`LeanPcsCompleteW`) is assembled from one placed lemma a
-function, all of one form, `PlacedAt f Lin args Out S ps`:
-
-* `S : Budget.Shp` is the function's shape in `Budget/LeanPcsShape.lean`, at the honest numbers: a
-  `node` for the functions counted by their trees, a `leaf` or a `loop` for the others;
-* `ps : List Pop` are the entries the call pops, in the order of `Spec/Guest/Prover.lean`'s honest
-  pushes; the tree's pops agree with them stream by stream (`SameStreams`);
-* every node of the tree is exact (`ExactAt`);
-* the call takes at most the words of its shape (`Shp.eval true wcertOf Deployed.fs`), at the deployed
-  frame sizes and certificates, on memories defined below `2^16`.
-
-`PlacedT S ps` is the tree's predicate, the one of `LeanPcsCompleteW` at a shape. `PlacedAtF` is the
-same with the caller's words and the output read at the callee's frame pointer.
-
-* `Shp.evalL_cons_some`, `Shp.eval_node_some`: a node's bound has its callees' bounds, for a
-  callee's bound read off its caller's;
-* `CompleteAtDTBR.placedLeaf`, `placedLoop`: a leaf's or a loop's lemma, from its completeness with
-  its pops and its exactness: the shape follows from the call's words;
-* `leanPcsSizes`, `leanPcsT`, `leanPcsB`: the instance of `LeanPcsCompleteW`: the statement's shape at
-  its claims' sizes and its words; `leanPcsSizes_bounds`: the sizes of accepted
-  opening proofs are leanPCS's;
-* `leanPcsCompleteW_of_placed`: `LeanPcsCompleteW` at them from `PlacedAt` of
-  `verify_lean_pcs_statement`.
+function, all of the form `PlacedAt f Lin args Out S ps`: the call is complete by a tree of the
+function's shape `S` (`Budget/LeanPcsShape.lean`), which pops the entries `ps` in the order of the
+honest pushes of `Spec/Guest/Prover.lean`, is exact at every node and takes at most the shape's
+words.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -104,17 +86,15 @@ def PlacedAt (cert : FnId → V → ℕ) (f : FnId) (Lin : Layout) (args : List 
     CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
 /-- **`PlacedAt`, the caller's words and the output read at the callee's frame pointer**
-(`CompleteAtFBT`): for a function that leaves, in the caller's memory, pointers into its own block
-(`lean_pcs_level`, whose record holds its sponge's, its queries' and its out-of-domain point's). `Lin fp`
-is what the call reads and writes of the caller's memory when its frame is at `fp`, `Out fp` what it
-returns then. -/
+(`CompleteAtFBT`), for a function that leaves, in the caller's memory, pointers into its own block
+(`lean_pcs_level`). -/
 def PlacedAtF (cert : FnId → V → ℕ) (f : FnId) (Lin : ℕ → Layout) (args : List E)
     (Out : ℕ → List E → Layout → Prop) (S : Shp) (ps : List Pop) : Prop :=
   ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
-/-- **A leaf's placed lemma from its completeness with its pops and its exactness**: its shape
-holds of every valid tree at its words, whose arguments the shape's exponents name. -/
+/-- **A leaf's placed lemma from its completeness with its pops and its exactness**, its arguments
+those the shape's exponents name. -/
 theorem CompleteAtDTBR.placedLeaf {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {ps : List Pop} {B : ℕ}
     (h : CompleteAtDTBR fs cert k f Lin args Out
@@ -145,8 +125,7 @@ theorem CompleteAtDTBR.placedLoop {fs : FnId → ℕ} {cert : FnId → V → ℕ
 
 /-! ## The statement's instance -/
 
-/-- The sizes of the claims of a statement, in order: `Budget.claimSizes`, each one's variables as
-the second byte of its bytes. -/
+/-- The sizes of the claims of a statement, in order. -/
 abbrev leanPcsSizes (w : List OpenedLeanPcsClaim) : List ℕ := claimSizes (w.map (·.claim))
 
 /-- **The shape of a statement's check**, at its claims' sizes: `LeanPcsCompleteW`'s `T`. -/

@@ -13,9 +13,8 @@ public import LeanVM.Guest.B1.Main.Interface
 # A query's walk index, off its mark
 
 `lean_pcs_queries` marks each query's record with `g^j`, `j` the place of its path in the walk.
-**`pathsOut_of_queries_marks`**: the level's paths (`PathsOut`) with the slot of query `s` the
-exponent of its mark, the cell `qMark + s` read by a logarithm exact below the level's query count,
-as the witness of an opening proof reads it (`leanPcsPhaseOf`, by `idxLog`).
+`pathsOut_of_queries_marks` gives the level's paths (`PathsOut`) with the slot of query `s` the
+exponent of its mark, the cell `qMark + s`.
 -/
 
 @[expose] public section
@@ -26,9 +25,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open _root_.LeanPcs
 
-/-- **The level's paths from `lean_pcs_queries`, each query's walk index the exponent of its mark**, of
-a level of fewer than `2^34` queries, the mark read by a logarithm `lg` exact below the query
-count. -/
+/-- **The level's paths from `lean_pcs_queries`, each query's walk index the exponent of its mark**,
+read by a logarithm `lg` exact below the query count `n < 2^34`. -/
 theorem pathsOut_of_queries_marks {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
     {leaves reached eqw queries tabs nG : E} {rets : List E}
     (hm : MeaningLeanPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, nG] rets)

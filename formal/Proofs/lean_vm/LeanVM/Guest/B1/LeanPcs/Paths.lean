@@ -15,19 +15,10 @@ import LeanVM.Core.Value.Bits
 /-!
 # The paths of a leanPCS level's queries
 
-`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)` opens a level's `n` queries in the order of their
-positions: it hashes each one's row (`lean_pcs_leaf0`, `lean_pcs_leaf1`), marks its record with its place in the
-walk, and hashes its path by its tie to the path before (`lean_pcs_path`). Its `cap` and `flags` are the
-cap's leaves.
-
-* `nodeOfCells`: a node read off its three cells (`digestOdd`), and the cap's leaves as the walk
-  reads them, `capLeafAt` and `capLeafFlag`;
-* `LeanPcsPathOpens`: one walked path's query, its position, its mark and its own row's fold;
-* **`MeaningLeanPcsQueries`**: the walked paths pass the guest's checks at the cap's leaves
-  (`LeanPcs.WalkOk`), each opens a query, and a path at the position of the path before has that
-  path's fold;
-* **`pathsOut_of_queries_idx`**: with a cap that holds the flagged leaves, the level's paths
-  (`PathsOut`), from which `treeOpens_of_paths` opens the level's tree; it names each query's walk index and its mark.
+`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)` opens a level's `n` queries in the order of
+their positions: it hashes each one's row, marks its record with its place in the walk, and hashes
+its path by its tie to the path before (`lean_pcs_path`). `MeaningLeanPcsQueries` is what it
+establishes, and `pathsOut_of_queries_idx` gives the level's paths (`PathsOut`) from it.
 -/
 
 @[expose] public section
@@ -73,9 +64,9 @@ def capLeafFlag (rd : Reader) (reached : E) (_k i : ℕ) : Prop := LoadHolds rd 
 
 /-! ## What `lean_pcs_queries` establishes -/
 
-/-- **The `j`-th walked path opens the query `slot`**, of a level of `n` queries: the query's
-record holds the path's position, its mark `g^j` and its own row's fold at any `folds` challenges
-whose fold table `eqw` holds (`FoldTabAt`), and the row has the level's width. -/
+/-- **The `j`-th walked path opens the query `slot`**: the query's record holds the path's
+position, its mark `g^j` and its own row's fold at any `folds` challenges whose fold table `eqw`
+holds (`FoldTabAt`), and the row has the level's width. -/
 def LeanPcsPathOpens (base folds n : ℕ) (rd : Reader) (queries eqw : E) (j slot : ℕ)
     (p : Walked) : Prop :=
   slot < n ∧ LoadHolds rd queries slot (eOfNat p.leafIndex) ∧
@@ -84,10 +75,9 @@ def LeanPcsPathOpens (base folds n : ℕ) (rd : Reader) (queries eqw : E) (j slo
       LoadHolds rd queries (qFold + slot) (foldRow (lanesOf base p.leaf) alphas)) ∧
     p.leaf.length = rowLen base folds
 
-/-- **`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)`** at the base `base`, `folds` fold rounds
-and `w` windows below a cap of depth `cd`, the walked paths `ws`: there are `n` of them, they pass
-the guest's checks at the cap's leaves (`LeanPcs.WalkOk`), each opens a query of its own, and a
-path at the position of the path before has that path's fold. -/
+/-- **`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)`**: the `n` walked paths `ws` pass the
+guest's checks at the cap's leaves (`LeanPcs.WalkOk`), each opens a query of its own, and a path at
+the position of the path before has that path's fold. -/
 def MeaningLeanPcsQueries (base folds w cd n : ℕ) (rd : Reader) (ws : List Walked) :
     List E → List E → Prop
   | [leaves, reached, eqw, queries, _, nG], rets =>
@@ -104,11 +94,9 @@ def MeaningLeanPcsQueries (base folds w cd n : ℕ) (rd : Reader) (ws : List Wal
 
 /-! ## The level's paths -/
 
-/-- **The level's paths from `lean_pcs_queries`, the walk index of each query named**, on a cap `capK`,
-`flagK` that passes its checks and holds the leaves the walk flags: there are slots `sl`, the
-query each walked path opens, such that query `s` is the walked path `sl.idxOf s`, whose mark
-`g^(sl.idxOf s)` lies in the query's record, with the rebuilt opening's position and fold there
-(`PathsOut`). -/
+/-- **The level's paths from `lean_pcs_queries`, the walk index of each query named**, on a cap that
+passes its checks and holds the leaves the walk flags: query `s` is the walked path `sl.idxOf s`,
+whose mark `g^(sl.idxOf s)` lies in the query's record (`PathsOut`). -/
 theorem pathsOut_of_queries_idx {base folds w cd n : ℕ} {rd : Reader} {ws : List Walked}
     {leaves reached eqw queries tabs nG : E} {rets : List E}
     (hm : MeaningLeanPcsQueries base folds w cd n rd ws [leaves, reached, eqw, queries, tabs, nG] rets)

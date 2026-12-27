@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathPlacedSame
 
-  `lean_pcs_path`, placed, at the tie at one position: what every tie's placed lemma shares, and the
-  tie with no callee.
+  `lean_pcs_path`, placed: what every tie's placed lemma shares, and the tie at one position.
 -/
 
 module
@@ -17,21 +16,9 @@ import LeanVM.Guest.Exact.Free
 /-!
 # `lean_pcs_path`, placed: the tie at one position
 
-`lean_pcs_path`'s placed lemma is `PathPlacedHyp` (`QueriesPlacedDefs.lean`): on a layout that holds
-what path `j` reads (`PathIn`), the call at the path's tie returns `0` and its shake calls' runs,
-demands the record's run pointers, pops the path's entries and is exact.
-
-* `leanPcsPath_notLoop`: no specialisation of `lean_pcs_path` is a loop;
-* `blockNextOk_of_all`: a body whose statements each pass has no unpinned computed hint;
-* `pathStB`, `quietB`, `dispOf`: the statements of `lean_pcs_path`'s shapes, those that set up no frame
-  and pop nothing, and a dispatch's parts, with what the placed framework asks of them (`st_*`,
-  `quiet_*`);
-* `ppSamePre_quiet`: the statements of `lean_pcs_same` set up no frame and pop nothing;
-* `ppSameLoads_in`: on a memory that holds the layout, each of `lean_pcs_same`'s loads holds and reads
-  the layout's region;
-* **`ppSame_placed`**: the tie at one position, which calls nothing: within the function's frame,
-  no layout returned, no word demanded, nothing popped; `ppSame_placed_of_ok`: from the path's
-  checks.
+`lean_pcs_path`'s placed lemma is `PathPlacedHyp` (`QueriesPlacedDefs.lean`). This file gives what
+the placed framework asks of the statements of every tie, and proves the tie at one position
+(`ppSame_placed`), which calls nothing.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -75,8 +62,7 @@ theorem blockNextOk_of_all {p : Atom → Bool} {q : Atom → Atom → Bool} :
 
 /-! ## The statements of `lean_pcs_path`'s shapes -/
 
-/-- A statement of `lean_pcs_path`'s shapes: a load, a check, a constant, a product, a range check, a
-witness hint, a dispatch or a call. -/
+/-- A statement of `lean_pcs_path`'s shapes. -/
 def pathStB : Stmt → Bool
   | .atom (.load _ _ _) => true
   | .atom (.assertEq _ _) => true
@@ -121,8 +107,7 @@ def dispOf : Stmt → Option (V × List FnId × List V × List V)
   | .dispatch x fs args rets => some (x, fs, args, rets)
   | _ => none
 
-/-- A statement that sets up no frame and pops nothing: a load, a check, a constant, a product or
-a range check. -/
+/-- A statement that sets up no frame and pops nothing. -/
 def quietB : Stmt → Bool
   | .atom (.load _ _ _) => true
   | .atom (.assertEq _ _) => true
@@ -192,8 +177,7 @@ theorem st_pinned (vs : List V) :
 
 end Static
 
-/-- Every dispatch of a body picks a callee, where each one's selector is a power of `g` naming
-one. -/
+/-- Every dispatch of a body picks a callee when each selector is a power of `g` naming one. -/
 theorem dispOk_of {σ : Val} {l : List Stmt}
     (h : ∀ q ∈ l.filterMap dispOf, ∃ j < q.2.1.length, j < 2 ^ 64 - 1 ∧
       σ q.1 = ofK (addressOfIndex j)) : ∀ s ∈ l, DispOk σ s := by
@@ -202,12 +186,10 @@ theorem dispOk_of {σ : Val} {l : List Stmt}
   | dispatch x fs a r => exact h (x, fs, a, r) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)
   | _ => trivial
 
-/-- A body that sets up no frame has no dispatch to pick. -/
 private theorem quiet_disp {l : List Stmt} (h : l.all quietB = true) (σ : Val) :
     ∀ s ∈ l, DispOk σ s :=
   dispOk_of (by rw [quiet_dispOf h]; exact fun _ hq ↦ absurd hq List.not_mem_nil)
 
-/-- A body that sets up no frame calls nothing. -/
 private theorem quiet_calls {l : List Stmt} (h : l.all quietB = true) (σ : Val) : flatCalls l σ = [] := by
   rw [flatCalls, quiet_callSF h σ]
   rfl
@@ -237,9 +219,8 @@ theorem getElem_winsWords (w cd q : ℕ) {i : ℕ} (hi : i < (winsWords w cd q).
 theorem length_winsWords (w cd q : ℕ) : (winsWords w cd q).length = w + 1 := by
   simp [winsWords]
 
-/-- **`lean_pcs_same`'s loads hold and read the layout**, path `k + 1` at the position and with the
-leaf's node and the fold of path `k`: on a memory that holds a layout holding what the path
-reads. -/
+/-- **`lean_pcs_same`'s loads hold and read the layout**, on a memory that holds a layout holding
+what path `k + 1` reads, at the position and with the leaf's node and the fold of path `k`. -/
 theorem ppSameLoads_in {k : ℕ} (hL : PathIn L X A P (k + 1)) (hh : X.hashed (k + 1) = 0)
     (hpos : (X.path k).leafIndex = (X.path (k + 1)).leafIndex)
     (hnode : (X.path k).nodes.getD 0 default = (X.path (k + 1)).nodes.getD 0 default)
@@ -315,9 +296,9 @@ theorem ppSameLoads_in {k : ℕ} (hL : PathIn L X A P (k + 1)) (hh : X.hashed (k
 
 /-! ## The tie at one position -/
 
-/-- **`lean_pcs_path` placed, at the tie at one position**: path `k + 1` at the position, with the
-leaf's node and the fold of path `k`, hashing nothing. The call reads the layout only: within the
-function's frame it returns `0`, no layout and no demand, pops nothing and is exact. -/
+/-- **`lean_pcs_path` placed, at the tie at one position**: path `k + 1`, at the position and with
+the leaf's node and the fold of path `k`, reads the layout only, returns `0`, no layout and no
+demand, pops nothing and is exact, within the function's frame. -/
 theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
     (htie : (X.path (k + 1)).tie = .same) (hsibs : (X.path (k + 1)).siblings = [])
     (hpos : (X.path k).leafIndex = (X.path (k + 1)).leafIndex)
@@ -407,9 +388,8 @@ theorem ppSame_placed (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {k : ℕ}
     obtain ⟨-, i, hi, hr⟩ := hld _ hv
     exact ⟨i, hi, Or.inl hr⟩
 
-/-- **`lean_pcs_path` placed, at the tie at one position, from the path's checks**: the `j`-th walked
-path passes the guest's checks under the tie at one position, and its fold is the fold of the
-path before. -/
+/-- **`lean_pcs_path` placed, at the tie at one position, from the path's checks**, the path's fold
+that of the path before. -/
 theorem ppSame_placed_of_ok (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4) {j : ℕ} {capf : ℕ → ℕ → Digest320}
     {flagf : ℕ → ℕ → Prop}
     (hok : (X.path j).Ok treeHash capf flagf (qw * X.w) (qw * X.w + X.cd) X.ws j)

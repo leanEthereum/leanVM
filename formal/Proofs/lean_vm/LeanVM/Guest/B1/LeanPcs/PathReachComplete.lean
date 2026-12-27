@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathReachComplete
 
-  `lean_pcs_reach` and `lean_pcs_same`, conversely: their honest values, their loads, and their statements
-  at them.
+  `lean_pcs_reach` and `lean_pcs_same`, conversely: their honest values, their loads, and their
+  statements at them.
 -/
 
 module
@@ -16,19 +16,9 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_reach` and `lean_pcs_same` at their honest values
 
-For each of the two shapes: what a valuation holds at the honest values, in the template's own
-value names (`PpReachAt`, `PpSameAt`); the loads the statements make (`ppReachLoads`,
-`ppSameLoads`); the statements at such a valuation, each load an entry of the list (`ppReach_in`,
-`ppSame_in`); and a frame that holds the honest values (`ppReachVal`, `ppSameVal`), a function of
-the honest data, of the words the windows' calls return (`run`) and, through the range checks'
-words, of the memory.
-
-A path that reaches the cap, at the position `q` of cap leaf `x`: the walk's windows, then the
-leaf's flag and its node `top`, which is read above the last window. Under the cap tie the path
-before has the cap leaf `px < x`, read through its windows pointer `pwins`.
-
-A path at the position of the path before: its `w + 1` windows `win`, its fold and its leaf's node
-`d` are read twice, through its own record and through the record before.
+For each of the two shapes: what a valuation holds at the honest values (`PpReachAt`, `PpSameAt`),
+the loads the statements make (`ppReachLoads`, `ppSameLoads`), the statements at such a valuation
+(`ppReach_in`, `ppSame_in`), and a frame that holds the honest values (`ppReachVal`, `ppSameVal`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -44,11 +34,9 @@ variable {C : CallRel} {rd : Reader} {σ : Val}
 
 /-! ## `lean_pcs_reach` -/
 
-/-- **The valuation holds `lean_pcs_reach`'s honest values**, at the tie `c`, `w` windows, the position
-`q` of cap leaf `x`: the arguments, the windows pointer, `g^x`, the tie's values (the first tie's
-`1`; the cap tie's previous windows pointer `pwins`, `g^(x - 1)`, the previous cap leaf `g^px` and
-the range check's words), the walk's, the flag's and the cap leaf's pointers, the node `top` above
-the windows, the rest `g^0` and the returned `0`. -/
+/-- **The valuation holds `lean_pcs_reach`'s honest values**, at the tie `c`, `w` windows, the
+position `q` of cap leaf `x`. Under the cap tie the path before has the cap leaf `px`, read
+through its windows pointer `pwins`. -/
 structure PpReachAt (rd : Reader) (σ : Val) (c w q x : ℕ)
     (leaf rec prev xi cap flags wins pwins : E) (px : ℕ) (run : ℕ → E) (top : Digest320) :
     Prop where
@@ -75,10 +63,8 @@ structure PpReachAt (rd : Reader) (σ : Val) (c w q x : ℕ)
   rest : σ (.n (ppReachE c w + 8)) = word 1 0
   ret : σ (.n (ppReachE c w + 9)) = word 0 0
 
-/-- **`lean_pcs_reach`'s loads**: the windows pointer and the cap leaf's index; under the cap tie the
-previous windows pointer and the previous cap leaf's index; the walk's; the leaf's flag; the node
-above the windows, read through the last window's run and through the cap leaf's pointer; the
-record's rest. -/
+/-- **`lean_pcs_reach`'s loads.** The node above the windows is read twice, through the last
+window's run and through the cap leaf's pointer. -/
 def ppReachLoads (c w q x : ℕ) (leaf rec prev cap flags wins pwins : E) (px : ℕ) (run : ℕ → E)
     (top : Digest320) : Loads :=
   [(rec, recWins, wins), (wins, w, gen ^ x)] ++
@@ -107,9 +93,9 @@ theorem mem_ppReachLoads {y : E × ℕ × E} :
       y ∈ [(rec, recRest, (1 : E))] := by
   simp only [ppReachLoads, List.mem_append, or_assoc]
 
-/-- **`lean_pcs_reach`'s statements hold at its honest values**, each load an entry of its loads' list:
-on a memory defined below `2^κ`, the cap leaf's index at most `2^κ`; under the first tie `xi = 1`,
-under the cap tie the previous cap leaf below this one; each window's call given. -/
+/-- **`lean_pcs_reach`'s statements hold at its honest values**, each load an entry of its loads'
+list: under the first tie `xi = 1`, under the cap tie the previous cap leaf below this one, each
+window's call given. -/
 theorem ppReach_in {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd)
     (hσ : PpReachAt rd σ c w q x leaf rec prev xi cap flags wins pwins px run top)
     (hx : x ≤ 2 ^ κ) (hfirst : c = 0 → xi = 1) (hpx : c ≠ 0 → px < x)
@@ -216,8 +202,8 @@ noncomputable def ppReachF (rd : Reader) (c w q x : ℕ) (cap flags wins pwins :
     cap * gen ^ (3 * x), (digestOdd top).getD 0 0, (digestOdd top).getD 1 0,
     (digestOdd top).getD 2 0, word 1 0, word 0 0].getD (i - ppReachE c w) 0
 
-/-- **`lean_pcs_reach`'s honest frame**: a function of the arguments, of the honest data, of the words
-`run` the windows' calls return and, through the range checks' words, of the memory. -/
+/-- **`lean_pcs_reach`'s honest frame**: a function of the arguments, of the honest data, of the
+words `run` the windows' calls return and, through the range checks' words, of the memory. -/
 noncomputable def ppReachVal (rd : Reader) (c w q x : ℕ)
     (leaf rec prev links xi tabs cap flags wins pwins : E) (px : ℕ) (run : ℕ → E)
     (top : Digest320) : Val :=
@@ -321,8 +307,8 @@ section ReachBody
 variable {c w q x : ℕ} {leaf rec prev links xi tabs cap flags wins pwins : E} {px : ℕ}
   {run : ℕ → E} {top : Digest320}
 
-/-- **`lean_pcs_path`'s body holds at `lean_pcs_reach`'s honest frame, returning `0`**, `c < 2`: on a memory
-that holds its loads, each window's call given. -/
+/-- **`lean_pcs_path`'s body holds at `lean_pcs_reach`'s honest frame, returning `0`**, `c < 2`, on
+a memory that holds its loads, each window's call given. -/
 theorem ppReach_holds {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) (hc : c < 2) (hx : x ≤ 2 ^ κ)
     (hfirst : c = 0 → xi = 1) (hpx : c ≠ 0 → px < x)
     (hcall : ∀ v < w, C (shakeWindowNames.getD (pathWindow q v) 0)
@@ -340,8 +326,8 @@ theorem ppReach_holds {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) (hc : c 
     rw [ite_eq_left hc]
     exact hat.ret
 
-/-- **The loads of the body before its return, at `lean_pcs_reach`'s honest frame, are entries of its
-loads' list**, by pointer and offset. -/
+/-- **The loads of the body before its return, at `lean_pcs_reach`'s honest frame, are entries of
+its loads' list**, by pointer and offset. -/
 theorem ppReach_loadS {κ : ℕ} (hκ : 6 ≤ κ) (hlow : LowDef κ rd) (hc : c < 2) (hx : x ≤ 2 ^ κ)
     (hfirst : c = 0 → xi = 1) (hpx : c ≠ 0 → px < x) :
     ∀ y ∈ (leanPcsPathA c w ⧺ [.atom (.const (.n (ppRet c w)) (word 0 0))]).filterMap Stmt.loadS,
@@ -360,9 +346,9 @@ end ReachBody
 
 /-! ## `lean_pcs_same` -/
 
-/-- **The valuation holds `lean_pcs_same`'s honest values**, of `w` windows: the arguments, the two
-windows pointers, the `w + 1` windows `win` read twice, the fold twice, the previous leaf pointer,
-the leaf's node `d` twice, the rest `g^(QW · w)` and the returned `0`. -/
+/-- **The valuation holds `lean_pcs_same`'s honest values**, of `w` windows: the `w + 1` windows
+`win`, the fold and the leaf's node `d` are each read twice, through the path's record and through
+the record before. -/
 structure PpSameAt (σ : Val) (w : ℕ) (leaf rec prev wins pwins fold pleaf : E) (win : ℕ → E)
     (d : Digest320) : Prop where
   leaf_eq : σ ppLeaf = leaf
@@ -378,9 +364,7 @@ structure PpSameAt (σ : Val) (w : ℕ) (leaf rec prev wins pwins fold pleaf : E
   rest : σ (.n (ppSameA w + 9)) = word (2 ^ (qw * w)) 0
   ret : σ (.n (ppSameA w + 10)) = word 0 0
 
-/-- **`lean_pcs_same`'s loads**: the two windows pointers; each window through both; the fold in both
-records and the previous leaf pointer; the leaf's node through both leaf pointers; the record's
-rest. -/
+/-- **`lean_pcs_same`'s loads.** -/
 def ppSameLoads (w : ℕ) (leaf rec prev wins pwins fold pleaf : E) (win : ℕ → E) (d : Digest320) :
     Loads :=
   [(rec, recWins, wins), (prev, recWins, pwins)] ++
@@ -552,8 +536,8 @@ section SameBody
 variable {w : ℕ} {leaf rec prev links xi tabs cap flags wins pwins fold pleaf : E}
   {win : ℕ → E} {d : Digest320}
 
-/-- **`lean_pcs_path`'s body holds at `lean_pcs_same`'s honest frame, returning `0`**, on a memory that
-holds its loads. -/
+/-- **`lean_pcs_path`'s body holds at `lean_pcs_same`'s honest frame, returning `0`**, on a memory
+that holds its loads. -/
 theorem ppSame_holds (hw : qw * w < 64)
     (hL : LoadsHeld rd (ppSameLoads w leaf rec prev wins pwins fold pleaf win d)) :
     Stmt.HoldsList C rd
@@ -568,8 +552,8 @@ theorem ppSame_holds (hw : qw * w < 64)
     rw [ite_eq_right (by decide), ite_eq_left rfl]
     exact hat.ret
 
-/-- **The loads of the body before its return, at `lean_pcs_same`'s honest frame, are entries of its
-loads' list**, by pointer and offset. -/
+/-- **The loads of the body before its return, at `lean_pcs_same`'s honest frame, are entries of
+its loads' list**, by pointer and offset. -/
 theorem ppSame_loadS (hw : qw * w < 64) :
     ∀ y ∈ (leanPcsPathA 2 w ⧺ [.atom (.const (.n (ppRet 2 w)) (word 0 0))]).filterMap Stmt.loadS,
       ∃ v, (ppSameVal w leaf rec prev links xi tabs cap flags wins pwins fold pleaf win d

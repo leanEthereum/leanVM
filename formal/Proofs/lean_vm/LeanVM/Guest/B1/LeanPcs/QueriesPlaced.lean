@@ -13,20 +13,11 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `lean_pcs_queries`' loop, placed
 
-Iteration `j` of the loop opens a query, hashes its row (`lean_pcs_leaf`), writes the record of path `j`
-and walks the path (`lean_pcs_path`), then calls the next iteration. Its record lies in the caller's
-`links` buffer and holds addresses inside the iteration's own block (the leaf's run, the path's
-runs), so the iteration demands the record's cells of its caller (`Demands.lean`).
-
-* `pq_names`, `pqLoop_loop`, `pqLoopA_flat`: the functions and the body's kind;
-* `iterKids`, `IterT`: the iteration's callees and their trees' predicate, by the callee's name;
-* `iterKids_dem`: the callees are complete with their demands, from the leaves' and the path's
-  placed lemmas;
-* `walkIn_succ`: the layout with what an iteration adds holds what the next iterations read;
-* `iter_tree`: an iteration's node pops the walk's entries from its path on and is exact;
-* **`pq_iter`**: iteration `j` on the rest of the loop (`loop_stepDemK`);
-* **`pq_LR`**, **`pq_loop`**: the iterations from `j` on, by induction on their number, and the
-  loop entered.
+Iteration `j` of the loop opens a query, hashes its row (`lean_pcs_leaf`), writes the record of
+path `j` and walks the path (`lean_pcs_path`), then calls the next iteration. Its record lies in
+the caller's `links` buffer and holds addresses inside the iteration's own block, so the iteration
+demands the record's cells of its caller (`Demands.lean`). `pq_iter` is one iteration on the rest
+of the loop, `pq_LR` the induction and `pq_loop` the loop entered.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -100,8 +91,8 @@ theorem pqLoopA_popSD (base w : ℕ) (c0 : V) (f : FnId) (args : List V) :
 
 variable (X : Lvl) (A : Adr) (P : Pos) (L : Main.Layout) (leafRun : List K → List E) (off : ℕ)
 
-/-- What the path's call reads, the leaf's run at `leafA`: the iteration's words, the leaf's run and
-the record's cells from `REC_WINS`. -/
+/-- What the path's call reads, the leaf's run at `leafA`: the iteration's words, the leaf's run
+and the record's cells from `REC_WINS`. -/
 def iterLp (j leafA : ℕ) : Main.Layout :=
   L ++ [(leafA, leafRun (X.path j).leaf),
     (A.recE j + recWins, X.recTail A (P.set j leafA fun _ ↦ 0) j)]
@@ -118,9 +109,9 @@ def iterKids (ews : List E) (j : ℕ) : List KidDem :=
       fun ps ↦ iterLp X A P L leafRun j (ps.dropLast.getD 0 0 + off),
       fun ps ↦ PathOut X A j (ps.getLastD 0)⟩]
 
-/-- **The predicate of the iteration's callees' trees**, by the callee: every node exact; the
-leaf's pops the row's cells; the path's pops the path's; the next iteration's the rest of the
-walk's. -/
+/-- **The predicate of the iteration's callees' trees**: every node exact, and the tree pops the
+row's cells (the leaf's), the path's entries (the path's) or the rest of the walk's (the next
+iteration's). -/
 def IterT (j : ℕ) : Reader → Tree → Prop := fun rd t ↦
   t.Every (ExactAt coreProgram rd) ∧
     (t.name = leafFn X.i → SameStreams (t.pops coreProgram rd)
@@ -250,7 +241,7 @@ theorem regionL_append {N N' : Main.Layout} {i : ℕ} :
     RegionL (N ++ N') i ↔ RegionL N i ∨ RegionL N' i := by
   rw [regionL_append_eq]
 
-/-- A load of word `k` of a run inside a layout, through any pointer and offset to its address: it
+/-- A load of word `k` of a run inside a layout, through any pointer and offset to its address,
 holds on a memory that holds the layout, in the layout's region. -/
 theorem _root_.LeanVM.Guest.B1.InRun.loadAt {M : Main.Layout} {a : ℕ} {ws : List E}
     (h : InRun M (a, ws)) {rd : Reader} (hm : MemL rd M) {k : ℕ} (hk : k < ws.length) {e off : ℕ}
@@ -292,8 +283,7 @@ theorem Adr.recE_succ (A : Adr) (k : ℕ) : A.recE (k + 1) = A.recE k + leanPcsR
 def outRuns (outs : List (List E × Main.Layout)) : ℕ → ℕ :=
   fun v ↦ ((outs.getD 1 ([], [])).2.getD v (0, [])).1
 
-/-- The placement with path `j`'s runs where the iteration's callees left them: the leaf's at its
-frame pointer, the path's read off its returned layout. -/
+/-- The placement with path `j`'s runs where the iteration's callees left them. -/
 def iterPos (P : Pos) (off j : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout)) : Pos :=
   P.set j (fps.getD 0 0 + off) (outRuns outs)
 
@@ -305,8 +295,8 @@ def iterNew (j : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout)) : M
       (A.recE j, X.recWords A (iterPos P off j fps outs) j)] ++
     (List.range (X.runs j)).map fun v ↦ (outRuns outs v, X.runW j v)
 
-/-- **The next iterations' words are held**: the layout with what iteration `j` adds holds what the
-iterations from `j + 1` on read. -/
+/-- **The next iterations' words are held**: the layout with what iteration `j` adds holds what
+the iterations from `j + 1` on read. -/
 theorem walkIn_succ {ews : List E}
     (hnode : ∀ k < X.ws.length,
       digestOdd ((X.path k).nodes.getD 0 default) <+: leafRun (X.path k).leaf)
@@ -395,8 +385,7 @@ theorem pqPathNames_getD {w c : ℕ} (hc : c < 3 + qw * w) :
   rfl
 
 /-- **An iteration's node pops the walk's entries from its path on and is exact at every node**,
-its callees' trees of `IterT`: the slot's entry, then the leaf's, the path's and the next
-iterations'. -/
+its callees' trees of `IterT`. -/
 theorem iter_tree {rd : Reader} {n j : ℕ} (hn : X.ws.length = n) (hj : j < n) (hw1 : 1 ≤ X.w)
     (hw4 : X.w ≤ 4) {fl : Fn}
     (hfl : coreProgram.find? (pqLoopName (levelBase X.i) X.w) = some fl)
@@ -493,9 +482,9 @@ theorem pathArgs_set (A : Adr) (P : Pos) (j a : ℕ) (r r' : ℕ → ℕ) :
     pathArgs A (P.set j a r) j = pathArgs A (P.set j a r') j := by
   rw [pathArgs, pathArgs, Pos.set_leafE_self, Pos.set_leafE_self]
 
-/-- **Iteration `j` on the rest of the loop**: complete with its demand, the record of its path
-and the records after it, by a tree that pops the walk's entries from path `j` on and is exact;
-the rest complete likewise on every layout that holds what it reads. -/
+/-- **Iteration `j` on the rest of the loop**: complete with its demand, the records from its
+path's on, by a tree that pops the walk's entries from path `j` on and is exact, the rest complete
+likewise on every layout that holds what it reads. -/
 theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {Bp : ℕ → ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)
@@ -784,8 +773,8 @@ theorem pq_iter {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w �
 /-! ## The loop -/
 
 /-- **The iterations from `j` on**, `m` of them, on every placement and every layout that holds
-what they read: complete with their demand, the records from path `j`'s on, within `m` frames and
-the last call's tail frame, and `m` times an iteration's callees' words. -/
+what they read: complete with their demand, the records from path `j`'s on, within `m` frames,
+the last call's tail frame and `m` times an iteration's callees' words. -/
 theorem pq_LR {n : ℕ} (hn : X.ws.length = n) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {Bp : ℕ → ℕ} {Bmax : ℕ}
     (hleaf : LeafPlacedHyp cert X ews leafRun off)

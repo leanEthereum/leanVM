@@ -22,12 +22,10 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `lean_pcs_power`
 
-`lean_pcs_power(x, n_g)` (`LeanVM/Guest/Program/`) hints the `LEAN_PCS_Q_BITS` bits of the exponent of
-`n_g`, pins each by booleanity (`b = b·b`), rebuilds `Π (1 + b_k·(1 + g^(2^k)))`, which it asserts
-is `n_g`, and returns `Π (1 + b_k·(1 + x^(2^k)))`, the squares of `x` computed in turn. So
-`n_g = g^n` with `n < 2^LEAN_PCS_Q_BITS`, and the function returns `x^n` (`lean_pcs_power_holds`, from the
-condition `vc` computes). A level calls it for the power of its batching challenge at its count of
-queries.
+`lean_pcs_power(x, n_g)` hints the `LEAN_PCS_Q_BITS` bits of the exponent of `n_g`, pins each by
+booleanity, asserts that `Π (1 + b_k·(1 + g^(2^k)))` is `n_g`, and returns
+`Π (1 + b_k·(1 + x^(2^k)))`. So `n_g = g^n` with `n < 2^LEAN_PCS_Q_BITS`, and it returns `x^n`
+(`lean_pcs_power_holds`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -43,7 +41,7 @@ def MeaningLeanPcsPower : List E → List E → Prop
   | [x, ng], rets => ∃ n < 2 ^ leanPcsQBits, ng = gen ^ n ∧ rets = [x ^ n]
   | _, _ => False
 
-/-- The folded factor constant `1 + g^e`: the word of `g^e`'s bits, the low one flipped. -/
+/-- The factor constant `1 + g^e`: the word of `g^e`'s bits, the low one flipped. -/
 theorem word_gpowM_one {e c : ℕ} (he : e < 2 ^ 20) (hc : c = Pow.gpowM e ^^^ 1) :
     word c 0 = gen ^ e + 1 := by
   rw [word_eOfNat, hc, eOfNat_xor, eOfNat_one, eOfNat_eq_ofLimbs, Pow.ofBits_gpowM he,

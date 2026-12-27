@@ -15,14 +15,8 @@ import LeanVM.Guest.Exact.Free
 # `lean_pcs_path`, placed: a path that reaches the cap
 
 At the first tie and at the cap tie `lean_pcs_path` hashes its path whole: a `shake_window` call a
-window, then the cap leaf's flag and node. Its placed lemma (`PathPlacedHyp`'s text at these ties)
-returns the windows' runs and demands the record's cells that hold their addresses.
-
-* `ppReachHead`, `ppReachTail`, `ppReachPre`: the body before its return, around its walk, and
-  what the placed framework asks of its statements;
-* `ppReachLoads_in`: on a memory that holds the layout, the demand and the node above the last
-  window, each of `lean_pcs_reach`'s loads holds and reads one of them;
-* **`ppReach_placed`**: the first tie and the cap tie.
+window, then the cap leaf's flag and node. `ppReach_placed` is its placed lemma at these ties: the
+call returns the windows' runs and demands the record's cells that hold their addresses.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -66,8 +60,7 @@ def ppReachTail (c w : ℕ) : List Stmt :=
     .atom (.load (.n (ppReachE c w + 8)) ppRec recRest)] ⧺
   [.atom (.const (.n (ppReachE c w + 9)) (word 0 0))]
 
-/-- **`lean_pcs_path`'s statements before its return, at a tie that reaches the cap**: around the
-walk. -/
+/-- **`lean_pcs_path`'s statements before its return, at a tie that reaches the cap.** -/
 def ppReachPre (c w : ℕ) : List Stmt :=
   ppReachHead c w ⧺ (leanPcsWalkT ppLeaf ppWins ppRec w (ppReachK c) ⧺ ppReachTail c w)
 
@@ -130,7 +123,7 @@ theorem pathPops_reach {p : Walked} {c : ℕ} (hc : c < 2) (htie : p.tie = Tie.o
 
 variable {X : Lvl} {A : Adr} {P : Pos} {L : Main.Layout}
 
-/-- **`lean_pcs_reach`'s loads hold and read the layout, the demand or the last window's run**: on a
+/-- **`lean_pcs_reach`'s loads hold and read the layout, the demand or the last window's run**, on a
 memory that holds a layout holding what the path reads, the record's run pointers `r` and the node
 above the last window in its run. -/
 theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
@@ -249,10 +242,9 @@ theorem ppReachLoads_in {c j : ℕ} (hw1 : 1 ≤ X.w) (hc : c < 2)
 
 /-! ## The ties that reach the cap -/
 
-/-- **`lean_pcs_path` placed, at the first tie and at the cap tie**: path `j` of a walk that passes the
-guest's checks, hashed whole. On a layout that holds what the path reads, the call returns `0` and
-its windows' runs, demands the record's cells that hold their addresses, pops the path's siblings
-and is exact, within its frame and its windows' calls' frames. -/
+/-- **`lean_pcs_path` placed, at the first tie and at the cap tie**: on a layout that holds what
+path `j` reads, the call returns `0` and its windows' runs, demands the record's cells that hold
+their addresses, pops the path's siblings and is exact, within its frame and its windows' calls'. -/
 theorem ppReach_placed (hR : B1.VerifySub.DeployedRuns cert) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}

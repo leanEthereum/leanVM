@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.QueriesComplete
 
-  `lean_pcs_queries` and its loop, conversely: the honest frames of an iteration and of the function.
+  `lean_pcs_queries` and its loop, conversely: the honest frames of an iteration and of the
+  function.
 -/
 
 module
@@ -26,22 +27,10 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `lean_pcs_queries`, conversely
 
-`lean_pcs_queries` walks a level's `n` queries, one an iteration of its loop. For the `j`-th path, of
-data `d : PqIter` (the query's slot, the tie's number, the query's windows pointer and fold, and
-the two words its callees return: the pointer to the leaf's node and `lean_pcs_path`'s result):
-
-* `pqIterVal` is the iteration's frame: the loop's arguments `pqLoopArgs`, then the values
-  `pqIterVals` from `pqT`. The memory enters it only through the words the range checks read;
-* `pqIterLoads` is what the iteration loads, as data (pointer, offset, word): the query's mark
-  `g^j`, its windows pointer and its fold, and the same two words and the leaf's pointer in the
-  path's record;
-* **`pqLoopA_in`**: the iteration's statements hold at that frame, its loads among `pqIterLoads`
-  (`BlockIn`), for any call relation in which the leaf's call and the tie's `lean_pcs_path` call hold;
-  `pqLoopA_holds` and **`pqLoopT_holds`** are the statements and the body on a memory holding
-  those loads, the body with the next call.
-
-`pqMainVal` is the function's frame, on the address `links` of its records, `pqMainLoads` its one
-load, and **`pqMainT_holds`** its body there, for any call relation holding the loop's first call.
+`lean_pcs_queries` walks a level's `n` queries, one an iteration of its loop. For the `j`-th path,
+of data `d : PqIter`, `pqIterVal` is the iteration's frame and `pqIterLoads` what it loads, and the
+loop's body holds there (`pqLoopT_holds`). `pqMainVal` is the function's frame, where its body
+holds (`pqMainT_holds`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -57,8 +46,7 @@ variable {C : CallRel} {rd : Reader}
 
 /-! ## Where the values are
 
-The frames' layouts, each a statement of its own: the named values sit at these places after `pqT`
-and `pqmT`, which follow the parameters. -/
+The named values sit at these places after `pqT` and `pqmT`, which follow the parameters. -/
 
 theorem pqT_eq : pqT = 9 := rfl
 
@@ -66,9 +54,7 @@ theorem pqmT_eq : pqmT = 6 := rfl
 
 /-! ## One iteration -/
 
-/-- **The data of one path's iteration**: the slot of the query it opens, its tie's number, the
-query's windows pointer, its row's fold, and what its callees return: the pointer to its leaf's
-node and `lean_pcs_path`'s result. -/
+/-- **The data of one path's iteration.** -/
 structure PqIter where
   /-- The query's slot among the level's records. -/
   slot : ℕ
@@ -88,9 +74,7 @@ structure PqIter where
 def pqLoopArgs (n : ℕ) (links queries eqw tabs cap flags : E) (j : ℕ) : List E :=
   [gen ^ j, gen ^ n, links, queries, gen ^ (n - 1), eqw, tabs, cap, flags]
 
-/-- **The iteration's values from `pqT`**: the record before the path's, the slot's (`g^slot`,
-`g^tie`, the range check's three, the query's record), the leaf's pointer, the windows pointer and
-the fold, the tie's range check, the path's record, `lean_pcs_path`'s result, and the guard. -/
+/-- **The iteration's values from `pqT`.** -/
 noncomputable def pqIterVals (rd : Reader) (w n : ℕ) (links queries : E) (j : ℕ) (d : PqIter) :
     List E :=
   [gen ^ (2 * j), gen ^ (4 * j), gen ^ (leanPcsRec * j), links * gen ^ (leanPcsRec * j),
@@ -237,8 +221,7 @@ theorem pqIterVal_leafArgs :
   rw [pqIterVal_eqw, pqIterVal_query, pqIterVal_leaf]
   exact ⟨rfl, rfl⟩
 
-/-- **`lean_pcs_path`'s call's words in the frame**: the leaf's pointer, the path's record, the record
-before it, the links, `g^j`, the tables, the cap's leaves and their flags; and its result. -/
+/-- **`lean_pcs_path`'s call's words in the frame**, and its result. -/
 theorem pqIterVal_pathArgs :
     pqPathArgs.map (pqIterVal rd w n links queries eqw tabs cap flags j d) =
         [d.leaf, pathRecPtr links j, links * gen ^ (leanPcsRec * j), links, gen ^ j, tabs, cap,
@@ -273,10 +256,9 @@ theorem pathRecPtr_eq (links : E) (j : ℕ) :
     pathRecPtr links j = links * gen ^ (leanPcsRec * j) * gen ^ leanPcsRec := by
   rw [pathRecPtr, mul_assoc, ← pow_add, Nat.mul_succ]
 
-/-- **The iteration's statements hold at its frame, its loads among `pqIterLoads`**: on a memory
-defined below `2^κ` (the range checks read it), the slot below `n` and the tie's number below
-`3 + QW · w`, for any call relation in which the leaf's call and the tie's `lean_pcs_path` call
-hold. -/
+/-- **The iteration's statements hold at its frame, its loads among `pqIterLoads`**, on a memory
+defined below `2^κ` (the range checks read it), for any call relation in which the leaf's call and
+the tie's `lean_pcs_path` call hold. -/
 theorem pqLoopA_in {base κ : ℕ} (hlow : LowDef κ rd) (hn : n ≤ 2 ^ κ)
     (hwκ : 3 + qw * w ≤ 2 ^ κ) (hw4 : w ≤ 4) (hslot : d.slot < n) (htie : d.tie < 3 + qw * w)
     (hleaf : C (pqLeafName base) [eqw, queries * gen ^ d.slot] [d.leaf])
@@ -445,8 +427,8 @@ theorem pqLoopA_holds {base κ : ℕ} (hlow : LowDef κ rd) (hn : n ≤ 2 ^ κ)
     BlockOkC C rd (pqIterVal rd w n links queries eqw tabs cap flags j d) (pqLoopA base w) :=
   (pqLoopA_in hlow hn hwκ hw4 hslot htie hleaf hpath).blockOkC hloads
 
-/-- **The loop helper's body holds at the frame**, returning nothing: the iteration's statements
-(`pqLoopA_holds`), and the next call where a path is left. -/
+/-- **The loop helper's body holds at the frame**, returning nothing, with the next call where a
+path is left. -/
 theorem pqLoopT_holds {base κ : ℕ} {loop : FnId} (hlow : LowDef κ rd) (hn : n ≤ 2 ^ κ)
     (hwκ : 3 + qw * w ≤ 2 ^ κ) (hw4 : w ≤ 4) (hj : j < n) (hslot : d.slot < n)
     (htie : d.tie < 3 + qw * w) (hloads : LoadsHeld rd (pqIterLoads links queries j d))
@@ -474,9 +456,7 @@ end Iter
 
 /-! ## The function -/
 
-/-- **The function's values from `pqmT`**: the links' size `(n_g · g)^LEAN_PCS_REC`, their address,
-the `0` of the record before the first, `n_last`, the loop's guard `1 + n_g` and start `1`, and
-the `0` returned. -/
+/-- **The function's values from `pqmT`.** -/
 noncomputable def pqMainVals (n : ℕ) (links : E) : List E :=
   [gen, gen ^ (n + 1), gen ^ (2 * (n + 1)), gen ^ (4 * (n + 1)), gen ^ (leanPcsRec * (n + 1)), links,
     0, oqGInv, gen ^ (n - 1), 1, 1 + gen ^ n, 1, 0]
@@ -587,9 +567,8 @@ theorem pqMainA_atoms : AllAtoms pqMainA :=
 theorem pqMainPre_loadS (loop : FnId) :
     (pqMainPre loop).filterMap Stmt.loadS = [(pqmLinks, recWins)] := rfl
 
-/-- **The function's body holds at its frame**, returning `0`: for `n ≥ 1` queries, on a memory
-holding the function's load, and for any call relation holding the loop's call from the first
-path. -/
+/-- **The function's body holds at its frame**, returning `0`, for `n ≥ 1` queries, on a memory
+holding the function's load, for any call relation holding the loop's call from the first path. -/
 theorem pqMainT_holds {loop : FnId} (hn : 0 < n) (hloads : LoadsHeld rd (pqMainLoads links))
     (hloop : C loop (pqLoopArgs n links queries eqw tabs cap flags 0) []) :
     Stmt.HoldsList C rd (pqMainVal n cap flags eqw queries tabs links) (pqMainT loop) False

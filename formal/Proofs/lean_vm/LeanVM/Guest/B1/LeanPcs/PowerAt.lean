@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PowerAt
 
-  `lean_pcs_power` complete, placed, within any bound of its trees' words, by a tree that pops nothing
-  and is exact at every node.
+  `lean_pcs_power` complete, placed, by a tree that pops nothing and is exact at every node.
 -/
 
 module
@@ -16,13 +15,8 @@ public import LeanVM.Core.Memory.Size
 /-!
 # `lean_pcs_power`, placed
 
-`lean_pcs_power` loads nothing and calls nothing, so it is a pure leaf: its relation at `n_g = g^n`,
-`n < 2^LEAN_PCS_Q_BITS` (`lean_pcs_power_holds`), lifts to a placed tree within any bound `B` of its trees'
-words (`TotalLe`, which the words' static certificate gives).
-
-* `CompleteAtDTBR.static`: a function with no witness hint and exact hints is complete by trees
-  that pop nothing and are exact at every node.
-* `lean_pcs_power_completeAt`: `lean_pcs_power` at `[x, g^n]` returns `x^n`.
+`lean_pcs_power` loads nothing and calls nothing, so its relation (`lean_pcs_power_holds`) lifts to
+a placed tree within any bound `B` of its trees' words (`TotalLe`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -36,8 +30,8 @@ open LeanVM.Guest.B1.Digest (noLoad loads_none)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **What the tree of a function with no witness hint and exact hints satisfies**: it pops
-nothing and is exact at every node. -/
+/-- **The tree of a function with no witness hint and exact hints** pops nothing and is exact at
+every node. -/
 theorem CompleteAtDTBR.static {κ : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}
     {Out : List E → Main.Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ} (hw : NoWitG f)
     (he : ExactOk f) (h : CompleteAtDTBR fs cert κ f Lin args Out T B) :
@@ -62,9 +56,9 @@ theorem power_leafOk : Lift.Stmt.leafOkList noLoad (fn% «lean_pcs_power»).body
 theorem power_pure : coreProgram.PureIn [fn_idx% «lean_pcs_power»] :=
   Lift.pureIn_of_leafOk (find% «lean_pcs_power») power_leafOk
 
-/-- **`lean_pcs_power` is complete, placed**: at `n_g = g^n`, `n < 2^LEAN_PCS_Q_BITS`, on any words of its
-caller, it returns `x^n`, within a bound `B` of its trees' words, by a tree that pops nothing and
-is exact at every node. -/
+/-- **`lean_pcs_power` is complete, placed**: at `[x, g^n]`, `n < 2^LEAN_PCS_Q_BITS`, it returns
+`x^n` within a bound `B` of its trees' words, by a tree that pops nothing and is exact at every
+node. -/
 theorem lean_pcs_power_completeAt (κ : ℕ) (x : E) {n : ℕ} (hn : n < 2 ^ leanPcsQBits) (Lin : Main.Layout)
     {B : ℕ} (hT : TotalLe coreProgram fs fn_idx% «lean_pcs_power» (fun _ ↦ B)) :
     CompleteAtDTBR fs cert κ fn_idx% «lean_pcs_power» Lin [x, gen ^ n] (Returns [x ^ n])

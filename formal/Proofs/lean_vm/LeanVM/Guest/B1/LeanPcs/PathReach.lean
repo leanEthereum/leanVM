@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathReach
 
-  `lean_pcs_same` and `lean_pcs_reach`: a path at the position of the one before, and a path hashed whole.
+  `lean_pcs_same` and `lean_pcs_reach`: a path at the position of the one before, and a path hashed
+  whole.
 -/
 
 module
@@ -13,16 +14,10 @@ import LeanVM.Core.Value.Bits
 /-!
 # A path that hashes nothing, and one hashed whole
 
-* **`ppSame_sound`**: `lean_pcs_same`'s statements, from `PathPre`, give `PathAt` of the walked path of
-  tie `2` with no sibling. Its loads through the windows pointer of the record before refuse the
-  first path. The `w + 1` windows give the position of the path before, the fold cells its fold,
-  and the leaf's cells its leaf's node.
-* **`ppReach_sound`**: `lean_pcs_reach`'s statements, from `PathPre` and the window walk along the
-  siblings `sibs` (`WalkedIf`), give `PathAt` of the walked path of tie `c < 2` with those
-  siblings. Under the first tie `xi = 1` gives the first path. Under the cap tie the load through
-  the windows pointer of the record before gives a path before, whose cap leaf's index the range
-  check puts strictly below. The flag's write and the cap leaf's cells, loaded into the values the
-  top node's are loaded into, give `Walked.Reaches`.
+From `PathPre`, the statements of `lean_pcs_same` (`ppSame_sound`) and of `lean_pcs_reach`
+(`ppReach_sound`) give `PathAt` of the walked path. The loads through the windows pointer of the
+record before give the path before: `lean_pcs_same` checks it has the same position, fold and
+leaf's node, and `lean_pcs_reach`'s cap tie range-checks its cap leaf's index strictly below.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -141,8 +136,8 @@ theorem ppReach_walk {c w cd : ℕ} (hB : BlockOkC C rd σ (ppReachT c w)) {j : 
     exact hpre.winsRun
   exact ⟨hWk, walk_wins hWk hW le_rfl⟩
 
-/-- **`lean_pcs_reach`**: the walked path of the guest's cells, hashed whole along `sibs` into its cap
-leaf. -/
+/-- **`lean_pcs_reach`**: the walked path of the guest's cells, hashed whole along `sibs` into its
+cap leaf. -/
 theorem ppReach_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {c w cd : ℕ} (hc : c < 2) (hw4 : w ≤ 4)
     (hcd8 : cd ≤ 8) (hB : BlockOkC C rd σ (ppReachT c w)) {j : ℕ} {ws : List Walked}
     {folds : List E} {q : ℕ} {row : List K} {wins fold : E}

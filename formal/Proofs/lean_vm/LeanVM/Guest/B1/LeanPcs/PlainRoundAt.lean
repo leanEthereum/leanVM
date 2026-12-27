@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PlainRoundAt
 
-  `plain_round` complete, placed, its returned run at its exact position `fp + cert (.n 31)`
-  in its frame, by a tree exact at every node.
+  `plain_round` complete, placed, its returned run at its exact position in its frame.
 -/
 
 module
@@ -16,16 +15,8 @@ import LeanVM.Guest.Memory.GuestWf
 # `plain_round` at its exact position
 
 `Fs/PlainRoundC` places `plain_round`'s returned run somewhere in its frame. leanPCS's round loops
-(`lean_pcs_closing`'s rounds and `lean_pcs_fold_rounds`' loop at zero bits) pass that run to their next round,
-whose words then depend on the frame pointer, so here the run lies at `fp + cert (.n 31)`
-(`PlainRoundOutAt`).
-
-* `completeAtFBT_of_runLeaf`: a straight leaf with frame runs complete, placed, within its frame, its results
-  depending on the frame pointer.
-* `plain_round_completeAtFBT`: `plain_round` complete, its run at `fp + cert (.n 31)`,
-  by a tree exact at every node (`pr_exactFree`).
-* `plain_round_completeAtDem`: the same as a callee with an empty demand, its words and
-  results given pointwise.
+pass that run to their next round, whose words then depend on the frame pointer, so here the run
+lies at `fp + cert (.n 31)` (`PlainRoundOutAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -79,8 +70,8 @@ theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     rw [allocs_atoms hna, List.sum_nil, Nat.add_zero, Nat.add_zero] at ht
     exact ⟨t, ht, trivial⟩
 
-/-- **What `plain_round` returns at its frame `fp`** after the squeeze `s`: a pointer
-to the run of `s.2.state` at `fp + cert (.n 31)`, the cursor two words on, the round's value and `s.1`. -/
+/-- **What `plain_round` returns at its frame `fp`** after the squeeze `s`: a pointer to the run of
+`s.2.state` at `fp + cert (.n 31)`, the cursor two words on, the round's value and `s.1`. -/
 def PlainRoundOutAt (cert : FnId → V → ℕ) (s : E × Fs) (cur claim c0 c2 : E) (fp : ℕ) :
     List E → Main.Layout → Prop := fun rets L =>
   rets = [ptr (fp + cert fn_idx% «plain_round» (.n 31)), cur * gen ^ 2,
@@ -91,9 +82,9 @@ def PlainRoundOutAt (cert : FnId → V → ℕ) (s : E × Fs) (cur claim c0 c2 :
 theorem pr_exactFree : ExactFreeG fn_idx% «plain_round» :=
   exactFreeG_of (j := idx% «plain_round») (by decide +kernel)
 
-/-- **`plain_round` complete, placed, its run at `fp + cert (.n 31)`**, by a tree exact at
-every node: on a memory holding the run of `S`'s cells at `g^fsE` and the round's words `c0`, `c2`
-at `g^curE`. -/
+/-- **`plain_round` complete, placed, its run at `fp + cert (.n 31)`**, by a tree exact at every
+node, on a memory holding the run of `S`'s cells at `g^fsE` and the round's words `c0`, `c2` at
+`g^curE`. -/
 theorem plain_round_completeAtFBT (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState)
     (c0 c2 claim : E) (fsE curE : ℕ) :
     CompleteAtFBT fs cert κ fn_idx% «plain_round» (fun _ ↦ [(fsE, cellsList S), (curE, [c0, c2])])
@@ -141,8 +132,8 @@ theorem plain_round_completeAtFBT (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : 
       · exact ⟨_, rfl, hreg curE [c0, c2] 1 (by simp) (by simp)⟩
       all_goals exact ⟨_, rfl, hreg fsE (cellsList S) _ (by simp) (by simp [cellsList])⟩
 
-/-- **`plain_round` as a callee with an empty demand**: `plain_round_completeAtFBT` for
-any words `Lin` equal to its own at each frame pointer and any results `Out` that `PlainRoundOutAt` implies. -/
+/-- **`plain_round` as a callee with an empty demand**, for any words `Lin` equal to its own at
+each frame pointer and any results `Out` that `PlainRoundOutAt` implies. -/
 theorem plain_round_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (S : KeccakState)
     (c0 c2 claim : E) (fsE curE : ℕ) {Lin : ℕ → Main.Layout}
     (hL : ∀ fp, Lin fp = [(fsE, cellsList S), (curE, [c0, c2])])

@@ -16,17 +16,10 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `lean_pcs_path` at every tie, and `lean_pcs_queries` at the honest walk
 
-`lean_pcs_path`'s placed lemma (`PathPlacedHyp`) is its three shapes': a path that reaches the cap
-(`ppReach_placed`), a path at the position of the path before (`ppSame_placed_of_ok`) and a path
-that parts below the cap (`ppMerge_placed`). At the honest walk of a level's phase the guest's
-checks hold of every path, so `lean_pcs_queries`' placed lemma takes no hypothesis on `lean_pcs_path`.
-
-* `walkWords_le`, `reachWords_le`, `mergeWords_le`, `mergeTieW_le`: each tie's words are within
-  the tie's entry `pathTieW`;
-* **`leanPcsPath_placed`**: `PathPlacedHyp` for a walk that passes the guest's checks, where a path at
-  the position of the path before has its fold;
-* `lvlOf_fold_same`: at the honest walk two paths at one position have one fold;
-* **`queriesPlacedAll`**: `lean_pcs_queries`' placed lemma, in the form `lean_pcs_tree` takes it.
+`lean_pcs_path`'s placed lemma (`PathPlacedHyp`) is its three shapes': `ppReach_placed`,
+`ppSame_placed_of_ok` and `ppMerge_placed`. At the honest walk of a level's phase the guest's
+checks hold of every path, so `lean_pcs_queries`' placed lemma (`queriesPlacedAll`) takes no
+hypothesis on `lean_pcs_path`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -86,7 +79,8 @@ theorem reachWords_le {c : ℕ} (hc : c < 2) (q w : ℕ) :
       pathTieW LeanVM.Guest.Deployed.fs c w := by
   interval_cases c <;> exact Nat.add_le_add_left (walkWords_le q w) _
 
-/-- The merge's callees' frames: the whole windows', the part's and `lean_pcs_same_digest`'s. -/
+/-- The merge's callees' frames are within the whole windows', the part's and
+`lean_pcs_same_digest`'s. -/
 theorem mergeWords_le {q n nr a b : ℕ} (hnr : nr = if b = 0 then n else n + 1)
     (ha : b ≠ 0 → a < 62) :
     mergeWords q n nr a ≤ n * maxOver LeanVM.Guest.Deployed.fs shakeWindowNames +
@@ -143,11 +137,9 @@ theorem mergeTieW_le {q w d nr a : ℕ} (hnr : nr = if ppB d = 0 then ppI w d el
 
 /-! ## Every tie -/
 
-/-- **`lean_pcs_path`'s placed lemma, at every tie**: for a walk that passes the guest's checks, of at
-most `2^16` paths, where a path at the position of the path before has its fold. On a layout that
-holds what path `j` reads, the call at the path's tie returns `0` and its shake calls' runs,
-demands the record's run pointers, pops the path's entries and is exact, within its tie's
-words. -/
+/-- **`lean_pcs_path`'s placed lemma, at every tie** (`PathPlacedHyp`, within its tie's words), for
+a walk of at most `2^16` paths that passes the guest's checks and where a path at the position of
+the path before has its fold. -/
 theorem leanPcsPath_placed (hR : B1.VerifySub.DeployedRuns cert) {X : Lvl} (hw1 : 1 ≤ X.w)
     (hw4 : X.w ≤ 4) (hcd : X.cd ≤ 8)
     {capf : ℕ → ℕ → Digest320} {flag : ℕ → ℕ → Prop}
@@ -235,8 +227,7 @@ theorem lvlOf_fold_same {root : Digest320}
 
 /-- **`lean_pcs_queries`' placed lemma at the honest walk, in the form `lean_pcs_tree` takes it**
 (`QueriesPlacedW`): at level `i` of `2^n` words, on a phase of the level's count of openings whose
-rows have the level's width and whose openings, sorted by position, are in the order of the walk,
-on what the rows fold by at the level's challenges, with the level's words `queriesLq`. -/
+rows have the level's width and whose openings, sorted by position, are in the order of the walk. -/
 theorem queriesPlacedAll (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}

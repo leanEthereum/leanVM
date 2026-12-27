@@ -19,19 +19,10 @@ import LeanVM.Guest.B1.Opening.QueriesFlat
 /-!
 # `lean_pcs_path`, sound at the witness's walked path
 
-The witness reads a walked path off `lean_pcs_path`'s frame and the frames of its `shake_window` and
-`shake_part` calls (`pathWitness`). Under the body's statements and `PathPre` it is the walked path
-of the guest's cells (`pathOf`) that `lean_pcs_same`, `lean_pcs_reach` and `lean_pcs_merge` are sound at:
-
-* `FramesAlong d q fs sibs`: the frames `fs` hash a path from the node `d` at the position `q`
-  along `sibs`. Their hinted siblings are `sibs`, the nodes above their levels are the path's, and
-  the first frame starts from `d`. `FramesAlong.snoc` adds a frame whose nodes are a climb from the
-  node above the frames before.
-* `walkFrames_along`: the frames of a window walk, along the walk's siblings (`pwSibs`).
-* `pathWitness_eq`: the witness's path is `pathOf` at an owner and siblings, where its frames are
-  along the siblings and its leaf's node is the row's when it hashes no level.
-* **`pathBodySound`**: `PathBodySound pathWitness`. The owner's exponent is read by `idxLog`,
-  right below `512` (`PathPre.small`), and each dispatch's arm by `logGT`.
+The witness reads a walked path off `lean_pcs_path`'s frame and the frames of its `shake_window`
+and `shake_part` calls (`pathWitness`). Under the body's statements and `PathPre` it is the walked
+path of the guest's cells (`pathOf`), at which `lean_pcs_same`, `lean_pcs_reach` and
+`lean_pcs_merge` are sound, so `pathBodySound : PathBodySound pathWitness`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -59,7 +50,7 @@ theorem FramesAlong.nil (d : Digest320) (q : ℕ) : FramesAlong d q [] [] :=
   ⟨rfl, rfl, fun f hf ↦ absurd hf (Option.not_mem_none f)⟩
 
 /-- **A frame more**: a frame of `levels` levels at the bits `k`, whose nodes are a climb from the
-node above the frames before along its own siblings, `k` the position's bits from there on. -/
+node above the frames before along its own siblings. -/
 theorem FramesAlong.snoc {d : Digest320} {q : ℕ} {fs : List (ℕ × ℕ × Val)}
     {s1 : List Digest320} (h : FramesAlong d q fs s1) {k levels : ℕ} {τ : Val}
     (hn : ∀ r ≤ levels, shakeNodeIn k r τ =
@@ -90,8 +81,7 @@ theorem FramesAlong.snoc {d : Digest320} {q : ℕ} {fs : List (ℕ × ℕ × Val
 
 /-! ## The frames of a window walk -/
 
-/-- A window of a walk, at a position whose window lies at `wins`: the word it dispatches on is the
-window's, in the exponent, and it calls that arm of `shake_window`. -/
+/-- A window of a walk dispatches on its window's word and calls that arm of `shake_window`. -/
 theorem pwWin_call {leaf wins rec : V} {c v q : ℕ}
     (hW : BlockOkC C rd σ (pwWinT leaf wins rec c v))
     (hw : LoadHolds rd (σ wins) v (gen ^ pathWindow q v)) :
@@ -108,9 +98,8 @@ theorem pwWin_call {leaf wins rec : V} {c v q : ℕ}
   rw [← List.getD_eq_getElem _ 0 hj] at hcall
   exact ⟨hx, hcall⟩
 
-/-- **The frames of a window walk are along its siblings**: under a call relation unfolding at the
-frame map `F`, a walk of `w` windows from the node `d` read through the leaf's pointer, at a
-position `q` whose windows lie at `wins`. -/
+/-- **The frames of a window walk are along its siblings**, the walk from the node `d` read through
+the leaf's pointer, at a position `q` whose windows lie at `wins`. -/
 theorem walkFrames_along {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) {wins rec : V} {c : ℕ}
     {d : Digest320} {q : ℕ} (hd : NodeIf rd (σ ppLeaf) d) :
     ∀ {w : ℕ}, BlockOkC C rd σ (leanPcsWalkT ppLeaf wins rec w c) →
@@ -160,8 +149,8 @@ theorem map_range_succ {α : Type} (f : ℕ → α) (n : ℕ) :
   rw [List.range_succ_eq_map, List.map_cons, List.map_map]
   rfl
 
-/-- **The walked path of the guest's cells, written out**: its siblings are those given, and its
-nodes are its leaf's then the path's node above each level. -/
+/-- **The walked path of the guest's cells, written out**: its nodes are its leaf's then the path's
+node above each level. -/
 theorem pathOf_eq {w c o q : ℕ} {row : List K} {sibs : List Digest320}
     (hs : sibs.length = (Tie.ofCode c).hashed (qw * w)) :
     pathOf w c o q row sibs = ⟨q, row, Tie.ofCode c, o, sibs, leafDigest row ::
@@ -178,9 +167,9 @@ theorem pathOf_eq {w c o q : ℕ} {row : List K} {sibs : List Digest320}
       (LeanPcs.ownAt treeHash ⟨q, row, sibs⟩)⟩ : Walked) = _
   rw [← hs, List.take_length, map_range_succ, hl, hn 0 (Nat.zero_le _), climbNode_zero]
 
-/-- **The witness's path is the walked path of the guest's cells**, at the owner `o` and the
-siblings `sibs`: where the hinted owner's exponent is `o`, the path's frames are along `sibs` from
-the row's leaf, and, when it hashes no level, the cells the body loads are the leaf's node's. -/
+/-- **The witness's path is the walked path of the guest's cells** when the hinted owner's exponent
+is `o`, the path's frames are along `sibs` from the row's leaf and, if it hashes no level, the
+cells the body loads are the leaf's node's. -/
 theorem pathWitness_eq {c w : ℕ} {V : FrameMap} {q o : ℕ} {row : List K}
     {sibs : List Digest320} (hs : sibs.length = (Tie.ofCode c).hashed (qw * w))
     (ho : (if 3 ≤ c then idxLog (σ (.n (ppOwner (c - 3)))) else 0) = o)

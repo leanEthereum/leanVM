@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathSound
 
-  `lean_pcs_path`'s soundness, what its shapes share: the body, and a path that parts below the cap.
+  `lean_pcs_path`'s soundness, what its shapes share: the body, and a path that parts below the
+  cap.
 -/
 
 module
@@ -12,12 +13,9 @@ import LeanVM.Guest.B1.LeanPcs.PathMerge
 /-!
 # `lean_pcs_path`'s body, and a path that parts below the cap
 
-* `leanPcsPathT_holds`: `lean_pcs_path`'s body holds exactly when its statements before the return do, and
-  it returns `0`;
-* `ppMerge_at`: `lean_pcs_merge` with its part's dispatch, the part's run a hypothesis.
-
-`pathBodySound` (`PathWitness.lean`) is the function's soundness, at the walked path the witness
-reads off the frames.
+`leanPcsPathT_holds` reduces the body to its statements before the return, and `ppMerge_at` is
+`lean_pcs_merge` with its part's dispatch. `pathBodySound` (`PathWitness.lean`) is the function's
+soundness.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -75,11 +73,9 @@ theorem leanPcsPathT_holds {c w : ℕ} {rets : List E}
 
 /-! ## A path that parts below the cap, with its part -/
 
-/-- **`lean_pcs_merge` with its part's dispatch.** The owner is an earlier path, `g^o` the hinted word.
-The walk reads the windows it hashes. From the window walk along `s1`: at bit `0` the path of the
-siblings `s1`; else the part's dispatch calls `shake_part`'s arm `a` of `b` levels, at the window's
-bits below `b`, on the pointer to the node above the walked windows, `g^a` the selector, and from
-its run along `s2` the path of the siblings `s1 ++ s2`. -/
+/-- **`lean_pcs_merge` with its part's dispatch.** From the window walk along `s1`, at bit `0` the
+path has the siblings `s1`. Else the dispatch calls `shake_part`'s arm `a` of `b` levels on the node
+above the walked windows, and from its run along `s2` the path has the siblings `s1 ++ s2`. -/
 theorem ppMerge_at (hκ : κ ≤ 32) (hrd : rd = L.read) {d w cd : ℕ} (hw4 : w ≤ 4)
     (hd : d < qw * w) (hcd8 : cd ≤ 8)
     (hsame : ∀ args rets, C fn_idx% «lean_pcs_same_digest» args rets → MeaningLeanPcsSameDigest args rets)

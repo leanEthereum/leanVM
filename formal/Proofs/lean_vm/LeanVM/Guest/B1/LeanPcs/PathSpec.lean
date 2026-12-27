@@ -13,11 +13,8 @@ public import LeanVM.Guest.B1.Main.FramesP
 /-!
 # `lean_pcs_path`'s soundness, stated
 
-`PathBodySound pw`: on a memory image, under a call relation that unfolds at a frame map `V`, a
-valuation `σ` that holds `lean_pcs_path`'s body at the tie `c` of `w` windows returns `0`, and from
-`PathPre` at its parameters the walked path `pw c w rd V σ q row`, read off the frames, is at the
-position, of the row and of the tie, and `PathAt` holds of it. `lean_pcs_queries`' proof takes it at
-each path's frame, so that the level's walk is read off the frames too.
+`PathBodySound pw` states `lean_pcs_path`'s soundness with its walked path read off the frame by
+`pw`, so that `lean_pcs_queries`' proof reads the level's walk off the frames too.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -28,12 +25,13 @@ open _root_.LeanPcs
 
 @[expose] public section
 
-/-- A walked path read off a frame of `lean_pcs_path`: by the tie, the window count, the memory, the
-frame map, the frame, the position and the row. -/
+/-- A walked path read off a frame of `lean_pcs_path`, from the tie, the window count, the memory,
+the frame map, the frame, the position and the row. -/
 abbrev PathWitness : Type := ℕ → ℕ → Reader → FrameMap → Val → ℕ → List K → Walked
 
-/-- **`lean_pcs_path` is sound at a frame, its walked path named by `pw`**, at every tie `c` of `w`
-windows, `1 ≤ w ≤ 4`, below a cap of depth `2 ≤ cd ≤ 8`. -/
+/-- **`lean_pcs_path` is sound at a frame, its walked path named by `pw`**: a valuation that holds
+its body returns `0`, and from `PathPre` the path `pw` reads is at the position, of the row and of
+the tie, and `PathAt` holds of it. -/
 def PathBodySound (pw : PathWitness) : Prop :=
   ∀ (c w cd : ℕ), 1 ≤ w → w ≤ 4 → c < 3 + 6 * w → 2 ≤ cd → cd ≤ 8 →
     ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read →

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.PathT
 
-  `lean_pcs_path`'s template: one body in the tie and the window count, every specialisation found.
+  `lean_pcs_path`'s template: one body in the tie and the window count, every specialisation
+  found.
 -/
 
 module
@@ -19,20 +20,17 @@ import LeanVM.Guest.Data.ValNames.lean_pcs_path__L
 /-!
 # `lean_pcs_path`, as one template
 
-`lean_pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` (`LeanVM/Guest/Program/`) is specialised on
-its tie `c` and its window count `w`: `c < 3 + QW · w`, `1 ≤ w ≤ 4`. Its helpers `lean_pcs_reach`,
-`lean_pcs_same`, `lean_pcs_merge`, `lean_pcs_parted` and `lean_pcs_walk` are inlined, so a body is one of three shapes:
+`lean_pcs_path(leaf, rec, prev, links, xi, tabs, cap, flags)` is specialised on its tie `c` and its
+window count `w`: `c < 3 + QW · w`, `1 ≤ w ≤ 4`. Its helpers are inlined, so a body is one of three
+shapes:
 
-* `ppReachT c w`, `c < 2`: the first path or one past the previous cap leaf, hashed whole
-  (`leanPcsWalkT`) into its cap leaf;
+* `ppReachT c w`, `c < 2`: the first path or one past the previous cap leaf, hashed whole into its
+  cap leaf;
 * `ppSameT w`, `c = 2`: the windows, the fold and the leaf's node of the path before;
-* `ppMergeT d w`, `c = 3 + d`: the positions part at bit `ppB d` of window `ppI w d` (`ppPartedT`,
-  against the path before and against the hinted owner), the path is hashed up to that level
-  (`leanPcsWalkT` then `ppPartT`, a `shake_part`), and its node there is the owner's sibling
-  (`lean_pcs_same_digest`).
+* `ppMergeT d w`, `c = 3 + d`: the positions part at bit `ppB d` of window `ppI w d`, the path is
+  hashed up to that level, and its node there is the owner's sibling.
 
-`leanPcsPathT c w` is the body, `leanPcsPath_found` the one kernel evaluation over the 72 names, and
-`leanPcsPath_shape` each specialisation's function with that body.
+`leanPcsPath_shape` gives each specialisation's function with the body `leanPcsPathT c w`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -81,8 +79,9 @@ def ppReachK (c : ℕ) : ℕ := if c = 0 then ppF + 2 else ppF + 8
 /-- The first value after `lean_pcs_reach`'s walk. -/
 def ppReachE (c w : ℕ) : ℕ := pwEnd (ppReachK c) w
 
-/-- **`lean_pcs_reach`**, `c < 2`: the cap leaf's index, the first tie's `xi = 1` or the cap tie's range
-check against the previous index, the walk, the leaf's flag and node, and the record's rest. -/
+/-- **`lean_pcs_reach`**, `c < 2`: the cap leaf's index, the first tie's `xi = 1` or the cap tie's
+range check against the previous index, the walk, the leaf's flag and node, and the record's
+rest. -/
 def ppReachT (c w : ℕ) : List Stmt :=
   [.atom (.load ppWins ppRec recWins), .atom (.load (.n ppF) ppWins w)] ⧺
   (if c = 0 then [.atom (.const (.n (ppF + 1)) (word 1 0)), .atom (.assertEq ppXi (.n (ppF + 1)))]
@@ -109,7 +108,8 @@ def ppReachT (c w : ℕ) : List Stmt :=
 /-- The first value after `lean_pcs_same`'s windows. -/
 def ppSameA (w : ℕ) : ℕ := ppF + 1 + 2 * (w + 1)
 
-/-- **`lean_pcs_same`**: the `w + 1` windows, the fold and the leaf's node are the previous record's. -/
+/-- **`lean_pcs_same`**: the `w + 1` windows, the fold and the leaf's node are the previous
+record's. -/
 def ppSameT (w : ℕ) : List Stmt :=
   [.atom (.load ppWins ppRec recWins), .atom (.load (.n ppF) ppPrev recWins)] ⧺
   ((List.range (w + 1)).map fun j ↦ ([.atom (.load (.n (ppF + 1 + 2 * j)) ppWins j),
@@ -133,12 +133,13 @@ def ppI (w d : ℕ) : ℕ := w - 1 - d / qw
 /-- The bit of that window. -/
 def ppB (d : ℕ) : ℕ := qw - 1 - d % qw
 
-/-- The windows `lean_pcs_parted` compares: those above window `ppI w d` and the cap leaf's index. -/
+/-- The windows `lean_pcs_parted` compares: those above window `ppI w d` and the cap leaf's
+index. -/
 def ppAbove (d : ℕ) : ℕ := d / qw + 1
 
-/-- **`lean_pcs_parted(owins, wins, tabs, i, above, b)`**, values from `n`: the `above` windows above
-window `i` are those at `owins`, and the split tables' words at bit `b` of window `i`, the low
-table's there and the high table's here, are one value, `n + 2 · above + 4`. -/
+/-- **`lean_pcs_parted(owins, wins, tabs, i, above, b)`**, values from `n`: the `above` windows
+above window `i` are those at `owins`, and the split tables' words at bit `b` of window `i`, the
+low table's there and the high table's here, are one value, `n + 2 · above + 4`. -/
 def ppPartedT (owins : V) (i above b n : ℕ) : List Stmt :=
   ((List.range above).map fun t ↦ ([.atom (.load (.n (n + 2 * t)) ppWins (i + 1 + t)),
     .atom (.load (.n (n + 2 * t + 1)) owins (i + 1 + t)),
@@ -152,7 +153,8 @@ def ppPartedT (owins : V) (i above b n : ℕ) : List Stmt :=
     .atom (.load (.n (n + 2 * above + 5)) (.n (n + 2 * above + 1)) (splitTab + 64 * b)),
     .atom (.assertEq (.n (n + 2 * above + 4)) (.n (n + 2 * above + 5)))]
 
-/-- `g^(the window's bits above the parting bit)`, from `lean_pcs_parted` against the path before. -/
+/-- `g^(the window's bits above the parting bit)`, from `lean_pcs_parted` against the path
+before. -/
 def ppUpper (d : ℕ) : ℕ := ppF + 1 + 2 * ppAbove d + 4
 
 /-- The hinted owner, `g^(its place in the walk)`. -/
@@ -170,9 +172,8 @@ def ppMergeK (d : ℕ) : ℕ := ppOwins d + 1 + 2 * ppAbove d + 6
 /-- The owner's hint: `g^(its place in the walk)`. -/
 def ppOwnerHint (d : ℕ) : Stmt := .atom (.hint (.witness "lean_pcs_owners" (.stack [.n (ppOwner d)])))
 
-/-- The owner's checks after its hint, before `lean_pcs_parted` against it, values from
-`m = ppOwner d`: it is an earlier path, its record is `links · (owner · g)^LEAN_PCS_REC`, and its rest
-is at most `d`. -/
+/-- The owner's checks after its hint, values from `m = ppOwner d`: it is an earlier path, its
+record is `links · (owner · g)^LEAN_PCS_REC`, and its rest is at most `d`. -/
 def ppOwnerA (d : ℕ) : List Stmt :=
   [.atom (.const (.n (ppOwner d + 1)) oqGInv),
     .atom (.mul (.n (ppOwner d + 2)) ppXi (.n (ppOwner d + 1))),
@@ -190,8 +191,8 @@ def ppOwnerA (d : ℕ) : List Stmt :=
       (.n (ppOwner d + 16)) (.n (ppOwner d + 12))),
     .atom (.load (.n (ppOwins d)) (.n (ppOrec d)) recWins)]
 
-/-- The owner's hint and checks, values from `m = ppOwner d`: `ppOwnerA`, and its position parts
-from this one's at the same bit. -/
+/-- The owner's hint and checks: `ppOwnerA`, and its position parts from this one's at the same
+bit. -/
 def ppOwnerT (d w : ℕ) : List Stmt :=
   (ppOwnerHint d :: ppOwnerA d) ⧺
   ppPartedT (.n (ppOwins d)) (ppI w d) (ppAbove d) (ppB d) (ppOwins d + 1)
@@ -242,8 +243,7 @@ def ppPartQ (d w : ℕ) : List Stmt :=
 def ppPartArg (d w : ℕ) : V :=
   if ppI w d = 0 then ppLeaf else .n (ppPartV (ppB d) (ppMergeX d w) + 6)
 
-/-- The part's dispatch on its selector, from the node above the `i` walked windows, and the load
-of its run in the record. -/
+/-- The part's dispatch on its selector, and the load of its run in the record. -/
 def ppPartD (d w : ℕ) : List Stmt :=
   [.dispatch (.n (ppPartV (ppB d) (ppMergeX d w))) shakePartNames [ppPartArg d w]
       [.n (ppRunV (ppI w d) (ppB d) (ppMergeX d w))],
@@ -265,9 +265,9 @@ def ppNodeV (d w : ℕ) : V :=
 /-- Where that node starts behind `ppNodeV`. -/
 def ppNodeOff (d w : ℕ) : ℕ := if ppB d = 0 then pwTopOff (ppI w d) else leanPcsBlk * ppB d
 
-/-- **`lean_pcs_merge`**, `d` levels below the cap's leaves: the positions part against the path before
-and against the owner, the path is hashed up to the parting level, and its node there is the
-owner's sibling. -/
+/-- **`lean_pcs_merge`**, `d` levels below the cap's leaves: the positions part against the path
+before and against the owner, the path is hashed up to the parting level, and its node there is
+the owner's sibling. -/
 def ppMergeT (d w : ℕ) : List Stmt :=
   [.atom (.load ppWins ppRec recWins), .atom (.load (.n ppF) ppPrev recWins)] ⧺
   ppPartedT (.n ppF) (ppI w d) (ppAbove d) (ppB d) (ppF + 1) ⧺
@@ -302,8 +302,8 @@ def leanPcsPathT (c w : ℕ) : List Stmt :=
 
 /-! ## The specialisations -/
 
-/-- The ties and window counts of `lean_pcs_path`'s specialisations, in the order of `leanPcsPathNames`:
-for `w` from 1 to 4, every tie `c < 3 + QW · w`. -/
+/-- The ties and window counts of `lean_pcs_path`'s specialisations, in the order of
+`leanPcsPathNames`: for `w` from 1 to 4, every tie `c < 3 + QW · w`. -/
 def leanPcsPathShapes : List (ℕ × ℕ) :=
   (List.range leanPcsWindows).flatMap fun w ↦ (List.range (3 + qw * (w + 1))).map (·, w + 1)
 

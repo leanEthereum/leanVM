@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.Programs
 
-  leanPCS's opening a level at a time, runs of its programs from the sponge a guest carries, and
-  what a run of a whole opening gives.
+  The leanPCS verifier a level at a time, runs of its programs from the sponge a guest carries, and
+  what a run on a whole opening proof gives.
 -/
 
 module
@@ -12,25 +12,13 @@ public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Protocol.Compile.Prog
 
 /-!
-# The opening's programs, as the guest runs them
+# The verifier's programs, as the guest runs them
 
-The guest runs an opening a level at a time (`lean_pcs_level`, then `lean_pcs_final`), from a sponge it
-carries as a pointer and a stream of scalars it walks with a cursor. The statements of its roles
-are on these:
-
-* `levelStep`, `finalStep`: one level of `LeanPcs.whirLevelsOpen` before the final one, as a
-  program from a `WhirState` to the next, and the final level; `whirLevelsOpen_cons`,
-  `whirLevelsOpen_singleton`: `whirLevelsOpen` is a `levelStep` then the levels after it, and at
-  one level the `finalStep`;
-* `runLeanPcs`: the deployed typed run, in the tree of SHAKE256-320 over Keccak-f[1600];
-* `RunsWith p s xs os roots a s' roots'`: from any sponge the guest carries as `s`, the program
-  `p` reads exactly the scalars `xs` and the phases of openings `os`, and returns `a`
-  (`B1.Whir.RunsWith` for leanPCS's tree); `RunsTo`: with no opening, at any roots;
-  `RunsWith.bind`: runs compose;
-* **`OpenRun n claim xs os`**: a run of the whole opening up to its terminal, from the
-  claim's seed, that passes the terminal's check, its phases of openings agreeing;
-  **`OpenRun.verify`**: then `LeanPcs.verify` accepts the proof written from `xs` and `os`
-  (`proofOfRead`) on the claim's bytes.
+The guest verifies an opening proof a level at a time (`lean_pcs_level`, then `lean_pcs_final`),
+from a sponge it carries as a pointer and a stream of scalars it walks with a cursor. `levelStep`
+and `finalStep` are the levels of `LeanPcs.whirLevelsOpen` as programs, `RunsWith` is a run of a
+program from such a sponge, and `OpenRun` a run on a whole opening proof, which `LeanPcs.verify`
+then accepts (`OpenRun.verify`).
 -/
 
 @[expose] public section
@@ -45,9 +33,8 @@ open _root_.LeanPcs
 
 /-! ## A level at a time -/
 
-/-- **A level before the final one**, as a program from the state `s`: its fold rounds, the next
-level's commitment `next`, its out-of-domain sample, its queries and its batching challenge, then
-the level's claims glued (`glueLevel`). `whirLevelsOpen`'s step at a level another follows. -/
+/-- **A level before the final one**, as a program from the state `s`: `whirLevelsOpen`'s step at a
+level that the level of commitment `next` follows. -/
 def levelStep (logN index : ℕ) (level : Level) (next : Whir.Level) (s : WhirState) :
     VerifierProgram WhirState := do
   let (alphas, claim) ← foldRounds level.foldGrindingBits level.whir.fold s.claim
@@ -97,9 +84,8 @@ abbrev runLeanPcs {α : Type} (p : VerifierProgram α) (st : LeanPcs.TypedState)
   LeanPcs.runTyped (m := Id) (shake256_320With (M := Id) keccakF1600) keccakF1600 p st
 
 /-- From any Spec sponge the guest carries as `s`, the program `p` reads exactly the stream words
-`xs` and the phases of openings `os`, the commitments read so far being `roots`, and returns `a`,
-leaving a sponge the guest carries as `s'` and the commitments `roots'`, on any rest of the stream
-and of the phases. -/
+`xs` and the phases of openings `os`, takes the commitments read from `roots` to `roots'`, and
+returns `a` with a sponge the guest carries as `s'`, on any rest of the stream and of the phases. -/
 def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E)
     (os : List (List LeanPcs.Opening)) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (a : α) (s' : Fs)
     (roots' : List (Digest320 × ℕ × ℕ × ℕ)) : Prop :=
@@ -126,13 +112,12 @@ theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
   rw [List.append_assoc, List.append_assoc, LeanPcs.runTyped_bind, hr1]
   exact hr2
 
-/-! ## A whole opening -/
+/-! ## A whole opening proof -/
 
-/-- **A run of a whole opening**, of the claim `claim`, of `2^n` words at the rate exponent `1`, on
-the scalars `xs` and the phases of openings `os`: from the claim's seed and the commitment's root,
-the opening up to its terminal (`whirOpen` on `levelsOf n`) reads exactly `xs` and `os`, what it
-returns passes the terminal's check at the weight of the two batched claims, and every phase's
-openings agree. -/
+/-- **A run of the verifier on a whole opening proof** of the claim `claim`, of `2^n` words: from
+the claim's seed and the commitment's root, `whirOpen` on `levelsOf n` reads exactly the scalars
+`xs` and the phases of openings `os`, what it returns passes the terminal's check at the weight of
+the two batched claims, and every phase's openings agree. -/
 structure OpenRun (n : ℕ) (claim : LeanPcs.Claim) (xs : List E)
     (os : List (List LeanPcs.Opening)) : Prop where
   h16 : 16 ≤ n
@@ -146,8 +131,7 @@ structure OpenRun (n : ℕ) (claim : LeanPcs.Claim) (xs : List E)
         (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) epsilon)
   agrees : ∀ phase ∈ os, LeanPcs.PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase
 
-/-- **The verifier accepts the proof written from a run of a whole opening**, on the
-claim's bytes. -/
+/-- **The verifier accepts the proof written from an `OpenRun`**, on the claim's bytes. -/
 theorem OpenRun.verify {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
     LeanPcs.verify claim.encode (proofOfRead n claim.commitment.root xs os) = true := by

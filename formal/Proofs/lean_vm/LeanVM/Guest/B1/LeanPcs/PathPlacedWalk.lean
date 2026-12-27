@@ -15,22 +15,9 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `lean_pcs_path`, placed: the walked windows
 
-A tie of `lean_pcs_path` that hashes calls `shake_window` once a window. Each call reads the node above
-the window before in that call's run, and leaves a run that the path returns. The placed framework
-(`completeAt_flatDemO`) takes the calls as a list; here they are read by their index.
-
-* `atAllO_range`, `outsOk_atR`, `takenOuts_at`, `regionsOk_at`, `callsMatch_at`, `outRegion_atR`,
-  `memL_lins_at`, `kidsDemO_map`, `kidsOBound_map`: what the framework asks of the calls
-  `(List.range m).map kid`, call by call;
-* `kidsValid_range'`: a valid node's callees, call by call;
-* `filterMap_around`, `filterMap_blocks`: what a body filters to around its walk;
-* `pwWinT_*`, `leanPcsWalkT_*`: the walk's statements, frames and dispatches;
-* `winKid`, `winKid_dem`: window `v`'s call, complete from `shake_window`'s placed lemma;
-* `winKid_out`, `winKid_lin`, `winNode_held`, `winNode_region`: its results, the node it reads and
-  where that node lies;
-* `flatten_windows_take`, `shakePops_windows`, `getD_popsKids`: the windows' siblings in a row,
-  a callee's pops by its index;
-* `runW_win`, `walkWords`: a whole window's run, the words of the windows' frames.
+A tie of `lean_pcs_path` that hashes calls `shake_window` once a window. Each call reads the node
+above the window before in that call's run, and leaves a run that the path returns. The placed
+framework (`completeAt_flatDemO`) takes the calls as a list, and here they are read by their index.
 -/
 
 namespace LeanVM.Guest.B1
@@ -382,8 +369,7 @@ theorem leanPcsWalkT_popSD (n : ℕ) :
   rw [leanPcsWalkT, filterMap_blocks popSD _ (fun _ ↦ none) _ fun v _ ↦ pwWinT_popSD leaf wins rec c v,
     List.map_const', List.length_range]
 
-/-- A walk's dispatches: a window's selector, `shake_window`'s arms, the node it starts from and
-its run. -/
+/-- A walk's dispatches. -/
 theorem leanPcsWalkT_dispOf (n : ℕ) : (leanPcsWalkT leaf wins rec n c).filterMap dispOf =
     (List.range n).map fun v ↦
       (.n (pwAt c v), shakeWindowNames, [pwUp leaf c v], [.n (pwRun c v)]) := by
@@ -448,8 +434,8 @@ def winRunW (p : Walked) (v : ℕ) : List E :=
 def winRunP (cert : FnId → V → ℕ) (q : ℕ) (fps : List ℕ) (v : ℕ) : E := ptr (winRunE cert q v
     (fps.getD v 0))
 
-/-- **Window `v`'s call**: the arm of the window's order bits, on the node it starts from, which
-it reads; it returns the pointer to its run and the run's words, and demands nothing. -/
+/-- **Window `v`'s call**: the arm of the window's order bits reads the node it starts from, returns
+the pointer to its run and the run's words, and demands nothing. -/
 def winKid (cert : FnId → V → ℕ) (p : Walked) (leafE v : ℕ) : KidO :=
   ⟨shakeWindowNames.getD (pathWindow p.leafIndex v) 0, true,
     fun ps ↦ [ptr (winNodeE cert p.leafIndex leafE v (ps.getD (v - 1) 0))],
