@@ -171,7 +171,7 @@ theorem mainGoalsRE_rawP {T : List OpenedPcsClaim → Tree → Prop} {B : List O
     intro j hj
     have h := rawPcsGoalsTBR_of_complete hpcsC (rawPD fs fp hn (hRawP s w)[0]) j hj
     beta_reduce at h ⊢
-    rw [hwj j hj] at h ⊢
+    rw [hwj j hj] at h
     exact h
   have h := rawP_completeAtTBR fs cert (rawPD fs fp hn (hRawP s w)[0]) (by omega)
     (by simp only [B1.Digest.slotCells]; omega) hG h0

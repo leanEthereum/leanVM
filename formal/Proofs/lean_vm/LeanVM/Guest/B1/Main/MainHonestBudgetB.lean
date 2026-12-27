@@ -318,7 +318,7 @@ def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=
   (w.daMatrix.map fun p => Da.dvB fs SB SK p.2.rows.length (Da.wLog p.2)).getD 0
 
 /-- **The bounds of `main`'s non-static callees** on the honest run: its claim lists' digests
-(`clB`), `da_verify` (`hDvB`), `aggregate_claims` (`aggB`), the raw leanPCS statements'
+(`clB`), `da_verify` (`hDvB`), `aggregate_claims` (`aggB`), the raw leanPCS statement's
 loop (`lpB`, statement `j`'s `verify_lean_pcs_statement` within `Bw j`), the children's loop (`kidStB`, each
 child's claim lists' digests within `ccBM`) and their proofs' loop (`kidPfB`, child `c`'s `verify_sub` within
 `Bv c`). -/

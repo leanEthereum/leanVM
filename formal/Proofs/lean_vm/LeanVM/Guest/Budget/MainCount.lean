@@ -80,7 +80,7 @@ instructions per frame, `Deployed.ωArm`):
   (`Da.dvNH r L`);
 * `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
   whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/PcsShape.lean`);
-* the three claim lists, `da_verify`, the raw leanPCS statements' loop `main_loop5` and the children's loops
+* the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5` and the children's loops
   `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6` on every valid tree
   of their predicates.
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
@@ -141,7 +141,7 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
 variable {ω fs : FnId → ℕ}
 
 /-- **`main`'s weight bound** at the counts `m`, the three claim lists' weights `Kx`, `Ks`, `Kp`,
-`da_verify`'s `Kd`, the raw leanPCS statements' loop's `Kr` and the children's loops' `K5`, `K6`. -/
+`da_verify`'s `Kd`, the raw leanPCS statement's loop's `Kr` and the children's loops' `K5`, `K6`. -/
 def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) : ℕ :=
   ω fn_idx% «main» + (H.kExp + Kx + Ks + Kp + m.nxd * H.kDupX +
     m.nsd * H.kDupS + m.npd * H.kDupP + m.nrx * H.kRawX + m.nrs * H.kRawS + (if m.nrp = 0 then 0 else Kr) +
@@ -209,7 +209,7 @@ theorem loop_case {f : FnId} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : 
 
 set_option maxRecDepth 10000 in
 /-- **`main`'s weight at `ω`** on its tree: its frame's and `mainCount`'s callees' bounds, the three claim lists
-within `Kx`, `Ks`, `Kp`, `da_verify` within `Kd` (a direct blob held), the raw leanPCS statements' loop within `Kr`
+within `Kx`, `Ks`, `Kp`, `da_verify` within `Kd` (a direct blob held), the raw leanPCS statement's loop within `Kr`
 and the children's loops within `K5`, `K6` on their predicates' trees. -/
 theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tree} {p : MainPreds}
     {b : MainBs} (Kx Ks Kp Kd Kr K5 K6 : ℕ)

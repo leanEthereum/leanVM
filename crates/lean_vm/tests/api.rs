@@ -236,16 +236,7 @@ fn public_api_lean_pcs() {
     );
     assert_eq!(refused.err(), Some(AggregateError::InvalidOpening));
     // A leaf verifies the openings, and a parent carries the statement up.
-    let leaf = aggregate(
-        &[],
-        vec![],
-        vec![],
-        openings,
-        None,
-        OutputClaims::All,
-        MIN_LOG_INV_RATE,
-    )
-    .unwrap();
+    let leaf = aggregate(&[], vec![], vec![], openings, None, OutputClaims::All, MIN_LOG_INV_RATE).unwrap();
     assert!(leaf.1.verify(&leaf.0));
     assert_eq!(leaf.0.lean_pcs, vec![wanted]);
     let (claims, proof) = aggregate(

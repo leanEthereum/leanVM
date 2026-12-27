@@ -59,7 +59,7 @@ end LeanVM.Guest.B1.Main
 
 `MainPredsR`: a predicate of the memory for each of `main`'s callees after `exponent_tables`; `mTsR`: aligned with `mKids`. `MainGoalsTBR`: each callee within its bound (`mBs`) by trees of its predicate (`CompleteAtDTBR`); `mainKidsDTBR`: `KidsDTBR`. `main_honest_relAtInTBR`: `main_relAtInTBR` on the honest run, with them.
 
-`MainPops`: the entries of the callees that pop any; `MainPreds.withPops p q`: `p`'s predicates (none on the static loops) with the trees popping `q`'s entries, the raw leanPCS statements' loop's and the children's loops' stream by stream (their callees' are known so).
+`MainPops`: the entries of the callees that pop any; `MainPreds.withPops p q`: `p`'s predicates (none on the static loops) with the trees popping `q`'s entries, the raw leanPCS statement's loop's and the children's loops' stream by stream (their callees' are known so).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -71,7 +71,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR KidsDTBR Returns)
 @[expose] public section
 
 /-- **Predicates of the memory on `main`'s callees' trees**: its three claim lists' digests, the three duplicates'
-loops, the raw signatures' two loops, the raw leanPCS statements' loop, the loop that pins the leanPCS table's
+loops, the raw signatures' two loops, the raw leanPCS statement's loop, the loop that pins the leanPCS table's
 padding, `da_verify`, the children's two loops, `aggregate_claims`, `statement_digest`. -/
 structure MainPredsR where
   Px : Reader → Tree → Prop
@@ -114,7 +114,7 @@ structure MainPops where
   p6 : Reader → List Pop
   pa : Reader → List Pop
 
-/-- **`p`'s predicates, the trees popping `q`'s entries**, the raw leanPCS statements' loop's and the children's
+/-- **`p`'s predicates, the trees popping `q`'s entries**, the raw leanPCS statement's loop's and the children's
 loops' stream by stream. -/
 def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR where
   Px := fun rd t => p.Px t ∧ t.pops coreProgram rd = q.px rd

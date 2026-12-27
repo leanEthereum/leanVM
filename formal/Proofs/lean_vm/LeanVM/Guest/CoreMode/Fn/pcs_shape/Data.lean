@@ -32,7 +32,7 @@ open LeanVM.Parameters LeanVM.Guest LeanVM.Core LeanVM.Guest.CoreMode LeanVM.Gue
 /-- **The callers of the functions the shape record is carried to** (`Res.callersM`): `pcs_open`
 enters level `0`, the final level and its two loops, which enter the levels between and the glued
 weights; a level enters its tree, which enters `pcs_queries` at its base; and the chain from
-`main`'s loop over the raw leanPCS statements down to `pcs_open`. -/
+`main`'s loop over the raw leanPCS statement down to `pcs_open`. -/
 def glCallers : List (FnId × List FnId) :=
   [(fn_idx% «pcs_open_loop0», [fn_idx% «pcs_open»]),
     (fn_idx% «pcs_open_loop1», [fn_idx% «pcs_open»]),

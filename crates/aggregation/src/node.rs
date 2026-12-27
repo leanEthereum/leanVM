@@ -121,7 +121,9 @@ pub fn aggregate(
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
     if raw_lean_pcs.len() > lean_pcs::MAX_CLAIMS_PER_STATEMENT {
-        return Err(AggregateError::InvalidInput("a leanPCS statement takes at most 16 claims"));
+        return Err(AggregateError::InvalidInput(
+            "a leanPCS statement takes at most 16 claims",
+        ));
     }
     // `None` without claims.
     let raw_lean_pcs_statement = lean_pcs::statement(raw_lean_pcs.iter().map(|(claim, _)| claim));

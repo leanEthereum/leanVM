@@ -91,8 +91,8 @@ theorem lastG_eq {n : ℕ} (hn : 1 ≤ n) : lastG n = gen ^ (slotCells * (n - 1)
   rw [lastG, show slotCells * n = slotCells * (n - 1) + slotCells by simp only [slotCells]; omega, pow_add,
     mul_inv_cancel_right₀ (pow_ne_zero _ gen_ne_zero)]
 
-/-- `main_loop5`'s arguments, its counter `x` first: the raw leanPCS statements' count, the leanPCS region's
-last slot, the raw statements' first mark, the leanPCS table and the window table. -/
+/-- `main_loop5`'s arguments, its counter `x` first: the raw leanPCS statement's count, the leanPCS region's
+last slot, the raw statement's mark, the leanPCS table and the window table. -/
 noncomputable def MainIn.lpArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nrp, lastG (m.npc + m.npd), markE * gen ^ (m.nrx + m.nrs), m.aPc, m.tabsW]
 

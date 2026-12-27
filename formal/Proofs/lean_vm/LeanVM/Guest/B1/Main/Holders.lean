@@ -511,7 +511,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   rw [Sphincs.verify_eq_verifyWithKeccak]
   exact hout.2 hm MF.bytes
 
-/-! ### The raw leanPCS statements -/
+/-! ### The raw leanPCS statement -/
 
 include hK
 
@@ -714,7 +714,7 @@ theorem pcs_covered (hR : RawSlots rd σ wX wS wP rx rs rp) :
   refine covered_of MF hW (π := fun s => s.claims.pcs) (r := 2) (by omega)
     (show lg σ 6 ≤ LPS σ from Nat.le_add_right _ _) ?_
     fun c hc => congrArg (fun s : NodeStatement => s.claims.pcs) (kidStmt_eq MF hK hW hc)
-  -- the raw statements, each its slot's
+  -- the raw statement, its slot's
   simp only [regionLo_eq, byRegion_eq, segsOf_rawLo]
   rw [List.map_map, nRawP_eq]
   exact List.map_congr_left fun j _ => by

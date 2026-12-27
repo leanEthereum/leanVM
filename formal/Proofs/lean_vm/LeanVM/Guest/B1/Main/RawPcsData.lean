@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawPcsData
 
-  The raw leanPCS statements' honest data, as `main`'s raw leanPCS statements' loop `main_loop5` reads it.
+  The raw leanPCS statement's honest data, as `main`'s raw leanPCS statement's loop `main_loop5` reads it.
 -/
 
 module
@@ -14,7 +14,7 @@ public import Spec.Guest.Prover
 import LeanVM.Guest.ClaimCells
 
 /-!
-# The raw leanPCS statements' data
+# The raw leanPCS statement's data
 
 `RawPData nrp P nrx nrs tb sq Lin`: what `main_loop5` needs of its caller's words `Lin`, for `nrp` raw statements after `nrx` raw leanXMSS and `nrs` raw leanSPHINCS signatures. `P` is the leanPCS region's slots, `tb` the leanPCS table's first word, `sq` the exponent table's.
 
@@ -37,7 +37,7 @@ theorem pcsStatementCells_length (st : LeanPcs.Statement) :
     (LeanVM.Guest.Prover.pcsStatementCells st).length = claimCells := by
   simp [LeanVM.Guest.Prover.pcsStatementCells, LeanVM.Guest.Prover.cellsOfBytes, Node.length_pcsStatementBytes]
 
-/-- **The raw leanPCS statements' honest data.** -/
+/-- **The raw leanPCS statement's honest data.** -/
 structure RawPData (nrp P nrx nrs tb sq : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
   st : ℕ → LeanPcs.Statement

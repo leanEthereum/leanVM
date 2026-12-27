@@ -3,7 +3,7 @@
 
   `main`'s words on an honest run (`Bmain`) bounded by a budget linear in the work
   (`End.Linear`): its buffers and each callee's bound, every bound linear in the claims, the raw
-  signatures, the raw leanPCS statements and their openings, the checked blob matrix's rows and the children.
+  signatures, the raw leanPCS statement and its openings, the checked blob matrix's rows and the children.
 -/
 
 module
@@ -242,7 +242,7 @@ theorem kidPfB_le (Bv : ℕ → ℕ) {w : NodeWitness} (hnc : w.children.length 
   unfold kidPfB kidPfA0
   omega
 
-/-! ## The raw leanPCS statements' loop -/
+/-! ## The raw leanPCS statement's loop -/
 
 /-- Bounds `Bw j`, each within `a` and `b` per unit of `f` at entry `j` of a list, within `a` per entry and `b`
 per unit of `f` over the list. -/
@@ -358,7 +358,7 @@ private theorem ite_not (p : Prop) [Decidable p] (a y : ℕ) :
     (if decide (¬p) = true then a else y) = if p then y else a := by
   by_cases h : p <;> simp [h]
 
-/-- **`main`'s callees' words**: each callee's bound and frame, the raw leanPCS statements' loop's last call's
+/-- **`main`'s callees' words**: each callee's bound and frame, the raw leanPCS statement's loop's last call's
 phantom alone when there is no raw statement, the children's loops' frames alone when there is no child. -/
 theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L : Layout) (b : MainBs) :
     kidsBoundL fs (mKids m L) (mBs fs SB SK m b) ≤
@@ -473,7 +473,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
       lpB fs Bw (End.work s w).rawPcs := rfl
   rw [e1, e2, e2p, e2q, e3, e4, e5, e7, e8, e8p, e9, e10, e11, e12, e13] at hK
   rw [hcov'] at c123 c4 hmsz
-  rw [e6, e5'] at hmsz
+  rw [e6] at hmsz
   simp only [End.Linear.eval, mainWords, kidStA0, kidPfA0]
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
   have r2 : (s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length) * clS fs SK =
@@ -505,7 +505,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
         (End.work s w).children * fs fn_idx% «main_loop8» + agA1 fs SK * (End.work s w).children := by ring
   have r10 : (fs fn_idx% «main_loop5» + pcsW) * (End.work s w).rawPcs =
       (End.work s w).rawPcs * fs fn_idx% «main_loop5» + (End.work s w).rawPcs * pcsW := by ring
-  -- the raw leanPCS statements' loop, entered or not
+  -- the raw leanPCS statement's loop, entered or not
   have hRaw : (if (End.work s w).rawPcs = 0 then rawPA0 fs else lpB fs Bw (End.work s w).rawPcs) ≤
       rawPA0 fs + (End.work s w).rawPcs * fs fn_idx% «main_loop5» + (End.work s w).rawPcs * pcsW +
         pcsWS * (End.work s w).rawPcsOpenings := by

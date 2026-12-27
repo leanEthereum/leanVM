@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsG
 
-  `main`'s raw signatures and raw leanPCS statements on an honest run, and its direct DA claim: `rawXD`,
+  `main`'s raw signatures and raw leanPCS statement on an honest run, and its direct DA claim: `rawXD`,
   `rawSD`, `rawPD`, `checked_da`.
 
   The DA witness and `Da.MatrixWitness.Opens` are Benedikt Wagner's LeanDA formalization, as ported here.
@@ -231,7 +231,7 @@ honest words `hLmain`:
 * `rawXD`, `rawSD`: the raw signatures' data (`RawXData`, `RawSData`): raw signature `i` takes
   slot `(slotsOf p)[i]` of its region (`plan_raw`), which holds its claim, then `MARK · g` to its
   index (`hMarkX_raw`, `hMarkS_raw`), the regions' slots below `2^20` (`regions_lt`);
-* `rawPD`: the raw leanPCS statements' data (`RawPData`): raw statement `j` is the statement of its claims,
+* `rawPD`: the raw leanPCS statement's data (`RawPData`): raw statement `j` is the statement of its claims,
   each opening accepted (`ps_verify`), its slot holds its five cells (`ps_claim`), then `MARK · g` to its index
   (`ps_mark`, `hMarkP_raw`), and the exponent table is among `main`'s words;
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
@@ -405,7 +405,7 @@ def rawSD (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.
   regSlot _ hj _ hk := ss_regSlot hj hk
   regBytes _ hv := bytes_region hv
 
-/-! ## The raw leanPCS statements -/
+/-! ## The raw leanPCS statement -/
 
 section
 variable {fs fp}
@@ -451,7 +451,7 @@ theorem ps_regSlot {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < s
 
 end
 
-/-- **The raw leanPCS statements' honest data.** -/
+/-- **The raw leanPCS statement's honest data.** -/
 def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim) :
     RawPData (hRawP s w).length (rP s w) (hRawX s w).length (hRawS s w).length
       (hPos iv s w fs fp 2)

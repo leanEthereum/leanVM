@@ -148,7 +148,7 @@ theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
   rw [List.length_append, length_encode_sphincsClaim, length_encode_bytes]
   rfl
 
-/-! ### Raw leanPCS statements -/
+/-! ### The raw leanPCS statement's claims -/
 
 /-- A phase of the witness has its level's queries. -/
 theorem length_pcsLevelOf (rd : Reader) (V : FrameMap) (n : ℕ) (σo : Val) (tabs : E) (i : ℕ) :
@@ -416,7 +416,8 @@ public theorem vsPiOfN_openings_count (rd : Reader) (σ : Val) (Vn : NFrames) (c
 /-! ## The counts -/
 
 /-- **The counts the decoder reads off `main`'s valuation `σ`**: at most `32` children, at most
-`M` declared claims and raw checks of each scheme and `M` slots of the three regions together. -/
+`M` declared claims of each scheme, `M` raw checks of each signature scheme and `M` slots of the
+three regions together. -/
 structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   kids : nKids σ ≤ 32
   xClaims : gLog (σ (.n (val% «main» "meta[0]"))) ≤ M
@@ -424,7 +425,6 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   pClaims : gLog (σ (.n (val% «main» "meta[6]"))) ≤ M
   rawX : nRawX σ ≤ M
   rawS : nRawS σ ≤ M
-  rawP : nRawP σ ≤ M
   slots : lxSlots σ + lsSlots σ + pcSlots σ ≤ M
 
 open LeanVM.Core.Value LeanVM.Guest.Value in
@@ -453,8 +453,7 @@ theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryIma
     rw [MF.lss, gLog_gen_pow (by omega)]
   have hp : gLog (σ (.n (val% «main» "pc_slots_g"))) = lg σ 6 + lg σ 7 := by
     rw [MF.pcs, gLog_gen_pow (by omega)]
-  refine ⟨hk, hc 0 (by simp), hc 3 (by simp), hc 6 (by simp), hc 2 (by simp), hc 5 (by simp),
-    hc 8 (by simp), ?_⟩
+  refine ⟨hk, hc 0 (by simp), hc 3 (by simp), hc 6 (by simp), hc 2 (by simp), hc 5 (by simp), ?_⟩
   unfold lxSlots lsSlots pcSlots
   rw [hx, hs, hp]
   omega
@@ -557,12 +556,15 @@ theorem length_sphincsRaws :
 theorem length_pcsRaws_le {cap : ℕ}
     (hcap : (decWitN bytecode σ rd Vn cl).pcsClaims.length ≤ cap) :
     (encode (decWitN bytecode σ rd Vn cl).pcsClaims).length ≤ 1 + 913364 * cap := by
+  have hw : ∀ τ : Val, ∀ o ∈ Pcs.pcsWitOf rd τ Vn, (encode o).length ≤ 913364 := fun τ o ho ↦ by
+    obtain ⟨c, -, rfl⟩ := List.mem_map.1 ho
+    exact length_encode_pcsOpening_le rd Vn _ _
   have h := length_encode_list_le (decWitN bytecode σ rd Vn cl).pcsClaims 913364 fun o ho ↦ by
-    change o ∈ rawPcsClaims rd σ _ at ho
+    have ho : o ∈ rawPcsClaims rd σ fun args ↦
+        Pcs.pcsWitOf rd (Vn (fn_idx% «verify_lean_pcs_statement») args []) Vn := ho
     unfold rawPcsClaims at ho
     split at ho
-    · obtain ⟨c, -, rfl⟩ := List.mem_map.1 ho
-      exact length_encode_pcsOpening_le rd Vn _ _
+    · exact hw _ o ho
     · exact absurd ho List.not_mem_nil
   have := Nat.mul_le_mul_right 913364 hcap
   omega
@@ -622,7 +624,6 @@ theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NF
   have h2 := length_xmssRaws bytecode rd σ Vn cl
   have h3 := length_sphincsRaws bytecode rd σ Vn cl
   have h6 := length_pcsRaws_le bytecode rd σ Vn cl hcap
-  have hrp := hc.rawP
   have h4 := length_daMatrix_le bytecode rd σ Vn cl
   have h5 := length_hints bytecode rd σ Vn cl
   have hst := length_decStmt_le σ rd hc

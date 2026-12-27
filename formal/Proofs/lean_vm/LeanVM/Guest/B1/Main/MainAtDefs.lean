@@ -150,7 +150,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
 /-! ## The predicates and the bounds of `main`'s callees' trees -/
 
 /-- **The predicates on `main`'s callees' trees**: on its three claim lists' digests (`Px`, `Ps`, `Pp`),
-`da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the raw leanPCS statements' loop's (`Tr`), the children's
+`da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the raw leanPCS statement's loop's (`Tr`), the children's
 statements' loop's (`T5`) and proofs' loop's (`T6`). -/
 structure MainPreds where
   Px : Tree → Prop
@@ -170,7 +170,7 @@ def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
     (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
 
 /-- **The bounds of `main`'s non-static callees**: its three claim lists' digests (`Bx`, `Bs`, `Bp`), `da_verify`
-(`Bd`), `aggregate_claims` (`Ba`), the raw leanPCS statements' loop (`Br`), the children's two loops (`B5`,
+(`Bd`), `aggregate_claims` (`Ba`), the raw leanPCS statement's loop (`Br`), the children's two loops (`B5`,
 `B6`). -/
 structure MainBs where
   Bx : ℕ

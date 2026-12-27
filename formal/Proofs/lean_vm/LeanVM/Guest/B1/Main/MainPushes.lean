@@ -477,7 +477,7 @@ theorem tail_sameStreams :
     · exact fun e => hda q hq e.symm
 
 /-- **`main`'s entries are the honest pushes**, stream by stream, its callees' agreeing with their segments: the three
-claim lists', the three duplicates' loops', the raw signatures' and the raw leanPCS statements' loops', the DA check's,
+claim lists', the three duplicates' loops', the raw signatures' and the raw leanPCS statement's loops', the DA check's,
 the children's two loops', the batching's; `exponent_tables` and `statement_digest` popping nothing. The raw leanPCS
 statements' segment comes before the children's on both sides, so their common stream `merkle_slots` keeps its
 order. -/

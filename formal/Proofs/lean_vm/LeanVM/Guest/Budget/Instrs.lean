@@ -67,7 +67,7 @@ def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (
   childShape := v5
 
 /-- **`main`'s instruction bound within the budget** on the honest run within the limits, the
-claim lists within their affine bounds on their claims, the raw leanPCS statements' loop within a frame and
+claim lists within their affine bounds on their claims, the raw leanPCS statement's loop within a frame and
 `verify_lean_pcs_statement`'s constant per statement and its slope per opening, `da_verify` on its rows, the
 children's loops within `kidStLin c5 s5` and `kidPfLin v5`. -/
 theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ)
@@ -115,7 +115,7 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have r4 : (work s w).rawSphincs * H.kRawS = H.kRawS * (work s w).rawSphincs := Nat.mul_comm _ _
   have eC : (max H.kDupX (max H.kDupS H.kDupP) + H.kPcsPin) * (work s w).coverage =
       max H.kDupX (max H.kDupS H.kDupP) * (work s w).coverage + H.kPcsPin * (work s w).coverage := Nat.add_mul _ _ _
-  -- the raw leanPCS statements
+  -- the raw leanPCS statement
   have hRaw : (if (hm fs 0 iv s w).nrp = 0 then 0 else
       (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings) ≤
       (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings := by

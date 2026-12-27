@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawPcsPops
 
-  The entries every valid tree of `main`'s raw leanPCS statements' loop (`main_loop5`) pops: per statement, its slot (`pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
+  The entries every valid tree of `main`'s raw leanPCS statement's loop (`main_loop5`) pops: per statement, its slot (`pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
 -/
 
 module
@@ -20,7 +20,7 @@ import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 
 /-!
-# The raw leanPCS statements' loop's pops
+# The raw leanPCS statement's loop's pops
 
 * `lp_popS`, `lp_chk`: `main_loop5`'s body's skeleton of entries, and its counter, successor and guard, by the kernel;
 * `lpFrom_popsS`: a valid tree of `LpFrom` (`main_loop5` from statement `j` to the count `nrp`) pops each statement's slot, then its `verify_lean_pcs_statement` call's entries, in order;
@@ -124,7 +124,7 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
 
 /-! ## Against the honest pushes -/
 
-/-- **The raw leanPCS statements' entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
+/-- **The raw leanPCS statement's entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
 theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
     ∀ (raws : List (LeanPcs.Statement × List OpenedPcsClaim)) (slots : List ℕ) (j : ℕ),
       raws.length ≤ slots.length →

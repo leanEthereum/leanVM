@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Budget.RawPcsCount
 
-  `main`'s raw leanPCS statements' loop (`main_loop5`): its trees' instructions and its words,
+  `main`'s raw leanPCS statement's loop (`main_loop5`): its trees' instructions and its words,
   linear in the statements and their claims.
 -/
 
@@ -16,15 +16,13 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
 /-!
-# The raw leanPCS statements' loop's instructions and words
+# The raw leanPCS statement's loop's instructions and words
 
 * `lp_weight_le`: the iterations of `main_loop5` from statement `j` (`LpFrom`) weigh at most its
   frame's weight and `verify_lean_pcs_statement`'s bound `V i` each; `lp_weight_le_lin`: with
   `V i = a + s · cnt i`, at most `(ω main_loop5 + a) · n + s · Σ cnt` over the `n` statements;
 * `lpB_le`: the loop's words `lpB` are at most its last call's phantom (`rawPA0`), each statement's
-  frame and `verify_lean_pcs_statement`'s bound `Bp j`;
-* `RawPData.opened_eq`: the claims of the first `n` raw statements together, `Σ cnt` for `cnt j` the
-  claims of statement `j`, are the chain's exponent `opened n` less `opened 0`.
+  frame and `verify_lean_pcs_statement`'s bound `Bp j`.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -58,7 +56,7 @@ theorem iterSum_eq_sum_range (B : ℕ → ℕ) (c : ℕ) :
 
 /-! ## Instructions -/
 
-/-- **The raw leanPCS statements' loop's instructions**: the iterations from statement `j` weigh at
+/-- **The raw leanPCS statement's loop's instructions**: the iterations from statement `j` weigh at
 most `main_loop5`'s frame and `verify_lean_pcs_statement`'s bound `V i` each. -/
 theorem lp_weight_le (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} (V : ℕ → ℕ) (N : ℕ)
     (hV : ∀ j, j < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pps j t →
@@ -113,7 +111,7 @@ theorem lp_weight_le_lin (ω : FnId → ℕ) {slot : ℕ → ℕ} {Pps : ℕ →
 
 variable (fs : FnId → ℕ)
 
-/-- **The raw leanPCS statements' loop's words**: its last call's phantom, each statement's frame
+/-- **The raw leanPCS statement's loop's words**: its last call's phantom, each statement's frame
 and `verify_lean_pcs_statement`'s bound `Bp j`. -/
 theorem lpB_le (Bp : ℕ → ℕ) {n : ℕ} (hn : n ≠ 0) :
     lpB fs Bp n ≤ rawPA0 fs + n * fs fn_idx% «main_loop5» + ∑ j ∈ Finset.range n, Bp j := by

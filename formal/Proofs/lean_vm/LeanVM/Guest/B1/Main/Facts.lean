@@ -90,12 +90,12 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   lxl : σ (.n (val% «main» "lx_last_g")) * gen ^ slotCells = gen ^ (slotCells * (lg σ 0 + lg σ 1))
   lsl : σ (.n (val% «main» "lean_sphincs_last_g")) * gen ^ slotCells = gen ^ (slotCells * (lg σ 3 + lg σ 4))
   pcl : σ (.n (val% «main» "pc_last_g")) * gen ^ slotCells = gen ^ (slotCells * (lg σ 6 + lg σ 7))
-  /-- The first marks of the raw leanSPHINCS signatures and of the raw leanPCS statements. -/
+  /-- The first marks of the raw leanSPHINCS signatures and of the raw leanPCS statement. -/
   spm : σ (.n (val% «main» "sp_marks")) = markE * gen ^ lg σ 2
   pcm : σ (.n (val% «main» "pc_marks")) = markE * gen ^ (lg σ 2 + lg σ 5)
   rawx : ∀ i < lg σ 2, C fn_idx% «main_loop3» (gen ^ i :: rawXArgs σ) []
   raws : ∀ j < lg σ 5, C fn_idx% «main_loop4» (gen ^ j :: rawSArgs σ) []
-  /-- The raw leanPCS statements. -/
+  /-- The raw leanPCS statement. -/
   rawp : ∀ j < lg σ 8, RawPStepC C rd (σ (.n (val% «main» "pc_last_g"))) (σ (.n (val% «main» "pc_marks")))
     (σ (.n (val% «main» "pc_table"))) (tabsW σ) (gen ^ j)
   /-- Every slot of the leanPCS table holds nothing past a statement's `40` bytes (`main_loop6`). -/
@@ -294,7 +294,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have l2' : LoadHolds rd (1 * gen ^ 1) 0 (σ (.n (val% «main» "own_1"))) := by rwa [one_mul, pow_one]
     have := (loadHolds_mul_gen_pow rd 1 1 0 _).mp l2'
     simpa using this
-  -- the raw leanPCS statements' count, `1` or `g`, is an address: one of the public input's
+  -- the raw leanPCS statement's count, `1` or `g`, is an address: one of the public input's
   have haddr8 : ∃ t, LoadHolds rd (σ (.n (val% «main» "meta[8]"))) 0 t := by
     rw [l8]
     rcases Nat.le_one_iff_eq_zero_or_eq_one.mp (r8.trans_le he8) with h0 | h1

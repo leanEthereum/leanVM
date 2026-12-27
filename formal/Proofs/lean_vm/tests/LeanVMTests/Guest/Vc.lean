@@ -270,11 +270,11 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[140]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12384)) =
-    some (OffsetInstruction.keccak 124 125 139 134 127 142 128 140 128 128
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[134]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12377)) =
+    some (OffsetInstruction.keccak 118 119 133 128 121 136 122 134 122 122
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12384) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12377) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -484,7 +484,7 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsBytesOf`, each raw leanPCS statement's claims and openings by
+at, each child's proof by `VerifySub.vsBytesOf`, the raw leanPCS statement's claims and openings by
 `Pcs.pcsWitOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)

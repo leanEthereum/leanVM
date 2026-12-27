@@ -22,7 +22,7 @@ import LeanVM.Core.Value.Bits
 `hOwn_lengths`: the honest buffers' lengths are `mSizes`, for a statement of the bytecode's
 shape (`Nat.log2 bytecode.length = 23`) and children whose fresh claims are at points of `23`
 coordinates; `hOwn_fit` the `Forall₂` `main_relAtInT_core` takes. `hData_bounds`: `MainBounds` under
-`Limits`, the claims of the raw leanPCS statements within the guest's cap by the size budget. `hW_total`: the
+`Limits`, the raw leanPCS statement one at most. `hW_total`: the
 running count after the last child is the number of coverage slots. `hMainMem`: `main`'s own reads on a memory
 holding its honest buffers.
 -/

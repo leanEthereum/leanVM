@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.Tabs
 
   The window and split tables at the `tabs` parameter of every function from `main`'s loop over the
-  raw leanPCS statements down to a level (`tabsAll`), carried down from `main`'s call of
+  raw leanPCS statement down to a level (`tabsAll`), carried down from `main`'s call of
   `exponent_tables`.
 -/
 
@@ -25,7 +25,7 @@ import LeanVM.Core.Value.Bits
 # The tables down to a level
 
 `main` builds the exponent tables once (`exponent_tables`) and passes
-`tabs = g_squares · g^WIN_TAB_AT` to its loop over the raw leanPCS statements. From there every
+`tabs = g_squares · g^WIN_TAB_AT` to its loop over the raw leanPCS statement. From there every
 function passes the same word on: `verify_lean_pcs_statement`, its loop, `pcs_claim_opening`,
 `pcs_open`, its loop over the levels, a level. `TabC` says, at an instance of each, that its `tabs`
 parameter holds the window and split tables (`WinTabs`, `SplitTabs`); `tabC_all` gives it at every
@@ -78,7 +78,7 @@ noncomputable def passB (g : FnId) (k k' : ℕ) (body : List Stmt) : Bool :=
 /-- `main`'s value `g_squares`, the exponent tables' base. -/
 abbrev mainGsq : V := .n (val% «main» "g_squares")
 
-/-- `main` enters its loop over the raw leanPCS statements on `g_squares · g^WIN_TAB_AT`,
+/-- `main` enters its loop over the raw leanPCS statement on `g_squares · g^WIN_TAB_AT`,
 `g_squares` the return of its call of `exponent_tables`. -/
 noncomputable def mainTabsB : Bool :=
   Res.scanCall

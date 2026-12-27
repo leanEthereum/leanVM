@@ -142,7 +142,7 @@ def tail_words(W, stable):
 
 
 def deployed_value(W, name):
-    """The parts of the raw leanPCS statements' loop and of the children's loops (`B1.Main.rawPA0`, `kidStA0`, `kidStA1`,
+    """The parts of the raw leanPCS statement's loop and of the children's loops (`B1.Main.rawPA0`, `kidStA0`, `kidStA1`,
     `kidStA2`, `kidPfA0`): the untaken tails' words of `main_loop5`, `main_loop7` and `main_loop8`, per child
     `main_loop7`'s frame, three claim lists' constants and the statement's digest, and the claim lists' slope."""
     if name == 'rawPA0':

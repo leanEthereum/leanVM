@@ -97,8 +97,8 @@ end
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
 cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the children, the
-raw leanXMSS and leanSPHINCS signatures, the raw leanPCS statements, the direct DA check, the
-batching's hints).
+raw leanXMSS and leanSPHINCS signatures, the raw leanPCS statement's claims, the direct DA check,
+the batching's hints).
 
 A child's walk is computed once (`kidOutR`: what its `verify_sub` frame read, `vsPiR`, then the
 walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are the child's proof
@@ -255,8 +255,9 @@ theorem rawPcsClaimsR_eq :
           (framesR d L (fn_idx% «verify_lean_pcs_statement») args []) (framesR d L)) := by
   rw [regionsR_eq hdl L]
   simp only [rawPcsClaimsR, rawPcsClaims, rawPcsSlot, pcsArgs, tabsR, tabsW, nRawX, nRawS, nRawP,
-    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsWitR_eq d hls L hdl,
-    Nat.add_zero]
+    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsWitR_eq d hls L hdl]
+  -- by `rw`: as a reduction, the kernel removes the mark's `+ 0` by evaluating the logarithms
+  rw [Nat.add_zero]
   rfl
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/

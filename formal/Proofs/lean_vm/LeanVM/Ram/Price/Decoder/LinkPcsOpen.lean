@@ -782,7 +782,7 @@ theorem rawPcsClaimsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
     {base : ℕ} (hb : base < 2 ^ 64) :
     rawPcsClaimsRC.price T d L dl₀ pdl₀ tp base ≤
       (rawPcsClaimsR T d L dl₀ tp base).length * (openingM cW + 108000) +
-        (cS + cT + cD + 2 * cW + 1000000) := by
+        (3 * cS + cT + cD + 5 * cW + 1000000) := by
   have m1 := mw_le h hT.main (k := val% «main» "pc_table") (by omega)
   have m8 := mw_le h hT.main (k := val% «main» "meta[8]") (by omega)
   have es := hslot base hb
@@ -796,7 +796,7 @@ theorem rawPcsClaimsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
   unfold rawPcsClaimsR
   rw [rawPcsClaimsRC.price_eq]
   generalize hA : frRC.price d _ _ _ = A
-  have eA : A ≤ 20 * (2 * 3) + 4000 * 2 + 5000 := by
+  have eA : A ≤ 20 * (2 * 2) + 4000 * 2 + 5000 := by
     rw [← hA]
     exact fr_le h _ _ _ (by rfl) (by omega)
   generalize frR d _ _ _ = fo

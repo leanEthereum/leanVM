@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Pcs.Placed
 
 `mainBudget`: `main`'s words (`mainWords`) at the static bounds and `verify_sub`'s words at each child's announced
 stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loops' `kidStLin` and
-`kidPfLin` and the jump table's. `claims_lt`, `clHonest_weight`, `lpHonest_weight`, `dvNH_weight`: the claim lists', the raw leanPCS statements' loop's and `da_verify`'s instructions on their honest trees within `MainCounts`' affine bounds.
+`kidPfLin` and the jump table's. `claims_lt`, `clHonest_weight`, `lpHonest_weight`, `dvNH_weight`: the claim lists', the raw leanPCS statement's loop's and `da_verify`'s instructions on their honest trees within `MainCounts`' affine bounds.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -68,7 +68,7 @@ theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Hold
   obtain ⟨σ, bufs, ks, rfl, -⟩ := h
   rfl
 
-/-- **`main`'s raw leanPCS statements' loop's instructions** on its honest tree, statement `j`'s
+/-- **`main`'s raw leanPCS statement's loop's instructions** on its honest tree, statement `j`'s
 `verify_lean_pcs_statement` tree of the shape of a statement at its claims' sizes: the loop's frame and `pcsA` per
 statement, `pcsS` per opening. -/
 theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}

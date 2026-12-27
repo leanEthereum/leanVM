@@ -654,7 +654,8 @@ fn a_claim_off_its_slot_is_rejected() {
     let overlapping = prove(&[], &signers[1..3], &[]);
     // Children of statements, over a leanSPHINCS table of one slot. The first child's slots are 0 and 1, the gap walk;
     // the second's are the duplicate slot 3, then 2, by offsets.
-    let pair = |children: &[Node]| aggregate_lists(children, vec![], vec![], vec![], OutputClaims::All).expect("a node");
+    let pair =
+        |children: &[Node]| aggregate_lists(children, vec![], vec![], vec![], OutputClaims::All).expect("a node");
     let attesting = [pair(&leaves[..2]), pair(&leaves[1..])];
     let statement_refusal = |forgery: Forgery| {
         FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
@@ -2537,8 +2538,8 @@ fn verify_refuses_repeated_or_unsorted_statements() {
     let mut both = [statement_of_copies(1), statement_of_copies(2)];
     both.sort_by_key(|openings| statement_of(openings));
     let [low, high] = both;
-    let children = [low, high.clone()]
-        .map(|raw| aggregate_lists(&[], vec![], vec![], raw, OutputClaims::All).expect("a leaf"));
+    let children =
+        [low, high.clone()].map(|raw| aggregate_lists(&[], vec![], vec![], raw, OutputClaims::All).expect("a leaf"));
 
     let ((claims, honest), hints) = aggregate_with_hints(&children, high);
     assert!(honest.verify(&claims));

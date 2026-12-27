@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.LoopPcs
 
-  B1 for `main_loop5`, the raw leanPCS statements' loop: its body checked by evaluation.
+  B1 for `main_loop5`, the raw leanPCS statement's loop: its body checked by evaluation.
 -/
 
 module
@@ -14,7 +14,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.main_loop5
 
 /-!
-# `main_loop5`: the raw leanPCS statements
+# `main_loop5`: the raw leanPCS statement
 
 Statement `j`: an offset `s` at most the leanPCS region's last slot's, the slot `pc_table · g^s`, zero in its
 fourth and fifth cells, the mark `pc_marks · g^j` in its last cell, and its check

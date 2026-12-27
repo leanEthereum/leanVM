@@ -322,7 +322,7 @@ def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
 def dupPPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c)
 
-/-- **The raw leanPCS statements' entries**: the honest pushes' raw leanPCS segment, each statement's slot then its
+/-- **The raw leanPCS statement's entries**: the honest pushes' raw leanPCS segment, each statement's slot then its
 hints. -/
 def pRawPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (w.rawPcs.zip (pPlan s w).directSlots).flatMap

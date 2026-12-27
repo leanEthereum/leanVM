@@ -22,14 +22,14 @@ import Mathlib.Data.List.GetD
 For a statement `s` held by a witness `w` under the IV `iv`:
 
 * the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`,
-  `sPlan`, `pPlan`), the raw signatures and raw leanPCS statements, the children, whether a DA matrix is checked; `da_pick` the slot
+  `sPlan`, `pPlan`), the raw signatures and the raw leanPCS statement, the children, whether a DA matrix is checked; `da_pick` the slot
   of `da_digests` the node publishes (`daPick`);
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
   (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements);
 * the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells
   (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`, a leanPCS statement's `pcsStatementCells`) then `MARK`
   times `g` to the global index of the claim that takes it (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered
-  the raw leanXMSS ones, the raw leanSPHINCS ones, the raw leanPCS statements, then child by child; `da_digests`
+  the raw leanXMSS ones, the raw leanSPHINCS ones, the raw leanPCS statement, then child by child; `da_digests`
   the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
@@ -104,7 +104,7 @@ def hMarkS (k : ℕ) : ℕ :=
   else let p := segOf (w.children.map (·.statement.claims.sphincs.length)) (k - (hRawS s w).length)
     hW s w p.1 + hEx w p.1 + (if hMonoS s w p.1 then 0 else p.2)
 
-/-- The leanPCS region's: the raw statements after the raw signatures, a child's after its leanXMSS and
+/-- The leanPCS region's: the raw statement after the raw signatures, a child's after its leanXMSS and
 leanSPHINCS claims. -/
 def hMarkP (k : ℕ) : ℕ :=
   if k < (hRawP s w).length then (hRawX s w).length + (hRawS s w).length + k

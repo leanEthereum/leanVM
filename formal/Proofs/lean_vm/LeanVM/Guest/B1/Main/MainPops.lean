@@ -80,7 +80,7 @@ theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.r
     mAgg.filterMap Stmt.popS = [none] ∧ mPost.filterMap Stmt.popS = [none] := by
   decide +kernel
 
-/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the three claim lists' digests' (`px`, `ps`, `pp`), the three duplicate slots' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw leanPCS statements' loop's (`pr`), the direct DA check's when it runs, the children's statements' loop's, the children's proofs' loop's, the batching's when it runs, the statement digest's. -/
+/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the three claim lists' digests' (`px`, `ps`, `pp`), the three duplicate slots' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw leanPCS statement's loop's (`pr`), the direct DA check's when it runs, the children's statements' loop's, the children's proofs' loop's, the batching's when it runs, the statement digest's. -/
 def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List Pop :=
   ("meta", m.cnt.map (gen ^ ·)) :: ("fiat_shamir_iv", [(digestHalves m.iv).1, (digestHalves m.iv).2]) ::
     (pe ++ (px ++ (ps ++ (pp ++ (p0 ++ (p1 ++ (pc ++ (p2 ++ (p3 ++ (pr ++ ((if m.nd = 1 then pd else []) ++
@@ -88,7 +88,7 @@ def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : Li
         pst)))))))))))))))
 
 /-- `main`'s callees' entries in call order, the conditional ones where they run. The loop that pins the leanPCS
-table's padding, after the raw leanPCS statements' loop, reads no witness: its entries are `[]`. -/
+table's padding, after the raw leanPCS statement's loop, reads no witness: its entries are `[]`. -/
 def mainKidPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List (List Pop) :=
   [pe, px, ps, pp, p0, p1, pc, p2, p3, pr, []] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++
     (if m.nc = 0 then [] else [pa]) ++ [pst]

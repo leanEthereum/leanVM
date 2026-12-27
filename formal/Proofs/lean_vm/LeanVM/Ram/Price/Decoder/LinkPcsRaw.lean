@@ -35,9 +35,9 @@ variable [Guest.Compiled.Cpl.GuestChecks]
 
 variable {input : PublicInput} {t : Execution guestProgram}
 
-/-- The raw leanPCS statement's own readers, at the core's numbers: the slot's search, the window
-table, the count's logarithm off the lane table, two words and the rest. -/
-def rawPcsOwnM : ℕ := 14210 + (1086 + 4400) + 556 + 2 * 1086 + 1000000
+/-- The raw leanPCS statement's own readers, at the core's numbers: the slot's search three times,
+the window table, the count's logarithm off the lane table, five words and the rest. -/
+def rawPcsOwnM : ℕ := 3 * 14210 + (1086 + 4400) + 556 + 5 * 1086 + 1000000
 
 /-- **The bound on a node's raw leanPCS statement**: `LeanPcs.maxClaimsPerStatement` claims with
 their openings, and the statement's own readers. -/
@@ -46,7 +46,7 @@ def rawPcsConst : ℕ :=
 
 omit [Guest.Compiled.Cpl.GuestChecks] in
 /-- The bound's value. -/
-theorem rawPcsConst_eq : rawPcsConst = 18862018072 := by decide
+theorem rawPcsConst_eq : rawPcsConst = 18862049750 := by decide
 
 /-- **A node's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`**, on a valid
 execution. -/
@@ -99,8 +99,7 @@ theorem rawPcs_valid_le (hD : End.DecoderObligations)
         (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]")))
     (by omega)
   have p1 := Nat.mul_le_mul_right (openingM 1086 + 108000) hlen
-  unfold rawPcsConst rawPcsOwnM
-  omega
+  exact e.trans (Nat.add_le_add_right p1 rawPcsOwnM)
 
 /-- **The readers' prices on a valid execution**, the node's raw leanPCS statement within
 `rawPcsConst`. -/

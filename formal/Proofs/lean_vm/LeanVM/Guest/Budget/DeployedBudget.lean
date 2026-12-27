@@ -3,7 +3,7 @@
 
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`'s claim lists and
-  `da_verify`, `Budget/PcsCount`'s raw leanPCS statements), the children's
+  `da_verify`, `Budget/PcsCount`'s raw leanPCS statement), the children's
   loops' static counts (`kidStC`, `ccS`, `kidPfV`, `Budget/KidLoopsCount`), the jump table's `SET`s and
   `main_loop3`'s arms (`Deployed.xmssArmC`).
 -/
