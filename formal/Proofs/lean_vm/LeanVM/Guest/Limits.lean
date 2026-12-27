@@ -42,8 +42,7 @@ by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`
 `LeanPcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so the slots' `SLOT_CELLS` cells each below the guest's memory, which is
 at least `2^23` words (`Memory.logMem`); the deployed limits give it (`GuestLimits.of_limits`: the slots are at
-most the node's weight, `coverageSlots_le_nodeWeight`, whatever a raw leanPCS opening proof weighs,
-as long as it weighs one at least, `rawLeanPcsWeight_pos`).
+most the node's weight, `coverageSlots_le_nodeWeight`).
 -/
 
 namespace LeanVM.Guest
@@ -127,9 +126,6 @@ section Budget
 
 variable {statement : NodeStatement} {witness : NodeWitness}
 
-/-- A raw leanPCS opening proof weighs at least one coverage slot. -/
-theorem rawLeanPcsWeight_pos : 0 < rawLeanPcsWeight := by decide
-
 /-- The raw leanPCS statement has one opening proof at least. -/
 theorem _root_.LeanVM.Node.NodeWitness.length_rawLeanPcs_le_opening_proofs (witness : NodeWitness) :
     witness.rawLeanPcs.length ≤ (witness.rawLeanPcs.map (·.2.length)).sum := by
@@ -165,7 +161,6 @@ theorem coverageSlots_le_nodeWeight (witness : NodeWitness) :
             child.statement.claims.leanPcs.length).sum := by
   have h1 := witness.length_rawLeanPcs_le_opening_proofs
   have h2 := witness.rawLeanPcs_opening_proofs_le
-  have h3 := Nat.le_mul_of_pos_left witness.leanPcsClaims.length rawLeanPcsWeight_pos
   unfold coverageSlots nodeWeight
   omega
 

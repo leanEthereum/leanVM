@@ -25,8 +25,7 @@ within which its run fits `2^30` committed words. `NodeRelation` gives the other
 `maxRecursions` children (`batch`), a child's stack log at most `30` and rate in `[1, 4]`
 (`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`), the
 declared claims at most the claims held (`SignatureClaimsHeld`), and the declared leanPCS
-statements at most those held (`LeanPcsStatementsHeld`). The budget admits at most
-`LeanPcs.maxClaimsPerStatement` raw leanPCS claims (`rawLeanPcsWeight`). -/
+statements at most those held (`LeanPcsStatementsHeld`). -/
 structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : Prop where
   withinBudget :
     nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)

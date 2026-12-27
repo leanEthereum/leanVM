@@ -180,15 +180,11 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
-/-- A raw leanPCS opening proof's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
-holds a raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`). -/
-def rawLeanPcsWeight : Nat := 12500
-
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
 leanXMSS and leanSPHINCS signatures and raw leanPCS opening proofs, and the number of entries of its
 children's three lists. -/
 def nodeWeight (children blobRows xmss sphincs leanPcsOpeningProofs childClaims : Nat) : Nat :=
-  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawLeanPcsWeight * leanPcsOpeningProofs +
+  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + 12500 * leanPcsOpeningProofs +
     childClaims
 
 /-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/

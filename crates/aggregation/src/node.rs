@@ -31,9 +31,6 @@ use std::sync::{Mutex, PoisonError};
 /// The most a node weighs.
 const NODE_BUDGET: usize = 200_000;
 
-/// The weight of a raw leanPCS opening proof in a node's size budget, which admits a statement of the most claims.
-const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / lean_pcs::MAX_CLAIMS_PER_STATEMENT;
-
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS opening proofs, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
 ///
@@ -135,7 +132,7 @@ pub fn aggregate(
         + 800 * blobs.map_or(0, lean_da::BlobMatrix::n_blobs)
         + 16 * raw_lean_xmss.len()
         + 100 * raw_lean_sphincs.len()
-        + RAW_LEAN_PCS_WEIGHT * raw_lean_pcs.len()
+        + 12500 * raw_lean_pcs.len()
         + child_claims;
     if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
