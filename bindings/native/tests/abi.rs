@@ -19,8 +19,8 @@ fn resident() -> Option<usize> {
     Some(kib << 10)
 }
 
-/// Held by a test while it uses the prover: the end of an aggregation, a leanPCS commitment or a
-/// leanPCS opening in another test would release the memory whose stay a test watches.
+/// Held by a test while it uses the prover: the end of a prover call in another test would release
+/// the memory whose stay a test watches.
 static PROVER: Mutex<()> = Mutex::new(());
 
 fn prover() -> MutexGuard<'static, ()> {
@@ -508,7 +508,8 @@ fn prefixed(bytes: &[u8]) -> Vec<u8> {
     [&len[..], bytes].concat()
 }
 
-/// Raw leanPCS opening proofs as an aggregation takes them: each claim then its opening proof, each after its length.
+/// Raw leanPCS opening proofs as an aggregation takes them: each claim then its opening proof, each
+/// after its length.
 fn leanpcs_opening_proof_list(opening_proofs: &[(impl AsRef<[u8]>, impl AsRef<[u8]>)]) -> Vec<u8> {
     let pairs = opening_proofs.iter().flat_map(|(claim, opening_proof)| {
         [prefixed(claim.as_ref()), prefixed(opening_proof.as_ref())].concat()

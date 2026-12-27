@@ -555,9 +555,9 @@ func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 	})
 }
 
-// LeanpcsCommit commits to 2^n words, LeanpcsMinVariables <= n <= LeanpcsMaxVariables (2^16 to 2^32 words).
-// The words are copied. It runs on the prover's threads, as an aggregation does, and starts the
-// prover if nothing did: call Setup first to choose the thread count.
+// LeanpcsCommit commits to a copy of 2^n words, LeanpcsMinVariables <= n <= LeanpcsMaxVariables. It
+// runs on the prover's threads, as an aggregation does, and starts the prover if nothing did: call
+// Setup first to choose the thread count.
 func LeanpcsCommit(words []uint64) (*LeanpcsCommitted, error) {
 	var handle *C.lpq_leanpcs_committed
 	if err := call(func() C.int32_t {
@@ -583,9 +583,9 @@ func (committed *LeanpcsCommitted) Commitment() ([64]byte, error) {
 	return commitment, err
 }
 
-// Open opens the committed polynomial at point, n elements of 24 bytes, and returns the claim,
-// which ends with the value there, and the opening proof that proves it. A commitment opens once, which
-// frees the words and their encoding; a point of another length leaves it unopened.
+// Open opens the committed polynomial at point, n elements of 24 bytes, and returns the claim and
+// its opening proof. A commitment opens once, which frees the words and their encoding. A point of
+// another length leaves it unopened.
 func (committed *LeanpcsCommitted) Open(point []byte) (claim, openingProof []byte, err error) {
 	handle, release, err := committed.acquire()
 	if err != nil {
@@ -649,11 +649,10 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 }
 
 // AggregateSignatures proves the union of the children's claims and statements, the raw
-// signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs. Raw signatures
-// and opening proofs are verified first; children are neither consumed nor closed. At least one input is
-// required, and at most 32 children, within the size budget. leanpcsOpeningProofs holds the raw opening proofs of
-// at most one statement: none, or 1 to 16 claims in order, each with its opening proof. Several statements are
-// proved one per aggregation and merged as children.
+// signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
+// which are those of at most one statement, in order. Raw signatures and opening proofs are verified
+// first; children are neither consumed nor closed. At least one input is required, and at most 32
+// children, within the size budget.
 func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
 }

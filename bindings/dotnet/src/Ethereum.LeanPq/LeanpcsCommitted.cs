@@ -2,7 +2,6 @@ namespace Ethereum.PostQuantum;
 
 /// <summary>
 /// A leanPCS commitment, ready to open once. It holds the words and their encoding until it is opened or disposed.
-/// leanPCS is not zero knowledge: an opening proof reveals linear functions of the words.
 /// </summary>
 public sealed unsafe class LeanpcsCommitted : IDisposable
 {
@@ -14,8 +13,8 @@ public sealed unsafe class LeanpcsCommitted : IDisposable
     public byte[] GetCommitment() => Native.Take(Native.LeanpcsCommittedCommitment(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>
-    /// Opens the committed polynomial at <paramref name="point"/>, <c>n</c> elements of 24 bytes. Returns the claim,
-    /// which ends with the value there, and the opening proof that proves it. A commitment opens once.
+    /// Opens the committed polynomial at <paramref name="point"/>, <c>n</c> elements of 24 bytes, and returns the
+    /// claim and its opening proof. A commitment opens once.
     /// </summary>
     /// <exception cref="LeanPqException">
     /// The point is not <c>24 n</c> bytes, which leaves the commitment to open, or the commitment is already opened.

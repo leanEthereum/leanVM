@@ -18,7 +18,7 @@
  * leanPCS commits to 2^n 64-bit words, 16 <= n <= 32. An element is 24 bytes, a point n elements,
  * a commitment 64 bytes: its root (40), then its out-of-domain value (one element). A claim is
  * version (1 byte, 1) | n (1 byte) | commitment (64) | point (24 n) | value (24): 90 + 24 n bytes.
- * An opening proof is a byte string whose length depends on n. A statement is 40 bytes.
+ * A statement is 40 bytes.
  *
  * A list of byte strings of varying lengths is one buffer: each string after its length, 4 bytes
  * little-endian. A length that runs past the buffer's end is a checked error.
@@ -65,8 +65,8 @@ int32_t lpq_setup(size_t threads);
 void lpq_set_low_memory(int32_t on);
 /*
  * Prepares bytes of memory so that the next aggregation runs faster. The memory stays until 12 seconds after the
- * next aggregation, leanPCS commitment or leanPCS opening ends. Call lpq_setup first to choose the thread count.
- * Does nothing on Windows.
+ * next aggregation, lpq_leanpcs_commit or lpq_leanpcs_committed_open ends. Call lpq_setup first to choose the
+ * thread count. Does nothing on Windows.
  */
 int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
@@ -137,19 +137,18 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN aggregates; the call neither
  * consumes nor retains them.
  *
- * leanpcs_opening_proofs holds the raw leanPCS opening proofs of at most one statement, leanpcs_opening_proofs_len
- * bytes, none for no statement: for each of 1 to LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, in order, repeats
- * allowed, claim length (4 bytes little-endian) | claim | opening proof length (4 bytes little-endian) | opening
- * proof. The result proves the statement (lpq_leanpcs_statement) of the claims. To prove several statements,
- * aggregate each on its own and give the aggregates to one call as children. The size budget admits fewer claims
- * beside other inputs.
+ * leanpcs_opening_proofs holds the claims of at most one leanPCS statement, in order, each followed
+ * by its opening proof, as a list of byte strings (above) of leanpcs_opening_proofs_len bytes: at
+ * most LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, none for no statement. The result proves the
+ * statement (lpq_leanpcs_statement) of the claims. To prove several statements, aggregate each on
+ * its own and pass the aggregates as children.
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
  * are verified first on the calling thread, as lpq_xmss_verify and lpq_sphincs_verify verify them:
  * the caller's stack must hold the larger leanSPHINCS budget stated above when the call takes a
- * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next, as
- * lpq_leanpcs_verify verifies them; one that does not verify is named by its index.
+ * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
+ * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
  */
 int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, lpq_aggregate **out);
 /*
@@ -179,39 +178,36 @@ void lpq_aggregate_destroy(lpq_aggregate *aggregate);
 /*
  * Commits to word_count 64-bit words, which the call copies: words needs no alignment. Fails unless
  * word_count is 2^n with LPQ_LEANPCS_MIN_VARIABLES <= n <= LPQ_LEANPCS_MAX_VARIABLES, and when the copy
- * cannot be allocated. Bit i of a word is its coefficient of x^i. The handle holds the copy, 8 bytes a
- * word, and its encoding besides until it is opened or destroyed: a commitment larger than the free
- * memory can get the process killed. A handle may be used from several threads.
+ * cannot be allocated. The handle holds the copy and its encoding until it is opened or destroyed,
+ * and may be used from several threads.
  *
  * Committing and opening run on the prover's threads, one prover call at a time, as an aggregation
  * does: lpq_setup first chooses the thread count, and both fail in a process forked after the prover
  * started.
  */
 int32_t lpq_leanpcs_commit(const uint64_t *words, size_t word_count, lpq_leanpcs_committed **out);
-/* The commitment's 64 bytes: its root (40), then its out-of-domain value (24). It stays available once opened. */
+/* The commitment's 64 bytes, available once opened too. */
 int32_t lpq_leanpcs_committed_commitment(lpq_leanpcs_committed *committed, lpq_buffer *out);
 /*
- * Opens the committed polynomial at point, n elements, 24 n bytes, and returns the claim, which ends
- * with the value there, and the opening proof that proves it. A commitment opens once: the call frees the
- * words and their encoding, a later one fails, and the handle is still destroyed with
- * lpq_leanpcs_committed_destroy. A call refused for an argument, such as a point of another length,
- * writes neither buffer and leaves the commitment to open. A call that fails in the prover, as in a
- * forked process, writes neither buffer and opens the commitment all the same.
+ * Opens the committed polynomial at point, 24 n bytes, and returns the claim and its opening proof.
+ * A commitment opens once: the call frees the words and their encoding, a later one fails, and the
+ * handle is still destroyed with lpq_leanpcs_committed_destroy. A failed call writes neither buffer.
+ * One refused for an argument, such as a point of another length, leaves the commitment to open, and
+ * one that fails in the prover, as in a forked process, opens it all the same.
  */
 int32_t lpq_leanpcs_committed_open(lpq_leanpcs_committed *committed, const uint8_t *point, size_t point_len, lpq_buffer *claim, lpq_buffer *opening_proof);
 void lpq_leanpcs_committed_destroy(lpq_leanpcs_committed *committed);
 /*
- * Returns 0 when the opening proof proves the claim; 1, with lpq_last_error set, when it does not or when
- * the claim is malformed: anything but version 1, 16 <= n <= 32, and 90 + 24 n bytes; and 2 when Rust
- * caught a panic. The check runs on a thread of this library's own: the caller's stack size does not
- * matter. Returning 1 also happens when that thread cannot start, a resource failure whose
- * lpq_last_error message starts with "cannot start a thread".
+ * Returns 1 when the opening proof does not prove the claim, when the claim is malformed (anything
+ * but version 1, 16 <= n <= 32 and 90 + 24 n bytes), and when the thread it runs on cannot start, a
+ * resource failure whose lpq_last_error message starts with "cannot start a thread". That thread is
+ * this library's own: the caller's stack size does not matter.
  */
 int32_t lpq_leanpcs_verify(const uint8_t *claim, size_t claim_len, const uint8_t *opening_proof, size_t opening_proof_len);
 /*
- * The 40-byte statement of a list of 1 to LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, in their order and
- * with their repeats: each claim after its length (4 bytes little-endian), claims_len bytes in all.
- * It checks each claim's form, not its opening proof.
+ * The 40-byte statement of 1 to LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, in their order and with
+ * their repeats, given as a list of byte strings (above) of claims_len bytes. It checks each claim's
+ * form, not its opening proof.
  */
 int32_t lpq_leanpcs_statement(const uint8_t *claims, size_t claims_len, lpq_buffer *out);
 

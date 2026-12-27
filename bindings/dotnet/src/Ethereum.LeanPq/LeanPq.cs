@@ -132,8 +132,7 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Commits to <c>2^n</c> words, <c>16 &lt;= n &lt;= 30</c>: a span holds fewer than <c>2^31</c>. Bit <c>i</c> of a
-    /// word is its coefficient of <c>x^i</c>.
+    /// Commits to <c>2^n</c> words, <c>16 &lt;= n &lt;= 30</c>: a span holds fewer than <c>2^31</c>.
     /// </summary>
     /// <exception cref="LeanPqException">
     /// The number of words is not <c>2^16</c> to <c>2^30</c>, or the prover cannot run, as in a forked process.
@@ -194,9 +193,8 @@ public static unsafe class LeanPq
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
     /// <param name="sphincs">leanSPHINCS signatures, each 6772 bytes.</param>
     /// <param name="leanpcsOpeningProofs">
-    /// The raw leanPCS opening proofs of at most one statement: none, or 1 to 16 claims in order, each with its opening
-    /// proof. The result proves the <see cref="LeanpcsStatement"/> of the claims. Several statements are proved one per
-    /// aggregation and merged as children.
+    /// The claims of at most one leanPCS statement, in order, each with its opening proof. The result proves their
+    /// <see cref="LeanpcsStatement"/>.
     /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">

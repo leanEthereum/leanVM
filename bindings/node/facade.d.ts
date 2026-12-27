@@ -158,8 +158,8 @@ export declare class LeanpcsCommitted {
   commitment(): Buffer
   /**
    * Opens the committed polynomial at `point`, `n` elements of 24 bytes each, and resolves to the
-   * claim, whose last 24 bytes are the value there, and its opening proof. A commitment opens once. A point
-   * of another length rejects and leaves it to open.
+   * claim and its opening proof. A commitment opens once. A point of another length rejects and
+   * leaves it to open.
    */
   open(point: Buffer): Promise<LeanpcsOpenedClaim>
 }
@@ -209,10 +209,10 @@ export declare class Aggregate {
 /**
  * Proves every raw signature, every raw leanPCS opening proof and every child's claims and statements in
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
- * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the opening proofs of at most one
- * statement: none, or 1 to 16 in order, of whose claims the result proves the statement (`leanpcsStatement`). Several
- * statements are proved one per aggregation and merged as `children`. Raw signatures and opening proofs are verified
- * first; at most 32 children, within the size budget; empty input is rejected.
+ * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
+ * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
+ * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget;
+ * empty input is rejected.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>

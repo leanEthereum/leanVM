@@ -120,8 +120,8 @@ pub fn set_low_memory(on: bool) {
 }
 
 /// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
-/// seconds after the next aggregation, leanPCS commitment or leanPCS opening ends. Call [`setup`]
-/// first to choose the thread count. Does nothing on Windows.
+/// seconds after the next aggregation or leanPCS `commit` or `open` ends. Call [`setup`] first to
+/// choose the thread count. Does nothing on Windows.
 ///
 /// # Errors
 ///
@@ -167,8 +167,8 @@ fn touch(buffer: &mut [MaybeUninit<u8>]) {
     std::hint::black_box(&chunks);
 }
 
-/// Holds [`MEMORY`] during an aggregation, a leanPCS commitment or a leanPCS opening, and starts the
-/// release when it ends, even on failure.
+/// Holds [`MEMORY`] during a prover call (an aggregation, a leanPCS `commit` or `open`), and starts
+/// the release when it ends, even on failure.
 pub(crate) struct Proving(pub(crate) MutexGuard<'static, Option<Release>>);
 
 impl Drop for Proving {
@@ -258,10 +258,9 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///                          sorted, one entry per statement
 /// ```
 ///
-/// - `leanpcs_opening_proofs` holds the raw leanPCS opening proofs of at most one statement: none, or 1 to 16
-///   claims in order, repeats allowed, each with its opening proof. The result proves the statement
-///   ([`leanpcs::statement`]) of the claims, not the claims themselves. To prove several statements, aggregate
-///   each on its own and give the aggregates to one aggregation as children.
+/// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
+///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
+///   statements, aggregate each on its own and pass the aggregates as children.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
@@ -286,8 +285,9 @@ pub fn aggregate(
     prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
 }
 
-/// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any order, a repeat
-/// counting once. Raw signatures and raw opening proofs whose claims and statements it drops are still verified and proven.
+/// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any
+/// order, a repeat counting once. Raw signatures and raw opening proofs whose claims and statements
+/// it drops are still verified and proven.
 ///
 /// # Errors
 ///

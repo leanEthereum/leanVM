@@ -1,23 +1,8 @@
-//! leanPCS: a polynomial commitment on leanVM's WHIR, with 160 bits of security.
+//! leanPCS: a polynomial commitment on leanVM's WHIR, to `2^n` words of 64 bits, `16 <= n <= 32`.
 //!
-//! A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear
-//! polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states
-//! that `f` takes a value at a point, and an opening proof proves a claim.
-//!
-//! ```text
-//!     element     24 bytes: c_0 + c_1 y + c_2 y^2 as the big-endian integer c_0 + c_1 2^64 + c_2 2^128
-//!     point       n elements, 24 n bytes
-//!     commitment  root (40) | out-of-domain value (1 element), 64 bytes
-//!     claim       version (1 byte, 1) | n (1 byte) | commitment | point | value (1 element), 90 + 24 n bytes
-//!     statement   40 bytes, the hash of an ordered list of 1 to 16 claims
-//! ```
-//!
-//! A word's bit `i` is its coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, and an
-//! element lies in the extension of that field by `y^3 + y + 1`.
-//!
-//! An aggregate proves statements ([`aggregate`](crate::aggregate())): the node that adds one verifies the
-//! opening proof of each of its claims. leanPCS is not zero knowledge: an opening proof reveals linear
-//! functions of the words.
+//! A claim states that the words' multilinear polynomial takes a value at a point, an opening proof
+//! proves a claim, and a statement is the hash of an ordered list of 1 to 16 claims.
+//! `bindings/README.md`, "leanPCS", gives the bytes of each.
 
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
@@ -112,8 +97,7 @@ fn commitment_bytes(commitment: &lean_pcs::Commitment) -> Commitment {
     bytes
 }
 
-/// Committed words and the prover's state for one opening proof. It holds the words and their encoding
-/// until it is opened or dropped, and its commitment for as long as it lives.
+/// A commitment's words and their encoding, held until it is opened or dropped.
 pub struct Committed {
     variables: usize,
     commitment: Commitment,
@@ -128,11 +112,10 @@ impl Committed {
         self.commitment
     }
 
-    /// Opens the committed polynomial at `point`, `n` elements, and returns the claim, which
-    /// carries the value there, and the opening proof that proves it. A commitment opens once: the call
-    /// frees the words and their encoding, and a later one fails. Commit again for another point.
+    /// Opens the committed polynomial at `point`, `n` elements, and returns the claim and its
+    /// opening proof. A commitment opens once: the call frees the words and their encoding.
     ///
-    /// It runs as [`commit`] does, one prover call at a time.
+    /// It runs as [`commit`] does.
     ///
     /// # Errors
     ///
@@ -210,8 +193,7 @@ impl Claim {
     /// # Errors
     ///
     /// - Fails when the opening proof does not verify.
-    /// - Fails with [`Error::Thread`] when the verifying thread does not start: a resource
-    ///   failure, not an invalid opening proof.
+    /// - Fails with [`Error::Thread`] when the verifying thread does not start.
     pub fn verify(&self, opening_proof: &[u8]) -> Result<(), Error> {
         on_own_thread(|| {
             if lean_pcs::verify(&self.0, opening_proof) {
@@ -223,8 +205,8 @@ impl Claim {
     }
 }
 
-/// The statement of a list of claims, in their order and with their repeats: the 40 bytes an
-/// aggregate proves once each claim's opening proof is verified. It does not check the claims.
+/// The statement of a list of claims, which keeps their order and their repeats. It does not check
+/// the claims.
 ///
 /// # Errors
 ///
@@ -240,8 +222,8 @@ pub(crate) fn statement_of<'a>(
     lean_pcs::statement(claims.map(|claim| &claim.0)).ok_or(Error::LeanpcsClaimCount { count })
 }
 
-/// Checks the raw opening proofs of an aggregation, on one thread of the library's own, naming the first
-/// that does not verify by its index.
+/// Checks the raw opening proofs of an aggregation, on one thread of the library's own, naming the
+/// first that does not verify by its index.
 pub(crate) fn verify_opening_proofs(
     leanpcs_opening_proofs: &[(Claim, Vec<u8>)],
 ) -> Result<(), Error> {

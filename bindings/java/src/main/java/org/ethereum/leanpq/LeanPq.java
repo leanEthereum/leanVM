@@ -81,11 +81,10 @@ public final class LeanPq {
     }
 
     /**
-     * Commits to {@code 2^n} words, {@code 16 <= n <= 32}, read as unsigned 64-bit integers: bit
-     * {@code i} of a word is its coefficient of {@code x^i}, and the polynomial takes word
-     * {@code i} at the bits of {@code i}, bit 0 first. Throws {@link LeanPqException} for another
-     * count. A {@code long[]} holds fewer than {@code 2^31} words: pass {@code 2^31} or {@code 2^32}
-     * of them as a {@link MemorySegment}. Runs on the prover, as an aggregation does.
+     * Commits to {@code 2^n} words, {@code 16 <= n <= 32}, read as unsigned 64-bit integers. Throws
+     * {@link LeanPqException} for another count. A {@code long[]} holds fewer than {@code 2^31}
+     * words: pass {@code 2^31} or {@code 2^32} of them as a {@link MemorySegment}. Runs on the
+     * prover, as an aggregation does.
      */
     public static LeanpcsCommitted leanpcsCommit(long[] words) {
         return leanpcsCommit(MemorySegment.ofArray(Objects.requireNonNull(words, "words")));
@@ -127,10 +126,9 @@ public final class LeanPq {
 
     /**
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
-     * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, the opening proofs of
-     * at most one statement: none, or 1 to 16 in their claims' order. Several statements are proved one per
-     * aggregation and merged as children. Raw signatures and opening proofs are verified first; at most 32
-     * children are accepted, within the size budget, and the input must not be empty.
+     * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, which are
+     * those of at most one statement, in order. Raw signatures and opening proofs are verified first;
+     * at most 32 children are accepted, within the size budget, and the input must not be empty.
      */
     public static Aggregate aggregate(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,

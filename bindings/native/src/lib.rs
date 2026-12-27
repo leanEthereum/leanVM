@@ -540,7 +540,8 @@ unsafe fn leanpcs_claims(data: *const u8, len: usize) -> Result<Vec<leanpcs::Cla
     Ok(claims)
 }
 
-/// An aggregation call's raw leanPCS opening proofs: each claim then its opening proof, each after its length.
+/// An aggregation call's raw leanPCS opening proofs: each claim then its opening proof, each after
+/// its length.
 unsafe fn leanpcs_opening_proofs(
     data: *const u8,
     len: usize,

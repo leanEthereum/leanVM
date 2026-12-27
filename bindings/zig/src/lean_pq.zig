@@ -85,9 +85,8 @@ pub const Claim = extern struct {
     message: Message,
 };
 
-/// A leanPCS claim and the opening proof that proves it: what `LeanpcsCommitted.open` returns and what
-/// `Aggregate.create` takes. A claim is the version byte 1, `n`, the commitment (64 bytes), the
-/// point (`24 n`) and the value (24), its last bytes.
+/// A leanPCS claim and the opening proof that proves it: what `LeanpcsCommitted.open` returns and
+/// what `Aggregate.create` takes.
 pub const LeanpcsOpenedClaim = struct {
     claim: []const u8,
     opening_proof: []const u8,
@@ -343,9 +342,9 @@ pub fn vrfVerify(root: VrfRoot, slot: u64, proof: *const VrfProof) Error!void {
 pub const LeanpcsCommitted = struct {
     handle: *c.lpq_leanpcs_committed,
 
-    /// Commits to a copy of `words`, `2^16` to `2^32` of them (`2^n` for `n` from
-    /// `leanpcs_min_variables` to `leanpcs_max_variables`), else `error.NativeFailure`. Bit `i` of a word
-    /// is its coefficient of `x^i`. It runs on the prover's threads, as an aggregation does.
+    /// Commits to a copy of `words`, `2^n` of them for `n` from `leanpcs_min_variables` to
+    /// `leanpcs_max_variables`, else `error.NativeFailure`. It runs on the prover's threads, as an
+    /// aggregation does.
     pub fn commit(words: []const u64) Error!LeanpcsCommitted {
         var output: ?*c.lpq_leanpcs_committed = null;
         try checkStatus(c.lpq_leanpcs_commit(if (words.len == 0) null else words.ptr, words.len, &output));
@@ -364,11 +363,10 @@ pub const LeanpcsCommitted = struct {
         return takeFixed(leanpcs_commitment_len, output);
     }
 
-    /// Opens the polynomial at `point`, `n` elements (`24 n` bytes), returning the claim, which ends
-    /// with the value there, and its opening proof. The caller owns both slices. A commitment opens once:
-    /// a later call is `error.NativeFailure`. A point of another length is `error.NativeFailure` too
-    /// and leaves it unopened. If `allocator` fails after the proof, the commitment is opened and
-    /// the result is lost.
+    /// Opens the polynomial at `point`, `n` elements (`24 n` bytes), returning the claim and its
+    /// opening proof, whose slices the caller owns. A commitment opens once: a later call is
+    /// `error.NativeFailure`. A point of another length is `error.NativeFailure` too and leaves it
+    /// unopened. If `allocator` fails after the proof, the commitment is opened and the result is lost.
     pub fn open(self: *const LeanpcsCommitted, allocator: std.mem.Allocator, point: []const u8) (Error || std.mem.Allocator.Error)!LeanpcsOpenedClaim {
         var claim_output: c.lpq_buffer = .{ .data = null, .len = 0 };
         var opening_proof_output: c.lpq_buffer = .{ .data = null, .len = 0 };
@@ -395,9 +393,9 @@ pub fn leanpcsVerify(claim: []const u8, opening_proof: []const u8) Error!void {
     };
 }
 
-/// The statement of `claims`, 1 to `leanpcs_max_claims_per_statement` of them, ordered and repeats
-/// counted: the statement an aggregate proves for them. It checks no opening proof. `error.NativeFailure`
-/// for another count or a malformed claim.
+/// The statement of `claims`, 1 to `leanpcs_max_claims_per_statement` of them, in their order and
+/// with their repeats. It checks no opening proof. `error.NativeFailure` for another count or a
+/// malformed claim.
 pub fn leanpcsStatement(claims: []const []const u8) (Error || std.mem.Allocator.Error)!LeanpcsStatement {
     var encoded: std.ArrayList(u8) = .empty;
     defer encoded.deinit(scratch);
@@ -414,10 +412,9 @@ pub const Aggregate = struct {
 
     /// Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
     /// statements and the children's. At least one input is required. Children are neither consumed
-    /// nor retained. `leanpcs_opening_proofs` holds the raw opening proofs of at most one statement: 1 to
-    /// `leanpcs_max_claims_per_statement` claims with their opening proofs, in order; pass `&.{}` for none. The
-    /// result proves the statement (`leanpcsStatement`) of the claims. Several statements are proved one per
-    /// aggregation and merged as children. `leanpcs_opening_proofs` is encoded in memory of `std.heap.c_allocator`.
+    /// nor retained. `leanpcs_opening_proofs` holds the claims of at most one statement, in order,
+    /// each with its opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It
+    /// is encoded in memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,

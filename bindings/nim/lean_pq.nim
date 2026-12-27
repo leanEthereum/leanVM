@@ -12,11 +12,11 @@
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. leanPCS claims,
-## opening proofs and points are byte sequences, and commitments and statements fixed-size arrays. A leanXMSS
-## signature's first four bytes are its leaf index, big-endian. Fallible calls
-## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature,
-## proof or opening proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
-## raises a `Defect` with its message.
+## opening proofs and points are byte sequences, and commitments and statements fixed-size arrays.
+## A leanXMSS signature's first four bytes are its leaf index, big-endian. Fallible calls return
+## `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature, proof
+## or opening proof that does not verify. A panic the native library caught is a bug, not an invalid
+## signature, and raises a `Defect` with its message.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `LeanPqAggregate` are
 ## references to native handles. The garbage collector frees a handle once nothing refers to it;
@@ -510,9 +510,8 @@ func addPrefixed(buffer: var seq[byte], data: openArray[byte]): Result[void, str
   ok()
 
 proc leanpcsCommit*(words: openArray[uint64]): Result[LeanpcsCommitted, string] =
-  ## Commits to `2^n` words, `16 <= n <= 32` (`2^16` to `2^32` words), which it copies. Bit `i` of a
-  ## word is its coefficient of `x^i`, and the polynomial takes word `i` at the bits of `i`, bit 0
-  ## first. Runs on the prover's threads, as an aggregation does.
+  ## Commits to `2^n` words, `16 <= n <= 32`, which it copies. Runs on the prover's threads, as an
+  ## aggregation does.
   let wordsPtr: pointer = if words.len == 0: nil else: cast[pointer](addr words[0])
   var handle: ptr LpqLeanpcsCommitted
   ? check(lpqLeanpcsCommit(wordsPtr, csize_t(words.len), addr handle))
@@ -528,8 +527,8 @@ proc commitment*(committed: LeanpcsCommitted): Result[LeanpcsCommitment, string]
   takeArray[LeanpcsCommitmentLen](buffer, "leanPCS commitment")
 
 proc open*(committed: LeanpcsCommitted, point: openArray[byte]): Result[LeanpcsOpenedClaim, string] =
-  ## Opens the committed polynomial at `point`, `n` elements of 24 bytes. The claim ends with the
-  ## value there. A commitment opens once; a point of another length is refused and leaves it to open.
+  ## Opens the committed polynomial at `point`, `n` elements of 24 bytes. A commitment opens once,
+  ## and a point of another length is refused and leaves it to open.
   let handle = ? committed.nativeHandle()
   var claimBuffer, openingProofBuffer: LpqBuffer
   ? check(lpqLeanpcsCommittedOpen(
@@ -652,9 +651,8 @@ proc init*(
   ## statements and the children's. At least one input is required. Children are neither consumed
   ## nor closed.
   ##
-  ## `leanpcsOpeningProofs` holds the raw opening proofs of at most one statement: none, or 1 to 16 claims with
-  ## their opening proofs, in order. The result proves the `leanpcsStatement` of the claims. Several statements
-  ## are proved one per aggregation and merged as children.
+  ## `leanpcsOpeningProofs` holds the claims of at most one statement, in order, each with its
+  ## opening proof: the result proves their `leanpcsStatement`.
   create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
 
 proc initOnly*(
