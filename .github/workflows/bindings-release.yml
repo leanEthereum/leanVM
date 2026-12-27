@@ -515,7 +515,7 @@ jobs:
         with:
           version: 0.15.2
       - name: Install cargo-zigbuild
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
       - name: Add Rust target support
         run: rustup target add $RUST_TARGETS
         env:
@@ -941,7 +941,7 @@ jobs:
           version: 0.15.2
       - name: Install cargo-zigbuild
         if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
       - name: Install cargo-xwin
         if: endsWith(matrix.platform.target, '-msvc')
         run: cargo install cargo-xwin --version 0.23.1 --locked
@@ -1281,7 +1281,7 @@ jobs:
           version: 0.15.2
       - name: Install cargo-zigbuild
         if: runner.os == 'Linux'
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
       - name: Ensure clang is installed on Linux
         if: runner.os == 'Linux'
         run: |
