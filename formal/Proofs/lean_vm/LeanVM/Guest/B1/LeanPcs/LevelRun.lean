@@ -18,14 +18,9 @@ import Mathlib.Tactic.Ring
 /-!
 # A level's run
 
-* `foldRun_claim`: a run of the fold rounds from another claim draws the same challenges and
-  leaves the same state, and its final claim moves by the difference times the challenges. So the
-  Spec's rounds, from the Spec's claim, run on the words the guest's rounds read.
-* `levelStep_eq`: a level is its fold rounds, then the rest of leanVM's level (`Whir.levelNext`).
-* **`levelStep_runs`**: from a run of the fold rounds, the next root's two scalars `x0, x1`, the
-  out-of-domain value `y0` and the query nonce `nn`, the query grind passing, the positions sampled
-  from its challenge, `λ` the next squeeze and one phase of openings the tree's check accepts at the
-  positions, `levelStep` runs and returns the glued state.
+`levelStep_runs`: a level before the final one is its fold rounds, then the rest of leanVM's level
+(`Whir.levelNext`), and it runs on the words the guest reads. The guest's fold rounds start from
+another claim than the Spec's, which draws the same challenges (`foldRun_claim`).
 -/
 
 @[expose] public section
@@ -71,12 +66,9 @@ theorem levelStep_eq (logN index : ℕ) (level : Level) (next : Whir.Level) (s :
   simp only [levelStep, levelNext, levelBatched, specLanes, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq]
 
-/-- **The rest of leanVM's level runs in leanPCS's tree** (`Whir.levelNext`): the words `x0, x1`
-(the next root's two scalars, the last word of the second zero), the out-of-domain value `y0` and
-the query nonce `nn`; the out-of-domain point the root's squeezes (`oodPt`); the query grind
-passing; the positions sampled from its challenge and `λ` the next squeeze; one phase of openings
-the tree's check accepts at the positions against commitment `index`. It returns the glued
-state. -/
+/-- **The rest of leanVM's level runs in leanPCS's tree** (`Whir.levelNext`) on the next root's two
+scalars `x0, x1`, the out-of-domain value `y0`, the query nonce `nn` and one phase of openings the
+tree's check accepts at the sampled positions. -/
 theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
     (F : Fs) (R : List (Digest320 × ℕ × ℕ × ℕ)) {root : Digest320} {height width row : ℕ}
     (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E) (hx1 : x1.c2 = 0)
@@ -132,10 +124,9 @@ theorem levelNext_runs (logN index : ℕ) (level next : Whir.Level) (s : WhirSta
   · simp
   · simp
 
-/-- **A level before the final one runs**, from the sponge state `S` and any Spec state `ws`: on a
-run of the fold rounds from the claim `claim` on the rounds' words (`foldRun`), and the rest of
-the level as `levelNext_runs` takes it from the state the rounds leave. The Spec's claim after the
-folds is the run's less the difference of the claims times the fold challenges. -/
+/-- **A level before the final one runs** from the sponge state `S` and any Spec state `ws`, on a
+run of the fold rounds from a claim `claim` (`foldRun`), then as `levelNext_runs`. The Spec's claim
+after the folds is the run's plus the difference of the claims times the fold challenges. -/
 theorem levelStep_runs (logN index : ℕ) (level : Level) (next : Whir.Level) (ws : WhirState)
     {rounds : List (E × E × E)} (hrounds : rounds.length = level.whir.fold) {S S' : KeccakState}
     {claim claim' : E} {as : List E}

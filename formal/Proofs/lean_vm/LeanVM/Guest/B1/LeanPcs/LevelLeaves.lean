@@ -28,27 +28,11 @@ import LeanVM.Guest.Data.NameStrings
 /-!
 # The positions' arm, placed
 
-A level's positions are `level_positions` at the pair of its tree's depth and its cap's
-(`Place/Lp.lean`). Its caller's words depend on its own frame pointer: the query records hold the
-pointers to its decoders' runs. So its placed statement is `CompleteAtFBT`: at level `i` of `2^n`
-words, any level, the arm is complete by a tree that is the leaf of the level's shape, pops
-nothing and is exact at every node, within the leaf's bound.
-
-* `positionsArms_eq`: the dispatch's arms are the shape's.
-* `levelPos_fit`: a level's squeezes' positions fit the records' first region.
-* **`lean_pcs_positions_placed`**: the arm, placed, with the helper's loop `loop`: it returns its last
-  row's pointer (`lpLast`) and hands back its decoders' and its loop's runs (`lpRuns`).
-* **`lean_pcs_positions_at`**: the same on explicit words: the run of the sponge, the positions and
-  the windows' pointers in the records, and the tables, the squeezed words the sponge's.
-* `isZero_noWit`, **`is_zero_placed`**: `is_zero`, a leaf that returns its word's zero flag.
-* `ood_noWit`, `ood_exactOk`, **`lean_pcs_ood_placed`**: the out-of-domain point's arm
-  (`squeeze_point_from`), a leaf returning the run of its last permutation, within a bound at least
-  its frame.
-* `levelWinPtrs`, `levelWinsE`, `levelWinPtrs_get`, `levelWins_inRun`: the pointers the positions'
-  arm leaves in the query records, where a position's windows lie, and that they are a run inside
-  the arm's decoders' runs, at any level.
-* `levelWinPtrs_queries`, `levelBuf_fits`: the queries' pointers are the first of the arm's, and
-  the query records' buffer's regions fit, at any level.
+`lean_pcs_positions_placed`: at any level, the positions' arm (`level_positions` at the pair of the
+tree's depth and its cap's, `Place/Lp.lean`) is complete by a tree that is the leaf of the level's
+shape, pops nothing and is exact. The query records hold the pointers to its decoders' runs
+(`levelWinPtrs`), so its caller's words depend on its own frame pointer: the statement is a
+`CompleteAtFBT`. `is_zero_placed` and `lean_pcs_ood_placed` place a level's two other leaves.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -85,12 +69,11 @@ theorem levelPos_fit {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < lev
   of_decide_eq_true (List.all_eq_true.mp (List.all_eq_true.mp levelPos_fit_all n
     (mem_sizes h16 h32)) i (List.mem_range.mpr hi))
 
-/-- **The positions' arm, placed**, at level `i` of `2^n` words, within the bound `v` of its leaf
-in the level's shape: with `loop` the helper's loop, from the sponge `S0` behind `t0`, the squeezed
-words `w` (word `j ≥ 1` the challenge of the squeeze state `j`), on caller's words that hold the
-window table, the sponge's capacity and, in the records at `eq`, the positions and the pointers to
-the decoders' runs, the arm returns its last row's pointer and hands back its decoders' and its
-loop's runs, by a tree that is the leaf, pops nothing and is exact at every node. -/
+/-- **The positions' arm, placed**, at level `i` of `2^n` words, within the bound `v` of its leaf in
+the level's shape: from the sponge `S0` behind `t0`, on caller's words that hold the window table,
+the sponge's capacity and the query records, the arm returns its last row's pointer and hands back
+its decoders' and its loop's runs, by a tree that is the leaf, pops nothing and is exact at every
+node. -/
 theorem lean_pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) {v : ℕ}
     (hv : (armShp leanPcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf
@@ -162,12 +145,9 @@ theorem lean_pcs_positions_placed (hR : B1.VerifySub.DeployedRuns cert) {n i : �
   · rw [hp]
     exact SameStreams.refl _
 
-/-- **The positions' arm on explicit words**, at level `i` of `2^n` words, within the bound `v` of
-its leaf: with `loop` the helper's loop, on caller's words that hold, the arm entered at `p`, the
-run of the sponge `S0` at `rE`, in the records at `bufE` every squeeze's positions and, from
-`qWins`, the pointers to the arm's decoders' runs, and the tables at `sqE`, the arm draws its
-squeezes from `S0`, returns its last row's pointer and hands back its decoders' and its loop's
-runs. -/
+/-- **The positions' arm on explicit words**: as `lean_pcs_positions_placed`, on caller's words that
+hold the run of the sponge `S0` at `rE`, every squeeze's positions and the pointers to the arm's
+decoders' runs in the records at `bufE`, and the tables at `sqE`. -/
 theorem lean_pcs_positions_at (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n) {v : ℕ}
     (hv : (armShp leanPcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf

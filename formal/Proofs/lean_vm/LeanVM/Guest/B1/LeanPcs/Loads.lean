@@ -12,15 +12,10 @@ public import LeanVM.Guest.Memory.Uniform
 /-!
 # Blocks whose loads are data
 
-The converse of a guest function builds the honest valuation of its body. What the body's loads
-read is then a list of words, `Loads`: pointer, offset, word. At a valuation `σ`, a block's loads
-are among `L` and its other statements hold (`BlockIn C rd σ L ss`), which is proved a statement
-at a time: a load by the list's entry, the rest from the values.
-
-* `BlockIn.blockOkC`: such a block holds on a memory that holds `L` (`LoadsHeld`);
-* `BlockIn.loadS`: each of its loads, by pointer and offset (`Stmt.loadS`), is an entry of `L`,
-  which is what a placed lemma asks of a body's loads;
-* `blockIn_append`, `blockIn_cons`, `blockIn_nil`, `blockIn_blocks`, `BlockIn.mono`: by parts.
+`BlockIn C rd σ L ss`: at the valuation `σ`, the loads of the block `ss` are entries of the list `L`
+(pointer, offset, word) and its other statements hold. Such a block holds on a memory that holds `L`
+(`BlockIn.blockOkC`), and each of its loads is an entry of `L` (`BlockIn.loadS`), which is what a
+placed lemma asks of a body's loads.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

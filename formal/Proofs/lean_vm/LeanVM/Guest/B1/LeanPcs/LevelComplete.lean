@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.LevelComplete
 
-  `lean_pcs_level`, completely: on a memory holding what an honest run of a level before the final one
-  writes, and its callees' relations at their honest words, the function's relation holds.
+  `lean_pcs_level`, completely: on a memory holding what an honest run of a level before the final
+  one writes, and its callees' relations at their honest words, the function's relation holds.
 -/
 
 module
@@ -17,20 +17,9 @@ import Mathlib.Data.List.GetD
 /-!
 # `lean_pcs_level`, completely
 
-The converse of `Level.lean`, at the relation.
-
-* `LevelWords`: the words of a call: those its body loads, its two buffers, what its callees
-  return, the stream's four words, and the three states the memory holds behind the pointers its
-  permutations load through. Its three permutations' states are `rootState`, `queryState` and
-  `lamState`, and `λ` is the last one's challenge.
-* `levelRuns rd W`, `levelVal rd W`: the body's honest valuation, by its runs: each named value's
-  word and each sub-template's words from its first value on (`valOfRuns`).
-* `LevelValAt`, `levelVal_at`: a valuation that holds those runs, and the values a proof reads of
-  it, each named for what it holds.
-* `LevelWords.Ok`, `LevelMem`: the words are an honest level's, and the memory holds them.
-* **`level_body_complete`**: at that valuation the body holds, its calls unconstrained, on a memory
-  defined below `2^16` (`LowDef`) that holds the words: `levelHead_holds`, `levelMid_holds`,
-  `levelTail_holds`.
+The converse of `Level.lean`. `level_body_complete`: at the honest valuation (`levelVal`) of a
+call's words (`LevelWords`), `lean_pcs_level`'s body holds, its calls unconstrained, on a memory
+defined below `2^16` that holds the words of an honest level (`LevelWords.Ok`, `LevelMem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -60,14 +49,9 @@ def lamState (S5 : KeccakState) : KeccakState := (⟨S5, []⟩ : Fs).perm
 
 /-! ## The honest valuation -/
 
-/-- **The words of a `lean_pcs_level` call**: its record `lv`, shape `ls`, point `pt` and the tables;
-the record's sponge, cursor and claim; the fold rounds and the shape's counts, as exponents, and
-its two selectors; the two buffers; what the fold rounds return and the state `S1` behind their
-pointer; the next root's scalars, the pointer `q1` to their permutation's run; the pointer `p2` the
-out-of-domain point's squeezes return and the state `S3` behind it; the out-of-domain value and the
-nonce, the pointer `q2` to their permutation's run; the pointer `p3` the positions return and the
-state `S5` behind it; `λ`'s inverse, the tree's root, and the pointer `q3` to `λ`'s permutation's
-run. -/
+/-- **The words of a `lean_pcs_level` call**: those its body loads, its two buffers, what its
+callees return, the stream's four words, and the three states the memory holds behind the pointers
+its permutations load through. -/
 structure LevelWords where
   lv : E
   ls : E
@@ -281,10 +265,9 @@ structure LevelWords.Ok (W : LevelWords) : Prop where
   pow : ((powLane W.Q).limb 0).lane.toNat % 2 ^ queryGrind = 0
   inv : 1 = W.lamInv * (W.lam + zeroOf W.lam)
 
-/-- **The memory holds the words of a call**: the record's start, its pinned root, its glue cells
-and the next record's start; the shape's cells; the stream's four words past the fold rounds'; the
-window table; the three capacities behind their pointers and the three permutations' runs behind
-theirs. -/
+/-- **The memory holds the words of a call**: the level's record and the next record's start, the
+shape's cells, the stream's four words, the window table, and the capacities and the permutations'
+runs behind their pointers. -/
 structure LevelMem (rd : Reader) (W : LevelWords) : Prop where
   fs : LoadHolds rd W.lv lvFs W.fs0
   cur : LoadHolds rd W.lv lvCursor W.cur

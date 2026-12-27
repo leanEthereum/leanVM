@@ -20,13 +20,9 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `lean_pcs_level`'s words and frame runs
 
-* `ood_fs_le`, `levelOod_fs_le`: the out-of-domain point's arm's frame is within its leaf's
-  words, one kernel check over the arms (`oodOk_all`).
-* `levelShp_eval`: the words of `levelShp` are `lean_pcs_level`'s frame, its two buffers and its six
-  callees' words; `levelSizes_sum`: the buffers' words are the shape's.
-* `levelRuns_fit`, `levelRuns_apart`: the three permutations' runs lie in the frame and apart, from
-  the sharing check (`DeployedRuns.fit`, `DeployedRuns.inj`); `levelRuns_within`, `levelRuns_disj`: the same
-  of the layout of the three runs.
+`levelShp_eval`: the words of `levelShp` are `lean_pcs_level`'s frame, its two buffers and its six
+callees' words. `levelRuns_fit`, `levelRuns_apart`: its three permutations' runs lie in the frame
+and apart, from the sharing check (`DeployedRuns`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

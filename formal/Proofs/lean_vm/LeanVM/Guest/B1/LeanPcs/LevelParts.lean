@@ -24,20 +24,9 @@ import LeanVM.Core.Value.Tower
 # The parts a level and the final level share
 
 `lean_pcs_level` and `lean_pcs_final` (`LeanVM/Guest/Program/`) both dispatch the fold rounds on the
-grind's bits and the positions on the pair of the tree's depth and its cap's, and both pin the
-root their tree returns to the one in the level's record.
-
-* `dispatch_arm`: a dispatch on `g^k` calls its arm `k`.
-* `foldDispatch_sound`: the fold rounds' dispatch at `g^bits` gives `FoldRoundsOut bits`.
-* `pairCheck_all`: every pair of the guest's `LEAN_PCS_PAIR_*` tables is a deployed
-  `level_positions`, one kernel check; `positionsDispatch_sound`: the positions' dispatch at
-  `g^p` gives `MeaningLevelPositions` at the pair's depths.
-* `levelQueries_pos`, `levelSqueezes_two`: every level has a query and squeezes two words at
-  least, one kernel check each; `level_positions_recs`: the query records `level_positions`
-  leaves, from its relation alone.
-* `holds_pinT`, `root_pin`: a root's node, pinned to the record's two scalars (`pinT`), is the
-  record's root;
-  `rootScalars_rootOfScalars`: two scalars read as a root are its scalars.
+grind's bits (`foldDispatch_sound`) and the positions on the pair of the tree's depth and its cap's
+(`positionsDispatch_sound`), and both pin the root their tree returns to the one in the level's
+record (`root_pin`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -70,7 +59,8 @@ theorem dispatch_arm {C : CallRel} {arms : List FnId} {x : E} {args rets : List 
 theorem length_foldArms : foldArms.length = leanPcsGrindArms := rfl
 
 /-- **The fold rounds' dispatch**, at the grind `g^bits`: on a memory image, through a pointer
-naming `S`, on the window table, at `g^n` rounds, what `lean_pcs_fold_rounds__L{bits}` establishes. -/
+naming `S`, on the window table, at `g^n` rounds, what `lean_pcs_fold_rounds__L{bits}` establishes.
+-/
 theorem foldDispatch_sound {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {κ : ℕ}
     (L : MemoryImage κ) (hκ : κ ≤ 32) (hκ8 : 8 ≤ κ) (hrd : rd = L.read)
     {x fs0 cur claim alphas tabs : E} {rets : List E} {S : KeccakState} {bits n : ℕ}

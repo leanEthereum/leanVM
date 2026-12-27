@@ -21,23 +21,9 @@ import LeanVM.KernelRfl
 # `lean_pcs_level`'s body
 
 `lean_pcs_level(lv, ls, pt, tabs, base, folds)` (`LeanVM/Guest/Program/`) is a level of leanPCS's
-opening before the final one. Its two specializations, level `0`'s (`base = 1`, `LEAN_PCS_FOLD_0`
-rounds) and a later level's (`base = 0`, `LEAN_PCS_FOLD` rounds), differ in the constant `g^folds` and
-in the tree they call, so one template over the two serves both:
-
-* `LevelV`: the body's values by name, the same numbers in both specializations
-  (`scripts/val-names/names.tsv`); a sub-template's values are its first one's and offsets from it;
-* `levelHead folds`: the level's start read from its record and its counts from its shape, the two
-  buffers, the dispatches' range checks, `g^folds`;
-* `levelMid`: the fold rounds' dispatch; the next root's two scalars read and absorbed, the
-  permutation, the out-of-domain point's dispatch; the out-of-domain value and the query nonce,
-  their permutation, its challenge and proof-of-work lane, the inline `grind_check`; the squeezes'
-  count, the stored one times `g^2`, and the positions' dispatch;
-* `levelTail tree`: `λ`'s permutation, its inverse, the tree's call and the root's pin (`pinT`),
-  the record's last cells and the next record's start.
-
-`levelTable_ok` is the kernel's check that the two specializations' core functions are the
-template.
+opening before the final one. Its two specializations, level `0`'s and a later level's, differ in
+the constant `g^folds` and in the tree they call, so one template serves both (`levelBody`:
+`levelHead`, `levelMid`, `levelTail`), which the kernel checks (`levelTable_ok`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -293,7 +279,8 @@ def levelTail (tree : FnId) : List Stmt :=
 def levelBody (folds : ℕ) (tree : FnId) : List Stmt :=
   levelHead folds ⧺ levelMid ⧺ levelTail tree
 
-/-- The specializations of `lean_pcs_level`: the base, the fold rounds, the function and its tree. -/
+/-- The specializations of `lean_pcs_level`: the base, the fold rounds, the function and its tree.
+-/
 def levelTable : List (ℕ × ℕ × FnId × FnId) :=
   [(1, leanPcsFold0, fn_idx% «lean_pcs_level__L1_L6», fn_idx% «lean_pcs_tree__L1_L6»),
     (0, leanPcsFold, fn_idx% «lean_pcs_level__L0_L5», fn_idx% «lean_pcs_tree__L0_L5»)]

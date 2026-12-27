@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.LevelsPlaced
 
-  `lean_pcs_level` and `lean_pcs_final` are complete, placed, on an accepted level: their tree's placed
-  statement, from `lean_pcs_path`'s placed lemma.
+  `lean_pcs_level` and `lean_pcs_final` are complete, placed, on an accepted level: their tree's
+  placed statement, from `lean_pcs_path`'s placed lemma.
 -/
 
 module
@@ -17,12 +17,10 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 /-!
 # `lean_pcs_level` and `lean_pcs_final`, placed, from the accepted level alone
 
-`lean_pcs_level_placed_of_tree` and `lean_pcs_final_placed_of_tree` take their tree's placed statement (`LevelTreeKid`). `lean_pcs_tree`'s placed lemma (`lean_pcs_tree_placedW`) takes `lean_pcs_queries`' (`queriesPlacedAll`), stated on the words `lean_pcs_queries` reads and writes of the level's memory (`queriesLq`), which a level's node lays out region by region.
-
-* `winsWords_level`: a position's windows' words are the level's.
-* `queriesLq_sub`: `queriesLq`'s entries are among a layout that holds the tables, the windows' pointers, the marks, the folds and each query's windows.
-* `levelTreeKid`: `LevelTreeKid`, at any level, from the openings' count, positions, rows and walk to the root.
-* **`lean_pcs_level_placed`**, **`lean_pcs_final_placed`**: `LeanPcsLevelPlaced H n i` and `LeanPcsFinalPlaced H n` on an accepted level, within the words of its shape.
+`lean_pcs_level_placed`, `lean_pcs_final_placed`: `LeanPcsLevelPlaced H n i` and
+`LeanPcsFinalPlaced H n` on an accepted level, within the words of its shape. The tree's placed
+statement they take (`LevelTreeKid`) comes from `lean_pcs_tree_placedW`, whose words (`queriesLq`) a
+level's node lays out region by region (`queriesLq_sub`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

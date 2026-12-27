@@ -18,19 +18,11 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # A loop with one callee an iteration
 
-A loop helper whose body is straight, one call, then its tail call and its `ret`, with no
-`HeapBuf`, no `frameAddr` and no witness hint of its own: an iteration's tree is the node of its
-callee's tree and the rest of the loop's.
-
-* `popsExact_node2`: a valid node of two calls, with no entry of its own, whose entered callees'
-  trees pop their entries and are exact (`PopsExact`), pops the two lists in order and is exact.
-* **`loop_stepKidT`**: from the callee's completeness and, unless the iteration is the last, the
-  rest of the loop's (`CompleteAtLR`), by trees of two predicates, the loop is complete from the
-  iteration by a tree of a third that holds of a valid node of the two, within its frame, the
-  callee's words and the rest's. The valuation is given on each memory that holds the caller's
-  words.
-* `loop_stepKid`: the same by trees that pop and are exact, the iteration's popping the callee's
-  entries then the rest's.
+A loop helper whose body is straight, one call, then its tail call and its `ret`, with no `HeapBuf`,
+no `frameAddr` and no witness hint of its own: an iteration's tree is the node of its callee's tree
+and the rest of the loop's. `loop_stepKid`: from the callee's completeness and the rest of the
+loop's, the loop is complete from the iteration, by a tree that pops the callee's entries then the
+rest's and is exact.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -92,15 +84,11 @@ theorem popsExact_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **One iteration of a loop with one callee, on the rest of the loop**, the trees' predicates
-given. The loop's body is the straight block `blk` and a `ret`, with no `HeapBuf`, `frameAddr` or
-witness hint; its two frames are its callee `g`'s and its own tail call's, on the condition `c0`.
-The callee is complete on the caller's words by a tree of `T1`; unless the iteration is the
-`last`, the rest of the loop is complete by a tree of `T2`, within `Bt` words; and a valid node of
-the two, which pops their entries in order, is of `T` (`hnode`). On each memory holding the
-caller's words a valuation of the body is given: its statements hold, the callee's and the tail
-call's words are the expected ones, the tail call is entered unless the iteration is the last,
-and the loads are in the caller's words. Then the loop is complete from this iteration by a tree
-of `T`, within its frame, the callee's words and the rest's. -/
+given. Where the callee is complete by a tree of `T1`, the rest of the loop, unless the iteration is
+the `last`, by a tree of `T2`, and a valid node of the two is of `T` (`hnode`), the loop is complete
+from this iteration by a tree of `T`, within its frame, the callee's words and the rest's. On each
+memory holding the caller's words a valuation of the body is given, its loads in the caller's words.
+-/
 theorem loop_stepKidT {κ : ℕ} {f g : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = true) {blk : List Stmt} (hb : fn.body = blk ++ [.ret []])
     (hst : blk.all Main.Stmt.straight = true) (hsz : blk.filterMap Main.Stmt.allocSz = [])

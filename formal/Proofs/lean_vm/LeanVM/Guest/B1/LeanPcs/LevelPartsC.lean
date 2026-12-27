@@ -23,25 +23,11 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The parts a level and the final level share, completely
 
-The converses of `lean_pcs_level` and `lean_pcs_final` build the body's honest valuation, run by run: each
-sub-template of the body takes its values from its first one on, and the valuation holds its honest
-words there.
-
-* `RunIs σ b l`: the valuation `σ` holds the words `l` from the value `b` on; `valOfRuns`,
-  **`valOfRuns_run`**: the valuation of a list of runs in the order of their values holds each;
-* `rcRun`, **`rcOk_of_run`**, `rcT_complete`: a range check `assert log(x) < n` holds at `x = g^e`,
-  `e < n`, on a memory defined below `2^κ ≥ n` (`LowDef`), at the honest words `rcLow`;
-* `pinRun`, `pinT_complete`: the pin of a tree's root holds where the record holds the root's two
-  scalars;
-* `dispatch_of`: a dispatch on `g^k` holds where its arm `k` does;
-* `gcRun`, **`queryGrind_complete`**, `queryGrind_holds`: the inline query grind holds at the
-  grind's honest values (`gcVals`) on a lane of `K` that passes the proof of work;
-* `packRun`, `cellRun`, `padRun`, `challengeRun`, `lanesRun` and their lemmas: the runs of the
-  sponge's sub-templates; `permA_holds_runs`, `addrT_holds_of`, `stLoadOk_of`: a permutation's
-  atom, the address of its output run and the loads of its capacity, at a valuation holding the
-  states' cells;
-* `levelSqueezes_lt`: the squeezes the record stores pass the level's range check, one kernel
-  check.
+The converses of `lean_pcs_level` and `lean_pcs_final` build the body's honest valuation run by run
+(`valOfRuns`): each sub-template takes its values from its first one on, and the valuation holds its
+honest words there (`RunIs`). Each shared sub-template holds at its run: the range checks
+(`rcT_complete`), the root's pin (`pinT_complete`), the dispatches (`dispatch_of`), the inline query
+grind (`queryGrind_complete`) and the sponge's permutations (`permA_holds_runs`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

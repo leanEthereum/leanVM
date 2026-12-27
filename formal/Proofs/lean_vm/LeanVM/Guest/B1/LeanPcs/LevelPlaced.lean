@@ -18,14 +18,9 @@ import Mathlib.Tactic.Set
 /-!
 # `lean_pcs_level`, placed
 
-`lean_pcs_level` is a flat body of six calls with two `HeapBuf`s and three permutations' runs in its
-frame. `completeAt_flatGRBK` composes its callees at the honest valuation.
-
-* `levelFoldL`, `levelOodL`: the words the fold rounds and the out-of-domain point read;
-  `levelKidsG`: the six callees.
-* `levelBuf_reads`: the runs inside the query records' buffer.
-* **`lean_pcs_level_placed_of_tree`**: `LeanPcsLevelPlaced H n i`, from the accepted level, its tree's
-  placed statement (`LevelTreeKid`) and its shape's words.
+`lean_pcs_level_placed_of_tree`: `LeanPcsLevelPlaced H n i`, from the accepted level, its tree's
+placed statement (`LevelTreeKid`) and its shape's words. `completeAt_flatGRBK` composes the six
+callees of the flat body at the honest valuation.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -55,8 +50,9 @@ def levelFoldL (H : LevelHonest) (n i ptE sqE fsE curE : ℕ) : Layout :=
 def levelOodL (cert : FnId → V → ℕ) (H : LevelHonest) (n i fp : ℕ) : Layout :=
   [(levelRootRunAt cert i fp, cellsList H.S2), (levelOodAt i fp, H.oodW (levelVars n i))]
 
-/-- **`lean_pcs_level`'s six callees**, entered at `fp`, with `loop` the positions' helper's loop: the
-fold rounds, the out-of-domain point, the positions, `is_zero`, the tree and `lean_pcs_power`. -/
+/-- **`lean_pcs_level`'s six callees**, entered at `fp`, with `loop` the positions' helper's loop:
+the fold rounds, the out-of-domain point, the positions, `is_zero`, the tree and `lean_pcs_power`.
+-/
 def levelKidsG (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (loop : FnId)
     (ptE sqE fsE curE fp : ℕ) : List KidG :=
   [⟨foldArms.getD (levelFoldGrind n i) 0, true,

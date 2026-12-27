@@ -14,19 +14,10 @@ import LeanVM.Guest.B1.Bits.GrindData
 /-!
 # `lean_pcs_level`'s honest valuation
 
-`completeAt_flatGRBK` asks, on every memory holding the caller's words, the function's runs and
-buffers and what its callees return, for a valuation under which the body holds with its calls
-unconstrained, its loads lie in those words and its events are exact.
-
-* `levelW`: the words of the honest call of the accepted level `H`, entered at `fp`; the pointers
-  `p1`, `p2`, `p3` the fold rounds, the out-of-domain point and the positions return are free.
-* **`level_body_holds`**: on a memory defined below `2^16` holding the caller's words and the
-  states behind the six pointers, the body holds at `levelVal rd (levelW …)` under the trivial
-  call relation.
-* `levelLoadOk`, `levelPre_loads`, **`level_loadsAt`**: every load of the body is through the
-  record, the shape, the stream's cursor, a returned state's pointer or the inlined grind's table
-  reads, and lies in the caller's words or a returned run.
-* **`level_exact`**: the body's events are exact at the honest valuation.
+What `completeAt_flatGRBK` asks of `lean_pcs_level` on every memory holding the caller's words, the
+function's runs and buffers and what its callees return: at the honest valuation the body holds with
+its calls unconstrained (`level_body_holds`), its loads lie in those words (`level_loadsAt`) and its
+events are exact (`level_exact`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -47,10 +38,9 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## The words -/
 
-/-- **The words of the honest call** of the accepted level `H`, level `i` of `2^n` words, entered
-at `fp`: the caller's record at `lvE`, shape at `lsE`, point at `ptE`, tables at `sqE`, sponge at
-`fsE` and stream at `curE`; its two buffers and three runs where its frame puts them; the pointers
-`p1`, `p2`, `p3` its fold rounds, its out-of-domain point and its positions return are free. -/
+/-- **The words of the honest call** of the accepted level `H`, level `i` of `2^n` words, entered at
+`fp`, on the caller's record, shape, point, tables, sponge and stream. The pointers `p1`, `p2`, `p3`
+its fold rounds, its out-of-domain point and its positions return are free. -/
 def levelW (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) (lvE lsE ptE sqE fsE curE fp : ℕ) (p1 p2 p3 : E) :
     LevelWords where
   lv := ptr lvE
@@ -101,10 +91,9 @@ private theorem stream_at {rd : Reader} {L : Layout} (hL : MemL rd L) {curE : �
   rw [← hv, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
 
-/-- **`lean_pcs_level`'s body holds at its honest valuation, its calls unconstrained**: at level `i` of
-`2^n` words on the accepted level `H`, entered at `fp`, on a memory defined below `2^16` that holds
-the caller's tables, the level's start, glue cells and next start, the shape's cells and the
-stream's words, with the states behind the three returned pointers and the three runs. -/
+/-- **`lean_pcs_level`'s body holds at its honest valuation, its calls unconstrained**, on the
+accepted level `H`, entered at `fp`: on a memory defined below `2^16` that holds the caller's words,
+the states behind the three returned pointers and the three runs. -/
 theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
     (H : LevelHonest) (hok : H.Ok n i) {rd : Reader} (hlow : LowDef 16 rd)
     {lvE lsE ptE sqE fsE curE fp : ℕ} {L : Layout} (hL : MemL rd L)
@@ -221,10 +210,9 @@ theorem level_body_holds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i +
 
 /-! ## The loads -/
 
-/-- A load of `lean_pcs_level`'s body, by its pointer's value and its offset: through the record (its
-start, its glue cells, the next start), the shape (the queries' count, the five cells from the
-squeezes', the selector of the variables left), the stream's cursor after the fold rounds, one of
-the three returned states' pointers, or a table read of the inlined grind. -/
+/-- A load of `lean_pcs_level`'s body, by its pointer's value and its offset: through the record,
+the shape, the stream's cursor after the fold rounds, one of the three returned states' pointers, or
+a table read of the inlined grind. -/
 def levelLoadOk (q : V × ℕ) : Bool :=
   (decide (q.1 = .n LevelV.lv) && (decide (q.2 < 5) ||
     decide (lvQueries ≤ q.2 ∧ q.2 < lvQueries + 5) || decide (leanPcsLv ≤ q.2 ∧ q.2 < leanPcsLv + 5))) ||
@@ -239,9 +227,8 @@ def levelLoadOk (q : V × ℕ) : Bool :=
 theorem levelPre_loads (folds : ℕ) (tree : FnId) :
     ((levelPre folds tree).filterMap Stmt.loadS).all levelLoadOk = true := rfl
 
-/-- **The body's loads lie in the words it is given**, at a valuation whose pointers are the
-honest ones: the caller's words `L` (the record's three entries, the shape's three, the stream's
-words past the fold rounds', the exponent table) or one of the three returned runs. -/
+/-- **The body's loads lie in the words it is given**, at a valuation whose pointers are the honest
+ones: the caller's words `L` or one of the three returned runs. -/
 theorem level_loadsAt {rd : Reader} {σ : Val} {lvE lsE sqE curE m a1 a2 a3 : ℕ} {w : E}
     {L L3 : Layout} {wlv wg wn w1 w5 w2 ws tl c1 c2 c3 : List E} (hlv : (lvE, wlv) ∈ L)
     (hlvl : wlv.length = 5) (hglue : (lvE + lvQueries, wg) ∈ L) (hgl : wg.length = 5)
@@ -330,8 +317,8 @@ theorem levelPreA_noWin (folds : ℕ) : (levelPreA folds).all noWinS = true := r
 
 theorem levelPreB_noWin (tree : FnId) : (levelPreB tree).all noWinS = true := rfl
 
-/-- **`lean_pcs_level`'s events are exact at a valuation under which its body holds**, with the inlined
-grind's honest values on its own. -/
+/-- **`lean_pcs_level`'s events are exact at a valuation under which its body holds**, with the
+inlined grind's honest values on its own. -/
 theorem level_exact (i : ℕ) {C : CallRel} {rd rd0 : Reader} {σ : Val}
     (hdo : ∀ s ∈ levelPre (levelFold i) (treeFn i), DispOk σ s) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (levelBody (levelFold i) (treeFn i)) False kret)

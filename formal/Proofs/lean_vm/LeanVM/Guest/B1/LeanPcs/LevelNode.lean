@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.LevelNode
 
-  `lean_pcs_level`'s node at a valuation: its body before its `ret`, its six calls, and its shape, its
-  pops and its exactness from its callees'.
+  `lean_pcs_level`'s node at a valuation: its body before its `ret`, its six calls, and its shape,
+  its pops and its exactness from its callees'.
 -/
 
 module
@@ -16,22 +16,10 @@ public import LeanVM.Guest.B1.LeanPcs.PlacedNode
 /-!
 # `lean_pcs_level`'s node
 
-`completeAt_flatGRBK` gives `lean_pcs_level`'s tree as the node at its honest valuation, every callee's
-tree of one predicate. Here that node is read: its callees are the six of `levelShp`, in call
-order, so a predicate that names each callee's function gives the node's shape, its pops and its
-exactness (`placedT_flat`).
-
-* `levelPre`: the body before its `ret`; `levelBody_pre`, `levelPre_flat`, `levelPre_calls`: it
-  is flat and sets up six frames.
-* `levelPre_allocs`, `levelPre_addrs`, `levelPre_runs`: its two `HeapBuf`s and its three frame
-  runs; `levelBody_pins`: its computed hints but the inline grind's window hints are pinned.
-* `foldArms_eq`, `levelArms_apart`, `levelKidNames_nodup`: the dispatches' arms are
-  the shape's, and the functions a level calls are distinct across its six calls.
-* `levelKidNames`, `levelKidShps`, `levelKidPops`: the callees' functions, shapes and pops;
-  `LevelKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops.
-* **`levelNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
-  level's three selectors, its path's events exact and its callees' trees of `LevelKidT`, is placed
-  at `levelShp n i`, popping the level's Merkle hints.
+`levelNode_placedT`: the node `completeAt_flatGRBK` gives at `lean_pcs_level`'s honest valuation is
+placed at `levelShp n i` and pops the level's Merkle hints. Its callees are the six of `levelShp`,
+in call order, so a predicate that names each callee's function (`LevelKidT`) gives the node's
+shape, pops and exactness (`placedT_flat`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -212,10 +200,10 @@ theorem levelKidNames_nodup {n i : ℕ} (hg : levelFoldGrind n i < foldArms.leng
 
 /-! ## The node -/
 
-/-- **`lean_pcs_level`'s node is placed at its shape**, at level `i` of `2^n` words: a valid node at a
-valuation whose dispatches are in range, at the level's three selectors, its path's events exact
-and its callees' trees of `LevelKidT`, has the shape `levelShp n i`, pops the level's Merkle hints
-and is exact at every node. -/
+/-- **`lean_pcs_level`'s node is placed at its shape**: a valid node at a valuation whose dispatches
+are in range, at the level's three selectors, its path's events exact and its callees' trees of
+`LevelKidT`, has the shape `levelShp n i`, pops the level's Merkle hints and is exact at every node.
+-/
 theorem levelNode_placedT {n i : ℕ} (H : LevelHonest) (hnd : (levelKidNames n i).Nodup)
     {rd : Reader} {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}
     (hv : (Memory.Tree.node (levelFn i) σ bufs ks).Valid coreProgram rd args rets)

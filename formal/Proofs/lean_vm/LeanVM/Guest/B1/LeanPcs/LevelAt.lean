@@ -18,27 +18,10 @@ public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 /-!
 # `lean_pcs_level`, placed: the statement
 
-`lean_pcs_level(lv, ls, pt, tabs)` keeps two `HeapBuf`s, the out-of-domain point and the query records,
-and three permutations' runs in its frame. It stores the pointers to the buffers and to the last
-run in the record its caller owns, so the words its caller lays out depend on where its frame lies:
-the statement is `PlacedAtF`.
-
-* `levelOodAt`, `levelQueriesAt`, `levelFsAt`: the out-of-domain point's buffer, the query
-  records' buffer and the run of `λ`'s permutation, the level entered at `fp`.
-* `sqWord`, `sqPos`, `levelPosW`, `levelFoldsW`, `levelMarksW`: the words and the positions a
-  state's squeezes give, the positions' cells, the rows' folds and the marks, at any level.
-* `LevelHonest`: what an accepted level read and drew, as its call sees it; `LevelHonest.Ok`: the
-  fold rounds run, the next root's second scalar is two limbs, the query grind passes and the
-  openings are at the sampled positions.
-* `levelQueriesW`: the query records' buffer: the positions, the windows' pointers, the marks and
-  the folds, each from its offset, zero between.
-* `levelQueriesW_pos`, `levelQueriesW_wins`, `levelQueriesW_marks`, `levelQueriesW_folds`: the
-  buffer's word at an index of each region; `levelQueriesW_subs`, `length_levelQueriesW`: the
-  four regions as slices of the buffer, and its length, where the first three fit.
-* `LevelOut`: what the call hands back: no word, and its two buffers then the run of `λ`'s
-  permutation.
-* `LevelTreeKid`: what a level's statement, final or not, takes of its tree.
-* `LeanPcsLevelPlaced n i H`: the placed statement, on the caller's words.
+`LeanPcsLevelPlaced n i H`: `lean_pcs_level` is complete placed on the words of an accepted level
+`H` (`LevelHonest`, `LevelHonest.Ok`). The function stores pointers to buffers and to a run of its
+own frame in the record its caller owns, so the caller's words depend on where the frame lies: the
+statement is a `PlacedAtF`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -59,8 +42,8 @@ variable {cert : FnId → V → ℕ}
 
 /-! ## Where the level's own words lie -/
 
-/-- The out-of-domain point's buffer, `lean_pcs_level` entered at `fp`: its first `HeapBuf`, after its
-frame. -/
+/-- The out-of-domain point's buffer, `lean_pcs_level` entered at `fp`: its first `HeapBuf`, after
+its frame. -/
 def levelOodAt (i fp : ℕ) : ℕ := fp + LeanVM.Guest.Deployed.fs (levelFn i)
 
 /-- The query records' buffer: its second `HeapBuf`, after the out-of-domain point's. -/
@@ -106,10 +89,8 @@ def levelMarksW (openings : List LeanPcs.Opening) : List E :=
 
 /-! ## The honest words -/
 
-/-- **What an accepted level before the final one read and drew**, as its call sees it: the sponge
-`S` and the claim it starts from, its tree's root, the fold rounds' words, their challenges, the
-claim and the sponge after them, the next root's two scalars, the out-of-domain value, the query
-nonce, and its queries' openings in the order they were sampled. -/
+/-- **What an accepted level before the final one read and drew**, as its call sees it, its queries'
+openings in the order they were sampled. -/
 structure LevelHonest where
   S : KeccakState
   claim : E
@@ -153,10 +134,9 @@ def lam (mu sq : ℕ) : E := challengeOf (H.S6 mu sq)
 /-- The word the level stores as `λ`'s inverse: the inverse of `λ` plus its zero flag. -/
 def lamInv (mu sq : ℕ) : E := (H.lam mu sq + zeroOf (H.lam mu sq))⁻¹
 
-/-- **The level is accepted**, at level `i` of `2^n` words: its fold rounds run from its sponge and
-claim, the next root's second scalar has two limbs, the query grind passes, its openings are its
-queries', at the positions the squeezes give, each row has the level's width, and the opened
-queries walk to the level's root. -/
+/-- **The level is accepted** at level `i` of `2^n` words: its fold rounds run, the next root's
+second scalar has two limbs, the query grind passes, and its openings, of the level's width, are at
+the sampled positions and walk to the level's root. -/
 structure Ok (n i : ℕ) : Prop where
   rounds : H.rounds.length = levelFold i
   run : foldRun (levelFoldGrind n i) H.rounds H.S H.claim = some (H.alphas, H.claim1, H.S1)
@@ -287,7 +267,9 @@ def levelWinsW (n i q : ℕ) : List E :=
   (List.range (qwN (levelDepth n i) (levelCapDepth n i))).map fun k ↦
     gen ^ qwVal (levelDepth n i) (levelCapDepth n i) q k
 
-/-- **What a level's placed statement takes of its tree**, at level `i` of `2^n` words, final or not, on its openings at the positions `pos`, its fold challenges and its root: on a layout holding the tables, the fold challenges at `ptE` and, of the query records at `queriesE`, the queries' windows' pointers, their marks and their folds, and each query's windows behind its pointer, the tree's call is complete, placed, at its shape, popping the level's Merkle hints, and returns the root's node. -/
+/-- **What a level's placed statement, final or not, takes of its tree**: on a layout holding the
+tables, the fold challenges and the query records with each query's windows, the tree's call is
+complete placed at its shape, pops the level's Merkle hints and returns the root's node. -/
 def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPcs.Opening)
     (alphas : List E) (root : Digest320) (pos : ℕ → ℕ) : Prop :=
   ∀ (Lin : Layout) (sqE queriesE ptE : ℕ) (winsE : ℕ → ℕ),
@@ -302,14 +284,10 @@ def LevelTreeKid (cert : FnId → V → ℕ) (n i : ℕ) (openings : List LeanPc
 
 /-! ## The statement -/
 
-/-- **`lean_pcs_level` is complete, placed**, at level `i` of `2^n` words on the accepted level `H`.
-The caller's words, the level entered at `fp`, hold: the tables; the level's start (the sponge's
-pointer, the stream's cursor, the claim and the root's two scalars); its glue cells (the pointers
-to its two buffers, `λ`, its inverse and the scale); the next level's start (the pointer to `λ`'s
-permutation's run, the cursor past the level's words, the claim plus `λ` times the out-of-domain
-value, the next root's scalars); the shape's cells it loads; the sponge's cells; the stream's
-words it reads; and the fold challenges it writes at `pt`. Its tree has the shape `levelShp n i`,
-pops the level's Merkle hints and is exact at every node. -/
+/-- **`lean_pcs_level` is complete, placed**, at level `i` of `2^n` words on the accepted level `H`:
+on the caller's words (the tables, the level's record and the next level's start, the shape, the
+sponge, the stream and the fold challenges at `pt`), its tree has the shape `levelShp n i`, pops the
+level's Merkle hints and is exact at every node. -/
 def LeanPcsLevelPlaced (cert : FnId → V → ℕ) (H : LevelHonest) (n i : ℕ) : Prop :=
   ∀ (lvE lsE ptE sqE fsE curE : ℕ) (Lin : ℕ → Layout),
     (∀ fp, (sqE, expTabAllWords) ∈ Lin fp) →

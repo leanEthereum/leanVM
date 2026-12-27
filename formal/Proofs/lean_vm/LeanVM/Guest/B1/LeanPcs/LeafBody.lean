@@ -14,8 +14,8 @@ meta import LeanVM.KernelRfl
 /-!
 # The bodies of `lean_pcs_leaf0` and `lean_pcs_leaf1`
 
-`lean_pcs_leaf_fn`: each function is found by its index in `coreProgram`, with the templates' parameters
-and its body (`leanPcsLeaf0T`, `leanPcsLeaf1T`), by one kernel evaluation (`coreRunB`).
+`lean_pcs_leaf_fn`: each function is found by its index in `coreProgram`, with the templates'
+parameters and its body (`leanPcsLeaf0T`, `leanPcsLeaf1T`), by one kernel evaluation (`coreRunB`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

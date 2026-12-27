@@ -16,17 +16,10 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # A level's callees
 
-`completeAt_flatGRBK` takes the callees complete by trees of one predicate.
-
-* `levelPosL`, `levelTreeL`, `levelPosRuns`, `levelPosLast`: the words the positions' arm and the
-  tree read at level `i` of `2^n` words, final or not, and what the positions' arm hands back.
-* `levelBufW`, `levelBuf_consts`, `levelBuf_nums`: the query records' buffer, its regions and its
-  lengths.
-* `levelKid_fold`, `levelKid_pos`, `levelKid_tree`: the fold rounds, the positions and the tree,
-  the callees `lean_pcs_level` and `lean_pcs_final` share, complete by trees of any predicate that holds of
-  the callee's placed tree.
-* `levelKid_ood`, `levelKid_isZero`, `levelKid_power`: `lean_pcs_level`'s other callees at the accepted
-  level `H`, by trees of `LevelKidT`, each within the bound of its entry of the level's shape.
+`completeAt_flatGRBK` takes the callees complete by trees of one predicate: `levelKid_fold`,
+`levelKid_pos` and `levelKid_tree`, which `lean_pcs_final` shares, by trees of any predicate that
+holds of the callee's placed tree, and `levelKid_ood`, `levelKid_isZero` and `levelKid_power` by
+trees of `LevelKidT`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -151,10 +144,8 @@ theorem levelKid_fold (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 1
   exact CompleteAtFBT.monoN (Lin := fun _ ↦ Lin) hc fun rd t _ hn _ hp ↦
     hT rd t (by rw [hn, foldArms_eq]) hp
 
-/-- **The positions' arm** at level `i` of `2^n` words, with `loop` the helper's loop, on words
-that hold, the arm entered at `p`, the run at `rE` of the state `Q` the positions are drawn from,
-every squeeze's positions at `bufE`, from `qWins` the pointers to the arm's decoders' runs, and the
-tables, by trees of any predicate `T` that holds of the arm's placed leaf. -/
+/-- **The positions' arm** at level `i` of `2^n` words, with `loop` the helper's loop, on words that
+hold `levelPosL`'s, by trees of any predicate `T` that holds of the arm's placed leaf. -/
 theorem levelKid_pos (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (hi : i < levelCount n) (Q : KeccakState) {v : ℕ}
     (hv : (armShp leanPcsPositionsArms (levelPair n i) [(4, levelSqueezes n i)]).eval true wcertOf

@@ -26,21 +26,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_level`, soundly
 
-From a call of `lean_pcs_level` on a level's record and shape (`LevelBody.lean`'s template), the level
-runs (`LevelRuns`):
-
-* the fold rounds' dispatch gives a run of the rounds from the guest's claim (`FoldRoundsOut`);
-* the next root's two scalars, the out-of-domain value and the query nonce are read at the cursor,
-  the three permutations are the carried sponge's, the query grind passes, the positions are the
-  samples' and `λ` the next squeeze;
-* the tree's call opens a phase at the positions against the root the record pins;
-* `levelStep_runs` composes them into the Spec's run of `levelStep`, from any Spec claim.
-
-The tree's call is assumed to open a given phase (`MeaningLeanPcsTreeAt`), which is then the level's:
-
-* **`lean_pcs_level_soundW`**: under a call relation that unfolds at a frame map `V`, a call of a
-  specialization runs the level, its phase the one the witness reads off the frames
-  (`levelPhaseOf`, `leanPcsLevelOf`'s).
+`lean_pcs_level_soundW`: under a call relation that unfolds at a frame map, a call of a
+specialization of `lean_pcs_level` runs the level (`LevelRuns`), its phase the one the witness reads
+off the frames (`levelPhaseOf`). The template gives the pieces that `levelStep_runs` composes into
+the Spec's run of `levelStep`, the tree's call being assumed to open a given phase
+(`MeaningLeanPcsTreeAt`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -400,10 +390,9 @@ noncomputable def levelPhaseOf (rd : Reader) (V : FrameMap) (n i : ℕ) (lv ls p
       [σl (.n LevelV.r0), σl (.n LevelV.r1), σl (.n LevelV.r2)])
     queries tabs
 
-/-- **`lean_pcs_level` is sound, on the frames**: under a call relation `C` that unfolds at the frame
-map `V`, at level `i` of `2^n` words, a level before the final one, a call returns nothing and, on
-a memory image, from the level's start, its shape and the tables, the level runs (`LevelRuns`), its
-phase the one the witness reads off the frames. -/
+/-- **`lean_pcs_level` is sound, on the frames**: under a call relation that unfolds at the frame
+map `V`, a call at a level `i` before the final one returns nothing and runs the level (`LevelRuns`)
+from its start, its shape and the tables, its phase the one the witness reads off the frames. -/
 theorem lean_pcs_level_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
     {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (htree : TreeSoundW rd C V n i)

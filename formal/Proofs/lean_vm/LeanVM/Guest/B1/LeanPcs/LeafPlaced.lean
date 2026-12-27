@@ -23,23 +23,12 @@ import LeanVM.Core.Value.Tower
 /-!
 # A row's leaf, placed
 
-A call of `lean_pcs_leaf0` or `lean_pcs_leaf1` on what its rows fold by at `eqw` and the query record at
-`query` hashes its hinted row, writes the row's fold in the record's fold cell and returns the
-address of its last sponge state, which lies in its frame and whose first three words are the
-leaf's node. Its callers read the node, so the state's thirteen words are the call's output
-layout.
+`lean_pcs_leaf_placedF`: level `i`'s leaf function is complete placed at every frame pointer. On
+what its rows fold by and a query record whose fold cell holds the row's fold, it pops the row
+(`leafPops`) and returns the address of its last sponge state (`leafRunW i row`), whose first three
+words are the leaf's node.
 
-Each body is a leaf run (`runOk`, `Opening/LeafRun.lean`), then the address of the last state,
-copied and returned (`leafEnd`). The run has a valuation from the hinted row (`exists_run`); the
-address is set on it.
-
-* `leafState i row`, `leafRunW i row`: the state after a row's cells and the padding, and its
-  thirteen cells; `leafState_digest`, `leafRunW_node`: its digest is the row's leaf digest.
-* `leafPops row`: the call's pops, the row's `lean_pcs_rows` entry.
-* **`lean_pcs_leaf_placedF`**: level `i`'s leaf function is complete placed at every frame pointer,
-  within its frame, on what the level's rows fold by at its challenges and the fold cell holding
-  the row's fold: it returns the address of its run, which holds `leafRunW i row`, by a tree that
-  pops the row and is exact.
+Each body is a leaf run (`runOk`, `Opening/LeafRun.lean`), then the address of the last state.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -116,11 +105,9 @@ private theorem notLate_of {sts : List (ℕ × ℕ)} {ss : List Stmt} (h : noLat
   simpa using this
 
 /-- **A function whose body is a leaf run `R`, then the address of a run of its frame, is complete
-placed**: `R` loads `N` words through its first parameter and stores at its second's fold cell,
-its values are numbered below `P` and it hints one row, into the cells `hint`. On the words `ws`
-at the first and `fold` at the fold cell, where every valuation of `R` from the hinted words `h`
-satisfies its late atoms and holds `run` in the cells from `O`, the function returns the address
-of those cells, by a tree that pops `h`'s words and is exact. -/
+placed**: where every valuation of `R` from the hinted words `h` satisfies its late atoms and holds
+`run` in the cells from `O`, it returns the address of those cells, by a tree that pops `h`'s words
+and is exact. -/
 private theorem leaf_placedF_of (hR : B1.VerifySub.DeployedRuns cert) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hpar : fn.params = leanPcsLeafParams) {R : List Stmt}
     {hint : List V} {P O N : ℕ} (hb : fn.body = (R ⧺ leafEnd P O) ⧺ [.ret [.n (P + 1)]])
@@ -363,8 +350,9 @@ private theorem leaf0_wits :
 private theorem leaf0_noLate :
     noLateB [(1, qFold)] (leanPcsLeaf0H ⧺ pl0Load) = true := by decide +kernel
 
-/-- **`lean_pcs_leaf0`'s run at an honest row**: on the level's weights and the row's fold in the fold
-cell, a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
+/-- **`lean_pcs_leaf0`'s run at an honest row**: on the level's weights and the row's fold in the
+fold cell, a valuation from the row's cells satisfies every atom, and its last state is the row's.
+-/
 private theorem leaf0_late (h64 : row.length = 64) {alphas : List E} (hal : alphas.length = 6)
     {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (l0Weights alphas))
     (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 1 row) alphas))
@@ -469,8 +457,8 @@ private theorem oqSplits_late {rd : Reader} {τ : Val} {sts : List (ℕ × ℕ)}
   any_goals exact absurd rfl hs
   exact ⟨h0 ▸ ofK_isInK _, h3 ▸ ofK_isInK _⟩
 
-/-- **`lean_pcs_leaf1`'s run at an honest row**: on the eq table and the row's fold in the fold cell,
-a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
+/-- **`lean_pcs_leaf1`'s run at an honest row**: on the eq table and the row's fold in the fold
+cell, a valuation from the row's cells satisfies every atom, and its last state is the row's. -/
 private theorem leaf1_late (h96 : row.length = 96) {alphas : List E} (hal : alphas.length = 5)
     {rd : Reader} {τ : Val} (hW : WordsAt rd (τ (.n 0)) (eqKernel alphas))
     (hF : LoadHolds rd (τ (.n 1)) qFold (foldRow (lanesOf 0 row) alphas))

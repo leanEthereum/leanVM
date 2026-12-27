@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.LeafT
 
-  The bodies of `lean_pcs_leaf0` and `lean_pcs_leaf1` as templates, and `sponge_blocks`' expansion over its
-  count of blocks.
+  The bodies of `lean_pcs_leaf0` and `lean_pcs_leaf1` as templates, and `sponge_blocks`' expansion
+  over its count of blocks.
 -/
 
 module
@@ -16,26 +16,11 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_leaf1»
 /-!
 # The templates of `lean_pcs_leaf0` and `lean_pcs_leaf1`
 
-`sponge_blocks(msg, blocks, last = 1)` (`LeanVM/Guest/Program/`, inline) is `B` chained `KECCAK`s
-over message cells that hold SHAKE256's padding as data (`spongeT`): block `0` reads the first nine
-cells over the zero capacity; a later block `k` (`spSumsT`) adds the nine cells from `17k / 2` to
-the state the block before wrote, the tail's four cells first, then reads the sums and that state's
-capacity. Every block writes the thirteen cells of its state, in the next block's layout, the last
-in the odd one, where its first three cells are the digest.
-
-`lean_pcs_leaf0(eqw, query)` (`leanPcsLeaf0T`): its hash (`leanPcsLeaf0H`: the row's `32` cells hinted, the
-padding's two cells, the zero/padding run, the sponge's four blocks), the level's weights loaded
-through `eqw` (`pl0Load`), the fold of the cells by them (`pl0Fold`), stored at the query's cell
-`qFold` (`leanPcsLeaf0R`, a leaf run), and the address of the last state, copied and returned
-(`leafEnd`).
-
-`lean_pcs_leaf1(eqw, query)` (`leanPcsLeaf1T`): its hash (`leanPcsLeaf1H`: the row's `48` cells hinted, the
-padding's three cells, the run, the sponge's six blocks), the lanes rebuilt three cells for every
-two (`pl1Splits`), their dot product with the eq table (`pl1Dot`), the store (`leanPcsLeaf1R`) and the
-address likewise.
-
-A value's number is its name's (`val%`): the parameters are the values `0` and `1`, and the hinted
-cells start at the value `2`.
+`spongeT` is `sponge_blocks` (`LeanVM/Guest/Program/`, inline): `B` chained `KECCAK`s over message
+cells that hold SHAKE256's padding as data, the last state written in the odd layout, where its
+first three cells are the digest. A leaf's body (`leanPcsLeaf0T`, `leanPcsLeaf1T`) hints its row's
+cells, hashes them, stores the row's fold at the query's cell `qFold` and returns the address of the
+last state.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

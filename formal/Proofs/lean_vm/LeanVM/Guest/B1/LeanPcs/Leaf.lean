@@ -22,20 +22,9 @@ import LeanVM.Core.Lemmas
 /-!
 # A row's leaf node and fold (`lean_pcs_leaf0`, `lean_pcs_leaf1`)
 
-The row a leaf's call hashed and folded is read off its frame: `leafRow i σ` (`Witness.lean`), the
-limbs of its hinted cells, `32` at level `0` and `48` later.
-
-* `leafDigest_cells`: a leaf's digest is `absorbChunks` over cells that hold the row's bytes and
-  then SHAKE256's padding.
-* `sponge_sound`: `sponge_blocks`' chain of `KECCAK`s leaves, in its last state's cells, the state
-  after `absorbChunks` of the message cells' bytes; every message cell's top limb is zero.
-* `leanPcsLeaf0H_sound`, `leanPcsLeaf1H_sound`: a body's hash leaves the state after the hinted cells and
-  the padding, which the soundness and the completeness of the body both read.
-* `leanPcsLeaf0_holds`, `leanPcsLeaf1_holds`: the bodies return a pointer through which the row's leaf node
-  is read, with the row's fold in the query's fold cell (`LeafIf`), and the node read off the
-  frame (`leafNodeOf`) is the row's digest.
-* **`lean_pcs_leaf_call`**: the same of a call of level `i`'s leaf function (`leafFn i`) under a call
-  relation unfolding at a frame map, the row read off the callee's frame.
+`lean_pcs_leaf_call`: a call of level `i`'s leaf function returns a pointer to the leaf node of the
+row in its frame (`leafRow i σ`), which is the row's digest, and writes the row's fold in the
+query's fold cell.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -54,9 +43,8 @@ variable {rd : Reader} {σ : Val}
 
 /-! ## A leaf's digest over cells -/
 
-/-- **A leaf's digest is `absorbChunks` over its cells and the padding's**: cells `cs` that hold
-the row's bytes, then cells `pad` that hold the suffix `0x1F`, the zero lanes left in the block but
-one, and `0x80` in the top byte of the block's last lane. -/
+/-- **A leaf's digest is `absorbChunks` over cells `cs` that hold the row's bytes, then cells `pad`
+that hold SHAKE256's padding.** -/
 theorem leafDigest_cells {row : List K} {cs pad : List E} {z : ℕ}
     (hrow : cellsBytes cs = row.flatMap K.toBytes) (hlen : row.length % 17 ≠ 16)
     (hz : 15 - row.length % 17 = z)
@@ -288,8 +276,8 @@ private theorem leafRow_zero (σ : Val) : leafRow 0 σ = l0Row 0 2 σ := by
   simp only [l0Row, e]
   rfl
 
-/-- **`lean_pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and the
-padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+/-- **`lean_pcs_leaf0`'s hash**: the last state's cells hold the state after the hinted cells and
+the padding, in the odd layout, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0H → a.Holds rd σ) :
     (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf0» "digest" + c)) =
       cellsOfState (absorbChunks 4 zeroState (cellsBytes
@@ -319,8 +307,8 @@ theorem leanPcsLeaf0H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0H → a.Hol
   rw [hcells] at hS
   exact ⟨hS, fun j hj ↦ htop j (by omega)⟩
 
-/-- **`lean_pcs_leaf0`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
-the query's fold cell, and the node in the frame is the row's digest. -/
+/-- **`lean_pcs_leaf0`'s atoms**: the returned address reads the row's leaf node, the row's fold is
+in the query's fold cell, and the node in the frame is the row's digest. -/
 theorem leanPcsLeaf0A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf0A → a.Holds rd σ) :
     LeafIf rd 1 6 (σ (.n (val% «lean_pcs_leaf0» "eqw"))) (σ (.n (val% «lean_pcs_leaf0» "query")))
       (σ (.n (val% «lean_pcs_leaf0» "node"))) (leafRow 0 σ) ∧
@@ -386,8 +374,8 @@ theorem leanPcsLeaf1R_atoms : AllAtoms leanPcsLeaf1R := by
 theorem leanPcsLeaf1A_atoms : AllAtoms leanPcsLeaf1A :=
   allAtoms_append leanPcsLeaf1R_atoms (leafEnd_atoms _ _)
 
-/-- **`lean_pcs_leaf1`'s hash**: the last state's cells hold the state after the hinted cells and the
-padding, in the odd layout, and the hinted cells' top limbs are zero. -/
+/-- **`lean_pcs_leaf1`'s hash**: the last state's cells hold the state after the hinted cells and
+the padding, in the odd layout, and the hinted cells' top limbs are zero. -/
 theorem leanPcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1H → a.Holds rd σ) :
     (∀ c : Fin 13, σ (.n (val% «lean_pcs_leaf1» "digest" + c)) =
       cellsOfState (absorbChunks 6 zeroState (cellsBytes
@@ -420,8 +408,8 @@ theorem leanPcsLeaf1H_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1H → a.Hol
   rw [hcells] at hS
   exact ⟨hS, fun j hj ↦ htop j (by omega)⟩
 
-/-- **`lean_pcs_leaf1`'s atoms**: the returned address reads the row's leaf node, the row's fold is in
-the query's fold cell, and the node in the frame is the row's digest. -/
+/-- **`lean_pcs_leaf1`'s atoms**: the returned address reads the row's leaf node, the row's fold is
+in the query's fold cell, and the node in the frame is the row's digest. -/
 theorem leanPcsLeaf1A_sound (hA : ∀ a, Stmt.atom a ∈ leanPcsLeaf1A → a.Holds rd σ) :
     LeafIf rd 0 5 (σ (.n (val% «lean_pcs_leaf1» "eqw"))) (σ (.n (val% «lean_pcs_leaf1» "query")))
       (σ (.n (val% «lean_pcs_leaf1» "node"))) (leafRow 1 σ) ∧
@@ -476,10 +464,9 @@ theorem leanPcsLeaf1_holds {C : CallRel} {rets : List E}
 
 /-! ## The functions -/
 
-/-- **A call of level `i`'s leaf function**, under a call relation unfolding at `F`: on
-`[eqw, query]` it returns a pointer through which the leaf node of the row in the callee's frame is
-read, that row's fold in the query's fold cell; the node in the callee's frame is the row's
-digest. -/
+/-- **A call of level `i`'s leaf function** on `[eqw, query]` returns a pointer to the leaf node of
+the row in the callee's frame, which is the row's digest, with the row's fold in the query's fold
+cell. -/
 theorem lean_pcs_leaf_call {C : CallRel} {F : FrameMap} (hU : UnfoldsVP coreProgram rd C F) (i : ℕ)
     {args rets : List E} (h : C (leafFn i) args rets) :
     ∃ eqw query leaf : E, args = [eqw, query] ∧ rets = [leaf] ∧
