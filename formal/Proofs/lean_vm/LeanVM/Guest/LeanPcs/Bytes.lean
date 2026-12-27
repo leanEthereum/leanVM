@@ -13,11 +13,8 @@ public import LeanVM.Protocol.LeanPcs.OpenPruned
 /-!
 # From the bytes to a typed run of leanPCS
 
-The sibling of `LeanVM.Guest.B1.Common.Bytes` for leanPCS's tree of five-word digests.
-
-* `openPhase_of_openWithHash`: an opening read off the bytes (`openWithHash`) is an opened phase.
-* **`runTyped_of_run`**: a run on the bytes is a typed run on the scalars and the openings it
-  records (`Read`), to the same value, sponge and roots, whatever follows them.
+The sibling of `LeanVM.Guest.B1.Common.Bytes` for leanPCS's tree of five-word digests: a run on the
+bytes is a typed run on the scalars and the openings it records (`runTyped_of_run`).
 -/
 
 @[expose] public section

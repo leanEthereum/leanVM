@@ -14,11 +14,7 @@ public import LeanVM.Protocol.LeanPcs.Agree
 
 A proof holds one pruned opening a commitment: one leaf a distinct position and one digest a node.
 So the openings the verifier's run records of a phase (`Read.openings`) agree (`PhaseAgrees`): two
-of them at one position have one leaf.
-
-* `agrees_of_run`: a run on the bytes records agreeing phases, where those recorded before it
-  agree;
-* **`openRead_agrees`**: every phase of what the verifier reads of an opening proof agrees.
+of them at one position have one leaf (`openRead_agrees`).
 -/
 
 @[expose] public section

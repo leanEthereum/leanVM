@@ -11,15 +11,9 @@ public import LeanVM.Guest.LeanPcs.Counts
 /-!
 # The length of a proof written from any scalars and openings
 
-The walk's
-output is short whatever it is given: a scalar is `24` bytes, and a phase's pruned bytes are at
-most `8 * row + 40 * height` an opening (`length_prunedOfOpenings_le`), `row` and `height` those
-of a commitment of the skeleton.
-
-* `length_skelBytesF_le`: along a skeleton whose commitments have at most `27` levels and `96`
-  words a row, the walk writes at most `24` bytes a scalar and `1848` an opening it is given.
-* **`length_proofOfRead_count_le`**: for `16 ≤ n ≤ 32`, `proofOfRead` has at most
-  `24 * openScalars n` bytes and `1848` an opening.
+The walk's output is short whatever it is given: a scalar is `24` bytes, and a phase's pruned bytes
+are at most `8 * row + 40 * height` an opening (`length_prunedOfOpenings_le`). So `proofOfRead` has
+at most `24 * openScalars n` bytes and `1848` an opening (`length_proofOfRead_count_le`).
 -/
 
 @[expose] public section

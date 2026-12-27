@@ -13,18 +13,9 @@ public import Spec.Guest.Prover
 # The honest prover's walk of a leanPCS level
 
 The statement's prover walks a level's queries in the order of their positions
-(`Prover.leanPcsOpenedQueries`) and hints each path's tie and owner (`Prover.leanPcsTieAt`,
-`Prover.leanPcsOwnerAt`). They are the walk's of `LeanVM.Protocol.LeanPcs.AgreeOwnedHonest`, which passes
-the guest's checks (`Walk.walkOk`).
-
-* `Tie.ofSpec`, `ofSpec_leanPcsTieAt`, `leanPcsOwnerAt_eq`: the statement's tie and owner are `tieAt` and
-  `ownerAt`, with one number and one count of hashed levels (`Tie.ofSpec_code`,
-  `Tie.ofSpec_hashed`);
-* **`walk_leanPcsOpenedQueries`**: a phase's openings that agree and open to the root, in the prover's
-  order, are in the order of the walk (`Walk`);
-* `leanPcsCapNode_eq`, `Walk.leanPcsCapNode_root`, `leanPcsCapFlag_iff`: the statement's cap is the labelling
-  the openings give (`labelOf`), flagged where a path passes (`capFlag`), on which `Walk.capOk`
-  holds.
+(`Prover.leanPcsOpenedQueries`) and hints each path's tie and owner and the cap. They are those of
+the walk of `LeanVM.Protocol.LeanPcs.AgreeOwnedHonest`, which passes the guest's checks
+(`Walk.walkOk`, `Walk.capOk`).
 -/
 
 @[expose] public section

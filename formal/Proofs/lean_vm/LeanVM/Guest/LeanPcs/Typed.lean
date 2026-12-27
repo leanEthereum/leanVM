@@ -2,7 +2,7 @@
   LeanVM.Guest.LeanPcs.Typed
 
   leanPCS's verifier programs run on what a walk of the proof read: the scalars as a stream and each
-  opening's queries, every query checked on its own path.
+  opening's queries.
 -/
 
 module
@@ -14,19 +14,9 @@ public import LeanVM.Guest.B1.Common.Typed
 # Typed runs of leanPCS
 
 The sibling of `LeanVM.Guest.B1.Common.Typed` and `Phase` for leanPCS's tree of five-word digests.
-The verifier reads a proof's bytes (`LeanPcs.runWithHash`) and records what it read: the scalars
-and, per opening, each query's leaf and path (`Read`). A guest is hinted those, not the bytes, so
-its proofs run the verifier's programs on them: `runTyped` on a `TypedState`, the scalars a stream,
-an opening a phase of one `Opening` per query, each checked by its own climb to the root
-(`openPhaseWithHash`), its leaf the commitment's zeros then a row (`B1.LeafShaped`). A root is read
-as its two scalars, the last word of the second zero (`rootOfScalars`), as the bytes' run reads it.
-
-* `openPhaseWithHash_eq_openAll`: a phase's check, one opening at a time.
-* `runTyped_bind`: a sequence's run splits; `runTyped_query_eq_some_iff`: a query's run.
-* `openOne_shape`: an opening `openOneWithHash` accepts has the shape it is checked at.
-* `openPhase_of_openAll`, `openPhase_eq_leaves`: a phase whose every opening is accepted at its
-  query is opened, with its leaves; `openPhase_some`: what an accepted phase is.
-* A run on the bytes is a typed run on what it records (`LeanVM.Guest.LeanPcs.Bytes`).
+A guest is hinted what the verifier read of a proof (`Read`), not its bytes, so its proofs run the
+verifier's programs on that: `runTyped` on a `TypedState`, where an opening is a phase of one
+`Opening` per query, each checked by its own climb to the root (`openPhaseWithHash`).
 -/
 
 @[expose] public section
@@ -38,7 +28,7 @@ open LeanVM.Protocol.Compile
 open LeanVM.Guest.B1 (LeafShaped leafShaped_iff)
 
 /-- The state of a typed run: the sponge, the scalars and the openings left, and the roots read so
-far, each with its tree's height, leaf width and row width, as the run on the bytes keeps them. -/
+far, each with its tree's height, leaf width and row width. -/
 structure TypedState where
   sponge : Sponge
   stream : List E
@@ -78,8 +68,8 @@ def openPhaseWithHash (root : Digest320) (height width row : ℕ) (positions : L
   else pure none
 
 /-- **A typed run**: as `runWithHash`, the scalars read off the stream and each opening a phase of
-one `Opening` per query (`openPhaseWithHash`); `none` on rejection. A commitment reads the two
-scalars of its root, the last word of the second zero. -/
+one `Opening` per query (`openPhaseWithHash`). A commitment reads the two scalars of its root, the
+last word of the second zero. -/
 def runTyped {α : Type} : VerifierProgram α → TypedState → m (Option (α × TypedState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none

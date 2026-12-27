@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.LeanPcs.SkelBytes
 
-  A leanPCS proof, as bytes, from the scalars and the openings a run read: the walk of the
-  opening proof's skeleton, which computes no challenge and no hash, and the verifier accepts it.
+  A leanPCS opening proof's bytes from the scalars and the openings a run read, which the verifier
+  accepts.
 -/
 
 module
@@ -14,25 +14,11 @@ public import LeanVM.Protocol.LeanPcs.OpenDecodeFast
 /-!
 # A leanPCS proof from what a run read
 
-A guest reads an opening proof as scalars and, per opening, one `Opening` per query. `typedBytes`
-(`LeanVM.Guest.LeanPcs.Decode`) writes the proof's bytes along the verifier's program, so it computes
-the challenges. `skelBytes` writes them along the opening proof's skeleton (`Op`,
-`LeanVM.Guest.LeanPcs.Skel`) instead, as leanVM's `DecodeR.skelBytes` does: a read and a nonce are
-their 24 bytes and a commitment's root its two scalars' 48, at the front; an opening is the next
-phase's pruned bytes, at the back, before those of the openings read earlier. `skelBytesF` writes a
-phase's bytes a level at a time (`prunedOfOpeningsF`), so it computes no hash either.
-
-* `typedHist`: the history of a typed run; the program returns along it (`after_typedHist`), so it
-  performs its skeleton along it (`fits_typedHist`).
-* **`typedBytes_eq_skelBytes`**: where a typed run returns and the program performs the skeleton
-  along its history, the walk of the skeleton writes `typedBytes`.
-* `skelBytesF_eq`: the walk a level at a time is the walk.
-* `proofOfRead n root xs os`: the opening proof of `2^n` words from the commitment's root,
-  the scalars and the phases of openings its run read: the walk of `skOpen n`, its front then its
-  back.
-* **`verifyReadWith_proofOfRead`**, **`verify_proofOfRead`**: where a typed run of the opening proof
-  up to its terminal passes the terminal's check and its phases of openings agree, the verifier
-  accepts `proofOfRead`, over any permutation and for the claim's bytes.
+`typedBytes` (`LeanVM.Guest.LeanPcs.Decode`) writes a proof's bytes along the verifier's program, so
+it computes the challenges. `skelBytesF` writes the same bytes (`typedBytes_eq_skelBytes`,
+`skelBytesF_eq`) along the opening proof's skeleton, as leanVM's `DecodeR.skelBytes` does, and
+computes no challenge and no hash. The verifier accepts the proof it writes, `proofOfRead`
+(`verify_proofOfRead`).
 -/
 
 @[expose] public section
@@ -46,7 +32,8 @@ open LeanVM.Guest.B1.Whir (WhirEnd)
 /-! ## The walk -/
 
 /-- **The proof's bytes along a skeleton**, from the roots read so far, the scalars and the phases
-of openings left: the front, read from its start, and the back, read from its end. -/
+of openings left: the front, which holds the scalars, and the back, which holds each phase's pruned
+bytes before those of the phases read earlier. -/
 def skelBytes (H : Bytes → Digest320) :
     List Op → List (Digest320 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
   | [], _, _, _ => ([], [])
@@ -213,9 +200,8 @@ theorem fits_typedHist {α : Type} {p : VerifierProgram α} {cs : List E} {sk : 
     (h : runTyped (m := Id) H F p st = some (a, st')) : Fits cs p (typedHist F p st) sk :=
   hsk _ a (after_typedHist H F p st a st' h)
 
-/-- **The walk of the skeleton writes a typed run's bytes.** Where a typed run returns and the
-program performs the skeleton `sk` along its history, the walk of `sk` over the run's scalars and
-openings is `typedBytes`. -/
+/-- **The walk of the skeleton writes a typed run's bytes**, where the run returns and the program
+performs the skeleton `sk` along its history. -/
 theorem typedBytes_eq_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedState)
     (sk : List Op) (cs : List E) (a : α) (st' : TypedState),
     runTyped (m := Id) H F p st = some (a, st') → Fits cs p (typedHist F p st) sk →
@@ -328,9 +314,9 @@ end Run
 
 /-! ## The opening proof -/
 
-/-- **An opening proof of `2^n` words from what its run read**: the commitment's root, the
-scalars and the phases of openings. The walk of the opening proof's skeleton, its front then its
-back, from the commitment's tree: no challenge and no hash is computed. -/
+/-- **An opening proof of `2^n` words from what its run read**: the walk of the opening proof's
+skeleton from the commitment's root, the scalars and the phases of openings, its front then its
+back. -/
 def proofOfRead (n : ℕ) (root : Digest320) (xs : List E) (os : List (List Opening)) : Bytes :=
   (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).1 ++
     (skelBytesF (skOpen n) [(root, levelDepth n 0, 64, 64)] xs os).2
@@ -366,8 +352,8 @@ theorem openBytes_eq_proofOfRead {n : ℕ} (h16 : 16 ≤ n) {claim : Claim} {xs 
 
 /-- **The verifier accepts the proof written from what a run read.** Where a typed run of the
 opening proof up to its terminal, on scalars `xs` and phases of openings `os`, passes the terminal's
-check, and its phases agree, the verifier of `2^n` words accepts
-`proofOfRead` of the commitment's root, `xs` and `os`. -/
+check and its phases agree, the verifier accepts `proofOfRead` of the commitment's root, `xs` and
+`os`. -/
 theorem verifyReadWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : Claim}
     (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
     {opened : WhirEnd} {st' : TypedState}
@@ -389,8 +375,7 @@ theorem verifyReadWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {
 
 end Verify
 
-/-- **The verifier accepts the proof written from what a run read**, on the claim's
-bytes: `verifyReadWith_proofOfRead` over Keccak-f[1600]. -/
+/-- `verifyReadWith_proofOfRead` over Keccak-f[1600], on the claim's bytes. -/
 theorem verify_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : Claim}
     (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
     {opened : WhirEnd} {st' : TypedState}

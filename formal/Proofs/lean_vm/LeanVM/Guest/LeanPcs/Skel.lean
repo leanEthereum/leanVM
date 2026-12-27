@@ -15,21 +15,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 
 The sibling of the skeleton of leanVM's opening (`LeanVM.Protocol.EndToEnd.Sound.SkelDecode`, `Op`,
 `Skel`, `Fits`) for leanPCS's levels. Whatever the values, the verifier of an opening proof performs
-the same transcript operations, fixed by the levels: a level's fold rounds read two coefficients,
-grind and sample (`skFoldRounds`); a level before the last commits the next level's tree, samples
-the out-of-domain point, reads its value, grinds, samples the positions and `λ`, and opens
-(`skMidTail`, leanVM's); the final level reads the final polynomial, grinds, samples the
-positions, opens, and runs the tail sumcheck (`skFinal`).
-
-* `skLevels`, `skOpenOf`: the skeleton of the levels, and of the opening proof after `ε`;
-* `skel_foldRounds`, `skel_whirLevelsOpen`: the fold rounds and the levels perform them;
-* **`skel_whirOpen`**, **`skel_verifyWhir`**: the opening proof up to its terminal, and the whole
-  verifier, perform `skOpenOf levels n`;
-* `skOpen n`: the skeleton of an opening proof of `2^n` words, the levels
-  `levelsOf n`.
-
-A walk of the skeleton writes a proof's bytes from what a run read, without the verifier's
-challenges (`LeanVM.Guest.LeanPcs.SkelBytes`).
+the same transcript operations, fixed by the levels: `skOpenOf levels n` (`skel_verifyWhir`).
 -/
 
 @[expose] public section

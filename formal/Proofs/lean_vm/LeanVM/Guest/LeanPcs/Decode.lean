@@ -12,20 +12,11 @@ public import LeanVM.Protocol.LeanPcs.OpenDecode
 /-!
 # From a typed run of leanPCS to the proof's bytes
 
-A guest reads an opening proof as scalars and, per opening, one `Opening` per query; the verifier
-reads bytes, the absorbed ones from the front and the openings from the back. `typedBytes` writes
-the bytes along a typed run, as a front and a back: a read and a nonce are their 24 bytes and a
-commitment's root its two scalars' 48, at the front; an opening is the next phase's pruned bytes
-(`prunedOfOpenings`), at the back, before those of the openings read earlier.
-
-* `Decoded`: what a front and a back are to a program: on the front, any bytes, then the back, the
-  program runs to its value and leaves those bytes; one step at a time (`Decoded.ret`,
-  `Decoded.read`, `Decoded.sample`, `Decoded.grind`, `Decoded.commit`, `Decoded.query`).
-* **`run_typedBytes`**: where a typed run returns and its phases of openings agree (`PhaseAgrees`),
-  the program runs to the same value on `typedBytes`.
-
-`typedBytes` follows the program, so it computes the verifier's challenges. A decoder that must not
-run the verifier walks a skeleton of the program instead, as leanVM's `DecodeR.skelBytes` does.
+The verifier reads a proof's bytes, the absorbed ones from the front and the openings from the back.
+`typedBytes` writes them along a typed run. Where the run returns and its phases of openings agree
+(`PhaseAgrees`), the program runs to the same value on them (`run_typedBytes`). `typedBytes`
+computes the verifier's challenges: `LeanVM.Guest.LeanPcs.SkelBytes` writes the same bytes without
+them.
 -/
 
 @[expose] public section
@@ -38,9 +29,8 @@ open LeanVM.Guest.B1 (LeafShaped leafShaped_iff)
 
 variable (H : Bytes → Digest320) (F : KeccakState → KeccakState)
 
-/-- **The proof's bytes along a typed run**, from the sponge, the scalars, the phases of openings
-and the roots of a typed state: the front, read from its start, and the back, read from its
-end. -/
+/-- **The proof's bytes along a typed run**: the front, which holds the scalars, and the back, which
+holds each phase's pruned bytes (`prunedOfOpenings`) before those of the phases read earlier. -/
 def typedBytes {α : Type} : VerifierProgram α → TypedState → Bytes × Bytes
   | .ret _, _ => ([], [])
   | .fail, _ => ([], [])

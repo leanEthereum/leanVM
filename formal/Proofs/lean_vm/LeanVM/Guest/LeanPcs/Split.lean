@@ -14,13 +14,9 @@ public import Spec.Schemes.LeanPcsVerifier
 # `LeanPcs.verifyWhir`, split at its terminal
 
 The sibling of `LeanVM.Guest.B1.Whir.Split` for leanPCS's levels, whose fold rounds grind
-(`foldRounds`). The opening proof leaves for its terminal what leanVM's does (`WhirEnd`).
-
-* `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final `require`,
-  returning what the terminal reads (the final level's query checks stay); `whirOpen` also returns
-  the batching challenge `ε`;
-* `whirLevels_split`, **`verifyWhir_split`**: `verifyWhir` is `whirOpen`, then the terminal's check
-  `WhirEnd.Accepts` at the weight `eq(point, ·) + ε eq(oodPoint, ·)`.
+(`foldRounds`). `verifyWhir` is `whirOpen`, which returns what the terminal reads (`WhirEnd`, as
+leanVM's), then the terminal's check `WhirEnd.Accepts` at the weight of the two batched claims
+(`verifyWhir_split`).
 -/
 
 namespace LeanPcs

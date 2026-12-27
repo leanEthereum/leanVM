@@ -18,19 +18,9 @@ import LeanVM.Protocol.Compile.Prog
 
 `LeanPcs.verifyReadWith` runs `verifyWhir` on a proof's bytes from the claim's seed. A guest runs
 the opening proof up to its terminal (`whirOpen`) on the scalars and the openings the proof holds,
-and checks the terminal apart. Over any permutation `F` in `Id`, for a claim on `2^n` words with the
-levels `first :: rest` of the size:
-
-* `openState`, `openRoots`: the typed state an opening proof's run starts from, the sponge seeded by
-  the claim and the commitment's root as commitment `0`;
-* `verifyReadWith_isSome_iff`: the verifier accepts exactly when the statement's run of
-  `verifyWhir` returns with every byte read;
-* **`runTyped_of_verifyReadWith`**: an accepted proof gives a typed run of `whirOpen` on what the
-  verifier read of it (`openRead`), which ends with nothing left and passes the terminal's check;
-* **`verifyReadWith_of_runTyped`**: a typed run of `whirOpen` that passes the terminal's check, its
-  phases of openings agreeing, gives a proof the verifier accepts (`openBytes`).
-
-The verifier on bytes is `LeanVM.Protocol.LeanPcs.Claim`'s `verifyBytesWith_eq_true_iff`.
+and checks the terminal apart. Over any permutation, an accepted proof gives such a run on what the
+verifier read (`runTyped_of_verifyReadWith`), and such a run whose phases of openings agree gives a
+proof the verifier accepts (`verifyReadWith_of_runTyped`).
 -/
 
 @[expose] public section
@@ -165,9 +155,9 @@ def openBytes (n : ℕ) (claim : Claim) (first : Level)
       (openProgram F n claim (first :: rest))
       (openState F n claim first xs os)).2
 
-/-- **An accepted opening proof is a typed run of the opening proof up to its terminal**, on the
-scalars and the openings the verifier read of the proof: it ends with nothing left, and what it
-returns passes the terminal's check at the weight of the two batched claims. -/
+/-- **An accepted opening proof is a typed run of the opening proof up to its terminal**, on what
+the verifier read of the proof: it ends with nothing left, and what it returns passes the terminal's
+check at the weight of the two batched claims. -/
 theorem runTyped_of_verifyReadWith {n : ℕ} {claim : Claim} (hn : claim.point.length = n)
     {proof : Proof} {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest))
@@ -208,8 +198,8 @@ theorem runTyped_openProgram {n : ℕ} {claim : Claim}
   exact (runTyped_require F _ _ st' _).mpr ⟨hacc, rfl⟩
 
 /-- **A typed run of the opening proof up to its terminal that passes the terminal's check is an
-accepted opening proof**, where its phases of openings agree: the verifier accepts the bytes the
-run's scalars and openings give. -/
+accepted opening proof**, where its phases of openings agree: the verifier accepts `openBytes` of
+the run's scalars and openings. -/
 theorem verifyReadWith_of_runTyped {n : ℕ} {claim : Claim} (hn : claim.point.length = n)
     {first : Level} {rest : List Level}
     (hl : ladder n = some (first :: rest)) {xs : List E}

@@ -15,11 +15,8 @@ public import LeanVM.Core.Value.KeccakSponge
 
 A chain of `KECCAK` atoms over message cells is `absorbChunks` of the cells' bytes, with no padding
 (`chain_absorb`, `Value/KeccakSponge.lean`). SHAKE256's padding is not the compiler's: a program
-writes it as data, in cells that hold `shakePadBytes` of the message.
-
-* `shake256_320`: SHAKE256-320 over Keccak-f[1600];
-* `shake256_320_eq_absorbChunks`: it is `absorbChunks` of the padded message from the zero state;
-* `shake256_320_pair`: a node's hash is Keccak-f[1600] of `pairBlock`.
+writes it as data, in cells that hold `shakePadBytes` of the message
+(`shake256_320_eq_absorbChunks`).
 -/
 
 @[expose] public section

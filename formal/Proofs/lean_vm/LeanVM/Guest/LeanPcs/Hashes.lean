@@ -14,13 +14,9 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The tagged hash of a claim and of a statement
 
-`h40With` is the SHAKE256-320 hash of the tag padded to `32` bytes, then the data.
-
-* `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s and
-  their count;
-* `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening proof's out-of-domain point,
-  one Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of leanVM's seed input from the
-  SHAKE256-320 hash of the claim's bytes.
+`h40With` is the SHAKE256-320 hash of the tag padded to `32` bytes, then the data. Over
+Keccak-f[1600], the statement of a list of claims, an opening proof's out-of-domain point and its
+seed are the explicit hashes below.
 -/
 
 @[expose] public section

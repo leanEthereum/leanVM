@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.LeanPcs.Streams
 
-  What the honest prover reads of a leanPCS opening proof (`Prover.leanPcsRead`), as the verifier's run.
+  What the honest prover reads of a leanPCS opening proof (`Prover.leanPcsRead`), as the verifier's
+  run.
 -/
 
 module
@@ -14,13 +15,8 @@ public import Spec.Guest.Prover
 # The honest prover's read of a leanPCS opening proof
 
 The statement's hints of a raw leanPCS statement (`Prover.leanPcsStatementHints`) are read off
-`Prover.leanPcsRead`, the size of a claim and what the verifier read of its opening proof.
-
-* `leanPcsRead_isSome`: it reads an opening proof exactly when `LeanPcs.verify` accepts it;
-* `leanPcsRead_eq_some`: what it returns is the size `n` of a claim with these bytes, `16 ≤ n ≤ 32`,
-  whose opening proof the verifier accepts, and what the run of the opening proof's program read
-  (`openRead`), on which `runTyped_of_verifyReadWith` gives the typed run;
-* `length_point_of_leanPcsRead`: on a claim's bytes, that size is the claim's.
+`Prover.leanPcsRead`: the size of a claim and what the verifier read of its opening proof
+(`leanPcsRead_eq_some`), on which `runTyped_of_verifyReadWith` gives the typed run.
 -/
 
 @[expose] public section
