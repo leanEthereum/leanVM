@@ -90,6 +90,8 @@ impl std::fmt::Debug for VrfKey {
 impl VrfKey {
     /// The key over the full tree. Building it hashes all `2^32` slots, which is slow: keep its
     /// cache ([`Self::cache_to_bytes`]) to rebuild it with [`Self::from_cache_bytes`].
+    ///
+    /// The seed is the whole secret. The caller must draw it uniformly at random: nothing checks it.
     pub fn new(seed: [u8; 32]) -> Self {
         Self::pruned(seed, 0..=u32::MAX).expect("the whole tree is a valid range")
     }

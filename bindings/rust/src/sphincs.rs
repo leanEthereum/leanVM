@@ -54,7 +54,8 @@ pub const SIGNATURE_LEN: usize = SIG_SIZE;
 /// The most messages a key may sign.
 pub const SIGNATURE_LIMIT: u64 = UPSTREAM_SIGNATURE_LIMIT;
 
-/// The seed a key is derived from.
+/// The seed a key is derived from: 32 uniformly random bytes that stay secret, as
+/// [`SecretKey::generate`] draws them. Nothing checks a seed that the caller supplies.
 pub type Seed = [u8; SEED_LEN];
 
 // The public key's size and the seed's type are `lean_sphincs`'s.

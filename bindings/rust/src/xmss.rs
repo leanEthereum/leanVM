@@ -51,7 +51,8 @@ pub const SIGNATURE_LEN: usize = SIG_SIZE;
 /// Position of the one-time key a signature uses: a leaf of the tree.
 pub type LeafIndex = u32;
 
-/// The seed a key is derived from.
+/// The seed a key is derived from: 32 uniformly random bytes that stay secret, as
+/// [`SecretKey::generate`] draws them. Nothing checks a seed that the caller supplies.
 pub type Seed = [u8; SEED_LEN];
 
 /// Height of the tree: a key signs at `2^LOG_LIFETIME` leaf indices, every `LeafIndex` from 0 to
