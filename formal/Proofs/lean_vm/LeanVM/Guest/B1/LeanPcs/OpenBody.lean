@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenBody
 
-  The bodies of `verify_lean_pcs_statement`, `lean_pcs_claim_opening_proof`, `lean_pcs_open` and their loops, as
-  templates.
+  The bodies of `verify_lean_pcs_statement`, `lean_pcs_claim_opening_proof`, `lean_pcs_open` and
+  their loops, as templates.
 -/
 
 module
@@ -27,21 +27,13 @@ import LeanVM.KernelRfl
 /-!
 # The bodies for a statement, a claim and an opening proof
 
-Each function of the assembly is one template, a list of statements on its values in the
-compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
-
-* `stmtBody`, `stmtLoopBody`: `verify_lean_pcs_statement` and its loop over the claims;
-* `claimOpeningProofBody`: `lean_pcs_claim_opening_proof`;
-* `openBody`, in its parts (`openHead`, `openSeed`, `openRecord`, `openLevels`, `openGlued`,
-  `openClose`), `openLoop0Body`, `openLoop1Body`: `lean_pcs_open`, its loop over the levels between the
-  first and the final one, and its loop over the glued weights;
-* `plusOneArms`: the arms of `lean_pcs_open`'s dispatch of `plus_one_run` on the size (`shapeFns`, the
-  arms of `lean_pcs_shape`'s, is `ShapeFn.lean`'s);
-* `sLast`, …, `s0Xc`, …, `coNsel`, …, `oNsel`, …, `o0Xl`, …, `o1Xl`, …: the values of the
-  statement's check, of its loop, of `lean_pcs_claim_opening_proof`, of `lean_pcs_open` and of its two loops that
-  the proofs name, each by its name in `scripts/val-names/names.tsv`. The templates give the
-  values by number, the kernel checks them against the bodies, and every proof cites a value by
-  these names.
+Each function is one template, a list of statements on its values in the compiler's numbering, equal
+to its core IR by a kernel check (`FnIs`): `stmtBody` and `stmtLoopBody`
+(`verify_lean_pcs_statement` and its loop over the claims), `claimOpeningProofBody`
+(`lean_pcs_claim_opening_proof`), and `openBody`, `openLoop0Body` and `openLoop1Body`
+(`lean_pcs_open`, its loop over the levels between the first and the final one, and its loop over
+the glued weights). The proofs cite a value by its name in `scripts/val-names/names.tsv` (`sLast`,
+`oNsel`, …), never by number.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -54,7 +46,8 @@ open LeanVM.Guest.B1.Whir (FnIs osParams)
 
 /-! ## The dispatches' arms -/
 
-/-- `plus_one_run`'s specializations of `lean_pcs_open`, by the size from `LEAN_PCS_MIN_VARIABLES`. -/
+/-- `plus_one_run`'s specializations of `lean_pcs_open`, by the size from `LEAN_PCS_MIN_VARIABLES`.
+-/
 def plusOneArms : List FnId :=
   (List.range leanPcsNSizes).map fun i ↦ plusOneRunNames.getD (leanPcsMinVars + i) 0
 
@@ -143,7 +136,8 @@ abbrev oFold02 : V := .n (val% «lean_pcs_open» "fold0@2")
 abbrev oLhs : V := .n (val% «lean_pcs_open» "lhs")
 abbrev oRhs : V := .n (val% «lean_pcs_open» "rhs")
 
-/-- `lean_pcs_open_loop0`'s: its parameters, `lean_pcs_level`'s arguments, its condition and next counter. -/
+/-- `lean_pcs_open_loop0`'s: its parameters, `lean_pcs_level`'s arguments, its condition and next
+counter. -/
 abbrev o0Xl : V := .n (val% «lean_pcs_open_loop0» "xl")
 abbrev o0Bound : V := .n (val% «lean_pcs_open_loop0» "bound")
 abbrev o0Chain : V := .n (val% «lean_pcs_open_loop0» "chain")
@@ -157,7 +151,8 @@ abbrev o0Cond1 : V := .n (val% «lean_pcs_open_loop0» "cond~1")
 abbrev o0Cond : V := .n (val% «lean_pcs_open_loop0» "cond")
 abbrev o0Next : V := .n (val% «lean_pcs_open_loop0» "next")
 
-/-- `lean_pcs_open_loop1`'s: its parameters, `lean_pcs_glued`'s arguments, its condition and next counter. -/
+/-- `lean_pcs_open_loop1`'s: its parameters, `lean_pcs_glued`'s arguments, its condition and next
+counter. -/
 abbrev o1Xl : V := .n (val% «lean_pcs_open_loop1» "xl")
 abbrev o1Bound : V := .n (val% «lean_pcs_open_loop1» "bound")
 abbrev o1Chain : V := .n (val% «lean_pcs_open_loop1» "chain")
@@ -175,9 +170,9 @@ abbrev o1Next : V := .n (val% «lean_pcs_open_loop1» "next")
 
 /-! ## `verify_lean_pcs_statement` -/
 
-/-- **`verify_lean_pcs_statement(slot, tabs)`**: `last = g^(k - 1)` hinted (the value `2`) and
-range checked below `LEAN_PCS_MAX_CLAIMS`, the hashes' buffer `hl` (`7`), `n_claims = last · g` (`9`),
-the loop over the claims from `g^0`, and the statement's hash. -/
+/-- **`verify_lean_pcs_statement(slot, tabs)`**: `last = g^(k - 1)` hinted (the value `2`) and range
+checked below `LEAN_PCS_MAX_CLAIMS`, the hashes' buffer `hl` (`7`), `n_claims = last · g` (`9`), the
+loop over the claims from `g^0`, and the statement's hash. -/
 def stmtBody : List Stmt :=
   [.atom (.hint (.witness "lean_pcs_claims" (.stack [.n 2])))] ⧺ rcT 2 3 leanPcsMaxClaims ⧺
   [.atom (.hint (.alloc (.n 7) (5 * leanPcsMaxClaims))),
@@ -208,9 +203,9 @@ theorem stmtLoop_body :
 
 /-! ## `lean_pcs_claim_opening_proof` -/
 
-/-- **`lean_pcs_claim_opening_proof(hl, tabs)`**: `nsel` hinted (the value `2`) and range checked below
-`LEAN_PCS_N_SIZES`, the buffers `point` (`7`), `oodp` (`8`), `crec` (`9`), the claim read and hashed,
-its hash's five lanes copied to `hl`, and its opening proof verified. -/
+/-- **`lean_pcs_claim_opening_proof(hl, tabs)`**: `nsel` hinted (the value `2`) and range checked
+below `LEAN_PCS_N_SIZES`, the buffers `point` (`7`), `oodp` (`8`), `crec` (`9`), the claim read and
+hashed, its hash's five lanes copied to `hl`, and its opening proof verified. -/
 def claimOpeningProofBody : List Stmt :=
   [.atom (.hint (.witness "lean_pcs_n" (.stack [.n 2])))] ⧺ rcT 2 3 leanPcsNSizes ⧺
   [.atom (.hint (.alloc (.n 7) leanPcsMaxVars)), .atom (.hint (.alloc (.n 8) leanPcsMaxVars)),
@@ -348,10 +343,10 @@ def openBody : List Stmt :=
 theorem open_body : FnIs fn_idx% «lean_pcs_open» (osParams 5) openBody :=
   ⟨_, find% «lean_pcs_open», rfl, by kernel_rfl⟩
 
-/-- **The loop over the levels between the first and the final one**, at the counter `xl` (the
-value `0`): `lean_pcs_level` on the level's record `chain · xl^LEAN_PCS_LV`, its shape `levels · xl^LEAN_PCS_LS`
-and its place in the point `pt · g · xl^LEAN_PCS_FOLD`, then the next iteration unless
-`xl · g = last`. -/
+/-- **The loop over the levels between the first and the final one**, at the counter `xl` (the value
+`0`): `lean_pcs_level` on the level's record `chain · xl^LEAN_PCS_LV`, its shape
+`levels · xl^LEAN_PCS_LS` and its place in the point `pt · g · xl^LEAN_PCS_FOLD`, then the next
+iteration unless `xl · g = last`. -/
 def openLoop0Body : List Stmt :=
   [.atom (.mul (.n 6) (.n 0) (.n 0)), .atom (.mul (.n 7) (.n 6) (.n 6)),
     .atom (.mul (.n 8) (.n 7) (.n 0)), .atom (.mul (.n 9) (.n 8) (.n 8)),
@@ -372,10 +367,10 @@ def openLoop0Body : List Stmt :=
 theorem openLoop0_body : FnIs fn_idx% «lean_pcs_open_loop0» (osParams 6) openLoop0Body :=
   ⟨_, find% «lean_pcs_open_loop0», rfl, by kernel_rfl⟩
 
-/-- **The loop over the glued weights**, at the counter `xl` (the value `0`): `lean_pcs_glued` on the
-level's record and shape, the closing point's coordinates after the level's folds at
-`pt · g^LEAN_PCS_FOLD_0 · xl^LEAN_PCS_FOLD` and their `1 +`, and `acc · xl²`, then the next iteration unless
-`xl · g = last`. -/
+/-- **The loop over the glued weights**, at the counter `xl` (the value `0`): `lean_pcs_glued` on
+the level's record and shape, the closing point's coordinates after the level's folds at
+`pt · g^LEAN_PCS_FOLD_0 · xl^LEAN_PCS_FOLD` and their `1 +`, and `acc · xl²`, then the next
+iteration unless `xl · g = last`. -/
 def openLoop1Body : List Stmt :=
   [.atom (.const (.n 7) (word (2 ^ leanPcsFold0) 0)),
     .atom (.mul (.n 8) (.n 0) (.n 0)), .atom (.mul (.n 9) (.n 8) (.n 8)),

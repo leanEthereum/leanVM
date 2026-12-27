@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenSound
 
-  B1 for `lean_pcs_open`, soundly: one opening of leanPCS runs on the scalars and the phases the witness
-  reads off its frames.
+  B1 for `lean_pcs_open`, soundly: the verifier of one leanPCS opening proof runs on the scalars and
+  the phases the witness reads off its frames.
 -/
 
 module
@@ -27,20 +27,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_open`, soundly
 
-From a call of `lean_pcs_open` on a claim's record (`OpenBody.lean`'s template), under a call relation
-that unfolds at a frame map, the whole opening runs (`OpenRun`):
-
-* `openSeed_sound`: the seed's permutation and the first squeeze are the sponge's of the claim's
-  seed, the batching challenge its first challenge;
-* `openRecord_sound`: level `0`'s start lies at the chain;
-* `openLoop0_calls`, `openLoop1_calls`: the two loops call `lean_pcs_level` and `lean_pcs_glued` on each
-  level's cells;
-* `eq_pair`: two eq chains give a point's eq weight at the closing point rotated left by level
-  `0`'s folds;
-* **`lean_pcs_open_soundW`**: `OpenSoundW` from the callees' roles: the levels chain (`LevelsRun`), the
-  final level runs, the glued weights' loop adds the chain's sums (`glued_chain`), and the
-  assertion is the terminal's equation (`openRun_of_levels`), on the scalars at the stream and the
-  phases `leanPcsLevelOf` reads.
+`lean_pcs_open_soundW`: from a call of `lean_pcs_open` on a claim's record, under a call relation
+that unfolds at a frame map, the verifier runs on the whole opening proof (`OpenRun`, `OpenSoundW`).
+From the callees' roles, the levels chain (`LevelsRun`), the final level runs, the glued weights'
+loop adds the chain's sums (`glued_chain`), and the assertion is the terminal's equation
+(`openRun_of_levels`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -338,8 +329,8 @@ theorem leanPcsLevelOf_final {n : ℕ} (σo : Val) (tabs : E) :
   simp only [h, ↓reduceIte]
   rfl
 
-/-- **`lean_pcs_open` is sound, on the frames**: under a call relation that unfolds at a frame map and
-lies below the program's, on a memory image, from the callees' roles. -/
+/-- **`lean_pcs_open` is sound, on the frames**: under a call relation that unfolds at a frame map
+and lies below the program's, on a memory image, from the callees' roles. -/
 theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hG : GrindImage rd) (hcal : Callees rd C V) : OpenSoundW rd C V := by
   intro i crec point oodp tabs rets hi hc hwt hsp claim hco

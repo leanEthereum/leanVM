@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenPlacedAll
 
-  `lean_pcs_open` is complete, placed, on every accepted opening proof, from the deployed runs alone.
+  `lean_pcs_open` is complete, placed, on every accepted opening proof, from the deployed runs
+  alone.
 -/
 
 module
@@ -13,13 +14,9 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 /-!
 # `lean_pcs_open`, placed, on every accepted opening proof
 
-`lean_pcs_open_placed` takes the placed statements of `lean_pcs_level` and `lean_pcs_final` on every accepted
-level. They are `lean_pcs_level_placed` and `lean_pcs_final_placed`, at the words of their shapes, which
-are kids of `openShp`'s.
-
-* `levelsShp_words`, `levelShp_words`, `finalShp_words`: every level's shape and the final
-  level's have a bound, from the opening's.
-* **`lean_pcs_open_placedAll`**: `LeanPcsOpenPlaced`.
+`lean_pcs_open_placedAll`: `LeanPcsOpenPlaced`. The placed statements `lean_pcs_open_placed` takes
+are `lean_pcs_level_placed` and `lean_pcs_final_placed`, at the words of their shapes, which are
+kids of `openShp`'s.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -71,7 +68,8 @@ theorem finalShp_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
   obtain ⟨v3, _, h3, -, -⟩ := Shp.evalL_cons_some h
   exact ⟨v3, h3⟩
 
-/-- **`lean_pcs_open` is complete, placed, on every accepted opening proof** (`LeanPcsOpenPlaced`). -/
+/-- **`lean_pcs_open` is complete, placed, on every accepted opening proof** (`LeanPcsOpenPlaced`).
+-/
 theorem lean_pcs_open_placedAll (hR : B1.VerifySub.DeployedRuns cert) : LeanPcsOpenPlaced cert :=
   lean_pcs_open_placed hR
     (fun _ _ _ h16 h32 hi hok ↦

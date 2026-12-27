@@ -20,22 +20,12 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # A node placed by its honest valuation
 
-`node_complete` is `Digest.completeAt_selDTBRR` for a valuation that holds of any call relation
-(the callees' relations come from their placed trees), with the tree's pops and exactness: a
-function whose walk at the valuation is that of a flat list `pre`, each entered callee complete
-placed by a tree satisfying its predicate, popping its entries and exact, is complete placed by a
-tree of its node with its callees' predicates in call order (`Budget.FlatShape`), popping its own
-entries spliced with its callees' and exact at every node.
-
-The valuation comes from `sem_obs` at a call relation that gives each callee's returns as a
-function `H` of its arguments (`fun f as rs ↦ rs = H f as`), so the forward condition says what the
-callees return:
-
-* `rets_of_ok`: on a satisfied walk, each entered call holds of the call relation;
-* `callsMatch_of`: the frames match the callees (`CallsMatch`) from the frames' conditions,
-  callees and arguments in order, each entered callee returning `H` of its arguments;
-* `flatCalls_noDisp`: the frames of a flat list without a dispatch;
-* **`node_complete`**.
+`node_complete` is `Digest.completeAt_selDTBRR` for a valuation that holds of any call relation,
+with the tree's pops and exactness: a function whose walk at the valuation is that of a flat list,
+each entered callee complete placed by a tree of its predicate, is complete placed by a tree of its
+node, popping its own entries spliced with its callees' and exact at every node. The valuation comes
+from `sem_obs` at a call relation that gives each callee's returns as a function `H` of its
+arguments, so the forward condition says what the callees return.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -180,15 +170,13 @@ theorem CompleteAtDTBR.toPopsExact {κ : ℕ} {f : FnId} {Lin : Layout} {args : 
 
 /-! ## The node -/
 
-/-- **A node placed by its honest valuation.** The function's computed hints pass `pinsAll`. Its
-walk at the valuation is that of the flat list `pre`, with no `frameAddr`; its own `HeapBuf`s hold
-`own`; each entered callee is complete placed by a tree satisfying its predicate `s.2`, popping
-`s.1` and exact (`specs`, in call order). On each memory holding the callees' outputs, the
-function's buffers and the caller's words, some valuation holds of the body at some call relation,
-allocates the buffers, matches the callees, loads the caller's words and the buffers, and its
-skeleton splices the callees' entries to `ps`. Then the function is complete placed by a tree of
-its node, its callees' trees satisfying their predicates in call order, popping `ps`, exact at
-every node, within its frame, its buffers and its callees' words. -/
+/-- **A node placed by its honest valuation.** The function's walk at the valuation is that of the
+flat list `pre`, with no `frameAddr`, and each entered callee is complete placed by a tree of its
+predicate `s.2`, popping `s.1` and exact (`specs`, in call order). On each memory holding the
+callees' outputs, the function's buffers and the caller's words, some valuation holds of the body,
+allocates the buffers, matches the callees, loads those words only, and its skeleton splices the
+callees' entries to `ps`. Then the function is complete placed by a tree of its node, popping `ps`,
+exact at every node, within its frame, its buffers and its callees' words. -/
 theorem node_complete {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false)
     (hpin : Stmt.blockPinOk isComputed pinsAll [] fn.body = true) (κ : ℕ) (Lin : Layout)

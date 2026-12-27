@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenLoop1
 
-  `lean_pcs_open`'s loop over the glued weights, complete and placed, from `lean_pcs_glued`'s placed lemma at
-  each level.
+  `lean_pcs_open`'s loop over the glued weights, complete and placed, from `lean_pcs_glued`'s placed
+  lemma at each level.
 -/
 
 module
@@ -19,18 +19,11 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_open`'s second loop
 
-`lean_pcs_open_loop1(xl, last, chain, levels, pt, pt1, acc)` calls `lean_pcs_glued` on level `i`'s record,
-shape, place in the closing point and cells of `acc`, at the counter `xl = g^i`, then itself at
-`xl · g` unless that is `last`. Its body loads nothing and has no buffer: an iteration computes the
-callee's five pointers.
-
-* `openLoop1Pre`, `loop1Val`, `loop1_holds`: the body before its tail call, the honest valuation
-  at a counter, on which the body holds whatever its callees are;
-* `openLoop1_noWit`, `openLoop1_exactOk`: no function under the loop pops a witness entry, and
-  every valid tree of the loop is exact at every node;
-* **`openLoop1_complete`**: from `lean_pcs_glued`'s placed lemma at every level before the final one, on
-  one layout, the loop from level `i` is complete (`CompleteAtLRDem`, no demand, no returned
-  layout) by a tree of the shape `gluedsShp n c i`, within the shape's words.
+`lean_pcs_open_loop1(xl, last, chain, levels, pt, pt1, acc)` calls `lean_pcs_glued` on level `i`'s
+record, shape, place in the closing point and cells of `acc`, at the counter `xl = g^i`, then itself
+at `xl · g` unless that is `last`. `openLoop1_complete`: from `lean_pcs_glued`'s placed lemma at
+every level before the final one, the loop from level `i` is complete by a tree of the shape
+`gluedsShp n c i`, with no demand and no returned layout.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -151,8 +144,8 @@ theorem openLoop1_exactOk : ExactOk fn_idx% «lean_pcs_open_loop1» := by
 
 /-! ## The loop -/
 
-/-- **The tree predicate of an iteration's callees**: `lean_pcs_glued`'s tree has level `i`'s shape, the
-rest of the loop's the shape of the `c` levels after it. -/
+/-- **The tree predicate of an iteration's callees**: `lean_pcs_glued`'s tree has level `i`'s shape,
+the rest of the loop's the shape of the `c` levels after it. -/
 def Loop1T (n c i : ℕ) (_ : Reader) (t : Tree) : Prop :=
   (t.name = fn_idx% «lean_pcs_glued» ∧ (gluedShp n i).Holds coreProgram t) ∨
     (t.name = fn_idx% «lean_pcs_open_loop1» ∧ (gluedsShp n c (i + 1)).Holds coreProgram t)
@@ -176,10 +169,10 @@ noncomputable abbrev loop1Args (n chainE levelsE ptE pt1E accE i : ℕ) : List E
 abbrev Loop1Out : ℕ → List E → Layout → Layout → Prop :=
   fun _ rets Lout Ldem ↦ (rets = [] ∧ Lout = []) ∧ Ldem = []
 
-/-- **One iteration on the rest of the loop**: where `lean_pcs_glued` is placed at level `i` and, unless
-level `i` is the last before the final one, the loop is complete from level `i + 1` within `r`
-words, the loop is complete from level `i` within its frame, `lean_pcs_glued`'s words and `r`, by a
-tree whose callees are `lean_pcs_glued`'s at level `i`'s shape and the rest's. -/
+/-- **One iteration on the rest of the loop**: where `lean_pcs_glued` is placed at level `i` and,
+unless level `i` is the last before the final one, the loop is complete from level `i + 1` within
+`r` words, the loop is complete from level `i` within its frame, `lean_pcs_glued`'s words and `r`,
+by a tree whose callees are `lean_pcs_glued`'s at level `i`'s shape and the rest's. -/
 theorem openLoop1_step {n c i a r : ℕ} (hi : i + c + 2 = levelCount n) (h32 : n ≤ 32)
     {Lin : Layout} {chainE levelsE ptE pt1E accE : ℕ}
     (hkid : CompleteAtDTBR Deployed.fs cert 16 fn_idx% «lean_pcs_glued» Lin

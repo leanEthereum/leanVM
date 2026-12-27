@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenNode
 
-  `lean_pcs_open`'s node at a valuation: its body before its `ret`, its ten calls, and its shape, its
-  pops and its exactness from its callees'.
+  `lean_pcs_open`'s node at a valuation: its body before its `ret`, its ten calls, and its shape,
+  its pops and its exactness from its callees'.
 -/
 
 module
@@ -15,28 +15,11 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_open`'s node
 
-A completeness lemma for a flat function gives `lean_pcs_open`'s tree as the node at its honest
-valuation, every callee's tree of one predicate. Here that node is read: its callees are the ten
-of `openShp`, in call order, so a predicate that names each callee's function gives the node's
-shape, its pops and its exactness (`placedT_flat`).
-
-* `openPre`: the body before its `ret`; `openBody_pre`, `openPre_flat`, `openPre_flatND`,
-  `openPre_noLoadIte`: it is flat.
-* `openCalls`, `openPre_calls`: the ten frames it sets up; `openPre_pops`: its one hint entry,
-  after the first frame; `openPre_allocs`, `openPre_sizes`, `openPre_addrs`, `openPre_runs`,
-  `openPre_loads`: its seven `HeapBuf`s and their sizes, its frame pointer, its frame run and its
-  loads; `openPre_dispOk`: its two dispatches find their callees at a size's selector;
-  `open_pinned`: it has no computed hint.
-* `openKidNames`, `openKidShps`, `openKidPops`: the callees' functions, shapes and pops;
-  `OpenKidT`: a tree named as callee `j` is placed at callee `j`'s shape and pops. The four
-  `eq_prefix_chain` share a name, a shape and their pops, and the other six names are distinct
-  (`openNames_nodup`), so calls of one function have one shape and one list of pops
-  (`openKids_same`).
-* `levelHints_split`: an opening proof's Merkle hints are level `0`'s, the middle levels' and the
-  final level's.
-* **`openNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
-  size's selector, its callees' trees of `OpenKidT`, is placed at `openShp n`, popping the
-  scalars' entry and the levels' Merkle hints.
+`openNode_placedT`: the node a flat function's completeness lemma gives at `lean_pcs_open`'s honest
+valuation is placed at `openShp n`, popping the scalars' entry and the levels' Merkle hints. Its
+callees are the ten of `openShp`, in call order, so a predicate that names each callee's function
+(`OpenKidT`) gives the node's shape, pops and exactness (`placedT_flat`). The four `eq_prefix_chain`
+share a name, a shape and their pops, and the other six names are distinct (`openKids_same`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -67,10 +50,10 @@ theorem openPre_noLoadIte : openPre.all noLoadIte = true := by decide +kernel
 /-- **`lean_pcs_open` has no computed hint.** -/
 theorem open_pinned : Stmt.blockNextOk isComputed pinsInverse openBody = true := by decide +kernel
 
-/-- **The ten frames `lean_pcs_open` sets up**, at the arm `i` of its two dispatches: the shape record,
-level `0`, the loop over the levels after it, entered unless its condition `levels_cond` is zero,
-the final level, the closing point's `1 +`, the loop over the glued weights, entered unless its
-condition `glued_cond` is zero, and the four eq chains. -/
+/-- **The ten frames `lean_pcs_open` sets up**, at the arm `i` of its two dispatches: the shape
+record, level `0`, the loop over the levels after it, entered unless its condition `levels_cond` is
+zero, the final level, the closing point's `1 +`, the loop over the glued weights, entered unless
+its condition `glued_cond` is zero, and the four eq chains. -/
 noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
   [⟨shapeFns.getD i 0, [oShape], [oShaped], true⟩,
     ⟨fn_idx% «lean_pcs_level__L1_L6», [oChain, oLevels, oPt, oTabs], [], true⟩,
@@ -268,12 +251,12 @@ theorem openKidPops_two {ops : List (List LeanPcs.Opening)} (h : ops.length = 2)
 
 /-! ## The node -/
 
-/-- **`lean_pcs_open`'s node is placed at its shape**, on an opening of `2^n` words whose levels'
-openings are `ops`, the final level's last: a valid node at a valuation whose dispatches are in
-range, at the size's selector, whose scalars' buffer holds `ws`, whose loop over the levels after
+/-- **`lean_pcs_open`'s node is placed at its shape**, on an opening proof for `2^n` words whose
+levels' openings are `ops`, the final level's last: a valid node at a valuation whose dispatches are
+in range, at the size's selector, whose scalars' buffer holds `ws`, whose loop over the levels after
 the first is entered unless there are two levels, and whose callees' trees are of `OpenKidT`, has
-the shape `openShp n`, pops the scalars' entry then the levels' Merkle hints, and is exact at
-every node. -/
+the shape `openShp n`, pops the scalars' entry then the levels' Merkle hints, and is exact at every
+node. -/
 theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {ops : List (List LeanPcs.Opening)} (hops : 2 ≤ ops.length) {ws : List E} {rd : Reader}
     {σ : Val} {bufs : List ℕ} {ks : List Tree} {args rets : List E}

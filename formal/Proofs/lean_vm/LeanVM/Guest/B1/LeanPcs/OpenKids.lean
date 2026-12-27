@@ -16,13 +16,9 @@ public import LeanVM.Guest.Memory.NoWitness
 # `lean_pcs_open`'s callees, as its composition takes them
 
 `lean_pcs_open` is composed with `completeAt_flatDemO`, whose callees are complete with a demand
-(`CompleteAtDem`) by trees of one predicate.
-
-* `kidDem_of_placed`: a callee placed on the caller's words at every frame pointer is such a
-  callee, with no demand and no returned layout, by trees of any predicate its placed trees
-  satisfy.
-* `openLoop1_placed`: the loop over the glued weights is placed, from `lean_pcs_glued`'s placed lemma
-  at every level before the final one: it pops nothing and is exact statically.
+(`CompleteAtDem`) by trees of one predicate. `kidDem_of_placed`: a callee placed on the caller's
+words at every frame pointer is such a callee, with no demand and no returned layout.
+`openLoop1_placed`: the loop over the glued weights is placed, from `lean_pcs_glued`'s placed lemma.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -57,9 +53,9 @@ theorem kidDem_of_placed {f : FnId} {Lin : ℕ → Layout} {args rets : List E} 
   obtain ⟨t, ht, hTt⟩ := hR rd hl (by simpa using hm)
   exact ⟨t, ht, hT rd t ht.1 hTt⟩
 
-/-- **`lean_pcs_open`'s loop over the glued weights is placed**, from level `0`: from `lean_pcs_glued`'s
-placed lemma at every level before the final one on the layout `Lin`, by a tree of the shape
-`gluedsShp n (levelCount n - 1) 0` that pops nothing and is exact at every node. -/
+/-- **`lean_pcs_open`'s loop over the glued weights is placed**, from level `0`: from
+`lean_pcs_glued`'s placed lemma at every level before the final one on the layout `Lin`, by a tree
+of the shape `gluedsShp n (levelCount n - 1) 0` that pops nothing and is exact at every node. -/
 theorem openLoop1_placed {n : ℕ} (h32 : n ≤ 32) (hL : 2 ≤ levelCount n) {Lin : Layout}
     {chainE levelsE ptE pt1E accE : ℕ}
     (hkid : ∀ k, k + 1 < levelCount n → PlacedAt cert fn_idx% «lean_pcs_glued» Lin

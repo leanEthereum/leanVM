@@ -12,16 +12,10 @@ public import LeanVM.Guest.B1.LeanPcs.OpenLay
 /-!
 # The callees' words are held
 
-A callee's layout is made of slices of longer runs, each a run inside an entry of the layout `L`
-the caller holds (`InRun L q`, `B1/Common/Layout.lean`): then a memory holding `L` holds `q`, and
-`q`'s region lies in `L`'s.
-
-* `subAt_four`: four consecutive words of a run, as a slice.
-* `openCur_succ`, `lo_get`, `ld_get`: the stream's cursor, and the levels' returned layouts and
-  demands by index.
-* `held_levelsDem`: the levels' demands are slices of the buffer `chain`, laid out as level `0`'s
-  start followed by the demands' words.
-* `OpenDat.held_levelsFix`: what the first loop's levels read is held by the buffers.
+A callee's layout is made of slices of longer runs, each a run inside an entry of the layout `L` the
+caller holds (`InRun L q`, `B1/Common/Layout.lean`): then a memory holding `L` holds `q`, and `q`'s
+region lies in `L`'s. So the levels' demands are slices of the buffer `chain` (`held_levelsDem`),
+and what the first loop's levels read is held by the buffers (`OpenDat.held_levelsFix`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -226,8 +220,8 @@ theorem held_levelsFix (hF : D.Facts n) {L : Layout} (hsh : (A.b, D.shape) ∈ L
 
 /-! ## Each callee's words are held -/
 
-/-- **`lean_pcs_open`'s words lie in `L`**: the tables, the claim's point, the out-of-domain point, the
-seed's sponge, and the seven buffers, `chain` holding `chainW`. -/
+/-- **`lean_pcs_open`'s words lie in `L`**: the tables, the claim's point, the out-of-domain point,
+the seed's sponge, and the seven buffers, `chain` holding `chainW`. -/
 structure In (D : OpenDat) (A : OpenAdr) (chainW : List E) (L : Layout) : Prop where
   sq : (A.sqE, expTabAllWords) ∈ L
   point : (A.pointE, D.point) ∈ L

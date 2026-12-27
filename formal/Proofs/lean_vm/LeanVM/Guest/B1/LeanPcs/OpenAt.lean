@@ -12,18 +12,12 @@ public import LeanVM.Guest.B1.LeanPcs.Roles
 /-!
 # `lean_pcs_open`, placed: the statement
 
-`LeanPcsOpenPlaced` is what `lean_pcs_claim_opening_proof`'s placed completeness takes of `lean_pcs_open`, in the form
-of `Placed.lean`. For a claim `claim`, of `2^n` words, whose opening proof `proof` the
-verifier accepts (`Prover.leanPcsRead` of the claim's bytes gives what its run read, `read`), on a
-memory whose layout holds the exponent table, the claim's record (`lean_pcs_claim`'s `out`), its point
-and the commitment's out-of-domain point, the call
-
-    lean_pcs_open(g^(n - LEAN_PCS_MIN_VARIABLES), crec, point, oodp, tabs)
-
-returns nothing, by a tree of the shape `openShp n`, exact at every node, within that shape's words,
-which pops the opening proof's scalars, zero padded to `LEAN_PCS_STREAM_CAP` (`lean_pcs_stream`), then every
-level's Merkle hints (`Prover.leanPcsLevelHints`): the entries of `Prover.leanPcsOpeningProofHints` after the
-claim's.
+`LeanPcsOpenPlaced` is what `lean_pcs_claim_opening_proof`'s placed completeness takes of
+`lean_pcs_open`. For a claim of `2^n` words whose opening proof the verifier accepts, on a memory
+that holds the exponent table, the claim's record, its point and the commitment's out-of-domain
+point, the call returns nothing, by a tree of the shape `openShp n`, exact at every node, which pops
+the opening proof's scalars, zero padded to `LEAN_PCS_STREAM_CAP` (`lean_pcs_stream`), then every
+level's Merkle hints (`Prover.leanPcsLevelHints`).
 
 Definitions only: the module that proves it imports the levels' placed lemmas.
 -/
@@ -42,8 +36,8 @@ open _root_.LeanPcs
 
 variable {cert : FnId → V → ℕ}
 
-/-- The entries `lean_pcs_open` pops for an opening proof whose run read `read`: its scalars, zero padded
-to `LEAN_PCS_STREAM_CAP`, then each level's Merkle hints. -/
+/-- The entries `lean_pcs_open` pops for an opening proof whose run read `read`: its scalars, zero
+padded to `LEAN_PCS_STREAM_CAP`, then each level's Merkle hints. -/
 def leanPcsOpenHints (read : LeanPcs.Read) : List Pop :=
   ("lean_pcs_stream",
       read.scalars ++ List.replicate (LeanVM.Guest.Prover.leanPcsStreamCap - read.scalars.length) 0) ::

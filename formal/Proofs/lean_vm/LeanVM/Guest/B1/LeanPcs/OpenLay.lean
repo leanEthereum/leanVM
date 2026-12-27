@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenLay
 
-  `lean_pcs_open`'s ten callees on an accepted opening proof: the words each reads of its caller, and
-  each complete with a demand by a tree of the callees' predicate.
+  `lean_pcs_open`'s ten callees on an accepted opening proof: the words each reads of its caller,
+  and each complete with a demand by a tree of the callees' predicate.
 -/
 
 module
@@ -19,19 +19,11 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 /-!
 # `lean_pcs_open`'s callees on an accepted opening proof
 
-`lean_pcs_open` allocates seven buffers and makes ten calls. Here are the words of an accepted opening
-proof (`OpenDat`), where the function's words lie (`OpenAdr`), what the honest words satisfy
-(`OpenDat.Facts`), the layout each callee reads, and the ten callees as `KidO`s, complete with a
-demand by trees of `OpenKidT`.
-
-* `OpenDat`, `OpenAdr`: the honest words and the addresses.
-* `OpenDat.Facts`: the slices of the buffers' words that the callees read, and the callees' side
-  conditions.
-* `linShape`, `linLevel0`, `linLoop0`, `linFinal`, `linPlus`, `linLoop1`, `linEq0` to `linEq3`: the
-  callees' layouts. The final level and the second loop read the levels' addresses from the
-  layouts the levels returned, by position.
-* `kidsO`, **`kidsO_dem`**: the ten callees, complete (`KidsDemO`) within the bounds of
-  `openShp`'s kids.
+`lean_pcs_open` allocates seven buffers and makes ten calls. `kidsO_dem`: on the words of an
+accepted opening proof (`OpenDat`, `OpenDat.Facts`), with the function's words at `OpenAdr`, its ten
+callees (`kidsO`) are complete with a demand, by trees of `OpenKidT`, within the bounds of
+`openShp`'s kids. The final level and the second loop read the levels' addresses from the layouts
+the levels returned, by position.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -53,10 +45,9 @@ variable {cert : FnId → V → ℕ}
 /-- The stream's cursor at level `k` of an opening of `2^n` words. -/
 abbrev openCur (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
 
-/-- **The honest words of an accepted opening proof**: level `0`, the levels after it before the
-final one, the final level, the claim's point, the out-of-domain point, the batching challenge, the
-seeds of the second and fourth eq chains, and the words of the buffers `shape`, `stream`, `pt`,
-`acc` and `eqc`. -/
+/-- **The honest words of an accepted opening proof**: its levels, the claim's point, the
+out-of-domain point, the batching challenge, the seeds of the second and fourth eq chains, and the
+buffers' words. -/
 structure OpenDat where
   H0 : LevelHonest
   Hs : List LevelHonest
@@ -131,10 +122,10 @@ abbrev xAt (k : ℕ) : List E := D.pt.drop (leanPcsFold0 + leanPcsFold * k)
 /-- The last level before the final one. -/
 abbrev lastH : LevelHonest := D.levels[D.Hs.length]'(Nat.lt_succ_self _)
 
-/-- **What the honest words satisfy**, for `2^n` words: the buffers' lengths, the shape record,
-the slices of the stream and of the closing point each level reads, what `lean_pcs_glued` asks at each
-level, the running claims of `acc`, the four eq chains, the final level's start, and the
-terminal's equation. -/
+/-- **What the honest words satisfy**, for `2^n` words: the buffers' lengths, the shape record, the
+slices of the stream and of the closing point each level reads, what `lean_pcs_glued` asks at each
+level, the running claims of `acc`, the four eq chains, the final level's start, and the terminal's
+equation. -/
 structure Facts (n : ℕ) : Prop where
   count : D.Hs.length + 2 = levelCount n
   shape_len : D.shape.length = leanPcsHead + leanPcsLs * leanPcsMaxLevels
@@ -265,7 +256,8 @@ def linFinal (Lo : Layout) : Layout :=
 /-- What `plus_one_run` reads and writes. -/
 def linPlus : Layout := [(A.ptE, D.pt), (A.pt1E, D.pt1)]
 
-/-- What `lean_pcs_glued` reads at level `k`, the level `H`, the levels' returned layouts being `Lo`. -/
+/-- What `lean_pcs_glued` reads at level `k`, the level `H`, the levels' returned layouts being
+`Lo`. -/
 def linGlued (Lo : Layout) (H : LevelHonest) (k : ℕ) : Layout :=
   [(A.chainE + leanPcsLv * k + lvQueries, [ptr (qAt Lo k), (H.data n k).lam,
       H.lamInv (levelVars n k) (levelSqueezes n k),
@@ -309,11 +301,9 @@ def linEq3 : Layout :=
 
 /-! ## The callees -/
 
-/-- **`lean_pcs_open`'s ten callees**, in call order: the shape record, level `0` (its demand its glue
-cells and the next start), the first loop (entered when a level lies between the first and the
-final one, reading level `0`'s frame pointer), the final level and the second loop (reading the
-levels' addresses from the layouts returned before them), `plus_one_run`, and the four eq
-chains. -/
+/-- **`lean_pcs_open`'s ten callees**, in call order: the shape record, level `0`, the first loop
+(entered when a level lies between the first and the final one), the final level, the second loop,
+`plus_one_run`, and the four eq chains. -/
 def kidsO (cert : FnId → V → ℕ) : List KidO :=
   [⟨shapeFns.getD (n - leanPcsMinVars) 0, true, fun _ ↦ [ptr A.b], fun _ _ _ ↦ D.linShape A,
       fun _ ↦ KidOut [0] 0⟩,

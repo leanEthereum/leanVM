@@ -19,17 +19,10 @@ import Mathlib.Tactic.IntervalCases
 # A coordinate of the out-of-domain point, from its source
 
 `lean_pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)` (`LeanVM/Guest/Program/`) hashes the `54`
-bytes of the out-of-domain input in one `KECCAK`: three cells `c0, c1, c2`, the root's last bytes
-`root_end` with the byte `log b` read from the window table (`tabs[b]`) at its byte `5`, the
-padding's `0x01` at its byte `6` and `0x80` at the block's last byte. It splits the digest's two
-cells into four lanes (`split_limbs`), reverses the bytes of the last three (`lean_pcs_reverse`), and
-returns them as an element of `E`, the last lane first.
-
-* `ocRef`: the function read line by line, `lean_pcs_reverse`'s relation a parameter.
-* `oodInput n root`, `oodCoordinate n root b`: the input's first `53` bytes, and the coordinate,
-  the element of the last `24` bytes of the hash of the input and the byte `b`.
-* **`ocRef_sem`**: on the window table, cells that hold the input and `b = g^i`, `i < 32`, with
-  `lean_pcs_reverse`'s meaning, the function's relation is "it returns `oodCoordinate n root i`".
+bytes of the out-of-domain input in one `KECCAK`, the byte `log b` read from the window table, and
+returns the digest's last `24` bytes as an element of `E` (`split_limbs`, `lean_pcs_reverse`).
+`ocRef` is the function read line by line, and `ocRef_sem` its meaning: it returns
+`oodCoordinate n root i`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -107,8 +100,8 @@ def ocHi (d lo : OcName) : Tm OcName := .mul (.add (.v d) (.v lo)) (.const (word
 /-- A fresh one-block `KECCAK`'s flags: the digest's two cells. -/
 def ocFlags : KeccakFlags := { two := true }
 
-/-- **`lean_pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)`**, `lean_pcs_reverse` (`rev`) of relation
-`R`. -/
+/-- **`lean_pcs_ood_coordinate(tabs, c0, c1, c2, root_end, b)`**, `lean_pcs_reverse` (`rev`) of
+relation `R`. -/
 def ocRef (rev : FnId) (R : Reader → List E → List E → Prop) : Func OcName where
   params := [.tabs, .c0, .c1, .c2, .rend, .b]
   body := [.load (.v .tb) (.mul (.v .tabs) (.v .b)) 0,

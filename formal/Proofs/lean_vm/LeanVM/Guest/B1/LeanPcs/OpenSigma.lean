@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenSigma
 
-  `lean_pcs_open`'s body at its honest valuation on an accepted opening proof: what its composition asks
-  of the callees' words, the callees' frames and the loads.
+  `lean_pcs_open`'s body at its honest valuation on an accepted opening proof: what its composition
+  asks of the callees' words, the callees' frames and the loads.
 -/
 
 module
@@ -15,17 +15,8 @@ import LeanVM.Core.Memory.Straight
 /-!
 # `lean_pcs_open` at its honest valuation
 
-`completeAt_flatDemO` composes `lean_pcs_open` from its ten callees. Its hypothesis on the body is
-`OpenDat.sigma`: at every frame pointer, on the callees' frame pointers, results and demands,
-the memory holds the callees' words, each callee reads within the caller's region and the earlier
-callees' returned layouts, and the body holds at the honest valuation `openVal (D.inp …)`, whose
-calls are the callees' and whose loads lie in the function's words.
-
-* `OpenDat.own`, `OpenDat.inp`, `OpenDat.Rec`: the buffers' words (`chain` laid out from the
-  demands), the valuation's free words, and what the claim's record gives.
-* `OpenDat.kids_forms`: the callees' results and demands, explicitly, from their `Out`s.
-* `callsMatch_of_map`: the frames match the callees, from their words.
-* **`OpenDat.sigma`**: `completeAt_flatDemO`'s hypothesis on the body, for `lean_pcs_open`.
+`OpenDat.sigma` is `completeAt_flatDemO`'s hypothesis on `lean_pcs_open`'s body, at the honest
+valuation `openVal (D.inp …)` on an accepted opening proof.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -76,15 +67,15 @@ variable {D : OpenDat} {A : OpenAdr} {n : ℕ}
 
 /-! ## The buffers' words and the valuation -/
 
-/-- **The words of `lean_pcs_open`'s seven buffers**, the callees' demands being `dems`: `chain` holds
-level `0`'s start, then the demands' words. -/
+/-- **The words of `lean_pcs_open`'s seven buffers**, the callees' demands being `dems`: `chain`
+holds level `0`'s start, then the demands' words. -/
 def own (D : OpenDat) (A : OpenAdr) (dems : List Layout) : List (List E) :=
   [D.shape, D.stream, D.pt, D.pt1,
     (D.chainOf A dems.flatten).take (leanPcsLv * (leanPcsMaxLevels + 1)), D.acc, D.eqc]
 
-/-- **The free words of `lean_pcs_open`'s honest valuation**: the call's words, the buffers' pointers,
-the range checks' witnesses, the callees' results, and the words loaded from the claim's record
-`crec` and the buffers. -/
+/-- **The free words of `lean_pcs_open`'s honest valuation**: the call's words, the buffers'
+pointers, the range checks' witnesses, the callees' results, and the words loaded from the claim's
+record `crec` and the buffers. -/
 def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E)
     (selComp selWord selCompWord lastComp lastWord lastCompWord : E) : OpenIn where
   nsel := gen ^ (n - leanPcsMinVars)
@@ -230,9 +221,9 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
 local macro "lmem" : tactic =>
   `(tactic| repeat (first | with_reducible exact List.mem_cons_self | apply List.mem_cons_of_mem))
 
-/-- **What `lean_pcs_open`'s tree keeps of its valuation**: its dispatches are in range at the size's
-selector, the hinted stream is the honest one, and the first loop is entered unless the opening
-has two levels. -/
+/-- **What `lean_pcs_open`'s tree keeps of its valuation**: its dispatches are in range at the
+size's selector, the hinted stream is the honest one, and the first loop is entered unless the
+opening has two levels. -/
 def Keep (D : OpenDat) (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
   (∀ s ∈ openPre, DispOk σ s) ∧ logG (σ oNsel) = n - leanPcsMinVars ∧
     Dest.words rd σ (.heap oStream 0 leanPcsStreamCap) = D.stream ∧

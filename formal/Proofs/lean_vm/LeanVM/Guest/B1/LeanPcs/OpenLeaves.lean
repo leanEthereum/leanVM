@@ -20,14 +20,10 @@ import LeanVM.Guest.Exact.Ok
 /-!
 # `lean_pcs_open`'s leaves of leanVM
 
-`lean_pcs_open` calls two helpers leanVM's own verifier has: `plus_one_run`, on the closing point, by a
-dispatch on the size, and `eq_prefix_chain`, four times, on the claim's point and the
-out-of-domain point against the closing point. Both are pure and load their caller's words alone.
-
-* **`eq_prefix_chain_placed`**: `PlacedAt` on a layout that holds the chain's cells, on words that
-  hold the two runs it multiplies along;
-* **`plus_one_run_placed`**: `PlacedAt` at the arm `n - LEAN_PCS_MIN_VARIABLES` of `lean_pcs_open`'s
-  dispatch, on a layout that holds the `n` coordinates and each plus one.
+`lean_pcs_open` calls two helpers leanVM's own verifier has, both pure and loading their caller's
+words alone: `plus_one_run` on the closing point, by a dispatch on the size (`plus_one_run_placed`),
+and `eq_prefix_chain`, four times, on the claim's point and the out-of-domain point against the
+closing point (`eq_prefix_chain_placed`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

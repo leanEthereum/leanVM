@@ -21,24 +21,11 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # A valuation with observed values
 
-A placed proof builds its tree at a valuation of the function's values, and reads of it the words
-of some values: a hint's cells (its pops, its exactness), a load's pointer (its region), a call's
-arguments (its callee's tree), a `HeapBuf`'s pointer, a branch's condition. A call's returns are
-read through the call relation, which the forward condition leaves free. The
-forward condition (`vc`) has no valuation. `obsFn fn obs` is `fn` with the values `obs` as further
-parameters: its relation at `args ++ R` is a valuation of `fn`'s own body with `obs.map σ = R`
-(`sem_obs`), and `vc` computes it with the observed values' words given. So the honest valuation
-needs no template of the body and no number of a value.
-
-* `obsL`: the values a placed proof reads of a block, in the block's order: the cells of its
-  window and witness hints, its `HeapBuf`s' pointers, its loads' pointers, its calls' arguments,
-  its conditions, and the values every arm of a `match` sets (`sharedDests`);
-  `dedupV`: without the parameters and repetitions;
-* `winHints`, `isWinB`: a block's window hints into frame cells, the computed hints a leaf's
-  valuation makes exact (`mem_winHints`);
-* **`leaf_complete`**: a straight body with no call, no `HeapBuf` and no witness hint is complete
-  placed within its frame, by a tree that pops nothing and is exact, from a valuation on each
-  memory: its body holds, its loads are in the caller's words and its window hints are exact.
+A placed proof reads words of a function's honest valuation (a hint's cells, a load's pointer, a
+call's arguments), but the forward condition (`vc`) has no valuation. `obsFn fn obs` is `fn` with
+the values `obs` as further parameters: its relation at `args ++ R` is a valuation of `fn`'s body
+with `obs.map σ = R` (`sem_obs`), so the honest valuation needs no template of the body and no
+number of a value. `leaf_complete` places a straight leaf by such a valuation.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

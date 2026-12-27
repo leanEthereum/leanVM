@@ -22,27 +22,10 @@ import Mathlib.Tactic.Ring
 /-!
 # The levels of an accepted opening proof
 
-`OpenChain.lean` joins the levels' runs into a run of the whole opening. This module goes the other
-way, with no reference to the guest's code or to a memory: the verifier's typed run of an accepted
-opening proof is read level by level (`StepInv.lean`), and each level's words are put in the form
-its placed statement takes (`LevelHonest`, `FinalHonest`).
-
-* `sqStates_squeezeN`, `sqSample_sqStates`: the positions' squeezes as the guest's states;
-* `LevelHonest.words`, `LevelHonest.data`, `FinalHonest.words`, `FinalHonest.data`: a level's
-  scalars, and what it read and drew as the roles' records;
-* **`level_inv`**, **`final_inv`**: an accepted run of a level's step, from a sponge the guest
-  carries and any claim of the guest's, is an accepted level (`LevelHonest.Ok`, `FinalHonest.Ok`)
-  whose words and openings head the stream and the phases;
-* `ChainC n i S g root Hs F`: the levels `Hs` from level `i` and the final level `F` are accepted,
-  each from the sponge, the claim and the root the one before leaves;
-* **`levels_inv`**: an accepted run of the levels from level `i` is a chain, with the end's inner
-  weight and target as `OpenChain.lean`'s sums over it;
-* **`open_inv`**: an opening proof the honest prover reads is a chain from the claim's seed, the
-  scalars and the openings read its levels', with the terminal's equation on the guest's words and
-  agreeing phases;
-* `streamLen`, `ChainC.stream_le`: the scalars read fit the guest's `LEAN_PCS_STREAM_CAP`;
-* `LevelHonest.folds_fn`: a level's folds are a function of its positions, where its openings
-  agree.
+The converse of `OpenChain.lean`, with no reference to the guest's code or to a memory. `open_inv`:
+the verifier's typed run of an accepted opening proof, read level by level (`StepInv.lean`), is a
+chain of accepted levels (`ChainC`) in the form their placed statements take (`LevelHonest`,
+`FinalHonest`), with the terminal's equation on the guest's words.
 -/
 
 @[expose] public section
@@ -168,12 +151,10 @@ private theorem phase_walk {root : Digest320} {height width : ℕ} {qs : List �
     exact h1
 
 /-- **A level before the final one, backwards, in the guest's words**: an accepted run of level
-`i`'s step of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root
-`root` its commitment, on any Spec state `ws` whose folds leave the level its variables and on
-phases that agree, is an accepted level `H` from `S`, any claim `g` and `root`: the stream starts
-with its words and the phases with its openings, the step returns the Spec's state glued with its
-claims, the Spec's claim after the folds the guest's plus the deficit `(ws.claim - g)` times the
-challenges, and leaves the sponge of `λ`'s permutation and the next root. -/
+`i`'s step from a sponge the guest carries as `⟨S, []⟩`, on any Spec state `ws` whose folds leave
+the level its variables and on phases that agree, is an accepted level `H` from `S`, any claim `g`
+and `root`, whose words head the stream and whose openings head the phases. The Spec's claim after
+the folds is the guest's plus the deficit `(ws.claim - g)` times the challenges. -/
 theorem level_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 < levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
     {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
@@ -299,13 +280,10 @@ theorem levelFold_pos {i : ℕ} (hi : i ≠ 0) : levelFold i = leanPcsFold := by
   have h1 : leanPcsFold = levelFold 1 := constTables.fold_eq
   rw [h1, levelFold, levelFold, ite_eq_right hi, ite_eq_right Nat.one_ne_zero]
 
-/-- **The final level, backwards, in the guest's words**: an accepted run of the final level's
-step of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root `root`
-its commitment, on any Spec state `ws` whose folds leave the level its variables and on phases
-that agree, is an accepted final level `F` from `S`, any claim `g` and `root`: the stream starts
-with its words and the phases with its openings, and the end the step returns has the final
-polynomial's value as its residual and, as its target, the guest's closing claim plus the deficit
-`(ws.claim - g)` times the challenges. -/
+/-- **The final level, backwards, in the guest's words**: as `level_inv`, an accepted run of the
+final level's step is an accepted final level `F` from `S`, any claim `g` and `root`. The end it
+returns has the final polynomial's value as its residual and, as its target, the guest's closing
+claim plus the deficit `(ws.claim - g)` times the challenges. -/
 theorem final_inv {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i + 1 = levelCount n)
     {ws : WhirState} {S : KeccakState} {sp : Sponge} (hs : (⟨S, []⟩ : Fs).Carries sp)
     {xs : List E} {os : List (List LeanPcs.Opening)} {R : List (Digest320 × ℕ × ℕ × ℕ)}
@@ -412,10 +390,10 @@ def chainWords (n : ℕ) : ℕ → List LevelHonest → List E
   | _, [] => []
   | i, H :: Hs => H.words n i ++ chainWords n (i + 1) Hs
 
-/-- **The levels `Hs` from level `i` and the final level `F` of an opening of `2^n` words are
-accepted, in a chain** from the sponge `S`, the guest's claim `g` and the root `root`: each level
-starts from the sponge of the `λ` of the level before, the claim its folds left plus `λ` times its
-out-of-domain value, and the root it read. -/
+/-- **The levels `Hs` from level `i` and the final level `F` are accepted, in a chain** from the
+sponge `S`, the guest's claim `g` and the root `root`: each level starts from the sponge of the `λ`
+of the level before, the claim its folds left plus `λ` times its out-of-domain value, and the root
+it read. -/
 inductive ChainC (n : ℕ) :
     ℕ → KeccakState → E → Digest320 → List LevelHonest → FinalHonest → Prop
   | final {i : ℕ} {S : KeccakState} {g : E} {root : Digest320} {F : FinalHonest} :
@@ -430,14 +408,10 @@ inductive ChainC (n : ℕ) :
       ChainC n i S g root (H :: Hs) F
 
 /-- **The levels of an accepted opening proof, from level `i`**: an accepted run of the levels from
-level `i` of an opening of `2^n` words, from a sponge the guest carries as `⟨S, []⟩`, the root
-`root` the last commitment read, on any Spec state `ws` whose folds leave level `i` its variables
-and on phases that agree, is a chain of accepted levels from `S`, any claim `g` of the guest's and
-`root`. The stream is their words and what the run left, the phases their openings and those left.
-The end has the final polynomial's value as its residual, every challenge rotated left by level
-`0`'s folds as its point, the state's glued claims' weight and the chain's (`gluedTerms`) as its
-inner weight, and as its target the guest's closing claim, the deficit `ws.claim - g` times the
-chain's challenges, and the chain's query batches (`deficitTerms`). -/
+level `i`, from a sponge the guest carries as `⟨S, []⟩`, on any Spec state `ws` whose folds leave
+level `i` its variables and on phases that agree, is a chain of accepted levels from `S`, any claim
+`g` of the guest's and `root`, whose words head the stream and whose openings head the phases. The
+end is `LevelsRun.opens`'s, with the guest's closing claim and the deficit `ws.claim - g`. -/
 theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
     ∀ (c i : ℕ), i + c + 1 = levelCount n → ∀ (ws : WhirState) (S : KeccakState) (sp : Sponge),
       (⟨S, []⟩ : Fs).Carries sp → ∀ (xs : List E) (os : List (List LeanPcs.Opening))
@@ -561,12 +535,10 @@ def openSeedFs (claim : LeanPcs.Claim) : Fs :=
   ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩
 
 /-- **An accepted opening proof is a chain of accepted levels**: where the honest prover reads the
-opening proof `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and
-there are levels before the final one and a final level, accepted in a chain from the sponge after
-the seed's first challenge `ε`, the claim `value + ε · oodValue` and the commitment's root; the
-scalars read are their words and the openings read theirs, in order; and the terminal's equation
-holds of the guest's words: the chain's glued weights and the two batched claims' weight, times the
-final polynomial's value, is the closing claim and the chain's query batches. -/
+opening proof `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and the levels are
+accepted in a chain from the sponge after the seed's first challenge `ε`, the claim
+`value + ε · oodValue` and the commitment's root. The scalars and the openings read are the levels',
+in order, and the terminal's equation holds of the guest's words. -/
 theorem open_inv {n : ℕ} {claim : LeanPcs.Claim} {proof : Proof} {read : LeanPcs.Read}
     (h : LeanVM.Guest.Prover.leanPcsRead claim.encode proof = some (n, read)) :
     16 ≤ n ∧ n ≤ 32 ∧ ∃ (Hs : List LevelHonest) (F : FinalHonest),

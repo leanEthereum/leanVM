@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenChain
 
-  The levels of a leanPCS opening, chained: from each level's run, the final level's and the glued
-  weights, a run of the whole opening that passes the terminal's check.
+  The levels of a leanPCS opening proof, chained: from each level's run, the final level's and the
+  glued weights, a run on the whole opening proof that passes the terminal's check.
 -/
 
 module
@@ -15,25 +15,14 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 
 /-!
-# The levels of an opening, chained
+# The levels of an opening proof, chained
 
-`lean_pcs_open` runs level `0`, then a loop of the levels before the final one, then the final level,
-then a loop of the glued weights, and asserts the terminal's equation. Each of these has its role's
-statement (`LevelRuns`, `FinalRuns`, `GluedOut`). This module joins them, with no reference to the
-guest's code:
-
-* `levelPt`: where level `i`'s fold challenges start in the opening's point;
-* `LevelsRun rd n chain pt ph i m S st ds S' st'`: the levels `i` to `m - 1` run in a chain from the
-  start `st` and the sponge `S`, level `k`'s record at `levelRecPtr chain k`, with what each read
-  and drew `ds`, its phase `ph k`, and leave the start `st'` and the sponge `S'`;
-* `tailPoint`, `gluedTerms`, `deficitTerms`: the closing point's coordinates from a level on, the
-  glued claims' weights of the levels at them, and the query batches the guest's claim lacks;
-* `levelsRun_of_levels`: a chain from each level's run;
-* **`LevelsRun.opens`**: with the final level's run, the Spec's `whirLevelsOpen` runs from any
-  state, to an end whose inner weight and target are the state's and these sums;
-* **`glued_chain`**: the glued weights' loop adds the same sums to the running weight and claim;
-* **`openRun_of_levels`**: from level `0` on, at the claim's seed, with the terminal's equation on
-  the guest's words, a run of the whole opening (`OpenRun`).
+`lean_pcs_open` runs level `0`, a loop of the levels before the final one, the final level, then a
+loop of the glued weights, and asserts the terminal's equation. `openRun_of_levels` joins their
+roles' statements (`LevelRuns`, `FinalRuns`, `GluedOut`) into a run on the whole opening proof
+(`OpenRun`), with no reference to the guest's code: the levels run in a chain (`LevelsRun`), on
+which the Spec's `whirLevelsOpen` runs (`LevelsRun.opens`), and the glued weights' loop adds the
+same sums as the Spec's end (`glued_chain`).
 -/
 
 @[expose] public section
@@ -279,13 +268,12 @@ theorem levelsRun_of_levels {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ →
 
 /-! ## The Spec's run of the levels -/
 
-/-- **The Spec's levels run on a chain and its final level**: from any Spec state whose folds so
-far leave level `i` its variables, the commitments read so far ending with level `i`'s tree,
-`whirLevelsOpen` on the levels from `i` reads the chain's scalars then the final level's, and each
-level's phase, and returns an end whose residual is the final level's, whose point is every
-challenge rotated left by level `0`'s folds, whose inner weight is the state's glued claims' and
-the chain's (`gluedTerms`), and whose target is the final level's claim, the state's deficit times
-the chain's challenges, and the chain's own (`deficitTerms`). -/
+/-- **The Spec's levels run on a chain and its final level**: from any Spec state whose folds so far
+leave level `i` its variables, `whirLevelsOpen` on the levels from `i` reads the chain's scalars and
+phases, then the final level's. It returns an end whose residual is the final level's, whose point
+is every challenge rotated left by level `0`'s folds, whose inner weight adds the chain's
+`gluedTerms` to the state's, and whose target is the final level's claim, the state's deficit times
+the chain's challenges, and the chain's `deficitTerms`. -/
 theorem LevelsRun.opens {rd : Reader} {n : ℕ} {chain pt : E} {ph : ℕ → List LeanPcs.Opening}
     {i m : ℕ} {S S' : KeccakState} {st st' : LevelStart} {ds : List LevelData}
     (h : LevelsRun rd n chain pt ph i m S st ds S' st') (hm : m + 1 = levelCount n)
@@ -417,12 +405,10 @@ theorem runsWith_ret {α : Type} (a : α) (s : Fs) (roots : List (Digest320 × �
     RunsWith (VerifierProgram.ret a) s [] [] roots a s roots :=
   fun sp h _ _ ↦ ⟨sp, h, rfl⟩
 
-/-- **A run of the whole opening from its levels**, of the claim `claim`, of `2^n` words: from the
-sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`, on the
-commitment's root, the levels before the final one run in a chain, the final level runs, and the
-terminal's equation holds of the guest's words: the chain's glued weights and the two batched
-claims' weight, times the final polynomial's value, is the final level's claim and the chain's query
-batches. Then the opening runs on the levels' scalars and phases (`OpenRun`). -/
+/-- **A run on the whole opening proof from its levels**, for a claim of `2^n` words: where, from
+the sponge after the seed's first challenge `ε` and the claim `value + ε · oodValue`, the levels
+before the final one run in a chain, the final level runs, and the terminal's equation holds of the
+guest's words, the verifier runs on the levels' scalars and phases (`OpenRun`). -/
 theorem openRun_of_levels {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     {claim : LeanPcs.Claim} (hsz : claim.point.length = n) {chain pt : E}
     {ph : ℕ → List LeanPcs.Opening} {st0 st' : LevelStart} {S' : KeccakState}

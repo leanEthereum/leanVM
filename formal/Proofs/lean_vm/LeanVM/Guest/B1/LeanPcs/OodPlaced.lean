@@ -24,15 +24,10 @@ import LeanVM.KernelRfl
 /-!
 # `lean_pcs_ood_coordinate`, placed
 
-`lean_pcs_ood_coordinate` reads the coordinate's byte off the window table, hashes the out-of-domain
-input's four cells with it in one block, splits the digest's two cells into their limbs and
-reverses three of them with `lean_pcs_reverse`. It places nothing of its own: its body is a flat run of
-atoms and three calls, complete placed at the valuation of its reference's names (`ocRef_sat`),
-its two `limbs` hints pinned by the `assert_in_k` after them.
-
-**`lean_pcs_ood_coordinate_complete`**: on the window table among the caller's words and four cells
-with zero top limbs that hold the input, at `b = g^i`, `i < 32`, it returns coordinate `i` of the
-out-of-domain point, by a tree that pops nothing and is exact.
+`lean_pcs_ood_coordinate_complete`: the function returns coordinate `i` of the out-of-domain point,
+by a tree that pops nothing and is exact. Its body is a flat run of atoms and three calls of
+`lean_pcs_reverse`, complete placed at the valuation of its reference's names (`ocRef_sat`), its two
+`limbs` hints pinned by the `assert_in_k` after them.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -101,8 +96,8 @@ theorem oc_noWit : NoWitG fn_idx% «lean_pcs_ood_coordinate» :=
 
 /-! ## Placed -/
 
-/-- **`lean_pcs_ood_coordinate` is complete, placed**, by a tree that pops nothing and is exact: on the
-window table among the caller's words and four cells with zero top limbs that hold the
+/-- **`lean_pcs_ood_coordinate` is complete, placed**, by a tree that pops nothing and is exact: on
+the window table among the caller's words and four cells with zero top limbs that hold the
 out-of-domain input of `root`, at `b = g^i` with `i < 32`, it returns coordinate `i` of the
 out-of-domain point, within its frame and three of `lean_pcs_reverse`. -/
 theorem lean_pcs_ood_coordinate_complete {n i : ℕ} {root : Digest320} {c0 c1 c2 rend : E} (hi : i < 32)

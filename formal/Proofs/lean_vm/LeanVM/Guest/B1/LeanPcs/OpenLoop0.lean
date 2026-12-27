@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenLoop0
 
-  `lean_pcs_open`'s loop over the levels between the first and the final one, complete and placed, from
-  `lean_pcs_level`'s placed statement at each level.
+  `lean_pcs_open`'s loop over the levels between the first and the final one, complete and placed,
+  from `lean_pcs_level`'s placed statement at each level.
 -/
 
 module
@@ -18,24 +18,13 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_open`'s first loop
 
-`lean_pcs_open_loop0(xl, last, chain, levels, pt, tabs)` calls `lean_pcs_level` on level `i`'s record, shape
-and place in `pt`, at the counter `xl = g^i`, then itself at `xl · g` unless that is `last`. Its
-body loads nothing and has no buffer. A level stores, in its record, pointers into its own block
-and the next level's start, and the next level reads the run of its last permutation: the level is
-a callee with a demand, and the loop returns its levels' layouts.
-
-* `levelDem`, `LevelDemOut`, `lean_pcs_level_dem`: the cells of its record a level asks of its caller,
-  and `lean_pcs_level` as a callee with that demand, from its placed statement;
-* `levelNext`, `levelNext_start`: what the next level reads of a level;
-* `levelsFix`: the words the levels read of their caller that no level writes for another;
-* `levelOutL`, `levelsOutL`, `levelsDem`, `Loop0Out`: what the loop hands back, the levels'
-  returned layouts in order, and what it asks, their demands in order; `levelsOutL_drop`,
-  `levelsDem_drop`: their entries by level;
-* `openLoop0Pre`, `loop0Val`, `loop0_holds`: the body before its tail call and the honest
-  valuation at a counter, on which the body holds whatever its callees are;
-* **`openLoop0_complete`**: on a chain of accepted levels from level `i ≥ 1`,
-  the loop is complete, by a tree of the shape `levelsShp n Hs.length i` that pops the levels'
-  Merkle hints and is exact at every node, within the shape's words.
+`lean_pcs_open_loop0(xl, last, chain, levels, pt, tabs)` calls `lean_pcs_level` on level `i`'s
+record, shape and place in `pt`, at the counter `xl = g^i`, then itself at `xl · g` unless that is
+`last`. A level stores, in its record, pointers into its own block and the next level's start, and
+the next level reads the run of its last permutation: the level is a callee with a demand
+(`lean_pcs_level_dem`), and the loop returns its levels' layouts. `openLoop0_complete`: on a chain
+of accepted levels from level `i ≥ 1`, the loop is complete by a tree of the shape
+`levelsShp n Hs.length i` that pops the levels' Merkle hints and is exact at every node.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -75,9 +64,8 @@ abbrev LevelDemOut (cert : FnId → V → ℕ) (H : LevelHonest) (n i lvE curE :
   LevelOut cert H n i fp rets Lout ∧ Ldem = levelDem cert H n i lvE curE fp
 
 /-- **`lean_pcs_level` is a callee with a demand**, from its placed statement: on any layout holding
-the tables, the level's start, its counts' cells of the shape record, its sponge's cells, the
-stream's words it reads and the fold challenges it writes, the cells of its record that hold
-pointers into its block or the next level's start are its demand. -/
+the rest of the words it reads and writes, the cells of its record that hold pointers into its block
+or the next level's start (`levelDem`) are its demand. -/
 theorem lean_pcs_level_dem {H : LevelHonest} {n i : ℕ} (hP : LeanPcsLevelPlaced cert H n i)
     (lvE lsE ptE sqE fsE curE : ℕ) (Lfix : Layout) (hsq : (sqE, expTabAllWords) ∈ Lfix)
     (hstart : (lvE, [ptr fsE, ptr curE, H.claim, (rootScalars H.root).1,
@@ -143,9 +131,8 @@ theorem levelNext_sub {H : LevelHonest} {n i lvE curE p : ℕ} {rets : List E} {
 /-! ## The levels' words -/
 
 /-- **The words the levels `Hs` from level `i` read of their caller that no level writes for
-another**, the shape record's levels from `levelsE`, the stream's cursor at `curE`, the closing
-point's buffer at `ptE`: for each level its counts' cells of the shape record, the stream's words
-it reads and the fold challenges it writes. -/
+another**: for each level its counts' cells of the shape record, the stream's words it reads and the
+fold challenges it writes. -/
 noncomputable def levelsFix (n levelsE ptE : ℕ) : ℕ → ℕ → List LevelHonest → Layout
   | _, _, [] => []
   | i, curE, H :: Hs =>
@@ -326,21 +313,20 @@ theorem loop0_args (i : ℕ) (last tabs : E) (chainE levelsE ptE : ℕ) :
 
 /-! ## The loop -/
 
-/-- **The tree predicate of an iteration's callees**: `lean_pcs_level`'s tree is placed at level `i`'s
-shape and pops its Merkle hints, the rest of the loop's at the shape of the levels after it and
-pops theirs. -/
+/-- **The tree predicate of an iteration's callees**: `lean_pcs_level`'s tree is placed at level
+`i`'s shape and pops its Merkle hints, the rest of the loop's at the shape of the levels after it
+and pops theirs. -/
 def Loop0T (n i : ℕ) (H : LevelHonest) (Hs : List LevelHonest) (rd : Reader) (t : Tree) : Prop :=
   (t.name = fn_idx% «lean_pcs_level__L0_L5» ∧
       PlacedT (levelShp n i) (Prover.leanPcsLevelHints H.openings) rd t) ∨
     (t.name = fn_idx% «lean_pcs_open_loop0» ∧
       PlacedT (levelsShp n Hs.length (i + 1)) (levelsHints Hs) rd t)
 
-/-- **One iteration on the rest of the loop**: where `lean_pcs_level` is complete at level `i` with its
-demand and, unless level `i` is the last before the final one, the loop is complete from level
+/-- **One iteration on the rest of the loop**: where `lean_pcs_level` is complete at level `i` with
+its demand and, unless level `i` is the last before the final one, the loop is complete from level
 `i + 1` within `r` words on the caller's words and what level `i + 1` reads of level `i`, the loop
-is complete from level `i` within its frame, `lean_pcs_level`'s words and `r`. It hands back the
-levels' layouts and asks their demands; its tree is placed at the levels' shape and pops their
-Merkle hints. -/
+is complete from level `i` within its frame, `lean_pcs_level`'s words and `r`, handing back the
+levels' layouts and asking their demands (`Loop0Out`). -/
 theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest} (hi0 : i ≠ 0)
     (hi : i + Hs.length + 2 = levelCount n) (h32 : n ≤ 32) {Lin : Layout}
     {sqE chainE levelsE ptE curE : ℕ}
@@ -556,13 +542,12 @@ theorem openLoop0_step {n i a r : ℕ} {H : LevelHonest} {Hs : List LevelHonest}
     · rw [hQ (by simpa using h)]
       rfl
 
-/-- **`lean_pcs_open`'s loop over the levels is complete, placed, from level `i ≥ 1`**, on a chain of
-accepted levels `Hs` before the final one: from `lean_pcs_level`'s placed statement at every level, on
-a layout holding the tables, the first level's start and its sponge's cells, and every level's
-counts' cells of the shape record, words of the stream and fold challenges (`levelsFix`). It hands
-back the levels' layouts in order and asks their demands in order (`Loop0Out`); its tree has the
-shape `levelsShp n Hs.length i`, pops the levels' Merkle hints and is exact at every node, within
-the shape's words. -/
+/-- **`lean_pcs_open`'s loop over the levels is complete, placed, from level `i ≥ 1`**, on a chain
+of accepted levels `Hs` before the final one: from `lean_pcs_level`'s placed statement at every
+level, on a layout holding the tables, the first level's start and its sponge's cells, and
+`levelsFix`. It hands back the levels' layouts and asks their demands (`Loop0Out`), by a tree of the
+shape `levelsShp n Hs.length i` that pops the levels' Merkle hints and is exact at every node,
+within the shape's words. -/
 theorem openLoop0_complete {n : ℕ} (h32 : n ≤ 32)
     (hlev : ∀ (H : LevelHonest) (k : ℕ), k + 1 < levelCount n → H.Ok n k →
       LeanPcsLevelPlaced cert H n k)

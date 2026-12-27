@@ -18,13 +18,10 @@ meta import LeanVM.Guest.B1.LeanPcs.OodRef
 /-!
 # `lean_pcs_ood_coordinate`, linked
 
-`oc_linked` is one kernel evaluation of the link check, calls included, of `lean_pcs_ood_coordinate`
-against `ocRef`, on a map computed when this module is elaborated (`inferSparse`: `split_limbs`
-reads its hinted limb in a sum before the `assert_in_k` that names it).
-
-* **`lean_pcs_ood_coordinate_iff`**: on a memory image, the window table, four cells with zero top
-  limbs that hold the out-of-domain input, and `b = g^i` with `i < 32`, the function's core
-  relation is "it returns `oodCoordinate n root i`".
+`lean_pcs_ood_coordinate_iff`: the function's core relation is "it returns
+`oodCoordinate n root i`". `oc_linked` is one kernel evaluation of the link check against `ocRef`,
+on a map computed when this module is elaborated (`inferSparse`: `split_limbs` reads its hinted limb
+in a sum before the `assert_in_k` that names it).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -68,8 +65,8 @@ private theorem oc_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
   ⟨trivial, trivial, trivial, trivial, fun _ _ => Iff.rfl, fun _ _ => Iff.rfl,
     fun _ _ => Iff.rfl, trivial⟩
 
-/-- **`lean_pcs_ood_coordinate`'s core IR is its meaning**: on a memory image, the window table, four
-cells with zero top limbs that hold the out-of-domain input of `root`, and `b = g^i` with
+/-- **`lean_pcs_ood_coordinate`'s core IR is its meaning**: on a memory image, the window table,
+four cells with zero top limbs that hold the out-of-domain input of `root`, and `b = g^i` with
 `i < 32`, it returns coordinate `i` of the out-of-domain point. -/
 theorem lean_pcs_ood_coordinate_iff {rd : Reader} (hr : GrindImage rd) {tabs c0 c1 c2 rend : E}
     (ht : WinTabs rd tabs) {n i : ℕ} {root : Digest320} (hi : i < 32)

@@ -17,19 +17,12 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_open»
 /-!
 # `lean_pcs_open`, placed
 
-`lean_pcs_open(nsel, crec, point, oodp, tabs)` verifies one opening proof: it writes the shape record,
-hints the scalars, seeds the sponge from the claim's record, runs the levels, the final level and
-the glued weights, and checks the terminal's equation. Here its ten callees are composed
-(`completeAt_flatDemO`) at the honest valuation, and the node is read back into its shape, its
-pops and its exactness.
-
-* `OpenDat.placed`: on the honest words `D` of an accepted opening proof (`OpenDat.Facts`,
-  `OpenDat.Rec`), from the levels' and the final level's placed statements, `lean_pcs_open` is placed
-  at `openShp n`, popping the scalars then every level's Merkle hints.
-* `openDat`, `openDat_facts`, `openDat_rec`: the honest words from the chain of accepted levels
-  (`ChainC`), with their facts.
-* **`lean_pcs_open_placed`**: `LeanPcsOpenPlaced`, from the levels' and the final level's placed
-  statements on every accepted level.
+`lean_pcs_open(nsel, crec, point, oodp, tabs)` verifies one opening proof: it writes the shape
+record, hints the scalars, seeds the sponge from the claim's record, runs the levels, the final
+level and the glued weights, and checks the terminal's equation. `lean_pcs_open_placed`:
+`LeanPcsOpenPlaced`, from the levels' and the final level's placed statements. Its ten callees are
+composed (`completeAt_flatDemO`) at the honest valuation, on the honest words of the chain of
+accepted levels (`openDat`), and the node is read back into its shape, its pops and its exactness.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -61,8 +54,8 @@ namespace OpenDat
 
 variable {D : OpenDat} {n : ℕ}
 
-/-- **`lean_pcs_open` is complete, placed, on the honest words of an accepted opening proof**: from the
-levels' and the final level's placed statements, on a layout holding the tables, the claim's
+/-- **`lean_pcs_open` is complete, placed, on the honest words of an accepted opening proof**: from
+the levels' and the final level's placed statements, on a layout holding the tables, the claim's
 record, its point and the out-of-domain point, by a tree of the shape `openShp n` that pops the
 scalars then every level's Merkle hints and is exact at every node, within the shape's words. -/
 theorem placed (hDR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
@@ -387,9 +380,9 @@ theorem openDat_rec {n : ℕ} {claim : LeanPcs.Claim} {H0 : LevelHonest}
 
 /-! ## The end theorem -/
 
-/-- **`lean_pcs_open` is complete, placed, on every accepted opening proof** (`LeanPcsOpenPlaced`): from the
-placed statement of `lean_pcs_level` on every accepted level before the final one and of `lean_pcs_final` on
-every accepted final level. -/
+/-- **`lean_pcs_open` is complete, placed, on every accepted opening proof** (`LeanPcsOpenPlaced`):
+from the placed statement of `lean_pcs_level` on every accepted level before the final one and of
+`lean_pcs_final` on every accepted final level. -/
 theorem lean_pcs_open_placed (hDR : B1.VerifySub.DeployedRuns cert)
     (hlev : ∀ (H : LevelHonest) (n i : ℕ), 16 ≤ n → n ≤ 32 → i + 1 < levelCount n → H.Ok n i →
       LeanPcsLevelPlaced cert H n i)
