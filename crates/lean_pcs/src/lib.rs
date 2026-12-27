@@ -1,6 +1,9 @@
 //! leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round error of each
 //! verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
 //!
+//! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit `78afe6408383550547aee57392aa265bd4aabab7`: a claim, an
+//! opening and a statement have the same bytes there and here.
+//!
 //! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
 //! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
 //!

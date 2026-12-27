@@ -80,7 +80,7 @@ inline_fn pcsTailStart (odd : Nat) (st blk : Word) : Sponge × Cells × Shifted 
     keccak_row [st[GEN ^ 0] + blk[GEN ^ 0], st[GEN] + blk[GEN], st[GEN ^ 2] + blk[GEN ^ 2], st[GEN ^ 3] + blk[GEN ^ 3], st[GEN ^ 4] + blk[GEN ^ 4], st[GEN ^ 5] + blk[GEN ^ 5], st[GEN ^ 6] + blk[GEN ^ 6], st[GEN ^ 7] + blk[GEN ^ 7], st[GEN ^ 8] + blk[GEN ^ 8]] prev (cap := st[9:13]) (out_odd := 1) (state := 1)
     return (.state prev, prev[9:13], ⟨blk, 8⟩)
 
-/-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, 0x1F, added to the cell after the message's last byte: one byte 0x9F with the last block's 0x80 when the message ends one byte short of a block, and a block of padding alone, j = 0, when it ends on one. Returns the first three cells of its state. -/
+/-- SHAKE256 of the message whose whole block pairs are absorbed in the state at `st`, with `blk` the message cells after them and `pad` the padding's first byte, 0x1F, added to the cell after the message's last byte, a statement's count byte before it: one byte 0x9F with the last block's 0x80 when the message ends one byte short of a block. Returns the first three cells of its state. -/
 guest_fn pcsShakeTail (sel : Nat) (st blk pad : Word) : Word × Word × Word := do
   let j := sel % 9
   let odd := sel / 9
@@ -272,15 +272,15 @@ guest_fn pcsPack (lanes cells nG : Word) : Unit := do
     let packed ← val (lanes[(i * i : Ex)] + Y_TOWER * lanes[(i * i * GEN : Ex)])
     cells[i] := packed
 
-/-- What the hash of a statement of k claims needs: g to its whole cells of hashes, k's parity, g to the last lane, the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: SHAKE256's padding byte, at byte 8 when the last lane is alone in that cell. At k = 6 the input is two whole blocks, and the tail one block of padding alone. Returns them in that order. -/
+/-- What the hash of a statement of k claims needs: g to its whole cells of hashes, k's parity, g to the last lane, the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: the count byte k, at byte 8 when the last lane is alone in that cell, then SHAKE256's padding byte. The input, 33 + 40 k bytes, never ends on a block, so both are in the last block. Returns them in that order. -/
 inline_fn pcsStatementShape (k : Nat) : Ex × Nat × Ex × Ex × Ex × Nat := do
   let half := 5 * k / 2
-  let whole := (32 + 40 * k) / 136
+  let whole := (33 + 40 * k) / 136
   let off := 8 * (k % 2)
   let j := 2 + half - 17 * whole / 2
-  return (GEN ^ half, k % 2, GEN ^ (5 * k - 1), GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), 31 * 2 ^ (8 * off))
+  return (GEN ^ half, k % 2, GEN ^ (5 * k - 1), GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), k * 2 ^ (8 * off) + 31 * 2 ^ (8 * off + 8))
 
-/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the first 40 bytes of SHAKE256 of the statement tag and the 40 k bytes, its five lanes written to slot[0..3] two a cell. Returns nothing. -/
+/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the first 40 bytes of SHAKE256 of the statement tag, the 40 k bytes and the count byte k, its five lanes written to slot[0..3] two a cell. Returns nothing. -/
 guest_fn pcsStatement (hl slot ksel : Word) : Unit := do
   assert log ksel < PCS_MAX_CLAIMS
   -- Arms that are all inlined calls, as in `pcs_claim`.
@@ -299,7 +299,7 @@ guest_fn pcsStatement (hl slot ksel : Word) : Unit := do
   let pairsG := sh[3]
   let sel := sh[4]
   let pad := sh[5]
-  -- The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell.
+  -- The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell (`pad`, the count byte and the padding, is added to that cell).
   let msg ← B.heapBuf (PCS_STMT_CELLS + 3)
   msg[GEN ^ 0] := PCS_STATEMENT_TAG_0
   msg[GEN] := PCS_STATEMENT_TAG_1

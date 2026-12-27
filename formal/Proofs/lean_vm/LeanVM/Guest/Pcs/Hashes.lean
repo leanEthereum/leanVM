@@ -16,7 +16,8 @@ import LeanVM.Protocol.KeccakHash
 
 `h40With` is the SHAKE256-320 hash of the tag padded to `32` bytes, then the data.
 
-* `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s;
+* `statementWith_keccakF1600`: the statement of a list of claims is `h40` of their `h40`s and
+  their count;
 * `oodPointWith_keccakF1600`, `claimSeedWith_keccakF1600`: an opening's out-of-domain point, one
   Keccak-256 hash a coordinate, and its seed, Keccak-f[1600] of leanVM's seed input from the
   SHAKE256-320 hash of the claim's bytes.
@@ -49,12 +50,13 @@ theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak
 /-! ## The statement of a list of claims -/
 
 /-- **The statement of a list of claims over Keccak-f[1600]** is the tagged hash of the claims'
-tagged hashes. -/
+tagged hashes, then their count, one byte. -/
 theorem statementWith_keccakF1600 (claims : List Bytes) (h1 : 1 ≤ claims.length)
     (h16 : claims.length ≤ maxClaimsPerStatement) :
     statementWith (M := Id) keccakF1600 claims =
       some (h40 "leanPCS-statement".toUTF8.toList
-        (claims.map (h40 "leanPCS-claim".toUTF8.toList)).flatten) := by
+        ((claims.map (h40 "leanPCS-claim".toUTF8.toList)).flatten ++
+          [claims.length.toUInt8])) := by
   rw [statementWith, ite_eq_left ⟨h1, h16⟩, mapM_id]
   rfl
 

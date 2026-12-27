@@ -22,8 +22,8 @@ import Mathlib.Data.List.GetD
 `ksel = g^(k - 1)`: it range checks `ksel`, sets the shape of `k` by a `match`
 (`pcs_statement_shape`), writes the tag's two cells to a heap buffer `msg`, packs the lanes two a
 cell after them (`pcs_pack`), writes the cell after the whole cells (the last lane when `k` is odd,
-else zero), hashes the cells (`pcs_shake`), and writes the state's first two cells and the low
-limb of its third to `slot`.
+else zero), hashes the cells (`pcs_shake`, whose pad adds the count byte `k` to that cell before
+the padding), and writes the state's first two cells and the low limb of its third to `slot`.
 
 * `pkRef`, `ppRef`: `pcs_pack`'s loop and `pcs_pack`; `PackWordAt`, `PackM`: their meanings
   (`pkRef_semC`, `ppRef_sem`); `packAt_iff`: on lanes that are words of `K`, an iteration writes
@@ -248,8 +248,9 @@ def HalfRange (rd : Reader) (half : E) : Prop :=
 
 /-- **`pcs_statement` at `k` claims and the message buffer `msg`**, its callees' relations `Rp` and
 `Rk`: the tag's cells at `msg`, the lanes packed after them, the cell after the whole cells (the
-last lane when `k` is odd, else zero), the hash of the cells at the shape of `k`, and at `slot` its
-first two words and the low limb of the third, whose top limb is zero. -/
+last lane when `k` is odd, else zero), the hash of the cells at the shape of `k`, its pad the count
+byte and the padding's, and at `slot` its first two words and the low limb of the third, whose top
+limb is zero. -/
 def StatementAt (Rp Rk : List E → List E → Prop) (rd : Reader) (hl slot : E) (k : ℕ) (msg : E) :
     Prop :=
   ReadsAt rd msg statementTagCells ∧ HalfRange rd (gen ^ statementHalf k) ∧
@@ -259,28 +260,23 @@ def StatementAt (Rp Rk : List E → List E → Prop) (rd : Reader) (hl slot : E)
         LoadHolds rd (msg * gen ^ statementHalf k) 2 last
     else LoadHolds rd (msg * gen ^ statementHalf k) 2 0) ∧
     ∃ d0 d1 d2, Rk [msg, gen ^ (statementWhole k / 2), gen ^ statementSel k,
-        byteCell (32 + 40 * k) 0x1F] [d0, d1, d2] ∧
+        statementPad k] [d0, d1, d2] ∧
       d2.limb 2 = 0 ∧ ReadsAt rd slot [d0, d1, ofK (d2.limb 0)]
 
 /-- **A statement's shape, as its hash reads it**: for `1 ≤ k ≤ 16` claims, the six words are
 `g` to the whole cells, the parity, `g` to the last lane, `g` to the pairs and to the tail, and
-`0x1F` after the tag and the hashes. -/
+the count byte, then `0x1F`, after the tag and the hashes. -/
 theorem statementShape_words {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
     statementShape k = [gen ^ statementHalf k, word (k % 2) 0, gen ^ (5 * k - 1),
-      gen ^ (statementWhole k / 2), gen ^ statementSel k, byteCell (32 + 40 * k) 0x1F] := by
-  obtain ⟨hK, -, hoff, hov, hsel, hhalf⟩ := statementShape_ok h1 h16
-  have ho : statementOff k = 0 ∨ statementOff k = 2 ∨ statementOff k = 8 ∨ statementOff k = 10 := by
-    rcases hov with h | h
-    · exact Or.inl h
-    · exact Or.inr (Or.inr (Or.inl h))
+      gen ^ (statementWhole k / 2), gen ^ statementSel k, statementPad k] := by
+  obtain ⟨hK, -, hsel, hhalf⟩ := statementShape_ok h1 h16
   rw [statementShape, word_two_pow hhalf, word_gpowM (by omega),
-    word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel,
-    pad_eq (D := 32 + 40 * k) hoff ho]
+    word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel, statementPad_eq h1 h16]
 
 /-- The arm of `k` claims at a valuation. -/
 theorem snArm_iff (ρ : SnName → E) {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
     Cmd.SatList rd ρ (snArm k) ↔
-      ρ .odd = word (k % 2) 0 ∧ ρ .pad = byteCell (32 + 40 * k) 0x1F ∧
+      ρ .odd = word (k % 2) 0 ∧ ρ .pad = statementPad k ∧
         ρ .half = gen ^ statementHalf k ∧
         ρ .lane = gen ^ (5 * k - 1) ∧ ρ .pairs = gen ^ (statementWhole k / 2) ∧
         ρ .sel = gen ^ statementSel k := by
@@ -402,10 +398,10 @@ theorem snRef_sat (pack shake : FnId) (Rp Rk : Reader → List E → List E → 
         LoadHolds rd (msg * gen ^ statementHalf k) 2 last
       else LoadHolds rd (msg * gen ^ statementHalf k) 2 0)
     (hk : Rk rd [msg, gen ^ (statementWhole k / 2), gen ^ statementSel k,
-      byteCell (32 + 40 * k) 0x1F] [d0, d1, d2])
+      statementPad k] [d0, d1, d2])
     (hd2 : d2.limb 2 = 0) (hslot : ReadsAt rd slot [d0, d1, ofK (d2.limb 0)]) :
     Cmd.SatList rd (snVal hl slot (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0)
-      (byteCell (32 + 40 * k) 0x1F) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
+      (statementPad k) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
       (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) msg y' t1' t2' last d0 d1 d2)
       (snRef pack shake Rp Rk).body := by
   obtain ⟨ht0, ht1⟩ := tag_reads.mpr htag

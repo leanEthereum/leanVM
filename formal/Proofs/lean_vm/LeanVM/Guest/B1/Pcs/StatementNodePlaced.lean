@@ -109,17 +109,17 @@ theorem pcsStatementHints_eq (w : List OpenedPcsClaim) :
   exact congrArg₂ List.cons rfl
     (congrArg (fun f ↦ List.flatMap f w) (funext fun o ↦ by obtain ⟨b, p⟩ := o; rfl))
 
-/-- **The three cells written for a statement are the cells of the hash of its claims' hashes**,
-then eight zero bytes. -/
+/-- **The three cells written for a statement are the cells of the hash of its claims' hashes and
+their count**, then eight zero bytes. -/
 theorem pcsWritten_hashes {w : List OpenedPcsClaim} {st : LeanPcs.Statement}
     (hst : LeanPcs.statement (w.map (·.1)) = some st) :
     pcsWritten st = LeanVM.Guest.Prover.cellsOfBytes
-      (h40 statementTag (claimHashes w).flatten ++ List.replicate 8 0) := by
+      (h40 statementTag (statementInput (claimHashes w)) ++ List.replicate 8 0) := by
   have hl := LeanPcs.length_of_statement_eq_some hst
   have hq := statement_eq hl.1 hl.2
   rw [hst] at hq
   obtain rfl := Option.some.inj hq
-  have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
+  have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))
   rw [pcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
   rfl
 

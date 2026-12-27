@@ -402,6 +402,29 @@ theorem pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protocol.Com
     (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) (limb2_byteCell _ _) _ _) hmsg
   rwa [hashState_shake hok hl hdata] at h
 
+/-- **`pcs_shake` on cells that hold a message, a byte after it in the pad, complete and placed**,
+by an exact tree: with the pad a byte `v` below `32` after the message, then `0x1F`, it returns
+the first three cells of SHAKE256's state of the message and the byte. -/
+theorem pcs_shake_sponge_byte_completeAt {cells : List E}
+    {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 32)
+    (hok : ShakeShapeOk (data.length + 1) p s) (hp : p ≤ pcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
+    (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {msgE : ℕ} {Lin : Layout}
+    (hmsg : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ msgE) cells) :
+    CompleteAtFBT Deployed.fs cert 16 fn_idx% «pcs_shake» (fun _ ↦ Lin)
+      [gen ^ msgE, gen ^ p, gen ^ s, byteCell data.length v + byteCell (data.length + 1) 0x1F]
+      (fun _ ↦ Returns [cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 0,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 1,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 2])
+      exT (Deployed.fs fn_idx% «pcs_shake» + (absorbB p + tailWords stailFns)) := by
+  have hpad : (byteCell data.length v + byteCell (data.length + 1) 0x1F).limb 2 = 0 := by
+    rw [limb_add, limb2_byteCell, limb2_byteCell, add_zero]
+  have h := pcs_shake_completeAt (cert := cert)
+    (pad := byteCell data.length v + byteCell (data.length + 1) 0x1F) hp hok.1 hl
+    (fun c hm ↦ htop c (List.mem_of_mem_take hm))
+    (tailTops_of (fun c hm ↦ htop c (List.mem_of_mem_drop hm)) hpad _ _) hmsg
+  rwa [hashState_shake_byte hv hok hl hdata h8] at h
+
 /-- **`pcs_shake`, placed, on cells that hold a message**, an entry of the caller's words: the
 leaf a claim's hash, its seed and a statement's hash are. -/
 theorem pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes} {p s : ℕ}

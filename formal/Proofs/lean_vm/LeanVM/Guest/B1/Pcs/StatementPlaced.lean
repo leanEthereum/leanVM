@@ -25,7 +25,8 @@ import Mathlib.Data.List.GetD
 
 `pcs_statement` writes its message in its own `HeapBuf`: the tag's two cells, the claims' hashes'
 lanes two a cell (`pcs_pack`), then the last lane alone or a zero cell (`statementCells`). It
-hashes the message with `pcs_shake` and writes the statement's three cells at `slot`.
+hashes the message with `pcs_shake`, the count byte in its pad, and writes the statement's three
+cells at `slot`.
 
 Its body is a `match` on `ksel` of constants, then a flat run with a branch on the count's parity.
 At the honest valuation the selector's word is `g^(k - 1)`, so the body walks the flat run at that
@@ -185,11 +186,11 @@ noncomputable def snKids (hashes : List Bytes) (hlE c : ℕ) : List Kid :=
       Returns []⟩,
     ⟨fn_idx% «pcs_shake», true,
       [gen ^ c, gen ^ (statementWhole hashes.length / 2), gen ^ statementSel hashes.length,
-        byteCell (tag32 statementTag ++ hashes.flatten).length 0x1F],
+        statementPad hashes.length],
       [(c, statementCells hashes)],
-      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 0,
-        cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 1,
-        cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 2]⟩]
+      Returns [cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1,
+        cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2]⟩]
 
 /-- **`pcs_statement` is complete, placed**, by a tree that pops nothing and is exact: for `k`
 hashes of `40` bytes, `1 ≤ k ≤ PCS_MAX_CLAIMS`, their lanes at `g^hlE` and the statement's three
@@ -199,7 +200,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     {Lin : Layout}
     (hhl : (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.cellsOfBytes
-      (h40 statementTag hashes.flatten ++ List.replicate 8 0)) ∈ Lin) :
+      (h40 statementTag (statementInput hashes) ++ List.replicate 8 0)) ∈ Lin) :
     CompleteAtDTBR Deployed.fs cert 16 fn_idx% «pcs_statement» Lin
       [gen ^ hlE, gen ^ slotE, gen ^ (hashes.length - 1)] (Returns [])
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
@@ -216,9 +217,9 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     simp only [statementWhole, pcsMaxBlockPairs]; omega
   rw [← hashLanes_words] at hhl
   rw [slotCells_eq] at hslot
-  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 0
-  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 1
-  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ hashes.flatten)) false 2
+  set d0 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 0
+  set d1 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 1
+  set d2 := cellN (spongeState 0x1F (tag32 statementTag ++ statementInput hashes)) false 2
   have key := completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) (find% «pcs_statement»)
     sn_not_loop 16 Lin [gen ^ hlE, gen ^ slotE, gen ^ (k - 1)] [] (pre := snSel (k - 1)) (vs := [])
     hflat haddrs [pcsStmtMsg] (fun _ ↦ [statementCells hashes])
@@ -242,12 +243,14 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     refine ⟨Da.reads_of_memL hL List.mem_cons_self, fun j hj ↦ ?_⟩
     rw [pow_add]
     exact ((statementCells_reads hashes _).mp hm).2.1 j hj
-  · -- `pcs_shake`
-    have h := pcs_shake_sponge_completeAt (cert := cert) hok hpm hlc (statementCells_tops hashes)
-      (statement_holdsBytes hb40)
+  · -- `pcs_shake`, the count byte in its pad
+    have h := pcs_shake_sponge_byte_completeAt (cert := cert) (v := hashes.length)
+      (lt_of_le_of_lt h16 (by decide)) hok hpm hlc (statementCells_tops hashes)
+      (statement_holdsBytes hb40) (by rw [hD]; omega)
       (msgE := fp + Deployed.fs fn_idx% «pcs_statement»)
       (Lin := [(fp + Deployed.fs fn_idx% «pcs_statement», statementCells hashes)])
       fun _ hL ↦ Da.reads_of_memL hL (List.mem_singleton_self _)
+    rw [hD, List.append_assoc] at h
     exact CompleteAtDTBR.mono (T := exT) h (hash_bound _).le fun _ _ _ ↦ trivial
   · -- the callees read the caller's words and the message
     simp only [snKids, List.mem_cons, List.not_mem_nil, or_false] at hkd
@@ -303,7 +306,7 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
   obtain ⟨y', t1', t2', hr'⟩ := range_of_lowDef hlow (k := statementHalf k) (K := pcsStmtCells)
     (by rw [hhalf]; simp only [pcsStmtCells]; omega) (by decide)
   set ρ := snVal (gen ^ hlE) (gen ^ slotE) (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0)
-    (byteCell (32 + 40 * k) 0x1F) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
+    (statementPad k) (gen ^ statementHalf k) (gen ^ (5 * k - 1))
     (gen ^ (statementWhole k / 2)) (gen ^ statementSel k) (gen ^ c) y' t1' t2' last d0 d1 d2 with hρ
   obtain ⟨sKsel, sMsg, sHl, sSlot, sHalf, sCells, sPairs, sSel, sPad, sD0, sD1, sD2, sLane,
     sTail⟩ := snσ ρ
@@ -327,14 +330,14 @@ theorem pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.length
     refine ⟨rfl, rfl, fun _ ↦ ⟨?_, (ho1 rfl).1.symm⟩, rfl, rfl, fun _ ↦ ⟨?_, ?_⟩, trivial⟩
     · simp only [List.map_cons, List.map_nil, sHl, sCells, sHalf, e4, ← pow_add]
       rfl
-    · simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad, hD]
+    · simp only [List.map_cons, List.map_nil, sMsg, sPairs, sSel, sPad]
       rfl
     · rw [(ho2 rfl).1]
       simp only [List.map_cons, List.map_nil, sD0, sD1, sD2]
   -- `pcs_shake`'s relation, from its placed tree
   have hkRel : coreProgram.Rel rd fn_idx% «pcs_shake»
       [gen ^ c, gen ^ (statementWhole k / 2), gen ^ statementSel k,
-        byteCell (32 + 40 * k) 0x1F] [d0, d1, d2] := by
+        statementPad k] [d0, d1, d2] := by
     obtain ⟨R, Dacc, Dk, b', N', hkf⟩ := hKF σ hcm
     rw [hfc] at hkf
     obtain ⟨m1, n1, Rk1, Dk1, -, -, -, m2, n2, Rk2, Dk2, -, -, h2, -⟩ := hkf
@@ -393,7 +396,7 @@ theorem pcs_statement_placed {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
     (h16 : hashes.length ≤ pcsMaxClaims) (hb40 : ∀ x ∈ hashes, x.length = 40) (hlE slotE : ℕ)
     (Lin : Layout) (hhl : (hlE, hashes.flatMap fun x ↦ digestLanes (digestOfBytes x)) ∈ Lin)
     (hslot : (slotE, LeanVM.Guest.Prover.cellsOfBytes
-      (h40 statementTag hashes.flatten ++ List.replicate 8 0)) ∈ Lin) :
+      (h40 statementTag (statementInput hashes) ++ List.replicate 8 0)) ∈ Lin) :
     PlacedAt cert fn_idx% «pcs_statement» Lin
       [VerifySub.ptr hlE, VerifySub.ptr slotE, gen ^ (hashes.length - 1)] (Returns [])
       (.leaf fn_idx% «pcs_statement» []) [] := by

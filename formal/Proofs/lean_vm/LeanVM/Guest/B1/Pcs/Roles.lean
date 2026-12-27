@@ -84,16 +84,23 @@ def ClaimOpeningOut (rd : Reader) (hl : E) (o : OpenedPcsClaim) : Prop :=
 theorem length_h40 (tag x : Bytes) : (h40 tag x).length = 40 := by
   rw [h40_eq, LeanPcs.digestBytes_length]
 
-/-- **The statement of a list of claims**, as the `40` bytes of the hash of their hashes. -/
+/-- **The bytes a statement hashes after its tag**: the claims' hashes in order, then their count,
+one byte. -/
+def statementInput (hashes : List Bytes) : Bytes := hashes.flatten ++ [hashes.length.toUInt8]
+
+/-- **The statement of a list of claims**, as the `40` bytes of the hash of their hashes and their
+count. -/
 theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
     (h16 : claims.length ≤ maxClaimsPerStatement) :
     LeanPcs.statement claims =
-      some (bytesVector 40 (h40 statementTag (claims.map (h40 claimTag)).flatten)) := by
-  have h := statementWith_keccakF1600 claims h1 h16
+      some (bytesVector 40 (h40 statementTag (statementInput (claims.map (h40 claimTag))))) := by
+  have h : statementWith (M := Id) keccakF1600 claims =
+      some (h40 statementTag (statementInput (claims.map (h40 claimTag)))) := by
+    rw [statementWith_keccakF1600 claims h1 h16, statementInput, List.length_map]
+    rfl
   unfold LeanPcs.statement
   rw [h]
-  simp only [statementTag, claimTag]
-  generalize h40 _ (claims.map (h40 _)).flatten = x
+  generalize h40 statementTag (statementInput (claims.map (h40 claimTag))) = x
   rfl
 
 /-! ## The claim: its bytes, its hashes, its out-of-domain point -/

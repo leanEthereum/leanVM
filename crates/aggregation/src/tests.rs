@@ -224,7 +224,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (18, "7fab0c23aa26dad7144cd8da5bf161b347ebb9891a88470a69500ab20c4ba857"),
+        (18, "0f72d9ce78dccf9d6980a0a4163d86e9015cd6fd4f09778b1d7c28e197beaa4c"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2759,9 +2759,9 @@ fn pcs_open_accepts_every_size() {
     }
 }
 
-/// Shapes on a boundary aggregate: a statement of 6 claims, whose hash takes two whole blocks, and one of the most
-/// claims; an opening of `2^22` words, the smallest of four levels, and one of `2^23`, the claim whose hash leaves the
-/// least room in its last block.
+/// Shapes on a boundary aggregate: a statement of 6 claims, whose claim hashes end on a block of its hash, so that
+/// the count byte is alone in the last block, and one of the most claims; an opening of `2^22` words, the smallest of
+/// four levels, and one of `2^23`, the claim whose hash leaves the least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
     let most = lean_pcs::MAX_CLAIMS_PER_STATEMENT;

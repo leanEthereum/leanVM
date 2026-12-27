@@ -540,11 +540,13 @@ def h40With (tag x : Bytes) : M Bytes := do
 
 /-- **The statement of a list of claims**, over `π` (`doc/leanvm`, `sec:pcs-statements`): the hash,
 tagged `leanPCS-statement`, of the `40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in
-order and with duplicates. `none` unless there are `1` to `maxClaimsPerStatement` claims. -/
+order and with duplicates, then of their count, one byte. `none` unless there are `1` to
+`maxClaimsPerStatement` claims. -/
 def statementWith (claims : List Bytes) : M (Option Bytes) :=
   if 1 ≤ claims.length ∧ claims.length ≤ maxClaimsPerStatement then do
     let hashes ← claims.mapM (h40With π "leanPCS-claim".toUTF8.toList)
-    some <$> h40With π "leanPCS-statement".toUTF8.toList hashes.flatten
+    some <$> h40With π "leanPCS-statement".toUTF8.toList
+      (hashes.flatten ++ [claims.length.toUInt8])
   else pure none
 
 end Statement

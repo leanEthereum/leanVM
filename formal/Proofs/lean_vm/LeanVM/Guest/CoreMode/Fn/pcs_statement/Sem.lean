@@ -395,7 +395,7 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «pcs_statement»)
   have h16 : pcsMaxClaims = 16 := rfl
   obtain ⟨hflat, hnd, -, -, hcalls, -⟩ := snSel_parts hr
   have harm : snArmB r = true := List.all_eq_true.mp snArm_all r (List.mem_range.mpr hr)
-  obtain ⟨hok, hlast, -, -, hs64, hh64⟩ := statementShape_ok (k := r + 1) (by omega) (by omega)
+  obtain ⟨hok, hlast, hs64, hh64⟩ := statementShape_ok (k := r + 1) (by omega) (by omega)
   refine
     { own := fun S hS ↦ by rw [hown] at hS; cases hS
       call := fun t g _ _ pre args rets es vs S hwk hS ↦ ?_

@@ -17,8 +17,8 @@ changed at positions spread over the scalars and over the whole proof.
 
 Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
 the Rust's (`statement.bin`), and so are those of 6 and of 16 copies of the first claim
-(`statement6.bin`, `statement16.bin`): six claims end the hashed bytes on a block, and 16 are the
-most.
+(`statement6.bin`, `statement16.bin`): the hashes of six claims end on a block of the hash, so
+their count is alone in the last block, and 16 are the most.
 
 The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.

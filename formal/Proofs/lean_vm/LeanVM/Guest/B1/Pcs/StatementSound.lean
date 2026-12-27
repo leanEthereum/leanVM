@@ -116,7 +116,8 @@ structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
       hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
       (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
       ReadsAt rd slot
-        (LeanVM.Guest.Prover.cellsOfBytes (h40 statementTag hashes.flatten ++ List.replicate 8 0))
+        (LeanVM.Guest.Prover.cellsOfBytes
+          (h40 statementTag (statementInput hashes) ++ List.replicate 8 0))
   tree : ∀ n i, 16 ≤ n → n ≤ 32 → i < levelCount n → TreeSoundW rd C V n i
   shape : ∀ i (hi : i < shapeFns.length) shape rets, C shapeFns[i] [shape] rets →
     rets = [0] ∧ ShapeAt rd shape (pcsMinVars + i)
@@ -359,8 +360,9 @@ theorem pcsSoundW_of
       show e + 1 ≤ 16
       omega
     have hstq := statement_eq h1 h16
-    have hx := length_h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten
-    generalize h40 statementTag ((w.map (·.1)).map (h40 claimTag)).flatten = x at hr hstq hx
+    have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))
+    generalize h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag))) = x
+      at hr hstq hx
     refine ⟨bytesVector 40 x, hstq, ?_, fun o ho ↦ ?_⟩
     · rw [pcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
       exact hr

@@ -60,7 +60,7 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,792 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
+| [`Spec/`](/formal/Spec/)         |          4,793 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
 | [`Security/`](/formal/Security/) |            539 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |         10,794 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`78afe64`](https://github.com/leanEthereum/leanPCS/tree/78afe6408383550547aee57392aa265bd4aabab7).
 
 ```bash
 cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3
