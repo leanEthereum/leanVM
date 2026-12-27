@@ -101,14 +101,20 @@ impl LeanXmssSignature {
 /// `SK.prf` (best effort).
 #[cfg(feature = "std")]
 pub struct LeanXmssExpandedSecretKey {
-    key_seed: SecretKey,
-    sk_prf: SkPrf,
+    secrets: Box<Secrets>,
     public_key: LeanXmssPublicKey,
     tree: Tree,
 }
 
+/// A key's secrets, boxed: moving the key copies the pointer, and leaves no copy of them behind.
 #[cfg(feature = "std")]
-impl Drop for LeanXmssExpandedSecretKey {
+struct Secrets {
+    key_seed: SecretKey,
+    sk_prf: SkPrf,
+}
+
+#[cfg(feature = "std")]
+impl Drop for Secrets {
     fn drop(&mut self) {
         wipe(&mut self.key_seed);
         wipe(&mut self.sk_prf);
@@ -153,15 +159,18 @@ pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafI
         sk.leaf_indices().contains(&leaf_index),
         "leaf index {leaf_index} is outside the pruned key's range"
     );
-    let (pp, root, seed) = (&sk.public_key.public_param, &sk.public_key.merkle_root, &sk.key_seed);
-    let (randomizer, chain_values) =
-        wots_sign(pp, root, seed, &sk.sk_prf, leaf_index, message).expect("an admissible encoding");
-    LeanXmssSignature {
-        leaf_index,
-        randomizer,
-        chain_values,
-        path: sk.tree.path(pp, seed, leaf_index),
-    }
+    let (pp, root) = (&sk.public_key.public_param, &sk.public_key.merkle_root);
+    let Secrets { key_seed, sk_prf } = &*sk.secrets;
+    wiping_stack(|| {
+        let (randomizer, chain_values) =
+            wots_sign(pp, root, key_seed, sk_prf, leaf_index, message).expect("an admissible encoding");
+        LeanXmssSignature {
+            leaf_index,
+            randomizer,
+            chain_values,
+            path: sk.tree.path(pp, key_seed, leaf_index),
+        }
+    })
 }
 
 #[cfg(feature = "std")]
@@ -177,8 +186,10 @@ impl LeanXmssExpandedSecretKey {
             Some((_, cached)) => Tree::load(&public_param, key_seed, b, cached),
         };
         let key = tree.map(|tree| Self {
-            key_seed: *key_seed,
-            sk_prf,
+            secrets: Box::new(Secrets {
+                key_seed: *key_seed,
+                sk_prf,
+            }),
             public_key: LeanXmssPublicKey {
                 merkle_root: tree.root(),
                 public_param,
@@ -193,7 +204,12 @@ impl LeanXmssExpandedSecretKey {
     /// The specification's `keygen S b`: a key with the leaf indices `0..2^b`. `b = 32` is the full key
     /// ([`key_gen`]). Never use one seed with two values of `b`. `None` if `b > 32`.
     pub fn pruned(key_seed: &SecretKey, b: u32) -> Option<Self> {
-        Self::new(key_seed, b, None)
+        wiping_stack(|| Self::new(key_seed, b, None))
+    }
+
+    /// The seed, all of the key.
+    pub fn secret_key(&self) -> &SecretKey {
+        &self.secrets.key_seed
     }
 
     /// The key's leaf indices and one level of its tree, which hold no secret.
@@ -218,7 +234,7 @@ impl LeanXmssExpandedSecretKey {
         if pruned_leaves(b) != Some(leaves) {
             return None;
         }
-        Self::new(key_seed, b, Some((public_key, cached))).filter(|sk| sk.public_key == *public_key)
+        wiping_stack(|| Self::new(key_seed, b, Some((public_key, cached)))).filter(|sk| sk.public_key == *public_key)
     }
 
     pub fn public_key(&self) -> LeanXmssPublicKey {
@@ -412,8 +428,7 @@ mod tests {
             public_param: pp,
         };
         let sk = LeanXmssExpandedSecretKey {
-            key_seed: seed,
-            sk_prf,
+            secrets: Box::new(Secrets { key_seed: seed, sk_prf }),
             public_key: pk,
             tree,
         };

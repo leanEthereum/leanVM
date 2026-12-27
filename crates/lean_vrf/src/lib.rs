@@ -32,7 +32,7 @@
 
 use std::ops::{Range, RangeInclusive};
 
-use keccak256::RATE;
+use keccak256::{RATE, wipe, wiping_stack};
 
 /// Depth of the tree: `2^32` slots, every `u32`.
 pub const VRF_TREE_DEPTH: usize = 32;
@@ -67,15 +67,23 @@ const SECRET_BATCH_LOG: usize = 10;
 const CHUNK_LOG: usize = 16;
 
 /// A seed, its range of slots (every slot unless [`pruned`](Self::pruned)), and its tree from one cached layer up.
+/// Dropping it wipes the seed (best effort).
 #[derive(Clone)]
 pub struct VrfKey {
-    seed: [u8; 32],
+    /// Boxed: moving the key copies the pointer, and leaves no copy of the seed behind.
+    seed: Box<[u8; 32]>,
     /// The range, its end exclusive.
     slots: Range<u64>,
     /// Height of the cached layer.
     level: usize,
     /// The levels from the cached layer up to the root, each its nodes that hold a slot of the range, left to right.
     upper: Vec<Vec<VrfValue>>,
+}
+
+impl Drop for VrfKey {
+    fn drop(&mut self) {
+        wipe(&mut *self.seed);
+    }
 }
 
 /// Prints the range only: the seed is secret.
@@ -96,8 +104,15 @@ impl VrfKey {
 
     /// A key over `slots` only, both ends included, for testnets: its root is not the full tree's.
     /// Building it hashes every slot of the range once. `None` if the range is empty.
-    pub fn pruned(seed: [u8; 32], slots: RangeInclusive<u32>) -> Option<Self> {
-        let slots = span(&slots)?;
+    pub fn pruned(mut seed: [u8; 32], slots: RangeInclusive<u32>) -> Option<Self> {
+        let key = wiping_stack(|| Self::build(&seed, &slots));
+        wipe(&mut seed);
+        key
+    }
+
+    /// [`Self::pruned`], which wipes the stack after it.
+    fn build(seed: &[u8; 32], slots: &RangeInclusive<u32>) -> Option<Self> {
+        let slots = span(slots)?;
         let (level, first, last) = layer(&slots);
         let end = last + 1;
         // A chunk of cached nodes at a time, so that every batched hash fills the permutation's lanes.
@@ -106,7 +121,8 @@ impl VrfKey {
             .step_by(chunk)
             .flat_map(|j| {
                 let below = j << level..(j + chunk as u64).min(end) << level;
-                let (_, mut levels) = subtrees(&seed, &slots, below, level);
+                let (mut secrets, mut levels) = subtrees(seed, &slots, below, level);
+                wipe(secrets.as_flattened_mut());
                 levels.pop().expect("a subtree has a top level")
             })
             .collect();
@@ -115,7 +131,14 @@ impl VrfKey {
 
     /// Rebuilds a key from its seed, its root and a cache from [`Self::cache_to_bytes`], without
     /// hashing the range. `None` if the cache is malformed or does not lead to `root`.
-    pub fn from_cache_bytes(seed: [u8; 32], root: &VrfValue, bytes: &[u8]) -> Option<Self> {
+    pub fn from_cache_bytes(mut seed: [u8; 32], root: &VrfValue, bytes: &[u8]) -> Option<Self> {
+        let key = wiping_stack(|| Self::load(&seed, root, bytes));
+        wipe(&mut seed);
+        key
+    }
+
+    /// [`Self::from_cache_bytes`], which wipes the stack after it.
+    fn load(seed: &[u8; 32], root: &VrfValue, bytes: &[u8]) -> Option<Self> {
         let (first, rest) = bytes.split_first_chunk::<4>()?;
         let (last, nodes) = rest.split_first_chunk::<4>()?;
         let (first_slot, last_slot) = (u32::from_le_bytes(*first), u32::from_le_bytes(*last));
@@ -131,7 +154,7 @@ impl VrfKey {
         // The root pins the cached nodes, not where the range ends inside the first and last: any
         // other range treats a subtree beside one of its end slots wrongly, so that slot fails.
         let opens = |slot: u32| {
-            key.proof(slot)
+            key.prove(slot)
                 .is_some_and(|proof| verify_vrf_proof(root, slot.into(), &proof))
         };
         (key.root() == *root && opens(first_slot) && opens(last_slot)).then_some(key)
@@ -155,15 +178,21 @@ impl VrfKey {
 
     /// The proof of `slot`. `None` outside the range.
     pub fn proof(&self, slot: u32) -> Option<VrfProof> {
+        wiping_stack(|| self.prove(slot))
+    }
+
+    /// [`Self::proof`], which wipes the stack after it.
+    fn prove(&self, slot: u32) -> Option<VrfProof> {
         if !self.slots.contains(&u64::from(slot)) {
             return None;
         }
         let (slot, level) = (u64::from(slot), self.level);
         // The slot's cached subtree, rebuilt once, holds its secret and its siblings below the layer.
         let below = (slot >> level) << level..((slot >> level) + 1) << level;
-        let (secrets, levels) = subtrees(&self.seed, &self.slots, below.clone(), level);
+        let (mut secrets, levels) = subtrees(&self.seed, &self.slots, below.clone(), level);
         let mut proof = [[0; VRF_VALUE_LEN]; VRF_TREE_DEPTH + 1];
         proof[0] = secrets[(slot - below.start) as usize];
+        wipe(secrets.as_flattened_mut());
         for z in 0..VRF_TREE_DEPTH {
             let sibling = (slot >> z) ^ 1;
             proof[z + 1] = if z < level {
@@ -177,9 +206,9 @@ impl VrfKey {
 
     /// The key with `cache`, the nodes at height `level` that hold a slot of `slots`, and the levels above it, each
     /// hashed in one batch.
-    fn cached(seed: [u8; 32], slots: Range<u64>, level: usize, cache: Vec<VrfValue>) -> Self {
+    fn cached(seed: &[u8; 32], slots: Range<u64>, level: usize, cache: Vec<VrfValue>) -> Self {
         let mut key = Self {
-            seed,
+            seed: Box::new(*seed),
             slots,
             level,
             upper: vec![cache],
@@ -203,7 +232,8 @@ impl VrfKey {
 }
 
 /// The secrets of the slots `below` and the levels of the subtrees of height `height` over them, from
-/// the leaves up, each level hashed in one batch. A node above no slot of `range` is its surrogate.
+/// the leaves up, each level hashed in one batch. A node above no slot of `range` is its surrogate. The caller wipes
+/// the secrets.
 fn subtrees(
     seed: &[u8; 32],
     range: &Range<u64>,
@@ -211,12 +241,13 @@ fn subtrees(
     height: usize,
 ) -> (Vec<VrfValue>, Vec<Vec<VrfValue>>) {
     let secrets = secrets(seed, below.clone());
-    let leaves: Vec<_> = below
+    let mut leaves: Vec<_> = below
         .clone()
         .zip(&secrets)
         .map(|(i, secret)| concat::<LEAF_INPUT_LEN>(&[VRF_LEAF_DOMAIN, secret, &i.to_le_bytes()]))
         .collect();
     let mut levels = vec![shake40_each(&leaves)];
+    wipe(leaves.as_flattened_mut());
     for z in 0..=height {
         if z > 0 {
             levels.push(shake40_each(
@@ -243,7 +274,7 @@ fn surrogate(seed: &[u8; 32], level: usize, index: u64) -> VrfValue {
 }
 
 /// The secrets of `slots`, which is not empty: each secret batch holding one, squeezed in lockstep,
-/// one state per batch, as far as the last secret any of them needs.
+/// one state per batch, as far as the last secret any of them needs. The caller wipes them.
 fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
     let batches = slots.start >> SECRET_BATCH_LOG..((slots.end - 1) >> SECRET_BATCH_LOG) + 1;
     // With several batches, each is read in full. A single one stops at the range's end.
@@ -253,19 +284,23 @@ fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
         (slots.end - (batches.start << SECRET_BATCH_LOG)) as usize
     };
     let len = VRF_VALUE_LEN * per_batch;
-    let inputs: Vec<u8> = batches
+    // An iterator of known length: a vector that grows leaves copies behind.
+    let mut inputs: Vec<_> = batches
         .clone()
-        .flat_map(|b| concat::<SECRET_INPUT_LEN>(&[VRF_SECRET_DOMAIN, seed, &b.to_le_bytes()]))
+        .map(|b| concat::<SECRET_INPUT_LEN>(&[VRF_SECRET_DOMAIN, seed, &b.to_le_bytes()]))
         .collect();
     let mut stream = vec![0u8; (batches.end - batches.start) as usize * len];
-    keccak256::shake256_many(&inputs, SECRET_INPUT_LEN, &mut stream, len);
+    keccak256::shake256_many(inputs.as_flattened(), SECRET_INPUT_LEN, &mut stream, len);
+    wipe(inputs.as_flattened_mut());
     let values = stream.as_chunks::<VRF_VALUE_LEN>().0;
-    slots
+    let secrets = slots
         .map(|s| {
             let batch = (s >> SECRET_BATCH_LOG) - batches.start;
             values[batch as usize * per_batch + (s % (1 << SECRET_BATCH_LOG)) as usize]
         })
-        .collect()
+        .collect();
+    wipe(&mut stream);
+    secrets
 }
 
 /// `SHAKE256_40` of each input, batched.

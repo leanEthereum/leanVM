@@ -25,6 +25,7 @@
 
 use std::fmt;
 
+use lean_sphincs::internals::wipe;
 use lean_sphincs::{
     LeanSphincsExpandedSecretKey, LeanSphincsPublicKey, LeanSphincsSignature,
     SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
@@ -137,8 +138,9 @@ impl SecretKey {
     /// The seed is the whole secret. This builds the kept part of the top tree, its first `2^10`
     /// one-time keys, about 629 thousand Keccak permutations, on one thread.
     #[must_use]
-    pub fn from_seed(seed: Seed) -> Self {
+    pub fn from_seed(mut seed: Seed) -> Self {
         let key = LeanSphincsExpandedSecretKey::new(&seed);
+        wipe(&mut seed);
         Self { key }
     }
 

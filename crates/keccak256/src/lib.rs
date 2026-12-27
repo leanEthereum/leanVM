@@ -201,6 +201,28 @@ pub fn wipe<T: Copy + Default>(items: &mut [T]) {
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 }
 
+/// Bytes of the stack that [`wiping_stack`] overwrites: more than any operation on a secret key uses.
+const WIPED_STACK: usize = 64 << 10;
+
+/// Runs `f`, then overwrites the stack it used, up to `WIPED_STACK` bytes. For an operation on a secret: the
+/// permutation is public and invertible, so a state it leaves on the stack gives back the secret that the state
+/// absorbed. Best effort, as [`wipe`]. It does not reach what `f` returns, which must hold a secret behind a pointer.
+// Generic, as are the functions in it, to keep them out of the crate's symbols: see [`hash_secret`].
+pub fn wiping_stack<T>(f: impl FnOnce() -> T) -> T {
+    /// Gives `f` a frame of its own, below the caller's.
+    #[inline(never)]
+    fn run<T>(f: impl FnOnce() -> T) -> T {
+        f()
+    }
+    #[inline(never)]
+    fn overwrite<const LANES: usize>() {
+        core::hint::black_box(&mut [0u64; LANES]);
+    }
+    let value = run(f);
+    overwrite::<{ WIPED_STACK / 8 }>();
+    value
+}
+
 /// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
 /// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`]. For secret input:
 /// the sponge's buffer and state are wiped after use. Only an input shorter than [`RATE`] bytes is absorbed without an
