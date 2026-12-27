@@ -542,7 +542,7 @@ example (v : E) (hints : BatchingHints) :
 /-- A node whose raw claims have a statement, their opening proofs accepted, holds that statement. -/
 example (claims : List OpenedLeanPcsClaim) (st : LeanPcs.Statement)
     (hst : LeanPcs.statement (claims.map (·.claim)) = some st)
-    (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.opening = true) (d : BytecodeClaim)
+    (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.openingProof = true) (d : BytecodeClaim)
     (hints : BatchingHints) :
     LeanPcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, hints⟩ := by
   refine ⟨hv, [st], List.Perm.refl _, ?_⟩
@@ -550,7 +550,7 @@ example (claims : List OpenedLeanPcsClaim) (st : LeanPcs.Statement)
 
 /-- A witness one of whose raw opening proofs is refused holds no statement. -/
 example (s : NodeStatement) (w : NodeWitness) (o : OpenedLeanPcsClaim) (ho : o ∈ w.leanPcsClaims)
-    (hr : LeanPcs.verify o.claim o.opening = false) : ¬ LeanPcsStatementsHeld s w := fun h ↦ by
+    (hr : LeanPcs.verify o.claim o.openingProof = false) : ¬ LeanPcsStatementsHeld s w := fun h ↦ by
   have := h.1 o ho
   rw [hr] at this
   cases this
