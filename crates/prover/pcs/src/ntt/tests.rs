@@ -7,10 +7,22 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
-use super::source::Source;
-use super::stage::transpose_lane_major;
+use super::source::{Lanes, Source};
+use super::stage::{BATCH, Stage, transpose_lane_major};
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
+
+/// `usize::MAX - 7 + 8` wraps to 0.
+#[test]
+#[should_panic(expected = "last.is_some_and")]
+fn stage_fill_rejects_a_residue_that_wraps() {
+    let msg = [F64::ZERO; 8 * 16];
+    let lanes = Lanes {
+        words: &msg,
+        n_lanes: 8,
+    };
+    Stage::new(lanes, 0, 16, 8).fill(&mut [F64::ZERO; BATCH * 8], usize::MAX - 7, 0);
+}
 
 /// Test oracle: fill every replica with a copy of a message held elsewhere.
 fn replicate_rows(data: &mut [F64], msg: &[F64]) {
