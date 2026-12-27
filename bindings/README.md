@@ -72,7 +72,7 @@ Each binding's README has an example. A word is an unsigned 64-bit integer, bit 
 - A commitment opens once: commit again for another point. It holds the words and their encoding until it is opened or released.
 - An aggregation takes the opening proofs of at most one statement, as one list of `(claim, opening proof)` pairs, and verifies them before proving. To prove several statements, prove each in its own aggregation and merge those as children.
 - An aggregate lists the statements it proves, sorted by their bytes, not their claims: keep the claims to check a statement against them.
-- `commit` and `open` run on the prover ([Proving](#proving)), and a process forked after the prover started cannot run them. `verify` and `statement` need no prover.
+- `commit` and `open` run on the prover ([Proving](#proving)); `verify` and `statement` do not.
 
 ## Verified leanSPHINCS notes (Linux)
 

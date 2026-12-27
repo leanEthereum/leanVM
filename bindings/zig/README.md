@@ -102,7 +102,7 @@ defer received.deinit();
 - `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
 - `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
 - `setup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
-- A process forked after the prover started cannot aggregate.
+- A process forked after the prover started cannot aggregate, commit or open.
 
 ## leanPCS
 

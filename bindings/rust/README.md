@@ -70,7 +70,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 - `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
-- `setup(threads)`: see [Proving](../README.md#proving). A process forked after the prover started cannot aggregate.
+- `setup(threads)`: see [Proving](../README.md#proving). A process forked after the prover started cannot aggregate, commit or open.
 
 ## leanPCS
 
