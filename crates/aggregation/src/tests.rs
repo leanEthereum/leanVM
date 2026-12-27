@@ -2179,8 +2179,8 @@ fn size_budget_weighs_each_input() {
     assert!(!refused(&children, x(186), s(2), 0));
     children[0] = two;
     assert!(refused(&children, x(186), s(2), 0));
-    // A raw opening weighs 12500, here 15 in a statement given twice. None is verified before the refusal, so their
-    // proofs are left empty.
+    // A raw opening proof weighs 12500, here 15 in a statement given twice. None is verified before the refusal, so
+    // their proofs are left empty.
     let (claim, _) = opening(16, 0);
     let valued = |i| PcsClaim {
         value: verifier::E::new(i, 0, 0),
@@ -2393,7 +2393,8 @@ fn malformed_raw_signatures_are_errors() {
     }
 }
 
-/// A statement of `k` copies of one claim of `2^16` words, each with its opening: the statements of different `k` differ.
+/// A statement of `k` copies of one claim of `2^16` words, each with its opening proof: the statements of different `k`
+/// differ.
 fn statement_of_copies(k: usize) -> Vec<(PcsClaim, Vec<u8>)> {
     vec![opening(16, 0); k]
 }
@@ -2572,7 +2573,7 @@ fn verify_refuses_repeated_or_unsorted_statements() {
     }
 }
 
-/// A claim on `2^n` random words and its opening, the same for the same `n` and `seed`.
+/// A claim on `2^n` random words and its opening proof, the same for the same `n` and `seed`.
 fn opening(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed << 8 | n as u64);
     let mut word = || rand::Rng::random::<u64>(&mut rng);
@@ -2674,7 +2675,7 @@ fn the_guest_refuses_too_many_raw_openings() {
     let opening = opening(16, 0);
     let second = [opening.clone()];
     let slot = lean_pcs_cells(&statement_of(&second));
-    let witness = super::lean_pcs_openings::lean_pcs_hints(&second).expect("an honest opening");
+    let witness = super::lean_pcs_openings::lean_pcs_hints(&second).expect("an honest opening proof");
     FORGE.with(|forge| {
         *forge.borrow_mut() = Some(Box::new(move |hints| {
             let meta = hints.entry_mut("meta", 0);
@@ -2688,7 +2689,7 @@ fn the_guest_refuses_too_many_raw_openings() {
     let statements = vec![vec![opening; 16]];
     let refused = refusal(
         aggregate_lists(&[], vec![], vec![], statements, OutputClaims::All),
-        "17 raw openings",
+        "17 raw opening proofs",
     );
     assert_refused_at(&refused, "main", "assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1");
 }
@@ -2741,7 +2742,7 @@ fn lean_pcs_leaf_refusal((hints, public_input): &(Hints, [F192; 2]), forge: &dyn
     run.err().map(|refused| refused.to_string())
 }
 
-/// A node of one raw statement, `k` copies of a claim on `2^n` words with its opening, aggregates and verifies.
+/// A node of one raw statement, `k` copies of a claim on `2^n` words with its opening proof, aggregates and verifies.
 fn assert_statement_aggregates(k: usize, n: usize) {
     let statement = vec![opening(n, 0); k];
     let (claims, proof) =
@@ -2750,9 +2751,9 @@ fn assert_statement_aggregates(k: usize, n: usize) {
     assert!(proof.verify(&claims), "{k} claims on 2^{n} words");
 }
 
-/// A leaf of one opening of every size aggregates.
+/// A leaf of one opening proof of every size aggregates.
 #[test]
-#[ignore = "proving the largest openings takes much memory and time"]
+#[ignore = "aggregating the largest opening proofs takes much memory and time"]
 fn pcs_open_accepts_every_size() {
     for n in lean_pcs::MIN_VARIABLES..=lean_pcs::MAX_VARIABLES {
         assert_statement_aggregates(1, n);
@@ -2760,8 +2761,8 @@ fn pcs_open_accepts_every_size() {
 }
 
 /// Shapes on a boundary aggregate: a statement of 6 claims, whose hash takes two whole blocks, and one of the most
-/// claims; an opening of `2^22` words, the smallest of four levels, and one of `2^23`, the claim whose hash leaves the
-/// least room in its last block.
+/// claims; an opening proof of `2^22` words, the smallest of four levels, and one of `2^23`, the claim whose hash
+/// leaves the least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
     let most = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
@@ -2770,11 +2771,11 @@ fn statements_and_sizes_on_block_boundaries_aggregate() {
     }
 }
 
-/// The guest refuses an opening under another claim. A claim's bytes are hinted, so a changed lane of the root, or a
-/// changed limb of the out-of-domain value, of a coordinate of the point or of the value, is another claim: its hash
-/// seeds another transcript, which fails a grind of the opening, before the statement is written. A root lane outside
-/// `K` is refused sooner, where the guest rebuilds the lane from its bytes. An opening of `2^16` words, whose level 0
-/// walks one window, and one of `2^19`, whose level 0 walks two.
+/// The guest refuses an opening proof under another claim. A claim's bytes are hinted, so a changed lane of the root,
+/// or a changed limb of the out-of-domain value, of a coordinate of the point or of the value, is another claim: its
+/// hash seeds another transcript, which fails a grind of the opening proof, before the statement is written. A root
+/// lane outside `K` is refused sooner, where the guest rebuilds the lane from its bytes. An opening proof of `2^16`
+/// words, whose level 0 walks one window, and one of `2^19`, whose level 0 walks two.
 #[test]
 fn pcs_open_refuses_another_claim() {
     let grind = "assert rebuilt * GEN ^ nbits == lane";
@@ -2802,9 +2803,9 @@ fn pcs_open_refuses_another_claim() {
     }
 }
 
-/// The guest refuses a changed opening of `2^n` words: every scalar of the transcript, cells of rows, siblings and cap
-/// nodes, each limb of a level-0 row's cell where its leaf's hash pins it, the low limb of every cap node under a
-/// hashed one, the flags of the cap, a query's slot, every other tie of its path and other owners of the level it
+/// The guest refuses a changed opening proof of `2^n` words: every scalar of the transcript, cells of rows, siblings
+/// and cap nodes, each limb of a level-0 row's cell where its leaf's hash pins it, the low limb of every cap node under
+/// a hashed one, the flags of the cap, a query's slot, every other tie of its path and other owners of the level it
 /// meets an earlier path at. From `2^19` words on, the forged ties and owners include merges above a path's first
 /// window.
 fn pcs_open_refuses_forgeries(n: usize) {
@@ -2820,14 +2821,14 @@ fn pcs_open_refuses_forgeries(n: usize) {
             "n = {n}: {what}: a check refuses: {refused}"
         );
     };
-    // Every scalar the opening reads; the zero padding past them is not read.
+    // Every scalar the opening proof reads; the zero padding past them is not read.
     let read = stream_len(&levels(n));
     for at in 0..read {
         refuses(&format!("scalar {at}"), &|hints| {
             hints.entry_mut("pcs_stream", 0)[at] += F192::ONE
         });
     }
-    // The size whose opening reads the most scalars has no padding.
+    // The size whose opening proof reads the most scalars has no padding.
     if read < stream_cap(&all_levels()) {
         let padded = lean_pcs_leaf_refusal(&leaf, &|hints| hints.entry_mut("pcs_stream", 0)[read] += F192::ONE);
         assert_eq!(padded, None, "the padding is not read");
@@ -2960,7 +2961,7 @@ fn pcs_open_refuses_forgeries(n: usize) {
     }
 }
 
-/// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk one window and two.
+/// Forged opening proofs are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk one window and two.
 #[test]
 fn forged_lean_pcs_opening_hints_are_rejected() {
     for n in [16, 19] {
@@ -2968,18 +2969,19 @@ fn forged_lean_pcs_opening_hints_are_rejected() {
     }
 }
 
-/// Forged openings are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk three windows and four.
+/// Forged opening proofs are refused ([`pcs_open_refuses_forgeries`]) where level 0's paths walk three windows and
+/// four.
 #[test]
-#[ignore = "proving these openings takes much memory"]
+#[ignore = "aggregating these opening proofs takes much memory"]
 fn forged_large_lean_pcs_opening_hints_are_rejected() {
     for n in [25, 31] {
         pcs_open_refuses_forgeries(n);
     }
 }
 
-/// A statement of the most claims, each the opening of `2^32` words, aggregates in one node.
+/// A statement of the most claims, each with an opening proof of `2^32` words, aggregates in one node.
 #[test]
-#[ignore = "the largest node of leanPCS openings"]
+#[ignore = "the largest node of leanPCS opening proofs"]
 fn a_statement_of_the_largest_openings_aggregates() {
     assert_statement_aggregates(lean_pcs::MAX_CLAIMS_PER_STATEMENT, lean_pcs::MAX_VARIABLES);
 }

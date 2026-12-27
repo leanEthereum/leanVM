@@ -210,7 +210,7 @@ fn public_api_lean_pcs() {
     assert_eq!(wanted.len(), lean_pcs::STATEMENT_BYTES);
     let too_many = vec![openings[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
     assert!(statement(&too_many).is_none());
-    // One aggregation takes a statement of the most claims as raw openings.
+    // One aggregation takes a statement of the most claims as raw opening proofs.
     assert_eq!(lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS, lean_pcs::MAX_CLAIMS_PER_STATEMENT);
     // A claim is built from its parts.
     let claim = &openings[0].0;
@@ -224,7 +224,7 @@ fn public_api_lean_pcs() {
         value: claim.value,
     };
     assert_eq!(&rebuilt, claim);
-    // An opening the native verifier refuses is refused before proving.
+    // An opening proof the native verifier refuses is refused before proving.
     let mut forged = openings[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
     let refused = aggregate(
@@ -237,7 +237,7 @@ fn public_api_lean_pcs() {
         MIN_LOG_INV_RATE,
     );
     assert_eq!(refused.err(), Some(AggregateError::InvalidOpening));
-    // A leaf verifies the openings, and a parent carries the statement up.
+    // A leaf verifies the opening proofs, and a parent carries the statement up.
     let leaf = aggregate(
         &[],
         vec![],

@@ -104,7 +104,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Prove signatures, openings and blobs, then verify the proof. At least one count must be nonzero.
+    /// Prove signatures, opening proofs and blobs, then verify the proof. At least one count must be nonzero.
     Aggregate {
         /// leanXMSS signatures to aggregate.
         #[arg(long, default_value = "0")]
@@ -112,7 +112,7 @@ enum Command {
         /// leanSPHINCS signatures to aggregate.
         #[arg(long, default_value = "0")]
         sphincs: usize,
-        /// leanPCS openings to aggregate, under one statement. Committing and opening them is timed apart.
+        /// leanPCS opening proofs to aggregate, under one statement. Committing and opening are timed apart.
         #[arg(
             long = "leanpcs",
             default_value_t = 0,

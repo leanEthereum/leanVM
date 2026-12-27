@@ -9,7 +9,7 @@ pub enum AggregateError {
     InvalidInput(&'static str),
     /// A raw signature is one the native verifier refuses.
     InvalidSignature,
-    /// A raw leanPCS opening is one the native verifier refuses.
+    /// A raw leanPCS opening proof is one the native verifier refuses.
     InvalidOpening,
     /// A child is invalid: its claim lists are not strictly sorted, its deferred value is not the one its point gives,
     /// or its proof cannot be replayed into the guest's witness. Other invalid children make proving fail

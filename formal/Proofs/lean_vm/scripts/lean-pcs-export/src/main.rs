@@ -1,5 +1,5 @@
-//! `leanvm-export-lean-pcs <output dir> [n...]`: leanPCS's openings, written to the files `cli/LeanPcsDiff.lean` reads
-//! (`scripts/export-lean-pcs-rust.sh`, which documents them).
+//! `leanvm-export-lean-pcs <output dir> [n...]`: leanPCS's opening proofs, written to the files `cli/LeanPcsDiff.lean`
+//! reads (`scripts/export-lean-pcs-rust.sh`, which documents them).
 
 use lean_pcs::{
     DIGEST_BYTES, EXT_BYTES, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, commit,
@@ -11,7 +11,8 @@ use verifier::{E, VerifierError};
 
 const SEED: u64 = 0x01ea_49c5;
 
-/// The sizes `n` of the openings when the arguments name none: the smallest size with 2, with 3 and with 4 levels.
+/// The sizes `n` of the opening proofs when the arguments name none: the smallest size with 2, with 3 and with 4
+/// levels.
 const DEFAULT_SIZES: [usize; 3] = [16, 17, 22];
 
 /// The proofs with one byte changed in the first size's `cases.txt`: those whose byte is anywhere in the proof, and
@@ -30,7 +31,7 @@ fn write(dir: &Path, name: &str, bytes: &[u8]) {
 
 /// `claim.bin` and `proof.bin`, after the Rust verifier accepts them.
 fn write_opening(dir: &Path, (claim, proof): &(PcsClaim, Vec<u8>)) {
-    assert!(verify(claim, proof), "the Rust verifier accepts the opening");
+    assert!(verify(claim, proof), "the Rust verifier accepts the opening proof");
     write(dir, "claim.bin", &claim.encode());
     write(dir, "proof.bin", proof);
 }
@@ -78,14 +79,14 @@ fn accepts(claim: &[u8], proof: &[u8]) -> bool {
     PcsClaim::decode(claim).is_some_and(|claim| verify(&claim, proof))
 }
 
-/// `cases.txt`: the opening and changes to its claim and to its proof, each with the Rust's verdict. `flips` counts
-/// those that change one byte anywhere in the proof, and those that change one among the scalars.
+/// `cases.txt`: the opening proof, then changes to its claim and to its bytes, each with the Rust's verdict. `flips`
+/// counts those that change one byte anywhere in the proof, and those that change one among the scalars.
 fn write_cases(dir: &Path, claim: &PcsClaim, proof: &[u8], flips: (usize, usize)) {
     use Edit::{Append, Cut, Insert, Xor};
     let (n, bytes) = (claim.n(), claim.encode());
     let config = config(n).expect("a size of leanPCS");
     // The verifier reads the scalars, nonces and roots from the front, and the openings from the back.
-    let front = EXT_BYTES * replay(claim, proof).expect("an accepted opening").scalars.len();
+    let front = EXT_BYTES * replay(claim, proof).expect("an accepted opening proof").scalars.len();
     // The root of level 1 follows the fold rounds of level 0, each two scalars and, under a grind, a nonce.
     let sixth_word = EXT_BYTES * config.folds[0] * (2 + usize::from(config.fold_grinding_bits[0] != 0)) + DIGEST_BYTES;
     assert_eq!(proof[sixth_word..sixth_word + 8], [0; 8], "the sixth word of a root");
@@ -154,7 +155,8 @@ fn sizes(args: impl Iterator<Item = String>) -> Vec<usize> {
     if named.is_empty() { DEFAULT_SIZES.into() } else { named }
 }
 
-/// Writes the opening of `2^n` words at a point to `out/<n>/`, with its cases ([`write_cases`]), and returns its claim.
+/// Writes the opening proof of `2^n` words at a point to `out/<n>/`, with its cases ([`write_cases`]), and returns its
+/// claim.
 fn export(out: &Path, n: usize, flips: (usize, usize)) -> PcsClaim {
     let mut rng = StdRng::seed_from_u64(SEED + n as u64);
     let words: Vec<u64> = (0..1usize << n).map(|_| rng.random()).collect();

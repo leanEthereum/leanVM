@@ -877,7 +877,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
         );
         c.positions(lv) * (path / QUERY_WINDOW_BITS + 1)
     });
-    // The guest's leanPCS openings share these buffers and tables with the stacked opening.
+    // The guest's checks of leanPCS opening proofs share these buffers and tables with the stacked opening.
     let lean_pcs_most =
         |f: fn(&lean_pcs_openings::LeanPcsLevel) -> usize| lean_pcs_shapes.iter().flatten().map(f).max().unwrap();
     ph.set(
@@ -892,7 +892,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     );
     let max_cols = most(|c, lv| c.log_message_columns[lv]);
     ph.set("LIG_LOG_MSG_COLS_CAP", max_cols);
-    // The final polynomial's variables, a stacked opening's or a leanPCS opening's.
+    // The final polynomial's variables, a stacked opening's or a leanPCS opening proof's.
     ph.set(
         "YR_LOG_CAP",
         most(|c, _| c.yr_log_len()).max(lean_pcs_openings::final_variables_cap(lean_pcs_shapes)),
@@ -923,7 +923,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F192::from(v.inv())));
 }
 
-/// The guest's leanPCS openings (`pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
+/// The guest's leanPCS opening proofs (`pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
 /// size, a level's value at `size * PCS_MAX_LEVELS + level`.
 fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_openings::LeanPcsLevel>]) {
     let max_levels = shapes.iter().map(Vec::len).max().unwrap();

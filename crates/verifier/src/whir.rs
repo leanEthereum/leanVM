@@ -40,7 +40,7 @@ const WHIR_QUERIES: [[&[usize]; MAX_STACKED_LOG - MIN_STACKED_LOG + 1]; MAX_LOG_
     [&[56,32,22], &[56,32,22], &[56,32,23], &[56,32,23], &[56,32,23,17], &[56,32,23,17], &[56,32,23,18], &[56,32,23,18], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,14], &[56,32,23,18,15], &[56,32,23,18,15,12], &[57,32,23,18,15,12], &[57,33,23,18,15,12]],
 ];
 
-/// The shape of the opening of `2^log_n` words: each level's fold count, rate exponent, query count and fold grind.
+/// The shape of a WHIR opening of `2^log_n` words: each level's fold count, rate exponent, query count and fold grind.
 pub struct WhirConfig {
     pub log_n: usize,
     pub log_inv_rates: Vec<usize>,
