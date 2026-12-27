@@ -149,7 +149,7 @@ private theorem pcsLevelHints_name {openings : List LeanPcs.Opening} :
   · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
     exact pcsQueryPushes_name p hp
 
-private theorem pcsStatementHints_name {openings : List (Bytes × Proof)} :
+private theorem pcsStatementHints_name {openings : List OpenedPcsClaim} :
     ∀ p ∈ Hints.pcsStatementHints openings, SlotPop p := by
   intro p hp
   unfold Hints.pcsStatementHints at hp

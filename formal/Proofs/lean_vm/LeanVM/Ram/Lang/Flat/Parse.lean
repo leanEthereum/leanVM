@@ -476,6 +476,22 @@ instance : Parse BatchingHints where
   parse := parseBatchingHints
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
+/-- A leanPCS claim with its opening: the claim's bytes, the opening. -/
+def parseOpenedPcsClaim : Array ℕ → ℕ → Option (OpenedPcsClaim × ℕ) :=
+  via (fun c : OpenedPcsClaim ↦ (c.claim, c.opening)) fun y ↦ ⟨y.1, y.2⟩
+
+instance : Parse OpenedPcsClaim where
+  parse := parseOpenedPcsClaim
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+
+/-- A raw leanPCS statement: the statement, its claims. -/
+def parseRawPcsStatement : Array ℕ → ℕ → Option (RawPcsStatement × ℕ) :=
+  via (fun r : RawPcsStatement ↦ (r.statement, r.claims)) fun y ↦ ⟨y.1, y.2⟩
+
+instance : Parse RawPcsStatement where
+  parse := parseRawPcsStatement
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+
 /-- A node's witness: the children, the signatures, the raw leanPCS statements, the DA matrix, the
 batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=

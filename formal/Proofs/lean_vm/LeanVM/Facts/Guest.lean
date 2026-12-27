@@ -74,7 +74,7 @@ noncomputable def work (s : NodeStatement) (w : NodeWitness) : Work where
   rawXmss := w.xmssSignatures.length
   rawSphincs := w.sphincsSignatures.length
   rawPcs := w.pcsStatements.length
-  rawPcsOpenings := (w.pcsStatements.map (·.2.length)).sum
+  rawPcsOpenings := (w.pcsStatements.map (·.claims.length)).sum
   rawDa := (w.daMatrix.map fun _ ↦ 1).getD 0
   rawDaRows := (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0
   rawDaPad := (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0

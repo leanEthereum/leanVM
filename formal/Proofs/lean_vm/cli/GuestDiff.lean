@@ -91,9 +91,10 @@ def nodeRel (c : Case) : List (String × Bool) :=
   held w.children "leanSPHINCS" "signature" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
-  held w.children "leanPCS" "statement" s.claims.pcs w.pcsStatements (fun statement openings =>
-      LeanPcs.statement (openings.map (·.1)) == some statement &&
-        openings.all fun (claim, proof) => LeanPcs.verify claim proof)
+  held w.children "leanPCS" "statement" s.claims.pcs
+    (w.pcsStatements.map fun raw => (raw.statement, raw.claims)) (fun statement claims =>
+      LeanPcs.statement (claims.map (·.claim)) == some statement &&
+        claims.all fun opened => LeanPcs.verify opened.claim opened.opening)
     (·.statement.claims.pcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
@@ -122,7 +123,8 @@ def limits (c : Case) : List (String × Bool) :=
   ([(s!"at most {Batch.maxRecursions} children", w.children.length ≤ Batch.maxRecursions),
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
-        w.xmssSignatures.length w.sphincsSignatures.length (w.pcsStatements.map (·.2.length)).sum
+        w.xmssSignatures.length w.sphincsSignatures.length
+        (w.pcsStatements.map (·.claims.length)).sum
         (w.children.map fun ch => ch.statement.claims.xmss.length +
           ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))

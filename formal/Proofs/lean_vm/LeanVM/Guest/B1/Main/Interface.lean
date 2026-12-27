@@ -215,7 +215,7 @@ theorem pcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement
   rw [pcsAt, e, Pcs.pcsWritten_eq, pcsStatementOfCells_written]
 
 /-- **The statement in the slot a raw leanPCS check wrote** is the statement of its claims. -/
-theorem pcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List (Bytes × Proof)}
+theorem pcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List OpenedPcsClaim}
     (h : Pcs.PcsStatementOut rd (p * gen ^ (slotLen * s)) w) :
     LeanPcs.statement (w.map (·.1)) = some (pcsAt rd p s) ∧
       ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true := by

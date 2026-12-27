@@ -77,9 +77,9 @@ def statementOfBytes? (bytes : List UInt8) : Option LeanPcs.Statement :=
   if h : bytes.length = 40 then some ⟨bytes.toArray, by simpa using h⟩ else none
 
 /-- A raw leanPCS statement's claims in order, each its bytes with its opening. -/
-abbrev Openings := List (Bytes × Proof)
+abbrev Openings := List OpenedPcsClaim
 
-def openingsR : R Openings := many do return (← bytesR, ← bytesR)
+def openingsR : R Openings := many do return ⟨← bytesR, ← bytesR⟩
 
 /-- A claim: its key's 40 bytes (`to_bytes`), read by `key`, then its message's 40. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
@@ -188,7 +188,7 @@ def caseR : R Case := do
   expect "raw_xmss"; let xmss ← many rawXmssR
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "raw_pcs"
-  let pcs ← many do return (← decodedR statementOfBytes?, ← openingsR)
+  let pcs : List RawPcsStatement ← many do return ⟨← decodedR statementOfBytes?, ← openingsR⟩
   expect "da_witness"; let da ← daR
   expect "batch"
   let bc ← many eR

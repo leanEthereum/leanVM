@@ -166,13 +166,14 @@ theorem length_encode_claimProof_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (claim : LeanPcs.PcsClaim) (hsz : claim.point.length = n) (root : LeanPcs.Digest320)
     (xs : List E) (os : List (List LeanPcs.Opening))
     (hos : (os.map List.length).sum = LeanPcs.openQueryCount n) :
-    (encode (claim.encode, LeanPcs.proofOfRead n root xs os)).length ≤ 913364 := by
+    (encode (⟨claim.encode, LeanPcs.proofOfRead n root xs os⟩ : OpenedPcsClaim)).length ≤
+      913364 := by
   have hp := LeanPcs.length_proofOfRead_count_le h16 h32 root xs os
   have hs := LeanPcs.openScalars_le h16 h32
   have hc := LeanPcs.openQueryCount_le h16 h32
   rw [hos] at hp
-  rw [encode_prod, List.length_append, length_encode_proof, length_encode_proof,
-    claim.encode_length hsz]
+  show (encode claim.encode ++ encode (LeanPcs.proofOfRead n root xs os)).length ≤ 913364
+  rw [List.length_append, length_encode_proof, length_encode_proof, claim.encode_length hsz]
   omega
 
 /-- **A claim of a raw leanPCS statement with its opening, encoded**, whatever the frames hold: at
@@ -196,7 +197,7 @@ theorem length_encode_pcsOpening_le (rd : Reader) (V : FrameMap) (hl tabs : E) :
 /-- **The raw leanPCS statements, encoded**: `41` numbers a statement, and at most `c` for each of
 its claims with its opening. -/
 theorem length_encode_pcsStatements_le (c : ℕ) :
-    ∀ l : List (LeanPcs.Statement × List (Bytes × Proof)),
+    ∀ l : List RawPcsStatement,
       (∀ e ∈ l, ∀ o ∈ e.2, (encode o).length ≤ c) →
       (encode l).length ≤ 1 + 41 * l.length + c * (l.map (·.2.length)).sum := by
   intro l h

@@ -77,7 +77,7 @@ def hashPtr (hl : E) (c : ℕ) : E := hl * gen ^ (5 * c)
 
 /-- **What `pcs_claim_opening(hl, tabs)` establishes for a claim's bytes and its opening**: the
 claim's hash lies at `hl`, and the opening is accepted. -/
-def ClaimOpeningOut (rd : Reader) (hl : E) (o : Bytes × Proof) : Prop :=
+def ClaimOpeningOut (rd : Reader) (hl : E) (o : OpenedPcsClaim) : Prop :=
   HashAt rd hl (h40 claimTag o.1) ∧ LeanPcs.verify o.1 o.2 = true
 
 /-- A tagged hash has `40` bytes. -/
@@ -139,7 +139,7 @@ theorem claimOpeningOut_of_open {rd : Reader} {n : ℕ} {hl : E} {claim : PcsCla
     (hh : ReadsAt rd hl (digestLanes (claimRecOf claim).hash))
     (hr : OpenRun n claim xs os) :
     ClaimOpeningOut rd hl
-      (claim.encode, proofOfRead n claim.commitment.root xs os) :=
+      ⟨claim.encode, proofOfRead n claim.commitment.root xs os⟩ :=
   ⟨hh, hr.verify⟩
 
 /-! ## Fold rounds -/

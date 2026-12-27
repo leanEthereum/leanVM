@@ -163,7 +163,7 @@ private theorem pcsOpeningOf_congr (rd : Reader) (hl tabs : E) :
   have h32 : pcsMinVars + m ≤ 32 := by
     have : m < 17 := hm
     show 16 + m ≤ 32; omega
-  refine Prod.ext rfl (congrArg (proofOfRead _ _ _) ?_)
+  refine congrArg (LeanVM.Node.OpenedPcsClaim.mk _) (congrArg (proofOfRead _ _ _) ?_)
   exact List.map_congr_left fun i hi ↦
     pcsLevelOf_congr h rd h16 h32 _ tabs (List.mem_range.mp hi)
 

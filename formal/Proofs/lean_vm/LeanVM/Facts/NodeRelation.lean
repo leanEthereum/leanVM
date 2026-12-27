@@ -67,24 +67,24 @@ theorem _root_.LeanVM.LeanPcs.length_of_statement_eq_some {claims : List Bytes}
   · cases h
 
 theorem PcsStatementsHeld.raw_statement (h : PcsStatementsHeld statement witness)
-    {raw : LeanPcs.Statement × List (Bytes × Proof)} (hraw : raw ∈ witness.pcsStatements) :
-    LeanPcs.statement (raw.2.map (·.1)) = some raw.1 :=
+    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
+    LeanPcs.statement (raw.claims.map (·.claim)) = some raw.statement :=
   (h.1 raw hraw).1
 
 theorem PcsStatementsHeld.raw_verify (h : PcsStatementsHeld statement witness)
-    {raw : LeanPcs.Statement × List (Bytes × Proof)} (hraw : raw ∈ witness.pcsStatements) :
-    ∀ opening ∈ raw.2, LeanPcs.verify opening.1 opening.2 = true :=
+    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
+    ∀ opened ∈ raw.claims, LeanPcs.verify opened.claim opened.opening = true :=
   (h.1 raw hraw).2
 
-/-- A raw leanPCS statement has `1` to `LeanPcs.maxClaimsPerStatement` openings. -/
+/-- A raw leanPCS statement has `1` to `LeanPcs.maxClaimsPerStatement` claims. -/
 theorem PcsStatementsHeld.raw_length (h : PcsStatementsHeld statement witness)
-    {raw : LeanPcs.Statement × List (Bytes × Proof)} (hraw : raw ∈ witness.pcsStatements) :
-    1 ≤ raw.2.length ∧ raw.2.length ≤ LeanPcs.maxClaimsPerStatement := by
+    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
+    1 ≤ raw.claims.length ∧ raw.claims.length ≤ LeanPcs.maxClaimsPerStatement := by
   have hl := LeanPcs.length_of_statement_eq_some (h.raw_statement hraw)
   rwa [List.length_map] at hl
 
 theorem PcsStatementsHeld.isSubMultiset (h : PcsStatementsHeld statement witness) :
-    IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.1) ++
+    IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.statement) ++
       (witness.children.map (·.statement.claims.pcs)).flatten) :=
   h.2
 

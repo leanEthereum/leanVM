@@ -283,30 +283,31 @@ theorem regions_lt (hl : GuestLimits s w) : rX s w + rY s w + rP s w < 2 ^ 20 :=
 
 /-! ## The raw claims' slots -/
 
-/-- **Raw claim `i` takes slot `(slotsOf p)[i]` of its plan's table, which holds it.** -/
-theorem raw_slot {α β : Type} [BEq α] [LawfulBEq α] (D : List α) (R : List (α × β)) (Cs : List (List α))
-    {i : ℕ} (hi : i < R.length) :
-    ∃ hk : i < (slotsOf (coveragePlan D (R.map (·.1)) Cs)).length,
-      (D ++ (coveragePlan D (R.map (·.1)) Cs).duplicates)[(slotsOf (coveragePlan D (R.map (·.1)) Cs))[i]]? =
-        some R[i].1 := by
-  obtain ⟨hk', hs, e, hc⟩ := plan_raw D (R.map (·.1)) Cs (k := i) (by simpa using hi)
+/-- **Raw claim `i` takes slot `(slotsOf p)[i]` of its plan's table, which holds it**, the claim
+`f` reads of raw item `i`. -/
+theorem raw_slot {α β : Type} [BEq α] [LawfulBEq α] (D : List α) (f : β → α) (R : List β)
+    (Cs : List (List α)) {i : ℕ} (hi : i < R.length) :
+    ∃ hk : i < (slotsOf (coveragePlan D (R.map f) Cs)).length,
+      (D ++ (coveragePlan D (R.map f) Cs).duplicates)[(slotsOf (coveragePlan D (R.map f) Cs))[i]]? =
+        some (f R[i]) := by
+  obtain ⟨hk', hs, e, hc⟩ := plan_raw D (R.map f) Cs (k := i) (by simpa using hi)
   rw [← e, List.getElem_map] at hc
   exact ⟨hs, hc⟩
 
 theorem xslot {i : ℕ} (hi : i < (hRawX s w).length) :
     ∃ hk : i < (slotsOf (xPlan s w)).length,
       (s.claims.xmss ++ (xPlan s w).duplicates)[(slotsOf (xPlan s w))[i]]? = some ((hRawX s w)[i]).1 :=
-  raw_slot _ _ _ hi
+  raw_slot _ Prod.fst _ _ hi
 
 theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
     ∃ hk : i < (slotsOf (sPlan s w)).length,
       (s.claims.sphincs ++ (sPlan s w).duplicates)[(slotsOf (sPlan s w))[i]]? = some ((hRawS s w)[i]).1 :=
-  raw_slot _ _ _ hi
+  raw_slot _ Prod.fst _ _ hi
 
 theorem pslot {j : ℕ} (hj : j < (hRawP s w).length) :
     ∃ hk : j < (slotsOf (pPlan s w)).length,
       (s.claims.pcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 :=
-  raw_slot _ _ _ hj
+  raw_slot _ RawPcsStatement.statement _ _ hj
 
 /-! ## The raw leanXMSS signatures -/
 
@@ -436,7 +437,7 @@ theorem ps_lt {j : ℕ} (hj : j < (hRawP s w).length) : (slotsOf (pPlan s w)).ge
   rwa [List.getD_eq_getElem _ _ hk]
 
 /-- **Raw leanPCS statement `j` is the statement of its claims, and each of its openings is accepted.** -/
-theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List (Bytes × Proof))
+theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : RawPcsStatement)
     {j : ℕ} (hj : j < (hRawP s w).length) :
     LeanPcs.statement (((hRawP s w).getD j d0).2.map (·.1)) = some ((hRawP s w).getD j d0).1 ∧
       ∀ o ∈ ((hRawP s w).getD j d0).2, LeanPcs.verify o.1 o.2 = true := by
@@ -457,7 +458,7 @@ theorem ps_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
 
 /-- **The leanPCS table holds raw statement `j`'s five cells at its slot.** -/
 theorem ps_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
-    (d0 : LeanPcs.Statement × List (Bytes × Proof)) {j : ℕ} (hj : j < (hRawP s w).length) :
+    (d0 : RawPcsStatement) {j : ℕ} (hj : j < (hRawP s w).length) :
     ReadsAt rd (gen ^ (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w)).getD j 0))
       (LeanVM.Guest.Prover.pcsStatementCells ((hRawP s w).getD j d0).1) := by
   obtain ⟨hk, hc⟩ := pslot hj
@@ -465,7 +466,7 @@ theorem ps_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
   exact tableP_claim hL hc
 
 /-- The chain's step at raw statement `j`: its claims' count. -/
-theorem ps_opened (d0 : LeanPcs.Statement × List (Bytes × Proof)) {j : ℕ} (hj : j < (hRawP s w).length) :
+theorem ps_opened (d0 : RawPcsStatement) {j : ℕ} (hj : j < (hRawP s w).length) :
     hOpened s w (j + 1) = hOpened s w j + ((hRawP s w).getD j d0).2.length := by
   rw [List.getD_eq_getElem _ _ hj, hOpened_succ s w hj]
 
@@ -476,7 +477,7 @@ theorem ps_regSlot {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < s
 end
 
 /-- **The raw leanPCS statements' honest data.** -/
-def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List (Bytes × Proof)) :
+def rawPD (hn : NodeRelation bytecode iv s w) (d0 : RawPcsStatement) :
     RawPData (hRawP s w).length (rP s w) (hRawX s w).length (hRawS s w).length
       (hPos iv s w fs fp 2) (hPos iv s w fs fp 3)
       (etB (mK0 (hData iv s w) fs fp)) (hLmain fs fp iv s w) where

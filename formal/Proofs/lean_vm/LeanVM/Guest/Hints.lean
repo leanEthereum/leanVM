@@ -142,7 +142,8 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let pr := coveragePlan s.claims.pcs (rawP.map (·.1)) (w.children.map (·.statement.claims.pcs))
+  let pr := coveragePlan s.claims.pcs (rawP.map (·.statement))
+    (w.children.map (·.statement.claims.pcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
@@ -160,7 +161,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.2) ++
+    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.claims) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,

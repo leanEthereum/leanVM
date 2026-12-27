@@ -42,7 +42,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanVM.Guest.B1.Main (Layout)
 
 @[expose] public section
@@ -55,9 +55,9 @@ noncomputable def pcsCallArgs (slotE sqE : ℕ) : List E :=
 /-- **`verify_lean_pcs_statement` is complete on the claims and openings of a statement**, by a
 tree of `T`, popping `hints`, exact at every node, within `B` words. -/
 def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-    (hints : List (Bytes × Proof) → List Pop)
-    (T : List (Bytes × Proof) → Tree → Prop) (B : List (Bytes × Proof) → ℕ) : Prop :=
-  ∀ (st : LeanPcs.Statement) (w : List (Bytes × Proof)),
+    (hints : List OpenedPcsClaim → List Pop)
+    (T : List OpenedPcsClaim → Tree → Prop) (B : List OpenedPcsClaim → ℕ) : Prop :=
+  ∀ (st : LeanPcs.Statement) (w : List OpenedPcsClaim),
     LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
     ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (slotE, pcsWritten st) ∈ Lin →

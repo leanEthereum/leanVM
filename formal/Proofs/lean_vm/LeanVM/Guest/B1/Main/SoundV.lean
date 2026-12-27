@@ -48,13 +48,13 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 /-- **`main`'s witness, decoded from the frame map `V`.** -/
 noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof)
-    (pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)) : NodeWitness :=
+    (pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim) : NodeWitness :=
   decWitVX (fun τ => Sig.xClaimOf (Sig.xMap.rho τ)) (fun τ => Sig.xSigOf (Sig.xMap.rho τ)) (fun τ ρl => Sig.spSigOf (Sig.sphMap.rho τ) ρl)
     Sig.spLayersOf σ rd V piOf pcsOf
 
 /-- **`main`, soundly, its witness decoded from the frame map.** -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
-    (pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)) : Prop :=
+    (pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
       LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
@@ -65,7 +65,7 @@ def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Pro
 /-- **`main` is sound, its witness decoded from the frame map**, given the claim lists' statements,
 `verify_sub`'s with its proof named and `verify_lean_pcs_statement`'s with its claims named. -/
 theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) : main_sound_V bytecode piOf pcsOf :=
   main_sound_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
@@ -75,7 +75,7 @@ theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → Frame
 claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the exponent
 of each cell of the chain `pcs_opened`. -/
 theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →

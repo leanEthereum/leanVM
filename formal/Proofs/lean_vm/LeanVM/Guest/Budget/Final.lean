@@ -74,7 +74,7 @@ statement, `pcsS` per opening. -/
 theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
     (hPw : ∀ j (hj : j < w.pcsStatements.length) (t : Tree), Pws j t →
-      (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t)
+      (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t)
     (rd : Reader) (t : Tree) (args rets : List E) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).Tr t) :
     t.weight ω ≤ (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings := by
@@ -85,7 +85,7 @@ theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Dige
     have hs := hPw j hj t hP
     have hw := H.pcs rd t args rets _ (statementShp_name hs) hv hb hs
       (B1.Pcs.pcsSizes_bounds (hr.pcsStatementsHeld.raw_verify (List.getElem_mem hj)))
-    rw [claimSizes, List.length_map] at hw
+    rw [claimSizes, List.length_map, List.length_map] at hw
     rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hj), List.getElem_map]
     exact hw
   have hT' : B1.Main.LpFrom (fun j => (B1.Main.slotsOf (B1.Main.pPlan s w)).getD j 0) Pws

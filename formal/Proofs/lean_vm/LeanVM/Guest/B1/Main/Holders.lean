@@ -274,7 +274,7 @@ variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 table's slots holding nothing past a statement's `40` bytes (`PcsPadZero`). -/
 theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
     {rx rs rp : ℕ → ℕ} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
-    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List E → List (Bytes × Proof)}
+    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List E → List OpenedPcsClaim}
     (hR : RawSlots rd σ wX wS wP rx rs rp) (hW : MainWriters rd σ K rx rs rp)
     (hpad : PcsPadZero rd σ) {c : ℕ} (hc : c < lg σ 9) :
     [(K c).p0, (K c).p1] = digestCells (statementDigest (decIv σ) (kidStmt rd σ c)) := by
@@ -441,7 +441,7 @@ theorem writer {r k : ℕ} (hr : r ≤ 2) (hk : k < byRegion (LXS σ) (LSS σ) (
 
 variable {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
   {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-  {wP : List E → List E → List (Bytes × Proof)}
+  {wP : List E → List E → List OpenedPcsClaim}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
@@ -610,7 +610,7 @@ theorem pcs_raw_step (hR : RawSlots rd σ wX wS wP rx rs rp) {j A : ℕ}
 
 /-- The claims the raw leanPCS statements before the `j`-th open. -/
 noncomputable def openedBefore (rd : Reader) (σ : Val)
-    (wP : List E → List E → List (Bytes × Proof)) (j : ℕ) : ℕ :=
+    (wP : List E → List E → List OpenedPcsClaim) (j : ℕ) : ℕ :=
   ((List.range j).map fun i => (rawPcs rd σ wP i).2.length).sum
 
 omit MF hK hW in
@@ -656,7 +656,7 @@ theorem pcs_raw_verify (hR : RawSlots rd σ wX wS wP rx rs rp) :
   intro raw hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawP_eq] at hj
-  rw [rawPcs_fst]
+  rw [rawPcs_statement]
   exact pcsAt_of_out (pcs_raw_out MF hK hW hR hj)
 
 /-- **A node's raw leanPCS openings are at most `PCS_MAX_OPENINGS`**: the chain's last cell holds
@@ -808,7 +808,7 @@ theorem pcs_covered :
   simp only [regionLo_eq, byRegion_eq, segsOf_rawLo]
   rw [List.map_map, List.map_map, nRawP_eq]
   exact List.map_congr_left fun j _ => by
-    rw [Function.comp_apply, Function.comp_apply, rawPcs_fst, rawPcsSlot_region MF]
+    rw [Function.comp_apply, Function.comp_apply, rawPcs_statement, rawPcsSlot_region MF]
 
 /-- **The decoded witness holds the decoded leanPCS statements** (`PcsStatementsHeld`): each raw
 statement is the one its check wrote in its slot (`pcs_raw_verify`), and the declared statements
@@ -828,7 +828,7 @@ omit hK hW in
 decoded matrix opens; without it, zeros or a child's. -/
 theorem da_rel {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) :
     (∀ c m, (decWit σ rd wX wS wP wD wV wA).daMatrix = some (c, m) →

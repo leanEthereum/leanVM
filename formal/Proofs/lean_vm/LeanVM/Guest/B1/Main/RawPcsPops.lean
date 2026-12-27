@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (RawPcsStatement)
 open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound atomsIn atoms_of_flat
   holdsList_flat)
 
@@ -126,7 +126,7 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
 
 /-- **The raw leanPCS statements' entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
 theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
-    ∀ (raws : List (LeanPcs.Statement × List (Bytes × Proof))) (slots : List ℕ) (j : ℕ),
+    ∀ (raws : List RawPcsStatement) (slots : List ℕ) (j : ℕ),
       raws.length ≤ slots.length →
       (∀ i, i < raws.length → slot (j + i) = slots.getD i 0) →
       (∀ i (hi : i < raws.length), SameStreams (pp (j + i)) (Hints.pcsStatementHints raws[i].2)) →
@@ -152,7 +152,7 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
 
 /-- **From the counter `1`, a valid tree of `LpFrom` pops the honest pushes' raw leanPCS segment**, stream by stream: statement `i`'s slot the `i`-th of `slots`, its `verify_lean_pcs_statement` tree popping the hints of the `i`-th of `raws`. -/
 theorem lpFrom_pops_honest {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop}
-    (raws : List (LeanPcs.Statement × List (Bytes × Proof))) (slots : List ℕ) (hlen : raws.length ≤ slots.length)
+    (raws : List RawPcsStatement) (slots : List ℕ) (hlen : raws.length ≤ slots.length)
     (hslot : ∀ i, i < raws.length → slot i = slots.getD i 0)
     (hpp : ∀ i (hi : i < raws.length), ∀ t, Pps i t →
       SameStreams (t.pops coreProgram rd) (Hints.pcsStatementHints raws[i].2))

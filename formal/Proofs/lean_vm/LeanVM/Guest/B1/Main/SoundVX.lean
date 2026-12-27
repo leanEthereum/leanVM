@@ -96,7 +96,7 @@ instance : Nonempty KidRec :=
 accepts its proof for the decoded child's statement under the decoded IV. -/
 theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c))
@@ -153,7 +153,7 @@ theorem kids_called (hm : MemOk rd)
 /-- **What `main_sound_C` reads of a run of `main`'s body**: its facts, the children's records, the raw
 checks' windows and the claim tables' writers. -/
 theorem main_world {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
-    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List E → List (Bytes × Proof)}
+    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -188,7 +188,7 @@ theorem daDigestHeld_of_cases {s : NodeStatement} {w : NodeWitness}
 
 /-- **The decoded DA digest is held** (`DaDigestHeld`, from `da_rel`). -/
 theorem da_held {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ) :
     DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
@@ -196,7 +196,7 @@ theorem da_held {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.S
 
 /-- **Every decoded child is proven** (`ChildrenProven`, from `kid_sub`). -/
 theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
@@ -213,7 +213,7 @@ theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × Le
 leaf's zero point, or the batching of the children's claims (`aggregate_claims`' contract). -/
 theorem deferred_batched {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
@@ -302,7 +302,7 @@ theorem main_sound_C {bytecode : List K}
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
@@ -328,7 +328,7 @@ theorem main_rawPcsCapped_C {bytecode : List K} (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
@@ -364,7 +364,7 @@ noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
     (spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature)
     (layersOf : Val → FrameMap → ℕ → Sig.LName → E) (σ : Val) (rd : Reader)
     (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof)
-    (pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)) : NodeWitness :=
+    (pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim) : NodeWitness :=
   decWit σ rd (fun args => (clOf (V fn_idx% «main_loop3» args []),
       sigOf (V fn_idx% «main_loop3» args [])))
     (fun args => (LeanSphincsClaim.ofCells
@@ -449,7 +449,7 @@ theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
 
 /-- **A raw leanPCS statement's check, off the frame map**: `CalleesWC.pcs` at the claims and openings its
 frame holds (`pcsOf`), given `verify_lean_pcs_statement`'s statement. -/
-theorem pcsOut_ofV {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)} (hpcs : Pcs.PcsSoundW pcsOf)
+theorem pcsOut_ofV {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim} (hpcs : Pcs.PcsSoundW pcsOf)
     {rd : Reader} (hm : MemOk rd) {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) {slot bb0 : E} {rets : List E}
     (h : C fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets) (hpre : Pcs.PcsPre rd [slot, bb0]) :
@@ -472,7 +472,7 @@ theorem pcsOut_ofV {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof
 /-- **The callees' contracts off the frame map**: the witness functions `decWitVX` reads satisfy
 `CalleesWC`, given the checks' statements. -/
 theorem calleesWC_ofV {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
@@ -519,7 +519,7 @@ and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), 
 `verify_sub`'s with its proof named and `verify_lean_pcs_statement`'s with its claims named, at a
 run whose `sp_layer` calls are in its relation (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
@@ -541,7 +541,7 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
 claims of `decWitVX`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the
 exponent of each cell of the chain `pcs_opened`. -/
 theorem main_rawPcsCapped_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List (Bytes × Proof)}
+    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)

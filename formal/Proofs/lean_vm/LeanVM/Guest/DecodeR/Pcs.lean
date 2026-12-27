@@ -41,7 +41,8 @@ namespace LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Pcs LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Located LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile (Bytes Proof besideAt)
+open LeanVM.Protocol.Compile (Bytes besideAt)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanPcs
 
 @[expose] public section
@@ -278,23 +279,23 @@ def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
 /-- **One claim of a statement and its opening** (`pcsOpeningOf`), off its `pcs_claim_opening`
 call at `hl`. -/
 def pcsOpeningR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
-    (hl tabs : E) : Bytes × Proof :=
+    (hl tabs : E) : OpenedPcsClaim :=
   let cw := siteWords d L (frR d (fn_idx% «pcs_claim_opening») [hl, tabs] []) T.pcsWords 3 4
   let n := pcsMinVars + logGTR d (cw.getD 0 0) pcsNSizes
   let ow := siteWords d L
     (frR d (fn_idx% «pcs_open») [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [])
     T.pcsWords 7 6
-  (claimBytesL n (digestAtLanesR d L (cw.getD 2 0))
+  ⟨claimBytesL n (digestAtLanesR d L (cw.getD 2 0))
       (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5))
       (wordsFromR d L ((cw.getD 1 0).limb 0) n)
       (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 6)),
     proofOfRead n (digestAtLanesR d L (cw.getD 2 0))
       (wordsFromR d L ((ow.getD 3 0).limb 0) (openScalars n))
-      (pcsLevelsR T d L n ow tabs (levelCount n) 0))
+      (pcsLevelsR T d L n ow tabs (levelCount n) 0)⟩
 
 /-- Claims `c, c + 1, …` of a statement, `m` of them. -/
 def pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
-    (hl tabs : E) : ℕ → ℕ → List (Bytes × Proof)
+    (hl tabs : E) : ℕ → ℕ → List OpenedPcsClaim
   | 0, _ => []
   | m + 1, c =>
     pcsOpeningR T d L (hashPtr hl c) tabs :: pcsOpeningsR T d L hl tabs m (c + 1)
@@ -302,7 +303,7 @@ def pcsOpeningsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
 /-- **The claims and openings a `verify_lean_pcs_statement` call checked, off its frame `fo`**
 (`pcsWitOf`). -/
 def pcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    List (Bytes × Proof) :=
+    List OpenedPcsClaim :=
   let vw := siteWords d L fo T.pcsWords 0 3
   pcsOpeningsR T d L (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) pcsMaxClaims + 1) 0
 

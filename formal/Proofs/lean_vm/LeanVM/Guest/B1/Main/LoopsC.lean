@@ -100,7 +100,7 @@ theorem rawSOut_of_body {C : CallRel} {rd : Reader}
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List E → List (Bytes × Proof))
+    (wP : List E → List E → List OpenedPcsClaim)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the

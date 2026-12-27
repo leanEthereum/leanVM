@@ -417,19 +417,19 @@ in the slot of its mark `base + j`, `base` the raw signatures' count, and the cl
 off its `verify_lean_pcs_statement` call's frame (`pcsWitR`), the call on that slot and the window
 table, returning the quotient of the chain `pcs_opened`'s cells `j + 1` and `j`, by exponents. -/
 def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tp : Array ℕ × Array ℕ) (base j : ℕ) : LeanPcs.Statement × List (Bytes × Proof) :=
+    (tp : Array ℕ × Array ℕ) (base j : ℕ) : RawPcsStatement :=
   let pc := mw T d L (val% «main» "pc_table")
   let op := (mw T d L (val% «main» "pcs_opened")).limb 0
-  (pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
+  ⟨pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
     pcsWitR T d L (frR d (fn_idx% «verify_lean_pcs_statement»)
       [pc * gen ^ (6 * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
       [gen ^ (gLogR d dl₀ (wordR d L (op * addressOfIndex (j + 1))) -
-        gLogR d dl₀ (wordR d L (op * addressOfIndex j)))]))
+        gLogR d dl₀ (wordR d L (op * addressOfIndex j)))])⟩
 
 /-- The raw leanPCS statements `j, j + 1, …`, `n` of them. -/
 def rawPcsListR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (tp : Array ℕ × Array ℕ) (base : ℕ) :
-    ℕ → ℕ → List (LeanPcs.Statement × List (Bytes × Proof))
+    ℕ → ℕ → List RawPcsStatement
   | 0, _ => []
   | n + 1, j => rawPcsR T d L dl₀ tp base j :: rawPcsListR T d L dl₀ tp base n (j + 1)
 

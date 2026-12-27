@@ -27,7 +27,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanVM.Guest.B1.Digest (claimCells slotCells markE)
 
 @[expose] public section
@@ -41,7 +41,7 @@ theorem pcsStatementCells_length (st : LeanPcs.Statement) :
 structure RawPData (nrp P nrx nrs tb op sq : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
   st : ℕ → LeanPcs.Statement
-  wj : ℕ → List (Bytes × Proof)
+  wj : ℕ → List OpenedPcsClaim
   opened : ℕ → ℕ
   slot_lt : ∀ j < nrp, slot j < P
   statement : ∀ j < nrp, LeanPcs.statement ((wj j).map (·.1)) = some (st j)

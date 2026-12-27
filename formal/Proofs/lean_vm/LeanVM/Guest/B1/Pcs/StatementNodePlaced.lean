@@ -68,19 +68,19 @@ variable {cert : FnId → V → ℕ}
 /-! ## The claims' hashes and the statement's hints -/
 
 /-- The hashes of the claims `w`, each of its bytes. -/
-def claimHashes (w : List (Bytes × Proof)) : List Bytes := (w.map (·.1)).map (h40 claimTag)
+def claimHashes (w : List OpenedPcsClaim) : List Bytes := (w.map (·.1)).map (h40 claimTag)
 
 /-- **The words of `verify_lean_pcs_statement`'s buffer `hl`**: the five lanes of each claim's
 hash, in order. -/
-def hlWords (w : List (Bytes × Proof)) : List E :=
+def hlWords (w : List OpenedPcsClaim) : List E :=
   (claimHashes w).flatMap fun x ↦ digestLanes (digestOfBytes x)
 
-theorem hlWords_cons (o : Bytes × Proof) (w : List (Bytes × Proof)) :
+theorem hlWords_cons (o : OpenedPcsClaim) (w : List OpenedPcsClaim) :
     hlWords (o :: w) = digestLanes (digestOfBytes (h40 claimTag o.1)) ++ hlWords w := by
   rw [hlWords, claimHashes, List.map_cons, List.map_cons, List.flatMap_cons]
   rfl
 
-theorem length_hlWords : ∀ w : List (Bytes × Proof), (hlWords w).length = 5 * w.length
+theorem length_hlWords : ∀ w : List OpenedPcsClaim, (hlWords w).length = 5 * w.length
   | [] => rfl
   | o :: w => by
     rw [hlWords_cons, List.length_append, length_digestLanes, length_hlWords w,
@@ -88,7 +88,7 @@ theorem length_hlWords : ∀ w : List (Bytes × Proof), (hlWords w).length = 5 *
     omega
 
 /-- Claim `c`'s hash's lanes lie five cells a claim in the buffer. -/
-theorem readsAt_hlWords {rd : Reader} : ∀ {w : List (Bytes × Proof)} {p : E},
+theorem readsAt_hlWords {rd : Reader} : ∀ {w : List OpenedPcsClaim} {p : E},
     ReadsAt rd p (hlWords w) → ∀ c (hc : c < w.length),
       ReadsAt rd (p * gen ^ (5 * c)) (digestLanes (digestOfBytes (h40 claimTag w[c].1)))
   | [], _, _, c, hc => absurd hc (by simp)
@@ -101,7 +101,7 @@ theorem readsAt_hlWords {rd : Reader} : ∀ {w : List (Bytes × Proof)} {p : E},
       simpa using this
 
 /-- **A raw statement's hints are its claims' count less one, then each claim's.** -/
-theorem pcsStatementHints_eq (w : List (Bytes × Proof)) :
+theorem pcsStatementHints_eq (w : List OpenedPcsClaim) :
     LeanVM.Guest.Prover.pcsStatementHints w =
       [("pcs_claims", [gen ^ (w.length - 1)])] ++
         ((w.flatMap fun o ↦ LeanVM.Guest.Prover.pcsOpeningHints o.1 o.2) ++ []) := by
@@ -111,7 +111,7 @@ theorem pcsStatementHints_eq (w : List (Bytes × Proof)) :
 
 /-- **The three cells written for a statement are the cells of the hash of its claims' hashes**,
 then eight zero bytes. -/
-theorem pcsWritten_hashes {w : List (Bytes × Proof)} {st : LeanPcs.Statement}
+theorem pcsWritten_hashes {w : List OpenedPcsClaim} {st : LeanPcs.Statement}
     (hst : LeanPcs.statement (w.map (·.1)) = some st) :
     pcsWritten st = LeanVM.Guest.Prover.cellsOfBytes
       (h40 statementTag (claimHashes w).flatten ++ List.replicate 8 0) := by
@@ -248,7 +248,7 @@ openings the verifier accepts, on a layout holding the exponent table and the ha
 `hl`, from claim `c`, by a tree of the shape `claimsShp` of the sizes from `c`, popping the
 remaining claims' hints, exact at every node. -/
 theorem stmtLoop_chain (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
-    {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true)
+    {w : List OpenedPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, hlWords w) ∈ Lin) : ∀ t c, c + 1 + t = w.length →
     ∃ v, (claimsShp (pcsSizes (w.drop c))).eval true wcertOf Deployed.fs = some v ∧
@@ -276,7 +276,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cer
     intro c hc vr hvr hlast htail
     have hmem : w[c] ∈ w := List.getElem_mem hc
     obtain ⟨h16, h32⟩ := pcsSizes_bounds hv (claimSize w[c].1)
-      (List.mem_map.mpr ⟨w[c], hmem, rfl⟩)
+      (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨w[c], hmem, rfl⟩, rfl⟩)
     have hvo := openingShp_words h16 h32
     -- the claim's opening, on the caller's words
     have hlen := length_hlWords w
@@ -333,7 +333,7 @@ theorem stmtLoop_chain (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cer
 each opening accepted, by a tree of the shape `claimsShp` of the claims' sizes, popping every
 claim's hints, exact at every node. -/
 theorem stmtLoop_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
-    {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (h1 : 1 ≤ w.length)
+    {w : List OpenedPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (h1 : 1 ≤ w.length)
     (hk : w.length < 2 ^ 34) (sqE hlE : ℕ) (Lin : Layout) (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hhl : (hlE, hlWords w) ∈ Lin) :
     PlacedAt cert fn_idx% «verify_lean_pcs_statement_loop0» Lin
@@ -384,7 +384,7 @@ writes at `slot`, it returns `g^k` for its `k` claims, by a tree of the shape `s
 of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
 hints (`Prover.pcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
-    (st : LeanPcs.Statement) (w : List (Bytes × Proof))
+    (st : LeanPcs.Statement) (w : List OpenedPcsClaim)
     (hst : LeanPcs.statement (w.map (·.1)) = some st)
     (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (sqE slotE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin)

@@ -312,6 +312,12 @@ instance : MachineEncoding Child :=
 instance : MachineEncoding BatchingHints :=
   ⟨fun h ↦ .constructor 0 [encodeValue h.sumcheckMessages, encodeValue h.finalBytecodeValue]⟩
 
+instance : MachineEncoding OpenedPcsClaim :=
+  ⟨fun c ↦ .constructor 0 [encodeValue c.claim, encodeValue c.opening]⟩
+
+instance : MachineEncoding RawPcsStatement :=
+  ⟨fun r ↦ .constructor 0 [encodeValue r.statement, encodeValue r.claims]⟩
+
 instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
     encodeValue w.sphincsSignatures, encodeValue w.pcsStatements, encodeValue w.daMatrix,

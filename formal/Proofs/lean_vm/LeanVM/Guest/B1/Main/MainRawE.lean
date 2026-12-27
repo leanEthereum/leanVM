@@ -151,7 +151,7 @@ theorem rawPD_slot {i : ℕ} (hi : i < (hRawP s w).length) :
 /-- **`MainGoalsRE.rawP`**: `main_loop5` on an honest run within its words, from `verify_lean_pcs_statement`'s
 completeness `hpcsC`: each statement's tree of `T` on its claims within `B` of them, the loop's tree popping `q.pr`,
 the honest pushes' raw leanPCS segment, every node exact. -/
-theorem mainGoalsRE_rawP {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
+theorem mainGoalsRE_rawP {T : List OpenedPcsClaim → Tree → Prop} {B : List OpenedPcsClaim → ℕ}
     (hpcsC : Pcs.PcsCompleteW fs cert Hints.pcsStatementHints T B)
     (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ}
     {Pvs : ℕ → Tree → Prop} {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w)
@@ -164,7 +164,7 @@ theorem mainGoalsRE_rawP {T : List (Bytes × Proof) → Tree → Prop} {B : List
   have hnl : (hRawP s w).length ≤ rP s w := pRaw_le hl.pcsStatementsHeld
   have hwj : ∀ j < (hRawP s w).length, (rawPD fs fp hn (hRawP s w)[0]).wj j = hWj s w j := fun j hj => by
     rw [hWj_of_lt hj]
-    exact congrArg Prod.snd (List.getD_eq_getElem _ _ hj)
+    exact congrArg RawPcsStatement.claims (List.getD_eq_getElem _ _ hj)
   have hG : RawPcsGoalsTBR fs cert (rawPD fs fp hn (hRawP s w)[0])
       (fun rd j t => (T (hWj s w j) t ∧ SameStreams (t.pops coreProgram rd) (Hints.pcsStatementHints (hWj s w j))) ∧
         t.Every (ExactAt coreProgram rd)) (fun j => B (hWj s w j)) := by

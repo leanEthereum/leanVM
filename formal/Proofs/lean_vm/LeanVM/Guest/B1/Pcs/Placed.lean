@@ -83,7 +83,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Guest.B1 LeanVM.Guest.Budget LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -147,21 +147,22 @@ theorem CompleteAtDTBR.placedLoop {fs : FnId → ℕ} {cert : FnId → V → ℕ
 
 /-- The sizes of the claims of a statement, in order: `Budget.claimSizes`, each one's variables as
 the second byte of its bytes. -/
-abbrev pcsSizes (w : List (Bytes × Proof)) : List ℕ := claimSizes w
+abbrev pcsSizes (w : List OpenedPcsClaim) : List ℕ := claimSizes (w.map (·.claim))
 
 /-- **The shape of a statement's check**, at its claims' sizes: `PcsCompleteW`'s `T`. -/
-def pcsT (w : List (Bytes × Proof)) (t : Tree) : Prop :=
+def pcsT (w : List OpenedPcsClaim) (t : Tree) : Prop :=
   (statementShp (pcsSizes w)).Holds coreProgram t
 
 /-- **The words of a statement's check**, its shape's: `PcsCompleteW`'s `B`. -/
-noncomputable def pcsB (w : List (Bytes × Proof)) : ℕ :=
+noncomputable def pcsB (w : List OpenedPcsClaim) : ℕ :=
   ((statementShp (pcsSizes w)).eval true wcertOf LeanVM.Guest.Deployed.fs).getD 0
 
 /-- The sizes of accepted openings are leanPCS's. -/
-theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
+theorem pcsSizes_bounds {w : List OpenedPcsClaim} (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) :
     ∀ n ∈ pcsSizes w, pcsMinVars ≤ n ∧ n ≤ pcsMaxVars := by
   intro n hn
-  obtain ⟨o, ho, rfl⟩ := List.mem_map.mp (show n ∈ w.map fun o ↦ claimSize o.1 from hn)
+  obtain ⟨_, hc, rfl⟩ := List.mem_map.mp (show n ∈ (w.map (·.claim)).map claimSize from hn)
+  obtain ⟨o, ho, rfl⟩ := List.mem_map.mp hc
   have hs := LeanPcs.pcsRead_isSome o.1 o.2
   rw [hv o ho] at hs
   obtain ⟨⟨m, read⟩, hr⟩ := Option.isSome_iff_exists.mp hs
@@ -176,7 +177,7 @@ theorem pcsSizes_bounds {w : List (Bytes × Proof)} (hv : ∀ o ∈ w, LeanPcs.v
 
 /-- **`PcsCompleteW` from the placed lemma of `verify_lean_pcs_statement`.** -/
 theorem pcsCompleteW_of_placed
-    (h : ∀ (st : LeanPcs.Statement) (w : List (Bytes × Proof)),
+    (h : ∀ (st : LeanPcs.Statement) (w : List OpenedPcsClaim),
       LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
         (slotE, pcsWritten st) ∈ Lin →

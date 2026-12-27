@@ -187,7 +187,7 @@ theorem flatPcsStatements_c0_le : ∀ (l : List LeanPcs.Statement) (tail : List 
     constructor <;> dl_omega
 
 /-- An opening: its claim's length and bytes, its proof's length and bytes. -/
-theorem flatPcsOpenings_c0_le : ∀ (l : List (Bytes × Proof)) (tail : List ℕ),
+theorem flatPcsOpenings_c0_le : ∀ (l : List OpenedPcsClaim) (tail : List ℕ),
     (flatPcsOpenings l tail).length < 2 ^ 64 →
     flatPcsOpenings.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatPcsOpenings l tail).length + 54 ∧
@@ -213,7 +213,7 @@ theorem flatPcsOpenings_c0_le : ∀ (l : List (Bytes × Proof)) (tail : List ℕ
     constructor <;> dl_omega
 
 /-- A raw statement: its `40` bytes, its openings' count, its openings. -/
-theorem flatPcsRaws_c0_le : ∀ (l : List (LeanPcs.Statement × List (Bytes × Proof)))
+theorem flatPcsRaws_c0_le : ∀ (l : List RawPcsStatement)
     (tail : List ℕ), (flatPcsRaws l tail).length < 2 ^ 64 →
     flatPcsRaws.c0.price l tail + 150 * l.length + 600 * tail.length ≤
         600 * (flatPcsRaws l tail).length + 54 ∧

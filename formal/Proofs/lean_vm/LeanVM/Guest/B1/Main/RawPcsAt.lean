@@ -41,9 +41,8 @@ namespace LeanVM.Guest.B1.Main
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Protocol.Compile (Bytes Proof)
 open LeanVM.Guest.B1.Digest (claimCells slotCells markE)
-open LeanVM.Node (pcsStatementCells_zero)
+open LeanVM.Node (OpenedPcsClaim pcsStatementCells_zero)
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul)
 open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtLR completeAtLR_tail KidsDTBR kidsBoundL Returns Kid
   regionsOk_of disj_append within_append LowDef)
@@ -429,8 +428,8 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb op sq : ℕ} {Li
 variable {fs cert}
 
 /-- **Each raw statement's call from `verify_lean_pcs_statement`'s completeness**: by a tree of `T` on the statement's claims, popping its hints, exact at every node, within `B` words. -/
-theorem rawPcsGoalsTBR_of_complete {hints : List (Bytes × Proof) → List Pop}
-    {T : List (Bytes × Proof) → Tree → Prop} {B : List (Bytes × Proof) → ℕ}
+theorem rawPcsGoalsTBR_of_complete {hints : List OpenedPcsClaim → List Pop}
+    {T : List OpenedPcsClaim → Tree → Prop} {B : List OpenedPcsClaim → ℕ}
     (hpcsC : Pcs.PcsCompleteW fs cert hints T B) {nrp P nrx nrs tb op sq : ℕ} {Lin : Layout}
     (D : RawPData nrp P nrx nrs tb op sq Lin) :
     RawPcsGoalsTBR fs cert D

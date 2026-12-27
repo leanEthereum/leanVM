@@ -49,7 +49,7 @@ abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
   w.children.map fun c ↦ ⟨statementDigest iv c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- Raw leanPCS statement `j`'s claims' bytes with their openings, none past the last statement. -/
-def hWj (s : NodeStatement) (w : NodeWitness) (j : ℕ) : List (Bytes × Proof) :=
+def hWj (s : NodeStatement) (w : NodeWitness) (j : ℕ) : List OpenedPcsClaim :=
   ((hRawP s w)[j]?.map (·.2)).getD []
 
 theorem hWj_of_lt {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < (hRawP s w).length) :

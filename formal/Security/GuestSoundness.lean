@@ -78,15 +78,17 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
-/-- **Every leanPCS statement is held**: every raw statement is the statement of its claims' bytes,
-in order (`LeanPcs.statement`, so of `1` to `LeanPcs.maxClaimsPerStatement` claims), and each of
-its claims' openings is accepted (`LeanPcs.verify`, on the claim's bytes and the opening); and the
-declared statements are a sub-multiset (`IsSubMultiset`) of the raw statements and the entries of
-the children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). -/
+/-- **Every leanPCS statement is held**: every raw statement's `statement` is the statement of
+its `claims`' bytes, in order (`LeanPcs.statement` of their `claim`s, so of `1` to
+`LeanPcs.maxClaimsPerStatement` claims), and each one's opening is accepted (`LeanPcs.verify`, on
+its `claim` and its `opening`); and the declared statements are a sub-multiset (`IsSubMultiset`) of
+the raw statements' `statement`s and the entries of the children's statements' lists, as the
+signature claims are (`SignatureClaimsHeld`). -/
 def PcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
-  (∀ raw ∈ witness.pcsStatements, LeanPcs.statement (raw.2.map (·.1)) = some raw.1 ∧
-    ∀ opening ∈ raw.2, LeanPcs.verify opening.1 opening.2 = true) ∧
-  IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.1) ++
+  (∀ raw ∈ witness.pcsStatements,
+    LeanPcs.statement (raw.claims.map (·.claim)) = some raw.statement ∧
+    ∀ opened ∈ raw.claims, LeanPcs.verify opened.claim opened.opening = true) ∧
+  IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.statement) ++
     (witness.children.map (·.statement.claims.pcs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
@@ -223,6 +225,8 @@ instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.pcs, c.daDi
 instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
 instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
+instance : Encode OpenedPcsClaim := .via fun c ↦ (c.claim, c.opening)
+instance : Encode RawPcsStatement := .via fun r ↦ (r.statement, r.claims)
 instance : Encode NodeWitness := .via fun w ↦
   (w.children, w.xmssSignatures, w.sphincsSignatures, w.pcsStatements, w.daMatrix,
     w.batchingHints)

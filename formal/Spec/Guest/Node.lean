@@ -157,14 +157,23 @@ structure Child where
   freshClaim : BytecodeClaim
   proof : Proof
 
+/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening. -/
+structure OpenedPcsClaim where
+  claim : Bytes
+  opening : Proof
+
+/-- A raw leanPCS statement, with its claims in order. -/
+structure RawPcsStatement where
+  statement : LeanPcs.Statement
+  claims : List OpenedPcsClaim
+
 structure NodeWitness where
   children : List Child
   /-- The raw leanXMSS signatures, each with its claim. -/
   xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
-  /-- The raw leanPCS statements, each with its claims in order, each claim as its bytes
-  (`LeanPcs.PcsClaim.encode`) with its opening. -/
-  pcsStatements : List (LeanPcs.Statement × List (Bytes × Proof))
+  /-- The raw leanPCS statements. -/
+  pcsStatements : List RawPcsStatement
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints

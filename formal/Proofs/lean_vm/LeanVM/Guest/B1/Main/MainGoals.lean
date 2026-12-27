@@ -61,7 +61,7 @@ def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphi
   w.sphincsSignatures
 
 /-- The raw leanPCS statements, each with its claims' bytes and openings. -/
-def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List (Bytes × Proof)) :=
+def hRawP (_ : NodeStatement) (w : NodeWitness) : List RawPcsStatement :=
   w.pcsStatements
 
 /-- **The claims of the first `j` raw leanPCS statements together**: the exponent of cell `j` of the chain

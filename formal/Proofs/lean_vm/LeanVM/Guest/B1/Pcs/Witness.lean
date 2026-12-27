@@ -73,7 +73,7 @@ namespace LeanVM.Guest.B1.Pcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanVM.Guest.Fast (logGT isFunctionIndex canonIndex)
 open LeanPcs
 
@@ -334,7 +334,7 @@ theorem length_point_claimAt (rd : Reader) (n : ℕ) (point crec : E) :
 /-- **One claim of a statement and its opening**, off its `pcs_claim_opening` call at `hl`: the
 claim's bytes off its record and its point, and the proof written from what its `pcs_open` call
 read, the scalars of its stream and each level's phase. -/
-noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : Bytes × Proof :=
+noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : OpenedPcsClaim :=
   let σc := V (fn_idx% «pcs_claim_opening») [hl, tabs] []
   let nsel := σc (.n (val% «pcs_claim_opening» "nsel"))
   let point := σc (.n (val% «pcs_claim_opening» "point"))
@@ -342,16 +342,16 @@ noncomputable def pcsOpeningOf (rd : Reader) (V : FrameMap) (hl tabs : E) : Byte
   let n := pcsMinVars + logGT nsel pcsNSizes
   let σo := V (fn_idx% «pcs_open»)
     [nsel, crec, point, σc (.n (val% «pcs_claim_opening» "oodp")), tabs] []
-  ((claimAt rd n point crec).encode,
+  ⟨(claimAt rd n point crec).encode,
     proofOfRead n (commitmentAt rd crec).root
       (readN rd (σo (.n (val% «pcs_open» "stream"))) (openScalars n))
-      ((List.range (levelCount n)).map (pcsLevelOf rd V n σo tabs)))
+      ((List.range (levelCount n)).map (pcsLevelOf rd V n σo tabs))⟩
 
 /-! ## A statement -/
 
 /-- **The claims and openings a `verify_lean_pcs_statement` call checked**, off its valuation `σ`:
 as many as its hinted `last = g^(k - 1)` says, claim `c` at `hl · g^(5c)`. -/
-noncomputable def pcsWitOf (rd : Reader) (σ : Val) (V : FrameMap) : List (Bytes × Proof) :=
+noncomputable def pcsWitOf (rd : Reader) (σ : Val) (V : FrameMap) : List OpenedPcsClaim :=
   let hl := σ (.n (val% «verify_lean_pcs_statement» "hl"))
   let tabs := σ (.n (val% «verify_lean_pcs_statement» "tabs"))
   (List.range (logGT (σ (.n (val% «verify_lean_pcs_statement» "last"))) pcsMaxClaims + 1)).map

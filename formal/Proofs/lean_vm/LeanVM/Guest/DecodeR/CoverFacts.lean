@@ -25,7 +25,7 @@ namespace LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
 open LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile (Bytes Proof)
+open LeanVM.Node (OpenedPcsClaim)
 
 @[expose] public section
 
@@ -40,7 +40,7 @@ theorem writers_mark_gpow {rd : Reader} {lxt lst lpt : E} {S : Segs} {X Y Z : �
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
       Pcs.PcsPre rd [slot, tabsW σ] →
       rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets)) :
@@ -61,7 +61,7 @@ theorem mark_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
     (hccl : child_claim_list_digest_sound_Spec) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List E → List (Bytes × Proof)}
+    {wP : List E → List E → List OpenedPcsClaim}
     (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
       Pcs.PcsPre rd [slot, tabsW σ] →
       rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets))
@@ -111,7 +111,7 @@ theorem rawSOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPr
     (Located.unfoldsV_replay Located.placesAgree hv) (hD.layer input t hv) h⟩
 
 /-- The claims and openings of the raw leanPCS check called on `args` and returning `rets`, off its frame. -/
-noncomputable def pcsWitV (t : Execution guestProgram) (args rets : List E) : List (Bytes × Proof) :=
+noncomputable def pcsWitV (t : Execution guestProgram) (args rets : List E) : List OpenedPcsClaim :=
   Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args rets)
     (Located.replayFrameV t.memory)
 

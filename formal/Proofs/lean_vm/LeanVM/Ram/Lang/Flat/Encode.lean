@@ -301,23 +301,23 @@ theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (t
 /-! ## leanPCS statements -/
 
 /-- A raw leanPCS statement's openings, each its claim's bytes and its proof, then `tail`. -/
-def flatPcsOpenings : List (Bytes × Proof) → List ℕ → List ℕ
+def flatPcsOpenings : List OpenedPcsClaim → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail => p.1.length :: flatBytes p.1 (flatProof p.2 (flatPcsOpenings ps tail))
 
-theorem flatPcsOpenings_eq (l : List (Bytes × Proof)) (tail : List ℕ) :
+theorem flatPcsOpenings_eq (l : List OpenedPcsClaim) (tail : List ℕ) :
     l.length :: flatPcsOpenings l tail = encode l ++ tail :=
   listLoop_eq flatPcsOpenings (fun p t ↦ p.1.length :: flatBytes p.1 (flatProof p.2 t))
     (fun p t ↦ by rw [flatProof_eq, flatBytes_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- Raw leanPCS statements, each its `40` bytes and its openings, then `tail`. -/
-def flatPcsRaws : List (LeanPcs.Statement × List (Bytes × Proof)) → List ℕ → List ℕ
+def flatPcsRaws : List RawPcsStatement → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail =>
     flatBytes p.1.toList (p.2.length :: flatPcsOpenings p.2 (flatPcsRaws ps tail))
 
-theorem flatPcsRaws_eq (l : List (LeanPcs.Statement × List (Bytes × Proof))) (tail : List ℕ) :
+theorem flatPcsRaws_eq (l : List RawPcsStatement) (tail : List ℕ) :
     l.length :: flatPcsRaws l tail = encode l ++ tail :=
   listLoop_eq flatPcsRaws
     (fun p t ↦ flatBytes p.1.toList (p.2.length :: flatPcsOpenings p.2 t))

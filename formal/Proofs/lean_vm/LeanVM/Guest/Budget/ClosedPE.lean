@@ -271,7 +271,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.pcsStatements.length),
       Bw s w j ≤ pcsW + pcsWS * w.pcsStatements[j].2.length)
     (hPw : ∀ s w j (hj : j < w.pcsStatements.length) (t : Tree), Pws s w j t →
-      (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t)
+      (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
@@ -348,7 +348,7 @@ theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (
 sizes. -/
 theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.pcsStatements.length)
     {t : Tree} (h : deployedPcsT s w j t) :
-    (statementShp (claimSizes w.pcsStatements[j].2)).Holds coreProgram t := by
+    (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t := by
   have hj' : j < (B1.Main.hRawP s w).length := hj
   have h' : B1.Pcs.pcsT (B1.Main.hWj s w j) t := h
   rw [B1.Main.hWj_of_lt hj'] at h'

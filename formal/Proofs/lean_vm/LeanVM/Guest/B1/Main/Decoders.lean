@@ -106,15 +106,17 @@ def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature
 /-- **The raw leanPCS statement of mark `n_raw_x + n_raw_s + j`**: the statement in its slot of
 the leanPCS table (`rawPcsSlot`, `pcsAt`), with the claims and openings `wP` names at its
 `verify_lean_pcs_statement` call's words (`pcsArgs`, `rawPcsRets`). -/
-noncomputable def rawPcs (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes × Proof))
-    (j : ℕ) : LeanPcs.Statement × List (Bytes × Proof) :=
-  (pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j),
-    wP (pcsArgs rd σ j) (rawPcsRets rd σ j))
+noncomputable def rawPcs (rd : Reader) (σ : Val) (wP : List E → List E → List OpenedPcsClaim)
+    (j : ℕ) : RawPcsStatement :=
+  ⟨pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j),
+    wP (pcsArgs rd σ j) (rawPcsRets rd σ j)⟩
 
 /-- A raw leanPCS statement is the one in its slot. An equation to rewrite with, so that the kernel
 never unfolds `pcsAt`. -/
-theorem rawPcs_fst (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes × Proof)) (j : ℕ) :
-    (rawPcs rd σ wP j).1 = pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j) :=
+theorem rawPcs_statement (rd : Reader) (σ : Val) (wP : List E → List E → List OpenedPcsClaim)
+    (j : ℕ) :
+    (rawPcs rd σ wP j).statement =
+      pcsAt rd (σ (.n (val% «main» "pc_table"))) (rawPcsSlot rd σ j) :=
   rfl
 
 /-- **The witness**: the children, the raw checks by their marks as signatures, the raw leanPCS
@@ -123,7 +125,7 @@ hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List E → List (Bytes × Proof)) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wP : List E → List E → List OpenedPcsClaim) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   { children := (List.range (nKids σ)).map (decKid rd σ wV)
     xmssSignatures := (List.range (nRawX σ)).map (rawXmss σ wX)

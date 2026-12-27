@@ -164,7 +164,7 @@ theorem pcsWritten_tops (st : LeanPcs.Statement) : ∀ x ∈ Pcs.pcsWritten st, 
 
 /-- **The five claim cells of a raw leanPCS statement's slot have zero top limbs**: the three its check
 writes, and the two zeros its iteration writes. -/
-theorem pcsOut_tops {p : E} {o : ℕ} {w : List (Bytes × Proof)} (h : Pcs.PcsStatementOut rd (p * gen ^ o) w)
+theorem pcsOut_tops {p : E} {o : ℕ} {w : List OpenedPcsClaim} (h : Pcs.PcsStatementOut rd (p * gen ^ o) w)
     (h3 : LoadHolds rd p (o + 3) 0) (h4 : LoadHolds rd p (o + 4) 0) :
     ∀ c < claimCells, ∃ x, LoadHolds rd p (o + c) x ∧ x.limb 2 = 0 := by
   obtain ⟨st, -, hr, -⟩ := h
@@ -177,13 +177,13 @@ theorem pcsOut_tops {p : E} {o : ℕ} {w : List (Bytes × Proof)} (h : Pcs.PcsSt
   · exact ⟨0, h4, limb_zero 2⟩
 
 variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-  {wP : List E → List E → List (Bytes × Proof)}
+  {wP : List E → List E → List OpenedPcsClaim}
 
 /-- **What the raw leanPCS statement `j` gives at the offset `o` of the leanPCS table**: the first three cells
 of the slot there hold the statement of the claims `wP` names at its check's words, every opening accepted
 (`Pcs.PcsStatementOut`), the word `nc` its check returned is `g^(their number)`, and the chain `pcs_opened`'s
 cells `j` and `j + 1` hold `base` and `base · nc`. -/
-def RawPcsAt (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes × Proof)) (j o : ℕ) : Prop :=
+def RawPcsAt (rd : Reader) (σ : Val) (wP : List E → List E → List OpenedPcsClaim) (j o : ℕ) : Prop :=
   ∃ nc base : E,
     Pcs.PcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ o)
       (wP [σ (.n (val% «main» "pc_table")) * gen ^ o, tabsW σ] [nc]) ∧
@@ -194,7 +194,7 @@ def RawPcsAt (rd : Reader) (σ : Val) (wP : List E → List E → List (Bytes ×
 mark, and what its check gives: the claim and signature (`wX`, `wS`), or the statement of the claims and
 openings `wP` names (`RawPcsAt`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
-    (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List E → List (Bytes × Proof))
+    (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List E → List OpenedPcsClaim)
     (rx rs rp : ℕ → ℕ) : Prop where
   x : ∀ i < lg σ 2, WindowAt rd (σ (.n (val% «main» "lx_table"))) (LXS σ) (rx i) (markE * gen ^ i) ∧
     Sig.XmssOut rd (σ (.n (val% «main» "lx_table")) * gen ^ rx i) (wX (gen ^ i :: rawXArgs σ)).1

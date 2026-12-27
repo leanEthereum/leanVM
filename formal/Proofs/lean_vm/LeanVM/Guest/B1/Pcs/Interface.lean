@@ -52,7 +52,7 @@ abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS
 
 /-- **What a call returns for the claims `w`**: `g^k` for its `k` claims, which `main` multiplies
 into its chain `pcs_opened` to cap a node's raw openings. -/
-def pcsRets (w : List (Bytes × Proof)) : List E := [gen ^ w.length]
+def pcsRets (w : List OpenedPcsClaim) : List E := [gen ^ w.length]
 
 /-- **The cells `verify_lean_pcs_statement` writes at a slot**: the first three of a statement's
 five (`Prover.pcsStatementCells`), its `40` bytes then eight zero bytes. -/
@@ -86,7 +86,7 @@ theorem length_pcsWritten (st : LeanPcs.Statement) : (pcsWritten st).length = 3 
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
 bytes with its opening: the three cells at `slot` are the first three cells of the statement of the
 claims' bytes, in order, and every opening is accepted. -/
-def PcsStatementOut (rd : Reader) (slot : E) (w : List (Bytes × Proof)) : Prop :=
+def PcsStatementOut (rd : Reader) (slot : E) (w : List OpenedPcsClaim) : Prop :=
   ∃ st : LeanPcs.Statement,
     LeanPcs.statement (w.map (·.1)) = some st ∧
     ReadsAt rd slot (pcsWritten st) ∧
@@ -103,7 +103,7 @@ def PcsPre (rd : Reader) : List E → Prop
 image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
 `coreProgram.Rel`, a run of its body whose `tabs` holds the tables returns `pcsRets` of the claims
 `wOf rd σ V`, and the three cells at its `slot` hold their statement, every opening accepted. -/
-def PcsSoundW (wOf : Reader → Val → FrameMap → List (Bytes × Proof)) : Prop :=
+def PcsSoundW (wOf : Reader → Val → FrameMap → List OpenedPcsClaim) : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) →
       ∀ (σ : Val) (rets : List E),
@@ -125,7 +125,7 @@ theorem pcsPre_of_exp {rd : Reader} {gsq slot : E} (hwin : ExpWinTab rd gsq)
     exact hsplit b hb n hn
 
 /-- The claims a call establishes its statement for are `1` to `LeanPcs.maxClaimsPerStatement`. -/
-theorem PcsStatementOut.length {rd : Reader} {slot : E} {w : List (Bytes × Proof)}
+theorem PcsStatementOut.length {rd : Reader} {slot : E} {w : List OpenedPcsClaim}
     (h : PcsStatementOut rd slot w) : 1 ≤ w.length ∧ w.length ≤ LeanPcs.maxClaimsPerStatement := by
   obtain ⟨st, hst, -, -⟩ := h
   have hl := LeanPcs.length_of_statement_eq_some hst
