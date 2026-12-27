@@ -44,15 +44,17 @@ Each list digest is the hash of that list, five cells an entry, a signature clai
 
 \subsubsection{Checking coverage}
 
-The guest keeps one region of memory for each list: leanXMSS, leanSPHINCS and leanPCS. A region is a run of slots of six cells, an entry's five and then a mark. It starts with the entries the node publishes, which alone enter its list digest, followed by one extra slot, filled by the prover, for each further supporting entry: a duplicate, or one the node does not publish.
+For each list (leanXMSS, leanSPHINCS, leanPCS) the guest keeps a table of slots, six cells each: the five cells of an entry, then one cell for a mark. The table holds the published entries first, then one more slot for every other entry the node verifies, a duplicate or one it does not publish. Only the published entries enter the list digest.
 
-The supporting entries are those of the raw signatures, of the raw statement and of the children's lists. The prover assigns each a slot at an offset the guest checks to lie inside its region, and the guest writes the slot's mark: $1+y^2$ times a power of $\gen$, a distinct one for each supporting entry, or for each child's list whose offsets the guest checks to increase by at least six. An entry's cells have a zero top limb and a mark does not, so two supporting entries that overlapped would need two values in one cell, which write-once memory refuses. The guest requires as many supporting entries as slots, so they tile each region, and every published entry has one.
+Every entry the node verifies must take a slot of its own: the claim of each raw signature, the raw statement, and each entry of a child's list. The guest checks that there are as many of them as slots. So every slot is taken, and every published entry is verified.
 
-A slot holds what its supporting entry proves:
+A slot is taken by writing its mark, at an offset the prover chooses and the guest checks to be inside the table. Memory is write-once and the marks differ, so no slot is taken twice. A mark is $1+y^2$ times a power of $\gen$, with one power for each verified entry, or for each child's list whose offsets the guest checks to increase by at least six. Its top limb is nonzero and an entry cell's is zero, so two slots cannot overlap either.
+
+The entry of a slot is the one verified:
 \begin{itemize}
   \item A raw signature's check writes the claim's five cells, built from the same hinted pieces as the inputs of the hashes it checks: the signature verifies under exactly that key, on that message.
   \item The raw statement's check takes $\nleanpcs$ claims, $1\le\nleanpcs\le16$, verifies the opening proof of each, computes $\leanpcsstmt$ from their hashes, and writes its $40$ bytes and then zeros.
-  \item A child's entry is copied from its slot into the list hashed into the child's statement, whose \texttt{KECCAK} rows read each cell with a zero top limb (\S\ref{sec:vm}), so a signature slot holds the $80$ bytes of a key and a message. The guest checks that every slot of the leanPCS region is zero past its first $40$ bytes.
+  \item A child's entry is copied from its slot into the list hashed into the child's statement, whose \texttt{KECCAK} rows read each cell with a zero top limb (\S\ref{sec:vm}), so a signature slot holds the $80$ bytes of a key and a message. The guest checks that every slot of the leanPCS table is zero past its first $40$ bytes.
 \end{itemize}
 So every published signature claim is backed by a valid signature on its message under its key, and every published leanPCS statement by an accepted opening proof of each of its claims, directly or in a child.
 
