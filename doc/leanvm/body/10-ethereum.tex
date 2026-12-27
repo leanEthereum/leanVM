@@ -44,19 +44,19 @@ Each list digest is the hash of that list, five cells an entry, a signature clai
 
 \subsubsection{Checking coverage}
 
-For each list (leanXMSS, leanSPHINCS, leanPCS) the guest keeps a table of slots, six cells each: the five cells of an entry, then one cell for a mark. The table holds the published entries first, then one more slot for every other entry the node verifies, a duplicate or one it does not publish. Only the published entries enter the list digest.
+A node must show that every entry it publishes was verified: by one of its raw signatures, by its raw statement, or by a child.
 
-Every entry the node verifies must take a slot of its own: the claim of each raw signature, the raw statement, and each entry of a child's list. The guest checks that there are as many of them as slots. So every slot is taken, and every published entry is verified.
-
-A slot is taken by writing its mark, at an offset the prover chooses and the guest checks to be inside the table. Memory is write-once and the marks differ, so no slot is taken twice. A mark is $1+y^2$ times a power of $\gen$, with one power for each verified entry, or for each child's list whose offsets the guest checks to increase by at least six. Its top limb is nonzero and an entry cell's is zero, so two slots cannot overlap either.
-
-The entry of a slot is the one verified:
+For each list, the prover lays out a table of entries, one per slot: first the published ones, which alone enter the list digest, then the others the node verifies (duplicates, and entries it does not publish). Each verified entry is matched with a slot that holds it:
 \begin{itemize}
-  \item A raw signature's check writes the claim's five cells, built from the same hinted pieces as the inputs of the hashes it checks: the signature verifies under exactly that key, on that message.
-  \item The raw statement's check takes $\nleanpcs$ claims, $1\le\nleanpcs\le16$, verifies the opening proof of each, computes $\leanpcsstmt$ from their hashes, and writes its $40$ bytes and then zeros.
-  \item A child's entry is copied from its slot into the list hashed into the child's statement, whose \texttt{KECCAK} rows read each cell with a zero top limb (\S\ref{sec:vm}), so a signature slot holds the $80$ bytes of a key and a message. The guest checks that every slot of the leanPCS table is zero past its first $40$ bytes.
+  \item a raw signature, with a slot holding the key and message its check verified;
+  \item the raw statement, with a slot holding $\leanpcsstmt$, computed from its claims once the opening proof of each is verified;
+  \item each entry of a child's list, read from its slot before the list is hashed into the child's statement.
 \end{itemize}
-So every published signature claim is backed by a valid signature on its message under its key, and every published leanPCS statement by an accepted opening proof of each of its claims, directly or in a child.
+No slot is matched twice, and the guest checks that there are as many verified entries as slots. So every slot is matched, and every published entry was verified.
+
+A match writes a mark next to the slot's entry. Memory is write-once and the marks differ, so a slot cannot be matched twice.
+
+Concretely, a slot is six cells: the entry's five, then the mark. The prover chooses each match's offset, which the guest checks to lie in the table. A mark is $1+y^2$ times a power of $\gen$, one power for each match, or for a whole child's list, whose offsets must then increase. Its top limb is nonzero and an entry cell's is zero, so two matches cannot overlap either. A leanPCS slot is zero past the statement's $40$ bytes.
 
 \subsubsection{Deferred evaluation claims}\label{sec:deferred-claims}
 
