@@ -2,7 +2,7 @@
   LeanVM.Guest.CoreMode.Fn.pcs_shape.CursorDefs
 
   The leanPCS verifier's stream cursor on the rows of the guest's `PCS_*` tables: where a level's
-  cursor stands in the opening's stream, and a residual on cursor values decided at every row.
+  cursor stands in the opening proof's stream, and a residual on cursor values decided at every row.
 -/
 
 module

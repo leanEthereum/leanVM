@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Pcs.Split
 
-  leanPCS's opening split at its terminal check: `whirOpen`, then the terminal's check.
+  leanPCS's opening proof split at its terminal check: `whirOpen`, then the terminal's check.
 -/
 
 module
@@ -14,7 +14,7 @@ public import Spec.Schemes.LeanPcsVerifier
 # `LeanPcs.verifyWhir`, split at its terminal
 
 The sibling of `LeanVM.Guest.B1.Whir.Split` for leanPCS's levels, whose fold rounds grind
-(`foldRounds`). The opening leaves for its terminal what leanVM's does (`WhirEnd`).
+(`foldRounds`). The opening proof leaves for its terminal what leanVM's does (`WhirEnd`).
 
 * `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final `require`,
   returning what the terminal reads (the final level's query checks stay); `whirOpen` also returns

@@ -24,9 +24,9 @@ a raw leanXMSS check's claim and signature off its `main_loop3` iteration's valu
 signature off its `main_loop4` iteration's and its three `sp_layer` calls' (`Sig.spSigOf`,
 `Sig.spLayersOf`; its claim off the five cells the check writes), the DA
 matrix off `da_verify`'s and its callees' (`Da.dvWit`), a raw leanPCS statement's claims and
-openings by `pcsOf` off `verify_lean_pcs_statement`'s, a child proof by `piOf` off `verify_sub`'s
-(B1-d), the batching's hints off `aggregate_claims`' valuation and the memory (`aggHints`). It
-mentions no hash and no verifier.
+opening proofs by `pcsOf` off `verify_lean_pcs_statement`'s, a child proof by `piOf` off
+`verify_sub`'s (B1-d), the batching's hints off `aggregate_claims`' valuation and the memory
+(`aggHints`). It mentions no hash and no verifier.
 
 `main_sound_V bytecode piOf pcsOf`: under any call relation `C` that unfolds at `V`, lies below
 `coreProgram.Rel` and has `sp_layer`'s calls in its relation (`LayerAt`), a run of `main`'s body
@@ -34,8 +34,8 @@ gives the statement of the public input's digest, held by `decWitV σ rd V piOf 
 the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
 `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
 checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
-`main_rawPcsCapped_V`: the run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`, and so is
-the exponent of each cell of its chain `pcs_opened`.
+`main_rawPcsCapped_V`: the run's raw leanPCS opening proofs are at most `PCS_MAX_OPENINGS`, and so
+is the exponent of each cell of its chain `pcs_opened`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -71,9 +71,9 @@ theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → Frame
   main_sound_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
-/-- **`main` caps the node's raw leanPCS openings, its witness decoded from the frame map**: the
-claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the exponent
-of each cell of the chain `pcs_opened`. -/
+/-- **`main` caps the node's raw leanPCS opening proofs, its witness decoded from the frame map**:
+the claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the
+exponent of each cell of the chain `pcs_opened`. -/
 theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)

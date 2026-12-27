@@ -32,7 +32,7 @@ shape, its pops and its exactness (`placedT_flat`).
   `eq_prefix_chain` share a name, a shape and their pops, and the other six names are distinct
   (`openNames_nodup`), so calls of one function have one shape and one list of pops
   (`openKids_same`).
-* `levelHints_split`: an opening's Merkle hints are level `0`'s, the middle levels' and the
+* `levelHints_split`: an opening proof's Merkle hints are level `0`'s, the middle levels' and the
   final level's.
 * **`openNode_placedT`**: a valid node at a valuation whose dispatches are in range, at the
   size's selector, its callees' trees of `OpenKidT`, is placed at `openShp n`, popping the
@@ -247,8 +247,8 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
 
 /-! ## The Merkle hints, by level -/
 
-/-- **An opening's Merkle hints are level `0`'s, the levels' after it before the final one, and
-the final level's**, at two levels or more. -/
+/-- **An opening proof's Merkle hints are level `0`'s, the levels' after it before the final one,
+and the final level's**, at two levels or more. -/
 theorem levelHints_split {ops : List (List LeanPcs.Opening)} (h : 2 ≤ ops.length) :
     ops.flatMap Prover.pcsLevelHints = Prover.pcsLevelHints (ops.headD []) ++
       (ops.tail.dropLast.flatMap Prover.pcsLevelHints ++

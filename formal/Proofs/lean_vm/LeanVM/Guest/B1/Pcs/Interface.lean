@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Pcs.Interface
 
   The interface of B1 for `verify_lean_pcs_statement`: what a call establishes, what its caller
-  establishes, and its soundness statement with its claims and openings named.
+  establishes, and its soundness statement with its claims and opening proofs named.
 -/
 
 module
@@ -24,12 +24,12 @@ import LeanVM.Facts.NodeRelation
 # `verify_lean_pcs_statement`: the interface
 
 `verify_lean_pcs_statement(slot, tabs)` checks one raw leanPCS statement: it reads a count of `1` to
-`PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening as `LeanPcs.verify` does,
-and writes the statement of the claims' bytes to the three cells at `slot`: the first three of a
-statement's five in the leanPCS table, `main` writing the other two (`pcsWritten`).
+`PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening proof as `LeanPcs.verify`
+does, and writes the statement of the claims' bytes to the three cells at `slot`: the first three of
+a statement's five in the leanPCS table, `main` writing the other two (`pcsWritten`).
 
 * `PcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
-  opening;
+  opening proof;
 * `pcsRets w`: what the call returns for them, `g^k` for `k` claims;
 * `PcsPre`: what its caller establishes, the window table and the split tables at `tabs`;
 * `PcsSoundW wOf`: its soundness, the claims named by `wOf` off the valuation, the memory and the
@@ -51,7 +51,7 @@ open LeanVM.Node
 abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS
 
 /-- **What a call returns for the claims `w`**: `g^k` for its `k` claims, which `main` multiplies
-into its chain `pcs_opened` to cap a node's raw openings. -/
+into its chain `pcs_opened` to cap a node's raw opening proofs. -/
 def pcsRets (w : List OpenedPcsClaim) : List E := [gen ^ w.length]
 
 /-- **The cells `verify_lean_pcs_statement` writes at a slot**: the first three of a statement's
@@ -84,8 +84,8 @@ theorem length_pcsWritten (st : LeanPcs.Statement) : (pcsWritten st).length = 3 
     List.length_append, Vector.length_toList, List.length_replicate]
 
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
-bytes with its opening: the three cells at `slot` are the first three cells of the statement of the
-claims' bytes, in order, and every opening is accepted. -/
+bytes with its opening proof: the three cells at `slot` are the first three cells of the statement
+of the claims' bytes, in order, and every opening proof is accepted. -/
 def PcsStatementOut (rd : Reader) (slot : E) (w : List OpenedPcsClaim) : Prop :=
   ∃ st : LeanPcs.Statement,
     LeanPcs.statement (w.map (·.1)) = some st ∧
@@ -99,10 +99,11 @@ def PcsPre (rd : Reader) : List E → Prop
   | [_, tabs] => WinTabs rd tabs ∧ SplitTabs rd tabs
   | _ => False
 
-/-- **`verify_lean_pcs_statement`'s statement, its claims and openings named by `wOf`**: on a memory
-image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
+/-- **`verify_lean_pcs_statement`'s statement, its claims and opening proofs named by `wOf`**: on a
+memory image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
 `coreProgram.Rel`, a run of its body whose `tabs` holds the tables returns `pcsRets` of the claims
-`wOf rd σ V`, and the three cells at its `slot` hold their statement, every opening accepted. -/
+`wOf rd σ V`, and the three cells at its `slot` hold their statement, every opening proof
+accepted. -/
 def PcsSoundW (wOf : Reader → Val → FrameMap → List OpenedPcsClaim) : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) →

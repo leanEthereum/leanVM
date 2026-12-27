@@ -70,7 +70,7 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
     (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("at most DA_MAX_ROWS blobs"))
 }
 
-/// `n` openings of distinct polynomials of `2^variables` words, with their claims. Prints what a commitment and an
+/// `n` opening proofs of distinct polynomials of `2^variables` words, with their claims. Prints what committing and
 /// opening took: the work before the aggregation.
 fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
     let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
@@ -98,7 +98,7 @@ fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
         );
     }
     println!(
-        "  opening size                : {:.1} KiB",
+        "  opening proof size          : {:.1} KiB",
         openings[0].1.len() as f64 / 1024.0
     );
     openings
@@ -113,8 +113,8 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     }
 }
 
-/// Prove signatures, `n_lean_pcs` leanPCS openings of `2^lean_pcs_variables` words and `n_blobs` blobs in one leaf, then
-/// verify it.
+/// Prove signatures, `n_lean_pcs` leanPCS opening proofs of `2^lean_pcs_variables` words and `n_blobs` blobs in one
+/// leaf, then verify it.
 ///
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
 /// passes; see [`bench_harness`] for why the first pass is not
@@ -130,7 +130,7 @@ pub fn run_aggregation(
 ) {
     assert!(
         n_lean_xmss > 0 || n_lean_sphincs > 0 || n_lean_pcs > 0 || n_blobs > 0,
-        "a leaf needs signatures, openings or blobs"
+        "a leaf needs signatures, opening proofs or blobs"
     );
     let trace_span = tracing::info_span!(
         "aggregation",
@@ -143,7 +143,7 @@ pub fn run_aggregation(
     .entered();
     let raw_lean_xmss = signers(0, n_lean_xmss);
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
-    // The openings, under one statement.
+    // The opening proofs, under one statement.
     let raw_lean_pcs = if n_lean_pcs > 0 {
         vec![openings(n_lean_pcs, lean_pcs_variables)]
     } else {
@@ -176,7 +176,7 @@ pub fn run_aggregation(
         inputs.push(format!("{} signatures", describe(n_lean_xmss, n_lean_sphincs)));
     }
     if n_lean_pcs > 0 {
-        inputs.push(format!("{} leanPCS openings", pretty_integer(n_lean_pcs)));
+        inputs.push(format!("{} leanPCS opening proofs", pretty_integer(n_lean_pcs)));
     }
     if n_blobs > 0 {
         inputs.push(format!("{} blobs", pretty_integer(n_blobs)));

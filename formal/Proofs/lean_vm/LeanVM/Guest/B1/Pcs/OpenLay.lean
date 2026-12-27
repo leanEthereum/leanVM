@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenLay
 
-  `pcs_open`'s ten callees on an accepted opening: the words each reads of its caller, and each
-  complete with a demand by a tree of the callees' predicate.
+  `pcs_open`'s ten callees on an accepted opening proof: the words each reads of its caller, and
+  each complete with a demand by a tree of the callees' predicate.
 -/
 
 module
@@ -17,10 +17,10 @@ public import LeanVM.Guest.B1.Pcs.LevelAt
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 
 /-!
-# `pcs_open`'s callees on an accepted opening
+# `pcs_open`'s callees on an accepted opening proof
 
 `pcs_open` allocates seven buffers and makes ten calls. Here are the words of an accepted opening
-(`OpenDat`), where the function's words lie (`OpenAdr`), what the honest words satisfy
+proof (`OpenDat`), where the function's words lie (`OpenAdr`), what the honest words satisfy
 (`OpenDat.Facts`), the layout each callee reads, and the ten callees as `KidO`s, complete with a
 demand by trees of `OpenKidT`.
 
@@ -53,8 +53,8 @@ variable {cert : FnId → V → ℕ}
 /-- The stream's cursor at level `k` of an opening of `2^n` words. -/
 abbrev openCur (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
 
-/-- **The honest words of an accepted opening**: level `0`, the levels after it before the final
-one, the final level, the claim's point, the out-of-domain point, the batching challenge, the
+/-- **The honest words of an accepted opening proof**: level `0`, the levels after it before the
+final one, the final level, the claim's point, the out-of-domain point, the batching challenge, the
 seeds of the second and fourth eq chains, and the words of the buffers `shape`, `stream`, `pt`,
 `acc` and `eqc`. -/
 structure OpenDat where

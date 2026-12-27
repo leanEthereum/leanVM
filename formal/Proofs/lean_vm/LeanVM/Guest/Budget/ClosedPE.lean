@@ -239,8 +239,8 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     exact B1.Main.main_every hv hT hc
 
 /-- **`main` is complete within `mainBudget`, with its pops, every node exact**: raw leanPCS statement `j`'s
-`verify_lean_pcs_statement` words `Bw s w j` within `pcsW` and `pcsWS` per opening, its tree of the shape of a
-statement at its claims' sizes. -/
+`verify_lean_pcs_statement` words `Bw s w j` within `pcsW` and `pcsWS` per opening proof, its tree
+of the shape of a statement at its claims' sizes. -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     {SB SK : FnId → ℕ} {Pws : NodeStatement → NodeWitness → ℕ → Tree → Prop}
     {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
@@ -331,7 +331,7 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 @[expose] public section
 
 /-- **A raw leanPCS statement's words at the deployed instance**, within `Count.pcsStmtW` and `Count.pcsClaimW` per
-opening. -/
+opening proof. -/
 theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
     {j : ℕ} (hj : j < w.pcsStatements.length) :
     deployedPcsB s w j ≤ Count.pcsStmtW + Count.pcsClaimW * w.pcsStatements[j].2.length := by

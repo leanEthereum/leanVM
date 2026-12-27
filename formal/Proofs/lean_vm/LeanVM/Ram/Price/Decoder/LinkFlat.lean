@@ -12,7 +12,7 @@ every number written costs at most `600`. A writer (`flatE`, a claim, the statem
 witness, …) leaves `500` of its share: `price + 500 + 600·|tail| ≤ 600·|out|`; a walk over a list
 leaves `150` an element, for its length's walk in its caller (`133` an element, `length_c0_le`):
 `price + 150·|l| + 600·|tail| ≤ 600·|out| + 54`; a key, a message, a signature, a leanPCS
-statement, an opening's claim or its proof is the walk over its bytes' list. Every output below
+statement, a claim or its opening proof is the walk over its bytes' list. Every output below
 `2^64` numbers (its lists' lengths words).
 
 **`flatDecodingC_le`**: the decoding flattened, `600` a number.
@@ -186,7 +186,7 @@ theorem flatPcsStatements_c0_le : ∀ (l : List LeanPcs.Statement) (tail : List 
       Vector.length_toList] at h3 h4 ⊢
     constructor <;> dl_omega
 
-/-- An opening: its claim's length and bytes, its proof's length and bytes. -/
+/-- An opening proof with its claim: the claim's length and bytes, its proof's length and bytes. -/
 theorem flatPcsOpenings_c0_le : ∀ (l : List OpenedPcsClaim) (tail : List ℕ),
     (flatPcsOpenings l tail).length < 2 ^ 64 →
     flatPcsOpenings.c0.price l tail + 150 * l.length + 600 * tail.length ≤
@@ -212,7 +212,7 @@ theorem flatPcsOpenings_c0_le : ∀ (l : List OpenedPcsClaim) (tail : List ℕ),
     simp only [flatProof, List.length_cons] at *
     constructor <;> dl_omega
 
-/-- A raw statement: its `40` bytes, its openings' count, its openings. -/
+/-- A raw statement: its `40` bytes, its opening proofs' count, its opening proofs. -/
 theorem flatPcsRaws_c0_le : ∀ (l : List RawPcsStatement)
     (tail : List ℕ), (flatPcsRaws l tail).length < 2 ^ 64 →
     flatPcsRaws.c0.price l tail + 150 * l.length + 600 * tail.length ≤

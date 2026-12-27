@@ -37,8 +37,8 @@ open LeanPcs (Walked)
 @[expose] public section
 
 /-- **A level's records and tables**, of `n` queries on paths of `w` windows below a cap of depth
-`cd`: fewer than `512` queries, as every level of a leanPCS opening has; the records decode their
-positions (`QueryRecsOk`), and the split tables are at `tabs`. -/
+`cd`: fewer than `512` queries, as every level of a leanPCS opening proof has; the records decode
+their positions (`QueryRecsOk`), and the split tables are at `tabs`. -/
 def PqRecs (rd : Reader) (w : ℕ) (queries tabs : E) (n cd : ℕ) : Prop :=
   n < 512 ∧ 2 ≤ cd ∧ cd ≤ 8 ∧ QueryRecsOk rd queries n (qw * w + cd) cd ∧ SplitTabs rd tabs
 

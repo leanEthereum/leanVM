@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.Sound
 
-  `verify_lean_pcs_statement` is sound, its claims and openings read off the frames.
+  `verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames.
 -/
 
 module
@@ -45,7 +45,7 @@ theorem callees_of {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd 
     rw [List.getD_eq_getElem _ _ hi]
     exact hle _ _ _ hc)
 
-/-- **`verify_lean_pcs_statement` is sound, its claims and openings read off the frames**
+/-- **`verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames**
 (`pcsWitOf`). -/
 theorem pcsSoundW : PcsSoundW pcsWitOf :=
   pcsSoundW_of_callees fun _ _ _ hU hle _ ↦ callees_of hU hle

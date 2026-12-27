@@ -23,9 +23,9 @@ import LeanVM.Guest.Program.StackedWhirOpening
 /-!
 # A raw leanPCS statement's tree
 
-`verify_lean_pcs_statement` runs every size of an opening on one code, which reads a level's counts
-(its queries, its squeezes, its cap's nodes) and selectors (its grind, its windows) from the shape
-record. No static certificate knows them, and `pcs_tree`'s sums the four window arms of its
+`verify_lean_pcs_statement` runs every size of an opening proof on one code, which reads a level's
+counts (its queries, its squeezes, its cap's nodes) and selectors (its grind, its windows) from the
+shape record. No static certificate knows them, and `pcs_tree`'s sums the four window arms of its
 queries. So the functions that read them are counted by their trees' shapes (`Budget.Shp`):
 `verify_lean_pcs_statement` and its loop, `pcs_claim_opening`, `pcs_claim`, `pcs_open` and its two
 loops, `pcs_level`, `pcs_final`, `pcs_glued` and `pcs_tree`. Every callee below them is a leaf,
@@ -33,10 +33,10 @@ counted by its static certificate at the exponents the shape gives its arguments
 its parameter (`param%`). A path is counted whole whatever its tie: `pcs_queries`' certificate
 takes the costliest arm of each path.
 
-The numbers of level `i` of an opening of `2^n` words are the verifier's (`LeanPcs.levelQueries`,
-`levelFoldGrind`, `levelVars`, `residualVars`, `levelCount`) and the guest's closed forms of
-`B1/Pcs/Shape.lean` (`levelCapDepth`, `levelWindows`, `levelSqueezes`, `levelPair`), which
-`B1.Pcs.levelTables` equates with the shape record's rows. A dispatch's arms are
+The numbers of level `i` of an opening proof of `2^n` words are the verifier's
+(`LeanPcs.levelQueries`, `levelFoldGrind`, `levelVars`, `residualVars`, `levelCount`) and the
+guest's closed forms of `B1/Pcs/Shape.lean` (`levelCapDepth`, `levelWindows`, `levelSqueezes`,
+`levelPair`), which `B1.Pcs.levelTables` equates with the shape record's rows. A dispatch's arms are
 `Count/PcsCountData.lean`'s, by the selector's value.
 
 `statementShp ns` is the shape of the check of a statement whose claims have the sizes `ns`, in
@@ -111,7 +111,7 @@ def gluedShp (n i : ℕ) : Shp :=
           (param% pcs_residual_slow "rest_g", levelQueries n i % pcsResBatch)],
       .leaf fn_idx% «eq_prefix_chain» []]
 
-/-! ## An opening -/
+/-! ## An opening proof -/
 
 /-- The `m` levels from level `i`, an iteration of `pcs_open`'s first loop each. -/
 def levelsShp (n : ℕ) : ℕ → ℕ → Shp
@@ -130,8 +130,8 @@ def openHeap : ℕ :=
   guest_const% PCS_HEAD + guest_const% PCS_LS * pcsMaxLevels + pcsStreamCap + 2 * pcsMaxVars +
     guest_const% PCS_LV * (pcsMaxLevels + 1) + 2 * pcsMaxLevels + 4 * (pcsMaxVars + 1)
 
-/-- **One opening of `2^n` words** (`pcs_open`): its shape record, level `0`, the levels after it
-before the final one, the final level, the closing point's `1 +`, each level's glued claims, and
+/-- **One opening proof of `2^n` words** (`pcs_open`): its shape record, level `0`, the levels after
+it before the final one, the final level, the closing point's `1 +`, each level's glued claims, and
 the claim's four eq chains. -/
 def openShp (n : ℕ) : Shp :=
   .node fn_idx% «pcs_open» openHeap
@@ -160,7 +160,7 @@ def claimShp (n : ℕ) : Shp :=
         .leaf fn_idx% «pcs_shake» [(param% pcs_shake "pairs_g", (90 + 24 * n) / 136 / 2)],
         .loop fn_idx% pcs_claim_loop1 0 n])
 
-/-- **One claim of `2^n` words with its opening** (`pcs_claim_opening`). Its `HeapBuf`s: the
+/-- **One claim of `2^n` words with its opening proof** (`pcs_claim_opening`). Its `HeapBuf`s: the
 point, the out-of-domain point and the claim's record. -/
 def openingShp (n : ℕ) : Shp :=
   .node fn_idx% «pcs_claim_opening» (2 * pcsMaxVars + guest_const% PCS_CLAIM_REC)
@@ -181,7 +181,7 @@ def claimsShp : List ℕ → Shp
   | n :: ns => .node fn_idx% verify_lean_pcs_statement_loop0 0 [openingShp n, claimsShp ns]
 
 /-- **A raw statement's check** (`verify_lean_pcs_statement`) on claims of the sizes `ns`: each
-claim with its opening, then the statement's hash. Its `HeapBuf`: the claim hashes' lanes. -/
+claim with its opening proof, then the statement's hash. Its `HeapBuf`: the claim hashes' lanes. -/
 def statementShp (ns : List ℕ) : Shp :=
   .node fn_idx% «verify_lean_pcs_statement» (5 * guest_const% PCS_MAX_CLAIMS)
     [claimsShp ns, .leaf fn_idx% «pcs_statement» []]

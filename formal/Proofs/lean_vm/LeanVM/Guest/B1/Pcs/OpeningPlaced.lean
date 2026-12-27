@@ -22,8 +22,8 @@ import LeanVM.Core.StmtsAppend
 # `pcs_claim_opening`, placed
 
 `pcs_claim_opening(hl, tabs)` pops the claim's size, reads and hashes the claim (`pcs_claim`),
-copies its hash's five lanes to `hl` and verifies its opening (`pcs_open`). On a claim whose
-opening the verifier accepts, its honest memory is a layout holding the exponent table and the
+copies its hash's five lanes to `hl` and verifies its opening proof (`pcs_open`). On a claim whose
+opening proof the verifier accepts, its honest memory is a layout holding the exponent table and the
 hash's five lanes at `hl`; its own three buffers hold the claim's point, the commitment's
 out-of-domain point and the claim's record.
 
@@ -32,8 +32,9 @@ out-of-domain point and the claim's record.
 * `claimOpeningPre`, `claimOpeningVal`, `openingKids`: the body before its `ret`, its honest
   valuation and its two callees;
 * **`pcs_claim_opening_placed`**: `PlacedAt` at the shape `openingShp n`, popping
-  `Prover.pcsOpeningHints` of the claim's bytes and its opening;
-  `pcs_claim_opening_placed_of_verify`: the same on bytes and an opening `LeanPcs.verify` accepts.
+  `Prover.pcsOpeningHints` of the claim's bytes and its opening proof;
+  `pcs_claim_opening_placed_of_verify`: the same on bytes and an opening proof `LeanPcs.verify`
+  accepts.
 -/
 
 namespace LeanVM.Guest.B1.Pcs
@@ -135,7 +136,7 @@ theorem ClaimRec.cells_hash (c : ClaimRec) :
   ⟨digestLanes c.root ++ [c.oodValue, c.value] ++ digestEven c.seed,
     by simp [digestLanes, digestEven, claimHashAt], rfl⟩
 
-/-- **One claim's hints are its size, the claim's and its opening's.** -/
+/-- **One claim's hints are its size, the claim's and its opening proof's.** -/
 theorem pcsOpeningHints_eq {n : ℕ} {bytes : Bytes} {proof : Proof} {read : LeanPcs.Read}
     (h : LeanVM.Guest.Prover.pcsRead bytes proof = some (n, read)) :
     LeanVM.Guest.Prover.pcsOpeningHints bytes proof =
@@ -147,8 +148,8 @@ theorem pcsOpeningHints_eq {n : ℕ} {bytes : Bytes} {proof : Proof} {read : Lea
 
 /-! ## The placed lemma -/
 
-/-- **`pcs_claim_opening(hl, tabs)` is complete, placed, on a claim whose opening the verifier
-accepts**: for a claim `claim`, of `2^n` words, whose opening `proof` the honest
+/-- **`pcs_claim_opening(hl, tabs)` is complete, placed, on a claim whose opening proof the verifier
+accepts**: for a claim `claim`, of `2^n` words, whose opening proof `proof` the honest
 prover reads (`Prover.pcsRead`), on a layout holding the exponent table and, at `hl`, the five
 lanes of the claim's hash, by a tree of the shape `openingShp n`, exact at every node, within that
 shape's words, which pops one claim's hints (`Prover.pcsOpeningHints`). -/
@@ -214,7 +215,7 @@ theorem pcs_claim_opening_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpen
     exact (hclaim n h16 h32 claim hlp sqE _ _ _ _ (List.mem_append_right _ hsq)
       (List.mem_append_left _ (hmp _)) (List.mem_append_left _ (hmo _))
       (List.mem_append_left _ (hmc _))).at hvc
-  · -- its opening
+  · -- its opening proof
     exact (hopen n claim proof read hread sqE _ _ _ _ (List.mem_append_right _ hsq)
       (List.mem_append_left _ (hmc _)) (List.mem_append_left _ (hmp _))
       (List.mem_append_left _ (hmo _))).at hvo
@@ -330,7 +331,7 @@ theorem claimSize_encode {m : ℕ} (h32 : m ≤ 32) (claim : PcsClaim)
   simp only [List.getD_cons_succ, List.getD_cons_zero]
   rw [hm]
 
-/-- **`pcs_claim_opening` is complete, placed, on a claim's bytes and an opening the verifier
+/-- **`pcs_claim_opening` is complete, placed, on a claim's bytes and an opening proof the verifier
 accepts**: on a layout holding the exponent table and, at `hl`, the five lanes of the claim's
 hash, by a tree of the shape of the size the bytes hold, popping the claim's hints. -/
 theorem pcs_claim_opening_placed_of_verify (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)

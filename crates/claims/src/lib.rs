@@ -18,7 +18,7 @@ pub type LeanPcsStatement = [u8; 40];
 /// blobs (`lean_da::BlobMatrix`).
 ///
 /// It also carries a list of leanPCS statements: the proof attests that each is the statement
-/// (`lean_pcs::statement`) of a list of claims that all had a valid opening.
+/// (`lean_pcs::statement`) of a list of claims that all had a valid opening proof.
 ///
 /// Each list is strictly sorted (so without duplicates), and may be empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

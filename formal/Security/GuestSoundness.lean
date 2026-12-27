@@ -80,9 +80,9 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
 
 /-- **Every leanPCS statement is held**: every raw statement's `statement` is the statement of
 its `claims`' bytes, in order (`LeanPcs.statement` of their `claim`s, so of `1` to
-`LeanPcs.maxClaimsPerStatement` claims), and each one's opening is accepted (`LeanPcs.verify`, on
-its `claim` and its `opening`); and the declared statements are a sub-multiset (`IsSubMultiset`) of
-the raw statements' `statement`s and the entries of the children's statements' lists, as the
+`LeanPcs.maxClaimsPerStatement` claims), and each one's opening proof is accepted (`LeanPcs.verify`,
+on its `claim` and its `opening`); and the declared statements are a sub-multiset (`IsSubMultiset`)
+of the raw statements' `statement`s and the entries of the children's statements' lists, as the
 signature claims are (`SignatureClaimsHeld`). -/
 def PcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.pcsStatements,

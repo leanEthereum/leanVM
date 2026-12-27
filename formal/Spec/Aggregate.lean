@@ -10,9 +10,9 @@ What an aggregate proof proves and how it travels: the claims (`AggregateClaims`
 aggregation that makes a proof (`aggregate`: the node `assemble` builds, then the guest's prover).
 The proof's statement is a node's (`NodeStatement`, `Guest/Node.lean`): the claims, with the DA
 root as its digest, and the claim on the bytecode the node defers, which the receiver checks last.
-A node proves leanXMSS and leanSPHINCS signatures, leanPCS statements by their claims' openings, a
-matrix of blobs and its children's proofs, all of the one guest program; it batches its children's
-claims on the bytecode with the ones their verifications raise into the one it defers
+A node proves leanXMSS and leanSPHINCS signatures, leanPCS statements by their claims' opening
+proofs, a matrix of blobs and its children's proofs, all of the one guest program; it batches its
+children's claims on the bytecode with the ones their verifications raise into the one it defers
 (`Guest.Batch.prove`). The module holds an honest prover, so no soundness statement imports it.
 -/
 
@@ -109,8 +109,8 @@ def wordOfBytes (bytes : List UInt8) : E :=
 
 /-- **What an aggregate proof proves**: each leanXMSS and leanSPHINCS `(public key, message)` claim
 had a valid signature, each leanPCS statement is that of a list of claims (`LeanPcs.statement`)
-whose openings were all accepted (`LeanPcs.verify`), and, with a DA commitment, that it is the root
-of a well-formed matrix of blobs. Each list is strictly sorted (`AggregateClaims.Sorted`). -/
+whose opening proofs were all accepted (`LeanPcs.verify`), and, with a DA commitment, that it is the
+root of a well-formed matrix of blobs. Each list is strictly sorted (`AggregateClaims.Sorted`). -/
 structure AggregateClaims where
   xmss : List LeanXmssClaim
   sphincs : List LeanSphincsClaim
@@ -228,10 +228,10 @@ def AggregateProof.verify (proof : AggregateProof) (claims : AggregateClaims) : 
 /-! ## The aggregation -/
 
 /-- Why `aggregate` makes no proof: the request is invalid, a raw signature does not verify
-(`LeanXmss.verify`, `Sphincs.verify`), a raw leanPCS opening is not accepted (`LeanPcs.verify`), a
-child's claims are not sorted, its carried value is not the bytecode's at its point or its proof's
-announced sizes do not read (`announcedLayoutAndRate`), or the guest cannot prove the node, a
-child's bytecode point not read (`freshPoint`) included. -/
+(`LeanXmss.verify`, `Sphincs.verify`), a raw leanPCS opening proof is not accepted
+(`LeanPcs.verify`), a child's claims are not sorted, its carried value is not the bytecode's at its
+point or its proof's announced sizes do not read (`announcedLayoutAndRate`), or the guest cannot
+prove the node, a child's bytecode point not read (`freshPoint`) included. -/
 inductive AggregateError where
   | invalidInput (reason : String)
   | invalidSignature
@@ -322,9 +322,9 @@ def child (iv : Digest256) (claims : AggregateClaims) (proof : AggregateProof) :
 the claims of `children` (each with its claims, at most `maxRecursions`), of the raw leanXMSS and
 leanSPHINCS signatures (in any order; of several on one claim, the first given is kept, valid or
 not), of the raw leanPCS statements `rawPcs`, each the ordered list of its claims, a claim as its
-bytes with its opening (in any order; of several with one statement, the first given is kept,
-its openings accepted or not), and of the blob matrix `blobs`, at the rate `2^-logInvRate` (`1` to
-`4`); the claims it publishes are `output`'s. The children's and the requested lists must be
+bytes with its opening proof (in any order; of several with one statement, the first given is kept,
+its opening proofs accepted or not), and of the blob matrix `blobs`, at the rate `2^-logInvRate`
+(`1` to `4`); the claims it publishes are `output`'s. The children's and the requested lists must be
 sorted, each raw leanPCS statement of `1` to `LeanPcs.maxClaimsPerStatement` claims, and the node
 within the size budget (`nodeWeight`). The checks run in this order, the first that fails giving
 the error. -/
@@ -395,7 +395,7 @@ def assemble (children : List (AggregateClaims × AggregateProof))
 
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
 `2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify fails
-in `assemble` (`invalidSignature`), and so does a raw leanPCS opening that is not accepted
+in `assemble` (`invalidSignature`), and so does a raw leanPCS opening proof that is not accepted
 (`invalidOpening`); a child whose proof does not verify fails there (`invalidChild`,
 `provingFailed`) or leaves the guest unable to prove the node (`provingFailed`), as does a
 proof-of-work search that finds no nonce below `Prover.grindTries`. -/

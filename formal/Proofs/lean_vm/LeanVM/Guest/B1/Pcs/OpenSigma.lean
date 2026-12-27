@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenSigma
 
-  `pcs_open`'s body at its honest valuation on an accepted opening: what its composition asks of
-  the callees' words, the callees' frames and the loads.
+  `pcs_open`'s body at its honest valuation on an accepted opening proof: what its composition asks
+  of the callees' words, the callees' frames and the loads.
 -/
 
 module

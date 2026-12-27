@@ -180,9 +180,9 @@ variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → 
   {wP : List E → List E → List OpenedPcsClaim}
 
 /-- **What the raw leanPCS statement `j` gives at the offset `o` of the leanPCS table**: the first three cells
-of the slot there hold the statement of the claims `wP` names at its check's words, every opening accepted
-(`Pcs.PcsStatementOut`), the word `nc` its check returned is `g^(their number)`, and the chain `pcs_opened`'s
-cells `j` and `j + 1` hold `base` and `base · nc`. -/
+of the slot there hold the statement of the claims `wP` names at its check's words, every opening
+proof accepted (`Pcs.PcsStatementOut`), the word `nc` its check returned is `g^(their number)`, and
+the chain `pcs_opened`'s cells `j` and `j + 1` hold `base` and `base · nc`. -/
 def RawPcsAt (rd : Reader) (σ : Val) (wP : List E → List E → List OpenedPcsClaim) (j o : ℕ) : Prop :=
   ∃ nc base : E,
     Pcs.PcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ o)
@@ -192,7 +192,7 @@ def RawPcsAt (rd : Reader) (σ : Val) (wP : List E → List E → List OpenedPcs
 
 /-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its
 mark, and what its check gives: the claim and signature (`wX`, `wS`), or the statement of the claims and
-openings `wP` names (`RawPcsAt`). -/
+opening proofs `wP` names (`RawPcsAt`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List E → List OpenedPcsClaim)
     (rx rs rp : ℕ → ℕ) : Prop where

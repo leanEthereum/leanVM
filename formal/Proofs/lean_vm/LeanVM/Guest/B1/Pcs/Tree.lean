@@ -379,7 +379,7 @@ theorem capLeaf_of_flag (rd : Reader) (cap flags : E) (pd cd i : ℕ)
 
 /-- **A level's tree, its phase read off the marks**, of a level of fewer than `2^34` queries: the
 phase is the rebuilt opening, for each sampled query, of the walked path its mark names, the mark
-read by a logarithm `lg` exact below the query count, as the witness of an opening reads it
+read by a logarithm `lg` exact below the query count, as the witness of an opening proof reads it
 (`pcsPhaseOf`, by `idxLog`). -/
 theorem treeOpens_of_cap_queries_marks {rd : Reader} {cap flags eqw queries tabs : E}
     {base folds w cd n : ℕ} {ws : List Walked} {rets : List E}

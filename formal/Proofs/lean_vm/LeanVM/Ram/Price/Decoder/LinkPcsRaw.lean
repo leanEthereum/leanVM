@@ -42,7 +42,7 @@ seven words and the rest. -/
 def rawPcsOwnM : ℕ := 4 * 14210 + (3 * 1086 + pcsAtM) + (1086 + 4400) + 2 * 556 + 7 * 1086 + 1000500
 
 /-- **The bound on a node's raw leanPCS statements**: `PCS_MAX_OPENINGS` claims with their
-openings, as many statements' own readers. -/
+opening proofs, as many statements' own readers. -/
 def rawPcsConst : ℕ :=
   pcsMaxOpenings * (openingM 1086 + 108000) + pcsMaxOpenings * rawPcsOwnM + 200
 

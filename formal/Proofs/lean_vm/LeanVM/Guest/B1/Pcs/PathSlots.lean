@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Main.Interface
 `pcs_queries` marks each query's record with `g^j`, `j` the place of its path in the walk.
 **`pathsOut_of_queries_marks`**: the level's paths (`PathsOut`) with the slot of query `s` the
 exponent of its mark, the cell `qMark + s` read by a logarithm exact below the level's query count,
-as the witness of an opening reads it (`pcsPhaseOf`, by `idxLog`).
+as the witness of an opening proof reads it (`pcsPhaseOf`, by `idxLog`).
 -/
 
 @[expose] public section

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Pcs.Streams
 
-  What the honest prover reads of a leanPCS opening (`Prover.pcsRead`), as the verifier's run.
+  What the honest prover reads of a leanPCS opening proof (`Prover.pcsRead`), as the verifier's run.
 -/
 
 module
@@ -11,15 +11,15 @@ public import LeanVM.Protocol.Pcs.Ladder
 public import Spec.Guest.Prover
 
 /-!
-# The honest prover's read of a leanPCS opening
+# The honest prover's read of a leanPCS opening proof
 
 The statement's hints of a raw leanPCS statement (`Prover.pcsStatementHints`) are read off
-`Prover.pcsRead`, the size of a claim and what the verifier read of its opening.
+`Prover.pcsRead`, the size of a claim and what the verifier read of its opening proof.
 
-* `pcsRead_isSome`: it reads an opening exactly when `LeanPcs.verify` accepts it;
+* `pcsRead_isSome`: it reads an opening proof exactly when `LeanPcs.verify` accepts it;
 * `pcsRead_eq_some`: what it returns is the size `n` of a claim with these bytes, `16 ≤ n ≤ 32`,
-  whose opening the verifier accepts, and what the run of the opening's program read (`openRead`),
-  on which `runTyped_of_verifyReadWith` gives the typed run;
+  whose opening proof the verifier accepts, and what the run of the opening proof's program read
+  (`openRead`), on which `runTyped_of_verifyReadWith` gives the typed run;
 * `length_point_of_pcsRead`: on a claim's bytes, that size is the claim's.
 -/
 
@@ -30,7 +30,7 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest
 
-/-- **The honest prover reads an opening exactly when the verifier accepts it.** -/
+/-- **The honest prover reads an opening proof exactly when the verifier accepts it.** -/
 theorem pcsRead_isSome (bytes proof : Bytes) :
     (Prover.pcsRead bytes proof).isSome = LeanPcs.verify bytes proof := by
   rw [Prover.pcsRead, LeanPcs.verify, show Id.run (verifyBytesWith (M := Id) keccakF1600
@@ -42,9 +42,9 @@ theorem pcsRead_isSome (bytes proof : Bytes) :
       (verifyReadWith (M := Id) keccakF1600 claim proof).isSome
     rcases verifyReadWith (M := Id) keccakF1600 claim proof with _ | read <;> rfl
 
-/-- **What the honest prover reads of an opening**: the size `n` of a claim with these bytes,
-`16 ≤ n ≤ 32`, whose opening the verifier accepts, and what the run of the opening's program read
-of the proof. -/
+/-- **What the honest prover reads of an opening proof**: the size `n` of a claim with these bytes,
+`16 ≤ n ≤ 32`, whose opening proof the verifier accepts, and what the run of the opening proof's
+program read of the proof. -/
 theorem pcsRead_eq_some {bytes proof : Bytes} {n : ℕ} {read : Read}
     (h : Prover.pcsRead bytes proof = some (n, read)) :
     ∃ (claim : PcsClaim) (first : Level) (rest : List Level),

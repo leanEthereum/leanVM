@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Pcs.OpenWords
 
-  The honest words of `pcs_open`'s buffers on an accepted opening, and the facts its callees'
+  The honest words of `pcs_open`'s buffers on an accepted opening proof, and the facts its callees'
   placed statements ask of them.
 -/
 
@@ -17,12 +17,12 @@ import LeanVM.Guest.B1.Terminal.EqMath
 import Mathlib.Tactic.Ring
 
 /-!
-# The words of an accepted opening's buffers
+# The words of an accepted opening proof's buffers
 
 `pcs_open` keeps seven buffers: the shape record, the stream of scalars, the closing point and its
 `1 +`, the levels' chain, the running weights `acc` and the four eq chains `eqc`. On an accepted
-opening (`ChainC`, `OpenChainC.lean`) this module gives the words of each but the chain, with no
-memory and no guest code, and where each callee's words sit in them:
+opening proof (`ChainC`, `OpenChainC.lean`) this module gives the words of each but the chain, with
+no memory and no guest code, and where each callee's words sit in them:
 
 * `padW`: a list zero padded, which keeps its slices (`SubAt.pad`);
 * `ChainC.at_level` and its corollaries: a chain's level `k`, its acceptance, and the sponge, the
@@ -191,8 +191,8 @@ end ChainC
 /-- Where level `k`'s scalars start in the stream: after the levels' before it. -/
 def curOff (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
 
-/-- **The stream's buffer on an accepted opening**: the levels' scalars, the final level's, and
-zeros to `PCS_STREAM_CAP` words. -/
+/-- **The stream's buffer on an accepted opening proof**: the levels' scalars, the final level's,
+and zeros to `PCS_STREAM_CAP` words. -/
 def streamW (n : ℕ) (Hs : List LevelHonest) (F : FinalHonest) : List E :=
   padW pcsStreamCap (chainWords n 0 Hs ++ F.words n)
 
@@ -350,8 +350,8 @@ of the levels before it. -/
 def accA1 (fd : FinalData) (cl : E) (ds : List LevelData) (k : ℕ) : E :=
   cl + (deficitTerms fd 0 ds - deficitTerms fd k (ds.drop k))
 
-/-- **The cells of `acc` on an accepted opening**: the running weight and claim before each level,
-then after the last, two a level. -/
+/-- **The cells of `acc` on an accepted opening proof**: the running weight and claim before each
+level, then after the last, two a level. -/
 def accW (n : ℕ) (Hs : List LevelHonest) (F : FinalHonest) : List E :=
   (List.range (2 * (Hs.length + 1))).map fun j ↦
     if j % 2 = 0 then accA0 n (F.data n) (chainData n 0 Hs) (j / 2)

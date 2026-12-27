@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 /// fresh duplicate slot in the same region, so the walk hits every one of the
 /// `n_total` slots exactly once. That bijection, enforced in-circuit by write-once
 /// memory plus the final count, is what makes every declared claim covered by a real
-/// signature, verified openings, or a verified child.
+/// signature, verified opening proofs, or a verified child.
 ///
 /// Keeping each region contiguous is what binds the list: the guest addresses
 /// every writer as an offset into one region, bounded by that region's size, one

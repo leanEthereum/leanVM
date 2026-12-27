@@ -20,8 +20,8 @@
 //! every level of the tree.
 //!
 //! A node also takes leanPCS statements, each of an ordered list of claims with their
-//! openings, and publishes them in one more list, with its own region of slots. A raw
-//! statement's check verifies the opening of each of its claims and writes the statement
+//! opening proofs, and publishes them in one more list, with its own region of slots. A raw
+//! statement's check verifies the opening proof of each of its claims and writes the statement
 //! of the bytes it verified into the slot it covers. A node's raw statements hold at
 //! most 16 claims in all.
 //!

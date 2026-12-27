@@ -162,7 +162,7 @@ def deployed_value(W, name):
 
 def _deployed(W):
     """`mainWords`' fields and, per opcode, `mainInstrs`' with `verify_sub`'s at each opening arm. A raw leanPCS
-    statement's and opening's parts are Lean's kernel literals (`Count.pcsStmtW`, `pcsClaimW`, `pcsStmtC`,
+    statement's and opening proof's parts are Lean's kernel literals (`Count.pcsStmtW`, `pcsClaimW`, `pcsStmtC`,
     `pcsClaimC`), written by name."""
     import fnrules
     L, SB, SKt, v = W.L, W.SB, W.SKt, W.v

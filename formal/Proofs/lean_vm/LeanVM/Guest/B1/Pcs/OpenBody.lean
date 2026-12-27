@@ -25,7 +25,7 @@ import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 
 /-!
-# The statement's, a claim's and an opening's bodies
+# The bodies for a statement, a claim and an opening proof
 
 Each function of the assembly is one template, a list of statements on its values in the
 compiler's numbering, equal to its core IR by a kernel check (`FnIs`):
@@ -211,7 +211,7 @@ theorem stmtLoop_body :
 
 /-- **`pcs_claim_opening(hl, tabs)`**: `nsel` hinted (the value `2`) and range checked below
 `PCS_N_SIZES`, the buffers `point` (`7`), `oodp` (`8`), `crec` (`9`), the claim read and hashed,
-its hash's five lanes copied to `hl`, and its opening verified. -/
+its hash's five lanes copied to `hl`, and its opening proof verified. -/
 def claimOpeningBody : List Stmt :=
   [.atom (.hint (.witness "pcs_n" (.stack [.n 2])))] ⧺ rcT 2 3 pcsNSizes ⧺
   [.atom (.hint (.alloc (.n 7) pcsMaxVars)), .atom (.hint (.alloc (.n 8) pcsMaxVars)),

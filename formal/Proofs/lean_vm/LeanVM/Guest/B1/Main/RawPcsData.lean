@@ -18,7 +18,7 @@ import LeanVM.Guest.ClaimCells
 
 `RawPData nrp P nrx nrs tb op sq Lin`: what `main_loop5` needs of its caller's words `Lin`, for `nrp` raw statements after `nrx` raw leanXMSS and `nrs` raw leanSPHINCS signatures. `P` is the leanPCS region's slots, `tb` the leanPCS table's first word, `op` the first word of the chain `pcs_opened`, `sq` the exponent table's.
 
-Per raw statement `j < nrp`: its slot below `P`; its statement `st j`, the statement of its claims' bytes, each claim with an accepted opening (`wj j`); the claims of the first `j` statements together, `opened j`. On every memory holding `Lin`: the five cells at `tb + SLOT_CELLS · slot j` are the statement's, the mark after them is `MARK · g^(nrx + nrs + j)`, cell `j` of the chain is `g^(opened j)` for `j ≤ nrp`, and the exponent table is at `sq`. Those words are among `Lin`'s.
+Per raw statement `j < nrp`: its slot below `P`; its statement `st j`, the statement of its claims' bytes, each claim with an accepted opening proof (`wj j`); the claims of the first `j` statements together, `opened j`. On every memory holding `Lin`: the five cells at `tb + SLOT_CELLS · slot j` are the statement's, the mark after them is `MARK · g^(nrx + nrs + j)`, cell `j` of the chain is `g^(opened j)` for `j ≤ nrp`, and the exponent table is at `sq`. Those words are among `Lin`'s.
 
 `pcsStatementCells_length`: a leanPCS statement's cells are `CLAIM_CELLS`.
 -/
