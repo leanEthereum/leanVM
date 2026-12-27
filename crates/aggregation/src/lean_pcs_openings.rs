@@ -10,7 +10,7 @@ use lean_vm_core::cpu::from_scalar;
 use primitives::field::F192;
 
 /// One level of the opening of `2^n` words, as the guest runs it.
-pub(super) struct PcsLevel {
+pub(super) struct LeanPcsLevel {
     pub(super) queries: usize,
     /// The bits of the grind before each of its fold challenges.
     pub(super) grind: u32,
@@ -23,7 +23,7 @@ pub(super) struct PcsLevel {
     pub(super) cap: usize,
 }
 
-impl PcsLevel {
+impl LeanPcsLevel {
     /// The windows of [`QUERY_WINDOW_BITS`] levels a path walks below the cap.
     pub(super) fn windows(&self) -> usize {
         (self.depth - self.cap) / QUERY_WINDOW_BITS
@@ -59,11 +59,11 @@ pub(super) fn sizes() -> std::ops::RangeInclusive<usize> {
 /// # Panics
 ///
 /// If `n` is no size of leanPCS.
-pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
+pub(super) fn levels(n: usize) -> Vec<LeanPcsLevel> {
     let config = lean_pcs::config(n).expect("a size of leanPCS");
     let (mus, depths) = whir_levels(&config);
     (0..config.folds.len())
-        .map(|level| PcsLevel {
+        .map(|level| LeanPcsLevel {
             queries: config.queries[level],
             grind: config.fold_grinding_bits[level],
             folds: config.folds[level],
@@ -75,17 +75,17 @@ pub(super) fn levels(n: usize) -> Vec<PcsLevel> {
 }
 
 /// The levels of every size, in the order of [`sizes`].
-pub(super) fn all_levels() -> Vec<Vec<PcsLevel>> {
+pub(super) fn all_levels() -> Vec<Vec<LeanPcsLevel>> {
     sizes().map(levels).collect()
 }
 
 /// The variables of the final polynomial of an opening of `levels`.
-pub(super) fn final_variables(levels: &[PcsLevel]) -> usize {
+pub(super) fn final_variables(levels: &[LeanPcsLevel]) -> usize {
     levels[levels.len() - 1].mu
 }
 
 /// The most variables of a final polynomial, over every size of `shapes`.
-pub(super) fn final_variables_cap(shapes: &[Vec<PcsLevel>]) -> usize {
+pub(super) fn final_variables_cap(shapes: &[Vec<LeanPcsLevel>]) -> usize {
     shapes
         .iter()
         .map(|levels| final_variables(levels))
@@ -95,14 +95,14 @@ pub(super) fn final_variables_cap(shapes: &[Vec<PcsLevel>]) -> usize {
 
 /// The scalars an opening of `levels` reads: each fold round's two, and its nonce under a grind; a level's next
 /// root, out-of-domain value and query nonce; the final polynomial, its query nonce and the closing rounds.
-pub(super) fn stream_len(levels: &[PcsLevel]) -> usize {
+pub(super) fn stream_len(levels: &[LeanPcsLevel]) -> usize {
     let rounds: usize = levels.iter().map(|l| l.folds * (2 + usize::from(l.grind > 0))).sum();
     let yr = final_variables(levels);
     rounds + 4 * (levels.len() - 1) + (1 << yr) + 1 + 2 * yr
 }
 
 /// The most scalars an opening reads, which the guest's stream is padded to.
-pub(super) fn stream_cap(shapes: &[Vec<PcsLevel>]) -> usize {
+pub(super) fn stream_cap(shapes: &[Vec<LeanPcsLevel>]) -> usize {
     shapes.iter().map(|levels| stream_len(levels)).max().expect("a size")
 }
 
@@ -128,7 +128,7 @@ const TIE_LEVEL: usize = 3;
 /// where it meets an earlier path: the cap for the first path and for one that parts from the path before inside
 /// the cap, none at the position of the path before, and else the level where the two part, with the owner of
 /// that level, the last earlier path hashed past it, counted in the order the paths are walked.
-fn tree_hints(level: &PcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
+fn tree_hints(level: &LeanPcsLevel, paths: &[ShakePath], hints: &mut SubHints) {
     let (cap, walked) = (level.cap, level.depth - level.cap);
     let mut nodes = vec![[0u64; 5]; 2 << cap];
     let mut active = vec![F192::ZERO; 2 << cap];

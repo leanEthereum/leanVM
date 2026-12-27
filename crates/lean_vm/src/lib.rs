@@ -55,7 +55,7 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
 ///   but slower proving.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `12500` a raw leanPCS opening (so at most [`lean_pcs::MAX_RAW_PCS_OPENINGS`] of them), `1` a
+///   leanSPHINCS claim, `12500` a raw leanPCS opening (so at most [`lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS`] of them), `1` a
 ///   child's claim of any list.
 ///
 /// # Errors
@@ -109,7 +109,7 @@ pub mod lean_sphincs {
 /// leanPCS, a polynomial commitment on leanVM's WHIR: the prover and the verifier of an opening, and the statement of a
 /// list of claims, which an aggregate proof carries.
 pub mod lean_pcs {
-    pub use aggregation::MAX_RAW_PCS_OPENINGS;
+    pub use aggregation::MAX_RAW_LEAN_PCS_OPENINGS;
     pub use lean_pcs::{
         Commitment, Committed, DIGEST_BYTES, Digest, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim,
         STATEMENT_BYTES, VERSION, commit, open, statement, verify,

@@ -40,7 +40,7 @@ pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
 /// The most raw openings one aggregation takes, over all its statements. The size budget admits
 /// fewer beside other inputs.
-pub const MAX_RAW_OPENINGS: usize = lean_pcs::MAX_RAW_PCS_OPENINGS;
+pub const MAX_RAW_OPENINGS: usize = lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS;
 
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;

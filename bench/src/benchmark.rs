@@ -113,8 +113,8 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     }
 }
 
-/// Prove signatures, `n_pcs` leanPCS openings of `2^pcs_variables` words and `n_blobs` blobs in one leaf, then verify
-/// it.
+/// Prove signatures, `n_lean_pcs` leanPCS openings of `2^lean_pcs_variables` words and `n_blobs` blobs in one leaf, then
+/// verify it.
 ///
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
 /// passes; see [`bench_harness`] for why the first pass is not
@@ -122,23 +122,30 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
 pub fn run_aggregation(
     n_lean_xmss: usize,
     n_lean_sphincs: usize,
-    n_pcs: usize,
-    pcs_variables: usize,
+    n_lean_pcs: usize,
+    lean_pcs_variables: usize,
     n_blobs: usize,
     log_inv_rate: usize,
     plan: Plan,
 ) {
     assert!(
-        n_lean_xmss > 0 || n_lean_sphincs > 0 || n_pcs > 0 || n_blobs > 0,
+        n_lean_xmss > 0 || n_lean_sphincs > 0 || n_lean_pcs > 0 || n_blobs > 0,
         "a leaf needs signatures, openings or blobs"
     );
-    let trace_span =
-        tracing::info_span!("aggregation", n_lean_xmss, n_lean_sphincs, n_pcs, n_blobs, log_inv_rate).entered();
+    let trace_span = tracing::info_span!(
+        "aggregation",
+        n_lean_xmss,
+        n_lean_sphincs,
+        n_lean_pcs,
+        n_blobs,
+        log_inv_rate
+    )
+    .entered();
     let raw_lean_xmss = signers(0, n_lean_xmss);
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
     // The openings, under one statement.
-    let raw_lean_pcs = if n_pcs > 0 {
-        vec![openings(n_pcs, pcs_variables)]
+    let raw_lean_pcs = if n_lean_pcs > 0 {
+        vec![openings(n_lean_pcs, lean_pcs_variables)]
     } else {
         vec![]
     };
@@ -168,8 +175,8 @@ pub fn run_aggregation(
     if n_lean_xmss > 0 || n_lean_sphincs > 0 {
         inputs.push(format!("{} signatures", describe(n_lean_xmss, n_lean_sphincs)));
     }
-    if n_pcs > 0 {
-        inputs.push(format!("{} leanPCS openings", pretty_integer(n_pcs)));
+    if n_lean_pcs > 0 {
+        inputs.push(format!("{} leanPCS openings", pretty_integer(n_lean_pcs)));
     }
     if n_blobs > 0 {
         inputs.push(format!("{} blobs", pretty_integer(n_blobs)));

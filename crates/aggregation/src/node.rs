@@ -11,7 +11,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
-use super::pcs_openings::lean_pcs_hints;
+use super::lean_pcs_openings::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
@@ -33,10 +33,10 @@ const NODE_BUDGET: usize = 200_000;
 
 /// The most raw leanPCS openings of a node, over all its statements, which the guest checks (`PCS_MAX_OPENINGS`): a
 /// statement of the most claims fits one node.
-pub const MAX_RAW_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
+pub const MAX_RAW_LEAN_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
-/// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_PCS_OPENINGS`] of them.
-const RAW_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_PCS_OPENINGS;
+/// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_LEAN_PCS_OPENINGS`] of them.
+const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_LEAN_PCS_OPENINGS;
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
@@ -146,7 +146,7 @@ pub fn aggregate(
         + 800 * blobs.map_or(0, lean_da::BlobMatrix::n_blobs)
         + 16 * raw_lean_xmss.len()
         + 100 * raw_lean_sphincs.len()
-        + RAW_PCS_WEIGHT * raw_openings
+        + RAW_LEAN_PCS_WEIGHT * raw_openings
         + child_claims;
     if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
@@ -226,11 +226,11 @@ pub fn aggregate(
     // entries, then all their duplicates.
     let xmss_entry = |claim| lean_xmss_claim_cells(claim).to_vec();
     let sphincs_entry = |claim| lean_sphincs_claim_cells(claim).to_vec();
-    let pcs_entry = |statement| lean_pcs_cells(statement).to_vec();
+    let lean_pcs_entry = |statement| lean_pcs_cells(statement).to_vec();
     let lists: [Vec<Vec<F192>>; 3] = [
         cover.lean_xmss.declared.iter().map(xmss_entry).collect(),
         cover.lean_sphincs.declared.iter().map(sphincs_entry).collect(),
-        cover.lean_pcs.declared.iter().map(pcs_entry).collect(),
+        cover.lean_pcs.declared.iter().map(lean_pcs_entry).collect(),
     ];
     for list in lists {
         if !list.is_empty() {
@@ -242,7 +242,7 @@ pub fn aggregate(
     }
     let dups = (cover.lean_xmss.dups.iter().map(xmss_entry))
         .chain(cover.lean_sphincs.dups.iter().map(sphincs_entry))
-        .chain(cover.lean_pcs.dups.iter().map(pcs_entry));
+        .chain(cover.lean_pcs.dups.iter().map(lean_pcs_entry));
     for entry in dups {
         hints.push("dup_claims", entry);
     }
