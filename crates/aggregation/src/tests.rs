@@ -2902,7 +2902,7 @@ fn pcs_open_refuses_forgeries(n: usize) {
     let slots = entries("merkle_slots");
     let has = |tie| slots.iter().any(|slot| slot[1] == count(tie));
     assert!(has(1), "two paths that part in the cap");
-    // The trees of the large openings are too deep for two queries to repeat a position.
+    // The trees of the large opening proofs are too deep for two queries to repeat a position.
     assert!(n > 19 || has(2), "a repeated position");
     // Each merge as its slot and its entry of `pcs_owners`. Those of `high` part above the first
     // window, fewer than `QUERY_WINDOW_BITS * (windows - 1)` levels below the cap's leaves.
