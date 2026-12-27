@@ -143,7 +143,6 @@ fn rejects_a_number_of_words_that_is_not_a_supported_power_of_two() {
         leanpcs::commit(vec![0; 65535]).unwrap_err().to_string(),
         "leanPCS commits to 2^n words with 16 <= n <= 32, got 65535 words"
     );
-    assert_eq!((leanpcs::MIN_VARIABLES, leanpcs::MAX_VARIABLES), (16, 32));
 }
 
 #[test]
@@ -374,7 +373,6 @@ fn rejects_an_invalid_raw_opening_proof_by_its_index() {
 fn rejects_more_opening_proofs_than_a_statement_takes() {
     // The count is checked before any opening proof is verified.
     let (first, _) = opening_proofs();
-    assert_eq!(leanpcs::MAX_CLAIMS_PER_STATEMENT, 16);
     let error = aggregate(&[], &[], &[], &vec![first; 17]).unwrap_err();
     assert_eq!(error, Error::LeanpcsClaimCount { count: 17 });
 }

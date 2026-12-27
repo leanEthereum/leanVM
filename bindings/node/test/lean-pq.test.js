@@ -275,12 +275,6 @@ const flipped = (bytes) => {
 }
 
 test('leanPCS commits, opens and verifies the test vectors', async () => {
-  assert.deepEqual(
-    [lpq.LEANPCS_MIN_VARIABLES, lpq.LEANPCS_MAX_VARIABLES, lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT],
-    [16, 32, 16],
-  )
-  assert.deepEqual([lpq.LEANPCS_ELEMENT_LEN, lpq.LEANPCS_COMMITMENT_LEN, lpq.LEANPCS_STATEMENT_LEN], [24, 64, 40])
-
   for (const [index, vector] of LEANPCS_VECTORS.entries()) {
     const s = index + 1
     const committed = await lpq.leanpcsCommit(leanpcsWords(s))

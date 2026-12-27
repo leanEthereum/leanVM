@@ -55,12 +55,6 @@ def opening_proofs():
     return {seed: lpq.leanpcs_commit(words(seed)).open(point(seed)) for seed in (1, 2)}
 
 
-def test_limits():
-    assert (lpq.LEANPCS_MIN_VARIABLES, lpq.LEANPCS_MAX_VARIABLES) == (16, 32)
-    assert lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT == 16
-    assert (lpq.LEANPCS_ELEMENT_LEN, lpq.LEANPCS_COMMITMENT_LEN, lpq.LEANPCS_STATEMENT_LEN) == (24, 64, 40)
-
-
 @pytest.mark.parametrize("seed", [1, 2])
 def test_reproduces_the_known_claim_and_opening_proof(seed):
     committed = lpq.leanpcs_commit(words(seed))

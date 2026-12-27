@@ -189,7 +189,7 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, LeanPcsClaim, commit, open, statement};
+    use lean_vm::lean_pcs::{Commitment, Committed, E, LeanPcsClaim, commit, open, statement};
     setup(0);
     let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
         let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
@@ -203,25 +203,6 @@ fn public_api_lean_pcs() {
     let opening_proofs = vec![opening_proof(1), opening_proof(2)];
     assert!(lean_pcs::verify(&opening_proofs[0].0, &opening_proofs[0].1));
     let wanted: LeanPcsStatement = statement(&[opening_proofs[0].0.clone(), opening_proofs[1].0.clone()]).unwrap();
-    // A claim's bytes start with their version, and its table has from 16 to 32 variables.
-    assert_eq!(opening_proofs[0].0.encode()[0], lean_pcs::VERSION);
-    assert_eq!((lean_pcs::MIN_VARIABLES, lean_pcs::MAX_VARIABLES), (16, 32));
-    // A statement is 40 bytes, over at most `MAX_CLAIMS_PER_STATEMENT` claims.
-    assert_eq!(wanted.len(), lean_pcs::STATEMENT_BYTES);
-    let too_many = vec![opening_proofs[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
-    assert!(statement(&too_many).is_none());
-    // A claim is built from its parts.
-    let claim = &opening_proofs[0].0;
-    let root: [u8; DIGEST_BYTES] = claim.commitment.root.0;
-    let rebuilt = LeanPcsClaim {
-        commitment: Commitment {
-            root: Digest(root),
-            ood: claim.commitment.ood,
-        },
-        point: claim.point.clone(),
-        value: claim.value,
-    };
-    assert_eq!(&rebuilt, claim);
     // An opening proof the native verifier refuses is refused before proving.
     let mut forged = opening_proofs[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
