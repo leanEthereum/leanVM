@@ -146,21 +146,16 @@ aggregation, 32 blobs
 Specification: [leanPCS](https://github.com/leanEthereum/leanPCS).
 
 ```bash
-cargo leanvm-bench aggregate --leanpcs 16 --leanpcs-variables 20 --log-inv-rate 1 --repeat 3
+cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3
 ```
 
 ```
-leanPCS, 16 polynomials of 2^20 words
-  commit                      : 1.821 ms ± 25.1%
-  open                        : 6.793 ms ± 9.0%
-  opening size                : 338.0 KiB
-
-aggregation, 16 leanPCS openings
-  cycles (VM steps)           : 4,023,102 = 2^21.94
-    details                   : MUL 2^20.284 (31.7%)  XOR 2^19.971 (25.6%)  DEREF 2^19.882 (24.0%)  SET 2^18.895 (12.1%)  JUMP 2^17.515 (4.7%)  KECCAK 2^16.242 (1.9%)  MEMORY 2^22.456  BYTECODE 2^18.774  TOTAL_COMMITTED 2^26.812
-  proof size                  : 361.1 KiB
-  proving time                : 0.85 s ± 3.7%      peak memory 6.644 GiB
-  verifying                   : 8.109 ms
+aggregation, 4 leanPCS openings
+  cycles (VM steps)           : 1,364,652 = 2^20.38
+    details                   : MUL 2^18.658 (30.3%)  XOR 2^18.32 (24.0%)  DEREF 2^18.258 (23.0%)  SET 2^17.622 (14.8%)  JUMP 2^16.168 (5.4%)  KECCAK 2^15.085 (2.5%)  MEMORY 2^20.981  BYTECODE 2^18.774  TOTAL_COMMITTED 2^25.355
+  proof size                  : 317.4 KiB
+  proving time                : 0.381 s ± 3.0%      peak memory 3.694 GiB
+  verifying                   : 8.377 ms
 ```
 
 ### recursion
