@@ -74,7 +74,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 
 ## leanPCS
 
-```rust
+```rust,no_run
 use lean_pq::{aggregate, leanpcs, Aggregate};
 
 let words: Vec<u64> = (0..1 << 16).collect(); // 2^n words, 16 <= n <= 32

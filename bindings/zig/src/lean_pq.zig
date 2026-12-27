@@ -61,7 +61,7 @@ pub const Error = error{
     /// The leanPCS claim is malformed or its opening proof does not verify; `lastError` has the reason.
     InvalidOpeningProof,
     TooManyChildren,
-    /// A leanPCS list or byte string has more than `2^32 - 1` entries or bytes.
+    /// A leanPCS byte string has more than `2^32 - 1` bytes.
     InputTooLong,
 };
 

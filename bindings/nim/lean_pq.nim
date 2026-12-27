@@ -114,8 +114,8 @@ type
     handle: ptr LpqAggregate
 
   LeanPqAggregate* = ref LeanPqAggregateObj
-    ## A verified proof that each listed public key signed its message, and that the claims of each
-    ## listed leanPCS statement hold.
+    ## A verified proof that each listed public key signed its message, and that the opening proofs
+    ## of each listed leanPCS statement's claims verified.
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:

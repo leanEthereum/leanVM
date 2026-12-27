@@ -99,8 +99,8 @@ theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {iv : Digest256} {s :
     unfold DaDigestHeld at hda
     exact ⟨h.hasBytecodeShape, h.childrenProven, h.signatureClaimsHeld, h.leanPcsStatementsHeld, hda,
       deferredClaimBatched_iff.mp h.deferredClaimBatched⟩
-  · rintro ⟨-, h2, hsig, hpcs, hda, hb⟩
-    exact .intro hsig hpcs hda h2 (deferredClaimBatched_iff.mpr hb)
+  · rintro ⟨-, h2, hsig, hLeanPcs, hda, hb⟩
+    exact .intro hsig hLeanPcs hda h2 (deferredClaimBatched_iff.mpr hb)
 
 end
 end LeanVM.Guest.Batch

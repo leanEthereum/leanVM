@@ -9,8 +9,8 @@ use lean_pq::{aggregate, aggregate_only, xmss, Aggregate, Encoding, Error, Messa
 
 const MESSAGE: Message = [0x33; 40];
 
-/// The commitments, values, opening proof lengths and opening proof hashes (FNV-1a 64) every binding's tests
-/// pin, for the seeds 1 and 2. They are what this tree's `lean_pcs` gave through `lean-pq`, not
+/// The commitments, values, opening proof lengths and opening proof hashes (FNV-1a 64 here) the bindings'
+/// tests pin, for the seeds 1 and 2. They are what this tree's `lean_pcs` gave through `lean-pq`, not
 /// known answers from elsewhere: they pin that every binding passes the same bytes through, and
 /// `lean_pcs`'s own tests pin leanPCS's bytes.
 const VECTORS: [(&str, &str, usize, u64); 2] = [
@@ -30,8 +30,8 @@ const VECTORS: [(&str, &str, usize, u64); 2] = [
     ),
 ];
 
-/// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]`, `[c2]` and `[c1, c1]`, which every binding's
-/// tests pin.
+/// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]`, `[c2]` and `[c1, c1]`. Every binding's tests pin
+/// them, but `[c2]` in some.
 const S12: &str =
     "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca";
 const S21: &str =

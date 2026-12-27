@@ -8,9 +8,9 @@ import java.util.Objects;
 
 /**
  * A verified proof that every listed public key signed its message, across leanXMSS and
- * leanSPHINCS, and that every listed leanPCS statement holds. Its encoding is the proof alone: send
- * the claims and statements alongside it, or let the receiver rebuild them, and check it with
- * {@link #fromBytes(byte[], List, List, List)}.
+ * leanSPHINCS, and that the opening proofs of every listed leanPCS statement's claims verified. Its
+ * encoding is the proof alone: send the claims and statements alongside it, or let the receiver
+ * rebuild them, and check it with {@link #fromBytes(byte[], List, List, List)}.
  */
 public final class Aggregate implements AutoCloseable {
     private final NativeHandle handle;

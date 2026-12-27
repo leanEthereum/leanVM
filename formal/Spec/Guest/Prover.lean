@@ -137,7 +137,7 @@ structure CoverageRegion (α : Type) where
   childSlots : List (List Nat)
 
 /-- The region of the declared claims `declared`: the raw signatures' claims or the raw leanPCS
-statements take their slots, then the children's. -/
+statement take their slots, then the children's. -/
 def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List (List α)) :
     CoverageRegion α :=
   let (raw, slotState) := takeSlots declared (declared.map fun _ ↦ false, []) raw

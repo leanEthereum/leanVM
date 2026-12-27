@@ -6,15 +6,16 @@ public import Spec.Verifier.Whir
 # The leanPCS verifier
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
-`E^n`. A commitment is a Merkle root and the value of `f` at a point the root fixes (`Commitment`).
-An opening proof is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of the claim and of that
-value, with three differences:
+`E^n`. A commitment is a Merkle root and the value of `f` at a point that `n` and the root fix
+(`Commitment`). An opening proof is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of the
+claim and of that value, with four differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`takeRoot`);
 * after level `0` the levels are leanPCS's own (`ladderShape`), and so are the query counts
   (`queryTable`);
-* each fold challenge follows a proof of work (`foldGrindingTable`).
+* each fold challenge follows a proof of work (`foldGrindingTable`);
+* the transcript starts from the claim's seed (`claimSeedWith`).
 
 Nothing is proved of leanPCS, and it is not zero knowledge.
 -/

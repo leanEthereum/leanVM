@@ -497,7 +497,6 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
         .expect("test thread completes");
 }
 
-// Each call would hash the whole tree if it built the key before checking its arguments.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -517,7 +516,7 @@ fn leanpcs_opening_proof_list(opening_proofs: &[(impl AsRef<[u8]>, impl AsRef<[u
     pairs.collect()
 }
 
-/// The vectors every binding's tests pin: the `2^16` words `i + seed`, and the point whose
+/// The inputs of the vectors the bindings' tests pin: the `2^16` words `i + seed`, and the point whose
 /// coordinate `j` is the element `(j + seed, 1, 2)`. `bindings/rust/tests/leanpcs.rs` says where the
 /// expected values come from.
 fn leanpcs_words_and_point(seed: u64) -> (Vec<u64>, Vec<u8>) {
@@ -913,6 +912,7 @@ fn native_abi_releases_the_memory_of_a_commitment_destroyed_unopened() {
     }
 }
 
+// Each call would hash the whole tree if it built the key before checking its arguments.
 #[test]
 fn native_abi_checks_a_whole_tree_key_before_building_it() {
     unsafe {

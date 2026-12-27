@@ -180,10 +180,10 @@ export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 
 /**
- * A recursive proof that each listed public key signed its message, and that the claims of each
- * listed leanPCS statement hold. Every instance has been proven by `aggregate` or verified by
- * `Aggregate.fromBytes`. Its encoding is the proof alone: send the claims and statements alongside
- * it, or let the receiver rebuild them.
+ * A recursive proof that each listed public key signed its message, and that the opening proofs of
+ * each listed leanPCS statement's claims verified. Every instance has been proven by `aggregate` or
+ * verified by `Aggregate.fromBytes`. Its encoding is the proof alone: send the claims and statements
+ * alongside it, or let the receiver rebuild them.
  */
 export declare class Aggregate {
   private constructor()

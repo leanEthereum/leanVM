@@ -198,8 +198,8 @@ public static unsafe class LeanPq
     /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">
-    /// A signature or an opening proof does not verify, a claim is malformed, there are too many claims or opening proofs, or proving
-    /// failed.
+    /// A signature or an opening proof does not verify, a claim is malformed, there are more than 16 opening proofs, or
+    /// proving failed.
     /// </exception>
     public static Aggregate Aggregate(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,

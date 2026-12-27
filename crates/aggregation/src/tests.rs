@@ -2137,7 +2137,7 @@ fn aggregate_repeated_and_single_scheme_children() {
 }
 
 /// A node at the size budget passes it (the later coverage check refuses it) and one more claim does not, with the
-/// weights of `formal/`'s `nodeWeight`; a claim signed twice, or a statement given twice, weighs once.
+/// weights of `formal/`'s `nodeWeight`; a claim signed twice weighs once.
 #[test]
 fn size_budget_weighs_each_input() {
     /// `n` claims: the signer's key on `n` messages, under a signature that does not verify.

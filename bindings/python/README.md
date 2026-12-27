@@ -82,7 +82,7 @@ received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[stateme
 - A verifier builds the claim as `bytes([1, n]) + commitment + point + value`.
 - A second `open` raises `LeanPqError`. A point of another length raises `ValueError` and leaves the commitment to open.
 - `leanpcs_verify` raises `LeanPqError` for a malformed claim or an opening proof that does not verify.
-- `leanpcs_opening_proofs` is the `(claim, opening_proof)` pairs of one statement, in order.
+- `leanpcs_opening_proofs`, passed by keyword, is the `(claim, opening_proof)` pairs of one statement, in order.
 
 ## VRF
 

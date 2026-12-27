@@ -242,12 +242,12 @@ pub(super) fn lean_pcs_hints(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> Resu
         let (claim, proof) = &opening_proofs[i];
         opening_proof_hints(claim, proof)
     });
-    for ((claim, _), opening_proof) in opening_proofs.iter().zip(witnesses) {
+    for ((claim, _), witness) in opening_proofs.iter().zip(witnesses) {
         // An accepted opening proof has a size of leanPCS, so the size below is in range.
-        let opening_proof = opening_proof?;
+        let witness = witness?;
         hints.push(("lean_pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
         hints.extend(claim_hints(claim));
-        hints.extend(opening_proof);
+        hints.extend(witness);
     }
     Ok(hints)
 }
