@@ -1,7 +1,10 @@
 /-
   LeanVM.Guest.B1.Main.KidLoopsRPops
 
-  The entries every valid tree of `main`'s children's statements' loop (`main_loop7`) of the honest shape pops: per child, its counts (`child_meta`), its three claim lists' digests', its deferred claim (`child_defer`) and DA digest (`child_da`) as the memory holds them; and `MainSegs.kids`. The children's proofs' loop (`main_loop8`) pops no entry but its `verify_sub` calls' (`kidPfFrom_popsS`). `da_verify` and `aggregate_claims` on route R.
+  The entries every valid tree of `main`'s children's statements' loop (`main_loop7`) of the honest shape pops: per
+  child, its counts (`child_meta`), its three claim lists' digests', its deferred claim (`child_defer`) and DA digest
+  (`child_da`) as the memory holds them; and `MainSegs.kids`. The children's proofs' loop (`main_loop8`) pops no entry
+  but its `verify_sub` calls' (`kidPfFrom_popsS`). `da_verify` and `aggregate_claims` on route R.
 -/
 
 module
@@ -47,7 +50,8 @@ open LeanVM.Guest.B1.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk
 
 variable {rd : Reader}
 
-/-- **Child `c`'s entries in `main_loop7`**: its counts, its claim lists' digests' `px`, `ps`, `pp`, its deferred claim and DA digest. -/
+/-- **Child `c`'s entries in `main_loop7`**: its counts, its claim lists' digests' `px`, `ps`, `pp`, its deferred claim
+and DA digest. -/
 def kidStSeg (ex es ep : ℕ) (px ps pp : List Pop) (defer : List E) (da : E × E) : List Pop :=
   ("child_meta", [gen ^ ex, gen ^ es, gen ^ ep]) ::
     (px ++ ps ++ pp ++ [("child_defer", defer), ("child_da", [da.1, da.2])])
@@ -273,7 +277,9 @@ theorem childStmt_proof_disj {x : String} (h1 : x ∈ childStmtNames) (h2 : x �
   simp only [childStmtNames, List.mem_cons, List.not_mem_nil, or_false] at h1
   rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [childProofNames] at h2
 
-/-- **The children's entries against `childSeg`**: each child's counts, claim lists' entries, deferred claim and DA digest (`main_loop7`), then each child's `verify_sub` entries (`main_loop8`), agreeing with its pushes, stream by stream. -/
+/-- **The children's entries against `childSeg`**: each child's counts, claim lists' entries, deferred claim and DA
+digest (`main_loop7`), then each child's `verify_sub` entries (`main_loop8`), agreeing with its pushes, stream by
+stream. -/
 theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {ex es ep : ℕ → ℕ}
     {px ps pp pv : ℕ → List Pop} {defer : ℕ → List E} {da : ℕ → E × E}
     (h : ∀ c (hc : c < w.children.length),
@@ -357,10 +363,13 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children loop with its pops
 
-* `kidStFrom_popsS`: a valid tree of `KidStFrom` (`main_loop7` from child `c` to the count `nk`), its callees' predicates giving their entries, pops each child's `kidStSeg` in order;
+* `kidStFrom_popsS`: a valid tree of `KidStFrom` (`main_loop7` from child `c` to the count `nk`), its callees'
+  predicates giving their entries, pops each child's `kidStSeg` in order;
 * `KidStFrom.mono`, `KidPfFrom.mono`: the callees' predicates weakened;
-* `kidStPopsH`: the children loop's honest entries, each child's `kidStSeg` at its claim lists' `px c`, `ps c`, `pp c`; `kidPfPopsH`: the children's proofs' loop's, each child's `verify_sub`'s `pv c`;
-* `mainSegs_kids`: `MainSegs.kids` for `q` popping `kidStPopsH` and `kidPfPopsH`, the claim lists popping the child's slots' pushes and `verify_sub` its hints.
+* `kidStPopsH`: the children loop's honest entries, each child's `kidStSeg` at its claim lists' `px c`, `ps c`, `pp c`;
+  `kidPfPopsH`: the children's proofs' loop's, each child's `verify_sub`'s `pv c`;
+* `mainSegs_kids`: `MainSegs.kids` for `q` popping `kidStPopsH` and `kidPfPopsH`, the claim lists popping the child's
+  slots' pushes and `verify_sub` its hints.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -518,7 +527,8 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoM {fs : FnId → ℕ} {cert : 
     let ⟨t, ht, hTt⟩ := hr rd hl hm
     ⟨t, ht, hT rd hl (memL_append.mp hm).2 t rets ht.2.1 hTt⟩⟩
 
-/-- **The children's statements' loop's honest entries**: child `c`'s `kidStSeg`, its claim lists' `px c`, `ps c`, `pp c`. -/
+/-- **The children's statements' loop's honest entries**: child `c`'s `kidStSeg`, its claim lists' `px c`, `ps c`,
+`pp c`. -/
 def kidStPopsH (px ps pp : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) : List Pop :=
   (List.range' 0 w.children.length).flatMap fun c =>
     kidStSeg (hEx w c) (hEs w c) (hEp w c) (px c) (ps c) (pp c) (hKid s w c).defer (hKid s w c).da
@@ -569,8 +579,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children's proofs' loop with its pops
 
-`kidPf_popS`, `kidPfFrom_popsS`: a valid tree of `KidPfFrom` (`main_loop8` from child `c` to the count `nk`) pops each child's
-`verify_sub` entries in order.
+`kidPf_popS`, `kidPfFrom_popsS`: a valid tree of `KidPfFrom` (`main_loop8` from child `c` to the count `nk`) pops each
+child's `verify_sub` entries in order.
 -/
 
 namespace LeanVM.Guest.B1.Main

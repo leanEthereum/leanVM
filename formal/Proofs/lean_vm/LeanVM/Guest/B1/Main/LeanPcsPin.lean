@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.LeanPcsPin
 
-  B1 for `main_loop6`, the loop that pins the padding of the leanPCS table's slots: its body checked by evaluation, and what a run of it establishes.
+  B1 for `main_loop6`, the loop that pins the padding of the leanPCS table's slots: its body checked by evaluation, and
+  what a run of it establishes.
 -/
 
 module
@@ -18,7 +19,9 @@ import LeanVM.Guest.Data.ValNames.main_loop6
 /-!
 # `main_loop6`: the padding of the leanPCS table's slots
 
-Slot `s` of the leanPCS table, at `slot = pc_table · g^(SLOT_CELLS s)`: its third cell is read and asserted in `K`, and `0` is written to its fourth and fifth cells (`leanPcsPinOk`, by evaluation). So after the loop every slot below its bound holds nothing past a statement's `40` bytes (`leanPcsPin_sound`, `LeanPcsPadAt`).
+Slot `s` of the leanPCS table, at `slot = pc_table · g^(SLOT_CELLS s)`: its third cell is read and asserted in `K`, and
+`0` is written to its fourth and fifth cells (`leanPcsPinOk`, by evaluation). So after the loop every slot below its
+bound holds nothing past a statement's `40` bytes (`leanPcsPin_sound`, `LeanPcsPadAt`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -46,7 +49,8 @@ theorem leanPcsPin_ok : leanPcsPinOk fn% «main_loop6» = true := by decide +ker
 theorem leanPcsPin_idx : coreProgram.find? fn_idx% «main_loop6» = some fn% «main_loop6» :=
   find% «main_loop6»
 
-/-- `main_loop6`'s iteration at `x`: at `x = g^s`, slot `s` of the table holds nothing past a statement's bytes, and, while `x·g ≠ N`, the run at `x·g`. -/
+/-- `main_loop6`'s iteration at `x`: at `x = g^s`, slot `s` of the table holds nothing past a statement's bytes, and,
+while `x·g ≠ N`, the run at `x·g`. -/
 theorem leanPcsPin_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E} {ps : List E}
     (h : C fn_idx% «main_loop6» (x :: ps) []) :
     (∀ N pct s, ps = [N, pct] → x = gen ^ s → LeanPcsPadAt rd pct s) ∧
@@ -75,7 +79,8 @@ theorem leanPcsPin_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {x : E}
   · rw [cellAt, l3.2, Option.getD_some]
   · rw [cellAt, l4.2, Option.getD_some]
 
-/-- **After `main_loop6` from `1` to `N = g^m`, every slot below `m` of the table at `pct` holds nothing past a statement's `40` bytes.** -/
+/-- **After `main_loop6` from `1` to `N = g^m`, every slot below `m` of the table at `pct` holds nothing past a
+statement's `40` bytes.** -/
 theorem leanPcsPin_sound {rd : Reader} {C : CallRel} (hC : Unfolds rd C) {N pct : E} {m : ℕ}
     (hm : m < ordG) (hN : N = gen ^ m) (h : 1 + N ≠ 0 → C fn_idx% «main_loop6» [1, N, pct] []) :
     ∀ s < m, LeanPcsPadAt rd pct s := fun s hs =>

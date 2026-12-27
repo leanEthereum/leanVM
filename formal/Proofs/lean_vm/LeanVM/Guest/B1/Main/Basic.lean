@@ -16,8 +16,7 @@ import LeanVM.Core.Value.Tower
 # `main`: claims, digests and cells
 
 * `claims_bytes`: the claims of `5n` cells, five a claim, hash as the cells' bytes;
-* `lean_pcs_bytes`: the leanPCS statements of `5n` cells, five a statement, hash as the cells' bytes
-  when every statement's cells hold nothing past its `40` bytes;
+* `lean_pcs_bytes`: so do the leanPCS statements of `5n` cells, each one's cells zero past its `40` bytes;
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
 -/
 

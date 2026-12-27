@@ -27,8 +27,8 @@ import Mathlib.Tactic.IntervalCases
   (`claimAt`);
 * `claim_digest`, `xmss_digest`, `sphincs_digest`: a list of claims read at slots whose cells are
   `cells`, whose top limbs are zero, hashes as `cells` (`bytes_ofClaim`);
-* `lean_pcs_digest`: a list of leanPCS statements read at slots whose cells are `cells`, the slots
-  holding nothing past a statement's `40` bytes (`LeanPcsPadAt`), hashes as `cells`;
+* `lean_pcs_digest`: a list of leanPCS statements read at slots zero past a statement's `40` bytes (`LeanPcsPadAt`)
+  hashes as the slots' cells;
 * `daDigestAt_of_loads`: a DA digest slot of `da_digests` of two loads, its bytes theirs;
 * `deferOfCells_cells`, `fixedOfCells_cells`, `readCells_of_readsAt`: the deferred claims of
   `24` cells.
@@ -339,17 +339,11 @@ Every cell of a claim list the guest hashes has a zero top limb (`MainFacts.xlis
 of each declared claim's slot are canonical and the claim's bytes are its slot's cells
 (`bytes_ofClaim`), which `statement_digest` hashes: `own_digest`.
 
-`lean_pcs_held`: the same argument on the third region. The `j`-th raw leanPCS statement is the one in
-the slot holding the mark `n_raw_x + n_raw_s + j` (`rawLeanPcsSlot`, `rawLeanPcsSlot_eq`); by its check's
-contract (`CalleesWC.leanPcs`, read in `raw_slots`) the cells in the statement's slot hold the statement
-of its claims and every opening proof is accepted (`lean_pcs_raw_out`). A node has at most one
-(`MainFacts.rawpOne`), whose claims the decoder names (`rawLeanPcsClaims`): their statement is the one
-in its slot (`lean_pcs_raw_statement`), every opening proof accepted (`lean_pcs_raw_verify`), and they are at most
-`LeanPcs.maxClaimsPerStatement` (`raw_lean_pcs_capped`).
-The declared statements are covered as the claims are, on the third region (`lean_pcs_covered`). A
-list's hash absorbs a slot's `80` bytes, so the digests are the
-decoded statements' on slots holding nothing past a statement's `40` bytes (`LeanPcsPadZero`, which
-`own_digest` and `kid_digest` take): `main_loop6` checks every slot of the table (`leanPcsPadZero`).
+`lean_pcs_held`: the same argument on the third region. The raw leanPCS statement, at most one (`MainFacts.rawpOne`), is
+in the slot holding the mark `n_raw_x + n_raw_s` (`rawLeanPcsSlot_eq`). By its check's contract (`CalleesWC.leanPcs`)
+that slot holds the statement of the decoded claims (`lean_pcs_raw_statement`), every opening proof accepted
+(`lean_pcs_raw_verify`). A list's hash absorbs a slot's `80` bytes, so the digests are the decoded statements' only on
+slots zero past a statement's `40` bytes (`LeanPcsPadZero`), which `main_loop6` checks (`leanPcsPadZero`).
 
 `da_rel`: the DA digest at the slot `da_pick` is, with the direct DA check, the
 node's own slot, the digest of the claim `da_verify` returns (`CalleesWC.da` opens it); without it,
@@ -626,9 +620,8 @@ theorem own_digest (hpad : LeanPcsPadZero rd σ) :
   rw [hrets.2, statementDigest_of_parts (digestBytes_decIv σ) hxd hsd hpd hda hdef]
 
 omit hK in
-/-- **The readings of region `r`'s first `n` slots are a sub-multiset of their holders'**, for a reading `F` of
-a slot: every slot of the region is a raw check's, the slot holding its mark, or an entry's of a child's list
-(`writer`), the slots below `n` are distinct, and each holder's reading is its slot's (`hraw`, `hkid`). -/
+/-- **The readings of region `r`'s first `n` slots are a sub-multiset of their holders'**, for a reading `F` of a slot,
+when each holder's reading is its slot's (`hraw`, `hkid`): every slot of the region has its writer (`writer`). -/
 theorem covered_of {α : Type} {F : ℕ → α} {π : NodeStatement → List α} {raws : List α} {r n : ℕ}
     (hr : r ≤ 2) (hn : n ≤ byRegion (LXS σ) (LSS σ) (LPS σ) r)
     (hraw : raws = ((List.range (byRegion (lg σ 2) (lg σ 5) (lg σ 8) r)).map fun j =>
@@ -720,10 +713,8 @@ theorem lean_pcs_covered (hR : RawSlots rd σ wX wS wP rx rs rp) :
   exact List.map_congr_left fun j _ => by
     rw [Function.comp_apply, rawLeanPcsSlot_region MF]
 
-/-- **The decoded witness holds the decoded leanPCS statements** (`LeanPcsStatementsHeld`): every
-opening proof of the raw statement's claims is accepted (`lean_pcs_raw_verify`), and the declared statements
-are covered as the signature claims are, on the third region (`lean_pcs_covered`), the raw one the
-statement of its claims (`lean_pcs_raw_statement`). -/
+/-- **The decoded witness holds the decoded leanPCS statements** (`LeanPcsStatementsHeld`): every opening proof of the
+raw statement's claims is accepted, and every declared statement is the raw one or in a child's list. -/
 theorem lean_pcs_held (hR : RawSlots rd σ wX wS wP rx rs rp) :
     LeanPcsStatementsHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
   ⟨lean_pcs_raw_verify MF hK hW hR, lean_pcs_covered MF hK hW hR⟩

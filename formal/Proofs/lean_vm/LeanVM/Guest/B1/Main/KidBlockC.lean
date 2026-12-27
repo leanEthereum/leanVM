@@ -27,13 +27,19 @@ import Mathlib.Tactic.Ring
 /-!
 # A child's block, completely
 
-`kidStW`: the oracle of the block's hints and calls' returns (the counts `g^ex`, `g^es`, `g^ep`, the three claim lists' digests, the statement's digest). `kidSt_core`: on a memory defined below `2^κ` holding `written[x]`, the child's DA digest's two cells at `da_digests·x²`, the statement's digest at `child_pi·x²` and `written[x·g]`, the counts below its size (`assert_gpow`), every atom of the block holds on `kidStσ`, with its words (`KidStVals`).
+`kidStW`: the oracle of the block's hints and calls' returns (the counts `g^ex`, `g^es`, `g^ep`, the three claim lists'
+digests, the statement's digest). `kidSt_core`: on a memory defined below `2^κ` holding `written[x]`, the child's DA
+digest's two cells at `da_digests·x²`, the statement's digest at `child_pi·x²` and `written[x·g]`, the counts below its
+size (`assert_gpow`), every atom of the block holds on `kidStσ`, with its words (`KidStVals`).
 -/
 
 /-!
 # A child's block, evaluated
 
-`kidStPre`: `main_loop7`'s statements before its tail call (`kidSt_body`). `kidStCOk`: the evaluator's pattern (`chk`), the stores (`kidStS`: the statement's digest's two cells into `child_pi`, the next running count), every side condition a load of `written[x]` or of the child's DA digest's two hinted cells, a store, or a load through one of the child's three counts (`assert_gpow`).
+`kidStPre`: `main_loop7`'s statements before its tail call (`kidSt_body`). `kidStCOk`: the evaluator's pattern (`chk`),
+the stores (`kidStS`: the statement's digest's two cells into `child_pi`, the next running count), every side condition
+a load of `written[x]` or of the child's DA digest's two hinted cells, a store, or a load through one of the child's
+three counts (`assert_gpow`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -114,7 +120,12 @@ def kidStBody : List Stmt := kidStPre ⧺ [kidStTail, .ret []]
 noncomputable def kidStσ (rd : Reader) (args : List E) (w : ℕ → E) : Val :=
   B1.Val.ofArgs (ev rd w args kidStBody)
 
-/-- **The words of a child's block**: its atoms hold, its parameters are the arguments, and the words the proofs read. `aBase`, `vBase`: the running count's address and value. `vEx`, `vEs`, `vEp`, `vNsub`: the three counts and their product. `vCx0` to `vCp1`: the three lists' digests. `vSBase`, `vPBase`: the first marks of the leanSPHINCS and the leanPCS lists. `vCarried`, `vDa`: the carried claim's and the DA digest's pointers. `vD0`, `vD1`, `vP0`, `vP1`: the DA digest's and the statement's digest's cells. `aPi0`, `aPi1`, `aNext`: the addresses of the statement's digest and of the next running count. `vGuard`, `vNext`: the tail call's guard and counter. -/
+/-- **The words of a child's block**: its atoms hold, its parameters are the arguments, and the words the proofs read.
+`aBase`, `vBase`: the running count's address and value. `vEx`, `vEs`, `vEp`, `vNsub`: the three counts and their
+product. `vCx0` to `vCp1`: the three lists' digests. `vSBase`, `vPBase`: the first marks of the leanSPHINCS and the
+leanPCS lists. `vCarried`, `vDa`: the carried claim's and the DA digest's pointers. `vD0`, `vD1`, `vP0`, `vP1`: the DA
+digest's and the statement's digest's cells. `aPi0`, `aPi1`, `aNext`: the addresses of the statement's digest and of the
+next running count. `vGuard`, `vNext`: the tail call's guard and counter. -/
 structure KidStVals (rd : Reader) (σ : Val) (args : List E) (c ex es ep : ℕ)
     (base cx0 cx1 cs0 cs1 cp0 cp1 d0 d1 p0 p1 : E) : Prop where
   atoms : ∀ a ∈ atomsIn kidStPre, a.Holds rd σ

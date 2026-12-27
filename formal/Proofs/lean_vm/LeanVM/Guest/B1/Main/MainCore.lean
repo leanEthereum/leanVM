@@ -18,13 +18,12 @@ import LeanVM.Core.Value.Bits
 /-!
 # `main`'s honest valuation
 
-`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the
-IV, the exponent table's pointer, its `HeapBuf`s, the digests its callees return, the picked DA slot, the leaf's
-deferred value); `mσ rd m` is `mFlatE` evaluated on it (`Fwd.ev`). `main_core`: on a memory defined below
-`M` words (the range checks, `assert_gpow`) holding `main`'s stored and read words (`MainMem`: the
-first and last running counts, the own and the
-published DA digests, the leaf's deferred claim, the header), for counts within their bounds (`MainBounds`), every atom of the executed blocks
-holds and the words `main` passes to its callees are the honest ones (`MVals`).
+`MainIn`: what `main`'s oracle supplies (the counts of `meta`, the IV, the exponent table's pointer, its `HeapBuf`s, the
+digests its callees return, the picked DA slot, the leaf's deferred value); `mσ rd m` is `mFlatE` evaluated on it
+(`Fwd.ev`). `main_core`: on a memory defined below `M` words (the range checks, `assert_gpow`) holding `main`'s stored
+and read words (`MainMem`: the first and last running counts, the own and the published DA digests, the leaf's deferred
+claim, the header), for counts within their bounds (`MainBounds`), every atom of the executed blocks holds and the words
+`main` passes to its callees are the honest ones (`MVals`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -37,11 +36,11 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 
 /-! ## The oracle -/
 
-/-- **What `main`'s oracle supplies.** The counts: the declared claims of each list (`nlx`, `nls`, `npc`), its
-duplicate slots (`nxd`, `nsd`, `npd`), the raw signatures and raw leanPCS statements (`nrx`, `nrs`, `nrp`), the
-children (`nc`), the direct DA check (`nd`). The
-pointers: `a77`, `a80`, `aPc` the three claim tables, `aDa` the DA digests, `a394`, `a400`, `a406` the children's statements' digests, fresh and carried claims,
-`a409` the running counts, `a417` the deferred claim. -/
+/-- **What `main`'s oracle supplies.** The counts: the declared claims of each list (`nlx`, `nls`, `npc`), its duplicate
+slots (`nxd`, `nsd`, `npd`), the raw signatures and raw leanPCS statements (`nrx`, `nrs`, `nrp`), the children (`nc`),
+the direct DA check (`nd`). The pointers: `a77`, `a80`, `aPc` the three claim tables, `aDa` the DA digests, `a394`,
+`a400`, `a406` the children's statements' digests, fresh and carried claims, `a409` the running counts, `a417` the
+deferred claim. -/
 structure MainIn where
   nlx : ℕ
   nxd : ℕ
@@ -136,9 +135,8 @@ noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
 /-- **`main`'s honest valuation.** -/
 noncomputable def mσ (rd : Reader) (m : MainIn) : Val := B1.Val.ofArgs (ev rd (mOrc m) [] mFlatE)
 
-/-- The counts' bounds (`assert_gpow`'s, below the `M` words the memory defines, and the range
-checks'), the picked DA slot, the checked claim's
-cells, its root's cells' zero top limbs. -/
+/-- The counts' bounds (`assert_gpow`'s, below the `M` words the memory defines, and the range checks'), the picked DA
+slot, the checked claim's cells, its root's cells' zero top limbs. -/
 structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   lx : m.nlx < M
   xd : m.nxd < M

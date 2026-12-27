@@ -19,7 +19,8 @@ import LeanVM.Core.Value.Bits
 
 * `claimPops_of_reads`: entries read off a table holding `L`'s cells in consecutive slots are `L`'s entries;
 * `cl_pops_honest`: a valid tree of `claim_list_digest` of honest shape on a table holding a list's cells pops `Hints.listPushes "claims"` of it;
-* `mainGoalClXR`, `mainGoalClSR`, `mainGoalClPR`: `MainGoalsRR`'s `clx`, `cls`, `clp`, given `q.px`, `q.ps`, `q.pp` are the lists' pushes; `mainSegs_cx`, `mainSegs_cs`, `mainSegs_cp`: `MainSegs`' `cx`, `cs`, `cp`.
+* `mainGoalClXR`, `mainGoalClSR`, `mainGoalClPR`: `MainGoalsRR`'s `clx`, `cls`, `clp`, given `q.px`, `q.ps`, `q.pp` are
+  the lists' pushes; `mainSegs_cx`, `mainSegs_cs`, `mainSegs_cp`: `MainSegs`' `cx`, `cs`, `cp`.
 -/
 
 namespace LeanVM.Guest.B1.Main

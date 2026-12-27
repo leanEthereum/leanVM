@@ -21,10 +21,10 @@ import LeanVM.Core.Value.Tower
 # `main`'s body
 
 `fn% «main»`'s body is a flat block (`mPre`: the counts, the claim tables' slots and their
-checks (`assert_gpow`, a load through each; range checks for the raw leanPCS statement, the children and the
-direct DA check), the exponent
-tables, the three lists' digests, the tables' sizes, the regions' last slots and first marks, the window table's
-address, the raw signatures' loops, the raw leanPCS statement's loop, the loop that pins the leanPCS table's padding cells, `da_digests`), the
+checks (`assert_gpow`, a load through each; range checks for the raw leanPCS statement, the children and the direct DA
+check), the exponent tables, the three lists' digests, the tables' sizes, the regions' last slots and first marks, the
+window table's address, the raw signatures' loops, the raw leanPCS statement's loop, the loop that pins the leanPCS
+table's padding cells, `da_digests`), the
 direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest
 of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
 statements' loop, the final count, the children's proofs' loop, `da_pick` and its two checks), the leaf's deferred claim or the batching behind

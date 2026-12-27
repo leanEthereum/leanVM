@@ -20,12 +20,9 @@ cell, their two low limbs'.
 
 * `LeanXmssClaim.ofCells`, `LeanSphincsClaim.ofCells`: the claim read from cells;
 * `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give the claim;
-* `leanPcsStatementOfCells`, `leanPcsStatementOfCells_written`: a leanPCS statement is the first `40` bytes
-  of its five cells (`leanPcsStatementCells`), so its first three cells read back give the statement,
-  whatever follows them;
-* `leanPcsStatementCells_pad`, `leanPcsStatementBytes_ofCells`: the padding of a statement's cells is zero
-  (the third cell's second lane, the fourth and fifth cells), and five cells whose padding is zero
-  hold the bytes of the statement read from them.
+* `leanPcsStatementOfCells`, `leanPcsStatementOfCells_written`: a leanPCS statement is the first `40` bytes of its five
+  cells (`leanPcsStatementCells`);
+* `leanPcsStatementBytes_ofCells`: five cells whose padding is zero hold the bytes of the statement read from them.
 -/
 
 namespace LeanVM.Node

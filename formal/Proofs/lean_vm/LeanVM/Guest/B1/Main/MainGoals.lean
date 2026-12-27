@@ -21,9 +21,9 @@ import Mathlib.Data.List.GetD
 
 For a statement `s` held by a witness `w` under the IV `iv`:
 
-* the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`,
-  `sPlan`, `pPlan`), the raw signatures and the raw leanPCS statement, the children, whether a DA matrix is checked; `da_pick` the slot
-  of `da_digests` the node publishes (`daPick`);
+* the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`, `sPlan`, `pPlan`), the raw
+  signatures and the raw leanPCS statement, the children, whether a DA matrix is checked; `da_pick` the slot of
+  `da_digests` the node publishes (`daPick`);
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
   (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements);
 * the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells

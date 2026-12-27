@@ -19,8 +19,8 @@ import LeanVM.Guest.Data.ValNames.main
 # `main`, placed: the definitions
 
 `MainData`: what `main`'s oracle supplies besides pointers. At `fp`, `main` allocates from
-`b0 = fp + fs fn_idx% «main»` the three claim tables, the DA digests, the children's digests, fresh and carried claims, the running counts and the
-deferred claim (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
+`b0 = fp + fs fn_idx% «main»` the three claim tables, the DA digests, the children's digests, fresh and carried claims,
+the running counts and the deferred claim (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
 after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `main`'s other callees
 in call order, each reading `main`'s words `Lin`, the conditional blocks' only when they run; `mCalls`: its frames
 at a valuation. `MainPreds`, `mTs`: the predicates on its callees' trees, aligned with `mKids`; `MainBs`, `mBs`:
@@ -67,8 +67,8 @@ def MainData.X : ℕ := d.nlx + d.nxd
 def MainData.Y : ℕ := d.nls + d.nsd
 def MainData.P : ℕ := d.npc + d.npd
 
-/-- `main`'s `HeapBuf` sizes, in allocation order: the three claim tables, the DA digests, the children's statements' digests, fresh and carried claims, the running counts,
-the deferred claim. -/
+/-- `main`'s `HeapBuf` sizes, in allocation order: the three claim tables, the DA digests, the children's statements'
+digests, fresh and carried claims, the running counts, the deferred claim. -/
 def mSizes : List ℕ :=
   [slotCells * d.X, slotCells * d.Y, slotCells * d.P, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc,
     24 * d.nc, d.nc + 1, 24]

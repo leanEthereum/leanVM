@@ -20,9 +20,14 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's loops, every node exact
 
-`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free (`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the loop's tree exact, `q` popping `kidStPopsH`.
+`main_loop7`'s body has no computed hint (`kidSt_pinned`); its claim lists' digests are exact for free
+(`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of
+`KidStFrom` is exact (`kidStFrom_every`), and `mainGoalsRR_kidStE` gives `MainGoalsRR.kidSt` with every node of the
+loop's tree exact, `q` popping `kidStPopsH`.
 
-`main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping `kidPfPopsH`, given `verify_sub`'s trees exact.
+`main_loop8`'s body has none either (`kidPf_pinned`), so a valid tree of `KidPfFrom` whose `verify_sub` trees are exact
+is exact (`kidPfFrom_every`), and `mainGoalsRR_kidPfE` gives `MainGoalsRR.kidPf` with every node exact, `q` popping
+`kidPfPopsH`, given `verify_sub`'s trees exact.
 -/
 
 namespace LeanVM.Guest.Memory
@@ -147,8 +152,8 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
     (fun c hc => ⟨(hk c hc).defer_len, ((hk c hc).mem rd hM).2.2.2.2.2.2, ((hk c hc).mem rd hM).2.2.1,
       ((hk c hc).mem rd hM).2.2.2.1⟩) _ 0 t rets (by omega) hv' hT
 
-/-- **`MainGoalsRR.kidPf`, every node exact**, `q` popping `kidPfPopsH`: each child's `verify_sub` call by a tree also exact
-on the memory. -/
+/-- **`MainGoalsRR.kidPf`, every node exact**, `q` popping `kidPfPopsH`: each child's `verify_sub` call by a tree also
+exact on the memory. -/
 theorem mainGoalsRR_kidPfE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
     {pv : ℕ → List Pop}

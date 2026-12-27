@@ -28,7 +28,8 @@ import Mathlib.Tactic.NormNum
 and lies below `coreProgram.Rel`) gives
 `MainFacts`: the counts as powers of `g` (`lg σ v`, the exponent of `σ (.n v)`) with their
 bounds, the region sizes, the exponent tables, the declared lists' digests, the byte table, every
-raw signature's, every raw leanPCS statement's and every child's iteration, the padding of the leanPCS table's slots, the node's own DA digest slot (the direct DA check's
+raw signature's, every raw leanPCS statement's and every child's iteration, the padding of the leanPCS table's slots,
+the node's own DA digest slot (the direct DA check's
 claim's root and `z`'s low and top limbs hashed, or zeros), the running counts, the picked DA slot (`da_pick`, the node's own with a
 direct DA check) and its two cells, the leaf's or the batching's deferred claim, and the
 statement's digest in the public input cells. The signature checks, the DA check, the child

@@ -17,8 +17,9 @@ import LeanVM.Guest.Data.ValNames.main_loop7
 /-!
 # `main_loop7`: the children's statements
 
-Child `c`, its three counts addresses of the memory (`assert_gpow`), its DA digest hinted at
-`da_digests · c^2`, its three lists rebuilt (`child_claim_list_digest`), its statement's digest stored at `child_pi · c^2`: `kidStOk`, by evaluation. `main_loop8` checks its proof (`KidProofs`). `kidStPre`, `kidStTail`, `kidSt_body`: its body.
+Child `c`, its three counts addresses of the memory (`assert_gpow`), its DA digest hinted at `da_digests · c^2`, its
+three lists rebuilt (`child_claim_list_digest`), its statement's digest stored at `child_pi · c^2`: `kidStOk`, by
+evaluation. `main_loop8` checks its proof (`KidProofs`). `kidStPre`, `kidStTail`, `kidSt_body`: its body.
 -/
 
 namespace LeanVM.Guest.B1.Main

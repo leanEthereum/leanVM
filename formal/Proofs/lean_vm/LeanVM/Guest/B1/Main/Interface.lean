@@ -61,9 +61,8 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 
 **The statement** (`SoundVX.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
-(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The decoded
-witness's raw leanPCS claims are also at most `LeanPcs.maxClaimsPerStatement`
-(`main_rawLeanPcsCapped_C`), a statement of its own beside `NodeRelation`.
+(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The decoded witness's raw leanPCS
+claims are also at most `LeanPcs.maxClaimsPerStatement` (`main_rawLeanPcsCapped_C`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -305,10 +304,9 @@ def LeanPcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
   (cellAt rd p (slotLen * s + 2)).limb 1 = 0 ∧ cellAt rd p (slotLen * s + 3) = 0 ∧
     cellAt rd p (slotLen * s + 4) = 0
 
-/-- **Every slot of the leanPCS table holds nothing past a statement's `40` bytes.** A list's hash
-absorbs a slot's `80` bytes as the memory holds them, and a slot is read as its first `40`
-(`leanPcsAt`), so the two agree only on zero padding. A run of `main` has it (`Holders.lean`'s
-`leanPcsPadZero`): `main_loop6` checks the third cell of every slot and writes zero to its last two. -/
+/-- **Every slot of the leanPCS table holds nothing past a statement's `40` bytes.** A list's hash absorbs a slot's `80`
+bytes and a slot is read as its first `40` (`leanPcsAt`), so the two agree only on zero padding, which `main_loop6`
+checks (`Holders.lean`'s `leanPcsPadZero`). -/
 def LeanPcsPadZero (rd : Reader) (σ : Val) : Prop :=
   ∀ s < pcSlots σ, LeanPcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
 

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.LeanPcsPinAt
 
-  `main`'s loop over the leanPCS table's slots (`main_loop6`) on a memory whose slots hold statements' cells: complete placed within its static bound, by trees that pop nothing.
+  `main`'s loop over the leanPCS table's slots (`main_loop6`) on a memory whose slots hold statements' cells: complete
+  placed within its static bound, by trees that pop nothing.
 -/
 
 module
@@ -28,12 +29,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The loop over the leanPCS table's slots, placed
 
-`main_loop6` at slot `s` (`xs = g^s`) reads the third cell of the slot at `pc_table · g^(SLOT_CELLS s)`, asserts it in `K`, stores `0` in the slot's fourth and fifth cells, then calls itself on `xs · g` while `xs · g ≠ g^P`. It has no hint and places nothing.
-
-* `leanPcsPinPre`, `leanPcsPinTail`, `leanPcsPin_body`: its body; `leanPcsPinσ`: its honest valuation;
-* `leanPcsPin_pure`, `leanPcsPin_noWit`: it places nothing, calls only itself and pops nothing;
-* `leanPcsPin_relIn`: on a memory whose slots below `P` hold statements' cells (`Prover.leanPcsStatementCells`), it runs from every slot below `P`, loading the slots' last three cells only;
-* `leanPcsPin_completeAtB`: complete placed within its static bound.
+`main_loop6` at slot `s` (`xs = g^s`) reads the third cell of the slot at `pc_table · g^(SLOT_CELLS s)`, asserts it in
+`K`, stores `0` in the slot's fourth and fifth cells, then calls itself on `xs · g` while `xs · g ≠ g^P`. It has no hint
+and places nothing.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -163,7 +161,8 @@ end Honest
 
 /-! ## One slot, then the loop -/
 
-/-- **One slot of `main_loop6` loads from the caller's words**, given the next one's: the slot's third cell `c` in `K`, its last two zero, the three among the caller's words. -/
+/-- **One slot of `main_loop6` loads from the caller's words**, given the next one's: the slot's third cell `c` in `K`,
+its last two zero, the three among the caller's words. -/
 theorem leanPcsPin_step {Lin : Layout} {rd : Reader} {s P tb : ℕ} {c : E} (hP : P < 2 ^ 34) (hs : s < P)
     (hc : IsInK c) (h2 : LoadHolds rd (gen ^ (tb + slotCells * s)) 2 c)
     (h3 : LoadHolds rd (gen ^ (tb + slotCells * s)) 3 0) (h4 : LoadHolds rd (gen ^ (tb + slotCells * s)) 4 0)
@@ -194,7 +193,8 @@ theorem leanPcsPin_step {Lin : Layout} {rd : Reader} {s P tb : ℕ} {c : E} (hP 
     rw [leanPcsPin_tailArgs]
     exact hnext (by omega)
 
-/-- **`main_loop6` loads from the caller's words**, from every slot below the bound, on a memory whose slots hold statements' cells. -/
+/-- **`main_loop6` loads from the caller's words**, from every slot below the bound, on a memory whose slots hold
+statements' cells. -/
 theorem leanPcsPin_relIn {Lin : Layout} {rd : Reader} {P tb : ℕ} (hP : P < 2 ^ 34)
     (hcells : ∀ s < P, ∃ st : LeanPcs.Statement,
       ReadsAt rd (gen ^ (tb + slotCells * s)) (LeanVM.Guest.Prover.leanPcsStatementCells st))
