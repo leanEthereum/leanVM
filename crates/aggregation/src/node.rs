@@ -152,7 +152,8 @@ pub fn aggregate(
     }
 
     // Nothing here verifies a child (see `AGENTS.md`): the replay reads out of its proof the summary `gen_verify`
-    // builds the guest's witness from, and fails only on a proof it cannot walk.
+    // builds the guest's witness from, and fails only on a proof it cannot walk, which is refused after the raw
+    // signatures and opening proofs.
     let _span = tracing::info_span!("Replay children").entered();
     let carried_points: Vec<Vec<F192>> = children
         .iter()
@@ -178,14 +179,10 @@ pub fn aggregate(
         .map(|((claims, _), defer)| statement_digest(claims, defer))
         .collect();
     // One single-threaded replay per worker: nothing inside dispatches.
-    let summaries = TieredProver::map_collect(children.len(), |i| {
+    let replayed = TieredProver::map_collect(children.len(), |i| {
         let pi = public_input_bytes(&public_inputs[i]);
         verifier::replay_unchecked(unified_guest().bytecode(), &pi, &children[i].1.proof)
     });
-    let summaries: Vec<verifier::Summary> = summaries
-        .into_iter()
-        .collect::<Result<_, _>>()
-        .map_err(|_| AggregateError::InvalidChild)?;
     drop(_span);
 
     let _span = tracing::info_span!("Build witness").entered();
@@ -262,6 +259,10 @@ pub fn aggregate(
         hints.extend(lean_pcs_hints(&raw_lean_pcs)?);
     }
 
+    let summaries: Vec<verifier::Summary> = replayed
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .map_err(|_| AggregateError::ProvingFailed)?;
     // Each child's fresh claim, the one its verification raises.
     let fresh_points: Vec<Vec<F192>> = summaries
         .iter()

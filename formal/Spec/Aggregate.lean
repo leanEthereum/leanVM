@@ -229,9 +229,9 @@ def AggregateProof.verify (proof : AggregateProof) (claims : AggregateClaims) : 
 
 /-- Why `aggregate` makes no proof: the request is invalid, a raw signature does not verify
 (`LeanXmss.verify`, `Sphincs.verify`), a raw leanPCS opening proof is not accepted
-(`LeanPcs.verify`), a child's claims are not sorted, its carried value is not the bytecode's at its
-point or its proof's announced sizes do not read (`announcedLayoutAndRate`), or the guest cannot
-prove the node, a child's bytecode point not read (`freshPoint`) included. -/
+(`LeanPcs.verify`), a child's claims are not sorted or its carried value is not the bytecode's at
+its point, or the guest cannot prove the node, a child's bytecode point not read (`freshPoint`)
+included. -/
 inductive AggregateError where
   | invalidInput (reason : String)
   | invalidSignature
@@ -363,8 +363,6 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   unless children.all fun (_, proof) ↦ proof.deferredClaim.bytecodeValue =
       multilinearEval (guestBytecode.map ofK) proof.deferredClaim.bytecodePoint do
     throw .invalidChild
-  unless children.all fun (_, proof) ↦ (announcedLayoutAndRate guestBytecode proof.proof).isSome do
-    throw .invalidChild
   unless rawXmss.all (fun (pk, message, σ) ↦ LeanXmss.verify pk message σ) &&
       rawSphincs.all fun (pk, message, σ) ↦ Sphincs.verify pk message σ do
     throw .invalidSignature
@@ -391,9 +389,9 @@ def assemble (children : List (AggregateClaims × AggregateProof))
 /-- **Aggregation**: the node `assemble` gives, proved by the guest's prover at the rate
 `2^-logInvRate`; the claims it publishes, and its proof. A raw signature that does not verify fails
 in `assemble` (`invalidSignature`), and so does a raw leanPCS opening proof that is not accepted
-(`invalidOpeningProof`); a child whose proof does not verify fails there (`invalidChild`,
-`provingFailed`) or leaves the guest unable to prove the node (`provingFailed`), as does a
-proof-of-work search that finds no nonce below `Prover.grindTries`. -/
+(`invalidOpeningProof`); a child whose proof does not verify fails there or leaves the guest unable
+to prove the node (`provingFailed`), as does a proof-of-work search that finds no nonce below
+`Prover.grindTries`. -/
 def aggregate (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))

@@ -500,22 +500,22 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
 /// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children,
 /// a requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a node past the
 /// size budget (its request not covered either), a requested claim not covered (past a requested DA root that is a
-/// child's), nothing to publish (with no input, and with a request for nothing), a child whose proof's sizes do not
-/// read, a leanXMSS signature whose digest is not a codeword, and a leanSPHINCS signature that does not verify.
+/// child's), nothing to publish (with no input, and with a request for nothing), a leanXMSS signature whose digest is
+/// not a codeword, a leanSPHINCS signature that does not verify, and a child whose proof does not read.
 fn refusals(
     left: &(AggregateClaims, AggregateProof),
     right: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
     sphincs: &[(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
 ) {
-    use AggregateError::{InvalidChild, InvalidInput, InvalidSignature};
+    use AggregateError::{InvalidChild, InvalidInput, InvalidSignature, ProvingFailed};
     let none = AggregateClaims::default();
     let reversed = |claims: &AggregateClaims| {
         let mut claims = claims.clone();
         claims.lean_xmss.reverse();
         claims
     };
-    // The VM proof's bytes dropped: its sizes do not read.
+    // The VM proof's bytes dropped: it does not read.
     let unread = (
         left.0.clone(),
         AggregateProof {
@@ -591,11 +591,6 @@ fn refusals(
         &call(std::slice::from_ref(right), &[], &[], None, Some(&none)),
         InvalidInput("nothing to publish"),
     );
-    refused(
-        "child_unread",
-        &call(std::slice::from_ref(&unread), &[], &[], None, None),
-        InvalidChild,
-    );
     // The carried value changed: it is no longer the bytecode's at the carried point.
     let mut defer = left.1.defer.clone();
     defer.bytecode_value = defer.bytecode_value + F192::new(1, 0, 0);
@@ -647,6 +642,11 @@ fn refusals(
         "sphincs_signature",
         &call(&[], &[], &[(*pk, *message, bad_sphincs)], None, None),
         InvalidSignature,
+    );
+    refused(
+        "child_unread",
+        &call(std::slice::from_ref(&unread), &[], &[], None, None),
+        ProvingFailed,
     );
 }
 
@@ -777,8 +777,9 @@ fn lean_pcs() {
 
 /// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 17 claims, a child's
 /// or the requested list unsorted, a node past the size budget by its opening proofs, a requested statement not
-/// covered, a rejected opening proof after an accepted one, and, a rejected signature being checked first, both. The
-/// opening proofs of a call refused before they are verified are one byte.
+/// covered, a rejected opening proof after an accepted one, the same with a child whose proof does not read, and, a
+/// rejected signature being checked first, both. The opening proofs of a call refused before they are verified are one
+/// byte.
 fn lean_pcs_refusals(
     node: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
@@ -833,6 +834,16 @@ fn lean_pcs_refusals(
         &Call {
             raw_lean_pcs: &rejected,
             ..call(&[], &[], &[], None, None)
+        },
+        InvalidOpeningProof,
+    );
+    let mut unread = node.clone();
+    unread.1.proof.clear();
+    refused(
+        "lean_pcs_opening_proof_and_child",
+        &Call {
+            raw_lean_pcs: &rejected,
+            ..call(std::slice::from_ref(&unread), &[], &[], None, None)
         },
         InvalidOpeningProof,
     );

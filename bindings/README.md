@@ -56,7 +56,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 
 ## leanPCS
 
-leanPCS is a polynomial commitment on leanVM's WHIR, with 160 bits of security. A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states that `f` takes a value at a point, and an opening proof proves a claim. A statement is the hash of an ordered list of 1 to 16 claims, which may repeat. leanPCS is not zero knowledge: an opening proof reveals linear functions of the words.
+leanPCS is a polynomial commitment on leanVM's WHIR, with 160 bits of security for an opening proof verified directly and leanVM's 128 bits for a statement in an aggregate proof. A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states that `f` takes a value at a point, and an opening proof proves a claim. A statement is the hash of an ordered list of 1 to 16 claims, which may repeat. leanPCS is not zero knowledge: an opening proof reveals linear functions of the words.
 
 Each binding's README has an example. A word is an unsigned 64-bit integer, bit `i` its coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`. Everything else is bytes:
 

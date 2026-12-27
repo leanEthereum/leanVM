@@ -1809,17 +1809,17 @@ fn aggregate_two_to_one() {
         !cover.lean_xmss.children[1].is_sorted_by(|a, b| a < b),
         "the right list takes the repeated-slot walk"
     );
-    // A child whose claims are out of order, or whose proof the replay cannot walk, is refused before proving.
+    // A child whose claims are out of order is invalid, and one whose proof the replay cannot walk fails the proving.
     let node_of = |left: Node| aggregate(&[left, right.clone()], vec![], vec![], None, OutputClaims::All).err();
     let mut unsorted = left.clone();
     unsorted.0.lean_xmss.reverse();
     assert_eq!(node_of(unsorted), Some(AggregateError::InvalidChild));
     let mut cut = left.clone();
     cut.1.proof.truncate(cut.1.proof.len() / 2);
-    assert_eq!(node_of(cut), Some(AggregateError::InvalidChild));
+    assert_eq!(node_of(cut), Some(AggregateError::ProvingFailed));
     let mut long = left.clone();
     long.1.proof.push(0);
-    assert_eq!(node_of(long), Some(AggregateError::InvalidChild));
+    assert_eq!(node_of(long), Some(AggregateError::ProvingFailed));
     // A flipped bit of a child's deferred value, which `verify` refuses.
     let mut forged = left.clone();
     forged.1.defer.bytecode_value += F192::ONE;

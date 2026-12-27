@@ -11,9 +11,8 @@ pub enum AggregateError {
     InvalidSignature,
     /// A raw leanPCS opening proof is one the native verifier refuses.
     InvalidOpeningProof,
-    /// A child is invalid: its claim lists are not strictly sorted, its deferred value is not the one its point gives,
-    /// or its proof cannot be replayed into the guest's witness. Other invalid children make proving fail
-    /// ([`Self::ProvingFailed`]).
+    /// A child is invalid: its claim lists are not strictly sorted, or its deferred value is not the one its point
+    /// gives. Other invalid children make proving fail ([`Self::ProvingFailed`]).
     InvalidChild,
     /// No proof was made: a child that passed the checks above is invalid, the node is too large for one proof, or a
     /// proof-of-work search finds no nonce.
