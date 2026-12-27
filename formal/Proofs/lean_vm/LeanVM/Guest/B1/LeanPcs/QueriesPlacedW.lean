@@ -17,17 +17,8 @@ import LeanVM.Protocol.Verifier.EqKernel
 /-!
 # `lean_pcs_queries`, placed as a leaf of the tree's shape
 
-* `queriesPlaced_of`: `PlacedAt` of the function at a level's walk, from its completeness
-  (`lean_pcs_queries_placedD`), its words' bound (`queries_words_le`) and pops that agree with the
-  walk's stream by stream;
-* `lvlOf`: the honest walk of a level's phase, the statement's prover's: the openings sorted by
-  position, each one's tie and owner, its query and its row's fold;
-* the honest walk's facts: its length, its paths (`lvlOf_path`), its slots, its ties' numbers and
-  runs in range; `lvlOf_pops`: its pops are the statement's pushes of the level's queries;
-  `lvlOf_leafHyp`: the leaves' placed lemma at it; `lvlOf_queriesIn`: a layout with the level's
-  words and the cap's leaves holds what it reads;
-* **`queriesPlacedW`**: `QueriesPlacedW` at the level's words `queriesLq`, from `lean_pcs_path`'s placed
-  lemma at the honest walk.
+**`queriesPlacedW`**: `QueriesPlacedW` at the level's words `queriesLq`, from `lean_pcs_path`'s
+placed lemma at the honest walk `lvlOf`, the statement's prover's walk of a level's phase.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -43,9 +34,9 @@ open _root_.LeanPcs
 
 variable {cert : FnId → V → ℕ}
 
-/-- **`lean_pcs_queries` placed as the leaf of its arm**, at a level's walk `X` of `n` paths: on a
-layout that holds what the walk reads of the function's caller, by a tree that pops `ps`, which
-the walk's pops agree with stream by stream, and is exact, within the leaf's words. -/
+/-- **`lean_pcs_queries` placed as the leaf of its arm**, at a level's walk `X` of `n` paths: by an
+exact tree that pops `ps`, which the walk's pops agree with stream by stream, within the leaf's
+words. -/
 theorem queriesPlaced_of {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n)
     (hn16 : n ≤ 2 ^ 16) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ}
@@ -422,11 +413,9 @@ theorem levelFolds_eq_fold (i : ℕ) : levelFolds i = levelFold i := by
   unfold levelFolds levelFold
   split <;> rfl
 
-/-- **`lean_pcs_queries`' placed lemma, in the form `lean_pcs_tree`'s takes it** (`QueriesPlacedW`): at level
-`i` of `2^n` words, on a phase of the level's count of openings whose rows have the level's width
-and whose openings, sorted by position, are in the order of the walk, on what the rows fold by at
-the level's challenges (`foldTabW`), with the level's words `queriesLq`. It takes `lean_pcs_path`'s placed lemma at the
-honest walk, within the most words of a path. -/
+/-- **`lean_pcs_queries`' placed lemma, in the form `lean_pcs_tree`'s takes it** (`QueriesPlacedW`),
+at level `i` of `2^n` words with the level's words `queriesLq`, from `lean_pcs_path`'s placed lemma
+at the honest walk. -/
 theorem queriesPlacedW (hR : B1.VerifySub.DeployedRuns cert) {n i : ℕ} (h16 : 16 ≤ n)
     (h32 : n ≤ 32) (hi : i < levelCount n)
     {openings : List Opening} {alphas : List E} {root : Digest320}

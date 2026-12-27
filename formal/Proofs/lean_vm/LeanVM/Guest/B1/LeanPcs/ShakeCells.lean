@@ -19,18 +19,10 @@ import Mathlib.Tactic.IntervalCases
 
 A node of leanPCS's Merkle tree is SHAKE256-320 of its children's `80` bytes, one permutation of
 `pairBlock` (`shake256_320_pair`). `shake_levels` (`LeanVM/Guest/Program/`) lays the block out in
-the cells of a `KECCAK` that reads no state, the padding as data:
-
-* a child on the left goes as it lies, in the odd layout (`digestOdd`), before its hinted sibling's
-  cells and the padding (`pairOdd`);
-* a child on the right follows its sibling's cells in the even layout, its first lane beside the
-  sibling's last (`pairEven`).
-
-`digestSib_sibOfCells`: a hinted sibling's cells are those of the digest read off them
-(`sibOfCells`).
-`keccak_pair`: such a `KECCAK`, writing its state in the odd layout, leaves the node's digest in
-its first three cells (`digestOdd`), every cell's top limb zero.
-`climbNode_succ`: a path's node one level up.
+the cells of a `KECCAK` that reads no state, the padding as data: a child on the left as it lies,
+in the odd layout (`pairOdd`), a child on the right after its sibling's cells, in the even layout
+(`pairEven`). `keccak_pair`: such a `KECCAK`, writing its state in the odd layout, leaves the
+node's digest in its first three cells.
 -/
 
 @[expose] public section

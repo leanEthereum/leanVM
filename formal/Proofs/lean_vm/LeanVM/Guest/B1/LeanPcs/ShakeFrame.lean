@@ -14,17 +14,9 @@ public import LeanVM.Guest.B1.LeanPcs.Paths
 
 A call of `shake_window` or `shake_part` returns the address of a run of its frame, and what is
 behind a frame's address is not readable from the memory (`Frames.lean`). What a level hinted and
-hashed is read off the callee's valuation instead, in the template's numbering (`ShakeT.lean`):
-
-* `sibOfCells`: a hinted sibling's digest off its three cells (`digestSib`);
-* `frameSibs k levels σ`: every level's hinted sibling;
-* `frameNodeIn σ`, `frameNodes k levels σ`: the node the frame starts from and the node above each
-  level, off the cells the node lies in (`digestOdd`, `nodeOfCells`);
-* `shakeNodeIn k r σ`: the node entering level `r`, which is the one or the other
-  (`frameNodeIn_eq`, `frameNodes_eq`).
-
-Definitions only: the witness of a statement reads them (`Witness.lean`), and `Shake.lean` proves
-what they are.
+hashed is read off the callee's valuation instead, in the template's numbering (`ShakeT.lean`): its
+siblings (`frameSibs`) and its nodes (`shakeNodeIn`). Definitions only: the witness of a statement
+reads them (`Witness.lean`), and `Shake.lean` proves what they are.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

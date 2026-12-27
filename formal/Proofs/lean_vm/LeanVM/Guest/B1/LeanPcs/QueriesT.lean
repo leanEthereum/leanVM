@@ -14,18 +14,10 @@ import LeanVM.Guest.Data.ValNames.lean_pcs_queries__L_loop0
 /-!
 # `lean_pcs_queries`, as templates
 
-`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)` (`LeanVM/Guest/Program/`) is specialised on its
-base (`1` at level 0) and its window count `w`, `1 ≤ w ≤ 4`. Each specialisation has a loop helper.
-
-* `pqMainT loop`: the links allocated, the windows pointer of the record before the first `0`,
-  `n_last = n_g / g`, and the loop's first call when `n_g ≠ 1`;
-* `pqLoopT base w loop`, one query: `prev = links · xi^LEAN_PCS_REC`; the slot (`open_query`, the
-  stacked opening's `oqSlotT`), marked `xi`; the leaf (`pqLeafName base`); the record's windows
-  pointer, fold and leaf; the tie's range check and its dispatch over `pqPathNames w`, the
-  `3 + QW · w` specialisations of `lean_pcs_path`; the guard and the next call.
-
-`leanPcsQueries_found` is the one kernel evaluation over the 16 names, `leanPcsQueries_shape` each
-specialisation's functions with those bodies.
+`lean_pcs_queries(cap, flags, eqw, queries, tabs, n_g)` (`LeanVM/Guest/Program/`) is specialised on
+its base (`1` at level 0) and its window count `w`, `1 ≤ w ≤ 4`, each specialisation with a loop
+helper. `pqMainT` and `pqLoopT` are their bodies, `leanPcsQueries_found` the one kernel evaluation
+over the 16 names, and `leanPcsQueries_shape` each specialisation's functions with those bodies.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -172,7 +164,8 @@ def pqLoopT (base w : ℕ) (loop : FnId) : List Stmt :=
 
 /-! ## The specialisations -/
 
-/-- The bases and window counts of `lean_pcs_queries`' specialisations, in the order of `pqNames`. -/
+/-- The bases and window counts of `lean_pcs_queries`' specialisations, in the order of
+`pqNames`. -/
 def pqShapes : List (ℕ × ℕ) := [(0, 1), (0, 2), (0, 3), (0, 4), (1, 1), (1, 2), (1, 3), (1, 4)]
 
 /-- The specialisations' indices, `lean_pcs_queries__L{base}_L{w}`. -/

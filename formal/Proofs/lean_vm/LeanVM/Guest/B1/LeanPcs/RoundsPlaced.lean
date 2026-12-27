@@ -20,21 +20,11 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The rounds' functions, placed as leaves
 
-`lean_pcs_power` is a leaf of `levelShp`, `lean_pcs_closing` an arm of `finalShp`'s closing dispatch,
-`lean_pcs_fold_rounds` an arm of both shapes' fold dispatch. Their trees pop nothing and are exact at
-every node. `lean_pcs_power`'s words are within its leaf's bound by the words certificate
-(`Shp.leaf_total_le`), and so are those of the evaluation `lean_pcs_closing` calls. The other two's
-exact words are within theirs by the kernel's comparison (`closingOk_all`,
-`Count.foldRounds_words_le`).
-
-* `placedAt_of_leaf`: a leaf's `PlacedAt` from its completeness popping nothing, exact at every
-  node, within words at most the leaf's bound;
-* `lean_pcs_power_placed`: `lean_pcs_power` at `[x, g^n]`, `n < 2^LEAN_PCS_Q_BITS`, returns `x^n`;
-* `lean_pcs_closing_placed`: the closing rounds of `i + 1` variables, on the rounds a `foldRun` at zero
-  bits accepts and the final polynomial, return the last claim and the polynomial at the rounds'
-  challenges;
-* `lean_pcs_fold_rounds_placed`: the fold rounds at `b` grinding bits, on the rounds a `foldRun` accepts,
-  return a pointer to the last sponge's run, the cursor past the rounds and the last claim.
+`lean_pcs_power` is a leaf of `levelShp`, `lean_pcs_closing` an arm of `finalShp`'s closing
+dispatch, and `lean_pcs_fold_rounds` an arm of both shapes' fold dispatch. Their trees pop nothing
+and are exact at every node. `lean_pcs_power`'s words and those of the evaluation `lean_pcs_closing`
+calls are within their leaf's bound by the words certificate (`Shp.leaf_total_le`), and the other
+two's exact words by the kernel's comparison (`closingOk_all`, `Count.foldRounds_words_le`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -99,9 +89,8 @@ theorem closingOk {i : ℕ} (hi : i < 5) : closingOkG wcertOf Deployed.fs i = tr
   exact h
 
 /-- **`lean_pcs_closing`, placed**: the arm `i` of the closing dispatch, on `i + 1` rounds that
-`foldRun` accepts at zero bits from the sponge `S` and `claim`, and the `2^(i + 1)` words `fold`.
-The caller's words hold the sponge's cells at `fsE`, the rounds' words at `curE`, their challenges
-at `tlE` and `fold` at `msgE`. -/
+`foldRun` accepts at zero bits from the sponge `S` and `claim`, and the `2^(i + 1)` words `fold`,
+all in the caller's words. -/
 theorem lean_pcs_closing_placed (hR : B1.VerifySub.DeployedRuns cert) {i : ℕ} (hi : i < 5)
     {rounds : List (E × E × E)} {S : KeccakState} {claim : E} {out : List E × E × KeccakState}
     {fold : List E} {fsE curE tlE msgE : ℕ} {Lin : Layout} (hlen : rounds.length = i + 1)
@@ -137,9 +126,8 @@ theorem foldArm_mem {b : ℕ} (hb : b < 17) :
   interval_cases b <;> decide
 
 /-- **`lean_pcs_fold_rounds`, placed**: the arm `b` of the fold dispatch, on at least one round that
-`foldRun` accepts at `b` bits from the sponge `S` and `claim`. The caller's words hold the sponge's
-cells at `fsE`, the rounds' words at `curE`, their challenges at `alE` and, when the level grinds,
-the exponent table at `sqE`. -/
+`foldRun` accepts at `b` bits from the sponge `S` and `claim`, in the caller's words with, when the
+level grinds, the exponent table. -/
 theorem lean_pcs_fold_rounds_placed (hR : B1.VerifySub.DeployedRuns cert) {b : ℕ} (hb : b < 17) {rounds : List (E × E × E)}
     {S : KeccakState} {claim : E} {out : List E × E × KeccakState} {fsE curE alE sqE : ℕ}
     {Lin : Layout} (hne : rounds ≠ []) (hlen : rounds.length < 2 ^ 32)

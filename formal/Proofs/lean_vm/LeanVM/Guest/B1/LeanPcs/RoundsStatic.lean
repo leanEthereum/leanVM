@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.RoundsStatic
 
-  What every valid tree of `lean_pcs_fold_rounds`, `lean_pcs_closing` and `lean_pcs_power` has, whatever the
-  memory: no witness pop, and exact computed hints where no window hint is read.
+  What every valid tree of `lean_pcs_fold_rounds`, `lean_pcs_closing` and `lean_pcs_power` has,
+  whatever the memory: no witness pop, and exact computed hints where no window hint is read.
 -/
 
 module
@@ -21,14 +21,8 @@ import Mathlib.Tactic.IntervalCases
 A valid tree of a function pops no witness stream when neither it nor a callee has a witness hint
 (`NoWitG`), and is exact at every node when its computed hints are pinned by its own atoms
 (`ExactOk`). Both are checks of the bodies, decided by the kernel through a caller's callee table.
-
-* `foldRounds_noWit`, `closing_noWit`, `lean_pcs_power_noWit`: none of the functions pops.
-* `closing_exactOk`, `closingMsg_exactOk`, `foldRounds0_exactOk`: `lean_pcs_closing`, the evaluation it
-  calls and the fold rounds without a grind hint only the limbs `plain_round` pins.
-* `lean_pcs_power_exactOk`: its hinted bits are Boolean and rebuild `n_g`, so they are its exponent's.
-
 The fold rounds that grind hint the windows of a lane, which the window table pins on a memory
-holding it. Their exactness is their honest valuation's, with their placement.
+holding it: their exactness is their honest valuation's, with their placement.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -83,8 +77,8 @@ theorem power_sites : Stmt.blockNextOk (fun a ↦ isComputed a && !decide (a ∈
     pinsInverse (fn% «lean_pcs_power»).body = true := by
   decide +kernel
 
-/-- **Every path of `lean_pcs_power` that holds is exact**: the bits are Boolean and their product of
-factors is `n_g`. -/
+/-- **Every path of `lean_pcs_power` that holds is exact**: the bits are Boolean and their product
+of factors is `n_g`. -/
 theorem power_pathExact : PathExactFn fn% «lean_pcs_power» := by
   refine pathExact_of_sites power_sites fun rd σ es vs hw hes a ha _ ↦ ?_
   rw [List.mem_singleton.mp ha]

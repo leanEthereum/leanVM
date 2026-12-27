@@ -16,15 +16,11 @@ import LeanVM.Core.Value.FieldBits
 /-!
 # `lean_pcs_same_digest`
 
-`lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)` (`LeanVM/Guest/Program/`) splits the sibling's first two
-cells into their limbs (`split_limbs`: the low limb hinted, the high one `(s + lo)·Y⁻¹`, both in
-`K`) and asserts that they weigh back to the node's cells: `n0 = y·a0`, `n1 = a1 + y·a2`,
-`n2 = a3 + y·s2`.
-
-* `leanPcsSameDigestT`: its body, checked by the kernel (`leanPcsSameDigest_found`);
-* **`lean_pcs_same_digest_holds`**: its core IR gives `MeaningLeanPcsSameDigest`;
-* **`lean_pcs_same_digest_complete`**: its core IR returns on a node's cells and the even cells of the
-  same digest.
+`lean_pcs_same_digest(n0, n1, n2, s0, s1, s2)` (`LeanVM/Guest/Program/`) splits the sibling's first
+two cells into their limbs (`split_limbs`: the low limb hinted, the high one `(s + lo)·Y⁻¹`, both
+in `K`) and asserts that they weigh back to the node's cells: `n0 = y·a0`, `n1 = a1 + y·a2`,
+`n2 = a3 + y·s2`. Its core IR gives `MeaningLeanPcsSameDigest` (`lean_pcs_same_digest_holds`) and
+returns on a node's cells and the even cells of the same digest (`lean_pcs_same_digest_complete`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -77,8 +73,8 @@ private theorem y_mul_ofK' (a : K) : y * ofK a = E.ofLimbs 0 a 0 := by
 private theorem ofLane_inj {a b : UInt64} (h : K.ofLane a = K.ofLane b) : a = b :=
   congrArg K.lane h
 
-/-- **`lean_pcs_same_digest`'s core IR is its meaning**: a node's cells and a sibling's cells that pass
-it are one digest. -/
+/-- **`lean_pcs_same_digest`'s core IR is its meaning**: a node's cells and a sibling's cells that
+pass it are one digest. -/
 theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_same_digest» args rets) :
     MeaningLeanPcsSameDigest args rets := by
@@ -121,8 +117,8 @@ theorem lean_pcs_same_digest_holds {rd : Reader} {args rets : List E}
     · exact ofLane_inj q2.2.1
     · omega
 
-/-- **`lean_pcs_same_digest` holds of a digest's cells**: on a node's cells (`digestOdd`) and the even
-cells of the same digest, its core IR returns. -/
+/-- **`lean_pcs_same_digest` holds of a digest's cells**: on a node's cells (`digestOdd`) and the
+even cells of the same digest, its core IR returns. -/
 theorem lean_pcs_same_digest_complete (rd : Reader) (d : Digest320) :
     coreProgram.Rel rd fn_idx% «lean_pcs_same_digest» (digestOdd d ++ digestEven d) [] := by
   obtain ⟨f, hf, hp, hb⟩ := coreRunB_shape leanPcsSameDigest_found (i := 0) (by decide)

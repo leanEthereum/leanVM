@@ -14,12 +14,9 @@ import LeanVM.Guest.CoreRef
 /-!
 # `lean_pcs_same_digest`'s hints
 
-`lean_pcs_same_digest` is a callee of `lean_pcs_path` at a tie below the cap. Its two `limbs` hints are
-pinned by the atoms around them (`Exact/Pins.lean`), so each of its valid trees is exact, and it
-pops nothing.
-
-* `lean_pcs_same_digest_noWit`: it has no witness hint;
-* `lean_pcs_same_digest_exactOk`: it is exact on every valid tree.
+`lean_pcs_same_digest`, a callee of `lean_pcs_path` at a tie below the cap, pops nothing, and its
+two `limbs` hints are pinned by the atoms around them (`Exact/Pins.lean`), so each of its valid
+trees is exact.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

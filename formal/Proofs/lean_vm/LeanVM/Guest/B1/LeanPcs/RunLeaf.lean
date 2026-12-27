@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.RunLeaf
 
-  A leaf of atoms that returns the address of one run of its frame, placed with its pops and exact:
-  the tool of the placed lemmas of `shake_window`, `shake_part`, `lean_pcs_leaf0` and `lean_pcs_leaf1`.
+  A leaf of atoms that returns the address of one run of its frame, placed with its pops and exact.
 -/
 
 module
@@ -20,22 +19,11 @@ import LeanVM.Guest.Memory.LowDef
 /-!
 # A leaf returning a run of its frame, placed
 
-`shake_window`, `shake_part`, `lean_pcs_leaf0` and `lean_pcs_leaf1` are bodies of atoms and a return, with no
-callee and no `HeapBuf`. Each returns the address of one run of its frame (`frameAddr`): a window's
-run, a leaf's last sponge state. Its caller reads the run, so the run is the call's output layout,
-at an address the callee's frame pointer names.
-
-* `atomsOf`, `popsOf`: a block's atoms and the entries they pop, with `popsOf_append`,
-  `popsOf_flatten_map`.
-* `pops_of_valid_atoms`: a valid tree of such a function is one node, which pops its atoms'
-  entries at a valuation satisfying them.
-* `PopsExact ps`: the tree's predicate of these lemmas: it pops `ps` stream by stream and every
-  node is exact.
-* **`runLeaf_placedF`**: such a function is complete placed at every frame pointer `fp`, within
-  its frame, returning the address `fp + cert f R` with the run's words `cells` as its output
-  layout, from a valuation on each memory that holds the run and the caller's words: its atoms
-  hold, the run's address is the frame's, its loads are in the caller's words, its pops are `ps`
-  and its atoms are exact.
+`shake_window`, `shake_part`, `lean_pcs_leaf0` and `lean_pcs_leaf1` are bodies of atoms and a
+return, with no callee and no `HeapBuf`. Each returns the address of one run of its frame
+(`frameAddr`), which its caller reads, so the run is the call's output layout.
+**`runLeaf_placedF`**: such a function is complete placed at every frame pointer, within its frame,
+by a tree that pops its atoms' entries and is exact (`PopsExact`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

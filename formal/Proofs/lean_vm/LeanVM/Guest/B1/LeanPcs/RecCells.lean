@@ -12,16 +12,10 @@ import LeanVM.Core.Value.Bits
 /-!
 # The cells of the record chain
 
-`lean_pcs_queries` keeps a record a path in `links`, path `k`'s at `pathRecPtr links k`. A later path
-reads of an earlier record the run pointers of the windows the earlier path hashed, and through
-the run of window `l / QW` the sibling of each level `l` it hashed, three cells from `sibAt l`.
-Which levels a path hashed is its record's rest, a word of the memory: so these cells have no
-static statement, and the semantic contracts of the core route name them here, off the memory.
-
-* `RecCells w rd rec`: those cells of the record at `rec`.
-* `RecChain R links xi`: `R` of a record before the path of counter `xi`; `recChain_one`,
-  `recChain_succ`: none before the first path, and one record more a path later.
-* `ChainCells w rd links xi`: those cells of the records before the path of counter `xi`.
+`lean_pcs_queries` keeps a record a path in `links`, path `k`'s at `pathRecPtr links k`. A later
+path reads of an earlier record the run pointers of the windows the earlier path hashed and the
+siblings behind them (`RecCells`, `ChainCells`). Which levels a path hashed is its record's rest, a
+word of the memory, so these cells have no static statement and are named here off the memory.
 -/
 
 @[expose] public section
@@ -31,8 +25,8 @@ namespace LeanVM.Guest.B1.LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 
-/-- **Where level `l`'s sibling lies in its window's run**: block `l % QW`, from `LEAN_PCS_SIB`. Level
-`l` is bit `l % QW` of window `l / QW`. -/
+/-- **Where level `l`'s sibling lies in its window's run**: block `l % QW`, from `LEAN_PCS_SIB`.
+Level `l` is bit `l % QW` of window `l / QW`. -/
 def sibAt (l : ℕ) : ℕ := leanPcsBlk * (l % qw) + leanPcsSib
 
 /-- **The cells of the record at `rec` that a later path reads on its rest alone**, addresses named

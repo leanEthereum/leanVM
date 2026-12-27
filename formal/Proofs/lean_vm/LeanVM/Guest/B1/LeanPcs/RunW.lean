@@ -14,13 +14,9 @@ public import LeanVM.Guest.B1.LeanPcs.Roles
 # Runs between any sponges
 
 A level's program passes through a grind, whose challenge waits in the sponge for the next sample
-(`Fs.CarriesGround`), so its run is composed of runs between sponges under any two predicates:
-
-* `RunsW P p xs os roots a Q roots'`: `RunsWith` with the sponges' predicates; `RunsW.bind`;
-* `RunsW.of_b1`: a run of the sponge alone in leanVM's typed run is one here, at any roots, so
-  `RunsTo.toW`, `RunsToG.toW`, `RunsFromG.toW` bring leanVM's run lemmas;
-* `runsW_commit`: a commitment reads its root's two scalars, the last word of the second zero;
-* `runsW_query`: a query consumes a phase the tree's check accepts.
+(`Fs.CarriesGround`), so its run is composed of runs between sponges under any two predicates
+(`RunsW`). `RunsW.of_b1` brings leanVM's run lemmas of the sponge alone, and `runsW_commit` and
+`runsW_query` are a commitment and a query.
 -/
 
 @[expose] public section

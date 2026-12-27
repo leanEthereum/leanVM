@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.QueriesPre
 
-  An iteration of `lean_pcs_queries`' loop: its walked path's record and the arm its dispatch enters.
+  An iteration of `lean_pcs_queries`' loop: its walked path's record and the arm its dispatch
+  enters.
 -/
 
 module
@@ -11,11 +12,9 @@ public import LeanVM.Guest.B1.LeanPcs.QueriesSound
 /-!
 # An iteration of `lean_pcs_queries`' loop, as the core route reads it
 
-* `pqIter_rec`: the iteration's walked path is in the tree and its record lies at the `j`-th place
-  of `links` (`pqIter_sound`).
-* `pqIter_tie`: the arm the iteration's dispatch enters, and under an arm other than the first's a
-  path before (`tieOk_pos`).
-* `walkRecs_snoc`: the records of the paths walked so far, with one more.
+From `pqIter_sound`: the iteration's walked path and its record at the `j`-th place of `links`
+(`pqIter_rec`), the arm its dispatch enters (`pqIter_tie`), and the records of the paths walked so
+far with one more (`walkRecs_snoc`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

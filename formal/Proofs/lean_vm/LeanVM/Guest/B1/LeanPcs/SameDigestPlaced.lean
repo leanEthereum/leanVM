@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.SameDigestPlaced
 
-  `lean_pcs_same_digest` complete, placed, within its frame, by a tree that pops nothing and is exact.
+  `lean_pcs_same_digest` complete, placed, within its frame, by a tree that pops nothing and is
+  exact.
 -/
 
 module
@@ -15,12 +16,10 @@ import LeanVM.Guest.CoreRef
 /-!
 # `lean_pcs_same_digest`, placed
 
-`lean_pcs_same_digest` loads nothing and calls nothing, so it is a pure leaf: its relation on a node's
-cells (`lean_pcs_same_digest_complete`) lifts to a placed tree, which is its frame, pops nothing and is
-exact at every node (`lean_pcs_same_digest_noWit`, `lean_pcs_same_digest_exactOk`).
-
-* `sameDigest_total`: a valid tree of `lean_pcs_same_digest` is exactly its frame;
-* **`sameDigest_placed`**: the placed lemma `lean_pcs_path`'s merge takes (`SameDigestPlacedHyp`).
+`lean_pcs_same_digest` loads nothing and calls nothing, so it is a pure leaf: its relation on a
+node's cells (`lean_pcs_same_digest_complete`) lifts to a placed tree, which is its frame, pops
+nothing and is exact at every node. **`sameDigest_placed`** is the placed lemma `lean_pcs_path`'s
+merge takes (`SameDigestPlacedHyp`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

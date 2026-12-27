@@ -18,32 +18,12 @@ import LeanVM.Protocol.Verifier.EqKernel
 /-!
 # The roles of the leanPCS verifier
 
-`verify_lean_pcs_statement` (`LeanVM/Guest/Program/`) is some forty functions, each playing a role.
-This module states what each role establishes, as a proposition proved from the functions that
-play it, in the terms of the verifier's typed run and its levels (`LeanVM/Guest/LeanPcs`,
-`LeanVM/Protocol/LeanPcs`) and of the records (`Records.lean`). A meaning that names a function's words
-is `Meaning…`, on its arguments and returns, in the order of the guest at this tree's data. The
-theorems here are the joints between the roles, each proved.
-
-From the statement down:
-
-* **The statement's hash** (`lean_pcs_statement`), and **one claim of a statement**
-  (`lean_pcs_claim_opening_proof`, `ClaimOpeningProofOut`).
-* **Claim bytes** (`lean_pcs_lane`, `lean_pcs_reverse`, `lean_pcs_element`, `lean_pcs_pair`), **claim hashes**
-  (`lean_pcs_shake`: `MeaningClaimHashes`), the out-of-domain point
-  (`lean_pcs_ood_coordinate`), together **the claim** (`lean_pcs_claim`: `ClaimOut`).
-* **One opening** (`lean_pcs_open`, an `OpenRun`): **`claimOpeningProofOut_of_open`** gives `ClaimOpeningProofOut`
-  from the claim and its opening's run.
-* **A level** (`lean_pcs_level`: `LevelRuns`), **the final level** (`lean_pcs_final`: `FinalRuns`) and **the
-  glued weights** (`lean_pcs_glued`: `GluedOut`, `MeaningLeanPcsGlued`), on `levelStep` and `finalStep`. The
-  guest's running claim is the Spec's less a deficit: a level's query batch joins the claim in
-  `lean_pcs_glued`, after the later rounds, so the claims are related by the challenges drawn in between
-  (`LevelRuns.run`, `FinalRuns.run`).
-* **Fold rounds** (`lean_pcs_fold_rounds`, `lean_pcs_closing`).
-* **Cap and tree** (`lean_pcs_cap`, `lean_pcs_tree`: `CapHeap`, `TreeOpens`) and **paths and ties**
-  (`lean_pcs_queries`, `lean_pcs_path`: `PathsOut`), on `LeanPcs.WalkOk` and `LeanPcs.CapOk`:
-  **`CapHeap.capOk`**, **`treeOpens_of_paths`** and **`TreeOpens.openPhase`** take them to the
-  typed run's check of a phase.
+This module states what each role of `verify_lean_pcs_statement`'s some forty functions
+(`LeanVM/Guest/Program/`) establishes, in the terms of the verifier's typed run and its levels
+(`LeanVM/Guest/LeanPcs`, `LeanVM/Protocol/LeanPcs`) and of the records (`Records.lean`), and proves
+the joints between the roles. A `Meaning…` is on a function's arguments and returns, in the guest's
+order. The guest's running claim is the Spec's less a deficit: a level's query batch joins the
+claim in `lean_pcs_glued`, after the later rounds (`LevelRuns.run`, `FinalRuns.run`).
 -/
 
 @[expose] public section
@@ -75,8 +55,8 @@ def HashAt (rd : Reader) (hl : E) (x : Bytes) : Prop :=
 /-- Where claim `c`'s hash lies in a statement's hashes at `hl`. -/
 def hashPtr (hl : E) (c : ℕ) : E := hl * gen ^ (5 * c)
 
-/-- **What `lean_pcs_claim_opening_proof(hl, tabs)` establishes for a claim's bytes and its opening proof**:
-the claim's hash lies at `hl`, and the opening proof is accepted. -/
+/-- **What `lean_pcs_claim_opening_proof(hl, tabs)` establishes for a claim's bytes and its opening
+proof**: the claim's hash lies at `hl`, and the opening proof is accepted. -/
 def ClaimOpeningProofOut (rd : Reader) (hl : E) (o : OpenedLeanPcsClaim) : Prop :=
   HashAt rd hl (h40 claimTag o.1) ∧ LeanPcs.verify o.1 o.2 = true
 
@@ -128,8 +108,8 @@ def MeaningClaimHashes (b : Bytes) : List E → Prop
             (h45.limb 0).lane]
   | _ => False
 
-/-- **What `lean_pcs_claim` establishes of the claim `claim`**, of `2^n` words: its record at `crec`,
-its point at `point` and the commitment's out-of-domain point at `oodp`. -/
+/-- **What `lean_pcs_claim` establishes of the claim `claim`**, of `2^n` words: its record at
+`crec`, its point at `point` and the commitment's out-of-domain point at `oodp`. -/
 structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (claim : LeanPcs.Claim) : Prop where
   size : claim.point.length = n
   record : ClaimRecAt rd crec (claimRecOf claim)
@@ -139,8 +119,8 @@ structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (claim : LeanPc
 /-! ## The shape and one opening -/
 
 /-- **One claim of a statement from its roles**: the claim's hash's five words copied to `hl` and
-a run of its opening give `ClaimOpeningProofOut` of the claim's bytes and the proof written from the
-run. -/
+a run of its opening proof give `ClaimOpeningProofOut` of the claim's bytes and the proof written
+from the run. -/
 theorem claimOpeningProofOut_of_open {rd : Reader} {n : ℕ} {hl : E} {claim : LeanPcs.Claim}
     {xs : List E} {os : List (List LeanPcs.Opening)}
     (hh : ReadsAt rd hl (digestLanes (claimRecOf claim).hash))
@@ -189,10 +169,10 @@ theorem CapHeap.capOk {rd : Reader} {cap flags : E} {cd : ℕ} {node : ℕ → D
     CapOk treeHash (node 1) pd (pd + cd) (capLevel node pd cd) (flagLevel flag pd cd) :=
   CapOk.of_heap treeHash rfl h.hashed h.idle
 
-/-- **The paths of a level's queries** (`lean_pcs_queries`): the walked paths `ws`, in the order of the
-walk, pass the guest's checks against the cap (`LeanPcs.WalkOk`), every row has `width` words, and
-query `j`, of position `positions[j]`, is the walked path `slots[j]`, whose rebuilt opening's row
-folds into the query's fold cell at the challenges `alphas`. -/
+/-- **The paths of a level's queries** (`lean_pcs_queries`): the walked paths `ws`, in the order of
+the walk, pass the guest's checks against the cap (`LeanPcs.WalkOk`), every row has `width` words,
+and query `j`, of position `positions[j]`, is the walked path `slots[j]`, whose rebuilt opening's
+row folds into the query's fold cell at the challenges `alphas`. -/
 structure PathsOut (rd : Reader) (queries : E) (base : ℕ) (alphas : List E)
     (pd height width : ℕ) (capK : ℕ → ℕ → Digest320) (flagK : ℕ → ℕ → Prop) (positions : List ℕ)
     (ws : List Walked) (slots : List ℕ) : Prop where
@@ -338,19 +318,10 @@ def LevelData.batched (d : LevelData) (i : ℕ) : E :=
 
 /-- **Level `i` of `2^n` words, before the final one, run from its record** at `lv`, the sponge
 `S` its pointer names, with what it read and drew `d`, the next level's start `next` and its glued
-part `g`:
-
-* the scalars `d.xs` are at its cursor and its fold challenges at `pt`, and its openings agree;
-* it drew one challenge a fold round, an out-of-domain point of the variables it leaves and the
-  level's count of queries, and its openings are at its queries' positions, in order;
-* from any Spec state whose folds so far leave the level its variables, and any commitments whose
-  `i`-th is its tree, the Spec's `levelStep` reads `d.xs` and `d.phase` from `⟨S, []⟩`, commits to
-  the next tree, and glues the level's claims onto a state of claim `c` after the folds;
-* the next record holds the next start, whose claim is the guest's: the Spec's `c` plus `λ` times
-  the out-of-domain value, less the deficit of the claim it started from times the fold challenges
-  (the query batch joins it in `lean_pcs_glued`);
-* the record's last cells hold the glued part: the query records, `λ`, its inverse, the scale
-  `λ² λ^queries` and the out-of-domain point. -/
+part `g`. `run`: from any Spec state whose folds so far leave the level its variables, the Spec's
+`levelStep` reads `d.xs` and `d.phase` from `⟨S, []⟩` and glues the level's claims onto a state of
+claim `c`, and the next start's claim is `c` plus `λ` times the out-of-domain value, less the
+deficit of the claim the level started from times its fold challenges. -/
 structure LevelRuns (rd : Reader) (n i : ℕ) (lv pt : E) (S : KeccakState) (st : LevelStart)
     (d : LevelData) (next : LevelStart) (g : LevelGlue) : Prop where
   stream : ReadsAt rd st.cursor d.xs
@@ -391,17 +362,11 @@ def gluedWeight (glued : List GluedClaim) (point : List E) : E :=
 
 /-- **The final level, level `i` of `2^n` words, run from its record's start** `st`, the sponge `S`
 its pointer names, with what it read and drew `d`, the closing claim `claim` and the final
-polynomial's value `residual` it returns:
-
-* the scalars `d.xs` are at its cursor, its fold challenges then the closing ones at `pt`, and its
-  openings agree;
-* it drew one challenge a fold round and one closing challenge a variable it leaves;
-* from any Spec state whose folds so far leave the level its variables, and any commitments whose
-  `i`-th is its tree, the Spec's `finalStep` reads `d.xs` and `d.phase` from `⟨S, []⟩` and returns
-  an end whose point is every challenge, the state's then the level's and the closing rounds',
-  rotated left by level `0`'s folds, whose inner weight is the state's glued claims' at every
-  challenge (`gluedWeight`), whose residual is `residual`, and whose target is `claim` plus the
-  deficit of the claim the level started from times its challenges. -/
+polynomial's value `residual` it returns. `run`: the Spec's `finalStep` reads `d.xs` and `d.phase`
+from `⟨S, []⟩` and returns an end whose point is every challenge rotated left by level `0`'s folds,
+whose inner weight is the state's glued claims' (`gluedWeight`), whose residual is `residual`, and
+whose target is `claim` plus the deficit of the claim the level started from times its
+challenges. -/
 structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : LevelStart)
     (d : FinalData) (claim residual : E) : Prop where
   stream : ReadsAt rd st.cursor d.xs
@@ -419,20 +384,18 @@ structure FinalRuns (rd : Reader) (n i : ℕ) (pt : E) (S : KeccakState) (st : L
         (ws.alphas ++ d.alphas ++ d.tail).take (levelFold 0) ∧
       opened.target - claim = (ws.claim - st.claim) * (d.alphas ++ d.tail).prod
 
-/-- **A level's glued weights**, of level `i` leaving `mu` variables, with what it read and drew
-`d`, at the closing point's coordinates `x` after the level's folds: to the running weight in
-`acc`'s cell `0` are added the level's two glued claims' weights, `λ eq(oodPoint, x)` and `λ²`
-times the query batch's induced weight, into cell `2`; to the running claim in cell `1` is added
-the level's query batch times `λ²` and the challenges `x`, the level's deficit, into cell `3`. -/
+/-- **A level's glued weights**, of level `i` leaving `mu` variables, at the closing point's
+coordinates `x` after the level's folds: `acc`'s cell `2` is the running weight of cell `0` plus
+the level's two glued claims' weights, and cell `3` the running claim of cell `1` plus the level's
+deficit, its query batch times `λ²` and the challenges `x`. -/
 def GluedOut (rd : Reader) (acc : E) (d : LevelData) (i mu : ℕ) (x : List E) : Prop :=
   ∀ a0 a1 : E, LoadHolds rd acc 0 a0 → LoadHolds rd acc 1 a1 →
     LoadHolds rd acc 2 (a0 + d.lam * eqEval d.oodPoint x +
       d.lam * d.lam * inducedWeight mu d.queries (powers d.lam d.queries.length) x) ∧
     LoadHolds rd acc 3 (a1 + d.lam * d.lam * d.batched i * x.prod)
 
-/-- **`lean_pcs_glued(lv, ls, pts, pts1, acc)`** at level `i` of `2^n` words: on the level's glued part
-`g` of what it read and drew `d` (`LevelRuns.glue`), an out-of-domain point of the variables the
-level leaves and the level's count of queries (`LevelRuns.shape`), its shape, the closing point's
+/-- **`lean_pcs_glued(lv, ls, pts, pts1, acc)`** at level `i` of `2^n` words: on the level's glued
+part (`LevelRuns.glue`), its counts (`LevelRuns.shape`), its shape, and the closing point's
 coordinates `x` after its folds at `pts` and each plus one at `pts1`, it returns nothing and adds
 the level's glued weights (`GluedOut`). -/
 def MeaningLeanPcsGlued (n i : ℕ) (rd : Reader) : List E → List E → Prop

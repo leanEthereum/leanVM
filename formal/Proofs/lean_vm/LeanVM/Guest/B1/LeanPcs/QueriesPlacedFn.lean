@@ -13,15 +13,9 @@ import LeanVM.Guest.Memory.GuestWf
 /-!
 # `lean_pcs_queries`, placed
 
-The function allocates the `links` buffer, a record a path after the record whose windows pointer
-is `0`, and enters the loop. The loop demands the records, which hold addresses inside its block,
-so the function chooses the buffer's words after the loop's demand (`completeAt_flatDem`).
-
-* `iterHonest_of`: the iteration's honest valuation, the relation level's `pqIterVal`;
-* `QueriesIn L X A ews`: the layout holds what the walk reads of the function's caller;
-* `main_tree`: the function's node pops the walk's entries and is exact;
-* **`lean_pcs_queries_placedD`**: the function is complete placed, returning `0`, by a tree that pops
-  the walk's entries and is exact, within its frame, its buffer and the loop's words.
+**`lean_pcs_queries_placedD`**: the function is complete placed, returning `0`, by a tree that pops
+the walk's entries and is exact. The loop's records hold addresses inside its block, so the function
+chooses its `links` buffer's words after the loop's demand (`completeAt_flatDem`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -106,9 +100,7 @@ theorem pqMainT_pinned (loop : FnId) :
 
 theorem pqMainPre_noDisp (loop : FnId) : (pqMainPre loop).all (dispIn []) = true := rfl
 
-/-- **The layout holds what the walk reads of the function's caller**: the tables and the eq
-table's row; of every query its windows pointer, its mark and its fold; every path's windows; the
-cap leaf and flag of every path whose tie reaches the cap. -/
+/-- **The layout holds what the walk reads of the function's caller.** -/
 structure QueriesIn (L : Main.Layout) (X : Lvl) (A : Adr) (ews : List E) : Prop where
   tabs : (A.sqE, expTabAllWords) ∈ L
   eqw : (A.eqwE, ews) ∈ L
@@ -188,10 +180,8 @@ theorem main_tree {X : Lvl} {rd : Reader} {base w : ℕ} {fm : Fn} {F : FnId}
     exact hTt.2
 
 /-- **`lean_pcs_queries` is complete, placed**: on a layout that holds what the walk reads of its
-caller, the function on the cap's leaves, their flags, what the rows fold by, the query records,
-the tables and the count of queries returns `0`, by a tree that pops the walk's entries and is
-exact at every node, within its frame, the `links` buffer, the loop's frames and each path's leaf
-and `lean_pcs_path` words. -/
+caller (`QueriesIn`), it returns `0`, by a tree that pops the walk's entries and is exact at every
+node, within its frame, the `links` buffer and the loop's words. -/
 theorem lean_pcs_queries_placedD {X : Lvl} {n : ℕ} (hn : X.ws.length = n) (hn0 : 0 < n)
     (hn16 : n ≤ 2 ^ 16) (hw1 : 1 ≤ X.w) (hw4 : X.w ≤ 4)
     {ews : List E} {leafRun : List K → List E} {off : ℕ} {Bp : ℕ → ℕ} {Bmax : ℕ}

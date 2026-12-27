@@ -26,26 +26,12 @@ import Mathlib.Tactic.Ring
 /-!
 # `lean_pcs_queries`, sound
 
-`lean_pcs_queries` walks a level's `n` queries in the order of their positions, one an iteration of its
-loop. Iteration `j`, at the frame `V loop (g^j :: …) []`:
-
-* opens a query (`open_query`, the stacked opening's `oqSlot_sound`): a slot below `n`, marked
-  `g^j`, whose record names a position and its windows (`QueryRecsOk`);
-* hashes its row (`lean_pcs_leaf_call`): the leaf's node behind the returned pointer and the row's fold
-  in the query's fold cell;
-* writes the path's record's windows pointer, fold and leaf, which with the records of the paths
-  before (`WalkRecs`) is `PathPre`;
-* dispatches on the hinted tie `c < 3 + QW · w` to `lean_pcs_path`'s specialisation, whose body at its
-  frame gives `PathAt` of the walked path the witness reads there (`pathBodySound`).
-
-`walkedOn …` is the iteration's walked path, read off its frame and its callees' frames; the
-witness's `walkedAt` is it at the frame map's frame. `PqIterAt` is what an iteration starts from,
-`pqIter_pre` what it hands `lean_pcs_path`, `pqIter_sound` the iteration, `lean_pcs_queries_sound` the
-function: by induction on `j` the records of the paths before lie in `links`, and
-`meaningLeanPcsQueries_of_paths` gives `MeaningLeanPcsQueries` at the witness's walk.
-
-`lean_pcs_queries_soundW` is the function at a level of a size of leanPCS, as `lean_pcs_tree` calls it
-(`QueriesSoundW`): its meaning at the walk the witness reads off the frames (`leanPcsWalkOf`).
+`lean_pcs_queries` walks a level's `n` queries in the order of their positions, one an iteration of
+its loop: iteration `j` opens a query marked `g^j`, hashes its row, writes the path's record and
+dispatches on the hinted tie to `lean_pcs_path`'s specialisation (`pqIter_sound`). By induction on
+`j` the records of the paths before lie in `links`, which gives `MeaningLeanPcsQueries` at the walk
+the witness reads off the frames (`lean_pcs_queries_sound`, and `lean_pcs_queries_soundW` as
+`lean_pcs_tree` calls it).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -59,10 +45,8 @@ open _root_.LeanPcs
 
 /-! ## The walked paths, off the frames -/
 
-/-- **The walked path of the loop's iteration `j`**, off its frame `σ` and the frames of its
-callees: the tie it dispatches on, the position its query's record holds, its row off its leaf's
-call's frame (`leafRow`), and the path the witness reads at its `lean_pcs_path` call's frame
-(`pathWitness`). -/
+/-- **The walked path of the loop's iteration `j`**, read off its frame `σ` and the frames of its
+callees (`leafRow`, `pathWitness`). -/
 noncomputable def walkedOn (rd : Reader) (V : FrameMap) (i w : ℕ)
     (links eqw tabs leaves reached : E) (j : ℕ) (σ : Val) : Walked :=
   pathWitness (logGT (σ (.n (valf% «lean_pcs_queries» «_loop0» "slot[1]"))) (leanPcsTies w)) w rd V
@@ -82,11 +66,9 @@ theorem walkedAt_eq (rd : Reader) (V : FrameMap) (i w : ℕ) (links eqw tabs lea
 
 /-! ## The statement -/
 
-/-- **`lean_pcs_queries` is sound at the witness's walked paths**, at level `i` and `w` windows: on a
-memory image, under a call relation `C ≤ Rel` unfolding at `V`, a valuation `σ` holding the body
-of the specialisation on `[leaves, reached, eqw, queries, tabs, g^n]`, `n < 512`, the records
-naming positions of depth `QW · w + cd` and the split tables at `tabs`, gives its meaning at the
-paths the witness reads off the loop's frames (`walkedAt`), the loop's arguments off `σ`. -/
+/-- **`lean_pcs_queries` is sound at the witness's walked paths**, at level `i` and `w` windows: a
+valuation holding the specialisation's body on `[leaves, reached, eqw, queries, tabs, g^n]`,
+`n < 512`, gives its meaning at the paths the witness reads off the loop's frames (`walkedAt`). -/
 def lean_pcs_queries_sound_SpecP (i w : ℕ) : Prop :=
   ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → n < 512 → ∀ {κ : ℕ}, κ ≤ 32 →
     ∀ (L : MemoryImage κ) (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
@@ -200,10 +182,9 @@ theorem qwN_windows (w cd : ℕ) : qwN (qw * w + cd) cd = w + 1 := by
   rw [qw_eq]
   omega
 
-/-- **The `j`-th iteration of the loop at its frame `τ`**, of a level of `n < 512` queries: its
-block holds, `n_last = g^(n - 1)`, the records name positions, the split tables lie at `tabs`,
-`xi = g^j`, the record before the first has the windows pointer `0`, and the records of the `j`
-paths `ws` before it, each in the tree, lie in `links`. -/
+/-- **What the `j`-th iteration of the loop starts from**, at its frame `τ`, of a level of
+`n < 512` queries: its block holds, and the records of the `j` paths `ws` before it, each in the
+tree, lie in `links`. -/
 structure PqIterAt (C : CallRel) (rd : Reader) (i w cd n : ℕ) (τ : Val) (j : ℕ) (ws : List Walked)
     (folds : List E) : Prop where
   small : n < 512
@@ -218,9 +199,9 @@ structure PqIterAt (C : CallRel) (rd : Reader) (i w cd n : ℕ) (τ : Val) (j : 
   before : WalkRecs rd w cd (τ pqLinks) ws folds
   inTree : ∀ p ∈ ws, p.leafIndex < 2 ^ (qw * w + cd)
 
-/-- **What an iteration hands `lean_pcs_path`**: `PathPre` at the path's arguments, at the position `q`
-its query's record holds and the row off its leaf's call's frame; and a walked path at that
-position and of that row opens the query's slot, its record's fold its row's. -/
+/-- **What an iteration hands `lean_pcs_path`**: `PathPre` at the position `q` its query's record
+holds and the row off its leaf's call's frame, and a walked path at that position and of that row
+opens the query's slot, its record's fold its row's. -/
 theorem pqIter_pre (hκ : κ ≤ 32) (hrd : rd = L.read) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP coreProgram rd C V) {i w cd n : ℕ} {τ : Val} {j : ℕ} {ws : List Walked}
     {folds : List E} (h : PqIterAt C rd i w cd n τ j ws folds) :
@@ -501,8 +482,8 @@ theorem lean_pcs_queries_sound (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 
 
 /-! ## A level of leanPCS -/
 
-/-- **`lean_pcs_queries` at level `i` of `2^n` words, as `lean_pcs_tree` calls it** (`QueriesSoundW`), under
-a call relation below the program's that unfolds at the frame map. -/
+/-- **`lean_pcs_queries` at level `i` of `2^n` words, as `lean_pcs_tree` calls it**
+(`QueriesSoundW`), under a call relation below the program's that unfolds at the frame map. -/
 theorem lean_pcs_queries_soundW {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n)
     {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsVP coreProgram rd C V)
     (hC : CallRel.Le C (coreProgram.Rel rd)) : QueriesSoundW rd C V n i := by

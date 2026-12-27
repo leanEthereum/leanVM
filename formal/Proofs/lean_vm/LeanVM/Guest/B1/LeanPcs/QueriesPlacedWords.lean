@@ -13,19 +13,10 @@ public import LeanVM.Guest.B1.LeanPcs.Witness
 /-!
 # `lean_pcs_queries`' words
 
-`lean_pcs_queries` is a leaf of the count: its placed lemma bounds its words before any memory exists,
-by the exact count of its frames and its `links` buffer, a constant and a slope in the count of
-queries. The kernel compares that count with the words certificate once (`queriesWords_ok`), as
-`Budget/LeanPcsLeafWords.lean` does for the rounds' functions.
-
-* `maxOver fs l`: the largest frame of the functions `l`;
-* `pathTieW fs c w`: the words of `lean_pcs_path` at the tie `c` of `w` windows: its frame, a
-  `shake_window` frame a whole window it hashes, a `shake_part` frame for a part, and
-  `lean_pcs_same_digest`'s frame under a merge; `pathMaxW fs w`: the most over the ties;
-* `queriesEntry fs i w`: the function's count: its frame, a record and the loop's last tail frame;
-  and a query a record, the loop's frame, the leaf's and the most words of a path;
-* **`queries_words_le`**: that count is within the bound of the leaf of the function's arm in
-  `treeShp`.
+`lean_pcs_queries` is a leaf of the count: its placed lemma bounds its words by the exact count of
+its frames and its `links` buffer (`queriesEntry`), a constant and a slope in the count of queries.
+The kernel compares that count with the words certificate once (`queriesWords_ok`), and
+**`queries_words_le`** puts it within the bound of the function's leaf in `treeShp`.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -54,9 +45,9 @@ theorem le_foldl_max {α : Type} (g : α → ℕ) : ∀ (l : List α) (m : ℕ) 
 theorem le_maxOver (fs : FnId → ℕ) {l : List FnId} {f : FnId} (h : f ∈ l) :
     fs f ≤ maxOver fs l := le_foldl_max fs l 0 h
 
-/-- **The words of `lean_pcs_path` at the tie `c` of `w` windows**: its frame; under a tie that reaches
-the cap `w` windows' frames; none at the position of the path before; under a merge the whole
-windows below the parting level, a part's frame when the level is inside a window, and
+/-- **The words of `lean_pcs_path` at the tie `c` of `w` windows**: its frame, then `w` windows'
+frames under a tie that reaches the cap, none at the position of the path before, and under a merge
+the whole windows below the parting level, a part's frame when the level is inside a window, and
 `lean_pcs_same_digest`'s. -/
 def pathTieW (fs : FnId → ℕ) (c w : ℕ) : ℕ :=
   fs (leanPcsPathName c w) +
@@ -75,9 +66,9 @@ theorem pathTieW_le (fs : FnId → ℕ) {c w : ℕ} (hc : c < 3 + qw * w) :
     pathTieW fs c w ≤ pathMaxW fs w :=
   le_foldl_max (fun c ↦ pathTieW fs c w) _ 0 (List.mem_range.mpr hc)
 
-/-- **`lean_pcs_queries`' exact words** at level `i` and `w` windows, over the frame sizes `fs`: from
-one query on, its frame, the record before the first and the loop's last tail frame; and a query
-its record, the loop's frame, the leaf's and the most words of a path. -/
+/-- **`lean_pcs_queries`' exact words** at level `i` and `w` windows, over the frame sizes `fs`: a
+constant (its frame, the record before the first and the loop's last tail frame) and a slope, a
+query's record, the loop's frame, the leaf's and the most words of a path. -/
 noncomputable def queriesEntry (fs : FnId → ℕ) (i w : ℕ) : LeafWords :=
   ⟨queriesFn i w, some 5, 1,
     fs (queriesFn i w) + leanPcsRec + fs (tailKey (queriesLoopFn i w)),
@@ -111,9 +102,8 @@ theorem queriesArm_eq (i : ℕ) {w : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) :
   · rw [ite_eq_right h, a1]
     simp [queriesFn, h]
 
-/-- **`lean_pcs_queries`' exact words are within the bound of its leaf in the tree's shape**: for
-`n ≥ 1` queries, its frame, the `LEAN_PCS_REC · (n + 1)` words of the links, and a query the loop's
-frame, the leaf's and the most words of a path, then the loop's last tail frame. -/
+/-- **`lean_pcs_queries`' exact words are within the bound of its leaf in the tree's shape**, for
+`n ≥ 1` queries. -/
 theorem queries_words_le (i : ℕ) {w n : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (h1 : 1 ≤ n)
     (hn : n < 2 ^ 64 - 1) :
     ∃ v, (armShp (if i = 0 then leanPcsQueriesArms0 else leanPcsQueriesArms) (w - 1) [(5, n)]).eval true

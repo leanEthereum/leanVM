@@ -19,35 +19,11 @@ import LeanVM.Guest.Data.Consts
 # The records of the leanPCS verifier
 
 `verify_lean_pcs_statement` and the functions under it (`LeanVM/Guest/Program/`) pass their state
-through records in memory. Each record is here a structure of what it holds, with a predicate that
-reads it at a pointer. Every offset is the guest's constant (`guest_const%`), and every cell layout
-is one definition of this module, so a change of layout in the guest is a change here alone.
-
-* **A digest's cells.** A SHAKE256-320 digest `(d0 … d4)` lies in three cells in the odd layout,
-  `(0, d0) (d1, d2) (d3, d4)` (`digestOdd`: what a `KECCAK` writing its state in that layout leaves,
-  `NodeAt`), in the even layout `(d0, d1) (d2, d3) (d4, 0)` (`digestEven`), as a hinted sibling in a
-  window's run, its even cells `0`, `2`, `1` (`digestSib`), or as five words of `K`
-  (`digestLanes`).
-* **The claim record** (`ClaimRec`, `ClaimRecAt`, `LEAN_PCS_CLAIM_REC` cells, `lean_pcs_claim`): the root's
-  five lanes, the out-of-domain value, the value, the transcript seed (the SHAKE256-320 hash of the
-  claim's bytes, even layout) and the claim's `40`-byte hash's five lanes. `claimRecOf` is the
-  record of a claim on a commitment.
-* **The shape record** (`ShapeAt`, `lean_pcs_shape`): `LEAN_PCS_HEAD` head cells (`ShapeHeadAt`), then a
-  level's `LEAN_PCS_LS` cells (`LevelShapeAt`), each a count in the exponent, in the numbers of
-  `LeanPcs/Shape.lean`.
-* **The level record** (`LEAN_PCS_LV` cells, `lean_pcs_level`, `lean_pcs_final`, `lean_pcs_glued`): what a level starts
-  from (`LevelStart`, `LevelStartAt`: the sponge's pointer, the stream's cursor, the claim and its
-  tree's root as the two scalars the transcript carries) and what the terminal check reads of it
-  (`LevelGlue`, `LevelGlueAt`: its queries' pointer, its batching challenge, that challenge's
-  inverse, the scale and its out-of-domain point's pointer).
-* **The query record** is the stacked opening's (`LeanVM.Guest.QueryRecord`: `qWins`, `qFold`),
-  one a query in the level's `queries` buffer.
-* **The path record** (`PathRec`, `PathRecAt`, `LEAN_PCS_REC` cells, `lean_pcs_queries`): the runs of the
-  windows the path hashes, its position's windows, its row's fold, its leaf's node and the levels
-  below the cap it does not hash.
-* **A window's run** (`RunAt`, `shake_levels`): a block of `LEAN_PCS_BLK` cells a level, block `r` the
-  node entering level `r` then, from `LEAN_PCS_SIB`, the level's sibling; the block after the last
-  level's is the node above (`climbNode`).
+through records in memory: the claim, shape, level and path records and a window's run, defined
+here, and the stacked opening's query record (`LeanVM.Guest.QueryRecord`). Each is a structure of
+what it holds, with a predicate that reads it at a pointer. Every offset is the guest's constant
+(`guest_const%`) and every cell layout is one definition of this module, so a change of layout in
+the guest is a change here alone.
 -/
 
 @[expose] public section
@@ -266,9 +242,9 @@ def levelRecPtr (chain : E) (i : ℕ) : E := chain * gen ^ (leanPcsLv * i)
 /-! ## A window's run and the path record -/
 
 /-- **A window's run lies at `run`**, of the levels whose siblings are `sibs`, from the node `node`
-at the position `q`: block `r` holds the node entering level `r`, the path's node after `r` levels
-(`climbNode`), and for a level `r` its sibling from `LEAN_PCS_SIB` (`digestSib`); the block after the
-last level's holds the node above. -/
+at the position `q`: block `r` holds the path's node after `r` levels (`climbNode`) and, from
+`LEAN_PCS_SIB`, level `r`'s sibling (`digestSib`), and the block after the last level's holds the
+node above. -/
 def RunAt (rd : Reader) (run : E) (node : Digest320) (q : ℕ) (sibs : List Digest320) : Prop :=
   (∀ r ≤ sibs.length, NodeAt rd (run * gen ^ (leanPcsBlk * r)) (climbNode node q sibs r)) ∧
     ∀ r (hr : r < sibs.length), ReadsAt rd (run * gen ^ (leanPcsBlk * r + leanPcsSib)) (digestSib sibs[r])

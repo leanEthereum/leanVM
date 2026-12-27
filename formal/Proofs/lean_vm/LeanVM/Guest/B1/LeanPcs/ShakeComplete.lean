@@ -15,16 +15,10 @@ import Mathlib.Tactic.FinCases
 # A window's levels, conversely
 
 For a node `d` that lies at the argument and siblings `sibs`, one a level,
-`shakeVal k levels node p d sibs` is the frame a call of `shake_window` or `shake_part` leaves: the
-node's cells, each level's hinted sibling, the cells its `KECCAK` reads and the state it writes
-(`shVal`), and the run's address `p`, the run's cells no statement writes zero.
-
-* `keccakHolds_pairOdd`, `keccakHolds_pairEven`: a node's `KECCAK` holds on its block's cells and
-  the state's.
-* **`shakeLevelsA_honest`**: every atom of the body holds at `shakeVal`, where the run's address
-  does: what is read behind `p` is the frame's run.
-* **`shakeLevels_complete`**, `shakeLevels_rel`: so the body holds, returning `p`, and a function
-  whose body is the template has the call `[node] ↦ [p]`.
+`shakeVal k levels node p d sibs` is the frame a call of `shake_window` or `shake_part` leaves, with
+the run's address `p`. Every atom of the body holds at it where the run's address does
+(**`shakeLevelsA_honest`**), so a function whose body is the template has the call `[node] ↦ [p]`
+(**`shakeLevels_complete`**, `shakeLevels_rel`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

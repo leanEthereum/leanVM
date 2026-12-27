@@ -15,13 +15,8 @@ public import LeanVM.Guest.B1.Common.Run
 
 leanVM's typed run (`B1.runTyped`) and leanPCS's (`LeanPcs.runTyped`) differ in their trees only:
 the digests of their roots and the openings of their queries. A program that reads no commitment
-and opens nothing (`SpongeOnly`) reads the stream and moves the sponge alike in both
-(`runTyped_spongeOnly`), so every run lemma of leanVM's sponge serves leanPCS:
-`RunsTo.of_b1` turns a `B1.RunsTo` of such a program into leanPCS's `RunsTo`.
-
-* `SpongeOnly`, with its closure under `bind` and the programs it holds of: reads, samples, grinds,
-  a sumcheck's round polynomial, `sumcheck`, `LeanPcs.foldRounds`.
-* `B1.RunsToG.bind`: leanVM's runs composed through a grind's ground challenge.
+and opens nothing (`SpongeOnly`) runs alike in both (`runTyped_spongeOnly`), so `RunsTo.of_b1` turns
+a `B1.RunsTo` of such a program into leanPCS's `RunsTo`.
 -/
 
 @[expose] public section

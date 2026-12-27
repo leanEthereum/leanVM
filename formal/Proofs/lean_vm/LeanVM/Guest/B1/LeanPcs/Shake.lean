@@ -16,17 +16,11 @@ import LeanVM.Core.Lemmas
 /-!
 # A window's levels (`shake_window`, `shake_part`)
 
-The siblings and the nodes a frame holds are `ShakeFrame.lean`'s `frameSibs k levels σ` and
-`shakeNodeIn k r σ`.
-
-* `shLevel_sound`: a level whose node cells hold a node `d` hashes it with its sibling on the side
-  its bit names: the sibling's cells are its digest's (`digestSib`), and the first three cells its
-  `KECCAK` writes are the node above (`digestOdd`).
-* `shakeLevelsA_sound`: the body's atoms, on a node `d` read through the parameter, leave a run of
-  the frame's siblings from `d` behind the run's address (`RunIf`).
-* `shakeNodeIn_eq`: the nodes read off the frame are `d` climbed along the frame's siblings.
-* `shakeLevels_holds`: the body returns that address; `shakeLevels_call`: the same of a call under a
-  call relation unfolding at a frame map, the siblings read off the callee's frame.
+A level hashes the node entering it with its hinted sibling, on the side its bit names
+(`shLevel_sound`). So the body returns the address of a run of the frame's siblings
+(`ShakeFrame.lean`'s `frameSibs`) from the node `d` read through its parameter
+(`shakeLevels_holds`, `shakeLevels_call`), and the nodes read off the frame (`shakeNodeIn`) are `d`
+climbed along those siblings (`shakeNodeIn_eq`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs

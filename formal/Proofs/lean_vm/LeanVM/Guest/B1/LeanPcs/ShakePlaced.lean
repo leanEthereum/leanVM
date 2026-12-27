@@ -17,20 +17,10 @@ import LeanVM.Guest.Exact.Pins
 # A window's levels, placed
 
 A call of `shake_window` or `shake_part` on the node `d` along the siblings `sibs` returns the
-address of its run, which lies in its frame. Its callers read the run, so the run is the call's
-output layout.
-
-* `shakeRunW k levels d sibs`: the run's `133` words, the cells no statement writes zero.
-  `shakeRunW_node`, `shakeRunW_sib`: block `r` holds the path's node after `r` levels and level
-  `r`'s sibling; `runAt_shakeRunW`: so a memory that holds the words holds the run (`RunAt`).
-* `frameAddr_of_readsAt`: the run's address atom holds at the honest frame on a memory that holds
-  the words behind the address: `shakeLevels_rel`'s hypothesis.
-* `shakePops sibs`: the call's pops, one `lean_pcs_siblings` entry a level.
-* `shake_pops_of_valid`: a valid tree of such a function, its returned run in memory, pops the
-  run's siblings; `shake_window_pops_of_valid`, `shake_part_pops_of_valid`.
-* **`shakeLevels_placedF`**: a function whose body is the template is complete placed at every
-  frame pointer, within its frame, returning the address of its run, its tree popping the siblings
-  and exact. `shake_window_placedF`, `shake_part_placedF`: the specializations.
+address of its run, which lies in its frame and which its callers read, so the run's words
+(`shakeRunW`) are the call's output layout. **`shakeLevels_placedF`**: a function whose body is the
+template is complete placed at every frame pointer, within its frame, by a tree that pops the
+siblings (`shakePops`) and is exact.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
