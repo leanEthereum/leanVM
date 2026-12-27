@@ -21,7 +21,7 @@ of `w` words (`Digest w`). The proofs' forms of the reader are written on them
 (`LeanVM.Protocol.RunWithHash`), so a fact about a level of an opening is stated once, for every
 width. leanVM's definitions are these at four words (`pairUp_eq_merkle`, `siblingIn_eq_merkle`,
 `takeDigestBack_eq_merkle`, `digestBytes_eq_merkle`), and leanPCS's at five
-(`LeanVM.Protocol.Pcs.RunWithHash`).
+(`LeanVM.Protocol.LeanPcs.RunWithHash`).
 -/
 
 @[expose] public section

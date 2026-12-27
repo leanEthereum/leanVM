@@ -395,7 +395,7 @@ def childSeg (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeW
   (((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).zip (pPlan s w).childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length,
-        Hints.count c.statement.claims.pcs.length]) ::
+        Hints.count c.statement.claims.leanPcs.length]) ::
       Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++ Hints.childSlotPushes ps ++
       [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)] ++
       Hints.childHints bytecode iv c)
@@ -485,7 +485,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
     {pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims" (s.claims.xmss.map xCells)))
     (hs : SameStreams ps (Hints.listPushes "claims" (s.claims.sphincs.map sCells)))
-    (hp : SameStreams pp (Hints.listPushes "claims" (s.claims.pcs.map pCells)))
+    (hp : SameStreams pp (Hints.listPushes "claims" (s.claims.leanPcs.map pCells)))
     (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)))
     (h1 : SameStreams p1 ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)))
     (hc : SameStreams pc ((pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c)))
@@ -495,8 +495,8 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
     (h3 : SameStreams p3 ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("sp_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)))
-    (hr : SameStreams pr ((w.rawPcs.zip (pPlan s w).directSlots).flatMap
-      (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)))
+    (hr : SameStreams pr ((w.rawLeanPcs.zip (pPlan s w).directSlots).flatMap
+      (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2)))
     (hd : w.daMatrix.isSome → SameStreams pd (daSeg w))
     (h5 : SameStreams (p5 ++ p6) (childSeg bytecode iv s w))
     (ha : w.children ≠ [] → SameStreams pa (Hints.batchPushes w.batchingHints)) :
@@ -505,7 +505,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
   have hmeta : (hm fs fp iv s w).cnt.map (gen ^ ·) = [Hints.count s.claims.xmss.length,
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
-      Hints.count s.claims.pcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawPcs.length,
+      Hints.count s.claims.leanPcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawLeanPcs.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)] := by
     simp only [MainIn.cnt, List.map_cons, List.map_nil, gen_pow_count']
     rfl
@@ -530,12 +530,12 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
   have hH : Hints.honestPushes bytecode iv s w = [("meta", [Hints.count s.claims.xmss.length,
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
-      Hints.count s.claims.pcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawPcs.length,
+      Hints.count s.claims.leanPcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawLeanPcs.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
       ("fiat_shamir_iv", digestCells iv)] ++
     Hints.listPushes "claims" (s.claims.xmss.map xCells) ++
     Hints.listPushes "claims" (s.claims.sphincs.map sCells) ++
-    Hints.listPushes "claims" (s.claims.pcs.map pCells) ++
+    Hints.listPushes "claims" (s.claims.leanPcs.map pCells) ++
     ((xPlan s w).duplicates.map xCells ++ (sPlan s w).duplicates.map sCells ++
       (pPlan s w).duplicates.map pCells).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
@@ -544,8 +544,8 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
     (w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦ ("sp_raw_index", [Hints.count (Prover.slotCells * slot)]) ::
           Hints.sphincsHints c.1.1 c.1.2 c.2) ++
-    (w.rawPcs.zip (pPlan s w).directSlots).flatMap
-      (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2) ++
+    (w.rawLeanPcs.zip (pPlan s w).directSlots).flatMap
+      (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2) ++
     childSeg bytecode iv s w ++ leafSeg s w ++ daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])] := by
     rfl
   rw [hH, mainOwnPops, he, hst, List.nil_append, List.append_nil, hmeta, hpick]

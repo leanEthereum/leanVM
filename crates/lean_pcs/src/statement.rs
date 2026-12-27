@@ -1,6 +1,6 @@
 //! The statement of a list of claims, the 40-byte value an aggregate proof attests.
 
-use crate::PcsClaim;
+use crate::LeanPcsClaim;
 
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = 16;
@@ -35,10 +35,10 @@ fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
 /// `c_i = h40("leanPCS-claim", claim_i.encode())` and `k` is the count, one byte, so the input, `33 + 40 k` bytes,
 /// never ends on a block of the hash. `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
 ///
-/// It does not check the claims: [`PcsClaim::encode`] gives the bytes of a claim that [`verify`](crate::verify)
+/// It does not check the claims: [`LeanPcsClaim::encode`] gives the bytes of a claim that [`verify`](crate::verify)
 /// refuses too.
 pub fn statement<'a>(
-    claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>,
+    claims: impl IntoIterator<Item = &'a LeanPcsClaim, IntoIter: ExactSizeIterator>,
 ) -> Option<[u8; STATEMENT_BYTES]> {
     let claims = claims.into_iter();
     let count = claims.len();
@@ -57,16 +57,16 @@ mod tests {
     use verifier::E;
 
     /// The claim `0x0101 || root || 0 || i || 0`: one variable, the point `i`, zeros for `ood` and `value`.
-    fn claim(i: u64) -> PcsClaim {
+    fn claim(i: u64) -> LeanPcsClaim {
         let root = shake256_320(&[shake256_320(&[0]).0, shake256_320(&[1]).0].concat());
-        PcsClaim {
+        LeanPcsClaim {
             commitment: Commitment { root, ood: E::ZERO },
             point: vec![E::new(i, 0, 0)],
             value: E::ZERO,
         }
     }
 
-    fn claims() -> [PcsClaim; 2] {
+    fn claims() -> [LeanPcsClaim; 2] {
         [claim(0), claim(1)]
     }
 

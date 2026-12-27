@@ -108,8 +108,9 @@ fn linear_transpose(w: &[EW; BITS], g: &mut [EW; BITS], columns: &mut [EW; 5 * 6
     }
     for lane in 0..25 {
         for z in 0..64 {
-            out[64 * lane + z] =
-                g[64 * lane + z] + columns[64 * ((lane % 5 + 1) % 5) + z] + columns[64 * ((lane % 5 + 4) % 5) + (z + 1) % 64];
+            out[64 * lane + z] = g[64 * lane + z]
+                + columns[64 * ((lane % 5 + 1) % 5) + z]
+                + columns[64 * ((lane % 5 + 4) % 5) + (z + 1) % 64];
         }
     }
 }
@@ -119,9 +120,15 @@ fn linear_transpose(w: &[EW; BITS], g: &mut [EW; BITS], columns: &mut [EW; 5 * 6
 fn instance_weights(s: EW) -> Buf<EW, MU> {
     let mut s_powers = [ZERO; EMBED_BITS];
     powers(s, &mut s_powers);
-    let mut mu = Buf { len: MU, items: [ZERO; MU] };
+    let mut mu = Buf {
+        len: MU,
+        items: [ZERO; MU],
+    };
     for (m, &e) in mu.items.iter_mut().zip(&RMFE_EMBED) {
-        *m = s_powers.iter().enumerate().fold(ZERO, |acc, (b, &p)| if test_bit(e, b) { acc + p } else { acc });
+        *m = s_powers
+            .iter()
+            .enumerate()
+            .fold(ZERO, |acc, (b, &p)| if test_bit(e, b) { acc + p } else { acc });
     }
     mu
 }
@@ -147,17 +154,27 @@ fn verify_layer(
     let mu = claim.mu.as_slice();
     let mut projected = ZERO;
     for (c, &p) in product.iter().enumerate() {
-        let masked = mu.iter().zip(&RMFE_PROJECT).fold(ZERO, |acc, (&m, &mask)| if test_bit(mask, c) { acc + m } else { acc });
+        let masked = mu
+            .iter()
+            .zip(&RMFE_PROJECT)
+            .fold(ZERO, |acc, (&m, &mask)| if test_bit(mask, c) { acc + m } else { acc });
         projected = projected + masked * p;
     }
     let mut segments = [ZERO; 4];
     segment_kernel(claim.point.as_slice(), pack_bits, &mut segments)?;
-    let weights = if step == 0 { &scratch.first_weights } else { &scratch.weights };
+    let weights = if step == 0 {
+        &scratch.first_weights
+    } else {
+        &scratch.weights
+    };
     let mut iota = ZERO;
     for (segment, &weight) in segments.iter().enumerate().take(SEGMENTS) {
         let round = (DEPTH * (segment + 1)).checked_sub(step + 1);
         let constant = round.and_then(|r| KECCAK_RC.get(r).copied()).unwrap_or(0);
-        let bits = weights[..K_BITS].iter().enumerate().fold(ZERO, |acc, (z, &w)| if test_bit(constant, z) { acc + w } else { acc });
+        let bits = weights[..K_BITS]
+            .iter()
+            .enumerate()
+            .fold(ZERO, |acc, (z, &w)| if test_bit(constant, z) { acc + w } else { acc });
         iota = iota + weight * bits;
     }
     require(projected + iota * sum_e(mu) == claim.value)?;
@@ -192,7 +209,12 @@ fn verify_layer(
             *weight = lane_weight * z_weight;
         }
     }
-    linear_transpose(&scratch.layer_weights, &mut scratch.g, &mut scratch.columns, &mut scratch.weights);
+    linear_transpose(
+        &scratch.layer_weights,
+        &mut scratch.g,
+        &mut scratch.columns,
+        &mut scratch.weights,
+    );
     claim.value = t0 + beta * (t1 + beta * t2);
     claim.mu = mu;
     claim.point.set(point)?;
@@ -251,8 +273,18 @@ fn keccak_open(
     let slots = &mut scratch.eq[..SLOTS];
     eq_kernel(slot, slots)?;
     let [inputs_row, committed_row] = &mut scratch.rows;
-    slot_weights(claim_segment, &scratch.weights, slots.get(..LANES * SEGMENTS)?, inputs_row)?;
-    slot_weights(first_segment, &scratch.first_weights, slots.get(LANES..LANES * SEGMENTS)?, committed_row)?;
+    slot_weights(
+        claim_segment,
+        &scratch.weights,
+        slots.get(..LANES * SEGMENTS)?,
+        inputs_row,
+    )?;
+    slot_weights(
+        first_segment,
+        &scratch.first_weights,
+        slots.get(LANES..LANES * SEGMENTS)?,
+        committed_row,
+    )?;
 
     let input_weights = &scratch.word_weights[OUTPUT_WORDS..];
     for (&weight, windows) in input_weights.iter().zip(&KECCAK_INPUT_WINDOWS) {
@@ -287,12 +319,22 @@ fn first_claim(
             }
         }
     }
-    let mut mu = Buf { len: 0, items: [ZERO; MU] };
+    let mut mu = Buf {
+        len: 0,
+        items: [ZERO; MU],
+    };
     mu.len = eq_kernel(inst.get(..4)?, &mut mu.items)?;
-    let mut point = Buf { len: 0, items: [ZERO; CLAIM_POINT_CAP] };
+    let mut point = Buf {
+        len: 0,
+        items: [ZERO; CLAIM_POINT_CAP],
+    };
     point.set(inst.get(4..)?)?;
     point.extend(segment)?;
-    Some(KeccakClaimW { value: committed + segment[0] * output_value, mu, point })
+    Some(KeccakClaimW {
+        value: committed + segment[0] * output_value,
+        mu,
+        point,
+    })
 }
 
 /// `verifyKeccak`: batch the KECCAK table's words, run the layers, and open `q_keccak`.
@@ -315,7 +357,14 @@ fn verify_keccak(
     let mut segment = [ZERO; SEGMENT_BITS];
     t.sample_challenges(&mut segment);
     let committed = t.read_scalar()?;
-    let first = first_claim(inst, &segment, output_weights, output_value, committed, &mut scratch.first_weights)?;
+    let first = first_claim(
+        inst,
+        &segment,
+        output_weights,
+        output_value,
+        committed,
+        &mut scratch.first_weights,
+    )?;
     let mut claim = first;
     for step in 0..DEPTH {
         verify_layer(t, log_steps, step, &mut claim, scratch)?;
@@ -334,5 +383,12 @@ pub fn keccak_phase(
     out: &mut KeccakOutW,
 ) -> Option<()> {
     let e = evals.get(OP_KECCAK)?;
-    verify_keccak(t, layout.table_log_heights[OP_KECCAK], e.point.as_slice(), e.values.as_slice(), scratch, out)
+    verify_keccak(
+        t,
+        layout.table_log_heights[OP_KECCAK],
+        e.point.as_slice(),
+        e.values.as_slice(),
+        scratch,
+        out,
+    )
 }

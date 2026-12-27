@@ -24,8 +24,8 @@ claim's exactly when their limbs `2` are zero (`Canonical`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
   bytes or its cells (`ofClaim_toClaim`), both schemes' key `P ‖ root` (`keyOfBytes`).
-* `length_pcsStatementBytes`, `pcsStatementBytes_injective`: the `80` bytes a leanPCS statement's
-  list hashes (`pcsStatementBytes`) determine it.
+* `length_leanPcsStatementBytes`, `leanPcsStatementBytes_injective`: the `80` bytes a leanPCS statement's
+  list hashes (`leanPcsStatementBytes`) determine it.
 -/
 
 namespace LeanVM.Node
@@ -289,10 +289,10 @@ theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
 /-! ## leanPCS statements -/
 
 /-- A leanPCS statement's bytes in its list's hash are `80`: five cells. -/
-theorem length_pcsStatementBytes (s : LeanPcs.Statement) : (pcsStatementBytes s).length = 80 := by
-  rw [pcsStatementBytes, List.length_append, Vector.length_toList, List.length_replicate]
+theorem length_leanPcsStatementBytes (s : LeanPcs.Statement) : (leanPcsStatementBytes s).length = 80 := by
+  rw [leanPcsStatementBytes, List.length_append, Vector.length_toList, List.length_replicate]
 
-theorem pcsStatementBytes_injective : Function.Injective pcsStatementBytes := fun _ _ h ↦
+theorem leanPcsStatementBytes_injective : Function.Injective leanPcsStatementBytes := fun _ _ h ↦
   Vector.toList_inj.mp (List.append_cancel_right h)
 
 end

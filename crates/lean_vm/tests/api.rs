@@ -189,9 +189,9 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, PcsClaim, commit, open, statement};
+    use lean_vm::lean_pcs::{Commitment, Committed, DIGEST_BYTES, Digest, E, LeanPcsClaim, commit, open, statement};
     setup(0);
-    let opening = |seed: u64| -> (PcsClaim, Vec<u8>) {
+    let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
         let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
         let committed: Committed = commit(words);
         let commitment: Commitment = committed.commitment();
@@ -200,20 +200,20 @@ fn public_api_lean_pcs() {
         assert_eq!(claim.commitment, commitment);
         (claim, proof)
     };
-    let openings = vec![opening(1), opening(2)];
-    assert!(lean_pcs::verify(&openings[0].0, &openings[0].1));
-    let wanted: LeanPcsStatement = statement(&[openings[0].0.clone(), openings[1].0.clone()]).unwrap();
+    let opening_proofs = vec![opening_proof(1), opening_proof(2)];
+    assert!(lean_pcs::verify(&opening_proofs[0].0, &opening_proofs[0].1));
+    let wanted: LeanPcsStatement = statement(&[opening_proofs[0].0.clone(), opening_proofs[1].0.clone()]).unwrap();
     // A claim's bytes start with their version, and its table has from 16 to 32 variables.
-    assert_eq!(openings[0].0.encode()[0], lean_pcs::VERSION);
+    assert_eq!(opening_proofs[0].0.encode()[0], lean_pcs::VERSION);
     assert_eq!((lean_pcs::MIN_VARIABLES, lean_pcs::MAX_VARIABLES), (16, 32));
     // A statement is 40 bytes, over at most `MAX_CLAIMS_PER_STATEMENT` claims.
     assert_eq!(wanted.len(), lean_pcs::STATEMENT_BYTES);
-    let too_many = vec![openings[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
+    let too_many = vec![opening_proofs[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
     assert!(statement(&too_many).is_none());
     // A claim is built from its parts.
-    let claim = &openings[0].0;
+    let claim = &opening_proofs[0].0;
     let root: [u8; DIGEST_BYTES] = claim.commitment.root.0;
-    let rebuilt = PcsClaim {
+    let rebuilt = LeanPcsClaim {
         commitment: Commitment {
             root: Digest(root),
             ood: claim.commitment.ood,
@@ -223,7 +223,7 @@ fn public_api_lean_pcs() {
     };
     assert_eq!(&rebuilt, claim);
     // An opening proof the native verifier refuses is refused before proving.
-    let mut forged = openings[0].clone();
+    let mut forged = opening_proofs[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
     let refused = aggregate(
         &[],
@@ -234,9 +234,18 @@ fn public_api_lean_pcs() {
         OutputClaims::All,
         MIN_LOG_INV_RATE,
     );
-    assert_eq!(refused.err(), Some(AggregateError::InvalidOpening));
+    assert_eq!(refused.err(), Some(AggregateError::InvalidOpeningProof));
     // A leaf verifies the opening proofs, and a parent carries the statement up.
-    let leaf = aggregate(&[], vec![], vec![], openings, None, OutputClaims::All, MIN_LOG_INV_RATE).unwrap();
+    let leaf = aggregate(
+        &[],
+        vec![],
+        vec![],
+        opening_proofs,
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
     assert!(leaf.1.verify(&leaf.0));
     assert_eq!(leaf.0.lean_pcs, vec![wanted]);
     let (claims, proof) = aggregate(

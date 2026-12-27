@@ -464,7 +464,11 @@ pub fn eq_eval(left: &[EW], right: &[EW]) -> EW {
 /// `eqEval` with its left side given by index, `n` entries of it.
 #[inline(never)]
 pub fn eq_eval_fn(n: usize, left: impl Fn(usize) -> EW, right: &[EW]) -> EW {
-    right.iter().take(n).enumerate().fold(ONE, |acc, (k, &z)| acc * (ONE + left(k) + z))
+    right
+        .iter()
+        .take(n)
+        .enumerate()
+        .fold(ONE, |acc, (k, &z)| acc * (ONE + left(k) + z))
 }
 
 /// `dot`: `Σ x·y` over the common length.
@@ -549,19 +553,33 @@ mod tests {
     /// Pseudo-random words, xorshift, with the reduction's corner operands first.
     fn words(n: usize) -> impl Iterator<Item = u64> {
         let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let corners = [0, 1, 2, u64::MAX, 1 << 63, 0xF000_0000_0000_0000, 0x1B, 0xFFFF_FFFF, 0xFFFF_FFFF_0000_0000];
-        corners.into_iter().chain(core::iter::repeat_with(move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        }))
-        .take(n)
+        let corners = [
+            0,
+            1,
+            2,
+            u64::MAX,
+            1 << 63,
+            0xF000_0000_0000_0000,
+            0x1B,
+            0xFFFF_FFFF,
+            0xFFFF_FFFF_0000_0000,
+        ];
+        corners
+            .into_iter()
+            .chain(core::iter::repeat_with(move || {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                state
+            }))
+            .take(n)
     }
 
     /// Schoolbook carry-less product, then bit-by-bit long division by the modulus.
     fn reference_mul(a: u64, b: u64) -> u64 {
-        let mut p = (0..64).filter(|i| (a >> i) & 1 != 0).fold(0u128, |p, i| p ^ (b as u128) << i);
+        let mut p = (0..64)
+            .filter(|i| (a >> i) & 1 != 0)
+            .fold(0u128, |p, i| p ^ (b as u128) << i);
         for bit in (64..128).rev() {
             if (p >> bit) & 1 != 0 {
                 p ^= ((1u128 << 64) | 0x1B) << (bit - 64);
@@ -592,7 +610,11 @@ mod tests {
                     p[i + j] ^= reference_mul(x, y);
                 }
             }
-            assert_eq!(a * b, EW::new(p[0] ^ p[3], p[1] ^ p[3] ^ p[4], p[2] ^ p[4]), "{a:?} times {b:?}");
+            assert_eq!(
+                a * b,
+                EW::new(p[0] ^ p[3], p[1] ^ p[3] ^ p[4], p[2] ^ p[4]),
+                "{a:?} times {b:?}"
+            );
             assert_eq!(EW::scale(b.c0, a), a * EW::of_k(b.c0));
         }
     }
@@ -620,7 +642,9 @@ mod tests {
             let mut w = words(64);
             move |_| w.next().unwrap_or(0)
         });
-        let mut scaled = Scaled { tables: [[ZERO; 1 << WINDOW]; 3 * WINDOWS] };
+        let mut scaled = Scaled {
+            tables: [[ZERO; 1 << WINDOW]; 3 * WINDOWS],
+        };
         for coeffs in limbs.chunks_exact(3) {
             let r = EW::new(coeffs[0], coeffs[1], coeffs[2]);
             scaled.fill(r);

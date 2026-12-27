@@ -25,7 +25,7 @@ namespace LeanVM.Guest.DecodeR
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
 open LeanVM.Protocol.Verifier
-open LeanVM.Node (OpenedPcsClaim)
+open LeanVM.Node (OpenedLeanPcsClaim)
 
 @[expose] public section
 
@@ -41,9 +41,9 @@ checks (`raw_slots`). -/
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List OpenedPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim}
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
-      Pcs.PcsPre rd [slot, tabsW σ] → Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ])) :
+      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ])) :
     ∃ wX wS rx rs rp, RawSlots rd σ wX wS wP rx rs rp := by
   -- a claim and a signature of each scheme, where no check runs
   have : Nonempty Node.LeanXmssClaim := ⟨.ofClaim (.replicate 5 0)⟩
@@ -61,9 +61,9 @@ theorem mark_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
     (hccl : child_claim_list_digest_sound_Spec) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List OpenedPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim}
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
-      Pcs.PcsPre rd [slot, tabsW σ] → Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ]))
+      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ]))
     {s : ℕ} (hs : s < LXS σ + LSS σ + LPS σ) :
     ∃ k < LXS σ + LSS σ + LPS σ, markCell rd (σ (.n (val% «main» "lx_table")))
       (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "pc_table")))
@@ -110,17 +110,17 @@ theorem rawSOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPr
     (Located.unfoldsV_replay Located.placesAgree hv) (hD.layer input t hv) h⟩
 
 /-- The claims and opening proofs of the raw leanPCS check called on `args`, off its frame. -/
-noncomputable def pcsWitV (t : Execution guestProgram) (args : List E) : List OpenedPcsClaim :=
-  Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args [])
+noncomputable def leanPcsWitV (t : Execution guestProgram) (args : List E) : List OpenedLeanPcsClaim :=
+  LeanPcs.leanPcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args [])
     (Located.replayFrameV t.memory)
 
 /-- **A raw leanPCS statement's check on a valid execution**, at the claims and opening proofs its
 frame holds. -/
-theorem pcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (bb0 slot : E)
+theorem leanPcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (bb0 slot : E)
     (h : Located.RLg t.memory fn_idx% «verify_lean_pcs_statement» [slot, bb0] [])
-    (hpre : Pcs.PcsPre t.memory.read [slot, bb0]) :
-    Pcs.PcsStatementOut t.memory.read slot (pcsWitV t [slot, bb0]) :=
-  pcsOut_ofV hD.pcs (memOk_valid hv) (Located.unfoldsV_replay Located.placesAgree hv)
+    (hpre : LeanPcs.LeanPcsPre t.memory.read [slot, bb0]) :
+    LeanPcs.LeanPcsStatementOut t.memory.read slot (leanPcsWitV t [slot, bb0]) :=
+  leanPcsOut_ofV hD.leanPcs (memOk_valid hv) (Located.unfoldsV_replay Located.placesAgree hv)
     (Located.rlg_le_rel t.memory) h hpre
 
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s places), on
@@ -147,7 +147,7 @@ theorem mark_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution guest
   rw [eX, eS, eP] at hs
   rw [eX, eS]
   obtain ⟨k, hk, h⟩ := mark_gpow (memOk_valid hv) hD.childClaimList MF (rawXOut_valid hv) (rawSOut_valid hD hv)
-    (wP := pcsWitV t) (pcsOut_valid hD hv _) hs
+    (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _) hs
   exact ⟨k, by omega, h⟩
 
 omit [Compiled.Cpl.GuestChecks] in

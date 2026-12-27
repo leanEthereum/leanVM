@@ -221,7 +221,7 @@ structure Read where
 
 /-- The state of a run: the sponge, the bytes not yet read, the roots read so far, each with the
 height of its tree, the width of its leaves and the width of its rows, and what was read. -/
-structure PcsState where
+structure LeanPcsState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
@@ -316,7 +316,7 @@ authenticated; `none` on rejection, the bytes running out included. A commitment
 scalars of its root, absorbs them, and rejects unless the last word of the second is zero
 (`takeRoot`). Every scalar read, a nonce and the two scalars of a root included, and every opening
 is recorded (`Read`). -/
-def run {A : Type} : VerifierProgram A → PcsState → M (Option (A × PcsState))
+def run {A : Type} : VerifierProgram A → LeanPcsState → M (Option (A × LeanPcsState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
   | .read k, s => match takeScalar s.proof, s.sponge.ground with
@@ -438,7 +438,7 @@ structure Commitment where
 /-- **A claim**: the multilinear extension of the `2^n` words committed in `commitment` takes
 `value` at `point`, which has `n` coordinates, coordinate `j` going with bit `j` of a word's index,
 bit `0` the least significant. -/
-structure PcsClaim where
+structure Claim where
   commitment : Commitment
   point : List E
   value : E
@@ -449,25 +449,25 @@ bytes `E.toBytes` in reverse order. -/
 def elementBytes (x : E) : Bytes := x.toBytes.reverse
 
 /-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
-if `bytes` is shorter. `PcsClaim.decode` rejects a claim of the wrong length. -/
+if `bytes` is shorter. `Claim.decode` rejects a claim of the wrong length. -/
 def elementOfBytes (bytes : Bytes) : E :=
   let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, the commitment's root,
 then the elements: the commitment's value, the point and the value. -/
-def PcsClaim.encode (claim : PcsClaim) : Bytes :=
+def Claim.encode (claim : Claim) : Bytes :=
   [version.toUInt8, claim.point.length.toUInt8] ++ digestBytes claim.commitment.root ++
     (claim.commitment.ood :: claim.point ++ [claim.value]).flatMap elementBytes
 
-/-- **The claim that `bytes` encode**: the claim of a valid size whose bytes (`PcsClaim.encode`)
+/-- **The claim that `bytes` encode**: the claim of a valid size whose bytes (`Claim.encode`)
 are `bytes`, if there is one. -/
-def PcsClaim.decode (bytes : Bytes) : Option PcsClaim := do
+def Claim.decode (bytes : Bytes) : Option Claim := do
   let _ :: size :: rest := bytes | none
   let n := size.toNat
   let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let claim : PcsClaim :=
+  let claim : Claim :=
     ⟨⟨digestOfBytes root, element 0⟩, (List.range n).map fun j ↦ element (j + 1), element (n + 1)⟩
   guard (ValidSize n ∧ claim.encode = bytes)
   pure claim
@@ -489,7 +489,7 @@ def oodPointWith (n : Nat) (root : Digest320) : M (List E) :=
 /-- **The sponge's seed of an opening proof**, over `π`, as leanVM's `spongeSeedWith`: `π` of its
 seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
 IV and its fifth the first word of the public input, the others zero. -/
-def claimSeedWith (claim : PcsClaim) : M KeccakState := do
+def claimSeedWith (claim : Claim) : M KeccakState := do
   let digest ← shake256_320With π claim.encode
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
@@ -497,7 +497,7 @@ def claimSeedWith (claim : PcsClaim) : M KeccakState := do
 (`Read`), or none if the opening proof is rejected. It rejects a size with no levels, and otherwise
 runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of
 `2^(ℓ_0)` words. Every byte of the proof must be read. -/
-def verifyReadWith (claim : PcsClaim) (proof : Proof) : M (Option Read) :=
+def verifyReadWith (claim : Claim) (proof : Proof) : M (Option Read) :=
   let n := claim.point.length
   let commitment := claim.commitment
   match ladder n with
@@ -511,10 +511,10 @@ def verifyReadWith (claim : PcsClaim) (proof : Proof) : M (Option Read) :=
     | none => pure none
   | _ => pure none
 
-/-- **The verifier on bytes**, over `π`: whether `bytes` encode a claim (`PcsClaim.decode`) whose
+/-- **The verifier on bytes**, over `π`: whether `bytes` encode a claim (`Claim.decode`) whose
 opening proof `proof` is accepted (`verifyReadWith`). -/
 def verifyBytesWith (bytes proof : Bytes) : M Bool :=
-  match PcsClaim.decode bytes with
+  match Claim.decode bytes with
   | none => pure false
   | some claim => do pure (← verifyReadWith π claim proof).isSome
 
@@ -523,7 +523,7 @@ end Verify
 /-! ## The statement of a list of claims
 
 A statement is the `40` bytes that stand for an ordered list of claims, each given by its complete
-bytes (`PcsClaim.encode`). Both hashes are SHAKE256-320 (`shake256_320With`). -/
+bytes (`Claim.encode`). Both hashes are SHAKE256-320 (`shake256_320With`). -/
 
 /-- The most claims in a statement. -/
 def maxClaimsPerStatement : Nat := 16
@@ -533,12 +533,12 @@ section Statement
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- **A `40`-byte hash with a tag** of at most `32` bytes, over `π` (`doc/leanvm`,
-`sec:pcs-statements`): the SHAKE256-320 hash (`shake256_320With`) of the tag, zeros to `32` bytes,
+`sec:lean-pcs-statements`): the SHAKE256-320 hash (`shake256_320With`) of the tag, zeros to `32` bytes,
 then `x`. -/
 def h40With (tag x : Bytes) : M Bytes := do
   pure (digestBytes (← shake256_320With π (tag ++ List.replicate (32 - tag.length) 0 ++ x)))
 
-/-- **The statement of a list of claims**, over `π` (`doc/leanvm`, `sec:pcs-statements`): the hash,
+/-- **The statement of a list of claims**, over `π` (`doc/leanvm`, `sec:lean-pcs-statements`): the hash,
 tagged `leanPCS-statement`, of the `40`-byte hashes of the claims' bytes, tagged `leanPCS-claim`, in
 order and with duplicates, then of their count, one byte. `none` unless there are `1` to
 `maxClaimsPerStatement` claims. -/

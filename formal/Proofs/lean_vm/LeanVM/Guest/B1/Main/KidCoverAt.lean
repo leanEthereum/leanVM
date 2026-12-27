@@ -49,7 +49,7 @@ theorem statementDigest_of_parts {iv : Digest256} {s : NodeStatement}
       cellsBytes [x0, x1])
     (hs : digestBytes (claimListDigest LeanSphincsClaim.bytes s.claims.sphincs) =
       cellsBytes [y0, y1])
-    (hp : digestBytes (claimListDigest pcsStatementBytes s.claims.pcs) = cellsBytes [p0, p1])
+    (hp : digestBytes (claimListDigest leanPcsStatementBytes s.claims.leanPcs) = cellsBytes [p0, p1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.toWords = defer) :
     statementDigest iv s =

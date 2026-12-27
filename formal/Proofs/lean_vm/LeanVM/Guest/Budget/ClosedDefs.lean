@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Budget.ClosedDefs
 
-  The deployed instance's trees, words, pops and exactness hypothesis (`deployedVsT`, `deployedPcsT`, `deployedPcsB`,
+  The deployed instance's trees, words, pops and exactness hypothesis (`deployedVsT`, `deployedLeanPcsT`, `deployedLeanPcsB`,
   `mainPopsD`, `MainExactHyp`), apart from `ClosedP` and `ClosedPE`'s proofs: the executor's tracks read them before
   `main`'s budget is closed.
 -/
@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainWords
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.B1.Main.MainHonestE
-public import LeanVM.Guest.B1.Pcs.Placed
+public import LeanVM.Guest.B1.LeanPcs.Placed
 
 namespace LeanVM.Guest.Budget
 
@@ -40,14 +40,14 @@ def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
           (childShape bytecode w.children[c]).2 t)
 
 /-- **Raw leanPCS statement `j`'s `verify_lean_pcs_statement` tree at the deployed instance**: of the shape of a
-statement at its claims' sizes (`Pcs.pcsT`). -/
-def deployedPcsT (s : NodeStatement) (w : NodeWitness) : ℕ → Tree → Prop :=
-  fun j => B1.Pcs.pcsT (B1.Main.hWj s w j)
+statement at its claims' sizes (`LeanPcs.leanPcsT`). -/
+def deployedLeanPcsT (s : NodeStatement) (w : NodeWitness) : ℕ → Tree → Prop :=
+  fun j => B1.LeanPcs.leanPcsT (B1.Main.hWj s w j)
 
 /-- **Raw leanPCS statement `j`'s `verify_lean_pcs_statement` words at the deployed instance**: its shape's
-(`Pcs.pcsB`). -/
-noncomputable def deployedPcsB (s : NodeStatement) (w : NodeWitness) : ℕ → ℕ :=
-  fun j => B1.Pcs.pcsB (B1.Main.hWj s w j)
+(`LeanPcs.leanPcsB`). -/
+noncomputable def deployedLeanPcsB (s : NodeStatement) (w : NodeWitness) : ℕ → ℕ :=
+  fun j => B1.LeanPcs.leanPcsB (B1.Main.hWj s w j)
 
 end
 end LeanVM.Guest.Budget
@@ -83,7 +83,7 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
   B1.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
     (fun _ => Hints.listPushes "claims" (s.claims.sphincs.map B1.Main.sCells))
-    (fun _ => Hints.listPushes "claims" (s.claims.pcs.map B1.Main.pCells))
+    (fun _ => Hints.listPushes "claims" (s.claims.leanPcs.map B1.Main.pCells))
     (fun _ => B1.Main.kidStPopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((pPlan s w).childSlots.getD c [])) s w)
@@ -95,10 +95,10 @@ the memory, the values at the cells `cert`. -/
 def MainExactHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     B1.Main.MainGoalsRE Deployed.fs cert 0 iv s w Count.wSK
-      (B1.Main.mainPredsHP Deployed.fs Count.wSB Count.wSK (deployedPcsB s w)
-        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedPcsT s w) (deployedVsT w) iv s w
+      (B1.Main.mainPredsHP Deployed.fs Count.wSB Count.wSK (deployedLeanPcsB s w)
+        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedLeanPcsT s w) (deployedVsT w) iv s w
         (mainPopsD iv s w))
-      (B1.Main.mainBsH Deployed.fs Count.wSB Count.wSK (deployedPcsB s w)
+      (B1.Main.mainBsH Deployed.fs Count.wSB Count.wSK (deployedLeanPcsB s w)
         (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end

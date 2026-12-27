@@ -90,7 +90,11 @@ pub unsafe extern "C" fn leanvm_verify(ctx: *mut u64) -> u64 {
     // are only read.
     let (proof, program) = unsafe {
         (
-            if l > 0 { core::slice::from_raw_parts(proof as *const u8, l) } else { &[][..] },
+            if l > 0 {
+                core::slice::from_raw_parts(proof as *const u8, l)
+            } else {
+                &[][..]
+            },
             core::slice::from_raw_parts(program as *const u64, n),
         )
     };

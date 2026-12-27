@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.B1.Main.LoopsC
-import LeanVM.Guest.B1.Main.PcsPin
+import LeanVM.Guest.B1.Main.LeanPcsPin
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
@@ -99,7 +99,7 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   rawp : ∀ j < lg σ 8, RawPStepC C rd (σ (.n (val% «main» "pc_last_g"))) (σ (.n (val% «main» "pc_marks")))
     (σ (.n (val% «main» "pc_table"))) (tabsW σ) (gen ^ j)
   /-- Every slot of the leanPCS table holds nothing past a statement's `40` bytes (`main_loop6`). -/
-  pcsPad : ∀ s < lg σ 6 + lg σ 7, PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
+  leanPcsPad : ∀ s < lg σ 6 + lg σ 7, LeanPcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
   own : σ (.n (val% «main» "own_da")) = σ (.n (val% «main» "da_digests")) * gen ^ (2 * lg σ 9)
   da : lg σ 10 = 1 →
     C fn_idx% «da_verify» [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] ∧
@@ -309,7 +309,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     hlast (hsize (by omega) (by omega) pxz) (of_decide_eq_true pxl') pcx,
     hlast (hsize (by omega) (by omega) psz) (of_decide_eq_true psl') pcs,
     hlast (hsize (by omega) (by omega) ppz) (of_decide_eq_true ppl') pcp, hspm, hpcm, ?_, ?_, ?_,
-    pcsPin_sound hC (by unfold ordG; omega) hpcs (fun hne => by simpa using guard_soundC plPin hpre hne),
+    leanPcsPin_sound hC (by unfold ordG; omega) hpcs (fun hne => by simpa using guard_soundC plPin hpre hne),
     hown, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, hpub⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact hcl _ (by omega)

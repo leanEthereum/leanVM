@@ -443,7 +443,7 @@ instance : Parse Da.MatrixWitness where
 
 /-- A node's claims: leanXMSS's, leanSPHINCS's, the leanPCS statements, the DA digest. -/
 def parseNodeClaims : Array ℕ → ℕ → Option (NodeClaims × ℕ) :=
-  via (fun c : NodeClaims ↦ (((c.xmss, c.sphincs), c.pcs), c.daDigest)) fun y ↦
+  via (fun c : NodeClaims ↦ (((c.xmss, c.sphincs), c.leanPcs), c.daDigest)) fun y ↦
     ⟨y.1.1.1, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeClaims where
@@ -477,18 +477,18 @@ instance : Parse BatchingHints where
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A leanPCS claim with its opening proof: the claim's bytes, the opening proof. -/
-def parseOpenedPcsClaim : Array ℕ → ℕ → Option (OpenedPcsClaim × ℕ) :=
-  via (fun c : OpenedPcsClaim ↦ (c.claim, c.opening)) fun y ↦ ⟨y.1, y.2⟩
+def parseOpenedLeanPcsClaim : Array ℕ → ℕ → Option (OpenedLeanPcsClaim × ℕ) :=
+  via (fun c : OpenedLeanPcsClaim ↦ (c.claim, c.openingProof)) fun y ↦ ⟨y.1, y.2⟩
 
-instance : Parse OpenedPcsClaim where
-  parse := parseOpenedPcsClaim
+instance : Parse OpenedLeanPcsClaim where
+  parse := parseOpenedLeanPcsClaim
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 /-- A node's witness: the children, the signatures, the raw leanPCS statement's claims, the DA
 matrix, the batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
   via (fun w : NodeWitness ↦ (((((w.children, w.xmssSignatures), w.sphincsSignatures),
-      w.pcsClaims), w.daMatrix), w.batchingHints)) fun y ↦
+      w.leanPcsClaims), w.daMatrix), w.batchingHints)) fun y ↦
     ⟨y.1.1.1.1.1, y.1.1.1.1.2, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeWitness where

@@ -231,7 +231,7 @@ theorem kidSt_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement
     (fun c => (B1.Main.hKid s w c).ep) (B1.Main.hMonoX s w) (B1.Main.hMonoS s w) (B1.Main.hMonoP s w) 0
     w.children.length
   let C : List ℕ := w.children.map fun ch => ch.statement.claims.xmss.length +
-    ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length
+    ch.statement.claims.sphincs.length + ch.statement.claims.leanPcs.length
   have hXS : iterSum (fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es + (B1.Main.hKid s w i).ep) 0
       w.children.length ≤ (End.work s w).childClaims := by
     have hle := iterSum_le

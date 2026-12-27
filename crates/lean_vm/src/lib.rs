@@ -46,9 +46,9 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the `(claim, opening)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
+/// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
 ///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`], which add one statement to the proof's claims, [`lean_pcs::statement`] of
-///   the claims. If [`lean_pcs::verify`] refuses an opening proof, the call returns [`AggregateError::InvalidOpening`].
+///   the claims. If [`lean_pcs::verify`] refuses an opening proof, the call returns [`AggregateError::InvalidOpeningProof`].
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix::build`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
@@ -71,7 +71,7 @@ pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     raw_lean_xmss: Vec<(LeanXmssPublicKey, ::lean_xmss::Message, LeanXmssSignature)>,
     raw_lean_sphincs: Vec<(LeanSphincsPublicKey, ::lean_sphincs::Message, LeanSphincsSignature)>,
-    raw_lean_pcs: Vec<(lean_pcs::PcsClaim, Vec<u8>)>,
+    raw_lean_pcs: Vec<(lean_pcs::LeanPcsClaim, Vec<u8>)>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -108,8 +108,8 @@ pub mod lean_sphincs {
 /// statement of a list of claims, which an aggregate proof carries.
 pub mod lean_pcs {
     pub use lean_pcs::{
-        Commitment, Committed, DIGEST_BYTES, Digest, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim,
-        STATEMENT_BYTES, VERSION, commit, open, statement, verify,
+        Commitment, Committed, DIGEST_BYTES, Digest, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES,
+        MIN_VARIABLES, STATEMENT_BYTES, VERSION, commit, open, statement, verify,
     };
     /// The field of a claim's out-of-domain value, point and value.
     pub use verifier::E;

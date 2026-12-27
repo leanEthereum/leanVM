@@ -93,12 +93,12 @@ theorem length_takeSlots {α : Type} [BEq α] (declared : List α) :
 
 /-- **The raw leanPCS statement's pushes**, one slot for the raw statement, if any: the witness's
 claims at the slot, as the proofs' generator pairs them. -/
-theorem rawPcs_flatMap {β : Type} (w : NodeWitness) (f : ℕ → List OpenedPcsClaim → List β)
-    (slots : List ℕ) (hl : slots.length = w.rawPcs.length) :
-    slots.flatMap (fun slot ↦ f slot w.pcsClaims) =
-      (w.rawPcs.zip slots).flatMap fun (raw, slot) ↦ f slot raw.2 := by
-  unfold NodeWitness.rawPcs at hl ⊢
-  generalize LeanPcs.statement (w.pcsClaims.map (·.claim)) = st at hl ⊢
+theorem rawLeanPcs_flatMap {β : Type} (w : NodeWitness) (f : ℕ → List OpenedLeanPcsClaim → List β)
+    (slots : List ℕ) (hl : slots.length = w.rawLeanPcs.length) :
+    slots.flatMap (fun slot ↦ f slot w.leanPcsClaims) =
+      (w.rawLeanPcs.zip slots).flatMap fun (raw, slot) ↦ f slot raw.2 := by
+  unfold NodeWitness.rawLeanPcs at hl ⊢
+  generalize LeanPcs.statement (w.leanPcsClaims.map (·.claim)) = st at hl ⊢
   cases st with
   | none =>
     obtain rfl := List.eq_nil_of_length_eq_zero hl
@@ -110,14 +110,14 @@ theorem rawPcs_flatMap {β : Type} (w : NodeWitness) (f : ℕ → List OpenedPcs
 /-- **The statement's honest pushes are the proofs'.** -/
 theorem honestPushes_eq (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode iv s w = Hints.honestPushes bytecode iv s w := by
-  have hl : (Coverage.coveragePlan s.claims.pcs (w.rawPcs.map (·.1))
-      (w.children.map (·.statement.claims.pcs))).directSlots.length = w.rawPcs.length := by
+  have hl : (Coverage.coveragePlan s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+      (w.children.map (·.statement.claims.leanPcs))).directSlots.length = w.rawLeanPcs.length := by
     simp only [Coverage.coveragePlan]
     rw [length_takeSlots, List.length_map]
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, childHints_eq,
-    ← NodeWitness.rawPcs_map_fst, List.length_map,
-    rawPcs_flatMap w (fun slot claims ↦ ("pcs_raw_index", [Prover.count (Prover.slotCells * slot)]) ::
-      Prover.pcsStatementHints claims) _ hl]
+    ← NodeWitness.rawLeanPcs_map_fst, List.length_map,
+    rawLeanPcs_flatMap w (fun slot claims ↦ ("lean_pcs_raw_index", [Prover.count (Prover.slotCells * slot)]) ::
+      Prover.leanPcsStatementHints claims) _ hl]
 
 end
 

@@ -21,7 +21,7 @@ public import LeanVM.Guest.ClaimCells
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.B1.Pcs.Interface
+public import LeanVM.Guest.B1.LeanPcs.Interface
 public import LeanVM.Guest.B1.Main.ClaimParse
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Semantics.Lemmas
@@ -41,7 +41,7 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
 or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
 opening proofs `wP args` of the raw leanPCS statement (`verify_lean_pcs_statement`,
-`Pcs.PcsStatementOut`), a matrix
+`LeanPcs.LeanPcsStatementOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
 `verifyDeferred` of the child's public input under the IV, its fresh claim at the call's pointer,
 `VerifySubOut`), and the batching's hints `wA args` (`aggregate_claims`). The function's other
@@ -52,7 +52,7 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 * `decIv σ`: the IV `fiat_shamir_iv`;
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables, a
   slot's five cells (`claimAt`) read as a key and a message (`xmssAt`, `sphincsAt`), the statements
-  of the declared prefix of the leanPCS table, a slot's five cells read as their first `40` bytes (`pcsAt`),
+  of the declared prefix of the leanPCS table, a slot's five cells read as their first `40` bytes (`leanPcsAt`),
   the DA digest at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`;
 * the children (child `c`'s statement read off the claim tables' marks: its three lists are the slots
   whose marks lie in its segment from its base `written[c]`, each list in its own table, by slot
@@ -63,7 +63,7 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
 (decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The decoded
 witness's raw leanPCS claims are also at most `LeanPcs.maxClaimsPerStatement`
-(`main_rawPcsCapped_C`), a statement of its own beside `NodeRelation`.
+(`main_rawLeanPcsCapped_C`), a statement of its own beside `NodeRelation`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -185,24 +185,24 @@ noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :
   LeanSphincsClaim.ofClaim (claimAt rd p s)
 
 /-- The leanPCS statement of slot `s` of the table at `p`: its five cells read as their first `40`
-bytes (`pcsStatementOfCells`). -/
-noncomputable def pcsAt (rd : Reader) (p : E) (s : ℕ) : LeanPcs.Statement :=
-  pcsStatementOfCells (claimAt rd p s).toList
+bytes (`leanPcsStatementOfCells`). -/
+noncomputable def leanPcsAt (rd : Reader) (p : E) (s : ℕ) : LeanPcs.Statement :=
+  leanPcsStatementOfCells (claimAt rd p s).toList
 
 /-- **The statement of slot `s` of the table at `p`**, when its first three cells are those a raw
-check writes for the statement `st` (`Pcs.pcsWritten`): `st`. -/
-theorem pcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement}
-    (h : ReadsAt rd (p * gen ^ (slotLen * s)) (Pcs.pcsWritten st)) :
-    pcsAt rd p s = st := by
-  have hl : (Pcs.pcsWritten st).length = 3 := by
-    rw [Pcs.pcsWritten_eq]
+check writes for the statement `st` (`LeanPcs.leanPcsWritten`): `st`. -/
+theorem leanPcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement}
+    (h : ReadsAt rd (p * gen ^ (slotLen * s)) (LeanPcs.leanPcsWritten st)) :
+    leanPcsAt rd p s = st := by
+  have hl : (LeanPcs.leanPcsWritten st).length = 3 := by
+    rw [LeanPcs.leanPcsWritten_eq]
     simp [LeanVM.Guest.Prover.cellsOfBytes]
   have e : (claimAt rd p s).toList =
-      Pcs.pcsWritten st ++ [cellAt rd p (slotLen * s + 3), cellAt rd p (slotLen * s + 4)] := by
+      LeanPcs.leanPcsWritten st ++ [cellAt rd p (slotLen * s + 3), cellAt rd p (slotLen * s + 4)] := by
     refine List.ext_getElem (by simp [hl]) fun i h1 h2 ↦ ?_
     have h5 : i < 5 := by simpa using h1
     rcases Nat.lt_or_ge i 3 with h3 | h3
-    · have hi : i < (Pcs.pcsWritten st).length := by omega
+    · have hi : i < (LeanPcs.leanPcsWritten st).length := by omega
       have hld := (loadHolds_mul_gen_pow rd p _ i _).mp (h i hi)
       rw [List.getElem_append_left hi]
       simp only [claimAt, Vector.getElem_toList, Vector.getElem_ofFn, cellAt]
@@ -212,15 +212,15 @@ theorem pcsAt_of_readsAt {rd : Reader} {p : E} {s : ℕ} {st : LeanPcs.Statement
       obtain rfl | rfl : i = 3 ∨ i = 4 := by omega
       · rfl
       · rfl
-  rw [pcsAt, e, Pcs.pcsWritten_eq, pcsStatementOfCells_written]
+  rw [leanPcsAt, e, LeanPcs.leanPcsWritten_eq, leanPcsStatementOfCells_written]
 
 /-- **The statement in the slot a raw leanPCS check wrote** is the statement of its claims. -/
-theorem pcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List OpenedPcsClaim}
-    (h : Pcs.PcsStatementOut rd (p * gen ^ (slotLen * s)) w) :
-    LeanPcs.statement (w.map (·.1)) = some (pcsAt rd p s) ∧
+theorem leanPcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List OpenedLeanPcsClaim}
+    (h : LeanPcs.LeanPcsStatementOut rd (p * gen ^ (slotLen * s)) w) :
+    LeanPcs.statement (w.map (·.1)) = some (leanPcsAt rd p s) ∧
       ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true := by
   obtain ⟨st, hst, hr, hv⟩ := h
-  rw [pcsAt_of_readsAt hr]
+  rw [leanPcsAt_of_readsAt hr]
   exact ⟨hst, hv⟩
 
 /-- **The three claim tables as one line**: place `p` of the line, the leanXMSS table's `X` places
@@ -294,23 +294,23 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
   ⟨⟨(kidSlots rd σ 0 (lxSlots σ) a b).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
     (kidSlots rd σ (lxSlots σ) (lsSlots σ) (a + nx) b).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
     (kidSlots rd σ (lxSlots σ + lsSlots σ) (pcSlots σ) (a + nx + ns) b).map
-      (pcsAt rd (σ (.n (val% «main» "pc_table")))),
+      (leanPcsAt rd (σ (.n (val% «main» "pc_table")))),
     daDigestAt rd σ c⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩
 
 /-- **Slot `s` of the leanPCS table at `p` holds nothing past a statement's `40` bytes**: the
 second lane of its third cell is zero, and so are its fourth and fifth cells, the `40` zero bytes
 of the `80` its list hashes. -/
-def PcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
+def LeanPcsPadAt (rd : Reader) (p : E) (s : ℕ) : Prop :=
   (cellAt rd p (slotLen * s + 2)).limb 1 = 0 ∧ cellAt rd p (slotLen * s + 3) = 0 ∧
     cellAt rd p (slotLen * s + 4) = 0
 
 /-- **Every slot of the leanPCS table holds nothing past a statement's `40` bytes.** A list's hash
 absorbs a slot's `80` bytes as the memory holds them, and a slot is read as its first `40`
-(`pcsAt`), so the two agree only on zero padding. A run of `main` has it (`Holders.lean`'s
-`pcsPadZero`): `main_loop6` checks the third cell of every slot and writes zero to its last two. -/
-def PcsPadZero (rd : Reader) (σ : Val) : Prop :=
-  ∀ s < pcSlots σ, PcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
+(`leanPcsAt`), so the two agree only on zero padding. A run of `main` has it (`Holders.lean`'s
+`leanPcsPadZero`): `main_loop6` checks the third cell of every slot and writes zero to its last two. -/
+def LeanPcsPadZero (rd : Reader) (σ : Val) : Prop :=
+  ∀ s < pcSlots σ, LeanPcsPadAt rd (σ (.n (val% «main» "pc_table"))) s
 
 /-- The words of child `c`'s `verify_sub` call. -/
 noncomputable def subArgs (rd : Reader) (σ : Val) (c : ℕ) : List E :=
@@ -332,7 +332,7 @@ claim at `defer_stmt`. -/
 noncomputable def decStmt (σ : Val) (rd : Reader) : NodeStatement :=
   ⟨⟨(List.range (gLog (σ (.n (val% «main» "meta[0]"))))).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
     (List.range (gLog (σ (.n (val% «main» "meta[3]"))))).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
-    (List.range (gLog (σ (.n (val% «main» "meta[6]"))))).map (pcsAt rd (σ (.n (val% «main» "pc_table")))),
+    (List.range (gLog (σ (.n (val% «main» "meta[6]"))))).map (leanPcsAt rd (σ (.n (val% «main» "pc_table")))),
     daDigestAt rd σ (gLog (σ (.n (val% «main» "da_pick"))))⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)⟩
 
@@ -350,7 +350,7 @@ noncomputable def dvClaim (σ : Val) : DaClaim :=
 /-- **The slot of the raw leanPCS statement `j`**: the slot of the leanPCS region holding its mark
 `n_raw_x + n_raw_s + j`, relative to the region (`main_loop5` writes the mark
 `MARK · n_raw_x · n_raw_s · g^j` in the slot it checks the statement at). -/
-noncomputable def rawPcsSlot (rd : Reader) (σ : Val) (j : ℕ) : ℕ :=
+noncomputable def rawLeanPcsSlot (rd : Reader) (σ : Val) (j : ℕ) : ℕ :=
   slotOf rd σ (lxSlots σ + lsSlots σ) (pcSlots σ) (nRawX σ + nRawS σ + j)
 
 /-- `main`'s window table `tabs = g_squares · g^WIN_TAB_AT` (`exponent_tables`' bit windows), which
@@ -371,8 +371,8 @@ def rawSArgs (σ : Val) : List E :=
 
 /-- The words of the raw leanPCS statement's `verify_lean_pcs_statement` call: its slot of the
 leanPCS table, `pc_table · g^(SLOT_CELLS slot)`, and the window table. -/
-noncomputable def pcsArgs (rd : Reader) (σ : Val) : List E :=
-  [σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ 0), tabsW σ]
+noncomputable def leanPcsArgs (rd : Reader) (σ : Val) : List E :=
+  [σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawLeanPcsSlot rd σ 0), tabsW σ]
 
 /-! ## The functions, found -/
 

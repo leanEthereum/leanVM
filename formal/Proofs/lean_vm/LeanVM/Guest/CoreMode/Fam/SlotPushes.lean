@@ -121,11 +121,11 @@ private theorem daHints_name {c : DaClaim} {w : Da.MatrixWitness} : ∀ p ∈ Hi
   obtain ⟨row, -, rfl⟩ := List.mem_map.mp hp
   simp
 
-private theorem pcsQueryPushes_name {walked : ℕ} {positions : List ℕ} {place : ℕ} {q : LeanPcs.Opening × ℕ} :
-    ∀ p ∈ Hints.pcsQueryPushes walked positions place q, SlotPop p := by
+private theorem leanPcsQueryPushes_name {walked : ℕ} {positions : List ℕ} {place : ℕ} {q : LeanPcs.Opening × ℕ} :
+    ∀ p ∈ Hints.leanPcsQueryPushes walked positions place q, SlotPop p := by
   intro p hp
   refine slotPop_of_name ?_
-  unfold Hints.pcsQueryPushes at hp
+  unfold Hints.leanPcsQueryPushes at hp
   dsimp only at hp
   rcases List.mem_append.mp hp with hp | hp
   · rcases List.mem_append.mp hp with hp | hp
@@ -137,41 +137,41 @@ private theorem pcsQueryPushes_name {walked : ℕ} {positions : List ℕ} {place
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
     simp
 
-private theorem pcsLevelHints_name {openings : List LeanPcs.Opening} :
-    ∀ p ∈ Hints.pcsLevelHints openings, SlotPop p := by
+private theorem leanPcsLevelHints_name {openings : List LeanPcs.Opening} :
+    ∀ p ∈ Hints.leanPcsLevelHints openings, SlotPop p := by
   intro p hp
-  unfold Hints.pcsLevelHints at hp
+  unfold Hints.leanPcsLevelHints at hp
   dsimp only at hp
   rcases List.mem_append.mp hp with hp | hp
   · refine slotPop_of_name ?_
-    simp only [Hints.pcsCapPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
+    simp only [Hints.leanPcsCapPushes, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl <;> simp
   · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
-    exact pcsQueryPushes_name p hp
+    exact leanPcsQueryPushes_name p hp
 
-private theorem pcsStatementHints_name {openings : List OpenedPcsClaim} :
-    ∀ p ∈ Hints.pcsStatementHints openings, SlotPop p := by
+private theorem leanPcsStatementHints_name {openingProofs : List OpenedLeanPcsClaim} :
+    ∀ p ∈ Hints.leanPcsStatementHints openingProofs, SlotPop p := by
   intro p hp
-  unfold Hints.pcsStatementHints at hp
+  unfold Hints.leanPcsStatementHints at hp
   rcases List.mem_cons.mp hp with rfl | hp
   · exact slotPop_of_name (by simp)
   obtain ⟨⟨bytes, proof⟩, -, hp⟩ := List.mem_flatMap.mp hp
   dsimp only at hp
-  unfold Hints.pcsOpeningHints at hp
+  unfold Hints.leanPcsOpeningProofHints at hp
   split at hp
   · rcases List.mem_cons.mp hp with rfl | hp
     · exact slotPop_of_name (by simp)
     rcases List.mem_append.mp hp with hp | hp
     · rcases List.mem_append.mp hp with hp | hp
       · refine slotPop_of_name ?_
-        unfold Hints.pcsClaimHints at hp
+        unfold Hints.leanPcsClaimHints at hp
         rcases List.mem_cons.mp hp with rfl | hp
         · simp
         · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hp
           simp
       · rw [List.mem_singleton.mp hp]; exact slotPop_of_name (by simp)
     · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
-      exact pcsLevelHints_name p hp
+      exact leanPcsLevelHints_name p hp
   · simp at hp
 
 variable {s : NodeStatement} {w : NodeWitness}
@@ -237,7 +237,7 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
   · obtain ⟨_, -, hp⟩ := List.mem_flatMap.mp hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact slotPop_of_name (by simp)
-    · exact pcsStatementHints_name p hp
+    · exact leanPcsStatementHints_name p hp
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨⟨⟨⟨c, xs⟩, ss⟩, ps⟩, hm, hp⟩ := List.mem_flatMap.mp hp
     have h0 := List.of_mem_zip hm

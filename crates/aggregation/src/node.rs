@@ -11,7 +11,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
-use super::lean_pcs_openings::lean_pcs_hints;
+use super::lean_pcs_opening_proofs::lean_pcs_hints;
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
@@ -21,7 +21,7 @@ use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
 use lean_da::CELLS_PER_ROW;
-use lean_pcs::PcsClaim;
+use lean_pcs::LeanPcsClaim;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -39,10 +39,10 @@ const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / lean_pcs::MAX_CLAIMS_PER_STATEM
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: the `(claim, opening)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
+/// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
 ///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`], which add one statement to the proof's claims, [`lean_pcs::statement`] of
 ///   the claims. If [`lean_pcs::verify`] refuses an opening proof, the call returns
-///   [`AggregateError::InvalidOpening`]. The guest verifies each opening proof again.
+///   [`AggregateError::InvalidOpeningProof`]. The guest verifies each opening proof again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
@@ -60,7 +60,7 @@ pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
-    raw_lean_pcs: Vec<(PcsClaim, Vec<u8>)>,
+    raw_lean_pcs: Vec<(LeanPcsClaim, Vec<u8>)>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -262,7 +262,7 @@ pub fn aggregate(
         }
     }
     if let Some(&offset) = cover.lean_pcs.raw.first() {
-        hints.push("pcs_raw_index", vec![count(SLOT_CELLS * offset)]);
+        hints.push("lean_pcs_raw_index", vec![count(SLOT_CELLS * offset)]);
         hints.extend(lean_pcs_hints(&raw_lean_pcs)?);
     }
 

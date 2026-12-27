@@ -12,7 +12,7 @@ module
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Guest.B1.Main.SoundV
 public import LeanVM.Guest.B1.VerifySub.Proof
-public import LeanVM.Guest.B1.Pcs.Witness
+public import LeanVM.Guest.B1.LeanPcs.Witness
 public import LeanVM.Facts.Guest
 
 /-!
@@ -28,7 +28,7 @@ frame at which the run entered its callee, its self test passing there (decided,
 `Located.selfTest`) and its argument and return words the call's. So each leanXMSS and leanSPHINCS signature is read off the frames of its check,
 the DA matrix off `da_verify`'s and its callees' frames, each child's proof off its `verify_sub`
 frame and the memory (`VerifySub.vsBytesOf`), each raw leanPCS statement's claims and opening proofs
-off its `verify_lean_pcs_statement` frame, its callees' and the memory (`B1.Pcs.pcsWitOf`), the
+off its `verify_lean_pcs_statement` frame, its callees' and the memory (`B1.LeanPcs.leanPcsWitOf`), the
 batching's hints off `aggregate_claims`' frame and the memory.
 -/
 
@@ -71,7 +71,7 @@ noncomputable def decode : MemoryDecoder := fun {κ} L ↦
   let σ := mainValWith rd
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
     B1.Main.decWitV σ rd (Located.frameVFast (Located.selfTest rd) states rd) (VerifySub.vsBytesOf bytecode)
-      B1.Pcs.pcsWitOf⟩
+      B1.LeanPcs.leanPcsWitOf⟩
 
 end
 end LeanVM.Guest.End

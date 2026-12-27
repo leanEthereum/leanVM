@@ -44,10 +44,27 @@ fn bus_layout(framework_log_rows: &[usize], blocks: &[Block], layout: &LayoutW) 
     }
     let mut offsets = [0u64; 3 + MAX_BLOCKS];
     let depth = stack_offsets(sizes, &mut offsets)?;
-    let mut out = BusLayoutW { depth, framework: Buf { len: 0, items: [Placement::default(); 3] }, tables: Buf { len: 0, items: [Placement::default(); MAX_BLOCKS] } };
+    let mut out = BusLayoutW {
+        depth,
+        framework: Buf {
+            len: 0,
+            items: [Placement::default(); 3],
+        },
+        tables: Buf {
+            len: 0,
+            items: [Placement::default(); MAX_BLOCKS],
+        },
+    };
     for (i, (&size, &offset)) in sizes.iter().zip(&offsets).enumerate() {
-        let p = Placement { variable_count: size, index: offset };
-        if i < framework_log_rows.len() { out.framework.push(p)? } else { out.tables.push(p)? }
+        let p = Placement {
+            variable_count: size,
+            index: offset,
+        };
+        if i < framework_log_rows.len() {
+            out.framework.push(p)?
+        } else {
+            out.tables.push(p)?
+        }
     }
     Some(out)
 }
@@ -87,7 +104,10 @@ fn fingerprints(
     let w = |n: usize| weights.get(..n).unwrap_or(weights);
     [
         dot(w(3), &[SEP_STATE, pc, ONE]),
-        dot(w(6), &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]]),
+        dot(
+            w(6),
+            &[SEP_MEM, *memory_index, memory_count, memory[0], memory[1], memory[2]],
+        ),
         dot(w(3), &[SEP_BYTECODE, *bytecode_index, bytecode_count]) + bytecode_share,
     ]
 }
@@ -133,7 +153,10 @@ fn accumulate_side(
         ones_padding = ones_padding + selector;
         block_form(block, side_weights, side_beta, form)?;
         let padding = TABLES.get(block.owner)?.padding();
-        forms.get_mut(block.owner)?.get_mut(side)?.add_scaled(form.terms(), selector)?;
+        forms
+            .get_mut(block.owner)?
+            .get_mut(side)?
+            .add_scaled(form.terms(), selector)?;
         let (log_rows, rows) = layout.block_rows(block.owner);
         let low = point.get(..log_rows).unwrap_or(point);
         padding_rows = padding_rows + selector * padding_weight(low, rows) * (evaluate(form.terms(), padding) + ONE);
@@ -154,7 +177,13 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     let mut weights = [ZERO; 1 << BUS_BITS];
     eq_kernel(&slot_point, &mut weights)?;
     let beta = t.sample_challenge();
-    let mut gkr = GkrStateW { values: [ZERO; N_TREES], point: Buf { len: 0, items: [ZERO; BUS_POINT_CAP] } };
+    let mut gkr = GkrStateW {
+        values: [ZERO; N_TREES],
+        point: Buf {
+            len: 0,
+            items: [ZERO; BUS_POINT_CAP],
+        },
+    };
     let count_root = verify_gkr_grand_products(t, push_layout.depth, &mut gkr)?;
     require(count_root != ZERO)?;
     let point = gkr.point.as_slice();
@@ -178,7 +207,16 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     let memory_index = index_mle(memory_low);
     let bytecode_index = index_mle(bytecode_low);
     let fp = |pc, memory_count, bytecode_count| {
-        fingerprints(&weights, &memory, &memory_index, &bytecode_index, value, pc, memory_count, bytecode_count)
+        fingerprints(
+            &weights,
+            &memory,
+            &memory_index,
+            &bytecode_index,
+            value,
+            pc,
+            memory_count,
+            bytecode_count,
+        )
     };
     let pc_final = gpow((1u64 << layout.log_bytecode) - 1);
     for row in bus.forms.iter_mut() {
@@ -188,7 +226,17 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
     }
     let tree = gkr.values;
     let total0 = accumulate_side(
-        &mut bus.forms, &mut bus.scratch, 0, &PUSH_BLOCKS, layout, &push_layout, &fp(ONE, ONE, ONE), &weights, beta, point, tree[0],
+        &mut bus.forms,
+        &mut bus.scratch,
+        0,
+        &PUSH_BLOCKS,
+        layout,
+        &push_layout,
+        &fp(ONE, ONE, ONE),
+        &weights,
+        beta,
+        point,
+        tree[0],
     )?;
     let total1 = accumulate_side(
         &mut bus.forms,
@@ -204,7 +252,17 @@ pub fn verify_bus_balance(t: &mut TState, layout: &LayoutW, bus: &mut BusW, clai
         tree[1],
     )?;
     let total2 = accumulate_side(
-        &mut bus.forms, &mut bus.scratch, 2, &COUNT_BLOCKS, layout, &count_layout, &[], &[ONE], ZERO, point, tree[2],
+        &mut bus.forms,
+        &mut bus.scratch,
+        2,
+        &COUNT_BLOCKS,
+        layout,
+        &count_layout,
+        &[],
+        &[ONE],
+        ZERO,
+        point,
+        tree[2],
     )?;
     bus.point.set(point)?;
     bus.totals = [total0, total1, total2];

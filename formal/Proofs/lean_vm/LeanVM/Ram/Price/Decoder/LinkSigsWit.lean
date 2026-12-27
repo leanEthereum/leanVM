@@ -397,12 +397,12 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (L : MemoryImage κ) {Rg P : ℕ}
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg)
-    (hP : rawPcsClaimsRC.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
+    (hP : rawLeanPcsClaimsRC.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) ≤ P) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
-        kidPcsClaims (decWitR T d L dl₀ outs).children * kidPcs +
+        kidLeanPcsClaims (decWitR T d L dl₀ outs).children * kidLeanPcs +
         outs.length * (1090500 + 2 * Dl) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) * 3850000 +
         gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + 1951300000 + 7 * Dl := by

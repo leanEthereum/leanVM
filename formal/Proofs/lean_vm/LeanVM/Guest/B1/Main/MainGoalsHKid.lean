@@ -221,7 +221,7 @@ def hKid (c : ℕ) : KidH where
     digestHalves (claimListDigest LeanSphincsClaim.bytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   cp := (w.children.map fun ch =>
-    digestHalves (claimListDigest pcsStatementBytes ch.statement.claims.pcs)).getD c (0, 0)
+    digestHalves (claimListDigest leanPcsStatementBytes ch.statement.claims.leanPcs)).getD c (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
 
@@ -238,7 +238,7 @@ theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).es = w.children[c].statement.claims.sphincs.length := getD_map_lt _ _ _ hc
 
 theorem hKid_ep {c : ℕ} (hc : c < w.children.length) :
-    (hKid s w c).ep = w.children[c].statement.claims.pcs.length := getD_map_lt _ _ _ hc
+    (hKid s w c).ep = w.children[c].statement.claims.leanPcs.length := getD_map_lt _ _ _ hc
 
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cx =
@@ -252,7 +252,7 @@ theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
 
 theorem hKid_cp {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cp =
-      digestHalves (claimListDigest pcsStatementBytes w.children[c].statement.claims.pcs) :=
+      digestHalves (claimListDigest leanPcsStatementBytes w.children[c].statement.claims.leanPcs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :

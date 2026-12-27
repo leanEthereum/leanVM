@@ -430,7 +430,7 @@ def stSub (fn : Fn) : CRes → Bool
 /-! ## Passed streams
 
 A function may read a run `[M]·[0, L)` whose base `M` no cell of its own holds and no parameter reaches: a word of a
-function above it, the one that hinted the run (the leanPCS verifier's stream, a value of `pcs_open` that the levels
+function above it, the one that hinted the run (the leanPCS verifier's stream, a value of `lean_pcs_open` that the levels
 read through a cursor loaded from a record). It is a ghost word like the others, the last one, after the own parameter
 words', and the run over it is a precondition of the heap signature: each caller names the word by a monomial of its
 certificate (`HCert.gargs`), the function that owns the stream by its value (`lkSrcK`), a function with a passed stream

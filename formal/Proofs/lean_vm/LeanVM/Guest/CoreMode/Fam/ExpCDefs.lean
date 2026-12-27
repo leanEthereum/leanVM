@@ -17,7 +17,7 @@ body's spine (`constExpS`), or a copy of such a constant on the spine of every a
 `match` before any statement that may return (`armExpB`, the values a `match` binds per arm, as
 `open_stacked`'s `level_rate`). `valExpRB`: `valExpB`, or a value the spine range checks against
 such a constant (`rcExpS`, as `level_queries`' count of iterations), or a product of the spine
-(`mulExpS`): of such a value and a constant `g^c` of the spine (`mulRcExpS`, as `pcs_level`'s count
+(`mulExpS`): of such a value and a constant `g^c` of the spine (`mulRcExpS`, as `lean_pcs_level`'s count
 of squeezes, at least `g^2`), or of two values it touches through (`mulTouchExpS`, as `main`'s
 counts of slots).
 `carryExpB L fn`: every call site of `fn` passes each listed callee `(callee, parameter, lo, hi)` an

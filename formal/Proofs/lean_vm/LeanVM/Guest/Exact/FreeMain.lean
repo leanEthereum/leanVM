@@ -46,7 +46,7 @@ theorem dupS_exactFree : ExactFreeG fn_idx% «main_loop1» :=
 theorem dupP_exactFree : ExactFreeG fn_idx% «main_loop2» :=
   exactFreeG_of (j := idx% «main_loop2») (by decide +kernel)
 
-theorem pcsPin_exactFree : ExactFreeG fn_idx% «main_loop6» :=
+theorem leanPcsPin_exactFree : ExactFreeG fn_idx% «main_loop6» :=
   exactFreeG_of (j := idx% «main_loop6») (by decide +kernel)
 
 /-- `main`'s own computed hints pass `pinsAll`. -/

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAtDefs
-public import LeanVM.Guest.B1.Main.RawPcsData
+public import LeanVM.Guest.B1.Main.RawLeanPcsData
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
@@ -27,13 +27,13 @@ For a statement `s` held by a witness `w` under the IV `iv`:
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
   (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements);
 * the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells
-  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`, a leanPCS statement's `pcsStatementCells`) then `MARK`
+  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`, a leanPCS statement's `leanPcsStatementCells`) then `MARK`
   times `g` to the global index of the claim that takes it (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered
   the raw leanXMSS ones, the raw leanSPHINCS ones, the raw leanPCS statement, then child by child; `da_digests`
   the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
-* a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`, `pcsList_cells`); a leanPCS
+* a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`, `leanPcsList_cells`); a leanPCS
   statement's five cells have zero top limbs (`pCells_top`).
 -/
 
@@ -60,14 +60,14 @@ def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphi
   w.sphincsSignatures
 
 /-- The raw leanPCS statement with its claims' bytes and opening proofs, if there is one
-(`NodeWitness.rawPcs`). -/
-def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List OpenedPcsClaim) :=
-  w.rawPcs
+(`NodeWitness.rawLeanPcs`). -/
+def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List OpenedLeanPcsClaim) :=
+  w.rawLeanPcs
 
 /-- Child `c`'s claims' counts. -/
 def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
 def hEs (c : ℕ) : ℕ := (w.children.map (·.statement.claims.sphincs.length)).getD c 0
-def hEp (c : ℕ) : ℕ := (w.children.map (·.statement.claims.pcs.length)).getD c 0
+def hEp (c : ℕ) : ℕ := (w.children.map (·.statement.claims.leanPcs.length)).getD c 0
 
 /-- **The running count before child `c`.** -/
 def hW : ℕ → ℕ
@@ -108,7 +108,7 @@ def hMarkS (k : ℕ) : ℕ :=
 leanSPHINCS claims. -/
 def hMarkP (k : ℕ) : ℕ :=
   if k < (hRawP s w).length then (hRawX s w).length + (hRawS s w).length + k
-  else let p := segOf (w.children.map (·.statement.claims.pcs.length)) (k - (hRawP s w).length)
+  else let p := segOf (w.children.map (·.statement.claims.leanPcs.length)) (k - (hRawP s w).length)
     hW s w p.1 + hEx w p.1 + hEs w p.1 + (if hMonoP s w p.1 then 0 else p.2)
 
 /-- **A claim table's words**: at slot `t`, its claim's cells `f`, then its mark `mk t`. -/
@@ -127,7 +127,7 @@ def hSlotP (t : ℕ) : E := markE * gen ^ hMarkP s w ((slotsOf (pPlan s w)).idxO
 /-- The three regions' sizes. -/
 abbrev rX : ℕ := s.claims.xmss.length + (xPlan s w).duplicates.length
 abbrev rY : ℕ := s.claims.sphincs.length + (sPlan s w).duplicates.length
-abbrev rP : ℕ := s.claims.pcs.length + (pPlan s w).duplicates.length
+abbrev rP : ℕ := s.claims.leanPcs.length + (pPlan s w).duplicates.length
 
 /-! ## The oracle and the buffers -/
 
@@ -148,7 +148,7 @@ def hData : MainData where
   nls := s.claims.sphincs.length
   nsd := (sPlan s w).duplicates.length
   nrs := (hRawS s w).length
-  npc := s.claims.pcs.length
+  npc := s.claims.leanPcs.length
   npd := (pPlan s w).duplicates.length
   nrp := (hRawP s w).length
   nc := w.children.length
@@ -157,7 +157,7 @@ def hData : MainData where
   iv := iv
   xd := claimListDigest LeanXmssClaim.bytes s.claims.xmss
   sd := claimListDigest LeanSphincsClaim.bytes s.claims.sphincs
-  pd := claimListDigest pcsStatementBytes s.claims.pcs
+  pd := claimListDigest leanPcsStatementBytes s.claims.leanPcs
   sdg := statementDigest iv s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
@@ -167,7 +167,7 @@ def hData : MainData where
 def hOwn : List (List E) :=
   [slotRows (fun c : LeanXmssClaim ↦ c.toClaim.toList) (hSlotX s w) (s.claims.xmss ++ (xPlan s w).duplicates),
     slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates),
-    slotRows LeanVM.Guest.Prover.pcsStatementCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates),
+    slotRows LeanVM.Guest.Prover.leanPcsStatementCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates),
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
@@ -183,8 +183,8 @@ abbrev xCells (c : LeanXmssClaim) : List E := Hints.cellsOfBytes c.bytes
 /-- A leanSPHINCS claim's cells as the honest prover pushes them (`honestPushes`' `sCells`). -/
 abbrev sCells (c : LeanSphincsClaim) : List E := Hints.cellsOfBytes c.bytes
 
-/-- A leanPCS statement's cells as the honest prover pushes them (`honestPushes`' `pcsStatementCells`). -/
-abbrev pCells (c : LeanPcs.Statement) : List E := LeanVM.Guest.Prover.pcsStatementCells c
+/-- A leanPCS statement's cells as the honest prover pushes them (`honestPushes`' `leanPcsStatementCells`). -/
+abbrev pCells (c : LeanPcs.Statement) : List E := LeanVM.Guest.Prover.leanPcsStatementCells c
 
 /-- **The pushed cells of a leanXMSS claim are its five cells.** -/
 theorem xCells_toClaim : xCells = (·.toClaim.toList) :=
@@ -302,18 +302,18 @@ theorem sphincsList_cells (l : List LeanSphincsClaim) :
 /-! ## A leanPCS statement's cells -/
 
 /-- **A leanPCS statement's five cells hold its `80` bytes.** -/
-theorem pCells_bytes (c : LeanPcs.Statement) : cellsBytes (pCells c) = pcsStatementBytes c :=
-  cellsBytes_cellsOfBytes80 (length_pcsStatementBytes c)
+theorem pCells_bytes (c : LeanPcs.Statement) : cellsBytes (pCells c) = leanPcsStatementBytes c :=
+  cellsBytes_cellsOfBytes80 (length_leanPcsStatementBytes c)
 
 /-- **The leanPCS list's digest is its cells'.** -/
-theorem pcsList_cells (l : List LeanPcs.Statement) :
-    claimListDigest pcsStatementBytes l =
-      keccak256 (cellsBytes (l.flatMap LeanVM.Guest.Prover.pcsStatementCells)) :=
+theorem leanPcsList_cells (l : List LeanPcs.Statement) :
+    claimListDigest leanPcsStatementBytes l =
+      keccak256 (cellsBytes (l.flatMap LeanVM.Guest.Prover.leanPcsStatementCells)) :=
   list_cells pCells_bytes l
 
 /-- **A leanPCS statement's cells have zero limbs `2`.** -/
 theorem pCells_top (l : List LeanPcs.Statement) :
-    ∀ x ∈ l.flatMap LeanVM.Guest.Prover.pcsStatementCells, x.limb 2 = 0 := fun x hx ↦ by
+    ∀ x ∈ l.flatMap LeanVM.Guest.Prover.leanPcsStatementCells, x.limb 2 = 0 := fun x hx ↦ by
   obtain ⟨c, -, hx⟩ := List.mem_flatMap.mp hx
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   simp [LeanVM.Guest.Prover.cellOfBytes, limb_ofLimbs]

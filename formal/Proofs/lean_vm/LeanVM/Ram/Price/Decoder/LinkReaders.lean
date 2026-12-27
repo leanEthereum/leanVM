@@ -24,9 +24,9 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 
 `main`'s statement (`decStmtR`, `Guest/DecodeR/Main.lean`) compiled, under `ReadOK`: a claim is
 five words read (`claimRunR_le`) then read as a key and a message (`claimParse`), a leanPCS
-statement three words (`pcsRunR_le`), the DA digest two words (`daDigestR_le`), the deferred claim
+statement three words (`leanPcsRunR_le`), the DA digest two words (`daDigestR_le`), the deferred claim
 `24` words (`deferOfCells_le`). **`decStmtR_le`**: at most
-`(nx + ns)·(5·cW + 4000) + (nx + ns)·(claimParse + 600) + np·(3·cW + pcsAtM + 400) + 40·cW +
+`(nx + ns)·(5·cW + 4000) + (nx + ns)·(claimParse + 600) + np·(3·cW + leanPcsAtM + 400) + 40·cW +
 4·cL + 110000`, `nx`, `ns`, `np` the claims and statements read (the `gLogR`s of `main`'s words
 `meta[0]`, `meta[3]`, `meta[6]`).
 -/
@@ -70,19 +70,19 @@ theorem length_claimRunR : ∀ (n : ℕ) (a : K), (claimRunR d L a n).length = n
   | n + 1, _ => congrArg (· + 1) (length_claimRunR n _)
 
 /-- **`n` leanPCS statements of the table at `a`**, from slot `s`: three words each. -/
-theorem pcsRunR_le (a : K) : ∀ (n s : ℕ), s + n ≤ 2 ^ 40 →
-    Auto.LeanVM.Guest.DecodeR.pcsRunR.c0.price d L a n s ≤ n * (3 * cW + pcsAtM + 400) + 100
+theorem leanPcsRunR_le (a : K) : ∀ (n s : ℕ), s + n ≤ 2 ^ 40 →
+    Auto.LeanVM.Guest.DecodeR.leanPcsRunR.c0.price d L a n s ≤ n * (3 * cW + leanPcsAtM + 400) + 100
   | 0, s, _ => by
-    rw [Auto.LeanVM.Guest.DecodeR.pcsRunR.c0.price_eq]
+    rw [Auto.LeanVM.Guest.DecodeR.leanPcsRunR.c0.price_eq]
     bound_ops
     simp only [Nat.rec_zero]
     link_norm
     link_omega
   | n + 1, s, hs => by
-    have ih := pcsRunR_le a n (s + 1) (by omega)
-    have h1 := pcsAt_le h a (s := s) (by omega)
+    have ih := leanPcsRunR_le a n (s + 1) (by omega)
+    have h1 := leanPcsAt_le h a (s := s) (by omega)
     have := Ext.op_le_word (o := .add) (a := s) (b := 1) (by omega) (by omega)
-    rw [Auto.LeanVM.Guest.DecodeR.pcsRunR.c0.price_eq]
+    rw [Auto.LeanVM.Guest.DecodeR.leanPcsRunR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
     bound_ops
     rw [Nat.succ_mul]
@@ -112,7 +112,7 @@ theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
           gLogR d dl₀ (mw T d L (val% «main» "meta[3]"))) * (5 * cW + 4000) +
         (gLogR d dl₀ (mw T d L (val% «main» "meta[0]")) +
           gLogR d dl₀ (mw T d L (val% «main» "meta[3]"))) * (claimParse + 600) +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[6]")) * (3 * cW + pcsAtM + 400) +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[6]")) * (3 * cW + leanPcsAtM + 400) +
         40 * cW + 4 * cL + 110000 := by
   have n0 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "meta[0]"))
   have n3 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "meta[3]"))
@@ -122,7 +122,7 @@ theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
     ((mw T d L (val% «main» "lx_table")).limb 0) (by omega)
   have r2 := claimRunR_le h (gLogR d dl₀ (mw T d L (val% «main» "meta[3]")))
     ((mw T d L (val% «main» "lean_sphincs_table")).limb 0) (by omega)
-  have r2' := pcsRunR_le h ((mw T d L (val% «main» "pc_table")).limb 0)
+  have r2' := leanPcsRunR_le h ((mw T d L (val% «main» "pc_table")).limb 0)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0 (by omega)
   have r3 := daDigestR_le h (mw T d L (val% «main» "da_digests")) n405
   have r4 := wordsFromR_le h 24 ((mw T d L (val% «main» "defer_stmt")).limb 0) (by omega)
@@ -171,7 +171,7 @@ leanPCS statements' price (a hypothesis):
 * the counts `main` declares are below `2^κ`, at most `32` children (`counts_valid`), each
   list's raw checks at most its slots (`raws_le_slots`), and the children's claims and leanPCS
   statements together at most the regions' slots, `main`'s running counts rising (`written_mono`,
-  `kidClaims_kidsR_le`, `kidPcsClaims_kidsR_le`);
+  `kidClaims_kidsR_le`, `kidLeanPcsClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
 * each child's frame read at most `4096` scalars and `369` openings, their leaves of at most
@@ -325,25 +325,25 @@ theorem kidClaims_le_size {κ : ℕ} (T : CellTabs) (d : Dict)
 
 /-- **The children's leanPCS statements together**: on running counts that rise, at most the
 third region's slots from the count before the first. -/
-theorem kidPcsClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
+theorem kidLeanPcsClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts tp : Array ℕ × Array ℕ)
     (hp : Fast.Ascends tp.1) (wc : ℕ → ℕ)
     (hwc : ∀ j, gLogR d dl₀
       (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j) :
     ∀ (outs : List (List UInt8)) (c : ℕ), (∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) →
-      kidPcsClaims (kidsR T d L dl₀ tx ts tp outs c) + Fast.lowerBound tp.1 (wc c) 0 tp.1.size ≤
+      kidLeanPcsClaims (kidsR T d L dl₀ tx ts tp outs c) + Fast.lowerBound tp.1 (wc c) 0 tp.1.size ≤
         Fast.lowerBound tp.1 (wc (c + outs.length)) 0 tp.1.size
-  | [], c, _ => by simp [kidsR, kidPcsClaims]
+  | [], c, _ => by simp [kidsR, kidLeanPcsClaims]
   | o :: outs, c, hm => by
     simp only [List.length_cons] at hm
-    have ih := kidPcsClaims_kidsR_le T d L dl₀ tx ts tp hp wc hwc outs (c + 1)
+    have ih := kidLeanPcsClaims_kidsR_le T d L dl₀ tx ts tp hp wc hwc outs (c + 1)
       fun j h1 h2 ↦ hm j (by omega) (by omega)
     have h0 := hm c le_rfl (by omega)
     have m1 := lowerBound_mono hp h0
     have m3 := lowerBound_mono hp (show wc c ≤ wc c + Fast.countIn tx.1 (wc c) (wc (c + 1)) +
       Fast.countIn ts.1 (wc c + Fast.countIn tx.1 (wc c) (wc (c + 1))) (wc (c + 1)) by omega)
-    simp only [kidsR, kidPcsClaims, List.map_cons, List.sum_cons, decKidR, kidStmtR,
-      length_pcsListR, length_kidSlotsIn, hwc, List.length_cons] at ih ⊢
+    simp only [kidsR, kidLeanPcsClaims, List.map_cons, List.sum_cons, decKidR, kidStmtR,
+      length_leanPcsListR, length_kidSlotsIn, hwc, List.length_cons] at ih ⊢
     rw [show c + (outs.length + 1) = c + 1 + outs.length by omega]
     generalize wc c + Fast.countIn tx.1 (wc c) (wc (c + 1)) +
       Fast.countIn ts.1 (wc c + Fast.countIn tx.1 (wc c) (wc (c + 1))) (wc (c + 1)) = lo at m3 ⊢
@@ -352,15 +352,15 @@ theorem kidPcsClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
 
 /-- The children's leanPCS statements, the running counts rising: at most the third region's
 slots. -/
-theorem kidPcsClaims_le_size {κ : ℕ} (T : CellTabs) (d : Dict)
+theorem kidLeanPcsClaims_le_size {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts tp : Array ℕ × Array ℕ)
     (hp : Fast.Ascends tp.1) (wc : ℕ → ℕ)
     (hwc : ∀ j, gLogR d dl₀
       (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j)
     (outs : List (List UInt8)) (c : ℕ)
     (hm : ∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) :
-    kidPcsClaims (kidsR T d L dl₀ tx ts tp outs c) ≤ tp.1.size := by
-  have h := kidPcsClaims_kidsR_le T d L dl₀ tx ts tp hp wc hwc outs c hm
+    kidLeanPcsClaims (kidsR T d L dl₀ tx ts tp outs c) ≤ tp.1.size := by
+  have h := kidLeanPcsClaims_kidsR_le T d L dl₀ tx ts tp hp wc hwc outs c hm
   have h1 := lowerBound_le_hi tp.1 (wc (c + outs.length)) tp.1.size 0 tp.1.size (Nat.sub_zero _)
     (Nat.zero_le _)
   omega
@@ -481,7 +481,7 @@ logarithm priced at most `Dl`, the children's walks from a bytecode's length `n`
 statement's claims at most `P`. -/
 theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     (pdl₀ : K → ℕ) {Dl : ℕ} (hdl : ∀ x, pdl₀ x ≤ Dl) {n : ℕ} (hn : n < 2 ^ 64) {P : ℕ}
-    (hP : rawPcsClaimsRC.price cellTabs (replayDict t) t.memory
+    (hP : rawLeanPcsClaimsRC.price cellTabs (replayDict t) t.memory
       dlFallback pdl₀ (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
       (gLogR (replayDict t) dlFallback
           (mw cellTabs (replayDict t) t.memory (val% «main» "meta[2]")) +
@@ -563,7 +563,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
     (regionR_ascends _ _ _) (regionR_ascends _ _ _) _ (fun j ↦ rfl) _ 0 hmono
-  have hk' := kidPcsClaims_le_size cellTabs (replayDict t) t.memory dlFallback
+  have hk' := kidLeanPcsClaims_le_size cellTabs (replayDict t) t.memory dlFallback
     (regionsR cellTabs (replayDict t) t.memory dlFallback).1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
@@ -590,7 +590,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback
         (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0) 0) = kc at *
-  generalize kidPcsClaims (kidsR cellTabs (replayDict t) t.memory dlFallback
+  generalize kidLeanPcsClaims (kidsR cellTabs (replayDict t) t.memory dlFallback
     (regionsR cellTabs (replayDict t) t.memory dlFallback).1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
@@ -626,7 +626,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (show 1086 + 306 + 1800 * B + 9700 ≤ 65092 by omega)
   have p3 := Nat.mul_le_mul_right (1090500 + 2 * Dl) hs9
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs9
-  unfold readersConst readersWord kidOutM kidClaim kidPcs pcsAtM claimParse at *
+  unfold readersConst readersWord kidOutM kidClaim kidLeanPcs leanPcsAtM claimParse at *
   omega
 
 end

@@ -72,17 +72,17 @@ if not m or not st[tabs_at - 2].startswith("  .atom (.const (.n %s) " % m.group(
 
 
 
-def pcs(s):
+def lean_pcs(s):
     """A call of `verify_lean_pcs_statement`: `main`'s raw leanPCS loop is its loop with one, whose `tabs` is a
     parameter of the loop."""
     return s.startswith("  .call ") and callees(s) == ["verify_lean_pcs_statement"]
 
 
-loops = [n for n in NAMES if re.fullmatch(r"__loop\d+_main", n) and any(pcs(s) for s in body(n))]
+loops = [n for n in NAMES if re.fullmatch(r"__loop\d+_main", n) and any(lean_pcs(s) for s in body(n))]
 if len(loops) != 1:
     sys.exit(f"vs-at: main has {len(loops)} loops that call verify_lean_pcs_statement, not one")
 lp = body(loops[0])
-lp_tabs = args(lp[at(pcs, "calls of verify_lean_pcs_statement", lp, loops[0])])[
+lp_tabs = args(lp[at(lean_pcs, "calls of verify_lean_pcs_statement", lp, loops[0])])[
     runtime_param("verify_lean_pcs_statement", "tabs")]
 mn = body("main")
 loop_at = at(lambda s: s.startswith("  .callIf ") and s.split()[3] == str(NAMES.index(loops[0]) + 1),

@@ -57,7 +57,7 @@ structure NodeClaims where
   xmss : List LeanXmssClaim
   sphincs : List LeanSphincsClaim
   /-- The statements of lists of leanPCS claims (`LeanPcs.statement`). -/
-  pcs : List LeanPcs.Statement
+  leanPcs : List LeanPcs.Statement
   daDigest : Digest256
 
 structure NodeStatement where
@@ -85,7 +85,7 @@ def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
 
 /-- **A leanPCS statement as the `80` bytes its list hashes**: its `40` bytes, then `40` zero
 bytes. -/
-def pcsStatementBytes (statement : LeanPcs.Statement) : List UInt8 :=
+def leanPcsStatementBytes (statement : LeanPcs.Statement) : List UInt8 :=
   statement.toList ++ List.replicate 40 0
 
 def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
@@ -93,7 +93,7 @@ def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims
   claims.flatMap claimBytes
 
 /-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`), of leanSPHINCS
-claims (`LeanSphincsClaim.bytes`) or of leanPCS statements (`pcsStatementBytes`): the guest
+claims (`LeanSphincsClaim.bytes`) or of leanPCS statements (`leanPcsStatementBytes`): the guest
 program's `claim_list_digest`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`. -/
 def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     Digest256 :=
@@ -123,7 +123,7 @@ def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 
   digestBytes iv ++
     digestBytes (claimListDigest LeanXmssClaim.bytes statement.claims.xmss) ++
     digestBytes (claimListDigest LeanSphincsClaim.bytes statement.claims.sphincs) ++
-    digestBytes (claimListDigest pcsStatementBytes statement.claims.pcs) ++
+    digestBytes (claimListDigest leanPcsStatementBytes statement.claims.leanPcs) ++
     digestBytes statement.claims.daDigest ++
     deferredBytes statement.deferredClaim.toWords
 
@@ -157,10 +157,10 @@ structure Child where
   freshClaim : BytecodeClaim
   proof : Proof
 
-/-- A leanPCS claim, as its bytes (`LeanPcs.PcsClaim.encode`), with its opening proof. -/
-structure OpenedPcsClaim where
+/-- A leanPCS claim, as its bytes (`LeanPcs.Claim.encode`), with its opening proof. -/
+structure OpenedLeanPcsClaim where
   claim : Bytes
-  opening : Proof
+  openingProof : Proof
 
 structure NodeWitness where
   children : List Child
@@ -169,7 +169,7 @@ structure NodeWitness where
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The claims of the raw leanPCS statement, in order: none if the node proves no statement
   itself. -/
-  pcsClaims : List OpenedPcsClaim
+  leanPcsClaims : List OpenedLeanPcsClaim
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints
@@ -182,13 +182,13 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
 
 /-- A raw leanPCS opening proof's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
 holds a raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`). -/
-def rawPcsWeight : Nat := 12500
+def rawLeanPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
 leanXMSS and leanSPHINCS signatures and raw leanPCS opening proofs, and the number of entries of its
 children's three lists. -/
-def nodeWeight (children blobRows xmss sphincs pcsOpenings childClaims : Nat) : Nat :=
-  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawPcsWeight * pcsOpenings +
+def nodeWeight (children blobRows xmss sphincs leanPcsOpeningProofs childClaims : Nat) : Nat :=
+  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawLeanPcsWeight * leanPcsOpeningProofs +
     childClaims
 
 /-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/

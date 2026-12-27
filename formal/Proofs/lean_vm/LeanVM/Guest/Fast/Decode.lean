@@ -3,7 +3,7 @@ module
 import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Guest.EndDecode
 public import LeanVM.Guest.Fast.Main
-public import LeanVM.Guest.Fast.Pcs
+public import LeanVM.Guest.Fast.LeanPcs
 import LeanVM.Guest.Fast.XmssTablesCheck
 import LeanVM.Guest.Fast.SphincsTablesCheck
 import LeanVM.Guest.B1.Sig.XmssLinks5
@@ -94,12 +94,12 @@ theorem spSignerA_s3 (τ : Val) : spSignerA spTabs τ = τ (.n (val% «main_loop
 /-- **The witnesses are equal.** -/
 theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
     decWitN bytecode σ rd (fun k ↦ V (canonIndex k)) VerifySub.cursorLen =
-      decWitV σ rd V (VerifySub.vsBytesOf bytecode) Pcs.pcsWitOf := by
+      decWitV σ rd V (VerifySub.vsBytesOf bytecode) LeanPcs.leanPcsWitOf := by
   simp only [decWitN, decWitV, decWitVX, kidBytesN, VerifySub.vsBytesOf,
     xmssClaimA_eq Sig.x_distinct xmssOwn_xMap,
     xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
     spSignerA_s3, spSigOfA_layers, dvWitN_eq,
-    vsPiOfN_eq, pcsWitOf_canon, canon_xmss, canon_main_loop4, canon_da_verify, canon_verify_sub,
+    vsPiOfN_eq, leanPcsWitOf_canon, canon_xmss, canon_main_loop4, canon_da_verify, canon_verify_sub,
     canon_aggregate_claims, witness_lists_canon.2.2.2.1]
 
 /-- **The decoder reads the frames by index**, through the restated readers, the cursor's length

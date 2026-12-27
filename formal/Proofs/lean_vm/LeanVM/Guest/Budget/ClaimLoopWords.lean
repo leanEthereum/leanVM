@@ -1,18 +1,18 @@
 /-
   LeanVM.Guest.Budget.ClaimLoopWords
 
-  The exact words of an iteration of `pcs_claim`'s two loops, within what their words certificates
+  The exact words of an iteration of `lean_pcs_claim`'s two loops, within what their words certificates
   count an iteration.
 -/
 
 module
 
-public import LeanVM.Guest.Budget.PcsHashWords
+public import LeanVM.Guest.Budget.LeanPcsHashWords
 
 /-!
 # The claim's loops' words
 
-`pcs_claim`'s two loops are loops of the shapes (`Budget/PcsShape.lean`, `claimShp`), placed by
+`lean_pcs_claim`'s two loops are loops of the shapes (`Budget/LeanPcsShape.lean`, `claimShp`), placed by
 hand: their completeness counts their words before a memory exists. A run of `n` iterations takes
 `n` times an iteration's words (the loop's frame and its callee's words) and the frame of the call
 not entered. The shape's bound is `n` times the certificate's words an iteration and the loop's
@@ -54,13 +54,13 @@ theorem LoopWords.le {cert : FnId → Cert} {w : LoopWords} (h : w.ok cert = tru
   exact Nat.add_le_add (Nat.mul_le_mul_left _ h.2) ht
 
 /-- **The claim's loops' exact words an iteration** over the frame sizes `fs`: the pairs' loop's
-frame and `pcs_pair`'s words (its frame and two of `pcs_element`'s); the points' loop's frame and
-`pcs_ood_coordinate`'s words (its frame and three of `pcs_reverse`'s). -/
+frame and `lean_pcs_pair`'s words (its frame and two of `lean_pcs_element`'s); the points' loop's frame and
+`lean_pcs_ood_coordinate`'s words (its frame and three of `lean_pcs_reverse`'s). -/
 noncomputable def claimLoopWords (fs : FnId → ℕ) : List LoopWords :=
-  [⟨fn_idx% «pcs_claim_loop0», fs fn_idx% «pcs_claim_loop0» +
-      (fs fn_idx% «pcs_pair» + 2 * fs fn_idx% «pcs_element»)⟩,
-    ⟨fn_idx% «pcs_claim_loop1», fs fn_idx% «pcs_claim_loop1» +
-      (fs fn_idx% «pcs_ood_coordinate» + 3 * fs fn_idx% «pcs_reverse»)⟩]
+  [⟨fn_idx% «lean_pcs_claim_loop0», fs fn_idx% «lean_pcs_claim_loop0» +
+      (fs fn_idx% «lean_pcs_pair» + 2 * fs fn_idx% «lean_pcs_element»)⟩,
+    ⟨fn_idx% «lean_pcs_claim_loop1», fs fn_idx% «lean_pcs_claim_loop1» +
+      (fs fn_idx% «lean_pcs_ood_coordinate» + 3 * fs fn_idx% «lean_pcs_reverse»)⟩]
 
 /-- Each loop's exact words an iteration are at most its words certificate's. -/
 theorem claimLoopWords_ok : (claimLoopWords fsFast).all (LoopWords.ok wcertFast) = true := by
@@ -68,29 +68,29 @@ theorem claimLoopWords_ok : (claimLoopWords fsFast).all (LoopWords.ok wcertFast)
 
 /-- **The pairs' loop's words over `p` pairs within its loop's bound.** -/
 theorem claimLoop0_words_le {p : ℕ} (hp0 : 0 < p) (hp : p < 2 ^ 64 - 1) :
-    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop0» 0 p).eval true wcertOf Deployed.fs = some v ∧
-      p * (Deployed.fs fn_idx% «pcs_claim_loop0» +
-          (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)) +
-        Deployed.fs (tailKey fn_idx% «pcs_claim_loop0») ≤ v := by
+    ∃ v, (Shp.loop fn_idx% «lean_pcs_claim_loop0» 0 p).eval true wcertOf Deployed.fs = some v ∧
+      p * (Deployed.fs fn_idx% «lean_pcs_claim_loop0» +
+          (Deployed.fs fn_idx% «lean_pcs_pair» + 2 * Deployed.fs fn_idx% «lean_pcs_element»)) +
+        Deployed.fs (tailKey fn_idx% «lean_pcs_claim_loop0») ≤ v := by
   have h := claimLoopWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LoopWords.le
-    (w := ⟨fn_idx% «pcs_claim_loop0», Deployed.fs fn_idx% «pcs_claim_loop0» +
-      (Deployed.fs fn_idx% «pcs_pair» + 2 * Deployed.fs fn_idx% «pcs_element»)⟩)
+    (w := ⟨fn_idx% «lean_pcs_claim_loop0», Deployed.fs fn_idx% «lean_pcs_claim_loop0» +
+      (Deployed.fs fn_idx% «lean_pcs_pair» + 2 * Deployed.fs fn_idx% «lean_pcs_element»)⟩)
     (List.all_eq_true.mp h _ (by simp [claimLoopWords])) Deployed.fs hp0 hp (Deployed.fs_tailKey_le _)
   exact ⟨v, hv, by rwa [Nat.sub_zero] at hle⟩
 
 /-- **The points' loop's words over `n` coordinates within its loop's bound.** -/
 theorem claimLoop1_words_le {n : ℕ} (hn0 : 0 < n) (hn : n < 2 ^ 64 - 1) :
-    ∃ v, (Shp.loop fn_idx% «pcs_claim_loop1» 0 n).eval true wcertOf Deployed.fs = some v ∧
-      n * (Deployed.fs fn_idx% «pcs_claim_loop1» +
-          (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)) +
-        Deployed.fs (tailKey fn_idx% «pcs_claim_loop1») ≤ v := by
+    ∃ v, (Shp.loop fn_idx% «lean_pcs_claim_loop1» 0 n).eval true wcertOf Deployed.fs = some v ∧
+      n * (Deployed.fs fn_idx% «lean_pcs_claim_loop1» +
+          (Deployed.fs fn_idx% «lean_pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «lean_pcs_reverse»)) +
+        Deployed.fs (tailKey fn_idx% «lean_pcs_claim_loop1») ≤ v := by
   have h := claimLoopWords_ok
   rw [fsFast_eq, wcertFast_eq] at h
   obtain ⟨v, hv, hle⟩ := LoopWords.le
-    (w := ⟨fn_idx% «pcs_claim_loop1», Deployed.fs fn_idx% «pcs_claim_loop1» +
-      (Deployed.fs fn_idx% «pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «pcs_reverse»)⟩)
+    (w := ⟨fn_idx% «lean_pcs_claim_loop1», Deployed.fs fn_idx% «lean_pcs_claim_loop1» +
+      (Deployed.fs fn_idx% «lean_pcs_ood_coordinate» + 3 * Deployed.fs fn_idx% «lean_pcs_reverse»)⟩)
     (List.all_eq_true.mp h _ (by simp [claimLoopWords])) Deployed.fs hn0 hn (Deployed.fs_tailKey_le _)
   exact ⟨v, hv, by rwa [Nat.sub_zero] at hle⟩
 

@@ -23,7 +23,7 @@ duplicate slot. With `made := R ++ Cs.flatten` and `slots` the slots in taking o
   table is taken (`plan_perm`: the slots are a permutation of the table's indices, whose number
   is the number of claims made);
 * `plan_child`, `plan_children_lengths`: the per-child segments of the slots;
-* the three regions of a node under `SignatureClaimsHeld` and `PcsStatementsHeld` (`xPlan_*`,
+* the three regions of a node under `SignatureClaimsHeld` and `LeanPcsStatementsHeld` (`xPlan_*`,
   `sPlan_*`, `pPlan_*`), `planSlots` as the three tables' sizes (`coverage_eq`), the number of
   claims made (`coverage_made`), so `coverageSlots` (`planSlots_eq`), and the raw signatures and
   the raw leanPCS statements within their regions (`xRaw_le`, `sRaw_le`, `pRaw_le`).
@@ -524,12 +524,12 @@ def sPlan : CoverageRegion LeanSphincsClaim :=
 
 /-- The leanPCS statements' region's plan. -/
 def pPlan : CoverageRegion LeanPcs.Statement :=
-  coveragePlan s.claims.pcs (w.rawPcs.map (·.1)) (w.children.map (·.statement.claims.pcs))
+  coveragePlan s.claims.leanPcs (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))
 
 /-- **The coverage table's slots** are the three regions' tables'. -/
 theorem coverage_eq : planSlots s w = (s.claims.xmss ++ (xPlan s w).duplicates).length +
     (s.claims.sphincs ++ (sPlan s w).duplicates).length +
-    (s.claims.pcs ++ (pPlan s w).duplicates).length := by
+    (s.claims.leanPcs ++ (pPlan s w).duplicates).length := by
   simp only [planSlots, xPlan, sPlan, pPlan, List.length_append]
   omega
 
@@ -548,26 +548,26 @@ theorem sPlan_held (held : SignatureClaimsHeld s w) : ∀ x, s.claims.sphincs.co
       (w.children.map (·.statement.claims.sphincs))).count x :=
   fun x => by rw [made_count, List.map_map]; exact held.sphincs_count_le x
 
-theorem pPlan_held (held : PcsStatementsHeld s w) : ∀ x, s.claims.pcs.count x ≤
-    (made (w.rawPcs.map (·.1)) (w.children.map (·.statement.claims.pcs))).count x :=
+theorem pPlan_held (held : LeanPcsStatementsHeld s w) : ∀ x, s.claims.leanPcs.count x ≤
+    (made (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))).count x :=
   fun x => by rw [made_count, List.map_map]; exact held.count_le x
 
-/-- **Under `SignatureClaimsHeld` and `PcsStatementsHeld`, the coverage table has one slot per
+/-- **Under `SignatureClaimsHeld` and `LeanPcsStatementsHeld`, the coverage table has one slot per
 claim made**, raw or by a child. -/
-theorem coverage_made (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHeld s w) :
+theorem coverage_made (held : SignatureClaimsHeld s w) (heldLeanPcs : LeanPcsStatementsHeld s w) :
     planSlots s w =
     (made (w.xmssSignatures.map (·.1)) (w.children.map (·.statement.claims.xmss))).length +
     (made (w.sphincsSignatures.map (·.1))
       (w.children.map (·.statement.claims.sphincs))).length +
-    (made (w.rawPcs.map (·.1)) (w.children.map (·.statement.claims.pcs))).length := by
+    (made (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))).length := by
   rw [coverage_eq, xPlan, sPlan, pPlan, plan_table_length _ _ _ (xPlan_held held),
-    plan_table_length _ _ _ (sPlan_held held), plan_table_length _ _ _ (pPlan_held heldPcs)]
+    plan_table_length _ _ _ (sPlan_held held), plan_table_length _ _ _ (pPlan_held heldLeanPcs)]
 
-/-- **Under `SignatureClaimsHeld` and `PcsStatementsHeld`, the honest run's coverage table is
+/-- **Under `SignatureClaimsHeld` and `LeanPcsStatementsHeld`, the honest run's coverage table is
 `coverageSlots`**: one slot per claim made. -/
-theorem planSlots_eq (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHeld s w) :
+theorem planSlots_eq (held : SignatureClaimsHeld s w) (heldLeanPcs : LeanPcsStatementsHeld s w) :
     planSlots s w = coverageSlots w := by
-  rw [coverage_made held heldPcs]
+  rw [coverage_made held heldLeanPcs]
   simp only [made, coverageSlots, List.length_append, List.length_map, List.length_flatten,
     List.map_map, List.sum_map_add]
   simp only [Function.comp_def]
@@ -576,7 +576,7 @@ theorem planSlots_eq (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHe
 /-- The honest run's coverage slots below `2^20`. -/
 theorem _root_.LeanVM.Guest.GuestLimits.planSlotsBelow2Pow20 (hl : GuestLimits s w) :
     planSlots s w < 2 ^ 20 := by
-  rw [planSlots_eq hl.signatureClaimsHeld hl.pcsStatementsHeld]; exact hl.coverageSlotsBelow2Pow20
+  rw [planSlots_eq hl.signatureClaimsHeld hl.leanPcsStatementsHeld]; exact hl.coverageSlotsBelow2Pow20
 
 /-- The honest run's coverage slots below `2^23`. -/
 theorem _root_.LeanVM.Guest.GuestLimits.planSlotsBelow2Pow23 (hl : GuestLimits s w) :
@@ -601,10 +601,10 @@ theorem sRaw_le (held : SignatureClaimsHeld s w) :
   omega
 
 /-- **The raw leanPCS statements are at most the leanPCS region's slots.** -/
-theorem pRaw_le (held : PcsStatementsHeld s w) :
-    w.rawPcs.length ≤ s.claims.pcs.length + (pPlan s w).duplicates.length := by
-  have h := plan_table_length s.claims.pcs (w.rawPcs.map (·.1))
-    (w.children.map (·.statement.claims.pcs)) (pPlan_held held)
+theorem pRaw_le (held : LeanPcsStatementsHeld s w) :
+    w.rawLeanPcs.length ≤ s.claims.leanPcs.length + (pPlan s w).duplicates.length := by
+  have h := plan_table_length s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+    (w.children.map (·.statement.claims.leanPcs)) (pPlan_held held)
   simp only [List.length_append, made, List.length_map] at h
   simp only [pPlan]
   omega

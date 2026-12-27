@@ -106,7 +106,7 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   have hT := total_lt hκ (L := t.memory) rfl MF
   obtain ⟨-, h22, h2, h5, h8, -⟩ := counts_valid hD hv
   obtain ⟨wX, wS, rx, rs, rp, hR⟩ := raw_slots_of (memOk_valid hv) MF (rawXOut_valid hv)
-    (rawSOut_valid hD hv) (wP := pcsWitV t) (pcsOut_valid hD hv _)
+    (rawSOut_valid hD hv) (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _)
   obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg (End.mainValWith t.memory.read) 9,
       KidOk (Located.RLg t.memory) t.memory.read (End.mainValWith t.memory.read) c (Kr c) := by
     choose! Kr hK using kid_rec (memOk_valid hv) hD.childClaimList MF

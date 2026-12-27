@@ -212,13 +212,13 @@ theorem flatSphincsClaims_eq (l : List LeanSphincsClaim) (tail : List ℕ) :
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- leanPCS statements, each its `40` bytes, then `tail`. -/
-def flatPcsStatements : List LeanPcs.Statement → List ℕ → List ℕ
+def flatLeanPcsStatements : List LeanPcs.Statement → List ℕ → List ℕ
   | [], tail => tail
-  | s :: ss, tail => flatBytes s.toList (flatPcsStatements ss tail)
+  | s :: ss, tail => flatBytes s.toList (flatLeanPcsStatements ss tail)
 
-theorem flatPcsStatements_eq (l : List LeanPcs.Statement) (tail : List ℕ) :
-    l.length :: flatPcsStatements l tail = encode l ++ tail :=
-  listLoop_eq flatPcsStatements (fun s t ↦ flatBytes s.toList t) flatBytes_vector
+theorem flatLeanPcsStatements_eq (l : List LeanPcs.Statement) (tail : List ℕ) :
+    l.length :: flatLeanPcsStatements l tail = encode l ++ tail :=
+  listLoop_eq flatLeanPcsStatements (fun s t ↦ flatBytes s.toList t) flatBytes_vector
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- A claim on the bytecode: its point, its value. -/
@@ -236,12 +236,12 @@ claim. -/
 def flatStatement (s : NodeStatement) (tail : List ℕ) : List ℕ :=
   s.claims.xmss.length :: flatXmssClaims s.claims.xmss
     (s.claims.sphincs.length :: flatSphincsClaims s.claims.sphincs
-      (s.claims.pcs.length :: flatPcsStatements s.claims.pcs
+      (s.claims.leanPcs.length :: flatLeanPcsStatements s.claims.leanPcs
         (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail))))
 
 theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
     flatStatement s tail = encode s ++ tail := by
-  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatPcsStatements_eq,
+  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatLeanPcsStatements_eq,
     flatSphincsClaims_eq, flatXmssClaims_eq]
   rw [encode_nodeStatement, encode_nodeClaims]
   simp only [List.append_assoc]
@@ -301,13 +301,13 @@ theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (t
 /-! ## The raw leanPCS statement's claims -/
 
 /-- The raw leanPCS statement's opening proofs, each its claim's bytes and its proof, then `tail`. -/
-def flatPcsOpenings : List OpenedPcsClaim → List ℕ → List ℕ
+def flatLeanPcsOpeningProofs : List OpenedLeanPcsClaim → List ℕ → List ℕ
   | [], tail => tail
-  | p :: ps, tail => p.1.length :: flatBytes p.1 (flatProof p.2 (flatPcsOpenings ps tail))
+  | p :: ps, tail => p.1.length :: flatBytes p.1 (flatProof p.2 (flatLeanPcsOpeningProofs ps tail))
 
-theorem flatPcsOpenings_eq (l : List OpenedPcsClaim) (tail : List ℕ) :
-    l.length :: flatPcsOpenings l tail = encode l ++ tail :=
-  listLoop_eq flatPcsOpenings (fun p t ↦ p.1.length :: flatBytes p.1 (flatProof p.2 t))
+theorem flatLeanPcsOpeningProofs_eq (l : List OpenedLeanPcsClaim) (tail : List ℕ) :
+    l.length :: flatLeanPcsOpeningProofs l tail = encode l ++ tail :=
+  listLoop_eq flatLeanPcsOpeningProofs (fun p t ↦ p.1.length :: flatBytes p.1 (flatProof p.2 t))
     (fun p t ↦ by rw [flatProof_eq, flatBytes_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
@@ -342,12 +342,12 @@ def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
-        (w.pcsClaims.length :: flatPcsOpenings w.pcsClaims
+        (w.leanPcsClaims.length :: flatLeanPcsOpeningProofs w.leanPcsClaims
           (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatPcsOpenings_eq, flatSphincsRaws_eq,
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatLeanPcsOpeningProofs_eq, flatSphincsRaws_eq,
     flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]

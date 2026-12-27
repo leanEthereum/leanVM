@@ -140,7 +140,7 @@ theorem deployed_words_le {seed : Digest256} {s : NodeStatement} {w : NodeWitnes
     obtain ⟨h1, h2, h3, h4⟩ := B1.Main.childShape_bounds bytecode_length hok hch
     exact (vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le
   · rw [Count.deployedBudget_words]
-    exact (words_le hlim.toDeployedLimitsB hlim.signatureClaimsHeld hlim.pcsStatementsHeld).trans
+    exact (words_le hlim.toDeployedLimitsB hlim.signatureClaimsHeld hlim.leanPcsStatementsHeld).trans
       (Nat.pow_le_pow_right (by norm_num) (by decide))
 
 theorem logMem_le_of_le {n m : ℕ} (h : n ≤ 2 ^ m) (hm : 23 ≤ m) : logMem n ≤ m :=

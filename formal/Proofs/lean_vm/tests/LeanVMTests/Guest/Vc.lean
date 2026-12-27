@@ -485,10 +485,10 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
 at, each child's proof by `VerifySub.vsBytesOf`, the raw leanPCS statement's claims and opening proofs by
-`Pcs.pcsWitOf`. -/
+`LeanPcs.leanPcsWitOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
-      (B1.VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf := by
+      (B1.VerifySub.vsBytesOf bytecode) B1.LeanPcs.leanPcsWitOf := by
   rw [decode_eq hκ]
 
 end
@@ -524,7 +524,7 @@ example (iv : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], [], none, hints⟩, ?_⟩
-  unfold NodeRelation SignatureClaimsHeld PcsStatementsHeld DaDigestHeld ChildrenProven
+  unfold NodeRelation SignatureClaimsHeld LeanPcsStatementsHeld DaDigestHeld ChildrenProven
     DeferredClaimBatched
   refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
     ⟨[], by simp [emptyStatement], by simp⟩⟩,
@@ -540,17 +540,17 @@ example (v : E) (hints : BatchingHints) :
 /-! ### The raw leanPCS statement -/
 
 /-- A node whose raw claims have a statement, their opening proofs accepted, holds that statement. -/
-example (claims : List OpenedPcsClaim) (st : LeanPcs.Statement)
+example (claims : List OpenedLeanPcsClaim) (st : LeanPcs.Statement)
     (hst : LeanPcs.statement (claims.map (·.claim)) = some st)
     (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.opening = true) (d : BytecodeClaim)
     (hints : BatchingHints) :
-    PcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, hints⟩ := by
+    LeanPcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, hints⟩ := by
   refine ⟨hv, [st], List.Perm.refl _, ?_⟩
   simp [hst]
 
 /-- A witness one of whose raw opening proofs is refused holds no statement. -/
-example (s : NodeStatement) (w : NodeWitness) (o : OpenedPcsClaim) (ho : o ∈ w.pcsClaims)
-    (hr : LeanPcs.verify o.claim o.opening = false) : ¬ PcsStatementsHeld s w := fun h ↦ by
+example (s : NodeStatement) (w : NodeWitness) (o : OpenedLeanPcsClaim) (ho : o ∈ w.leanPcsClaims)
+    (hr : LeanPcs.verify o.claim o.opening = false) : ¬ LeanPcsStatementsHeld s w := fun h ↦ by
   have := h.1 o ho
   rw [hr] at this
   cases this
@@ -559,7 +559,7 @@ example (s : NodeStatement) (w : NodeWitness) (o : OpenedPcsClaim) (ho : o ∈ w
 example (s : NodeStatement) (xs : List (LeanXmssClaim × LeanXmss.Signature))
     (ss : List (LeanSphincsClaim × Sphincs.Signature))
     (da : Option (DaClaim × LeanVM.Da.MatrixWitness)) (hints : BatchingHints)
-    (h : PcsStatementsHeld s ⟨[], xs, ss, [], da, hints⟩) : s.claims.pcs = [] := by
+    (h : LeanPcsStatementsHeld s ⟨[], xs, ss, [], da, hints⟩) : s.claims.leanPcs = [] := by
   obtain ⟨-, l, hp, hs⟩ := h
   obtain rfl : l = [] := by simpa [LeanPcs.statement_nil] using hs
   exact List.nil_perm.mp hp

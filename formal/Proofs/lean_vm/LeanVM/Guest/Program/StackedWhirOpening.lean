@@ -482,7 +482,7 @@ inline_fn levelRate (ml r : Nat) : Ex × Ex × Ex × Ex := do
 inline_fn positionsTotal (mIdx r : Nat) : Ex := do
   return GEN ^ arrInt LIG_POS_TOTAL (mIdx + r * LIG_N_LOG_SIZES)
 
-/-! Both openings scale their final polynomial with `scale_final_msg`: the stacked one in `open_stacked`, a leanPCS one in `pcs_final_folds`. -/
+/-! Both openings scale their final polynomial with `scale_final_msg`: the stacked one in `open_stacked`, a leanPCS one in `lean_pcs_final_folds`. -/
 /-- The final polynomial's 2^yr values at `msg` scaled into `hs` by the What_i normalizers of their basis elements, from `vanish` in their table, so that a query evaluates the polynomial at the unnormalized W_i(x). -/
 inline_fn scaleFinalMsg (msg hs : Word) (yr vanish : Nat) : Unit := do
   for c in [0:2 ^ yr] do

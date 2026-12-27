@@ -242,8 +242,8 @@ theorem hKid_cs_cells {c : ℕ} (hc : c < w.children.length) :
 /-- Child `c`'s leanPCS list digest is its statements' cells'. -/
 theorem hKid_cp_cells {c : ℕ} (hc : c < w.children.length) :
     [(hKid s w c).cp.1, (hKid s w c).cp.2] = digestCells (Protocol.KeccakHash.keccak256
-      (Value.Keccak.cellsBytes (w.children[c].statement.claims.pcs.flatMap pCells))) := by
-  rw [hKid_cp hc, pcsList_cells]
+      (Value.Keccak.cellsBytes (w.children[c].statement.claims.leanPcs.flatMap pCells))) := by
+  rw [hKid_cp hc, leanPcsList_cells]
   rfl
 
 /-- **Child `c`'s leanXMSS list is complete**, on the walk the honest prover takes, by a tree popping its slots' pushes. -/
@@ -335,23 +335,23 @@ theorem kidTB_hPP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
         t.pops coreProgram rd = Hints.childSlotPushes ((pPlan s w).childSlots.getD c []))
       (ccBM fs SB (hMonoP s w c) (hKid s w c).ep) := by
   have hcov := cover_bound hl
-  have eP : rP s w = s.claims.pcs.length + (pPlan s w).duplicates.length := rfl
+  have eP : rP s w = s.claims.leanPcs.length + (pPlan s w).duplicates.length := rfl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2.2
-  have hL : (s.claims.pcs ++ (pPlan s w).duplicates).length = rP s w := List.length_append ..
+  have hL : (s.claims.leanPcs ++ (pPlan s w).duplicates).length = rP s w := List.length_append ..
   have hn23 : (hKid s w c).ep < 2 ^ 23 := by rw [hKid_ep hc]; exact hlen
   have hL23 : slotCells * rP s w < 2 ^ 23 := by simp only [slotCells]; omega
   have htab : ∀ rd, MemL rd (hLmain fs fp iv s w) → ReadsAt rd (gen ^ hP fs fp iv s w 2)
-      (slotRows pCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates)) :=
+      (slotRows pCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates)) :=
     fun rd hM => (reads_buf fs fp iv s w hM).2.2.1
-  have hmark : ∀ j < (hKid s w c).ep, hMarkP s w (base (w.rawPcs.map (·.1)) (w.children.map fun ch : Child ↦ ch.statement.claims.pcs) c + j) =
+  have hmark : ∀ j < (hKid s w c).ep, hMarkP s w (base (w.rawLeanPcs.map (·.1)) (w.children.map fun ch : Child ↦ ch.statement.claims.leanPcs) c + j) =
       (hW s w c + hEx w c + hEs w c) + if hMonoP s w c then 0 else j :=
     fun j hj => kid_hMarkP_child hc (by rw [← hKid_ep hc]; exact hj)
-  have hRt : ∀ k < (slotRows pCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates)).length,
+  have hRt : ∀ k < (slotRows pCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates)).length,
       RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + k) :=
     fun k hk => region_buf fs fp iv s w (i := 2) (by omega) hk
-  have h := kidPlanTBP (fs := fs) (α := LeanPcs.Statement) cert hA hMo s.claims.pcs (w.rawPcs.map (·.1))
-    (fun ch : Child ↦ ch.statement.claims.pcs) w.children (f := pCells)
-    pcsStatementCells_length
+  have h := kidPlanTBP (fs := fs) (α := LeanPcs.Statement) cert hA hMo s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+    (fun ch : Child ↦ ch.statement.claims.leanPcs) w.children (f := pCells)
+    leanPcsStatementCells_length
     (fun a x hx => pCells_top [a] x (by rw [List.flatMap_singleton]; exact hx))
     (Lin := hLmain fs fp iv s w) (eP := hP fs fp iv s w 2) (b := (hW s w c + hEx w c + hEs w c))
     (L := rP s w) (n := (hKid s w c).ep) (mono := hMonoP s w c) (mark := hMarkP s w) (c := c) hc (SB := SB)

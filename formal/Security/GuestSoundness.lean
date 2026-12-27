@@ -79,16 +79,16 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **Every leanPCS statement is held**: the opening proof of each of the witness's claims is accepted
-(`LeanPcs.verify`, on its `claim` and its `opening`); and the declared statements are a
+(`LeanPcs.verify`, on its `claim` and its `openingProof`); and the declared statements are a
 sub-multiset (`IsSubMultiset`) of the raw statement, if there is one, and the entries of the
 children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). The raw
 statement is that of the witness's claims' bytes, in order (`LeanPcs.statement` of their `claim`s):
 there is one for `1` to `LeanPcs.maxClaimsPerStatement` claims, and none otherwise. -/
-def PcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
-  (∀ opened ∈ witness.pcsClaims, LeanPcs.verify opened.claim opened.opening = true) ∧
-  IsSubMultiset statement.claims.pcs
-    ((LeanPcs.statement (witness.pcsClaims.map (·.claim))).toList ++
-      (witness.children.map (·.statement.claims.pcs)).flatten)
+def LeanPcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
+  (∀ opened ∈ witness.leanPcsClaims, LeanPcs.verify opened.claim opened.openingProof = true) ∧
+  IsSubMultiset statement.claims.leanPcs
+    ((LeanPcs.statement (witness.leanPcsClaims.map (·.claim))).toList ++
+      (witness.children.map (·.statement.claims.leanPcs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
@@ -123,7 +123,7 @@ program's bytecode `bytecode` and under the IV `iv`: the witnesses cover the cla
 conditions above). -/
 def NodeRelation (bytecode : List K) (iv : Digest256) (statement : NodeStatement)
     (witness : NodeWitness) : Prop :=
-  SignatureClaimsHeld statement witness ∧ PcsStatementsHeld statement witness ∧
+  SignatureClaimsHeld statement witness ∧ LeanPcsStatementsHeld statement witness ∧
     DaDigestHeld statement witness ∧
     ChildrenProven bytecode iv witness ∧ DeferredClaimBatched bytecode iv statement witness
 
@@ -146,8 +146,8 @@ def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Dige
       claimListPreimage LeanXmssClaim.bytes statement'.claims.xmss),
     (claimListPreimage LeanSphincsClaim.bytes statement.claims.sphincs,
       claimListPreimage LeanSphincsClaim.bytes statement'.claims.sphincs),
-    (claimListPreimage pcsStatementBytes statement.claims.pcs,
-      claimListPreimage pcsStatementBytes statement'.claims.pcs)]
+    (claimListPreimage leanPcsStatementBytes statement.claims.leanPcs,
+      claimListPreimage leanPcsStatementBytes statement'.claims.leanPcs)]
 
 def Collides (input input' : List UInt8) : Prop :=
   input ≠ input' ∧ keccak256 input = keccak256 input'
@@ -220,13 +220,13 @@ instance : Encode BytecodeClaim := .via fun c ↦ (c.bytecodePoint, c.bytecodeVa
 instance : Encode DaClaim := .via fun c ↦ (c.daRoot, c.membershipChallenge)
 instance : Encode LeanDa.Symbol := .via fun s ↦ (s.lo, s.hi)
 instance : Encode Da.MatrixWitness := .via (·.rows)
-instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.pcs, c.daDigest)
+instance : Encode NodeClaims := .via fun c ↦ (c.xmss, c.sphincs, c.leanPcs, c.daDigest)
 instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
 instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
-instance : Encode OpenedPcsClaim := .via fun c ↦ (c.claim, c.opening)
+instance : Encode OpenedLeanPcsClaim := .via fun c ↦ (c.claim, c.openingProof)
 instance : Encode NodeWitness := .via fun w ↦
-  (w.children, w.xmssSignatures, w.sphincsSignatures, w.pcsClaims, w.daMatrix,
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.leanPcsClaims, w.daMatrix,
     w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 

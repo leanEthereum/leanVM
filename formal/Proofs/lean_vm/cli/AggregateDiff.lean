@@ -43,7 +43,7 @@ structure Case where
   children : List (AggregateClaims × AggregateProof)
   rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)
   rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)
-  rawPcs : Openings
+  rawLeanPcs : OpeningProofs
   blobs : Option BlobMatrix
   output : OutputClaims
   /-- The bytes of the claims and the proof, or the error's message. -/
@@ -74,8 +74,8 @@ def caseR : R Case := do
   let rawXmss ← many (rawR LeanXmss.PublicKey.ofBytes? LeanXmss.Signature.ofBytes?)
   expect "raw_sphincs"
   let rawSphincs ← many (rawR Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?)
-  expect "raw_pcs"
-  let rawPcs ← openingsR
+  expect "raw_lean_pcs"
+  let rawLeanPcs ← openingProofsR
   expect "blobs"
   let rows ← many do return rowOfBytes (← bytesR)
   expect "output"
@@ -97,7 +97,7 @@ def caseR : R Case := do
   let blobs ← if rows = [] then pure none else match BlobMatrix.build rows with
     | some matrix => pure (some matrix)
     | none => throw s!"{rows.length} blob rows: expected 1 to {LeanDa.maxRows}"
-  return ⟨name, logInvRate, children, rawXmss, rawSphincs, rawPcs, blobs, output, result, rejected⟩
+  return ⟨name, logInvRate, children, rawXmss, rawSphincs, rawLeanPcs, blobs, output, result, rejected⟩
 
 def readApiCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path
@@ -110,7 +110,7 @@ def readApiCase (path : System.FilePath) : IO Case := do
 def describe : AggregateError → String
   | .invalidInput reason => s!"invalid input: {reason}"
   | .invalidSignature => "a raw signature is invalid"
-  | .invalidOpening => "a raw leanPCS opening proof is invalid"
+  | .invalidOpeningProof => "a raw leanPCS opening proof is invalid"
   | .invalidChild => "a child is invalid"
   | .provingFailed => "proving failed"
 
@@ -148,7 +148,7 @@ def main (args : List String) : IO UInt32 := do
       return holds
     IO.println s!"{c.name}:"
     let (assembled, time) ← timed fun _ ↦
-      assemble c.children c.rawXmss c.rawSphincs c.rawPcs c.blobs c.output c.logInvRate
+      assemble c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.blobs c.output c.logInvRate
     match c.result with
     | .error message =>
       let rust := String.fromUTF8! (ByteArray.mk message.toArray)
@@ -185,12 +185,12 @@ def main (args : List String) : IO UInt32 := do
       let other := { rustClaims with
         daCommitment := if rustClaims.daCommitment.isSome then none else some (Vector.replicate 32 0) }
       ok := (← check "verify rejects other claims" (!rustProof.verify other)) && ok
-      unless rustClaims.pcs = [] do
-        let fewer := { rustClaims with pcs := rustClaims.pcs.drop 1 }
+      unless rustClaims.leanPcs = [] do
+        let fewer := { rustClaims with leanPcs := rustClaims.leanPcs.drop 1 }
         ok := (← check "verify rejects a statement fewer" (!rustProof.verify fewer)) && ok
       if proveNames.contains c.name then
         let (result, time) ← timed fun _ ↦
-          aggregate c.children c.rawXmss c.rawSphincs c.rawPcs c.blobs c.output c.logInvRate
+          aggregate c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.blobs c.output c.logInvRate
         match result with
         | .error e => IO.println s!"  proved: FAIL, {describe e} ({time} s)"; ok := false
         | .ok (_, proof) =>

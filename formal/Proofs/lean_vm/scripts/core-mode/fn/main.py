@@ -31,7 +31,7 @@ def _out(o, s):
     return [run(cell(0, [(o, 1)]), ex(2), ex(3), s, d) for d in range(s)]
 
 
-def _raw_pcs():
+def _raw_lean_pcs():
     """`main_loop5(xp, bound, pc_last_g, pc_marks, pc_table, tabs)`: from `xp` to `bound`, with, through `tabs`, the
     window table and the two split tables past it. A statement's cells in `pc_table` are written at a hinted offset,
     so no run here names them."""
@@ -69,7 +69,7 @@ def _proofs():
                term=['(%s, %s)' % (ex(2), ex(3))], postR=_out(8, guest_const('DEFER_SIZE')))
 
 
-CONTRACTS['main_loop5'] = _raw_pcs()
+CONTRACTS['main_loop5'] = _raw_lean_pcs()
 CONTRACTS['main_loop6'] = _pin()
 CONTRACTS['main_loop7'] = _kids()
 CONTRACTS['main_loop8'] = _proofs()
@@ -79,7 +79,7 @@ CONTRACTS['main_loop8'] = _proofs()
 
 # its loops `Count/Static.lean` bounds per iteration: order, kind, Lean name (`gen.py static`)
 STATIC = {'main_loop0': (2, 'loop', 'DupX'), 'main_loop1': (3, 'loop', 'DupS'), 'main_loop2': (4, 'loop', 'DupP'),
-          'main_loop3': (5, 'loop', 'RawX'), 'main_loop4': (6, 'loop', 'RawS'), 'main_loop6': (7, 'loop', 'PcsPin')}
+          'main_loop3': (5, 'loop', 'RawX'), 'main_loop4': (6, 'loop', 'RawS'), 'main_loop6': (7, 'loop', 'LeanPcsPin')}
 # the children's loops' frame weights in `VsCountData`: module, order (`vscount.om_names`)
 COUNT_OM = {'main_loop7': ('VsCountData', 2), 'main_loop8': ('VsCountData', 5)}
 
@@ -160,8 +160,8 @@ def deployed_value(W, name):
 
 def _deployed(W):
     """`mainWords`' fields and, per opcode, `mainInstrs`' with `verify_sub`'s at each opening arm. A raw leanPCS
-    statement's and opening proof's parts are Lean's kernel literals (`Count.pcsStmtW`, `pcsClaimW`, `pcsStmtC`,
-    `pcsClaimC`), written by name."""
+    statement's and opening proof's parts are Lean's kernel literals (`Count.leanPcsStmtW`, `leanPcsClaimW`, `leanPcsStmtC`,
+    `leanPcsClaimC`), written by name."""
     import fnrules
     L, SB, SKt, v = W.L, W.SB, W.SKt, W.v
 
@@ -179,7 +179,7 @@ def _deployed(W):
     # its loops at `B1.Main.iterK`, their runs' phantoms in the base: a duplicate's slot runs one of the three
     # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
     words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
-             '%d + Count.pcsStmtW' % frame[5], 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
+             '%d + Count.leanPcsStmtW' % frame[5], 'Count.leanPcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
              53 + v('kidStA1') + frame[8] + v('agA1'), v('kidStA2')]
     R = fnrules.MODS
     instrs = {}
@@ -200,7 +200,7 @@ def _deployed(W):
         # `B1.Main.coverage_eq`). A leanPCS slot also runs the loop that pins its zero cells.
         instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 3 * clA, clS,
                         max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])) + lpc(lp[6]), lpc(lp[3]), lpc(lp[4]),
-                        '%d + Count.pcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.pcsClaimC .%s' % lop,
+                        '%d + Count.leanPcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.leanPcsClaimC .%s' % lop,
                         dvA, dvR, dvP, kidStC + aggC + aggD, ccS], omPf, vst)
     return words, instrs
 
@@ -238,7 +238,7 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     (Budget.deployedBudget Bvf).instrs op = deployedInstrs op := by
   simp only [Budget.deployedBudget, Budget.mainBudget, Budget.mainInstrs]
-  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcDupX, kcDupS, kcDupP, kcRawX, kcRawS, kcPcsPin, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
+  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcDupX, kcDupS, kcDupP, kcRawX, kcRawS, kcLeanPcsPin, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
 '''
 
     def out():

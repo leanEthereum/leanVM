@@ -47,8 +47,8 @@ structure Linear where
   coverage : ℕ
   rawXmss : ℕ
   rawSphincs : ℕ
-  rawPcs : ℕ
-  rawPcsOpenings : ℕ
+  rawLeanPcs : ℕ
+  rawLeanPcsOpeningProofs : ℕ
   rawDa : ℕ
   rawDaRows : ℕ
   rawDaPad : ℕ
@@ -59,7 +59,7 @@ structure Linear where
 /-- The bound at the work `u`. -/
 def Linear.eval (l : Linear) (u : Work) : ℕ :=
   l.base + l.declared * u.declared + l.coverage * u.coverage + l.rawXmss * u.rawXmss +
-    l.rawSphincs * u.rawSphincs + l.rawPcs * u.rawPcs + l.rawPcsOpenings * u.rawPcsOpenings +
+    l.rawSphincs * u.rawSphincs + l.rawLeanPcs * u.rawLeanPcs + l.rawLeanPcsOpeningProofs * u.rawLeanPcsOpeningProofs +
     l.rawDa * u.rawDa + l.rawDaRows * u.rawDaRows +
     l.rawDaPad * u.rawDaPad + l.children * u.children + l.childClaims * u.childClaims +
     (u.childShapes.map fun p ↦ l.childShape p.1 p.2).sum

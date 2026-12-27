@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Main.MainHonestT
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsF
 import LeanVM.Guest.B1.Main.MainGoalsG
-import LeanVM.Guest.B1.Main.PcsPinAt
+import LeanVM.Guest.B1.Main.LeanPcsPinAt
 import LeanVM.Guest.B1.Main.KidCoverAtB
 import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.B1.Main.RawAt
@@ -131,7 +131,7 @@ def MainGoalRawSB : Prop :=
           fn_idx% «main_loop4»)
 
 /-- The loop that pins the leanPCS table's padding, on every slot of the table. -/
-def MainGoalPcsPinB : Prop :=
+def MainGoalLeanPcsPinB : Prop :=
   (hm fs fp iv s w).npc + (hm fs fp iv s w).npd ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
       [1, gen ^ ((hm fs fp iv s w).npc + (hm fs fp iv s w).npd), (hm fs fp iv s w).aPc] (Returns [])
@@ -224,13 +224,13 @@ theorem mainGoalRawSB (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
   exact h
 
 /-- **`main_loop6` on an honest run**: every slot of the leanPCS table holds a statement's cells. -/
-theorem mainGoalPcsPinB (hl : GuestLimits s w) {SK : FnId → ℕ}
+theorem mainGoalLeanPcsPinB (hl : GuestLimits s w) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop6» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop6» + fs fn_idx% «main_loop6»)) :
-    MainGoalPcsPinB fs cert fp iv s w SK := by
+    MainGoalLeanPcsPinB fs cert fp iv s w SK := by
   intro h0
   have hb := regions_lt hl
-  have h := pcsPin_completeAtB fs cert (P := rP s w) (tb := hPos iv s w fs fp 2) (by omega)
+  have h := leanPcsPin_completeAtB fs cert (P := rP s w) (tb := hPos iv s w fs fp 2) (by omega)
     (fun rd hL t ht => ⟨_, tableP_claim hL (List.getElem?_eq_getElem (by rw [List.length_append]; exact ht))⟩)
     (fun t ht k hk => tableP_region ht (hk.trans (by decide))) hT 0 (Nat.pos_of_ne_zero h0)
   rw [pow_zero] at h
@@ -269,7 +269,7 @@ structure MainStaticGoalsB (SB SK : FnId → ℕ) : Prop where
   dupP : MainGoalDupPB fs cert fp iv s w SK
   rawX : MainGoalRawXB fs cert fp iv s w SK
   rawS : MainGoalRawSB fs cert fp iv s w SK
-  pcsPin : MainGoalPcsPinB fs cert fp iv s w SK
+  leanPcsPin : MainGoalLeanPcsPinB fs cert fp iv s w SK
   st : MainGoalStB fs cert fp iv s w SB
 
 variable {fs cert fp iv s w} {bytecode : List K}
@@ -286,7 +286,7 @@ structure MainStaticsMain (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop wher
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   rawS : TotalLeOn coreProgram fs fn_idx% «main_loop4» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4»)
-  pcsPin : TotalLeOn coreProgram fs fn_idx% «main_loop6» LoopPre
+  leanPcsPin : TotalLeOn coreProgram fs fn_idx% «main_loop6» LoopPre
     (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop6» + fs fn_idx% «main_loop6»)
   st : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»)
 
@@ -297,7 +297,7 @@ theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 
   have hb : MainBounds (2 ^ 23) (hm fs fp iv s w) := hData_bounds hl fs fp
   exact ⟨mainGoalDupXB hS.dupX (by have := hb.xd; omega), mainGoalDupSB hS.dupS (by have := hb.sd; omega),
     mainGoalDupPB hS.dupP (by have := hb.pd; omega), mainGoalRawXB hr hl hS.rawX, mainGoalRawSB hr hl hS.rawS,
-    mainGoalPcsPinB hl hS.pcsPin, mainGoalStB hr hbl hS.st⟩
+    mainGoalLeanPcsPinB hl hS.leanPcsPin, mainGoalStB hr hbl hS.st⟩
 
 end
 end LeanVM.Guest.B1.Main

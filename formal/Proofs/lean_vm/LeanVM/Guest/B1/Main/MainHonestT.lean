@@ -90,11 +90,11 @@ theorem kid_hMarkS_child {c j : ℕ} (hc : c < w.children.length)
   simp only [hRawS, Nat.add_assoc, Nat.add_sub_cancel_left, e]
 
 theorem kid_hMarkP_child {c j : ℕ} (hc : c < w.children.length)
-    (hj : j < w.children[c].statement.claims.pcs.length) :
-    hMarkP s w (base (w.rawPcs.map (·.1))
-      (w.children.map (·.statement.claims.pcs)) c + j) =
+    (hj : j < w.children[c].statement.claims.leanPcs.length) :
+    hMarkP s w (base (w.rawLeanPcs.map (·.1))
+      (w.children.map (·.statement.claims.leanPcs)) c + j) =
         hW s w c + hEx w c + hEs w c + (if hMonoP s w c then 0 else j) := by
-  have e := kid_segOf_sum (w.children.map (·.statement.claims.pcs.length)) c j (by simpa using hc)
+  have e := kid_segOf_sum (w.children.map (·.statement.claims.leanPcs.length)) c j (by simpa using hc)
     (by simpa using hj)
   unfold hMarkP base
   rw [List.length_map, take_map_lengths]
@@ -131,7 +131,7 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
       (slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates)) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2)
-      (slotRows LeanVM.Guest.Prover.pcsStatementCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates)) ∧
+      (slotRows LeanVM.Guest.Prover.leanPcsStatementCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates)) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 3)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 4)
@@ -157,7 +157,7 @@ variable {fs : FnId → ℕ} {fp : ℕ} {iv : Digest256}
 theorem cover_bound (hl : GuestLimits s w) :
     s.claims.xmss.length + (xPlan s w).duplicates.length +
       (s.claims.sphincs.length + (sPlan s w).duplicates.length) +
-      (s.claims.pcs.length + (pPlan s w).duplicates.length) < 2 ^ 20 := by
+      (s.claims.leanPcs.length + (pPlan s w).duplicates.length) < 2 ^ 20 := by
   have hcov := hl.planSlotsBelow2Pow20
   rw [coverage_eq] at hcov
   simp only [List.length_append] at hcov

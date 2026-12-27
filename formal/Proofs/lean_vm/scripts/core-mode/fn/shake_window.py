@@ -2,7 +2,7 @@
 import fnrules
 from sigseed import cell, sig
 
-QW, BLK, SIB = (fnrules.guest_const(c) for c in ('QW', 'PCS_BLK', 'PCS_SIB'))
+QW, BLK, SIB = (fnrules.guest_const(c) for c in ('QW', 'LEAN_PCS_BLK', 'LEAN_PCS_SIB'))
 
 
 def run_cells(levels):

@@ -229,17 +229,17 @@ theorem mfDupP_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).npd ≠ 0) {r
       (pPlan s w).duplicates.map fun c ↦ ("dup_claims", pCells c) := by
   have hb := regions_lt hl
   have ed : (hm fs fp iv s w).npd = (pPlan s w).duplicates.length := rfl
-  have hP : rP s w = s.claims.pcs.length + (pPlan s w).duplicates.length := rfl
+  have hP : rP s w = s.claims.leanPcs.length + (pPlan s w).duplicates.length := rfl
   have hv' : t.Valid coreProgram rd [gen ^ 0, gen ^ (pPlan s w).duplicates.length, gen ^ mfB fs fp iv s w 2,
-      gen ^ s.claims.pcs.length] rets := by
+      gen ^ s.claims.leanPcs.length] rets := by
     rw [pow_zero]; exact hv
   rw [mf_pops dupP_found.1 dupP_found.2.1 dupP_found.2.2 (n := (pPlan s w).duplicates.length) (by omega) rd
-    (gen ^ mfB fs fp iv s w 2) (gen ^ s.claims.pcs.length) (pPlan s w).duplicates.length 0 (by omega) (by omega) t rets
+    (gen ^ mfB fs fp iv s w 2) (gen ^ s.claims.leanPcs.length) (pPlan s w).duplicates.length 0 (by omega) (by omega) t rets
     htn hv']
   have hR := mf_reads fs fp iv s w hL (i := 2) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_zero] at hR
-  exact mfPops_table (cells := pCells) pcsStatementCells_length hR
+  exact mfPops_table (cells := pCells) leanPcsStatementCells_length hR
 
 end
 end LeanVM.Guest.B1.Main
@@ -325,8 +325,8 @@ def dupPPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
 /-- **The raw leanPCS statement's entries**: the honest pushes' raw leanPCS segment, each statement's slot then its
 hints. -/
 def pRawPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (w.rawPcs.zip (pPlan s w).directSlots).flatMap
-    (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)
+  (w.rawLeanPcs.zip (pPlan s w).directSlots).flatMap
+    (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
 noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
@@ -540,12 +540,12 @@ theorem mainSegs_rawS (hn : NodeRelation bytecode iv s w) {q : MainPops}
 
 theorem mainSegs_rawP {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrp = 0 then [] else q.pr rd)
-      ((w.rawPcs.zip (pPlan s w).directSlots).flatMap
-        (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)) := by
+      ((w.rawLeanPcs.zip (pPlan s w).directSlots).flatMap
+        (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2)) := by
   rw [hq]
   split
   · next h =>
-    rw [List.eq_nil_of_length_eq_zero (show w.rawPcs.length = 0 from h), List.zip_nil_left, List.flatMap_nil]
+    rw [List.eq_nil_of_length_eq_zero (show w.rawLeanPcs.length = 0 from h), List.zip_nil_left, List.flatMap_nil]
     exact SameStreams.refl _
   · exact SameStreams.refl _
 

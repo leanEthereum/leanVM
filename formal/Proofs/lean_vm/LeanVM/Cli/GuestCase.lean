@@ -77,9 +77,9 @@ def statementOfBytes? (bytes : List UInt8) : Option LeanPcs.Statement :=
   if h : bytes.length = 40 then some ⟨bytes.toArray, by simpa using h⟩ else none
 
 /-- The raw leanPCS statement's claims in order, each its bytes with its opening proof. -/
-abbrev Openings := List OpenedPcsClaim
+abbrev OpeningProofs := List OpenedLeanPcsClaim
 
-def openingsR : R Openings := many do return ⟨← bytesR, ← bytesR⟩
+def openingProofsR : R OpeningProofs := many do return ⟨← bytesR, ← bytesR⟩
 
 /-- A claim: its key's 40 bytes (`to_bytes`), read by `key`, then its message's 40. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
@@ -95,11 +95,11 @@ def statementR : R NodeStatement := do
   let xmss ← many (claimR LeanXmss.PublicKey.ofBytes?)
   expect "sphincs"
   let sphincs ← many (claimR Sphincs.PublicKey.ofBytes?)
-  expect "pcs"
-  let pcs ← many (decodedR statementOfBytes?)
+  expect "lean_pcs"
+  let leanPcs ← many (decodedR statementOfBytes?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss, sphincs, pcs, da⟩, ← deferR⟩
+  return ⟨⟨xmss, sphincs, leanPcs, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
@@ -187,7 +187,7 @@ def caseR : R Case := do
   expect "children"; let children ← many childR
   expect "raw_xmss"; let xmss ← many rawXmssR
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
-  expect "raw_pcs"; let pcs ← openingsR
+  expect "raw_lean_pcs"; let leanPcs ← openingProofsR
   expect "da_witness"; let da ← daR
   expect "batch"
   let bc ← many eR
@@ -200,7 +200,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, pcs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, leanPcs, da, hints⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

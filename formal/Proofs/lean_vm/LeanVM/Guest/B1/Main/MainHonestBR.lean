@@ -83,7 +83,7 @@ structure MainPredsR where
   P2 : Reader → Tree → Prop
   P3 : Reader → Tree → Prop
   Pr : Reader → Tree → Prop
-  PcsPin : Reader → Tree → Prop
+  LeanPcsPin : Reader → Tree → Prop
   Pd : Reader → Tree → Prop
   P5 : Reader → Tree → Prop
   P6 : Reader → Tree → Prop
@@ -92,7 +92,7 @@ structure MainPredsR where
 
 /-- **The predicates on `main`'s callees' trees on the memory `rd`**, aligned with `mKids`. -/
 def mTsR (m : MainIn) (p : MainPredsR) (rd : Reader) : List (Tree → Prop) :=
-  [p.Px rd, p.Ps rd, p.Pp rd, p.P0 rd, p.P1 rd, p.Pc rd, p.P2 rd, p.P3 rd, p.Pr rd, p.PcsPin rd] ++
+  [p.Px rd, p.Ps rd, p.Pp rd, p.P0 rd, p.P1 rd, p.Pc rd, p.P2 rd, p.P3 rd, p.Pr rd, p.LeanPcsPin rd] ++
     (if m.nd = 1 then [p.Pd rd] else []) ++ [p.P5 rd, p.P6 rd] ++
     (if m.nc = 0 then [] else [p.Pa rd]) ++ [p.Pst rd]
 
@@ -126,7 +126,7 @@ def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR where
   P2 := fun rd t => t.pops coreProgram rd = q.p2 rd
   P3 := fun rd t => t.pops coreProgram rd = q.p3 rd
   Pr := fun rd t => p.Tr t ∧ SameStreams (t.pops coreProgram rd) (q.pr rd)
-  PcsPin := fun _ _ => True
+  LeanPcsPin := fun _ _ => True
   Pd := fun rd t => p.Pd t ∧ t.pops coreProgram rd = q.pd rd
   P5 := fun rd t => p.T5 t ∧ SameStreams (t.pops coreProgram rd) (q.p5 rd)
   P6 := fun rd t => p.T6 t ∧ SameStreams (t.pops coreProgram rd) (q.p6 rd)
@@ -172,9 +172,9 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
   rawP : (hm fs fp iv s w).nrp ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).lpArgs 1) (Returns []) p.Pr b.Br
-  pcsPin : (hm fs fp iv s w).npc + (hm fs fp iv s w).npd ≠ 0 →
+  leanPcsPin : (hm fs fp iv s w).npc + (hm fs fp iv s w).npd ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop6» (hLmain fs fp iv s w)
-      [1, gen ^ ((hm fs fp iv s w).npc + (hm fs fp iv s w).npd), (hm fs fp iv s w).aPc] (Returns []) p.PcsPin
+      [1, gen ^ ((hm fs fp iv s w).npc + (hm fs fp iv s w).npd), (hm fs fp iv s w).aPc] (Returns []) p.LeanPcsPin
       (((hm fs fp iv s w).npc + (hm fs fp iv s w).npd) * iterK fs SK fn_idx% «main_loop6» + fs fn_idx% «main_loop6»)
   dv : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
@@ -213,14 +213,14 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
-      fun ht => hT.pcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
+      fun ht => hT.leanPcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
       fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
       fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
-      fun ht => hT.pcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
+      fun ht => hT.leanPcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
       fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
       fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩
@@ -229,14 +229,14 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
-      fun ht => hT.pcsPin (of_decide_eq_true ht),
+      fun ht => hT.leanPcsPin (of_decide_eq_true ht),
       fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
       fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
-      fun ht => hT.pcsPin (of_decide_eq_true ht),
+      fun ht => hT.leanPcsPin (of_decide_eq_true ht),
       fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
       fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩

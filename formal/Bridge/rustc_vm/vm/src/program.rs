@@ -116,7 +116,11 @@ fn iv_word(bytecode: &[u64], k: usize) -> u64 {
         0 => TAG_LAST << 56,
         _ => bytecode.get(i - 1).copied().unwrap_or(0),
     };
-    if k == 0 { TAG_LOW } else { (ext(k - 1) >> 56) | (ext(k) << 8) }
+    if k == 0 {
+        TAG_LOW
+    } else {
+        (ext(k - 1) >> 56) | (ext(k) << 8)
+    }
 }
 
 /// The prepared words of `bytecode`, the stacked bytecode's words: its IV (`fiatShamirIv`,
@@ -142,7 +146,10 @@ pub fn prepare(bytecode: &[u64]) -> alloc::vec::Vec<u64> {
         out.push(members.len() as u64);
         for (word, at) in members {
             out.extend([word, at.len() as u64]);
-            out.extend(at.chunks(PACKED as usize).map(|four| four.iter().rev().fold(0, |w, &p| (w << 16) | p)));
+            out.extend(
+                at.chunks(PACKED as usize)
+                    .map(|four| four.iter().rev().fold(0, |w, &p| (w << 16) | p)),
+            );
         }
     }
     out

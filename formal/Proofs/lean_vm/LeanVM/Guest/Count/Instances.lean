@@ -50,7 +50,7 @@ theorem mainStaticsMain : B1.Main.MainStaticsMain Deployed.fs wSB wSK where
   dupP := iterK_totalLeOn (j := idx% main_loop2) (by decide +kernel)
   rawX := iterK_totalLeOn (j := idx% main_loop3) (by decide +kernel)
   rawS := iterK_totalLeOn (j := idx% main_loop4) (by decide +kernel)
-  pcsPin := iterK_totalLeOn (j := idx% main_loop6) (by decide +kernel)
+  leanPcsPin := iterK_totalLeOn (j := idx% main_loop6) (by decide +kernel)
   st := wSB_totalLe (j := wIdx fn_idx% «statement_digest») (by decide +kernel)
 
 /-- The tree over the blob roots, `da_levels__L32_L5`, checked. -/

@@ -1496,24 +1496,24 @@ bakes as `AGG_SEED_*`. -/
 
 #guard claimListDigest LeanXmssClaim.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
 #guard claimListDigest LeanSphincsClaim.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
-#guard claimListDigest pcsStatementBytes NodeVectors.pcs = NodeVectors.pcsListDigest
-#guard NodeVectors.pcs.head?.map LeanVM.Guest.Prover.pcsStatementCells = some NodeVectors.pcsCells
+#guard claimListDigest leanPcsStatementBytes NodeVectors.leanPcs = NodeVectors.leanPcsListDigest
+#guard NodeVectors.leanPcs.head?.map LeanVM.Guest.Prover.leanPcsStatementCells = some NodeVectors.leanPcsCells
 
 /- A leanPCS level's walk, six levels below the cap, at the positions `5, 5, 6, 40, 300, 301`: the
 ties' numbers, the hashed levels, and the owners of the three paths that part below the cap. -/
-#guard (List.range 6).map (fun j ↦ (LeanVM.Guest.Prover.pcsTieAt 6 [5, 5, 6, 40, 300, 301] j).code) =
+#guard (List.range 6).map (fun j ↦ (LeanVM.Guest.Prover.leanPcsTieAt 6 [5, 5, 6, 40, 300, 301] j).code) =
   [0, 2, 7, 3, 1, 8]
 #guard (List.range 6).map (fun j ↦
-    (LeanVM.Guest.Prover.pcsTieAt 6 [5, 5, 6, 40, 300, 301] j).hashed 6) = [6, 0, 1, 5, 6, 0]
+    (LeanVM.Guest.Prover.leanPcsTieAt 6 [5, 5, 6, 40, 300, 301] j).hashed 6) = [6, 0, 1, 5, 6, 0]
 #guard [(1, 2), (5, 3), (0, 5)].map (fun (t, j) ↦
-    LeanVM.Guest.Prover.pcsOwnerAt 6 [5, 5, 6, 40, 300, 301] t j) = [0, 0, 4]
-#guard (List.range 12).map LeanVM.Guest.Prover.pcsCapDepth = [2, 2, 2, 3, 4, 5, 6, 7, 2, 3, 4, 5]
+    LeanVM.Guest.Prover.leanPcsOwnerAt 6 [5, 5, 6, 40, 300, 301] t j) = [0, 0, 4]
+#guard (List.range 12).map LeanVM.Guest.Prover.leanPcsCapDepth = [2, 2, 2, 3, 4, 5, 6, 7, 2, 3, 4, 5]
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 
 /-- The statement of the vectors' claims, deferring their claim. -/
 def vectorStatement : NodeStatement :=
-  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.pcs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
+  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.leanPcs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
 
 #guard statementDigest NodeVectors.iv vectorStatement = NodeVectors.statementDigest
 
@@ -1538,7 +1538,7 @@ def vectorStatement : NodeStatement :=
 
 -- Mutation: one leanPCS statement fewer.
 #guard statementDigest NodeVectors.iv { vectorStatement with
-  claims := { vectorStatement.claims with pcs := NodeVectors.pcs.drop 1 } } ≠ NodeVectors.statementDigest
+  claims := { vectorStatement.claims with leanPcs := NodeVectors.leanPcs.drop 1 } } ≠ NodeVectors.statementDigest
 
 -- Mutation: no DA claim, the zero digest in its place.
 #guard statementDigest NodeVectors.iv { vectorStatement with

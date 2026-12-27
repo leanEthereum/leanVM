@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.RawPcsData
+public import LeanVM.Guest.B1.Main.RawLeanPcsData
 public import LeanVM.Guest.B1.Main.MainGoals
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Da.AtBase
@@ -175,24 +175,24 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < slotCells) :
 
 /-- **The leanPCS table holds the statement at slot `t`**: its five cells at `slotCells * t`. -/
 theorem tableP_claim {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {t : ℕ} {c : LeanPcs.Statement}
-    (ht : (s.claims.pcs ++ (pPlan s w).duplicates)[t]? = some c) :
-    ReadsAt rd (gen ^ (hPos iv s w fs fp 2 + slotCells * t)) (LeanVM.Guest.Prover.pcsStatementCells c) :=
+    (ht : (s.claims.leanPcs ++ (pPlan s w).duplicates)[t]? = some c) :
+    ReadsAt rd (gen ^ (hPos iv s w fs fp 2 + slotCells * t)) (LeanVM.Guest.Prover.leanPcsStatementCells c) :=
   fun i hi ↦ by
-  have hi' : i < claimCells := by rwa [pcsStatementCells_length] at hi
+  have hi' : i < claimCells := by rwa [leanPcsStatementCells_length] at hi
   rw [pow_add, loadHolds_mul_gen_pow, ← List.getD_eq_getElem _ 0 hi]
-  exact (slotRows_slot pcsStatementCells_length (hOwn_reads h (i := 2) (by omega)) ht).1 i hi'
+  exact (slotRows_slot leanPcsStatementCells_length (hOwn_reads h (i := 2) (by omega)) ht).1 i hi'
 
 /-- **The mark of leanPCS taker `k`'s slot**, read. -/
 theorem tableP_mark {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {k : ℕ}
     (hk : k < (slotsOf (pPlan s w)).length) :
     LoadHolds rd (gen ^ (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w))[k])) claimCells
       (markE * gen ^ hMarkP s w k) :=
-  table_mark (f := LeanVM.Guest.Prover.pcsStatementCells) (mark := hMarkP s w) pcsStatementCells_length (i := 2)
+  table_mark (f := LeanVM.Guest.Prover.leanPcsStatementCells) (mark := hMarkP s w) leanPcsStatementCells_length (i := 2)
     (by omega) rfl h hk
 
 theorem tableP_region {t k : ℕ} (ht : t < rP s w) (hk : k < slotCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 2 + slotCells * t + k) :=
-  table_region (f := LeanVM.Guest.Prover.pcsStatementCells) pcsStatementCells_length (i := 2) (by omega) rfl
+  table_region (f := LeanVM.Guest.Prover.leanPcsStatementCells) leanPcsStatementCells_length (i := 2) (by omega) rfl
     (by rw [List.length_append]; exact ht) hk
 
 /-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/
@@ -286,7 +286,7 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
 
 theorem pslot {j : ℕ} (hj : j < (hRawP s w).length) :
     ∃ hk : j < (slotsOf (pPlan s w)).length,
-      (s.claims.pcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 :=
+      (s.claims.leanPcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 :=
   raw_slot _ Prod.fst _ _ hj
 
 /-! ## The raw leanXMSS signatures -/
@@ -417,13 +417,13 @@ theorem ps_lt {j : ℕ} (hj : j < (hRawP s w).length) : (slotsOf (pPlan s w)).ge
   rwa [List.getD_eq_getElem _ _ hk]
 
 /-- **Raw leanPCS statement `j` is the statement of its claims, and each of its opening proofs is accepted.** -/
-theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim)
+theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedLeanPcsClaim)
     {j : ℕ} (hj : j < (hRawP s w).length) :
     LeanPcs.statement (((hRawP s w).getD j d0).2.map (·.1)) = some ((hRawP s w).getD j d0).1 ∧
       ∀ o ∈ ((hRawP s w).getD j d0).2, LeanPcs.verify o.1 o.2 = true := by
   rw [List.getD_eq_getElem _ _ hj]
-  exact ⟨NodeWitness.rawPcs_statement (List.getElem_mem hj),
-    hn.pcsStatementsHeld.raw_verify (List.getElem_mem hj)⟩
+  exact ⟨NodeWitness.rawLeanPcs_statement (List.getElem_mem hj),
+    hn.leanPcsStatementsHeld.raw_verify (List.getElem_mem hj)⟩
 
 /-- **The mark of raw leanPCS statement `j`'s slot** is `MARK · g` to its index after the raw signatures. -/
 theorem ps_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
@@ -438,9 +438,9 @@ theorem ps_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
 
 /-- **The leanPCS table holds raw statement `j`'s five cells at its slot.** -/
 theorem ps_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
-    (d0 : LeanPcs.Statement × List OpenedPcsClaim) {j : ℕ} (hj : j < (hRawP s w).length) :
+    (d0 : LeanPcs.Statement × List OpenedLeanPcsClaim) {j : ℕ} (hj : j < (hRawP s w).length) :
     ReadsAt rd (gen ^ (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w)).getD j 0))
-      (LeanVM.Guest.Prover.pcsStatementCells ((hRawP s w).getD j d0).1) := by
+      (LeanVM.Guest.Prover.leanPcsStatementCells ((hRawP s w).getD j d0).1) := by
   obtain ⟨hk, hc⟩ := pslot hj
   rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hj]
   exact tableP_claim hL hc
@@ -452,7 +452,7 @@ theorem ps_regSlot {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < s
 end
 
 /-- **The raw leanPCS statement's honest data.** -/
-def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim) :
+def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedLeanPcsClaim) :
     RawPData (hRawP s w).length (rP s w) (hRawX s w).length (hRawS s w).length
       (hPos iv s w fs fp 2)
       (etB (mK0 (hData iv s w) fs fp)) (hLmain fs fp iv s w) where

@@ -22,7 +22,7 @@
 use std::fmt;
 use std::sync::{Mutex, PoisonError};
 
-use lean_vm::lean_pcs::{self, PcsClaim, E};
+use lean_vm::lean_pcs::{self, LeanPcsClaim, E};
 
 use crate::aggregate::{
     lock, memory, on_library_thread, on_own_thread, release_freed, start, Proving,
@@ -183,7 +183,7 @@ impl fmt::Debug for Committed {
 
 /// A claim: the polynomial of the `2^n` words under a commitment takes a value at a point.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Claim(pub(crate) PcsClaim);
+pub struct Claim(pub(crate) LeanPcsClaim);
 
 impl Claim {
     /// Decodes a claim from its bytes ([`Self::to_bytes`]).
@@ -192,7 +192,7 @@ impl Claim {
     ///
     /// Fails when the bytes are not `1 | n` with `16 <= n <= 32`, then `64 + 24 n + 24` bytes.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        PcsClaim::decode(bytes)
+        LeanPcsClaim::decode(bytes)
             .map(Self)
             .ok_or(Error::MalformedLeanpcsClaim)
     }

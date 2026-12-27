@@ -56,7 +56,7 @@ mod deferred;
 mod error;
 mod guest;
 mod hints;
-mod lean_pcs_openings;
+mod lean_pcs_opening_proofs;
 mod node;
 mod placeholders;
 mod proof;

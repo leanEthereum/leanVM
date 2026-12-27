@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Budget.PcsShape
+public import LeanVM.Guest.Budget.LeanPcsShape
 import LeanVM.Guest.B1.Main.Interface
 
 namespace LeanVM.Guest.Budget
@@ -73,13 +73,13 @@ end LeanVM.Guest.Budget
 instructions per frame, `Deployed.ωArm`):
 * `exponent_tables`, `statement_digest`: constants (`WeightLe`);
 * the loops `main_loop0` to `main_loop4` and `main_loop6` (`dupX`, `dupS`, `dupP`, `rawX`, `rawS`,
-  `pcsPin`): per iteration (`LoopW`), run from `1` to `g^n` at `main`'s counts;
+  `leanPcsPin`): per iteration (`LoopW`), run from `1` to `g^n` at `main`'s counts;
 * `aggregate_claims`: affine in its children's count;
 * `claim_list_digest`: affine in its entries' count on a tree of its honest shape (`clHonest n`);
 * `da_verify`: affine in its rows and its padded rows `2^L` on a tree of its honest shape
   (`Da.dvNH r L`);
 * `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
-  whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/PcsShape.lean`);
+  whose claims have the sizes `ns` (`Budget.statementShp ns`, `Budget/LeanPcsShape.lean`);
 * the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5` and the children's loops
   `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6` on every valid tree
   of their predicates.
@@ -111,8 +111,8 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   rawX : LoopW ω (fn_idx% main_loop3) kRawX
   kRawS : ℕ
   rawS : LoopW ω (fn_idx% main_loop4) kRawS
-  kPcsPin : ℕ
-  pcsPin : LoopW ω (fn_idx% main_loop6) kPcsPin
+  kLeanPcsPin : ℕ
+  leanPcsPin : LoopW ω (fn_idx% main_loop6) kLeanPcsPin
   aggC : ℕ
   aggD : ℕ
   agg : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = fn_idx% «aggregate_claims» →
@@ -130,13 +130,13 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   dv : ∀ (rd : Reader) (t : Tree) (args rets : List E) (r L : ℕ), t.name = fn_idx% «da_verify» →
     t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Da.dvNH r L t → 1 ≤ r →
     r ≤ LeanDa.maxRows → 2 ^ L = LeanDa.maxRows → t.weight ω ≤ dvA + dvR * r + dvP * 2 ^ L
-  pcsA : ℕ
-  pcsS : ℕ
-  pcs : ∀ (rd : Reader) (t : Tree) (args rets : List E) (ns : List ℕ),
+  leanPcsA : ℕ
+  leanPcsS : ℕ
+  leanPcs : ∀ (rd : Reader) (t : Tree) (args rets : List E) (ns : List ℕ),
     t.name = fn_idx% «verify_lean_pcs_statement» → t.Valid coreProgram rd args rets →
     t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t →
-    (∀ n ∈ ns, B1.Pcs.pcsMinVars ≤ n ∧ n ≤ B1.Pcs.pcsMaxVars) →
-    t.weight ω ≤ pcsA + pcsS * ns.length
+    (∀ n ∈ ns, B1.LeanPcs.leanPcsMinVars ≤ n ∧ n ≤ B1.LeanPcs.leanPcsMaxVars) →
+    t.weight ω ≤ leanPcsA + leanPcsS * ns.length
 
 variable {ω fs : FnId → ℕ}
 
@@ -145,7 +145,7 @@ variable {ω fs : FnId → ℕ}
 def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) : ℕ :=
   ω fn_idx% «main» + (H.kExp + Kx + Ks + Kp + m.nxd * H.kDupX +
     m.nsd * H.kDupS + m.npd * H.kDupP + m.nrx * H.kRawX + m.nrs * H.kRawS + (if m.nrp = 0 then 0 else Kr) +
-    (m.npc + m.npd) * H.kPcsPin + (if m.nd = 1 then Kd else 0) +
+    (m.npc + m.npd) * H.kLeanPcsPin + (if m.nd = 1 then Kd else 0) +
     (if m.nc = 0 then 0 else K5 + K6 + (H.aggC + H.aggD * m.nc)) + H.kSd)
 
 /-- A call's bound, by its callee. -/
@@ -160,7 +160,7 @@ def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) (
   else if c.f = (fn_idx% main_loop3) then m.nrx * H.kRawX
   else if c.f = (fn_idx% main_loop4) then m.nrs * H.kRawS
   else if c.f = (fn_idx% main_loop5) then (if m.nrp = 0 then 0 else Kr)
-  else if c.f = (fn_idx% main_loop6) then (m.npc + m.npd) * H.kPcsPin
+  else if c.f = (fn_idx% main_loop6) then (m.npc + m.npd) * H.kLeanPcsPin
   else if c.f = fn_idx% «da_verify» then Kd
   else if c.f = (fn_idx% main_loop7) then (if m.nc = 0 then 0 else K5)
   else if c.f = (fn_idx% main_loop8) then (if m.nc = 0 then 0 else K6)
@@ -276,9 +276,9 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
         (ne_zero_of_guard (by simpa [hMV.gRawS] using ht)) (by have := hB.rs; omega) (by simp)
     | (rw [ite_eq_right (ne_zero_of_guard (by simpa [hMV.gRawP] using ht))]
        exact hr rd t _ rets hn hv' hb' hT'.1)
-    | exact loop_case (n := m.npc + m.npd) H.pcsPin hn hv' hb' (by simpa using hMV.cPcsPin)
+    | exact loop_case (n := m.npc + m.npd) H.leanPcsPin hn hv' hb' (by simpa using hMV.cLeanPcsPin)
         (by simpa using hMV.pSlots)
-        (ne_zero_of_guard (by simpa [hMV.gPcsPin] using ht)) (by have := hB.pc; have := hB.pd; omega) (by simp)
+        (ne_zero_of_guard (by simpa [hMV.gLeanPcsPin] using ht)) (by have := hB.pc; have := hB.pd; omega) (by simp)
     | exact H.agg rd t _ rets m.nc hn hv' hb'
         (by simpa [MainIn.cnt, Value.gen_pow_eq_ofK] using hx 9 (by norm_num))
         (Nat.pos_of_ne_zero hc0) (by have := hB.nc; omega)

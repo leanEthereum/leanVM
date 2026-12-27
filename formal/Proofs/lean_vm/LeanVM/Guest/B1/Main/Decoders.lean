@@ -29,7 +29,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 * `rawXmss`, `rawSphincs`: the claim and the signature of the raw check
   of mark `j`, by the witness functions `wX`, `wS` of the iteration's words: an entry of the
   witness's raw signatures.
-* `rawPcsClaims`: the claims and opening proofs `wP` names at the raw leanPCS check's words, none without
+* `rawLeanPcsClaims`: the claims and opening proofs `wP` names at the raw leanPCS check's words, none without
   a raw statement.
 * `decWit`: the witness.
 -/
@@ -103,10 +103,10 @@ def rawSphincs (σ : Val) (wS : List E → LeanSphincsClaim × Sphincs.Signature
   wS (gen ^ j :: rawSArgs σ)
 
 /-- **The raw leanPCS statement's claims**: the claims and opening proofs `wP` names at its
-`verify_lean_pcs_statement` call's words (`pcsArgs`), none without a raw statement. -/
-noncomputable def rawPcsClaims (rd : Reader) (σ : Val) (wP : List E → List OpenedPcsClaim) :
-    List OpenedPcsClaim :=
-  if nRawP σ = 1 then wP (pcsArgs rd σ) else []
+`verify_lean_pcs_statement` call's words (`leanPcsArgs`), none without a raw statement. -/
+noncomputable def rawLeanPcsClaims (rd : Reader) (σ : Val) (wP : List E → List OpenedLeanPcsClaim) :
+    List OpenedLeanPcsClaim :=
+  if nRawP σ = 1 then wP (leanPcsArgs rd σ) else []
 
 /-- **The witness**: the children, the raw checks by their marks as signatures, the raw leanPCS
 statement's claims, the matrix `da_verify` checks with the claim it returns, the batching's
@@ -114,12 +114,12 @@ hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List OpenedPcsClaim) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wP : List E → List OpenedLeanPcsClaim) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   { children := (List.range (nKids σ)).map (decKid rd σ wV)
     xmssSignatures := (List.range (nRawX σ)).map (rawXmss σ wX)
     sphincsSignatures := (List.range (nRawS σ)).map (rawSphincs σ wS)
-    pcsClaims := rawPcsClaims rd σ wP
+    leanPcsClaims := rawLeanPcsClaims rd σ wP
     daMatrix := if nDirect σ = 1 then
       some (dvClaim σ, wD [tabsW σ]
         [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])

@@ -162,7 +162,7 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
 `outs`, the raw checks (`rawXmssR`, `rawSphincsR`), the raw leanPCS statement's claims
-(`rawPcsClaimsR`, its mark after the raw signatures'). -/
+(`rawLeanPcsClaimsR`, its mark after the raw signatures'). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
@@ -171,7 +171,7 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1
     sphincsSignatures := rawSphincsR T d L (rawSArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1
-    pcsClaims := rawPcsClaimsR T d L dl₀ rg.2.2
+    leanPcsClaims := rawLeanPcsClaimsR T d L dl₀ rg.2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
     daMatrix := daOptR T d L dl₀
@@ -244,18 +244,18 @@ theorem rawSphincsR_eq (la : List E) : ∀ n k,
   | n + 1, k => by
     rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
-/-- **The raw leanPCS statement's claims off the sites are `rawPcsClaims`'s** at the frame map
+/-- **The raw leanPCS statement's claims off the sites are `rawLeanPcsClaims`'s** at the frame map
 `framesR`. -/
-theorem rawPcsClaimsR_eq :
-    rawPcsClaimsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
+theorem rawLeanPcsClaimsR_eq :
+    rawLeanPcsClaimsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
         (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
           gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) =
-      rawPcsClaims (rdR d L) (End.mainValWith (rdR d L))
-        (fun args ↦ Pcs.pcsWitOf (rdR d L)
+      rawLeanPcsClaims (rdR d L) (End.mainValWith (rdR d L))
+        (fun args ↦ LeanPcs.leanPcsWitOf (rdR d L)
           (framesR d L (fn_idx% «verify_lean_pcs_statement») args []) (framesR d L)) := by
   rw [regionsR_eq hdl L]
-  simp only [rawPcsClaimsR, rawPcsClaims, rawPcsSlot, pcsArgs, tabsR, tabsW, nRawX, nRawS, nRawP,
-    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsWitR_eq d hls L hdl]
+  simp only [rawLeanPcsClaimsR, rawLeanPcsClaims, rawLeanPcsSlot, leanPcsArgs, tabsR, tabsW, nRawX, nRawS, nRawP,
+    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, leanPcsWitR_eq d hls L hdl]
   -- by `rw`: as a reduction, the kernel removes the mark's `+ 0` by evaluating the logarithms
   rw [Nat.add_zero]
   rfl
@@ -280,7 +280,7 @@ theorem decWitR_eq (bytecode : List K) :
     rfl
   · simp only [rawSArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
-  · exact rawPcsClaimsR_eq hdl hls L
+  · exact rawLeanPcsClaimsR_eq hdl hls L
   · unfold daOptR
     simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
     rfl

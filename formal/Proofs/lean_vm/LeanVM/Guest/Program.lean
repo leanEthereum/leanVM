@@ -32,18 +32,18 @@ def program : List (String × List GFn) := [
   ("eq_prefix_chain_rev", [eqPrefixChainRev] ++ (List.range 33).map eqPrefixRunRev),
   ("rs_eq_run", [rsEqRun] ++ (List.range 9).map rsEqRows),
   ("plain_round", [plainRound]),
-  ("pcs_absorb_pair", [pcsAbsorbPair]),
-  ("pcs_absorb", [pcsAbsorb]),
-  ("pcs_shake", [pcsShake] ++ (List.range PCS_TAILS).map pcsShakeTail),
-  ("pcs_lane", [pcsLane]),
-  ("pcs_reverse", [pcsReverse]),
-  ("pcs_element", [pcsElement]),
-  ("pcs_pair", [pcsPair]),
-  ("pcs_odd_value", [pcsOddValue]),
-  ("pcs_ood_coordinate", [pcsOodCoordinate]),
-  ("pcs_claim", [pcsClaim]),
-  ("pcs_pack", [pcsPack]),
-  ("pcs_statement", [pcsStatement]),
+  ("lean_pcs_absorb_pair", [leanPcsAbsorbPair]),
+  ("lean_pcs_absorb", [leanPcsAbsorb]),
+  ("lean_pcs_shake", [leanPcsShake] ++ (List.range LEAN_PCS_TAILS).map leanPcsShakeTail),
+  ("lean_pcs_lane", [leanPcsLane]),
+  ("lean_pcs_reverse", [leanPcsReverse]),
+  ("lean_pcs_element", [leanPcsElement]),
+  ("lean_pcs_pair", [leanPcsPair]),
+  ("lean_pcs_odd_value", [leanPcsOddValue]),
+  ("lean_pcs_ood_coordinate", [leanPcsOodCoordinate]),
+  ("lean_pcs_claim", [leanPcsClaim]),
+  ("lean_pcs_pack", [leanPcsPack]),
+  ("lean_pcs_statement", [leanPcsStatement]),
   ("verify_bus_gkr", [verifyBusGkr, gkrLayers 0, gkrLayers 1, gkrLastLayers 0 0, gkrLastLayers 1 0,
     gkrLastLayers 2 0, gkrLastLayers 3 0, gkrLastLayers 0 1, gkrLastLayers 1 1, gkrLastLayers 2 1,
     gkrLastLayers 3 1, gkrLayer 0 0, gkrLayer 1 0, gkrLayer 2 0, gkrLayer 3 0, gkrLayer 0 1, gkrLayer 1 1,
@@ -177,28 +177,28 @@ def program : List (String × List GFn) := [
     residualQuerySlow 16 2 171, residualQuerySlow 16 3 190, residualQuerySlow 16 4 210,
     residualQuerySlow 16 5 231, residualQuerySlow 20 2 253, residualQuerySlow 20 3 276,
     residualQuerySlow 20 4 300]),
-  ("pcs_leaf0", [pcsLeaf0]),
-  ("pcs_leaf1", [pcsLeaf1]),
-  ("pcs_same_digest", [pcsSameDigest]),
-  ("pcs_cap_node", [pcsCapNode]),
-  ("pcs_cap", [pcsCap]),
-  ("pcs_power", [pcsPower]),
-  ("pcs_final", [pcsFinal] ++ (List.range PCS_GRIND_ARMS).map pcsFoldRounds ++ [openingMessage 2 1,
-    levelPositions 8 2, levelPositions 9 3, levelPositions 10 4, levelPositions 11 5, pcsTree 0 PCS_FOLD]
-    ++ (List.range' 1 PCS_YR_CAP).map pcsFinalFolds ++ (List.range' 1 PCS_YR_CAP).map pcsClosing ++ [foldFinalMsg 1,
+  ("lean_pcs_leaf0", [leanPcsLeaf0]),
+  ("lean_pcs_leaf1", [leanPcsLeaf1]),
+  ("lean_pcs_same_digest", [leanPcsSameDigest]),
+  ("lean_pcs_cap_node", [leanPcsCapNode]),
+  ("lean_pcs_cap", [leanPcsCap]),
+  ("lean_pcs_power", [leanPcsPower]),
+  ("lean_pcs_final", [leanPcsFinal] ++ (List.range LEAN_PCS_GRIND_ARMS).map leanPcsFoldRounds ++ [openingMessage 2 1,
+    levelPositions 8 2, levelPositions 9 3, levelPositions 10 4, levelPositions 11 5, leanPcsTree 0 LEAN_PCS_FOLD]
+    ++ (List.range' 1 LEAN_PCS_YR_CAP).map leanPcsFinalFolds ++ (List.range' 1 LEAN_PCS_YR_CAP).map leanPcsClosing ++ [foldFinalMsg 1,
     decodeQueryWindows 8 2, decodeQueryWindows 9 3, decodeQueryWindows 10 4, decodeQueryWindows 11 5]
-    ++ (List.range' PCS_CAP_MIN PCS_CAPS).map pcsCapHints ++ (List.range' 1 PCS_WINDOWS).map (pcsQueries 0)
+    ++ (List.range' LEAN_PCS_CAP_MIN LEAN_PCS_CAPS).map leanPcsCapHints ++ (List.range' 1 LEAN_PCS_WINDOWS).map (leanPcsQueries 0)
     ++ [finalFolds 1]
-    ++ (List.range' 1 PCS_WINDOWS).flatMap (fun w => (List.range (PCS_TIE_LEVEL + QW * w)).map (pcsPath · w))
-    ++ (List.range PCS_WINDOW_ARMS).map shakeWindow ++ (List.range PCS_PART_ARMS).map shakePart),
-  ("pcs_basis_row", [pcsBasisRow]),
-  ("pcs_glued", [pcsGlued] ++ (List.range' PCS_LEVEL_MU_MIN PCS_MUS).map pcsVanishInvs
+    ++ (List.range' 1 LEAN_PCS_WINDOWS).flatMap (fun w => (List.range (LEAN_PCS_TIE_LEVEL + QW * w)).map (leanPcsPath · w))
+    ++ (List.range LEAN_PCS_WINDOW_ARMS).map shakeWindow ++ (List.range LEAN_PCS_PART_ARMS).map shakePart),
+  ("lean_pcs_basis_row", [leanPcsBasisRow]),
+  ("lean_pcs_glued", [leanPcsGlued] ++ (List.range' LEAN_PCS_LEVEL_MU_MIN LEAN_PCS_MUS).map leanPcsVanishInvs
     ++ [levelResidual 25, levelResidual 26]
-    ++ (List.range PCS_MUS).map (fun m => pcsResidualSlow (m + PCS_LEVEL_MU_MIN) (arrInt PCS_SLOW_YR m))
+    ++ (List.range LEAN_PCS_MUS).map (fun m => leanPcsResidualSlow (m + LEAN_PCS_LEVEL_MU_MIN) (arrInt LEAN_PCS_SLOW_YR m))
     ++ [levelResidualSlow 20 5 325, levelResidualSlow 24 2 351, levelResidualSum 20 5 325,
     levelResidualSum 24 2 351, residualQuerySlow 20 5 325, residualQuerySlow 24 2 351]),
-  ("pcs_open", [pcsOpen] ++ (List.range PCS_N_SIZES).map pcsShape ++ [pcsLevel 1 PCS_FOLD_0, pcsTree 1 PCS_FOLD_0, pcsLevel 0 PCS_FOLD]
-    ++ (List.range' 1 PCS_WINDOWS).map (pcsQueries 1)),
+  ("lean_pcs_open", [leanPcsOpen] ++ (List.range LEAN_PCS_N_SIZES).map leanPcsShape ++ [leanPcsLevel 1 LEAN_PCS_FOLD_0, leanPcsTree 1 LEAN_PCS_FOLD_0, leanPcsLevel 0 LEAN_PCS_FOLD]
+    ++ (List.range' 1 LEAN_PCS_WINDOWS).map (leanPcsQueries 1)),
   ("sp_layer", [spLayer]),
   ("statement_digest", [statementDigest]),
   ("list_split", [listSplit]),
@@ -208,7 +208,7 @@ def program : List (String × List GFn) := [
   ("child_claim_list_digest", [childClaimListDigest]),
   ("child_claim_list_any", [childClaimListAny] ++ (List.range 17).map childClaimListLast),
   ("child_claim_list_mono", [childClaimListMono] ++ (List.range 17).map childClaimListMonoLast),
-  ("pcs_claim_opening", [pcsClaimOpening]),
+  ("lean_pcs_claim_opening_proof", [leanPcsClaimOpeningProof]),
   ("verify_lean_pcs_statement", [verifyLeanPcsStatement]),
   ("da_verify", [daVerify, daLevels 32 5]),
   ("da_weights", [daWeights, daExpand 6 7]),

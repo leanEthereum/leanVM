@@ -19,7 +19,7 @@ import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainGoalsHKidStT
 public import LeanVM.Guest.B1.Main.MainGoalsKidPf
-public import LeanVM.Guest.B1.Main.RawPcsAt
+public import LeanVM.Guest.B1.Main.RawLeanPcsAt
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.Witness
 import LeanVM.Guest.B1.Main.AggComplete
@@ -50,7 +50,7 @@ abbrev hKids (iv : Digest256) (w : NodeWitness) : List ChildClaims :=
 
 /-- Raw leanPCS statement `j`'s claims' bytes with their opening proofs, none past the last
 statement. -/
-def hWj (s : NodeStatement) (w : NodeWitness) (j : ℕ) : List OpenedPcsClaim :=
+def hWj (s : NodeStatement) (w : NodeWitness) (j : ℕ) : List OpenedLeanPcsClaim :=
   ((hRawP s w)[j]?.map (·.2)).getD []
 
 theorem hWj_of_lt {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < (hRawP s w).length) :
@@ -63,10 +63,10 @@ def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tre
     (Pws Pvs : ℕ → Tree → Prop) : MainPreds where
   Px := clHonest s.claims.xmss.length
   Ps := clHonest s.claims.sphincs.length
-  Pp := clHonest s.claims.pcs.length
+  Pp := clHonest s.claims.leanPcs.length
   Pd := Pd
   Pa := aggHonest w.children.length w.batchingHints
-  Tr := LpFrom (fun j => (slotsOf (pPlan s w)).getD j 0) Pws w.rawPcs.length 0
+  Tr := LpFrom (fun j => (slotsOf (pPlan s w)).getD j 0) Pws w.rawLeanPcs.length 0
   T5 := KidStHinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
     (fun c => ccHonest (hKid s w c).es (hMonoS s w c))
     (fun c => ccHonest (hKid s w c).ep (hMonoP s w c))
@@ -251,7 +251,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 9) {α : Type}
 
 /-- The declared lists are below `2^23` entries. -/
 theorem declared_lt (hL : GuestLimits s w) :
-    s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 ∧ s.claims.pcs.length < 2 ^ 23 := by
+    s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 ∧ s.claims.leanPcs.length < 2 ^ 23 := by
   have := hL.planSlotsBelow2Pow23
   simp only [Coverage.planSlots] at this
   omega
@@ -275,7 +275,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
 /-- **`claim_list_digest` on the leanPCS table's declared statements.** -/
 theorem mainGoalClPTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     MainGoalClPTB fs cert fp iv s w SB SK :=
-  mainGoalClTB fs cert fp iv s w (i := 2) (by omega) (cells := pCells) pCells_bytes pcsStatementCells_length
+  mainGoalClTB fs cert fp iv s w (i := 2) (by omega) (cells := pCells) pCells_bytes leanPcsStatementCells_length
     (pCells_top _) (dups := (pPlan s w).duplicates) rfl
     (declared_lt s w hL).2.2 hS
 
@@ -327,10 +327,10 @@ def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s 
     MainBs where
   Bx := B1.Digest.clB fs SB SK s.claims.xmss.length
   Bs := B1.Digest.clB fs SB SK s.claims.sphincs.length
-  Bp := B1.Digest.clB fs SB SK s.claims.pcs.length
+  Bp := B1.Digest.clB fs SB SK s.claims.leanPcs.length
   Bd := hDvB fs SB SK w
   Ba := aggB fs SB SK w.children.length
-  Br := lpB fs Bw w.rawPcs.length
+  Br := lpB fs Bw w.rawLeanPcs.length
   B5 := kidStB fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
     (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
     (fun c => B1.Digest.ccBM fs SB (hMonoP s w c) (hKid s w c).ep) w

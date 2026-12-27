@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Program.LeanPcsOpenings
+public import LeanVM.Guest.Program.LeanPcsOpeningProofs
 
 /-!
 # leanPCS statements
@@ -20,27 +20,27 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- One claim of a statement: its bytes read and hashed (`pcs_claim`), its hash's five lanes left at `hl`, and its opening proof verified (`pcs_open`). Its size is hinted as g^(n - PCS_MIN_VARIABLES), which the claim's bytes hold. Returns nothing. -/
-guest_fn pcsClaimOpening (hl tabs : Word) : Unit := do
-  let nsel ← hint_witness "pcs_n"  -- advice, pinned by the claim's bytes, which `pcs_claim` hashes
-  assert log nsel < PCS_N_SIZES
-  let point ← B.heapBuf PCS_MAX_VARIABLES
-  let oodp ← B.heapBuf PCS_MAX_VARIABLES
-  let crec ← B.heapBuf PCS_CLAIM_REC
-  pcsClaim.call nsel tabs point oodp crec
+/-- One claim of a statement: its bytes read and hashed (`lean_pcs_claim`), its hash's five lanes left at `hl`, and its opening proof verified (`lean_pcs_open`). Its size is hinted as g^(n - LEAN_PCS_MIN_VARIABLES), which the claim's bytes hold. Returns nothing. -/
+guest_fn leanPcsClaimOpeningProof (hl tabs : Word) : Unit := do
+  let nsel ← hint_witness "lean_pcs_n"  -- advice, pinned by the claim's bytes, which `lean_pcs_claim` hashes
+  assert log nsel < LEAN_PCS_N_SIZES
+  let point ← B.heapBuf LEAN_PCS_MAX_VARIABLES
+  let oodp ← B.heapBuf LEAN_PCS_MAX_VARIABLES
+  let crec ← B.heapBuf LEAN_PCS_CLAIM_REC
+  leanPcsClaim.call nsel tabs point oodp crec
   for j in [0:5] do
     hl[GEN ^ j] := crec[GEN ^ (CR_HASH + j)]
-  pcsOpen.call nsel crec point oodp tabs
+  leanPcsOpen.call nsel crec point oodp tabs
 
-/-- A raw statement: its claims, g^(their count - 1) hinted, 1 to PCS_MAX_CLAIMS of them, each with its opening proof verified, and the statement of their hashes written to the slot's first three cells (`pcs_statement`). Returns nothing. -/
+/-- A raw statement: its claims, g^(their count - 1) hinted, 1 to LEAN_PCS_MAX_CLAIMS of them, each with its opening proof verified, and the statement of their hashes written to the slot's first three cells (`lean_pcs_statement`). Returns nothing. -/
 guest_fn verifyLeanPcsStatement (slot tabs : Word) : Unit := do
-  let last ← hint_witness "pcs_claims"  -- advice, pinned by the statement's hash over that many claim hashes
-  assert log last < PCS_MAX_CLAIMS
-  let hl ← B.heapBuf (5 * PCS_MAX_CLAIMS)
+  let last ← hint_witness "lean_pcs_claims"  -- advice, pinned by the statement's hash over that many claim hashes
+  assert log last < LEAN_PCS_MAX_CLAIMS
+  let hl ← B.heapBuf (5 * LEAN_PCS_MAX_CLAIMS)
   let nClaims ← val (last * GEN)
   for xc in mul_range 1 nClaims carrying hl, tabs do
-    pcsClaimOpening.call (hl * xc ^ 5) tabs
-  pcsStatement.call hl slot last
+    leanPcsClaimOpeningProof.call (hl * xc ^ 5) tabs
+  leanPcsStatement.call hl slot last
 
 end
 end LeanVM.Guest.Program

@@ -151,7 +151,12 @@ fn word_at(bytes: &[u8], at: usize) -> Option<u64> {
 /// A digest's four little-endian words.
 #[inline(always)]
 fn digest_words(bytes: &[u8]) -> Option<Digest> {
-    Some([word_at(bytes, 0)?, word_at(bytes, 8)?, word_at(bytes, 16)?, word_at(bytes, 24)?])
+    Some([
+        word_at(bytes, 0)?,
+        word_at(bytes, 8)?,
+        word_at(bytes, 16)?,
+        word_at(bytes, 24)?,
+    ])
 }
 
 /// The leaves an opening read: the rows in the proof, read in place, the row of the `k`-th distinct
@@ -223,7 +228,11 @@ pub fn require(c: bool) -> Option<()> {
 /// `powOkW`: the low `bits` bits of the proof of work are zero.
 #[inline(always)]
 fn pow_ok_w(bits: u32, pow: u64) -> bool {
-    if bits >= 64 { pow == 0 } else { pow & ((1u64 << bits) - 1) == 0 }
+    if bits >= 64 {
+        pow == 0
+    } else {
+        pow & ((1u64 << bits) - 1) == 0
+    }
 }
 
 /// The largest round polynomial, `2^2 + 1` coefficients.
@@ -234,7 +243,12 @@ impl<'a> TState<'a> {
     #[inline(always)]
     pub fn new(seed: State, proof: &'a [u8]) -> Self {
         Self {
-            sponge: SpongeW { state: seed, pending: [Pending { x: ZERO, tag: 0 }; RATE_SCALARS], n_pending: 0, ground: None },
+            sponge: SpongeW {
+                state: seed,
+                pending: [Pending { x: ZERO, tag: 0 }; RATE_SCALARS],
+                n_pending: 0,
+                ground: None,
+            },
             proof,
             roots: [RootW::default(); MAX_ROOTS],
             n_roots: 0,
@@ -326,7 +340,12 @@ impl<'a> TState<'a> {
     pub fn read_commitment(&mut self, height: u64, width: u64, row: u64) -> Option<()> {
         let digest = self.read_digest()?;
         let slot = self.roots.get_mut(self.n_roots)?;
-        *slot = RootW { digest, height, width, row };
+        *slot = RootW {
+            digest,
+            height,
+            width,
+            row,
+        };
         self.n_roots += 1;
         Some(())
     }
@@ -345,9 +364,15 @@ impl<'a> TState<'a> {
                 }
                 _ => self.back_digest()?,
             };
-            let digest =
-                if node.key % 2 == 0 { hash_pair(&node.digest, &sibling) } else { hash_pair(&sibling, &node.digest) };
-            *next.get_mut(parents)? = Node { key: node.key >> 1, digest };
+            let digest = if node.key % 2 == 0 {
+                hash_pair(&node.digest, &sibling)
+            } else {
+                hash_pair(&sibling, &node.digest)
+            };
+            *next.get_mut(parents)? = Node {
+                key: node.key >> 1,
+                digest,
+            };
             parents += 1;
         }
         Some(parents)
@@ -369,9 +394,17 @@ impl<'a> TState<'a> {
             n = ins_d(&mut m.positions, n, q);
         }
         let MerkleW { positions, nodes } = m;
-        let rows = Rows { bytes: self.back((8 * row).checked_mul(n)?)?, positions: positions.get(..n)?, row, zeros };
+        let rows = Rows {
+            bytes: self.back((8 * row).checked_mul(n)?)?,
+            positions: positions.get(..n)?,
+            row,
+            zeros,
+        };
         for (k, (node, &key)) in nodes[0].iter_mut().zip(rows.positions).enumerate() {
-            *node = Node { key, digest: keccak256_words(width, 8 * width, |i| rows.leaf_word(k, i)) };
+            *node = Node {
+                key,
+                digest: keccak256_words(width, 8 * width, |i| rows.leaf_word(k, i)),
+            };
         }
         let mut level_n = n;
         for level in 0..height {

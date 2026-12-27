@@ -2,11 +2,11 @@
 //! parameter table (`Whir.ladder`).
 
 use crate::buf::Buf;
-use crate::data::{
-    INITIAL_REDUCTION, MAX_LOG_INV_RATE, MAX_STACKED_CLAIMS, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS,
-    QUERY_LEVELS, QUERY_TABLE, RESIDUAL_MAX_LOG, SUBSEQUENT_FOLD, SUBSEQUENT_REDUCTION,
-};
 pub use crate::data::{INITIAL_FOLD, LEVEL_CAP, QUERY_CAP};
+use crate::data::{
+    INITIAL_REDUCTION, MAX_LOG_INV_RATE, MAX_STACKED_CLAIMS, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, QUERY_LEVELS,
+    QUERY_TABLE, RESIDUAL_MAX_LOG, SUBSEQUENT_FOLD, SUBSEQUENT_REDUCTION,
+};
 use crate::field::{EW, ONE, ZERO, eq_eval, kinv, kmul, ksquare, multilinear_eval, powers};
 use crate::keccak_gkr::KeccakOutW;
 use crate::layout::{LayoutW, MAX_LOG_STACK, MIN_LOG_STACK, QKECCAK};
@@ -38,11 +38,17 @@ pub struct Level {
 /// table has not one count per level. The geometry is `ladderShape` (`levelsFrom`).
 #[inline(never)]
 pub fn ladder(mu: usize, log_inv_rate: usize) -> Option<([Level; LEVEL_CAP], usize)> {
-    require((MIN_LOG_STACK..=MAX_LOG_STACK).contains(&mu) && (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate))?;
+    require(
+        (MIN_LOG_STACK..=MAX_LOG_STACK).contains(&mu) && (MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE).contains(&log_inv_rate),
+    )?;
     let mut levels = [Level::default(); LEVEL_CAP];
     let mut n = 0;
     let mut push = |fold, rate| -> Option<()> {
-        *levels.get_mut(n)? = Level { fold, log_inv_rate: rate, queries: 0 };
+        *levels.get_mut(n)? = Level {
+            fold,
+            log_inv_rate: rate,
+            queries: 0,
+        };
         n += 1;
         Some(())
     };
@@ -144,7 +150,10 @@ fn subspace_table(mu: usize) -> Option<Buf<(u64, u64), ROOT_CAP>> {
     for (i, v) in layer.iter_mut().enumerate() {
         *v = 1u64 << (i + 1);
     }
-    let mut table = Buf { len: 0, items: [(0u64, 0u64); ROOT_CAP] };
+    let mut table = Buf {
+        len: 0,
+        items: [(0u64, 0u64); ROOT_CAP],
+    };
     table.push((1, kinv(1)))?;
     // `subspaceRoots`: square-and-shift the layer by the last root, pop the next root.
     let (mut last, mut start) = (1u64, 0usize);
@@ -168,7 +177,10 @@ fn subspace_table(mu: usize) -> Option<Buf<(u64, u64), ROOT_CAP>> {
 /// `subspaceAtTable table x`: `What_i(x)`, then `W_(i+1) = W_i² + W_i(β_i)·W_i`.
 #[inline(never)]
 fn subspace_at_table(table: &[(u64, u64)], x: u64) -> Buf<u64, ROOT_CAP> {
-    let mut what = Buf { len: 0, items: [0u64; ROOT_CAP] };
+    let mut what = Buf {
+        len: 0,
+        items: [0u64; ROOT_CAP],
+    };
     let mut w = x;
     for (slot, &(root, inverse)) in what.items.iter_mut().zip(table) {
         *slot = kmul(w, inverse);
@@ -198,7 +210,12 @@ fn novel_eval(coefficients: &[EW], what: &[u64]) -> Option<EW> {
         size *= 2;
     }
     let basis = basis.get(..count.min(size))?;
-    Some(coefficients.iter().zip(basis).fold(ZERO, |acc, (&p, &b)| acc + EW::scale(b, p)))
+    Some(
+        coefficients
+            .iter()
+            .zip(basis)
+            .fold(ZERO, |acc, (&p, &b)| acc + EW::scale(b, p)),
+    )
 }
 
 /// `foldRow`: each round takes adjacent lanes `(v0, v1)` to `v0 + α·(v0 + v1)`.
@@ -238,7 +255,9 @@ fn induced_weight(mu: usize, queries: &[u64], lambda: EW, point: &[EW]) -> Optio
         let product = point
             .iter()
             .zip(what.as_slice())
-            .fold(weight, |product, (&challenge, &value)| product * (ONE + EW::scale(1 ^ value, challenge)));
+            .fold(weight, |product, (&challenge, &value)| {
+                product * (ONE + EW::scale(1 ^ value, challenge))
+            });
         total = total + product;
         weight = weight * lambda;
     }
@@ -292,8 +311,7 @@ impl BasisW<'_> {
         let mut scales = self.scales.iter();
         let mut next = || scales.next().copied().unwrap_or(ZERO);
         let ring = self.layout.placement(QKECCAK);
-        let mut total =
-            next() * ring_claim_weight(ring, self.keccak.point.as_slice(), &self.ring.coefficients, point)?;
+        let mut total = next() * ring_claim_weight(ring, self.keccak.point.as_slice(), &self.ring.coefficients, point)?;
         for c in self.claims.as_slice() {
             if let Some(p) = on_stack(c, self.layout) {
                 total = total + next() * column_weight(p, c.point.as_slice(), self.layout.stack_log, point)?;
@@ -362,7 +380,10 @@ fn final_level(
     let fold_end = w.state.alphas.len;
     let point = w.state.alphas.resize(fold_end + mu)?;
     let claim = t.sumcheck_plain(w.state.claim, 3, point.get_mut(fold_end..)?)?;
-    let mut rotated = Buf { len: 0, items: [ZERO; STACK_CAP] };
+    let mut rotated = Buf {
+        len: 0,
+        items: [ZERO; STACK_CAP],
+    };
     rotated.set(point.get(lane_folds..)?)?;
     rotated.extend(point.get(..lane_folds)?)?;
     let mut weight = basis.eval(rotated.as_slice())?;
@@ -455,7 +476,11 @@ pub fn verify_stacked_opening(
     scales: &mut ScalesW,
     w: &mut WhirW,
 ) -> Option<()> {
-    let placed = claims.as_slice().iter().filter(|c| on_stack(c, layout).is_some()).count();
+    let placed = claims
+        .as_slice()
+        .iter()
+        .filter(|c| on_stack(c, layout).is_some())
+        .count();
     let count = placed + 2;
     require(count <= MAX_STACKED_CLAIMS)?;
     let scale = t.sample_challenge();
@@ -470,7 +495,14 @@ pub fn verify_stacked_opening(
         }
     }
     target = target + next() * ood.value;
-    let basis = BasisW { scales, layout, ring, keccak, claims, ood };
+    let basis = BasisW {
+        scales,
+        layout,
+        ring,
+        keccak,
+        claims,
+        ood,
+    };
     // `verifyWhir`.
     let (levels, n) = ladder(layout.stack_log, log_inv_rate)?;
     let levels = levels.get(..n)?;

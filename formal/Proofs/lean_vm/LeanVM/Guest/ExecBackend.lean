@@ -53,14 +53,14 @@ noncomputable abbrev deployedB : End.Budget := Budget.deployedBudget (vsBoundAt 
 
 /-- **A node within the deployed limits is within the budget**, its children acceptable. -/
 theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHeld s w)
+    (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (heldLeanPcs : LeanPcsStatementsHeld s w)
     (hok : ChildrenOk bytecode iv w) :
     deployedB.size (work s w) ≤ 2 ^ 30 :=
   (Budget.deployedBudget_size_mono (work s w) fun (p : ℕ × ℕ) hp ↦ by
     obtain ⟨ch, hch, rfl⟩ :=
       List.mem_map.mp (show p ∈ w.children.map (childShape bytecode) from hp)
     obtain ⟨h1, h2, h3, h4⟩ := B1.Main.childShape_bounds End.bytecode_length hok hch
-    exact (Budget.vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le).trans (Budget.size_le hlim held heldPcs)
+    exact (Budget.vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le).trans (Budget.size_le hlim held heldLeanPcs)
 
 /-- **An execution's committed size within `sizeOf`**: its memory's log-size within `words`',
 its counts within `instrs`. -/
@@ -136,8 +136,8 @@ theorem guestExecution_complete_of (hB : BackendOk W a) (hR : RunOk W keyed) :
     GuestExecutionComplete := fun s w hrel hlim ↦
   have hok := Child.acceptableChildren End.bytecode_length hrel
   have ⟨t, he, hv, hsz⟩ := execute_guest_of hB hR _ s w hrel
-    (GuestLimits.of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld)
-    hok (budget_of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.pcsStatementsHeld hok)
+    (GuestLimits.of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.leanPcsStatementsHeld)
+    hok (budget_of_limits (hlim.toB hrel) hrel.signatureClaimsHeld hrel.leanPcsStatementsHeld hok)
   ⟨t, he, hv, hsz⟩
 
 end

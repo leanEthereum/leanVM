@@ -11,7 +11,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainHonestBR
 public import LeanVM.Guest.B1.Main.MainPops
 import LeanVM.Guest.B1.Main.MainNoWit
-import LeanVM.Guest.B1.Main.PcsPinAt
+import LeanVM.Guest.B1.Main.LeanPcsPinAt
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
 public import LeanVM.Guest.Memory.NoWitness
 
@@ -124,7 +124,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
   · exact ⟨popOk_true rfl fun _ h => h.2, popOk_true rfl fun _ h => h.2, popOk_true rfl fun _ h => h.2,
       popOk_loop e0 fun _ h => h, popOk_loop e1 fun _ h => h, popOk_loop ec fun _ h => h,
       popOk_loop e2 fun _ h => h, popOk_loop e3 fun _ h => h, popOk_loopS er fun _ h => h.2,
-      popOk_noWit pcsPin_noWit, trivial⟩
+      popOk_noWit leanPcsPin_noWit, trivial⟩
   · split
     · exact ⟨popOk_true rfl fun _ h => h.2, trivial⟩
     · trivial

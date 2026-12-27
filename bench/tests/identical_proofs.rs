@@ -86,19 +86,19 @@ fn every_tier_gives_identical_proofs() {
 /// Every tier gives the build's own claim, commitment included, and opening proof of `2^n` words in leanPCS, which the
 /// verifier accepts.
 #[test]
-fn every_tier_gives_identical_lean_pcs_openings() {
+fn every_tier_gives_identical_lean_pcs_opening_proofs() {
     for n in [16, 20] {
-        let opening = || {
+        let opening_proof = || {
             P::init();
             let words = (0..1u64 << n).map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15)).collect();
             let point: Vec<E> = (0..n).map(|i| E::new(i, i + 1, i + 2)).collect();
             lean_pcs::open(lean_pcs::commit(words), &point)
         };
-        let base = __with_tier(Tier::base, opening);
+        let base = __with_tier(Tier::base, opening_proof);
         assert!(lean_pcs::verify(&base.0, &base.1), "n = {n}");
         for tier in other_tiers() {
             assert!(
-                __with_tier(tier, opening) == base,
+                __with_tier(tier, opening_proof) == base,
                 "{tier:?}: the opening proofs of 2^{n} words differ"
             );
         }

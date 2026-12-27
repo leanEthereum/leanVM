@@ -72,9 +72,9 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
 
 /// `n` opening proofs of distinct polynomials of `2^variables` words, with their claims. Prints what committing and
 /// opening took: the work before the aggregation.
-fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
+fn opening_proofs(n: usize, variables: usize) -> Vec<(lean_pcs::LeanPcsClaim, Vec<u8>)> {
     let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
-    let openings: Vec<_> = (0..n as u64)
+    let opening_proofs: Vec<_> = (0..n as u64)
         .map(|seed| {
             let words = (0..1u64 << variables).map(|i| i ^ seed).collect();
             let point: Vec<verifier::E> = (0..variables as u64)
@@ -84,9 +84,9 @@ fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
             let committed = lean_pcs::commit(words);
             commit_time.push(started.elapsed().as_secs_f64());
             let started = Instant::now();
-            let opening = lean_pcs::open(committed, &point);
+            let opening_proof = lean_pcs::open(committed, &point);
             open_time.push(started.elapsed().as_secs_f64());
-            opening
+            opening_proof
         })
         .collect();
     println!("leanPCS, {} polynomials of 2^{variables} words", pretty_integer(n));
@@ -99,9 +99,9 @@ fn openings(n: usize, variables: usize) -> Vec<(lean_pcs::PcsClaim, Vec<u8>)> {
     }
     println!(
         "  opening proof size          : {:.1} KiB",
-        openings[0].1.len() as f64 / 1024.0
+        opening_proofs[0].1.len() as f64 / 1024.0
     );
-    openings
+    opening_proofs
 }
 
 /// How a benchmark names a leaf of either scheme or of both.
@@ -145,7 +145,7 @@ pub fn run_aggregation(
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
     // The opening proofs of the node's raw statement.
     let raw_lean_pcs = if n_lean_pcs > 0 {
-        openings(n_lean_pcs, lean_pcs_variables)
+        opening_proofs(n_lean_pcs, lean_pcs_variables)
     } else {
         vec![]
     };

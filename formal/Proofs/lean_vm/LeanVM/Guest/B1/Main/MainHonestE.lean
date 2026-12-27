@@ -46,7 +46,7 @@ def MainPredsR.withExact (p : MainPredsR) : MainPredsR where
   P2 := fun rd t => p.P2 rd t ∧ t.Every (ExactAt coreProgram rd)
   P3 := fun rd t => p.P3 rd t ∧ t.Every (ExactAt coreProgram rd)
   Pr := fun rd t => p.Pr rd t ∧ t.Every (ExactAt coreProgram rd)
-  PcsPin := fun rd t => p.PcsPin rd t ∧ t.Every (ExactAt coreProgram rd)
+  LeanPcsPin := fun rd t => p.LeanPcsPin rd t ∧ t.Every (ExactAt coreProgram rd)
   Pd := fun rd t => p.Pd rd t ∧ t.Every (ExactAt coreProgram rd)
   P5 := fun rd t => p.P5 rd t ∧ t.Every (ExactAt coreProgram rd)
   P6 := fun rd t => p.P6 rd t ∧ t.Every (ExactAt coreProgram rd)
@@ -177,7 +177,7 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pws Pvs : ℕ → Tree → 
     rawX := hR.rawX
     rawS := hR.rawS
     rawP := hR.rawP
-    pcsPin := fun hn => ((hg.pcsPin hn).toR.andEvery (everyAll_exact pcsPin_exactFree).everyOn).mono le_rfl
+    leanPcsPin := fun hn => ((hg.leanPcsPin hn).toR.andEvery (everyAll_exact leanPcsPin_exactFree).everyOn).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩
     dv := hR.dv
     kidSt := hR.kidSt

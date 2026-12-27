@@ -4,7 +4,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, QUERY_GRINDING_BITS, VerifierError, WhirConfig, keccak_hash};
 
 use crate::{
-    Commitment, Committed, DIGEST_BYTES, Digest, EXT_BYTES, MAX_VARIABLES, PcsClaim, Replay, ShakePath, VERSION,
+    Commitment, Committed, DIGEST_BYTES, Digest, EXT_BYTES, LeanPcsClaim, MAX_VARIABLES, Replay, ShakePath, VERSION,
     commit, config, open, replay, shake256_320, verify, verify_with,
 };
 
@@ -19,7 +19,7 @@ fn words(n: usize, rng: &mut StdRng) -> Vec<u64> {
 }
 
 /// The claim at a random point on a commitment to random words, and its proof.
-fn prove(n: usize, seed: u64) -> (PcsClaim, Vec<u8>) {
+fn prove(n: usize, seed: u64) -> (LeanPcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed);
     let committed = commit(words(n, &mut rng));
     let commitment = committed.commitment();
@@ -175,7 +175,7 @@ fn a_replay_rejects_what_the_verifier_rejects() {
 /// A claim of another number of coordinates, one of leanPCS's sizes or not, verifies under no proof, and a proof of
 /// another length under no claim; the verifier, the replay and the decoder panic on none.
 #[test]
-fn malformed_openings_never_verify_nor_panic() {
+fn malformed_opening_proofs_never_verify_nor_panic() {
     let (claim, proof) = prove(16, 5);
     let twice = proof.repeat(2);
     for n in [0, 1, 15, 16, 17, 32, 33, 255, 256, 272] {
@@ -187,14 +187,14 @@ fn malformed_openings_never_verify_nor_panic() {
             assert_eq!(verdicts, (honest, honest), "n = {n}, {} bytes", bytes.len());
         }
         // A claim of more than 255 coordinates encodes its count modulo 256, with another length.
-        let decodes = PcsClaim::decode(&other.encode()).is_some();
+        let decodes = LeanPcsClaim::decode(&other.encode()).is_some();
         assert_eq!(decodes, (16..=MAX_VARIABLES).contains(&n), "n = {n}");
     }
 }
 
 /// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's.
 #[test]
-fn an_opening_grinds_the_bits_of_its_levels() {
+fn an_opening_proof_grinds_the_bits_of_its_levels() {
     let mut rng = StdRng::seed_from_u64(11);
     let mut committed = commit(words(16, &mut rng));
     for (index, bits) in committed.config.fold_grinding_bits.iter_mut().enumerate() {
@@ -211,7 +211,7 @@ fn an_opening_grinds_the_bits_of_its_levels() {
 /// A changed out-of-domain value or stored word leaves the oracle as it was. The final sumcheck rejects the opening
 /// proof.
 #[test]
-fn a_false_opening_fails_the_final_check() {
+fn a_false_opening_proof_fails_the_final_check() {
     type Change = fn(&mut Committed);
     let changes: [(&str, Change); 2] = [
         ("a false OOD value", |committed| committed.commitment.ood += E::ONE),
@@ -240,8 +240,8 @@ fn value_limb(b: usize) -> u64 {
     0x0102_0304_0506_0708 + 0x1010_1010_1010_1010 * b as u64
 }
 
-fn claim() -> PcsClaim {
-    PcsClaim {
+fn claim() -> LeanPcsClaim {
+    LeanPcsClaim {
         commitment: Commitment {
             root: Digest([7; DIGEST_BYTES]),
             ood: E::new(2, 3, 0),
@@ -266,7 +266,7 @@ fn the_claim_bytes_follow_the_layout() {
             .flatten(),
     );
     assert_eq!(bytes, expected);
-    assert_eq!(PcsClaim::decode(&bytes), Some(claim));
+    assert_eq!(LeanPcsClaim::decode(&bytes), Some(claim));
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn a_malformed_claim_does_not_decode() {
     };
     let mut version = bytes.clone();
     version[0] = VERSION + 1;
-    assert!(PcsClaim::decode(&with(MAX_VARIABLES)).is_some());
+    assert!(LeanPcsClaim::decode(&with(MAX_VARIABLES)).is_some());
     for (name, bad) in [
         ("a wrong version", version),
         ("one byte more", [&bytes[..], &[0]].concat()),
@@ -290,7 +290,7 @@ fn a_malformed_claim_does_not_decode() {
         ("n above the range", with(MAX_VARIABLES + 1)),
         ("one byte", vec![VERSION]),
     ] {
-        assert_eq!(PcsClaim::decode(&bad), None, "{name}");
+        assert_eq!(LeanPcsClaim::decode(&bad), None, "{name}");
     }
 }
 

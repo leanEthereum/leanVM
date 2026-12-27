@@ -54,7 +54,7 @@ def _root_.LeanVM.Node.NodeRelB (bytecode : List K) (iv : Digest256) (s : NodeSt
   s.deferredClaim.HasBytecodeShape bytecode ∧
   ChildrenProven bytecode iv w ∧
   SignatureClaimsHeld s w ∧
-  PcsStatementsHeld s w ∧
+  LeanPcsStatementsHeld s w ∧
   (match w.daMatrix with
     | some (c, m) => s.claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge
     | none => s.claims.daDigest = zeroDigest ∨ ∃ c ∈ w.children, c.statement.claims.daDigest = s.claims.daDigest) ∧
@@ -97,7 +97,7 @@ theorem _root_.LeanVM.Node.nodeRel_iff {bytecode : List K} {iv : Digest256} {s :
   · intro h
     have hda := h.daDigestHeld
     unfold DaDigestHeld at hda
-    exact ⟨h.hasBytecodeShape, h.childrenProven, h.signatureClaimsHeld, h.pcsStatementsHeld, hda,
+    exact ⟨h.hasBytecodeShape, h.childrenProven, h.signatureClaimsHeld, h.leanPcsStatementsHeld, hda,
       deferredClaimBatched_iff.mp h.deferredClaimBatched⟩
   · rintro ⟨-, h2, hsig, hpcs, hda, hb⟩
     exact .intro hsig hpcs hda h2 (deferredClaimBatched_iff.mpr hb)

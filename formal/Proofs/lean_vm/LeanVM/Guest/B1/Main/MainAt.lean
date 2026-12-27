@@ -225,7 +225,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · rw [hv.gRawX]; exact one_add_isInK _
       · rw [hv.gRawS]; exact one_add_isInK _
       · rw [hv.gRawP]; exact one_add_isInK _
-      · rw [hv.gPcsPin]; exact one_add_isInK _
+      · rw [hv.gLeanPcsPin]; exact one_add_isInK _
       · rw [hv.gKidSt]; exact one_add_isInK _
     · show IsInK (σ (.n (val% «main» "s63#1")))
       rw [hv.gDa]
@@ -375,7 +375,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gDupP, fun _ => ⟨?_, ?_⟩,
         rfl, taken_eq (by omega) hv.gRawX, fun _ => ⟨?_, ?_⟩, rfl,
         taken_eq (by omega) hv.gRawS, fun _ => ⟨?_, ?_⟩, rfl, taken_eq (by omega) hv.gRawP, fun _ => ⟨?_, ?_⟩,
-        rfl, taken_eq (by omega) hv.gPcsPin, fun _ => ⟨?_, ?_⟩, trivial⟩
+        rfl, taken_eq (by omega) hv.gLeanPcsPin, fun _ => ⟨?_, ?_⟩, trivial⟩
       · show [σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "meta[0]"))] = _
         rw [hO (by decide), hO (by decide)]; rfl
       · rw [(q1 rfl).1]; show [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] = _
@@ -408,7 +408,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         rfl
       · rw [(q9 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "pin#2")), σ (.n (val% «main» "pc_slots_g")), σ (.n (val% «main» "pc_table"))] = _
-        rw [hv.cPcsPin, hv.pSlots, hO (by decide)]; rfl
+        rw [hv.cLeanPcsPin, hv.pSlots, hO (by decide)]; rfl
       · rw [(q10 (by assumption)).1]; rfl
     · split
       · rename_i hnd1

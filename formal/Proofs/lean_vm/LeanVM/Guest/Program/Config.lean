@@ -317,7 +317,7 @@ def LIG_RATE_STRIDE : Nat := LIG_N_LOG_SIZES * LIG_MAX_LEVELS
 def LIG_LOG_MSG_COLS_CAP : Nat := LeanVM.Guest.Placeholders.LIG_LOG_MSG_COLS_CAP
 def YR_LOG_CAP : Nat := LeanVM.Guest.Placeholders.YR_LOG_CAP
 
-/-! The query grind, before every level's queries of both openings (a non-final level's lambda rides that message). A leanPCS opening proof also grinds before its fold challenges (PCS_GRIND). -/
+/-! The query grind, before every level's queries of both openings (a non-final level's lambda rides that message). A leanPCS opening proof also grinds before its fold challenges (LEAN_PCS_GRIND). -/
 
 def QUERY_GRIND_BITS : Nat := LeanVM.Guest.Placeholders.QUERY_GRIND_BITS
 /-- the least push depth of an execution of this bytecode -/
@@ -353,7 +353,7 @@ def WIN_TAB_LEN : Nat := 2 ^ WIN_TAB_BITS
 
 def BYTE_VALUES : Nat := 256
 
-/-! Past the patterns, `walk_link`'s and `pcs_parted`'s two tables by a bit b of a path window and the window's g-power g^n: g^(n >> (b + 1)) and g^(2^QW), no window's shift, where bit b of n is 0; 0 and g^(n >> (b + 1)) where it is 1. -/
+/-! Past the patterns, `walk_link`'s and `lean_pcs_parted`'s two tables by a bit b of a path window and the window's g-power g^n: g^(n >> (b + 1)) and g^(2^QW), no window's shift, where bit b of n is 0; 0 and g^(n >> (b + 1)) where it is 1. -/
 
 def SPLIT_TAB : Nat := WIN_TAB_LEN
 def SPLIT_TAB_LEN : Nat := QW * 2 ^ QW
@@ -368,7 +368,7 @@ def LIG_POS_OFF : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_POS_
 /-- every level's, a candidate's one entry -/
 def LIG_POS_TOTAL : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LIG_POS_TOTAL
 
-/-! A query's cells, LIG_POS_CAP apart, above any LIG_POS_TOTAL: its position, its windows' pointer (`decode_query_windows`), the mark of what opened it and its row's fold (`opening_queries`, `pcs_queries`). -/
+/-! A query's cells, LIG_POS_CAP apart, above any LIG_POS_TOTAL: its position, its windows' pointer (`decode_query_windows`), the mark of what opened it and its row's fold (`opening_queries`, `lean_pcs_queries`). -/
 
 def LIG_POS_CAP : Nat := LeanVM.Guest.Placeholders.LIG_POS_CAP
 def Q_WINS : Nat := LIG_POS_CAP
@@ -572,71 +572,71 @@ def MAX_RECURSIONS : Nat := LeanVM.Guest.Placeholders.MAX_RECURSIONS
 
 /-! ## leanPCS opening proofs -/
 
-/-! A leanPCS opening proof is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `pcs_shape` writes a size's levels into a record, a level's cells PCS_LS apart after PCS_HEAD head cells, and the code dispatches on them. The PCS_* tables hold one row per size, sizes from PCS_MIN_VARIABLES, a level's value at size * PCS_MAX_LEVELS + level. -/
+/-! A leanPCS opening proof is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `lean_pcs_shape` writes a size's levels into a record, a level's cells LEAN_PCS_LS apart after LEAN_PCS_HEAD head cells, and the code dispatches on them. The LEAN_PCS_* tables hold one row per size, sizes from LEAN_PCS_MIN_VARIABLES, a level's value at size * LEAN_PCS_MAX_LEVELS + level. -/
 
-def PCS_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_LEVELS
-def PCS_LEVELS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_LEVELS
+def LEAN_PCS_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MAX_LEVELS
+def LEAN_PCS_LEVELS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_LEVELS
 /-- the final polynomial's variables -/
-def PCS_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_YR
+def LEAN_PCS_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_YR
 /-- a level's queries -/
-def PCS_Q : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_Q
+def LEAN_PCS_Q : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_Q
 /-- the words its positions are squeezed from -/
-def PCS_SQZ : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_SQZ
+def LEAN_PCS_SQZ : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_SQZ
 /-- the grind before each of its fold challenges, in bits -/
-def PCS_GRIND : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_GRIND
-/-- its tree's depth and cap depth, as an index into the PCS_PAIR_* tables -/
-def PCS_PAIR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_PAIR
+def LEAN_PCS_GRIND : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_GRIND
+/-- its tree's depth and cap depth, as an index into the LEAN_PCS_PAIR_* tables -/
+def LEAN_PCS_PAIR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_PAIR
 /-- its cap's depth -/
-def PCS_CAPD : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_CAPD
+def LEAN_PCS_CAPD : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_CAPD
 /-- the windows of QW levels its paths walk below the cap -/
-def PCS_W : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_W
+def LEAN_PCS_W : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_W
 /-- its message's variables after its folds -/
-def PCS_MU : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_MU
-def PCS_PAIRS : Nat := LeanVM.Guest.Placeholders.PCS_PAIRS
-def PCS_PAIR_DEPTH : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_PAIR_DEPTH
-def PCS_PAIR_CAP : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_PAIR_CAP
-/-- level 0's fold rounds, the lanes of its rows 2^PCS_FOLD_0 words of K -/
-def PCS_FOLD_0 : Nat := LeanVM.Guest.Placeholders.PCS_FOLD_0
-/-- a later level's, its rows 2^PCS_FOLD words of E -/
-def PCS_FOLD : Nat := LeanVM.Guest.Placeholders.PCS_FOLD
-def PCS_ROW : Nat := 2 ^ PCS_FOLD
-def PCS_ROW_CELLS : Nat := 3 * PCS_ROW / 2
-def PCS_WINDOW_ARMS : Nat := 2 ^ QW
-def PCS_GRIND_ARMS : Nat := LeanVM.Guest.Placeholders.PCS_GRIND_ARMS
+def LEAN_PCS_MU : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_MU
+def LEAN_PCS_PAIRS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_PAIRS
+def LEAN_PCS_PAIR_DEPTH : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_PAIR_DEPTH
+def LEAN_PCS_PAIR_CAP : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_PAIR_CAP
+/-- level 0's fold rounds, the lanes of its rows 2^LEAN_PCS_FOLD_0 words of K -/
+def LEAN_PCS_FOLD_0 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_FOLD_0
+/-- a later level's, its rows 2^LEAN_PCS_FOLD words of E -/
+def LEAN_PCS_FOLD : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_FOLD
+def LEAN_PCS_ROW : Nat := 2 ^ LEAN_PCS_FOLD
+def LEAN_PCS_ROW_CELLS : Nat := 3 * LEAN_PCS_ROW / 2
+def LEAN_PCS_WINDOW_ARMS : Nat := 2 ^ QW
+def LEAN_PCS_GRIND_ARMS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_GRIND_ARMS
 /-- the most windows a path walks -/
-def PCS_WINDOWS : Nat := LeanVM.Guest.Placeholders.PCS_WINDOWS
-/-- the least depth of a cap, of PCS_CAPS depths -/
-def PCS_CAP_MIN : Nat := LeanVM.Guest.Placeholders.PCS_CAP_MIN
-def PCS_CAPS : Nat := LeanVM.Guest.Placeholders.PCS_CAPS
+def LEAN_PCS_WINDOWS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_WINDOWS
+/-- the least depth of a cap, of LEAN_PCS_CAPS depths -/
+def LEAN_PCS_CAP_MIN : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CAP_MIN
+def LEAN_PCS_CAPS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CAPS
 
-/-! A non-final level's message variables are PCS_LEVEL_MU_MIN at least, PCS_MUS values. A level with a zero challenge sums its weights by `level_residual_slow`, which takes the variables in two runs: PCS_SLOW_YR is the second's length. -/
+/-! A non-final level's message variables are LEAN_PCS_LEVEL_MU_MIN at least, LEAN_PCS_MUS values. A level with a zero challenge sums its weights by `level_residual_slow`, which takes the variables in two runs: LEAN_PCS_SLOW_YR is the second's length. -/
 
-def PCS_LEVEL_MU_MIN : Nat := LeanVM.Guest.Placeholders.PCS_LEVEL_MU_MIN
-def PCS_MUS : Nat := LeanVM.Guest.Placeholders.PCS_MUS
-def PCS_MU_CAP : Nat := PCS_LEVEL_MU_MIN + PCS_MUS
-def PCS_SLOW_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.PCS_SLOW_YR
-def PCS_YR_CAP : Nat := LeanVM.Guest.Placeholders.PCS_YR_CAP
+def LEAN_PCS_LEVEL_MU_MIN : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_LEVEL_MU_MIN
+def LEAN_PCS_MUS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MUS
+def LEAN_PCS_MU_CAP : Nat := LEAN_PCS_LEVEL_MU_MIN + LEAN_PCS_MUS
+def LEAN_PCS_SLOW_YR : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_SLOW_YR
+def LEAN_PCS_YR_CAP : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_YR_CAP
 /-- the scalars of an opening proof, zero padded to it -/
-def PCS_STREAM_CAP : Nat := LeanVM.Guest.Placeholders.PCS_STREAM_CAP
-/-- a query count is below 2^PCS_Q_BITS -/
-def PCS_Q_BITS : Nat := LeanVM.Guest.Placeholders.PCS_Q_BITS
+def LEAN_PCS_STREAM_CAP : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_STREAM_CAP
+/-- a query count is below 2^LEAN_PCS_Q_BITS -/
+def LEAN_PCS_Q_BITS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_Q_BITS
 
 /-! What bounds the counts a level's code reads from its shape, each range checked where it is read: its queries, their batches of RES_BATCH, and the words its positions are squeezed from. -/
 
-def PCS_Q_CAP : Nat := 2 ^ PCS_Q_BITS
-def PCS_QB_CAP : Nat := PCS_Q_CAP / RES_BATCH
-def PCS_SQZ_CAP : Nat := LeanVM.Guest.Placeholders.PCS_SQZ_CAP
+def LEAN_PCS_Q_CAP : Nat := 2 ^ LEAN_PCS_Q_BITS
+def LEAN_PCS_QB_CAP : Nat := LEAN_PCS_Q_CAP / RES_BATCH
+def LEAN_PCS_SQZ_CAP : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_SQZ_CAP
 
 /-! The shape record: its head, then a level's cells. -/
 
-def PCS_HEAD : Nat := 3
+def LEAN_PCS_HEAD : Nat := 3
 /-- g^(levels - 2), the levels between the first and the final -/
 def SH_MID : Nat := 0
 /-- g^(the final polynomial's variables - 1) -/
 def SH_YR : Nat := 1
-/-- g^(n - PCS_FOLD_0) -/
+/-- g^(n - LEAN_PCS_FOLD_0) -/
 def SH_REST : Nat := 2
-def PCS_LS : Nat := 10
+def LEAN_PCS_LS : Nat := 10
 /-- g^queries -/
 def LS_Q : Nat := 0
 /-- g^(queries // RES_BATCH) -/
@@ -647,11 +647,11 @@ def LS_QR : Nat := 2
 def LS_SQZ : Nat := 3
 def LS_GRIND : Nat := 4
 def LS_PAIR : Nat := 5
-/-- g^(cap depth - PCS_CAP_MIN) -/
+/-- g^(cap depth - LEAN_PCS_CAP_MIN) -/
 def LS_CAP : Nat := 6
 /-- g^(windows - 1) -/
 def LS_W : Nat := 7
-/-- g^(mu - PCS_LEVEL_MU_MIN) -/
+/-- g^(mu - LEAN_PCS_LEVEL_MU_MIN) -/
 def LS_MUSEL : Nat := 8
 /-- g^mu -/
 def LS_MU : Nat := 9
@@ -671,39 +671,39 @@ def LV_LAM_INV : Nat := 7
 def LV_SCALE : Nat := 8
 /-- its out-of-domain point -/
 def LV_OOD : Nat := 9
-def PCS_LV : Nat := 10
+def LEAN_PCS_LV : Nat := 10
 
 /-! SHAKE256-320: Keccak-f on blocks of 136 bytes, the last padded 0x1F .. 0x80, and a digest the state's lanes 0 to 4. A digest (d0 .. d4) is three cells in the odd layout, (0, d0) (d1, d2) (d3, d4), which a KECCAK writing its state in that layout leaves in the state's first three cells. A path's hinted sibling is in the even layout instead, (d0, d1) (d2, d3) (d4, 0). -/
 
-def PCS_PAD : Nat := 31
-def PCS_PAD_HI : Nat := PCS_PAD * Y_TOWER
-def PCS_CLOSE_HI : Nat := CLOSE * Y_TOWER
+def LEAN_PCS_PAD : Nat := 31
+def LEAN_PCS_PAD_HI : Nat := LEAN_PCS_PAD * Y_TOWER
+def LEAN_PCS_CLOSE_HI : Nat := CLOSE * Y_TOWER
 
-/-! A window's run (`shake_levels`): a block of PCS_BLK cells a level, block r the node entering level r, then, from PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. The block after the last level's is the node above. -/
+/-! A window's run (`shake_levels`): a block of LEAN_PCS_BLK cells a level, block r the node entering level r, then, from LEAN_PCS_SIB, the level's sibling as its cells 0, 2 and 1 and four cells of the level's block. The block after the last level's is the node above. -/
 
-def PCS_BLK : Nat := 20
-def PCS_SIB : Nat := KECCAK_STATE
-def PCS_TOP : Nat := PCS_BLK * QW
-def PCS_RUN : Nat := PCS_TOP + KECCAK_STATE
+def LEAN_PCS_BLK : Nat := 20
+def LEAN_PCS_SIB : Nat := KECCAK_STATE
+def LEAN_PCS_TOP : Nat := LEAN_PCS_BLK * QW
+def LEAN_PCS_RUN : Nat := LEAN_PCS_TOP + KECCAK_STATE
 
 /-! A path's part of a window, its first L levels, 0 < L < QW, is dispatched on 2^L - 2 + the levels' order bits. -/
 
-def PCS_PART_ARMS : Nat := 2 ^ QW - 2
+def LEAN_PCS_PART_ARMS : Nat := 2 ^ QW - 2
 
 /-! A path's record: the runs of the windows it hashes, then its position's windows, its row's fold, its leaf's node, and its rest, g^(the levels below the cap it does not hash): a path hashes the levels from its leaf's up to one, so it has hashed the level d levels below the cap's leaves exactly when its rest is at most d. -/
 
-def REC_WINS : Nat := PCS_WINDOWS
-def REC_FOLD : Nat := PCS_WINDOWS + 1
-def REC_LEAF : Nat := PCS_WINDOWS + 2
-def REC_REST : Nat := PCS_WINDOWS + 3
-def PCS_REC : Nat := PCS_WINDOWS + 4
+def REC_WINS : Nat := LEAN_PCS_WINDOWS
+def REC_FOLD : Nat := LEAN_PCS_WINDOWS + 1
+def REC_LEAF : Nat := LEAN_PCS_WINDOWS + 2
+def REC_REST : Nat := LEAN_PCS_WINDOWS + 3
+def LEAN_PCS_REC : Nat := LEAN_PCS_WINDOWS + 4
 
-/-! A path's tie to the one before it in position order (`pcs_path`): none for the first, two cap leaves, one position, or PCS_TIE_LEVEL + d where the positions part d levels below the cap's leaves, at the level whose node above is the first the two paths share. -/
+/-! A path's tie to the one before it in position order (`lean_pcs_path`): none for the first, two cap leaves, one position, or LEAN_PCS_TIE_LEVEL + d where the positions part d levels below the cap's leaves, at the level whose node above is the first the two paths share. -/
 
-def PCS_TIE_FIRST : Nat := 0
-def PCS_TIE_CAP : Nat := 1
-def PCS_TIE_SAME : Nat := 2
-def PCS_TIE_LEVEL : Nat := 3
+def LEAN_PCS_TIE_FIRST : Nat := 0
+def LEAN_PCS_TIE_CAP : Nat := 1
+def LEAN_PCS_TIE_SAME : Nat := 2
+def LEAN_PCS_TIE_LEVEL : Nat := 3
 
 /-! ## LeanDA -/
 
@@ -735,47 +735,47 @@ def DA_REGION : Nat := DA_SUM + DA_CELLS + 1
 
 /-! ## leanPCS: the claim's constants -/
 
-/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs), and the most claims of a statement. PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input. -/
+/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs), and the most claims of a statement. LEAN_PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input. -/
 
-def PCS_VERSION : Nat := LeanVM.Guest.Placeholders.PCS_VERSION
-def PCS_MIN_VARIABLES : Nat := LeanVM.Guest.Placeholders.PCS_MIN_VARIABLES
-def PCS_MAX_VARIABLES : Nat := LeanVM.Guest.Placeholders.PCS_MAX_VARIABLES
-def PCS_MAX_CLAIMS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_CLAIMS
-def PCS_CLAIM_TAG_0 : Nat := LeanVM.Guest.Placeholders.PCS_CLAIM_TAG_0
-def PCS_CLAIM_TAG_1 : Nat := LeanVM.Guest.Placeholders.PCS_CLAIM_TAG_1
-def PCS_STATEMENT_TAG_0 : Nat := LeanVM.Guest.Placeholders.PCS_STATEMENT_TAG_0
-def PCS_STATEMENT_TAG_1 : Nat := LeanVM.Guest.Placeholders.PCS_STATEMENT_TAG_1
-def PCS_OOD_HEAD : Nat := LeanVM.Guest.Placeholders.PCS_OOD_HEAD
-def PCS_OOD_LEN : Nat := LeanVM.Guest.Placeholders.PCS_OOD_LEN
-def PCS_N_SIZES : Nat := PCS_MAX_VARIABLES - PCS_MIN_VARIABLES + 1
+def LEAN_PCS_VERSION : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_VERSION
+def LEAN_PCS_MIN_VARIABLES : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MIN_VARIABLES
+def LEAN_PCS_MAX_VARIABLES : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MAX_VARIABLES
+def LEAN_PCS_MAX_CLAIMS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MAX_CLAIMS
+def LEAN_PCS_CLAIM_TAG_0 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CLAIM_TAG_0
+def LEAN_PCS_CLAIM_TAG_1 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CLAIM_TAG_1
+def LEAN_PCS_STATEMENT_TAG_0 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_STATEMENT_TAG_0
+def LEAN_PCS_STATEMENT_TAG_1 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_STATEMENT_TAG_1
+def LEAN_PCS_OOD_HEAD : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_OOD_HEAD
+def LEAN_PCS_OOD_LEN : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_OOD_LEN
+def LEAN_PCS_N_SIZES : Nat := LEAN_PCS_MAX_VARIABLES - LEAN_PCS_MIN_VARIABLES + 1
 
-/-! A claim's record (`pcs_claim`): its root's five lanes, its out-of-domain value, its value, the transcript seed's three cells and the claim hash's five lanes. -/
+/-! A claim's record (`lean_pcs_claim`): its root's five lanes, its out-of-domain value, its value, the transcript seed's three cells and the claim hash's five lanes. -/
 
 def CR_ROOT : Nat := 0
 def CR_OOD : Nat := 5
 def CR_VALUE : Nat := 6
 def CR_SEED : Nat := 7
 def CR_HASH : Nat := 10
-def PCS_CLAIM_REC : Nat := 15
+def LEAN_PCS_CLAIM_REC : Nat := 15
 
 /-- ood, the point, the value -/
-def PCS_ELEMS_CAP : Nat := PCS_MAX_VARIABLES + 2
+def LEAN_PCS_ELEMS_CAP : Nat := LEAN_PCS_MAX_VARIABLES + 2
 /-- element pairs, a loop iteration each -/
-def PCS_PAIRS_CAP : Nat := PCS_ELEMS_CAP / 2
+def LEAN_PCS_PAIRS_CAP : Nat := LEAN_PCS_ELEMS_CAP / 2
 /-- a claim's cells the loop writes, three a pair -/
-def PCS_CELLS_CAP : Nat := 2 + 3 * PCS_PAIRS_CAP
+def LEAN_PCS_CELLS_CAP : Nat := 2 + 3 * LEAN_PCS_PAIRS_CAP
 /-- the whole cells of a statement's claim hashes -/
-def PCS_STMT_CELLS : Nat := 5 * PCS_MAX_CLAIMS / 2
+def LEAN_PCS_STMT_CELLS : Nat := 5 * LEAN_PCS_MAX_CLAIMS / 2
 
 /-! The cells of a claim's hashed message: the tag's two, those the element pairs write and the claim's last one. -/
 
-def PCS_MSG_CELLS : Nat := PCS_CELLS_CAP + 3
+def LEAN_PCS_MSG_CELLS : Nat := LEAN_PCS_CELLS_CAP + 3
 
 /-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 33 + 40 k bytes, the state records of their chain, and the tails. -/
 
-def PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * PCS_MAX_VARIABLES) (33 + 40 * PCS_MAX_CLAIMS) / 272
-def PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (PCS_MAX_BLOCK_PAIRS + 1)
-def PCS_TAILS : Nat := 18
+def LEAN_PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * LEAN_PCS_MAX_VARIABLES) (33 + 40 * LEAN_PCS_MAX_CLAIMS) / 272
+def LEAN_PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (LEAN_PCS_MAX_BLOCK_PAIRS + 1)
+def LEAN_PCS_TAILS : Nat := 18
 
 end
 end LeanVM.Guest.Program

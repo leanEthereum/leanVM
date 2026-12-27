@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Main.WordsDefs
-public import LeanVM.Guest.Budget.RawPcsCount
+public import LeanVM.Guest.Budget.RawLeanPcsCount
 public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
@@ -24,7 +24,7 @@ import Mathlib.Tactic.Linarith
 /-!
 # `main`'s words, linear in the work
 
-Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their opening proofs; the loop's words are `Budget/RawPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
+Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their opening proofs; the loop's words are `Budget/RawLeanPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -188,7 +188,7 @@ theorem sum_range_getD : ∀ l : List ℕ, ∑ i ∈ Finset.range l.length, l.ge
 
 theorem kid_counts (w : NodeWitness) (c : ℕ) : hEx w c + hEs w c + hEp w c =
     (w.children.map fun ch => ch.statement.claims.xmss.length +
-      ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).getD c 0 := by
+      ch.statement.claims.sphincs.length + ch.statement.claims.leanPcs.length).getD c 0 := by
   simp only [hEx, hEs, hEp, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases w.children[c]? <;> rfl
 
@@ -219,7 +219,7 @@ theorem kidStB_le {s : NodeStatement} {w : NodeWitness} (hnc : w.children.length
       (End.work s w).childClaims := by
     simp only [kid_counts]
     rw [show w.children.length = (w.children.map fun ch => ch.statement.claims.xmss.length +
-      ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).length by simp, sum_range_getD]
+      ch.statement.claims.sphincs.length + ch.statement.claims.leanPcs.length).length by simp, sum_range_getD]
     simp only [End.work]
   rw [hcc] at hs'
   simp only [Nat.zero_add] at h
@@ -315,9 +315,9 @@ theorem sum_childBv (Bvf : ℕ → ℕ → ℕ) (s : NodeStatement) (w : NodeWit
 
 /-- **`main`'s words budget**, linear in the work: `main`'s frame and buffers, `exponent_tables`',
 and each callee's frame and bound, child `c`'s `verify_sub` within `Bvf` at its announced stack log
-and rate, a raw leanPCS statement's `verify_lean_pcs_statement` within `pcsW` and `pcsWS` per
+and rate, a raw leanPCS statement's `verify_lean_pcs_statement` within `leanPcsW` and `leanPcsWS` per
 opening proof. -/
-def mainWords (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) : End.Linear where
+def mainWords (Bvf : ℕ → ℕ → ℕ) (leanPcsW leanPcsWS : ℕ) : End.Linear where
   base := fs fn_idx% «main» + 27 + fs fn_idx% «exponent_tables» +
     3 * (clC fs SB + fs fn_idx% «claim_list_digest») +
     fs fn_idx% «main_loop0» + fs fn_idx% «main_loop1» + fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» +
@@ -331,8 +331,8 @@ def mainWords (Bvf : ℕ → ℕ → ℕ) (pcsW pcsWS : ℕ) : End.Linear where
     iterK fs SK fn_idx% «main_loop6»
   rawXmss := iterK fs SK fn_idx% «main_loop3»
   rawSphincs := iterK fs SK fn_idx% «main_loop4»
-  rawPcs := fs fn_idx% «main_loop5» + pcsW
-  rawPcsOpenings := pcsWS
+  rawLeanPcs := fs fn_idx% «main_loop5» + leanPcsW
+  rawLeanPcsOpeningProofs := leanPcsWS
   rawDa := dvC fs SB + fs fn_idx% «da_verify»
   rawDaRows := dvS fs SK
   rawDaPad := dvP fs SB SK
@@ -400,17 +400,17 @@ theorem kidsBoundL_mKids (htk : ∀ f, fs (tailKey f) ≤ fs f) (m : MainIn) (L 
     linarith
 
 /-- **`main`'s words on the honest run within the budget**, child `c`'s `verify_sub` within
-`childBv Bvf w c`, raw leanPCS statement `j`'s `verify_lean_pcs_statement` within `Bw j`, itself within `pcsW` and
-`pcsWS` per opening proof of the statement. -/
-theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : ℕ}
+`childBv Bvf w c`, raw leanPCS statement `j`'s `verify_lean_pcs_statement` within `Bw j`, itself within `leanPcsW` and
+`leanPcsWS` per opening proof of the statement. -/
+theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {leanPcsW leanPcsWS : ℕ}
     (htk : ∀ f, fs (tailKey f) ≤ fs f) {bytecode : List K} {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hq : ∀ j (hj : j < w.rawPcs.length), Bw j ≤ pcsW + pcsWS * w.rawPcs[j].2.length) :
-    Bmain fs SB SK Bw (childBv Bvf w) 0 iv s w ≤ (mainWords fs SB SK Bvf pcsW pcsWS).eval (End.work s w) := by
+    (hq : ∀ j (hj : j < w.rawLeanPcs.length), Bw j ≤ leanPcsW + leanPcsWS * w.rawLeanPcs[j].2.length) :
+    Bmain fs SB SK Bw (childBv Bvf w) 0 iv s w ≤ (mainWords fs SB SK Bvf leanPcsW leanPcsWS).eval (End.work s w) := by
   have hmsz := mSizes_sum iv s w
   have hX := clB_le fs SB SK htk s.claims.xmss.length
   have hS := clB_le fs SB SK htk s.claims.sphincs.length
-  have hP := clB_le fs SB SK htk s.claims.pcs.length
+  have hP := clB_le fs SB SK htk s.claims.leanPcs.length
   have hD := hDvB_le fs SB SK hr
   have hcov := coverage_eq (s := s) (w := w)
   simp only [List.length_append] at hcov
@@ -432,7 +432,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
       (Nat.mul_le_mul_left _ h3)) ?_
     rw [← Nat.add_mul, ← Nat.add_mul]
     exact Nat.mul_le_mul_right _ (by omega)
-  have c4 : (s.claims.pcs.length + (pPlan s w).duplicates.length) * iterK fs SK fn_idx% «main_loop6» ≤
+  have c4 : (s.claims.leanPcs.length + (pPlan s w).duplicates.length) * iterK fs SK fn_idx% «main_loop6» ≤
       Coverage.planSlots s w * iterK fs SK fn_idx% «main_loop6» :=
     Nat.mul_le_mul_right _ (by omega)
   have hK := kidsBoundL_mKids fs SB SK htk (hm fs 0 iv s w) (hLmain fs 0 iv s w)
@@ -444,25 +444,25 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
     (mBs fs SB SK (hm fs 0 iv s w) (mainBsH fs SB SK Bw (childBv Bvf w) s w)) = KB at hK hB
   rw [hB]
   have hd : (hm fs 0 iv s w).nd ≤ 1 := (hData_bounds hl fs 0).nd
-  have hcl : s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length ≤ (End.work s w).declared := by
+  have hcl : s.claims.xmss.length + s.claims.sphincs.length + s.claims.leanPcs.length ≤ (End.work s w).declared := by
     simp only [End.work]; omega
   have hcl2 := Nat.mul_le_mul_right (clS fs SK) hcl
   have hcov' : Coverage.planSlots s w = (End.work s w).coverage := rfl
   have e1 : (hm fs 0 iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have e2 : (hm fs 0 iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have e2p : (hm fs 0 iv s w).npd = (pPlan s w).duplicates.length := rfl
-  have e2q : (hm fs 0 iv s w).npc = s.claims.pcs.length := rfl
+  have e2q : (hm fs 0 iv s w).npc = s.claims.leanPcs.length := rfl
   have e3 : (hm fs 0 iv s w).nrx = (End.work s w).rawXmss := rfl
   have e4 : (hm fs 0 iv s w).nrs = (End.work s w).rawSphincs := rfl
-  have e5 : (hm fs 0 iv s w).nrp = (End.work s w).rawPcs := rfl
-  have e5' : w.rawPcs.length = (End.work s w).rawPcs := rfl
+  have e5 : (hm fs 0 iv s w).nrp = (End.work s w).rawLeanPcs := rfl
+  have e5' : w.rawLeanPcs.length = (End.work s w).rawLeanPcs := rfl
   have e6 : w.children.length = (End.work s w).children := rfl
   have e7 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Bx = B1.Digest.clB fs SB SK s.claims.xmss.length :=
     rfl
   have e8 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Bs =
       B1.Digest.clB fs SB SK s.claims.sphincs.length := rfl
   have e8p : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Bp =
-      B1.Digest.clB fs SB SK s.claims.pcs.length := rfl
+      B1.Digest.clB fs SB SK s.claims.leanPcs.length := rfl
   have e9 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Bd = hDvB fs SB SK w := rfl
   have e10 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Ba = aggB fs SB SK w.children.length := rfl
   have e11 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B5 = kidStB fs SB
@@ -471,15 +471,15 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
       (fun c => B1.Digest.ccBM fs SB (hMonoP s w c) (hKid s w c).ep) w := rfl
   have e12 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).B6 = kidPfB fs (childBv Bvf w) w := rfl
   have e13 : (mainBsH fs SB SK Bw (childBv Bvf w) s w).Br =
-      lpB fs Bw (End.work s w).rawPcs := rfl
+      lpB fs Bw (End.work s w).rawLeanPcs := rfl
   rw [e1, e2, e2p, e2q, e3, e4, e5, e7, e8, e8p, e9, e10, e11, e12, e13] at hK
   rw [hcov'] at c123 c4 hmsz
   rw [e6] at hmsz
   simp only [End.Linear.eval, mainWords, kidStA0, kidPfA0]
   have r1 : clS fs SK * (End.work s w).declared = (End.work s w).declared * clS fs SK := Nat.mul_comm _ _
-  have r2 : (s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length) * clS fs SK =
+  have r2 : (s.claims.xmss.length + s.claims.sphincs.length + s.claims.leanPcs.length) * clS fs SK =
       s.claims.xmss.length * clS fs SK + s.claims.sphincs.length * clS fs SK +
-        s.claims.pcs.length * clS fs SK := by ring
+        s.claims.leanPcs.length * clS fs SK := by ring
   have r3 : (B1.Digest.slotCells +
       max (iterK fs SK fn_idx% «main_loop0») (max (iterK fs SK fn_idx% «main_loop1») (iterK fs SK fn_idx% «main_loop2»)) +
       iterK fs SK fn_idx% «main_loop6») * (End.work s w).coverage =
@@ -504,20 +504,20 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) {Bw : ℕ → ℕ} {pcsW pcsWS : �
   have r7 : (53 + kidStA1 fs SB + fs fn_idx% «main_loop8» + agA1 fs SK) * (End.work s w).children =
       53 * (End.work s w).children + (End.work s w).children * kidStA1 fs SB +
         (End.work s w).children * fs fn_idx% «main_loop8» + agA1 fs SK * (End.work s w).children := by ring
-  have r10 : (fs fn_idx% «main_loop5» + pcsW) * (End.work s w).rawPcs =
-      (End.work s w).rawPcs * fs fn_idx% «main_loop5» + (End.work s w).rawPcs * pcsW := by ring
+  have r10 : (fs fn_idx% «main_loop5» + leanPcsW) * (End.work s w).rawLeanPcs =
+      (End.work s w).rawLeanPcs * fs fn_idx% «main_loop5» + (End.work s w).rawLeanPcs * leanPcsW := by ring
   -- the raw leanPCS statement's loop, entered or not
-  have hRaw : (if (End.work s w).rawPcs = 0 then rawPA0 fs else lpB fs Bw (End.work s w).rawPcs) ≤
-      rawPA0 fs + (End.work s w).rawPcs * fs fn_idx% «main_loop5» + (End.work s w).rawPcs * pcsW +
-        pcsWS * (End.work s w).rawPcsOpenings := by
+  have hRaw : (if (End.work s w).rawLeanPcs = 0 then rawPA0 fs else lpB fs Bw (End.work s w).rawLeanPcs) ≤
+      rawPA0 fs + (End.work s w).rawLeanPcs * fs fn_idx% «main_loop5» + (End.work s w).rawLeanPcs * leanPcsW +
+        leanPcsWS * (End.work s w).rawLeanPcsOpeningProofs := by
     split_ifs with h0
     · omega
-    · have h1 := Budget.lpB_le fs Bw (n := (End.work s w).rawPcs) h0
-      have h2 := sum_range_le_affine (fun p => p.2.length) pcsW pcsWS w.rawPcs Bw hq
-      have e : (w.rawPcs.map fun p => p.2.length).sum = (End.work s w).rawPcsOpenings := rfl
+    · have h1 := Budget.lpB_le fs Bw (n := (End.work s w).rawLeanPcs) h0
+      have h2 := sum_range_le_affine (fun p => p.2.length) leanPcsW leanPcsWS w.rawLeanPcs Bw hq
+      have e : (w.rawLeanPcs.map fun p => p.2.length).sum = (End.work s w).rawLeanPcsOpeningProofs := rfl
       rw [e, e5'] at h2
       omega
-  generalize (if (End.work s w).rawPcs = 0 then rawPA0 fs else lpB fs Bw (End.work s w).rawPcs) = RB at hK hRaw
+  generalize (if (End.work s w).rawLeanPcs = 0 then rawPA0 fs else lpB fs Bw (End.work s w).rawLeanPcs) = RB at hK hRaw
   have t4 := htk fn_idx% «main_loop7»
   have t5 := htk fn_idx% «main_loop8»
   by_cases hnc : w.children.length = 0

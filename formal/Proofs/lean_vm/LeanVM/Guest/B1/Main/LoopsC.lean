@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Main.Loops2
 public import LeanVM.Guest.B1.Main.KidStatements
 public import LeanVM.Guest.B1.Main.KidProofs
-public import LeanVM.Guest.B1.Main.LoopPcs
+public import LeanVM.Guest.B1.Main.LoopLeanPcs
 public import LeanVM.Guest.B1.Main.Unfolds
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.Sig.XmssSig
@@ -100,7 +100,7 @@ theorem rawSOut_of_body {C : CallRel} {rd : Reader}
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List OpenedPcsClaim)
+    (wP : List E → List OpenedLeanPcsClaim)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the
@@ -111,10 +111,10 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   (`RawSOut`). -/
   sphincs : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2
   /-- A raw leanPCS statement's check with the window table `bb0`, the tables at it
-  (`Pcs.PcsPre`): the first three cells at `slot` hold the statement of the claims and opening proofs
-  `wP [slot, bb0]` and every opening proof is accepted (`Pcs.PcsStatementOut`). -/
-  pcs : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] [] →
-    Pcs.PcsPre rd [slot, bb0] → Pcs.PcsStatementOut rd slot (wP [slot, bb0])
+  (`LeanPcs.LeanPcsPre`): the first three cells at `slot` hold the statement of the claims and opening proofs
+  `wP [slot, bb0]` and every opening proof is accepted (`LeanPcs.LeanPcsStatementOut`). -/
+  leanPcs : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] [] →
+    LeanPcs.LeanPcsPre rd [slot, bb0] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, bb0])
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →

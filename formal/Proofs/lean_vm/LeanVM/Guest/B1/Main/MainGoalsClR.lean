@@ -106,16 +106,16 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ 
 `q.pp`, the list's honest pushes. -/
 theorem mainGoalClPR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
-    (hq : ∀ rd, q.pp rd = Hints.listPushes "claims" (s.claims.pcs.map pCells)) :
+    (hq : ∀ rd, q.pp rd = Hints.listPushes "claims" (s.claims.leanPcs.map pCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc]
       (Returns (digestCells (hm fs fp iv s w).pd)) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Pp
       (mainBsH fs SB SK Bw Bv s w).Bp := by
   refine CompleteAtDTB.withPops (mainGoalClPTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
-  have hr := slotRows_slotsAt (f := pCells) pcsStatementCells_length (mf_reads fs fp iv s w hM (i := 2) (by omega))
+  have hr := slotRows_slotsAt (f := pCells) leanPcsStatementCells_length (mf_reads fs fp iv s w hM (i := 2) (by omega))
   rw [hq]
-  exact cl_pops_honest (fun c _ => pcsStatementCells_length c) (declared_lt s w hL).2.2 hr hv hT.1
+  exact cl_pops_honest (fun c _ => leanPcsStatementCells_length c) (declared_lt s w hL).2.2 hr hv hT.1
 
 /-- `MainSegs.cx` for `q.px` the leanXMSS list's pushes. -/
 theorem mainSegs_cx {q : MainPops}
@@ -131,8 +131,8 @@ theorem mainSegs_cs {q : MainPops}
 
 /-- `MainSegs.cp` for `q.pp` the leanPCS list's pushes. -/
 theorem mainSegs_cp {q : MainPops}
-    (hq : ∀ rd, q.pp rd = Hints.listPushes "claims" (s.claims.pcs.map pCells)) (rd : Reader) :
-    SameStreams (q.pp rd) (Hints.listPushes "claims" (s.claims.pcs.map pCells)) :=
+    (hq : ∀ rd, q.pp rd = Hints.listPushes "claims" (s.claims.leanPcs.map pCells)) (rd : Reader) :
+    SameStreams (q.pp rd) (Hints.listPushes "claims" (s.claims.leanPcs.map pCells)) :=
   SameStreams.of_eq (hq rd)
 
 end

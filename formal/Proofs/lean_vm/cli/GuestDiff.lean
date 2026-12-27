@@ -91,11 +91,11 @@ def nodeRel (c : Case) : List (String × Bool) :=
   held w.children "leanSPHINCS" "signature" s.claims.sphincs w.sphincsSignatures (fun cl σ
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
-  w.pcsClaims.zipIdx.map (fun (opened, i) =>
-    (s!"leanPCS raw opening proof {i} verifies", LeanPcs.verify opened.claim opened.opening)) ++
-  held w.children "leanPCS" "statement" s.claims.pcs
-    ((LeanPcs.statement (w.pcsClaims.map (·.claim))).toList.map (·, ())) (fun _ _ => true)
-    (·.statement.claims.pcs) ++
+  w.leanPcsClaims.zipIdx.map (fun (opened, i) =>
+    (s!"leanPCS raw opening proof {i} verifies", LeanPcs.verify opened.claim opened.openingProof)) ++
+  held w.children "leanPCS" "statement" s.claims.leanPcs
+    ((LeanPcs.statement (w.leanPcsClaims.map (·.claim))).toList.map (·, ())) (fun _ _ => true)
+    (·.statement.claims.leanPcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
       [("the DA digest is the directly checked claim's", digestEq s.claims.daDigest
@@ -124,9 +124,9 @@ def limits (c : Case) : List (String × Bool) :=
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
         w.xmssSignatures.length w.sphincsSignatures.length
-        w.pcsClaims.length
+        w.leanPcsClaims.length
         (w.children.map fun ch => ch.statement.claims.xmss.length +
-          ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).sum ≤ nodeBudget)] :
+          ch.statement.claims.sphincs.length + ch.statement.claims.leanPcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))
 
 def showLimbs (x : E) : String :=
@@ -213,7 +213,7 @@ def main (args : List String) : IO UInt32 := do
     let c ← readCase path
     IO.println s!"case {c.name} ({path}): {c.witness.children.length} children, \
       {c.statement.claims.xmss.length} leanXMSS, {c.statement.claims.sphincs.length} leanSPHINCS, \
-      {c.statement.claims.pcs.length} leanPCS ({c.witness.pcsClaims.length} raw claims), \
+      {c.statement.claims.leanPcs.length} leanPCS ({c.witness.leanPcsClaims.length} raw claims), \
       {if c.witness.daMatrix.isSome then "a blob matrix" else "no blob matrix"}, DA digest \
       {if c.statement.claims.daDigest == zeroDigest then "zero" else "nonzero"}, read in {(← IO.monoMsNow) - start} ms"
     let report := fun (what : String) (problem : Option String) (time : Nat) => do

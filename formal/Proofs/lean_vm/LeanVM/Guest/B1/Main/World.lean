@@ -156,35 +156,35 @@ theorem claimAt_tops {p : E} {o : ℕ} {cl : Claim} (hc : Canonical cl) (h : Sig
     simpa using hc ⟨c, hc'⟩⟩
 
 /-- The cells a raw leanPCS check writes are cells of bytes: their top limbs are zero. -/
-theorem pcsWritten_tops (st : LeanPcs.Statement) : ∀ x ∈ Pcs.pcsWritten st, x.limb 2 = 0 := by
-  rw [Pcs.pcsWritten_eq]
+theorem leanPcsWritten_tops (st : LeanPcs.Statement) : ∀ x ∈ LeanPcs.leanPcsWritten st, x.limb 2 = 0 := by
+  rw [LeanPcs.leanPcsWritten_eq]
   intro x hx
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   rfl
 
 /-- **The five claim cells of a raw leanPCS statement's slot have zero top limbs**: the three its check
 writes, and the two zeros its iteration writes. -/
-theorem pcsOut_tops {p : E} {o : ℕ} {w : List OpenedPcsClaim} (h : Pcs.PcsStatementOut rd (p * gen ^ o) w)
+theorem leanPcsOut_tops {p : E} {o : ℕ} {w : List OpenedLeanPcsClaim} (h : LeanPcs.LeanPcsStatementOut rd (p * gen ^ o) w)
     (h3 : LoadHolds rd p (o + 3) 0) (h4 : LoadHolds rd p (o + 4) 0) :
     ∀ c < claimCells, ∃ x, LoadHolds rd p (o + c) x ∧ x.limb 2 = 0 := by
   obtain ⟨st, -, hr, -⟩ := h
-  have hl := Pcs.length_pcsWritten st
+  have hl := LeanPcs.length_leanPcsWritten st
   intro c hc
   rcases (show c < 3 ∨ c = 3 ∨ c = 4 by simp only [claimCells] at hc; omega) with h | rfl | rfl
   · exact ⟨_, (loadHolds_mul_gen_pow _ _ _ _ _).mp (hr c (by omega)),
-      pcsWritten_tops st _ (List.getElem_mem _)⟩
+      leanPcsWritten_tops st _ (List.getElem_mem _)⟩
   · exact ⟨0, h3, limb_zero 2⟩
   · exact ⟨0, h4, limb_zero 2⟩
 
 variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-  {wP : List E → List OpenedPcsClaim}
+  {wP : List E → List OpenedLeanPcsClaim}
 
 /-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its
 mark, and what its check gives: the claim and signature (`wX`, `wS`), or the statement of the claims and
 opening proofs `wP` names at its check's words, in the first three cells of the slot there, every opening proof accepted
-(`Pcs.PcsStatementOut`). -/
+(`LeanPcs.LeanPcsStatementOut`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
-    (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List OpenedPcsClaim)
+    (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List OpenedLeanPcsClaim)
     (rx rs rp : ℕ → ℕ) : Prop where
   x : ∀ i < lg σ 2, WindowAt rd (σ (.n (val% «main» "lx_table"))) (LXS σ) (rx i) (markE * gen ^ i) ∧
     Sig.XmssOut rd (σ (.n (val% «main» "lx_table")) * gen ^ rx i) (wX (gen ^ i :: rawXArgs σ)).1
@@ -195,7 +195,7 @@ structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × Le
       (wS (gen ^ j :: rawSArgs σ)).1.2 (wS (gen ^ j :: rawSArgs σ)).2
   p : ∀ j < lg σ 8, WindowAt rd (σ (.n (val% «main» "pc_table"))) (LPS σ) (rp j)
       (markE * gen ^ (lg σ 2 + lg σ 5 + j)) ∧
-    Pcs.PcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ rp j)
+    LeanPcs.LeanPcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ rp j)
       (wP [σ (.n (val% «main» "pc_table")) * gen ^ rp j, tabsW σ])
 
 /-- **The raw checks' windows**, from the three raw loops' iterations and the checks' contracts. -/
@@ -203,7 +203,7 @@ theorem raw_slots (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → RawXOut C rd args (wX args).1 (wX args).2)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2)
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
-      Pcs.PcsPre rd [slot, tabsW σ] → Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ])) :
+      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ])) :
     ∃ rx rs rp : ℕ → ℕ, RawSlots rd σ wX wS wP rx rs rp := by
   have hT := total_lt MF
   obtain ⟨eX, eS, eP⟩ := regions_eq σ
@@ -225,14 +225,14 @@ theorem raw_slots (hm : MemOk rd) (MF : MainFacts C rd σ)
       claimAt_tops (LeanSphincsClaim.canonical_toClaim _) (claimAt_of_sphincsOut h3)⟩, h3⟩
   have hp : ∀ j, j < lg σ 8 → ∃ o,
       WindowAt rd (σ (.n (val% «main» "pc_table"))) (LPS σ) o (markE * gen ^ (lg σ 2 + lg σ 5 + j)) ∧
-      Pcs.PcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ o)
+      LeanPcs.LeanPcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ o)
         (wP [σ (.n (val% «main» "pc_table")) * gen ^ o, tabsW σ]) := fun j hj => by
     obtain ⟨o, h1, h3, h4, hmk, hcall⟩ := MF.rawp j hj
-    have hpre : Pcs.PcsPre rd [σ (.n (val% «main» "pc_table")) * gen ^ o, tabsW σ] := by
-      rw [tabsW, word_winTab]; exact Pcs.pcsPre_of_exp MF.win MF.split
+    have hpre : LeanPcs.LeanPcsPre rd [σ (.n (val% «main» "pc_table")) * gen ^ o, tabsW σ] := by
+      rw [tabsW, word_winTab]; exact LeanPcs.leanPcsPre_of_exp MF.win MF.split
     have hout := hP _ hcall hpre
     rw [MF.pcm, mul_assoc, ← pow_add] at hmk
-    exact ⟨o, ⟨atMostLog_le (by simp only [slotCells]; omega) MF.pcl h1, hmk, pcsOut_tops hout h3 h4⟩,
+    exact ⟨o, ⟨atMostLog_le (by simp only [slotCells]; omega) MF.pcl h1, hmk, leanPcsOut_tops hout h3 h4⟩,
       hout⟩
   choose! rx hrx using hx
   choose! rs hrs using hs

@@ -6,7 +6,7 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Ram.Decoder.CompiledSigs
 public import LeanVM.Ram.Decoder.CompiledReplay
 public import LeanVM.Ram.Decoder.CompiledLog
-public import LeanVM.Ram.Decoder.CompiledPcs
+public import LeanVM.Ram.Decoder.CompiledLeanPcs
 import LeanVM.Guest.Fast.DiscreteLog
 import LeanVM.Ram.Compiler
 
@@ -45,7 +45,7 @@ ram_compile rawXmssRC := @rawXmssR
 
 ram_compile rawSphincsRC := @rawSphincsR
 
-ram_compile rawPcsClaimsRC := @rawPcsClaimsR
+ram_compile rawLeanPcsClaimsRC := @rawLeanPcsClaimsR
 
 ram_compile daOptRC := @daOptR
 

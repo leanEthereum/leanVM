@@ -239,12 +239,12 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     exact B1.Main.main_every hv hT hc
 
 /-- **`main` is complete within `mainBudget`, with its pops, every node exact**: raw leanPCS statement `j`'s
-`verify_lean_pcs_statement` words `Bw s w j` within `pcsW` and `pcsWS` per opening proof, its tree
+`verify_lean_pcs_statement` words `Bw s w j` within `leanPcsW` and `leanPcsWS` per opening proof, its tree
 of the shape of a statement at its claims' sizes. -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     {SB SK : FnId → ℕ} {Pws : NodeStatement → NodeWitness → ℕ → Tree → Prop}
     {Bw : NodeStatement → NodeWitness → ℕ → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
-    {pcsW pcsWS : ℕ} {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
+    {leanPcsW leanPcsWS : ℕ} {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
     (hfs : 2 ≤ fs fn_idx% «main»)
     (het : B1.Main.EtPlaced fs cert) (hS : MainStatics fs SB SK)
@@ -268,10 +268,10 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ω op) + jt op) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
-    (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.rawPcs.length),
-      Bw s w j ≤ pcsW + pcsWS * w.rawPcs[j].2.length)
-    (hPw : ∀ s w j (hj : j < w.rawPcs.length) (t : Tree), Pws s w j t →
-      (statementShp (claimSizes (w.rawPcs[j].2.map (·.claim)))).Holds coreProgram t)
+    (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.rawLeanPcs.length),
+      Bw s w j ≤ leanPcsW + leanPcsWS * w.rawLeanPcs[j].2.length)
+    (hPw : ∀ s w j (hj : j < w.rawLeanPcs.length) (t : Tree), Pws s w j t →
+      (statementShp (claimSizes (w.rawLeanPcs[j].2.map (·.claim)))).Holds coreProgram t)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
@@ -280,15 +280,15 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop8) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T6 t →
         t.weight (ω op) ≤ kidPfLin (v5 op) (work s w)) :
-    MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf pcsW pcsWS ω H c5 s5 v5 jt) :=
+    MainCompletePE fs cert cnt (mainBudget fs SB SK Bvf leanPcsW leanPcsWS ω H c5 s5 v5 jt) :=
   mainComplete_of_mainPE fs cert cnt _ ω jt H hfs het hS hPS hR hRE hag hseg hcnt
     (fun op s _ => (H op).clA + (H op).clS * s.claims.xmss.length)
     (fun op s _ => (H op).clA + (H op).clS * s.claims.sphincs.length)
-    (fun op s _ => (H op).clA + (H op).clS * s.claims.pcs.length)
+    (fun op s _ => (H op).clA + (H op).clS * s.claims.leanPcs.length)
     (fun op s w => (H op).dvA + (H op).dvR * (work s w).rawDaRows +
       (H op).dvP * (work s w).rawDaPad)
-    (fun op s w => (ω op fn_idx% main_loop5 + (H op).pcsA) * (work s w).rawPcs +
-      (H op).pcsS * (work s w).rawPcsOpenings)
+    (fun op s w => (ω op fn_idx% main_loop5 + (H op).leanPcsA) * (work s w).rawLeanPcs +
+      (H op).leanPcsS * (work s w).rawLeanPcsOpeningProofs)
     (fun op s w => kidStLin (c5 op) (s5 op) (work s w)) (fun op s w => kidPfLin (v5 op) (work s w))
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
       clHonest_weight (H op) (n := s.claims.xmss.length) (claims_lt hl).1
@@ -297,7 +297,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       clHonest_weight (H op) (n := s.claims.sphincs.length)
         (claims_lt hl).2.1 rd t args rets hn hv hb hT)
     (fun _ s _ _ hl op rd t args rets hn hv hb hT =>
-      clHonest_weight (H op) (n := s.claims.pcs.length)
+      clHonest_weight (H op) (n := s.claims.leanPcs.length)
         (claims_lt hl).2.2 rd t args rets hn hv hb hT)
     (fun _ _ _ hr _ hnd op rd t args rets hn hv hb hT =>
       dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT)
@@ -312,9 +312,9 @@ end LeanVM.Guest.Budget
 /-!
 # `main` within the deployed budget, every node exact
 
-`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw leanPCS statement's loop and the children's loops complete by trees of their predicates whose every node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw leanPCS statement's loop's and the children's loops' route R forms their E forms'; a raw statement's words and shape by `deployedPcsB_le` and `deployedPcsT_shape`.
+`MainExactHyp` (`ClosedDefs.lean`): at the deployed instance, `main_loop3`, `main_loop4`, the raw leanPCS statement's loop and the children's loops complete by trees of their predicates whose every node is exact (`MainGoalsRE`). `mainCompletePE_deployed`: `MainCompletePE` within the deployed budget, from it; `aggregate_claims` by `mainGoalsRR_agE`, the other callees exact for free, the raw leanPCS statement's loop's and the children's loops' route R forms their E forms'; a raw statement's words and shape by `deployedLeanPcsB_le` and `deployedLeanPcsT_shape`.
 
-`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`Pcs.PcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`rawX_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statement's loop by `mainGoalsRE_rawP`, the children's loops by `mainGoalsRR_kidStE` and `mainGoalsRR_kidPfE`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
+`VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHyp_of_vs`: `MainExactHyp` from it and from `verify_lean_pcs_statement`'s completeness on a raw statement (`LeanPcs.LeanPcsCompleteW` at the deployed instance, a hypothesis), `main_loop3` exact for free (`rawX_exactFree`, checked by chunks), `main_loop4` by `mainGoalsRE_rawS`, the raw leanPCS statement's loop by `mainGoalsRE_rawP`, the children's loops by `mainGoalsRR_kidStE` and `mainGoalsRR_kidPfE`; `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`).
 -/
 
 namespace LeanVM.Guest.Budget
@@ -330,27 +330,27 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
-/-- **A raw leanPCS statement's words at the deployed instance**, within `Count.pcsStmtW` and `Count.pcsClaimW` per
+/-- **A raw leanPCS statement's words at the deployed instance**, within `Count.leanPcsStmtW` and `Count.leanPcsClaimW` per
 opening proof. -/
-theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
-    {j : ℕ} (hj : j < w.rawPcs.length) :
-    deployedPcsB s w j ≤ Count.pcsStmtW + Count.pcsClaimW * w.rawPcs[j].2.length := by
+theorem deployedLeanPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
+    {j : ℕ} (hj : j < w.rawLeanPcs.length) :
+    deployedLeanPcsB s w j ≤ Count.leanPcsStmtW + Count.leanPcsClaimW * w.rawLeanPcs[j].2.length := by
   have hj' : j < (B1.Main.hRawP s w).length := hj
   have hv : ∀ o ∈ ((B1.Main.hRawP s w)[j]).2, LeanPcs.verify o.1 o.2 = true :=
-    hr.pcsStatementsHeld.raw_verify (List.getElem_mem hj)
-  obtain ⟨v, hev, hle⟩ := Count.statement_words_le (B1.Pcs.pcsSizes_bounds hv)
-  show B1.Pcs.pcsB (B1.Main.hWj s w j) ≤ _
-  rw [B1.Main.hWj_of_lt hj', B1.Pcs.pcsB, hev, Option.getD_some]
-  simp only [B1.Pcs.pcsSizes, claimSizes, List.length_map] at hle
+    hr.leanPcsStatementsHeld.raw_verify (List.getElem_mem hj)
+  obtain ⟨v, hev, hle⟩ := Count.statement_words_le (B1.LeanPcs.leanPcsSizes_bounds hv)
+  show B1.LeanPcs.leanPcsB (B1.Main.hWj s w j) ≤ _
+  rw [B1.Main.hWj_of_lt hj', B1.LeanPcs.leanPcsB, hev, Option.getD_some]
+  simp only [B1.LeanPcs.leanPcsSizes, claimSizes, List.length_map] at hle
   exact hle
 
 /-- **A raw leanPCS statement's tree at the deployed instance** is of the shape of a statement at its claims'
 sizes. -/
-theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.rawPcs.length)
-    {t : Tree} (h : deployedPcsT s w j t) :
-    (statementShp (claimSizes (w.rawPcs[j].2.map (·.claim)))).Holds coreProgram t := by
+theorem deployedLeanPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.rawLeanPcs.length)
+    {t : Tree} (h : deployedLeanPcsT s w j t) :
+    (statementShp (claimSizes (w.rawLeanPcs[j].2.map (·.claim)))).Holds coreProgram t := by
   have hj' : j < (B1.Main.hRawP s w).length := hj
-  have h' : B1.Pcs.pcsT (B1.Main.hWj s w j) t := h
+  have h' : B1.LeanPcs.leanPcsT (B1.Main.hWj s w j) t := h
   rw [B1.Main.hWj_of_lt hj'] at h'
   exact h'
 
@@ -359,7 +359,7 @@ theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj :
 theorem mainCompletePE_deployed {cert : FnId → V → ℕ} (hR : B1.VerifySub.DeployedRuns cert)
     (hE : MainExactHyp cert) :
     MainCompletePE Deployed.fs cert Deployed.cnt (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
-  mainComplete_budgetPE Deployed.fs cert Deployed.cnt (Pws := deployedPcsT) (Bw := deployedPcsB) (Pvs := deployedVsT)
+  mainComplete_budgetPE Deployed.fs cert Deployed.cnt (Pws := deployedLeanPcsT) (Bw := deployedLeanPcsB) (Pvs := deployedVsT)
     (Q := mainPopsD) (Deployed.ωArm Deployed.xmssArmC) Deployed.jtSets Count.mainCounts (Deployed.two_le_fs _)
     hR.expTab
     Count.mainStatics
@@ -391,7 +391,7 @@ theorem mainCompletePE_deployed {cert : FnId → V → ℕ} (hR : B1.VerifySub.D
         kids := B1.Main.mainSegs_kids hl (fun _ => rfl) (fun _ => rfl) rd
         agg := B1.Main.mainSegs_agg (fun _ => rfl) rd })
     (Deployed.cnt_le_weight_arm Deployed.xmssArmC Deployed.xmssArmC_spec) kidStC ccS kidPfV
-    (fun _ _ _ hr _ hj => deployedPcsB_le hr hj) (fun _ _ _ hj _ h => deployedPcsT_shape hj h)
+    (fun _ _ _ hr _ hj => deployedLeanPcsB_le hr hj) (fun _ _ _ hj _ h => deployedLeanPcsT_shape hj h)
     (fun _ _ _ _ hl op _ _ _ _ _ hv hb hT => kidSt_honest_weight_le op hl hv hb hT)
     fun _ _ _ _ _ op _ _ _ _ _ hv hb hT =>
       kidPf_honest_weight_le op (fun _ hc _ _ _ _ hP hv hb => by
@@ -412,12 +412,12 @@ call's trees exact**: `main_loop3` exact for free, `main_loop4` by `mainGoalsRE_
 by `mainGoalsRE_rawP`, the children's statements' loop by `mainGoalsRR_kidStE`, their proofs' loop by
 `mainGoalsRR_kidPfE`. -/
 theorem mainExactHyp_of_vs {cert : FnId → V → ℕ}
-    (hpcsC : B1.Pcs.PcsCompleteW Deployed.fs cert Prover.pcsStatementHints B1.Pcs.pcsT B1.Pcs.pcsB) (h : VsExactHyp cert) :
+    (hLeanPcsC : B1.LeanPcs.LeanPcsCompleteW Deployed.fs cert Prover.leanPcsStatementHints B1.LeanPcs.leanPcsT B1.LeanPcs.leanPcsB) (h : VsExactHyp cert) :
     MainExactHyp cert := fun iv s w hr hl hok =>
   { rawX := fun h0 => (B1.Main.mainGoalsRR_rawX hr hl Count.mainStatics.main (fun _ => rfl) h0).andEvery
       (B1.everyOn_exact rawX_exactFree)
     rawS := B1.Main.mainGoalsRE_rawS hr hl Count.mainStatics.main fun _ => rfl
-    rawP := B1.Main.mainGoalsRE_rawP (T := B1.Pcs.pcsT) (B := B1.Pcs.pcsB) hpcsC hr hl fun _ => rfl
+    rawP := B1.Main.mainGoalsRE_rawP (T := B1.LeanPcs.leanPcsT) (B := B1.LeanPcs.leanPcsB) hLeanPcsC hr hl fun _ => rfl
     kidSt := B1.Main.mainGoalsRR_kidStE bytecode_length hr hl Count.mainStatics (childListPopsHyp cert _ _ _ hr hl) fun _ => rfl
     kidPf := B1.Main.mainGoalsRR_kidPfE bytecode_length hr hl (h iv s w hr hok) fun _ => rfl }
 

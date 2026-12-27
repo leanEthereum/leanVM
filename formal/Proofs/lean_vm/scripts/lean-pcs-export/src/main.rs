@@ -2,7 +2,7 @@
 //! reads (`scripts/export-lean-pcs-rust.sh`, which documents them).
 
 use lean_pcs::{
-    DIGEST_BYTES, EXT_BYTES, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, PcsClaim, VERSION, commit,
+    DIGEST_BYTES, EXT_BYTES, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES, MIN_VARIABLES, VERSION, commit,
     config, open, replay, statement, verify, verify_with,
 };
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -30,7 +30,7 @@ fn write(dir: &Path, name: &str, bytes: &[u8]) {
 }
 
 /// `claim.bin` and `proof.bin`, after the Rust verifier accepts them.
-fn write_opening(dir: &Path, (claim, proof): &(PcsClaim, Vec<u8>)) {
+fn write_opening_proof(dir: &Path, (claim, proof): &(LeanPcsClaim, Vec<u8>)) {
     assert!(verify(claim, proof), "the Rust verifier accepts the opening proof");
     write(dir, "claim.bin", &claim.encode());
     write(dir, "proof.bin", proof);
@@ -76,12 +76,12 @@ fn spread(length: usize, count: usize) -> impl Iterator<Item = Edit> {
 
 /// The Rust's verdict on the bytes of a claim and of a proof.
 fn accepts(claim: &[u8], proof: &[u8]) -> bool {
-    PcsClaim::decode(claim).is_some_and(|claim| verify(&claim, proof))
+    LeanPcsClaim::decode(claim).is_some_and(|claim| verify(&claim, proof))
 }
 
 /// `cases.txt`: the opening proof, then changes to its claim and to its bytes, each with the Rust's verdict. `flips`
 /// counts those that change one byte anywhere in the proof, and those that change one among the scalars.
-fn write_cases(dir: &Path, claim: &PcsClaim, proof: &[u8], flips: (usize, usize)) {
+fn write_cases(dir: &Path, claim: &LeanPcsClaim, proof: &[u8], flips: (usize, usize)) {
     use Edit::{Append, Cut, Insert, Xor};
     let (n, bytes) = (claim.n(), claim.encode());
     let config = config(n).expect("a size of leanPCS");
@@ -157,16 +157,16 @@ fn sizes(args: impl Iterator<Item = String>) -> Vec<usize> {
 
 /// Writes the opening proof of `2^n` words at a point to `out/<n>/`, with its cases ([`write_cases`]), and returns its
 /// claim.
-fn export(out: &Path, n: usize, flips: (usize, usize)) -> PcsClaim {
+fn export(out: &Path, n: usize, flips: (usize, usize)) -> LeanPcsClaim {
     let mut rng = StdRng::seed_from_u64(SEED + n as u64);
     let words: Vec<u64> = (0..1usize << n).map(|_| rng.random()).collect();
     let point: Vec<E> = (0..n).map(|_| element(&mut rng)).collect();
-    let opening = open(commit(words), &point);
+    let opening_proof = open(commit(words), &point);
     let dir = out.join(n.to_string());
     std::fs::create_dir_all(&dir).unwrap();
-    write_opening(&dir, &opening);
-    write_cases(&dir, &opening.0, &opening.1, flips);
-    opening.0
+    write_opening_proof(&dir, &opening_proof);
+    write_cases(&dir, &opening_proof.0, &opening_proof.1, flips);
+    opening_proof.0
 }
 
 fn main() {
@@ -176,7 +176,7 @@ fn main() {
 
     // One size at a time.
     let flips = |index| if index == 0 { FLIPS } else { OTHER_FLIPS };
-    let claims: Vec<PcsClaim> = (sizes.iter().enumerate())
+    let claims: Vec<LeanPcsClaim> = (sizes.iter().enumerate())
         .map(|(index, &n)| export(&out, n, flips(index)))
         .collect();
     let size_lines: String = sizes.iter().map(|n| format!("{n}\n")).collect();

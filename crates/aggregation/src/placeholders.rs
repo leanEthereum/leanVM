@@ -6,7 +6,7 @@ use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_grou
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
 use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
-use super::lean_pcs_openings;
+use super::lean_pcs_opening_proofs;
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
@@ -233,7 +233,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     assert!(bus_min_mu > 2);
     ph.set("BUS_MIN_MU", bus_min_mu);
     field_placeholders(&mut ph);
-    let lean_pcs_shapes = lean_pcs_openings::all_levels();
+    let lean_pcs_shapes = lean_pcs_opening_proofs::all_levels();
     opening_placeholders(&mut ph, kbc, &lean_pcs_shapes);
     lean_pcs_placeholders(&mut ph, &lean_pcs_shapes);
     bytecode_placeholders(&mut ph, &sides, kbc);
@@ -770,7 +770,11 @@ impl OpeningShape {
 
 /// The stacked opening's candidate tables, one per committed size and rate: every size the native verifier accepts of
 /// an execution of the guest's bytecode, `min_execution_stacked_log(kbc)..=MAX_STACKED_LOG`.
-fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Vec<lean_pcs_openings::LeanPcsLevel>]) {
+fn opening_placeholders(
+    ph: &mut Placeholders,
+    kbc: usize,
+    lean_pcs_shapes: &[Vec<lean_pcs_opening_proofs::LeanPcsLevel>],
+) {
     let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
     let n_log_sizes = maxm - minm + 1;
     // Every execution stacks above the PCS floor, so its placed words fill more than half the stack, and more than half
@@ -879,7 +883,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     });
     // The guest's checks of leanPCS opening proofs share these buffers and tables with the stacked opening.
     let lean_pcs_most =
-        |f: fn(&lean_pcs_openings::LeanPcsLevel) -> usize| lean_pcs_shapes.iter().flatten().map(f).max().unwrap();
+        |f: fn(&lean_pcs_opening_proofs::LeanPcsLevel) -> usize| lean_pcs_shapes.iter().flatten().map(f).max().unwrap();
     ph.set(
         "QUERY_WINDOWS_CAP",
         windows.max(lean_pcs_most(|l| l.positions() * (l.windows() + 1))),
@@ -895,7 +899,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     // The final polynomial's variables, a stacked opening's or a leanPCS opening proof's.
     ph.set(
         "YR_LOG_CAP",
-        most(|c, _| c.yr_log_len()).max(lean_pcs_openings::final_variables_cap(lean_pcs_shapes)),
+        most(|c, _| c.yr_log_len()).max(lean_pcs_opening_proofs::final_variables_cap(lean_pcs_shapes)),
     );
     // A deeper level's row, an E word a lane; level 0's is LANES_0.
     ph.set("LIG_ROW_CAP", most(|c, lv| if lv == 0 { 0 } else { c.row_words(lv) }));
@@ -923,39 +927,41 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize, lean_pcs_shapes: &[Ve
     ph.list("VANISH_INVS_BY_COLS", by_cols.iter().map(|v| F192::from(v.inv())));
 }
 
-/// The guest's leanPCS opening proofs (`pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
-/// size, a level's value at `size * PCS_MAX_LEVELS + level`.
-fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_openings::LeanPcsLevel>]) {
+/// The guest's leanPCS opening proofs (`lean_pcs_open`): the levels of every size, from `lean_pcs::config`, one row a
+/// size, a level's value at `size * LEAN_PCS_MAX_LEVELS + level`.
+fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_opening_proofs::LeanPcsLevel>]) {
     let max_levels = shapes.iter().map(Vec::len).max().unwrap();
     // Level 0 is never the final level, which the guest runs apart from the others.
     assert!(shapes.iter().all(|levels| levels.len() >= 2));
-    ph.set("PCS_MAX_LEVELS", max_levels);
-    ph.list("PCS_LEVELS", shapes.iter().map(Vec::len));
+    ph.set("LEAN_PCS_MAX_LEVELS", max_levels);
+    ph.list("LEAN_PCS_LEVELS", shapes.iter().map(Vec::len));
     ph.list(
-        "PCS_YR",
-        shapes.iter().map(|levels| lean_pcs_openings::final_variables(levels)),
+        "LEAN_PCS_YR",
+        shapes
+            .iter()
+            .map(|levels| lean_pcs_opening_proofs::final_variables(levels)),
     );
-    ph.set("PCS_YR_CAP", lean_pcs_openings::final_variables_cap(shapes));
+    ph.set("LEAN_PCS_YR_CAP", lean_pcs_opening_proofs::final_variables_cap(shapes));
     // A tree's depth and its cap's, among those of every level.
     let mut pairs: Vec<(usize, usize)> = shapes.iter().flatten().map(|l| (l.depth, l.cap)).collect();
     pairs.sort_unstable();
     pairs.dedup();
-    ph.set("PCS_PAIRS", pairs.len());
-    ph.list("PCS_PAIR_DEPTH", pairs.iter().map(|&(depth, _)| depth));
-    ph.list("PCS_PAIR_CAP", pairs.iter().map(|&(_, cap)| cap));
-    let pair = |l: &lean_pcs_openings::LeanPcsLevel| pairs.binary_search(&(l.depth, l.cap)).unwrap();
-    type OfLevel<'a> = &'a dyn Fn(&lean_pcs_openings::LeanPcsLevel) -> usize;
+    ph.set("LEAN_PCS_PAIRS", pairs.len());
+    ph.list("LEAN_PCS_PAIR_DEPTH", pairs.iter().map(|&(depth, _)| depth));
+    ph.list("LEAN_PCS_PAIR_CAP", pairs.iter().map(|&(_, cap)| cap));
+    let pair = |l: &lean_pcs_opening_proofs::LeanPcsLevel| pairs.binary_search(&(l.depth, l.cap)).unwrap();
+    type OfLevel<'a> = &'a dyn Fn(&lean_pcs_opening_proofs::LeanPcsLevel) -> usize;
     let per_level: [(&str, OfLevel); 7] = [
-        ("PCS_Q", &|l| l.queries),
-        ("PCS_SQZ", &lean_pcs_openings::LeanPcsLevel::squeezes),
-        ("PCS_GRIND", &|l| l.grind as usize),
-        ("PCS_PAIR", &pair),
-        ("PCS_CAPD", &|l| l.cap),
-        ("PCS_W", &lean_pcs_openings::LeanPcsLevel::windows),
-        ("PCS_MU", &|l| l.mu),
+        ("LEAN_PCS_Q", &|l| l.queries),
+        ("LEAN_PCS_SQZ", &lean_pcs_opening_proofs::LeanPcsLevel::squeezes),
+        ("LEAN_PCS_GRIND", &|l| l.grind as usize),
+        ("LEAN_PCS_PAIR", &pair),
+        ("LEAN_PCS_CAPD", &|l| l.cap),
+        ("LEAN_PCS_W", &lean_pcs_opening_proofs::LeanPcsLevel::windows),
+        ("LEAN_PCS_MU", &|l| l.mu),
     ];
     for (name, f) in per_level {
-        let row = |levels: &Vec<lean_pcs_openings::LeanPcsLevel>| {
+        let row = |levels: &Vec<lean_pcs_opening_proofs::LeanPcsLevel>| {
             let mut row: Vec<usize> = levels.iter().map(f).collect();
             row.resize(max_levels, 0);
             row
@@ -970,17 +976,23 @@ fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_openings:
         "the levels fold by two counts"
     );
     assert!(fold_0 == verifier::INITIAL_FOLDING_FACTOR && fold_0 != fold && fold >= 1);
-    ph.set("PCS_FOLD_0", fold_0);
-    ph.set("PCS_FOLD", fold);
-    ph.set("PCS_GRIND_ARMS", most(&|l| l.grind as usize) + 1);
-    ph.set("PCS_WINDOWS", most(&lean_pcs_openings::LeanPcsLevel::windows));
+    ph.set("LEAN_PCS_FOLD_0", fold_0);
+    ph.set("LEAN_PCS_FOLD", fold);
+    ph.set("LEAN_PCS_GRIND_ARMS", most(&|l| l.grind as usize) + 1);
+    ph.set(
+        "LEAN_PCS_WINDOWS",
+        most(&lean_pcs_opening_proofs::LeanPcsLevel::windows),
+    );
     let least_cap = shapes.iter().flatten().map(|l| l.cap).min().unwrap();
-    ph.set("PCS_CAP_MIN", least_cap);
-    ph.set("PCS_CAPS", most(&|l| l.cap) - least_cap + 1);
-    ph.set("PCS_Q_BITS", most(&|l| l.queries).ilog2() + 1);
+    ph.set("LEAN_PCS_CAP_MIN", least_cap);
+    ph.set("LEAN_PCS_CAPS", most(&|l| l.cap) - least_cap + 1);
+    ph.set("LEAN_PCS_Q_BITS", most(&|l| l.queries).ilog2() + 1);
     // The shape record holds a level's squeezes less two: `level_positions` takes two at least.
     assert!(shapes.iter().flatten().all(|l| l.squeezes() >= 2));
-    ph.set("PCS_SQZ_CAP", most(&lean_pcs_openings::LeanPcsLevel::squeezes) + 1);
+    ph.set(
+        "LEAN_PCS_SQZ_CAP",
+        most(&lean_pcs_opening_proofs::LeanPcsLevel::squeezes) + 1,
+    );
     // The message variables of the levels before the final one.
     let (least, most_mu) = {
         let mus = || {
@@ -991,16 +1003,16 @@ fn lean_pcs_placeholders(ph: &mut Placeholders, shapes: &[Vec<lean_pcs_openings:
         };
         (mus().min().unwrap(), mus().max().unwrap())
     };
-    ph.set("PCS_LEVEL_MU_MIN", least);
-    ph.set("PCS_MUS", most_mu - least + 1);
+    ph.set("LEAN_PCS_LEVEL_MU_MIN", least);
+    ph.set("LEAN_PCS_MUS", most_mu - least + 1);
     // `level_residual_slow` takes a level's variables in two runs, the second the final polynomial's. The split is
     // the stacked opening's for a level of as many variables, so that the two share the code: its final polynomial has
     // from `least_yr` to `RESIDUAL_MAX_LOG` variables, the level's count less a multiple of the later folds.
     let least_yr = verifier::RESIDUAL_MAX_LOG + 1 - verifier::SUBSEQUENT_FOLDING_FACTOR;
     assert!(least_yr <= least, "a level's variables hold the second run");
     let slow_yr = |mu: usize| (mu - least_yr) % verifier::SUBSEQUENT_FOLDING_FACTOR + least_yr;
-    ph.list("PCS_SLOW_YR", (least..=most_mu).map(slow_yr));
-    ph.set("PCS_STREAM_CAP", lean_pcs_openings::stream_cap(shapes));
+    ph.list("LEAN_PCS_SLOW_YR", (least..=most_mu).map(slow_yr));
+    ph.set("LEAN_PCS_STREAM_CAP", lean_pcs_opening_proofs::stream_cap(shapes));
 }
 
 /// The stacked bytecode's claim, the batch's seed, and the statement's layout.
@@ -1070,15 +1082,15 @@ fn da_placeholders(ph: &mut Placeholders) {
 
 /// The leanPCS claim's version, variable counts and hash tags (`lean_pcs`).
 fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
-    ph.set("PCS_VERSION", usize::from(lean_pcs::VERSION));
-    ph.set("PCS_MIN_VARIABLES", lean_pcs::MIN_VARIABLES);
-    ph.set("PCS_MAX_VARIABLES", lean_pcs::MAX_VARIABLES);
-    ph.set("PCS_MAX_CLAIMS", lean_pcs::MAX_CLAIMS_PER_STATEMENT);
+    ph.set("LEAN_PCS_VERSION", usize::from(lean_pcs::VERSION));
+    ph.set("LEAN_PCS_MIN_VARIABLES", lean_pcs::MIN_VARIABLES);
+    ph.set("LEAN_PCS_MAX_VARIABLES", lean_pcs::MAX_VARIABLES);
+    ph.set("LEAN_PCS_MAX_CLAIMS", lean_pcs::MAX_CLAIMS_PER_STATEMENT);
     // `h40`'s tags, padded to 32 bytes, two cells.
     for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
         let tag32 = lean_pcs::tag32(tag);
-        ph.set(&format!("PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
-        ph.set(&format!("PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
+        ph.set(&format!("LEAN_PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
     }
     // `ood_point`'s input is the tag, the version, n, the root and a coordinate's byte. The guest builds it at the
     // byte offsets of an 11-byte tag and a 40-byte root, and reads the claim at those of 24-byte elements.
@@ -1092,11 +1104,11 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     // at the block's last byte (one byte 0x9F when `x` ends one byte short of a block). The 0x1F goes in the claim's
     // last cell, at byte 10 - 8 (n % 2): a claim never ends on a cell. A statement's count byte and 0x1F are one
     // constant, added to the cell after the hashes: its input never ends on a block, so both are in its last block.
-    for n in lean_pcs_openings::sizes() {
+    for n in lean_pcs_opening_proofs::sizes() {
         let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
         let commitment = lean_pcs::Commitment { root, ood: zero };
         let point = vec![zero; n];
-        let claim = lean_pcs::PcsClaim {
+        let claim = lean_pcs::LeanPcsClaim {
             commitment,
             point,
             value: zero,
@@ -1110,8 +1122,8 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
             "a statement of {k} claims"
         );
     }
-    ph.set("PCS_OOD_HEAD", pack_16_bytes(&head));
-    ph.set("PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);
+    ph.set("LEAN_PCS_OOD_HEAD", pack_16_bytes(&head));
+    ph.set("LEAN_PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);
 }
 
 /// Both signature schemes' addresses and dispatch tables.

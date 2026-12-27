@@ -279,7 +279,7 @@ theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement
     (h : ∀ c (hc : c < w.children.length),
       gen ^ ex c = Hints.count w.children[c].statement.claims.xmss.length ∧
       gen ^ es c = Hints.count w.children[c].statement.claims.sphincs.length ∧
-      gen ^ ep c = Hints.count w.children[c].statement.claims.pcs.length ∧
+      gen ^ ep c = Hints.count w.children[c].statement.claims.leanPcs.length ∧
       SameStreams (px c) (Hints.childSlotPushes ((xPlan s w).childSlots.getD c [])) ∧
       SameStreams (ps c) (Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) ∧
       SameStreams (pp c) (Hints.childSlotPushes ((pPlan s w).childSlots.getD c [])) ∧
@@ -300,8 +300,8 @@ theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement
     simp only [List.length_map] at this
     exact this
   have hp : (pPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.pcs (w.rawPcs.map (·.1))
-      (w.children.map (·.statement.claims.pcs)))
+    have := congrArg List.length (plan_children_lengths s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+      (w.children.map (·.statement.claims.leanPcs)))
     simp only [List.length_map] at this
     exact this
   set Z := ((w.children.zip (xPlan s w).childSlots).zip (sPlan s w).childSlots).zip (pPlan s w).childSlots with hZ
@@ -309,7 +309,7 @@ theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement
   -- a child's pushes: its statement's, then its proof's
   let FS : ((Child × List ℕ) × List ℕ) × List ℕ → List Pop := fun (((c, xs), ss), ps) ↦
     ("child_meta", [Hints.count c.statement.claims.xmss.length, Hints.count c.statement.claims.sphincs.length,
-        Hints.count c.statement.claims.pcs.length]) ::
+        Hints.count c.statement.claims.leanPcs.length]) ::
       (Hints.childSlotPushes xs ++ Hints.childSlotPushes ss ++ Hints.childSlotPushes ps ++
         [("child_defer", c.statement.deferredClaim.toWords), ("child_da", digestCells c.statement.claims.daDigest)])
   let FP : ((Child × List ℕ) × List ℕ) × List ℕ → List Pop := fun (((c, _), _), _) ↦ Hints.childHints bytecode iv c

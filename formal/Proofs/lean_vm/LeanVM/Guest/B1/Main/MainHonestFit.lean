@@ -73,7 +73,7 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
   · rw [length_slotRows fun c : LeanXmssClaim ↦ claimCells_length c.toClaim]; simp [hData, MainData.X]
   · rw [length_slotRows fun c : LeanSphincsClaim ↦ claimCells_length c.toClaim]; simp [hData, MainData.Y]
-  · rw [length_slotRows pcsStatementCells_length]; simp [hData, MainData.P]
+  · rw [length_slotRows leanPcsStatementCells_length]; simp [hData, MainData.P]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
@@ -101,7 +101,7 @@ theorem length_made {α : Type} (R : List α) (Cs : List (List α)) :
 theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (hRawP s w).length +
     (((w.children.take c).map (·.statement.claims.xmss.length)).sum +
       ((w.children.take c).map (·.statement.claims.sphincs.length)).sum +
-      ((w.children.take c).map (·.statement.claims.pcs.length)).sum) := by
+      ((w.children.take c).map (·.statement.claims.leanPcs.length)).sum) := by
   induction c with
   | zero => simp [hW]
   | succ c ih =>
@@ -114,7 +114,7 @@ theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (
 
 /-- **After the last child, the running count is the number of coverage slots.** -/
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
-  rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld hl.pcsStatementsHeld, length_made,
+  rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld hl.leanPcsStatementsHeld, length_made,
     length_made, length_made]
   simp only [hRawX, hRawS, hRawP, List.length_map, List.map_map]
   simp only [Function.comp_def]
@@ -210,14 +210,14 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
   · show s.claims.sphincs.length < 2 ^ 23; omega
   · show (sPlan s w).duplicates.length < 2 ^ 23; omega
   · show w.sphincsSignatures.length < 2 ^ 23; omega
-  · show s.claims.pcs.length < 2 ^ 23; omega
+  · show s.claims.leanPcs.length < 2 ^ 23; omega
   · show (pPlan s w).duplicates.length < 2 ^ 23; omega
-  · exact w.length_rawPcs_le
+  · exact w.length_rawLeanPcs_le
   · show (w.daMatrix.map fun _ => 1).getD 0 ≤ 1
     cases w.daMatrix <;> simp
   · show s.claims.xmss.length + (xPlan s w).duplicates.length +
       (s.claims.sphincs.length + (sPlan s w).duplicates.length) +
-      (s.claims.pcs.length + (pPlan s w).duplicates.length) < 2 ^ 23
+      (s.claims.leanPcs.length + (pPlan s w).duplicates.length) < 2 ^ 23
     omega
   · have h' : (w.daMatrix.map fun _ => 1).getD 0 = 1 := h
     show daPick s w = w.children.length
@@ -271,7 +271,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     rw [hW_total hl, coverage_eq] at this
     show LoadHolds rd (gen ^ ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD 7 0) * gen ^ w.children.length) 0
       (B1.Digest.markE * gen ^ (s.claims.xmss.length + (xPlan s w).duplicates.length + (s.claims.sphincs.length +
-        (sPlan s w).duplicates.length) + (s.claims.pcs.length + (pPlan s w).duplicates.length)))
+        (sPlan s w).duplicates.length) + (s.claims.leanPcs.length + (pPlan s w).duplicates.length)))
     rw [loadHolds_mul_gen_pow, Nat.add_zero]
     simp only [List.length_append] at this
     exact this

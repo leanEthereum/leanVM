@@ -93,9 +93,9 @@ pub fn file() -> File {
     let sphincs_hint = lean_sphincs_claim_hint(&sphincs_typed[0]);
     let xmss_claim = lean_xmss_claim_cells(&xmss_typed[0]);
     let sphincs_claim = lean_sphincs_claim_cells(&sphincs_typed[0]);
-    let pcs: Vec<[u8; 40]> = (0..3).map(|_| bytes(&mut rng)).collect();
-    let pcs_digest = claim_list_digest(pcs.iter().map(lean_pcs_cells));
-    let pcs_cells = lean_pcs_cells(&pcs[0]);
+    let lean_pcs: Vec<[u8; 40]> = (0..3).map(|_| bytes(&mut rng)).collect();
+    let lean_pcs_digest = claim_list_digest(lean_pcs.iter().map(lean_pcs_cells));
+    let first_lean_pcs_cells = lean_pcs_cells(&lean_pcs[0]);
     let root: [u8; 32] = bytes(&mut rng);
     let challenge = from_scalar(verifier::da::membership_challenge(&root));
     let da = verifier::da::digest(Some(root));
@@ -106,7 +106,7 @@ pub fn file() -> File {
         bytecode_value: element(&mut rng),
     };
     let iv = fiat_shamir_iv_scalars();
-    let claims = AggregateClaims { lean_xmss: xmss_typed, lean_sphincs: sphincs_typed, lean_pcs: pcs.clone(), da_commitment: Some(root) };
+    let claims = AggregateClaims { lean_xmss: xmss_typed, lean_sphincs: sphincs_typed, lean_pcs: lean_pcs.clone(), da_commitment: Some(root) };
     let statement = statement_digest(&claims, &defer);
 
     // Two children with true claims on the stacked bytecode: each one's public input and fresh claim.
@@ -177,12 +177,12 @@ pub fn file() -> File {
         .unwrap();
     writeln!(
         out,
-        "/-- leanPCS statements. -/\ndef pcs : List LeanPcs.Statement :=\n  {}\n",
-        list(pcs.iter().map(|s| byte_vector(s)).collect())
+        "/-- leanPCS statements. -/\ndef leanPcs : List LeanPcs.Statement :=\n  {}\n",
+        list(lean_pcs.iter().map(|s| byte_vector(s)).collect())
     )
     .unwrap();
-    writeln!(out, "def pcsListDigest : Digest256 := {}\n", cells_digest(&pcs_digest)).unwrap();
-    writeln!(out, "/-- The first statement's cells in a list (`lean_pcs_cells`). -/\ndef pcsCells : List E :=\n  {}\n", es(&pcs_cells))
+    writeln!(out, "def leanPcsListDigest : Digest256 := {}\n", cells_digest(&lean_pcs_digest)).unwrap();
+    writeln!(out, "/-- The first statement's cells in a list (`lean_pcs_cells`). -/\ndef leanPcsCells : List E :=\n  {}\n", es(&first_lean_pcs_cells))
         .unwrap();
     writeln!(
         out,

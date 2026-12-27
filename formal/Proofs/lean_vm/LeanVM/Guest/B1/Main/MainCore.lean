@@ -175,7 +175,7 @@ def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) +
 
 /-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
 read: each region's slots and its table's size, the loops' guards and first counters (`gDupX`, `cDupX` to `gRawP`,
-`cRawP` of `main_loop0` to `main_loop5`, `gPcsPin`, `cPcsPin` of the loop that pins the leanPCS table's padding,
+`cRawP` of `main_loop0` to `main_loop5`, `gLeanPcsPin`, `cLeanPcsPin` of the loop that pins the leanPCS table's padding,
 `gKidSt`, `cKidSt` and `cKidPf` of the children's statements' and proofs' loops, which share a guard), the regions' last
 slots and first marks, the window table at each use, the buffers' sizes, the first running count, the
 address of the last running count, the own and the published DA digests and the header. -/
@@ -214,8 +214,8 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   gRawP : σ (.n (val% «main» "s59#1")) = 1 + gen ^ m.nrp
   cRawP : σ (.n (val% «main» "s59#2")) = 1
   tabsRawP : σ (.n (val% «main» "s59#4")) = m.tabsW
-  gPcsPin : σ (.n (val% «main» "pin#1")) = 1 + gen ^ (m.npc + m.npd)
-  cPcsPin : σ (.n (val% «main» "pin#2")) = 1
+  gLeanPcsPin : σ (.n (val% «main» "pin#1")) = 1 + gen ^ (m.npc + m.npd)
+  cLeanPcsPin : σ (.n (val% «main» "pin#2")) = 1
   tabsDa : σ (.n (val% «main» "root_0~4")) = m.tabsW
   daSize : σ (.n (val% «main» "da_digests_size")) = gen ^ (2 * (m.nc + 1))
   ownDa : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc)

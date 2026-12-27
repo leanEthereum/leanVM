@@ -34,7 +34,7 @@ gives the statement of the public input's digest, held by `decWitV σ rd V piOf 
 the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
 `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
 checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
-`main_rawPcsCapped_V`: the run's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`.
+`main_rawLeanPcsCapped_V`: the run's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -47,13 +47,13 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 /-- **`main`'s witness, decoded from the frame map `V`.** -/
 noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof)
-    (pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim) : NodeWitness :=
+    (pcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim) : NodeWitness :=
   decWitVX (fun τ => Sig.xClaimOf (Sig.xMap.rho τ)) (fun τ => Sig.xSigOf (Sig.xMap.rho τ)) (fun τ ρl => Sig.spSigOf (Sig.sphMap.rho τ) ρl)
     Sig.spLayersOf σ rd V piOf pcsOf
 
 /-- **`main`, soundly, its witness decoded from the frame map.** -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
-    (pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim) : Prop :=
+    (pcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
       LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
@@ -64,23 +64,23 @@ def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Pro
 /-- **`main` is sound, its witness decoded from the frame map**, given the claim lists' statements,
 `verify_sub`'s with its proof named and `verify_lean_pcs_statement`'s with its claims named. -/
 theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
+    {pcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) : main_sound_V bytecode piOf pcsOf :=
+    (hv : SubSoundW bytecode piOf) (hpcs : LeanPcs.LeanPcsSoundW pcsOf) : main_sound_V bytecode piOf pcsOf :=
   main_sound_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
 /-- **`main` caps the node's raw leanPCS claims, its witness decoded from the frame map**:
 `decWitV`'s are at most `LeanPcs.maxClaimsPerStatement`. -/
-theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
+theorem main_rawLeanPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
+    {pcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hpcs : Pcs.PcsSoundW pcsOf) :
+    (hv : SubSoundW bytecode piOf) (hpcs : LeanPcs.LeanPcsSoundW pcsOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          (decWitV σ rd V piOf pcsOf).pcsClaims.length ≤ LeanPcs.maxClaimsPerStatement :=
-  main_rawPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
+          (decWitV σ rd V piOf pcsOf).leanPcsClaims.length ≤ LeanPcs.maxClaimsPerStatement :=
+  main_rawLeanPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
 /-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the checks' proofs. -/

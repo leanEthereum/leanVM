@@ -216,7 +216,7 @@ guest_fn main : Unit := do
     verifyLeanSphincs slot tabs
   -- At most one raw statement.
   for xp in mul_range 1 nRawPG carrying pcLastG, pcMarks, pcTable, tabs do
-    let offHint ← hint_witness "pcs_raw_index"
+    let offHint ← hint_witness "lean_pcs_raw_index"
     assert log offHint ≤ log pcLastG
     let slot ← val (pcTable * offHint)
     -- The statement's check writes its 40 bytes, three cells. The writer owns its slot's five claim cells: the last two are zero.

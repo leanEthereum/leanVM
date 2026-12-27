@@ -1,5 +1,5 @@
 //! The prover of leanPCS. [`commit`] commits to `2^n` words of `K`. [`open`] proves the value of their multilinear
-//! extension at a point of `E^n`, a [`PcsClaim`]. Committing and opening are leanVM's WHIR prover, in a
+//! extension at a point of `E^n`, a [`LeanPcsClaim`]. Committing and opening are leanVM's WHIR prover, in a
 //! Merkle tree of SHAKE256-320, in the fastest CPU tier (`dispatch::TieredProver`).
 
 #[cfg(test)]
@@ -8,7 +8,7 @@ mod tests;
 use dispatch::{ShakeOracle, TieredProver};
 use verifier::{E, WhirConfig};
 
-use crate::{Commitment, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
+use crate::{Commitment, Digest, LOG_INV_RATE, LeanPcsClaim, claim_seed, config, ood_point};
 
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
@@ -55,7 +55,7 @@ pub fn commit(words: Vec<u64>) -> Committed {
 /// # Panics
 ///
 /// If `point` does not have `n` coordinates, or if a grind finds no nonce below `fiat_shamir_prover::GRIND_TRIES`.
-pub fn open(committed: Committed, point: &[E]) -> (PcsClaim, Vec<u8>) {
+pub fn open(committed: Committed, point: &[E]) -> (LeanPcsClaim, Vec<u8>) {
     let Committed {
         commitment,
         config,
@@ -65,7 +65,7 @@ pub fn open(committed: Committed, point: &[E]) -> (PcsClaim, Vec<u8>) {
     assert_eq!(point.len(), config.log_n, "a point of n coordinates");
     let value = tracing::info_span!("Evaluate").in_scope(|| TieredProver::mle_eval(&words, point));
     let ood_point = ood_point(config.log_n as u8, &commitment.root);
-    let claim = PcsClaim {
+    let claim = LeanPcsClaim {
         commitment,
         point: point.to_vec(),
         value,

@@ -64,7 +64,7 @@ pub struct Commitment {
 
 /// The polynomial of the `2^n` words committed in `commitment` takes `value` at `point`, which has `n` coordinates.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PcsClaim {
+pub struct LeanPcsClaim {
     pub commitment: Commitment,
     pub point: Vec<E>,
     pub value: E,
@@ -95,7 +95,7 @@ fn element_of_bytes(bytes: &[u8; EXT_BYTES]) -> E {
     )
 }
 
-impl PcsClaim {
+impl LeanPcsClaim {
     /// The number of coordinates `n` of the point.
     pub fn n(&self) -> usize {
         self.point.len()
@@ -155,7 +155,7 @@ pub(crate) fn ood_point(n: u8, root: &Digest) -> Vec<E> {
 
 /// The seed of the opening proof's transcript, its IV then its public input: the five words of the SHAKE256-320 hash of
 /// the encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
-pub(crate) fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
+pub(crate) fn claim_seed(claim: &LeanPcsClaim) -> [verifier::Digest; 2] {
     let mut seed = [[0u8; 32]; 2];
     seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);
     seed.map(verifier::Digest)
@@ -165,7 +165,7 @@ pub(crate) fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
 /// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the scalars read.
 fn verify_read(
     tree: &mut ShakeTree,
-    claim: &PcsClaim,
+    claim: &LeanPcsClaim,
     config: &WhirConfig,
     proof: &[u8],
 ) -> Result<Vec<E>, VerifierError> {
@@ -188,7 +188,7 @@ fn verify_read(
 ///
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
-pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
+pub fn verify_with(claim: &LeanPcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
     verify_read(&mut ShakeTree(None), claim, config, proof).map(drop)
 }
 
@@ -207,7 +207,7 @@ pub struct Replay {
 ///
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
-pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
+pub fn replay(claim: &LeanPcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
     let config = config(claim.n()).ok_or(VerifierError::WhirShape)?;
     let mut tree = ShakeTree(Some(Vec::new()));
     let scalars = verify_read(&mut tree, claim, &config, proof)?;
@@ -216,6 +216,6 @@ pub fn replay(claim: &PcsClaim, proof: &[u8]) -> Result<Replay, VerifierError> {
 }
 
 /// Verifies the opening proof of `claim`.
-pub fn verify(claim: &PcsClaim, proof: &[u8]) -> bool {
+pub fn verify(claim: &LeanPcsClaim, proof: &[u8]) -> bool {
     config(claim.n()).is_some_and(|config| verify_with(claim, &config, proof).is_ok())
 }

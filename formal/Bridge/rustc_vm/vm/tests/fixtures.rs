@@ -35,7 +35,10 @@ struct Areas {
 
 impl Areas {
     fn new() -> Self {
-        Self { ctx: [0; 10], work: vec![0xa5a5_a5a5_a5a5_a5a5; native_vm::WORK_WORDS] }
+        Self {
+            ctx: [0; 10],
+            work: vec![0xa5a5_a5a5_a5a5_a5a5; native_vm::WORK_WORDS],
+        }
     }
 
     /// `entry` on the context `leanvm_verify` documents, `program` the prepared one.
@@ -90,7 +93,9 @@ fn variants(proof: &[u8], random: usize) -> Vec<(String, Vec<u8>)> {
     }
     let mut state = 0x9e37_79b9_7f4a_7c15u64 ^ l as u64;
     for k in 0..random {
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let bit = (state >> 11) as usize % (8 * l);
         let mut w = proof.to_vec();
         w[bit / 8] ^= 1 << (bit % 8);
@@ -101,7 +106,10 @@ fn variants(proof: &[u8], random: usize) -> Vec<(String, Vec<u8>)> {
 
 /// What the crate `verifier` says of a proof; a panic is a rejection.
 fn reference(bytecode: &verifier::Bytecode, public: &[u8; 32], proof: &[u8]) -> bool {
-    panic::catch_unwind(AssertUnwindSafe(|| verifier::verify_execution(bytecode, public, proof).is_ok())).unwrap_or(false)
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        verifier::verify_execution(bytecode, public, proof).is_ok()
+    }))
+    .unwrap_or(false)
 }
 
 /// A fixture: its name, bytecode words, their prepared program, public input, proof.
@@ -127,7 +135,10 @@ fn fixtures() -> Vec<Fixture> {
         .map(|path: &PathBuf| {
             let read = |file: &str| fs::read(Path::new(path).join(file)).unwrap();
             let bytecode = read("bytecode.bin");
-            let words: Vec<u64> = bytecode.chunks_exact(8).map(|w| u64::from_le_bytes(w.try_into().unwrap())).collect();
+            let words: Vec<u64> = bytecode
+                .chunks_exact(8)
+                .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
+                .collect();
             Fixture {
                 name: path.file_name().unwrap().to_string_lossy().into_owned(),
                 prepared: native_vm::prepare(&words),
@@ -145,7 +156,10 @@ fn public_words(public: &[u8; 32]) -> [u64; 4] {
 
 #[test]
 fn agrees_with_the_deployed_verifier() {
-    let random: usize = std::env::var("VM_RANDOM_FLIPS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
+    let random: usize = std::env::var("VM_RANDOM_FLIPS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(16);
     let hook = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
     let mut areas = Areas::new();
@@ -157,14 +171,21 @@ fn agrees_with_the_deployed_verifier() {
             let expect = reference(&program, &f.public, &proof);
             // The panic hook above is silent, so a rejected honest proof is reported with the disagreements.
             if !expect && variant == "honest" {
-                bad.push(format!("{}/{variant}: the deployed verifier rejects the honest proof", f.name));
+                bad.push(format!(
+                    "{}/{variant}: the deployed verifier rejects the honest proof",
+                    f.name
+                ));
             }
             accepted += usize::from(expect);
             for (entry_name, entry) in entries() {
                 let got = areas.verify(entry, &f.prepared, &public, &proof);
                 total += 1;
                 if got != u64::from(expect) {
-                    bad.push(format!("{}/{variant} ({entry_name}): expected {}, got {got}", f.name, u8::from(expect)));
+                    bad.push(format!(
+                        "{}/{variant} ({entry_name}): expected {}, got {got}",
+                        f.name,
+                        u8::from(expect)
+                    ));
                 }
             }
         }

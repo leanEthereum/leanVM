@@ -39,11 +39,11 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
 
 The number of coverage slots (`coverageSlots`) is the number of claims made; an honest run lays it out
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld` and
-`PcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
+`LeanPcsStatementsHeld`: `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^20` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so the slots' `SLOT_CELLS` cells each below the guest's memory, which is
 at least `2^23` words (`Memory.logMem`); the deployed limits give it (`GuestLimits.of_limits`: the slots are at
 most the node's weight, `coverageSlots_le_nodeWeight`, whatever a raw leanPCS opening proof weighs,
-as long as it weighs one at least, `rawPcsWeight_pos`).
+as long as it weighs one at least, `rawLeanPcsWeight_pos`).
 -/
 
 namespace LeanVM.Guest
@@ -90,7 +90,7 @@ theorem DeployedLimitsB.children_le {statement : NodeStatement} {witness : NodeW
 
 /-- **The deployed limits, the signature claims and the leanPCS statements held, the coverage slots
 below `2^20`**: the multiplicities of the declared claims (`SignatureClaimsHeld` and
-`PcsStatementsHeld`, of `NodeRelation`) and the bound on `coverageSlots` the guest's proofs use
+`LeanPcsStatementsHeld`, of `NodeRelation`) and the bound on `coverageSlots` the guest's proofs use
 (every count of `meta` and of a child's lists is at most it), their `SLOT_CELLS` cells each below the
 guest's memory of at least `2^23` words. -/
 structure GuestLimits (statement : NodeStatement) (witness : NodeWitness) : Prop
@@ -98,7 +98,7 @@ structure GuestLimits (statement : NodeStatement) (witness : NodeWitness) : Prop
   /-- The signature claims held, with their multiplicities. -/
   signatureClaimsHeld : SignatureClaimsHeld statement witness
   /-- The leanPCS statements held, with their multiplicities. -/
-  pcsStatementsHeld : PcsStatementsHeld statement witness
+  leanPcsStatementsHeld : LeanPcsStatementsHeld statement witness
   /-- The coverage slots below `2^20`. -/
   coverageSlotsBelow2Pow20 : coverageSlots witness < 2 ^ 20
 
@@ -112,11 +112,11 @@ theorem GuestLimits.childClaimListsBelow2Pow23 {statement : NodeStatement} {witn
     (limits : GuestLimits statement witness) :
     ∀ child ∈ witness.children,
       child.statement.claims.xmss.length < 2 ^ 23 ∧ child.statement.claims.sphincs.length < 2 ^ 23 ∧
-        child.statement.claims.pcs.length < 2 ^ 23 := by
+        child.statement.claims.leanPcs.length < 2 ^ 23 := by
   intro child hchild
   have h1 := List.le_sum_of_mem (List.mem_map_of_mem (f := fun child : Child ↦
     child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
-      child.statement.claims.pcs.length) hchild)
+      child.statement.claims.leanPcs.length) hchild)
   have h2 := limits.coverageSlotsBelow2Pow23
   unfold coverageSlots at h2
   omega
@@ -128,25 +128,25 @@ section Budget
 variable {statement : NodeStatement} {witness : NodeWitness}
 
 /-- A raw leanPCS opening proof weighs at least one coverage slot. -/
-theorem rawPcsWeight_pos : 0 < rawPcsWeight := by decide
+theorem rawLeanPcsWeight_pos : 0 < rawLeanPcsWeight := by decide
 
 /-- The raw leanPCS statement has one opening proof at least. -/
-theorem _root_.LeanVM.Node.NodeWitness.length_rawPcs_le_openings (witness : NodeWitness) :
-    witness.rawPcs.length ≤ (witness.rawPcs.map (·.2.length)).sum := by
-  have h := List.length_le_sum_of_one_le (witness.rawPcs.map (·.2.length)) fun n hn ↦ by
+theorem _root_.LeanVM.Node.NodeWitness.length_rawLeanPcs_le_opening_proofs (witness : NodeWitness) :
+    witness.rawLeanPcs.length ≤ (witness.rawLeanPcs.map (·.2.length)).sum := by
+  have h := List.length_le_sum_of_one_le (witness.rawLeanPcs.map (·.2.length)) fun n hn ↦ by
     obtain ⟨raw, hraw, rfl⟩ := List.mem_map.mp hn
-    exact (NodeWitness.rawPcs_length hraw).1
+    exact (NodeWitness.rawLeanPcs_length hraw).1
   rwa [List.length_map] at h
 
 /-- **The declared claims are at most the coverage slots**: the sub-multisets of
-`SignatureClaimsHeld` and `PcsStatementsHeld`. -/
+`SignatureClaimsHeld` and `LeanPcsStatementsHeld`. -/
 theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
-    (heldPcs : PcsStatementsHeld statement witness) :
-    statement.claims.xmss.length + statement.claims.sphincs.length + statement.claims.pcs.length ≤
+    (heldLeanPcs : LeanPcsStatementsHeld statement witness) :
+    statement.claims.xmss.length + statement.claims.sphincs.length + statement.claims.leanPcs.length ≤
       coverageSlots witness := by
   have h1 := List.Subperm.length_le held.2.2.1
   have h2 := List.Subperm.length_le held.2.2.2
-  have h3 := List.Subperm.length_le heldPcs.isSubMultiset
+  have h3 := List.Subperm.length_le heldLeanPcs.isSubMultiset
   simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
     Function.comp_def] at h1 h2 h3
   simp only [coverageSlots, List.sum_map_add]
@@ -159,21 +159,21 @@ theorem coverageSlots_le_nodeWeight (witness : NodeWitness) :
     coverageSlots witness ≤
       nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
         witness.xmssSignatures.length witness.sphincsSignatures.length
-        witness.pcsClaims.length
+        witness.leanPcsClaims.length
         (witness.children.map fun child ↦
           child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
-            child.statement.claims.pcs.length).sum := by
-  have h1 := witness.length_rawPcs_le_openings
-  have h2 := witness.rawPcs_openings_le
-  have h3 := Nat.le_mul_of_pos_left witness.pcsClaims.length rawPcsWeight_pos
+            child.statement.claims.leanPcs.length).sum := by
+  have h1 := witness.length_rawLeanPcs_le_opening_proofs
+  have h2 := witness.rawLeanPcs_opening_proofs_le
+  have h3 := Nat.le_mul_of_pos_left witness.leanPcsClaims.length rawLeanPcsWeight_pos
   unfold coverageSlots nodeWeight
   omega
 
 /-- **A node within the deployed limits has its coverage slots below `2^20`.** -/
 theorem GuestLimits.of_limits (hlim : DeployedLimitsB statement witness)
-    (held : SignatureClaimsHeld statement witness) (heldPcs : PcsStatementsHeld statement witness) :
+    (held : SignatureClaimsHeld statement witness) (heldLeanPcs : LeanPcsStatementsHeld statement witness) :
     GuestLimits statement witness :=
-  ⟨hlim, held, heldPcs, by
+  ⟨hlim, held, heldLeanPcs, by
     have h := (coverageSlots_le_nodeWeight witness).trans hlim.withinBudget
     unfold nodeBudget at h
     omega⟩

@@ -51,9 +51,9 @@ structure Work where
   /-- The raw leanSPHINCS signatures. -/
   rawSphincs : ℕ
   /-- The raw leanPCS statement: `1`, or `0` without one. -/
-  rawPcs : ℕ
+  rawLeanPcs : ℕ
   /-- Its opening proofs. -/
-  rawPcsOpenings : ℕ
+  rawLeanPcsOpeningProofs : ℕ
   /-- The blob matrix checked directly: `1`, or `0` without one. -/
   rawDa : ℕ
   /-- Their rows: the blobs held directly. -/
@@ -69,18 +69,18 @@ structure Work where
 
 /-- The work of the node `s` with the witness `w` (noncomputable, as `bytecode`). -/
 noncomputable def work (s : NodeStatement) (w : NodeWitness) : Work where
-  declared := s.claims.xmss.length + s.claims.sphincs.length + s.claims.pcs.length
+  declared := s.claims.xmss.length + s.claims.sphincs.length + s.claims.leanPcs.length
   coverage := Coverage.planSlots s w
   rawXmss := w.xmssSignatures.length
   rawSphincs := w.sphincsSignatures.length
-  rawPcs := w.rawPcs.length
-  rawPcsOpenings := (w.rawPcs.map (·.2.length)).sum
+  rawLeanPcs := w.rawLeanPcs.length
+  rawLeanPcsOpeningProofs := (w.rawLeanPcs.map (·.2.length)).sum
   rawDa := (w.daMatrix.map fun _ ↦ 1).getD 0
   rawDaRows := (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0
   rawDaPad := (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0
   children := w.children.length
   childClaims := (w.children.map fun c ↦ c.statement.claims.xmss.length +
-    c.statement.claims.sphincs.length + c.statement.claims.pcs.length).sum
+    c.statement.claims.sphincs.length + c.statement.claims.leanPcs.length).sum
   childShapes := w.children.map (childShape bytecode)
 
 end End

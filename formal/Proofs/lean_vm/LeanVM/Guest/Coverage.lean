@@ -2,7 +2,7 @@
   LeanVM.Guest.Coverage
 
   The coverage table as an honest run lays it out (`coveragePlan`, its slots `planSlots`), and
-  the claims' multiplicities `SignatureClaimsHeld` and `PcsStatementsHeld` give.
+  the claims' multiplicities `SignatureClaimsHeld` and `LeanPcsStatementsHeld` give.
 -/
 
 module
@@ -20,10 +20,10 @@ then its children's, into a slot of its scheme's region of the coverage table: t
 claims' slots, then duplicate slots. The leanPCS statements have a third region, written likewise:
 the raw statement's, then the entries of the children's lists. An honest run takes, for each claim
 in order, its declared slot if free, else the next duplicate slot (`takeSlot`, `coveragePlan`); the
-table's slots are `planSlots`, under `SignatureClaimsHeld` and `PcsStatementsHeld` the number of
+table's slots are `planSlots`, under `SignatureClaimsHeld` and `LeanPcsStatementsHeld` the number of
 claims made (`coverageSlots`, `B1/Main/Plan.lean`'s `planSlots_eq`), as each declared claim's count
 is at most its count among the claims made (`SignatureClaimsHeld.xmss_count_le`,
-`sphincs_count_le`, `PcsStatementsHeld.count_le`, of the sub-multisets).
+`sphincs_count_le`, `LeanPcsStatementsHeld.count_le`, of the sub-multisets).
 Every child's lists below `2^23` is `GuestLimits.childClaimListsBelow2Pow23` (`Limits.lean`), under
 the coverage table's bound.
 -/
@@ -39,10 +39,10 @@ statement and each entry of a child's three lists, every slot written once (writ
 `child_claims`, counted by `written`). -/
 def coverageSlots (witness : NodeWitness) : ℕ :=
   witness.xmssSignatures.length + witness.sphincsSignatures.length +
-    witness.rawPcs.length +
+    witness.rawLeanPcs.length +
     (witness.children.map fun child ↦
       child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
-        child.statement.claims.pcs.length).sum
+        child.statement.claims.leanPcs.length).sum
 
 namespace Coverage
 
@@ -92,7 +92,7 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 
 /-- **The coverage table's slots as an honest run lays them out** (`n_total`): each
 region's declared claims and its duplicates, as `coveragePlan` assigns them. Under
-`SignatureClaimsHeld` and `PcsStatementsHeld`, `coverageSlots` (`B1/Main/Plan.lean`'s
+`SignatureClaimsHeld` and `LeanPcsStatementsHeld`, `coverageSlots` (`B1/Main/Plan.lean`'s
 `planSlots_eq`). -/
 def planSlots (statement : NodeStatement) (witness : NodeWitness) : ℕ :=
   let claims := statement.claims
@@ -101,8 +101,8 @@ def planSlots (statement : NodeStatement) (witness : NodeWitness) : ℕ :=
       (children.map (·.statement.claims.xmss))).duplicates.length +
     claims.sphincs.length + (coveragePlan claims.sphincs (witness.sphincsSignatures.map (·.1))
       (children.map (·.statement.claims.sphincs))).duplicates.length +
-    claims.pcs.length + (coveragePlan claims.pcs (witness.rawPcs.map (·.1))
-      (children.map (·.statement.claims.pcs))).duplicates.length
+    claims.leanPcs.length + (coveragePlan claims.leanPcs (witness.rawLeanPcs.map (·.1))
+      (children.map (·.statement.claims.leanPcs))).duplicates.length
 
 end Coverage
 
@@ -132,10 +132,10 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
 
 /-- A leanPCS statement declared `n` times is made at least `n` times, by the raw statement or in
 the children's lists. -/
-theorem _root_.LeanVM.Node.PcsStatementsHeld.count_le
-    (held : PcsStatementsHeld statement witness) :
-    ∀ x, statement.claims.pcs.count x ≤ (witness.rawPcs.map (·.1)).count x +
-      (witness.children.map fun child ↦ child.statement.claims.pcs.count x).sum := by
+theorem _root_.LeanVM.Node.LeanPcsStatementsHeld.count_le
+    (held : LeanPcsStatementsHeld statement witness) :
+    ∀ x, statement.claims.leanPcs.count x ≤ (witness.rawLeanPcs.map (·.1)).count x +
+      (witness.children.map fun child ↦ child.statement.claims.leanPcs.count x).sum := by
   intro x
   have h := List.Subperm.count_le held.isSubMultiset x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h

@@ -80,20 +80,20 @@ attribute [local instance] lexOrd
 /-- **What the decoder takes from the schemes, the claim lists and the leanPCS verifier**: on every
 valid execution, at its located relation, `sp_layer`'s calls are in its relation
 (`B1.Main.LayerAt`); the claim lists' statements; `verify_lean_pcs_statement`'s, its claims and
-opening proofs those the decoder reads (`B1.Pcs.pcsWitOf`). -/
+opening proofs those the decoder reads (`B1.LeanPcs.leanPcsWitOf`). -/
 structure DecoderObligations : Prop where
   layer : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
     B1.Main.LayerAt (Located.RLg t.memory) t.memory.read
   claimList : Digest.claim_list_digest_sound_Spec
   childClaimList : Digest.child_claim_list_digest_sound_Spec
-  pcs : B1.Pcs.PcsSoundW B1.Pcs.pcsWitOf
+  leanPcs : B1.LeanPcs.LeanPcsSoundW B1.LeanPcs.leanPcsWitOf
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory
 directly, with `main`'s row of the table of places and the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     decode L = ⟨B1.Main.decIv (mainValWith L.read), B1.Main.decStmt (mainValWith L.read) L.read,
       B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
-        (VerifySub.vsBytesOf bytecode) B1.Pcs.pcsWitOf⟩ := by
+        (VerifySub.vsBytesOf bytecode) B1.LeanPcs.leanPcsWitOf⟩ := by
   have hV : Located.frameVFast (Located.selfTest L.read)
       (Located.statesIn (Extraction.powIndex κ) (Extraction.powIndex guestProgram.logSize) guestProgram L
         Located.replayFuel ⟨addressOfIndex 0, 1⟩) L.read = Located.replayFrameV L := by
@@ -139,19 +139,19 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
   rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, h0, h1⟩ := mainBodyP_of hv
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs bytecode_length
     t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
 /-- **A node opens at most `LeanPcs.maxClaimsPerStatement` raw leanPCS claims**: on a valid
 execution of the guest, the decoded witness's raw claims are those of one statement at most. -/
-theorem guest_rawPcsCapped (hD : DecoderObligations) {input : PublicInput}
+theorem guest_rawLeanPcsCapped (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    (decode t.memory).witness.pcsClaims.length ≤ LeanPcs.maxClaimsPerStatement := by
+    (decode t.memory).witness.leanPcsClaims.length ≤ LeanPcs.maxClaimsPerStatement := by
   rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, -, -⟩ := mainBodyP_of hv
-  exact B1.Main.main_rawPcsCapped_V hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) hD.pcs bytecode_length
+  exact B1.Main.main_rawLeanPcsCapped_V hD.claimList hD.childClaimList
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs bytecode_length
     t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
 

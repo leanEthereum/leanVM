@@ -201,7 +201,7 @@ theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
       ⟨⟨(List.range ((K c).len 0)).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).slot 0 j),
         (List.range ((K c).len 1)).map fun j =>
           sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).slot 1 j),
-        (List.range ((K c).len 2)).map fun j => pcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j),
+        (List.range ((K c).len 2)).map fun j => leanPcsAt rd (σ (.n (val% «main» "pc_table"))) ((K c).slot 2 j),
         daDigestAt rd σ c⟩,
        deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩ := by
   obtain ⟨hnx, hX⟩ := kid_slots MF hK hW hc (r := 0) (by omega)
