@@ -12,21 +12,9 @@ public import Spec.Schemes.LeanPcsVerifier
 /-!
 # leanPCS's levels
 
-`LeanPcs.ladder n` is tabulated: its shape is computed (`ladderShape`) and its query counts and
-fold grinds read from tables. For `16 ≤ n ≤ 32` it is `levelsOf n` (**`ladder_eq`**, one kernel
-check of the seventeen sizes): `levelCount n = (n - 2) / 5` levels, level `i` folding `levelFold i`
-variables (`6` then `5`) at the rate exponent `levelRate i` (`1`, then `4 i - 1`), with
-`levelQueries n i` queries and a fold grind of `levelFoldGrind n i` bits, the tables' entries.
-A kernel check of every size ranges over `sizes`, and its reader cites `mem_sizes`.
-
-What a run of the opening proof meets, in these terms:
-
-* `levelVars n i`: the variables left after level `i`'s folds, `residualVars n` after the last
-  (`levelVars_last`), the final polynomial's;
-* `levelDepth n i`: the height of the tree level `i` opens, the bits of its query positions
-  (`levelHeight_zero`, `levelHeight_succ`: the heights the program commits to);
-* `levelWidth i`: the words of a leaf of that tree, `64` then `96`;
-* `level_bounds`: every level's counts within fixed bounds, decided once.
+For `16 ≤ n ≤ 32`, the tabulated `LeanPcs.ladder n` is the closed form `levelsOf n`
+(**`ladder_eq`**, one kernel check of the seventeen sizes). The rest states what a run of the
+opening proof meets in these terms, and bounds every level's counts (`level_bounds`).
 -/
 
 @[expose] public section
@@ -136,8 +124,7 @@ theorem levelHeight_succ (n i : ℕ) :
 
 /-! ## Bounds -/
 
-/-- Whether every level of `2^n` words has `14` to `292` queries, a fold grind of at most `16` bits,
-and a tree of height `8` to `27`. -/
+/-- Whether every level of `2^n` words is within the bounds of `level_bounds`. -/
 def levelBoundsCheck (n : ℕ) : Bool :=
   (List.range (levelCount n)).all fun i ↦
     decide (14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
@@ -145,9 +132,8 @@ def levelBoundsCheck (n : ℕ) : Bool :=
 
 theorem levelBoundsCheck_all : sizes.all levelBoundsCheck = true := by decide +kernel
 
-/-- **Every level's counts are within fixed bounds**: `14` to `292` queries, a fold grind of at most
-`16` bits, a tree of height `8` to `27`. The floor on the queries is for a guest that sums them
-by batches and asks at least one batch. -/
+/-- **Every level's counts are within fixed bounds.** The floor on the queries is for a guest that
+sums them by batches and asks at least one batch. -/
 theorem level_bounds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
     14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27 :=

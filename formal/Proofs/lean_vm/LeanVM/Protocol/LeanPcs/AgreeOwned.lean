@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.LeanPcs.AgreeOwned
 
-  The leanPCS openings of a level's queries, walked in the order of their positions and each hashed
-  only up to where it meets an earlier one, agree wherever they meet.
+  The leanPCS openings of a level's queries, each hashed only up to where it meets an earlier one,
+  agree wherever they meet.
 -/
 
 module
@@ -12,34 +12,13 @@ public import LeanVM.Protocol.LeanPcs.Agree
 /-!
 # Paths hashed up to an earlier path's sibling agree
 
-The guest opens a level's queries in the order of their positions (`lean_pcs_queries`). It hashes a
-path's row, then the path by its tie to the path walked before it (`lean_pcs_path`, `Tie`):
-
-* the first path, and one that parts from the path before inside the cap, are hashed whole, up to a
-  leaf of the cap, a table of the tree's top nodes whose flagged nodes are hashed up to the root
-  (`lean_pcs_reach`, `lean_pcs_cap`, `CapOk`);
-* a path at the position of the path before hashes nothing (`lean_pcs_same`);
-* a path that parts from the path before at level `t`, which goes left there, is hashed up to its
-  node at level `t`. That node is compared with the sibling at level `t` of an earlier path, its
-  owner: one hashed past level `t`, at a position that also goes left at level `t` under the same
-  node (`lean_pcs_merge`).
-
-`Walked` is one such path as the guest holds it, `Walked.Ok` what the guest checks of it, and
-`fullOpenings` rebuilds every query's opening: a path's levels that it does not hash are its
-owner's, the node beside it the owner's node there, and the levels inside the cap are the cap's. A
-path at the position of the path before takes that path's opening, its row included: the guest
-compares the two leaves' nodes, not the rows. No hash is computed.
-
-* **`pairAgrees_fullOpenings`**, **`phaseAgrees_fullOpenings`**: the rebuilt openings agree
-  (`PhaseAgrees`), so they are the paths of one pruned opening;
-* **`openOne_fullOpenings`**: each passes the check of one opening against the root;
-* `fullOpenings_rebuilt`: each one's position, its nodes and siblings below the level its path
-  stops at, and its leaf (`LeafOf`, read with `LeafOf.map_eq`);
-* `CapOk.of_heap`: the cap's checks from their form on the cap's nodes numbered from the root;
-  `WalkOk.congr`: the walk's checks read the cap at its flagged leaves only.
-
-The owner's index is below the path's own, so the induction is on the order of the walk: a path's
-opening is rebuilt from those of the paths before it.
+The guest opens a level's queries in the order of their positions (`lean_pcs_queries`) and hashes
+each path only as far as its tie to the path before requires (`Tie`, `Walked.TieOk`).
+`fullOpenings` rebuilds every query's opening from the walked paths and the cap: the rebuilt
+openings agree (`phaseAgrees_fullOpenings`) and each passes the check of one opening against the
+root (`openOne_fullOpenings`). A path at the position of the path before takes that path's
+opening, its row included: the guest compares the two leaves' nodes, not the rows. The induction
+is on the order of the walk, as a path's owner is before it.
 -/
 
 @[expose] public section
@@ -80,8 +59,7 @@ def Tie.ofCode : ℕ → Tie
   | 2 => .same
   | d + 3 => .level d
 
-/-- The levels a path hashes, of the `depth` levels below the cap: all of them, none, or those
-below the level where it parts from the path before. -/
+/-- The levels a path hashes, of the `depth` levels below the cap. -/
 def Tie.hashed (depth : ℕ) : Tie → ℕ
   | .first => depth
   | .cap => depth
@@ -128,10 +106,9 @@ theorem PartsAt.lt {t p q : ℕ} (h : PartsAt t p q) : p < q := by
 
 /-! ## What the guest checks -/
 
-/-- **The cap's checks.** `cap k i` is the node at level `k` and index `i` of the tree's top
-levels, from the cap's leaves at level `depth` up to the root at level `height`, and `flag k i` its
-flag. The top node is the root. A flagged node is the hash of its children, and an unflagged one
-has unflagged children. -/
+/-- **The cap's checks.** `cap k i` and `flag k i` are the node and the flag at level `k` and
+index `i`, from the cap's leaves at level `depth` up to the root at level `height`. A flagged node
+is the hash of its children, and an unflagged one has unflagged children. -/
 structure CapOk (root : Digest320) (depth height : ℕ) (cap : ℕ → ℕ → Digest320)
     (flag : ℕ → ℕ → Prop) : Prop where
   root : cap height 0 = root
@@ -186,13 +163,10 @@ def walkedBefore (ws : List Walked) : ℕ → Option Walked
   | 0 => none
   | j + 1 => ws[j]?
 
-/-- **What the guest checks of a path's tie**, the path `w` walked `j`-th among `ws`.
-
-* `Tie.first`: no path is before it, and it reaches the cap.
-* `Tie.cap`: its cap leaf is past that of the path before, and it reaches the cap.
-* `Tie.same`: the position and the leaf's node of the path before are its own.
-* `Tie.level d`: with `t = depth - 1 - d`, it parts at level `t` from the path before, and from its
-  owner, an earlier path that hashes level `t`, whose sibling there is this path's top node. -/
+/-- **What the guest checks of a path's tie**, the path `w` walked `j`-th among `ws`. A path hashed
+whole reaches the cap. One at the position of the path before has its leaf's node. One that parts
+from the path before at level `t = depth - 1 - d` also parts there from its owner, an earlier path
+that hashes level `t`, whose sibling there is this path's top node. -/
 def Walked.TieOk (cap : ℕ → ℕ → Digest320) (flag : ℕ → ℕ → Prop) (depth : ℕ) (ws : List Walked)
     (j : ℕ) (w : Walked) : Tie → Prop
   | .first => j = 0 ∧ w.Reaches cap flag depth
@@ -207,8 +181,7 @@ def Walked.TieOk (cap : ℕ → ℕ → Digest320) (flag : ℕ → ℕ → Prop)
       o.siblings.getD (depth - 1 - d) default = w.nodes.getD (depth - 1 - d) default
 
 /-- **What the guest checks of a walked path**, the `j`-th among `ws`, in a tree of `height`
-levels whose cap's leaves are at level `depth`: its position is in the tree, it holds one sibling
-for each level it hashes, its nodes are those the hashes give, and its tie holds. -/
+levels whose cap's leaves are at level `depth`. -/
 structure Walked.Ok (cap : ℕ → ℕ → Digest320) (flag : ℕ → ℕ → Prop) (depth height : ℕ)
     (ws : List Walked) (j : ℕ) (w : Walked) : Prop where
   lt : w.leafIndex < 2 ^ height
@@ -271,9 +244,9 @@ theorem Walked.Ok.of_take {cap : ℕ → ℕ → Digest320} {flag : ℕ → ℕ 
 def capPath (cap : ℕ → ℕ → Digest320) (depth height q : ℕ) : List Digest320 :=
   (List.range (height - depth)).map fun m ↦ cap (depth + m) (besideAt (q / 2 ^ (depth + m)))
 
-/-- The opening of the walked path `w`, by its tie, from the openings `acc` of the paths before it:
-its own siblings then the cap's, the opening before it, or its own siblings, its owner's node
-beside its top node, and its owner's siblings above. -/
+/-- The opening of the walked path `w`, by its tie, from the openings `acc` of the paths before it.
+Under `Tie.level` it is its own siblings, its owner's node beside its top node, and its owner's
+siblings above. -/
 def fullStepAt (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (ws : List Walked)
     (acc : List Opening) (w : Walked) : Tie → Opening
   | .first => ⟨w.leafIndex, w.leaf, w.siblings ++ capPath cap depth height w.leafIndex⟩
@@ -328,8 +301,8 @@ theorem LeafOf.map_eq {α : Type} {ws : List Walked} (φ : List K → α)
     exact (ih _ (List.getElem?_eq_getElem hlt)).trans
       (hφ j _ _ (List.getElem?_eq_getElem hlt) hw hs)
 
-/-- **What the rebuilt opening `f` of the walked path `w` holds**: the path's position, `height`
-siblings, the path's nodes and siblings at the levels it hashes, and the cap's inside the cap. -/
+/-- **What the rebuilt opening `f` of the walked path `w` holds**: the path's nodes and siblings at
+the levels it hashes, and the cap's inside the cap. -/
 structure Rebuilt (cap : ℕ → ℕ → Digest320) (depth height : ℕ) (w : Walked) (f : Opening) :
     Prop where
   leafIndex : f.leafIndex = w.leafIndex
@@ -708,9 +681,8 @@ section Sound
 variable {H} {root : Digest320} {depth height : ℕ} {cap : ℕ → ℕ → Digest320}
   {flag : ℕ → ℕ → Prop} {ws : List Walked}
 
-/-- **The rebuilt opening of each walked path**: it holds the path's position, its nodes and
-siblings at the levels the path hashes, and the cap's nodes inside the cap, and its leaf is the
-path's or that of the path it repeats. -/
+/-- **The rebuilt opening of each walked path** is `Rebuilt`, and its leaf is the path's or that of
+the path it repeats. -/
 theorem fullOpenings_rebuilt (hcap : CapOk H root depth height cap flag) (hd : depth ≤ height)
     (hws : WalkOk H cap flag depth height ws) {j : ℕ} {w : Walked} (hw : ws[j]? = some w) :
     ∃ f, (fullOpenings cap depth height ws)[j]? = some f ∧ Rebuilt H cap depth height w f ∧

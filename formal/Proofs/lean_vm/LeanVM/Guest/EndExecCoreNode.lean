@@ -1033,9 +1033,7 @@ theorem gwArg_val {img : MemoryImage κ} {H : HCert} {fn : Fn} {args : List V} {
     · cases hp
 
 /-- **The ghost words of an entered callee are its caller's monomials at the call** (`kidG`), at any ghost words the
-caller may have (`GhostsAt`), or the values of its body the registry lists, every function passing `famB`: the callee's
-own parameter words and its caller's cells as its kind has them, and its passed stream's word, the caller's own or the
-value it owns, a word passed down to it (`LkW`). -/
+caller may have (`GhostsAt`), or the values of its body the registry lists, every function passing `famB`. -/
 theorem kidCtx_ghosts (hr : r.Ok) {hc : FnId → HCert} {xcOf : FnId → List ℕ}
     {xpOf : FnId → List CRun × List CRun}
     (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) (xpOf f) f fn = true) :

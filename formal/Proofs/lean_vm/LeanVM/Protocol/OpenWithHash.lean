@@ -15,9 +15,8 @@ import Mathlib.Tactic.Ring
 # An opening read off the bytes
 
 `openWithHash` reads the leaves at the distinct positions, pairs each level's nodes with the
-siblings it reads (`Merkle.pairUp`), hashes each pair once and compares the top with the root. What
-is said of a level and of the climb (`Merkle.pairUp_prefix`, `Merkle.pairUp_paired`,
-`climbLevelsWithHash_some`) holds for a digest of any width, so leanPCS's tree reads it too. The
+siblings it reads (`Merkle.pairUp`), hashes each pair once and compares the top with the root. A
+level and the climb are stated for a digest of any width, so leanPCS's tree reads them too. The
 proofs read the opening through what it returns:
 
 * the bytes: the front reads (`takeBytes_eq_some`, `takeScalar_eq_some`, `takeWords_eq_some`)

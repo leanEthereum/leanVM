@@ -14,16 +14,9 @@ public import LeanVM.Protocol.OpenDecode
 # The pruned bytes of a phase of leanPCS openings
 
 The sibling of `LeanVM.Protocol.OpenDecode` for leanPCS's tree of five-word digests. A phase holds
-one opening per query, each with its own leaf and path (`openOneWithHash` accepts each). The proof's
-bytes hold each node once. `prunedOfOpenings` writes them: the tree's nodes are labelled from the
-openings (`labelOf`, `leafOf`), and the bytes are the labelling's (`prunedBytes`). The verifier
-reads them back where the openings agree.
-
-* `PairAgrees`, **`PhaseAgrees`**: the agreement, of two openings and of a phase;
-  `pairAgrees_of_tie` gives it of two openings tied at the level where they part, and
-  `phaseAgrees_of_chain` of a phase from the neighbours of its openings sorted by position;
-* **`openWithHash_prunedOfOpenings`**: on a phase that agrees, `openWithHash` reads the bytes from
-  the back and returns the phase's openings.
+one opening per query, and the proof's bytes hold each node once. `prunedOfOpenings` writes them
+from the openings, and `openWithHash` reads them back where the openings agree
+(**`openWithHash_prunedOfOpenings`**).
 -/
 
 @[expose] public section
@@ -128,8 +121,8 @@ theorem PairAgrees.symm {o o' : Opening} (h : PairAgrees H height o o') :
   ⟨fun e ↦ (h.1 e.symm).symm, fun k hk e ↦
     ⟨(h.2 k hk e.symm).1.symm, (h.2 k hk e.symm).2.symm⟩⟩
 
-/-- **Two openings tied where they part agree.** They part at level `t`: one node above it, two at
-it. There each one's sibling is the other's node, and above it they have the same siblings. -/
+/-- **Two openings tied where they part agree**: at the level `t` where they part each one's
+sibling is the other's node, and above it they have the same siblings. -/
 theorem pairAgrees_of_tie {t : ℕ} {o o' : Opening}
     (hpart : o.leafIndex / 2 ^ (t + 1) = o'.leafIndex / 2 ^ (t + 1))
     (hne : o.leafIndex / 2 ^ t ≠ o'.leafIndex / 2 ^ t)
@@ -243,9 +236,7 @@ theorem leafOf_eq {o : Opening} (ho : o ∈ ops) : leafOf ops o.leafIndex = o.le
 end Agree
 
 /-- **The pruned bytes of a phase of openings that agree are read back**: `openWithHash` accepts
-them at the openings' positions and returns the openings, with the bytes before them. Each opening
-passes the check of one opening at its position, and its leaf is `width - row` zeros then `row`
-words. -/
+them at the openings' positions and returns the openings, with the bytes before them. -/
 theorem openWithHash_prunedOfOpenings {root : Digest320} {height width row : ℕ}
     {ops : List Opening} (rest : Bytes)
     (hok : ∀ o ∈ ops,

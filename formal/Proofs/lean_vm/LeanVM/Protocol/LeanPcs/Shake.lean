@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.LeanPcs.Shake
 
-  A sponge of rate `136` with any domain suffix is an absorption of whole blocks of padded data,
-  over any permutation. SHAKE256-320 of whole words, by lanes.
+  SHAKE256-320 as an absorption of whole blocks of the padded message, over any permutation, by
+  lanes for a message of whole words.
 -/
 
 module
@@ -18,18 +18,11 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # SHAKE256-320 as a chain of permutations
 
-Keccak-256 (`keccak256With`) and SHAKE256-320 (`LeanPcs.shake256_320With`) are one sponge, apart
-from the byte that follows the message: `0x01` or `0x1F` (`padBlockWith` of
-`LeanVM.Protocol.KeccakPad`, `absorbPadWith`).
-
-* **`absorbPadWith_eq_absorbChunksWith`**: the sponge with a suffix is `absorbChunksWith`, whole
-  blocks of `136` bytes absorbed with no padding, of the padded message (`padBytesWith`);
-  `LeanPcs.shake256_320With_eq_absorbChunksWith` is its instance at `0x1F`.
-* By lanes: a message of whole 64-bit words is absorbed seventeen lanes at a time
-  (`absorbLanesWith`, `absorbChunksWith_flatMap_wordBytes`). SHAKE's padded message of words `ws`
-  is the lanes `LeanPcs.shakePadLanes ws` (**`LeanPcs.shake256_320With_words`**).
-* leanPCS's two shapes: a node, one permutation of `LeanPcs.pairBlock` (`LeanPcs.hashPairWith_eq`),
-  and a leaf, four permutations for `64` words and six for `96`.
+Keccak-256 and SHAKE256-320 are one sponge, apart from the byte that follows the message, `0x01` or
+`0x1F`. The sponge with a suffix is whole blocks of the padded message absorbed with no padding
+(**`absorbPadWith_eq_absorbChunksWith`**), seventeen lanes at a time when the message is whole
+words (**`LeanPcs.shake256_320With_words`**). A node of leanPCS's tree is one permutation
+(`LeanPcs.hashPairWith_eq`).
 -/
 
 @[expose] public section

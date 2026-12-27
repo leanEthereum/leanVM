@@ -15,13 +15,8 @@ import Mathlib.Data.List.Basic
 /-!
 # The padding with a suffix
 
-A sponge of rate `136` pads its message with the byte `suffix`, zeros, and `0x80` XORed into the
-last byte of the block (`padBlockWith`, `padBytesWith`). Keccak-256's `padBlock` is `padBlockWith`
-at `padFirst`, by definition.
-
-The padded message, a byte at a time (`getD_padBytesWith`), its length (`length_padBytesWith`),
-after a prefix of whole blocks (`padBytesWith_append`), and written out where two bytes are left in
-the last block (`padBlockWith_of_lt`).
+`padBytesWith suffix` is the padded message of a sponge of rate `136`: the message, the byte
+`suffix`, zeros, and `0x80` XORed into the last byte of the last block.
 -/
 
 @[expose] public section

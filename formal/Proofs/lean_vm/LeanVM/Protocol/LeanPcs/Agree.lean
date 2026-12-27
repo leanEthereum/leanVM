@@ -12,16 +12,9 @@ public import LeanVM.Protocol.LeanPcs.OpenDecode
 # The rebuilt openings of leanPCS agree
 
 The verifier opens a commitment by climbing one partial tree from the leaves it reads
-(`openWithHash`): a level's nodes are paired, each pair hashed once. So every query's path is read
-off the same nodes, `labelAt levels top l j` at level `l` and position `j` (`climbLevels_label`, in
-`LeanVM.Protocol.OpenWithHash`).
-
-* `climbWithHash_concat`, `ownAt_eq_climb`: an opening's node at level `k` is its climb along its
-  first `k` siblings;
-* **`openWithHash_phaseAgrees`**: the openings of one commitment, read off the bytes, agree
-  (`PhaseAgrees`): they are the paths of one pruned opening;
-* `PairAgrees.tie`: two openings that agree are tied where they part, each one's sibling there the
-  other's node.
+(`openWithHash`), so every query's path is read off the same nodes (`climbLevels_label`). Hence the
+openings of one commitment agree (`openWithHash_phaseAgrees`), and two that agree are tied where
+they part (`PairAgrees.tie`).
 -/
 
 @[expose] public section
@@ -145,9 +138,8 @@ theorem sides_node {node : ℕ → Digest320} {o : Opening} {k : ℕ}
       show 2 * (x / 2) = x - 1 by omega, show x - 1 + 1 = x by omega]
     exact ⟨rfl, rfl⟩
 
-/-- **The openings of one commitment, read off the bytes, agree**: at one position they have one
-leaf, and under a node two of them climb through they have the same two children, the partial
-tree's. -/
+/-- **The openings of one commitment, read off the bytes, agree**: one leaf at one position, and the
+same two children under a node two of them climb through. -/
 theorem openWithHash_phaseAgrees {root : Digest320} {height width row : ℕ} {ps : List ℕ}
     {bytes rest : Bytes} {ops : List Opening}
     (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
@@ -197,8 +189,8 @@ theorem openWithHash_phaseAgrees {root : Digest320} {height width row : ℕ} {ps
 
 variable {H}
 
-/-- **Two openings that agree are tied where they part.** They part at level `t`: one node above
-it, two at it. There each one's sibling is the other's node. -/
+/-- **Two openings that agree are tied where they part**, at level `t`: each one's sibling there is
+the other's node. -/
 theorem PairAgrees.tie {height : ℕ} {o o' : Opening} (h : PairAgrees H height o o') {t : ℕ}
     (ht : t < height) (hpart : o.leafIndex / 2 ^ (t + 1) = o'.leafIndex / 2 ^ (t + 1))
     (hne : o.leafIndex / 2 ^ t ≠ o'.leafIndex / 2 ^ t) :

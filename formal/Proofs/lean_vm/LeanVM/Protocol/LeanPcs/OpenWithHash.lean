@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.LeanPcs.OpenWithHash
 
-  What a leanPCS opening read off the proof's bytes (`LeanPcs.openWithHash`) gives: each query's
-  rebuilt opening passes the check of one opening (`LeanPcs.openOneWithHash`) against the root.
+  Each opening that `LeanPcs.openWithHash` rebuilds from the proof's bytes passes
+  `LeanPcs.openOneWithHash` against the root.
 -/
 
 module
@@ -11,19 +11,11 @@ public import LeanVM.Protocol.LeanPcs.RunWithHash
 import Common.MonadMorphism
 
 /-!
-# A leanPCS opening read off the bytes
+# A leanPCS Merkle opening read off the bytes
 
-The sibling of `LeanVM.Protocol.OpenWithHash` for leanPCS's tree of five-word digests: the same
-statements about `LeanPcs.openWithHash` and `LeanPcs.openOneWithHash`. What is said of a level, of
-the climb and of the leaves does not depend on the opening's type and is that module's.
-
-* **the opening** in `Option`, a missing answer stopping it (`openWithHash_some`), and in `Id`
-  (`openWithHash_id`): one opening per position, in order, a function of the position, its leaf
-  the zeros then the row, and each passing `openOneWithHash` at its position;
-* `Id`: `openOneWithHash_id_iff` and `openWithHash_id_eq`, the check of one opening and the opening
-  with no monad left;
-* any monad: a monad morphism commutes with it (`openWithHash_natural`, with
-  `openOneWithHash_natural`).
+`LeanVM.Protocol.OpenWithHash`'s statements for leanPCS's tree of five-word digests, about
+`LeanPcs.openWithHash` and `LeanPcs.openOneWithHash`. What does not depend on the opening's type
+(a level, the climb, the leaves) is that module's.
 -/
 
 @[expose] public section
@@ -66,9 +58,8 @@ theorem openWithHash_eq_some {root : Digest320} {height width row : ℕ} {ps : L
       · simp [pure] at h
 
 /-- **An opening read off the bytes, every hash answered.** One opening per position, in order, a
-function of the position; each leaf `width - row` zeros then `row` words; each opening passes
-`openOneWithHash` at its position against the root, at the leaves' width; and what is left is a
-prefix of the bytes. -/
+function of the position, its leaf `width - row` zeros then `row` words. Each passes
+`openOneWithHash` at its position against the root, and what is left is a prefix of the bytes. -/
 theorem openWithHash_some {root : Digest320} {height width row : ℕ} {ps : List ℕ} {bytes : Bytes}
     {ops : List Opening} {rest : Bytes}
     (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :

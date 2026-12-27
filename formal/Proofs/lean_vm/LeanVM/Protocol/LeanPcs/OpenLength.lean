@@ -12,10 +12,8 @@ import LeanVM.Protocol.OpenLength
 /-!
 # Lengths of the pruned bytes of leanPCS
 
-The sibling of `LeanVM.Protocol.OpenLength` for leanPCS's tree of five-word digests.
-**`length_prunedOfOpenings_le`**: a phase's pruned bytes are at most `8 * row + 40 * height` a
-query: `8 * row` a distinct position, `40` a sibling, at most one a level and a distinct position
-(`Compile.length_prunedBytes_le` at five words).
+The sibling of `LeanVM.Protocol.OpenLength` for leanPCS's tree of five-word digests: a phase's
+pruned bytes are at most `8 * row + 40 * height` a query (**`length_prunedOfOpenings_le`**).
 -/
 
 @[expose] public section

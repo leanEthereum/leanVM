@@ -56,10 +56,9 @@ witness `decWitN`, so its length is a sum of:
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2344` numbers a
   leanXMSS one, `6852` a leanSPHINCS one);
-* the raw leanPCS statement's claims, `913364` at most for each claim with its opening proof, whatever
-  the frames hold (`length_encode_leanPcsOpeningProof_le`: a claim of at most `858` bytes, a proof of at most
-  `24` bytes a scalar of at most `137` and `1848` a query of at most `492`); the claims are at most
-  `LeanPcs.maxClaimsPerStatement` (`guest_rawLeanPcsCapped`);
+* the raw leanPCS statement's claims, at most `LeanPcs.maxClaimsPerStatement`
+  (`guest_rawLeanPcsCapped`), each with its opening proof at most `913364` numbers
+  (`length_encode_leanPcsOpeningProof_le`);
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `142`.
 -/
 

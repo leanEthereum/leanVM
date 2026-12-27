@@ -15,15 +15,10 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The pruned opening of a labelled tree of leanPCS
 
-The sibling of `LeanVM.Protocol.OpenPruned` for leanPCS's tree of five-word digests. A labelling
-`node level index` of a tree's nodes, consistent along the paths of the positions opened, has a
-pruned opening (`prunedBytes`), which that module defines and reads back a level at a time for a
-digest of any width.
-
-* the bytes read back: a digest's bytes (`digestBytes_length`, `digestOfBytes_digestBytes`), a
-  root's two scalars from the front (`takeRoot_toBytes_append`, `takeRoot_eq_some`);
-* **`openWithHash_pruned`**: `openWithHash` accepts `prunedBytes` and returns, at each position, the
-  leaf and the siblings of the labelling (`pathAt`), with the bytes before them.
+The sibling of `LeanVM.Protocol.OpenPruned`, which defines the pruned opening (`prunedBytes`) of a
+labelling for a digest of any width, for leanPCS's tree of five-word digests:
+`openWithHash` accepts `prunedBytes` and returns the labelling's leaves and paths
+(**`openWithHash_pruned`**).
 -/
 
 @[expose] public section
@@ -91,10 +86,8 @@ theorem takeRoot_toBytes_append (low high : E) (h : high.c2 = 0) (rest : Bytes) 
 variable (H : Bytes → Id Digest320)
 
 /-- **The pruned opening of a labelled tree is accepted**: for a labelling consistent along the
-paths of the positions (the leaves' nodes the hashes of the leaves, each parent the hash of its
-children, the `height`-th nodes the root) and leaves of `width - row` zeros then `row` words,
-`openWithHash` reads `prunedBytes` and returns, at each position, the leaf and the labelling's
-path, with the bytes before them. -/
+paths of the positions, `openWithHash` reads `prunedBytes` and returns, at each position, the leaf
+and the labelling's path, with the bytes before them. -/
 theorem openWithHash_pruned (node : ℕ → ℕ → Digest320) (leafAt : ℕ → List K) (root : Digest320)
     (height width row : ℕ) (ps : List ℕ) (rest : Bytes)
     (hleaf : ∀ q ∈ ps, ∃ words : List K, words.length = row ∧

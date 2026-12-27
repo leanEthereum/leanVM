@@ -13,11 +13,8 @@ public import LeanVM.Protocol.OpenDecodeFast
 # The pruned bytes of a phase of leanPCS openings, a level at a time
 
 The sibling of `LeanVM.Protocol.OpenDecodeFast` for leanPCS's tree of five-word digests.
-`prunedOfOpenings` looks every node's label up among the openings, and a label is a hash.
-`prunedOfOpeningsF` computes its tokens a level at a time: the nodes of a level in ascending
-positions, each with its first opening's place and path (`repAt`); a level's pass (leanVM's
-`levelF`, at five words) writes the siblings no node gives and pairs the nodes into their parents.
-No hash is computed. **`prunedOfOpeningsF_eq`**: it is `prunedOfOpenings`.
+`prunedOfOpeningsF` computes the tokens of `prunedOfOpenings` a level at a time with no hash, by
+leanVM's `levelF` at five words (**`prunedOfOpeningsF_eq`**).
 -/
 
 @[expose] public section

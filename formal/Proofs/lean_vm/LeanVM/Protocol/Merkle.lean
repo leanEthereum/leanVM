@@ -13,15 +13,10 @@ public import Spec.Verifier.Transcript
 /-!
 # A tree of digests of any width
 
-The statement reads an opening in leanVM's tree of Keccak-256 (`pairUp`, `siblingIn`,
-`takeDigestBack`, `beside`, `digestBytes`) and in leanPCS's tree of SHAKE256-320, whose definitions
-are the same but for the words of a digest. `Merkle.pairUp`, `Merkle.siblingIn`,
-`Merkle.takeDigestBack`, `Merkle.beside` and `Merkle.digestBytes` are those definitions for a digest
-of `w` words (`Digest w`). The proofs' forms of the reader are written on them
-(`LeanVM.Protocol.RunWithHash`), so a fact about a level of an opening is stated once, for every
-width. leanVM's definitions are these at four words (`pairUp_eq_merkle`, `siblingIn_eq_merkle`,
-`takeDigestBack_eq_merkle`, `digestBytes_eq_merkle`), and leanPCS's at five
-(`LeanVM.Protocol.LeanPcs.RunWithHash`).
+The statement reads an opening in leanVM's tree of Keccak-256 and in leanPCS's tree of SHAKE256-320
+by the same definitions, but for the words of a digest. This file gives them for a digest of `w`
+words (`Digest w`), so a fact about a level of an opening is stated once. leanVM's definitions are
+these at four words (the `_eq_merkle` lemmas), and leanPCS's at five.
 -/
 
 @[expose] public section

@@ -28,10 +28,9 @@ the words it writes (`heapRunLe`) at most `len`, and its pointer pinned by the s
 function, the spine's pointers in two maps built once (`pinSet`) instead of `ptrOk`'s scans of the
 spine at each atom (`heapRunsFn_sound`).
 
-`range_checks`: a check of every function by ranges, one theorem each (`all_core`, `all_past`): the functions before
-`main_loop3` (the largest, found by name), it alone, then a hundred at a time (`past`), so that each declaration's
-kernel check stays within a few GB wherever a guest edit moves the functions. The hundreds reach the last function
-(`past_end`): a guest that outgrows them fails there, and takes one more.
+`range_checks`: a check of every function by ranges, one theorem each: the functions before `main_loop3` (the
+largest), it alone, then a hundred at a time, so that each kernel check stays small wherever a guest edit moves the
+functions. A guest that outgrows the hundreds fails at `past_end`.
 -/
 
 namespace LeanVM.Guest

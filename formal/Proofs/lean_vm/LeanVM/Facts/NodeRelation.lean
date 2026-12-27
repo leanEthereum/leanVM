@@ -13,12 +13,9 @@ public import Security.GuestSoundness
 # `NodeRelation`'s conditions
 
 `NodeRelation` (`Security/GuestSoundness.lean`) is a conjunction of five conditions. The proofs
-read each through its lemma here, and build the relation with `NodeRelation.intro`, so no proof
-depends on a condition's position. A witness's raw leanPCS statement with its claims is
-`NodeWitness.rawLeanPcs`, a list of one entry at most: it is its claims' (`rawLeanPcs_statement`), of `1` to
-`LeanPcs.maxClaimsPerStatement` claims (`rawLeanPcs_length`). `LeanPcsStatementsHeld`'s parts read it: each
-opening proof accepted (`raw_verify`), and the declared statements a sub-multiset of those held
-(`isSubMultiset`).
+read each through its lemma here and build the relation with `NodeRelation.intro`, so no proof
+depends on a condition's position. `NodeWitness.rawLeanPcs` is a witness's raw leanPCS statement
+with its claims, a list of one entry at most.
 -/
 
 namespace LeanVM.Node

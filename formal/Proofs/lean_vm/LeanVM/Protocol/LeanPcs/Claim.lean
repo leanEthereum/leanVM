@@ -15,17 +15,10 @@ import Mathlib.Tactic.Ring
 /-!
 # A leanPCS claim and its bytes
 
-`LeanPcs.Claim.decode` reads a claim off bytes and keeps it only if its size is valid and it encodes to
-those bytes (`LeanPcs.Claim.encode`). So what it returns encodes to its input
-(`LeanPcs.Claim.decode_eq_some`), and the bytes of a claim of a valid size decode to it
-(`LeanPcs.Claim.decode_encode`): an element's `24` big-endian bytes read back
-(`elementOfBytes_elementBytes`), at every position of the claim (`elementAt_flatMap`).
-
-* `LeanPcs.Claim.encode_eq`, `LeanPcs.Claim.encode_length`: the bytes written out, `90 + 24 n` of them;
-* `LeanPcs.Claim.decode_cons`: `LeanPcs.Claim.decode` past the header;
-* `LeanPcs.Claim.encode_inj`: a claim's bytes determine it, at a valid size;
-* **`verifyBytesWith_eq_true_iff`**: the verifier on bytes is the verifier on the claim they
-  encode.
+`LeanPcs.Claim.decode` keeps a claim only if its size is valid and it encodes to the bytes read. So
+decoding and encoding are inverse at a valid size (`LeanPcs.Claim.decode_eq_some`,
+`LeanPcs.Claim.decode_encode`), and the verifier on bytes is the verifier on the claim they encode
+(**`verifyBytesWith_eq_true_iff`**).
 -/
 
 @[expose] public section
@@ -75,8 +68,7 @@ theorem elementAt_flatMap (xs : List E) (k : ℕ) (hk : k < xs.length) :
 
 /-! ## A claim's bytes -/
 
-/-- **A claim's bytes written out**: the version, `n`, the root's `40` bytes, then the bytes of the
-elements: the commitment's value, the point's coordinates and the claim's value. -/
+/-- **A claim's bytes written out.** -/
 theorem Claim.encode_eq (claim : Claim) :
     claim.encode =
       version.toUInt8 :: claim.point.length.toUInt8 :: (digestBytes claim.commitment.root ++
@@ -102,8 +94,7 @@ theorem Claim.encode_length {n : ℕ} (claim : Claim) (hsz : claim.point.length 
     List.length_nil]
   ring
 
-/-- The claim of size `n` `Claim.decode` reads past the header: the commitment of the root's
-bytes and element `0` of the rest, the point of elements `1` to `n`, the value element `n + 1`. -/
+/-- The claim of size `n` that `Claim.decode` reads past the header. -/
 def decodedClaim (n : ℕ) (root rest : Bytes) : Claim :=
   ⟨⟨digestOfBytes root, elementAt rest 0⟩, (List.range n).map fun j ↦ elementAt rest (j + 1),
     elementAt rest (n + 1)⟩
@@ -111,8 +102,7 @@ def decodedClaim (n : ℕ) (root rest : Bytes) : Claim :=
 theorem length_point_decodedClaim (n : ℕ) (root rest : Bytes) :
     (decodedClaim n root rest).point.length = n := by simp [decodedClaim]
 
-/-- **`Claim.decode` past the header**: the root's `40` bytes, then the claim read, kept if the
-size is valid and it encodes to the bytes. -/
+/-- **`Claim.decode` past the header.** -/
 theorem Claim.decode_cons (v n : UInt8) (rest : Bytes) :
     Claim.decode (v :: n :: rest) =
       (takeBytes 40 rest).bind fun p ↦

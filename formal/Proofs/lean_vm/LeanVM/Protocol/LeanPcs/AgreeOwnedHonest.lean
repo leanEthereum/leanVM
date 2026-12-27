@@ -12,18 +12,10 @@ public import LeanVM.Protocol.LeanPcs.AgreeOwned
 /-!
 # The honest walk of a phase of leanPCS openings
 
-The converse of `LeanVM.Protocol.LeanPcs.AgreeOwned`. A phase's openings, in the order of their
-positions, agree and open to the root (`Walk`). The prover walks them:
-
-* a path's tie is read off the highest bit where its position and that of the path before differ
-  (`tieOf`, `tieAt`): none, a level below the cap's leaves, or a level inside the cap;
-* the owner of a path that stops at level `t` is the last earlier path that hashes level `t`
-  (`ownerAt`);
-* a path holds the siblings and the nodes of the levels it hashes (`walkedOf`), and the cap holds
-  the nodes the openings give, flagged where a path passes (`labelOf`, `capFlag`).
-
-**`Walk.walkOk`** and **`Walk.capOk`**: this walk passes every check of the guest. So an owner
-exists for every path that needs one, and it is a function of the positions alone.
+The converse of `LeanVM.Protocol.LeanPcs.AgreeOwned`: the walk of a phase's openings that agree and
+open to the root, in the order of their positions (`Walk`), passes every check of the guest
+(`Walk.walkOk`, `Walk.capOk`). Each path's tie and owner are functions of the positions alone
+(`tieAt`, `ownerAt`).
 -/
 
 @[expose] public section
@@ -256,8 +248,8 @@ theorem capOk (depth : ℕ) :
     · rw [pow_succ, ← Nat.div_div_eq_div_mul, e]
       omega
 
-/-- **The tie of each path of the walk**, by cases: the first, one at the position of the path
-before, one that parts from it at a level below the cap's leaves, one that parts inside the cap. -/
+/-- **The tie of each path of the walk**, by how it parts from the path before: the first, at the
+same position, at a level below the cap's leaves, or inside the cap. -/
 theorem tieAt_cases (depth : ℕ) {j : ℕ} {o : Opening} (ho : ops[j]? = some o) :
     (j = 0 ∧ tieAt depth (ops.map (·.leafIndex)) j = .first) ∨
     (∃ i p, j = i + 1 ∧ ops[i]? = some p ∧ p.leafIndex = o.leafIndex ∧

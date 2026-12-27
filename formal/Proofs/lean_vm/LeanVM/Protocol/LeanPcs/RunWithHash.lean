@@ -1,8 +1,8 @@
 /-
   LeanVM.Protocol.LeanPcs.RunWithHash
 
-  leanPCS's reading of a program with SHAKE256-320 a call of its own, beside the permutation: the
-  run and the opening with a hash `H`, equal to the statement's at `H = shake256_320With F`.
+  leanPCS's run and Merkle opening with a hash `H` beside the permutation, equal to the statement's
+  at `H = shake256_320With F`.
 -/
 
 module
@@ -13,24 +13,11 @@ public import Spec.Schemes.LeanPcsVerifier
 /-!
 # leanPCS's run with a hash of its own
 
-The statement reads a program in the tree of SHAKE256-320 over the permutation it is given
-(`LeanPcs.run`, `LeanPcs.openWith`) and keeps what the run read (`Read`): every scalar, nonces and
-roots' two scalars included, and for each opening, each query's leaf and path (`Opening`). The
-proofs read it with a hash `H : Bytes → m Digest320` beside the permutation `F`. They are the
-siblings of leanVM's `Compile.runWithHash` and `Compile.openWithHash`
-(`LeanVM.Protocol.RunWithHash`), for digests of five words. A level and the climbs are leanVM's,
-which are for a digest of any width (`Merkle.pairUp`, `climbWithHash`, `climbLevelsWithHash`,
-`siblingsOf`).
-
-* the statement's tree is the tree of five words: `pairUp_eq_merkle`, `siblingIn_eq_merkle`,
-  `takeDigestBack_eq_merkle`, `digestBytes_eq_merkle`;
-* `openOneWithHash`: the check of one rebuilt opening;
-* `openWithHash`: the statement's `openWith` (`openWith_eq_withHash`, over
-  `climbLevels_eq_withHash`);
-* `runWithHash`: the statement's `run` (`run_eq_withHash`);
-* in `Id`: a sequence's run (`runWithHash_bind`) and each step's (`runWithHash_read_eq_some_iff`,
-  `runWithHash_grind_eq_some_iff`, `runWithHash_commit_eq_some_iff`,
-  `runWithHash_query_eq_some_iff`).
+The proofs read the statement's `LeanPcs.run` and `LeanPcs.openWith` with a hash
+`H : Bytes → m Digest320` beside the permutation `F` (`runWithHash`, `openWithHash`), as
+`LeanVM.Protocol.RunWithHash` does for leanVM, for digests of five words. They are the statement's
+at SHAKE256-320 (`run_eq_withHash`, `openWith_eq_withHash`). A level and the climbs are leanVM's,
+which take a digest of any width.
 -/
 
 @[expose] public section
@@ -82,8 +69,8 @@ section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest320) (F : KeccakState → m KeccakState)
 
-/-- Check one opening against a root of the given shape at position `q`: its leaf's width, its
-path's length, and its path's climb from its leaf's digest. -/
+/-- Check one opening against a root at position `q`: its leaf's width, its path's length, and its
+path's climb from its leaf's digest. -/
 def openOneWithHash (root : Digest320) (height width q : ℕ) (o : Opening) : m Bool :=
   if o.leaf.length = width ∧ o.path.length = height then do
     let leafDigest ← H (o.leaf.flatMap K.toBytes)
@@ -92,9 +79,8 @@ def openOneWithHash (root : Digest320) (height width q : ℕ) (o : Opening) : m 
   else pure false
 
 /-- Open a commitment at `positions` from the back of the proof's bytes (the statement's
-`openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time;
-reject unless every node reached at the top is `root`. Each query's opening, in order, and the
-bytes left before those read. -/
+`openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time.
+It rejects unless every node reached at the top is `root`. -/
 def openWithHash (root : Digest320) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
@@ -115,9 +101,8 @@ def openWithHash (root : Digest320) (height width row : ℕ) (positions : List �
             levels.zipIdx.map fun (pairs, level) ↦ Merkle.siblingIn pairs (q / 2 ^ level)⟩), bytes))
       else pure none
 
-/-- The compiled reading of a program (the statement's `run`), every scalar read and every opening
-recorded: `none` on rejection. A commitment reads the two scalars of its root, absorbs and records
-them, and rejects unless the last word of the second is zero (`takeRoot`). -/
+/-- The statement's `run` with the hash `H`, every scalar read and every opening recorded: `none`
+on rejection. -/
 def runWithHash {α : Type} : VerifierProgram α → LeanPcsState → m (Option (α × LeanPcsState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
