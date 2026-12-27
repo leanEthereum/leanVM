@@ -8,18 +8,11 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 # `lean-pcs-diff`: the statement's leanPCS verifier against the Rust's, compiled
 
 `lake exe lean-pcs-diff <dir>` reads the opening proofs the Rust makes
-(`scripts/export-lean-pcs-rust.sh`, which documents the files) and checks, for `2^n` words at each
-`n` of `sizes.txt`, that the claim is of `n` variables, and that on every case of `cases.txt`, the
-Rust's opening proof and changes to its claim and to its proof, at least one rejected,
-`LeanPcs.verify` gives the Rust's verdict. The changes are another version, a number of variables
-outside the sizes, a claim or a proof of another length, a byte that the verifier reads from neither
-end, a root whose sixth word is not zero, and one byte changed at positions spread over the scalars
-and over the whole proof.
-
-Then the statement (`statementWith`) of the claims of the first two sizes, or of the only one, is
-the Rust's (`statement.bin`), and so are those of 6 and of 16 copies of the first claim
-(`statement6.bin`, `statement16.bin`): the hashes of six claims end on a block of the hash, so
-their count is alone in the last block, and 16 are the most.
+(`scripts/export-lean-pcs-rust.sh`, which documents the files). For each `n` of `sizes.txt`, it
+checks that the claim is of `n` variables and that `LeanPcs.verify` gives the Rust's verdict on
+every case of `cases.txt`: the Rust's opening proof, then changes to its claim and to its proof, at
+least one rejected. Then it checks that the statements (`statementWith`) are the Rust's
+(`statement.bin`, `statement6.bin`, `statement16.bin`).
 
 The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
