@@ -18,23 +18,24 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 /-!
 # `main`, its witness decoded from the frame map
 
-`decWitV σ rd V piOf pcsOf` is `decWit` with the callees' witness functions read off the frame map `V`:
-a raw leanXMSS check's claim and signature off its `main_loop3` iteration's valuation
-(`Sig.xClaimOf`, `Sig.xSigOf`: the check is inline there), a raw leanSPHINCS check's
-signature off its `main_loop4` iteration's and its three `sp_layer` calls' (`Sig.spSigOf`,
-`Sig.spLayersOf`; its claim off the five cells the check writes), the DA
-matrix off `da_verify`'s and its callees' (`Da.dvWit`), a raw leanPCS statement's claims and
-opening proofs by `pcsOf` off `verify_lean_pcs_statement`'s, a child proof by `piOf` off
-`verify_sub`'s (B1-d), the batching's hints off `aggregate_claims`' valuation and the memory
-(`aggHints`). It mentions no hash and no verifier.
+`decWitV σ rd V piOf pcsOf` is `decWit` with the callees' witness functions read off the frame map
+`V`: a raw leanXMSS check's claim and signature off its `main_loop3` iteration's valuation
+(`Sig.xClaimOf`, `Sig.xSigOf`: the check is inline there), a raw leanSPHINCS check's signature off
+its `main_loop4` iteration's and its three `sp_layer` calls' (`Sig.spSigOf`, `Sig.spLayersOf`; its
+claim off the five cells the check writes), the DA matrix off `da_verify`'s and its callees'
+(`Da.dvWit`), a raw leanPCS statement's claims and opening proofs by `pcsOf` off
+`verify_lean_pcs_statement`'s, a child proof by `piOf` off `verify_sub`'s (B1-d), the batching's
+hints off `aggregate_claims`' valuation and the memory (`aggHints`). It mentions no hash and no
+verifier.
 
 `main_sound_V bytecode piOf pcsOf`: under any call relation `C` that unfolds at `V`, lies below
 `coreProgram.Rel` and has `sp_layer`'s calls in its relation (`LayerAt`), a run of `main`'s body
-gives the statement of the public input's digest, held by `decWitV σ rd V piOf pcsOf`. `main_sound_V_of_sub`: it holds given
-the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
-`verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
-checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
-`main_rawLeanPcsCapped_V`: the run's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`.
+gives the statement of the public input's digest, held by `decWitV σ rd V piOf pcsOf`.
+`main_sound_V_of_sub`: it holds given the claim lists' statements, `verify_sub`'s with its proof
+named by `piOf` and `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s
+`main_sound_VX` at the checks' proofs (`Sig.verify_lean_xmss_sound`,
+`Sig.verify_lean_sphincs_sound`). `main_rawLeanPcsCapped_V`: the run's raw leanPCS claims are at
+most `LeanPcs.maxClaimsPerStatement`.
 -/
 
 namespace LeanVM.Guest.B1.Main

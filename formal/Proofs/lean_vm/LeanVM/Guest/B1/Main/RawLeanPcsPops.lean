@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.RawLeanPcsPops
 
-  The entries every valid tree of `main`'s raw leanPCS statement's loop (`main_loop5`) pops: per statement, its slot (`lean_pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
+  The entries every valid tree of `main`'s raw leanPCS statement's loop (`main_loop5`) pops: per
+  statement, its slot (`lean_pcs_raw_index`), then its `verify_lean_pcs_statement` call's.
 -/
 
 module
@@ -22,10 +23,8 @@ import Mathlib.Data.List.GetD
 /-!
 # The raw leanPCS statement's loop's pops
 
-* `lp_popS`, `lp_chk`: `main_loop5`'s body's skeleton of entries, and its counter, successor and guard, by the kernel;
-* `lpFrom_popsS`: a valid tree of `LpFrom` (`main_loop5` from statement `j` to the count `nrp`) pops each statement's slot, then its `verify_lean_pcs_statement` call's entries, in order;
-* `rawP_pushes_sameStreams`: those entries against the honest pushes' raw leanPCS segment, statement `i`'s slot the `i`-th direct slot and its call's entries its hints;
-* `lpFrom_pops_honest`: from the counter `1`, a valid tree of `LpFrom` pops that segment, stream by stream.
+From the counter `1`, a valid tree pops the honest pushes' raw leanPCS segment, stream by stream
+(`lpFrom_pops_honest`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -50,7 +49,8 @@ theorem lp_chk : lpPre.all Digest.Stmt.flat = true ∧
 theorem lp_popS : (lpPre ++ [lpTail]).filterMap Stmt.popS =
     [some ("lean_pcs_raw_index", .stack [.n (val% «main_loop5» "off_hint")]), none, none] := by decide +kernel
 
-/-- **A valid tree of `LpFrom` pops each statement's slot, then its `verify_lean_pcs_statement` entries, in order**, `verify_lean_pcs_statement`'s trees popping `pp` stream by stream. -/
+/-- **A valid tree of `LpFrom` pops each statement's slot, then its `verify_lean_pcs_statement`
+entries, in order**, `verify_lean_pcs_statement`'s trees popping `pp` stream by stream. -/
 theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop} {pp : ℕ → List Pop} {nrp : ℕ}
     (hpp : ∀ j < nrp, ∀ t, Pps j t → SameStreams (t.pops coreProgram rd) (pp j))
     {rest : List E} (h34 : nrp < 2 ^ 34) (hn : rest.getD 0 0 = gen ^ nrp) :
@@ -124,7 +124,9 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
 
 /-! ## Against the honest pushes -/
 
-/-- **The raw leanPCS statement's entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
+/-- **The raw leanPCS statement's entries are the honest pushes' raw leanPCS segment**, stream by
+stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints
+of the `i`-th of `raws`. -/
 theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
     ∀ (raws : List (LeanPcs.Statement × List OpenedLeanPcsClaim)) (slots : List ℕ) (j : ℕ),
       raws.length ≤ slots.length →
@@ -150,7 +152,9 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
     · have := hp (i + 1) (by simpa using hi)
       rwa [List.getElem_cons_succ, ← Nat.add_assoc, Nat.add_right_comm] at this
 
-/-- **From the counter `1`, a valid tree of `LpFrom` pops the honest pushes' raw leanPCS segment**, stream by stream: statement `i`'s slot the `i`-th of `slots`, its `verify_lean_pcs_statement` tree popping the hints of the `i`-th of `raws`. -/
+/-- **From the counter `1`, a valid tree of `LpFrom` pops the honest pushes' raw leanPCS segment**,
+stream by stream: statement `i`'s slot the `i`-th of `slots`, its `verify_lean_pcs_statement` tree
+popping the hints of the `i`-th of `raws`. -/
 theorem lpFrom_pops_honest {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop}
     (raws : List (LeanPcs.Statement × List OpenedLeanPcsClaim)) (slots : List ℕ)
     (hlen : raws.length ≤ slots.length)

@@ -59,7 +59,9 @@ end LeanVM.Guest.B1.Main
 
 `MainPredsR`: a predicate of the memory for each of `main`'s callees after `exponent_tables`; `mTsR`: aligned with `mKids`. `MainGoalsTBR`: each callee within its bound (`mBs`) by trees of its predicate (`CompleteAtDTBR`); `mainKidsDTBR`: `KidsDTBR`. `main_honest_relAtInTBR`: `main_relAtInTBR` on the honest run, with them.
 
-`MainPops`: the entries of the callees that pop any; `MainPreds.withPops p q`: `p`'s predicates (none on the static loops) with the trees popping `q`'s entries, the raw leanPCS statement's loop's and the children's loops' stream by stream (their callees' are known so).
+`MainPops`: the entries of the callees that pop any; `MainPreds.withPops p q`: `p`'s predicates (none on the static
+loops) with the trees popping `q`'s entries, the raw leanPCS statement's loop's and the children's loops' stream by
+stream (their callees' are known so).
 -/
 
 namespace LeanVM.Guest.B1.Main

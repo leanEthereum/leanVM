@@ -27,12 +27,15 @@ import Mathlib.Tactic.Ring
 /-!
 # The children's proofs' loop
 
-`main_loop8` at child `c` (`xc = g^c`) reads child `c`'s statement's digest back from `child_pi·c²`, where `main_loop7` stored it, checks its proof (`verify_sub`, the fresh claim at `child_fresh·c^24`), then calls itself on `xc·g` while `xc·g ≠ g^nk`.
+`main_loop8` at child `c` (`xc = g^c`) reads child `c`'s statement's digest back from `child_pi·c²`, where `main_loop7`
+stored it, checks its proof (`verify_sub`, the fresh claim at `child_fresh·c^24`), then calls itself on `xc·g` while
+`xc·g ≠ g^nk`.
 
-* `kidPfPre`, `kidPfTail`, `kidPf_body`: its body; `kidPfσ`: its honest valuation; `kidPfCallList`, `kidPf_calls`: its calls;
+* `kidPfPre`, `kidPfTail`, `kidPf_body`: its body; `kidPfσ`: its honest valuation; `kidPfCallList`, `kidPf_calls`: its
+  calls;
 * `KidPfFrom`: its trees from child `c`, `verify_sub`'s satisfying `Pvs c`;
-* `kidPf_stepAtTBR`, `kidPf_completeAtTBR`, `mainGoalKidPfTBR`: complete placed within its words (`kidPfB`), from the counter
-  `0` on the honest run (its entries: `KidLoopsRPops.lean`'s `kidPfFrom_popsS`).
+* `kidPf_stepAtTBR`, `kidPf_completeAtTBR`, `mainGoalKidPfTBR`: complete placed within its words (`kidPfB`), from the
+  counter `0` on the honest run (its entries: `KidLoopsRPops.lean`'s `kidPfFrom_popsS`).
 -/
 
 namespace LeanVM.Guest.B1.Main

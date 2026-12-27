@@ -22,7 +22,8 @@ import Mathlib.Tactic.NormNum
 # `main`'s own entries
 
 * `mBlocks_popS`: `main`'s blocks' skeletons, by the kernel;
-* `mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the skeleton of `main`'s path at a valuation with its honest values.
+* `mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the
+  skeleton of `main`'s path at a valuation with its honest values.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -80,7 +81,10 @@ theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.r
     mAgg.filterMap Stmt.popS = [none] ∧ mPost.filterMap Stmt.popS = [none] := by
   decide +kernel
 
-/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the three claim lists' digests' (`px`, `ps`, `pp`), the three duplicate slots' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw leanPCS statement's loop's (`pr`), the direct DA check's when it runs, the children's statements' loop's, the children's proofs' loop's, the batching's when it runs, the statement digest's. -/
+/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the three claim lists' digests' (`px`,
+`ps`, `pp`), the three duplicate slots' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw
+leanPCS statement's loop's (`pr`), the direct DA check's when it runs, the children's statements' loop's, the children's
+proofs' loop's, the batching's when it runs, the statement digest's. -/
 def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List Pop :=
   ("meta", m.cnt.map (gen ^ ·)) :: ("fiat_shamir_iv", [(digestHalves m.iv).1, (digestHalves m.iv).2]) ::
     (pe ++ (px ++ (ps ++ (pp ++ (p0 ++ (p1 ++ (pc ++ (p2 ++ (p3 ++ (pr ++ ((if m.nd = 1 then pd else []) ++

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.RawLeanPcsAt
 
-  `main`'s raw leanPCS statement's loop (`main_loop5`) on the honest run: each statement's slot marked and its `verify_lean_pcs_statement` call, complete placed within its words.
+  `main`'s raw leanPCS statement's loop (`main_loop5`) on the honest run: each statement's slot
+  marked and its `verify_lean_pcs_statement` call, complete placed within its words.
 -/
 
 module
@@ -28,12 +29,10 @@ import Mathlib.Data.List.GetD
 /-!
 # The raw leanPCS statement's loop
 
-`main_loop5` at statement `j` (`xp = g^j`) pops the offset `SLOT_CELLS · s` of the statement's slot `s`, checks it at most the leanPCS region's last, stores `0` in the fourth and fifth cells of the slot at `pc_table · g^(SLOT_CELLS s)` and the mark `pc_marks · g^j` in its sixth, checks the statement there (`verify_lean_pcs_statement`), then calls itself on `xp · g` while `xp · g ≠ g^nrp`.
-
-* `lpPre`, `lpTail`, `lp_body`: its body; `lpσ`: its honest valuation; `lpCallList`, `lp_calls`: its calls;
-* `LpFrom`: its trees from statement `j`, each node's hinted slot `slot j`, `verify_lean_pcs_statement`'s satisfying `Pps j`;
-* `lp_stepAtTBR`, `lp_completeAtTBR`, `rawP_completeAtTBR`: complete placed within its words (`lpB`), from the counter `1` on the raw statement's data (`RawPData`), each statement's call given (`RawLeanPcsGoalsTBR`);
-* `rawLeanPcsGoalsTBR_of_complete`: each statement's call from `verify_lean_pcs_statement`'s completeness (`LeanPcs.LeanPcsCompleteW`).
+`main_loop5` at statement `j` (`xp = g^j`) pops the offset `SLOT_CELLS · s` of the statement's slot
+`s`, checks it at most the leanPCS region's last, stores `0` in the fourth and fifth cells of the
+slot at `pc_table · g^(SLOT_CELLS s)` and the mark `pc_marks · g^j` in its sixth, checks the
+statement there (`verify_lean_pcs_statement`), then calls itself on `xp · g` while `xp · g ≠ g^nrp`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -100,7 +99,8 @@ theorem lp_walk (σ : Val) :
 /-- `main_loop5`'s events at `σ`. -/
 noncomputable def lpEvs (σ : Val) : List Ev := (lpPre ++ [lpTail]).flatMap (Main.slEvs σ)
 
-/-- **`main_loop5`'s calls at `σ`**: `verify_lean_pcs_statement`, then the tail call (taken when its guard is nonzero). -/
+/-- **`main_loop5`'s calls at `σ`**: `verify_lean_pcs_statement`, then the tail call (taken when its
+guard is nonzero). -/
 noncomputable def lpCallList (σ : Val) : List Call :=
   [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")], [],
       true⟩,
@@ -114,15 +114,18 @@ theorem lp_calls (σ : Val) : calls (lpEvs σ) = lpCallList σ := by
       (some (.n (val% «main_loop5» "s6#2")), fn_idx% «main_loop5», lpTailArgs, [])] from rfl]
   rfl
 
-/-- The predicates on `main_loop5`'s calls' trees: `Pp` on `verify_lean_pcs_statement`'s, `Tt` on the tail call's. -/
+/-- The predicates on `main_loop5`'s calls' trees: `Pp` on `verify_lean_pcs_statement`'s, `Tt` on
+the tail call's. -/
 def lpTs (Pp Tt : Tree → Prop) : List (Tree → Prop) := [Pp, Tt]
 
-/-- **A `main_loop5` node of slot `s`**: its hinted offset `g^(SLOT_CELLS s)`, its children satisfying `lpTs Pp Tt` on its walk's calls (`lp_calls`). -/
+/-- **A `main_loop5` node of slot `s`**: its hinted offset `g^(SLOT_CELLS s)`, its children
+satisfying `lpTs Pp Tt` on its walk's calls (`lp_calls`). -/
 def LpNode (s : ℕ) (Pp Tt : Tree → Prop) (t : Tree) : Prop :=
   ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧ σ (.n (val% «main_loop5» "off_hint")) = gen ^ (slotCells * s) ∧
     KidsT (lpCallList σ) (lpTs Pp Tt) ks
 
-/-- **The `m` iterations from statement `j`**: each a `main_loop5` node of slot `slot j`, `verify_lean_pcs_statement`'s tree satisfying `Pps j` and its tail call's the next iteration's. -/
+/-- **The `m` iterations from statement `j`**: each a `main_loop5` node of slot `slot j`,
+`verify_lean_pcs_statement`'s tree satisfying `Pps j` and its tail call's the next iteration's. -/
 def LpFrom (slot : ℕ → ℕ) (Pps : ℕ → Tree → Prop) : ℕ → ℕ → Tree → Prop
   | 0, _, _ => False
   | m + 1, j, t => ∃ σ bufs ks, t = .node fn_idx% «main_loop5» σ bufs ks ∧
@@ -131,7 +134,9 @@ def LpFrom (slot : ℕ → ℕ) (Pps : ℕ → Tree → Prop) : ℕ → ℕ → 
 
 /-! ## The honest values -/
 
-/-- The words `main_loop5` is called on at the counter `g^j`: the raw statement's count `nrp`, the offset of the last slot of the leanPCS region of `P` slots, the first mark `MARK · g^(nrx + nrs)`, the leanPCS table `g^tb` and the window table. -/
+/-- The words `main_loop5` is called on at the counter `g^j`: the raw statement's count `nrp`, the
+offset of the last slot of the leanPCS region of `P` slots, the first mark `MARK · g^(nrx + nrs)`,
+the leanPCS table `g^tb` and the window table. -/
 def lpArgsAt (j nrp P nrx nrs tb : ℕ) (tabs : E) : List E :=
   [gen ^ j, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb, tabs]
 
@@ -191,7 +196,9 @@ theorem lp_callArgs : [V.n (val% «main_loop5» "slot"), .n (val% «main_loop5»
   simp only [List.map_cons, List.map_nil, lp_slot]
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
-/-- **`main_loop5`'s block holds at its honest values**: the offset at most the region's last on a memory defined below `2^23`, the slot's fourth and fifth cells zero and its mark as the memory holds them. -/
+/-- **`main_loop5`'s block holds at its honest values**: the offset at most the region's last on a
+memory defined below `2^23`, the slot's fourth and fifth cells zero and its mark as the memory holds
+them. -/
 theorem lp_holds (hl : LowDef 23 rd) (hP : slotCells * P ≤ 2 ^ 23) (hs : s < P)
     (h3 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) 3 0)
     (h4 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) 4 0)
@@ -218,7 +225,10 @@ end Honest
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-/-- **One raw statement of `main_loop5` within its bound, placed, its tree exposed**: its slot `s` below the region's slots, the slot's zero cells and mark among the caller's words, `verify_lean_pcs_statement` within `Bp`, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
+/-- **One raw statement of `main_loop5` within its bound, placed, its tree exposed**: its slot `s`
+below the region's slots, the slot's zero cells and mark among the caller's words,
+`verify_lean_pcs_statement` within `Bp`, the tail call within `Bt`, their trees satisfying
+predicates of the memory. -/
 theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb s : ℕ} {tabs : E}
     {Pp Tt : Reader → Tree → Prop} (hnrp : nrp < 2 ^ 34) (hj : j + 1 ≤ nrp) (hP : slotCells * P ≤ 2 ^ 23)
     (hs : s < P)
@@ -335,7 +345,8 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb s : ℕ} {
     · exact ⟨tb + slotCells * s + claimCells, by rw [hσ, p0, limb0_gen_pow_mul],
         Or.inr (Or.inl (hreg claimCells (by decide)))⟩
 
-/-- **`main_loop5` is complete within its words, placed, its trees exposed**: each statement's slot marked, its `verify_lean_pcs_statement` within its bound. -/
+/-- **`main_loop5` is complete within its words, placed, its trees exposed**: each statement's slot
+marked, its `verify_lean_pcs_statement` within its bound. -/
 theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P nrx nrs tb : ℕ} {tabs : E}
     {slot : ℕ → ℕ} {Pps : Reader → ℕ → Tree → Prop} (hnrp : nrp < 2 ^ 34)
     (hP : slotCells * P ≤ 2 ^ 23) (hs : ∀ j < nrp, slot j < P)
@@ -353,17 +364,21 @@ theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P nrx nrs tb : �
     fun _ j _ hj htail => (lp_stepAtTBR fs cert hnrp (by omega) hP (hs j (by omega)) (hmem j (by omega))
       (hreg j (by omega)) htail (hPT j (by omega))).mono (fun _ h => h) fun _ _ ht => ht
 
-/-- **The raw leanPCS statement's loop's words bound**: `loopChainB` over the `n` statements, statement `j`'s iteration within its frame and `verify_lean_pcs_statement`'s bound `Bp j`. -/
+/-- **The raw leanPCS statement's loop's words bound**: `loopChainB` over the `n` statements,
+statement `j`'s iteration within its frame and `verify_lean_pcs_statement`'s bound `Bp j`. -/
 def lpB (Bp : ℕ → ℕ) (n : ℕ) : ℕ := loopChainB fs fn_idx% «main_loop5» Bp (n - 1) 0
 
-/-- **Each raw statement's `verify_lean_pcs_statement` call complete within `Bp j`, by a tree satisfying `Pps rd j` on the memory `rd`.** -/
+/-- **Each raw statement's `verify_lean_pcs_statement` call complete within `Bp j`, by a tree
+satisfying `Pps rd j` on the memory `rd`.** -/
 def RawLeanPcsGoalsTBR {nrp P nrx nrs tb sq : ℕ} {Lin : Layout} (D : RawPData nrp P nrx nrs tb sq Lin)
     (Pps : Reader → ℕ → Tree → Prop) (Bp : ℕ → ℕ) : Prop :=
   ∀ j < nrp, CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin
     [gen ^ (tb + slotCells * D.slot j), gen ^ sq * gen ^ winTabAt] (Returns [])
     (fun rd => Pps rd j) (Bp j)
 
-/-- **`main`'s raw leanPCS statement's loop is complete within `lpB`, its trees exposed**: from the counter `1` on the raw statement's data, each statement's `verify_lean_pcs_statement` by a tree satisfying predicates of the memory. -/
+/-- **`main`'s raw leanPCS statement's loop is complete within `lpB`, its trees exposed**: from the
+counter `1` on the raw statement's data, each statement's `verify_lean_pcs_statement` by a tree
+satisfying predicates of the memory. -/
 theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb sq : ℕ} {Lin : Layout}
     {Pps : Reader → ℕ → Tree → Prop} (D : RawPData nrp P nrx nrs tb sq Lin) (hnrp : nrp < 2 ^ 34)
     (hP : slotCells * P ≤ 2 ^ 23) (hG : RawLeanPcsGoalsTBR fs cert D Pps Bp) (h0 : nrp ≠ 0) :
@@ -390,7 +405,8 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb sq : ℕ} {Lin :
 
 variable {fs cert}
 
-/-- **Each raw statement's call from `verify_lean_pcs_statement`'s completeness**: by a tree of `T` on the statement's claims, popping its hints, exact at every node, within `B` words. -/
+/-- **Each raw statement's call from `verify_lean_pcs_statement`'s completeness**: by a tree of `T`
+on the statement's claims, popping its hints, exact at every node, within `B` words. -/
 theorem rawLeanPcsGoalsTBR_of_complete {hints : List OpenedLeanPcsClaim → List Pop}
     {T : List OpenedLeanPcsClaim → Tree → Prop} {B : List OpenedLeanPcsClaim → ℕ}
     (hLeanPcsC : LeanPcs.LeanPcsCompleteW fs cert hints T B) {nrp P nrx nrs tb sq : ℕ} {Lin : Layout}

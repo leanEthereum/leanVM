@@ -2,9 +2,9 @@
   LeanVM.Guest.B1.Main.WordsDefs
 
   The constants of `main`'s words budget (`MainWords.lean`), in the frame sizes `fs` and the static
-  bounds `SB`, `SK`: `da_verify`'s, the claim lists' digests', the children's loop's, the raw leanPCS statement's
-  loop's and `aggregate_claims`'. Definitions only, so that the deployed numbers (`Count/Deployed*`) need not
-  wait for `main`'s proofs.
+  bounds `SB`, `SK`: `da_verify`'s, the claim lists' digests', the children's loop's, the raw
+  leanPCS statement's loop's and `aggregate_claims`'. Definitions only, so that the deployed numbers
+  (`Count/Deployed*`) need not wait for `main`'s proofs.
 -/
 
 module

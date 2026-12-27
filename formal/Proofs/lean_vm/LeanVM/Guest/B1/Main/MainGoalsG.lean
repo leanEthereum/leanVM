@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsG
 
-  `main`'s raw signatures and raw leanPCS statement on an honest run, and its direct DA claim: `rawXD`,
-  `rawSD`, `rawPD`, `checked_da`.
+  `main`'s raw signatures and raw leanPCS statement on an honest run, and its direct DA claim:
+  `rawXD`, `rawSD`, `rawPD`, `checked_da`.
 
   The DA witness and `Da.MatrixWitness.Opens` are Benedikt Wagner's LeanDA formalization, as ported here.
 -/
@@ -29,9 +29,10 @@ import LeanVM.Facts.NodeRelation
 
 * `idxOf_slot`: the slots are taken once each, so the taker of slot `(slotsOf p)[k]` is `k`;
 * `hMarkX_raw`, `hMarkS_raw`, `hMarkP_raw`: the marks of the raw claims;
-* on `hLmain` (`hPos i`: `main`'s buffer `i`'s first word): a claim table's marks and words, whatever the table
-  (`table_mark`, `table_region`), so `tableX_mark`, `tableS_mark`, `tableP_mark` (any taker); `tableX_claim`,
-  `tableS_claim`, `tableP_claim` (any slot), `bytes_hold`, and the words' regions.
+* on `hLmain` (`hPos i`: `main`'s buffer `i`'s first word): a claim table's marks and words,
+  whatever the table (`table_mark`, `table_region`), so `tableX_mark`, `tableS_mark`, `tableP_mark`
+  (any taker); `tableX_claim`, `tableS_claim`, `tableP_claim` (any slot), `bytes_hold`, and the
+  words' regions.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -102,8 +103,8 @@ section Table
 variable {α : Type} [BEq α] [LawfulBEq α] {f : α → List E} {mark : ℕ → ℕ} {D R : List α}
   {Cs : List (List α)} {i : ℕ}
 
-/-- **The mark of taker `k`'s slot of a claim table**, read: buffer `i` holds the table of the plan of `D`, `R`
-and `Cs`, a claim's cells `f`, slot `t` marked `MARK · g^(mark (t's taker))`. -/
+/-- **The mark of taker `k`'s slot of a claim table**, read: buffer `i` holds the table of the plan
+of `D`, `R` and `Cs`, a claim's cells `f`, slot `t` marked `MARK · g^(mark (t's taker))`. -/
 theorem table_mark (hf : ∀ a, (f a).length = claimCells) (hi : i < 9)
     (hown : (hOwn iv s w).getD i [] =
       slotRows f (fun t ↦ markE * gen ^ mark ((slotsOf (coveragePlan D R Cs)).idxOf t))
@@ -231,9 +232,10 @@ honest words `hLmain`:
 * `rawXD`, `rawSD`: the raw signatures' data (`RawXData`, `RawSData`): raw signature `i` takes
   slot `(slotsOf p)[i]` of its region (`plan_raw`), which holds its claim, then `MARK · g` to its
   index (`hMarkX_raw`, `hMarkS_raw`), the regions' slots below `2^20` (`regions_lt`);
-* `rawPD`: the raw leanPCS statement's data (`RawPData`): raw statement `j` is the statement of its claims,
-  each opening proof accepted (`ps_verify`), its slot holds its five cells (`ps_claim`), then `MARK · g` to its index
-  (`ps_mark`, `hMarkP_raw`), and the exponent table is among `main`'s words;
+* `rawPD`: the raw leanPCS statement's data (`RawPData`): raw statement `j` is the statement of its
+  claims, each opening proof accepted (`ps_verify`), its slot holds its five cells (`ps_claim`),
+  then `MARK · g` to its index (`ps_mark`, `hMarkP_raw`), and the exponent table is among `main`'s
+  words;
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
 
@@ -416,7 +418,8 @@ theorem ps_lt {j : ℕ} (hj : j < (hRawP s w).length) : (slotsOf (pPlan s w)).ge
   rw [List.length_append] at this
   rwa [List.getD_eq_getElem _ _ hk]
 
-/-- **Raw leanPCS statement `j` is the statement of its claims, and each of its opening proofs is accepted.** -/
+/-- **Raw leanPCS statement `j` is the statement of its claims, and each of its opening proofs is
+accepted.** -/
 theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedLeanPcsClaim)
     {j : ℕ} (hj : j < (hRawP s w).length) :
     LeanPcs.statement (((hRawP s w).getD j d0).2.map (·.1)) = some ((hRawP s w).getD j d0).1 ∧
@@ -425,7 +428,8 @@ theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement ×
   exact ⟨NodeWitness.rawLeanPcs_statement (List.getElem_mem hj),
     hn.leanPcsStatementsHeld.raw_verify (List.getElem_mem hj)⟩
 
-/-- **The mark of raw leanPCS statement `j`'s slot** is `MARK · g` to its index after the raw signatures. -/
+/-- **The mark of raw leanPCS statement `j`'s slot** is `MARK · g` to its index after the raw
+signatures. -/
 theorem ps_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
     (hj : j < (hRawP s w).length) :
     LoadHolds rd (gen ^ (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w)).getD j 0)) claimCells

@@ -19,12 +19,11 @@ import LeanVM.Core.Value.Bits
 /-!
 # `main`'s honest run fits
 
-`hOwn_lengths`: the honest buffers' lengths are `mSizes`, for a statement of the bytecode's
-shape (`Nat.log2 bytecode.length = 23`) and children whose fresh claims are at points of `23`
-coordinates; `hOwn_fit` the `Forall₂` `main_relAtInT_core` takes. `hData_bounds`: `MainBounds` under
-`Limits`, the raw leanPCS statement one at most. `hW_total`: the
-running count after the last child is the number of coverage slots. `hMainMem`: `main`'s own reads on a memory
-holding its honest buffers.
+`hOwn_lengths`: the honest buffers' lengths are `mSizes`, for a statement of the bytecode's shape
+(`Nat.log2 bytecode.length = 23`) and children whose fresh claims are at points of `23` coordinates;
+`hOwn_fit` the `Forall₂` `main_relAtInT_core` takes. `hData_bounds`: `MainBounds` under `Limits`,
+the raw leanPCS statement one at most. `hW_total`: the running count after the last child is the
+number of coverage slots. `hMainMem`: `main`'s own reads on a memory holding its honest buffers.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -97,7 +96,8 @@ theorem length_made {α : Type} (R : List α) (Cs : List (List α)) :
     (made R Cs).length = R.length + (Cs.map List.length).sum := by
   simp [made, List.length_flatten]
 
-/-- The running count before child `c`: the raw claims, then the first `c` children's three lists. -/
+/-- The running count before child `c`: the raw claims, then the first `c` children's three
+lists. -/
 theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (hRawP s w).length +
     (((w.children.take c).map (·.statement.claims.xmss.length)).sum +
       ((w.children.take c).map (·.statement.claims.sphincs.length)).sum +

@@ -37,10 +37,9 @@ signature of raw leanXMSS iteration `j` read off `main_loop3`'s frame at its arg
 opening proofs off its `verify_lean_pcs_statement` frame (`pcsOf`). `main_sound_VX`: given the two
 checks' statements (`Sig.verify_lean_xmss_sound_Spec`, `Sig.verify_lean_sphincs_sound_Spec`), the
 layer reader's (`LayersOfV`), the claim lists' statements, `verify_sub`'s (`SubSoundW`) and
-`verify_lean_pcs_statement`'s (`LeanPcs.LeanPcsSoundW`), a run of `main`'s body whose `sp_layer` calls are
-in its relation (`LayerAt`) gives the statement of the public input's digest, held by the decoded
-witness.
-`main_rawLeanPcsCapped_VX`: such a run's raw leanPCS claims are at most
+`verify_lean_pcs_statement`'s (`LeanPcs.LeanPcsSoundW`), a run of `main`'s body whose `sp_layer`
+calls are in its relation (`LayerAt`) gives the statement of the public input's digest, held by the
+decoded witness. `main_rawLeanPcsCapped_VX`: such a run's raw leanPCS claims are at most
 `LeanPcs.maxClaimsPerStatement`.
 -/
 
@@ -150,8 +149,8 @@ theorem kids_called (hm : MemOk rd)
   rw [cellAt_eq_memAt, memAt_of_load hk.pi0, memAt_of_load hk.pi1]
   exact hk.sub
 
-/-- **What `main_sound_C` reads of a run of `main`'s body**: its facts, the children's records, the raw
-checks' windows and the claim tables' writers. -/
+/-- **What `main_sound_C` reads of a run of `main`'s body**: its facts, the children's records, the
+raw checks' windows and the claim tables' writers. -/
 theorem main_world {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List OpenedLeanPcsClaim}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}

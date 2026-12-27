@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHClTBP
 
-  Each child's three claim lists' digests on `main`'s honest run by trees of honest shape popping the child's slots' pushes (`Hints.childSlotPushes`), on either walk.
+  Each child's three claim lists' digests on `main`'s honest run by trees of honest shape popping the child's slots'
+  pushes (`Hints.childSlotPushes`), on either walk.
 -/
 
 module
@@ -30,9 +31,12 @@ import Mathlib.Tactic.NormNum
 # The children's claim lists, with their pops
 
 * `increasing_mStart`, `mStart_le_of`: a list's slots that strictly increase are what the gap walk asks;
-* `slotGaps_eq`: the gaps between slots, by index; `ccPops_mono_eq`, `ccPops_any_eq`: a list's entries on either walk are its slots' pushes;
-* `kidListTBP`: a list of `n` entries at the slots `os` of a table is complete on the walk its slots choose, by a tree of honest shape popping the slots' pushes; `kidPlanTBP`: the same for child `c`'s list of a coverage plan, its region's table on the memory;
-* `kidTB_hXP`, `kidTB_hSP`, `kidTB_hPP`: child `c`'s three claim lists' digests on `main`'s honest words, the leanPCS list at a statement's cells;
+* `slotGaps_eq`: the gaps between slots, by index; `ccPops_mono_eq`, `ccPops_any_eq`: a list's entries on either walk
+  are its slots' pushes;
+* `kidListTBP`, `kidPlanTBP`: a list at its slots, and child `c`'s list of a coverage plan, complete on the walk its
+  slots choose by a tree of honest shape popping the slots' pushes;
+* `kidTB_hXP`, `kidTB_hSP`, `kidTB_hPP`: child `c`'s three claim lists' digests on `main`'s honest words, the leanPCS
+  list at a statement's cells;
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds.
 -/
 
@@ -132,7 +136,9 @@ theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn :
 
 /-! ## A list at its slots -/
 
-/-- **A list of `n` entries at the slots `os` of a table is complete**, on the walk its slots choose (the gap walk when they strictly increase), by a tree of honest shape popping the slots' pushes. The table is at `g^eP`, entry `j`'s cells in slot `os[j]`, then the slot's mark, `base` on the gap walk and `base · g^j` on the other. -/
+/-- **A list of `n` entries at the slots `os` of a table is complete**, on the walk its slots choose (the gap walk when
+they strictly increase), by a tree of honest shape popping the slots' pushes. The table is at `g^eP`, entry `j`'s cells
+in slot `os[j]`, then the slot's mark, `base` on the gap walk and `base · g^j` on the other. -/
 theorem kidListTBP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert)
     (hMo : ChildDigestMono fs cert) {Lin : Layout} {eP L n : ℕ} {base : E} {os : List ℕ} {cells : List E}
     {SB : FnId → ℕ} {d : E × E} (hos : os.length = n) (hn : n < 2 ^ 23) (hcells : cells.length = claimCells * n)
@@ -173,7 +179,9 @@ theorem kidListTBP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert)
     rw [← hos]
     exact ccPops_mono_eq hmono hn63 hbnd
 
-/-- **Child `c`'s list of a coverage plan is complete**, by a tree of honest shape popping its slots' pushes. The plan is of the declared entries `D`, the raw ones `R` and the children's, `π` of each of `kids`, an entry `f`'s cells. The memory holds the region's table at `g^eP`, a slot its entry's cells then `MARK · g` to the mark of its taker (`slotRows`). The child's entry `j` is marked `b` on the gap walk and `b + j` on the other. -/
+/-- **Child `c`'s list of a coverage plan is complete**, by a tree of honest shape popping its slots' pushes. The plan
+is of the declared entries `D`, the raw ones `R` and each of `kids`' (`π`), an entry's cells `f`. The memory holds the
+region's table at `g^eP` (`slotRows`), and the child's entry `j` is marked `b` on the gap walk, `b + j` on the other. -/
 theorem kidPlanTBP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert)
     (hMo : ChildDigestMono fs cert) {α β : Type} [BEq α] [LawfulBEq α] (D R : List α) (π : β → List α)
     (kids : List β) {f : α → List E} (hf : ∀ a, (f a).length = claimCells) (htop : ∀ a, ∀ x ∈ f a, x.limb 2 = 0)
@@ -323,7 +331,8 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
   rw [eb]
   exact h
 
-/-- **Child `c`'s leanPCS list is complete**, at a statement's cells, on the walk the honest prover takes, by a tree popping its slots' pushes. -/
+/-- **Child `c`'s leanPCS list is complete**, at a statement's cells, on the walk the honest prover takes, by a tree
+popping its slots' pushes. -/
 theorem kidTB_hPP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo : ChildDigestMono fs cert)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :
@@ -362,7 +371,8 @@ theorem kidTB_hPP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
   rw [eb]
   exact h
 
-/-- **The children's claim lists' digests on the honest run, by trees of honest shape popping their slots' pushes, within `ccBM`.** -/
+/-- **The children's claim lists' digests on the honest run, by trees of honest shape popping their slots' pushes,
+within `ccBM`.** -/
 theorem childListGoalsTBR_honest (cert : FnId → V → ℕ)
     (hA : ChildDigestAny fs cert) (hMo : ChildDigestMono fs cert) (hl : GuestLimits s w) {SB : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»)) :

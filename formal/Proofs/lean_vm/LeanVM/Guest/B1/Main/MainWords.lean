@@ -24,7 +24,12 @@ import Mathlib.Tactic.Linarith
 /-!
 # `main`'s words, linear in the work
 
-Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists' digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims), `kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine` (the raw leanPCS statements' bounds, linear in the statements and their opening proofs; the loop's words are `Budget/RawLeanPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
+Component bounds: `dvB_le` (`da_verify`, linear in its blobs and padded blobs), `clB_le`, `ccBM_le` (the claim lists'
+digests, linear in the list's length), `kidStB_le` (the children's loop, linear in the children and their claims),
+`kidPfB_le` (the children's proofs' loop, linear in the children and their `verify_sub` bounds), `sum_range_le_affine`
+(the raw leanPCS statements' bounds, linear in the statements and their opening proofs; the loop's words are
+`Budget/RawLeanPcsCount.lean`'s `lpB_le`). `mainWords`: the budget; `Bmain_le`: `Bmain` at `0` within it. The constants
+are `WordsDefs.lean`'s.
 -/
 
 namespace LeanVM.Guest.B1.Main

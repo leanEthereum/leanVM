@@ -35,8 +35,8 @@ The static bounds' convention: `SB g` bounds every valid tree of a statically bo
 helper `g` (`TotalLeOn coreProgram fs g LoopPre (fun a => logG (a.getD 1 0) * SK g)`), the phantom
 frame `fs g` its run leaves once (its last iteration's untaken tail call) charged to each iteration;
 a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for the run.
-`rawX_completeAtB`: `main_loop3` within those bounds (`main_loop4`'s is `RawAtSP`'s `rawS_completeAtB`)
-(`statement_completeAtB` is in `KidCoverAtB`).
+`rawX_completeAtB`: `main_loop3` within those bounds (`main_loop4`'s is `RawAtSP`'s
+`rawS_completeAtB`) (`statement_completeAtB` is in `KidCoverAtB`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -72,9 +72,10 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s static callees on an honest run, bounded
 
-`MainGoalDupXB` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop2`, `main_loop3`, `main_loop4`, `main_loop6` and
-`statement_digest` complete (`CompleteAtDTB`) at the words `main` passes them, within the static
-bounds (`SB`, `SK`, the loops' counts); `mainGoalDupXB` … `mainGoalStB` prove them.
+`MainGoalDupXB` … `MainGoalStB`: `main_loop0`, `main_loop1`, `main_loop2`, `main_loop3`,
+`main_loop4`, `main_loop6` and `statement_digest` complete (`CompleteAtDTB`) at the words `main`
+passes them, within the static bounds (`SB`, `SK`, the loops' counts); `mainGoalDupXB` …
+`mainGoalStB` prove them.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -242,8 +243,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main` on an honest run, within its words
 
-`mainBH`: `main`'s words, its callees within `mBs`. `MainStaticGoalsB`: the static callees within their bounds
-(`mainStaticGoalsB_of`), from the static bounds `MainStaticsMain`.
+`mainBH`: `main`'s words, its callees within `mBs`. `MainStaticGoalsB`: the static callees within
+their bounds (`mainStaticGoalsB_of`), from the static bounds `MainStaticsMain`.
 -/
 
 namespace LeanVM.Guest.B1.Main

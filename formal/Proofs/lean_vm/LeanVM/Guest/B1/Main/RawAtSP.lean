@@ -32,12 +32,12 @@ import LeanVM.Core.Value.Bits
 # `main_loop4`, placed with its pops
 
 `main_loop4`'s body is its prelude (`rawSPreT`: the slot's offset hinted and range-checked, the
-slot, its mark), the leanSPHINCS check inline (`Sig.sphSeg`), its epilogue
-(`rawSPostA`, then the self-call `rawSCall`). An iteration (`rawS_stepPQ`) starts from `rawSσ`, every
-value outside the check; the check's completeness (`Sig.verify_lean_sphincs_complete`, the call
-relation reading `sp_layer` as `Sig.spLayerR`) changes only its own values, `sphLo ..< sphHi`, and
-pops `Sig.sphSegPops` with its three calls' entries spliced in; the calls are `sp_layer`'s at the
-honest words (`Sig.sph_seg_calls`), each popping its layer's `Sig.spLayerPops`.
+slot, its mark), the leanSPHINCS check inline (`Sig.sphSeg`), its epilogue (`rawSPostA`, then the
+self-call `rawSCall`). An iteration (`rawS_stepPQ`) starts from `rawSσ`, every value outside the
+check; the check's completeness (`Sig.verify_lean_sphincs_complete`, the call relation reading
+`sp_layer` as `Sig.spLayerR`) changes only its own values, `sphLo ..< sphHi`, and pops
+`Sig.sphSegPops` with its three calls' entries spliced in; the calls are `sp_layer`'s at the honest
+words (`Sig.sph_seg_calls`), each popping its layer's `Sig.spLayerPops`.
 
 * `spLayer_relAtInPE`: an honest call of `sp_layer`, placed, popping its layer's entries
   (`Sig.sp_layer_honest`);

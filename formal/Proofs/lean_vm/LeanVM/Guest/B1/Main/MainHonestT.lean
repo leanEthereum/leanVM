@@ -24,9 +24,9 @@ claims have `23` coordinates.
 
 `plan_slot`: child `c`'s claim `j` takes a slot of its region's table, the table holds the claim
 there, and the slot's mark is the claim's global index (`kid_hMarkX_child`, `kid_hMarkS_child`,
-`kid_hMarkP_child`: `hW c + j`, after the child's leanXMSS claims for leanSPHINCS, after both for leanPCS).
-The children's DA digests lie in `da_digests` before the own one (`reads_buf`). `kidOk`: child `c` is `KidOkC` at
-`main`'s words.
+`kid_hMarkP_child`: `hW c + j`, after the child's leanXMSS claims for leanSPHINCS, after both for
+leanPCS). The children's DA digests lie in `da_digests` before the own one (`reads_buf`). `kidOk`:
+child `c` is `KidOkC` at `main`'s words.
 -/
 
 namespace LeanVM.Guest.B1.Main

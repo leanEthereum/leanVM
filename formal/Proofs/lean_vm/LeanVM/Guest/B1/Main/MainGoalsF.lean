@@ -19,8 +19,9 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `main`'s first loops, checked
 
-`main_loop0`, `main_loop1`, `main_loop2` write the hinted duplicate claims of the three lists: each block is
-atoms and one heap hint, no load. `mfLoop_pure`: the three place nothing and call only one another.
+`main_loop0`, `main_loop1`, `main_loop2` write the hinted duplicate claims of the three lists: each
+block is atoms and one heap hint, no load. `mfLoop_pure`: the three place nothing and call only one
+another.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -64,8 +65,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s first callees on an honest run
 
-* `mfDupX_rel`, `mfDupS_rel`, `mfDupP_rel`: the loops are atoms and a heap hint, so they hold on every memory
-  (`mfLoop_rel`, at an explicit valuation of each block);
+* `mfDupX_rel`, `mfDupS_rel`, `mfDupP_rel`: the loops are atoms and a heap hint, so they hold on
+  every memory (`mfLoop_rel`, at an explicit valuation of each block);
 * `mf_reads`: buffer `i` of `hLmain` holds `hOwn`'s list `i`.
 -/
 
@@ -80,9 +81,9 @@ open LeanVM.Guest.B1 (Returns bufL)
 
 /-! ## The loops -/
 
-/-- **A duplicate slots' loop runs from its first slot**: `f`, of the shape of a loop with the parameters
-`[x, N, a, b]`, holds from `1` to `g^m` when its block holds under the valuation `σ x N` at every counter `x` and
-end `N`. -/
+/-- **A duplicate slots' loop runs from its first slot**: `f`, of the shape of a loop with the
+parameters `[x, N, a, b]`, holds from `1` to `g^m` when its block holds under the valuation `σ x N`
+at every counter `x` and end `N`. -/
 theorem mfLoop_rel {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) (hs : loopShapeF fn f = true)
     {rd : Reader} {a b : E} (σ : E → E → Val)
     (hblk : ∀ x N, fn.params.map (σ x N) = [x, N, a, b] ∧

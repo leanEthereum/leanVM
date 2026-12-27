@@ -29,7 +29,10 @@ import LeanVM.Guest.B1.Main.KidStatements
 /-!
 # The children's statements' loop, its callees' predicates of the memory
 
-`kidSt_stepAtTBR`, `kidSt_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter, within `loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's three claim lists' digests so; `mainGoalKidStTBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so, for the children's proofs' loop (`MainGoalsKidPf`).
+`kidSt_stepAtTBR`, `kidSt_completeAtTBR`: child `c` and the rest of the loop, and the loop from every counter, within
+`loopChainB`, the callees `CompleteAtDTBR`. `ChildListGoalsTBR`: each child's three claim lists' digests so;
+`mainGoalKidStTBR`: the loop from the counter `0` with them. `VerifySubGoalsTBR`: each child's `verify_sub` call so, for
+the children's proofs' loop (`MainGoalsKidPf`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -51,7 +54,8 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 variable (fs cert)
 
-/-- **One child of `main_loop7` within its bound, placed, its tree exposed**: its callees within their bounds, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
+/-- **One child of `main_loop7` within its bound, placed, its tree exposed**: its callees within their bounds, the tail
+call within `Bt`, their trees satisfying predicates of the memory. -/
 theorem kidSt_stepAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
     {Bt Bx Bs Bp : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
@@ -262,7 +266,8 @@ theorem kidSt_stepAtTBR (SB : FnId → ℕ)
     · refine ⟨W + c + 1, ?_, Or.inr (Or.inl rW1)⟩
       rw [hV.aNext]; exact hW' 1
 
-/-- **`main_loop7` is complete within its chain's words, placed, its trees exposed**: each iteration's callees within their bounds, their trees satisfying predicates of the memory. -/
+/-- **`main_loop7` is complete within its chain's words, placed, its trees exposed**: each iteration's callees within
+their bounds, their trees satisfying predicates of the memory. -/
 theorem kidSt_completeAtTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
     {Bxs Bss Bps : ℕ → ℕ} {Lin : Layout} {W D Pi Cr nk : ℕ}
@@ -302,7 +307,8 @@ def VerifySubGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
       (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
       (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []) (fun rd => Pvs rd c) (Bv c)
 
-/-- **Each child's three claim lists' digests complete within `Bxs c`, `Bss c`, `Bps c` words, by trees satisfying `Pxs rd c`, `Pss rd c`, `Pps rd c` on the memory `rd`.** -/
+/-- **Each child's three claim lists' digests complete within `Bxs c`, `Bss c`, `Bps c` words, by trees satisfying
+`Pxs rd c`, `Pss rd c`, `Pps rd c` on the memory `rd`.** -/
 def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
     (s : NodeStatement) (w : NodeWitness) (Pxs Pss Pps : Reader → ℕ → Tree → Prop) (Bxs Bss Bps : ℕ → ℕ) : Prop :=
   ∀ c, c < w.children.length →
@@ -321,7 +327,8 @@ def ChildListGoalsTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 variable (fs cert)
 
-/-- **`main`'s honest children's statements' loop is complete within `kidStB`, its trees exposed**: from the counter `0`, each child's claim lists by trees satisfying predicates of the memory. -/
+/-- **`main`'s honest children's statements' loop is complete within `kidStB`, its trees exposed**: from the counter
+`0`, each child's claim lists by trees satisfying predicates of the memory. -/
 theorem mainGoalKidStTBR (SB : FnId → ℕ)
     (hSD : TotalLe coreProgram fs fn_idx% «statement_digest» (fun _ => SB fn_idx% «statement_digest»))
     {Bxs Bss Bps : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness}

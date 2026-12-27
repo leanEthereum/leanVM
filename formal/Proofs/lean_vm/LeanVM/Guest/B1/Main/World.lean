@@ -17,13 +17,10 @@ import LeanVM.Core.Value.Bits
 # `main`'s claim tables, covered
 
 From `MainFacts` and the children's records (`KidOk`): the segments (`segsOf`), the running
-counts `written[c] = MARK · g^(a c)` (`written_eq`), the writers' offsets, each in its region's table (`pOf`: the
-raw checks' chosen, `raw_slots`; a child's entries' its records'), their windows (`windows`), and their slots on
-the tables' line (`slOf`, `writers`). The three regions are the leanXMSS slots, then the leanSPHINCS slots, then
-the leanPCS slots (`LXS`, `LSS`, `LPS`). A writer's window is one statement whatever its table (`WindowAt`): a
-raw check's with what its check gives (`RawSlots`), an entry's of a child's list (`kidList_w`). What follows
-the raw checks' windows is stated once over a region `r ≤ 2`: raw check `j` of region `r` (`RawSlots.win`,
-`pOf_raw`, `slOf_raw`) and entry `j` of child `c`'s list of region `r` (`kid_w`, `pOf_kid`, `slOf_kid`).
+counts `written[c] = MARK · g^(a c)` (`written_eq`), the writers' offsets, each in its region's table (`pOf`: the raw
+checks' chosen, `raw_slots`; a child's entries' its records'), their windows (`windows`), and their slots on the tables'
+line (`slOf`, `writers`). The three regions are the leanXMSS slots, then the leanSPHINCS slots, then the leanPCS slots
+(`LXS`, `LSS`, `LPS`), and the lemmas are stated once over a region `r ≤ 2`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -179,10 +176,9 @@ theorem leanPcsOut_tops {p : E} {o : ℕ} {w : List OpenedLeanPcsClaim} (h : Lea
 variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
   {wP : List E → List OpenedLeanPcsClaim}
 
-/-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its
-mark, and what its check gives: the claim and signature (`wX`, `wS`), or the statement of the claims and
-opening proofs `wP` names at its check's words, in the first three cells of the slot there, every opening proof accepted
-(`LeanPcs.LeanPcsStatementOut`). -/
+/-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its mark, and what
+its check gives: the claim and signature (`wX`, `wS`), or the statement of `wP`'s claims in the slot's first three
+cells, every opening proof accepted (`LeanPcs.LeanPcsStatementOut`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List OpenedLeanPcsClaim)
     (rx rs rp : ℕ → ℕ) : Prop where

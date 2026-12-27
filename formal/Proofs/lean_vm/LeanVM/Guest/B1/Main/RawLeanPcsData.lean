@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawLeanPcsData
 
-  The raw leanPCS statement's honest data, as `main`'s raw leanPCS statement's loop `main_loop5` reads it.
+  The raw leanPCS statement's honest data, as `main_loop5` reads it.
 -/
 
 module
@@ -16,11 +16,12 @@ import LeanVM.Guest.ClaimCells
 /-!
 # The raw leanPCS statement's data
 
-`RawPData nrp P nrx nrs tb sq Lin`: what `main_loop5` needs of its caller's words `Lin`, for `nrp` raw statements after `nrx` raw leanXMSS and `nrs` raw leanSPHINCS signatures. `P` is the leanPCS region's slots, `tb` the leanPCS table's first word, `sq` the exponent table's.
-
-Per raw statement `j < nrp`: its slot below `P`; its statement `st j`, the statement of its claims' bytes, each claim with an accepted opening proof (`wj j`). On every memory holding `Lin`: the five cells at `tb + SLOT_CELLS · slot j` are the statement's, the mark after them is `MARK · g^(nrx + nrs + j)`, and the exponent table is at `sq`. Those words are among `Lin`'s.
-
-`leanPcsStatementCells_length`: a leanPCS statement's cells are `CLAIM_CELLS`.
+`RawPData nrp P nrx nrs tb sq Lin`: what `main_loop5` needs of its caller's words `Lin`, for `nrp`
+raw statements after `nrx` raw leanXMSS and `nrs` raw leanSPHINCS signatures, `P` the leanPCS
+region's slots, `tb` the leanPCS table's first word and `sq` the exponent table's. Raw statement `j`
+has a slot below `P` and is the statement of its claims, each with an accepted opening proof. On
+every memory holding `Lin`, the slot holds the statement's five cells, then the mark
+`MARK · g^(nrx + nrs + j)`.
 -/
 
 namespace LeanVM.Guest.B1.Main

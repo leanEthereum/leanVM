@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.RawLeanPcsE
 
-  `main`'s raw leanPCS statement's loop (`main_loop5`), every node exact when its `verify_lean_pcs_statement` trees are; the loop complete from `verify_lean_pcs_statement`'s completeness, its tree popping its entries and exact.
+  `main`'s raw leanPCS statement's loop (`main_loop5`), every node exact when its
+  `verify_lean_pcs_statement` trees are.
 -/
 
 module
@@ -12,7 +13,8 @@ public import LeanVM.Guest.Exact.Kids
 /-!
 # The raw leanPCS statement's loop, every node exact
 
-`main_loop5`'s body has no computed hint (`lp_pinned`): its one hint is a witness entry. So a valid tree of `LpFrom` whose `verify_lean_pcs_statement` trees are exact is exact (`lpFrom_every`).
+`main_loop5`'s body has no computed hint (`lp_pinned`): its one hint is a witness entry. So a valid
+tree of `LpFrom` whose `verify_lean_pcs_statement` trees are exact is exact (`lpFrom_every`).
 -/
 
 namespace LeanVM.Guest.B1.Main

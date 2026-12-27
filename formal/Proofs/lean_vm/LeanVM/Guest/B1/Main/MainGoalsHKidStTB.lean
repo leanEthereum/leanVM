@@ -21,7 +21,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The children loop, bounded
 
-`kidStK SB Bx Bs Bp`: an iteration's words but its frame and its tail call's: its three claim lists' digests (`Bx`, `Bs`, `Bp`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words; `loopChain_complete`: a loop complete within them from each iteration given the rest; `loopChain_le`: they are linear in the iterations. `kidStB`: the loop's words over the honest children.
+`kidStK SB Bx Bs Bp`: an iteration's words but its frame and its tail call's: its three claim lists'
+digests (`Bx`, `Bs`, `Bp`) and `statement_digest` (`SB`). `loopChainB`: a loop's chain's words.
+`kidStB`: the loop's words over the honest children.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -49,7 +51,8 @@ def loopChainB (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ℕ → ℕ �
   | 0, c => fs g + fs (tailKey g) + K c
   | t + 1, c => fs g + loopChainB fs g K t (c + 1) + K c
 
-/-- **A loop `g` complete from every counter within its chain's words**, from each iteration complete given the rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
+/-- **A loop `g` complete from every counter within its chain's words**, from each iteration
+complete given the rest of the loop: `T t c` on its trees over the `t` iterations from `c`. -/
 theorem loopChain_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ} {g : FnId} {Lin : Layout} {argsOf : ℕ → List E}
     {T : ℕ → ℕ → Reader → Tree → Prop} {K : ℕ → ℕ} {nk : ℕ}
     (hstep : ∀ t c Bt, c + 1 + t = nk →
@@ -76,7 +79,8 @@ theorem loopChain_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : 
   rw [show nk - c = nk - c - 1 + 1 by omega]
   exact (key (nk - c - 1) c (by omega)).toDTBR
 
-/-- **A loop's chain's words**: its iterations' frames, its last call's phantom, and each iteration's constant part. -/
+/-- **A loop's chain's words**: its iterations' frames, its last call's phantom, and each
+iteration's constant part. -/
 theorem loopChain_le (fs : FnId → ℕ) (g : FnId) (K : ℕ → ℕ) : ∀ t c, loopChainB fs g K t c ≤
     (t + 1) * fs g + fs (tailKey g) + ∑ i ∈ Finset.range (t + 1), K (c + i)
   | 0, c => by simp [loopChainB]

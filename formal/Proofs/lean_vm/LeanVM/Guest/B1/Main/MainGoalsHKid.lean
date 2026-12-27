@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHKid
 
-  A child of `main`'s honest run as `main_loop7` and `main_loop8` read it (`hKid`): its counts, its base, its lists'
-  digests, its DA digest, its deferred cells; and its statement's digest.
+  A child of `main`'s honest run as `main_loop7` and `main_loop8` read it (`hKid`): its counts, its
+  base, its lists' digests, its DA digest, its deferred cells; and its statement's digest.
 -/
 
 module
@@ -80,11 +80,12 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children, placed
 
-`KidH`: a child's honest data (its three counts, its base `written[c]`, its three claim lists' digests, its
-DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
-`KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
-digest in `child_pi`, the DA digest in `da_digests`, the deferred cells). `kidStPre_straight`, `kidStBody_split`, `kidSt_loop`: `main_loop7`'s body, a straight
-iteration and its tail call.
+`KidH`: a child's honest data (its three counts, its base `written[c]`, its three claim lists'
+digests, its DA digest, its deferred claim's cells), and what it determines: the statement's digest
+`pi`. `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the
+statement's digest in `child_pi`, the DA digest in `da_digests`, the deferred cells).
+`kidStPre_straight`, `kidStBody_split`, `kidSt_loop`: `main_loop7`'s body, a straight iteration and
+its tail call.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -170,8 +171,8 @@ end LeanVM.Guest.B1.Main
 /-!
 # The honest children
 
-`kid_segOf_sum`: the children's claim `base + j` is child `c`'s claim `j`, for any of the three lists. `hKid c`:
-child `c`'s `KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
+`kid_segOf_sum`: the children's claim `base + j` is child `c`'s claim `j`, for any of the three
+lists. `hKid c`: child `c`'s `KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
 -/
 
 namespace LeanVM.Guest.B1.Main
