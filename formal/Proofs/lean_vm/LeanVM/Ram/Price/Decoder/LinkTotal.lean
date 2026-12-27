@@ -237,7 +237,7 @@ the input read (`1100` a number, `25000` each of the guest's at most `140000` `K
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
 off the lane table), the sites' cells, the readers and the children's walks with the node's raw
-leanPCS statements (`readers_valid_le`, `112` fallback logarithms of `dlB` each), the decoding
+leanPCS statement (`readers_valid_le`, `112` fallback logarithms of `dlB` each), the decoding
 flattened (`600` a number, `flatDecodingC_le`).
 -/
 

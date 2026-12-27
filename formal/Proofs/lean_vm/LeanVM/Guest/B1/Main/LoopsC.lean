@@ -100,7 +100,7 @@ theorem rawSOut_of_body {C : CallRel} {rd : Reader}
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List E → List OpenedPcsClaim)
+    (wP : List E → List OpenedPcsClaim)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the
@@ -111,12 +111,10 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   (`RawSOut`). -/
   sphincs : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2
   /-- A raw leanPCS statement's check with the window table `bb0`, the tables at it
-  (`Pcs.PcsPre`): it returns `Pcs.pcsRets` of the claims and openings `wP [slot, bb0] rets`, the
-  first three cells at `slot` hold their statement and every opening is accepted
-  (`Pcs.PcsStatementOut`). -/
-  pcs : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets →
-    Pcs.PcsPre rd [slot, bb0] →
-    rets = Pcs.pcsRets (wP [slot, bb0] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, bb0] rets)
+  (`Pcs.PcsPre`): the first three cells at `slot` hold the statement of the claims and openings
+  `wP [slot, bb0]` and every opening is accepted (`Pcs.PcsStatementOut`). -/
+  pcs : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] [] →
+    Pcs.PcsPre rd [slot, bb0] → Pcs.PcsStatementOut rd slot (wP [slot, bb0])
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
@@ -245,31 +243,30 @@ theorem rawS_stepC {rd : Reader} {C : CallRel}
   exact ⟨h, (loop_of_body (fn := rawSFn) hok.1.1.1.1.1 hp hb).2.2.2⟩
 
 /-- **A raw leanPCS statement** at the counter `x` of `main_loop5`: an offset `s` at most the region's last
-slot's, zero in the slot's fourth and fifth cells, the mark `pc_marks · x` in its last cell, its check's call
-(in `C`) on the slot returning `nc`, and the chain's cells at `pcs_opened · x`: `base`, then `base · nc`. -/
-def RawPStepC (C : CallRel) (rd : Reader) (last marks pct tabs opened x : E) : Prop :=
-  ∃ (s : ℕ) (nc base : E), AtMostLog last s ∧ LoadHolds rd pct (s + 3) 0 ∧ LoadHolds rd pct (s + 4) 0 ∧
+slot's, zero in the slot's fourth and fifth cells, the mark `pc_marks · x` in its last cell, and its check's call
+(in `C`) on the slot. -/
+def RawPStepC (C : CallRel) (rd : Reader) (last marks pct tabs x : E) : Prop :=
+  ∃ s : ℕ, AtMostLog last s ∧ LoadHolds rd pct (s + 3) 0 ∧ LoadHolds rd pct (s + 4) 0 ∧
     LoadHolds rd pct (s + claimCells) (marks * x) ∧
-    C fn_idx% «verify_lean_pcs_statement» [pct * gen ^ s, tabs] [nc] ∧
-    LoadHolds rd (opened * x) 0 base ∧ LoadHolds rd (opened * x) 1 (base * nc)
+    C fn_idx% «verify_lean_pcs_statement» [pct * gen ^ s, tabs] []
 
 /-- `main_loop5`'s iteration at `x`: the raw leanPCS statement's facts and, while `x·g ≠ N`, the
 run at `x·g`. -/
 theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd) {x : E}
     {ps : List E} (h : C fn_idx% «main_loop5» (x :: ps) []) :
-    (∀ N last marks pct tabs opened, ps = [N, last, marks, pct, tabs, opened] →
-      RawPStepC C rd last marks pct tabs opened x) ∧
+    (∀ N last marks pct tabs, ps = [N, last, marks, pct, tabs] →
+      RawPStepC C rd last marks pct tabs x) ∧
       (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop5» (x * gen :: ps) []) := by
   have hok := lp_ok
   simp only [lpOk, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
-  obtain ⟨hshape, hlen, hrc, hsl, hc3, hl3, hc4, hl4, hmk, hlm, hcall, hmo, hlo, hmn, hmo1, hln⟩ := hok
+  obtain ⟨hshape, hlen, hrc, hsl, hc3, hl3, hc4, hl4, hmk, hlm, hcall⟩ := hok
   obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC lp_idx hshape h
-  refine ⟨fun N last marks pct tabs opened hN => ?_, hnext⟩
+  refine ⟨fun N last marks pct tabs hN => ?_, hnext⟩
   have hat := atoms_of_flat hall
   rw [loopShapeF_params hshape hlen, hN] at hps
   simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
     List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
-  obtain ⟨-, hlast, hmarks, hpct, htabs, hopened⟩ := hps
+  obtain ⟨-, hlast, hmarks, hpct, htabs⟩ := hps
   obtain ⟨s, hs, hbl⟩ := rcMost_sound hm hrc hat
   have hslot : σ (.n (val% «main_loop5» "slot")) = pct * gen ^ s := by rw [isMul_sound hsl hat, hs, hpct]
   have l3 := load_sound hl3 hat
@@ -279,14 +276,9 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
   rw [const_sound hc3 hat, word_zero] at l3
   rw [const_sound hc4 hat, word_zero] at l4
   rw [isMul_sound hmk hat, hmarks, hx] at lm
-  refine ⟨s, σ (.n (val% «main_loop5» "n_claims")), σ (.n (val% «main_loop5» "s4#1")), by rwa [← hlast],
-    l3, l4, lm, ?_, ?_, ?_⟩
-  · have := call_of_flat hall hcall
-    simpa [hslot, htabs] using this
-  · have := load_sound hlo hat
-    rwa [isMul_sound hmo hat, hopened, hx] at this
-  · have := load_sound hln hat
-    rwa [isMul_sound hmo1 hat, isMul_sound hmn hat, hopened, hx] at this
+  refine ⟨s, by rwa [← hlast], l3, l4, lm, ?_⟩
+  have := call_of_flat hall hcall
+  simpa [hslot, htabs] using this
 
 /-- **Child `x`'s statement** (`main_loop7`'s iteration): its base `written[x]`, its counts `g^ex`,
 `g^es`, `g^ep`, its three rebuilt lists' digests (the leanXMSS list in the table of `lxs`'s log slots, the

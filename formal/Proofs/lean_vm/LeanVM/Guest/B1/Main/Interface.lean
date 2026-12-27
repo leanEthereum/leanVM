@@ -40,7 +40,7 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 **`main`**. Its callees with a witness, each through a witness function of the call's words
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
 or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
-openings `wP args rets` of a raw leanPCS statement (`verify_lean_pcs_statement`,
+openings `wP args` of the raw leanPCS statement (`verify_lean_pcs_statement`,
 `Pcs.PcsStatementOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
 `verifyDeferred` of the child's public input under the IV, its fresh claim at the call's pointer,
@@ -61,8 +61,8 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 
 **The statement** (`SoundVX.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
-(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The run also
-caps the decoded witness's raw leanPCS openings, `RawPcsCapped pcsMaxOpenings (decWit …)`
+(decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The decoded
+witness's raw leanPCS claims are also at most `LeanPcs.maxClaimsPerStatement`
 (`main_rawPcsCapped_C`), a statement of its own beside `NodeRelation`.
 -/
 
@@ -336,8 +336,8 @@ noncomputable def decStmt (σ : Val) (rd : Reader) : NodeStatement :=
     daDigestAt rd σ (gLog (σ (.n (val% «main» "da_pick"))))⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)⟩
 
-/-- The number of raw leanXMSS signatures, raw leanSPHINCS signatures, raw leanPCS statements,
-direct DA checks. -/
+/-- The number of raw leanXMSS signatures, raw leanSPHINCS signatures, raw leanPCS statements
+(`0` or `1`), direct DA checks. -/
 noncomputable def nRawX (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[2]")))
 noncomputable def nRawS (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[5]")))
 noncomputable def nRawP (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[8]")))
@@ -367,34 +367,12 @@ def rawSArgs (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_last_g")), σ (.n (val% «main» "sp_marks")),
     σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 
-/-! ## The raw leanPCS statements' calls -/
+/-! ## The raw leanPCS statement's call -/
 
-/-- The words of the raw leanPCS statement `j`'s `verify_lean_pcs_statement` call: its slot of the
+/-- The words of the raw leanPCS statement's `verify_lean_pcs_statement` call: its slot of the
 leanPCS table, `pc_table · g^(SLOT_CELLS slot)`, and the window table. -/
-noncomputable def pcsArgs (rd : Reader) (σ : Val) (j : ℕ) : List E :=
-  [σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ j), tabsW σ]
-
-/-- `PCS_MAX_OPENINGS`: the most claims of a node's raw leanPCS statements together. -/
-abbrev pcsMaxOpenings : ℕ := guest_const% PCS_MAX_OPENINGS
-
-/-- **`main`'s chain of the raw leanPCS statements' claims**, the pointer `pcs_opened`: its cell
-`j` holds `g^(the claims of the raw statements before the j-th)`, each `verify_lean_pcs_statement`
-call's returned word multiplied in, and `main` asserts its last cell's log at most
-`PCS_MAX_OPENINGS`. -/
-def pcsOpened (σ : Val) : E := σ (.n (val% «main» "pcs_opened"))
-
-/-- **What the raw leanPCS statement `j`'s call returns**: the word `main` multiplies into its
-chain, `g^k` for its `k` claims (`Pcs.pcsRets`), `k` the difference of the exponents of the chain's
-cells `j + 1` and `j`. -/
-noncomputable def rawPcsRets (rd : Reader) (σ : Val) (j : ℕ) : List E :=
-  [gen ^ (gLog (cellAt rd (pcsOpened σ) (j + 1)) - gLog (cellAt rd (pcsOpened σ) j))]
-
-/-- **A node's raw leanPCS openings are at most `cap`**: the claims of the witness's raw statements,
-together. `main` establishes it of the decoded witness at `cap = pcsMaxOpenings`, by its chain
-`pcs_opened` (`pcsOpened`) and one range check after its raw leanPCS loop (`SoundVX.lean`'s
-`main_rawPcsCapped_C`). The decoder's budget reads it. -/
-def RawPcsCapped (cap : ℕ) (w : NodeWitness) : Prop :=
-  (w.pcsStatements.map (·.2.length)).sum ≤ cap
+noncomputable def pcsArgs (rd : Reader) (σ : Val) : List E :=
+  [σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawPcsSlot rd σ 0), tabsW σ]
 
 /-! ## The functions, found -/
 

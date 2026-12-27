@@ -210,8 +210,6 @@ fn public_api_lean_pcs() {
     assert_eq!(wanted.len(), lean_pcs::STATEMENT_BYTES);
     let too_many = vec![openings[0].0.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1];
     assert!(statement(&too_many).is_none());
-    // One aggregation takes a statement of the most claims as raw openings.
-    assert_eq!(lean_pcs::MAX_RAW_LEAN_PCS_OPENINGS, lean_pcs::MAX_CLAIMS_PER_STATEMENT);
     // A claim is built from its parts.
     let claim = &openings[0].0;
     let root: [u8; DIGEST_BYTES] = claim.commitment.root.0;
@@ -231,7 +229,7 @@ fn public_api_lean_pcs() {
         &[],
         vec![],
         vec![],
-        vec![vec![forged]],
+        vec![forged],
         None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
@@ -242,7 +240,7 @@ fn public_api_lean_pcs() {
         &[],
         vec![],
         vec![],
-        vec![openings],
+        openings,
         None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,

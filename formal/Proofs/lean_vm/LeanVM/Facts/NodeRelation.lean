@@ -1,7 +1,8 @@
 /-
   LeanVM.Facts.NodeRelation
 
-  `NodeRelation`'s conditions, each by name, and `PcsStatementsHeld`'s parts.
+  `NodeRelation`'s conditions, each by name, a witness's raw leanPCS statement and
+  `PcsStatementsHeld`'s parts.
 -/
 
 module
@@ -13,9 +14,10 @@ public import Security.GuestSoundness
 
 `NodeRelation` (`Security/GuestSoundness.lean`) is a conjunction of five conditions. The proofs
 read each through its lemma here, and build the relation with `NodeRelation.intro`, so no proof
-depends on a condition's position. Likewise `PcsStatementsHeld`'s parts: a raw statement is its
-claims' (`raw_statement`), of `1` to `LeanPcs.maxClaimsPerStatement` claims (`raw_length`), each
-opening accepted (`raw_verify`), and the declared statements are a sub-multiset of those held
+depends on a condition's position. A witness's raw leanPCS statement with its claims is
+`NodeWitness.rawPcs`, a list of one entry at most: it is its claims' (`rawPcs_statement`), of `1` to
+`LeanPcs.maxClaimsPerStatement` claims (`rawPcs_length`). `PcsStatementsHeld`'s parts read it: each
+opening accepted (`raw_verify`), and the declared statements a sub-multiset of those held
 (`isSubMultiset`).
 -/
 
@@ -66,27 +68,67 @@ theorem _root_.LeanVM.LeanPcs.length_of_statement_eq_some {claims : List Bytes}
   · assumption
   · cases h
 
-theorem PcsStatementsHeld.raw_statement (h : PcsStatementsHeld statement witness)
-    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
-    LeanPcs.statement (raw.claims.map (·.claim)) = some raw.statement :=
-  (h.1 raw hraw).1
+/-- No claims have no statement. -/
+theorem _root_.LeanVM.LeanPcs.statement_nil : LeanPcs.statement [] = none := by
+  unfold LeanPcs.statement LeanPcs.statementWith
+  rfl
 
-theorem PcsStatementsHeld.raw_verify (h : PcsStatementsHeld statement witness)
-    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
-    ∀ opened ∈ raw.claims, LeanPcs.verify opened.claim opened.opening = true :=
-  (h.1 raw hraw).2
+/-- **A witness's raw leanPCS statement, with its claims**: the statement of the witness's claims'
+bytes, if there is one. A list of one entry at most, read as the raw signatures' lists are. -/
+@[expose] def NodeWitness.rawPcs (witness : NodeWitness) : List (LeanPcs.Statement × List OpenedPcsClaim) :=
+  ((LeanPcs.statement (witness.pcsClaims.map (·.claim))).map (·, witness.pcsClaims)).toList
 
-/-- A raw leanPCS statement has `1` to `LeanPcs.maxClaimsPerStatement` claims. -/
-theorem PcsStatementsHeld.raw_length (h : PcsStatementsHeld statement witness)
-    {raw : RawPcsStatement} (hraw : raw ∈ witness.pcsStatements) :
-    1 ≤ raw.claims.length ∧ raw.claims.length ≤ LeanPcs.maxClaimsPerStatement := by
-  have hl := LeanPcs.length_of_statement_eq_some (h.raw_statement hraw)
+theorem NodeWitness.rawPcs_map_fst (witness : NodeWitness) :
+    witness.rawPcs.map (·.1) = (LeanPcs.statement (witness.pcsClaims.map (·.claim))).toList := by
+  unfold NodeWitness.rawPcs
+  cases LeanPcs.statement (witness.pcsClaims.map (·.claim)) <;> rfl
+
+theorem NodeWitness.length_rawPcs_le (witness : NodeWitness) : witness.rawPcs.length ≤ 1 := by
+  unfold NodeWitness.rawPcs
+  cases LeanPcs.statement (witness.pcsClaims.map (·.claim)) <;> simp
+
+/-- The raw statement's claims are the witness's. -/
+theorem NodeWitness.snd_of_mem_rawPcs {raw : LeanPcs.Statement × List OpenedPcsClaim}
+    (hraw : raw ∈ witness.rawPcs) : raw.2 = witness.pcsClaims := by
+  unfold NodeWitness.rawPcs at hraw
+  cases h : LeanPcs.statement (witness.pcsClaims.map (·.claim)) <;> rw [h] at hraw
+  · simp at hraw
+  · obtain rfl : raw = (_, witness.pcsClaims) := by simpa using hraw
+    rfl
+
+/-- The raw statement is the statement of its claims' bytes. -/
+theorem NodeWitness.rawPcs_statement {raw : LeanPcs.Statement × List OpenedPcsClaim}
+    (hraw : raw ∈ witness.rawPcs) : LeanPcs.statement (raw.2.map (·.claim)) = some raw.1 := by
+  unfold NodeWitness.rawPcs at hraw
+  cases h : LeanPcs.statement (witness.pcsClaims.map (·.claim)) <;> rw [h] at hraw
+  · simp at hraw
+  · obtain rfl : raw = (_, witness.pcsClaims) := by simpa using hraw
+    exact h
+
+/-- The raw statement has `1` to `LeanPcs.maxClaimsPerStatement` claims. -/
+theorem NodeWitness.rawPcs_length {raw : LeanPcs.Statement × List OpenedPcsClaim}
+    (hraw : raw ∈ witness.rawPcs) :
+    1 ≤ raw.2.length ∧ raw.2.length ≤ LeanPcs.maxClaimsPerStatement := by
+  have hl := LeanPcs.length_of_statement_eq_some (NodeWitness.rawPcs_statement hraw)
   rwa [List.length_map] at hl
 
+/-- The raw statement's claims are at most the witness's. -/
+theorem NodeWitness.rawPcs_openings_le (witness : NodeWitness) :
+    (witness.rawPcs.map (·.2.length)).sum ≤ witness.pcsClaims.length := by
+  unfold NodeWitness.rawPcs
+  cases LeanPcs.statement (witness.pcsClaims.map (·.claim)) <;> simp
+
+theorem PcsStatementsHeld.raw_verify (h : PcsStatementsHeld statement witness)
+    {raw : LeanPcs.Statement × List OpenedPcsClaim} (hraw : raw ∈ witness.rawPcs) :
+    ∀ opened ∈ raw.2, LeanPcs.verify opened.claim opened.opening = true := by
+  rw [NodeWitness.snd_of_mem_rawPcs hraw]
+  exact h.1
+
 theorem PcsStatementsHeld.isSubMultiset (h : PcsStatementsHeld statement witness) :
-    IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.statement) ++
-      (witness.children.map (·.statement.claims.pcs)).flatten) :=
-  h.2
+    IsSubMultiset statement.claims.pcs (witness.rawPcs.map (·.1) ++
+      (witness.children.map (·.statement.claims.pcs)).flatten) := by
+  rw [NodeWitness.rawPcs_map_fst]
+  exact h.2
 
 end
 

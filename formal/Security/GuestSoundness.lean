@@ -78,18 +78,17 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
-/-- **Every leanPCS statement is held**: every raw statement's `statement` is the statement of
-its `claims`' bytes, in order (`LeanPcs.statement` of their `claim`s, so of `1` to
-`LeanPcs.maxClaimsPerStatement` claims), and each one's opening is accepted (`LeanPcs.verify`, on
-its `claim` and its `opening`); and the declared statements are a sub-multiset (`IsSubMultiset`) of
-the raw statements' `statement`s and the entries of the children's statements' lists, as the
-signature claims are (`SignatureClaimsHeld`). -/
+/-- **Every leanPCS statement is held**: the opening of each of the witness's claims is accepted
+(`LeanPcs.verify`, on its `claim` and its `opening`); and the declared statements are a
+sub-multiset (`IsSubMultiset`) of the raw statement, if there is one, and the entries of the
+children's statements' lists, as the signature claims are (`SignatureClaimsHeld`). The raw
+statement is that of the witness's claims' bytes, in order (`LeanPcs.statement` of their `claim`s):
+there is one for `1` to `LeanPcs.maxClaimsPerStatement` claims, and none otherwise. -/
 def PcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
-  (∀ raw ∈ witness.pcsStatements,
-    LeanPcs.statement (raw.claims.map (·.claim)) = some raw.statement ∧
-    ∀ opened ∈ raw.claims, LeanPcs.verify opened.claim opened.opening = true) ∧
-  IsSubMultiset statement.claims.pcs (witness.pcsStatements.map (·.statement) ++
-    (witness.children.map (·.statement.claims.pcs)).flatten)
+  (∀ opened ∈ witness.pcsClaims, LeanPcs.verify opened.claim opened.opening = true) ∧
+  IsSubMultiset statement.claims.pcs
+    ((LeanPcs.statement (witness.pcsClaims.map (·.claim))).toList ++
+      (witness.children.map (·.statement.claims.pcs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
@@ -226,9 +225,8 @@ instance : Encode NodeStatement := .via fun s ↦ (s.claims, s.deferredClaim)
 instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode OpenedPcsClaim := .via fun c ↦ (c.claim, c.opening)
-instance : Encode RawPcsStatement := .via fun r ↦ (r.statement, r.claims)
 instance : Encode NodeWitness := .via fun w ↦
-  (w.children, w.xmssSignatures, w.sphincsSignatures, w.pcsStatements, w.daMatrix,
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.pcsClaims, w.daMatrix,
     w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 

@@ -31,8 +31,7 @@ import LeanVM.Facts.NodeRelation
 * `hMarkX_raw`, `hMarkS_raw`, `hMarkP_raw`: the marks of the raw claims;
 * on `hLmain` (`hPos i`: `main`'s buffer `i`'s first word): a claim table's marks and words, whatever the table
   (`table_mark`, `table_region`), so `tableX_mark`, `tableS_mark`, `tableP_mark` (any taker); `tableX_claim`,
-  `tableS_claim`, `tableP_claim` (any slot), `opened_load` (the chain of the claims the raw leanPCS statements
-  opened), `bytes_hold`, and the words' regions.
+  `tableS_claim`, `tableP_claim` (any slot), `bytes_hold`, and the words' regions.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -74,12 +73,12 @@ variable (fs : FnId → ℕ) (fp : ℕ)
 /-- `main`'s buffer `i`'s first word. -/
 abbrev hPos (i : ℕ) : ℕ := (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0
 
-theorem hOwn_length : (hOwn iv s w).length = 10 := rfl
+theorem hOwn_length : (hOwn iv s w).length = 9 := rfl
 
-theorem hOwn_mem {i : ℕ} (hi : i < 10) :
+theorem hOwn_mem {i : ℕ} (hi : i < 9) :
     (hPos iv s w fs fp i, (hOwn iv s w).getD i []) ∈ hLmain fs fp iv s w := by
   refine List.mem_append_left _ ?_
-  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 10 := by
+  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 9 := by
     rw [length_bases]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by rw [List.length_zip, hb, hOwn_length]; omega, ?_⟩
@@ -90,11 +89,11 @@ theorem hOwn_mem {i : ℕ} (hi : i < 10) :
 
 variable {iv s w fs fp}
 
-theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 10) :
+theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
     ReadsAt rd (gen ^ hPos iv s w fs fp i) ((hOwn iv s w).getD i []) :=
   reads_of_memL h (hOwn_mem iv s w fs fp hi)
 
-theorem hOwn_region {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
+theorem hOwn_region {i k : ℕ} (hi : i < 9) (hk : k < ((hOwn iv s w).getD i []).length) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp i + k) :=
   regionL_of_mem (hOwn_mem iv s w fs fp hi) hk
 
@@ -105,7 +104,7 @@ variable {α : Type} [BEq α] [LawfulBEq α] {f : α → List E} {mark : ℕ →
 
 /-- **The mark of taker `k`'s slot of a claim table**, read: buffer `i` holds the table of the plan of `D`, `R`
 and `Cs`, a claim's cells `f`, slot `t` marked `MARK · g^(mark (t's taker))`. -/
-theorem table_mark (hf : ∀ a, (f a).length = claimCells) (hi : i < 10)
+theorem table_mark (hf : ∀ a, (f a).length = claimCells) (hi : i < 9)
     (hown : (hOwn iv s w).getD i [] =
       slotRows f (fun t ↦ markE * gen ^ mark ((slotsOf (coveragePlan D R Cs)).idxOf t))
         (D ++ (coveragePlan D R Cs).duplicates))
@@ -121,7 +120,7 @@ theorem table_mark (hf : ∀ a, (f a).length = claimCells) (hi : i < 10)
 
 omit [BEq α] [LawfulBEq α] in
 /-- A cell of a slot of the claim table in buffer `i` is one of `main`'s words. -/
-theorem table_region (hf : ∀ a, (f a).length = claimCells) (hi : i < 10) {mk : ℕ → E} {l : List α}
+theorem table_region (hf : ∀ a, (f a).length = claimCells) (hi : i < 9) {mk : ℕ → E} {l : List α}
     (hown : (hOwn iv s w).getD i [] = slotRows f mk l) {t k : ℕ} (ht : t < l.length) (hk : k < slotCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp i + slotCells * t + k) := by
   rw [Nat.add_assoc]
@@ -196,24 +195,6 @@ theorem tableP_region {t k : ℕ} (ht : t < rP s w) (hk : k < slotCells) :
   table_region (f := LeanVM.Guest.Prover.pcsStatementCells) pcsStatementCells_length (i := 2) (by omega) rfl
     (by rw [List.length_append]; exact ht) hk
 
-/-! ## The chain of the claims opened -/
-
-theorem length_chain : ((hOwn iv s w).getD 3 []).length = (hRawP s w).length + 1 := by
-  show ((List.range ((hRawP s w).length + 1)).map _).length = _
-  rw [List.length_map, List.length_range]
-
-/-- **Cell `j` of the chain `pcs_opened`** is `g` to the claims of the first `j` raw leanPCS statements. -/
-theorem opened_load {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
-    (hj : j ≤ (hRawP s w).length) :
-    LoadHolds rd (gen ^ hPos iv s w fs fp 3) j (gen ^ hOpened s w j) := by
-  have := hOwn_reads h (i := 3) (by omega) j (by rw [length_chain]; omega)
-  simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, List.getElem_map, List.getElem_range] at this
-  exact this
-
-theorem opened_region {j : ℕ} (hj : j ≤ (hRawP s w).length) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 3 + j) :=
-  hOwn_region (i := 3) (by omega) (by rw [length_chain]; omega)
-
 /-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/
 abbrev hTab (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : ℕ :=
   etB (mK0 (hData iv s w) fs fp) + winTabAt
@@ -252,8 +233,7 @@ honest words `hLmain`:
   index (`hMarkX_raw`, `hMarkS_raw`), the regions' slots below `2^20` (`regions_lt`);
 * `rawPD`: the raw leanPCS statements' data (`RawPData`): raw statement `j` is the statement of its claims,
   each opening accepted (`ps_verify`), its slot holds its five cells (`ps_claim`), then `MARK · g` to its index
-  (`ps_mark`, `hMarkP_raw`), cell `j` of the chain is `g` to the claims of the first `j` statements
-  (`opened_load`, `ps_opened`), and the exponent table is among `main`'s words;
+  (`ps_mark`, `hMarkP_raw`), and the exponent table is among `main`'s words;
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
 
@@ -307,7 +287,7 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
 theorem pslot {j : ℕ} (hj : j < (hRawP s w).length) :
     ∃ hk : j < (slotsOf (pPlan s w)).length,
       (s.claims.pcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 :=
-  raw_slot _ RawPcsStatement.statement _ _ hj
+  raw_slot _ Prod.fst _ _ hj
 
 /-! ## The raw leanXMSS signatures -/
 
@@ -437,12 +417,12 @@ theorem ps_lt {j : ℕ} (hj : j < (hRawP s w).length) : (slotsOf (pPlan s w)).ge
   rwa [List.getD_eq_getElem _ _ hk]
 
 /-- **Raw leanPCS statement `j` is the statement of its claims, and each of its openings is accepted.** -/
-theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : RawPcsStatement)
+theorem ps_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim)
     {j : ℕ} (hj : j < (hRawP s w).length) :
     LeanPcs.statement (((hRawP s w).getD j d0).2.map (·.1)) = some ((hRawP s w).getD j d0).1 ∧
       ∀ o ∈ ((hRawP s w).getD j d0).2, LeanPcs.verify o.1 o.2 = true := by
   rw [List.getD_eq_getElem _ _ hj]
-  exact ⟨hn.pcsStatementsHeld.raw_statement (List.getElem_mem hj),
+  exact ⟨NodeWitness.rawPcs_statement (List.getElem_mem hj),
     hn.pcsStatementsHeld.raw_verify (List.getElem_mem hj)⟩
 
 /-- **The mark of raw leanPCS statement `j`'s slot** is `MARK · g` to its index after the raw signatures. -/
@@ -458,17 +438,12 @@ theorem ps_mark {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
 
 /-- **The leanPCS table holds raw statement `j`'s five cells at its slot.** -/
 theorem ps_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
-    (d0 : RawPcsStatement) {j : ℕ} (hj : j < (hRawP s w).length) :
+    (d0 : LeanPcs.Statement × List OpenedPcsClaim) {j : ℕ} (hj : j < (hRawP s w).length) :
     ReadsAt rd (gen ^ (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w)).getD j 0))
       (LeanVM.Guest.Prover.pcsStatementCells ((hRawP s w).getD j d0).1) := by
   obtain ⟨hk, hc⟩ := pslot hj
   rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hj]
   exact tableP_claim hL hc
-
-/-- The chain's step at raw statement `j`: its claims' count. -/
-theorem ps_opened (d0 : RawPcsStatement) {j : ℕ} (hj : j < (hRawP s w).length) :
-    hOpened s w (j + 1) = hOpened s w j + ((hRawP s w).getD j d0).2.length := by
-  rw [List.getD_eq_getElem _ _ hj, hOpened_succ s w hj]
 
 theorem ps_regSlot {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < slotCells) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 2 + slotCells * (slotsOf (pPlan s w)).getD j 0 + k) :=
@@ -477,24 +452,20 @@ theorem ps_regSlot {j : ℕ} (hj : j < (hRawP s w).length) {k : ℕ} (hk : k < s
 end
 
 /-- **The raw leanPCS statements' honest data.** -/
-def rawPD (hn : NodeRelation bytecode iv s w) (d0 : RawPcsStatement) :
+def rawPD (hn : NodeRelation bytecode iv s w) (d0 : LeanPcs.Statement × List OpenedPcsClaim) :
     RawPData (hRawP s w).length (rP s w) (hRawX s w).length (hRawS s w).length
-      (hPos iv s w fs fp 2) (hPos iv s w fs fp 3)
+      (hPos iv s w fs fp 2)
       (etB (mK0 (hData iv s w) fs fp)) (hLmain fs fp iv s w) where
   slot j := (slotsOf (pPlan s w)).getD j 0
   st j := ((hRawP s w).getD j d0).1
   wj j := ((hRawP s w).getD j d0).2
-  opened j := hOpened s w j
   slot_lt _ hj := ps_lt hj
   statement _ hj := (ps_verify hn d0 hj).1
   verify _ hj := (ps_verify hn d0 hj).2
-  opened_succ _ hj := ps_opened d0 hj
   mark _ hL _ hj := ps_mark hL hj
   cells _ hL _ hj := ps_claim hL d0 hj
-  chain _ hL _ hj := opened_load hL hj
   exp _ hL := reads_of_memL hL et_mem
   regSlot _ hj _ hk := ps_regSlot hj hk
-  regChain _ hj := opened_region hj
   regExp _ hv := regionL_of_mem et_mem hv
 
 /-! ## The direct DA claim -/

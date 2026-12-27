@@ -18,11 +18,11 @@ children's fresh claims (`c.freshClaim`; `childRead` replays each child's proof 
 deferring verifier), each child's carried claim (`c.statement.deferredClaim`), the batching's hints
 (`w.batchingHints`), a leaf's deferred value (`s.deferredClaim`, which the guest does not check), a
 blob matrix's membership challenge (`DaClaim.membershipChallenge`) and the DA digest's slot
-(`daPick`). The raw signatures and the raw leanPCS statements are taken in the witness's order,
-repeats included, where the deployed prover sorts and deduplicates them. On normal-form inputs the
-streams are the deployed prover's, entry for entry (`guest-diff` checks it on real aggregations). A
-signature's hints are its scheme's own definitions over Keccak-f[1600], and an opening's are what
-leanPCS's verifier reads of it (`pcsRead`).
+(`daPick`). The raw signatures are taken in the witness's order, repeats included, where the
+deployed prover sorts and deduplicates them. On normal-form inputs the streams are the deployed
+prover's, entry for entry (`guest-diff` checks it on real aggregations). A signature's hints are its
+scheme's own definitions over Keccak-f[1600], and an opening's are what leanPCS's verifier reads of
+it (`pcsRead`).
 -/
 
 @[expose] public section
@@ -666,7 +666,7 @@ def pcsOpeningHints (bytes proof : Bytes) : List (String × Entry) :=
       read.openings.flatMap pcsLevelHints
   | none => []
 
-/-- A raw leanPCS statement's hints, from its claims' bytes with their openings
+/-- The raw leanPCS statement's hints, from its claims' bytes with their openings
 (`verify_lean_pcs_statement`): the claims' count less one (`pcs_claims`), then each claim's hints
 (`pcsOpeningHints`). -/
 def pcsStatementHints (claims : List OpenedPcsClaim) : List (String × Entry) :=
@@ -711,7 +711,7 @@ def daPick (s : NodeStatement) (w : NodeWitness) : Nat :=
 /-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
 sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`: leanXMSS, leanSPHINCS, then
 the leanPCS statements) and the duplicates (`dup_claims`), each raw signature's slot (`raw_index`,
-`sp_raw_index`) and hints, each raw leanPCS statement's slot (`pcs_raw_index`) and hints, each
+`sp_raw_index`) and hints, the raw leanPCS statement's slot (`pcs_raw_index`) and hints, each
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
@@ -719,12 +719,11 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
-  let rawP := w.pcsStatements
+  let rawP := (LeanPcs.statement (w.pcsClaims.map (·.claim))).toList
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let pr := coveragePlan s.claims.pcs (rawP.map (·.statement))
-    (w.children.map (·.statement.claims.pcs))
+  let pr := coveragePlan s.claims.pcs rawP (w.children.map (·.statement.claims.pcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
@@ -741,8 +740,8 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     ("raw_index", [count (slotCells * slot)]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
-  (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.claims) ++
+  pr.directSlots.flatMap (fun slot ↦
+    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints w.pcsClaims) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta",

@@ -10,7 +10,7 @@ fast_copy_modules Spec Security LeanVM.Cli
 
 `lake exe aggregate-diff [--prove-case NAME...] <case>...` reads cases written by the exporter's
 `guest_diff` (`scripts/guest-export/src/export/guest_diff.rs`, `api_case`, format
-`leanvm-aggregate-diff 3`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
+`leanvm-aggregate-diff 4`, in `<dir>/api/`): one call of the Rust `aggregate`, its inputs and what
 it returned, the claims and the proof or an error, and claims and proofs the Rust's `verify`
 rejected. For a call that returned a proof, beside the same call's guest-diff case
 (`<dir>/<case>.txt`, which `guest-diff` reads), it checks that
@@ -43,7 +43,7 @@ structure Case where
   children : List (AggregateClaims × AggregateProof)
   rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)
   rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)
-  rawPcs : List Openings
+  rawPcs : Openings
   blobs : Option BlobMatrix
   output : OutputClaims
   /-- The bytes of the claims and the proof, or the error's message. -/
@@ -65,7 +65,7 @@ def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?, ← decodedR signature)
 
 def caseR : R Case := do
-  expect "leanvm-aggregate-diff"; expect "3"
+  expect "leanvm-aggregate-diff"; expect "4"
   expect "case"; let name ← tok
   expect "rate"; let logInvRate ← nat
   expect "children"
@@ -75,7 +75,7 @@ def caseR : R Case := do
   expect "raw_sphincs"
   let rawSphincs ← many (rawR Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?)
   expect "raw_pcs"
-  let rawPcs ← many openingsR
+  let rawPcs ← openingsR
   expect "blobs"
   let rows ← many do return rowOfBytes (← bytesR)
   expect "output"

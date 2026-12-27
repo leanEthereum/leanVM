@@ -12,9 +12,6 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.KernelLit
 import LeanVM.Core.StmtsAppend
-import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Core.Value.FieldBits
@@ -24,10 +21,10 @@ import LeanVM.Core.Value.Tower
 # `main`'s body
 
 `fn% «main»`'s body is a flat block (`mPre`: the counts, the claim tables' slots and their
-checks (`assert_gpow`, a load through each; range checks for the children and the direct DA check), the exponent
+checks (`assert_gpow`, a load through each; range checks for the raw leanPCS statements, the children and the
+direct DA check), the exponent
 tables, the three lists' digests, the tables' sizes, the regions' last slots and first marks, the window table's
-address, the raw signatures' loops, the raw leanPCS statements' loop between the first cell of the chain
-`pcs_opened` and the range check of its last, the loop that pins the leanPCS table's padding cells, `da_digests`), the
+address, the raw signatures' loops, the raw leanPCS statements' loop, the loop that pins the leanPCS table's padding cells, `da_digests`), the
 direct DA check behind `n_direct_da == g` (`mDa`: `da_verify`, `top_limb(z)` (`mTop`), then the claim's digest
 of `[root_0, root_1, z_low, z_top]` stored at `own_da`) or the zero digest stored there (`mDaZ`), a flat block (`mMid`: the children's
 statements' loop, the final count, the children's proofs' loop, `da_pick` and its two checks), the leaf's deferred claim or the batching behind
@@ -96,7 +93,8 @@ noncomputable def preOk : Bool :=
   let P := mPre
   let A := atomsIn mPre
   P.all Stmt.flat &&
-  ((List.range 9).all fun v => isTouch A (.n ((val% «main» "s13#0") + v)) (.n v)) &&
+  ((List.range 8).all fun v => isTouch A (.n ((val% «main» "s13#0") + v)) (.n v)) &&
+  rcConstOk A (.n (val% «main» "meta[8]")) 2 &&
   rcConstOk A (.n (val% «main» "meta[9]")) 4294967296 &&
   rcConstOk A (.n (val% «main» "meta[10]")) 2 &&
   isTouch A (.n (val% «main» "s28#0")) (.n (val% «main» "n_total_g")) &&
@@ -126,15 +124,10 @@ noncomputable def preOk : Bool :=
   isMul A (.n (val% «main» "s57#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s57#3")) &&
   guardOk P (.n (val% «main» "s57#1")) fn_idx% «main_loop4» (.n (val% «main» "s57#2")) (.n (val% «main» "meta[5]"))
     [.n (val% «main» "lean_sphincs_last_g"), .n (val% «main» "sp_marks"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s57#4")] &&
-  A.any (isConstAt (.n (val% «main» "s58#0")) 1 0) &&
-  isLoad A (.n (val% «main» "s58#0")) (.n (val% «main» "pcs_opened")) 0 &&
   A.any (isConstAt (.n (val% «main» "s59#3")) 133823759239872512 0) &&
   isMul A (.n (val% «main» "s59#4")) (.n (val% «main» "g_squares")) (.n (val% «main» "s59#3")) &&
   guardOk P (.n (val% «main» "s59#1")) fn_idx% «main_loop5» (.n (val% «main» "s59#2")) (.n (val% «main» "meta[8]"))
-    [.n (val% «main» "pc_last_g"), .n (val% «main» "pc_marks"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4"), .n (val% «main» "pcs_opened")] &&
-  isMul A (.n (val% «main» "s60#1")) (.n (val% «main» "pcs_opened")) (.n (val% «main» "meta[8]")) &&
-  isLoad A (.n (val% «main» "s60#2")) (.n (val% «main» "s60#1")) 0 &&
-  rcConstOk A (.n (val% «main» "s60#2")) (2 ^ (guest_const% PCS_MAX_OPENINGS)) &&
+    [.n (val% «main» "pc_last_g"), .n (val% «main» "pc_marks"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4")] &&
   guardOk P (.n (val% «main» "pin#1")) fn_idx% «main_loop6» (.n (val% «main» "pin#2")) (.n (val% «main» "pc_slots_g"))
     [.n (val% «main» "pc_table")] &&
   isMul A (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")) &&

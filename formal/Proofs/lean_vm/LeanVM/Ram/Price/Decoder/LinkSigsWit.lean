@@ -210,7 +210,7 @@ end LeanVM.Ram.Price.Dec
 
 The witness (`decWitR`, `Guest/DecodeR/DecodeSites.lean`): the children (`kids_le`), the raw
 leanXMSS and leanSPHINCS checks off their frames (`rawXmss_le`, `rawSphincs_le`), split by their
-cells (`Price/Decoder/LinkSplit.lean`), the raw leanPCS statements (their price a hypothesis), the
+cells (`Price/Decoder/LinkSplit.lean`), the raw leanPCS statement's claims (their price a hypothesis), the
 direct DA check (`daOpt_le`), the batching's hints (`aggHints_le`): **`decWit_le`**.
 -/
 
@@ -391,16 +391,15 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 /-! ## The witness -/
 
 /-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
-the walks `outs`, its raw leanPCS statements at most `P`: linear in its children, their claims
+the walks `outs`, its raw leanPCS statement's claims at most `P`: linear in its children, their claims
 and leanPCS statements and its raw signature checks (`main`'s words `meta[2]` and `meta[5]`). -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {Rg P : ℕ}
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg)
-    (hP : rawPcsListR.c0.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
+    (hP : rawPcsClaimsRC.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[8]"))) 0 ≤ P) :
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) ≤ P) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
         kidPcsClaims (decWitR T d L dl₀ outs).children * kidPcs +

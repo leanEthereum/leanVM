@@ -537,6 +537,40 @@ example (v : E) (hints : BatchingHints) :
     DeployedLimits (emptyStatement v) ⟨[], [], [], [], none, hints⟩ :=
   ⟨by simp [nodeWeight, nodeBudget]⟩
 
+/-! ### The raw leanPCS statement -/
+
+/-- A node whose raw claims have a statement, their openings accepted, holds that statement. -/
+example (claims : List OpenedPcsClaim) (st : LeanPcs.Statement)
+    (hst : LeanPcs.statement (claims.map (·.claim)) = some st)
+    (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.opening = true) (d : BytecodeClaim)
+    (hints : BatchingHints) :
+    PcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, hints⟩ := by
+  refine ⟨hv, [st], List.Perm.refl _, ?_⟩
+  simp [hst]
+
+/-- A witness one of whose raw openings is refused holds no statement. -/
+example (s : NodeStatement) (w : NodeWitness) (o : OpenedPcsClaim) (ho : o ∈ w.pcsClaims)
+    (hr : LeanPcs.verify o.claim o.opening = false) : ¬ PcsStatementsHeld s w := fun h ↦ by
+  have := h.1 o ho
+  rw [hr] at this
+  cases this
+
+/-- Without raw claims and without children, no leanPCS statement is declared. -/
+example (s : NodeStatement) (xs : List (LeanXmssClaim × LeanXmss.Signature))
+    (ss : List (LeanSphincsClaim × Sphincs.Signature))
+    (da : Option (DaClaim × LeanVM.Da.MatrixWitness)) (hints : BatchingHints)
+    (h : PcsStatementsHeld s ⟨[], xs, ss, [], da, hints⟩) : s.claims.pcs = [] := by
+  obtain ⟨-, l, hp, hs⟩ := h
+  obtain rfl : l = [] := by simpa [LeanPcs.statement_nil] using hs
+  exact List.nil_perm.mp hp
+
+/-- More claims than a statement takes have no statement, so they hold none. -/
+example (claims : List LeanVM.Protocol.Compile.Bytes)
+    (h : LeanPcs.maxClaimsPerStatement < claims.length) : LeanPcs.statement claims = none :=
+  Option.eq_none_iff_forall_ne_some.mpr fun _ hst ↦ by
+    have := (LeanPcs.length_of_statement_eq_some hst).2
+    omega
+
 /-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
 example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
   decide

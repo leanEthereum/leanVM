@@ -26,9 +26,8 @@ argument:
 * the marks, each slot's last cell, read once (`marksR`), each of the three regions' sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the raw
-  leanPCS statements (`rawPcsR`: the statement in the slot its mark names, with its claims and
-  openings off its check's frame, `pcsWitR`), the direct DA check (`daOptR`), the batching's hints
-  (`aggHintsR`).
+  leanPCS statement's claims (`rawPcsClaimsR`: its claims and openings off its check's frame,
+  `pcsWitR`), the direct DA check (`daOptR`), the batching's hints (`aggHintsR`).
 
 The specification reads the memory through the reader of the dictionary's memory
 (`(rdR d L)`, the one `decodeR` reads).
@@ -412,26 +411,16 @@ def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (la : List E) :
   | n + 1, x => sphincsCheckR T d L (frR d (fn_idx% main_loop4) (x :: la) []) ::
     rawSphincsR T d L la n (x * gen)
 
-/-- **The raw leanPCS statement `j`** (`rawPcs`), off the leanPCS region's table `tp`: the statement
-in the slot of its mark `base + j`, `base` the raw signatures' count, and the claims and openings
-off its `verify_lean_pcs_statement` call's frame (`pcsWitR`), the call on that slot and the window
-table, returning the quotient of the chain `pcs_opened`'s cells `j + 1` and `j`, by exponents. -/
-def rawPcsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tp : Array ℕ × Array ℕ) (base j : ℕ) : RawPcsStatement :=
-  let pc := mw T d L (val% «main» "pc_table")
-  let op := (mw T d L (val% «main» "pcs_opened")).limb 0
-  ⟨pcsAtR d L (pc.limb 0) (slotIn tp.1 tp.2 (base + j)),
+/-- **The raw leanPCS statement's claims** (`rawPcsClaims`), off the leanPCS region's table `tp`, if
+`n_raw_p = g`: the claims and openings off its `verify_lean_pcs_statement` call's frame
+(`pcsWitR`), the call on the slot of its mark `base`, the raw signatures' count, and the window
+table. -/
+def rawPcsClaimsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tp : Array ℕ × Array ℕ) (base : ℕ) : List OpenedPcsClaim :=
+  if gLogR d dl₀ (mw T d L (val% «main» "meta[8]")) = 1 then
     pcsWitR T d L (frR d (fn_idx% «verify_lean_pcs_statement»)
-      [pc * gen ^ (6 * slotIn tp.1 tp.2 (base + j)), tabsR T d L]
-      [gen ^ (gLogR d dl₀ (wordR d L (op * addressOfIndex (j + 1))) -
-        gLogR d dl₀ (wordR d L (op * addressOfIndex j)))])⟩
-
-/-- The raw leanPCS statements `j, j + 1, …`, `n` of them. -/
-def rawPcsListR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tp : Array ℕ × Array ℕ) (base : ℕ) :
-    ℕ → ℕ → List RawPcsStatement
-  | 0, _ => []
-  | n + 1, j => rawPcsR T d L dl₀ tp base j :: rawPcsListR T d L dl₀ tp base n (j + 1)
+      [mw T d L (val% «main» "pc_table") * gen ^ (6 * slotIn tp.1 tp.2 base), tabsR T d L] [])
+  else []
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :

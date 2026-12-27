@@ -298,9 +298,9 @@ theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (t
     (fun p t ↦ by rw [flatBytes_vector, flatSphincsClaim_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-! ## leanPCS statements -/
+/-! ## The raw leanPCS statement's claims -/
 
-/-- A raw leanPCS statement's openings, each its claim's bytes and its proof, then `tail`. -/
+/-- The raw leanPCS statement's openings, each its claim's bytes and its proof, then `tail`. -/
 def flatPcsOpenings : List OpenedPcsClaim → List ℕ → List ℕ
   | [], tail => tail
   | p :: ps, tail => p.1.length :: flatBytes p.1 (flatProof p.2 (flatPcsOpenings ps tail))
@@ -309,19 +309,6 @@ theorem flatPcsOpenings_eq (l : List OpenedPcsClaim) (tail : List ℕ) :
     l.length :: flatPcsOpenings l tail = encode l ++ tail :=
   listLoop_eq flatPcsOpenings (fun p t ↦ p.1.length :: flatBytes p.1 (flatProof p.2 t))
     (fun p t ↦ by rw [flatProof_eq, flatBytes_eq, ← List.append_assoc]; rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- Raw leanPCS statements, each its `40` bytes and its openings, then `tail`. -/
-def flatPcsRaws : List RawPcsStatement → List ℕ → List ℕ
-  | [], tail => tail
-  | p :: ps, tail =>
-    flatBytes p.1.toList (p.2.length :: flatPcsOpenings p.2 (flatPcsRaws ps tail))
-
-theorem flatPcsRaws_eq (l : List RawPcsStatement) (tail : List ℕ) :
-    l.length :: flatPcsRaws l tail = encode l ++ tail :=
-  listLoop_eq flatPcsRaws
-    (fun p t ↦ flatBytes p.1.toList (p.2.length :: flatPcsOpenings p.2 t))
-    (fun p t ↦ by rw [flatPcsOpenings_eq, flatBytes_vector, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-! ## The witness and the decoding -/
@@ -349,18 +336,18 @@ theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     flatHints h tail = encode h ++ tail := by
   rw [flatHints, flatE_eq, flatEPairs_eq, encode_batchingHints, List.append_assoc]
 
-/-- A node's witness: its children, its raw signatures, its raw leanPCS statements, its DA matrix,
-its hints. -/
+/-- A node's witness: its children, its raw signatures, its raw leanPCS statement's claims, its DA
+matrix, its hints. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
-        (w.pcsStatements.length :: flatPcsRaws w.pcsStatements
+        (w.pcsClaims.length :: flatPcsOpenings w.pcsClaims
           (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatPcsRaws_eq, flatSphincsRaws_eq,
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatPcsOpenings_eq, flatSphincsRaws_eq,
     flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]

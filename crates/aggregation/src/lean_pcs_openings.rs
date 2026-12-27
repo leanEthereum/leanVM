@@ -5,6 +5,7 @@ use super::cells::count;
 use super::child::{QUERY_WINDOW_BITS, whir_levels};
 use super::error::AggregateError;
 use super::hints::SubHints;
+use dispatch::TieredProver;
 use lean_pcs::{MAX_VARIABLES, MIN_VARIABLES, PcsClaim, ShakePath, shake256_320};
 use lean_vm_core::cpu::from_scalar;
 use primitives::field::F192;
@@ -221,8 +222,8 @@ fn claim_hints(claim: &PcsClaim) -> SubHints {
         .collect()
 }
 
-/// A raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
-/// its bytes' hints ([`claim_hints`]) and its opening's ([`opening_hints`]).
+/// The raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
+/// its bytes' hints ([`claim_hints`]) and its opening's ([`opening_hints`]), built on the thread pool.
 ///
 /// # Errors
 ///
@@ -234,10 +235,15 @@ fn claim_hints(claim: &PcsClaim) -> SubHints {
 pub(super) fn lean_pcs_hints(openings: &[(PcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
     assert!((1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT).contains(&openings.len()));
     let mut hints: SubHints = vec![("pcs_claims", vec![count(openings.len() - 1)])];
-    for (claim, proof) in openings {
+    // One opening per worker: nothing inside dispatches.
+    let witnesses = TieredProver::map_collect(openings.len(), |i| {
+        let (claim, proof) = &openings[i];
+        opening_hints(claim, proof)
+    });
+    for ((claim, _), opening) in openings.iter().zip(witnesses) {
         // This refuses every opening the native verifier refuses, one of a size leanPCS has not among them, so the
         // size below is in range.
-        let opening = opening_hints(claim, proof)?;
+        let opening = opening?;
         hints.push(("pcs_n", vec![count(claim.n() - MIN_VARIABLES)]));
         hints.extend(claim_hints(claim));
         hints.extend(opening);

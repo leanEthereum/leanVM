@@ -32,8 +32,8 @@ guest_fn pcsClaimOpening (hl tabs : Word) : Unit := do
     hl[GEN ^ j] := crec[GEN ^ (CR_HASH + j)]
   pcsOpen.call nsel crec point oodp tabs
 
-/-- A raw statement: its claims, g^(their count - 1) hinted, 1 to PCS_MAX_CLAIMS of them, each with its opening verified, and the statement of their hashes written to the slot's first three cells (`pcs_statement`). Returns g^(their count). -/
-guest_fn verifyLeanPcsStatement (slot tabs : Word) : Word := do
+/-- A raw statement: its claims, g^(their count - 1) hinted, 1 to PCS_MAX_CLAIMS of them, each with its opening verified, and the statement of their hashes written to the slot's first three cells (`pcs_statement`). Returns nothing. -/
+guest_fn verifyLeanPcsStatement (slot tabs : Word) : Unit := do
   let last ← hint_witness "pcs_claims"  -- advice, pinned by the statement's hash over that many claim hashes
   assert log last < PCS_MAX_CLAIMS
   let hl ← B.heapBuf (5 * PCS_MAX_CLAIMS)
@@ -41,7 +41,6 @@ guest_fn verifyLeanPcsStatement (slot tabs : Word) : Word := do
   for xc in mul_range 1 nClaims carrying hl, tabs do
     pcsClaimOpening.call (hl * xc ^ 5) tabs
   pcsStatement.call hl slot last
-  return nClaims
 
 end
 end LeanVM.Guest.Program

@@ -300,7 +300,7 @@ theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement
     simp only [List.length_map] at this
     exact this
   have hp : (pPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.pcs (w.pcsStatements.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.pcs (w.rawPcs.map (·.1))
       (w.children.map (·.statement.claims.pcs)))
     simp only [List.length_map] at this
     exact this

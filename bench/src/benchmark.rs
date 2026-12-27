@@ -143,9 +143,9 @@ pub fn run_aggregation(
     .entered();
     let raw_lean_xmss = signers(0, n_lean_xmss);
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
-    // The openings, under one statement.
+    // The openings of the node's raw statement.
     let raw_lean_pcs = if n_lean_pcs > 0 {
-        vec![openings(n_lean_pcs, lean_pcs_variables)]
+        openings(n_lean_pcs, lean_pcs_variables)
     } else {
         vec![]
     };

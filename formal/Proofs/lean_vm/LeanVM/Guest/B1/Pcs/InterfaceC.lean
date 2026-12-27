@@ -24,7 +24,7 @@ import LeanVM.Guest.Data.NameStrings
 whose layout holds the exponent table at `sqE` and the three cells the call writes at `slotE`
 (`pcsWritten st`), the call
 `verify_lean_pcs_statement(ptr slotE, ptr sqE · g^WIN_TAB_AT)` is complete at every frame pointer,
-within `B w` words, returning `pcsRets w`, by a tree that
+within `B w` words, returning nothing, by a tree that
 
 * satisfies `T w`, the shape and the instruction counts of the count family;
 * pops exactly the raw statement's honest hints `hints w`, stream by stream (`SameStreams`);
@@ -62,7 +62,7 @@ def PcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (slotE, pcsWritten st) ∈ Lin →
       CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
-        (Returns (pcsRets w))
+        (Returns [])
         (fun rd t ↦ (T w t ∧ SameStreams (t.pops coreProgram rd) (hints w)) ∧
           t.Every (ExactAt coreProgram rd))
         (B w)

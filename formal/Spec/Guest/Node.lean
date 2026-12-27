@@ -12,11 +12,11 @@ public import Spec.Data.Bytecode
 
 A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, leanPCS
 statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
-(`NodeWitness`: raw signatures, raw leanPCS statements with their openings, a blob matrix, children
-carrying proofs, the batching's hints). Its public input is its statement's digest under an IV
-(`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest program is
-`guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`, and what a
-proof of it names, are `Security/GuestSoundness.lean`'s.
+(`NodeWitness`: raw signatures, the claims of one raw leanPCS statement with their openings, a blob
+matrix, children carrying proofs, the batching's hints). Its public input is its statement's digest
+under an IV (`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest
+program is `guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`,
+and what a proof of it names, are `Security/GuestSoundness.lean`'s.
 
 The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
@@ -162,18 +162,14 @@ structure OpenedPcsClaim where
   claim : Bytes
   opening : Proof
 
-/-- A raw leanPCS statement, with its claims in order. -/
-structure RawPcsStatement where
-  statement : LeanPcs.Statement
-  claims : List OpenedPcsClaim
-
 structure NodeWitness where
   children : List Child
   /-- The raw leanXMSS signatures, each with its claim. -/
   xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
-  /-- The raw leanPCS statements. -/
-  pcsStatements : List RawPcsStatement
+  /-- The claims of the raw leanPCS statement, in order: none if the node proves no statement
+  itself. -/
+  pcsClaims : List OpenedPcsClaim
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints
@@ -185,13 +181,12 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
 /-- A raw leanPCS opening's weight on the size budget: a sixteenth of `nodeBudget`, so that a node
-holds one raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`) and no more
-openings. -/
+holds a raw statement of the most claims (`LeanPcs.maxClaimsPerStatement`). -/
 def rawPcsWeight : Nat := 12500
 
 /-- A node's weight on the size budget (`nodeBudget`), from its numbers of children, blob rows, raw
-leanXMSS and leanSPHINCS signatures and raw leanPCS openings (over all its raw statements), and
-the number of entries of its children's three lists. -/
+leanXMSS and leanSPHINCS signatures and raw leanPCS openings, and the number of entries of its
+children's three lists. -/
 def nodeWeight (children blobRows xmss sphincs pcsOpenings childClaims : Nat) : Nat :=
   8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + rawPcsWeight * pcsOpenings +
     childClaims

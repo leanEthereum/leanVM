@@ -325,7 +325,7 @@ def dupPPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
 /-- **The raw leanPCS statements' entries**: the honest pushes' raw leanPCS segment, each statement's slot then its
 hints. -/
 def pRawPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (w.pcsStatements.zip (pPlan s w).directSlots).flatMap
+  (w.rawPcs.zip (pPlan s w).directSlots).flatMap
     (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
@@ -540,12 +540,12 @@ theorem mainSegs_rawS (hn : NodeRelation bytecode iv s w) {q : MainPops}
 
 theorem mainSegs_rawP {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrp = 0 then [] else q.pr rd)
-      ((w.pcsStatements.zip (pPlan s w).directSlots).flatMap
+      ((w.rawPcs.zip (pPlan s w).directSlots).flatMap
         (fun (raw, slot) ↦ ("pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.pcsStatementHints raw.2)) := by
   rw [hq]
   split
   · next h =>
-    rw [List.eq_nil_of_length_eq_zero (show w.pcsStatements.length = 0 from h), List.zip_nil_left, List.flatMap_nil]
+    rw [List.eq_nil_of_length_eq_zero (show w.rawPcs.length = 0 from h), List.zip_nil_left, List.flatMap_nil]
     exact SameStreams.refl _
   · exact SameStreams.refl _
 

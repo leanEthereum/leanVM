@@ -126,7 +126,7 @@ theorem encode_batchingHints (h : BatchingHints) :
 
 theorem encode_nodeWitness (w : NodeWitness) :
     encode w = encode w.children ++ (encode w.xmssSignatures ++ (encode w.sphincsSignatures ++
-      (encode w.pcsStatements ++ (encode w.daMatrix ++ encode w.batchingHints)))) := rfl
+      (encode w.pcsClaims ++ (encode w.daMatrix ++ encode w.batchingHints)))) := rfl
 
 theorem encode_decoding (d : Decoding) :
     encode d = encode d.iv ++ (encode d.statement ++ encode d.witness) := rfl

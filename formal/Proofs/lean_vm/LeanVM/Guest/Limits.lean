@@ -130,13 +130,12 @@ variable {statement : NodeStatement} {witness : NodeWitness}
 /-- A raw leanPCS opening weighs at least one coverage slot. -/
 theorem rawPcsWeight_pos : 0 < rawPcsWeight := by decide
 
-/-- The raw leanPCS statements are at most their openings: each has one at least. -/
-theorem _root_.LeanVM.Node.PcsStatementsHeld.length_le_openings
-    (held : PcsStatementsHeld statement witness) :
-    witness.pcsStatements.length ≤ (witness.pcsStatements.map (·.2.length)).sum := by
-  have h := List.length_le_sum_of_one_le (witness.pcsStatements.map (·.2.length)) fun n hn ↦ by
+/-- The raw leanPCS statement has one opening at least. -/
+theorem _root_.LeanVM.Node.NodeWitness.length_rawPcs_le_openings (witness : NodeWitness) :
+    witness.rawPcs.length ≤ (witness.rawPcs.map (·.2.length)).sum := by
+  have h := List.length_le_sum_of_one_le (witness.rawPcs.map (·.2.length)) fun n hn ↦ by
     obtain ⟨raw, hraw, rfl⟩ := List.mem_map.mp hn
-    exact (held.raw_length hraw).1
+    exact (NodeWitness.rawPcs_length hraw).1
   rwa [List.length_map] at h
 
 /-- **The declared claims are at most the coverage slots**: the sub-multisets of
@@ -154,18 +153,19 @@ theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
   omega
 
 /-- **The coverage slots are at most the node's weight**: a raw signature, a raw leanPCS
-opening and an entry of a child's lists each weigh one at least, and a raw leanPCS statement has an
-opening. -/
-theorem coverageSlots_le_nodeWeight (heldPcs : PcsStatementsHeld statement witness) :
+opening and an entry of a child's lists each weigh one at least, and the raw leanPCS statement has
+an opening. -/
+theorem coverageSlots_le_nodeWeight (witness : NodeWitness) :
     coverageSlots witness ≤
       nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
         witness.xmssSignatures.length witness.sphincsSignatures.length
-        (witness.pcsStatements.map (·.2.length)).sum
+        witness.pcsClaims.length
         (witness.children.map fun child ↦
           child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
             child.statement.claims.pcs.length).sum := by
-  have h1 := heldPcs.length_le_openings
-  have h2 := Nat.le_mul_of_pos_left (witness.pcsStatements.map (·.2.length)).sum rawPcsWeight_pos
+  have h1 := witness.length_rawPcs_le_openings
+  have h2 := witness.rawPcs_openings_le
+  have h3 := Nat.le_mul_of_pos_left witness.pcsClaims.length rawPcsWeight_pos
   unfold coverageSlots nodeWeight
   omega
 
@@ -174,7 +174,7 @@ theorem GuestLimits.of_limits (hlim : DeployedLimitsB statement witness)
     (held : SignatureClaimsHeld statement witness) (heldPcs : PcsStatementsHeld statement witness) :
     GuestLimits statement witness :=
   ⟨hlim, held, heldPcs, by
-    have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
+    have h := (coverageSlots_le_nodeWeight witness).trans hlim.withinBudget
     unfold nodeBudget at h
     omega⟩
 

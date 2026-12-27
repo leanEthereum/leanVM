@@ -182,7 +182,7 @@ theorem pcsCompleteW_of_placed
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
         (slotE, pcsWritten st) ∈ Lin →
         PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
-          (Returns (pcsRets w)) (statementShp (pcsSizes w))
+          (Returns []) (statementShp (pcsSizes w))
           (LeanVM.Guest.Prover.pcsStatementHints w)) :
     PcsCompleteW LeanVM.Guest.Deployed.fs cert LeanVM.Guest.Prover.pcsStatementHints pcsT pcsB := by
   intro st w hst hv sqE slotE Lin hsq hslot

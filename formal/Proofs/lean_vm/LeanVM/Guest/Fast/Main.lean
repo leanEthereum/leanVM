@@ -52,7 +52,7 @@ noncomputable def decWitN (bytecode : List K) (σ : Val) (rd : Reader) (Vn : NFr
       let τ := Vn (fn_idx% main_loop4) args []
       (LeanSphincsClaim.ofCells (readCells rd (spSignerA spTabs τ) 5), spSigOfA spTabs τ
         (fun l ↦ Vn (fn_idx% sp_layer) (spLayerArgsA spTabs τ l) (spLayerRetsA spTabs τ l))))
-    (fun args rets ↦ Pcs.pcsWitOf rd (Vn (fn_idx% «verify_lean_pcs_statement») args rets) Vn)
+    (fun args ↦ Pcs.pcsWitOf rd (Vn (fn_idx% «verify_lean_pcs_statement») args []) Vn)
     (fun args rets ↦ dvWitN (Vn (fn_idx% da_verify) args rets) Vn)
     (fun args ↦ kidBytesN bytecode rd (Vn (fn_idx% verify_sub) args []) Vn cl)
     (fun args ↦ aggHints rd (Vn (fn_idx% aggregate_claims) args []))

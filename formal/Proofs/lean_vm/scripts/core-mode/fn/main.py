@@ -32,13 +32,11 @@ def _out(o, s):
 
 
 def _raw_pcs():
-    """`main_loop5(xp, bound, pc_last_g, pc_marks, pc_table, tabs, pcs_opened)`: from `xp` to `bound`, with
-    `pcs_opened[xp]` and, through `tabs`, the window table and the two split tables past it; it writes
-    `pcs_opened[xp·g]`, one cell each. A statement's cells in `pc_table` are written at a hinted offset, so no run here
-    names them."""
-    return sig(range(9), 9, [], pre=[cell(0, [(2, 1), (8, 1)])],
-               preR=[run(cell(0, [(7, 1)]), num(0), num(_TABS_LEN), 1, 0)],
-               term=['(%s, %s)' % (ex(2), ex(3))], postR=[run(cell(0, [(8, 1)]), ex(2), ex(3), 1, 1)])
+    """`main_loop5(xp, bound, pc_last_g, pc_marks, pc_table, tabs)`: from `xp` to `bound`, with, through `tabs`, the
+    window table and the two split tables past it. A statement's cells in `pc_table` are written at a hinted offset,
+    so no run here names them."""
+    return sig(range(8), 8, [], preR=[run(cell(0, [(7, 1)]), num(0), num(_TABS_LEN), 1, 0)],
+               term=['(%s, %s)' % (ex(2), ex(3))])
 
 
 def _pin():
@@ -172,8 +170,8 @@ def _deployed(W):
         return W.fs(L(n))
     lp = [L('main_loop%d' % i) for i in range(9)]
     frame = [fs('main_loop%d' % i) for i in range(9)]
-    # `main`'s frame and buffers (`28` words), the three claim lists' digests and each callee's frame and bound
-    base = (fs('main') + 28 + fs('exponent_tables') + 3 * (v('clC') + fs('claim_list_digest'))
+    # `main`'s frame and buffers (`27` words), the three claim lists' digests and each callee's frame and bound
+    base = (fs('main') + 27 + fs('exponent_tables') + 3 * (v('clC') + fs('claim_list_digest'))
             + sum(frame[:5]) + (v('rawPA0') + frame[5]) + frame[6] + (v('kidStA0') + frame[7]) + (v('kidPfA0') + frame[8])
             + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
     # a slot's words
@@ -181,7 +179,7 @@ def _deployed(W):
     # its loops at `B1.Main.iterK`, their runs' phantoms in the base: a duplicate's slot runs one of the three
     # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
     words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
-             '%d + Count.pcsStmtW' % (1 + frame[5]), 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
+             '%d + Count.pcsStmtW' % frame[5], 'Count.pcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
              53 + v('kidStA1') + frame[8] + v('agA1'), v('kidStA2')]
     R = fnrules.MODS
     instrs = {}

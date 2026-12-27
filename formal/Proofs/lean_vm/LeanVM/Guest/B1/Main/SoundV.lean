@@ -34,8 +34,7 @@ gives the statement of the public input's digest, held by `decWitV σ rd V piOf 
 the claim lists' statements, `verify_sub`'s with its proof named by `piOf` and
 `verify_lean_pcs_statement`'s with its claims named by `pcsOf`: `SoundVX`'s `main_sound_VX` at the
 checks' proofs (`Sig.verify_lean_xmss_sound`, `Sig.verify_lean_sphincs_sound`).
-`main_rawPcsCapped_V`: the run's raw leanPCS openings are at most `PCS_MAX_OPENINGS`, and so is
-the exponent of each cell of its chain `pcs_opened`.
+`main_rawPcsCapped_V`: the run's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -71,9 +70,8 @@ theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → Frame
   main_sound_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 
-/-- **`main` caps the node's raw leanPCS openings, its witness decoded from the frame map**: the
-claims of `decWitV`'s raw statements are together at most `PCS_MAX_OPENINGS`, and so is the exponent
-of each cell of the chain `pcs_opened`. -/
+/-- **`main` caps the node's raw leanPCS claims, its witness decoded from the frame map**:
+`decWitV`'s are at most `LeanPcs.maxClaimsPerStatement`. -/
 theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {pcsOf : Reader → Val → FrameMap → List OpenedPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
@@ -81,8 +79,7 @@ theorem main_rawPcsCapped_V {bytecode : List K} {piOf : Reader → Val → Frame
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          RawPcsCapped pcsMaxOpenings (decWitV σ rd V piOf pcsOf) ∧
-            ∀ j ≤ lg σ 8, ∃ A ≤ pcsMaxOpenings, LoadHolds rd (pcsOpened σ) j (gen ^ A) :=
+          (decWitV σ rd V piOf pcsOf).pcsClaims.length ≤ LeanPcs.maxClaimsPerStatement :=
   main_rawPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
     (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hpcs
 

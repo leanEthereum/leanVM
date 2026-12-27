@@ -41,7 +41,7 @@ Choices the witness does not fix, made as the Rust makes them:
   first, in the witness's order (`NodeWitness.xmssSignatures`, `sphincsSignatures`; the Rust's
   sorted and deduplicated), then every child's claims, child by child; a claim takes its declared
   slot if it is still free, else the next duplicate slot. The leanPCS statements likewise, the
-  raw ones (`NodeWitness.pcsStatements`) first.
+  raw one (`NodeWitness.rawPcs`) first.
 * **A leaf's deferred value** (`leaf_defer`) is the statement's, which the guest does not check.
 
 What the bump allocator hands out is not a hint: the interpreter's allocator chooses it.
@@ -138,11 +138,11 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
-  let rawP := w.pcsStatements
+  let rawP := w.rawPcs
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let pr := coveragePlan s.claims.pcs (rawP.map (·.statement))
+  let pr := coveragePlan s.claims.pcs (rawP.map (·.1))
     (w.children.map (·.statement.claims.pcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
@@ -161,7 +161,7 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
-    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.claims) ++
+    ("pcs_raw_index", [count (slotCells * slot)]) :: pcsStatementHints raw.2) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,

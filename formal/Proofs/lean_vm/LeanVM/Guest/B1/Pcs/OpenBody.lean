@@ -177,7 +177,7 @@ abbrev o1Next : V := .n (val% «pcs_open_loop1» "next")
 
 /-- **`verify_lean_pcs_statement(slot, tabs)`**: `last = g^(k - 1)` hinted (the value `2`) and
 range checked below `PCS_MAX_CLAIMS`, the hashes' buffer `hl` (`7`), `n_claims = last · g` (`9`),
-the loop over the claims from `g^0`, the statement's hash, and `n_claims` returned. -/
+the loop over the claims from `g^0`, and the statement's hash. -/
 def stmtBody : List Stmt :=
   [.atom (.hint (.witness "pcs_claims" (.stack [.n 2])))] ⧺ rcT 2 3 pcsMaxClaims ⧺
   [.atom (.hint (.alloc (.n 7) (5 * pcsMaxClaims))),
@@ -185,8 +185,7 @@ def stmtBody : List Stmt :=
     .atom (.const (.n 10) (word 1 0)), .atom (.add (.n 11) (.n 10) (.n 9)),
     .atom (.const (.n 12) (word 1 0)),
     .callIf (.n 11) fn_idx% «verify_lean_pcs_statement_loop0» [.n 12, .n 9, .n 7, .n 1],
-    .call fn_idx% «pcs_statement» [.n 7, .n 0, .n 2] [],
-    .atom (.copy (.n 13) (.n 9)), .ret [.n 13]]
+    .call fn_idx% «pcs_statement» [.n 7, .n 0, .n 2] [], .ret []]
 
 theorem stmt_body : FnIs fn_idx% «verify_lean_pcs_statement» (osParams 2) stmtBody :=
   ⟨_, find% «verify_lean_pcs_statement», rfl, by kernel_rfl⟩

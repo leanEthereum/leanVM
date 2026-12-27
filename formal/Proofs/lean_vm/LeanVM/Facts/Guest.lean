@@ -50,9 +50,9 @@ structure Work where
   rawXmss : ℕ
   /-- The raw leanSPHINCS signatures. -/
   rawSphincs : ℕ
-  /-- The raw leanPCS statements. -/
+  /-- The raw leanPCS statement: `1`, or `0` without one. -/
   rawPcs : ℕ
-  /-- Their openings, over all of them. -/
+  /-- Its openings. -/
   rawPcsOpenings : ℕ
   /-- The blob matrix checked directly: `1`, or `0` without one. -/
   rawDa : ℕ
@@ -73,8 +73,8 @@ noncomputable def work (s : NodeStatement) (w : NodeWitness) : Work where
   coverage := Coverage.planSlots s w
   rawXmss := w.xmssSignatures.length
   rawSphincs := w.sphincsSignatures.length
-  rawPcs := w.pcsStatements.length
-  rawPcsOpenings := (w.pcsStatements.map (·.claims.length)).sum
+  rawPcs := w.rawPcs.length
+  rawPcsOpenings := (w.rawPcs.map (·.2.length)).sum
   rawDa := (w.daMatrix.map fun _ ↦ 1).getD 0
   rawDaRows := (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0
   rawDaPad := (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0

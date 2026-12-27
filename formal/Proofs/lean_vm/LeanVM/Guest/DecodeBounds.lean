@@ -56,11 +56,10 @@ witness `decWitN`, so its length is a sum of:
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2344` numbers a
   leanXMSS one, `6852` a leanSPHINCS one);
-* the raw leanPCS statements, at most `2^κ`, `41` numbers each and `913364` at most for each of
-  their claims with its opening, whatever the frames hold (`length_encode_pcsOpening_le`: a claim
-  of at most `858` bytes, a proof of at most `24` bytes a scalar of at most `137` and `1848` a
-  query of at most `492`); the claims are at most `PCS_MAX_OPENINGS` together
-  (`guest_rawPcsCapped`);
+* the raw leanPCS statement's claims, `913364` at most for each claim with its opening, whatever
+  the frames hold (`length_encode_pcsOpening_le`: a claim of at most `858` bytes, a proof of at most
+  `24` bytes a scalar of at most `137` and `1848` a query of at most `492`); the claims are at most
+  `LeanPcs.maxClaimsPerStatement` (`guest_rawPcsCapped`);
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `142`.
 -/
 
@@ -193,30 +192,6 @@ theorem length_encode_pcsOpening_le (rd : Reader) (V : FrameMap) (hl tabs : E) :
   rw [List.map_map]
   unfold LeanPcs.openQueryCount
   exact congrArg List.sum (List.map_congr_left fun i _ ↦ length_pcsLevelOf rd V _ _ tabs i)
-
-/-- **The raw leanPCS statements, encoded**: `41` numbers a statement, and at most `c` for each of
-its claims with its opening. -/
-theorem length_encode_pcsStatements_le (c : ℕ) :
-    ∀ l : List RawPcsStatement,
-      (∀ e ∈ l, ∀ o ∈ e.2, (encode o).length ≤ c) →
-      (encode l).length ≤ 1 + 41 * l.length + c * (l.map (·.2.length)).sum := by
-  intro l h
-  rw [length_encode_list]
-  suffices hs : (l.map fun a ↦ (encode a).length).sum ≤
-      41 * l.length + c * (l.map (·.2.length)).sum by omega
-  induction l with
-  | nil => simp
-  | cons e l ih =>
-    have ih := ih fun e he ↦ h e (List.mem_cons_of_mem _ he)
-    have he := length_encode_list_le e.2 c (h e List.mem_cons_self)
-    have h40 : (encode e.1).length = 40 := length_encode_bytes e.1
-    have hl : (encode e).length = (encode e.1).length + (encode e.2).length := by
-      rw [show encode e = encode e.1 ++ encode e.2 from rfl, List.length_append]
-    simp only [List.map_cons, List.sum_cons, List.length_cons]
-    rw [hl, h40]
-    have : c * (e.2.length + (l.map (·.2.length)).sum) =
-        e.2.length * c + c * (l.map (·.2.length)).sum := by ring
-    omega
 
 /-! ## A child's proof -/
 
@@ -577,22 +552,19 @@ theorem length_sphincsRaws :
   rw [length_encode_list_eq _ 6852 fun p _ ↦ length_encode_sphincsRaw p, List.length_map,
     List.length_range]
 
-/-- The raw leanPCS statements: `41` numbers a statement and at most `913364` for each of their
-claims with its opening, at most `cap` together. -/
+/-- The raw leanPCS statement's claims: at most `913364` for each claim with its opening, at most
+`cap` of them. -/
 theorem length_pcsRaws_le {cap : ℕ}
-    (hcap : RawPcsCapped cap (decWitN bytecode σ rd Vn cl)) :
-    (encode (decWitN bytecode σ rd Vn cl).pcsStatements).length ≤
-      1 + 41 * nRawP σ + 913364 * cap := by
-  have h := length_encode_pcsStatements_le 913364 (decWitN bytecode σ rd Vn cl).pcsStatements
-    fun e he o ho ↦ by
-      obtain ⟨j, -, rfl⟩ := List.mem_map.1 he
-      obtain ⟨c, -, rfl⟩ := List.mem_map.1 ho
+    (hcap : (decWitN bytecode σ rd Vn cl).pcsClaims.length ≤ cap) :
+    (encode (decWitN bytecode σ rd Vn cl).pcsClaims).length ≤ 1 + 913364 * cap := by
+  have h := length_encode_list_le (decWitN bytecode σ rd Vn cl).pcsClaims 913364 fun o ho ↦ by
+    change o ∈ rawPcsClaims rd σ _ at ho
+    unfold rawPcsClaims at ho
+    split at ho
+    · obtain ⟨c, -, rfl⟩ := List.mem_map.1 ho
       exact length_encode_pcsOpening_le rd Vn _ _
-  have hn : (decWitN bytecode σ rd Vn cl).pcsStatements.length = nRawP σ := by
-    show ((List.range (nRawP σ)).map _).length = _
-    rw [List.length_map, List.length_range]
-  have := Nat.mul_le_mul_left 913364 hcap
-  rw [hn] at h
+    · exact absurd ho List.not_mem_nil
+  have := Nat.mul_le_mul_right 913364 hcap
   omega
 
 theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 1048609 := by
@@ -638,12 +610,12 @@ theorem length_hints :
 end Witness
 
 /-- **The decoding's length**, its counts bounded by `M` (`ValidCounts`), each child's proof of
-at most `P` bytes, its raw leanPCS statements of at most `cap` claims together. -/
+at most `P` bytes, its raw leanPCS statement of at most `cap` claims. -/
 theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NFrames)
     (cl : E → E → ℕ) {M P cap : ℕ} (hc : ValidCounts σ M)
     (hp : ∀ c < nKids σ,
       (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P)
-    (hcap : RawPcsCapped cap (decWitN bytecode σ rd Vn cl)) :
+    (hcap : (decWitN bytecode σ rd Vn cl).pcsClaims.length ≤ cap) :
     (encode (⟨decIv σ, decStmt σ rd, decWitN bytecode σ rd Vn cl⟩ : Decoding)).length ≤
       1048850 + 32 * (160 + P) + 913364 * cap + 11997 * M := by
   have h1 := length_children_le bytecode rd σ Vn cl hc hp
@@ -708,8 +680,8 @@ public theorem kid_scalars_le (hD : DecoderObligations) {input : PublicInput} {t
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
 has at most `outBound κ = 40171602 + 11997 · 2^κ` numbers. Each child's proof is at most
 `24 * 4096 + 569136` bytes: the deferring verifier's typed run accepts what the child's frame read
-(`guest_children_typed`). The raw leanPCS statements have at most `PCS_MAX_OPENINGS` claims
-together (`guest_rawPcsCapped`). -/
+(`guest_children_typed`). The raw leanPCS statement has at most `LeanPcs.maxClaimsPerStatement`
+claims (`guest_rawPcsCapped`). -/
 public theorem encode_decode_length_le (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     (encode (decode t.memory)).length ≤ outBound t.logMemorySize := by
@@ -742,9 +714,9 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     dsimp only [decKid] at h2
     rw [h2]
     exact hb
-  have hcap := (guest_rawPcsCapped hD hv).1
+  have hcap := guest_rawPcsCapped hD hv
   rw [hN] at hcap ⊢
-  have h16 : pcsMaxOpenings = 16 := rfl
+  have h16 : LeanPcs.maxClaimsPerStatement = 16 := rfl
   exact (length_decoding_le _ _ _ _ _ hc hp hcap).trans (by unfold outBound; omega)
 
 /-! ## The decoder's specification -/

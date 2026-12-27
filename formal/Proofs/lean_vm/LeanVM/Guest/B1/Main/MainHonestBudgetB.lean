@@ -65,7 +65,7 @@ def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tre
   Pp := clHonest s.claims.pcs.length
   Pd := Pd
   Pa := aggHonest w.children.length w.batchingHints
-  Tr := LpFrom (fun j => (slotsOf (pPlan s w)).getD j 0) Pws w.pcsStatements.length 0
+  Tr := LpFrom (fun j => (slotsOf (pPlan s w)).getD j 0) Pws w.rawPcs.length 0
   T5 := KidStHinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
     (fun c => ccHonest (hKid s w c).es (hMonoS s w c))
     (fun c => ccHonest (hKid s w c).ep (hMonoP s w c))
@@ -106,9 +106,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
   rw [List.length_map] at hc
   have hmem := List.getElem_mem hc
   obtain ⟨hf, hd⟩ := hsh _ hmem
-  have r6 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
-  have r7 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
-  have r8 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
+  have r6 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r6 r7 r8
   have p6 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r6 c hc
   have p7 := readsAt_flatMap_of (w := 24) w.children
@@ -166,7 +166,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
     have hpt : s.deferredClaim.bytecodePoint.length = 23 := by rw [hrel.hasBytecodeShape, hlog]
     rw [(batch_out hb.2).1, aggOut, aggRun, bsRun_len] at hpt
     exact hpt
-  have hdst := mem_hLmain fs fp iv s w (i := 9) (by omega)
+  have hdst := mem_hLmain fs fp iv s w (i := 8) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
     (m := w.children.length) (by omega) hl.children_le (cs := hKids iv w)
@@ -232,7 +232,7 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 
 /-- **`claim_list_digest` on the declared entries of buffer `i` (`0` leanXMSS, `1` leanSPHINCS, `2` leanPCS), by a
 tree of honest shape, within `clB`**: an entry's cells `cells c`, whose bytes are the entry's. -/
-theorem mainGoalClTB {i : ℕ} (hi : i < 10) {α : Type}
+theorem mainGoalClTB {i : ℕ} (hi : i < 9) {α : Type}
     {bytes : α → List UInt8} {cells : α → List E} (hf : ∀ c, cellsBytes (cells c) = bytes c)
     (hc : ∀ c, (cells c).length = claimCells) {L dups : List α} (htop : ∀ x ∈ L.flatMap cells, x.limb 2 = 0)
     {mk : ℕ → E} (he : (hOwn iv s w).getD i [] = slotRows cells mk (L ++ dups))
@@ -329,7 +329,7 @@ def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s 
   Bp := B1.Digest.clB fs SB SK s.claims.pcs.length
   Bd := hDvB fs SB SK w
   Ba := aggB fs SB SK w.children.length
-  Br := lpB fs Bw w.pcsStatements.length
+  Br := lpB fs Bw w.rawPcs.length
   B5 := kidStB fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
     (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
     (fun c => B1.Digest.ccBM fs SB (hMonoP s w c) (hKid s w c).ep) w

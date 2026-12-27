@@ -268,10 +268,10 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
     (hseg : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ rd, MainSegs fs iv s w (Q iv s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
       cnt t op ≤ t.weight (ω op) + jt op) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
-    (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.pcsStatements.length),
-      Bw s w j ≤ pcsW + pcsWS * w.pcsStatements[j].2.length)
-    (hPw : ∀ s w j (hj : j < w.pcsStatements.length) (t : Tree), Pws s w j t →
-      (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t)
+    (hBw : ∀ iv s w, NodeRelation bytecode iv s w → ∀ j (hj : j < w.rawPcs.length),
+      Bw s w j ≤ pcsW + pcsWS * w.rawPcs[j].2.length)
+    (hPw : ∀ s w j (hj : j < w.rawPcs.length) (t : Tree), Pws s w j t →
+      (statementShp (claimSizes (w.rawPcs[j].2.map (·.claim)))).Holds coreProgram t)
     (h5 : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ∀ op (rd : Reader)
       (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop7) → t.Valid coreProgram rd args rets →
       t.BufsOk coreProgram → (mainPredsH iv s w (hDvNH w) (Pws s w) (Pvs w)).T5 t →
@@ -333,8 +333,8 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 /-- **A raw leanPCS statement's words at the deployed instance**, within `Count.pcsStmtW` and `Count.pcsClaimW` per
 opening. -/
 theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hr : NodeRelation bytecode iv s w)
-    {j : ℕ} (hj : j < w.pcsStatements.length) :
-    deployedPcsB s w j ≤ Count.pcsStmtW + Count.pcsClaimW * w.pcsStatements[j].2.length := by
+    {j : ℕ} (hj : j < w.rawPcs.length) :
+    deployedPcsB s w j ≤ Count.pcsStmtW + Count.pcsClaimW * w.rawPcs[j].2.length := by
   have hj' : j < (B1.Main.hRawP s w).length := hj
   have hv : ∀ o ∈ ((B1.Main.hRawP s w)[j]).2, LeanPcs.verify o.1 o.2 = true :=
     hr.pcsStatementsHeld.raw_verify (List.getElem_mem hj)
@@ -346,9 +346,9 @@ theorem deployedPcsB_le {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (
 
 /-- **A raw leanPCS statement's tree at the deployed instance** is of the shape of a statement at its claims'
 sizes. -/
-theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.pcsStatements.length)
+theorem deployedPcsT_shape {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < w.rawPcs.length)
     {t : Tree} (h : deployedPcsT s w j t) :
-    (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t := by
+    (statementShp (claimSizes (w.rawPcs[j].2.map (·.claim)))).Holds coreProgram t := by
   have hj' : j < (B1.Main.hRawP s w).length := hj
   have h' : B1.Pcs.pcsT (B1.Main.hWj s w j) t := h
   rw [B1.Main.hWj_of_lt hj'] at h'

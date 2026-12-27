@@ -32,7 +32,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Node (RawPcsStatement)
+open LeanVM.Node (OpenedPcsClaim)
 open LeanVM.Guest.B1.Digest (valid_holds genMulOk genMul_sound isAddAt add_sound atomsIn atoms_of_flat
   holdsList_flat)
 
@@ -74,12 +74,12 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
   cases hw
   rw [lp_calls σ] at hkv
   -- the valuation
-  have hpar : ((List.range 7).map V.n).map σ = gen ^ j :: rest := by rw [← lp_params]; exact hp0
-  have pr : ∀ i (hi : i < 7), σ (.n i) = (gen ^ j :: rest).getD i 0 := by
+  have hpar : ((List.range 6).map V.n).map σ = gen ^ j :: rest := by rw [← lp_params]; exact hp0
+  have pr : ∀ i (hi : i < 6), σ (.n i) = (gen ^ j :: rest).getD i 0 := by
     intro i hi
     rw [← hpar, List.getD_eq_getElem _ _ (by simpa using hi)]
     simp
-  have hrest : ((List.range 7).map V.n).tail.map σ = rest := by
+  have hrest : ((List.range 6).map V.n).tail.map σ = rest := by
     have := congrArg List.tail hpar
     rwa [← List.map_tail] at this
   have h0 : σ (.n (val% «main_loop5» "xp")) = gen ^ j := pr 0 (by omega)
@@ -113,7 +113,7 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
       exact SameStreams.refl _
     · have ht : (decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)) = true := by simpa using h0'
       simp only [ht, ↓reduceIte] at hvt
-      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s6#4")) :: ((List.range 7).map V.n).tail.map σ from rfl,
+      rw [show lpTailArgs.map σ = σ (.n (val% «main_loop5» "s6#4")) :: ((List.range 6).map V.n).tail.map σ from rfl,
         hnext, hrest] at hvt
       exact ih (j + 1) kt [] (by omega) hvt (hTt ht)
   rw [Tree.pops_node lp_idx hw', lpEvs, splice_straight _ lpPre_straight, lp_popS]
@@ -126,7 +126,7 @@ theorem lpFrom_popsS {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → 
 
 /-- **The raw leanPCS statements' entries are the honest pushes' raw leanPCS segment**, stream by stream: statement `j + i`'s slot is the `i`-th of `slots`, its call's entries agree with the hints of the `i`-th of `raws`. -/
 theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
-    ∀ (raws : List RawPcsStatement) (slots : List ℕ) (j : ℕ),
+    ∀ (raws : List (LeanPcs.Statement × List OpenedPcsClaim)) (slots : List ℕ) (j : ℕ),
       raws.length ≤ slots.length →
       (∀ i, i < raws.length → slot (j + i) = slots.getD i 0) →
       (∀ i (hi : i < raws.length), SameStreams (pp (j + i)) (Hints.pcsStatementHints raws[i].2)) →
@@ -152,7 +152,8 @@ theorem rawP_pushes_sameStreams {slot : ℕ → ℕ} {pp : ℕ → List Pop} :
 
 /-- **From the counter `1`, a valid tree of `LpFrom` pops the honest pushes' raw leanPCS segment**, stream by stream: statement `i`'s slot the `i`-th of `slots`, its `verify_lean_pcs_statement` tree popping the hints of the `i`-th of `raws`. -/
 theorem lpFrom_pops_honest {rd : Reader} {slot : ℕ → ℕ} {Pps : ℕ → Tree → Prop}
-    (raws : List RawPcsStatement) (slots : List ℕ) (hlen : raws.length ≤ slots.length)
+    (raws : List (LeanPcs.Statement × List OpenedPcsClaim)) (slots : List ℕ)
+    (hlen : raws.length ≤ slots.length)
     (hslot : ∀ i, i < raws.length → slot i = slots.getD i 0)
     (hpp : ∀ i (hi : i < raws.length), ∀ t, Pps i t →
       SameStreams (t.pops coreProgram rd) (Hints.pcsStatementHints raws[i].2))

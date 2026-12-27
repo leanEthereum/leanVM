@@ -120,7 +120,7 @@ inline_fn dupSlots (table nG dupsG : Word) : Unit := do
     hint_witness dup[0:CLAIM_CELLS] "dup_claims"
 
 set_option maxHeartbeats 4000000 in
-/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, n_raw_lean_pcs leanPCS statements and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the openings of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
+/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, at most one leanPCS statement (n_raw_lean_pcs) and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the openings of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
 
 The declared lists are what the node publishes; the duplicate slots absorb claims a child covers that the set does not declare. The coverage table is one region per list, each its declared entries then its own duplicates:
 
@@ -156,7 +156,7 @@ guest_fn main : Unit := do
   assert_gpow nRawSG
   assert_gpow nPcG
   assert_gpow nPdupG
-  assert_gpow nRawPG
+  assert log nRawPG < 2
   assert log nChildrenG < MAX_RECURSIONS + 1
   assert log nDirectDaG < 2
   let lxSlotsG ← val (nLxG * nXdupG)
@@ -179,7 +179,6 @@ guest_fn main : Unit := do
   let childFreshSize ← val (nChildrenG ^ DEFER_SIZE)
   let childCarriedSize ← val (nChildrenG ^ DEFER_STMT_CELLS)
   let writtenSize : Shifted := ⟨nChildrenG, 1⟩
-  let pcsOpenedSize ← val (nRawPG * GEN)
   -- ---- the claim lists ----
   let gSquares ← exponentTables.call
   -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. A writer's offset is into its own list's table; the marks count over one space: raw leanXMSS, raw leanSPHINCS, raw leanPCS, then each child's lists.
@@ -215,10 +214,8 @@ guest_fn main : Unit := do
     let slot ← val (leanSphincsTable * offHint)
     slot[GEN ^ CLAIM_CELLS] := spMarks * xj
     verifyLeanSphincs slot tabs
-  -- A node's raw statements hold PCS_MAX_OPENINGS claims at most: their counts multiply up in the exponent, one cell a statement.
-  let pcsOpened ← B.heapBufDyn pcsOpenedSize
-  pcsOpened[GEN ^ 0] := GEN ^ 0
-  for xp in mul_range 1 nRawPG carrying pcLastG, pcMarks, pcTable, tabs, pcsOpened do
+  -- At most one raw statement.
+  for xp in mul_range 1 nRawPG carrying pcLastG, pcMarks, pcTable, tabs do
     let offHint ← hint_witness "pcs_raw_index"
     assert log offHint ≤ log pcLastG
     let slot ← val (pcTable * offHint)
@@ -226,10 +223,7 @@ guest_fn main : Unit := do
     for c in [3:CLAIM_CELLS] do
       slot[GEN ^ c] := 0
     slot[GEN ^ CLAIM_CELLS] := pcMarks * xp
-    let nClaims ← verifyLeanPcsStatement.call slot tabs
-    let opened ← val (pcsOpened[xp] * nClaims)
-    pcsOpened[xp * GEN] := opened
-  assert log pcsOpened[nRawPG] < PCS_MAX_OPENINGS + 1
+    verifyLeanPcsStatement.call slot tabs
   -- A leanPCS slot holds a statement's 40 bytes, its fifth lane alone in the third cell, then 40 zero bytes. This pins what follows the 40 bytes in every slot, so in those a child covers.
   for xs in mul_range 1 pcSlotsG carrying pcTable do
     let slot ← val (pcTable * xs ^ SLOT_CELLS)

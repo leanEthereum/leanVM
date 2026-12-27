@@ -161,8 +161,8 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`, the raw checks (`rawXmssR`, `rawSphincsR`), the raw leanPCS statements
-(`rawPcsListR`, their marks after the raw signatures'). -/
+`outs`, the raw checks (`rawXmssR`, `rawSphincsR`), the raw leanPCS statement's claims
+(`rawPcsClaimsR`, its mark after the raw signatures'). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
@@ -171,10 +171,9 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1
     sphincsSignatures := rawSphincsR T d L (rawSArgsR T d L)
       (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1
-    pcsStatements := rawPcsListR T d L dl₀ rg.2.2
+    pcsClaims := rawPcsClaimsR T d L dl₀ rg.2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[8]"))) 0
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[9]", val% «main» "child_pi", val% «main» "child_fresh",
@@ -245,31 +244,20 @@ theorem rawSphincsR_eq (la : List E) : ∀ n k,
   | n + 1, k => by
     rw [rawSphincsR, B1.gen_pow_mul_gen, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
-/-- **A raw leanPCS statement off the sites is `rawPcs`'s** at the frame map `framesR`. -/
-theorem rawPcsR_eq (j : ℕ) :
-    rawPcsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
+/-- **The raw leanPCS statement's claims off the sites are `rawPcsClaims`'s** at the frame map
+`framesR`. -/
+theorem rawPcsClaimsR_eq :
+    rawPcsClaimsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
         (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
-          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) j =
-      rawPcs (rdR d L) (End.mainValWith (rdR d L))
-        (fun args rets ↦ Pcs.pcsWitOf (rdR d L)
-          (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets) (framesR d L)) j := by
+          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) =
+      rawPcsClaims (rdR d L) (End.mainValWith (rdR d L))
+        (fun args ↦ Pcs.pcsWitOf (rdR d L)
+          (framesR d L (fn_idx% «verify_lean_pcs_statement») args []) (framesR d L)) := by
   rw [regionsR_eq hdl L]
-  simp only [rawPcsR, rawPcs, rawPcsSlot, pcsArgs, rawPcsRets, pcsOpened, tabsR, tabsW, nRawX,
-    nRawS, slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsAt_eq,
-    pcsWitR_eq d hls L hdl]
+  simp only [rawPcsClaimsR, rawPcsClaims, rawPcsSlot, pcsArgs, tabsR, tabsW, nRawX, nRawS, nRawP,
+    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, pcsWitR_eq d hls L hdl,
+    Nat.add_zero]
   rfl
-
-theorem rawPcsListR_eq : ∀ n j,
-    rawPcsListR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
-        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
-          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]"))) n j =
-      (List.range' j n).map (rawPcs (rdR d L) (End.mainValWith (rdR d L))
-        (fun args rets ↦ Pcs.pcsWitOf (rdR d L)
-          (framesR d L (fn_idx% «verify_lean_pcs_statement») args rets) (framesR d L)))
-  | 0, _ => rfl
-  | n + 1, j => by
-    rw [rawPcsListR, rawPcsListR_eq n (j + 1), rawPcsR_eq hdl hls, List.range'_succ,
-      List.map_cons]
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :
@@ -291,8 +279,7 @@ theorem decWitR_eq (bytecode : List K) :
     rfl
   · simp only [rawSArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
-  · rw [rawPcsListR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
-    rfl
+  · exact rawPcsClaimsR_eq hdl hls L
   · unfold daOptR
     simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
     rfl

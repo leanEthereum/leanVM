@@ -40,10 +40,9 @@ theorem writers_mark_gpow {rd : Reader} {lxt lst lpt : E} {S : Segs} {X Y Z : �
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List E → List OpenedPcsClaim}
-    (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
-      Pcs.PcsPre rd [slot, tabsW σ] →
-      rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets)) :
+    {wP : List E → List OpenedPcsClaim}
+    (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
+      Pcs.PcsPre rd [slot, tabsW σ] → Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ])) :
     ∃ wX wS rx rs rp, RawSlots rd σ wX wS wP rx rs rp := by
   -- a claim and a signature of each scheme, where no check runs
   have : Nonempty Node.LeanXmssClaim := ⟨.ofClaim (.replicate 5 0)⟩
@@ -61,10 +60,9 @@ theorem mark_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
     (hccl : child_claim_list_digest_sound_Spec) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
-    {wP : List E → List E → List OpenedPcsClaim}
-    (hP : ∀ slot rets, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] rets →
-      Pcs.PcsPre rd [slot, tabsW σ] →
-      rets = Pcs.pcsRets (wP [slot, tabsW σ] rets) ∧ Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ] rets))
+    {wP : List E → List OpenedPcsClaim}
+    (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
+      Pcs.PcsPre rd [slot, tabsW σ] → Pcs.PcsStatementOut rd slot (wP [slot, tabsW σ]))
     {s : ℕ} (hs : s < LXS σ + LSS σ + LPS σ) :
     ∃ k < LXS σ + LSS σ + LPS σ, markCell rd (σ (.n (val% «main» "lx_table")))
       (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "pc_table")))
@@ -110,17 +108,16 @@ theorem rawSOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   ⟨_, _, rawSOut_ofV Sig.verify_lean_sphincs_sound (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh)
     (Located.unfoldsV_replay Located.placesAgree hv) (hD.layer input t hv) h⟩
 
-/-- The claims and openings of the raw leanPCS check called on `args` and returning `rets`, off its frame. -/
-noncomputable def pcsWitV (t : Execution guestProgram) (args rets : List E) : List OpenedPcsClaim :=
-  Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args rets)
+/-- The claims and openings of the raw leanPCS check called on `args`, off its frame. -/
+noncomputable def pcsWitV (t : Execution guestProgram) (args : List E) : List OpenedPcsClaim :=
+  Pcs.pcsWitOf t.memory.read (Located.replayFrameV t.memory fn_idx% «verify_lean_pcs_statement» args [])
     (Located.replayFrameV t.memory)
 
 /-- **A raw leanPCS statement's check on a valid execution**, at the claims and openings its frame holds. -/
 theorem pcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (bb0 slot : E)
-    (rets : List E) (h : Located.RLg t.memory fn_idx% «verify_lean_pcs_statement» [slot, bb0] rets)
+    (h : Located.RLg t.memory fn_idx% «verify_lean_pcs_statement» [slot, bb0] [])
     (hpre : Pcs.PcsPre t.memory.read [slot, bb0]) :
-    rets = Pcs.pcsRets (pcsWitV t [slot, bb0] rets) ∧
-      Pcs.PcsStatementOut t.memory.read slot (pcsWitV t [slot, bb0] rets) :=
+    Pcs.PcsStatementOut t.memory.read slot (pcsWitV t [slot, bb0]) :=
   pcsOut_ofV hD.pcs (memOk_valid hv) (Located.unfoldsV_replay Located.placesAgree hv)
     (Located.rlg_le_rel t.memory) h hpre
 

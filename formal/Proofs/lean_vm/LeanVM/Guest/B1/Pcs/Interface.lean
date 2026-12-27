@@ -30,7 +30,6 @@ statement's five in the leanPCS table, `main` writing the other two (`pcsWritten
 
 * `PcsStatementOut rd slot w`: what a call establishes for the claims `w`, each its bytes with its
   opening;
-* `pcsRets w`: what the call returns for them, `g^k` for `k` claims;
 * `PcsPre`: what its caller establishes, the window table and the split tables at `tabs`;
 * `PcsSoundW wOf`: its soundness, the claims named by `wOf` off the valuation, the memory and the
   frame map, as `Main.SubSoundW` for `verify_sub`.
@@ -49,10 +48,6 @@ open LeanVM.Node
 
 /-- `PCS_MAX_CLAIMS`: the most claims of a statement. -/
 abbrev pcsMaxClaims : ℕ := guest_const% PCS_MAX_CLAIMS
-
-/-- **What a call returns for the claims `w`**: `g^k` for its `k` claims, which `main` multiplies
-into its chain `pcs_opened` to cap a node's raw openings. -/
-def pcsRets (w : List OpenedPcsClaim) : List E := [gen ^ w.length]
 
 /-- **The cells `verify_lean_pcs_statement` writes at a slot**: the first three of a statement's
 five (`Prover.pcsStatementCells`), its `40` bytes then eight zero bytes. -/
@@ -101,16 +96,15 @@ def PcsPre (rd : Reader) : List E → Prop
 
 /-- **`verify_lean_pcs_statement`'s statement, its claims and openings named by `wOf`**: on a memory
 image of at most `2^32` words, under a call relation that unfolds at `V` and lies below
-`coreProgram.Rel`, a run of its body whose `tabs` holds the tables returns `pcsRets` of the claims
-`wOf rd σ V`, and the three cells at its `slot` hold their statement, every opening accepted. -/
+`coreProgram.Rel`, a run of its body whose `tabs` holds the tables returns nothing, and the three
+cells at its `slot` hold the statement of the claims `wOf rd σ V`, every opening accepted. -/
 def PcsSoundW (wOf : Reader → Val → FrameMap → List OpenedPcsClaim) : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) →
-      ∀ (σ : Val) (rets : List E),
-        Stmt.HoldsList C rd σ (Fn.body fn% «verify_lean_pcs_statement») False (fun rs ↦ rs = rets) →
+      ∀ (σ : Val),
+        Stmt.HoldsList C rd σ (Fn.body fn% «verify_lean_pcs_statement») False (fun rs ↦ rs = []) →
         PcsPre rd ((fn% «verify_lean_pcs_statement»).params.map σ) →
-          rets = pcsRets (wOf rd σ V) ∧
-            PcsStatementOut rd (σ (.n (val% «verify_lean_pcs_statement» "slot"))) (wOf rd σ V)
+          PcsStatementOut rd (σ (.n (val% «verify_lean_pcs_statement» "slot"))) (wOf rd σ V)
 
 /-! ## What a caller reads of them -/
 

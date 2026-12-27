@@ -91,7 +91,7 @@ theorem kid_hMarkS_child {c j : ℕ} (hc : c < w.children.length)
 
 theorem kid_hMarkP_child {c j : ℕ} (hc : c < w.children.length)
     (hj : j < w.children[c].statement.claims.pcs.length) :
-    hMarkP s w (base (w.pcsStatements.map (·.1))
+    hMarkP s w (base (w.rawPcs.map (·.1))
       (w.children.map (·.statement.claims.pcs)) c + j) =
         hW s w c + hEx w c + hEs w c + (if hMonoP s w c then 0 else j) := by
   have e := kid_segOf_sum (w.children.map (·.statement.claims.pcs.length)) c j (by simpa using hc)
@@ -132,20 +132,20 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
       (slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates)) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2)
       (slotRows LeanVM.Guest.Prover.pcsStatementCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 4)
+    ReadsAt rd (gen ^ hP fs fp iv s w 3)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 5)
+    ReadsAt rd (gen ^ hP fs fp iv s w 4)
       (w.children.flatMap fun c => digestCells (statementDigest iv c.statement)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 8)
+    ReadsAt rd (gen ^ hP fs fp iv s w 6) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 7)
       ((List.range (w.children.length + 1)).map fun c => B1.Digest.markE * gen ^ hW s w c) :=
   ⟨reads_hLmain fs fp iv s w hM (i := 0) (by omega), reads_hLmain fs fp iv s w hM (i := 1) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 2) (by omega), reads_hLmain fs fp iv s w hM (i := 4) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 5) (by omega), reads_hLmain fs fp iv s w hM (i := 7) (by omega),
-    reads_hLmain fs fp iv s w hM (i := 8) (by omega)⟩
+    reads_hLmain fs fp iv s w hM (i := 2) (by omega), reads_hLmain fs fp iv s w hM (i := 3) (by omega),
+    reads_hLmain fs fp iv s w hM (i := 4) (by omega), reads_hLmain fs fp iv s w hM (i := 6) (by omega),
+    reads_hLmain fs fp iv s w hM (i := 7) (by omega)⟩
 
 theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
-    {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
+    {i k : ℕ} (hi : i < 9) (hk : k < ((hOwn iv s w).getD i []).length) :
     B1.Main.RegionL (hLmain fs fp iv s w) (hP fs fp iv s w i + k) :=
   B1.Da.regionL_of_mem (mem_hLmain fs fp iv s w hi) hk
 
@@ -178,8 +178,8 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
 theorem kidOk {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
     (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) :
-    KidOkC (hLmain fs fp iv s w) (hP fs fp iv s w 8) (hP fs fp iv s w 4)
-      (hP fs fp iv s w 5) (hP fs fp iv s w 7)
+    KidOkC (hLmain fs fp iv s w) (hP fs fp iv s w 7) (hP fs fp iv s w 3)
+      (hP fs fp iv s w 4) (hP fs fp iv s w 6)
       (digestHalves iv).1 (digestHalves iv).2 c (hKid s w c) := by
   have hsh := kid_shapes hbl hrel
   have hb : bytecodeVars = 23 := rfl
@@ -223,11 +223,11 @@ theorem kidOk {bytecode : List K}
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7
   · -- the regions
-    have hlenW : ((hOwn iv s w).getD 8 []).length = w.children.length + 1 := by
+    have hlenW : ((hOwn iv s w).getD 7 []).length = w.children.length + 1 := by
       simp [hOwn]
-    have hlenD : ((hOwn iv s w).getD 4 []).length = 2 * (w.children.length + 1) :=
+    have hlenD : ((hOwn iv s w).getD 3 []).length = 2 * (w.children.length + 1) :=
       length_daDigests
-    have hlenPi : ((hOwn iv s w).getD 5 []).length = 2 * w.children.length := length_piCells
+    have hlenPi : ((hOwn iv s w).getD 4 []).length = 2 * w.children.length := length_piCells
     refine ⟨region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega), ?_⟩

@@ -83,8 +83,8 @@ theorem work_fields (held : SignatureClaimsHeld s w) (heldPcs : PcsStatementsHel
       (work s w).coverage = coverageSlots w ∧
       (work s w).rawXmss = w.xmssSignatures.length ∧
       (work s w).rawSphincs = w.sphincsSignatures.length ∧
-      (work s w).rawPcs = w.pcsStatements.length ∧
-      (work s w).rawPcsOpenings = (w.pcsStatements.map (·.2.length)).sum ∧
+      (work s w).rawPcs = w.rawPcs.length ∧
+      (work s w).rawPcsOpenings = (w.rawPcs.map (·.2.length)).sum ∧
       (work s w).rawDa = (w.daMatrix.map fun _ ↦ 1).getD 0 ∧
       (work s w).rawDaRows = (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0 ∧
       (work s w).rawDaPad = (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0 ∧
@@ -113,9 +113,10 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldPcs
-  have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
+  have h := (coverageSlots_le_nodeWeight w).trans hlim.withinBudget
   have hw := hlim.withinBudget
-  have hp := heldPcs.length_le_openings
+  have hp := w.length_rawPcs_le_openings
+  have ho := w.rawPcs_openings_le
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
@@ -131,9 +132,10 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldPcs
-  have h := (coverageSlots_le_nodeWeight heldPcs).trans hlim.withinBudget
+  have h := (coverageSlots_le_nodeWeight w).trans hlim.withinBudget
   have hw := hlim.withinBudget
-  have hp := heldPcs.length_le_openings
+  have hp := w.length_rawPcs_le_openings
+  have ho := w.rawPcs_openings_le
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget rawPcsWeight at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape

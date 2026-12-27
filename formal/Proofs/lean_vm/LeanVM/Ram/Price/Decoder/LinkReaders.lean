@@ -478,17 +478,15 @@ theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution gue
 
 /-- **The readers' prices on a valid execution**, the decoder's obligations holding, the fallback
 logarithm priced at most `Dl`, the children's walks from a bytecode's length `n`, the raw leanPCS
-statements at most `P`. -/
+statement's claims at most `P`. -/
 theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     (pdl₀ : K → ℕ) {Dl : ℕ} (hdl : ∀ x, pdl₀ x ≤ Dl) {n : ℕ} (hn : n < 2 ^ 64) {P : ℕ}
-    (hP : Auto.LeanVM.Guest.DecodeR.rawPcsListR.c0.price cellTabs (replayDict t) t.memory
+    (hP : rawPcsClaimsRC.price cellTabs (replayDict t) t.memory
       dlFallback pdl₀ (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
       (gLogR (replayDict t) dlFallback
           (mw cellTabs (replayDict t) t.memory (val% «main» "meta[2]")) +
         gLogR (replayDict t) dlFallback
-          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]")))
-      (gLogR (replayDict t) dlFallback
-        (mw cellTabs (replayDict t) t.memory (val% «main» "meta[8]"))) 0 ≤ P) :
+          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]"))) ≤ P) :
     decIvRC.price cellTabs (replayDict t) t.memory +
         decStmtRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ +
         kidOutsKC.price cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback pdl₀

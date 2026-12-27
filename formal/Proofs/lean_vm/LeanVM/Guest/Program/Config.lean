@@ -748,8 +748,6 @@ def PCS_STATEMENT_TAG_1 : Nat := LeanVM.Guest.Placeholders.PCS_STATEMENT_TAG_1
 def PCS_OOD_HEAD : Nat := LeanVM.Guest.Placeholders.PCS_OOD_HEAD
 def PCS_OOD_LEN : Nat := LeanVM.Guest.Placeholders.PCS_OOD_LEN
 def PCS_N_SIZES : Nat := PCS_MAX_VARIABLES - PCS_MIN_VARIABLES + 1
-/-- the most claims of a node's raw statements together -/
-def PCS_MAX_OPENINGS : Nat := LeanVM.Guest.Placeholders.PCS_MAX_OPENINGS
 
 /-! A claim's record (`pcs_claim`): its root's five lanes, its out-of-domain value, its value, the transcript seed's three cells and the claim hash's five lanes. -/
 

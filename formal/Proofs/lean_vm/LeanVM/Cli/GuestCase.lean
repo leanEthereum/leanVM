@@ -1,7 +1,7 @@
 /-
   LeanVM.Cli.GuestCase
 
-  The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 6`),
+  The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 7`),
   shared by `guest-diff` and `guest-run`. No proof imports it.
 -/
 
@@ -76,7 +76,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
 def statementOfBytes? (bytes : List UInt8) : Option LeanPcs.Statement :=
   if h : bytes.length = 40 then some ⟨bytes.toArray, by simpa using h⟩ else none
 
-/-- A raw leanPCS statement's claims in order, each its bytes with its opening. -/
+/-- The raw leanPCS statement's claims in order, each its bytes with its opening. -/
 abbrev Openings := List OpenedPcsClaim
 
 def openingsR : R Openings := many do return ⟨← bytesR, ← bytesR⟩
@@ -178,7 +178,7 @@ def pairs : List E → List (E × E)
   | _ => []
 
 def caseR : R Case := do
-  expect "leanvm-guest-diff"; expect "6"
+  expect "leanvm-guest-diff"; expect "7"
   expect "case"; let name ← tok
   expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
@@ -187,8 +187,7 @@ def caseR : R Case := do
   expect "children"; let children ← many childR
   expect "raw_xmss"; let xmss ← many rawXmssR
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
-  expect "raw_pcs"
-  let pcs : List RawPcsStatement ← many do return ⟨← decodedR statementOfBytes?, ← openingsR⟩
+  expect "raw_pcs"; let pcs ← openingsR
   expect "da_witness"; let da ← daR
   expect "batch"
   let bc ← many eR

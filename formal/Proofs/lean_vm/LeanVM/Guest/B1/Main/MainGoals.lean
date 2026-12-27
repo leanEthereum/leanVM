@@ -25,8 +25,7 @@ For a statement `s` held by a witness `w` under the IV `iv`:
   `sPlan`, `pPlan`), the raw signatures and raw leanPCS statements, the children, whether a DA matrix is checked; `da_pick` the slot
   of `da_digests` the node publishes (`daPick`);
 * `hW c`: the running count before child `c`, the raw claims first, then each child's claims
-  (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements); `hOpened j`: the claims the first `j`
-  raw leanPCS statements open;
+  (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements);
 * the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells
   (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`, a leanPCS statement's `pcsStatementCells`) then `MARK`
   times `g` to the global index of the claim that takes it (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered
@@ -60,27 +59,10 @@ def hRawX (_ : NodeStatement) (w : NodeWitness) : List (LeanXmssClaim × LeanXms
 def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphincs.Signature) :=
   w.sphincsSignatures
 
-/-- The raw leanPCS statements, each with its claims' bytes and openings. -/
-def hRawP (_ : NodeStatement) (w : NodeWitness) : List RawPcsStatement :=
-  w.pcsStatements
-
-/-- **The claims of the first `j` raw leanPCS statements together**: the exponent of cell `j` of the chain
-`pcs_opened`. -/
-def hOpened (j : ℕ) : ℕ := (((hRawP s w).take j).map (·.2.length)).sum
-
-/-- The claims of no raw leanPCS statement. -/
-theorem hOpened_zero : hOpened s w 0 = 0 := by
-  rw [hOpened, List.take_zero, List.map_nil, List.sum_nil]
-
-/-- **The chain's step**: raw leanPCS statement `j` adds its claims' count. -/
-theorem hOpened_succ {j : ℕ} (hj : j < (hRawP s w).length) :
-    hOpened s w (j + 1) = hOpened s w j + ((hRawP s w)[j]).2.length := by
-  rw [hOpened, hOpened, List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some,
-    List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]
-
-/-- The claims of all the raw leanPCS statements: the openings' count. -/
-theorem hOpened_all : hOpened s w (hRawP s w).length = (w.pcsStatements.map (·.2.length)).sum := by
-  rw [hOpened, hRawP, List.take_length]
+/-- The raw leanPCS statement with its claims' bytes and openings, if there is one
+(`NodeWitness.rawPcs`). -/
+def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List OpenedPcsClaim) :=
+  w.rawPcs
 
 /-- Child `c`'s claims' counts. -/
 def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
@@ -172,7 +154,6 @@ def hData : MainData where
   nc := w.children.length
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
-  opened := hOpened s w (hRawP s w).length
   iv := iv
   xd := claimListDigest LeanXmssClaim.bytes s.claims.xmss
   sd := claimListDigest LeanSphincsClaim.bytes s.claims.sphincs
@@ -187,7 +168,6 @@ def hOwn : List (List E) :=
   [slotRows (fun c : LeanXmssClaim ↦ c.toClaim.toList) (hSlotX s w) (s.claims.xmss ++ (xPlan s w).duplicates),
     slotRows (fun c : LeanSphincsClaim ↦ c.toClaim.toList) (hSlotS s w) (s.claims.sphincs ++ (sPlan s w).duplicates),
     slotRows LeanVM.Guest.Prover.pcsStatementCells (hSlotP s w) (s.claims.pcs ++ (pPlan s w).duplicates),
-    (List.range ((hRawP s w).length + 1)).map (fun j => gen ^ hOpened s w j),
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),

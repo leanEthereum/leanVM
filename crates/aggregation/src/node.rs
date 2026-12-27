@@ -16,7 +16,7 @@ use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
 };
-use super::{AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
+use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
@@ -31,32 +31,27 @@ use std::sync::{Mutex, PoisonError};
 /// The most a node weighs.
 const NODE_BUDGET: usize = 200_000;
 
-/// The most raw leanPCS openings of a node, over all its statements, which the guest checks (`PCS_MAX_OPENINGS`): a
-/// statement of the most claims fits one node.
-pub const MAX_RAW_LEAN_PCS_OPENINGS: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
-
-/// The weight of a raw leanPCS opening in a node's size budget, which admits [`MAX_RAW_LEAN_PCS_OPENINGS`] of them.
-const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / MAX_RAW_LEAN_PCS_OPENINGS;
+/// The weight of a raw leanPCS opening in a node's size budget, which admits a statement of the most claims.
+const RAW_LEAN_PCS_WEIGHT: usize = NODE_BUDGET / lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, leanPCS openings, blobs and the claims of child proofs, also
 /// returning the prover's statistics (what the CLI's benchmarks report).
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
-/// - `raw_lean_pcs`: lists of `(claim, opening)` pairs, in any order. Each list holds 1 to
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] pairs, in order, and adds one statement to the proof's claims:
-///   [`lean_pcs::statement`] of its claims. If [`lean_pcs::verify`] refuses an opening, the call returns
-///   [`AggregateError::InvalidOpening`]. The guest verifies each opening again.
+/// - `raw_lean_pcs`: the `(claim, opening)` pairs of the node's one raw leanPCS statement, in order: none, or 1 to
+///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`], which add one statement to the proof's claims, [`lean_pcs::statement`] of
+///   the claims. If [`lean_pcs::verify`] refuses an opening, the call returns [`AggregateError::InvalidOpening`]. The
+///   guest verifies each opening again.
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `12500` a raw leanPCS opening (so at most 16 of them), `1` a child's claim of any
-///   list.
+///   leanSPHINCS claim, `12500` a raw leanPCS opening, `1` a child's claim of any list.
 ///
-/// Calls run one at a time: a second waits for the first. Of several signatures on one claim, or several lists of
-/// openings under one statement, the first in the given order is the one used, valid or not.
+/// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
+/// order is the one used, valid or not.
 ///
 /// # WARNING
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
@@ -65,7 +60,7 @@ pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
-    raw_lean_pcs: Vec<Vec<(PcsClaim, Vec<u8>)>>,
+    raw_lean_pcs: Vec<(PcsClaim, Vec<u8>)>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -114,8 +109,7 @@ pub fn aggregate(
         da_pick
     };
 
-    // The request's checks, on the claim lists alone, come before any costly work. The size budget comes after the raw
-    // statements are hashed: it counts the openings of each statement once.
+    // The request's checks, on the claim lists alone, come before any costly work.
     if !children.iter().all(|(claims, _)| is_sorted(claims)) {
         return Err(AggregateError::InvalidChild);
     }
@@ -126,18 +120,11 @@ pub fn aggregate(
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
-    // A statement is `None` outside 1 to 16 claims.
-    let mut raw_lean_pcs: Vec<_> = (raw_lean_pcs.into_iter())
-        .map(|openings| {
-            let statement = lean_pcs::statement(openings.iter().map(|(claim, _)| claim))?;
-            Some((statement, openings))
-        })
-        .collect::<Option<_>>()
-        .ok_or(AggregateError::InvalidInput("a leanPCS statement takes 1 to 16 claims"))?;
-    raw_lean_pcs.sort_by_key(|(statement, _)| *statement);
-    raw_lean_pcs.dedup_by_key(|(statement, _)| *statement);
-    let raw_lean_pcs_statements: Vec<LeanPcsStatement> = raw_lean_pcs.iter().map(|(statement, _)| *statement).collect();
-    let raw_openings: usize = raw_lean_pcs.iter().map(|(_, openings)| openings.len()).sum();
+    if raw_lean_pcs.len() > lean_pcs::MAX_CLAIMS_PER_STATEMENT {
+        return Err(AggregateError::InvalidInput("a leanPCS statement takes at most 16 claims"));
+    }
+    // `None` without claims.
+    let raw_lean_pcs_statement = lean_pcs::statement(raw_lean_pcs.iter().map(|(claim, _)| claim));
     // `formal/`'s `nodeWeight` and `nodeBudget`.
     let child_claims: usize = (children.iter())
         .map(|(claims, _)| claims.lean_xmss.len() + claims.lean_sphincs.len() + claims.lean_pcs.len())
@@ -146,7 +133,7 @@ pub fn aggregate(
         + 800 * blobs.map_or(0, lean_da::BlobMatrix::n_blobs)
         + 16 * raw_lean_xmss.len()
         + 100 * raw_lean_sphincs.len()
-        + RAW_LEAN_PCS_WEIGHT * raw_openings
+        + RAW_LEAN_PCS_WEIGHT * raw_lean_pcs.len()
         + child_claims;
     if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
@@ -154,7 +141,7 @@ pub fn aggregate(
     let cover = plan_coverage(
         &raw_lean_xmss_claims,
         &raw_lean_sphincs_claims,
-        &raw_lean_pcs_statements,
+        raw_lean_pcs_statement.as_slice(),
         children,
         declare,
     )?;
@@ -216,7 +203,7 @@ pub fn aggregate(
             count(raw_lean_sphincs.len()),
             count(cover.lean_pcs.declared.len()),
             count(cover.lean_pcs.dups.len()),
-            count(raw_lean_pcs.len()),
+            count(usize::from(raw_lean_pcs_statement.is_some())),
             count(children.len()),
             count(usize::from(blobs.is_some())),
         ],
@@ -272,13 +259,9 @@ pub fn aggregate(
             hints.extend(signature?);
         }
     }
-    let statements = TieredProver::map_collect(raw_lean_pcs.len(), |i| {
-        let (_, openings) = &raw_lean_pcs[i];
-        lean_pcs_hints(openings)
-    });
-    for (&offset, statement) in cover.lean_pcs.raw.iter().zip(statements) {
+    if let Some(&offset) = cover.lean_pcs.raw.first() {
         hints.push("pcs_raw_index", vec![count(SLOT_CELLS * offset)]);
-        hints.extend(statement?);
+        hints.extend(lean_pcs_hints(&raw_lean_pcs)?);
     }
 
     // Each child's fresh claim, the one its verification raises.

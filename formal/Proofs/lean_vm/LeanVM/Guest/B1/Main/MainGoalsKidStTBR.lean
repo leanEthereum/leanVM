@@ -335,8 +335,8 @@ theorem mainGoalKidStTBR (SB : FnId → ℕ)
   intro hnc
   have hnc32 := hl.children_le
   have h := kidSt_completeAtTBR fs cert SB hSD (Bxs := Bxs) (Bss := Bss) (Bps := Bps)
-    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 8) (D := hP fs fp iv s w 4)
-    (Pi := hP fs fp iv s w 5) (Cr := hP fs fp iv s w 7) (nk := w.children.length)
+    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 7) (D := hP fs fp iv s w 3)
+    (Pi := hP fs fp iv s w 4) (Cr := hP fs fp iv s w 6) (nk := w.children.length)
     (kid := hKid s w) (Pxs := Pxs) (Pss := Pss) (Pps := Pps) (by omega)
     (fun c hc => kidOk (fs := fs) hbl hrel hl hc) (fun c hc => (hX c hc).1)
     (fun c hc => (hX c hc).2.1) (fun c hc => (hX c hc).2.2) 0 (by have : w.children.length ≠ 0 := hnc; omega)

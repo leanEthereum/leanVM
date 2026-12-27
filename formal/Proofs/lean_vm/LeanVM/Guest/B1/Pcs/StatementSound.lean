@@ -294,7 +294,7 @@ theorem pcsSoundW_of
     (hopen : ∀ (rd : Reader) (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       CallRel.Le C (coreProgram.Rel rd) → GrindImage rd → Callees rd C V → OpenSoundW rd C V) :
     PcsSoundW pcsWitOf := by
-  intro κ L hκ rd hrd C V hU hle σ rets hb hpre
+  intro κ L hκ rd hrd C V hU hle σ hb hpre
   obtain ⟨fn, hfind, hps, hbody⟩ := stmt_body
   obtain rfl : fn = fn% «verify_lean_pcs_statement» :=
     Option.some.inj (hfind.symm.trans (find% «verify_lean_pcs_statement»))
@@ -315,7 +315,7 @@ theorem pcsSoundW_of
   have hO := hopen rd C V hU hle hG hC
   rw [stmtBody, holdsList_append, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, true_and] at hb
-  obtain ⟨⟨e, he, hlast⟩, cGen, mCount, cOne, aCond, cFrom, -, hloop, hstmt, hcopy, hret⟩ :=
+  obtain ⟨⟨e, he, hlast⟩, cGen, mCount, cOne, aCond, cFrom, -, hloop, hstmt, -⟩ :=
     rcT_sound hG.memOk (by decide) (by decide) hb
   have he16 : e < 16 := he
   have hcount : σ sNClaims = gen ^ (e + 1) := by rw [mCount, cGen, hlast, word_gen, ← pow_succ]
@@ -338,8 +338,6 @@ theorem pcsSoundW_of
     have := (claimOpening_sound hU hC hO hG hwt hsp (hcalls c (Nat.zero_le _) hc)).2
     simpa [hw] using this
   obtain ⟨-, hst⟩ := hC.statement _ _ _ _ hstmt
-  refine ⟨?_, ?_⟩
-  · rw [← hret, pcsRets, hlen, hcopy, hcount]
   · -- the statement's cells from the claims' hashes
     set w := pcsWitOf rd σ V with hwd
     have hl2 : ((w.map (·.1)).map (h40 claimTag)).length = e + 1 := by

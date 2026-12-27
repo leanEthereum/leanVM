@@ -73,14 +73,14 @@ theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Hold
 statement, `pcsS` per opening. -/
 theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}
     {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
-    (hPw : ∀ j (hj : j < w.pcsStatements.length) (t : Tree), Pws j t →
-      (statementShp (claimSizes (w.pcsStatements[j].claims.map (·.claim)))).Holds coreProgram t)
+    (hPw : ∀ j (hj : j < w.rawPcs.length) (t : Tree), Pws j t →
+      (statementShp (claimSizes (w.rawPcs[j].2.map (·.claim)))).Holds coreProgram t)
     (rd : Reader) (t : Tree) (args rets : List E) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).Tr t) :
     t.weight ω ≤ (ω fn_idx% main_loop5 + H.pcsA) * (work s w).rawPcs + H.pcsS * (work s w).rawPcsOpenings := by
-  have hV : ∀ j, j < w.pcsStatements.length → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pws j t →
+  have hV : ∀ j, j < w.rawPcs.length → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pws j t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight ω ≤ H.pcsA + H.pcsS * (w.pcsStatements.map fun p => p.2.length).getD j 0 := by
+        t.weight ω ≤ H.pcsA + H.pcsS * (w.rawPcs.map fun p => p.2.length).getD j 0 := by
     intro j hj rd t args rets hP hv hb
     have hs := hPw j hj t hP
     have hw := H.pcs rd t args rets _ (statementShp_name hs) hv hb hs
@@ -89,14 +89,14 @@ theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Dige
     rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hj), List.getElem_map]
     exact hw
   have hT' : B1.Main.LpFrom (fun j => (B1.Main.slotsOf (B1.Main.pPlan s w)).getD j 0) Pws
-      w.pcsStatements.length 0 t := hT
-  have h := lp_weight_le_lin ω H.pcsA H.pcsS (fun j => (w.pcsStatements.map fun p => p.2.length).getD j 0)
-    w.pcsStatements.length hV hT' hv hb
-  have e : iterSum (fun j => (w.pcsStatements.map fun p => p.2.length).getD j 0) 0 w.pcsStatements.length =
+      w.rawPcs.length 0 t := hT
+  have h := lp_weight_le_lin ω H.pcsA H.pcsS (fun j => (w.rawPcs.map fun p => p.2.length).getD j 0)
+    w.rawPcs.length hV hT' hv hb
+  have e : iterSum (fun j => (w.rawPcs.map fun p => p.2.length).getD j 0) 0 w.rawPcs.length =
       (work s w).rawPcsOpenings := by
     rw [iterSum_eq_sum_range]
     simp only [Nat.zero_add]
-    have h1 := B1.Main.sum_range_getD (w.pcsStatements.map fun p => p.2.length)
+    have h1 := B1.Main.sum_range_getD (w.rawPcs.map fun p => p.2.length)
     rwa [List.length_map] at h1
   rw [e] at h
   exact h

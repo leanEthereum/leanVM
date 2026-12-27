@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.RawPcsAt
 
-  `main`'s raw leanPCS statements' loop (`main_loop5`) on the honest run: each statement's slot marked, its `verify_lean_pcs_statement` call, its claims multiplied into the chain `pcs_opened`, complete placed within its words.
+  `main`'s raw leanPCS statements' loop (`main_loop5`) on the honest run: each statement's slot marked and its `verify_lean_pcs_statement` call, complete placed within its words.
 -/
 
 module
@@ -28,7 +28,7 @@ import Mathlib.Data.List.GetD
 /-!
 # The raw leanPCS statements' loop
 
-`main_loop5` at statement `j` (`xp = g^j`) pops the offset `SLOT_CELLS · s` of the statement's slot `s`, checks it at most the leanPCS region's last, stores `0` in the fourth and fifth cells of the slot at `pc_table · g^(SLOT_CELLS s)` and the mark `pc_marks · g^j` in its sixth, checks the statement there (`verify_lean_pcs_statement`, which returns `g^k` for its `k` claims), stores `pcs_opened[j] · g^k` at cell `j + 1` of the chain, then calls itself on `xp · g` while `xp · g ≠ g^nrp`.
+`main_loop5` at statement `j` (`xp = g^j`) pops the offset `SLOT_CELLS · s` of the statement's slot `s`, checks it at most the leanPCS region's last, stores `0` in the fourth and fifth cells of the slot at `pc_table · g^(SLOT_CELLS s)` and the mark `pc_marks · g^j` in its sixth, checks the statement there (`verify_lean_pcs_statement`), then calls itself on `xp · g` while `xp · g ≠ g^nrp`.
 
 * `lpPre`, `lpTail`, `lp_body`: its body; `lpσ`: its honest valuation; `lpCallList`, `lp_calls`: its calls;
 * `LpFrom`: its trees from statement `j`, each node's hinted slot `slot j`, `verify_lean_pcs_statement`'s satisfying `Pps j`;
@@ -63,13 +63,7 @@ def lpPre : List Stmt := [
     .atom (.load (.n (val% «main_loop5» "pad4")) (.n (val% «main_loop5» "slot")) 4),
     .atom (.mul (.n (val% «main_loop5» "mark")) (.n (val% «main_loop5» "pc_marks")) (.n (val% «main_loop5» "xp"))),
     .atom (.load (.n (val% «main_loop5» "mark")) (.n (val% «main_loop5» "slot")) claimCells),
-    .call fn_idx% «verify_lean_pcs_statement» [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")]
-      [.n (val% «main_loop5» "n_claims")],
-    .atom (.mul (.n (val% «main_loop5» "s4#0")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
-    .atom (.load (.n (val% «main_loop5» "s4#1")) (.n (val% «main_loop5» "s4#0")) 0),
-    .atom (.mul (.n (val% «main_loop5» "s4#2")) (.n (val% «main_loop5» "s4#1")) (.n (val% «main_loop5» "n_claims"))),
-    .atom (.mul (.n (val% «main_loop5» "s4#3")) (.n (val% «main_loop5» "pcs_opened")) (.n (val% «main_loop5» "xp"))),
-    .atom (.load (.n (val% «main_loop5» "s4#2")) (.n (val% «main_loop5» "s4#3")) 1),
+    .call fn_idx% «verify_lean_pcs_statement» [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")] [],
     .atom (.const (.n (val% «main_loop5» "s6#0")) (word 2 0)),
     .atom (.mul (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "xp")) (.n (val% «main_loop5» "s6#0"))),
     .atom (.add (.n (val% «main_loop5» "s6#2")) (.n (val% «main_loop5» "s6#1")) (.n (val% «main_loop5» "bound"))),
@@ -79,7 +73,7 @@ def lpPre : List Stmt := [
 /-- The arguments of `main_loop5`'s tail call. -/
 def lpTailArgs : List V :=
   [.n (val% «main_loop5» "s6#4"), .n (val% «main_loop5» "bound"), .n (val% «main_loop5» "pc_last_g"), .n (val% «main_loop5» "pc_marks"),
-    .n (val% «main_loop5» "pc_table"), .n (val% «main_loop5» "tabs"), .n (val% «main_loop5» "pcs_opened")]
+    .n (val% «main_loop5» "pc_table"), .n (val% «main_loop5» "tabs")]
 
 /-- `main_loop5`'s tail call. -/
 def lpTail : Stmt := .callIf (.n (val% «main_loop5» "s6#2")) fn_idx% «main_loop5» lpTailArgs
@@ -87,7 +81,7 @@ def lpTail : Stmt := .callIf (.n (val% «main_loop5» "s6#2")) fn_idx% «main_lo
 kernel_rfl lp_body :
     Fn.body fn% «main_loop5» = lpPre ++ [lpTail, .ret []]
 
-theorem lp_params : (fn% «main_loop5»).params = (List.range 7).map V.n := by decide +kernel
+theorem lp_params : (fn% «main_loop5»).params = (List.range 6).map V.n := by decide +kernel
 
 theorem lpPre_straight : (lpPre ++ [lpTail]).all Main.Stmt.straight = true := by decide
 
@@ -108,15 +102,15 @@ noncomputable def lpEvs (σ : Val) : List Ev := (lpPre ++ [lpTail]).flatMap (Mai
 
 /-- **`main_loop5`'s calls at `σ`**: `verify_lean_pcs_statement`, then the tail call (taken when its guard is nonzero). -/
 noncomputable def lpCallList (σ : Val) : List Call :=
-  [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
-      [.n (val% «main_loop5» "n_claims")], true⟩,
+  [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")], [],
+      true⟩,
     ⟨fn_idx% «main_loop5», lpTailArgs, [], decide (σ (.n (val% «main_loop5» "s6#2")) ≠ 0)⟩]
 
 theorem lp_calls (σ : Val) : calls (lpEvs σ) = lpCallList σ := by
   obtain ⟨-, -, -, hpc⟩ := Main.straight_parts σ _ lpPre_straight
   rw [lpEvs, hpc, show (lpPre ++ [lpTail]).filterMap Main.Stmt.callS =
     [(none, fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
-        [.n (val% «main_loop5» "n_claims")]),
+        []),
       (some (.n (val% «main_loop5» "s6#2")), fn_idx% «main_loop5», lpTailArgs, [])] from rfl]
   rfl
 
@@ -137,91 +131,76 @@ def LpFrom (slot : ℕ → ℕ) (Pps : ℕ → Tree → Prop) : ℕ → ℕ → 
 
 /-! ## The honest values -/
 
-/-- The words `main_loop5` is called on at the counter `g^j`: the raw statements' count `nrp`, the offset of the last slot of the leanPCS region of `P` slots, the first mark `MARK · g^(nrx + nrs)`, the leanPCS table `g^tb`, the window table and the chain `g^op`. -/
-def lpArgsAt (j nrp P nrx nrs tb op : ℕ) (tabs : E) : List E :=
-  [gen ^ j, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb, tabs, gen ^ op]
+/-- The words `main_loop5` is called on at the counter `g^j`: the raw statements' count `nrp`, the offset of the last slot of the leanPCS region of `P` slots, the first mark `MARK · g^(nrx + nrs)`, the leanPCS table `g^tb` and the window table. -/
+def lpArgsAt (j nrp P nrx nrs tb : ℕ) (tabs : E) : List E :=
+  [gen ^ j, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb, tabs]
 
-/-- **`main_loop5`'s honest values** at statement `j` of slot `s` and `k` claims, `oj` claims opened before it. -/
-noncomputable def lpVals (rd : Reader) (j nrp P nrx nrs tb op : ℕ) (tabs : E) (s oj k : ℕ) : List E :=
-  [gen ^ j, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb, tabs, gen ^ op,
+/-- **`main_loop5`'s honest values** at statement `j` of slot `s`. -/
+noncomputable def lpVals (rd : Reader) (j nrp P nrx nrs tb : ℕ) (tabs : E) (s : ℕ) : List E :=
+  [gen ^ j, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb, tabs,
     gen ^ (slotCells * s), gen ^ (slotCells * (P - 1 - s)), (rd (addressOfIndex (slotCells * s))).getD 0,
     (rd (addressOfIndex (slotCells * (P - 1 - s)))).getD 0,
-    gen ^ tb * gen ^ (slotCells * s), word 0 0, word 0 0, markE * gen ^ (nrx + nrs) * gen ^ j, gen ^ k,
-    gen ^ op * gen ^ j, gen ^ oj, gen ^ oj * gen ^ k, gen ^ op * gen ^ j,
+    gen ^ tb * gen ^ (slotCells * s), word 0 0, word 0 0, markE * gen ^ (nrx + nrs) * gen ^ j,
     word 2 0, gen ^ j * word 2 0, gen ^ j * word 2 0 + gen ^ nrp, word 2 0, gen ^ j * word 2 0]
 
 /-- `main_loop5`'s honest valuation. -/
-noncomputable def lpσ (rd : Reader) (j nrp P nrx nrs tb op : ℕ) (tabs : E) (s oj k : ℕ) : Val :=
-  B1.Val.ofArgs (lpVals rd j nrp P nrx nrs tb op tabs s oj k)
+noncomputable def lpσ (rd : Reader) (j nrp P nrx nrs tb : ℕ) (tabs : E) (s : ℕ) : Val :=
+  B1.Val.ofArgs (lpVals rd j nrp P nrx nrs tb tabs s)
 
 section Honest
 
-variable {rd : Reader} {j nrp P nrx nrs tb op s oj k : ℕ} {tabs : E}
+variable {rd : Reader} {j nrp P nrx nrs tb s : ℕ} {tabs : E}
 
-theorem lpσ_n (i : ℕ) : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n i) =
-    (lpVals rd j nrp P nrx nrs tb op tabs s oj k).getD i 0 := rfl
+theorem lpσ_n (i : ℕ) : lpσ rd j nrp P nrx nrs tb tabs s (.n i) =
+    (lpVals rd j nrp P nrx nrs tb tabs s).getD i 0 := rfl
 
-/-- The honest valuation holds the arguments in its first seven cells. -/
-theorem lp_args : (fn% «main_loop5»).params.map (lpσ rd j nrp P nrx nrs tb op tabs s oj k) =
-    lpArgsAt j nrp P nrx nrs tb op tabs := by
+/-- The honest valuation holds the arguments in its first six cells. -/
+theorem lp_args : (fn% «main_loop5»).params.map (lpσ rd j nrp P nrx nrs tb tabs s) =
+    lpArgsAt j nrp P nrx nrs tb tabs := by
   rw [lp_params]; rfl
 
 /-- The hinted offset. -/
-theorem lp_off : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "off_hint")) =
+theorem lp_off : lpσ rd j nrp P nrx nrs tb tabs s (.n (val% «main_loop5» "off_hint")) =
     gen ^ (slotCells * s) := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The next counter. -/
-theorem lp_next : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s6#4")) = gen ^ (j + 1) := by
+theorem lp_next : lpσ rd j nrp P nrx nrs tb tabs s (.n (val% «main_loop5» "s6#4")) = gen ^ (j + 1) := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
   rw [word_gen, pow_succ]
 
 /-- The tail call's guard. -/
-theorem lp_guard : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s6#2")) =
+theorem lp_guard : lpσ rd j nrp P nrx nrs tb tabs s (.n (val% «main_loop5» "s6#2")) =
     gen ^ j * word 2 0 + gen ^ nrp := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The tail call's words are the next iteration's. -/
-theorem lp_tailArgs : lpTailArgs.map (lpσ rd j nrp P nrx nrs tb op tabs s oj k) =
-    lpArgsAt (j + 1) nrp P nrx nrs tb op tabs := by
+theorem lp_tailArgs : lpTailArgs.map (lpσ rd j nrp P nrx nrs tb tabs s) =
+    lpArgsAt (j + 1) nrp P nrx nrs tb tabs := by
   simp only [lpTailArgs, List.map_cons, List.map_nil, lpArgsAt, lp_next]
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The slot's pointer `pc_table · g^(SLOT_CELLS s)`. -/
-theorem lp_slot : lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "slot")) =
+theorem lp_slot : lpσ rd j nrp P nrx nrs tb tabs s (.n (val% «main_loop5» "slot")) =
     gen ^ (tb + slotCells * s) := by
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero, ← pow_add]
 
 /-- The words of the `verify_lean_pcs_statement` call. -/
 theorem lp_callArgs : [V.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")].map
-    (lpσ rd j nrp P nrx nrs tb op tabs s oj k) = [gen ^ (tb + slotCells * s), tabs] := by
+    (lpσ rd j nrp P nrx nrs tb tabs s) = [gen ^ (tb + slotCells * s), tabs] := by
   simp only [List.map_cons, List.map_nil, lp_slot]
   simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
 
-/-- The word the `verify_lean_pcs_statement` call returns. -/
-theorem lp_callRets : [V.n (val% «main_loop5» "n_claims")].map
-    (lpσ rd j nrp P nrx nrs tb op tabs s oj k) = [gen ^ k] := by
-  simp only [List.map_cons, List.map_nil, lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
-
-/-- The pointers of the chain's two loads. -/
-theorem lp_ptrs :
-    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s4#0")) = gen ^ (op + j) ∧
-    lpσ rd j nrp P nrx nrs tb op tabs s oj k (.n (val% «main_loop5» "s4#3")) = gen ^ (op + j) := by
-  simp only [lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero, ← pow_add, and_self]
-
-/-- **`main_loop5`'s block holds at its honest values**: the offset at most the region's last on a memory defined below `2^23`, the slot's fourth and fifth cells zero, its mark and the chain's two cells as the memory holds them. -/
+/-- **`main_loop5`'s block holds at its honest values**: the offset at most the region's last on a memory defined below `2^23`, the slot's fourth and fifth cells zero and its mark as the memory holds them. -/
 theorem lp_holds (hl : LowDef 23 rd) (hP : slotCells * P ≤ 2 ^ 23) (hs : s < P)
     (h3 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) 3 0)
     (h4 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) 4 0)
-    (h0 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) claimCells (markE * gen ^ (nrx + nrs) * gen ^ j))
-    (h1 : LoadHolds rd (gen ^ op * gen ^ j) 0 (gen ^ oj))
-    (h2 : LoadHolds rd (gen ^ op * gen ^ j) 1 (gen ^ oj * gen ^ k)) :
-    ∀ e ∈ lpEvs (lpσ rd j nrp P nrx nrs tb op tabs s oj k),
-      e.Holds rd (lpσ rd j nrp P nrx nrs tb op tabs s oj k) := by
+    (h0 : LoadHolds rd (gen ^ tb * gen ^ (slotCells * s)) claimCells (markE * gen ^ (nrx + nrs) * gen ^ j)) :
+    ∀ e ∈ lpEvs (lpσ rd j nrp P nrx nrs tb tabs s),
+      e.Holds rd (lpσ rd j nrp P nrx nrs tb tabs s) := by
   refine slEvs_holds fun st hst ↦ ?_
   simp only [lpPre, lpTail, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hst
-  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl
+  rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals simp only [SlOk, Atom.Holds, lpσ_n, lpVals, List.getD_cons_succ, List.getD_cons_zero]
   · simp only [slotCells] at hP
     exact ⟨low_read hl (by simp only [slotCells]; omega),
@@ -230,8 +209,6 @@ theorem lp_holds (hl : LowDef 23 rd) (hP : slotCells * P ≤ 2 ^ 23) (hs : s < P
   · rw [word_zero]; exact h3
   · rw [word_zero]; exact h4
   · exact h0
-  · exact h1
-  · exact h2
   · rw [word_gen, ← pow_succ]
     exact Digest.gen_pow_add_isInK _ _
 
@@ -241,21 +218,19 @@ end Honest
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-/-- **One raw statement of `main_loop5` within its bound, placed, its tree exposed**: its slot `s` below the region's slots, the slot's zero cells and mark and the chain's two cells among the caller's words, `verify_lean_pcs_statement` within `Bp`, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
-theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k : ℕ} {tabs : E}
+/-- **One raw statement of `main_loop5` within its bound, placed, its tree exposed**: its slot `s` below the region's slots, the slot's zero cells and mark among the caller's words, `verify_lean_pcs_statement` within `Bp`, the tail call within `Bt`, their trees satisfying predicates of the memory. -/
+theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb s : ℕ} {tabs : E}
     {Pp Tt : Reader → Tree → Prop} (hnrp : nrp < 2 ^ 34) (hj : j + 1 ≤ nrp) (hP : slotCells * P ≤ 2 ^ 23)
     (hs : s < P)
     (hmem : ∀ rd, MemL rd Lin → LoadHolds rd (gen ^ (tb + slotCells * s)) 3 0 ∧
       LoadHolds rd (gen ^ (tb + slotCells * s)) 4 0 ∧
-      LoadHolds rd (gen ^ (tb + slotCells * s)) claimCells (markE * gen ^ (nrx + nrs + j)) ∧
-      LoadHolds rd (gen ^ op) j (gen ^ oj) ∧ LoadHolds rd (gen ^ op) (j + 1) (gen ^ (oj + k)))
-    (hreg : (∀ i < slotCells, RegionL Lin (tb + slotCells * s + i)) ∧ RegionL Lin (op + j) ∧
-      RegionL Lin (op + (j + 1)))
+      LoadHolds rd (gen ^ (tb + slotCells * s)) claimCells (markE * gen ^ (nrx + nrs + j)))
+    (hreg : ∀ i < slotCells, RegionL Lin (tb + slotCells * s + i))
     (htail : j + 1 < nrp → CompleteAtLR fs cert 23 fn_idx% «main_loop5» Lin
-      (lpArgsAt (j + 1) nrp P nrx nrs tb op tabs) (Returns []) Tt (· ≤ Bt))
+      (lpArgsAt (j + 1) nrp P nrx nrs tb tabs) (Returns []) Tt (· ≤ Bt))
     (hPT : CompleteAtDTBR fs cert 23 fn_idx% «verify_lean_pcs_statement» Lin
-      [gen ^ (tb + slotCells * s), tabs] (Returns [gen ^ k]) Pp Bp) :
-    CompleteAtLR fs cert 23 fn_idx% «main_loop5» Lin (lpArgsAt j nrp P nrx nrs tb op tabs) (Returns [])
+      [gen ^ (tb + slotCells * s), tabs] (Returns []) Pp Bp) :
+    CompleteAtLR fs cert 23 fn_idx% «main_loop5» Lin (lpArgsAt j nrp P nrx nrs tb tabs) (Returns [])
       (fun rd => LpNode s (Pp rd) (Tt rd))
       (· ≤ fs fn_idx% «main_loop5» + (if j + 1 < nrp then Bt else fs (tailKey fn_idx% «main_loop5»)) + Bp) := by
   -- the rest of the loop
@@ -264,7 +239,7 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
   refine ⟨fs fn_idx% «main_loop5» + Bt', fun fp cur hcur => ?_⟩
   -- the callee
   let ks : List Kid := [⟨fn_idx% «verify_lean_pcs_statement», true, [gen ^ (tb + slotCells * s), tabs], Lin,
-    Returns [gen ^ k]⟩]
+    Returns []⟩]
   have hokB : KidsDTBR fs cert 23 ks (fun rd => [Pp rd]) [Bp] := ⟨fun _ => hPT, trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
     B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => [Pp rd]) [Bp] hokB cur
@@ -293,18 +268,14 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
   obtain ⟨hm1, hLin⟩ := Main.memL_append.mp hm
   obtain ⟨hLk, hmt⟩ := Main.memL_append.mp hm1
   have ht := hRt rd hlow (Main.memL_append.mpr ⟨hmt, hLin⟩)
-  obtain ⟨hz3, hz4, hmk, hc0, hc1⟩ := hmem rd hLin
+  obtain ⟨hz3, hz4, hmk⟩ := hmem rd hLin
   -- the block
-  set σ := lpσ rd j nrp P nrx nrs tb op tabs s oj k with hσ
-  obtain ⟨p1, p2⟩ := lp_ptrs (rd := rd) (j := j) (nrp := nrp) (P := P) (nrx := nrx) (nrs := nrs)
-    (tb := tb) (op := op) (tabs := tabs) (s := s) (oj := oj) (k := k)
+  set σ := lpσ rd j nrp P nrx nrs tb tabs s with hσ
   have p0 := lp_slot (rd := rd) (j := j) (nrp := nrp) (P := P) (nrx := nrx) (nrs := nrs)
-    (tb := tb) (op := op) (tabs := tabs) (s := s) (oj := oj) (k := k)
+    (tb := tb) (tabs := tabs) (s := s)
   have hev : ∀ e ∈ lpEvs σ, e.Holds rd σ := lp_holds hlow hP hs
     (by rw [← pow_add]; exact hz3) (by rw [← pow_add]; exact hz4)
     (by rw [← pow_add, mul_assoc, ← pow_add]; exact hmk)
-    (by rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact hc0)
-    (by rw [loadHolds_mul_gen_pow, ← pow_add]; exact hc1)
   -- the path
   have hw' := lp_walk σ
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ lpPre_straight
@@ -314,13 +285,13 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
     rw [hσ, lp_guard]; exact guard_taken hnrp hj
   have hcalls : calls ((lpPre ++ [lpTail]).flatMap (Main.slEvs σ)) =
       [⟨fn_idx% «verify_lean_pcs_statement», [.n (val% «main_loop5» "slot"), .n (val% «main_loop5» "tabs")],
-        [.n (val% «main_loop5» "n_claims")], true⟩] ++
+        [], true⟩] ++
       [⟨fn_idx% «main_loop5», lpTailArgs, [], decide (j + 1 ≠ nrp)⟩] := by
     rw [← hg]; exact lp_calls σ
   have h := relAtInWT_of_walk_loop (P := coreProgram) (Tt := Tt rd) (Ts := [Pp rd])
     (fs := fs) (cert := cert) (σ := σ) (rd := rd)
     (R := RegionL Lin) (D := RegionL []) (Rt := RegionL Lin) (Dt := RegionL []) (fp := fp)
-    (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := lpArgsAt j nrp P nrx nrs tb op tabs)
+    (c := cur) (Bt := Bt') (m := nt) (N := Nk) (args := lpArgsAt j nrp P nrx nrs tb tabs)
     (Dk := fun i => (fun _ => False) i ∨ B1.outRegion ks [o1] i)
     coreProgram_wf lp_idx lp_loop lp_args hw' rfl hev hcalls
     (by
@@ -344,7 +315,7 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
     refine hKids rd σ _ _ _ ?_ hlow hLk ?_ (regionsOk_of fun kd hkd _ i hi => ?_)
     · refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
       · rw [hσ]; exact lp_callArgs
-      · rw [(h1 rfl).1, hσ]; exact lp_callRets
+      · rw [(h1 rfl).1]; rfl
     · intro q hq
       simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil] at hq
       exact hLin q hq
@@ -355,34 +326,29 @@ theorem lp_stepAtTBR {Bt Bp : ℕ} {Lin : Layout} {j nrp P nrx nrs tb op s oj k 
     rw [B1.loadAddrs_straight σ _ lpPre_straight,
       show (lpPre ++ [lpTail]).filterMap B1.Stmt.loadS =
         [(.n (val% «main_loop5» "slot"), 3), (.n (val% «main_loop5» "slot"), 4),
-          (.n (val% «main_loop5» "slot"), claimCells), (.n (val% «main_loop5» "s4#0"), 0),
-          (.n (val% «main_loop5» "s4#3"), 1)] from rfl] at hA
+          (.n (val% «main_loop5» "slot"), claimCells)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
     rw [hal]
-    rcases hA with rfl | rfl | rfl | rfl | rfl
-    · exact ⟨tb + slotCells * s + 3, by rw [hσ, p0, limb0_gen_pow_mul], Or.inr (Or.inl (hreg.1 3 (by decide)))⟩
-    · exact ⟨tb + slotCells * s + 4, by rw [hσ, p0, limb0_gen_pow_mul], Or.inr (Or.inl (hreg.1 4 (by decide)))⟩
+    rcases hA with rfl | rfl | rfl
+    · exact ⟨tb + slotCells * s + 3, by rw [hσ, p0, limb0_gen_pow_mul], Or.inr (Or.inl (hreg 3 (by decide)))⟩
+    · exact ⟨tb + slotCells * s + 4, by rw [hσ, p0, limb0_gen_pow_mul], Or.inr (Or.inl (hreg 4 (by decide)))⟩
     · exact ⟨tb + slotCells * s + claimCells, by rw [hσ, p0, limb0_gen_pow_mul],
-        Or.inr (Or.inl (hreg.1 claimCells (by decide)))⟩
-    · exact ⟨op + j + 0, by rw [hσ, p1, limb0_gen_pow_mul], Or.inr (Or.inl hreg.2.1)⟩
-    · exact ⟨op + j + 1, by rw [hσ, p2, limb0_gen_pow_mul], Or.inr (Or.inl hreg.2.2)⟩
+        Or.inr (Or.inl (hreg claimCells (by decide)))⟩
 
-/-- **`main_loop5` is complete within its chain's words, placed, its trees exposed**: each statement's slot marked, its `verify_lean_pcs_statement` within its bound, its claims multiplied into the chain. -/
-theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P nrx nrs tb op : ℕ} {tabs : E}
-    {slot opened cnt : ℕ → ℕ} {Pps : Reader → ℕ → Tree → Prop} (hnrp : nrp < 2 ^ 34)
+/-- **`main_loop5` is complete within its words, placed, its trees exposed**: each statement's slot marked, its `verify_lean_pcs_statement` within its bound. -/
+theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P nrx nrs tb : ℕ} {tabs : E}
+    {slot : ℕ → ℕ} {Pps : Reader → ℕ → Tree → Prop} (hnrp : nrp < 2 ^ 34)
     (hP : slotCells * P ≤ 2 ^ 23) (hs : ∀ j < nrp, slot j < P)
     (hmem : ∀ j < nrp, ∀ rd, MemL rd Lin → LoadHolds rd (gen ^ (tb + slotCells * slot j)) 3 0 ∧
       LoadHolds rd (gen ^ (tb + slotCells * slot j)) 4 0 ∧
-      LoadHolds rd (gen ^ (tb + slotCells * slot j)) claimCells (markE * gen ^ (nrx + nrs + j)) ∧
-      LoadHolds rd (gen ^ op) j (gen ^ opened j) ∧ LoadHolds rd (gen ^ op) (j + 1) (gen ^ (opened j + cnt j)))
-    (hreg : ∀ j < nrp, (∀ i < slotCells, RegionL Lin (tb + slotCells * slot j + i)) ∧ RegionL Lin (op + j) ∧
-      RegionL Lin (op + (j + 1)))
+      LoadHolds rd (gen ^ (tb + slotCells * slot j)) claimCells (markE * gen ^ (nrx + nrs + j)))
+    (hreg : ∀ j < nrp, ∀ i < slotCells, RegionL Lin (tb + slotCells * slot j + i))
     (hPT : ∀ j < nrp, CompleteAtDTBR fs cert 23 fn_idx% «verify_lean_pcs_statement» Lin
-      [gen ^ (tb + slotCells * slot j), tabs] (Returns [gen ^ cnt j]) (fun rd => Pps rd j) (Bp j)) :
-    ∀ j < nrp, CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» Lin (lpArgsAt j nrp P nrx nrs tb op tabs)
+      [gen ^ (tb + slotCells * slot j), tabs] (Returns []) (fun rd => Pps rd j) (Bp j)) :
+    ∀ j < nrp, CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» Lin (lpArgsAt j nrp P nrx nrs tb tabs)
       (Returns []) (fun rd => LpFrom slot (Pps rd) (nrp - j) j)
       (loopChainB fs fn_idx% «main_loop5» Bp (nrp - j - 1) j) :=
-  loopChain_complete fs cert (argsOf := fun j => lpArgsAt j nrp P nrx nrs tb op tabs)
+  loopChain_complete fs cert (argsOf := fun j => lpArgsAt j nrp P nrx nrs tb tabs)
     (T := fun t j rd => LpFrom slot (Pps rd) t j)
     fun _ j _ hj htail => (lp_stepAtTBR fs cert hnrp (by omega) hP (hs j (by omega)) (hmem j (by omega))
       (hreg j (by omega)) htail (hPT j (by omega))).mono (fun _ h => h) fun _ _ ht => ht
@@ -391,19 +357,19 @@ theorem lp_completeAtTBR {Bp : ℕ → ℕ} {Lin : Layout} {nrp P nrx nrs tb op 
 def lpB (Bp : ℕ → ℕ) (n : ℕ) : ℕ := loopChainB fs fn_idx% «main_loop5» Bp (n - 1) 0
 
 /-- **Each raw statement's `verify_lean_pcs_statement` call complete within `Bp j`, by a tree satisfying `Pps rd j` on the memory `rd`.** -/
-def RawPcsGoalsTBR {nrp P nrx nrs tb op sq : ℕ} {Lin : Layout} (D : RawPData nrp P nrx nrs tb op sq Lin)
+def RawPcsGoalsTBR {nrp P nrx nrs tb sq : ℕ} {Lin : Layout} (D : RawPData nrp P nrx nrs tb sq Lin)
     (Pps : Reader → ℕ → Tree → Prop) (Bp : ℕ → ℕ) : Prop :=
   ∀ j < nrp, CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin
-    [gen ^ (tb + slotCells * D.slot j), gen ^ sq * gen ^ winTabAt] (Returns [gen ^ (D.wj j).length])
+    [gen ^ (tb + slotCells * D.slot j), gen ^ sq * gen ^ winTabAt] (Returns [])
     (fun rd => Pps rd j) (Bp j)
 
 /-- **`main`'s raw leanPCS statements' loop is complete within `lpB`, its trees exposed**: from the counter `1` on the raw statements' data, each statement's `verify_lean_pcs_statement` by a tree satisfying predicates of the memory. -/
-theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb op sq : ℕ} {Lin : Layout}
-    {Pps : Reader → ℕ → Tree → Prop} (D : RawPData nrp P nrx nrs tb op sq Lin) (hnrp : nrp < 2 ^ 34)
+theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb sq : ℕ} {Lin : Layout}
+    {Pps : Reader → ℕ → Tree → Prop} (D : RawPData nrp P nrx nrs tb sq Lin) (hnrp : nrp < 2 ^ 34)
     (hP : slotCells * P ≤ 2 ^ 23) (hG : RawPcsGoalsTBR fs cert D Pps Bp) (h0 : nrp ≠ 0) :
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» Lin
       [1, gen ^ nrp, gen ^ (slotCells * (P - 1)), markE * gen ^ (nrx + nrs), gen ^ tb,
-        gen ^ sq * gen ^ winTabAt, gen ^ op]
+        gen ^ sq * gen ^ winTabAt]
       (Returns []) (fun rd => LpFrom D.slot (Pps rd) nrp 0) (lpB fs Bp nrp) := by
   have hz : ∀ j < nrp, ∀ rd, MemL rd Lin → ∀ i, i = 3 ∨ i = 4 →
       LoadHolds rd (gen ^ (tb + slotCells * D.slot j)) i 0 := fun j hj rd hM i hi => by
@@ -413,12 +379,9 @@ theorem rawP_completeAtTBR {Bp : ℕ → ℕ} {nrp P nrx nrs tb op sq : ℕ} {Li
     have h := D.cells rd hM j hj i hi5
     rwa [← List.getD_eq_getElem _ 0 hi5, pcsStatementCells_zero (D.st j) hi] at h
   have h := lp_completeAtTBR fs cert (Bp := Bp) (Lin := Lin) (P := P) (nrx := nrx) (nrs := nrs) (tb := tb)
-    (op := op) (tabs := gen ^ sq * gen ^ winTabAt) (slot := D.slot) (opened := D.opened)
-    (cnt := fun j => (D.wj j).length) (Pps := Pps) hnrp hP D.slot_lt
-    (fun j hj rd hM => ⟨hz j hj rd hM 3 (Or.inl rfl), hz j hj rd hM 4 (Or.inr rfl), D.mark rd hM j hj,
-      D.chain rd hM j (by omega), by
-        rw [← D.opened_succ j hj]; exact D.chain rd hM (j + 1) (by omega)⟩)
-    (fun j hj => ⟨D.regSlot j hj, D.regChain j (by omega), D.regChain (j + 1) (by omega)⟩)
+    (tabs := gen ^ sq * gen ^ winTabAt) (slot := D.slot) (Pps := Pps) hnrp hP D.slot_lt
+    (fun j hj rd hM => ⟨hz j hj rd hM 3 (Or.inl rfl), hz j hj rd hM 4 (Or.inr rfl), D.mark rd hM j hj⟩)
+    (fun j hj => D.regSlot j hj)
     (fun j hj => (hG j hj).lowMono (by omega)) 0 (by omega)
   rw [lpArgsAt, pow_zero, Nat.sub_zero] at h
   exact h
@@ -430,8 +393,8 @@ variable {fs cert}
 /-- **Each raw statement's call from `verify_lean_pcs_statement`'s completeness**: by a tree of `T` on the statement's claims, popping its hints, exact at every node, within `B` words. -/
 theorem rawPcsGoalsTBR_of_complete {hints : List OpenedPcsClaim → List Pop}
     {T : List OpenedPcsClaim → Tree → Prop} {B : List OpenedPcsClaim → ℕ}
-    (hpcsC : Pcs.PcsCompleteW fs cert hints T B) {nrp P nrx nrs tb op sq : ℕ} {Lin : Layout}
-    (D : RawPData nrp P nrx nrs tb op sq Lin) :
+    (hpcsC : Pcs.PcsCompleteW fs cert hints T B) {nrp P nrx nrs tb sq : ℕ} {Lin : Layout}
+    (D : RawPData nrp P nrx nrs tb sq Lin) :
     RawPcsGoalsTBR fs cert D
       (fun rd j t => (T (D.wj j) t ∧ SameStreams (t.pops coreProgram rd) (hints (D.wj j))) ∧
         t.Every (ExactAt coreProgram rd))
@@ -440,7 +403,7 @@ theorem rawPcsGoalsTBR_of_complete {hints : List OpenedPcsClaim → List Pop}
   have h := hpcsC (D.st j) (D.wj j) (D.statement j hj) (D.verify j hj) sq (tb + slotCells * D.slot j)
     [(sq, expTabAllWords), (tb + slotCells * D.slot j, Pcs.pcsWritten (D.st j))]
     List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
-  rw [Pcs.pcsCallArgs, Pcs.pcsRets, VerifySub.ptr, VerifySub.ptr, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK] at h
+  rw [Pcs.pcsCallArgs, VerifySub.ptr, VerifySub.ptr, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK] at h
   refine h.linMono (fun rd hM q hq => ?_) fun i hi => ?_
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl <;> dsimp only <;> rw [← gen_pow_eq_ofK]

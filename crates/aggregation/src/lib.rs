@@ -10,7 +10,7 @@
 //! of either scheme is a `(pubkey, message)` pair; a leanXMSS signature carries its own
 //! leaf index, which the statement does not record. Coverage is what carries the
 //! security claim: a write-once slot per declared claim, written once by each raw
-//! signature, each raw leanPCS statement (below) and each child claim, plus a final count,
+//! signature, the raw leanPCS statement (below) and each child claim, plus a final count,
 //! so every declared claim is backed by a real signature, a verified statement or a
 //! verified child.
 //!
@@ -19,11 +19,10 @@
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
-//! A node also takes leanPCS statements, each of an ordered list of claims with their
-//! openings, and publishes them in one more list, with its own region of slots. A raw
-//! statement's check verifies the opening of each of its claims and writes the statement
-//! of the bytes it verified into the slot it covers. A node's raw statements hold at
-//! most 16 claims in all.
+//! A node also takes one raw leanPCS statement at most, an ordered list of 1 to 16 claims
+//! with their openings, and publishes it and its children's statements in one more list,
+//! with its own region of slots. The raw statement's check verifies the opening of each
+//! of its claims and writes the statement of the bytes it verified into the slot it covers.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot
@@ -70,7 +69,7 @@ mod tests;
 pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::unified_guest;
-pub use node::{MAX_RAW_LEAN_PCS_OPENINGS, aggregate};
+pub use node::aggregate;
 pub use proof::AggregateProof;
 
 /// The most children of a node. [`aggregate`]'s size budget admits fewer.

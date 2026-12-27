@@ -187,7 +187,7 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     rw [hbl, Nat.log2_two_pow] at h1
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
-  have h9 := mf_reads fs fp iv s w h (i := 9) (by omega)
+  have h9 := mf_reads fs fp iv s w h (i := 8) (by omega)
   refine ⟨s.deferredClaim.toWords, hlen, h9, fun c hc => ?_, congrArg digestCells (statementDigest_of_parts
     (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _)
     (digestBytes_eq_cells _) rfl)⟩

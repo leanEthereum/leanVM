@@ -30,8 +30,7 @@ import LeanVM.Core.StmtsAppend
 
 `verify_lean_pcs_statement(slot, tabs)` pops the claims' count less one, allocates the buffer `hl`
 of the claims' hashes, runs its loop over the claims (`pcs_claim_opening` on `hl · xc^5` at the
-counter `xc`), hashes the hashes into the slot (`pcs_statement`) and returns `g^k` for its `k`
-claims. On claims whose openings the verifier accepts, its honest memory is a layout holding the
+counter `xc`) and hashes the hashes into the slot (`pcs_statement`). On claims whose openings the verifier accepts, its honest memory is a layout holding the
 exponent table and the three cells it writes (`pcsWritten`); its own buffer holds the hashes' lanes
 (`hlWords`).
 
@@ -351,7 +350,7 @@ theorem stmtLoop_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced ce
 def stmtPre : List Stmt := stmtBody.dropLast
 
 /-- `verify_lean_pcs_statement`'s template is its statements before its `ret`, then the `ret`. -/
-theorem stmtBody_eq : stmtBody = stmtPre ⧺ [.ret [.n 13]] := rfl
+theorem stmtBody_eq : stmtBody = stmtPre ⧺ [.ret []] := rfl
 
 /-- `verify_lean_pcs_statement` has no computed hint. -/
 theorem stmt_pinned : Stmt.blockNextOk isComputed pinsInverse stmtBody = true := by
@@ -369,7 +368,7 @@ range check's witnesses `rc`. -/
 noncomputable def stmtVal (slotE sqE k b : ℕ) (rc : List E) : Val := fun v ↦
   [ptr slotE, ptr sqE * gen ^ winTabAt, gen ^ (k - 1), rcBound pcsMaxClaims,
     rc.getD 0 0, rc.getD 1 0, rc.getD 2 0, ptr b, word 2 0, gen ^ k, word 1 0,
-    word 1 0 + gen ^ k, gen ^ 0, gen ^ k].getD v.idx 0
+    word 1 0 + gen ^ k, gen ^ 0].getD v.idx 0
 
 /-- **`verify_lean_pcs_statement`'s callees**, in call order, its buffer at `g^b`, each on the
 words `Lk`: the loop from the first claim, and the statement's hash. -/
@@ -380,7 +379,7 @@ noncomputable abbrev stmtKids (k slotE sqE b : ℕ) (Lk : Layout) : List Kid :=
 
 /-- **`verify_lean_pcs_statement(slot, tabs)` is complete, placed, on the claims and openings of a
 statement, each opening accepted**: on a layout holding the exponent table and the three cells it
-writes at `slot`, it returns `g^k` for its `k` claims, by a tree of the shape `statementShp`
+writes at `slot`, it returns nothing, by a tree of the shape `statementShp`
 of the claims' sizes, exact at every node, within that shape's words, which pops the statement's
 hints (`Prover.pcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen : PcsOpenPlaced cert)
@@ -390,7 +389,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hslot : (slotE, pcsWritten st) ∈ Lin) :
     PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (pcsCallArgs slotE sqE)
-      (Returns (pcsRets w)) (statementShp (pcsSizes w))
+      (Returns []) (statementShp (pcsSizes w))
       (LeanVM.Guest.Prover.pcsStatementHints w) := by
   obtain ⟨fn, hf, hps, hb⟩ := stmt_body
   -- the claims' count
@@ -414,7 +413,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
   obtain ⟨-, r1, -, hr1, -⟩ := Shp.evalL_cons_some hN0
   obtain ⟨vs, -, hvs, -, -⟩ := Shp.evalL_cons_some hr1
   refine ⟨_, Shp.eval_node2 hvl hvs, ?_⟩
-  -- the range check, the guard and the returned word
+  -- the range check and the guard
   have hrck : w.length - 1 ≤ pcsMaxClaims - 1 := by omega
   have hk9 : gen ^ w.length = gen ^ (w.length - 1) * word 2 0 := by
     rw [word_gen, ← pow_succ, Nat.sub_add_cancel h1]
@@ -425,7 +424,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     rw [word_one, ← pow_zero gen]
     exact gen_pow_add_ne (by omega) (by omega) (by omega)
   refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf (by decide +kernel)
-    16 Lin (pcsCallArgs slotE sqE) (pcsRets w) (pre := stmtPre) (vs := [.n 13])
+    16 Lin (pcsCallArgs slotE sqE) [] (pre := stmtPre) (vs := [])
     rfl rfl [5 * pcsMaxClaims] (fun _ ↦ [hlWords w])
     (fun _ ↦ .cons (by rw [hlen]; omega) .nil)
     (fun fp ↦ stmtKids w.length slotE sqE (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
@@ -495,7 +494,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
       simp only [stmtPre, stmtBody, rcT, List.dropLast, List.cons_append, List.nil_append,
         allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds, List.map_cons, List.map_nil]
       exact ⟨rfl, ⟨c1, (rcBound_eq_gen_pow (n := pcsMaxClaims) (by decide)).trans d1, f1⟩, rfl,
-        hk9, rfl, rfl, (pow_zero gen).trans word_one.symm, ⟨hin, fun _ ↦ hlp⟩, hps', rfl⟩
+        hk9, rfl, rfl, (pow_zero gen).trans word_one.symm, ⟨hin, fun _ ↦ hlp⟩, hps'⟩
     · rw [flatMap_loadsEv _ _ rfl, show stmtPre.filterMap Stmt.loadS = [] from rfl] at hq'
       exact absurd hq' List.not_mem_nil
   · -- the words
@@ -503,7 +502,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : PcsClaimPlaced cert) (hopen :
     omega
   · -- the shape, the entries and exactness
     obtain ⟨σ, ks, rfl, ⟨hQ, hQ'⟩, -, -, hK⟩ := hT
-    have hw : walk σ fn.body = .ret (stmtPre.flatMap (flEvs σ)) [.n 13] := by
+    have hw : walk σ fn.body = .ret (stmtPre.flatMap (flEvs σ)) [] := by
       rw [hb, stmtBody_eq]
       exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     rw [stmt_calls] at hK

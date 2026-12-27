@@ -20,15 +20,15 @@ fast_copy_modules Spec Security LeanVM.Cli LeanVM.Core.Word LeanVM.Guest.Accepta
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
 
 `lake exe guest-diff <case>...` reads cases written by the exporter's ignored test `guest_diff`
-(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 6`): a real
+(`scripts/guest-export/src/export/guest_diff.rs`, format `leanvm-guest-diff 7`): a real
 aggregation's statement `s`, iv, node witness `w`, the streams `aggregate` installed (captured
 through the test-only `FORGE` hook, `crates/aggregation/src/hints.rs`) and its public input. For
 each case it checks
 
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
-  signature verifies and every signature claim is a raw signature's or a child's, every raw leanPCS
-  statement is that of its claims with their openings accepted and every listed statement is a raw
-  one or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
+  signature verifies and every signature claim is a raw signature's or a child's, every opening of
+  the raw leanPCS statement's claims is accepted and every listed statement is the raw one or a
+  child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
 * (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Spec/Guest/Prover.lean`)
   are the Rust streams, stream by stream and entry by entry;
@@ -92,9 +92,8 @@ def nodeRel (c : Case) : List (String × Bool) :=
       => Sphincs.verify cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
   held w.children "leanPCS" "statement" s.claims.pcs
-    (w.pcsStatements.map fun raw => (raw.statement, raw.claims)) (fun statement claims =>
-      LeanPcs.statement (claims.map (·.claim)) == some statement &&
-        claims.all fun opened => LeanPcs.verify opened.claim opened.opening)
+    ((LeanPcs.statement (w.pcsClaims.map (·.claim))).map (·, w.pcsClaims)).toList (fun _ claims =>
+      claims.all fun opened => LeanPcs.verify opened.claim opened.opening)
     (·.statement.claims.pcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
@@ -124,7 +123,7 @@ def limits (c : Case) : List (String × Bool) :=
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
         w.xmssSignatures.length w.sphincsSignatures.length
-        (w.pcsStatements.map (·.claims.length)).sum
+        w.pcsClaims.length
         (w.children.map fun ch => ch.statement.claims.xmss.length +
           ch.statement.claims.sphincs.length + ch.statement.claims.pcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))
@@ -213,7 +212,7 @@ def main (args : List String) : IO UInt32 := do
     let c ← readCase path
     IO.println s!"case {c.name} ({path}): {c.witness.children.length} children, \
       {c.statement.claims.xmss.length} leanXMSS, {c.statement.claims.sphincs.length} leanSPHINCS, \
-      {c.statement.claims.pcs.length} leanPCS ({c.witness.pcsStatements.length} raw), \
+      {c.statement.claims.pcs.length} leanPCS ({c.witness.pcsClaims.length} raw claims), \
       {if c.witness.daMatrix.isSome then "a blob matrix" else "no blob matrix"}, DA digest \
       {if c.statement.claims.daDigest == zeroDigest then "zero" else "nonzero"}, read in {(← IO.monoMsNow) - start} ms"
     let report := fun (what : String) (problem : Option String) (time : Nat) => do

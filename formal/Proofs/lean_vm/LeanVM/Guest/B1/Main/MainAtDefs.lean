@@ -19,8 +19,7 @@ import LeanVM.Guest.Data.ValNames.main
 # `main`, placed: the definitions
 
 `MainData`: what `main`'s oracle supplies besides pointers. At `fp`, `main` allocates from
-`b0 = fp + fs fn_idx% «main»` the three claim tables, the chain of the claims the raw leanPCS
-statements opened, the DA digests, the children's digests, fresh and carried claims, the running counts and the
+`b0 = fp + fs fn_idx% «main»` the three claim tables, the DA digests, the children's digests, fresh and carried claims, the running counts and the
 deferred claim (`mSizes`); its first callee, `exponent_tables`, sits after them, its table
 after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `main`'s other callees
 in call order, each reading `main`'s words `Lin`, the conditional blocks' only when they run; `mCalls`: its frames
@@ -52,7 +51,6 @@ structure MainData where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  opened : ℕ
   iv : Digest256
   xd : Digest256
   sd : Digest256
@@ -69,10 +67,10 @@ def MainData.X : ℕ := d.nlx + d.nxd
 def MainData.Y : ℕ := d.nls + d.nsd
 def MainData.P : ℕ := d.npc + d.npd
 
-/-- `main`'s `HeapBuf` sizes, in allocation order: the three claim tables, the chain of the claims opened, the DA digests, the children's statements' digests, fresh and carried claims, the running counts,
+/-- `main`'s `HeapBuf` sizes, in allocation order: the three claim tables, the DA digests, the children's statements' digests, fresh and carried claims, the running counts,
 the deferred claim. -/
 def mSizes : List ℕ :=
-  [slotCells * d.X, slotCells * d.Y, slotCells * d.P, d.nrp + 1, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc,
+  [slotCells * d.X, slotCells * d.Y, slotCells * d.P, 2 * (d.nc + 1), 2 * d.nc, 24 * d.nc,
     24 * d.nc, d.nc + 1, 24]
 
 /-- The buffers' first words from `b0`. -/
@@ -86,11 +84,11 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let p := mPos d (fp + fs fn_idx% «main»)
   let e := etB (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, npc := d.npc,
-    npd := d.npd, nrp := d.nrp, nc := d.nc, nd := d.nd, pick := d.pick, opened := d.opened, iv := d.iv,
+    npd := d.npd, nrp := d.nrp, nc := d.nc, nd := d.nd, pick := d.pick, iv := d.iv,
     et := gen ^ e,
-    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, aPc := gen ^ p.getD 2 0, aOp := gen ^ p.getD 3 0,
-    aDa := gen ^ p.getD 4 0, a394 := gen ^ p.getD 5 0, a400 := gen ^ p.getD 6 0, a406 := gen ^ p.getD 7 0,
-    a409 := gen ^ p.getD 8 0, a417 := gen ^ p.getD 9 0, xd := d.xd, sd := d.sd, pd := d.pd,
+    a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, aPc := gen ^ p.getD 2 0,
+    aDa := gen ^ p.getD 3 0, a394 := gen ^ p.getD 4 0, a400 := gen ^ p.getD 5 0, a406 := gen ^ p.getD 6 0,
+    a409 := gen ^ p.getD 7 0, a417 := gen ^ p.getD 8 0, xd := d.xd, sd := d.sd, pd := d.pd,
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
@@ -137,7 +135,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
       ⟨fn_idx% «main_loop3», [.n (val% «main» "s56#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_last_g"), .n (val% «main» "lx_table")], [], decide (σ (.n (val% «main» "s56#1")) ≠ 0)⟩,
       ⟨fn_idx% «main_loop4», [.n (val% «main» "s57#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_last_g"), .n (val% «main» "sp_marks"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s57#4")], [],
         decide (σ (.n (val% «main» "s57#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop5», [.n (val% «main» "s59#2"), .n (val% «main» "meta[8]"), .n (val% «main» "pc_last_g"), .n (val% «main» "pc_marks"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4"), .n (val% «main» "pcs_opened")], [],
+      ⟨fn_idx% «main_loop5», [.n (val% «main» "s59#2"), .n (val% «main» "meta[8]"), .n (val% «main» "pc_last_g"), .n (val% «main» "pc_marks"), .n (val% «main» "pc_table"), .n (val% «main» "s59#4")], [],
         decide (σ (.n (val% «main» "s59#1")) ≠ 0)⟩,
       ⟨fn_idx% «main_loop6», [.n (val% «main» "pin#2"), .n (val% «main» "pc_slots_g"), .n (val% «main» "pc_table")], [],
         decide (σ (.n (val% «main» "pin#1")) ≠ 0)⟩] ++

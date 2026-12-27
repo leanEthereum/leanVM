@@ -164,7 +164,7 @@ theorem mainGoalsRE_rawP {T : List OpenedPcsClaim → Tree → Prop} {B : List O
   have hnl : (hRawP s w).length ≤ rP s w := pRaw_le hl.pcsStatementsHeld
   have hwj : ∀ j < (hRawP s w).length, (rawPD fs fp hn (hRawP s w)[0]).wj j = hWj s w j := fun j hj => by
     rw [hWj_of_lt hj]
-    exact congrArg RawPcsStatement.claims (List.getD_eq_getElem _ _ hj)
+    exact congrArg Prod.snd (List.getD_eq_getElem _ _ hj)
   have hG : RawPcsGoalsTBR fs cert (rawPD fs fp hn (hRawP s w)[0])
       (fun rd j t => (T (hWj s w j) t ∧ SameStreams (t.pops coreProgram rd) (Hints.pcsStatementHints (hWj s w j))) ∧
         t.Every (ExactAt coreProgram rd)) (fun j => B (hWj s w j)) := by
@@ -178,12 +178,11 @@ theorem mainGoalsRE_rawP {T : List OpenedPcsClaim → Tree → Prop} {B : List O
   have hP1 : 1 ≤ rP s w := by omega
   have e : (hm fs fp iv s w).lpArgs 1 = [1, gen ^ (hRawP s w).length, gen ^ (B1.Digest.slotCells * (rP s w - 1)),
       B1.Digest.markE * gen ^ ((hRawX s w).length + (hRawS s w).length),
-      gen ^ hPos iv s w fs fp 2, gen ^ etB (mK0 (hData iv s w) fs fp) * gen ^ winTabAt,
-      gen ^ hPos iv s w fs fp 3] := by
+      gen ^ hPos iv s w fs fp 2, gen ^ etB (mK0 (hData iv s w) fs fp) * gen ^ winTabAt] := by
     rw [← lastG_eq hP1, MainIn.lpArgs, hm_tabsW, hTab, pow_add (a := gen) (etB (mK0 (hData iv s w) fs fp))]
     rfl
   rw [e]
-  have hlen := plan_raw_length s.claims.pcs (w.pcsStatements.map (·.1)) (w.children.map (·.statement.claims.pcs))
+  have hlen := plan_raw_length s.claims.pcs (w.rawPcs.map (·.1)) (w.children.map (·.statement.claims.pcs))
   rw [List.length_map] at hlen
   refine h.monoValid fun rd _ _ t rets _ hv htot hT => ⟨⟨⟨?_, htot⟩, ?_⟩, ?_⟩
   · exact LpFrom.mono (fun _ _ h => h.1.1) _ _ t hT

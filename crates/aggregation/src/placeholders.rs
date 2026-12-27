@@ -1074,7 +1074,6 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     ph.set("PCS_MIN_VARIABLES", lean_pcs::MIN_VARIABLES);
     ph.set("PCS_MAX_VARIABLES", lean_pcs::MAX_VARIABLES);
     ph.set("PCS_MAX_CLAIMS", lean_pcs::MAX_CLAIMS_PER_STATEMENT);
-    ph.set("PCS_MAX_OPENINGS", super::node::MAX_RAW_LEAN_PCS_OPENINGS);
     // `h40`'s tags, padded to 32 bytes, two cells.
     for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
         let tag32 = lean_pcs::tag32(tag);

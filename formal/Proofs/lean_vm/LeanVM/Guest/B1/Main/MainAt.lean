@@ -268,9 +268,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     rw [allocs_append, allocs_append, Memory.allocs_inK, allocs_append, allocs_append, Memory.allocs_inK, pa1, pa2,
       pa3, pa4, pa5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, Sum.elim_inl, id, List.append_nil,
-      List.nil_append, List.cons_append, hv.oSize, hv.xSize, hv.sSize, hv.pSize, hv.daSize, hv.piSize,
+      List.nil_append, List.cons_append, hv.xSize, hv.sSize, hv.pSize, hv.daSize, hv.piSize,
       hv.freshSize, hv.carriedSize, hv.wSize,
-      logG_gen_pow (show m.nrp + 1 < 2 ^ 64 - 1 by omega),
       logG_gen_pow (show slotCells * (m.nlx + m.nxd) < 2 ^ 64 - 1 by simp only [slotCells]; omega),
       logG_gen_pow (show slotCells * (m.nls + m.nsd) < 2 ^ 64 - 1 by simp only [slotCells]; omega),
       logG_gen_pow (show slotCells * (m.npc + m.npd) < 2 ^ 64 - 1 by simp only [slotCells]; omega),
@@ -279,16 +278,15 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       logG_gen_pow (show 24 * m.nc < 2 ^ 64 - 1 by omega), logG_gen_pow (show m.nc + 1 < 2 ^ 64 - 1 by omega)]
     rfl
   -- the pointers
-  have oOp : σ (.n (val% «main» "pcs_opened")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by decide)]; rfl
   have o53 : σ (.n (val% «main» "lx_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 0 0 := by rw [hO (by decide)]; rfl
   have o56 : σ (.n (val% «main» "lean_sphincs_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 1 0 := by rw [hO (by decide)]; rfl
   have oPc : σ (.n (val% «main» "pc_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 2 0 := by rw [hO (by decide)]; rfl
-  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by decide)]; rfl
-  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by decide)]; rfl
-  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by decide)]; rfl
-  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by decide)]; rfl
-  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by decide)]; rfl
-  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 9 0 := by rw [hO (by decide)]; rfl
+  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by decide)]; rfl
+  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by decide)]; rfl
+  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by decide)]; rfl
+  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by decide)]; rfl
+  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by decide)]; rfl
+  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by decide)]; rfl
   have hbuf : (allocDsts (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s63#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
         (.inK (.n (val% «main» "s77#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
@@ -296,7 +294,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     rw [allocDsts_append, allocDsts_append, Memory.allocDsts_inK, allocDsts_append, allocDsts_append,
       Memory.allocDsts_inK, pd1, pd2, pd3, pd4, pd5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, List.append_nil, List.nil_append, List.cons_append,
-      oOp, o53, o56, oPc, o334, o365, o371, o377, o380, o402, gen_pow_eq_ofK]
+      o53, o56, oPc, o334, o365, o371, o377, o380, o402, gen_pow_eq_ofK]
     rfl
   -- the calls
   have cDa : (if m.nd = 1 then mDa else mDaZ).filterMap Main.Stmt.callS =
@@ -319,7 +317,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       pc5, mPre_calls, cDa, mMid_calls, cBr, mPost_calls]
     split <;> split <;> simp [Main.mkCall]
   -- the own data
-  have hzip : ∀ j < 10, ((mSizes d).getD j 0, (Memory.bases b0 (mSizes d)).getD j 0) ∈
+  have hzip : ∀ j < 9, ((mSizes d).getD j 0, (Memory.bases b0 (mSizes d)).getD j 0) ∈
       (mSizes d).zip (Memory.bases b0 (mSizes d)) := by
     intro j hj
     interval_cases j <;> simp [mSizes, Memory.bases]
@@ -327,7 +325,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
         (.inK (.n (val% «main» "s77#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) with hesd
-  have hown : ∀ j < 10, ∀ k < (mSizes d).getD j 0,
+  have hown : ∀ j < 9, ∀ k < (mSizes d).getD j 0,
       ownData cert fp b0 fn_idx% «main» (mSizes d) es ((Memory.bases b0 (mSizes d)).getD j 0 + k) :=
     fun j hj k hk => Or.inl ⟨_, hzip j hj, by simp only; omega, by simp only; omega⟩
   -- the callees
@@ -405,8 +403,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · show [σ (.n (val% «main» "s57#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_last_g")), σ (.n (val% «main» "sp_marks")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "s57#4"))] = _
         rw [hv.cRawS, hO (by decide), hv.sLast, hv.spMarks, hO (by decide), hv.tabsRawS]; rfl
       · rw [(q8 (by assumption)).1]; rfl
-      · show [σ (.n (val% «main» "s59#2")), σ (.n (val% «main» "meta[8]")), σ (.n (val% «main» "pc_last_g")), σ (.n (val% «main» "pc_marks")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "s59#4")), σ (.n (val% «main» "pcs_opened"))] = _
-        rw [hv.cRawP, hO (by decide), hv.pLast, hv.pcMarks, hO (by decide), hv.tabsRawP, hO (by decide)]
+      · show [σ (.n (val% «main» "s59#2")), σ (.n (val% «main» "meta[8]")), σ (.n (val% «main» "pc_last_g")), σ (.n (val% «main» "pc_marks")), σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "s59#4"))] = _
+        rw [hv.cRawP, hO (by decide), hv.pLast, hv.pcMarks, hO (by decide), hv.tabsRawP]
         rfl
       · rw [(q9 (by assumption)).1]; rfl
       · show [σ (.n (val% «main» "pin#2")), σ (.n (val% «main» "pc_slots_g")), σ (.n (val% «main» "pc_table"))] = _
@@ -539,48 +537,42 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     have hpk : d.pick ≤ d.nc := hb.pick
     have hmn : m.nc = d.nc := rfl
     have hmp : m.pick = d.pick := rfl
-    have h336 : σ (.n (val% «main» "own_da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 4 0 + 2 * m.nc) := by
+    have h336 : σ (.n (val% «main» "own_da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 3 0 + 2 * m.nc) := by
       rw [hv.ownDa, pow_add]; rfl
-    have h401 : σ (.n (val% «main» "da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 4 0 + 2 * m.pick) := by
+    have h401 : σ (.n (val% «main» "da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 3 0 + 2 * m.pick) := by
       rw [hv.daPtr, pow_add]; rfl
     simp only [List.mem_append] at hA
     rcases hA with h | h | h | h | h
     · rw [l1] at h
-      simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
-      rcases h with rfl | rfl
-      · exact ⟨_, by rw [oOp, limb0_gen_pow_mul], Or.inl (hown 3 (by norm_num) 0 (by simp [mSizes]))⟩
-      · have hop : σ (.n (val% «main» "s60#1")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 3 0 + m.nrp) := by
-          rw [hv.oN, pow_add]; rfl
-        refine ⟨_, by rw [hop, limb0_gen_pow_mul]; rfl,
-          Or.inl (hown 3 (by norm_num) m.nrp (by simp [mSizes]; rfl))⟩
+      exact absurd h (by simp)
     · rw [lDa] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
       · exact ⟨_, by rw [h336, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.nc + 0) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.nc + 0) (by simp [mSizes]; omega))⟩
       · exact ⟨_, by rw [h336, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.nc + 1) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.nc + 1) (by simp [mSizes]; omega))⟩
     · rw [l3] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
-      · exact ⟨_, by rw [o380, limb0_gen_pow_mul], Or.inl (hown 8 (by norm_num) 0 (by simp [mSizes]))⟩
-      · have h385 : σ (.n (val% «main» "s70#0")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 8 0 + m.nc) := by
+      · exact ⟨_, by rw [o380, limb0_gen_pow_mul], Or.inl (hown 7 (by norm_num) 0 (by simp [mSizes]))⟩
+      · have h385 : σ (.n (val% «main» "s70#0")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 7 0 + m.nc) := by
           rw [hv.wN, pow_add]; rfl
         refine ⟨_, by rw [h385, limb0_gen_pow_mul]; rfl,
-          Or.inl (hown 8 (by norm_num) m.nc (by simp [mSizes]; rfl))⟩
+          Or.inl (hown 7 (by norm_num) m.nc (by simp [mSizes]; rfl))⟩
     · split at h
       · rw [l4] at h
         simp only [List.map_map, List.mem_map, List.mem_range, Function.comp] at h
         obtain ⟨k, hk, rfl⟩ := h
-        exact ⟨_, by rw [o402, limb0_gen_pow_mul], Or.inl (hown 9 (by norm_num) k (by simp [mSizes]; omega))⟩
+        exact ⟨_, by rw [o402, limb0_gen_pow_mul], Or.inl (hown 8 (by norm_num) k (by simp [mSizes]; omega))⟩
       · rw [l5] at h; simp at h
     · rw [l6] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl
       · exact ⟨_, by rw [h401, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.pick + 0) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.pick + 0) (by simp [mSizes]; omega))⟩
       · exact ⟨_, by rw [h401, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.pick + 1) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.pick + 1) (by simp [mSizes]; omega))⟩
       · refine ⟨0, ?_, Or.inr (Or.inl (by norm_num))⟩
         rw [hv.h0, ← pow_zero gen, limb0_gen_pow_mul]
       · refine ⟨1, ?_, Or.inr (Or.inl (by norm_num))⟩

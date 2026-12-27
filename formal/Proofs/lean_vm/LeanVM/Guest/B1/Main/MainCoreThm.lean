@@ -25,9 +25,9 @@ import Mathlib.Tactic.Ring
 The evaluated block's equations (`Fwd.ev_spec`) give the oracle's values and the products, sums
 and constants the proof reads; the atoms hold block by block (`atoms_holds_stores`): the range
 checks and the counts' `assert_gpow` on the memory defined below the counts (`rc_side`), the reads
-of the last cell of the chain of the claims opened, the last running count, the
+of the last running count, the
 published DA digest and the header, the equality checks on the honest words, `top_limb(z)`'s
-`assert_in_k` and the direct DA check's `KECCAK` on words with zero top limbs and its zero slots; then the stores: the first cell of the chain of the claims opened, the first running count, the own DA digest (the checked
+`assert_in_k` and the direct DA check's `KECCAK` on words with zero top limbs and its zero slots; then the stores: the first running count, the own DA digest (the checked
 claim's, which its `KECCAK` computes, or zeros) and the leaf's deferred claim.
 -/
 
@@ -94,7 +94,7 @@ theorem keccak_isSome {σ : Val} {ins : List V} {f : KeccakFlags} (hl : ins.leng
 /-- `mTouches`, listed. -/
 theorem mTouches_eq : mTouches = [((val% «main» "s13#0"), 0), ((val% «main» "s14#0"), 1), ((val% «main» "s15#0"), 2),
     ((val% «main» "s16#0"), 3), ((val% «main» "s17#0"), 4), ((val% «main» "s18#0"), 5), ((val% «main» "s19#0"), 6),
-    ((val% «main» "s20#0"), 7), ((val% «main» "s21#0"), 8), ((val% «main» "s28#0"), (val% «main» "n_total_g"))] := by
+    ((val% «main» "s20#0"), 7), ((val% «main» "s28#0"), (val% «main» "n_total_g"))] := by
   decide
 
 set_option maxRecDepth 20000 in
@@ -183,10 +183,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       gM (val% «main» "pc_table_size~0") (val% «main» "pc_slots_g") (val% «main» "pc_slots_g") (by norm_num) (by norm_num) (mD rfl), vP,
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by simp only [slotCells]; ring)
-  have vOs : σ (.n (val% «main» "pcs_opened~1")) = gen ^ (m.nrp + 1) := by
-    rw [gM (val% «main» "pcs_opened~1") (val% «main» "meta[8]") (val% «main» "pcs_opened~0") (by norm_num) (by norm_num) (mD rfl), v8,
-      two (val% «main» "pcs_opened~0") (mD rfl), pow_succ]
-  have vOp : σ (.n (val% «main» "pcs_opened")) = m.aOp := by rw [hO (by decide)]; simp [mOrc]
   have g6 : ∀ d, Atom.const (.n d) (word 64 0) ∈ mDefAtoms → σ (.n d) = gen ^ slotCells := fun d h => by
     rw [gC d _ h]; exact word_two_pow (a := 6) (by decide)
   have mk1 : ∀ d, Atom.const (.n d) (word 1 0 1) ∈ mDefAtoms → σ (.n d) = markE := fun d h => gC d _ h
@@ -206,11 +202,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       mk1 (val% «main» "sp_marks~0") (mD rfl), v2]
   have vPm : σ (.n (val% «main» "pc_marks")) = markE * gen ^ (m.nrx + m.nrs) := by
     rw [gM (val% «main» "pc_marks") (val% «main» "sp_marks") (val% «main» "meta[5]") (by norm_num) (by norm_num) (mD rfl), vMk, v5, mul_assoc, ← pow_add]
-  have vON : σ (.n (val% «main» "s60#1")) = m.aOp * gen ^ m.nrp := by
-    rw [gM (val% «main» "s60#1") (val% «main» "pcs_opened") (val% «main» "meta[8]") (by norm_num) (by norm_num) (mD rfl), vOp, v8]
-  have vMax : σ (.n (val% «main» "s60#0")) = gen ^ pcsMaxOpenings := by
-    rw [gC (val% «main» "s60#0") (word (2 ^ pcsMaxOpenings) 0) (mD rfl)]
-    exact word_two_pow (by decide)
   have vDa : σ (.n (val% «main» "da_digests")) = m.aDa := by rw [hO (by decide)]; simp [mOrc]
   have v409 : σ (.n (val% «main» "written")) = m.a409 := by rw [hO (by decide)]; simp [mOrc]
   have vpick : σ (.n (val% «main» "da_pick")) = gen ^ m.pick := by rw [hO (by decide)]; simp [mOrc]
@@ -271,8 +262,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     rcases (hD _ h : Good rd mStores (mOrc m) σ (.load _ _ _)) with h | h
     · exact absurd (by rw [mStores_eq] at h; exact h) hn
     · rw [h, Digest.rdAt_of_load hv]
-  have rOp : σ (.n (val% «main» "s60#2")) = gen ^ m.opened :=
-    rdL (val% «main» "s60#2") (val% «main» "s60#1") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [vON]; exact hm.oN)
   have r437 : σ (.n (val% «main» "s70#1")) = markE * gen ^ m.total :=
     rdL (val% «main» "s70#1") (val% «main» "s70#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
@@ -343,12 +332,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [hk] at hlt
       simp only [rcPairs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hp
       rcases hp with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] at hg ⊢ <;> rw [h2] at hlt
+      · exact rc_side hl v8 (by rw [gC (val% «main» "s21#0") (word 2 0) (mD rfl), word_g1]) hb.rp
+          (by omega) hlt hg
       · exact rc_side hl v9 (by rw [gC (val% «main» "s22#0") (word 4294967296 0) (mD rfl), word_g32]) hb.nc
           (by omega) hlt hg
       · exact rc_side hl v10 (by rw [gC (val% «main» "s23#0") (word 2 0) (mD rfl), word_g1]) hb.nd
           (by omega) hlt hg
-      · exact rc_side hl rOp vMax hb.opened (by have : pcsMaxOpenings ≤ 32 := by decide
-                                                omega) hlt hg
       · exact rc_side hl vpick v9 hb.pick (by have := hb.nc; omega) hlt hg
     | load d p o =>
       simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq] at hok
@@ -358,9 +347,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [hd, hp] at hnS ⊢
       simp only [Side]
       simp only [hnS, ↓reduceIte]
-      rcases hl' with ((⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ |
-          ⟨e1, e2, rfl⟩) | hs) | hs
-      · rw [e2, vON]; exact ⟨hm.oN.1, by rw [hm.oN.2]; rfl⟩
+      rcases hl' with ((⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩) |
+          hs) | hs
       · rw [e2, v436]; exact ⟨hm.wN.1, by rw [hm.wN.2]; rfl⟩
       · rw [e2, v448]
         have h := hm.dap 0 (by simp [digestCells])
@@ -371,8 +359,8 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       · rw [e2, v480]; exact ⟨hm.h0.1, by rw [hm.h0.2]; rfl⟩
       · rw [e2, v484]; exact ⟨hm.h1.1, by rw [hm.h1.2]; rfl⟩
       all_goals exfalso; apply hnS; rw [mStores_eq]
-      · rcases hs with ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ |
-          ⟨e1, e2, rfl⟩ <;> rw [e1, e2] <;> simp [mStoresL]
+      · rcases hs with ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ | ⟨e1, e2, rfl⟩ <;>
+          rw [e1, e2] <;> simp [mStoresL]
       · obtain ⟨e1, ⟨e3, e2⟩ | ⟨rfl, e2⟩⟩ := hs
         · rw [e1, e2]
           simp only [mStoresL, List.mem_append, List.mem_map, List.mem_range]
@@ -394,7 +382,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [hp]
       simp only [Side]
       rcases hl' with ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ | ⟨-, e2⟩ |
-        ⟨-, e2⟩ | ⟨-, e2⟩
+        ⟨-, e2⟩
       · rw [e2, v0]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.lx⟩
       · rw [e2, v1]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.xd⟩
       · rw [e2, v2]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.rx⟩
@@ -403,7 +391,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       · rw [e2, v5]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.rs⟩
       · rw [e2, v6]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.pc⟩
       · rw [e2, v7]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.pd⟩
-      · rw [e2, v8]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.rp⟩
       · rw [e2, v42]; exact ⟨gen_pow_isInK _, by rw [gpow_mul_zero]; exact hl _ hb.total⟩
     | assertEq x y =>
       simp only [mSideOk, decide_eq_true_eq, List.mem_cons, Prod.mk.injEq, List.not_mem_nil,
@@ -466,11 +453,9 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       (fun _ a ha haS => ?_)
     have := mem_storesIn sB ha haS
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
-    rcases this with rfl | rfl
-    · show LoadHolds rd (σ (.n (val% «main» "pcs_opened"))) 0 (σ (.n (val% «main» "s58#0")))
-      rw [vOp, one (val% «main» "s58#0") (mD rfl)]; exact hm.o0
-    · show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s68#0")))
-      rw [v409, v432]; exact hm.w0
+    subst this
+    show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s68#0")))
+    rw [v409, v432]; exact hm.w0
   have mB1 : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mPre ++ mMid ++ mPost) →
       ∀ a ∈ atomsIn P, a.Holds rd σ := fun hP a ha => hB1 a (Digest.mem_atomsIn (hP _ (Digest.atom_mem_of_atomsIn ha)))
   have hDa : m.nd = 1 → ∀ a ∈ atomsIn mDa, a.Holds rd σ := by
@@ -550,7 +535,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   exact ⟨mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
-    hDa, hDaZ, hLeaf, hAgg, horc, v40, v41, vP, v42, v51, v54, vPs, vOs,
+    hDa, hDaZ, hLeaf, hAgg, horc, v40, v41, vP, v42, v51, v54, vPs,
     gd (val% «main» "s49#1") (val% «main» "s49#0") 1 _ (mD rfl) (mD rfl) v1, one (val% «main» "s49#2") (mD rfl),
     gd (val% «main» "s50#1") (val% «main» "s50#0") 4 _ (mD rfl) (mD rfl) v4, one (val% «main» "s50#2") (mD rfl),
     gd (val% «main» "s51#1") (val% «main» "s51#0") 7 _ (mD rfl) (mD rfl) v7, one (val% «main» "s51#2") (mD rfl),
@@ -559,7 +544,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     gd (val% «main» "s57#1") (val% «main» "s57#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s57#2") (mD rfl),
     w44,
     gd (val% «main» "s59#1") (val% «main» "s59#0") 8 _ (mD rfl) (mD rfl) v8, one (val% «main» "s59#2") (mD rfl),
-    w59, vON,
+    w59,
     gd (val% «main» "pin#1") (val% «main» "pin#0") (val% «main» "pc_slots_g") _ (mD rfl) (mD rfl) vP, one (val% «main» "pin#2") (mD rfl),
     wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
