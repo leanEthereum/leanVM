@@ -1,12 +1,20 @@
-//! The prover as the shared crates (`aggregation`, `lean_vm`) run it, through `dispatch::TieredProver`.
+//! The prover as the shared crates (`aggregation`, `lean_pcs`, `lean_vm`) run it, through `dispatch::TieredProver`.
 
 use crate::cpu::{self, from_scalar, to_scalar};
-use primitives::cast_slice;
+use fiat_shamir_prover::ProverState;
+use pcs::merkle::Shake256_320;
+use pcs::stack_open::{StackClaim, open_points};
+use pcs::whir::{ProverData, commit_oracle};
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8, Weights8, dot_base};
-use verifier::E;
+use primitives::multilinear::mle_eval_par;
+use primitives::{cast_slice, cast_vec};
+use verifier::{E, WhirConfig};
 
 /// The prover, as compiled for one set of target features: the build's own, or a CPU tier's (`crates/tiers`).
 pub struct BaseProver;
+
+/// Words committed in a Merkle tree of SHAKE256-320 ([`BaseProver::commit_shake`]).
+pub struct ShakeOracle(ProverData<40, Shake256_320>);
 
 /// Rows [`BaseProver::combine_rows`] adds into its accumulators between two reads of them.
 const GROUP: usize = 8;
@@ -99,5 +107,49 @@ impl BaseProver {
         let rows: &[F64] = cast_slice(rows);
         let rows: Vec<&[F64]> = rows.chunks(weights.len()).collect();
         parallel::map_collect(rows.len(), |i| to_scalar(&dot_base(&packed, rows[i]).reduce()))
+    }
+
+    /// Commits to `words`, `2^n` words of `K`, at the code rate `2^-log_inv_rate`, in a Merkle tree of SHAKE256-320.
+    ///
+    /// # Panics
+    ///
+    /// If the number of words is not a power of two, or is too small for the first fold.
+    pub fn commit_shake(words: &[u64], log_inv_rate: usize) -> (ShakeOracle, [u8; 40]) {
+        assert!(words.len().is_power_of_two(), "2^n words");
+        let oracle = commit_oracle(cast_slice(words), words.len().ilog2() as usize, log_inv_rate);
+        let root = oracle.root();
+        (ShakeOracle(oracle), root)
+    }
+
+    /// The value at `point` of the multilinear extension of `words`, `2^point.len()` words of `K`.
+    ///
+    /// # Panics
+    ///
+    /// If there are more words.
+    pub fn mle_eval(words: &[u64], point: &[E]) -> E {
+        let point: Vec<F192> = point.iter().copied().map(from_scalar).collect();
+        to_scalar(&mle_eval_par(cast_slice(words), &point))
+    }
+}
+
+impl ShakeOracle {
+    /// Opens `words`, committed in this oracle, at both `claims`, each a point and the value there, in one WHIR
+    /// opening on `config`. The transcript starts from `seed`, its IV then its public input, and its first challenge
+    /// batches the second claim.
+    ///
+    /// # Panics
+    ///
+    /// If a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+    pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
+        let mut ps = ProverState::new(seed[0], seed[1]);
+        let epsilon = ps.sample();
+        let claims = claims.map(|(point, value)| StackClaim::Point {
+            offset: 0,
+            low_point: point.iter().copied().map(from_scalar).collect(),
+            value: from_scalar(value),
+        });
+        let scalars = [F192::ONE, epsilon];
+        open_points(&mut ps, config, self.0, cast_vec(words), &claims, &scalars).expect("a grind finds a nonce");
+        ps.into_proof()
     }
 }

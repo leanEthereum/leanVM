@@ -53,7 +53,7 @@ use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
-use super::whir::ProverData;
+use super::whir::{ProverData, TreeHash};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
@@ -133,22 +133,22 @@ impl RingSwitchOpen {
 /// run, reusing the caller's [`super::whir::commit`] output as L0.
 ///
 /// `stack` is the committed message (not stored in [`ProverData`]), consumed: it goes once nothing reads it, after
-/// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
-/// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
+/// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^config.log_n`-word stack
+/// truncated to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
 /// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
 ///
 /// # Errors
 ///
-/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-pub fn open_batch_mixed_whir_stacked(
+/// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
-    log_n: usize,
     stack: Vec<F64>,
-    prover_data: ProverData,
+    prover_data: ProverData<N, H>,
     config: &WhirConfig,
     point_claims: &[StackClaim],
     ring: &RingSwitchOpen,
 ) -> Result<(), GrindFailed> {
+    let log_n = config.log_n;
     let qkeccak_len = 1usize << ring.qkeccak_vars();
     assert!(
         ring.offset.is_multiple_of(qkeccak_len),
@@ -220,7 +220,46 @@ pub fn open_batch_mixed_whir_stacked(
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
-    super::whir::recursive_prover_with_prepared_basis(config, log_n, stack, initial_basis, target, prover_data, ps)
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
+}
+
+/// Open the stack `stack`, committed in `prover_data`, at the point `claims`, batched with `scalars`, in one WHIR
+/// opening on `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their
+/// values.
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open_points<const N: usize, H: TreeHash<N>>(
+    ps: &mut ProverState,
+    config: &WhirConfig,
+    prover_data: ProverData<N, H>,
+    stack: Vec<F64>,
+    claims: &[StackClaim],
+    scalars: &[F192],
+) -> Result<(), GrindFailed> {
+    let log_n = config.log_n;
+    assert!(
+        claims.len() <= MAX_STACKED_CLAIMS,
+        "at most MAX_STACKED_CLAIMS stacked claims"
+    );
+    assert!(
+        claims.iter().all(|c| c.range().1 <= 1 << log_n),
+        "every claim must live inside the stack"
+    );
+    let target = claims
+        .iter()
+        .zip(scalars)
+        .map(|(claim, &scalar)| scalar * claim.value())
+        .sum();
+    let ring = RingSwitchOpen {
+        offset: 0,
+        claims: Vec::new(),
+    };
+    let lane_vars = log_n - config.folds[0];
+    let initial_basis = tracing::info_span!("Basis")
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+    super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
 }
 
 // ---------------------------------------------------------------------------

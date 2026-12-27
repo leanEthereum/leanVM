@@ -82,7 +82,7 @@ mavenPublishing {
     coordinates(group.toString(), "lean-pq", version.toString())
     pom {
         name = "lean-pq"
-        description = "Java bindings for leanXMSS and leanSPHINCS post-quantum signatures and their leanVM aggregation"
+        description = "Java bindings for leanXMSS and leanSPHINCS post-quantum signatures, leanPCS commitments and their leanVM aggregation"
         url = "https://github.com/leanEthereum/leanVM/tree/main/bindings/java"
         licenses {
             license {

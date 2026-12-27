@@ -1,4 +1,4 @@
-"""`child_claim_list_digest`'s rules: its count by its walks' shapes (`scripts/count`, `Budget/L5Count.lean`)."""
+"""`child_claim_list_digest`'s rules: its count by its walks' shapes (`scripts/count`, `Budget/KidLoopsCount.lean`)."""
 
 from sigseed import cell, num, ex, run, sig
 from fnrules import guest_const as _gc

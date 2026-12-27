@@ -1,4 +1,5 @@
-//! Recursive aggregation of leanXMSS and leanSPHINCS signatures into one leanVM proof.
+//! Recursive aggregation of leanXMSS and leanSPHINCS signatures and of leanPCS opening proofs into one
+//! leanVM proof.
 //!
 //! It is the argument-based multi-signature of Drake, Khovratovich, Kudinov and Wagner.
 //!
@@ -6,8 +7,8 @@
 //! - Construction 4: an aggregate is a succinct argument of knowledge of every signature.
 //! - Theorem 2: it is as unforgeable as the signatures, given adaptive knowledge soundness.
 //!
-//! An encoded aggregate is the proof alone: the claims travel separately, and a receiver checks
-//! the proof against the claims it expects.
+//! An encoded aggregate is the proof alone: the claims and the leanPCS statements travel separately,
+//! and a receiver checks the proof against those it expects.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -15,13 +16,13 @@ use std::mem::MaybeUninit;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
 use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
 
-use crate::{sphincs, xmss, Error, Message};
+use crate::{leanpcs, sphincs, xmss, Error, Message};
 
 /// The most children one aggregation recurses over. The size budget admits fewer.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
@@ -43,20 +44,47 @@ const KEEP: std::time::Duration = std::time::Duration::from_secs(12);
 static MEMORY: Mutex<Option<Release>> = Mutex::new(None);
 
 /// A release that waits [`KEEP`], unless dropping `cancel` cancels it.
-struct Release {
+pub(crate) struct Release {
     thread: JoinHandle<()>,
     cancel: Sender<()>,
 }
 
 /// Locks [`MEMORY`], after cancelling the pending release, or waiting for it to end if it already
 /// runs.
-fn memory() -> MutexGuard<'static, Option<Release>> {
+pub(crate) fn memory() -> MutexGuard<'static, Option<Release>> {
     let mut memory = lock(&MEMORY);
-    if let Some(Release { thread, cancel }) = memory.take() {
-        drop(cancel);
-        let _ = thread.join();
-    }
+    cancel_release(&mut memory);
     memory
+}
+
+/// Cancels the pending release, or waits for it to end if it already runs. Returns whether there
+/// was one.
+fn cancel_release(memory: &mut Option<Release>) -> bool {
+    let Some(Release { thread, cancel }) = memory.take() else {
+        return false;
+    };
+    drop(cancel);
+    let _ = thread.join();
+    true
+}
+
+/// Starts the release again once memory was freed outside a prover call, as when a leanPCS
+/// commitment is dropped unopened. It never waits for a prover call.
+pub(crate) fn release_freed() {
+    // A forked child has none of the parent's threads, and its own memory only.
+    if unclaimed_or_ours(&POOL_OWNER).is_err() {
+        return;
+    }
+    let mut memory = match MEMORY.try_lock() {
+        Ok(memory) => memory,
+        Err(TryLockError::Poisoned(memory)) => memory.into_inner(),
+        // A prover call runs: its end starts the release.
+        Err(TryLockError::WouldBlock) => return,
+    };
+    // No release after `warm_memory`: the memory stays for the next prover call.
+    if cancel_release(&mut memory) {
+        *memory = release_later();
+    }
 }
 
 /// The process that started the pool, and the one building the guest (`BUILT` once built), each
@@ -92,8 +120,8 @@ pub fn set_low_memory(on: bool) {
 }
 
 /// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
-/// seconds after that aggregation ends. Call [`setup`] first to choose the thread count. Does
-/// nothing on Windows.
+/// seconds after the next aggregation or leanPCS `commit` or `open` ends. Call [`setup`] first to
+/// choose the thread count. Does nothing on Windows.
 ///
 /// # Errors
 ///
@@ -121,7 +149,7 @@ pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     })
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -139,8 +167,9 @@ fn touch(buffer: &mut [MaybeUninit<u8>]) {
     std::hint::black_box(&chunks);
 }
 
-/// Holds [`MEMORY`] during an aggregation, and starts the release when it ends, even on failure.
-struct Proving(MutexGuard<'static, Option<Release>>);
+/// Holds [`MEMORY`] during a prover call (an aggregation, a leanPCS `commit` or `open`), and starts
+/// the release when it ends, even on failure.
+pub(crate) struct Proving(pub(crate) MutexGuard<'static, Option<Release>>);
 
 impl Drop for Proving {
     fn drop(&mut self) {
@@ -172,7 +201,7 @@ fn release_later() -> Option<Release> {
 }
 
 /// Builds the guest and starts the pool, on the library's thread: the pool's dispatcher.
-fn start(threads: usize) -> Result<usize, Error> {
+pub(crate) fn start(threads: usize) -> Result<usize, Error> {
     build_guest()?;
     Ok(*POOL.get_or_init(|| {
         lean_vm::setup(threads);
@@ -220,14 +249,19 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
     }
 }
 
-/// Proves raw signatures and child aggregates together as one aggregate.
+/// Proves raw signatures, raw leanPCS opening proofs and child aggregates together as one aggregate.
 ///
 /// ```text
-///     claims(result) = claims(children) + claims(raw inputs)
-///                      sorted, one entry per (public key, message)
+///     claims(result)     = claims(children) + claims(raw inputs)
+///                          sorted, one entry per (public key, message)
+///     statements(result) = statements(children) + the statement of the raw opening proofs' claims
+///                          sorted, one entry per statement
 /// ```
 ///
-/// - Raw signatures are verified first, so a bad one is named by its index.
+/// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
+///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
+///   statements, aggregate each on its own and pass the aggregates as children.
+/// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
 ///   holds the raw signatures' verification, as [`xmss::PublicKey::verify`] and
@@ -236,7 +270,9 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// # Errors
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
+/// - Fails when `leanpcs_opening_proofs` holds more than 16 opening proofs.
 /// - Fails when a raw signature does not verify, naming its list and index.
+/// - Fails when a raw leanPCS opening proof does not verify, naming its index.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
 /// - Fails when the library's thread does not start.
@@ -244,28 +280,37 @@ pub fn aggregate(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, None)
+    prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
 }
 
-/// [`aggregate`], but the result proves exactly these claims, in any order, a repeat counting once. Raw signatures
-/// whose claims it drops are still verified and proven.
+/// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any
+/// order, a repeat counting once. Raw signatures and raw opening proofs whose claims and statements
+/// it drops are still verified and proven.
 ///
 /// # Errors
 ///
-/// As [`aggregate`]'s, and the prover rejects no claims, or a claim the inputs do not cover.
+/// As [`aggregate`]'s, and the prover rejects no claims and no statements, or one the inputs do not cover.
 pub fn aggregate_only(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    leanpcs_statements: &[leanpcs::Statement],
 ) -> Result<Aggregate, Error> {
     prove(
         children,
         xmss,
         sphincs,
-        Some(statement(xmss_claims, sphincs_claims)),
+        leanpcs_opening_proofs,
+        Some(exact_claims(
+            xmss_claims,
+            sphincs_claims,
+            leanpcs_statements,
+        )),
     )
 }
 
@@ -273,6 +318,7 @@ fn prove(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
+    leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
@@ -284,6 +330,9 @@ fn prove(
             max: MAX_CHILDREN,
         });
     }
+    let leanpcs_statement = (!leanpcs_opening_proofs.is_empty())
+        .then(|| leanpcs::statement_of(leanpcs_opening_proofs.iter().map(|(claim, _)| claim)))
+        .transpose()?;
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
     for (index, (public_key, message, signature)) in xmss.iter().enumerate() {
         public_key
@@ -298,6 +347,7 @@ fn prove(
             .verify(message, signature)
             .map_err(|_| Error::InvalidSphincsInput { index })?;
     }
+    leanpcs::verify_opening_proofs(leanpcs_opening_proofs)?;
     let children: Vec<_> = children
         .iter()
         .map(|child| (child.claims.clone(), child.proof.clone()))
@@ -310,6 +360,10 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
+    let leanpcs_opening_proofs: Vec<_> = leanpcs_opening_proofs
+        .iter()
+        .map(|(claim, opening_proof)| (claim.0.clone(), opening_proof.clone()))
+        .collect();
     // `start` fixes the thread count, so a request the prover refuses for its claims fails first.
     let claims = published(
         xmss.iter().map(|(key, message, _)| (*key, *message)),
@@ -319,6 +373,10 @@ fn prove(
         sphincs.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
         only.as_ref().map(|claims| &claims.lean_sphincs[..]),
+    )? + published(
+        leanpcs_statement.into_iter(),
+        children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
+        only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;
     if claims == 0 {
         return Err(invalid_input("nothing to publish"));
@@ -328,12 +386,18 @@ fn prove(
         let _proving = Proving(memory());
         let output = only.as_ref().map_or(OutputClaims::All, OutputClaims::Only);
         // No DA blobs.
-        let (claims, proof) =
-            lean_vm::aggregate(&children, xmss, sphincs, None, output, LOG_INV_RATE).map_err(
-                |reason| Error::Aggregation {
-                    reason: reason.to_string(),
-                },
-            )?;
+        let (claims, proof) = lean_vm::aggregate(
+            &children,
+            xmss,
+            sphincs,
+            leanpcs_opening_proofs,
+            None,
+            output,
+            LOG_INV_RATE,
+        )
+        .map_err(|reason| Error::Aggregation {
+            reason: reason.to_string(),
+        })?;
         Ok(Aggregate { claims, proof })
     })
 }
@@ -354,7 +418,7 @@ static LIBRARY: Mutex<Option<Sender<Job>>> = Mutex::new(None);
 /// stack may be small, as a JVM's or a musl thread's. A panic resumes on the caller.
 ///
 /// Claims the pool first, so that a process forked since, which has no such thread, fails.
-fn on_library_thread<T: Send + 'static>(
+pub(crate) fn on_library_thread<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
     claim(&POOL_OWNER)?;
@@ -393,7 +457,9 @@ fn library() -> Result<Sender<Job>, Error> {
 /// Runs `f` on a thread of its own, with a [`STACK`] stack, and waits for it, so that the caller's
 /// stack may be small. A panic resumes on the caller. Verifications run there, not on the library's
 /// thread, so that they run in parallel and never wait for an aggregation.
-fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result<T, Error> {
+pub(crate) fn on_own_thread<T: Send>(
+    f: impl FnOnce() -> Result<T, Error> + Send,
+) -> Result<T, Error> {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .name("lean-pq".to_owned())
@@ -406,12 +472,12 @@ fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result
     })
 }
 
-/// How many claims a proof of the request publishes: `only`, which the inputs must cover, or every
-/// claim they cover. Fails as the prover does.
-fn published<'a, K: Ord + Copy + 'a>(
-    raw: impl Iterator<Item = (K, Message)>,
-    children: impl Iterator<Item = &'a [(K, Message)]>,
-    only: Option<&[(K, Message)]>,
+/// How many claims of one list a proof of the request publishes: `only`, which the inputs must
+/// cover, or every claim they cover. Fails as the prover does.
+fn published<'a, T: Ord + Copy + 'a>(
+    raw: impl Iterator<Item = T>,
+    children: impl Iterator<Item = &'a [T]>,
+    only: Option<&[T]>,
 ) -> Result<usize, Error> {
     let covered: BTreeSet<_> = raw.chain(children.flatten().copied()).collect();
     match only {
@@ -430,11 +496,14 @@ fn invalid_input(reason: &'static str) -> Error {
     }
 }
 
-/// A verified recursive proof that each listed public key signed its message.
+/// A verified recursive proof that each listed public key signed its message, and that each listed
+/// leanPCS statement is the statement of a list of claims whose opening proofs all verified.
 ///
-/// - Every value was either proven here or decoded and verified against the claims it lists.
+/// - Every value was either proven here or decoded and verified against the claims and the
+///   statements it lists.
 /// - A claim names a public key and a message, never the leaf index used.
-/// - Its encoding is the proof alone: send the claims alongside, or let the receiver rebuild them.
+/// - Its encoding is the proof alone: send the claims and the statements alongside, or let the
+///   receiver rebuild them.
 #[derive(Clone)]
 pub struct Aggregate {
     claims: AggregateClaims,
@@ -442,14 +511,15 @@ pub struct Aggregate {
 }
 
 impl Aggregate {
-    /// Verifies that a proof proves exactly these claims, and returns it as an aggregate.
+    /// Verifies that a proof proves exactly these claims and these leanPCS statements, and returns it
+    /// as an aggregate.
     ///
-    /// The claims may come in any order, and a repeated claim counts once. The proof is verified on a
-    /// thread of its own: the caller's stack does not matter.
+    /// The claims and the statements may come in any order, and a repeated one counts once. The proof
+    /// is verified on a thread of its own: the caller's stack does not matter.
     ///
     /// # Errors
     ///
-    /// - Fails when the bytes are not a proof of exactly these claims.
+    /// - Fails when the bytes are not a proof of exactly these claims and statements.
     /// - Fails in a process forked while its parent was building the aggregation guest.
     /// - Fails with [`Error::Thread`] when the verifying thread does not start: a resource failure,
     ///   not an invalid aggregate.
@@ -457,8 +527,9 @@ impl Aggregate {
         bytes: &[u8],
         xmss_claims: &[(xmss::PublicKey, Message)],
         sphincs_claims: &[(sphincs::PublicKey, Message)],
+        leanpcs_statements: &[leanpcs::Statement],
     ) -> Result<Self, Error> {
-        let claims = statement(xmss_claims, sphincs_claims);
+        let claims = exact_claims(xmss_claims, sphincs_claims, leanpcs_statements);
         on_own_thread(|| {
             build_guest()?;
             let proof = AggregateProof::from_bytes(bytes).ok_or(Error::MalformedAggregate)?;
@@ -512,6 +583,12 @@ impl Aggregate {
             .map(|&(key, message)| (sphincs::PublicKey(key), message))
             .collect()
     }
+
+    /// Returns the proven leanPCS statements, strictly sorted by their bytes.
+    #[must_use]
+    pub fn leanpcs_statements(&self) -> Vec<leanpcs::Statement> {
+        self.claims.lean_pcs.clone()
+    }
 }
 
 impl fmt::Debug for Aggregate {
@@ -521,14 +598,16 @@ impl fmt::Debug for Aggregate {
         f.debug_struct("Aggregate")
             .field("xmss_claims", &self.claims.lean_xmss.len())
             .field("sphincs_claims", &self.claims.lean_sphincs.len())
+            .field("leanpcs_statements", &self.claims.lean_pcs.len())
             .finish_non_exhaustive()
     }
 }
 
-/// The statement proving exactly these claims: each list strictly sorted, as a proof lists them.
-fn statement(
+/// Exactly these claims and statements: each list strictly sorted, as a proof lists them.
+fn exact_claims(
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
+    leanpcs_statements: &[leanpcs::Statement],
 ) -> AggregateClaims {
     AggregateClaims {
         lean_xmss: sorted_claims(xmss_claims.iter().map(|(key, message)| (key.0, *message))),
@@ -537,12 +616,13 @@ fn statement(
                 .iter()
                 .map(|(key, message)| (key.0, *message)),
         ),
-        // These bindings neither make nor accept leanDA blob commitments.
+        lean_pcs: sorted_claims(leanpcs_statements.iter().copied()),
+        // These bindings neither make nor accept LeanDA blob commitments.
         da_commitment: None,
     }
 }
 
-fn sorted_claims<K: Ord>(claims: impl Iterator<Item = (K, Message)>) -> Vec<(K, Message)> {
+fn sorted_claims<T: Ord>(claims: impl Iterator<Item = T>) -> Vec<T> {
     let mut claims: Vec<_> = claims.collect();
     claims.sort_unstable();
     claims.dedup();

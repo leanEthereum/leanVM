@@ -91,6 +91,16 @@ structure TabsSmall (T : CellTabs) : Prop where
   l0Row : Small T.l0Row
   l0Rows : Small T.l0Rows
   oqFnFirst : Small T.oqFnFirst
+  leanPcsWords : Small T.leanPcsWords
+  leanPcsLevelWords : Small T.leanPcsLevelWords
+  leanPcsTreeWords : Small T.leanPcsTreeWords
+  leanPcsQueriesWords : Small T.leanPcsQueriesWords
+  leanPcsLoopWords : Small T.leanPcsLoopWords
+  leanPcsLeaf0Row : Small T.leanPcsLeaf0Row
+  leanPcsLeaf1Row : Small T.leanPcsLeaf1Row
+  leanPcsPathWords : Small T.leanPcsPathWords
+  leanPcsWindowWords : Small T.leanPcsWindowWords
+  leanPcsPartWords : Small T.leanPcsPartWords
 
 theorem cellTabs_small : TabsSmall cellTabs where
   main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
@@ -113,6 +123,16 @@ theorem cellTabs_small : TabsSmall cellTabs where
   l0Row := small_of_all (l := Guest.Sites.l0RowCellsCells) (by decide +kernel)
   l0Rows := small_of_all (l := Guest.Sites.l0RowsCellsCells) (by decide +kernel)
   oqFnFirst := small_of_all (l := Guest.Sites.oqFnFirstCells) (by decide +kernel)
+  leanPcsWords := small_of_all (l := Guest.Sites.leanPcsWordsCells) (by decide +kernel)
+  leanPcsLevelWords := small_of_all (l := Guest.Sites.leanPcsLevelWordsCells) (by decide +kernel)
+  leanPcsTreeWords := small_of_all (l := Guest.Sites.leanPcsTreeWordsCells) (by decide +kernel)
+  leanPcsQueriesWords := small_of_all (l := Guest.Sites.leanPcsQueriesWordsCells) (by decide +kernel)
+  leanPcsLoopWords := small_of_all (l := Guest.Sites.leanPcsLoopWordsCells) (by decide +kernel)
+  leanPcsLeaf0Row := small_of_all (l := Guest.Sites.leanPcsLeaf0RowCells) (by decide +kernel)
+  leanPcsLeaf1Row := small_of_all (l := Guest.Sites.leanPcsLeaf1RowCells) (by decide +kernel)
+  leanPcsPathWords := small_of_all (l := Guest.Sites.leanPcsPathWordsCells) (by decide +kernel)
+  leanPcsWindowWords := small_of_all (l := Guest.Sites.leanPcsWindowWordsCells) (by decide +kernel)
+  leanPcsPartWords := small_of_all (l := Guest.Sites.leanPcsPartWordsCells) (by decide +kernel)
 
 end
 

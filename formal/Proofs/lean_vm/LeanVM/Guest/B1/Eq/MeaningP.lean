@@ -169,12 +169,12 @@ def MeaningFoldFinalMsg (n : ℕ) (rd : Reader) : List E → List E → Prop
       ReadsAt rd point ps ∧ rets = [multilinearEval m ps]
   | _, _ => False
 
-/-- The specializations' names, `fold_final_msg__L{n}`, `2 ≤ n ≤ 5`. -/
+/-- The specializations' names, `fold_final_msg__L{n}`, `1 ≤ n ≤ 5`. -/
 def foldFinalMsgNames : List (FnId × ℕ) :=
-  [(fn_idx% «fold_final_msg__L2», 2), (fn_idx% «fold_final_msg__L3», 3), (fn_idx% «fold_final_msg__L4», 4),
-    (fn_idx% «fold_final_msg__L5», 5)]
+  [(fn_idx% «fold_final_msg__L1», 1), (fn_idx% «fold_final_msg__L2», 2), (fn_idx% «fold_final_msg__L3», 3),
+    (fn_idx% «fold_final_msg__L4», 4), (fn_idx% «fold_final_msg__L5», 5)]
 
-/-- `fold_final_msg__L{n}`'s core IR is its meaning, `2 ≤ n ≤ 5`. -/
+/-- `fold_final_msg__L{n}`'s core IR is its meaning, `1 ≤ n ≤ 5`. -/
 def fold_final_msg_SpecP (P : Program) : Prop :=
   ∀ p ∈ foldFinalMsgNames, ∀ (rd : Reader) (args rets : List E),
     P.Rel rd p.1 args rets ↔ MeaningFoldFinalMsg p.2 rd args rets

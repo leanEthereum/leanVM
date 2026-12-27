@@ -1,6 +1,6 @@
 const native = require('./index.js')
 
-const { Aggregate, SphincsSecretKey, VrfKey, XmssSecretKey } = native
+const { Aggregate, LeanpcsCommitted, SphincsSecretKey, VrfKey, XmssSecretKey } = native
 
 // A native call that refuses an argument (a BigInt leaf index, a seed of the wrong type) throws before it
 // returns its Promise: these reject instead, as the types promise.
@@ -47,14 +47,18 @@ VrfKey.fromCacheBytes = rejecting(native.vrfKeyFromCacheBytes)
 const setup = rejecting(native.setup)
 const warmMemory = rejecting(native.warmMemory)
 
+const leanpcsCommit = rejecting(native.leanpcsCommit)
+LeanpcsCommitted.prototype.open = rejecting(LeanpcsCommitted.prototype.open)
+
 Aggregate.fromBytes = async function fromBytes(data, claims) {
-  const { xmss = [], sphincs = [] } = claims ?? {}
-  return native.aggregateFromBytes(data, xmss, sphincs)
+  const { xmss = [], sphincs = [], leanpcsStatements = [] } = claims ?? {}
+  return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs)
-  return native.aggregate(children, xmss, sphincs, only.xmss ?? [], only.sphincs ?? [])
+  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], only } = input ?? {}
+  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, leanpcsOpeningProofs)
+  const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [] } = only
+  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, leanpcsOpeningProofs, leanpcsStatements)
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so
@@ -69,5 +73,15 @@ module.exports.SphincsSecretKey = SphincsSecretKey
 module.exports.sphincsVerify = native.sphincsVerify
 module.exports.VrfKey = VrfKey
 module.exports.vrfVerify = native.vrfVerify
+module.exports.LEANPCS_MIN_VARIABLES = native.LEANPCS_MIN_VARIABLES
+module.exports.LEANPCS_MAX_VARIABLES = native.LEANPCS_MAX_VARIABLES
+module.exports.LEANPCS_MAX_CLAIMS_PER_STATEMENT = native.LEANPCS_MAX_CLAIMS_PER_STATEMENT
+module.exports.LEANPCS_ELEMENT_LEN = native.LEANPCS_ELEMENT_LEN
+module.exports.LEANPCS_COMMITMENT_LEN = native.LEANPCS_COMMITMENT_LEN
+module.exports.LEANPCS_STATEMENT_LEN = native.LEANPCS_STATEMENT_LEN
+module.exports.LeanpcsCommitted = LeanpcsCommitted
+module.exports.leanpcsCommit = leanpcsCommit
+module.exports.leanpcsVerify = native.leanpcsVerify
+module.exports.leanpcsStatement = native.leanpcsStatement
 module.exports.Aggregate = Aggregate
 module.exports.aggregate = aggregate

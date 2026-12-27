@@ -53,10 +53,14 @@ def adrsWords (w2 w3 : Nat) : Nat :=
 /-- `adrsWords w2 w3` as an inlined function's returned constant: a cell set where it is used, even when it is zero, which a sum then adds. -/
 def adrsCell (w2 w3 : Nat) : Ex := .act (B.const (natWord (adrsWords w2 w3)))
 
-/-- A byte hinted in the exponent, range checked, as the K value of its bits: the window table's entry. -/
-inline_fn byteValue (tabs e : Word) : Word := do
+/-- A byte hinted in the exponent, range checked here, as the K value of its bits: the window table's entry, read where the expression is lowered, so a store of it reads the entry into its cell. -/
+inline_fn byteRead (tabs e : Word) : Ex := do
   assert log e < BYTE_VALUES
-  val tabs[e]
+  return tabs[e]
+
+/-- `byte_read` in a cell of its own. -/
+inline_fn byteValue (tabs e : Word) : Word := do
+  val (← byteRead tabs e)
 
 /-- The hash of one value, the slot src[2 k..2 k + 2], under the address cells t and a: its value written at byte `place` of out's cells from `at_`, two, three when `place` is 14. -/
 inline_fn thValue (c0 t a : Word) (src out : List V) (k at_ place : Nat) : Unit := do

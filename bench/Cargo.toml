@@ -18,6 +18,7 @@ isa.workspace = true
 verifier.workspace = true
 aggregation = { workspace = true, features = ["signers-cache"] }
 lean_da.workspace = true
+lean_pcs.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
 lean_vm_core.workspace = true

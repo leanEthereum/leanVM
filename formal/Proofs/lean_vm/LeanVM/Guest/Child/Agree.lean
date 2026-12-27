@@ -23,9 +23,10 @@ import LeanVM.Protocol.KeccakHash
 The verifier opens a commitment by climbing one partial tree from the leaves it reads
 (`openWithHash`): a level's nodes are paired, each pair hashed once. So every query's path is read
 off the same nodes, `labelAt levels top l j` at level `l` and position `j`
-(`climbLevels_label`): the climb of position `q` reaches `labelAt l (q / 2^l)` after `l` levels,
-and its sibling there is `labelAt l` of the position beside. A heap index fixes the level and the
-position (`heap_inj`), so two openings giving one heap node a digest give it the same
+(`climbLevels_label`, in `LeanVM.Protocol.OpenWithHash`): the climb of position `q` reaches
+`labelAt l (q / 2^l)` after `l` levels, and its sibling there is `labelAt l` of the position
+beside. A heap index fixes the level and the position (`heap_inj`), so two openings giving one
+heap node a digest give it the same
 (`openWithHash_agree`), at positions below the leaf count, which the verifier's programs query
 (`InRange`, `inRange_deferringProgram`). The rebuilt openings are a function of the position
 (`openWithHash_parts`), so two queries at one position have one opening (`openWithHash_agree`), and
@@ -57,117 +58,6 @@ theorem inRange_deferringProgram (c : BytecodeClaim) (bytecode : List K) (public
   rw [deferredProgram_eq]
   exact InRange.bind (Q := fun _ _ ↦ True)
     (inRange_verifyExecutionClaims (fun _ _ _ ↦ noCommit_require _) _ _) fun _ _ _ ↦ trivial
-
-/-! ## One partial tree -/
-
-/-- The position beside `j`. -/
-def beside (j : ℕ) : ℕ := if j % 2 = 0 then j + 1 else j - 1
-
-/-- The node at position `i` among a level's pairs. -/
-def nodeIn (pairs : List (ℕ × Digest256 × Digest256)) (i : ℕ) : Digest256 :=
-  match pairs.find? (·.1 = i / 2) with
-  | some (_, l, r) => if i % 2 = 0 then l else r
-  | none => default
-
-/-- The node at level `l` and position `j` of the partial tree a climb builds: among the level's
-pairs, or, past the levels, among the nodes reached. -/
-def labelAt (levels : List (List (ℕ × Digest256 × Digest256))) (top : List (ℕ × Digest256))
-    (l j : ℕ) : Digest256 :=
-  match levels[l]? with
-  | some pairs => nodeIn pairs j
-  | none => ((top.find? (·.1 = j)).map (·.2)).getD default
-
-/-- A position's sibling among a level's pairs is the node beside it. -/
-theorem nodeIn_beside (pairs : List (ℕ × Digest256 × Digest256)) (j : ℕ) :
-    nodeIn pairs (beside j) = siblingIn pairs j := by
-  have h1 : beside j / 2 = j / 2 := by unfold beside; split <;> omega
-  unfold nodeIn siblingIn
-  rw [h1]
-  generalize List.find? _ pairs = o
-  rcases o with _ | ⟨_, l, r⟩
-  · rfl
-  · by_cases h : j % 2 = 0
-    · have h2 : ¬ beside j % 2 = 0 := by
-        unfold beside
-        simp only [h, ↓reduceIte]
-        omega
-      simp only [h, h2, ↓reduceIte]
-    · have h2 : beside j % 2 = 0 := by
-        unfold beside
-        simp only [h, ↓reduceIte]
-        omega
-      simp only [h, h2, ↓reduceIte]
-
-/-- A node among a level's pairs. -/
-theorem nodeIn_eq {nodes : List (ℕ × Digest256)} {pairs : List (ℕ × Digest256 × Digest256)}
-    (hp : Paired nodes pairs) {i : ℕ} {l r : Digest256} (hm : (i / 2, l, r) ∈ pairs) :
-    nodeIn pairs i = if i % 2 = 0 then l else r := by
-  unfold nodeIn
-  rw [show pairs.find? (·.1 = i / 2) = some (i / 2, l, r) from find?_of_pairwise hp.ascending hm]
-
-/-- **Every node of a level in ascending positions climbs along the partial tree**: after `l`
-levels it is the tree's node above it, and its `l`-th sibling is the tree's node beside that. -/
-theorem climbLevels_label (H : Bytes → Id Digest256) : ∀ (height : ℕ)
-    {nodes : List (ℕ × Digest256)} {bytes : Bytes}
-    {levels : List (List (ℕ × Digest256 × Digest256))} {top : List (ℕ × Digest256)} {rest : Bytes},
-    (nodes.map (·.1)).Pairwise (· < ·) →
-    climbLevelsWithHash (m := Id) H height nodes bytes = some (levels, top, rest) →
-    ∀ i d, (i, d) ∈ nodes →
-      (∀ l ≤ height, climbWithHash (m := Id) H d i ((siblingsOf levels i).take l) =
-        labelAt levels top l (i / 2 ^ l)) ∧
-      ∀ l < height, (siblingsOf levels i).getD l default = labelAt levels top l (beside (i / 2 ^ l))
-  | 0, nodes, bytes, levels, top, rest, hasc, h, i, d, hm => by
-    obtain ⟨rfl, h'⟩ := Prod.mk.inj (Option.some.inj h)
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h'
-    refine ⟨fun l hl ↦ ?_, fun l hl ↦ absurd hl (Nat.not_lt_zero _)⟩
-    obtain rfl : l = 0 := by omega
-    simp only [siblingsOf_nil, List.take_nil, pow_zero, Nat.div_one, labelAt, List.getElem?_nil,
-      find?_of_pairwise hasc hm, Option.map_some, Option.getD_some]
-    rfl
-  | height + 1, nodes, bytes, levels, top, rest, hasc, h, i, d, hm => by
-    rw [climbLevelsWithHash_succ_id] at h
-    rcases hpu : pairUp nodes bytes with _ | ⟨pairs, b0⟩
-    · rw [hpu] at h
-      cases h
-    rw [hpu] at h
-    dsimp only at h
-    rcases hr : climbLevelsWithHash (m := Id) H height
-        (pairs.map fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2))) b0 with
-      _ | ⟨levels', top', rest'⟩
-    · rw [hr] at h
-      cases h
-    rw [hr] at h
-    obtain ⟨rfl, h'⟩ := Prod.mk.inj (Option.some.inj h)
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj h'
-    have hp := pairUp_paired nodes bytes hasc hpu
-    have hup : ((pairs.map fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2))).map
-        (·.1)).Pairwise (· < ·) := by
-      rw [List.map_map]
-      exact hp.ascending
-    obtain ⟨a, b, hab, hd⟩ := hp.holds i d hm
-    have hpar : (i / 2, H (digestBytes a ++ digestBytes b)) ∈
-        pairs.map fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2)) :=
-      List.mem_map.mpr ⟨_, hab, rfl⟩
-    obtain ⟨ih1, ih2⟩ := climbLevels_label H height hup hr _ _ hpar
-    have hsib : siblingIn pairs i = if i % 2 = 0 then b else a := hp.siblingIn_eq hab
-    refine ⟨fun l hl ↦ ?_, fun l hl ↦ ?_⟩
-    · rcases l with _ | l
-      · simp only [List.take_zero, pow_zero, Nat.div_one, labelAt, List.getElem?_cons_zero,
-          nodeIn_eq hp hab, hd]
-        rfl
-      · have hstep : climbWithHash (m := Id) H d i
-            (siblingIn pairs i :: (siblingsOf levels' (i / 2)).take l) =
-            climbWithHash (m := Id) H (H (digestBytes a ++ digestBytes b)) (i / 2)
-              ((siblingsOf levels' (i / 2)).take l) := by
-          rw [hsib, ← hd]
-          by_cases hi : i % 2 = 0 <;> simp only [climbWithHash, hi, ↓reduceIte] <;> rfl
-        rw [siblingsOf_cons, List.take_succ_cons, hstep, ih1 l (by omega)]
-        simp only [labelAt, List.getElem?_cons_succ, pow_succ', Nat.div_div_eq_div_mul]
-    · rcases l with _ | l
-      · rw [siblingsOf_cons, List.getD_cons_zero, pow_zero, Nat.div_one]
-        simp only [labelAt, List.getElem?_cons_zero, nodeIn_beside]
-      · rw [siblingsOf_cons, List.getD_cons_succ, ih2 l (by omega)]
-        simp only [labelAt, List.getElem?_cons_succ, pow_succ', Nat.div_div_eq_div_mul]
 
 /-! ## Heap indices -/
 
@@ -278,17 +168,17 @@ theorem openWithHash_agree {root : Digest256} {height width row : ℕ} {ps : Lis
       exact h1 l hl
     · have hlt : q' / 2 ^ l < 2 ^ (height - l) := div_pow_lt hqlt hl.le
       have hpow := two_pow_sub hl
-      refine ⟨l, hl.le, beside (q' / 2 ^ l), ?_, ?_, h2 l hl⟩
+      refine ⟨l, hl.le, besideAt (q' / 2 ^ l), ?_, ?_, h2 l hl⟩
       · rw [hpow] at hlt ⊢
         generalize q' / 2 ^ l = x at hlt ⊢
         generalize 2 ^ (height - (l + 1)) = e at hlt ⊢
-        unfold beside
+        unfold besideAt
         split <;> omega
       · simp only [Limits.siblingHeapIndex, Limits.merkleHeapIndex]
         rw [not_testBit_toNat, div_two_pow_succ, hpow]
         generalize q' / 2 ^ l = x
         generalize 2 ^ (height - (l + 1)) = e
-        unfold beside
+        unfold besideAt
         split <;> omega
   intro a ha b hb v d d' hd hd'
   obtain ⟨ea, hqa⟩ := mem_zip_map ha
@@ -493,8 +383,7 @@ theorem acceptableChildren {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     (hrel : NodeRelation bytecode iv statement witness) : ChildrenOk bytecode iv witness := by
   intro child hchild
   have hshape := (hrel.child_shapes child hchild).2
-  unfold NodeRelation at hrel
-  exact acceptableChild_of_accepted hbl hshape (hrel.2.2.1 child hchild)
+  exact acceptableChild_of_accepted hbl hshape (hrel.childrenProven child hchild)
 
 end
 end LeanVM.Guest.Child

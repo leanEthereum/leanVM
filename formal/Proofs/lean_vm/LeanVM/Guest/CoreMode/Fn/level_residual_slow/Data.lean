@@ -31,6 +31,8 @@ def fns : List FnId :=
     fn_idx% «level_residual_slow__L20_L2_L253»,
     fn_idx% «level_residual_slow__L20_L3_L276»,
     fn_idx% «level_residual_slow__L20_L4_L300»,
+    fn_idx% «level_residual_slow__L20_L5_L325»,
+    fn_idx% «level_residual_slow__L24_L2_L351»,
     fn_idx% «level_residual_slow__L4_L2_L21»,
     fn_idx% «level_residual_slow__L4_L3_L28»,
     fn_idx% «level_residual_slow__L4_L4_L36»,

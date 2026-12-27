@@ -119,10 +119,18 @@ pub fn table_column_claims(evals: &[TableEvalW; N_TABLES], claims: &mut ClaimsW)
 
 /// **Phase 5** (`publicInputPhase`): the three memory columns' claims at `(c, 0, …, 0)`, appended.
 #[inline(never)]
-pub fn public_input_phase(t: &mut TState, layout: &LayoutW, public_input: &[u64; 4], claims: &mut ClaimsW) -> Option<()> {
+pub fn public_input_phase(
+    t: &mut TState,
+    layout: &LayoutW,
+    public_input: &[u64; 4],
+    claims: &mut ClaimsW,
+) -> Option<()> {
     let public_challenge = t.sample_challenge();
     let limb = |l: usize| {
-        multilinear_eval(&[EW::of_k(public_input[l]), EW::of_k(public_input[2 + l])], &[public_challenge])
+        multilinear_eval(
+            &[EW::of_k(public_input[l]), EW::of_k(public_input[2 + l])],
+            &[public_challenge],
+        )
     };
     let mut point = [ZERO; TABLE_POINT_CAP + 1];
     let n = 1 + layout.placement(MEMORY_0).variable_count.saturating_sub(1);

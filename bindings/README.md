@@ -1,8 +1,8 @@
 # Bindings
 
-leanXMSS and leanSPHINCS signatures, their aggregation, and the consensus VRF tree, for Python, Node.js, Java, .NET, Go, Zig and Nim.
+leanXMSS and leanSPHINCS signatures, the leanPCS polynomial commitment, their aggregation, and the consensus VRF tree, for Python, Node.js, Java, .NET, Go, Zig and Nim.
 
-An aggregate's bytes are the proof only: send its claims (public key, message) alongside.
+An aggregate's bytes are the proof only: send its claims (public key, message) and its [leanPCS](#leanpcs) statements alongside.
 
 ## Install
 
@@ -46,12 +46,33 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 ## Proving
 
 - Prebuilt packages hold the prover once per CPU tier and run the fastest one the CPU supports, except Python, Java and .NET on Windows. A source build gets the tiers with `RUSTC_WRAPPER` set to the checkout's `scripts/tier-rustc` (not on Windows), or matches them with `RUSTFLAGS="-C target-cpu=native"` on the proving machine.
-- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `1` a child's claim. At most 24 children fit.
+- An aggregation refuses more than 32 children, and a node that weighs more than `200000`: `8200` a child, `16` a leanXMSS signature's claim, `100` a leanSPHINCS one, `12500` a raw leanPCS opening proof, `1` a child's claim or statement. At most 24 children fit.
 - `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
-- When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
+- When the build leaves a faster tier unused on this CPU, the prover's start prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
 - Memory returns to the kernel 12 seconds after the last aggregation ends. An aggregation starting within those 12 seconds reuses it, and the 12 seconds count again from its end.
 - `warm_memory(bytes)` prepares memory so that the next aggregation runs faster. The memory stays until 12 seconds after that aggregation. Pass about that aggregation's peak memory. Warming more than the free memory can get the process killed. It does nothing on Windows.
+- A leanPCS `commit` or `open` counts as an aggregation for `setup`, for the one-at-a-time rule and for the 12 seconds.
+
+## leanPCS
+
+leanPCS is a polynomial commitment on leanVM's WHIR, with 160 bits of security for an opening proof verified directly and leanVM's 128 bits for a statement in an aggregate proof. A commitment binds `2^n` words of 64 bits, `16 <= n <= 32`. Let `f` be the multilinear polynomial in `n` variables that takes word `i` at the bits of `i`, bit 0 first. A claim states that `f` takes a value at a point, and an opening proof proves a claim. A statement is the hash of an ordered list of 1 to 16 claims, which may repeat. leanPCS is not zero knowledge: an opening proof reveals linear functions of the words.
+
+Each binding's README has an example. A word is an unsigned 64-bit integer, bit `i` its coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`. Everything else is bytes:
+
+| | bytes | |
+| --- | --- | --- |
+| element | 24 | `c_0 + c_1 y + c_2 y^2`, in the extension by `y^3 + y + 1`: `c_2`, `c_1`, `c_0`, each 8 bytes big-endian |
+| point | `24 n` | `n` elements |
+| commitment | 64 | the Merkle root of the encoded words (40), then the value of `f` at the out-of-domain point the root fixes (one element) |
+| claim | `90 + 24 n` | the version `1` (1 byte), `n` (1 byte), the commitment, the point, the value (one element) |
+| statement | 40 | the hash of a list of claims |
+
+- A verifier builds the claim from a commitment, a point and a value.
+- A commitment opens once: commit again for another point. It holds the words and their encoding until it is opened or released.
+- An aggregation takes the opening proofs of at most one statement, as one list of `(claim, opening proof)` pairs, and verifies them before proving. To prove several statements, prove each in its own aggregation and merge those as children.
+- An aggregate lists the statements it proves, sorted by their bytes, not their claims: keep the claims to check a statement against them.
+- `commit` and `open` run on the prover ([Proving](#proving)); `verify` and `statement` do not.
 
 ## Verified leanSPHINCS notes (Linux)
 
@@ -65,7 +86,7 @@ The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack 
 
 These notes apply to leanXMSS verification as well: the same assembly file holds the proved `xmss_verify`, the bindings call it through its own two wrappers, and its checkers are `check-linked-elf-xmss-x64` and `check-linked-elf-xmss-arm`, with the same options. Its wrapper uses 7344 bytes of stack on `x86_64` and 7216 on `aarch64` (`formal/Bridge/XmssAsm/Statement/{X64,Arm}.lean`).
 
-Proving an aggregate, and verifying one when decoding it, run on a thread of the library's own, so the caller's stack size does not matter to them. Aggregation first verifies its raw signatures on the calling thread, as `verify` does: the caller's stack must hold the leanSPHINCS budget above when the call takes a leanSPHINCS signature, and the smaller leanXMSS budget otherwise, each plus the headroom above.
+Proving an aggregate, verifying one when decoding it, and committing to, opening and verifying leanPCS run on a thread of the library's own, so the caller's stack size does not matter to them. Aggregation first verifies its raw signatures on the calling thread, as `verify` does: the caller's stack must hold the leanSPHINCS budget above when the call takes a leanSPHINCS signature, and the smaller leanXMSS budget otherwise, each plus the headroom above.
 
 The leanVM verifier's stack budget is 18,768 bytes on `x86_64` and 19,344 bytes on `aarch64`, plus the 8-byte x86-64 return address and caller frames. The verifier uses 100,196 64-bit words of working area (801,568 bytes).
 

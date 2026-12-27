@@ -11,8 +11,9 @@ The decoding written as a list of numbers (`Ram/Lang/Flat/Encode.lean`), each wr
 every number written costs at most `600`. A writer (`flatE`, a claim, the statement, the
 witness, …) leaves `500` of its share: `price + 500 + 600·|tail| ≤ 600·|out|`; a walk over a list
 leaves `150` an element, for its length's walk in its caller (`133` an element, `length_c0_le`):
-`price + 150·|l| + 600·|tail| ≤ 600·|out| + 54`; a key, a message or a signature is the walk over
-its bytes' list. Every output below `2^64` numbers (its lists' lengths words).
+`price + 150·|l| + 600·|tail| ≤ 600·|out| + 54`; a key, a message, a signature, a leanPCS
+statement, a claim or its opening proof is the walk over its bytes' list. Every output below
+`2^64` numbers (its lists' lengths words).
 
 **`flatDecodingC_le`**: the decoding flattened, `600` a number.
 -/
@@ -167,6 +168,50 @@ theorem flatRows_c0_le : ∀ (l : List (List LeanDa.Symbol)) (tail : List ℕ),
     simp only [flatRows, List.length_cons, Nat.lt_add_one, ↓reduceIte]
     constructor <;> dl_omega
 
+/-! ## leanPCS statements -/
+
+/-- A statement's bytes, `40`. -/
+theorem flatLeanPcsStatements_c0_le : ∀ (l : List LeanPcs.Statement) (tail : List ℕ),
+    flatLeanPcsStatements.c0.price l tail + 150 * l.length + 600 * tail.length ≤
+        600 * (flatLeanPcsStatements l tail).length + 54 ∧
+      l.length + tail.length ≤ (flatLeanPcsStatements l tail).length
+  | [], tail => by
+    rw [flatLeanPcsStatements.c0.price_eq]; simp only [flatLeanPcsStatements, List.length_nil]
+    constructor <;> dl_omega
+  | x :: l, tail => by
+    obtain ⟨h1, h2⟩ := flatLeanPcsStatements_c0_le l tail
+    obtain ⟨h3, h4⟩ := flatBytes_c0_le x.toList (flatLeanPcsStatements l tail)
+    rw [flatLeanPcsStatements.c0.price_eq]
+    simp only [flatLeanPcsStatements, List.length_cons, Nat.lt_add_one, ↓reduceIte,
+      Vector.length_toList] at h3 h4 ⊢
+    constructor <;> dl_omega
+
+/-- An opening proof with its claim: the claim's length and bytes, its proof's length and bytes. -/
+theorem flatLeanPcsOpeningProofs_c0_le : ∀ (l : List OpenedLeanPcsClaim) (tail : List ℕ),
+    (flatLeanPcsOpeningProofs l tail).length < 2 ^ 64 →
+    flatLeanPcsOpeningProofs.c0.price l tail + 150 * l.length + 600 * tail.length ≤
+        600 * (flatLeanPcsOpeningProofs l tail).length + 54 ∧
+      l.length + tail.length ≤ (flatLeanPcsOpeningProofs l tail).length
+  | [], tail, _ => by
+    rw [flatLeanPcsOpeningProofs.c0.price_eq]; simp only [flatLeanPcsOpeningProofs, List.length_nil]
+    constructor <;> dl_omega
+  | x :: l, tail, hw => by
+    simp only [flatLeanPcsOpeningProofs, List.length_cons] at hw
+    have hpl : (flatLeanPcsOpeningProofs l tail).length ≤
+        (flatProof x.2 (flatLeanPcsOpeningProofs l tail)).length := by
+      rw [flatProof_eq]; simp
+    have hpf : (flatProof x.2 (flatLeanPcsOpeningProofs l tail)).length =
+        (flatBytes x.2 (flatLeanPcsOpeningProofs l tail)).length + 1 := rfl
+    obtain ⟨b1, b2⟩ := flatBytes_c0_le x.1 (flatProof x.2 (flatLeanPcsOpeningProofs l tail))
+    obtain ⟨p1, p2⟩ := flatBytes_c0_le x.2 (flatLeanPcsOpeningProofs l tail)
+    obtain ⟨h1, h2⟩ := flatLeanPcsOpeningProofs_c0_le l tail (by omega)
+    have l1 := length_c0_le x.1 (by omega)
+    have l2 := length_c0_le x.2 (by omega)
+    rw [flatLeanPcsOpeningProofs.c0.price_eq]
+    simp only [flatLeanPcsOpeningProofs, List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    simp only [flatProof, List.length_cons] at *
+    constructor <;> dl_omega
+
 /-! ## The statement -/
 
 theorem flatStatement_c0_le (s : NodeStatement) (tail : List ℕ)
@@ -178,14 +223,19 @@ theorem flatStatement_c0_le (s : NodeStatement) (tail : List ℕ)
   obtain ⟨h1, h2⟩ := flatEs_c0_le s.deferredClaim.bytecodePoint
     (flatE s.deferredClaim.bytecodeValue tail)
   have hD := flatDigest_c0_le s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)
-  obtain ⟨h3, h4⟩ := flatSphincsClaims_c0_le s.claims.sphincs
+  obtain ⟨p1, p2⟩ := flatLeanPcsStatements_c0_le s.claims.leanPcs
     (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail))
-  obtain ⟨h5, h6⟩ := flatXmssClaims_c0_le s.claims.xmss (s.claims.sphincs.length ::
-    flatSphincsClaims s.claims.sphincs
+  obtain ⟨h3, h4⟩ := flatSphincsClaims_c0_le s.claims.sphincs (s.claims.leanPcs.length ::
+    flatLeanPcsStatements s.claims.leanPcs
       (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)))
+  obtain ⟨h5, h6⟩ := flatXmssClaims_c0_le s.claims.xmss (s.claims.sphincs.length ::
+    flatSphincsClaims s.claims.sphincs (s.claims.leanPcs.length ::
+      flatLeanPcsStatements s.claims.leanPcs
+        (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail))))
   simp only [flatBytecodeClaim, flatDigest, flatE, List.length_cons] at *
   have l1 := length_c0_le s.claims.xmss (by omega)
   have l2 := length_c0_le s.claims.sphincs (by omega)
+  have l4 := length_c0_le s.claims.leanPcs (by omega)
   have l3 := length_c0_le s.deferredClaim.bytecodePoint (by omega)
   rw [flatStatement.c0.price_eq]
   simp only [flatStatement, flatBytecodeClaim, flatDigest, flatE, List.length_cons]
@@ -299,16 +349,21 @@ theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
     rw [flatDaMatrix_eq]; simp
   have hl2 : tail.length ≤ (flatHints w.batchingHints tail).length := by
     rw [flatHints_eq]; simp
-  obtain ⟨s1, s2⟩ := flatSphincsRaws_c0_le w.sphincsSignatures
-    (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))
+  obtain ⟨s1, s2⟩ := flatSphincsRaws_c0_le w.sphincsSignatures (w.leanPcsClaims.length ::
+    flatLeanPcsOpeningProofs w.leanPcsClaims (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))
+  simp only [List.length_cons] at s1 s2
   obtain ⟨x1, x2⟩ := flatXmssRaws_c0_le w.xmssSignatures (w.sphincsSignatures.length ::
-    flatSphincsRaws w.sphincsSignatures (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))
+    flatSphincsRaws w.sphincsSignatures (w.leanPcsClaims.length ::
+      flatLeanPcsOpeningProofs w.leanPcsClaims (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
   simp only [List.length_cons] at x1 x2
   obtain ⟨c1, c2⟩ := flatChildren_c0_le w.children (w.xmssSignatures.length ::
     flatXmssRaws w.xmssSignatures (w.sphincsSignatures.length ::
-      flatSphincsRaws w.sphincsSignatures
-        (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))) (by omega)
+      flatSphincsRaws w.sphincsSignatures (w.leanPcsClaims.length ::
+        flatLeanPcsOpeningProofs w.leanPcsClaims
+          (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))) (by omega)
   simp only [List.length_cons] at c1 c2
+  obtain ⟨p1, p2⟩ := flatLeanPcsOpeningProofs_c0_le w.leanPcsClaims
+    (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)) (by omega)
   have hd := flatDaMatrix_c0_le w.daMatrix (flatHints w.batchingHints tail) (by omega)
   have hh1 := flatE_c0_le w.batchingHints.finalBytecodeValue tail
   obtain ⟨hh2, hh3⟩ := flatEPairs_c0_le w.batchingHints.sumcheckMessages
@@ -321,6 +376,7 @@ theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
   have l1 := length_c0_le w.children (by omega)
   have l2 := length_c0_le w.xmssSignatures (by omega)
   have l3 := length_c0_le w.sphincsSignatures (by omega)
+  have l4 := length_c0_le w.leanPcsClaims (by omega)
   dl_omega
 
 /-- **The decoding flattened**: `600` a number. -/

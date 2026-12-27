@@ -2,8 +2,8 @@ namespace Ethereum.PostQuantum;
 
 /// <summary>
 /// A verified proof that every listed public key signed its message, across leanXMSS and
-/// leanSPHINCS. Its encoding is the proof alone: send the claims alongside it, or let the receiver
-/// rebuild them, and check it with <see cref="FromBytes"/>.
+/// leanSPHINCS, and of every listed leanPCS statement. Its encoding is the proof alone: send the claims and
+/// statements alongside it, or let the receiver rebuild them, and check it with <see cref="FromBytes"/>.
 /// </summary>
 public sealed unsafe class Aggregate : IDisposable
 {
@@ -13,21 +13,27 @@ public sealed unsafe class Aggregate : IDisposable
 
     /// <summary>
     /// Verifies that <paramref name="proof"/>, from <see cref="ToBytes"/>, proves exactly the given
-    /// claims, in any order; a repeated claim counts once.
+    /// claims and 40-byte leanPCS statements, in any order; a repeated claim or statement counts once.
     /// </summary>
-    /// <exception cref="LeanPqException">The bytes are not a proof of exactly these claims.</exception>
-    public static Aggregate FromBytes(ReadOnlySpan<byte> proof, IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims)
+    /// <exception cref="ArgumentException">A statement is not 40 bytes.</exception>
+    /// <exception cref="LeanPqException">The bytes are not a proof of exactly these claims and statements.</exception>
+    public static Aggregate FromBytes(
+        ReadOnlySpan<byte> proof, IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
+        IReadOnlyList<byte[]>? leanpcsStatements = null)
     {
         byte[] xmssRecords = ClaimRecords(xmssClaims);
         byte[] sphincsRecords = ClaimRecords(sphincsClaims);
+        byte[] statementRecords = StatementRecords(leanpcsStatements);
         fixed (byte* proofPointer = proof)
         fixed (byte* xmssPointer = xmssRecords)
         fixed (byte* sphincsPointer = sphincsRecords)
+        fixed (byte* statementPointer = statementRecords)
         {
             int status = Native.AggregateFromBytes(
                 proofPointer, (nuint)proof.Length,
                 xmssPointer, (nuint)(xmssRecords.Length / Native.ClaimLength),
                 sphincsPointer, (nuint)(sphincsRecords.Length / Native.ClaimLength),
+                statementPointer, (nuint)(statementRecords.Length / LeanPq.LeanpcsStatementLength),
                 out AggregateHandle handle);
             return new(Native.Created(status, handle));
         }
@@ -44,6 +50,17 @@ public sealed unsafe class Aggregate : IDisposable
     public IReadOnlyList<SignatureClaim> GetSphincsClaims() =>
         Claims(Native.Take(Native.AggregateSphincsClaims(Handle, out Native.Buffer buffer), buffer));
 
+    /// <summary>The proven leanPCS statements, 40 bytes each, strictly sorted by their bytes.</summary>
+    public IReadOnlyList<byte[]> GetLeanpcsStatements()
+    {
+        byte[] records = Native.Take(Native.AggregateLeanpcsStatements(Handle, out Native.Buffer buffer), buffer);
+        if (records.Length % LeanPq.LeanpcsStatementLength != 0)
+        {
+            throw new LeanPqException($"native statement data is not a multiple of {LeanPq.LeanpcsStatementLength} bytes");
+        }
+        return [.. records.Chunk(LeanPq.LeanpcsStatementLength)];
+    }
+
     /// <inheritdoc/>
     public void Dispose() => Handle.Dispose();
 
@@ -56,6 +73,20 @@ public sealed unsafe class Aggregate : IDisposable
         {
             SignatureClaim claim = claims[index] ?? throw new ArgumentNullException(nameof(claims), "a claim is null");
             claim.WriteRecord(records.AsSpan(index * Native.ClaimLength, Native.ClaimLength));
+        }
+        return records;
+    }
+
+    /// <summary>Packs statements as the native side takes them: concatenated 40-byte records.</summary>
+    internal static byte[] StatementRecords(IReadOnlyList<byte[]>? statements)
+    {
+        byte[][] copy = statements is null ? [] : [.. statements];
+        byte[] records = new byte[checked(copy.Length * LeanPq.LeanpcsStatementLength)];
+        for (int index = 0; index < copy.Length; index++)
+        {
+            byte[] statement = copy[index] ?? throw new ArgumentNullException(nameof(statements), "a statement is null");
+            Native.RequireLength(statement, LeanPq.LeanpcsStatementLength, nameof(statements));
+            statement.CopyTo(records.AsSpan(index * LeanPq.LeanpcsStatementLength));
         }
         return records;
     }

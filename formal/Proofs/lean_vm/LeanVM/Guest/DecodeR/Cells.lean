@@ -92,6 +92,16 @@ structure CellTabs where
   l0Row : Array ℕ
   l0Rows : Array ℕ
   oqFnFirst : Array ℕ
+  leanPcsWords : Array ℕ
+  leanPcsLevelWords : Array ℕ
+  leanPcsTreeWords : Array ℕ
+  leanPcsQueriesWords : Array ℕ
+  leanPcsLoopWords : Array ℕ
+  leanPcsLeaf0Row : Array ℕ
+  leanPcsLeaf1Row : Array ℕ
+  leanPcsPathWords : Array ℕ
+  leanPcsWindowWords : Array ℕ
+  leanPcsPartWords : Array ℕ
 
 /-- **The sites' packed cells**, built from the literals. -/
 def cellTabs : CellTabs :=
@@ -101,7 +111,10 @@ def cellTabs : CellTabs :=
     osCallWordsCells.toArray, lqWordsCells.toArray, oqFnOddCells.toArray, oqFnSibsCells.toArray,
     oqFnArgsCells.toArray, oqLoopL0Cells.toArray, oqLoopHeadsCells.toArray,
     oqLoopRowsCells.toArray, oqLoopSibsCells.toArray, l0RowCellsCells.toArray,
-    l0RowsCellsCells.toArray, oqFnFirstCells.toArray⟩
+    l0RowsCellsCells.toArray, oqFnFirstCells.toArray, leanPcsWordsCells.toArray,
+    leanPcsLevelWordsCells.toArray, leanPcsTreeWordsCells.toArray, leanPcsQueriesWordsCells.toArray,
+    leanPcsLoopWordsCells.toArray, leanPcsLeaf0RowCells.toArray, leanPcsLeaf1RowCells.toArray,
+    leanPcsPathWordsCells.toArray, leanPcsWindowWordsCells.toArray, leanPcsPartWordsCells.toArray⟩
 
 /-- **A site's cell `k`**: its number `k / 2`, shifted and masked (`Sites.cell`). -/
 def siteAt (a : Array ℕ) (k : ℕ) : ℕ := a.getD (k / 2) 0 >>> (32 * (k % 2)) &&& 4294967295
@@ -186,12 +199,12 @@ theorem spLayerWordsList_size : slWordsSize ≤ spLayerWordsList.length := by de
 
 /-- Entry `j` of leanXMSS's owner table, at its cell. -/
 theorem xmssFrame_at {j : ℕ} (hj : j < xWordsSize) :
-    siteAt cellTabs.xmssFrame j = cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
+    siteAt cellTabs.xmssFrame j = cellOf (fn_idx% main_loop3) (xmssWordsList.getD j 0) := by
   rw [show cellTabs.xmssFrame = xmssFrameCells.toArray from rfl, siteAt_line (xmssFrame_ok conts) (hj.trans_le xmssWordsList_size), getN_eq]
 
-/-- Entry `j` of `main_loop3`'s owner table, at its cell. -/
+/-- Entry `j` of `main_loop4`'s owner table, at its cell. -/
 theorem sphincsFrame_at {j : ℕ} (hj : j < spWordsSize) :
-    siteAt cellTabs.sphincsFrame j = cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
+    siteAt cellTabs.sphincsFrame j = cellOf (fn_idx% main_loop4) (spWordsList.getD j 0) := by
   rw [show cellTabs.sphincsFrame = sphincsFrameCells.toArray from rfl, siteAt_line (sphincsFrame_ok conts) (hj.trans_le spWordsList_size), getN_eq]
 
 /-- Entry `j` of `sp_layer`'s owner table, at its cell. -/
@@ -371,6 +384,89 @@ theorem l0Rows_at {z q j : ℕ} (hz : z < 128) (hq : q < 2) (hj : j < 32) :
   simp only [natSeq_eq, h3, h4, row_val, List.getD_map_range _ hj, Nat.zero_add]
 
 end Whir
+
+/-! ## leanPCS's sites -/
+
+section LeanPcs
+
+open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Guest.B1.LeanPcs
+
+/-- Read `t` of `leanPcsWordsList`, at its cell. -/
+theorem leanPcsWords_at {t : ℕ} (ht : t < leanPcsWordsList.length) :
+    siteAt cellTabs.leanPcsWords t =
+      cellOf (leanPcsWordsList.getD t (0, 0)).1 (leanPcsWordsList.getD t (0, 0)).2 := by
+  refine (siteAt_pts (leanPcsWords_ok conts) ht).trans ?_
+  rw [getN_eq]
+
+/-- Word `t` of `lean_pcs_level`'s specialization of level `i`. -/
+theorem leanPcsLevelWords_at {i t : ℕ} (hi : i < 2) (ht : t < 4) :
+    siteAt cellTabs.leanPcsLevelWords (i * 4 + t) = cellOf (levelFn i) (leanPcsLevelVals.getD t 0) := by
+  refine (siteAt_rows (leanPcsLevelWords_ok conts) hi ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
+/-- Word `t` of `lean_pcs_tree`'s specialization of level `i`. -/
+theorem leanPcsTreeWords_at {i t : ℕ} (hi : i < 2) (ht : t < 4) :
+    siteAt cellTabs.leanPcsTreeWords (i * 4 + t) = cellOf (treeFn i) ((leanPcsTreeVals i).getD t 0) := by
+  refine (siteAt_rows (leanPcsTreeWords_ok conts) hi ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
+/-- Word `t` of `lean_pcs_queries`' specialization of level `i` at `w` windows. -/
+theorem leanPcsQueriesWords_at {i w t : ℕ} (hi : i < 2) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (ht : t < 2) :
+    siteAt cellTabs.leanPcsQueriesWords ((i * 4 + (w - 1)) * 2 + t) =
+      cellOf (queriesFn i w) (leanPcsQueriesVals.getD t 0) := by
+  obtain ⟨h3, h4⟩ := key_div (j := i) (ci := w - 1) (M := 4) (by omega)
+  refine (siteAt_rows (leanPcsQueriesWords_ok conts) (key_lt hi (by omega)) ht).trans ?_
+  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  rw [show w - 1 + 1 = w by omega]
+
+/-- Word `t` of the loop of `lean_pcs_queries`' specialization of level `i` at `w` windows. -/
+theorem leanPcsLoopWords_at {i w t : ℕ} (hi : i < 2) (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (ht : t < 3) :
+    siteAt cellTabs.leanPcsLoopWords ((i * 4 + (w - 1)) * 3 + t) =
+      cellOf (queriesLoopFn i w) (leanPcsLoopVals.getD t 0) := by
+  obtain ⟨h3, h4⟩ := key_div (j := i) (ci := w - 1) (M := 4) (by omega)
+  refine (siteAt_rows (leanPcsLoopWords_ok conts) (key_lt hi (by omega)) ht).trans ?_
+  simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
+  rw [show w - 1 + 1 = w by omega]
+
+/-- Cell `t` of the row in `lean_pcs_leaf0`'s frame. -/
+theorem leanPcsLeaf0Row_at {t : ℕ} (ht : t < leanPcsLanes0 / 2) :
+    siteAt cellTabs.leanPcsLeaf0Row t = cellOf (leafFn 0) (leafRowVal 0 + t) :=
+  siteAt_line (leanPcsLeaf0Row_ok conts) ht
+
+/-- Cell `t` of the row in `lean_pcs_leaf1`'s frame. -/
+theorem leanPcsLeaf1Row_at {t : ℕ} (ht : t < leanPcsRowCells) :
+    siteAt cellTabs.leanPcsLeaf1Row t = cellOf (leafFn 1) (leafRowVal 1 + t) :=
+  siteAt_line (leanPcsLeaf1Row_ok conts) ht
+
+/-- Word `t` of `lean_pcs_path`'s specialization at the tie `c` and `w` windows (`leanPcsPathVal`). -/
+theorem leanPcsPathWords_at {c w t : ℕ} (hw1 : 1 ≤ w) (hw4 : w ≤ 4) (hc : c < 3 + 6 * w)
+    (ht : t < leanPcsPathReads) :
+    siteAt cellTabs.leanPcsPathWords (ppPlace c w * leanPcsPathReads + t) =
+      cellOf (leanPcsPathName c w) (leanPcsPathVal c w t) := by
+  obtain ⟨hi, hs⟩ := ppPlace_shape w hw1 hw4 c hc
+  refine (siteAt_rows (leanPcsPathWords_ok conts) (show ppPlace c w < leanPcsPathNames.length from hi)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, hs, leanPcsPathVals,
+    List.getD_map_range _ ht]
+  rfl
+
+/-- Word `t` of `shake_window__L{k}`'s frame (`leanPcsShakeVal`). -/
+theorem leanPcsWindowWords_at {k t : ℕ} (hk : k < 64) (ht : t < leanPcsShakeReads) :
+    siteAt cellTabs.leanPcsWindowWords (k * leanPcsShakeReads + t) =
+      cellOf (shakeWindowNames.getD k 0) (leanPcsShakeVal k qw t) := by
+  refine (siteAt_rows (leanPcsWindowWords_ok conts) (show k < shakeWindowNames.length from hk)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, leanPcsShakeVals, List.getD_map_range _ ht]
+
+/-- Word `t` of `shake_part__L{a}`'s frame (`leanPcsShakeVal`). -/
+theorem leanPcsPartWords_at {a t : ℕ} (ha : a < 62) (ht : t < leanPcsShakeReads) :
+    siteAt cellTabs.leanPcsPartWords (a * leanPcsShakeReads + t) =
+      cellOf (shakePartNames.getD a 0) (leanPcsShakeVal (partBits a) (partLevels a) t) := by
+  refine (siteAt_rows (leanPcsPartWords_ok conts) (show a < shakePartNames.length from ha)
+    ht).trans ?_
+  simp only [natSeq_eq, getN_eq, row_val, Nat.zero_add, leanPcsShakeVals, List.getD_map_range _ ht]
+
+end LeanPcs
 
 end
 

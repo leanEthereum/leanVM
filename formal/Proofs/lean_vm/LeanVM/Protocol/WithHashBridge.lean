@@ -59,20 +59,23 @@ theorem climb_eq_withHash (path : List Digest256) : ∀ (node : Digest256) (q : 
     climb F node q path = climbWithHash (keccak256With F) node q path := by
   induction path with
   | nil => intro node q; rfl
-  | cons s ss ih => intro node q; simp only [climb, climbWithHash, ih]
+  | cons s ss ih => intro node q; simp only [climb, climbWithHash, ih, digestBytes_eq_merkle]
 
 theorem climbLevels_eq_withHash : ∀ (height : ℕ) (nodes : List (ℕ × Digest256)) (bytes : Bytes),
     climbLevels F height nodes bytes = climbLevelsWithHash (keccak256With F) height nodes bytes
   | 0, _, _ => rfl
   | height + 1, nodes, bytes => by
-    simp only [climbLevels, climbLevelsWithHash, climbLevels_eq_withHash height]
-    rfl
+    simp only [climbLevels, climbLevelsWithHash, pairUp_eq_merkle, digestBytes_eq_merkle,
+      climbLevels_eq_withHash height]
+    rcases Merkle.pairUp nodes bytes with _ | ⟨pairs, rest⟩
+    · rfl
+    · exact bind_congr fun up ↦ bind_congr fun r ↦ by rcases r with _ | ⟨levels, top, rest⟩ <;> rfl
 
 theorem openWith_eq_withHash (root : Digest256) (height width row : ℕ) (ps : List ℕ)
     (bytes : Bytes) :
     openWith F root height width row ps bytes =
       openWithHash (keccak256With F) root height width row ps bytes := by
-  simp only [openWith, openWithHash, climbLevels_eq_withHash]
+  simp only [openWith, openWithHash, climbLevels_eq_withHash, siblingIn_eq_merkle]
   rfl
 
 theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierProgramState,

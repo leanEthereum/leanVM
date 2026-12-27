@@ -78,6 +78,30 @@ theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b
 
 /-! ## Plain rounds -/
 
+/-- **A plain round's message, backwards**: an accepted read of a round's polynomial of degree two,
+from a sponge carried as `⟨S, []⟩`, read two words `c0` and `c2`, returned the polynomial they give
+with the claim, and left a sponge carried as the one that absorbed them. -/
+theorem runTc_roundPoly {claim : E} {S : KeccakState} {F : Fs} {xs : List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {msg : List E} {st : TSt}
+    (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
+    (h : runTc (sumcheckRoundPoly 3 claim none) ⟨F, none, xs, os, R⟩ = some (msg, st)) :
+    ∃ c0 c2 xs', xs = [c0, c2] ++ xs' ∧ msg = [c0, claim + sumE [c2], c2] ∧
+      st.sponge.Sim ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve) ∧
+      st = ⟨st.sponge, none, xs', os, R⟩ := by
+  have h1 := h
+  unfold sumcheckRoundPoly at h1
+  obtain ⟨c0, xs1, hs1, -, h1⟩ := runTc_readE h1
+  obtain ⟨tl, xs2, htl, hs2, -⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
+  obtain ⟨c2, rfl⟩ : ∃ c2, tl = [c2] := by
+    match tl, htl with
+    | [c2], _ => exact ⟨c2, rfl⟩
+  simp only at hs1 hs2
+  have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
+  rw [hxs] at h
+  have hf := (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl).sim hF (Fs.Sim.refl _)
+  obtain ⟨emsg, hsim, est⟩ := runTc_detTo h hf hc
+  exact ⟨c0, c2, xs2, hxs, emsg, hsim, est⟩
+
 theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (S : KeccakState) (claim : E) :
     tailRun ((c0, c2) :: rest) S claim =
       let s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve
@@ -101,23 +125,9 @@ theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {S : KeccakState} {F : Fs} {xs 
     rw [List.replicate_succ] at h
     unfold sumcheck at h
     obtain ⟨msg, st2, h1, h2⟩ := runTc_bind_some h
-    have h1c := h1
-    unfold sumcheckRoundPoly at h1
-    obtain ⟨c0, xs1, hs1, -, h1⟩ := runTc_readE h1
-    obtain ⟨tl, xs2, htl, hs2, -⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
-    obtain ⟨c2, rfl⟩ : ∃ c2, tl = [c2] := by
-      match tl, htl with
-      | [c2], _ => exact ⟨c2, rfl⟩
-    simp only at hs1 hs2
-    have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
-    rw [hxs] at h1c
-    have hf := (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl).sim hF (Fs.Sim.refl _)
-    obtain ⟨emsg, hsim2, est2⟩ := runTc_detTo h1c hf hc
-    subst emsg
+    obtain ⟨c0, c2, xs2, hxs, rfl, hsim2, est2⟩ := runTc_roundPoly hF hc h1
     rw [est2] at h2
     set s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
-    have es : ((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
-    rw [es] at hsim2
     have h3 := runTc_sampleE_none h2 rfl
     rw [hsim2.squeeze] at h3
     obtain ⟨p, st3, h4, h5⟩ := runTc_bind_some h3

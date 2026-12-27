@@ -29,6 +29,7 @@ inverse.
 * `vanishOk vo n`: the `n` entries from `vo` of both tables are the certified roots and inverses;
 * `vanish_val`, `vanish_inv`: what `vanishOk vo (μ + 1)` gives about `subspaceRoots μ`;
 * `vanish_all`: `vanishOk` at every level of every candidate, decided by the kernel;
+* `vanish_cols`: `vanishOk` at every count of columns up to `26`, decided by the kernel;
 * `ofBits_hsScale_norm`: where the tables hold the roots, `hsScale v bits c init` (`Template.lean`,
   `init` times `VANISH_INVS_BY_COLS[v + i]` over the set bits `i < bits` of `c`) is
   `init · hsNorm μ bits c`;
@@ -136,6 +137,11 @@ theorem vanish_all : ∀ m < ligNSizes, ∀ l < osNLevels m,
 theorem vanish_allR {m ri l : ℕ} (hm : m < ligNSizes) (hl : l < osNLevels m) :
     vanishOk (osLvR m ri l).vanish ((osLvR m ri l).logCols + 1) = true :=
   vanish_all m hm l hl
+
+/-- **The vanishing tables of every count of columns**: the `μ + 1` entries from `μ(μ + 1)/2` are
+the roots of `μ ≤ 26` coordinates and their inverses, whatever level reads them. -/
+theorem vanish_cols : ∀ mu ≤ 26, vanishOk (mu * (mu + 1) / 2) (mu + 1) = true := by
+  decide +kernel
 
 /-! ## The final polynomial's normalizers -/
 

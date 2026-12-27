@@ -91,6 +91,16 @@ pub fn cast_slice_mut<A: Plain, B: Plain>(a: &mut [A]) -> &mut [B] {
     unsafe { core::slice::from_raw_parts_mut(ptr, bytes / core::mem::size_of::<B>()) }
 }
 
+/// The same allocation as a vector of another plain type of the same size and alignment.
+#[must_use]
+pub fn cast_vec<A: Plain, B: Plain>(a: Vec<A>) -> Vec<B> {
+    const { assert!(size_of::<A>() == size_of::<B>() && align_of::<A>() == align_of::<B>()) };
+    let mut a = core::mem::ManuallyDrop::new(a);
+    // SAFETY: both types are plain, of one size and one alignment, so the allocation holds `capacity` elements of
+    // `B`, of which the first `len` are initialized and valid; `a` no longer owns it.
+    unsafe { Vec::from_raw_parts(a.as_mut_ptr().cast::<B>(), a.len(), a.capacity()) }
+}
+
 /// The `A` whose bytes start at element `i` of `src`, read unaligned.
 #[inline(always)]
 pub fn load_at<T: Plain, A: Plain>(src: &[T], i: usize) -> A {

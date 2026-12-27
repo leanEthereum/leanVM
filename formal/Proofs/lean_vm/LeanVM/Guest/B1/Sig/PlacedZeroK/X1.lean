@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.PlacedZeroK.X1
 
-  `main_loop2`'s placed-write analysis and check over its chunks `5` to `9`, by the kernel.
+  `main_loop3`'s placed-write analysis and check over its chunks `5` to `9`, by the kernel.
 -/
 
 module

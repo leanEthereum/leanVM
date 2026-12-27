@@ -1,0 +1,156 @@
+/-
+  LeanVM.Guest.CoreMode.Fam.LeanPcsLevelSemAt
+
+  The return set of `lean_pcs_level` written at return (`CoreMode.SemF.ret`), for its core data.
+-/
+
+module
+
+public import LeanVM.Guest.CoreMode.Core
+public import LeanVM.Guest.CoreMode.Fam.LeanPcsGluedDefs
+public import LeanVM.Guest.CoreMode.Fam.LeanPcsStaticRuns
+public import LeanVM.Guest.CoreMode.Fn.lean_pcs_shape.ShapeDefs
+public import LeanVM.Guest.B1.LeanPcs.LevelBody
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.CoreMode.Fam.LeanPcsLevelSem
+import LeanVM.Guest.CoreMode.Fn.lean_pcs_shape.ShapeQ
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Core.Value.Bits
+import LeanVM.Protocol.LeanPcs.Ladder
+
+/-!
+# `lean_pcs_level`: `SemF.ret`
+
+Every cell of the return set is written by a callee, whose heap signature guarantees it: the
+hypotheses name those cells and runs in the callees' signatures (`FnReg.semPosts`).
+-/
+
+namespace LeanVM.Guest.CoreMode.Own.lean_pcs_level
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+    LeanVM.Guest.B1
+open LeanVM.Guest.B1.LeanPcs LeanVM.Guest.EndExec
+open LeanVM.Guest.B1.Whir (osParams)
+open LeanVM.Protocol.Verifier (gen)
+open LeanPcs
+
+@[expose] public section
+
+/-- **The run of the cells `off + j` behind slot `b`**, `j` below the exponent of slot `c`'s word.
+-/
+def countRun (b off c : ℕ) : CRun := ⟨⟨[(b, 1)], off⟩, 1, .num 0, .val c⟩
+
+end
+
+public section
+
+/-! ## The callees' cells -/
+
+/-- **A cell of a counted run**: cell `off + j` behind slot `b`, `j < m`, where slot `c` holds
+`g^m`. -/
+theorem countRun_set {ws : List E} {b off c m j : ℕ} (hc : slotW ws c = gen ^ m) (hm : m < 2 ^ 32)
+    (hj : j < m) :
+    (countRun b off c).Set (slotW ws) ((slotW ws b).limb 0 * addressOfIndex (off + j)) := by
+  refine ⟨0, m, j, ?_, ?_, Nat.zero_le _, hj, ?_⟩
+  · simp only [countRun, idxC, CCell.valW, prodW, one_mul]
+    exact rep_of (by decide)
+  · have hv : CCell.valW (slotW ws) { bases := [(c, 1)], off := 0 } = ofK (addressOfIndex m) := by
+      simp only [CCell.valW, prodW, pow_one, mul_one, hc]
+      rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, Value.gen_pow_eq_ofK]
+    simp only [countRun, idxC, baseC]
+    rw [hv]
+    exact rep_of (lt_trans hm (by decide))
+  · simp only [countRun, CCell.valW, prodW, pow_one, mul_one, one_mul]
+    rw [B1.limb0_mul_addr_addr]
+
+variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
+    {es : List Ev} {g : FnId}
+  {args rets : List V}
+
+/-- **The fold rounds' challenges** (`foldRoundsPost`, at the call's words) are written after the
+call, where the callee's heap signature has the run of `alphas` up to `rounds_g`'s exponent. -/
+theorem foldRoundsPost_written (hq : countRun 3 0 5 ∈ (sigOf g).postR)
+    (he : Ev.call g args rets ∈ es) {y : K} (hy : foldRoundsPost rd ((args ++ rets).map σ) y) :
+    WrittenS sigOf H rd σ ws0 es y := by
+  obtain ⟨r, hr, h5, j, hj, rfl⟩ := hy
+  have h := countRun_set (ws := (args ++ rets).map σ) (b := 3) (off := 0) h5 hr hj
+  rw [Nat.zero_add] at h
+  exact .of_callR he hq h
+
+/-- **The folds a tree leaves** are written after its call, where its heap signature has the run of
+the fold cells of `queries` up to `n_g`'s exponent. -/
+theorem treeFolds_written (hq : countRun 0 qFold 3 ∈ (sigOf g).postR)
+    (he : Ev.call g args rets ∈ es) {y : K}
+    (hy : ∃ m < 2 ^ 32, ((args ++ rets).map σ).getD 3 0 = gen ^ m ∧
+      Folds (((args ++ rets).map σ).getD 0 0) m y) : WrittenS sigOf H rd σ ws0 es y := by
+  obtain ⟨m, hm, h3, j, hj, rfl⟩ := hy
+  exact .of_callR he hq
+      (countRun_set (ws := (args ++ rets).map σ) (b := 0) (off := qFold) h3 hm hj)
+
+/-! ## A level before the final one -/
+
+/-- **A level before the final one is at a row of its record**: an honest instance of a row `e` of
+`levelTable` has the shape of a level `l` of `2^n` words at its cells, level `0` for the first row
+(`ShapeQ`), on a valuation that agrees with the instance's below `GB`. -/
+theorem level_shape {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r : PRef} {I : Inst}
+    (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hIt : I.t = .node e.2.2.1 σ bufs kids) {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) :
+    ∃ n l, 16 ≤ n ∧ n ≤ 32 ∧ l + 1 < levelCount n ∧ LevelShapeAt r.img.read (σ' (.n 1)) n l := by
+  obtain ⟨-, -, h0, h1, -⟩ := hQ
+  rw [hag (.n 1) (by show 1 < GB; unfold GB; omega)]
+  simp only [levelTable, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl
+  · obtain ⟨n, hLA⟩ := h0 σ bufs kids hIt
+    obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
+    exact ⟨n, 0, h16, h32, by have := (levelCount_bounds h16 h32).1; omega, hsh⟩
+  · obtain ⟨n, l, -, hl, hLA⟩ := h1 σ bufs kids hIt
+    obtain ⟨h16, h32, -, hsh⟩ := hLA.shape
+    exact ⟨n, l, h16, h32, hl, hsh⟩
+
+/-- **A level's return set is written at its return** (`SemF.ret` at `levelPost`), for a row `e` of
+`levelTable` at an honest instance, where the heap signatures of the fold arms, of the out-of-domain
+point's arms, of the positions' arms and of the tree have the runs. The point's two smallest arms
+state its cells one by one (`hoodC`), the others its run (`hoodR`). -/
+theorem lean_pcs_level_ret {e : ℕ × ℕ × FnId × FnId} (he : e ∈ levelTable) {r : PRef} {I : Inst}
+    (hQ : ShapeQ r I) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (hIt : I.t = .node e.2.2.1 σ bufs kids) {Cf : CFun}
+    (hfind : coreProgram.find? e.2.2.1 = some Cf.fn) {σ' : Val}
+    (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ')
+    (hfold : ∀ g ∈ foldArms, countRun 3 0 5 ∈ (Cf.sigOf g).postR)
+    (hoodC : ∀ m < 2, ∀ j < m + leanPcsMuMin, (⟨[(2, 1)], j⟩ : CCell) ∈
+        (Cf.sigOf (spfName (m + leanPcsMuMin))).post)
+    (hoodR : ∀ m < leanPcsMus, 2 ≤ m → slotRun 2 (m + leanPcsMuMin) ∈
+        (Cf.sigOf (spfName (m + leanPcsMuMin))).postR)
+    (hpos : ∀ p < leanPcsPairs, ∀ q ∈ positionsRuns (192 / pairDepth p),
+      q ∈ (Cf.sigOf (specId levelPositionsS [pairDepth p, pairCap p])).postR)
+    (htree : countRun 0 qFold 3 ∈ (Cf.sigOf e.2.2.2).postR) :
+    ∀ es vs, walk σ' Cf.fn.body = .ret es vs → ∀ y,
+      levelPost e.2.1 r.img.read (Cf.fn.params.map σ' ++ vs.map σ') y →
+        WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y := by
+  intro es vs hw y hy
+  obtain ⟨n, l, h16, h32, hl, hsh⟩ := level_shape he hQ hIt hag
+  obtain ⟨fn, hf, hpar, hbody⟩ := levelTable_ok e he
+  obtain rfl : fn = Cf.fn := Option.some.inj (hf.symm.trans hfind)
+  have hrow := List.all_eq_true.mp levelRows_ok e he
+  simp only [levelRowOk, Bool.and_eq_true, Nat.blt_eq] at hrow
+  obtain ⟨⟨hFb, hend⟩, hf64⟩ := hrow
+  have hh := hB.holds es vs hw
+  rw [hbody] at hw
+  rw [hpar] at hy
+  exact level_ret (G := fun y ↦ WrittenS Cf.sigOf Cf.H r.img.read σ' (Cf.fn.params.map σ') es y)
+      (of_endsRet hend)
+    (flatC_of_all hFb) hf64 hw hh h16 h32 hl hsh
+    (fun g hg _ _ hev _ hp ↦ foldRoundsPost_written (hfold g hg) hev hp)
+    (fun m hm _ _ hev _ hp ↦
+      if h2 : m < 2 then pointPost_written_cells (hoodC m h2) hev hp
+      else pointPost_written (by unfold leanPcsMus at hm; unfold leanPcsMuMin; omega)
+          (hoodR m hm (Nat.le_of_not_lt h2))
+        hev hp)
+    (fun p hp _ _ hev _ hq ↦ positionsPost_written
+      (lt_of_le_of_lt (Nat.div_le_self _ _) (by decide)) (hpos p hp) hev hq)
+    (fun _ _ hev _ hq ↦ treeFolds_written htree hev hq) hy
+
+end
+
+end LeanVM.Guest.CoreMode.Own.lean_pcs_level

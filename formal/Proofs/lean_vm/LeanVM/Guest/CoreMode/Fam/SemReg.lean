@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.SemReg
 
-  The registry's semantic contracts, looked up (`FnReg.semOf`), and its keys as bits (`semsBits`).
+  The registry's semantic contracts, looked up (`FnReg.semOf`), its keys as bits (`semsBits`), and the
+  distinct keys of the static guarantees its functions cite (`FnReg.semPosts`).
 -/
 
 module
@@ -35,6 +36,9 @@ theorem sems_nodup : (FnReg.sems.map (·.1)).Nodup := by decide +kernel
 /-- **A registry entry's contract** is its function's (`FnReg.semOf`). -/
 theorem semOf_of_mem {k : FnId} {S : SemC} (h : (k, S) ∈ FnReg.sems) : FnReg.semOf k = some S :=
   lookup_of_mem sems_nodup h
+
+/-- **The registry's static guarantees are keyed by distinct functions.** -/
+theorem semPosts_nodup : (FnReg.semPosts.map (·.1)).Nodup := by decide +kernel
 
 /-- The numbers `l` as the bits of a number (`testBit_keyBits`). -/
 def keyBits : List ℕ → ℕ

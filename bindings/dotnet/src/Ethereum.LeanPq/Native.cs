@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_5")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_6")]
     private static partial void AbiMarker();
 
     /// <summary>
@@ -126,16 +126,19 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create")]
     internal static partial int AggregateCreate(
-        nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount, out AggregateHandle output);
+        nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create_only")]
     internal static partial int AggregateCreateOnly(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
-        byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount, out AggregateHandle output);
+        byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount,
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_from_bytes")]
     internal static partial int AggregateFromBytes(
-        byte* data, nuint length, byte* xmssClaims, nuint xmssCount, byte* sphincsClaims, nuint sphincsCount, out AggregateHandle output);
+        byte* data, nuint length, byte* xmssClaims, nuint xmssCount, byte* sphincsClaims, nuint sphincsCount,
+        byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_to_bytes")]
     internal static partial int AggregateToBytes(AggregateHandle aggregate, out Buffer output);
@@ -145,6 +148,9 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_sphincs_claims")]
     internal static partial int AggregateSphincsClaims(AggregateHandle aggregate, out Buffer output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_aggregate_leanpcs_statements")]
+    internal static partial int AggregateLeanpcsStatements(AggregateHandle aggregate, out Buffer output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_destroy")]
     internal static partial void AggregateDestroy(nint aggregate);
@@ -173,6 +179,25 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_verify")]
     internal static partial int VrfVerify(byte* root, nuint rootLength, ulong slot, byte* proof, nuint proofLength);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_commit")]
+    internal static partial int LeanpcsCommit(ulong* words, nuint wordCount, out LeanpcsCommittedHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_committed_commitment")]
+    internal static partial int LeanpcsCommittedCommitment(LeanpcsCommittedHandle committed, out Buffer output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_committed_open")]
+    internal static partial int LeanpcsCommittedOpen(
+        LeanpcsCommittedHandle committed, byte* point, nuint pointLength, out Buffer claim, out Buffer openingProof);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_committed_destroy")]
+    internal static partial void LeanpcsCommittedDestroy(nint committed);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_verify")]
+    internal static partial int LeanpcsVerify(byte* claim, nuint claimLength, byte* openingProof, nuint openingProofLength);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_statement")]
+    internal static partial int LeanpcsStatement(byte* claims, nuint claimsLength, out Buffer output);
 
     /// <summary>Throws <see cref="LeanPqException"/> with the native error unless <paramref name="status"/> is success.</summary>
     /// <remarks>

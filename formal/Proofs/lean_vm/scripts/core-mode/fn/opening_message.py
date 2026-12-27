@@ -4,8 +4,7 @@ import fnrules
 from sigseed import sig, cell, num, run
 
 # the message lengths it is specialized at, each with a nonce
-WORDS = {'opening_message__L4_L1': 4, 'opening_message__L8_L1': 8, 'opening_message__L16_L1': 16,
-         'opening_message__L32_L1': 32}
+WORDS = {k: n for k, (n, nonce) in fnrules.shapes('opening_message').items() if nonce == 1}
 
 
 def _message(n):

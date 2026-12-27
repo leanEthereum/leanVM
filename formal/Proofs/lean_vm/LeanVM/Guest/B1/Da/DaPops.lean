@@ -48,7 +48,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
 theorem blob_body_mute : Stmt.muteList (fun _ => true) (Fn.body fn% «da_verify_blob») = true := by decide +kernel
 
 theorem blobL_body_mute : Stmt.muteList (fun _ => true)
-    (coreProgram.getD idx% «da_verify_loop0» default).body = true := by decide +kernel
+    (fn% «da_verify_loop0»).body = true := by decide +kernel
 
 /-- Blob `i`'s entries: its cells' symbols. -/
 def blobPops (syms : ℕ → ℕ → List E) (i : ℕ) : List Pop :=

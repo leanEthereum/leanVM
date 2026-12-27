@@ -2535,7 +2535,10 @@ def functions(R, ks):
         sigs = {I.callee(f): h for f, h in R[k]['cs'].items()}
         sigOf = (lambda g, sigs=sigs, k=k, G=H.sig: G if I.callee(g) == k else sigs.get(I.callee(g), C.EMPTY))
         sel = None if loop or k in DISPL else sel_of(k, H)
-        if getattr(H, 'arms', None):
+        if getattr(H, 'rooted', False):
+            # `okSplit` starts every arm on the empty path, where the arm's residuals are not stated
+            yield k, None, Unsup('split whose arms start on their conditions'), sigOf, None, None, loop, None
+        elif getattr(H, 'arms', None):
             for r in range(len(H.arms)):
                 with I.at_arm(k, (H.sel, r)):
                     yield k, r, callc.arm_cert(H, r), sigOf, I.CORE[k][0], I.arm_body(k), loop, None

@@ -46,7 +46,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
         (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
           t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
         (readTable (powTable t.logMemorySize) t.memory)) {c : ℕ}
-    (hc : c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]"))) {r : Read}
+    (hc : c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[9]"))) {r : Read}
     (hr : r = vsPiR cellTabs whirTabs d' t.memory dl₀
       (frR d' (fn_idx% verify_sub) (subArgsR cellTabs d' t.memory c) [])) :
     r.scalars.length ≤ 4096 ∧ (r.openings.map List.length).sum ≤ 369 ∧
@@ -103,7 +103,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     (hv : ValidExecution guestProgram input t) {c : ℕ} :
     let d' := replayR guestProgram t.memory genPows t.stepCount
       (tablesR d t.logMemorySize guestProgram) Registers.initial
-    c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]")) →
+    c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[9]")) →
     let r := vsPiR cellTabs whirTabs d' t.memory dl₀
       (frR d' (fn_idx% verify_sub) (subArgsR cellTabs d' t.memory c) [])
     r.scalars.length ≤ 4096 ∧ (r.openings.map List.length).sum ≤ 369 ∧

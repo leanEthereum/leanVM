@@ -11,7 +11,7 @@ import LeanVM.Ram.Price.Extractor.LinkAsmWords
 /-!
 # Compiled prices: a raw leanSPHINCS check off its frames
 
-`sphincsCheckR` (`Guest/DecodeR/Sphincs.lean`) reads the claim's five cells at `main_loop3`'s
+`sphincsCheckR` (`Guest/DecodeR/Sphincs.lean`) reads the claim's five cells at `main_loop4`'s
 pointer and writes the signature's bytes once each before the rest: a value's `20` off two or three
 cells (`value_le`), the FORS trees' `17 · 11`, and for each of the three layers its call's eight
 words (`layerArgsR_le`), its `sp_layer` frame's lookup (`layerFrR_le`), its counter's `4` bytes,
@@ -40,7 +40,7 @@ theorem value_le {c : ℕ} (hc : c < 8) (a b e : E) (tl : List UInt8) :
   have e2 := digest20Onto_le (windowNumR_lt c a b e) tl
   omega
 
-/-- The names the reader reads off `main_loop3`'s frame, their indices in range. -/
+/-- The names the reader reads off `main_loop4`'s frame, their indices in range. -/
 def SpRead : SphName → Prop
   | .h i => i < 13
   | .rnd j => j < 2

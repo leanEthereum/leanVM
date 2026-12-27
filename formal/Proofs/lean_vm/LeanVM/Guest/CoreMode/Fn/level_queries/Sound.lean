@@ -33,7 +33,7 @@ theorem lq_rows : ∀ e ∈ lqTable, semsBits.testBit e.1 = false ∧
 theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
-  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
   have hn : ∀ f, semsBits.testBit f = false → Cf.sm f = none := fun f h ↦ by
     rw [hsm, ← Option.isNone_iff_eq_none, semOf_isNone, h]; rfl
   obtain ⟨h1, h2, h3, h4⟩ := lq_rows e he

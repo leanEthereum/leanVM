@@ -6,7 +6,7 @@ from std/strutils import startsWith
 packageName   = "lean_pq"
 version       = "0.26.0" # x-release-please-version
 author        = "The leanVM contributors"
-description   = "leanXMSS and leanSPHINCS post-quantum signatures and their recursive aggregation"
+description   = "leanXMSS and leanSPHINCS post-quantum signatures, leanPCS, and their recursive aggregation"
 license       = "MIT or Apache License 2.0"
 # Nimble's default file selection would leave the header out. The first build downloads the
 # native archive into `native/` (lean_pq/abi.nim).

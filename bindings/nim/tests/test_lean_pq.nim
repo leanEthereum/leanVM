@@ -1,7 +1,7 @@
 {.used.}
 
 import
-  std/[algorithm, endians, os, strutils],
+  std/[algorithm, endians, os, sequtils, strutils],
   unittest2,
   ../lean_pq
 
@@ -328,3 +328,179 @@ suite "lean_pq":
       leanPqSetup(0).isOk()
       leanPqSetup(0).isOk()
       leanPqSetup(1).isErr()
+
+const
+  # The words are `i + seed`; the point's coordinate `j` is the element `(j + seed, 1, 2)`.
+  leanpcsVectors = [
+    (commitment: "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f",
+     value: "0019894023964876000d628cda7e47f100802d6ed580eaaa",
+     openingProofLen: 233792,
+     openingProofFnv: 0xe1739e3b323263da'u64),
+    (commitment: "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d",
+     value: "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
+     openingProofLen: 225248,
+     openingProofFnv: 0xed0eab5d417403e9'u64)]
+  s12Hex = "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca"
+  s21Hex = "14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab"
+  s1Hex = "d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1"
+  s11Hex = "353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877"
+  notCovered = "not covered by the inputs"
+  malformedClaim =
+    "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"
+
+func toStatement(text: string): LeanpcsStatement =
+  let bytes = fromHex(text)
+  doAssert bytes.len == result.len
+  for index in 0 ..< result.len:
+    result[index] = bytes[index]
+
+func leanpcsWords(seed: uint64): seq[uint64] =
+  result = newSeq[uint64](1 shl LeanpcsMinVariables)
+  for index in 0 ..< result.len:
+    result[index] = uint64(index) + seed
+
+func leanpcsPoint(seed: uint64): seq[byte] =
+  for j in 0 ..< LeanpcsMinVariables:
+    for limb in [2'u64, 1'u64, uint64(j) + seed]:
+      for shift in countdown(56, 0, 8):
+        result.add byte((limb shr shift) and 0xff)
+
+# Nim's standard library has no SHA-256, which the other bindings pin the opening proof by.
+func fnv1a(data: openArray[byte]): uint64 =
+  result = 0xcbf29ce484222325'u64
+  for value in data:
+    result = (result xor uint64(value)) * 0x100000001b3'u64
+
+func flipLast(data: seq[byte]): seq[byte] =
+  result = data
+  result[^1] = result[^1] xor 1
+
+proc leanpcsOpen(seed: uint64): LeanpcsOpenedClaim =
+  leanpcsCommit(leanpcsWords(seed)).expect("commit").open(leanpcsPoint(seed)).expect("opening proof")
+
+suite "lean_pq leanPCS":
+  # Built once for the suite.
+  let
+    one = leanpcsOpen(1)
+    two = leanpcsOpen(2)
+    c1 = one.claim
+    c2 = two.claim
+    o1 = one.openingProof
+    o2 = two.openingProof
+    s12 = toStatement(s12Hex)
+    s21 = toStatement(s21Hex)
+    s1 = toStatement(s1Hex)
+    s11 = toStatement(s11Hex)
+
+  test "commits and opens the known answers":
+    for index, vector in leanpcsVectors:
+      let
+        seed = uint64(index + 1)
+        committed = leanpcsCommit(leanpcsWords(seed)).expect("commit")
+        commitment = committed.commitment().expect("commitment")
+        (claim, openingProof) = committed.open(leanpcsPoint(seed)).expect("opening proof")
+      check:
+        @commitment == fromHex(vector.commitment)
+        claim == @[1'u8, 16] & @commitment & leanpcsPoint(seed) & fromHex(vector.value)
+        openingProof.len == vector.openingProofLen
+        fnv1a(openingProof) == vector.openingProofFnv
+        leanpcsVerify(claim, openingProof)
+
+  test "hashes claims to statements":
+    check:
+      leanpcsStatement([c1, c2]).expect("statement") == s12
+      leanpcsStatement([c2, c1]).expect("statement") == s21
+      leanpcsStatement([c1]).expect("statement") == s1
+      leanpcsStatement([c1, c1]).expect("statement") == s11
+
+  test "refuses a number of words that is not 2^n":
+    for count in [0, 1 shl 15, (1 shl 16) - 1, 3 * (1 shl 15)]:
+      check leanpcsCommit(newSeq[uint64](count)).error() ==
+        "leanPCS commits to 2^n words with 16 <= n <= 32, got " & $count & " words"
+
+  test "a commitment opens once, at a point of the right length":
+    let
+      committed = leanpcsCommit(leanpcsWords(1)).expect("commit")
+      point = leanpcsPoint(1)
+    check:
+      committed.open(point.toOpenArray(0, 382)).error() == "leanPCS point must be 384 bytes, got 383"
+      committed.open(point.toOpenArray(0, 359)).error() == "leanPCS point must be 384 bytes, got 360"
+      committed.open(point).expect("opening proof").claim == c1
+      committed.open(point).error() == "this leanPCS commitment is already opened"
+      @(committed.commitment().expect("commitment")) == fromHex(leanpcsVectors[0].commitment)
+
+    committed.close()
+    committed.close()
+    check:
+      committed.commitment().error() == "leanPCS commitment is closed"
+      committed.open(point).error() == "leanPCS commitment is closed"
+
+  test "refuses opening proofs and claims that do not verify":
+    let empty: seq[byte] = @[]
+    check:
+      not leanpcsVerify(c1, flipLast(o1))
+      not leanpcsVerify(c1, o2)
+      not leanpcsVerify(c2, o1)
+      not leanpcsVerify(c1, empty)
+
+    var
+      badVersion = c1
+      badVariables = c1
+    badVersion[0] = 2
+    badVariables[1] = 15
+    for claim in [c1[0 ..< c1.high], badVersion, badVariables, empty]:
+      check:
+        not leanpcsVerify(claim, o1)
+        leanpcsStatement([claim]).error() == malformedClaim
+        LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
+
+  test "a statement takes 1 to 16 claims":
+    let none: seq[seq[byte]] = @[]
+    check:
+      leanpcsStatement(none).error() == "a leanPCS statement takes 1 to 16 claims, got 0"
+      leanpcsStatement(newSeqWith(17, c1)).error() == "a leanPCS statement takes 1 to 16 claims, got 17"
+      leanpcsStatement(newSeqWith(16, c1)).isOk()
+
+  test "aggregates opening proofs, alone and with signatures":
+    let
+      leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [one, two]).expect("leaf")
+      encoded = leaf.toBytes().expect("bytes")
+    check:
+      leaf.leanpcsStatements().expect("statements") == @[s12]
+      leaf.xmssClaims().expect("claims").len == 0
+      leaf.sphincsClaims().expect("claims").len == 0
+    for statements in [@[s12], @[s12, s12]]:
+      check LeanPqAggregate.fromBytes(encoded, leanpcsStatements = statements)
+        .expect("verifies").leanpcsStatements().expect("statements") == @[s12]
+    let none: seq[LeanpcsStatement] = @[]
+    for statements in [none, @[s21], @[s12, s1]]:
+      check LeanPqAggregate.fromBytes(encoded, leanpcsStatements = statements).error().contains(
+        "does not prove the given claims")
+
+    let
+      key = XmssSecretKey.fromSeedPruned(filled(12), 4).expect("key")
+      publicKey = key.publicKey().expect("public key")
+      mixed = LeanPqAggregate.init([leaf], [XmssSignedMessage(
+        publicKey: publicKey, message: message,
+        signature: key.sign(message, 1).expect("signature"))], leanpcsOpeningProofs = [one]).expect("mixed")
+      claim = LeanPqClaim(publicKey: publicKey, message: message)
+    check:
+      mixed.leanpcsStatements().expect("statements") == @[s12, s1]
+      mixed.xmssClaims().expect("claims") == @[claim]
+      LeanPqAggregate.fromBytes(
+        mixed.toBytes().expect("bytes"), [claim], leanpcsStatements = [s1, s12]).isOk()
+
+    let kept = LeanPqAggregate.initOnly([mixed], leanpcsStatements = [s1, s1]).expect("kept")
+    check:
+      kept.leanpcsStatements().expect("statements") == @[s1]
+      kept.xmssClaims().expect("claims").len == 0
+      LeanPqAggregate.fromBytes(kept.toBytes().expect("bytes"), leanpcsStatements = [s1]).isOk()
+      LeanPqAggregate.initOnly([leaf], leanpcsStatements = [s1]).error().contains(notCovered)
+
+  test "names a raw opening proof that does not verify":
+    check LeanPqAggregate.init(leanpcsOpeningProofs = [one, two, (claim: c1, openingProof: flipLast(o1))]).error() ==
+      "leanPCS opening proof 2 does not verify"
+
+  test "refuses more opening proofs than a statement takes":
+    check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(17, one)).error() ==
+      "a leanPCS statement takes 1 to 16 claims, got 17"

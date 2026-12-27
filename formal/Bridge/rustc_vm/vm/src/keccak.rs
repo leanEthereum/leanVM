@@ -75,7 +75,9 @@ pub fn hash_words(ws: &[u64]) -> Digest {
 /// `hashPair`: Keccak-256 of two digests' eight words.
 #[inline(never)]
 pub fn hash_pair(left: &Digest, right: &Digest) -> Digest {
-    let ws = [left[0], left[1], left[2], left[3], right[0], right[1], right[2], right[3]];
+    let ws = [
+        left[0], left[1], left[2], left[3], right[0], right[1], right[2], right[3],
+    ];
     hash_words(&ws)
 }
 

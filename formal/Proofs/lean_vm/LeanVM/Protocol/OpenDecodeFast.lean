@@ -15,7 +15,8 @@ public import LeanVM.Protocol.OpenDecode
 tokens a level at a time: the nodes of a level in ascending positions, each with its first
 opening's place and path (`repAt`); a level's pass (`levelF`) writes the siblings no node gives and
 pairs the nodes into their parents. No hash is computed. **`prunedOfOpeningsF_eq`**: it is
-`prunedOfOpenings`.
+`prunedOfOpenings`. A level's pass and its facts (`level_pair`, `level_single`, `levelF_spec`) are
+for a digest of any width.
 -/
 
 @[expose] public section
@@ -24,6 +25,8 @@ namespace LeanVM.Protocol.Compile
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (sibling)
+
+variable {w : ℕ}
 
 /-! ## The first opening satisfying a test -/
 
@@ -102,7 +105,7 @@ private theorem sib_sib (i : ℕ) : sibling (sibling i) = i := by
   split <;> split <;> omega
 
 /-- Two nodes of one parent at the head of a level: neither's sibling is written. -/
-theorem level_pair (lookup : ℕ → Digest256) {i : ℕ} {tl : List ℕ} (hi : i % 2 = 0)
+theorem level_pair (lookup : ℕ → Digest w) {i : ℕ} {tl : List ℕ} (hi : i % 2 = 0)
     (hasc : (i :: (i + 1) :: tl).Pairwise (· < ·)) :
     levelSiblings lookup (i :: (i + 1) :: tl) = levelSiblings lookup tl ∧
       parentsOf (i :: (i + 1) :: tl) = i / 2 :: parentsOf tl := by
@@ -128,11 +131,11 @@ theorem level_pair (lookup : ℕ → Digest256) {i : ℕ} {tl : List ℕ} (hi : 
     omega
 
 /-- A node at the head of a level without its sibling: its sibling is written. -/
-theorem level_single (lookup : ℕ → Digest256) {i j : ℕ} {tl : List ℕ}
+theorem level_single (lookup : ℕ → Digest w) {i j : ℕ} {tl : List ℕ}
     (hasc : (i :: j :: tl).Pairwise (· < ·)) (hc : ¬(i % 2 = 0 ∧ j = i + 1)) :
     sibling i ∉ i :: j :: tl ∧
       levelSiblings lookup (i :: j :: tl) =
-        digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) ∧
+        Merkle.digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) ∧
       parentsOf (i :: j :: tl) = i / 2 :: parentsOf (j :: tl) := by
   have hasc' := hasc
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc'
@@ -207,29 +210,29 @@ theorem eq_of_pairwise_lt : ∀ {l₁ l₂ : List ℕ}, l₁.Pairwise (· < ·) 
 /-! ## The pruned bytes -/
 
 /-- A node's first opening among a phase's: its place, and its path from the node's level up. -/
-abbrev Rep : Type := ℕ × List Digest256
+abbrev Rep (w : ℕ) : Type := ℕ × List (Digest w)
 
 /-- **A level's pass**: the siblings no node gives, a token each, and the parents, each with the
 earlier of its children's first openings. The nodes come in ascending positions. -/
-def levelF : List (ℕ × Rep) → List Bytes × List (ℕ × Rep)
+def levelF : List (ℕ × Rep w) → List Bytes × List (ℕ × Rep w)
   | [] => ([], [])
-  | [(i, r)] => ([digestBytes (r.2.headD default)], [(i / 2, r.1, r.2.tail)])
+  | [(i, r)] => ([Merkle.digestBytes (r.2.headD default)], [(i / 2, r.1, r.2.tail)])
   | (i, r) :: (j, s) :: tl =>
     if i % 2 = 0 ∧ j = i + 1 then
       ((levelF tl).1,
         (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: (levelF tl).2)
     else
-      (digestBytes (r.2.headD default) :: (levelF ((j, s) :: tl)).1,
+      (Merkle.digestBytes (r.2.headD default) :: (levelF ((j, s) :: tl)).1,
         (i / 2, r.1, r.2.tail) :: (levelF ((j, s) :: tl)).2)
 termination_by l => l.length
 
 /-- The siblings of `h` levels, a pass a level. -/
-def siblingsF : ℕ → List (ℕ × Rep) → List Bytes
+def siblingsF : ℕ → List (ℕ × Rep w) → List Bytes
   | 0, _ => []
   | h + 1, reps => (levelF reps).1 ++ siblingsF h (levelF reps).2
 
 /-- The first opening at position `q`: its place and its path. -/
-def rep0 (ops : List Opening) (q : ℕ) : Rep :=
+def rep0 (ops : List Opening) (q : ℕ) : Rep 4 :=
   match firstFrom (fun o ↦ o.leafIndex = q) ops 0 with
   | some (a, o) => (a, o.path)
   | none => (0, [])
@@ -244,7 +247,7 @@ def prunedOfOpeningsF (height row : ℕ) (ops : List Opening) : Bytes :=
 
 /-- A level's pass over nodes labelled by `r` gives the level's siblings and the parents labelled
 by `r'`, where a lone node's path starts with its sibling. -/
-theorem levelF_spec (lookup : ℕ → Digest256) (r r' : ℕ → Rep) : ∀ (is : List ℕ),
+theorem levelF_spec (lookup : ℕ → Digest w) (r r' : ℕ → Rep w) : ∀ (is : List ℕ),
     is.Pairwise (· < ·) →
     (∀ i ∈ is, sibling i ∉ is →
       (r i).2.headD default = lookup (sibling i) ∧ r' (i / 2) = ((r i).1, (r i).2.tail)) →
@@ -259,7 +262,7 @@ theorem levelF_spec (lookup : ℕ → Digest256) (r r' : ℕ → Rep) : ∀ (is 
   | [i], _, h1, _ => by
     have hs : sibling i ∉ [i] := by simp [sib_ne]
     obtain ⟨e1, e2⟩ := h1 i List.mem_cons_self hs
-    have hl : levelSiblings lookup [i] = [digestBytes (lookup (sibling i))] := by
+    have hl : levelSiblings lookup [i] = [Merkle.digestBytes (lookup (sibling i))] := by
       simp [levelSiblings, sib_ne]
     rw [List.map_singleton, levelF, hl, e1, ← e2]
     rfl
@@ -318,7 +321,7 @@ theorem parentsOf_nodesAt (ops : List Opening) (l : ℕ) :
       by rw [pow_succ, Nat.div_div_eq_div_mul]⟩
 
 /-- The first opening through node `i` of level `l`: its place, its path from level `l` up. -/
-def repAt (ops : List Opening) (l i : ℕ) : Rep :=
+def repAt (ops : List Opening) (l i : ℕ) : Rep 4 :=
   match firstFrom (fun o ↦ o.leafIndex / 2 ^ l = i) ops 0 with
   | some (a, o) => (a, o.path.drop l)
   | none => (0, [])

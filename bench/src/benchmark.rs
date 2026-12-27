@@ -9,6 +9,7 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 fn blobs(n: usize, seed: u64) -> Vec<lean_da::Blob> {
     let mut rng = StdRng::seed_from_u64(seed);
@@ -69,6 +70,40 @@ fn matrix(blobs: &[lean_da::Blob]) -> Option<lean_da::BlobMatrix> {
     (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("at most DA_MAX_ROWS blobs"))
 }
 
+/// `n` opening proofs of distinct polynomials of `2^variables` words, with their claims. Prints what committing and
+/// opening took.
+fn opening_proofs(n: usize, variables: usize) -> Vec<(lean_pcs::LeanPcsClaim, Vec<u8>)> {
+    let (mut commit_time, mut open_time) = (Timing::default(), Timing::default());
+    let opening_proofs: Vec<_> = (0..n as u64)
+        .map(|seed| {
+            let words = (0..1u64 << variables).map(|i| i ^ seed).collect();
+            let point: Vec<verifier::E> = (0..variables as u64)
+                .map(|i| verifier::E::new(i + seed, 1, 2))
+                .collect();
+            let started = Instant::now();
+            let committed = lean_pcs::commit(words);
+            commit_time.push(started.elapsed().as_secs_f64());
+            let started = Instant::now();
+            let opening_proof = lean_pcs::open(committed, &point);
+            open_time.push(started.elapsed().as_secs_f64());
+            opening_proof
+        })
+        .collect();
+    println!("leanPCS, {} polynomials of 2^{variables} words", pretty_integer(n));
+    for (label, time) in [("commit", commit_time), ("open", open_time)] {
+        println!(
+            "  {label:<28}: {} ms{}",
+            pretty_f64(time.mean() * 1000.0),
+            time.spread()
+        );
+    }
+    println!(
+        "  opening proof size          : {:.1} KiB",
+        opening_proofs[0].1.len() as f64 / 1024.0
+    );
+    opening_proofs
+}
+
 /// How a benchmark names a leaf of either scheme or of both.
 fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     match (n_lean_xmss, n_lean_sphincs) {
@@ -78,19 +113,42 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
     }
 }
 
-/// Prove signatures and `n_blobs` blobs in one leaf, then verify it.
+/// Prove signatures, `n_lean_pcs` leanPCS opening proofs of `2^lean_pcs_variables` words and `n_blobs` blobs in one
+/// leaf, then verify it.
 ///
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
 /// passes; see [`bench_harness`] for why the first pass is not
 /// representative and why the cooldown matters.
-pub fn run_aggregation(n_lean_xmss: usize, n_lean_sphincs: usize, n_blobs: usize, log_inv_rate: usize, plan: Plan) {
+pub fn run_aggregation(
+    n_lean_xmss: usize,
+    n_lean_sphincs: usize,
+    n_lean_pcs: usize,
+    lean_pcs_variables: usize,
+    n_blobs: usize,
+    log_inv_rate: usize,
+    plan: Plan,
+) {
     assert!(
-        n_lean_xmss > 0 || n_lean_sphincs > 0 || n_blobs > 0,
-        "a leaf needs signatures or blobs"
+        n_lean_xmss > 0 || n_lean_sphincs > 0 || n_lean_pcs > 0 || n_blobs > 0,
+        "a leaf needs signatures, opening proofs or blobs"
     );
-    let trace_span = tracing::info_span!("aggregation", n_lean_xmss, n_lean_sphincs, n_blobs, log_inv_rate).entered();
+    let trace_span = tracing::info_span!(
+        "aggregation",
+        n_lean_xmss,
+        n_lean_sphincs,
+        n_lean_pcs,
+        n_blobs,
+        log_inv_rate
+    )
+    .entered();
     let raw_lean_xmss = signers(0, n_lean_xmss);
     let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
+    // The opening proofs of the node's raw statement.
+    let raw_lean_pcs = if n_lean_pcs > 0 {
+        opening_proofs(n_lean_pcs, lean_pcs_variables)
+    } else {
+        vec![]
+    };
     let blobs = blobs(n_blobs, 0);
     // Only the final measured pass of each stage is traced: the tree describes the
     // proof the reported timings are about, instead of repeating itself per pass.
@@ -100,6 +158,7 @@ pub fn run_aggregation(n_lean_xmss: usize, n_lean_sphincs: usize, n_blobs: usize
             &[],
             raw_lean_xmss.clone(),
             raw_lean_sphincs.clone(),
+            raw_lean_pcs.clone(),
             matrix(&blobs).as_ref(),
             OutputClaims::All,
             log_inv_rate,
@@ -115,6 +174,9 @@ pub fn run_aggregation(n_lean_xmss: usize, n_lean_sphincs: usize, n_blobs: usize
     let mut inputs = Vec::new();
     if n_lean_xmss > 0 || n_lean_sphincs > 0 {
         inputs.push(format!("{} signatures", describe(n_lean_xmss, n_lean_sphincs)));
+    }
+    if n_lean_pcs > 0 {
+        inputs.push(format!("{} leanPCS opening proofs", pretty_integer(n_lean_pcs)));
     }
     if n_blobs > 0 {
         inputs.push(format!("{} blobs", pretty_integer(n_blobs)));
@@ -163,7 +225,7 @@ pub fn run_recursion(
         per_leaf > 0 || lean_sphincs_per_leaf > 0 || blobs_per_leaf > 0,
         "a leaf needs signatures or blobs"
     );
-    let started = std::time::Instant::now();
+    let started = Instant::now();
     let guest_instructions = aggregation::unified_guest().code_len();
     let load_time = started.elapsed();
     let shape = LeafShape {
@@ -182,7 +244,7 @@ pub fn run_recursion(
     }
     let ((claims, sig, stats), prove_time) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        aggregate(&children, vec![], vec![], None, OutputClaims::All, log_inv_rate).expect("node aggregates")
+        aggregate(&children, vec![], vec![], vec![], None, OutputClaims::All, log_inv_rate).expect("node aggregates")
     });
     let (_, verify_time) = Plan::new(plan.repeat, 0).measure_quiet(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
@@ -286,6 +348,7 @@ impl LeafShape {
                 &[],
                 lean_xmss[k * self.per_leaf..][..self.per_leaf].to_vec(),
                 lean_sphincs[k * self.lean_sphincs_per_leaf..][..self.lean_sphincs_per_leaf].to_vec(),
+                vec![],
                 matrix(&blobs(self.blobs_per_leaf, k as u64)).as_ref(),
                 OutputClaims::All,
                 self.log_inv_rate,

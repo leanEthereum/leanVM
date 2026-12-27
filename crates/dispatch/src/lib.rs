@@ -4,9 +4,10 @@ use isa::{Program, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
-use verifier::E;
+use verifier::{E, WhirConfig};
 
-/// The prover, dispatched on the CPU: what the shared crates (`aggregation`, `lean_vm`) prove and dispatch through.
+/// The prover, dispatched on the CPU: what the shared crates (`aggregation`, `lean_pcs`, `lean_vm`) prove and dispatch
+/// through.
 pub struct TieredProver;
 
 macro_rules! tiers {
@@ -74,11 +75,52 @@ macro_rules! tiers {
                     Tier::base => base::BaseProver::dot_rows(rows, weights),
                 }
             }
+
+            fn commit_shake(self, words: &[u64], log_inv_rate: usize) -> (ShakeOracle, [u8; 40]) {
+                match self {
+                    $(#[$cfg] Tier::$tier => {
+                        let (oracle, root) = $tier::BaseProver::commit_shake(words, log_inv_rate);
+                        let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
+                            oracle.open(words, config, seed, claims)
+                        });
+                        (ShakeOracle(open), root)
+                    })*
+                    Tier::base => {
+                        let (oracle, root) = base::BaseProver::commit_shake(words, log_inv_rate);
+                        let open: Box<OpenShake> = Box::new(move |words, config, seed, claims| {
+                            oracle.open(words, config, seed, claims)
+                        });
+                        (ShakeOracle(open), root)
+                    }
+                }
+            }
+
+            fn mle_eval(self, words: &[u64], point: &[E]) -> E {
+                match self {
+                    $(#[$cfg] Tier::$tier => $tier::BaseProver::mle_eval(words, point),)*
+                    Tier::base => base::BaseProver::mle_eval(words, point),
+                }
+            }
         }
     };
 }
 
 include!("tiers.rs");
+
+/// Words committed in a Merkle tree of SHAKE256-320 ([`TieredProver::commit_shake`]), opened in the tier that
+/// committed them. It holds a closure, not the tier's oracle, so that no signature names a tier's type: rustdoc
+/// resolves signatures for tiers that the build does not link.
+pub struct ShakeOracle(Box<OpenShake>);
+
+/// [`base::ShakeOracle::open`] on an oracle.
+type OpenShake = dyn FnOnce(Vec<u64>, &WhirConfig, [[u64; 4]; 2], [(&[E], E); 2]) -> Vec<u8> + Send + Sync;
+
+impl ShakeOracle {
+    /// [`base::ShakeOracle::open`], in the tier that committed.
+    pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
+        (self.0)(words, config, seed, claims)
+    }
+}
 
 /// `__with_tier`'s tier, as its index in `Tier::ALL`, or `usize::MAX`.
 static FORCED: AtomicUsize = AtomicUsize::new(usize::MAX);
@@ -204,5 +246,15 @@ impl TieredProver {
     /// [`base::BaseProver::dot_rows`].
     pub fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         tier().dot_rows(rows, weights)
+    }
+
+    /// [`base::BaseProver::commit_shake`].
+    pub fn commit_shake(words: &[u64], log_inv_rate: usize) -> (ShakeOracle, [u8; 40]) {
+        tier().commit_shake(words, log_inv_rate)
+    }
+
+    /// [`base::BaseProver::mle_eval`].
+    pub fn mle_eval(words: &[u64], point: &[E]) -> E {
+        tier().mle_eval(words, point)
     }
 }

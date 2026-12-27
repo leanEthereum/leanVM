@@ -2,7 +2,7 @@
   LeanVM.Guest.ClaimCells
 
   A claim as the guest holds it: five cells, the `80` bytes its list hashes (`claimBytes`), and the
-  claim read back from them.
+  claim read back from them. A leanPCS statement's `80` bytes.
 -/
 
 module
@@ -24,6 +24,8 @@ claim's exactly when their limbs `2` are zero (`Canonical`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
   bytes or its cells (`ofClaim_toClaim`), both schemes' key `P ‖ root` (`keyOfBytes`).
+* `length_leanPcsStatementBytes`, `leanPcsStatementBytes_injective`: the `80` bytes a leanPCS statement's
+  list hashes (`leanPcsStatementBytes`) determine it.
 -/
 
 namespace LeanVM.Node
@@ -85,7 +87,7 @@ end
 public section
 
 /-- `littleEndianLane` reads only its eight bytes. -/
-private theorem leLane_congr {b b' : List UInt8} {i i' : Nat}
+theorem leLane_congr {b b' : List UInt8} {i i' : Nat}
     (h : ∀ k < 8, b.getD (8 * i + k) 0 = b'.getD (8 * i' + k) 0) :
     littleEndianLane b i = littleEndianLane b' i' := by
   unfold littleEndianLane
@@ -283,6 +285,15 @@ theorem LeanSphincsClaim.bytes_ofClaim {c : Claim} (_ : Canonical c) :
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
   toList_claimOfBytes c.length_bytes
+
+/-! ## leanPCS statements -/
+
+/-- A leanPCS statement's bytes in its list's hash are `80`: five cells. -/
+theorem length_leanPcsStatementBytes (s : LeanPcs.Statement) : (leanPcsStatementBytes s).length = 80 := by
+  rw [leanPcsStatementBytes, List.length_append, Vector.length_toList, List.length_replicate]
+
+theorem leanPcsStatementBytes_injective : Function.Injective leanPcsStatementBytes := fun _ _ h ↦
+  Vector.toList_inj.mp (List.append_cancel_right h)
 
 end
 

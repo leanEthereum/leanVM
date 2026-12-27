@@ -144,7 +144,6 @@ fn batch_output(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
 /// committed block's held words: its claims sit at offset 0.
 fn open_commitment(
     ps: &mut ProverState,
-    shape: Shape,
     stack: Vec<primitives::field::F64>,
     prover_data: ProverData,
     config: &WhirConfig,
@@ -152,8 +151,7 @@ fn open_commitment(
     ood: StackClaim,
 ) {
     let ring = opening.into_pcs_claims(0);
-    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[ood], &ring)
-        .unwrap();
+    pcs::stack_open::open_batch_mixed_whir_stacked(ps, stack, prover_data, config, &[ood], &ring).unwrap();
 }
 
 fn verify(shape: Shape, proof: &[u8]) -> Result<(), VerifierError> {
@@ -184,7 +182,7 @@ fn prove(
         let slices = pcs::ring_switch::fold_1b_rows(committed, &eq_table(&opening.point));
         assert!(opening.slices == slices, "slices");
     }
-    open_commitment(&mut ps, shape, held.to_vec(), prover_data, &config, opening, ood);
+    open_commitment(&mut ps, held.to_vec(), prover_data, &config, opening, ood);
     ps.into_proof()
 }
 
@@ -273,7 +271,7 @@ fn spare_slots_must_be_the_committed_ones() {
     let output = batch_output(&mut ps, shape, &inputs);
     ps.add_scalar(output.value);
     let opening = witness.prove(&mut ps, &folded, &output);
-    open_commitment(&mut ps, shape, committed, prover_data, &config, opening, ood);
+    open_commitment(&mut ps, committed, prover_data, &config, opening, ood);
     verify(shape, &ps.into_proof()).expect_err("a spare slot that was not committed is rejected");
 }
 

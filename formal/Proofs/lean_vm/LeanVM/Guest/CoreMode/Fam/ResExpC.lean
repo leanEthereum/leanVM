@@ -21,16 +21,19 @@ import Std.Tactic.BVDecide.Normalize.Prop
 /-!
 # Exponents a body pins, carried down
 
-`valExpB_sound`: on a returning path whose events hold, a value `valExpB` names is `g^e`, `lo ≤ e < hi`: a constant
-of the spine (`spineE_sub`), or a copy of one on the spine of the arm the top-level `match` takes (`walkArms_arm`). `valExpRB_sound`:
-the same of `valExpRB`, on a memory of at most `2^32` words, where a value the spine range checks against a constant is
-below it (`rcExpS_sound`, `rcBound_sound`).
-`expCQ_all`: where every function's call sites carry the listed bounds (`carryExpB`) and no listed callee is `main`,
-every honest instance of a listed callee has its parameter's word `g^e`, `lo ≤ e < hi` (`insts_all`: the caller's
-path returns, its argument is pinned there or is a parameter whose bound the caller's instance has, and the callee's
-parameter is that argument's word); at the registry of
-every function's carried bounds (`FnReg.expCarry`, its whole-program check `Res.expCarry_all`), `expCarryQ_all`, and
-the exponent facts they give (`expOk_of_carry`).
+`valExpB_sound`: on a returning path whose events hold, a value `valExpB` names is `g^e`,
+`lo ≤ e < hi`: a constant of the spine (`spineE_sub`), or a copy of one on the spine of the arm the
+top-level `match` takes (`walkArms_arm`). `valExpRB_sound`: the same of `valExpRB`, on a memory of
+at most `2^32` words, where a value the spine range checks against a constant is below it
+(`rcExpS_sound`, `rcBound_sound`), its product with a constant `g^c` is `c` above it
+(`mulRcExpS_sound`), and a product of two values the spine touches through is an address
+(`mulTouchExpS_sound`). `expCQ_all`: where every function's call sites carry the listed bounds
+(`carryExpB`) and no listed callee is `main`, every honest instance of a listed callee has its
+parameter's word `g^e`, `lo ≤ e < hi` (`insts_all`: the caller's path returns, its argument is
+pinned there or is a parameter whose bound the caller's instance has, and the callee's parameter is
+that argument's word); at the registry of every function's carried bounds (`FnReg.expCarry`, its
+whole-program check `Res.expCarry_all`), `expCarryQ_all`, and the exponent facts they give
+(`expOk_of_carry`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -163,6 +166,61 @@ theorem rcExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} 
         exact hh _ hy) hN
     exact ⟨e', by omega, by omega, by rw [hσ, Value.gen_pow_eq_ofK]⟩
 
+/-- A constant `g^c`, `lo ≤ c`, times a value the spine range checks below `g^(hi - c)`. -/
+theorem mulExp_of {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {x k : V} {w : E} {lo hi : ℕ}
+    {sp : List Ev}
+    (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (hk : σ k = w)
+    (h : ((Res.powOf1 w).any fun c ↦
+        Nat.ble lo c && CoreMode.rcExpS x 0 (Nat.sub hi c) sp) = true) :
+    ∃ e, lo ≤ e ∧ e < hi ∧ σ x * σ k = ofK (addressOfIndex e) := by
+  cases hp : Res.powOf1 w with
+  | none => rw [hp] at h; simp at h
+  | some c =>
+    rw [hp] at h
+    simp only [Option.any_some, Bool.and_eq_true, Nat.ble_eq] at h
+    obtain ⟨e, -, he, hx⟩ := rcExpS_sound hμ Lm hh h.2
+    have hc : w = ofK (addressOfIndex c) := powOf1_sound hp
+    have he' : e < hi - c := he
+    refine ⟨e + c, by omega, by omega, ?_⟩
+    rw [hx, hk, hc, ← Value.gen_pow_eq_ofK, ← Value.gen_pow_eq_ofK, ← Value.gen_pow_eq_ofK, pow_add]
+
+/-- **A product of a constant and a range-checked value** (`mulRcExpS`) is `g^e`, `lo ≤ e < hi`, on
+a memory of at most `2^32` words. -/
+theorem mulRcExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ}
+    {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.mulRcExpS v lo hi sp = true) :
+    ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+  unfold CoreMode.mulRcExpS at h
+  obtain ⟨y, hy, hc⟩ := List.any_eq_true.mp h
+  rcases y with ⟨a⟩ | _ | _ | _
+  all_goals simp at hc
+  cases a
+  all_goals try (simp at hc; done)
+  rename_i d a b
+  simp only [Bool.and_eq_true] at hc
+  obtain ⟨hd, hk⟩ := hc
+  have hdv : d = v := by simp only [Res.veq, Bool.and_eq_true, decide_eq_true_eq] at hd; exact hd.2
+  subst hdv
+  have hm : σ d = σ a * σ b := hh _ hy
+  obtain ⟨z, hz, hc⟩ := List.any_eq_true.mp hk
+  rcases z with ⟨c⟩ | _ | _ | _
+  all_goals try simp at hc
+  cases c
+  all_goals try (simp at hc; done)
+  rename_i k w
+  have hkw : σ k = w := hh _ hz
+  simp only [Bool.or_eq_true, Bool.and_eq_true] at hc
+  rcases hc with ⟨hkb, hc⟩ | ⟨hka, hc⟩
+  · have hkb : k = b := by
+      simp only [Res.veq, Bool.and_eq_true, decide_eq_true_eq] at hkb; exact hkb.2
+    subst hkb
+    rw [hm]
+    exact mulExp_of hμ Lm hh hkw hc
+  · have hka : k = a := by
+      simp only [Res.veq, Bool.and_eq_true, decide_eq_true_eq] at hka; exact hka.2
+    subst hka
+    rw [hm, mul_comm]
+    exact mulExp_of hμ Lm hh hkw hc
+
 theorem touchedS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {sp : List Ev}
     (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.touchedS v sp = true) :
     ∃ e < 2 ^ 32, σ v = ofK (addressOfIndex e) := by
@@ -179,12 +237,13 @@ theorem touchedS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) Lm _ _).mp hr
   exact ⟨i, lt_of_lt_of_le i.2 (Nat.pow_le_pow_right (by decide) hμ), by rw [eq_ofK_limb hx, hi]⟩
 
-/-- **A product of two values a spine touches through** (`mulExpS`) is `g^e`, `e < hi`, on a memory of at most `2^32`
-words. -/
-theorem mulExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ} {sp : List Ev}
-    (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.mulExpS v lo hi sp = true) :
+/-- **A product of two values a spine touches through** (`mulTouchExpS`) is `g^e`, `e < hi`, on a
+memory of at most `2^32` words. -/
+theorem mulTouchExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ}
+    {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds Lm.read σ)
+    (h : CoreMode.mulTouchExpS v lo hi sp = true) :
     ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
-  unfold CoreMode.mulExpS at h
+  unfold CoreMode.mulTouchExpS at h
   simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at h
   obtain ⟨⟨rfl, hhi⟩, h⟩ := h
   obtain ⟨y, hy, hc⟩ := List.any_eq_true.mp h
@@ -202,11 +261,22 @@ theorem mulExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V}
   exact ⟨x + z, Nat.zero_le _, by omega, by
     rw [hw, hxa, hzb, ← Value.gen_pow_eq_ofK, ← Value.gen_pow_eq_ofK, ← Value.gen_pow_eq_ofK, pow_add]⟩
 
-/-- **A value a body pins** (`valExpRB`) is `g^e`, `lo ≤ e < hi`, on a returning path whose events hold on a memory
-of at most `2^32` words. -/
-theorem valExpRB_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {body : List Stmt} {v : V} {lo hi : ℕ}
-    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) (hh : ∀ e ∈ es, e.Holds Lm.read σ)
-    (h : CoreMode.valExpRB body v lo hi = true) : ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+/-- **A product of a spine** (`mulExpS`) is `g^e`, `lo ≤ e < hi`, on a memory of at most `2^32`
+words. -/
+theorem mulExpS_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {v : V} {lo hi : ℕ} {sp : List Ev}
+    (hh : ∀ e ∈ sp, e.Holds Lm.read σ) (h : CoreMode.mulExpS v lo hi sp = true) :
+    ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
+  unfold CoreMode.mulExpS at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact mulRcExpS_sound hμ Lm hh h
+  · exact mulTouchExpS_sound hμ Lm hh h
+
+/-- **A value a body pins** (`valExpRB`) is `g^e`, `lo ≤ e < hi`, on a returning path whose events
+hold on a memory of at most `2^32` words. -/
+theorem valExpRB_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {body : List Stmt} {v : V}
+    {lo hi : ℕ} {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs)
+    (hh : ∀ e ∈ es, e.Holds Lm.read σ) (h : CoreMode.valExpRB body v lo hi = true) :
+    ∃ e, lo ≤ e ∧ e < hi ∧ σ v = ofK (addressOfIndex e) := by
   unfold CoreMode.valExpRB at h
   have hst : walk σ body ≠ .stuck := by rw [hw]; simp
   have hsp : ∀ e ∈ spineE body, e.Holds Lm.read σ := fun e he ↦ hh e (by

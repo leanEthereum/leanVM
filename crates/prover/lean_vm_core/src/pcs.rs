@@ -127,5 +127,5 @@ pub fn open(
     let cfg = verifier::derive_config(c.mu, c.log_inv_rate)
         .unwrap_or_else(|e| panic!("whir config for mu={}, log_inv_rate={}: {e}", c.mu, c.log_inv_rate));
     let points = [points, &[c.ood]].concat();
-    open_batch_mixed_whir_stacked(ps, c.mu, q, c.prover_data, &cfg, &points, ring)
+    open_batch_mixed_whir_stacked(ps, q, c.prover_data, &cfg, &points, ring)
 }

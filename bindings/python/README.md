@@ -1,6 +1,6 @@
 # py-lean-pq
 
-Python bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Python bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -36,7 +36,7 @@ lpq.sphincs_verify(sphincs_key.public_key, message, sphincs_sig)
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `sign` hashes only what the signature needs.
 - `to_bytes()` is the key's 32-byte seed, which is secret, so `from_bytes` rebuilds the full key. Restore a pruned leanXMSS key with `from_seed_pruned` and its `b`, or from its cache.
 - `cache_to_bytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.from_cache_bytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
-- A wrong input length or an invalid key cache raises `ValueError`, and a leaf index or a `b` that does not fit an unsigned 32-bit integer raises `OverflowError`; other failures, including a signature that does not verify, raise `LeanPqError`. Every call that signs, verifies or aggregates releases the GIL.
+- A wrong input length or an invalid key cache raises `ValueError`, and a leaf index or a `b` that does not fit an unsigned 32-bit integer raises `OverflowError`; other failures, including a signature that does not verify, raise `LeanPqError`. Every call that signs, verifies, commits, opens or aggregates releases the GIL.
 
 ## Aggregate
 
@@ -51,11 +51,38 @@ proof = root.to_bytes()
 received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims)
 ```
 
-- `aggregate(children=(), xmss=(), sphincs=())` verifies raw signatures before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims, or with `xmss_claims` or `sphincs_claims` exactly those claims, in any order, each one the inputs cover; an omitted list means none.
-- `to_bytes()` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
-- `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=())` accepts exactly those `(public_key, message)` claims, in any order, and raises `LeanPqError` otherwise. `xmss_claims` and `sphincs_claims` are sorted lists.
+- `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=())` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `to_bytes()` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
+- `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=())` accepts exactly those `(public_key, message)` claims and statements, in any order, and raises `LeanPqError` otherwise. `xmss_claims`, `sphincs_claims` and `leanpcs_statements` are sorted lists.
 - `setup` raises `LeanPqError` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
-- A process forked after the prover started cannot aggregate: give `multiprocessing` the `spawn` or `forkserver` start method.
+- A process forked after the prover started cannot aggregate, commit or open: give `multiprocessing` the `spawn` or `forkserver` start method.
+
+## leanPCS
+
+leanPCS commits to `2^n` 64-bit words and proves the value their multilinear polynomial takes at a point. [leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs) gives the limits, the bytes of each value and the rules of aggregation.
+
+```python
+from array import array
+
+words = array("Q", range(1 << 16))
+committed = lpq.leanpcs_commit(words)
+commitment = committed.commitment()  # 64 bytes
+
+point = bytes(24 * 16)  # n elements of 24 bytes each
+claim, opening_proof = committed.open(point)
+lpq.leanpcs_verify(claim, opening_proof)
+
+statement = lpq.leanpcs_statement([claim])  # 40 bytes
+node = lpq.aggregate(leanpcs_opening_proofs=[(claim, opening_proof)])
+assert node.leanpcs_statements == [statement]
+received = lpq.Aggregate.from_bytes(node.to_bytes(), leanpcs_statements=[statement])
+```
+
+- `words` is a one-dimensional buffer of native unsigned 64-bit integers, such as `array("Q")`, a NumPy `uint64` array or a `memoryview` cast to `"Q"`, and is copied. Another object raises `TypeError` or `BufferError`, and a wrong number of words `ValueError`.
+- A verifier builds the claim as `bytes([1, n]) + commitment + point + value`.
+- A second `open` raises `LeanPqError`. A point of another length raises `ValueError` and leaves the commitment to open.
+- `leanpcs_verify` raises `LeanPqError` for a malformed claim or an opening proof that does not verify.
+- `leanpcs_opening_proofs`, passed by keyword, is the `(claim, opening_proof)` pairs of one statement, in order.
 
 ## VRF
 

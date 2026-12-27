@@ -257,7 +257,7 @@ theorem padCells_getD (cells : List E) (len : ℕ) {i : ℕ} (hi : i < padRead l
     · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right h, List.getElem?_replicate,
         ite_pos' (by omega)]
       simp [List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
-  unfold padCells xorByte
+  unfold padCells padCellsWith xorByte
   rw [getD_modify' _ _ _ _ _ (by rw [List.length_modify]; exact hlen), getD_modify' _ _ _ _ _ hlen,
     hbase]
   by_cases h1 : len / 16 = i <;> by_cases h2 : (rate * (len / rate + 1) - 1) / 16 = i

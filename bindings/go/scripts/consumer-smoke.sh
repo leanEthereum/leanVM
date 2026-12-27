@@ -51,11 +51,12 @@ else
     go get "$module@v$version"
 fi
 
-# Insert the README's aggregate example into main, before its closing brace.
+# Insert the README's aggregate and leanPCS examples into main, before its closing brace.
 example() { sed -n "/^## $1\$/,/^## /p" "$readme" | sed -n '/^```go$/,/^```$/p' | sed '1d;$d'; }
 {
     example Example | sed '$d'
     example Aggregate | sed 's/^./    &/'
+    example leanPCS | sed 's/^./    &/'
     printf '}\n'
 } > main.go
 test -s main.go

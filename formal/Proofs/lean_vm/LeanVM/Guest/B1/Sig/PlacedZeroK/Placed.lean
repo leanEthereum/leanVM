@@ -52,6 +52,22 @@ theorem placed_c14 : placedChunk 14 = true := by decide +kernel
 
 theorem placed_c15 : placedChunk 15 = true := by decide +kernel
 
+theorem placed_c16 : placedChunk 16 = true := by decide +kernel
+
+theorem placed_c17 : placedChunk 17 = true := by decide +kernel
+
+theorem placed_c18 : placedChunk 18 = true := by decide +kernel
+
+theorem placed_c19 : placedChunk 19 = true := by decide +kernel
+
+theorem placed_c20 : placedChunk 20 = true := by decide +kernel
+
+theorem placed_c21 : placedChunk 21 = true := by decide +kernel
+
+theorem placed_c22 : placedChunk 22 = true := by decide +kernel
+
+theorem placed_c23 : placedChunk 23 = true := by decide +kernel
+
 end
 
 end LeanVM.Guest.B1.Sig.PlacedZero

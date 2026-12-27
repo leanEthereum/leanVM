@@ -164,15 +164,15 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
   rcases hc with (⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩) | ⟨f, hf, rfl⟩
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     exact oqMain_semAt (oqM_all hr I hI) hp hIt hfind (by rw [hsm]; exact (sems_main hp).1)
       (by rw [hsm]; exact (sems_main hp).2) (fun hb1 ↦ by rw [hsm]; exact sems_first hp hb1) hxpre hxpost hag hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag hvg hB
     exact oqLoop_semAt hr hI (oqM_all hr I hI) hp hIt hfind
       (by rw [hsm]; exact (sems_main hp).2)
       (fun f hf ↦ by rw [hsm]; exact sems_rows.2 f hf) (by rw [vgK, Program.id_of_find? hfind]; exact vg_loops p hp)
       hxpre hxpost hag hvg hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
     rcases hf with hf | hf
     · obtain ⟨z, hz, rfl⟩ := level0RowFns_idx f hf
       exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost

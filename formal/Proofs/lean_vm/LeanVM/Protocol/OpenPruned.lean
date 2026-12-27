@@ -30,8 +30,8 @@ reading them from the back.
 
 * the bytes read back: `takeWord_toBytes_append`, `takeScalar_toBytes_append`,
   `takeWords_toBytes_append` from the front, `takeBytesBack_append`, `takeRowBack_toBytes`,
-  `takeDigestBack_digestBytes` from the back, `takeDigest_digestBytes_append` from the front;
-* `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
+  `Merkle.takeDigestBack_digestBytes` from the back, `takeDigest_digestBytes_append` from the front;
+* `Merkle.pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
 * `climbLevelsWithHash_pruned`: the levels' siblings are read back, the climb reaching the
   labelling's top nodes;
 * **`openWithHash_pruned`**: `openWithHash` accepts `prunedBytes` and returns, at each position, the
@@ -44,6 +44,8 @@ namespace LeanVM.Protocol.Compile
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 open LeanVM.Prover (sibling Tree)
+
+variable {w : ℕ}
 
 /-! ## Bytes read back -/
 
@@ -118,11 +120,25 @@ private theorem lanes_digestBytes (d : Digest256) :
   | 2, _ => exact hl 2 (by norm_num)
   | 3, _ => exact hl 3 (by norm_num)
 
-theorem takeDigestBack_digestBytes (d : Digest256) (rest : Bytes) :
-    takeDigestBack (rest ++ digestBytes d) = some (d, rest) := by
-  rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some]
+/-- A digest of `w` words has `8 w` bytes. -/
+theorem Merkle.digestBytes_length (d : Digest w) : (Merkle.digestBytes d).length = 8 * w := by
+  rw [Merkle.digestBytes, length_flatMap_wordBytes, Vector.length_toList]
+
+/-- A digest's lanes, read back off its bytes. -/
+private theorem ofFn_lanes_digestBytes (d : Digest w) :
+    (Vector.ofFn fun i : Fin w ↦ littleEndianLane (Merkle.digestBytes d) i) = d := by
+  refine Vector.ext fun i hi ↦ ?_
+  have h := lane_flatMap_wordBytes d.toList [] i (by simpa using hi)
+  rw [List.append_nil, Vector.getElem_toList] at h
+  rw [Vector.getElem_ofFn]
+  exact h
+
+theorem Merkle.takeDigestBack_digestBytes (d : Digest w) (rest : Bytes) :
+    Merkle.takeDigestBack (rest ++ Merkle.digestBytes d) = some (d, rest) := by
+  rw [Merkle.takeDigestBack, takeBytesBack_append rest (Merkle.digestBytes_length d),
+    Option.map_some]
   dsimp only
-  rw [lanes_digestBytes]
+  rw [ofFn_lanes_digestBytes]
 
 /-- A root's 32 bytes, read off the front of the proof as it is sent. -/
 theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
@@ -136,15 +152,15 @@ theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
 /-! ## The pruned opening -/
 
 /-- One level's siblings: of each node whose sibling is not among the nodes. -/
-def levelSiblings (lookup : ℕ → Digest256) (is : List ℕ) : List Bytes :=
-  (is.filter fun i ↦ sibling i ∉ is).map fun i ↦ digestBytes (lookup (sibling i))
+def levelSiblings (lookup : ℕ → Digest w) (is : List ℕ) : List Bytes :=
+  (is.filter fun i ↦ sibling i ∉ is).map fun i ↦ Merkle.digestBytes (lookup (sibling i))
 
 /-- The positions of a level's parents. -/
 def parentsOf (is : List ℕ) : List ℕ := (is.map (· / 2)).eraseDups
 
 /-- The siblings of `h` levels from level `l` up, the nodes at `is`: a level at a time, the sibling
 of each node that no other node gives. -/
-def prunedSiblings (node : ℕ → ℕ → Digest256) : ℕ → ℕ → List ℕ → List Bytes
+def prunedSiblings (node : ℕ → ℕ → Digest w) : ℕ → ℕ → List ℕ → List Bytes
   | _, 0, _ => []
   | l, h + 1, is => levelSiblings (node l) is ++ prunedSiblings node (l + 1) h (parentsOf is)
 
@@ -154,18 +170,18 @@ def leafRows (leafAt : ℕ → List K) (row : ℕ) (qs : List ℕ) : List Bytes 
 
 /-- **The pruned opening of a labelled tree** at `positions`, in the order it is read: the last
 `row` words of the leaf at each distinct position, ascending, then the siblings. -/
-def prunedTokens (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+def prunedTokens (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height row : ℕ)
     (positions : List ℕ) : List Bytes :=
   leafRows leafAt row (distinctPositions positions) ++
     prunedSiblings node 0 height (distinctPositions positions)
 
 /-- The pruned opening's bytes: its tokens, the last read first. -/
-def prunedBytes (node : ℕ → ℕ → Digest256) (leafAt : ℕ → List K) (height row : ℕ)
+def prunedBytes (node : ℕ → ℕ → Digest w) (leafAt : ℕ → List K) (height row : ℕ)
     (positions : List ℕ) : Bytes :=
   (prunedTokens node leafAt height row positions).reverse.flatten
 
 /-- The path of position `q` in a labelled tree: its nodes' siblings, from the leaf up. -/
-def pathAt (node : ℕ → ℕ → Digest256) (height q : ℕ) : List Digest256 :=
+def pathAt (node : ℕ → ℕ → Digest w) (height q : ℕ) : List (Digest w) :=
   (List.range height).map fun l ↦ node l (sibling (q / 2 ^ l))
 
 /-- `Tree.openingTokens`' fold over the levels is `prunedSiblings`. -/
@@ -210,10 +226,10 @@ theorem sibling_even {i : ℕ} (h : i % 2 = 0) : sibling i = i + 1 := by simp [s
 theorem sibling_odd {i : ℕ} (h : ¬ i % 2 = 0) : sibling i = i - 1 := by simp [sibling, h]
 
 /-- A node beside its sibling in a labelled level is its parent's two children. -/
-private theorem beside_lookup (lookup : ℕ → Digest256) (i : ℕ) :
-    beside i (lookup i) (lookup (sibling i)) =
+private theorem beside_lookup (lookup : ℕ → Digest w) (i : ℕ) :
+    Merkle.beside i (lookup i) (lookup (sibling i)) =
       (i / 2, lookup (2 * (i / 2)), lookup (2 * (i / 2) + 1)) := by
-  unfold beside
+  unfold Merkle.beside
   split
   · next h => rw [sibling_even h, show 2 * (i / 2) = i by omega]
   · next h => rw [sibling_odd h, show 2 * (i / 2) = i - 1 by omega, show i - 1 + 1 = i by omega]
@@ -230,26 +246,27 @@ private theorem parentsOf_cons_of_lt {i : ℕ} {tl : List ℕ} (h : ∀ k ∈ tl
 
 /-- **A labelled level's siblings are read back**: its nodes, in ascending positions, are paired
 into its parents' children. -/
-theorem pairUp_pruned (lookup : ℕ → Digest256) : ∀ (is : List ℕ) (rest : Bytes),
+theorem Merkle.pairUp_pruned (lookup : ℕ → Digest w) : ∀ (is : List ℕ) (rest : Bytes),
     is.Pairwise (· < ·) →
-    pairUp (is.map fun i ↦ (i, lookup i)) (rest ++ (levelSiblings lookup is).reverse.flatten) =
+    Merkle.pairUp (is.map fun i ↦ (i, lookup i))
+        (rest ++ (levelSiblings lookup is).reverse.flatten) =
       some ((parentsOf is).map fun p ↦ (p, lookup (2 * p), lookup (2 * p + 1)), rest)
   | [], rest, _ => by
-    rw [List.map_nil, pairUp]
+    rw [List.map_nil, Merkle.pairUp]
     simp [levelSiblings, parentsOf]
   | [i], rest, _ => by
-    have hs : levelSiblings lookup [i] = [digestBytes (lookup (sibling i))] := by
+    have hs : levelSiblings lookup [i] = [Merkle.digestBytes (lookup (sibling i))] := by
       simp [levelSiblings, sibling_ne]
-    rw [List.map_singleton, pairUp, hs, List.reverse_singleton, List.flatten_singleton,
-      takeDigestBack_digestBytes]
-    show some ([beside i (lookup i) (lookup (sibling i))], rest) = _
+    rw [List.map_singleton, Merkle.pairUp, hs, List.reverse_singleton, List.flatten_singleton,
+      Merkle.takeDigestBack_digestBytes]
+    show some ([Merkle.beside i (lookup i) (lookup (sibling i))], rest) = _
     rw [beside_lookup]
     rfl
   | i :: j :: tl, rest, hasc => by
     have hasc' := hasc
     simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc'
     obtain ⟨⟨hij, hitl⟩, hjtl, htl⟩ := hasc'
-    rw [List.map_cons, List.map_cons, pairUp]
+    rw [List.map_cons, List.map_cons, Merkle.pairUp]
     split
     · next hc =>
       obtain ⟨hi, rfl⟩ := hc
@@ -272,7 +289,7 @@ theorem pairUp_pruned (lookup : ℕ → Digest256) : ∀ (is : List ℕ) (rest :
         have := hjtl k hk
         simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
         omega
-      rw [hs, pairUp_pruned lookup tl rest htl, Option.map_some, hp, List.map_cons,
+      rw [hs, Merkle.pairUp_pruned lookup tl rest htl, Option.map_some, hp, List.map_cons,
         show 2 * (i / 2) = i by omega]
     · next hc =>
       have hsi : sibling i ∉ i :: j :: tl := by
@@ -292,7 +309,7 @@ theorem pairUp_pruned (lookup : ℕ → Digest256) : ∀ (is : List ℕ) (rest :
           unfold sibling at hk hne
           split at hk <;> omega
       have hs : levelSiblings lookup (i :: j :: tl) =
-          digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) := by
+          Merkle.digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) := by
         unfold levelSiblings
         rw [List.filter_cons_of_pos (by simpa using hsi), List.map_cons]
         congr 2
@@ -321,14 +338,16 @@ theorem pairUp_pruned (lookup : ℕ → Digest256) : ∀ (is : List ℕ) (rest :
           omega
         · omega
       rw [hs, List.reverse_cons, List.flatten_append, List.flatten_singleton,
-        ← List.append_assoc, takeDigestBack_digestBytes]
+        ← List.append_assoc, Merkle.takeDigestBack_digestBytes]
       simp only [bind, Option.bind_some, pure]
       rw [← List.map_cons (f := fun i ↦ (i, lookup i)),
-        pairUp_pruned lookup (j :: tl) rest (List.pairwise_cons.mp hasc).2, Option.bind_some, hp,
+        Merkle.pairUp_pruned lookup (j :: tl) rest (List.pairwise_cons.mp hasc).2,
+        Option.bind_some, hp,
         List.map_cons, beside_lookup]
 termination_by is => is.length
 
-private theorem map_fst_map {β : Type} (f : ℕ → β) : ∀ l : List ℕ,
+/-- The positions of pairs made from positions. -/
+theorem map_fst_map {β : Type} (f : ℕ → β) : ∀ l : List ℕ,
     (l.map fun i ↦ (i, f i)).map (·.1) = l
   | [] => rfl
   | a :: l => by rw [List.map_cons, List.map_cons, map_fst_map f l]
@@ -339,22 +358,23 @@ theorem mem_parentsOf {is : List ℕ} {p : ℕ} : p ∈ parentsOf is ↔ ∃ q �
 /-- A level's parents are in ascending positions. -/
 theorem parentsOf_pairwise {is : List ℕ} (hasc : is.Pairwise (· < ·)) :
     (parentsOf is).Pairwise (· < ·) := by
-  have h := pairUp_paired _ _ (by rwa [map_fst_map]) (pairUp_pruned (fun _ ↦ default) is [] hasc)
+  have h := Merkle.pairUp_paired _ _ (by rwa [map_fst_map])
+    (Merkle.pairUp_pruned (w := 0) (fun _ ↦ default) is [] hasc)
   have := h.ascending
   rwa [map_fst_map] at this
 
 /-! ## The levels -/
 
 /-- The pairs of `h` levels from level `l` up, the nodes at `is`, and the positions reached. -/
-def prunedLevels (node : ℕ → ℕ → Digest256) :
-    ℕ → ℕ → List ℕ → List (List (ℕ × Digest256 × Digest256)) × List ℕ
+def prunedLevels (node : ℕ → ℕ → Digest w) :
+    ℕ → ℕ → List ℕ → List (List (ℕ × Digest w × Digest w)) × List ℕ
   | _, 0, is => ([], is)
   | l, h + 1, is =>
     (((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))) ::
         (prunedLevels node (l + 1) h (parentsOf is)).1,
       (prunedLevels node (l + 1) h (parentsOf is)).2)
 
-theorem mem_prunedLevels_snd (node : ℕ → ℕ → Digest256) : ∀ (h l : ℕ) (is : List ℕ) (p : ℕ),
+theorem mem_prunedLevels_snd (node : ℕ → ℕ → Digest w) : ∀ (h l : ℕ) (is : List ℕ) (p : ℕ),
     p ∈ (prunedLevels node l h is).2 → ∃ q ∈ is, q / 2 ^ h = p
   | 0, l, is, p, hp => ⟨p, hp, by simp⟩
   | h + 1, l, is, p, hp => by
@@ -367,11 +387,11 @@ variable (H : Bytes → Id Digest256)
 /-- **A labelled tree's siblings are read back**: from the nodes at `is`, in ascending positions,
 each parent on the way the hash of its children, the climb reads the levels' pairs and reaches the
 labelling's nodes `h` levels up. -/
-theorem climbLevelsWithHash_pruned (node : ℕ → ℕ → Digest256) : ∀ (h l : ℕ) (is : List ℕ)
-    (rest : Bytes), is.Pairwise (· < ·) →
+theorem climbLevelsWithHash_pruned (H : Bytes → Id (Digest w)) (node : ℕ → ℕ → Digest w) :
+    ∀ (h l : ℕ) (is : List ℕ) (rest : Bytes), is.Pairwise (· < ·) →
     (∀ k < h, ∀ q ∈ is, node (l + k + 1) (q / 2 ^ (k + 1)) =
-      H (digestBytes (node (l + k) (2 * (q / 2 ^ (k + 1)))) ++
-        digestBytes (node (l + k) (2 * (q / 2 ^ (k + 1)) + 1)))) →
+      H (Merkle.digestBytes (node (l + k) (2 * (q / 2 ^ (k + 1)))) ++
+        Merkle.digestBytes (node (l + k) (2 * (q / 2 ^ (k + 1)) + 1)))) →
     climbLevelsWithHash (m := Id) H h (is.map fun i ↦ (i, node l i))
         (rest ++ (prunedSiblings node l h is).reverse.flatten) =
       some ((prunedLevels node l h is).1,
@@ -379,7 +399,7 @@ theorem climbLevelsWithHash_pruned (node : ℕ → ℕ → Digest256) : ∀ (h l
   | 0, l, is, rest, _, _ => by simp [prunedSiblings, prunedLevels, climbLevelsWithHash]; rfl
   | h + 1, l, is, rest, hasc, hnode => by
     have hup : ((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))).map
-        (fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2))) =
+        (fun p ↦ (p.1, H (Merkle.digestBytes p.2.1 ++ Merkle.digestBytes p.2.2))) =
         (parentsOf is).map fun p ↦ (p, node (l + 1) p) := by
       rw [List.map_map]
       refine List.map_congr_left fun p hp ↦ ?_
@@ -387,7 +407,7 @@ theorem climbLevelsWithHash_pruned (node : ℕ → ℕ → Digest256) : ∀ (h l
       have := hnode 0 (Nat.succ_pos h) q hq
       simp only [Nat.add_zero] at this
       exact congrArg (Prod.mk (q / 2)) this.symm
-    have ih := climbLevelsWithHash_pruned node h (l + 1) (parentsOf is) rest
+    have ih := climbLevelsWithHash_pruned H node h (l + 1) (parentsOf is) rest
       (parentsOf_pairwise hasc) (fun k hk q' hq' ↦ by
         obtain ⟨q, hq, rfl⟩ := mem_parentsOf.mp hq'
         have := hnode (k + 1) (Nat.succ_lt_succ hk) q hq
@@ -395,12 +415,12 @@ theorem climbLevelsWithHash_pruned (node : ℕ → ℕ → Digest256) : ∀ (h l
         rw [show l + 1 + k = l + (k + 1) by ring]
         exact this)
     rw [climbLevelsWithHash_succ_id, prunedSiblings, List.reverse_append, List.flatten_append,
-      ← List.append_assoc, pairUp_pruned (node l) is _ hasc]
+      ← List.append_assoc, Merkle.pairUp_pruned (node l) is _ hasc]
     dsimp only
     rw [hup, ih, prunedLevels, show l + 1 + h = l + (h + 1) by ring]
 
 /-- The path of a node among the labelled levels' pairs is its siblings in the labelling. -/
-theorem siblingsOf_prunedLevels (node : ℕ → ℕ → Digest256) : ∀ (h l : ℕ) (is : List ℕ) (i : ℕ),
+theorem siblingsOf_prunedLevels (node : ℕ → ℕ → Digest w) : ∀ (h l : ℕ) (is : List ℕ) (i : ℕ),
     is.Pairwise (· < ·) → i ∈ is →
     siblingsOf (prunedLevels node l h is).1 i =
       (List.range h).map fun k ↦ node (l + k) (sibling (i / 2 ^ k))
@@ -412,9 +432,10 @@ theorem siblingsOf_prunedLevels (node : ℕ → ℕ → Digest256) : ∀ (h l : 
         (·.1 = i / 2) = some (i / 2, node l (2 * (i / 2)), node l (2 * (i / 2) + 1)) :=
       find?_of_pairwise (x := (i / 2, node l (2 * (i / 2)), node l (2 * (i / 2) + 1)))
         (by rwa [map_fst_map]) (List.mem_map.mpr ⟨i / 2, hmem, rfl⟩)
-    have hsib : siblingIn ((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))) i =
+    have hsib : Merkle.siblingIn
+        ((parentsOf is).map fun p ↦ (p, node l (2 * p), node l (2 * p + 1))) i =
         node l (sibling i) := by
-      unfold siblingIn
+      unfold Merkle.siblingIn
       rw [hfind]
       dsimp only
       split
@@ -487,7 +508,7 @@ theorem openWithHash_pruned (node : ℕ → ℕ → Digest256) (leafAt : ℕ →
     rw [List.map_map]
     exact List.map_congr_left fun q hq ↦ congrArg (Prod.mk q) (h0 q (hmem.mp hq)).symm
   have hclimb := climbLevelsWithHash_pruned H node height 0 (distinctPositions ps) rest hasc
-    fun k hk q hq ↦ by simpa using hnode k hk q (hmem.mp hq)
+    fun k hk q hq ↦ by simpa [digestBytes_eq_merkle] using hnode k hk q (hmem.mp hq)
   have htop : ((prunedLevels node 0 height (distinctPositions ps)).2.map
       fun i ↦ (i, node (0 + height) i)).all (·.2 = root) = true := by
     rw [List.all_eq_true]

@@ -689,7 +689,7 @@ theorem qwPosPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ}
       (qwPosPr d cd w0 j k recon).2.2.isSome = true ∧
       ∀ i < qwN d cd, σ ((qwCells d cd (j * d) (64 - j * d % 64) (j * qwN d cd) w0 0 (qwN d cd) k none
         none).getD i (.n 0)) = gen ^ qwVal d cd P i := by
-  have hd14 := hs.1
+  have hd1 := hs.1
   have hd26 := hs.2.1
   have hwin := hs.2.2.2.2.2.1
   have hN1 : 1 ≤ qwN d cd := by unfold qwN; omega
@@ -978,7 +978,7 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
       ∀ C : CallRel, Stmt.HoldsList C rd σ (qwBody d cd) False (fun rs ↦ rs = []) := by
   set Q : QwEnv := ⟨queries, tabs, run, 192 / d, w, qwRun0 d cd⟩ with hQ
   have hT' : WinTabs rd Q.tabs := hT
-  have hd14 := hs.1
+  have hd1 := hs.1
   have hper : 192 / d * d ≤ 192 := Nat.div_mul_le_self 192 d
   have hper1 : 1 ≤ 192 / d := (Nat.le_div_iff_mul_le (by omega)).mpr (by have := hs.2.1; omega)
   have hM : 192 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1

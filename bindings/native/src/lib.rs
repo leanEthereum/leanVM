@@ -2,7 +2,7 @@
 //! handles and owned buffers, not a public API.
 #![allow(clippy::missing_safety_doc)] // Safety contract is documented in include/lean_pq_native.h.
 
-use lean_pq::{sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
+use lean_pq::{leanpcs, sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use std::cell::RefCell;
 use std::ffi::c_int;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -35,6 +35,8 @@ pub struct SphincsSecretKeyHandle(sphincs::SecretKey);
 pub struct AggregateHandle(Aggregate);
 /// Opaque ownership handle. Bindings only ever pass its address back to this library.
 pub struct VrfKeyHandle(vrf::Key);
+/// Opaque ownership handle. Bindings only ever pass its address back to this library.
+pub struct LeanpcsCommittedHandle(leanpcs::Committed);
 
 fn set_error(message: impl Into<String>) {
     LAST_ERROR.with(|error| *error.borrow_mut() = message.into());
@@ -150,7 +152,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_5() {}
+pub extern "C" fn lpq_abi_6() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -516,6 +518,56 @@ type Inputs<'a> = (
     Vec<(sphincs::PublicKey, Message, sphincs::Signature)>,
 );
 
+/// Reads a 4-byte little-endian length and that many bytes off the front of `data`.
+fn take_prefixed<'a>(data: &mut &'a [u8], name: &str) -> Result<&'a [u8], String> {
+    let truncated = || format!("{name} are truncated");
+    let (len, rest) = data.split_first_chunk::<4>().ok_or_else(truncated)?;
+    let len = u32::from_le_bytes(*len) as usize;
+    let (bytes, rest) = rest.split_at_checked(len).ok_or_else(truncated)?;
+    *data = rest;
+    Ok(bytes)
+}
+
+/// A list of leanPCS claims, each after its length.
+unsafe fn leanpcs_claims(data: *const u8, len: usize) -> Result<Vec<leanpcs::Claim>, String> {
+    let name = "leanPCS claims";
+    let mut rest = bytes(data, len, name)?;
+    let mut claims = Vec::new();
+    while !rest.is_empty() {
+        let claim = leanpcs::Claim::from_bytes(take_prefixed(&mut rest, name)?);
+        claims.push(claim.map_err(|e| e.to_string())?);
+    }
+    Ok(claims)
+}
+
+/// An aggregation call's raw leanPCS opening proofs: each claim then its opening proof, each after
+/// its length.
+unsafe fn leanpcs_opening_proofs(
+    data: *const u8,
+    len: usize,
+) -> Result<Vec<(leanpcs::Claim, Vec<u8>)>, String> {
+    let name = "leanPCS opening proofs";
+    let mut rest = bytes(data, len, name)?;
+    let mut opening_proofs = Vec::new();
+    while !rest.is_empty() {
+        let claim = leanpcs::Claim::from_bytes(take_prefixed(&mut rest, name)?)
+            .map_err(|e| e.to_string())?;
+        opening_proofs.push((claim, take_prefixed(&mut rest, name)?.to_vec()));
+    }
+    Ok(opening_proofs)
+}
+
+/// leanPCS statements, from concatenated 40-byte records.
+unsafe fn leanpcs_statements(
+    data: *const u8,
+    count: usize,
+) -> Result<Vec<leanpcs::Statement>, String> {
+    let records = records(data, count, leanpcs::STATEMENT_LEN, "leanPCS statements")?;
+    Ok(records
+        .map(|record| record.try_into().expect("a 40-byte record"))
+        .collect())
+}
+
 unsafe fn inputs<'a>(
     children: *const *mut AggregateHandle,
     child_count: usize,
@@ -621,6 +673,8 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     xmss_count: usize,
     sphincs_records: *const u8,
     sphincs_count: usize,
+    leanpcs_opening_proofs_data: *const u8,
+    leanpcs_opening_proofs_len: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -633,8 +687,10 @@ pub unsafe extern "C" fn lpq_aggregate_create(
             sphincs_records,
             sphincs_count,
         )?;
-        let aggregate =
-            lean_pq::aggregate(&children, &xmss, &sphincs).map_err(|e| e.to_string())?;
+        let leanpcs_opening_proofs =
+            leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
+        let aggregate = lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs)
+            .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -652,6 +708,10 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     xmss_claim_count: usize,
     sphincs_claims: *const u8,
     sphincs_claim_count: usize,
+    leanpcs_opening_proofs_data: *const u8,
+    leanpcs_opening_proofs_len: usize,
+    leanpcs_statement_records: *const u8,
+    leanpcs_statement_count: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -670,9 +730,20 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             sphincs_claims,
             sphincs_claim_count,
         )?;
-        let aggregate =
-            lean_pq::aggregate_only(&children, &xmss, &sphincs, &xmss_claims, &sphincs_claims)
-                .map_err(|e| e.to_string())?;
+        let leanpcs_opening_proofs =
+            leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
+        let leanpcs_statements =
+            leanpcs_statements(leanpcs_statement_records, leanpcs_statement_count)?;
+        let aggregate = lean_pq::aggregate_only(
+            &children,
+            &xmss,
+            &sphincs,
+            &xmss_claims,
+            &sphincs_claims,
+            &leanpcs_opening_proofs,
+            &leanpcs_statements,
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -686,13 +757,22 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
     xmss_count: usize,
     sphincs_claims: *const u8,
     sphincs_count: usize,
+    leanpcs_statement_records: *const u8,
+    leanpcs_statement_count: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "aggregate")?;
         let (xmss, sphincs) = claim_lists(xmss_claims, xmss_count, sphincs_claims, sphincs_count)?;
-        let aggregate = Aggregate::from_bytes(bytes(data, len, "aggregate")?, &xmss, &sphincs)
-            .map_err(|e| e.to_string())?;
+        let leanpcs_statements =
+            leanpcs_statements(leanpcs_statement_records, leanpcs_statement_count)?;
+        let aggregate = Aggregate::from_bytes(
+            bytes(data, len, "aggregate")?,
+            &xmss,
+            &sphincs,
+            &leanpcs_statements,
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -743,8 +823,120 @@ pub unsafe extern "C" fn lpq_aggregate_sphincs_claims(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn lpq_aggregate_leanpcs_statements(
+    aggregate: *mut AggregateHandle,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let statements = handle(aggregate, "aggregate")?.0.leanpcs_statements();
+        put_buffer(out, statements.concat())
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn lpq_aggregate_destroy(aggregate: *mut AggregateHandle) {
     destroy(aggregate)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_commit(
+    words: *const u64,
+    word_count: usize,
+    out: *mut *mut LeanpcsCommittedHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "leanPCS commitment")?;
+        // Checked before the words are read: no other count is copied.
+        let variables = word_count.trailing_zeros() as usize;
+        if !word_count.is_power_of_two()
+            || !(leanpcs::MIN_VARIABLES..=leanpcs::MAX_VARIABLES).contains(&variables)
+        {
+            return Err(lean_pq::Error::InvalidLeanpcsWords { count: word_count }.to_string());
+        }
+        if words.is_null() {
+            return Err("words must not be null".to_owned());
+        }
+        let mut copy: Vec<u64> = Vec::new();
+        copy.try_reserve_exact(word_count)
+            .map_err(|_| format!("cannot allocate a copy of {word_count} words"))?;
+        // SAFETY: `words` is non-null, and the C ABI requires it to point to `word_count` readable
+        // 64-bit words. They are copied as bytes, so `words` needs no alignment, into the capacity
+        // reserved for that many words, which it cannot overlap and which is then initialized.
+        ptr::copy_nonoverlapping(
+            words.cast::<u8>(),
+            copy.as_mut_ptr().cast::<u8>(),
+            8 * word_count,
+        );
+        copy.set_len(word_count);
+        let committed = leanpcs::commit(copy).map_err(|e| e.to_string())?;
+        put_handle(out, LeanpcsCommittedHandle(committed));
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_committed_commitment(
+    committed: *mut LeanpcsCommittedHandle,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let committed = handle(committed, "leanPCS commitment")?;
+        put_buffer(out, committed.0.commitment().to_vec())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_committed_open(
+    committed: *mut LeanpcsCommittedHandle,
+    point: *const u8,
+    point_len: usize,
+    claim: *mut LpqBuffer,
+    opening_proof: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let committed = handle(committed, "leanPCS commitment")?;
+        // Checked before the commitment opens, so that a refused call leaves it to open.
+        if claim.is_null() || opening_proof.is_null() {
+            return Err("buffer output pointer must not be null".to_owned());
+        }
+        let point = bytes(point, point_len, "point")?;
+        let (opened, proof) = committed.0.open(point).map_err(|e| e.to_string())?;
+        put_buffer(claim, opened.to_bytes())?;
+        put_buffer(opening_proof, proof)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_committed_destroy(committed: *mut LeanpcsCommittedHandle) {
+    destroy(committed)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_verify(
+    claim: *const u8,
+    claim_len: usize,
+    opening_proof: *const u8,
+    opening_proof_len: usize,
+) -> c_int {
+    ffi(|| {
+        let claim = leanpcs::Claim::from_bytes(bytes(claim, claim_len, "claim")?)
+            .map_err(|e| e.to_string())?;
+        claim
+            .verify(bytes(opening_proof, opening_proof_len, "opening proof")?)
+            .map_err(|e| e.to_string())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_statement(
+    claims: *const u8,
+    claims_len: usize,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let statement = leanpcs::statement(&leanpcs_claims(claims, claims_len)?);
+        put_buffer(out, statement.map_err(|e| e.to_string())?.to_vec())
+    })
 }
 
 #[no_mangle]

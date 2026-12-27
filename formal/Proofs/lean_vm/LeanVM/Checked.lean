@@ -84,12 +84,15 @@ theorem decoderPrice_le :
 
 /-- `Guest.DecodeR.counts_valid`: the counts the decoder's readers read are within the memory. -/
 theorem counts_valid :
-    gLog (mainValWith t.memory.read (.n 0)) + gLog (mainValWith t.memory.read (.n 3)) < 2 ^ t.logMemorySize ∧
+    gLog (mainValWith t.memory.read (.n 0)) + gLog (mainValWith t.memory.read (.n 3)) +
+        gLog (mainValWith t.memory.read (.n 6)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n (val% «main» "lx_slots_g"))) +
-        gLog (mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) < 2 ^ t.logMemorySize ∧
+        gLog (mainValWith t.memory.read (.n (val% «main» "lean_sphincs_slots_g"))) +
+        gLog (mainValWith t.memory.read (.n (val% «main» "pc_slots_g"))) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
-      gLog (mainValWith t.memory.read (.n 6)) ≤ 32 :=
+      gLog (mainValWith t.memory.read (.n 8)) < 2 ^ t.logMemorySize ∧
+      gLog (mainValWith t.memory.read (.n 9)) ≤ 32 :=
   Guest.DecodeR.counts_valid decoderObligations_hold hv
 
 end

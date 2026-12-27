@@ -12,6 +12,8 @@ static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 #[cfg(feature = "aggregation")]
 mod aggregate;
 mod error;
+#[cfg(feature = "aggregation")]
+pub mod leanpcs;
 pub mod sphincs;
 pub mod vrf;
 pub mod xmss;

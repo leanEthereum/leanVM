@@ -1,6 +1,6 @@
 # lean-pq Nim bindings
 
-Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, the leanPCS polynomial commitment, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -106,11 +106,49 @@ doAssert received.xmssClaims().expect("claims").len == 1
 ```
 
 - `LeanPqAggregate.init` verifies raw signatures first and takes at most `MaxAggregateChildren` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
-- `LeanPqAggregate.initOnly` takes the claims the result proves too, in any order; each must be one the inputs cover.
-- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) alongside it.
-- `LeanPqAggregate.fromBytes` takes the claims in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.
+- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) opening proofs, in its last argument `leanpcsOpeningProofs`.
+- `LeanPqAggregate.initOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
+- `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
+- `LeanPqAggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.
 - `leanPqSetup(threads)` fails if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
-- A process forked after the prover started cannot aggregate.
+- A process forked after the prover started cannot aggregate, commit or open.
+
+## leanPCS
+
+leanPCS commits to `2^n` 64-bit words and proves the value their multilinear polynomial takes at a point. [leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs) gives the limits, the bytes of each value and the rules of aggregation.
+
+```nim
+import lean_pq
+
+proc main() =
+  var words = newSeq[uint64](1 shl 16)
+  for i in 0 ..< words.len:
+    words[i] = uint64(i)
+  # 16 elements of 24 bytes: any bytes of this length are a point.
+  let point = newSeq[byte](16 * LeanpcsElementLen)
+
+  let
+    committed = leanpcsCommit(words).expect("commit")
+    commitment = committed.commitment().expect("commitment")
+    (claim, openingProof) = committed.open(point).expect("opening proof")
+  doAssert leanpcsVerify(claim, openingProof)
+  doAssert claim[2 ..< 2 + LeanpcsCommitmentLen] == commitment
+  doAssert committed.open(point).isErr() # a commitment opens once
+
+  let
+    statement = leanpcsStatement([claim]).expect("statement")
+    leaf = LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: openingProof)]).expect("leaf")
+    received = LeanPqAggregate.fromBytes(
+      leaf.toBytes().expect("bytes"), leanpcsStatements = [statement]).expect("verifies")
+  doAssert received.leanpcsStatements().expect("statements") == @[statement]
+
+main()
+```
+
+- `leanpcsCommit` copies the words.
+- A `LeanpcsCommitted` opens once, and a point of another length is refused and leaves it to open.
+- `leanpcsVerify` returns `false` for an opening proof that does not prove the claim and for bytes that are not a claim.
+- `leanpcsOpeningProofs` takes the `LeanpcsOpenedClaim`s of one statement, in order.
 
 ## VRF
 

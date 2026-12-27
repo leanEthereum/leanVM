@@ -23,7 +23,8 @@ proved by its function (`FnReg.expFacts_ok`, …). `resQ_inst`: the `expQ` and `
 stream-cursor loop's reads past its cursor, from its function's `StLoopOk` (`FnReg.stLoops_ok`).
 `resOkF_instG`: every residual of a heap certificate whose residuals are of families (`CoreMode.resOkF`): the
 generic families' (`resFam_inst`, `resQ_inst`, `rcPts_inst`, `rcTab_inst`), the function's own
-(`FnReg.fams_ok`, `FnReg.gwFams_ok`), and the ghost families' as given.
+(`FnReg.fams_ok`, `FnReg.gwFams_ok`), and the ghost families' as given. `lkSub_inst`: a passed stream's family at a
+word passed down to the instance, from its function's `LkFnOk` (`FnReg.lkFams_ok`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -103,9 +104,27 @@ theorem gwFam_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
   subst hn'
   exact CoreMode.FnReg.gwFams_ok p hp hr I hI σ bufs kids ht fn hf σ' hag hng G hgw x hx
 
+/-- **A passed stream's family holds** at a valuation agreeing below `GB` with an honest instance's whose ghost
+`GB + n` is a word passed down to the instance (`FnReg.lkFams_ok`). -/
+theorem lkSub_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    (hf : coreProgram.find? f = some fn) {M : E} (hM : LkW r I M) {σ' : Val}
+    (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) {n : ℕ} (hn : σ' (.n (CoreMode.GB + n)) = M) {x : CRes}
+    (h : CoreMode.lkSub fn n x = true) : x.Holds σ' := by
+  simp only [CoreMode.lkSub, Bool.and_eq_true] at h
+  obtain ⟨-, h⟩ := h
+  cases hfam : CoreMode.lkFam fn with
+  | none => rw [hfam] at h; cases h
+  | some fam =>
+    rw [hfam, Option.any_some] at h
+    have hmem : (fn.id, fam) ∈ CoreMode.FnReg.lkFams := CoreMode.lookup_memL hfam
+    have hn' : fn.id = f := Program.id_of_find? hf
+    rw [hn'] at hmem
+    exact CoreMode.FnReg.lkFams_ok _ hmem hr I hI σ bufs kids ht fn hf M hM σ' hag _ (Nat.le_add_right _ _) hn x h
+
 /-- **The residuals of a heap certificate of families hold** at a valuation `σ'` agreeing below `GB` with an honest
-instance's, given its ghost families' (`mlSub`, `stSub`, `cmSub`, `gwFam`, `vgSub`): the others name no ghost
-(`CRes.holds_congr`). -/
+instance's, given its ghost families' (`mlSub`, `stSub`, `cmSub`, `gwFam`, `vgSub`, `lkSub`): the others name no
+ghost (`CRes.holds_congr`). -/
 theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     {H : CoreMode.HCert} {xc : List ℕ} (hf : coreProgram.find? f = some fn) (h : CoreMode.resOkF fn H xc = true)
@@ -115,11 +134,12 @@ theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram 
     (hst : ∀ x, CoreMode.stSub fn x = true → x.Holds σ')
     (hcm : ∀ x, CoreMode.cmSub fn x = true → x.Holds σ')
     (hvx : ∀ x, CoreMode.gwFam fn H.sig.gw x = true → x.Holds σ')
-    (hvg : ∀ x, CoreMode.vgSub fn x = true → x.Holds σ') :
+    (hvg : ∀ x, CoreMode.vgSub fn x = true → x.Holds σ')
+    (hlk : ∀ x, CoreMode.lkSub fn H.sig.gw.length x = true → x.Holds σ') :
     ResF H σ' := fun x hx' ↦ by
   have := List.all_eq_true.mp h x hx'
   simp only [CoreMode.resFamG, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at this
-  rcases this with ((((⟨((((hf' | hq) | hrc) | htb) | hown), hv⟩ | hm) | hs) | hc) | he) | hvs
+  rcases this with (((((⟨((((hf' | hq) | hrc) | htb) | hown), hv⟩ | hm) | hs) | hc) | he) | hvs) | hl
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resFam_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hx hpar x hf')
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (resQ_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hq)
   · exact (CoreMode.CRes.holds_congr fun m hm ↦ hag m (hv m hm)).mpr (rcPts_inst hr hI ht (fun _ h ↦ CoreMode.resAtoms_sub h) hf hrc)
@@ -130,6 +150,7 @@ theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram 
   · exact hcm x hc
   · exact hvx x he
   · exact hvg x hvs
+  · exact hlk x hl
 
 end
 

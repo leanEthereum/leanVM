@@ -35,6 +35,8 @@ def fns : List FnId :=
     fn_idx% «level_residual__L22»,
     fn_idx% «level_residual__L23»,
     fn_idx% «level_residual__L24»,
+    fn_idx% «level_residual__L25»,
+    fn_idx% «level_residual__L26»,
     fn_idx% «level_residual__L6»,
     fn_idx% «level_residual__L7»,
     fn_idx% «level_residual__L8»,

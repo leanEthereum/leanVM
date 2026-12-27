@@ -12,7 +12,7 @@ public import LeanVM.Guest.Ref.Link
 # The map, inferred on arrays
 
 `inferA` is `LeanVM.Guest.Ref.infer`'s walk (`Acc`) with the entries in an array, so that reading
-and giving a value's entry costs a step, not a walk of the entries after it: `main_loop2`'s
+and giving a value's entry costs a step, not a walk of the entries after it: `main_loop3`'s
 `verify_lean_xmss` has about `10^5` values, which `infer`'s lists make quadratic. One choice
 differs: a fresh value defined and copied at once into another fresh value (a `match` arm's
 constant into the cell every arm writes) owns no name, so that the copy's target owns the name

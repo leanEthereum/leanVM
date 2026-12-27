@@ -1,11 +1,11 @@
 //! Real aggregations for the Lean differential check of the guest (`Proofs/lean_vm/cli/GuestDiff.lean`): per case,
 //! the node's statement, its IV and witness (`LeanVM.Node.NodeWitness`: every child's statement, fresh claim and
-//! raw proof, the raw signatures with their claims, the batching's hints), the streams `aggregate` installed, the public input and the
-//! run's memory size, as whitespace-separated tokens. Ported from the BLAKE2s-era `guest_diff`: Flock's claims are
-//! gone (a deferred and a fresh claim are a point and a value), and the installed streams are read through
-//! `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which hands this
-//! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
-//! `<dir>/<case>.txt` ([`run`]).
+//! raw proof, the raw signatures with their claims, the raw leanPCS statement's claims with their opening proofs, the
+//! batching's hints), the streams `aggregate` installed, the public input and the run's memory size, as
+//! whitespace-separated tokens. A deferred and a fresh claim are a point and a value. The installed streams are read
+//! through `aggregation/hints.rs`'s test-only `FORGE` hook (compiled into this crate's overlay, `build.rs`), which
+//! hands this module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff`
+//! writes `<dir>/<case>.txt` ([`run`]).
 //!
 //! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
@@ -14,6 +14,7 @@ use super::*;
 use crate::aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use lean_da::BLOB_SYMBOLS;
 use dispatch::TieredProver;
+use lean_pcs::LeanPcsClaim;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use primitives::field::F192;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -21,6 +22,22 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::fmt::Write as _;
+
+/// The raw leanPCS statement as `aggregate` takes it: its claims in order, each with its opening proof, none without
+/// one.
+type OpeningProofs = Vec<(LeanPcsClaim, Vec<u8>)>;
+
+/// A claim of a polynomial of `2^n` words and its opening proof, distinct for each `seed`.
+fn opening_proof(n: u64, seed: u64) -> (LeanPcsClaim, Vec<u8>) {
+    let words = (0..1u64 << n).map(|i| i ^ seed).collect();
+    let point: Vec<verifier::E> = (0..n).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
+    lean_pcs::open(lean_pcs::commit(words), &point)
+}
+
+/// The statement of the claims of `opening_proofs`.
+fn statement_of(opening_proofs: &OpeningProofs) -> LeanPcsStatement {
+    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
+}
 
 thread_local! {
     /// The streams of the last node this thread aggregated, as the `FORGE` hook saw them.
@@ -72,6 +89,15 @@ impl Out {
         }
     }
 
+    /// The claims of the raw statement in order, each as its bytes (`LeanPcsClaim::encode`) then its opening proof.
+    fn opening_proofs(&mut self, opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) {
+        self.n(opening_proofs.len());
+        for (claim, proof) in opening_proofs {
+            self.bytes(&claim.encode());
+            self.bytes(proof);
+        }
+    }
+
     fn deferred(&mut self, c: &DeferredBytecodeClaim) {
         self.tag("defer");
         self.es(&c.bytecode_point);
@@ -92,6 +118,8 @@ impl Out {
             self.bytes(&pk.to_bytes());
             self.bytes(m);
         }
+        self.tag("lean_pcs");
+        self.digests(&claims.lean_pcs);
         self.tag("da");
         self.bytes(&verifier::da::digest(claims.da_commitment));
         self.deferred(defer);
@@ -151,6 +179,7 @@ fn export(
     children: Vec<(AggregateClaims, AggregateProof)>,
     raw_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     raw_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
+    raw_lean_pcs: OpeningProofs,
     blobs: &[lean_da::Blob],
     only: Option<&AggregateClaims>,
     forge: bool,
@@ -162,6 +191,7 @@ fn export(
         &children,
         raw_xmss.clone(),
         raw_sphincs.clone(),
+        raw_lean_pcs.clone(),
         direct.as_ref(),
         only.map_or(OutputClaims::All, OutputClaims::Only),
         LOG_INV_RATE,
@@ -176,13 +206,16 @@ fn export(
     };
     api_case(
         name,
-        &call(&children, &raw_xmss, &raw_sphincs, direct.as_ref(), only),
+        &Call {
+            raw_lean_pcs: &raw_lean_pcs,
+            ..call(&children, &raw_xmss, &raw_sphincs, direct.as_ref(), only)
+        },
         Ok((&claims, &node)),
         &rejected,
     );
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
-    let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
+    let mut out = Out(format!("leanvm-guest-diff 7\ncase {name}"));
     out.tag("iv");
     let iv = fiat_shamir_iv_scalars();
     out.bytes(&cell_bytes(iv));
@@ -235,6 +268,8 @@ fn export(
         out.bytes(m);
         out.sphincs_signature(sig);
     }
+    out.tag("raw_lean_pcs");
+    out.opening_proofs(&raw_lean_pcs);
     // The directly held matrix: its root, its membership challenge and its rows.
     out.tag("da_witness");
     match &direct {
@@ -339,14 +374,16 @@ struct Call<'a> {
     children: &'a [(AggregateClaims, AggregateProof)],
     raw_xmss: &'a [(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
     raw_sphincs: &'a [(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
+    raw_lean_pcs: &'a [(LeanPcsClaim, Vec<u8>)],
     blobs: Option<&'a lean_da::BlobMatrix>,
     only: Option<&'a AggregateClaims>,
     rate: usize,
 }
 
 /// `aggregate`'s call as the Lean API's check reads it (`Proofs/lean_vm/cli/AggregateDiff.lean`, format
-/// `leanvm-aggregate-diff 2`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
-/// passed (each its key's, message's and signature's bytes), the blob matrix's rows (each its symbols' little-endian
+/// `leanvm-aggregate-diff 4`): the rate, the children (each its claims' and its proof's bytes), the raw signatures as
+/// passed (each its key's, message's and signature's bytes), the raw leanPCS statement's claims as passed (each its
+/// bytes and its opening proof), the blob matrix's rows (each its symbols' little-endian
 /// bytes), the output (`all`, or `only` and the requested claims' bytes), then what `aggregate` returned: the claims'
 /// and the proof's bytes, or the error's message; last, the claims and proofs that the Rust's `verify` rejected, each
 /// its name, its claims' bytes and its proof's bytes (`forgeries`). Written to `<LEANVM_GUEST_DIFF>/api/<case>.txt`.
@@ -356,7 +393,7 @@ fn api_case(
     result: Result<(&AggregateClaims, &AggregateProof), AggregateError>,
     rejected: &[(&str, AggregateClaims, AggregateProof)],
 ) {
-    let mut out = Out(format!("leanvm-aggregate-diff 2\ncase {name}"));
+    let mut out = Out(format!("leanvm-aggregate-diff 4\ncase {name}"));
     out.tag("rate");
     out.n(call.rate);
     out.tag("children");
@@ -379,6 +416,8 @@ fn api_case(
         out.bytes(message);
         out.bytes(&sig.to_bytes());
     }
+    out.tag("raw_lean_pcs");
+    out.opening_proofs(call.raw_lean_pcs);
     out.tag("blobs");
     let rows: Vec<&lean_da::Codeword> = call
         .blobs
@@ -433,6 +472,7 @@ fn call<'a>(
         children,
         raw_xmss,
         raw_sphincs,
+        raw_lean_pcs: &[],
         blobs,
         only,
         rate: LOG_INV_RATE,
@@ -446,6 +486,7 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
         call.children,
         call.raw_xmss.to_vec(),
         call.raw_sphincs.to_vec(),
+        call.raw_lean_pcs.to_vec(),
         call.blobs,
         output,
         call.rate,
@@ -459,22 +500,22 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
 /// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children,
 /// a requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a node past the
 /// size budget (its request not covered either), a requested claim not covered (past a requested DA root that is a
-/// child's), nothing to publish (with no input, and with a request for nothing), a child whose proof's sizes do not
-/// read, a leanXMSS signature whose digest is not a codeword, and a leanSPHINCS signature that does not verify.
+/// child's), nothing to publish (with no input, and with a request for nothing), a leanXMSS signature whose digest is
+/// not a codeword, a leanSPHINCS signature that does not verify, and a child whose proof does not read.
 fn refusals(
     left: &(AggregateClaims, AggregateProof),
     right: &(AggregateClaims, AggregateProof),
     xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
     sphincs: &[(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)],
 ) {
-    use AggregateError::{InvalidChild, InvalidInput, InvalidSignature};
+    use AggregateError::{InvalidChild, InvalidInput, InvalidSignature, ProvingFailed};
     let none = AggregateClaims::default();
     let reversed = |claims: &AggregateClaims| {
         let mut claims = claims.clone();
         claims.lean_xmss.reverse();
         claims
     };
-    // The VM proof's bytes dropped: its sizes do not read.
+    // The VM proof's bytes dropped: it does not read.
     let unread = (
         left.0.clone(),
         AggregateProof {
@@ -550,11 +591,6 @@ fn refusals(
         &call(std::slice::from_ref(right), &[], &[], None, Some(&none)),
         InvalidInput("nothing to publish"),
     );
-    refused(
-        "child_unread",
-        &call(std::slice::from_ref(&unread), &[], &[], None, None),
-        InvalidChild,
-    );
     // The carried value changed: it is no longer the bytecode's at the carried point.
     let mut defer = left.1.defer.clone();
     defer.bytecode_value = defer.bytecode_value + F192::new(1, 0, 0);
@@ -606,6 +642,11 @@ fn refusals(
         "sphincs_signature",
         &call(&[], &[], &[(*pk, *message, bad_sphincs)], None, None),
         InvalidSignature,
+    );
+    refused(
+        "child_unread",
+        &call(std::slice::from_ref(&unread), &[], &[], None, None),
+        ProvingFailed,
     );
 }
 
@@ -677,19 +718,20 @@ fn cases() {
     let xmss = get_signers(wide + 2);
     let sphincs = get_lean_sphincs_signers(3);
     let blobs = [blob(1), blob(3)].concat();
-    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs, None, true);
-    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[], None, false);
+    let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), vec![], &blobs, None, true);
+    let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), vec![], &[], None, false);
     let raw = vec![xmss[1].clone(), xmss[wide + 1].clone()];
-    export("node", vec![left.clone(), right.clone()], raw, vec![], &blob(2), None, false);
+    export("node", vec![left.clone(), right.clone()], raw, vec![], vec![], &blob(2), None, false);
     // A node publishing only some of what its child covers: one leanXMSS claim fewer, and no DA root.
     let only = AggregateClaims {
         lean_xmss: left.0.lean_xmss[1..].to_vec(),
         lean_sphincs: left.0.lean_sphincs.clone(),
+        lean_pcs: vec![],
         da_commitment: None,
     };
-    export("only", vec![left.clone()], vec![], vec![], &[], Some(&only), false);
+    export("only", vec![left.clone()], vec![], vec![], vec![], &[], Some(&only), false);
     refusals(&left, &right, &xmss, &sphincs);
-    export("pass", vec![right, left], vec![], vec![], &[], None, false);
+    export("pass", vec![right, left], vec![], vec![], vec![], &[], None, false);
 }
 
 /// A node over the first leaf of up to 16 leanXMSS signatures whose proof samples a position twice: its hints hold a
@@ -698,26 +740,140 @@ fn repeat() {
     let xmss = get_signers(16);
     let leaf = (1..=xmss.len())
         .map(|n| {
-            aggregate(&[], xmss[..n].to_vec(), vec![], None, OutputClaims::All, LOG_INV_RATE)
+            aggregate(&[], xmss[..n].to_vec(), vec![], vec![], None, OutputClaims::All, LOG_INV_RATE)
                 .expect("the leaf aggregates")
         })
         .map(|(claims, proof, _)| (claims, proof))
         .find(repeats_a_position)
         .expect("a leaf samples a position twice");
-    export("repeat", vec![leaf], vec![], vec![], &[], None, false);
+    export("repeat", vec![leaf], vec![], vec![], vec![], &[], None, false);
+}
+
+/// A leaf over one leanXMSS signature and a raw leanPCS statement of several claims with one repeated. Then a node
+/// over that leaf and a raw statement of one claim, publishing both statements. Then a node over that node twice,
+/// publishing only the leaf's statement (`OutputClaims::Only`), so the children's carried statements are duplicates
+/// and one of each is dropped. Then the calls `aggregate` refuses for a raw statement or a statement list, over the
+/// node of two statements.
+///
+/// The claims are of `2^16` words, the smallest size, and of `2^22`, whose opening proof has what the smallest lacks:
+/// levels between the first and the last, a grind in a later level's rounds, paths of two windows, and cap nodes that
+/// no query reaches.
+fn lean_pcs() {
+    let xmss = get_signers(1);
+    let (a, b) = (opening_proof(16, 1), opening_proof(22, 2));
+    let one = vec![a.clone()];
+    let several = vec![b.clone(), a.clone(), a.clone()];
+    let mut bad = a.clone();
+    *bad.1.last_mut().unwrap() ^= 1;
+    let leaf = export("lean_pcs", vec![], xmss.clone(), vec![], several.clone(), &[], None, false);
+    let node = export("lean_pcs_node", vec![leaf], vec![], vec![], one, &[], None, false);
+    let only = AggregateClaims {
+        lean_pcs: vec![statement_of(&several)],
+        ..AggregateClaims::default()
+    };
+    export("lean_pcs_pair", vec![node.clone(), node.clone()], vec![], vec![], vec![], &[], Some(&only), false);
+    lean_pcs_refusals(&node, &xmss, &a, &bad);
+}
+
+/// The calls `aggregate` refuses before proving for their leanPCS statements: a raw statement of 17 claims, a child's
+/// or the requested list unsorted, a node past the size budget by its opening proofs, a requested statement not
+/// covered, a rejected opening proof after an accepted one, the same with a child whose proof does not read, and, a
+/// rejected signature being checked first, both. The opening proofs of a call refused before they are verified are one
+/// byte.
+fn lean_pcs_refusals(
+    node: &(AggregateClaims, AggregateProof),
+    xmss: &[(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)],
+    good: &(LeanPcsClaim, Vec<u8>),
+    bad: &(LeanPcsClaim, Vec<u8>),
+) {
+    use AggregateError::{InvalidChild, InvalidInput, InvalidOpeningProof, InvalidSignature};
+    let claim = (good.0.clone(), vec![0]);
+    refused(
+        "lean_pcs_seventeen",
+        &Call {
+            raw_lean_pcs: &vec![claim.clone(); 17],
+            ..call(&[], &[], &[], None, None)
+        },
+        InvalidInput("a leanPCS statement takes at most 16 claims"),
+    );
+    // 16 opening proofs fill the budget, and a signature weighs past it.
+    refused(
+        "lean_pcs_budget",
+        &Call {
+            raw_lean_pcs: &vec![claim; 16],
+            ..call(&[], xmss, &[], None, None)
+        },
+        InvalidInput("the node exceeds the size budget"),
+    );
+    let reversed = |claims: &AggregateClaims| {
+        let mut claims = claims.clone();
+        claims.lean_pcs.reverse();
+        claims
+    };
+    let unsorted_child = [(reversed(&node.0), node.1.clone())];
+    refused("lean_pcs_child_unsorted", &call(&unsorted_child, &[], &[], None, None), InvalidChild);
+    let one = std::slice::from_ref(node);
+    let unsorted = reversed(&node.0);
+    refused(
+        "lean_pcs_only_unsorted",
+        &call(one, &[], &[], None, Some(&unsorted)),
+        InvalidInput("the requested claim lists are not strictly sorted"),
+    );
+    let uncovered = AggregateClaims {
+        lean_pcs: vec![[0; 40]],
+        ..AggregateClaims::default()
+    };
+    refused(
+        "lean_pcs_uncovered",
+        &call(one, &[], &[], None, Some(&uncovered)),
+        InvalidInput("a requested claim is not covered by the inputs"),
+    );
+    let rejected = [good.clone(), bad.clone()];
+    refused(
+        "lean_pcs_opening_proof",
+        &Call {
+            raw_lean_pcs: &rejected,
+            ..call(&[], &[], &[], None, None)
+        },
+        InvalidOpeningProof,
+    );
+    let mut unread = node.clone();
+    unread.1.proof.clear();
+    refused(
+        "lean_pcs_opening_proof_and_child",
+        &Call {
+            raw_lean_pcs: &rejected,
+            ..call(std::slice::from_ref(&unread), &[], &[], None, None)
+        },
+        InvalidOpeningProof,
+    );
+    let (pk, message, sig) = &xmss[0];
+    let mut bytes = sig.to_bytes();
+    *bytes.last_mut().unwrap() ^= 1;
+    let bad_xmss = [(*pk, *message, LeanXmssSignature::from_bytes(&bytes))];
+    refused(
+        "lean_pcs_opening_proof_and_signature",
+        &Call {
+            raw_lean_pcs: &rejected,
+            ..call(&[], &bad_xmss, &[], None, None)
+        },
+        InvalidSignature,
+    );
 }
 
 /// The smallest case: a leaf of one leanXMSS signature.
 fn leaf() {
-    export("leaf", vec![], get_signers(1), vec![], &[], None, false);
+    export("leaf", vec![], get_signers(1), vec![], vec![], &[], None, false);
 }
 
-/// Every case: the leaf and the repeat apart, at once, each on its own thread (the `FORGE` hook is the thread's).
+/// Every case: the leaf, the repeat and the leanPCS ones apart, at once, each on its own thread (the `FORGE` hook is
+/// the thread's).
 pub fn run() {
     TieredProver::init();
     std::thread::scope(|s| {
         s.spawn(leaf);
         s.spawn(repeat);
+        s.spawn(lean_pcs);
         cases();
     });
 }

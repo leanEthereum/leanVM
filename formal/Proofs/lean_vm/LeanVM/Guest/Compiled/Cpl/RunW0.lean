@@ -23,7 +23,7 @@ From what is checked of every entry (`factsG`, `run_placed`):
   cells `checkC` finds, `run_placed`), one value a cell (`ConventionCells.runsFun`), at `W0.cellB`: `deployedRunsW0`;
 * `W0_agree`: `W0`'s layout agrees with the deployed frame sizes `Deployed.fs`, tail keys included
   (`Complete.fsB_tailKey`, `Deployed.fs_tailKey`), so `guest_world : GuestWorld W0 W0.cellB`;
-* `fnCost_eq`: with `main_loop2`'s arms counted apart (`keyedG`), each function costs the deployed
+* `fnCost_eq`: with `main_loop3`'s arms counted apart (`keyedG`), each function costs the deployed
   count of its path (`Deployed.pathCountN`), the per-function test's `pmax` and `arms`.
 
 So `guest_run_hyps_W0` (`Budget.guest_run_hyps`), `progCost_reT_W0` and `steps_le_maxSteps_W0`.
@@ -44,7 +44,7 @@ set_option linter.concreteInstances false
 
 /-! ## The cost of a list of statements -/
 
-/-- `main_loop2`, whose arms are counted apart (`Deployed.Data.armFn`). -/
+/-- `main_loop3`, whose arms are counted apart (`Deployed.Data.armFn`). -/
 def keyedG (f : FnId) : Bool := f == Deployed.Data.armFn
 
 mutual

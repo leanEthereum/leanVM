@@ -20,11 +20,11 @@ pub use keccak256::hash_pair;
 
 /// The opening of `positions` in a tree of `num_leaves` leaves, as it sits at the proof's end: `verifier`'s transcript
 /// reads it from the back, a row or a sibling at a time, so the last token it reads comes first. `node(level, i)` is
-/// node `i` of `level`, leaves at level 0.
-pub fn open<R: IntoIterator<Item = u64>>(
+/// node `i` of `level`, leaves at level 0, a digest of the tree's hash.
+pub fn open<R: IntoIterator<Item = u64>, N: AsRef<[u8]>>(
     num_leaves: usize,
     positions: &[usize],
-    node: impl Fn(usize, usize) -> Hash,
+    node: impl Fn(usize, usize) -> N,
     row: impl Fn(usize) -> R,
 ) -> Vec<u8> {
     assert!(num_leaves.is_power_of_two());
@@ -40,7 +40,7 @@ pub fn open<R: IntoIterator<Item = u64>>(
     for level in 0..height {
         for &i in &nodes {
             if nodes.binary_search(&(i ^ 1)).is_err() {
-                tokens.push(node(level, i ^ 1).to_vec());
+                tokens.push(node(level, i ^ 1).as_ref().to_vec());
             }
         }
         nodes.dedup_by_key(|i| *i >> 1);

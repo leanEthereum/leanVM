@@ -58,7 +58,10 @@ def carry_list():
 def main(argv):
     import callcres
     miss = callcres.carry_misses(carry_list())
-    assert not miss, 'termcall: call sites not carrying their callees\' exponent bounds (`carryExpB`): %s' % miss[:8]
+    if miss:
+        # under `regen-guest.sh --keep-going`, reported: the walks of the callers named fail in Lean
+        genfiles.keep_going('termcall: call sites not carrying their callees\' exponent bounds (`carryExpB`): %s'
+                            % miss[:8])
     files = render()
     bad = genfiles.sync(files, (), '--check' in argv)
     genfiles.fail_if_stale(bad, '--check' in argv)

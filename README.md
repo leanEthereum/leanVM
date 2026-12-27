@@ -60,8 +60,8 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,356 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
-| [`Security/`](/formal/Security/) |            525 | proves the security of the aggregation²                                             |
+| [`Spec/`](/formal/Spec/)         |          4,783 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
+| [`Security/`](/formal/Security/) |            537 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |         10,794 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
 
@@ -71,7 +71,7 @@ leanVM is designed for security:
 
 ## bindings
 
-Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
+Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS, leanPCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
 | language | package                                                                                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -139,6 +139,23 @@ aggregation, 32 blobs
   proving time                : 0.655 s ± 2.5%      peak memory 5.704 GiB
   blob throughput             : 48.849 blobs/s, 6.106 MiB/s
   verifying                   : 8.307 ms
+```
+
+### leanPCS
+
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`78afe64`](https://github.com/leanEthereum/leanPCS/tree/78afe6408383550547aee57392aa265bd4aabab7).
+
+```bash
+cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3
+```
+
+```
+aggregation, 4 leanPCS opening proofs
+  cycles (VM steps)           : 1,364,638 = 2^20.38
+    details                   : MUL 2^18.658 (30.3%)  XOR 2^18.32 (24.0%)  DEREF 2^18.258 (23.0%)  SET 2^17.622 (14.8%)  JUMP 2^16.168 (5.4%)  KECCAK 2^15.085 (2.5%)  MEMORY 2^20.981  BYTECODE 2^18.774  TOTAL_COMMITTED 2^25.355
+  proof size                  : 317.4 KiB
+  proving time                : 0.381 s ± 3.0%      peak memory 3.694 GiB
+  verifying                   : 8.377 ms
 ```
 
 ### recursion

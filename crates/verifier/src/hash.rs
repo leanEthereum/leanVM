@@ -73,9 +73,10 @@ fn xor_block(state: &mut [u64; STATE_LANES], block: &[u8; RATE]) {
     }
 }
 
-/// Keccak-256 of `data`: 136-byte blocks, the last holding the remaining 0 to 135 bytes and the padding
-/// `0x01 ‖ 0^* ‖ 0x80`.
-pub fn keccak_hash(data: &[u8]) -> Digest {
+/// The sponge over Keccak-f\[1600\] on `data`, read to `N` bytes: 136-byte blocks, the last holding the remaining
+/// 0 to 135 bytes and the padding `first ‖ 0^* ‖ 0x80`.
+pub fn sponge<const N: usize>(data: &[u8], first: u8) -> [u8; N] {
+    const { assert!(N.is_multiple_of(8) && N <= RATE) };
     let mut state = [0u64; STATE_LANES];
     let (blocks, tail) = data.as_chunks::<RATE>();
     for block in blocks {
@@ -84,15 +85,20 @@ pub fn keccak_hash(data: &[u8]) -> Digest {
     }
     let mut block = [0u8; RATE];
     block[..tail.len()].copy_from_slice(tail);
-    block[tail.len()] ^= 0x01;
+    block[tail.len()] ^= first;
     block[RATE - 1] ^= 0x80;
     xor_block(&mut state, &block);
     keccak_f(&mut state);
-    let mut value = [0u8; 32];
+    let mut value = [0u8; N];
     for (bytes, lane) in value.as_chunks_mut().0.iter_mut().zip(state) {
         *bytes = lane.to_le_bytes();
     }
-    Digest(value)
+    value
+}
+
+/// Keccak-256 of `data`: the [`sponge`] with padding byte `0x01`, read to 256 bits.
+pub fn keccak_hash(data: &[u8]) -> Digest {
+    Digest(sponge(data, 0x01))
 }
 
 /// 256 bits

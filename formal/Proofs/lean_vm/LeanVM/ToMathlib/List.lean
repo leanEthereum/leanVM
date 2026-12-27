@@ -40,6 +40,13 @@ theorem getD_mem_or (l : List α) (i : ℕ) (d : α) : l.getD i d ∈ l ∨ l.ge
   · exact .inl (getD_mem h)
   · exact .inr (getD_eq_default _ _ h)
 
+/-- Lists of one length that agree at every index are equal. -/
+theorem ext_getD {l l' : List α} (d : α) (hl : l.length = l'.length)
+    (h : ∀ i < l.length, l.getD i d = l'.getD i d) : l = l' :=
+  ext_getElem hl fun i h1 h2 ↦ by
+    rw [← getD_eq_getElem l d h1, ← getD_eq_getElem l' d h2]
+    exact h i h1
+
 theorem map_range_getD {β : Type*} (l : List α) (d : α) (f : α → β) :
     (range l.length).map (fun i ↦ f (l.getD i d)) = l.map f := by
   apply ext_getElem (by simp)

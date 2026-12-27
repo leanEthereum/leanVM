@@ -143,8 +143,8 @@ theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 4) :
     LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) (ccLpNames.getD i 0) ((kcCcLpT op).getD i 0) :=
   loopWeightLe_tab ((vsTab_parts op).2.2.2.2.1 i hi)
 
-/-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop4`,
-`child_claim_list_any`, `child_claim_list_mono`, `main_loop5`. -/
+/-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop7`,
+`child_claim_list_any`, `child_claim_list_mono`, `main_loop8`. -/
 theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
     Deployed.ωArm Deployed.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi

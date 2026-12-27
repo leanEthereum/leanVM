@@ -1,5 +1,5 @@
 /-
-  The input of `scripts/decoder-owners` for leanXMSS: the values of `main_loop2` that own the names
+  The input of `scripts/decoder-owners` for leanXMSS: the values of `main_loop3` that own the names
   leanXMSS's reader reads (`Fast/Xmss.lean`, `XmssOwn`), off the map of the check's link (`xMap`,
   `B1/Sig/XmssLinks.lean`), inferred again here as `xmss_map% 6 364` does (its statements, starting
   values and reference commands, `xPre`, `xPreNames`, `xmssRef`): one line `xmss_words: …`, the
@@ -10,7 +10,7 @@
 -/
 module
 
-public import LeanVM.Guest.Pack.main_loop2.Core
+public import LeanVM.Guest.Pack.main_loop3.Core
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.XmssRef
@@ -20,8 +20,8 @@ meta import LeanVM.Guest.Fast.Xmss
 open Lean Meta LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
-  -- `xmss_map% 6 364`'s inference: `main_loop2`'s statements 6 to 364, from the values `xPre`
-  let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop2».core
+  -- `xmss_map% 6 364`'s inference: `main_loop3`'s statements 6 to 364, from the values `xPre`
+  let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
   let ss := (f.body.drop 6).take (364 - 6)
   let m : Map XName := inferA ⟨43, xPre, ss ++ [.ret []]⟩ ⟨xPreNames, xmssRef, []⟩
   let mut h : Std.HashMap ℕ ℕ := {}

@@ -101,21 +101,27 @@ type
     incompleteStruct.} = object
   LpqAggregate* {.importc: "lpq_aggregate", header: lpqHeader, incompleteStruct.} = object
   LpqVrfKey* {.importc: "lpq_vrf_key", header: lpqHeader, incompleteStruct.} = object
+  LpqLeanpcsCommitted* {.importc: "lpq_leanpcs_committed", header: lpqHeader, incompleteStruct.} = object
 
 const
   LpqOk* = 0'i32
     ## Success.
   LpqError* = 1'i32
-    ## A checked error, or a signature or VRF proof that does not verify; `lpqLastError` has the
-    ## message.
+    ## A checked error, or a signature, VRF proof or leanPCS opening proof that does not verify;
+    ## `lpqLastError` has the message.
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi5() {.importc: "lpq_abi_5", header: lpqHeader.}
+proc lpqAbi6() {.importc: "lpq_abi_6", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi5()
+lpqAbi6()
 
-let lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
+let
+  lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
+  lpqLeanpcsMinVariables* {.importc: "LPQ_LEANPCS_MIN_VARIABLES", header: lpqHeader.}: cint
+  lpqLeanpcsMaxVariables* {.importc: "LPQ_LEANPCS_MAX_VARIABLES", header: lpqHeader.}: cint
+  lpqLeanpcsMaxClaimsPerStatement* {.importc: "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
+    header: lpqHeader.}: cint
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}
@@ -182,6 +188,7 @@ proc lpqAggregateCreate*(
   children: ptr ptr LpqAggregate, childCount: csize_t,
   xmss: ptr byte, xmssCount: csize_t,
   sphincs: ptr byte, sphincsCount: csize_t,
+  leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create", header: lpqHeader.}
 proc lpqAggregateCreateOnly*(
@@ -190,12 +197,15 @@ proc lpqAggregateCreateOnly*(
   sphincs: ptr byte, sphincsCount: csize_t,
   xmssClaims: ptr byte, xmssClaimCount: csize_t,
   sphincsClaims: ptr byte, sphincsClaimCount: csize_t,
+  leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
+  leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create_only", header: lpqHeader.}
 proc lpqAggregateFromBytes*(
   data: ptr byte, len: csize_t,
   xmssClaims: ptr byte, xmssCount: csize_t,
   sphincsClaims: ptr byte, sphincsCount: csize_t,
+  leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_from_bytes", header: lpqHeader.}
 proc lpqAggregateToBytes*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
@@ -204,8 +214,29 @@ proc lpqAggregateXmssClaims*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer)
   importc: "lpq_aggregate_xmss_claims", header: lpqHeader.}
 proc lpqAggregateSphincsClaims*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
   importc: "lpq_aggregate_sphincs_claims", header: lpqHeader.}
+proc lpqAggregateLeanpcsStatements*(aggregate: ptr LpqAggregate, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_aggregate_leanpcs_statements", header: lpqHeader.}
 proc lpqAggregateDestroy*(aggregate: ptr LpqAggregate) {.
   importc: "lpq_aggregate_destroy", header: lpqHeader.}
+
+# `words` is `const uint64_t *`, which Nim's `ptr uint64` does not convert to in C on every target.
+proc lpqLeanpcsCommit*(
+  words: pointer, wordCount: csize_t, output: ptr ptr LpqLeanpcsCommitted): int32 {.
+  importc: "lpq_leanpcs_commit", header: lpqHeader.}
+proc lpqLeanpcsCommittedCommitment*(
+  committed: ptr LpqLeanpcsCommitted, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_leanpcs_committed_commitment", header: lpqHeader.}
+proc lpqLeanpcsCommittedOpen*(
+  committed: ptr LpqLeanpcsCommitted, point: ptr byte, pointLen: csize_t,
+  claim, openingProof: ptr LpqBuffer): int32 {.
+  importc: "lpq_leanpcs_committed_open", header: lpqHeader.}
+proc lpqLeanpcsCommittedDestroy*(committed: ptr LpqLeanpcsCommitted) {.
+  importc: "lpq_leanpcs_committed_destroy", header: lpqHeader.}
+proc lpqLeanpcsVerify*(
+  claim: ptr byte, claimLen: csize_t, openingProof: ptr byte, openingProofLen: csize_t): int32 {.
+  importc: "lpq_leanpcs_verify", header: lpqHeader.}
+proc lpqLeanpcsStatement*(claims: ptr byte, claimsLen: csize_t, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_leanpcs_statement", header: lpqHeader.}
 
 proc lpqVrfKeyFromSeed*(
   seed: ptr byte, seedLen: csize_t, output: ptr ptr LpqVrfKey): int32 {.

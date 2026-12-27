@@ -21,22 +21,22 @@ theorem dv_ok : dvOk = true := by decide +kernel
 
 theorem ws_ok : wsOk = true := by decide +kernel
 
-theorem b_ok : bOk (coreProgram.getD idx% «da_verify_loop0» default) = true := by decide +kernel
+theorem b_ok : bOk (fn% «da_verify_loop0») = true := by decide +kernel
 
-theorem padL_ok : padLOk (coreProgram.getD idx% «da_pad_loop0» default) = true := by decide +kernel
+theorem padL_ok : padLOk (fn% «da_pad_loop0») = true := by decide +kernel
 
 theorem dpad_ok : dpadOk fn% «da_pad» = true := by decide +kernel
 
 theorem dv_loops_idx :
-    coreProgram.find? fn_idx% «da_verify_loop0» = some (coreProgram.getD idx% «da_verify_loop0» default) ∧
-      coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgram.getD idx% «da_pad_loop0» default) :=
-  ⟨find_of_idx, find_of_idx⟩
+    coreProgram.find? fn_idx% «da_verify_loop0» = some (fn% «da_verify_loop0») ∧
+      coreProgram.find? fn_idx% «da_pad_loop0» = some (fn% «da_pad_loop0») :=
+  ⟨find% «da_verify_loop0», find% «da_pad_loop0»⟩
 
 theorem find_da_weights : coreProgram.find? fn_idx% «da_weights» = some fn% «da_weights» :=
-  coreProgram_find?_at (j := idx% «da_weights») rfl
+  find% «da_weights»
 
 theorem find_da_pad : coreProgram.find? fn_idx% «da_pad» = some fn% «da_pad» :=
-  coreProgram_find?_at (j := idx% «da_pad») rfl
+  find% «da_pad»
 
 end
 end LeanVM.Guest.B1.Da

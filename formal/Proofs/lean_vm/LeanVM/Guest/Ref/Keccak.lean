@@ -96,7 +96,7 @@ theorem padCells_eq (cs : List E) : padCells cs (16 * cs.length) = cs ++ padTail
         (16 * cs.length / 16 - cs.length) (· + byteCell (16 * cs.length) 1)).modify
           ((rate * (16 * cs.length / rate + 1) - 1) / 16 - cs.length)
           (· + byteCell (rate * (16 * cs.length / rate + 1) - 1) 0x80) := fun l hl => by
-    rw [padCells, xorByte, xorByte, hl, modify_append_ge _ _ _ (hl ▸ h1), modify_append_ge _ _ _ (by
+    rw [padCells, padCellsWith, xorByte, xorByte, hl, modify_append_ge _ _ _ (hl ▸ h1), modify_append_ge _ _ _ (by
       simpa [hl] using h2), hl]
   rw [padTail, e cs rfl, e _ (List.length_replicate ..), List.drop_left' (List.length_replicate ..)]
 
@@ -270,7 +270,7 @@ theorem sponge_digest {rd : Reader} {ρ : X → E} (tk : Nat → Tm X) (msg : Li
 /-- The compiler's padded cells of a 64-byte message are `hash2Msgs`. -/
 theorem padCells_pair (a0 a1 b0 b1 : E) :
     padCells [a0, a1, b0, b1] 64 = hash2Msgs a0 a1 b0 b1 := by
-  simp [padCells, xorByte, padRead, rate, byteCell, hash2Msgs, List.modify, word]
+  simp [padCells, padCellsWith, xorByte, padRead, rate, byteCell, hash2Msgs, List.modify, word]
 
 /-- The thirteen state cells `keccak l r out` reads are a block's over the zero state. -/
 private theorem hash2_cells (l0 l1 r0 r1 : E) (c : Fin 13) :

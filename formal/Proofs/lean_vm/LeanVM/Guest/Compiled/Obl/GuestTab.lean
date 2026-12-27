@@ -30,14 +30,14 @@ Every entry is what a selector of the function, or of a function it is passed to
 * `list_split`: return `2` below `g^17`; `log2_ceil_in_the_exponent__L0_L34`: return `0` below
   `g^34`;
 * relation `0`, the exponent table and its window section (B1's `ExpTables`, `ExpWinTab`):
-  `exponent_tables` returns one, `main_loop5` takes it as argument `5` and `verify_sub` as
+  `exponent_tables` returns one, `main_loop8` takes it as argument `5` and `verify_sub` as
   argument `4`, where B1's bounds on `dims_g` and `kappa_base` (`vsDimsKnown0_holds`,
   `vsKnown_holds`) and its window table read it;
 * `ext`: the functions of `xTab` (`Obl.GuestX`), whose preconditions are relations between their
   arguments and memory, not of the table's form, with the bounds `xTab` gives them (the level-0
   walks' `zeros`, dispatched on, below `g^32`).
 
-`pows`: `g^255` and `g^127`, the bounds of `main_loop2`'s and `main_loop3`'s range checks.
+`pows`: `g^255` and `g^127`, the bounds of `main_loop3`'s and `main_loop4`'s range checks.
 
 `guestXIdx` and `vsIdx` are written by `lake exe guest-oblgen` (`cli/GuestOblGen.lean`), which
 checks that every key of `guestTab` names a function of the guest and that every `open_stacked`
@@ -72,7 +72,7 @@ def guestTab : Tab where
     (fn_idx% «list_split», { post := [(3, 17)] }),
     (fn_idx% «log2_ceil_in_the_exponent__L0_L34», { post := [(2, 34)] }),
     (fn_idx% «exponent_tables», { xpost := [(0, 0)] }),
-    (fn_idx% «main_loop5», { xpre := [(5, 0)] }),
+    (fn_idx% «main_loop8», { xpre := [(5, 0)] }),
     (fn_idx% «verify_sub», { xpre := [(4, 0)] }),
     (fn_idx% «open_stacked__L0», { pre := [(0, 4)], xpre := [(7, 1)] }),
     (fn_idx% «open_stacked__L1», { pre := [(0, 4)], xpre := [(7, 1)] }),
@@ -94,22 +94,22 @@ specializations, the latter's loop helpers and `opening_first` (`GuestXTab`), th
 functions and those whose selectors their own `ext` precondition bounds, and `verify_bus_gkr`, whose selectors
 read constant tables (`lookTab`). -/
 def guestXIdx : List Nat :=
-  [9, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 463, 464, 465, 466, 469, 470, 471, 472,
-  475, 476, 477, 478, 481, 482, 483, 484, 494, 495, 496, 497, 499, 500, 501, 502, 504, 505, 506,
-  507, 509, 510, 511, 512, 522, 523, 524, 525, 527, 528, 529, 530, 532, 533, 534, 535, 537, 538,
-  539, 540, 550, 551, 552, 553, 555, 556, 557, 558, 560, 561, 562, 563, 565, 566, 567, 568, 578,
-  579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 600, 601, 602,
-  603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 620, 621, 622, 623, 624,
-  625, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635, 636, 640, 641, 642, 643, 644, 645, 646,
-  647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 660, 661, 662, 663, 664, 665, 666, 667, 668,
-  669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 683, 684, 685, 686, 687, 688, 689, 690,
-  691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 705, 706, 707, 708, 709, 710, 711, 712,
-  713, 714, 715, 716, 717, 718, 719, 720, 721, 722, 723, 724, 756, 763, 767, 794, 807, 843, 849,
-  866, 867, 868, 869, 884, 885, 893, 909, 910, 913]
+  [21, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 648, 649, 650, 651, 653, 654, 655,
+  656, 658, 659, 660, 661, 662, 663, 664, 665, 671, 672, 673, 674, 676, 677, 678, 679, 681, 682,
+  683, 684, 685, 686, 687, 688, 694, 695, 696, 697, 699, 700, 701, 702, 704, 705, 706, 707, 708,
+  709, 710, 711, 717, 718, 719, 720, 722, 723, 724, 725, 727, 728, 729, 730, 731, 732, 733, 734,
+  740, 741, 742, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 760, 761,
+  762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 778, 779, 780, 781,
+  782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801,
+  802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 814, 815, 816, 817, 818, 819, 820, 821,
+  822, 823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833, 835, 836, 837, 838, 839, 840, 841,
+  842, 843, 844, 845, 846, 847, 848, 849, 850, 851, 852, 853, 856, 857, 858, 859, 860, 861, 862,
+  863, 864, 865, 866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 1017, 1022, 1024, 1031, 1035,
+  1046, 1048, 1076, 1077, 1078, 1079, 1092, 1093, 1100, 1115, 1116, 1119]
 
 /-- `verify_sub`, whose calls of `verify_tables` and `check_opening_terminal` take B1's bounds on
 `dims_g` and `kappa_base` as facts (`vsFacts`). -/
-def vsIdx : Nat := 19
+def vsIdx : Nat := 31
 
 /-- The functions the analysis without facts does not cover. -/
 def guestSkip (j : Nat) : Bool := j == vsIdx || guestXIdx.contains j

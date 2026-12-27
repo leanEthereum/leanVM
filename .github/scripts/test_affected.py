@@ -51,6 +51,7 @@ class LeanTests(unittest.TestCase):
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Spec/Verifier/Parameters.lean"), LEAN | RUST)
+        self.assertEqual(select("formal/Spec/Schemes/LeanPcsVerifier.lean"), LEAN | RUST)
         self.assertEqual(select("formal/Spec/Prover/Run.lean"), LEAN | RUST)
         self.assertEqual(select("formal/Proofs/lean_vm/scripts/guest-export/src/main.rs"), READERS)
 

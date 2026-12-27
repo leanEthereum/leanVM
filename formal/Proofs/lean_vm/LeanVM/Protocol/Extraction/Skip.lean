@@ -367,7 +367,7 @@ theorem climbLevelsWithHash_length : ∀ (height : ℕ) {nodes : List (ℕ × Di
     obtain ⟨rfl, rfl, rfl⟩ := h
     exact ⟨[], rfl, (List.append_nil _).symm⟩
   | height + 1, nodes, bytes, levels, top, rest, h => by
-    rw [climbLevelsWithHash] at h
+    rw [climbLevelsWithHash, ← pairUp_eq_merkle] at h
     rcases hpu : pairUp nodes bytes with _ | ⟨pairs, b0⟩
     · simp [hpu, pure] at h
     · simp only [hpu, bind, Option.bind_eq_some_iff] at h

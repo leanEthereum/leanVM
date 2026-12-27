@@ -27,7 +27,7 @@ pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
     min_execution_stacked_log,
 };
-pub use merkle::MerklePath;
+pub use merkle::{MerklePath, Opening};
 pub use transcript::{RATE_SCALARS, Read, SECURITY_BITS};
 pub use whir::{
     INITIAL_FOLDING_FACTOR, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,
@@ -40,6 +40,12 @@ pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
+// What leanPCS reads of the protocol.
+pub use hash::{keccak_hash, sponge};
+pub use multilinear::eq_eval;
+pub use transcript::Transcript;
+pub use whir::{Tree, verify_whir};
+
 use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use field::powers;
 use hash::{ROUNDS, STATE_LANES};
@@ -48,11 +54,10 @@ use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
-use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
+use multilinear::{dot, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use transcript::Transcript;
-use whir::verify_whir;
+use whir::KeccakTree;
 
 /// Why a proof was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,7 +123,8 @@ impl std::fmt::Display for VerifierError {
 
 impl std::error::Error for VerifierError {}
 
-fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
+/// `Ok` if `condition` holds, or else `error`.
+pub fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
     if condition { Ok(()) } else { Err(error) }
 }
 
@@ -147,11 +153,12 @@ fn verify_stacked_opening(
         dot(&scales, &weights)
     };
     let target = dot(&scales, &values);
+    let config = derive_config(stack_log, log_inv_rate)?;
     verify_whir(
         transcript,
-        stack_log,
+        &mut KeccakTree,
+        &config,
         lanes,
-        log_inv_rate,
         target,
         root,
         &evaluate_basis,

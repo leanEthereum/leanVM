@@ -77,8 +77,10 @@ RULES = [
      "project"),
     (r"formal/(?P<project>Proofs/lean_vm)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)",
      RUST_READERS | SCANS, "project"),
-    # `Prover/Run.lean` is read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`.
-    (r"formal/(?P<project>Spec)/((Field|Keccak|LeanIsa)\.lean|Verifier/.*|Prover/Run\.lean)", RUST_READERS, "project"),
+    # `Prover/Run.lean` is read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`, and
+    # `Schemes/LeanPcsVerifier.lean` by `crates/lean_pcs`'s test `whir_table`.
+    (r"formal/(?P<project>Spec)/((Field|Keccak|LeanIsa)\.lean|Verifier/.*|Prover/Run\.lean|Schemes/LeanPcsVerifier\.lean)",
+     RUST_READERS, "project"),
     (r"formal/(?P<project>Proofs/fast)/Fast/.*", RUST_READERS, "project"),
     (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),

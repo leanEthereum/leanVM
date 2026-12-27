@@ -132,11 +132,11 @@ theorem rep0_price_le (ops : List Opening) (hn : ops.length < 2 ^ 63)
   cases firstFrom (fun o ↦ decide (o.leafIndex = q)) ops 0 <;> (simp only []; link_norm; omega)
 
 /-- What a level's pass reads of its nodes: positions and places below `2^64`. -/
-def RepsOK (reps : List (ℕ × Rep)) : Prop := ∀ r ∈ reps, r.1 < 2 ^ 64 ∧ r.2.1 < 2 ^ 64
+def RepsOK (reps : List (ℕ × Rep 4)) : Prop := ∀ r ∈ reps, r.1 < 2 ^ 64 ∧ r.2.1 < 2 ^ 64
 
 /-- **A level's pass**: `5200` a node; its parents no more than its nodes, the bytes it puts
 before `acc` at most `32` a node. -/
-theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes), reps.length ≤ n →
+theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep 4)) (acc : Bytes), reps.length ≤ n →
     RepsOK reps →
     levelFLC.price reps acc ≤ reps.length * 5200 + 100 ∧
       (levelFL reps acc).2.length ≤ reps.length ∧
@@ -216,7 +216,7 @@ theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes
         · exact ih4 x hx
 
 /-- **The siblings of `h` levels**: a pass a level. -/
-theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes), h < 2 ^ 64 →
+theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep 4)) (acc : Bytes), h < 2 ^ 64 →
     RepsOK reps → siblingsFLC.price h reps acc ≤ h * (reps.length * 10400 + 500) + 100
   | 0, reps, acc, _, _ => by
     rw [siblingsFLC.price_eq]

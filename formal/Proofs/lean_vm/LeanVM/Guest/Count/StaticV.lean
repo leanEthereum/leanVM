@@ -20,7 +20,8 @@ public import LeanVM.Guest.Data.NameStrings
 helper's per iteration (`0` otherwise). `kvOkB op j f` (`kvOkK op j f`) checks that core function
 `j` is `f` and its certificate a constant (a loop's per iteration, ending at its argument `1`);
 then `kvSB_weightLe` (`kvSK_loop`) bounds `f`'s weight. `ωArm_idx`: a frame's weight by its core
-index; `ωArmFast`: the weights through the lookup by index.
+index; `ωArmFast`: the weights through the lookup by index. `kvCertFast` and `wcertFast`: the `V`
+certificates and the words' through it.
 -/
 
 namespace LeanVM.Guest.Count
@@ -140,9 +141,9 @@ theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
       (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
-/-- **A frame's weight by its core index**: `Deployed.pathMax`'s entry, but at `main_loop2`. -/
+/-- **A frame's weight by its core index**: `Deployed.pathMax`'s entry, but at `main_loop3`. -/
 theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
-    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop2)) :
+    (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop3)) :
     Deployed.ωArm C op f = (Deployed.pmaxOf (j + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0 := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
@@ -155,10 +156,10 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     rw [hi]
     simp [hx]
 
-/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop3` aside). -/
 noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
-  | some j => if f = fn_idx% main_loop2 then Deployed.ωArm Deployed.xmssArmC op f
+  | some j => if f = fn_idx% main_loop3 then Deployed.ωArm Deployed.xmssArmC op f
       else (Deployed.pmaxOf (j + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0
   | none => Deployed.ωArm Deployed.xmssArmC op f
 
@@ -171,6 +172,32 @@ theorem ωArmFast_eq : ωArmFast = Deployed.ωArm Deployed.xmssArmC := by
     split_ifs with hx
     · rfl
     · rw [ωArm_idx (wNameIdx_spec h) hx]
+
+/-- `kvCert`, by the function's core index. -/
+noncomputable def kvCertFast (op : Opcode) (f : FnId) : Cert :=
+  match wNameIdx f with
+  | some j => kvCertJ op j
+  | none => kvCert op f
+
+theorem kvCertFast_eq : kvCertFast = kvCert := by
+  funext op f
+  unfold kvCertFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only; rw [kvCert_idx (wNameIdx_spec h)]
+
+/-- `wcertOf`, by the function's core index. -/
+noncomputable def wcertFast (f : FnId) : Cert :=
+  match wNameIdx f with
+  | some j => wcertJ j
+  | none => wcertOf f
+
+theorem wcertFast_eq : wcertFast = wcertOf := by
+  funext f
+  unfold wcertFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only; rw [wcertOf_of_idx (wNameIdx_spec h)]
 
 end
 end LeanVM.Guest.Count

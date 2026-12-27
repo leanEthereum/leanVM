@@ -51,7 +51,8 @@ public section
 theorem mlK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (h : mlK fn = some p) :
     ∃ k, p = (k, mlShape) ∧ 1 ≤ k ∧ k < 17 ∧ mlNames.getD k 0 = fn.id := by
   have hm := CoreMode.lookup_memL h
-  simp only [CoreMode.FnReg.mlLoops, CoreMode.Own.child_claim_list_mono_last.mlLoops, List.append_nil,
+  rw [← CoreMode.FnReg.mlLoops_eq] at hm
+  simp only [CoreMode.Own.child_claim_list_mono_last.mlLoops, List.append_nil,
     List.mem_map, List.mem_range, Prod.mk.injEq] at hm
   obtain ⟨j, hj, he, rfl⟩ := hm
   exact ⟨j + 1, rfl, by omega, by omega, he⟩

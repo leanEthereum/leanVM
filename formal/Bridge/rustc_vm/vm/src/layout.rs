@@ -3,9 +3,8 @@
 //! `stackOffsets`.
 
 use crate::data::{
-    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, KECCAK_SLOT,
-    KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE, MAX_LOG_MEMORY, MIN_LOG_INV_RATE, MIN_LOG_MEMORY, PADDING,
-    TABLES, TERMS, TUPLES,
+    FORMS, GLOBAL_COLUMN_BASES, GLOBAL_COLUMN_COUNT, KECCAK_SLOT, KECCAK_VIRTUAL, MAX_LOG_BYTECODE, MAX_LOG_INV_RATE,
+    MAX_LOG_MEMORY, MIN_LOG_INV_RATE, MIN_LOG_MEMORY, PADDING, TABLES, TERMS, TUPLES,
 };
 use crate::field::{EW, ZERO, eq_eval_fn, selector_point, shr};
 use crate::transcript::{TState, require};
@@ -62,7 +61,9 @@ impl TableW {
     /// `padding`.
     #[inline(always)]
     pub fn padding(&self) -> &'static [EW] {
-        PADDING.get(self.padding.start..self.padding.start + self.padding.len).unwrap_or(&[])
+        PADDING
+            .get(self.padding.start..self.padding.start + self.padding.len)
+            .unwrap_or(&[])
     }
 }
 
@@ -104,7 +105,9 @@ pub fn tuple_forms(tuple: usize) -> core::ops::Range<usize> {
 #[inline(never)]
 pub fn evaluate(terms: &[TermW], row: &[EW]) -> EW {
     terms.iter().fold(ZERO, |sum, t| {
-        sum + t.cols().iter().fold(t.coeff, |acc, &i| acc * row.get(usize::from(i)).copied().unwrap_or(ZERO))
+        sum + t.cols().iter().fold(t.coeff, |acc, &i| {
+            acc * row.get(usize::from(i)).copied().unwrap_or(ZERO)
+        })
     })
 }
 
@@ -131,7 +134,11 @@ impl FormBuf {
     /// `FormW.const value`.
     #[inline(always)]
     pub fn set_const(&mut self, value: EW) {
-        self.terms[0] = TermW { degree: 0, cols: [0, 0], coeff: value };
+        self.terms[0] = TermW {
+            degree: 0,
+            cols: [0, 0],
+            coeff: value,
+        };
         self.len = 1;
     }
 
@@ -140,11 +147,18 @@ impl FormBuf {
     fn add_term(&mut self, t: &TermW, c: EW) -> Option<()> {
         let n = self.len;
         let terms = self.terms.get_mut(..n)?;
-        match terms.iter_mut().find(|u| u.degree == t.degree && u.cols().iter().zip(t.cols()).all(|(a, b)| a == b)) {
+        match terms
+            .iter_mut()
+            .find(|u| u.degree == t.degree && u.cols().iter().zip(t.cols()).all(|(a, b)| a == b))
+        {
             Some(u) => u.coeff = u.coeff + c,
             None => {
                 let slot = self.terms.get_mut(n)?;
-                *slot = TermW { degree: t.degree, cols: t.cols, coeff: ZERO + c };
+                *slot = TermW {
+                    degree: t.degree,
+                    cols: t.cols,
+                    coeff: ZERO + c,
+                };
                 self.len = n + 1;
             }
         }
@@ -289,7 +303,10 @@ impl LayoutW {
     /// `LayoutW.placement`.
     #[inline(never)]
     pub fn placement(&self, column: usize) -> Placement {
-        self.placements.get(column).and_then(PlacementAt::get).unwrap_or_default()
+        self.placements
+            .get(column)
+            .and_then(PlacementAt::get)
+            .unwrap_or_default()
     }
 
     /// A bus block's `logRows` and `rows`, its owner's (`busBlocks`).
@@ -354,10 +371,25 @@ fn placements_of(
         *slot = match slot_of(column) {
             Some(s) => {
                 let index = offsets[QKECCAK].checked_add((s as u64).checked_shl(u32::try_from(kappa).ok()?)?)?;
-                PlacementAt { present: 1, placement: Placement { variable_count: kappa, index } }
+                PlacementAt {
+                    present: 1,
+                    placement: Placement {
+                        variable_count: kappa,
+                        index,
+                    },
+                }
             }
-            None if is_virtual_column(column) => PlacementAt { present: 0, placement: Placement::default() },
-            None => PlacementAt { present: 1, placement: Placement { variable_count: kappa, index: offsets[column] } },
+            None if is_virtual_column(column) => PlacementAt {
+                present: 0,
+                placement: Placement::default(),
+            },
+            None => PlacementAt {
+                present: 1,
+                placement: Placement {
+                    variable_count: kappa,
+                    index: offsets[column],
+                },
+            },
         };
     }
     let stack_log = MIN_LOG_STACK.max(total_log);
@@ -374,7 +406,11 @@ fn placements_of(
 /// `log2Strict`.
 #[inline(always)]
 fn log2_strict(value: u64) -> Option<usize> {
-    if value > 0 && value & (value - 1) == 0 { Some(crate::field::bit_length(value) - 1) } else { None }
+    if value > 0 && value & (value - 1) == 0 {
+        Some(crate::field::bit_length(value) - 1)
+    } else {
+        None
+    }
 }
 
 /// `buildLayout bytecode logMemory tableRows` into `layout`; `None` where the Rust errs.

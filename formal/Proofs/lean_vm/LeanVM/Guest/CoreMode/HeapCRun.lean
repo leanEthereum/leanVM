@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapSound
 import LeanVM.Parameters.Generator
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Field
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
@@ -157,6 +158,15 @@ theorem rep_of {y : ℕ} (hy : y < capE) : rep (ofK (addressOfIndex y)) = some y
 
 theorem rep_const {w : ℕ → E} {n : ℕ} (h : n < capE) : rep ((⟨[], n⟩ : CCell).valW w) = some n := by
   rw [valW_const, rep_of h]
+
+/-- A value `g^k` read as an index. -/
+theorem rep_val {σ : Val} {v k : ℕ} (hv : σ (.n v) = Protocol.Verifier.gen ^ k) (hk : k < capE) :
+    rep ((idxC (.val v)).valW (vw σ)) = some k := by
+  have h : (idxC (.val v)).valW (vw σ) = ofK (addressOfIndex k) := by
+    simp only [idxC, baseC, CCell.valW, prodW, pow_one, mul_one]
+    rw [show addressOfIndex 0 = 1 from pow_zero _, ofK_one, mul_one, show vw σ v = σ (.n v) from rfl, hv,
+      Value.gen_pow_eq_ofK]
+  rw [h, rep_of hk]
 
 theorem rep_nil {w : ℕ → E} {c : CCell} (hc : c.bases.isEmpty = true) (h : c.off < capE) :
     rep (c.valW w) = some c.off := by

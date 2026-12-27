@@ -55,10 +55,10 @@ theorem load_ne_zero (hrd : rd = L.read) {p v : E} {off : ℕ} (h : LoadHolds rd
   rw [h0, ← ofK_zero, limb_ofK] at h2
   simp [MemoryImage.read_zero] at h2
 
-/-- **A range check against `k` with `k·g = g^c`** puts its value below `g^c`, on a memory of at
-most `2^32` words. -/
+/-- **A range check against `k` with `k·g = g^c`**, `c` below the order of `g`, puts its value
+below `g^c`, on a memory of at most `2^32` words. -/
 theorem rangeCheck_lt (hκ : κ ≤ 32) (hrd : rd = L.read) {x y t1 t2 k : E} {c : ℕ}
-    (hc : c < 2 ^ 63) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
+    (hc : c < 2 ^ 64 - 1) (h : LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2)
     (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
   rw [hrd] at h
   have hκ64 : κ < 64 := by omega

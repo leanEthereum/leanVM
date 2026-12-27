@@ -21,7 +21,7 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 
 /// One proven aggregate over a single leanXMSS claim, shared to prove only once.
 static LEAF: LazyLock<Aggregate> =
-    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[]).unwrap());
+    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[]).unwrap());
 
 const FIRST: Message = [0x11; 40];
 const SECOND: Message = [0x22; 40];
@@ -53,10 +53,11 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
     //     LEAF  = { xmss: (key, FIRST) }
     //     right = { sphincs: (key, SECOND) }
     //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }
-    let right = aggregate(&[], &[], &[sphincs_input(SECOND)]).unwrap();
+    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[]).unwrap();
     let root = aggregate(
         &[&LEAF, &right],
         &[xmss_input(SECOND, 1), xmss_input(FIRST, 2)],
+        &[],
         &[],
     )
     .unwrap();
@@ -68,6 +69,7 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
         &bytes,
         &[(xmss_key, SECOND), (xmss_key, FIRST), (xmss_key, SECOND)],
         &[(sphincs_key, SECOND)],
+        &[],
     )
     .unwrap();
 
@@ -78,7 +80,7 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
     assert_eq!(received.to_bytes(), bytes);
     assert_eq!(
         format!("{received:?}"),
-        "Aggregate { xmss_claims: 2, sphincs_claims: 1, .. }"
+        "Aggregate { xmss_claims: 2, sphincs_claims: 1, leanpcs_statements: 0, .. }"
     );
 }
 
@@ -93,24 +95,28 @@ fn proves_only_the_claims_asked_for() {
         &[sphincs_input(SECOND)],
         &[(xmss_key, SECOND), (xmss_key, FIRST), (xmss_key, SECOND)],
         &[],
+        &[],
+        &[],
     )
     .unwrap();
     assert_eq!(only.xmss_claims(), [(xmss_key, FIRST), (xmss_key, SECOND)]);
     assert_eq!(only.sphincs_claims(), Vec::new());
     let bytes = only.to_bytes();
-    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST), (xmss_key, SECOND)], &[]).unwrap();
+    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST), (xmss_key, SECOND)], &[], &[]).unwrap();
     assert_eq!(
         Aggregate::from_bytes(
             &bytes,
             &[(xmss_key, FIRST), (xmss_key, SECOND)],
-            &[(sphincs_key, SECOND)]
+            &[(sphincs_key, SECOND)],
+            &[],
         )
         .unwrap_err(),
         Error::AggregateRejected
     );
 
     // A claim the inputs do not cover.
-    let uncovered = aggregate_only(&[&LEAF], &[], &[], &[(xmss_key, SECOND)], &[]).unwrap_err();
+    let uncovered =
+        aggregate_only(&[&LEAF], &[], &[], &[(xmss_key, SECOND)], &[], &[], &[]).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -123,7 +129,7 @@ fn rejects_claims_the_proof_does_not_prove() {
     // The same 40 bytes, read as a leanSPHINCS key.
     let as_sphincs = sphincs::PublicKey::from_bytes(&xmss_key.to_bytes()).unwrap();
     let bytes = LEAF.to_bytes();
-    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[]).unwrap();
+    Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[], &[]).unwrap();
 
     // Mutations of LEAF's claims { xmss: (key, FIRST) }: each is a different statement.
     //
@@ -139,7 +145,7 @@ fn rejects_claims_the_proof_does_not_prove() {
     ];
     for (xmss_claims, sphincs_claims) in mutations {
         assert_eq!(
-            Aggregate::from_bytes(&bytes, xmss_claims, sphincs_claims).unwrap_err(),
+            Aggregate::from_bytes(&bytes, xmss_claims, sphincs_claims, &[]).unwrap_err(),
             Error::AggregateRejected
         );
     }
@@ -152,7 +158,13 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
     //     xmss[0]    valid
     //     xmss[1]    (key, SECOND, sig over FIRST at leaf 4)  -> rejected
     let (key, _, forged) = xmss_input(FIRST, 4);
-    let error = aggregate(&[], &[xmss_input(FIRST, 3), (key, SECOND, forged)], &[]).unwrap_err();
+    let error = aggregate(
+        &[],
+        &[xmss_input(FIRST, 3), (key, SECOND, forged)],
+        &[],
+        &[],
+    )
+    .unwrap_err();
     assert_eq!(
         error,
         Error::InvalidXmssInput {
@@ -163,7 +175,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
 
     // Same mutation on the leanSPHINCS list, at index 0.
     let (key, _, forged) = sphincs_input(FIRST);
-    let error = aggregate(&[], &[], &[(key, SECOND, forged)]).unwrap_err();
+    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[]).unwrap_err();
     assert_eq!(error, Error::InvalidSphincsInput { index: 0 });
 }
 
@@ -173,7 +185,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
     //
     // The count is checked before any proving, so one shared leaf suffices.
     let children = [&*LEAF; MAX_CHILDREN + 1];
-    let error = aggregate(&children, &[], &[]).unwrap_err();
+    let error = aggregate(&children, &[], &[], &[]).unwrap_err();
     assert_eq!(error, Error::TooManyChildren { count: 33, max: 32 });
     assert_eq!(
         error.to_string(),
@@ -184,7 +196,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
 #[test]
 fn rejects_empty_input() {
     // Nothing to prove: no children, no raw signatures.
-    let error = aggregate(&[], &[], &[]).unwrap_err();
+    let error = aggregate(&[], &[], &[], &[]).unwrap_err();
     assert!(matches!(error, Error::Aggregation { .. }), "{error:?}");
     // Bindings match on this prefix; the reason after it is the prover's wording.
     assert!(error.to_string().starts_with("aggregation failed: "));
@@ -212,8 +224,8 @@ fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
         std::thread::Builder::new()
             .stack_size(stack)
             .spawn(move || {
-                let bytes = aggregate(&[], &xmss, &sphincs).unwrap().to_bytes();
-                Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims).unwrap();
+                let bytes = aggregate(&[], &xmss, &sphincs, &[]).unwrap().to_bytes();
+                Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims, &[]).unwrap();
             })
             .unwrap()
             .join()
@@ -240,10 +252,10 @@ fn refused_calls_leave_the_thread_count_to_setup() {
             Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
-    let empty = aggregate(&[], &[], &[]).unwrap_err();
+    let empty = aggregate(&[], &[], &[], &[]).unwrap_err();
     assert!(empty.to_string().contains("nothing to publish"), "{empty}");
     let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
-    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[]).unwrap_err();
+    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[]).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -260,7 +272,7 @@ fn rejects_tampered_and_truncated_bytes() {
     let mut tampered = bytes.clone();
     *tampered.last_mut().unwrap() ^= 1;
     assert_eq!(
-        Aggregate::from_bytes(&tampered, &claims, &[]).unwrap_err(),
+        Aggregate::from_bytes(&tampered, &claims, &[], &[]).unwrap_err(),
         Error::AggregateRejected
     );
 
@@ -273,7 +285,7 @@ fn rejects_tampered_and_truncated_bytes() {
 
     // Each fails against the proof's own claims.
     for mutated in [truncated, &moved[..]] {
-        let error = Aggregate::from_bytes(mutated, &claims, &[]).unwrap_err();
+        let error = Aggregate::from_bytes(mutated, &claims, &[], &[]).unwrap_err();
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
             "{error:?}"

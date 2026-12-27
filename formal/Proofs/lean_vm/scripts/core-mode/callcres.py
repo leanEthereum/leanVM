@@ -864,16 +864,22 @@ def fam_facts(EM):
     return base, fact
 
 
+@_by_fn
+def has_xpre(k):
+    """`k` has exempt precondition runs, over ghosts that are values of its body (`sem.xpre`)."""
+    import sem
+    return bool(sem.xpre(k)[1])
+
+
 def fam_runs(EM):
     """With `fam`, the solver's needed runs, after every other witness, also inside a run in scope by a residual
-    `subR Q R` of the function's own families (its rule file's `fam`), stated under the site's path."""
+    `subR Q R` of the function's own families (its rule file's `fam`; over a ghost, its `ghost`), stated under the
+    site's path. A function with exempt runs (`has_xpre`) takes such a run before a witness citing a residual no family
+    takes; its run over ghosts, the same run (`CoreMode.vgRunOk`), holds on every path and is stated alone."""
     base = EM.Solver.run1
     C = EM.C
 
-    def run1(self, st, Q):
-        w = base(self, st, Q)
-        if w is not None or 'fam' not in I.F:
-            return w
+    def fam1(self, st, Q):
         q = (Q[0], Q[1], self.idx(st, Q[2]), self.idx(st, Q[3]))
         if C.runF(st.env, q) != Q:
             return None
@@ -884,13 +890,49 @@ def fam_runs(EM):
             if C.runF(st.env, Rr) != R2:
                 continue
             res = ('subR', q, Rr)
-            if not all(v < I.GB for v in vals(res)):
-                continue
             wr = ('under', g, res) if g else res
+            if not all(v < I.GB for v in vals(res)):
+                # over a ghost: a passed stream's family (`CoreMode.lkSub`), or the same run over ghosts that are body
+                # values (`CoreMode.vgSub`), by its rule file's `ghost`
+                import sem
+                if has_xpre(self.k):
+                    gg, wg = (), res
+                elif sem.lk_len(self.k) is not None:
+                    gg, wg = g, wr
+                else:
+                    continue
+                if not R.some('ghost', self.k, wg):
+                    continue
+                self.stats['famR'] += 1
+                return [('run', r, [self.use(('famR', q, Rr, gg), wg)])]
             if R.some('fam', self.k, wr):
                 self.stats['famR'] += 1
                 return [('run', r, [self.use(('famR', q, Rr, g), wr)])]
         return None
+
+    def run1(self, st, Q):
+        if 'fam' not in I.F:
+            return base(self, st, Q)
+        if not has_xpre(self.k):
+            w = base(self, st, Q)
+            return w if w is not None else fam1(self, st, Q)
+        s0 = self.snap()
+        w = base(self, st, Q)
+        if w is None:
+            return fam1(self, st, Q)
+        cited = []
+        for x in w:
+            EM.wit_res(x, lambda i: cited.append(i) or i)
+        if self.taken(cited):
+            return w
+        # the family's run first, the residuals of the witness set aside
+        s1 = self.snap()
+        self.restore(s0)
+        w2 = fam1(self, st, Q)
+        if w2 is None:
+            self.restore(s1)
+            return w
+        return w2
     return base, run1
 
 
@@ -898,8 +940,24 @@ def cs_reads(EM):
     """The solver's read witnesses also from the families of reads: a cell of a run in scope by a residual `sub c R`
     of the stream-cursor loops' (`st_sub`) or of the function's own (its rule file's `sub`: `column_selector`'s lowest
     digit, the ghost families, the stream's cursors; as `('under', None, r)`, the residual stated under the site's
-    path)."""
+    path). With `fam`, after those, a cell of a run in scope over one of its bases by a residual `sub c R` of the
+    function's own families (its rule file's `fam`), stated under the site's path, as `fam_runs` does for a run."""
     base = EM.Solver.pt
+
+    def fam_pt(self, st, c):
+        g = tuple(dict.fromkeys(self.X.path))
+        for n in sorted(st.rs, reverse=True):
+            R3 = st.rs[n]
+            if not any(b in dict(c[0]) for b, _ in R3[0][0]):
+                continue
+            Rr = (R3[0], R3[1], self.idx(st, R3[2]), self.idx(st, R3[3]))
+            res = ('sub', c, Rr)
+            if EM.C.runF(st.env, Rr) != R3 or not all(v < I.GB for v in vals(res)):
+                continue
+            wr = ('under', g, res) if g else res
+            if R.some('fam', self.k, wr):
+                return ('run', n, [self.use(('famP', c, Rr, g), wr)])
+        return None
 
     def pt(self, st, c, want=None, depth=0):
         w = base(self, st, c, want, depth)
@@ -911,7 +969,7 @@ def cs_reads(EM):
         if r is not None and r[0] == 'under':
             r = r[2]
         if r is None or c != r[1]:
-            return None
+            return fam_pt(self, st, c) if 'fam' in I.F else None
         R2 = EM.C.runF(st.env, r[2])
         for n, R3 in sorted(st.rs.items()):
             if R3 == R2:
@@ -976,16 +1034,33 @@ def val_exp(body, v, lo, hi):
     return const_exp(v, lo, hi, spine_atoms(body)) or arm_exp(v, lo, hi, body)
 
 
-def mul_exp(v, lo, hi, sp):
-    """`CoreMode.mulExpS`: `v` a product of two values the spine touches through, `2^33 <= hi`, no lower bound asked."""
+def mul_rc_exp(v, lo, hi, sp):
+    """`CoreMode.mulRcExpS`: `v` the product, in either order, of a constant `g^c` of the spine, `lo <= c`, and a value the
+    spine range checks below `g^(hi - c)`."""
+    return any(a[0] == 'mul' and a[1] == v and
+               any(c[0] == 'const' and c[1] == k and pow1(c[2]) is not None and lo <= pow1(c[2]) and
+                   rc_exp(x, 0, max(0, hi - pow1(c[2])), sp) for x, k in ((a[2], a[3]), (a[3], a[2])) for c in sp)
+               for a in sp)
+
+
+def mul_touch_exp(v, lo, hi, sp):
+    """`CoreMode.mulTouchExpS`: `v` a product of two values the spine touches through, `2^33 <= hi`, no lower bound
+    asked."""
     touched = {a[2] for a in sp if a[0] == 'touch'}
     return lo == 0 and 2 ** 33 <= hi and any(a[0] == 'mul' and a[1] == v and a[2] in touched and a[3] in touched
                                              for a in sp)
 
 
+def mul_exp(v, lo, hi, sp):
+    """`CoreMode.mulExpS`: `mul_rc_exp` or `mul_touch_exp`."""
+    return mul_rc_exp(v, lo, hi, sp) or mul_touch_exp(v, lo, hi, sp)
+
+
 def val_exp_r(body, v, lo, hi):
-    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`) or a product of it (`mul_exp`)."""
-    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, spine_atoms(body)) or mul_exp(v, lo, hi, spine_atoms(body))
+    """`CoreMode.valExpRB`: `val_exp`, or `v` range checked on the spine (`rc_exp`), or a product of the spine
+    (`mul_exp`)."""
+    sp = spine_atoms(body)
+    return val_exp(body, v, lo, hi) or rc_exp(v, lo, hi, sp) or mul_exp(v, lo, hi, sp)
 
 
 def param_exp(L, k, params, v, lo, hi):

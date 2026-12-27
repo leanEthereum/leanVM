@@ -1,4 +1,5 @@
-//! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
+//! Recursive aggregation of signature claims, leanPCS statements and LeanDA blobs, proved by
+//! [`dispatch::TieredProver`].
 //!
 //! One bytecode (`guest/compiled.txt`, compiled from `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) serves
 //! every node of an aggregation tree.
@@ -9,18 +10,24 @@
 //! of either scheme is a `(pubkey, message)` pair; a leanXMSS signature carries its own
 //! leaf index, which the statement does not record. Coverage is what carries the
 //! security claim: a write-once slot per declared claim, written once by each raw
-//! signature and each child claim, plus a final count, so every declared claim is
-//! backed by a real signature or a verified child.
+//! signature, the raw leanPCS statement (below) and each child claim, plus a final count,
+//! so every declared claim is backed by a real signature, a verified statement or a
+//! verified child.
 //!
-//! Those slots are one contiguous region per scheme, so the one range check a write
-//! already needs also keeps a signature off the other scheme's declared claims: that
+//! Those slots are one contiguous region per list, so the one range check a write
+//! already needs also keeps a writer off the other lists' declared claims: that
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
+//! A node also takes at most one raw leanPCS statement, an ordered list of 1 to 16 claims
+//! with their opening proofs. It publishes that statement and its children's in a third list,
+//! with its own region of slots: the guest verifies each opening proof and writes the
+//! statement of the claims it verified into the slot it covers.
+//!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
-//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
-//! five cells, a claim's root, P and message, 80 bytes in all, which a signature's check
-//! writes from the key and message it verifies.
+//! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot
+//! holds an entry's five cells (`CLAIM_CELLS`), then its coverage mark. A signature's check
+//! writes a claim's from the key and message it verifies.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
@@ -48,6 +55,7 @@ mod deferred;
 mod error;
 mod guest;
 mod hints;
+mod lean_pcs_opening_proofs;
 mod node;
 mod placeholders;
 mod proof;
@@ -57,7 +65,7 @@ mod statement;
 #[cfg(test)]
 mod tests;
 
-pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
+pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 pub use error::AggregateError;
 pub use guest::unified_guest;
 pub use node::aggregate;
@@ -67,6 +75,6 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 17;
+pub const PROTOCOL_VERSION: u32 = 18;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

@@ -278,6 +278,7 @@ func TestNilHandlesFail(t *testing.T) {
 	var sphincsKey *SphincsSecretKey
 	var vrfKey *VrfKey
 	var aggregate *Aggregate
+	var committed *LeanpcsCommitted
 	message := bytes40(0x42)
 	calls := map[string]func() error{
 		"XmssSecretKey.Bytes":      func() error { _, err := xmssKey.Bytes(); return err },
@@ -287,14 +288,17 @@ func TestNilHandlesFail(t *testing.T) {
 			_, _, err := xmssKey.LeafIndices()
 			return err
 		},
-		"XmssSecretKey.Sign":         func() error { _, err := xmssKey.Sign(message, 0); return err },
-		"SphincsSecretKey.Bytes":     func() error { _, err := sphincsKey.Bytes(); return err },
-		"SphincsSecretKey.PublicKey": func() error { _, err := sphincsKey.PublicKey(); return err },
-		"SphincsSecretKey.Sign":      func() error { _, err := sphincsKey.Sign(message); return err },
-		"VrfKey.CacheBytes":          func() error { _, err := vrfKey.CacheBytes(); return err },
-		"VrfKey.Root":                func() error { _, err := vrfKey.Root(); return err },
-		"VrfKey.Proof":               func() error { _, err := vrfKey.Proof(0); return err },
-		"Aggregate.Bytes":            func() error { _, err := aggregate.Bytes(); return err },
+		"XmssSecretKey.Sign":          func() error { _, err := xmssKey.Sign(message, 0); return err },
+		"SphincsSecretKey.Bytes":      func() error { _, err := sphincsKey.Bytes(); return err },
+		"SphincsSecretKey.PublicKey":  func() error { _, err := sphincsKey.PublicKey(); return err },
+		"SphincsSecretKey.Sign":       func() error { _, err := sphincsKey.Sign(message); return err },
+		"VrfKey.CacheBytes":           func() error { _, err := vrfKey.CacheBytes(); return err },
+		"VrfKey.Root":                 func() error { _, err := vrfKey.Root(); return err },
+		"VrfKey.Proof":                func() error { _, err := vrfKey.Proof(0); return err },
+		"Aggregate.Bytes":             func() error { _, err := aggregate.Bytes(); return err },
+		"Aggregate.LeanpcsStatements": func() error { _, err := aggregate.LeanpcsStatements(); return err },
+		"LeanpcsCommitted.Commitment": func() error { _, err := committed.Commitment(); return err },
+		"LeanpcsCommitted.Open":       func() error { _, _, err := committed.Open(nil); return err },
 	}
 	for name, call := range calls {
 		if err := call(); err == nil {
@@ -305,6 +309,7 @@ func TestNilHandlesFail(t *testing.T) {
 	sphincsKey.Close()
 	vrfKey.Close()
 	aggregate.Close()
+	committed.Close()
 }
 
 func TestVrfKeyLoadsFromItsCache(t *testing.T) {
@@ -365,7 +370,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil)
+	aggregate, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, signature}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +381,7 @@ func TestAggregateAtTheLastLeafIndexOfAPrunedKey(t *testing.T) {
 	}
 	moved := signature
 	moved[3]++
-	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil)
+	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil, nil)
 	if err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
@@ -398,7 +403,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil)
+	left, err := AggregateSignatures(nil, []XmssSignedMessage{{xmssPublicKey, first, firstXmss}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +413,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}})
+	right, err := AggregateSignatures(nil, nil, []SphincsSignedMessage{{sphincsPublicKey, first, sphincsSignature}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +424,7 @@ func TestAggregateRecursively(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := AggregateSignatures(
-		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil,
+		[]*Aggregate{left, right}, []XmssSignedMessage{{xmssPublicKey, second, secondXmss}}, nil, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -442,7 +447,7 @@ func TestAggregateRecursively(t *testing.T) {
 
 	// The receiver rebuilds the claims in any order; a repeated claim counts once.
 	received, err := AggregateFromBytes(
-		encoded, []Claim{{xmssPublicKey, second}, {xmssPublicKey, first}, {xmssPublicKey, second}}, expectedSphincs,
+		encoded, []Claim{{xmssPublicKey, second}, {xmssPublicKey, first}, {xmssPublicKey, second}}, expectedSphincs, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -467,7 +472,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	roundTrip, err := AggregateFromBytes(reencoded, xmssClaims, sphincsClaims)
+	roundTrip, err := AggregateFromBytes(reencoded, xmssClaims, sphincsClaims, nil)
 	if err != nil {
 		t.Fatalf("an aggregate must decode against its own claims: %v", err)
 	}
@@ -486,7 +491,7 @@ func TestAggregateRecursively(t *testing.T) {
 	copied.Close()
 
 	// Re-aggregating the root can keep only some of its claims, each one it covers.
-	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil)
+	only, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, expectedXmss[:1], nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +507,7 @@ func TestAggregateRecursively(t *testing.T) {
 	if !reflect.DeepEqual(onlyXmss, expectedXmss[:1]) || len(onlySphincs) != 0 {
 		t.Fatalf("claims = %x and %x, want %x and none", onlyXmss, onlySphincs, expectedXmss[:1])
 	}
-	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
+	if wrong, err := AggregateSignaturesOnly([]*Aggregate{root}, nil, nil, []Claim{{xmssPublicKey, bytes40(0x33)}}, nil, nil, nil); err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		wrong.Close()
 		t.Fatalf("a claim the inputs do not cover must be rejected, got %v", err)
 	}
@@ -519,31 +524,31 @@ func TestAggregateRecursively(t *testing.T) {
 		{"claims of the wrong scheme", expectedSphincs, expectedXmss},
 	}
 	for _, claims := range wrongClaims {
-		if wrong, err := AggregateFromBytes(encoded, claims.xmss, claims.sphincs); err == nil {
+		if wrong, err := AggregateFromBytes(encoded, claims.xmss, claims.sphincs, nil); err == nil {
 			wrong.Close()
 			t.Fatalf("the proof must be rejected against %s", claims.name)
 		}
 	}
 
 	truncated := encoded[:len(encoded)-1]
-	if wrong, err := AggregateFromBytes(truncated, expectedXmss, expectedSphincs); err == nil {
+	if wrong, err := AggregateFromBytes(truncated, expectedXmss, expectedSphincs, nil); err == nil {
 		wrong.Close()
 		t.Fatal("truncated aggregate bytes must be rejected")
 	}
 	tampered := append([]byte(nil), encoded...)
 	tampered[len(tampered)/2] ^= 1
-	if wrong, err := AggregateFromBytes(tampered, expectedXmss, expectedSphincs); err == nil {
+	if wrong, err := AggregateFromBytes(tampered, expectedXmss, expectedSphincs, nil); err == nil {
 		wrong.Close()
 		t.Fatal("tampered aggregate bytes must be rejected")
 	}
-	if wrong, err := AggregateFromBytes(nil, expectedXmss, expectedSphincs); err == nil {
+	if wrong, err := AggregateFromBytes(nil, expectedXmss, expectedSphincs, nil); err == nil {
 		wrong.Close()
 		t.Fatal("empty aggregate bytes must be rejected")
 	}
 }
 
 func TestRejectsEmptyAggregation(t *testing.T) {
-	if aggregate, err := AggregateSignatures(nil, nil, nil); err == nil {
+	if aggregate, err := AggregateSignatures(nil, nil, nil, nil); err == nil {
 		aggregate.Close()
 		t.Fatal("an aggregation of nothing must fail")
 	}
@@ -605,7 +610,7 @@ func TestConcurrentNativeErrors(t *testing.T) {
 					t.Errorf("XmssSecretKeyFromBytes error = %v, want %q", err, want)
 					return
 				}
-				aggregate, err := AggregateFromBytes([]byte{1, 2, 3}, nil, nil)
+				aggregate, err := AggregateFromBytes([]byte{1, 2, 3}, nil, nil, nil)
 				aggregate.Close()
 				if want := "leanpq: malformed aggregate: the bytes are not a leanVM aggregate proof"; err == nil || err.Error() != want {
 					t.Errorf("AggregateFromBytes error = %v, want %q", err, want)

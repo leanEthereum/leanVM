@@ -63,16 +63,15 @@ out = [s[:i] + MARK]
 for k, d in enumerate(sp):
     key, loop = gen.key_of(d['name']), gen.stable[d['loop']]
     # at level 0, `opening_first` too
-    first = (',\n    fn%% «%s», coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqFirstBody_%s'
+    first = (',\n    fn%% «%s», find%% «%s», rfl, oqFirstBody_%s'
              % (gen.stable[d['first']], gen.stable[d['first']], key)) if d['first'] else ''
     out.append('''set_option linter.style.nameCheck false in
-set_option maxRecDepth 100000 in
 /-- Entry %d, `%s`. -/
 theorem oqFns_%s : OqFns (openingQueriesLoops.getD %d oqNone) := by
   unfold OqFns
   exact ⟨fn%% «%s», fn%% «%s»,
-    coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqBody_%s,
-    coreProgram_find?_at (j := idx%% «%s») rfl, rfl, oqLoopBody_%s%s⟩
+    find%% «%s», rfl, oqBody_%s,
+    find%% «%s», rfl, oqLoopBody_%s%s⟩
 ''' % (k, d['name'], key, k, d['name'], loop, d['name'], key, loop, key, first))
 out.append('''/-- **Every entry's functions are found with the templates' bodies.** -/
 theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by

@@ -171,9 +171,9 @@ theorem ref_steps {r : PRef} (hr : r.Ok) {R : Val → Ev → Prop}
     ∀ s ∈ r.T.steps coreProgram [], R s.σ s.ev := by
   have hA : r.T.AllAt (fun (_ : Unit) _ _ => ()) (fun _ t => ∀ f σ bufs kids, t = .node f σ bufs kids →
       ∀ fn, coreProgram.find? f = some fn → ∀ e ∈ pathEvs σ fn.body, R σ e) () := by
-    refine EndExec.allAt_honest hr (G := fun _ => ()) (by unfold Res.KidCtx; intros; rfl) ?_ ?_
-      (fun _ _ => rfl)
-    · intro I hI f σ bufs kids ht fn hf e he
+    refine EndExec.allAt_honest hr (G := fun _ _ => True) (by unfold Res.KidCtx; intros; trivial) ?_ ?_
+      (fun _ _ => trivial)
+    · intro I hI _ _ f σ bufs kids ht fn hf e he
       rcases insts_good r.T _ r.hdr hr.valid I hI with ⟨_, _, hv⟩ | ⟨_, _, hph⟩
       · rw [ht] at hv
         obtain ⟨fn', hf', -, es, vs, hw, -⟩ := hv

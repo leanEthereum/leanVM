@@ -39,6 +39,7 @@ fn public_api_end_to_end() {
         &[],
         vec![(*pk, *message, forged)],
         vec![],
+        vec![],
         None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
@@ -84,6 +85,7 @@ fn public_api_end_to_end() {
         &[],
         lean_xmss_input[..4].to_vec(),
         lean_sphincs_input[..1].to_vec(),
+        vec![],
         Some(&matrix),
         OutputClaims::All,
         2,
@@ -98,6 +100,7 @@ fn public_api_end_to_end() {
         &[],
         lean_xmss_input[4..7].to_vec(),
         lean_sphincs_input[1..].to_vec(),
+        vec![],
         Some(&other_matrix),
         OutputClaims::All,
         2,
@@ -105,12 +108,21 @@ fn public_api_end_to_end() {
     .unwrap();
     assert_eq!(right.0.da_commitment, Some(other_commitment));
     let too_many = vec![right.clone(); MAX_RECURSIONS + 1];
-    let refused = aggregate(&too_many, vec![], vec![], None, OutputClaims::All, MAX_LOG_INV_RATE);
+    let refused = aggregate(
+        &too_many,
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::All,
+        MAX_LOG_INV_RATE,
+    );
     assert!(matches!(refused, Err(AggregateError::InvalidInput(_))));
     // A proof carries one blob matrix: the root passes on one child's, by default the first's.
     let (claims, proof) = aggregate(
         &[left, right],
         lean_xmss_input[7..].to_vec(),
+        vec![],
         vec![],
         None,
         OutputClaims::All,
@@ -139,10 +151,12 @@ fn public_api_end_to_end() {
     let retained = AggregateClaims {
         lean_xmss: claims.lean_xmss.iter().filter(|(_, m)| *m != MSG_1).cloned().collect(),
         lean_sphincs: claims.lean_sphincs[1..].to_vec(),
+        lean_pcs: vec![],
         da_commitment: Some(commitment),
     };
     let narrowed = aggregate(
         &[(claims, received)],
+        vec![],
         vec![],
         vec![],
         None,
@@ -159,9 +173,74 @@ fn public_api_end_to_end() {
         da_commitment: None,
         ..retained
     };
-    let dropped = aggregate(&[narrowed], vec![], vec![], None, OutputClaims::Only(&without_blobs), 2).unwrap();
+    let dropped = aggregate(
+        &[narrowed],
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::Only(&without_blobs),
+        2,
+    )
+    .unwrap();
     assert!(dropped.1.verify(&dropped.0));
     assert_eq!(dropped.0, without_blobs);
+}
+
+#[test]
+fn public_api_lean_pcs() {
+    use lean_vm::lean_pcs::{Commitment, Committed, E, LeanPcsClaim, commit, open, statement};
+    setup(0);
+    let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
+        let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
+        let committed: Committed = commit(words);
+        let commitment: Commitment = committed.commitment();
+        let point: Vec<_> = (0..16).map(|i| E::new(i + seed, 1, 2)).collect();
+        let (claim, proof) = open(committed, &point);
+        assert_eq!(claim.commitment, commitment);
+        (claim, proof)
+    };
+    let opening_proofs = vec![opening_proof(1), opening_proof(2)];
+    assert!(lean_pcs::verify(&opening_proofs[0].0, &opening_proofs[0].1));
+    let wanted: LeanPcsStatement = statement(&[opening_proofs[0].0.clone(), opening_proofs[1].0.clone()]).unwrap();
+    // An opening proof the native verifier refuses is refused before proving.
+    let mut forged = opening_proofs[0].clone();
+    *forged.1.last_mut().unwrap() ^= 1;
+    let refused = aggregate(
+        &[],
+        vec![],
+        vec![],
+        vec![forged],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    );
+    assert_eq!(refused.err(), Some(AggregateError::InvalidOpeningProof));
+    // A leaf verifies the opening proofs, and a parent carries the statement up.
+    let leaf = aggregate(
+        &[],
+        vec![],
+        vec![],
+        opening_proofs,
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
+    assert!(leaf.1.verify(&leaf.0));
+    assert_eq!(leaf.0.lean_pcs, vec![wanted]);
+    let (claims, proof) = aggregate(
+        &[leaf],
+        vec![],
+        vec![],
+        vec![],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    )
+    .unwrap();
+    assert_eq!(claims.lean_pcs, vec![wanted]);
+    assert!(proof.verify(&claims));
 }
 
 #[test]

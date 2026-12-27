@@ -87,7 +87,7 @@ theorem MeaningOpeningMessage.sound {n nonce : ℕ} {rd : Reader} {fs0 cur out :
   exact ⟨xs, hl, hc, ho, nn, hn, p, hp, rfl⟩
 
 /-- The deployed messages: `(n, nonce)` of every `opening_message__L{n}_L{nonce}`. -/
-def omDeployed : List (ℕ × ℕ) := [(4, 1), (8, 1), (16, 1), (32, 1)]
+def omDeployed : List (ℕ × ℕ) := [(2, 1), (4, 1), (8, 1), (16, 1), (32, 1)]
 
 /-- `P`'s relation at `opening_message__L{n}_L{nonce}` is its meaning, for every deployed
 message. -/

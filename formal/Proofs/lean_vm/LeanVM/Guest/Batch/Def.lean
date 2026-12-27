@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.RunWithHash
 public import Security.GuestSoundness
+import LeanVM.Facts.NodeRelation
 import Mathlib.Data.Nat.Notation
 
 namespace LeanVM.Guest.Batch
@@ -56,7 +57,7 @@ theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {iv : D
     ∀ c ∈ w.children, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length ∧
       c.statement.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := by
   intro c hc
-  have hb := hN.2.2.2
+  have hb := hN.deferredClaimBatched
   unfold DeferredClaimBatched at hb
   split_ifs at hb with hw
   · exact absurd hw (List.ne_nil_of_mem hc)

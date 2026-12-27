@@ -104,6 +104,14 @@ theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStr
 
 theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
 
+/-- Pops that agree with none stream by stream are none. -/
+theorem SameStreams.eq_nil (h : SameStreams a []) : a = [] := by
+  cases a with
+  | nil => rfl
+  | cons p l =>
+    have := h p.1
+    simp at this
+
 theorem SameStreams.append (h : SameStreams a b) (h' : SameStreams c d) : SameStreams (a ++ c) (b ++ d) :=
   fun s => by rw [List.filter_append, List.filter_append, h s, h' s]
 

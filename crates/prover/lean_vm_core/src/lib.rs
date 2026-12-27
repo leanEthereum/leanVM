@@ -26,7 +26,7 @@ pub mod table_sumcheck;
 pub mod tables;
 mod witness;
 
-pub use prover::BaseProver;
+pub use prover::{BaseProver, ShakeOracle};
 
 /// Whether `scripts/tier-rustc` compiled this copy with a CPU tier's target features (`crates/tiers`).
 #[doc(hidden)]

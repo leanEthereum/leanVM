@@ -1,6 +1,6 @@
 # lean-pq for .NET
 
-.NET bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
+.NET bindings for the leanXMSS and leanSPHINCS post-quantum signatures, leanPCS polynomial commitments, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -33,7 +33,7 @@ bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message40, sphi
 ```
 
 - Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
-- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `IDisposable`: use `using`. A call on a disposed one throws `ObjectDisposedException`.
+- `XmssSecretKey`, `SphincsSecretKey`, `VrfKey`, `LeanpcsCommitted` and `Aggregate` are `IDisposable`: use `using`. A call on a disposed one throws `ObjectDisposedException`.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`Generate`, `FromSeed`, `FromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.FromSeedPruned(seed, b)` builds a key with the leaf indices `0` to `2^b - 1` only (the specification's `keygen S b`), for testnets as in the example. Never use one seed with two values of `b`. A `b` above 32 and a leaf index outside the key throw `LeanPqException`.
@@ -74,11 +74,37 @@ using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaim
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
 ```
 
-- `LeanPq.Aggregate(children, xmss, sphincs)` verifies raw signatures before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims.
-- `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims)` proves exactly the given claims, in any order; each must be one the inputs cover.
-- `ToBytes()` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
-- `Aggregate.FromBytes(bytes, xmssClaims, sphincsClaims)` accepts exactly those claims, in any order (a repeat counts once), and throws `LeanPqException` otherwise. `GetXmssClaims()` and `GetSphincsClaims()` are sorted.
+- `LeanPq.Aggregate(children, xmss, sphincs, leanpcsOpeningProofs)`, with the raw [leanPCS](#leanpcs) opening proofs `leanpcsOpeningProofs` optional, verifies raw signatures and opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims and statements.
+- `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)`, with the last two optional, proves exactly the given claims and statements, in any order; each must be one the inputs cover.
+- `ToBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
+- `Aggregate.FromBytes(bytes, xmssClaims, sphincsClaims, leanpcsStatements)`, with `leanpcsStatements` optional, accepts exactly those claims and statements, in any order (a repeat counts once), and throws `LeanPqException` otherwise. `GetXmssClaims()`, `GetSphincsClaims()` and `GetLeanpcsStatements()` are sorted, statements by their bytes.
 - `LeanPq.Setup` throws `LeanPqException` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).
+
+## leanPCS
+
+leanPCS commits to `2^n` 64-bit words and proves the value their multilinear polynomial takes at a point. [leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs) gives the limits, the bytes of each value and the rules of aggregation.
+
+```csharp
+using Ethereum.PostQuantum;
+
+ulong[] words = [.. Enumerable.Range(0, 1 << 16).Select(i => (ulong)i)];
+byte[] point = new byte[16 * LeanPq.LeanpcsElementLength]; // 16 elements of 24 bytes, here all zero
+
+using LeanpcsCommitted committed = LeanPq.LeanpcsCommit(words);
+byte[] commitment = committed.GetCommitment();
+(byte[] claim, byte[] openingProof) = committed.Open(point);
+bool valid = LeanPq.LeanpcsVerify(claim, openingProof);
+byte[] statement = LeanPq.LeanpcsStatement([claim]);
+
+using Aggregate proof = LeanPq.Aggregate([], [], [], [(claim, openingProof)]);
+using Aggregate received = Aggregate.FromBytes(proof.ToBytes(), [], [], [statement]);
+```
+
+- Words are a `ReadOnlySpan<ulong>`, which holds fewer than `2^31` words, so `n <= 30`.
+- Claims, opening proofs, commitments and statements are `byte[]`.
+- A second `Open` throws `LeanPqException`. A point of another length also throws, and leaves the commitment to open. `GetCommitment()` stays available once opened.
+- `LeanPq.LeanpcsVerify` returns `false` for an opening proof that does not prove the claim, for bytes that are not a claim, and if the verifying thread cannot start.
+- `leanpcsOpeningProofs` is the `(Claim, OpeningProof)` pairs of one statement, in order.
 
 ## Build and test
 

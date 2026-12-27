@@ -25,7 +25,7 @@ module
 namespace LeanVM.Guest.Count
 
 open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
-open LeanVM.Guest.B1.Main (dlK clC clS ccC ccS dvC dvS dvP l5A0 l5A1 l5A2 l6A0 agA0 agA1)
+open LeanVM.Guest.B1.Main (dlK clC clS ccC ccS dvC dvS dvP rawPA0 kidStA0 kidStA1 kidStA2 kidPfA0 agA0 agA1)
 
 @[expose] public section
 %s

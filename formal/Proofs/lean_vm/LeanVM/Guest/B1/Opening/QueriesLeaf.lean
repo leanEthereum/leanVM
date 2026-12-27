@@ -94,7 +94,7 @@ theorem getD_padCells_leaf {s : Oq} (hL : LeafShape s) (cells : List E)
   have hl : (cells ++ List.replicate (padRead (16 * s.ncells) - cells.length) 0).length =
       s.lc + 1 := by have := hL.last; simp [hL.read, hc]; omega
   have h16 : 16 * s.ncells / 16 = s.ncells := by omega
-  unfold padCells
+  unfold padCells padCellsWith
   rw [getD_xorByte_cell _ _ _ _ (by rw [length_xorByte, hl]; omega),
     getD_xorByte_cell _ _ _ _ (by rw [hl]; omega), hL.w80, h16]
   have hz : m ≥ cells.length → (List.replicate (padRead (16 * s.ncells) - cells.length) (0 : E)).getD

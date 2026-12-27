@@ -122,6 +122,9 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   position, a counter) at bit 0: the heap items keep their cell in the low bits (`HeapLoc.lean`'s
   item layout). Do not case a number of more than 63 bits (`natSeq` on a record): bind it with `let`
   to the term that names it and read its fields in place.
+* **A growing set carries its count in the low 64 bits.** A set kept as the bits of a number and
+  extended along a walk is a new number at each size: keep its elements from bit 64 up and their
+  count below (`CoreMode.addV`, `hasV`), so that these numbers hash apart.
 * **Bound a lemma by `2 ^ κ` for a variable `κ`.** A lemma whose binder `k < 2 ^ e` was elaborated
   with Mathlib's `Monoid.npow`, applied where the goal has core's `instPowNat`, makes the kernel
   unify the two through `Nat.pow` literal reduction, which reduces `e` to normal form: if `e` is
@@ -235,6 +238,11 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   once by `kernel_rfl`, and each check reads the literal (the placed functions' tables of loop
   helpers and of signatures, `loopsG` and `sigsG`, by `lake exe guest-pieces`); with a single reader
   the equation costs what the literal saves.
+* **A registry is a literal.** A list the checks look functions up in, joined from each function's
+  own data (the registries, `CoreMode/Gen/FnData.lean`), is a value the kernel computed once
+  (`kernel_lit`): read as the join, every declaration builds it again and every lookup walks
+  unevaluated cells. One whose entries hold functions has no normal form: it stays the join, its
+  keys the bits of a literal (`EndExec.semBK`).
 * **Join pieces with `List.flatten`.** `c0 ++ c1 ++ …` nests to the left, so reaching an entry of
   `ck` walks every earlier chunk's `++`; `List.flatten [c0, c1, …]` reaches it past whole chunks.
 * **Walk a join by the recursor.** `List.flatten` and `++` reduce through their structural
@@ -338,11 +346,14 @@ Each rule below holds on this toolchain: checked against the kernel's source, by
   Lake's trace then includes them: an edit to a private proof there rebuilds the importer. Import
   privately what only a proof needs, and `import all` only the data a check evaluates
   (`Spec.Data.Bytecode`, `AdviceHints`); `tools/deps.py cone FILE` shows the effect.
-* **Decide a function's checks in one declaration.** Each declaration pays its elaboration, its
-  kernel check and its export, and the kernel shares nothing between declarations: checks of one
-  function that read the same data (its context, body and code) are one decision, from which a lemma
-  gives the readable checks (`ModedWalk.sitesOk`, `facts_of_sites`), not a theorem per check or per
-  conjunct.
+* **Decide in one declaration the checks that share an evaluation.** Each declaration pays its
+  elaboration, its kernel check and its export, and the kernel shares nothing between declarations:
+  checks of one function that read one value they compute (its context, a walk of its body and
+  code) are one decision, from which a lemma gives the readable checks (`ModedWalk.sitesOk`,
+  `facts_of_sites`), not a theorem per check or per conjunct. Unrelated checks of one function are
+  separate declarations (`EndExec.famRest_of`): a declaration's caches grow with it and each later
+  step pays for them, so two checks decided as one conjunction can cost several times their sum
+  apart.
 * **Keep checks away from proofs.** A module of kernel checks imports only the functions it
   evaluates and their facts, never the proofs that use the checks, so an edit to a proof does not
   re-run them (`formal/AGENTS.md`, the firewalls). Keep a slow check in a module of its own for the

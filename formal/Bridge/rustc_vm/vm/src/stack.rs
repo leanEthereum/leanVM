@@ -82,7 +82,10 @@ pub struct EqClaimW {
 /// `levelShape`: `2^(μ − fold + rate)` leaves of `width` words.
 #[inline(always)]
 pub fn level_shape(message_log_before: usize, level: &Level, width: u64) -> (u64, u64) {
-    ((message_log_before.saturating_sub(level.fold) + level.log_inv_rate) as u64, width)
+    (
+        (message_log_before.saturating_sub(level.fold) + level.log_inv_rate) as u64,
+        width,
+    )
 }
 
 /// **`commitStack`**: the stack's root, read at level `0`'s shape, its leaves' rows the `lanes` the

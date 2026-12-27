@@ -34,11 +34,11 @@ inline_fn packLast (out : List V) (off : Nat) (s : Word) : Unit := do
   out[off] := s + Y_SQ * sTop
   out[off + 1] := sTop
 
-/-- A node's statement, hashed to the two words the VM publishes, over the proving environment's Fiat-Shamir IV (the proof system's version and this bytecode), the leanXMSS and leanSPHINCS claim-list digests, its DA digest (zeros without a root), and the DEFER_STMT_CELLS deferred-claim cells. A parent rebuilds a child's statement with this same call, over list digests it re-absorbed itself, which forces the child to be a proof of THIS bytecode over claims read out of the parent's own tables.
+/-- A node's statement, hashed to the two words the VM publishes, over the proving environment's Fiat-Shamir IV (the proof system's version and this bytecode), the leanXMSS, leanSPHINCS and leanPCS list digests, its DA digest (zeros without a root), and the DEFER_STMT_CELLS deferred-claim cells. A parent rebuilds a child's statement with this same call, over list digests it re-absorbed itself, which forces the child to be a proof of THIS bytecode over claims read out of the parent's own tables.
 
 The preimage is fixed-length, so a plain hash beats the Fiat-Shamir chain. A header value is a digest half, one cell. A deferred word is a full field element, its 24 bytes: two fill three cells (`pack_pair`).
 -/
-guest_fn statementDigest (iv0 iv1 xd0 xd1 sd0 sd1 da0 da1 defer : Word) : Word × Word := do
+guest_fn statementDigest (iv0 iv1 xd0 xd1 sd0 sd1 pd0 pd1 da0 da1 defer : Word) : Word × Word := do
   let cells ← B.stackBuf STMT_CELLS
   cells[0] := iv0  -- the STMT_HEADER header cells
   cells[1] := iv1
@@ -46,8 +46,10 @@ guest_fn statementDigest (iv0 iv1 xd0 xd1 sd0 sd1 da0 da1 defer : Word) : Word �
   cells[3] := xd1
   cells[4] := sd0
   cells[5] := sd1
-  cells[6] := da0
-  cells[7] := da1
+  cells[6] := pd0
+  cells[7] := pd1
+  cells[8] := da0
+  cells[9] := da1
   for p in [0:STMT_PAIRS] do
     packPair cells (STMT_DEFER_OFF + 3 * p) (← val defer[GEN ^ (2 * p)]) (← val defer[GEN ^ (2 * p + 1)])
   if DEFER_STMT_CELLS % 2 = 1 then
@@ -126,7 +128,7 @@ guest_fn claimListChain (entriesPtr nG bigs groups rest : Word) : Word × Word :
   assert_gpow nG
   return (d0, d1)
 
-/-- The hash of one scheme's declared claims, `g^n` of them in the slots from `entriesPtr`. An empty list hashes the empty string, and the padding binds the length. -/
+/-- The hash of one list's declared entries, `g^n` of them in the slots from `entriesPtr`. An empty list hashes the empty string, and the padding binds the length. -/
 guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   let digest ← B.stackBuf 2
   vm_if nG == 1 then
@@ -140,7 +142,7 @@ guest_fn claimListDigest (entriesPtr nG : Word) : Word × Word := do
   assert_gpow nG
   return (digest[0], digest[1])
 
-/-- n of a child's claims, each read at a hinted offset into THIS node's table and marked there. The offset is into the scheme's region (from `entriesPtr`) and at most its last slot's, log last_g, so a child's claim can only ever land in its own scheme's region; `main` says why it then lands on a slot. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
+/-- n of a child's claims, each read at a hinted offset into THIS node's table and marked there. The offset is into the list's region (from `entriesPtr`) and at most its last slot's, log last_g, so a child's claim can only ever land in its own list's region; `main` says why it then lands on a slot. Claim j's slot gets the mark `marks · g^j` and its cells are copied into `blk[CLAIM_CELLS j ..]`. -/
 inline_fn childClaims (entriesPtr marks lastG : Word) (blk : List V) (n : Nat) : Unit := do
   for j in [0:n] do
     let offHint ← hint_witness "child_claim_index"
