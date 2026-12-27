@@ -94,7 +94,7 @@ inline_fn leanPcsWalk (leaf wins rec : Word) (w : Nat) : Shifted := do
     up := ⟨walked, LEAN_PCS_TOP⟩
   return up
 
-/-- The node (0, d0) (d1, d2) (d3, d4) and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the sibling's first two cells split into their limbs, which weigh back to the node's cells. Returns nothing. -/
+/-- The node (0, d0) (d1, d2) (d3, d4) and the sibling (d0, d1) (d2, d3) (d4, 0) are one digest: the sibling's first two cells split into their limbs, which weigh back to the node's cells. -/
 guest_fn leanPcsSameDigest (n0 n1 n2 s0 s1 s2 : Word) : Unit := do
   let (a0, a1) ← splitLimbs s0
   let (a2, a3) ← splitLimbs s1
@@ -181,7 +181,7 @@ guest_fn leanPcsPath (c w : Nat) (leaf rec prev links xi tabs cap flags : Word) 
     leanPcsMerge leaf rec prev links xi tabs (c - LEAN_PCS_TIE_LEVEL) w
   return 0
 
-/-- The cap node at `node` is the hash of its children, the six cells at `kid`: the left one as it lies, the right one's lanes moved to the even layout, before the padding. Each child's first cell holds its first lane in its high limb and nothing below it. Returns nothing. -/
+/-- The cap node at `node` is the hash of its children, the six cells at `kid`: the left one as it lies, the right one's lanes moved to the even layout, before the padding. Each child's first cell holds its first lane in its high limb and nothing below it. -/
 guest_fn leanPcsCapNode (node kid : Word) : Unit := do
   let l0 ← val kid[GEN ^ 0]
   let r0 ← val (kid[GEN ^ 3] * Y_INV)
@@ -198,7 +198,7 @@ guest_fn leanPcsCapNode (node kid : Word) : Unit := do
     out[j] := node[GEN ^ j]
   keccak_row [l0, kid[GEN ^ 1], kid[GEN ^ 2], r0 + Y_TOWER * r1, tail[0], tail[1], tail[2], tail[3], LEAN_PCS_CLOSE_HI] out (odd := 1) (out_odd := 1) (state := 1)
 
-/-- A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves: node x's digest at cells 3 x to 3 x + 3 of `cap`, the root x = 1, and its flag at cell x of `flags` (`lean_pcs_cap_hints`). A flagged node is the hash of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too, up to the root, which is always hashed. The queries flag the cap leaves they reach (`lean_pcs_reach`). Returns nothing. -/
+/-- A tree's top levels, down to its nodes_g = g^(2^depth) cap leaves, in the buffers `lean_pcs_cap_hints` fills. A flagged node is the hash of its children. An unflagged one pins its children's flags to zero, so a flagged node's parent is flagged too, up to the root. The queries flag the cap leaves they reach (`lean_pcs_reach`). -/
 guest_fn leanPcsCap (cap flags nodesG : Word) : Unit := do
   for xn in mul_range GEN nodesG carrying flags, cap do
     let kids ← val (xn * xn)
@@ -209,7 +209,7 @@ guest_fn leanPcsCap (cap flags nodesG : Word) : Unit := do
       kflag[GEN ^ 0] := 0
       kflag[GEN] := 0
 
-/-- A cap of `depth` levels below the root, in two buffers: node x's digest at cells 3 x to 3 x + 3 of cap, the root x = 1, and its flag at cell x of flags. Every digest and every flag below the root's are hinted, and the root's flag is 1: it is always hashed. Nothing reads the cells below the root's, which are 0. `lean_pcs_cap` checks every flagged node against its children. Returns cap, then the pointers to its leaves' digests and flags. -/
+/-- A cap of `depth` levels below the root, in two buffers: node x's digest at cells 3 x to 3 x + 3 of cap, the root x = 1, and its flag at cell x of flags. Every digest and every flag below the root's are hinted, and the root's flag is 1: it is always hashed. Nothing reads the cells below the root's, which are 0. Returns cap, then the pointers to its leaves' digests and flags. -/
 guest_fn leanPcsCapHints (depth : Nat) : Word × Ex × Ex := do
   let cap ← B.heapBufDyn (← val (GEN ^ (3 * 2 ^ (depth + 1))))
   let flags ← B.heapBufDyn (← val (GEN ^ (2 ^ (depth + 1))))
@@ -306,7 +306,7 @@ guest_fn leanPcsPower (x nG : Word) : Word := do
   return (← power.val)
 
 set_option maxHeartbeats 4000000 in
-/-- A level before the final one, from its record `lv` and its shape `ls`: its fold rounds, whose challenges go to `pt`; the next level's root, the out-of-domain point and value, the query nonce; its positions and its batching challenge lam; its tree, whose root is the one the transcript carries. Leaves in `lv` what `lean_pcs_glued` reads, and in the next record what the next level starts from: the claim takes lam times the out-of-domain value here, and lam^2 times the query batch in `lean_pcs_glued`. Returns nothing. -/
+/-- A level before the final one, from its record `lv` and its shape `ls`: its fold rounds, whose challenges go to `pt`; the next level's root, the out-of-domain point and value, the query nonce; its positions and its batching challenge lam; its tree, whose root is the one the transcript carries. Leaves in `lv` what `lean_pcs_glued` reads, and in the next record what the next level starts from: the claim takes lam times the out-of-domain value here, and lam^2 times the query batch in `lean_pcs_glued`. -/
 guest_fn leanPcsLevel (base folds : Nat) (lv ls pt tabs : Word) : Unit := do
   let fs0 ← val lv[GEN ^ LV_FS]
   let cursor ← val lv[GEN ^ LV_CURSOR]
@@ -440,7 +440,7 @@ guest_fn leanPcsResidualSlow (mu yr : Nat) (queries pts lam zero batchesG restG 
   return Ret.into fun out =>
     call_into (levelResidualSlow (mu - yr) yr (mu * (mu + 1) / 2)) [queries, pts, pts * GEN ^ (mu - yr), lam, zero, batchesG, restG] [out]
 
-/-- A level's glued claims at the closing point, whose coordinates after the level's folds are at `pts`, 1 + them at `pts1`: its out-of-domain claim's eq weight times lam, and its query batch's weight (`level_residual`, or `level_residual_slow` on a zero challenge) times lam^2. Adds them to the running weight, acc[0], into acc[2], and the batch's row folds, scaled by the challenges drawn after the level, to the running claim, acc[1], into acc[3]. Returns nothing. -/
+/-- A level's glued claims at the closing point, whose coordinates after the level's folds are at `pts`, 1 + them at `pts1`: its out-of-domain claim's eq weight times lam, and its query batch's weight (`level_residual`, or `level_residual_slow` on a zero challenge) times lam^2. Adds them to the running weight, acc[0], into acc[2], and the batch's row folds, scaled by the challenges drawn after the level, to the running claim, acc[1], into acc[3]. -/
 guest_fn leanPcsGlued (lv ls pts pts1 acc : Word) : Unit := do
   let queries ← val lv[GEN ^ LV_QUERIES]
   let lam ← val lv[GEN ^ LV_LAM]
@@ -489,7 +489,7 @@ guest_fn leanPcsShape (i : Nat) (shape : Word) : Ex := do
   return 0
 
 set_option maxHeartbeats 4000000 in
-/-- One opening proof, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - LEAN_PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening proof's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. Returns nothing. -/
+/-- One opening proof, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - LEAN_PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening proof's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. -/
 guest_fn leanPcsOpen (nsel crec point oodp tabs : Word) : Unit := do
   let shape ← B.heapBuf (LEAN_PCS_HEAD + LEAN_PCS_LS * LEAN_PCS_MAX_LEVELS)
   let stream ← B.heapBuf LEAN_PCS_STREAM_CAP
