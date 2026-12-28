@@ -35,9 +35,11 @@ def _at(f, base):
 
 _LEVEL0, _LEVEL, _TREE0, _TREE = _at('lean_pcs_level', 1), _at('lean_pcs_level', 0), _at('lean_pcs_tree', 1), _at('lean_pcs_tree', 0)
 # The functions of a raw statement's check that no static certificate bounds as tightly as their trees do: their loops
-# end at counts read from the opening proof's shape record or hinted, and `lean_pcs_tree`'s certificate sums its window arms. They
-# are counted by their trees' shapes (`Budget.Shp`), every other callee by its certificate.
-SHAPED = ['verify_lean_pcs_statement', 'verify_lean_pcs_statement_loop0', 'lean_pcs_claim_opening_proof', 'lean_pcs_claim', 'lean_pcs_open',
+# end at counts read from the opening proof's shape record or hinted, `lean_pcs_tree`'s certificate sums its window arms,
+# and `lean_pcs_statement`'s lengths are its arm's scaled by the hinted periods. They are counted by their trees' shapes
+# (`Budget.Shp`), every other callee by its certificate.
+SHAPED = ['verify_lean_pcs_statement', 'verify_lean_pcs_statement_loop0', 'lean_pcs_statement',
+          'lean_pcs_claim_opening_proof', 'lean_pcs_claim', 'lean_pcs_open',
           'lean_pcs_open_loop0', 'lean_pcs_open_loop1', _LEVEL0, _LEVEL, 'lean_pcs_final', 'lean_pcs_glued', _TREE0, _TREE]
 
 # The dispatches whose arms `Count/LeanPcsCountData.lean` lists, each `(Lean name, function, its arms' source function,

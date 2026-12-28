@@ -32,6 +32,8 @@ pub const leanpcs_min_variables = c.LPQ_LEANPCS_MIN_VARIABLES;
 pub const leanpcs_max_variables = c.LPQ_LEANPCS_MAX_VARIABLES;
 /// The most claims in a leanPCS statement.
 pub const leanpcs_max_claims_per_statement = c.LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT;
+/// The most opening proofs one aggregation takes; a larger statement is a `LeanpcsMerge` of two.
+pub const leanpcs_max_raw_claims = c.LPQ_LEANPCS_MAX_RAW_CLAIMS;
 /// An element of the field leanPCS opens in. A point is `n` of them.
 pub const leanpcs_element_len = 24;
 /// The root (40 bytes), then the out-of-domain value (one element).
@@ -48,6 +50,14 @@ pub const VrfProof = [vrf_proof_len]u8;
 pub const LeanpcsCommitment = [leanpcs_commitment_len]u8;
 /// The hash of an ordered list of leanPCS claims.
 pub const LeanpcsStatement = [leanpcs_statement_len]u8;
+/// A claim's hash, what a statement hashes of it.
+pub const LeanpcsClaimHash = [leanpcs_statement_len]u8;
+/// Two statements the children of an aggregation prove, each by its claims' hashes, the same one
+/// twice if wanted, each at least one, at most `leanpcs_max_claims_per_statement` together.
+pub const LeanpcsMerge = struct {
+    first: []const LeanpcsClaimHash,
+    second: []const LeanpcsClaimHash,
+};
 
 pub const Error = error{
     /// The native library reported a checked error; `lastError` has its message.
@@ -405,6 +415,21 @@ pub fn leanpcsStatement(claims: []const []const u8) (Error || std.mem.Allocator.
     return takeFixed(leanpcs_statement_len, output);
 }
 
+/// A claim's hash. `error.NativeFailure` for a malformed claim.
+pub fn leanpcsClaimHash(claim: []const u8) Error!LeanpcsClaimHash {
+    var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+    try checkStatus(c.lpq_leanpcs_claim_hash(bytesPtr(claim), claim.len, &output));
+    return takeFixed(leanpcs_statement_len, output);
+}
+
+/// The statement of the claims whose hashes are `hashes`, 1 to `leanpcs_max_claims_per_statement`
+/// of them. `error.NativeFailure` for another count.
+pub fn leanpcsStatementOfHashes(hashes: []const LeanpcsClaimHash) Error!LeanpcsStatement {
+    var output: c.lpq_buffer = .{ .data = null, .len = 0 };
+    try checkStatus(c.lpq_leanpcs_statement_of_hashes(bytesPtr(std.mem.sliceAsBytes(hashes)), hashes.len, &output));
+    return takeFixed(leanpcs_statement_len, output);
+}
+
 /// A verified proof that each listed public key signed its message, and of each listed leanPCS
 /// statement.
 pub const Aggregate = struct {
@@ -413,15 +438,18 @@ pub const Aggregate = struct {
     /// Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
     /// statements and the children's. At least one input is required. Children are neither consumed
     /// nor retained. `leanpcs_opening_proofs` holds the claims of at most one statement, in order,
-    /// each with its opening proof, or `&.{}` for none: the result proves their `leanpcsStatement`. It
+    /// each with its opening proof, at most `leanpcs_max_raw_claims`, or `&.{}` for none: the result
+    /// proves their `leanpcsStatement`, and with a `leanpcs_merge` the statement of the hashes of its
+    /// first statement then its second, both the children's. It
     /// is encoded in memory of `std.heap.c_allocator`.
     pub fn create(
         children: []const *const Aggregate,
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
+        leanpcs_merge: ?LeanpcsMerge,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, null);
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, leanpcs_merge, null);
     }
 
     /// `create`, but the result proves exactly `xmss_claims`, `sphincs_claims` and `leanpcs_statements`,
@@ -433,9 +461,10 @@ pub const Aggregate = struct {
         xmss_claims: []const Claim,
         sphincs_claims: []const Claim,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
+        leanpcs_merge: ?LeanpcsMerge,
         leanpcs_statements: []const LeanpcsStatement,
     ) (Error || std.mem.Allocator.Error)!Aggregate {
-        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, .{ xmss_claims, sphincs_claims, leanpcs_statements });
+        return createWith(children, xmss, sphincs, leanpcs_opening_proofs, leanpcs_merge, .{ xmss_claims, sphincs_claims, leanpcs_statements });
     }
 
     fn createWith(
@@ -443,6 +472,7 @@ pub const Aggregate = struct {
         xmss: []const XmssSignedMessage,
         sphincs: []const SphincsSignedMessage,
         leanpcs_opening_proofs: []const LeanpcsOpenedClaim,
+        leanpcs_merge: ?LeanpcsMerge,
         only: ?struct { []const Claim, []const Claim, []const LeanpcsStatement },
     ) (Error || std.mem.Allocator.Error)!Aggregate {
         if (children.len > max_children) return error.TooManyChildren;
@@ -458,6 +488,14 @@ pub const Aggregate = struct {
             try appendPrefixed(&encoded, input.opening_proof);
         }
         const opening_proofs_ptr = bytesPtr(encoded.items);
+        // A null first list is no merge to the native call: a merge passes a pointer even when it is empty.
+        const no_hash = [_]u8{0};
+        const merge: LeanpcsMerge = leanpcs_merge orelse .{ .first = &.{}, .second = &.{} };
+        const merge_first_ptr: ?[*]const u8 = if (leanpcs_merge == null)
+            null
+        else
+            bytesPtr(std.mem.sliceAsBytes(merge.first)) orelse &no_hash;
+        const merge_second_ptr = bytesPtr(std.mem.sliceAsBytes(merge.second));
 
         var output: ?*c.lpq_aggregate = null;
         if (only) |claims| {
@@ -474,12 +512,16 @@ pub const Aggregate = struct {
                 claims[1].len,
                 opening_proofs_ptr,
                 encoded.items.len,
+                merge_first_ptr,
+                merge.first.len,
+                merge_second_ptr,
+                merge.second.len,
                 bytesPtr(std.mem.sliceAsBytes(claims[2])),
                 claims[2].len,
                 &output,
             ));
         } else {
-            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, &output));
+            try checkStatus(c.lpq_aggregate_create(children_ptr, children.len, xmss_ptr, xmss.len, sphincs_ptr, sphincs.len, opening_proofs_ptr, encoded.items.len, merge_first_ptr, merge.first.len, merge_second_ptr, merge.second.len, &output));
         }
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
@@ -546,7 +588,7 @@ pub const Aggregate = struct {
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_6();
+    c.lpq_abi_7();
 }
 
 fn checkStatus(status: i32) Error!void {

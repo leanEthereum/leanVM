@@ -130,10 +130,13 @@ def test_rejects_malformed_claims(opening_proofs):
 
 def test_counts_the_claims_of_a_statement(opening_proofs):
     c1 = opening_proofs[1][0]
-    for count in (0, 17):
-        with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 16 claims, got {count}"):
+    hashed = lpq.leanpcs_claim_hash(c1)
+    for count in (0, 256):
+        with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 255 claims, got {count}"):
             lpq.leanpcs_statement([c1] * count)
-    assert len(lpq.leanpcs_statement([c1] * 16)) == 40
+        with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 255 claims, got {count}"):
+            lpq.leanpcs_statement_of_hashes([hashed] * count)
+    assert lpq.leanpcs_statement([c1] * 255) == lpq.leanpcs_statement_of_hashes([hashed] * 255)
 
 
 def test_aggregates_opening_proofs(opening_proofs):
@@ -174,7 +177,26 @@ def test_aggregates_opening_proofs(opening_proofs):
         lpq.aggregate(leanpcs_opening_proofs=[first, second, (c1, flip_last(o1))])
 
 
-def test_refuses_more_opening_proofs_than_a_statement_takes(opening_proofs):
+def test_merges_two_statements_of_the_children(opening_proofs):
+    first, second = opening_proofs[1], opening_proofs[2]
+    h1, h2 = lpq.leanpcs_claim_hash(first[0]), lpq.leanpcs_claim_hash(second[0])
+    left = lpq.aggregate(leanpcs_opening_proofs=[first])
+    right = lpq.aggregate(leanpcs_opening_proofs=[second])
+
+    merged = lpq.aggregate([left, right], leanpcs_merge=([h1], [h2]))
+    assert lpq.leanpcs_statement_of_hashes([h1, h2]) == S12
+    assert merged.leanpcs_statements == [S12, S1, S2]
+    twice = lpq.aggregate([left], leanpcs_statements=[S11], leanpcs_merge=([h1], [h1]))
+    assert twice.leanpcs_statements == [S11]
+
+    for merge in (([], []), ([h1], []), ([h1] * 128, [h1] * 128)):
+        with pytest.raises(lpq.LeanPqError, match="at most 255 claims together"):
+            lpq.aggregate([left], leanpcs_merge=merge)
+    with pytest.raises(lpq.LeanPqError, match="a merged leanPCS statement is not a child's"):
+        lpq.aggregate([left], leanpcs_merge=([h1], [h2]))
+
+
+def test_refuses_more_than_16_opening_proofs(opening_proofs):
     first = opening_proofs[1]
-    with pytest.raises(lpq.LeanPqError, match="a leanPCS statement takes 1 to 16 claims, got 17"):
+    with pytest.raises(lpq.LeanPqError, match="a raw leanPCS statement takes at most 16 claims, got 17"):
         lpq.aggregate(leanpcs_opening_proofs=[first] * 17)

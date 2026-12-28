@@ -23,6 +23,8 @@ export declare const LEANPCS_MIN_VARIABLES: number
 export declare const LEANPCS_MAX_VARIABLES: number
 /** The most claims in a leanPCS statement. */
 export declare const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
+/** The most opening proofs one aggregation takes; a larger statement is a merge of two. */
+export declare const LEANPCS_MAX_RAW_CLAIMS: number
 /** Byte length of a leanPCS element: a coordinate of a point, a value. */
 export declare const LEANPCS_ELEMENT_LEN: number
 /** Byte length of a leanPCS commitment. */
@@ -174,10 +176,16 @@ export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCom
 export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 
 /**
- * The 40-byte statement of an ordered list of 1 to 16 claims, which an aggregate proves. It does not
+ * The 40-byte statement of an ordered list of 1 to 255 claims, which an aggregate proves. It does not
  * check any opening proof. Throws for another number of claims or for bytes that are not a claim.
  */
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
+
+/** A claim's 40-byte hash, which `leanpcsStatementOfHashes` and `aggregate`'s `leanpcsMerge` take. */
+export declare function leanpcsClaimHash(claim: Buffer): Buffer
+
+/** The statement of the claims with these hashes, 1 to 255 of them. */
+export declare function leanpcsStatementOfHashes(hashes: Array<Buffer>): Buffer
 
 /**
  * A recursive proof that each listed public key signed its message, and that the opening proofs of
@@ -210,7 +218,9 @@ export declare class Aggregate {
  * Proves every raw signature, every raw leanPCS opening proof and every child's claims and statements in
  * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
  * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
- * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
+ * one statement, in order, each with its opening proof, at most 16: the result proves their
+ * `leanpcsStatement`. `leanpcsMerge` names two statements the children prove, each by its claims' hashes, at
+ * most 255 together: the result also proves the statement of the first's then the second's.
  * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget;
  * empty input is rejected.
  */
@@ -219,5 +229,6 @@ export declare function aggregate(input?: {
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
   leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim>
+  leanpcsMerge?: [Array<Buffer>, Array<Buffer>]
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

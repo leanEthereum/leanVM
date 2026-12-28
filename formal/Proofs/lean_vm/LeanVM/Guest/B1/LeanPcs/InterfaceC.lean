@@ -34,7 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Cor
 open LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Node (OpenedLeanPcsClaim)
+open LeanVM.Node (OpenedLeanPcsClaim maxRawLeanPcsClaims)
 open LeanVM.Guest.B1.Main (Layout)
 
 @[expose] public section
@@ -44,14 +44,15 @@ table is at `sqE`: its slot `slotE` and the window table. -/
 noncomputable def leanPcsCallArgs (slotE sqE : ℕ) : List E :=
   [VerifySub.ptr slotE, VerifySub.ptr sqE * gen ^ winTabAt]
 
-/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement**, by
-a tree of `T`, popping `hints`, exact at every node, within `B` words. -/
+/-- **`verify_lean_pcs_statement` is complete on the claims and opening proofs of a statement** of
+at most `maxRawLeanPcsClaims` claims, by a tree of `T`, popping `hints`, exact at every node, within
+`B` words. -/
 def LeanPcsCompleteW (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (hints : List OpenedLeanPcsClaim → List Pop)
     (T : List OpenedLeanPcsClaim → Tree → Prop) (B : List OpenedLeanPcsClaim → ℕ) : Prop :=
   ∀ (st : LeanPcs.Statement) (w : List OpenedLeanPcsClaim),
-    LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
-    ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
+    LeanPcs.statement (w.map (·.1)) = some st → w.length ≤ maxRawLeanPcsClaims →
+    (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) → ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (slotE, leanPcsWritten st) ∈ Lin →
       CompleteAtDTBR fs cert 16 fn_idx% «verify_lean_pcs_statement» Lin (leanPcsCallArgs slotE sqE)
         (Returns [])

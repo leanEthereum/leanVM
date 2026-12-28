@@ -41,7 +41,7 @@ Choices the witness does not fix, made as the Rust makes them:
   first, in the witness's order (`NodeWitness.xmssSignatures`, `sphincsSignatures`; the Rust's
   sorted and deduplicated), then every child's claims, child by child; a claim takes its declared
   slot if it is still free, else the next duplicate slot. The leanPCS statements likewise, the
-  raw one (`NodeWitness.rawLeanPcs`) first.
+  raw one (`NodeWitness.rawLeanPcs`) first, then the merged one (`NodeWitness.mergedLeanPcs`).
 * **A leaf's deferred value** (`leaf_defer`) is the statement's, which the guest does not check.
 
 What the bump allocator hands out is not a hint: the interpreter's allocator chooses it.
@@ -61,7 +61,7 @@ export LeanVM.Guest.Prover (Entry Streams group slotCells claimGroup claimBig di
   leanPcsClaimHints leanPcsNodeCells leanPcsSiblingCells leanPcsCapDepth leanPcsOpenedQueries LeanPcsTie LeanPcsTie.code
   LeanPcsTie.hashed leanPcsTieOf leanPcsTieAt leanPcsOwnerAt leanPcsQueryPushes leanPcsOwnAt leanPcsCapNode leanPcsCapFlag
   leanPcsCapPushes leanPcsLevelHints leanPcsOpeningProofHints
-  leanPcsStatementHints daHints climbSteps leafCells queryWindowBits capDepthOf
+  leanPcsStatementHints leanPcsPeriod leanPcsPeriods leanPcsMergeHints childEntryOf daHints climbSteps leafCells queryWindowBits capDepthOf
   openedQueries pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)
 
@@ -139,17 +139,18 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
   let rawP := w.rawLeanPcs
+  let mergedP := w.mergedLeanPcs.toList
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let pr := coveragePlan s.claims.leanPcs (rawP.map (·.1))
+  let pr := coveragePlan s.claims.leanPcs (rawP.map (·.1) ++ mergedP)
     (w.children.map (·.statement.claims.leanPcs))
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count s.claims.leanPcs.length, count pr.duplicates.length, count rawP.length,
-      count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
+      count mergedP.length, count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
@@ -162,6 +163,13 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
   (rawP.zip pr.directSlots).flatMap (fun (raw, slot) ↦
     ("lean_pcs_raw_index", [count (slotCells * slot)]) :: leanPcsStatementHints raw.2) ++
+  ((pr.directSlots.drop rawP.length).zip w.leanPcsMerge.toList).flatMap
+    (fun (slot, first, second) ↦
+    let entryOf hashes := childEntryOf ((LeanPcs.statementOfHashes hashes).getD
+      (Vector.replicate 40 0)) (w.children.map (·.statement.claims)) pr.childSlots
+      (rawX.length + rawS.length + rawP.length + mergedP.length)
+    ("lean_pcs_merge_index", [count (slotCells * slot)]) ::
+      leanPcsMergeHints first second (entryOf first) (entryOf second)) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length,

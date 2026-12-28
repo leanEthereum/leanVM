@@ -338,7 +338,7 @@ def mHAtoms : List Atom := [
   .touch (.n (val% «main» "s17#0")) (.n (val% «main» "meta[4]")),
   .touch (.n (val% «main» "s19#0")) (.n (val% «main» "meta[6]")),
   .touch (.n (val% «main» "s20#0")) (.n (val% «main» "meta[7]")),
-  .rangeCheck (.n (val% «main» "meta[9]")) (.n (val% «main» "s22#1")) (.n (val% «main» "s22#2")) (.n (val% «main» "s22#3")) (.n (val% «main» "s22#0")),
+  .rangeCheck (.n (val% «main» "n_children")) (.n (val% «main» "s22#1")) (.n (val% «main» "s22#2")) (.n (val% «main» "s22#3")) (.n (val% «main» "s22#0")),
   .mul (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")),
   .mul (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")),
   .mul (.n (val% «main» "pc_slots_g")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[7]")),
@@ -359,13 +359,13 @@ def mHAtoms : List Atom := [
   .const (.n (val% «main» "s51#0")) (word 1 0),
   .add (.n (val% «main» "s51#1")) (.n (val% «main» "s51#0")) (.n (val% «main» "meta[7]")),
   .const (.n (val% «main» "s51#2")) (word 1 0),
-  .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
-  .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[9]")),
+  .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "n_children")) (.n (val% «main» "n_children")),
+  .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "n_children")),
   .mul (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~1")),
   .mul (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~2")),
   .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")),
   .const (.n (val% «main» "s69#0")) (word 1 0),
-  .add (.n (val% «main» "s69#1")) (.n (val% «main» "s69#0")) (.n (val% «main» "meta[9]")),
+  .add (.n (val% «main» "s69#1")) (.n (val% «main» "s69#0")) (.n (val% «main» "n_children")),
   .const (.n (val% «main» "s69#2")) (word 1 0)]
 
 theorem mHAtoms_mem : ∀ a ∈ mHAtoms, a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid := by decide +kernel
@@ -400,7 +400,7 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
     c = ⟨fn_idx% «main_loop0», [.n (val% «main» "s49#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s49#1")) ≠ 0)⟩ ∨
       c = ⟨fn_idx% «main_loop1», [.n (val% «main» "s50#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s50#1")) ≠ 0)⟩ ∨
       c = ⟨fn_idx% «main_loop2», [.n (val% «main» "s51#2"), .n (val% «main» "meta[7]"), .n (val% «main» "pc_table"), .n (val% «main» "meta[6]")], [], decide (σ (.n (val% «main» "s51#1")) ≠ 0)⟩ ∨
-      c = ⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩ := by
+      c = ⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "n_children"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [], decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩ := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
   have e1 := (straight_parts σ _ s1).2.2.2
   have e2 := (straight_parts σ _ s2).2.2.2
@@ -434,7 +434,7 @@ theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f
   rcases List.mem_append.mp hc with hc | hc
   · rw [e3] at hc
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false, mkCall] at hc
-    rcases hc with rfl | rfl <;> simp at hx ⊢
+    rcases hc with rfl | rfl | rfl <;> simp at hx ⊢
   rcases List.mem_append.mp hc with hc | hc
   · split at hc
     · rw [e4] at hc; exact absurd hc List.not_mem_nil

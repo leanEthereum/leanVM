@@ -338,6 +338,21 @@ theorem flatDaMatrix_c0_le (o : Option (DaClaim × Da.MatrixWitness)) (tail : Li
     simp only [flatDaMatrix, flatDigest, flatE, List.length_cons] at h3 h4 ⊢
     dl_omega
 
+theorem flatMerge_c0_le (o : Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash)) (tail : List ℕ)
+    (hw : (flatMerge o tail).length < 2 ^ 64) :
+    flatMerge.c0.price o tail + 500 + 600 * tail.length ≤ 600 * (flatMerge o tail).length := by
+  rcases o with _ | ⟨a, b⟩
+  · rw [flatMerge.c0.price_eq]; simp only [flatMerge, List.length_cons]; dl_omega
+  · simp only [flatMerge, List.length_cons] at hw
+    obtain ⟨h1, h2⟩ := flatLeanPcsStatements_c0_le b tail
+    obtain ⟨h3, h4⟩ := flatLeanPcsStatements_c0_le a (b.length :: flatLeanPcsStatements b tail)
+    simp only [List.length_cons] at h3 h4
+    have l1 := length_c0_le a (by omega)
+    have l2 := length_c0_le b (by omega)
+    rw [flatMerge.c0.price_eq]
+    simp only [flatMerge, List.length_cons]
+    dl_omega
+
 theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
     (hw : (flatWitness w tail).length < 2 ^ 64) :
     flatWitness.c0.price w tail + 500 + 600 * tail.length ≤
@@ -350,20 +365,27 @@ theorem flatWitness_c0_le (w : NodeWitness) (tail : List ℕ)
   have hl2 : tail.length ≤ (flatHints w.batchingHints tail).length := by
     rw [flatHints_eq]; simp
   obtain ⟨s1, s2⟩ := flatSphincsRaws_c0_le w.sphincsSignatures (w.leanPcsClaims.length ::
-    flatLeanPcsOpeningProofs w.leanPcsClaims (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))
+    flatLeanPcsOpeningProofs w.leanPcsClaims
+      (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
   simp only [List.length_cons] at s1 s2
   obtain ⟨x1, x2⟩ := flatXmssRaws_c0_le w.xmssSignatures (w.sphincsSignatures.length ::
     flatSphincsRaws w.sphincsSignatures (w.leanPcsClaims.length ::
-      flatLeanPcsOpeningProofs w.leanPcsClaims (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
+      flatLeanPcsOpeningProofs w.leanPcsClaims
+        (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))))
   simp only [List.length_cons] at x1 x2
   obtain ⟨c1, c2⟩ := flatChildren_c0_le w.children (w.xmssSignatures.length ::
     flatXmssRaws w.xmssSignatures (w.sphincsSignatures.length ::
       flatSphincsRaws w.sphincsSignatures (w.leanPcsClaims.length ::
         flatLeanPcsOpeningProofs w.leanPcsClaims
-          (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))) (by omega)
+          (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))))) (by omega)
   simp only [List.length_cons] at c1 c2
   obtain ⟨p1, p2⟩ := flatLeanPcsOpeningProofs_c0_le w.leanPcsClaims
-    (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)) (by omega)
+    (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))) (by omega)
+  have hl0 : (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)).length ≤
+      (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))).length := by
+    rw [flatMerge_eq]; simp
+  have hm := flatMerge_c0_le w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))
+    (by omega)
   have hd := flatDaMatrix_c0_le w.daMatrix (flatHints w.batchingHints tail) (by omega)
   have hh1 := flatE_c0_le w.batchingHints.finalBytecodeValue tail
   obtain ⟨hh2, hh3⟩ := flatEPairs_c0_le w.batchingHints.sumcheckMessages

@@ -19,6 +19,7 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_claim_opening_proof»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_open»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_level__L»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_final»
+import LeanVM.Guest.Data.ValNames.«merge_lean_pcs_statements»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_tree__L»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L_loop0»
@@ -45,7 +46,8 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
   of its row's call (`level0_row`, `level0_rows`), per count of zero lanes;
 * leanPCS (`B1.LeanPcs.leanPcsWitOf`): the words of `verify_lean_pcs_statement` and of its callees
   the witness reads, down to `lean_pcs_path` (`leanPcsPathVals`) and a `shake_window`'s or
-  `shake_part`'s frame (`leanPcsShakeVals`), per level kind, window count and tie.
+  `shake_part`'s frame (`leanPcsShakeVals`), per level kind, window count and tie; a merge's
+  (`B1.LeanPcs.mergeHashesOf`): the words of `merge_lean_pcs_statements`.
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
@@ -272,8 +274,8 @@ section LeanPcs
 open LeanVM.Guest.B1.LeanPcs
 
 /-- The words of `verify_lean_pcs_statement` (`leanPcsWitOf`), `lean_pcs_claim_opening_proof` and
-`lean_pcs_open` (`leanPcsOpeningProofOf`, `leanPcsLevelOf`), and `lean_pcs_final`
-(`leanPcsLevelOf`). -/
+`lean_pcs_open` (`leanPcsOpeningProofOf`, `leanPcsLevelOf`), `lean_pcs_final` (`leanPcsLevelOf`), and
+`merge_lean_pcs_statements` (`mergeHashesOf`). -/
 def leanPcsWordsList : List (ℕ × ℕ) :=
   [(fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "hl"),
     (fn_idx% «verify_lean_pcs_statement», val% «verify_lean_pcs_statement» "tabs"),
@@ -287,7 +289,10 @@ def leanPcsWordsList : List (ℕ × ℕ) :=
     (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "claim"),
     (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "yr_at_tail"),
     (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "queries"), (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "r0"),
-    (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "r1"), (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "r2")]
+    (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "r1"), (fn_idx% «lean_pcs_final», val% «lean_pcs_final» "r2"),
+    (fn_idx% «merge_lean_pcs_statements», val% «merge_lean_pcs_statements» "hl"),
+    (fn_idx% «merge_lean_pcs_statements», val% «merge_lean_pcs_statements» "m[0]"),
+    (fn_idx% «merge_lean_pcs_statements», val% «merge_lean_pcs_statements» "m[1]")]
 
 /-- Key `t`: read `t` of `leanPcsWordsList`. -/
 def leanPcsWords : Site := ofList leanPcsWordsList

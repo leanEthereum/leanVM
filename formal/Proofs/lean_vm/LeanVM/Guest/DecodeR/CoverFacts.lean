@@ -3,6 +3,8 @@ module
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.B1.Main.World
+import LeanVM.Guest.B1.Main.SoundVX
+import LeanVM.Guest.B1.LeanPcs.MergeStatement
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.B1.Main.Decode
@@ -36,15 +38,20 @@ theorem writers_mark_gpow {rd : Reader} {lxt lst lpt : E} {S : Segs} {X Y Z : �
   obtain ⟨m, hm, rfl⟩ := W.onto s hs
   exact ⟨S.wmark m, W.wmark_lt hm, markCell_of (W.wr m hm)⟩
 
-/-- **The raw checks' offsets of a run**, at some claims, signatures and opening proofs of its
-checks (`raw_slots`). -/
+/-- **The raw checks' offsets of a run**, at some claims, signatures, opening proofs and merged
+hashes of its checks (`raw_slots`). -/
 theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → ∃ cl sig, RawXOut C rd args cl sig)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → ∃ cl sig, RawSOut C rd args cl sig)
     {wP : List E → List OpenedLeanPcsClaim}
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
-      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ])) :
-    ∃ wX wS rx rs rp, RawSlots rd σ wX wS wP rx rs rp := by
+      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ]))
+    {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
+    (hM : ∀ slot table last marks, C fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, tabsW σ] [] →
+      LeanPcs.MergePre rd [slot, table, last, marks, tabsW σ] →
+      LeanPcs.MergeOut rd slot table last marks (wM [slot, table, last, marks, tabsW σ]).1
+        (wM [slot, table, last, marks, tabsW σ]).2) :
+    ∃ wX wS rx rs rp, RawSlots rd σ wX wS wP wM rx rs rp := by
   -- a claim and a signature of each scheme, where no check runs
   have : Nonempty Node.LeanXmssClaim := ⟨.ofClaim (.replicate 5 0)⟩
   have : Nonempty Node.LeanSphincsClaim := ⟨.ofClaim (.replicate 5 0)⟩
@@ -53,7 +60,7 @@ theorem raw_slots_of {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd) (MF 
   choose! clX sigX hwX using hX
   choose! clS sigS hwS using hS
   obtain ⟨rx, rs, rp, hR⟩ := raw_slots (wX := fun args ↦ (clX args, sigX args))
-    (wS := fun args ↦ (clS args, sigS args)) hm MF hwX hwS hP
+    (wS := fun args ↦ (clS args, sigS args)) hm MF hwX hwS hP hM
   exact ⟨_, _, rx, rs, rp, hR⟩
 
 /-- `main`'s marks: each slot's is `MARK · g^k`, `k` below the number of slots `LXS + LSS + LPS`. -/
@@ -64,14 +71,19 @@ theorem mark_gpow {C : CallRel} {rd : Reader} {σ : Val} (hm : MemOk rd)
     {wP : List E → List OpenedLeanPcsClaim}
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
       LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ]))
+    {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
+    (hM : ∀ slot table last marks, C fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, tabsW σ] [] →
+      LeanPcs.MergePre rd [slot, table, last, marks, tabsW σ] →
+      LeanPcs.MergeOut rd slot table last marks (wM [slot, table, last, marks, tabsW σ]).1
+        (wM [slot, table, last, marks, tabsW σ]).2)
     {s : ℕ} (hs : s < LXS σ + LSS σ + LPS σ) :
     ∃ k < LXS σ + LSS σ + LPS σ, markCell rd (σ (.n (val% «main» "lx_table")))
       (σ (.n (val% «main» "lean_sphincs_table"))) (σ (.n (val% «main» "pc_table")))
       (LXS σ) (LSS σ) s = markE * gen ^ k := by
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 9, KidOk C rd σ c (Kr c) := by
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 10, KidOk C rd σ c (Kr c) := by
     choose! Kr hK using kid_rec hm hccl MF
     exact ⟨Kr, hK⟩
-  obtain ⟨_, _, rx, rs, rp, hR⟩ := raw_slots_of hm MF hX hS hP
+  obtain ⟨_, _, rx, rs, rp, hR⟩ := raw_slots_of hm MF hX hS hP hM
   exact writers_mark_gpow (writers MF hK hR) hs
 
 /-- The table's size is below the memory's: `n_total_g` is an address of it. -/
@@ -123,6 +135,20 @@ theorem leanPcsOut_valid (hD : End.DecoderObligations) (hv : ValidExecution gues
   leanPcsOut_ofV hD.leanPcs (memOk_valid hv) (Located.unfoldsV_replay Located.placesAgree hv)
     (Located.rlg_le_rel t.memory) h hpre
 
+/-- The claim hashes of the merge called on `args`, off its frame. -/
+noncomputable def mergeWitV (t : Execution guestProgram) (args : List E) :
+    List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash :=
+  LeanPcs.mergeHashesOf t.memory.read (Located.replayFrameV t.memory fn_idx% «merge_lean_pcs_statements» args [])
+
+/-- **A merge's check on a valid execution**, at the claim hashes its frame holds. -/
+theorem mergeOut_valid (hv : ValidExecution guestProgram input t) (bb0 slot table last marks : E)
+    (h : Located.RLg t.memory fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [])
+    (hpre : LeanPcs.MergePre t.memory.read [slot, table, last, marks, bb0]) :
+    LeanPcs.MergeOut t.memory.read slot table last marks (mergeWitV t [slot, table, last, marks, bb0]).1
+      (mergeWitV t [slot, table, last, marks, bb0]).2 :=
+  mergeOut_ofV LeanPcs.mergeSoundW (memOk_valid hv)
+    (Located.unfoldsV_replay Located.placesAgree hv) (Located.rlg_le_rel t.memory) h hpre
+
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s places), on
 its memory, the decoder's obligations holding. -/
 theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
@@ -147,7 +173,7 @@ theorem mark_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution guest
   rw [eX, eS, eP] at hs
   rw [eX, eS]
   obtain ⟨k, hk, h⟩ := mark_gpow (memOk_valid hv) hD.childClaimList MF (rawXOut_valid hv) (rawSOut_valid hD hv)
-    (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _) hs
+    (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _) (wM := mergeWitV t) (mergeOut_valid hv _) hs
   exact ⟨k, by omega, h⟩
 
 omit [Compiled.Cpl.GuestChecks] in

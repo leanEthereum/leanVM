@@ -96,11 +96,16 @@ public final class Aggregate implements AutoCloseable {
     }
 
     static byte[] statementRecords(List<byte[]> statements) {
-        List<byte[]> copy = List.copyOf(statements);
+        return records(statements, "statement");
+    }
+
+    /** Concatenates 40-byte statements or claim hashes. */
+    static byte[] records(List<byte[]> values, String name) {
+        List<byte[]> copy = List.copyOf(values);
         byte[] records = new byte[Math.multiplyExact(copy.size(), Native.LEANPCS_STATEMENT_LENGTH)];
         for (int index = 0; index < copy.size(); index++) {
-            byte[] statement = Native.requireLength(copy.get(index), Native.LEANPCS_STATEMENT_LENGTH, "statement");
-            System.arraycopy(statement, 0, records, index * Native.LEANPCS_STATEMENT_LENGTH, statement.length);
+            byte[] value = Native.requireLength(copy.get(index), Native.LEANPCS_STATEMENT_LENGTH, name);
+            System.arraycopy(value, 0, records, index * Native.LEANPCS_STATEMENT_LENGTH, value.length);
         }
         return records;
     }

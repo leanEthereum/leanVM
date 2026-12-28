@@ -22,6 +22,10 @@ CONTRACTS = {
                             postL=[run(cell(STATE + j, [(5, 1)]), ex(2), ex(3), STATE, 0) for j in range(STATE)]),
 }
 
+# its loop's end `pairs_g` may be `g^0` (`scripts/count/checker.py`): a statement of at most five claims hashes no pair,
+# and `lean_pcs_statement` computes the count it passes `lean_pcs_shake`, so no caller passes the constant
+EMPTY_ENDS = {'lean_pcs_absorb': [1]}
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

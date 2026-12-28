@@ -55,10 +55,21 @@ Aggregate.fromBytes = async function fromBytes(data, claims) {
   return native.aggregateFromBytes(data, xmss, sphincs, leanpcsStatements)
 }
 async function aggregate(input) {
-  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], only } = input ?? {}
-  if (only == null) return native.aggregate(children, xmss, sphincs, null, null, leanpcsOpeningProofs)
+  const { children = [], xmss = [], sphincs = [], leanpcsOpeningProofs = [], leanpcsMerge = null, only } = input ?? {}
+  if (only == null) {
+    return native.aggregate(children, xmss, sphincs, null, null, leanpcsOpeningProofs, null, leanpcsMerge)
+  }
   const { xmss: onlyXmss = [], sphincs: onlySphincs = [], leanpcsStatements = [] } = only
-  return native.aggregate(children, xmss, sphincs, onlyXmss, onlySphincs, leanpcsOpeningProofs, leanpcsStatements)
+  return native.aggregate(
+    children,
+    xmss,
+    sphincs,
+    onlyXmss,
+    onlySphincs,
+    leanpcsOpeningProofs,
+    leanpcsStatements,
+    leanpcsMerge,
+  )
 }
 
 // One assignment per name: Node's CommonJS-to-ESM interop finds named exports only in this form, so
@@ -76,6 +87,7 @@ module.exports.vrfVerify = native.vrfVerify
 module.exports.LEANPCS_MIN_VARIABLES = native.LEANPCS_MIN_VARIABLES
 module.exports.LEANPCS_MAX_VARIABLES = native.LEANPCS_MAX_VARIABLES
 module.exports.LEANPCS_MAX_CLAIMS_PER_STATEMENT = native.LEANPCS_MAX_CLAIMS_PER_STATEMENT
+module.exports.LEANPCS_MAX_RAW_CLAIMS = native.LEANPCS_MAX_RAW_CLAIMS
 module.exports.LEANPCS_ELEMENT_LEN = native.LEANPCS_ELEMENT_LEN
 module.exports.LEANPCS_COMMITMENT_LEN = native.LEANPCS_COMMITMENT_LEN
 module.exports.LEANPCS_STATEMENT_LEN = native.LEANPCS_STATEMENT_LEN
@@ -83,5 +95,7 @@ module.exports.LeanpcsCommitted = LeanpcsCommitted
 module.exports.leanpcsCommit = leanpcsCommit
 module.exports.leanpcsVerify = native.leanpcsVerify
 module.exports.leanpcsStatement = native.leanpcsStatement
+module.exports.leanpcsClaimHash = native.leanpcsClaimHash
+module.exports.leanpcsStatementOfHashes = native.leanpcsStatementOfHashes
 module.exports.Aggregate = Aggregate
 module.exports.aggregate = aggregate

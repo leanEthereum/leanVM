@@ -333,8 +333,9 @@ def consts(ss):
 
 def const_args(fns):
     """`(callee, parameter, e)` for each call site passing a value its caller sets to the constant `g^e`, or copies from
-    one, or a parameter some call site passes so; found once for the functions `fns` (`gen` runs at many weights over
-    the same functions)."""
+    one, or a parameter some call site passes so, and `(f, parameter, ANY)` for each loop end a rule file lists as
+    possibly any power (`EMPTY_ENDS`): a run of no iteration its callers compute; found once for the functions `fns`
+    (`gen` runs at many weights over the same functions)."""
     hit = _CONST_ARGS.get(id(fns))
     if hit is None or hit[0] is not fns:
         hit = _CONST_ARGS[id(fns)] = (fns, _const_args(fns))
@@ -342,6 +343,18 @@ def const_args(fns):
 
 
 _CONST_ARGS = {}
+# an exponent in `const_args`: any
+ANY = '*'
+
+
+def empty_ends():
+    """The rule files' `EMPTY_ENDS` (`fnrules`): by function, its parameters that are a loop's end its callers compute,
+    `g^0` among their values, so that its guard is kept (`guardAtom`) and its certificate holds of the run of no
+    iteration."""
+    import os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode'))
+    import fnrules
+    return fnrules.table('EMPTY_ENDS') or {}
 
 
 def _const_args(fns):
@@ -362,6 +375,7 @@ def _const_args(fns):
                         out.add((g, k, e))
                     if a in fn['params']:
                         passes.append((fn['name'], fn['params'].index(a), g, k))
+    out |= {(f, k, ANY) for f, ks in empty_ends().items() for k in ks}
     # a constant a caller passes reaches the callees its parameter is passed on to
     while True:
         new = {(g, k, e) for (f, j, g, k) in passes for (f2, j2, e) in out if f2 == f and j2 == j} - out
@@ -519,8 +533,10 @@ def gen(fns, omega, alpha=False, hand=None, only=None):
         for st in callifs(fn['body']):
             sm = sums.get(st[1])
             if sm and len(st[3]) > 1 and sm[2] == st[3][1] and sm[1] in cw and word_exp(cw[sm[1]]) is not None and \
-                    sm[2] in fn['params'] and (fn['name'], fn['params'].index(sm[2]), word_exp(cw[sm[1]])) in zero:
-                # only where a caller passes the end the start's constant (the run of no iteration)
+                    sm[2] in fn['params'] and \
+                    {(fn['name'], fn['params'].index(sm[2]), e) for e in (word_exp(cw[sm[1]]), ANY)} & zero:
+                # only where a caller passes the end the start's constant (the run of no iteration), or a rule file
+                # lists the end as computed, which may be it
                 if st[1] not in guards: guards.append(st[1])
                 used.add(sm[1])
         ks = []

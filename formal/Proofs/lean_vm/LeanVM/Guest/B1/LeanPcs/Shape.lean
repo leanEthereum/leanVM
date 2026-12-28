@@ -94,6 +94,14 @@ def levelWindows (n i : ℕ) : ℕ := (levelDepth n i - levelCapDepth n i) / qw
 def levelSqueezes (n i : ℕ) : ℕ :=
   (levelQueries n i + 192 / levelDepth n i - 1) / (192 / levelDepth n i)
 
+/-! ## A statement's hash, by its count of claims -/
+
+/-- The whole cells of the hashes of a statement of `k` claims. -/
+def statementHalf (k : ℕ) : ℕ := 5 * k / 2
+
+/-- The whole blocks of the tag, the hashes and the count byte of a statement of `k` claims. -/
+def statementWhole (k : ℕ) : ℕ := (33 + 40 * k) / 136
+
 /-! ## The tables -/
 
 /-- Entry `i` of a constant array, its low limb, read by the recursors for the kernel. -/

@@ -74,7 +74,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR KidsDTBR Returns)
 
 /-- **Predicates of the memory on `main`'s callees' trees**: its three claim lists' digests, the three duplicates'
 loops, the raw signatures' two loops, the raw leanPCS statement's loop, the loop that pins the leanPCS table's
-padding, `da_verify`, the children's two loops, `aggregate_claims`, `statement_digest`. -/
+padding, `da_verify`, the children's two loops, the merge's loop, `aggregate_claims`, `statement_digest`. -/
 structure MainPredsR where
   Px : Reader → Tree → Prop
   Ps : Reader → Tree → Prop
@@ -89,18 +89,20 @@ structure MainPredsR where
   Pd : Reader → Tree → Prop
   P5 : Reader → Tree → Prop
   P6 : Reader → Tree → Prop
+  Pm : Reader → Tree → Prop
   Pa : Reader → Tree → Prop
   Pst : Reader → Tree → Prop
 
 /-- **The predicates on `main`'s callees' trees on the memory `rd`**, aligned with `mKids`. -/
 def mTsR (m : MainIn) (p : MainPredsR) (rd : Reader) : List (Tree → Prop) :=
   [p.Px rd, p.Ps rd, p.Pp rd, p.P0 rd, p.P1 rd, p.Pc rd, p.P2 rd, p.P3 rd, p.Pr rd, p.LeanPcsPin rd] ++
-    (if m.nd = 1 then [p.Pd rd] else []) ++ [p.P5 rd, p.P6 rd] ++
+    (if m.nd = 1 then [p.Pd rd] else []) ++ [p.P5 rd, p.P6 rd, p.Pm rd] ++
     (if m.nc = 0 then [] else [p.Pa rd]) ++ [p.Pst rd]
 
 /-- **The entries of `main`'s callees that pop any**, on each memory, in call order: the three claim lists' digests'
 (`px`, `ps`, `pp`), the three duplicates' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw
-leanPCS statements' loop's (`pr`), `da_verify`'s, the children's two loops', `aggregate_claims`'. -/
+leanPCS statements' loop's (`pr`), `da_verify`'s, the children's two loops', the merge's loop's (`pm`),
+`aggregate_claims`'. -/
 structure MainPops where
   px : Reader → List Pop
   ps : Reader → List Pop
@@ -114,10 +116,11 @@ structure MainPops where
   pd : Reader → List Pop
   p5 : Reader → List Pop
   p6 : Reader → List Pop
+  pm : Reader → List Pop
   pa : Reader → List Pop
 
-/-- **`p`'s predicates, the trees popping `q`'s entries**, the raw leanPCS statement's loop's and the children's
-loops' stream by stream. -/
+/-- **`p`'s predicates, the trees popping `q`'s entries**, the raw leanPCS statement's loop's, the children's
+loops' and the merge's loop's stream by stream. -/
 def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR where
   Px := fun rd t => p.Px t ∧ t.pops coreProgram rd = q.px rd
   Ps := fun rd t => p.Ps t ∧ t.pops coreProgram rd = q.ps rd
@@ -132,6 +135,7 @@ def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR where
   Pd := fun rd t => p.Pd t ∧ t.pops coreProgram rd = q.pd rd
   P5 := fun rd t => p.T5 t ∧ SameStreams (t.pops coreProgram rd) (q.p5 rd)
   P6 := fun rd t => p.T6 t ∧ SameStreams (t.pops coreProgram rd) (q.p6 rd)
+  Pm := fun rd t => p.Tm t ∧ SameStreams (t.pops coreProgram rd) (q.pm rd)
   Pa := fun rd t => p.Pa t ∧ t.pops coreProgram rd = q.pa rd
   Pst := fun _ _ => True
 
@@ -187,6 +191,9 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
   kidPf : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop8» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidPfArgs 1) (Returns []) p.P6 b.B6
+  merge : (hm fs fp iv s w).nm ≠ 0 →
+    CompleteAtDTBR fs cert 23 fn_idx% «main_loop9» (hLmain fs fp iv s w)
+      ((hm fs fp iv s w).mgArgs 1) (Returns []) p.Pm b.Bm
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
@@ -216,7 +223,8 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
       fun ht => hT.leanPcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
-      fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
+      fun ht => by simp at ht, fun ht => by simp at ht, fun ht => hT.merge (of_decide_eq_true ht),
+      fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
       fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
@@ -224,7 +232,7 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
       fun ht => hT.leanPcsPin (of_decide_eq_true ht), fun _ => (hT.dv hnd).lowMono (by norm_num),
       fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
-      fun _ => (hT.ag hnc).lowMono (by norm_num),
+      fun ht => hT.merge (of_decide_eq_true ht), fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
       fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
@@ -232,7 +240,8 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => (hT.dupP (of_decide_eq_true ht)).lowMono (by norm_num), fun ht => hT.rawX (of_decide_eq_true ht),
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
       fun ht => hT.leanPcsPin (of_decide_eq_true ht),
-      fun ht => by simp at ht, fun ht => by simp at ht, fun _ => hT.st.lowMono (by norm_num), trivial⟩
+      fun ht => by simp at ht, fun ht => by simp at ht, fun ht => hT.merge (of_decide_eq_true ht),
+      fun _ => hT.st.lowMono (by norm_num), trivial⟩
   · exact ⟨fun _ => hT.clx, fun _ => hT.cls, fun _ => hT.clp,
       fun ht => (hT.dupX (of_decide_eq_true ht)).lowMono (by norm_num),
       fun ht => (hT.dupS (of_decide_eq_true ht)).lowMono (by norm_num),
@@ -240,7 +249,7 @@ theorem mainKidsDTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
       fun ht => hT.rawS (of_decide_eq_true ht), fun ht => hT.rawP (of_decide_eq_true ht),
       fun ht => hT.leanPcsPin (of_decide_eq_true ht),
       fun ht => hT.kidSt (of_decide_eq_true ht), fun ht => hT.kidPf (of_decide_eq_true ht),
-      fun _ => (hT.ag hnc).lowMono (by norm_num),
+      fun ht => hT.merge (of_decide_eq_true ht), fun _ => (hT.ag hnc).lowMono (by norm_num),
       fun _ => hT.st.lowMono (by norm_num), trivial⟩
 
 variable {bytecode : List K}

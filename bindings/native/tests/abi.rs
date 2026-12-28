@@ -111,7 +111,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_6();
+            lpq_abi_7();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -326,6 +326,10 @@ fn native_abi_signs_verifies_and_aggregates() {
                     1,
                     ptr::null(),
                     0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     &mut aggregate
                 ),
                 OK
@@ -379,6 +383,10 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     &mut only
                 ),
                 OK
@@ -404,6 +412,10 @@ fn native_abi_signs_verifies_and_aggregates() {
                     0,
                     uncovered.as_ptr(),
                     1,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     ptr::null(),
                     0,
                     ptr::null(),
@@ -465,6 +477,10 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     ptr::null(),
                     0,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     &mut aggregate
                 ),
                 OK
@@ -482,6 +498,10 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
                     0,
                     off_by_one.as_ptr(),
                     1,
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     ptr::null(),
                     0,
                     ptr::null(),
@@ -684,13 +704,13 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
         assert_eq!(statement(&claims, &mut buffer), OK);
         assert_eq!(hex(&take(buffer)), S12);
         let mut buffer = LpqBuffer::default();
-        for (count, claims) in [(0, vec![]), (17, prefixed(&claim).repeat(17))] {
+        for (count, claims) in [(0, vec![]), (256, prefixed(&claim).repeat(256))] {
             assert_error(
                 statement(&claims, &mut buffer),
                 &lean_pq::Error::LeanpcsClaimCount { count }.to_string(),
             );
         }
-        assert_eq!(statement(&prefixed(&claim).repeat(16), &mut buffer), OK);
+        assert_eq!(statement(&prefixed(&claim).repeat(255), &mut buffer), OK);
         assert_eq!(take(buffer).len(), 40);
         let mut buffer = LpqBuffer::default();
         // A length that runs past the end, and a length cut short.
@@ -733,6 +753,10 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                     0,
                     leanpcs_opening_proofs.as_ptr(),
                     leanpcs_opening_proofs.len(),
+                    ptr::null(),
+                    0,
+                    ptr::null(),
+                    0,
                     out,
                 )
             };
@@ -800,6 +824,10 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
                 0,
                 null,
                 0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
                 statements.as_ptr(),
                 count,
                 out,
@@ -808,6 +836,77 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
         assert_eq!(create_only(&s1, &mut only), OK);
         assert_eq!(leanpcs_statements(only), s1);
         lpq_aggregate_destroy(only);
+
+        // A merge of two of a child's statements, each given by its claims' hashes.
+        let mut buffer = LpqBuffer::default();
+        assert_eq!(
+            lpq_leanpcs_claim_hash(c1.as_ptr(), c1.len(), &mut buffer),
+            OK
+        );
+        let h1 = take(buffer);
+        assert_eq!(h1.len(), 40);
+        let mut buffer = LpqBuffer::default();
+        assert_eq!(
+            lpq_leanpcs_statement_of_hashes([&h1[..], &h1].concat().as_ptr(), 2, &mut buffer),
+            OK
+        );
+        let s11 = take(buffer);
+        assert_eq!(s11, statement(&[&c1, &c1]));
+        let merge = |first: &[u8], second: &[u8], out: &mut *mut _| {
+            lpq_aggregate_create(
+                [parent].as_ptr(),
+                1,
+                null,
+                0,
+                null,
+                0,
+                null,
+                0,
+                first.as_ptr(),
+                first.len() / 40,
+                second.as_ptr(),
+                second.len() / 40,
+                out,
+            )
+        };
+        let mut merged = ptr::null_mut();
+        assert_eq!(merge(&h1, &h1, &mut merged), OK);
+        let mut published = [&s11[..], &s12, &s1];
+        published.sort_unstable();
+        assert_eq!(leanpcs_statements(merged), published.concat());
+        lpq_aggregate_destroy(merged);
+        let count =
+            "aggregation failed: invalid input: a merge takes two leanPCS statements of at \
+                     most 255 claims together";
+        assert_error(merge(&h1, &[], &mut rejected), count);
+        assert_error(merge(&[], &[], &mut rejected), count);
+        assert_error(
+            merge(&h1, &[0; 40], &mut rejected),
+            "aggregation failed: invalid input: a merged leanPCS statement is not a child's",
+        );
+        // A null first list is no merge, and takes nothing else.
+        for (first_count, second, second_count) in [(1, null, 0), (0, h1.as_ptr(), 0), (0, null, 1)]
+        {
+            let code = lpq_aggregate_create(
+                [parent].as_ptr(),
+                1,
+                null,
+                0,
+                null,
+                0,
+                null,
+                0,
+                null,
+                first_count,
+                second,
+                second_count,
+                &mut rejected,
+            );
+            assert_error(
+                code,
+                "invalid input: a null leanPCS merge first list takes no count and no second list",
+            );
+        }
         let s2 = statement(&[&c2]);
         let code = create_only(&s2, &mut rejected);
         let mut error = LpqBuffer::default();
@@ -830,11 +929,11 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
             "leanPCS opening proof 2 does not verify",
         );
 
-        // The limit: 16 claims in the statement.
+        // The limit: 16 raw opening proofs.
         let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1); 17]);
         assert_error(
             create(&[], &leanpcs_opening_proofs, &mut rejected),
-            "a leanPCS statement takes 1 to 16 claims, got 17",
+            "a raw leanPCS statement takes at most 16 claims, got 17",
         );
 
         // A buffer that ends early, a forged length, a claim without its opening proof, and bytes that
@@ -874,6 +973,7 @@ fn the_header_states_the_limits_of_the_library() {
             "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
             leanpcs::MAX_CLAIMS_PER_STATEMENT,
         ),
+        ("LPQ_LEANPCS_MAX_RAW_CLAIMS", leanpcs::MAX_RAW_CLAIMS),
     ] {
         let define = format!("#define {name} {value}");
         assert!(header.lines().any(|line| line == define), "{define}");
@@ -1041,6 +1141,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
                 &mut aggregate,
             );
             assert_error(code, "leanXMSS records length overflow");
@@ -1052,6 +1156,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             one,
             1 << 62,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
             ptr::null(),
             0,
             &mut aggregate,
@@ -1072,6 +1180,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             0,
             ptr::null(),
             0,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
             &mut aggregate,
         );
         assert_error(code, "leanXMSS claims length overflow");
@@ -1082,6 +1194,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 one,
                 count,
                 null,
+                0,
+                ptr::null(),
+                0,
+                ptr::null(),
                 0,
                 ptr::null(),
                 0,
@@ -1126,6 +1242,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
                 0,
                 ptr::null(),
                 0,
+                ptr::null(),
+                0,
+                ptr::null(),
+                0,
                 &mut aggregate,
             );
             assert_error(
@@ -1135,7 +1255,21 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
         }
         // The leanPCS inputs: a null buffer, a statement count whose byte length wraps, and words
         // whose count is refused before any is read.
-        let code = lpq_aggregate_create(ptr::null(), 0, null, 0, null, 0, null, 5, &mut aggregate);
+        let code = lpq_aggregate_create(
+            ptr::null(),
+            0,
+            null,
+            0,
+            null,
+            0,
+            null,
+            5,
+            ptr::null(),
+            0,
+            ptr::null(),
+            0,
+            &mut aggregate,
+        );
         assert_error(
             code,
             "leanPCS opening proofs must not be null when its length is non-zero",
@@ -1189,6 +1323,10 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
             null,
             0,
             null,
+            0,
+            ptr::null(),
+            0,
+            ptr::null(),
             0,
             ptr::null(),
             0,

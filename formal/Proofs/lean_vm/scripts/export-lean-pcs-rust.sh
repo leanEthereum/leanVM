@@ -20,8 +20,8 @@
 #                  `FLIPS`).
 #
 # `statement.bin`, at the top of the directory: the statement (`lean_pcs::statement`) of the first two sizes'
-# claims, or of the only one, 40 bytes. `statement6.bin` and `statement16.bin`: those of 6 and 16 copies of the first
-# size's claim.
+# claims, or of the only one, 40 bytes. `statement6.bin` and `statement255.bin`: those of 6 and 255 copies of the
+# first size's claim, 255 the most.
 #
 # Every opening proof is verified by the Rust before it is written. Requires `cargo`.
 set -euo pipefail

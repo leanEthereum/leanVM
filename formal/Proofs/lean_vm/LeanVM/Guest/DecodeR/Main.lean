@@ -27,7 +27,8 @@ argument:
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the raw
   leanPCS statement's claims (`rawLeanPcsClaimsR`: its claims and opening proofs off its check's frame,
-  `leanPcsWitR`), the direct DA check (`daOptR`), the batching's hints (`aggHintsR`).
+  `leanPcsWitR`), the merge's claim hashes (`mergeOptR`: off its call's frame, `mergeHashesR`), the
+  direct DA check (`daOptR`), the batching's hints (`aggHintsR`).
 
 The specification reads the memory through the reader of the dictionary's memory
 (`(rdR d L)`, the one `decodeR` reads).
@@ -39,6 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Gue
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier LeanVM.Guest.Located
 open LeanVM.Node LeanVM.Protocol
 open LeanVM.Protocol.Compile (Bytes Proof)
+open _root_.LeanPcs (ClaimHash)
 
 @[expose] public section
 
@@ -423,10 +425,21 @@ def rawLeanPcsClaimsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K 
       [mw T d L (val% «main» "pc_table") * gen ^ (6 * slotIn tp.1 tp.2 base), tabsR T d L] [])
   else []
 
+/-- **The merge's claim hashes** (`decWit`'s `leanPcsMerge`), if `n_merge = g`: the hashes off the
+frame of its `merge_lean_pcs_statements` call (`mergeHashesR`), on the slot of its mark `base` in the
+leanPCS region's table `tp` (`mergeArgs`). -/
+def mergeOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tp : Array ℕ × Array ℕ) (base : ℕ) : Option (List ClaimHash × List ClaimHash) :=
+  if gLogR d dl₀ (mw T d L (val% «main» "n_merge")) = 1 then
+    some (mergeHashesR T d L (frR d (fn_idx% «merge_lean_pcs_statements»)
+      [mw T d L (val% «main» "pc_table") * gen ^ (6 * slotIn tp.1 tp.2 base), mw T d L (val% «main» "pc_table"),
+        mw T d L (val% «main» "pc_last_g"), mw T d L (val% «main» "child_marks_g"), tabsR T d L] []))
+  else none
+
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
     Option (DaClaim × LeanVM.Da.MatrixWitness) :=
-  if gLogR d dl₀ (mw T d L (val% «main» "meta[10]")) = 1 then
+  if gLogR d dl₀ (mw T d L (val% «main» "n_direct_da")) = 1 then
     some (⟨Main.digestOfCells (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1")),
         mw T d L (val% «main» "z")⟩,
       dvWitR T d L dl₀ (frR d (fn_idx% da_verify) [tabsR T d L]

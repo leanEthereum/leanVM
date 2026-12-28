@@ -2,11 +2,14 @@
 
 use crate::LeanPcsClaim;
 
-/// The most claims in a statement.
-pub const MAX_CLAIMS_PER_STATEMENT: usize = 16;
+/// The most claims in a statement: their count is one byte.
+pub const MAX_CLAIMS_PER_STATEMENT: usize = 255;
 
-/// The bytes of a [`statement`].
+/// The bytes of a [`statement`] and of a [`claim_hash`].
 pub const STATEMENT_BYTES: usize = 40;
+
+/// A claim's hash, what a statement hashes of it ([`claim_hash`]).
+pub type ClaimHash = [u8; STATEMENT_BYTES];
 
 /// The tag of a claim's hash in a statement.
 pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
@@ -31,20 +34,28 @@ fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
     crate::shake256_320(&[&tag32(tag), x].concat()).0
 }
 
-/// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k || k)`, where
-/// `c_i = h40("leanPCS-claim", claim_i.encode())` and `k` is the count, one byte. `None` for no claim or more than
-/// [`MAX_CLAIMS_PER_STATEMENT`]. It does not check the claims.
+/// A claim's hash, `h40("leanPCS-claim", claim.encode())`.
+pub fn claim_hash(claim: &LeanPcsClaim) -> ClaimHash {
+    h40(CLAIM_TAG, &claim.encode())
+}
+
+/// The statement of the claims whose hashes are `hashes`, in order and with duplicates: `h40("leanPCS-statement", c_1
+/// || ... || c_k || k)`, where `c_i` is the hash of claim `i` and `k` is the count, one byte. `None` for no hash or
+/// more than [`MAX_CLAIMS_PER_STATEMENT`].
+pub fn statement_of_hashes(hashes: &[ClaimHash]) -> Option<[u8; STATEMENT_BYTES]> {
+    let count = u8::try_from(hashes.len()).ok().filter(|&count| count > 0)?;
+    Some(h40(STATEMENT_TAG, &[hashes.as_flattened(), &[count]].concat()))
+}
+
+/// The statement of `claims`, that of their hashes ([`statement_of_hashes`]). It does not check the claims.
 pub fn statement<'a>(
     claims: impl IntoIterator<Item = &'a LeanPcsClaim, IntoIter: ExactSizeIterator>,
 ) -> Option<[u8; STATEMENT_BYTES]> {
     let claims = claims.into_iter();
-    let count = claims.len();
-    if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&count) {
+    if claims.len() > MAX_CLAIMS_PER_STATEMENT {
         return None;
     }
-    let mut input: Vec<u8> = claims.flat_map(|claim| h40(CLAIM_TAG, &claim.encode())).collect();
-    input.push(count as u8);
-    Some(h40(STATEMENT_TAG, &input))
+    statement_of_hashes(&claims.map(claim_hash).collect::<Vec<_>>())
 }
 
 #[cfg(test)]
@@ -84,8 +95,16 @@ mod tests {
             "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52"
         );
         assert_eq!(
-            hex(&statement(&[second, first]).unwrap()),
+            hex(&statement(&[second.clone(), first.clone()]).unwrap()),
             "c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131"
+        );
+        // The most claims, alternating: 255, the count byte's largest value.
+        let hashes: Vec<_> = (0..MAX_CLAIMS_PER_STATEMENT)
+            .map(|i| claim_hash(if i % 2 == 0 { &first } else { &second }))
+            .collect();
+        assert_eq!(
+            hex(&statement_of_hashes(&hashes).unwrap()),
+            "1cb90333866efb5896e9db580b57c5a66e2f94df7c94e0d04f4c141dc3ddce7cabfdbcbceb7b70f6"
         );
         // Claims of 7, 24 and 32 variables, zero but for the version and the number of variables.
         for (n, hash) in [
@@ -124,6 +143,9 @@ mod tests {
         let [first, _] = claims();
         assert_eq!(statement(&[]), None);
         assert!(statement(&vec![first.clone(); MAX_CLAIMS_PER_STATEMENT]).is_some());
-        assert_eq!(statement(&vec![first; MAX_CLAIMS_PER_STATEMENT + 1]), None);
+        assert_eq!(statement(&vec![first.clone(); MAX_CLAIMS_PER_STATEMENT + 1]), None);
+        let hash = claim_hash(&first);
+        assert_eq!(statement_of_hashes(&[]), None);
+        assert_eq!(statement_of_hashes(&[hash; MAX_CLAIMS_PER_STATEMENT + 1]), None);
     }
 }

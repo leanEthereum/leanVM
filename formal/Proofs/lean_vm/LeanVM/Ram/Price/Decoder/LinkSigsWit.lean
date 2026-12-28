@@ -297,20 +297,20 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
     (L : MemoryImage κ) : daOptRC.price T d L dl₀ pdl₀ ≤ 1951000000 + 2 * Dl := by
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := tabsR_le h hT L
-  have := gLogR_le (h L) (mw T d L (val% «main» "meta[10]"))
-  have := gLogR_lt d dl₀ (mw T d L (val% «main» "meta[10]"))
+  have := gLogR_le (h L) (mw T d L (val% «main» "n_direct_da"))
+  have := gLogR_lt d dl₀ (mw T d L (val% «main» "n_direct_da"))
   have := fr_le (h L) (fn_idx% da_verify) [tabsR T d L]
       [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"),
         mw T d L (val% «main» "z")] (w := 4) rfl
     (by omega)
   have := dvWit_le h hT L (frR d (fn_idx% da_verify) [tabsR T d L] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
   have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
-  have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[10]")))
+  have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L (val% «main» "n_direct_da")))
     (b := 1) (by omega) (by omega) (by decide)
   rw [daOptRC.price_eq]
   bound_by [hmw]
-  generalize op .equal (gLogR d dl₀ (mw T d L (val% «main» "meta[10]"))) 1 = y at *
-  generalize gLogR d dl₀ (mw T d L (val% «main» "meta[10]")) = g7 at *
+  generalize op .equal (gLogR d dl₀ (mw T d L (val% «main» "n_direct_da"))) 1 = y at *
+  generalize gLogR d dl₀ (mw T d L (val% «main» "n_direct_da")) = g7 at *
   by_cases hg : g7 = 1
   · simp only [hg, ↓reduceIte]
     link_norm
@@ -392,7 +392,8 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 /-! ## The witness -/
 
 /-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
-the walks `outs`, its raw leanPCS statement's claims at most `P`: linear in its children, their
+the walks `outs`, its raw leanPCS statement's claims at most `P`, its merge's claim hashes at most
+`Mg`: linear in its children, their
 claims and leanPCS statements and its raw signature checks (`main`'s words `meta[2]` and
 `meta[5]`). -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
@@ -401,13 +402,17 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg)
     (hP : rawLeanPcsClaimsRC.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) ≤ P) :
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) ≤ P) {Mg : ℕ}
+    (hM : mergeOptRC.price T d L dl₀ pdl₀ (regionsR T d L dl₀).2.2
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[8]"))) ≤ Mg) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
       Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
         kidLeanPcsClaims (decWitR T d L dl₀ outs).children * kidLeanPcs +
         outs.length * (1090500 + 2 * Dl) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) * 3850000 +
-        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + 1951300000 + 7 * Dl := by
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) * 5785000 + P + Mg + 1951310000 + 9 * Dl := by
   obtain ⟨hrx, hrs, hrp⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
@@ -416,6 +421,9 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have h8 := gLogR_lt d dl₀ (mw T d L (val% «main» "meta[8]"))
   have := Ext.op_le_word (o := .add) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[2]")))
     (b := gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) (by omega) (by omega)
+  have := Ext.op_le_word (o := .add) (a := gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
+      gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
+    (b := gLogR d dl₀ (mw T d L (val% «main» "meta[8]"))) (by omega) (by omega)
   have := kids_le h hT L hrx hrs hrp (pdl₀ := pdl₀) outs 0 (by omega)
   have := rawXmss_le h hT L (length_rawXArgsR (d := d) T L)
     (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1 (by omega)
@@ -437,14 +445,14 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have : (mwList T d L [val% «main» "meta[5]", val% «main» "lean_sphincs_last_g",
     val% «main» "sp_marks", val% «main» "lean_sphincs_table"]).length = 4 := by
     simp [mwList, length_fwList]
-  have := mwList_le (h L) hT.main [(val% «main» "meta[9]"), (val% «main» "child_pi"),
+  have := mwList_le (h L) hT.main [(val% «main» "n_children"), (val% «main» "child_pi"),
     (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt")]
     (by simp)
-  have := fr_le (h L) (fn_idx% aggregate_claims) (mwList T d L [(val% «main» "meta[9]"),
+  have := fr_le (h L) (fn_idx% aggregate_claims) (mwList T d L [(val% «main» "n_children"),
     (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"),
     (val% «main» "defer_stmt")]) [] (w := 5) (by simp [mwList, length_fwList]) (by omega)
   have := aggHints_le h hT L
-    (frR d (fn_idx% aggregate_claims) (mwList T d L [(val% «main» "meta[9]"),
+    (frR d (fn_idx% aggregate_claims) (mwList T d L [(val% «main» "n_children"),
       (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"),
       (val% «main» "defer_stmt")]) [])
   rw [decWitRC.price_eq, rawXArgsR.c0.price_eq, rawSArgsR.c0.price_eq]

@@ -3,7 +3,7 @@
 
   What `main` asks of its raw signature checks, and the witness decoder: the children, the raw
   signatures with their claims read from each check's claim cells, the raw leanPCS statement's
-  claims and opening proofs, the direct DA check's matrix, the batching's hints.
+  claims and opening proofs, the merge's claim hashes, the direct DA check's matrix, the batching's hints.
 -/
 
 module
@@ -31,6 +31,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
   witness's raw signatures.
 * `rawLeanPcsClaims`: the claims and opening proofs `wP` names at the raw leanPCS check's words, none without
   a raw statement.
+* `leanPcsMergeOf`: the claim hashes `wM` names at the merge's words (`mergeArgs`), none without a merge.
 * `decWit`: the witness.
 -/
 
@@ -108,23 +109,33 @@ noncomputable def rawLeanPcsClaims (rd : Reader) (σ : Val) (wP : List E → Lis
     List OpenedLeanPcsClaim :=
   if nRawP σ = 1 then wP (leanPcsArgs rd σ) else []
 
+/-- **The merge's claim hashes**: those `wM` names at its `merge_lean_pcs_statements` call's words
+(`mergeArgs`), none without a merge. -/
+noncomputable def leanPcsMergeOf (rd : Reader) (σ : Val)
+    (wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash) :
+    Option (List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash) :=
+  if nMerge σ = 1 then some (wM (mergeArgs rd σ)) else none
+
 /-- **The witness**: the children, the raw checks by their marks as signatures, the raw leanPCS
-statement's claims, the matrix `da_verify` checks with the claim it returns, the batching's
+statement's claims, the merge's claim hashes, the matrix `da_verify` checks with the claim it returns, the batching's
 hints. -/
 noncomputable def decWit (σ : Val) (rd : Reader)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
-    (wP : List E → List OpenedLeanPcsClaim) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+    (wP : List E → List OpenedLeanPcsClaim)
+    (wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash)
+    (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   { children := (List.range (nKids σ)).map (decKid rd σ wV)
     xmssSignatures := (List.range (nRawX σ)).map (rawXmss σ wX)
     sphincsSignatures := (List.range (nRawS σ)).map (rawSphincs σ wS)
     leanPcsClaims := rawLeanPcsClaims rd σ wP
+    leanPcsMerge := leanPcsMergeOf rd σ wM
     daMatrix := if nDirect σ = 1 then
       some (dvClaim σ, wD [tabsW σ]
         [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
       else none
-    batchingHints := wA [σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "child_pi")),
+    batchingHints := wA [σ (.n (val% «main» "n_children")), σ (.n (val% «main» "child_pi")),
       σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")),
       σ (.n (val% «main» "defer_stmt"))] }
 

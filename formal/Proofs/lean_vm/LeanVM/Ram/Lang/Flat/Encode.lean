@@ -328,6 +328,20 @@ theorem flatDaMatrix_eq (o : Option (DaClaim × Da.MatrixWitness)) (tail : List 
     rw [encode_some, encode_prod, encode_daClaim, encode_matrixWitness]
     simp only [List.append_assoc, List.cons_append]
 
+/-- The merge's claim hashes, if any: `0`, or `1` and its two lists, each its length and its hashes'
+bytes. -/
+def flatMerge : Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash) → List ℕ → List ℕ
+  | none, tail => 0 :: tail
+  | some (a, b), tail => 1 :: a.length :: flatLeanPcsStatements a (b.length :: flatLeanPcsStatements b tail)
+
+theorem flatMerge_eq (o : Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash)) (tail : List ℕ) :
+    flatMerge o tail = encode o ++ tail := by
+  match o with
+  | none => rfl
+  | some (a, b) =>
+    rw [flatMerge, flatLeanPcsStatements_eq, flatLeanPcsStatements_eq, encode_some, encode_prod]
+    simp only [List.append_assoc, List.cons_append]
+
 /-- The batching's hints: the rounds' messages, the final value. -/
 def flatHints (h : BatchingHints) (tail : List ℕ) : List ℕ :=
   h.sumcheckMessages.length :: flatEPairs h.sumcheckMessages (flatE h.finalBytecodeValue tail)
@@ -336,18 +350,18 @@ theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     flatHints h tail = encode h ++ tail := by
   rw [flatHints, flatE_eq, flatEPairs_eq, encode_batchingHints, List.append_assoc]
 
-/-- A node's witness: its children, its raw signatures, its raw leanPCS statement's claims, its DA
-matrix, its hints. -/
+/-- A node's witness: its children, its raw signatures, its raw leanPCS statement's claims, its
+merge's claim hashes, its DA matrix, its hints. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
         (w.leanPcsClaims.length :: flatLeanPcsOpeningProofs w.leanPcsClaims
-          (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail)))))
+          (flatMerge w.leanPcsMerge (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatLeanPcsOpeningProofs_eq, flatSphincsRaws_eq,
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatMerge_eq, flatLeanPcsOpeningProofs_eq, flatSphincsRaws_eq,
     flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]

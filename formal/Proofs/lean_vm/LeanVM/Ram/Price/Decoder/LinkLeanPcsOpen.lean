@@ -728,18 +728,18 @@ theorem leanPcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
       (leanPcsWitR T d L fo).length * (openingProofM cW + 108000) + 3 * cW + 12000 := by
   have hs : LeanPcs.siteWordM = 2800 := rfl
   have e1 := LeanPcs.siteWords_le h fo hT.leanPcsWords (k := 0) (n := 3) (by omega)
-  have hmax : Guest.B1.LeanPcs.leanPcsMaxClaims = 16 := rfl
+  have hmax : Guest.B1.LeanPcs.leanPcsMaxRaw = 16 := rfl
   rw [leanPcsWitRC.price_eq]
   have hlen : (leanPcsWitR T d L fo).length =
-      logGTR d ((siteWords d L fo T.leanPcsWords 0 3).getD 2 0) Guest.B1.LeanPcs.leanPcsMaxClaims + 1 := by
+      logGTR d ((siteWords d L fo T.leanPcsWords 0 3).getD 2 0) Guest.B1.LeanPcs.leanPcsMaxRaw + 1 := by
     unfold leanPcsWitR
     exact length_leanPcsOpeningProofsR T d L _ _ _ 0
   rw [hlen]
   generalize siteWords d L fo T.leanPcsWords 0 3 = vw
-  have hlg := logGTR_lt d (vw.getD 2 0) (b := Guest.B1.LeanPcs.leanPcsMaxClaims) (by decide)
-  have eL := logGTR_le h (vw.getD 2 0) (b := Guest.B1.LeanPcs.leanPcsMaxClaims) (by decide)
+  have hlg := logGTR_lt d (vw.getD 2 0) (b := Guest.B1.LeanPcs.leanPcsMaxRaw) (by decide)
+  have eL := logGTR_le h (vw.getD 2 0) (b := Guest.B1.LeanPcs.leanPcsMaxRaw) (by decide)
   have e2 := leanPcsOpeningProofsR_le h hT (vw.getD 0 0) (vw.getD 1 0)
-    (logGTR d (vw.getD 2 0) Guest.B1.LeanPcs.leanPcsMaxClaims + 1) 0 (by omega)
+    (logGTR d (vw.getD 2 0) Guest.B1.LeanPcs.leanPcsMaxRaw + 1) 0 (by omega)
   bound_ops
   link_norm
   link_omega

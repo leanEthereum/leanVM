@@ -22,14 +22,14 @@ import Mathlib.Data.List.GetD
 For a statement `s` held by a witness `w` under the IV `iv`:
 
 * the counts of `meta` are the declared lists' lengths, their regions' duplicates (`xPlan`, `sPlan`, `pPlan`), the raw
-  signatures and the raw leanPCS statement, the children, whether a DA matrix is checked; `da_pick` the slot of
+  signatures, the raw leanPCS statement and the merged one, the children, whether a DA matrix is checked; `da_pick` the slot of
   `da_digests` the node publishes (`daPick`);
-* `hW c`: the running count before child `c`, the raw claims first, then each child's claims
+* `hW c`: the running count before child `c`, the raw claims and the merged statement first, then each child's claims
   (its leanXMSS claims, its leanSPHINCS claims, its leanPCS statements);
 * the tables hold the declared claims then the duplicates, a slot (`slotRows`) its claim's five cells
   (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`, a leanPCS statement's `leanPcsStatementCells`) then `MARK`
   times `g` to the global index of the claim that takes it (`hMarkX`, `hMarkS`, `hMarkP`): the claims are numbered
-  the raw leanXMSS ones, the raw leanSPHINCS ones, the raw leanPCS statement, then child by child; `da_digests`
+  the raw leanXMSS ones, the raw leanSPHINCS ones, the raw leanPCS statement, the merged one, then child by child; `da_digests`
   the children's DA digests
   then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
   deferred claims;
@@ -64,6 +64,27 @@ def hRawS (_ : NodeStatement) (w : NodeWitness) : List (LeanSphincsClaim × Sphi
 def hRawP (_ : NodeStatement) (w : NodeWitness) : List (LeanPcs.Statement × List OpenedLeanPcsClaim) :=
   w.rawLeanPcs
 
+/-- The merged leanPCS statement, if there is one (`NodeWitness.mergedLeanPcs`). -/
+def hMergeP (_ : NodeStatement) (w : NodeWitness) : List LeanPcs.Statement :=
+  w.mergedLeanPcs.toList
+
+/-- **The raw leanPCS statement's claims are the witness's.** -/
+theorem rawLeanPcs_snd {w : NodeWitness} {raw : LeanPcs.Statement × List OpenedLeanPcsClaim} (h : raw ∈ w.rawLeanPcs) :
+    raw.2 = w.leanPcsClaims := by
+  unfold NodeWitness.rawLeanPcs at h
+  generalize LeanPcs.statement (w.leanPcsClaims.map (·.claim)) = st at h
+  cases st with
+  | none => simp at h
+  | some st => simp at h; rw [h]
+
+/-- **A node within the deployed limits has at most `maxRawLeanPcsClaims` raw leanPCS claims**: each
+weighs `12500` of the budget's `200000`. -/
+theorem leanPcsClaims_le {s : NodeStatement} {w : NodeWitness} (hl : LeanVM.Guest.GuestLimits s w) : w.leanPcsClaims.length ≤ maxRawLeanPcsClaims := by
+  have h := hl.withinBudget
+  unfold nodeWeight nodeBudget at h
+  unfold maxRawLeanPcsClaims
+  omega
+
 /-- Child `c`'s claims' counts. -/
 def hEx (c : ℕ) : ℕ := (w.children.map (·.statement.claims.xmss.length)).getD c 0
 def hEs (c : ℕ) : ℕ := (w.children.map (·.statement.claims.sphincs.length)).getD c 0
@@ -71,7 +92,7 @@ def hEp (c : ℕ) : ℕ := (w.children.map (·.statement.claims.leanPcs.length))
 
 /-- **The running count before child `c`.** -/
 def hW : ℕ → ℕ
-  | 0 => (hRawX s w).length + (hRawS s w).length + (hRawP s w).length
+  | 0 => (hRawX s w).length + (hRawS s w).length + (hRawP s w).length + (hMergeP s w).length
   | c + 1 => hW c + (hEx w c + hEs w c + hEp w c)
 
 /-! ## Marks -/
@@ -104,11 +125,13 @@ def hMarkS (k : ℕ) : ℕ :=
   else let p := segOf (w.children.map (·.statement.claims.sphincs.length)) (k - (hRawS s w).length)
     hW s w p.1 + hEx w p.1 + (if hMonoS s w p.1 then 0 else p.2)
 
-/-- The leanPCS region's: the raw statement after the raw signatures, a child's after its leanXMSS and
-leanSPHINCS claims. -/
+/-- The leanPCS region's: the raw statement then the merged one after the raw signatures, a child's
+after its leanXMSS and leanSPHINCS claims. -/
 def hMarkP (k : ℕ) : ℕ :=
-  if k < (hRawP s w).length then (hRawX s w).length + (hRawS s w).length + k
-  else let p := segOf (w.children.map (·.statement.claims.leanPcs.length)) (k - (hRawP s w).length)
+  if k < (hRawP s w).length + (hMergeP s w).length then (hRawX s w).length + (hRawS s w).length + k
+  else
+    let p := segOf (w.children.map (·.statement.claims.leanPcs.length))
+      (k - ((hRawP s w).length + (hMergeP s w).length))
     hW s w p.1 + hEx w p.1 + hEs w p.1 + (if hMonoP s w p.1 then 0 else p.2)
 
 /-- **A claim table's words**: at slot `t`, its claim's cells `f`, then its mark `mk t`. -/
@@ -151,6 +174,7 @@ def hData : MainData where
   npc := s.claims.leanPcs.length
   npd := (pPlan s w).duplicates.length
   nrp := (hRawP s w).length
+  nm := (hMergeP s w).length
   nc := w.children.length
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w

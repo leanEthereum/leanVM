@@ -24,7 +24,7 @@ import LeanVM.Facts.NodeRelation
 # `verify_lean_pcs_statement`: the interface
 
 `verify_lean_pcs_statement(slot, tabs)` checks one raw leanPCS statement: it reads a count of `1` to
-`LEAN_PCS_MAX_CLAIMS` claims, reads each claim's bytes and verifies its opening proof as
+`LEAN_PCS_MAX_RAW_CLAIMS` claims, reads each claim's bytes and verifies its opening proof as
 `LeanPcs.verify` does, and writes the statement of the claims' bytes to the three cells at `slot`,
 the first three of a statement's five in the leanPCS table, `main` writing the other two
 (`leanPcsWritten`). `main` reads this module alone of leanPCS's: what a call establishes
@@ -42,6 +42,10 @@ open LeanVM.Node
 
 /-- `LEAN_PCS_MAX_CLAIMS`: the most claims of a statement. -/
 abbrev leanPcsMaxClaims : ℕ := guest_const% LEAN_PCS_MAX_CLAIMS
+
+/-- `LEAN_PCS_MAX_RAW_CLAIMS`: the most claims of a raw statement, whose opening proofs a node
+verifies. -/
+abbrev leanPcsMaxRaw : ℕ := guest_const% LEAN_PCS_MAX_RAW_CLAIMS
 
 /-- **The cells `verify_lean_pcs_statement` writes at a slot**: the first three of a statement's
 five (`Prover.leanPcsStatementCells`), its `40` bytes then eight zero bytes. -/
@@ -74,12 +78,13 @@ theorem length_leanPcsWritten (st : LeanPcs.Statement) : (leanPcsWritten st).len
 
 /-- **What a `verify_lean_pcs_statement(slot, tabs)` call establishes for the claims `w`**, each its
 bytes with its opening proof: the three cells at `slot` are the first three cells of the statement
-of the claims' bytes, in order, and every opening proof is accepted. -/
+of the claims' bytes, in order, every opening proof is accepted, and there are at most
+`maxRawLeanPcsClaims` claims. -/
 def LeanPcsStatementOut (rd : Reader) (slot : E) (w : List OpenedLeanPcsClaim) : Prop :=
   ∃ st : LeanPcs.Statement,
     LeanPcs.statement (w.map (·.1)) = some st ∧
     ReadsAt rd slot (leanPcsWritten st) ∧
-    ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true
+    (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) ∧ w.length ≤ LeanVM.Node.maxRawLeanPcsClaims
 
 /-- **What `verify_lean_pcs_statement`'s callers establish**: the bit-window table and the split
 tables at `tabs` (`exponent_tables`' last sections, `main`'s `tabs = g_squares · g^WIN_TAB_AT`). The

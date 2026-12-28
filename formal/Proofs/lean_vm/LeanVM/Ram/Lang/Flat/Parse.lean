@@ -484,12 +484,12 @@ instance : Parse OpenedLeanPcsClaim where
   parse := parseOpenedLeanPcsClaim
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A node's witness: the children, the signatures, the raw leanPCS statement's claims, the DA
-matrix, the batching's hints. -/
+/-- A node's witness: the children, the signatures, the raw leanPCS statement's claims, the merge's
+claim hashes, the DA matrix, the batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
-  via (fun w : NodeWitness ↦ (((((w.children, w.xmssSignatures), w.sphincsSignatures),
-      w.leanPcsClaims), w.daMatrix), w.batchingHints)) fun y ↦
-    ⟨y.1.1.1.1.1, y.1.1.1.1.2, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
+  via (fun w : NodeWitness ↦ ((((((w.children, w.xmssSignatures), w.sphincsSignatures),
+      w.leanPcsClaims), w.leanPcsMerge), w.daMatrix), w.batchingHints)) fun y ↦
+    ⟨y.1.1.1.1.1.1, y.1.1.1.1.1.2, y.1.1.1.1.2, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeWitness where
   parse := parseNodeWitness

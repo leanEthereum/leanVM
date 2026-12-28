@@ -250,17 +250,28 @@ fn rejects_bytes_that_are_not_a_claim() {
 }
 
 #[test]
-fn a_statement_takes_1_to_16_claims() {
+fn a_statement_takes_1_to_255_claims() {
     let claim = OPENING_PROOFS[0].0.clone();
-    for count in [0, 17] {
+    for count in [0, 256] {
         let error = leanpcs::statement(&vec![claim.clone(); count]).unwrap_err();
         assert_eq!(error, Error::LeanpcsClaimCount { count });
         assert_eq!(
             error.to_string(),
-            format!("a leanPCS statement takes 1 to 16 claims, got {count}")
+            format!("a leanPCS statement takes 1 to 255 claims, got {count}")
         );
     }
-    leanpcs::statement(&vec![claim; leanpcs::MAX_CLAIMS_PER_STATEMENT]).unwrap();
+    let most = vec![claim.clone(); leanpcs::MAX_CLAIMS_PER_STATEMENT];
+    let hashes = vec![leanpcs::claim_hash(&claim); leanpcs::MAX_CLAIMS_PER_STATEMENT];
+    assert_eq!(
+        leanpcs::statement(&most).unwrap(),
+        leanpcs::statement_of_hashes(&hashes).unwrap()
+    );
+    for count in [0, 256] {
+        assert_eq!(
+            leanpcs::statement_of_hashes(&vec![hashes[0]; count]),
+            Err(Error::LeanpcsClaimCount { count })
+        );
+    }
 }
 
 #[test]
@@ -269,7 +280,7 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     let [s12, s21, s1] = [S12, S21, S1].map(statement_of);
 
     // Opening proofs alone: the leaf proves the statement of their claims, not the claims.
-    let leaf = aggregate(&[], &[], &[], &[(c1.clone(), o1.clone()), (c2, o2)]).unwrap();
+    let leaf = aggregate(&[], &[], &[], &[(c1.clone(), o1.clone()), (c2, o2)], None).unwrap();
     assert_eq!(leaf.leanpcs_statements(), [s12]);
     assert_eq!(
         (leaf.xmss_claims(), leaf.sphincs_claims()),
@@ -298,7 +309,7 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     // With a signature and a child: the statements are the union, sorted by their bytes.
     let key = xmss::SecretKey::pruned([8; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
-    let mixed = aggregate(&[&leaf], &[signed], &[], &[(c1, o1)]).unwrap();
+    let mixed = aggregate(&[&leaf], &[signed], &[], &[(c1, o1)], None).unwrap();
     assert!(s12 < s1);
     assert_eq!(mixed.leanpcs_statements(), [s12, s1]);
     assert_eq!(mixed.xmss_claims(), [(key.public_key(), MESSAGE)]);
@@ -307,17 +318,55 @@ fn aggregates_opening_proofs_alone_with_signatures_and_recursively() {
     assert_eq!(received.leanpcs_statements(), [s12, s1]);
 
     // Only one statement kept, and no signature claim.
-    let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], &[s1, s1]).unwrap();
+    let kept = aggregate_only(&[&mixed], &[], &[], &[], &[], &[], None, &[s1, s1]).unwrap();
     assert_eq!(kept.leanpcs_statements(), [s1]);
     assert_eq!(kept.xmss_claims(), []);
     Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s1]).unwrap();
 
     // A statement the inputs do not cover.
-    let uncovered = aggregate_only(&[&leaf], &[], &[], &[], &[], &[], &[s1]).unwrap_err();
+    let uncovered = aggregate_only(&[&leaf], &[], &[], &[], &[], &[], None, &[s1]).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
     );
+}
+
+#[test]
+fn merges_two_statements_of_the_children() {
+    let ((c1, o1), (c2, o2)) = opening_proofs();
+    let [s12, s11, s1, s2] = [S12, S11, S1, S2].map(statement_of);
+    let [h1, h2] = [&c1, &c2].map(leanpcs::claim_hash);
+    let first = aggregate(&[], &[], &[], &[(c1, o1)], None).unwrap();
+    let second = aggregate(&[], &[], &[], &[(c2, o2)], None).unwrap();
+
+    // The merged statement is that of the first's claims then the second's, beside the children's.
+    let merged = aggregate(&[&first, &second], &[], &[], &[], Some((&[h1], &[h2]))).unwrap();
+    assert_eq!(leanpcs::statement_of_hashes(&[h1, h2]).unwrap(), s12);
+    assert_eq!(merged.leanpcs_statements(), [s12, s1, s2]);
+    Aggregate::from_bytes(&merged.to_bytes(), &[], &[], &[s1, s2, s12]).unwrap();
+
+    // One statement twice, and only the merged one published.
+    let merge = Some((&[h1][..], &[h1][..]));
+    let twice = aggregate_only(&[&first], &[], &[], &[], &[], &[], merge, &[s11]).unwrap();
+    assert_eq!(twice.leanpcs_statements(), [s11]);
+
+    let count = "a merge takes two leanPCS statements of at most 255 claims together";
+    let not_a_child = "a merged leanPCS statement is not a child's";
+    let half = [h1; 128];
+    for (first_hashes, second_hashes, reason) in [
+        (&[][..], &[h1][..], count),
+        (&[h1], &[], count),
+        (&half, &half, count),
+        (&[h1], &[h2], not_a_child),
+        (&[h1, h1], &[h1], not_a_child),
+    ] {
+        let merge = Some((first_hashes, second_hashes));
+        let error = aggregate(&[&first], &[], &[], &[], merge).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("aggregation failed: invalid input: {reason}")
+        );
+    }
 }
 
 #[test]
@@ -328,27 +377,27 @@ fn a_repeated_statement_counts_once_and_a_dropped_one_is_still_verified() {
     let second = [(c2, o2)];
 
     // The same statement raw and from a child: once in the result.
-    let child = aggregate(&[], &[], &[], &first).unwrap();
-    let twice = aggregate(&[&child], &[], &[], &first).unwrap();
+    let child = aggregate(&[], &[], &[], &first, None).unwrap();
+    let twice = aggregate(&[&child], &[], &[], &first, None).unwrap();
     assert_eq!(twice.leanpcs_statements(), [s1]);
 
     // `aggregate_only` keeps the statements it is given and drops the others.
-    let kept = aggregate_only(&[&child], &[], &[], &[], &[], &second, &[s2]).unwrap();
+    let kept = aggregate_only(&[&child], &[], &[], &[], &[], &second, None, &[s2]).unwrap();
     assert_eq!(kept.leanpcs_statements(), [s2]);
     Aggregate::from_bytes(&kept.to_bytes(), &[], &[], &[s2]).unwrap();
     // A dropped statement's opening proofs are verified all the same.
     let forged = [(c1, tampered(&o1))];
-    let error = aggregate_only(&[&kept], &[], &[], &[], &[], &forged, &[s2]).unwrap_err();
+    let error = aggregate_only(&[&kept], &[], &[], &[], &[], &forged, None, &[s2]).unwrap_err();
     assert_eq!(error, Error::InvalidLeanpcsInput { index: 0 });
 }
 
 #[test]
 fn sixteen_opening_proofs_leave_no_room_in_the_size_budget() {
     // Refused by the prover before it proves anything.
-    let sixteen = vec![OPENING_PROOFS[0].clone(); leanpcs::MAX_CLAIMS_PER_STATEMENT];
+    let sixteen = vec![OPENING_PROOFS[0].clone(); leanpcs::MAX_RAW_CLAIMS];
     let key = xmss::SecretKey::pruned([9; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
-    let error = aggregate(&[], &[signed], &[], &sixteen).unwrap_err();
+    let error = aggregate(&[], &[signed], &[], &sixteen, None).unwrap_err();
     assert_eq!(
         error.to_string(),
         "aggregation failed: invalid input: the node exceeds the size budget"
@@ -364,17 +413,21 @@ fn rejects_an_invalid_raw_opening_proof_by_its_index() {
     //     leanpcs_opening_proofs[1]    valid
     //     leanpcs_opening_proofs[2]    (c1, o1 with a flipped bit)  -> rejected
     let forged = (c1.clone(), tampered(&o1));
-    let error = aggregate(&[], &[], &[], &[(c1, o1), (c2, o2), forged]).unwrap_err();
+    let error = aggregate(&[], &[], &[], &[(c1, o1), (c2, o2), forged], None).unwrap_err();
     assert_eq!(error, Error::InvalidLeanpcsInput { index: 2 });
     assert_eq!(error.to_string(), "leanPCS opening proof 2 does not verify");
 }
 
 #[test]
-fn rejects_more_opening_proofs_than_a_statement_takes() {
+fn rejects_more_than_16_opening_proofs() {
     // The count is checked before any opening proof is verified.
     let (first, _) = opening_proofs();
-    let error = aggregate(&[], &[], &[], &vec![first; 17]).unwrap_err();
-    assert_eq!(error, Error::LeanpcsClaimCount { count: 17 });
+    let error = aggregate(&[], &[], &[], &vec![first; 17], None).unwrap_err();
+    assert_eq!(error, Error::LeanpcsRawClaimCount { count: 17 });
+    assert_eq!(
+        error.to_string(),
+        "a raw leanPCS statement takes at most 16 claims, got 17"
+    );
 }
 
 #[test]

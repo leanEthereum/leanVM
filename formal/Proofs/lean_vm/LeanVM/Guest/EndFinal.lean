@@ -13,6 +13,7 @@ public import LeanVM.Guest.Located.ReplayUnfolds
 public import LeanVM.Guest.Located.Places
 public import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.B1.VerifySub.Sound
+import LeanVM.Guest.B1.LeanPcs.MergeStatement
 public import LeanVM.Guest.EndLoc
 import LeanVM.Guest.Binding
 import LeanVM.Guest.Start
@@ -139,19 +140,21 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
   rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, h0, h1⟩ := mainBodyP_of hv
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs bytecode_length
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs
+    B1.LeanPcs.mergeSoundW bytecode_length
     t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
-/-- **A node opens at most `LeanPcs.maxClaimsPerStatement` raw leanPCS claims**: on a valid
-execution of the guest, the decoded witness's raw claims are those of one statement at most. -/
+/-- **A node opens at most `Node.maxRawLeanPcsClaims` raw leanPCS claims**: on a valid execution
+of the guest, the decoded witness's raw claims are those of one statement at most, of at most
+`16` claims. -/
 theorem guest_rawLeanPcsCapped (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    (decode t.memory).witness.leanPcsClaims.length ≤ LeanPcs.maxClaimsPerStatement := by
+    (decode t.memory).witness.leanPcsClaims.length ≤ LeanVM.Node.maxRawLeanPcsClaims := by
   rw [decode_eq (logMemorySize_lt hv)]
   obtain ⟨hb, -, -⟩ := mainBodyP_of hv
   exact B1.Main.main_rawLeanPcsCapped_V hD.claimList hD.childClaimList
-    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs bytecode_length
+    (B1.VerifySub.verify_sub_sound_w bytecode) hD.leanPcs B1.LeanPcs.mergeSoundW bytecode_length
     t.memory.read (memOk_of hv) _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb
 

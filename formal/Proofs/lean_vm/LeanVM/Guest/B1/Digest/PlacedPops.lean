@@ -200,14 +200,34 @@ def popSD : Stmt → Option (Option (String × Dest))
   | .dispatch .. => some none
   | s => Main.Stmt.popS s
 
-/-- An atom, a call, a dispatch or a branch with empty arms. -/
+/-- An atom that hints nothing. -/
+def quietAtom : Stmt → Bool
+  | .atom (.hint _) => false
+  | .atom _ => true
+  | _ => false
+
+/-- An atom, a call, a dispatch or a branch whose arms are atoms that hint nothing. -/
 def flatND : Stmt → Bool
   | .atom _ => true
   | .call .. => true
   | .callIf .. => true
   | .dispatch .. => true
-  | .ite _ [] [] => true
+  | .ite _ z n => (z ++ n).all quietAtom
   | _ => false
+
+/-- Atoms that hint nothing pop nothing. -/
+theorem splice_atomsOf {rd : Reader} {σ : Val} : ∀ {l : List Stmt}, l.all quietAtom = true →
+    ∀ (es : List Ev) (ks : List (List Pop)), splice rd σ (B1.atomsOf l ++ es) ks = splice rd σ es ks
+  | [], _, _, _ => rfl
+  | s :: l, h, es, ks => by
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    match s, h.1 with
+    | .atom a, ha =>
+      rw [show B1.atomsOf (.atom a :: l) = .atom a :: B1.atomsOf l from rfl, List.cons_append, splice,
+        splice_atomsOf h.2]
+      cases a with
+      | hint x => cases ha
+      | _ => rfl
 
 /-- **A run of atoms, calls, dispatches and empty branches splices as its skeleton.** -/
 theorem splice_flatND {rd : Reader} {σ : Val} : ∀ (l : List Stmt), l.all flatND = true →
@@ -237,9 +257,14 @@ theorem splice_flatND {rd : Reader} {σ : Val} : ∀ (l : List Stmt), l.all flat
       show ks.headD [] ++ splice rd σ (l.flatMap (flEvs σ)) ks.tail = _
       rw [splice_flatND l h.2]
       rfl
-    | .ite c [] [], _ =>
-      rw [show flEvs σ (.ite c [] []) = [.inK c] by simp [flEvs, B1.atomsOf], List.singleton_append, splice,
-        splice_flatND l h.2]
+    | .ite c z n, hq =>
+      have hq' : (if σ c = 0 then z else n).all quietAtom = true := by
+        simp only [flatND, List.all_append, Bool.and_eq_true] at hq
+        split
+        · exact hq.1
+        · exact hq.2
+      rw [show flEvs σ (.ite c z n) = .inK c :: B1.atomsOf (if σ c = 0 then z else n) from rfl,
+        List.cons_append, splice, splice_atomsOf hq', splice_flatND l h.2]
       rfl
 
 /-- `r` frames splice their callees' entries in turn. -/

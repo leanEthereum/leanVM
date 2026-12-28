@@ -48,7 +48,7 @@ guest_fn leanPcsAbsorbPair (blk st : Word) : Unit := do
 /-- The state after log(pairs_g) pairs of blocks of the message cells at `msg`, from the zero state. Returns a pointer to that state and one to the cells after those blocks. -/
 guest_fn leanPcsAbsorb (msg pairsG : Word) : Ex × Ex := do
   assert log pairsG < LEAN_PCS_MAX_BLOCK_PAIRS + 1
-  let chain ← B.heapBuf LEAN_PCS_CHAIN_CELLS
+  let chain ← B.heapBufDyn (← val ((pairsG * GEN) ^ KECCAK_STATE))
   zeroState chain
   for xq in mul_range 1 pairsG carrying msg, chain do
     leanPcsAbsorbPair.call (msg * xq ^ 17) (chain * xq ^ KECCAK_STATE)
@@ -272,49 +272,53 @@ guest_fn leanPcsPack (lanes cells nG : Word) : Unit := do
     let packed ← val (lanes[(i * i : Ex)] + Y_TOWER * lanes[(i * i * GEN : Ex)])
     cells[i] := packed
 
-/-- What the hash of a statement of k claims needs: g to its whole cells of hashes, k's parity, g to the last lane, the block pairs and tail of its SHAKE256, and what it adds to the cell after the whole cells: the count byte k, at byte 8 when the last lane is alone in that cell, then SHAKE256's padding byte. The input, 33 + 40 k bytes, never ends on a block, so both are in the last block. Returns them in that order. -/
-inline_fn leanPcsStatementShape (k : Nat) : Ex × Nat × Ex × Ex × Ex × Nat := do
+/-- What the hash of a statement of k claims needs, for k from 1 to LEAN_PCS_PERIOD: g to its whole cells of hashes, k's parity, the block pairs and tail of its SHAKE256, and, after the whole cells, where the count byte goes, 2^(8 off) with off = 8 when the last lane is alone in that cell, and SHAKE256's padding byte after it. The input, 33 + 40 k bytes, never ends on a block, so both are in the last block. LEAN_PCS_PERIOD more claims add LEAN_PCS_PERIOD_PAIRS block pairs and LEAN_PCS_PERIOD_CELLS whole cells and keep the tail. Returns them in that order. -/
+inline_fn leanPcsStatementShape (k : Nat) : Ex × Nat × Ex × Ex × Nat × Nat := do
   let half := 5 * k / 2
   let whole := (33 + 40 * k) / 136
   let off := 8 * (k % 2)
   let j := 2 + half - 17 * whole / 2
-  return (GEN ^ half, k % 2, GEN ^ (5 * k - 1), GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), k * 2 ^ (8 * off) + 31 * 2 ^ (8 * off + 8))
+  return (GEN ^ half, k % 2, GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), 2 ^ (8 * off), 31 * 2 ^ (8 * off + 8))
 
-/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the first 40 bytes of SHAKE256 of the statement tag, the 40 k bytes and the count byte k, its five lanes written to slot[0..3] two a cell. -/
-guest_fn leanPcsStatement (hl slot ksel : Word) : Unit := do
+/-- The statement of k claims, ksel = g^(k - 1), from `hl`, the five lanes of each claim hash in order (K values): the first 40 bytes of SHAKE256 of the statement tag, the 40 k bytes and the count byte k, its five lanes written to out[0..3] two a cell. Its shape is arm r's plus m periods, k - 1 = LEAN_PCS_PERIOD m + r, g^m hinted. -/
+guest_fn leanPcsStatement (hl out ksel tabs : Word) : Unit := do
   assert log ksel < LEAN_PCS_MAX_CLAIMS
+  let periods ← hint_witness "lean_pcs_periods"  -- advice, pinned by the range checks of g^m and of the arm
+  assert log periods < LEAN_PCS_MAX_CLAIMS / LEAN_PCS_PERIOD + 1
+  let rsel ← val (ksel / periods ^ LEAN_PCS_PERIOD)
+  assert log rsel < LEAN_PCS_PERIOD
   -- Arms that are all inlined calls, as in `lean_pcs_claim`.
   B.keccakConsts true
-  vm_match log ksel into sh = [_, _, _, _, _, _] for i < LEAN_PCS_MAX_CLAIMS =>
-    let (halfG, odd, laneG, pairsG, sel, pad) ← leanPcsStatementShape (i + 1)
+  vm_match log rsel into sh = [_, _, _, _, _, _] for i < LEAN_PCS_PERIOD =>
+    let (halfG, odd, pairsG, sel, at_, pad) ← leanPcsStatementShape (i + 1)
     sh[1] := odd
+    sh[4] := at_
     sh[5] := pad
     sh[0] := Ex.act (val halfG)
-    sh[2] := Ex.act (val laneG)
-    sh[3] := Ex.act (val pairsG)
-    sh[4] := Ex.act (val sel)
-  let halfG := sh[0]
+    sh[2] := Ex.act (val pairsG)
+    sh[3] := Ex.act (val sel)
+  let halfG ← val (sh[0] * periods ^ LEAN_PCS_PERIOD_CELLS)
   let odd := sh[1]
-  let laneG := sh[2]
-  let pairsG := sh[3]
-  let sel := sh[4]
-  let pad := sh[5]
+  let pairsG ← val (sh[2] * periods ^ LEAN_PCS_PERIOD_PAIRS)
+  let sel := sh[3]
+  let kG ← val (ksel * GEN)
+  let pad ← val ((← byteRead tabs kG) * sh[4] + sh[5])
   -- The tag, the whole cells of the hashes, then the last lane, alone in its cell when k is odd, else a zero cell (`pad`, the count byte and the padding, is added to that cell).
-  let msg ← B.heapBuf (LEAN_PCS_STMT_CELLS + 3)
+  assert log halfG < LEAN_PCS_STMT_CELLS + 1
+  let msg ← B.heapBufDyn (← val (halfG * GEN ^ 3))
   msg[GEN ^ 0] := LEAN_PCS_STATEMENT_TAG_0
   msg[GEN] := LEAN_PCS_STATEMENT_TAG_1
-  assert log halfG < LEAN_PCS_STMT_CELLS + 1
   leanPcsPack.call hl (msg * GEN ^ 2) halfG
   let tail ← val (msg * halfG)
   vm_if odd == 1 then
-    tail[GEN ^ 2] := hl[laneG]
+    tail[GEN ^ 2] := hl[GEN ^ 4 * ksel ^ 5]
   else
     tail[GEN ^ 2] := 0
   let (d01, d23, d45) ← leanPcsShake.call msg pairsG sel pad
   let (l4, _l5) ← splitLimbs d45
-  slot[GEN ^ 0] := d01
-  slot[GEN] := d23
-  slot[GEN ^ 2] := l4
+  out[GEN ^ 0] := d01
+  out[GEN] := d23
+  out[GEN ^ 2] := l4
 
 end
 end LeanVM.Guest.Program

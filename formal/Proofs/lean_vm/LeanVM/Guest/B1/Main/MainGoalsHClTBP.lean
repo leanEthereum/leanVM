@@ -352,13 +352,13 @@ theorem kidTB_hPP (cert : FnId → V → ℕ) (hA : ChildDigestAny fs cert) (hMo
   have htab : ∀ rd, MemL rd (hLmain fs fp iv s w) → ReadsAt rd (gen ^ hP fs fp iv s w 2)
       (slotRows pCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates)) :=
     fun rd hM => (reads_buf fs fp iv s w hM).2.2.1
-  have hmark : ∀ j < (hKid s w c).ep, hMarkP s w (base (w.rawLeanPcs.map (·.1)) (w.children.map fun ch : Child ↦ ch.statement.claims.leanPcs) c + j) =
+  have hmark : ∀ j < (hKid s w c).ep, hMarkP s w (base (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList) (w.children.map fun ch : Child ↦ ch.statement.claims.leanPcs) c + j) =
       (hW s w c + hEx w c + hEs w c) + if hMonoP s w c then 0 else j :=
     fun j hj => kid_hMarkP_child hc (by rw [← hKid_ep hc]; exact hj)
   have hRt : ∀ k < (slotRows pCells (hSlotP s w) (s.claims.leanPcs ++ (pPlan s w).duplicates)).length,
       RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + k) :=
     fun k hk => region_buf fs fp iv s w (i := 2) (by omega) hk
-  have h := kidPlanTBP (fs := fs) (α := LeanPcs.Statement) cert hA hMo s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+  have h := kidPlanTBP (fs := fs) (α := LeanPcs.Statement) cert hA hMo s.claims.leanPcs (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
     (fun ch : Child ↦ ch.statement.claims.leanPcs) w.children (f := pCells)
     leanPcsStatementCells_length
     (fun a x hx => pCells_top [a] x (by rw [List.flatMap_singleton]; exact hx))

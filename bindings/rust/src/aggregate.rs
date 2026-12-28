@@ -255,12 +255,16 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///     claims(result)     = claims(children) + claims(raw inputs)
 ///                          sorted, one entry per (public key, message)
 ///     statements(result) = statements(children) + the statement of the raw opening proofs' claims
+///                          + the merged statement
 ///                          sorted, one entry per statement
 /// ```
 ///
 /// - `leanpcs_opening_proofs` holds the claims of at most one statement, in order, each with its
-///   opening proof. The result proves their [`leanpcs::statement`], not the claims. To prove several
-///   statements, aggregate each on its own and pass the aggregates as children.
+///   opening proof, at most 16. The result proves their [`leanpcs::statement`], not the claims. To
+///   prove several statements, aggregate each on its own and pass the aggregates as children.
+/// - `leanpcs_merge` names two statements the children prove, each by its claims' hashes
+///   ([`leanpcs::claim_hash`]), the same one twice if wanted, at most 255 together. The result also
+///   proves [`leanpcs::statement_of_hashes`] of the first's then the second's, with no opening proof.
 /// - Raw signatures and raw opening proofs are verified first, so a bad one is named by its index.
 /// - The proof re-verifies each child.
 /// - Proofs run one at a time per process, on a thread of the library's own. The caller's stack
@@ -271,6 +275,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
 /// - Fails when `leanpcs_opening_proofs` holds more than 16 opening proofs.
+/// - Fails when `leanpcs_merge` has an empty list or more than 255 hashes in all, or names a
+///   statement no child proves.
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when a raw leanPCS opening proof does not verify, naming its index.
 /// - Fails when the prover rejects the input, for example when it is empty.
@@ -281,8 +287,16 @@ pub fn aggregate(
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    leanpcs_merge: Option<(&[leanpcs::ClaimHash], &[leanpcs::ClaimHash])>,
 ) -> Result<Aggregate, Error> {
-    prove(children, xmss, sphincs, leanpcs_opening_proofs, None)
+    prove(
+        children,
+        xmss,
+        sphincs,
+        leanpcs_opening_proofs,
+        leanpcs_merge,
+        None,
+    )
 }
 
 /// [`aggregate`], but the result proves exactly these claims and these leanPCS statements, in any
@@ -292,6 +306,7 @@ pub fn aggregate(
 /// # Errors
 ///
 /// As [`aggregate`]'s, and the prover rejects no claims and no statements, or one the inputs do not cover.
+#[allow(clippy::too_many_arguments)]
 pub fn aggregate_only(
     children: &[&Aggregate],
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
@@ -299,6 +314,7 @@ pub fn aggregate_only(
     xmss_claims: &[(xmss::PublicKey, Message)],
     sphincs_claims: &[(sphincs::PublicKey, Message)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    leanpcs_merge: Option<(&[leanpcs::ClaimHash], &[leanpcs::ClaimHash])>,
     leanpcs_statements: &[leanpcs::Statement],
 ) -> Result<Aggregate, Error> {
     prove(
@@ -306,6 +322,7 @@ pub fn aggregate_only(
         xmss,
         sphincs,
         leanpcs_opening_proofs,
+        leanpcs_merge,
         Some(exact_claims(
             xmss_claims,
             sphincs_claims,
@@ -319,6 +336,7 @@ fn prove(
     xmss: &[(xmss::PublicKey, Message, xmss::Signature)],
     sphincs: &[(sphincs::PublicKey, Message, sphincs::Signature)],
     leanpcs_opening_proofs: &[(leanpcs::Claim, Vec<u8>)],
+    leanpcs_merge: Option<(&[leanpcs::ClaimHash], &[leanpcs::ClaimHash])>,
     only: Option<AggregateClaims>,
 ) -> Result<Aggregate, Error> {
     // A forked child fails before verifying anything; `on_library_thread` claims the pool once the
@@ -330,8 +348,17 @@ fn prove(
             max: MAX_CHILDREN,
         });
     }
+    if leanpcs_opening_proofs.len() > leanpcs::MAX_RAW_CLAIMS {
+        return Err(Error::LeanpcsRawClaimCount {
+            count: leanpcs_opening_proofs.len(),
+        });
+    }
     let leanpcs_statement = (!leanpcs_opening_proofs.is_empty())
         .then(|| leanpcs::statement_of(leanpcs_opening_proofs.iter().map(|(claim, _)| claim)))
+        .transpose()?;
+    // Refused as the prover does, before it starts.
+    let merged_statement = leanpcs_merge
+        .map(|merge| merged_statement(children, merge))
         .transpose()?;
     // An invalid signature would otherwise surface as a failed proof; checking first names it.
     for (index, (public_key, message, signature)) in xmss.iter().enumerate() {
@@ -374,13 +401,14 @@ fn prove(
         children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
         only.as_ref().map(|claims| &claims.lean_sphincs[..]),
     )? + published(
-        leanpcs_statement.into_iter(),
+        leanpcs_statement.into_iter().chain(merged_statement),
         children.iter().map(|(claims, _)| &claims.lean_pcs[..]),
         only.as_ref().map(|claims| &claims.lean_pcs[..]),
     )?;
     if claims == 0 {
         return Err(invalid_input("nothing to publish"));
     }
+    let leanpcs_merge = leanpcs_merge.map(|(first, second)| (first.to_vec(), second.to_vec()));
     on_library_thread(move || {
         start(0)?;
         let _proving = Proving(memory());
@@ -391,6 +419,9 @@ fn prove(
             xmss,
             sphincs,
             leanpcs_opening_proofs,
+            leanpcs_merge
+                .as_ref()
+                .map(|(first, second)| (first.as_slice(), second.as_slice())),
             None,
             output,
             LOG_INV_RATE,
@@ -400,6 +431,28 @@ fn prove(
         })?;
         Ok(Aggregate { claims, proof })
     })
+}
+
+/// The statement a merge of two of the children's statements publishes.
+fn merged_statement(
+    children: &[&Aggregate],
+    (first, second): (&[leanpcs::ClaimHash], &[leanpcs::ClaimHash]),
+) -> Result<leanpcs::Statement, Error> {
+    let statements = [first, second, &[first, second].concat()].map(leanpcs::statement_of_hashes);
+    let [Ok(first), Ok(second), Ok(merged)] = statements else {
+        return Err(invalid_input(
+            "a merge takes two leanPCS statements of at most 255 claims together",
+        ));
+    };
+    let proven = |statement| {
+        children
+            .iter()
+            .any(|child| child.claims.lean_pcs.contains(statement))
+    };
+    if !proven(&first) || !proven(&second) {
+        return Err(invalid_input("a merged leanPCS statement is not a child's"));
+    }
+    Ok(merged)
 }
 
 /// The stack of the library's threads: Linux's default for a main thread, far more than building

@@ -326,9 +326,11 @@ test('leanPCS rejects bad words, points, opening proofs and claims', async () =>
     assert.throws(() => lpq.leanpcsVerify(claim, o1), malformed)
     assert.throws(() => lpq.leanpcsStatement([claim]), malformed)
   }
-  assert.throws(() => lpq.leanpcsStatement([]), /a leanPCS statement takes 1 to 16 claims, got 0/)
-  assert.throws(() => lpq.leanpcsStatement(Array(17).fill(c1)), /a leanPCS statement takes 1 to 16 claims, got 17/)
-  assert.equal(lpq.leanpcsStatement(Array(16).fill(c1)).length, 40)
+  assert.throws(() => lpq.leanpcsStatement([]), /a leanPCS statement takes 1 to 255 claims, got 0/)
+  assert.throws(() => lpq.leanpcsStatement(Array(256).fill(c1)), /a leanPCS statement takes 1 to 255 claims, got 256/)
+  const hashes = Array(255).fill(lpq.leanpcsClaimHash(c1))
+  assert.deepEqual(lpq.leanpcsStatement(Array(255).fill(c1)), lpq.leanpcsStatementOfHashes(hashes))
+  assert.throws(() => lpq.leanpcsStatementOfHashes([]), /a leanPCS statement takes 1 to 255 claims, got 0/)
 })
 
 test('aggregates leanPCS opening proofs', async () => {
@@ -376,6 +378,28 @@ test('aggregates leanPCS opening proofs', async () => {
   )
 })
 
+test('merges two leanPCS statements of the children', async () => {
+  const [first, second] = await leanpcsOpeningProofs()
+  const [h1, h2] = [first, second].map(({ claim }) => lpq.leanpcsClaimHash(claim))
+  const left = await lpq.aggregate({ leanpcsOpeningProofs: [first] })
+  const right = await lpq.aggregate({ leanpcsOpeningProofs: [second] })
+
+  const merged = await lpq.aggregate({ children: [left, right], leanpcsMerge: [[h1], [h2]] })
+  assert.deepEqual(lpq.leanpcsStatementOfHashes([h1, h2]), S12)
+  assert.deepEqual(merged.leanpcsStatements, [S12, S1, lpq.leanpcsStatement([second.claim])])
+  const twice = await lpq.aggregate({ children: [left], leanpcsMerge: [[h1], [h1]], only: { leanpcsStatements: [S11] } })
+  assert.deepEqual(twice.leanpcsStatements, [S11])
+
+  await assert.rejects(
+    lpq.aggregate({ children: [left], leanpcsMerge: [[], []] }),
+    /at most 255 claims together/,
+  )
+  await assert.rejects(
+    lpq.aggregate({ children: [left], leanpcsMerge: [[h1], [h2]] }),
+    /a merged leanPCS statement is not a child's/,
+  )
+})
+
 test('aggregation refuses bad leanPCS opening proofs before proving', async () => {
   const [first, second] = await leanpcsOpeningProofs()
   const bad = { claim: first.claim, openingProof: flipped(first.openingProof) }
@@ -383,7 +407,7 @@ test('aggregation refuses bad leanPCS opening proofs before proving', async () =
     message: 'leanPCS opening proof 2 does not verify',
   })
   await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(17).fill(first) }), {
-    message: 'a leanPCS statement takes 1 to 16 claims, got 17',
+    message: 'a raw leanPCS statement takes at most 16 claims, got 17',
   })
   await assert.rejects(
     lpq.aggregate({ leanpcsOpeningProofs: [{ claim: first.claim.subarray(1), openingProof: first.openingProof }] }),

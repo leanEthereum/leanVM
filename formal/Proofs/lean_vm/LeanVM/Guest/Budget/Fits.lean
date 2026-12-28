@@ -116,11 +116,14 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   have hw := hlim.withinBudget
   have hp := w.length_rawLeanPcs_le_opening_proofs
   have ho := w.rawLeanPcs_opening_proofs_le
+  have hq1 := w.length_leanPcsMerge_le
+  have hd1 := w.length_mergedLeanPcs_le
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
   simp only [End.Linear.eval, Count.deployedWords, deployedBvMax, Count.leanPcsStmtW, Count.leanPcsBaseW,
-    Count.leanPcsClaimW] at hb ⊢
+    Count.leanPcsClaimW, Count.mergeW] at hb ⊢
+  rw [show (work s w).merges = w.mergedLeanPcs.toList.length from rfl]
   omega
 
 /-- **The deployed budget's instructions of each opcode within the deployed limits**, a child charged
@@ -135,14 +138,18 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
   have hw := hlim.withinBudget
   have hp := w.length_rawLeanPcs_le_opening_proofs
   have ho := w.rawLeanPcs_opening_proofs_le
+  have hq1 := w.length_leanPcsMerge_le
+  have hd1 := w.length_mergedLeanPcs_le
   unfold coverageSlots at e2 hd h; unfold nodeWeight nodeBudget at hw
   unfold nodeBudget at h
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape
     (childShape_le_childMax op)
   cases op <;>
     simp only [End.Linear.eval, Count.deployedInstrs, childMax, cmXor, cmMul, cmSet, cmDeref, cmJump, cmKeccak,
-      instrLog, Count.leanPcsStmtC, Count.leanPcsBaseT, Count.leanPcsClaimC, Count.leanPcsClaimT, LeanVM.Compiler.Complete.opIx,
+      instrLog, Count.leanPcsStmtC, Count.leanPcsBaseT, Count.leanPcsClaimC, Count.leanPcsClaimT, Count.mergeC,
+      Count.mergeCT, LeanVM.Compiler.Complete.opIx,
       List.getD_cons_zero, List.getD_cons_succ] at hb ⊢ <;>
+    rw [show (work s w).merges = w.mergedLeanPcs.toList.length from rfl] <;>
     omega
 
 /-- **The deployed budget's size within the deployed limits is at most `2^30`.** -/

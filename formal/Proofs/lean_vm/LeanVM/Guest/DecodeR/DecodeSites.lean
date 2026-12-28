@@ -97,8 +97,8 @@ end
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
 cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the children, the
-raw leanXMSS and leanSPHINCS signatures, the raw leanPCS statement's claims, the direct DA check,
-the batching's hints).
+raw leanXMSS and leanSPHINCS signatures, the raw leanPCS statement's claims, the merge's claim
+hashes, the direct DA check, the batching's hints).
 
 A child's walk is computed once (`kidOutR`: what its `verify_sub` frame read, `vsPiR`, then the
 walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are the child's proof
@@ -162,7 +162,8 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
 `outs`, the raw checks (`rawXmssR`, `rawSphincsR`), the raw leanPCS statement's claims
-(`rawLeanPcsClaimsR`, its mark after the raw signatures'). -/
+(`rawLeanPcsClaimsR`, its mark after the raw signatures'), the merge's claim hashes (`mergeOptR`, its
+mark after the raw statement's). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
@@ -174,9 +175,12 @@ def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option
     leanPcsClaims := rawLeanPcsClaimsR T d L dl₀ rg.2.2
       (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
         gLogR d dl₀ (mw T d L (val% «main» "meta[5]")))
+    leanPcsMerge := mergeOptR T d L dl₀ rg.2.2
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]")) +
+        gLogR d dl₀ (mw T d L (val% «main» "meta[5]")) + gLogR d dl₀ (mw T d L (val% «main» "meta[8]")))
     daMatrix := daOptR T d L dl₀
     batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
-      (mwList T d L [val% «main» "meta[9]", val% «main» "child_pi", val% «main» "child_fresh",
+      (mwList T d L [val% «main» "n_children", val% «main» "child_pi", val% «main» "child_fresh",
         val% «main» "child_carried", val% «main» "defer_stmt"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
@@ -260,10 +264,23 @@ theorem rawLeanPcsClaimsR_eq :
   rw [Nat.add_zero]
   rfl
 
+/-- **The merge's claim hashes off the sites are `decWit`'s** at the frame map `framesR`. -/
+theorem mergeOptR_eq :
+    mergeOptR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).2.2
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]")) +
+          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[5]")) +
+          gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[8]"))) =
+      leanPcsMergeOf (rdR d L) (End.mainValWith (rdR d L)) (fun args ↦
+        B1.LeanPcs.mergeHashesOf (rdR d L) (framesR d L (fn_idx% «merge_lean_pcs_statements») args [])) := by
+  rw [regionsR_eq hdl L]
+  simp only [mergeOptR, leanPcsMergeOf, mergeArgs, mergeArgsAt, mergeSlot, tabsR, tabsW, nRawX, nRawS, nRawP, nMerge,
+    slotIn_regionR (regionsR_thd hdl L), mw_eq d L, gLogR_eq hdl, mergeHashesR_eq d hls L]
+  rfl
+
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :
     decWitR cellTabs d L dl₀ (kidOutsR cellTabs whirTabs bytecode d L dl₀
-        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[9]"))) 0) =
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "n_children"))) 0) =
       decWitN bytecode (End.mainValWith (rdR d L)) (rdR d L) (framesR d L)
         (cursorLenWith (dlR d dl₀)) := by
   have h1 : (1 : E) = gen ^ 0 := (pow_zero _).symm
@@ -273,7 +290,7 @@ theorem decWitR_eq (bytecode : List K) :
   simp only [xmssCheckR_eq]
   simp only [sphincsCheckR_eq hls.lanes256]
   rw [NodeWitness.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
   · simp only [rawXArgsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
@@ -281,6 +298,7 @@ theorem decWitR_eq (bytecode : List K) :
   · simp only [rawSArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · exact rawLeanPcsClaimsR_eq hdl hls L
+  · exact mergeOptR_eq hdl hls L
   · unfold daOptR
     simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
     rfl
@@ -297,7 +315,7 @@ noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : Lean
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
   let d := replayR prog L genPows S (tablesR d κ prog) Registers.initial
   let outs := kidOutsR cellTabs whirTabs (bytecodeWords prog) d L dl₀
-    (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[9]"))) 0
+    (gLogR d dl₀ (mw cellTabs d L (val% «main» "n_children"))) 0
   ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs d L dl₀ outs⟩
 
 /-- **On a lane table of `2^9` to `2^63` powers, `decodeSites` is `decodeR`.** -/

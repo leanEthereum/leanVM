@@ -39,7 +39,7 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null, leanpcsMerge?: Array<Array<Buffer>> | undefined | null): Promise<Aggregate>
 
 export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
@@ -62,6 +62,9 @@ export const LEANPCS_ELEMENT_LEN: number
 /** The most claims in a leanPCS statement. */
 export const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
 
+/** The most opening proofs one aggregation takes; a larger statement is a merge of two. */
+export const LEANPCS_MAX_RAW_CLAIMS: number
+
 /** The most variables of a leanPCS committed polynomial: at most `2^32` words. */
 export const LEANPCS_MAX_VARIABLES: number
 
@@ -70,6 +73,9 @@ export const LEANPCS_MIN_VARIABLES: number
 
 /** Byte length of a leanPCS statement. */
 export const LEANPCS_STATEMENT_LEN: number
+
+/** A claim's 40-byte hash, which `leanpcsStatementOfHashes` and `aggregate`'s `leanpcsMerge` take. */
+export declare function leanpcsClaimHash(claim: Buffer): Buffer
 
 export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCommitted>
 
@@ -80,6 +86,9 @@ export interface LeanpcsOpenedClaim {
 }
 
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
+
+/** The statement of the claims with these hashes, 1 to 255 of them. */
+export declare function leanpcsStatementOfHashes(hashes: Array<Buffer>): Buffer
 
 export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 

@@ -1,4 +1,4 @@
-//! The coverage table: which slot each raw signature and child claim writes.
+//! The coverage table: which slot each raw signature, own leanPCS statement and child claim writes.
 
 use super::error::AggregateError;
 use super::proof::AggregateProof;
@@ -6,7 +6,8 @@ use super::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim};
 use std::collections::BTreeSet;
 
 /// The coverage slot each write in the guest's coverage walk targets, in walk
-/// order: the raw signatures and statements first, then each child's claim lists.
+/// order: the raw signatures and the node's own leanPCS statements (verified, then merged) first, then each child's
+/// claim lists.
 ///
 /// The table is one contiguous region per list, each its declared claims followed
 /// by its own duplicate slots:
@@ -40,7 +41,7 @@ pub(super) struct Region<K> {
     /// The declared claims, strictly sorted.
     pub(super) declared: Vec<K>,
     pub(super) dups: Vec<K>,
-    /// The slot of each raw signature or statement, in the order given.
+    /// The slot of each raw signature or own leanPCS statement, in the order given.
     pub(super) raw: Vec<usize>,
     /// Per child, the slot of each of its claims.
     pub(super) children: Vec<Vec<usize>>,

@@ -41,6 +41,7 @@ fn public_api_end_to_end() {
         vec![],
         vec![],
         None,
+        None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
     );
@@ -86,6 +87,7 @@ fn public_api_end_to_end() {
         lean_xmss_input[..4].to_vec(),
         lean_sphincs_input[..1].to_vec(),
         vec![],
+        None,
         Some(&matrix),
         OutputClaims::All,
         2,
@@ -101,6 +103,7 @@ fn public_api_end_to_end() {
         lean_xmss_input[4..7].to_vec(),
         lean_sphincs_input[1..].to_vec(),
         vec![],
+        None,
         Some(&other_matrix),
         OutputClaims::All,
         2,
@@ -114,6 +117,7 @@ fn public_api_end_to_end() {
         vec![],
         vec![],
         None,
+        None,
         OutputClaims::All,
         MAX_LOG_INV_RATE,
     );
@@ -124,6 +128,7 @@ fn public_api_end_to_end() {
         lean_xmss_input[7..].to_vec(),
         vec![],
         vec![],
+        None,
         None,
         OutputClaims::All,
         2,
@@ -160,6 +165,7 @@ fn public_api_end_to_end() {
         vec![],
         vec![],
         None,
+        None,
         OutputClaims::Only(&retained),
         2,
     )
@@ -179,6 +185,7 @@ fn public_api_end_to_end() {
         vec![],
         vec![],
         None,
+        None,
         OutputClaims::Only(&without_blobs),
         2,
     )
@@ -189,7 +196,10 @@ fn public_api_end_to_end() {
 
 #[test]
 fn public_api_lean_pcs() {
-    use lean_vm::lean_pcs::{Commitment, Committed, E, LeanPcsClaim, commit, open, statement};
+    use lean_vm::lean_pcs::{
+        ClaimHash, Commitment, Committed, E, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, claim_hash, commit, open,
+        statement, statement_of_hashes,
+    };
     setup(0);
     let opening_proof = |seed: u64| -> (LeanPcsClaim, Vec<u8>) {
         let words: Vec<u64> = (0..1u64 << 16).map(|i| i + seed).collect();
@@ -201,8 +211,12 @@ fn public_api_lean_pcs() {
         (claim, proof)
     };
     let opening_proofs = vec![opening_proof(1), opening_proof(2)];
+    assert!(opening_proofs.len() <= MAX_RAW_LEAN_PCS_CLAIMS);
     assert!(lean_pcs::verify(&opening_proofs[0].0, &opening_proofs[0].1));
     let wanted: LeanPcsStatement = statement(&[opening_proofs[0].0.clone(), opening_proofs[1].0.clone()]).unwrap();
+    let hashes: Vec<ClaimHash> = opening_proofs.iter().map(|(claim, _)| claim_hash(claim)).collect();
+    assert_eq!(statement_of_hashes(&hashes), Some(wanted));
+    assert_eq!(statement_of_hashes(&[hashes[0]; MAX_CLAIMS_PER_STATEMENT + 1]), None);
     // An opening proof the native verifier refuses is refused before proving.
     let mut forged = opening_proofs[0].clone();
     *forged.1.last_mut().unwrap() ^= 1;
@@ -212,16 +226,18 @@ fn public_api_lean_pcs() {
         vec![],
         vec![forged],
         None,
+        None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
     );
     assert_eq!(refused.err(), Some(AggregateError::InvalidOpeningProof));
-    // A leaf verifies the opening proofs, and a parent carries the statement up.
+    // A leaf verifies the opening proofs, and a parent carries the statement up and merges it with itself.
     let leaf = aggregate(
         &[],
         vec![],
         vec![],
         opening_proofs,
+        None,
         None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
@@ -234,12 +250,16 @@ fn public_api_lean_pcs() {
         vec![],
         vec![],
         vec![],
+        Some((&hashes, &hashes)),
         None,
         OutputClaims::All,
         MIN_LOG_INV_RATE,
     )
     .unwrap();
-    assert_eq!(claims.lean_pcs, vec![wanted]);
+    let merged = statement_of_hashes(&[hashes.as_slice(), &hashes].concat()).unwrap();
+    let mut both = vec![wanted, merged];
+    both.sort();
+    assert_eq!(claims.lean_pcs, both);
     assert!(proof.verify(&claims));
 }
 

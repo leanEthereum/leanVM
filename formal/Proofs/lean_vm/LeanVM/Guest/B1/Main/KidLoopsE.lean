@@ -124,7 +124,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
 
 /-- **`MainGoalsRR.kidSt`, every node exact**, `q` popping `kidStPopsH`. -/
 theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
-    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
+    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK) {px ps pp : ℕ → List Pop}
     (hX : ChildListGoalsTBR fs cert fp iv s w
       (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
@@ -136,7 +136,7 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
     (hq : ∀ rd, q.p5 rd = kidStPopsH px ps pp s w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop7» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidStArgs 1) (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bw Bv s w).B5 := by
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).withExact.P5 (mainBsH fs SB SK Bw Bv Bm s w).B5 := by
   intro h0
   have hnc32 := hl.children_le
   have hk := fun c (hc : c < w.children.length) => kidOk (fs := fs) (fp := fp) hbl hn hl hc
@@ -155,14 +155,14 @@ theorem mainGoalsRR_kidStE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation b
 /-- **`MainGoalsRR.kidPf`, every node exact**, `q` popping `kidPfPopsH`: each child's `verify_sub` call by a tree also
 exact on the memory. -/
 theorem mainGoalsRR_kidPfE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w)
-    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
+    (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops}
     {pv : ℕ → List Pop}
     (hV : VerifySubGoalsTBR fs cert fp iv s w
       (fun rd c t => (Pvs c t ∧ SameStreams (t.pops coreProgram rd) (pv c)) ∧ t.Every (ExactAt coreProgram rd)) Bv)
     (hq : ∀ rd, q.p6 rd = kidPfPopsH pv w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop8» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).kidPfArgs 1) (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P6 (mainBsH fs SB SK Bw Bv s w).B6 := by
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).withExact.P6 (mainBsH fs SB SK Bw Bv Bm s w).B6 := by
   intro h0
   have hnc32 := hl.children_le
   refine (mainGoalKidPfTBR fs cert hbl hn hl hV h0).with_total.monoM le_rfl

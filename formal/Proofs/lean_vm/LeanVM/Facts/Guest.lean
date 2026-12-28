@@ -54,6 +54,8 @@ structure Work where
   rawLeanPcs : ℕ
   /-- Its opening proofs. -/
   rawLeanPcsOpeningProofs : ℕ
+  /-- The merged leanPCS statement: `1`, or `0` without one. -/
+  merges : ℕ
   /-- The blob matrix checked directly: `1`, or `0` without one. -/
   rawDa : ℕ
   /-- Their rows: the blobs held directly. -/
@@ -75,6 +77,7 @@ noncomputable def work (s : NodeStatement) (w : NodeWitness) : Work where
   rawSphincs := w.sphincsSignatures.length
   rawLeanPcs := w.rawLeanPcs.length
   rawLeanPcsOpeningProofs := (w.rawLeanPcs.map (·.2.length)).sum
+  merges := w.mergedLeanPcs.toList.length
   rawDa := (w.daMatrix.map fun _ ↦ 1).getD 0
   rawDaRows := (w.daMatrix.map fun p ↦ p.2.rows.length).getD 0
   rawDaPad := (w.daMatrix.map fun _ ↦ LeanDa.maxRows).getD 0

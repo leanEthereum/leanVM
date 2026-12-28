@@ -149,18 +149,19 @@ theorem declared_le_coverageSlots (held : SignatureClaimsHeld statement witness)
   omega
 
 /-- **The coverage slots are at most the node's weight**: a raw signature, a raw leanPCS
-opening proof and an entry of a child's lists each weigh one at least, and the raw leanPCS statement has
-an opening proof. -/
+opening proof, a merge and an entry of a child's lists each weigh one at least, the raw leanPCS
+statement has an opening proof, and a merged statement a merge. -/
 theorem coverageSlots_le_nodeWeight (witness : NodeWitness) :
     coverageSlots witness ≤
       nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
         witness.xmssSignatures.length witness.sphincsSignatures.length
-        witness.leanPcsClaims.length
+        witness.leanPcsClaims.length witness.leanPcsMerge.toList.length
         (witness.children.map fun child ↦
           child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
             child.statement.claims.leanPcs.length).sum := by
   have h1 := witness.length_rawLeanPcs_le_opening_proofs
   have h2 := witness.rawLeanPcs_opening_proofs_le
+  have h3 := witness.length_mergedLeanPcs_le
   unfold coverageSlots nodeWeight
   omega
 

@@ -21,7 +21,7 @@ static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
 
 /// One proven aggregate over a single leanXMSS claim, shared to prove only once.
 static LEAF: LazyLock<Aggregate> =
-    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[]).unwrap());
+    LazyLock::new(|| aggregate(&[], &[xmss_input(FIRST, 0)], &[], &[], None).unwrap());
 
 const FIRST: Message = [0x11; 40];
 const SECOND: Message = [0x22; 40];
@@ -53,12 +53,13 @@ fn aggregates_both_schemes_recursively_and_round_trips() {
     //     LEAF  = { xmss: (key, FIRST) }
     //     right = { sphincs: (key, SECOND) }
     //     root  = LEAF + right + { xmss: (key, SECOND), (key, FIRST) again }
-    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[]).unwrap();
+    let right = aggregate(&[], &[], &[sphincs_input(SECOND)], &[], None).unwrap();
     let root = aggregate(
         &[&LEAF, &right],
         &[xmss_input(SECOND, 1), xmss_input(FIRST, 2)],
         &[],
         &[],
+        None,
     )
     .unwrap();
 
@@ -96,6 +97,7 @@ fn proves_only_the_claims_asked_for() {
         &[(xmss_key, SECOND), (xmss_key, FIRST), (xmss_key, SECOND)],
         &[],
         &[],
+        None,
         &[],
     )
     .unwrap();
@@ -115,8 +117,17 @@ fn proves_only_the_claims_asked_for() {
     );
 
     // A claim the inputs do not cover.
-    let uncovered =
-        aggregate_only(&[&LEAF], &[], &[], &[(xmss_key, SECOND)], &[], &[], &[]).unwrap_err();
+    let uncovered = aggregate_only(
+        &[&LEAF],
+        &[],
+        &[],
+        &[(xmss_key, SECOND)],
+        &[],
+        &[],
+        None,
+        &[],
+    )
+    .unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"
@@ -163,6 +174,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
         &[xmss_input(FIRST, 3), (key, SECOND, forged)],
         &[],
         &[],
+        None,
     )
     .unwrap_err();
     assert_eq!(
@@ -175,7 +187,7 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
 
     // Same mutation on the leanSPHINCS list, at index 0.
     let (key, _, forged) = sphincs_input(FIRST);
-    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[]).unwrap_err();
+    let error = aggregate(&[], &[], &[(key, SECOND, forged)], &[], None).unwrap_err();
     assert_eq!(error, Error::InvalidSphincsInput { index: 0 });
 }
 
@@ -185,7 +197,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
     //
     // The count is checked before any proving, so one shared leaf suffices.
     let children = [&*LEAF; MAX_CHILDREN + 1];
-    let error = aggregate(&children, &[], &[], &[]).unwrap_err();
+    let error = aggregate(&children, &[], &[], &[], None).unwrap_err();
     assert_eq!(error, Error::TooManyChildren { count: 33, max: 32 });
     assert_eq!(
         error.to_string(),
@@ -196,7 +208,7 @@ fn rejects_more_children_than_one_proof_recurses_over() {
 #[test]
 fn rejects_empty_input() {
     // Nothing to prove: no children, no raw signatures.
-    let error = aggregate(&[], &[], &[], &[]).unwrap_err();
+    let error = aggregate(&[], &[], &[], &[], None).unwrap_err();
     assert!(matches!(error, Error::Aggregation { .. }), "{error:?}");
     // Bindings match on this prefix; the reason after it is the prover's wording.
     assert!(error.to_string().starts_with("aggregation failed: "));
@@ -224,7 +236,9 @@ fn aggregates_and_decodes_from_a_thread_with_a_small_stack() {
         std::thread::Builder::new()
             .stack_size(stack)
             .spawn(move || {
-                let bytes = aggregate(&[], &xmss, &sphincs, &[]).unwrap().to_bytes();
+                let bytes = aggregate(&[], &xmss, &sphincs, &[], None)
+                    .unwrap()
+                    .to_bytes();
                 Aggregate::from_bytes(&bytes, &xmss_claims, &sphincs_claims, &[]).unwrap();
             })
             .unwrap()
@@ -252,10 +266,11 @@ fn refused_calls_leave_the_thread_count_to_setup() {
             Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
-    let empty = aggregate(&[], &[], &[], &[]).unwrap_err();
+    let empty = aggregate(&[], &[], &[], &[], None).unwrap_err();
     assert!(empty.to_string().contains("nothing to publish"), "{empty}");
     let key = xmss::PublicKey::from_bytes(&[7; 40]).unwrap();
-    let uncovered = aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], &[]).unwrap_err();
+    let uncovered =
+        aggregate_only(&[], &[], &[], &[(key, FIRST)], &[], &[], None, &[]).unwrap_err();
     assert!(
         uncovered.to_string().contains("not covered by the inputs"),
         "{uncovered}"

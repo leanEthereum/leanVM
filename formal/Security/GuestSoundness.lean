@@ -79,15 +79,22 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **Every leanPCS statement is held**: the opening proof of each of the witness's claims is
-accepted (`LeanPcs.verify`), and the declared statements are a sub-multiset (`IsSubMultiset`) of
-the raw statement and the entries of the children's lists. The raw statement is that of the
-witness's claims, in order (`LeanPcs.statement`): none unless there are `1` to
+accepted (`LeanPcs.verify`); the statements the witness merges are entries of the children's lists,
+each that of its claim hashes (`LeanPcs.statementOfHashes`), and their claims make a statement
+together; and the declared statements are a sub-multiset (`IsSubMultiset`) of the raw statement, the
+merged one and the entries of the children's lists. The raw statement is that of the witness's
+claims, in order (`LeanPcs.statement`), the merged one that of the merged statements' claims, the
+first's then the second's (`NodeWitness.mergedLeanPcs`): each none unless there are `1` to
 `LeanPcs.maxClaimsPerStatement` claims. -/
 def LeanPcsStatementsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
+  let entries := (witness.children.map (·.statement.claims.leanPcs)).flatten
   (∀ opened ∈ witness.leanPcsClaims, LeanPcs.verify opened.claim opened.openingProof = true) ∧
+  (∀ merge ∈ witness.leanPcsMerge, witness.mergedLeanPcs.isSome ∧
+    ∀ hashes ∈ [merge.1, merge.2],
+      ∃ s ∈ entries, LeanPcs.statementOfHashes hashes = some s) ∧
   IsSubMultiset statement.claims.leanPcs
     ((LeanPcs.statement (witness.leanPcsClaims.map (·.claim))).toList ++
-      (witness.children.map (·.statement.claims.leanPcs)).flatten)
+      witness.mergedLeanPcs.toList ++ entries)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
@@ -225,7 +232,7 @@ instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints := .via fun h ↦ (h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode OpenedLeanPcsClaim := .via fun c ↦ (c.claim, c.openingProof)
 instance : Encode NodeWitness := .via fun w ↦
-  (w.children, w.xmssSignatures, w.sphincsSignatures, w.leanPcsClaims, w.daMatrix,
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.leanPcsClaims, w.leanPcsMerge, w.daMatrix,
     w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 

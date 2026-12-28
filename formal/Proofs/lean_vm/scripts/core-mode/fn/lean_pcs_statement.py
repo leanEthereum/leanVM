@@ -5,33 +5,28 @@ from sigseed import cell, ex, num, run, sig
 # the lanes of a claim's hash
 LANES = 5
 
-# `lean_pcs_statement(hl, slot, ksel)`, `k = log(ksel) + 1` claims: the `LANES k` lanes read at `hl`, a strand a lane of a
-# claim's hash, the three cells of the statement's hash written at `slot`.
-CONTRACTS = {'lean_pcs_statement': sig(range(5), None, [],
-                                  preR=[run(cell(d, [(2, 1)]), num(0), ex(4, 1), LANES, 0) for d in range(LANES)],
+# `lean_pcs_statement(hl, out, ksel, tabs)`, `k = log(ksel) + 1` claims: the `LANES k` lanes read at `hl`, a strand a
+# lane of a claim's hash, and the count byte `tabs[g^k]` of the byte table; the three cells of the statement's hash
+# written at `out`.
+CONTRACTS = {'lean_pcs_statement': sig(range(6), None, [],
+                                  preR=[run(cell(d, [(2, 1)]), num(0), ex(4, 1), LANES, 0) for d in range(LANES)]
+                                  + [run(cell(0, [(5, 1)]), num(0), num(fnrules.guest_const('BYTE_VALUES')), 1, 0)],
                                   post=[cell(j, [(3, 1)]) for j in range(3)])}
 
 
 def _lane(k):
-    """Its read of the last lane, at `hl·lane_g`, as a cell of the last strand: the residual `sub cell run` over its
-    values `hl`, `lane_g` and `ksel` (`CoreMode.Own.lean_pcs_statement.laneSub`); None for another function."""
+    """Its read of the last lane, at `hl·ksel^5·g^4`, is the cell of index `e(ksel)` of the last strand of the lanes at
+    `hl`, whose run is `[0, e(ksel) + 1)`: the residual `g^0 < ksel·g`, the run not empty
+    (`CoreMode.Own.lean_pcs_statement.laneLt`); None for another function."""
     if fnrules.I.callee(k) != 'lean_pcs_statement':
         return None
-    hl, _, ksel = fnrules.I.CORE['lean_pcs_statement'][0]
-    lane = fnrules.val('lean_pcs_statement', 'lane_g')
-    return ('sub', (tuple(sorted(((hl, 1), (lane, 1)))), 0),
-            ((((hl, 1),), LANES - 1), LANES, ('num', 0), ('mono', (((ksel, 1),), 1))))
-
-
-def sub(k, cl):
-    """The read of the last lane: a cell of the last strand, stated under the site's path."""
-    r = _lane(k)
-    return ('under', None, r) if r is not None and cl == r[1] else None
+    ksel = fnrules.I.CORE['lean_pcs_statement'][0][2]
+    return ('lt', ('num', 0), ('mono', (((ksel, 1),), 1)))
 
 
 def fam(k, r):
-    """Its own family (`CoreMode.Own.lean_pcs_statement.fams`): the read of the last lane in the last strand, under any
-    branch conditions or none."""
+    """Its own family (`CoreMode.Own.lean_pcs_statement.fams`): the last lane's strand not empty, under any branch
+    conditions or none."""
     return _lane(k) is not None and (r[2] if r[0] == 'under' else r) == _lane(k)
 
 

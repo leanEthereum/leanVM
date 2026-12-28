@@ -34,7 +34,10 @@ public static unsafe class LeanPq
     public const int LeanpcsMaxVariables = 32;
 
     /// <summary>The most claims in a leanPCS statement.</summary>
-    public const int LeanpcsMaxClaimsPerStatement = 16;
+    public const int LeanpcsMaxClaimsPerStatement = 255;
+
+    /// <summary>The most opening proofs one aggregation takes; a larger statement is a merge of two.</summary>
+    public const int LeanpcsMaxRawClaims = 16;
 
     /// <summary>The length of a leanPCS field element, in bytes.</summary>
     public const int LeanpcsElementLength = 24;
@@ -165,10 +168,10 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Returns the 40-byte statement of 1 to 16 leanPCS claims, in their order and with their repeats. It checks each
+    /// Returns the 40-byte statement of 1 to 255 leanPCS claims, in their order and with their repeats. It checks each
     /// claim's form, not its opening proof.
     /// </summary>
-    /// <exception cref="LeanPqException">There are not 1 to 16 claims, or one is not a claim.</exception>
+    /// <exception cref="LeanPqException">There are not 1 to 255 claims, or one is not a claim.</exception>
     public static byte[] LeanpcsStatement(IReadOnlyList<byte[]> claims)
     {
         ArgumentNullException.ThrowIfNull(claims);
@@ -180,6 +183,32 @@ public static unsafe class LeanPq
         fixed (byte* claimsPointer = packed.WrittenSpan)
         {
             int status = Native.LeanpcsStatement(claimsPointer, (nuint)packed.WrittenCount, out Native.Buffer buffer);
+            return Native.Take(status, buffer);
+        }
+    }
+
+    /// <summary>Returns a claim's 40-byte hash, what a statement hashes of it.</summary>
+    /// <exception cref="LeanPqException">The bytes are not a claim.</exception>
+    public static byte[] LeanpcsClaimHash(ReadOnlySpan<byte> claim)
+    {
+        fixed (byte* claimPointer = claim)
+        {
+            int status = Native.LeanpcsClaimHash(claimPointer, (nuint)claim.Length, out Native.Buffer buffer);
+            return Native.Take(status, buffer);
+        }
+    }
+
+    /// <summary>Returns the statement of the claims with these 40-byte hashes, 1 to 255 of them.</summary>
+    /// <exception cref="ArgumentException">A hash is not 40 bytes.</exception>
+    /// <exception cref="LeanPqException">There are not 1 to 255 hashes.</exception>
+    public static byte[] LeanpcsStatementOfHashes(IReadOnlyList<byte[]> hashes)
+    {
+        ArgumentNullException.ThrowIfNull(hashes);
+        byte[] records = Ethereum.PostQuantum.Aggregate.ClaimHashRecords(hashes, nameof(hashes));
+        fixed (byte* recordsPointer = records)
+        {
+            int status = Native.LeanpcsStatementOfHashes(
+                recordsPointer, (nuint)(records.Length / LeanpcsStatementLength), out Native.Buffer buffer);
             return Native.Take(status, buffer);
         }
     }
@@ -196,6 +225,10 @@ public static unsafe class LeanPq
     /// The claims of at most one leanPCS statement, in order, each with its opening proof. The result proves their
     /// <see cref="LeanpcsStatement"/>.
     /// </param>
+    /// <param name="leanpcsMerge">
+    /// Two statements the children prove, each by its claims' hashes (<see cref="LeanpcsClaimHash"/>), at most 255
+    /// together. The result also proves <see cref="LeanpcsStatementOfHashes"/> of the first's then the second's.
+    /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">
     /// A signature or an opening proof does not verify, a claim is malformed, there are more than 16 opening proofs, or
@@ -203,8 +236,9 @@ public static unsafe class LeanPq
     /// </exception>
     public static Aggregate Aggregate(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null) =>
-        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), []);
+        IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null,
+        (IReadOnlyList<byte[]> First, IReadOnlyList<byte[]> Second)? leanpcsMerge = null) =>
+        Prove(children, xmss, sphincs, null, null, LeanpcsRecords(leanpcsOpeningProofs), leanpcsMerge, []);
 
     /// <summary>
     /// Like <c>Aggregate</c>,
@@ -219,16 +253,19 @@ public static unsafe class LeanPq
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
         IReadOnlyList<SignatureClaim> xmssClaims, IReadOnlyList<SignatureClaim> sphincsClaims,
         IReadOnlyList<(byte[] Claim, byte[] OpeningProof)>? leanpcsOpeningProofs = null,
-        IReadOnlyList<byte[]>? leanpcsStatements = null) =>
+        IReadOnlyList<byte[]>? leanpcsStatements = null,
+        (IReadOnlyList<byte[]> First, IReadOnlyList<byte[]> Second)? leanpcsMerge = null) =>
         Prove(
             children, xmss, sphincs,
             Ethereum.PostQuantum.Aggregate.ClaimRecords(xmssClaims), Ethereum.PostQuantum.Aggregate.ClaimRecords(sphincsClaims),
-            LeanpcsRecords(leanpcsOpeningProofs), Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements));
+            LeanpcsRecords(leanpcsOpeningProofs), leanpcsMerge,
+            Ethereum.PostQuantum.Aggregate.StatementRecords(leanpcsStatements));
 
     /// <summary><paramref name="xmssClaims"/> and <paramref name="sphincsClaims"/> are both null to prove every covered claim.</summary>
     private static Aggregate Prove(
         IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs,
-        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords, byte[] leanpcsStatements)
+        byte[]? xmssClaims, byte[]? sphincsClaims, byte[] leanpcsRecords,
+        (IReadOnlyList<byte[]> First, IReadOnlyList<byte[]> Second)? leanpcsMerge, byte[] leanpcsStatements)
     {
         ArgumentNullException.ThrowIfNull(children);
         byte[] xmssRecords = SignedRecords(xmss, XmssSignatureLength, "leanXMSS");
@@ -238,6 +275,16 @@ public static unsafe class LeanPq
         if (childCount > MaxChildren)
         {
             throw new LeanPqException($"an aggregate takes at most {MaxChildren} children, got {childCount}");
+        }
+
+        byte[] mergeFirst = Ethereum.PostQuantum.Aggregate.ClaimHashRecords(leanpcsMerge?.First, nameof(leanpcsMerge));
+        byte[] mergeSecond = Ethereum.PostQuantum.Aggregate.ClaimHashRecords(leanpcsMerge?.Second, nameof(leanpcsMerge));
+        nuint mergeFirstCount = (nuint)(mergeFirst.Length / LeanpcsStatementLength);
+        nuint mergeSecondCount = (nuint)(mergeSecond.Length / LeanpcsStatementLength);
+        // A null first list is no merge to the native call: a merge passes a pointer even when it is empty.
+        if (leanpcsMerge is not null && mergeFirst.Length == 0)
+        {
+            mergeFirst = new byte[1];
         }
 
         AggregateHandle[] handles = new AggregateHandle[childCount];
@@ -264,17 +311,21 @@ public static unsafe class LeanPq
             fixed (byte* sphincsClaimPointer = sphincsClaims)
             fixed (byte* leanpcsPointer = leanpcsRecords)
             fixed (byte* leanpcsStatementPointer = leanpcsStatements)
+            fixed (byte* mergeFirstPointer = mergeFirst)
+            fixed (byte* mergeSecondPointer = mergeSecond)
             {
                 AggregateHandle handle;
                 int status = xmssClaims is null || sphincsClaims is null
                     ? Native.AggregateCreate(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
-                        leanpcsPointer, (nuint)leanpcsRecords.Length, out handle)
+                        leanpcsPointer, (nuint)leanpcsRecords.Length,
+                        mergeFirstPointer, mergeFirstCount, mergeSecondPointer, mergeSecondCount, out handle)
                     : Native.AggregateCreateOnly(
                         childPointers, (nuint)handles.Length, xmssPointer, xmssCount, sphincsPointer, sphincsCount,
                         xmssClaimPointer, (nuint)(xmssClaims.Length / Native.ClaimLength),
                         sphincsClaimPointer, (nuint)(sphincsClaims.Length / Native.ClaimLength),
                         leanpcsPointer, (nuint)leanpcsRecords.Length,
+                        mergeFirstPointer, mergeFirstCount, mergeSecondPointer, mergeSecondCount,
                         leanpcsStatementPointer, (nuint)(leanpcsStatements.Length / LeanpcsStatementLength),
                         out handle);
                 return new(Native.Created(status, handle));

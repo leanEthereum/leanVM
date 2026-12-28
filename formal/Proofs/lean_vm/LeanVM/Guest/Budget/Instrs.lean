@@ -20,7 +20,8 @@ import Mathlib.Tactic.Ring
 callees and the claim lists' constants, the claim lists' slope per declared claim, the costliest of
 the three duplicates' loops per coverage slot (a slot is a claim or one loop's duplicate), the raw
 signatures' loops per raw signature, a frame of the raw leanPCS loop and
-`verify_lean_pcs_statement`'s constant per raw leanPCS statement and its slope per opening proof,
+`verify_lean_pcs_statement`'s constant per raw leanPCS statement and its slope per opening proof, a
+frame of the merge's loop and `merge_lean_pcs_statements`' constant per merge,
 `da_verify`'s constant per direct blob and slopes per row and padded row, the children's loop
 (`kidStLin`): `c5` and `aggregate_claims`' per child and `s5` per child's claim, and the children's
 proofs' loop (`kidPfLin`): `v5 μ r` per child of announced stack log `μ` and rate `r`.
@@ -59,6 +60,7 @@ def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (
   rawSphincs := H.kRawS
   rawLeanPcs := ω fn_idx% main_loop5 + H.leanPcsA
   rawLeanPcsOpeningProofs := H.leanPcsS
+  merges := ω fn_idx% main_loop9 + H.mergeA
   rawDa := H.dvA
   rawDaRows := H.dvR
   rawDaPad := H.dvP
@@ -69,14 +71,17 @@ def mainInstrs (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (
 /-- **`main`'s instruction bound within the budget** on the honest run within the limits, the
 claim lists within their affine bounds on their claims, the raw leanPCS statement's loop within a
 frame and `verify_lean_pcs_statement`'s constant per statement and its slope per opening proof,
-`da_verify` on its rows, the children's loops within `kidStLin c5 s5` and `kidPfLin v5`. -/
+`da_verify` on its rows, the children's loops within `kidStLin c5 s5` and `kidPfLin v5`, the merge's loop
+within a frame and `merge_lean_pcs_statements`' constant per merge. -/
 theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → ℕ) (jt : ℕ)
     {iv : Digest256} {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     mainCount H (hm fs 0 iv s w) (H.clA + H.clS * s.claims.xmss.length)
       (H.clA + H.clS * s.claims.sphincs.length) (H.clA + H.clS * s.claims.leanPcs.length)
       (H.dvA + H.dvR * (work s w).rawDaRows + H.dvP * (work s w).rawDaPad)
       ((ω fn_idx% main_loop5 + H.leanPcsA) * (work s w).rawLeanPcs + H.leanPcsS * (work s w).rawLeanPcsOpeningProofs)
-      (kidStLin c5 s5 (work s w)) (kidPfLin v5 (work s w)) + jt ≤ (mainInstrs H c5 s5 v5 jt).eval (work s w) := by
+      (kidStLin c5 s5 (work s w)) (kidPfLin v5 (work s w))
+      ((ω fn_idx% main_loop9 + H.mergeA) * (work s w).merges) + jt ≤
+      (mainInstrs H c5 s5 v5 jt).eval (work s w) := by
   have hcov := coverage_eq (s := s) (w := w)
   simp only [List.length_append] at hcov
   have hd : (hm fs 0 iv s w).nd ≤ 1 := (hData_bounds hl fs 0).nd
@@ -118,6 +123,10 @@ theorem mainCount_le (H : MainCounts ω fs) (c5 s5 : ℕ) (v5 : ℕ → ℕ → 
   have hRaw : (if (hm fs 0 iv s w).nrp = 0 then 0 else
       (ω fn_idx% main_loop5 + H.leanPcsA) * (work s w).rawLeanPcs + H.leanPcsS * (work s w).rawLeanPcsOpeningProofs) ≤
       (ω fn_idx% main_loop5 + H.leanPcsA) * (work s w).rawLeanPcs + H.leanPcsS * (work s w).rawLeanPcsOpeningProofs := by
+    split_ifs
+    exacts [Nat.zero_le _, le_rfl]
+  have hMg : (if (hm fs 0 iv s w).nm = 0 then 0 else (ω fn_idx% main_loop9 + H.mergeA) * (work s w).merges) ≤
+      (ω fn_idx% main_loop9 + H.mergeA) * (work s w).merges := by
     split_ifs
     exacts [Nat.zero_le _, le_rfl]
   -- the direct blob

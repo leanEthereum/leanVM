@@ -106,7 +106,7 @@ doAssert received.xmssClaims().expect("claims").len == 1
 ```
 
 - `LeanPqAggregate.init` verifies raw signatures first and takes at most `MaxAggregateChildren` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
-- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) opening proofs, in its last argument `leanpcsOpeningProofs`.
+- `LeanPqAggregate.init` also takes raw [leanPCS](#leanpcs) opening proofs, `leanpcsOpeningProofs`, and a `leanpcsMerge`, `some((first: ..., second: ...))`, naming two statements the children prove, each by its claims' hashes (`leanpcsClaimHash`): the result also proves `leanpcsStatementOfHashes` of the first's then the second's.
 - `LeanPqAggregate.initOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
 - `LeanPqAggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails for any other set, so every `LeanPqAggregate` is proven.

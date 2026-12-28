@@ -19,7 +19,10 @@ pub use params::{
 pub use prover::{Committed, commit, open};
 #[doc(hidden)]
 pub use statement::tag32;
-pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, statement};
+pub use statement::{
+    CLAIM_TAG, ClaimHash, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, claim_hash, statement,
+    statement_of_hashes,
+};
 
 use hash::ShakeTree;
 use verifier::{

@@ -73,13 +73,13 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest
 
 /-- **`MainGoalsRR.clx`**: `claim_list_digest` on the leanXMSS list within its bound, by a tree of honest shape popping
 `q.px`, the list's honest pushes. -/
-theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop}
+theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map xCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx]
-      (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Px
-      (mainBsH fs SB SK Bw Bv s w).Bx := by
+      (Returns (digestCells (hm fs fp iv s w).xd)) (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Px
+      (mainBsH fs SB SK Bw Bv Bm s w).Bx := by
   refine CompleteAtDTB.withPops (mainGoalClXTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have hr := slotRows_slotsAt (f := fun c : LeanXmssClaim ↦ c.toClaim.toList) (fun c ↦ claimCells_length c.toClaim)
@@ -89,13 +89,13 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ 
 
 /-- **`MainGoalsRR.cls`**: `claim_list_digest` on the leanSPHINCS list within its bound, by a tree of honest shape popping
 `q.ps`, the list's honest pushes. -/
-theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop}
+theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims" (s.claims.sphincs.map sCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls]
-      (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Ps
-      (mainBsH fs SB SK Bw Bv s w).Bs := by
+      (Returns (digestCells (hm fs fp iv s w).sd)) (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Ps
+      (mainBsH fs SB SK Bw Bv Bm s w).Bs := by
   refine CompleteAtDTB.withPops (mainGoalClSTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have hr := slotRows_slotsAt (f := fun c : LeanSphincsClaim ↦ c.toClaim.toList)
@@ -105,13 +105,13 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ 
 
 /-- **`MainGoalsRR.clp`**: `claim_list_digest` on the leanPCS list within its bound, by a tree of honest shape popping
 `q.pp`, the list's honest pushes. -/
-theorem mainGoalClPR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop}
+theorem mainGoalClPR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pp rd = Hints.listPushes "claims" (s.claims.leanPcs.map pCells)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [(hm fs fp iv s w).aPc, gen ^ (hm fs fp iv s w).npc]
-      (Returns (digestCells (hm fs fp iv s w).pd)) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Pp
-      (mainBsH fs SB SK Bw Bv s w).Bp := by
+      (Returns (digestCells (hm fs fp iv s w).pd)) (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Pp
+      (mainBsH fs SB SK Bw Bv Bm s w).Bp := by
   refine CompleteAtDTB.withPops (mainGoalClPTB fs cert fp iv s w hL hS.cl).with_total
     fun rd _ hM t rets hv hT => ?_
   have hr := slotRows_slotsAt (f := pCells) leanPcsStatementCells_length (mf_reads fs fp iv s w hM (i := 2) (by omega))

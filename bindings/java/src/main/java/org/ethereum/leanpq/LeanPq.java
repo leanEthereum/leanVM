@@ -13,7 +13,9 @@ public final class LeanPq {
     /** A leanPCS commitment is to at most {@code 2^32} words. */
     public static final int LEANPCS_MAX_VARIABLES = 32;
     /** The most claims of one leanPCS statement. */
-    public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 16;
+    public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 255;
+    /** The most opening proofs one aggregation takes; a larger statement is a {@link LeanpcsMerge} of two. */
+    public static final int LEANPCS_MAX_RAW_CLAIMS = 16;
     /** The length of an element: a point of a polynomial of {@code 2^n} words is {@code n} of them. */
     public static final int LEANPCS_ELEMENT_LENGTH = 24;
     public static final int LEANPCS_COMMITMENT_LENGTH = 64;
@@ -107,7 +109,7 @@ public final class LeanPq {
     }
 
     /**
-     * Returns the 40-byte statement of an ordered list of 1 to 16 leanPCS claims, which may repeat,
+     * Returns the 40-byte statement of an ordered list of 1 to 255 leanPCS claims, which may repeat,
      * without checking any opening proof. Throws {@link LeanPqException} for another number of claims or
      * bytes that are not a claim.
      */
@@ -119,6 +121,22 @@ public final class LeanPq {
         return Native.leanpcsStatement(packed.toByteArray());
     }
 
+    /**
+     * Returns a claim's 40-byte hash, what a statement hashes of it. Throws {@link LeanPqException} for bytes
+     * that are not a claim.
+     */
+    public static byte[] leanpcsClaimHash(byte[] claim) {
+        return Native.leanpcsClaimHash(Objects.requireNonNull(claim, "claim"));
+    }
+
+    /**
+     * Returns the statement of the claims with these 40-byte hashes, 1 to 255 of them. Throws
+     * {@link LeanPqException} for another number.
+     */
+    public static byte[] leanpcsStatementOfHashes(List<byte[]> hashes) {
+        return Native.leanpcsStatementOfHashes(Aggregate.records(Objects.requireNonNull(hashes, "hashes"), "claim hash"));
+    }
+
     /** {@link #aggregate(List, List, List, List)} with no leanPCS opening proof. */
     public static Aggregate aggregate(List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs) {
         return aggregate(children, xmss, sphincs, List.of());
@@ -127,13 +145,24 @@ public final class LeanPq {
     /**
      * Proves the union of the children's claims and statements, the raw signatures' claims and the
      * statement ({@link #leanpcsStatement}) of the claims in {@code leanpcsOpeningProofs}, which are
-     * those of at most one statement, in order. Raw signatures and opening proofs are verified first;
-     * at most 32 children are accepted, within the size budget, and the input must not be empty.
+     * those of at most one statement, in order, at most {@link #LEANPCS_MAX_RAW_CLAIMS}. Raw signatures
+     * and opening proofs are verified first; at most 32 children are accepted, within the size budget,
+     * and the input must not be empty.
      */
     public static Aggregate aggregate(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<LeanpcsOpenedClaim> leanpcsOpeningProofs) {
-        return prove(children, xmss, sphincs, leanpcsOpeningProofs, null, null, null);
+        return aggregate(children, xmss, sphincs, leanpcsOpeningProofs, null);
+    }
+
+    /**
+     * {@link #aggregate(List, List, List, List)}, which also proves the merged statement of
+     * {@code leanpcsMerge}, unless null: two statements of the children.
+     */
+    public static Aggregate aggregate(
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, LeanpcsMerge leanpcsMerge) {
+        return prove(children, xmss, sphincs, leanpcsOpeningProofs, leanpcsMerge, null, null, null);
     }
 
     /** {@link #aggregateOnly(List, List, List, List, List, List, List)} with no leanPCS opening proof or statement. */
@@ -152,8 +181,20 @@ public final class LeanPq {
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims,
             List<LeanpcsOpenedClaim> leanpcsOpeningProofs, List<byte[]> leanpcsStatements) {
+        return aggregateOnly(
+            children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, null, leanpcsStatements);
+    }
+
+    /**
+     * {@link #aggregateOnly(List, List, List, List, List, List, List)} with the merge of
+     * {@link #aggregate(List, List, List, List, LeanpcsMerge)}, or null for none.
+     */
+    public static Aggregate aggregateOnly(
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
+            List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims,
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, LeanpcsMerge leanpcsMerge, List<byte[]> leanpcsStatements) {
         return prove(
-            children, xmss, sphincs, leanpcsOpeningProofs,
+            children, xmss, sphincs, leanpcsOpeningProofs, leanpcsMerge,
             Aggregate.claimRecords(Objects.requireNonNull(xmssClaims, "xmssClaims")),
             Aggregate.claimRecords(Objects.requireNonNull(sphincsClaims, "sphincsClaims")),
             Aggregate.statementRecords(Objects.requireNonNull(leanpcsStatements, "leanpcsStatements")));
@@ -165,11 +206,15 @@ public final class LeanPq {
      */
     private static Aggregate prove(
             List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
-            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements) {
+            List<LeanpcsOpenedClaim> leanpcsOpeningProofs, LeanpcsMerge leanpcsMerge,
+            byte[] xmssClaims, byte[] sphincsClaims, byte[] leanpcsStatements) {
         Objects.requireNonNull(children, "children");
         byte[] xmssRecords = records(Objects.requireNonNull(xmss, "xmss"), Native.XMSS_SIGNATURE_LENGTH, "leanXMSS");
         byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
         byte[] leanpcsRecords = openingProofRecords(Objects.requireNonNull(leanpcsOpeningProofs, "leanpcsOpeningProofs"));
+        // Null for no merge.
+        byte[] mergeFirst = leanpcsMerge == null ? null : Aggregate.records(leanpcsMerge.first(), "claim hash");
+        byte[] mergeSecond = leanpcsMerge == null ? null : Aggregate.records(leanpcsMerge.second(), "claim hash");
         List<NativeHandle.Borrow> borrowed = new ArrayList<>(children.size());
         try {
             for (Aggregate child : children) {
@@ -180,13 +225,13 @@ public final class LeanPq {
             long xmssCount = xmssRecords.length / (Native.CLAIM_LENGTH + Native.XMSS_SIGNATURE_LENGTH);
             long sphincsCount = sphincsRecords.length / (Native.CLAIM_LENGTH + Native.SPHINCS_SIGNATURE_LENGTH);
             if (xmssClaims == null) {
-                return new Aggregate(Native.aggregate(pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount, leanpcsRecords));
+                return new Aggregate(Native.aggregate(pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount, leanpcsRecords, mergeFirst, mergeSecond));
             }
             return new Aggregate(Native.aggregateOnly(
                 pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount,
                 xmssClaims, xmssClaims.length / Native.CLAIM_LENGTH,
                 sphincsClaims, sphincsClaims.length / Native.CLAIM_LENGTH,
-                leanpcsRecords, leanpcsStatements));
+                leanpcsRecords, mergeFirst, mergeSecond, leanpcsStatements));
         } finally {
             for (int index = borrowed.size() - 1; index >= 0; index--) {
                 borrowed.get(index).close();

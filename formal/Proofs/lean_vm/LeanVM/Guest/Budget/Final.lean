@@ -41,13 +41,14 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 /-- **The budget**: `main`'s words (`mainWords`) at the static bounds `SB`, `SK`,
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r` and
 `verify_lean_pcs_statement`'s words `leanPcsW` a raw statement and `leanPcsWS` an opening proof,
-and its instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's
+`merge_lean_pcs_statements`' words `mergeW` a merge, and its instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's
 instructions `kidStLin (c5 op) (s5 op)`, the children's proofs' loop's `kidPfLin (v5 op)` and the
 jump table's `jt`. -/
-def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (leanPcsW leanPcsWS : ℕ) (ω : Opcode → FnId → ℕ)
+def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (leanPcsW leanPcsWS mergeW : ℕ)
+    (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=
-  ⟨B1.Main.mainWords fs SB SK Bvf leanPcsW leanPcsWS, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
+  ⟨B1.Main.mainWords fs SB SK Bvf leanPcsW leanPcsWS mergeW, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
 
 /-- The declared claims of each list are at most the coverage slots (`declared_le_coverageSlots`),
 below `2^23`. -/
@@ -67,7 +68,7 @@ theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} 
 /-- A tree of a statement's shape is `verify_lean_pcs_statement`'s. -/
 theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Holds coreProgram t) :
     t.name = fn_idx% «verify_lean_pcs_statement» := by
-  rw [statementShp, Shp.Holds] at h
+  rw [statementShp, statementShpAt, Shp.Holds] at h
   obtain ⟨σ, bufs, ks, rfl, -⟩ := h
   rfl
 
@@ -75,25 +76,31 @@ theorem statementShp_name {ns : List ℕ} {t : Tree} (h : (statementShp ns).Hold
 `verify_lean_pcs_statement` tree of the shape of a statement at its claims' sizes: the loop's frame
 and `leanPcsA` per statement, `leanPcsS` per opening proof. -/
 theorem lpHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {iv : Digest256} {s : NodeStatement}
-    {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
+    {w : NodeWitness} {Pd : Tree → Prop} {Pws Pvs Pms : ℕ → Tree → Prop} (hr : NodeRelation bytecode iv s w)
+    (hl : GuestLimits s w)
     (hPw : ∀ j (hj : j < w.rawLeanPcs.length) (t : Tree), Pws j t →
       (statementShp (claimSizes (w.rawLeanPcs[j].2.map (·.claim)))).Holds coreProgram t)
     (rd : Reader) (t : Tree) (args rets : List E) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).Tr t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs Pms).Tr t) :
     t.weight ω ≤ (ω fn_idx% main_loop5 + H.leanPcsA) * (work s w).rawLeanPcs + H.leanPcsS * (work s w).rawLeanPcsOpeningProofs := by
   have hV : ∀ j, j < w.rawLeanPcs.length → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pws j t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
         t.weight ω ≤ H.leanPcsA + H.leanPcsS * (w.rawLeanPcs.map fun p => p.2.length).getD j 0 := by
     intro j hj rd t args rets hP hv hb
     have hs := hPw j hj t hP
+    have hsn : w.rawLeanPcs[j].2 = w.leanPcsClaims := B1.Main.rawLeanPcs_snd (List.getElem_mem hj)
     have hw := H.leanPcs rd t args rets _ (statementShp_name hs) hv hb hs
+      (by rw [claimSizes, List.length_map, List.length_map]
+          exact (NodeWitness.rawLeanPcs_length (List.getElem_mem hj)).1)
+      (by rw [claimSizes, List.length_map, List.length_map, hsn]
+          exact B1.Main.leanPcsClaims_le hl)
       (B1.LeanPcs.leanPcsSizes_bounds (hr.leanPcsStatementsHeld.raw_verify (List.getElem_mem hj)))
     rw [claimSizes, List.length_map, List.length_map] at hw
     rw [List.getD_eq_getElem _ _ (by rw [List.length_map]; exact hj), List.getElem_map]
     exact hw
   have hT' : B1.Main.LpFrom (fun j => (B1.Main.slotsOf (B1.Main.pPlan s w)).getD j 0) Pws
       w.rawLeanPcs.length 0 t := hT
-  have h := lp_weight_le_lin ω H.leanPcsA H.leanPcsS (fun j => (w.rawLeanPcs.map fun p => p.2.length).getD j 0)
+  have h := slot_weight_le_lin ω B1.Main.lp_is H.leanPcsA H.leanPcsS (fun j => (w.rawLeanPcs.map fun p => p.2.length).getD j 0)
     w.rawLeanPcs.length hV hT' hv hb
   have e : iterSum (fun j => (w.rawLeanPcs.map fun p => p.2.length).getD j 0) 0 w.rawLeanPcs.length =
       (work s w).rawLeanPcsOpeningProofs := by

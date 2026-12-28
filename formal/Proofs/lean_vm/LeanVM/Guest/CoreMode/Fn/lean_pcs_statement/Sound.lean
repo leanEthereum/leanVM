@@ -19,12 +19,13 @@ import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Explicit
+import LeanVM.Core.Value.Bits
 
 /-!
 # `lean_pcs_statement`'s registry entries, sound
 
-`statement_semF` and `lane_holds` at an honest instance, where `ksel` is a power of `g` below
-`LEAN_PCS_MAX_CLAIMS` by its top-level range check (`sn_rc`). Its strands and `lean_pcs_pack`'s run are its
+`statement_semF` and `lane_holds` at an honest instance, where `ksel`, `rsel` and the hinted `periods`
+are powers of `g` below their bounds by the top-level range checks (`sn_rc`). Its strands and `lean_pcs_pack`'s run are its
 static contracts', which the kernel checks through the registry's `semReqs` and `semPosts` entries.
 -/
 
@@ -61,16 +62,16 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
       Option.some.inj (hfind.symm.trans (find% «lean_pcs_statement»))
   have hid : Cf.fn.id = fn_idx% «lean_pcs_statement» := Program.id_of_find? hfind
   obtain ⟨es0, vs0, -, hw0, -⟩ := hB.path
-  have hksel : ∃ r' < leanPcsMaxClaims, σ' vKsel = LeanVM.Protocol.Verifier.gen ^ r' :=
-    rcBound_sound hκ r.img (fun a ha ↦ hB.holds _ _ hw0 _
-      (EndExec.topAtoms_on_path (by rw [hfn] at hw0; exact hw0) ha)) sn_rc
+  have htop : ∀ a ∈ Res.topAtoms (fn% «lean_pcs_statement»).body, a.Holds r.img.read σ' := fun a ha ↦
+    hB.holds _ _ hw0 _ (EndExec.topAtoms_on_path (by rw [hfn] at hw0; exact hw0) ha)
   exact statement_semF hfn (by rw [hsm]; exact lean_pcs_shake.sem_shake)
       (by rw [hsm]; exact lean_pcs_pack.sem_pack)
     (by rw [hsm, hid]; exact noSem)
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
     (fun d hd ↦ hreq _ (semReq_strands d hd)) ((hposts _ semPost_pack).2.1 _ List.mem_cons_self)
-        hksel hB.holds
+        (rcBound_sound hκ r.img htop sn_rc.1) (rcBound_sound hκ r.img htop sn_rc.2.2)
+        (rcBound_sound hκ r.img htop sn_rc.2.1) hB.holds
 
 /-- **Its family holds** at every honest instance (`lane_holds`): `ksel` is a power of `g` below
 `LEAN_PCS_MAX_CLAIMS` by its top-level range check. -/
@@ -83,8 +84,26 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hval
   obtain rfl : fn% «lean_pcs_statement» = fn' := Option.some.inj ((find% «lean_pcs_statement»).symm.trans hf')
   have hksel : ∃ r' < leanPcsMaxClaims, σ vKsel = LeanVM.Protocol.Verifier.gen ^ r' :=
-    rcBound_sound hκ r.img (fun a ha ↦ hes _ (EndExec.topAtoms_on_path hw ha)) sn_rc
-  exact laneFam_holds hx (lane_holds hksel hw hes)
+    rcBound_sound hκ r.img (fun a ha ↦ hes _ (EndExec.topAtoms_on_path hw ha)) sn_rc.1
+  exact laneFam_holds hx (lane_holds hksel)
+
+/-- **`ksel` is nonzero** at every honest instance: it is a power of `g` by its top-level range
+check. -/
+private theorem nzVal_ksel : NzVal fn_idx% «lean_pcs_statement» vKsel := by
+  intro r hr I hI σ bufs kids ht
+  have hκ : r.κ ≤ 32 := le_trans hr.log28 (by norm_num)
+  obtain ⟨args, rets, hval⟩ := inst_valid' hr hI ht
+  obtain ⟨fn', hf', -, es, vs, hw, -, hes, -⟩ := hval
+  obtain rfl : fn% «lean_pcs_statement» = fn' := Option.some.inj ((find% «lean_pcs_statement»).symm.trans hf')
+  obtain ⟨e, -, he⟩ :=
+    rcBound_sound hκ r.img (fun a ha ↦ hes _ (EndExec.topAtoms_on_path hw ha)) sn_rc.1
+  rw [he]
+  exact pow_ne_zero _ LeanVM.Core.Value.gen_ne_zero
+
+/-- **Its divisors, nonzero.** -/
+theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
+  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
+  exact nzVal_ksel
 
 end
 

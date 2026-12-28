@@ -141,13 +141,15 @@ class LeanpcsTest {
     }
 
     @Test
-    void takesOneToSixteenClaimsAStatement() {
+    void takesOneTo255ClaimsAStatement() {
         byte[] claim = first.claim();
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 0", () -> LeanPq.leanpcsStatement(List.of()));
+        assertFails("a leanPCS statement takes 1 to 255 claims, got 0", () -> LeanPq.leanpcsStatement(List.of()));
         assertFails(
-            "a leanPCS statement takes 1 to 16 claims, got 17",
-            () -> LeanPq.leanpcsStatement(Collections.nCopies(17, claim)));
-        assertEquals(LeanPq.LEANPCS_STATEMENT_LENGTH, LeanPq.leanpcsStatement(Collections.nCopies(16, claim)).length);
+            "a leanPCS statement takes 1 to 255 claims, got 256",
+            () -> LeanPq.leanpcsStatement(Collections.nCopies(256, claim)));
+        assertArrayEquals(
+            LeanPq.leanpcsStatement(Collections.nCopies(255, claim)),
+            LeanPq.leanpcsStatementOfHashes(Collections.nCopies(255, LeanPq.leanpcsClaimHash(claim))));
     }
 
     @Test
@@ -195,6 +197,29 @@ class LeanpcsTest {
     }
 
     @Test
+    void mergesTwoStatementsOfTheChildren() {
+        byte[] h1 = LeanPq.leanpcsClaimHash(first.claim());
+        byte[] h2 = LeanPq.leanpcsClaimHash(second.claim());
+        assertArrayEquals(S12, LeanPq.leanpcsStatementOfHashes(List.of(h1, h2)));
+        try (Aggregate child = LeanPq.aggregate(List.of(), List.of(), List.of(), List.of(first));
+             Aggregate merged = LeanPq.aggregate(
+                 List.of(child), List.of(), List.of(), List.of(), new LeanpcsMerge(List.of(h1), List.of(h1)))) {
+            assertStatements(List.of(S11, S1), merged.leanpcsStatements());
+
+            String count = "at most 255 claims together";
+            assertMergeRefused(count, child, new LeanpcsMerge(List.of(), List.of()));
+            assertMergeRefused(count, child, new LeanpcsMerge(List.of(h1), List.of()));
+            assertMergeRefused("a merged leanPCS statement is not a child's", child, new LeanpcsMerge(List.of(h1), List.of(h2)));
+        }
+    }
+
+    private static void assertMergeRefused(String reason, Aggregate child, LeanpcsMerge merge) {
+        LeanPqException refused = assertThrows(LeanPqException.class,
+            () -> LeanPq.aggregate(List.of(child), List.of(), List.of(), List.of(), merge));
+        assertTrue(refused.getMessage().contains(reason), refused.getMessage());
+    }
+
+    @Test
     void namesARawOpeningProofThatDoesNotVerify() {
         LeanpcsOpenedClaim bad = new LeanpcsOpenedClaim(first.claim(), tampered(first.openingProof()));
         assertFails("leanPCS opening proof 2 does not verify", () -> LeanPq.aggregate(
@@ -203,7 +228,7 @@ class LeanpcsTest {
 
     @Test
     void refusesMoreOpeningProofsThanAStatementTakesBeforeProving() {
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 17", () -> LeanPq.aggregate(
+        assertFails("a raw leanPCS statement takes at most 16 claims, got 17", () -> LeanPq.aggregate(
             List.of(), List.of(), List.of(), Collections.nCopies(17, first)));
     }
 

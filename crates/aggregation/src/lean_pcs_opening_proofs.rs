@@ -1,10 +1,12 @@
 //! The guest's shapes and witness for a raw leanPCS statement (`verify_lean_pcs_statement` in the Lean guest,
 //! `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) and each of its opening proofs (`lean_pcs_open`).
 
+use super::MAX_RAW_LEAN_PCS_CLAIMS;
 use super::cells::count;
 use super::child::{QUERY_WINDOW_BITS, whir_levels};
 use super::error::AggregateError;
 use super::hints::SubHints;
+use super::lean_pcs_statements::periods_hint;
 use dispatch::TieredProver;
 use lean_pcs::{LeanPcsClaim, MAX_VARIABLES, MIN_VARIABLES, ShakePath, shake256_320};
 use lean_vm_core::cpu::from_scalar;
@@ -225,7 +227,8 @@ fn claim_hints(claim: &LeanPcsClaim) -> SubHints {
 }
 
 /// The raw leanPCS statement's witness (`verify_lean_pcs_statement`): its claims' count, then for each claim its size,
-/// its bytes' hints ([`claim_hints`]) and its opening proof's ([`opening_proof_hints`]), built on the thread pool.
+/// its bytes' hints ([`claim_hints`]) and its opening proof's ([`opening_proof_hints`]), built on the thread pool, then
+/// its statement's ([`periods_hint`]).
 ///
 /// # Errors
 ///
@@ -233,9 +236,9 @@ fn claim_hints(claim: &LeanPcsClaim) -> SubHints {
 ///
 /// # Panics
 ///
-/// If the statement holds no claim or more than `lean_pcs::MAX_CLAIMS_PER_STATEMENT`.
+/// If the statement holds no claim or more than [`MAX_RAW_LEAN_PCS_CLAIMS`].
 pub(super) fn lean_pcs_hints(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> Result<SubHints, AggregateError> {
-    assert!((1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT).contains(&opening_proofs.len()));
+    assert!((1..=MAX_RAW_LEAN_PCS_CLAIMS).contains(&opening_proofs.len()));
     let mut hints: SubHints = vec![("lean_pcs_claims", vec![count(opening_proofs.len() - 1)])];
     // One opening proof per worker: nothing inside dispatches.
     let witnesses = TieredProver::map_collect(opening_proofs.len(), |i| {
@@ -249,5 +252,6 @@ pub(super) fn lean_pcs_hints(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> Resu
         hints.extend(claim_hints(claim));
         hints.extend(witness);
     }
+    hints.push(periods_hint(opening_proofs.len()));
     Ok(hints)
 }

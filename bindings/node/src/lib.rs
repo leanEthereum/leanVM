@@ -167,6 +167,13 @@ fn leanpcs_claim(bytes: &[u8]) -> Result<leanpcs::Claim> {
     leanpcs::Claim::from_bytes(bytes).map_err(api_error)
 }
 
+fn hash_list(hashes: &[Vec<u8>]) -> Result<Vec<leanpcs::ClaimHash>> {
+    hashes
+        .iter()
+        .map(|hash| array(hash, "claim hash"))
+        .collect()
+}
+
 fn statement_list(statements: &[Vec<u8>]) -> Result<Vec<leanpcs::Statement>> {
     statements
         .iter()
@@ -641,6 +648,8 @@ pub struct AggregateTask {
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
     leanpcs_opening_proofs: Vec<RawLeanpcsOpenedClaim>,
+    /// The claim hashes of the two statements to merge.
+    leanpcs_merge: Option<[Vec<Vec<u8>>; 2]>,
     /// The claims to prove, all covered ones if `None`.
     only: Option<Only>,
 }
@@ -684,8 +693,16 @@ impl Task for AggregateTask {
             .map(|entry| Ok((leanpcs_claim(&entry.claim)?, entry.opening_proof)))
             .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
+        let merge = self
+            .leanpcs_merge
+            .as_ref()
+            .map(|[first, second]| Ok::<_, Error>((hash_list(first)?, hash_list(second)?)))
+            .transpose()?;
+        let merge = merge
+            .as_ref()
+            .map(|(first, second)| (first.as_slice(), second.as_slice()));
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+            None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs, merge),
             Some(only) => {
                 let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
                 let leanpcs_statements = statement_list(&only.leanpcs_statements)?;
@@ -696,6 +713,7 @@ impl Task for AggregateTask {
                     &xmss_claims,
                     &sphincs_claims,
                     &leanpcs_opening_proofs,
+                    merge,
                     &leanpcs_statements,
                 )
             }
@@ -725,6 +743,10 @@ pub const LEANPCS_MAX_VARIABLES: u32 = leanpcs::MAX_VARIABLES as u32;
 /// The most claims in a leanPCS statement.
 #[napi]
 pub const LEANPCS_MAX_CLAIMS_PER_STATEMENT: u32 = leanpcs::MAX_CLAIMS_PER_STATEMENT as u32;
+
+/// The most opening proofs one aggregation takes; a larger statement is a merge of two.
+#[napi]
+pub const LEANPCS_MAX_RAW_CLAIMS: u32 = leanpcs::MAX_RAW_CLAIMS as u32;
 
 /// Byte length of a leanPCS element: a coordinate of a point, a value.
 #[napi]
@@ -945,6 +967,20 @@ pub fn leanpcs_statement(claims: Vec<Buffer>) -> Result<Buffer> {
     Ok(statement.to_vec().into())
 }
 
+/// A claim's 40-byte hash, which `leanpcsStatementOfHashes` and `aggregate`'s `leanpcsMerge` take.
+#[napi(catch_unwind)]
+pub fn leanpcs_claim_hash(claim: Buffer) -> Result<Buffer> {
+    Ok(leanpcs::claim_hash(&leanpcs_claim(&claim)?).to_vec().into())
+}
+
+/// The statement of the claims with these hashes, 1 to 255 of them.
+#[napi(catch_unwind)]
+pub fn leanpcs_statement_of_hashes(hashes: Vec<Buffer>) -> Result<Buffer> {
+    let hashes: Vec<_> = hashes.iter().map(|hash| hash.to_vec()).collect();
+    let statement = leanpcs::statement_of_hashes(&hash_list(&hashes)?).map_err(api_error)?;
+    Ok(statement.to_vec().into())
+}
+
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate_from_bytes(
     env: &Env,
@@ -980,7 +1016,22 @@ pub fn aggregate<'env>(
     only_sphincs: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Option<Vec<LeanpcsOpenedClaim>>,
     only_leanpcs_statements: Option<Vec<Buffer>>,
+    leanpcs_merge: Option<Vec<Vec<Buffer>>>,
 ) -> Result<Object<'env>> {
+    let leanpcs_merge = leanpcs_merge
+        .map(|lists| {
+            let lists: Vec<Vec<Vec<u8>>> = lists
+                .iter()
+                .map(|list| list.iter().map(|hash| hash.to_vec()).collect())
+                .collect();
+            <[_; 2]>::try_from(lists).map_err(|_| {
+                Error::new(
+                    Status::InvalidArg,
+                    "leanpcsMerge must be two lists of claim hashes",
+                )
+            })
+        })
+        .transpose()?;
     let raw = |claims: Option<Vec<Claim>>| {
         claims
             .unwrap_or_default()
@@ -1009,6 +1060,7 @@ pub fn aggregate<'env>(
                 .into_iter()
                 .map(RawLeanpcsOpenedClaim::from)
                 .collect(),
+            leanpcs_merge,
             only,
         },
     )

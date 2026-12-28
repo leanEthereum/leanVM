@@ -18,7 +18,7 @@
  * leanPCS commits to 2^n 64-bit words, 16 <= n <= 32. An element is 24 bytes, a point n elements,
  * a commitment 64 bytes: its root (40), then its out-of-domain value (one element). A claim is
  * version (1 byte, 1) | n (1 byte) | commitment (64) | point (24 n) | value (24): 90 + 24 n bytes.
- * A statement is 40 bytes.
+ * A statement and a claim's hash are 40 bytes.
  *
  * A list of byte strings of varying lengths is one buffer: each string after its length, 4 bytes
  * little-endian. A length that runs past the buffer's end is a checked error.
@@ -35,7 +35,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_6(void);
+void lpq_abi_7(void);
 
 /* The most children an aggregation takes. The size budget admits fewer. */
 #define LPQ_MAX_CHILDREN 32
@@ -43,7 +43,9 @@ void lpq_abi_6(void);
 #define LPQ_LEANPCS_MIN_VARIABLES 16
 #define LPQ_LEANPCS_MAX_VARIABLES 32
 /* The most claims in a leanPCS statement. */
-#define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 16
+#define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 255
+/* The most claims of an aggregation's raw statement, whose opening proofs it takes. */
+#define LPQ_LEANPCS_MAX_RAW_CLAIMS 16
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;
@@ -139,9 +141,16 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  *
  * leanpcs_opening_proofs holds the claims of at most one leanPCS statement, in order, each followed
  * by its opening proof, as a list of byte strings (above) of leanpcs_opening_proofs_len bytes: at
- * most LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT claims, none for no statement. The result proves the
+ * most LPQ_LEANPCS_MAX_RAW_CLAIMS claims, none for no statement. The result proves the
  * statement (lpq_leanpcs_statement) of the claims. To prove several statements, aggregate each on
  * its own and pass the aggregates as children.
+ *
+ * leanpcs_merge_first and leanpcs_merge_second name two statements the children prove, each as its
+ * claims' hashes (lpq_leanpcs_claim_hash), concatenated 40-byte records, the same one twice if
+ * wanted. A null leanpcs_merge_first means no merge, and the other three must then be 0 and null.
+ * Otherwise each list holds at least 1 hash and the two at most
+ * LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT together. The result also proves the statement
+ * (lpq_leanpcs_statement_of_hashes) of the first's hashes then the second's, with no opening proof.
  *
  * Proving runs on a thread of this library's own, as does the verification in
  * lpq_aggregate_from_bytes: the caller's stack size does not matter to either. The raw signatures
@@ -150,12 +159,12 @@ int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, con
  * leanSPHINCS signature, and the leanXMSS budget otherwise. The raw opening proofs are verified next,
  * as lpq_leanpcs_verify verifies them, and one that does not verify is named by its index.
  */
-int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, lpq_aggregate **out);
+int32_t lpq_aggregate_create(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_merge_first, size_t leanpcs_merge_first_count, const uint8_t *leanpcs_merge_second, size_t leanpcs_merge_second_count, lpq_aggregate **out);
 /*
  * lpq_aggregate_create, but the result proves exactly these claims and these leanPCS statements, given
  * as lpq_aggregate_from_bytes takes them; each must be one the inputs cover.
  */
-int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, lpq_aggregate **out);
+int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_count, const uint8_t *xmss, size_t xmss_count, const uint8_t *sphincs, size_t sphincs_count, const uint8_t *xmss_claims, size_t xmss_claim_count, const uint8_t *sphincs_claims, size_t sphincs_claim_count, const uint8_t *leanpcs_opening_proofs, size_t leanpcs_opening_proofs_len, const uint8_t *leanpcs_merge_first, size_t leanpcs_merge_first_count, const uint8_t *leanpcs_merge_second, size_t leanpcs_merge_second_count, const uint8_t *leanpcs_statements, size_t leanpcs_statement_count, lpq_aggregate **out);
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
  * | message (40) records in any order, and exactly these leanPCS statements, given as concatenated
@@ -210,6 +219,13 @@ int32_t lpq_leanpcs_verify(const uint8_t *claim, size_t claim_len, const uint8_t
  * form, not its opening proof.
  */
 int32_t lpq_leanpcs_statement(const uint8_t *claims, size_t claims_len, lpq_buffer *out);
+/* A claim's 40-byte hash, what a statement hashes of it. It checks the claim's form. */
+int32_t lpq_leanpcs_claim_hash(const uint8_t *claim, size_t claim_len, lpq_buffer *out);
+/*
+ * The statement of the claims whose hashes are given, 1 to LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT
+ * concatenated 40-byte records.
+ */
+int32_t lpq_leanpcs_statement_of_hashes(const uint8_t *hashes, size_t hash_count, lpq_buffer *out);
 
 /* The key over the full tree. Slow: it hashes all 2^32 slots, so keep its cache. */
 int32_t lpq_vrf_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_vrf_key **out);

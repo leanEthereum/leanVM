@@ -2,7 +2,7 @@
 //! - leanXMSS signature (stateful, for the consensus layer)
 //! - leanSPHINCS (stateless, for the execution layer)
 //! - LeanDA (PQ blobs)
-//! - leanPCS statements, each the hash of a list of claims whose opening proofs it verifies
+//! - leanPCS statements, each the hash of a list of claims whose opening proofs a proof of the tree verifies
 //!
 //! `cpu_tiers` adds the prover's CPU tiers (`crates/tiers`), which `cargo vendor` cannot copy.
 //!
@@ -10,7 +10,7 @@
 
 use ::lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use ::lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-pub use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS, PROTOCOL_VERSION};
+pub use aggregation::{AggregateError, AggregateProof, MAX_RAW_LEAN_PCS_CLAIMS, MAX_RECURSIONS, PROTOCOL_VERSION};
 pub use claims::{AggregateClaims, LeanPcsStatement, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
 use dispatch::TieredProver as P;
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
@@ -44,14 +44,17 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
 /// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order, at most
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`]. If there are any, the node covers [`lean_pcs::statement`] of the
-///   claims. An opening proof that [`lean_pcs::verify`] refuses gives [`AggregateError::InvalidOpeningProof`].
+///   [`MAX_RAW_LEAN_PCS_CLAIMS`]. If there are any, the node covers [`lean_pcs::statement`] of the claims. An opening
+///   proof that [`lean_pcs::verify`] refuses gives [`AggregateError::InvalidOpeningProof`].
+/// - `lean_pcs_merge`: the claim hashes ([`lean_pcs::claim_hash`]) of two statements in the children's lists, the
+///   same one twice if wanted, at most [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] together. The node covers the statement
+///   of all of them, the first's then the second's ([`lean_pcs::statement_of_hashes`]).
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix::build`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]; higher gives a smaller proof
 ///   but slower proving.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `12500` a raw leanPCS opening proof, `1` a child's claim of any list.
+///   leanSPHINCS claim, `12500` a raw leanPCS opening proof, `750` a merge, `1` a child's claim of any list.
 ///
 /// # Errors
 ///
@@ -69,6 +72,7 @@ pub fn aggregate(
     raw_lean_xmss: Vec<(LeanXmssPublicKey, ::lean_xmss::Message, LeanXmssSignature)>,
     raw_lean_sphincs: Vec<(LeanSphincsPublicKey, ::lean_sphincs::Message, LeanSphincsSignature)>,
     raw_lean_pcs: Vec<(lean_pcs::LeanPcsClaim, Vec<u8>)>,
+    lean_pcs_merge: Option<(&[lean_pcs::ClaimHash], &[lean_pcs::ClaimHash])>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -78,6 +82,7 @@ pub fn aggregate(
         raw_lean_xmss,
         raw_lean_sphincs,
         raw_lean_pcs,
+        lean_pcs_merge,
         blobs,
         output,
         log_inv_rate,
@@ -105,8 +110,8 @@ pub mod lean_sphincs {
 /// statement of a list of claims, which an aggregate proof carries.
 pub mod lean_pcs {
     pub use lean_pcs::{
-        Commitment, Committed, DIGEST_BYTES, Digest, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES,
-        MIN_VARIABLES, STATEMENT_BYTES, VERSION, commit, open, statement, verify,
+        ClaimHash, Commitment, Committed, DIGEST_BYTES, Digest, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES,
+        MIN_VARIABLES, STATEMENT_BYTES, VERSION, claim_hash, commit, open, statement, statement_of_hashes, verify,
     };
     /// The field of a claim's out-of-domain value, point and value.
     pub use verifier::E;

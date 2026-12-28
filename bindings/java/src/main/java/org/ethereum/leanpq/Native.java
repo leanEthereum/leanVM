@@ -49,7 +49,7 @@ final class Native {
     private static final FunctionDescriptor VERIFY = FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE);
 
     /** The ABI revision marker: a library of another revision fails to load here. */
-    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_6", FunctionDescriptor.ofVoid());
+    private static final MethodHandle ABI_MARKER = downcall("lpq_abi_7", FunctionDescriptor.ofVoid());
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
     private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
@@ -78,8 +78,8 @@ final class Native {
     private static final MethodHandle SPHINCS_DESTROY = downcall("lpq_sphincs_secret_key_destroy", DESTROY);
     private static final MethodHandle SPHINCS_VERIFY = downcall("lpq_sphincs_verify", VERIFY);
 
-    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
-    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE = downcall("lpq_aggregate_create", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle AGGREGATE_CREATE_ONLY = downcall("lpq_aggregate_create_only", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_FROM_BYTES = downcall("lpq_aggregate_from_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle AGGREGATE_TO_BYTES = downcall("lpq_aggregate_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_XMSS_CLAIMS = downcall("lpq_aggregate_xmss_claims", HANDLE_TO_BUFFER);
@@ -93,6 +93,8 @@ final class Native {
     private static final MethodHandle LEANPCS_COMMITTED_DESTROY = downcall("lpq_leanpcs_committed_destroy", DESTROY);
     private static final MethodHandle LEANPCS_VERIFY = downcall("lpq_leanpcs_verify", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE));
     private static final MethodHandle LEANPCS_STATEMENT = downcall("lpq_leanpcs_statement", BYTES_TO_HANDLE);
+    private static final MethodHandle LEANPCS_CLAIM_HASH = downcall("lpq_leanpcs_claim_hash", BYTES_TO_HANDLE);
+    private static final MethodHandle LEANPCS_STATEMENT_OF_HASHES = downcall("lpq_leanpcs_statement_of_hashes", BYTES_TO_HANDLE);
 
     private static final MethodHandle VRF_KEY_FROM_SEED = downcall("lpq_vrf_key_from_seed", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle VRF_KEY_FROM_SEED_PRUNED = downcall("lpq_vrf_key_from_seed_pruned", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -240,13 +242,16 @@ final class Native {
      * the C ABI's length-prefixed form.
      */
     static MemorySegment aggregate(
-            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs) {
+            List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount, byte[] leanpcsOpeningProofs,
+            byte[] mergeFirst, byte[] mergeSecond) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE,
                 pointerArray(arena, children), (long) children.size(),
                 copy(arena, xmss), xmssCount,
                 copy(arena, sphincs), sphincsCount,
-                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length);
+                copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
+                mergeList(arena, mergeFirst), mergeCount(mergeFirst),
+                mergeList(arena, mergeSecond), mergeCount(mergeSecond));
         }
     }
 
@@ -254,7 +259,7 @@ final class Native {
     static MemorySegment aggregateOnly(
             List<MemorySegment> children, byte[] xmss, long xmssCount, byte[] sphincs, long sphincsCount,
             byte[] xmssClaims, long xmssClaimCount, byte[] sphincsClaims, long sphincsClaimCount,
-            byte[] leanpcsOpeningProofs, byte[] leanpcsStatements) {
+            byte[] leanpcsOpeningProofs, byte[] mergeFirst, byte[] mergeSecond, byte[] leanpcsStatements) {
         try (Arena arena = Arena.ofConfined()) {
             return handle(AGGREGATE_CREATE_ONLY,
                 pointerArray(arena, children), (long) children.size(),
@@ -263,6 +268,8 @@ final class Native {
                 copy(arena, xmssClaims), xmssClaimCount,
                 copy(arena, sphincsClaims), sphincsClaimCount,
                 copy(arena, leanpcsOpeningProofs), (long) leanpcsOpeningProofs.length,
+                mergeList(arena, mergeFirst), mergeCount(mergeFirst),
+                mergeList(arena, mergeSecond), mergeCount(mergeSecond),
                 copy(arena, leanpcsStatements), (long) leanpcsStatements.length / LEANPCS_STATEMENT_LENGTH);
         }
     }
@@ -386,6 +393,19 @@ final class Native {
     static byte[] leanpcsStatement(byte[] claims) {
         try (Arena arena = Arena.ofConfined()) {
             return buffer(LEANPCS_STATEMENT, copy(arena, claims), (long) claims.length);
+        }
+    }
+
+    static byte[] leanpcsClaimHash(byte[] claim) {
+        try (Arena arena = Arena.ofConfined()) {
+            return buffer(LEANPCS_CLAIM_HASH, copy(arena, claim), (long) claim.length);
+        }
+    }
+
+    /** {@code hashes} are concatenated 40-byte records. */
+    static byte[] leanpcsStatementOfHashes(byte[] hashes) {
+        try (Arena arena = Arena.ofConfined()) {
+            return buffer(LEANPCS_STATEMENT_OF_HASHES, copy(arena, hashes), (long) hashes.length / LEANPCS_STATEMENT_LENGTH);
         }
     }
 
@@ -598,6 +618,18 @@ final class Native {
         MemorySegment copy = arena.allocate(bytes.length, 1);
         MemorySegment.copy(bytes, 0, copy, ValueLayout.JAVA_BYTE, 0, bytes.length);
         return copy;
+    }
+
+    /** A list of a merge's claim hashes, NULL only for no merge ({@code records} null): an empty one is passed. */
+    private static MemorySegment mergeList(Arena arena, byte[] records) {
+        if (records == null) {
+            return MemorySegment.NULL;
+        }
+        return records.length == 0 ? arena.allocate(1) : copy(arena, records);
+    }
+
+    private static long mergeCount(byte[] records) {
+        return records == null ? 0 : records.length / LEANPCS_STATEMENT_LENGTH;
     }
 
     private static MemorySegment pointerArray(Arena arena, List<MemorySegment> pointers) {

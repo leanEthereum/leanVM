@@ -78,15 +78,22 @@ public sealed unsafe class Aggregate : IDisposable
     }
 
     /// <summary>Packs statements as the native side takes them: concatenated 40-byte records.</summary>
-    internal static byte[] StatementRecords(IReadOnlyList<byte[]>? statements)
+    internal static byte[] StatementRecords(IReadOnlyList<byte[]>? statements) =>
+        Records(statements, nameof(statements), "a statement is null");
+
+    /// <summary>Packs claim hashes as the native side takes them: concatenated 40-byte records.</summary>
+    internal static byte[] ClaimHashRecords(IReadOnlyList<byte[]>? hashes, string parameter) =>
+        Records(hashes, parameter, "a claim hash is null");
+
+    private static byte[] Records(IReadOnlyList<byte[]>? values, string parameter, string isNull)
     {
-        byte[][] copy = statements is null ? [] : [.. statements];
+        byte[][] copy = values is null ? [] : [.. values];
         byte[] records = new byte[checked(copy.Length * LeanPq.LeanpcsStatementLength)];
         for (int index = 0; index < copy.Length; index++)
         {
-            byte[] statement = copy[index] ?? throw new ArgumentNullException(nameof(statements), "a statement is null");
-            Native.RequireLength(statement, LeanPq.LeanpcsStatementLength, nameof(statements));
-            statement.CopyTo(records.AsSpan(index * LeanPq.LeanpcsStatementLength));
+            byte[] value = copy[index] ?? throw new ArgumentNullException(parameter, isNull);
+            Native.RequireLength(value, LeanPq.LeanpcsStatementLength, parameter);
+            value.CopyTo(records.AsSpan(index * LeanPq.LeanpcsStatementLength));
         }
         return records;
     }

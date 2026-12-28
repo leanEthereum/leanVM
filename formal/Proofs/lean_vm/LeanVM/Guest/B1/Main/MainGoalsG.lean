@@ -63,9 +63,14 @@ theorem hMarkS_raw {k : ℕ} (hk : k < (hRawS s w).length) :
     hMarkS s w k = (hRawX s w).length + k := by
   simp [hMarkS, hk]
 
-theorem hMarkP_raw {k : ℕ} (hk : k < (hRawP s w).length) :
+/-- The marks of the node's own leanPCS statements, the raw one then the merged one. -/
+theorem hMarkP_own {k : ℕ} (hk : k < (hRawP s w).length + (hMergeP s w).length) :
     hMarkP s w k = (hRawX s w).length + (hRawS s w).length + k := by
-  simp [hMarkP, hk]
+  rw [hMarkP, ite_pos' hk]
+
+theorem hMarkP_raw {k : ℕ} (hk : k < (hRawP s w).length) :
+    hMarkP s w k = (hRawX s w).length + (hRawS s w).length + k :=
+  hMarkP_own s w (by omega)
 
 /-! ## On `main`'s honest words -/
 
@@ -286,10 +291,36 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
       (s.claims.sphincs ++ (sPlan s w).duplicates)[(slotsOf (sPlan s w))[i]]? = some ((hRawS s w)[i]).1 :=
   raw_slot _ Prod.fst _ _ hi
 
+/-- **The raw leanPCS statement or the merged one `k`** (the raw first) takes slot `(slotsOf pPlan)[k]` of the
+leanPCS table, which holds it. -/
+theorem pslotAll {k : ℕ} (hk : k < (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList).length) :
+    ∃ hk' : k < (slotsOf (pPlan s w)).length,
+      (s.claims.leanPcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[k]]? =
+        some (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)[k] := by
+  obtain ⟨_hk', hs, e, hc⟩ := plan_raw s.claims.leanPcs (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
+    (w.children.map (·.statement.claims.leanPcs)) hk
+  rw [← e] at hc
+  exact ⟨hs, hc⟩
+
 theorem pslot {j : ℕ} (hj : j < (hRawP s w).length) :
     ∃ hk : j < (slotsOf (pPlan s w)).length,
-      (s.claims.leanPcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 :=
-  raw_slot _ Prod.fst _ _ hj
+      (s.claims.leanPcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[j]]? = some ((hRawP s w)[j]).1 := by
+  have hj' : j < (w.rawLeanPcs.map (·.1)).length := by rw [List.length_map]; exact hj
+  obtain ⟨hk, hc⟩ := pslotAll (s := s) (w := w) (k := j) (by rw [List.length_append]; omega)
+  rw [List.getElem_append_left hj', List.getElem_map] at hc
+  exact ⟨hk, hc⟩
+
+/-- **The merged statement `j`** takes slot `(slotsOf pPlan)[nrp + j]` of the leanPCS table, which holds it. -/
+theorem mslot {j : ℕ} (hj : j < (hMergeP s w).length) :
+    ∃ hk : (hRawP s w).length + j < (slotsOf (pPlan s w)).length,
+      (s.claims.leanPcs ++ (pPlan s w).duplicates)[(slotsOf (pPlan s w))[(hRawP s w).length + j]]? =
+        some ((hMergeP s w)[j]) := by
+  have hl : (w.rawLeanPcs.map (·.1)).length = (hRawP s w).length := List.length_map ..
+  obtain ⟨hk, hc⟩ := pslotAll (s := s) (w := w) (k := (hRawP s w).length + j)
+    (by rw [List.length_append, hl]; exact Nat.add_lt_add_left hj _)
+  rw [List.getElem_append_right (by omega)] at hc
+  simp only [hl, Nat.add_sub_cancel_left] at hc
+  exact ⟨hk, hc⟩
 
 /-! ## The raw leanXMSS signatures -/
 

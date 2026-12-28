@@ -23,6 +23,7 @@ import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Budget.LeanPcsShape
+public import LeanVM.Guest.B1.LeanPcs.MergePlaced
 import LeanVM.Guest.B1.Main.Interface
 
 namespace LeanVM.Guest.Budget
@@ -80,9 +81,10 @@ instructions per frame, `Deployed.ωArm`):
   (`Da.dvNH r L`);
 * `verify_lean_pcs_statement`: affine in its claims' count on a tree of the shape of a statement
   whose claims have the sizes `ns` (`Budget.statementShp ns`);
-* the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5` and the
-  children's loops `main_loop7` and `main_loop8`, in `main`: bounds `Kx`, `Ks`, `Kp`, `Kd`, `Kr`,
-  `K5`, `K6` on every valid tree of their predicates.
+* `merge_lean_pcs_statements`: a constant on a tree of the shape of a merge (`LeanPcs.mergeShp`);
+* the three claim lists, `da_verify`, the raw leanPCS statement's loop `main_loop5`, the
+  children's loops `main_loop7` and `main_loop8` and the merge's loop `main_loop9`, in `main`: bounds
+  `Kx`, `Ks`, `Kp`, `Kd`, `Kr`, `K5`, `K6`, `Km` on every valid tree of their predicates.
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
 the weight is at most `mainCount`.
 -/
@@ -134,22 +136,29 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   leanPcsS : ℕ
   leanPcs : ∀ (rd : Reader) (t : Tree) (args rets : List E) (ns : List ℕ),
     t.name = fn_idx% «verify_lean_pcs_statement» → t.Valid coreProgram rd args rets →
-    t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t →
+    t.BufsOk coreProgram → (statementShp ns).Holds coreProgram t → 1 ≤ ns.length →
+    ns.length ≤ B1.LeanPcs.leanPcsMaxRaw →
     (∀ n ∈ ns, B1.LeanPcs.leanPcsMinVars ≤ n ∧ n ≤ B1.LeanPcs.leanPcsMaxVars) →
     t.weight ω ≤ leanPcsA + leanPcsS * ns.length
+  mergeA : ℕ
+  merge : ∀ (rd : Reader) (t : Tree) (args rets : List E) (a b : ℕ),
+    t.name = fn_idx% «merge_lean_pcs_statements» → t.Valid coreProgram rd args rets →
+    t.BufsOk coreProgram → (B1.LeanPcs.mergeShp stmtHashShp a b).Holds coreProgram t → 1 ≤ a → 1 ≤ b →
+    a + b ≤ _root_.LeanPcs.maxClaimsPerStatement → t.weight ω ≤ mergeA
 
 variable {ω fs : FnId → ℕ}
 
 /-- **`main`'s weight bound** at the counts `m`, the three claim lists' weights `Kx`, `Ks`, `Kp`,
-`da_verify`'s `Kd`, the raw leanPCS statement's loop's `Kr` and the children's loops' `K5`, `K6`. -/
-def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) : ℕ :=
+`da_verify`'s `Kd`, the raw leanPCS statement's loop's `Kr`, the children's loops' `K5`, `K6` and the
+merge's loop's `Km`. -/
+def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 Km : ℕ) : ℕ :=
   ω fn_idx% «main» + (H.kExp + Kx + Ks + Kp + m.nxd * H.kDupX +
     m.nsd * H.kDupS + m.npd * H.kDupP + m.nrx * H.kRawX + m.nrs * H.kRawS + (if m.nrp = 0 then 0 else Kr) +
     (m.npc + m.npd) * H.kLeanPcsPin + (if m.nd = 1 then Kd else 0) +
-    (if m.nc = 0 then 0 else K5 + K6 + (H.aggC + H.aggD * m.nc)) + H.kSd)
+    (if m.nc = 0 then 0 else K5 + K6 + (H.aggC + H.aggD * m.nc)) + (if m.nm = 0 then 0 else Km) + H.kSd)
 
 /-- A call's bound, by its callee. -/
-def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) (c : Call) : ℕ :=
+def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 Km : ℕ) (c : Call) : ℕ :=
   if c.f = fn_idx% «exponent_tables» then H.kExp
   else if c.f = fn_idx% «claim_list_digest» then
     (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx
@@ -164,6 +173,7 @@ def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) (
   else if c.f = fn_idx% «da_verify» then Kd
   else if c.f = (fn_idx% main_loop7) then (if m.nc = 0 then 0 else K5)
   else if c.f = (fn_idx% main_loop8) then (if m.nc = 0 then 0 else K6)
+  else if c.f = (fn_idx% main_loop9) then (if m.nm = 0 then 0 else Km)
   else if c.f = fn_idx% «aggregate_claims» then H.aggC + H.aggD * m.nc
   else if c.f = fn_idx% «statement_digest» then H.kSd
   else 0
@@ -177,18 +187,18 @@ theorem callsW_le_sum (W : Call → ℕ) : ∀ cs : List Call, callsW W cs ≤ (
     split <;> omega
 
 /-- `main`'s calls' bounds sum to `mainCount` past its frame. -/
-theorem mainCalls_sum (H : MainCounts ω fs) (σ : Val) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 : ℕ) :
-    ω fn_idx% «main» + ((mCalls σ m).map (mainCallW H m Kx Ks Kp Kd Kr K5 K6)).sum ≤
-      mainCount H m Kx Ks Kp Kd Kr K5 K6 := by
+theorem mainCalls_sum (H : MainCounts ω fs) (σ : Val) (m : MainIn) (Kx Ks Kp Kd Kr K5 K6 Km : ℕ) :
+    ω fn_idx% «main» + ((mCalls σ m).map (mainCallW H m Kx Ks Kp Kd Kr K5 K6 Km)).sum ≤
+      mainCount H m Kx Ks Kp Kd Kr K5 K6 Km := by
   unfold mCalls mainCount
-  by_cases hd : m.nd = 1 <;> by_cases hc : m.nc = 0 <;> by_cases hr : m.nrp = 0 <;>
-    simp [hd, hc, hr, mainCallW] <;> omega
+  by_cases hd : m.nd = 1 <;> by_cases hc : m.nc = 0 <;> by_cases hr : m.nrp = 0 <;> by_cases hm : m.nm = 0 <;>
+    simp [hd, hc, hr, hm, mainCallW] <;> omega
 
 /-! ## The callees, by kind -/
 
 variable {rd : Reader} {σ : Val} {m : MainIn}
 
-theorem orc_cnt (hMV : MVals rd σ m) (j : ℕ) (hj : j < 11) :
+theorem orc_cnt (hMV : MVals rd σ m) (j : ℕ) (hj : j < 12) :
     σ (.n j) = gen ^ m.cnt.getD j 0 := by
   rw [hMV.orc j (List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, Nat.zero_add j⟩))]
   simp [mOrc, hj]
@@ -210,10 +220,10 @@ theorem loop_case {f : FnId} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : 
 set_option maxRecDepth 10000 in
 /-- **`main`'s weight at `ω`** on its tree: its frame's and `mainCount`'s callees' bounds, the
 three claim lists within `Kx`, `Ks`, `Kp`, `da_verify` within `Kd` (a direct blob held), the raw
-leanPCS statement's loop within `Kr` and the children's loops within `K5`, `K6` on their
-predicates' trees. -/
+leanPCS statement's loop within `Kr`, the children's loops within `K5`, `K6` and the merge's loop
+within `Km` on their predicates' trees. -/
 theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tree} {p : MainPreds}
-    {b : MainBs} (Kx Ks Kp Kd Kr K5 K6 : ℕ)
+    {b : MainBs} (Kx Ks Kp Kd Kr K5 K6 Km : ℕ)
     (hclx : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Px t → t.weight ω ≤ Kx)
     (hcls : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
@@ -228,17 +238,19 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T5 t → t.weight ω ≤ K5)
     (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop8) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T6 t → t.weight ω ≤ K6)
+    (hmg : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop9) →
+      t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Tm t → t.weight ω ≤ Km)
     (hv : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
     (hb : (Memory.Tree.node fn_idx% «main» σ bufs ks).BufsOk coreProgram)
     (hc : calls (mEvs σ) = mCalls σ m) (hMV : MVals rd σ m) (hB : MainBounds (2 ^ 23) m)
     (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTs m (p.withTotal fs b)) ks) :
-    (Memory.Tree.node fn_idx% «main» σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kp Kd Kr K5 K6 := by
+    (Memory.Tree.node fn_idx% «main» σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kp Kd Kr K5 K6 Km := by
   have hl : (mCalls σ m).length ≤ ((fun _ => True) :: mTs m (p.withTotal fs b)).length := by
     unfold mCalls mTs
     by_cases hd : m.nd = 1 <;> by_cases hc0 : m.nc = 0 <;> simp [hd, hc0]
-  have h := main_weight_le ω (mainCallW H m Kx Ks Kp Kd Kr K5 K6) _ hv hb hc hl hT ?_
+  have h := main_weight_le ω (mainCallW H m Kx Ks Kp Kd Kr K5 K6 Km) _ hv hb hc hl hT ?_
   · exact le_trans h (le_trans (Nat.add_le_add_left (callsW_le_sum _ _) _)
-      (mainCalls_sum H σ m Kx Ks Kp Kd Kr K5 K6))
+      (mainCalls_sum H σ m Kx Ks Kp Kd Kr K5 K6 Km))
   intro c T hmem ht t rets hn hv' hb' hT'
   have hx := orc_cnt hMV
   unfold mCalls mTs at hmem
@@ -248,7 +260,7 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       MainPreds.withTotal] at hmem <;>
     rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
     simp only [mainCallW, ↓reduceIte, Nat.reduceEqDiff, hc0] at hn ⊢ <;>
     first
     | exact H.exp rd t _ rets hn hv' hb'
@@ -260,6 +272,8 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
     | exact h5 rd t _ rets hn hv' hb' hT'.1
     | exact h6 rd t _ rets hn hv' hb' hT'.1
     | exact absurd hc0 (ne_zero_of_guard (by simpa [hMV.gKidSt] using ht))
+    | (rw [ite_eq_right (ne_zero_of_guard (by simpa [hMV.gMerge] using ht))]
+       exact hmg rd t _ rets hn hv' hb' hT'.1)
     | exact loop_case (n := m.nxd) H.dupX hn hv' hb' (by simpa using hMV.cDupX)
         (by simpa [MainIn.cnt] using hx 1 (by norm_num))
         (ne_zero_of_guard (by simpa [hMV.gDupX] using ht)) (by have := hB.xd; omega) (by simp)
@@ -281,7 +295,7 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
         (by simpa using hMV.pSlots)
         (ne_zero_of_guard (by simpa [hMV.gLeanPcsPin] using ht)) (by have := hB.pc; have := hB.pd; omega) (by simp)
     | exact H.agg rd t _ rets m.nc hn hv' hb'
-        (by simpa [MainIn.cnt, Value.gen_pow_eq_ofK] using hx 9 (by norm_num))
+        (by simpa [MainIn.cnt, Value.gen_pow_eq_ofK] using hx 10 (by norm_num))
         (Nat.pos_of_ne_zero hc0) (by have := hB.nc; omega)
 
 end

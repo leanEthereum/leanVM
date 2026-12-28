@@ -12,16 +12,20 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::lean_pcs_opening_proofs::lean_pcs_hints;
+use super::lean_pcs_statements::merge_hints;
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{
     SLOT_CELLS, lean_pcs_cells, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest,
 };
-use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
+use super::{
+    AggregateClaims, LeanPcsStatement, MAX_LOG_INV_RATE, MAX_RAW_LEAN_PCS_CLAIMS, MAX_RECURSIONS, MIN_LOG_INV_RATE,
+    OutputClaims,
+};
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::Stats;
 use lean_da::CELLS_PER_ROW;
-use lean_pcs::LeanPcsClaim;
+use lean_pcs::{ClaimHash, LeanPcsClaim};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -37,14 +41,17 @@ const NODE_BUDGET: usize = 200_000;
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
 /// - `raw_lean_pcs`: the `(claim, opening_proof)` pairs of the node's one raw leanPCS statement, in order, at most
-///   [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`]. If there are any, the node covers [`lean_pcs::statement`] of the
-///   claims. An opening proof that [`lean_pcs::verify`] refuses gives [`AggregateError::InvalidOpeningProof`].
+///   [`MAX_RAW_LEAN_PCS_CLAIMS`]. If there are any, the node covers [`lean_pcs::statement`] of the claims. An opening
+///   proof that [`lean_pcs::verify`] refuses gives [`AggregateError::InvalidOpeningProof`].
+/// - `lean_pcs_merge`: the claim hashes ([`lean_pcs::claim_hash`]) of two statements in the children's lists, the
+///   same one twice if wanted, at most [`lean_pcs::MAX_CLAIMS_PER_STATEMENT`] together. The node covers the statement
+///   of all of them, the first's then the second's ([`lean_pcs::statement_of_hashes`]).
 /// - `blobs`: the encoded blobs, if any ([`lean_da::BlobMatrix`]).
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
 /// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
-///   leanSPHINCS claim, `12500` a raw leanPCS opening proof, `1` a child's claim of any list.
+///   leanSPHINCS claim, `12500` a raw leanPCS opening proof, `750` a merge, `1` a child's claim of any list.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
 /// order is the one used, valid or not.
@@ -57,6 +64,7 @@ pub fn aggregate(
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
     raw_lean_pcs: Vec<(LeanPcsClaim, Vec<u8>)>,
+    lean_pcs_merge: Option<(&[ClaimHash], &[ClaimHash])>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
@@ -116,13 +124,34 @@ pub fn aggregate(
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
-    if raw_lean_pcs.len() > lean_pcs::MAX_CLAIMS_PER_STATEMENT {
+    if raw_lean_pcs.len() > MAX_RAW_LEAN_PCS_CLAIMS {
         return Err(AggregateError::InvalidInput(
-            "a leanPCS statement takes at most 16 claims",
+            "a raw leanPCS statement takes at most 16 claims",
         ));
     }
     // `None` without claims.
     let raw_lean_pcs_statement = lean_pcs::statement(raw_lean_pcs.iter().map(|(claim, _)| claim));
+    // The merge's hashes, the two statements it merges and the merged one.
+    let merge = lean_pcs_merge
+        .map(|(first, second)| {
+            let statements = [first, second, &[first, second].concat()].map(lean_pcs::statement_of_hashes);
+            let [Some(first_statement), Some(second_statement), Some(merged)] = statements else {
+                return Err(AggregateError::InvalidInput(
+                    "a merge takes two leanPCS statements of at most 255 claims together",
+                ));
+            };
+            let inputs = [first_statement, second_statement];
+            if !inputs
+                .iter()
+                .all(|statement| (children.iter()).any(|(claims, _)| claims.lean_pcs.contains(statement)))
+            {
+                return Err(AggregateError::InvalidInput(
+                    "a merged leanPCS statement is not a child's",
+                ));
+            }
+            Ok(((first, second), inputs, merged))
+        })
+        .transpose()?;
     // `formal/`'s `nodeWeight` and `nodeBudget`.
     let child_claims: usize = (children.iter())
         .map(|(claims, _)| claims.lean_xmss.len() + claims.lean_sphincs.len() + claims.lean_pcs.len())
@@ -132,6 +161,7 @@ pub fn aggregate(
         + 16 * raw_lean_xmss.len()
         + 100 * raw_lean_sphincs.len()
         + 12500 * raw_lean_pcs.len()
+        + 750 * usize::from(merge.is_some())
         + child_claims;
     if weight > NODE_BUDGET {
         return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
@@ -139,7 +169,10 @@ pub fn aggregate(
     let cover = plan_coverage(
         &raw_lean_xmss_claims,
         &raw_lean_sphincs_claims,
-        raw_lean_pcs_statement.as_slice(),
+        &[raw_lean_pcs_statement, merge.map(|(_, _, merged)| merged)]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>(),
         children,
         declare,
     )?;
@@ -199,6 +232,7 @@ pub fn aggregate(
             count(cover.lean_pcs.declared.len()),
             count(cover.lean_pcs.dups.len()),
             count(usize::from(raw_lean_pcs_statement.is_some())),
+            count(usize::from(merge.is_some())),
             count(children.len()),
             count(usize::from(blobs.is_some())),
         ],
@@ -254,9 +288,22 @@ pub fn aggregate(
             hints.extend(signature?);
         }
     }
-    if let Some(&offset) = cover.lean_pcs.raw.first() {
+    // The node's own statements' slots: the raw statement's, then the merged one's.
+    let mut own = cover.lean_pcs.raw.iter();
+    if raw_lean_pcs_statement.is_some() {
+        let offset = own.next().expect("the raw statement's slot");
         hints.push("lean_pcs_raw_index", vec![count(SLOT_CELLS * offset)]);
         hints.extend(lean_pcs_hints(&raw_lean_pcs)?);
+    }
+    if let Some((hashes, statements, _)) = merge {
+        let offset = own.next().expect("the merged statement's slot");
+        hints.push("lean_pcs_merge_index", vec![count(SLOT_CELLS * offset)]);
+        // The marks count the raw entries and the merge, then each child's three lists in order.
+        let first_mark =
+            raw_lean_xmss.len() + raw_lean_sphincs.len() + usize::from(raw_lean_pcs_statement.is_some()) + 1;
+        let inputs =
+            statements.map(|statement| child_entry(children, &cover.lean_pcs.children, first_mark, &statement));
+        hints.extend(merge_hints(hashes, inputs));
     }
 
     let summaries: Vec<verifier::Summary> = replayed
@@ -372,6 +419,32 @@ pub fn aggregate(
         })?;
     let proof = AggregateProof { defer, proof };
     Ok((claims, proof, stats))
+}
+
+/// The slot and the mark of the first child's entry that is `statement`, of the children's leanPCS slots `slots`, the
+/// children's marks starting at `first_mark`: each child's lists counted in order, its leanXMSS, leanSPHINCS then
+/// leanPCS entries.
+///
+/// # Panics
+///
+/// If no child has it.
+fn child_entry(
+    children: &[(AggregateClaims, AggregateProof)],
+    slots: &[Vec<usize>],
+    first_mark: usize,
+    statement: &LeanPcsStatement,
+) -> [usize; 2] {
+    let mut mark = first_mark;
+    for ((claims, _), slots) in children.iter().zip(slots) {
+        let before = claims.lean_xmss.len() + claims.lean_sphincs.len();
+        if let Some(j) = claims.lean_pcs.iter().position(|s| s == statement) {
+            // A list of strictly increasing slots is gap-walked, each entry marked with the list's first mark.
+            let walked = if slots.is_sorted_by(|a, b| a < b) { 0 } else { j };
+            return [slots[j], mark + before + walked];
+        }
+        mark += before + claims.lean_pcs.len();
+    }
+    panic!("a child's statement")
 }
 
 /// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear

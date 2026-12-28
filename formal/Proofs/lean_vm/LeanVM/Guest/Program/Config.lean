@@ -766,15 +766,22 @@ def LEAN_PCS_PAIRS_CAP : Nat := LEAN_PCS_ELEMS_CAP / 2
 def LEAN_PCS_CELLS_CAP : Nat := 2 + 3 * LEAN_PCS_PAIRS_CAP
 /-- the whole cells of a statement's claim hashes -/
 def LEAN_PCS_STMT_CELLS : Nat := 5 * LEAN_PCS_MAX_CLAIMS / 2
+/-- the claims of a raw statement, whose opening proofs a node verifies -/
+def LEAN_PCS_MAX_RAW_CLAIMS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MAX_RAW_CLAIMS
+
+/-! A statement's hash repeats its shape every LEAN_PCS_PERIOD claims, whose hashes fill LEAN_PCS_PERIOD_PAIRS whole block pairs and LEAN_PCS_PERIOD_CELLS cells. -/
+
+def LEAN_PCS_PERIOD : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_PERIOD
+def LEAN_PCS_PERIOD_PAIRS : Nat := 40 * LEAN_PCS_PERIOD / 272
+def LEAN_PCS_PERIOD_CELLS : Nat := 5 * LEAN_PCS_PERIOD / 2
 
 /-! The cells of a claim's hashed message: the tag's two, those the element pairs write and the claim's last one. -/
 
 def LEAN_PCS_MSG_CELLS : Nat := LEAN_PCS_CELLS_CAP + 3
 
-/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 33 + 40 k bytes, the state records of their chain, and the tails. -/
+/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 33 + 40 k bytes, and the tails. -/
 
 def LEAN_PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * LEAN_PCS_MAX_VARIABLES) (33 + 40 * LEAN_PCS_MAX_CLAIMS) / 272
-def LEAN_PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (LEAN_PCS_MAX_BLOCK_PAIRS + 1)
 def LEAN_PCS_TAILS : Nat := 18
 
 end

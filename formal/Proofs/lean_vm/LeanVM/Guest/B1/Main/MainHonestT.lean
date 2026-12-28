@@ -91,15 +91,15 @@ theorem kid_hMarkS_child {c j : ℕ} (hc : c < w.children.length)
 
 theorem kid_hMarkP_child {c j : ℕ} (hc : c < w.children.length)
     (hj : j < w.children[c].statement.claims.leanPcs.length) :
-    hMarkP s w (base (w.rawLeanPcs.map (·.1))
+    hMarkP s w (base (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
       (w.children.map (·.statement.claims.leanPcs)) c + j) =
         hW s w c + hEx w c + hEs w c + (if hMonoP s w c then 0 else j) := by
   have e := kid_segOf_sum (w.children.map (·.statement.claims.leanPcs.length)) c j (by simpa using hc)
     (by simpa using hj)
   unfold hMarkP base
-  rw [List.length_map, take_map_lengths]
-  rw [ite_neg' (by unfold hRawP; omega)]
-  simp only [hRawP, Nat.add_assoc, Nat.add_sub_cancel_left, e]
+  rw [List.length_append, List.length_map, take_map_lengths]
+  rw [ite_neg' (by unfold hRawP hMergeP; omega)]
+  simp only [hRawP, hMergeP, Nat.add_assoc, Nat.add_sub_add_left, Nat.add_sub_cancel_left, e]
 
 /-! ## Lists of words -/
 

@@ -54,7 +54,7 @@ theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPro
       gLog (End.mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 8)) < 2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith t.memory.read (.n 9)) ≤ 32 := by
+      gLog (End.mainValWith t.memory.read (.n 10)) ≤ 32 := by
   have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hT := total_lt hκ (L := t.memory) rfl MF
@@ -106,8 +106,9 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   have hT := total_lt hκ (L := t.memory) rfl MF
   obtain ⟨-, h22, h2, h5, h8, -⟩ := counts_valid hD hv
   obtain ⟨wX, wS, rx, rs, rp, hR⟩ := raw_slots_of (memOk_valid hv) MF (rawXOut_valid hv)
-    (rawSOut_valid hD hv) (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _)
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg (End.mainValWith t.memory.read) 9,
+    (rawSOut_valid hD hv) (wP := leanPcsWitV t) (leanPcsOut_valid hD hv _) (wM := mergeWitV t)
+    (mergeOut_valid hv _)
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg (End.mainValWith t.memory.read) 10,
       KidOk (Located.RLg t.memory) t.memory.read (End.mainValWith t.memory.read) c (Kr c) := by
     choose! Kr hK using kid_rec (memOk_valid hv) hD.childClaimList MF
     exact ⟨Kr, hK⟩
@@ -131,14 +132,15 @@ theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestPr
   · have := (hR.s i hi).1.fits
     simp only [slotCells] at *; omega
   · exact raw_inj MF hK hR (r := 1) (by omega) hi hj h
-  · have := (hR.p i hi).1.fits
+  · have := (hR.pw i (by omega)).fits
     simp only [slotCells] at *; omega
-  · exact raw_inj MF hK hR (r := 2) (by omega) hi hj h
+  · exact raw_inj MF hK hR (r := 2) (by omega) (show i < lg σ 8 + lg σ 9 by omega)
+      (show j < lg σ 8 + lg σ 9 by omega) h
 
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
 (`written[c + 1]`'s exponent) are at least those before child `c` (`written_eq`). -/
 theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < gLog (End.mainValWith t.memory.read (.n 9))) :
+    (hc : c < gLog (End.mainValWith t.memory.read (.n 10))) :
     gLog (memAt t.memory.read (End.mainValWith t.memory.read (.n (val% «main» "written"))) c) ≤
       gLog (memAt t.memory.read
         (End.mainValWith t.memory.read (.n (val% «main» "written"))) (c + 1)) := by
@@ -146,7 +148,7 @@ theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestPro
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
   have MF := mainFacts_valid hD hv
   generalize End.mainValWith t.memory.read = σ at MF hc ⊢
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 9, KidOk (Located.RLg t.memory)
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 10, KidOk (Located.RLg t.memory)
       t.memory.read σ c (Kr c) := by
     choose! Kr hK using kid_rec hm hD.childClaimList MF
     exact ⟨Kr, hK⟩

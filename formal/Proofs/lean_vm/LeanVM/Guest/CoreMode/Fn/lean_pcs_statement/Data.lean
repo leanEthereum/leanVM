@@ -12,6 +12,8 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.HashSemDefs
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«lean_pcs_statement»
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_statement
 
@@ -36,6 +38,10 @@ def semReqs : List (FnId × List CRun) := [(fn_idx% «lean_pcs_statement», (Lis
 writes, the run of its static contract. -/
 def semPosts : List (FnId × List (FnId × List CCell × List CRun × List (CRun × List ℕ))) :=
   [(fn_idx% «lean_pcs_statement», [(fn_idx% «lean_pcs_pack», [], [packRun], [])])]
+
+/-- **Its divisor, nonzero** (`CoreMode.coreNzs`): `ksel = rsel · periods^LEAN_PCS_PERIOD` back-solves the arm `rsel`,
+`ksel` range checked first. -/
+def nzs : List (FnId × V) := [(fn_idx% «lean_pcs_statement», .n (val% «lean_pcs_statement» "ksel"))]
 
 end
 

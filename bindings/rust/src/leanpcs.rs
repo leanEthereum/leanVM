@@ -1,7 +1,7 @@
 //! leanPCS: a polynomial commitment on leanVM's WHIR, to `2^n` words of 64 bits, `16 <= n <= 32`.
 //!
 //! A claim states that the words' multilinear polynomial takes a value at a point, an opening proof
-//! proves a claim, and a statement is the hash of an ordered list of 1 to 16 claims.
+//! proves a claim, and a statement is the hash of an ordered list of 1 to 255 claims.
 //! `bindings/README.md`, "leanPCS", gives the bytes of each.
 
 use std::fmt;
@@ -23,6 +23,10 @@ pub const MAX_VARIABLES: usize = lean_pcs::MAX_VARIABLES;
 /// The most claims in a statement.
 pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 
+/// The most raw opening proofs of an aggregation, the claims of its one raw statement. A larger
+/// statement is a merge of two ([`aggregate`](crate::aggregate)).
+pub const MAX_RAW_CLAIMS: usize = lean_vm::MAX_RAW_LEAN_PCS_CLAIMS;
+
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;
 
@@ -41,6 +45,9 @@ pub type Commitment = [u8; COMMITMENT_LEN];
 
 /// The hash of an ordered list of claims, which an aggregate proves.
 pub type Statement = [u8; STATEMENT_LEN];
+
+/// A claim's hash, what a statement hashes of it ([`claim_hash`]).
+pub type ClaimHash = lean_pcs::ClaimHash;
 
 // `Statement` is `lean_vm::LeanPcsStatement`: this fails to compile otherwise.
 const _: fn(lean_vm::LeanPcsStatement) -> Statement = |statement| statement;
@@ -210,7 +217,7 @@ impl Claim {
 ///
 /// # Errors
 ///
-/// Fails for no claim or more than 16.
+/// Fails for no claim or more than 255.
 pub fn statement(claims: &[Claim]) -> Result<Statement, Error> {
     statement_of(claims.iter())
 }
@@ -220,6 +227,22 @@ pub(crate) fn statement_of<'a>(
 ) -> Result<Statement, Error> {
     let count = claims.len();
     lean_pcs::statement(claims.map(|claim| &claim.0)).ok_or(Error::LeanpcsClaimCount { count })
+}
+
+/// A claim's hash, which [`statement_of_hashes`] and an aggregation's merge take.
+#[must_use]
+pub fn claim_hash(claim: &Claim) -> ClaimHash {
+    lean_pcs::claim_hash(&claim.0)
+}
+
+/// The statement of the claims whose hashes are `hashes`: [`statement`] of those claims.
+///
+/// # Errors
+///
+/// Fails for no hash or more than 255.
+pub fn statement_of_hashes(hashes: &[ClaimHash]) -> Result<Statement, Error> {
+    let count = hashes.len();
+    lean_pcs::statement_of_hashes(hashes).ok_or(Error::LeanpcsClaimCount { count })
 }
 
 /// Checks the raw opening proofs of an aggregation, on one thread of the library's own, naming the

@@ -48,5 +48,25 @@ theorem walk_selFlat {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ}
   · rw [e] at hsat
     exact hsat.elim
 
+/-- **A returning walk of the body is the flat run at its selector's arm**: as `walk_selFlat`, from
+a walk that returns. -/
+theorem walk_sel_ret {σ : Val} {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (hrn : r < n)
+    (hn : n < 2 ^ 64 - 1) {body : List Stmt} {vs vs' : List V} {es : List Ev}
+    (harm : Memory.armLeL x n body = true)
+    (hflat : (Memory.selL x r body).all Core.Stmt.flat = true)
+    (hdo : ∀ s ∈ Memory.selL x r body, DispOk σ s) (hw : walk σ (body ++ [.ret vs]) = .ret es vs') :
+    es = (Memory.selL x r body).flatMap (flEvs σ) := by
+  have hu : ∀ i < n, σ (V.n x) = ofK (addressOfIndex i) → i = r := fun i hi hxi ↦ by
+    have he := congrArg logG (hxi.symm.trans hx)
+    rwa [logG_spec (by omega), logG_spec (by omega)] at he
+  have ho := Memory.outAg_seq (Memory.walk_sel hu body harm) (Memory.outAg_refl (walk σ [.ret vs]))
+  rw [← Memory.walk_append, ← Memory.walk_append] at ho
+  have hw' := walk_flat σ vs (Memory.selL x r body) hflat hdo
+  rcases ho with e | e
+  · rw [← e, hw', Out.ret.injEq] at hw
+    exact hw.1.symm
+  · rw [e] at hw
+    cases hw
+
 end
 end LeanVM.Guest.B1.LeanPcs

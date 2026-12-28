@@ -29,9 +29,10 @@ import LeanVM.Core.Value.Bits
 /-!
 # `main` on an honest run, for the budget
 
-`mainPredsH iv s w Pd Pws Pvs`: `main`'s callees' predicates, of honest shape on its three claim lists' digests, each
-child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pws j` on raw leanPCS statement `j`'s
-`verify_lean_pcs_statement`'s, `Pvs c` on child `c`'s `verify_sub`'s.
+`mainPredsH iv s w Pd Pws Pvs Pms`: `main`'s callees' predicates, of honest shape on its three claim lists' digests,
+each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pws j` on raw leanPCS statement `j`'s
+`verify_lean_pcs_statement`'s, `Pvs c` on child `c`'s `verify_sub`'s, `Pms j` on merge `j`'s
+`merge_lean_pcs_statements`'.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -59,7 +60,7 @@ theorem hWj_of_lt {s : NodeStatement} {w : NodeWitness} {j : ℕ} (hj : j < (hRa
 
 /-- **`main`'s callees' predicates for the budget.** -/
 def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tree → Prop)
-    (Pws Pvs : ℕ → Tree → Prop) : MainPreds where
+    (Pws Pvs Pms : ℕ → Tree → Prop) : MainPreds where
   Px := clHonest s.claims.xmss.length
   Ps := clHonest s.claims.sphincs.length
   Pp := clHonest s.claims.leanPcs.length
@@ -70,6 +71,7 @@ def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tre
     (fun c => ccHonest (hKid s w c).es (hMonoS s w c))
     (fun c => ccHonest (hKid s w c).ep (hMonoP s w c))
   T6 := KidPfFrom Pvs w.children.length 0
+  Tm := MgFrom (fun j => (slotsOf (pPlan s w)).getD ((hRawP s w).length + j) 0) Pms (hMergeP s w).length 0
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
@@ -289,7 +291,7 @@ end LeanVM.Guest.B1.Main
 (`TotalLe`), a static loop helper `g`'s run `iterK fs SK g` words per iteration and its phantom
 frame `fs g` once (`TotalLeOn … LoopPre`).
 `hDvB`: `da_verify`'s bound at the directly held DA claim's witness. `mainBsH`: the non-static callees' bounds
-(`clB`, `hDvB`, `aggB`, `lpB`, `kidStB` with `ccBM`, `kidPfB`), `Bmain`: `main`'s, `mainBH` at those.
+(`clB`, `hDvB`, `aggB`, `lpLoop.B`, `kidStB` with `ccBM`, `kidPfB`), `Bmain`: `main`'s, `mainBH` at those.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -319,27 +321,28 @@ def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=
 
 /-- **The bounds of `main`'s non-static callees** on the honest run: its claim lists' digests
 (`clB`), `da_verify` (`hDvB`), `aggregate_claims` (`aggB`), the raw leanPCS statement's
-loop (`lpB`, statement `j`'s `verify_lean_pcs_statement` within `Bw j`), the children's loop (`kidStB`, each
-child's claim lists' digests within `ccBM`) and their proofs' loop (`kidPfB`, child `c`'s `verify_sub` within
-`Bv c`). -/
-def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (s : NodeStatement) (w : NodeWitness) :
+loop (`lpLoop.B`, statement `j`'s `verify_lean_pcs_statement` within `Bw j`), the children's loop (`kidStB`, each
+child's claim lists' digests within `ccBM`), their proofs' loop (`kidPfB`, child `c`'s `verify_sub` within
+`Bv c`) and the merge's loop (`mgLoop.B`, merge `j`'s `merge_lean_pcs_statements` within `Bm j`). -/
+def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv Bm : ℕ → ℕ) (s : NodeStatement) (w : NodeWitness) :
     MainBs where
   Bx := B1.Digest.clB fs SB SK s.claims.xmss.length
   Bs := B1.Digest.clB fs SB SK s.claims.sphincs.length
   Bp := B1.Digest.clB fs SB SK s.claims.leanPcs.length
   Bd := hDvB fs SB SK w
   Ba := aggB fs SB SK w.children.length
-  Br := lpB fs Bw w.rawLeanPcs.length
+  Br := lpLoop.B fs Bw w.rawLeanPcs.length
   B5 := kidStB fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
     (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
     (fun c => B1.Digest.ccBM fs SB (hMonoP s w c) (hKid s w c).ep) w
   B6 := kidPfB fs Bv w
+  Bm := mgLoop.B fs Bm (hMergeP s w).length
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/
-noncomputable def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
+noncomputable def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bw Bv Bm : ℕ → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
     (w : NodeWitness) : ℕ :=
-  mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) (mainBsH fs SB SK Bw Bv s w)
+  mainBH fs SB SK (hData iv s w) (hm fs fp iv s w) (hLmain fs fp iv s w) (mainBsH fs SB SK Bw Bv Bm s w)
 
 end
 end LeanVM.Guest.B1.Main

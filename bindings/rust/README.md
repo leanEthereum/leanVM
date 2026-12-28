@@ -58,8 +58,9 @@ let leaf = aggregate(
     &[(xmss_key.public_key(), message, xmss_key.sign(&message, 7)?)],
     &[(sphincs_key.public_key(), message, sphincs_key.sign(&message))],
     &[],
+    None,
 )?;
-let root = aggregate(&[&leaf], &[], &[], &[])?;
+let root = aggregate(&[&leaf], &[], &[], &[], None)?;
 
 let received = Aggregate::from_bytes(&root.to_bytes(), &root.xmss_claims(), &root.sphincs_claims(), &[])?;
 assert_eq!(received.xmss_claims(), root.xmss_claims());
@@ -67,6 +68,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 ```
 
 - `aggregate` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims and statements.
+- The last argument, `None` here, merges two of the children's leanPCS statements ([leanPCS](#leanpcs)).
 - `aggregate_only` takes the claims and the statements the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims and the statements passed, in any order, and fails otherwise.
@@ -86,13 +88,18 @@ let (claim, opening_proof) = committed.open(&point)?; // a commitment opens once
 claim.verify(&opening_proof)?;
 
 let statement = leanpcs::statement(&[claim.clone()])?; // 40 bytes
-let node = aggregate(&[], &[], &[], &[(claim, opening_proof)])?; // the opening proofs of one statement
+let node = aggregate(&[], &[], &[], &[(claim.clone(), opening_proof)], None)?; // the opening proofs of one statement
 assert_eq!(node.leanpcs_statements(), [statement]);
 let received = Aggregate::from_bytes(&node.to_bytes(), &[], &[], &[statement])?;
+
+// Merge two of the children's statements, by their claims' hashes: here one statement with itself.
+let hash = leanpcs::claim_hash(&claim);
+let merged = aggregate(&[&node], &[], &[], &[], Some((&[hash], &[hash])))?;
+assert!(merged.leanpcs_statements().contains(&leanpcs::statement_of_hashes(&[hash, hash])?));
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- The bytes and the rules of aggregation: [leanPCS](../README.md#leanpcs). The limits are `leanpcs::MIN_VARIABLES`, `leanpcs::MAX_VARIABLES` and `leanpcs::MAX_CLAIMS_PER_STATEMENT`.
+- The bytes and the rules of aggregation: [leanPCS](../README.md#leanpcs). The limits are `leanpcs::MIN_VARIABLES`, `leanpcs::MAX_VARIABLES`, `leanpcs::MAX_CLAIMS_PER_STATEMENT` and `leanpcs::MAX_RAW_CLAIMS`.
 - `Claim::from_bytes` builds a claim from `[1, n]`, a commitment, a point and a value.
 - A second `open` fails with `Error::LeanpcsOpened`, and `commitment` still answers.
 - An opening proof that does not verify fails `aggregate` with `Error::InvalidLeanpcsInput`, which names its index.

@@ -2,8 +2,8 @@
   LeanVM.Guest.CoreMode.Fn.lean_pcs_statement.Sem
 
   `lean_pcs_statement`'s semantic obligations (`CoreMode.SemF`): the lanes `lean_pcs_pack` reads are its own
-  strands' cells, and the message it hashes is written before `lean_pcs_shake`'s call. Its read of the
-  last lane is a cell of its last strand.
+  strands' cells, and the message it hashes is written before `lean_pcs_shake`'s call. Its last
+  lane's strand is not empty.
 -/
 
 module
@@ -29,7 +29,9 @@ import Mathlib.Data.List.TakeWhile
 `lean_pcs_statement` has no contract of its own. It owes `lean_pcs_pack` the lanes it reads (`packLanes`),
 cells of its own five strands at `hl` (`stmtStrand`), and `lean_pcs_shake` the message's cells (`hashMsg`),
 written before the call by its own stores and by `lean_pcs_pack`'s run (`packRun`). The body is a `match` on
-`ksel` of constants, then a flat run: the kernel checks each of the sixteen arms' runs (`snArmB`).
+`rsel` of constants, then a flat run: the kernel checks each of the `LEAN_PCS_PERIOD` arms' runs (`snArmB`). At
+`ksel = g^(k - 1)`, `k - 1 = LEAN_PCS_PERIOD · m + r`, the arm `r`'s words times `g^m`'s powers are the shape
+of `k` claims (`statement_arm_eq`).
 -/
 
 namespace LeanVM.Guest.CoreMode.Own.lean_pcs_statement
@@ -37,8 +39,8 @@ namespace LeanVM.Guest.CoreMode.Own.lean_pcs_statement
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1 (flEvs atomsOf DispOk walk_flat word_gpowM)
 open LeanVM.Guest.B1.Digest (notDisp dispOk_of)
-open LeanVM.Guest.B1.LeanPcs (hashLast leanPcsTails leanPcsMaxClaims statementHalf statementWhole statementSel
-  statementShape_ok snPre snSel snSelOk snSel_parts sn_body sn_arms)
+open LeanVM.Guest.B1.LeanPcs (hashLast leanPcsTails leanPcsMaxClaims leanPcsPeriod statementHalf statementWhole
+  statementSel statementShape_ok statement_arm_eq leanPcsPeriodCells leanPcsPeriodPairs snPre snSel snSelOk snSel_parts sn_body sn_arms walk_sel_ret)
 open LeanVM.Guest.EndExec (prodIs prodIs_sound)
 open LeanVM.Guest.CoreMode.Own.opening_queries (prefix_of_mem)
 open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
@@ -53,9 +55,12 @@ abbrev vMsg : V := .n (val% «lean_pcs_statement» "msg")
 abbrev vS6 : V := .n (val% «lean_pcs_statement» "s6#1")
 abbrev vTail : V := .n (val% «lean_pcs_statement» "tail")
 abbrev vHalf : V := .n (val% «lean_pcs_statement» "half_g")
-abbrev vLane : V := .n (val% «lean_pcs_statement» "lane_g")
 abbrev vPairs : V := .n (val% «lean_pcs_statement» "pairs_g")
 abbrev vSel : V := .n (val% «lean_pcs_statement» "sel")
+abbrev vRsel : V := .n (val% «lean_pcs_statement» "rsel")
+abbrev vPeriods : V := .n (val% «lean_pcs_statement» "periods")
+abbrev vHalfArm : V := .n (val% «lean_pcs_statement» "half_arm")
+abbrev vPairsArm : V := .n (val% «lean_pcs_statement» "pairs_arm")
 
 /-- A statement that enters no call of `f`: an atom, a branch of atoms, a call of another function.
 -/
@@ -82,10 +87,11 @@ def powIs (atoms : List Atom) (x : V) (e : ℕ) : Bool :=
     | .copy d c => vBeq d x && atoms.any (B1.Digest.isConstAt c (Pow.gpowM e) 0)
     | _ => false
 
-/-- **The check of the statements `A` before `lean_pcs_shake`'s call**, at the shape `half_g = g^h`,
-`pairs_g = g^p`, `sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells
-from `msg·g^2` and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`
-(`EndExec.prodIs`), and the shape's constants. -/
+/-- **The check of the statements `A` before `lean_pcs_shake`'s call**, at the arm's shape `half = g^h`,
+`pairs = g^p`, `sel = g^s`: the stores of the two tag cells, `pack`'s call on the lanes, the cells from `msg·g^2`
+and `half_g`, a branch storing at `tail·g^2` on either side, `tail = msg·half_g`, the arm's
+constants, `half_g` and `pairs_g` the arm's times `periods^LEAN_PCS_PERIOD_CELLS` and
+`periods^LEAN_PCS_PERIOD_PAIRS`, and `ksel = rsel · periods^LEAN_PCS_PERIOD`. -/
 noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
   A.any (isLoadS vMsg 0) && A.any (isLoadS vMsg 1) &&
     A.any (fun st ↦ match st with
@@ -94,21 +100,21 @@ noncomputable def snSemB (pack : FnId) (A : List Stmt) (h p s : ℕ) : Bool :=
     A.any (fun st ↦ match st with
       | .ite _ z n => z.any (isLoadS vTail 2) && n.any (isLoadS vTail 2)
       | _ => false) &&
-    prodIs (A.filterMap atomS) vS6 vMsg vMsg 0 2 && prodIs (A.filterMap atomS) vTail vMsg vHalf 1 0 &&
-    powIs (A.filterMap atomS) vHalf h && powIs (A.filterMap atomS) vPairs p && powIs
-        (A.filterMap atomS) vSel s
+    prodIs (A.filterMap atomS) vS6 vMsg vMsg 0 2 && decide (B1.Digest.mulOf (A.filterMap atomS) vTail = some (vMsg, vHalf)) &&
+    powIs (A.filterMap atomS) vHalfArm h && powIs (A.filterMap atomS) vPairsArm p &&
+    powIs (A.filterMap atomS) vSel s &&
+    prodIs (A.filterMap atomS) vHalf vHalfArm vPeriods leanPcsPeriodCells 0 &&
+    prodIs (A.filterMap atomS) vPairs vPairsArm vPeriods leanPcsPeriodPairs 0 &&
+    prodIs (A.filterMap atomS) vKsel vRsel vPeriods leanPcsPeriod 0
 
-/-- **The check of the run at arm `r`**, `k = r + 1` claims: its first statement that may enter
-`lean_pcs_shake` is a call of it, the statements before it are the message's (`snSemB`, at the
-statement's shape), and `lane_g` is the constant `g^(5 k - 1)`. -/
+/-- **The check of the run at arm `r`**, the shape of `r + 1` claims: its first statement that may enter
+`lean_pcs_shake` is a call of it, and the statements before it are the message's (`snSemB`). -/
 noncomputable def snArmB (r : ℕ) : Bool :=
   (match (snSel r).dropWhile (callFree fn_idx% «lean_pcs_shake») with
     | .call g _ _ :: _ => Nat.beq g fn_idx% «lean_pcs_shake»
     | _ => false) &&
     snSemB fn_idx% «lean_pcs_pack» ((snSel r).takeWhile (callFree fn_idx% «lean_pcs_shake»))
-        (statementHalf (r + 1))
-      (statementWhole (r + 1) / 2) (statementSel (r + 1)) &&
-    powIs ((snSel r).filterMap atomS) vLane (5 * (r + 1) - 1)
+      (statementHalf (r + 1)) (statementWhole (r + 1) / 2) (statementSel (r + 1))
 
 end
 
@@ -116,17 +122,22 @@ public section
 
 variable {rd : Reader} {σ : Val}
 
-/-- **The kernel's check of the sixteen arms.** -/
-theorem snArm_all : (List.range leanPcsMaxClaims).all snArmB = true := by decide +kernel
+/-- **The kernel's check of the arms.** -/
+theorem snArm_all : (List.range leanPcsPeriod).all snArmB = true := by decide +kernel
 
-/-- **The top-level range check of `ksel`**: below `LEAN_PCS_MAX_CLAIMS`. -/
+/-- **The top-level range checks**: `ksel` below `LEAN_PCS_MAX_CLAIMS`, the hinted `periods` below
+`LEAN_PCS_MAX_CLAIMS / LEAN_PCS_PERIOD + 1` and `rsel` below `LEAN_PCS_PERIOD`. -/
 theorem sn_rc :
-    Res.rcBound (Res.topAtoms (fn% «lean_pcs_statement»).body) vKsel = some leanPcsMaxClaims := by
+    Res.rcBound (Res.topAtoms (fn% «lean_pcs_statement»).body) vKsel = some leanPcsMaxClaims ∧
+      Res.rcBound (Res.topAtoms (fn% «lean_pcs_statement»).body) vPeriods =
+        some (leanPcsMaxClaims / leanPcsPeriod + 1) ∧
+      Res.rcBound (Res.topAtoms (fn% «lean_pcs_statement»).body) vRsel = some leanPcsPeriod := by
   decide +kernel
 
-/-- Its parameters `hl, slot, ksel`. -/
+/-- Its parameters `hl, out, ksel, tabs`. -/
 theorem sn_params :
-    (fn% «lean_pcs_statement»).params = [vHl, .n (val% «lean_pcs_statement» "slot"), vKsel] := by
+    (fn% «lean_pcs_statement»).params = [vHl, .n (val% «lean_pcs_statement» "out"), vKsel,
+      .n (val% «lean_pcs_statement» "tabs")] := by
   decide +kernel
 
 theorem powIs_sound {atoms : List Atom} {x : V} {e : ℕ} (h : powIs atoms x e = true)
@@ -190,11 +201,21 @@ theorem atoms_of_evs {A : List Stmt} (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Ho
       ⟨_, hst, show Ev.atom a' ∈ [Ev.atom a'] from List.mem_singleton.mpr rfl⟩)
   | _ => cases hsa
 
-/-- `half_g` at the shape the statements before `lean_pcs_shake`'s call are checked at. -/
-theorem snSem_half {pack : FnId} {A : List Stmt} {h p s : ℕ} (hchk : snSemB pack A h p s = true)
-    (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ) : σ vHalf = gen ^ h := by
+/-- **The words of the shape** the statements before `lean_pcs_shake`'s call are checked at: `half_g`
+and `pairs_g` the arm's times `periods^LEAN_PCS_PERIOD_CELLS` and `periods^LEAN_PCS_PERIOD_PAIRS`, `sel`
+the arm's, and `ksel = rsel · periods^LEAN_PCS_PERIOD`. -/
+theorem snSem_shape {pack : FnId} {A : List Stmt} {h p s : ℕ} (hchk : snSemB pack A h p s = true)
+    (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ) :
+    σ vHalf = gen ^ h * σ vPeriods ^ leanPcsPeriodCells ∧
+      σ vPairs = gen ^ p * σ vPeriods ^ leanPcsPeriodPairs ∧ σ vSel = gen ^ s ∧
+      σ vKsel = σ vRsel * σ vPeriods ^ leanPcsPeriod ∧ σ vTail = σ vMsg * σ vHalf := by
   simp only [snSemB, Bool.and_eq_true] at hchk
-  exact powIs_sound hchk.1.1.2 (atoms_of_evs hev)
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, ht⟩, hha⟩, hpa⟩, hs⟩, hh⟩, hp⟩, hk⟩ := hchk
+  have hat := atoms_of_evs hev
+  refine ⟨?_, ?_, powIs_sound hs hat, ?_, B1.Digest.mulOf_sound (of_decide_eq_true ht) hat⟩
+  · rw [prodIs_sound hh hat, powIs_sound hha hat, pow_zero, mul_one]
+  · rw [prodIs_sound hp hat, powIs_sound hpa hat, pow_zero, mul_one]
+  · rw [prodIs_sound hk hat, pow_zero, mul_one]
 
 /-- **A cell of a strand**: the lane `d + 5 j` at the slot `0`'s word, `j` at most the exponent `r`
 of the slot `2`'s. -/
@@ -215,13 +236,14 @@ theorem strand_cell {w : ℕ → E} {d r j : ℕ} (hk : w 2 = gen ^ r) (hr : r +
 `ksel = g^r` and the heap signature has the five strands among its runs, a lane `packLanes` names,
 `m < 2 h`, is cell `m / 5` of the strand `m % 5`. -/
 theorem lanes_written {Cf : CFun} {h r : ℕ} {pre : List Ev} (ehalf : σ vHalf = gen ^ h)
-    (hh : h < 64) (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < leanPcsMaxClaims) (hk : σ vKsel = gen ^ r)
-    (hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «lean_pcs_statement» "slot")), σ vKsel])
+    (hh : h < 2 ^ 20) (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < leanPcsMaxClaims) (hk : σ vKsel = gen ^ r)
+    (hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «lean_pcs_statement» "out")), σ vKsel,
+      σ (.n (val% «lean_pcs_statement» "tabs"))])
     (hreq : ∀ d < 5, stmtStrand d ∈ Cf.H.sig.preR) {y : K} (hy : packLanes (σ vHl) (σ vHalf) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y := by
   obtain ⟨n, m, hn, e1, hm, rfl⟩ := hy
   obtain rfl : n = h := gen_pow_inj (by omega) (by omega) (e1.symm.trans ehalf)
-  have h16 : leanPcsMaxClaims = 16 := rfl
+  have h255 : leanPcsMaxClaims = 255 := rfl
   have hw0 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 0 = σ vHl := by rw [hps]; rfl
   have hw2 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 2 = gen ^ r := by rw [hps]; exact hk
   have hc := strand_cell (d := m % 5) (j := m / 5) hw2 (by unfold capE; omega) (by omega)
@@ -248,24 +270,21 @@ theorem load_mem_atomsOf {l : List Stmt} {p : V} {off : ℕ} (h : l.any (isLoadS
 /-- **The message's cells are written before `lean_pcs_shake`'s call**: where the statements `A` pass the
 check at the shape `(h, p, s)`, `hashLast p s = h + 2`, and their events are among `pre` and hold, an
 event of `pre` writes each address `hashMsg` names. -/
-theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre : List Ev}
-    (hchk : snSemB pack A h p s = true) (hh : h < 64) (hp : p < 64) (hs : s < 64)
+theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s h' p' s' : ℕ} {pre : List Ev}
+    (hchk : snSemB pack A h' p' s' = true) (ehalf : σ vHalf = gen ^ h) (epairs : σ vPairs = gen ^ p)
+    (esel : σ vSel = gen ^ s) (etail : σ vTail = σ vMsg * gen ^ h) (hh : h < 2 ^ 20) (hp : p < 64)
+    (hs : s < 64)
     (hlast : hashLast p s = h + 2)
     (hpre : ∀ e ∈ A.flatMap (flEvs σ), e ∈ pre) (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ)
     (hpk : packRun ∈ (Cf.sigOf pack).postR) {y : K} (hy : hashMsg (σ vMsg) (σ vPairs) (σ vSel) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y := by
   simp only [snSemB, Bool.and_eq_true] at hchk
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, hpack⟩, hite⟩, hs6⟩, htail⟩, hhalf⟩, hpairs⟩, hsel⟩ := hchk
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, hpack⟩, hite⟩, hs6⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hchk
   -- the atoms before the call hold
   have hin : ∀ {st : Stmt}, st ∈ A → ∀ e ∈ flEvs σ st, e ∈ A.flatMap (flEvs σ) :=
     fun hst e he ↦ List.mem_flatMap.mpr ⟨_, hst, he⟩
   have hat := atoms_of_evs hev
   have es6 : σ vS6 = σ vMsg * gen ^ 2 := by rw [prodIs_sound hs6 hat, pow_zero, mul_one]
-  have etail : σ vTail = σ vMsg * gen ^ h := by
-    rw [prodIs_sound htail hat, pow_one, pow_zero, mul_one, powIs_sound hhalf hat]
-  have ehalf : σ vHalf = gen ^ h := powIs_sound hhalf hat
-  have epairs : σ vPairs = gen ^ p := powIs_sound hpairs hat
-  have esel : σ vSel = gen ^ s := powIs_sound hsel hat
   -- the cell named
   obtain ⟨p', s', i, hp', hs', e1, e2, hi, rfl⟩ := hy
   obtain rfl : p' = p := gen_pow_inj (by omega) (by omega) (e1.symm.trans epairs)
@@ -338,41 +357,28 @@ theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre
           limb_mul_gen_pow, Nat.one_mul, show 2 + (i - 2) = i by omega]
     | _ => cases hb
 
-/-- **A body's path at its selector's arm**: where it returns with the selector's word `g^r`,
-`r < n`, every `match` and `dispatch` on it of at most `n` arms and the body at arm `r` flat, its
-events are the flat run's. -/
-theorem walk_sel_ret {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (hrn : r < n)
-    (hn : n < 2 ^ 64 - 1) {body : List Stmt} {vs vs' : List V} {es : List Ev}
-    (harm : armLeL x n body = true) (hflat : (selL x r body).all Core.Stmt.flat = true)
-    (hdo : ∀ s ∈ selL x r body, DispOk σ s) (hw : walk σ (body ++ [.ret vs]) = .ret es vs') :
-    es = (selL x r body).flatMap (flEvs σ) := by
-  have hu : ∀ i < n, σ (V.n x) = ofK (addressOfIndex i) → i = r := fun i hi hxi ↦
-    gen_pow_inj (by omega) (by omega) (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hxi, hx])
-  have ho := outAg_seq (walk_sel hu body harm) (outAg_refl (walk σ [.ret vs]))
-  rw [← Memory.walk_append, ← Memory.walk_append] at ho
-  have hw' := walk_flat σ vs (selL x r body) hflat hdo
-  rcases ho with e | e
-  · rw [← e, hw', Out.ret.injEq] at hw
-    exact hw.1.symm
-  · rw [e] at hw
-    cases hw
-
-/-- **`lean_pcs_statement`'s obligations**, at a valuation where `ksel` is `g^r`, `r < LEAN_PCS_MAX_CLAIMS`:
-for core data of the deployed function with the contracts `leanPcsShakeSem` and `leanPcsPackSem`, the five
-strands in its heap signature and `lean_pcs_pack`'s run in its static contract. -/
+/-- **`lean_pcs_statement`'s obligations**, at a valuation where `ksel` is `g^e`, `e < LEAN_PCS_MAX_CLAIMS`,
+`rsel` is `g^r`, `r < LEAN_PCS_PERIOD`, and the hinted `periods` is `g^m`,
+`m ≤ LEAN_PCS_MAX_CLAIMS / LEAN_PCS_PERIOD`: for core data of the deployed function with the contracts
+`leanPcsShakeSem` and `leanPcsPackSem`, the five strands in its heap signature and `lean_pcs_pack`'s run in
+its static contract. -/
 theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
     (hsmK : Cf.sm fn_idx% «lean_pcs_shake» = some leanPcsShakeSem)
     (hsmP : Cf.sm fn_idx% «lean_pcs_pack» = some leanPcsPackSem)
     (hown : Cf.sm Cf.fn.id = none) (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hreq : ∀ d < 5, stmtStrand d ∈ Cf.H.sig.preR)
     (hpk : packRun ∈ (Cf.sigOf fn_idx% «lean_pcs_pack»).postR)
-    (hksel : ∃ r < leanPcsMaxClaims, σ vKsel = gen ^ r)
+    (hksel : ∃ e < leanPcsMaxClaims, σ vKsel = gen ^ e)
+    (hrsel : ∃ r < leanPcsPeriod, σ vRsel = gen ^ r) (hper : ∃ m < leanPcsMaxClaims / leanPcsPeriod + 1, σ vPeriods = gen ^ m)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
-  obtain ⟨r, hr, hkr⟩ := hksel
-  have h16 : leanPcsMaxClaims = 16 := rfl
-  obtain ⟨hflat, hnd, -, -, hcalls, -⟩ := snSel_parts hr
+  obtain ⟨e, he, hke⟩ := hksel
+  obtain ⟨r, hr, hrr⟩ := hrsel
+  obtain ⟨m, hm, hpm⟩ := hper
+  have hM : leanPcsMaxClaims = 255 := rfl
+  have hP : leanPcsPeriod = 34 := rfl
+  simp only [leanPcsMaxClaims, leanPcsPeriod] at hm
+  obtain ⟨hflat, hnd, -, -, -, -, hcalls, -⟩ := snSel_parts hr
   have harm : snArmB r = true := List.all_eq_true.mp snArm_all r (List.mem_range.mpr hr)
-  obtain ⟨hok, hlast, hs64, hh64⟩ := statementShape_ok (k := r + 1) (by omega) (by omega)
   refine
     { own := fun S hS ↦ by rw [hown] at hS; cases hS
       call := fun t g _ _ pre args rets es vs S hwk hS ↦ ?_
@@ -384,11 +390,11 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
   have hall := hholds _ _ hwk
   rw [hfn, sn_body] at hwk
   have hes : pre ++ Ev.call g args rets :: es = (snSel r).flatMap (flEvs σ) :=
-    walk_sel_ret (by rw [hkr, gen_pow_eq_ofK]) hr (by decide) sn_arms hflat (dispOk_of hnd) hwk
+    walk_sel_ret (by rw [hrr, gen_pow_eq_ofK]) hr (by decide) sn_arms hflat (dispOk_of hnd) hwk
   -- the run splits at its call of `lean_pcs_shake`
   unfold snArmB at harm
-  rw [Bool.and_eq_true, Bool.and_eq_true] at harm
-  obtain ⟨⟨hhead, hchk⟩, -⟩ := harm
+  rw [Bool.and_eq_true] at harm
+  obtain ⟨hhead, hchk⟩ := harm
   have hsplit := List.takeWhile_append_dropWhile (p := callFree fn_idx% «lean_pcs_shake») (l := snSel r)
   generalize hA : (snSel r).takeWhile (callFree fn_idx% «lean_pcs_shake») = A at hchk hsplit
   have hAfree : ∀ st ∈ A, callFree fn_idx% «lean_pcs_shake» st = true := fun st hst ↦ by
@@ -407,8 +413,23 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
               (Ev.call fn_idx% «lean_pcs_shake» kargs krets :: B.flatMap (flEvs σ)) := by
         rw [hes, ← hsplit, List.flatMap_append, List.flatMap_cons]
         rfl
-      have hAev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ := fun e he ↦
-        hall e (by rw [hevs]; exact List.mem_append_left _ he)
+      have hAev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ := fun e' he' ↦
+        hall e' (by rw [hevs]; exact List.mem_append_left _ he')
+      -- the shape of `k = LEAN_PCS_PERIOD · m + r + 1` claims
+      obtain ⟨ehalf0, epairs0, esel0, eksel, etail0⟩ := snSem_shape hchk hAev
+      rw [hpm] at ehalf0 epairs0 eksel
+      rw [hrr, hke, ← pow_mul, ← pow_add] at eksel
+      have hek : e = leanPcsPeriod * m + r := by
+        simp only [leanPcsPeriod] at eksel
+        have := gen_pow_inj (by omega) (by omega) eksel
+        rw [hP]; omega
+      obtain ⟨ehs, eps, ess, -, -⟩ := statement_arm_eq r m
+      rw [ehs] at ehalf0
+      rw [ehalf0] at etail0
+      rw [eps] at epairs0
+      rw [ess] at esel0
+      have hk1 : leanPcsPeriod * m + r + 1 ≤ leanPcsMaxClaims := by omega
+      obtain ⟨hok, hlast, hs64, hh20⟩ := statementShape_ok (k := leanPcsPeriod * m + r + 1) (by omega) hk1
       -- the callee: `lean_pcs_pack` or `lean_pcs_shake`
       have hg : (none, g, args, rets) ∈ (snSel r).filterMap Stmt.callS := by
         have hm : Ev.call g args rets ∈ (snSel r).flatMap (flEvs σ) := by
@@ -450,10 +471,11 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
       · -- `lean_pcs_pack`: the lanes it reads are cells of the own strands
         rw [hsmP, Option.some.injEq] at hS
         subst hS
-        have hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «lean_pcs_statement» "slot")), σ vKsel] := by
+        have hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «lean_pcs_statement» "out")), σ vKsel,
+            σ (.n (val% «lean_pcs_statement» "tabs"))] := by
           simp only [hfn, sn_params, List.map_cons, List.map_nil]
-        exact ⟨rfl, rfl, fun y hy ↦ .inl (lanes_written (snSem_half hchk hAev) hh64
-          (by unfold statementHalf; omega) hr hkr hps hreq hy)⟩
+        exact ⟨rfl, rfl, fun y hy ↦ .inl (lanes_written (r := leanPcsPeriod * m + r) ehalf0 hh20
+          (by unfold statementHalf; omega) (by rw [hM]; omega) (hke.trans (by rw [hek])) hps hreq hy)⟩
       · rw [hsmK, Option.some.injEq] at hS
         subst hS
         refine ⟨rfl, rfl, fun y hy ↦ .inl ?_⟩
@@ -461,41 +483,25 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
             fun a' r' hm ↦ by
           obtain ⟨st, hst, hse⟩ := List.mem_flatMap.mp hm
           exact callFree_evs (hAfree st hst) _ _ hse
-        exact msg_written hchk hh64 hok.2.1 hs64 hlast (prefix_of_mem hevs (hnot _ _)).1 hAev hpk hy
+        exact msg_written hchk ehalf0 epairs0 esel0 etail0 hh20 hok.2.1 hs64 hlast (prefix_of_mem hevs (hnot _ _)).1
+          hAev hpk hy
     | _ => cases hhead
 
-/-- **The read of the last lane is a cell of the last strand** (`laneSub`): on a returning path of
-the body whose events hold, where `ksel` is `g^r`, `r < LEAN_PCS_MAX_CLAIMS`, the arm `r` sets `lane_g`
-to `g^(5 r + 4)`. -/
-theorem lane_holds (hksel : ∃ r < leanPcsMaxClaims, σ vKsel = gen ^ r) {es : List Ev} {vs : List V}
-    (hw : walk σ (fn% «lean_pcs_statement»).body = .ret es vs) (hall : ∀ e ∈ es, e.Holds rd σ) :
-    laneSub.Holds σ := by
-  obtain ⟨r, hr, hkr⟩ := hksel
-  have h16 : leanPcsMaxClaims = 16 := rfl
-  obtain ⟨hflat, hnd, -, -, -, -⟩ := snSel_parts hr
-  have harm : snArmB r = true := List.all_eq_true.mp snArm_all r (List.mem_range.mpr hr)
-  rw [sn_body] at hw
-  have hes : es = (snSel r).flatMap (flEvs σ) :=
-    walk_sel_ret (by rw [hkr, gen_pow_eq_ofK]) hr (by decide) sn_arms hflat (dispOk_of hnd) hw
-  unfold snArmB at harm
-  rw [Bool.and_eq_true] at harm
-  have elane : σ vLane = gen ^ (5 * (r + 1) - 1) :=
-    powIs_sound harm.2 (atoms_of_evs (by rw [← hes]; exact hall))
-  have hcell : CCell.addrW (vw σ)
-      ⟨[(val% «lean_pcs_statement» "hl", 1), (val% «lean_pcs_statement» "lane_g", 1)], 0⟩ =
-        (vw σ 0).limb 0 * addressOfIndex (4 + 5 * r) := by
-    simp only [CCell.addrW, CCell.valW, prodW, pow_one, mul_one]
-    rw [B1.limb0_mul_ofK, show vw σ (val% «lean_pcs_statement» "lane_g") = gen ^
-        (5 * (r + 1) - 1) from elane,
-      limb_mul_gen_pow, show 5 * (r + 1) - 1 + 0 = 4 + 5 * r by omega]
-  have hc := strand_cell (w := vw σ) (d := 4) (j := r) hkr (by unfold capE; omega) le_rfl
-  rw [laneSub]
-  show CRun.Set (vw σ) _ (CCell.addrW (vw σ) _)
-  rw [hcell]
-  exact hc
+/-- **The last lane's strand is not empty** (`laneLt`): where `ksel` is `g^e`, `e < LEAN_PCS_MAX_CLAIMS`,
+`ksel·g` is `g^(e + 1)`. -/
+theorem lane_holds (hksel : ∃ e < leanPcsMaxClaims, σ vKsel = gen ^ e) : laneLt.Holds σ := by
+  obtain ⟨e, he, hke⟩ := hksel
+  have hM : leanPcsMaxClaims = 255 := rfl
+  have hv : CCell.valW (vw σ) ⟨[(val% «lean_pcs_statement» "ksel", 1)], 1⟩ = ofK (addressOfIndex (e + 1)) := by
+    show vw σ (val% «lean_pcs_statement» "ksel") ^ 1 * 1 * ofK (addressOfIndex 1) = _
+    rw [pow_one, mul_one, show vw σ (val% «lean_pcs_statement» "ksel") = gen ^ e from hke,
+      ← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← pow_add]
+  refine ⟨0, e + 1, rep_const (by decide), ?_, Nat.succ_pos e⟩
+  show rep (CCell.valW (vw σ) ⟨[(val% «lean_pcs_statement» "ksel", 1)], 1⟩) = some (e + 1)
+  rw [hv, rep_of (by unfold capE; omega)]
 
 /-- **A residual of the family holds** where the read of the last lane is in the last strand. -/
-theorem laneFam_holds {x : CRes} (hx : laneFam x = true) (h : laneSub.Holds σ) : x.Holds σ := by
+theorem laneFam_holds {x : CRes} (hx : laneFam x = true) (h : laneLt.Holds σ) : x.Holds σ := by
   unfold laneFam at hx
   split at hx
   · obtain rfl := of_decide_eq_true hx

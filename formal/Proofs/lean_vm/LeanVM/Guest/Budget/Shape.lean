@@ -181,6 +181,16 @@ theorem loopEval_spec {c : Cert} {a e n : ℕ} (h : loopEval c a e = some n) :
       · simp [loopEval] at h
     · simp [loopEval] at h
 
+/-- **A loop's bound grows with its end**: from `a + 1` to an end where it has a bound, it has one, at
+most that. -/
+theorem loopEval_le {c : Cert} {a e hi vh : ℕ} (hhi : loopEval c a hi = some vh) (h1 : a < e) (h2 : e ≤ hi) :
+    ∃ v, loopEval c a e = some v ∧ v ≤ vh := by
+  obtain ⟨K, ks, rfl, -, hh, rfl⟩ := loopEval_spec hhi
+  have hc : (Nat.blt a e && Nat.blt e (2 ^ 64 - 1)) = true := by
+    simp only [Bool.and_eq_true, Nat.blt_eq]
+    omega
+  exact ⟨(e - a) * K, by rw [loopEval, hc, Bool.cond_true], Nat.mul_le_mul_right _ (by omega)⟩
+
 /-! ## A leaf's exact words within its certificate's -/
 
 /-- A certificate whose slopes and preconditions all read argument `k`, its preconditions met from

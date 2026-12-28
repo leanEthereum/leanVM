@@ -112,9 +112,9 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi6() {.importc: "lpq_abi_6", header: lpqHeader.}
+proc lpqAbi7() {.importc: "lpq_abi_7", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi6()
+lpqAbi7()
 
 let
   lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
@@ -122,6 +122,7 @@ let
   lpqLeanpcsMaxVariables* {.importc: "LPQ_LEANPCS_MAX_VARIABLES", header: lpqHeader.}: cint
   lpqLeanpcsMaxClaimsPerStatement* {.importc: "LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT",
     header: lpqHeader.}: cint
+  lpqLeanpcsMaxRawClaims* {.importc: "LPQ_LEANPCS_MAX_RAW_CLAIMS", header: lpqHeader.}: cint
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}
@@ -189,6 +190,8 @@ proc lpqAggregateCreate*(
   xmss: ptr byte, xmssCount: csize_t,
   sphincs: ptr byte, sphincsCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
+  leanpcsMergeFirst: ptr byte, leanpcsMergeFirstCount: csize_t,
+  leanpcsMergeSecond: ptr byte, leanpcsMergeSecondCount: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create", header: lpqHeader.}
 proc lpqAggregateCreateOnly*(
@@ -198,6 +201,8 @@ proc lpqAggregateCreateOnly*(
   xmssClaims: ptr byte, xmssClaimCount: csize_t,
   sphincsClaims: ptr byte, sphincsClaimCount: csize_t,
   leanpcsOpeningProofs: ptr byte, leanpcsOpeningProofsLen: csize_t,
+  leanpcsMergeFirst: ptr byte, leanpcsMergeFirstCount: csize_t,
+  leanpcsMergeSecond: ptr byte, leanpcsMergeSecondCount: csize_t,
   leanpcsStatements: ptr byte, leanpcsStatementCount: csize_t,
   output: ptr ptr LpqAggregate): int32 {.
   importc: "lpq_aggregate_create_only", header: lpqHeader.}
@@ -237,6 +242,11 @@ proc lpqLeanpcsVerify*(
   importc: "lpq_leanpcs_verify", header: lpqHeader.}
 proc lpqLeanpcsStatement*(claims: ptr byte, claimsLen: csize_t, output: ptr LpqBuffer): int32 {.
   importc: "lpq_leanpcs_statement", header: lpqHeader.}
+proc lpqLeanpcsClaimHash*(claim: ptr byte, claimLen: csize_t, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_leanpcs_claim_hash", header: lpqHeader.}
+proc lpqLeanpcsStatementOfHashes*(
+  hashes: ptr byte, hashCount: csize_t, output: ptr LpqBuffer): int32 {.
+  importc: "lpq_leanpcs_statement_of_hashes", header: lpqHeader.}
 
 proc lpqVrfKeyFromSeed*(
   seed: ptr byte, seedLen: csize_t, output: ptr ptr LpqVrfKey): int32 {.

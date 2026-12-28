@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Sig.XmssSig
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Main.Decoders
+public import LeanVM.Guest.B1.LeanPcs.MergeInterface
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
@@ -25,6 +26,7 @@ import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.Data.ValNames.main_loop5
 import LeanVM.Guest.Data.ValNames.main_loop7
 import LeanVM.Guest.Data.ValNames.main_loop8
+import LeanVM.Guest.Data.ValNames.main_loop9
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Batch.Def
@@ -38,8 +40,8 @@ G6's knowledge statement names the witnesses as functions of the execution's fra
 soundness is stated for any call relation `C` that **unfolds** (`Unfolds`: a call holds only when
 the callee's body does at some valuation, its calls in `C`; `coreProgram.Rel` by `rel_iff`) and lies below
 `coreProgram.Rel` (the deterministic callees' statements then apply). The loops under `C` are `Main.Unfolds`';
-`RawXStepC`, `RawSStepC`, `RawPStepC`, `KidStepC` keep the signature checks, the raw leanPCS statement's check and the
-child proof's check in `C`, the other calls in `coreProgram.Rel`. A child's facts come from two loops: `main_loop7`
+`RawXStepC`, `RawSStepC`, `RawPStepC`, `MergeStepC` (both `SlotStepC`), `KidStepC` keep the signature checks, the raw
+leanPCS statement's check, the merge and the child proof's check in `C`, the other calls in `coreProgram.Rel`. A child's facts come from two loops: `main_loop7`
 builds its statement and stores its digest (`KidDigC`), `main_loop8` checks its proof against the digest it reads back
 (`KidSubC`); the memory holds one value a cell, so they are one child's (`KidDigC.step`).
 -/
@@ -101,6 +103,7 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
     (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature)
     (wP : List E → List OpenedLeanPcsClaim)
+    (wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash)
     (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : Prop where
   /-- A raw leanXMSS iteration (`main_loop3`, the leanXMSS check inline): its body around the
@@ -115,6 +118,13 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
   `wP [slot, bb0]` and every opening proof is accepted (`LeanPcs.LeanPcsStatementOut`). -/
   leanPcs : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, bb0] [] →
     LeanPcs.LeanPcsPre rd [slot, bb0] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, bb0])
+  /-- The merge with the window table `bb0`, the tables at it (`LeanPcs.MergePre`): the claim hashes
+  `wM args` of its two statements, each in a slot of `table` it read, and their merged statement at
+  `slot` (`LeanPcs.MergeOut`). -/
+  merge : ∀ slot table last marks, C fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] →
+    LeanPcs.MergePre rd [slot, table, last, marks, bb0] →
+    LeanPcs.MergeOut rd slot table last marks (wM [slot, table, last, marks, bb0]).1
+      (wM [slot, table, last, marks, bb0]).2
   /-- The DA check with the count table `bb0` (`main`'s byte table): the matrix `wD [bb0] rets`
   opens the returned claim, the root's cells and the challenge. -/
   da : ∀ rets, C fn_idx% «da_verify» [bb0] rets → Da.CountWords rd bb0 →
@@ -142,7 +152,7 @@ theorem rcMost_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List Atom
     (h : rcOf atoms x = some b) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
     ∃ s, σ x = gen ^ s ∧ AtMostLog (σ b) s := by
   obtain ⟨y, t1, t2, h1, h2, h3⟩ := rcOf_sound h hat
-  obtain ⟨e, e', he, he', hx, hk⟩ := rc_sound hm ⟨h1, h2, h3⟩
+  obtain ⟨e, e', he, he', hx, hk⟩ := Digest.rc_sound hm ⟨h1, h2, h3⟩
   exact ⟨e, hx, e', he', he, hk⟩
 
 /-- **A raw leanXMSS signature** at the counter `x` of `main_loop3` on `x :: ps`: an offset `s` at most the
@@ -242,13 +252,56 @@ theorem rawS_stepC {rd : Reader} {C : CallRel}
   obtain ⟨cl, sig, σ, hp, hb, -⟩ := hS _ h
   exact ⟨h, (loop_of_body (fn := rawSFn) hok.1.1.1.1.1 hp hb).2.2.2⟩
 
-/-- **A raw leanPCS statement** at the counter `x` of `main_loop5`: an offset `s` at most the region's last
-slot's, zero in the slot's fourth and fifth cells, the mark `pc_marks · x` in its last cell, and its check's call
-(in `C`) on the slot. -/
-def RawPStepC (C : CallRel) (rd : Reader) (last marks pct tabs x : E) : Prop :=
+/-- **A leanPCS slot marked** at the counter `x` of a loop that marks one (`SlotLoop`): an offset `s` at most the
+region's last slot's, zero in the slot's fourth and fifth cells, the mark `marks · x` in its last cell, and the
+callee's call (in `C`) on the words `cw` gives from the slot. -/
+def SlotStepC (C : CallRel) (rd : Reader) (callee : FnId) (cw : E → List E) (last marks pct x : E) : Prop :=
   ∃ s : ℕ, AtMostLog last s ∧ LoadHolds rd pct (s + 3) 0 ∧ LoadHolds rd pct (s + 4) 0 ∧
-    LoadHolds rd pct (s + claimCells) (marks * x) ∧
-    C fn_idx% «verify_lean_pcs_statement» [pct * gen ^ s, tabs] []
+    LoadHolds rd pct (s + claimCells) (marks * x) ∧ C callee (cw (pct * gen ^ s)) []
+
+/-- **A loop that marks a leanPCS slot, at the counter `x`**: its slot marked, its parameters
+`x, bound, pc_last_g, marks, …, pc_table` the words `x :: ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
+theorem slot_stepC (L : SlotLoop) {fn : Fn} (hf : coreProgram.find? L.f = some fn) (hok : slotOk L fn = true)
+    {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd) {x : E} {ps : List E}
+    (h : C L.f (x :: ps) []) :
+    SlotStepC C rd L.callee (fun sl ↦ L.cw sl (x :: ps)) ((x :: ps).getD 2 0) ((x :: ps).getD 3 0)
+        ((x :: ps).getD (L.extra + 4) 0) x ∧
+      (x * gen + ps.headD 0 ≠ 0 → C L.f (x * gen :: ps) []) := by
+  simp only [slotOk, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
+  obtain ⟨hshape, hlen, hrc, hsl, hc3, hl3, hc4, hl4, hmk, hlm, hcall⟩ := hok
+  obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC hf hshape h
+  refine ⟨?_, hnext⟩
+  have hat := atoms_of_flat hall
+  -- the parameters' words
+  have hws : (List.range (L.extra + 6)).map (fun i ↦ σ (.n i)) = x :: ps := by
+    rw [loopShapeF_params hshape hlen, show L.np = L.extra + 5 + 1 from rfl, List.range_succ_eq_map,
+      List.map_cons, List.tail_cons, List.map_map, List.map_map] at hps
+    rw [show L.extra + 6 = L.extra + 5 + 1 from rfl, List.range_succ_eq_map, List.map_cons, List.map_map, hx, ← hps]
+    rfl
+  have hσ : ∀ i < L.extra + 6, σ (.n i) = (x :: ps).getD i 0 := fun i hi ↦ by
+    rw [← hws, List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_map, List.getElem_range]
+  -- the slot, its cells and its mark
+  obtain ⟨s, hs, hbl⟩ := rcMost_sound hm hrc hat
+  have hslot : σ (L.loc 4) = (x :: ps).getD (L.extra + 4) 0 * gen ^ s := by
+    rw [isMul_sound hsl hat, hs, ← hσ (L.extra + 4) (by omega)]
+  have l3 := load_sound hl3 hat
+  have l4 := load_sound hl4 hat
+  have lm := load_sound hlm hat
+  rw [hslot, loadHolds_mul_gen_pow] at l3 l4 lm
+  rw [const_sound hc3 hat, word_zero] at l3
+  rw [const_sound hc4 hat, word_zero] at l4
+  rw [isMul_sound hmk hat, hσ 3 (by omega), hx] at lm
+  refine ⟨s, by rwa [← hσ 2 (by omega)], l3, l4, lm, ?_⟩
+  -- the callee's call
+  have hc := call_of_flat hall hcall
+  rw [L.cw_eq σ, hws, List.map_nil] at hc
+  rw [show σ (.n (L.extra + 6 + 4)) = _ from hslot] at hc
+  exact hc
+
+/-- **The raw leanPCS statement** at the counter `x` of `main_loop5`: its slot marked, and its check's call (in
+`C`) on the slot and the window table. -/
+def RawPStepC (C : CallRel) (rd : Reader) (last marks pct tabs x : E) : Prop :=
+  SlotStepC C rd fn_idx% «verify_lean_pcs_statement» (fun sl ↦ [sl, tabs]) last marks pct x
 
 /-- `main_loop5`'s iteration at `x`: the raw leanPCS statement's facts and, while `x·g ≠ N`, the
 run at `x·g`. -/
@@ -256,29 +309,23 @@ theorem lp_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd)
     {ps : List E} (h : C fn_idx% «main_loop5» (x :: ps) []) :
     (∀ N last marks pct tabs, ps = [N, last, marks, pct, tabs] →
       RawPStepC C rd last marks pct tabs x) ∧
-      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop5» (x * gen :: ps) []) := by
-  have hok := lp_ok
-  simp only [lpOk, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at hok
-  obtain ⟨hshape, hlen, hrc, hsl, hc3, hl3, hc4, hl4, hmk, hlm, hcall⟩ := hok
-  obtain ⟨σ, hx, hps, hall, hnext⟩ := loop_stepC hC lp_idx hshape h
-  refine ⟨fun N last marks pct tabs hN => ?_, hnext⟩
-  have hat := atoms_of_flat hall
-  rw [loopShapeF_params hshape hlen, hN] at hps
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-    List.map_nil, List.cons_append, List.tail_cons, List.cons.injEq, and_true] at hps
-  obtain ⟨-, hlast, hmarks, hpct, htabs⟩ := hps
-  obtain ⟨s, hs, hbl⟩ := rcMost_sound hm hrc hat
-  have hslot : σ (.n (val% «main_loop5» "slot")) = pct * gen ^ s := by rw [isMul_sound hsl hat, hs, hpct]
-  have l3 := load_sound hl3 hat
-  have l4 := load_sound hl4 hat
-  have lm := load_sound hlm hat
-  rw [hslot, loadHolds_mul_gen_pow] at l3 l4 lm
-  rw [const_sound hc3 hat, word_zero] at l3
-  rw [const_sound hc4 hat, word_zero] at l4
-  rw [isMul_sound hmk hat, hmarks, hx] at lm
-  refine ⟨s, by rwa [← hlast], l3, l4, lm, ?_⟩
-  have := call_of_flat hall hcall
-  simpa [hslot, htabs] using this
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop5» (x * gen :: ps) []) :=
+  ⟨fun _ _ _ _ _ e ↦ by subst e; exact (slot_stepC lpLoop lp_idx lp_ok hC hm h).1,
+    (slot_stepC lpLoop lp_idx lp_ok hC hm h).2⟩
+
+/-- **The merge** at the counter `x` of `main_loop9`: its slot marked, and its call (in `C`) on the slot, the region,
+its last slot, the children's first mark and the window table. -/
+def MergeStepC (C : CallRel) (rd : Reader) (last marks cm pct tabs x : E) : Prop :=
+  SlotStepC C rd fn_idx% «merge_lean_pcs_statements» (fun sl ↦ [sl, pct, last, cm, tabs]) last marks pct x
+
+/-- `main_loop9`'s iteration at `x`: the merge's facts and, while `x·g ≠ N`, the run at `x·g`. -/
+theorem mg_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C) (hm : MemOk rd) {x : E}
+    {ps : List E} (h : C fn_idx% «main_loop9» (x :: ps) []) :
+    (∀ N last marks cm pct tabs, ps = [N, last, marks, cm, pct, tabs] →
+      MergeStepC C rd last marks cm pct tabs x) ∧
+      (x * gen + ps.headD 0 ≠ 0 → C fn_idx% «main_loop9» (x * gen :: ps) []) :=
+  ⟨fun _ _ _ _ _ _ e ↦ by subst e; exact (slot_stepC mgLoop mg_idx mg_ok hC hm h).1,
+    (slot_stepC mgLoop mg_idx mg_ok hC hm h).2⟩
 
 /-- **Child `x`'s statement** (`main_loop7`'s iteration): its base `written[x]`, its counts `g^ex`,
 `g^es`, `g^ep`, its three rebuilt lists' digests (the leanXMSS list in the table of `lxs`'s log slots, the

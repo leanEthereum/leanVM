@@ -44,6 +44,7 @@ structure Case where
   rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)
   rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)
   rawLeanPcs : OpeningProofs
+  leanPcsMerge : Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash)
   blobs : Option BlobMatrix
   output : OutputClaims
   /-- The bytes of the claims and the proof, or the error's message. -/
@@ -65,7 +66,7 @@ def rawR {PublicKey Signature : Type} (key : List UInt8 → Option PublicKey)
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?, ← decodedR signature)
 
 def caseR : R Case := do
-  expect "leanvm-aggregate-diff"; expect "4"
+  expect "leanvm-aggregate-diff"; expect "5"
   expect "case"; let name ← tok
   expect "rate"; let logInvRate ← nat
   expect "children"
@@ -76,6 +77,8 @@ def caseR : R Case := do
   let rawSphincs ← many (rawR Sphincs.PublicKey.ofBytes? Sphincs.Signature.ofBytes?)
   expect "raw_lean_pcs"
   let rawLeanPcs ← openingProofsR
+  expect "lean_pcs_merge"
+  let leanPcsMerge ← mergeR
   expect "blobs"
   let rows ← many do return rowOfBytes (← bytesR)
   expect "output"
@@ -97,7 +100,8 @@ def caseR : R Case := do
   let blobs ← if rows = [] then pure none else match BlobMatrix.build rows with
     | some matrix => pure (some matrix)
     | none => throw s!"{rows.length} blob rows: expected 1 to {LeanDa.maxRows}"
-  return ⟨name, logInvRate, children, rawXmss, rawSphincs, rawLeanPcs, blobs, output, result, rejected⟩
+  return ⟨name, logInvRate, children, rawXmss, rawSphincs, rawLeanPcs, leanPcsMerge, blobs, output, result,
+    rejected⟩
 
 def readApiCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path
@@ -148,7 +152,7 @@ def main (args : List String) : IO UInt32 := do
       return holds
     IO.println s!"{c.name}:"
     let (assembled, time) ← timed fun _ ↦
-      assemble c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.blobs c.output c.logInvRate
+      assemble c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.leanPcsMerge c.blobs c.output c.logInvRate
     match c.result with
     | .error message =>
       let rust := String.fromUTF8! (ByteArray.mk message.toArray)
@@ -190,7 +194,8 @@ def main (args : List String) : IO UInt32 := do
         ok := (← check "verify rejects a statement fewer" (!rustProof.verify fewer)) && ok
       if proveNames.contains c.name then
         let (result, time) ← timed fun _ ↦
-          aggregate c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.blobs c.output c.logInvRate
+          aggregate c.children c.rawXmss c.rawSphincs c.rawLeanPcs c.leanPcsMerge c.blobs c.output
+            c.logInvRate
         match result with
         | .error e => IO.println s!"  proved: FAIL, {describe e} ({time} s)"; ok := false
         | .ok (_, proof) =>

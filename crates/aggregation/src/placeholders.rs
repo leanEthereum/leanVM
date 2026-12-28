@@ -1086,6 +1086,8 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     ph.set("LEAN_PCS_MIN_VARIABLES", lean_pcs::MIN_VARIABLES);
     ph.set("LEAN_PCS_MAX_VARIABLES", lean_pcs::MAX_VARIABLES);
     ph.set("LEAN_PCS_MAX_CLAIMS", lean_pcs::MAX_CLAIMS_PER_STATEMENT);
+    ph.set("LEAN_PCS_MAX_RAW_CLAIMS", super::MAX_RAW_LEAN_PCS_CLAIMS);
+    ph.set("LEAN_PCS_PERIOD", super::lean_pcs_statements::PERIOD);
     // `h40`'s tags, padded to 32 bytes, two cells.
     for (name, tag) in [("CLAIM", lean_pcs::CLAIM_TAG), ("STATEMENT", lean_pcs::STATEMENT_TAG)] {
         let tag32 = lean_pcs::tag32(tag);
@@ -1100,8 +1102,8 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
     head[..tag.len()].copy_from_slice(tag);
     head[tag.len()] = lean_pcs::VERSION;
     // The guest puts SHAKE256's padding byte 0x1F in a claim's last cell, at byte 10 - 8 (n % 2): a claim never ends
-    // on a cell. It adds a statement's count byte and 0x1F as one constant: the input never ends on a block, so both
-    // are in its last block.
+    // on a cell. It adds a statement's count byte and 0x1F to one cell: the input never ends on a block, so both are
+    // in its last block.
     for n in lean_pcs_opening_proofs::sizes() {
         let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
         let commitment = lean_pcs::Commitment { root, ood: zero };

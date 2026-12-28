@@ -37,7 +37,8 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 /-! ## The oracle -/
 
 /-- **What `main`'s oracle supplies.** The counts: the declared claims of each list (`nlx`, `nls`, `npc`), its duplicate
-slots (`nxd`, `nsd`, `npd`), the raw signatures and raw leanPCS statements (`nrx`, `nrs`, `nrp`), the children (`nc`),
+slots (`nxd`, `nsd`, `npd`), the raw signatures and raw leanPCS statements (`nrx`, `nrs`, `nrp`), the merges (`nm`), the
+children (`nc`),
 the direct DA check (`nd`). The pointers: `a77`, `a80`, `aPc` the three claim tables, `aDa` the DA digests, `a394`,
 `a400`, `a406` the children's statements' digests, fresh and carried claims, `a409` the running counts, `a417` the
 deferred claim. -/
@@ -51,6 +52,7 @@ structure MainIn where
   npc : ℕ
   npd : ℕ
   nrp : ℕ
+  nm : ℕ
   nc : ℕ
   nd : ℕ
   pick : ℕ
@@ -78,7 +80,7 @@ def MainIn.tabsW (m : MainIn) : E := m.et * word 133823759239872512 0
 
 /-- The counts of `meta`. -/
 def MainIn.cnt (m : MainIn) : List ℕ :=
-  [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.nrs, m.npc, m.npd, m.nrp, m.nc, m.nd]
+  [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.nrs, m.npc, m.npd, m.nrp, m.nm, m.nc, m.nd]
 
 /-- The slots of the three regions. -/
 def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd) + (m.npc + m.npd)
@@ -94,6 +96,12 @@ theorem lastG_eq {n : ℕ} (hn : 1 ≤ n) : lastG n = gen ^ (slotCells * (n - 1)
 last slot, the raw statement's mark, the leanPCS table and the window table. -/
 noncomputable def MainIn.lpArgs (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nrp, lastG (m.npc + m.npd), markE * gen ^ (m.nrx + m.nrs), m.aPc, m.tabsW]
+
+/-- `main_loop9`'s arguments, its counter `x` first: the merges' count, the leanPCS region's last slot, the merge's
+mark, the children's first mark over `MARK`, the leanPCS table and the window table. -/
+noncomputable def MainIn.mgArgs (m : MainIn) (x : E) : List E :=
+  [x, gen ^ m.nm, lastG (m.npc + m.npd), markE * gen ^ (m.nrx + m.nrs + m.nrp),
+    gen ^ (m.nrx + m.nrs + m.nrp + m.nm), m.aPc, m.tabsW]
 
 /-- `main_loop7`'s arguments, its counter `x` first: the children's count, the running counts, each list's table
 and slots, the carried claims, the DA digests, the IV's halves and the statements' digests. -/
@@ -117,7 +125,7 @@ noncomputable def MainIn.ownDa (m : MainIn) : List E :=
 
 /-- **`main`'s oracle**: hints, `HeapBuf`s, calls' returns. -/
 noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
-  if j < 11 then gen ^ m.cnt.getD j 0
+  if j < 12 then gen ^ m.cnt.getD j 0
   else if j = (val% «main» "fiat_shamir_iv[0]") then (digestHalves m.iv).1 else if j = (val% «main» "fiat_shamir_iv[1]") then (digestHalves m.iv).2
   else if j = (val% «main» "g_squares") then m.et
   else if j = (val% «main» "lx_table") then m.a77 else if j = (val% «main» "lean_sphincs_table") then m.a80 else if j = (val% «main» "pc_table") then m.aPc
@@ -147,6 +155,7 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   pc : m.npc < M
   pd : m.npd < M
   rp : m.nrp ≤ 1
+  rm : m.nm ≤ 1
   nc : m.nc ≤ 32
   nd : m.nd ≤ 1
   total : m.total < M
@@ -158,7 +167,7 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
 /-- **The words `main` stores or reads in its buffers and its header**: the first and last running counts, the
 own and the published DA digests, the leaf's deferred claim, the header. -/
 structure MainMem (rd : Reader) (m : MainIn) : Prop where
-  w0 : LoadHolds rd m.a409 0 (markE * gen ^ (m.nrx + m.nrs + m.nrp))
+  w0 : LoadHolds rd m.a409 0 (markE * gen ^ (m.nrx + m.nrs + m.nrp + m.nm))
   wN : LoadHolds rd (m.a409 * gen ^ m.nc) 0 (markE * gen ^ m.total)
   own : ReadsAt rd (m.aDa * gen ^ (2 * m.nc)) m.ownDa
   dap : ReadsAt rd (m.aDa * gen ^ (2 * m.pick)) (digestCells m.dap)
@@ -167,15 +176,16 @@ structure MainMem (rd : Reader) (m : MainIn) : Prop where
   h1 : LoadHolds rd gen 0 (digestHalves m.sdg).2
 
 /-- The oracle's values, as `MVals.orc` lists them. -/
-def mOrcIdx : List ℕ := (List.range 11).map ((val% «main» "meta[0]") + ·) ++
+def mOrcIdx : List ℕ := (List.range 12).map ((val% «main» "meta[0]") + ·) ++
   [(val% «main» "fiat_shamir_iv[0]"), (val% «main» "fiat_shamir_iv[1]"), (val% «main» "g_squares"), (val% «main» "lx_table"), (val% «main» "lean_sphincs_table"), (val% «main» "pc_table"), (val% «main» "xd_0"), (val% «main» "xd_1"), (val% «main» "sd_0"), (val% «main» "sd_1"), (val% «main» "pd_0"), (val% «main» "pd_1"), (val% «main» "da_digests"),
   (val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z"), (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "written"), (val% «main» "da_pick"), (val% «main» "defer_stmt"), (val% «main» "leaf_value"), (val% «main» "own_0"), (val% «main» "own_1")]
 
 /-- **What holds of `main`'s honest valuation**: its blocks' atoms, the oracle's values, and the words the proofs
 read: each region's slots and its table's size, the loops' guards and first counters (`gDupX`, `cDupX` to `gRawP`,
 `cRawP` of `main_loop0` to `main_loop5`, `gLeanPcsPin`, `cLeanPcsPin` of the loop that pins the leanPCS table's padding,
-`gKidSt`, `cKidSt` and `cKidPf` of the children's statements' and proofs' loops, which share a guard), the regions' last
-slots and first marks, the window table at each use, the buffers' sizes, the first running count, the
+`gKidSt`, `cKidSt` and `cKidPf` of the children's statements' and proofs' loops, which share a guard, `gMerge`, `cMerge` of
+the merge's loop), the regions' last
+slots and first marks, the merge's and the children's first marks, the window table at each use, the buffers' sizes, the first running count, the
 address of the last running count, the own and the published DA digests and the header. -/
 structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   pre : ∀ a ∈ atomsIn mPre, a.Holds rd σ
@@ -222,11 +232,16 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   freshSize : σ (.n (val% «main» "child_fresh_size")) = gen ^ (24 * m.nc)
   carriedSize : σ (.n (val% «main» "child_carried_size")) = gen ^ (24 * m.nc)
   wSize : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1)
-  w0 : σ (.n (val% «main» "s68#0")) = markE * gen ^ (m.nrx + m.nrs + m.nrp)
+  w0 : σ (.n (val% «main» "written0")) = markE * gen ^ (m.nrx + m.nrs + m.nrp + m.nm)
   gKidSt : σ (.n (val% «main» "s69#1")) = 1 + gen ^ m.nc
   cKidSt : σ (.n (val% «main» "s69#2")) = 1
   wN : σ (.n (val% «main» "s70#0")) = m.a409 * gen ^ m.nc
   cKidPf : σ (.n (val% «main» "s71#2")) = 1
+  gMerge : σ (.n (val% «main» "merge_guard")) = 1 + gen ^ m.nm
+  cMerge : σ (.n (val% «main» "merge_one")) = 1
+  mergeMarks : σ (.n (val% «main» "merge_marks")) = markE * gen ^ (m.nrx + m.nrs + m.nrp)
+  childMarks : σ (.n (val% «main» "child_marks_g")) = gen ^ (m.nrx + m.nrs + m.nrp + m.nm)
+  tabsMerge : σ (.n (val% «main» "merge_tabs")) = m.tabsW
   daPtr : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)
   gLeaf : σ (.n (val% «main» "s77#1")) = gen ^ m.nc + 1
   dap0 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1
