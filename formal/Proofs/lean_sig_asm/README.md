@@ -22,10 +22,11 @@ Their local import closure, all in `formal/Bridge` (modules `Bridge.*`), include
 | --- | --- | --- |
 | `SphincsAsm.X64.theorems_hold`, `SphincsAsm.Arm.theorems_hold` | `SphincsAsm/{X64,Arm}.lean` | `SphincsAsm.Statement.{X64,Arm}.Theorems` |
 | `verify_confined_implies_correct`, `verify_correct_implies_confined`, `verifyConfined_iff_verifyCorrect` | `SphincsAsm/{X64,Arm}.lean` | `VerifyConfined` and `VerifyCorrect` are equivalent |
-| `SphincsAsm.{X64,Arm}.linkedElfVerifyConfined` | `SphincsAsm/{X64,Arm}.lean` | `LinkedElfVerifyConfined mode` for every `mode`, a layout instance: its proof does not use the ELF bytes |
+| `SphincsAsm.{X64,Arm}.linkedElfVerifyConfined`, `SphincsAsm.X64.linkedElfVerifyReturns` | `SphincsAsm/{X64,Arm}.lean` | `LinkedElfVerifyConfined mode` for every `mode`, a layout instance: its proof does not use the ELF bytes; on x86-64 `LinkedElfVerifyReturns mode`, of calls that return, which the AArch64 statement already is |
+| `SphincsAsm.{X64,Arm}.checked_ret_inside` | `SphincsAsm/{X64,Arm}.lean` | a return address in `sphincs_verify_checked` fails the premise of the statements that state the return, and refutes their conclusion |
 | `SphincsAsm.Witness.{X64,Arm}.hypotheses_hold_together` | `SphincsAsm/Witness/{X64,Arm}.lean` (library `SphincsAsmWitness`) | the hypotheses of the theorems hold together on the `Host` of one real linked library's layout |
 
-`#guard_msgs` on `#print axioms` pins `theorems_hold`, `verify_confined_implies_correct`, `verifyConfined_iff_verifyCorrect`, `linkedElfVerifyConfined` and `hypotheses_hold_together` to `propext`, `Classical.choice` and `Quot.sound`.
+`#guard_msgs` on `#print axioms` pins `theorems_hold`, `verify_confined_implies_correct`, `verifyConfined_iff_verifyCorrect`, `linkedElfVerifyConfined`, `linkedElfVerifyReturns`, `checked_ret_inside` and `hypotheses_hold_together` to `propext`, `Classical.choice` and `Quot.sound`.
 
 ## The shared functions: what is proved
 
@@ -49,7 +50,7 @@ The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms 
 
 ## leanXMSS's verifier
 
-`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 40-byte key, the 40-byte message and the 2264-byte signature (the leaf index at its start) returns `LeanXmss.verify` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume `RetOutside`, as the leanSPHINCS ones do: the return address in X30 is at no directive of the functions the call runs.
+`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 40-byte key, the 40-byte message and the 2264-byte signature (the leaf index at its start) returns `LeanXmss.verify` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems state the return, as the leanSPHINCS ones do: with the return address in X30 at no directive of the functions the call runs, the run stays in them until it leaves them there (`RunsUntilExit`). On x86-64 the `Returns` fields state the same for the return address at `rsp`.
 
 `xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`: `wrapperStackSize` is 7344 on x86-64 and 7216 on AArch64.
 
@@ -70,7 +71,7 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
 - `HashPre` does not separate `out` from `data` or the round constants: `keccak256::hash` writes the output after its last read of both.
-- The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code (`RetOutside`).
+- `Spec` ends when the program counter reaches the return address, so it holds before the function returns when that address is in the function's own code: on AArch64 at step 0 when X30 is the entry, and on both architectures after some steps when it is a later instruction (`Elf.X64.Sym.Test.EarlyStop.spec_pop`). The end theorems that state the return (all of AArch64's, and x86-64's `Returns` fields) conclude `RunsUntilExit` over the functions the call runs, under the premise that the return address is outside them. Each is the function's theorem in the host confined to those functions (`RunsUntilExit.of_confine`, `Elf.{X64,Arm}.Returns`), so no contract of this table changes.
 
 ## Trusted parts
 

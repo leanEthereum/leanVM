@@ -33,7 +33,13 @@ def retOf (m : MachineData) : Int64 :=
 
 /-- **A function's contract**: from `entry`, in any state `m` satisfying `P`, the machine
 inevitably reaches the return address `retOf m`, with RSP 8 above its value in `m`, in a state
-`m'` with `Q m m'`. -/
+`m'` with `Q m m'`.
+
+`Eventually` may stop at any such state, before the function returns: when the return address is
+that of a later instruction of the function, a `pop` there leaves RSP 8 above. The contract alone
+does not say that the function ran and returned. An end theorem says it with `RunsUntilExit`
+(`Bridge.Elf.X64.Returns`), under the premise that the return address is outside the code of the
+function and of every function it runs. -/
 def Spec [Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 Host.exe)

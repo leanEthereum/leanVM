@@ -12,6 +12,9 @@ says where the run is until then: at directives of the placed functions `Fs`, un
 outside them, of which `post` holds. With `post` at a return address outside `Fs`, it states that the
 call returned: the machine left the code of `Fs` there and nowhere before. `Fs` lists the function
 and every function it runs, so a program counter in a callee's code counts as inside.
+
+A function's statement takes how the call ends as a parameter (`CallEnd`): `Reaches`, that a state
+at the return address is reached, or `ReturnsFrom Fs`, that the call returned.
 -/
 
 namespace NativeRustcX64

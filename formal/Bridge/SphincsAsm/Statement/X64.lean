@@ -36,6 +36,14 @@ modules.
 
 No statement assumes the direction flag clear at entry: the pinned assembly has no string
 instruction, so no step reads it, and every statement concludes that it is kept.
+
+Each statement takes how the call ends as a parameter (`CallEnd`, `Bridge.Elf.X64.Returns`), and
+has two instances. The one named as the statement (`VerifyCorrect`) says that every execution
+reaches the final state at the return address (`Reaches`): it says nothing of the states before
+it. The one named with `Returns` (`VerifyCorrectReturns`) assumes that the return address, the 8
+bytes at RSP at the entry, is outside the code the call runs (`¬ Inside Fs retAddr`, which a return
+address in the caller's own code meets), and says that every execution stays in that code until
+its first state outside it, which is the final state: the call returned (`ReturnsFrom Fs`).
 -/
 
 @[expose] public section
@@ -449,7 +457,10 @@ the wrapper and `verifyCodes`, the run stays in that code until it leaves it the
 def WrapperCheckedValidCorrectReturns : Prop :=
   WrapperCheckedValidCorrectBy (ReturnsFrom (NativeRustcX64.Wrapper.Checked.code :: verifyCodes))
 
-/-- **The end theorems of the x86-64 leanSPHINCS machine-code verifier and bindings wrappers.** -/
+/-- **The end theorems of the x86-64 leanSPHINCS machine-code verifier and bindings wrappers.** The fields
+named with `Returns` say that the call returns: with the return address outside the code it runs,
+every execution stays in that code until it leaves it at the return address in the state
+described. The others say that this state is reached. -/
 structure Theorems : Prop where
   verifyCorrect : VerifyCorrect
   verifyConfined : VerifyConfined
