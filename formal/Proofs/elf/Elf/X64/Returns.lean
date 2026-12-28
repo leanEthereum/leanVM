@@ -1,6 +1,6 @@
 module
 
-public import Bridge.Elf.X64.Basic
+public import Bridge.Elf.X64.Returns
 
 /-!
 # A contract that states the return, for x86-64
@@ -30,20 +30,6 @@ namespace NativeRustcX64
 @[expose] public section
 
 variable [Host]
-
-/-- `pc` is at a directive of a function of `Fs`, wherever the program holds one. -/
-def Inside (Fs : List (List Directive)) (pc : Int64) : Prop :=
-  ∃ F ∈ Fs, ∃ k, Placed F k ∧ ∃ j < F.length, pc = Host.addrOf (k + j)
-
-/-- One step of the machine from a state at a directive of `Fs`. -/
-def stepIn (Fs : List (List Directive)) (s : MachineState) (post : MachineState → Prop) : Prop :=
-  Inside Fs s.pc ∧ step1 Host.exe s post
-
-/-- Every execution from `s` stays at directives of `Fs` until its first state outside them, and
-`post` holds of that state. -/
-def RunsUntilExit (Fs : List (List Directive)) (post : MachineState → Prop) (s : MachineState) :
-    Prop :=
-  Eventually (stepIn Fs) (fun st ↦ ¬ Inside Fs st.pc ∧ post st) s
 
 /-- **A function's contract that states the return**: from `entry`, in any state `m` that satisfies
 `P` and whose return address is outside the code of `Fs`, every execution stays in the code of `Fs`
