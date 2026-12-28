@@ -120,6 +120,11 @@ theorem Inside.mono {Fs' : List (List Directive)} (hsub : ∀ F ∈ Fs, F ∈ Fs
   obtain ⟨F, hF, rest⟩ := h
   exact ⟨F, hsub F hF, rest⟩
 
+/-- A label of a placed function of `Fs` is inside `Fs`. -/
+theorem Placed.inside_label {F : List Directive} {k : Nat} (h : Placed F k) (hF : F ∈ Fs) {j : Nat}
+    {l : Label} (hj : F[j]? = some (.label l)) : Inside Fs (Labels.label l) :=
+  ⟨F, hF, k, h, j, (List.getElem?_eq_some_iff.mp hj).1, h.label hj⟩
+
 /-- A run that stays in `Fs` until it leaves it is a run of the machine. -/
 theorem RunsUntilExit.eventually {post : MachineState → Prop} {s : MachineState}
     (h : RunsUntilExit Fs post s) : Eventually (step1 Host.exe) post s :=
