@@ -71,7 +71,7 @@ confined correctness, write framing and AAPCS64 ABI preservation of `sphincs_ver
 def VerifyConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState verifyCodes →
+    ¬ Inside verifyCodes (retOf initState) →
     StackOk initState sphincsStackSize →
     ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize →
     ReadOnlyBuf initState.dmem frameAddr frameBytes initState sphincsStackSize →
@@ -85,7 +85,7 @@ def VerifyConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -99,7 +99,7 @@ confined correctness, write framing and AAPCS64 ABI preservation of `sphincs_ver
 def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes) →
+    ¬ Inside (NativeRustcArm.Wrapper.Bool.code :: verifyCodes) (retOf initState) →
     StackOk initState wrapperStackSize →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
     WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState →
@@ -113,7 +113,7 @@ def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Bool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -126,13 +126,13 @@ def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
 `sphincs_verify_checked` returns the error code of invalid arguments and changes no memory. -/
 def WrapperCheckedInvalidOn [NativeRustcArm.Host] : Prop :=
   ∀ (initState : MachineData) (errCode : Nat),
-    RetOutside initState [NativeRustcArm.Wrapper.Checked.code] →
+    ¬ Inside [NativeRustcArm.Wrapper.Checked.code] (retOf initState) →
     Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode →
     let confinedState := { initState with dmem := restrictMemory initState.dmem [] }
     (∀ addr, confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.Checked.code]
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -146,7 +146,7 @@ hypotheses: the confined correctness, write framing and AAPCS64 ABI preservation
 def WrapperCheckedValidConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes) →
+    ¬ Inside (NativeRustcArm.Wrapper.Checked.code :: verifyCodes) (retOf initState) →
     Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none →
@@ -163,7 +163,7 @@ def WrapperCheckedValidConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Checked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧

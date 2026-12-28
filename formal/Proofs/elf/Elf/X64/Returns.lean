@@ -1,6 +1,7 @@
 module
 
 public import Bridge.Elf.X64.Returns
+public import Elf.X64.Frame
 
 /-!
 # A contract that states the return, for x86-64
@@ -22,7 +23,8 @@ the labels, the GOT slots and the placed functions of `Fs` are the same there (`
 `Host.labels_confine`, `Placed.confine`), an address outside functions without data bytes is
 outside them there (`not_inside_confineTo`), and Kraken's machine cannot execute data, so a run
 there is a run of the program that never leaves `Fs` (`eventually_of_confine`). `SpecIn.of_spec` is that
-argument for a contract, `RunsUntilExit.of_confine` for any run.
+argument for a contract, `RunsUntilExit.of_confine` for any run. Such a run frames over data
+memory as `Eventually` does (`RunsUntilExit.frame_restrict`).
 -/
 
 namespace NativeRustcX64
@@ -60,6 +62,9 @@ def confineAt (keep : Nat → Prop) [DecidablePred keep] (layout : Layout) (i : 
 end
 
 public section
+
+/-- `F ∈ Fs` for a literal list `Fs` of codes that names `F`. -/
+macro "mem_codes" : tactic => `(tactic| simp only [List.mem_cons, eq_self, true_or, or_true])
 
 /-! ## Runs -/
 
@@ -123,6 +128,41 @@ theorem Placed.inside_label {F : List Directive} {k : Nat} (h : Placed F k) (hF 
 theorem RunsUntilExit.eventually {post : MachineState → Prop} {s : MachineState}
     (h : RunsUntilExit Fs post s) : Eventually (step1 Host.exe) post s :=
   Eventually.mono (eventually_of_imp h fun _ _ hs => hs.2) fun _ hs => hs.2
+
+/-- Weakening the goal of a run that stays in `Fs` until it leaves it. -/
+theorem RunsUntilExit.mono {p q : MachineState → Prop} {s : MachineState}
+    (h : RunsUntilExit Fs p s) (k : ∀ s', p s' → q s') : RunsUntilExit Fs q s :=
+  eventually_weaken _ _ _ _ (fun s' hs => ⟨hs.1, k s' hs.2⟩) h
+
+/-- **Data-memory framing of a run that stays in `Fs`**: a run from the memory restricted to
+`areas` is a run from the whole memory, which keeps every byte outside the restricted one
+(`Eventually.frame_restrict`, for `RunsUntilExit`). -/
+theorem RunsUntilExit.frame_restrict {m : MachineData} {pc : Int64}
+    {areas : List (BitVec 64 × Nat)} {Q : MachineState → Prop}
+    (hev : RunsUntilExit Fs Q ⟨{ m with dmem := NativeRustc.restrictMemory m.dmem areas }, pc⟩) :
+    RunsUntilExit Fs
+      (fun st₂ => ∃ d₁',
+        NativeRustc.MemFrame (NativeRustc.restrictMemory m.dmem areas) m.dmem d₁' st₂.data.dmem ∧
+        Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
+      ⟨m, pc⟩ := by
+  have hgen : ∀ st : MachineState, RunsUntilExit Fs Q st → ∀ d₂' : DataMem,
+      NativeRustc.MemFrame (NativeRustc.restrictMemory m.dmem areas) m.dmem st.data.dmem d₂' →
+      RunsUntilExit Fs
+        (fun st₂ => ∃ d₁',
+          NativeRustc.MemFrame (NativeRustc.restrictMemory m.dmem areas) m.dmem d₁' st₂.data.dmem ∧
+          Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
+        ⟨{ st.data with dmem := d₂' }, st.pc⟩ := by
+    intro st h
+    induction h with
+    | done s hq =>
+      intro d₂' hf
+      exact Eventually.done _ ⟨hq.1, s.data.dmem, hf, by simpa using hq.2⟩
+    | step s mid hstep _ ih =>
+      intro d₂' hf
+      refine Eventually.step _ _ ⟨hstep.1, ?_⟩ (fun _ hnext => hnext)
+      exact step1_frame_dmem hf hstep.2 (fun m₁ d₂'' pc' hf' hmid => ih ⟨m₁, pc'⟩ hmid d₂'' hf')
+  have h := hgen _ hev m.dmem (NativeRustc.MemFrame.init (NativeRustc.restrictMemory_sub m.dmem areas))
+  simpa using h
 
 /-- The contract that states the return gives the contract that does not, for the states whose
 return address is outside `Fs`. -/

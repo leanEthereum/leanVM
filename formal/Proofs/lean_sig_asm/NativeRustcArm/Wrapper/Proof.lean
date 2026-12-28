@@ -944,30 +944,62 @@ private theorem verify_checked_valid_confined_aux [NativeRustcArm.Host]
 
 /-! ## The statement's theorems -/
 
-/-- **AArch64 `sphincs_verify_bool` is correct and read/write confined.** -/
+/-- **AArch64 `sphincs_verify_bool` is correct and read/write confined**, and stays in its code and
+`sphincs_verify`'s until it returns. -/
 theorem verify_bool_confined : SphincsAsm.Statement.Arm.WrapperBoolConfined :=
   fun {_ _ _ _ _ _ _ _ _ _ _} hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-      pkBytes msgBytes sigBytes initState _ hStackOk
+      pkBytes msgBytes sigBytes initState hRet hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
-    exact verify_bool_confined_aux hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+    have h := @verify_bool_confined_aux (Host.confineTo (Bool.code :: SphincsAsm.Statement.Arm.verifyCodes)) _ _ _ _ _ _ _ _ _ _
+      (hpBool.confineTo (by mem_codes))
+      (hpVerify.confineTo (by mem_codes))
+      (hpMemcpy.confineTo (by mem_codes))
+      (hpMemset.confineTo (by mem_codes))
+      (hpKeccakF.confineTo (by mem_codes))
+      (hpUpdate.confineTo (by mem_codes))
+      (hpFinalize.confineTo (by mem_codes))
+      (hpHash.confineTo (by mem_codes))
+      (hpWots.confineTo (by mem_codes))
+      (hpTree.confineTo (by mem_codes))
       pkBytes msgBytes sigBytes initState hStackOk
-      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+      (by rw [Host.labels_confineTo]; exact hRoundConsts) (by rw [Host.labels_confineTo]; exact hFrame)
+      hPkBuf hMsgBuf hSigBuf
+    rw [Host.labels_confineTo] at h
+    exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
 
 /-- **AArch64 `sphincs_verify_checked` rejects invalid pointer/length inputs** without writing a
-byte of data memory, returning the exact error code `2..7` in `X0`. -/
+byte of data memory, returning the exact error code `2..7` in `X0`, and without leaving its own
+code before it returns. -/
 theorem verify_checked_invalid : SphincsAsm.Statement.Arm.WrapperCheckedInvalid :=
-  fun {_ _} hpChk initState _ errCode hErr =>
-    verify_checked_invalid_aux hpChk initState errCode hErr
+  fun {_ _} hpChk initState hRet errCode hErr => by
+    have h := @verify_checked_invalid_aux (Host.confineTo [Checked.code]) _
+      (hpChk.confineTo (by mem_codes)) initState errCode hErr
+    rw [Host.labels_confineTo] at h
+    exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
 
 /-- **AArch64 `sphincs_verify_checked` on valid pointers/lengths is correct and read/write
-confined**. Returns `0` iff `Sphincs.verify` accepts else `1`. -/
+confined**, and stays in its code and `sphincs_verify`'s until it returns. Returns `0` iff
+`Sphincs.verify` accepts else `1`. -/
 theorem verify_checked_valid_confined : SphincsAsm.Statement.Arm.WrapperCheckedValidConfined :=
   fun {_ _ _ _ _ _ _ _ _ _ _} hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-      pkBytes msgBytes sigBytes initState _ hValid hStackOk
+      pkBytes msgBytes sigBytes initState hRet hValid hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
-    exact verify_checked_valid_confined_aux hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate
-      hpFinalize hpHash hpWots hpTree pkBytes msgBytes sigBytes initState hValid hStackOk
-      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+    have h := @verify_checked_valid_confined_aux (Host.confineTo (Checked.code :: SphincsAsm.Statement.Arm.verifyCodes)) _ _ _ _ _ _ _ _ _ _
+      (hpChk.confineTo (by mem_codes))
+      (hpVerify.confineTo (by mem_codes))
+      (hpMemcpy.confineTo (by mem_codes))
+      (hpMemset.confineTo (by mem_codes))
+      (hpKeccakF.confineTo (by mem_codes))
+      (hpUpdate.confineTo (by mem_codes))
+      (hpFinalize.confineTo (by mem_codes))
+      (hpHash.confineTo (by mem_codes))
+      (hpWots.confineTo (by mem_codes))
+      (hpTree.confineTo (by mem_codes))
+      pkBytes msgBytes sigBytes initState hValid hStackOk
+      (by rw [Host.labels_confineTo]; exact hRoundConsts) (by rw [Host.labels_confineTo]; exact hFrame)
+      hPkBuf hMsgBuf hSigBuf
+    rw [Host.labels_confineTo] at h
+    exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
 
 end
 
