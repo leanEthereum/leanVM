@@ -57,7 +57,7 @@ fn run(cli: Cli) {
             );
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci(n, cli.log_inv_rate, plan),
-        Command::Sign { xmss, sphincs, json } => signing::run_signing(xmss, sphincs, cli.threads, json, plan),
+        Command::Sign { xmss, sphincs } => signing::run_signing(xmss, sphincs, plan),
     }
 }
 
@@ -176,9 +176,6 @@ enum Command {
         /// leanSPHINCS keys per measured pass.
         #[arg(long, default_value = "0")]
         sphincs: usize,
-        /// Print, in place of the report, the times as Bencher Metric Format, which CI compares.
-        #[arg(long)]
-        json: bool,
     },
 }
 

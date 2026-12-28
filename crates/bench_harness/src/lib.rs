@@ -1,6 +1,5 @@
-//! The benchmark harness of the CLI and the `benches/` targets: repeated timing with
-//! warmup, cooldown and confidence intervals, the trace tree `--tracing` prints, and
-//! Bencher Metric Format output. Nothing the prover or verifier links.
+//! The benchmark harness of the CLI and the `benches/` targets: repeated timing with warmup, cooldown and confidence
+//! intervals, and the trace tree `--tracing` prints. Nothing the prover or verifier links.
 
 use std::io::{IsTerminal, Write};
 use std::time::{Duration, Instant};
@@ -250,27 +249,6 @@ pub fn env_usize(key: &str, default: usize) -> usize {
         .ok()
         .map(|s| s.parse().unwrap_or_else(|_| panic!("{key} must be an integer")))
         .unwrap_or(default)
-}
-
-/// Benchmarks as Bencher Metric Format JSON, what CI's comparisons read (`.github/workflows/bench.yml`): each a name,
-/// a measure and its time in nanoseconds, the mean with the fastest and slowest pass as its bounds.
-/// <https://bencher.dev/docs/reference/bencher-metric-format/>.
-#[must_use]
-pub fn bencher_json(report: &[(String, &str, &Timing)]) -> String {
-    let ns = |secs: f64| (secs * 1e9).round();
-    let benchmarks: Vec<String> = report
-        .iter()
-        .map(|(name, measure, timing)| {
-            let samples = timing.samples();
-            let lo = ns(samples.iter().copied().fold(f64::INFINITY, f64::min));
-            let hi = ns(samples.iter().copied().fold(0.0, f64::max));
-            let value = ns(timing.mean());
-            format!(
-                "  \"{name}\": {{\"{measure}\": {{\"value\": {value}, \"lower_value\": {lo}, \"upper_value\": {hi}}}}}"
-            )
-        })
-        .collect();
-    format!("{{\n{}\n}}", benchmarks.join(",\n"))
 }
 
 #[cfg(test)]

@@ -160,7 +160,7 @@ jobs:
         env:
           RUSTFLAGS: -C target-cpu=x86-64
 
-  # The NEON kernels, as bench.yml's arm64 testbed builds them: the x86 job's haswell reaches none of them.
+  # The NEON kernels: the x86 job's haswell reaches none of them.
   test-arm64:
     name: Test (neoverse-n2)
     needs: [changes, compile-guest]
@@ -319,7 +319,7 @@ jobs:
             runner: ubuntu-latest
             cpus: x86-64 alderlake znver3 x86-64-v4 znver4
           # generic: without AES (so without PMULL), the NEON fallbacks. neoverse-n1: PMULL without EOR3 (Graviton2),
-          # the NEON kernels without SHA3. neoverse-n2: the NEON kernels, as bench.yml's arm64 testbed builds them.
+          # the NEON kernels without SHA3. neoverse-n2: the NEON kernels.
           - name: aarch64 CPUs
             target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm

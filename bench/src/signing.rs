@@ -1,7 +1,7 @@
 //! Key generation and signing of leanXMSS and leanSPHINCS through the schemes' public API, each key generated and
 //! each signature signed as one task of the prover's thread pool. leanXMSS keys are pruned at `LEAN_XMSS_PRUNING`.
 
-use bench_harness::{Plan, Timing, bencher_json};
+use bench_harness::{Plan, Timing};
 use dispatch::TieredProver;
 use isa::{pretty_f64, pretty_integer};
 use lean_sphincs::LeanSphincsExpandedSecretKey;
@@ -34,9 +34,8 @@ fn measure<T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sync) -> (Vec
 }
 
 /// Generates `n_lean_xmss` leanXMSS keys and signs with each, then the same for `n_lean_sphincs` leanSPHINCS keys, and
-/// verifies every signature. Prints the time of one key generation and one signature, or with `json` the same as
-/// Bencher Metric Format, which CI compares, each benchmark's name ending in `-<threads>thread` unless `threads` is 0.
-pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, json: bool, plan: Plan) {
+/// verifies every signature. Prints the time of one key generation and one signature.
+pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, plan: Plan) {
     assert!(n_lean_xmss > 0 || n_lean_sphincs > 0, "nothing to sign");
     let trace_span = tracing::info_span!("signing", n_lean_xmss, n_lean_sphincs).entered();
     let mut times = Vec::new();
@@ -60,7 +59,7 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
             pretty_integer(n_lean_xmss),
             pretty_integer(1 << LEAN_XMSS_PRUNING)
         );
-        times.push(("leanxmss", heading, keygen, sign));
+        times.push((heading, keygen, sign));
     }
 
     if n_lean_sphincs > 0 {
@@ -78,7 +77,6 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
             );
         }
         times.push((
-            "leansphincs",
             format!("leanSPHINCS, {} keys", pretty_integer(n_lean_sphincs)),
             keygen,
             sign,
@@ -86,24 +84,6 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
     }
     drop(trace_span);
 
-    if json {
-        let threads = if threads == 0 {
-            String::new()
-        } else {
-            format!("-{threads}thread")
-        };
-        let report: Vec<_> = times
-            .iter()
-            .flat_map(|(id, _, keygen, sign)| {
-                [
-                    (format!("{id}-keygen{threads}"), "per-op", keygen),
-                    (format!("{id}-sign{threads}"), "per-op", sign),
-                ]
-            })
-            .collect();
-        println!("{}", bencher_json(&report));
-        return;
-    }
     let line = |what: &str, t: &Timing, unit: &str| {
         println!(
             "  {what:<28}: {} ms{}   {} {unit}/s",
@@ -112,7 +92,7 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
             pretty_f64(1.0 / t.mean())
         );
     };
-    for (_, heading, keygen, sign) in &times {
+    for (heading, keygen, sign) in &times {
         println!("\n{heading}");
         line("key generation", keygen, "keys");
         line("signing", sign, "signatures");
