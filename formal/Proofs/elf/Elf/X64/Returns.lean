@@ -19,8 +19,9 @@ false (`not_runsUntilExit_of_inside`).
 No function is proved again for it. A theorem that holds in every `Host` holds in the host whose
 instructions outside `Fs` are data of the same size (`Host.confine`): the layout, the addresses,
 the labels, the GOT slots and the placed functions of `Fs` are the same there (`Host.addrOf_confine`,
-`Host.labels_confine`, `Placed.confine`), and Kraken's machine cannot execute data, so a run there
-is a run of the program that never leaves `Fs` (`eventually_of_confine`). `SpecIn.of_spec` is that
+`Host.labels_confine`, `Placed.confine`), an address outside functions without data bytes is
+outside them there (`not_inside_confineTo`), and Kraken's machine cannot execute data, so a run
+there is a run of the program that never leaves `Fs` (`eventually_of_confine`). `SpecIn.of_spec` is that
 argument for a contract, `RunsUntilExit.of_confine` for any run.
 -/
 
@@ -119,6 +120,13 @@ theorem Inside.mono {Fs' : List (List Directive)} (hsub : ∀ F ∈ Fs, F ∈ Fs
     (h : Inside Fs pc) : Inside Fs' pc := by
   obtain ⟨F, hF, rest⟩ := h
   exact ⟨F, hsub F hF, rest⟩
+
+/-- An address is outside `Fs` when no directive of a function of `Fs` is at it, wherever the
+program holds the function. -/
+theorem not_inside_iff {pc : Int64} : ¬ Inside Fs pc ↔
+    ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, pc ≠ Host.addrOf (k + j) :=
+  ⟨fun h F hF k hp j hj he => h ⟨F, hF, k, hp, j, hj, he⟩,
+    fun h ⟨F, hF, k, hp, j, hj, he⟩ => h F hF k hp j hj he⟩
 
 /-- A label of a placed function of `Fs` is inside `Fs`. -/
 theorem Placed.inside_label {F : List Directive} {k : Nat} (h : Placed F k) (hF : F ∈ Fs) {j : Nat}
@@ -313,6 +321,14 @@ theorem Host.label_confine (l : Label) :
     @label (@instLabelsOfHost (Host.confine keep)) l = label l := by
   rw [Host.labels_confine]
 
+/-- A label's first directive in the confined program is its first in the program. -/
+theorem Host.findIdx?_confine (l : Label) :
+    (Host.confine keep).prog.findIdx? (· = .label l) = H.prog.findIdx? (· = .label l) := by
+  show (H.prog.mapIdx (confineAt keep H.layout)).findIdx? (· = .label l) = _
+  refine Option.ext fun n => ?_
+  rw [List.findIdx?_eq_some_iff_getElem, List.findIdx?_eq_some_iff_getElem]
+  simp [confineAt_eq_label]
+
 /-- A function whose directives `keep` accepts is placed in the confined host where it is in the
 program. -/
 theorem Placed.confine {F : List Directive} {k : Nat} (h : Placed F k)
@@ -323,14 +339,29 @@ theorem Placed.confine {F : List Directive} {k : Nat} (h : Placed F k)
   · have hl := h.2 j hj
     generalize F[j] = d at hl ⊢
     cases d with
-    | label l =>
-      show (H.prog.mapIdx (confineAt keep H.layout)).findIdx? (· = .label l) = some (k + j)
-      replace hl : H.prog.findIdx? (· = .label l) = some (k + j) := hl
-      rw [List.findIdx?_eq_some_iff_getElem] at hl ⊢
-      obtain ⟨hlt, hat, hbefore⟩ := hl
-      refine ⟨by simpa using hlt, ?_, fun i hi => ?_⟩
-      · simpa [confineAt_eq_label] using hat
-      · simpa [confineAt_eq_label] using hbefore i hi
+    | label l => exact (Host.findIdx?_confine keep l).trans hl
+    | _ => trivial
+
+/-- A function without data bytes that is placed in the confined host is placed there in the
+program: the confined host holds data where the program holds an instruction. -/
+theorem Placed.of_confine {F : List Directive} {k : Nat} (h : @Placed (Host.confine keep) F k)
+    (hF : ∀ bs, .byteArray bs ∉ F) : Placed F k := by
+  refine ⟨List.isInfixAt_iff_getElem?.mpr fun i hi => ?_, fun j hj => ?_⟩
+  · have hi' := List.isInfixAt_iff_getElem?.mp h.1 i hi
+    rw [Host.prog_confine_getElem?] at hi'
+    obtain ⟨d, hd, hconf⟩ := Option.map_eq_some_iff.mp hi'
+    rw [hd]
+    cases d with
+    | instr ins =>
+      by_cases hk : keep (k + i)
+      · rw [← hconf, confineAt_of_keep keep hk]
+      · simp only [confineAt, hk, ite_false] at hconf
+        exact absurd (hconf ▸ List.getElem_mem hi) (hF _)
+    | _ => exact congrArg some hconf
+  · have hl := h.2 j hj
+    generalize F[j] = d at hl ⊢
+    cases d with
+    | label l => exact (Host.findIdx?_confine keep l).symm.trans hl
     | _ => trivial
 
 /-- **A step of the confined host**: a step of the program from an instruction that `keep` accepts,
@@ -401,10 +432,26 @@ theorem Placed.confineTo {F : List Directive} {k : Nat} (h : Placed F k) (hF : F
   open Classical in
   h.confine _ fun j hj => ⟨F, hF, k, h, Nat.le_add_right k j, Nat.add_lt_add_left hj k⟩
 
+/-- The labels of the host confined to `Fs` are the program's. -/
+theorem Host.labels_confineTo : @instLabelsOfHost (Host.confineTo Fs) = @instLabelsOfHost H :=
+  open Classical in Host.labels_confine _
+
+/-- The addresses of the host confined to `Fs` are the program's. -/
+theorem Host.addrOf_confineTo (k : Nat) : @Host.addrOf (Host.confineTo Fs) k = Host.addrOf k :=
+  open Classical in Host.addrOf_confine _ k
+
 /-- A label's address in the host confined to `Fs` is its address in the program. -/
 theorem Host.label_confineTo (l : Label) :
     @label (@instLabelsOfHost (Host.confineTo Fs)) l = label l :=
   open Classical in Host.label_confine _ l
+
+/-- An address outside functions without data bytes is outside them in the host confined to `Fs`:
+a premise on the return address holds there when it holds in the program. -/
+theorem not_inside_confineTo {Fs' : List (List Directive)} (hFs' : ∀ F ∈ Fs', ∀ bs, .byteArray bs ∉ F)
+    {pc : Int64} (h : ¬ Inside Fs' pc) : ¬ @Inside (Host.confineTo Fs) Fs' pc := by
+  classical
+  rintro ⟨F, hF, k, hp, j, hj, hpc⟩
+  exact h ⟨F, hF, k, hp.of_confine _ (hFs' F hF), j, hj, hpc.trans (Host.addrOf_confineTo (k + j))⟩
 
 /-- **A run of the host confined to `Fs`** to states outside `Fs` stays in `Fs` until it leaves
 it. -/
