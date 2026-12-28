@@ -204,8 +204,8 @@ private theorem verify_correct_aux
   exact h2.trans (congrArg (fun v : Bool ↦ if v = true then 1 else 0)
     (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes))
 
-/-- `verify_confined` with its hypotheses written out, without the statement's `RetOutside`,
-which it does not use: the wrappers' proofs call it. -/
+/-- `verify_confined` with its hypotheses written out, as a run that reaches the return address,
+without the statement's premise on it: the wrappers' proofs call it. -/
 theorem verify_confined_aux
     -- 1. Loaded program: an AArch64 `Host` containing `sphincs_verify` and its
     --    eight callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
