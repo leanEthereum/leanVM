@@ -72,8 +72,9 @@ def xmssX64ElfSpecFor (mode : WrapperMode) : X64ElfSpec where
   allowExt := fun l => deadLabels.contains l
 
 /-- The conclusion of `VerifyConfined` on the host `Host`, without its `Placed` hypotheses: the
-confined correctness, write framing and System V ABI preservation of `xmss_verify`. -/
-def VerifyConfinedOn [Host] : Prop :=
+confined correctness, write framing and System V ABI preservation of `xmss_verify`.
+`ends` says how the call ends at the return address. -/
+def VerifyConfinedOnBy (ends : CallEnd) [Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData) (retAddr : Int64),
     StackOk initState xmssStackSize →
@@ -90,7 +91,7 @@ def VerifyConfinedOn [Host] : Prop :=
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    ends retAddr
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -102,9 +103,18 @@ def VerifyConfinedOn [Host] : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩
 
+/-- `VerifyConfinedOnBy` of a run that reaches the return address (`Reaches`). -/
+def VerifyConfinedOn [Host] : Prop := VerifyConfinedOnBy Reaches
+
+/-- `VerifyConfinedOnBy` of a call that returns (`ReturnsFrom`): with the return address outside
+`verifyCodes`, the run stays in that code until it leaves it there. -/
+def VerifyConfinedReturnsOn [Host] : Prop :=
+  VerifyConfinedOnBy (ReturnsFrom verifyCodes)
+
 /-- The conclusion of `WrapperBoolConfined` on the host `Host`, without its `Placed` hypotheses: the
-confined correctness, write framing and System V ABI preservation of `xmss_verify_bool`. -/
-def WrapperBoolConfinedOn [Host] : Prop :=
+confined correctness, write framing and System V ABI preservation of `xmss_verify_bool`.
+`ends` says how the call ends at the return address. -/
+def WrapperBoolConfinedOnBy (ends : CallEnd) [Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData) (retAddr : Int64),
     StackOk initState wrapperStackSize →
@@ -121,7 +131,7 @@ def WrapperBoolConfinedOn [Host] : Prop :=
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    ends retAddr
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -133,9 +143,18 @@ def WrapperBoolConfinedOn [Host] : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Wrapper.XmssBool.entryLabel⟩
 
+/-- `WrapperBoolConfinedOnBy` of a run that reaches the return address (`Reaches`). -/
+def WrapperBoolConfinedOn [Host] : Prop := WrapperBoolConfinedOnBy Reaches
+
+/-- `WrapperBoolConfinedOnBy` of a call that returns (`ReturnsFrom`): with the return address outside
+the wrapper and `verifyCodes`, the run stays in that code until it leaves it there. -/
+def WrapperBoolConfinedReturnsOn [Host] : Prop :=
+  WrapperBoolConfinedOnBy (ReturnsFrom (NativeRustcX64.Wrapper.XmssBool.code :: verifyCodes))
+
 /-- The conclusion of `WrapperCheckedInvalid` on the host `Host`, without its `Placed` hypothesis:
-`xmss_verify_checked` returns the error code of invalid arguments and changes no memory. -/
-def WrapperCheckedInvalidOn [Host] : Prop :=
+`xmss_verify_checked` returns the error code of invalid arguments and changes no memory.
+`ends` says how the call ends at the return address. -/
+def WrapperCheckedInvalidOnBy (ends : CallEnd) [Host] : Prop :=
   ∀ (initState : MachineData) (retAddr : Int64) (errCode : Nat),
     (rspOf initState).toNat + 8 ≤ 2 ^ 64 →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
@@ -144,7 +163,7 @@ def WrapperCheckedInvalidOn [Host] : Prop :=
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    ends retAddr
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -155,10 +174,19 @@ def WrapperCheckedInvalidOn [Host] : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
+/-- `WrapperCheckedInvalidOnBy` of a run that reaches the return address (`Reaches`). -/
+def WrapperCheckedInvalidOn [Host] : Prop := WrapperCheckedInvalidOnBy Reaches
+
+/-- `WrapperCheckedInvalidOnBy` of a call that returns (`ReturnsFrom`): with the return address outside
+the wrapper, the run stays in that code until it leaves it there. -/
+def WrapperCheckedInvalidReturnsOn [Host] : Prop :=
+  WrapperCheckedInvalidOnBy (ReturnsFrom [NativeRustcX64.Wrapper.XmssChecked.code])
+
 /-- The conclusion of `WrapperCheckedValidConfined` on the host `Host`, without its `Placed`
 hypotheses: the confined correctness, write framing and System V ABI preservation of
-`xmss_verify_checked` on valid arguments. -/
-def WrapperCheckedValidConfinedOn [Host] : Prop :=
+`xmss_verify_checked` on valid arguments.
+`ends` says how the call ends at the return address. -/
+def WrapperCheckedValidConfinedOnBy (ends : CallEnd) [Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData) (retAddr : Int64),
     checkedErrorCode (reg initState .rdi) (reg initState .rsi)
@@ -177,7 +205,7 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    ends retAddr
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -189,6 +217,14 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
         finalState.data.df = confinedState.df)
       ⟨confinedState, label NativeRustcX64.Wrapper.XmssChecked.entryLabel⟩
 
+/-- `WrapperCheckedValidConfinedOnBy` of a run that reaches the return address (`Reaches`). -/
+def WrapperCheckedValidConfinedOn [Host] : Prop := WrapperCheckedValidConfinedOnBy Reaches
+
+/-- `WrapperCheckedValidConfinedOnBy` of a call that returns (`ReturnsFrom`): with the return address outside
+the wrapper and `verifyCodes`, the run stays in that code until it leaves it there. -/
+def WrapperCheckedValidConfinedReturnsOn [Host] : Prop :=
+  WrapperCheckedValidConfinedOnBy (ReturnsFrom (NativeRustcX64.Wrapper.XmssChecked.code :: verifyCodes))
+
 /-- The wrapper theorems that a linked ELF of `mode` concludes on the host `Host`: for each wrapper
 that `mode` includes, the conclusions of its confined theorems (`WrapperBoolConfinedOn` for
 `xmss_verify_bool`, `WrapperCheckedInvalidOn` and `WrapperCheckedValidConfinedOn` for
@@ -198,6 +234,13 @@ def WrapperTheoremsOn [Host] : WrapperMode → Prop
   | .bool => WrapperBoolConfinedOn
   | .checked => WrapperCheckedInvalidOn ∧ WrapperCheckedValidConfinedOn
   | .all => WrapperBoolConfinedOn ∧ WrapperCheckedInvalidOn ∧ WrapperCheckedValidConfinedOn
+
+/-- `WrapperTheoremsOn` of calls that return: the same conclusions with `ReturnsFrom`. -/
+def WrapperTheoremsReturnOn [Host] : WrapperMode → Prop
+  | .none => True
+  | .bool => WrapperBoolConfinedReturnsOn
+  | .checked => WrapperCheckedInvalidReturnsOn ∧ WrapperCheckedValidConfinedReturnsOn
+  | .all => WrapperBoolConfinedReturnsOn ∧ WrapperCheckedInvalidReturnsOn ∧ WrapperCheckedValidConfinedReturnsOn
 
 /-- End-to-end linked-ELF statement for x86-64, for the wrappers of `mode`: for any ELF64 byte
 array `elfBytes` and layout `lay` that `verifyX64Elf` accepts against `xmssX64ElfSpecFor mode`, the
@@ -218,6 +261,16 @@ def LinkedElfVerifyConfined (mode : WrapperMode) : Prop :=
     letI : Host := mkX64Host (xmssX64ElfSpecFor mode) lay (verifyX64Elf_structuralOk hok)
     (roundConstsAddr = (Int64.ofNat (lay.rodataAddrs.getD 0 0)).toBitVec) ∧
     VerifyConfinedOn ∧ WrapperTheoremsOn mode
+
+/-- `LinkedElfVerifyConfined` of calls that return: on the same host, `xmss_verify` and each
+wrapper that `mode` includes, entered with a return address outside the functions the call runs, stay in
+them until they return (`ReturnsFrom`). -/
+def LinkedElfVerifyReturns (mode : WrapperMode) : Prop :=
+  ∀ (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf (xmssX64ElfSpecFor mode) elfBytes lay = .ok ()),
+    letI : Host := mkX64Host (xmssX64ElfSpecFor mode) lay (verifyX64Elf_structuralOk hok)
+    (roundConstsAddr = (Int64.ofNat (lay.rodataAddrs.getD 0 0)).toBitVec) ∧
+    VerifyConfinedReturnsOn ∧ WrapperTheoremsReturnOn mode
 
 end XmssAsm.Statement.BinaryX64
 
