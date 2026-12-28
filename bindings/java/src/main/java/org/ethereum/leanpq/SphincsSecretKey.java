@@ -4,10 +4,10 @@ import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 
 /**
- * A stateless leanSPHINCS secret key: its 32-byte seed. It signs at most 340,000 messages, and
- * signing is deterministic. Building a key, and each signature, hashes the first 2^10 one-time
- * keys of the top tree, about 565 thousand Keccak permutations. Close it promptly to release its
- * native allocation.
+ * A stateless leanSPHINCS secret key: its 32-byte seed. It signs at most 130,687 messages, and
+ * signing is deterministic. Building a key hashes the first 2^10 one-time keys of the top tree,
+ * about 629 thousand Keccak permutations, and the key keeps them for signing. Close it promptly to
+ * release its native allocation.
  */
 public final class SphincsSecretKey implements AutoCloseable {
     private final NativeHandle handle;
@@ -38,14 +38,14 @@ public final class SphincsSecretKey implements AutoCloseable {
         }
     }
 
-    /** Returns the 36-byte public key. */
+    /** Returns the 40-byte public key. */
     public byte[] publicKey() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.sphincsPublicKey(borrowed.pointer());
         }
     }
 
-    /** Signs a 36-byte message, returning a 5646-byte signature. */
+    /** Signs a 40-byte message, returning a 6772-byte signature. */
     public byte[] sign(byte[] message) {
         Native.requireLength(message, Native.MESSAGE_LENGTH, "message");
         try (NativeHandle.Borrow borrowed = handle.borrow()) {

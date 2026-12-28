@@ -4,17 +4,17 @@
 //!
 //! - Paper: "Hash-Based Multi-Signatures for Post-Quantum Ethereum".
 //! - Venue: IACR Communications in Cryptology 2(1), 2025.
-//! - Normative source: the leanXMSS specification, `doc/lean_xmss/`.
+//! - Normative source: the leanXMSS specification, <https://github.com/ethereum/lean-xmss>.
 //!
 //! ```text
-//!     hash         Keccak-256, truncated to n = 18 bytes
-//!     one-time     WOTS+C: w = 4, v = 72 chains, digit sum T = 147
+//!     hash         Keccak-256, truncated to n = 20 bytes
+//!     one-time     WOTS+C: w = 4, v = 80 chains, digit sum T = 160
 //!     tree         one XMSS tree of height 32, each leaf signing one message
 //!     lifetime     2^32 leaf indices
-//!     verify       112 Keccak permutations
+//!     verify       126 Keccak permutations
 //! ```
 //!
-//! A leaf index plays the paper's epoch.
+//! A leaf index plays the paper's epoch. A signature's bytes start with it.
 //!
 //! Strong unforgeability (Theorem 1) holds only while each leaf index signs one message.
 //!
@@ -24,10 +24,9 @@ use std::fmt;
 use std::ops::RangeInclusive;
 
 use lean_xmss::{
-    key_gen, sign as xmss_sign, verify as xmss_verify, LeafIndex as UpstreamLeafIndex,
-    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature,
-    SecretKey as UpstreamSecretKey, LOG_LIFETIME as UPSTREAM_LOG_LIFETIME,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
+    LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
+    LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
@@ -41,11 +40,11 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 /// Byte length of an encoded signature.
 ///
 /// ```text
-///     leaf index       4
-///     randomizer      18
-///     chain values  1296 = 72 * 18
-///     path           576 = 32 * 18
-///     total         1894
+///     leaf index       4  (big-endian)
+///     randomizer      20
+///     chain values  1600 = 80 * 20
+///     path           640 = 32 * 20
+///     total         2264
 /// ```
 pub const SIGNATURE_LEN: usize = SIG_SIZE;
 
@@ -64,7 +63,7 @@ const _: () = assert!(LOG_LIFETIME == LeafIndex::BITS as usize);
 const _: fn(UpstreamLeafIndex) -> LeafIndex = |index| index;
 const _: fn(UpstreamSecretKey) -> Seed = |seed| seed;
 
-/// A leanXMSS public key: a Merkle root and its public parameter.
+/// A leanXMSS public key: a public parameter and a Merkle root.
 ///
 /// Keys order by their encoded bytes, the order aggregate claims are sorted in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -73,11 +72,11 @@ pub struct PublicKey(pub(crate) LeanXmssPublicKey);
 impl PublicKey {
     /// Decodes a public key.
     ///
-    /// Every 36-byte string is a well-formed key.
+    /// Every 40-byte string is a well-formed key.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 36 bytes long.
+    /// Fails when the input is not 40 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::XmssPublicKey,
@@ -87,21 +86,27 @@ impl PublicKey {
         Ok(Self(LeanXmssPublicKey::from_bytes(array)))
     }
 
-    /// Encodes the key as its root followed by its public parameter.
+    /// Encodes the key as its public parameter followed by its root.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; PUBLIC_KEY_LEN] {
         self.0.to_bytes()
     }
 
-    /// Checks a signature of a message under this key.
+    /// Checks a signature of a message under this key, at the signature's leaf index.
     ///
-    /// The leaf index travels inside the signature.
+    /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
+    /// `wrapperStackSize` bytes of stack below its entry (7344 on `x86_64`, 7216 on `aarch64`;
+    /// `formal/Bridge/XmssAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
+    /// also leaves headroom for its own frames and for the conversion frames of this method, which
+    /// sit outside that budget.
     ///
     /// # Errors
     ///
     /// Fails, naming the leaf index, when the signature does not verify.
     pub fn verify(&self, message: &Message, signature: &Signature) -> Result<(), Error> {
-        if xmss_verify(&self.0, message, &signature.0) {
+        let pk_bytes = self.0.to_bytes();
+        let sig_bytes = signature.0.to_bytes();
+        if proved_sphincs::xmss::verify_bytes(&pk_bytes, message, &sig_bytes) {
             Ok(())
         } else {
             Err(Error::XmssVerify {
@@ -114,10 +119,10 @@ impl PublicKey {
 /// A leanXMSS secret key.
 ///
 /// - Building it is slow ([`Self::generate`]): build it once and keep its cache.
-/// - It keeps the upper levels of its tree: about 144 MiB for the specification's key.
+/// - It keeps the upper levels of its tree: about 160 MiB for the full key.
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
-/// Its memory is not zeroized on drop.
+/// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
     /// The seed, all of the key.
     seed: Seed,
@@ -128,7 +133,7 @@ pub struct SecretKey {
 impl SecretKey {
     /// Generates a key from the operating system's randomness.
     ///
-    /// It hashes all `2^32` one-time keys, about `237 * 2^32` Keccak permutations: keep the key's
+    /// It hashes all `2^32` one-time keys, about `266 * 2^32` Keccak permutations: keep the key's
     /// cache ([`Self::cache_to_bytes`]), which [`Self::from_cache_bytes`] loads in place of
     /// building it.
     ///
@@ -150,24 +155,21 @@ impl SecretKey {
         Self { seed, expanded }
     }
 
-    /// Derives a key over `leaf_indices` only, for testnets and custom setups: its public key is
-    /// not the specification's, so keep the range with the seed. Building it hashes every one-time
-    /// key of the range once.
+    /// A key with the leaf indices `0..2^b` only, for testnets (the specification's `keygen S b`).
+    /// `b = 32` is the full key, [`Self::from_seed`]. Never use one seed with two values of `b`.
     ///
     /// # Errors
     ///
-    /// Fails when the range is empty.
-    pub fn pruned(seed: Seed, leaf_indices: RangeInclusive<LeafIndex>) -> Result<Self, Error> {
-        let (first, last) = (*leaf_indices.start(), *leaf_indices.end());
-        let expanded = LeanXmssExpandedSecretKey::pruned(&seed, leaf_indices)
-            .ok_or(Error::InvalidXmssRange { first, last })?;
+    /// Fails when `b` is above 32.
+    pub fn pruned(seed: Seed, b: u32) -> Result<Self, Error> {
+        let expanded =
+            LeanXmssExpandedSecretKey::pruned(&seed, b).ok_or(Error::InvalidXmssPruning { b })?;
         Ok(Self { seed, expanded })
     }
 
     /// Decodes a key from its 32-byte seed, as slowly as [`Self::generate`].
     ///
-    /// The bytes of [`Self::to_bytes`] are the seed alone, so this builds the specification's key:
-    /// a pruned key is restored by [`Self::pruned`] with its range, or from its cache.
+    /// This builds the full key. Restore a pruned key with [`Self::pruned`] or from its cache.
     ///
     /// # Errors
     ///
@@ -189,8 +191,8 @@ impl SecretKey {
         self.seed
     }
 
-    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 72 MiB
-    /// for the specification's key.
+    /// Encodes the key's cache: its range, then the lowest level of its tree it stores, 80 MiB
+    /// for the full key.
     ///
     /// The bytes hold no secret. [`Self::from_cache_bytes`] loads them in place of building
     /// the tree again.
@@ -225,7 +227,7 @@ impl SecretKey {
         PublicKey(self.expanded.public_key())
     }
 
-    /// The leaf indices the key signs at: every one unless [`pruned`](Self::pruned).
+    /// The leaf indices the key signs at: `0..=2^b - 1`.
     #[must_use]
     pub fn leaf_indices(&self) -> RangeInclusive<LeafIndex> {
         self.expanded.leaf_indices()
@@ -242,13 +244,19 @@ impl SecretKey {
     /// # Panics
     ///
     /// Panics when none of `2^32` randomizers gives an admissible encoding, which happens with
-    /// probability below `exp(-2^14)`.
+    /// probability below `exp(-2^15)`.
     pub fn sign(&self, message: &Message, leaf_index: LeafIndex) -> Result<Signature, Error> {
         // The scheme's `sign` panics there.
         if !self.leaf_indices().contains(&leaf_index) {
             return Err(Error::XmssLeafIndex { leaf_index });
         }
         Ok(Signature(xmss_sign(&self.expanded, message, leaf_index)))
+    }
+}
+
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        lean_xmss::internals::wipe(&mut self.seed);
     }
 }
 
@@ -266,13 +274,13 @@ impl fmt::Debug for SecretKey {
 pub struct Signature(pub(crate) LeanXmssSignature);
 
 impl Signature {
-    /// Decodes a signature.
+    /// Decodes a signature from its bytes ([`Self::to_bytes`]), which start with its leaf index.
     ///
-    /// Every 1894-byte string decodes, and re-encodes to the same bytes.
+    /// Every 2264-byte string decodes, and re-encodes to the same bytes.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 1894 bytes long.
+    /// Fails when the input is not 2264 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::XmssSignature,
@@ -282,7 +290,7 @@ impl Signature {
         Ok(Self(LeanXmssSignature::from_bytes(array)))
     }
 
-    /// Encodes the signature.
+    /// Encodes the signature: its leaf index ([`Self::leaf_index`]) and the rest.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SIGNATURE_LEN] {
         self.0.to_bytes()
@@ -297,7 +305,7 @@ impl Signature {
 
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 1894 bytes would drown a log line: the leaf index identifies it.
+        // 2264 bytes would drown a log line: the leaf index identifies it.
         f.debug_struct("Signature")
             .field("leaf_index", &self.leaf_index())
             .finish_non_exhaustive()

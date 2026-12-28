@@ -5,15 +5,15 @@
 //! slot of the range is a surrogate, so the root depends on the range too and is not the full
 //! tree's.
 //!
-//! Every value is 36 bytes, and `SHAKE256_36` is the first 36 bytes of SHAKE256 (`i`, `b` and `j` as
+//! Every value is 40 bytes, and `SHAKE256_40` is the first 40 bytes of SHAKE256 (`i`, `b` and `j` as
 //! 8 little-endian bytes, `h` as 1 byte):
 //!
 //! ```text
-//!     secret batch b   SHAKE256("VRF_SECRET" | seed | b) read to 1024 * 36 bytes
-//!     secret i         the 36 bytes at 36 (i mod 1024) of secret batch floor(i / 1024)
-//!     leaf i           SHAKE256_36("VRF_LEAF" | secret i | i)
-//!     node             SHAKE256_36(left | right)
-//!     surrogate        SHAKE256_36("VRF_SURROGATE" | seed | j | h), for a subtree at height h,
+//!     secret batch b   SHAKE256("VRF_SECRET" | seed | b) read to 1024 * 40 bytes
+//!     secret i         the 40 bytes at 40 (i mod 1024) of secret batch floor(i / 1024)
+//!     leaf i           SHAKE256_40("VRF_LEAF" | secret i | i)
+//!     node             SHAKE256_40(left | right)
+//!     surrogate        SHAKE256_40("VRF_SURROGATE" | seed | j | h), for a subtree at height h,
 //!                      index j, with no slot of the range; nobody can open it
 //! ```
 
@@ -87,7 +87,7 @@ impl Key {
             .ok_or(Error::InvalidVrfCache)
     }
 
-    /// Encodes the cache: the range, then the cached layer, about `36 sqrt(R)` bytes. It holds no
+    /// Encodes the cache: the range, then the cached layer, about `40 sqrt(R)` bytes. It holds no
     /// secret.
     #[must_use]
     pub fn cache_to_bytes(&self) -> Vec<u8> {
@@ -101,7 +101,7 @@ impl Key {
     }
 
     /// The proof of `slot`, in about `2 sqrt(R)` permutations, rebuilding the slot's cached
-    /// subtree, plus at most 272 for each secret batch of that subtree.
+    /// subtree, plus at most 302 for each secret batch of that subtree.
     ///
     /// # Errors
     ///

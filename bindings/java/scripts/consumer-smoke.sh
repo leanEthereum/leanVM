@@ -72,9 +72,9 @@ public final class Main {
         Module module = LeanPq.class.getModule();
         check(module.isNamed() && module.isNativeAccessEnabled(), "org.ethereum.leanpq must be a named module with native access");
 
-        byte[] message = filled(36, 0x42);
-        byte[] other = filled(36, 0x43);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(filled(32, 1), 0, 15);
+        byte[] message = filled(40, 0x42);
+        byte[] other = filled(40, 0x43);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(filled(32, 1), 4);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(filled(32, 2))) {
             byte[] xmssSignature = xmss.sign(message, 0);
             check(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature), "leanXMSS signature must verify");

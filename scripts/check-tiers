@@ -14,7 +14,7 @@ for file in "$@"; do
         ;;
     esac
     for lib in $libs; do
-        if ! objdump -d "$lib" | grep -qE 'gf2p8|pmull'; then
+        if ! objdump -d "$lib" | grep -qwE 'v?gf2p8[a-z]+|pmull2?'; then
             echo "$file: built without the CPU tiers" >&2
             exit 1
         fi

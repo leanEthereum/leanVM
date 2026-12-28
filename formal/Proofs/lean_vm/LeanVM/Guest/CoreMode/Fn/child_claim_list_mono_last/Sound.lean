@@ -1,0 +1,37 @@
+/-
+  LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Sound
+
+  `child_claim_list_mono_last`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its divisor, its ghost
+  family's reads and links.
+-/
+
+module
+
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+
+namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Protocol.Verifier (gen)
+
+public section
+
+/-- **Its divisor, nonzero** (the gap walk, `mono_ok`). -/
+theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
+  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq, NzOk]
+  exact nzVal_ml0 mono_ok
+
+/-- **Its ghost family's reads** (the gap walk, `mono_ok`). -/
+theorem mlLoops_ok : ∀ c ∈ mlLoops, MlLoopOk c := by
+  intro c _ r hr I hI σ bufs kids ht fn hf hk
+  obtain ⟨-, a, ha, h5, -, hsub⟩ := ml_inst hr mono_ok hI ht hf hk
+  exact ⟨a, ha, by omega, hsub⟩
+
+end
+
+end LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last

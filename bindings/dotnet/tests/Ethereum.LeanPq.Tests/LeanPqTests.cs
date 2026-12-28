@@ -4,43 +4,85 @@ namespace Ethereum.PostQuantum.Tests;
 
 public class LeanPqTests
 {
-    private static readonly byte[] VrfRoot = Convert.FromHexString("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+    private static readonly byte[] VrfRoot = Convert.FromHexString("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
 
     [Test]
     public void SignsVerifiesAndRejectsAnotherMessage()
     {
         byte[] message = Message(0x42);
         byte[] other = Message(0x43);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 4, 9);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 4);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(2));
 
         byte[] xmssSignature = xmss.Sign(message, 7);
         Assert.That(xmssSignature, Has.Length.EqualTo(LeanPq.XmssSignatureLength));
+        Assert.That(xmssSignature, Has.Length.EqualTo(2264));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
-        Assert.That(xmss.GetLeafIndices(), Is.EqualTo((4u, 9u)));
+        // The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+        Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 0, 0, 0, 7 }));
+        byte[] moved = (byte[])xmssSignature.Clone();
+        moved[3] = 8;
+        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, moved), Is.False);
+        Assert.That(xmss.GetLeafIndices(), Is.EqualTo((0u, 15u)));
         // The checked error, by its message: a caught panic is a LeanPqException too.
-        foreach (uint outside in new uint[] { 3, 10 })
+        foreach (uint outside in new uint[] { 16, uint.MaxValue })
         {
             Assert.That(Assert.Throws<LeanPqException>(() => xmss.Sign(message, outside))!.Message,
                 Is.EqualTo($"leanXMSS leaf index {outside} is outside the key's range"));
         }
-        Assert.That(Assert.Throws<LeanPqException>(() => XmssSecretKey.FromSeedPruned(Bytes(1), 9, 4))!.Message,
-            Is.EqualTo("leanXMSS leaf-index range from 9 to 4 is empty"));
+        Assert.That(Assert.Throws<LeanPqException>(() => XmssSecretKey.FromSeedPruned(Bytes(1), 33))!.Message,
+            Is.EqualTo("leanXMSS pruning b = 33 is above 32"));
 
         byte[] sphincsSignature = sphincs.Sign(message);
         Assert.That(sphincsSignature, Has.Length.EqualTo(LeanPq.SphincsSignatureLength));
+        Assert.That(sphincsSignature, Has.Length.EqualTo(6772));
         Assert.That(LeanPq.SphincsVerify(sphincs.GetPublicKey(), message, sphincsSignature), Is.True);
         Assert.That(LeanPq.SphincsVerify(sphincs.GetPublicKey(), other, sphincsSignature), Is.False);
     }
 
-    [Test]
-    public void XmssSignsAtTheLastLeafIndex()
+    /// <summary>The first call on a second copy of the assembly, which has its own <c>Native</c> class.</summary>
+    private static object? ProtocolVersionOfAFreshCopy()
     {
-        byte[] message = Message(0x42);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
-        Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
-        Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
+        var context = new System.Runtime.Loader.AssemblyLoadContext("fresh-copy", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromAssemblyPath(typeof(LeanPq).Assembly.Location);
+            return assembly.GetType(typeof(LeanPq).FullName!)!.GetProperty("ProtocolVersion")!.GetValue(null);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Test]
+    public void LoadsTheLibraryNamedByTheEnvironmentOnTheFirstCall()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH")))
+        {
+            Assert.Ignore("LEAN_PQ_NATIVE_PATH is not set");
+        }
+        Assert.That(ProtocolVersionOfAFreshCopy(), Is.EqualTo(LeanPq.ProtocolVersion));
+    }
+
+    [Test]
+    public void TheNativePathOverrideAppliesToTheAbiMarkerToo()
+    {
+        // Resolved before the marker, a missing override fails the first call, in Native's initializer:
+        // a marker bound to a bundled copy would let that call through and fail a later one instead.
+        string? saved = Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH");
+        Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", Path.Combine(Path.GetTempPath(), "no-such-lean-pq-native"));
+        try
+        {
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => ProtocolVersionOfAFreshCopy());
+            Assert.That(error!.InnerException, Is.TypeOf<TypeInitializationException>());
+            Assert.That(error.InnerException!.InnerException, Is.InstanceOf<DllNotFoundException>());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", saved);
+        }
     }
 
     [Test]
@@ -56,8 +98,8 @@ public class LeanPqTests
     public void SecretKeysRoundTripThroughBytes()
     {
         byte[] message = Message(7);
-        using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(3), 0, 15))
-        using (XmssSecretKey restored = XmssSecretKey.FromSeedPruned(xmss.ToBytes(), 0, 15))
+        using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(3), 4))
+        using (XmssSecretKey restored = XmssSecretKey.FromSeedPruned(xmss.ToBytes(), 4))
         {
             Assert.That(restored.GetPublicKey(), Is.EqualTo(xmss.GetPublicKey()));
             Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, restored.Sign(message, 9)), Is.True);
@@ -75,7 +117,7 @@ public class LeanPqTests
     public void XmssKeyLoadsFromItsTreeCache()
     {
         byte[] message = Message(7);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(7), 0, 15);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(7), 4);
         byte[] cache = xmss.CacheToBytes();
         byte[] publicKey = xmss.GetPublicKey();
         using (XmssSecretKey loaded = XmssSecretKey.FromCacheBytes(Bytes(7), publicKey, cache))
@@ -91,7 +133,7 @@ public class LeanPqTests
         byte[] tampered = (byte[])cache.Clone();
         tampered[^1] ^= 1;
         byte[] otherKey;
-        using (XmssSecretKey other = XmssSecretKey.FromSeedPruned(Bytes(8), 0, 15))
+        using (XmssSecretKey other = XmssSecretKey.FromSeedPruned(Bytes(8), 4))
         {
             otherKey = other.GetPublicKey();
         }
@@ -128,7 +170,7 @@ public class LeanPqTests
             Assert.That(LeanPq.VrfVerify(VrfRoot, 150, loaded.GetProof(150)), Is.True);
         }
         Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), VrfRoot, cache.AsSpan(..^1)));
-        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[36], cache));
+        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[40], cache));
         Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[32], cache));
         Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(new byte[31], VrfRoot, cache));
     }
@@ -148,7 +190,7 @@ public class LeanPqTests
     [Test]
     public void DisposedKeysRefuseCalls()
     {
-        XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 0, 15);
+        XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), 4);
         xmss.Dispose();
         xmss.Dispose();
         Assert.Throws<ObjectDisposedException>(() => xmss.GetPublicKey());
@@ -179,11 +221,44 @@ public class LeanPqTests
     }
 
     [Test]
+    public void AggregatesAtTheLastLeafIndexOfAPrunedKey()
+    {
+        const uint leaf = 7;
+        byte[] signed = Message(0x44);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), 3);
+        byte[] key = xmss.GetPublicKey();
+        byte[] signature = xmss.Sign(signed, leaf);
+
+        using (Aggregate aggregate = LeanPq.Aggregate([], [new SignedMessage(key, signed, signature)], []))
+        {
+            Assert.That(aggregate.GetXmssClaims(), Is.EqualTo(new[] { new SignatureClaim(key, signed) }));
+        }
+        // The leaf index is the signature's first four bytes, big-endian: one more is refused.
+        byte[] moved = (byte[])signature.Clone();
+        moved[3]++;
+        Assert.That(signature[0..4], Is.EqualTo(new byte[] { 0, 0, 0, 7 }));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
+            Is.EqualTo("leanXMSS input 0 (leaf index 8) does not verify"));
+    }
+
+    [Test]
+    public void AggregationRefusesTooManyChildren()
+    {
+        byte[] message = Message(0x11);
+        using XmssSecretKey key = XmssSecretKey.FromSeedPruned(Bytes(5), 4);
+        using Aggregate leaf = LeanPq.Aggregate([], [new SignedMessage(key.GetPublicKey(), message, key.Sign(message, 0))], []);
+        Aggregate[] children = Enumerable.Repeat(leaf, 16).ToArray();
+        using (LeanPq.Aggregate(children, [], [])) { }
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 25).ToArray(), [], []));
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 33).ToArray(), [], []));
+    }
+
+    [Test]
     public void AggregatesBothSchemesRecursively()
     {
         byte[] first = Message(0x11);
         byte[] second = Message(0x22);
-        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), 0, 15);
+        using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(5), 4);
         using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Bytes(6));
         byte[] xmssKey = xmss.GetPublicKey();
         byte[] sphincsKey = sphincs.GetPublicKey();

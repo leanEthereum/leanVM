@@ -1,5 +1,5 @@
 //! `crates/verifier`'s WHIR parameters against the search they come from: `WHIR_QUERIES` and the ladder, and the Lean
-//! verifier's copies (`query_table`). The search steers in floating point, so it runs only here: the provers and the
+//! verifier's copies (`query_table`). The search steers in floating point, so it runs only here: the prover and the
 //! verifiers read the table.
 
 mod query_table;

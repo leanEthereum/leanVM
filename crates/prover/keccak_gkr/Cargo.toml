@@ -1,0 +1,27 @@
+[package]
+name = "keccak_gkr"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+parallel.workspace = true
+primitives.workspace = true
+pcs.workspace = true
+fiat_shamir_prover.workspace = true
+tracing.workspace = true
+verifier.workspace = true
+
+[dev-dependencies]
+primitives = { workspace = true, features = ["test-util"] }
+rand.workspace = true
+allocator.workspace = true
+bench_harness.workspace = true
+isa.workspace = true
+
+[[bench]]
+name = "hash_batch"
+harness = false

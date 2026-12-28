@@ -1,0 +1,264 @@
+module
+
+public import LeanVM.Ram.Decoder.Bytes
+public import LeanVM.Guest.B1.Sig.Bytes
+import LeanVM.Ram.Lang.Flat.Read
+import LeanVM.ToMathlib.List
+public import LeanVM.Guest.DecodeR.Cells
+public import LeanVM.Ram.Lang.Encoding
+import LeanVM.Ram.Compiler
+import LeanVM.Guest.Fast.GLanesCheck
+import LeanVM.Ram.Rules.Flat
+import LeanVM.Guest.Fast.Search
+import LeanVM.Ram.Lang.Flat.Encode
+public import LeanVM.Guest.B1.Main.ClaimParse
+public import LeanVM.Guest.ClaimCells
+
+/-!
+# The fast decoder's library, for `ram_compile`
+
+The encodings of the fast decoder's types, its tables as literals of the program (`ram_literal`:
+the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
+compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
+table), and the measures of the recursions the compiler cannot
+find, and signatures as the bytes `Ram/Decoder/Bytes.lean` writes. It extends
+the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
+functions follow the extractor's, share its compiled library and its rewrites, and their chains'
+names (`f.c<k>`) do not collide with its.
+-/
+
+namespace LeanVM.Ram.Decoder
+
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
+
+@[expose] public section
+
+ram_enc LeanVM.Guest.Fast.OsCall
+ram_enc LeanVM.Guest.Fast.WhirTabs
+ram_enc LeanVM.Guest.B1.Oq
+ram_enc LeanVM.Guest.B1.OqShape
+ram_enc LeanVM.Guest.DecodeR.CellTabs
+ram_enc LeanVM.Guest.B1.Sig.XName
+ram_enc LeanVM.Guest.B1.Sig.SphName
+ram_enc LeanVM.Guest.B1.Sig.LName
+ram_enc LeanVM.Protocol.Compile.Read
+ram_enc LeanXmss.PublicKeyFields
+
+/-! ## The tables, literals of the program
+
+Each table is a literal whose encoding the kernel evaluates structurally where it measures the
+program: a list's, an array's through its list (`encodeValue_array`; `Array.map` would unfold its
+well-founded loop). The sites' cells and `open_stacked`'s tables are records of such lists, built by
+the code. -/
+
+/-- An array's encoding, through its list. -/
+theorem encodeValue_array {α : Type} [MachineEncoding α] (a : Array α) :
+    encodeValue a = .array (a.toList.map encodeValue).toArray := by
+  show MachineValue.array (a.map encodeValue) = _
+  rw [← Array.toList_map]
+
+open Sites in
+ram_literal Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssFrameCells
+  sphincsFrameCells layerFrameCells daWordsCells aggWordsCells verifySubWordsCells
+  osWord9Cells osCallWordsCells lqWordsCells oqFnOddCells oqFnSibsCells oqFnArgsCells
+  oqLoopL0Cells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells l0RowCellsCells l0RowsCellsCells
+
+/-! ## The signature checks' sizes -/
+
+/-- A leanSPHINCS signature's bytes, a number. -/
+theorem signatureByteCount_eq : Sphincs.signatureByteCount = 6772 := rfl
+
+ram_rewrite signatureByteCount_eq
+
+/-! ## The powers of `g`, off two tables
+
+A frame's cell `c`, below `2^14`, is read at `fp · g^c`: `g^c` is `g^(c % 256) · g^(256·(c / 256))`,
+two entries of the literal tables `gLoTab` (`gLanes`) and `gHiTab` (`gHiLanes`) and a product,
+where the power by squaring costs about fourteen. -/
+
+/-- The lanes of `g^k`, `k < 256`. -/
+def gLoTab : Array ℕ := Fast.gLanes.toArray
+
+/-- The lanes of `g^(256·j)`, `j < 64`. -/
+def gHiTab : Array ℕ := Fast.gHiLanes.toArray
+
+/-- **`g^c`**: for `c < 2^14` off the two tables, else by squaring. -/
+def cellPow (c : ℕ) : K :=
+  if c < 16384 then
+    K.ofLane (UInt64.ofNat (gLoTab.getD (c % 256) 0)) *
+      K.ofLane (UInt64.ofNat (gHiTab.getD (c / 256) 0))
+  else g ^ c
+
+theorem addressOfIndex_eq_cellPow (c : ℕ) : addressOfIndex c = cellPow c := by
+  unfold cellPow
+  split_ifs with hc
+  · have hlo : gLoTab.getD (c % 256) 0 = (gpowK (c % 256)).lane.toNat := by
+      rw [gLoTab, List.getD_toArray, Fast.gLanes_eq,
+        List.getD_map_range _ (Nat.mod_lt _ (by omega))]
+    have hhi : gHiTab.getD (c / 256) 0 = (gpowK (256 * (c / 256))).lane.toNat := by
+      rw [gHiTab, List.getD_toArray, Fast.gHiLanes_eq, List.getD_map_range _ (by omega)]
+    rw [hlo, hhi, UInt64.ofNat_toNat, UInt64.ofNat_toNat, K.ofLane_lane, K.ofLane_lane,
+      gpowK_eq (by unfold u128Bound; omega), gpowK_eq (by unfold u128Bound; omega), addressOfIndex,
+      addressOfIndex, addressOfIndex, ← pow_add, Nat.mod_add_div]
+  · rfl
+
+theorem gLoTab_enc : encodeValue gLoTab = .array (gLoTab.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
+theorem gHiTab_enc : encodeValue gHiTab = .array (gHiTab.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
+ram_literal gLoTab_enc gHiTab_enc
+ram_rewrite addressOfIndex_eq_cellPow
+
+/-- The entry map's base, a number. -/
+theorem keyBase_eq : keyBase = 18446744073709551617 := rfl
+
+/-- The entry map's separator, a number. -/
+theorem keySep_eq : keySep = 18446744073709551616 := rfl
+
+ram_rewrite keyBase_eq
+ram_rewrite keySep_eq
+
+/-- A match on a `Bool` (a matcher on numbers unfolds to one), as `cond`. -/
+theorem boolRec_eq {α : Type} (f t : α) (b : Bool) :
+    (Bool.rec f t b : α) = cond b t f := by
+  cases b <;> rfl
+
+ram_rewrite boolRec_eq
+
+/-- The most dispatches of an entry, a number. -/
+theorem osMaxCalls_eq : Sites.osMaxCalls = 6 := by decide
+
+ram_rewrite osMaxCalls_eq
+
+/-- The shapes of `openingQueriesLoops`, without their names (strings have no encoding). -/
+def oqShapeTab : Array B1.OqShape :=
+  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 24, 12⟩, ⟨0, 4, 24, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 24, 18⟩,
+    ⟨1, 6, 32, 24⟩, ⟨0, 4, 24, 24⟩]
+
+/-- A query shape, from the table. -/
+theorem oqShapeAt_eq (i : ℕ) : B1.Whir.oqShapeAt i = oqShapeTab.getD i B1.Whir.oqShapeZero := by
+  have h : B1.openingQueriesLoops.map (·.2.2.2) = oqShapeTab.toList := rfl
+  rw [B1.Whir.oqShapeAt, ← List.getElem?_map, h, Array.getD_eq_getD_getElem?,
+    Array.getElem?_toList]
+
+theorem oqShapeTab_enc :
+    encodeValue oqShapeTab = .array (oqShapeTab.toList.map encodeValue).toArray :=
+  encodeValue_array _
+
+ram_literal oqShapeTab_enc
+ram_rewrite oqShapeAt_eq
+
+ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
+ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
+ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
+
+/-! ## Signatures as bytes (`Ram/Decoder/Bytes.lean`) -/
+
+/-- A number's big-endian bytes, off the number (`beOnto`). -/
+theorem bigEndian_eq (k x : ℕ) : HashSig.bigEndian k x = beOnto k x [] := by
+  rw [beOnto_eq, List.append_nil]
+  apply List.ext_getElem (by simp [HashSig.bigEndian])
+  intro i h1 h2
+  simp only [HashSig.bigEndian, List.length_map, List.length_reverse, List.length_range] at h1
+  simp only [HashSig.bigEndian, List.getElem_map, List.getElem_reverse, List.getElem_range,
+    List.length_range, B1.Sig.getElem_leBytes, B1.Sig.length_leBytes]
+
+ram_rewrite bigEndian_eq
+
+/-- A value's bytes at byte `2c` of two cells, off the cells' numbers (`bytesOnto`). -/
+theorem placedBytes_eq (c : Fin 8) (a b : E) :
+    placedBytes c [a, b] = ((bytesOnto 16 (B1.Sig.cellNat a) (bytesOnto 16 (B1.Sig.cellNat b) [])).drop
+      (2 * c.val)).take keccakValueBytes := by
+  rw [bytesOnto_cell, bytesOnto_cell, List.append_nil]
+  rfl
+
+ram_rewrite placedBytes_eq
+ram_rewrite sphincsOfBytes_eq
+
+/-! ## Claims from their cells (`Guest/B1/Main/ClaimParse.lean`), the bytes read once -/
+
+theorem length_flat_cells (cells : List E) : (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length = 16 * cells.length := by
+  have h : ∀ x : E, (K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 := fun _ ↦ rfl
+  simp [List.length_flatMap, h, Nat.mul_comm]
+
+/-- A claim's key `P ‖ root` and message of bytes `b`, read once from `l`, which holds `b`'s first
+`80` bytes. -/
+private theorem claim_vec40Of {b l : List UInt8} (hl : 40 ≤ b.length) (hb : ∀ j < 80, b.getD j 0 = l.getD j 0) :
+    Node.keyOfBytes b = vec40Of l.toArray 20 20 0 ∧ Node.bytesVector 40 (b.drop 40) = vec40Of l.toArray 40 40 0 := by
+  have l1 : ((b.drop 20).take 20).length = 20 := by simp; omega
+  refine ⟨Vector.ext fun i hi ↦ ?_, Vector.ext fun i hi ↦ ?_⟩
+  · simp only [Node.keyOfBytes, Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray]
+    by_cases h : i < 20
+    · simp only [h, ↓reduceIte]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)]
+      simp only [List.getElem?_take, h, ↓reduceIte, List.getElem?_drop]
+      rw [← List.getD_eq_getElem?_getD, hb _ (by omega), Nat.add_comm]
+    · simp only [h, ↓reduceIte]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), l1]
+      simp only [List.getElem?_take, show i - 20 < 20 by omega, ↓reduceIte]
+      rw [← List.getD_eq_getElem?_getD, hb _ (by omega)]
+      simp only [Nat.zero_add]
+  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
+      List.getD_eq_getElem?_getD, List.getElem?_drop]
+    rw [← List.getD_eq_getElem?_getD, hb _ (by omega), Nat.add_comm, List.getD_eq_getElem?_getD]
+
+/-- Bytes `a` to `b` of cells, read off all the cells' bytes. -/
+theorem getD_cellsBytesRange {cells : List E} {a b i : ℕ} (hi : i < b - a) :
+    (Node.cellsBytesRange cells a b).getD i 0 = (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).getD (a + i) 0 := by
+  simp only [Node.cellsBytesRange, List.getD_eq_getElem?_getD,
+    List.getElem?_take, hi, ↓reduceIte, List.getElem?_drop]
+
+/-- **A leanPCS statement of cells**, their bytes read once (`leanPcsOfCells_eq`): their first `40`
+bytes. -/
+def leanPcsOfCells (cells : List E) : LeanPcs.Statement :=
+  vec40Of (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray 40 0 0
+
+theorem leanPcsOfCells_eq (cells : List E) : Node.leanPcsStatementOfCells cells = leanPcsOfCells cells := by
+  refine Vector.ext fun i hi ↦ ?_
+  have h := getD_cellsBytesRange (cells := cells) (a := 0) (b := 40) (i := i) (by omega)
+  rw [Nat.zero_add] at h
+  simp only [Node.leanPcsStatementOfCells, Node.bytesVector, leanPcsOfCells, vec40Of, Vector.getElem_ofFn,
+    List.getD_toArray, hi, ↓reduceIte, Nat.zero_add]
+  exact h
+
+ram_rewrite leanPcsOfCells_eq
+
+/-! ## A statement's claims from their five cells (`Guest/ClaimCells.lean`), the bytes read once -/
+
+/-- A claim's five cells' `80` bytes, as an array. -/
+def claimBytesArr (c : Node.Claim) : Array UInt8 := (Node.cellBytes c).toArray
+
+/-- **A leanXMSS claim of five cells**, their bytes read once (`xmssOfClaim_eq`): the key
+`P ‖ root` their bytes `20` to `40` then `0` to `20`, the message `40` to `80`. -/
+def xmssOfClaimR (c : Node.Claim) : Node.LeanXmssClaim :=
+  let bs := claimBytesArr c
+  (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
+
+/-- **A leanSPHINCS claim of five cells**, their bytes read once (`sphincsOfClaim_eq`): the key
+`P ‖ root` their bytes `20` to `40` then `0` to `20`, the message `40` to `80`. -/
+def sphincsOfClaimR (c : Node.Claim) : Node.LeanSphincsClaim :=
+  let bs := claimBytesArr c
+  (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
+
+/-- The key and message of five cells, read once. -/
+private theorem claimBytesArr_vec40Of (c : Node.Claim) :
+    Node.keyOfBytes (Node.cellBytes c) = vec40Of (claimBytesArr c) 20 20 0 ∧
+      Node.bytesVector 40 ((Node.cellBytes c).drop 40) = vec40Of (claimBytesArr c) 40 40 0 :=
+  claim_vec40Of (by rw [Node.length_cellBytes]; omega) fun _ _ ↦ rfl
+
+theorem xmssOfClaim_eq (c : Node.Claim) : Node.LeanXmssClaim.ofClaim c = xmssOfClaimR c := by
+  obtain ⟨hk, hm⟩ := claimBytesArr_vec40Of c
+  simp only [Node.LeanXmssClaim.ofClaim, Node.LeanXmssClaim.ofBytes, xmssOfClaimR, hk, hm]
+
+theorem sphincsOfClaim_eq (c : Node.Claim) : Node.LeanSphincsClaim.ofClaim c = sphincsOfClaimR c := by
+  obtain ⟨hk, hm⟩ := claimBytesArr_vec40Of c
+  simp only [Node.LeanSphincsClaim.ofClaim, Node.LeanSphincsClaim.ofBytes, sphincsOfClaimR, hk, hm]
+
+ram_rewrite xmssOfClaim_eq
+ram_rewrite sphincsOfClaim_eq
+
+end
+
+end LeanVM.Ram.Decoder

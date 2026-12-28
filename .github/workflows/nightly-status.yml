@@ -1,9 +1,9 @@
 name: Nightly status
 
-# Pull requests run Bindings CI only when they change the bindings (`bindings-ci.yml`); its nightly run builds and
-# tests every binding on main. While the latest such run is not a success, this check fails on every push to main.
-# A manual run on main (`workflow_dispatch`) runs every job too and counts as one, so a fix turns main green without
-# waiting for the next night.
+# The nightly runs of Lean, Rust and Bindings CI run every job, and the first two build without caches. While the latest
+# completed run of any of them on main is not a success, this check fails on every push to main. A manual run on main
+# (`workflow_dispatch`) counts as one, so a fix turns main green without waiting for the next night; for Lean and Rust,
+# start it with `cold`, as the nightly runs. `nightly-rerun.yml` re-runs the jobs of a nightly run that got no runner.
 on:
   push:
     branches: [main]
@@ -12,20 +12,24 @@ permissions:
   actions: read
 
 jobs:
-  bindings:
-    name: Bindings CI nightly
+  status:
+    name: Nightly runs
     runs-on: ubuntu-latest
     steps:
-      - name: Check the latest nightly run
+      - name: Check the latest nightly runs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          latest=$(for event in schedule workflow_dispatch; do
-            gh run list --workflow bindings-ci.yml --event "$event" --branch main --status completed --limit 1 \
-              --json createdAt,conclusion,url --jq '.[] | "\(.createdAt) \(.conclusion) \(.url)"'
-          done | sort | tail -n 1)
-          if [ -z "$latest" ]; then echo "No nightly run yet."; exit 0; fi
-          echo "Latest nightly or manual run: $latest"
-          read -r _ conclusion _ <<< "$latest"
-          [ "$conclusion" = success ]
+          status=0
+          for workflow in lean.yml rust.yml bindings-ci.yml; do
+            latest=$(for event in schedule workflow_dispatch; do
+              gh run list --workflow "$workflow" --event "$event" --branch main --status completed --limit 1 \
+                --json createdAt,conclusion,url --jq '.[] | "\(.createdAt) \(.conclusion) \(.url)"'
+            done | sort | tail -n 1)
+            if [ -z "$latest" ]; then echo "$workflow: no nightly run yet."; continue; fi
+            read -r _ conclusion url <<< "$latest"
+            if [ "$conclusion" = success ]; then echo "$workflow: success $url"
+            else echo "::error::$workflow: the latest nightly or manual run is a $conclusion: $url"; status=1; fi
+          done
+          exit "$status"

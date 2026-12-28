@@ -4,6 +4,12 @@ export declare class Aggregate {
   toBytes(): Buffer
   get xmssClaims(): Array<Claim>
   get sphincsClaims(): Array<Claim>
+  get leanpcsStatements(): Array<Buffer>
+}
+
+export declare class LeanpcsCommitted {
+  commitment(): Buffer
+  open(point: Buffer): Promise<LeanpcsOpenedClaim>
 }
 
 export declare class SphincsSecretKey {
@@ -26,16 +32,16 @@ export declare class XmssSecretKey {
   /** The key's cache, without any secret: its range, then the lowest level of its tree it stores. */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
-  /** The first leaf index the key signs at: 0 unless pruned. */
+  /** The first leaf index the key signs at: always 0. */
   get firstLeafIndex(): number
-  /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
+  /** The last leaf index the key signs at: `2^b - 1`. */
   get lastLeafIndex(): number
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null, leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim> | undefined | null, onlyLeanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
-export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>): Promise<Aggregate>
+export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>, leanpcsStatements?: Array<Buffer> | undefined | null): Promise<Aggregate>
 
 /** A `(public key, message)` pair an aggregate proves. */
 export interface Claim {
@@ -46,6 +52,36 @@ export interface Claim {
 export declare function generateSphincsSecretKey(): Promise<SphincsSecretKey>
 
 export declare function generateXmssSecretKey(): Promise<XmssSecretKey>
+
+/** Byte length of a leanPCS commitment. */
+export const LEANPCS_COMMITMENT_LEN: number
+
+/** Byte length of a leanPCS element: a coordinate of a point, a value. */
+export const LEANPCS_ELEMENT_LEN: number
+
+/** The most claims in a leanPCS statement. */
+export const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
+
+/** The most variables of a leanPCS committed polynomial: at most `2^32` words. */
+export const LEANPCS_MAX_VARIABLES: number
+
+/** The fewest variables of a leanPCS committed polynomial: at least `2^16` words. */
+export const LEANPCS_MIN_VARIABLES: number
+
+/** Byte length of a leanPCS statement. */
+export const LEANPCS_STATEMENT_LEN: number
+
+export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCommitted>
+
+/** A leanPCS claim and the opening proof that proves it. */
+export interface LeanpcsOpenedClaim {
+  claim: Buffer
+  openingProof: Buffer
+}
+
+export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
+
+export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export const PROTOCOL_VERSION: number
@@ -89,6 +125,6 @@ export declare function xmssSecretKeyFromCacheBytes(seed: Buffer, publicKey: Buf
 
 export declare function xmssSecretKeyFromSeed(seed: Buffer): Promise<XmssSecretKey>
 
-export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
+export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, b: number): Promise<XmssSecretKey>
 
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void

@@ -1,6 +1,6 @@
 //! A self-contained verifier for leanVM execution proofs: single threaded, std only, plain integer arithmetic.
 //!
-//! Kept close enough to the Lean transcription (`formal/Statement/Verifier/`, a file per file of this crate, its constants in `formal/Statement/LeanVmVerifier.lean`) to read side by side: the same functions, in the same order, with the same constants.
+//! Kept close enough to the Lean transcription (`formal/Spec/Verifier/`, a file per file of this crate, its constants in `formal/Spec/Verifier/Parameters.lean`) to read side by side: the same functions, in the same order, with the same constants.
 //!
 //! What the transcription has no counterpart for sits in modules of its own: the prepared [`Bytecode`] and what the statement of an aggregate adds, [`da`].
 //!
@@ -27,18 +27,24 @@ pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
     min_execution_stacked_log,
 };
-pub use merkle::MerklePath;
+pub use merkle::{MerklePath, Opening};
 pub use transcript::{RATE_SCALARS, Read, SECURITY_BITS};
 pub use whir::{
     INITIAL_FOLDING_FACTOR, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,
     RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, whir_queries,
 };
 
-// What the provers and the aggregation's guest constants and witness read of the protocol.
-pub use bus::{N_TREES as N_BUS_TREES, n_xi_powers, xi_form_base, xi_offsets};
+// What the prover and the aggregation's guest constants and witness read of the protocol.
+pub use bus::N_TREES as N_BUS_TREES;
 pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
+
+// What leanPCS reads of the protocol.
+pub use hash::{keccak_hash, sponge};
+pub use multilinear::eq_eval;
+pub use transcript::Transcript;
+pub use whir::{Tree, verify_whir};
 
 use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
 use field::powers;
@@ -48,11 +54,10 @@ use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
-use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
+use multilinear::{dot, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use transcript::Transcript;
-use whir::verify_whir;
+use whir::KeccakTree;
 
 /// Why a proof was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +71,6 @@ pub enum VerifierError {
     /// The GKR layer whose children do not match its sumcheck.
     GkrLayer(usize),
     BusCountZero,
-    BytecodeShare,
     BytecodeValue,
     TableSumcheckTerminal,
     AnnouncedTableSizes,
@@ -96,7 +100,6 @@ impl std::fmt::Display for VerifierError {
             Self::ProofNotConsumed => "proof longer than the protocol reads",
             Self::GkrLayer(layer) => return write!(f, "GKR layer {layer}: children do not match the sumcheck"),
             Self::BusCountZero => "a bus count is zero",
-            Self::BytecodeShare => "bytecode sumcheck terminal mismatch",
             Self::BytecodeValue => "bytecode evaluation mismatch",
             Self::TableSumcheckTerminal => "table sumcheck terminal mismatch",
             Self::AnnouncedTableSizes => "invalid announced table sizes",
@@ -120,7 +123,8 @@ impl std::fmt::Display for VerifierError {
 
 impl std::error::Error for VerifierError {}
 
-fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
+/// `Ok` if `condition` holds, or else `error`.
+pub fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
     if condition { Ok(()) } else { Err(error) }
 }
 
@@ -149,11 +153,12 @@ fn verify_stacked_opening(
         dot(&scales, &weights)
     };
     let target = dot(&scales, &values);
+    let config = derive_config(stack_log, log_inv_rate)?;
     verify_whir(
         transcript,
-        stack_log,
+        &mut KeccakTree,
+        &config,
         lanes,
-        log_inv_rate,
         target,
         root,
         &evaluate_basis,
@@ -176,7 +181,8 @@ pub struct Summary {
     pub log_memory: usize,
     pub table_rows: Vec<u64>,
     pub log_inv_rate: usize,
-    /// Where the bus's bytecode sumcheck leaves the stacked bytecode, `(zeta_low, r)`. Its value there is the claim an aggregate defers.
+    /// The stacked bytecode's point, `(zeta_low, a)`, `a` the fingerprint's slot point. Its value there is the claim an
+    /// aggregate defers.
     pub bytecode_point: Vec<E>,
     /// The positions of the scalars the Keccak reduction reads, in [`Read::scalars`].
     pub keccak_scalars: Range<usize>,
@@ -191,7 +197,7 @@ pub fn verify_execution(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
 
 /// NOT a verification: the [`Summary`] of `proof`, read out without checking it. An invalid proof is accepted.
 ///
-/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, constraint, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation and the Merkle roots. It still fails on a proof it cannot walk: announced sizes out of range, or a proof that ends early or has bytes left over.
+/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation and the Merkle roots. It still fails on a proof it cannot walk: announced sizes out of range, or a proof that ends early or has bytes left over.
 pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8]) -> Result<Summary, VerifierError> {
     walk(bytecode, public_input, proof, false)
 }
@@ -247,18 +253,13 @@ pub fn verify_keccak_batch(
     transcript.finish().map(drop)
 }
 
-/// Variables of the word index the KECCAK table's claims are batched by: the output words at 0, the input words from
-/// [`KECCAK_INPUT_BASE`].
-pub const KECCAK_WORD_BITS: usize = 7;
-pub const KECCAK_INPUT_BASE: usize = 48;
-const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
-
 /// The KECCAK table's claims at its point on the output words, `out`, and the input words, `input`, as one claim on the
-/// output's bits and one on the input words, batched by an `eq` table over [`KECCAK_WORD_BITS`] challenges: what the
-/// Keccak reduction takes. Each is its weights, per bit and per word, and its value.
+/// output's bits and one on the input words, batched by the powers of one challenge `r_word`, output word `w`
+/// weighing `r_word^w` and input word `v` weighing `r_word^(OUTPUT_WORDS + v)` (§sec:e2e-keccak): what the Keccak
+/// reduction takes. Each is its weights, per bit and per word, and its value.
 fn keccak_claims(transcript: &mut Transcript, out: &[E], input: &[E]) -> [(Vec<E>, E); 2] {
-    let weights = eq_kernel(&transcript.samples(KECCAK_WORD_BITS));
-    let (w_out, w_in) = (&weights[..OUTPUT_WORDS], &weights[KECCAK_INPUT_BASE..][..INPUT_WORDS]);
+    let weights = powers(transcript.sample(), OUTPUT_WORDS + INPUT_WORDS);
+    let (w_out, w_in) = weights.split_at(OUTPUT_WORDS);
     [
         (output_weights(w_out), dot(w_out, out)),
         (w_in.to_vec(), dot(w_in, input)),
@@ -297,20 +298,15 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     let bus = verify_bus_balance(&layout, &mut transcript)?;
 
     // 4] One batched (back-loaded) "table sumcheck" over every table, at the bus point, proving the target the
-    // trees' leaf claims derive and that constraints vanish. Every table takes a disjoint range of xi powers for its
-    // constraints, then one power per bus tree, shared by every table.
-    let n_constraints = xi_form_base(&layout.tables);
-    let n_powers = n_xi_powers(&layout.tables);
+    // trees' leaf claims derive. Each bus tree takes one power of xi, shared by every table.
     let xi = transcript.sample();
-    let xi_powers = powers(xi, n_powers);
-    let (constraint_powers, form_powers) = xi_powers.split_at(n_constraints);
-    let target = dot(form_powers, &bus.totals);
+    let form_powers = powers(xi, N_BUS_TREES);
+    let target = dot(&form_powers, &bus.totals);
     let evaluations = table_sumcheck(
         &layout.tables,
         &layout.table_log_heights,
         &bus.forms,
-        constraint_powers,
-        form_powers,
+        &form_powers,
         &bus.point,
         target,
         &mut transcript,

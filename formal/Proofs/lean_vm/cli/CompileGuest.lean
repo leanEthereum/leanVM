@@ -1,0 +1,79 @@
+import LeanVM.Cli.Generate
+import LeanVM.Guest.Program
+import LeanVM.Dsl.Program
+import LeanVM.Guest.Data.Placeholders
+import LeanVM.Compiler.Lines
+import LeanVM.Compiler.Text
+import LeanVM.Cli.Names
+import Spec.Keccak
+import Spec.LeanIsa
+import Fast.Keccak
+
+/-!
+# `compile-guest`: the guest the Rust prover loads
+
+Run from `formal/Proofs/lean_vm`.
+
+* `lake exe compile-guest FILE` elaborates the guest (the program list
+  `LeanVM.Guest.Program.program`, `Dsl.Program.assemble`, its constants read from the placeholders
+  at `Placeholders.bytecodeLog`), compiles it with `Compiler.compileTraced` and writes `FILE`, the
+  repository's `guest/compiled.txt`: a `placeholders` line, the digest of those it was
+  compiled at (`Placeholders.digest`); then the program in the line format of
+  `crates/isa/src/text.rs` (`Compiler.render`, each function named as the front end names it,
+  `Cli.fnNames`), and the guest's file and line of each instruction
+  (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
+  `crates/aggregation/src/guest.rs` loads it.
+* `lake exe compile-guest FILE --digest DIGEST SOURCES` also writes `DIGEST`, the repository's committed
+  `guest/digests.txt`: a line `compiled`, Keccak-256 of `FILE`'s bytes in hexadecimal, and a line `source`,
+  `SOURCES`, the hash of what the guest is compiled from (`guest-export --sources`). `crates/aggregation/build.rs`
+  embeds no other `FILE`, and compiles the guest again once its sources have another hash.
+* With `--check` it writes nothing and fails when `FILE` (or `DIGEST`) differs.
+
+The guest is compiled at the fixed point on its own size: its placeholders are computed for a log
+size, and the program must have that many slots. When it does not, nothing is written or checked,
+the program's log size is printed as `log size N`, and the exit code is `3`;
+`scripts/compile-guest` then exports the placeholders at that size and runs this again.
+-/
+
+open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Guest LeanVM.Compiler LeanVM.Cli
+
+namespace CompileGuest
+
+/-- A digest in lowercase hexadecimal. -/
+def hex (d : Digest256) : String :=
+  String.ofList ((KeccakHash.digestBytes d).flatMap fun b => [(b.toNat / 16).digitChar, (b.toNat % 16).digitChar])
+
+def run (file : String) (digest : Option (String × String)) (checkOnly : Bool) : IO UInt32 := do
+  let fns ← match LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program with
+    | .ok fns => pure fns
+    | .error e => throw (IO.userError s!"the guest does not elaborate: {e}")
+  let (c, lines) ← match Lines.compileLines fns with
+    | .ok r => pure r
+    | .error e => throw (IO.userError s!"the guest does not compile: {e}")
+  let logSize := c.size.log2
+  if c.size != 2 ^ Placeholders.bytecodeLog then
+    IO.println s!"log size {logSize}"
+    IO.eprintln s!"not at the fixed point: compiled with the placeholders at 2^{Placeholders.bytecodeLog}, \
+      the guest has {c.size} slots; export the placeholders at {logSize} (`scripts/compile-guest` does)"
+    return 3
+  if logSize > maxLogBytecode then
+    throw (IO.userError s!"the guest's {c.size} slots exceed the ISA's")
+  let text := s!"placeholders {Placeholders.digest}\n" ++ render c (fnNames (fns.map (·.1))) ++ renderLines lines
+  let outputs : List (System.FilePath × String) :=
+    (file, text) :: digest.toList.map fun (digestFile, sources) =>
+      (digestFile, s!"compiled {hex (KeccakHash.keccak256 text.toUTF8.toList)}\nsource {sources}\n")
+  let stale ← sync "scripts/compile-guest --digest" checkOnly outputs
+  IO.println s!"{file}: {c.code.size} instructions in {c.fns.size} functions, size 2^{logSize}, \
+    main frame {c.mainFrame}"
+  return stale
+
+end CompileGuest
+
+def main (args : List String) : IO UInt32 := do
+  let checkOnly := args.contains "--check"
+  match args.filter (· != "--check") with
+  | [file] => CompileGuest.run file none checkOnly
+  | [file, "--digest", digest, sources] => CompileGuest.run file (some (digest, sources)) checkOnly
+  | _ =>
+      IO.eprintln "usage: compile-guest FILE [--digest DIGEST SOURCES] [--check]"
+      return 2

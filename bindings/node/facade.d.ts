@@ -1,15 +1,34 @@
-/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 36 bytes each. */
+/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 40 bytes each. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 36-byte public key, a 36-byte message, and its signature. */
+/** A raw signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
 export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
   signature: Buffer
 }
+
+/** A leanPCS claim and the opening proof that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
+export interface LeanpcsOpenedClaim {
+  claim: Buffer
+  openingProof: Buffer
+}
+
+/** The fewest variables `n` of a leanPCS commitment: at least `2^16` words. */
+export declare const LEANPCS_MIN_VARIABLES: number
+/** The most variables `n` of a leanPCS commitment: at most `2^32` words. */
+export declare const LEANPCS_MAX_VARIABLES: number
+/** The most claims in a leanPCS statement. */
+export declare const LEANPCS_MAX_CLAIMS_PER_STATEMENT: number
+/** Byte length of a leanPCS element: a coordinate of a point, a value. */
+export declare const LEANPCS_ELEMENT_LEN: number
+/** Byte length of a leanPCS commitment. */
+export declare const LEANPCS_COMMITMENT_LEN: number
+/** Byte length of a leanPCS statement. */
+export declare const LEANPCS_STATEMENT_LEN: number
 
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export declare const PROTOCOL_VERSION: number
@@ -37,25 +56,24 @@ export declare function warmMemory(bytes: number): Promise<void>
 export declare class XmssSecretKey {
   private constructor()
   /**
-   * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
-   * keys, about `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
-   * `fromCacheBytes`.
+   * Builds the full key, as `fromSeed` and `fromBytes` do. It hashes all `2^32`
+   * one-time keys, about `266 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load
+   * it with `fromCacheBytes`.
    */
   static generate(): Promise<XmssSecretKey>
   static fromSeed(seed: Buffer): Promise<XmssSecretKey>
   /**
-   * Builds a key over the leaf indices `first` to `last` only, both included, for testnets and
-   * custom setups: its public key is not the specification's, so keep the range with the seed.
-   * Rejects if `first > last`.
+   * Builds a key with the leaf indices `0` to `2^b - 1` only, for testnets. Never use one seed
+   * with two values of `b`. Rejects if `b > 32`.
    */
-  static fromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
+  static fromSeedPruned(seed: Buffer, b: number): Promise<XmssSecretKey>
   /**
-   * Builds the specification's key from its 32-byte seed, which is all `toBytes()` holds: a pruned
-   * key is restored by `fromSeedPruned` with its range, or from its cache.
+   * Builds the full key from its 32-byte seed. Restore a pruned key with `fromSeedPruned` or
+   * from its cache.
    */
   static fromBytes(data: Buffer): Promise<XmssSecretKey>
   /**
-   * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of `cacheToBytes()`,
+   * Loads a key, pruned or not, from its 32-byte seed, its 40-byte public key and the bytes of `cacheToBytes()`,
    * building no tree. The cache is checked against the public key; any other bytes reject.
    */
   static fromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
@@ -63,15 +81,15 @@ export declare class XmssSecretKey {
   toBytes(): Buffer
   /**
    * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (72 MiB for the specification's key).
+   * (80 MiB for the full key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
-  /** The first leaf index the key signs at: 0 unless pruned. */
+  /** The first leaf index the key signs at: always 0. */
   get firstLeafIndex(): number
-  /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
+  /** The last leaf index the key signs at: `2^b - 1`. */
   get lastLeafIndex(): number
-  /** Resolves to a 1894-byte signature. Rejects if `leafIndex` is outside the key's range. */
+  /** Resolves to a 2264-byte signature, which starts with `leafIndex`. Rejects if `leafIndex` is outside the key's range. */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
@@ -79,9 +97,9 @@ export declare class XmssSecretKey {
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
 /**
- * A stateless leanSPHINCS secret key. It signs at most 340,000 messages, deterministically. Building
- * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 565
- * thousand Keccak permutations.
+ * A stateless leanSPHINCS secret key. It signs at most 130,687 messages, deterministically. Building
+ * a key hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak
+ * permutations, and the key keeps them for signing.
  */
 export declare class SphincsSecretKey {
   private constructor()
@@ -91,7 +109,7 @@ export declare class SphincsSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   get publicKey(): Buffer
-  /** Resolves to a 5646-byte signature. */
+  /** Resolves to a 6772-byte signature. */
   sign(message: Buffer): Promise<Buffer>
 }
 
@@ -116,12 +134,12 @@ export declare class VrfKey {
    * Rejects a malformed cache or one that does not lead to `root`.
    */
   static fromCacheBytes(seed: Buffer, root: Buffer, cache: Buffer): Promise<VrfKey>
-  /** The 36-byte root of the key's tree. */
+  /** The 40-byte root of the key's tree. */
   root(): Buffer
   /** Encodes the key's cache: its range and cached layer, no secret. */
   cacheToBytes(): Buffer
   /**
-   * The 1188-byte proof of `slot`: its 36-byte secret, then its leaf's 32 36-byte siblings. Throws outside the
+   * The 1320-byte proof of `slot`: its 40-byte secret, then its leaf's 32 40-byte siblings. Throws outside the
    * range.
    */
   proof(slot: number): Buffer
@@ -133,35 +151,73 @@ export declare class VrfKey {
  */
 export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): void
 
+/** A commitment to `2^n` words of 64 bits under leanPCS, built by `leanpcsCommit`, which opens once. */
+export declare class LeanpcsCommitted {
+  private constructor()
+  /** The 64-byte commitment: the Merkle root, then the value at the out-of-domain point. */
+  commitment(): Buffer
+  /**
+   * Opens the committed polynomial at `point`, `n` elements of 24 bytes each, and resolves to the
+   * claim and its opening proof. A commitment opens once. A point of another length rejects and
+   * leaves it to open.
+   */
+  open(point: Buffer): Promise<LeanpcsOpenedClaim>
+}
+
 /**
- * A recursive proof that each listed public key signed its message. Every instance has been
- * proven by `aggregate` or verified by `Aggregate.fromBytes`. Its encoding is the proof alone:
- * send the claims alongside it, or let the receiver rebuild them.
+ * Commits to `2^n` words, `16 <= n <= 32`, on the prover's threads. Call `setup` first to choose the
+ * thread count. Rejects any other number of words.
+ */
+export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCommitted>
+
+/** Throws if `claim` is not a leanPCS claim or `openingProof` does not prove it. */
+export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
+
+/**
+ * The 40-byte statement of an ordered list of 1 to 16 claims, which an aggregate proves. It does not
+ * check any opening proof. Throws for another number of claims or for bytes that are not a claim.
+ */
+export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
+
+/**
+ * A recursive proof that each listed public key signed its message, and that the opening proofs of
+ * each listed leanPCS statement's claims verified. Every instance has been proven by `aggregate` or
+ * verified by `Aggregate.fromBytes`. Its encoding is the proof alone: send the claims and statements
+ * alongside it, or let the receiver rebuild them.
  */
 export declare class Aggregate {
   private constructor()
   /**
-   * Verifies that a proof proves exactly the given claims, which may come in any order; a repeated
-   * claim counts once. An omitted list means no claims of that scheme. Rejects when the bytes are
-   * not a proof of exactly these claims.
+   * Verifies that a proof proves exactly the given claims and leanPCS statements, which may come in
+   * any order; a repeat counts once. An omitted list means none. Rejects when the bytes are not a
+   * proof of exactly these.
    */
-  static fromBytes(data: Buffer, claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }): Promise<Aggregate>
-  /** The proof alone, without its claims. */
+  static fromBytes(
+    data: Buffer,
+    claims?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> },
+  ): Promise<Aggregate>
+  /** The proof alone, without its claims and statements. */
   toBytes(): Buffer
   /** Strictly sorted. */
   get xmssClaims(): Array<Claim>
   /** Strictly sorted. */
   get sphincsClaims(): Array<Claim>
+  /** The 40-byte leanPCS statements, strictly sorted by their bytes. */
+  get leanpcsStatements(): Array<Buffer>
 }
 
 /**
- * Proves every raw signature and every child's claims in one aggregate whose claims are their
- * union, or exactly `only`'s claims, in any order, each one the inputs cover (an omitted list means
- * none). Raw signatures are verified first; at most 16 children; empty input is rejected.
+ * Proves every raw signature, every raw leanPCS opening proof and every child's claims and statements in
+ * one aggregate that proves their union, or exactly `only`'s claims and statements, in any order, each
+ * one the inputs cover (an omitted list means none). `leanpcsOpeningProofs` holds the claims of at most
+ * one statement, in order, each with its opening proof: the result proves their `leanpcsStatement`.
+ * Raw signatures and opening proofs are verified first; at most 32 children, within the size budget;
+ * empty input is rejected.
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
   xmss?: Array<SignedMessage>
   sphincs?: Array<SignedMessage>
-  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }
+  leanpcsOpeningProofs?: Array<LeanpcsOpenedClaim>
+  only?: { xmss?: Array<Claim>; sphincs?: Array<Claim>; leanpcsStatements?: Array<Buffer> }
 }): Promise<Aggregate>

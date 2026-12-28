@@ -21,7 +21,7 @@ pub fn membership_challenge(root: &[u8; 32]) -> E {
 }
 
 /// What the statement of an aggregate carries for its DA root: `H(root ‖ z)`, `z` as its three little-endian limbs
-/// and a zero word, or zeros without a root.
+/// and 8 zero bytes, or zeros without a root.
 pub fn digest(root: Option<[u8; 32]>) -> [u8; 32] {
     root.map_or([0; 32], |root| {
         let z = membership_challenge(&root);

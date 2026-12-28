@@ -14,7 +14,7 @@
     <!-- Not Ethereum.LeanPq: a namespace named like its LeanPq class would hide the class from code in Ethereum.* namespaces. -->
     <RootNamespace>Ethereum.PostQuantum</RootNamespace>
     <Authors>leanEthereum</Authors>
-    <Description>.NET bindings for leanXMSS and leanSPHINCS post-quantum signatures, their leanVM aggregation, and the consensus VRF tree</Description>
+    <Description>.NET bindings for leanXMSS and leanSPHINCS post-quantum signatures, leanPCS commitments, their leanVM aggregation, and the consensus VRF tree</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/leanEthereum/leanVM/tree/main/bindings/dotnet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/leanEthereum/leanVM.git</RepositoryUrl>

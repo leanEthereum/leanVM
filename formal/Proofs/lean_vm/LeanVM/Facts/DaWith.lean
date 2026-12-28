@@ -1,0 +1,29 @@
+/-
+  LeanVM.Facts.DaWith
+
+  The membership challenge the outer verifier derives from a root (`membershipChallengeOf`), and
+  its form with the proofs' hash and duplex, outside the statement: no end statement names
+  them.
+-/
+
+module
+
+import Fast.Keccak
+public import Spec.Schemes.LeanDa
+
+namespace LeanVM.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+
+@[expose] public section
+
+/-- **The membership challenge of a root**, as the outer verifier derives it
+(`membership_challenge`, `crates/verifier/src/da.rs`): the statement's
+`LeanDa.membershipChallenge` over Keccak-f[1600], its sponge seeded with the label's hash and
+the root, then one squeeze. A DA claim's challenge is the root's where the outer verifier accepts
+it. -/
+def membershipChallengeOf (root : Digest256) : E :=
+  LeanDa.membershipChallenge root
+
+end
+end LeanVM.Da

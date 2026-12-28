@@ -1,22 +1,27 @@
-//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and both provers, which execute and prove
-//! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
-//! compiler hands it over ([`CompiledProgram`]) and as the provers prove it ([`Program`]). Machine words are the
-//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the
-//! counts the compiler, provers and benchmarks print. [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on
-//! memory words, which both executors run.
+//! The leanVM instruction set, which the guest's compiler, written in Lean, emits and the prover executes and
+//! proves: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
+//! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
+//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
+//! [`Stats`].
+//! [`disassemble`] renders bytecode.
+//! [`pretty_integer`] and [`pretty_f64`] format the counts the prover and the benchmarks print.
+//! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
+mod disassemble;
 mod export_hints;
 mod keccak;
 mod pretty;
 mod program;
-mod prover;
+mod stats;
+mod text;
 
+pub use disassemble::disassemble;
 pub use keccak::{
     KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
 };
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
-pub use prover::{Prover, Stats};
+pub use stats::Stats;
 use std::collections::HashMap;
 use verifier::{E, K};
 
@@ -25,7 +30,7 @@ pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
 /// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
 pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
 /// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
-/// `out_all` writes them at `out`.
+/// `state` writes them at `out`.
 pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.
@@ -41,8 +46,11 @@ pub struct CompiledProgram {
     pub main_frame: u32,
     /// Function pc-ranges `(name, entry, len)`, for profiles and failure reports.
     pub fn_ranges: Vec<(String, u32, u32)>,
-    /// Source line of the statement that emitted each pc, shorter than `prog`, which is padded.
-    pub src_lines: Vec<u32>,
+    /// Source position of the statement that emitted each pc, `(line, file)`, shorter than `prog`, which is padded:
+    /// `file` is `k` for `src_files[k - 1]`, `0` for none, and `line` is `0` for none.
+    pub src_lines: Vec<(u32, u32)>,
+    /// The source files `src_lines` names.
+    pub src_files: Vec<String>,
 }
 
 impl CompiledProgram {
@@ -55,12 +63,19 @@ impl CompiledProgram {
         }
     }
 
-    /// Where `pc` came from: `"verify_sub (line 2204)"` when the compiler left a line for it, the function name alone
-    /// otherwise (a hand-assembled program, or padding). A run-time failure reports it.
+    /// Where `pc` came from: `"verify_sub (formal/Proofs/lean_vm/LeanVM/Guest/Program/LeanXmss.lean:42)"` when the
+    /// compiler left a file and line for it, `"main (line 5)"` for a line in no file, the function name alone otherwise
+    /// (a hand-assembled program, or padding). A run-time failure reports it.
     pub fn site_at(&self, pc: u32) -> String {
+        let name = self.fn_at(pc);
         match self.src_lines.get(pc as usize) {
-            Some(&line) if line != 0 => format!("{} (line {line})", self.fn_at(pc)),
-            _ => self.fn_at(pc).to_string(),
+            Some(&(line, file)) if line != 0 => {
+                match file.checked_sub(1).and_then(|k| self.src_files.get(k as usize)) {
+                    Some(path) => format!("{name} ({path}:{line})"),
+                    None => format!("{name} (line {line})"),
+                }
+            }
+            _ => name.to_string(),
         }
     }
 
@@ -103,16 +118,17 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
-    /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): four independently addressed cells `m`,
-    /// four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells from `cap`
-    /// give. Under `val` (an even row) input bytes 40..58 and 58..76 are the values of the slots `x[0]` and `x[1]`,
-    /// each two cells holding an 18-byte value at their bytes 0..18 and zero at 18..32, and the message cells hold
-    /// zero there; without, both slots hold zero.
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, from their
+    /// byte 0, or from byte 8 under `in_odd` (`verifier::layout::keccak_cell_lanes`): four independently addressed
+    /// cells `m`, four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells
+    /// from `cap` give. Under `val` (an even row) input bytes 42..62 and 62..82 are the values of the slots `x[0]` and
+    /// `x[1]`, each two cells holding a 20-byte value at their bytes 0..20 and zero at 20..32, and the message cells
+    /// hold zero there; without, both slots hold zero.
     ///
-    /// The output: the state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, in
-    /// the layout `out_odd` names; under `place = o` the two cells hold the output's first 18 bytes at their byte `o`,
-    /// their other bytes the cells' own. Each prover proves the relation by its Keccak reduction.
+    /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
+    /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
+    /// of the cells from `out`, two, or three when `o = 14`; the executor keeps the cells' other bytes, which the proof
+    /// does not pin. The prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; 4],
         tail: u32,
@@ -125,18 +141,23 @@ pub enum Op {
 }
 
 /// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
+///
+/// The `Default` value sets no flag, so it names no write mode and [`Self::word`] rejects it: it is a base for struct
+/// update syntax (`KeccakFlags { state: true, ..KeccakFlags::default() }`), not a `KECCAK`'s flags.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeccakFlags {
+    /// The message's rate starts at byte 8 of its cells.
     pub in_odd: bool,
-    /// The written state's rate is in the odd layout.
+    /// The written state's rate starts at byte 8 of its cells.
     pub out_odd: bool,
-    /// The output's cells 0 and 1 are written.
-    pub out_two: bool,
-    /// The whole output state is written, thirteen cells.
-    pub out_all: bool,
-    /// Input bytes 40..76 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
+    /// Input bytes 42..82 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
     pub val: bool,
-    /// A placed write at byte offset `o`, even and below 16: the two cells written hold the output's 18 bytes there.
+    /// The whole output state is written, thirteen cells.
+    pub state: bool,
+    /// The output's first two cells are written, 32 bytes.
+    pub two: bool,
+    /// A placed write at byte offset `o`, even and below 16: the cells written, two or three
+    /// (`verifier::layout::placed_cells`), hold the output's 20 bytes there.
     pub place: Option<u8>,
 }
 
@@ -153,22 +174,21 @@ impl KeccakFlags {
         let bits = [
             (self.in_odd, KECCAK_FLAG_IN_ODD),
             (self.out_odd, KECCAK_FLAG_OUT_ODD),
-            (self.out_two, KECCAK_FLAG_OUT_TWO),
-            (self.out_all, KECCAK_FLAG_OUT_ALL),
             (self.val, KECCAK_FLAG_VAL),
+            (self.state, KECCAK_FLAG_STATE),
+            (self.two, KECCAK_FLAG_TWO),
         ];
         let word = bits.iter().fold(place, |w, &(f, k)| w | u64::from(f) << k);
         verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
-    /// The cells written from `out`: 13, 2 or 1.
+    /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three. Flags with no
+    /// write mode, which no valid word has, give 13.
     pub fn written(&self) -> usize {
-        if self.out_all {
-            STATE_CELLS
-        } else if self.out_two {
-            2
-        } else {
-            1
+        match self.place {
+            Some(o) => verifier::layout::placed_cells(o.into()),
+            None if self.two => 2,
+            None => STATE_CELLS,
         }
     }
 }
@@ -274,9 +294,8 @@ pub enum RHint {
     FieldLimbs { value: Off, base: Off, len: u32 },
     /// Write `m[fp+value]⁻¹` to `m[fp+dst]`, or `0` when the value is zero.
     /// Untrusted: `assert a != b` multiplies the two back together and asserts
-    /// `1`, which a zero value cannot satisfy (`FnLower::lower_assert_ne`).
+    /// `1`, which a zero value cannot satisfy.
     Inverse { value: Off, dst: Off },
-    /// Prover-side debug print (`print(...)` in the zkDSL): display the value
-    /// of `m[fp+cell]` at this program point. Witness generation only.
+    /// Prover-side debug print: display the value of `m[fp+cell]` at this program point. Witness generation only.
     Print { label: String, cell: Off },
 }

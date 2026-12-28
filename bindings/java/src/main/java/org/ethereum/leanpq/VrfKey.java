@@ -49,7 +49,7 @@ public final class VrfKey implements AutoCloseable {
         }
     }
 
-    /** Returns the 36-byte root of the key's tree. */
+    /** Returns the 40-byte root of the key's tree. */
     public byte[] root() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.vrfRoot(borrowed.pointer());
@@ -57,7 +57,7 @@ public final class VrfKey implements AutoCloseable {
     }
 
     /**
-     * Returns the 1188-byte proof of a slot of the range: its 36-byte secret, then its leaf's 32 36-byte
+     * Returns the 1320-byte proof of a slot of the range: its 40-byte secret, then its leaf's 32 40-byte
      * siblings.
      */
     public byte[] proof(long slot) {

@@ -1,0 +1,65 @@
+/-
+  LeanVM.Guest.Lift.OsCallees
+
+  The regions `open_stacked`'s leaf callees load, by a kernel check of each body (`Lift/RegD.lean`).
+-/
+
+module
+
+public import LeanVM.Guest.Lift.RegD
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.IsZero
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Common.Find
+
+/-!
+# `open_stacked`'s callees' loads
+
+**The leaves**: `verify_merkle_cap__L{D}`, `fold_final_msg__L{n}` and `is_zero`, with the loads a kernel check of each
+body bounds (`*Spec`). The Fiat-Shamir callees
+(`opening_message__L{n}_L{nonce}`, `squeeze_point_from__L{n}`, `plain_round`) return their own
+frame's state run, so they are complete in the pointer form (`B1/Fs/SqueezePointC.lean`,
+`B1/Fs/PlainRoundC.lean`). The query grind is inline in `open_stacked`'s body.
+`decode_query_windows`, which writes its own frame run, has its own form (`QwDecodeAtDE`,
+`B1/Bits/QueryWindowsAt.lean`).
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Lift (anyAtom)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-! ## The callees' loads -/
+
+/-- `verify_merkle_cap__L{D}`'s: the cap's `2^(D+2)` cells (0), the `2^(D+1)` flags (1), the
+cap leaves' among them. -/
+def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ (D + 1))]
+
+/-- `fold_final_msg__L{n}`'s: the `2^n` message words (0), the `n` coordinates (1). -/
+def foldFinalSpec (n : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ n), (1, n)]
+
+/-! ### The kernel's checks -/
+
+theorem merkleCap_leafSpec :
+    (merkleCapNames.all fun p => leafSpecB p.1 (merkleCapSpec p.2)) = true := by
+  decide +kernel
+
+theorem iz_leafSpec : LeafSpecOk fn_idx% «is_zero» [] := by
+  have hf : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core := find% «is_zero»
+  exact ⟨_, hf, fun _ hq ↦ absurd hq List.not_mem_nil, by decide +kernel⟩
+
+theorem foldFinal_leafSpec :
+    (foldFinalMsgNames.all fun p => leafSpecB p.1 (foldFinalSpec p.2)) = true := by
+  decide +kernel
+
+end
+end LeanVM.Guest.B1

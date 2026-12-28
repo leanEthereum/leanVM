@@ -54,10 +54,11 @@
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
 \newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
 \newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
-\newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
+\newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of a 20-byte value [window_word]
 \newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
 \newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
 \newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
+\newcommand{\kwc}{r_{\mathrm{word}}}          % the challenge batching the KECCAK table's word claims [r_word]
 \newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
 
 % ---------- VM ----------
@@ -90,8 +91,6 @@
 \newcommand{\nside}{N_{\mathrm{side}}}   % grand-product sides: push, pull, count
 \newcommand{\taumax}{\tau_{\max}}      % rounds of the table sumcheck: the tallest table's log height
 \newcommand{\ncol}[1]{N_{\mathrm{col},#1}}  % columns of table #1
-\newcommand{\ncons}[1]{N_{\mathrm{cons},#1}}  % constraints of table #1
-\newcommand{\nconstot}{N_{\mathrm{cons}}}    % constraints of all tables, the batching offset
 \newcommand{\nfl}[1]{N_{\mathrm{flushes},#1}}    % bus flushes per row of table #1
 \newcommand{\nexec}[1]{N_{\mathrm{exec},#1}}   % executed rows of table #1; the rest are padding rows
 \newcommand{\padrow}[1]{\mathbf{p}_{#1}}       % the public row padding rows of table #1 hold
@@ -156,6 +155,13 @@
 \newcommand{\dual}{L}                    % the random dual codeword membership tests against
 \newcommand{\davec}{\mathbf{L}}         % membership vector in domain order
 \newcommand{\dachal}{\mathsf{z}}          % the membership challenge, one element of E
+
+% ---------- leanPCS statements (\S\ref{sec:lean-pcs-statements}) ----------
+\newcommand{\hforty}{H_{40}}                    % the 40-byte hash under a tag
+\newcommand{\nleanpcs}{N_{\mathrm{claim}}}          % claims of one statement
+\newcommand{\leanpcsclaim}[1]{\mathsf{claim}_{#1}}  % the bytes of claim #1
+\newcommand{\leanpcshash}[1]{\mathsf{h}_{#1}}       % its hash
+\newcommand{\leanpcsstmt}{\mathsf{stmt}}            % the statement
 
 % ---------- ring switching (Annex A) ----------
 \newcommand{\pair}{\Omega}               % error pairing values        (was V_k)

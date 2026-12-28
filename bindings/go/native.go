@@ -1,7 +1,7 @@
 //go:build cgo
 
-// Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
-// aggregation, and the consensus VRF.
+// Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, the leanPCS
+// polynomial commitment, their recursive aggregation, and the consensus VRF.
 //
 // On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
 // proved in Lean, and the final link must keep them as they are. cgo does not allow
@@ -16,7 +16,7 @@
 //
 // Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
 // hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
-// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
+// (check-linked-elf-arm on arm64), built in formal/Proofs/lean_sig_asm:
 // https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 
@@ -25,12 +25,27 @@ package leanpq
 import "C"
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"sort"
 	"sync"
 	"unsafe"
+)
+
+// The limits and lengths of leanPCS.
+const (
+	// LeanpcsMinVariables and LeanpcsMaxVariables bound n: a commitment binds 2^n words.
+	LeanpcsMinVariables = 16
+	LeanpcsMaxVariables = 32
+	// LeanpcsMaxClaimsPerStatement is the most claims a statement takes.
+	LeanpcsMaxClaimsPerStatement = 16
+	// LeanpcsElementLen is the length of a field element: a point is n elements.
+	LeanpcsElementLen    = 24
+	LeanpcsCommitmentLen = 64
+	LeanpcsStatementLen  = 40
 )
 
 const (
@@ -44,34 +59,46 @@ const (
 	nativeErrorFormat = "leanpq: native operation failed with status %d"
 )
 
-// XmssSignature is an encoded leanXMSS signature.
-type XmssSignature [1894]byte
+func init() {
+	// The ABI revision marker: a library of another revision fails to link here.
+	C.lpq_abi_6()
+}
+
+// XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
+// made at, big-endian.
+type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
-type SphincsSignature [5646]byte
+type SphincsSignature [6772]byte
 
-// VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
+// VrfProof is a VRF proof: the 40-byte secret of a slot, then its leaf's 32 40-byte siblings,
 // bottom-up.
-type VrfProof [1188]byte
+type VrfProof [1320]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
-	PublicKey [36]byte
-	Message   [36]byte
+	PublicKey [40]byte
+	Message   [40]byte
 	Signature XmssSignature
 }
 
 // SphincsSignedMessage is a leanSPHINCS signature over Message by PublicKey, as input to aggregation.
 type SphincsSignedMessage struct {
-	PublicKey [36]byte
-	Message   [36]byte
+	PublicKey [40]byte
+	Message   [40]byte
 	Signature SphincsSignature
+}
+
+// LeanpcsOpenedClaim is a leanPCS claim with the opening proof that proves it, as input to aggregation.
+type LeanpcsOpenedClaim struct {
+	Claim        []byte
+	OpeningProof []byte
 }
 
 // Claim states that PublicKey signed Message.
 type Claim struct {
-	PublicKey [36]byte
-	Message   [36]byte
+	PublicKey [40]byte
+	Message   [40]byte
 }
 
 // XmssSecretKey owns a stateful leanXMSS secret key in the native bridge. Never sign two different
@@ -81,8 +108,8 @@ type XmssSecretKey struct {
 }
 
 // SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge: it signs at most
-// 340,000 messages. Building a key, and each signature, hashes the first 2^10 one-time keys of the
-// top tree, about 565 thousand Keccak permutations. Call Close when finished.
+// 130,687 messages. Building a key hashes the first 2^10 one-time keys of the top tree, about 629
+// thousand Keccak permutations, and the key keeps them for signing. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }
@@ -93,8 +120,14 @@ type VrfKey struct {
 	state *owned[*C.lpq_vrf_key]
 }
 
-// Aggregate owns a verified recursive proof that each of its claims was signed. Call Close when
-// finished.
+// LeanpcsCommitted owns the words committed to by LeanpcsCommit, and their encoding, until it is opened.
+// Call Close when finished, opened or not.
+type LeanpcsCommitted struct {
+	state *owned[*C.lpq_leanpcs_committed]
+}
+
+// Aggregate owns a verified recursive proof that each of its claims was signed, and of its leanPCS
+// statements. Call Close when finished.
 type Aggregate struct {
 	state *owned[*C.lpq_aggregate]
 }
@@ -171,7 +204,7 @@ func ProtocolVersion() uint32 {
 }
 
 // GenerateXmssSecretKey creates a random leanXMSS key. It hashes all 2^32 one-time keys, about
-// 237 * 2^32 Keccak permutations: keep the key's cache (CacheBytes) to load it with
+// 266 * 2^32 Keccak permutations: keep the key's cache (CacheBytes) to load it with
 // XmssSecretKeyFromCacheBytes.
 func GenerateXmssSecretKey() (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
@@ -187,22 +220,20 @@ func XmssSecretKeyFromSeed(seed [32]byte) (*XmssSecretKey, error) {
 	return XmssSecretKeyFromBytes(seed[:])
 }
 
-// XmssSecretKeyFromSeedPruned builds a key over the leaf indices first to last only, both included,
-// for testnets and custom setups: its public key is not the specification's, so keep the range with
-// the seed. It fails if first > last.
-func XmssSecretKeyFromSeedPruned(seed [32]byte, first, last uint32) (*XmssSecretKey, error) {
+// XmssSecretKeyFromSeedPruned builds a key with the leaf indices 0 to 2^b - 1 only, for testnets.
+// Never use one seed with two values of b. It fails if b > 32.
+func XmssSecretKeyFromSeedPruned(seed [32]byte, b uint32) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
-		return C.lpq_xmss_secret_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
+		return C.lpq_xmss_secret_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(b), &handle)
 	}); err != nil {
 		return nil, err
 	}
 	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
-// XmssSecretKeyFromBytes builds the specification's leanXMSS key from its 32-byte seed, which is all
-// Bytes returns, as slowly as GenerateXmssSecretKey. A pruned key is restored by
-// XmssSecretKeyFromSeedPruned with its range, or from its cache.
+// XmssSecretKeyFromBytes builds the full leanXMSS key from its 32-byte seed, as slowly as
+// GenerateXmssSecretKey. Restore a pruned key with XmssSecretKeyFromSeedPruned or from its cache.
 func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
@@ -215,7 +246,7 @@ func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 
 // XmssSecretKeyFromCacheBytes loads a leanXMSS key, pruned or not, from its seed, its public key and the bytes
 // returned by CacheBytes, building no tree. The cache is checked against the public key.
-func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [36]byte, cache []byte) (*XmssSecretKey, error) {
+func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [40]byte, cache []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
 		return C.lpq_xmss_secret_key_from_cache_bytes(
@@ -232,7 +263,7 @@ func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [36]byte, cache []byte
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *XmssSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -243,9 +274,9 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 }
 
 // CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
-// tree it stores (72 MiB for the specification's key).
+// tree it stores (80 MiB for the full key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -255,10 +286,10 @@ func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 36-byte public key.
-func (key *XmssSecretKey) PublicKey() ([36]byte, error) {
-	var publicKey [36]byte
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+// PublicKey returns the key's 40-byte public key.
+func (key *XmssSecretKey) PublicKey() ([40]byte, error) {
+	var publicKey [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -269,9 +300,9 @@ func (key *XmssSecretKey) PublicKey() ([36]byte, error) {
 	return publicKey, err
 }
 
-// LeafIndices returns the first and the last leaf index the key signs at: every one unless pruned.
+// LeafIndices returns the first and the last leaf index the key signs at: 0 and 2^b - 1.
 func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return 0, 0, err
 	}
@@ -284,9 +315,9 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 }
 
 // Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
-func (key *XmssSecretKey) Sign(message [36]byte, leafIndex uint32) (XmssSignature, error) {
+func (key *XmssSecretKey) Sign(message [40]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -305,8 +336,15 @@ func (key *XmssSecretKey) Close() {
 	C.lpq_xmss_secret_key_destroy(key.state.take())
 }
 
+func (key *XmssSecretKey) acquire() (*C.lpq_xmss_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanXMSS secret key is nil")
+	}
+	return key.state.acquire("leanXMSS secret key")
+}
+
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
-func XmssVerify(publicKey [36]byte, message [36]byte, signature XmssSignature) error {
+func XmssVerify(publicKey [40]byte, message [40]byte, signature XmssSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_xmss_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -349,7 +387,7 @@ func SphincsSecretKeyFromBytes(bytes []byte) (*SphincsSecretKey, error) {
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *SphincsSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -359,10 +397,10 @@ func (key *SphincsSecretKey) Bytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 36-byte public key.
-func (key *SphincsSecretKey) PublicKey() ([36]byte, error) {
-	var publicKey [36]byte
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+// PublicKey returns the key's 40-byte public key.
+func (key *SphincsSecretKey) PublicKey() ([40]byte, error) {
+	var publicKey [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -374,9 +412,9 @@ func (key *SphincsSecretKey) PublicKey() ([36]byte, error) {
 }
 
 // Sign signs message.
-func (key *SphincsSecretKey) Sign(message [36]byte) (SphincsSignature, error) {
+func (key *SphincsSecretKey) Sign(message [40]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -395,9 +433,16 @@ func (key *SphincsSecretKey) Close() {
 	C.lpq_sphincs_secret_key_destroy(key.state.take())
 }
 
+func (key *SphincsSecretKey) acquire() (*C.lpq_sphincs_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanSPHINCS secret key is nil")
+	}
+	return key.state.acquire("leanSPHINCS secret key")
+}
+
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
 // publicKey.
-func SphincsVerify(publicKey [36]byte, message [36]byte, signature SphincsSignature) error {
+func SphincsVerify(publicKey [40]byte, message [40]byte, signature SphincsSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_sphincs_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -434,7 +479,7 @@ func VrfKeyFromSeedPruned(seed [32]byte, first, last uint32) (*VrfKey, error) {
 
 // VrfKeyFromCacheBytes rebuilds a key from its seed, its root and a cache from CacheBytes, without
 // hashing the range. It fails if the cache is malformed or does not lead to root.
-func VrfKeyFromCacheBytes(seed [32]byte, root [36]byte, cache []byte) (*VrfKey, error) {
+func VrfKeyFromCacheBytes(seed [32]byte, root [40]byte, cache []byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
 		return C.lpq_vrf_key_from_cache_bytes(arrayPointer(&seed), C.size_t(len(seed)), arrayPointer(&root), C.size_t(len(root)), bytesPointer(cache), C.size_t(len(cache)), &handle)
@@ -446,7 +491,7 @@ func VrfKeyFromCacheBytes(seed [32]byte, root [36]byte, cache []byte) (*VrfKey, 
 
 // CacheBytes encodes the key's cache: its range and cached layer, no secret.
 func (key *VrfKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -456,10 +501,10 @@ func (key *VrfKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// Root returns the 36-byte root of the key's tree.
-func (key *VrfKey) Root() ([36]byte, error) {
-	var root [36]byte
-	handle, release, err := key.state.acquire("VRF key")
+// Root returns the 40-byte root of the key's tree.
+func (key *VrfKey) Root() ([40]byte, error) {
+	var root [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return root, err
 	}
@@ -473,7 +518,7 @@ func (key *VrfKey) Root() ([36]byte, error) {
 // Proof returns the proof of slot. It fails outside the range.
 func (key *VrfKey) Proof(slot uint32) (VrfProof, error) {
 	var proof VrfProof
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return proof, err
 	}
@@ -492,8 +537,15 @@ func (key *VrfKey) Close() {
 	C.lpq_vrf_key_destroy(key.state.take())
 }
 
+func (key *VrfKey) acquire() (*C.lpq_vrf_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: VRF key is nil")
+	}
+	return key.state.acquire("VRF key")
+}
+
 // VrfVerify returns nil if proof opens slot under root.
-func VrfVerify(root [36]byte, slot uint64, proof VrfProof) error {
+func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 	return call(func() C.int32_t {
 		return C.lpq_vrf_verify(
 			arrayPointer(&root), C.size_t(len(root)),
@@ -503,20 +555,115 @@ func VrfVerify(root [36]byte, slot uint64, proof VrfProof) error {
 	})
 }
 
-// AggregateSignatures proves the union of the children's claims and the raw signatures' claims.
-// Raw signatures are verified first; children are neither consumed nor closed. At least one input
-// is required, and at most 16 children.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, false)
+// LeanpcsCommit commits to a copy of 2^n words, LeanpcsMinVariables <= n <= LeanpcsMaxVariables. It
+// runs on the prover's threads, as an aggregation does, and starts the prover if nothing did: call
+// Setup first to choose the thread count.
+func LeanpcsCommit(words []uint64) (*LeanpcsCommitted, error) {
+	var handle *C.lpq_leanpcs_committed
+	if err := call(func() C.int32_t {
+		return C.lpq_leanpcs_commit((*C.uint64_t)(unsafe.Pointer(unsafe.SliceData(words))), C.size_t(len(words)), &handle)
+	}); err != nil {
+		return nil, err
+	}
+	return &LeanpcsCommitted{state: newOwned(handle)}, nil
 }
 
-// AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims,
-// in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, true)
+// Commitment returns the 64-byte commitment: the root, then the out-of-domain value. It stays
+// available once opened.
+func (committed *LeanpcsCommitted) Commitment() ([64]byte, error) {
+	var commitment [64]byte
+	handle, release, err := committed.acquire()
+	if err != nil {
+		return commitment, err
+	}
+	defer release()
+	err = fixedResult(commitment[:], "leanPCS commitment", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_leanpcs_committed_commitment(handle, output)
+	})
+	return commitment, err
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, only bool) (*Aggregate, error) {
+// Open opens the committed polynomial at point, n elements of 24 bytes, and returns the claim and
+// its opening proof. A commitment opens once, which frees the words and their encoding. A point of
+// another length leaves it unopened.
+func (committed *LeanpcsCommitted) Open(point []byte) (claim, openingProof []byte, err error) {
+	handle, release, err := committed.acquire()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	var claimBuffer, openingProofBuffer C.lpq_buffer
+	if err := call(func() C.int32_t {
+		return C.lpq_leanpcs_committed_open(handle, bytesPointer(point), C.size_t(len(point)), &claimBuffer, &openingProofBuffer)
+	}); err != nil {
+		return nil, nil, err
+	}
+	claim, claimErr := takeBuffer(&claimBuffer)
+	openingProof, openingProofErr := takeBuffer(&openingProofBuffer)
+	if err := errors.Join(claimErr, openingProofErr); err != nil {
+		return nil, nil, err
+	}
+	return claim, openingProof, nil
+}
+
+// Close releases the native commitment, closing every copy of it. It is safe to call repeatedly.
+func (committed *LeanpcsCommitted) Close() {
+	if committed == nil {
+		return
+	}
+	C.lpq_leanpcs_committed_destroy(committed.state.take())
+}
+
+func (committed *LeanpcsCommitted) acquire() (*C.lpq_leanpcs_committed, func(), error) {
+	if committed == nil {
+		return nil, nil, errors.New("leanpq: leanPCS commitment is nil")
+	}
+	return committed.state.acquire("leanPCS commitment")
+}
+
+// LeanpcsVerify returns nil when opening proof proves claim.
+func LeanpcsVerify(claim, openingProof []byte) error {
+	return call(func() C.int32_t {
+		return C.lpq_leanpcs_verify(
+			bytesPointer(claim), C.size_t(len(claim)),
+			bytesPointer(openingProof), C.size_t(len(openingProof)),
+		)
+	})
+}
+
+// LeanpcsStatement returns the 40-byte statement of an ordered list of 1 to LeanpcsMaxClaimsPerStatement
+// (16) claims, which may repeat. It checks each claim's form, not its opening proof.
+func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
+	var statement [40]byte
+	var encoded []byte
+	for _, claim := range claims {
+		var err error
+		if encoded, err = appendPrefixed(encoded, claim); err != nil {
+			return statement, err
+		}
+	}
+	err := fixedResult(statement[:], "leanPCS statement", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_leanpcs_statement(bytesPointer(encoded), C.size_t(len(encoded)), output)
+	})
+	return statement, err
+}
+
+// AggregateSignatures proves the union of the children's claims and statements, the raw
+// signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
+// which are those of at most one statement, in order. Raw signatures and opening proofs are verified
+// first; children are neither consumed nor closed. At least one input is required, and at most 32
+// children, within the size budget.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
+}
+
+// AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
+// and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true)
+}
+
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -536,6 +683,11 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	}
 	xmssClaimRecords := claimRecords(xmssClaims)
 	sphincsClaimRecords := claimRecords(sphincsClaims)
+	leanpcsRecords, err := openingProofRecords(leanpcsOpeningProofs)
+	if err != nil {
+		return nil, err
+	}
+	leanpcsStatementRecords := statementRecords(leanpcsStatements)
 	var output *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		if only {
@@ -545,6 +697,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 				bytesPointer(xmssClaimRecords), C.size_t(len(xmssClaims)),
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
+				bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
+				bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
 				&output,
 			)
 		}
@@ -552,6 +706,7 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			aggregatePointer(handles), C.size_t(len(handles)),
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
+			bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
 			&output,
 		)
 	}); err != nil {
@@ -560,18 +715,21 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	return &Aggregate{state: newOwned(output)}, nil
 }
 
-// AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims, which
-// may be in any order; a repeated claim counts once. The encoding is the proof alone: send the claims
-// alongside it or have the receiver rebuild them. Any other claim set is rejected.
-func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggregate, error) {
+// AggregateFromBytes checks that bytes, from Aggregate.Bytes, prove exactly the given claims and
+// leanPCS statements, which may be in any order; a repeat counts once. The encoding is the proof
+// alone: send the claims and statements alongside it or have the receiver rebuild them. Any other
+// set is rejected.
+func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim, leanpcsStatements [][40]byte) (*Aggregate, error) {
 	xmssRecords := claimRecords(xmssClaims)
 	sphincsRecords := claimRecords(sphincsClaims)
+	leanpcsStatementRecords := statementRecords(leanpcsStatements)
 	var handle *C.lpq_aggregate
 	if err := call(func() C.int32_t {
 		return C.lpq_aggregate_from_bytes(
 			bytesPointer(bytes), C.size_t(len(bytes)),
 			bytesPointer(xmssRecords), C.size_t(len(xmssClaims)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincsClaims)),
+			bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
 			&handle,
 		)
 	}); err != nil {
@@ -580,7 +738,7 @@ func AggregateFromBytes(bytes []byte, xmssClaims, sphincsClaims []Claim) (*Aggre
 	return &Aggregate{state: newOwned(handle)}, nil
 }
 
-// Bytes returns the aggregate's proof encoding, without its claims.
+// Bytes returns the aggregate's proof encoding, without its claims and statements.
 func (aggregate *Aggregate) Bytes() ([]byte, error) {
 	handle, release, err := aggregate.acquire()
 	if err != nil {
@@ -604,6 +762,29 @@ func (aggregate *Aggregate) SphincsClaims() ([]Claim, error) {
 	return aggregate.claims(func(handle *C.lpq_aggregate, output *C.lpq_buffer) C.int32_t {
 		return C.lpq_aggregate_sphincs_claims(handle, output)
 	})
+}
+
+// LeanpcsStatements returns the leanPCS statements the aggregate proves, strictly sorted by their bytes.
+func (aggregate *Aggregate) LeanpcsStatements() ([][40]byte, error) {
+	handle, release, err := aggregate.acquire()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	encoded, err := bufferResult(func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_aggregate_leanpcs_statements(handle, output)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(encoded)%LeanpcsStatementLen != 0 {
+		return nil, fmt.Errorf("leanpq: native statement data is not a multiple of %d bytes", LeanpcsStatementLen)
+	}
+	statements := make([][40]byte, len(encoded)/LeanpcsStatementLen)
+	for index := range statements {
+		copy(statements[index][:], encoded[index*LeanpcsStatementLen:])
+	}
+	return statements, nil
 }
 
 // Close releases the native aggregate, closing every copy of it. It is safe to call repeatedly.
@@ -638,7 +819,7 @@ func (aggregate *Aggregate) claims(f func(*C.lpq_aggregate, *C.lpq_buffer) C.int
 	return claims, nil
 }
 
-// claimRecords packs claims into the native bridge's 72-byte public key | message records.
+// claimRecords packs claims into the native bridge's 80-byte public key | message records.
 func claimRecords(claims []Claim) []byte {
 	records := make([]byte, 0, len(claims)*claimRecordLen)
 	for index := range claims {
@@ -646,6 +827,40 @@ func claimRecords(claims []Claim) []byte {
 		records = append(records, claims[index].Message[:]...)
 	}
 	return records
+}
+
+// statementRecords concatenates leanPCS statements.
+func statementRecords(statements [][40]byte) []byte {
+	records := make([]byte, 0, len(statements)*LeanpcsStatementLen)
+	for index := range statements {
+		records = append(records, statements[index][:]...)
+	}
+	return records
+}
+
+// openingProofRecords packs the raw leanPCS opening proofs as the native bridge takes them: each claim and its
+// opening proof, each after its length.
+func openingProofRecords(leanpcsOpeningProofs []LeanpcsOpenedClaim) ([]byte, error) {
+	var records []byte
+	var err error
+	for _, opened := range leanpcsOpeningProofs {
+		if records, err = appendPrefixed(records, opened.Claim); err != nil {
+			return nil, err
+		}
+		if records, err = appendPrefixed(records, opened.OpeningProof); err != nil {
+			return nil, err
+		}
+	}
+	return records, nil
+}
+
+// appendPrefixed appends value after its length, 4 bytes little-endian.
+func appendPrefixed(buffer, value []byte) ([]byte, error) {
+	if uint64(len(value)) > math.MaxUint32 {
+		return nil, fmt.Errorf("leanpq: a leanPCS length of %d does not fit 32 bits", len(value))
+	}
+	buffer = binary.LittleEndian.AppendUint32(buffer, uint32(len(value)))
+	return append(buffer, value...), nil
 }
 
 func (aggregate *Aggregate) acquire() (*C.lpq_aggregate, func(), error) {
@@ -755,7 +970,7 @@ func takeBuffer(buffer *C.lpq_buffer) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(buffer.data), C.int(buffer.len)), nil
 }
 
-func arrayPointer[A [32]byte | [36]byte](bytes *A) *C.uint8_t {
+func arrayPointer[A [32]byte | [40]byte](bytes *A) *C.uint8_t {
 	return (*C.uint8_t)(unsafe.Pointer(bytes))
 }
 

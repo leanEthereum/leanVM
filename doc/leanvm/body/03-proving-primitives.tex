@@ -24,7 +24,7 @@ For $X,Y\in\E^{\kappa}$,
 $\eq$ is multilinear, and $\eq(X,Y)=[X=Y]$ on the boolean hypercube $\cube{2\kappa}$.
 
 \begin{definition}[Inner product over the boolean hypercube]\label{def:inner}
-For $a,b$ on $\cube{\kappa}$, \ $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$.
+For $a,b$ defined over $\cube{\kappa}$, \ $\inner{a}{b}=\sum_{x\in\cube{\kappa}}a(x)\,b(x)$.
 \end{definition}
 
 \begin{fact}[$\eq$ carries the interpolation weights]\label{fact:eq}
@@ -95,15 +95,7 @@ Over $\kappa$ rounds, sumcheck reduces a claim $\sum_{x\in\cube{\kappa}}P(x)=\rc
 of degree at most $d$, the verifier checks $h_j(0)+h_j(1)\qeq\rc{j-1}$, samples $\fc_j\leftarrow\E$ and takes $\rc{j}=h_j(\fc_j)$. It ends holding $\rc{\kappa}=P(\fc)$, for the caller to settle. A false $\rc{0}$ survives with probability at most $d\kappa/|\E|$.
 \end{fact}
 
-\begin{definition}[Zerocheck]\label{def:zerocheck}
-To prove that a polynomial $P$ vanishes on $\cube{\kappa}$, the verifier samples $r\in\E^{\kappa}$ uniformly and the two parties run sumcheck on
-\[
-  \sum_{x\in\cube{\kappa}}P(x)\,\eq(r,x)\qeq 0 .
-\]
-By Fact~\ref{fact:eq} that sum is $\mle{g}(r)$, for $g$ the restriction of $P$ to the boolean hypercube: the zero polynomial if $P$ vanishes there, and otherwise a nonzero multilinear, which a random $r$ sends to $0$ with probability at most $\kappa/|\E|$ (Lemma~\ref{lem:sz}).
-\end{definition}
-
-\paragraph{Two savings on a round message~\cite{Gru24}.} The round check $h_j(0)+h_j(1)\qeq\rc{j-1}$ determines one coefficient of $h_j$ from the claim, so the prover sends one coefficient fewer. When the summand is $\eq(r,x)\,P(x)$ with $r$ public, as in a zerocheck, the prover also leaves out the equality factor and sends only
+\paragraph{Two savings on a round message~\cite{Gru24}.} The round check $h_j(0)+h_j(1)\qeq\rc{j-1}$ determines one coefficient of $h_j$ from the claim, so the prover sends one coefficient fewer. When the summand is $\eq(r,x)\,P(x)$ with $r$ public, as in GKR (\S\ref{sec:gkr}), the prover also leaves out the equality factor and sends only
 \[
   \eqcofactor_j(Y)=\sum_{x\in\cube{\kappa-j}}\eq(r_{>j},x)\,P(\fc_1,\dots,\fc_{j-1},Y,x),
 \]

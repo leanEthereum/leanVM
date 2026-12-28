@@ -1,0 +1,90 @@
+/-
+  LeanVM.Guest.Lift.RegD
+
+  A leaf callee's loads, bounded by a kernel check of its body.
+-/
+
+module
+
+public import LeanVM.Guest.Memory.LiftPure
+
+/-!
+# Leaf callees' loads
+
+`RegPtrs spec`: for each `(j, n) ∈ spec`, the `n` words from argument `j`'s pointer lie in the region.
+
+**The check** (`LeafSpecOk`, a kernel check: `leafSpecB`): a function whose body is a leaf (atoms,
+branches, arms; nothing placed) loading only `param j` at offsets below `n`, `(j, n) ∈ spec`
+(`specLoad`), its parameters `.n 0, .n 1, …` at the spec's indices. Its loads are at those
+pointers and offsets (`loads_spec`).
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Lift (anyAtom)
+
+@[expose] public section
+
+/-- The callee's loads: from argument `j`'s pointer, offsets below `n`, for each `(j, n) ∈ spec`. -/
+def RegPtrs (spec : List (ℕ × ℕ)) (args : List E) (R : ℕ → Prop) : Prop :=
+  ∀ p ∈ spec, ∀ t < p.2, ∃ i, (args.getD p.1 0).limb 0 * addressOfIndex t = addressOfIndex i ∧ R i
+
+/-- A load of parameter `.n j` at an offset below `n`, `(j, n) ∈ spec`; no other load. -/
+def specLoad (spec : List (ℕ × ℕ)) : Atom → Bool
+  | .load _ p off => spec.any fun q => decide (p = .n q.1) && decide (off < q.2)
+  | _ => true
+
+/-- **The kernel's check of a callee**: found, its parameters `.n j` at the spec's indices, its body
+a leaf loading as the spec says. -/
+def LeafSpecOk (f : FnId) (spec : List (ℕ × ℕ)) : Prop :=
+  ∃ fn, coreProgram.find? f = some fn ∧ (∀ q ∈ spec, fn.params[q.1]? = some (.n q.1)) ∧
+    Lift.Stmt.leafOkList (specLoad spec) fn.body = true
+
+theorem loads_spec {spec : List (ℕ × ℕ)} {σ : Val} {es : List Ev}
+    (h : ∀ e ∈ es, Lift.EvLeafOk (specLoad spec) e) :
+    ∀ A ∈ loadAddrs σ es, ∃ q ∈ spec, ∃ off < q.2, A = (σ (.n q.1)).limb 0 * addressOfIndex
+        off := by
+  intro A hA
+  obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
+  have hok := h e he
+  cases e with
+  | atom a =>
+    cases a with
+    | load d p off =>
+      simp only [Ev.loadAddr?, Option.some.injEq] at hea
+      simp only [Lift.EvLeafOk, specLoad, List.any_eq_true, Bool.and_eq_true,
+        decide_eq_true_eq] at hok
+      obtain ⟨q, hq, rfl, hoff⟩ := hok
+      exact ⟨q, hq, off, hoff, hea.symm⟩
+    | _ => simp [Ev.loadAddr?] at hea
+  | _ => simp [Ev.loadAddr?] at hea
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-! ## The kernel's check -/
+
+/-- `LeafSpecOk`, decided. -/
+noncomputable def leafSpecB (f : FnId) (spec : List (ℕ × ℕ)) : Bool :=
+  match coreProgram.find? f with
+  | some fn => (spec.all fun q => decide (fn.params[q.1]? = some (.n q.1))) &&
+      Lift.Stmt.leafOkList (specLoad spec) fn.body
+  | none => false
+
+theorem leafSpecOk_of {f : FnId} {spec : List (ℕ × ℕ)} (h : leafSpecB f spec = true) :
+    LeafSpecOk f spec := by
+  unfold leafSpecB at h
+  split at h
+  · rename_i fn hf
+    rw [Bool.and_eq_true, List.all_eq_true] at h
+    exact ⟨fn, hf, fun q hq => of_decide_eq_true (h.1 q hq), h.2⟩
+  · cases h
+
+theorem leafSpecOk_all {names : List (FnId × ℕ)} {spec : ℕ → List (ℕ × ℕ)}
+    (h : (names.all fun p => leafSpecB p.1 (spec p.2)) = true) :
+    ∀ p ∈ names, LeafSpecOk p.1 (spec p.2) := fun p hp =>
+  leafSpecOk_of (List.all_eq_true.mp h p hp)
+
+end
+end LeanVM.Guest.B1

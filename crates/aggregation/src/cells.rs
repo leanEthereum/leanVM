@@ -13,17 +13,16 @@ pub(super) fn pack_16_bytes(bytes: &[u8]) -> F192 {
     F192::new(lane(0), lane(8), 0)
 }
 
+/// Up to eight bytes, little-endian, as a cell's low limb.
+pub(super) fn low_limb(bytes: &[u8]) -> F192 {
+    let mut limb = [0; 8];
+    limb[..bytes.len()].copy_from_slice(bytes);
+    F192::new(u64::from_le_bytes(limb), 0, 0)
+}
+
 /// A LeanDA symbol as the guest reads it: a word whose top limb is zero.
 pub(super) fn symbol(s: lean_da::Symbol) -> F192 {
     F192::new(s as u64, (s >> 64) as u64, 0)
-}
-
-/// The lanes of `bytes` padded as Keccak-256 pads them, little endian, then a zero lane: a cell from the last lane on
-/// reads it as its high lane.
-pub(super) fn padded_lanes(bytes: &[u8]) -> Vec<u64> {
-    let padded: Vec<u8> = keccak256::pad(bytes).chain([0; 8]).collect();
-    let lanes = padded.as_chunks::<8>().0.iter();
-    lanes.map(|lane| u64::from_le_bytes(*lane)).collect()
 }
 
 /// A run of cells as the byte string the hash takes: each cell's two low limbs little-endian, which is the order the

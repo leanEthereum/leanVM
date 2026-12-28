@@ -2,17 +2,16 @@
 //!
 //! `F`, `H` and `T_l` are one function, [`th`]: `Th(P, A, x) = Trunc_n(Keccak-256(P | A | x))`, `P` = `PK.seed`, `A`
 //! FIPS 205's 22-byte compressed address ([`adrs`]) and `x` the `n`-byte values concatenated, no padding: value `k`
-//! starts at byte `40 + n k`.
+//! starts at byte `42 + n k`.
 //!
 //! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key, per
 //! FORS tree and for a key's surrogates, `A` of type `WOTS_PRF`, `FORS_PRF` or `SURROGATE`; the key derivation's call
 //! has type `KEYS`, `KEYS_PREFIX` for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
-//! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own; `PRF_msg`'s input
-//! (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME | M`, 132 bytes) have lengths no
-//! `Th` input has.
+//! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own. `PRF_msg`'s input
+//! (`SK.prf | P | FRAME | M`, 112 bytes) and the message digest's (`R | P | root | FRAME | M`, 120 bytes) have lengths
+//! no `Th` input has.
 
-use keccak256::Hasher;
-pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};
+pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests, wipe};
 
 use crate::*;
 
@@ -48,27 +47,20 @@ pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut
     keccak256::shake256(&[pk_seed, a, sk_seed], out.as_flattened_mut());
 }
 
-/// The signed context.
-pub const CONTEXT: [u8; 40] = *b"leanSPHINCS:n18:h5.5.18:k16a10w16v36T340";
+/// The signed context: the parameter set.
+pub const CONTEXT: [u8; 18] = *b"leanSPHINCS:160-v1";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 
-/// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 128 bytes.
+/// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 112 bytes.
 pub(crate) fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Digest {
-    keccak256::truncate(
-        Hasher::new()
-            .update(sk_prf)
-            .update(opt_rand)
-            .update(&FRAME)
-            .update(m)
-            .finalize(),
-    )
+    keccak256::truncate(keccak256::hash_secret(&[sk_prf, opt_rand, &FRAME, m]))
 }
 
 /// Bytes of the message digest's input `X = R | P | root | FRAME | M`.
 pub const DIGEST_INPUT_LEN: usize = 3 * N + FRAME.len() + MESSAGE_LEN;
-const _: () = assert!(DIGEST_INPUT_LEN == 132 && DIGEST_INPUT_LEN < keccak256::RATE);
-const _: () = assert!(SEED_TAG.len() < N - 1 && 32 + N + FRAME.len() + MESSAGE_LEN == 128);
+const _: () = assert!(DIGEST_INPUT_LEN == 120 && DIGEST_INPUT_LEN < keccak256::RATE);
+const _: () = assert!(SEED_TAG.len() < N - 1 && 32 + N + FRAME.len() + MESSAGE_LEN == 112);
 
 /// The message digest's input `X = R | P | root | FRAME | M`.
 pub fn digest_input(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [u8; DIGEST_INPUT_LEN] {
@@ -82,23 +74,52 @@ pub fn digest_input(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) ->
     out
 }
 
-/// `H_msg`: `Keccak-256(X)`, all 32 bytes, of which [`digest_fields`] reads the first 24.
+/// `H_msg`: `Keccak-256(X)`, all 32 bytes, of which [`digest_fields`] reads the first 27.
 pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> keccak256::Hash {
     keccak256::hash(&digest_input(r, pk_seed, root, m))
 }
 
-/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
+/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order. For
+/// inputs that hold secrets, the inputs and the full digests are wiped, and the digests are collected into a buffer of
+/// exactly their length, which the caller wipes.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<'a>(pk_seed: &PkSeed, len: usize, inputs: impl Iterator<Item = (Adrs, &'a [u8])>) -> Vec<Digest> {
+pub(crate) fn th_many<'a>(
+    pk_seed: &PkSeed,
+    len: usize,
+    inputs: impl ExactSizeIterator<Item = (Adrs, &'a [u8])>,
+) -> Vec<Digest> {
     let size = PREFIX_LEN + len;
-    let mut data = Vec::new();
+    let mut data = Vec::with_capacity(inputs.len() * size);
     for (a, values) in inputs {
         debug_assert_eq!(values.len(), len);
         data.extend_from_slice(pk_seed);
         data.extend_from_slice(&a);
         data.extend_from_slice(values);
     }
-    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / size];
-    keccak256::hash_many(&data, size, out.as_flattened_mut());
-    out.into_iter().map(keccak256::truncate).collect()
+    let mut wide = vec![[0; keccak256::OUT_LEN]; data.len() / size];
+    keccak256::hash_many(&data, size, wide.as_flattened_mut());
+    let out = wide.iter().map(|&digest| keccak256::truncate(digest)).collect();
+    wipe(&mut data);
+    wipe(wide.as_flattened_mut());
+    out
+}
+
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
+
+    /// `th_many` gives `th` of each input, in a buffer of exactly their length, with no spare capacity to leave a copy
+    /// of what the buffer held before.
+    #[test]
+    fn th_many_is_th() {
+        let pk_seed = [3; N];
+        let values: Vec<[u8; 2 * N]> = (0..70u8).map(|i| [i; 2 * N]).collect();
+        let inputs = values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| (adrs(0, 0, ADRS_TREE, 0, 0, i as u32), &v[..]));
+        let digests = th_many(&pk_seed, 2 * N, inputs.clone());
+        assert_eq!(digests, Vec::from_iter(inputs.map(|(a, v)| th(&pk_seed, &a, v))));
+        assert_eq!(digests.capacity(), digests.len());
+    }
 }

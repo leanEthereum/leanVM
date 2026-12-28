@@ -1,4 +1,0 @@
-//! The shared Fiat-Shamir transcript (see `fiat_shamir_prover` for the state and
-//! the prover's transport): the Keccak reduction's functions take this same `ps`
-//! state, so the whole stack shares ONE transcript, and one proof.
-pub use primitives::transcript::ProverState;

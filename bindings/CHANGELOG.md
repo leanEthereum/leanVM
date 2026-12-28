@@ -1,5 +1,101 @@
 # Changelog
 
+## [0.27.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.26.0...bindings-v0.27.0) (2026-12-27)
+
+
+### Features
+
+* **formal:** prove the pinned leanVM verifier on x86-64 and AArch64 ([#1094](https://github.com/leanEthereum/leanVM/issues/1094)) ([652b0d5](https://github.com/leanEthereum/leanVM/commit/652b0d5b70044988073c5ebb1ae542adae741809))
+* **protocol:** aggregate leanPCS openings ([#1251](https://github.com/leanEthereum/leanVM/issues/1251)) ([c9cce8b](https://github.com/leanEthereum/leanVM/commit/c9cce8b576e7cbe247771420091fde5c3e8febe9))
+* **protocol:** batch the bus slots and the KECCAK words with fewer challenges ([#1239](https://github.com/leanEthereum/leanVM/issues/1239)) ([345fad6](https://github.com/leanEthereum/leanVM/commit/345fad6194756e5e690261baa7dfc9cd1eb75e1a))
+* **protocol:** make the guest cheaper to prove ([#1258](https://github.com/leanEthereum/leanVM/issues/1258)) ([eb4376b](https://github.com/leanEthereum/leanVM/commit/eb4376b65a647e916d96cc12ddee3803f1796fa9))
+* **protocol:** replace table constraints with a bus interaction ([#1237](https://github.com/leanEthereum/leanVM/issues/1237)) ([e3869eb](https://github.com/leanEthereum/leanVM/commit/e3869eba4a948d1f9156583ae060de658f0733a7))
+* **protocol:** write the guest and its compiler in Lean ([#756](https://github.com/leanEthereum/leanVM/issues/756)) ([a6dbe02](https://github.com/leanEthereum/leanVM/commit/a6dbe02005b94faaf5a57adb9438e2455ae7bbfa))
+
+## [0.26.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.25.0...bindings-v0.26.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **bindings:** a pruned leanXMSS key takes only b, as in lean-xmss@3b90ffe ([#1230](https://github.com/leanEthereum/leanVM/issues/1230))
+* **protocol:** a node size budget, arity 32 ([#1223](https://github.com/leanEthereum/leanVM/issues/1223))
+
+### Features
+
+* **bindings:** a pruned leanXMSS key takes only b, as in lean-xmss@3b90ffe ([#1230](https://github.com/leanEthereum/leanVM/issues/1230)) ([ce9d18f](https://github.com/leanEthereum/leanVM/commit/ce9d18fe2679781bd3e575182234dc4372b176ea))
+* **protocol:** a node size budget, arity 32 ([#1223](https://github.com/leanEthereum/leanVM/issues/1223)) ([029b584](https://github.com/leanEthereum/leanVM/commit/029b584a0d74aa62dd1868b7aabda2a5ed406f16))
+
+
+### Bug Fixes
+
+* **formal:** the front end follows nine rules of the compiler it did not ([#942](https://github.com/leanEthereum/leanVM/issues/942)) ([99ee34d](https://github.com/leanEthereum/leanVM/commit/99ee34df69311274ffe035f5bbf79dd07a436854))
+
+## [0.25.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.24.0...bindings-v0.25.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** leanXMSS at lean-xmss@627950c: key P ‖ root, big-endian leaf index, new context ([#1221](https://github.com/leanEthereum/leanVM/issues/1221))
+* **protocol:** one prover ([#1210](https://github.com/leanEthereum/leanVM/issues/1210))
+* **bindings:** require Nim 2.4.4 ([#1206](https://github.com/leanEthereum/leanVM/issues/1206))
+* **formal:** leanXMSS signatures are 2264 bytes and hold their leaf index; `lpq_xmss_verify` loses its `leaf_index` argument.
+
+### Features
+
+* **lean_sphincs:** an expanded secret key keeps the top tree between signatures ([#1208](https://github.com/leanEthereum/leanVM/issues/1208)) ([e127aad](https://github.com/leanEthereum/leanVM/commit/e127aadded61a845a87b62f9332917eb5999423e))
+* **protocol:** leanXMSS at lean-xmss@627950c: key P ‖ root, big-endian leaf index, new context ([#1221](https://github.com/leanEthereum/leanVM/issues/1221)) ([17e7af9](https://github.com/leanEthereum/leanVM/commit/17e7af99ca419f7a34a33e99d85ef976ae7e6a68))
+* **protocol:** one prover ([#1210](https://github.com/leanEthereum/leanVM/issues/1210)) ([1dc2549](https://github.com/leanEthereum/leanVM/commit/1dc254984ed1ec6e8256bced8fe210871df777e2))
+* **protocol:** the guest checks its children's proofs in a loop of their own and opens every WHIR query ([#1207](https://github.com/leanEthereum/leanVM/issues/1207)) ([825354e](https://github.com/leanEthereum/leanVM/commit/825354ef41b180dde936766b66b85cc57daaef29))
+
+
+### Bug Fixes
+
+* **zkdsl_compiler:** reject an empty element in a constant array ([#1018](https://github.com/leanEthereum/leanVM/issues/1018)) ([feca8da](https://github.com/leanEthereum/leanVM/commit/feca8daa8646980c8ef04e780bfdaeb1e126e569))
+
+
+### Performance Improvements
+
+* **experimental:** every target skips the bus's identity rows ([#1180](https://github.com/leanEthereum/leanVM/issues/1180)) ([2589fa8](https://github.com/leanEthereum/leanVM/commit/2589fa893c3876ef10f7c0b116ea686bbad27a7d))
+* **experimental:** the L0 gathered NTT needs only PCLMULQDQ and transforms its last block in place ([#1216](https://github.com/leanEthereum/leanVM/issues/1216)) ([6a9824d](https://github.com/leanEthereum/leanVM/commit/6a9824d772cd1acac4d191fa9726515b159877db)), closes [#840](https://github.com/leanEthereum/leanVM/issues/840)
+* **experimental:** two bus GKR rounds per pass over the tall layers ([#1214](https://github.com/leanEthereum/leanVM/issues/1214)) ([29cb7c5](https://github.com/leanEthereum/leanVM/commit/29cb7c5ee936c3915b255cc5b97bb01c09357cc1))
+
+
+### Code Refactoring
+
+* **formal:** reorganize /formal folder: Spec, Security, Bridge and Proofs + other simplifications ([#1006](https://github.com/leanEthereum/leanVM/issues/1006)) ([2387e21](https://github.com/leanEthereum/leanVM/commit/2387e214aa87b6205528b4a219b5d90f6835968e))
+
+
+### Build System
+
+* **bindings:** require Nim 2.4.4 ([#1206](https://github.com/leanEthereum/leanVM/issues/1206)) ([967bdf7](https://github.com/leanEthereum/leanVM/commit/967bdf71a6aea38f3e8d77277964729627d87ea4))
+
+## [0.24.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.23.0...bindings-v0.24.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** leanXMSS signatures are 2264 bytes and hold their leaf index; `lpq_xmss_verify` loses its `leaf_index` argument.
+
+### Features
+
+* **formal:** prove rustc's one-tree leanXMSS verifier at 144 bits on x86-64 and AArch64 ([#990](https://github.com/leanEthereum/leanVM/issues/990)) ([b860d7b](https://github.com/leanEthereum/leanVM/commit/b860d7bd6a56368b38743b9d2ec97869b73655db))
+* **protocol:** 192-bit field, plain WHIR, 128-bit security ([#1160](https://github.com/leanEthereum/leanVM/issues/1160)) ([c2ca69c](https://github.com/leanEthereum/leanVM/commit/c2ca69cbaea2166008c0d869fe8e6061153d3adb))
+* **protocol:** leanXMSS and leanSPHINCS at 160 bits ([#1182](https://github.com/leanEthereum/leanVM/issues/1182)) ([f8e8dad](https://github.com/leanEthereum/leanVM/commit/f8e8dad18eee9f80a6f8db914330e2791a1de0e0))
+* **protocol:** the segment executor checks a loop's prediction before it dispatches, and a signature pops every chain's start in one entry ([#1128](https://github.com/leanEthereum/leanVM/issues/1128)) ([44a303f](https://github.com/leanEthereum/leanVM/commit/44a303ff23b86e6db5d5f55f0d9f358747e4bb2c))
+
+
+### Bug Fixes
+
+* **bindings:** bound FFI slice lengths and child count ([#1185](https://github.com/leanEthereum/leanVM/issues/1185)) ([38239ba](https://github.com/leanEthereum/leanVM/commit/38239baadd9b871b5f04c7afa9b9532f5b809f04))
+* **experimental:** fall back to serial when a loop chunk reads a pending argument of the next chunk ([bc52cb9](https://github.com/leanEthereum/leanVM/commit/bc52cb9742ab423a57ce3322114b0e38b413270f))
+* **formal:** the linked-ELF checkers reject a GOT slot inside PT_DYNAMIC ([#1122](https://github.com/leanEthereum/leanVM/issues/1122)) ([14f595e](https://github.com/leanEthereum/leanVM/commit/14f595eed72e942b271642134d14b288f0ba16d4))
+* **zkdsl_compiler:** reject a parameter of main ([#1017](https://github.com/leanEthereum/leanVM/issues/1017)) ([ee8618e](https://github.com/leanEthereum/leanVM/commit/ee8618e28873bf00a783eeeb1c41b690ddda5469))
+
+
+### Performance Improvements
+
+* the provers' portable carry-less product is the verifier's ([#1091](https://github.com/leanEthereum/leanVM/issues/1091)) ([bdd6045](https://github.com/leanEthereum/leanVM/commit/bdd60457562067ed45e69f26b4444ae54c007b94))
+
 ## [0.23.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.22.0...bindings-v0.23.0) (2026-12-11)
 
 

@@ -72,7 +72,7 @@ case_ nested_opener 1 <<'LEAN'
 module
 /-/- x -/
 public import Lean.Elab
-import all Statement.LeanVm
+import all Spec.LeanVm
 -- -/
 public import P.B
 LEAN

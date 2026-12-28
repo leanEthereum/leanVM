@@ -28,15 +28,15 @@ const RANGES: [RangeInclusive<u32>; 9] = [
 ];
 /// The ranges' roots, which `vrf_ranges` also checks against [`Spec`].
 const ROOTS: [&str; 9] = [
-    "ce50bc8603cdb9b2adc2b97f03ea43621442b7e601f7f37d2d9c5e99817ac010e817e5d5",
-    "4702f03482b732e9bafd911495627b599f889ffe8743b99ccd55d71e89a81458a3661b29",
-    "8f423f3cd1a55004366c6f779a64544927eb3f4ce51918d26d4daca10ddae296552b4948",
-    "276177e3a03e26088bf002952f1591676ef0255bbff375e90a0e70c75e4f2fd0a3063c60",
-    "c56f456d2e72d44af6816243221c7e6f04066a35a0ff7f39beeb145c219c81ad168a7cae",
-    "5a35bb798cd875f1998c5e4db1d876cdb58aba8f04f9e74d301e0b5812416236846b7673",
-    "7573d43d4a057d8db26edfe5ea75e196a2404b99bbbf7621d6af24f4e7d8a755cbd98c16",
-    "c571a312726e1e183b5b99b27e3aa502e8693cbd07e90ea109212738b790c3ce13a23de3",
-    "1100a667be8e5f77327d14c1e2ce880bf7c7c38be90d8f5b4b67e17791b2677f26e16cda",
+    "b21394cc8ae2c395cfbb6a4e95b0797eff67b7f9bf9cfb400690aae48cbd52c1584aae4ae3b0e691",
+    "c1ca81441b463b03d6f9ab54e692637c18279265b9bc3ce03f40a63e4c63d347c1db9b425108149f",
+    "ac5340712811b71e34e47adf17e4a65706451bccfd2a52efd5a6d91933b773b68ae3e9dbdc39cf54",
+    "609a86e82fa32c4359b418c3d510a9c514e56efe3c0ec4b4c633985d838e5851f6f71f9f26202b38",
+    "a15bca7202a459294a7bd73941849ff98b6535bcd60c9432a396ecb760ce13babea6b0c0f38a1eef",
+    "2ee5c79df70d71f385d5d79a3736420c02d2dcb26b8f2724806d3837ddc4df028726d0db25c03f4b",
+    "6405e59729dec5164b0e05beff7045899cf075a9b11331203621f67cb19f77964edea0bd16dc9d75",
+    "b7b1e30a1687181181e8439646d1c5abcfd85d1e9cb0e34c7eff9238d1bc859bcc8c4abcc8b4c60f",
+    "295413220c0280a4d38e9e5ce22a6ca0ab81bb3c3d4aea5350194657fdadd68b3ee5a7c405698b1a",
 ];
 
 /// A range of many 512-slot cached nodes and secret batches, partial at both ends: its root, and proofs
@@ -50,7 +50,7 @@ fn vrf_many_cached_nodes() {
     assert_eq!(root, Spec::new(seed(), slots.clone()).node(VRF_TREE_DEPTH, 0));
     assert_eq!(
         hex(&root),
-        "b9bcad376ec31504350513b2b194c47c40a4e37f120ecb0ab4209642136daf352098a035"
+        "9903f6b6ccc6a0bde4c068f56648f1c5e390f3593248315f64c3e06a6204db800382b1d0a950d3d6"
     );
     for slot in [*slots.start(), 12_799, 12_800, 51_199, 51_200, *slots.end()] {
         assert!(
@@ -77,8 +77,8 @@ impl Spec {
         }
     }
 
-    fn shake36(parts: &[&[u8]]) -> VrfValue {
-        let mut out = [0; 36];
+    fn shake40(parts: &[&[u8]]) -> VrfValue {
+        let mut out = [0; 40];
         keccak256::shake256(parts, &mut out);
         out
     }
@@ -86,22 +86,22 @@ impl Spec {
     fn secret(&self, slot: u64) -> VrfValue {
         let mut batch = self.batch.borrow_mut();
         if batch.0 != slot / 1024 {
-            let mut bytes = vec![0; 1024 * 36];
+            let mut bytes = vec![0; 1024 * 40];
             keccak256::shake256(&[b"VRF_SECRET", &self.seed, &(slot / 1024).to_le_bytes()], &mut bytes);
             *batch = (slot / 1024, bytes);
         }
-        batch.1[36 * (slot % 1024) as usize..][..36].try_into().unwrap()
+        batch.1[40 * (slot % 1024) as usize..][..40].try_into().unwrap()
     }
 
     fn node(&self, height: usize, index: u64) -> VrfValue {
         let below = index << height..(index + 1) << height;
         if below.end <= self.slots.start || below.start >= self.slots.end {
-            return Self::shake36(&[b"VRF_SURROGATE", &self.seed, &index.to_le_bytes(), &[height as u8]]);
+            return Self::shake40(&[b"VRF_SURROGATE", &self.seed, &index.to_le_bytes(), &[height as u8]]);
         }
         if height == 0 {
-            return Self::shake36(&[b"VRF_LEAF", &self.secret(index), &index.to_le_bytes()]);
+            return Self::shake40(&[b"VRF_LEAF", &self.secret(index), &index.to_le_bytes()]);
         }
-        Self::shake36(&[&self.node(height - 1, 2 * index), &self.node(height - 1, 2 * index + 1)])
+        Self::shake40(&[&self.node(height - 1, 2 * index), &self.node(height - 1, 2 * index + 1)])
     }
 }
 
@@ -147,7 +147,7 @@ fn vrf_cache_bytes() {
         let (cache, root) = (built.cache_to_bytes(), built.root());
         let secret = built.proof(*slots.start()).unwrap()[0];
         assert!(
-            !cache.windows(36).any(|window| window == secret),
+            !cache.windows(40).any(|window| window == secret),
             "{slots:?}: the cache holds a secret"
         );
 
@@ -156,10 +156,10 @@ fn vrf_cache_bytes() {
         assert_eq!(key.cache_to_bytes(), cache);
         assert_eq!(key.proof(*slots.start()), built.proof(*slots.start()));
 
-        assert!(VrfKey::from_cache_bytes(seed(), &[0; 36], &cache).is_none());
+        assert!(VrfKey::from_cache_bytes(seed(), &[0; 40], &cache).is_none());
         assert!(VrfKey::from_cache_bytes([0; 32], &root, &cache).is_none());
         assert!(VrfKey::from_cache_bytes(seed(), &root, &cache[..cache.len() - 1]).is_none());
-        assert!(VrfKey::from_cache_bytes(seed(), &root, &[&cache[..], &[0; 36]].concat()).is_none());
+        assert!(VrfKey::from_cache_bytes(seed(), &root, &[&cache[..], &[0; 40]].concat()).is_none());
         // Ranges with as many cached nodes, which the root alone does not tell apart.
         let (first, last) = (*slots.start(), *slots.end());
         for (first, last) in [

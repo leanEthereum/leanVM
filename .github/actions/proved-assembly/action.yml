@@ -6,7 +6,7 @@ description: >
 inputs:
   rustc-dir:
     description: Path to the directory containing build.sh, rust-toolchain.toml, and SHA256SUMS.
-    default: formal/lean_sig_asm/rustc
+    default: formal/Bridge/rustc
 runs:
   using: composite
   steps:

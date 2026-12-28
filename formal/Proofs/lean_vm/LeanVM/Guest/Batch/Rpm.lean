@@ -1,0 +1,392 @@
+/-
+  LeanVM.Guest.Batch.Rpm
+
+  The batching in the random-permutation model: an adversary querying `π` and `π⁻¹` outputs a
+  proof, and the batching program, with Keccak-256 the sponge over `π` and Keccak-f[1600] `π`,
+  accepts children with a false claim with probability at most the random-oracle bound of
+  `batch_rom` plus `q² / 2^508` for `q` permutation calls.
+-/
+
+module
+
+public import LeanVM.Guest.Batch.Rom
+import LeanVM.Protocol.Rpm.Generic
+import Common.Linear
+public import LeanVM.Protocol.WithHash
+import LeanVM.Guest.ExperimentBridge
+public import LeanVM.Guest.WithHash
+import Common.ByteArray
+import LeanVM.Protocol.ErrorBounds
+import VCVio.OracleComp.EvalDist.Sum
+public import LeanVM.Guest.B1.Common.Bytes
+public import LeanVM.Protocol.Rpm.Game
+public import LeanVM.Protocol.Rpm.Duplex
+public import LeanVM.Protocol.Rpm.Cost
+import LeanVM.Protocol.EndToEnd.Sound.Statements
+import VCVio.EvalDist.Monad.Basic
+import LeanVM.Protocol.EndToEnd.Complete.Fixed
+
+@[expose] public section
+
+/-!
+# The batching in the random-permutation model
+
+`batch_rom` bounds the batching with Keccak-256 and Keccak-f[1600] independent random oracles.
+Here both are built from one random permutation `π`, which the adversary queries forward and
+inverse (`RpmVcv.runAdversaryThen`; `RpmVcv.detRun` for a deterministic adversary): `batch_rpm`
+bounds the probability that the batching program (`boundedBatchingProgram M bytecode`, from its
+seeding `batchSeedOf`) accepts a proof that begins with fewer than `M` children of the bytecode's
+shapes one of whose claims is false (`StreamChildClaimFalse`) by `batch_rom`'s bound at the
+adversary's `QA` queries, plus `rpmError (QA + QV · 2^32)`, `QV` the program's query bound, each
+query at most `2^32` permutation calls. `batch_bound_le`: for `QA ≤ 2^128` and `QV ≤ 2^96`, at most
+`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + (QA + QV + 1)² · 2^-255`, the per-query
+`max(2M - 3, 2) · 2^-192` being `batchε M`: a round's `2/|E|`, or `λ`'s `(2M - 3)/|E|`
+(`RomSpec.lean`); `batch_stream_sound_holds` is it as `BatchingStreamSound`.
+`batchingSound_holds_vcv`, the end statement in VCVio `BatchingSoundVcv`, follows: given children
+are batched as the stream's (`runBatching_node_eq_bounded`).
+
+The proof is `RpmVcv.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
+`RpmVcv.rpmRun_le_det`, `Game.lean`): the program follows the duplex discipline (its
+seed is the permutation of `seedInput`, zero from lane `8` on, then the duplex sponge,
+`duplexVm_batch`), it hashes only its label (`31` bytes) and commits nothing, so each of its
+queries costs at most `2^32` permutation calls (`isWeightBound_batch`).
+-/
+
+namespace LeanVM.Guest.Batch
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Node LeanVM.RpmVcv OracleComp OracleSpec
+open scoped ENNReal
+
+/-! ## The program commits nothing -/
+
+theorem movesOK_readCount (M : ℕ) : BMoves (readChildCount M) := by
+  unfold readChildCount
+  exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (movesOK_require _ _) fun _ _ ↦
+    (Moves.liftOption _).mono (fun _ h ↦ h) id (fun _ _ ↦ trivial) fun _ h ↦ h
+
+theorem movesOK_readChild (nB : ℕ) : BMoves (readChild nB) := by
+  unfold readChild
+  exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (movesOK_require _ _) fun _ _ ↦ trivial
+
+theorem movesOK_readChildren (nB : ℕ) : ∀ n, BMoves (readChildren nB n)
+  | 0 => trivial
+  | n + 1 => Moves.seq' (movesOK_readChild nB) fun _ _ ↦
+      Moves.seq' (movesOK_readChildren nB n) fun _ _ ↦ trivial
+
+theorem movesOK_batchAny (M : ℕ) (bytecode : List K) : BMoves (boundedBatchingProgram M bytecode) := by
+  unfold boundedBatchingProgram batchingProgram
+  exact Moves.seq' (movesOK_readCount M) fun n _ ↦
+    Moves.seq' (movesOK_readChildren _ n) fun cs _ ↦ movesOK_batchRest bytecode cs
+
+/-! ## The duplex discipline -/
+
+theorem hOnly_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
+    HOnly (Seed.hsRun callKeccak256 fs ds)
+  | [], _ => hOnly_pure _
+  | f :: fs, ds => by
+    simp only [Seed.hsRun]
+    exact (hOnly_queryH _).bind fun _ ↦ hOnly_hsRun fs _
+
+theorem duplexP_batchSeed (h : List KeccakState) :
+    DuplexP (batchSeedOf.run callKeccak256 callKeccakF1600) h fun seed h' ↦ seed ∈ h' := by
+  simp only [Seed.run, batchSeedOf]
+  refine ((hOnly_hsRun _ _).duplexP h).bind fun ds h' hh ↦ ?_
+  subst hh
+  exact (duplexP_queryF_bind _ _ _ _).mpr
+    ⟨admissibleVm_seedInput _ _ _, fun y ↦ List.mem_cons_self⟩
+
+/-- **The batching program follows the duplex discipline.** -/
+theorem duplexVm_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
+    DuplexVm (verifierFam batchSeeds (boundedBatchingProgram M bytecode) z) [] := by
+  rw [duplexVm_iff_duplexP, verifierFam_batch]
+  change DuplexP (do
+    let seed ← batchSeedOf.run callKeccak256 callKeccakF1600
+    runProofWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) seed z.2) [] _
+  exact (duplexP_batchSeed []).bind fun seed h' hs ↦ duplexP_runProof _ hs _
+
+/-! ## The permutation calls -/
+
+theorem batchLabel_length : batchingLabel.length ≤ 2 ^ 37 := by
+  rw [batchingLabel, String.length_toList_toUTF8]
+  decide
+
+theorem allQ_batchSeed : AllQueriesSatisfy (batchSeedOf.run callKeccak256 callKeccakF1600) Short := by
+  refine allQueriesSatisfy_bind (allQ_hsRun _ _ fun f hf ds ↦ ?_) fun _ ↦ allQ_queryF _
+  simp only [batchSeedOf, List.mem_cons, List.not_mem_nil, or_false] at hf
+  subst hf
+  exact batchLabel_length.trans (Nat.le_add_right _ _)
+
+theorem allQ_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
+    AllQueriesSatisfy (verifierFam batchSeeds (boundedBatchingProgram M bytecode) z) Short := by
+  rw [verifierFam_batch]
+  exact allQueriesSatisfy_bind allQ_batchSeed fun seed ↦
+    allQ_runProof _ seed z.2 (WidthsLE.of_moves (movesOK_batchAny M bytecode))
+      (costs_batchAny M bytecode)
+
+/-- **The batching program makes at most `QV · 2^32` permutation calls**, `QV` its query
+bound. -/
+theorem isWeightBound_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
+    Common.QueryCostAtMost (verifierFam batchSeeds (boundedBatchingProgram M bytecode) z) hashBlocks
+      (batchingQueryBound bytecode M * 2 ^ 32) :=
+  isWeightBound_of_isTotalQueryBound hashBlocks (2 ^ 32) (isTotalQueryBound_batchFam M bytecode z)
+    ((allQ_batch M bytecode z).mono fun _ h ↦ (hashBlocks_le_of_short h).trans (by norm_num))
+
+/-! ## The batching in the random-permutation model -/
+
+variable {M : ℕ} {bytecode : List K}
+
+/-- **The batching in the random-permutation model.** An adversary of `QA` queries to `π` and
+`π⁻¹` outputs a proof; the probability that the batching program, Keccak-256 the sponge over `π`
+and Keccak-f[1600] `π`, accepts it while it begins with fewer than `M` children of the bytecode's
+shapes one of whose claims is false is at most `batch_rom`'s bound,
+`(QA + QV) · batchε M + failBound (QA + QV)`, plus `rpmError (QA + QV · 2^32)`, `QV` the
+program's query bound. -/
+theorem batch_rpm (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) (Unit × Proof)) (QA : ℕ) (hA : A.IsTotalQueryBound QA) :
+    Pr{let z ← detRun A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
+      z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2] ≤
+      ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
+          failBound batchSeeds (QA + batchingQueryBound bytecode M) +
+        rpmError (QA + batchingQueryBound bytecode M * 2 ^ 32) := by
+  obtain ⟨A', hA', hle⟩ := detRun_le_rom A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))
+    (duplexVm_batch M bytecode) hA (isWeightBound_batch M bytecode)
+    (fun z ↦ z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2)
+  refine hle.trans (add_le_add (le_of_eq_of_le ?_ (batch_rom hb hM A' QA hA')) le_rfl)
+  rw [romStep_eq, prEvent_map]
+
+/-- **The batching's bound up to `2^128` queries of the adversary**: for `QA ≤ 2^128` and a program
+bound `QV ≤ 2^96`, `batch_rpm`'s bound is at most
+`(QA + QV + 1) · max(2M - 3, 2) · 2^-192 + (QA + QV + 1)² · 2^-255`: `batchε M` per query, the
+failure term `(QA + QV)(QA + QV + 1) / 2^255`, and the transfer's
+`(QA + QV · 2^32)² / 2^508 ≤ 2^-250`, within one more `batchε M`. -/
+theorem batch_bound_le {QA QV M : ℕ} (hQA : QA ≤ 2 ^ 128) (hQV : QV ≤ 2 ^ 96) :
+    ((QA + QV : ℕ) : ℝ≥0∞) * batchε M + failBound batchSeeds (QA + QV) +
+        rpmError (QA + QV * 2 ^ 32) ≤
+      (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+  have hq : QA + QV * 2 ^ 32 ≤ 2 ^ 129 :=
+    calc QA + QV * 2 ^ 32 ≤ 2 ^ 128 + 2 ^ 96 * 2 ^ 32 :=
+          Nat.add_le_add hQA (Nat.mul_le_mul_right _ hQV)
+      _ = 2 ^ 129 := by norm_num
+  have hm : (1 : ℝ≥0∞) ≤ (max (2 * M - 3) 2 : ℕ) := by
+    exact_mod_cast (show 1 ≤ max (2 * M - 3) 2 by omega)
+  have hr : rpmError (QA + QV * 2 ^ 32) ≤ (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 :=
+    calc rpmError (QA + QV * 2 ^ 32) ≤ ((QA + QV * 2 ^ 32 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 379 :=
+          Common.sq_div_le_mul_inv_pow (k := 129) 379 hq
+      _ ≤ (2 : ℝ≥0∞) ^ 129 * (2 : ℝ≥0∞)⁻¹ ^ 379 := by
+          gcongr
+          exact_mod_cast hq
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 250 := Common.two_pow_mul_inv_pow 129 250
+      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 192 := Common.inv_two_pow_le_of_le (by norm_num)
+      _ ≤ (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 := le_mul_of_one_le_left zero_le hm
+  have hf : failBound batchSeeds (QA + QV) ≤
+      (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+    rw [failBound_batchSeeds, div_eq_mul_inv, ENNReal.inv_pow, pow_two]
+    push_cast
+    exact mul_le_mul_left (mul_le_mul_left le_self_add _) _
+  rw [batchε]
+  calc ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
+        failBound batchSeeds (QA + QV) + rpmError (QA + QV * 2 ^ 32)
+      ≤ ((QA + QV : ℕ) : ℝ≥0∞) * ((max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192) +
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 +
+          (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 :=
+        add_le_add (add_le_add le_rfl hf) hr
+    _ = (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
+        (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by ring
+
+/-- **Past `2^128` adversary queries the batching's bound exceeds one**: its second term alone is
+at least `2^256 · 2^-255 = 2`. -/
+theorem one_le_batchingBound {QA QV M : ℕ} (hQA : 2 ^ 128 < QA) :
+    1 ≤ (((QA + QV : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 192 +
+      (((QA + QV : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+  refine le_add_left (Common.one_le_mul_inv_two_pow ?_)
+  have : 2 ^ 255 ≤ (QA + QV + 1) ^ 2 :=
+    calc 2 ^ 255 ≤ (2 ^ 128) ^ 2 := by norm_num
+      _ ≤ (QA + QV + 1) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+  exact_mod_cast this
+
+/-! ## The end statements -/
+
+/-- The batching's statement family run on a proof is the batching's verifier
+(`Security/GuestSoundness.lean`) with the oracle calls. -/
+theorem verifierFam_eq_batchRun (M : ℕ) (bytecode : List K) :
+    verifierFam batchSeeds (boundedBatchingProgram M bytecode) =
+      fun z ↦ runBatchingWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) z.2 := by
+  funext z
+  rw [verifierFam_batch]
+  simp only [verifierComp, Rom.verify, Seed.run, batchSeedOf, Seed.hsRun, runBatchingWithHash,
+    bind_assoc, pure_bind, List.nil_append, List.getD_cons_zero]
+
+/-- **`BatchingStreamSound`** with the two calls: the adversary's coins do not
+help (`rpmRun_le_det`), then `batch_rpm` and `batch_bound_le`; past `2^128` adversary queries the
+bound exceeds one (`one_le_batchingBound`). -/
+theorem batchingSoundWithHash_holds : BatchingSoundWithHash := by
+  intro M bytecode hb hM B QA hB hQV
+  rcases le_or_gt QA (2 ^ 128) with hQA | hQA
+  · rw [← verifierFam_eq_batchRun]
+    obtain ⟨A, hA, hle⟩ := rpmRun_le_det hB
+      (verifierFam batchSeeds (boundedBatchingProgram M bytecode))
+      (fun z ↦ z.2 = true ∧ StreamChildClaimFalse bytecode M z.1.2)
+    exact hle.trans ((batch_rpm hb hM A QA hA).trans (batch_bound_le hQA hQV))
+  · exact (prEvent_le_one _).trans (one_le_batchingBound hQA)
+
+/-- **`BatchingStreamSound`**: the game over `π` is the experiment with the two calls. -/
+theorem batch_stream_sound_holds : BatchingStreamSound :=
+  batchingStreamSound_of_withHash batchingSoundWithHash_holds
+
+/-! ## Given children -/
+
+/-- An absorption keeps the sponge's ground challenge. -/
+theorem absorb_eq_map_ground {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : KeccakState → m KeccakState) (sp : Sponge) (x : E) (tag : ℕ) :
+    LeanVM.Protocol.Compile.absorb π sp x tag =
+      (fun sp' : Sponge ↦ { sp' with ground := sp.ground }) <$>
+        LeanVM.Protocol.Compile.absorb π sp x tag := by
+  obtain ⟨st, pe, g⟩ := sp
+  unfold LeanVM.Protocol.Compile.absorb LeanVM.Protocol.Compile.duplex
+  split <;> simp
+
+/-- Two programs equal after reading `xs` run alike on a proof starting with `xs`' bytes. -/
+theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : KeccakState → m KeccakState) {α : Type} (xs : List E) :
+    ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
+      Q.after (xs.map Ev.read) = some p →
+      ∀ (sp : Sponge) (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read),
+        sp.ground = none →
+        LeanVM.Protocol.Compile.run π P ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ =
+          LeanVM.Protocol.Compile.run π Q ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ := by
+  induction xs with
+  | nil =>
+    intro P Q p hP hQ sp rest roots read _
+    simp only [List.map_nil, VerifierProgram.after, Option.some.injEq] at hP hQ
+    rw [hP, hQ]
+  | cons x xs ih =>
+    intro P Q p hP hQ sp rest roots read hg
+    obtain ⟨k, rfl⟩ : ∃ k, P = .read k := by
+      cases P <;> simp only [List.map_cons, VerifierProgram.after, reduceCtorEq] at hP
+      exact ⟨_, rfl⟩
+    obtain ⟨k', rfl⟩ : ∃ k, Q = .read k := by
+      cases Q <;> simp only [List.map_cons, VerifierProgram.after, reduceCtorEq] at hQ
+      exact ⟨_, rfl⟩
+    simp only [List.map_cons, VerifierProgram.after] at hP hQ
+    simp only [List.flatMap_cons, List.append_assoc, LeanVM.Protocol.Compile.run,
+      takeScalar_toBytes_append, hg]
+    rw [absorb_eq_map_ground π sp x, hg, bind_map_left, bind_map_left]
+    exact bind_congr fun sp' ↦ ih hP hQ _ rest roots _ rfl
+
+/-- `run_eq_of_after` for a proof. -/
+theorem runProofBool_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : KeccakState → m KeccakState) {P Q p : VerifierProgram Bool} {xs : List E} {rest : Bytes}
+    (hP : P.after (xs.map Ev.read) = some p) (hQ : Q.after (xs.map Ev.read) = some p)
+    (proof : Proof) (hs : proof = xs.flatMap E.toBytes ++ rest) (seed : KeccakState) :
+    runProofBool π P seed proof = runProofBool π Q seed proof := by
+  unfold runProofBool
+  rw [hs, run_eq_of_after π xs hP hQ ⟨seed, [], none⟩ rest [] {} rfl]
+
+/-- After reading the children's cells, a node's batching is `batchingAfterChildren`. -/
+theorem after_nodeBatching (check : BytecodeClaim → Prop) (bytecode : List K)
+    (cs : List ChildClaims) :
+    (nodeBatchingProgram check bytecode cs).after ((cellsBeforeChallenge cs).map Ev.read) =
+      some (batchingAfterChildren check bytecode cs) := by
+  unfold nodeBatchingProgram
+  simp only [VerifierProgram.bind_eq]
+  rw [← List.append_nil ((cellsBeforeChallenge cs).map Ev.read),
+    VerifierProgram.after_bind_append _ (after_readN _)]
+  simp [VerifierProgram.require, VerifierProgram.after]
+
+theorem batchingStream_split (cs : List ChildClaims) (h : BatchingHints) :
+    batchingStream cs h = cellsBeforeChallenge cs ++
+      (h.sumcheckMessages.flatMap sumcheckRoundCells ++ [h.finalBytecodeValue]) := by
+  simp only [batchingStream, List.append_assoc]
+
+/-- **Given children are batched as the stream's**, for fewer than `M` of the bytecode's shapes,
+over any permutation. -/
+theorem runBatching_node_eq_bounded {m : Type → Type} [Monad m] [LawfulMonad m]
+    (π : KeccakState → m KeccakState) {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
+    {cs : List ChildClaims} (hn : cs.length < M)
+    (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c) (h : BatchingHints) :
+    runBatching π (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
+        (B1.streamBytes (batchingStream cs h)) =
+      runBatching π (boundedBatchingProgram M bytecode) (B1.streamBytes (batchingStream cs h)) := by
+  have hQ : (boundedBatchingProgram M bytecode).after ((cellsBeforeChallenge cs).map Ev.read) =
+      some (batchingAfterChildren (BytecodeClaim.Holds bytecode) bytecode cs) := by
+    have e := after_batchAny hM hn hs []
+    rw [List.append_nil] at e
+    rw [e]
+    simp [VerifierProgram.after]
+  have key := runProofBool_eq_of_after π
+    (after_nodeBatching (BytecodeClaim.Holds bytecode) bytecode cs) hQ
+    (B1.streamBytes (batchingStream cs h))
+    (by rw [batchingStream_split cs h, B1.streamBytes, List.flatMap_append])
+  simp only [runBatching, key]
+
+/-! ## The end statement -/
+
+theorem prEvent_bind_le_of_pointwise {α β γ : Type} (mx : ProbComp α) (f : α → ProbComp β)
+    (g : α → ProbComp γ) (P : β → Prop) (Q : γ → Prop)
+    (h : ∀ x, Pr{let y ← f x}[P y] ≤ Pr{let y ← g x}[Q y]) :
+    Pr{let y ← mx >>= f}[P y] ≤ Pr{let y ← mx >>= g}[Q y] := by
+  simp only [OracleComp.prEvent_bind_eq_tsum]
+  refine tsum_le_tsum fun x ↦ ?_
+  gcongr
+  exact h x
+
+theorem run'_bind_pure {β γ : Type} (R : OracleComp Common.RandomPermutationOracles β)
+    (s : Common.PermutationEdges KeccakState) (f : β → γ) :
+    (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s =
+      f <$> (simulateQ Common.lazyRandomPermutationOracles R).run' s := by
+  simp [bind_pure_comp, StateT.run'_eq, Functor.map_map]
+
+/-- Equal runs with implied events, or an event that never occurs. -/
+theorem prEvent_run'_bind_pure_le {β γ δ : Type}
+    (R R' : OracleComp Common.RandomPermutationOracles β) (s : Common.PermutationEdges KeccakState)
+    (f : β → γ) (g : β → δ) (P : γ → Prop) (Q : δ → Prop)
+    (h : (R = R' ∧ ∀ b, P (f b) → Q (g b)) ∨ ∀ b, ¬ P (f b)) :
+    Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (R >>= fun b ↦ pure (f b))).run' s}[
+        P y] ≤
+      Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles
+          (R' >>= fun b ↦ pure (g b))).run' s}[Q y] := by
+  rw [run'_bind_pure, run'_bind_pure, prEvent_map, prEvent_map]
+  rcases h with ⟨rfl, h⟩ | h
+  · exact prEvent_mono _ _ _ h
+  · rw [prEvent_eq_zero_of_forall_not _ _ h]
+    exact zero_le
+
+/-- **`BatchingSoundVcv` for any bytecode and bound `M`**, from `BatchingStreamSound`. -/
+theorem batch_node_sound {M : ℕ} {bytecode : List K}
+    (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M ≤ 2 ^ 64 - 1)
+    (A : OracleComp Common.RandomPermutationOracles (List ChildClaims × BatchingHints)) {QA : ℕ}
+    (hA : Common.QueryCostAtMost A Common.permutationCallCost QA)
+    (hQV : batchingQueryBound bytecode M ≤ 2 ^ 96) :
+    Pr{let outcome ← Common.runWithRandomPermutation (do
+         let output ← A
+         let accepted ← runBatching Common.queryPermutation
+           (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode output.1)
+           (B1.streamBytes (batchingStream output.1 output.2))
+         return (output.1, accepted))}[
+      outcome.2 = true ∧ SomeChildClaimFalseAt bytecode M outcome.1] ≤
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 192 +
+        (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+  have hA' : Common.QueryCostAtMost
+      ((fun o : List ChildClaims × BatchingHints ↦ ((), (B1.streamBytes (batchingStream o.1 o.2) : Proof))) <$>
+        A) Common.permutationCallCost QA := by
+    unfold Common.QueryCostAtMost at hA ⊢
+    rw [isQueryBound_map_iff]
+    exact hA
+  refine le_trans ?_ (batch_stream_sound_holds M bytecode hb hM _ QA hA' hQV)
+  rw [bind_map_left, runWithRandomPermutation_bind, runWithRandomPermutation_bind]
+  refine prEvent_bind_le_of_pointwise _ _ _ _ _ fun ⟨⟨cs, h⟩, s⟩ ↦
+    prEvent_run'_bind_pure_le _ _ _ _ _ _ _ ?_
+  dsimp only
+  by_cases hg : cs.length < M ∧ ∀ c ∈ cs, ChildHasBytecodeShape bytecode c
+  · exact Or.inl ⟨runBatching_node_eq_bounded _ hM hg.1 hg.2 h, fun _ hE ↦
+      ⟨hE.1, cs, hE.2.1, hE.2.2.1,
+        ⟨_, by rw [batchingStream_split cs h, B1.streamBytes, List.flatMap_append]⟩, hE.2.2.2⟩⟩
+  · exact Or.inr fun _ hE ↦ hg ⟨hE.2.1, hE.2.2.1⟩
+
+end LeanVM.Guest.Batch
+
+end

@@ -181,7 +181,7 @@ mkdir -p "$work/needs/.lake/packages/Kraken/.lake/build/lib/lean"
 expect 1 needs
 grep -F "no module that the project imports lies in" "$work/needs.out"
 
-# `Up`'s source directory is its parent, as `formal/Statement`'s is: its modules are `Up.*`, with
+# `Up`'s source directory is its parent, as `formal/Spec`'s is: its modules are `Up.*`, with
 # their sources in `Up/`.
 mkdir -p "$work/Up"
 cp "$here/../lean-toolchain" "$work/Up/lean-toolchain"

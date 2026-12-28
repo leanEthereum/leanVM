@@ -2,8 +2,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Arc};
 use std::thread;
 
-use lean_pq::{sphincs, vrf, xmss, Message};
-use napi::bindgen_prelude::{AsyncTask, Buffer, Either, Error, Object, Result, Status, Task};
+use lean_pq::{leanpcs, sphincs, vrf, xmss, Message};
+use napi::bindgen_prelude::{
+    AsyncTask, BigUint64Array, Buffer, Either, Error, Object, Result, Status, Task,
+};
 use napi::{Env, JsDeferred};
 use napi_derive::napi;
 
@@ -140,6 +142,38 @@ impl From<SignedMessage> for RawSignedMessage {
     }
 }
 
+/// A leanPCS claim and the opening proof that proves it.
+#[napi(object)]
+pub struct LeanpcsOpenedClaim {
+    pub claim: Buffer,
+    pub opening_proof: Buffer,
+}
+
+struct RawLeanpcsOpenedClaim {
+    claim: Vec<u8>,
+    opening_proof: Vec<u8>,
+}
+
+impl From<LeanpcsOpenedClaim> for RawLeanpcsOpenedClaim {
+    fn from(entry: LeanpcsOpenedClaim) -> Self {
+        Self {
+            claim: entry.claim.to_vec(),
+            opening_proof: entry.opening_proof.to_vec(),
+        }
+    }
+}
+
+fn leanpcs_claim(bytes: &[u8]) -> Result<leanpcs::Claim> {
+    leanpcs::Claim::from_bytes(bytes).map_err(api_error)
+}
+
+fn statement_list(statements: &[Vec<u8>]) -> Result<Vec<leanpcs::Statement>> {
+    statements
+        .iter()
+        .map(|statement| array(statement, "statement"))
+        .collect()
+}
+
 #[napi]
 pub struct XmssSecretKey {
     inner: Arc<xmss::SecretKey>,
@@ -164,13 +198,13 @@ impl XmssSecretKey {
         self.inner.public_key().to_bytes().to_vec().into()
     }
 
-    /// The first leaf index the key signs at: 0 unless pruned.
+    /// The first leaf index the key signs at: always 0.
     #[napi(getter)]
     pub fn first_leaf_index(&self) -> u32 {
         *self.inner.leaf_indices().start()
     }
 
-    /// The last leaf index the key signs at: `2^32 - 1` unless pruned.
+    /// The last leaf index the key signs at: `2^b - 1`.
     #[napi(getter)]
     pub fn last_leaf_index(&self) -> u32 {
         *self.inner.leaf_indices().end()
@@ -273,6 +307,79 @@ impl Aggregate {
             })
             .collect()
     }
+
+    #[napi(getter)]
+    pub fn leanpcs_statements(&self) -> Vec<Buffer> {
+        self.inner
+            .leanpcs_statements()
+            .into_iter()
+            .map(|statement| statement.to_vec().into())
+            .collect()
+    }
+}
+
+#[napi]
+pub struct LeanpcsCommitted {
+    inner: Arc<leanpcs::Committed>,
+}
+
+#[napi]
+impl LeanpcsCommitted {
+    #[napi]
+    pub fn commitment(&self) -> Buffer {
+        self.inner.commitment().to_vec().into()
+    }
+
+    #[napi(ts_return_type = "Promise<LeanpcsOpenedClaim>")]
+    pub fn open<'env>(&self, env: &'env Env, point: Buffer) -> Result<Object<'env>> {
+        on_own_thread(
+            env,
+            LeanpcsOpenTask {
+                committed: self.inner.clone(),
+                point: point.to_vec(),
+            },
+        )
+    }
+}
+
+pub struct LeanpcsCommitTask {
+    words: Vec<u64>,
+}
+
+impl Task for LeanpcsCommitTask {
+    type Output = leanpcs::Committed;
+    type JsValue = LeanpcsCommitted;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        leanpcs::commit(std::mem::take(&mut self.words)).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(LeanpcsCommitted {
+            inner: Arc::new(output),
+        })
+    }
+}
+
+pub struct LeanpcsOpenTask {
+    committed: Arc<leanpcs::Committed>,
+    point: Vec<u8>,
+}
+
+impl Task for LeanpcsOpenTask {
+    type Output = (leanpcs::Claim, Vec<u8>);
+    type JsValue = LeanpcsOpenedClaim;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        self.committed.open(&self.point).map_err(api_error)
+    }
+
+    fn resolve(&mut self, _: Env, (claim, opening_proof): Self::Output) -> Result<Self::JsValue> {
+        Ok(LeanpcsOpenedClaim {
+            claim: claim.to_bytes().into(),
+            opening_proof: opening_proof.into(),
+        })
+    }
 }
 
 pub enum XmssKeySource {
@@ -280,8 +387,7 @@ pub enum XmssKeySource {
     Seed(Vec<u8>),
     Pruned {
         seed: Vec<u8>,
-        first: f64,
-        last: f64,
+        b: f64,
     },
     Bytes(Vec<u8>),
     Cache {
@@ -306,9 +412,8 @@ impl Task for XmssKeyTask {
         native_work(|| match &self.source {
             XmssKeySource::Random => Ok(xmss::SecretKey::generate()),
             XmssKeySource::Seed(seed) => Ok(xmss::SecretKey::from_seed(array(seed, "seed")?)),
-            XmssKeySource::Pruned { seed, first, last } => {
-                let leaf_indices = uint32(*first, "first")?..=uint32(*last, "last")?;
-                xmss::SecretKey::pruned(array(seed, "seed")?, leaf_indices).map_err(api_error)
+            XmssKeySource::Pruned { seed, b } => {
+                xmss::SecretKey::pruned(array(seed, "seed")?, uint32(*b, "b")?).map_err(api_error)
             }
             XmssKeySource::Bytes(bytes) => xmss::SecretKey::from_bytes(bytes).map_err(api_error),
             XmssKeySource::Cache {
@@ -482,6 +587,7 @@ pub struct AggregateFromBytesTask {
     data: Vec<u8>,
     xmss: Vec<RawClaim>,
     sphincs: Vec<RawClaim>,
+    leanpcs_statements: Vec<Vec<u8>>,
 }
 
 impl Task for AggregateFromBytesTask {
@@ -490,7 +596,9 @@ impl Task for AggregateFromBytesTask {
 
     fn compute(&mut self) -> Result<Self::Output> {
         let (xmss, sphincs) = claim_lists(&self.xmss, &self.sphincs)?;
-        lean_pq::Aggregate::from_bytes(&self.data, &xmss, &sphincs).map_err(api_error)
+        let leanpcs_statements = statement_list(&self.leanpcs_statements)?;
+        lean_pq::Aggregate::from_bytes(&self.data, &xmss, &sphincs, &leanpcs_statements)
+            .map_err(api_error)
     }
 
     fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
@@ -532,8 +640,16 @@ pub struct AggregateTask {
     children: Vec<Arc<lean_pq::Aggregate>>,
     xmss: Vec<RawSignedMessage>,
     sphincs: Vec<RawSignedMessage>,
+    leanpcs_opening_proofs: Vec<RawLeanpcsOpenedClaim>,
     /// The claims to prove, all covered ones if `None`.
-    only: Option<(Vec<RawClaim>, Vec<RawClaim>)>,
+    only: Option<Only>,
+}
+
+/// The claims and leanPCS statements of `aggregate`'s `only`.
+struct Only {
+    xmss: Vec<RawClaim>,
+    sphincs: Vec<RawClaim>,
+    leanpcs_statements: Vec<Vec<u8>>,
 }
 
 impl Task for AggregateTask {
@@ -563,12 +679,25 @@ impl Task for AggregateTask {
                 ))
             })
             .collect::<Result<Vec<_>>>()?;
+        let leanpcs_opening_proofs = std::mem::take(&mut self.leanpcs_opening_proofs)
+            .into_iter()
+            .map(|entry| Ok((leanpcs_claim(&entry.claim)?, entry.opening_proof)))
+            .collect::<Result<Vec<_>>>()?;
         let children = self.children.iter().map(Arc::as_ref).collect::<Vec<_>>();
         match &self.only {
-            None => lean_pq::aggregate(&children, &xmss, &sphincs),
-            Some((xmss_claims, sphincs_claims)) => {
-                let (xmss_claims, sphincs_claims) = claim_lists(xmss_claims, sphincs_claims)?;
-                lean_pq::aggregate_only(&children, &xmss, &sphincs, &xmss_claims, &sphincs_claims)
+            None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+            Some(only) => {
+                let (xmss_claims, sphincs_claims) = claim_lists(&only.xmss, &only.sphincs)?;
+                let leanpcs_statements = statement_list(&only.leanpcs_statements)?;
+                lean_pq::aggregate_only(
+                    &children,
+                    &xmss,
+                    &sphincs,
+                    &xmss_claims,
+                    &sphincs_claims,
+                    &leanpcs_opening_proofs,
+                    &leanpcs_statements,
+                )
             }
         }
         .map_err(api_error)
@@ -584,6 +713,30 @@ impl Task for AggregateTask {
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 #[napi]
 pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
+
+/// The fewest variables of a leanPCS committed polynomial: at least `2^16` words.
+#[napi]
+pub const LEANPCS_MIN_VARIABLES: u32 = leanpcs::MIN_VARIABLES as u32;
+
+/// The most variables of a leanPCS committed polynomial: at most `2^32` words.
+#[napi]
+pub const LEANPCS_MAX_VARIABLES: u32 = leanpcs::MAX_VARIABLES as u32;
+
+/// The most claims in a leanPCS statement.
+#[napi]
+pub const LEANPCS_MAX_CLAIMS_PER_STATEMENT: u32 = leanpcs::MAX_CLAIMS_PER_STATEMENT as u32;
+
+/// Byte length of a leanPCS element: a coordinate of a point, a value.
+#[napi]
+pub const LEANPCS_ELEMENT_LEN: u32 = leanpcs::ELEMENT_LEN as u32;
+
+/// Byte length of a leanPCS commitment.
+#[napi]
+pub const LEANPCS_COMMITMENT_LEN: u32 = leanpcs::COMMITMENT_LEN as u32;
+
+/// Byte length of a leanPCS statement.
+#[napi]
+pub const LEANPCS_STATEMENT_LEN: u32 = leanpcs::STATEMENT_LEN as u32;
 
 /// When `on`, lower peak memory, slower proving. Off by default.
 #[napi]
@@ -623,11 +776,10 @@ pub fn xmss_secret_key_from_seed(env: &Env, seed: Buffer) -> Result<XmssKeyPromi
 pub fn xmss_secret_key_from_seed_pruned(
     env: &Env,
     seed: Buffer,
-    first: f64,
-    last: f64,
+    b: f64,
 ) -> Result<XmssKeyPromise<'_>> {
     let seed = seed.to_vec();
-    xmss_key(env, XmssKeySource::Pruned { seed, first, last })
+    xmss_key(env, XmssKeySource::Pruned { seed, b })
 }
 
 #[napi(ts_return_type = "Promise<XmssSecretKey>")]
@@ -766,23 +918,58 @@ pub fn vrf_verify(root: Buffer, slot: f64, proof: Buffer) -> Result<()> {
     vrf::verify(&root, slot, &proof).map_err(api_error)
 }
 
+#[napi(ts_return_type = "Promise<LeanpcsCommitted>")]
+pub fn leanpcs_commit(env: &Env, words: BigUint64Array) -> Result<Object<'_>> {
+    on_own_thread(
+        env,
+        LeanpcsCommitTask {
+            words: words.to_vec(),
+        },
+    )
+}
+
+#[napi(catch_unwind)]
+pub fn leanpcs_verify(claim: Buffer, opening_proof: Buffer) -> Result<()> {
+    leanpcs_claim(&claim)?
+        .verify(&opening_proof)
+        .map_err(api_error)
+}
+
+#[napi(catch_unwind)]
+pub fn leanpcs_statement(claims: Vec<Buffer>) -> Result<Buffer> {
+    let claims = claims
+        .iter()
+        .map(|claim| leanpcs_claim(claim))
+        .collect::<Result<Vec<_>>>()?;
+    let statement = leanpcs::statement(&claims).map_err(api_error)?;
+    Ok(statement.to_vec().into())
+}
+
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate_from_bytes(
     env: &Env,
     data: Buffer,
     xmss: Vec<Claim>,
     sphincs: Vec<Claim>,
+    leanpcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'_>> {
+    let leanpcs_statements = leanpcs_statements.unwrap_or_default();
     on_own_thread(
         env,
         AggregateFromBytesTask {
             data: data.to_vec(),
             xmss: xmss.into_iter().map(RawClaim::from).collect(),
             sphincs: sphincs.into_iter().map(RawClaim::from).collect(),
+            leanpcs_statements: leanpcs_statements
+                .iter()
+                .map(|bytes| bytes.to_vec())
+                .collect(),
         },
     )
 }
 
+// Each argument is one of the JavaScript function's, in its order.
+#[allow(clippy::too_many_arguments)]
 #[napi(ts_return_type = "Promise<Aggregate>")]
 pub fn aggregate<'env>(
     env: &'env Env,
@@ -791,6 +978,8 @@ pub fn aggregate<'env>(
     sphincs: Vec<SignedMessage>,
     only_xmss: Option<Vec<Claim>>,
     only_sphincs: Option<Vec<Claim>>,
+    leanpcs_opening_proofs: Option<Vec<LeanpcsOpenedClaim>>,
+    only_leanpcs_statements: Option<Vec<Buffer>>,
 ) -> Result<Object<'env>> {
     let raw = |claims: Option<Vec<Claim>>| {
         claims
@@ -799,14 +988,27 @@ pub fn aggregate<'env>(
             .map(RawClaim::from)
             .collect()
     };
-    let only = (only_xmss.is_some() || only_sphincs.is_some())
-        .then(|| (raw(only_xmss), raw(only_sphincs)));
+    let only = (only_xmss.is_some() || only_sphincs.is_some() || only_leanpcs_statements.is_some())
+        .then(|| Only {
+            xmss: raw(only_xmss),
+            sphincs: raw(only_sphincs),
+            leanpcs_statements: only_leanpcs_statements
+                .unwrap_or_default()
+                .iter()
+                .map(|bytes| bytes.to_vec())
+                .collect(),
+        });
     on_own_thread(
         env,
         AggregateTask {
             children: children.iter().map(|child| child.inner.clone()).collect(),
             xmss: xmss.into_iter().map(RawSignedMessage::from).collect(),
             sphincs: sphincs.into_iter().map(RawSignedMessage::from).collect(),
+            leanpcs_opening_proofs: leanpcs_opening_proofs
+                .unwrap_or_default()
+                .into_iter()
+                .map(RawLeanpcsOpenedClaim::from)
+                .collect(),
             only,
         },
     )

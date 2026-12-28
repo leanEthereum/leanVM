@@ -1,0 +1,48 @@
+/-
+  LeanVM.Guest.B1.Main.KidProofs
+
+  B1 for `main_loop8`, the children's proofs' loop: its body checked by evaluation.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Main.Loops
+public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.main_loop8
+
+/-!
+# `main_loop8`: the children's proofs
+
+Child `c`, its statement's digest read back from `child_pi · c^2` (where `main_loop7` stored it),
+its proof checked against it (`verify_sub`), its fresh claim at `child_fresh · c^24`: `kidPfOk`, by
+evaluation.
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+def kidPfOk (fn : Fn) : Bool :=
+  let P := loopPre fn
+  let A := atomsIn P
+  loopShapeF fn fn_idx% «main_loop8» &&
+  decide (fn.params.length = 7) &&
+  monoIs A (.n (val% «main_loop8» "s1#0")) (.n (val% «main_loop8» "child_pi")) (.n (val% «main_loop8» "xc")) 2 &&
+  isLoad A (.n (val% «main_loop8» "s1#1")) (.n (val% «main_loop8» "s1#0")) 0 &&
+  monoIs A (.n (val% «main_loop8» "s1#2")) (.n (val% «main_loop8» "child_pi")) (.n (val% «main_loop8» "xc")) 2 &&
+  isLoad A (.n (val% «main_loop8» "s1#3")) (.n (val% «main_loop8» "s1#2")) 1 &&
+  monoIs A (.n (val% «main_loop8» "s1#9")) (.n (val% «main_loop8» "child_fresh")) (.n (val% «main_loop8» "xc")) 24 &&
+  hasCall P fn_idx% «verify_sub» [.n (val% «main_loop8» "s1#1"), .n (val% «main_loop8» "s1#3"), .n (val% «main_loop8» "iv_0"), .n (val% «main_loop8» "iv_1"), .n (val% «main_loop8» "g_squares"), .n (val% «main_loop8» "s1#9")] []
+
+theorem kidPf_ok : kidPfOk fn% «main_loop8» = true := by decide +kernel
+
+theorem kidPf_idx : coreProgram.find? fn_idx% «main_loop8» = some fn% «main_loop8» :=
+  find% «main_loop8»
+
+end
+end LeanVM.Guest.B1.Main

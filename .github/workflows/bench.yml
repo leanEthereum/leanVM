@@ -31,6 +31,8 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   ROUNDS: 5
+  # The compiled guest of the pull request's tree, from the `compile-guest` job: `leanvm-bench` builds `aggregation`.
+  LEANVM_COMPILED_GUEST: ${{ github.workspace }}/guest/compiled.txt
 
 jobs:
   # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
@@ -38,9 +40,15 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
+  # The compiled guest (compile-guest.yml), written once from the pull request's tree.
+  compile-guest:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
+    uses: ./.github/workflows/compile-guest.yml
+
   ab:
     name: ${{ matrix.benchmark }} (${{ matrix.testbed.name }})
-    needs: changes
+    needs: [changes, compile-guest]
     if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
     runs-on: ${{ matrix.testbed.runner }}
     timeout-minutes: 60
@@ -63,7 +71,7 @@ jobs:
             args: --json
           # One thread, so that a time is one task's, whatever the runner's core count.
           - benchmark: signing
-            args: --prover stable --threads 1 --repeat 1 --cooldown 0 sign --xmss 64 --sphincs 16 --json
+            args: --threads 1 --repeat 1 --cooldown 0 sign --xmss 64 --sphincs 16 --json
     env:
       RUSTFLAGS: ${{ matrix.testbed.rustflags }}
       KECCAK_N_LOG: 18
@@ -74,6 +82,10 @@ jobs:
         with:
           # The merge commit and its first parent, the base.
           fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-guest
+          path: guest
       - uses: dtolnay/rust-toolchain@stable
       # The CPU the testbed's ISA is pinned for must have what it enables, or it dies of SIGILL.
       - name: CPU features
@@ -91,10 +103,10 @@ jobs:
           # `build` writes the benchmark's executable to `ab/<side>/bench`, `has` tells whether the checkout has it.
           case "$BENCHMARK" in
             keccak-hash-batch-262144)
-              # The experimental prover's Keccak GKR, named `keccak_gkr` before the provers split.
+              # The prover's Keccak GKR.
               package() {
                 cargo metadata --no-deps --format-version 1 \
-                  | jq -r '[.packages[] | select(.name == "experimental_keccak_gkr" or .name == "keccak_gkr") | select(any(.targets[]; .name == "hash_batch")) | .name] | first // empty'
+                  | jq -r '[.packages[] | select(.name == "keccak_gkr") | select(any(.targets[]; .name == "hash_batch")) | .name] | first // empty'
               }
               build() {
                 exe=$(cargo bench -p "$(package)" --bench hash_batch --no-run --message-format=json \
@@ -111,6 +123,8 @@ jobs:
           mkdir -p ab/head ab/base
           build head
           git checkout --quiet --detach HEAD^1
+          # The base is built with the pull request's guest and its digest: neither benchmark loads the guest.
+          git checkout --quiet "$GITHUB_SHA" -- guest
           if has; then
             build base
             echo "compare=true" >> "$GITHUB_OUTPUT"
@@ -118,7 +132,7 @@ jobs:
             echo "::notice::The base has no $BENCHMARK benchmark, so there is nothing to compare."
             echo "compare=false" >> "$GITHUB_OUTPUT"
           fi
-          git checkout --quiet --detach "$GITHUB_SHA"
+          git checkout --quiet --force --detach "$GITHUB_SHA"
       - name: Run in turns
         if: steps.build.outputs.compare == 'true'
         env:
