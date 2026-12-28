@@ -320,7 +320,32 @@ fn leanpcs_verify(py: Python<'_>, claim: &[u8], opening_proof: &[u8]) -> PyResul
     native(py, || claim.verify(opening_proof))?.map_err(api_error)
 }
 
-/// The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening proof.
+/// A claim's 40-byte hash, which `leanpcs_statement_of_hashes` and `aggregate`'s `leanpcs_merge` take.
+#[pyfunction]
+fn leanpcs_claim_hash<'py>(py: Python<'py>, claim: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
+    let hash = leanpcs::claim_hash(&leanpcs_claim(claim)?);
+    Ok(PyBytes::new(py, &hash))
+}
+
+/// The statement of the claims with these hashes, 1 to 255 of them.
+#[pyfunction]
+fn leanpcs_statement_of_hashes<'py>(
+    py: Python<'py>,
+    hashes: Vec<PyBackedBytes>,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let hashes = leanpcs_hash_list(&hashes)?;
+    let statement = leanpcs::statement_of_hashes(&hashes).map_err(api_error)?;
+    Ok(PyBytes::new(py, &statement))
+}
+
+fn leanpcs_hash_list(hashes: &[PyBackedBytes]) -> PyResult<Vec<leanpcs::ClaimHash>> {
+    hashes
+        .iter()
+        .map(|hash| fixed(hash, "claim hash"))
+        .collect()
+}
+
+/// The statement of 1 to 255 claims, in their order and with their repeats. Checks no opening proof.
 #[pyfunction]
 fn leanpcs_statement<'py>(
     py: Python<'py>,
@@ -511,8 +536,8 @@ fn claim_lists(xmss_claims: &[Claim], sphincs_claims: &[Claim]) -> PyResult<Clai
 
 #[pyfunction]
 #[pyo3(
-    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None),
-    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None)"
+    signature = (children = Vec::new(), xmss = Vec::new(), sphincs = Vec::new(), xmss_claims = None, sphincs_claims = None, leanpcs_opening_proofs = Vec::new(), leanpcs_statements = None, leanpcs_merge = None),
+    text_signature = "(children=(), xmss=(), sphincs=(), xmss_claims=None, sphincs_claims=None, leanpcs_opening_proofs=(), leanpcs_statements=None, leanpcs_merge=None)"
 )]
 #[allow(clippy::too_many_arguments)]
 fn aggregate(
@@ -524,6 +549,7 @@ fn aggregate(
     sphincs_claims: Option<Vec<Claim>>,
     leanpcs_opening_proofs: Vec<(PyBackedBytes, PyBackedBytes)>,
     leanpcs_statements: Option<Vec<PyBackedBytes>>,
+    leanpcs_merge: Option<(Vec<PyBackedBytes>, Vec<PyBackedBytes>)>,
 ) -> PyResult<PyAggregate> {
     let children = children
         .iter()
@@ -553,6 +579,14 @@ fn aggregate(
         .iter()
         .map(|(claim, opening_proof)| Ok((leanpcs_claim(claim)?, opening_proof.to_vec())))
         .collect::<PyResult<Vec<_>>>()?;
+    let merge = leanpcs_merge
+        .map(|(first, second)| {
+            Ok::<_, PyErr>((leanpcs_hash_list(&first)?, leanpcs_hash_list(&second)?))
+        })
+        .transpose()?;
+    let merge = merge
+        .as_ref()
+        .map(|(first, second)| (first.as_slice(), second.as_slice()));
     // Any of these lists asks for exactly those claims and statements; an omitted one means none.
     let only = if xmss_claims.is_none() && sphincs_claims.is_none() && leanpcs_statements.is_none()
     {
@@ -566,7 +600,7 @@ fn aggregate(
         Some((xmss_claims, sphincs_claims, leanpcs_statements))
     };
     native(py, || match &only {
-        None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs),
+        None => lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs, merge),
         Some((xmss_claims, sphincs_claims, leanpcs_statements)) => lean_pq::aggregate_only(
             &children,
             &xmss,
@@ -574,6 +608,7 @@ fn aggregate(
             xmss_claims,
             sphincs_claims,
             &leanpcs_opening_proofs,
+            merge,
             leanpcs_statements,
         ),
     })?
@@ -605,6 +640,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
         "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
         leanpcs::MAX_CLAIMS_PER_STATEMENT,
     )?;
+    module.add("LEANPCS_MAX_RAW_CLAIMS", leanpcs::MAX_RAW_CLAIMS)?;
     module.add("LEANPCS_ELEMENT_LEN", leanpcs::ELEMENT_LEN)?;
     module.add("LEANPCS_COMMITMENT_LEN", leanpcs::COMMITMENT_LEN)?;
     module.add("LEANPCS_STATEMENT_LEN", leanpcs::STATEMENT_LEN)?;
@@ -624,5 +660,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(leanpcs_commit, module)?)?;
     module.add_function(wrap_pyfunction!(leanpcs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(leanpcs_statement, module)?)?;
+    module.add_function(wrap_pyfunction!(leanpcs_claim_hash, module)?)?;
+    module.add_function(wrap_pyfunction!(leanpcs_statement_of_hashes, module)?)?;
     Ok(())
 }

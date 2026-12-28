@@ -51,6 +51,9 @@ theorem canon_da_verify_cell : canonIndex (fn_idx% da_verify_cell) = fn_idx% da_
 theorem canon_aggregate_claims :
     canonIndex (fn_idx% aggregate_claims) = fn_idx% aggregate_claims := by
   decide +kernel
+theorem canon_merge_lean_pcs_statements :
+    canonIndex (fn_idx% «merge_lean_pcs_statements») = fn_idx% «merge_lean_pcs_statements» := by
+  decide +kernel
 theorem canon_da_blob_loop :
     canonIndex (fn_idx% da_verify_blob_loop0) = fn_idx% da_verify_blob_loop0 := by
   decide +kernel

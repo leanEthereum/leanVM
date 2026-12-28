@@ -135,10 +135,17 @@ pub enum Error {
     #[error("this leanPCS commitment is already opened")]
     LeanpcsOpened,
 
-    /// A leanPCS statement was asked for over no claim or more than 16.
-    #[error("a leanPCS statement takes 1 to 16 claims, got {count}")]
+    /// A leanPCS statement was asked for over no claim or more than 255.
+    #[error("a leanPCS statement takes 1 to 255 claims, got {count}")]
     LeanpcsClaimCount {
         /// The number of claims supplied.
+        count: usize,
+    },
+
+    /// An aggregation was handed more than 16 raw leanPCS opening proofs.
+    #[error("a raw leanPCS statement takes at most 16 claims, got {count}")]
+    LeanpcsRawClaimCount {
+        /// The number of opening proofs supplied.
         count: usize,
     },
 

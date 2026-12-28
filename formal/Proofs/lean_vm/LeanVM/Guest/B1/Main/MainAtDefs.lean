@@ -48,6 +48,7 @@ structure MainData where
   npc : ℕ
   npd : ℕ
   nrp : ℕ
+  nm : ℕ
   nc : ℕ
   nd : ℕ
   pick : ℕ
@@ -84,7 +85,7 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
   let p := mPos d (fp + fs fn_idx% «main»)
   let e := etB (mK0 d fs fp)
   { nlx := d.nlx, nxd := d.nxd, nrx := d.nrx, nls := d.nls, nsd := d.nsd, nrs := d.nrs, npc := d.npc,
-    npd := d.npd, nrp := d.nrp, nc := d.nc, nd := d.nd, pick := d.pick, iv := d.iv,
+    npd := d.npd, nrp := d.nrp, nm := d.nm, nc := d.nc, nd := d.nd, pick := d.pick, iv := d.iv,
     et := gen ^ e,
     a77 := gen ^ p.getD 0 0, a80 := gen ^ p.getD 1 0, aPc := gen ^ p.getD 2 0,
     aDa := gen ^ p.getD 3 0, a394 := gen ^ p.getD 4 0, a400 := gen ^ p.getD 5 0, a406 := gen ^ p.getD 6 0,
@@ -114,7 +115,8 @@ noncomputable def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
     ⟨fn_idx% «main_loop6», decide (m.npc + m.npd ≠ 0), [one, gen ^ (m.npc + m.npd), m.aPc], Lin, Returns []⟩] ++
   (if m.nd = 1 then [⟨fn_idx% «da_verify», true, [m.tabsW], Lin, Returns m.daR⟩] else []) ++
   [⟨fn_idx% «main_loop7», decide (m.nc ≠ 0), m.kidStArgs one, Lin, Returns []⟩,
-    ⟨fn_idx% «main_loop8», decide (m.nc ≠ 0), m.kidPfArgs one, Lin, Returns []⟩] ++
+    ⟨fn_idx% «main_loop8», decide (m.nc ≠ 0), m.kidPfArgs one, Lin, Returns []⟩,
+    ⟨fn_idx% «main_loop9», decide (m.nm ≠ 0), m.mgArgs one, Lin, Returns []⟩] ++
   (if m.nc = 0 then [] else
     [⟨fn_idx% «aggregate_claims», true, [gen ^ m.nc, m.a394, m.a400, m.a406, m.a417], Lin,
       Returns []⟩]) ++
@@ -140,10 +142,12 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
       ⟨fn_idx% «main_loop6», [.n (val% «main» "pin#2"), .n (val% «main» "pc_slots_g"), .n (val% «main» "pc_table")], [],
         decide (σ (.n (val% «main» "pin#1")) ≠ 0)⟩] ++
     (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "root_0~4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)] else []) ++
-    [(⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [],
+    [(⟨fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "n_children"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], [],
         decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩ : Call),
-      ⟨fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩] ++
-    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [], true⟩ : Call)]) ++
+      ⟨fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "n_children"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s69#1")) ≠ 0)⟩,
+      ⟨fn_idx% «main_loop9», [.n (val% «main» "merge_one"), .n (val% «main» "n_merge"), .n (val% «main» "pc_last_g"), .n (val% «main» "merge_marks"), .n (val% «main» "child_marks_g"), .n (val% «main» "pc_table"), .n (val% «main» "merge_tabs")], [],
+        decide (σ (.n (val% «main» "merge_guard")) ≠ 0)⟩] ++
+    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "n_children"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [], true⟩ : Call)]) ++
     [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "pd_0"), .n (val% «main» "pd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩ : Call)])
 
@@ -151,7 +155,7 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
 
 /-- **The predicates on `main`'s callees' trees**: on its three claim lists' digests (`Px`, `Ps`, `Pp`),
 `da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the raw leanPCS statement's loop's (`Tr`), the children's
-statements' loop's (`T5`) and proofs' loop's (`T6`). -/
+statements' loop's (`T5`) and proofs' loop's (`T6`), the merge's loop's (`Tm`). -/
 structure MainPreds where
   Px : Tree → Prop
   Ps : Tree → Prop
@@ -161,17 +165,18 @@ structure MainPreds where
   Tr : Tree → Prop
   T5 : Tree → Prop
   T6 : Tree → Prop
+  Tm : Tree → Prop
 
 /-- **The predicates on `main`'s callees' trees**, aligned with `mKids`. -/
 def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
   [p.Px, p.Ps, p.Pp, fun _ => True, fun _ => True, fun _ => True, fun _ => True, fun _ => True, p.Tr,
       fun _ => True] ++
-    (if m.nd = 1 then [p.Pd] else []) ++ [p.T5, p.T6] ++
+    (if m.nd = 1 then [p.Pd] else []) ++ [p.T5, p.T6, p.Tm] ++
     (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
 
 /-- **The bounds of `main`'s non-static callees**: its three claim lists' digests (`Bx`, `Bs`, `Bp`), `da_verify`
 (`Bd`), `aggregate_claims` (`Ba`), the raw leanPCS statement's loop (`Br`), the children's two loops (`B5`,
-`B6`). -/
+`B6`), the merge's loop (`Bm`). -/
 structure MainBs where
   Bx : ℕ
   Bs : ℕ
@@ -181,6 +186,7 @@ structure MainBs where
   Br : ℕ
   B5 : ℕ
   B6 : ℕ
+  Bm : ℕ
 
 /-- **Every callee's bound**, aligned with `mKids`. -/
 def mBs (fs SB SK : FnId → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
@@ -190,7 +196,7 @@ def mBs (fs SB SK : FnId → ℕ) (m : MainIn) (b : MainBs) : List ℕ :=
     m.nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»,
         m.nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4», b.Br,
       (m.npc + m.npd) * iterK fs SK fn_idx% «main_loop6» + fs fn_idx% «main_loop6»] ++
-    (if m.nd = 1 then [b.Bd] else []) ++ [b.B5, b.B6] ++
+    (if m.nd = 1 then [b.Bd] else []) ++ [b.B5, b.B6, b.Bm] ++
     (if m.nc = 0 then [] else [b.Ba]) ++ [SB fn_idx% «statement_digest»]
 
 /-- Each non-static callee's predicate, its tree's words within its bound. -/
@@ -199,7 +205,8 @@ def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainP
     fun t => p.Pp t ∧ t.total fs ≤ b.Bp,
     fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
     fun t => p.Tr t ∧ t.total fs ≤ b.Br,
-    fun t => p.T5 t ∧ t.total fs ≤ b.B5, fun t => p.T6 t ∧ t.total fs ≤ b.B6⟩
+    fun t => p.T5 t ∧ t.total fs ≤ b.B5, fun t => p.T6 t ∧ t.total fs ≤ b.B6,
+    fun t => p.Tm t ∧ t.total fs ≤ b.Bm⟩
 
 end
 end LeanVM.Guest.B1.Main

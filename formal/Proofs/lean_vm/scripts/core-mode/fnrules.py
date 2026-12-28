@@ -30,6 +30,8 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
                letter whose certificates cover their other callees
   RATIO_WORDS  callees counted within a ratio of these words: a number, or a function of the counts and the name
   COUNT_OM     functions whose frame weights a count module holds: `(module, order)`
+  EMPTY_ENDS   functions whose parameters are a loop's end its callers compute, `g^0` among their values: by function,
+               the parameters' indices (`checker.const_args`)
 Hooks (functions; each answers for its own core names only, else `None`/`False`):
   fam(k, r)        a ghost-free residual of the function's family (`CoreMode.resFamG`'s own families)
   ghost(k, r)      a residual of its ghost family (no bound on its values)

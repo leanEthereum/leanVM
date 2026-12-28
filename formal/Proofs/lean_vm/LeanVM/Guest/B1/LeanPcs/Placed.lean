@@ -93,6 +93,15 @@ def PlacedAtF (cert : FnId → V → ℕ) (f : FnId) (Lin : ℕ → Layout) (arg
   ∃ v, S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v ∧
     CompleteAtFBT LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v
 
+/-- **A placed lemma at its shape's bound.** -/
+theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+    {S : Shp} {ps : List Pop} {v : ℕ} (h : PlacedAt cert f Lin args Out S ps)
+    (hv : S.eval true wcertOf LeanVM.Guest.Deployed.fs = some v) :
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v := by
+  obtain ⟨v', hv', hc⟩ := h
+  obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
+  exact hc
+
 /-- **A leaf's placed lemma from its completeness with its pops and its exactness**, its arguments
 those the shape's exponents name. -/
 theorem CompleteAtDTBR.placedLeaf {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
@@ -157,15 +166,16 @@ theorem leanPcsSizes_bounds {w : List OpenedLeanPcsClaim} (hv : ∀ o ∈ w, Lea
 /-- **`LeanPcsCompleteW` from the placed lemma of `verify_lean_pcs_statement`.** -/
 theorem leanPcsCompleteW_of_placed
     (h : ∀ (st : LeanPcs.Statement) (w : List OpenedLeanPcsClaim),
-      LeanPcs.statement (w.map (·.1)) = some st → (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
+      LeanPcs.statement (w.map (·.1)) = some st → w.length ≤ LeanVM.Node.maxRawLeanPcsClaims →
+      (∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) →
       ∀ (sqE slotE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
         (slotE, leanPcsWritten st) ∈ Lin →
         PlacedAt cert fn_idx% «verify_lean_pcs_statement» Lin (leanPcsCallArgs slotE sqE)
           (Returns []) (statementShp (leanPcsSizes w))
           (LeanVM.Guest.Prover.leanPcsStatementHints w)) :
     LeanPcsCompleteW LeanVM.Guest.Deployed.fs cert LeanVM.Guest.Prover.leanPcsStatementHints leanPcsT leanPcsB := by
-  intro st w hst hv sqE slotE Lin hsq hslot
-  obtain ⟨v, hev, hc⟩ := h st w hst hv sqE slotE Lin hsq hslot
+  intro st w hst hraw hv sqE slotE Lin hsq hslot
+  obtain ⟨v, hev, hc⟩ := h st w hst hraw hv sqE slotE Lin hsq hslot
   rw [leanPcsB, hev, Option.getD_some]
   exact hc
 

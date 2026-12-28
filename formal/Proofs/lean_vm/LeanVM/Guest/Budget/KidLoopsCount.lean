@@ -228,9 +228,9 @@ theorem hEp_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) (c :
 it (`mainPredsH`'s `T5`), at most `kidStC op` per child and `ccS op` per child's claim or leanPCS
 statement. -/
 theorem kidSt_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
+    {Pd : Tree → Prop} {Pws Pvs Pms : ℕ → Tree → Prop} (hl : GuestLimits s w)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T5 t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs Pms).T5 t) :
     t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ kidStLin (kidStC op) (ccS op) (End.work s w) := by
   have h1 := kidSt_weight_le op (X := fun c => (B1.Main.hKid s w c).ex)
     (S := fun c => (B1.Main.hKid s w c).es) (P := fun c => (B1.Main.hKid s w c).ep) (MX := B1.Main.hMonoX s w)
@@ -272,13 +272,13 @@ def kidPfV (op : Opcode) (μ r : ℕ) : ℕ := (omT op).getD 5 0 + vsCnt op μ r
 gives it (`mainPredsH`'s `T6`), each child's `verify_sub` within `vsCnt op` at its announced stack log
 and rate, at most `kidPfV op μ r` per child of announced shape `(μ, r)`. -/
 theorem kidPf_honest_weight_le (op : Opcode) {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
-    {Pd : Tree → Prop} {Pws Pvs : ℕ → Tree → Prop}
+    {Pd : Tree → Prop} {Pws Pvs Pms : ℕ → Tree → Prop}
     (hPv : ∀ c (hc : c < w.children.length) (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
         t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤
           vsCnt op (childShape End.bytecode w.children[c]).1 (childShape End.bytecode w.children[c]).2)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs).T6 t) :
+    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH iv s w Pd Pws Pvs Pms).T6 t) :
     t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ kidPfLin (kidPfV op) (End.work s w) := by
   let L : List ℕ := w.children.map fun ch =>
     vsCnt op (childShape End.bytecode ch).1 (childShape End.bytecode ch).2

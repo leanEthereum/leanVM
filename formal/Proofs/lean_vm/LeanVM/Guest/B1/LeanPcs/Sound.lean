@@ -28,11 +28,11 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.G
 public section
 
 /-- **The callees' roles hold**, under a call relation below the program's that unfolds at a frame
-map. -/
+map, on a memory image a grind can run on. -/
 theorem callees_of {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd C V)
-    (hle : CallRel.Le C (coreProgram.Rel rd)) : Callees rd C V where
+    (hle : CallRel.Le C (coreProgram.Rel rd)) (hG : GrindImage rd) : Callees rd C V where
   claim := fun _ _ _ _ _ _ hc ↦ lean_pcs_claim_sound (hle _ _ _ hc)
-  statement := fun _ _ _ _ hc ↦ lean_pcs_statement_sound (hle _ _ _ hc)
+  statement := fun _ _ _ _ _ hc ↦ lean_pcs_statement_sound hG _ _ _ _ _ (hle _ _ _ hc)
   tree := fun _ _ h16 h32 hi ↦ treeSoundW h16 h32 hi hU hle (lean_pcs_queries_soundW h16 h32 hi hU hle)
   shape := fun i hi _ _ hc ↦ lean_pcs_shape_sound hi (by
     rw [List.getD_eq_getElem _ _ hi]
@@ -41,7 +41,7 @@ theorem callees_of {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd 
 /-- **`verify_lean_pcs_statement` is sound, its claims and opening proofs read off the frames**
 (`leanPcsWitOf`). -/
 theorem leanPcsSoundW : LeanPcsSoundW leanPcsWitOf :=
-  leanPcsSoundW_of_callees fun _ _ _ hU hle _ ↦ callees_of hU hle
+  leanPcsSoundW_of_callees fun _ _ _ hU hle hG ↦ callees_of hU hle hG
 
 end
 end LeanVM.Guest.B1.LeanPcs

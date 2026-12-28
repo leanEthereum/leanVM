@@ -144,12 +144,24 @@ func TestLeanpcsRejectsBadInput(t *testing.T) {
 		_, err := LeanpcsStatement([][]byte{malformed})
 		wantLeanpcsError(t, err, leanpcsMalformed)
 	}
-	for _, count := range []int{0, 17} {
+	for _, count := range []int{0, 256} {
 		_, err := LeanpcsStatement(repeat(c1, count))
-		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: a leanPCS statement takes 1 to 16 claims, got %d", count))
+		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: a leanPCS statement takes 1 to 255 claims, got %d", count))
 	}
-	if _, err := LeanpcsStatement(repeat(c1, 16)); err != nil {
+	hash, err := LeanpcsClaimHash(c1)
+	if err != nil {
 		t.Fatal(err)
+	}
+	hashes := make([][40]byte, LeanpcsMaxClaimsPerStatement)
+	for i := range hashes {
+		hashes[i] = hash
+	}
+	statement, err := LeanpcsStatementOfHashes(hashes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := mustLeanpcsStatement(t, repeat(c1, LeanpcsMaxClaimsPerStatement)...); statement != want {
+		t.Fatalf("statement of hashes = %x, want %x", statement, want)
 	}
 }
 
@@ -158,7 +170,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 	first, second := opened[0], opened[1]
 	c1, c2 := first.Claim, second.Claim
 	s12, s21, s1 := mustLeanpcsStatement(t, c1, c2), mustLeanpcsStatement(t, c2, c1), mustLeanpcsStatement(t, c1)
-	leaf, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first, second})
+	leaf, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first, second}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +206,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	mixed, err := AggregateSignatures(
-		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, []LeanpcsOpenedClaim{first},
+		[]*Aggregate{leaf}, []XmssSignedMessage{{publicKey, message, signature}}, nil, []LeanpcsOpenedClaim{first}, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -218,7 +230,7 @@ func TestLeanpcsAggregates(t *testing.T) {
 	}
 	received.Close()
 
-	kept, err := AggregateSignaturesOnly([]*Aggregate{mixed}, nil, nil, nil, nil, nil, [][40]byte{s1, s1})
+	kept, err := AggregateSignaturesOnly([]*Aggregate{mixed}, nil, nil, nil, nil, nil, nil, [][40]byte{s1, s1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,10 +246,54 @@ func TestLeanpcsAggregates(t *testing.T) {
 		t.Fatal(err)
 	}
 	received.Close()
-	wrong, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, [][40]byte{s1})
+	wrong, err := AggregateSignaturesOnly([]*Aggregate{leaf}, nil, nil, nil, nil, nil, nil, [][40]byte{s1})
 	wrong.Close()
 	if err == nil || !strings.Contains(err.Error(), "not covered by the inputs") {
 		t.Fatalf("a statement the inputs do not cover must be rejected, got %v", err)
+	}
+}
+
+func TestLeanpcsMergesStatements(t *testing.T) {
+	opened := mustLeanpcsOpenedClaims(t)
+	first, second := opened[0], opened[1]
+	var hashes [2][40]byte
+	for i, claim := range [][]byte{first.Claim, second.Claim} {
+		hash, err := LeanpcsClaimHash(claim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hashes[i] = hash
+	}
+	h1, h2 := hashes[:1], hashes[1:]
+	s1 := mustLeanpcsStatement(t, first.Claim)
+	s11 := mustLeanpcsStatement(t, first.Claim, first.Claim)
+	child, err := AggregateSignatures(nil, nil, nil, []LeanpcsOpenedClaim{first}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer child.Close()
+
+	// One statement merged with itself, beside the child's.
+	merged, err := AggregateSignatures([]*Aggregate{child}, nil, nil, nil, &LeanpcsMerge{First: h1, Second: h1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer merged.Close()
+	wantStatements(t, merged, s11, s1)
+
+	for _, check := range []struct {
+		merge LeanpcsMerge
+		want  string
+	}{
+		{LeanpcsMerge{}, "at most 255 claims together"},
+		{LeanpcsMerge{First: h1}, "at most 255 claims together"},
+		{LeanpcsMerge{First: h1, Second: h2}, "a merged leanPCS statement is not a child's"},
+	} {
+		refused, err := AggregateSignatures([]*Aggregate{child}, nil, nil, nil, &check.merge)
+		refused.Close()
+		if err == nil || !strings.Contains(err.Error(), check.want) {
+			t.Fatalf("error = %v, want %q", err, check.want)
+		}
 	}
 }
 
@@ -257,9 +313,9 @@ func TestLeanpcsAggregationRefusesBadOpeningProofs(t *testing.T) {
 		want                 string
 	}{
 		{[]LeanpcsOpenedClaim{first, second, {second.Claim, tampered}}, "leanpq: leanPCS opening proof 2 does not verify"},
-		{seventeen, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
+		{seventeen, "leanpq: a raw leanPCS statement takes at most 16 claims, got 17"},
 	} {
-		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs)
+		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs, nil)
 		refused.Close()
 		wantLeanpcsError(t, err, check.want)
 	}

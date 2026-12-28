@@ -12,7 +12,7 @@ fast_copy_modules Spec.Schemes.LeanPcsVerifier
 checks that the claim is of `n` variables and that `LeanPcs.verify` gives the Rust's verdict on
 every case of `cases.txt`: the Rust's opening proof, then changes to its claim and to its proof, at
 least one rejected. Then it checks that the statements (`statementWith`) are the Rust's
-(`statement.bin`, `statement6.bin`, `statement16.bin`).
+(`statement.bin`, `statement6.bin`, `statement255.bin`).
 
 The last line counts the cases and the verdicts that differ from the Rust's. The exit code is `0`
 when every check passes. Not a proof: evidence that the statement's verifier is the crate's.
@@ -103,8 +103,8 @@ def openings (failures : IO.Ref Nat) (dir : String) (n : Nat) : IO (Nat × Nat) 
           differ := differ + 1
   return (lines.length, differ)
 
-/-- The statements of the claims of the sizes `ns`, and of 6 and 16 copies of the first, in Lean,
-against the Rust's. -/
+/-- The statements of the claims of the sizes `ns`, and of 6 and `LeanPcs.maxClaimsPerStatement`
+copies of the first, in Lean, against the Rust's. -/
 def statement (failures : IO.Ref Nat) (dir : String) (ns : List Nat) : IO Unit := do
   let claims ← ns.mapM fun n ↦ readBytes (dir ++ s!"/{n}/claim.bin")
   let rust ← readBytes (dir ++ "/statement.bin")
@@ -112,13 +112,14 @@ def statement (failures : IO.Ref Nat) (dir : String) (ns : List Nat) : IO Unit :
   report failures "statement: the claims' statement is the Rust's" (lean == some rust)
   report failures "statement: so is it as its 40 bytes"
     ((LeanPcs.statement claims).map (·.toList) == some rust)
-  for count in [6, 16] do
+  for count in [6, LeanPcs.maxClaimsPerStatement] do
     let rust ← readBytes (dir ++ s!"/statement{count}.bin")
     let lean := Id.run (statementWith (M := Id) keccakF1600 (List.replicate count claims[0]!))
     report failures s!"statement: {count} copies of the first claim have the Rust's" (lean == some rust)
   report failures "statement: no claim has none" (Id.run (statementWith (M := Id) keccakF1600 [])).isNone
-  report failures "statement: 17 claims have none"
-    (Id.run (statementWith (M := Id) keccakF1600 (List.replicate 17 claims[0]!))).isNone
+  report failures "statement: one claim more than the most has none"
+    (Id.run (statementWith (M := Id) keccakF1600
+      (List.replicate (LeanPcs.maxClaimsPerStatement + 1) claims[0]!))).isNone
 
 def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.eprintln "usage: lean-pcs-diff <dir>"; return 2

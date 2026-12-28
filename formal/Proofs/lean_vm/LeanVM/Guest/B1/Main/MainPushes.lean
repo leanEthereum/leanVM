@@ -438,6 +438,32 @@ def leafSeg (s : NodeStatement) (w : NodeWitness) : List Pop :=
 /-- The DA check's segment of `honestPushes`. -/
 def daSeg (w : NodeWitness) : List Pop := (w.daMatrix.map fun c ↦ Hints.daHints c.1 c.2).getD []
 
+/-- The merge's segment of `honestPushes`: the merged statement's slot, then its hints, each input's slot and mark
+read off the children's lists (`childEntryOf`). -/
+def mergeSeg (s : NodeStatement) (w : NodeWitness) : List Pop :=
+  (((pPlan s w).directSlots.drop w.rawLeanPcs.length).zip w.leanPcsMerge.toList).flatMap
+    (fun (slot, first, second) ↦
+    let entryOf hashes := Hints.childEntryOf ((LeanPcs.statementOfHashes hashes).getD
+      (Vector.replicate 40 0)) (w.children.map (·.statement.claims)) (pPlan s w).childSlots
+      (w.xmssSignatures.length + w.sphincsSignatures.length + w.rawLeanPcs.length + w.mergedLeanPcs.toList.length)
+    ("lean_pcs_merge_index", [Hints.count (Prover.slotCells * slot)]) ::
+      Hints.leanPcsMergeHints first second (entryOf first) (entryOf second))
+
+/-- The streams of the merge's hints. -/
+def mergeNames : List String := ["lean_pcs_merge_index", "lean_pcs_merge", "lean_pcs_merge_hashes", "lean_pcs_periods"]
+
+theorem mergeSeg_names : ∀ p ∈ mergeSeg s w, p.1 ∈ mergeNames := by
+  intro p hp
+  obtain ⟨⟨slot, first, second⟩, -, hp⟩ := List.mem_flatMap.mp hp
+  simp only [Hints.leanPcsMergeHints, List.cons_append, List.mem_cons, List.mem_append, List.mem_map] at hp
+  rcases hp with rfl | rfl | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp [mergeNames, Hints.leanPcsPeriods]
+
+theorem not_merge_of_child {x : String} (h : x ∈ childNames) : x ∉ mergeNames := by
+  simp only [childNames, childStmtNames, childProofNames, List.cons_append, List.nil_append, List.mem_cons,
+    List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl <;> simp [mergeNames]
+
 theorem leafSeg_names : ∀ p ∈ leafSeg s w, p.1 ∉ daNames ∧ p.1 ≠ "da_pick" := by
   intro p hp
   unfold leafSeg at hp
@@ -476,13 +502,34 @@ theorem tail_sameStreams :
     · exact fun e => (leafSeg_names q hq).2 e.symm
     · exact fun e => hda q hq e.symm
 
+/-- **The merge's segment moves before the LeanDA and the children's**, stream by stream: they share no stream. -/
+theorem merge_tail_sameStreams :
+    SameStreams (daSeg w ++ (childSeg bytecode iv s w ++ (mergeSeg s w ++
+        (("da_pick", [Hints.count (Hints.daPick s w)]) :: leafSeg s w))))
+      (mergeSeg s w ++ (childSeg bytecode iv s w ++ (leafSeg s w ++ (daSeg w ++
+        [("da_pick", [Hints.count (Hints.daPick s w)])])))) := by
+  have hc : SameStreams ((daSeg w ++ childSeg bytecode iv s w) ++ mergeSeg s w)
+      (mergeSeg s w ++ (daSeg w ++ childSeg bytecode iv s w)) := by
+    refine sameStreams_append_comm fun p hp q hq => fun e => ?_
+    have hq' := mergeSeg_names q hq
+    rcases List.mem_append.mp hp with hp | hp
+    · have := daSeg_names p hp
+      rw [e] at this
+      simp only [mergeNames, List.mem_cons, List.not_mem_nil, or_false] at hq'
+      rcases hq' with h | h | h | h <;> rw [h] at this <;> simp [daNames] at this
+    · exact not_merge_of_child (childSeg_names bytecode iv s w p hp) (e ▸ hq')
+  refine (SameStreams.of_eq (by simp only [List.append_assoc])).trans ((hc.append (SameStreams.refl
+    (("da_pick", [Hints.count (Hints.daPick s w)]) :: leafSeg s w))).trans ?_)
+  rw [List.append_assoc, List.append_assoc]
+  exact (SameStreams.refl _).append tail_sameStreams
+
 /-- **`main`'s entries are the honest pushes**, stream by stream, its callees' agreeing with their segments: the three
 claim lists', the three duplicates' loops', the raw signatures' and the raw leanPCS statement's loops', the DA check's,
-the children's two loops', the batching's; `exponent_tables` and `statement_digest` popping nothing. The raw leanPCS
-statements' segment comes before the children's on both sides, so their common stream `merkle_slots` keeps its
-order. -/
+the children's two loops', the merge's loop's, the batching's; `exponent_tables` and `statement_digest` popping
+nothing. The raw leanPCS statements' segment comes before the children's and the merge's on both sides, so their
+common streams (`merkle_slots`, `lean_pcs_periods`) keep their order. -/
 theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
-    {pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop} (he : pe = []) (hst : pst = [])
+    {pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims" (s.claims.xmss.map xCells)))
     (hs : SameStreams ps (Hints.listPushes "claims" (s.claims.sphincs.map sCells)))
     (hp : SameStreams pp (Hints.listPushes "claims" (s.claims.leanPcs.map pCells)))
@@ -499,13 +546,15 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
       (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2)))
     (hd : w.daMatrix.isSome → SameStreams pd (daSeg w))
     (h5 : SameStreams (p5 ++ p6) (childSeg bytecode iv s w))
+    (hmg : SameStreams pm (mergeSeg s w))
     (ha : w.children ≠ [] → SameStreams pa (Hints.batchPushes w.batchingHints)) :
-    SameStreams (mainOwnPops (hm fs fp iv s w) pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst)
+    SameStreams (mainOwnPops (hm fs fp iv s w) pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst)
       (Hints.honestPushes bytecode iv s w) := by
   have hmeta : (hm fs fp iv s w).cnt.map (gen ^ ·) = [Hints.count s.claims.xmss.length,
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count s.claims.leanPcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawLeanPcs.length,
+      Hints.count w.mergedLeanPcs.toList.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)] := by
     simp only [MainIn.cnt, List.map_cons, List.map_nil, gen_pow_count']
     rfl
@@ -531,6 +580,7 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
       Hints.count (xPlan s w).duplicates.length, Hints.count w.xmssSignatures.length, Hints.count s.claims.sphincs.length,
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count s.claims.leanPcs.length, Hints.count (pPlan s w).duplicates.length, Hints.count w.rawLeanPcs.length,
+      Hints.count w.mergedLeanPcs.toList.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
       ("fiat_shamir_iv", digestCells iv)] ++
     Hints.listPushes "claims" (s.claims.xmss.map xCells) ++
@@ -546,18 +596,18 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ)
           Hints.sphincsHints c.1.1 c.1.2 c.2) ++
     (w.rawLeanPcs.zip (pPlan s w).directSlots).flatMap
       (fun (raw, slot) ↦ ("lean_pcs_raw_index", [Hints.count (Prover.slotCells * slot)]) :: Hints.leanPcsStatementHints raw.2) ++
-    childSeg bytecode iv s w ++ leafSeg s w ++ daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])] := by
+    mergeSeg s w ++ childSeg bytecode iv s w ++ leafSeg s w ++ daSeg w ++ [("da_pick", [Hints.count (Hints.daPick s w)])] := by
     rfl
   rw [hH, mainOwnPops, he, hst, List.nil_append, List.append_nil, hmeta, hpick]
   simp only [List.map_append, List.map_map, List.append_assoc, List.cons_append, List.nil_append]
   rw [← List.append_assoc p5 p6]
   refine SameStreams.cons _ (SameStreams.cons _ ?_)
   refine (hx.append (hs.append (hp.append (h0.append (h1.append (hc.append (h2.append (h3.append (hr.append
-    (hPD.append (h5.append (SameStreams.cons _ hLB)))))))))))).trans ?_
+    (hPD.append (h5.append (hmg.append (SameStreams.cons _ hLB))))))))))))).trans ?_
   refine (SameStreams.refl _).append ((SameStreams.refl _).append ((SameStreams.refl _).append
     ((SameStreams.refl _).append ((SameStreams.refl _).append ((SameStreams.refl _).append
       ((SameStreams.refl _).append ((SameStreams.refl _).append ((SameStreams.refl _).append ?_))))))))
-  exact tail_sameStreams
+  exact merge_tail_sameStreams
 
 end
 end LeanVM.Guest.B1.Main

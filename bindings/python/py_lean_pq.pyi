@@ -17,6 +17,7 @@ __all__ = [
     "LEANPCS_MIN_VARIABLES",
     "LEANPCS_MAX_VARIABLES",
     "LEANPCS_MAX_CLAIMS_PER_STATEMENT",
+    "LEANPCS_MAX_RAW_CLAIMS",
     "LEANPCS_ELEMENT_LEN",
     "LEANPCS_COMMITMENT_LEN",
     "LEANPCS_STATEMENT_LEN",
@@ -30,6 +31,8 @@ __all__ = [
     "leanpcs_commit",
     "leanpcs_verify",
     "leanpcs_statement",
+    "leanpcs_claim_hash",
+    "leanpcs_statement_of_hashes",
 ]
 
 __version__: str
@@ -39,6 +42,8 @@ PROTOCOL_VERSION: int
 LEANPCS_MIN_VARIABLES: int
 LEANPCS_MAX_VARIABLES: int
 LEANPCS_MAX_CLAIMS_PER_STATEMENT: int
+# The most opening proofs one aggregation takes; a larger statement is a merge of two.
+LEANPCS_MAX_RAW_CLAIMS: int
 LEANPCS_ELEMENT_LEN: int
 LEANPCS_COMMITMENT_LEN: int
 LEANPCS_STATEMENT_LEN: int
@@ -119,7 +124,13 @@ def leanpcs_commit(words: Buffer) -> LeanpcsCommitted:
 
 def leanpcs_verify(claim: bytes, opening_proof: bytes) -> None: ...
 def leanpcs_statement(claims: Sequence[bytes]) -> bytes:
-    """The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening proof."""
+    """The statement of 1 to 255 claims, in their order and with their repeats. Checks no opening proof."""
+
+def leanpcs_claim_hash(claim: bytes) -> bytes:
+    """A claim's 40-byte hash, which `leanpcs_statement_of_hashes` and `aggregate`'s `leanpcs_merge` take."""
+
+def leanpcs_statement_of_hashes(hashes: Sequence[bytes]) -> bytes:
+    """The statement of the claims with these hashes, 1 to 255 of them."""
 
 def setup(threads: int = 0) -> None: ...
 def set_low_memory(on: bool) -> None: ...
@@ -135,5 +146,9 @@ def aggregate(
     sphincs_claims: Sequence[tuple[bytes, bytes]] | None = None,
     leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
     leanpcs_statements: Sequence[bytes] | None = None,
+    leanpcs_merge: tuple[Sequence[bytes], Sequence[bytes]] | None = None,
 ) -> Aggregate:
-    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement: none, or 1 to 16 in order."""
+    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement: none, or 1 to 16 in order.
+
+    `leanpcs_merge` names two statements the children prove, each by its claims' hashes, at most 255 together: the
+    result also proves the statement of the first's then the second's."""

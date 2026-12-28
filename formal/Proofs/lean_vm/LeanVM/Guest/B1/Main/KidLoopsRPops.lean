@@ -186,10 +186,10 @@ theorem mainGoalDvTBP (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs
 
 /-- **`MainGoalsRR.dv`**, `q` popping `da_verify`'s honest entries. -/
 theorem mainGoalsRR_dv (hn : NodeRelation bytecode iv s w) (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ}
-    {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
+    {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pd rd = daPopsH w) : (hm fs fp iv s w).nd = 1 →
     CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).tabsW]
-      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Pd (mainBsH fs SB SK Bw Bv s w).Bd :=
+      (Returns (hm fs fp iv s w).daR) (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Pd (mainBsH fs SB SK Bw Bv Bm s w).Bd :=
   fun h1 => ((mainGoalDvTBP fs cert fp hn hrf hS.dv h1).with_total.withPops (ps := fun _ => daPopsH w)
     fun rd _ _ _ _ hv hT => hT.1.2 rd _ _ hv).mono le_rfl fun rd _ h => ⟨⟨h.1.1.1, h.1.2⟩, h.2.trans (hq rd).symm⟩
 
@@ -215,26 +215,26 @@ theorem mainGoalAgTBR (SB SK : FnId → ℕ) (hrf : Lift.RunsFit fs cert) (hri :
 
 /-- **`MainGoalsRR.ag`**, `q` popping the batching's hints. -/
 theorem mainGoalsRR_ag (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
+    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Pa (mainBsH fs SB SK Bw Bv s w).Ba := fun h0 =>
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Pa (mainBsH fs SB SK Bw Bv Bm s w).Ba := fun h0 =>
   (mainGoalAgTBR fs cert fp SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨h.1.1, h.2⟩, h.1.2.trans (hq rd).symm⟩
 
 /-- **`MainGoalsRR.ag`, every node exact**, `q` popping the batching's hints. -/
 theorem mainGoalsRR_agE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
-    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops}
+    (hrf : Lift.RunsFit fs cert) (hri : RunsInj cert) {SB SK : FnId → ℕ} {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops}
     (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.pa rd = Hints.batchPushes w.batchingHints) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
-      (fun rd t => (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
-      (mainBsH fs SB SK Bw Bv s w).Ba := fun h0 =>
+      (fun rd t => (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).Pa rd t ∧ t.Every (ExactAt coreProgram rd))
+      (mainBsH fs SB SK Bw Bv Bm s w).Ba := fun h0 =>
   (mainGoalAgTBRE fs fp cert SB SK hrf hri hS.l26 hS.l27 hS.bs hbl hn hl h0).with_total.mono le_rfl
     fun rd _ h => ⟨⟨⟨h.1.1.1, h.2⟩, h.1.1.2.trans (hq rd).symm⟩, h.1.2⟩
 
@@ -306,7 +306,7 @@ theorem kidStSegs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement
     simp only [List.length_map] at this
     exact this
   have hp : (pPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+    have := congrArg List.length (plan_children_lengths s.claims.leanPcs (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
       (w.children.map (·.statement.claims.leanPcs)))
     simp only [List.length_map] at this
     exact this

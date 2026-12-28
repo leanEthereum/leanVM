@@ -92,7 +92,7 @@ theorem counts_valid :
       gLog (mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
       gLog (mainValWith t.memory.read (.n 8)) < 2 ^ t.logMemorySize ∧
-      gLog (mainValWith t.memory.read (.n 9)) ≤ 32 :=
+      gLog (mainValWith t.memory.read (.n 10)) ≤ 32 :=
   Guest.DecodeR.counts_valid decoderObligations_hold hv
 
 end

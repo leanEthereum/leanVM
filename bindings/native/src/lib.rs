@@ -152,7 +152,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_6() {}
+pub extern "C" fn lpq_abi_7() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -557,6 +557,40 @@ unsafe fn leanpcs_opening_proofs(
     Ok(opening_proofs)
 }
 
+/// leanPCS claim hashes, from concatenated 40-byte records.
+unsafe fn leanpcs_hashes(data: *const u8, count: usize) -> Result<Vec<leanpcs::ClaimHash>, String> {
+    let records = records(data, count, leanpcs::STATEMENT_LEN, "leanPCS claim hashes")?;
+    Ok(records
+        .map(|record| record.try_into().expect("a 40-byte record"))
+        .collect())
+}
+
+/// The claim hashes of the two statements an aggregation merges.
+type Merge = (Vec<leanpcs::ClaimHash>, Vec<leanpcs::ClaimHash>);
+
+/// An aggregation call's merge: none when `first` is null. Otherwise both lists, even empty, go to the
+/// prover, which refuses an empty one.
+unsafe fn leanpcs_merge(
+    first: *const u8,
+    first_count: usize,
+    second: *const u8,
+    second_count: usize,
+) -> Result<Option<Merge>, String> {
+    if first.is_null() {
+        if first_count != 0 || !second.is_null() || second_count != 0 {
+            return Err(
+                "invalid input: a null leanPCS merge first list takes no count and no second list"
+                    .to_owned(),
+            );
+        }
+        return Ok(None);
+    }
+    Ok(Some((
+        leanpcs_hashes(first, first_count)?,
+        leanpcs_hashes(second, second_count)?,
+    )))
+}
+
 /// leanPCS statements, from concatenated 40-byte records.
 unsafe fn leanpcs_statements(
     data: *const u8,
@@ -675,6 +709,10 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     sphincs_count: usize,
     leanpcs_opening_proofs_data: *const u8,
     leanpcs_opening_proofs_len: usize,
+    leanpcs_merge_first: *const u8,
+    leanpcs_merge_first_count: usize,
+    leanpcs_merge_second: *const u8,
+    leanpcs_merge_second_count: usize,
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
@@ -689,8 +727,22 @@ pub unsafe extern "C" fn lpq_aggregate_create(
         )?;
         let leanpcs_opening_proofs =
             leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
-        let aggregate = lean_pq::aggregate(&children, &xmss, &sphincs, &leanpcs_opening_proofs)
-            .map_err(|e| e.to_string())?;
+        let merge = leanpcs_merge(
+            leanpcs_merge_first,
+            leanpcs_merge_first_count,
+            leanpcs_merge_second,
+            leanpcs_merge_second_count,
+        )?;
+        let aggregate = lean_pq::aggregate(
+            &children,
+            &xmss,
+            &sphincs,
+            &leanpcs_opening_proofs,
+            merge
+                .as_ref()
+                .map(|(first, second)| (first.as_slice(), second.as_slice())),
+        )
+        .map_err(|e| e.to_string())?;
         put_handle(out, AggregateHandle(aggregate));
         Ok(())
     })
@@ -710,6 +762,10 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     sphincs_claim_count: usize,
     leanpcs_opening_proofs_data: *const u8,
     leanpcs_opening_proofs_len: usize,
+    leanpcs_merge_first: *const u8,
+    leanpcs_merge_first_count: usize,
+    leanpcs_merge_second: *const u8,
+    leanpcs_merge_second_count: usize,
     leanpcs_statement_records: *const u8,
     leanpcs_statement_count: usize,
     out: *mut *mut AggregateHandle,
@@ -732,6 +788,12 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
         )?;
         let leanpcs_opening_proofs =
             leanpcs_opening_proofs(leanpcs_opening_proofs_data, leanpcs_opening_proofs_len)?;
+        let merge = leanpcs_merge(
+            leanpcs_merge_first,
+            leanpcs_merge_first_count,
+            leanpcs_merge_second,
+            leanpcs_merge_second_count,
+        )?;
         let leanpcs_statements =
             leanpcs_statements(leanpcs_statement_records, leanpcs_statement_count)?;
         let aggregate = lean_pq::aggregate_only(
@@ -741,6 +803,9 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
             &xmss_claims,
             &sphincs_claims,
             &leanpcs_opening_proofs,
+            merge
+                .as_ref()
+                .map(|(first, second)| (first.as_slice(), second.as_slice())),
             &leanpcs_statements,
         )
         .map_err(|e| e.to_string())?;
@@ -935,6 +1000,31 @@ pub unsafe extern "C" fn lpq_leanpcs_statement(
 ) -> c_int {
     ffi(|| {
         let statement = leanpcs::statement(&leanpcs_claims(claims, claims_len)?);
+        put_buffer(out, statement.map_err(|e| e.to_string())?.to_vec())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_claim_hash(
+    claim: *const u8,
+    claim_len: usize,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let claim = leanpcs::Claim::from_bytes(bytes(claim, claim_len, "claim")?)
+            .map_err(|e| e.to_string())?;
+        put_buffer(out, leanpcs::claim_hash(&claim).to_vec())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_leanpcs_statement_of_hashes(
+    hashes: *const u8,
+    hash_count: usize,
+    out: *mut LpqBuffer,
+) -> c_int {
+    ffi(|| {
+        let statement = leanpcs::statement_of_hashes(&leanpcs_hashes(hashes, hash_count)?);
         put_buffer(out, statement.map_err(|e| e.to_string())?.to_vec())
     })
 }

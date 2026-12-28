@@ -13,6 +13,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Data.ValNames.da_verify
+import LeanVM.Guest.Data.ValNames.«merge_lean_pcs_statements»
+import LeanVM.Guest.Fast.LogG
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.DecodeR.BytesLength
 public import LeanVM.Guest.Fast.Whir
@@ -56,9 +58,11 @@ witness `decWitN`, so its length is a sum of:
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2344` numbers a
   leanXMSS one, `6852` a leanSPHINCS one);
-* the raw leanPCS statement's claims, at most `LeanPcs.maxClaimsPerStatement`
+* the raw leanPCS statement's claims, at most `Node.maxRawLeanPcsClaims`
   (`guest_rawLeanPcsCapped`), each with its opening proof at most `913364` numbers
   (`length_encode_leanPcsOpeningProof_le`);
+* the merge's claim hashes, two lists of at most `LeanPcs.maxClaimsPerStatement` each, as many as
+  the call's hints say;
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `142`.
 -/
 
@@ -443,7 +447,7 @@ theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryIma
     have := hlt v (by simp only [List.mem_cons] at hv ⊢; tauto) _ (MF.counts v hv).2
       (MF.counts v hv).1
     omega
-  have hk : gLog (σ (.n (val% «main» "meta[9]"))) ≤ 32 := by rw [← lg_eq_gLog]; exact MF.kids.2
+  have hk : gLog (σ (.n (val% «main» "n_children"))) ≤ 32 := by rw [← lg_eq_gLog]; exact MF.kids.2
   have ht := MF.total.2
   have ht' := hlt (val% «main» "n_total_g") (by simp) _ ht MF.total.1
   have hx : gLog (σ (.n (val% «main» "lx_slots_g"))) = lg σ 0 + lg σ 1 := by
@@ -568,6 +572,29 @@ theorem length_leanPcsRaws_le {cap : ℕ}
   have := Nat.mul_le_mul_right 913364 hcap
   omega
 
+/-- The merge's claim hashes: two lists of at most `255`, `40` numbers a hash. -/
+theorem length_merge_le :
+    (encode (decWitN bytecode σ rd Vn cl).leanPcsMerge).length ≤ 20403 := by
+  show (encode (leanPcsMergeOf rd σ fun args ↦ LeanPcs.mergeHashesOf rd
+    (Vn (fn_idx% «merge_lean_pcs_statements») args []))).length ≤ _
+  unfold leanPcsMergeOf
+  split
+  · unfold LeanPcs.mergeHashesOf
+    dsimp only
+    generalize Vn (fn_idx% «merge_lean_pcs_statements») (mergeArgs rd σ) [] = τ
+    have hlt := fun x ↦ logGTWith_lt gLanes x (b := _root_.LeanPcs.maxClaimsPerStatement) (by decide)
+    simp only [logGTWith_gLanes] at hlt
+    have h255 : _root_.LeanPcs.maxClaimsPerStatement = 255 := rfl
+    have h0 := hlt (τ (.n (val% «merge_lean_pcs_statements» "m[0]")))
+    have h1 := hlt (τ (.n (val% «merge_lean_pcs_statements» "m[1]")))
+    rw [encode_some, List.length_cons, encode_prod, List.length_append,
+      length_encode_list_eq _ 40 fun h _ ↦ length_encode_bytes h,
+      length_encode_list_eq _ 40 fun h _ ↦ length_encode_bytes h]
+    simp only [List.length_map, List.length_range]
+    omega
+  · show 1 ≤ _
+    omega
+
 theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 1048609 := by
   have hsyms : ∀ i h, (dvSymsPN σ' Vn i h).length = 128 := by
     intro i h
@@ -618,12 +645,13 @@ theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NF
       (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P)
     (hcap : (decWitN bytecode σ rd Vn cl).leanPcsClaims.length ≤ cap) :
     (encode (⟨decIv σ, decStmt σ rd, decWitN bytecode σ rd Vn cl⟩ : Decoding)).length ≤
-      1048850 + 32 * (160 + P) + 913364 * cap + 11997 * M := by
+      1069253 + 32 * (160 + P) + 913364 * cap + 11997 * M := by
   have h1 := length_children_le bytecode rd σ Vn cl hc hp
   have h2 := length_xmssRaws bytecode rd σ Vn cl
   have h3 := length_sphincsRaws bytecode rd σ Vn cl
   have h6 := length_leanPcsRaws_le bytecode rd σ Vn cl hcap
   have h4 := length_daMatrix_le bytecode rd σ Vn cl
+  have h7 := length_merge_le bytecode rd σ Vn cl
   have h5 := length_hints bytecode rd σ Vn cl
   have hst := length_decStmt_le σ rd hc
   have hx := hc.rawX
@@ -680,7 +708,7 @@ public theorem kid_scalars_le (hD : DecoderObligations) {input : PublicInput} {t
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
 has at most `outBound κ = 40171602 + 11997 · 2^κ` numbers. Each child's proof is at most
 `24 * 4096 + 569136` bytes: the deferring verifier's typed run accepts what the child's frame read
-(`guest_children_typed`). The raw leanPCS statement has at most `LeanPcs.maxClaimsPerStatement`
+(`guest_children_typed`). The raw leanPCS statement has at most `Node.maxRawLeanPcsClaims`
 claims (`guest_rawLeanPcsCapped`). -/
 public theorem encode_decode_length_le (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
@@ -716,7 +744,7 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     exact hb
   have hcap := guest_rawLeanPcsCapped hD hv
   rw [hN] at hcap ⊢
-  have h16 : LeanPcs.maxClaimsPerStatement = 16 := rfl
+  have h16 : LeanVM.Node.maxRawLeanPcsClaims = 16 := rfl
   exact (length_decoding_le _ _ _ _ _ hc hp hcap).trans (by unfold outBound; omega)
 
 /-! ## The decoder's specification -/

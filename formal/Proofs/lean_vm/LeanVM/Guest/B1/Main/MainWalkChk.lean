@@ -41,8 +41,8 @@ theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.S
     mLeaf.all Main.Stmt.straight = true ∧ mAgg.all Main.Stmt.straight = true ∧
     mPost.all Main.Stmt.straight = true := by decide +kernel
 
-theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s49#1"), (val% «main» "s50#1"), (val% «main» "s51#1"), (val% «main» "s56#1"), (val% «main» "s57#1"), (val% «main» "s59#1"), (val% «main» "pin#1"), (val% «main» "s69#1")]) = true ∧ mDa.all (mKind []) = true ∧
-    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s69#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
+theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s49#1"), (val% «main» "s50#1"), (val% «main» "s51#1"), (val% «main» "s56#1"), (val% «main» "s57#1"), (val% «main» "s59#1"), (val% «main» "pin#1"), (val% «main» "s69#1"), (val% «main» "merge_guard")]) = true ∧ mDa.all (mKind []) = true ∧
+    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s69#1"), (val% «main» "merge_guard")]) = true ∧ mLeaf.all (mKind []) = true ∧
     mAgg.all (mKind []) = true ∧ mPost.all (mKind []) = true := by decide +kernel
 
 theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» "lx_table"), .inr (.n (val% «main» "lx_table_size"))),
@@ -83,13 +83,14 @@ theorem mDa_calls : mDa.filterMap Main.Stmt.callS =
 theorem mDaZ_calls : mDaZ.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
-    [(some (.n (val% «main» "s69#1")), fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "meta[9]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], []),
-      (some (.n (val% «main» "s69#1")), fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [])] := by decide +kernel
+    [(some (.n (val% «main» "s69#1")), fn_idx% «main_loop7», [.n (val% «main» "s69#2"), .n (val% «main» "n_children"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "pc_table"), .n (val% «main» "pc_slots_g"), .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi")], []),
+      (some (.n (val% «main» "s69#1")), fn_idx% «main_loop8», [.n (val% «main» "s71#2"), .n (val% «main» "n_children"), .n (val% «main» "child_pi"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], []),
+      (some (.n (val% «main» "merge_guard")), fn_idx% «main_loop9», [.n (val% «main» "merge_one"), .n (val% «main» "n_merge"), .n (val% «main» "pc_last_g"), .n (val% «main» "merge_marks"), .n (val% «main» "child_marks_g"), .n (val% «main» "pc_table"), .n (val% «main» "merge_tabs")], [])] := by decide +kernel
 
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem mAgg_calls : mAgg.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[9]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [])] := by decide +kernel
+    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "n_children"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt")], [])] := by decide +kernel
 
 theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
     [(none, fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "pd_0"), .n (val% «main» "pd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],

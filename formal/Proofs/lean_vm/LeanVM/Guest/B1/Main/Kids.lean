@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Digest.Range
 # The coverage marks
 
 The writers of the claim tables' marks are indexed by `m < T`: the raw leanXMSS signatures (`m < RX`), the raw
-leanSPHINCS ones (`RX ≤ m < RX + RS`), the raw leanPCS statement (`RX + RS ≤ m < RX + RS + RP`), and child
+leanSPHINCS ones (`RX ≤ m < RX + RS`), the raw leanPCS statement and the merge (`RX + RS ≤ m < RX + RS + RP`), and child
 `c`'s entries, from its base `a c`: its leanXMSS claims, then its leanSPHINCS ones, then its leanPCS statements
 (`Segs`). What the three tables share is stated once, over a region `r ≤ 2` (`byRegion`, `regionLo`): a raw
 check of region `r` (`Segs.raw`), an entry of a child's list of region `r` (`Segs.entry`), and every writer is
@@ -726,7 +726,7 @@ theorem kidList_of_out {rd : Reader} {table base base' limit d0 d1 : E} {n : ℕ
 /-- **Each child's records**, given `child_claim_list_digest`'s statement. -/
 theorem kid_rec {rd : Reader} (hm : MemOk rd)
     (hccl : Digest.child_claim_list_digest_sound_Spec) {σ : Val} (MF : MainFacts C rd σ) :
-    ∀ c < lg σ 9, ∃ k : KidRec, KidOk C rd σ c k := by
+    ∀ c < lg σ 10, ∃ k : KidRec, KidOk C rd σ c k := by
   intro c hc
   obtain ⟨p0, p1, ⟨base, cx0, cx1, cs0, cs1, cp0, cp1, d0, d1, ex, es, ep, hb, hex, hes, hep, hcx,
     hcs, hcp, hd0, hd1, hsd, hp0, hp1, hnext⟩, hsub⟩ := MF.children c hc

@@ -11,8 +11,7 @@ module
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainHonestE
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Main.RawLeanPcsPops
-public import LeanVM.Guest.B1.Main.RawLeanPcsE
+public import LeanVM.Guest.B1.Main.RawLeanPcsAt
 import LeanVM.Guest.B1.Common.Find
 import Clean.Circuit.Explicit
 
@@ -121,12 +120,12 @@ theorem mainGoalRawSRE (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
 
 /-- **`MainGoalsRE.rawS`**, `q` popping the raw leanSPHINCS signatures' entries. -/
 theorem mainGoalsRE_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
-    {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
+    {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).withExact.P3
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).withExact.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun h0 =>
   (mainGoalRawSRE hn hl hS.rawS h0).mono le_rfl fun rd t h => ⟨h.1.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]
@@ -134,18 +133,11 @@ theorem mainGoalsRE_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s
 
 /-! ## `main_loop5`, every node exact -/
 
-/-- **`LpFrom`, the callees' predicates weakened.** -/
-theorem LpFrom.mono {slot : ℕ → ℕ} {Pps Qps : ℕ → Tree → Prop} (h : ∀ j t, Pps j t → Qps j t) :
-    ∀ m j (t : Tree), LpFrom slot Pps m j t → LpFrom slot Qps m j t
-  | 0, _, _, h' => h'.elim
-  | m + 1, j, _, ⟨σ, bufs, ks, e, ho, hK⟩ =>
-    ⟨σ, bufs, ks, e, ho, kidsT_imp hK (.cons (h j) (.cons (LpFrom.mono h m (j + 1)) .nil))⟩
-
 /-- **Raw leanPCS statement `i`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawPD_slot {i : ℕ} (hi : i < (hRawP s w).length) :
     (slotsOf (pPlan s w)).getD i 0 = (pPlan s w).directSlots.getD i 0 := by
-  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.leanPcs ((hRawP s w).map (·.1))
-    (w.children.map (·.statement.claims.leanPcs)) (k := i) (by simpa using hi)
+  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.leanPcs ((hRawP s w).map (·.1) ++ w.mergedLeanPcs.toList)
+    (w.children.map (·.statement.claims.leanPcs)) (k := i) (by simp only [List.length_append, List.length_map]; omega)
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
 /-- **`MainGoalsRE.rawP`**: `main_loop5` on an honest run within its words, from `verify_lean_pcs_statement`'s
@@ -153,15 +145,18 @@ completeness `hLeanPcsC`: each statement's tree of `T` on its claims within `B` 
 the honest pushes' raw leanPCS segment, every node exact. -/
 theorem mainGoalsRE_rawP {T : List OpenedLeanPcsClaim → Tree → Prop} {B : List OpenedLeanPcsClaim → ℕ}
     (hLeanPcsC : LeanPcs.LeanPcsCompleteW fs cert Hints.leanPcsStatementHints T B)
-    (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ}
-    {Pvs : ℕ → Tree → Prop} {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w)
+    (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ} {Bv Bm : ℕ → ℕ}
+    {Pvs Pms : ℕ → Tree → Prop} {q : MainPops} (hq : ∀ rd, q.pr rd = pRawPops s w)
     (h0 : (hm fs fp iv s w).nrp ≠ 0) :
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w) ((hm fs fp iv s w).lpArgs 1) (Returns [])
-      (mainPredsHP fs SB SK (fun j => B (hWj s w j)) Bv (fun j => T (hWj s w j)) Pvs iv s w q).withExact.Pr
-      (mainBsH fs SB SK (fun j => B (hWj s w j)) Bv s w).Br := by
+      (mainPredsHP fs SB SK (fun j => B (hWj s w j)) Bv Bm (fun j => T (hWj s w j)) Pvs Pms iv s w q).withExact.Pr
+      (mainBsH fs SB SK (fun j => B (hWj s w j)) Bv Bm s w).Br := by
   have hpos : 0 < (hRawP s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawP s w).length ≤ rP s w := pRaw_le hl.leanPcsStatementsHeld
+  have hnl : (hRawP s w).length ≤ rP s w := by
+    have := pRaw_le hl.leanPcsStatementsHeld
+    show w.rawLeanPcs.length ≤ s.claims.leanPcs.length + (pPlan s w).duplicates.length
+    omega
   have hwj : ∀ j < (hRawP s w).length, (rawPD fs fp hn (hRawP s w)[0]).wj j = hWj s w j := fun j hj => by
     rw [hWj_of_lt hj]
     exact congrArg Prod.snd (List.getD_eq_getElem _ _ hj)
@@ -169,7 +164,9 @@ theorem mainGoalsRE_rawP {T : List OpenedLeanPcsClaim → Tree → Prop} {B : Li
       (fun rd j t => (T (hWj s w j) t ∧ SameStreams (t.pops coreProgram rd) (Hints.leanPcsStatementHints (hWj s w j))) ∧
         t.Every (ExactAt coreProgram rd)) (fun j => B (hWj s w j)) := by
     intro j hj
-    have h := rawLeanPcsGoalsTBR_of_complete hLeanPcsC (rawPD fs fp hn (hRawP s w)[0]) j hj
+    have h := rawLeanPcsGoalsTBR_of_complete hLeanPcsC (rawPD fs fp hn (hRawP s w)[0])
+      (fun j hj => by rw [hwj j hj, hWj_of_lt hj, rawLeanPcs_snd (List.getElem_mem hj)]; exact leanPcsClaims_le hl)
+      j hj
     beta_reduce at h ⊢
     rw [hwj j hj] at h
     exact h
@@ -182,14 +179,15 @@ theorem mainGoalsRE_rawP {T : List OpenedLeanPcsClaim → Tree → Prop} {B : Li
     rw [← lastG_eq hP1, MainIn.lpArgs, hm_tabsW, hTab, pow_add (a := gen) (etB (mK0 (hData iv s w) fs fp))]
     rfl
   rw [e]
-  have hlen := plan_raw_length s.claims.leanPcs (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))
-  rw [List.length_map] at hlen
+  have hlen : (pPlan s w).directSlots.length = (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList).length :=
+    plan_raw_length _ _ _
+  rw [List.length_append, List.length_map] at hlen
   refine h.monoValid fun rd _ _ t rets _ hv htot hT => ⟨⟨⟨?_, htot⟩, ?_⟩, ?_⟩
-  · exact LpFrom.mono (fun _ _ h => h.1.1) _ _ t hT
+  · exact SlotFrom.mono (fun _ _ h => h.1.1) _ _ t hT
   · rw [hq]
-    exact lpFrom_pops_honest (hRawP s w) (pPlan s w).directSlots hlen.ge (fun i hi => rawPD_slot hi)
+    exact lpFrom_pops_honest (hRawP s w) (pPlan s w).directSlots (by show w.rawLeanPcs.length ≤ _; omega) (fun i hi => rawPD_slot hi)
       (fun i hi t ht => by rw [← hWj_of_lt hi]; exact ht.1.2) (by omega) rfl hv hT
-  · exact lpFrom_every (fun _ _ h => h.2) _ _ t _ _ hv hT
+  · exact slotFrom_every lp_is (fun _ _ h => h.2) _ _ t _ _ hv hT
 
 end
 end LeanVM.Guest.B1.Main

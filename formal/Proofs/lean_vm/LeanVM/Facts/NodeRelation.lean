@@ -56,18 +56,39 @@ theorem NodeRelation.deferredClaimBatched (h : NodeRelation bytecode iv statemen
 
 /-! ## The leanPCS statements held -/
 
+/-- Hashes with a statement are `1` to `LeanPcs.maxClaimsPerStatement`. -/
+theorem _root_.LeanVM.LeanPcs.length_of_statementOfHashes_eq_some {hashes : List LeanPcs.ClaimHash}
+    {s : LeanPcs.Statement} (h : LeanPcs.statementOfHashes hashes = some s) :
+    1 ≤ hashes.length ∧ hashes.length ≤ LeanPcs.maxClaimsPerStatement := by
+  unfold LeanPcs.statementOfHashes LeanPcs.statementOfHashesWith at h
+  split at h
+  · rename_i hc
+    simpa using hc
+  · cases h
+
+private theorem mapM_id_eq {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
+  | [] => rfl
+  | a :: l => by rw [List.mapM_cons, mapM_id_eq f l]; rfl
+
 /-- A list of claims with a statement has `1` to `LeanPcs.maxClaimsPerStatement` claims. -/
 theorem _root_.LeanVM.LeanPcs.length_of_statement_eq_some {claims : List Bytes}
     {s : LeanPcs.Statement} (h : LeanPcs.statement claims = some s) :
     1 ≤ claims.length ∧ claims.length ≤ LeanPcs.maxClaimsPerStatement := by
-  unfold LeanPcs.statement LeanPcs.statementWith at h
+  have e : LeanPcs.statement claims = (Id.run (LeanPcs.statementOfHashesWith (M := Id) keccakF1600
+      (claims.map (LeanPcs.claimHashWith (M := Id) keccakF1600)))).map LeanPcs.bytes40 := by
+    unfold LeanPcs.statement LeanPcs.statementWith
+    rw [mapM_id_eq]
+    rfl
+  rw [e] at h
+  unfold LeanPcs.statementOfHashesWith at h
   split at h
-  · assumption
+  · rename_i hc
+    simpa using hc
   · cases h
 
 /-- No claims have no statement. -/
 theorem _root_.LeanVM.LeanPcs.statement_nil : LeanPcs.statement [] = none := by
-  unfold LeanPcs.statement LeanPcs.statementWith
+  unfold LeanPcs.statement LeanPcs.statementWith LeanPcs.statementOfHashesWith
   rfl
 
 /-- **A witness's raw leanPCS statement, with its claims**: the statement of the witness's claims'
@@ -121,11 +142,47 @@ theorem LeanPcsStatementsHeld.raw_verify (h : LeanPcsStatementsHeld statement wi
   rw [NodeWitness.snd_of_mem_rawLeanPcs hraw]
   exact h.1
 
+/-- A witness has one merge at most. -/
+theorem NodeWitness.length_leanPcsMerge_le (witness : NodeWitness) : witness.leanPcsMerge.toList.length ≤ 1 := by
+  cases witness.leanPcsMerge <;> simp
+
+/-- A witness merges into one statement at most, and only with a merge. -/
+theorem NodeWitness.length_mergedLeanPcs_le (witness : NodeWitness) :
+    witness.mergedLeanPcs.toList.length ≤ witness.leanPcsMerge.toList.length := by
+  unfold NodeWitness.mergedLeanPcs
+  cases witness.leanPcsMerge <;> simp [Option.toList]
+  split <;> simp
+
+/-- **A merged statement is that of its merge's two lists of claim hashes**, the first's then the
+second's. -/
+theorem NodeWitness.merge_of_mergedLeanPcs (h : witness.mergedLeanPcs.toList.length ≠ 0) :
+    ∃ h₁ h₂ st, witness.leanPcsMerge = some (h₁, h₂) ∧ witness.mergedLeanPcs = some st ∧
+      LeanPcs.statementOfHashes (h₁ ++ h₂) = some st := by
+  obtain ⟨st, hst⟩ : ∃ st, witness.mergedLeanPcs = some st := by
+    cases h' : witness.mergedLeanPcs with
+    | none => simp [h'] at h
+    | some st => exact ⟨st, rfl⟩
+  obtain ⟨⟨h₁, h₂⟩, hm⟩ : ∃ m, witness.leanPcsMerge = some m := by
+    cases h' : witness.leanPcsMerge with
+    | none => simp [NodeWitness.mergedLeanPcs, h'] at hst
+    | some m => exact ⟨m, rfl⟩
+  exact ⟨h₁, h₂, st, hm, hst, by simpa [NodeWitness.mergedLeanPcs, hm] using hst⟩
+
+/-- A merge's statements are entries of the children's lists, and their claims make a statement. -/
+theorem LeanPcsStatementsHeld.merge (h : LeanPcsStatementsHeld statement witness)
+    {merge : List LeanPcs.ClaimHash × List LeanPcs.ClaimHash}
+    (hm : merge ∈ witness.leanPcsMerge) :
+    witness.mergedLeanPcs.isSome ∧ ∀ hashes ∈ [merge.1, merge.2],
+      ∃ s ∈ (witness.children.map (·.statement.claims.leanPcs)).flatten,
+        LeanPcs.statementOfHashes hashes = some s :=
+  h.2.1 merge hm
+
 theorem LeanPcsStatementsHeld.isSubMultiset (h : LeanPcsStatementsHeld statement witness) :
     IsSubMultiset statement.claims.leanPcs (witness.rawLeanPcs.map (·.1) ++
-      (witness.children.map (·.statement.claims.leanPcs)).flatten) := by
+      witness.mergedLeanPcs.toList ++
+        (witness.children.map (·.statement.claims.leanPcs)).flatten) := by
   rw [NodeWitness.rawLeanPcs_map_fst]
-  exact h.2
+  exact h.2.2
 
 end
 

@@ -210,6 +210,7 @@ def program : List (String × List GFn) := [
   ("child_claim_list_mono", [childClaimListMono] ++ (List.range 17).map childClaimListMonoLast),
   ("lean_pcs_claim_opening_proof", [leanPcsClaimOpeningProof]),
   ("verify_lean_pcs_statement", [verifyLeanPcsStatement]),
+  ("merge_lean_pcs_statements", [mergeLeanPcsStatements]),
   ("da_verify", [daVerify, daLevels 32 5]),
   ("da_weights", [daWeights, daExpand 6 7]),
   ("da_pad", [daPad]),

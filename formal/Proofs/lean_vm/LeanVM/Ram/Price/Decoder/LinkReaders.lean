@@ -163,8 +163,8 @@ The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC
 walks `kidOutsKC`, the witness `decWitRC`), on the dictionary the replay of a valid execution of
 the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`, the decoder's
 obligations holding. **`readers_le`**: together at most
-`readersConst + 110·Dl + readersWord·2^κ + P`, `2^κ` the memory's words, `P` a bound on the raw
-leanPCS statements' price (a hypothesis):
+`readersConst + 112·Dl + readersWord·2^κ + P + Mg`, `2^κ` the memory's words, `P` and `Mg` bounds on
+the raw leanPCS statements' and the merge's prices (hypotheses):
 
 * the replay keeps the tables (`ReplayOK.replay`), so a word costs `1086`, a logarithm `306` and
   the fallback's price (`readOK_replayDict`);
@@ -469,7 +469,7 @@ variable [LeanVM.Guest.Compiled.Cpl.GuestChecks]
 it. -/
 theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     {c : ℕ} (hc : c < gLogR (replayDict t) dlFallback
-      (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) :
+      (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) :
     KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
       (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
   obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_empty tagLanes)
@@ -478,7 +478,7 @@ theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution gue
 
 /-- **The readers' prices on a valid execution**, the decoder's obligations holding, the fallback
 logarithm priced at most `Dl`, the children's walks from a bytecode's length `n`, the raw leanPCS
-statement's claims at most `P`. -/
+statement's claims at most `P`, the merge's claim hashes at most `Mg`. -/
 theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     (pdl₀ : K → ℕ) {Dl : ℕ} (hdl : ∀ x, pdl₀ x ≤ Dl) {n : ℕ} (hn : n < 2 ^ 64) {P : ℕ}
     (hP : rawLeanPcsClaimsRC.price cellTabs (replayDict t) t.memory
@@ -486,17 +486,25 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
       (gLogR (replayDict t) dlFallback
           (mw cellTabs (replayDict t) t.memory (val% «main» "meta[2]")) +
         gLogR (replayDict t) dlFallback
-          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]"))) ≤ P) :
+          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]"))) ≤ P) {Mg : ℕ}
+    (hMg : mergeOptRC.price cellTabs (replayDict t) t.memory
+      dlFallback pdl₀ (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
+      (gLogR (replayDict t) dlFallback
+          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[2]")) +
+        gLogR (replayDict t) dlFallback
+          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]")) +
+        gLogR (replayDict t) dlFallback
+          (mw cellTabs (replayDict t) t.memory (val% «main» "meta[8]"))) ≤ Mg) :
     decIvRC.price cellTabs (replayDict t) t.memory +
         decStmtRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ +
         kidOutsKC.price cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback pdl₀
           (gLogR (replayDict t) dlFallback
-            (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0 +
+            (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0 +
         decWitRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀
           (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
             (gLogR (replayDict t) dlFallback
-              (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0) ≤
-      readersConst + 110 * Dl + readersWord * 2 ^ t.logMemorySize + P := by
+              (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0) ≤
+      readersConst + 112 * Dl + readersWord * 2 ^ t.logMemorySize + P + Mg := by
   have hκ := logMemorySize_le hv
   have hR := readOK_replayDict hv hdl
   have hT := cellTabs_small
@@ -513,7 +521,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     ← gLogR_replayDict hv (val% «main» "meta[2]"),
     ← gLogR_replayDict hv (val% «main» "meta[5]"),
     ← gLogR_replayDict hv (val% «main» "meta[8]"),
-    ← gLogR_replayDict hv (val% «main» "meta[9]")] at hc
+    ← gLogR_replayDict hv (val% «main» "n_children")] at hc
   rw [← gLogR_replayDict hv (val% «main» "lx_slots_g"),
     ← gLogR_replayDict hv (val% «main» "lean_sphincs_slots_g"),
     ← gLogR_replayDict hv (val% «main» "pc_slots_g"),
@@ -535,20 +543,20 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   -- the children's walks
   have hlen := length_kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
     (gLogR (replayDict t) dlFallback
-      (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0
+      (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0
   have ek := kidOutsK_price_le hR hT hW t.memory hn
     (gLogR (replayDict t) dlFallback
-      (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0 (by omega)
+      (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0 (by omega)
     fun c' _ hc' ↦ kidFit_replayDict hD hv (by omega)
   have e3 := decWit_le hR hT t.memory
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback
-        (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0)
-    (by rw [hlen]; omega) hrg hP
+        (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0)
+    (by rw [hlen]; omega) hrg hP hMg
   -- the witness's sizes
   have hmono : ∀ j, 0 ≤ j → j < 0 + (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory
       dlFallback (gLogR (replayDict t) dlFallback
-        (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0).length →
+        (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0).length →
       gLogR (replayDict t) dlFallback (wordR (replayDict t) t.memory
           ((mw cellTabs (replayDict t) t.memory (val% «main» "written")).limb 0 *
             addressOfIndex j)) ≤
@@ -557,7 +565,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
             addressOfIndex (j + 1))) := fun j _ hj ↦ by
     rw [hlen] at hj
     rw [gLogR_cell_replayDict hv, gLogR_cell_replayDict hv]
-    exact written_mono hD hv (by rw [← gLogR_replayDict hv (val% «main» "meta[9]")]; omega)
+    exact written_mono hD hv (by rw [← gLogR_replayDict hv (val% «main» "n_children")]; omega)
   have hk := kidClaims_le_size cellTabs (replayDict t) t.memory dlFallback
     (regionsR cellTabs (replayDict t) t.memory dlFallback).1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1
@@ -589,14 +597,14 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback
-        (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0) 0) = kc at *
+        (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0) 0) = kc at *
   generalize kidLeanPcsClaims (kidsR cellTabs (replayDict t) t.memory dlFallback
     (regionsR cellTabs (replayDict t) t.memory dlFallback).1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2.2
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback
-        (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))) 0) 0) = kp at *
+        (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))) 0) 0) = kp at *
   generalize 2 ^ t.logMemorySize = M at *
   generalize gLogR (replayDict t) dlFallback
     (mw cellTabs (replayDict t) t.memory (val% «main» "lx_slots_g")) = nx at *
@@ -605,7 +613,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
   generalize gLogR (replayDict t) dlFallback
     (mw cellTabs (replayDict t) t.memory (val% «main» "pc_slots_g")) = np at *
   generalize gLogR (replayDict t) dlFallback
-    (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]")) = nk at *
+    (mw cellTabs (replayDict t) t.memory (val% «main» "n_children")) = nk at *
   generalize gLogR (replayDict t) dlFallback
     (mw cellTabs (replayDict t) t.memory (val% «main» "meta[2]")) = n2 at *
   generalize gLogR (replayDict t) dlFallback

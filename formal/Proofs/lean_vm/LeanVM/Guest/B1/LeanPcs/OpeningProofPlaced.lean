@@ -60,16 +60,7 @@ def LeanPcsClaimPlaced (cert : FnId → V → ℕ) : Prop :=
       (Returns []) (claimShp n)
       (LeanVM.Guest.Prover.leanPcsClaimHints n claim.encode)
 
-/-! ## A placed lemma's bound, a run's word -/
-
-/-- **A placed lemma at its shape's bound.** -/
-theorem PlacedAt.at {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
-    {S : Shp} {ps : List Pop} {v : ℕ} (h : PlacedAt cert f Lin args Out S ps)
-    (hv : S.eval true wcertOf Deployed.fs = some v) :
-    CompleteAtDTBR Deployed.fs cert 16 f Lin args Out (PlacedT S ps) v := by
-  obtain ⟨v', hv', hc⟩ := h
-  obtain rfl : v' = v := Option.some.inj (hv'.symm.trans hv)
-  exact hc
+/-! ## A run's word -/
 
 /-! ## The body -/
 

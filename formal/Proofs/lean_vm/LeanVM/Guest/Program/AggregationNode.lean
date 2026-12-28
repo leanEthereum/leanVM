@@ -113,6 +113,16 @@ guest_fn aggregateClaims (nChildrenG childPi childFresh childCarried deferStmt :
     deferStmt[GEN ^ k] := bcPoint[GEN ^ k]
   deferStmt[GEN ^ DEFER_STMT_BC_VALUE] := bytecodeStar
 
+/-- The slot of a leanPCS statement the node proves itself, at an offset into the leanPCS region hinted in the stream `name`, marked `mark`. The statement's check writes its 40 bytes, three cells. The writer owns its slot's five claim cells: the last two are zero. -/
+inline_fn leanPcsOwnSlot (table lastG : Word) (mark : Ex) (name : String) : Word := do
+  let offHint ← hint_witness name
+  assert log offHint ≤ log lastG
+  let slot ← val (table * offHint)
+  for c in [3:CLAIM_CELLS] do
+    slot[GEN ^ c] := 0
+  slot[GEN ^ CLAIM_CELLS] := mark
+  return slot
+
 /-- The duplicate slots of a list's table, g^dups of them after its g^n declared entries: they ride the same table but outside the hashed prefix. Each one's cells are hinted. -/
 inline_fn dupSlots (table nG dupsG : Word) : Unit := do
   for xd in mul_range 1 dupsG carrying table, nG do
@@ -120,7 +130,7 @@ inline_fn dupSlots (table nG dupsG : Word) : Unit := do
     hint_witness dup[0:CLAIM_CELLS] "dup_claims"
 
 set_option maxHeartbeats 4000000 in
-/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, at most one leanPCS statement (n_raw_lean_pcs) and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A leanPCS statement is verified by the opening proofs of its claims. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
+/-- One node of an aggregation tree: n_raw_lean_xmss leanXMSS signatures, n_raw_lean_sphincs leanSPHINCS signatures, at most one leanPCS statement (n_raw_lean_pcs), at most one merge of two leanPCS statements its children attest (n_merge_lean_pcs) and n_children sub-proofs OF THIS SAME BYTECODE. A claim of either scheme is a public key and the message it signed, and each signature is verified against the claim in its own coverage slot; a leanXMSS signature carries its own leaf index. A raw leanPCS statement is verified by the opening proofs of its claims, a merged one by its two statements' claim hashes. The node publishes at most one DA digest: that of the blob matrix it checks, or one of its children's, or none.
 
 The declared lists are what the node publishes; the duplicate slots absorb claims a child covers that the set does not declare. The coverage table is one region per list, each its declared entries then its own duplicates:
 
@@ -130,7 +140,7 @@ so one range check per write keeps each writer inside its own region: that is wh
 
 Takes nothing: everything is advice from the witness streams, and the node's statement, two words, must equal the public input. -/
 guest_fn main : Unit := do
-  let meta_ ← B.stackBuf 11
+  let meta_ ← B.stackBuf 12
   hint_witness meta_ "meta"  -- every count in the exponent
   let nLxG := meta_[0]
   let nXdupG := meta_[1]
@@ -141,12 +151,14 @@ guest_fn main : Unit := do
   let nPcG := meta_[6]
   let nPdupG := meta_[7]
   let nRawPG := meta_[8]
-  let nChildrenG := meta_[9]
-  let nDirectDaG := meta_[10]
+  let nMergePG := meta_[9]
+  let nChildrenG := meta_[10]
+  let nDirectDaG := meta_[11]
   -- A run writes the jump tables of a kind of raw check, or those for children, only if it has raw checks of the kind, or children.
   B.guardLoops nRawXG
   B.guardLoops nRawSG
   B.guardLoops nRawPG
+  B.guardLoops nMergePG
   B.guardLoops nChildrenG
   assert_gpow nLxG
   assert_gpow nXdupG
@@ -157,6 +169,7 @@ guest_fn main : Unit := do
   assert_gpow nPcG
   assert_gpow nPdupG
   assert log nRawPG < 2
+  assert log nMergePG < 2
   assert log nChildrenG < MAX_RECURSIONS + 1
   assert log nDirectDaG < 2
   let lxSlotsG ← val (nLxG * nXdupG)
@@ -181,7 +194,7 @@ guest_fn main : Unit := do
   let writtenSize : Shifted := ⟨nChildrenG, 1⟩
   -- ---- the claim lists ----
   let gSquares ← exponentTables.call
-  -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. A writer's offset is into its own list's table; the marks count over one space: raw leanXMSS, raw leanSPHINCS, raw leanPCS, then each child's lists.
+  -- One table per list: its declared entries (strictly sorted, checked by the outer verifier, which holds them) followed by its own duplicate slots. A writer's offset is into its own list's table; the marks count over one space: raw leanXMSS, raw leanSPHINCS, raw leanPCS, the merge, then each child's lists.
   --
   -- Each list's digest is a plain hash of its entries, 80 bytes each, its padding binding its length; the statement carries the three digests side by side.
   let lxTable ← B.heapBufDyn lxTableSize
@@ -216,13 +229,7 @@ guest_fn main : Unit := do
     verifyLeanSphincs slot tabs
   -- At most one raw statement.
   for xp in mul_range 1 nRawPG carrying pcLastG, pcMarks, pcTable, tabs do
-    let offHint ← hint_witness "lean_pcs_raw_index"
-    assert log offHint ≤ log pcLastG
-    let slot ← val (pcTable * offHint)
-    -- The statement's check writes its 40 bytes, three cells. The writer owns its slot's five claim cells: the last two are zero.
-    for c in [3:CLAIM_CELLS] do
-      slot[GEN ^ c] := 0
-    slot[GEN ^ CLAIM_CELLS] := pcMarks * xp
+    let slot ← leanPcsOwnSlot pcTable pcLastG (pcMarks * xp) "lean_pcs_raw_index"
     verifyLeanPcsStatement.call slot tabs
   -- A leanPCS slot holds a statement's 40 bytes, its fifth lane alone in the third cell, then 40 zero bytes. This pins what follows the 40 bytes in every slot, so in those a child covers.
   for xs in mul_range 1 pcSlotsG carrying pcTable do
@@ -248,7 +255,7 @@ guest_fn main : Unit := do
   let childFresh ← B.heapBufDyn childFreshSize
   let childCarried ← B.heapBufDyn childCarriedSize
   let written ← B.heapBufDyn (← val writtenSize)  -- loop-carried next mark, one per child
-  written[GEN ^ 0] := pcMarks * nRawPG
+  written[GEN ^ 0] := pcMarks * nRawPG * nMergePG
   for xc in mul_range 1 nChildrenG carrying written, lxTable, lxSlotsG, leanSphincsTable, leanSphincsSlotsG, pcTable, pcSlotsG, childCarried, daDigests, iv0, iv1, childPi do
     let base ← val written[xc]
     -- The child's three list lengths, then its three lists, rebuilt from THIS node's tables through hinted indices: everything hinted there is pinned by the list digests, which the child's statement carries, so a lie about any of it changes the public input its proof has to satisfy.
@@ -279,6 +286,12 @@ guest_fn main : Unit := do
   for xc in mul_range 1 nChildrenG carrying childPi, iv0, iv1, gSquares, childFresh do
     let pi ← val (xc * xc)
     verifySub.call childPi[pi] childPi[pi * GEN] iv0 iv1 gSquares (childFresh * xc ^ DEFER_SIZE)
+  -- At most one merged statement, of two its children attest, read once the children's loops have written them: its mark follows the raw statement's, and the children's follow it.
+  let mergeMarks ← val (pcMarks * nRawPG)
+  let childMarksG ← val (mergeMarks * nMergePG / MARK)
+  for xm in mul_range 1 nMergePG carrying pcLastG, mergeMarks, childMarksG, pcTable, tabs do
+    let slot ← leanPcsOwnSlot pcTable pcLastG (mergeMarks * xm) "lean_pcs_merge_index"
+    mergeLeanPcsStatements.call slot pcTable pcLastG childMarksG tabs
   -- The published DA digest: a child's or the node's own, its own if it has blobs.
   let daPick ← hint_witness "da_pick"
   assert log daPick ≤ log nChildrenG

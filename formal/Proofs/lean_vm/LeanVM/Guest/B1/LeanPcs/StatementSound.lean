@@ -17,7 +17,6 @@ import LeanVM.Guest.B1.LeanPcs.Walk
 import LeanVM.Core.Lemmas
 import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
-import Mathlib.Tactic.Ring
 
 /-!
 # `verify_lean_pcs_statement`, soundly
@@ -70,23 +69,6 @@ theorem GrindImage.memOk (h : GrindImage rd) : MemOk rd :=
   let ⟨κ, h11, h32, L, hL⟩ := h
   ⟨κ, by omega, h32, L, hL⟩
 
-/-- Two distinct powers of `g` do not add to zero. -/
-theorem gen_pow_add_ne {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) (hab : a ≠ b) :
-    gen ^ a + gen ^ b ≠ 0 :=
-  fun h ↦ hab (gen_pow_inj ha hb (e_add_eq_zero_iff.mp h))
-
-/-- **A counted loop's calls**: where a call at the counter `j < m` gives `P j` and, unless
-`j + 1 = m`, the call at `j + 1`, a call at `j` gives `P k` for every `j ≤ k < m`. -/
-theorem loop_calls {f : FnId} {m : ℕ} {P : ℕ → Prop} {A : ℕ → List E}
-    (step : ∀ j, j < m → C f (A j) [] → P j ∧ (j + 1 < m → C f (A (j + 1)) [])) :
-    ∀ d j, j + d = m → 0 < d → C f (A j) [] → ∀ k, j ≤ k → k < m → P k
-  | 0, _, _, hd, _, _, _, _ => absurd hd (Nat.lt_irrefl 0)
-  | d + 1, j, hjd, _, hc, k, hjk, hkm => by
-    obtain ⟨hp, hn⟩ := step j (by omega) hc
-    rcases Nat.eq_or_lt_of_le hjk with rfl | hlt
-    · exact hp
-    · exact loop_calls step d (j + 1) (by omega) (by omega) (hn (by omega)) k hlt hkm
-
 /-! ## What the assembly takes of its callees -/
 
 /-- **The callees' roles**, under a call relation `C` that unfolds at the frame map `V`: what the
@@ -96,13 +78,7 @@ structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
     C fn_idx% «lean_pcs_claim» [nsel, tabs, point, oodp, out] rets → rets = [] ∧
       ∀ i, leanPcsMinVars + i ≤ leanPcsMaxVars → nsel = gen ^ i → GrindImage rd → WinTabs rd tabs →
         ∃ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point oodp out claim
-  statement : ∀ hl slot ksel rets, C fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets → rets = [] ∧
-    ∀ k, 1 ≤ k → k ≤ leanPcsMaxClaims → ksel = gen ^ (k - 1) → ∀ hashes : List Bytes,
-      hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
-      (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
-      ReadsAt rd slot
-        (LeanVM.Guest.Prover.cellsOfBytes
-          (h40 statementTag (statementInput hashes) ++ List.replicate 8 0))
+  statement : StatementRole rd C
   tree : ∀ n i, 16 ≤ n → n ≤ 32 → i < levelCount n → TreeSoundW rd C V n i
   shape : ∀ i (hi : i < shapeFns.length) shape rets, C shapeFns[i] [shape] rets →
     rets = [0] ∧ ShapeAt rd shape (leanPcsMinVars + i)
@@ -249,10 +225,8 @@ place. -/
 theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl tabs : E} :
     ∀ j, j < m → C fn_idx% «verify_lean_pcs_statement_loop0» [gen ^ j, gen ^ m, hl, tabs] [] →
       ∀ k, j ≤ k → k < m → C fn_idx% «lean_pcs_claim_opening_proof» [hashPtr hl k, tabs] [] := by
-  intro j hj hc
   refine loop_calls (A := fun j ↦ [gen ^ j, gen ^ m, hl, tabs])
-    (P := fun k ↦ C fn_idx% «lean_pcs_claim_opening_proof» [hashPtr hl k, tabs] []) (fun j hj hc ↦ ?_)
-    (m - j) j (by omega) (by omega) hc
+    (P := fun k ↦ C fn_idx% «lean_pcs_claim_opening_proof» [hashPtr hl k, tabs] []) fun j hj hc ↦ ?_
   obtain ⟨hargs, hb⟩ := body_of hU stmtLoop_body hc
   generalize V fn_idx% «verify_lean_pcs_statement_loop0» [gen ^ j, gen ^ m, hl, tabs] [] = σ
     at hargs hb
@@ -264,7 +238,7 @@ theorem stmtLoop_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32) {hl ta
   obtain ⟨mP2, mP4, mP5, mPtr, hcall, cStep, mStep, aCond, cNext, mNext, -, hnext, -⟩ := hb
   refine ⟨?_, fun hlt ↦ ?_⟩
   · rw [mPtr, mP5, mP4, mP2, e0, e2, e3] at hcall
-    rw [hashPtr, show gen ^ (5 * j) = gen ^ j * gen ^ j * (gen ^ j * gen ^ j) * gen ^ j by ring]
+    rw [hashPtr, gen_pow_five j]
     exact hcall
   · have hne : σ s0Cond ≠ 0 := by
       rw [aCond, mStep, cStep, e0, e1, word_gen, ← pow_succ]
@@ -317,41 +291,36 @@ theorem leanPcsSoundW_of
       leanPcsOpeningProofOf rd V (hashPtr (σ sHl) c) (σ sTabs) := by
     unfold leanPcsWitOf
     dsimp only
-    rw [show σ sLast = gen ^ e from hlast, logGT_gen_pow he16 (by decide)]
+    rw [show σ sLast = gen ^ e from hlast,
+      logGT_gen_pow (show e < leanPcsMaxRaw from he16) (by decide)]
   have hlen : (leanPcsWitOf rd σ V).length = e + 1 := by rw [hw, List.length_map, List.length_range]
   have hclaims : ∀ c (hc : c < (leanPcsWitOf rd σ V).length),
       ClaimOpeningProofOut rd (hashPtr (σ sHl) c) (leanPcsWitOf rd σ V)[c] := fun c hc ↦ by
     rw [hlen] at hc
     have := (claimOpeningProof_sound hU hC hO hG hwt hsp (hcalls c (Nat.zero_le _) hc)).2
     simpa [hw] using this
-  obtain ⟨-, hst⟩ := hC.statement _ _ _ _ hstmt
-  · -- the statement's cells from the claims' hashes
-    set w := leanPcsWitOf rd σ V with hwd
-    have hl2 : ((w.map (·.1)).map (h40 claimTag)).length = e + 1 := by
-      rw [List.length_map, List.length_map, hlen]
-    have hr := hst (e + 1) (by omega) (by show e + 1 ≤ 16; omega)
-      (by rw [Nat.add_sub_cancel]; exact hlast) ((w.map (·.1)).map (h40 claimTag)) hl2
-      (fun x hx ↦ by
-        obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
-        exact length_h40 _ _)
-      (fun c hc' ↦ by
-        have hcw : c < w.length := by rw [hlen, ← hl2]; exact hc'
-        simp only [List.getElem_map]
-        exact (hclaims c hcw).1)
-    have h1 : 1 ≤ (w.map (·.1)).length := by rw [List.length_map, hlen]; omega
-    have h16 : (w.map (·.1)).length ≤ maxClaimsPerStatement := by
-      rw [List.length_map, hlen]
-      show e + 1 ≤ 16
-      omega
-    have hstq := statement_eq h1 h16
-    have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))
-    generalize h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag))) = x
-      at hr hstq hx
-    refine ⟨bytesVector 40 x, hstq, ?_, fun o ho ↦ ?_⟩
-    · rw [leanPcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
-      exact hr
-    · obtain ⟨c, hcw, rfl⟩ := List.getElem_of_mem ho
-      exact (hclaims c hcw).2
+  obtain ⟨-, hst⟩ := hC.statement _ _ _ _ _ hstmt hwt
+  -- the statement of the claims' hashes, written at the slot
+  set w := leanPcsWitOf rd σ V
+  have hl2 : ((w.map (·.1)).map (h40 claimTag)).length = e + 1 := by
+    rw [List.length_map, List.length_map, hlen]
+  have hr := hst.reads (hashes := (w.map (·.1)).map (h40 claimTag))
+    (by rw [hl2, Nat.add_sub_cancel]; exact hlast) (by omega) (by rw [hl2]; simp only [leanPcsMaxClaims]; omega)
+    (fun x hx ↦ by
+      obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
+      exact length_h40 _ _)
+    (fun c hc' ↦ by
+      have hcw : c < w.length := by rw [hlen, ← hl2]; exact hc'
+      simp only [List.getElem_map]
+      exact (hclaims c hcw).1)
+  obtain ⟨st, hq⟩ := statementOfBytes_isSome (hashes := (w.map (·.1)).map (h40 claimTag))
+    (by omega) (by rw [hl2]; simp only [maxClaimsPerStatement]; omega)
+  refine ⟨st, (statement_eq _).trans hq, by rw [leanPcsWritten_of hq]; exact hr, fun o ho ↦ ?_, ?_⟩
+  · obtain ⟨c, hcw, rfl⟩ := List.getElem_of_mem ho
+    exact (hclaims c hcw).2
+  · rw [hlen]
+    show e + 1 ≤ 16
+    omega
 
 end
 end LeanVM.Guest.B1.LeanPcs

@@ -17,6 +17,8 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.Data.ValNames.verify_lean_pcs_statement
 import LeanVM.Guest.B1.Main.Holders
+import LeanVM.Guest.B1.Main.MergeHeld
+import LeanVM.Guest.Data.ValNames.merge_lean_pcs_statements
 import LeanVM.Guest.Batch.Node
 import LeanVM.Facts.NodeRelation
 import LeanVM.Guest.B1.Bits.Tables
@@ -40,7 +42,7 @@ layer reader's (`LayersOfV`), the claim lists' statements, `verify_sub`'s (`SubS
 `verify_lean_pcs_statement`'s (`LeanPcs.LeanPcsSoundW`), a run of `main`'s body whose `sp_layer`
 calls are in its relation (`LayerAt`) gives the statement of the public input's digest, held by the
 decoded witness. `main_rawLeanPcsCapped_VX`: such a run's raw leanPCS claims are at most
-`LeanPcs.maxClaimsPerStatement`.
+`LeanVM.Node.maxRawLeanPcsClaims`.
 -/
 
 /-!
@@ -95,12 +97,12 @@ instance : Nonempty KidRec :=
 accepts its proof for the decoded child's statement under the decoded IV. -/
 theorem kid_sub {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
     {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
-    (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c))
-    {rx rs rp : ℕ → ℕ} (hR : RawSlots rd σ wX wS wP rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
-    (hpad : LeanPcsPadZero rd σ) {c : ℕ} (hc : c < lg σ 9) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA) (MF : MainFacts C rd σ)
+    (hK : ∀ c < lg σ 10, KidOk C rd σ c (Kr c))
+    {rx rs rp : ℕ → ℕ} (hR : RawSlots rd σ wX wS wP wM rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
+    (hpad : LeanPcsPadZero rd σ) {c : ℕ} (hc : c < lg σ 10) :
     (decKid rd σ wV c).freshClaim.bytecodePoint.length = bytecodeVars ∧
       ReadsAt rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) (BytecodeClaim.toWords (decKid rd σ wV c).freshClaim) ∧
       verifyDeferred bytecode (decIv σ) (statementDigest (decIv σ) (kidStmt rd σ c))
@@ -152,22 +154,22 @@ theorem kids_called (hm : MemOk rd)
 /-- **What `main_sound_C` reads of a run of `main`'s body**: its facts, the children's records, the
 raw checks' windows and the claim tables' writers. -/
 theorem main_world {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature}
-    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List OpenedLeanPcsClaim}
+    {wS : List E → LeanSphincsClaim × Sphincs.Signature} {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
     ∃ (_ : MainFacts C rd σ) (Kr : ℕ → KidRec) (rx rs rp : ℕ → ℕ),
-      (∀ c < lg σ 9, KidOk C rd σ c (Kr c)) ∧ RawSlots rd σ wX wS wP rx rs rp ∧
+      (∀ c < lg σ 10, KidOk C rd σ c (Kr c)) ∧ RawSlots rd σ wX wS wP wM rx rs rp ∧
         MainWriters rd σ Kr rx rs rp := by
   have MF := main_facts hCu hle hm exponent_tables_holds hcld (fun _ h => ⟨_, _, cw.xmss _ h⟩)
     (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 9, KidOk C rd σ c (Kr c) := by
-    have hex : ∀ c, c < lg σ 9 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hccl MF
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 10, KidOk C rd σ c (Kr c) := by
+    have hex : ∀ c, c < lg σ 10 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hccl MF
     choose! Kr hK using hex
     exact ⟨Kr, hK⟩
-  obtain ⟨rx, rs, rp, hR⟩ := raw_slots hm MF cw.xmss cw.sphincs cw.leanPcs
+  obtain ⟨rx, rs, rp, hR⟩ := raw_slots hm MF cw.xmss cw.sphincs cw.leanPcs cw.merge
   exact ⟨MF, Kr, rx, rs, rp, hK, hR, writers MF hK hR⟩
 
 /-- **`DaDigestHeld` by the two cases of the witness's matrix**: with a matrix, its claim's digest
@@ -187,21 +189,21 @@ theorem daDigestHeld_of_cases {s : NodeStatement} {w : NodeWitness}
 
 /-- **The decoded DA digest is held** (`DaDigestHeld`, from `da_rel`). -/
 theorem da_held {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ) :
-    DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) :=
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA) (MF : MainFacts C rd σ) :
+    DaDigestHeld (decStmt σ rd) (decWit σ rd wX wS wP wM wD wV wA) :=
   daDigestHeld_of_cases (da_rel MF cw)
 
 /-- **Every decoded child is proven** (`ChildrenProven`, from `kid_sub`). -/
 theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
-    (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA) (MF : MainFacts C rd σ)
+    (hK : ∀ c < lg σ 10, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
     (hpad : LeanPcsPadZero rd σ) :
-    ChildrenProven bytecode (decIv σ) (decWit σ rd wX wS wP wD wV wA) := by
+    ChildrenProven bytecode (decIv σ) (decWit σ rd wX wS wP wM wD wV wA) := by
   intro ch hch
   obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hch
   rw [List.mem_range, nKids_eq] at hc
@@ -212,17 +214,17 @@ theorem children_proven {bytecode : List K} {wX : List E → LeanXmssClaim × Le
 leaf's zero point, or the batching of the children's claims (`aggregate_claims`' contract). -/
 theorem deferred_batched {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) (MF : MainFacts C rd σ)
-    (hK : ∀ c < lg σ 9, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA) (MF : MainFacts C rd σ)
+    (hK : ∀ c < lg σ 10, KidOk C rd σ c (Kr c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) (hW : MainWriters rd σ Kr rx rs rp)
     (hpad : LeanPcsPadZero rd σ) :
-    DeferredClaimBatched bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
+    DeferredClaimBatched bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wM wD wV wA) := by
   have hlog := log2_bytecode hbl
   rw [deferredClaimBatched_iff]
-  by_cases h6 : lg σ 9 = 0
-  · have hnil : (decWit σ rd wX wS wP wD wV wA).children = [] := by
+  by_cases h6 : lg σ 10 = 0
+  · have hnil : (decWit σ rd wX wS wP wM wD wV wA).children = [] := by
       show (List.range (nKids σ)).map _ = []
       rw [nKids_eq, h6]; rfl
     rw [ite_pos' hnil]
@@ -236,28 +238,28 @@ theorem deferred_batched {bytecode : List K} (hbl : bytecode.length = 2 ^ byteco
     simp only [List.length_replicate] at h2
     simp only [readCells, List.getElem_map, List.getElem_range]
     exact memAt_of_load (MF.leaf h6 i (by simp [bytecodeVars] at h2; omega))
-  · have hne : (decWit σ rd wX wS wP wD wV wA).children ≠ [] := by
+  · have hne : (decWit σ rd wX wS wP wM wD wV wA).children ≠ [] := by
       show (List.range (nKids σ)).map _ ≠ []
       rw [nKids_eq]
       simp only [ne_eq, List.map_eq_nil_iff, List.range_eq_nil]
       exact h6
     rw [ite_neg' hne]
-    obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ (MF.agg h6) (lg σ 9) (by omega) MF.kids.2 MF.kids.1
+    obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ (MF.agg h6) (lg σ 10) (by omega) MF.kids.2 MF.kids.1
     have hdef : (decStmt σ rd).deferredClaim = out := by
       show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
       rw [readCells_of_readsAt hor (by simp [BytecodeClaim.toWords, hol, bytecodeVars]),
         deferOfCells_of hol]
-    have hch : (decWit σ rd wX wS wP wD wV wA).children = (List.range (lg σ 9)).map (decKid rd σ wV) := by
+    have hch : (decWit σ rd wX wS wP wM wD wV wA).children = (List.range (lg σ 10)).map (decKid rd σ wV) := by
       show (List.range (nKids σ)).map _ = _
       rw [nKids_eq]
     rw [hdef]
-    have hcs : (decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ) =
-        ((List.range (lg σ 9)).map (decKid rd σ wV)).map fun c ↦
+    have hcs : (decWit σ rd wX wS wP wM wD wV wA).childClaims (decIv σ) =
+        ((List.range (lg σ 10)).map (decKid rd σ wV)).map fun c ↦
           ⟨statementDigest (decIv σ) c.statement, c.freshClaim, c.statement.deferredClaim⟩ := by
       unfold NodeWitness.childClaims
       rw [hch]
-    have hcore : Batch.batchCore ((decWit σ rd wX wS wP wD wV wA).childClaims (decIv σ))
-        (decWit σ rd wX wS wP wD wV wA).batchingHints = some out := by
+    have hcore : Batch.batchCore ((decWit σ rd wX wS wP wM wD wV wA).childClaims (decIv σ))
+        (decWit σ rd wX wS wP wM wD wV wA).batchingHints = some out := by
       rw [hcs]
       refine hb _ (by simp) fun c hc => ?_
       simp only [List.length_map, List.length_range] at hc
@@ -301,13 +303,13 @@ theorem main_sound_C {bytecode : List K}
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA) {D : Digest256}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
     statementDigest (decIv σ) (decStmt σ rd) = D ∧
-      NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wD wV wA) := by
+      NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wP wM wD wV wA) := by
   obtain ⟨MF, Kr, rx, rs, rp, hK, hR, hW⟩ := main_world hm hCu hle hcld hccl cw (σ := σ) hb
   have hpad := leanPcsPadZero MF
   have hown := own_digest MF hpad
@@ -320,16 +322,16 @@ theorem main_sound_C {bytecode : List K}
     (da_held cw MF) (children_proven cw MF hK hR hW hpad) (deferred_batched hbl cw MF hK hR hW hpad)⟩
 
 /-- **`main` caps the node's raw leanPCS claims**, under `main_sound_C`'s hypotheses on the run:
-the decoded witness's are at most `LeanPcs.maxClaimsPerStatement`. -/
+the decoded witness's are at most `maxRawLeanPcsClaims`. -/
 theorem main_rawLeanPcsCapped_C {bytecode : List K} (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-    {wP : List E → List OpenedLeanPcsClaim}
+    {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wD wV wA)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wP wM wD wV wA)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
-    (decWit σ rd wX wS wP wD wV wA).leanPcsClaims.length ≤ LeanPcs.maxClaimsPerStatement := by
+    (decWit σ rd wX wS wP wM wD wV wA).leanPcsClaims.length ≤ LeanVM.Node.maxRawLeanPcsClaims := by
   obtain ⟨MF, Kr, rx, rs, rp, hK, hR, hW⟩ := main_world hm hCu hle hcld hccl cw (σ := σ) hb
   exact raw_lean_pcs_capped MF hK hW hR
 
@@ -365,6 +367,7 @@ noncomputable def decWitVX (clOf : Val → LeanXmssClaim)
         (readCells rd (V fn_idx% «main_loop4» args [] (.n (val% «main_loop4» "slot"))) 5),
       spSigOf (V fn_idx% «main_loop4» args []) (layersOf (V fn_idx% «main_loop4» args []) V)))
     (fun args => leanPcsOf rd (V fn_idx% «verify_lean_pcs_statement» args []) V)
+    (fun args => LeanPcs.mergeHashesOf rd (V fn_idx% «merge_lean_pcs_statements» args []))
     (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
     (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
     (fun args => aggHints rd (V fn_idx% «aggregate_claims» args []))
@@ -383,6 +386,10 @@ theorem find_verify_sub : coreProgram.find? fn_idx% «verify_sub» = some fn% «
 theorem find_verify_lean_pcs_statement :
     coreProgram.find? fn_idx% «verify_lean_pcs_statement» = some fn% «verify_lean_pcs_statement» :=
   find% «verify_lean_pcs_statement»
+
+theorem find_merge_lean_pcs_statements :
+    coreProgram.find? fn_idx% «merge_lean_pcs_statements» = some fn% «merge_lean_pcs_statements» :=
+  find% «merge_lean_pcs_statements»
 
 /-- Child `c`'s `verify_sub` valuation, off the frame map. -/
 noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : Val :=
@@ -462,6 +469,31 @@ theorem leanPcsOut_ofV {leanPcsOf : Reader → Val → FrameMap → List OpenedL
   have := hLeanPcs L hκ rd hL C V hV hle _ hbd (by rw [hp]; exact hpre)
   rwa [hslot] at this
 
+/-- **The merge's check, off the frame map**: `CalleesWC.merge` at the claim hashes its frame holds
+(`LeanPcs.mergeHashesOf`), given `merge_lean_pcs_statements`' statement. -/
+theorem mergeOut_ofV (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf) {rd : Reader} (hm : MemOk rd)
+    {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
+    {slot table last marks bb0 : E}
+    (h : C fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [])
+    (hpre : LeanPcs.MergePre rd [slot, table, last, marks, bb0]) :
+    LeanPcs.MergeOut rd slot table last marks
+      (LeanPcs.mergeHashesOf rd (V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [])).1
+      (LeanPcs.mergeHashesOf rd (V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [])).2 := by
+  obtain ⟨κ, -, hκ, L, hL⟩ := id hm
+  obtain ⟨hp, hbd⟩ := body_ofV hV find_merge_lean_pcs_statements h
+  have := hMerge L hκ rd hL C hle _ hbd (by rw [hp]; exact hpre)
+  have e : (fn% «merge_lean_pcs_statements»).params.map
+        (V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] []) =
+      [V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] LeanPcs.mgSlot,
+        V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] LeanPcs.mgTable,
+        V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] LeanPcs.mgLastG,
+        V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] LeanPcs.mgMarks,
+        V fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, bb0] [] (.n 4)] := rfl
+  rw [e] at hp
+  simp only [List.cons.injEq] at hp
+  obtain ⟨h0, h1, h2, h3, -⟩ := hp
+  rwa [h0, h1, h2, h3] at this
+
 /-- **The callees' contracts off the frame map**: the witness functions `decWitVX` reads satisfy
 `CalleesWC`, given the checks' statements. -/
 theorem calleesWC_ofV {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
@@ -470,6 +502,7 @@ theorem calleesWC_ofV {bytecode : List K} {piOf : Reader → Val → FrameMap �
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf)
+    (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf)
     (hbl : bytecode.length = 2 ^ bytecodeVars) {rd : Reader} (hm : MemOk rd) {C : CallRel}
     {V : FrameMap} (hV : UnfoldsV rd C V) (hlay : LayerAt C rd)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (bb0 : E) :
@@ -479,17 +512,20 @@ theorem calleesWC_ofV {bytecode : List K} {piOf : Reader → Val → FrameMap �
           (readCells rd (V fn_idx% «main_loop4» args [] (.n (val% «main_loop4» "slot"))) 5),
         spSigOf (V fn_idx% «main_loop4» args []) (layersOf (V fn_idx% «main_loop4» args []) V)))
       (fun args => leanPcsOf rd (V fn_idx% «verify_lean_pcs_statement» args []) V)
+      (fun args => LeanPcs.mergeHashesOf rd (V fn_idx% «merge_lean_pcs_statements» args []))
       (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
       (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
       (fun args => aggHints rd (V fn_idx% «aggregate_claims» args [])) := by
   obtain ⟨κ, -, hκ, L, hL⟩ := id hm
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args h
     exact rawXOut_ofV hx hV h
   · intro args h
     exact rawSOut_ofV hs hly hV hlay h
   · intro slot h hpre
     exact leanPcsOut_ofV hLeanPcs hm hV hle h hpre
+  · intro slot table last marks h hpre
+    exact mergeOut_ofV hMerge hm hV hle h hpre
   · intro rets h hcw
     obtain ⟨hp, hbd⟩ := body_ofV hV Da.find_da_verify h
     have hp0 : V fn_idx% «da_verify» [bb0] rets (.n 0) = bb0 := by
@@ -517,7 +553,8 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf) :
+    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf)
+    (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) →
       ∀ (D : Digest256) (σ : Val),
@@ -528,25 +565,26 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
               (decWitVX clOf sigOf spSigOf layersOf σ rd V piOf leanPcsOf) := by
   intro hbl rd hm C V hV hlay hle D σ hp0 hp1 hb
   exact main_sound_C hbl hm (unfolds_of_V hV) hle hcld hccl
-    (calleesWC_ofV hx hs hly hv hLeanPcs hbl hm hV hlay hle _) hp0 hp1 hb
+    (calleesWC_ofV hx hs hly hv hLeanPcs hMerge hbl hm hV hlay hle _) hp0 hp1 hb
 
 /-- **`main` caps the node's raw leanPCS claims, its witness decoded from the frame map**:
-`decWitVX`'s are at most `LeanPcs.maxClaimsPerStatement`. -/
+`decWitVX`'s are at most `LeanVM.Node.maxRawLeanPcsClaims`. -/
 theorem main_rawLeanPcsCapped_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {leanPcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim}
     (hx : Sig.verify_lean_xmss_sound_Spec rawXSeg (.n (val% «main_loop3» "slot")) clOf sigOf)
     (hs : Sig.verify_lean_sphincs_sound_Spec rawSSeg (.n (val% «main_loop4» "slot")) (.n (val% «main_loop4» "tabs"))
       fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf) :
+    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf)
+    (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
           (decWitVX clOf sigOf spSigOf layersOf σ rd V piOf leanPcsOf).leanPcsClaims.length ≤
-            LeanPcs.maxClaimsPerStatement := by
+            LeanVM.Node.maxRawLeanPcsClaims := by
   intro hbl rd hm C V hV hlay hle σ hb
   exact main_rawLeanPcsCapped_C hm (unfolds_of_V hV) hle hcld hccl
-    (calleesWC_ofV hx hs hly hv hLeanPcs hbl hm hV hlay hle _) hb
+    (calleesWC_ofV hx hs hly hv hLeanPcs hMerge hbl hm hV hlay hle _) hb
 
 end Decoded
 

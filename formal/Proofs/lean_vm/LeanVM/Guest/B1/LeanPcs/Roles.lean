@@ -14,6 +14,9 @@ public import LeanVM.Protocol.LeanPcs.AgreeOwned
 public import LeanVM.Guest.ClaimCells
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Protocol.Verifier.EqKernel
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # The roles of the leanPCS verifier
@@ -24,6 +27,8 @@ This module states what each role of `verify_lean_pcs_statement`'s some forty fu
 the joints between the roles. A `Meaning…` is on a function's arguments and returns, in the guest's
 order. The guest's running claim is the Spec's less a deficit: a level's query batch joins the
 claim in `lean_pcs_glued`, after the later rounds (`LevelRuns.run`, `FinalRuns.run`).
+`lean_pcs_statement`'s role (`StatementRole`) is the one both a raw statement's check and the
+merge take, and the counted loops of both go by `loop_calls`.
 -/
 
 @[expose] public section
@@ -32,7 +37,7 @@ namespace LeanVM.Guest.B1.LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Protocol.Compile (Bytes Proof VerifierProgram Sponge)
+open LeanVM.Protocol.Compile (Bytes Proof VerifierProgram Sponge mapM_id)
 open LeanVM.Core.Value.Keccak (cellsBytes)
 open LeanVM.Guest.B1.Whir (WhirEnd)
 open _root_.LeanPcs
@@ -55,6 +60,10 @@ def HashAt (rd : Reader) (hl : E) (x : Bytes) : Prop :=
 /-- Where claim `c`'s hash lies in a statement's hashes at `hl`. -/
 def hashPtr (hl : E) (c : ℕ) : E := hl * gen ^ (5 * c)
 
+/-- `x^5` at `x = g^k`, as the guest computes a hash's place. -/
+theorem gen_pow_five (k : ℕ) : gen ^ (5 * k) = gen ^ k * gen ^ k * (gen ^ k * gen ^ k) * gen ^ k := by
+  ring
+
 /-- **What `lean_pcs_claim_opening_proof(hl, tabs)` establishes for a claim's bytes and its opening
 proof**: the claim's hash lies at `hl`, and the opening proof is accepted. -/
 def ClaimOpeningProofOut (rd : Reader) (hl : E) (o : OpenedLeanPcsClaim) : Prop :=
@@ -68,20 +77,101 @@ theorem length_h40 (tag x : Bytes) : (h40 tag x).length = 40 := by
 one byte. -/
 def statementInput (hashes : List Bytes) : Bytes := hashes.flatten ++ [hashes.length.toUInt8]
 
-/-- **The statement of a list of claims**, as the `40` bytes of the hash of their hashes and their
-count. -/
-theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
-    (h16 : claims.length ≤ maxClaimsPerStatement) :
-    LeanPcs.statement claims =
-      some (bytesVector 40 (h40 statementTag (statementInput (claims.map (h40 claimTag))))) := by
-  have h : statementWith (M := Id) keccakF1600 claims =
-      some (h40 statementTag (statementInput (claims.map (h40 claimTag)))) := by
-    rw [statementWith_keccakF1600 claims h1 h16, statementInput, List.length_map]
-    rfl
-  unfold LeanPcs.statement
-  rw [h]
-  generalize h40 statementTag (statementInput (claims.map (h40 claimTag))) = x
+/-- **The statement of claim hashes, each as its bytes**: `LeanPcs.statementOfHashes` over any bytes
+(`statementOfHashes_eq`), to which the statement of a list of claims reduces (`statement_eq`). -/
+def statementOfBytes (hashes : List Bytes) : Option LeanPcs.Statement :=
+  (Id.run (statementOfHashesWith (M := Id) keccakF1600 hashes)).map bytes40
+
+theorem statementOfHashes_eq (hs : List ClaimHash) :
+    statementOfHashes hs = statementOfBytes (hs.map (·.toList)) := rfl
+
+/-- **The statement of a list of claims** is that of their hashes. -/
+theorem statement_eq (claims : List Bytes) :
+    LeanPcs.statement claims = statementOfBytes (claims.map (h40 claimTag)) := by
+  unfold LeanPcs.statement statementWith
+  rw [mapM_id]
   rfl
+
+/-- **`1` to `maxClaimsPerStatement` hashes have a statement.** -/
+theorem statementOfBytes_isSome {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
+    (h255 : hashes.length ≤ maxClaimsPerStatement) : ∃ st, statementOfBytes hashes = some st :=
+  ⟨_, congrArg (Option.map bytes40) (statementOfHashesWith_keccakF1600 hashes h1 h255)⟩
+
+/-- **The cells written for the statement of claim hashes** are the cells of the tagged hash of the
+hashes and their count, then eight zero bytes. -/
+theorem leanPcsWritten_of {hashes : List Bytes} {st : LeanPcs.Statement}
+    (h : statementOfBytes hashes = some st) :
+    leanPcsWritten st = LeanVM.Guest.Prover.cellsOfBytes
+      (h40 statementTag (statementInput hashes) ++ List.replicate 8 0) := by
+  obtain ⟨h1, h255⟩ : 1 ≤ hashes.length ∧ hashes.length ≤ maxClaimsPerStatement := by
+    unfold statementOfBytes statementOfHashesWith at h
+    split at h
+    · rename_i hc
+      exact hc
+    · cases h
+  have e : statementOfBytes hashes = some (bytes40 (h40 statementTag (statementInput hashes))) :=
+    congrArg (Option.map bytes40) (statementOfHashesWith_keccakF1600 hashes h1 h255)
+  obtain rfl := Option.some.inj (h.symm.trans e)
+  have hx := length_h40 statementTag (statementInput hashes)
+  rw [leanPcsWritten_eq, show bytes40 _ = bytesVector 40 _ from rfl, toList_bytesVector hx.ge,
+    List.take_of_length_le hx.le]
+
+/-! ## `lean_pcs_statement`'s role -/
+
+/-- **What a `lean_pcs_statement(hl, slot, ksel, tabs)` call establishes**: `ksel = g^(k - 1)` for a
+count `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, and for any `k` hashes of `40` bytes whose lanes lie at `hl`,
+the three cells at `slot` hold the tagged hash of the hashes and their count (`statementInput`),
+then `8` zero bytes. -/
+def StatementHashOut (rd : Reader) (hl slot ksel : E) : Prop :=
+  ∃ k, 1 ≤ k ∧ k ≤ leanPcsMaxClaims ∧ ksel = gen ^ (k - 1) ∧
+    ∀ hashes : List Bytes, hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
+      (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
+      ReadsAt rd slot (LeanVM.Guest.Prover.cellsOfBytes
+        (h40 statementTag (statementInput hashes) ++ List.replicate 8 0))
+
+/-- **`lean_pcs_statement`'s role under the call relation `C`**: a call on the bit-window table
+returns nothing and establishes `StatementHashOut`. `lean_pcs_statement_sound` proves it under
+`coreProgram.Rel` on every memory image a grind can run on; a raw statement's check and the merge
+take it. -/
+def StatementRole (rd : Reader) (C : CallRel) : Prop :=
+  ∀ hl slot ksel tabs rets, C fn_idx% «lean_pcs_statement» [hl, slot, ksel, tabs] rets →
+    WinTabs rd tabs → rets = [] ∧ StatementHashOut rd hl slot ksel
+
+/-- **The cells `StatementHashOut` gives for hashes of its count.** -/
+theorem StatementHashOut.reads {rd : Reader} {hl slot ksel : E} (h : StatementHashOut rd hl slot ksel)
+    {hashes : List Bytes} (hsel : ksel = gen ^ (hashes.length - 1)) (h1 : 1 ≤ hashes.length)
+    (h255 : hashes.length ≤ leanPcsMaxClaims) (hb40 : ∀ x ∈ hashes, x.length = 40)
+    (hat : ∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) :
+    ReadsAt rd slot (LeanVM.Guest.Prover.cellsOfBytes
+      (h40 statementTag (statementInput hashes) ++ List.replicate 8 0)) := by
+  obtain ⟨k, hk1, hk, hk', hcells⟩ := h
+  simp only [leanPcsMaxClaims] at h255 hk
+  have := gen_pow_inj (by omega) (by omega) (hsel.symm.trans hk')
+  exact hcells hashes (by omega) hb40 hat
+
+/-! ## Counted loops -/
+
+/-- Two distinct powers of `g` below its order do not add to zero. -/
+theorem gen_pow_add_ne {a b : ℕ} (ha : a < 2 ^ 64 - 1) (hb : b < 2 ^ 64 - 1) (hab : a ≠ b) :
+    gen ^ a + gen ^ b ≠ 0 :=
+  fun h ↦ hab (gen_pow_inj ha hb (e_add_eq_zero_iff.mp h))
+
+/-- **A counted loop's calls**: where a call at the counter `j < m` gives `P j` and, unless
+`j + 1 = m`, the call at `j + 1`, a call at `j` gives `P k` for every `j ≤ k < m`. -/
+theorem loop_calls {C : CallRel} {f : FnId} {m : ℕ} {P : ℕ → Prop} {A : ℕ → List E}
+    (step : ∀ j, j < m → C f (A j) [] → P j ∧ (j + 1 < m → C f (A (j + 1)) [])) :
+    ∀ j, j < m → C f (A j) [] → ∀ k, j ≤ k → k < m → P k := by
+  suffices h : ∀ d j, j + d = m → j < m → C f (A j) [] → ∀ k, j ≤ k → k < m → P k from
+    fun j hj ↦ h (m - j) j (by omega) hj
+  intro d
+  induction d with
+  | zero => intro j hjd hjm; omega
+  | succ d ih =>
+    intro j hjd hjm hc k hjk hkm
+    obtain ⟨hp, hn⟩ := step j hjm hc
+    rcases Nat.eq_or_lt_of_le hjk with rfl | hlt
+    · exact hp
+    · exact ih (j + 1) (by omega) (by omega) (hn (by omega)) k hlt hkm
 
 /-! ## The claim: its bytes, its hashes, its out-of-domain point -/
 

@@ -17,6 +17,7 @@ public import LeanVM.Guest.Budget.MvCount
 public import LeanVM.Guest.Deployed.ArmBound
 public import LeanVM.Guest.Budget.KidLoopsCount
 public import LeanVM.Guest.Budget.LeanPcsCount
+public import LeanVM.Guest.Budget.MergeTables
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -29,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 
 /-- **The weights of `main`'s callees at `op`'s instructions**: the static ones' certificates,
 the claim lists and `da_verify` by their trees' shapes (`Budget.clW_le`, `Budget.dvW_le`),
-a raw leanPCS statement by its shape (`statement_weight_le`). -/
+a raw leanPCS statement by its shape (`statement_weight_le`), a merge by its shape (`merge_weight_le`). -/
 noncomputable def mainCounts (op : Opcode) :
     Budget.MainCounts (Deployed.ωArm Deployed.xmssArmC op) Deployed.fs where
   kExp := kcExp op
@@ -66,7 +67,9 @@ noncomputable def mainCounts (op : Opcode) :
       (Budget.dvW_le op hlo hL5)
   leanPcsA := leanPcsStmtC op
   leanPcsS := leanPcsClaimC op
-  leanPcs := fun _ _ _ _ _ _ hv hb hs hns => statement_weight_le op hns hs hv hb
+  leanPcs := fun _ _ _ _ _ _ hv hb hs h1 hraw hns => statement_weight_le op h1 hraw hns hs hv hb
+  mergeA := mergeC op
+  merge := fun _ _ _ _ _ _ _ hv hb hs h1 h2 h12 => merge_weight_le op h1 h2 h12 hs hv hb
 
 end
 end LeanVM.Guest.Count
@@ -84,9 +87,10 @@ open LeanVM.Guest.End (Budget)
 /-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop8`'s iteration's
 instructions `kidPfV op μ r` for a child of announced stack log `μ` and rate `r`,
 `verify_lean_pcs_statement`'s words `Count.leanPcsStmtW` a raw statement and `Count.leanPcsClaimW`
-an opening proof. -/
+an opening proof, `merge_lean_pcs_statements`' words `Count.mergeW` a merge. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=
-  mainBudget Deployed.fs Count.wSB Count.wSK Bvf Count.leanPcsStmtW Count.leanPcsClaimW (Deployed.ωArm Deployed.xmssArmC)
+  mainBudget Deployed.fs Count.wSB Count.wSK Bvf Count.leanPcsStmtW Count.leanPcsClaimW Count.mergeW
+    (Deployed.ωArm Deployed.xmssArmC)
     Count.mainCounts kidStC ccS kidPfV Deployed.jtSets
 
 end

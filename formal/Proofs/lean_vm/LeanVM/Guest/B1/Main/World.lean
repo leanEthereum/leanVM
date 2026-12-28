@@ -33,13 +33,13 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 variable {C : CallRel}
 
-/-- The segments of `main`'s marks. -/
+/-- The segments of `main`'s marks: the leanPCS region's raw writers are the raw statement, then the merge. -/
 noncomputable def segsOf (σ : Val) (K : ℕ → KidRec) : Segs :=
-  ⟨byRegion (lg σ 2) (lg σ 5) (lg σ 8), lg σ 9, fun c => (K c).len, fun c => (K c).mono⟩
+  ⟨byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9), lg σ 10, fun c => (K c).len, fun c => (K c).mono⟩
 
 variable {rd : Reader} {σ : Val} {K : ℕ → KidRec}
 
-theorem segsOf_raws : (segsOf σ K).raws = lg σ 2 + lg σ 5 + lg σ 8 := rfl
+theorem segsOf_raws : (segsOf σ K).raws = lg σ 2 + lg σ 5 + lg σ 8 + lg σ 9 := (Nat.add_assoc _ _ _).symm
 theorem segsOf_mono (c r : ℕ) : (segsOf σ K).mono c r = (K c).mono r := rfl
 
 theorem segsOf_succ (c : ℕ) :
@@ -68,8 +68,8 @@ theorem regions_eq (σ : Val) :
 /-- The tables hold fewer than `2^32` slots. -/
 theorem total_lt (MF : MainFacts C rd σ) : LXS σ + LSS σ + LPS σ < 2 ^ 32 := MF.total.2
 
-theorem a_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) :
-    ∀ c ≤ lg σ 9, (segsOf σ K).a c ≤ 2 ^ 34 + c * 2 ^ 34 := by
+theorem a_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) :
+    ∀ c ≤ lg σ 10, (segsOf σ K).a c ≤ 2 ^ 34 + c * 2 ^ 34 := by
   intro c
   induction c with
   | zero =>
@@ -77,6 +77,7 @@ theorem a_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K 
     have h2 := (MF.counts 2 (by simp)).2
     have h5 := (MF.counts 5 (by simp)).2
     have h8 := (MF.counts 8 (by simp)).2
+    have h9 := MF.mergeOne.2
     rw [Segs.a.eq_1, segsOf_raws]
     omega
   | succ c ih =>
@@ -90,8 +91,8 @@ theorem a_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K 
     omega
 
 /-- **The running counts**: `written[c] = MARK · g^(a c)`. -/
-theorem written_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) :
-    ∀ c ≤ lg σ 9, LoadHolds rd (σ (.n (val% «main» "written"))) c (markE * gen ^ (segsOf σ K).a c) := by
+theorem written_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) :
+    ∀ c ≤ lg σ 10, LoadHolds rd (σ (.n (val% «main» "written"))) c (markE * gen ^ (segsOf σ K).a c) := by
   intro c
   induction c with
   | zero => intro _; rw [Segs.a.eq_1, segsOf_raws]; exact MF.written0
@@ -105,23 +106,23 @@ theorem written_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
     exact this
 
 /-- **The last running count is the number of slots.** -/
-theorem a_total (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) :
-    (segsOf σ K).a (lg σ 9) = LXS σ + LSS σ + LPS σ := by
+theorem a_total (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) :
+    (segsOf σ K).a (lg σ 10) = LXS σ + LSS σ + LPS σ := by
   have hT := total_lt MF
   have h2 := MF.writtenN
   rw [MF.total.1] at h2
-  have := loadHolds_unique (written_eq MF hK (lg σ 9) le_rfl) h2
-  have hb := a_le MF hK (lg σ 9) le_rfl
+  have := loadHolds_unique (written_eq MF hK (lg σ 10) le_rfl) h2
+  have hb := a_le MF hK (lg σ 10) le_rfl
   have hk9 := MF.kids.2
-  have hb' : (segsOf σ K).a (lg σ 9) < 2 ^ 64 - 1 := by
-    have : lg σ 9 * 2 ^ 34 ≤ 32 * 2 ^ 34 := Nat.mul_le_mul_right _ hk9
+  have hb' : (segsOf σ K).a (lg σ 10) < 2 ^ 64 - 1 := by
+    have : lg σ 10 * 2 ^ 34 ≤ 32 * 2 ^ 34 := Nat.mul_le_mul_right _ hk9
     omega
   refine gen_pow_inj hb' (by omega) ?_
   rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← (markE_limb _).1, ← (markE_limb _).1, this]
 
 /-- **Every running count is below `2^32`**: at most the last. -/
-theorem a_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c : ℕ}
-    (hc : c ≤ lg σ 9) : (segsOf σ K).a c < 2 ^ 32 := by
+theorem a_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {c : ℕ}
+    (hc : c ≤ lg σ 10) : (segsOf σ K).a c < 2 ^ 32 := by
   have h := (segsOf σ K).a_mono hc
   rw [a_total MF hK] at h
   have hT := total_lt MF
@@ -152,19 +153,19 @@ theorem claimAt_tops {p : E} {o : ℕ} {cl : Claim} (hc : Canonical cl) (h : Sig
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hc'), Option.getD_some]
     simpa using hc ⟨c, hc'⟩⟩
 
-/-- The cells a raw leanPCS check writes are cells of bytes: their top limbs are zero. -/
+/-- The cells a leanPCS statement's check writes are cells of bytes: their top limbs are zero. -/
 theorem leanPcsWritten_tops (st : LeanPcs.Statement) : ∀ x ∈ LeanPcs.leanPcsWritten st, x.limb 2 = 0 := by
   rw [LeanPcs.leanPcsWritten_eq]
   intro x hx
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   rfl
 
-/-- **The five claim cells of a raw leanPCS statement's slot have zero top limbs**: the three its check
+/-- **The five claim cells of a leanPCS statement's own slot have zero top limbs**: the three its check
 writes, and the two zeros its iteration writes. -/
-theorem leanPcsOut_tops {p : E} {o : ℕ} {w : List OpenedLeanPcsClaim} (h : LeanPcs.LeanPcsStatementOut rd (p * gen ^ o) w)
+theorem written_tops {p : E} {o : ℕ} {st : LeanPcs.Statement}
+    (hr : ReadsAt rd (p * gen ^ o) (LeanPcs.leanPcsWritten st))
     (h3 : LoadHolds rd p (o + 3) 0) (h4 : LoadHolds rd p (o + 4) 0) :
     ∀ c < claimCells, ∃ x, LoadHolds rd p (o + c) x ∧ x.limb 2 = 0 := by
-  obtain ⟨st, -, hr, -⟩ := h
   have hl := LeanPcs.length_leanPcsWritten st
   intro c hc
   rcases (show c < 3 ∨ c = 3 ∨ c = 4 by simp only [claimCells] at hc; omega) with h | rfl | rfl
@@ -174,13 +175,15 @@ theorem leanPcsOut_tops {p : E} {o : ℕ} {w : List OpenedLeanPcsClaim} (h : Lea
   · exact ⟨0, h4, limb_zero 2⟩
 
 variable {wX : List E → LeanXmssClaim × LeanXmss.Signature} {wS : List E → LeanSphincsClaim × Sphincs.Signature}
-  {wP : List E → List OpenedLeanPcsClaim}
+  {wP : List E → List OpenedLeanPcsClaim} {wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash}
 
 /-- **The raw checks' offsets** `rx`, `rs`, `rp`, each in its table: its window (`WindowAt`), holding its mark, and what
 its check gives: the claim and signature (`wX`, `wS`), or the statement of `wP`'s claims in the slot's first three
-cells, every opening proof accepted (`LeanPcs.LeanPcsStatementOut`). -/
+cells, every opening proof accepted (`LeanPcs.LeanPcsStatementOut`); in the leanPCS region the raw statement's
+offsets, then the merge's, whose call gives the merged statement of `wM`'s hashes (`LeanPcs.MergeOut`). -/
 structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × LeanXmss.Signature)
     (wS : List E → LeanSphincsClaim × Sphincs.Signature) (wP : List E → List OpenedLeanPcsClaim)
+    (wM : List E → List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash)
     (rx rs rp : ℕ → ℕ) : Prop where
   x : ∀ i < lg σ 2, WindowAt rd (σ (.n (val% «main» "lx_table"))) (LXS σ) (rx i) (markE * gen ^ i) ∧
     Sig.XmssOut rd (σ (.n (val% «main» "lx_table")) * gen ^ rx i) (wX (gen ^ i :: rawXArgs σ)).1
@@ -189,18 +192,25 @@ structure RawSlots (rd : Reader) (σ : Val) (wX : List E → LeanXmssClaim × Le
       (markE * gen ^ (lg σ 2 + j)) ∧
     Sig.SphincsOut rd (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ rs j) (tabsW σ) (wS (gen ^ j :: rawSArgs σ)).1.1
       (wS (gen ^ j :: rawSArgs σ)).1.2 (wS (gen ^ j :: rawSArgs σ)).2
-  p : ∀ j < lg σ 8, WindowAt rd (σ (.n (val% «main» "pc_table"))) (LPS σ) (rp j)
-      (markE * gen ^ (lg σ 2 + lg σ 5 + j)) ∧
-    LeanPcs.LeanPcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ rp j)
+  pw : ∀ j < lg σ 8 + lg σ 9, WindowAt rd (σ (.n (val% «main» "pc_table"))) (LPS σ) (rp j)
+      (markE * gen ^ (lg σ 2 + lg σ 5 + j))
+  p : ∀ j < lg σ 8, LeanPcs.LeanPcsStatementOut rd (σ (.n (val% «main» "pc_table")) * gen ^ rp j)
       (wP [σ (.n (val% «main» "pc_table")) * gen ^ rp j, tabsW σ])
+  m : ∀ j < lg σ 9, LeanPcs.MergeOut rd (σ (.n (val% «main» "pc_table")) * gen ^ rp (lg σ 8 + j))
+      (σ (.n (val% «main» "pc_table"))) (σ (.n (val% «main» "pc_last_g"))) (σ (.n (val% «main» "child_marks_g")))
+      (wM (mergeArgsAt σ (rp (lg σ 8 + j)))).1 (wM (mergeArgsAt σ (rp (lg σ 8 + j)))).2
 
-/-- **The raw checks' windows**, from the three raw loops' iterations and the checks' contracts. -/
+/-- **The raw checks' windows**, from the raw loops' iterations and the checks' contracts. -/
 theorem raw_slots (hm : MemOk rd) (MF : MainFacts C rd σ)
     (hX : ∀ args, C fn_idx% «main_loop3» args [] → RawXOut C rd args (wX args).1 (wX args).2)
     (hS : ∀ args, C fn_idx% «main_loop4» args [] → RawSOut C rd args (wS args).1 (wS args).2)
     (hP : ∀ slot, C fn_idx% «verify_lean_pcs_statement» [slot, tabsW σ] [] →
-      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ])) :
-    ∃ rx rs rp : ℕ → ℕ, RawSlots rd σ wX wS wP rx rs rp := by
+      LeanPcs.LeanPcsPre rd [slot, tabsW σ] → LeanPcs.LeanPcsStatementOut rd slot (wP [slot, tabsW σ]))
+    (hM : ∀ slot table last marks, C fn_idx% «merge_lean_pcs_statements» [slot, table, last, marks, tabsW σ] [] →
+      LeanPcs.MergePre rd [slot, table, last, marks, tabsW σ] →
+      LeanPcs.MergeOut rd slot table last marks (wM [slot, table, last, marks, tabsW σ]).1
+        (wM [slot, table, last, marks, tabsW σ]).2) :
+    ∃ rx rs rp : ℕ → ℕ, RawSlots rd σ wX wS wP wM rx rs rp := by
   have hT := total_lt MF
   obtain ⟨eX, eS, eP⟩ := regions_eq σ
   have hx : ∀ i, i < lg σ 2 → ∃ o,
@@ -228,25 +238,49 @@ theorem raw_slots (hm : MemOk rd) (MF : MainFacts C rd σ)
       rw [tabsW, word_winTab]; exact LeanPcs.leanPcsPre_of_exp MF.win MF.split
     have hout := hP _ hcall hpre
     rw [MF.pcm, mul_assoc, ← pow_add] at hmk
-    exact ⟨o, ⟨atMostLog_le (by simp only [slotCells]; omega) MF.pcl h1, hmk, leanPcsOut_tops hout h3 h4⟩,
-      hout⟩
+    obtain ⟨st, -, hr, -, -⟩ := hout
+    exact ⟨o, ⟨atMostLog_le (by simp only [slotCells]; omega) MF.pcl h1, hmk, written_tops hr h3 h4⟩,
+      hP _ hcall hpre⟩
+  have hg : ∀ j, j < lg σ 9 → ∃ o,
+      WindowAt rd (σ (.n (val% «main» "pc_table"))) (LPS σ) o (markE * gen ^ (lg σ 2 + lg σ 5 + (lg σ 8 + j))) ∧
+      LeanPcs.MergeOut rd (σ (.n (val% «main» "pc_table")) * gen ^ o) (σ (.n (val% «main» "pc_table")))
+        (σ (.n (val% «main» "pc_last_g"))) (σ (.n (val% «main» "child_marks_g")))
+        (wM (mergeArgsAt σ o)).1 (wM (mergeArgsAt σ o)).2 := fun j hj => by
+    obtain ⟨o, h1, h3, h4, hmk, hcall⟩ := MF.merge j hj
+    have hpre : LeanPcs.MergePre rd (mergeArgsAt σ o) := by
+      rw [mergeArgsAt, tabsW, word_winTab]
+      exact LeanPcs.leanPcsPre_of_exp (slot := 0) MF.win MF.split
+    have hout := hM _ _ _ _ hcall hpre
+    rw [MF.mgm, mul_assoc, ← pow_add, Nat.add_assoc] at hmk
+    obtain ⟨⟨st, -, hr⟩, -⟩ := hout
+    exact ⟨o, ⟨atMostLog_le (by simp only [slotCells]; omega) MF.pcl h1, hmk, written_tops hr h3 h4⟩,
+      hM _ _ _ _ hcall hpre⟩
   choose! rx hrx using hx
   choose! rs hrs using hs
   choose! rp hrp using hp
-  exact ⟨rx, rs, rp, hrx, hrs, hrp⟩
+  choose! rm hrm using hg
+  refine ⟨rx, rs, fun j => if j < lg σ 8 then rp j else rm (j - lg σ 8), hrx, hrs, fun j hj => ?_,
+    fun j hj => ?_, fun j hj => ?_⟩
+  · by_cases h8 : j < lg σ 8
+    · rw [ite_eq_left h8]; exact (hrp j h8).1
+    · rw [ite_eq_right h8]
+      have := (hrm (j - lg σ 8) (by omega)).1
+      rwa [Nat.add_sub_cancel' (by omega)] at this
+  · rw [ite_eq_left hj]; exact (hrp j hj).2
+  · rw [ite_eq_right (show ¬ lg σ 8 + j < lg σ 8 by omega), Nat.add_sub_cancel_left]; exact (hrm j hj).2
 
 /-! ## The writers' offsets and slots -/
 
 /-- **Raw check `j` of region `r`**: its window of the region's table, holding its mark. -/
-theorem RawSlots.win {rx rs rp : ℕ → ℕ} (hR : RawSlots rd σ wX wS wP rx rs rp) {r j : ℕ} (hr : r ≤ 2)
-    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+theorem RawSlots.win {rx rs rp : ℕ → ℕ} (hR : RawSlots rd σ wX wS wP wM rx rs rp) {r j : ℕ} (hr : r ≤ 2)
+    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) :
     WindowAt rd (byRegion (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
         (σ (.n (val% «main» "pc_table"))) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) (byRegion rx rs rp r j)
       (markE * gen ^ ((segsOf σ K).rawLo r + j)) := by
   obtain rfl | rfl | rfl := region_cases hr
   · rw [segsOf_rawLo.1, Nat.zero_add]; exact (hR.x j hj).1
   · rw [segsOf_rawLo.2.1]; exact (hR.s j hj).1
-  · rw [segsOf_rawLo.2.2]; exact (hR.p j hj).1
+  · rw [segsOf_rawLo.2.2]; exact hR.pw j hj
 
 /-- **The writers' offsets, each in its region's table**, in cells: raw check `j` of region `r` at `rx j`,
 `rs j` or `rp j`; entry `j` of child `c`'s list of region `r` at its record's. -/
@@ -265,14 +299,14 @@ section Slots
 variable {rx rs rp : ℕ → ℕ}
 
 /-- Raw check `j` of region `r`'s offset. -/
-theorem pOf_raw {r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+theorem pOf_raw {r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) :
     pOf σ K rx rs rp ((segsOf σ K).rawLo r + j) = byRegion rx rs rp r j := by
   obtain ⟨hlt, hreg⟩ := (segsOf σ K).raw hr hj
   unfold pOf
   rw [ite_pos' hlt, hreg, Nat.add_sub_cancel_left]
 
 /-- Entry `j` of child `c`'s list of region `r`'s offset. -/
-theorem pOf_kid {c r j : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).len r) :
+theorem pOf_kid {c r j : ℕ} (hc : c < lg σ 10) (hr : r ≤ 2) (hj : j < (K c).len r) :
     pOf σ K rx rs rp ((segsOf σ K).lo c r + j) = (K c).off r j := by
   obtain ⟨hk, hreg⟩ := (segsOf σ K).entry hc hr hj
   have h0 := (segsOf σ K).a0_le c
@@ -281,14 +315,14 @@ theorem pOf_kid {c r j : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).
   rw [ite_neg' (by omega), hk, hreg, Nat.add_sub_cancel_left]
 
 /-- Raw check `j` of region `r`'s slot, past the regions before its own. -/
-theorem slOf_raw {r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+theorem slOf_raw {r j : ℕ} (hr : r ≤ 2) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) :
     slOf σ K rx rs rp ((segsOf σ K).rawLo r + j) =
       regionLo (LXS σ) (LSS σ) r + byRegion rx rs rp r j / slotCells := by
   unfold slOf lineSlot
   rw [((segsOf σ K).raw hr hj).2, pOf_raw hr hj]
 
 /-- Entry `j` of child `c`'s list of region `r`'s slot, past the regions before its own. -/
-theorem slOf_kid {c r j : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).len r) :
+theorem slOf_kid {c r j : ℕ} (hc : c < lg σ 10) (hr : r ≤ 2) (hj : j < (K c).len r) :
     slOf σ K rx rs rp ((segsOf σ K).lo c r + j) = regionLo (LXS σ) (LSS σ) r + (K c).slot r j := by
   unfold slOf lineSlot
   rw [((segsOf σ K).entry hc hr hj).2, pOf_kid hc hr hj]
@@ -299,8 +333,8 @@ end Slots
 /-! ## The children's windows -/
 
 /-- A child's base is the running count before it. -/
-theorem kid_base (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c : ℕ}
-    (hc : c < lg σ 9) : (K c).base = markE * gen ^ (segsOf σ K).a c :=
+theorem kid_base (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {c : ℕ}
+    (hc : c < lg σ 10) : (K c).base = markE * gen ^ (segsOf σ K).a c :=
   loadHolds_unique (hK c hc).base (written_eq MF hK c (by omega))
 
 /-- **An entry of a child's list is a window of its table**: the table has `L` slots and the list's first
@@ -316,8 +350,8 @@ theorem kidList_w {table base limit d0 d1 : E} {n : ℕ} {mono : Bool} {o : ℕ 
 
 /-- **Entry `j` of child `c`'s list of region `r`**: its window of the region's table, holding its writer's
 mark. -/
-theorem kid_w (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c r j : ℕ}
-    (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).len r) :
+theorem kid_w (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {c r j : ℕ}
+    (hc : c < lg σ 10) (hr : r ≤ 2) (hj : j < (K c).len r) :
     WindowAt rd (byRegion (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
         (σ (.n (val% «main» "pc_table"))) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) ((K c).off r j)
       (markE * gen ^ (segsOf σ K).wmark ((segsOf σ K).lo c r + j)) := by
@@ -337,8 +371,8 @@ theorem kid_w (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K
   exact h
 
 /-- **The writers' windows on the claim tables.** -/
-theorem windows (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) :
+theorem windows (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) :
     Windows rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
       (σ (.n (val% «main» "pc_table"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (pOf σ K rx rs rp) := by
   have hT := total_lt MF
@@ -363,52 +397,52 @@ abbrev MainWriters (rd : Reader) (σ : Val) (K : ℕ → KidRec) (rx rs rp : ℕ
     (σ (.n (val% «main» "pc_table"))) (segsOf σ K) (LXS σ) (LSS σ) (LPS σ) (slOf σ K rx rs rp)
 
 /-- **The writers in slots.** -/
-theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) :
+theorem writers (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) :
     MainWriters rd σ K rx rs rp :=
   (windows MF hK hR).writers
 
 /-- The raw writers are among the writers. -/
-theorem raws_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) :
-    lg σ 2 + lg σ 5 + lg σ 8 ≤ LXS σ + LSS σ + LPS σ := by
-  have h := (segsOf σ K).a_mono (Nat.zero_le (lg σ 9))
+theorem raws_le (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) :
+    (segsOf σ K).raws ≤ LXS σ + LSS σ + LPS σ := by
+  have h := (segsOf σ K).a_mono (Nat.zero_le (lg σ 10))
   rwa [a_total MF hK] at h
 
 /-- Raw check `j` of region `r` is a writer. -/
-theorem raw_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {r j : ℕ} (hr : r ≤ 2)
-    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+theorem raw_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {r j : ℕ} (hr : r ≤ 2)
+    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) :
     (segsOf σ K).rawLo r + j < LXS σ + LSS σ + LPS σ :=
   lt_of_lt_of_le ((segsOf σ K).raw hr hj).1 (raws_le MF hK)
 
 /-- Entry `j` of child `c`'s list of region `r` is a writer. -/
-theorem kid_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c r j : ℕ}
-    (hc : c < lg σ 9) (hr : r ≤ 2) (hj : j < (K c).len r) :
+theorem kid_lt (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {c r j : ℕ}
+    (hc : c < lg σ 10) (hr : r ≤ 2) (hj : j < (K c).len r) :
     (segsOf σ K).lo c r + j < LXS σ + LSS σ + LPS σ := by
   have h2 := ((segsOf σ K).lo_le c hr).2
   have hj' : j < (segsOf σ K).e c r := hj
-  have hm := (segsOf σ K).a_mono (show c + 1 ≤ lg σ 9 from hc)
+  have hm := (segsOf σ K).a_mono (show c + 1 ≤ lg σ 10 from hc)
   rw [a_total MF hK] at hm
   omega
 
 /-- **An entry's offset is its slot's.** -/
-theorem kid_off (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) {c r j : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2)
+theorem kid_off (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) {c r j : ℕ} (hc : c < lg σ 10) (hr : r ≤ 2)
     (hj : j < (K c).len r) : slotCells * (K c).slot r j = (K c).off r j := by
   have := (windows MF hK hR).dvd (kid_lt MF hK hc hr hj)
   rwa [pOf_kid hc hr hj] at this
 
 /-- **A raw check's offset is its window's slot's.** -/
-theorem raw_off (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) {r j : ℕ} (hr : r ≤ 2)
-    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) :
+theorem raw_off (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) {r j : ℕ} (hr : r ≤ 2)
+    (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) :
     slotCells * (byRegion rx rs rp r j / slotCells) = byRegion rx rs rp r j := by
   have := (windows MF hK hR).dvd (raw_lt MF hK hr hj)
   rwa [pOf_raw hr hj] at this
 
 /-- **Raw checks of one region with one slot are one check**: no two writers share a slot. -/
-theorem raw_inj (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
-    (hR : RawSlots rd σ wX wS wP rx rs rp) {r i j : ℕ} (hr : r ≤ 2)
-    (hi : i < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8) r)
+theorem raw_inj (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {rx rs rp : ℕ → ℕ}
+    (hR : RawSlots rd σ wX wS wP wM rx rs rp) {r i j : ℕ} (hr : r ≤ 2)
+    (hi : i < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r) (hj : j < byRegion (lg σ 2) (lg σ 5) (lg σ 8 + lg σ 9) r)
     (h : byRegion rx rs rp r i / slotCells = byRegion rx rs rp r j / slotCells) : i = j := by
   have := (writers MF hK hR).inj _ (raw_lt MF hK hr hi) _ (raw_lt MF hK hr hj)
     (by rw [slOf_raw hr hi, slOf_raw hr hj, h])

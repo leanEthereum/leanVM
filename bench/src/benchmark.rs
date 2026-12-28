@@ -159,6 +159,7 @@ pub fn run_aggregation(
             raw_lean_xmss.clone(),
             raw_lean_sphincs.clone(),
             raw_lean_pcs.clone(),
+            None,
             matrix(&blobs).as_ref(),
             OutputClaims::All,
             log_inv_rate,
@@ -244,7 +245,17 @@ pub fn run_recursion(
     }
     let ((claims, sig, stats), prove_time) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        aggregate(&children, vec![], vec![], vec![], None, OutputClaims::All, log_inv_rate).expect("node aggregates")
+        aggregate(
+            &children,
+            vec![],
+            vec![],
+            vec![],
+            None,
+            None,
+            OutputClaims::All,
+            log_inv_rate,
+        )
+        .expect("node aggregates")
     });
     let (_, verify_time) = Plan::new(plan.repeat, 0).measure_quiet(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
@@ -349,6 +360,7 @@ impl LeafShape {
                 lean_xmss[k * self.per_leaf..][..self.per_leaf].to_vec(),
                 lean_sphincs[k * self.lean_sphincs_per_leaf..][..self.lean_sphincs_per_leaf].to_vec(),
                 vec![],
+                None,
                 matrix(&blobs(self.blobs_per_leaf, k as u64)).as_ref(),
                 OutputClaims::All,
                 self.log_inv_rate,

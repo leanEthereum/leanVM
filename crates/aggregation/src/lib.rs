@@ -20,9 +20,12 @@
 //! every level of the tree.
 //!
 //! A node also takes at most one raw leanPCS statement, an ordered list of 1 to 16 claims
-//! with their opening proofs. It publishes that statement and its children's in a third list,
-//! with its own region of slots: the guest verifies each opening proof and writes the
-//! statement of the claims it verified into the slot it covers.
+//! with their opening proofs, and at most one merge of two leanPCS statements its children
+//! attest, of 2 to 255 claims together, given by their claims' hashes. It publishes those
+//! statements and its children's in a third list, with its own region of slots: the guest
+//! verifies each opening proof and writes the statement of the claims it verified into the
+//! slot it covers, and for a merge, rehashes each child statement from its claims' hashes
+//! and writes the statement of all of them, the first's then the second's.
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot
@@ -56,6 +59,7 @@ mod error;
 mod guest;
 mod hints;
 mod lean_pcs_opening_proofs;
+mod lean_pcs_statements;
 mod node;
 mod placeholders;
 mod proof;
@@ -74,7 +78,10 @@ pub use proof::AggregateProof;
 /// The most children of a node. [`aggregate`]'s size budget admits fewer.
 pub const MAX_RECURSIONS: usize = 32;
 
+/// The most claims of a node's raw leanPCS statement, whose opening proofs it verifies.
+pub const MAX_RAW_LEAN_PCS_CLAIMS: usize = 16;
+
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 18;
+pub const PROTOCOL_VERSION: u32 = 19;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

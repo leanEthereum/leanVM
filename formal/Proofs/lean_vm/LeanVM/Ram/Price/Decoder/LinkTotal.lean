@@ -237,7 +237,7 @@ the input read (`1100` a number, `25000` each of the guest's at most `140000` `K
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
 off the lane table), the sites' cells, the readers and the children's walks with the node's raw
-leanPCS statement (`readers_valid_le`, `112` fallback logarithms of `dlB` each), the decoding
+leanPCS statement and its merge (`readers_valid_le`, `113` fallback logarithms of `dlB` each), the decoding
 flattened (`600` a number, `flatDecodingC_le`).
 -/
 
@@ -249,9 +249,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.De
 @[expose] public section
 
 /-- The decoder's constant price: the baby-step tables, the readers', the node's raw leanPCS
-statements', the program's `KECCAK` instructions read, the rest. -/
+statements', its merge's, the program's `KECCAK` instructions read, the rest. -/
 def decConst : ℕ :=
-  2 ^ 33 + readersConst + rawLeanPcsConst + 112 * dlB + 25000 * 140000 + 388300000
+  2 ^ 33 + readersConst + rawLeanPcsConst + mergeConst + 113 * dlB + 25000 * 140000 + 388500000
 
 set_option linter.concreteInstances false
 
@@ -282,9 +282,9 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have hR := readOK_replayDict hv pdl_le
   have c7 := readers_valid_le hD hv _ pdl_le (n := 16 * 2 ^ guestProgram.logSize)
     (by rw [hℓ]; norm_num)
-  have c8 := mw_le (hR t.memory) cellTabs_small.main (k := val% «main» "meta[9]") (by omega)
+  have c8 := mw_le (hR t.memory) cellTabs_small.main (k := val% «main» "n_children") (by omega)
   have c9 := gLogR_le (hR t.memory)
-    (mw cellTabs (replayDict t) t.memory (val% «main» "meta[9]"))
+    (mw cellTabs (replayDict t) t.memory (val% «main» "n_children"))
   have c11 := op_shl_one_le_word (k := guestProgram.logSize) (by omega)
   have c12 := Ext.op_le_word (o := .multiply) (a := 16) (b := 2 ^ guestProgram.logSize)
     (by norm_num) (by rw [hℓ]; norm_num)

@@ -189,11 +189,10 @@ theorem openLoop0_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
       ∀ k, j ≤ k → k < m → C fn_idx% «lean_pcs_level__L0_L5»
         [chain * gen ^ (leanPcsLv * k), levels * gen ^ (leanPcsLs * k), pt * gen ^ (1 + leanPcsFold * k),
           tabs] [] := by
-  intro j hj hc
   refine loop_calls (A := fun j ↦ [gen ^ j, gen ^ m, chain, levels, pt, tabs])
     (P := fun k ↦ C fn_idx% «lean_pcs_level__L0_L5»
       [chain * gen ^ (leanPcsLv * k), levels * gen ^ (leanPcsLs * k), pt * gen ^ (1 + leanPcsFold * k),
-        tabs] []) (fun j hj hc ↦ ?_) (m - j) j (by omega) (by omega) hc
+        tabs] []) fun j hj hc ↦ ?_
   obtain ⟨hargs, hb⟩ := body_of hU openLoop0_body hc
   generalize V fn_idx% «lean_pcs_open_loop0» [gen ^ j, gen ^ m, chain, levels, pt, tabs] [] = σ
     at hargs hb
@@ -228,12 +227,11 @@ theorem openLoop1_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
         [chain * gen ^ (leanPcsLv * k), levels * gen ^ (leanPcsLs * k),
           pt * gen ^ (leanPcsFold0 + leanPcsFold * k), pt1 * gen ^ (leanPcsFold0 + leanPcsFold * k),
           acc * gen ^ (2 * k)] [] := by
-  intro j hj hc
   refine loop_calls (A := fun j ↦ [gen ^ j, gen ^ m, chain, levels, pt, pt1, acc])
     (P := fun k ↦ C fn_idx% «lean_pcs_glued»
       [chain * gen ^ (leanPcsLv * k), levels * gen ^ (leanPcsLs * k),
         pt * gen ^ (leanPcsFold0 + leanPcsFold * k), pt1 * gen ^ (leanPcsFold0 + leanPcsFold * k),
-        acc * gen ^ (2 * k)] []) (fun j hj hc ↦ ?_) (m - j) j (by omega) (by omega) hc
+        acc * gen ^ (2 * k)] []) fun j hj hc ↦ ?_
   obtain ⟨hargs, hb⟩ := body_of hU openLoop1_body hc
   generalize V fn_idx% «lean_pcs_open_loop1» [gen ^ j, gen ^ m, chain, levels, pt, pt1, acc] [] = σ
     at hargs hb

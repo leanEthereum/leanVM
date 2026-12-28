@@ -481,8 +481,8 @@ end Verify
 
 /-! ## The statement of a list of claims -/
 
-/-- The most claims in a statement. -/
-def maxClaimsPerStatement : Nat := 16
+/-- The most claims in a statement: their count is one byte. -/
+def maxClaimsPerStatement : Nat := 255
 
 section Statement
 
@@ -493,16 +493,25 @@ variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 def h40With (tag x : Bytes) : M Bytes := do
   pure (digestBytes (← shake256_320With π (tag ++ List.replicate (32 - tag.length) 0 ++ x)))
 
-/-- **The statement of a list of claims**, each given by its bytes (`Claim.encode`), over `π`
-(`doc/leanvm`, `sec:lean-pcs-statements`): the hash, tagged `leanPCS-statement`, of the `40`-byte
-hashes of the claims' bytes, tagged `leanPCS-claim`, in order and with duplicates, then of their
-count, one byte. `none` unless there are `1` to `maxClaimsPerStatement` claims. -/
-def statementWith (claims : List Bytes) : M (Option Bytes) :=
-  if 1 ≤ claims.length ∧ claims.length ≤ maxClaimsPerStatement then do
-    let hashes ← claims.mapM (h40With π "leanPCS-claim".toUTF8.toList)
+/-- **A claim's hash**, of its bytes (`Claim.encode`), over `π`: their hash, tagged
+`leanPCS-claim`. -/
+def claimHashWith (claim : Bytes) : M Bytes :=
+  h40With π "leanPCS-claim".toUTF8.toList claim
+
+/-- **The statement of the claims whose hashes are `hashes`**, over `π` (`doc/leanvm`,
+`sec:lean-pcs-statements`): the hash, tagged `leanPCS-statement`, of the hashes in order and with
+duplicates, then of their count, one byte. `none` unless there are `1` to `maxClaimsPerStatement`
+hashes. -/
+def statementOfHashesWith (hashes : List Bytes) : M (Option Bytes) :=
+  if 1 ≤ hashes.length ∧ hashes.length ≤ maxClaimsPerStatement then
     some <$> h40With π "leanPCS-statement".toUTF8.toList
-      (hashes.flatten ++ [claims.length.toUInt8])
+      (hashes.flatten ++ [hashes.length.toUInt8])
   else pure none
+
+/-- **The statement of a list of claims**, each given by its bytes, over `π`: that of their hashes
+(`claimHashWith`, `statementOfHashesWith`). -/
+def statementWith (claims : List Bytes) : M (Option Bytes) := do
+  statementOfHashesWith π (← claims.mapM (claimHashWith π))
 
 end Statement
 
@@ -516,11 +525,26 @@ def verify (bytes proof : Bytes) : Bool :=
 /-- A statement: the `40` bytes that stand for an ordered list of claims. -/
 abbrev Statement : Type := Vector UInt8 40
 
+/-- A claim's hash, what a statement hashes of it. -/
+abbrev ClaimHash : Type := Vector UInt8 40
+
+/-- The first `40` bytes of `bytes`, zeros past their end. -/
+def bytes40 (bytes : Bytes) : Vector UInt8 40 :=
+  Vector.ofFn fun i ↦ bytes.getD i.val 0
+
+/-- **A claim's hash**, of its bytes: `claimHashWith` over Keccak-f[1600]. -/
+def claimHash (claim : Bytes) : ClaimHash :=
+  bytes40 (Id.run (claimHashWith (M := Id) keccakF1600 claim))
+
+/-- **The statement of the claims whose hashes are `hashes`**: `statementOfHashesWith` over
+Keccak-f[1600]. -/
+def statementOfHashes (hashes : List ClaimHash) : Option Statement :=
+  (Id.run (statementOfHashesWith (M := Id) keccakF1600 (hashes.map (·.toList)))).map bytes40
+
 /-- **The statement of a list of claims**, each given by its bytes: `statementWith` over
 Keccak-f[1600]. -/
 def statement (claims : List Bytes) : Option Statement :=
-  (Id.run (statementWith (M := Id) keccakF1600 claims)).map fun bytes ↦
-    Vector.ofFn fun i ↦ bytes.getD i.val 0
+  (Id.run (statementWith (M := Id) keccakF1600 claims)).map bytes40
 
 end LeanPcs
 

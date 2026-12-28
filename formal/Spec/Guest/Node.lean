@@ -13,10 +13,11 @@ public import Spec.Data.Bytecode
 A node of the aggregation has claims (`NodeStatement`: leanXMSS and leanSPHINCS claims, leanPCS
 statements, a DA digest, and a claim it defers on the guest program's bytecode) and witnesses
 (`NodeWitness`: raw signatures, the claims of one raw leanPCS statement with their opening proofs,
-a blob matrix, children carrying proofs, the batching's hints). Its public input is its statement's
-digest under an IV (`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the
-deployed guest program is `guestProgram`. What a valid execution of the guest program establishes,
-`NodeRelation`, and what a proof of it names, are `Security/GuestSoundness.lean`'s.
+the claim hashes of two of its children's leanPCS statements it merges, a blob matrix, children
+carrying proofs, the batching's hints). Its public input is its statement's digest under an IV
+(`statementDigest`). The batching (`batch`) is `Batching.lean`'s, and the deployed guest program is
+`guestProgram`. What a valid execution of the guest program establishes, `NodeRelation`, and what a
+proof of it names, are `Security/GuestSoundness.lean`'s.
 
 The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
@@ -170,9 +171,18 @@ structure NodeWitness where
   /-- The claims of the raw leanPCS statement, in order: none if the node proves no statement
   itself. -/
   leanPcsClaims : List OpenedLeanPcsClaim
+  /-- The claim hashes of the two statements of its children's lists the node merges, in order:
+  none if it merges none. -/
+  leanPcsMerge : Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints
+
+/-- **The statement the node merges**: the statement of its two lists of claim hashes, the first's
+then the second's (`LeanPcs.statementOfHashes`); none without a merge, or past
+`LeanPcs.maxClaimsPerStatement` claims. -/
+def NodeWitness.mergedLeanPcs (witness : NodeWitness) : Option LeanPcs.Statement :=
+  witness.leanPcsMerge.bind fun (first, second) ↦ LeanPcs.statementOfHashes (first ++ second)
 
 /-- What the node batches of each child under `iv`: its public input (its statement's digest),
 its proof's claim and its statement's deferred claim. -/
@@ -182,12 +192,16 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
 
 /-- A node's weight on the size budget (`nodeBudget`). `childClaims` counts the entries of its
 children's three lists. -/
-def nodeWeight (children blobRows xmss sphincs leanPcsOpeningProofs childClaims : Nat) : Nat :=
+def nodeWeight (children blobRows xmss sphincs leanPcsOpeningProofs leanPcsMerges childClaims :
+    Nat) : Nat :=
   8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + 12500 * leanPcsOpeningProofs +
-    childClaims
+    750 * leanPcsMerges + childClaims
 
 /-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/
 def nodeBudget : Nat := 200000
+
+/-- The most claims of a node's raw leanPCS statement, whose opening proofs it verifies. -/
+def maxRawLeanPcsClaims : Nat := 16
 
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 

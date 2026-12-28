@@ -15,7 +15,7 @@ use super::statement::{
 use super::*;
 use dispatch::TieredProver;
 use lean_da::{BLOB_SYMBOLS, DA_MAX_ROWS};
-use lean_pcs::LeanPcsClaim;
+use lean_pcs::{ClaimHash, LeanPcsClaim};
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::cpu::{execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -46,8 +46,17 @@ fn aggregate(
 ) -> Result<Node, AggregateError> {
     TieredProver::init();
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
-    super::aggregate(children, raw_lean_xmss, raw_lean_sphincs, vec![], blobs, output, rate)
-        .map(|(claims, proof, _)| (claims, proof))
+    super::aggregate(
+        children,
+        raw_lean_xmss,
+        raw_lean_sphincs,
+        vec![],
+        None,
+        blobs,
+        output,
+        rate,
+    )
+    .map(|(claims, proof, _)| (claims, proof))
 }
 
 /// A node publishing every claim it covers, which must aggregate and verify.
@@ -224,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (18, "08d616d162e9ffb86a9edd9a764c1524d88d9c04988f92d7cc66dacc43cb3972"),
+        (19, "17d7126fee6493938c08d5aea9769f940d7d876f0045ccefc621517b85edf063"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2003,7 +2012,16 @@ fn a_child_at_every_rate_aggregates() {
     TieredProver::init();
     let signers = get_signers(SMALL_LEAF_SIZE);
     for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
-        let leaf = super::aggregate(&[], signers.clone(), vec![], vec![], None, OutputClaims::All, rate);
+        let leaf = super::aggregate(
+            &[],
+            signers.clone(),
+            vec![],
+            vec![],
+            None,
+            None,
+            OutputClaims::All,
+            rate,
+        );
         let (claims, proof, _) = leaf.expect("a leaf");
         prove(&[(claims, proof)], &[], &[]);
     }
@@ -2162,7 +2180,7 @@ fn size_budget_weighs_each_input() {
         let (blobs, output) = (matrix.as_ref(), OutputClaims::Only(&request));
         let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
         TieredProver::init();
-        match super::aggregate(children, raw_xmss, raw_sphincs, raw_lean_pcs, blobs, output, rate) {
+        match super::aggregate(children, raw_xmss, raw_sphincs, raw_lean_pcs, None, blobs, output, rate) {
             Err(AggregateError::InvalidInput("the node exceeds the size budget")) => true,
             Err(AggregateError::InvalidInput("a requested claim is not covered by the inputs")) => false,
             other => panic!("{:?}", other.err()),
@@ -2417,6 +2435,7 @@ fn aggregate_lists(
         raw_lean_sphincs,
         raw_lean_pcs,
         None,
+        None,
         output,
         rate,
     )
@@ -2485,7 +2504,7 @@ fn raw_indices_stay_in_their_region() {
     let (xmss, sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let lx = "assert log idx ≤ log lxLastG";
     let sp = "assert log offHint ≤ log leanSphincsLastG";
-    let lean_pcs = "assert log offHint ≤ log pcLastG";
+    let lean_pcs = "assert log offHint ≤ log lastG";
     // One slot a region, in order leanXMSS, leanSPHINCS, leanPCS. An offset is from the writer's own region, in cells,
     // so a statement's offset into a signature region is a negative one.
     let slots = |n: usize| count(SLOT_CELLS * n);
@@ -2590,7 +2609,7 @@ fn opening_proof(n: usize, seed: u64) -> (LeanPcsClaim, Vec<u8>) {
 
 /// The statement of the claims of `opening_proofs`.
 fn statement_of(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> LeanPcsStatement {
-    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
+    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 255 claims")
 }
 
 fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
@@ -2667,7 +2686,7 @@ fn aggregate_lean_pcs_statements() {
 #[test]
 fn a_raw_statement_of_too_many_claims_is_refused() {
     let refused = aggregate_lists(&[], vec![], vec![], statement_of_copies(17), OutputClaims::All).err();
-    let too_many = AggregateError::InvalidInput("a leanPCS statement takes at most 16 claims");
+    let too_many = AggregateError::InvalidInput("a raw leanPCS statement takes at most 16 claims");
     assert_eq!(refused, Some(too_many));
 }
 
@@ -2764,8 +2783,7 @@ fn lean_pcs_open_accepts_every_size() {
 /// smallest of four levels, and one of `2^23`, the claim whose hash leaves the least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
-    let most = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
-    for (k, n) in [(6, 16), (most, 16), (1, 22), (1, 23)] {
+    for (k, n) in [(6, 16), (MAX_RAW_LEAN_PCS_CLAIMS, 16), (1, 22), (1, 23)] {
         assert_statement_aggregates(k, n);
     }
 }
@@ -2979,7 +2997,7 @@ fn forged_large_lean_pcs_opening_proof_hints_are_rejected() {
 #[test]
 #[ignore = "the largest node of leanPCS opening proofs"]
 fn a_statement_of_the_largest_opening_proofs_aggregates() {
-    assert_statement_aggregates(lean_pcs::MAX_CLAIMS_PER_STATEMENT, lean_pcs::MAX_VARIABLES);
+    assert_statement_aggregates(MAX_RAW_LEAN_PCS_CLAIMS, lean_pcs::MAX_VARIABLES);
 }
 
 /// Why the guest refuses a node of the raw statement of `claims` once `forgery` edits its hints: a failed check, not a
@@ -3023,7 +3041,7 @@ fn forged_lean_pcs_sizes_are_rejected() {
     }
 }
 
-/// The guest refuses a statement's claim count outside 1 to 16, and another count than that of the claims it is given:
+/// The guest refuses a raw statement's claim count outside 1 to 16, and another count than that of the claims it is given:
 /// one claim fewer, or one more with its own witness.
 #[test]
 fn forged_lean_pcs_counts_are_rejected() {
@@ -3035,11 +3053,11 @@ fn forged_lean_pcs_counts_are_rejected() {
         assert_refused_at(
             &refused,
             "verify_lean_pcs_statement",
-            "assert log last < LEAN_PCS_MAX_CLAIMS",
+            "assert log last < LEAN_PCS_MAX_RAW_CLAIMS",
         );
     }
     // Another count writes another statement than the one the node publishes.
-    let published = "slot[GEN ^ 0] := d01";
+    let published = "out[GEN ^ 0] := d01";
     let refused = lean_pcs_forgery_refusal(&claims, "one claim fewer", forge(count(0)));
     assert_refused_at(&refused, "lean_pcs_statement", published);
     // A third claim's witness, so that no stream runs out.
@@ -3052,10 +3070,235 @@ fn forged_lean_pcs_counts_are_rejected() {
             hints.extend(
                 third
                     .into_iter()
-                    .filter(|(name, _)| *name != "lean_pcs_claims")
+                    .filter(|(name, _)| !["lean_pcs_claims", "lean_pcs_periods"].contains(name))
                     .collect(),
             );
         }),
     );
     assert_refused_at(&refused, "lean_pcs_statement", published);
+}
+
+/// A node over `children` that merges the statements of the claim hashes `merge`, with a raw statement `raw`.
+fn merge_node(
+    children: &[Node],
+    merge: (&[ClaimHash], &[ClaimHash]),
+    raw: Vec<(LeanPcsClaim, Vec<u8>)>,
+) -> Result<Node, AggregateError> {
+    TieredProver::init();
+    let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+    super::aggregate(
+        children,
+        vec![],
+        vec![],
+        raw,
+        Some(merge),
+        None,
+        OutputClaims::All,
+        rate,
+    )
+    .map(|(claims, proof, _)| (claims, proof))
+}
+
+/// The claim hashes of `opening_proofs`.
+fn hashes_of(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> Vec<ClaimHash> {
+    opening_proofs
+        .iter()
+        .map(|(claim, _)| lean_pcs::claim_hash(claim))
+        .collect()
+}
+
+/// Two leaves' statements merge, beside a raw statement of the node's own; the merged statement merges with itself a
+/// level up, and with a leaf's under a child that publishes it alone.
+#[test]
+fn merged_lean_pcs_statements_aggregate() {
+    let claims: Vec<_> = [16, 17, 18].map(|n| opening_proof(n, 1)).to_vec();
+    let (a, b) = (hashes_of(&claims[..1]), hashes_of(&claims[1..]));
+    let left = aggregate_lists(&[], vec![], vec![], claims[..1].to_vec(), OutputClaims::All).expect("a leaf");
+    let right = aggregate_lists(&[], vec![], vec![], claims[1..].to_vec(), OutputClaims::All).expect("a leaf");
+    let node = merge_node(&[left.clone(), right], (&a, &b), claims[2..].to_vec()).expect("a merge");
+    assert!(node.1.verify(&node.0));
+    let merged = statement_of(&claims);
+    assert!(node.0.lean_pcs.contains(&merged) && node.0.lean_pcs.contains(&statement_of(&claims[2..])));
+    let both = [a.as_slice(), &b].concat();
+    let up =
+        merge_node(std::slice::from_ref(&node), (&both, &both), vec![]).expect("a merge of a statement with itself");
+    assert!(up.1.verify(&up.0));
+    let twice = lean_pcs::statement_of_hashes(&[both.as_slice(), &both].concat()).unwrap();
+    assert!(up.0.lean_pcs.contains(&twice));
+    let only = AggregateClaims {
+        lean_pcs: vec![merged],
+        ..AggregateClaims::default()
+    };
+    let narrowed = aggregate_lists(&[node], vec![], vec![], vec![], OutputClaims::Only(&only)).expect("a narrowing");
+    let mixed = merge_node(&[narrowed, left], (&both, &a), vec![]).expect("a merge across children");
+    assert!(mixed.1.verify(&mixed.0));
+}
+
+/// `aggregate` refuses a merge of a statement no child publishes, and of no claim or more than 255.
+#[test]
+fn a_merge_the_children_do_not_cover_is_refused() {
+    let claims = statement_of_copies(2);
+    let leaf = aggregate_lists(&[], vec![], vec![], claims.clone(), OutputClaims::All).expect("a leaf");
+    let hashes = hashes_of(&claims);
+    let refused = |merge: (&[ClaimHash], &[ClaimHash])| merge_node(std::slice::from_ref(&leaf), merge, vec![]).err();
+    let not_a_child = AggregateError::InvalidInput("a merged leanPCS statement is not a child's");
+    assert_eq!(refused((&hashes, &hashes[..1])), Some(not_a_child));
+    let counts = AggregateError::InvalidInput("a merge takes two leanPCS statements of at most 255 claims together");
+    assert_eq!(refused((&hashes, &[])), Some(counts));
+    assert_eq!(refused((&hashes, &[hashes[0]; 254])), Some(counts));
+}
+
+/// The guest refuses a merge's forged witness: a statement's slot outside the children's, its own, the raw statement's
+/// or one off a slot's start; a changed claim hash; a lane outside `K`; and counts other than the statements'.
+#[test]
+fn forged_merges_are_rejected() {
+    let claims = statement_of_copies(2);
+    let leaf = aggregate_lists(&[], vec![], vec![], claims.clone(), OutputClaims::All).expect("a leaf");
+    let hashes = hashes_of(&claims);
+    let raw = vec![opening_proof(17, 2)];
+    let refusal_of = |what: &str, forgery: Forgery| {
+        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+        let result = merge_node(std::slice::from_ref(&leaf), (&hashes, &hashes), raw.clone());
+        refusal(result, what)
+    };
+    // The node's slots: the child's statement, the raw one, the merged one, sorted by their bytes.
+    let node = merge_node(std::slice::from_ref(&leaf), (&hashes, &hashes), raw.clone()).expect("an honest merge");
+    let at = |statement: &LeanPcsStatement| {
+        let slot = node
+            .0
+            .lean_pcs
+            .iter()
+            .position(|s| s == statement)
+            .expect("a published statement");
+        count(SLOT_CELLS * slot)
+    };
+    let own = [
+        statement_of(&raw),
+        node.0
+            .lean_pcs
+            .iter()
+            .copied()
+            .find(|s| *s != statement_of(&raw) && *s != statement_of(&claims))
+            .expect("the merged statement"),
+    ];
+    // A slot past the child's by one cell has a claim cell where the mark goes: its top limb is zero, a mark's is not.
+    let misaligned = at(&statement_of(&claims)) * count(1);
+    for (what, slot) in [
+        ("the raw statement", at(&own[0])),
+        ("the merged statement", at(&own[1])),
+        ("a misaligned slot", misaligned),
+    ] {
+        let refused = refusal_of(
+            what,
+            Box::new(move |hints| hints.entry_mut("lean_pcs_merge", 0)[2] = slot),
+        );
+        assert_refused_at(
+            &refused,
+            "merge_lean_pcs_statements",
+            "slot[GEN ^ CLAIM_CELLS] := MARK * markG",
+        );
+    }
+    // The raw statement's slot with its own mark, the first after the node's signatures: below the children's.
+    let raw_slot = at(&own[0]);
+    let refused = refusal_of(
+        "the raw statement with its mark",
+        Box::new(move |hints| {
+            let merge = hints.entry_mut("lean_pcs_merge", 0);
+            (merge[2], merge[4]) = (raw_slot, count(0));
+        }),
+    );
+    assert_refused_at(
+        &refused,
+        "merge_lean_pcs_statements",
+        "assert log childMarks ≤ log markG",
+    );
+    let refused = refusal_of(
+        "a changed claim hash",
+        Box::new(|hints| hints.entry_mut("lean_pcs_merge_hashes", 0)[0] += F192::ONE),
+    );
+    assert_refused_at(&refused, "lean_pcs_statement", "out[GEN ^ 0] := d01");
+    let refused = refusal_of(
+        "a lane outside K",
+        Box::new(|hints| hints.entry_mut("lean_pcs_merge_hashes", 1)[4] += F192::new(0, 1, 0)),
+    );
+    assert_refused_at(&refused, "merge_lean_pcs_statements", "assert_in_k h[4] h[4]");
+    // The first statement read as one claim, the second as three, so that the total and the hashes stay.
+    let refused = refusal_of(
+        "other counts",
+        Box::new(|hints| {
+            let merge = hints.entry_mut("lean_pcs_merge", 0);
+            (merge[0], merge[1]) = (count(0), count(2));
+        }),
+    );
+    assert_refused_at(&refused, "lean_pcs_statement", "out[GEN ^ 0] := d01");
+}
+
+/// A merge reads an entry of a child's list whose slots do not increase, so that each entry has a mark of its own: the
+/// child's first entry, another child's too, takes a duplicate slot after the declared ones.
+#[test]
+fn a_merge_reads_an_entry_of_a_list_walked_by_index() {
+    let [p, q] = [3, 4].map(|seed| vec![opening_proof(16, seed)]);
+    let (small, big) = if statement_of(&p) < statement_of(&q) {
+        (p, q)
+    } else {
+        (q, p)
+    };
+    let leaf = aggregate_lists(&[], vec![], vec![], small.clone(), OutputClaims::All).expect("a leaf");
+    let node = aggregate_lists(
+        std::slice::from_ref(&leaf),
+        vec![],
+        vec![],
+        big.clone(),
+        OutputClaims::All,
+    )
+    .expect("a node publishing both statements");
+    let merged = merge_node(&[leaf, node], (&hashes_of(&big), &hashes_of(&small)), vec![]).expect("a merge");
+    assert!(merged.1.verify(&merged.0));
+}
+
+/// Merges reach every shape of a statement's hash: a chain from one claim adds one at a time up to `PERIOD` (34),
+/// the shapes' period, through each arm of `lean_pcs_statement`, then merges double it up to the most claims, 255.
+#[test]
+fn merges_reach_every_statement_shape() {
+    let claims = statement_of_copies(1);
+    let leaf = aggregate_lists(&[], vec![], vec![], claims.clone(), OutputClaims::All).expect("a leaf");
+    let one = (leaf, hashes_of(&claims));
+    // A node over the two statements' nodes that publishes their merge alone.
+    let merge = |(left, a): &(Node, Vec<ClaimHash>), (right, b): &(Node, Vec<ClaimHash>)| {
+        let children = if left.0 == right.0 {
+            vec![left.clone()]
+        } else {
+            vec![left.clone(), right.clone()]
+        };
+        let hashes = [a.as_slice(), b].concat();
+        let only = AggregateClaims {
+            lean_pcs: vec![lean_pcs::statement_of_hashes(&hashes).expect("255 claims at most")],
+            ..AggregateClaims::default()
+        };
+        let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+        let merged = super::aggregate(
+            &children,
+            vec![],
+            vec![],
+            vec![],
+            Some((a.as_slice(), b.as_slice())),
+            None,
+            OutputClaims::Only(&only),
+            rate,
+        );
+        let (claims, proof, _) = merged.expect("a merge");
+        assert!(proof.verify(&claims), "{} claims", hashes.len());
+        ((claims, proof), hashes)
+    };
+    let mut chain = vec![one];
+    while chain.len() < super::lean_pcs_statements::PERIOD {
+        chain.push(merge(chain.last().unwrap(), &chain[0]));
+    }
+    let [seventeen, period] = [16, 33].map(|k| &chain[k]);
+    let twice = merge(period, period);
+    let four = merge(&twice, &twice);
+    let six = merge(&four, &twice);
+    let seven = merge(&six, period);
+    let (_, hashes) = merge(&seven, seventeen);
+    assert_eq!(hashes.len(), lean_pcs::MAX_CLAIMS_PER_STATEMENT);
 }

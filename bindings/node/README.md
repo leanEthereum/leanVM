@@ -37,7 +37,7 @@ Examples below use `await` inside such an async function, or at the top level of
 
 - Public keys and messages are 40-byte `Buffer`s; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian.
 - An invalid argument to any Promise-returning call rejects it; it never throws.
-- Creating a key, `sign`, `setup`, `warmMemory`, `leanpcsCommit`, `open`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `leanpcsVerify` and `leanpcsStatement` are synchronous.
+- Creating a key, `sign`, `setup`, `warmMemory`, `leanpcsCommit`, `open`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify`, `sphincsVerify`, `leanpcsVerify`, `leanpcsStatement`, `leanpcsClaimHash` and `leanpcsStatementOfHashes` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
@@ -73,6 +73,7 @@ const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, s
 ```
 
 - `aggregate({ children, xmss, sphincs, leanpcsOpeningProofs })` verifies raw signatures and raw leanPCS opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements ([leanPCS](#leanpcs)), or with `only: { xmss, sphincs, leanpcsStatements }` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `leanpcsMerge: [first, second]` names two statements the children prove, each by its claims' hashes (`leanpcsClaimHash`): the result also proves `leanpcsStatementOfHashes` of the first's then the second's ([leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs)).
 - `toBytes()` is the proof alone: send the claims and statements alongside it, or let the receiver rebuild them.
 - `Aggregate.fromBytes(data, { xmss, sphincs, leanpcsStatements })` accepts exactly those `{ publicKey, message }` claims and statements, in any order, and rejects otherwise; an omitted list means none. `xmssClaims`, `sphincsClaims` and `leanpcsStatements` are sorted.
 - `setup` rejects if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).

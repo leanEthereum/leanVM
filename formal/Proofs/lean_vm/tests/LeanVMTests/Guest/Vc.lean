@@ -263,18 +263,18 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 179)) =
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 179) (by decide +kernel) rfl (by decide +kernel)
 
-/-- `main`'s first instruction, `fp[13] = 1`. -/
-example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 13 1 0
+/-- `main`'s first instruction, `fp[14] = 1`. -/
+example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.set 14 1 0
     0).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 0) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[134]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12377)) =
-    some (OffsetInstruction.keccak 118 119 133 128 121 136 122 134 122 122
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[141]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12351)) =
+    some (OffsetInstruction.keccak 125 126 140 135 128 143 129 141 129 129
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12377) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12351) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -523,18 +523,18 @@ ranges over an IV and a field element, so almost every public input is one's. -/
 example (iv : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode iv (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
-  refine ⟨⟨[], [], [], [], none, hints⟩, ?_⟩
+  refine ⟨⟨[], [], [], [], none, none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld LeanPcsStatementsHeld DaDigestHeld ChildrenProven
     DeferredClaimBatched
   refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
     ⟨[], by simp [emptyStatement], by simp⟩⟩,
-    ⟨by simp, [], by simp [emptyStatement], by simp⟩,
+    ⟨by simp, by simp, [], by simp [emptyStatement], by simp [NodeWitness.mergedLeanPcs]⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
 /-- That witness is within the deployed limits. -/
 example (v : E) (hints : BatchingHints) :
-    DeployedLimits (emptyStatement v) ⟨[], [], [], [], none, hints⟩ :=
+    DeployedLimits (emptyStatement v) ⟨[], [], [], [], none, none, hints⟩ :=
   ⟨by simp [nodeWeight, nodeBudget]⟩
 
 /-! ### The raw leanPCS statement -/
@@ -544,9 +544,23 @@ example (claims : List OpenedLeanPcsClaim) (st : LeanPcs.Statement)
     (hst : LeanPcs.statement (claims.map (·.claim)) = some st)
     (hv : ∀ o ∈ claims, LeanPcs.verify o.claim o.openingProof = true) (d : BytecodeClaim)
     (hints : BatchingHints) :
-    LeanPcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, hints⟩ := by
-  refine ⟨hv, [st], List.Perm.refl _, ?_⟩
-  simp [hst]
+    LeanPcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩ ⟨[], [], [], claims, none, none, hints⟩ := by
+  refine ⟨hv, by simp, [st], List.Perm.refl _, ?_⟩
+  simp [hst, NodeWitness.mergedLeanPcs]
+
+/-- A node that merges two statements of its child's list, by their claims' hashes, holds the
+statement of all those claims. -/
+example (first second : List LeanPcs.ClaimHash) (s₁ s₂ st : LeanPcs.Statement) (child : Child)
+    (h₁ : LeanPcs.statementOfHashes first = some s₁) (h₂ : LeanPcs.statementOfHashes second = some s₂)
+    (hst : LeanPcs.statementOfHashes (first ++ second) = some st)
+    (hc : child.statement.claims.leanPcs = [s₁, s₂]) (d : BytecodeClaim) (hints : BatchingHints) :
+    LeanPcsStatementsHeld ⟨⟨[], [], [st], zeroDigest⟩, d⟩
+      ⟨[child], [], [], [], some (first, second), none, hints⟩ := by
+  refine ⟨by simp, ?_, [st], List.Perm.refl _, ?_⟩
+  · simp only [Option.mem_def, Option.some.injEq, NodeWitness.mergedLeanPcs]
+    rintro _ rfl
+    exact ⟨by simp [hst], by simp [hc, h₁, h₂]⟩
+  · simp [NodeWitness.mergedLeanPcs, hst, hc, LeanPcs.statement_nil]
 
 /-- A witness one of whose raw opening proofs is refused holds no statement. -/
 example (s : NodeStatement) (w : NodeWitness) (o : OpenedLeanPcsClaim) (ho : o ∈ w.leanPcsClaims)
@@ -559,9 +573,9 @@ example (s : NodeStatement) (w : NodeWitness) (o : OpenedLeanPcsClaim) (ho : o �
 example (s : NodeStatement) (xs : List (LeanXmssClaim × LeanXmss.Signature))
     (ss : List (LeanSphincsClaim × Sphincs.Signature))
     (da : Option (DaClaim × LeanVM.Da.MatrixWitness)) (hints : BatchingHints)
-    (h : LeanPcsStatementsHeld s ⟨[], xs, ss, [], da, hints⟩) : s.claims.leanPcs = [] := by
-  obtain ⟨-, l, hp, hs⟩ := h
-  obtain rfl : l = [] := by simpa [LeanPcs.statement_nil] using hs
+    (h : LeanPcsStatementsHeld s ⟨[], xs, ss, [], none, da, hints⟩) : s.claims.leanPcs = [] := by
+  obtain ⟨-, -, l, hp, hs⟩ := h
+  obtain rfl : l = [] := by simpa [LeanPcs.statement_nil, NodeWitness.mergedLeanPcs] using hs
   exact List.nil_perm.mp hp
 
 /-- More claims than a statement takes have no statement, so they hold none. -/
@@ -572,13 +586,13 @@ example (claims : List LeanVM.Protocol.Compile.Bytes)
     omega
 
 /-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
-example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
+example : nodeWeight 16 0 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 0 ≤ nodeBudget := by
   decide
 
 /-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening
 proof. -/
-example : nodeWeight 0 0 0 0 LeanPcs.maxClaimsPerStatement 0 ≤ nodeBudget ∧
-    ¬ nodeWeight 0 0 0 0 (LeanPcs.maxClaimsPerStatement + 1) 0 ≤ nodeBudget := by
+example : nodeWeight 0 0 0 0 maxRawLeanPcsClaims 0 0 ≤ nodeBudget ∧
+    ¬ nodeWeight 0 0 0 0 (maxRawLeanPcsClaims + 1) 0 0 ≤ nodeBudget := by
   decide
 
 end

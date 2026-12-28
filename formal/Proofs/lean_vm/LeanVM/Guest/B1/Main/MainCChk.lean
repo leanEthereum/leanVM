@@ -19,7 +19,7 @@ public import LeanVM.Guest.Data.NameStrings
 `mFlat` is `main`'s body with both branches of the direct DA check and the leaf's branch inlined
 (`mPre`, `mDa`, `mDaZ`, `mMid`, `mLeaf`, `mPost`), every value defined at its first occurrence
 (`chk`). The atoms needing a side condition are the range
-checks, the loads through `main`'s buffers and the header, the touches through the counts
+checks, the divisions (each region's last slot, the children's first mark), the loads through `main`'s buffers and the header, the touches through the counts
 (`assert_gpow`, `mTouches`), the four equality checks, `top_limb`'s `assert_in_k` and the `KECCAK` of the direct DA
 check, without `val` or a placed write, on its listed words (`mDaIns`, `mSideOk`).
 -/
@@ -41,7 +41,7 @@ claim. -/
 def mStoresL : List Atom :=
     [Atom.load (.n (val% «main» "s63.t.s3#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s63.t.s3#0[1]")) (.n (val% «main» "own_da")) 1,
       .load (.n (val% «main» "s63.e.s0#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s63.e.s1#0")) (.n (val% «main» "own_da")) 1,
-      .load (.n (val% «main» "s68#0")) (.n (val% «main» "written")) 0] ++
+      .load (.n (val% «main» "written0")) (.n (val% «main» "written")) 0] ++
     (List.range 23).map (fun k => Atom.load (.n ((val% «main» "s77.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++
     [Atom.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23]
 
@@ -52,14 +52,15 @@ def mLoadOk (d p o : ℕ) : Bool :=
     (val% «main» "s80#1", val% «main» "s80#0", 0), (val% «main» "s81#1", val% «main» "s81#0", 0)]) ||
   decide ((d, p, o) ∈ [(val% «main» "s63.t.s3#0", val% «main» "own_da", 0), (val% «main» "s63.t.s3#0[1]", val% «main» "own_da", 1),
     (val% «main» "s63.e.s0#0", val% «main» "own_da", 0), (val% «main» "s63.e.s1#0", val% «main» "own_da", 1),
-    (val% «main» "s68#0", val% «main» "written", 0)]) ||
+    (val% «main» "written0", val% «main» "written", 0)]) ||
   (decide (p = val% «main» "defer_stmt") && (decide (o < 23 ∧ d = (val% «main» "s77.t.s1.u0.s0#0") + o) ||
     decide (o = 23 ∧ d = val% «main» "leaf_value")))
 
 /-- The range checks: the checked value and the bound's constant. -/
 def rcPairs : List (ℕ × ℕ) :=
-  [(val% «main» "meta[8]", val% «main» "s21#0"), (val% «main» "meta[9]", val% «main» "s22#0"),
-    (val% «main» "meta[10]", val% «main» "s23#0"), (val% «main» "da_pick", val% «main» "meta[9]")]
+  [(val% «main» "meta[8]", val% «main» "s21#0"), (val% «main» "n_merge", val% «main» "n_merge_bound"),
+    (val% «main» "n_children", val% «main» "s22#0"),
+    (val% «main» "n_direct_da", val% «main» "s23#0"), (val% «main» "da_pick", val% «main» "n_children")]
 
 /-- The words the direct DA check's `KECCAK` reads: the root's two cells, `z`'s low limbs and its top
 limb, the padding's constants, then zero constants in its slots. -/
@@ -82,7 +83,8 @@ def mSideOk : Atom → Bool
   | .load d p o => decide (d = .n d.idx) && decide (p = .n p.idx) && mLoadOk d.idx p.idx o
   | .mul d x y => decide ((d, x, y) ∈ [(V.n (val% «main» "lx_table_size"), V.n (val% «main» "lx_last_g"), V.n (val% «main» "lx_last_g~0")),
       (.n (val% «main» "lean_sphincs_table_size"), .n (val% «main» "lean_sphincs_last_g"), .n (val% «main» "lean_sphincs_last_g~0")),
-      (.n (val% «main» "pc_table_size"), .n (val% «main» "pc_last_g"), .n (val% «main» "pc_last_g~0"))])
+      (.n (val% «main» "pc_table_size"), .n (val% «main» "pc_last_g"), .n (val% «main» "pc_last_g~0")),
+      (.n (val% «main» "child_marks_g~0"), .n (val% «main» "child_marks_g"), .n (val% «main» "child_marks_g~1"))])
   | .touch t p => decide (t = .n t.idx) && decide (p = .n p.idx) && decide ((t.idx, p.idx) ∈ mTouches)
   | .assertEq x y => decide ((x, y) ∈ [(V.n (val% «main» "s70#1"), V.n (val% «main» "s70#3")),
       (.n (val% «main» "s74#3"), .n (val% «main» "s74#4")), (.n (val% «main» "s80#1"), .n (val% «main» "own_0")),
@@ -113,9 +115,15 @@ theorem mLast_mem :
     Atom.mul (.n (val% «main» "pc_table_size")) (.n (val% «main» "pc_last_g")) (.n (val% «main» "pc_last_g~0")) ∈ atomsIn mFlat := by
   decide +kernel
 
+/-- **`main`'s division of the marks**: the children's first mark over `MARK`. -/
+theorem mChildMarks_mem :
+    Atom.mul (.n (val% «main» "child_marks_g~0")) (.n (val% «main» "child_marks_g")) (.n (val% «main» "child_marks_g~1")) ∈
+      atomsIn mFlat := by
+  decide +kernel
+
 /-- The listed statements of `mOrcStmts`. -/
 def mOrcStmtsL : List Stmt :=
-  [.atom (.hint (.witness "meta" (.stack [.n (val% «main» "meta[0]"), .n (val% «main» "meta[1]"), .n (val% «main» "meta[2]"), .n (val% «main» "meta[3]"), .n (val% «main» "meta[4]"), .n (val% «main» "meta[5]"), .n (val% «main» "meta[6]"), .n (val% «main» "meta[7]"), .n (val% «main» "meta[8]"), .n (val% «main» "meta[9]"), .n (val% «main» "meta[10]")]))),
+  [.atom (.hint (.witness "meta" (.stack [.n (val% «main» "meta[0]"), .n (val% «main» "meta[1]"), .n (val% «main» "meta[2]"), .n (val% «main» "meta[3]"), .n (val% «main» "meta[4]"), .n (val% «main» "meta[5]"), .n (val% «main» "meta[6]"), .n (val% «main» "meta[7]"), .n (val% «main» "meta[8]"), .n (val% «main» "n_merge"), .n (val% «main» "n_children"), .n (val% «main» "n_direct_da")]))),
     .atom (.hint (.witness "fiat_shamir_iv" (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]))),
     .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")], .atom (.hint (.allocDyn (.n (val% «main» "lx_table")) (.n (val% «main» "lx_table_size")))),
     .atom (.hint (.allocDyn (.n (val% «main» "lean_sphincs_table")) (.n (val% «main» "lean_sphincs_table_size")))),
@@ -184,51 +192,61 @@ def mDefAtoms : List Atom :=
     .const (.n (val% «main» "root_0~3")) (word 133823759239872512 0),
     .mul (.n (val% «main» "root_0~4")) (.n (val% «main» "g_squares")) (.n (val% «main» "root_0~3")),
     .const (.n (val% «main» "da_digests_size~0")) (word 2 0),
-    .mul (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "meta[9]")) (.n (val% «main» "da_digests_size~0")),
+    .mul (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "n_children")) (.n (val% «main» "da_digests_size~0")),
     .mul (.n (val% «main» "da_digests_size")) (.n (val% «main» "da_digests_size~1")) (.n (val% «main» "da_digests_size~1")),
-    .mul (.n (val% «main» "own_da~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
+    .mul (.n (val% «main» "own_da~0")) (.n (val% «main» "n_children")) (.n (val% «main» "n_children")),
     .mul (.n (val% «main» "own_da")) (.n (val% «main» "da_digests")) (.n (val% «main» "own_da~0")),
     .const (.n (val% «main» "s63#0")) (word 2 0),
-    .add (.n (val% «main» "s63#1")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s63#0")),
+    .add (.n (val% «main» "s63#1")) (.n (val% «main» "n_direct_da")) (.n (val% «main» "s63#0")),
     .const (.n (val% «main» "s63.t.s3#1")) (word 1 0),
     .const (.n (val% «main» "s63.t.s3#1[1]")) (word 0 0),
     .const (.n (val% «main» "s63.t.s3#1[2]")) (word 0 0),
     .const (.n (val% «main» "s63.t.s3#1[3]")) (word 0 0),
     .const (.n (val% «main» "s63.t.s3#1[4]")) (word 0 0),
     .const (.n (val% «main» "s63.t.s3#2")) (word 9223372036854775808 0),
-    .mul (.n (val% «main» "child_pi_size")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
-    .mul (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
-    .mul (.n (val% «main» "child_fresh_size~1")) (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "meta[9]")),
+    .mul (.n (val% «main» "child_pi_size")) (.n (val% «main» "n_children")) (.n (val% «main» "n_children")),
+    .mul (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "n_children")) (.n (val% «main» "n_children")),
+    .mul (.n (val% «main» "child_fresh_size~1")) (.n (val% «main» "child_fresh_size~0")) (.n (val% «main» "n_children")),
     .mul (.n (val% «main» "child_fresh_size~2")) (.n (val% «main» "child_fresh_size~1")) (.n (val% «main» "child_fresh_size~1")),
     .mul (.n (val% «main» "child_fresh_size~3")) (.n (val% «main» "child_fresh_size~2")) (.n (val% «main» "child_fresh_size~2")),
     .mul (.n (val% «main» "child_fresh_size")) (.n (val% «main» "child_fresh_size~3")) (.n (val% «main» "child_fresh_size~3")),
-    .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[9]")) (.n (val% «main» "meta[9]")),
-    .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[9]")),
+    .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "n_children")) (.n (val% «main» "n_children")),
+    .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "n_children")),
     .mul (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~1")),
     .mul (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~2")),
     .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")),
     .const (.n (val% «main» "written~0")) (word 2 0),
-    .mul (.n (val% «main» "written~1")) (.n (val% «main» "meta[9]")) (.n (val% «main» "written~0")),
+    .mul (.n (val% «main» "written~1")) (.n (val% «main» "n_children")) (.n (val% «main» "written~0")),
     .mul (.n (val% «main» "s68#0")) (.n (val% «main» "pc_marks")) (.n (val% «main» "meta[8]")),
+    .mul (.n (val% «main» "written0")) (.n (val% «main» "s68#0")) (.n (val% «main» "n_merge")),
     .const (.n (val% «main» "s69#0")) (word 1 0),
-    .add (.n (val% «main» "s69#1")) (.n (val% «main» "s69#0")) (.n (val% «main» "meta[9]")),
+    .add (.n (val% «main» "s69#1")) (.n (val% «main» "s69#0")) (.n (val% «main» "n_children")),
     .const (.n (val% «main» "s69#2")) (word 1 0),
-    .mul (.n (val% «main» "s70#0")) (.n (val% «main» "written")) (.n (val% «main» "meta[9]")),
+    .mul (.n (val% «main» "s70#0")) (.n (val% «main» "written")) (.n (val% «main» "n_children")),
     .const (.n (val% «main» "s70#2")) (word 1 0 1),
     .mul (.n (val% «main» "s70#3")) (.n (val% «main» "s70#2")) (.n (val% «main» "n_total_g")),
     .const (.n (val% «main» "s71#2")) (word 1 0),
-    .add (.n (val% «main» "s74#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "meta[9]")),
+    .mul (.n (val% «main» "merge_marks")) (.n (val% «main» "pc_marks")) (.n (val% «main» "meta[8]")),
+    .mul (.n (val% «main» "child_marks_g~0")) (.n (val% «main» "merge_marks")) (.n (val% «main» "n_merge")),
+    .const (.n (val% «main» "child_marks_g~1")) (word 1 0 1),
+    .const (.n (val% «main» "merge_guard~0")) (word 1 0),
+    .add (.n (val% «main» "merge_guard")) (.n (val% «main» "merge_guard~0")) (.n (val% «main» "n_merge")),
+    .const (.n (val% «main» "merge_one")) (word 1 0),
+    .const (.n (val% «main» "merge_tabs~0")) (word 133823759239872512 0),
+    .mul (.n (val% «main» "merge_tabs")) (.n (val% «main» "g_squares")) (.n (val% «main» "merge_tabs~0")),
+    .add (.n (val% «main» "s74#0")) (.n (val% «main» "da_pick")) (.n (val% «main» "n_children")),
     .const (.n (val% «main» "s74#1")) (word 1 0),
-    .add (.n (val% «main» "s74#2")) (.n (val% «main» "meta[10]")) (.n (val% «main» "s74#1")),
+    .add (.n (val% «main» "s74#2")) (.n (val% «main» "n_direct_da")) (.n (val% «main» "s74#1")),
     .mul (.n (val% «main» "s74#3")) (.n (val% «main» "s74#0")) (.n (val% «main» "s74#2")),
     .const (.n (val% «main» "s74#4")) (word 0 0),
     .mul (.n (val% «main» "da~0")) (.n (val% «main» "da_pick")) (.n (val% «main» "da_pick")),
     .mul (.n (val% «main» "da")) (.n (val% «main» "da_digests")) (.n (val% «main» "da~0")),
     .const (.n (val% «main» "s77#0")) (word 1 0),
-    .add (.n (val% «main» "s77#1")) (.n (val% «main» "meta[9]")) (.n (val% «main» "s77#0")),
+    .add (.n (val% «main» "s77#1")) (.n (val% «main» "n_children")) (.n (val% «main» "s77#0")),
     .const (.n (val% «main» "s80#0")) (word 1 0),
     .const (.n (val% «main» "s81#0")) (word 2 0),
     .const (.n (val% «main» "s21#0")) (word 2 0),
+    .const (.n (val% «main» "n_merge_bound")) (word 2 0),
     .const (.n (val% «main» "s22#0")) (word 4294967296 0),
     .const (.n (val% «main» "s23#0")) (word 2 0),
     .load (.n (val% «main» "s70#1")) (.n (val% «main» "s70#0")) 0,

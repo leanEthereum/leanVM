@@ -26,10 +26,11 @@
 {.push raises: [], gcsafe.}
 
 import
+  std/options,
   results,
   ./lean_pq/abi
 
-export results
+export options, results
 
 const
   LeanPqMessageLen* = 40
@@ -47,7 +48,9 @@ const
   LeanpcsMinVariables* = 16
   LeanpcsMaxVariables* = 32
     ## A leanPCS commitment binds `2^n` words, `LeanpcsMinVariables <= n <= LeanpcsMaxVariables`.
-  LeanpcsMaxClaimsPerStatement* = 16
+  LeanpcsMaxClaimsPerStatement* = 255
+  LeanpcsMaxRawClaims* = 16
+    ## The most opening proofs one aggregation takes; a larger statement is a merge of two.
   LeanpcsElementLen* = 24
     ## A coordinate of a point, or a value. A point is `n` of them.
   LeanpcsCommitmentLen* = 64
@@ -64,6 +67,11 @@ type
   VrfProof* = array[VrfProofLen, byte]
   LeanpcsCommitment* = array[LeanpcsCommitmentLen, byte]
   LeanpcsStatement* = array[LeanpcsStatementLen, byte]
+  LeanpcsClaimHash* = array[LeanpcsStatementLen, byte]
+    ## A claim's hash, what a statement hashes of it.
+  LeanpcsMerge* = tuple[first: seq[LeanpcsClaimHash], second: seq[LeanpcsClaimHash]]
+    ## Two statements the children of an aggregation prove, each by its claims' hashes, the same one
+    ## twice if wanted, each at least one, at most `LeanpcsMaxClaimsPerStatement` together.
   LeanpcsOpenedClaim* = tuple[claim: seq[byte], openingProof: seq[byte]]
     ## A claim and the opening proof that proves it: the result of `open`, and a raw input to
     ## `LeanPqAggregate.init`.
@@ -499,6 +507,7 @@ doAssert lpqLeanpcsMinVariables == LeanpcsMinVariables, "the header's LPQ_LEANPC
 doAssert lpqLeanpcsMaxVariables == LeanpcsMaxVariables, "the header's LPQ_LEANPCS_MAX_VARIABLES"
 doAssert lpqLeanpcsMaxClaimsPerStatement == LeanpcsMaxClaimsPerStatement,
   "the header's LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT"
+doAssert lpqLeanpcsMaxRawClaims == LeanpcsMaxRawClaims, "the header's LPQ_LEANPCS_MAX_RAW_CLAIMS"
 
 func addPrefixed(buffer: var seq[byte], data: openArray[byte]): Result[void, string] =
   ## `data` after its length as the bridge reads it: 4 bytes, little-endian.
@@ -552,13 +561,26 @@ proc leanpcsVerify*(claim, openingProof: openArray[byte]): bool =
     bytesPtr(claim), csize_t(claim.len), bytesPtr(openingProof), csize_t(openingProof.len)).verified()
 
 proc leanpcsStatement*(claims: openArray[seq[byte]]): Result[LeanpcsStatement, string] =
-  ## The statement of 1 to 16 claims (`LeanpcsMaxClaimsPerStatement`), in their order and with their
+  ## The statement of 1 to 255 claims (`LeanpcsMaxClaimsPerStatement`), in their order and with their
   ## repeats. It checks no opening proof.
   var encoded: seq[byte]
   for claim in claims:
     ? encoded.addPrefixed(claim)
   var buffer: LpqBuffer
   ? check(lpqLeanpcsStatement(bytesPtr(encoded), csize_t(encoded.len), addr buffer))
+  takeArray[LeanpcsStatementLen](buffer, "leanPCS statement")
+
+proc leanpcsClaimHash*(claim: openArray[byte]): Result[LeanpcsClaimHash, string] =
+  ## A claim's hash, which `leanpcsStatementOfHashes` and a `LeanpcsMerge` take.
+  var buffer: LpqBuffer
+  ? check(lpqLeanpcsClaimHash(bytesPtr(claim), csize_t(claim.len), addr buffer))
+  takeArray[LeanpcsStatementLen](buffer, "leanPCS claim hash")
+
+proc leanpcsStatementOfHashes*(hashes: openArray[LeanpcsClaimHash]): Result[LeanpcsStatement, string] =
+  ## The statement of the claims with these hashes, 1 to 255 of them.
+  let hashesPtr = if hashes.len == 0: nil else: cast[ptr byte](unsafeAddr hashes[0])
+  var buffer: LpqBuffer
+  ? check(lpqLeanpcsStatementOfHashes(hashesPtr, csize_t(hashes.len), addr buffer))
   takeArray[LeanpcsStatementLen](buffer, "leanPCS statement")
 
 ##############################################################
@@ -599,6 +621,7 @@ proc create(
     sphincsClaims: openArray[LeanPqClaim] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
+    leanpcsMerge: Option[LeanpcsMerge] = none(LeanpcsMerge),
 ): Result[LeanPqAggregate, string] =
   if children.len > MaxAggregateChildren:
     return err("at most " & $MaxAggregateChildren & " child aggregates, got " & $children.len)
@@ -618,6 +641,16 @@ proc create(
     ? encoded.addPrefixed(openingProof)
   let statementsPtr =
     if leanpcsStatements.len == 0: nil else: cast[ptr byte](addr leanpcsStatements[0])
+  # A nil first list is no merge to the native call: a merge passes a pointer even when it is empty.
+  var noHash: LeanpcsClaimHash
+  let
+    merge = if leanpcsMerge.isSome: leanpcsMerge.unsafeGet else: default(LeanpcsMerge)
+    mergeFirstPtr =
+      if leanpcsMerge.isNone: nil
+      elif merge.first.len == 0: cast[ptr byte](addr noHash)
+      else: cast[ptr byte](unsafeAddr merge.first[0])
+    mergeSecondPtr =
+      if merge.second.len == 0: nil else: cast[ptr byte](unsafeAddr merge.second[0])
   var handle: ptr LpqAggregate
   if only:
     ? check(lpqAggregateCreateOnly(
@@ -627,6 +660,8 @@ proc create(
       xmssClaimsPtr, csize_t(xmssClaims.len),
       sphincsClaimsPtr, csize_t(sphincsClaims.len),
       bytesPtr(encoded), csize_t(encoded.len),
+      mergeFirstPtr, csize_t(merge.first.len),
+      mergeSecondPtr, csize_t(merge.second.len),
       statementsPtr, csize_t(leanpcsStatements.len),
       addr handle))
   else:
@@ -635,6 +670,8 @@ proc create(
       xmssPtr, csize_t(xmss.len),
       sphincsPtr, csize_t(sphincs.len),
       bytesPtr(encoded), csize_t(encoded.len),
+      mergeFirstPtr, csize_t(merge.first.len),
+      mergeSecondPtr, csize_t(merge.second.len),
       addr handle))
   if handle.isNil:
     return err("native aggregate is null")
@@ -646,14 +683,18 @@ proc init*(
     xmss: openArray[XmssSignedMessage] = [],
     sphincs: openArray[SphincsSignedMessage] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
+    leanpcsMerge: Option[LeanpcsMerge] = none(LeanpcsMerge),
 ): Result[LeanPqAggregate, string] =
   ## Verifies the raw signatures and leanPCS opening proofs, then proves the union of their claims and
   ## statements and the children's. At least one input is required. Children are neither consumed
   ## nor closed.
   ##
   ## `leanpcsOpeningProofs` holds the claims of at most one statement, in order, each with its
-  ## opening proof: the result proves their `leanpcsStatement`.
-  create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs)
+  ## opening proof, at most `LeanpcsMaxRawClaims`: the result proves their `leanpcsStatement`.
+  ## With a `leanpcsMerge` it also proves the statement of the hashes of its first statement then
+  ## its second, both the children's.
+  create(children, xmss, sphincs, only = false, leanpcsOpeningProofs = leanpcsOpeningProofs,
+    leanpcsMerge = leanpcsMerge)
 
 proc initOnly*(
     T: type LeanPqAggregate,
@@ -664,10 +705,12 @@ proc initOnly*(
     sphincsClaims: openArray[LeanPqClaim] = [],
     leanpcsOpeningProofs: openArray[LeanpcsOpenedClaim] = [],
     leanpcsStatements: openArray[LeanpcsStatement] = [],
+    leanpcsMerge: Option[LeanpcsMerge] = none(LeanpcsMerge),
 ): Result[LeanPqAggregate, string] =
   ## `init`, but the result proves exactly `xmssClaims`, `sphincsClaims` and `leanpcsStatements`, in
   ## any order, a repeat counting once; each must be one the inputs cover.
-  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements)
+  create(children, xmss, sphincs, only = true, xmssClaims, sphincsClaims, leanpcsOpeningProofs,
+    leanpcsStatements, leanpcsMerge)
 
 proc fromBytes*(
     T: type LeanPqAggregate,

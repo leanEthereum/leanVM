@@ -30,7 +30,7 @@ structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : P
   withinBudget :
     nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
       witness.xmssSignatures.length witness.sphincsSignatures.length
-      witness.leanPcsClaims.length
+      witness.leanPcsClaims.length witness.leanPcsMerge.toList.length
       (witness.children.map fun child ↦
         child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
           child.statement.claims.leanPcs.length).sum ≤ nodeBudget

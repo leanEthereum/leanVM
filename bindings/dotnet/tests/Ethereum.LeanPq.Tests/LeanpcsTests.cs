@@ -122,13 +122,14 @@ public class LeanpcsTests
                 Is.EqualTo("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"));
         }
 
-        foreach (int count in new[] { 0, 17 })
+        foreach (int count in new[] { 0, 256 })
         {
             Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, count).ToArray()))!.Message,
-                Is.EqualTo($"a leanPCS statement takes 1 to 16 claims, got {count}"));
+                Is.EqualTo($"a leanPCS statement takes 1 to 255 claims, got {count}"));
         }
+        byte[] hash = LeanPq.LeanpcsClaimHash(_first.Claim);
         Assert.That(LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, LeanPq.LeanpcsMaxClaimsPerStatement).ToArray()),
-            Has.Length.EqualTo(LeanPq.LeanpcsStatementLength));
+            Is.EqualTo(LeanPq.LeanpcsStatementOfHashes(Enumerable.Repeat(hash, LeanPq.LeanpcsMaxClaimsPerStatement).ToArray())));
     }
 
     [Test]
@@ -177,6 +178,25 @@ public class LeanpcsTests
     }
 
     [Test]
+    public void MergesTwoStatementsOfTheChildren()
+    {
+        byte[] h1 = LeanPq.LeanpcsClaimHash(_first.Claim);
+        byte[] h2 = LeanPq.LeanpcsClaimHash(_second.Claim);
+        Assert.That(LeanPq.LeanpcsStatementOfHashes([h1, h2]), Is.EqualTo(S12));
+        using Aggregate child = LeanPq.Aggregate([], [], [], [_first]);
+        using Aggregate merged = LeanPq.Aggregate([child], [], [], leanpcsMerge: ([h1], [h1]));
+        Assert.That(merged.GetLeanpcsStatements(), Is.EqualTo(new[] { S11, S1 }));
+
+        const string count = "at most 255 claims together";
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([child], [], [], leanpcsMerge: ([], [])))!.Message,
+            Does.Contain(count));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([child], [], [], leanpcsMerge: ([h1], [])))!.Message,
+            Does.Contain(count));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([child], [], [], leanpcsMerge: ([h1], [h2])))!.Message,
+            Does.Contain("a merged leanPCS statement is not a child's"));
+    }
+
+    [Test]
     public void AggregationRefusesBadOpeningProofs()
     {
         (byte[], byte[]) tampered = (_first.Claim, Flipped(_first.OpeningProof));
@@ -185,9 +205,9 @@ public class LeanpcsTests
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [tampered]))!.Message,
             Is.EqualTo("leanPCS opening proof 0 does not verify"));
 
-        var seventeen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxClaimsPerStatement + 1).ToArray();
+        var seventeen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxRawClaims + 1).ToArray();
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], seventeen))!.Message,
-            Is.EqualTo("a leanPCS statement takes 1 to 16 claims, got 17"));
+            Is.EqualTo("a raw leanPCS statement takes at most 16 claims, got 17"));
     }
 
     private static byte[] Flipped(byte[] bytes)

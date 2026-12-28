@@ -668,12 +668,34 @@ def leanPcsOpeningProofHints (bytes proof : Bytes) : List (String × Entry) :=
       read.openings.flatMap leanPcsLevelHints
   | none => []
 
+/-- The guest's `LEAN_PCS_PERIOD`: a statement's hash repeats its shape every `34` claims. -/
+def leanPcsPeriod : Nat := 34
+
+/-- The hint of the hash of a statement of `k` claims (`lean_pcs_statement`): `g^m`, where
+`k - 1 = leanPcsPeriod · m + r` and `r < leanPcsPeriod` (`lean_pcs_periods`). -/
+def leanPcsPeriods (k : Nat) : String × Entry :=
+  ("lean_pcs_periods", [count ((k - 1) / leanPcsPeriod)])
+
 /-- The raw leanPCS statement's hints, from its claims' bytes with their opening proofs
 (`verify_lean_pcs_statement`): the claims' count less one (`lean_pcs_claims`), then each claim's
-hints (`leanPcsOpeningProofHints`). -/
+hints (`leanPcsOpeningProofHints`), then its hash's (`leanPcsPeriods`). -/
 def leanPcsStatementHints (claims : List OpenedLeanPcsClaim) : List (String × Entry) :=
   ("lean_pcs_claims", [count (claims.length - 1)]) ::
-    claims.flatMap fun opened ↦ leanPcsOpeningProofHints opened.claim opened.openingProof
+    claims.flatMap (fun opened ↦ leanPcsOpeningProofHints opened.claim opened.openingProof) ++
+    [leanPcsPeriods claims.length]
+
+/-- A merge's hints, from the claim hashes of its two statements and their slots and marks in the
+leanPCS region (`merge_lean_pcs_statements`): each statement's count less one, its slot, counted in
+cells, and its mark's exponent (`lean_pcs_merge`), each claim hash's five lanes, each in a cell's
+low limb (`lean_pcs_merge_hashes`), then the hashes' of the first statement, the second and the
+merged one (`leanPcsPeriods`). -/
+def leanPcsMergeHints (first second : List LeanPcs.ClaimHash) (input₁ input₂ : Nat × Nat) :
+    List (String × Entry) :=
+  ("lean_pcs_merge", [count (first.length - 1), count (second.length - 1),
+      count (slotCells * input₁.1), count (slotCells * input₂.1), count input₁.2, count input₂.2]) ::
+    (first ++ second).map (fun hash ↦ ("lean_pcs_merge_hashes",
+      (List.range 5).map fun i ↦ lowBytesWord ((hash.toList.drop (8 * i)).take 8))) ++
+    [first.length, second.length, first.length + second.length].map leanPcsPeriods
 
 /-! ## The node -/
 
@@ -702,6 +724,19 @@ def batchPushes (h : BatchingHints) : List (String × Entry) :=
   [("bc_sumcheck_msgs", h.sumcheckMessages.flatMap fun g ↦ [g.1, g.2]),
     ("bc_star_hint", [h.finalBytecodeValue])]
 
+/-- The slot and the mark's exponent of the first entry `statement` of the children's leanPCS
+lists, of the children's claims `children` and leanPCS slots `slots`, their marks from `mark`: each
+child's lists counted in order, its leanXMSS, leanSPHINCS then leanPCS entries. A list of strictly
+increasing slots is walked by gaps, each entry marked with the list's first mark. -/
+def childEntryOf (statement : LeanPcs.Statement) :
+    List NodeClaims → List (List Nat) → Nat → Nat × Nat
+  | claims :: children, slots :: rest, mark =>
+    let before := claims.xmss.length + claims.sphincs.length
+    match claims.leanPcs.idxOf? statement with
+    | some j => (slots.getD j 0, mark + before + if increasing slots then 0 else j)
+    | none => childEntryOf statement children rest (mark + before + claims.leanPcs.length)
+  | _, _, _ => (0, 0)
+
 /-- The DA digest the node publishes, as the slot of `da_digests` it picks (`da_pick`): its own
 (`n`, the children's count) when it checks a matrix or publishes zeros, else the first child whose
 DA digest it publishes. -/
@@ -713,25 +748,27 @@ def daPick (s : NodeStatement) (w : NodeWitness) : Nat :=
 /-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
 sizes (`meta`) and IV (`fiat_shamir_iv`), the claim lists (`claims`: leanXMSS, leanSPHINCS, then
 the leanPCS statements) and the duplicates (`dup_claims`), each raw signature's slot (`raw_index`,
-`sp_raw_index`) and hints, the raw leanPCS statement's slot (`lean_pcs_raw_index`) and hints, each
-child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
-hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
-the DA digest's pick. -/
+`sp_raw_index`) and hints, the raw leanPCS statement's slot (`lean_pcs_raw_index`) and hints, the
+merged one's (`lean_pcs_merge_index`), each child's sizes (`child_meta`), slots, carried claim
+(`child_defer`), DA digest (`child_da`) and hints, the batching's hints or a leaf's deferred value
+(`leaf_defer`), the blob matrix's hints and the DA digest's pick. -/
 def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
   let rawP := (LeanPcs.statement (w.leanPcsClaims.map (·.claim))).toList
+  let mergedP := w.mergedLeanPcs.toList
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let pr := coveragePlan s.claims.leanPcs rawP (w.children.map (·.statement.claims.leanPcs))
+  let childrenP := w.children.map (·.statement.claims.leanPcs)
+  let pr := coveragePlan s.claims.leanPcs (rawP ++ mergedP) childrenP
   let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count s.claims.leanPcs.length, count pr.duplicates.length, count rawP.length,
-      count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
+      count mergedP.length, count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
@@ -742,8 +779,15 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     ("raw_index", [count (slotCells * slot)]) :: xmssHints c.1.1 c.1.2 c.2) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
     ("sp_raw_index", [count (slotCells * slot)]) :: sphincsHints c.1.1 c.1.2 c.2) ++
-  pr.directSlots.flatMap (fun slot ↦
+  (pr.directSlots.take rawP.length).flatMap (fun slot ↦
     ("lean_pcs_raw_index", [count (slotCells * slot)]) :: leanPcsStatementHints w.leanPcsClaims) ++
+  ((pr.directSlots.drop rawP.length).zip w.leanPcsMerge.toList).flatMap
+    (fun (slot, first, second) ↦
+    let entryOf hashes := childEntryOf ((LeanPcs.statementOfHashes hashes).getD
+      (Vector.replicate 40 0)) (w.children.map (·.statement.claims)) pr.childSlots
+      (rawX.length + rawS.length + rawP.length + mergedP.length)
+    ("lean_pcs_merge_index", [count (slotCells * slot)]) ::
+      leanPcsMergeHints first second (entryOf first) (entryOf second)) ++
   (((w.children.zip xr.childSlots).zip sr.childSlots).zip pr.childSlots).flatMap
     (fun (((c, xs), ss), ps) ↦
     ("child_meta",

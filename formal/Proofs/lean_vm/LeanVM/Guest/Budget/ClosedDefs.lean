@@ -8,6 +8,8 @@
 
 module
 
+public import LeanVM.Guest.B1.LeanPcs.MergePlaced
+public import LeanVM.Guest.B1.Main.MergeGoals
 public import LeanVM.Guest.Count.VsWordsOs
 public import LeanVM.Guest.Count.Words
 public import LeanVM.Guest.B1.VerifySub.BoundsB
@@ -76,9 +78,20 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
+/-- **The merge's `merge_lean_pcs_statements` tree at the deployed instance**: of the shape of a merge of its two
+statements' claim hashes. -/
+def deployedMergeT (s : NodeStatement) (w : NodeWitness) : ℕ → Tree → Prop :=
+  fun _ => (B1.LeanPcs.mergeShp stmtHashShp (B1.Main.hMergeH s w).1.length (B1.Main.hMergeH s w).2.length).Holds
+    coreProgram
+
+/-- **The merge's `merge_lean_pcs_statements` words at the deployed instance**: its shape's
+(`LeanPcs.mergeStmtsB`). -/
+noncomputable def deployedMergeB (s : NodeStatement) (w : NodeWitness) : ℕ → ℕ :=
+  fun _ => B1.LeanPcs.mergeStmtsB stmtHashShp (B1.Main.hMergeH s w).1.length (B1.Main.hMergeH s w).2.length
+
 /-- **`main`'s callees' honest entries**: the three claim lists', the duplicates', the raw signatures', the raw
 leanPCS statements', the DA check's, the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the
-batching's. -/
+merge's, the batching's. -/
 noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   B1.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map B1.Main.xCells))
@@ -90,16 +103,16 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
     (fun _ => B1.Main.kidPfPopsH (pvH bytecode iv w) w) s w
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop3`, `main_loop4`, the raw
-leanPCS statements' loop and the children's loops complete by trees of their predicates whose every node is exact on
+leanPCS statements' loop, the children's loops and the merge's loop complete by trees of their predicates whose every node is exact on
 the memory, the values at the cells `cert`. -/
 def MainExactHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     B1.Main.MainGoalsRE Deployed.fs cert 0 iv s w Count.wSK
       (B1.Main.mainPredsHP Deployed.fs Count.wSB Count.wSK (deployedLeanPcsB s w)
-        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedLeanPcsT s w) (deployedVsT w) iv s w
-        (mainPopsD iv s w))
+        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedMergeB s w) (deployedLeanPcsT s w)
+        (deployedVsT w) (deployedMergeT s w) iv s w (mainPopsD iv s w))
       (B1.Main.mainBsH Deployed.fs Count.wSB Count.wSK (deployedLeanPcsB s w)
-        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
+        (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) (deployedMergeB s w) s w)
 
 end
 end LeanVM.Guest.Budget

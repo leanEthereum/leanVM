@@ -10,10 +10,12 @@ module
 public import LeanVM.Guest.B1.LeanPcs.HashBytes
 public import LeanVM.Guest.B1.LeanPcs.AbsorbRef
 public import LeanVM.Core.Pow
+public import LeanVM.Guest.B1.LeanPcs.Shape
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Protocol.LeanPcs.Ladder
+import LeanVM.Core.Value.Tower
 
 /-!
 # The hashes' shapes, by size
@@ -131,11 +133,15 @@ theorem claimShape_head {n : ℕ} (h32 : n ≤ 32) :
 
 /-! ## A statement's hash -/
 
-/-- The whole cells of the hashes of a statement of `k` claims. -/
-def statementHalf (k : ℕ) : ℕ := 5 * k / 2
+/-- `LEAN_PCS_PERIOD`: `34` claims, whose hashes are `1360` bytes, ten whole blocks. A statement's
+shape repeats every `LEAN_PCS_PERIOD` claims (`statement_period`). -/
+abbrev leanPcsPeriod : ℕ := guest_const% LEAN_PCS_PERIOD
 
-/-- The whole blocks of the tag, the hashes and the count byte of a statement of `k` claims. -/
-def statementWhole (k : ℕ) : ℕ := (33 + 40 * k) / 136
+/-- `LEAN_PCS_PERIOD_CELLS`: the whole cells of a period's hashes. -/
+abbrev leanPcsPeriodCells : ℕ := guest_const% LEAN_PCS_PERIOD_CELLS
+
+/-- `LEAN_PCS_PERIOD_PAIRS`: the block pairs of a period's hashes. -/
+abbrev leanPcsPeriodPairs : ℕ := guest_const% LEAN_PCS_PERIOD_PAIRS
 
 /-- The byte after the hashes of a statement of `k` claims, within the cell after their whole
 cells. -/
@@ -145,39 +151,87 @@ def statementOff (k : ℕ) : ℕ := 8 * (k % 2)
 def statementSel (k : ℕ) : ℕ :=
   2 + statementHalf k - 17 * statementWhole k / 2 + 9 * (statementWhole k % 2)
 
-/-- **`lean_pcs_statement_shape(k)`**: `g` to the whole cells of the hashes, `k`'s parity, `g` to
-the last lane, the block pairs and the tail of its hash, and what it adds to the cell after the
-whole cells. -/
+/-- **`lean_pcs_statement_shape(k)`**, `1 ≤ k ≤ LEAN_PCS_PERIOD`: `g` to the whole cells of the
+hashes, `k`'s parity, `g` to the block pairs and to the tail of its hash, and, in the cell after the
+whole cells, where the count byte goes and SHAKE256's padding byte after it. -/
 def statementShape (k : ℕ) : List E :=
-  [word (2 ^ statementHalf k) 0, word (k % 2) 0, word (Pow.gpowM (5 * k - 1)) 0,
-    word (2 ^ (statementWhole k / 2)) 0, word (2 ^ statementSel k) 0,
-    litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8))]
+  [word (Pow.gpowM (statementHalf k)) 0, word (k % 2) 0, word (Pow.gpowM (statementWhole k / 2)) 0,
+    word (Pow.gpowM (statementSel k)) 0, litField (2 ^ (8 * statementOff k)),
+    litField (31 * 2 ^ (8 * statementOff k + 8))]
+
+/-- **A statement's shape repeats every `LEAN_PCS_PERIOD` claims**: `LEAN_PCS_PERIOD · m` more claims
+are `LEAN_PCS_PERIOD_CELLS · m` more whole cells and `LEAN_PCS_PERIOD_PAIRS · m` more block pairs, at
+the same parity, tail and offset. -/
+theorem statement_period (k m : ℕ) :
+    statementHalf (k + leanPcsPeriod * m) = statementHalf k + leanPcsPeriodCells * m ∧
+      statementWhole (k + leanPcsPeriod * m) / 2 = statementWhole k / 2 + leanPcsPeriodPairs * m ∧
+      statementSel (k + leanPcsPeriod * m) = statementSel k ∧ (k + leanPcsPeriod * m) % 2 = k % 2 ∧
+      statementOff (k + leanPcsPeriod * m) = statementOff k := by
+  simp only [leanPcsPeriod, leanPcsPeriodCells, leanPcsPeriodPairs]
+  have hH : statementHalf (k + 34 * m) = statementHalf k + 85 * m := by
+    simp only [statementHalf]; omega
+  have hW : statementWhole (k + 34 * m) = statementWhole k + 10 * m := by
+    simp only [statementWhole]; omega
+  have hO : statementOff (k + 34 * m) = statementOff k := by simp only [statementOff]; omega
+  refine ⟨hH, by rw [hW]; omega, ?_, by omega, hO⟩
+  rw [statementSel, statementSel, hH, hW,
+    show 17 * (statementWhole k + 10 * m) / 2 = 17 * statementWhole k / 2 + 85 * m by omega,
+    show 2 + (statementHalf k + 85 * m) = 2 + statementHalf k + 85 * m by omega,
+    Nat.add_sub_add_right, show (statementWhole k + 10 * m) % 2 = statementWhole k % 2 by omega]
 
 /-- **The word a statement's hash adds to the cell after the hashes' whole cells**: the count byte
 `k` after the tag and the hashes, `32 + 40 k` bytes, then SHAKE256's `0x1F`. -/
 def statementPad (k : ℕ) : E := byteCell (32 + 40 * k) k + byteCell (32 + 40 * k + 1) 0x1F
 
-/-- The last word of a statement's shape is its pad. -/
-theorem statementPad_eq {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
-    litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8)) =
+/-- **The pad from the count's word**: the count's word where the count byte goes, then the padding
+byte, the shape's last two words. -/
+theorem statementPad_eq (k : ℕ) :
+    word k 0 * litField (2 ^ (8 * statementOff k)) + litField (31 * 2 ^ (8 * statementOff k + 8)) =
       statementPad k := by
-  have h : ∀ k ∈ List.range' 1 16,
-      litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8)) =
-        statementPad k := by decide +kernel
-  exact h k (by rw [List.mem_range'_1]; omega)
+  rcases Nat.mod_two_eq_zero_or_one k with h | h
+  · have e1 : (32 + 40 * k) % 16 = 0 := by omega
+    have e2 : (32 + 40 * k + 1) % 16 = 1 := by omega
+    have hl1 : litField (2 ^ (8 * (8 * 0))) = word 1 0 := by rw [litField, u64Bound]; congr 1
+    have hl2 : litField (31 * 2 ^ (8 * (8 * 0) + 8)) = word 7936 0 := by rw [litField, u64Bound]; congr 1
+    have hb1 : byteCell 0 k = word k 0 := by rw [byteCell, ite_pos' (by decide)]; congr 1; simp
+    have hb2 : byteCell 1 0x1F = word 7936 0 := by rw [byteCell, ite_pos' (by decide)]
+    rw [statementPad, ← byteCell_mod, e1, ← byteCell_mod (32 + 40 * k + 1), e2, statementOff, h,
+      hl1, hl2, hb1, hb2, word_one, mul_one]
+  · have e1 : (32 + 40 * k) % 16 = 8 := by omega
+    have e2 : (32 + 40 * k + 1) % 16 = 9 := by omega
+    have hl1 : litField (2 ^ (8 * (8 * 1))) = word 0 1 := by rw [litField, u64Bound]; congr 1
+    have hl2 : litField (31 * 2 ^ (8 * (8 * 1) + 8)) = word 0 7936 := by rw [litField, u64Bound]; congr 1
+    have hb1 : byteCell 8 k = word 0 k := by rw [byteCell, ite_neg' (by decide)]; congr 1; simp
+    have hb2 : byteCell 9 0x1F = word 0 7936 := by rw [byteCell, ite_neg' (by decide)]
+    have hy : word k 0 * word 0 1 = word 0 k := by
+      rw [word_y, show word k 0 = ofK (K.ofBits k) from rfl, mul_comm,
+        ← zero_add (y * ofK (K.ofBits k)), ← ofK_zero, ofK_add_y_mul_ofK]
+      rfl
+    rw [statementPad, ← byteCell_mod, e1, ← byteCell_mod (32 + 40 * k + 1), e2, statementOff, h,
+      hl1, hl2, hb1, hb2, hy]
 
 /-- **Every statement is hashed as its shape says**: the tag, the `40 k` bytes of the hashes and
 the count byte in `statementWhole k / 2` pairs and the tail `statementSel k`, over the tag's two
-cells, the hashes' whole cells and one more, which holds the count byte. -/
-theorem statementShape_ok {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
+cells, the hashes' whole cells and one more, which holds the count byte. One kernel check over the
+counts. -/
+theorem statementShape_ok {k : ℕ} (h1 : 1 ≤ k) (h255 : k ≤ guest_const% LEAN_PCS_MAX_CLAIMS) :
     ShakeShapeOk (32 + 40 * k + 1) (statementWhole k / 2) (statementSel k) ∧
       hashLast (statementWhole k / 2) (statementSel k) = statementHalf k + 2 ∧
-      statementSel k < 64 ∧ statementHalf k < 64 := by
-  have h : ∀ k ∈ List.range' 1 16,
+      statementSel k < 64 ∧ statementHalf k < 2 ^ 20 := by
+  have h : ∀ k ∈ List.range' 1 (guest_const% LEAN_PCS_MAX_CLAIMS),
       ShakeShapeOk (32 + 40 * k + 1) (statementWhole k / 2) (statementSel k) ∧
       hashLast (statementWhole k / 2) (statementSel k) = statementHalf k + 2 ∧
-      statementSel k < 64 ∧ statementHalf k < 64 := by decide +kernel
+      statementSel k < 64 ∧ statementHalf k < 2 ^ 20 := by decide +kernel
   exact h k (by rw [List.mem_range'_1]; omega)
+
+/-- **The shape's words** at `1 ≤ k ≤ LEAN_PCS_PERIOD` claims: `g` to the whole cells, the parity,
+`g` to the pairs and to the tail, where the count byte goes and the padding byte. -/
+theorem statementShape_words {k : ℕ} (h1 : 1 ≤ k) (hP : k ≤ leanPcsPeriod) :
+    statementShape k = [gen ^ statementHalf k, word (k % 2) 0, gen ^ (statementWhole k / 2),
+      gen ^ statementSel k, litField (2 ^ (8 * statementOff k)),
+      litField (31 * 2 ^ (8 * statementOff k + 8))] := by
+  obtain ⟨⟨-, hp, -⟩, -, hsel, hhalf⟩ := statementShape_ok h1 (by simp only [leanPcsPeriod] at hP; omega)
+  rw [statementShape, word_gpowM hhalf, word_gpowM (by omega), word_gpowM (by omega)]
 
 end
 end LeanVM.Guest.B1.LeanPcs

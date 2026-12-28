@@ -81,6 +81,15 @@ abbrev OpeningProofs := List OpenedLeanPcsClaim
 
 def openingProofsR : R OpeningProofs := many do return ⟨← bytesR, ← bytesR⟩
 
+/-- A merge's two lists of claim hashes (`NodeWitness.leanPcsMerge`): `some` and each list, or `none`. -/
+def mergeR : R (Option (List LeanPcs.ClaimHash × List LeanPcs.ClaimHash)) := do
+  match ← tok with
+  | "some" =>
+    let hashes := many (decodedR statementOfBytes?)
+    return some (← hashes, ← hashes)
+  | "none" => return none
+  | t => throw s!"`{t}` is no merge"
+
 /-- A claim: its key's 40 bytes (`to_bytes`), read by `key`, then its message's 40. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
@@ -178,7 +187,7 @@ def pairs : List E → List (E × E)
   | _ => []
 
 def caseR : R Case := do
-  expect "leanvm-guest-diff"; expect "7"
+  expect "leanvm-guest-diff"; expect "8"
   expect "case"; let name ← tok
   expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
@@ -188,6 +197,7 @@ def caseR : R Case := do
   expect "raw_xmss"; let xmss ← many rawXmssR
   expect "raw_sphincs"; let sphincs ← many rawSphincsR
   expect "raw_lean_pcs"; let leanPcs ← openingProofsR
+  expect "lean_pcs_merge"; let merge ← mergeR
   expect "da_witness"; let da ← daR
   expect "batch"
   let bc ← many eR
@@ -200,7 +210,7 @@ def caseR : R Case := do
     let n ← tok
     return (n, ← many (many eR))
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, leanPcs, da, hints⟩, streams⟩
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, leanPcs, merge, da, hints⟩, streams⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

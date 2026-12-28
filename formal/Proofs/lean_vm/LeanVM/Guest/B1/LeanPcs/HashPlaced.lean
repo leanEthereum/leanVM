@@ -110,7 +110,7 @@ structure HashBody (f : FnId) (fn : Fn) (tails : List FnId) (pre : List Stmt) (v
 
 /-- The words of `lean_pcs_absorb` at `p` pairs. -/
 noncomputable def absorbB (p : ℕ) : ℕ :=
-  Deployed.fs fn_idx% «lean_pcs_absorb» + leanPcsChainCells +
+  Deployed.fs fn_idx% «lean_pcs_absorb» + leanPcsRec * (p + 1) +
     (p * absorbIter + Deployed.fs fn_idx% «lean_pcs_absorb_loop0»)
 
 /-- A hash's callees: `lean_pcs_absorb` on the pairs' cells, then the tail `s` on the record and the
@@ -372,8 +372,8 @@ theorem hash_noWit : NoWitG fn_idx% «lean_pcs_shake» :=
   noWitG_of_callee (j := idx% «lean_pcs_claim») (by decide +kernel)
 
 theorem hash_bound (p : ℕ) : Deployed.fs fn_idx% «lean_pcs_shake» + (absorbB p + tailWords stailFns) =
-    hashC + absorbIter * p := by
-  simp only [absorbB, hashC, Nat.mul_comm p]
+    hashC + hashIter * p := by
+  simp only [absorbB, hashC, hashIter, Nat.mul_comm p, Nat.add_mul, Nat.mul_add]
   omega
 
 /-! ## On cells that hold a message -/
@@ -397,10 +397,10 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
   rwa [hashState_shake hok hl hdata] at h
 
 /-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and
-placed**, by an exact tree: with the pad a byte `v` below `32` after the message, then `0x1F`, it
+placed**, by an exact tree: with the pad a byte `v` after the message, then `0x1F`, it
 returns the first three cells of SHAKE256's state of the message and the byte. -/
 theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
-    {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 32)
+    {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 256)
     (hok : ShakeShapeOk (data.length + 1) p s) (hp : p ≤ leanPcsMaxBlockPairs)
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {msgE : ℕ} {Lin : Layout}
@@ -434,6 +434,27 @@ theorem lean_pcs_shake_sponge_placed {cells : List E} {data : LeanVM.Protocol.Co
   rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
   refine placedAt_of_leaf hv ((hash_bound p).le.trans hle) (fun q hq ↦ ?_)
     (CompleteAtFBT.noPops hash_noWit (lean_pcs_shake_sponge_completeAt hok hp hl htop hdata
+      fun _ h ↦ Da.reads_of_memL h hmsg))
+  rw [List.mem_singleton.mp hq]
+  exact gen_pow_eq_ofK p
+
+/-- **`lean_pcs_shake`, placed, on cells that hold a message, a byte after it in the pad**, an entry
+of the caller's words: the leaf a statement's hash is. -/
+theorem lean_pcs_shake_sponge_byte_placed {cells : List E} {data : LeanVM.Protocol.Compile.Bytes}
+    {p s v : ℕ} (hv : v < 256) (hok : ShakeShapeOk (data.length + 1) p s) (hp : p ≤ leanPcsMaxBlockPairs)
+    (hl : cells.length = hashLast p s + 1)
+    (htop : ∀ c ∈ cells, c.limb 2 = 0) (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0)
+    (msgE : ℕ) (Lin : Layout) (hmsg : (msgE, cells) ∈ Lin) :
+    PlacedAt cert fn_idx% «lean_pcs_shake» Lin
+      [VerifySub.ptr msgE, gen ^ p, gen ^ s, byteCell data.length v + byteCell (data.length + 1) 0x1F]
+      (Returns [cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 0,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 1,
+        cellN (spongeState 0x1F (data ++ [v.toUInt8])) false 2])
+      (.leaf fn_idx% «lean_pcs_shake» [(1, p)]) [] := by
+  obtain ⟨w, hw, hle⟩ := shake_words_le (p := p) (lt_of_le_of_lt hp (by decide))
+  rw [show VerifySub.ptr msgE = gen ^ msgE from (gen_pow_eq_ofK msgE).symm]
+  refine placedAt_of_leaf hw ((hash_bound p).le.trans hle) (fun q hq ↦ ?_)
+    (CompleteAtFBT.noPops hash_noWit (lean_pcs_shake_sponge_byte_completeAt hv hok hp hl htop hdata h8
       fun _ h ↦ Da.reads_of_memL h hmsg))
   rw [List.mem_singleton.mp hq]
   exact gen_pow_eq_ofK p

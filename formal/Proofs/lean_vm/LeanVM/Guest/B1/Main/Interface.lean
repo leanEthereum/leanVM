@@ -41,7 +41,8 @@ claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop3`)
 or leanSPHINCS check (`main_loop4`) (`RawXOut`, `RawSOut`, `Decoders.lean`), the claims and
 opening proofs `wP args` of the raw leanPCS statement (`verify_lean_pcs_statement`,
-`LeanPcs.LeanPcsStatementOut`), a matrix
+`LeanPcs.LeanPcsStatementOut`), the claim hashes `wM args` of the merge's two statements
+(`merge_lean_pcs_statements`, `LeanPcs.MergeOut`), a matrix
 `wD args rets` (`da_verify`, `Da.MatrixWitness.Opens`), a child's proof `wV args` (`verify_sub`:
 `verifyDeferred` of the child's public input under the IV, its fresh claim at the call's pointer,
 `VerifySubOut`), and the batching's hints `wA args` (`aggregate_claims`). The function's other
@@ -57,12 +58,13 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 * the children (child `c`'s statement read off the claim tables' marks: its three lists are the slots
   whose marks lie in its segment from its base `written[c]`, each list in its own table, by slot
   for a gap-walked list, else by mark, `kidStmt`; its fresh claim at `child_fresh · g^(24c)`; its
-  proof `wV` at its `verify_sub` call's words, `decKid`); the witness, `decWit` (`Decoders.lean`).
+  proof `wV` at its `verify_sub` call's words, `decKid`); the witness, `decWit` (`Decoders.lean`), the merge's
+  hashes `wM` at its call's words (`mergeArgs`: the slot holding its mark, `mergeSlot`).
 
 **The statement** (`SoundVX.lean`'s `main_sound_C`): on a memory image, given the callees' contracts, a
 run of `main`'s body whose public input cells hold the digest `D` gives `statementDigest (decIv σ)
 (decStmt σ rd) = D` and `NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit …)`. The decoded witness's raw leanPCS
-claims are also at most `LeanPcs.maxClaimsPerStatement` (`main_rawLeanPcsCapped_C`).
+claims are also at most `maxRawLeanPcsClaims` (`main_rawLeanPcsCapped_C`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -160,12 +162,11 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
 
 /-! ## The decoders
 
-`main`'s values, by name (`val% «main»`): the counts `meta[0]` to `meta[10]`, each `g^count`
-(`n_lx`, `n_xdup`, `n_raw_x`, `n_ls`, `n_sdup`, `n_raw_s`, `n_pc`, `n_pdup`, `n_raw_p`,
-`n_children`, `n_direct_da`); the region sizes `lx_slots_g`, `lean_sphincs_slots_g`, `pc_slots_g`;
-`fiat_shamir_iv[0]`, `fiat_shamir_iv[1]`; the exponent table `g_squares`; the pointers `lx_table`,
-`lean_sphincs_table`, `pc_table`, `da_digests`, `child_pi`, `child_fresh`, `child_carried`,
-`written`, `defer_stmt`; the direct DA check's words `root_0`, `root_1`, `z`; `da_pick`. -/
+`main`'s values, by name (`val% «main»`): the counts, each `g^count`: `meta[0]` to `meta[8]` (`n_lx`, `n_xdup`,
+`n_raw_x`, `n_ls`, `n_sdup`, `n_raw_s`, `n_pc`, `n_pdup`, `n_raw_p`), `n_merge`, `n_children` and `n_direct_da`; the
+region sizes `lx_slots_g`, `lean_sphincs_slots_g`, `pc_slots_g`; `fiat_shamir_iv[0]`, `fiat_shamir_iv[1]`; the exponent
+table `g_squares`; the pointers `lx_table`, `lean_sphincs_table`, `pc_table`, `da_digests`, `child_pi`, `child_fresh`,
+`child_carried`, `written`, `defer_stmt`; the direct DA check's words `root_0`, `root_1`, `z`; `da_pick`. -/
 
 /-- `SLOT_CELLS`: a claim table's cells a slot, a claim's five, then its coverage mark. -/
 abbrev slotLen : ℕ := guest_const% SLOT_CELLS
@@ -218,7 +219,7 @@ theorem leanPcsAt_of_out {rd : Reader} {p : E} {s : ℕ} {w : List OpenedLeanPcs
     (h : LeanPcs.LeanPcsStatementOut rd (p * gen ^ (slotLen * s)) w) :
     LeanPcs.statement (w.map (·.1)) = some (leanPcsAt rd p s) ∧
       ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true := by
-  obtain ⟨st, hst, hr, hv⟩ := h
+  obtain ⟨st, hst, hr, hv, -⟩ := h
   rw [leanPcsAt_of_readsAt hr]
   exact ⟨hst, hv⟩
 
@@ -245,7 +246,7 @@ noncomputable def markCell (rd : Reader) (lxt lst lpt : E) (lx ls s : ℕ) : E :
 noncomputable def countOf (rd : Reader) (σ : Val) (c : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "written"))) c)
 
 /-- The number of children. -/
-noncomputable def nKids (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[9]")))
+noncomputable def nKids (σ : Val) : ℕ := gLog (σ (.n (val% «main» "n_children")))
 
 /-- The region sizes, as logs: leanXMSS slots, leanSPHINCS slots, leanPCS slots. -/
 noncomputable def lxSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lx_slots_g")))
@@ -335,11 +336,12 @@ noncomputable def decStmt (σ : Val) (rd : Reader) : NodeStatement :=
    deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)⟩
 
 /-- The number of raw leanXMSS signatures, raw leanSPHINCS signatures, raw leanPCS statements
-(`0` or `1`), direct DA checks. -/
+(`0` or `1`), merges (`0` or `1`), direct DA checks. -/
 noncomputable def nRawX (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[2]")))
 noncomputable def nRawS (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[5]")))
 noncomputable def nRawP (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[8]")))
-noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[10]")))
+noncomputable def nMerge (σ : Val) : ℕ := gLog (σ (.n (val% «main» "n_merge")))
+noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "n_direct_da")))
 
 /-- The DA claim `da_verify` returns: its root and its challenge. -/
 noncomputable def dvClaim (σ : Val) : DaClaim :=
@@ -371,6 +373,23 @@ def rawSArgs (σ : Val) : List E :=
 leanPCS table, `pc_table · g^(SLOT_CELLS slot)`, and the window table. -/
 noncomputable def leanPcsArgs (rd : Reader) (σ : Val) : List E :=
   [σ (.n (val% «main» "pc_table")) * gen ^ (slotLen * rawLeanPcsSlot rd σ 0), tabsW σ]
+
+/-! ## The merge's call -/
+
+/-- **The merged statement's slot**: the slot of the leanPCS region holding its mark
+`n_raw_x + n_raw_s + n_raw_p`, relative to the region (`main_loop9` writes the mark
+`MARK · n_raw_x · n_raw_s · n_raw_p` in the slot it writes the merged statement to). -/
+noncomputable def mergeSlot (rd : Reader) (σ : Val) : ℕ :=
+  slotOf rd σ (lxSlots σ + lsSlots σ) (pcSlots σ) (nRawX σ + nRawS σ + nRawP σ)
+
+/-- The words of the merge's `merge_lean_pcs_statements` call at the offset `o` into the leanPCS table: its slot of
+the table, the table, the offset of its last slot, the children's first mark over `MARK`, and the window table. -/
+noncomputable def mergeArgsAt (σ : Val) (o : ℕ) : List E :=
+  [σ (.n (val% «main» "pc_table")) * gen ^ o, σ (.n (val% «main» "pc_table")), σ (.n (val% «main» "pc_last_g")),
+    σ (.n (val% «main» "child_marks_g")), tabsW σ]
+
+/-- The words of the merge's `merge_lean_pcs_statements` call, at the merged statement's slot. -/
+noncomputable def mergeArgs (rd : Reader) (σ : Val) : List E := mergeArgsAt σ (slotLen * mergeSlot rd σ)
 
 /-! ## The functions, found -/
 

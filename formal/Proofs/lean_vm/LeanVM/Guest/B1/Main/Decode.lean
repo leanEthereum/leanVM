@@ -45,15 +45,16 @@ theorem slots_eq (MF : MainFacts C rd σ) : lxSlots σ = LXS σ ∧ lsSlots σ =
   rw [MF.lxs, MF.lss, MF.pcs]
   exact ⟨gLog_gen_pow (by omega), gLog_gen_pow (by omega), gLog_gen_pow (by omega)⟩
 
-theorem nKids_eq (σ : Val) : nKids σ = lg σ 9 := by unfold nKids; rw [lg_eq_gLog]
+theorem nKids_eq (σ : Val) : nKids σ = lg σ 10 := by unfold nKids; rw [lg_eq_gLog]
 
 theorem nRawX_eq (σ : Val) : nRawX σ = lg σ 2 := by unfold nRawX; rw [lg_eq_gLog]
 theorem nRawS_eq (σ : Val) : nRawS σ = lg σ 5 := by unfold nRawS; rw [lg_eq_gLog]
 theorem nRawP_eq (σ : Val) : nRawP σ = lg σ 8 := by unfold nRawP; rw [lg_eq_gLog]
-theorem nDirect_eq (σ : Val) : nDirect σ = lg σ 10 := by unfold nDirect; rw [lg_eq_gLog]
+theorem nDirect_eq (σ : Val) : nDirect σ = lg σ 11 := by unfold nDirect; rw [lg_eq_gLog]
+theorem nMerge_eq (σ : Val) : nMerge σ = lg σ 9 := by unfold nMerge; rw [lg_eq_gLog]
 
-theorem countOf_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c)) {c : ℕ}
-    (hc : c ≤ lg σ 9) : countOf rd σ c = (segsOf σ K).a c := by
+theorem countOf_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c)) {c : ℕ}
+    (hc : c ≤ lg σ 10) : countOf rd σ c = (segsOf σ K).a c := by
   have hb := a_lt MF hK hc
   unfold countOf
   rw [cellAt_eq_memAt, memAt_of_load (written_eq MF hK c hc), gLog_mark (by omega)]
@@ -147,7 +148,7 @@ variable {rx rs rp : ℕ → ℕ}
 
 /-- The writer of a slot of region `r`, its mark in child `c`'s segment: an entry of the child's list of
 region `r`. -/
-theorem kid_writer (hW : MainWriters rd σ K rx rs rp) {c r s : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2)
+theorem kid_writer (hW : MainWriters rd σ K rx rs rp) {c r s : ℕ} (hc : c < lg σ 10) (hr : r ≤ 2)
     (hs : s < byRegion (LXS σ) (LSS σ) (LPS σ) r)
     (h1 : (segsOf σ K).a c ≤ markAt rd (σ (.n (val% «main» "lx_table"))) (σ (.n (val% «main» "lean_sphincs_table")))
       (σ (.n (val% «main» "pc_table"))) (LXS σ) (LSS σ) (regionLo (LXS σ) (LSS σ) r + s))
@@ -169,8 +170,8 @@ theorem kid_writer (hW : MainWriters rd σ K rx rs rp) {c r s : ℕ} (hc : c < l
 
 /-- **Child `c`'s list of region `r`, read off the region's marks**: the region's count of the list's marks
 is the list's length, and `kidSlots` reads the list's slots in order. -/
-theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
-    (hW : MainWriters rd σ K rx rs rp) {c r : ℕ} (hc : c < lg σ 9) (hr : r ≤ 2) :
+theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c))
+    (hW : MainWriters rd σ K rx rs rp) {c r : ℕ} (hc : c < lg σ 10) (hr : r ≤ 2) :
     segCount rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) ((segsOf σ K).lo c r)
         ((segsOf σ K).a (c + 1)) = (K c).len r ∧
       kidSlots rd σ (regionLo (LXS σ) (LSS σ) r) (byRegion (LXS σ) (LSS σ) (LPS σ) r) ((segsOf σ K).lo c r)
@@ -194,9 +195,9 @@ theorem kid_slots (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ 
     exact kid_writer hW hc hr hs (le_trans hlo1 h1) h2
 
 /-- **Child `c`'s statement, read off the marks**, is its records'. -/
-theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ c (K c))
+theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 10, KidOk C rd σ c (K c))
     (hW : MainWriters rd σ K rx rs rp) {c : ℕ}
-    (hc : c < lg σ 9) :
+    (hc : c < lg σ 10) :
     kidStmt rd σ c =
       ⟨⟨(List.range ((K c).len 0)).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).slot 0 j),
         (List.range ((K c).len 1)).map fun j =>
@@ -210,8 +211,8 @@ theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 9, KidOk C rd σ
   obtain ⟨eX, eS, eP⟩ := slots_eq MF
   simp only [regionLo_eq, byRegion_eq, segsOf_lo] at hnx hX hns hS hP
   unfold kidStmt
-  simp only [countOf_eq MF hK (show c ≤ lg σ 9 by omega),
-    countOf_eq MF hK (show c + 1 ≤ lg σ 9 by omega), eX, eS, eP, hnx, hns, hX, hS, hP, List.map_map]
+  simp only [countOf_eq MF hK (show c ≤ lg σ 10 by omega),
+    countOf_eq MF hK (show c + 1 ≤ lg σ 10 by omega), eX, eS, eP, hnx, hns, hX, hS, hP, List.map_map]
   rfl
 
 end Kid

@@ -522,9 +522,10 @@ def sPlan : CoverageRegion LeanSphincsClaim :=
   coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
 
-/-- The leanPCS statements' region's plan. -/
+/-- The leanPCS statements' region's plan: the raw statement's, then the merged one, then the children's. -/
 def pPlan : CoverageRegion LeanPcs.Statement :=
-  coveragePlan s.claims.leanPcs (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))
+  coveragePlan s.claims.leanPcs (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
+    (w.children.map (·.statement.claims.leanPcs))
 
 /-- **The coverage table's slots** are the three regions' tables'. -/
 theorem coverage_eq : planSlots s w = (s.claims.xmss ++ (xPlan s w).duplicates).length +
@@ -549,8 +550,8 @@ theorem sPlan_held (held : SignatureClaimsHeld s w) : ∀ x, s.claims.sphincs.co
   fun x => by rw [made_count, List.map_map]; exact held.sphincs_count_le x
 
 theorem pPlan_held (held : LeanPcsStatementsHeld s w) : ∀ x, s.claims.leanPcs.count x ≤
-    (made (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))).count x :=
-  fun x => by rw [made_count, List.map_map]; exact held.count_le x
+    (made (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList) (w.children.map (·.statement.claims.leanPcs))).count x :=
+  fun x => by rw [made_count, List.map_map, List.count_append, Nat.add_assoc]; exact held.count_le x
 
 /-- **Under `SignatureClaimsHeld` and `LeanPcsStatementsHeld`, the coverage table has one slot per
 claim made**, raw or by a child. -/
@@ -559,7 +560,7 @@ theorem coverage_made (held : SignatureClaimsHeld s w) (heldLeanPcs : LeanPcsSta
     (made (w.xmssSignatures.map (·.1)) (w.children.map (·.statement.claims.xmss))).length +
     (made (w.sphincsSignatures.map (·.1))
       (w.children.map (·.statement.claims.sphincs))).length +
-    (made (w.rawLeanPcs.map (·.1)) (w.children.map (·.statement.claims.leanPcs))).length := by
+    (made (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList) (w.children.map (·.statement.claims.leanPcs))).length := by
   rw [coverage_eq, xPlan, sPlan, pPlan, plan_table_length _ _ _ (xPlan_held held),
     plan_table_length _ _ _ (sPlan_held held), plan_table_length _ _ _ (pPlan_held heldLeanPcs)]
 
@@ -600,10 +601,11 @@ theorem sRaw_le (held : SignatureClaimsHeld s w) :
   simp only [sPlan]
   omega
 
-/-- **The raw leanPCS statements are at most the leanPCS region's slots.** -/
+/-- **The raw leanPCS statement and the merged one are at most the leanPCS region's slots.** -/
 theorem pRaw_le (held : LeanPcsStatementsHeld s w) :
-    w.rawLeanPcs.length ≤ s.claims.leanPcs.length + (pPlan s w).duplicates.length := by
-  have h := plan_table_length s.claims.leanPcs (w.rawLeanPcs.map (·.1))
+    w.rawLeanPcs.length + w.mergedLeanPcs.toList.length ≤
+      s.claims.leanPcs.length + (pPlan s w).duplicates.length := by
+  have h := plan_table_length s.claims.leanPcs (w.rawLeanPcs.map (·.1) ++ w.mergedLeanPcs.toList)
     (w.children.map (·.statement.claims.leanPcs)) (pPlan_held held)
   simp only [List.length_append, made, List.length_map] at h
   simp only [pPlan]

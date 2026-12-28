@@ -1,4 +1,4 @@
-"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop8`)."""
+"""`main`'s rules: its loops' contracts (`main_loop0` to `main_loop9`)."""
 from sigseed import sig, cell, num, ex, run
 from fnrules import guest_const, lean_def_at
 
@@ -69,10 +69,19 @@ def _proofs():
                term=['(%s, %s)' % (ex(2), ex(3))], postR=_out(8, guest_const('DEFER_SIZE')))
 
 
+def _merge():
+    """`main_loop9(xm, bound, pc_last_g, merge_marks, child_marks_g, pc_table, tabs)`: from `xm` to `bound`, with,
+    through `tabs`, the window table and the two split tables past it. The merged statement's cells and the two it
+    merges are at hinted offsets into `pc_table`, so no run here names them."""
+    return sig(range(9), 9, [], preR=[run(cell(0, [(8, 1)]), num(0), num(_TABS_LEN), 1, 0)],
+               term=['(%s, %s)' % (ex(2), ex(3))])
+
+
 CONTRACTS['main_loop5'] = _raw_lean_pcs()
 CONTRACTS['main_loop6'] = _pin()
 CONTRACTS['main_loop7'] = _kids()
 CONTRACTS['main_loop8'] = _proofs()
+CONTRACTS['main_loop9'] = _merge()
 
 
 # ---- its counts (`scripts/count`)
@@ -160,26 +169,28 @@ def deployed_value(W, name):
 
 def _deployed(W):
     """`mainWords`' fields and, per opcode, `mainInstrs`' with `verify_sub`'s at each opening arm. A raw leanPCS
-    statement's and opening proof's parts are Lean's kernel literals (`Count.leanPcsStmtW`, `leanPcsClaimW`, `leanPcsStmtC`,
-    `leanPcsClaimC`), written by name."""
+    statement's and opening proof's parts and a merge's are Lean's kernel literals (`Count.leanPcsStmtW`, `leanPcsClaimW`,
+    `mergeW`, `leanPcsStmtC`, `leanPcsClaimC`, `mergeC`), written by name."""
     import fnrules
     L, SB, SKt, v = W.L, W.SB, W.SKt, W.v
 
     def fs(n):
         assert L(n) in W.g.by, 'main.py: no function %s' % n
         return W.fs(L(n))
-    lp = [L('main_loop%d' % i) for i in range(9)]
-    frame = [fs('main_loop%d' % i) for i in range(9)]
+    lp = [L('main_loop%d' % i) for i in range(10)]
+    frame = [fs('main_loop%d' % i) for i in range(10)]
     # `main`'s frame and buffers (`27` words), the three claim lists' digests and each callee's frame and bound
     base = (fs('main') + 27 + fs('exponent_tables') + 3 * (v('clC') + fs('claim_list_digest'))
             + sum(frame[:5]) + (v('rawPA0') + frame[5]) + frame[6] + (v('kidStA0') + frame[7]) + (v('kidPfA0') + frame[8])
-            + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest'))
+            + (v('agA0') + fs('aggregate_claims')) + SB('statement_digest') + fs('statement_digest')
+            + tail_words(W, 'main_loop9'))
     # a slot's words
     slot = fnrules.guest_const('SLOT_CELLS')
     # its loops at `B1.Main.iterK`, their runs' phantoms in the base: a duplicate's slot runs one of the three
     # duplicates' loops, and a leanPCS slot the loop that pins its zero cells
     words = [base, v('clS'), slot + max(SKt(lp[0]), SKt(lp[1]), SKt(lp[2])) + SKt(lp[6]), SKt(lp[3]), SKt(lp[4]),
-             '%d + Count.leanPcsStmtW' % frame[5], 'Count.leanPcsClaimW', v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
+             '%d + Count.leanPcsStmtW' % frame[5], 'Count.leanPcsClaimW', '%d + Count.mergeW' % frame[9],
+             v('dvC') + fs('da_verify'), v('dvS'), v('dvP'),
              53 + v('kidStA1') + frame[8] + v('agA1'), v('kidStA2')]
     R = fnrules.MODS
     instrs = {}
@@ -201,13 +212,14 @@ def _deployed(W):
         instrs[lop] = ([W.g.pm[1][k] + st('exponent_tables') + st('statement_digest') + jt + 3 * clA, clS,
                         max(lpc(lp[0]), lpc(lp[1]), lpc(lp[2])) + lpc(lp[6]), lpc(lp[3]), lpc(lp[4]),
                         '%d + Count.leanPcsStmtC .%s' % (W.C.om[k][lp[5]], lop), 'Count.leanPcsClaimC .%s' % lop,
+                        '%d + Count.mergeC .%s' % (W.C.om[k][lp[9]], lop),
                         dvA, dvR, dvP, kidStC + aggC + aggD, ccS], omPf, vst)
     return words, instrs
 
 
 def deployed_parts(W):
-    """`DeployedC`'s head, `main_loop5`'s, `main_loop7`'s and `main_loop8`'s parts, and `Deployed`: `deployedBudget`'s words and
-    instructions."""
+    """`DeployedC`'s head, `main_loop5`'s, `main_loop7`'s, `main_loop8`'s and `main_loop9`'s parts, and `Deployed`:
+    `deployedBudget`'s words and instructions."""
     import fnrules
     g = W.g
     words, instrs = _deployed(W)
@@ -230,7 +242,8 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_words (Bvf : ℕ → ℕ → ℕ) :
     (Budget.deployedBudget Bvf).words = deployedWords Bvf := by
   simp only [Budget.deployedBudget, Budget.mainBudget, B1.Main.mainWords, B1.Main.iterK, deployedWords]
-  rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, rawPA0_eq, kidStA0_eq, kidStA1_eq, kidStA2_eq, kidPfA0_eq, agA0_eq, agA1_eq]
+  rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, rawPA0_eq, kidStA0_eq, kidStA1_eq, kidStA2_eq, kidPfA0_eq, agA0_eq, agA1_eq,
+    mgTail_eq]
   congr 1
 
 set_option maxRecDepth 100000 in
@@ -251,7 +264,12 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=2,
              head=(3, 'The words of the claim lists, of the raw leanPCS and children\'s loops and of `aggregate_claims`.',
                    'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
-             items=[tail('rawPA0', 'main_loop5'), tail('kidStA0', 'main_loop7'), tail('kidPfA0', 'main_loop8')]),
+             items=[tail('rawPA0', 'main_loop5'), tail('kidStA0', 'main_loop7'), tail('kidPfA0', 'main_loop8'),
+                    ('/-- The words of `main_loop9`\'s untaken tail, which `B1.Main.mainWords`\' base holds. -/\n'
+                     'theorem mgTail_eq : Deployed.fs (tailKey %s) = %d := by\n'
+                     '  rw [Deployed.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
+                     % (fnrules.fn_ids([W.L('main_loop9')])[1:-1], tail_words(W, 'main_loop9'),
+                        g.by[W.L('main_loop9')] + 1, fnrules.fn_ids([W.L('main_loop9')])[1:-1]))]),
         dict(mod='DeployedC', key=4, items=[W.thm('kidStA1_eq', 'kidStA1 Deployed.fs wSB', W.v('kidStA1'))]),
         dict(mod='DeployedC', key=5, items=[W.thm('kidStA2_eq', 'kidStA2 Deployed.fs', W.v('kidStA2'))]),
         dict(mod='Deployed', key=0, out=out,

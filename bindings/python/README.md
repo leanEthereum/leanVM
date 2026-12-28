@@ -52,6 +52,7 @@ received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims
 ```
 
 - `aggregate(children=(), xmss=(), sphincs=(), leanpcs_opening_proofs=())` verifies raw signatures and raw [leanPCS](#leanpcs) opening proofs before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)). The result proves the union of their claims and statements, or with `xmss_claims`, `sphincs_claims` or `leanpcs_statements` exactly those, in any order, each one the inputs cover; an omitted list means none.
+- `aggregate(..., leanpcs_merge=(first, second))` names two statements the children prove, each by its claims' hashes (`leanpcs_claim_hash`): the result also proves `leanpcs_statement_of_hashes` of the first's then the second's ([leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs)).
 - `to_bytes()` is the proof alone: send the claims and the statements alongside it, or let the receiver rebuild them.
 - `Aggregate.from_bytes(data, xmss_claims=(), sphincs_claims=(), leanpcs_statements=())` accepts exactly those `(public_key, message)` claims and statements, in any order, and raises `LeanPqError` otherwise. `xmss_claims`, `sphincs_claims` and `leanpcs_statements` are sorted lists.
 - `setup` raises `LeanPqError` if the prover already runs with another thread count. See [Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving).

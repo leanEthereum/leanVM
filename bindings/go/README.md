@@ -138,12 +138,13 @@ leaf, err := leanpq.AggregateSignatures(
     []leanpq.XmssSignedMessage{{PublicKey: xmssPublicKey, Message: message, Signature: xmssSignature}},
     []leanpq.SphincsSignedMessage{{PublicKey: sphincsPublicKey, Message: message, Signature: sphincsSignature}},
     nil,
+    nil,
 )
 if err != nil {
     log.Fatal(err)
 }
 defer leaf.Close()
-root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil, nil)
+root, err := leanpq.AggregateSignatures([]*leanpq.Aggregate{leaf}, nil, nil, nil, nil)
 if err != nil {
     log.Fatal(err)
 }
@@ -165,8 +166,9 @@ if err != nil {
 defer received.Close()
 ```
 
-- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) opening proofs and statements: pass `nil` for none.
+- The last arguments of `AggregateSignatures`, `AggregateSignaturesOnly` and `AggregateFromBytes` are the [leanPCS](#leanpcs) opening proofs, merge and statements: pass `nil` for none.
 - `AggregateSignatures` verifies raw signatures and opening proofs first and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor closes.
+- A non-nil `*LeanpcsMerge` names two statements the children prove, each by its claims' hashes (`LeanpcsClaimHash`): the result also proves `LeanpcsStatementOfHashes` of the first's then the second's ([leanPCS](https://github.com/leanEthereum/leanVM/tree/main/bindings#leanpcs)).
 - `AggregateSignaturesOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `Bytes()` is the proof alone: send the claims (`XmssClaims()`, `SphincsClaims()`) and the statements (`LeanpcsStatements()`) alongside it.
 - `AggregateFromBytes` takes the claims and statements in any order (a repeat counts once) and rejects any other set, so every `Aggregate` is proven.
@@ -202,7 +204,7 @@ statement, err := leanpq.LeanpcsStatement([][]byte{claim})
 if err != nil {
     log.Fatal(err)
 }
-proof, err := leanpq.AggregateSignatures(nil, nil, nil, []leanpq.LeanpcsOpenedClaim{{Claim: claim, OpeningProof: openingProof}})
+proof, err := leanpq.AggregateSignatures(nil, nil, nil, []leanpq.LeanpcsOpenedClaim{{Claim: claim, OpeningProof: openingProof}}, nil)
 if err != nil {
     log.Fatal(err)
 }

@@ -150,9 +150,6 @@ theorem absorbChain_zero {c r : ℕ} {cells : List E}
   rw [RecState, e] at h0
   exact h0
 
-/-- `LEAN_PCS_CHAIN_CELLS` is the records of the most pairs, and the zero record. -/
-theorem leanPcsChainCells_eq : leanPcsChainCells = keccakState * (leanPcsMaxBlockPairs + 1) := by decide
-
 /-! ## The pair and the loop -/
 
 /-- `lean_pcs_absorb`'s loop and `lean_pcs_absorb_pair` place nothing. -/
@@ -223,7 +220,7 @@ theorem ab_not_loop : coreProgram.loop fn_idx% «lean_pcs_absorb» = false := by
 theorem abPre_parts : abPre.all Core.Stmt.flat = true ∧ abPre.all B1.noLoadIte = true ∧
     abPre.all notDisp = true ∧ abPre.filterMap Main.Stmt.addrS = [] ∧
     abPre.filterMap Main.Stmt.allocSz =
-      [(.n (val% «lean_pcs_absorb» "chain"), .inl leanPcsChainCells)] ∧
+      [(.n (val% «lean_pcs_absorb» "chain"), .inr (.n (val% «lean_pcs_absorb» "chain_cells")))] ∧
     abPre.filterMap B1.Stmt.loadS =
       (List.range keccakState).map (fun i ↦ ((.n (val% «lean_pcs_absorb» "chain") : V), i)) ∧
     abPre.filterMap Main.Stmt.callS =
@@ -243,8 +240,10 @@ theorem abσ (ρ : AbName → E) :
     abMap.sig ρ (.n (val% «lean_pcs_absorb» "s3#1")) = word 1 0 + ρ .pg ∧
     abMap.sig ρ (.n (val% «lean_pcs_absorb» "s3#2")) = word 1 0 ∧
     abMap.sig ρ (.n (val% «lean_pcs_absorb» "pairs_g")) = ρ .pg ∧
-    abMap.sig ρ (.n (val% «lean_pcs_absorb» "msg")) = ρ .msg :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
+    abMap.sig ρ (.n (val% «lean_pcs_absorb» "msg")) = ρ .msg ∧
+    abMap.sig ρ (.n (val% «lean_pcs_absorb» "chain_cells")) =
+      ((Tm.mul (.v AbName.pg) (.const (word 2 0))).powC keccakState).eval ρ :=
+  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 
 /-! ## `lean_pcs_absorb`, placed -/
 
@@ -259,15 +258,14 @@ theorem lean_pcs_absorb_completeAt {p : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) {
         rets = [gen ^ (fp + Deployed.fs fn_idx% «lean_pcs_absorb» + keccakState * p),
           gen ^ (msgE + pairCells * p)] ∧
         Lout = [(fp + Deployed.fs fn_idx% «lean_pcs_absorb», absorbChain cells (p + 1))])
-      exT (Deployed.fs fn_idx% «lean_pcs_absorb» + leanPcsChainCells +
+      exT (Deployed.fs fn_idx% «lean_pcs_absorb» + leanPcsRec * (p + 1) +
         (p * absorbIter + Deployed.fs fn_idx% «lean_pcs_absorb_loop0»)) := by
   obtain ⟨hflat, hnl, hnd, haddrs, halloc, hloads, hcalls, hpin⟩ := abPre_parts
   have hpo : p < ordG := lt_of_le_of_lt hp (by decide)
-  have hlen : (absorbChain cells (p + 1)).length ≤ leanPcsChainCells := by
-    rw [length_absorbChain, leanPcsChainCells_eq]
-    exact Nat.mul_le_mul_left _ (by omega)
+  have hlen : (absorbChain cells (p + 1)).length ≤ leanPcsRec * (p + 1) := by
+    rw [length_absorbChain]
   have key := completeAt_flatGRBE (fs := Deployed.fs) (cert := cert) (find% «lean_pcs_absorb») ab_not_loop
-    16 (fun _ ↦ Lin) [gen ^ msgE, gen ^ p] ab_body hflat hnl [leanPcsChainCells]
+    16 (fun _ ↦ Lin) [gen ^ msgE, gen ^ p] ab_body hflat hnl [leanPcsRec * (p + 1)]
     (fun _ _ ↦ [absorbChain cells (p + 1)])
     (fun _ _ ↦ List.Forall₂.cons hlen List.Forall₂.nil)
     (fun _ _ ↦ []) (fun _ _ ↦ []) (fun _ _ q hq ↦ absurd hq List.not_mem_nil)
@@ -333,8 +331,13 @@ theorem lean_pcs_absorb_completeAt {p : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) {
   obtain ⟨hp', -, hh⟩ := Map.checkC_bwd_at (m := abMap) (pos := [])
     (kret := fun r ↦ r = [gen ^ (c + keccakState * p), gen ^ (msgE + pairCells * p)])
     ab_linked rfl hsat hret (ab_callsOk rd)
-  obtain ⟨sChain, sCond, sOne, sPg, sMsg⟩ := abσ ρ
+  obtain ⟨sChain, sCond, sOne, sPg, sMsg, sCells⟩ := abσ ρ
   simp only [hρ, abVal] at sChain sCond sOne sPg sMsg
+  have eCells : ((Tm.mul (.v AbName.pg) (.const (word 2 0))).powC keccakState).eval ρ =
+      gen ^ (keccakState * (p + 1)) := by
+    rw [Tm.powC_eval ρ _ (by decide)]
+    simp only [Tm.eval, hρ, abVal, word_gen]
+    rw [← pow_succ, ← pow_mul, Nat.mul_comm]
   set σ := abMap.sig ρ with hσ
   have hdo : ∀ s ∈ abPre, DispOk σ s := dispOk_of hnd
   refine ⟨?_, ⟨fun _ i hi ↦ Or.inl ?_, trivial⟩, σ, hp', hdo,
@@ -353,7 +356,9 @@ theorem lean_pcs_absorb_completeAt {p : ℕ} (hp : p ≤ leanPcsMaxBlockPairs) {
     rcases hq with hq | rfl
     · exact Or.inl ⟨q, hq, h1, h2⟩
     · exact Or.inr (Or.inr ⟨_, List.mem_singleton_self _, h1, h2⟩)
-  · rw [halloc]; rfl
+  · rw [halloc]
+    simp only [List.map_cons, List.map_nil, Sum.elim_inr, sCells, eCells]
+    rw [logG_gen_pow (lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.succ_le_succ hp)) (by decide))]
   · rw [halloc]
     simp only [List.map_cons, List.map_nil, bases, sChain, gen_pow_eq_ofK]
   · rw [haddrs]; exact fun q hq ↦ absurd hq List.not_mem_nil

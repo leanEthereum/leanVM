@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Budget.Shape
 public import LeanVM.Guest.B1.LeanPcs.Shape
+public import LeanVM.Guest.B1.LeanPcs.Interface
 public import LeanVM.Guest.Count.LeanPcsCountData
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
@@ -152,11 +153,20 @@ def claimsShp : List ℕ → Shp
   | [] => .skip fn_idx% verify_lean_pcs_statement_loop0
   | n :: ns => .node fn_idx% verify_lean_pcs_statement_loop0 0 [openingProofShp n, claimsShp ns]
 
-/-- **A raw statement's check** (`verify_lean_pcs_statement`) on claims of the sizes `ns`: each
-claim with its opening proof, then the statement's hash. -/
-def statementShp (ns : List ℕ) : Shp :=
-  .node fn_idx% «verify_lean_pcs_statement» (5 * guest_const% LEAN_PCS_MAX_CLAIMS)
-    [claimsShp ns, .leaf fn_idx% «lean_pcs_statement» []]
+/-- **The hash of a statement of `k` claims** (`lean_pcs_statement`): its message of
+`statementHalf k + 3` cells, the lanes packed into it and its SHAKE256. -/
+def stmtHashShp (k : ℕ) : Shp :=
+  .node fn_idx% «lean_pcs_statement» (statementHalf k + 3)
+    [.leaf fn_idx% «lean_pcs_pack» [(param% lean_pcs_pack "n_g", statementHalf k)],
+      .leaf fn_idx% «lean_pcs_shake» [(param% lean_pcs_shake "pairs_g", statementWhole k / 2)]]
+
+/-- **A raw statement's check** (`verify_lean_pcs_statement`) on claims of the sizes `ns`, its hash
+that of `k` claims: each claim with its opening proof, then the statement's hash. -/
+def statementShpAt (ns : List ℕ) (k : ℕ) : Shp :=
+  .node fn_idx% «verify_lean_pcs_statement» (5 * leanPcsMaxRaw) [claimsShp ns, stmtHashShp k]
+
+/-- **A raw statement's check** on claims of the sizes `ns`. -/
+def statementShp (ns : List ℕ) : Shp := statementShpAt ns ns.length
 
 end
 end LeanVM.Guest.Budget

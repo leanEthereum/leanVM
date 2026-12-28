@@ -454,12 +454,13 @@ suite "lean_pq leanPCS":
         leanpcsStatement([claim]).error() == malformedClaim
         LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
 
-  test "a statement takes 1 to 16 claims":
+  test "a statement takes 1 to 255 claims":
     let none: seq[seq[byte]] = @[]
     check:
-      leanpcsStatement(none).error() == "a leanPCS statement takes 1 to 16 claims, got 0"
-      leanpcsStatement(newSeqWith(17, c1)).error() == "a leanPCS statement takes 1 to 16 claims, got 17"
-      leanpcsStatement(newSeqWith(16, c1)).isOk()
+      leanpcsStatement(none).error() == "a leanPCS statement takes 1 to 255 claims, got 0"
+      leanpcsStatement(newSeqWith(256, c1)).error() == "a leanPCS statement takes 1 to 255 claims, got 256"
+      leanpcsStatement(newSeqWith(255, c1)).expect("statement") ==
+        leanpcsStatementOfHashes(newSeqWith(255, leanpcsClaimHash(c1).expect("hash"))).expect("statement")
 
   test "aggregates opening proofs, alone and with signatures":
     let
@@ -497,10 +498,24 @@ suite "lean_pq leanPCS":
       LeanPqAggregate.fromBytes(kept.toBytes().expect("bytes"), leanpcsStatements = [s1]).isOk()
       LeanPqAggregate.initOnly([leaf], leanpcsStatements = [s1]).error().contains(notCovered)
 
+  test "merges two statements of the children":
+    let
+      h1 = leanpcsClaimHash(c1).expect("hash")
+      child = LeanPqAggregate.init(leanpcsOpeningProofs = [one]).expect("child")
+      merged = LeanPqAggregate.init([child], leanpcsMerge = some((first: @[h1], second: @[h1]))).expect("merged")
+    check:
+      leanpcsStatementOfHashes([h1, h1]).expect("statement") == s11
+      merged.leanpcsStatements().expect("statements") == @[s11, s1]
+      LeanPqAggregate.init([child], leanpcsMerge = some((first: @[h1], second: newSeq[LeanpcsClaimHash]()))).error().contains(
+        "at most 255 claims together")
+      LeanPqAggregate.init(
+        [child], leanpcsMerge = some((first: newSeq[LeanpcsClaimHash](), second: newSeq[LeanpcsClaimHash]()))).error().contains(
+          "at most 255 claims together")
+
   test "names a raw opening proof that does not verify":
     check LeanPqAggregate.init(leanpcsOpeningProofs = [one, two, (claim: c1, openingProof: flipLast(o1))]).error() ==
       "leanPCS opening proof 2 does not verify"
 
   test "refuses more opening proofs than a statement takes":
     check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(17, one)).error() ==
-      "a leanPCS statement takes 1 to 16 claims, got 17"
+      "a raw leanPCS statement takes at most 16 claims, got 17"

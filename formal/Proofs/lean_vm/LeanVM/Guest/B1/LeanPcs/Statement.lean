@@ -75,18 +75,19 @@ def tempCopies : List Stmt → List (V × LeanVM.Parameters.E × V)
   | _ :: rest => tempCopies rest
   | [] => []
 
-/-- **`lean_pcs_statement`'s map**, by three walks of the inference. The message buffer's pointer
-and the limb `split_limbs` hints are read before the statements that name them, so each later walk
-starts from the entries of the one before, up to that value. In the first arm of the `match`, the
-name of a word set through a temporary goes to the value copied to (`tempCopies`), and the
-temporary keeps its constant. Unverified: the kernel checks the map. -/
+/-- **`lean_pcs_statement`'s map**, by three walks of the inference. The arm's selector `rsel`
+(`ksel / periods ^ LEAN_PCS_PERIOD`), the message buffer's pointer and the limb `split_limbs` hints
+are read before the statements that name them, so each later walk starts from the entries of the one
+before, up to the buffer's pointer, then up to the limb. In the first arm of the `match`, the name
+of a word set through a temporary goes to the value copied to (`tempCopies`), and the temporary
+keeps its constant. Unverified: the kernel checks the map. -/
 def snMapOf (f : Fn) : Map SnName :=
   let hints := f.body.zipIdx.filterMap fun (s, i) => match s with
     | .atom (.hint _) => some i
     | _ => none
   let valAt (k : Nat) : Nat :=
     ((f.body.take k).flatMap stmtVals).foldl (fun m (v : V) => max m (v.idx + 1)) 0
-  let msg := valAt (hints.head?.getD 0)
+  let msg := valAt (hints.getD 1 0)
   let lo := valAt (hints.getLast?.getD 0)
   let r := snRef 0 0 (fun _ _ _ => True) fun _ _ _ => True
   let a0 := (⟨[], 0, 0⟩ : Acc SnName).names f.params (r.params.map .v)
@@ -176,19 +177,19 @@ theorem sn_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd
     (snRef fn_idx% «lean_pcs_pack» fn_idx% «lean_pcs_shake»
       (fun rd => coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
       fun rd => coreProgram.Rel rd fn_idx% «lean_pcs_shake»).body := by
-  refine ⟨trivial, ?_, trivial, trivial, trivial, fun _ _ => Iff.rfl, ⟨⟨trivial, trivial, trivial⟩,
-    trivial, trivial⟩, fun _ _ => Iff.rfl, trivial, trivial, trivial, trivial, trivial⟩
+  refine ⟨trivial, trivial, trivial, trivial, ?_, trivial, trivial, trivial, trivial, trivial,
+    fun _ _ => Iff.rfl, ⟨⟨trivial, trivial, trivial⟩, trivial, trivial⟩, fun _ _ => Iff.rfl, trivial,
+    trivial, trivial, trivial, trivial⟩
   exact Cmd.callsOkArms_of_noCallsArms _ (by decide +kernel)
 
-/-- **`lean_pcs_statement`'s core IR is its meaning**: it returns nothing, `ksel` passes its range
-check, and `StatementAt` holds at some count `k` with `ksel = g^(k - 1)` and some buffer. -/
-theorem lean_pcs_statement_iff (rd : Reader) (hl slot ksel : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets ↔
-      rets = [] ∧ KselRange rd ksel ∧ ∃ k, 1 ≤ k ∧ k ≤ leanPcsMaxClaims ∧ ksel = gen ^ (k - 1) ∧
-        ∃ msg, StatementAt (coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
-          (coreProgram.Rel rd fn_idx% «lean_pcs_shake») rd hl slot k msg :=
+/-- **`lean_pcs_statement`'s core IR is its meaning**: it returns nothing, and `StatementAt` holds
+at some arm `r` and some hinted word. -/
+theorem lean_pcs_statement_iff (rd : Reader) (hl out ksel tabs : E) (rets : List E) :
+    coreProgram.Rel rd fn_idx% «lean_pcs_statement» [hl, out, ksel, tabs] rets ↔
+      rets = [] ∧ ∃ r < leanPcsPeriod, ∃ p, StatementAt (coreProgram.Rel rd fn_idx% «lean_pcs_pack»)
+        (coreProgram.Rel rd fn_idx% «lean_pcs_shake») rd hl out ksel tabs r p :=
   ((rel_iff_sem find% «lean_pcs_statement» _ _).trans
-    (Map.checkC_sem_iff sn_linked _ _ (sn_callsOk rd))).trans (snRef_sem _ _ _ _ _ _ _ _)
+    (Map.checkC_sem_iff sn_linked _ _ (sn_callsOk rd))).trans (snRef_sem _ _ _ _ _ _ _ _ _)
 
 /-! ## The lanes and the message's cells in memory -/
 
@@ -265,13 +266,14 @@ theorem statementCells_reads (hashes : List Bytes) (msg : E) :
 
 /-- **`lean_pcs_pack` and the cell after it, on the hashes' lanes**: they write the message's cells
 after the tag's. -/
-theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.length ≤ leanPcsMaxClaims)
+theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
+    (h255 : hashes.length ≤ leanPcsMaxClaims)
     (hLs : ReadsAt rd hl ((hashLanes hashes).map fun w => ofK (K.ofLane w)))
     (htag : ReadsAt rd msg statementTagCells) :
     (coreProgram.Rel rd fn_idx% «lean_pcs_pack»
           [hl, msg * gen ^ 2, gen ^ statementHalf hashes.length] [] ∧
         (if hashes.length % 2 = 1 then
-          ∃ last, LoadHolds rd (hl * gen ^ (5 * hashes.length - 1)) 0 last ∧
+          ∃ last, LoadHolds rd (hl * gen ^ (5 * (hashes.length - 1))) 4 last ∧
             LoadHolds rd (msg * gen ^ statementHalf hashes.length) 2 last
         else LoadHolds rd (msg * gen ^ statementHalf hashes.length) 2 0)) ↔
       ReadsAt rd msg (statementCells hashes) := by
@@ -293,18 +295,19 @@ theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.lengt
         fun j hj => (packAt_iff hLs (by rw [hl5]; simp only [statementHalf] at hj; omega)).mpr
           (h j hj)⟩
   have hlast : (if hashes.length % 2 = 1 then
-        ∃ last, LoadHolds rd (hl * gen ^ (5 * hashes.length - 1)) 0 last ∧
+        ∃ last, LoadHolds rd (hl * gen ^ (5 * (hashes.length - 1))) 4 last ∧
           LoadHolds rd (msg * gen ^ statementHalf hashes.length) 2 last
       else LoadHolds rd (msg * gen ^ statementHalf hashes.length) 2 0) ↔
         LoadHolds rd (msg * gen ^ (5 * hashes.length / 2)) 2
           (if hashes.length % 2 = 1 then
             ofK (K.ofLane ((hashLanes hashes).getD (5 * hashes.length - 1) 0)) else 0) := by
     by_cases hodd : hashes.length % 2 = 1
-    · have hlane : LoadHolds rd (hl * gen ^ (5 * hashes.length - 1)) 0
+    · have hlane : LoadHolds rd (hl * gen ^ (5 * (hashes.length - 1))) 4
           (ofK (K.ofLane ((hashLanes hashes).getD (5 * hashes.length - 1) 0))) := by
         have := hLs (5 * hashes.length - 1) (by rw [List.length_map, hl5]; omega)
-        rwa [List.getElem_map, ← List.getD_eq_getElem _ 0, ← Nat.add_zero (5 * hashes.length - 1),
-          ← loadHolds_mul_gen_pow] at this
+        have e : 5 * hashes.length - 1 = 5 * (hashes.length - 1) + 4 := by omega
+        rw [List.getElem_map, ← List.getD_eq_getElem _ 0, e, ← loadHolds_mul_gen_pow, ← e] at this
+        exact this
       rw [ite_pos' hodd, ite_pos' hodd]
       exact ⟨fun ⟨last, h0, h1⟩ => loadHolds_unique h0 hlane ▸ h1, fun h => ⟨_, hlane, h⟩⟩
     · rw [ite_neg' hodd, ite_neg' hodd]
@@ -317,48 +320,106 @@ theorem statementAt_cells {hl msg : E} {hashes : List Bytes} (h16 : hashes.lengt
 /-- The shape of a statement's hash, on its message's cells: they hold the tag and the hashes,
 and the count byte follows. -/
 theorem statement_shape {hashes : List Bytes} (h1 : 1 ≤ hashes.length)
-    (h16 : hashes.length ≤ leanPcsMaxClaims) (h40 : ∀ x ∈ hashes, x.length = 40) :
+    (h255 : hashes.length ≤ leanPcsMaxClaims) (h40 : ∀ x ∈ hashes, x.length = 40) :
     ShakeShapeOk ((tag32 statementTag ++ hashes.flatten).length + 1)
         (statementWhole hashes.length / 2) (statementSel hashes.length) ∧
       (statementCells hashes).length =
         hashLast (statementWhole hashes.length / 2) (statementSel hashes.length) + 1 ∧
       (tag32 statementTag ++ hashes.flatten).length = 32 + 40 * hashes.length := by
-  obtain ⟨hK, hKl, -⟩ := statementShape_ok h1 h16
+  obtain ⟨hK, hKl, -⟩ := statementShape_ok h1 h255
   have hD : (tag32 statementTag ++ hashes.flatten).length = 32 + 40 * hashes.length := by
     rw [List.length_append, show (tag32 statementTag).length = 32 by decide +kernel,
       ← hashLanes_bytes h40, length_flatMap_wordBytes, length_hashLanes]
     ring
   exact ⟨by rw [hD]; exact hK, by rw [length_statementCells, hKl]; rfl, hD⟩
 
-/-- **`lean_pcs_statement` writes the statement of the claims' hashes**: it returns nothing, and
-for `ksel = g^(k - 1)`, `1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, and `k` hashes of `40` bytes whose lanes lie
-at `hl`, the three cells at `slot` hold the tagged hash of the hashes and their count
-(`statementInput`), then `8` zero bytes. -/
-theorem lean_pcs_statement_sound {rd : Reader} {hl slot ksel : E} {rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets) :
-    rets = [] ∧ ∀ k, 1 ≤ k → k ≤ leanPcsMaxClaims → ksel = gen ^ (k - 1) →
-      ∀ hashes : List Bytes, hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
-        (∀ c (hc : c < hashes.length), HashAt rd (hashPtr hl c) hashes[c]) →
-        ReadsAt rd slot (LeanVM.Guest.Prover.cellsOfBytes
-          (h40 statementTag (statementInput hashes) ++ List.replicate 8 0)) := by
-  obtain ⟨hr, -, k', h1', h16', hsel', msg, htag, -, hpack, hlast, d0, d1, d2, hk, -, hslot⟩ :=
-    (lean_pcs_statement_iff rd hl slot ksel rets).mp h
-  refine ⟨hr, fun k h1 h16 hsel hashes hlen h40 hat => ?_⟩
-  obtain rfl : k' = k := by
-    have := gen_pow_inj (a := k' - 1) (b := k - 1) (by simp only [leanPcsMaxClaims] at h16'; omega)
-      (by simp only [leanPcsMaxClaims] at h16; omega) (hsel'.symm.trans hsel)
+/-- **A range check on a memory image** at a bound of at most `256`: the word is `g^e`, `e < n`. -/
+theorem rangeAt_sound (hr : GrindImage rd) {x : E} {n : ℕ} (h1 : 1 ≤ n) (hn : n ≤ 256)
+    (h : RangeAt rd x n) : ∃ e < n, x = gen ^ e := by
+  obtain ⟨κ, h8, h32, L, rfl⟩ := hr
+  obtain ⟨y, t1, t2, ha, hb, hc⟩ := h
+  rw [snBound_eq (by omega), gen_pow_eq_ofK] at hb
+  have hK : n ≤ 2 ^ κ := le_trans hn (le_trans (by norm_num) (Nat.pow_le_pow_right (by norm_num) h8))
+  obtain ⟨e, he, rfl⟩ := (rangeCheck_iff h32 L x h1 hK).mp ⟨y, t1, t2, ha, hb, hc⟩
+  exact ⟨e, he, (gen_pow_eq_ofK e).symm⟩
+
+/-- **The count's arm and periods**: on a memory image, the words of `StatementAt` at the arm `r`
+are those of `k = LEAN_PCS_PERIOD · m + r + 1` claims, `k ≤ LEAN_PCS_MAX_CLAIMS`, the hinted word
+`g^m`. -/
+theorem statementAt_count (hr : GrindImage rd) {Rp Rk : List E → List E → Prop} {hl out ksel tabs p : E}
+    {r : ℕ} (hrP : r < leanPcsPeriod) (h : StatementAt Rp Rk rd hl out ksel tabs r p) :
+    ∃ m, leanPcsPeriod * m + r + 1 ≤ leanPcsMaxClaims ∧ p = gen ^ m ∧
+      ksel = gen ^ (leanPcsPeriod * m + r) := by
+  obtain ⟨hks, hps, hdiv, -⟩ := h
+  obtain ⟨a, ha, rfl⟩ := rangeAt_sound hr (by decide) (by decide) hks
+  obtain ⟨m, hm, rfl⟩ := rangeAt_sound hr (by decide) (by decide) hps
+  rw [← pow_mul, ← pow_add] at hdiv
+  have e := gen_pow_inj (by simp only [leanPcsMaxClaims] at ha; omega)
+    (by simp only [leanPcsMaxClaims, leanPcsPeriod] at hm hrP ⊢; omega) hdiv
+  refine ⟨m, ?_, rfl, by rw [e]; congr 1; ring⟩
+  simp only [leanPcsMaxClaims, leanPcsPeriod] at ha hm hrP e ⊢
+  omega
+
+/-- **The arm `r` and `m` periods are the shape of `LEAN_PCS_PERIOD · m + r + 1` claims**: the
+whole cells and the block pairs, as the body scales the arm's by `g^m`, the tail, the parity and the
+offset. -/
+theorem statement_arm_eq (r m : ℕ) :
+    gen ^ statementHalf (r + 1) * (gen ^ m) ^ leanPcsPeriodCells =
+        gen ^ statementHalf (leanPcsPeriod * m + r + 1) ∧
+      gen ^ (statementWhole (r + 1) / 2) * (gen ^ m) ^ leanPcsPeriodPairs =
+        gen ^ (statementWhole (leanPcsPeriod * m + r + 1) / 2) ∧
+      statementSel (r + 1) = statementSel (leanPcsPeriod * m + r + 1) ∧
+      (r + 1) % 2 = (leanPcsPeriod * m + r + 1) % 2 ∧
+      statementOff (r + 1) = statementOff (leanPcsPeriod * m + r + 1) := by
+  obtain ⟨ehalf, epairs, esel, eodd, eoff⟩ := statement_period (r + 1) m
+  have ek : r + 1 + leanPcsPeriod * m = leanPcsPeriod * m + r + 1 := by omega
+  rw [ek] at ehalf epairs esel eodd eoff
+  refine ⟨?_, ?_, esel.symm, eodd.symm, eoff.symm⟩
+  · rw [← pow_mul, ← pow_add, ehalf, Nat.mul_comm m]
+  · rw [← pow_mul, ← pow_add, epairs, Nat.mul_comm m]
+
+/-- **`lean_pcs_statement` writes the statement of the claims' hashes** (`StatementRole`): on a
+memory image, a call on the window table returns nothing, `ksel = g^(k - 1)` for some
+`1 ≤ k ≤ LEAN_PCS_MAX_CLAIMS`, and for `k` hashes of `40` bytes whose lanes lie at `hl`, the three
+cells at `out` hold the tagged hash of the hashes and their count, then `8` zero bytes. -/
+theorem lean_pcs_statement_sound {rd : Reader} (hr : GrindImage rd) :
+    StatementRole rd (coreProgram.Rel rd) := by
+  intro hl out ksel tabs rets h ht
+  obtain ⟨hret, r, hrP, p, hat⟩ := (lean_pcs_statement_iff rd hl out ksel tabs rets).mp h
+  obtain ⟨m, hmk, rfl, rfl⟩ := statementAt_count hr hrP hat
+  refine ⟨hret, leanPcsPeriod * m + r + 1, by omega, hmk, rfl, fun hashes hlen hb40 hHat => ?_⟩
+  have h1 : 1 ≤ hashes.length := by omega
+  have h255 : hashes.length ≤ leanPcsMaxClaims := by omega
+  obtain ⟨-, -, -, -, -, cnt, msg, hcnt, -, htag, hpk, hite, d0, d1, d2, hk', -, hout⟩ := hat
+  -- the arm and `m` periods: the shape of the count's claims
+  obtain ⟨ehalf, epairs, esel, eodd, eoff⟩ := statement_arm_eq r m
+  rw [← hlen] at ehalf epairs esel eodd eoff
+  rw [ehalf] at hpk hite
+  rw [epairs, esel, eoff] at hk'
+  rw [eodd] at hite
+  -- the count's word, read in the window table
+  have hkg : gen ^ (leanPcsPeriod * m + r) * gen = gen ^ hashes.length := by rw [hlen, ← pow_succ]
+  rw [hkg] at hcnt
+  have hwin := ht hashes.length
+    (lt_of_le_of_lt h255 (by simp only [leanPcsMaxClaims, winTabBits]; norm_num))
+  rw [← Nat.add_zero hashes.length, ← loadHolds_mul_gen_pow] at hwin
+  rw [loadHolds_unique hcnt hwin, Nat.add_zero, ← word_eOfNat, statementPad_eq] at hk'
+  -- the lanes and the message
+  have hLs := (hashesAt_iff hashes hl).mp hHat
+  have hlane : (gen ^ (leanPcsPeriod * m + r)) ^ 5 = gen ^ (5 * (hashes.length - 1)) := by
+    rw [← pow_mul, hlen]
+    congr 1
     omega
-  subst hlen
-  have hLs := (hashesAt_iff hashes hl).mp hat
-  have hcells := (statementAt_cells h16 hLs htag).mp ⟨hpack, hlast⟩
-  obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 h40
-  rw [statementPad, ← hD] at hk
-  have hkr := lean_pcs_shake_sponge_byte (lt_of_le_of_lt h16 (by decide)) hok hlc hcells
-    (statement_holdsBytes h40) (by rw [hD]; omega) hk
+  rw [hlane] at hite
+  have hcells := (statementAt_cells h1 h255 hLs htag).mp ⟨hpk, hite⟩
+  obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h255 hb40
+  rw [statementPad, ← hD] at hk'
+  have hkr := lean_pcs_shake_sponge_byte (lt_of_le_of_lt h255 (by decide)) hok hlc hcells
+    (statement_holdsBytes hb40) (by rw [hD]; omega) hk'
   simp only [List.cons.injEq, and_true] at hkr
   obtain ⟨rfl, rfl, rfl⟩ := hkr
   rw [slotCells_eq, statementInput, ← List.append_assoc]
-  exact hslot
+  exact hout
 
 end
 end LeanVM.Guest.B1.LeanPcs

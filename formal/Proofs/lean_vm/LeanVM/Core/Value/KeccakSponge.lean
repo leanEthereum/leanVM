@@ -294,20 +294,68 @@ theorem getD_xorByte (cs : List E) {pos : ℕ} (v : ℕ) (hpos : pos / 16 < cs.l
   · simp only [Ne.symm h, h, ↓reduceIte, UInt8.xor_zero]
     rcases cs[j / 16]? <;> rfl
 
-/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the paddings' `0x01`,
-`0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
-theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
+/-- **A byte in a cell is where `byteCell` puts it**: the cell's limb holds `v · 2^(8 q)`, whose
+byte `j` is `v` at `j = q` and zero elsewhere. -/
+theorem cellByte_byteCell {v : ℕ} (hv : v < 256) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
-  refine h v ?_ p hp b hb
-  rcases hv with hv | rfl
-  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
-  · exact List.mem_cons_self
+  -- byte `j` of `v · 2^(8 q)`
+  have hn : ∀ q j, v * 2 ^ (8 * q) / 2 ^ (8 * j) % 256 = if j = q then v else 0 := fun q j ↦ by
+    rcases lt_trichotomy j q with h | rfl | h
+    · have e : v * 2 ^ (8 * q) = v * 2 ^ (8 * (q - j - 1)) * 256 * 2 ^ (8 * j) := by
+        rw [show 8 * q = 8 * (q - j - 1) + 8 + 8 * j by omega, pow_add, pow_add]
+        ring
+      rw [ite_eq_right h.ne, e, Nat.mul_div_cancel _ (Nat.two_pow_pos _), Nat.mul_mod_left]
+    · rw [ite_eq_left rfl, Nat.mul_div_cancel _ (Nat.two_pow_pos _), Nat.mod_eq_of_lt hv]
+    · rw [ite_eq_right h.ne', Nat.div_eq_of_lt, Nat.zero_mod]
+      calc v * 2 ^ (8 * q) < 2 ^ 8 * 2 ^ (8 * q) := Nat.mul_lt_mul_of_pos_right hv (Nat.two_pow_pos _)
+        _ = 2 ^ (8 + 8 * q) := (pow_add _ _ _).symm
+        _ ≤ 2 ^ (8 * j) := Nat.pow_le_pow_right (by norm_num) (by omega)
+  -- byte `j` of a limb `K.ofBits (v · 2^(8 q))`
+  have hlimb : ∀ q < 8, ∀ j < 8, (K.toBytes (K.ofBits (v * 2 ^ (8 * q)))).getD j 0 =
+      if j = q then v.toUInt8 else 0 := fun q hq j hj ↦ by
+    have hlt : v * 2 ^ (8 * q) < 2 ^ 64 := by
+      calc v * 2 ^ (8 * q) < 2 ^ 8 * 2 ^ (8 * q) := Nat.mul_lt_mul_of_pos_right hv (Nat.two_pow_pos _)
+        _ = 2 ^ (8 + 8 * q) := (pow_add _ _ _).symm
+        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    rw [K.toBytes, getD_wordBytes _ hj]
+    apply UInt8.toNat_inj.mp
+    have e : (K.ofBits (v * 2 ^ (8 * q))).lane.toNat = v * 2 ^ (8 * q) := by
+      show (UInt64.ofNat (v * 2 ^ (8 * q))).toNat = _
+      rw [UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt]
+    have hs : ((8 * j).toUInt64).toNat % 64 = 8 * j := by
+      rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+    rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, e, hs, Nat.shiftRight_eq_div_pow, hn q j]
+    split_ifs <;> simp [Nat.mod_eq_of_lt hv]
+  have hzero : ∀ j < 8, (K.toBytes (K.ofBits 0)).getD j 0 = 0 := fun j hj ↦ by
+    rw [show K.ofBits 0 = 0 from rfl, kBytes_zero]
+    rw [List.getD_eq_getElem?_getD, List.getElem?_replicate, ite_eq_left hj]
+    rfl
+  unfold cellByte byteCell
+  rw [Nat.mod_eq_of_lt hp]
+  by_cases hp8 : p < 8
+  · rw [ite_eq_left hp8]
+    by_cases hb8 : b < 8
+    · have e : b / 8 % 2 = 0 := by omega
+      simp only [e, Nat.mod_eq_of_lt hb8]
+      exact hlimb p hp8 b hb8
+    · have e : b / 8 % 2 = 1 := by omega
+      simp only [e]
+      rw [ite_eq_right (by omega)]
+      exact hzero _ (Nat.mod_lt _ (by norm_num))
+  · rw [ite_eq_right hp8]
+    by_cases hb8 : b < 8
+    · have e : b / 8 % 2 = 0 := by omega
+      simp only [e, Nat.mod_eq_of_lt hb8]
+      rw [ite_eq_right (by omega)]
+      exact hzero _ hb8
+    · have e : b / 8 % 2 = 1 := by omega
+      simp only [e]
+      exact (hlimb (p - 8) (by omega) (b % 8) (Nat.mod_lt _ (by norm_num))).trans
+        (if_congr ⟨fun _ ↦ by omega, fun _ ↦ by omega⟩ rfl rfl)
 
-/-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
-    (hpos : pos / 16 < cs.length) (j : ℕ) :
+/-- `xorByte` of a byte: byte `j` gains `v` exactly at `j = pos`. -/
+theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 256) (hpos : pos / 16 < cs.length)
+    (j : ℕ) :
     (cellsBytes (xorByte cs pos v)).getD j 0 =
       (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
   rw [getD_xorByte cs v hpos, ← byteCell_mod,
@@ -388,8 +436,8 @@ theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : Li
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
       ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
       padCellsWith,
-      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
+      getD_xorByte_byte _ (by decide) (by rw [length_xorByte, hextl]; omega),
+      getD_xorByte_byte _ (by rcases hs with rfl | rfl <;> decide)
         (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
     rfl
 

@@ -62,6 +62,16 @@ def KidsT : List Call → List (Tree → Prop) → List Tree → Prop
   | c :: cs, T :: Ts, k :: ks => (c.taken = true → T k) ∧ KidsT cs Ts ks
   | _, _, _ => True
 
+/-- `KidsT`, its predicates weakened. -/
+theorem kidsT_imp : ∀ {cs : List Call} {Ts Ts' : List (Tree → Prop)} {ks : List Tree},
+    KidsT cs Ts ks → List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts' → KidsT cs Ts' ks
+  | _ :: _, _ :: _, _ :: _, _ :: _, ⟨h, hs⟩, .cons hT hTs => ⟨fun ht => hT _ (h ht), kidsT_imp hs hTs⟩
+  | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
+  | [], _, _, _, _, _ => trivial
+  | _ :: _, [], [], _, _, _ => trivial
+  | _ :: _, _ :: _, [], _, _, h => nomatch h
+  | _ :: _, [], _ :: _, _, _, h => nomatch h
+
 variable {P fs cert}
 
 theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}

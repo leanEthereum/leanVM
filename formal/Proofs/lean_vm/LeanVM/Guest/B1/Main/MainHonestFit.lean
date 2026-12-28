@@ -96,10 +96,10 @@ theorem length_made {α : Type} (R : List α) (Cs : List (List α)) :
     (made R Cs).length = R.length + (Cs.map List.length).sum := by
   simp [made, List.length_flatten]
 
-/-- The running count before child `c`: the raw claims, then the first `c` children's three
-lists. -/
+/-- The running count before child `c`: the raw claims and the merged statement, then the first `c`
+children's three lists. -/
 theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (hRawP s w).length +
-    (((w.children.take c).map (·.statement.claims.xmss.length)).sum +
+    (hMergeP s w).length + (((w.children.take c).map (·.statement.claims.xmss.length)).sum +
       ((w.children.take c).map (·.statement.claims.sphincs.length)).sum +
       ((w.children.take c).map (·.statement.claims.leanPcs.length)).sum) := by
   induction c with
@@ -116,7 +116,7 @@ theorem hW_eq (c : ℕ) : hW s w c = (hRawX s w).length + (hRawS s w).length + (
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
   rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld hl.leanPcsStatementsHeld, length_made,
     length_made, length_made]
-  simp only [hRawX, hRawS, hRawP, List.length_map, List.map_map]
+  simp only [hRawX, hRawS, hRawP, hMergeP, List.length_append, List.length_map, List.map_map]
   simp only [Function.comp_def]
   omega
 
@@ -202,7 +202,7 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
   have hx := xRaw_le hl.signatureClaimsHeld
   have hs := sRaw_le hl.signatureClaimsHeld
   simp only [List.length_append] at hc
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hl.children_le, ?_, ?_, daPick_le, fun h => ?_,
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hl.children_le, ?_, ?_, daPick_le, fun h => ?_,
     fun h => ?_, ?_⟩
   · show s.claims.xmss.length < 2 ^ 23; omega
   · show (xPlan s w).duplicates.length < 2 ^ 23; omega
@@ -213,6 +213,7 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
   · show s.claims.leanPcs.length < 2 ^ 23; omega
   · show (pPlan s w).duplicates.length < 2 ^ 23; omega
   · exact w.length_rawLeanPcs_le
+  · exact w.length_mergedLeanPcs_le.trans w.length_leanPcsMerge_le
   · show (w.daMatrix.map fun _ => 1).getD 0 ≤ 1
     cases w.daMatrix <;> simp
   · show s.claims.xmss.length + (xPlan s w).duplicates.length +

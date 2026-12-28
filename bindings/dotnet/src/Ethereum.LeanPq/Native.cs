@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_6")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_7")]
     private static partial void AbiMarker();
 
     /// <summary>
@@ -127,13 +127,16 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create")]
     internal static partial int AggregateCreate(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength,
+        byte* mergeFirst, nuint mergeFirstCount, byte* mergeSecond, nuint mergeSecondCount, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_create_only")]
     internal static partial int AggregateCreateOnly(
         nint* children, nuint childCount, byte* xmss, nuint xmssCount, byte* sphincs, nuint sphincsCount,
         byte* xmssClaims, nuint xmssClaimCount, byte* sphincsClaims, nuint sphincsClaimCount,
-        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength, byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
+        byte* leanpcsOpeningProofs, nuint leanpcsOpeningProofsLength,
+        byte* mergeFirst, nuint mergeFirstCount, byte* mergeSecond, nuint mergeSecondCount,
+        byte* leanpcsStatements, nuint leanpcsStatementCount, out AggregateHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_from_bytes")]
     internal static partial int AggregateFromBytes(
@@ -198,6 +201,12 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_leanpcs_statement")]
     internal static partial int LeanpcsStatement(byte* claims, nuint claimsLength, out Buffer output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_claim_hash")]
+    internal static partial int LeanpcsClaimHash(byte* claim, nuint claimLength, out Buffer output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_leanpcs_statement_of_hashes")]
+    internal static partial int LeanpcsStatementOfHashes(byte* hashes, nuint hashCount, out Buffer output);
 
     /// <summary>Throws <see cref="LeanPqException"/> with the native error unless <paramref name="status"/> is success.</summary>
     /// <remarks>

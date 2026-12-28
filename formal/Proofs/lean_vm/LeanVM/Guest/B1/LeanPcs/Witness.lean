@@ -331,7 +331,7 @@ noncomputable def leanPcsOpeningProofOf (rd : Reader) (V : FrameMap) (hl tabs : 
 noncomputable def leanPcsWitOf (rd : Reader) (σ : Val) (V : FrameMap) : List OpenedLeanPcsClaim :=
   let hl := σ (.n (val% «verify_lean_pcs_statement» "hl"))
   let tabs := σ (.n (val% «verify_lean_pcs_statement» "tabs"))
-  (List.range (logGT (σ (.n (val% «verify_lean_pcs_statement» "last"))) leanPcsMaxClaims + 1)).map
+  (List.range (logGT (σ (.n (val% «verify_lean_pcs_statement» "last"))) leanPcsMaxRaw + 1)).map
     fun c ↦ leanPcsOpeningProofOf rd V (hashPtr hl c) tabs
 
 end LeanVM.Guest.B1.LeanPcs

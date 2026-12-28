@@ -45,16 +45,28 @@ theorem keccak256With_keccakF1600 : keccak256With (m := Id) keccakF1600 = keccak
 
 /-! ## The statement of a list of claims -/
 
+/-- **The statement of claim hashes over Keccak-f[1600]** is the tagged hash of the hashes, then
+their count, one byte. -/
+theorem statementOfHashesWith_keccakF1600 (hashes : List Bytes) (h1 : 1 ≤ hashes.length)
+    (h255 : hashes.length ≤ maxClaimsPerStatement) :
+    statementOfHashesWith (M := Id) keccakF1600 hashes =
+      some (h40 "leanPCS-statement".toUTF8.toList (hashes.flatten ++ [hashes.length.toUInt8])) := by
+  rw [statementOfHashesWith, ite_eq_left ⟨h1, h255⟩]
+  rfl
+
 /-- **The statement of a list of claims over Keccak-f[1600]** is the tagged hash of the claims'
 tagged hashes, then their count, one byte. -/
 theorem statementWith_keccakF1600 (claims : List Bytes) (h1 : 1 ≤ claims.length)
-    (h16 : claims.length ≤ maxClaimsPerStatement) :
+    (h255 : claims.length ≤ maxClaimsPerStatement) :
     statementWith (M := Id) keccakF1600 claims =
       some (h40 "leanPCS-statement".toUTF8.toList
         ((claims.map (h40 "leanPCS-claim".toUTF8.toList)).flatten ++
           [claims.length.toUInt8])) := by
-  rw [statementWith, ite_eq_left ⟨h1, h16⟩, mapM_id]
-  rfl
+  rw [statementWith, mapM_id]
+  have h := statementOfHashesWith_keccakF1600 (claims.map (h40 "leanPCS-claim".toUTF8.toList))
+    (by simpa using h1) (by simpa using h255)
+  rw [List.length_map] at h
+  exact h
 
 /-! ## The out-of-domain point and the seed of an opening proof -/
 

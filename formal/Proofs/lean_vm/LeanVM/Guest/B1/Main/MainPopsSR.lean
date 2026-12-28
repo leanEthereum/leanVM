@@ -371,6 +371,7 @@ noncomputable def mainPopsH (px ps pp p5 p6 : Reader → List Pop) (s : NodeStat
   pd := fun _ => daPopsH w
   p5 := p5
   p6 := p6
+  pm := fun _ => mergeSeg s w
   pa := fun _ => Hints.batchPushes w.batchingHints
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
@@ -457,12 +458,12 @@ theorem mainGoalRawSR (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
 
 /-- **`MainGoalsRR.rawX`**, `q` popping the raw leanXMSS signatures' entries. -/
 theorem mainGoalsRR_rawX (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
-    {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
+    {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p2 rd = xRawPops s w) : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, lastG ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
         (hm fs fp iv s w).a77]) (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).P2
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3») := fun h0 =>
   (mainGoalRawXR hn hl hS.rawX h0).mono le_rfl fun rd t h => h.trans (by
     rw [hq, xRawPops_eq ((hRawX s w)[0]'(Nat.pos_of_ne_zero h0))]
@@ -470,12 +471,12 @@ theorem mainGoalsRR_rawX (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s
 
 /-- **`MainGoalsRR.rawS`**, `q` popping the raw leanSPHINCS signatures' entries. -/
 theorem mainGoalsRR_rawS (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SB SK : FnId → ℕ}
-    {Bw Bv : ℕ → ℕ} {Pws Pvs : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
+    {Bw Bv Bm : ℕ → ℕ} {Pws Pvs Pms : ℕ → Tree → Prop} {q : MainPops} (hS : MainStaticsMain fs SB SK)
     (hq : ∀ rd, q.p3 rd = sRawPops s w) : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, lastG ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         B1.Digest.markE * gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
-      (mainPredsHP fs SB SK Bw Bv Pws Pvs iv s w q).P3
+      (mainPredsHP fs SB SK Bw Bv Bm Pws Pvs Pms iv s w q).P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop4» + fs fn_idx% «main_loop4») := fun h0 =>
   (mainGoalRawSR hn hl hS.rawS h0).mono le_rfl fun rd t h => h.trans (by
     rw [hq, sRawPops_eq ((hRawS s w)[0]'(Nat.pos_of_ne_zero h0))]

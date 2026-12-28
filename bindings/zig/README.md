@@ -79,9 +79,9 @@ var leaf = try lpq.Aggregate.create(&.{}, &.{.{
     .public_key = try sphincs_key.publicKey(),
     .message = message,
     .signature = sphincs_signature,
-}}, &.{});
+}}, &.{}, null);
 defer leaf.deinit();
-var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{});
+var root = try lpq.Aggregate.create(&.{&leaf}, &.{}, &.{}, &.{}, null);
 defer root.deinit();
 
 const encoded = try root.toBytes(allocator);
@@ -97,7 +97,7 @@ defer received.deinit();
 ```
 
 - `Aggregate.create` verifies raw signatures first and takes at most `max_children` (32) children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which it neither consumes nor retains.
-- The last argument of `Aggregate.create` holds the raw [leanPCS](#leanpcs) opening proofs: pass `&.{}` for none, as for the lists of `createOnly` and `fromBytes`.
+- The last two arguments of `Aggregate.create` are the raw [leanPCS](#leanpcs) opening proofs, `&.{}` for none as for the lists of `createOnly` and `fromBytes`, and the merge, `null` for none.
 - `Aggregate.createOnly` takes the claims and leanPCS statements the result proves too, in any order; each must be one the inputs cover.
 - `toBytes` is the proof alone: send the claims (`xmssClaims`, `sphincsClaims`) and statements (`leanpcsStatements`) alongside it.
 - `Aggregate.fromBytes` takes the claims and statements in any order (a repeat counts once) and fails with `error.NativeFailure` for any other set, so every `Aggregate` is proven.
@@ -125,7 +125,7 @@ try lpq.leanpcsVerify(opened.claim, opened.opening_proof);
 try std.testing.expectEqualSlices(u8, &commitment, opened.claim[2..][0..lpq.leanpcs_commitment_len]);
 
 const statement = try lpq.leanpcsStatement(&.{opened.claim});
-var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{opened});
+var leanpcs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{opened}, null);
 defer leanpcs_leaf.deinit();
 const leanpcs_encoded = try leanpcs_leaf.toBytes(leanpcs_allocator);
 defer leanpcs_allocator.free(leanpcs_encoded);
@@ -138,6 +138,7 @@ defer leanpcs_received.deinit();
 - A second `open` is `error.NativeFailure`. A point of another length leaves the commitment to open.
 - `leanpcsVerify` returns `error.InvalidOpeningProof` for a malformed claim or an opening proof that does not prove it.
 - `leanpcs_opening_proofs` takes the `LeanpcsOpenedClaim`s of one statement, in order.
+- The argument after it, a `?LeanpcsMerge` (`null` for none), names two statements the children prove, each by its claims' hashes (`leanpcsClaimHash`): the result also proves `leanpcsStatementOfHashes` of the first's then the second's.
 - `create`, `createOnly` and `leanpcsStatement` encode their lists in memory of `std.heap.c_allocator`.
 
 ## VRF

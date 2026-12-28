@@ -100,7 +100,7 @@ theorem decWitN_eq (bytecode : List K) (σ : Val) (rd : Reader) (V : FrameMap) :
     xmssSigOfA_eq Sig.x_distinct xmssOwn_xMap,
     spSignerA_s3, spSigOfA_layers, dvWitN_eq,
     vsPiOfN_eq, leanPcsWitOf_canon, canon_xmss, canon_main_loop4, canon_da_verify, canon_verify_sub,
-    canon_aggregate_claims, witness_lists_canon.2.2.2.1]
+    canon_aggregate_claims, canon_merge_lean_pcs_statements, witness_lists_canon.2.2.2.1]
 
 /-- **The decoder reads the frames by index**, through the restated readers, the cursor's length
 by any discrete logarithm `dl` (`discreteLog`, `Fast/DiscreteLog.lean`). -/

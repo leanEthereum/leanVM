@@ -117,7 +117,7 @@ enum Command {
             long = "leanpcs",
             default_value_t = 0,
             value_parser = clap::builder::RangedU64ValueParser::<usize>::new()
-                .range(0..=lean_pcs::MAX_CLAIMS_PER_STATEMENT as u64)
+                .range(0..=aggregation::MAX_RAW_LEAN_PCS_CLAIMS as u64)
         )]
         lean_pcs: usize,
         /// Variables of each leanPCS polynomial, of 2^variables words.

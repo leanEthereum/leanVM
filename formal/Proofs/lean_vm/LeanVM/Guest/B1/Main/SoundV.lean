@@ -35,7 +35,7 @@ gives the statement of the public input's digest, held by `decWitV σ rd V piOf 
 named by `piOf` and `verify_lean_pcs_statement`'s with its claims named by `leanPcsOf`: `SoundVX`'s
 `main_sound_VX` at the checks' proofs (`Sig.verify_lean_xmss_sound`,
 `Sig.verify_lean_sphincs_sound`). `main_rawLeanPcsCapped_V`: the run's raw leanPCS claims are at
-most `LeanPcs.maxClaimsPerStatement`.
+most `LeanVM.Node.maxRawLeanPcsClaims`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -67,22 +67,24 @@ def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Pro
 theorem main_sound_V_of_sub {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {leanPcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf) : main_sound_V bytecode piOf leanPcsOf :=
+    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf)
+    (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf) : main_sound_V bytecode piOf leanPcsOf :=
   main_sound_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
-    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hLeanPcs
+    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hLeanPcs hMerge
 
 /-- **`main` caps the node's raw leanPCS claims, its witness decoded from the frame map**:
-`decWitV`'s are at most `LeanPcs.maxClaimsPerStatement`. -/
+`decWitV`'s are at most `LeanVM.Node.maxRawLeanPcsClaims`. -/
 theorem main_rawLeanPcsCapped_V {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
     {leanPcsOf : Reader → Val → FrameMap → List OpenedLeanPcsClaim}
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf) :
+    (hv : SubSoundW bytecode piOf) (hLeanPcs : LeanPcs.LeanPcsSoundW leanPcsOf)
+    (hMerge : LeanPcs.MergeSoundW LeanPcs.mergeHashesOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
       LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val),
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
-          (decWitV σ rd V piOf leanPcsOf).leanPcsClaims.length ≤ LeanPcs.maxClaimsPerStatement :=
+          (decWitV σ rd V piOf leanPcsOf).leanPcsClaims.length ≤ LeanVM.Node.maxRawLeanPcsClaims :=
   main_rawLeanPcsCapped_VX Sig.verify_lean_xmss_sound Sig.verify_lean_sphincs_sound
-    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hLeanPcs
+    (fun _ _ _ _ _ _ _ hV hh => Sig.spLayersAt_of_frames hV hh) hcld hccl hv hLeanPcs hMerge
 
 /-- **What every child's `verify_sub` frame gives** (`kids_of_sub`), at the checks' proofs. -/
 theorem kids_of_sub_V (hcld : Digest.claim_list_digest_sound_Spec)

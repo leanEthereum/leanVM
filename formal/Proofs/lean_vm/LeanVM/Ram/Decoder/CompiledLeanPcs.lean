@@ -41,6 +41,7 @@ ram_measure LeanVM.Guest.DecodeR.fullFromP := fun _ _ ps _ ↦ ps.length
 ram_measure LeanVM.Guest.DecodeR.queryMarksR := fun _ _ _ _ _ n _ ↦ n
 ram_measure LeanVM.Guest.DecodeR.leanPcsLevelsR := fun _ _ _ _ _ _ _ m _ ↦ m
 ram_measure LeanVM.Guest.DecodeR.leanPcsOpeningProofsR := fun _ _ _ _ _ _ m _ ↦ m
+ram_measure LeanVM.Guest.DecodeR.laneHashesR := fun _ _ _ _ m _ ↦ m
 
 ram_compile siteWordsC := @siteWords
 
@@ -83,6 +84,10 @@ ram_compile leanPcsOpeningProofRC := @leanPcsOpeningProofR
 ram_compile leanPcsOpeningProofsRC := @leanPcsOpeningProofsR
 
 ram_compile leanPcsWitRC := @leanPcsWitR
+
+ram_compile laneHashesRC := @laneHashesR
+
+ram_compile mergeHashesRC := @mergeHashesR
 
 end
 

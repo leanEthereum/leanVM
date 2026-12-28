@@ -22,7 +22,7 @@ import Mathlib.Tactic.NormNum
 # `main`'s own entries
 
 * `mBlocks_popS`: `main`'s blocks' skeletons, by the kernel;
-* `mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the
+* `mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the
   skeleton of `main`'s path at a valuation with its honest values.
 -/
 
@@ -73,10 +73,10 @@ theorem splice_mEvs (ks : List (List Pop)) :
   exact (splice_blocks (Main.slEvs σ) _ _ _ _ _ _ _ ks).trans (splice_straight _ hs ks)
 
 /-- **`main`'s blocks' skeletons.** -/
-theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.range 11).map V.n)),
+theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.range 12).map V.n)),
       some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none, none] ∧
     mDa.filterMap Stmt.popS = [none] ∧ mDaZ.filterMap Stmt.popS = [] ∧
-    mMid.filterMap Stmt.popS = [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
+    mMid.filterMap Stmt.popS = [none, none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
     mLeaf.filterMap Stmt.popS = [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] ∧
     mAgg.filterMap Stmt.popS = [none] ∧ mPost.filterMap Stmt.popS = [none] := by
   decide +kernel
@@ -84,23 +84,23 @@ theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.r
 /-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the three claim lists' digests' (`px`,
 `ps`, `pp`), the three duplicate slots' loops' (`p0`, `p1`, `pc`), the raw signatures' loops' (`p2`, `p3`), the raw
 leanPCS statement's loop's (`pr`), the direct DA check's when it runs, the children's statements' loop's, the children's
-proofs' loop's, the batching's when it runs, the statement digest's. -/
-def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List Pop :=
+proofs' loop's, the merge's loop's (`pm`), the batching's when it runs, the statement digest's. -/
+def mainOwnPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst : List Pop) : List Pop :=
   ("meta", m.cnt.map (gen ^ ·)) :: ("fiat_shamir_iv", [(digestHalves m.iv).1, (digestHalves m.iv).2]) ::
     (pe ++ (px ++ (ps ++ (pp ++ (p0 ++ (p1 ++ (pc ++ (p2 ++ (p3 ++ (pr ++ ((if m.nd = 1 then pd else []) ++
-      (p5 ++ (p6 ++ (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++
-        pst)))))))))))))))
+      (p5 ++ (p6 ++ (pm ++ (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++
+        pst))))))))))))))))
 
 /-- `main`'s callees' entries in call order, the conditional ones where they run. The loop that pins the leanPCS
 table's padding, after the raw leanPCS statement's loop, reads no witness: its entries are `[]`. -/
-def mainKidPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) : List (List Pop) :=
-  [pe, px, ps, pp, p0, p1, pc, p2, p3, pr, []] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++
+def mainKidPops (m : MainIn) (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst : List Pop) : List (List Pop) :=
+  [pe, px, ps, pp, p0, p1, pc, p2, p3, pr, []] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6, pm] ++
     (if m.nc = 0 then [] else [pa]) ++ [pst]
 
 theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m) :
-    (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 11).map V.n)),
+    (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 12).map V.n)),
       some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none, none, none, none, none] ++
-      (if m.nd = 1 then [none] else []) ++ [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
+      (if m.nd = 1 then [none] else []) ++ [none, none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
       (if m.nc = 0 then [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] else [none]) ++ [none] := by
   have h368 : σ (.n (val% «main» "s63#1")) = 0 ↔ m.nd = 1 := by
     rw [hv.gDa, e_add_eq_zero_iff]
@@ -125,14 +125,14 @@ theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVa
 
 /-- **`main`'s path splices its callees' entries into its own**, at a valuation with `main`'s honest values. -/
 theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m)
-    (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst : List Pop) :
-    spliceS rd σ ((mPath σ).filterMap Stmt.popS) (mainKidPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst) =
-      mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pa pst := by
+    (pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst : List Pop) :
+    spliceS rd σ ((mPath σ).filterMap Stmt.popS) (mainKidPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst) =
+      mainOwnPops m pe px ps pp p0 p1 pc p2 p3 pr pd p5 p6 pm pa pst := by
   have hO : ∀ {j : ℕ}, j ∈ mOrcIdx → σ (.n j) = mOrc m j := fun hj => hv.orc _ hj
-  have w1 : Dest.words rd σ (.stack ((List.range 11).map V.n)) = m.cnt.map (gen ^ ·) := by
-    show [σ (.n (val% «main» "meta[0]")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "meta[3]")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "meta[7]")), σ (.n (val% «main» "meta[8]")), σ (.n (val% «main» "meta[9]")), σ (.n (val% «main» "meta[10]"))] = _
+  have w1 : Dest.words rd σ (.stack ((List.range 12).map V.n)) = m.cnt.map (gen ^ ·) := by
+    show [σ (.n (val% «main» "meta[0]")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "meta[3]")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "meta[7]")), σ (.n (val% «main» "meta[8]")), σ (.n (val% «main» "n_merge")), σ (.n (val% «main» "n_children")), σ (.n (val% «main» "n_direct_da"))] = _
     rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
-      hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide)]
+      hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide)]
     rfl
   have w2 : Dest.words rd σ (.stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]) = [(digestHalves m.iv).1, (digestHalves m.iv).2] := by
     show [σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]"))] = _

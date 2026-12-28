@@ -155,6 +155,9 @@ private theorem leanPcsStatementHints_name {openingProofs : List OpenedLeanPcsCl
   unfold Hints.leanPcsStatementHints at hp
   rcases List.mem_cons.mp hp with rfl | hp
   · exact slotPop_of_name (by simp)
+  rcases List.mem_append.mp hp with hp | hp
+  swap
+  · rw [List.mem_singleton.mp hp]; exact slotPop_of_name (by simp [Hints.leanPcsPeriods])
   obtain ⟨⟨bytes, proof⟩, -, hp⟩ := List.mem_flatMap.mp hp
   dsimp only at hp
   unfold Hints.leanPcsOpeningProofHints at hp
@@ -238,6 +241,12 @@ theorem honestPushes_slotPop {bytecode : List K} {iv : Digest256} (hl : GuestLim
     rcases List.mem_cons.mp hp with rfl | hp
     · exact slotPop_of_name (by simp)
     · exact leanPcsStatementHints_name p hp
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨⟨slot, first, second⟩, -, hp⟩ := List.mem_flatMap.mp hp
+    dsimp only at hp
+    refine slotPop_of_name ?_
+    simp only [Hints.leanPcsMergeHints, List.cons_append, List.mem_cons, List.mem_append, List.mem_map] at hp
+    rcases hp with rfl | rfl | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp [Hints.leanPcsPeriods]
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨⟨⟨⟨c, xs⟩, ss⟩, ps⟩, hm, hp⟩ := List.mem_flatMap.mp hp
     have h0 := List.of_mem_zip hm

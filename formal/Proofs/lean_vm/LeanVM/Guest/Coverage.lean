@@ -18,7 +18,7 @@ import Batteries.Data.List.Perm
 The guest program (`LeanVM/Guest/Program/`) writes every claim a node makes, its raw signatures'
 then its children's, into a slot of its scheme's region of the coverage table: the declared
 claims' slots, then duplicate slots. The leanPCS statements have a third region, written likewise:
-the raw statement's, then the entries of the children's lists. An honest run takes, for each claim
+the raw statement's, the merged one's, then the entries of the children's lists. An honest run takes, for each claim
 in order, its declared slot if free, else the next duplicate slot (`takeSlot`, `coveragePlan`); the
 table's slots are `planSlots`, under `SignatureClaimsHeld` and `LeanPcsStatementsHeld` the number of
 claims made (`coverageSlots`, `B1/Main/Plan.lean`'s `planSlots_eq`), as each declared claim's count
@@ -34,12 +34,12 @@ namespace LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Node
 
-/-- **The coverage table's slots** (`n_total`): one for each raw signature, the raw leanPCS
-statement and each entry of a child's three lists, every slot written once (written by `main` and
-`child_claims`, counted by `written`). -/
+/-- **The coverage table's slots** (`n_total`): one for each raw signature, the raw and the merged
+leanPCS statements and each entry of a child's three lists, every slot written once (written by
+`main` and `child_claims`, counted by `written`). -/
 def coverageSlots (witness : NodeWitness) : ℕ :=
   witness.xmssSignatures.length + witness.sphincsSignatures.length +
-    witness.rawLeanPcs.length +
+    witness.rawLeanPcs.length + witness.mergedLeanPcs.toList.length +
     (witness.children.map fun child ↦
       child.statement.claims.xmss.length + child.statement.claims.sphincs.length +
         child.statement.claims.leanPcs.length).sum
@@ -101,7 +101,8 @@ def planSlots (statement : NodeStatement) (witness : NodeWitness) : ℕ :=
       (children.map (·.statement.claims.xmss))).duplicates.length +
     claims.sphincs.length + (coveragePlan claims.sphincs (witness.sphincsSignatures.map (·.1))
       (children.map (·.statement.claims.sphincs))).duplicates.length +
-    claims.leanPcs.length + (coveragePlan claims.leanPcs (witness.rawLeanPcs.map (·.1))
+    claims.leanPcs.length + (coveragePlan claims.leanPcs
+      (witness.rawLeanPcs.map (·.1) ++ witness.mergedLeanPcs.toList)
       (children.map (·.statement.claims.leanPcs))).duplicates.length
 
 end Coverage
@@ -130,12 +131,13 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
   have h := List.Subperm.count_le held.2.2.2 x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
-/-- A leanPCS statement declared `n` times is made at least `n` times, by the raw statement or in
-the children's lists. -/
+/-- A leanPCS statement declared `n` times is made at least `n` times, by the raw statement, the
+merged one or in the children's lists. -/
 theorem _root_.LeanVM.Node.LeanPcsStatementsHeld.count_le
     (held : LeanPcsStatementsHeld statement witness) :
     ∀ x, statement.claims.leanPcs.count x ≤ (witness.rawLeanPcs.map (·.1)).count x +
-      (witness.children.map fun child ↦ child.statement.claims.leanPcs.count x).sum := by
+      (witness.mergedLeanPcs.toList.count x +
+        (witness.children.map fun child ↦ child.statement.claims.leanPcs.count x).sum) := by
   intro x
   have h := List.Subperm.count_le held.isSubMultiset x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h

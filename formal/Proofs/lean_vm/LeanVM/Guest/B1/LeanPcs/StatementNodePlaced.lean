@@ -87,28 +87,15 @@ theorem readsAt_hlWords {rd : Reader} : ∀ {w : List OpenedLeanPcsClaim} {p : E
       rw [mul_assoc, ← pow_add, show 5 + 5 * c = 5 * (c + 1) by omega] at this
       simpa using this
 
-/-- **A raw statement's hints are its claims' count less one, then each claim's.** -/
+/-- **A raw statement's hints are its claims' count less one, each claim's, then its hash's.** -/
 theorem leanPcsStatementHints_eq (w : List OpenedLeanPcsClaim) :
     LeanVM.Guest.Prover.leanPcsStatementHints w =
       [("lean_pcs_claims", [gen ^ (w.length - 1)])] ++
-        ((w.flatMap fun o ↦ LeanVM.Guest.Prover.leanPcsOpeningProofHints o.1 o.2) ++ []) := by
-  rw [List.append_nil, List.singleton_append, LeanVM.Guest.Prover.leanPcsStatementHints]
-  exact congrArg₂ List.cons rfl
-    (congrArg (fun f ↦ List.flatMap f w) (funext fun o ↦ by obtain ⟨b, p⟩ := o; rfl))
-
-/-- **The three cells written for a statement are the cells of the hash of its claims' hashes and
-their count**, then eight zero bytes. -/
-theorem leanPcsWritten_hashes {w : List OpenedLeanPcsClaim} {st : LeanPcs.Statement}
-    (hst : LeanPcs.statement (w.map (·.1)) = some st) :
-    leanPcsWritten st = LeanVM.Guest.Prover.cellsOfBytes
-      (h40 statementTag (statementInput (claimHashes w)) ++ List.replicate 8 0) := by
-  have hl := LeanPcs.length_of_statement_eq_some hst
-  have hq := statement_eq hl.1 hl.2
-  rw [hst] at hq
-  obtain rfl := Option.some.inj hq
-  have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))
-  rw [leanPcsWritten_eq, toList_bytesVector hx.ge, List.take_of_length_le hx.le]
-  rfl
+        ((w.flatMap fun o ↦ LeanVM.Guest.Prover.leanPcsOpeningProofHints o.1 o.2) ++
+          [LeanVM.Guest.Prover.leanPcsPeriods w.length]) := by
+  rw [List.singleton_append, LeanVM.Guest.Prover.leanPcsStatementHints]
+  exact congrArg₂ List.cons rfl (congrArg (· ++ [LeanVM.Guest.Prover.leanPcsPeriods w.length])
+    (congrArg (fun f ↦ List.flatMap f w) (funext fun o ↦ by obtain ⟨b, p⟩ := o; rfl)))
 
 /-! ## The loop over the claims -/
 
@@ -221,14 +208,6 @@ theorem stmtLoop_step {Bt Bp : ℕ} {Lin : Layout} {c k hlE : ℕ} {tabs : E} {S
     ⟨stmtLoopσ c k hlE tabs, by rw [hps]; rfl, stmtLoop_holds rd, stmtLoop_callArgs, rfl,
       decide_eq_decide.mp (Main.guard_taken hk hc), stmtLoop_tailArgs,
       fun q hq ↦ absurd hq List.not_mem_nil⟩
-
-/-- A node of two shapes with bounds has its frame's, its `HeapBuf`s' and theirs. -/
-theorem _root_.LeanVM.Guest.Budget.Shp.eval_node2 {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ}
-    {f : FnId} {heap : ℕ} {a b : Shp} {va vb : ℕ} (ha : a.eval α cert ω = some va)
-    (hb : b.eval α cert ω = some vb) :
-    (Shp.node f heap [a, b]).eval α cert ω =
-      some (ω f + (bif α then heap else 0) + (va + (vb + 0))) := by
-  simp only [Shp.eval, Shp.evalL, ha, hb, Option.map_some]
 
 /-- **The loop over the claims is complete, placed, from every claim `c`**: on claims `w` whose
 opening proofs the verifier accepts, on a layout holding the exponent table and the hashes' lanes
@@ -348,12 +327,12 @@ and `lean_pcs_statement`. -/
 theorem stmt_calls (σ : Val) : flatCalls stmtPre σ =
     [⟨fn_idx% «verify_lean_pcs_statement_loop0», [.n 12, .n 9, .n 7, .n 1], [],
         decide (σ (.n 11) ≠ 0)⟩,
-      ⟨fn_idx% «lean_pcs_statement», [.n 7, .n 0, .n 2], [], true⟩] := rfl
+      ⟨fn_idx% «lean_pcs_statement», [.n 7, .n 0, .n 2, .n 1], [], true⟩] := rfl
 
 /-- **`verify_lean_pcs_statement`'s honest valuation** on `k` claims, its buffer at `g^b`, the
 range check's witnesses `rc`. -/
 noncomputable def stmtVal (slotE sqE k b : ℕ) (rc : List E) : Val := fun v ↦
-  [ptr slotE, ptr sqE * gen ^ winTabAt, gen ^ (k - 1), rcBound leanPcsMaxClaims,
+  [ptr slotE, ptr sqE * gen ^ winTabAt, gen ^ (k - 1), rcBound leanPcsMaxRaw,
     rc.getD 0 0, rc.getD 1 0, rc.getD 2 0, ptr b, word 2 0, gen ^ k, word 1 0,
     word 1 0 + gen ^ k, gen ^ 0].getD v.idx 0
 
@@ -362,7 +341,8 @@ words `Lk`: the loop from the first claim, and the statement's hash. -/
 noncomputable abbrev stmtKids (k slotE sqE b : ℕ) (Lk : Layout) : List Kid :=
   [⟨fn_idx% «verify_lean_pcs_statement_loop0», true,
       stmtLoopArgs 0 k b (ptr sqE * gen ^ winTabAt), Lk, Returns []⟩,
-    ⟨fn_idx% «lean_pcs_statement», true, [ptr b, ptr slotE, gen ^ (k - 1)], Lk, Returns []⟩]
+    ⟨fn_idx% «lean_pcs_statement», true, [ptr b, ptr slotE, gen ^ (k - 1), ptr sqE * gen ^ winTabAt], Lk,
+      Returns []⟩]
 
 /-- **`verify_lean_pcs_statement(slot, tabs)` is complete, placed, on a statement's claims and
 accepted opening proofs**: on a layout holding the exponent table and the three cells it writes at
@@ -370,7 +350,7 @@ accepted opening proofs**: on a layout holding the exponent table and the three 
 the statement's hints (`Prover.leanPcsStatementHints`). -/
 theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hopen : LeanPcsOpenPlaced cert)
     (st : LeanPcs.Statement) (w : List OpenedLeanPcsClaim)
-    (hst : LeanPcs.statement (w.map (·.1)) = some st)
+    (hst : LeanPcs.statement (w.map (·.1)) = some st) (hraw : w.length ≤ maxRawLeanPcsClaims)
     (hv : ∀ o ∈ w, LeanPcs.verify o.1 o.2 = true) (sqE slotE : ℕ) (Lin : Layout)
     (hsq : (sqE, expTabAllWords) ∈ Lin)
     (hslot : (slotE, leanPcsWritten st) ∈ Lin) :
@@ -381,26 +361,26 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
   -- the claims' count
   have hl := LeanPcs.length_of_statement_eq_some hst
   rw [List.length_map] at hl
-  obtain ⟨h1, h16⟩ := hl
-  have h16' : w.length ≤ leanPcsMaxClaims := h16.trans (by decide)
-  have e16 : leanPcsMaxClaims = 16 := rfl
+  obtain ⟨h1, hmax⟩ := hl
+  have hmaxR : w.length ≤ leanPcsMaxRaw := hraw
   have hlh : (claimHashes w).length = w.length := by
     rw [claimHashes, List.length_map, List.length_map]
   have hlen := length_hlWords w
-  rw [leanPcsWritten_hashes hst] at hslot
+  rw [leanPcsWritten_of ((statement_eq _).symm.trans hst)] at hslot
   -- the shape's words: the frame, the buffer, the loop's and the hash's
   have hbounds := leanPcsSizes_bounds hv
   obtain ⟨vl, hvl⟩ : ∃ vl, (claimsShp (leanPcsSizes w)).eval true wcertOf Deployed.fs = some vl :=
     ⟨_, claimsShp_eval (row := fun n ↦ leanPcsOpenW.getD (n - leanPcsMinVars) 0) fun n hn ↦
       openingProofShp_words (hbounds n hn).1 (hbounds n hn).2⟩
-  have hW0 := statementShp_nil_words
-  rw [statementShp] at hW0
-  obtain ⟨N0, hN0, -⟩ := Shp.eval_node_some hW0
-  obtain ⟨-, r1, -, hr1, -⟩ := Shp.evalL_cons_some hN0
-  obtain ⟨vs, -, hvs, -, -⟩ := Shp.evalL_cons_some hr1
+  have hlh' : (leanPcsSizes w).length = w.length := by
+    rw [leanPcsSizes, claimSizes, List.length_map, List.length_map]
+  obtain ⟨vs, hvs⟩ : ∃ vs, (stmtHashShp w.length).eval true wcertOf Deployed.fs = some vs :=
+    let ⟨_, _, _, _, h⟩ := stmtHashShp_words (k := w.length) h1 hmax
+    ⟨_, h⟩
+  rw [statementShp, statementShpAt, hlh']
   refine ⟨_, Shp.eval_node2 hvl hvs, ?_⟩
   -- the range check and the guard
-  have hrck : w.length - 1 ≤ leanPcsMaxClaims - 1 := by omega
+  have hrck : w.length - 1 ≤ leanPcsMaxRaw - 1 := by omega
   have hk9 : gen ^ w.length = gen ^ (w.length - 1) * word 2 0 := by
     rw [word_gen, ← pow_succ, Nat.sub_add_cancel h1]
   have hin : IsInK (word 1 0 + gen ^ w.length) := by
@@ -408,18 +388,18 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
     exact Digest.gen_pow_add_isInK 0 _
   have hne : word 1 0 + gen ^ w.length ≠ 0 := by
     rw [word_one, ← pow_zero gen]
-    exact gen_pow_add_ne (by omega) (by omega) (by omega)
+    exact gen_pow_add_ne (by omega) (by simp only [leanPcsMaxRaw] at hmaxR; omega) (by omega)
   refine ((Digest.completeAt_selDTBRK (fs := Deployed.fs) (cert := cert) hf (by decide +kernel)
     16 Lin (leanPcsCallArgs slotE sqE) [] (pre := stmtPre) (vs := [])
-    rfl rfl [5 * leanPcsMaxClaims] (fun _ ↦ [hlWords w])
+    rfl rfl [5 * leanPcsMaxRaw] (fun _ ↦ [hlWords w])
     (fun _ ↦ .cons (by rw [hlen]; omega) .nil)
     (fun fp ↦ stmtKids w.length slotE sqE (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
-      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxClaims] [hlWords w]
+      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxRaw] [hlWords w]
         ++ Lin))
     (fun _ σ ↦ σ (.n 2) = gen ^ (w.length - 1) ∧ σ (.n 11) ≠ 0)
     (fun rd ↦ [PlacedT (claimsShp (leanPcsSizes w))
         (w.flatMap fun o ↦ LeanVM.Guest.Prover.leanPcsOpeningProofHints o.1 o.2) rd,
-      PlacedT (.leaf fn_idx% «lean_pcs_statement» []) [] rd])
+      PlacedT (stmtHashShp w.length) [LeanVM.Guest.Prover.leanPcsPeriods w.length] rd])
     [vl, vs] (vl + vs)
     (fun fp ↦ ⟨fun _ ↦ ?_, fun _ ↦ ?_, trivial⟩)
     (fun _ ↦ by simp [kidsBoundL]) (fun _ _ ↦ le_rfl)
@@ -427,18 +407,20 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
     (fun fp outs ho rd hlow hB hLin hKF ↦ ?_)).mono ?_ (fun _ _ h ↦ h)).monoNV
       fun rd t _ _ hv' hT ↦ ?_
   · -- the loop over the claims
-    exact (stmtLoop_placed hclaim hopen hv h1 (by omega) sqE _ _ (List.mem_append_right _ hsq)
+    exact (stmtLoop_placed hclaim hopen hv h1 (by simp only [leanPcsMaxRaw] at hmaxR; omega) sqE _ _
+      (List.mem_append_right _ hsq)
       (List.mem_append_left _ (mem_bufL_head _ _ _ _ _))).at hvl
   · -- the statement's hash
     have h := (lean_pcs_statement_placed (cert := cert) (hashes := claimHashes w) (by rw [hlh]; exact h1)
-      (by rw [hlh]; exact h16')
+      (by rw [hlh]; exact hmax)
       (fun x hx ↦ by
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
         exact length_h40 _ _)
-      (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») slotE
-      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxClaims] [hlWords w]
+      (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») slotE sqE
+      (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxRaw] [hlWords w]
         ++ Lin)
-      (List.mem_append_left _ (mem_bufL_head _ _ _ _ _)) (List.mem_append_right _ hslot)).at hvs
+      (List.mem_append_left _ (mem_bufL_head _ _ _ _ _)) (List.mem_append_right _ hslot)
+      (List.mem_append_right _ hsq)).at (by rw [hlh]; exact hvs)
     rw [hlh] at h
     exact h
   · -- the callees read the caller's words and the buffer
@@ -458,7 +440,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
       [y1, t1, u1]
     have hcm : CallsMatch σ (flatCalls stmtPre σ)
         (stmtKids w.length slotE sqE (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement»)
-          (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxClaims]
+          (bufL (fp + Deployed.fs fn_idx% «verify_lean_pcs_statement») [5 * leanPcsMaxRaw]
             [hlWords w] ++ Lin)) [o0, o1] := by
       rw [stmt_calls]
       exact ⟨rfl, decide_eq_true hne, fun _ ↦ ⟨rfl, (h0 rfl).1.symm⟩, rfl, rfl,
@@ -470,8 +452,10 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
         [σ (.n 12), σ (.n 9), σ (.n 7), σ (.n 1)] [] :=
       kidsFromInT_rel hkf ⟨fn_idx% «verify_lean_pcs_statement_loop0»,
         [.n 12, .n 9, .n 7, .n 1], [], decide (σ (.n 11) ≠ 0)⟩ (by simp) (decide_eq_true hne)
-    have hps' : coreProgram.Rel rd fn_idx% «lean_pcs_statement» [σ (.n 7), σ (.n 0), σ (.n 2)] [] :=
-      kidsFromInT_rel hkf ⟨fn_idx% «lean_pcs_statement», [.n 7, .n 0, .n 2], [], true⟩ (by simp) rfl
+    have hps' : coreProgram.Rel rd fn_idx% «lean_pcs_statement»
+        [σ (.n 7), σ (.n 0), σ (.n 2), σ (.n 1)] [] :=
+      kidsFromInT_rel hkf ⟨fn_idx% «lean_pcs_statement», [.n 7, .n 0, .n 2, .n 1], [], true⟩
+        (by simp) rfl
     refine ⟨σ, by rw [hps]; rfl, ?_, ?_, rfl, rfl, hcm, fun q hq' ↦ ?_, rfl, hne⟩
     · rw [hb, stmtBody_eq]
       exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
@@ -479,12 +463,12 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
       refine (holdsList_flat_ret stmtPre rfl _ _).mpr ⟨?_, rfl⟩
       simp only [stmtPre, stmtBody, rcT, List.dropLast, List.cons_append, List.nil_append,
         allOk_cons, allOk_nil, and_true, true_and, StmtOk, Atom.Holds, List.map_cons, List.map_nil]
-      exact ⟨rfl, ⟨c1, (rcBound_eq_gen_pow (n := leanPcsMaxClaims) (by decide)).trans d1, f1⟩, rfl,
+      exact ⟨rfl, ⟨c1, (rcBound_eq_gen_pow (n := leanPcsMaxRaw) (by decide)).trans d1, f1⟩, rfl,
         hk9, rfl, rfl, (pow_zero gen).trans word_one.symm, ⟨hin, fun _ ↦ hlp⟩, hps'⟩
     · rw [flatMap_loadsEv _ _ rfl, show stmtPre.filterMap Stmt.loadS = [] from rfl] at hq'
       exact absurd hq' List.not_mem_nil
   · -- the words
-    simp only [leanPcsMaxClaims, List.sum_cons, List.sum_nil, Bool.cond_true]
+    simp only [leanPcsMaxRaw, List.sum_cons, List.sum_nil, Bool.cond_true] at hmaxR ⊢
     omega
   · -- the shape, the entries and exactness
     obtain ⟨σ, ks, rfl, ⟨hQ, hQ'⟩, -, -, hK⟩ := hT
@@ -492,7 +476,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
       rw [hb, stmtBody_eq]
       exact walk_flat _ _ _ rfl (dispOk_of_noDisp rfl)
     rw [stmt_calls] at hK
-    rw [leanPcsStatementHints_eq, statementShp]
+    rw [leanPcsStatementHints_eq]
     refine placedT_node2 hf (by rw [hb]; exact stmt_pinned) hv' hw
       ((flat_parts σ stmtPre rfl).2.2.2.1.trans (stmt_calls σ)) (fun qs ↦ ?_) hK
       (fun h ↦ absurd hQ' (of_decide_eq_false h)) (fun h ↦ absurd h (by decide)) _

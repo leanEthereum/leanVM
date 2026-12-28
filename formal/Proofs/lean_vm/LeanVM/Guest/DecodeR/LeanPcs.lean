@@ -3,7 +3,10 @@ module
 public import LeanVM.Guest.DecodeR.Whir
 public import LeanVM.Guest.B1.LeanPcs.Witness
 public import LeanVM.Guest.Fast.LeanPcs
+public import LeanVM.Guest.B1.LeanPcs.MergeInterface
 import LeanVM.ToMathlib.List
+public import LeanVM.Ram.Decoder.Bytes
+import LeanVM.Guest.Fast.DiscreteLog
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_lean_pcs_statement»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_claim_opening_proof»
@@ -13,6 +16,7 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_final»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_tree__L»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L»
 import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L_loop0»
+import LeanVM.Guest.Data.ValNames.«merge_lean_pcs_statements»
 
 /-!
 # A raw leanPCS statement's claims and opening proofs, off the sites
@@ -20,7 +24,9 @@ import LeanVM.Guest.Data.ValNames.«lean_pcs_queries__L_loop0»
 `leanPcsWitR T d L fo` reads what a `verify_lean_pcs_statement` call checked
 (`B1.LeanPcs.leanPcsWitOf`: each claim's bytes with its opening proof) off its frame `fo`, every
 frame word at the sites' cells. `leanPcsWitR_eq`: off a lane table of `256` powers and a logarithm,
-it is `leanPcsWitOf` of the frame map's frame.
+it is `leanPcsWitOf` of the frame map's frame. `mergeHashesR T d L fo` reads the claim hashes a
+`merge_lean_pcs_statements` call read (`B1.LeanPcs.mergeHashesOf`) off its frame `fo`:
+`mergeHashesR_eq`.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -289,7 +295,27 @@ def leanPcsOpeningProofsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
 def leanPcsWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List OpenedLeanPcsClaim :=
   let vw := siteWords d L fo T.leanPcsWords 0 3
-  leanPcsOpeningProofsR T d L (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) leanPcsMaxClaims + 1) 0
+  leanPcsOpeningProofsR T d L (vw.getD 0 0) (vw.getD 1 0) (logGTR d (vw.getD 2 0) leanPcsMaxRaw + 1) 0
+
+/-- **The claim hash whose five lanes lie at `p`** (`laneHash`): the bytes of the five words' low
+limbs, read once as an array. -/
+def laneHashR (d : Dict) (L : MemoryImage κ) (p : E) : _root_.LeanPcs.ClaimHash :=
+  Ram.Decoder.vec40Of ((wordsFromR d L (p.limb 0) 5).flatMap fun w ↦ K.toBytes (w.limb 0)).toArray 40 0 0
+
+/-- The claim hashes `c, c + 1, …` of the five-cell records from the cell at `a`, `m` of them,
+each record's cell off the table of powers (`addressOfIndex`). -/
+def laneHashesR (d : Dict) (L : MemoryImage κ) (a : K) : ℕ → ℕ → List _root_.LeanPcs.ClaimHash
+  | 0, _ => []
+  | m + 1, c => laneHashR d L (ofK (a * addressOfIndex (5 * c))) :: laneHashesR d L a m (c + 1)
+
+/-- **The claim hashes a `merge_lean_pcs_statements` call read, off its frame `fo`**
+(`mergeHashesOf`): the first statement's `a` at `hl`, then the second's. -/
+def mergeHashesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    List _root_.LeanPcs.ClaimHash × List _root_.LeanPcs.ClaimHash :=
+  let mw := siteWords d L fo T.leanPcsWords 17 3
+  let a := logGTR d (mw.getD 1 0) _root_.LeanPcs.maxClaimsPerStatement + 1
+  (laneHashesR d L ((mw.getD 0 0).limb 0) a 0,
+    laneHashesR d L ((mw.getD 0 0).limb 0) (logGTR d (mw.getD 2 0) _root_.LeanPcs.maxClaimsPerStatement + 1) a)
 
 /-- **The small index off the lane table is the witness's** (`idxLog`). -/
 theorem idxLogR_idxLog {d : Dict} (hls : Lanes512 d) {dl₀ : K → Option ℕ}
@@ -1097,8 +1123,52 @@ theorem leanPcsWitR_eq (args rets : List E) :
     siteWords_getD d L hσ hrun (t := 2) (by omega)
   unfold leanPcsWitR leanPcsWitOf
   dsimp only
-  rw [v0, v1, v2, hls.lanes256.logGTR_eq (b := leanPcsMaxClaims) (by decide), leanPcsOpeningProofsR_eq d hls L hdl,
+  rw [v0, v1, v2, hls.lanes256.logGTR_eq (b := leanPcsMaxRaw) (by decide), leanPcsOpeningProofsR_eq d hls L hdl,
     ← List.range_eq_range']
+  rfl
+
+/-- **A claim hash off its lanes is `laneHash`'s**, which reads the cell of `p` alone. -/
+theorem laneHashR_eq {p q : E} (h : p.limb 0 = q.limb 0) : laneHashR d L p = laneHash (rdR d L) q := by
+  have hb : ((wordsFromR d L (p.limb 0) 5).flatMap fun w ↦ K.toBytes (w.limb 0)) =
+      (List.range 5).flatMap fun i ↦ wordBytes (memRead (rdR d L) q i).c0.lane := by
+    rw [wordsFromR_eq, wordsFrom_eq, List.flatMap_map, h]
+    rfl
+  refine Vector.ext fun i hi ↦ ?_
+  simp only [laneHashR, laneHash, Ram.Decoder.vec40Of, Node.bytesVector, Vector.getElem_ofFn, hi, ↓reduceIte,
+    Nat.zero_add, List.getD_toArray, hb]
+
+theorem laneHashesR_eq (hl : E) : ∀ m c,
+    laneHashesR d L (hl.limb 0) m c = (List.range' c m).map fun c ↦ laneHash (rdR d L) (hl * gen ^ (5 * c))
+  | 0, _ => rfl
+  | m + 1, c => by
+    rw [laneHashesR, laneHashesR_eq hl m (c + 1), List.range'_succ, List.map_cons,
+      laneHashR_eq d L (q := hl * gen ^ (5 * c)) (by rw [mul_gen_pow_eq, LeanVM.Core.Value.ofLimbs_limb0]; rfl)]
+
+include hls in
+/-- **A merge's claim hashes off the sites are `mergeHashesOf`'s** at the frame map `framesR`. -/
+theorem mergeHashesR_eq (args rets : List E) :
+    mergeHashesR cellTabs d L (frR d (fn_idx% «merge_lean_pcs_statements») args rets) =
+      mergeHashesOf (rdR d L) (framesR d L (fn_idx% «merge_lean_pcs_statements») args rets) := by
+  generalize hσ' : framesR d L (fn_idx% «merge_lean_pcs_statements») args rets = σ
+  have hσ : ∀ v, σ (.n v) = fwR d L (frR d (fn_idx% «merge_lean_pcs_statements») args rets)
+      (cellOf (fn_idx% «merge_lean_pcs_statements») v) := fun v ↦ by
+    rw [← hσ', framesR_cells d L canon_merge_lean_pcs_statements]
+  have hrun := leanPcsWords_run (f := fn_idx% «merge_lean_pcs_statements») (k := 17) (n := 3)
+    (by decide) (by decide)
+  have v0 : (siteWords d L (frR d (fn_idx% «merge_lean_pcs_statements») args rets)
+      cellTabs.leanPcsWords 17 3).getD 0 0 = σ (.n (val% «merge_lean_pcs_statements» "hl")) :=
+    siteWords_getD d L hσ hrun (t := 0) (by omega)
+  have v1 : (siteWords d L (frR d (fn_idx% «merge_lean_pcs_statements») args rets)
+      cellTabs.leanPcsWords 17 3).getD 1 0 = σ (.n (val% «merge_lean_pcs_statements» "m[0]")) :=
+    siteWords_getD d L hσ hrun (t := 1) (by omega)
+  have v2 : (siteWords d L (frR d (fn_idx% «merge_lean_pcs_statements») args rets)
+      cellTabs.leanPcsWords 17 3).getD 2 0 = σ (.n (val% «merge_lean_pcs_statements» "m[1]")) :=
+    siteWords_getD d L hσ hrun (t := 2) (by omega)
+  unfold mergeHashesR mergeHashesOf
+  dsimp only
+  rw [v0, v1, v2, hls.lanes256.logGTR_eq (b := _root_.LeanPcs.maxClaimsPerStatement) (by decide),
+    hls.lanes256.logGTR_eq (b := _root_.LeanPcs.maxClaimsPerStatement) (by decide), logGTWith_gLanes,
+    laneHashesR_eq, laneHashesR_eq, ← List.range_eq_range', List.range'_eq_map_range, List.map_map]
   rfl
 
 end Phase

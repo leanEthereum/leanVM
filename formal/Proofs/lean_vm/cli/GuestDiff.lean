@@ -93,8 +93,14 @@ def nodeRel (c : Case) : List (String × Bool) :=
     (·.statement.claims.sphincs) ++
   w.leanPcsClaims.zipIdx.map (fun (opened, i) =>
     (s!"leanPCS raw opening proof {i} verifies", LeanPcs.verify opened.claim opened.openingProof)) ++
+  (w.leanPcsMerge.toList.flatMap fun (first, second) =>
+    ("the merged statement has at most 255 claims", w.mergedLeanPcs.isSome) ::
+      [first, second].zipIdx.map fun (hashes, i) =>
+        (s!"merged statement {i} is a child's", (LeanPcs.statementOfHashes hashes).any fun st =>
+          w.children.any (st ∈ ·.statement.claims.leanPcs))) ++
   held w.children "leanPCS" "statement" s.claims.leanPcs
-    ((LeanPcs.statement (w.leanPcsClaims.map (·.claim))).toList.map (·, ())) (fun _ _ => true)
+    (((LeanPcs.statement (w.leanPcsClaims.map (·.claim))).toList ++ w.mergedLeanPcs.toList).map
+      (·, ())) (fun _ _ => true)
     (·.statement.claims.leanPcs) ++
   (match w.daMatrix with
     | some (cl, m) =>
@@ -124,7 +130,7 @@ def limits (c : Case) : List (String × Bool) :=
     ("within the size budget",
       nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
         w.xmssSignatures.length w.sphincsSignatures.length
-        w.leanPcsClaims.length
+        w.leanPcsClaims.length w.leanPcsMerge.toList.length
         (w.children.map fun ch => ch.statement.claims.xmss.length +
           ch.statement.claims.sphincs.length + ch.statement.claims.leanPcs.length).sum ≤ nodeBudget)] :
     List (String × Bool))

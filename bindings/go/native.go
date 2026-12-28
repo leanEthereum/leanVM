@@ -41,7 +41,10 @@ const (
 	LeanpcsMinVariables = 16
 	LeanpcsMaxVariables = 32
 	// LeanpcsMaxClaimsPerStatement is the most claims a statement takes.
-	LeanpcsMaxClaimsPerStatement = 16
+	LeanpcsMaxClaimsPerStatement = 255
+	// LeanpcsMaxRawClaims is the most opening proofs one aggregation takes; a larger statement is a
+	// LeanpcsMerge of two.
+	LeanpcsMaxRawClaims = 16
 	// LeanpcsElementLen is the length of a field element: a point is n elements.
 	LeanpcsElementLen    = 24
 	LeanpcsCommitmentLen = 64
@@ -61,7 +64,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_6()
+	C.lpq_abi_7()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -118,6 +121,14 @@ type SphincsSecretKey struct {
 // when finished.
 type VrfKey struct {
 	state *owned[*C.lpq_vrf_key]
+}
+
+// LeanpcsMerge names two statements the children of an aggregation prove, each by its claims'
+// hashes (LeanpcsClaimHash), the same one twice if wanted, at most LeanpcsMaxClaimsPerStatement
+// together.
+type LeanpcsMerge struct {
+	First  [][40]byte
+	Second [][40]byte
 }
 
 // LeanpcsCommitted owns the words committed to by LeanpcsCommit, and their encoding, until it is opened.
@@ -632,7 +643,7 @@ func LeanpcsVerify(claim, openingProof []byte) error {
 }
 
 // LeanpcsStatement returns the 40-byte statement of an ordered list of 1 to LeanpcsMaxClaimsPerStatement
-// (16) claims, which may repeat. It checks each claim's form, not its opening proof.
+// (255) claims, which may repeat. It checks each claim's form, not its opening proof.
 func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 	var statement [40]byte
 	var encoded []byte
@@ -648,22 +659,56 @@ func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 	return statement, err
 }
 
-// AggregateSignatures proves the union of the children's claims and statements, the raw
-// signatures' claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs,
-// which are those of at most one statement, in order. Raw signatures and opening proofs are verified
-// first; children are neither consumed nor closed. At least one input is required, and at most 32
-// children, within the size budget.
-func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, nil, false)
+// LeanpcsClaimHash returns a claim's 40-byte hash, what a statement hashes of it.
+func LeanpcsClaimHash(claim []byte) ([40]byte, error) {
+	var hash [40]byte
+	err := fixedResult(hash[:], "leanPCS claim hash", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_leanpcs_claim_hash(bytesPointer(claim), C.size_t(len(claim)), output)
+	})
+	return hash, err
+}
+
+// LeanpcsStatementOfHashes returns the statement of the claims with these hashes, 1 to
+// LeanpcsMaxClaimsPerStatement of them.
+func LeanpcsStatementOfHashes(hashes [][40]byte) ([40]byte, error) {
+	var statement [40]byte
+	records := statementRecords(hashes)
+	err := fixedResult(statement[:], "leanPCS statement", func(output *C.lpq_buffer) C.int32_t {
+		return C.lpq_leanpcs_statement_of_hashes(bytesPointer(records), C.size_t(len(hashes)), output)
+	})
+	return statement, err
+}
+
+// AggregateSignatures proves the union of the children's claims and statements, the raw signatures'
+// claims and the statement (LeanpcsStatement) of the claims in leanpcsOpeningProofs, which are
+// those of at most one statement, in order, at most LeanpcsMaxRawClaims of them. With a non-nil
+// leanpcsMerge it also proves the statement (LeanpcsStatementOfHashes) of the hashes of its first
+// statement then its second, both the children's, with no opening proof. Raw signatures and opening
+// proofs are verified first; children are neither consumed nor closed. At least one input is
+// required, and at most 32 children, within the size budget.
+func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsMerge *LeanpcsMerge) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, nil, nil, leanpcsOpeningProofs, leanpcsMerge, nil, false)
 }
 
 // AggregateSignaturesOnly is AggregateSignatures, but the result proves exactly the given claims
 // and leanPCS statements, in any order, a repeat counting once; each must be one the inputs cover.
-func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte) (*Aggregate, error) {
-	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsStatements, true)
+func AggregateSignaturesOnly(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsMerge *LeanpcsMerge, leanpcsStatements [][40]byte) (*Aggregate, error) {
+	return aggregateSignatures(children, xmss, sphincs, xmssClaims, sphincsClaims, leanpcsOpeningProofs, leanpcsMerge, leanpcsStatements, true)
 }
 
-func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
+func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage, xmssClaims, sphincsClaims []Claim, leanpcsOpeningProofs []LeanpcsOpenedClaim, leanpcsMerge *LeanpcsMerge, leanpcsStatements [][40]byte, only bool) (*Aggregate, error) {
+	var mergeFirst, mergeSecond [][40]byte
+	if leanpcsMerge != nil {
+		mergeFirst, mergeSecond = leanpcsMerge.First, leanpcsMerge.Second
+	}
+	mergeFirstRecords := statementRecords(mergeFirst)
+	// A nil first list is no merge to the native call: a merge passes a pointer even when it is empty.
+	var mergeFirstPointer *C.uint8_t
+	if leanpcsMerge != nil {
+		mergeFirstRecords = append(mergeFirstRecords, 0)
+		mergeFirstPointer = bytesPointer(mergeFirstRecords)
+	}
+	mergeSecondRecords := statementRecords(mergeSecond)
 	handles, release, err := acquireAggregates(children)
 	if err != nil {
 		return nil, err
@@ -698,6 +743,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 				bytesPointer(xmssClaimRecords), C.size_t(len(xmssClaims)),
 				bytesPointer(sphincsClaimRecords), C.size_t(len(sphincsClaims)),
 				bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
+				mergeFirstPointer, C.size_t(len(mergeFirst)),
+				bytesPointer(mergeSecondRecords), C.size_t(len(mergeSecond)),
 				bytesPointer(leanpcsStatementRecords), C.size_t(len(leanpcsStatements)),
 				&output,
 			)
@@ -707,6 +754,8 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 			bytesPointer(xmssRecords), C.size_t(len(xmss)),
 			bytesPointer(sphincsRecords), C.size_t(len(sphincs)),
 			bytesPointer(leanpcsRecords), C.size_t(len(leanpcsRecords)),
+			mergeFirstPointer, C.size_t(len(mergeFirst)),
+			bytesPointer(mergeSecondRecords), C.size_t(len(mergeSecond)),
 			&output,
 		)
 	}); err != nil {
