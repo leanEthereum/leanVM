@@ -499,7 +499,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq"
-version = "0.27.0"
+version = "0.27.1"
 dependencies = [
  "aggregation",
  "allocator",
@@ -516,7 +516,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-native"
-version = "0.27.0"
+version = "0.27.1"
 dependencies = [
  "lean-pq",
  "lean_xmss",
@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-node"
-version = "0.27.0"
+version = "0.27.1"
 dependencies = [
  "lean-pq",
  "napi",
@@ -1054,7 +1054,7 @@ dependencies = [
 
 [[package]]
 name = "py-lean-pq"
-version = "0.27.0"
+version = "0.27.1"
 dependencies = [
  "lean-pq",
  "pyo3",
