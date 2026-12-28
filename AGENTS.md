@@ -13,6 +13,8 @@ The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitive
 
 `crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_pcs`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
 
+Code outside a tier must never run a tier's instructions: it runs on CPUs that lack them. rustc shares between crates the instances of generic functions that are `#[inline(never)]` (a sort, a `Vec`'s growth, a failed `assert_eq!`), whatever the optimization level. So a copy links the crate it copies (`extern crate base`, under `leanvm_tier`) and takes that crate's instances, built without the tier's features. Code that only a tier compiles (a `cfg(target_feature)` arm) can still leave an instance in the tier. `scripts/check-tiers` fails on it, given the rlibs of a build at each baseline that ships (`rust.yml`), and a type of the crate in the instance fixes it (`RowByte` in `keccak_gkr`).
+
 Everything else, leaves first (the shared crates):
 
 | crate | role |

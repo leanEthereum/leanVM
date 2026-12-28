@@ -262,11 +262,15 @@ fn lane_byte_matrices(w: &[F192]) -> [u64; WEIGHT_BYTES] {
     })
 }
 
+/// A row byte `(y, z / 8)` with a nonzero weight, and the mask of its active lanes `x`. A type of this crate: a build
+/// without GFNI compiles this module only in a CPU tier, where the code of a `Vec` of tuples would be shared with the
+/// crates outside the tier (`scripts/check-tiers`).
+struct RowByte(u8, u8, u8);
+
 /// One layer's product sums by outer products: the weights' matrices, in the order the blocks visit
 /// the lane bytes.
 pub struct ProductSums {
-    /// Row bytes `(y, z / 8)` with a nonzero weight, and the mask of their active lanes `x`.
-    row_bytes: Vec<(u8, u8, u8)>,
+    row_bytes: Vec<RowByte>,
     /// The active lane bytes' matrices, in the order the row bytes visit them (`row_bytes`, then `x`).
     matrices: Vec<[u64; WEIGHT_BYTES]>,
 }
@@ -296,7 +300,7 @@ impl ProductSums {
                 let at = |x: usize| &lane_bytes[8 * (x + 5 * y) + zb];
                 let mask = (0..5).fold(0u8, |m, x| m | u8::from(at(x).is_some()) << x);
                 if mask != 0 {
-                    row_bytes.push((y as u8, zb as u8, mask));
+                    row_bytes.push(RowByte(y as u8, zb as u8, mask));
                     matrices.extend((0..5).filter_map(|x| *at(x)));
                 }
             }
@@ -329,7 +333,7 @@ impl ProductSums {
         // SAFETY: AVX2 is enabled at compile time.
         let mut values = [[[unsafe { _mm256_setzero_si256() }; POINTS]; 8]; 5];
         let mut a = 0;
-        for &(y, zb, mask) in &self.row_bytes {
+        for &RowByte(y, zb, mask) in &self.row_bytes {
             let (y, zb) = (y as usize, zb as usize);
             for (x, lane) in values.iter_mut().enumerate() {
                 for (k, v) in lane.iter_mut().enumerate() {

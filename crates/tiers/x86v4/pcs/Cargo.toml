@@ -23,6 +23,7 @@ doc = false
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
 [dependencies]
+base = { package = "pcs", path = "../../../prover/pcs" }
 parallel = { path = "../../../prover/parallel" }
 primitives = { package = "primitives_x86v4", path = "../primitives" }
 fiat_shamir_prover = { package = "fiat_shamir_prover_x86v4", path = "../fiat_shamir_prover" }

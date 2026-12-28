@@ -1,6 +1,10 @@
 //! Shared primitives: field kernels, bit transposes, multilinear helpers, and
 //! small integer utilities.
 
+// A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`).
+#[cfg(leanvm_tier)]
+extern crate base as _;
+
 pub mod bit_fold;
 pub mod bits;
 pub mod field;

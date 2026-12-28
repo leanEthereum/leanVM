@@ -123,6 +123,8 @@ jobs:
           name: compiled-guest
           path: guest
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
@@ -138,6 +140,17 @@ jobs:
       # On any runner: the tiers' GFNI code is compiled whatever CPU runs the tests.
       - name: Check the CPU tiers are built in
         run: cargo build --release -p leanvm-bench && sh scripts/check-tiers target/release/leanvm-bench
+      # At the baselines that ship, a default build's and the bindings': the baseline decides what a tier alone
+      # compiles. The rlibs come from cargo's messages, not from `target/`: a restored cache holds older ones.
+      - name: Check the CPU tiers hold no code that the other crates share
+        shell: bash
+        run: |
+          for features in "" "-C target-feature=+avx2,+pclmulqdq"; do
+            RUSTFLAGS="-C target-cpu=x86-64 $features" cargo build --release -p dispatch --features cpu_tiers \
+              --message-format=json-render-diagnostics |
+              jq -r 'select(.reason == "compiler-artifact") | .filenames[] | select(endswith(".rlib"))' |
+              xargs sh scripts/check-tiers
+          done
       # The workspace turns the CPU tiers on (`leanvm-bench`): the API alone builds without them, as a user's does.
       - name: Test (the API without the CPU tiers)
         run: cargo test --release -p lean_vm --test api
@@ -162,6 +175,8 @@ jobs:
           name: compiled-guest
           path: guest
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
@@ -171,10 +186,14 @@ jobs:
       # Built for the generic CPU, so that the AES and SHA3 tiers add to it.
       # The runner has SHA3, so the armsha3 tier must run: LEANVM_TIER fails otherwise.
       - name: Test (the CPU tiers)
+        shell: bash
         run: |
           cargo test --release -p leanvm-bench --test identical_proofs
           cargo build --release -p leanvm-bench
           LEANVM_TIER=armsha3 target/release/leanvm-bench aggregate --xmss 1
+          cargo build --release -p dispatch --features cpu_tiers --message-format=json-render-diagnostics |
+            jq -r 'select(.reason == "compiler-artifact") | .filenames[] | select(endswith(".rlib"))' |
+            xargs sh scripts/check-tiers
         env:
           RUSTFLAGS: -C target-cpu=generic
           RUSTC_WRAPPER: ${{ github.workspace }}/scripts/tier-rustc

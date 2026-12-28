@@ -51,6 +51,10 @@ echo "$gated" | while read -r arch features; do
             { echo "no $arch tier enables $feature" >&2 && exit 1; }
     done
 done
+for source in $sources; do
+    grep -qx 'extern crate base as _;' "$source/lib.rs" ||
+        { echo "$source/lib.rs: a tier's copy must link the crate it copies, with \`extern crate base as _;\`" >&2 && exit 1; }
+done
 # The copies sit outside the workspace, so they take its settings literally.
 workspace() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" ../../Cargo.toml | head -n 1; }
 
@@ -94,7 +98,10 @@ echo "$tiers" | while read -r tier arch features; do
             printf '[package.metadata.tier]\ntarget-features = "%s"\n\n' "$features"
             printf '[lib]\npath = "../../../%s/src/lib.rs"\ntest = false\ndoctest = false\nbench = false\ndoc = false\n\n' "$src"
             printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }\n'
-            [ -z "$deps" ] || printf '\n[dependencies]\n'
+            # The crate it copies, which lib.rs links under `leanvm_tier`. rustc shares between crates the instances of
+            # generic functions that are `#[inline(never)]`, a sort's among them: the copy calls the crate's, built
+            # without the tier's features, and so holds none that a crate outside the tier would call.
+            printf '\n[dependencies]\nbase = { package = "%s", path = "../../../%s" }\n' "$name" "$src"
             for dep in $deps; do
                 dependency "$tier" "$dep"
             done

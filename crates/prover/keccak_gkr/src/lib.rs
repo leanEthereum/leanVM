@@ -99,6 +99,10 @@
 //! binds two rounds' variables: over each quad of the rows it writes it sums the next round and, as a
 //! quadratic in that round's challenge, the round after, so the table is read once per two rounds (`prover`).
 
+// A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`).
+#[cfg(leanvm_tier)]
+extern crate base as _;
+
 use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, F192Unreduced};
 use primitives::hash::STATE_LANES;
