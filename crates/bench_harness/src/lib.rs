@@ -1,6 +1,5 @@
-//! The benchmark harness of the CLI and the `benches/` targets: repeated timing with
-//! warmup, cooldown and confidence intervals, and the trace tree `--tracing` prints.
-//! Nothing the prover or verifier links.
+//! The benchmark harness of the CLI and the `benches/` targets: repeated timing with warmup, cooldown and confidence
+//! intervals, and the trace tree `--tracing` prints. Nothing the prover or verifier links.
 
 use std::io::{IsTerminal, Write};
 use std::time::{Duration, Instant};

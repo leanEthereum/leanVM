@@ -1,8 +1,8 @@
 name: Changes
 
 # The jobs that a pull request can affect, one output per group of `.github/scripts/affected.py`, which says which.
-# `lean.yml` and `rust.yml` call it and skip a job only when its output is `false`: if this job fails, they
-# run everything.
+# `lean.yml` and `rust.yml` call it and skip a job only when its output is `false`: if this job fails, they run
+# everything.
 on:
   workflow_call:
     outputs:

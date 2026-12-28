@@ -155,7 +155,7 @@ class WorkflowTests(unittest.TestCase):
             "workflows/caller.yml": "on: push\njobs:\n  changes:\n    uses: ./.github/workflows/changes.yml\n"
                                     "  a:\n    if: needs.changes.outputs.rust != 'false'\n    runs-on: x\n"
                                     "    steps:\n      - uses: ./.github/actions/composite\n"
-                                    "  b:\n    # needs.changes.outputs.rust\n"
+                                    "  b:\n    # needs.changes.outputs.sig_asm\n"
                                     "    if: needs.changes.outputs.lean_vm != 'false'\n"
                                     "    uses: ./.github/workflows/called.yml\n"
                                     "  summary:\n    needs: a\n    runs-on: x\n"

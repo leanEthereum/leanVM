@@ -4,12 +4,12 @@
   python3 -I .github/scripts/affected.py             # in CI: the merge commit against its first parent
   python3 -I .github/scripts/affected.py BASE HEAD   # the files changed from BASE to HEAD
 
-`changes.yml` runs it for `lean.yml` and `rust.yml`, which skip a job only when its group is `false`. It
-selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
-recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
-selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
-(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by
-hand may have held a change that the next push's diff does not show.
+`changes.yml` runs it for `lean.yml` and `rust.yml`, which skip a job only when its group is `false`. It selects every
+group on any event but a pull request, when the diff cannot be computed, for a file that no rule below recognizes, and
+for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github` selects the
+groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
+(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by hand
+may have held a change that the next push's diff does not show.
 """
 
 import os
@@ -19,8 +19,7 @@ import sys
 import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `vm_asm`
-# `lean-vm-asm-formalization`), and every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs.
+# `lean-vm-asm-formalization`), and every job of `rust.yml` but `Clippy (apple-m1)`, which no pull request runs.
 LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "vm_asm"})
 GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "rust")
 ALL = frozenset(GROUPS)
