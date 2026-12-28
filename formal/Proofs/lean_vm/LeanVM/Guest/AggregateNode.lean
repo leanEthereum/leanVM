@@ -18,7 +18,8 @@ import LeanVM.Protocol.WithHashBridge
 and `DeployedLimits` (`GuestChoice.Valid`). `assemble` (`Spec/Aggregate.lean`) builds such a node of
 children the aggregate verifier accepts and blobs whose rows are codewords (`assemble_valid`):
 
-* its signatures verify and cover the claims it publishes, each once (`published_covered`);
+* its signatures verify and cover the claims it publishes, each once (`published_covered`), and so
+  do the opening proofs of its leanPCS claims and the statements;
 * its DA digest is its matrix's, or a child's (`daDigest_held`);
 * the deferring verifier accepts each child's proof with the claim `child` reads of it
   (`child_proven`): `freshPoint` runs the verifier's first steps, so it stops at the point the
@@ -119,7 +120,7 @@ theorem pairwise_mergeSort_key {α : Type} (key : α → List UInt8) (l : List �
     (fun a b ↦ by simpa using Std.le_total (a := key a) (b := key b)) l
   exact h.imp fun hab ↦ by simpa using hab
 
-/-- **The claims a node publishes of one scheme are covered**, each once. -/
+/-- **The claims a node publishes of one list are covered**, each once. -/
 theorem published_covered {α : Type} [DecidableEq α] {key : α → List UInt8} {raw : List α}
     {children : List (List α)} {requested : Option (List α)} {claims : List α}
     (h : published key raw children requested = .ok claims) :
@@ -226,13 +227,13 @@ theorem daDigest_held {children : List (AggregateClaims × AggregateProof)}
     {root : Option (Vector UInt8 32)} (hb : ∀ matrix ∈ blobs, matrix.IsCodewords)
     (h : publishedDaRoot children blobs requested = .ok root)
     {statement : NodeStatement} {witness : NodeWitness}
-    (hs : ∀ xmss sphincs, statement.claims.daDigest =
-      (AggregateClaims.mk xmss sphincs root).nodeClaims.daDigest)
+    (hs : ∀ xmss sphincs leanPcs, statement.claims.daDigest =
+      (AggregateClaims.mk xmss sphincs leanPcs root).nodeClaims.daDigest)
     (hw : witness.daMatrix = blobs.map fun matrix ↦
       (⟨matrix.commitment, LeanDa.membershipChallenge matrix.commitment⟩, matrix.witness))
     (hc : ∀ p ∈ children, ∃ c ∈ witness.children, c.statement.claims = p.1.nodeClaims) :
     DaDigestHeld statement witness := by
-  have hs := hs [] []
+  have hs := hs [] [] []
   unfold DaDigestHeld
   cases blobs with
   | some matrix =>
@@ -298,10 +299,11 @@ blobs whose rows are codewords, the statement and the witness meet `NodeRelation
 theorem assemble_valid {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims} {logInvRate : Nat}
     {claims : AggregateClaims} {node : NodeStatement} {witness : NodeWitness}
     (hv : ∀ p ∈ children, p.2.verify p.1 = true) (hb : ∀ matrix ∈ blobs, matrix.IsCodewords)
-    (h : assemble children rawXmss rawSphincs blobs output logInvRate =
+    (h : assemble children rawXmss rawSphincs rawLeanPcs blobs output logInvRate =
       .ok (claims, node, witness)) :
     (Guest.Completeness.GuestChoice.mk node witness logInvRate).Valid := by
   obtain ⟨-, -, -, hdef⟩ := assemble_spec (carriedShaped_of_verify hv) h
@@ -309,15 +311,15 @@ theorem assemble_valid {children : List (AggregateClaims × AggregateProof)}
   obtain ⟨hrate, h⟩ := ok_guard h
   obtain ⟨hn, h⟩ := ok_guard h
   obtain ⟨daRoot, hda, h⟩ := ok_bind h
-  obtain ⟨-, h⟩ := ok_guard h
-  obtain ⟨-, h⟩ := ok_guard h
+  iterate 3 obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨hw, h⟩ := ok_guard h
   obtain ⟨xmss, hx, h⟩ := ok_bind h
   obtain ⟨sphincs, hs, h⟩ := ok_bind h
+  obtain ⟨leanPcs, hp, h⟩ := ok_bind h
   obtain ⟨-, h⟩ := ok_guard_not h
   obtain ⟨-, h⟩ := ok_guard h
-  obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨hraw, h⟩ := ok_guard h
+  obtain ⟨hopened, h⟩ := ok_guard h
   cases hm : children.mapM fun (claims, proof) ↦
       child (deployedIv Guest.guestProgram) claims proof with
   | none => simp only [hm] at h; cases h
@@ -326,8 +328,8 @@ theorem assemble_valid {children : List (AggregateClaims × AggregateProof)}
     obtain ⟨hl, hr⟩ := mapM_child hm
     cases h
     obtain ⟨hvx, hvs⟩ := Bool.and_eq_true_iff.mp hraw
-    refine ⟨⟨⟨fun raw hr ↦ ?_, fun raw hr ↦ ?_, ?_, ?_⟩,
-      daDigest_held hb hda (fun _ _ ↦ rfl) rfl fun p hp ↦ ?_, fun c hcr ↦ ?_, hdef⟩, ⟨?_⟩, hrate⟩
+    refine ⟨⟨⟨fun raw hr ↦ ?_, fun raw hr ↦ ?_, ?_, ?_⟩, ⟨List.all_eq_true.mp hopened, ?_⟩,
+      daDigest_held hb hda (fun _ _ _ ↦ rfl) rfl fun p hp ↦ ?_, fun c hcr ↦ ?_, hdef⟩, ⟨?_⟩, hrate⟩
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
       exact List.all_eq_true.mp hvx x hx
     · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hr
@@ -338,6 +340,9 @@ theorem assemble_valid {children : List (AggregateClaims × AggregateProof)}
     · dsimp only
       rw [List.map_map, map_read (·.sphincs) hm]
       exact published_covered hs
+    · dsimp only
+      rw [map_read (·.leanPcs) hm]
+      exact published_covered hp
     · have hmem : p.1.nodeClaims ∈ read.map fun c ↦ c.statement.claims := by
         rw [show (read.map fun c ↦ c.statement.claims) = _ from map_read (fun c ↦ c) hm]
         exact List.mem_map_of_mem (f := fun p ↦ p.1.nodeClaims) hp
@@ -346,7 +351,7 @@ theorem assemble_valid {children : List (AggregateClaims × AggregateProof)}
     · obtain ⟨p, hp, hcp⟩ := hr c hcr
       exact child_proven (hv p hp) hcp
     · dsimp only
-      rw [map_read (fun c ↦ c.xmss.length + c.sphincs.length) hm, hl, List.length_map,
+      rw [map_read (fun c ↦ c.xmss.length + c.sphincs.length + c.leanPcs.length) hm, hl, List.length_map,
         List.length_map, Option.map_map]
       exact hw
 

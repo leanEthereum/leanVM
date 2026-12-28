@@ -234,10 +234,11 @@ holds and batches the children's. -/
 theorem assemble_spec {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims} {logInvRate : Nat}
     {claims : AggregateClaims} {statement : NodeStatement} {witness : NodeWitness}
     (hc : CarriedShaped children)
-    (h : assemble children rawXmss rawSphincs blobs output logInvRate =
+    (h : assemble children rawXmss rawSphincs rawLeanPcs blobs output logInvRate =
       .ok (claims, statement, witness)) :
     claims.Sorted = true ∧ statement = ⟨claims.nodeClaims, statement.deferredClaim⟩ ∧
       statement.deferredClaim.Holds guestBytecode ∧
@@ -246,11 +247,10 @@ theorem assemble_spec {children : List (AggregateClaims × AggregateProof)}
   obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨hn, h⟩ := ok_guard h
   obtain ⟨daRoot, -, h⟩ := ok_bind h
-  obtain ⟨-, h⟩ := ok_guard h
-  obtain ⟨-, h⟩ := ok_guard h
-  obtain ⟨-, h⟩ := ok_guard h
+  iterate 4 obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨xmss, hx, h⟩ := ok_bind h
   obtain ⟨sphincs, hs, h⟩ := ok_bind h
+  obtain ⟨leanPcs, hp, h⟩ := ok_bind h
   obtain ⟨-, h⟩ := ok_guard_not h
   iterate 3 obtain ⟨-, h⟩ := ok_guard h
   cases hm : children.mapM fun (claims, proof) ↦
@@ -266,7 +266,8 @@ theorem assemble_spec {children : List (AggregateClaims × AggregateProof)}
     cases h
     refine ⟨?_, rfl, batched_spec (iv := deployedIv Guest.guestProgram) (read := read)
       (hl ▸ hn) hold rfl rfl rfl⟩
-    rw [AggregateClaims.Sorted, strictlySorted_published hx, strictlySorted_published hs]
+    rw [AggregateClaims.Sorted, strictlySorted_published hx, strictlySorted_published hs,
+      strictlySorted_published hp]
     rfl
 
 /-- **A root passes the aggregate verifier exactly where its VM proof verifies**: for the node
@@ -275,10 +276,12 @@ bytes as its VM proof, the verifier's other checks hold of the root `aggregate` 
 theorem verify_root {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims} {logInvRate : Nat}
     {claims : AggregateClaims} {node : NodeStatement} {witness : NodeWitness}
     (hc : CarriedShaped children)
-    (h : assemble children rawXmss rawSphincs blobs output logInvRate = .ok (claims, node, witness))
+    (h : assemble children rawXmss rawSphincs rawLeanPcs blobs output logInvRate =
+      .ok (claims, node, witness))
     (proof : Proof) :
     AggregateProof.verify ⟨node.deferredClaim, proof⟩ claims =
       Id.run (verifyWith (m := Id) keccakF1600 guestBytecode

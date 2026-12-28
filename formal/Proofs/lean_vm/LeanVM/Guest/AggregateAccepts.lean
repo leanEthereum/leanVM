@@ -7,20 +7,18 @@
 module
 
 public import LeanVM.Guest.AggregateNode
-import LeanVM.Guest.B1.VerifySub.Segments
-import LeanVM.Protocol.WithHashBridge
 import Mathlib.Data.List.Sort
 
 /-!
 # `assemble` accepts every honest request
 
 `assemble` (`Spec/Aggregate.lean`) refuses a request that fails one of its checks. An honest one
-(`HonestRequest`) passes them all (`assemble_accepts`): its children and its raw signatures verify,
-its output is one they hold (`OutputHeld`), and it is within the limits.
+(`HonestRequest`) passes them all (`assemble_accepts`): its children, its raw signatures and its
+leanPCS opening proofs verify, its output is one they hold (`OutputHeld`), and it is within the
+limits.
 
-* A child the aggregate verifier accepts has sorted claims, carries the bytecode's own value,
-  announces sizes that read, and leaves a point on the bytecode (`child_read`). The verifier's first
-  step reads the sizes, and what it reads does not depend on the hash (`announced_of_prefix`).
+* A child the aggregate verifier accepts has sorted claims, carries the bytecode's own value, and
+  leaves a point on the bytecode (`child_read`).
 * Requested claims the inputs cover are published (`published_only`), and no others
   (`published_eq`, `assemble_only`): keys are injective, so sorting without repeats loses no claim.
 
@@ -37,30 +35,12 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-! ## A child that verifies is read -/
 
-/-- The sizes a proof announces read where the verifier's steps before its evaluation return. -/
-theorem announced_of_prefix {bytecode : List K} {iv publicInput : Digest256} {proof : Proof}
-    {y : Defers.Pre} {s : VerifierProgramState}
-    (h : runWithHash (m := Id) (keccak256With keccakF1600) keccakF1600
-      (Defers.prefixProg bytecode publicInput) (childStart iv publicInput proof) = some (y, s)) :
-    (announcedLayoutAndRate bytecode proof).isSome = true := by
-  unfold Defers.prefixProg at h
-  simp only [VerifierProgram.bind_eq, runWithHash_bind] at h
-  obtain ⟨⟨a, s1⟩, h1, -⟩ := Option.bind_eq_some_iff.mp h
-  have e := Guest.B1.VerifySub.ReadOnlyA.runBytes_eq _
-    ((Guest.B1.VerifySub.readOnly_iff _).1 (Guest.B1.VerifySub.readOnly_readSizes bytecode))
-    (fun _ ↦ default) (keccak256With keccakF1600) (fun _ ↦ default) keccakF1600 ⟨default, [], none⟩
-    ⟨keccakF1600 (seedInput iv publicInput), [], none⟩ rfl rfl proof [] [] {} {}
-  unfold announcedLayoutAndRate
-  rw [runPure_eq_withHash]
-  refine (congrArg Option.isSome (e.trans (congrArg _ h1))).trans rfl
-
 /-- **A child the aggregate verifier accepts passes `assemble`'s checks and is read.** -/
 theorem child_read {claims : AggregateClaims} {proof : AggregateProof}
     (hv : proof.verify claims = true) :
     claims.Sorted = true ∧
       proof.deferredClaim.bytecodeValue =
         multilinearEval (guestBytecode.map ofK) proof.deferredClaim.bytecodePoint ∧
-      (announcedLayoutAndRate guestBytecode proof.proof).isSome = true ∧
       ∃ c, child (deployedIv Guest.guestProgram) claims proof = some c := by
   rw [AggregateProof.verify] at hv
   simp only [Bool.and_eq_true, decide_eq_true_iff] at hv
@@ -69,7 +49,7 @@ theorem child_read {claims : AggregateClaims} {proof : AggregateProof}
   have hs : (⟨claims.nodeClaims, honestClaim proof.deferredClaim.bytecodePoint⟩ : NodeStatement) =
       statement claims proof := by
     rw [honestClaim, hvalue, statement]
-  refine ⟨hsorted, hvalue.symm, announced_of_prefix hy, ?_⟩
+  refine ⟨hsorted, hvalue.symm, ?_⟩
   have hp := freshPoint_of_prefix hy
   unfold child
   rw [hs]
@@ -169,6 +149,18 @@ theorem LeanSphincsClaim.key_injective : Function.Injective LeanSphincsClaim.key
     (fun ⟨_⟩ ⟨_⟩ h ↦ congrArg _ (Vector.toList_inj.mp h))
     fun ⟨_⟩ ⟨_⟩ h ↦ congrArg _ (Vector.toList_inj.mp h)
 
+theorem statement_key_injective :
+    Function.Injective fun s : LeanPcs.Statement ↦ s.toList := fun _ _ h ↦ Vector.toList_inj.mp h
+
+/-- `1` to `maxClaimsPerStatement` leanPCS claims have a statement. -/
+theorem statement_ne_nil {claims : List Bytes} (h : claims ≠ [])
+    (hl : claims.length ≤ LeanPcs.maxClaimsPerStatement) :
+    (LeanPcs.statement claims).toList ≠ [] := by
+  have h1 : 1 ≤ claims.length := List.length_pos_iff.mpr h
+  unfold LeanPcs.statement LeanPcs.statementWith
+  rw [ite_eq_left ⟨h1, hl⟩]
+  exact List.cons_ne_nil _ _
+
 /-- The claims of raw signatures, one of each kept, are their claims. -/
 theorem mem_claims_sortDedup {α σ : Type} {key : α → List UInt8} (hk : Function.Injective key)
     {claim : σ → α} {raw : List σ} {c : α} :
@@ -228,39 +220,48 @@ theorem published_eq {α : Type} [DecidableEq α] {key : α → List UInt8} {raw
 /-! ## The requests accepted -/
 
 /-- **The output is one the inputs hold**: every claim, where there is one, or requested claims, at
-least one, each list strictly sorted, of the raw signatures or the children, with the root of the
-blobs, or else none or a child's. -/
+least one, each list strictly sorted, of the raw signatures, the raw leanPCS statement or the
+children, with the root of the blobs, or else none or a child's. -/
 def OutputHeld (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))
+    (rawLeanPcs : List OpenedLeanPcsClaim)
     (blobs : Option BlobMatrix) : OutputClaims → Prop
-  | .all => rawXmss ≠ [] ∨ rawSphincs ≠ [] ∨ blobs ≠ none ∨ ∃ p ∈ children, p.1 ≠ ⟨[], [], none⟩
-  | .only claims => claims.Sorted = true ∧ claims ≠ ⟨[], [], none⟩ ∧
+  | .all => rawXmss ≠ [] ∨ rawSphincs ≠ [] ∨ rawLeanPcs ≠ [] ∨ blobs ≠ none ∨
+      ∃ p ∈ children, p.1 ≠ ⟨[], [], [], none⟩
+  | .only claims => claims.Sorted = true ∧ claims ≠ ⟨[], [], [], none⟩ ∧
       (∀ c ∈ claims.xmss, c ∈ rawXmss.map (fun x ↦ (x.1, x.2.1)) ++
         (children.map (·.1.xmss)).flatten) ∧
       (∀ c ∈ claims.sphincs, c ∈ rawSphincs.map (fun x ↦ (x.1, x.2.1)) ++
         (children.map (·.1.sphincs)).flatten) ∧
+      (∀ s ∈ claims.leanPcs, s ∈ (LeanPcs.statement (rawLeanPcs.map (·.claim))).toList ++
+        (children.map (·.1.leanPcs)).flatten) ∧
       match blobs with
       | some matrix => claims.daCommitment = some (bytesOfDigest matrix.commitment)
       | none => claims.daCommitment = none ∨
           ∃ p ∈ children, p.1.daCommitment = claims.daCommitment
 
-/-- **An honest request**: children the aggregate verifier accepts, raw signatures that verify, and
-an output they hold (`OutputHeld`), within the limits: the rate, the number of children and the size
-budget, a repeated signature counted each time. -/
+/-- **An honest request**: children the aggregate verifier accepts, raw signatures and leanPCS
+opening proofs that verify, and an output they hold (`OutputHeld`), within the limits: the rate, the
+number of children, that of the raw leanPCS statement's claims and the size budget, a repeated
+signature counted each time. -/
 structure HonestRequest (children : List (AggregateClaims × AggregateProof))
     (rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature))
     (rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature))
+    (rawLeanPcs : List OpenedLeanPcsClaim)
     (blobs : Option BlobMatrix) (output : OutputClaims) (logInvRate : Nat) : Prop where
   rate : 1 ≤ logInvRate ∧ logInvRate ≤ 4
   recursions : children.length ≤ Guest.Batch.maxRecursions
   children_verify : ∀ p ∈ children, p.2.verify p.1 = true
   xmss_verify : ∀ x ∈ rawXmss, LeanXmss.verify x.1 x.2.1 x.2.2 = true
   sphincs_verify : ∀ x ∈ rawSphincs, Sphincs.verify x.1 x.2.1 x.2.2 = true
-  output_held : OutputHeld children rawXmss rawSphincs blobs output
+  leanPcs_verify : ∀ x ∈ rawLeanPcs, LeanPcs.verify x.claim x.openingProof = true
+  leanPcs_claims : rawLeanPcs.length ≤ LeanPcs.maxClaimsPerStatement
+  output_held : OutputHeld children rawXmss rawSphincs rawLeanPcs blobs output
   budget : nodeWeight children.length ((blobs.map (·.rows.length)).getD 0) rawXmss.length
-    rawSphincs.length
-    (children.map fun (claims, _) ↦ claims.xmss.length + claims.sphincs.length).sum ≤ nodeBudget
+    rawSphincs.length rawLeanPcs.length
+    (children.map fun (claims, _) ↦
+      claims.xmss.length + claims.sphincs.length + claims.leanPcs.length).sum ≤ nodeBudget
 
 /-- The claims `output` requests, if it does. -/
 def OutputClaims.requested : OutputClaims → Option AggregateClaims
@@ -292,13 +293,15 @@ theorem publishedDaRoot_only {children : List (AggregateClaims × AggregateProof
       dsimp only
       rw [ite_eq_left (List.any_eq_true.mpr ⟨p, hp, decide_eq_true hpr⟩)]
 
-/-- **What the node publishes**: its three parts exist, and are not all empty. -/
+/-- **What the node publishes**: its four parts exist, and are not all empty. -/
 theorem published_ok {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims}
-    (h : OutputHeld children rawXmss rawSphincs blobs output) :
-    (output.requested.all (·.Sorted)) = true ∧ ∃ xmss sphincs root,
+    (hl : rawLeanPcs.length ≤ LeanPcs.maxClaimsPerStatement)
+    (h : OutputHeld children rawXmss rawSphincs rawLeanPcs blobs output) :
+    (output.requested.all (·.Sorted)) = true ∧ ∃ xmss sphincs leanPcs root,
       publishedDaRoot children blobs (output.requested.map (·.daCommitment)) = .ok root ∧
       published LeanXmssClaim.key
         ((sortDedup (fun (pk, message, _) ↦ LeanXmssClaim.key (pk, message)) rawXmss).map
@@ -308,7 +311,9 @@ theorem published_ok {children : List (AggregateClaims × AggregateProof)}
         ((sortDedup (fun (pk, message, _) ↦ LeanSphincsClaim.key (pk, message)) rawSphincs).map
           fun (pk, message, _) ↦ (pk, message))
         (children.map (·.1.sphincs)) (output.requested.map (·.sphincs)) = .ok sphincs ∧
-      ¬ (xmss = [] ∧ sphincs = [] ∧ root = none) := by
+      published (·.toList) (LeanPcs.statement (rawLeanPcs.map (·.claim))).toList
+        (children.map (·.1.leanPcs)) (output.requested.map (·.leanPcs)) = .ok leanPcs ∧
+      ¬ (xmss = [] ∧ sphincs = [] ∧ leanPcs = [] ∧ root = none) := by
   cases output with
   | all =>
     refine ⟨rfl, ?_⟩
@@ -325,34 +330,40 @@ theorem published_ok {children : List (AggregateClaims × AggregateProof)}
         (List.mem_append_right _ (List.mem_flatten_of_mem hl hx)))
     cases blobs with
     | some matrix =>
-      exact ⟨_, _, some (bytesOfDigest matrix.commitment), rfl, rfl, rfl, fun e ↦ by cases e.2.2⟩
+      exact ⟨_, _, _, some (bytesOfDigest matrix.commitment), rfl, rfl, rfl, rfl, fun e ↦ by
+        cases e.2.2.2⟩
     | none =>
-      refine ⟨_, _, (children.find? (·.1.daCommitment.isSome)).bind (·.1.daCommitment), rfl, rfl,
-        rfl, fun e ↦ ?_⟩
-      rcases h with h | h | h | ⟨p, hp, hne⟩
+      refine ⟨_, _, _, (children.find? (·.1.daCommitment.isSome)).bind (·.1.daCommitment), rfl,
+        rfl, rfl, rfl, fun e ↦ ?_⟩
+      rcases h with h | h | h | h | ⟨p, hp, hne⟩
       · exact hraw h e.1
       · exact hraw h e.2.1
+      · exact sortDedup_ne_nil _ (List.append_ne_nil_of_left_ne_nil (statement_ne_nil
+          (fun e ↦ h (List.map_eq_nil_iff.mp e)) (by rwa [List.length_map])) _) e.2.2.1
       · exact h rfl
       · refine hne ?_
-        obtain ⟨⟨xmss, sphincs, root⟩, proof⟩ := p
+        obtain ⟨⟨xmss, sphincs, leanPcs, root⟩, proof⟩ := p
         have h1 : xmss = [] := by_contra fun hn ↦
           hchild (List.mem_map_of_mem (f := fun p ↦ p.1.xmss) hp) hn e.1
         have h2 : sphincs = [] := by_contra fun hn ↦
           hchild (List.mem_map_of_mem (f := fun p ↦ p.1.sphincs) hp) hn e.2.1
-        have h3 : root = none := by
+        have h3 : leanPcs = [] := by_contra fun hn ↦
+          hchild (List.mem_map_of_mem (f := fun p ↦ p.1.leanPcs) hp) hn e.2.2.1
+        have h4 : root = none := by
           by_contra hn
           have hs : (children.find? (·.1.daCommitment.isSome)).isSome := List.find?_isSome.mpr
             ⟨_, hp, Option.isSome_iff_ne_none.mpr hn⟩
           obtain ⟨q, hq⟩ := Option.isSome_iff_exists.mp hs
           have hd := List.find?_some hq
-          have := e.2.2
+          have := e.2.2.2
           rw [hq, Option.bind_some] at this
           rw [this] at hd
           cases hd
-        rw [h1, h2, h3]
+        rw [h1, h2, h3, h4]
   | only claims =>
-    obtain ⟨hs, hne, hx, hp, hd⟩ := h
-    have hs' := Bool.and_eq_true_iff.mp hs
+    obtain ⟨hs, hne, hx, hp, ho, hd⟩ := h
+    obtain ⟨hs', hso⟩ := Bool.and_eq_true_iff.mp hs
+    have hs' := Bool.and_eq_true_iff.mp hs'
     obtain ⟨xmss, hx⟩ := published_only (raw := (sortDedup (fun (pk, message, _) ↦
         LeanXmssClaim.key (pk, message)) rawXmss).map fun (pk, message, _) ↦ (pk, message))
       (children := children.map (·.1.xmss)) LeanXmssClaim.key_injective fun c hc ↦
@@ -363,12 +374,15 @@ theorem published_ok {children : List (AggregateClaims × AggregateProof)}
       (children := children.map (·.1.sphincs)) LeanSphincsClaim.key_injective fun c hc ↦
         (List.mem_append.mp (hp c hc)).elim (fun h ↦ List.mem_append_left _
           ((mem_claims_sortDedup LeanSphincsClaim.key_injective).mpr h)) (List.mem_append_right _)
-    refine ⟨hs, xmss, sphincs, claims.daCommitment, ?_, hx, hp, fun e ↦ hne ?_⟩
+    obtain ⟨leanPcs, ho⟩ := published_only (children := children.map (·.1.leanPcs))
+      statement_key_injective ho
+    refine ⟨hs, xmss, sphincs, leanPcs, claims.daCommitment, ?_, hx, hp, ho, fun e ↦ hne ?_⟩
     · exact publishedDaRoot_only hd
-    · obtain ⟨a, b, c⟩ := claims
+    · obtain ⟨a, b, o, c⟩ := claims
       obtain rfl : xmss = a := published_eq hs'.1 hx
       obtain rfl : sphincs = b := published_eq hs'.2 hp
-      rw [e.1, e.2.1, show c = none from e.2.2]
+      obtain rfl : leanPcs = o := published_eq hso ho
+      rw [e.1, e.2.1, e.2.2.1, show c = none from e.2.2.2]
 
 private theorem exists_of_guard {ε β : Type} {c : Prop} [Decidable c] {e : ε}
     {f : PUnit → Except ε β} (hc : c) (h : ∃ b, f ⟨⟩ = .ok b) :
@@ -385,8 +399,8 @@ private theorem exists_of_bind {ε α β : Type} {x : Except ε α} {f : α → 
   rw [hx]
   exact h
 
-theorem nodeWeight_mono {n b x x' s s' c : ℕ} (hx : x' ≤ x) (hs : s' ≤ s)
-    (h : nodeWeight n b x s c ≤ nodeBudget) : nodeWeight n b x' s' c ≤ nodeBudget := by
+theorem nodeWeight_mono {n b x x' s s' o c : ℕ} (hx : x' ≤ x) (hs : s' ≤ s)
+    (h : nodeWeight n b x s o c ≤ nodeBudget) : nodeWeight n b x' s' o c ≤ nodeBudget := by
   unfold nodeWeight at h ⊢
   omega
 
@@ -394,25 +408,27 @@ theorem nodeWeight_mono {n b x x' s s' c : ℕ} (hx : x' ≤ x) (hs : s' ≤ s)
 theorem assemble_accepts {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims} {logInvRate : Nat}
-    (h : HonestRequest children rawXmss rawSphincs blobs output logInvRate) :
-    ∃ node, assemble children rawXmss rawSphincs blobs output logInvRate = .ok node := by
-  obtain ⟨hrequested, xmss, sphincs, root, hroot, hx, hs, hne⟩ := published_ok h.output_held
+    (h : HonestRequest children rawXmss rawSphincs rawLeanPcs blobs output logInvRate) :
+    ∃ node, assemble children rawXmss rawSphincs rawLeanPcs blobs output logInvRate = .ok node := by
+  obtain ⟨hrequested, xmss, sphincs, leanPcs, root, hroot, hx, hs, ho, hne⟩ :=
+    published_ok h.leanPcs_claims h.output_held
   have hread := fun p hp ↦ child_read (h.children_verify p hp)
   obtain ⟨read, hm⟩ := mapM_child_ok (iv := deployedIv Guest.guestProgram)
-    fun p hp ↦ (hread p hp).2.2.2
+    fun p hp ↦ (hread p hp).2.2
   unfold assemble
   refine exists_of_guard h.rate (exists_of_guard h.recursions (exists_of_bind hroot
     (exists_of_guard (List.all_eq_true.mpr fun p hp ↦ (hread p hp).1)
-    (exists_of_guard hrequested
+    (exists_of_guard hrequested (exists_of_guard h.leanPcs_claims
     (exists_of_guard (nodeWeight_mono (length_sortDedup _ _) (length_sortDedup _ _) h.budget)
-    (exists_of_bind hx (exists_of_bind hs (exists_of_guard_not hne
+    (exists_of_bind hx (exists_of_bind hs (exists_of_bind ho (exists_of_guard_not hne
     (exists_of_guard (List.all_eq_true.mpr fun p hp ↦ decide_eq_true (hread p hp).2.1)
-    (exists_of_guard (List.all_eq_true.mpr fun p hp ↦ (hread p hp).2.2.1)
     (exists_of_guard (Bool.and_eq_true_iff.mpr
       ⟨List.all_eq_true.mpr fun x hx ↦ h.xmss_verify x (mem_of_mem_sortDedup _ hx),
         List.all_eq_true.mpr fun x hx ↦ h.sphincs_verify x (mem_of_mem_sortDedup _ hx)⟩)
-    ?_)))))))))))
+    (exists_of_guard (List.all_eq_true.mpr h.leanPcs_verify)
+    ?_)))))))))))))
   dsimp only
   rw [hm]
   exact ⟨_, rfl⟩
@@ -444,9 +460,10 @@ theorem publishedDaRoot_eq {children : List (AggregateClaims × AggregateProof)}
 theorem assemble_only {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {wanted : AggregateClaims} {logInvRate : Nat}
     {claims : AggregateClaims} {node : NodeStatement} {witness : NodeWitness}
-    (h : assemble children rawXmss rawSphincs blobs (.only wanted) logInvRate =
+    (h : assemble children rawXmss rawSphincs rawLeanPcs blobs (.only wanted) logInvRate =
       .ok (claims, node, witness)) : claims = wanted := by
   unfold assemble at h
   obtain ⟨-, h⟩ := ok_guard h
@@ -454,9 +471,10 @@ theorem assemble_only {children : List (AggregateClaims × AggregateProof)}
   obtain ⟨daRoot, hda, h⟩ := ok_bind h
   obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨hsorted, h⟩ := ok_guard h
-  obtain ⟨-, h⟩ := ok_guard h
+  iterate 2 obtain ⟨-, h⟩ := ok_guard h
   obtain ⟨xmss, hx, h⟩ := ok_bind h
   obtain ⟨sphincs, hs, h⟩ := ok_bind h
+  obtain ⟨leanPcs, ho, h⟩ := ok_bind h
   obtain ⟨-, h⟩ := ok_guard_not h
   iterate 3 obtain ⟨-, h⟩ := ok_guard h
   cases hm : children.mapM fun (claims, proof) ↦
@@ -465,21 +483,23 @@ theorem assemble_only {children : List (AggregateClaims × AggregateProof)}
   | some read =>
     simp only [hm] at h
     cases h
-    have hs' := Bool.and_eq_true_iff.mp (show wanted.Sorted = true from hsorted)
-    rw [published_eq hs'.1 hx, published_eq hs'.2 hs, publishedDaRoot_eq hda]
+    obtain ⟨hs', hso⟩ := Bool.and_eq_true_iff.mp (show wanted.Sorted = true from hsorted)
+    have hs' := Bool.and_eq_true_iff.mp hs'
+    rw [published_eq hs'.1 hx, published_eq hs'.2 hs, published_eq hso ho, publishedDaRoot_eq hda]
 
 /-- **An honest request gives a node the completeness of the guest's prover covers**: of children
-the aggregate verifier accepts, raw signatures that verify and blobs whose rows are codewords,
-within the limits, `assemble` gives a node, it is a `GuestChoice.Valid`, and it publishes the
+the aggregate verifier accepts, raw signatures and leanPCS opening proofs that verify and blobs
+whose rows are codewords, within the limits, `assemble` gives a node, it is a `GuestChoice.Valid`, and it publishes the
 requested claims, where some are requested. -/
 theorem honest_request {children : List (AggregateClaims × AggregateProof)}
     {rawXmss : List (LeanXmss.PublicKey × HashSig.Message × LeanXmss.Signature)}
     {rawSphincs : List (Sphincs.PublicKey × HashSig.Message × Sphincs.Signature)}
+    {rawLeanPcs : List OpenedLeanPcsClaim}
     {blobs : Option BlobMatrix} {output : OutputClaims} {logInvRate : Nat}
-    (h : HonestRequest children rawXmss rawSphincs blobs output logInvRate)
+    (h : HonestRequest children rawXmss rawSphincs rawLeanPcs blobs output logInvRate)
     (hb : ∀ matrix ∈ blobs, matrix.IsCodewords) :
     ∃ claims node witness,
-      assemble children rawXmss rawSphincs blobs output logInvRate = .ok (claims, node, witness) ∧
+      assemble children rawXmss rawSphincs rawLeanPcs blobs output logInvRate = .ok (claims, node, witness) ∧
       (Guest.Completeness.GuestChoice.mk node witness logInvRate).Valid ∧
       ∀ wanted, output = .only wanted → claims = wanted := by
   obtain ⟨⟨claims, node, witness⟩, ha⟩ := assemble_accepts h
