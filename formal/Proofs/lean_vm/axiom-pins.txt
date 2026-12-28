@@ -1,7 +1,8 @@
 # The lean_vm theorems whose axioms check-all.sh checks from outside the build
 # (tools/axiom-footprint.sh), the end theorems among them. A theorem that takes the checks of the guest's placed
 # functions (`GuestChecks`) is refused: list its restatement in LeanVM/Checked.lean.
-LeanVM.theorems_hold
+# NAME=STATEMENT@MODULE also checks that NAME states the constant STATEMENT of MODULE.
+LeanVM.theorems_hold=Security.Theorems@Security.Theorems
 LeanVM.Aggregate.aggregateKnowledgeSoundness_of
 LeanVM.knowledgeSoundness_holds_vcv
 LeanVM.soundnessRpmAS_le_statement

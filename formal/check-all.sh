@@ -431,16 +431,24 @@ lean_sig_asm() {
     NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
     NativeRustcArm.Hasher.Hash.hash_spec \
     NativeRustcArm.XmssVerifier.verify_correct NativeRustcArm.XmssVerifier.verify_confined
-  axioms Proofs/lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
+  axioms Proofs/lean_sig_asm SphincsAsm.X64 \
+    SphincsAsm.X64.theorems_hold=SphincsAsm.Statement.X64.Theorems@Bridge.SphincsAsm.Statement.X64 \
+    SphincsAsm.X64.linkedElfVerifyConfined=SphincsAsm.Statement.BinaryX64.LinkedElfVerifyConfined@Bridge.SphincsAsm.Statement.BinaryX64 \
     SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
     NativeRustcX64.SphincsVerifier.verify_confined
-  axioms Proofs/lean_sig_asm SphincsAsm.Arm SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined \
+  axioms Proofs/lean_sig_asm SphincsAsm.Arm \
+    SphincsAsm.Arm.theorems_hold=SphincsAsm.Statement.Arm.Theorems@Bridge.SphincsAsm.Statement.Arm \
+    SphincsAsm.Arm.linkedElfVerifyConfined=SphincsAsm.Statement.BinaryArm.LinkedElfVerifyConfined@Bridge.SphincsAsm.Statement.BinaryArm \
     SphincsAsm.Arm.verifyConfined_iff_verifyCorrect NativeRustcArm.SphincsVerifier.verify_correct \
     NativeRustcArm.SphincsVerifier.verify_confined
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.X64 SphincsAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_sig_asm SphincsAsm.Witness.Arm SphincsAsm.Witness.Arm.hypotheses_hold_together
-  axioms Proofs/lean_sig_asm XmssAsm.X64 XmssAsm.X64.theorems_hold XmssAsm.X64.linkedElfVerifyConfined
-  axioms Proofs/lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
+  axioms Proofs/lean_sig_asm XmssAsm.X64 \
+    XmssAsm.X64.theorems_hold=XmssAsm.Statement.X64.Theorems@Bridge.XmssAsm.Statement.X64 \
+    XmssAsm.X64.linkedElfVerifyConfined=XmssAsm.Statement.BinaryX64.LinkedElfVerifyConfined@Bridge.XmssAsm.Statement.BinaryX64
+  axioms Proofs/lean_sig_asm XmssAsm.Arm \
+    XmssAsm.Arm.theorems_hold=XmssAsm.Statement.Arm.Theorems@Bridge.XmssAsm.Statement.Arm \
+    XmssAsm.Arm.linkedElfVerifyConfined=XmssAsm.Statement.BinaryArm.LinkedElfVerifyConfined@Bridge.XmssAsm.Statement.BinaryArm
   axioms Proofs/lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   fast_check Proofs/lean_sig_asm
@@ -487,10 +495,12 @@ lean_vm_asm() {
   Proofs/lean_vm_asm/ingest/faithful.sh || fail "lean_vm_asm: an ingested program is not rustc's (faithful.sh)"
   axioms Proofs/lean_vm_asm NativeVm.Equiv.Verify NativeVm.Equiv.verify_eq
   axioms Proofs/lean_vm_asm VmAsm.X64 NativeRustcVmX64.VmVerifier.verify_correct NativeRustcVmX64.VmVerifier.verify_confined \
-    VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
+    VmAsm.X64.theorems_hold=VmAsm.Statement.X64.Theorems@Bridge.VmAsm.Statement.X64 \
+    VmAsm.X64.linkedElfVerifyConfined=VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined@Bridge.VmAsm.Statement.BinaryX64 \
     VmAsm.X64.verifyConfined_iff_verifyCorrect
   axioms Proofs/lean_vm_asm VmAsm.Arm NativeRustcVmArm.VmVerifier.verify_correct NativeRustcVmArm.VmVerifier.verify_confined \
-    VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
+    VmAsm.Arm.theorems_hold=VmAsm.Statement.Arm.Theorems@Bridge.VmAsm.Statement.Arm \
+    VmAsm.Arm.linkedElfVerifyConfined=VmAsm.Statement.BinaryArm.LinkedElfVerifyConfined@Bridge.VmAsm.Statement.BinaryArm \
     VmAsm.Arm.verifyConfined_iff_verifyCorrect
   axioms Proofs/lean_vm_asm VmAsm.Witness.X64 VmAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_vm_asm VmAsm.Witness.Arm VmAsm.Witness.Arm.hypotheses_hold_together

@@ -83,8 +83,52 @@ import ClosedFacts
 instance theFacts [Nonempty Nat] : Facts := ⟨rfl⟩
 LEAN
 
+# End theorems and what they state (`NAME=STATEMENT@MODULE`): honest ones; a root with the same text whose name for the
+# statement a proof module captures, by a declaration that `#check` prints as the statement's or by a macro; ones with a
+# hypothesis; and the statement's name declared elsewhere.
+cat > PinStatement.lean <<'LEAN'
+structure Stmt.Theorems (n : Nat) : Prop where
+  holds : n = 3
+def Stmt.Linked (b : Bool) (n : Nat) : Prop := (b || !b) = true ∧ n = n
+LEAN
+root='theorem Proj.theorems_hold : Stmt.Theorems (n := 3) := ⟨rfl⟩
+theorem Proj.linked (b : Bool) (n : Nat) : Stmt.Linked b n := ⟨by cases b <;> rfl, rfl⟩
+/-- info: Proj.theorems_hold : Stmt.Theorems 3 -/
+#guard_msgs in
+#check @Proj.theorems_hold'
+printf 'import PinStatement\n%s\n' "$root" > PinHonest.lean
+cat > PinDecoy.lean <<'LEAN'
+import Lean
+import PinStatement
+structure Proj.Stmt.Theorems (n : Nat) : Prop where
+  holds : n = n
+@[app_unexpander Proj.Stmt.Theorems]
+def Proj.unexpand : Lean.PrettyPrinter.Unexpander
+  | `($_ $a) => `($(Lean.mkIdent `Stmt.Theorems) $a)
+  | _ => throw ()
+LEAN
+printf 'import PinDecoy\n%s\n' "$root" > PinCaptured.lean
+cat > PinMacro.lean <<'LEAN'
+import PinDecoy
+macro_rules
+  | `(_root_.Stmt.Theorems (n := $a)) => `(_root_.Proj.Stmt.Theorems $a)
+LEAN
+printf 'import PinMacro\n%s\n' "${root/: Stmt.Theorems/: _root_.Stmt.Theorems}" > PinRewritten.lean
+cat > PinHypothesis.lean <<'LEAN'
+import PinStatement
+theorem assumed (h : False) : Stmt.Theorems 4 := h.elim
+theorem assumedInside (h : False) : Stmt.Theorems (h.elim) := h.elim
+theorem partly (b : Bool) : Stmt.Linked b 0 := ⟨by cases b <;> rfl, rfl⟩
+theorem weaker : Stmt.Theorems 4 ∨ True := .inr trivial
+LEAN
+cat > PinElsewhere.lean <<'LEAN'
+def Stmt.Theorems (n : Nat) : Prop := n = n
+theorem Proj.theorems_hold : Stmt.Theorems 3 := rfl
+LEAN
+
 for module in AxiomControlSource AxiomControlTargets AxiomControlChanged AxiomControlHidden AxiomControlClean \
-    ClosedFacts ClosedInstance ClosedSecond ClosedAlias ClosedParent ClosedArgument; do
+    ClosedFacts ClosedInstance ClosedSecond ClosedAlias ClosedParent ClosedArgument \
+    PinStatement PinHonest PinDecoy PinCaptured PinMacro PinRewritten PinHypothesis PinElsewhere; do
   lean -o "$module.olean" "$module.lean"
 done
 
@@ -144,6 +188,31 @@ grep -F "unknown instance 'theFacts'" check.out
 expect_status 1 ClosedInstance --closed Missing theFacts closed
 grep -F "unknown class 'Missing'" check.out
 expect_status 2 ClosedInstance --closed Facts
+
+# `NAME=STATEMENT@MODULE`: the statement's own constant, with no hypothesis beside its arguments.
+theorems=Proj.theorems_hold=Stmt.Theorems@PinStatement
+expect_status 0 PinHonest $theorems Proj.linked=Stmt.Linked@PinStatement
+grep -Fx "'Proj.theorems_hold' states 'Stmt.Theorems' of PinStatement" check.out
+grep -Fx "'Proj.linked' states 'Stmt.Linked' of PinStatement" check.out
+grep -Fx "'Proj.theorems_hold' does not depend on any axioms" check.out
+for captured in PinCaptured PinRewritten; do
+  expect_status 0 $captured Proj.theorems_hold
+  expect_status 1 $captured $theorems
+  grep -F "Proj.theorems_hold states 'Proj.Stmt.Theorems' of PinDecoy, not 'Stmt.Theorems' of PinStatement" check.out
+done
+for hypothesis in assumed assumedInside weaker; do
+  expect_status 1 PinHypothesis $hypothesis=Stmt.Theorems@PinStatement
+done
+expect_status 1 PinHypothesis partly=Stmt.Linked@PinStatement
+grep -F "partly does not state 'Stmt.Linked'" check.out
+expect_status 1 PinElsewhere $theorems
+grep -F "states 'Stmt.Theorems' of PinElsewhere, not 'Stmt.Theorems' of PinStatement" check.out
+expect_status 1 PinHonest missing=Stmt.Theorems@PinStatement
+grep -F "unknown declaration 'missing'" check.out
+for malformed in Proj.linked= Proj.linked=Stmt.Linked =Stmt.Linked@PinStatement Proj.linked=@PinStatement \
+    Proj.linked=Stmt.Linked@ 'Proj.*=Stmt.Linked@PinStatement'; do
+  expect_status 2 PinHonest "$malformed"
+done
 
 expect_status 2 AxiomControlTargets
 grep -F 'usage: axiom-footprint.sh' check.out
