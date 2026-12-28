@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.Sym
+public import Elf.X64.Returns
 public import Elf.X64.RepMovs
 public import Elf.X64.Frame
 
@@ -10,7 +11,7 @@ public import Elf.X64.Frame
 The soundness theorem's axioms; `push`/`pop`, 8-bit and 32-bit register writes, `bswap`,
 `cmp`/`setb`/`cmovb`, shifts and `shrd` by `%cl`, a rotation, a store read back by `movzbl`, and
 `ret` to the address popped; the carry of a shift by a literal, a load at a `cmov`-chosen
-address.
+address. The axioms of the contract that states the return (`Elf.X64.Returns`).
 -/
 
 namespace NativeRustcX64.Sym.Test.Small
@@ -113,5 +114,29 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
 /-- info: 'NativeRustcX64.Eventually.dfKept' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms NativeRustcX64.Eventually.dfKept
+
+/-- info: 'NativeRustcX64.SpecIn.of_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.SpecIn.of_spec
+
+/-- info: 'NativeRustcX64.RunsUntilExit.of_confine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.RunsUntilExit.of_confine
+
+/-- info: 'NativeRustcX64.SpecIn.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.SpecIn.spec
+
+/-- info: 'NativeRustcX64.not_runsUntilExit_of_inside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.not_runsUntilExit_of_inside
+
+/-- info: 'NativeRustcX64.Placed.confineTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.Placed.confineTo
+
+/-- info: 'NativeRustcX64.Host.label_confineTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.Host.label_confineTo
 
 end NativeRustcX64.Sym.Test.Small

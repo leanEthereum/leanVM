@@ -77,7 +77,7 @@ confined correctness, write framing and AAPCS64 ABI preservation of `xmss_verify
 def VerifyConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState verifyCodes →
+    ¬ Inside verifyCodes (retOf initState) →
     StackOk initState xmssStackSize →
     ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState xmssStackSize →
     ReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState xmssStackSize →
@@ -91,7 +91,7 @@ def VerifyConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -105,7 +105,7 @@ confined correctness, write framing and AAPCS64 ABI preservation of `xmss_verify
 def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes) →
+    ¬ Inside (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes) (retOf initState) →
     StackOk initState wrapperStackSize →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
     WrapperReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState →
@@ -119,7 +119,7 @@ def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -132,13 +132,13 @@ def WrapperBoolConfinedOn [NativeRustcArm.Host] : Prop :=
 `xmss_verify_checked` returns the error code of invalid arguments and changes no memory. -/
 def WrapperCheckedInvalidOn [NativeRustcArm.Host] : Prop :=
   ∀ (initState : MachineData) (errCode : Nat),
-    RetOutside initState [NativeRustcArm.Wrapper.XmssChecked.code] →
+    ¬ Inside [NativeRustcArm.Wrapper.XmssChecked.code] (retOf initState) →
     checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode →
     let confinedState := { initState with dmem := restrictMemory initState.dmem [] }
     (∀ addr, confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.XmssChecked.code]
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -152,7 +152,7 @@ hypotheses: the confined correctness, write framing and AAPCS64 ABI preservation
 def WrapperCheckedValidConfinedOn [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
-    RetOutside initState (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes) →
+    ¬ Inside (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes) (retOf initState) →
     checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none →
@@ -169,7 +169,7 @@ def WrapperCheckedValidConfinedOn [NativeRustcArm.Host] : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧

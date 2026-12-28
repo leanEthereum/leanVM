@@ -34,11 +34,10 @@ inevitably reaches the return address `retOf m` in a state `m'` with `Q m m'`.
 
 `Eventually` may stop at any state whose PC is `retOf m` and that `Q` accepts, before the function
 returns: at the entry when X30 holds `entry`, and after some instructions when X30 holds the
-address of a later instruction of the function. So `retOf m ≠ entry` excludes only a stop at step
-0. An end theorem whose conclusion should mean that the function ran and returned assumes that the
-return address lies outside the placed code of the function and of every function it runs. The
-x86-64 `Spec` also asks that RSP be 8 above its value at entry, which a stop at the entry cannot
-meet. -/
+address of a later instruction of the function. The contract alone does not say that the function
+ran and returned. An end theorem says it with `RunsUntilExit` (`Bridge.Elf.Arm.Returns`), under the
+premise that the return address is outside the code of the function and of every function it
+runs. -/
 def Spec [NativeRustcArm.Host] (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧ Q m st.data)

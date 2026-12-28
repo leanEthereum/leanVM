@@ -5,6 +5,7 @@ public import Bridge.SphincsAsm.Statement.Decode
 public import Bridge.Native.Sphincs.Layout
 public import Bridge.Elf.Arm.Host
 public import Bridge.Elf.Arm.Basic
+public import Bridge.Elf.Arm.Returns
 public import Bridge.Elf.Arm.Data
 public import Bridge.Elf.ReadRegions
 public import Bridge.Elf.Arm.Spec.Mem
@@ -33,6 +34,13 @@ The end theorem is `SphincsAsm.Arm.theorems_hold : Theorems`, proved in
 Statement-only module defining `VerifyCorrect`, `VerifyConfined`, and `Theorems` for the
 AArch64 `sphincs_verify` assembly over `NativeRustcArm.Host`. Imports no proof or `Sym`
 modules.
+
+Each statement assumes that the return address, X30 at the entry, is outside the code the call
+runs (`¬ Inside Fs (retOf initState)`, which a return address in the caller's own code meets), and
+concludes `RunsUntilExit Fs post entryState` (`Bridge.Elf.Arm.Returns`): every execution from the
+entry stays at directives of the functions `Fs` until its first state outside them, and that state
+is at the return address and satisfies `post`. So the conclusion describes the state after the
+return, and no state that the run passes before it. Without the premise the conclusion is false.
 -/
 
 @[expose] public section
@@ -75,21 +83,15 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
     Apart addr bytes.length (stackBottom initState sphincsStackSize) stackSpan
 
-/-- The return address of `m` (X30) is outside the placed code of every function of `Fs`: wherever
-the program holds one of them, none of its directives is at that address. The machine's program
-counter is at a directive of these functions until they return, so a run from an entry that
-reaches the return address has left them: it did not stop at the entry or at a later instruction
-of the function (`NativeRustcArm.Spec`). A caller's return address lies in the caller's own code. -/
-def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
-  ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
-
 /-- The code that a call of `sphincs_verify` runs: its own and its eight callees'. -/
 abbrev verifyCodes : List (List Directive) :=
   [Sphincs.SphincsVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
     Common.Update.code, Common.Finalize.code, Common.Hash.code, Sphincs.WotsLeaf.code,
     Sphincs.TreeFold.code]
 
-/-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify`. -/
+/-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify`: entered
+with a return address outside `verifyCodes`, it stays in that code until it returns, with the
+verdict in X0. -/
 def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
@@ -106,7 +108,7 @@ def VerifyCorrect : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState verifyCodes)
+    (_hRet : ¬ Inside verifyCodes (retOf initState))
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -118,7 +120,7 @@ def VerifyCorrect : Prop :=
       initState sphincsStackSize)
     (_hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList
       initState sphincsStackSize),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -144,7 +146,7 @@ def VerifyConfined : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState verifyCodes)
+    (_hRet : ¬ Inside verifyCodes (retOf initState))
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -164,7 +166,7 @@ def VerifyConfined : Prop :=
       (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -198,7 +200,7 @@ def WrapperBoolConfined : Prop :=
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.Bool.code :: verifyCodes) (retOf initState))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
@@ -212,7 +214,7 @@ def WrapperBoolConfined : Prop :=
       (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Bool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -221,19 +223,20 @@ def WrapperBoolConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Wrapper.Bool.entryLabel⟩
 
-/-- Invalid pointer/length rejection by AArch64 `sphincs_verify_checked`, confined to empty data memory. -/
+/-- Invalid pointer/length rejection by AArch64 `sphincs_verify_checked`, confined to empty data memory: the
+run stays in the wrapper's own code until it returns the error code, and never enters `sphincs_verify`. -/
 def WrapperCheckedInvalid : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.Checked.code])
+    (_hRet : ¬ Inside [NativeRustcArm.Wrapper.Checked.code] (retOf initState))
     (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
     let confinedState := { initState with dmem := restrictMemory initState.dmem [] }
     (∀ addr, confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.Checked.code]
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -257,7 +260,7 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.Checked.code :: verifyCodes) (retOf initState))
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -274,7 +277,7 @@ def WrapperCheckedValidConfined : Prop :=
       (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Checked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
@@ -299,14 +302,14 @@ def WrapperBoolCorrect : Prop :=
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.Bool.code :: verifyCodes) (retOf initState))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Bool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -320,12 +323,12 @@ def WrapperCheckedInvalidCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.Checked.code])
+    (_hRet : ¬ Inside [NativeRustcArm.Wrapper.Checked.code] (retOf initState))
     (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.Checked.code]
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -349,7 +352,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.Checked.code :: verifyCodes) (retOf initState))
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -359,7 +362,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.Checked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
@@ -368,7 +371,9 @@ def WrapperCheckedValidCorrect : Prop :=
         Saved initState finalState.data)
       ⟨initState, label NativeRustcArm.Wrapper.Checked.entryLabel⟩
 
-/-- **The end theorems of the AArch64 leanSPHINCS machine-code verifier and bindings wrappers.** -/
+/-- **The end theorems of the AArch64 leanSPHINCS machine-code verifier and bindings wrappers.** Each
+says that the call returns: from the entry, with the return address outside the code it runs, every
+execution stays in that code until it leaves it at the return address in the state described. -/
 structure Theorems : Prop where
   verifyCorrect : VerifyCorrect
   verifyConfined : VerifyConfined

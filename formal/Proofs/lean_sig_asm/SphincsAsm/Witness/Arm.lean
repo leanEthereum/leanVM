@@ -71,10 +71,10 @@ private def retEnd : UInt64 :=
 
 -- Unfolding the eleven functions' programs to their last directive needs the deeper recursion.
 set_option maxRecDepth 100000 in
-/-- A state with the return address `retEnd` meets `RetOutside` for the nine core functions and both
-wrappers, each of which ends in an instruction. -/
+/-- The return address `retEnd` is outside the nine core functions and both wrappers, each of which
+ends in an instruction. -/
 private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) :
-    RetOutside s (Wrapper.Bool.code :: Wrapper.Checked.code :: verifyCodes) := by
+    ¬ Inside (Wrapper.Bool.code :: Wrapper.Checked.code :: verifyCodes) (retOf s) := by
   refine SphincsAsm.Arm.retOutside_of_end (retOf_ofInt _ s h) ?_
   simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
   exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
@@ -205,7 +205,7 @@ theorem hypotheses_hold_together :
       Placed Sphincs.TreeFold.code kT ∧ Placed Wrapper.Bool.code kB ∧ Placed Wrapper.Checked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s verifyCodes ∧ StackOk s sphincsStackSize ∧
+        ¬ Inside verifyCodes (retOf s) ∧ StackOk s sphincsStackSize ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem frameAddr frameBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
@@ -213,7 +213,7 @@ theorem hypotheses_hold_together :
         ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s (Wrapper.Bool.code :: verifyCodes) ∧ StackOk s wrapperStackSize ∧
+        ¬ Inside (Wrapper.Bool.code :: verifyCodes) (retOf s) ∧ StackOk s wrapperStackSize ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem frameAddr frameBytes s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
@@ -221,7 +221,7 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s (Wrapper.Checked.code :: verifyCodes) ∧
+        ¬ Inside (Wrapper.Checked.code :: verifyCodes) (retOf s) ∧
         Native.SphincsVerifier.checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec
           s.regs.X2.toBitVec s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = none ∧
         StackOk s wrapperStackSize ∧
@@ -231,7 +231,7 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec msgBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X4.toBitVec sigBytes.toList s) ∧
       (∃ (s : MachineData) (errCode : Nat),
-        RetOutside s [Wrapper.Checked.code] ∧
+        ¬ Inside [Wrapper.Checked.code] (retOf s) ∧
         Native.SphincsVerifier.checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec
           s.regs.X2.toBitVec s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = some errCode) := by
   obtain ⟨_, hV⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
@@ -255,13 +255,13 @@ theorem hypotheses_hold_together :
   have hfrN : (0x6b841 : BitVec 64).toNat + frameBytes.length ≤ 2 ^ 64 := by rw [frLen]; decide
   have hfrA : (0x6b841 : BitVec 64).toNat + frameBytes.length ≤ 0x70000000 - 19904 ∨
       0x70000000 ≤ (0x6b841 : BitVec 64).toNat := by rw [frLen]; decide
-  have hretV : RetOutside sv verifyCodes := fun F hF =>
-    retOutside sv rfl F (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hF))
-  have hretB : RetOutside sb (Wrapper.Bool.code :: verifyCodes) := fun F hF =>
-    retOutside sb rfl F ((List.mem_cons.mp hF).elim (fun h => h ▸ List.mem_cons_self)
+  have hretV : ¬ Inside verifyCodes (retOf sv) := fun h =>
+    retOutside sv rfl (h.mono fun _ hF => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hF))
+  have hretB : ¬ Inside (Wrapper.Bool.code :: verifyCodes) (retOf sb) := fun h =>
+    retOutside sb rfl (h.mono fun _ hF => (List.mem_cons.mp hF).elim (fun h => h ▸ List.mem_cons_self)
       fun h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h))
-  have hretC : RetOutside sc (Wrapper.Checked.code :: verifyCodes) := fun F hF =>
-    retOutside sc rfl F (List.mem_cons_of_mem _ hF)
+  have hretC : ¬ Inside (Wrapper.Checked.code :: verifyCodes) (retOf sc) := fun h =>
+    retOutside sc rfl (h.mono fun _ hF => List.mem_cons_of_mem _ hF)
   refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC, ?_, ?_, ?_, ?_⟩
   · refine ⟨pkV, msgV, sigV, sv, hretV, stackOk sv sv_dmem sv_sp _ (by decide), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
@@ -281,7 +281,8 @@ theorem hypotheses_hold_together :
     · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
     · exact wbuf sc sc_dmem sc_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
-  · exact ⟨si, 3, fun F hF => hretC F (by rw [List.mem_singleton.mp hF]; exact List.mem_cons_self), by
+  · exact ⟨si, 3, fun h => hretC (h.mono fun _ hF => by
+      rw [List.mem_singleton.mp hF]; exact List.mem_cons_self), by
       simp [si, Native.SphincsVerifier.checkedErrorCode]⟩
 
 /-- **The theorems of `SphincsAsm.Arm.theorems_hold` apply on the witness.** Every field of the end
@@ -294,17 +295,17 @@ theorem theorems_apply : True := by
     ⟨pk3, msg3, sig3, s3, c0, cv, c1, c2, c3, c4, c5, c6⟩,
     ⟨s4, e, r4, d1⟩⟩ := hypotheses_hold_together
   have t := SphincsAsm.Arm.theorems_hold
-  have h1 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+  have h1 : RunsUntilExit _ _ _ :=
     t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
   have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 a0 a1 a2 a3 a4 a5 a6
-  have h3 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+  have h3 : RunsUntilExit _ _ _ :=
     t.wrapperBoolCorrect hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
   have ⟨_, h4⟩ := t.wrapperBoolConfined hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 b0 b1 b2 b3 b4 b5 b6
-  have h5 : Eventually (step1 NativeRustcArm.Host.exe) _ _ :=
+  have h5 : RunsUntilExit _ _ _ :=
     t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
   have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 c0 cv c1 c2 c3 c4 c5 c6
   have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1
-  have h8 : Eventually (step1 NativeRustcArm.Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1
+  have h8 : RunsUntilExit _ _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1
   trivial
 
 end SphincsAsm.Witness.Arm

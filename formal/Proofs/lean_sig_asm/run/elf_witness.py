@@ -359,7 +359,7 @@ private def {p}_state : MachineData :=
 -- `rfl` unfolds the entry memory of the aliased layouts, which takes the deeper recursion.
 set_option maxRecDepth 100000 in
 private theorem {p}_premises :
-    RetOutside {p}_state {vc} ∧
+    ¬ Inside {vc} (retOf {p}_state) ∧
     StackOk {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem frameAddr frameBytes {p}_state sphincsStackSize ∧
@@ -398,7 +398,7 @@ private theorem {p}_premises :
     rw [hsp, hdmem]
     have hb := hstackLowB i (by simpa using hi)
     rw [hb]; rfl
-  have hRet : RetOutside {p}_state {vc} :=
+  have hRet : ¬ Inside {vc} (retOf {p}_state) :=
     SphincsAsm.Arm.retOutside_of_end (retOf_ofInt _ _ rfl) real_codes_end
   refine ⟨hRet, hStackOk, ?_, ?_, ?_, ?_, ?_⟩
 {ro(rc_vaddr, "", "hrcB", "real_rcAddr")}
@@ -408,7 +408,7 @@ private theorem {p}_premises :
 {inp("hx2", "hsigVecEq", "hsigB")}
 
 theorem {p}_correct :
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit {vc}
       (fun finalState ↦
         finalState.pc = retOf {p}_state ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
@@ -431,7 +431,7 @@ theorem {p}_confined :
       (frameAddr, frameSize)]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit {vc}
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if _root_.Sphincs.verify ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧

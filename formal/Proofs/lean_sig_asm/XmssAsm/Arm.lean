@@ -5,6 +5,7 @@ public import Bridge.XmssAsm.Statement.BinaryArm
 public import NativeRustcArm.Xmss
 public import NativeRustcArm.Wrapper.Xmss.Proof
 public import Elf.Arm.Frame
+public import Elf.Arm.Returns
 
 /-!
 # Root theorem witness for the AArch64 leanXMSS verifier
@@ -68,61 +69,126 @@ private theorem frame_dmemUnchanged {initDmem d₂ : Mem 64} {regs : List (BitVe
   | some b =>
     rw [hframe.sub p b hd0, NativeRustc.restrictMemory_sub initDmem regs p b hd0]
 
-/-- **The AArch64 leanXMSS machine-code end theorems hold.** -/
+/-- `xmss_verify` returns: `XmssVerifier.verify_correct` at the host confined to `verifyCodes`. -/
+private theorem verify_correct : VerifyCorrect := by
+  intro _ _ _ _ _ _ _ _ hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes
+    msgBytes sigBytes initState hRet hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  rw [framedContextBytes_eq] at hFramedContext
+  have h := @XmssVerifier.verify_correct (Host.confineTo verifyCodes) _ _ _ _ _ _ _
+    (hpVerify.confineTo (by mem_codes))
+    (hpMemcpy.confineTo (by mem_codes))
+    (hpMemset.confineTo (by mem_codes))
+    (hpKeccakF.confineTo (by mem_codes))
+    (hpUpdate.confineTo (by mem_codes))
+    (hpFinalize.confineTo (by mem_codes))
+    (hpHash.confineTo (by mem_codes))
+    pkBytes msgBytes sigBytes initState hStackOk
+    (by rw [Host.labels_confineTo]; exact hRoundConsts)
+    (by rw [Host.labels_confineTo]; exact hFramedContext) hPkBuf hMsgBuf hSigBuf
+  rw [Host.labels_confineTo] at h
+  exact RunsUntilExit.of_confine h fun _ hst => hst.1 ▸ hRet
+
+/-- `XmssVerifier.verify_confined` at the host confined to `verifyCodes`. -/
+private theorem verify_confined : VerifyConfined := by
+  intro _ _ _ _ _ _ _ _ hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes
+    msgBytes sigBytes initState hRet hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  rw [framedContextBytes_eq] at hFramedContext
+  have h := @XmssVerifier.verify_confined (Host.confineTo verifyCodes) _ _ _ _ _ _ _
+    (hpVerify.confineTo (by mem_codes))
+    (hpMemcpy.confineTo (by mem_codes))
+    (hpMemset.confineTo (by mem_codes))
+    (hpKeccakF.confineTo (by mem_codes))
+    (hpUpdate.confineTo (by mem_codes))
+    (hpFinalize.confineTo (by mem_codes))
+    (hpHash.confineTo (by mem_codes))
+    pkBytes msgBytes sigBytes initState hStackOk
+    (by rw [Host.labels_confineTo]; exact hRoundConsts)
+    (by rw [Host.labels_confineTo]; exact hFramedContext) hPkBuf hMsgBuf hSigBuf
+  rw [Host.labels_confineTo] at h
+  exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
+
+/-- `Wrapper.Xmss.verify_bool_confined` at the host confined to the wrapper and `verifyCodes`. -/
+private theorem bool_confined : WrapperBoolConfined := by
+  intro _ _ _ _ _ _ _ _ _ hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
+    initState hRet hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  rw [framedContextBytes_eq] at hFramedContext
+  have h := @Wrapper.Xmss.verify_bool_confined (Host.confineTo (Wrapper.XmssBool.code :: verifyCodes))
+    _ _ _ _ _ _ _ _
+    (hpBool.confineTo (by mem_codes))
+    (hpVerify.confineTo (by mem_codes))
+    (hpMemcpy.confineTo (by mem_codes))
+    (hpMemset.confineTo (by mem_codes))
+    (hpKeccakF.confineTo (by mem_codes))
+    (hpUpdate.confineTo (by mem_codes))
+    (hpFinalize.confineTo (by mem_codes))
+    (hpHash.confineTo (by mem_codes))
+    pkBytes msgBytes sigBytes initState hStackOk
+    (by rw [Host.labels_confineTo]; exact hRoundConsts)
+    (by rw [Host.labels_confineTo]; exact hFramedContext) hPkBuf hMsgBuf hSigBuf
+  rw [Host.labels_confineTo] at h
+  exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
+
+/-- `Wrapper.Xmss.verify_checked_invalid` at the host confined to the wrapper. -/
+private theorem checked_invalid : WrapperCheckedInvalid := by
+  intro _ _ hpChk initState hRet errCode hErr
+  have h := @Wrapper.Xmss.verify_checked_invalid (Host.confineTo [Wrapper.XmssChecked.code]) _
+    (hpChk.confineTo (by mem_codes)) initState errCode hErr
+  rw [Host.labels_confineTo] at h
+  exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
+
+/-- `Wrapper.Xmss.verify_checked_valid_confined` at the host confined to the wrapper and
+`verifyCodes`. -/
+private theorem checked_valid_confined : WrapperCheckedValidConfined := by
+  intro _ _ _ _ _ _ _ _ _ hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
+    initState hRet hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  rw [framedContextBytes_eq] at hFramedContext
+  have h := @Wrapper.Xmss.verify_checked_valid_confined
+    (Host.confineTo (Wrapper.XmssChecked.code :: verifyCodes)) _ _ _ _ _ _ _ _
+    (hpChk.confineTo (by mem_codes))
+    (hpVerify.confineTo (by mem_codes))
+    (hpMemcpy.confineTo (by mem_codes))
+    (hpMemset.confineTo (by mem_codes))
+    (hpKeccakF.confineTo (by mem_codes))
+    (hpUpdate.confineTo (by mem_codes))
+    (hpFinalize.confineTo (by mem_codes))
+    (hpHash.confineTo (by mem_codes))
+    pkBytes msgBytes sigBytes initState hValid hStackOk
+    (by rw [Host.labels_confineTo]; exact hRoundConsts)
+    (by rw [Host.labels_confineTo]; exact hFramedContext) hPkBuf hMsgBuf hSigBuf
+  rw [Host.labels_confineTo] at h
+  exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
+
+/-- **The AArch64 leanXMSS machine-code end theorems hold.** Each proof is the one of the function
+at the host confined to the functions the call runs, where a run cannot leave them before the
+return address (`RunsUntilExit.of_confine`). -/
 theorem theorems_hold : Theorems where
-  verifyCorrect := by
-    intro _ _ _ _ _ _ _ _ hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes
-      msgBytes sigBytes initState _ hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    exact XmssVerifier.verify_correct hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize
-      hpHash pkBytes msgBytes sigBytes initState hStackOk hRoundConsts hFramedContext hPkBuf
-      hMsgBuf hSigBuf
-  verifyConfined := by
-    intro _ _ _ _ _ _ _ _ hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes
-      msgBytes sigBytes initState _ hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    exact XmssVerifier.verify_confined hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize
-      hpHash pkBytes msgBytes sigBytes initState hStackOk hRoundConsts hFramedContext hPkBuf
-      hMsgBuf hSigBuf
-  wrapperBoolConfined := by
-    intro _ _ _ _ _ _ _ _ _ hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState _ hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    exact Wrapper.Xmss.verify_bool_confined hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  verifyCorrect := verify_correct
+  verifyConfined := verify_confined
+  wrapperBoolConfined := bool_confined
   wrapperBoolCorrect := by
     intro _ _ _ _ _ _ _ _ _ hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState _ hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    have ⟨_, hev⟩ := Wrapper.Xmss.verify_bool_confined hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+      initState hRet hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+    have ⟨_, hev⟩ := bool_confined hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
+      initState hRet hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+    refine RunsUntilExit.mono (RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hsavedRegs, hsp, _⟩⟩
     exact ⟨hpc, hx0, frame_sameOutside hframe hsame, ⟨hsavedRegs, hsp, frame_memKept hframe⟩⟩
-  wrapperCheckedInvalid := by
-    intro _ _ hpChk initState _ errCode hErr
-    exact Wrapper.Xmss.verify_checked_invalid hpChk initState errCode hErr
+  wrapperCheckedInvalid := checked_invalid
   wrapperCheckedInvalidCorrect := by
-    intro _ _ hpChk initState _ errCode hErr
-    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_invalid hpChk initState errCode hErr
-    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+    intro _ _ hpChk initState hRet errCode hErr
+    have ⟨_, hev⟩ := checked_invalid hpChk initState hRet errCode hErr
+    refine RunsUntilExit.mono (RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hdmem, ⟨hsavedRegs, hsp, _⟩⟩
     have hd1 : d₁' = NativeRustc.restrictMemory initState.dmem [] := hdmem
     subst hd1
     exact ⟨hpc, hx0, frame_dmemUnchanged hframe, ⟨hsavedRegs, hsp, frame_memKept hframe⟩⟩
-  wrapperCheckedValidConfined := by
-    intro _ _ _ _ _ _ _ _ _ hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState _ hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    exact Wrapper.Xmss.verify_checked_valid_confined hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+  wrapperCheckedValidConfined := checked_valid_confined
   wrapperCheckedValidCorrect := by
     intro _ _ _ _ _ _ _ _ _ hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState _ hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    rw [framedContextBytes_eq] at hFramedContext
-    have ⟨_, hev⟩ := Wrapper.Xmss.verify_checked_valid_confined hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
-      initState hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
-    refine Eventually.mono (Eventually.frame_restrict hev) ?_
+      initState hRet hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+    have ⟨_, hev⟩ := checked_valid_confined hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash pkBytes msgBytes sigBytes
+      initState hRet hValid hStackOk hRoundConsts hFramedContext hPkBuf hMsgBuf hSigBuf
+    refine RunsUntilExit.mono (RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hsavedRegs, hsp, _⟩⟩
     exact ⟨hpc, hx0, frame_sameOutside hframe hsame, ⟨hsavedRegs, hsp, frame_memKept hframe⟩⟩
 
@@ -164,10 +230,11 @@ theorem linkedElfVerifyConfined (mode : WrapperMode) : LinkedElfVerifyConfined m
 
 variable [NativeRustcArm.Host] in
 /-- The address after the program's last directive is outside the placed code of every function
-that ends in an instruction: a state whose return address it is meets `RetOutside`. -/
+that ends in an instruction: a return address there is outside them. -/
 theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
     (hm : retOf m = NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length)
-    (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) : RetOutside m Fs := by
+    (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) : ¬ Inside Fs (retOf m) := by
+  refine not_inside_iff.mpr ?_
   intro F hF k ⟨⟨t, ht⟩, _⟩ j hj heq
   obtain ⟨i, hi⟩ := hFs F hF
   rw [hm] at heq
@@ -194,6 +261,20 @@ theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
   dsimp only at hs
   omega
 
+variable [NativeRustcArm.Host] in
+/-- **The premise on the return address is needed.** With the return address at a directive of
+`xmss_verify_checked`, such as its second instruction, which a run from the entry reaches after one
+step, the premise of `WrapperCheckedInvalidCorrect` fails, and no run from any state stays in the
+wrapper until it leaves it at that address, whatever else the conclusion asks. -/
+theorem checked_ret_inside {kChk : Nat} (hp : Placed Wrapper.XmssChecked.code kChk) {m : MachineData}
+    {j : Nat} (hj : j < Wrapper.XmssChecked.code.length) (hret : retOf m = Host.addrOf (kChk + j)) :
+    Inside [Wrapper.XmssChecked.code] (retOf m) ∧
+      ∀ (post : MachineState → Prop) (s : MachineState),
+        ¬ RunsUntilExit [Wrapper.XmssChecked.code] (fun st ↦ st.pc = retOf m ∧ post st) s :=
+  have h : Inside [Wrapper.XmssChecked.code] (retOf m) :=
+    ⟨_, List.mem_singleton_self _, kChk, hp, j, hj, hret⟩
+  ⟨h, fun _ _ => not_runsUntilExit_of_inside h⟩
+
 end XmssAsm.Arm
 
 /-- info: 'XmssAsm.Arm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -205,3 +286,7 @@ end XmssAsm.Arm
 #print axioms XmssAsm.Arm.linkedElfVerifyConfined
 
 end
+
+/-- info: 'XmssAsm.Arm.checked_ret_inside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms XmssAsm.Arm.checked_ret_inside

@@ -70,13 +70,13 @@ theorem theorems_hold :
     have ⟨_, hev⟩ := NativeRustcArm.Wrapper.verify_bool_confined hpBool hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
       pkBytes msgBytes sigBytes initState hRet hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
-    refine NativeRustcArm.Eventually.mono (NativeRustcArm.Eventually.frame_restrict hev) ?_
+    refine NativeRustcArm.RunsUntilExit.mono (NativeRustcArm.RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hsavedRegs, hsp, _⟩⟩
     exact ⟨hpc, hx0, frame_sameOutside hframe hsame, ⟨hsavedRegs, hsp, frame_memKept hframe⟩⟩
   wrapperCheckedInvalid := NativeRustcArm.Wrapper.verify_checked_invalid
   wrapperCheckedInvalidCorrect := fun {_ _} hpChk initState hRet errCode hErr => by
     have ⟨_, hev⟩ := NativeRustcArm.Wrapper.verify_checked_invalid hpChk initState hRet errCode hErr
-    refine NativeRustcArm.Eventually.mono (NativeRustcArm.Eventually.frame_restrict hev) ?_
+    refine NativeRustcArm.RunsUntilExit.mono (NativeRustcArm.RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hdmem, ⟨hsavedRegs, hsp, _⟩⟩
     have hd1 : d₁' = NativeRustc.restrictMemory initState.dmem [] := hdmem
     subst hd1
@@ -88,12 +88,12 @@ theorem theorems_hold :
     have ⟨_, hev⟩ := NativeRustcArm.Wrapper.verify_checked_valid_confined hpChk hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
       pkBytes msgBytes sigBytes initState hRet hValid hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
-    refine NativeRustcArm.Eventually.mono (NativeRustcArm.Eventually.frame_restrict hev) ?_
+    refine NativeRustcArm.RunsUntilExit.mono (NativeRustcArm.RunsUntilExit.frame_restrict hev) ?_
     intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hsavedRegs, hsp, _⟩⟩
     exact ⟨hpc, hx0, frame_sameOutside hframe hsame, ⟨hsavedRegs, hsp, frame_memKept hframe⟩⟩
 
 /-- Memory-framing corollary: `VerifyConfined` implies `VerifyCorrect` directly via
-`Eventually.frame_restrict`, without re-running the symbolic proof. -/
+`RunsUntilExit.frame_restrict`, without re-running the symbolic proof. -/
 theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.Arm.VerifyConfined) :
     SphincsAsm.Statement.Arm.VerifyCorrect := by
   intro host kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree
@@ -103,7 +103,7 @@ theorem verify_confined_implies_correct (hConf : SphincsAsm.Statement.Arm.Verify
   have ⟨_, hev⟩ := hConf hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
     pkBytes msgBytes sigBytes initState hRet hStackOk
     hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
-  refine NativeRustcArm.Eventually.mono (NativeRustcArm.Eventually.frame_restrict hev) ?_
+  refine NativeRustcArm.RunsUntilExit.mono (NativeRustcArm.RunsUntilExit.frame_restrict hev) ?_
   intro st₂ ⟨d₁', hframe, hpc, hx0, hsame, ⟨hsavedRegs, hsp, hkept⟩⟩
   refine ⟨hpc, hx0, ?_, ⟨hsavedRegs, hsp, ?_⟩⟩
   · intro p hp
@@ -206,10 +206,11 @@ theorem linkedElfVerifyConfined
 open NativeRustcArm SphincsAsm.Statement.Arm in
 variable [NativeRustcArm.Host] in
 /-- The address after the program's last directive is outside the placed code of every function
-that ends in an instruction: a state whose return address it is meets `RetOutside`. -/
+that ends in an instruction: a return address there is outside them. -/
 theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
     (hm : retOf m = NativeRustcArm.Host.addrOf NativeRustcArm.Host.prog.length)
-    (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) : RetOutside m Fs := by
+    (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) : ¬ Inside Fs (retOf m) := by
+  refine not_inside_iff.mpr ?_
   intro F hF k ⟨⟨t, ht⟩, _⟩ j hj heq
   obtain ⟨i, hi⟩ := hFs F hF
   rw [hm] at heq
@@ -236,6 +237,21 @@ theorem retOutside_of_end {m : MachineData} {Fs : List (List Directive)}
   dsimp only at hs
   omega
 
+open NativeRustcArm in
+variable [NativeRustcArm.Host] in
+/-- **The premise on the return address is needed.** With the return address at a directive of
+`sphincs_verify_checked`, such as its second instruction, which a run from the entry reaches after
+one step, the premise of `WrapperCheckedInvalidCorrect` fails, and no run from any state stays in
+the wrapper until it leaves it at that address, whatever else the conclusion asks. -/
+theorem checked_ret_inside {kChk : Nat} (hp : Placed Wrapper.Checked.code kChk) {m : MachineData}
+    {j : Nat} (hj : j < Wrapper.Checked.code.length) (hret : retOf m = Host.addrOf (kChk + j)) :
+    Inside [Wrapper.Checked.code] (retOf m) ∧
+      ∀ (post : MachineState → Prop) (s : MachineState),
+        ¬ RunsUntilExit [Wrapper.Checked.code] (fun st ↦ st.pc = retOf m ∧ post st) s :=
+  have h : Inside [Wrapper.Checked.code] (retOf m) :=
+    ⟨_, List.mem_singleton_self _, kChk, hp, j, hj, hret⟩
+  ⟨h, fun _ _ => not_runsUntilExit_of_inside h⟩
+
 end SphincsAsm.Arm
 
 /-- info: 'SphincsAsm.Arm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -255,3 +271,7 @@ end SphincsAsm.Arm
 #print axioms SphincsAsm.Arm.linkedElfVerifyConfined
 
 end
+
+/-- info: 'SphincsAsm.Arm.checked_ret_inside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Arm.checked_ret_inside

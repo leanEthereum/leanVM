@@ -16,6 +16,7 @@ public import NativeRustcArm.TreeFold.Final
 public import NativeRustc.Sphincs.Verify
 public import NativeRustcArm.Callees
 public import Elf.Arm.Restrict
+public import Elf.Arm.Returns
 public import Bridge.SphincsAsm.Statement.Arm
 
 /-!
@@ -203,8 +204,8 @@ private theorem verify_correct_aux
   exact h2.trans (congrArg (fun v : Bool ↦ if v = true then 1 else 0)
     (NativeRustc.Sphincs.sphincsVerifyBytes_eq_verify pkBytes msgBytes sigBytes))
 
-/-- `verify_confined` with its hypotheses written out, without the statement's `RetOutside`,
-which it does not use: the wrappers' proofs call it. -/
+/-- `verify_confined` with its hypotheses written out, as a run that reaches the return address,
+without the statement's premise on it: the wrappers' proofs call it. -/
 theorem verify_confined_aux
     -- 1. Loaded program: an AArch64 `Host` containing `sphincs_verify` and its
     --    eight callees (`memcpy`, `memset`, `keccak_f`, `Hasher::update`, `Hasher::finalize`,
@@ -290,24 +291,49 @@ theorem verify_confined_aux
 
 /-! ## The statement's theorems -/
 
-/-- **The rustc-compiled leanSPHINCS verifier is correct** (AArch64). -/
+/-- **The rustc-compiled leanSPHINCS verifier is correct** (AArch64): it stays in its code until it
+returns. The run is `verify_correct_aux`'s in the host confined to `verifyCodes`. -/
 theorem verify_correct : SphincsAsm.Statement.Arm.VerifyCorrect :=
   fun {_ _ _ _ _ _ _ _ _ _} hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-      pkBytes msgBytes sigBytes initState _ hStackOk
+      pkBytes msgBytes sigBytes initState hRet hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
-    exact verify_correct_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+    have h := @verify_correct_aux (Host.confineTo SphincsAsm.Statement.Arm.verifyCodes) _ _ _ _ _ _ _ _ _
+      (hpVerify.confineTo (by mem_codes))
+      (hpMemcpy.confineTo (by mem_codes))
+      (hpMemset.confineTo (by mem_codes))
+      (hpKeccakF.confineTo (by mem_codes))
+      (hpUpdate.confineTo (by mem_codes))
+      (hpFinalize.confineTo (by mem_codes))
+      (hpHash.confineTo (by mem_codes))
+      (hpWots.confineTo (by mem_codes))
+      (hpTree.confineTo (by mem_codes))
       pkBytes msgBytes sigBytes initState hStackOk
-      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+      (by rw [Host.labels_confineTo]; exact hRoundConsts) (by rw [Host.labels_confineTo]; exact hFrame)
+      hPkBuf hMsgBuf hSigBuf
+    rw [Host.labels_confineTo] at h
+    exact RunsUntilExit.of_confine h fun _ hst => hst.1 ▸ hRet
 
 /-- **The rustc-compiled leanSPHINCS verifier is correct with every byte outside the contract, ABI
 and loader regions unmapped** (AArch64). Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined : SphincsAsm.Statement.Arm.VerifyConfined :=
   fun {_ _ _ _ _ _ _ _ _ _} hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
-      pkBytes msgBytes sigBytes initState _ hStackOk
+      pkBytes msgBytes sigBytes initState hRet hStackOk
       hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf => by
-    exact verify_confined_aux hpVerify hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash hpWots hpTree
+    have h := @verify_confined_aux (Host.confineTo SphincsAsm.Statement.Arm.verifyCodes) _ _ _ _ _ _ _ _ _
+      (hpVerify.confineTo (by mem_codes))
+      (hpMemcpy.confineTo (by mem_codes))
+      (hpMemset.confineTo (by mem_codes))
+      (hpKeccakF.confineTo (by mem_codes))
+      (hpUpdate.confineTo (by mem_codes))
+      (hpFinalize.confineTo (by mem_codes))
+      (hpHash.confineTo (by mem_codes))
+      (hpWots.confineTo (by mem_codes))
+      (hpTree.confineTo (by mem_codes))
       pkBytes msgBytes sigBytes initState hStackOk
-      hRoundConsts hFrame hPkBuf hMsgBuf hSigBuf
+      (by rw [Host.labels_confineTo]; exact hRoundConsts) (by rw [Host.labels_confineTo]; exact hFrame)
+      hPkBuf hMsgBuf hSigBuf
+    rw [Host.labels_confineTo] at h
+    exact ⟨h.1, RunsUntilExit.of_confine h.2 fun _ hst => hst.1 ▸ hRet⟩
 
 end
 

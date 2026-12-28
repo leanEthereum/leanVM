@@ -4,6 +4,7 @@ public import Spec.Schemes.LeanXmss
 public import Bridge.XmssAsm.Statement.Sizes
 public import Bridge.Elf.Arm.Host
 public import Bridge.Elf.Arm.Basic
+public import Bridge.Elf.Arm.Returns
 public import Bridge.Elf.Arm.Data
 public import Bridge.Elf.ReadRegions
 public import Bridge.Elf.Arm.Spec.Mem
@@ -30,6 +31,13 @@ assembly over `NativeRustcArm.Host`. Imports no proof or `Sym` modules.
 
 The end theorem is `XmssAsm.Arm.theorems_hold : Theorems`, proved in
 `Proofs/lean_sig_asm/XmssAsm/Arm.lean` under Lean's three standard axioms.
+
+Each statement assumes that the return address, X30 at the entry, is outside the code the call
+runs (`¬ Inside Fs (retOf initState)`, which a return address in the caller's own code meets), and
+concludes `RunsUntilExit Fs post entryState` (`Bridge.Elf.Arm.Returns`): every execution from the
+entry stays at directives of the functions `Fs` until its first state outside them, and that state
+is at the return address and satisfies `post`. So the conclusion describes the state after the
+return, and no state that the run passes before it. Without the premise the conclusion is false.
 -/
 
 @[expose] public section
@@ -81,20 +89,14 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
     Apart addr bytes.length (stackBottom initState xmssStackSize) stackSpan
 
-/-- The return address of `m` (X30) is outside the placed code of every function of `Fs`: wherever
-the program holds one of them, none of its directives is at that address. The machine's program
-counter is at a directive of these functions until they return, so a run from an entry that
-reaches the return address has left them: it did not stop at the entry or at a later instruction
-of the function (`NativeRustcArm.Spec`). A caller's return address lies in the caller's own code. -/
-def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
-  ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
-
 /-- The code that a call of `xmss_verify` runs: its own and its six callees'. -/
 abbrev verifyCodes : List (List Directive) :=
   [Xmss.XmssVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
     Common.Update.code, Common.Finalize.code, Common.Hash.code]
 
-/-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `xmss_verify`. -/
+/-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `xmss_verify`: entered
+with a return address outside `verifyCodes`, it stays in that code until it returns, with the
+verdict in X0. -/
 def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash : Nat}
@@ -109,7 +111,7 @@ def VerifyCorrect : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState verifyCodes)
+    (_hRet : ¬ Inside verifyCodes (retOf initState))
     (_hStackOk : StackOk initState xmssStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState xmssStackSize)
@@ -121,7 +123,7 @@ def VerifyCorrect : Prop :=
       initState xmssStackSize)
     (_hSigBuf : ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList
       initState xmssStackSize),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -145,7 +147,7 @@ def VerifyConfined : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState verifyCodes)
+    (_hRet : ¬ Inside verifyCodes (retOf initState))
     (_hStackOk : StackOk initState xmssStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState xmssStackSize)
@@ -164,7 +166,7 @@ def VerifyConfined : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit verifyCodes
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -196,7 +198,7 @@ def WrapperBoolConfined : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes) (retOf initState))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFramedContext : WrapperReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState)
@@ -210,7 +212,7 @@ def WrapperBoolConfined : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -219,19 +221,20 @@ def WrapperBoolConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Wrapper.XmssBool.entryLabel⟩
 
-/-- Invalid pointer/length rejection by AArch64 `xmss_verify_checked`, confined to empty data memory. -/
+/-- Invalid pointer/length rejection by AArch64 `xmss_verify_checked`, confined to empty data memory: the
+run stays in the wrapper's own code until it returns the error code, and never enters `xmss_verify`. -/
 def WrapperCheckedInvalid : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.XmssChecked.code kChk)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssChecked.code])
+    (_hRet : ¬ Inside [NativeRustcArm.Wrapper.XmssChecked.code] (retOf initState))
     (errCode : Nat)
     (_hErr : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
     let confinedState := { initState with dmem := restrictMemory initState.dmem [] }
     (∀ addr, confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.XmssChecked.code]
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -253,7 +256,7 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes) (retOf initState))
     (_hValid : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -270,7 +273,7 @@ def WrapperCheckedValidConfined : Prop :=
       (roundConstsAddr, roundConstsSize), (framedContextAddr, framedContextSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf confinedState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
@@ -293,14 +296,14 @@ def WrapperBoolCorrect : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes) (retOf initState))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hFramedContext : WrapperReadOnlyBuf initState.dmem framedContextAddr framedContextBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssBool.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
@@ -314,12 +317,12 @@ def WrapperCheckedInvalidCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.XmssChecked.code kChk)
     (initState : MachineData)
-    (_hRet : RetOutside initState [NativeRustcArm.Wrapper.XmssChecked.code])
+    (_hRet : ¬ Inside [NativeRustcArm.Wrapper.XmssChecked.code] (retOf initState))
     (errCode : Nat)
     (_hErr : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit [NativeRustcArm.Wrapper.XmssChecked.code]
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = UInt64.ofNat errCode ∧
@@ -341,7 +344,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpHash : Placed Common.Hash.code kHash)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
-    (_hRet : RetOutside initState (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes))
+    (_hRet : ¬ Inside (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes) (retOf initState))
     (_hValid : checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -351,7 +354,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
-    Eventually (step1 NativeRustcArm.Host.exe)
+    RunsUntilExit (NativeRustcArm.Wrapper.XmssChecked.code :: verifyCodes)
       (fun finalState ↦
         finalState.pc = retOf initState ∧
         finalState.data.regs.X0 = (if LeanXmss.verify ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 0 else 1) ∧
@@ -360,7 +363,9 @@ def WrapperCheckedValidCorrect : Prop :=
         Saved initState finalState.data)
       ⟨initState, label NativeRustcArm.Wrapper.XmssChecked.entryLabel⟩
 
-/-- **The end theorems of the AArch64 leanXMSS machine-code verifier and bindings wrappers.** -/
+/-- **The end theorems of the AArch64 leanXMSS machine-code verifier and bindings wrappers.** Each
+says that the call returns: from the entry, with the return address outside the code it runs, every
+execution stays in that code until it leaves it at the return address in the state described. -/
 structure Theorems : Prop where
   verifyCorrect : VerifyCorrect
   verifyConfined : VerifyConfined

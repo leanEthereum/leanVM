@@ -125,7 +125,8 @@ private theorem gotVerify : gotAddr "xmss_verify" = (0x9ba0 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "xmss_verify")).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
-private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
+/-- A return address after the program's last directive, outside the code of every function. -/
+private def ret : Int64 := Host.addrOf Host.prog.length
 private def pk : UInt64 := 0x10000000
 private def msg : UInt64 := 0x10001000
 private def sig : UInt64 := 0x10002000
@@ -168,7 +169,7 @@ private theorem bytes :
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g3 : (Int.toBytes 8 (Labels.label "xmss_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by simp [wordBytes]
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 2264 := by simp [sigV]
@@ -236,7 +237,7 @@ private theorem hrspv : rsp.toBitVec = (0x70000000 : BitVec 64) := rfl
 private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) (n : Nat)
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hretB, hlowB, -⟩ := bytes
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by simp [wordBytes]
   have hW : wrapperStackSize = 7344 := rfl
   refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi => ?_⟩
   rw [hr, hd]
@@ -302,6 +303,16 @@ private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = 
     subst hl'
     rw [gotMemcpy, gotMemset]; unfold Apart; decide
 
+-- Unfolding the nine functions' programs to their last directive needs the deeper recursion.
+set_option maxRecDepth 100000 in
+/-- The return address `ret` is outside `xmss_verify`, its six callees and both wrappers, each of
+which ends in an instruction. -/
+private theorem retOutside :
+    ¬ Inside (Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) ret := by
+  refine not_inside_end ?_
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
+
 /-- **The hypotheses of the x86-64 theorems hold together on a host from a linked ELF.** On `host`,
 built by `mkX64Host` from the layout of the x86-64 library of `xmss_verify` and its wrappers, the
 seven core functions and both wrappers are placed, and concrete entry states meet every hypothesis
@@ -316,7 +327,7 @@ theorem hypotheses_hold_together :
       Placed Wrapper.XmssBool.code kB ∧ Placed Wrapper.XmssChecked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
-        StackOk s xmssStackSize ∧
+        ¬ Inside verifyCodes r ∧ StackOk s xmssStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s (xmssStackSize + retAddrSize) ∧
         ReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s (xmssStackSize + retAddrSize) ∧
@@ -325,7 +336,7 @@ theorem hypotheses_hold_together :
         GotAt s xmssStackSize [] ["memcpy", "memset"]) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
-        StackOk s wrapperStackSize ∧
+        ¬ Inside (Wrapper.XmssBool.code :: verifyCodes) r ∧ StackOk s wrapperStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s ∧
@@ -333,12 +344,13 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem (reg s .rdx) sigBytes.toList s ∧
         GotAt s wrapperStackSize [] ["xmss_verify", "memcpy", "memset"]) ∧
       (∃ (s : MachineData) (r : Int64) (errCode : Nat),
-        (rspOf s).toNat + 8 ≤ 2 ^ 64 ∧
+        ¬ Inside [Wrapper.XmssChecked.code] r ∧ (rspOf s).toNat + 8 ≤ 2 ^ 64 ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         checkedErrorCode (reg s .rdi) (reg s .rsi) (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) =
           some errCode) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
+        ¬ Inside (Wrapper.XmssChecked.code :: verifyCodes) r ∧
         checkedErrorCode (reg s .rdi) (reg s .rsi) (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = none ∧
         StackOk s wrapperStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
@@ -370,17 +382,22 @@ theorem hypotheses_hold_together :
   have hpk' := fun s hd hr n hn => ro s hd hr n hn _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
   have hmsg' := fun s hd hr n hn => ro s hd hr n hn _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
   have hsig' := fun s hd hr n hn => ro s hd hr n hn _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+  -- The functions of each premise are among the nine that `retOutside` covers.
+  have hout : ∀ Fs : List (List Directive),
+      (∀ F ∈ Fs, F ∈ Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) →
+      ¬ Inside Fs ret :=
+    fun _ hsub hin => retOutside (hin.mono hsub)
   refine ⟨_, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hB, hC, ?_, ?_, ?_, ?_⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by decide), hretB,
+  · exact ⟨pkV, msgV, sigV, sv, ret, hout _ (by simp), stackOk sv rfl rfl _ (by decide), hretB,
       hrc' sv rfl rfl _ (by decide),
       hpk' sv rfl rfl _ (by decide), hmsg' sv rfl rfl _ (by decide), hsig' sv rfl rfl _ (by decide),
       gotCore sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (Nat.le_refl _), hretB,
+  · exact ⟨pkV, msgV, sigV, sv, ret, hout _ (by simp), stackOk sv rfl rfl _ (Nat.le_refl _), hretB,
       hrc' sv rfl rfl _ (Nat.le_refl _),
       hpk' sv rfl rfl _ (Nat.le_refl _), hmsg' sv rfl rfl _ (Nat.le_refl _), hsig' sv rfl rfl _ (Nat.le_refl _),
       gotWrapper sv rfl rfl⟩
-  · exact ⟨si, ret, 2, by decide, hretB, by decide⟩
-  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ (Nat.le_refl _), hretB,
+  · exact ⟨si, ret, 2, hout _ (by simp), by decide, hretB, by decide⟩
+  · exact ⟨pkV, msgV, sigV, sc, ret, hout _ (by simp), by decide, stackOk sc rfl rfl _ (Nat.le_refl _), hretB,
       hrc' sc rfl rfl _ (Nat.le_refl _),
       hpk' sc rfl rfl _ (Nat.le_refl _), hmsg' sc rfl rfl _ (Nat.le_refl _), hsig' sc rfl rfl _ (Nat.le_refl _),
       gotWrapper sc rfl rfl⟩
@@ -390,10 +407,10 @@ theorem hypotheses_hold_together :
 entry states of `hypotheses_hold_together` and gives its conclusion. -/
 theorem theorems_apply : True := by
   obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hB, hC,
-    ⟨pk1, msg1, sig1, s1, r1, a0, a1, a2, a3, a4, a5, a6⟩,
-    ⟨pk2, msg2, sig2, s2, r2, b0, b1, b2, b3, b4, b5, b6⟩,
-    ⟨s3, r3, errCode, c0, c1, c2⟩,
-    ⟨pk4, msg4, sig4, s4, r4, dv, d0, d1, d2, d3, d4, d5, d6⟩⟩ := hypotheses_hold_together
+    ⟨pk1, msg1, sig1, s1, r1, ar, a0, a1, a2, a3, a4, a5, a6⟩,
+    ⟨pk2, msg2, sig2, s2, r2, br, b0, b1, b2, b3, b4, b5, b6⟩,
+    ⟨s3, r3, errCode, cr, c0, c1, c2⟩,
+    ⟨pk4, msg4, sig4, s4, r4, dr, dv, d0, d1, d2, d3, d4, d5, d6⟩⟩ := hypotheses_hold_together
   have t := _root_.XmssAsm.X64.theorems_hold
   have h1 := t.verifyCorrect hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6
   have ⟨_, h2⟩ := t.verifyConfined hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6
@@ -403,6 +420,18 @@ theorem theorems_apply : True := by
   have h6 := t.wrapperCheckedInvalidCorrect hC s3 r3 errCode c0 c1 c2
   have h7 := t.wrapperCheckedValidCorrect hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6
   have ⟨_, h8⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6
+  -- The statements of calls that return, on the same entry states.
+  have g1 : RunsUntilExit _ _ _ :=
+    t.verifyCorrectReturns hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6 ar
+  have g2 := (t.verifyConfinedReturns hV hMc hMs hK hU hF hH pk1 msg1 sig1 s1 r1 a0 a1 a2 a3 a4 a5 a6).2 ar
+  have g3 : RunsUntilExit _ _ _ :=
+    t.wrapperBoolCorrectReturns hB hV hMc hMs hK hU hF hH pk2 msg2 sig2 s2 r2 b0 b1 b2 b3 b4 b5 b6 br
+  have g4 := (t.wrapperBoolConfinedReturns hB hV hMc hMs hK hU hF hH pk2 msg2 sig2 s2 r2 b0 b1 b2 b3 b4 b5 b6).2 br
+  have g5 := (t.wrapperCheckedInvalidReturns hC s3 r3 errCode c0 c1 c2).2 cr
+  have g6 : RunsUntilExit _ _ _ := t.wrapperCheckedInvalidCorrectReturns hC s3 r3 errCode c0 c1 c2 cr
+  have g7 : RunsUntilExit _ _ _ :=
+    t.wrapperCheckedValidCorrectReturns hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6 dr
+  have g8 := (t.wrapperCheckedValidConfinedReturns hC hV hMc hMs hK hU hF hH pk4 msg4 sig4 s4 r4 dv d0 d1 d2 d3 d4 d5 d6).2 dr
   trivial
 
 end XmssAsm.Witness.X64
