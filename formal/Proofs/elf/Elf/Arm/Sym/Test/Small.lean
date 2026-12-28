@@ -1,12 +1,14 @@
 module
 
 public import Elf.Arm.Sym
+public import Elf.Arm.Returns
 
 /-!
 # Small checks of the symbolic executor
 
 The soundness theorem's axioms; loads that a store covers exactly, partly, or not at all; a
-32-bit `mov`, `cmp`/`b.hi`, `csel`, `ror`, `lsr`, `movz`/`movk`.
+32-bit `mov`, `cmp`/`b.hi`, `csel`, `ror`, `lsr`, `movz`/`movk`. The axioms of the contract that states
+the return (`Elf.Arm.Returns`).
 -/
 
 namespace NativeRustcArm.Sym.Test.Small
@@ -63,5 +65,29 @@ example : (exec mem start).map (fun r => (r.1.reg .X5, r.1.reg .X6, r.1.reg .X7)
 example : (exec mem start).map (·.1.reg .X12) = some (some (.lit 0xabcd1234)) := by
   rw [mem_exec]
   rfl
+
+/-- info: 'NativeRustcArm.SpecIn.of_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.SpecIn.of_spec
+
+/-- info: 'NativeRustcArm.RunsUntilExit.of_confine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.RunsUntilExit.of_confine
+
+/-- info: 'NativeRustcArm.SpecIn.spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.SpecIn.spec
+
+/-- info: 'NativeRustcArm.not_runsUntilExit_of_inside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.not_runsUntilExit_of_inside
+
+/-- info: 'NativeRustcArm.Placed.confineTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.Placed.confineTo
+
+/-- info: 'NativeRustcArm.Host.label_confineTo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcArm.Host.label_confineTo
 
 end NativeRustcArm.Sym.Test.Small
