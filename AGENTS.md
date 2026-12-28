@@ -100,10 +100,9 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 - `--leanpcs` (at most 16) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
-- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate. `--json` prints its times as Bencher Metric Format.
+- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
 - Compare schemes and changes by the reported VM cycle counts, and changes to the guest or its compiler by `formal/Proofs/lean_vm/scripts/guest-cost`, which adds up the words the prover commits.
-- CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed, for `keccak_gkr`'s `hash_batch` and `sign`. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
 - `.github/scripts/ci_report.py --since <time>` reports how long pull requests wait for CI, the job that finishes last, the cache restores and evictions (`--logs`), each step of a job (`--job`), and the cache entries.
 
 ## Allocator and thread pool

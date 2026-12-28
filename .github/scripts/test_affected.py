@@ -129,7 +129,6 @@ class WorkflowTests(unittest.TestCase):
     def test_a_workflow_selects_its_own_jobs(self):
         self.assertEqual(select(".github/workflows/rust.yml"), {"rust"})
         self.assertEqual(select(".github/workflows/lean.yml"), LEAN)
-        self.assertEqual(select(".github/workflows/bench.yml"), {"bench"})
 
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
@@ -156,7 +155,7 @@ class WorkflowTests(unittest.TestCase):
             "workflows/caller.yml": "on: push\njobs:\n  changes:\n    uses: ./.github/workflows/changes.yml\n"
                                     "  a:\n    if: needs.changes.outputs.rust != 'false'\n    runs-on: x\n"
                                     "    steps:\n      - uses: ./.github/actions/composite\n"
-                                    "  b:\n    # needs.changes.outputs.bench\n"
+                                    "  b:\n    # needs.changes.outputs.rust\n"
                                     "    if: needs.changes.outputs.lean_vm != 'false'\n"
                                     "    uses: ./.github/workflows/called.yml\n"
                                     "  summary:\n    needs: a\n    runs-on: x\n"

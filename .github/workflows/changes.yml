@@ -1,7 +1,7 @@
 name: Changes
 
 # The jobs that a pull request can affect, one output per group of `.github/scripts/affected.py`, which says which.
-# `lean.yml`, `rust.yml` and `bench.yml` call it and skip a job only when its output is `false`: if this job fails, they
+# `lean.yml` and `rust.yml` call it and skip a job only when its output is `false`: if this job fails, they
 # run everything.
 on:
   workflow_call:
@@ -18,8 +18,6 @@ on:
         value: ${{ jobs.affected.outputs.vm_asm }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
-      bench:
-        value: ${{ jobs.affected.outputs.bench }}
 
 permissions:
   contents: read
@@ -36,7 +34,6 @@ jobs:
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
       vm_asm: ${{ steps.affected.outputs.vm_asm }}
       rust: ${{ steps.affected.outputs.rust }}
-      bench: ${{ steps.affected.outputs.bench }}
     steps:
       - uses: actions/checkout@v4
         with:

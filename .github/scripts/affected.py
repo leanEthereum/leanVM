@@ -4,7 +4,7 @@
   python3 -I .github/scripts/affected.py             # in CI: the merge commit against its first parent
   python3 -I .github/scripts/affected.py BASE HEAD   # the files changed from BASE to HEAD
 
-`changes.yml` runs it for `lean.yml`, `rust.yml` and `bench.yml`, which skip a job only when its group is `false`. It
+`changes.yml` runs it for `lean.yml` and `rust.yml`, which skip a job only when its group is `false`. It
 selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
 recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
 selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
@@ -19,10 +19,10 @@ import sys
 import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `vm_asm`
-# `lean-vm-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
+# `lean-vm-asm-formalization`), and every job of
+# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs.
 LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "vm_asm"})
-GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "rust", "bench")
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "rust")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -42,7 +42,7 @@ PROJECT_GROUP = {
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
 
-RUST = frozenset({"rust", "bench"})
+RUST = frozenset({"rust"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Spec/Data`
 # from it (no other project imports that data), `lean_vm` checks its transcriptions against the Rust, and `vm_asm`
 # runs the bindings and the reference verifier.
@@ -57,8 +57,7 @@ RULES = [
     (r"\.github/CODEOWNERS", SCANS, None),
     # Run by hand (`AGENTS.md`, "Benchmarking"). No workflow reaches it, so, as for every such file, every group.
     (r"\.github/scripts/ci_report\.py", ALL, None),
-    # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
-    # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
+    # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).

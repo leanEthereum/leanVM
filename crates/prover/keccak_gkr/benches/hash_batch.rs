@@ -5,15 +5,12 @@
 //! BENCH_REPEAT=3 BENCH_COOLDOWN=2 KECCAK_N_LOG=18 cargo bench -p keccak_gkr --bench hash_batch
 //! ```
 //!
-//! With `-- --json` it prints, in place of the report, the proving time as Bencher Metric Format, which is what CI
-//! compares.
-//!
 //! `KECCAK_DEPTH` sets the rounds between two committed states (a divisor of 24).
 //! `BENCH_TRACING=1` prints the final pass's span tree (`RUST_LOG` adjusts it).
 
 use std::time::Instant;
 
-use bench_harness::{Plan, Timing, bencher_json, env_usize};
+use bench_harness::{Plan, Timing, env_usize};
 use fiat_shamir_prover::ProverState;
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness};
@@ -111,13 +108,6 @@ fn main() {
 
     let [witness, commit, output, gkr, open, pass] = &stages;
     let permutations = shape.n();
-    if std::env::args().any(|arg| arg == "--json") {
-        println!(
-            "{}",
-            bencher_json(&[(format!("keccak-hash-batch-{permutations}"), "latency", pass)])
-        );
-        return;
-    }
     let pass_s = pass.mean();
     let line = |name: &str, t: &Timing| {
         println!(

@@ -55,7 +55,7 @@ Check the diff against `AGENTS.md`, "Layout" (its rules), "Three verifiers, one 
 
 ## Pass D: performance
 
-For a performance change: the proof's bytes do not change and every CPU tier gives the same; the description gives the base and the branch on one machine, with the command, and agrees with the CI benchmark comment; no measurement is in code, a comment or `AGENTS.md`.
+For a performance change: the proof's bytes do not change and every CPU tier gives the same; the description gives the base and the branch on one machine, with the command; no measurement is in code, a comment or `AGENTS.md`.
 
 ## Pass E: the statement (formal/)
 
