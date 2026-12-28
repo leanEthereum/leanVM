@@ -23,6 +23,7 @@ doc = false
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
 [dependencies]
+base = { package = "lean_vm_core", path = "../../../prover/lean_vm_core" }
 isa = { path = "../../../isa" }
 parallel = { path = "../../../prover/parallel" }
 primitives = { package = "primitives_x86avx2", path = "../primitives" }

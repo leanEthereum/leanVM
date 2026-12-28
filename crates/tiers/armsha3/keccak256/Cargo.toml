@@ -22,5 +22,8 @@ doc = false
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
+[dependencies]
+base = { package = "keccak256", path = "../../../keccak256" }
+
 [features]
 std = []

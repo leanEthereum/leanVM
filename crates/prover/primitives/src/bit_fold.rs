@@ -233,19 +233,19 @@ mod portable {
 ))]
 fn nibble_tables<const W: usize>(weights: &[F192]) -> Vec<[[u8; W]; 2]> {
     let byte = |w: &F192, o: usize| (w.to_limbs()[o / 8] >> (8 * (o % 8))) as u8;
-    let mut out = Vec::with_capacity(3 * weights.len());
-    for w in weights.as_chunks::<8>().0 {
-        for o in 0..24 {
-            out.push(std::array::from_fn(|half| {
-                std::array::from_fn(|i| {
-                    (0..4)
-                        .filter(|t| (i % 16) >> t & 1 == 1)
-                        .fold(0, |acc, t| acc ^ byte(&w[4 * half + t], o))
-                })
-            }));
-        }
-    }
-    out
+    let table = |w: &[F192; 8], o: usize| {
+        std::array::from_fn(|half| {
+            std::array::from_fn(|i| {
+                (0..4)
+                    .filter(|t| (i % 16) >> t & 1 == 1)
+                    .fold(0, |acc, t| acc ^ byte(&w[4 * half + t], o))
+            })
+        })
+    };
+    // Collected, not pushed: on x86-64 a build without AVX2 compiles this only in a CPU tier, where the code a `push`
+    // grows the `Vec` with would be shared with the crates outside the tier (`scripts/check-tiers`).
+    let chunks = weights.as_chunks::<8>().0;
+    chunks.iter().flat_map(|w| (0..24).map(move |o| table(w, o))).collect()
 }
 
 /// The GFNI fold's byte-matrix products as nibble lookups, for AVX2 without GFNI.

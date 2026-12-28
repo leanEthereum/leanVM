@@ -623,3 +623,8 @@ mod tests {
         assert_eq!(usize::from_le_bytes(top), 0);
     }
 }
+
+// A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`). Last, so that no line above moves: the
+// assembly `formal/Bridge` pins holds their numbers.
+#[cfg(leanvm_tier)]
+extern crate base as _;

@@ -23,6 +23,7 @@ doc = false
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
 [dependencies]
+base = { package = "keccak_gkr", path = "../../../prover/keccak_gkr" }
 parallel = { path = "../../../prover/parallel" }
 primitives = { package = "primitives_x86v4gfni", path = "../primitives" }
 pcs = { package = "pcs_x86v4gfni", path = "../pcs" }

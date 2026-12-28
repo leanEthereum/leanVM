@@ -2,7 +2,8 @@
 # Cargo's rustc wrapper (RUSTC_WRAPPER): compiles the library of a CPU tier's copy of the prover (crates/tiers) with
 # the tier's target features and `--cfg leanvm_tier`, and everything else as asked.
 # Only at opt-level 2 or 3 without share-generics: otherwise crates share generic instances, so code outside a tier
-# could run the tier's instructions. Never a build script, which runs on the build machine.
+# could run the tier's instructions (crates/tiers/generate.sh has the rest). Never a build script, which runs on the
+# build machine.
 rustc="$1"
 shift
 case "${CARGO_MANIFEST_DIR:-}" in

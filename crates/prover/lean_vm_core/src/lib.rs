@@ -16,6 +16,10 @@
 //! - [`cpu`]: whole-program assembly, control flow, and the prove/verify entry points.
 //! - [`keccak`]: the `KECCAK` glue: the Keccak GKR reduction over the same commitment.
 
+// A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`).
+#[cfg(leanvm_tier)]
+extern crate base as _;
+
 pub mod cpu;
 pub mod gkr;
 pub mod keccak;

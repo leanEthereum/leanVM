@@ -23,6 +23,7 @@ doc = false
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 
 [dependencies]
+base = { package = "fiat_shamir_prover", path = "../../../prover/fiat_shamir_prover" }
 verifier = { path = "../../../verifier" }
 keccak256 = { package = "keccak256_armsha3", path = "../keccak256" }
 parallel = { path = "../../../prover/parallel" }

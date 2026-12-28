@@ -12,6 +12,10 @@
 //! is one permutation, and a guest replays it as one `KECCAK` instruction whose message cells are the scalars and
 //! whose lane 16 and capacity cells are the previous output's.
 
+// A CPU tier's copy links the crate it copies (`crates/tiers/generate.sh`).
+#[cfg(leanvm_tier)]
+extern crate base as _;
+
 pub mod merkle;
 mod transcript;
 
