@@ -39,4 +39,23 @@ def RunsUntilExit (Fs : List (List Directive)) (post : MachineState → Prop) (s
 
 end
 
+@[expose] public section
+
+/-- A way to say that a call ends: of a return address, a claim on the final state and the entry
+state. A function's statement takes it as a parameter, so that both ways below are stated under the
+same hypotheses. -/
+abbrev CallEnd : Type := ∀ [Host], Int64 → (MachineState → Prop) → MachineState → Prop
+
+/-- Every execution from `s` reaches a state of `post`. Nothing is said of the states before it, so
+with `post` at the return address it does not say that the function ran to its `ret`. -/
+abbrev Reaches : CallEnd := fun _ post s ↦ Eventually (step1 Host.exe) post s
+
+/-- The call returns: with the return address `retAddr` outside `Fs`, every execution from `s`
+stays in `Fs` until it leaves it, at a state of `post`. With `retAddr` inside `Fs`, no run stays in
+`Fs` until it leaves it at `retAddr`, so the premise is needed. -/
+abbrev ReturnsFrom (Fs : List (List Directive)) : CallEnd :=
+  fun retAddr post s ↦ ¬ Inside Fs retAddr → RunsUntilExit Fs post s
+
+end
+
 end NativeRustcX64

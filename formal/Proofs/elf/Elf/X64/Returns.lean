@@ -119,6 +119,35 @@ theorem not_inside_iff {pc : Int64} : ¬ Inside Fs pc ↔
   ⟨fun h F hF k hp j hj he => h ⟨F, hF, k, hp, j, hj, he⟩,
     fun h ⟨F, hF, k, hp, j, hj, he⟩ => h F hF k hp j hj he⟩
 
+/-- The address after the program's last directive is outside every function that ends in an
+instruction: a return address a statement's premise allows, in every program. -/
+theorem not_inside_end (hFs : ∀ F ∈ Fs, ∃ i, F.getLast? = some (.instr i)) :
+    ¬ Inside Fs (Host.addrOf Host.prog.length) := by
+  refine not_inside_iff.mpr ?_
+  intro F hF k ⟨⟨t, ht⟩, _⟩ j hj heq
+  obtain ⟨i, hi⟩ := hFs F hF
+  -- Equal addresses are equal offsets, and the last instruction of `F` has a positive size.
+  have hsz : Host.exe.sizeBefore (k + j) = Host.exe.sizeBefore Host.prog.length :=
+    Host.addr_determines_offset _ _ heq.symm
+  have hlen : k + F.length ≤ Host.prog.length := by
+    have := congrArg List.length ht
+    simp only [List.length_drop, List.length_append] at this
+    omega
+  have hlast : Host.prog[k + (F.length - 1)]? = some (.instr i) := by
+    have h : (Host.prog.drop k)[F.length - 1]? = some (.instr i) := by
+      rw [← ht, List.getElem?_append_left (by omega), ← List.getLast?_eq_getElem?]
+      exact hi
+    simpa [List.getElem?_drop] using h
+  have hc := Host.exe_getElem? (k + (F.length - 1))
+  rw [hlast] at hc
+  have hs := Kraken.Executable.sizeBefore_succ (e := Host.exe) hc
+  have hpos : 0 < Host.layout.size (.instr i) (k + (F.length - 1)) := Host.layout.instrSize_pos _
+  have h1 := Kraken.Executable.sizeBefore_mono Host.exe (show k + j ≤ k + (F.length - 1) by omega)
+  have h2 := Kraken.Executable.sizeBefore_mono Host.exe
+    (show k + (F.length - 1) + 1 ≤ Host.prog.length by omega)
+  dsimp only at hs
+  omega
+
 /-- A label of a placed function of `Fs` is inside `Fs`. -/
 theorem Placed.inside_label {F : List Directive} {k : Nat} (h : Placed F k) (hF : F ∈ Fs) {j : Nat}
     {l : Label} (hj : F[j]? = some (.label l)) : Inside Fs (Labels.label l) :=

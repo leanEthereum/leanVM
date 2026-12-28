@@ -169,7 +169,8 @@ private theorem gotVerify : gotAddr "sphincs_verify" = (0x99c078 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify")).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
-private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
+/-- A return address after the program's last directive, outside the code of every function. -/
+private def ret : Int64 := Host.addrOf Host.prog.length
 private def pk : UInt64 := 0x10000000
 private def msg : UInt64 := 0x10001000
 private def sig : UInt64 := 0x10002000
@@ -211,7 +212,7 @@ private theorem bytes :
   have g1 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g2 : (Int.toBytes 8 (Labels.label "memset").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have g3 : (Int.toBytes 8 (Labels.label "sphincs_verify").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by simp [wordBytes]
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]
   have hsigL : sigV.toList.length = 6772 := by simp [sigV]
@@ -280,7 +281,7 @@ private theorem hrspv : rsp.toBitVec = (0x70000000 : BitVec 64) := rfl
 private theorem stackOk (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = rsp.toBitVec) (n : Nat)
     (hn : n ≤ wrapperStackSize) : StackOk s n := by
   obtain ⟨hretB, hlowB, -⟩ := bytes
-  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by decide
+  have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := by simp [wordBytes]
   have hW : wrapperStackSize = 20048 := rfl
   refine ⟨by rw [hr, hrspv]; change n ≤ 0x70000000; omega, by rw [hr]; decide, fun i hi => ?_⟩
   rw [hr, hd]
@@ -348,11 +349,22 @@ private theorem gotWrapper (s : MachineData) (hd : s.dmem = dm) (hr : rspOf s = 
     rw [gotMemcpy, gotMemset]; unfold Apart; decide
 
 
+-- Unfolding the eleven functions' programs to their last directive needs the deeper recursion.
+set_option maxRecDepth 100000 in
+/-- The return address `ret` is outside the nine core functions and both wrappers, each of which
+ends in an instruction. -/
+private theorem retOutside :
+    ¬ Inside (Wrapper.Bool.code :: Wrapper.Checked.code :: verifyCodes) ret := by
+  refine not_inside_end ?_
+  simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
+  exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
+
 /-- **The hypotheses of the x86-64 theorems hold together on a host from a linked ELF.** On `host`,
 built by `mkX64Host` from the layout of a linked `liblean_pq_native.so`, the nine core functions and
 both wrappers are placed, and concrete entry states meet every hypothesis of `VerifyCorrect`, of
 `WrapperBoolCorrect`, of `WrapperCheckedValidCorrect` (on valid arguments) and of
-`WrapperCheckedInvalid` (on rejected arguments). -/
+`WrapperCheckedInvalid` (on rejected arguments), with a return address outside the functions the
+call runs, which the statements of calls that return take as a premise. -/
 theorem hypotheses_hold_together :
     ∃ (kV kMc kMs kK kU kF kH kW kT kB kC : Nat),
       Placed Sphincs.SphincsVerify.code kV ∧ Placed Common.Memcpy.code kMc ∧
@@ -362,7 +374,7 @@ theorem hypotheses_hold_together :
       Placed Wrapper.Bool.code kB ∧ Placed Wrapper.Checked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
-        StackOk s sphincsStackSize ∧
+        ¬ Inside verifyCodes r ∧ StackOk s sphincsStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s (sphincsStackSize + retAddrSize) ∧
         ReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s (sphincsStackSize + retAddrSize) ∧
@@ -371,7 +383,7 @@ theorem hypotheses_hold_together :
         GotAt s sphincsStackSize [] ["memcpy", "memset"]) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
-        StackOk s wrapperStackSize ∧
+        ¬ Inside (Wrapper.Bool.code :: verifyCodes) r ∧ StackOk s wrapperStackSize ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem (reg s .rdi) pkBytes.toList s ∧
@@ -380,6 +392,7 @@ theorem hypotheses_hold_together :
         GotAt s wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData) (r : Int64),
+        ¬ Inside (Wrapper.Checked.code :: verifyCodes) r ∧
         Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
           (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = none ∧
         StackOk s wrapperStackSize ∧
@@ -390,7 +403,7 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem (reg s .r8) sigBytes.toList s ∧
         GotAt s wrapperStackSize [] ["sphincs_verify", "memcpy", "memset"]) ∧
       (∃ (s : MachineData) (r : Int64) (errCode : Nat),
-        (rspOf s).toNat + 8 ≤ 2 ^ 64 ∧
+        ¬ Inside [Wrapper.Checked.code] r ∧ (rspOf s).toNat + 8 ≤ 2 ^ 64 ∧
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
           (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = some errCode) := by
@@ -420,30 +433,34 @@ theorem hypotheses_hold_together :
   have hpk' := fun s hd hr n hn => ro s hd hr n hn _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
   have hmsg' := fun s hd hr n hn => ro s hd hr n hn _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
   have hsig' := fun s hd hr n hn => ro s hd hr n hn _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+  -- The functions of each premise are among the eleven that `retOutside` covers.
+  have hout : ∀ Fs : List (List Directive),
+      (∀ F ∈ Fs, F ∈ Wrapper.Bool.code :: Wrapper.Checked.code :: verifyCodes) → ¬ Inside Fs ret :=
+    fun _ hsub hin => retOutside (hin.mono hsub)
   refine ⟨_, _, _, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hWl, hT, hB, hC, ?_, ?_, ?_, ?_⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ (by decide), hretB,
+  · exact ⟨pkV, msgV, sigV, sv, ret, hout _ (by simp), stackOk sv rfl rfl _ (by decide), hretB,
       hrc' sv rfl rfl _ (by decide),
       hpk' sv rfl rfl _ (by decide), hmsg' sv rfl rfl _ (by decide), hsig' sv rfl rfl _ (by decide),
       gotCore sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sv, ret, stackOk sv rfl rfl _ le_rfl, hretB,
+  · exact ⟨pkV, msgV, sigV, sv, ret, hout _ (by simp), stackOk sv rfl rfl _ le_rfl, hretB,
       hrc' sv rfl rfl _ le_rfl,
       hpk' sv rfl rfl _ le_rfl, hmsg' sv rfl rfl _ le_rfl, hsig' sv rfl rfl _ le_rfl,
       gotWrapper sv rfl rfl⟩
-  · exact ⟨pkV, msgV, sigV, sc, ret, by decide, stackOk sc rfl rfl _ le_rfl, hretB,
+  · exact ⟨pkV, msgV, sigV, sc, ret, hout _ (by simp), by decide, stackOk sc rfl rfl _ le_rfl, hretB,
       hrc' sc rfl rfl _ le_rfl,
       hpk' sc rfl rfl _ le_rfl, hmsg' sc rfl rfl _ le_rfl, hsig' sc rfl rfl _ le_rfl,
       gotWrapper sc rfl rfl⟩
-  · exact ⟨si, ret, 3, by decide, hretB, by decide⟩
+  · exact ⟨si, ret, 3, hout _ (by simp), by decide, hretB, by decide⟩
 
 /-- **The theorems of `SphincsAsm.X64.theorems_hold` apply on the witness.** Every field of the end
 statement is applied to the entry states of `hypotheses_hold_together`, so each hypothesis list
 is the one the theorems take, and each conclusion holds there. -/
 theorem theorems_apply : True := by
   obtain ⟨kV, kMc, kMs, kK, kU, kF, kH, kW, kT, kB, kC, hV, hMc, hMs, hK, hU, hF, hH, hW, hT, hB, hC,
-    ⟨pk1, msg1, sig1, s1, r1, a1, a2, a3, a4, a5, a6, a7⟩,
-    ⟨pk2, msg2, sig2, s2, r2, b1, b2, b3, b4, b5, b6, b7⟩,
-    ⟨pk3, msg3, sig3, s3, r3, c0, c1, c2, c3, c4, c5, c6, c7⟩,
-    ⟨s4, r4, e, d1, d2, d3⟩⟩ := hypotheses_hold_together
+    ⟨pk1, msg1, sig1, s1, r1, a0, a1, a2, a3, a4, a5, a6, a7⟩,
+    ⟨pk2, msg2, sig2, s2, r2, b0, b1, b2, b3, b4, b5, b6, b7⟩,
+    ⟨pk3, msg3, sig3, s3, r3, cr, c0, c1, c2, c3, c4, c5, c6, c7⟩,
+    ⟨s4, r4, e, d0, d1, d2, d3⟩⟩ := hypotheses_hold_together
   have t := SphincsAsm.X64.theorems_hold
   have h1 : Eventually (step1 Host.exe) _ _ :=
     t.verifyCorrect hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7
@@ -456,6 +473,18 @@ theorem theorems_apply : True := by
   have ⟨_, h6⟩ := t.wrapperCheckedValidConfined hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7
   have ⟨_, h7⟩ := t.wrapperCheckedInvalid hC s4 r4 e d1 d2 d3
   have h8 : Eventually (step1 Host.exe) _ _ := t.wrapperCheckedInvalidCorrect hC s4 r4 e d1 d2 d3
+  -- The statements of calls that return, on the same entry states.
+  have g1 : RunsUntilExit _ _ _ :=
+    t.verifyCorrectReturns hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7 a0
+  have g2 := (t.verifyConfinedReturns hV hMc hMs hK hU hF hH hW hT pk1 msg1 sig1 s1 r1 a1 a2 a3 a4 a5 a6 a7).2 a0
+  have g3 : RunsUntilExit _ _ _ :=
+    t.wrapperBoolCorrectReturns hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7 b0
+  have g4 := (t.wrapperBoolConfinedReturns hB hV hMc hMs hK hU hF hH hW hT pk2 msg2 sig2 s2 r2 b1 b2 b3 b4 b5 b6 b7).2 b0
+  have g5 : RunsUntilExit _ _ _ :=
+    t.wrapperCheckedValidCorrectReturns hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7 cr
+  have g6 := (t.wrapperCheckedValidConfinedReturns hC hV hMc hMs hK hU hF hH hW hT pk3 msg3 sig3 s3 r3 c0 c1 c2 c3 c4 c5 c6 c7).2 cr
+  have g7 := (t.wrapperCheckedInvalidReturns hC s4 r4 e d1 d2 d3).2 d0
+  have g8 : RunsUntilExit _ _ _ := t.wrapperCheckedInvalidCorrectReturns hC s4 r4 e d1 d2 d3 d0
   trivial
 
 end SphincsAsm.Witness.X64
