@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/leanEthereum/leanVM/compare/bindings-v0.27.0...bindings-v0.27.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **prover:** no illegal instruction on CPUs without a CPU tier's features ([#1275](https://github.com/leanEthereum/leanVM/issues/1275)) ([91052f5](https://github.com/leanEthereum/leanVM/commit/91052f5afc88cf2befb010a3e783a8f21fa693bf))
+
 ## [0.27.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.26.0...bindings-v0.27.0) (2026-12-27)
 
 
