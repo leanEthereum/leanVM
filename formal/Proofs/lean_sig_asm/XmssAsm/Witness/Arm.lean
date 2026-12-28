@@ -70,10 +70,10 @@ private def retEnd : UInt64 :=
 
 -- Unfolding the nine functions' programs to their last directive needs the deeper recursion.
 set_option maxRecDepth 100000 in
-/-- A state with the return address `retEnd` meets `RetOutside` for `xmss_verify`, its six callees
+/-- The return address `retEnd` is outside `xmss_verify`, its six callees
 and both wrappers, each of which ends in an instruction. -/
 private theorem retOutside (s : MachineData) (h : s.regs.X30 = retEnd) :
-    RetOutside s (Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) := by
+    ¬ Inside (Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) (retOf s) := by
   refine XmssAsm.Arm.retOutside_of_end (retOf_ofInt _ s h) ?_
   simp only [List.forall_mem_cons, List.not_mem_nil, false_imp_iff, implies_true, and_true]
   exact ⟨⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩, ⟨_, rfl⟩⟩
@@ -197,7 +197,7 @@ theorem hypotheses_hold_together :
       Placed Wrapper.XmssBool.code kB ∧ Placed Wrapper.XmssChecked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s verifyCodes ∧ StackOk s xmssStackSize ∧
+        ¬ Inside verifyCodes (retOf s) ∧ StackOk s xmssStackSize ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s xmssStackSize ∧
         ReadOnlyBuf s.dmem framedContextAddr framedContextBytes s xmssStackSize ∧
         ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s xmssStackSize ∧
@@ -205,19 +205,19 @@ theorem hypotheses_hold_together :
         ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s xmssStackSize) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s (Wrapper.XmssBool.code :: verifyCodes) ∧ StackOk s wrapperStackSize ∧
+        ¬ Inside (Wrapper.XmssBool.code :: verifyCodes) (retOf s) ∧ StackOk s wrapperStackSize ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem framedContextAddr framedContextBytes s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X1.toBitVec msgBytes.toList s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s) ∧
       (∃ (s : MachineData) (errCode : Nat),
-        RetOutside s [Wrapper.XmssChecked.code] ∧
+        ¬ Inside [Wrapper.XmssChecked.code] (retOf s) ∧
         checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec s.regs.X2.toBitVec
           s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = some errCode) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s (Wrapper.XmssChecked.code :: verifyCodes) ∧
+        ¬ Inside (Wrapper.XmssChecked.code :: verifyCodes) (retOf s) ∧
         checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec s.regs.X2.toBitVec
           s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = none ∧
         StackOk s wrapperStackSize ∧
@@ -245,10 +245,11 @@ theorem hypotheses_hold_together :
   have hfcN : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 2 ^ 64 := by rw [fcLen]; decide
   have hfcA : (0x43d : BitVec 64).toNat + framedContextBytes.length ≤ 0x70000000 - 7216 ∨
       0x70000000 ≤ (0x43d : BitVec 64).toNat := by rw [fcLen]; decide
-  -- Each `RetOutside` list is a sublist of the one `retOutside` proves.
+  -- The functions of each premise are among those `retOutside` covers.
   have hret : ∀ (s : MachineData), s.regs.X30 = retEnd → ∀ Fs : List (List Directive),
-      (∀ F ∈ Fs, F ∈ Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) → RetOutside s Fs :=
-    fun s h _ hsub F hF => retOutside s h F (hsub F hF)
+      (∀ F ∈ Fs, F ∈ Wrapper.XmssBool.code :: Wrapper.XmssChecked.code :: verifyCodes) →
+      ¬ Inside Fs (retOf s) :=
+    fun s h _ hsub hin => retOutside s h (hin.mono hsub)
   refine ⟨_, _, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hH, hB, hC, ?_, ?_, ?_, ?_⟩
   · refine ⟨pkV, msgV, sigV, sv, hret sv rfl _ (by simp), stackOk sv sv_dmem sv_sp _ (by decide),
       ?_, ?_, ?_, ?_, ?_⟩
