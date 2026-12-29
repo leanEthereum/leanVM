@@ -15,8 +15,7 @@
 //! `A_i = ceil((sqrt(rho_i) + eta_i) n_i)`, the list `L_i` is the Johnson bound at `A_i` and the MCA error
 //! `exc_i / q` (\[DKT26\] Thm 4.4, ArkLib's Johnson exception count), `q = |E| = 2^192`. A word outside the list
 //! agrees with each member on at most `A_i - 1` points, so `t` queries miss with probability at most
-//! `((A_i - 1) / n_i)^t`: the bound the Lean check states, at most the PCS annex's `(1 - gamma_i)^t` at its radius
-//! `gamma_i = 1 - A_i / n_i`.
+//! `((A_i - 1) / n_i)^t`, the PCS annex's query entry, which the Lean check states.
 
 use verifier::{INITIAL_FOLDING_FACTOR, RESIDUAL_MAX_LOG, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR};
 
@@ -92,9 +91,8 @@ impl Code {
         (n * (agreement - degree) / (agreement * agreement - n * degree)) as f64
     }
 
-    /// The MCA numerator `exc` (\[DKT26\] Thm 4.4, as ArkLib's `johnsonExceptionCount`), the same for every fold round
-    /// of the level (\[Jo26\] Thm 4.4). It is the Lean model's `excHi`, over its `muHi`, `hHi` and `thrLo`; infinite
-    /// past `u128`, at slacks no table takes.
+    /// The MCA numerator `exc` (\[DKT26\] Thm 4.4, as ArkLib's `johnsonExceptionCount`) of a two-lane word. It is the
+    /// Lean model's `excHi`, over its `muHi`, `hHi` and `thrLo`; infinite past `u128`, at slacks no table takes.
     fn mca_numerator(&self) -> f64 {
         let (n, degree, s, theta) = (self.block_len(), self.degree(), self.sqrt_rho(), self.theta());
         let exc = || {
@@ -114,7 +112,8 @@ impl Code {
         exc().map_or(f64::INFINITY, |exc| exc as f64)
     }
 
-    /// Bits a fold round's `alpha` clears, folding to at most `2^(fold - 1)` lanes: `(2 L + 2^(fold - 1) exc) / q`.
+    /// Bits a fold round's `alpha` clears, folding to at most `2^(fold - 1)` lanes: `(2 L + 2^(fold - 1) exc) / q`,
+    /// a union over the lanes, as the Lean check states it. \[Jo26\] Thm 4.4 drops the factor: `fold = 1` takes it.
     pub(crate) fn fold_bits(&self, fold: usize) -> f64 {
         LOG_Q - (2.0 * self.list() + (fold as f64 - 1.0).exp2() * self.mca_numerator()).log2()
     }

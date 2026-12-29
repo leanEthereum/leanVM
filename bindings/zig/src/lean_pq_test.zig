@@ -353,11 +353,11 @@ fn leanpcsOpeningProofs() ![2]lpq.LeanpcsOpenedClaim {
     return opening_proofs;
 }
 
-/// `result` fails with `expected`, and the native message is `text`.
 fn claimCount(comptime count: usize) []const u8 {
     return std.fmt.comptimePrint("a leanPCS statement takes 1 to {d} claims, got {d}", .{ lpq.leanpcs_max_claims_per_statement, count });
 }
 
+/// `result` fails with `expected`, and the native message is `text`.
 fn expectNative(expected: anyerror, text: []const u8, result: anytype) !void {
     try std.testing.expectError(expected, result);
     const reason = try lpq.lastError(std.testing.allocator);

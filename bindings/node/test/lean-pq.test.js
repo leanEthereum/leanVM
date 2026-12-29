@@ -229,9 +229,9 @@ test('rejects VRF slots outside the range and bad encodings', async () => {
   assert.throws(() => lpq.vrfVerify(key.root(), 150, key.proof(150).subarray(1)), /proof must be 1320 bytes/)
 })
 
-// The words of seed `s` are `i + s`, and coordinate `j` of its point is the element `(j + s, 1, 2)`.
 const claimCount = (count) =>
   `a leanPCS statement takes 1 to ${lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT} claims, got ${count}`
+// The words of seed `s` are `i + s`, and coordinate `j` of its point is the element `(j + s, 1, 2)`.
 const leanpcsWords = (s) => BigUint64Array.from({ length: 2 ** 16 }, (_, i) => BigInt(i + s))
 const leanpcsPoint = (s) => {
   const point = Buffer.alloc(16 * 24)

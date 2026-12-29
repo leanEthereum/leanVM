@@ -689,7 +689,7 @@ impl Machine for Mem<'_> {
     // The column's `×g`, on the exponent. Every access commits a count word of its own, among other columns, so a run
     // whose layout the prover accepts makes fewer than `2^32` accesses in all and no count reaches `2^32`. A run of
     // more can wrap a count, here or where `read` and the segments increment one: the prover refuses it by its row
-    // counts alone, before it reads any access count.
+    // counts alone, before it uses any access count.
     #[inline(always)]
     fn bump(&mut self, cell: u32) -> u32 {
         let c = self.at(cell);

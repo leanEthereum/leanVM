@@ -45,7 +45,7 @@ public static unsafe class LeanPq
     /// <summary>The length of a leanPCS statement, in bytes.</summary>
     public const int LeanpcsStatementLength = 40;
 
-    /// <summary>The most children one aggregation takes. The size budget admits fewer.</summary>
+    /// <summary>The most children one aggregation takes.</summary>
     public const int MaxChildren = 32;
 
     /// <summary>

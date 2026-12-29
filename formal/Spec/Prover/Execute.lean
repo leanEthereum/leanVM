@@ -27,6 +27,7 @@ instruction's are, so the memory a run uses stays within `maxCells` without a ch
 agree by construction and nothing checks them; the links are recorded (`Mem.links`) for the proofs
 alone. Two checks cannot fail and are kept only to mirror the deployed executor: the instruction
 fetch in `step` and the public input's writes in `execute`.
+
 Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
 (`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit and
 digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc` at
