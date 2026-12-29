@@ -97,11 +97,14 @@ def TablesOk (σ : RtState) (m : MachineData) (S : Nat) (rs : List (BitVec 64 ×
     OffStack m S (addrOf gPowInitVtableLabel + 32#64) 8
 
 /-- `Program::new`'s jump tables: `.LJTI188_0` on the `Op`'s tag (`encode`'s arms) and `.LJTI188_1`
-on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`. -/
+on the opcode's index (`is_valid_encoding_of_a_leanisa_program`'s), each `.long target - table`;
+the targets by the names the ingestion gives the function's local labels (`.LBB188_19` is
+`.LProgramNew_19`). -/
 def jumpTables : List (Label × List Label) :=
-  [(".LJTI188_0", [".LBB188_19", ".LBB188_27", ".LBB188_34", ".LBB188_39", ".LBB188_46", ".LBB188_53"]),
-   (".LJTI188_1", [".LBB188_102", ".LBB188_102", ".LBB188_104", ".LBB188_126", ".LBB188_102",
-     ".LBB188_121"])]
+  [(".LJTI188_0", [".LProgramNew_19", ".LProgramNew_27", ".LProgramNew_34", ".LProgramNew_39",
+      ".LProgramNew_46", ".LProgramNew_53"]),
+   (".LJTI188_1", [".LProgramNew_102", ".LProgramNew_102", ".LProgramNew_104", ".LProgramNew_126",
+      ".LProgramNew_102", ".LProgramNew_121"])]
 
 /-- **The jump tables** in `d`, as the linker writes them: each table's `4 j` bytes data memory, not
 wrapping around, its `j`th `i32` the offset of target `j`'s address from the table; none of their
