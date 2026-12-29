@@ -3,6 +3,8 @@ use keccak256::{Hash, OUT_LEN, hash, hash_many, hash_pair};
 use crate::encode::encode_rows;
 use crate::{Blob, CELL_SYMBOLS, CELLS_PER_ROW, CODEWORD_SYMBOLS, Codeword, DA_MAX_ROWS, Symbol};
 
+const CELL_BYTES: usize = CELL_SYMBOLS * size_of::<Symbol>();
+
 /// Nodes in one blob's flat Merkle tree.
 const BLOB_MERKLE_NODES: usize = 2 * CELLS_PER_ROW - 1;
 
@@ -39,7 +41,9 @@ impl BlobMatrix {
             .iter()
             .map(|tree| tree[BLOB_MERKLE_NODES - 1])
             .collect();
-        blob_roots.resize(DA_MAX_ROWS, root_of_padding_blob());
+        if blob_roots.len() < DA_MAX_ROWS {
+            blob_roots.resize(DA_MAX_ROWS, root_of_padding_blob());
+        }
         let root_merkle_nodes = merkle_nodes_from_leaves(blob_roots);
         Ok(Self {
             codewords,
@@ -146,7 +150,12 @@ impl std::error::Error for BlobCountError {}
 
 /// The root of a padding blob, the zero codeword.
 pub fn root_of_padding_blob() -> Hash {
-    blob_merkle_nodes(&[[0; CODEWORD_SYMBOLS]])[BLOB_MERKLE_NODES - 1]
+    // All cells are zero, so every node at a given level has the same digest.
+    let mut node = hash(&[0; CELL_BYTES]);
+    for _ in 0..CELLS_PER_ROW.ilog2() {
+        node = hash_pair(&node, &node);
+    }
+    node
 }
 
 /// Each blob's flat Merkle tree, its leaves the cell digests.
@@ -156,7 +165,7 @@ fn blob_merkle_nodes(codewords: &[Codeword]) -> Vec<Hash> {
     for (codeword, tree) in codewords.iter().zip(trees.chunks_mut(BLOB_MERKLE_NODES)) {
         hash_many(
             &as_bytes(codeword),
-            CELL_SYMBOLS * size_of::<Symbol>(),
+            CELL_BYTES,
             tree[..CELLS_PER_ROW].as_flattened_mut(),
         );
         fill_levels(tree);
@@ -247,6 +256,7 @@ mod tests {
                 assert_eq!(tree[BLOB_MERKLE_NODES - 1], blob_roots[i], "blob {i}'s root");
             }
         }
+        assert_eq!(root_of_padding_blob(), blob_roots[n_rows]);
         for (i, row) in codewords.iter().enumerate() {
             assert_eq!(
                 &row[..BLOB_SYMBOLS],
