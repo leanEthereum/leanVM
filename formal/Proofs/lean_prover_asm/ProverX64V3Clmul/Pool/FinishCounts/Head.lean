@@ -25,6 +25,7 @@ open ProverX64V3Clmul.Execute.FinishClosure2Closure0
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll mapped24 ult_ofNat shr_or_eq_zero
   len_apply div64_apply div32_apply cnt_apply noneS_reg)
 open ProverAsm.Runtime (WordAt wordOf countAddr CountsLayout CountsNoWrap FinishCountsEnvAt)
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn bytes_words inRange_add_ofNat)
 
 @[expose] public section
 
@@ -87,13 +88,47 @@ abbrev headEnv (C : CountsLayout) (m : MachineData) (vars : Nat → BitVec 64) :
   { Env.ofMachine m [(C.e, 16), (C.v, 24), (C.r, 8), (C.cv, 8), (C.vp + 8#64, 16)] vars with
     roRegions := [0, 1, 2, 3, 4] }
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 section
 variable {C : CountsLayout} {t : Nat}
 
+omit [Host] in
+/-- Consecutive words of the environment are bytes that the count pass reads. -/
+theorem reads_words (hrd : ∀ p, C.Reads p → Rd p) {a : BitVec 64} {w : Nat}
+    (h : ∀ j < w, C.words (a + BitVec.ofNat 64 (8 * j))) : ∀ i < 8 * w, Rd (a + BitVec.ofNat 64 i) :=
+  bytes_words fun j hj _ hi ↦ hrd _ ⟨_, h j hj, inRange_add_ofNat _ hi (by decide)⟩
+
+omit [Host] in
+/-- The `Vec`'s buffer's and length's words are read. -/
+theorem reads_vec (hrd : ∀ p, C.Reads p → Rd p) : ∀ i < 16, Rd (C.vp + 8#64 + BitVec.ofNat 64 i) :=
+  reads_words (w := 2) hrd fun j hj ↦ by
+    interval_cases j
+    · exact .inr (.inr (.inr (.inr (.inl (BitVec.add_zero _)))))
+    · refine .inr (.inr (.inr (.inr (.inr (.inl ?_)))))
+      show C.vp + 8#64 + 8#64 = C.vp + 16#64
+      rw [BitVec.add_assoc]
+      rfl
+
+omit [Host] in
+/-- **The head's words are read**: each region of `headEnv` is of the environment's words. -/
+theorem headEnv_in (hrd : ∀ p, C.Reads p → Rd p) (m : MachineData) (vars : Nat → BitVec 64) :
+    EnvIn Rd Wr (headEnv C m vars) := by
+  refine EnvIn.of ⟨roIn (ro := [0, 1, 2, 3, 4]) (by decide) (reads_words (w := 2) hrd fun j hj ↦ ?_),
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) (reads_words (w := 3) hrd fun j hj ↦ ?_),
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) (reads_words (w := 1) hrd fun j hj ↦ ?_),
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) (reads_words (w := 1) hrd fun j hj ↦ ?_),
+    roIn (ro := [0, 1, 2, 3, 4]) (by decide) (reads_vec hrd), trivial⟩ <;> interval_cases j
+  · exact .inr (.inl (BitVec.add_zero _))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl (BitVec.add_zero _)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl rfl)))))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr rfl)))))))))
+  · exact .inr (.inr (.inl (BitVec.add_zero _)))
+  · exact .inr (.inr (.inr (.inl (BitVec.add_zero _))))
+
 /-- From `L7` (`b10`) on, whichever `div` the count came from. -/
-private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitVec 64}
+private theorem tail (hp : Placed code k) (hrd : ∀ p, C.Reads p → Rd p) {m : MachineData} {vars : Nat → BitVec 64}
     (hwf : (headEnv C m vars).WFRo) {S10 S11 S12 S : SState} {x10 x11 x12 : Exit}
     (h10 : exec b10 S = some (S10, x10)) (h11 : exec b11 S10 = some (S11, x11))
     (h12 : exec b12 S11 = some (S12, x12)) (hT : HeadTail S10 S11 S12 x10 x11 x12)
@@ -106,7 +141,7 @@ private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitV
     (hcv : (Sym.load 3 0 8).eval (headEnv C m vars) = C.vp)
     (hK : kS.eval (headEnv C m vars) = BitVec.ofNat 64 C.K)
     (hP64 : C.P < 2 ^ 64) (hK64 : C.K < 2 ^ 64) (ht : 4096 * t < C.P) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = m.dmem ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.data.dmem = m.dmem ∧
       st'.data.df = m.df ∧ (∀ r ∈ headKept, reg st'.data r = reg m r) ∧
       ((C.K = 0 ∧ st'.pc = Host.addrOf (k + b3Offset)) ∨
         (C.K ≠ 0 ∧ st'.pc = Host.addrOf (k + b14Offset) ∧ HeadOut C t st'.data))) st := by
@@ -119,7 +154,7 @@ private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitV
     rw [hr8]
     exact BitVec.add_zero _
   -- `b10`: the chunk is not empty.
-  refine exec_at_ro (at_code hp b10_in_code (by decide)) h10 hwf
+  refine exec_atIn (at_code hp b10_in_code (by decide)) h10 hwf (headEnv_in hrd m vars)
     (fun _ h ↦ by rw [hx10] at h; cases h) hpc hm fun st1 hm1 hp1 ↦ ?_
   rw [hx10] at hp1
   have hp1' := pc_cond_false hp1 (by
@@ -131,7 +166,7 @@ private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitV
     omega)
   rw [Nat.add_assoc, b10_next] at hp1'
   -- `b11`: no segment, or the pc loop.
-  refine exec_at_ro (at_code hp b11_in_code (by decide)) h11 hwf
+  refine exec_atIn (at_code hp b11_in_code (by decide)) h11 hwf (headEnv_in hrd m vars)
     (fun _ h ↦ by rw [hx11] at h; cases h) hp1' hm1 fun st2 hm2 hp2 ↦ ?_
   rw [hx11] at hp2
   have hc : (SBool.cmp .eq .W64 (.bin .and .W64 kS kS) (.lit 0)).eval (headEnv C m vars) =
@@ -158,7 +193,7 @@ private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitV
   have hp2' := pc_cond_false hp2 (by rw [hc]; exact decide_eq_false hK0)
   rw [Nat.add_assoc, b11_next] at hp2'
   -- `b12`: the chunk's addresses.
-  refine exec_at_ro (at_code hp b12_in_code (by decide)) h12 hwf
+  refine exec_atIn (at_code hp b12_in_code (by decide)) h12 hwf (headEnv_in hrd m vars)
     (fun _ h ↦ by rw [hx12] at h; cases h) hp2' hm2 fun st3 hm3 hp3 ↦ ?_
   rw [hx12] at hp3
   have hp3' := pc_cond_false hp3 (by rw [hc]; exact decide_eq_false hK0)
@@ -210,11 +245,11 @@ private theorem tail (hp : Placed code k) {m : MachineData} {vars : Nat → BitV
     rw [hK]
 
 /-- **A task's head.** -/
-theorem head_spec (hp : Placed code k) (hnw : CountsNoWrap C) {st : MachineState}
+theorem head_spec (hp : Placed code k) (hrd : ∀ p, C.Reads p → Rd p) (hnw : CountsNoWrap C) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (henv : FinishCountsEnvAt C st.data.dmem)
     (hr8 : reg st.data .r8 = C.e) (hrsi : reg st.data .rsi = BitVec.ofNat 64 t)
     (ht : t < (C.P + 4096 - 1) / 4096) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df ∧ (∀ r ∈ headKept, reg st'.data r = reg st.data r) ∧
       ((C.K = 0 ∧ st'.pc = Host.addrOf (k + b3Offset)) ∨
         (C.K ≠ 0 ∧ st'.pc = Host.addrOf (k + b14Offset) ∧ HeadOut C t st'.data))) st := by
@@ -276,13 +311,13 @@ theorem head_spec (hp : Placed code k) (hnw : CountsNoWrap C) {st : MachineState
       rw [hvp, BitVec.add_assoc, show 8#64 + BitVec.ofInt 64 (-8) = 0#64 by decide, BitVec.add_zero]
   have hrsi' : env.regs .rsi = BitVec.ofNat 64 t := hrsi
   -- `b4`: the width is not zero.
-  refine exec_at_ro (at_code hp b4_in_code (by decide)) h4.run hwf
+  refine exec_atIn (at_code hp b4_in_code (by decide)) h4.run hwf (headEnv_in hrd m vars)
     (fun _ h ↦ by rw [h4_exit] at h; cases h) rfl hm fun s4 hm4 hp4 ↦ ?_
   rw [h4_exit] at hp4
   have hp4' := pc_cond_false hp4 (by simp only [SBool.eval, Sym.eval, hw]; decide)
   rw [Nat.add_assoc, b4_next] at hp4'
   -- `b5`: `P` below `2 ^ 32` or not.
-  refine exec_at_ro (at_code hp b5_in_code (by decide)) h5.run hwf
+  refine exec_atIn (at_code hp b5_in_code (by decide)) h5.run hwf (headEnv_in hrd m vars)
     (fun _ h ↦ by rw [h5_exit] at h; cases h) hp4' hm4 fun s5 hm5 hp5 ↦ ?_
   rw [h5_exit] at hp5
   have hc5 : (SBool.cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 nS wS) (.lit 32)) (.lit 0)).eval
@@ -304,7 +339,7 @@ theorem head_spec (hp : Placed code k) (hnw : CountsNoWrap C) {st : MachineState
   · -- The 32-bit `div` (`L4`, `b9`).
     have hp5' := pc_cond_true hp5 (by rw [hc5]; exact decide_eq_true h32)
     rw [show Kraken.label! label_4 = Host.addrOf (k + b9Offset) from hp.label label_4_at] at hp5'
-    refine exec_at_ro ((at_code hp b9_in_code (by decide)).slice' 0 3 (by decide)) h9a.run hwf
+    refine exec_atIn ((at_code hp b9_in_code (by decide)).slice' 0 3 (by decide)) h9a.run hwf (headEnv_in hrd m vars)
       (fun _ h ↦ by rw [h9a_regs.1] at h; cases h) (by rw [hp5', Nat.add_zero]) hm5
       fun s9 hm9 hp9 ↦ ?_
     rw [h9a_regs.1] at hp9
@@ -317,24 +352,24 @@ theorem head_spec (hp : Placed code k) (hnw : CountsNoWrap C) {st : MachineState
     have hr11' := hm9.regs .r11 _ hr11
     simp only [Sym.eval, hn, hw] at hrax' hr11'
     obtain ⟨hq, hrm⟩ := div32_apply C.P h32
-    refine Eventually.bind (step_div (Or.inl rfl) (r := .r11) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divAcc (Or.inl rfl) (r := .r11) (i := 0) (j := 1)
       (by have h := (at_code hp b9_in_code (by decide)).slice' 3 1 (by decide)
           rwa [show slice b9 3 1 = [divDir .W32 .r11] by decide +kernel] at h)
       hm9 (by rw [hm9.regs .rdx _ hrdx]; rfl) (by rw [hr11']; decide)
       (by rw [hv0, hrax', hr11', hq]) (by rw [hv1, hrax', hr11', hrm])) fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine exec_at_ro ((at_code hp b9_in_code (by decide)).slice' 4 4 (by decide)) h9b.run hwf
+    refine exec_atIn ((at_code hp b9_in_code (by decide)).slice' 4 4 (by decide)) h9b.run hwf (headEnv_in hrd m vars)
       (fun _ h ↦ by rw [h9b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h9b_exit] at hp'
     have hp10 := pc_cond_false hp' hnlt
     rw [show (slice b9 4 4).length = 4 by decide, Nat.add_assoc, Nat.add_assoc,
       show 4 + 4 = b9.length by decide, b9_next] at hp10
-    exact tail hp hwf h10b.run h11b.run h12b.run head_b hp10 hm' hr8 hrsi hw hn htot hvp hK hP64
+    exact tail hp hrd hwf h10b.run h11b.run h12b.run head_b hp10 hm' hr8 hrsi hw hn htot hvp hK hP64
       hK64 ht'
   · -- The 64-bit `div` (`b6`).
     have hp5' := pc_cond_false hp5 (by rw [hc5]; exact decide_eq_false h32)
     rw [Nat.add_assoc, b5_next] at hp5'
-    refine exec_at_ro ((at_code hp b6_in_code (by decide)).slice' 0 2 (by decide)) h6a.run hwf
+    refine exec_atIn ((at_code hp b6_in_code (by decide)).slice' 0 2 (by decide)) h6a.run hwf (headEnv_in hrd m vars)
       (fun _ h ↦ by rw [h6a_regs.1] at h; cases h) (by rw [hp5', Nat.add_zero]) hm5
       fun s6 hm6 hp6 ↦ ?_
     rw [h6a_regs.1] at hp6
@@ -347,24 +382,24 @@ theorem head_spec (hp : Placed code k) (hnw : CountsNoWrap C) {st : MachineState
     have hr11' := hm6.regs .r11 _ hr11
     simp only [hn, hw] at hrax' hr11'
     obtain ⟨hq, hrm⟩ := div64_apply C.P hP64
-    refine Eventually.bind (step_div (Or.inr rfl) (r := .r11) (i := 0) (j := 1)
+    refine Eventually.bindR (step_divAcc (Or.inr rfl) (r := .r11) (i := 0) (j := 1)
       (by have h := (at_code hp b6_in_code (by decide)).slice' 2 1 (by decide)
           rwa [show slice b6 2 1 = [divDir .W64 .r11] by decide +kernel] at h)
       hm6 (by rw [hm6.regs .rdx _ hrdx]; rfl) (by rw [hr11']; decide)
       (by rw [hv0, hrax', hr11', hq]) (by rw [hv1, hrax', hr11', hrm])) fun s hs ↦ ?_
     obtain ⟨hps, hms⟩ := hs
-    refine exec_at_ro ((at_code hp b6_in_code (by decide)).slice' 3 4 (by decide)) h6b.run hwf
+    refine exec_atIn ((at_code hp b6_in_code (by decide)).slice' 3 4 (by decide)) h6b.run hwf (headEnv_in hrd m vars)
       (fun _ h ↦ by rw [h6b_exit] at h; cases h) (by rw [hps]) hms fun s' hm' hp' ↦ ?_
     rw [h6b_exit] at hp'
     have hp7 := pc_cond_false hp' hnlt
     rw [show (slice b6 3 4).length = 4 by decide, Nat.add_assoc, Nat.add_assoc,
       show 3 + 4 = b6.length by decide, b6_next] at hp7
-    refine exec_at_ro (at_code hp b7_in_code (by decide)) h7.run hwf
+    refine exec_atIn (at_code hp b7_in_code (by decide)) h7.run hwf (headEnv_in hrd m vars)
       (fun _ h ↦ by rw [h7_out.1] at h; cases h) hp7 hm' fun s7 hm7 hp7' ↦ ?_
     rw [h7_out.1] at hp7'
     simp only [PcOk] at hp7'
     rw [l7] at hp7'
-    exact tail hp hwf h10a.run h11a.run h12a.run head_a hp7' hm7 hr8 hrsi hw hn htot hvp hK hP64
+    exact tail hp hrd hwf h10a.run h11a.run h12a.run head_a hp7' hm7 hr8 hrsi hw hn htot hvp hK hP64
       hK64 ht'
 
 end

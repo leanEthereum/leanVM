@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Pool.FinishCounts.Exec
 public import ProverAsm.Runtime.FinishSite
+public import ProverAsm.Runtime.RegsIn
 public import ProverX64V3Clmul.Pool.GPowers.Seed
 
 /-!
@@ -13,7 +14,8 @@ public import ProverX64V3Clmul.Pool.GPowers.Seed
   counts at `A 0` to `A 3`.
 
 Each runs in the environment of the words it reads (the segments' arrays' addresses, read-only)
-and the counts it writes. The `u32` arithmetic is `add32_ofNat`, a `u32`'s bytes `byteOf_mod32`.
+and the counts it writes, under the step relation `step1Acc Rd Wr`: the bytes read are of `Rd`, those
+written of `Wr`. The `u32` arithmetic is `add32_ofNat`, a `u32`'s bytes `byteOf_mod32`.
 -/
 
 namespace ProverX64V3Clmul.Pool.FinishCounts
@@ -22,6 +24,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.FinishClosure2Closure0
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll sub8_apply)
 open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod)
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn bytes_words inRange_add_ofNat)
 
 @[expose] public section
 
@@ -121,7 +124,7 @@ end
 
 public section
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- A block of the trampoline placed at `k`. -/
 theorem at_code (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
@@ -137,9 +140,9 @@ theorem run_free {ds : List Directive} {K : Nat} {S' : SState} {x : Exit}
     (cont : ∀ st', (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data [])) →
       st'.data.dmem = st.data.dmem → st'.data.df = st.data.df →
       PcOk (Env.ofMachine st.data []) x (Host.addrOf (K + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
-  exec_at hk hx (Env.wf_nil st.data) (fun l h ↦ absurd h (hnc l)) hpc (match_nil st.data)
+      Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st :=
+  exec_atIn hk hx (Env.wf_nil st.data).toWFRo (EnvIn.of trivial) (fun l h ↦ absurd h (hnc l)) hpc (match_nil st.data)
     fun st' hm hp ↦ cont st' (fun r v h ↦ hm.regs r v h) (hm.dmem_eq (Env.wf_nil st.data) hmem)
       hm.df hp
 
@@ -152,6 +155,8 @@ theorem seg1_spec (hp : Placed code k) {st : MachineState}
     (hrbx : reg st.data .rbx = a) (hw : WordAt st.data.dmem a 8 sg.toNat)
     (hna : a.toNat + 8 ≤ 2 ^ 64) (hA : reg st.data .r9 + sg + reg st.data .r10 * BitVec.ofNat 64 4 = A)
     (hmA : Mapped st.data.dmem A 4) (hnA : A.toNat + 4 ≤ 2 ^ 64) (hap : Apart A 4 a 8)
+    (hrd : ∀ i < 8, Rd (a + BitVec.ofNat 64 i))
+    (hwr : ∀ i < 4, Rd (A + BitVec.ofNat 64 i) ∧ Wr (A + BitVec.ofNat 64 i))
     (hrbp : reg st.data .rbp = BitVec.ofNat 64 x) {R : MachineState → Prop}
     (cont : ∀ st', reg st'.data .rbx = a + 8#64 →
       reg st'.data .rbp = BitVec.ofNat 64 ((x + wordOf st.data.dmem A 4) % 2 ^ 32) →
@@ -162,8 +167,8 @@ theorem seg1_spec (hp : Placed code k) {st : MachineState}
       st'.data.df = st.data.df →
       st'.pc = (if reg st.data .r12 - 8#64 = 0 then Host.addrOf (k + b17Offset)
         else Host.addrOf (k + b16Offset)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st := by
   let env : Env := { Env.ofMachine st.data [(a, 8), (A, 4)] with roRegions := [0] }
   have hwf : env.WFRo := by
     refine Env.wf_of_ro (env := env) ⟨⟨hw.1, hna⟩, ⟨hmA, hnA⟩, trivial⟩ ?_
@@ -190,7 +195,8 @@ theorem seg1_spec (hp : Placed code k) {st : MachineState}
       rw [eval_cntAddr, hld0]
       exact hA.trans (BitVec.add_zero _).symm
   obtain ⟨hx16, hrbx', hrbp', hr12', hkeep, hmem⟩ := p16_out
-  refine exec_at_ro (at_code hp b16_in_code (by decide)) p16.run hwf
+  refine exec_atIn (at_code hp b16_in_code (by decide)) p16.run hwf
+    (EnvIn.of ⟨roIn (ro := [0]) (by decide) hrd, rwIn hwr, trivial⟩)
     (fun _ h ↦ by rw [hx16] at h; cases h) hpc hm fun st' hm' hp' ↦ ?_
   rw [hx16] at hp'
   have hld1 : env.load 1 0 4 = BitVec.ofNat 64 (wordOf st.data.dmem A 4) := by
@@ -245,6 +251,8 @@ theorem seg4_spec (hp : Placed code k) {st : MachineState}
     (hA : ∀ m < 4, reg st.data .r9 + sg m + reg st.data .r10 * BitVec.ofNat 64 4 = A m)
     (hmA : ∀ m < 4, Mapped st.data.dmem (A m) 4) (hnA : ∀ m < 4, (A m).toNat + 4 ≤ 2 ^ 64)
     (hap : ∀ m < 4, Apart (A m) 4 a 32)
+    (hrd : ∀ i < 32, Rd (a + BitVec.ofNat 64 i))
+    (hwr : ∀ m < 4, ∀ i < 4, Rd (A m + BitVec.ofNat 64 i) ∧ Wr (A m + BitVec.ofNat 64 i))
     (hapc : ∀ m m', m < 4 → m' < 4 → m ≠ m' → Apart (A m) 4 (A m') 4)
     (hrbp : reg st.data .rbp = BitVec.ofNat 64 x) {R : MachineState → Prop}
     (cont : ∀ st', reg st'.data .rbx = a + 32#64 →
@@ -257,8 +265,8 @@ theorem seg4_spec (hp : Placed code k) {st : MachineState}
       st'.data.df = st.data.df →
       st'.pc = (if a + 32#64 = reg st.data .r11 then Host.addrOf (k + b23Offset)
         else Host.addrOf (k + b22Offset)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st := by
   let env : Env := { Env.ofMachine st.data [(a, 32), (A 0, 4), (A 1, 4), (A 2, 4), (A 3, 4)] with
     roRegions := [0] }
   have hwf : env.WFRo := by
@@ -291,7 +299,9 @@ theorem seg4_spec (hp : Placed code k) {st : MachineState}
     rw [hrbx]
     exact (BitVec.add_zero _).symm
   obtain ⟨hx22, hrbx', hrbp', hkeep, hmem⟩ := p22_out
-  refine exec_at_ro (at_code hp b22_in_code (by decide)) p22.run hwf
+  refine exec_atIn (at_code hp b22_in_code (by decide)) p22.run hwf
+    (EnvIn.of ⟨roIn (ro := [0]) (by decide) hrd, rwIn (hwr 0 (by decide)), rwIn (hwr 1 (by decide)),
+      rwIn (hwr 2 (by decide)), rwIn (hwr 3 (by decide)), trivial⟩)
     (fun _ h ↦ by rw [hx22] at h; cases h) hpc hm fun st' hm' hp' ↦ ?_
   rw [hx22] at hp'
   obtain ⟨c, hcd⟩ : ∃ c : Nat → Nat, c = fun m ↦ wordOf st.data.dmem (A m) 4 := ⟨_, rfl⟩

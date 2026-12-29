@@ -19,6 +19,7 @@ counts before it in the memory `d0` the pass starts from, every other byte `d0`'
 namespace ProverX64V3Clmul.Pool.FinishCounts
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn bytes_words inRange_add_ofNat)
 open ProverX64V3Clmul.Execute.FinishClosure2Closure0
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll run_none add_ofNat_eq_iff
   lastS_apply remS_apply ult24_ofNat eq32_ofNat shl3_apply end_apply noneS_reg)
@@ -185,7 +186,7 @@ end
 
 /-! ## The loops -/
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 section
 variable {tot sp R9 R10 : BitVec 64} {seg : Nat → BitVec 64} {K P j : Nat} {cell : BitVec 64}
@@ -195,6 +196,9 @@ variable {tot sp R9 R10 : BitVec 64} {seg : Nat → BitVec 64} {K P j : Nat} {ce
 `s + n`. -/
 theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
     (hAddr : ∀ s < K, R9 + seg s + R10 * BitVec.ofNat 64 4 = countAddr tot seg j (s + 1))
+    (hrs : ∀ s < K, ∀ i < 8, Rd (sp + BitVec.ofNat 64 (8 * s) + BitVec.ofNat 64 i))
+    (hwc : ∀ q < K + 1, ∀ i < 4, Rd (countAddr tot seg j q + BitVec.ofNat 64 i) ∧
+      Wr (countAddr tot seg j q + BitVec.ofNat 64 i))
     {R : MachineState → Prop} :
     ∀ n s, 0 < n → n < 4 → s + n ≤ K → ∀ st : MachineState,
       st.pc = Host.addrOf (k + b16Offset) → SegsAt tot seg j d0 st.data.dmem s →
@@ -205,8 +209,8 @@ theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
         reg st'.data .rbx = sp + BitVec.ofNat 64 (8 * (s + n)) →
         reg st'.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 (s + n) % 2 ^ 32) →
         (∀ r ∈ seg1Kept, reg st'.data r = reg st.data r) → st'.data.df = st.data.df →
-        st'.pc = Host.addrOf (k + b17Offset) → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        st'.pc = Host.addrOf (k + b17Offset) → Eventually (step1Acc Rd Wr Host.exe) R st') →
+      Eventually (step1Acc Rd Wr Host.exe) R st
   | 0, _, h, _, _, _, _, _, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | n + 1, s, _, hn4, hsn, st, hpc, hsg, hrbx, hrbp, hr12, hr9, hr10, cont => by
     have hs : s < K := by omega
@@ -216,7 +220,7 @@ theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       (by rw [hr9, hr10]; exact hAddr s hs) (hsg.mapped hP (by omega) (by omega) (by omega)) hA
       (apart_of_inRange (by decide) (by decide) hA
         (by have := hP.spNW; rw [toNat_add_ofNat _ _ (by omega)]; omega)
-        fun p h ↦ hP.segApart (s + 1) (by omega) s hs p h) hrbp
+        fun p h ↦ hP.segApart (s + 1) (by omega) s hs p h) (hrs s hs) (hwc (s + 1) (by omega)) hrbp
       fun st1 hrbx1 hrbp1 hr121 hk1 hin1 hout1 hdf1 hpc1 ↦ ?_
     rw [hsg.wordOf_eq hP (by omega) (by omega) (by omega)] at hrbp1
     have hsg1 : SegsAt tot seg j d0 st1.data.dmem (s + 1) :=
@@ -248,7 +252,7 @@ theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
         rw [BitVec.toNat_ofNat, show (0 : BitVec 64).toNat = 0 from rfl] at this
         omega)] at hpc1
       have hk : ∀ r ∈ seg1Kept, reg st1.data r = reg st.data r := hk1
-      refine loop1 hp hP hAddr n (s + 1) (by omega) (by omega) (by omega) st1 hpc1 hsg1 hrbx1'
+      refine loop1 hp hP hAddr hrs hwc n (s + 1) (by omega) (by omega) (by omega) st1 hpc1 hsg1 hrbx1'
         hrbp1' (hr121.trans hsub) ((hk .r9 (by simp [seg1Kept, segKept])).trans hr9)
         ((hk .r10 (by simp [seg1Kept, segKept])).trans hr10) fun st' h1 h2 h3 h4 h5 h6 ↦ ?_
       rw [show s + 1 + n = s + (n + 1) by omega] at h1 h2 h3
@@ -258,6 +262,9 @@ theorem loop1 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
 `K`. -/
 theorem loop4 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
     (hAddr : ∀ s < K, R9 + seg s + R10 * BitVec.ofNat 64 4 = countAddr tot seg j (s + 1))
+    (hrs : ∀ s < K, ∀ i < 8, Rd (sp + BitVec.ofNat 64 (8 * s) + BitVec.ofNat 64 i))
+    (hwc : ∀ q < K + 1, ∀ i < 4, Rd (countAddr tot seg j q + BitVec.ofNat 64 i) ∧
+      Wr (countAddr tot seg j q + BitVec.ofNat 64 i))
     {R : MachineState → Prop} :
     ∀ n s, 0 < n → s + 4 * n = K → ∀ st : MachineState,
       st.pc = Host.addrOf (k + b22Offset) → SegsAt tot seg j d0 st.data.dmem s →
@@ -268,8 +275,8 @@ theorem loop4 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       (∀ st', SegsAt tot seg j d0 st'.data.dmem K →
         reg st'.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 K % 2 ^ 32) →
         (∀ r ∈ segKept, reg st'.data r = reg st.data r) → st'.data.df = st.data.df →
-        st'.pc = Host.addrOf (k + b23Offset) → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        st'.pc = Host.addrOf (k + b23Offset) → Eventually (step1Acc Rd Wr Host.exe) R st') →
+      Eventually (step1Acc Rd Wr Host.exe) R st
   | 0, _, h, _, _, _, _, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | n + 1, s, _, hsn, st, hpc, hsg, hrbx, hrbp, hr11, hr9, hr10, cont => by
     have hsp := hP.spNW
@@ -291,6 +298,8 @@ theorem loop4 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
           rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
             toNat_add_ofNat _ _ (by omega)]
           omega)
+      (bytes_words (w := 4) fun m hm ↦ by rw [ha m hm]; exact hrs (s + m) (by omega))
+      (fun m hm ↦ hwc (s + 1 + m) (by omega))
       (fun m m' hm hm' hne ↦ apart_of_inRange (by decide) (by decide) (hP.cntNW _ (by omega))
         (hP.cntNW _ (by omega)) fun p h ↦ hP.dist (by omega) (by omega) (by omega) h)
       hrbp fun st1 hrbx1 hrbp1 hk1 hin1 hout1 hdf1 hpc1 ↦ ?_
@@ -323,7 +332,7 @@ theorem loop4 (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       exact cont st1 hsg1 hrbp1' hk hdf1 hpc1
     · rw [ite_eq_right (fun h ↦ absurd ((add_ofNat_eq_iff (by omega) (by omega)).mp h)
         (by omega))] at hpc1
-      refine loop4 hp hP hAddr n (s + 4) (by omega) (by omega) st1 hpc1 hsg1
+      refine loop4 hp hP hAddr hrs hwc n (s + 4) (by omega) (by omega) st1 hpc1 hsg1
         (by rw [hrbx1, heq]) hrbp1' ((hk .r11 (by simp [segKept])).trans hr11)
         ((hk .r9 (by simp [segKept])).trans hr9) ((hk .r10 (by simp [segKept])).trans hr10)
         fun st' h1 h2 h3 h4 h5 ↦
@@ -337,8 +346,9 @@ end
 theorem tot_spec (hp : Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b23Offset)) {A : BitVec 64} {x : Nat}
     (hrax : reg st.data .rax = A) (hmA : Mapped st.data.dmem A 4) (hnA : A.toNat + 4 ≤ 2 ^ 64)
+    (hwr : ∀ i < 4, Rd (A + BitVec.ofNat 64 i) ∧ Wr (A + BitVec.ofNat 64 i))
     (hrbp : reg st.data .rbp = BitVec.ofNat 64 x) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
       (∀ r ∈ pcKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       (∀ p, InRange A 4 p → st'.data.dmem.get? p = some (u32Byte x (p - A).toNat)) ∧
       ∀ p, ¬ InRange A 4 p → st'.data.dmem.get? p = st.data.dmem.get? p) st := by
@@ -351,7 +361,7 @@ theorem tot_spec (hp : Placed code k) {st : MachineState}
       rw [hrax]
       exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
   obtain ⟨hx23, hrax', hkeep, hmem⟩ := p23_out
-  refine exec_at_ro (at_code hp b23_in_code (by decide)) p23.run hwf
+  refine exec_atIn (at_code hp b23_in_code (by decide)) p23.run hwf (EnvIn.of ⟨rwIn hwr, trivial⟩)
     (fun _ h ↦ by rw [hx23] at h; cases h) hpc hm fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.df, ?_, ?_⟩
   · rw [hx23] at hp'
     simp only [PcOk] at hp'
@@ -387,8 +397,12 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
     (hr11 : reg st.data .r11 = BitVec.ofNat 64 K)
     (hAddr : ∀ s < K, R9 + seg s + R10 * BitVec.ofNat 64 4 = countAddr tot seg j (s + 1))
     (hvsp : WordAt st.data.dmem (vp + 8#64) 8 sp.toNat) (hvK : WordAt st.data.dmem (vp + 16#64) 8 K)
-    (hvnw : (vp + 8#64).toNat + 16 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
+    (hvnw : (vp + 8#64).toNat + 16 ≤ 2 ^ 64)
+    (hrv : ∀ i < 16, Rd (vp + 8#64 + BitVec.ofNat 64 i))
+    (hrs : ∀ s < K, ∀ i < 8, Rd (sp + BitVec.ofNat 64 (8 * s) + BitVec.ofNat 64 i))
+    (hwc : ∀ q < K + 1, ∀ i < 4, Rd (countAddr tot seg j q + BitVec.ofNat 64 i) ∧
+      Wr (countAddr tot seg j q + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
       (∀ r ∈ pcKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       ∀ p, st'.data.dmem.get? p = (slotScan tot seg K j st.data.dmem).get? p) st := by
   obtain ⟨d0, hd0⟩ : ∃ d0, st.data.dmem = d0 := ⟨_, rfl⟩
@@ -423,7 +437,9 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
       rw [hrax]
       exact (BitVec.add_zero _).symm
   obtain ⟨hx14, hrbp14, hr1214, hr1414, hr1514, hrax14, hrdx14, hk14, hmem14⟩ := p14_out
-  refine exec_at_ro (at_code hp b14_in_code (by decide)) p14.run hwf
+  refine exec_atIn (at_code hp b14_in_code (by decide)) p14.run hwf
+    (EnvIn.of ⟨roIn (ro := [0, 1]) (by decide) hrv, roIn (ro := [0, 1]) (by decide)
+      fun i hi ↦ (hwc 0 (by omega) i hi).1, trivial⟩)
     (fun _ h ↦ by rw [hx14] at h; cases h) hpc hm fun st1 hm1 hp1 ↦ ?_
   rw [hx14] at hp1
   have hd1 : st1.data.dmem = d0 := (hm1.dmem_eq_ro hwf hmem14).trans hd0
@@ -477,12 +493,12 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
       SegsAt tot seg j d0 st5.data.dmem K →
       reg st5.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 K % 2 ^ 32) →
       (∀ r ∈ pcKept, reg st5.data r = reg st.data r) → st5.data.df = st.data.df →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
         (∀ r ∈ pcKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
         ∀ p, st'.data.dmem.get? p = (slotScan tot seg K j d0).get? p) st5 := by
     intro st5 hpc5 hs5 hrbp5 hk5 hdf5
     refine (tot_spec hp hpc5 ((hk5 .rax (by simp [pcKept])).trans hrax)
-      (hs5.mapped hP (le_refl K) (by omega) (Or.inl rfl)) (hP.cntNW 0 (by omega)) hrbp5).mono
+      (hs5.mapped hP (le_refl K) (by omega) (Or.inl rfl)) (hP.cntNW 0 (by omega)) (hwc 0 (by omega)) hrbp5).monoR
       fun st6 ⟨hpc6, hk6, hdf6, hin6, hout6⟩ ↦ ⟨hpc6, fun r hr ↦ (hk6 r hr).trans (hk5 r hr),
         hdf6.trans hdf5, hs5.eq_slotScan hP
           (fun p hp ↦ by rw [hin6 p hp, u32Byte_mod32 _ (by exact hp)]) hout6⟩
@@ -493,7 +509,7 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
       reg st4.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 s % 2 ^ 32) →
       reg st4.data .r11 = BitVec.ofNat 64 K →
       (∀ r ∈ pcKept, reg st4.data r = reg st.data r) → st4.data.df = st.data.df →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b24Offset) ∧
         (∀ r ∈ pcKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
         ∀ p, st'.data.dmem.get? p = (slotScan tot seg K j d0).get? p) st4 := by
     intro s st4 hpc4 hs4 hK4 hsg4 hr14 hrbx4 hrbp4 hr114 hk4 hdf4
@@ -510,7 +526,7 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
       simp only [Sym.eval, Env.ofMachine_regs]
       rw [show st4.data.regs.get64 .r14 = sp from hr14, show st4.data.regs.get64 .r11 = _ from hr114]
       exact end_apply sp K
-    refine loop4 hp hP hAddr ((K - s) / 4) s (by omega) (by omega) st5 hp5 (hd5 ▸ hsg4)
+    refine loop4 hp hP hAddr hrs hwc ((K - s) / 4) s (by omega) (by omega) st5 hp5 (hd5 ▸ hsg4)
       ((hk5 .rbx (by simp)).trans hrbx4) ((hk5 .rbp (by simp)).trans hrbp4) hr115
       ((hk5 .r9 (by simp)).trans ((hk4 .r9 (by simp [pcKept])).trans hr9))
       ((hk5 .r10 (by simp)).trans ((hk4 .r10 (by simp [pcKept])).trans hr10))
@@ -564,7 +580,7 @@ theorem pc_spec (hp : Placed code k) {st : MachineState}
       refine (hr2 _ _ hrbx15).trans ?_
       show reg st1.data .r14 = _
       rw [hr14_1, Nat.mul_zero, BitVec.add_zero]
-    refine loop1 hp hP hAddr (K % 4) 0 (by omega) (Nat.mod_lt _ (by decide)) (by omega) st2 hp2
+    refine loop1 hp hP hAddr hrs hwc (K % 4) 0 (by omega) (Nat.mod_lt _ (by decide)) (by omega) st2 hp2
       (hd2 ▸ hseg0) hrbx2 ((hk2 .rbp (by simp)).trans hrbp_1) hr122
       ((hk2 .r9 (by simp)).trans ((hk1 .r9 (by simp [pcKept])).trans hr9))
       ((hk2 .r10 (by simp)).trans ((hk1 .r10 (by simp [pcKept])).trans hr10))

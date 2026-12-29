@@ -31,7 +31,8 @@ open ProverX64V3Clmul.Execute.FinishClosure2Closure0
 open ProverX64V3Clmul.Calib (frame_noWrap stackBelow_toNat)
 open ProverAsm.Runtime (WordAt CountsLayout CountsNoWrap CountsInv CountsApart countsTask slotScan
   slotReg slots_taskRegions chunks_disjoint taskAt regionsEff rangeReg regionAt chunkLo chunkHi
-  scratch scratchRet finishCountsJob finishCountsTrampoline)
+  scratch scratchRet finishCountsJob finishCountsTrampoline regionsW)
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn bytes_words inRange_add_ofNat)
 
 @[expose] public section
 
@@ -114,7 +115,7 @@ theorem frame_scratchRet {m : MachineData} {S : Nat} (hst : StackOk m S) (hS : 5
   rw [inRange_iff (by rw [hS']; omega), hS']
   omega
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 section
 variable {C : CountsLayout} {cell : BitVec 64}
@@ -125,10 +126,15 @@ theorem loop (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hst : StackOk m 56) (hrdx : reg m .rdx = BitVec.ofNat 64 stop)
     (hstop : stop ≤ (C.P + 4096 - 1) / 4096) (hinv1 : CountsInv C d1)
     (hsv1 : Saves m d1)
-    (hframe : ∀ p, InRange (stackBelow m 56) 64 p → ¬ C.J p) :
+    (hframe : ∀ p, InRange (stackBelow m 56) 64 p → ¬ C.J p)
+    (hrd : ∀ p, C.Reads p → Rd p)
+    (hwr : ∀ t, start ≤ t → t < stop →
+      ∀ p, regionAt (rangeReg (slotReg C.tot C.seg C.K) C.P (chunkLo 4096) (chunkHi 4096 C.P))
+        ((C.P + 4096 - 1) / 4096) t p → Rd p ∧ Wr p)
+    (hfin : ∀ i < 64, Rd (stackBelow m 56 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 56 + BitVec.ofNat 64 i)) :
     ∀ j t (st : MachineState), t + j = stop → start ≤ t → 0 < j →
       st.pc = Host.addrOf (k + b4Offset) → LoopAt C m d1 start t st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b27Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b27Offset) ∧
         LoopAt C m d1 start stop st'.data) st
   | 0, _, _, _, _, hj, _, _ => absurd hj (Nat.lt_irrefl 0)
   | j + 1, t, st, htj, hst', _, hpc, ⟨hrsi, hr8, hrsp, hdf, hmem⟩ => by
@@ -136,7 +142,9 @@ theorem loop (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
     have hinv : CountsInv C st.data.dmem := by
       rw [hmem]
       exact inv_foldl (fun t _ d h ↦ inv_countsTask hc t h) _ d1 hinv1
-    refine Eventually.bind (task_spec hp hc hnw hpc hinv hr8 hrsi ht)
+    refine Eventually.bindR (task_spec hp hc hnw hpc hinv hr8 hrsi ht hrd
+      fun j h1 h2 p h ↦ hwr t (by omega) (by omega) p ⟨ht, j, by simp only [chunkLo]; omega,
+        by simp only [chunkHi]; omega, by omega, h⟩)
       fun st1 ⟨hpc1, hmem1, hk1, hdf1⟩ ↦ ?_
     have hmem1' : st1.data.dmem =
         (List.range' start (t + 1 - start)).foldl (fun d t ↦ tasksOf C t d) d1 := by
@@ -167,7 +175,8 @@ theorem loop (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
       simp only [InRange]
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
       omega
-    refine Eventually.bind (next_spec hp hpc1 hstopw (by rw [hrsp1]; omega))
+    refine Eventually.bindR (next_spec hp hpc1 hstopw (by rw [hrsp1]; omega)
+      (by rw [hrsp1]; exact fun i hi ↦ (hfin i (by omega)).1))
       fun st2 ⟨hrsi2, hpc2, hk2, hd2, hdf2⟩ ↦ ?_
     have hrsi1 : reg st1.data .rsi = BitVec.ofNat 64 t := (hk1 .rsi (by simp [headKept])).trans hrsi
     have hrsi2' : reg st2.data .rsi = BitVec.ofNat 64 (t + 1) := by
@@ -191,7 +200,7 @@ theorem loop (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
       rw [ite_eq_left (heq.mpr rfl)] at hpc2
       exact .done _ ⟨hpc2, by rw [show stop = t + 1 by omega]; exact hloop⟩
     · rw [ite_eq_right (fun h ↦ hj (heq.mp h))] at hpc2
-      exact loop hp hc hnw hst hrdx hstop hinv1 hsv1 hframe j (t + 1) st2 (by omega) (by omega)
+      exact loop hp hc hnw hst hrdx hstop hinv1 hsv1 hframe hrd hwr hfin j (t + 1) st2 (by omega) (by omega)
         (by omega) hpc2 hloop
 
 /-- **The trampoline on a claim** `c` of the count pass's job: the claim's tasks run, every other
@@ -202,8 +211,13 @@ theorem trampoline_run (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.
     (hcs : c.start < c.stop) (hcn : c.stop ≤ (C.P + 4096 - 1) / 4096) {m : MachineData}
     (hrdi : reg m .rdi = C.data) (hrsi : (reg m .rsi).toNat = c.start)
     (hrdx : (reg m .rdx).toNat = c.stop) (hst : StackOk m S)
-    (hJ : ∀ p, scratchRet m S p → ¬ C.J p) (hinv : CountsInv C m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    (hJ : ∀ p, scratchRet m S p → ¬ C.J p) (hinv : CountsInv C m.dmem)
+    (hrd : ∀ p, C.Reads p → Rd p)
+    (hwr : ∀ t, c.start ≤ t → t < c.stop →
+      ∀ p, regionAt (rangeReg (slotReg C.tot C.seg C.K) C.P (chunkLo 4096) (chunkHi 4096 C.P))
+        ((C.P + 4096 - 1) / 4096) t p → Rd p ∧ Wr p)
+    (hfr : ∀ i < 64, Rd (stackBelow m 56 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 56 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SameOutside (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096) c m.dmem)
         st.data.dmem (scratch m S) ∧ Saved m st.data ∧ st.data.df = m.df)
       ⟨m, Kraken.label! finishCountsTrampoline⟩ := by
@@ -224,8 +238,10 @@ theorem trampoline_run (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.
         rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
       rw [hp]
       exact hdataJ _ h'
-  refine Eventually.bind (prologue_spec hp hst56 hrdi hinv.env.data hnw.data hap
-    (by rw [hrsi, hrdx]; exact hcs)) fun st1 ⟨hpc1, hr81, hrsp1, hrsi1, hso1, hkept1, hsv1, hdf1⟩ ↦ ?_
+  refine Eventually.bindR (prologue_spec hp hst56 hrdi hinv.env.data hnw.data hap
+    (by rw [hrsi, hrdx]; exact hcs) hfr
+    fun i hi ↦ hrd _ ⟨_, .inl rfl, inRange_add_ofNat _ hi (by decide)⟩)
+    fun st1 ⟨hpc1, hr81, hrsp1, hrsi1, hso1, hkept1, hsv1, hdf1⟩ ↦ ?_
   let d1 := st1.data.dmem
   -- What the tasks read is the prologue's: the job's bytes lie outside the frame.
   have hagree : ∀ p, C.J p → d1.get? p = m.dmem.get? p := fun p hp ↦
@@ -236,11 +252,11 @@ theorem trampoline_run (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.
   have hinv1 : CountsInv C d1 := hinv.of_reads hkept1 fun p hp ↦ hagree p (.inl hp)
   have hrdx' : reg m .rdx = BitVec.ofNat 64 c.stop := by
     rw [← hrdx, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  have hloop := loop (d1 := d1) (start := c.start) hp hc hnw hst56 hrdx' hcn hinv1 hsv1 hframe
+  have hloop := loop (d1 := d1) (start := c.start) hp hc hnw hst56 hrdx' hcn hinv1 hsv1 hframe hrd hwr hfr
     (c.stop - c.start) c.start st1 (by omega) le_rfl (by omega) hpc1
     ⟨by rw [hrsi1, ← hrsi, BitVec.ofNat_toNat, BitVec.setWidth_eq], hr81, hrsp1, hdf1,
       by rw [Nat.sub_self]; rfl⟩
-  refine Eventually.bind hloop fun st2 ⟨hpc2, hrsi2, hr82, hrsp2, hdf2, hmem2⟩ ↦ ?_
+  refine Eventually.bindR hloop fun st2 ⟨hpc2, hrsi2, hr82, hrsp2, hdf2, hmem2⟩ ↦ ?_
   -- The epilogue.
   have hfr2 : ∀ p, InRange (stackBelow m 56) 64 p → st2.data.dmem.get? p = d1.get? p :=
     fun p hp ↦ by
@@ -278,7 +294,7 @@ theorem trampoline_run (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.
       rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
       omega)]
     exact hkept1 _ (hst56.2.2 i hi)
-  refine (epilogue_spec hp hst56 hpc2 hrsp2 hsv2 hmap2 hret2).mono
+  refine (epilogue_spec hp hst56 hpc2 hrsp2 hsv2 hmap2 hret2 hfr).monoR
     fun st3 ⟨hpc3, hrsp3, hd3, hk3, hdf3⟩ ↦ ⟨hpc3, hrsp3, fun q hq ↦ ?_, ⟨fun r hr ↦ ?_, ?_⟩,
       by rw [hdf3, hdf2]⟩
   · -- Memory: the claim's effect outside the scratch stack.
@@ -326,7 +342,8 @@ theorem finishCountsTrampoline_spec (hp : Placed code k) (rt : ProverAsm.Runtime
     ProverAsm.Runtime.JobSpec rt S T tbs off (finishCountsJob C.data vt C.P) cell (CountsInv C)
       C.J Ready (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)) Eq (fun _ ↦ []) := by
   intro _ c ⟨hcs, hcn, _⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩, _, hrt, htls, hoff⟩
-  refine (trampoline_run hp hc hnw hS hcs hcn hrdi hrsi hrdx hst hJ hinv).mono
+  refine ((trampoline_run (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) hp hc hnw hS hcs hcn hrdi hrsi hrdx hst hJ hinv
+    (fun _ _ ↦ trivial) (fun _ _ _ _ _ ↦ ⟨trivial, trivial⟩) fun _ _ ↦ ⟨trivial, trivial⟩).step1).monoR
     fun st ⟨hpc, hrsp, hso, hsv, hdf'⟩ ↦ Or.inl ⟨hpc, hrsp, σ, lines,
       ⟨⟨_, rfl, fun p hp ↦ hso p fun h ↦ hp (Or.inl h)⟩, ⟨hsv.1, fun p _ h ↦ hsv.2 p h⟩, hdf'.trans hdf, ?_⟩, ?_⟩
   · -- The hole: the claim writes only the counts, data memory, and its stack.

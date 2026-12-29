@@ -19,6 +19,7 @@ namespace ProverX64V3Clmul.Pool.FinishCounts
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
 open ProverX64V3Clmul.Execute.FinishClosure2Closure0
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn bytes_words inRange_add_ofNat)
 open ProverX64V3Clmul.Pool.GPowers (keepsAll reg_of_keepsAll add_ofNat_eq_iff)
 open ProverAsm.Runtime (WordAt wordOf u32Byte countAddr slotNew slotScan slotReg CountsApart
   CountsLayout CountsNoWrap CountsInv FinishCountsEnvAt get?_slotScan slots_taskRegions taskAt
@@ -120,7 +121,7 @@ theorem countAddr_succ (tot : BitVec 64) (seg : Nat → BitVec 64) (j s : Nat) :
 
 /-! ## The pc loop -/
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 section
 variable {C : CountsLayout} {cell : BitVec 64}
@@ -129,6 +130,8 @@ variable {C : CountsLayout} {cell : BitVec 64}
 to the chunk's end, then `L21`. -/
 theorem pcs (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
     (hnw : CountsNoWrap C) (hK : C.K ≠ 0) {t len : Nat} (hlen : 4096 * t + len ≤ C.P)
+    (hrd : ∀ p, C.Reads p → Rd p)
+    (hwr : ∀ j, 4096 * t ≤ j → j < 4096 * t + len → ∀ p, slotReg C.tot C.seg C.K j p → Rd p ∧ Wr p)
     {d0 : DataMem} :
     ∀ n i (st : MachineState), i + n = len → 0 < n →
       st.pc = Host.addrOf (k + b14Offset) → CountsInv C st.data.dmem →
@@ -138,7 +141,7 @@ theorem pcs (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
       reg st.data .rdi = C.tot + BitVec.ofNat 64 (4 * (4096 * t + len)) →
       reg st.data .r9 = BitVec.ofNat 64 (16384 * t) → reg st.data .r10 = BitVec.ofNat 64 i →
       reg st.data .r11 = BitVec.ofNat 64 C.K →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
         st'.data.dmem = (List.range' (4096 * t) len).foldl
           (fun d j ↦ taskAt (slotScan C.tot C.seg C.K) C.P j d) d0 ∧
         (∀ r ∈ headKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df) st
@@ -146,13 +149,17 @@ theorem pcs (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
   | n + 1, i, st, hin, _, hpc, hinv, hmem, hrax, hrdx, hrdi, hr9, hr10, hr11 => by
     have hj : 4096 * t + i < C.P := by omega
     have htot := hnw.tot
-    refine Eventually.bind (pc_spec hp hpc (pcAt_of_inv hc hnw hinv hj) (by omega) hrax hrdx hr9 hr10 hr11
+    refine Eventually.bindR (pc_spec hp hpc (pcAt_of_inv hc hnw hinv hj) (by omega) hrax hrdx hr9 hr10 hr11
       (fun s hs ↦ by
         rw [countAddr_succ]
         apply BitVec.eq_of_toNat_eq
         simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
         omega)
-      hinv.env.buf hinv.env.len hnw.vec) fun st1 ⟨hpc1, hk1, hdf1, hmem1⟩ ↦ ?_
+      hinv.env.buf hinv.env.len hnw.vec (reads_vec hrd)
+      (fun s hs i hi ↦ hrd _ ⟨_, .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨s, hs, rfl⟩)))))),
+        inRange_add_ofNat _ hi (by decide)⟩)
+      fun q hq b hb ↦ hwr (4096 * t + i) (by omega) (by omega) _
+        ⟨q, Nat.zero_le _, by omega, hq, inRange_add_ofNat _ (n := 4) hb (by decide)⟩) fun st1 ⟨hpc1, hk1, hdf1, hmem1⟩ ↦ ?_
     have hmem1' : st1.data.dmem = slotScan C.tot C.seg C.K (4096 * t + i) st.data.dmem := by
       refine Std.ExtHashMap.ext_getElem? fun p ↦ ?_
       rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
@@ -215,7 +222,8 @@ theorem pcs (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
       rw [hrdx2, BitVec.add_assoc, show 8#64 + BitVec.ofInt 64 (-8) = 0#64 by decide,
         BitVec.add_zero]
     obtain ⟨hx25, hr1025, hr1125, hrdx25, hk25, hm25⟩ := p25_out
-    refine exec_at_ro (at_code hp b25_in_code (by decide)) p25.run hwf
+    refine exec_atIn (at_code hp b25_in_code (by decide)) p25.run hwf
+      (EnvIn.of ⟨roIn (ro := [0]) (by decide) (reads_vec hrd), trivial⟩)
       (fun _ h ↦ by rw [hx25] at h; cases h) hp2' hm fun st3 hm3 hp3 ↦ ?_
     rw [hx25] at hp3
     have hK3 : (Sym.load 0 8 8).eval env = BitVec.ofNat 64 C.K := by
@@ -242,9 +250,9 @@ theorem pcs (hp : Placed code k) (hc : CountsApart C.tot C.seg C.K C.P cell)
     have hk3 : ∀ r ∈ [Reg64.rax, .rbx, .rcx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r12, .r13, .r14,
         .r15], reg st3.data r = reg st2.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hk25 hr
-    refine (pcs hp hc hnw hK hlen n (i + 1) st3 (by omega) (by omega) hp3'
+    refine (pcs hp hc hnw hK hlen hrd hwr n (i + 1) st3 (by omega) (by omega) hp3'
       (hm3.dmem_eq_ro hwf hm25 ▸ hinv2) ((hm3.dmem_eq_ro hwf hm25).trans (hd2.trans hmem1''))
-      ?_ ?_ ?_ ?_ ?_ ?_).mono fun st' ⟨h1, h2, h3, h4⟩ ↦
+      ?_ ?_ ?_ ?_ ?_ ?_).monoR fun st' ⟨h1, h2, h3, h4⟩ ↦
         ⟨h1, h2, fun r hr ↦ (h3 r hr).trans ((hk3 r (by revert hr; cases r <;> simp [headKept])).trans
           (hk21 r hr)), h4.trans (hm3.df.trans (hdf2.trans hdf1))⟩
     · refine (hk3 .rax (by simp)).trans ?_
@@ -271,8 +279,10 @@ theorem task_spec (hp : Placed code k) {C : CountsLayout} {cell : BitVec 64}
     (hc : CountsApart C.tot C.seg C.K C.P cell) (hnw : CountsNoWrap C) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (hinv : CountsInv C st.data.dmem)
     (hr8 : reg st.data .r8 = C.e) {t : Nat} (hrsi : reg st.data .rsi = BitVec.ofNat 64 t)
-    (ht : t < (C.P + 4096 - 1) / 4096) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    (ht : t < (C.P + 4096 - 1) / 4096) (hrd : ∀ p, C.Reads p → Rd p)
+    (hwr : ∀ j, 4096 * t ≤ j → j < 4096 * t + min (C.P - 4096 * t) 4096 →
+      ∀ p, slotReg C.tot C.seg C.K j p → Rd p ∧ Wr p) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       st'.data.dmem = countsTask C.tot C.seg C.K C.P t st.data.dmem ∧
       (∀ r ∈ headKept, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df) st := by
   have hchunk : countsTask C.tot C.seg C.K C.P t st.data.dmem =
@@ -281,7 +291,7 @@ theorem task_spec (hp : Placed code k) {C : CountsLayout} {cell : BitVec 64}
     simp only [countsTask, rangeTask, chunkLo, chunkHi]
     rw [Nat.mul_comm t 4096, show min ((t + 1) * 4096) C.P - 4096 * t = min (C.P - 4096 * t) 4096
       by omega]
-  refine Eventually.bind (head_spec hp hnw hpc hinv.env hr8 hrsi ht)
+  refine Eventually.bindR (head_spec hp hrd hnw hpc hinv.env hr8 hrsi ht)
     fun st1 ⟨hd1, hdf1, hk1, hout⟩ ↦ ?_
   rcases hout with ⟨hK0, hpc1⟩ | ⟨hK0, hpc1, hrax, hrdx, hrdi, hr9, hr10, hr11⟩
   · refine .done _ ⟨hpc1, ?_, hk1, hdf1⟩
@@ -291,9 +301,9 @@ theorem task_spec (hp : Placed code k) {C : CountsLayout} {cell : BitVec 64}
     have hm := hinv.mapped j hj 0 (by omega)
     rw [hK0]
     exact slotScan_zero hc0 hj hm
-  · refine (pcs hp hc hnw hK0 (len := min (C.P - 4096 * t) 4096) (by omega)
+  · refine (pcs hp hc hnw hK0 (len := min (C.P - 4096 * t) 4096) (by omega) hrd hwr
       (d0 := st.data.dmem) (min (C.P - 4096 * t) 4096) 0 st1 (by omega) (by omega) hpc1
-      (hd1 ▸ hinv) hd1 (by rw [hrax, Nat.add_zero]) hrdx hrdi hr9 hr10 hr11).mono
+      (hd1 ▸ hinv) hd1 (by rw [hrax, Nat.add_zero]) hrdx hrdi hr9 hr10 hr11).monoR
       fun st' ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2.trans hchunk.symm, fun r hr ↦ (h3 r hr).trans (hk1 r hr),
         h4.trans hdf1⟩
 
