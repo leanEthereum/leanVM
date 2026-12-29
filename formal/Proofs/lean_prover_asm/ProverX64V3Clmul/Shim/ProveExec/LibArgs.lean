@@ -12,7 +12,7 @@ The arguments of the calls in `LibCalls`, from the pinned blocks that lead to th
 
 - `powers_args`, 166 to 186: `malloc`'s size, or one of the two other ends (the overflow's branch at 176, the empty table's at 191);
 - `copy_args`, 2624 to 2631: `memcpy`'s two areas and length;
-- `page_enter`, 2632 to 2639, and `page_load`, 2639 to 2642: the loop over the pages, and `free`'s argument;
+- `page_enter`, 2632 to 2639, or to 2645 if the count is zero, and `page_load`, 2639 to 2642: the loop over the pages, and `free`'s argument;
 - `page_run`, 2639 to 2643: one page loaded and freed, with `free`'s contract.
 
 `powers_args` and `copy_args` also say that no memory outside the frame changes (`frame_same`).
@@ -78,6 +78,9 @@ theorem blk2632 : Runs (sl peCode 2632 5) (frG "free@GOTPCREL" "free") fun S' x 
     S'.mem = [] ∧ S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rbx = some (.load 0 488 8) ∧
     S'.reg .r14 = some (.load 0 496 8) ∧ S'.reg .r12 = some (.label "free") := by
   decide +kernel
+
+/-- The label after the loop. -/
+theorem exit_code : peCode[2645]? = some (.label ".LCpuProveExecution_431") := by decide +kernel
 
 /-- `2637` to `2639`: the index from zero. -/
 theorem blk2637 : Runs (sl peCode 2637 2) (init []) fun S' x => x = .fall ∧ S'.mem = [] ∧
@@ -325,24 +328,27 @@ theorem page_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hg : ProverAsm.Runtime.WordAt st.data.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat)
     (hgn : NoWrap (gotAddr "free") 8) (hga : Apart (rspOf st.data) 2208 (gotAddr "free") 8) :
     Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ rspOf s.data = rspOf st.data ∧
-      s.data.df = st.data.df ∧ (s.pc = Kraken.label! ".LCpuProveExecution_431" ∨
-        s.pc = Host.addrOf (k + 2639) ∧ reg s.data .rbx = b ∧ reg s.data .r14 = c ∧ reg s.data .r15 = 0#64 ∧
+      s.data.df = st.data.df ∧ reg s.data .rbx = b ∧ (s.pc = Host.addrOf (k + 2645) ∧ c = 0#64 ∨
+        s.pc = Host.addrOf (k + 2639) ∧ c ≠ 0#64 ∧ reg s.data .r14 = c ∧ reg s.data .r15 = 0#64 ∧
           reg s.data .r12 = (Kraken.label! "free").toBitVec)) st := by
   obtain ⟨S1, x1, hx, rfl, hmem, hrsp, hbx, h14, h12⟩ := blk2632
   have hwf := wf_fr2 hF hg.1 hgn hga
   refine blkE hp hx (by decide) (by decide) nofun hwf (match_frG (by decide) hg) hpc fun s M hpc1 => ?_
   have hd := M.dmem_eq hwf hmem
   have hr : rspOf s.data = rspOf st.data := (M.regs _ _ hrsp).trans (BitVec.add_zero _)
-  simp only [PcOk] at hpc1
+  have hbx' : reg s.data .rbx = b := (M.regs _ _ hbx).trans ((load_at (r := 0) rfl hb).trans (ofNat_toNat64 _))
+  have hcv := (load_at (rs := [(rspOf st.data, 2208), (gotAddr "free", 8)]) (r := 0) (o := 496) rfl hc).trans (ofNat_toNat64 c)
+  simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcv, BitVec.and_self] at hpc1
   split at hpc1
-  · exact .done _ ⟨hd, hr, M.df, .inl hpc1⟩
+  · rename_i h0
+    exact .done _ ⟨hd, hr, M.df, hbx', .inl ⟨hpc1.trans (hp.label exit_code), by simpa using h0⟩⟩
+  rename_i h0
   obtain ⟨S2, x2, hx2, rfl, hmem2, hk2, h15⟩ := blk2637
   refine blkE hp hx2 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc1 fun s2 M2 hpc2 => ?_
   have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14, .r12], s2.data.regs.get64 r = s.data.regs.get64 r := fun r hr =>
     M2.regs _ _ (hk2 r hr)
   exact .done _ ⟨(M2.dmem_eq (Env.wf_nil _ _ _) hmem2).trans hd, (kp .rsp (by simp)).trans hr, M2.df.trans M.df,
-    .inr ⟨hpc2, (kp .rbx (by simp)).trans ((M.regs _ _ hbx).trans ((load_at (r := 0) rfl hb).trans (ofNat_toNat64 _))),
-      (kp .r14 (by simp)).trans ((M.regs _ _ h14).trans ((load_at (r := 0) rfl hc).trans (ofNat_toNat64 _))),
+    (kp .rbx (by simp)).trans hbx', .inr ⟨hpc2, by simpa using h0, (kp .r14 (by simp)).trans ((M.regs _ _ h14).trans hcv),
       M2.regs _ _ h15, (kp .r12 (by simp)).trans (M.regs _ _ h12)⟩⟩
 
 /-- **`free`'s argument at `2642`**: page R15 of the buffer at RBX. -/

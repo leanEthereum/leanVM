@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 so `RtPre` must pass over these writes: it does if no byte of the frame is the runtime's or in one of its GOT slots (`FrameOff`, `rtPre_frame`).
 
 - `powers_run`, directives 166 to 187: `malloc` gives the block of the table of powers, or the run takes one of the two other branches.
-- `copy_run`, 2624 to 2632: the 296 bytes are at the frame's byte 480.
+- `copy_run`, 2624 to 2632: the 296 bytes are at the frame's byte 480, and only the frame and the call's stack change.
 
 The state at the first directive is a hypothesis: `RtPre`, `FrameOff`, the frame, and the registers or words that the block reads. So are the contracts.
 -/
@@ -63,7 +63,7 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec S) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧
-      ∃ c, UpToScratch S MemcpyPost c s.data) st := by
+      Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem fun q => InRange (rspOf st.data) 2208 q ∨ scratchRet st.data (S + 8) q) st := by
   refine Eventually.bind (copy_args hp hpc hF hs hm hn ha) fun s ⟨hpc1, hr, hd1, hdi, hsi, hdx, m1, m2, w1, a1, hk, hso⟩ => ?_
   have hnw := hF.2
   unfold NoWrap at hnw hn
@@ -85,11 +85,23 @@ theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrO
     rwa [hr] at hx
   have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hdx]; decide)
   rw [hdi, hsi, hdx] at h
-  refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨_, _, _, _, _, _, h⟩ => ?_
+  refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨e, _, _, edi, _, edx, h⟩ => ?_
   · rcases hq with hq | hq
     · exact ⟨fun hx => (hdst q hq).1 (hsr hx), (hdst q hq).2⟩
     · exact ⟨fun hx => (hoff q hq).1 (hsr hx), (hoff q hq).2⟩
-  refine h.mono fun s' ⟨h1, h2, h3, _, h4, h5⟩ => ⟨h1, h2.trans hr, h3, ?_, c.data, h5⟩
+  refine h.mono fun s' ⟨h1, h2, h3, _, h4, h5⟩ => ⟨h1, h2.trans hr, h3, ?_, fun q hq => h5.2 _ (e.kept _ (hk q hq)),
+    fun q hq => ?_⟩
+  rotate_left
+  · have h6 := (h5.1.choose_spec.1.2.2.1 : SameOutside c.data.dmem h5.1.choose (InRange (reg c.data .rdi) (reg c.data .rdx).toNat))
+    rw [edi, edx, show (296#64 : BitVec 64).toNat = 296 from rfl] at h6
+    have hs' : ¬ scratchRet s.data (S + 8) q := fun hx => hq (.inr (hsr hx))
+    refine (h5.1.choose_spec.2 q fun hx => hs' (e.scratch_in (rtPre_frame hrt hO hr hk hso).1 ?_)).trans ((h6 q fun hx => hq (.inl ?_)).trans
+      ((e.get (rtPre_frame hrt hO hr hk hso).1 hs').trans (hso q fun hx => hq (.inl hx))))
+    · unfold scratch InRange at hx
+      unfold scratchRet InRange
+      omega
+    · have hx := (Runtime.inRange_iff (by omega)).1 hx
+      exact (Runtime.inRange_iff hnw).2 (by omega)
   rwa [show (296#64 : BitVec 64).toNat = 296 from rfl, bytesOf_congr fun i hi => hso _ fun hx => ?_] at h4
   have hx' := (Runtime.inRange_iff hnw).1 hx
   have : (src + BitVec.ofNat 64 i).toNat = src.toNat + i := by
