@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Pool.Fixups.States
 public import ProverX64V3Clmul.Calib.Run
 public import ProverAsm.Runtime.FinishSite
+public import ProverAsm.Runtime.RegsIn
 
 /-!
 # What the fixups trampoline's proofs share (x86-64)
@@ -23,7 +24,7 @@ public import ProverAsm.Runtime.FinishSite
 namespace ProverX64V3Clmul.Pool.Fixups
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool
-open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod FixupsLayout FixupsInv)
+open ProverAsm.Runtime (WordAt wordOf u32Byte u32Byte_mod FixupsLayout FixupsInv EnvIn)
 
 @[expose] public section
 
@@ -131,10 +132,15 @@ theorem apart_of_bytes {a b : BitVec 64} {n k : Nat} (ha : NoWrap a n) (hn : 0 <
     rw [show b + BitVec.ofNat 64 0 = b from BitVec.add_zero b, inRange_iff ha]
     omega
 
-/-- A byte below `2 ^ 63` starts a range of at most `2 ^ 63` bytes that does not wrap. -/
-theorem noWrap_of_low {a : BitVec 64} {n : Nat} (ha : a.toNat < 2 ^ 63) (hn : n ≤ 2 ^ 63) :
-    NoWrap a n := by
+/-- A range none of whose bytes is the last address `2 ^ 64 - 1` does not wrap: a wrapping range
+holds the byte `2 ^ 64 - 1 - a` past its start. -/
+theorem noWrap_of_low {a : BitVec 64} {n : Nat}
+    (h : ∀ i < n, (a + BitVec.ofNat 64 i).toNat + 1 < 2 ^ 64) : NoWrap a n := by
   unfold NoWrap
+  refine Nat.le_of_not_lt fun hc ↦ ?_
+  have ha := a.isLt
+  have hi := h (2 ^ 64 - 1 - a.toNat) (by omega)
+  rw [toNat_add_ofNat _ _ (by omega)] at hi
   omega
 
 theorem inRange_self_add {a : BitVec 64} {n i : Nat} (hi : i < n) (hn : n ≤ 2 ^ 64) :
@@ -180,6 +186,46 @@ theorem fenv_wf [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Na
       rcases hro with hl | hr
       · omega
       · exact hw (hr r h1 h2)
+
+/-- The frame's 216 bytes are among those a run may read and write. -/
+@[expose] def FrameIn (Rd Wr : BitVec 64 → Prop) (m : MachineData) : Prop :=
+  ∀ i < 216, Rd (stackBelow m 208 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 208 + BitVec.ofNat 64 i)
+
+/-- **The environment within `Rd` and `Wr`**: the frame, and the further regions, all read-only, within `Rd`. -/
+theorem fenv_in [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {rs : List (BitVec 64 × Nat)}
+    {ro : List Nat} {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m)
+    (hrs : ∀ e ∈ rs, ∀ i < e.2, Rd (e.1 + BitVec.ofNat 64 i)) (hro : ∀ r, 1 ≤ r → r ≤ rs.length → r ∈ ro) :
+    EnvIn Rd Wr (fenv m st rs ro vars ret) := by
+  intro r b n h i hi
+  simp only [Env.ofMachine] at h
+  rcases r with _ | r
+  · simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨(hfr i hi).1, fun _ ↦ (hfr i hi).2⟩
+  · simp only [List.getElem?_cons_succ] at h
+    exact ⟨hrs _ (List.mem_of_getElem? h) i hi,
+      fun hn ↦ absurd (hro (r + 1) (by omega) (by have := (List.getElem?_eq_some_iff.mp h).1; omega)) hn⟩
+
+/-- The frame alone. -/
+theorem fenv_in0 [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} (hfr : FrameIn Rd Wr m) : EnvIn Rd Wr (fenv m st [] [] vars ret) :=
+  fenv_in hfr (fun _ h ↦ absurd h List.not_mem_nil) fun _ h1 h2 ↦ absurd h1 (by simp at h2; omega)
+
+/-- The frame and one read-only region. -/
+theorem fenv_in1 [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m) (h : ∀ i < n, Rd (b + BitVec.ofNat 64 i)) :
+    EnvIn Rd Wr (fenv m st [(b, n)] [1] vars ret) :=
+  fenv_in hfr (fun e he ↦ by obtain rfl := List.mem_singleton.1 he; exact h) fun r h1 h2 ↦ by
+    simp only [List.length_cons, List.length_nil] at h2
+    simp only [List.mem_singleton]
+    omega
+
+/-- The frame and one region read and written. -/
+theorem fenv_inRw [Kraken.Labels] {Rd Wr : BitVec 64 → Prop} {m st : MachineData} {b : BitVec 64} {n : Nat}
+    {vars : Nat → BitVec 64} {ret : BitVec 64} (hfr : FrameIn Rd Wr m)
+    (h : ∀ i < n, Rd (b + BitVec.ofNat 64 i) ∧ Wr (b + BitVec.ofNat 64 i)) :
+    EnvIn Rd Wr (fenv m st [(b, n)] [] vars ret) :=
+  .of ⟨fun i hi ↦ ⟨(hfr i hi).1, fun _ ↦ (hfr i hi).2⟩, fun i hi ↦ ⟨(h i hi).1, fun _ ↦ (h i hi).2⟩, trivial⟩
 
 /-- RSP at the frame's offset `8`: `RSP` 200 below `m`'s. -/
 theorem fenv_rsp [Kraken.Labels] {m st : MachineData} {rs : List (BitVec 64 × Nat)} {ro : List Nat}

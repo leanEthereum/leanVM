@@ -57,20 +57,21 @@ theorem drop_list {s : Segment} {addr : Nat → BitVec 64} {l : List (BitVec 64 
   congr 1
   simp [hl, deltaOf]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **A segment's fixups from `i` on**: from fixup `i`'s head, the segment's end with the fixups'
 `rmw32`s from `i` on, or a panic. -/
 theorem fixes_loop (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : Segment}
     {fp ctrl : BitVec 64} {t : RawTable Over} {cp : Nat → BitVec 64} {nch : Nat → Nat}
-    {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)} (hnf : NoWrap (stackBelow m 208) 216) :
+    {addr : Nat → BitVec 64} {l : List (BitVec 64 × Nat)} (hnf : NoWrap (stackBelow m 208) 216)
+    (hfr : FrameIn Rd Wr m) (hSI : SegIn Rd Wr o fp ctrl s.fixups.size t.mask cp nch addr) :
     ∀ n i (st : MachineState), s.fixups.size - i = n + 1 → st.pc = Host.addrOf (k + 94) →
       rspOf st.data = stackBelow m 200 → Mapped st.data.dmem (stackBelow m 208) 216 →
       SegAt m st.data.dmem o s fp ctrl t cp nch addr l →
       reg st.data .rbx = foldC → reg st.data .rbp = ctrl →
       reg st.data .r10 = BitVec.ofNat 64 t.mask → reg st.data .r9 = cp 2 →
       reg st.data .r8 = fp + BitVec.ofNat 64 (12 * i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ AtStop st' ∨
         (st'.pc = Host.addrOf (k + 284) ∧ SegPost m st.data (l.drop i) st'.data)) st
   | n, i, st, hn, hpc, hrsp, hf, h, hrbx, hrbp, hr10, hr9, hr8 => by
     have hi : i < s.fixups.size := by omega
@@ -81,7 +82,7 @@ theorem fixes_loop (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : S
       rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at hj
       exact hj.2
     have hdrop := drop_list h.seg.list hi
-    refine Eventually.bind (fix_spec hp hpc hrsp hf hnf h hi hrbx hrbp hr10 hr9 hr8)
+    refine Eventually.bindR (fix_spec hp hpc hrsp hf hnf hfr h hSI hi hrbx hrbp hr10 hr9 hr8)
       fun st1 h1 ↦ ?_
     rcases h1 with h1 | ⟨hP, hpc1⟩
     · exact .done _ (.inl h1)
@@ -97,11 +98,11 @@ theorem fixes_loop (hp : Placed code k) {m : MachineData} {o : BitVec 64} {s : S
       rfl
     · rw [ite_eq_right hlast] at hpc1
       have h1 := h.after_fix hi hP
-      refine (fixes_loop hp hnf (n - 1) (i + 1) st1 (by omega) hpc1 hP.rsp hP.frame h1
+      refine (fixes_loop hp hnf hfr hSI (n - 1) (i + 1) st1 (by omega) hpc1 hP.rsp hP.frame h1
         ((hreg .rbx (by simp [segKeep])).trans hrbx) ((hreg .rbp (by simp [segKeep])).trans hrbp)
         ((hreg .r10 (by simp [segKeep])).trans hr10) ((hreg .r9 (by simp [segKeep])).trans hr9)
         (by rw [hP.r8, hr8, show 12 * (i + 1) = 12 * i + 12 by omega, BitVec.ofNat_add,
-          BitVec.add_assoc])).mono fun st' h' ↦ ?_
+          BitVec.add_assoc])).monoR fun st' h' ↦ ?_
       rcases h' with h' | ⟨hpc', hS⟩
       · exact .inl h'
       refine .inr ⟨hpc', fun q hq ↦ ?_, fun j h1' h2' ↦ (hS.hi j h1' h2').trans (hP.hi j h1' h2'),

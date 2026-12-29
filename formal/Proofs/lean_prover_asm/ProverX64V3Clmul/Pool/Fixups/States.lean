@@ -46,8 +46,8 @@ def cuts : List Nat :=
 def frameRsp : List (Reg64 × Sym) := [(.rsp, .ptr 0 8)]
 
 /-- At the entry: region 0 the frame from 208 below RSP (RSP at its offset 208), region 1 the job's
-data word (RDI). -/
-def entryS : SState := init [216, 8] [(.rsp, .ptr 0 208), (.rdi, .ptr 1 0)]
+data word (RDI), read-only. -/
+def entryS : SState := initRo [1] [216, 8] [(.rsp, .ptr 0 208), (.rdi, .ptr 1 0)]
 
 /-- At a task's head: the frame, region 1 the environment's word at `e + 8` (R12 is `e`), region 2
 the chunk view (`v`, 24 bytes) it points to. -/
