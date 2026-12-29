@@ -11,6 +11,8 @@ and `vpclmulqdq`), runs in the full host, not the stripped one of its scalar cod
 each a statement about the machine from a placed address, proved in `GPowers/Seed.lean`
 (`vmov_spec`, `seed_spec`):
 
+Both runs are within `Rd` and `Wr` (`step1Acc`): the moves read the constant, the seed's loop accesses no memory.
+
 - `VmovSpec k`: from `b1`'s `vmovq %rax, %xmm0` with `27` in RAX and the constant `.LCPI766_0`
   (16-aligned, its 16 bytes `gPowersConstWord`) in memory, the two moves end past
   `vmovdqa .LCPI766_0(%rip), %xmm1` with the constants in XMM0 and XMM1 (`Consts`), the general
@@ -22,7 +24,7 @@ each a statement about the machine from a placed address, proved in `GPowers/See
 
 namespace ProverX64V3Clmul.Pool.GPowers
 
-open NativeRustcX64 ProverX64V3Clmul.Pool.Closure0Closure0
+open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool.Closure0Closure0
 open ProverAsm.Runtime (WordAt addrOf gPowersConst gPowersConstWord)
 
 @[expose] public section
@@ -44,22 +46,22 @@ def seedKept : List Reg64 := [.rcx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r9, .r13
 
 /-- **`b1`'s vector moves**: from `vmovq %rax, %xmm0` with `27` in RAX and the constant in memory,
 to the jump after `vmovdqa`, with the constants in XMM0 and XMM1. -/
-def VmovSpec [Host] (k : Nat) : Prop :=
+def VmovSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b1Offset + 4) → reg st.data .rax = 27#64 →
     WordAt st.data.dmem (addrOf gPowersConst) 16 gPowersConstWord →
-    (addrOf gPowersConst).toNat % 16 = 0 →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 6) ∧
+    (addrOf gPowersConst).toNat % 16 = 0 → (∀ i < 16, Rd (addrOf gPowersConst + BitVec.ofNat 64 i)) →
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 6) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df ∧
       Consts st'.data.zmms) st
 
 /-- **The seed's loop**: from `L12` with the constants, `pdep`'s mask in R9 and the exponent
 `x > 0` in R10, to `L16` with `g^x`'s word in RAX. -/
-def SeedSpec [Host] (k : Nat) : Prop :=
+def SeedSpec [Host] (k : Nat) (Rd Wr : BitVec 64 → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + b8Offset) → Consts st.data.zmms →
     reg st.data .r9 = evenMask → ∀ x : Nat, 0 < x → x < 2 ^ 64 →
     reg st.data .r10 = BitVec.ofNat 64 x →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
       reg st'.data .rax = gWord x ∧ (∀ r ∈ seedKept, reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧ Consts st'.data.zmms) st
 

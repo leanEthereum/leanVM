@@ -56,18 +56,15 @@ theorem done_none (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (
 
 end Slots
 
-/-- **A job whose claims share nothing but their worker's slot**, by the boundaries `B c m0 i tk` of claim `c` as in `LocalJob`. `W c` is what the
-claim may write, the slot's bytes included.
+/-- **The bytes of a job whose claims share nothing but their worker's slot.** `W c` is what claim `c` may write, the slot's bytes included.
 
 - `apart`: of two claims on other ranges, what one writes the other touches only if one worker runs both, and in the slot;
 - `mine`: a claim writes no byte of another worker's slot; `slot`: the slots are shared memory that is free for the claims;
 - `frame`, `blocks`, `keep`: `Q c` reads the claim's bytes outside the slot and the blocks that it kept outside it; the slot's blocks are read
   from its own bytes; `I w` reads the slot and its blocks;
-- `init`: at the entry the slots hold no block and are as after no claim;
-- `hold`: the blocks that the slot holds at the claim's entry stay in it, and until the last boundary it gets only blocks in the claim's hands. -/
-structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
-    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat)
-    (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) : Prop where
+- `init`: at the entry the slots hold no block and are as after no claim. -/
+structure SlotShape [Kraken.Labels] (D : Disp) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat) : Prop where
   pos : ∀ c, 0 < n c
   apart : ∀ c c', ClaimOf D.T D.job.tasks c → ClaimOf D.T D.job.tasks c' → RangesApart c c' → ∀ q, W c q →
     W c' q ∨ R c' q → c.worker = c'.worker ∧ K.V c.worker q
@@ -84,6 +81,12 @@ structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → Bi
   blocks : ∀ w d d', (∀ q, K.V w q → d'.get? q = d.get? q) → K.H w d' = K.H w d
   keep : ∀ w ks d d', K.I w ks d → (∀ q, K.V w q ∨ InWords (K.H w d) q → d'.get? q = d.get? q) → K.I w ks d'
   init : ∀ w < D.T, K.H w D.mem = [] ∧ K.I w [] D.mem
+
+/-- **A job whose claims share nothing but their worker's slot**, by the boundaries `B c m0 i tk` of claim `c` as in `LocalJob`. `hold`: the blocks
+that the slot holds at the claim's entry stay in it, and until the last boundary it gets only blocks in the claim's hands. -/
+structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → BitVec 64 → Prop)
+    (Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop) (n : Claim → Nat)
+    (B : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop) : Prop extends SlotShape D K R W Q n where
   start : ∀ c m0 tk, ClaimOf D.T D.job.tasks c →
     ClaimPre D.S D.job D.cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) c m0 →
     rspOf m0 = D.stk c.worker →
@@ -108,6 +111,7 @@ structure SlotJob [Host] (D : Disp) (U A : Prop) (K : Slots) (R W : Claim → Bi
     (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) → SameThreads D.σ γ.rt →
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) →
     (∀ b ∈ K.H c.worker m0.dmem, b ∈ γ.rt.live ∧ b ∉ γ.tok c.worker) →
+    (∀ p, InHole p → (D.mem.get? p).isNone → (st.data.dmem.get? p).isNone) →
     Eventually (RunStepIn Host.exe D.rt (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A (K.Wr W m0) (K.Done Q m0) n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R (K.Wr W m0) c m0 γ) (jWr D U (K.Wr W m0) c m0 γ) st₁
@@ -348,7 +352,7 @@ theorem Rep.slot (h : Rep D U A K R W Q n M γ s) {w : Nat} (hw : w < D.T) {b : 
     · exact a2 v hv hbt
     · exact h3 c c' (fun e ↦ hne (congrArg Claim.worker e).symm) b hbc hbc'
 
-theorem Rep.view (E : EntryOk D) (J : SlotJob D U A K R W Q n B) (h : Rep D U A K R W Q n M γ s) {M' : DataMem}
+theorem Rep.view (E : EntryOk D) (J : SlotShape D K R W Q n) (h : Rep D U A K R W Q n M γ s) {M' : DataMem}
     (hv : D.View M M') : Rep D U A K R W Q n M' γ s ∧
       ∀ w < D.T, AtRest D.tbs D.off γ M w → AtRest D.tbs D.off γ M' w := by
   have hsome := view_isSome hv h.local_
@@ -432,7 +436,7 @@ theorem jWr_off (h : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
   · exact hs (h.tok hc.2.2 h1)
 
 /-- **A claim's segment leaves the live blocks that are neither in its hands nor in its slot at its entry.** -/
-theorem blk_same (E : EntryOk D) (J : SlotJob D U A K R W Q n B) (h : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
+theorem blk_same (E : EntryOk D) (J : SlotShape D K R W Q n) (h : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
     {d' : DataMem} (hc : ClaimOf D.T D.job.tasks c) (hm : rspOf m0 = D.stk c.worker) (hh : Held D K c m0 γ)
     (hsame : SameOutside M d' (fun q ↦ (jWr D U (K.Wr W m0) c m0 γ q ∧ ¬ D.Id q) ∨ γ.rt.own q ∨ (M.get? q).isNone))
     {b : BitVec 64 × Nat} (hl : b ∈ γ.rt.live) (hS : ∀ q, InRange b.1 b.2 q → S0 D q) (ht : b ∉ γ.tok c.worker)
@@ -451,7 +455,7 @@ theorem blk_same (E : EntryOk D) (J : SlotJob D U A K R W Q n B) (h : Rep D U A 
   · rw [← Option.not_isSome, p1] at h1; cases h1
 
 /-- **One segment keeps `Rep`.** -/
-theorem Rep.step (E : EntryOk D) (J : SlotJob D U A K R W Q n B) {c : Claim} {m0 : MachineData} {i : Nat}
+theorem Rep.step (E : EntryOk D) (J : SlotShape D K R W Q n) {c : Claim} {m0 : MachineData} {i : Nat}
     {d' : DataMem} {γ' : Ghost} {bs : List (BitVec 64 × Nat)} (h : Rep D U A K R W Q n M γ s)
     (hc : ClaimOf D.T D.job.tasks c) (hi : i < n c) (hsi : s.2 c = i)
     (hm : rspOf m0 = D.stk c.worker)
@@ -655,14 +659,201 @@ theorem Rep.step (E : EntryOk D) (J : SlotJob D U A K R W Q n B) {c : Claim} {m0
           · obtain ⟨b1, b2, b3, b4⟩ := h.slot hwT hb
             exact blk b b1 b4 (b2 _ hw (Ne.symm ew)) (b3 _ hw (Ne.symm ew)) q hq
 
+/-- **What a claim may touch is its to touch**: mapped, not the runtime's, not freed, off the pool's memory, of the dispatch's own memory only its
+stack and its worker's number; and it may write nothing that the pool's code reads. -/
+theorem Rep.foot (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
+    (hc : ClaimOf D.T D.job.tasks c) (hstk : rspOf m0 = D.stk c.worker) (hh : Held D K c m0 γ)
+    (hH : ∀ b ∈ K.H c.worker m0.dmem, b ∈ K.H c.worker M) {q : BitVec 64} (hq : jRd D U R (K.Wr W m0) c m0 γ q ∨ jWr D U (K.Wr W m0) c m0 γ q) :
+    (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧ (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧
+      (jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q) := by
+  have loc : ∀ q, D.Local q → (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q := fun q hq ↦
+    let hp := hr.plain (E.loc_src hq) (E.loc q hq).2
+    ⟨hp.1, hp.2.1, hp.2.2.1⟩
+  have wr : jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q := by
+    intro h1 hf
+    rcases jWr_cases h1 with (h1 | h1) | h1 | ⟨-, h1⟩ | h1
+    · exact J.fixed c q hc h1 hf
+    · exact (E.fix q hf).2.1 (src_iff.1 (held_src hr hc hH h1))
+    · exact (E.fix q hf).1 (.inl ⟨_, hc.2.2, scratch_stk hstk h1⟩)
+    · exact (E.fix q hf).2.2 _ hc.2.2 h1
+    · exact (E.fix q hf).2.1 (src_iff.1 (hr.tok hc.2.2 h1))
+  have job : R c q ∨ W c q → (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
+      (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧ (jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q) := fun hq ↦ by
+    obtain ⟨a1, a2, a3, a4, -⟩ := J.bytes c q hc hq
+    have hp := hr.plain (fun h ↦ a3 (src_iff.1 h)) a2
+    exact ⟨hp.1, hp.2.1, hp.2.2.1, a4, fun h ↦ absurd h a1, wr⟩
+  have blk : ∀ b ∈ γ.rt.live, InRange b.1 b.2 q → S0 D q → (M.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
+      (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧ (jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q) := fun b hb hq hs ↦
+    have ⟨b1, b2, b3⟩ := live_plain hr.ghost hb hq
+    ⟨b1, b2, b3, fun h ↦ (E.bar q h).2.2.1 (src_iff.1 hs), fun h ↦ absurd hs (E.loc_src h), wr⟩
+  rcases hq with (h1 | h1 | h1) | h1
+  · exact job (.inl h1)
+  · have hi : D.Id q := .inr ⟨h1.1, _, hc.2.2, h1.2⟩
+    obtain ⟨b1, b2, b3⟩ := loc q (.inr (.inl hi))
+    exact ⟨b1, b2, b3, fun h ↦ (E.bar q h).2.1 hi, fun _ ↦ .inr h1.2, wr⟩
+  all_goals
+    rcases jWr_cases h1 with (h1 | ⟨b, h1, h2⟩) | h1 | ⟨-, h1⟩ | ⟨b, h1, h2⟩
+    · exact job (.inr h1)
+    · exact blk b (hh b h1).1 h2 (held_src hr hc hH ⟨b, h1, h2⟩)
+    · have h2 := scratch_stk hstk h1
+      have h3 : D.Stacks q := .inl ⟨_, hc.2.2, h2⟩
+      obtain ⟨b1, b2, b3⟩ := loc q (.inl h3)
+      exact ⟨b1, b2, b3, fun h ↦ (E.bar q h).1 h3, fun _ ↦ .inl h2, wr⟩
+    · have hp := hr.plain (E.cell_src hc.2.2 h1) (E.cell_mapped hc.2.2 h1)
+      exact ⟨hp.1, hp.2.1, hp.2.2.1, fun h ↦ (E.bar q h).2.2.2 _ hc.2.2 h1,
+        fun h ↦ absurd h (E.cell_loc hc.2.2 h1), wr⟩
+    · exact blk b (hr.ghost.2.1 _ hc.2.2 b h1) h2 (hr.tok hc.2.2 ⟨b, h1, h2⟩)
+
+/-- **Two claims that run at once are apart**: what one writes the other neither reads nor writes. -/
+theorem Rep.apart (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {c c' : Claim} {m0 m0' : MachineData}
+    (hne : c.worker ≠ c'.worker) (hra : RangesApart c c') (hc : ClaimOf D.T D.job.tasks c) (hc' : ClaimOf D.T D.job.tasks c')
+    (hstk : rspOf m0 = D.stk c.worker) (hstk' : rspOf m0' = D.stk c'.worker) (hh : Held D K c m0 γ) (hh' : Held D K c' m0' γ)
+    (hH : ∀ b ∈ K.H c.worker m0.dmem, b ∈ K.H c.worker M) (hH' : ∀ b ∈ K.H c'.worker m0'.dmem, b ∈ K.H c'.worker M) {q : BitVec 64}
+    (hq : jWr D U (K.Wr W m0) c m0 γ q) (hl : ¬ D.Local q) : ¬ jRd D U R (K.Wr W m0') c' m0' γ q := by
+  have loc : ¬ ((D.idsOk ∧ InRange (D.idAt c'.worker) 8 q) ∨ scratchRet m0' D.S q) := by
+    rintro (h | h)
+    · exact hl (.inr (.inl (.inr ⟨h.1, _, hc'.2.2, h.2⟩)))
+    · exact hl (scratch_local hstk' hc' h)
+  rintro h
+  -- What the other claim touches: its bytes, its scratch's cell, a block in its slot, or a block in its hands.
+  have h : (R c' q ∨ W c' q) ∨ InRange (scratchCell (D.tbs c'.worker) D.off) scratchCellBytes q ∨
+      InWords (K.H c'.worker m0'.dmem) q ∨ InWords (γ.tok c'.worker) q := by
+    rcases h with h | h | h
+    · exact .inl (.inl h)
+    · exact absurd (.inl h) loc
+    · rcases jWr_cases h with (h | h) | h | ⟨-, h⟩ | h
+      · exact .inl (.inr h)
+      · exact .inr (.inr (.inl h))
+      · exact absurd (.inr h) loc
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inr h))
+  have hsrc' : InWords (K.H c'.worker m0'.dmem) q ∨ InWords (γ.tok c'.worker) q → S0 D q :=
+    fun h ↦ h.elim (held_src hr hc' hH') (hr.tok hc'.2.2)
+  -- A block of claim `c` is none of the other claim's.
+  have blk : ∀ b ∈ γ.rt.live, InRange b.1 b.2 q → S0 D q → b ∉ γ.tok c'.worker → b ∉ K.H c'.worker m0'.dmem → False := by
+    intro b hbl hbq hs h1 h2
+    rcases h with h | h | ⟨b', h, h'⟩ | ⟨b', h, h'⟩
+    · exact (J.bytes c' q hc' h).2.2.1 (src_iff.1 hs)
+    · exact E.cell_src hc'.2.2 h hs
+    · exact h2 (live_eq hr.ghost hbl (hh' b' h).1 hbq h' ▸ h)
+    · exact h1 (live_eq hr.ghost hbl (hr.ghost.2.1 _ hc'.2.2 b' h) hbq h' ▸ h)
+  rcases jWr_cases hq with (hq | ⟨b, hq, hbq⟩) | hq | ⟨-, hq⟩ | ⟨b, hq, hbq⟩
+  · obtain ⟨-, -, a3, -, a4⟩ := J.bytes c q hc (.inr hq)
+    rcases h with h | h | h
+    · exact hne (J.apart c c' hc hc' hra q hq h.symm).1
+    · exact a4 _ hc'.2.2 h
+    · exact a3 (src_iff.1 (hsrc' h))
+  · obtain ⟨b1, -, b3, b4⟩ := hr.slot hc.2.2 (hH b hq)
+    exact blk b b1 hbq (b4 q hbq) ((hh b hq).2 _ hc'.2.2) fun h ↦ b3 _ hc'.2.2 (Ne.symm hne) (hH' b h)
+  · exact hl (scratch_local hstk hc hq)
+  · rcases h with h | h | h
+    · exact (J.bytes c' q hc' h).2.2.2.2 _ hc.2.2 hq
+    · exact E.cell_apart hc.2.2 hc'.2.2 hne hq h
+    · exact E.cell_src hc.2.2 hq (hsrc' h)
+  · exact blk b (hr.ghost.2.1 _ hc.2.2 b hq) hbq (hr.tok hc.2.2 ⟨b, hq, hbq⟩) (hr.ghost.2.2.1 _ hc.2.2 _ hc'.2.2 hne b hq)
+      fun h ↦ (hh' b h).2 _ hc.2.2 hq
+
+/-- **A segment of a claim leaves the scratches of the other workers.** -/
+theorem Rep.cell_same (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
+    {d' : DataMem} (hc : ClaimOf D.T D.job.tasks c) (hstk : rspOf m0 = D.stk c.worker) (hH : ∀ b ∈ K.H c.worker m0.dmem, b ∈ K.H c.worker M)
+    (hsame : SameOutside M d' (fun q ↦ (jWr D U (K.Wr W m0) c m0 γ q ∧ ¬ D.Id q) ∨ γ.rt.own q ∨ (M.get? q).isNone))
+    {w : Nat} (hwT : w < D.T) (hne : w ≠ c.worker) {q : BitVec 64} (hq : InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q) :
+    d'.get? q = M.get? q := by
+  have hw := hc.2.2
+  have hp := hr.plain (E.cell_src hwT hq) (E.cell_mapped hwT hq)
+  refine hsame q ?_
+  rintro (h6 | h6 | h6)
+  · exact jWr_off hr hc hstk hH (E.cell_loc hwT hq) (E.cell_src hwT hq)
+      (fun h ↦ (J.bytes c q hc (.inr h)).2.2.2.2 w hwT hq) (E.cell_apart hwT hw hne hq) h6.1
+  · exact hp.2.1 h6
+  · rw [← Option.not_isSome, hp.1] at h6; cases h6
+
+/-- **A segment of a claim leaves what a claim of another worker needs while it waits.** -/
+theorem Rep.same_other (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {c : Claim} {m0 : MachineData}
+    {d' : DataMem} (hc : ClaimOf D.T D.job.tasks c) (hstk : rspOf m0 = D.stk c.worker) (hh : Held D K c m0 γ)
+    (hH : ∀ b ∈ K.H c.worker m0.dmem, b ∈ K.H c.worker M)
+    (hsame : SameOutside M d' (fun q ↦ (jWr D U (K.Wr W m0) c m0 γ q ∧ ¬ D.Id q) ∨ γ.rt.own q ∨ (M.get? q).isNone))
+    {c' : Claim} {m0' : MachineData} (hc' : ClaimOf D.T D.job.tasks c') (hne : c.worker ≠ c'.worker) (hra : RangesApart c c')
+    (hH' : ∀ b ∈ K.H c'.worker m0'.dmem, b ∈ K.H c'.worker M) {q : BitVec 64}
+    (hq : R c' q ∨ K.Wr W m0' c' q ∨ Scr D.tbs D.off c'.worker (γ.tok c'.worker) q) : d'.get? q = M.get? q := by
+  have hw := hc.2.2
+  have job : R c' q ∨ W c' q → d'.get? q = M.get? q := fun hq ↦ by
+    obtain ⟨a1, a2, a3, -, a4⟩ := J.bytes c' q hc' hq
+    have hp := hr.plain (fun h ↦ a3 (src_iff.1 h)) a2
+    refine hsame q ?_
+    rintro (h6 | h6 | h6)
+    · exact jWr_off hr hc hstk hH a1 (fun h ↦ a3 (src_iff.1 h))
+        (fun h7 ↦ hne (J.apart c c' hc hc' hra q h7 hq.symm).1) (a4 _ hw) h6.1
+    · exact hp.2.1 h6
+    · rw [← Option.not_isSome, hp.1] at h6; cases h6
+  rcases hq with hq | (hq | ⟨b, hb', hq⟩) | hq | ⟨b, hb', hq⟩
+  · exact job (.inl hq)
+  · exact job (.inr hq)
+  · -- The other worker's slot holds the block in this memory too.
+    have h6 := hH' b hb'
+    obtain ⟨b1, b2, b3, b4⟩ := hr.slot hc'.2.2 h6
+    exact blk_same E J hr hc hstk hh hsame b1 b4 (b2 _ hw hne) (fun h ↦ b3 _ hw hne (hH b h)) hq
+  · exact hr.cell_same E J hc hstk hH hsame hc'.2.2 (Ne.symm hne) hq
+  · exact blk_same E J hr hc hstk hh hsame (hr.ghost.2.1 _ hc'.2.2 b hb') (fun p hp ↦ hr.tok hc'.2.2 ⟨b, hb', hp⟩)
+      (hr.ghost.2.2.1 _ hc'.2.2 _ hw (Ne.symm hne) b hb') (fun h ↦ (hh b h).2 _ hc'.2.2 hb') hq
+
+/-- **What the claims leave when all have returned.** -/
+theorem Rep.final (E : EntryOk D) (J : SlotShape D K R W Q n) (hr : Rep D U A K R W Q n M γ s) {cs : List Claim}
+    (hrest : ∀ w < D.T, AtRest D.tbs D.off γ M w) (hcell : ∀ q, D.Id q → M.get? q = D.mem.get? q) (ht : Tiles D.T D.first D.job.tasks cs)
+    (hfin : ∀ c ∈ cs, ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) (hran : ∀ c, s.2 c ≠ 0 → c ∈ cs) :
+    ∃ gs, SlotsAt D K D.mem cs gs γ M ∧ LocalPost D U A W (Pinned cs gs Q) γ M := by
+  obtain ⟨L, gs, h1, h2, h3, h3', h3'', h4, hK⟩ := hr.kept
+  obtain ⟨lines', htok, h5, h6, h7, h8⟩ := end_runtime (m := D.ent) E.tls h1 hr.ghost hrest
+  have done : ∀ x, s.2 x = n x → x ∈ cs := fun x hx ↦ hran x (by have := J.pos x; omega)
+  refine ⟨gs, fun w hw ↦ ?_, cs, gs, lines', ht, fun c hc ↦ ?_, fun c _ c' _ hne ↦ h3' c c' hne, fun hu ↦ ⟨fun w hw ↦ ?_,
+    (hr.unused hu).2⟩, h5, fun b hb h ↦ (h6 b hb h).imp (fun h ↦ ?_) id, h7, h8, hr.mono, fun q hq ↦ ?_⟩
+  · obtain ⟨k1, ks, ⟨k2, k3⟩, k4⟩ := (hK w hw).2 fun x _ _ hxs ↦ (hfin x (hran x hxs)).2
+    have e : ks = cs.filter (·.worker == w) := by
+      refine sorted_ext k2 (ht.sorted.filter _) (fun x hx ↦ ((k3 x).1 hx).1.1) fun x ↦ (k3 x).trans ?_
+      simp only [List.mem_filter, beq_iff_eq]
+      refine ⟨fun ⟨_, a2, a3⟩ ↦ ⟨hran x a3, a2⟩, fun ⟨a1, a2⟩ ↦ ⟨(hfin x a1).1, a2, ?_⟩⟩
+      have := J.pos x
+      have := (hfin x a1).2
+      omega
+    refine ⟨e ▸ k4, fun b hb ↦ ?_⟩
+    obtain ⟨c, hc, hbc⟩ := k1 b hb
+    obtain ⟨x, -, hx, hbx⟩ := h3 b (h3'' c b hbc)
+    have e' : x = c := Classical.byContradiction fun hne ↦ h3' x c hne b hbx hbc
+    obtain ⟨a1, -, a3⟩ := h2 b (h3'' c b hbc)
+    exact ⟨⟨c, e' ▸ done x hx, hc, hbc⟩, a1, fun q hq ↦ src_iff.1 (since_src h1 a1 a3 hq)⟩
+  · refine ⟨⟨h4 c (hfin c hc).1 (hfin c hc).2, hc, rfl⟩, fun b hb ↦ ?_⟩
+    obtain ⟨a1, a2, a3⟩ := h2 b (h3'' c b hb)
+    exact ⟨a1, fun w hw ↦ htok w hw ▸ a2 w hw, a3⟩
+  · have hs := (E.tls w hw).1
+    have hs' := (h5.2.1 w hw).1
+    have hsame := (hr.unused hu).2 w hw
+    have e2 : (lines' w).2 = (D.lines w).2 := hs'.2.1.2.symm.trans (wordAt_congr hs.2.1 fun i hi ↦
+      hsame _ (inRange_add (k := 8) (by unfold scratchCellBytes; omega) (by decide))).2
+    have e1 : (lines' w).1.toNat = (D.lines w).1.toNat := hs'.2.2.1.2.symm.trans (wordAt_congr hs.2.2.1 fun i hi ↦
+      hsame _ (inRange_add (k := 16) (by unfold scratchCellBytes; omega) (by decide))).2
+    exact Prod.ext (BitVec.eq_of_toNat_eq e1) e2
+  · obtain ⟨c, -, h9, h10⟩ := h3 b h
+    exact List.mem_flatMap.2 ⟨c, done c h9, h10⟩
+  · by_cases hc : D.Id q
+    · exact hcell q hc
+    · refine hr.same q ?_
+      rintro ((h | h | h) | h | h | ⟨c, -, h9, h10⟩)
+      · exact hq (.inl (.inl h))
+      · exact hc h
+      · exact hq (.inl (.inr h))
+      · exact hq (.inr (.inl h))
+      · exact hq (.inr (.inr (.inl h)))
+      · exact hq (.inr (.inr (.inr ⟨c, hran c h9, h10⟩)))
+
 /-- **Such a job realizes its count of segments.** -/
 theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     CodeSteps D A (fun c ↦ List.replicate (n c) tick) (fun _ ↦ 0) (fun _ ↦ True) (fun _ _ ↦ True) (SlotPost D U A K W Q)
       (Rep D U A K R W Q n)
-      (fun c m0 γ q ↦ ClaimOf D.T D.job.tasks c ∧ (R c q ∨ K.Wr W m0 c q ∨ Scr D.tbs D.off c.worker (γ.tok c.worker) q))
+      (fun c m0 _ γ _ _ q ↦ ClaimOf D.T D.job.tasks c ∧
+        (R c q ∨ K.Wr W m0 c q ∨ Scr D.tbs D.off c.worker (γ.tok c.worker) q))
       (fun c m0 _ γ _ ↦ jRd D U R (K.Wr W m0) c m0 γ) (fun c m0 _ γ _ ↦ jWr D U (K.Wr W m0) c m0 γ)
       (fun c ↦ List.replicate (n c) [tick]) (At D U A K R W Q n B) (fun _ _ _ ↦ False)
-      (fun c _ _ s ↦ ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) := by
+      (fun c _ _ s ↦ ClaimOf D.T D.job.tasks c ∧ s.2 c = n c) (fun _ _ _ _ ↦ True) := by
   constructor
   case init =>
     have hg : GhostOk D.rt D.T ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩ D.mem := by
@@ -687,7 +878,7 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
       exact ⟨fun _ hb ↦ (nomatch hb), fun _ ↦ ⟨fun _ hb ↦ (nomatch hb), [], ⟨.nil, fun x ↦ ⟨fun hx ↦ (nomatch hx), fun hx ↦
         absurd rfl hx.2.2⟩⟩, h2⟩⟩
   case ghost => exact fun M γ s h ↦ ⟨h.ghost, h.local_⟩
-  case pool => exact fun M M' γ s h hv ↦ h.view E J hv
+  case pool => exact fun M M' γ s h hv ↦ h.view E J.toSlotShape hv
   case flat => intro c; simp
   case start =>
     intro c m0 γ s hc _ hcp hstk hid hrep ⟨line, h1, h2⟩ hs _ _ hap
@@ -713,44 +904,7 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
   case rep => exact fun c m0 i γ on st s h ↦ h.2.2.2.2.2.2.2.2.2
   case foot =>
     rintro c m0 i γ on st s q ⟨-, hc, -, -, hstk, -, hh, -, hb, hr⟩ hq
-    have hH := (J.hold c m0 i _ st hc hb).1
-    have loc : ∀ q, D.Local q → (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q := fun q hq ↦
-      let hp := hr.plain (E.loc_src hq) (E.loc q hq).2
-      ⟨hp.1, hp.2.1, hp.2.2.1⟩
-    have wr : jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q := by
-      intro h1 hf
-      rcases jWr_cases h1 with (h1 | h1) | h1 | ⟨-, h1⟩ | h1
-      · exact J.fixed c q hc h1 hf
-      · exact (E.fix q hf).2.1 (src_iff.1 (held_src hr hc hH h1))
-      · exact (E.fix q hf).1 (.inl ⟨_, hc.2.2, scratch_stk hstk h1⟩)
-      · exact (E.fix q hf).2.2 _ hc.2.2 h1
-      · exact (E.fix q hf).2.1 (src_iff.1 (hr.tok hc.2.2 h1))
-    have job : R c q ∨ W c q → (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
-        (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧ (jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q) := fun hq ↦ by
-      obtain ⟨a1, a2, a3, a4, -⟩ := J.bytes c q hc hq
-      have hp := hr.plain (fun h ↦ a3 (src_iff.1 h)) a2
-      exact ⟨hp.1, hp.2.1, hp.2.2.1, a4, fun h ↦ absurd h a1, wr⟩
-    have blk : ∀ b ∈ γ.rt.live, InRange b.1 b.2 q → S0 D q → (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
-        (D.Local q → D.Stk c.worker q ∨ InRange (D.idAt c.worker) 8 q) ∧ (jWr D U (K.Wr W m0) c m0 γ q → ¬ D.Fixed q) := fun b hb hq hs ↦
-      have ⟨b1, b2, b3⟩ := live_plain hr.ghost hb hq
-      ⟨b1, b2, b3, fun h ↦ (E.bar q h).2.2.1 (src_iff.1 hs), fun h ↦ absurd hs (E.loc_src h), wr⟩
-    rcases hq with (h1 | h1 | h1) | h1
-    · exact job (.inl h1)
-    · have hi : D.Id q := .inr ⟨h1.1, _, hc.2.2, h1.2⟩
-      obtain ⟨b1, b2, b3⟩ := loc q (.inr (.inl hi))
-      exact ⟨b1, b2, b3, fun h ↦ (E.bar q h).2.1 hi, fun _ ↦ .inr h1.2, wr⟩
-    all_goals
-      rcases jWr_cases h1 with (h1 | ⟨b, h1, h2⟩) | h1 | ⟨-, h1⟩ | ⟨b, h1, h2⟩
-      · exact job (.inr h1)
-      · exact blk b (hh b h1).1 h2 (held_src hr hc hH ⟨b, h1, h2⟩)
-      · have h2 := scratch_stk hstk h1
-        have h3 : D.Stacks q := .inl ⟨_, hc.2.2, h2⟩
-        obtain ⟨b1, b2, b3⟩ := loc q (.inl h3)
-        exact ⟨b1, b2, b3, fun h ↦ (E.bar q h).1 h3, fun _ ↦ .inl h2, wr⟩
-      · have hp := hr.plain (E.cell_src hc.2.2 h1) (E.cell_mapped hc.2.2 h1)
-        exact ⟨hp.1, hp.2.1, hp.2.2.1, fun h ↦ (E.bar q h).2.2.2 _ hc.2.2 h1,
-          fun h ↦ absurd h (E.cell_loc hc.2.2 h1), wr⟩
-      · exact blk b (hr.ghost.2.1 _ hc.2.2 b h1) h2 (hr.tok hc.2.2 ⟨b, h1, h2⟩)
+    exact hr.foot E J.toSlotShape hc hstk hh (J.hold c m0 i _ st hc hb).1 hq
   case seg =>
     rintro c m0 i γ on st s held hi ⟨rfl, hc, -, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ - -
     have hi' : i < n c := by simpa using hi
@@ -761,98 +915,30 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
       let hp := hr.plain (fun h ↦ hn (src_iff.1 h)) hm
       ⟨hp.1, hp.2.1, hp.2.2.1⟩) (fun q hq ↦ src_iff.1 (hr.tok hw hq))
       (let ⟨_, _, hk, _⟩ := hr.kept; fun b hb hn q hq ↦ src_iff.1 (hk.born b hb hn q hq))
-      (let ⟨_, _, hk, _⟩ := hr.kept; hk.tls) (fun hu ↦ (hr.unused hu).1 _ hw) fun b hb ↦ ⟨(hh b hb).1, (hh b hb).2 _ hw⟩) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
+      (let ⟨_, _, hk, _⟩ := hr.kept; hk.tls) (fun hu ↦ (hr.unused hu).1 _ hw) (fun b hb ↦ ⟨(hh b hb).1, (hh b hb).2 _ hw⟩)
+      (let ⟨_, _, hk, _⟩ := hr.kept; hk.hole)) fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
     refine segEnd_of (fun fr st' hG ↦ ?_) hs₁
     obtain ⟨γ', bs, k1, k2, k3, k4, k4', ka, k5, k6, k7, k8, k9, k10⟩ := hG
-    have hrep := hr.step E J hc hi' hsi hstk hap hh hH (J.hold c m0 (i + 1) _ st' hc k1).2 ⟨ks, hks, hI⟩ k2 k3 k4' ka k5 k6 k7 k8 k9 k10
-    have cellSame : ∀ w < D.T, w ≠ c.worker → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
-        st'.data.dmem.get? q = st.data.dmem.get? q := by
-      intro w hwT hne q hq
-      have hp := hr.plain (E.cell_src hwT hq) (E.cell_mapped hwT hq)
-      refine k9 q ?_
-      rintro (h6 | h6 | h6)
-      · exact jWr_off hr hc hstk hH (E.cell_loc hwT hq) (E.cell_src hwT hq)
-          (fun h ↦ (J.bytes c q hc (.inr h)).2.2.2.2 w hwT hq) (E.cell_apart hwT hw hne hq) h6.1
-      · exact hp.2.1 h6
-      · rw [← Option.not_isSome, hp.1] at h6; cases h6
+    have hrep := hr.step E J.toSlotShape hc hi' hsi hstk hap hh hH (J.hold c m0 (i + 1) _ st' hc k1).2 ⟨ks, hks, hI⟩ k2 k3 k4' ka k5 k6 k7 k8 k9 k10
     refine ⟨γ', ⟨rfl, hc, hi', by rw [run_tick, ite_eq_left rfl, hsi], hstk, fun c' h ↦ ?_, hh.step hw k3,
-      ⟨ks, hks.congr fun x _ hx ↦ by rw [run_tick, ite_eq_right hx], hI⟩, k1, hrep⟩, k3, k4, ka,
+      ⟨ks, hks.congr fun x _ hx ↦ by rw [run_tick, ite_eq_right hx], hI⟩, k1, hrep⟩, k3, trivial, k4, ka,
       fun w hwT hne ⟨line, h1, h2⟩ ↦ ⟨line, ?_, by rw [k3.2.1 w hne]; exact h2⟩, fun c' hra q _ hq ↦ ?_⟩
     · by_cases e : c' = c
       · exact .inl e
       · rw [run_tick, ite_eq_right e] at h; exact hap c' h
-    · exact scratchAt_congr h1 (cellSame w hwT hne) (mapped_line (γ := γ') (by rw [k3.2.1 w hne]; exact h2)
+    · exact scratchAt_congr h1 (fun q hq ↦ hr.cell_same E J.toSlotShape hc hstk hH k9 hwT hne hq) (mapped_line (γ := γ') (by rw [k3.2.1 w hne]; exact h2)
         fun b hb ↦ (k2.1.2.1.2.2 b (k2.2.1 w hwT b hb)).1)
     · obtain ⟨hne, m0', _, _, st₂, ⟨-, -, -, -, -, -, -, -, hb₂, -⟩, hv, hc', hq⟩ := hq.resolve_right id
-      have job : R c' q ∨ W c' q → st'.data.dmem.get? q = st.data.dmem.get? q := fun hq ↦ by
-        obtain ⟨a1, a2, a3, -, a4⟩ := J.bytes c' q hc' hq
-        have hp := hr.plain (fun h ↦ a3 (src_iff.1 h)) a2
-        refine k9 q ?_
-        rintro (h6 | h6 | h6)
-        · exact jWr_off hr hc hstk hH a1 (fun h ↦ a3 (src_iff.1 h))
-            (fun h7 ↦ hne (J.apart c c' hc hc' hra q h7 hq.symm).1) (a4 _ hw) h6.1
-        · exact hp.2.1 h6
-        · rw [← Option.not_isSome, hp.1] at h6; cases h6
-      rcases hq with hq | (hq | ⟨b, hb', hq⟩) | hq | ⟨b, hb', hq⟩
-      · exact job (.inl hq)
-      · exact job (.inr hq)
-      · -- The other worker's slot holds the block in this memory too.
-        have h6 := (J.hold _ _ _ _ _ hc' hb₂).1 b hb'
-        rw [J.blocks c'.worker _ _ fun p hp ↦ hv p (J.slot _ p hc'.2.2 hp).1] at h6
-        obtain ⟨b1, b2, b3, b4⟩ := hr.slot hc'.2.2 h6
-        exact blk_same E J hr hc hstk hh k9 b1 b4 (b2 _ hw hne) (fun h ↦ b3 _ hw hne (hH b h)) hq
-      · exact cellSame _ hc'.2.2 (Ne.symm hne) q hq
-      · exact blk_same E J hr hc hstk hh k9 (hr.ghost.2.1 _ hc'.2.2 b hb') (fun p hp ↦ hr.tok hc'.2.2 ⟨b, hb', hp⟩)
-          (hr.ghost.2.2.1 _ hc'.2.2 _ hw (Ne.symm hne) b hb') (fun h ↦ (hh b h).2 _ hc'.2.2 hb') hq
+      refine hr.same_other E J.toSlotShape hc hstk hh hH k9 hc' hne hra (fun b hb' ↦ ?_) hq
+      -- The other worker's slot holds the block in this memory too.
+      have h6 := (J.hold _ _ _ _ _ hc' hb₂).1 b hb'
+      rwa [J.blocks c'.worker _ _ fun p hp ↦ hv p (J.slot _ p hc'.2.2 hp).1] at h6
   case excl =>
     rintro c c' m0 m0' i i' γ on on' st st' s q ⟨hne, hra⟩ ⟨-, hc, -, -, hstk, -, hh, -, hb, hr⟩ ⟨-, hc', -, -, hstk', -, hh', -, hb', -⟩ hv hq hl
-    have hH := (J.hold _ _ _ _ _ hc hb).1
     have hH' : ∀ b ∈ K.H c'.worker m0'.dmem, b ∈ K.H c'.worker st.data.dmem := fun b h ↦ by
       have h6 := (J.hold _ _ _ _ _ hc' hb').1 b h
       rwa [J.blocks c'.worker _ _ fun p hp ↦ hv p (J.slot _ p hc'.2.2 hp).1] at h6
-    have key : ¬ jRd D U R (K.Wr W m0') c' m0' γ q := by
-      have loc : ¬ ((D.idsOk ∧ InRange (D.idAt c'.worker) 8 q) ∨ scratchRet m0' D.S q) := by
-        rintro (h | h)
-        · exact hl (.inr (.inl (.inr ⟨h.1, _, hc'.2.2, h.2⟩)))
-        · exact hl (scratch_local hstk' hc' h)
-      rintro h
-      -- What the other claim touches: its bytes, its scratch's cell, a block in its slot, or a block in its hands.
-      have h : (R c' q ∨ W c' q) ∨ InRange (scratchCell (D.tbs c'.worker) D.off) scratchCellBytes q ∨
-          InWords (K.H c'.worker m0'.dmem) q ∨ InWords (γ.tok c'.worker) q := by
-        rcases h with h | h | h
-        · exact .inl (.inl h)
-        · exact absurd (.inl h) loc
-        · rcases jWr_cases h with (h | h) | h | ⟨-, h⟩ | h
-          · exact .inl (.inr h)
-          · exact .inr (.inr (.inl h))
-          · exact absurd (.inr h) loc
-          · exact .inr (.inl h)
-          · exact .inr (.inr (.inr h))
-      have hsrc' : InWords (K.H c'.worker m0'.dmem) q ∨ InWords (γ.tok c'.worker) q → S0 D q :=
-        fun h ↦ h.elim (held_src hr hc' hH') (hr.tok hc'.2.2)
-      -- A block of claim `c` is none of the other claim's.
-      have blk : ∀ b ∈ γ.rt.live, InRange b.1 b.2 q → S0 D q → b ∉ γ.tok c'.worker → b ∉ K.H c'.worker m0'.dmem → False := by
-        intro b hbl hbq hs h1 h2
-        rcases h with h | h | ⟨b', h, h'⟩ | ⟨b', h, h'⟩
-        · exact (J.bytes c' q hc' h).2.2.1 (src_iff.1 hs)
-        · exact E.cell_src hc'.2.2 h hs
-        · exact h2 (live_eq hr.ghost hbl (hh' b' h).1 hbq h' ▸ h)
-        · exact h1 (live_eq hr.ghost hbl (hr.ghost.2.1 _ hc'.2.2 b' h) hbq h' ▸ h)
-      rcases jWr_cases hq with (hq | ⟨b, hq, hbq⟩) | hq | ⟨-, hq⟩ | ⟨b, hq, hbq⟩
-      · obtain ⟨-, -, a3, -, a4⟩ := J.bytes c q hc (.inr hq)
-        rcases h with h | h | h
-        · exact hne (J.apart c c' hc hc' hra q hq h.symm).1
-        · exact a4 _ hc'.2.2 h
-        · exact a3 (src_iff.1 (hsrc' h))
-      · obtain ⟨b1, -, b3, b4⟩ := hr.slot hc.2.2 (hH b hq)
-        exact blk b b1 hbq (b4 q hbq) ((hh b hq).2 _ hc'.2.2) fun h ↦ b3 _ hc'.2.2 (Ne.symm hne) (hH' b h)
-      · exact hl (scratch_local hstk hc hq)
-      · rcases h with h | h | h
-        · exact (J.bytes c' q hc' h).2.2.2.2 _ hc.2.2 hq
-        · exact E.cell_apart hc.2.2 hc'.2.2 hne hq h
-        · exact E.cell_src hc.2.2 hq (hsrc' h)
-      · exact blk b (hr.ghost.2.1 _ hc.2.2 b hq) hbq (hr.tok hc.2.2 ⟨b, hq, hbq⟩) (hr.ghost.2.2.1 _ hc.2.2 _ hc'.2.2 hne b hq)
-          fun h ↦ (hh' b h).2 _ hc.2.2 hq
+    have key := hr.apart E J.toSlotShape hne hra hc hc' hstk hstk' hh hh' (J.hold _ _ _ _ _ hc hb).1 hH' hq hl
     exact ⟨key, fun h ↦ key (.inr (.inr h))⟩
   case held => exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h _ _ ↦ nomatch h.1
   case keep =>
@@ -861,7 +947,8 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     rw [ht]
     exact ⟨id, id⟩
   case stable =>
-    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ _ hne hrep hgs _ hsame
+    rintro c c' m0 i γ γ' on st s s' M' ⟨hon, hc, hi, hsi, hstk, hap, hh, ⟨ks, hks, hI⟩, hb, hr⟩ ⟨hc', hra, j, rfl⟩ _ _
+      hne hrep hgs _ hsame
     have ht : γ'.tok c.worker = γ.tok c.worker := hgs.2.1 _ hne
     have hcc := ne_of_apart hc.1 hc'.1 hra
     have hrun : ∀ x, x ≠ c' → (runSteps (((List.replicate (n c') [tick]).getD j []).map (liftStep c')) s).2 x = s.2 x := by
@@ -885,58 +972,16 @@ theorem codeSteps (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
   case finStable =>
     rintro c c' γ γ' M M' s s' ⟨hc, h1⟩ _ ⟨hc', hra, j, rfl⟩ _ _ _ _
     exact ⟨hc, (runLift_other (ne_of_apart hc.1 hc'.1 hra) _ s).trans h1⟩
-  case final =>
-    intro M γ s cs hr hrest hcell ht hfin hran _
-    obtain ⟨L, gs, h1, h2, h3, h3', h3'', h4, hK⟩ := hr.kept
-    obtain ⟨lines', htok, h5, h6, h7, h8⟩ := end_runtime (m := D.ent) E.tls h1 hr.ghost hrest
-    have done : ∀ x, s.2 x = n x → x ∈ cs := fun x hx ↦ hran x (by have := J.pos x; omega)
-    refine ⟨cs, gs, ht, fun w hw ↦ ?_, cs, gs, lines', ht, fun c hc ↦ ?_, fun c _ c' _ hne ↦ h3' c c' hne, fun hu ↦ ⟨fun w hw ↦ ?_,
-      (hr.unused hu).2⟩, h5, fun b hb h ↦ (h6 b hb h).imp (fun h ↦ ?_) id, h7, h8, hr.mono, fun q hq ↦ ?_⟩
-    · obtain ⟨k1, ks, ⟨k2, k3⟩, k4⟩ := (hK w hw).2 fun x _ _ hxs ↦ (hfin x (hran x hxs)).2
-      have e : ks = cs.filter (·.worker == w) := by
-        refine sorted_ext k2 (ht.sorted.filter _) (fun x hx ↦ ((k3 x).1 hx).1.1) fun x ↦ (k3 x).trans ?_
-        simp only [List.mem_filter, beq_iff_eq]
-        refine ⟨fun ⟨_, a2, a3⟩ ↦ ⟨hran x a3, a2⟩, fun ⟨a1, a2⟩ ↦ ⟨(hfin x a1).1, a2, ?_⟩⟩
-        have := J.pos x
-        have := (hfin x a1).2
-        omega
-      refine ⟨e ▸ k4, fun b hb ↦ ?_⟩
-      obtain ⟨c, hc, hbc⟩ := k1 b hb
-      obtain ⟨x, -, hx, hbx⟩ := h3 b (h3'' c b hbc)
-      have e' : x = c := Classical.byContradiction fun hne ↦ h3' x c hne b hbx hbc
-      obtain ⟨a1, -, a3⟩ := h2 b (h3'' c b hbc)
-      exact ⟨⟨c, e' ▸ done x hx, hc, hbc⟩, a1, fun q hq ↦ src_iff.1 (since_src h1 a1 a3 hq)⟩
-    · refine ⟨⟨h4 c (hfin c hc).1 (hfin c hc).2, hc, rfl⟩, fun b hb ↦ ?_⟩
-      obtain ⟨a1, a2, a3⟩ := h2 b (h3'' c b hb)
-      exact ⟨a1, fun w hw ↦ htok w hw ▸ a2 w hw, a3⟩
-    · have hs := (E.tls w hw).1
-      have hs' := (h5.2.1 w hw).1
-      have hsame := (hr.unused hu).2 w hw
-      have e2 : (lines' w).2 = (D.lines w).2 := hs'.2.1.2.symm.trans (wordAt_congr hs.2.1 fun i hi ↦
-        hsame _ (inRange_add (k := 8) (by unfold scratchCellBytes; omega) (by decide))).2
-      have e1 : (lines' w).1.toNat = (D.lines w).1.toNat := hs'.2.2.1.2.symm.trans (wordAt_congr hs.2.2.1 fun i hi ↦
-        hsame _ (inRange_add (k := 16) (by unfold scratchCellBytes; omega) (by decide))).2
-      exact Prod.ext (BitVec.eq_of_toNat_eq e1) e2
-    · obtain ⟨c, -, h9, h10⟩ := h3 b h
-      exact List.mem_flatMap.2 ⟨c, done c h9, h10⟩
-    · by_cases hc : D.Id q
-      · exact hcell q hc
-      · refine hr.same q ?_
-        rintro ((h | h | h) | h | h | ⟨c, -, h9, h10⟩)
-        · exact hq (.inl (.inl h))
-        · exact hc h
-        · exact hq (.inl (.inr h))
-        · exact hq (.inr (.inl h))
-        · exact hq (.inr (.inr (.inl h)))
-        · exact hq (.inr (.inr (.inr ⟨c, hran c h9, h10⟩)))
+  case final => exact fun M γ s cs hr hrest hcell ht hfin hran _ ↦
+    let ⟨gs, h⟩ := hr.final E J.toSlotShape hrest hcell ht hfin hran
+    ⟨cs, gs, ht, h⟩
 
 /-- **A job whose claims share nothing but their worker's slot is safe on the machine**, with `SlotPost` at its END. -/
 theorem safe (E : EntryOk D) (J : SlotJob D U A K R W Q n B) :
     ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (SlotPost D U A K W Q) Inv fp := by
-  obtain ⟨Q', h⟩ := (codeSteps E J).safe (Pre := fun _ ↦ True)
+  exact (codeSteps E J).safe (Pre := fun _ ↦ True)
     ⟨fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ _ _ _ _ _ _ ↦ trivial⟩
     trivial (fun _ _ _ ↦ trivial) fun w hw ↦ ⟨D.lines w, (E.tls w hw).1, rfl⟩
-  exact ⟨_, _, _, h⟩
 
 end
 
@@ -968,9 +1013,9 @@ theorem toSlot (J : LocalJob D U A R W Q n B) : SlotJob D U A .none R W Q n B wh
   hold _ _ _ _ _ _ _ := ⟨fun _ h ↦ absurd h List.not_mem_nil, fun _ _ h ↦ absurd h List.not_mem_nil⟩
   stable c m0 i tk st M' hc hb hm hk hag := J.stable c m0 i tk st M' hc hb (fun b hb ↦ hm b (.inl hb)) hk fun q hq ↦
     hag q (hq.imp id (Or.imp id (Or.imp .inl id)))
-  walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu _ := by
+  walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu _ hh := by
     rw [Slots.wr_none, Slots.done_none]
-    exact J.walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu
+    exact J.walk c m0 i γ st hc hi hb hg hstk hp ht hn hs hu hh
   done := J.done
 
 /-- **A job whose claims share nothing that one of them writes is safe on the machine**, with `LocalPost` at its END. -/

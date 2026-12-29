@@ -7,8 +7,8 @@ public import ProverAsm.Runtime.Bytes
 /-!
 # The trampoline's vector code (x86-64)
 
-`vmov_spec`: `b1`'s two moves meet `VmovSpec`; `seed_spec`: the seed's loop meets `SeedSpec`. Both
-on the trampoline placed in a host whose every step keeps the direction flag (`DfKept`).
+`vmov_spec`: `b1`'s two moves meet `VmovSpec`; `seed_spec`: the seed's loop meets `SeedSpec`, on the
+placed trampoline. The symbolic executor's match keeps the direction flag (`Match.df`).
 
 - The moves (`v1`) load the constant's two qwords (`wordOf_add`) into XMM1, `27` into XMM0.
 - One turn of the seed's loop (`seed_iter`), from `L13` with the exponent `e > 0` in R10 (R11 `0`):
@@ -22,6 +22,7 @@ on the trampoline placed in a host whose every step keeps the direction flag (`D
 namespace ProverX64V3Clmul.Pool.GPowers
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure0
+open ProverAsm.Runtime (EnvIn exec_atIn roIn)
 open ProverAsm.Runtime (WordAt wordOf addrOf gPowersConst gPowersConstWord)
 open ProverAsm.FieldE (mul64 square64 evenBits)
 
@@ -63,18 +64,15 @@ theorem wordAt16 {d : DataMem} {a : BitVec 64} {w : Nat} (h : WordAt d a 16 w) :
 
 /-! ## `b1`'s moves -/
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 theorem infix_code (hp : Placed Closure0Closure0.code k) {b : List Directive} {j : Nat}
     (hb : b.IsInfixAt Closure0Closure0.code j) (hne : b ≠ []) : b.IsInfixAt Host.prog (k + j) :=
   hb.trans hp.1 hne
 
 /-- **`b1`'s moves.** -/
-theorem vmov_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept) : VmovSpec k := by
-  intro st hpc hrax hw hca
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b1Offset + 6) ∧
-    (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧ Consts st'.data.zmms)
-    ?_).mono fun st' ⟨⟨h1, h2, h3, h4⟩, hdf⟩ ↦ ⟨h1, h2, h3, hdf, h4⟩
+theorem vmov_spec (hp : Placed Closure0Closure0.code k) : VmovSpec k Rd Wr := by
+  intro st hpc hrax hw hca hR
   let env : Env := { Env.ofMachine st.data [(addrOf gPowersConst, 16)] with roRegions := [0] }
   have hb0 : env.base 0 = addrOf gPowersConst := rfl
   have hnw : (addrOf gPowersConst).toNat + 16 ≤ 2 ^ 64 := by
@@ -95,8 +93,8 @@ theorem vmov_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept) : VmovSpe
     omega
   have hk := infix_code hp (b1_in_code.slice' 4 2 (by decide)) (by decide)
   rw [← Nat.add_assoc] at hk
-  refine exec_at_ro hk v1.run hwf (fun _ h ↦ by rw [v1_out.1] at h; cases h) hpc hm
-    fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.dmem_eq_ro hwf v1_out.2.2.2.2, ?_⟩
+  refine exec_atIn hk v1.run hwf (EnvIn.of ⟨roIn (ro := [0]) (by decide) hR, trivial⟩) (fun _ h ↦ by rw [v1_out.1] at h; cases h) hpc hm
+    fun st' hm' hp' ↦ .done _ ⟨?_, ?_, hm'.dmem_eq_ro hwf v1_out.2.2.2.2, hm'.df, ?_⟩
   · rw [v1_out.1] at hp'
     exact hp'
   · intro r
@@ -219,13 +217,13 @@ theorem eval_raxS (env : Env) (c : Nat) :
 /-- **`b12`**: RAX times RBX. -/
 theorem mul_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (hc : Consts st.data.zmms) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
       reg st'.data .rax = mul64 (reg st.data .rax) (reg st.data .rbx) ∧
       (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-      Consts st'.data.zmms) st := by
+      st'.data.df = st.data.df ∧ Consts st'.data.zmms) st := by
   let env := Env.ofMachine st.data []
   have hk := infix_code hp (b12_in_code.slice' 0 5 (by decide)) (by decide)
-  refine exec_at hk v12a.run (Env.wf_nil st.data) (fun _ h ↦ by rw [v12a_out.1] at h; cases h)
+  refine exec_atIn hk v12a.run (Env.wf_nil st.data).toWFRo (EnvIn.of trivial) (fun _ h ↦ by rw [v12a_out.1] at h; cases h)
     (by rw [Nat.add_zero]; exact hpc) (match_seed st.data _ hc) fun st2 hm2 hp2 ↦ ?_
   rw [v12a_out.1] at hp2
   simp only [PcOk] at hp2
@@ -245,8 +243,8 @@ theorem mul_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
         rw [join_apply, BitVec.ofNat_toNat, BitVec.setWidth_eq]
       | j + 2 => rfl
   have hk2 := infix_code hp (b12_in_code.slice' 5 5 (by decide)) (by decide)
-  refine exec_at hk2 hrun (Env.wf_nil st.data) (fun _ h ↦ by cases h)
-    (by rw [hp2]; rfl) hm2' fun st3 hm3 hp3 ↦ .done _ ⟨?_, ?_, ?_, ?_, consts_of hm3 hv0 hv1⟩
+  refine exec_atIn hk2 hrun (Env.wf_nil st.data).toWFRo (EnvIn.of trivial) (fun _ h ↦ by cases h)
+    (by rw [hp2]; rfl) hm2' fun st3 hm3 hp3 ↦ .done _ ⟨?_, ?_, ?_, ?_, hm3.df, consts_of hm3 hv0 hv1⟩
   · simp only [PcOk] at hp3
     rw [hp3]
     exact hp.label label_15_at
@@ -264,19 +262,19 @@ theorem square_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hc : Consts st.data.zmms)
     (hr9 : reg st.data .r9 = evenMask) (hr11 : reg st.data .r11 = 0#64) {e : Nat}
     (he : e < 2 ^ 64) (hr10 : reg st.data .r10 = BitVec.ofNat 64 e) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if e / 2 = 0 then Host.addrOf (k + b17Offset) else Host.addrOf (k + b11Offset)) ∧
       reg st'.data .rbx = square64 (reg st.data .rbx) ∧
       reg st'.data .r10 = BitVec.ofNat 64 (e / 2) ∧ reg st'.data .r11 = 0#64 ∧
       (∀ r ∈ b10Kept, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-      Consts st'.data.zmms) st := by
+      st'.data.df = st.data.df ∧ Consts st'.data.zmms) st := by
   let vars : Nat → BitVec 64 := fun i ↦ if i = 0 then
     BitVec.pdep (reg st.data .rbx) (reg st.data .r9) else
     BitVec.pdep (reg st.data .rbx >>> 32) (reg st.data .r9)
   let env := Env.ofMachine st.data [] vars
   have hwf := Env.wf_nil st.data vars
   have hk0 := infix_code hp (b10_in_code.slice' 0 1 (by decide)) (by decide)
-  refine exec_at hk0 v10a.run hwf (fun _ h ↦ by rw [v10a_out.1] at h; cases h)
+  refine exec_atIn hk0 v10a.run hwf.toWFRo (EnvIn.of trivial) (fun _ h ↦ by rw [v10a_out.1] at h; cases h)
     (by rw [Nat.add_zero]; exact hpc) (match_seed st.data vars hc) fun s1 hm1 hp1 ↦ ?_
   rw [v10a_out.1] at hp1
   simp only [PcOk] at hp1
@@ -288,13 +286,13 @@ theorem square_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
   simp only at hp1 hm1
   rw [Nat.add_assoc, show b10Offset + 0 + (slice b10 0 1).length = b10Offset + 1 by decide] at hp1
   subst hp1
-  refine Eventually.bind (step_pdep hk1 hm1 (i := 0) (by
+  refine Eventually.bindR (step_pdep hk1 hm1 (i := 0) (by
     show vars 0 = _
     rw [hm1.regs .rbx _ (seedS_reg _), hm1.regs .r9 _ (seedS_reg _)]
     rfl)) fun s2 ⟨hp2, hm2⟩ ↦ ?_
   -- `shr $32, rbx`.
   have hk2 := infix_code hp (b10_in_code.slice' 2 1 (by decide)) (by decide)
-  refine exec_at hk2 v10b.run hwf (fun _ h ↦ by rw [v10b_out.1] at h; cases h)
+  refine exec_atIn hk2 v10b.run hwf.toWFRo (EnvIn.of trivial) (fun _ h ↦ by rw [v10b_out.1] at h; cases h)
     (by rw [hp2, Nat.add_assoc]) hm2 fun s3 hm3 hp3 ↦ ?_
   rw [v10b_out.1] at hp3
   simp only [PcOk] at hp3
@@ -305,14 +303,14 @@ theorem square_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
   simp only at hp3 hm3
   rw [Nat.add_assoc, show b10Offset + 2 + (slice b10 2 1).length = b10Offset + 3 by decide] at hp3
   subst hp3
-  refine Eventually.bind (step_pdep hk3 hm3 (i := 1) (by
+  refine Eventually.bindR (step_pdep hk3 hm3 (i := 1) (by
     show vars 1 = _
     rw [hm3.regs .rbx _ v10b_out.2.1, hm3.regs .r9 _ v10b_out.2.2.2]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_32]
     rfl)) fun s4 ⟨hp4, hm4⟩ ↦ ?_
   -- The rest of `b10`.
   have hk4 := infix_code hp (b10_in_code.slice' 4 19 (by decide)) (by decide)
-  refine exec_at hk4 v10c.run hwf (fun _ h ↦ by rw [v10c_out.1] at h; cases h)
+  refine exec_atIn hk4 v10c.run hwf.toWFRo (EnvIn.of trivial) (fun _ h ↦ by rw [v10c_out.1] at h; cases h)
     (by rw [hp4, Nat.add_assoc]) hm4 fun s5 hm5 hp5 ↦ ?_
   obtain ⟨hx, hrbx, hr10', hr11', hkeep, hv0, hv1, hmem⟩ := v10c_out
   rw [hx] at hp5
@@ -326,7 +324,7 @@ theorem square_part (hp : Placed Closure0Closure0.code k) {st : MachineState}
     rfl
   refine .done _ ⟨?_, ?_, (hm5.regs _ _ hr10').trans hlo, (hm5.regs _ _ hr11').trans hhi,
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm5.regs r v h) hkeep hr,
-    hm5.dmem_eq hwf hmem, consts_of hm5 hv0 hv1⟩
+    hm5.dmem_eq hwf hmem, hm5.df, consts_of hm5 hv0 hv1⟩
   · have hc : (SBool.cmp .eq .W64 (.bin .or .W64 expLoS expHiS) (.lit 0)).eval env =
         decide (e / 2 = 0) := by
       simp only [SBool.eval, Sym.eval, hlo, hhi, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
@@ -351,16 +349,16 @@ theorem seed_iter (hp : Placed Closure0Closure0.code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b11Offset)) (hc : Consts st.data.zmms)
     (hr9 : reg st.data .r9 = evenMask) (hr11 : reg st.data .r11 = 0#64) {e : Nat}
     (he : e < 2 ^ 64) (hr10 : reg st.data .r10 = BitVec.ofNat 64 e) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       st'.pc = (if e / 2 = 0 then Host.addrOf (k + b17Offset) else Host.addrOf (k + b11Offset)) ∧
       reg st'.data .rax = (if e % 2 = 1 then mul64 (reg st.data .rax) (reg st.data .rbx)
         else reg st.data .rax) ∧
       reg st'.data .rbx = square64 (reg st.data .rbx) ∧
       reg st'.data .r10 = BitVec.ofNat 64 (e / 2) ∧ reg st'.data .r11 = 0#64 ∧
       (∀ r ∈ seedKept, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-      Consts st'.data.zmms) st := by
+      st'.data.df = st.data.df ∧ Consts st'.data.zmms) st := by
   have hwf := Env.wf_nil st.data
-  refine exec_at (infix_code hp b11_in_code (List.cons_ne_nil _ _)) v11.run hwf
+  refine exec_atIn (infix_code hp b11_in_code (List.cons_ne_nil _ _)) v11.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [v11_out.1] at h; cases h) hpc (match_seed st.data _ hc) fun st1 hm1 hp1 ↦ ?_
   obtain ⟨hx, hkeep, hv0, hv1, hmem⟩ := v11_out
   rw [hx] at hp1
@@ -376,31 +374,31 @@ theorem seed_iter (hp : Placed Closure0Closure0.code k) {st : MachineState}
   -- `b10` from a state that agrees with `st` but in RAX.
   have sq : ∀ stA : MachineState, stA.pc = Host.addrOf (k + b10Offset) →
       (∀ r, r ≠ .rax → reg stA.data r = reg st.data r) → stA.data.dmem = st.data.dmem →
-      Consts stA.data.zmms →
-      Eventually (step1 Host.exe) (fun st' ↦
+      stA.data.df = st.data.df → Consts stA.data.zmms →
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
         st'.pc = (if e / 2 = 0 then Host.addrOf (k + b17Offset) else Host.addrOf (k + b11Offset)) ∧
         reg st'.data .rax = reg stA.data .rax ∧ reg st'.data .rbx = square64 (reg st.data .rbx) ∧
         reg st'.data .r10 = BitVec.ofNat 64 (e / 2) ∧ reg st'.data .r11 = 0#64 ∧
         (∀ r ∈ seedKept, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-        Consts st'.data.zmms) stA := fun stA hpA hrA hdA hcA ↦
+        st'.data.df = st.data.df ∧ Consts st'.data.zmms) stA := fun stA hpA hrA hdA hfA hcA ↦
     (square_part hp hpA hcA (by rw [hrA _ (by decide)]; exact hr9)
-      (by rw [hrA _ (by decide)]; exact hr11) he (by rw [hrA _ (by decide)]; exact hr10)).mono
-      fun st' ⟨hp', hbx, h10, h11, hk, hd, hc'⟩ ↦ ⟨hp', hk .rax (by simp [b10Kept]),
+      (by rw [hrA _ (by decide)]; exact hr11) he (by rw [hrA _ (by decide)]; exact hr10)).monoR
+      fun st' ⟨hp', hbx, h10, h11, hk, hd, hf, hc'⟩ ↦ ⟨hp', hk .rax (by simp [b10Kept]),
         by rw [hbx, hrA _ (by decide)], h10, h11,
         fun r hr ↦ (hk r (by revert hr; cases r <;> simp [seedKept, b10Kept])).trans
-          (hrA r (by revert hr; cases r <;> simp [seedKept])), hd.trans hdA, hc'⟩
+          (hrA r (by revert hr; cases r <;> simp [seedKept])), hd.trans hdA, hf.trans hfA, hc'⟩
   by_cases hodd : e % 2 = 1
   · -- An odd exponent: the product, then the square.
     have hp1' := pc_cond_false hp1 (by rw [hbit]; exact decide_eq_false (by omega))
     rw [Nat.add_assoc, b11_next] at hp1'
-    refine Eventually.bind (mul_part hp hp1' hc1) fun st2 ⟨hp2, hrax2, hr2, hd2, hc2⟩ ↦ ?_
-    refine (sq st2 hp2 (fun r hr ↦ (hr2 r hr).trans (hr1 r)) (hd2.trans hd1) hc2).mono
+    refine Eventually.bindR (mul_part hp hp1' hc1) fun st2 ⟨hp2, hrax2, hr2, hd2, hf2, hc2⟩ ↦ ?_
+    refine (sq st2 hp2 (fun r hr ↦ (hr2 r hr).trans (hr1 r)) (hd2.trans hd1) (hf2.trans hm1.df) hc2).monoR
       fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, ?_, h3⟩
     rw [h2, hrax2, hr1, hr1, ite_eq_left hodd]
   · -- An even one: the square.
     have hp1' := pc_cond_true hp1 (by rw [hbit]; exact decide_eq_true (by omega))
     rw [hp.label label_15_at] at hp1'
-    refine (sq st1 hp1' (fun r _ ↦ hr1 r) hd1 hc1).mono fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, ?_, h3⟩
+    refine (sq st1 hp1' (fun r _ ↦ hr1 r) hd1 hm1.df hc1).monoR fun st' ⟨h1, h2, h3⟩ ↦ ⟨h1, ?_, h3⟩
     rw [h2, hr1, ite_eq_right hodd]
 
 /-- **The seed's loop** from `L13`: `powAcc` of RAX, RBX and the exponent. -/
@@ -408,36 +406,32 @@ theorem seed_loop (hp : Placed Closure0Closure0.code k) (e : Nat) :
     ∀ st : MachineState, 0 < e → e < 2 ^ 64 → st.pc = Host.addrOf (k + b11Offset) →
       Consts st.data.zmms → reg st.data .r9 = evenMask → reg st.data .r11 = 0#64 →
       reg st.data .r10 = BitVec.ofNat 64 e →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
+      Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
         reg st'.data .rax = powAcc (reg st.data .rax) (reg st.data .rbx) e ∧
         (∀ r ∈ seedKept, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem ∧
-        Consts st'.data.zmms) st := by
+        st'.data.df = st.data.df ∧ Consts st'.data.zmms) st := by
   induction e using Nat.strongRecOn with
   | ind e ih =>
     intro st he0 he hpc hc hr9 hr11 hr10
-    refine Eventually.bind (seed_iter hp hpc hc hr9 hr11 he hr10)
-      fun st1 ⟨hp1, hrax1, hrbx1, hr101, hr111, hk1, hd1, hc1⟩ ↦ ?_
+    refine Eventually.bindR (seed_iter hp hpc hc hr9 hr11 he hr10)
+      fun st1 ⟨hp1, hrax1, hrbx1, hr101, hr111, hk1, hd1, hf1, hc1⟩ ↦ ?_
     rw [powAcc_pos _ _ (by omega)]
     by_cases h0 : e / 2 = 0
     · rw [ite_eq_left h0] at hp1
-      refine .done _ ⟨hp1, ?_, hk1, hd1, hc1⟩
+      refine .done _ ⟨hp1, ?_, hk1, hd1, hf1, hc1⟩
       rw [hrax1, h0, powAcc_zero]
     · rw [ite_eq_right h0] at hp1
       refine (ih (e / 2) (by omega) st1 (by omega) (by omega) hp1 hc1
-        ((hk1 .r9 (by simp [seedKept])).trans hr9) hr111 hr101).mono
-        fun st' ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, ?_, fun r hr ↦ (h3 r hr).trans (hk1 r hr),
-          h4.trans hd1, h5⟩
+        ((hk1 .r9 (by simp [seedKept])).trans hr9) hr111 hr101).monoR
+        fun st' ⟨h1, h2, h3, h4, hf, h5⟩ ↦ ⟨h1, ?_, fun r hr ↦ (h3 r hr).trans (hk1 r hr),
+          h4.trans hd1, hf.trans hf1, h5⟩
       rw [h2, hrax1, hrbx1]
 
 /-- **The seed's loop meets `SeedSpec`.** -/
-theorem seed_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept) : SeedSpec k := by
+theorem seed_spec (hp : Placed Closure0Closure0.code k) : SeedSpec k Rd Wr := by
   intro st hpc hc hr9 x hx0 hx hr10
-  refine (Eventually.dfKept hdk (Q := fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
-    reg st'.data .rax = gWord x ∧ (∀ r ∈ seedKept, reg st'.data r = reg st.data r) ∧
-    st'.data.dmem = st.data.dmem ∧ Consts st'.data.zmms) ?_).mono
-    fun st' ⟨⟨h1, h2, h3, h4, h5⟩, hdf⟩ ↦ ⟨h1, h2, h3, h4, hdf, h5⟩
   have hwf := Env.wf_nil st.data
-  refine exec_at (infix_code hp b8_in_code (List.cons_ne_nil _ _)) v8.run hwf
+  refine exec_atIn (infix_code hp b8_in_code (List.cons_ne_nil _ _)) v8.run hwf.toWFRo (EnvIn.of trivial)
     (fun _ h ↦ by rw [v8_out.1] at h; cases h) hpc (match_seed st.data _ hc) fun st1 hm1 hp1 ↦ ?_
   obtain ⟨hx8, hrax, hrbx, hr11, hkeep, hv0, hv1, hmem⟩ := v8_out
   rw [hx8] at hp1
@@ -447,9 +441,9 @@ theorem seed_spec (hp : Placed Closure0Closure0.code k) (hdk : DfKept) : SeedSpe
     fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm1.regs r v h) hkeep hr
   refine (seed_loop hp x st1 hx0 hx hp1 (consts_of hm1 hv0 hv1)
     ((hk .r9 (by simp [b8Kept])).trans hr9) (hm1.regs _ _ hr11)
-    ((hk .r10 (by simp [b8Kept])).trans hr10)).mono fun st' ⟨h1, h2, h3, h4, h5⟩ ↦
+    ((hk .r10 (by simp [b8Kept])).trans hr10)).monoR fun st' ⟨h1, h2, h3, h4, hf, h5⟩ ↦
       ⟨h1, ?_, fun r hr ↦ (h3 r hr).trans (hk r (by revert hr; cases r <;> simp [seedKept, b8Kept])),
-        h4.trans (hm1.dmem_eq hwf hmem), h5⟩
+        h4.trans (hm1.dmem_eq hwf hmem), hf.trans hm1.df, h5⟩
   rw [h2, show reg st1.data .rax = _ from hm1.regs _ _ hrax,
     show reg st1.data .rbx = _ from hm1.regs _ _ hrbx, gWord_eq_powAcc]
   rfl

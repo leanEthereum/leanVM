@@ -412,7 +412,7 @@ theorem ClaimRunTls.slotJob (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T 
       · exact hag' q (.inr hq)
       · exact hag q (.inl (LocalJob.scratch_local hb.stk hc hq))
       · exact hag q (.inl (.inr (.inl (E.num hc.2.2 hq))))
-  walk _ _ _ _ _ hc hi hb hg hstk hpl _ _ _ htok _ := hrun.walkB E hB P F hJ hnw hc hi hb hg hstk hpl htok
+  walk _ _ _ _ _ hc hi hb hg hstk hpl _ _ _ htok _ _ := hrun.walkB E hB P F hJ hnw hc hi hb hg hstk hpl htok
   done _ _ _ _ _ hb :=
     have h := hb.ret (Nat.lt_succ_self _)
     ⟨h.1, h.2.1, h.2.2.1, h.2.2.2, hb.line⟩

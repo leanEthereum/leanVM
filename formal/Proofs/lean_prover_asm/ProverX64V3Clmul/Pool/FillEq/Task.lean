@@ -20,6 +20,7 @@ namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
 open ProverAsm.Runtime (WordAt FillLayout FillOk fLo wordOf)
+open ProverX64V3Clmul.Pool.GPowers (words2 words3)
 
 @[expose] public section
 

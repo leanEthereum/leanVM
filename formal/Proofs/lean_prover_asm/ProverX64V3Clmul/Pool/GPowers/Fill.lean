@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Pool.GPowers.Exec
+public import ProverX64V3Clmul.Pool.GPowers.Acc
 
 /-!
 # A task's fill (x86-64)
@@ -12,12 +12,13 @@ in RDI and its pointer `p` in RDX, the trampoline writes the words `gIter s j` (
 
 It writes `L mod 4` words in the remainder loop (`L20`, `b20`, `loop1`), then four at a time in the
 unrolled loop (`L23`, `b26`, `loop4`). Each iteration runs in the environment of the bytes it
-writes (`get?_one`); `filled_step` adds them to the words written so far.
+writes (`get?_one`); `filled_step` adds them to the words written so far. The run reads and writes only the chunk's bytes.
 -/
 
 namespace ProverX64V3Clmul.Pool.GPowers
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure0
+open ProverAsm.Runtime (EnvIn exec_atIn rwIn)
 
 @[expose] public section
 
@@ -290,9 +291,12 @@ theorem run_none {ds : List Directive} {K : Nat} {S' : SState} {x : Exit}
   exec_at hk hx (Env.wf_nil st.data) (fun l h ↦ absurd h (hnc l)) hpc (match_nil st.data)
     fun st' hm hp ↦ cont st' (fun r v h ↦ hm.regs r v h) (hm.dmem_eq (Env.wf_nil st.data) hmem) hp
 
+variable {Rd Wr : BitVec 64 → Prop}
+
 /-- **One iteration of the remainder loop** (`L20`, `b20`): the word `gIter s j` at `p + 8 j`. -/
 theorem iter1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
     (hjL : j + 1 ≤ L) (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L))
+    (hW : ∀ i < 8 * L, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b20Offset))
     (hf : FillAt m0 st.data p s j) {R : MachineState → Prop}
     (cont : ∀ st', FillAt m0 st'.data p s (j + 1) →
@@ -300,8 +304,8 @@ theorem iter1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
       (∀ r ∈ [Reg64.rdx, .rdi, .r11], reg st'.data r = reg st.data r) →
       st'.pc = (if reg st.data .rbx - 8#64 = 0 then Host.addrOf (k + b21Offset)
         else Host.addrOf (k + b20Offset)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st := by
   obtain ⟨hkeep, hrax, hr10, hfill⟩ := hf
   obtain ⟨b, hb⟩ : ∃ b, b = p + BitVec.ofNat 64 (8 * j) := ⟨_, rfl⟩
   let env := Env.ofMachine st.data [(b, 8)]
@@ -315,7 +319,8 @@ theorem iter1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
     match_ofMachine ⟨rfl, trivial⟩ ⟨by show reg st.data .r10 = b + BitVec.ofInt 64 0; rw [hr10, hb]; exact (BitVec.add_zero _).symm,
       trivial⟩
       trivial trivial trivial
-  refine exec_at hC.b20 f20.run hwf (fun _ h ↦ by rw [f20_out.1] at h; cases h) hpc hm
+  refine exec_atIn hC.b20 f20.run hwf.toWFRo
+    (EnvIn.of ⟨rwIn (hb ▸ chunk_in hW (by omega)), trivial⟩) (fun _ h ↦ by rw [f20_out.1] at h; cases h) hpc hm
     fun st' hm' hp' ↦ ?_
   obtain ⟨hx, hrax', hrbx', hr10', hkeep', hmem'⟩ := f20_out
   rw [hx] at hp'
@@ -359,13 +364,14 @@ theorem iter1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
 `p + 8 j`. -/
 theorem iter4 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
     (hjL : j + 4 ≤ L) (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L))
+    (hW : ∀ i < 8 * L, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b26Offset))
     (hf : FillAt m0 st.data p s j) {R : MachineState → Prop}
     (cont : ∀ st', FillAt m0 st'.data p s (j + 4) → reg st'.data .rdx = reg st.data .rdx →
       st'.pc = (if p + BitVec.ofNat 64 (8 * (j + 4)) = reg st.data .rdx then
         Host.addrOf (k + b27Offset) else Host.addrOf (k + b26Offset)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (step1Acc Rd Wr Host.exe) R st') :
+    Eventually (step1Acc Rd Wr Host.exe) R st := by
   obtain ⟨hkeep, hrax, hr10, hfill⟩ := hf
   obtain ⟨b, hb⟩ : ∃ b, b = p + BitVec.ofNat 64 (8 * j) := ⟨_, rfl⟩
   let env := Env.ofMachine st.data [(b, 32)]
@@ -379,7 +385,8 @@ theorem iter4 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
     match_ofMachine ⟨rfl, trivial⟩ ⟨by show reg st.data .r10 = b + BitVec.ofInt 64 0; rw [hr10, hb]; exact (BitVec.add_zero _).symm,
       trivial⟩
       trivial trivial trivial
-  refine exec_at hC.b26 f26.run hwf (fun _ h ↦ by rw [f26_out.1] at h; cases h) hpc hm
+  refine exec_atIn hC.b26 f26.run hwf.toWFRo
+    (EnvIn.of ⟨rwIn (hb ▸ chunk_in hW (by omega)), trivial⟩) (fun _ h ↦ by rw [f26_out.1] at h; cases h) hpc hm
     fun st' hm' hp' ↦ ?_
   obtain ⟨hx, hrax', hr10', hkeep', hmem'⟩ := f26_out
   rw [hx] at hp'
@@ -418,17 +425,18 @@ theorem iter4 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {j L : Nat}
 
 /-- **The remainder loop**: from `j` words with `8 i` in RBX, the words to `j + i`. -/
 theorem loop1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L : Nat}
-    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L)) {R : MachineState → Prop} :
+    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L))
+    (hW : ∀ i < 8 * L, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i)) {R : MachineState → Prop} :
     ∀ i j, 0 < i → i < 4 → j + i ≤ L → ∀ st : MachineState,
       st.pc = Host.addrOf (k + b20Offset) → FillAt m0 st.data p s j →
       reg st.data .rbx = BitVec.ofNat 64 (8 * i) →
       (∀ st', FillAt m0 st'.data p s (j + i) →
         (∀ r ∈ [Reg64.rdx, .rdi, .r11], reg st'.data r = reg st.data r) →
-        st'.pc = Host.addrOf (k + b21Offset) → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        st'.pc = Host.addrOf (k + b21Offset) → Eventually (step1Acc Rd Wr Host.exe) R st') →
+      Eventually (step1Acc Rd Wr Host.exe) R st
   | 0, _, h, _, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | i + 1, j, _, hi4, hjL, st, hpc, hf, hrbx, cont => by
-    refine iter1 hC (by omega) hL hmap hpc hf fun st1 hf1 hrbx1 hk1 hpc1 ↦ ?_
+    refine iter1 hC (by omega) hL hmap hW hpc hf fun st1 hf1 hrbx1 hk1 hpc1 ↦ ?_
     have hsub : reg st.data .rbx - 8#64 = BitVec.ofNat 64 (8 * i) := by
       rw [hrbx]
       apply BitVec.eq_of_toNat_eq
@@ -444,22 +452,23 @@ theorem loop1 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L : Nat}
         have := congrArg BitVec.toNat h
         rw [BitVec.toNat_ofNat, show (0 : BitVec 64).toNat = 0 from rfl] at this
         omega)] at hpc1
-      refine loop1 hC hL hmap i (j + 1) (by omega) (by omega) (by omega) st1 hpc1 hf1
+      refine loop1 hC hL hmap hW i (j + 1) (by omega) (by omega) (by omega) st1 hpc1 hf1
         (hrbx1.trans hsub) fun st' hf' hk' hpc' ↦ ?_
       refine cont st' ?_ (fun r hr ↦ (hk' r hr).trans (hk1 r hr)) hpc'
       rwa [show j + (i + 1) = j + 1 + i by omega]
 
 /-- **The unrolled loop**: from `j` words, `L - j` a positive multiple of `4`, the words to `L`. -/
 theorem loop4 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L : Nat}
-    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L)) {R : MachineState → Prop} :
+    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L))
+    (hW : ∀ i < 8 * L, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i)) {R : MachineState → Prop} :
     ∀ i j, 0 < i → j + 4 * i = L → ∀ st : MachineState, st.pc = Host.addrOf (k + b26Offset) →
       FillAt m0 st.data p s j → reg st.data .rdx = p + BitVec.ofNat 64 (8 * L) →
       (∀ st', FillAt m0 st'.data p s L → st'.pc = Host.addrOf (k + b27Offset) →
-        Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        Eventually (step1Acc Rd Wr Host.exe) R st') →
+      Eventually (step1Acc Rd Wr Host.exe) R st
   | 0, _, h, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | i + 1, j, _, hjL, st, hpc, hf, hrdx, cont => by
-    refine iter4 hC (by omega) hL hmap hpc hf fun st1 hf1 hrdx1 hpc1 ↦ ?_
+    refine iter4 hC (by omega) hL hmap hW hpc hf fun st1 hf1 hrdx1 hpc1 ↦ ?_
     rw [hrdx] at hpc1
     by_cases h0 : i = 0
     · subst h0
@@ -468,18 +477,19 @@ theorem loop4 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L : Nat}
       exact cont st1 (hj ▸ hf1) hpc1
     · rw [ite_eq_right (fun h ↦ absurd ((add_ofNat_eq_iff (by omega) (by omega)).mp h)
         (by omega))] at hpc1
-      exact loop4 hC hL hmap i (j + 4) (by omega) (by omega) st1 hpc1 hf1 (hrdx1.trans hrdx) cont
+      exact loop4 hC hL hmap hW i (j + 4) (by omega) (by omega) st1 hpc1 hf1 (hrdx1.trans hrdx) cont
 
 /-- From `L22` (`b25`) with `j` words, `L - j` a positive multiple of `4`: the unrolled loop, then
 `L24`. -/
 theorem from_b25 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L j : Nat}
-    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L)) (hj : j + 4 ≤ L)
+    (hL : p.toNat + 8 * L < 2 ^ 64) (hmap : Mapped m0.dmem p (8 * L))
+    (hW : ∀ i < 8 * L, Rd (p + BitVec.ofNat 64 i) ∧ Wr (p + BitVec.ofNat 64 i)) (hj : j + 4 ≤ L)
     (hj4 : (L - j) % 4 = 0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b25Offset))
     (hf : FillAt m0 st.data p s j) (hrdx : reg st.data .rdx = p)
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 L) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       FillAt m0 st'.data p s L) st := by
-  refine run_none hC.b25 f25.run (fun _ h ↦ by rw [f25_out.1] at h; cases h) f25_out.2.2.2 hpc
+  refine run_noneAcc hC.b25 f25.run (fun _ h ↦ by rw [f25_out.1] at h; cases h) f25_out.2.2.2 hpc
     fun st1 hr1 _ hp1 ↦ ?_
   obtain ⟨hx, hrdx1, hk1, -⟩ := f25_out
   rw [hx] at hp1
@@ -487,13 +497,13 @@ theorem from_b25 (hC : FillCode k) {m0 : MachineData} {p s : BitVec 64} {L j : N
   rw [Nat.add_assoc, b25_next] at hp1
   have hf1 : FillAt m0 st1.data p s j := hf.same (fun r hr ↦ reg_of_keepsAll hr1 hk1 (by
     revert hr; cases r <;> simp [fillKept])) (by assumption)
-  refine loop4 hC hL hmap ((L - j) / 4) j (by omega) (by omega) st1 hp1 hf1 ?_
+  refine loop4 hC hL hmap hW ((L - j) / 4) j (by omega) (by omega) st1 hp1 hf1 ?_
     fun st2 hf2 hp2 ↦ ?_
   · refine (hr1 .rdx _ hrdx1).trans ?_
     simp only [Sym.eval, Env.ofMachine_regs]
     rw [show st.data.regs.get64 .rdx = p from hrdx, show st.data.regs.get64 .rdi = _ from hrdi]
     exact end_apply p L
-  · refine run_none hC.b27 f27.run (fun _ h ↦ by rw [f27_out.1] at h; cases h)
+  · refine run_noneAcc hC.b27 f27.run (fun _ h ↦ by rw [f27_out.1] at h; cases h)
       (by rw [f27_out.2]; rfl) hp2 fun st3 hr3 hd3 hp3 ↦ ?_
     rw [f27_out.1] at hp3
     simp only [PcOk] at hp3
@@ -506,16 +516,17 @@ pointer `p` in RDX, the words `gIter s j` (`j < L`) at `p + 8 j`. -/
 theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b17Offset))
     {L : Nat} (hL1 : 1 ≤ L) (hL4 : L ≤ 4096) (hrdi : reg st.data .rdi = BitVec.ofNat 64 L)
     (hL : (reg st.data .rdx).toNat + 8 * L < 2 ^ 64)
-    (hmap : Mapped st.data.dmem (reg st.data .rdx) (8 * L)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    (hmap : Mapped st.data.dmem (reg st.data .rdx) (8 * L))
+    (hW : ∀ i < 8 * L, Rd (reg st.data .rdx + BitVec.ofNat 64 i) ∧ Wr (reg st.data .rdx + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       FillAt st.data st'.data (reg st.data .rdx) (reg st.data .rax) L) st := by
   obtain ⟨p, hp⟩ : ∃ p, reg st.data .rdx = p := ⟨_, rfl⟩
   obtain ⟨s, hs⟩ : ∃ s, reg st.data .rax = s := ⟨_, rfl⟩
-  rw [hp] at hL hmap ⊢
+  rw [hp] at hL hmap hW ⊢
   rw [hs]
   have hrdi' : st.data.regs.get64 .rdi = BitVec.ofNat 64 L := hrdi
   -- `b17`: `L ≠ 0`.
-  refine run_none hC.b17 f17.run (fun _ h ↦ by rw [f17_out.1] at h; cases h) f17_out.2.2 hpc
+  refine run_noneAcc hC.b17 f17.run (fun _ h ↦ by rw [f17_out.1] at h; cases h) f17_out.2.2 hpc
     fun st1 hr1 hd1 hp1 ↦ ?_
   rw [f17_out.1] at hp1
   have hp1' := pc_cond_false hp1 (by
@@ -526,7 +537,7 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
   have h1 : ∀ r, reg st1.data r = reg st.data r :=
     fun r ↦ reg_of_keepsAll hr1 f17_out.2.1 (mem_allRegs r)
   -- `b18`: `8 L - 8` in R11, `L mod 4` in RBX.
-  refine run_none hC.b18 f18.run (fun _ h ↦ by rw [f18_out.1] at h; cases h) f18_out.2.2.2.2 hp1'
+  refine run_noneAcc hC.b18 f18.run (fun _ h ↦ by rw [f18_out.1] at h; cases h) f18_out.2.2.2.2 hp1'
     fun st2 hr2 hd2 hp2 ↦ ?_
   obtain ⟨hx18, hrbx18, hr1118, hk18, -⟩ := f18_out
   rw [hx18] at hp2
@@ -554,7 +565,7 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
   · -- `L18` (`b24`): no remainder.
     have hp2' := pc_cond_true hp2 (by rw [hc18]; exact decide_eq_true h4)
     rw [hC.l18] at hp2'
-    refine run_none hC.b24 f24.run (fun _ h ↦ by rw [f24_out.1] at h; cases h) f24_out.2.2.2 hp2'
+    refine run_noneAcc hC.b24 f24.run (fun _ h ↦ by rw [f24_out.1] at h; cases h) f24_out.2.2.2 hp2'
       fun st3 hr3 hd3 hp3 ↦ ?_
     obtain ⟨hx24, hr1024, hk24, -⟩ := f24_out
     rw [hx24] at hp3
@@ -565,7 +576,7 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
     have hk3 : ∀ r ∈ Reg64.rax :: .rdx :: .rdi :: fillKept, reg st3.data r = reg st.data r :=
       fun r hr ↦ (reg_of_keepsAll hr3 hk24 (by revert hr; cases r <;> simp [fillKept])).trans
         (h2 r (by revert hr; cases r <;> simp [fillKept]))
-    refine from_b25 hC hL hmap' (j := 0) (by omega) (by omega) hp3' ⟨fun r hr ↦ hk3 r (by simp [hr]),
+    refine from_b25 hC hL hmap' hW (j := 0) (by omega) (by omega) hp3' ⟨fun r hr ↦ hk3 r (by simp [hr]),
       (hk3 _ (by simp)).trans hs, ?_, ?_⟩ ((hk3 _ (by simp)).trans hp)
       ((hk3 _ (by simp)).trans hrdi)
     · refine ((hr3 _ _ hr1024).trans ((h2 _ (by simp)).trans hp)).trans ?_
@@ -575,7 +586,7 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
   · -- `b19`, then the remainder loop (`L20`).
     have hp2' := pc_cond_false hp2 (by rw [hc18]; exact decide_eq_false h4)
     rw [Nat.add_assoc, b18_next] at hp2'
-    refine run_none hC.b19 f19.run (fun _ h ↦ by rw [f19_out.1] at h; cases h) f19_out.2.2.2.2
+    refine run_noneAcc hC.b19 f19.run (fun _ h ↦ by rw [f19_out.1] at h; cases h) f19_out.2.2.2.2
       hp2' fun st3 hr3 hd3 hp3 ↦ ?_
     obtain ⟨hx19, hrbx19, hr1019, hk19, -⟩ := f19_out
     rw [hx19] at hp3
@@ -598,10 +609,10 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
         by
           rw [hd3, hd2, hd1]
           exact Filled.zero _ _ _⟩
-    refine loop1 hC hL hmap' (L % 4) 0 (by omega) (Nat.mod_lt _ (by decide)) (by omega) st3 hp3
+    refine loop1 hC hL hmap' hW (L % 4) 0 (by omega) (Nat.mod_lt _ (by decide)) (by omega) st3 hp3
       hf3 hrbx3 fun st4 hf4 hk4 hp4 ↦ ?_
     -- `b21`: `L < 4`, or the unrolled loop.
-    refine run_none hC.b21 f21.run (fun _ h ↦ by rw [f21_out.1] at h; cases h) f21_out.2.2 hp4
+    refine run_noneAcc hC.b21 f21.run (fun _ h ↦ by rw [f21_out.1] at h; cases h) f21_out.2.2 hp4
       fun st5 hr5 hd5 hp5 ↦ ?_
     rw [f21_out.1] at hp5
     have h5 : ∀ r, reg st5.data r = reg st4.data r :=
@@ -624,13 +635,13 @@ theorem fill_spec (hC : FillCode k) {st : MachineState} (hpc : st.pc = Host.addr
         exact decide_eq_false hlt)
       rw [Nat.add_assoc, b21_next] at hp5'
       -- `b22`: to `L22`.
-      refine run_none hC.b22 f22.run (fun _ h ↦ by rw [f22_out.1] at h; cases h)
+      refine run_noneAcc hC.b22 f22.run (fun _ h ↦ by rw [f22_out.1] at h; cases h)
         (by rw [f22_out.2]; rfl) hp5' fun st6 hr6 hd6 hp6 ↦ ?_
       rw [f22_out.1] at hp6
       simp only [PcOk] at hp6
       have h6 : ∀ r, reg st6.data r = reg st5.data r :=
         fun r ↦ hr6 r (.reg r) (by rw [f22_out.2]; exact noneS_reg r)
-      exact from_b25 hC hL hmap' (j := L % 4) (by omega) (by omega) (hp6.trans hC.l22)
+      exact from_b25 hC hL hmap' hW (j := L % 4) (by omega) (by omega) (hp6.trans hC.l22)
         (hf5.same (fun r _ ↦ h6 r) hd6)
         ((h6 _).trans ((h5 _).trans ((h43 _ (by simp)).trans hp)))
         ((h6 _).trans ((h5 _).trans ((h43 _ (by simp)).trans hrdi)))

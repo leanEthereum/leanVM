@@ -22,7 +22,7 @@ R8, the output's plus `64` in R10, a row's bytes `24 L` in R11 and the row `0` i
 namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
-open ProverX64V3Clmul.Pool.GPowers (ult_ofNat keepsAll reg_of_keepsAll noneS mapped24)
+open ProverX64V3Clmul.Pool.GPowers (ult_ofNat keepsAll reg_of_keepsAll noneS mapped24 run_noneAcc)
 open ProverAsm.Runtime (WordAt)
 
 open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)

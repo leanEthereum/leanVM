@@ -15,12 +15,14 @@ public import ProverAsm.Runtime.Bytes
 - `next_spec`: the loop's end (`L24`, `b3`), the next task or the epilogue (`L25`);
 - `epilogue_spec`: `L25` (`b28`) pops the saved registers and returns.
 
-Each runs in any `Host`, the trampoline's blocks placed by `ScalarAt`.
+Each runs in any `Host`, the trampoline's blocks placed by `ScalarAt`, and accesses only the frame and, in the prologue, the
+word at RDI (`step1Acc`).
 -/
 
 namespace ProverX64V3Clmul.Pool.GPowers
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure0
+open ProverAsm.Runtime (EnvIn exec_atIn roIn rwIn)
 open ProverX64V3Clmul.Calib (frameEnv frame_rsp frame_noWrap load_ret)
 
 @[expose] public section
@@ -60,32 +62,35 @@ theorem ofNat_wordOf {d : DataMem} {a x : BitVec 64} (h : ProverAsm.Runtime.Word
     BitVec.ofNat 64 (ProverAsm.Runtime.wordOf d a 8) = x := by
   rw [h.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-variable [Host] {k : Nat}
+variable [Host] {k : Nat} {Rd Wr : BitVec 64 → Prop}
 
 /-- **The prologue.** -/
 theorem prologue_spec (hS : ScalarAt k) {m : MachineData} {data e : BitVec 64} (hst : StackOk m 40)
     (hdata : reg m .rdi = data) (he : ProverAsm.Runtime.WordAt m.dmem data 8 e.toNat)
     (hnw : data.toNat + 8 ≤ 2 ^ 64) (hap : Apart (stackBelow m 40) 48 data 8)
-    (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset + 4) ∧ ProOut e m st.data)
+    (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat) (hRd : ∀ i < 8, Rd (data + BitVec.ofNat 64 i))
+    (hfr : ∀ i < 48, Rd (stackBelow m 40 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m 40 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset + 4) ∧ ProOut e m st.data)
       ⟨m, Host.addrOf (k + b0Offset)⟩ := by
-  let env := frameEnv m m 40 [(data, 8)]
-  have hwf : env.WF := Env.wf_of ⟨⟨hst.2.2, frame_noWrap hst⟩, ⟨he.1, hnw⟩, trivial⟩
-    (List.pairwise_pair.mpr hap)
+  let env : Env := { frameEnv m m 40 [(data, 8)] with roRegions := [1] }
+  have hwf : env.WFRo := (Env.wf_of (env := frameEnv m m 40 [(data, 8)])
+    ⟨⟨hst.2.2, frame_noWrap hst⟩, ⟨he.1, hnw⟩, trivial⟩ (List.pairwise_pair.mpr hap)).toWFRo.withRo
+      fun _ h ↦ absurd h List.not_mem_nil
+  have hin : EnvIn Rd Wr env := EnvIn.of ⟨rwIn hfr, roIn (ro := [1]) (by decide) hRd, trivial⟩
   have hm0 : Match env entryS m := by
-    refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
+    refine match_ofMachine_ro ⟨rfl, rfl, trivial⟩ ⟨?_, ?_, trivial⟩ trivial trivial trivial
     · exact ((frame_rsp (m := m) 40 0).trans (BitVec.add_zero _)).symm
     · show reg m .rdi = data + BitVec.ofInt 64 0
       rw [hdata]
       exact (BitVec.add_zero _).symm
-  refine exec_at hS.b0 e0.run hwf (fun _ h ↦ by rw [e0_exit] at h; cases h) rfl hm0
+  refine exec_atIn hS.b0 e0.run hwf hin (fun _ h ↦ by rw [e0_exit] at h; cases h) rfl hm0
     fun st1 hm1 hp1 ↦ ?_
   rw [e0_exit] at hp1
   have hp1' := pc_cond_false hp1 (by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, Bool.not_eq_false']
     exact decide_eq_true hlt)
   rw [Nat.add_assoc, b0_next] at hp1'
-  refine exec_at hS.b1a e1.run hwf (fun _ h ↦ by rw [e1_out.1] at h; cases h) hp1' hm1
+  refine exec_atIn hS.b1a e1.run hwf hin (fun _ h ↦ by rw [e1_out.1] at h; cases h) hp1' hm1
     fun st2 hm2 hp2 ↦ .done _ ⟨?_, ?_⟩
   · rw [e1_out.1] at hp2
     exact hp2
@@ -97,7 +102,7 @@ theorem prologue_spec (hS : ScalarAt k) {m : MachineData} {data e : BitVec 64} (
         (reg m r).toNat := fun j r hj hw ↦
     wordAt_of_bytesAt (hm2.bytesAt_write hb0 (by omega) hw)
   refine ⟨hm2.regs .rax _ hrax, hm2.regs .rcx _ hrcx, ?_, hm2.regs .r9 _ hr9, ?_, ?_, ?_,
-    hm2.kept hwf, ?_⟩
+    hm2.kept_ro hwf, ?_⟩
   · refine (hm2.regs .r8 _ hr8).trans ?_
     simp only [Sym.eval]
     rw [load_eq_wordOf]
@@ -110,7 +115,7 @@ theorem prologue_spec (hS : ScalarAt k) {m : MachineData} {data e : BitVec 64} (
     exact reg_of_keepsAll (fun r v h ↦ hm2.regs r v h) hkeep (by
       revert hr; cases r <;> simp)
   · intro q hq
-    refine hm2.get?_mem0 hwf fun ⟨w, hw, b, sz, hbs, h1, h2⟩ ↦ hq ?_
+    refine hm2.get?_mem0_ro hwf fun ⟨w, hw, b, sz, hbs, h1, h2⟩ ↦ hq ?_
     rw [hmem] at hw
     have hnw0 := frame_noWrap hst
     unfold NoWrap at hnw0
@@ -127,18 +132,18 @@ theorem prologue_spec (hS : ScalarAt k) {m : MachineData} {data e : BitVec 64} (
 
 /-- **`b1`'s jump** to the task loop. -/
 theorem jump_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset + 6)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b4Offset) ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) st :=
-  run_none hS.b1j e1j.run (fun _ h ↦ by rw [e1j_out.1] at h; cases h) (by rw [e1j_out.2]; rfl) hpc
+  run_noneAcc hS.b1j e1j.run (fun _ h ↦ by rw [e1j_out.1] at h; cases h) (by rw [e1j_out.2]; rfl) hpc
     fun st' hr hd hp ↦ .done _ ⟨by rw [e1j_out.1] at hp; exact hp.trans hS.l2,
       fun r ↦ hr r (.reg r) (by rw [e1j_out.2]; exact noneS_reg r), hd⟩
 
 /-- **`L11`**: task `0`'s seed `1`, then the fill. -/
 theorem seed0_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b17Offset) ∧
       reg st'.data .rax = 1#64 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       st'.data.dmem = st.data.dmem) st :=
-  run_none hS.b16 s16.run (fun _ h ↦ by rw [s16_out.1] at h; cases h) s16_out.2.2.2 hpc
+  run_noneAcc hS.b16 s16.run (fun _ h ↦ by rw [s16_out.1] at h; cases h) s16_out.2.2.2 hpc
     fun st' hr hd hp ↦ .done _ ⟨by
         rw [s16_out.1] at hp
         simp only [PcOk] at hp
@@ -148,13 +153,13 @@ theorem seed0_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.add
 
 /-- **The loop's end** (`L24`): the next task, `L2`, or the epilogue, `L25`, when it is `stop`. -/
 theorem next_spec (hS : ScalarAt k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦
       reg st'.data .rsi = reg st.data .rsi + 1#64 ∧
       st'.pc = (if reg st.data .rsi + 1#64 = reg st.data .rcx then Host.addrOf (k + b28Offset)
         else Host.addrOf (k + b4Offset)) ∧
       (∀ r ∈ [Reg64.rcx, .r8, .r9, .rbx, .rbp, .r12, .r13, .r14, .r15, .rsp],
         reg st'.data r = reg st.data r) ∧ st'.data.dmem = st.data.dmem) st := by
-  refine run_none hS.b3 f3.run (fun _ h ↦ by rw [f3_out.1] at h; cases h) f3_out.2.2.2 hpc
+  refine run_noneAcc hS.b3 f3.run (fun _ h ↦ by rw [f3_out.1] at h; cases h) f3_out.2.2.2 hpc
     fun st' hr hd hp ↦ ?_
   obtain ⟨hx, hrsi, hkeep, -⟩ := f3_out
   rw [hx] at hp
@@ -174,8 +179,9 @@ theorem epilogue_spec (hS : ScalarAt k) {m0 : MachineData} (hst : StackOk m0 40)
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (hrsp : rspOf st.data = stackBelow m0 40)
     (hsv : Saves m0 st.data.dmem) (hmap : Mapped st.data.dmem (stackBelow m0 40) 48)
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
-      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+      m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j))
+    (hfr : ∀ i < 48, Rd (stackBelow m0 40 + BitVec.ofNat 64 i) ∧ Wr (stackBelow m0 40 + BitVec.ofNat 64 i)) :
+    Eventually (step1Acc Rd Wr Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧
       (∀ r ∈ [Reg64.rbx, .r12, .r14, .r15], reg st'.data r = reg m0 r) ∧
       (∀ r ∈ [Reg64.rbp, .r13], reg st'.data r = reg st.data r)) st := by
@@ -186,7 +192,7 @@ theorem epilogue_spec (hS : ScalarAt k) {m0 : MachineData} (hst : StackOk m0 40)
       show rspOf st.data = stackBelow m0 40 + BitVec.ofInt 64 0
       rw [hrsp]
       exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  refine exec_at hS.b28 x28.run hwf (fun _ h ↦ by rw [x28_out.1] at h; cases h) hpc hm
+  refine exec_atIn hS.b28 x28.run hwf.toWFRo (EnvIn.of ⟨rwIn hfr, trivial⟩) (fun _ h ↦ by rw [x28_out.1] at h; cases h) hpc hm
     fun st' hm' hp' ↦ .done _ ?_
   obtain ⟨hx, hrbx, hr12, hr14, hr15, hrsp', hkeep, hmem⟩ := x28_out
   rw [hx] at hp'

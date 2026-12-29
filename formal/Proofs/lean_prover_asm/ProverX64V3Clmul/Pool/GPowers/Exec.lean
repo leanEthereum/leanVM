@@ -87,8 +87,8 @@ def lastS : Sym := .bin .add .W64 (.lit 18446744073709551608) (.bin .mul .W64 (.
 def remS : Sym :=
   .bin .and .W32 (.bin .add .W32 (.bin .shr .W32 (.un .trunc .W32 lastS) (.lit 3)) (.lit 1)) (.lit 3)
 
-/-- At the entry: region 0 the frame (RSP at its offset 40), region 1 the word at RDI. -/
-def entryS : SState := init [48, 8] [(.rsp, .ptr 0 40), (.rdi, .ptr 1 0)]
+/-- At the entry: region 0 the frame (RSP at its offset 40), region 1 the word at RDI, read-only. -/
+def entryS : SState := initRo [1] [48, 8] [(.rsp, .ptr 0 40), (.rdi, .ptr 1 0)]
 
 /-- At the epilogue: region 0 the frame (RSP at its offset 0). -/
 def exitS : SState := init [48] [(.rsp, .ptr 0 0)]

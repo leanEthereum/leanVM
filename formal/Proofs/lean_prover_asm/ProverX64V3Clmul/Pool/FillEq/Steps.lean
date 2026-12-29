@@ -20,7 +20,7 @@ region.
 namespace ProverX64V3Clmul.Pool.FillEq
 
 open NativeRustcX64 NativeRustcX64.Sym ProverX64V3Clmul.Pool ProverX64V3Clmul.Pool.Closure0Closure02
-open ProverX64V3Clmul.Pool.GPowers (noneS keepsAll reg_of_keepsAll noneS_reg)
+open ProverX64V3Clmul.Pool.GPowers (noneS keepsAll reg_of_keepsAll noneS_reg run_noneAcc)
 
 public section
 

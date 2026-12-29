@@ -208,7 +208,7 @@ theorem ClaimRunIn.localJob (E : EntryAt D) (hB : BarFix D) (P : Placed D.S D.T 
         fun q hq ↦ (hag q (.inr (hq.imp id .inl))).trans (hagD q hq)⟩
       show { st.data with dmem := M' } = _
       rw [hd]
-  walk c m0 i γ st hco hi hb hg hstk hpl _ _ _ htok := by
+  walk c m0 i γ st hco hi hb hg hstk hpl _ _ _ htok _ := by
     obtain rfl : i = 0 := Nat.lt_one_iff.mp hi
     obtain ⟨line, hline, htk⟩ := hb.line
     obtain ⟨hpc, ⟨d, hd⟩, hcp, hloc, hagD⟩ := hb.entry rfl
