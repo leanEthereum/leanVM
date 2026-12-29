@@ -136,7 +136,9 @@ structure WhirState where
   glued : List GluedClaim
 
 /-- The height of the commitment a level opens: `2^(μ + rate)` leaves, `μ` the variables left
-after the level's folds. -/
+after the level's folds. The level folds at most `messageLogBefore` variables, as every level of
+`levelsFrom` does: the subtraction stops at `0`, so a level that folds more gets the height of
+one that folds them all. -/
 def levelHeight (messageLogBefore : Nat) (level : Whir.Level) : Nat :=
   messageLogBefore - level.fold + level.logInvRate
 
