@@ -12,8 +12,8 @@ import ProverAsm.Heavy
 buffer are live blocks of the runtime, off the call's stack, and no two of them are the same block. After the loop the runtime's precondition holds again, with
 these pages' blocks out of its live blocks.
 
-- `rtPre_free`: the runtime's precondition after a call of `free`, from the one before the call.
-- `free_keep`: what a call of `free` leaves as it is.
+- `rtPre_free`: the runtime's precondition after a call that gives back the bytes `G` (`free`, a drop), from the one before the call.
+- `free_keep`: what such a call leaves as it is.
 
 The state at 2639 and `free`'s contract are hypotheses.
 -/
@@ -33,11 +33,12 @@ theorem blk2643 : Runs (sl peCode 2643 2) (init []) fun S' x =>
 theorem pages_code : peCode[2639]? = some (.label ".LCpuProveExecution_430") := by decide +kernel
 
 section
-variable [Host] {k S n : Nat} {rt : Runtime} {σ σ' : RtState} {p : BitVec 64} {i : Nat} {l : Label} {m m' : MachineData} {c : MachineState}
+variable [Host] {k S : Nat} {rt : Runtime} {σ σ' : RtState} {G : BitVec 64 → Prop} {i : Nat} {l : Label} {m m' : MachineData} {c : MachineState}
 
-/-- **The runtime's precondition after `free`**: `m` is the state at the call, `c` the one at `free`'s entry, `m'` the one at the return. -/
+/-- **The runtime's precondition after `free`**, or after a drop that gives back the bytes `G`: `m` is the state at the call, `c` the one at the callee's entry,
+`m'` the one at the return. -/
 theorem rtPre_free (e : Edge k i l m c) (h : RtPre rt (S + 8) σ m) (hr : rspOf m' = rspOf m)
-    (hoff : ∀ q, InRange p n q → ¬ scratchRet m (S + 8) q) (post : RtPostRel rt S σ σ' (InRange p n) (InRange p n) c.data m') :
+    (hoff : ∀ q, G q → ¬ scratchRet m (S + 8) q) (post : RtPostRel rt S σ σ' G G c.data m') :
     RtPre rt (S + 8) σ' m' := by
   obtain ⟨⟨_, hk⟩, hi, hl, _, ho, hg, _⟩ := post
   have stk : ∀ {q}, scratchRet m' (S + 8) q → scratchRet m (S + 8) q := fun hq => by
@@ -59,9 +60,9 @@ theorem rtPre_free (e : Edge k i l m c) (h : RtPre rt (S + 8) σ m) (hr : rspOf 
       cases this
     · exact hoff q hx (stk hq)
 
-/-- **A byte that `free` leaves as it is**: data memory, not the runtime's, off the stack and off the block. It is not the runtime's after the call. -/
-theorem free_keep (e : Edge k i l m c) (h : StackOk m (S + 8)) (post : RtPostRel rt S σ σ' (InRange p n) (InRange p n) c.data m') {q : BitVec 64}
-    (hm : (m.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ scratchRet m (S + 8) q) (hp : ¬ InRange p n q) :
+/-- **A byte that such a call leaves as it is**: data memory, not the runtime's, off the stack and not of `G`. It is not the runtime's after the call. -/
+theorem free_keep (e : Edge k i l m c) (h : StackOk m (S + 8)) (post : RtPostRel rt S σ σ' G G c.data m') {q : BitVec 64}
+    (hm : (m.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ scratchRet m (S + 8) q) (hp : ¬ G q) :
     m'.dmem.get? q = m.dmem.get? q ∧ ¬ σ'.own q := by
   have h1 := e.get h hs
   have hn : ¬ (c.data.dmem.get? q).isNone := fun hx => by
