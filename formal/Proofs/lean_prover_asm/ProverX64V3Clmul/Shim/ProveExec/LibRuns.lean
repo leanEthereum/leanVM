@@ -1,0 +1,109 @@
+module
+
+public import ProverX64V3Clmul.Shim.ProveExec.LibArgs
+import ProverAsm.Heavy
+
+/-!
+# Two library calls of `cpu::prove_execution`, with the code before them (x86-64)
+
+`LibArgs` gives a call's arguments, and `LibCalls` the call from a state with the runtime's precondition (`RtPre`). The blocks before the calls write the frame,
+so `RtPre` must pass over these writes: it does if no byte of the frame is the runtime's or in one of its GOT slots (`FrameOff`, `rtPre_frame`).
+
+- `powers_run`, directives 166 to 187: `malloc` gives the block of the table of powers, or the run takes one of the two other branches.
+- `copy_run`, 2624 to 2632: the 296 bytes are at the frame's byte 480.
+
+The state at the first directive is a hypothesis: `RtPre`, `FrameOff`, the frame, and the registers or words that the block reads. So are the contracts.
+-/
+
+namespace ProverX64V3Clmul.Shim.ProveExec
+
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtime
+
+@[expose] public section
+
+/-- **No byte of the frame's first 2208 is the runtime's**, or in a GOT slot of a function that the prover calls. -/
+structure FrameOff [Kraken.Labels] (σ : RtState) (m : MachineData) : Prop where
+  own : ∀ q, InRange (rspOf m) 2208 q → ¬ σ.own q
+  got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ InRange (rspOf m) 2208 (gotAddr l + BitVec.ofNat 64 i)
+
+end
+
+public section
+
+/-- **The runtime's precondition after writes in the frame.** -/
+theorem rtPre_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (h : RtPre rt S σ m) (hO : FrameOff σ m)
+    (hr : rspOf m' = rspOf m) (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (InRange (rspOf m) 2208)) : RtPre rt S σ m' :=
+  RtPre.of_same h hr hk hs hO.own hO.got
+
+section
+variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState}
+
+/-- **The first allocation of the table of powers, from the test of its capacity** (166 to 187): `n` words, `n` the capacity in RSI. The other two ends are the
+overflow's branch (176) and the empty table's (191). `c` is the state at `malloc`'s entry. -/
+theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 166)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hbp : reg st.data .rbp = 2305843009213693951#64)
+    (hcx : reg st.data .rcx = 9223372036854775808#64) (hspec : MallocSpec rt S) :
+    let n := (reg st.data .rsi).toNat
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
+      s.pc = Host.addrOf (k + 187) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ 0 < n ∧ n < 2 ^ 61 ∧
+        ∃ σ' c, Allocated rt S σ σ' c s.data (reg s.data .rax) (8 * n) (MallocAligned (8 * n))) st := by
+  intro n
+  refine Eventually.bind (powers_args hp hpc hF hbp hcx) fun s h => ?_
+  rcases h with h | h | ⟨hpc1, hr, hd1, h0, hn, hdi, _, hk, hs⟩
+  · exact .done _ (.inl h)
+  · exact .done _ (.inr (.inl h))
+  refine .step _ _ (powers_alloc (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hs) (hd1.trans hdf) (by omega) hspec) fun c ⟨_, _, _, h⟩ => ?_
+  refine h.mono fun s' ⟨h1, h2, h3, σ', h4⟩ => .inr (.inr ⟨h1, h2.trans hr, h3, h0, hn, σ', c.data, ?_⟩)
+  rwa [hdi] at h4
+
+/-- **The copy of the 296 bytes, from the load of its source** (2624 to 2632): from `src`, the frame's word 192, to the frame's byte 480. -/
+theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) {src : BitVec 64}
+    (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
+    (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec S) :
+    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+      BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧
+      ∃ c, UpToScratch S MemcpyPost c s.data) st := by
+  refine Eventually.bind (copy_args hp hpc hF hs hm hn ha) fun s ⟨hpc1, hr, hd1, hdi, hsi, hdx, m1, m2, w1, a1, hk, hso⟩ => ?_
+  have hnw := hF.2
+  unfold NoWrap at hnw hn
+  have e480 : (rspOf st.data + 480#64).toNat = (rspOf st.data).toNat + 480 := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  have hdst : ∀ q, InRange (rspOf st.data + 480#64) 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q := fun q hq => by
+    have hq' := (Runtime.inRange_iff (by omega)).1 hq
+    refine ⟨fun hx => ?_, hO.own q ((Runtime.inRange_iff hnw).2 (by omega))⟩
+    have h1 := hrt.1.1
+    have h2 := hrt.1.2.1
+    have e : (rspOf st.data - BitVec.ofNat 64 (S + 8)).toNat = (rspOf st.data).toNat - (S + 8) := by
+      rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+      omega
+    have := (Runtime.inRange_iff (by omega)).1 hx
+    omega
+  have hsr : ∀ {q}, scratchRet s.data (S + 8) q → scratchRet st.data (S + 8) q := fun hx => by
+    unfold scratchRet at hx ⊢
+    rwa [hr] at hx
+  have h := build_copy (S := S) hp hpc1 (rtPre_frame hrt hO hr hk hso) (hd1.trans hdf) (by rw [hdx]; decide)
+  rw [hdi, hsi, hdx] at h
+  refine .step _ _ (h m1 m2 w1 hn a1 (fun q hq => ?_) hspec) fun c ⟨_, _, _, _, _, _, h⟩ => ?_
+  · rcases hq with hq | hq
+    · exact ⟨fun hx => (hdst q hq).1 (hsr hx), (hdst q hq).2⟩
+    · exact ⟨fun hx => (hoff q hq).1 (hsr hx), (hoff q hq).2⟩
+  refine h.mono fun s' ⟨h1, h2, h3, _, h4, h5⟩ => ⟨h1, h2.trans hr, h3, ?_, c.data, h5⟩
+  rwa [show (296#64 : BitVec 64).toNat = 296 from rfl, bytesOf_congr fun i hi => hso _ fun hx => ?_] at h4
+  have hx' := (Runtime.inRange_iff hnw).1 hx
+  have : (src + BitVec.ofNat 64 i).toNat = src.toNat + i := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  unfold Apart at ha
+  omega
+
+end
+
+end
+
+#guard_axioms rtPre_frame
+#guard_axioms powers_run
+#guard_axioms copy_run
+
+end ProverX64V3Clmul.Shim.ProveExec

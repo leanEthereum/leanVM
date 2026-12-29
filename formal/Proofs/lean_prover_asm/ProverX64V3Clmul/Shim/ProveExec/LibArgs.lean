@@ -15,6 +15,8 @@ The arguments of the calls in `LibCalls`, from the pinned blocks that lead to th
 - `page_enter`, 2632 to 2639, and `page_load`, 2639 to 2642: the loop over the pages, and `free`'s argument;
 - `page_run`, 2639 to 2643: one page loaded and freed, with `free`'s contract.
 
+`powers_args` and `copy_args` also say that no memory outside the frame changes (`frame_same`).
+
 Each starts at a directive inside the function, from hypotheses on the frame (`FrameOk`: its first 2208 bytes), on the registers and on the memory there. No
 theorem here says that a run of `cpu::prove_execution` reaches these directives in such a state.
 -/
@@ -49,7 +51,7 @@ theorem blk166 : Runs (sl peCode 166 10) (fr0 [(.rbp, .lit 2305843009213693951),
     (∃ A, x = .cond (.cmp .eq .W8 (.bin .or .W8 A (.bin .merge .W8 (.reg .rax) (.ite over (.lit 1) (.lit 0)))) (.lit 0))
       ".LCpuProveExecution_22") ∧
     S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rbx = some (.bin .mul .W64 (.reg .rsi) (.lit 8)) ∧
-    ∀ t < 8, findWrite 0 (160 + t) S'.mem = some (.reg .rsi, t) := by
+    (∀ t < 8, findWrite 0 (160 + t) S'.mem = some (.reg .rsi, t)) ∧ writesWithin S' [(0, 0, 2208)] = true := by
   refine ⟨_, _, rfl, ⟨_, rfl⟩, rfl, rfl, ?_⟩
   decide +kernel
 
@@ -67,7 +69,7 @@ theorem blk184 : Runs (sl peCode 184 2) (init []) fun S' x => x = .fall ∧ S'.m
 /-- `2624` to the call at `2631`: region 1 the program, at the address in the frame's word 192. -/
 theorem blk2624 : Runs (sl peCode 2624 7) (init [2208, 296] [(.rsp, .ptr 0 0)] [] [] [(.load 0 192 8, 1, 0)]) fun S' x =>
     x = .fall ∧ S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rdi = some (.ptr 0 480) ∧ S'.reg .rsi = some (.load 0 192 8) ∧
-    S'.reg .rdx = some (.lit 296) := by
+    S'.reg .rdx = some (.lit 296) ∧ writesWithin S' [(0, 0, 2208)] = true := by
   decide +kernel
 
 /-- `2632` to `2637`: the pages' `Vec`. -/
@@ -141,6 +143,17 @@ theorem match_frG [Kraken.Labels] {m : MachineData} {l g : Label} (hg : gotLabel
     rw [Nat.zero_add]; exact bytes_of_wordAt hw j hj
 
 omit [Host] in
+/-- A block whose writes are in region 0 changes the frame alone. -/
+theorem frame_same [Kraken.Labels] {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S' : SState} (hF : FrameOk m)
+    (hwf : (Env.ofMachine m ((rspOf m, 2208) :: rs) (fun _ => 0) 0).WF) (hm : Match (Env.ofMachine m ((rspOf m, 2208) :: rs) (fun _ => 0) 0) S' m')
+    (hw : writesWithin S' [(0, 0, 2208)] = true) : SameOutside m.dmem m'.dmem (InRange (rspOf m) 2208) :=
+  (hm.sameOutside_within hwf.toWFRo hw).mono fun a ⟨p, hp, b, sz, hb, h1, h2⟩ => by
+    rw [List.mem_singleton] at hp
+    subst hp
+    cases hb
+    exact (Runtime.inRange_iff hF.2).2 ⟨h1, h2⟩
+
+omit [Host] in
 /-- The load of a word of a region. -/
 theorem load_at [Kraken.Labels] {m : MachineData} {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {r o n v : Nat}
     (h : rs[r]? = some (b, n)) (hw : ProverAsm.Runtime.WordAt m.dmem (b + BitVec.ofNat 64 o) 8 v) :
@@ -197,9 +210,10 @@ theorem powers_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.ad
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 176) ∨ s.pc = Host.addrOf (k + 191) ∨
       s.pc = Host.addrOf (k + 186) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = st.data.df ∧ 0 < n ∧ n < 2 ^ 61 ∧
         (reg s.data .rdi).toNat = 8 * n ∧
-        ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 160#64) 8 n) st := by
+        ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 160#64) 8 n ∧ Kept st.data.dmem s.data.dmem ∧
+        SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data) 2208)) st := by
   intro n
-  obtain ⟨S1, x1, hx, ⟨A, rfl⟩, hrsp, hbx, hw⟩ := blk166
+  obtain ⟨S1, x1, hx, ⟨A, rfl⟩, hrsp, hbx, hw, hin⟩ := blk166
   refine blkE hp hx (by decide) (by decide) nofun (wf_fr hF) (match_ofMachine ⟨rfl, trivial⟩
     ⟨(BitVec.add_zero _).symm, hbp, hcx, trivial⟩ trivial trivial trivial) hpc fun s M hpc1 => ?_
   have hW : ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 160#64) 8 n :=
@@ -262,7 +276,11 @@ theorem powers_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.ad
   obtain ⟨S3, x3, hx3, rfl, hm3, hrsp3, hdi⟩ := blk184
   refine blkE hp hx3 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc2 fun s3 M3 hpc3 => ?_
   refine .done _ (.inr (.inr ⟨hpc3, (M3.regs _ _ hrsp3).trans ((M2.regs _ _ hrsp2).trans ((BitVec.add_zero _).trans r1)),
-    M3.df.trans (M2.df.trans M.df), by omega, hn, ?_, by rw [M3.dmem_eq (Env.wf_nil _ _ _) hm3]; exact hW2⟩))
+    M3.df.trans (M2.df.trans M.df), by omega, hn, ?_, by rw [M3.dmem_eq (Env.wf_nil _ _ _) hm3]; exact hW2,
+    by rw [M3.dmem_eq (Env.wf_nil _ _ _) hm3]; exact fun q hq => M2.kept (wf_fr hF1) q (M.kept (wf_fr hF) q hq), fun q hq => ?_⟩))
+  swap
+  · rw [M3.dmem_eq (Env.wf_nil _ _ _) hm3]
+    exact (frame_same hF1 (wf_fr hF1) M2 (by rw [writesWithin, hm2]; decide) q (by rwa [r1])).trans (frame_same hF (wf_fr hF) M hin q hq)
   rw [show reg s3.data .rdi = _ from M3.regs _ _ hdi, ← hb]
   exact congrArg BitVec.toNat (M2.regs _ _ hbx2)
 
@@ -274,8 +292,9 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2631) ∧ rspOf s.data = rspOf st.data ∧
       s.data.df = st.data.df ∧ reg s.data .rdi = rspOf st.data + 480#64 ∧ reg s.data .rsi = src ∧
       reg s.data .rdx = 296#64 ∧ Mapped s.data.dmem (rspOf st.data + 480#64) 296 ∧ Mapped s.data.dmem src 296 ∧
-      NoWrap (rspOf st.data + 480#64) 296 ∧ Apart (rspOf st.data + 480#64) 296 src 296) st := by
-  obtain ⟨S1, x1, hx, rfl, hrsp, hdi, hsi, hdx⟩ := blk2624
+      NoWrap (rspOf st.data + 480#64) 296 ∧ Apart (rspOf st.data + 480#64) 296 src 296 ∧ Kept st.data.dmem s.data.dmem ∧
+      SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data) 2208)) st := by
+  obtain ⟨S1, x1, hx, rfl, hrsp, hdi, hsi, hdx, hin⟩ := blk2624
   have hl : (Env.ofMachine st.data [(rspOf st.data, 2208), (src, 296)] (fun _ => 0) 0).load 0 192 8 = src :=
     (load_at (r := 0) rfl hs).trans (ofNat_toNat64 _)
   have hwf := wf_fr2 hF hm hn ha
@@ -289,7 +308,8 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     omega
   refine .done _ ⟨hpc1, (M.regs _ _ hrsp).trans (BitVec.add_zero _), M.df,
     (M.regs _ _ hdi).trans (ptr_eval (o := 480) (by decide)), (M.regs _ _ hsi).trans hl,
-    M.regs _ _ hdx, fun i hi => ?_, fun i hi => M.kept hwf _ (hm i hi), ?_, ?_⟩
+    M.regs _ _ hdx, fun i hi => ?_, fun i hi => M.kept hwf _ (hm i hi), ?_, ?_, M.kept hwf,
+    frame_same hF hwf M hin⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact M.kept hwf _ (hF.1 _ (by omega))
   · unfold NoWrap
