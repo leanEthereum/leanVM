@@ -790,16 +790,16 @@ def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
 
 /-- The layout of a bytecode, the memory's log-size and the tables' row counts; `none`, as the
 deployed verifier rejects them, on a bytecode whose length is not a power of two (`log2Strict`)
-or whose log-length is outside `busBits ≤ ℓ ≤ 30 + busBits`, and on sizes outside the window. It
-is also `none` on row counts not one per table, which the verifier never passes (it reads one per
-table). A table's log-height is the least `h` with `rows ≤ 2^h` (`log2Ceil`), and at least its
-floor (`tableLogFloors`). -/
+or whose log-length is outside `busBits ≤ ℓ ≤ maxLogBytecode + busBits`, and on sizes outside the
+window. It is also `none` on row counts not one per table, which the verifier never passes (it
+reads one per table). A table's log-height is the least `h` with `rows ≤ 2^h` (`log2Ceil`), and at
+least its floor (`tableLogFloors`). -/
 def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : Option Layout :=
   match log2Strict bytecode.length with
   | none => none
   | some logLength =>
     if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
-        tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
+        tableRows.all (· ≤ 2 ^ maxLogRows) ∧ logLength - busBits ≤ maxLogBytecode ∧
         tableRows.length = tables.length then
       let logBytecode := logLength - busBits
       let tableLogHeights := List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows

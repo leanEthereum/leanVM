@@ -6,7 +6,7 @@ public import NativeVm.Model.Transcript
 /-!
 # The transcript's state in memory
 
-The crate's `TState` (`Bridge/rustc_vm/vm/src/transcript.rs`, `#[repr(C)]`, 728 bytes) represents the
+The crate's `TState` (`Bridge/rustc_vm/vm/src/transcript.rs`, `#[repr(C)]`, 784 bytes) represents the
 model's `NativeVm.Model.TState` (`TStateAt`):
 
 | offset | field | holds |
@@ -17,7 +17,7 @@ model's `NativeVm.Model.TState` (`TStateAt`):
 | `336`, `344` | `sponge.ground` | `Option<EW>`: tag word `0` or `1` (`Some`), the `EW` |
 | `368`, `376` | `proof` | `&[u8]`: the address and the count of the bytes between the cursors |
 | `384 + 56 i` | `roots[i]` | root `i`: its digest's four words, height, width, row, for `i < n_roots` |
-| `720` | `n_roots` | the roots' count, at most `maxRoots` |
+| `776` | `n_roots` | the roots' count, at most `maxRoots` |
 
 The bytes between the cursors (`SliceAt`) lie in the caller's proof area (`Region`: the proof's
 address and byte count), which nothing writes and which ends below `2^64` (`TStateAt.proof_end`);
@@ -72,10 +72,10 @@ def SliceAt (d : Mem 64) (p : BitVec 64) (a : Region) (bs : List UInt8) : Prop :
 /-! ## The transcript's state -/
 
 /-- The most roots (`MAX_ROOTS`, `LEVEL_CAP`). -/
-def maxRoots : Nat := 6
+def maxRoots : Nat := 7
 
 /-- The `TState`'s bytes. -/
-def tstateBytes : Nat := 728
+def tstateBytes : Nat := 784
 
 /-- Root `r` at `b` (`RootW`, 56 bytes): its digest's four words, its height, width and row. -/
 def RootAt (d : Mem 64) (b : BitVec 64) (r : RootW) : Prop :=
@@ -96,7 +96,7 @@ structure TStateAt (d : Mem 64) (t : BitVec 64) (a : Region) (s : TState) : Prop
   sponge : SpongeAt d t s.sponge
   proof : SliceAt d (off t 368) a s.proof
   roots_le : s.roots.size ≤ maxRoots
-  n_roots : WordAt d (off t 720) s.roots.size.toUInt64
+  n_roots : WordAt d (off t 776) s.roots.size.toUInt64
   roots : ∀ i (h : i < s.roots.size), RootAt d (off t (384 + 56 * i)) s.roots[i]
 
 end

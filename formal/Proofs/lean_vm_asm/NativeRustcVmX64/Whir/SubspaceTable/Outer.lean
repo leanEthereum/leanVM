@@ -64,15 +64,15 @@ theorem head (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
       rw [addr_add]
       exact Arrays.not_inRange_above (by have := hsl q hq; omega)
         (by rw [hfe]; have := hsl q hq; omega))
-  have kk : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 32 ∨ 48 ≤ o) → o + bs.length ≤ 856 →
+  have kk : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 32 ∨ 48 ≤ o) → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun hap hl h ↦ bytesAt_block hm1 hwf rfl hl
       (fun w hw ↦ ⟨(hw1 w hw).1, by have := (hw1' w hw); have := (hw1 w hw).2; omega⟩) h
-  have hl16 : (frameEnv m0 st.data 848 (fun _ ↦ 0) 0).load 0 16 8 = BitVec.ofNat 64 (8 * muOf m0) :=
-    load_word (show WordAt st.data.dmem (stackBelow m0 848 + BitVec.ofNat 64 16) _ from hI.tn.mu8)
+  have hl16 : (frameEnv m0 st.data 896 (fun _ ↦ 0) 0).load 0 16 8 = BitVec.ofNat 64 (8 * muOf m0) :=
+    load_word (show WordAt st.data.dmem (stackBelow m0 896 + BitVec.ofNat 64 16) _ from hI.tn.mu8)
   have hmin : (Sym.ite (.cmp .ult .W64 (.reg .rbx) (.reg .r13)) (.reg .rbx) (.reg .r13)).eval
-      (frameEnv m0 st.data 848 (fun _ ↦ 0) 0) = BitVec.ofNat 64 t := by
+      (frameEnv m0 st.data 896 (fun _ ↦ 0) 0) = BitVec.ofNat 64 t := by
     rw [eval_min, Env.ofMachine_regs, Env.ofMachine_regs]
     show BitVec.ofNat 64 (min (reg st.data .r13).toNat (reg st.data .rbx).toNat) = _
     rw [hI.r13, hI.rbx, toNat_ofNat_lt (by omega)]

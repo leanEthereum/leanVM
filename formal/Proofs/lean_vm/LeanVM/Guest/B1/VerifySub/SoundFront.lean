@@ -119,16 +119,16 @@ theorem vs_gen_pow_ne_one {n : ℕ} (h0 : 0 < n) (h : n < 2 ^ 64 - 1) : gen ^ n 
   have := gen_pow_inj h (by norm_num) (e.trans (pow_zero gen).symm)
   omega
 
-/-- The size selector: `g^m·g^-20` below `g^10` gives `20 ≤ m`, `size_sel = g^(m - 20)`. -/
+/-- The size selector: `g^m·g^-20` below `g^12` gives `20 ≤ m`, `size_sel = g^(m - 20)`. -/
 theorem vsPlaceT_size {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
-    {m : ℕ} (hm : m ≤ 30) (h339 : σ (.n (val% «verify_sub» "gmv")) = gen ^ m)
+    {m : ℕ} (hm : m ≤ 32) (h339 : σ (.n (val% «verify_sub» "gmv")) = gen ^ m)
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
     20 ≤ m ∧ σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
     List.map_cons, List.map_nil, Atom.Holds] at h
   obtain ⟨-, -, e340, m341, e342, r341, -⟩ := h
-  obtain ⟨e, he, h341⟩ := rc_pow hκ L hrd (a := 10) (by norm_num)
-    (by rw [e342, show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by norm_num)]) r341
+  obtain ⟨e, he, h341⟩ := rc_pow hκ L hrd (a := 12) (by norm_num)
+    (by rw [e342, show (4096 : ℕ) = 2 ^ 12 from rfl, word_two_pow (by norm_num)]) r341
   have hme : m = e + 20 := by
     have := congrArg (· * gen ^ 20) (m341.symm.trans h341)
     simp only [h339, e340, mul_assoc, vsGinv20_mul, mul_one, ← pow_add] at this
@@ -191,7 +191,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   rowsN : List ℕ
   hrowsL : rowsN.length = Tables.nTables
   hh31 : ∀ h ∈ Tables.tableHeightsOf rowsN, h < 31
-  hτ24 : (Tables.tableHeightsOf rowsN).getD opKeccak 0 ≤ 24
+  hτ25 : (Tables.tableHeightsOf rowsN).getD opKeccak 0 ≤ 25
   hm1 : 1 ≤ logMem
   hm30 : logMem ≤ 30
   hl1 : 1 ≤ lir
@@ -210,7 +210,7 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hP : Tables.PCtx rd (columnKappas logMem 19 (Tables.tableHeightsOf rowsN)) (σ (.n (val% «verify_sub» "col_offsets")))
   hKB : Tables.KappasBelow (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
   hst20 : 20 ≤ (Tables.layoutOf bytecode logMem rowsN).stackLog
-  hst30 : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 30
+  hst32 : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 32
   h337 : σ (.n (val% «verify_sub» "g_total")) = gen ^ Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
   h339 : σ (.n (val% «verify_sub» "gmv")) = gen ^ (Tables.layoutOf bytecode logMem rowsN).stackLog
   h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ ((Tables.layoutOf bytecode logMem rowsN).stackLog - 20)
@@ -318,9 +318,9 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   -- the placement and the stack's log
   rw [holdsList_append] at hb
   obtain ⟨hplace, hb⟩ := (holdsList_noRet _ vsPlaceT_noRet _ _).1 hb
-  obtain ⟨⟨hs, hsL, hds, -, hhs31, hhs5, off, h337, h338, hPC, h339, hM30⟩, -⟩ :=
+  obtain ⟨⟨hs, hsL, hds, -, hhs31, hhs5, off, h337, h338, hPC, h339, hM32⟩, -⟩ :=
     vsPlaceT_known hκ hκ6 L hrd hC hcp hexp (by omega) hdsL hk131 hplace
-  obtain ⟨hM20, h341⟩ := vsPlaceT_size hκ L hrd hM30 h339 hplace
+  obtain ⟨hM20, h341⟩ := vsPlaceT_size hκ L hrd hM32 h339 hplace
   -- the push side's depth
   have hkbv' : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0) := fun s hs8 ↦ by
     rw [hkbv s hs8, hds, kbase_getD hsL hs8]
@@ -329,7 +329,7 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   -- the out-of-domain sample
   rw [holdsList_append] at hb
   obtain ⟨z, v, T, hO, hzL, hz, hvL, h365, hr379, h394, hz331, hz334, hb⟩ :=
-    vsOodT_holds hC hpad hM20 hM30 h341 h331 h334 hr318 hb
+    vsOodT_holds hC hpad hM20 hM32 h341 h331 h334 hr318 hb
   rw [vsOodFs, ← absorb_roots (s := ⟨S1, vsChunk σ 1⟩) hlen4 (σ (.n (val% «verify_sub» "x@9"))) (σ (.n (val% «verify_sub» "x@10")))] at hO
   -- the bus's depth and challenges
   rw [holdsList_append] at hb
@@ -377,8 +377,8 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
     (pushDepth_eq hbl logMem rowsN hrowsL).trans rfl
   -- the stack's log
   have hstk := stackLog_eq hbl logMem rowsN
-  have h30 : log2Ceil (Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))) ≤
-      30 := le_trans (le_max_right _ _) hM30
+  have h32 : log2Ceil (Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))) ≤
+      32 := le_trans (le_max_right _ _) hM32
   -- the announced words
   have hwords : vsWords σ = eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir] := by
     have hr : ∀ k < 6, σ (.n (vsRB (k + 1))) = eOfNat (rowsN.getD k 0) := fun k hk ↦
@@ -404,13 +404,13 @@ theorem vs_front {C : CallRel} {rd : Reader} {σ : Val} {κ : ℕ} (hκ : κ ≤
   refine ⟨⟨{
       iv := iv, pi := pi, hiv := hiv, hpi := hpi, hpad := hpad,
       logMem := logMem, lir := lir, rowsN := rowsN, hrowsL := hrowsL, hh31 := hh31,
-      hτ24 := hhs5, hm1 := hm1, hm30 := hm30, hl1 := hl1, hl4 := hl4, h114 := h114,
+      hτ25 := hhs5, hm1 := hm1, hm30 := hm30, hl1 := hl1, hl4 := hl4, h114 := h114,
       h120 := h120, hw := hw, hwords := hwords, h331 := h331, h334 := h334, hz331 := hz331, hz334 := hz334, hkb := hk131,
       hdims := hdims,
       hP := by rw [h338]; exact hPC,
-      hKB := Tables.hypKappa_holds _ (Tables.columnKappas_length _ _ _) h30,
+      hKB := Tables.hypKappa_holds _ (Tables.columnKappas_length _ _ _) h32,
       hst20 := by rw [hstk]; exact hM20,
-      hst30 := by rw [hstk]; exact hM30,
+      hst32 := by rw [hstk]; exact hM32,
       h337 := h337,
       h339 := by rw [hstk]; exact h339,
       h341 := by rw [hstk]; exact h341,

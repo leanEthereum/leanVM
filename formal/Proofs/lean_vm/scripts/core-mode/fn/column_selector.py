@@ -8,6 +8,8 @@ SEL_EQ, DIGIT0 = valf('column_selector', 'sel_eq'), valf('column_selector', 'dig
 # a nibble's row of eq tables and where its level-`w` table starts in it (`B1.Tables.selEqOff`)
 SEL_EQ_STRIDE, SEL_NIBBLES = guest_const('SEL_EQ_STRIDE'), guest_const('SEL_NIBBLES')
 SEL_EQ_OFF = guest_arr('SEL_EQ_OFF')
+# its specializations, one per column log (`N_COLUMN_LOGS`)
+N_COLUMN_LOGS = guest_const('N_COLUMN_LOGS')
 
 
 def lowest(kap):
@@ -28,13 +30,13 @@ def cs_contract(kap):
     return sig(range(5), None, [5], preR=runs, postR=runs)
 
 
-CONTRACTS = {'column_selector__L%d' % kap: cs_contract(kap) for kap in range(31)}
+CONTRACTS = {'column_selector__L%d' % kap: cs_contract(kap) for kap in range(N_COLUMN_LOGS)}
 
 
 def cs_kappa(k):
-    """`κ` for `column_selector__L{κ}`, `κ < 31` (`B1.Tables.lName`)."""
+    """`κ` for `column_selector__L{κ}`, `κ < N_COLUMN_LOGS` (`B1.Tables.lName`)."""
     m = re.fullmatch(r'column_selector__L(\d+)', k)
-    return int(m.group(1)) if m and int(m.group(1)) < 31 else None
+    return int(m.group(1)) if m and int(m.group(1)) < N_COLUMN_LOGS else None
 
 
 def cs_sub(kap):

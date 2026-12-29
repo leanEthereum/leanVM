@@ -65,7 +65,7 @@ theorem fin0_complete {c : OsCfg} {f : FnId} {k tch : ℕ} {σ : Val} {Y PT PT1 
     exact hC C rd hH
 
 /-- **`basis_d`, `level_scale`, `level_after` allocated**, at `BD`, `LS`, `LA`. -/
-theorem finHeaps_complete {n p : ℕ} {σ : Val} {BD LS LA : E} (hn6 : n ≤ 6) :
+theorem finHeaps_complete {n p : ℕ} {σ : Val} {BD LS LA : E} (hn7 : n ≤ 7) :
     BlkA M H σ p (p + 6) (osHeap (n * ligColsCap) p ++ osHeap n (p + 2) ++ osHeap n (p + 4))
       (fun σ' ↦ σ' (.n (p + 1)) = BD ∧ σ' (.n (p + 3)) = LS ∧ σ' (.n (p + 5)) = LA ∧
         AllocsAt σ' (osHeap (n * ligColsCap) p ++ osHeap n (p + 2) ++ osHeap n (p + 4)) =
@@ -85,7 +85,7 @@ theorem finHeaps_complete {n p : ℕ} {σ : Val} {BD LS LA : E} (hn6 : n ≤ 6) 
   have e5 := hr (p + 5) (by omega) (by omega)
   simp +arith [evalV, stepV, stepW, osHeap] at e0 e1 e2 e3 e4 e5
   refine ⟨e1, e3, e5, ?_⟩
-  rw [allocsAt_append, allocsAt_append, allocsAt_heap σ' _ _ (by show n * 24 < _; omega) e0,
+  rw [allocsAt_append, allocsAt_append, allocsAt_heap σ' _ _ (by show n * 26 < _; omega) e0,
     allocsAt_heap σ' _ _ (by omega) e2, allocsAt_heap σ' _ _ (by omega) e4, e1, e3, e5]
   rfl
 
@@ -375,7 +375,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
   set K := od.2.2 with hK
   have hyn : y = n - 1 := hS.yr
   have hn2 := hS.n2
-  have hn6 := hS.n6
+  have hn7 := hS.n7
   have hmidl : mid.length = y := by rw [hmid, List.length_take]; omega
   -- the watermarks
   have w1 : k0 + 1 + 2 ≤ P2 := osPtBlks_next c _ _ tch pointCap 0 _
@@ -403,7 +403,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         · rw [e2, ← finPt1C_getD hS (by omega)]
           exact readsAt_getD' hM.pt1 (by rw [finPt1C_length c hS]; omega)
   have s2 := BlkA.seq (M := M) (H := H) (show k0 ≤ P2 by omega) (show P2 ≤ P2 + 6 by omega) s1 fun σ2 _ _ ↦
-    finHeaps_complete (M := M) (H := H) (n := n) (p := P2) (σ := σ2) (BD := BD) (LS := LS) (LA := LA) hn6
+    finHeaps_complete (M := M) (H := H) (n := n) (p := P2) (σ := σ2) (BD := BD) (LS := LS) (LA := LA) hn7
   have hpos : ∀ lv : OsLv, 1 ≤ lv.prefixLen + c.yrLog := fun _ ↦ by have := hS.ylog; omega
   have hyl : y < n := by omega
   have s3 := BlkA.seq (M := M) (H := H) (show k0 ≤ P2 + 6 by omega) w2 s2 fun σ3 ha3 hO3 ↦
@@ -490,7 +490,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
       (fun i hi ↦ by
         have hi' : i < y := by rw [← hmidl]; exact hi
         rw [Nat.zero_add, take_getD hi']
-        have := hS.n6
+        have := hS.n7
         have hL := hS.lv i hi'
         exact ⟨by unfold u128Bound ligColsCap; omega,
           lt_of_le_of_lt (show (finLv c i).resFoldOff ≤ pointCap by

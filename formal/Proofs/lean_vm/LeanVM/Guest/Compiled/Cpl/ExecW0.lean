@@ -393,7 +393,7 @@ def ModedGuest : Prop := ∀ r : PRef, r.Ok → r.T.Moded coreProgram
 
 /-- **The executor's hypotheses at `W0`** for a core run with its run hypotheses, exact, popping the
 honest pushes (of whole slots, `hpush`), its heap hints in its data, its dead values canonical, within a budget of committed size
-at most `2^30`. -/
+at most `2^32`. -/
 theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : NodeStatement} {w : NodeWitness}
     {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} (hR : RunHyps W0 (hdrOf (statementDigest seed s)) T M)
     (hhint : T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop))
@@ -401,7 +401,7 @@ theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : No
     (hss : Memory.SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w))
     (hpush : ∀ p ∈ Hints.honestPushes bytecode seed s w, EndExec.SlotPop p)
     (hdead : T.Every (Memory.DeadSlot Memory.deadList))
-    {b : End.Budget} {u : End.Work} (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) :
+    {b : End.Budget} {u : End.Work} (hb : b.size u ≤ 2 ^ 32) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) :
     ExecHyps W0 keyedG (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) := by
   obtain ⟨ν0, hr⟩ := ref_of_run hR
     (EndExec.every_slotQ T (by rw [← W0_core]; exact hR.valid) (EndExec.slotPop_of_same hss hpush))

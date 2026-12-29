@@ -65,7 +65,7 @@ contain the callee's stack). The results are the model's (`NativeVm.Model`):
 - `ladder(out, mu, log_inv_rate)` (RDI the result; RSI, RDX): `Whir.ladder`.
 - `commit_stack(t, log_n, lanes, log_inv_rate)` (RDI to RCX; fewer than `maxRoots` roots read):
   `commitStack`, AL the `Option<()>`.
-- `read_ood(t, stack_log, out)` (RDI, RSI, RDX; `stack_log ≤ 30`): `readOod`, the claim at `out`,
+- `read_ood(t, stack_log, out)` (RDI, RSI, RDX; `stack_log ≤ 32`): `readOod`, the claim at `out`,
   AL the `Option<()>`.
 - `push_claim(claims, column, point, value)` (RDI; RSI; RDX, RCX; value by address at R8): the claim appended,
   AL = `0` at `claimCap` claims or past `pointCap` coordinates.
@@ -109,11 +109,11 @@ def buildLayoutStack : Nat := 1792 + max placementsOfStack (max bitLengthStack c
 /-- The stack `read_announced_sizes` uses: 5 pushes, its 240-byte frame, the return address and
 stack of `read_scalars` or `build_layout` (`memset` uses none). -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
-/-- The stack `ladder` uses: 6 pushes, its 24-byte frame. -/
-def ladderStack : Nat := 72
-/-- The stack `commit_stack` uses: 3 pushes, its 160-byte frame, `ladder`'s return address and
+/-- The stack `ladder` uses: 6 pushes, its 48-byte frame. -/
+def ladderStack : Nat := 96
+/-- The stack `commit_stack` uses: 3 pushes, its 192-byte frame, `ladder`'s return address and
 stack, or `read_commitment`'s, which it tail-calls from its own entry's RSP. -/
-def commitStackStack : Nat := max (192 + ladderStack) readCommitmentStack
+def commitStackStack : Nat := max (224 + ladderStack) readCommitmentStack
 /-- The stack `read_ood` uses: 2 pushes, its 56-byte frame, the return address and stack of
 `sample_challenges` or `read_scalar`. -/
 def readOodStack : Nat := 80 + max sampleChallengesStack readScalarStack
@@ -135,7 +135,7 @@ def kappasBytes : Nat := 8 * columnCountW
 /-- `LayoutW.placements`' bytes. -/
 def placementsBytes : Nat := placementBytes * columnCountW
 
-/-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 30`. -/
+/-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 32`. -/
 abbrev maxStackLog : Nat := stackCap
 
 section
@@ -338,7 +338,7 @@ def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : T
 
 /-! ## Phase 2 -/
 
-/-- `ladder`'s precondition: its 160-byte result at RDI, apart from the stack its pushes and frame
+/-- `ladder`'s precondition: its 184-byte result at RDI, apart from the stack its pushes and frame
 use. -/
 def LadderPre (m : MachineData) : Prop :=
   let o := reg m .rdi
@@ -367,7 +367,7 @@ def CommitStackPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData)
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m commitStackStack) commitStackStack q) ∧ Saved m m'
 
-/-- `read_ood`'s precondition: the `TState` at RDI represents `s`, `stack_log ≤ 30`, the
+/-- `read_ood`'s precondition: the `TState` at RDI represents `s`, `stack_log ≤ 32`, the
 `EqClaimW` at RDX. -/
 def ReadOodPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := reg m .rdi; let n := readOodStack

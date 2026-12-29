@@ -48,12 +48,12 @@ theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : Mach
   obtain ⟨hS, hstate, hcap, -, -, hw, hinput⟩ := hpre
   have hF : 112 ≤ glueLevelStack := by decide
   obtain ⟨hfmap, hfnw, _⟩ := frame_ok hS hF
-  have hwh := WhirIn.sub (o := 0) (n := 760) hw (by decide)
+  have hwh := WhirIn.sub (o := 0) (n := 808) hw (by decide)
   rw [NativeRustcVm.addr_add_zero] at hwh
   have hwhF := NativeRustcVm.Apart.symm (apart_frame hwh.2 hF hS.2.1)
   have hgs := slot_end hcap
-  have hsz : 760 + 2576 * s.glued.size + 2576 ≤ 13640 := hgs
-  have ho : slotOff s + 32 ≤ stateBytes := by change 760 + 2576 * s.glued.size + 32 ≤ 13640; omega
+  have hsz : 808 + 2600 * s.glued.size + 2600 ≤ 16408 := hgs
+  have ho : slotOff s + 32 ≤ stateBytes := by change 808 + 2600 * s.glued.size + 32 ≤ 16408; omega
   have hsl := WhirIn.sub hw ho
   have hslF := NativeRustcVm.Apart.symm (apart_frame hsl.2 hF hS.2.1)
   have hslotnat : (slot m0 s).toNat = (ptr m0).toNat + slotOff s :=
@@ -63,38 +63,38 @@ theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : Mach
       omega)
   have hla := hinput m0.regs.X1 (by simp)
   have hlaF := NativeRustcVm.Apart.symm (apart_frame hla.1.2 hF hS.2.1)
-  have hala : Apart (ptr m0) 760 m0.regs.X1.toBitVec 24 := by
+  have hala : Apart (ptr m0) 808 m0.regs.X1.toBitVec 24 := by
     have h := hla.2
-    change (ptr m0).toNat + 13640 ≤ m0.regs.X1.toBitVec.toNat ∨
+    change (ptr m0).toNat + 16408 ≤ m0.regs.X1.toBitVec.toNat ∨
       m0.regs.X1.toBitVec.toNat + 24 ≤ (ptr m0).toNat at h
-    change (ptr m0).toNat + 760 ≤ m0.regs.X1.toBitVec.toNat ∨
+    change (ptr m0).toNat + 808 ≤ m0.regs.X1.toBitVec.toNat ∨
       m0.regs.X1.toBitVec.toNat + 24 ≤ (ptr m0).toNat
     omega
   have hsla : Apart (slot m0 s) 32 m0.regs.X1.toBitVec 24 := by
     have h := hla.2
     change (ptr m0).toNat + stateBytes ≤ _ ∨ _ ≤ (ptr m0).toNat at h
     unfold Apart; rw [hslotnat]; omega
-  have hhs : Apart (ptr m0) 760 (slot m0 s) 32 := by
-    unfold Apart; rw [hslotnat]; left; change _ + 760 ≤ _ + (760 + 2576 * _); omega
-  let env0 := Env.ofMachine m0 [(fb m0, 112), (ptr m0, 760)]
+  have hhs : Apart (ptr m0) 808 (slot m0 s) 32 := by
+    unfold Apart; rw [hslotnat]; left; change _ + 808 ≤ _ + (808 + 2600 * _); omega
+  let env0 := Env.ofMachine m0 [(fb m0, 112), (ptr m0, 808)]
   have hwf0 : env0.WF := Env.wf_of ⟨⟨hfmap, hfnw⟩, hwh.1, trivial⟩
     (List.pairwise_pair.mpr hwhF)
   have hm0 : Match env0 entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, rfl,
         fun h ↦ absurd h (by decide), trivial⟩
       (by simp [Sym.eval, fb]) ⟨by simp [Sym.eval]; rfl, trivial⟩ trivial trivial trivial
-  have hl0 : env0.load 1 752 8 = s.glued.size.toUInt64.toBitVec := load_word hstate.glued_len
+  have hl0 : env0.load 1 800 8 = s.glued.size.toUInt64.toBitVec := load_word hstate.glued_len
   have hnat : s.glued.size.toUInt64.toBitVec.toNat = s.glued.size := by
     rw [UInt64.toNat_toBitVec, natCast_toUInt64_toNat]
-    change s.glued.size < 5 at hcap
+    change s.glued.size < 6 at hcap
     omega
-  have hbr : (SBool.and (.not (.cmp .ult .W64 (.load 1 752 8) (.lit 4)))
-      (.not (.cmp .eq .W64 (.load 1 752 8) (.lit 4)))).eval env0 = false := by
+  have hbr : (SBool.and (.not (.cmp .ult .W64 (.load 1 800 8) (.lit 5)))
+      (.not (.cmp .eq .W64 (.load 1 800 8) (.lit 5)))).eval env0 = false := by
     sym_simp
     rw [hl0, bv_ult_toNat, bv_beq_toNat, hnat]
-    change s.glued.size < 5 at hcap
-    change (!decide (s.glued.size < 4) && !decide (s.glued.size = 4)) = false
-    rcases Nat.lt_or_eq_of_le (show s.glued.size ≤ 4 by omega) with hlt | heq
+    change s.glued.size < 6 at hcap
+    change (!decide (s.glued.size < 5) && !decide (s.glued.size = 5)) = false
+    rcases Nat.lt_or_eq_of_le (show s.glued.size ≤ 5 by omega) with hlt | heq
     · simp [hlt]
     · simp [heq]
   have hk0 := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -113,7 +113,7 @@ theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : Mach
     exact agree_of_sameOutside hsame fun j hj _ ↦
       not_inRange_apart hw.1.2 hfnw (apart_frame hw.2 hF hS.2.1) hj
   have hstate1 := hstate.agree hkeep0
-  let env1 := Env.ofMachine st1.data [(fb m0, 112), (ptr m0, 760), (slot m0 s, 32),
+  let env1 := Env.ofMachine st1.data [(fb m0, 112), (ptr m0, 808), (slot m0 s, 32),
     (m0.regs.X1.toBitVec, 24)]
   have hwf1 : env1.WF := Env.wf_of ⟨⟨fun i hi ↦ hf1.kept _ (hfmap i hi), hfnw⟩,
     hf1.readable hwh.1, hf1.readable hsl.1, hf1.readable hla.1.1, trivial⟩
@@ -129,16 +129,16 @@ theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : Mach
         unfold slotBaseS
         sym_simp
         rw [show (BitVec.ofInt 64 (0 : Int)) = 0#64 by decide, BitVec.add_zero]
-        change st1.data.regs.X21.toBitVec * 2576#64 + ptr m0 = slot m0 s + BitVec.ofInt 64 (-760)
+        change st1.data.regs.X21.toBitVec * 2600#64 + ptr m0 = slot m0 s + BitVec.ofInt 64 (-808)
         rw [hx21, hc]
         unfold slot slotOff off
-        change _ = ptr m0 + BitVec.ofNat 64 (760 + 2576 * s.glued.size) + (-760#64)
+        change _ = ptr m0 + BitVec.ofNat 64 (808 + 2600 * s.glued.size) + (-808#64)
         rw [BitVec.ofNat_add, BitVec.ofNat_mul]
         bv_omega, trivial⟩
   have hk1 := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at hk1 run_b1 hwf1 hpc1 hm1' fun st2 hm2 hpc2 ↦ ?_
   have hfoot : Foot env1 (after b1 headerS) (ptr m0) stateBytes (HeaderBytes s) :=
-    foot_two (r₀ := 1) (r₁ := 2) (o₀ := 0) (o₁ := slotOff s) (lo₀ := 752) (hi₀ := 760)
+    foot_two (r₀ := 1) (r₁ := 2) (o₀ := 0) (o₁ := slotOff s) (lo₀ := 800) (hi₀ := 808)
       (lo₁ := 0) (hi₁ := 32) rfl rfl (Nat.add_zero _).symm hslotnat
       (by rw [after_eq run_b1]; decide) (by decide) ho
       (fun j hj ↦ by unfold HeaderBytes; omega)
@@ -150,7 +150,7 @@ theorem head_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0) {R : Mach
   obtain ⟨hla0, hla1, hla2⟩ := NativeRustcVm.ewAt_iff.mp hlaat
   obtain ⟨hc0, hc1, hc2⟩ := NativeRustcVm.ewAt_iff.mp hstate1.claim
   have rlen : WordAt st2.data.dmem (off (ptr m0) gluedOff) (s.glued.size + 1).toUInt64 := by
-    have hh := Match.wordAt_write hm2 (r := 1) (o := 752) rfl (by decide)
+    have hh := Match.wordAt_write hm2 (r := 1) (o := 800) rfl (by decide)
       (v := .bin .add .W64 (.reg .X21) (.lit 1)) (by decide)
     sym_simp at hh
     rw [show env1.regs .X21 = s.glued.size.toUInt64.toBitVec from congrArg UInt64.toBitVec hx21] at hh

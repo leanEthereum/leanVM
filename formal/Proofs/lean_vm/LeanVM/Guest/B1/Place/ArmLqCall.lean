@@ -41,7 +41,7 @@ open LeanVM.Protocol.Verifier (gen)
 public section
 
 /-- **A frame of the arm naming an entry of `lqTable` is a level's `level_queries` dispatch.** -/
-theorem arm_lq_call {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
+theorem arm_lq_call {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {c' : Call}
     (hc : c' ∈ (headFrames (osCfgR m ri)).map (Main.mkCall σ) ++
       ((osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2).flatMap OsLvK.calls ++
@@ -119,7 +119,7 @@ theorem lqTable_q992 : ∀ e ∈ lqTable, e.2.1 ≤ 992 := by decide +kernel
 rate's selector and the window table, a frame naming the entry `e` of `lqTable` has, as its queries argument, cells
 whose records decode positions of `e`'s depths and name path windows, and as its tables argument the arm's. -/
 theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
-    {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {fn : Fn}
+    {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {fn : Fn}
     (hf : coreProgram.find? (openStackedName m) = some fn) {σ : Val} {rets : List E}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (hwt : WinTabs rd (σ (.n osTabs)))
     (hh : Stmt.HoldsList C rd σ fn.body False (· = rets)) {es : List Ev} {vs : List V}

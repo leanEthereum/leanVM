@@ -47,7 +47,7 @@ structure AtB23 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
     (m0 st : MachineData) : Prop where
   ok : Ok m0 st 8
   ts : TStateAt st.dmem (tA m0) a (sq s).2
-  challenge : NativeRustcVm.EWAt st.dmem (off (fb m0) 344) (sq s).1
+  challenge : NativeRustcVm.EWAt st.dmem (off (fb m0) 368) (sq s).1
   fw : FW st.dmem m0 (fwSq m0)
   r12 : reg st .r12 = clA m0
   r13 : (reg st .r13).toNat = cntOf layout cs
@@ -58,7 +58,7 @@ structure AtB23 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
 
 /-- The last claim's environment: the claims from `R14`. -/
 abbrev tailEnv (m0 st : MachineData) (ret : BitVec 64) : Env :=
-  frameEnv m0 st 560 [(off (clA m0) 8, 144640)] (fun _ ↦ 0) ret
+  frameEnv m0 st 608 [(off (clA m0) 8, 144640)] (fun _ ↦ 0) ret
 
 end
 
@@ -212,7 +212,7 @@ theorem tail_b15 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
       (hk1 .r13 (by simp)) ▸ hA.r13⟩
   simp only [PcOk] at hpc1
   rw [eval_even] at hpc1
-  have h15 : ((Sym.reg .rbp).eval (frameEnv m0 st.data 560 [] (fun _ ↦ 0)
+  have h15 : ((Sym.reg .rbp).eval (frameEnv m0 st.data 608 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b15Offset + b15.length)).toBitVec)).toNat = cs.size := hA.cb.rbp
   rw [h15] at hpc1
   by_cases he : cs.size % 2 = 0

@@ -11,18 +11,18 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.EachRowOfFinalLevel
 
 @[expose] public section
 
-abbrev frameBytes : Nat := 2496
+abbrev frameBytes : Nat := 2512
 
 def entryS : SState := init [(frameBytes, true)] (.ptr 0 frameBytes)
 def setupS : SState := init [(frameBytes, true), (24, false)] (.ptr 0 0) [(.X25, .ptr 1 0)]
 def frameS : SState := init [(frameBytes, true)] (.ptr 0 0)
 def regsS : SState := init [] .sp
 def queryS : SState := init [(frameBytes, true), (8, false)] (.ptr 0 0) [(.X22, .ptr 1 0)]
-def tableS : SState := init [(frameBytes, true), (504, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
+def tableS : SState := init [(frameBytes, true), (536, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
 
 def slots : List (Nat × XReg) :=
-  [(2400, .X29), (2408, .X30), (2416, .X28), (2424, .X27), (2432, .X26), (2440, .X25),
-    (2448, .X24), (2456, .X23), (2464, .X22), (2472, .X21), (2480, .X20), (2488, .X19)]
+  [(2416, .X29), (2424, .X30), (2432, .X28), (2440, .X27), (2448, .X26), (2456, .X25),
+    (2464, .X24), (2472, .X23), (2480, .X22), (2488, .X21), (2496, .X20), (2504, .X19)]
 
 end
 

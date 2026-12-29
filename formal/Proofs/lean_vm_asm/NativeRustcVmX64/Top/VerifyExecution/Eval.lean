@@ -163,7 +163,7 @@ theorem callEval (hp : Placed code k)
           refine ⟨⟨Mapped.keeps g.mB hC.frame.kept, ?_⟩, ?_⟩ <;>
             simp only [NativeRustcX64.Apart, NativeRustcX64.NoWrap, hsb] <;> omega
       · have hsize : (bytecodePointOff + 8) + 24 * bus.bytecodePoint.size ≤ 801568 := by
-          rw [show bytecodePointOff + 8 = 149936 by decide +kernel]
+          rw [show bytecodePointOff + 8 = 149984 by decide +kernel]
           omega
         exact ⟨hC.readable g (by decide +kernel) hsize, hC.offStack g (by decide +kernel) hsize (by decide +kernel)⟩
       · exact ⟨hC.readable g (o := workLowOff) (n := 196608) (by decide) (by decide),
@@ -176,9 +176,9 @@ theorem callEval (hp : Placed code k)
       all_goals
         as_aux_lemma =>
           simp only [NativeRustcX64.Apart, h8n, hfo 48 (by decide),
-            show bytecodePointOff + 8 = 149936 by decide +kernel,
-            hwo 149936 (by decide), workLowOff, workScaledOff,
-            hwo 538880 (by decide), hwo 735488 (by decide)]
+            show bytecodePointOff + 8 = 149984 by decide +kernel,
+            hwo 149984 (by decide), workLowOff, workScaledOff,
+            hwo 541408 (by decide), hwo 738016 (by decide)]
           clear * - hwN hwS hbS hwb hbN hF h8 hsz
           omega
   refine call_then hpc1 hpe hpre fun st2 hpc2 hrsp2 hpost ↦ ?_

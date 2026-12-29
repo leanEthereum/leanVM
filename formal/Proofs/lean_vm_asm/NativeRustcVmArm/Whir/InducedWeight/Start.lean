@@ -20,7 +20,7 @@ theorem finish (hp : Placed code k) {m : MachineData} (hpre : InducedWeightPre m
   have hS := hpre.1
   have hout := hpre.2.2.2.2.2
   let out := m.regs.X0.toBitVec
-  let e := Env.ofMachine s.data [(fb m, 1296), (out, 32)]
+  let e := Env.ofMachine s.data [(fb m, 1360), (out, 32)]
   obtain ⟨hm, hn, -⟩ := frame_ok hS stk.1
   have wf : e.WF := Env.wf_of ⟨⟨fun i hi ↦ h.fr.kept _ (hm i hi), hn⟩, h.fr.readable hout.1, trivial⟩
     (List.pairwise_pair.mpr (apart_frame hout.2 stk.1 hS.2.1).symm)
@@ -72,17 +72,17 @@ theorem start (hp : Placed code k) {m : MachineData} (hpre : InducedWeightPre m)
     (fun w hw ↦ ⟨(hb3.2 w hw).1, (hb3.2 w hw).2.2.2⟩)
   have hk01 := block_keep wf mat1 rfl hS (o := 0) (lo := 8) (hi := 72) region0 (by decide) (by decide)
     (fun w hw ↦ ⟨(hb3.2 w hw).1, .inl (by have := (hb3.2 w hw).2.1; omega)⟩)
-  have hk01' := block_keep wf mat1 rfl hS (o := 0) (lo := 80) (hi := 576) region0 (by decide) (by decide)
+  have hk01' := block_keep wf mat1 rfl hS (o := 0) (lo := 80) (hi := 608) region0 (by decide) (by decide)
     (fun w hw ↦ by
       obtain ⟨hr, _, h, _⟩ := hb3.2 w hw
       exact ⟨hr, h.elim (fun hr ↦ Or.inr (by omega)) (fun hr ↦ Or.inl (by omega))⟩)
-  have hpow : C m s1.data 1088 (tot m 0).2 := by
-    have hw := KeccakGkr.Match.ewAt_write mat1 (r := 0) (o := 1088) rfl (by decide)
+  have hpow : C m s1.data 1152 (tot m 0).2 := by
+    have hw := KeccakGkr.Match.ewAt_write mat1 (r := 0) (o := 1152) rfl (by decide)
       (v0 := .lit 1) (v1 := .lit 0) (v2 := .lit 0) (by decide) (by decide) (by decide)
     unfold tot; rw [indTot_zero]; exact hw
   simp only [PcOk] at pc1
   sym_simp at pc1
-  rw [show (Env.ofMachine s.data [(fb m, 1296)]).regs .X24 = m.regs.X3.toBitVec from congrArg UInt64.toBitVec h.qn,
+  rw [show (Env.ofMachine s.data [(fb m, 1360)]).regs .X24 = m.regs.X3.toBitVec from congrArg UInt64.toBitVec h.qn,
     toBitVec_beq_zero] at pc1
   by_cases hz : m.regs.X3 = 0
   · have pc16 : s1.pc = Host.addrOf (k + b16Offset) := by
@@ -112,36 +112,36 @@ theorem start (hp : Placed code k) {m : MachineData} (hpre : InducedWeightPre m)
     have hx25 : s1.data.regs.X25.toBitVec = a m 80 := (mat1.regs .X25 _ rfl).trans h.tp
     have hx23 : s1.data.regs.X23 = m.regs.X2 := (UInt64.toBitVec_inj.mp (mat1.regs .X23 _ rfl)).trans h.qp
     have hx24 : s1.data.regs.X24 = m.regs.X3 := (UInt64.toBitVec_inj.mp (mat1.regs .X24 _ rfl)).trans h.qn
-    have ht : s1.data.regs.X22.toBitVec.ult 32#64 = true := by
-      rw [hx22, toBitVec_ult_ofNat (n := 32) (by decide), natCast_toUInt64_toNat (by have := h.size; omega)]
+    have ht : s1.data.regs.X22.toBitVec.ult 34#64 = true := by
+      rw [hx22, toBitVec_ult_ofNat (n := 34) (by decide), natCast_toUInt64_toNat (by have := h.size; omega)]
       exact decide_eq_true (by have := h.size; omega)
     refine exec_at (inf hp b4_in_code (by simp [b4])) run_b4 wf1 pc4 mt1 fun s2 mat2 pc2 ↦ ?_
     have hb4 := after_eq run_b4 ▸ b4_keeps
     have hf2 := block_fr hS hf1 mt1 mat2 wf1 rfl hb4.1 (o := 0) region0 (by decide) (by decide)
       (fun w hw ↦ ⟨(hb4.2 w hw).1, (hb4.2 w hw).2.2.2⟩)
-    have hk12 := block_keep wf1 mat2 rfl hS (o := 0) (lo := 56) (hi := 1296) region0 (by decide) (by decide)
+    have hk12 := block_keep wf1 mat2 rfl hS (o := 0) (lo := 56) (hi := 1360) region0 (by decide) (by decide)
       (fun w hw ↦ ⟨(hb4.2 w hw).1, .inr (by have := (hb4.2 w hw).2.2.2; omega)⟩)
     have hkOut := block_keep wf1 mat2 rfl hS (o := 0) (lo := 8) (hi := 16) region0 (by decide) (by decide)
       (fun w hw ↦ ⟨(hb4.2 w hw).1, .inl (by have := (hb4.2 w hw).2.1; omega)⟩)
     have hkPt := block_keep wf1 mat2 rfl hS (o := 0) (lo := 24) (hi := 32) region0 (by decide) (by decide)
       (fun w hw ↦ ⟨(hb4.2 w hw).1, (hb4.2 w hw).2.2.1.elim (fun h ↦ .inr (by omega)) (fun h ↦ .inl (by omega))⟩)
-    have w16 : W m s2.data 16 (UInt64.ofBitVec (a m 584)) := by
-      have hw := Match.wordAt_write mat2 (r := 0) rfl (o := 16) (by decide) (v := .ptr 0 584) (by decide)
+    have w16 : W m s2.data 16 (UInt64.ofBitVec (a m 616)) := by
+      have hw := Match.wordAt_write mat2 (r := 0) rfl (o := 16) (by decide) (v := .ptr 0 616) (by decide)
       sym_simp at hw; exact hw
     have w32 : W m s2.data 32 (table m).size.toUInt64 := by
       have hw := Match.wordAt_write mat2 (r := 0) rfl (o := 32) (by decide)
-        (v := .ite (.cmp .ult .W64 (.reg .X22) (.lit 32)) (.reg .X22) (.lit 0)) (by decide)
+        (v := .ite (.cmp .ult .W64 (.reg .X22) (.lit 34)) (.reg .X22) (.lit 0)) (by decide)
       sym_simp at hw
       change NativeRustcVm.WordAt s2.data.dmem (a m 32)
-        (UInt64.ofBitVec (if s1.data.regs.X22.toBitVec.ult 32#64 = true then s1.data.regs.X22.toBitVec else 0#64)) at hw
+        (UInt64.ofBitVec (if s1.data.regs.X22.toBitVec.ult 34#64 = true then s1.data.regs.X22.toBitVec else 0#64)) at hw
       rw [ht, ite_eq_left rfl, UInt64.ofBitVec_toBitVec, hx22] at hw
       exact hw
     have w40 : W m s2.data 40 (UInt64.ofBitVec (a m 80)) := by
       have hw := Match.wordAt_write mat2 (r := 0) rfl (o := 40) (by decide)
-        (v := .ite (.cmp .ult .W64 (.reg .X22) (.lit 32)) (.reg .X25) (.lit 8)) (by decide)
+        (v := .ite (.cmp .ult .W64 (.reg .X22) (.lit 34)) (.reg .X25) (.lit 8)) (by decide)
       sym_simp at hw
       change NativeRustcVm.WordAt s2.data.dmem (a m 40)
-        (UInt64.ofBitVec (if s1.data.regs.X22.toBitVec.ult 32#64 = true then s1.data.regs.X25.toBitVec else 8#64)) at hw
+        (UInt64.ofBitVec (if s1.data.regs.X22.toBitVec.ult 34#64 = true then s1.data.regs.X25.toBitVec else 8#64)) at hw
       simp only [ht, ↓reduceIte, hx25] at hw
       exact hw
     have w48 : W m s2.data 48 (UInt64.ofBitVec (qa m (count m))) := by
@@ -157,8 +157,8 @@ theorem start (hp : Placed code k) {m : MachineData} (hpre : InducedWeightPre m)
         hkPt.word (by decide) (by decide) (hk01.word (by decide) (by decide) h.pp), w32, w40, w48,
         hk12.word (by decide) (by decide) (hk01.word (by decide) (by decide) h.lp),
         hk12.word (by decide) (by decide) (hk01.word (by decide) (by decide) h.pn), h.size,
-        hk12.pairs (by decide) (by change 80 + 16 * (table m).size ≤ 1296; have := h.size; omega)
-          (hk01'.pairs (by decide) (by change 80 + 16 * (table m).size ≤ 576; have := h.size; omega) h.items)⟩
+        hk12.pairs (by decide) (by change 80 + 16 * (table m).size ≤ 1360; have := h.size; omega)
+          (hk01'.pairs (by decide) (by change 80 + 16 * (table m).size ≤ 608; have := h.size; omega) h.items)⟩
     refine Eventually.done _ (.inr ⟨pc2.trans (hp.label (j := b7Offset) label_4_at), hf2, hf, hc, ?_, ?_,
       hk12.ew (by decide) (by decide) hpow⟩)
     · exact (mat2.regs .X23 _ rfl).trans ((congrArg UInt64.toBitVec hx23).trans (BitVec.add_zero _).symm)

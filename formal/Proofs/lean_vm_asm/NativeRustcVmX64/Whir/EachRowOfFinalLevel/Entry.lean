@@ -55,7 +55,7 @@ private theorem entry_env (h : EachRowFinalPre a q rows mu m0) {ret : BitVec 64}
 
 private theorem start_locals (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     {m : MachineData} (hf : FR m0 8 m) (hs : FrameWords m0 m.dmem (entryWords m0))
-    (hbx : reg m .rbx = stackArg m0 0) (h14 : reg m .r14 = reg m0 .rdx) (h15 : reg m .r15 = loc m0 1936)
+    (hbx : reg m .rbx = stackArg m0 0) (h14 : reg m .r14 = reg m0 .rdx) (h15 : reg m .r15 = loc m0 1952)
     {R : MachineState → Prop}
     (cont : ∀ m', Iter rows mu m0 0 m' → Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b2Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b1Offset)⟩ := by
@@ -120,7 +120,7 @@ private theorem start_locals (h : EachRowFinalPre a q rows mu m0) (hp : Placed c
     · have hpos : p.1 ∈ [48, 56, 64, 72, 80] := by
         simp only [entryWords, List.mem_cons, List.not_mem_nil, or_false] at h
         rcases h with rfl | rfl | rfl | rfl | rfl <;> simp
-      have hlen : p.1 + 8 ≤ F + 8 := by have : F = 2496 := rfl; simp at hpos; omega
+      have hlen : p.1 + 8 ≤ F + 8 := by have : F = 2512 := rfl; simp at hpos; omega
       exact NativeRustcVmX64.Arrays.wordAt_keep hcert (r := 0) rfl hlen (hnone _ hpos) (hs p h)
   have hpc' : st.pc = Host.addrOf (k + b2Offset) := by simpa only [PcOk, Nat.add_assoc, b1_next] using hpc
   obtain ⟨dm, pc⟩ := st
@@ -154,30 +154,30 @@ theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
       rw [hl.stack_iff]
       rw [hl.base] at h1 h2
       have := hl.sp; have := hl.le; omega
-  have hdi : reg st.data .rdi = loc m0 1936 :=
-    (rv hm' (v := .ptr 0 1936) rfl).trans (EachRow.eval_ptr0 1936)
+  have hdi : reg st.data .rdi = loc m0 1952 :=
+    (rv hm' (v := .ptr 0 1952) rfl).trans (EachRow.eval_ptr0 1952)
   have hdx : (reg st.data .rdx).toNat = 512 := by rw [rv hm' (v := .lit 512) rfl]; rfl
-  have hin := hf.whirIn_frame hl (o := 1936) (c := 512) (N' := 0) (by decide) (by decide) (by decide)
+  have hin := hf.whirIn_frame hl (o := 1952) (c := 512) (N' := 0) (by decide) (by decide) (by decide)
   have hP : MemsetPre st.data := by
     unfold MemsetPre
     rw [hdi, hdx]
     refine ⟨hf.stackOk hl (by decide), hin.1.1, hin.1.2, ?_⟩
     rw [hf.rsp0]
     simpa only [loc, off_zero] using
-      local_apart hl (l := 1936) (n := 512) (r := 0) (c := 8) (by decide) (by decide) (.inr (by decide))
+      local_apart hl (l := 1952) (n := 512) (r := 0) (c := 8) (by decide) (by decide) (.inr (by decide))
   have hbx : reg st.data .rbx = stackArg m0 0 :=
-    (rv hm' (v := .load 0 2504 8) rfl).trans (EachRow.load_arg (F := F) 0 (fun _ _ ↦ rfl))
+    (rv hm' (v := .load 0 2520 8) rfl).trans (EachRow.load_arg (F := F) 0 (fun _ _ ↦ rfl))
   refine call_then hpc hms hP fun u hpc' hsp' ⟨_, _, hso, hsv⟩ ↦ ?_
-  have hs : SameOutside st.data.dmem u.data.dmem (EachRow.Hit m0 F N 1936 2448) :=
-    EachRow.hit_of_call hl (by decide) (by decide) hf.rsp0 (N' := 0) (by decide) le_rfl (by decide : 1936 + 512 ≤ 2448)
-      fun p hp ↦ hso p fun he ↦ hp (.inl ⟨⟨loc m0 1936, 512⟩, by simp, by rwa [hdi, hdx] at he⟩)
+  have hs : SameOutside st.data.dmem u.data.dmem (EachRow.Hit m0 F N 1952 2464) :=
+    EachRow.hit_of_call hl (by decide) (by decide) hf.rsp0 (N' := 0) (by decide) le_rfl (by decide : 1952 + 512 ≤ 2464)
+      fun p hp ↦ hso p fun he ↦ hp (.inl ⟨⟨loc m0 1952, 512⟩, by simp, by rwa [hdi, hdx] at he⟩)
   have hf' : FR m0 8 u.data := hf.call hl (by decide) (by decide) hsp' hsv hs (by decide)
   have hl' : FrameWords m0 u.data.dmem (entryWords m0) := by
     intro p hp
     simp only [entryWords, List.mem_cons, List.not_mem_nil, or_false] at hp
-    have save (o : Nat) (r : Reg64) (ho : 8 ≤ o) (hf : o + 8 ≤ 1936)
+    have save (o : Nat) (r : Reg64) (ho : 8 ≤ o) (hf : o + 8 ≤ 1952)
         (hw : StoreWord (after b0 entryS) (o, .reg r)) : saved m0 u.data.dmem o (reg m0 r) := by
-      have hlen : o + 8 ≤ F + 8 + A := by have : F = 2496 := rfl; omega
+      have hlen : o + 8 ≤ F + 8 + A := by have : F = 2512 := rfl; omega
       have hv : saved m0 st.data.dmem o (reg m0 r) :=
         NativeRustcVmX64.Transcript.wordAt_write hcert (r := 0) (o := o) (v := .reg r)
           (sz := F + 8 + A) (b := fb m0) rfl hlen hw
@@ -194,7 +194,7 @@ theorem entry (hp : Placed code k) (h : EachRowFinalPre a q rows mu m0)
   subst pc
   exact start_locals h hp hf' hl' ((hsv.1 .rbx rfl).trans hbx)
     ((hsv.1 .r14 rfl).trans (rv hm' (v := .reg .rdx) rfl))
-    ((hsv.1 .r15 rfl).trans ((rv hm' (v := .ptr 0 1936) rfl).trans (EachRow.eval_ptr0 1936))) cont
+    ((hsv.1 .r15 rfl).trans ((rv hm' (v := .ptr 0 1952) rfl).trans (EachRow.eval_ptr0 1952))) cont
 
 end
 end NativeRustcVmX64.Whir.EachRowOfFinalLevel

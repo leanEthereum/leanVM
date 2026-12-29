@@ -187,7 +187,7 @@ structure LayoutLite where
 theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) :
     buildLayoutLite bytecode logMemory tableRows =
       (buildLayout bytecode logMemory tableRows).map layoutLite := by
-  unfold buildLayoutLite layoutOfLength buildLayout minLogMem maxLogMem
+  unfold buildLayoutLite layoutOfLength buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode
   cases log2Strict bytecode.length with
   | none => rfl
   | some logLength =>

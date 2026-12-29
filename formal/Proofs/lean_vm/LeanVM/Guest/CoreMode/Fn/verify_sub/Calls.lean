@@ -206,7 +206,7 @@ theorem vkQ_step (hr : r.Ok) :
   have e9 := params_get hpar (k := 9) (by decide) rfl
   obtain ⟨W⟩ := vs_valsI hr hI hIt
   have := W.hτ9
-  have := W.hτ24
+  have := W.hτ25
   refine ⟨W.gT, W.hs.getD 5 0, ?_, ?_, W.hτ9, by show _ ≤ 28; omega, W.hroomK⟩
   · rw [e1, e9]; exact W.hc3
   · rw [e2]; exact W.hτg

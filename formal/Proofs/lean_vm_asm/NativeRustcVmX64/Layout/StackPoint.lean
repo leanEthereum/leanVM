@@ -11,7 +11,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.StackPoint.Names
 **`stackPoint_spec`**: rustc's `stack_point(p, point, stack_log, out)`, placed anywhere in the
 program, meets `StackPointPre`/`StackPointPost` (`NativeRustcVmX64.Spec.Ring`) given
 `selector_point`'s contract. The prologue (`b0`) pushes R15, R14, R12, RBX, RAX, computes
-`n = |point| + (stack_log - vc)` and returns RAX = `0` past `66` (`b10`). Else `b1` keeps
+`n = |point| + (stack_log - vc)` and returns RAX = `0` past `68` (`b10`). Else `b1` keeps
 `out + 16|point|` in RAX, and the point is copied into `out` (`Copy`): two elements a turn (`b4`, the
 loop `b5`, `Pair`), then the odd one (`b7`); `b8` calls `selector_point(index >> vc,
 out + 16|point|, tail)`, and `b9`, `b10` return RAX = `1`, RDX = `n`.
@@ -62,7 +62,7 @@ structure Facts (m0 : MachineData) : Prop where
 theorem Facts.of_pre {m0 : MachineData} (h : StackPointPre m0) : Facts m0 :=
   ⟨h.1, h.2.1.1, h.2.1.2, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
 
-theorem Facts.onw {m0 : MachineData} (hF : Facts m0) : (out m0).toNat + 1584 ≤ 2 ^ 64 := hF.or.2
+theorem Facts.onw {m0 : MachineData} (hF : Facts m0) : (out m0).toNat + 1632 ≤ 2 ^ 64 := hF.or.2
 theorem Facts.pnw {m0 : MachineData} (hF : Facts m0) : (pt m0).toNat + 24 * len m0 ≤ 2 ^ 64 :=
   hF.pr.2
 
@@ -152,7 +152,7 @@ theorem Facts.wf3 {m0 st : MachineData} (hF : Facts m0) (hk : Kept m0.dmem st.dm
   have hoo := hF.oo
   have hpo := hF.po
   have hap := hF.apart
-  have hoB : outB = 1584 := rfl
+  have hoB : outB = 1632 := rfl
   unfold OffStack NativeRustcX64.Apart at hoo hpo
   unfold NativeRustcX64.Apart at hap
   rw [hoB] at hoo hap
@@ -194,9 +194,9 @@ structure Ready (m0 : MachineData) (st : MachineData) : Prop where
   rbx : reg st .rbx = BitVec.ofNat 64 (nn m0)
   rax : reg st .rax = out m0 + BitVec.ofNat 64 (24 * len m0)
   copied : EWsAt st.dmem (out m0) (ptl m0)
-  fit : nn m0 ≤ 66
+  fit : nn m0 ≤ 68
 
-theorem Copy.ready {m0 st : MachineData} (hc : Copy m0 (len m0) st) (hfit : nn m0 ≤ 66) :
+theorem Copy.ready {m0 st : MachineData} (hc : Copy m0 (len m0) st) (hfit : nn m0 ≤ 68) :
     Ready m0 st :=
   ⟨hc.body, hc.regs.rsi, hc.regs.rdi, hc.regs.r8, hc.regs.rbx, hc.rax, by
     have := hc.copied
@@ -232,10 +232,10 @@ theorem nS_toNat [Labels] (env : Env) : (nS.eval env).toNat =
   show (BinOp.apply .add .W64 (tlS.eval env) (env.regs .rcx)).toNat = _
   rw [Arrays.add_eval, BitVec.toNat_add, tlS_toNat]
 
-/-- `b0`'s check: the stack point's length is at most `66` (for a point below `64`). -/
+/-- `b0`'s check: the stack point's length is at most `68` (for a point below `64`). -/
 theorem okS_eval [Labels] (env : Env) (hl : (env.regs .rcx).toNat < 64) :
     okS.eval env = decide ((env.regs .rcx).toNat +
-      ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 66) := by
+      ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 68) := by
   have hN := nS_toNat env
   simp only [okS, SBool.eval]
   refine (merge_bits _ _ _ _).trans ?_
@@ -243,12 +243,12 @@ theorem okS_eval [Labels] (env : Env) (hl : (env.regs .rcx).toNat < 64) :
   have ha := (env.regs .r8).isLt
   by_cases hw : (env.regs .r8).toNat - (env.regs .rdi).toNat + (env.regs .rcx).toNat < 2 ^ 64
   · rw [Nat.mod_eq_of_lt hw]
-    by_cases h66 : (env.regs .rcx).toNat + ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 66
-    · simp [h66]; omega
-    · simp [h66]; omega
-  · have h66 : ¬(env.regs .rcx).toNat + ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 66 := by
+    by_cases h68 : (env.regs .rcx).toNat + ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 68
+    · simp [h68]; omega
+    · simp [h68]; omega
+  · have h68 : ¬(env.regs .rcx).toNat + ((env.regs .r8).toNat - (env.regs .rdi).toNat) ≤ 68 := by
       omega
-    simp [h66]
+    simp [h68]
     omega
 
 /-- `b1`'s test: `len = 0`. -/
@@ -347,7 +347,7 @@ theorem stepPair (hp : Placed code k) {m0 : MachineData} (hF : Facts m0)
   obtain ⟨hk, hkc, hw, hv0, hv1, hv2, hv3, hv4, hv5, h14, h10, hzf⟩ := after_eq run_b5 ▸ b5_facts
   have e1 := regs_eq_of hm hm1 hkc
   have hb1 := body_of_store (r := 1) hb hwf hm hm1 hk le_rfl rfl hw
-    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * i + 48 ≤ 1584; omega))
+    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * i + 48 ≤ 1632; omega))
     (fun p hp ↦ (slots_ok p hp).2)
   have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (24 * i)) 48 q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq ↦
@@ -399,7 +399,7 @@ theorem stepPair (hp : Placed code k) {m0 : MachineData} (hF : Facts m0)
       omega
 
 /-- **The odd element** (`b7`): `point[len - 1]` copied, on to `.L8`. -/
-theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 66)
+theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 68)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b7Offset)) (hc : Copy m0 (len m0 - 1) st.data)
     (hl : 1 ≤ len m0) (hr10 : reg st.data .r10 = BitVec.ofNat 64 (len m0 - 1)) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b8Offset) ∧ Ready m0 s.data) st := by
@@ -440,7 +440,7 @@ theorem odd (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) (hfit : nn m
   obtain ⟨hk2, hkr, hw, hv0, hv1, hv2⟩ := after_eq run_b7b ▸ b7b_facts
   have e2 := regs_eq_of hm2 hm3 hkr
   have hb2 := body_of_store (r := 1) hb1 hwf2 hm2 hm3 hk2 le_rfl rfl hw
-    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * (len m0 - 1) + 24 ≤ 1584; omega))
+    (fun p h ↦ NativeRustcVm.InRange.of_sub h hF.or.2 (by show 24 * (len m0 - 1) + 24 ≤ 1632; omega))
     (fun p hp ↦ (slots_ok p hp).2)
   have hws : ∀ q, ¬InRange (out m0 + BitVec.ofNat 64 (24 * (len m0 - 1))) 24 q →
       st2.data.dmem.get? q = st1.data.dmem.get? q := fun q hq ↦
@@ -538,7 +538,7 @@ theorem tail (hp : Placed code k)
     rw [h1, h2]
   have htl : (reg st1.data .rdx).toNat = tl m0 := by
     rw [hrdx, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
-  have hoB : outB = 1584 := rfl
+  have hoB : outB = 1632 := rfl
   have e3 := NativeRustcVm.toNat_add_ofNat (a := out m0) (i := 24 * len m0) (by omega)
   have hpre : SelectorPointPre st1.data := by
     refine ⟨Transcript.stackOk_callee hS hk1 hrsp1 (by decide), ?_, ?_⟩
@@ -628,7 +628,7 @@ theorem tail (hp : Placed code k)
 /-- **The copy** (`b2`-`b7`) from `.L8`'s complement: `len ≥ 1` copied, on to the selector. -/
 theorem copyAll (hp : Placed code k)
     (hsel : Spec (Labels.label NativeRustcVmX64.Vm.SelectorPoint.entryLabel) SelectorPointPre SelectorPointPost)
-    {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 66) {st : MachineState}
+    {m0 : MachineData} (hF : Facts m0) (hfit : nn m0 ≤ 68) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackPoint.b2Offset)) (hc : Copy m0 0 st.data) (hl : 1 ≤ len m0) :
     Eventually (step1 Host.exe) (Post m0) st := by
   have hS := hF.stack
@@ -728,14 +728,14 @@ theorem stackPoint_spec (hp : Placed code k)
     apply BitVec.eq_of_toNat_eq
     rw [nS_toNat, BitVec.toNat_ofNat]
     exact congrArg (· % 2 ^ 64) (Nat.add_comm _ _)
-  have hok : okS.eval (frameEnv m0 m0 48) = decide (nn m0 ≤ 66) := okS_eval _ hlen
+  have hok : okS.eval (frameEnv m0 m0 48) = decide (nn m0 ≤ 68) := okS_eval _ hlen
   simp only [PcOk, NativeRustcVmX64.Vm.StackPoint.b0_length] at hpc0
   obtain ⟨hy, hn⟩ := pc_cond hpc0
   have hy' : (!(okS.eval (frameEnv m0 m0 48))) = true → _ := hy
   have hn' : ¬(!(okS.eval (frameEnv m0 m0 48))) = true → _ := hn
   rw [hok] at hy' hn'
-  by_cases h66 : nn m0 ≤ 66
-  · have hpc1 := hn' (by simp [h66])
+  by_cases h68 : nn m0 ≤ 68
+  · have hpc1 := hn' (by simp [h68])
     have hr : Regs m0 st0.data := ⟨e0 .rcx (by simp), e0 .rdx (by simp), e0 .rsi (by simp),
       e0 .rdi (by simp), by
         rw [show reg st0.data .r8 = _ from hm0.regs .r8 _ h8]
@@ -765,12 +765,12 @@ theorem stackPoint_spec (hp : Placed code k)
     rw [zero_eval _ (n := len m0) (congrArg BitVec.toNat hr.rcx)] at hy2 hn2
     by_cases hl0 : len m0 = 0
     · exact tail hp hsel hF ((hy2 (by simp [hl0])).trans (hp.label NativeRustcVmX64.Vm.StackPoint.label_8_at))
-        (Copy.ready (by rw [hl0]; exact hc1) h66)
-    · exact copyAll hp hsel hF h66 ((hn2 (by simp [hl0])).trans
+        (Copy.ready (by rw [hl0]; exact hc1) h68)
+    · exact copyAll hp hsel hF h68 ((hn2 (by simp [hl0])).trans
         (congrArg Host.addrOf (by rw [Nat.add_assoc]; exact congrArg (k + ·) NativeRustcVmX64.Vm.StackPoint.b1_next))) hc1 (by omega)
-  · have hpc1 := (hy' (by simp [h66])).trans (hp.label NativeRustcVmX64.Vm.StackPoint.label_9_at)
+  · have hpc1 := (hy' (by simp [h68])).trans (hp.label NativeRustcVmX64.Vm.StackPoint.label_9_at)
     exact finish hp hF hpc1 hb0 hbx0 (by
-      simp only [show ¬nn m0 ≤ stackPointOut from h66, ↓reduceIte]
+      simp only [show ¬nn m0 ≤ stackPointOut from h68, ↓reduceIte]
       rw [show reg st0.data .rax = _ from hm0.regs .rax _ hax]
       rfl)
 

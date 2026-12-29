@@ -174,8 +174,8 @@ export declare function leanpcsCommit(words: BigUint64Array): Promise<LeanpcsCom
 export declare function leanpcsVerify(claim: Buffer, openingProof: Buffer): void
 
 /**
- * The 40-byte statement of an ordered list of 1 to 16 claims, which an aggregate proves. It does not
- * check any opening proof. Throws for another number of claims or for bytes that are not a claim.
+ * The 40-byte statement of an ordered list of 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` claims, which an aggregate
+ * proves. It does not check any opening proof. Throws for another number of claims or for bytes that are not a claim.
  */
 export declare function leanpcsStatement(claims: Array<Buffer>): Buffer
 

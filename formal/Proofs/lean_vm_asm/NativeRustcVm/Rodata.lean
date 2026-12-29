@@ -154,9 +154,9 @@ def keccakRC : List UInt64 := LeanVM.Parameters.keccakRC
 /-- `KECCAK_RHO`: `keccakRhoW`. -/
 def keccakRho : List Nat := LeanVM.Parameters.keccakRho
 
-/-- `QUERY_TABLE`: `Whir.queryTable`, each entry padded with zeros to six levels. -/
+/-- `QUERY_TABLE`: `Whir.queryTable`, each entry padded with zeros to `LEVEL_CAP` levels. -/
 def queryTable : List (List (List Nat)) :=
-  Whir.queryTable.map fun row ↦ row.map fun c ↦ c ++ List.replicate (6 - c.length) 0
+  Whir.queryTable.map fun row ↦ row.map fun c ↦ c ++ List.replicate (7 - c.length) 0
 
 /-- `QUERY_LEVELS`. -/
 def queryLevels : List (List Nat) := Whir.queryTable.map fun row ↦ row.map List.length

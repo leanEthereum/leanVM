@@ -168,7 +168,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   -- the announced sizes
   obtain ⟨ls, st1, hA, h⟩ := runId_bind_some hpre
   obtain ⟨L, r⟩ := ls
-  obtain ⟨logMem, rowsN, hsA, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, -, hst30⟩ :=
+  obtain ⟨logMem, rowsN, hsA, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, -, hst32⟩ :=
     readSizes_inv hbl hA
   obtain ⟨xs1, hxs1, hO1, hR1, hg1, runS⟩ :=
     seg_runsTo (noCommit_readSizes _) (endsClear_readSizes _) rfl hA
@@ -296,7 +296,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     apply hcaps
     rw [hsteps]
     exact hb
-  refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
+  refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst32,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
     runO.congr_start hc2.1.symm hc2.2.1.symm, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs,

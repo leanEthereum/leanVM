@@ -13,8 +13,8 @@ public import NativeRustcVm.Whir.Rep
 - `OffsetsFit sizes`: `stack_offsets` lays the blocks out in a `u64`: every size below `64`, the
   total below `2 ^ 64`.
 - `OodAt d a c`: the `EqClaimW` at `a` holds the stack claim `c`, an equality claim.
-- `LadderAt d a r`: the `Option<([Level; 6], usize)>` at `a` (160 bytes: tag word, the levels
-  from byte `8`, the count at byte `152`) holds `r`, `Whir.ladder`'s levels.
+- `LadderAt d a r`: the `Option<([Level; 7], usize)>` at `a` (184 bytes: tag word, the levels
+  from byte `8`, the count at byte `176`) holds `r`, `Whir.ladder`'s levels.
 -/
 
 namespace NativeRustcVm.Layout
@@ -43,17 +43,17 @@ def OodAt (d : Mem 64) (a : BitVec 64) (c : StackClaimW) : Prop :=
   ∃ z, c.weight = .eq z ∧ EqClaimAt d a z c.value
 
 /-- `LEVEL_CAP`: the longest ladder. -/
-def levelCap : Nat := 6
+def levelCap : Nat := 7
 
 /-- `ladder`'s result's bytes. -/
-def ladderBytes : Nat := 160
+def ladderBytes : Nat := 184
 
 /-- **`ladder`'s result** at `a`: tag word `0` for `none`; `1`, at most `levelCap` levels from
-byte `8` and their count at byte `152` for `some`. -/
+byte `8` and their count at byte `176` for `some`. -/
 def LadderAt (d : Mem 64) (a : BitVec 64) : Option (List Whir.Level) → Prop
   | none => WordAt d a 0
   | some ls => WordAt d a 1 ∧ ls.length ≤ levelCap ∧
-      WordAt d (off a 152) ls.length.toUInt64 ∧ NativeRustcVm.Whir.LevelsAt d (off a 8) ls
+      WordAt d (off a 176) ls.length.toUInt64 ∧ NativeRustcVm.Whir.LevelsAt d (off a 8) ls
 
 end
 

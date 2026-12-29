@@ -10,7 +10,7 @@ public import NativeRustcVmArm.Whir.SubspaceTable.Inner
 
 At the turns' head (`b12`) after `t` turns (`OInv t`): `b12` starts the layer's loop at word `t`
 (`Inner.inner_step`, by `Sym.loop`); `b16` loads the new root (word `t`) and calls `kinv`; `b19`
-leaves for `None` when this was the table's 31st root (`t = 30`, so `μ = 31`, `Full`); `b17`
+leaves for `None` when this was the table's 33rd root (`t = 32`, so `μ = 33`, `Full`); `b17`
 pushes the pair and counts, back to `b12` (`OInv (t + 1)`) or on to the copy (`Done`).
 -/
 
@@ -49,10 +49,10 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       (fun s ↦ (OInv m0 (t + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset) ∧ t + 1 < muOf m0) ∨
         (Done m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kinvStack ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
+  have hkle : 912 + kinvStack ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hT := hO.turn
   have ht := hT.ht
   have hmu := hT.hmu
@@ -162,10 +162,10 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
   have hinv : s4.data.regs.X0 = kinv root := by rw [hk4, hx0]
   have e21 : s4.data.regs.X21 = root := (hsv4.1 .X21 rfl).trans hx21
   -- `b17`: push the pair, count
-  have ht29 : t ≤ 29 := by omega
+  have ht31 : t ≤ 31 := by omega
   have hk20 : b17.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b17Offset) := b17_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc5' : s4.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b17Offset) := hpc4
-  let pa := fbOf m0 + BitVec.ofNat 64 (272 + 16 * (t + 1))
+  let pa := fbOf m0 + BitVec.ofNat 64 (288 + 16 * (t + 1))
   have hrd5 : Readable s4.data pa 16 := hT4.fr.readable (Readable.sub ⟨hfmap, hfnw⟩ (by omega))
   let env6 := Env.ofMachine s4.data [(pa, 16)]
   have hwf6 : env6.WF := wf_one hrd5.1 hrd5.2
@@ -184,17 +184,17 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
   have hb17 := after_eq run_b17 ▸ b17_keeps
   have hsame6 := same_region hm7 hwf6 (r := 0) rfl hb17.2
   have hfr6 := hT4.fr.of_block hm6 hm7 hwf6 rfl hb17.1 (r := 0) rfl le_rfl hb17.2
-    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 272 + 16 * (t + 1)) (n := 16) (by omega) h))
-    (fun q hq i hi ↦ not_inRange_slot hS hF (o := 272 + 16 * (t + 1)) (n := 16) (by omega)
+    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 288 + 16 * (t + 1)) (n := 16) (by omega) h))
+    (fun q hq i hi ↦ not_inRange_slot hS hF (o := 288 + 16 * (t + 1)) (n := 16) (by omega)
       (slots_le q hq) hi (.inl (by have := slots_ge q hq; omega)))
   have hpnw : NativeRustcVm.NoWrap pa 16 := NativeRustcVm.NoWrap.sub hfnw (by omega)
-  have hap : ∀ o' len, o' + len ≤ 272 + 16 * (t + 1) →
+  have hap : ∀ o' len, o' + len ≤ 288 + 16 * (t + 1) →
       NativeRustcVm.Apart (fbOf m0 + BitVec.ofNat 64 o') len pa 16 := by
     intro o' len h1
     unfold NativeRustcVm.Apart
     rw [toNat_add_ofNat' (by omega), toNat_add_ofNat' (by omega)]
     omega
-  have hkeep : ∀ {o' : Nat} {bs : List UInt8}, o' + bs.length ≤ 272 + 16 * (t + 1) →
+  have hkeep : ∀ {o' : Nat} {bs : List UInt8}, o' + bs.length ≤ 288 + 16 * (t + 1) →
       NativeRustcVm.BytesAt s4.data.dmem (fbOf m0 + BitVec.ofNat 64 o') bs →
       NativeRustcVm.BytesAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 o') bs := by
     intro o' bs hle h
@@ -209,7 +209,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
     have := Match.wordAt_write hm7 (r := 0) (o := 8) rfl (by decide) (v := .reg .X0) (by decide)
     convert this using 1
     exact hinv.symm
-  have htab : WordsAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 272)
+  have htab : WordsAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 288)
       (pairWords (tableAt (muOf m0) (t + 1))) := by
     have hlen := table_len (m0 := m0) (t := t) (by omega)
     have hr : ∀ h, (layerAt (muOf m0) (t + 1))[t]'h = root := fun h ↦ by
@@ -218,7 +218,7 @@ theorem outer_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       NativeRustcVm.wordsAt_append_iff, pairWords_length', tableAt_length (by omega)]
     refine ⟨hkeep (by rw [hlen]) hT4.table, ?_⟩
     rw [NativeRustcVm.wordsAt_cons_iff, NativeRustcVm.wordsAt_singleton_iff, addr_add,
-      show 272 + 8 * (2 * (t + 1)) = 272 + 16 * (t + 1) by omega]
+      show 288 + 8 * (2 * (t + 1)) = 288 + 16 * (t + 1) by omega]
     dsimp only
     exact ⟨hw0, hw8⟩
   have hout : WordAt s6.data.dmem (fbOf m0 + BitVec.ofNat 64 8) m0.regs.X0 :=

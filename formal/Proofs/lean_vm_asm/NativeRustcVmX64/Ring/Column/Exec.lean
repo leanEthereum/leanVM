@@ -11,7 +11,7 @@ public meta import NativeRustcVmX64.Transcript.Frame
 /-!
 # `column_weight`'s blocks, run by the symbolic executor (x86-64)
 
-Region 0 contains the outgoing return address, 66 cubic elements (from offset 8), saved RBX,
+Region 0 contains the outgoing return address, 68 cubic elements (from offset 8), saved RBX,
 and the incoming return address. Region 1 contains the two argument words immediately above
 the incoming return address. Region 2 is the 32-byte `Option<EW>` output.
 
@@ -26,14 +26,14 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.ColumnWeight NativeRu
 @[expose] public section
 
 /-- The frame's slots. -/
-def slots : Slots := [(1592, .rbx)]
+def slots : Slots := [(1640, .rbx)]
 
 def entryS : SState :=
-  init [1608, 16, 32] [(.rsp, .ptr 0 1600), (.rdi, .ptr 2 0)]
+  init [1656, 16, 32] [(.rsp, .ptr 0 1648), (.rdi, .ptr 2 0)]
 
 def midS : SState :=
-  init [1608, 16, 32] [(.rsp, .ptr 0 8), (.rbx, .ptr 2 0)] [] []
-    [(.ptr 0 1616, 1, 8), (.ptr 0 1608, 1, 0)]
+  init [1656, 16, 32] [(.rsp, .ptr 0 8), (.rbx, .ptr 2 0)] [] []
+    [(.ptr 0 1664, 1, 8), (.ptr 0 1656, 1, 0)]
 
 def branchS : SState := after b1 midS
 
@@ -60,8 +60,8 @@ public theorem exit_b2 : exec b2 branchS =
   run_b2.trans (by rw [after_eq run_b2])
 
 public theorem prologue_facts :
-    ProOk 1600 0 slots (after b0 entryS) = true ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1600) ∧
+    ProOk 1648 0 slots (after b0 entryS) = true ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 1648) ∧
     (after b0 entryS).reg .rdi = some (.reg .rsi) ∧
     (after b0 entryS).reg .rsi = some (.reg .rdx) ∧
     (after b0 entryS).reg .rdx = some (.reg .rcx) ∧
@@ -73,7 +73,7 @@ public theorem prologue_facts :
   decide +kernel
 
 public theorem eqCall_facts :
-    MidOk 1600 0 slots (after b2 branchS) = true ∧
+    MidOk 1648 0 slots (after b2 branchS) = true ∧
     (∀ w ∈ (after b2 branchS).mem, w.r = 0 ∧ w.off + w.n ≤ 8) ∧
     (after b2 branchS).reg .rdi = some (.ptr 2 8) ∧
     (after b2 branchS).reg .rsi = some (.ptr 0 8) ∧
@@ -85,13 +85,13 @@ public theorem eqCall_facts :
   decide +kernel
 
 public theorem some_facts :
-    EpiOk 1600 slots (after b3 midS) = true ∧
+    EpiOk 1648 slots (after b3 midS) = true ∧
     (∀ i < 8, findWrite 2 i (after b3 midS).mem = some (.lit 1, i)) ∧
     ∀ w ∈ (after b3 midS).mem, w.r = 2 ∧ w.off + w.n ≤ 8 := by
   decide +kernel
 
 public theorem none_facts :
-    EpiOk 1600 slots (after b4 midS) = true ∧
+    EpiOk 1648 slots (after b4 midS) = true ∧
     (∀ i < 8, findWrite 2 i (after b4 midS).mem = some (.lit 0, i)) ∧
     ∀ w ∈ (after b4 midS).mem, w.r = 2 ∧ w.off + w.n ≤ 8 := by
   decide +kernel

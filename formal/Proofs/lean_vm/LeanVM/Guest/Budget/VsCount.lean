@@ -47,9 +47,9 @@ open LeanVM.Guest.Count
 
 @[expose] public section
 
-/-- `squeeze_point_from`'s arms' instructions of `op`, the largest (`vsStNames` `6 .. 16`). -/
+/-- `squeeze_point_from`'s arms' instructions of `op`, the largest (`vsStNames` `6 .. 18`). -/
 def vsSqMax (op : Opcode) : ℕ :=
-  B1.lmax ((List.range 11).map fun j ↦ (kcVsStT op).getD (6 + j) 0)
+  B1.lmax ((List.range 13).map fun j ↦ (kcVsStT op).getD (6 + j) 0)
 
 /-- **The callees' instructions of `op`** at the arm `c`, the three ratio-bounded ones within
 the words `Bs`. -/
@@ -93,7 +93,7 @@ theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
   exact hw
 
 theorem vsTab_parts (op : Opcode) :
-    (∀ i < 17, (kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&
+    (∀ i < 19, (kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&
       kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0) = true) ∧
     (∀ k < 17, (kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&
       kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0) = true) ∧
@@ -115,7 +115,7 @@ theorem vsTab_parts (op : Opcode) :
   · have := h5 i hi; simp only [Bool.and_eq_true, beq_iff_eq]; exact this
 
 /-- **`verify_sub`'s static callees.** -/
-theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 17) :
+theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 19) :
     WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) (vsStNames.getD i 0)
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).1 i hi)
@@ -150,16 +150,16 @@ theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
 
-theorem squeezeName_eq {j : ℕ} (hj : j < 11) :
+theorem squeezeName_eq {j : ℕ} (hj : j < 13) :
     B1.VerifySub.squeezeNames.getD j 0 = vsStNames.getD (6 + j) 0 := by
   interval_cases j <;> rfl
 
-theorem le_vsSqMax (op : Opcode) {j : ℕ} (hj : j < 11) : (kcVsStT op).getD (6 + j) 0 ≤ vsSqMax op :=
+theorem le_vsSqMax (op : Opcode) {j : ℕ} (hj : j < 13) : (kcVsStT op).getD (6 + j) 0 ≤ vsSqMax op :=
   B1.le_lmax (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
 
 /-- **`verify_sub`'s instructions of `op`**: a node of B1-d's shape at `Count.vsWordsOs` (`vsTs`)
 weighs at most its frame's weight and `vsWs op (μ - 20) (vsBsAt vsWordsOs Bvk μ r)`. -/
-theorem vs_weight_le (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30) {Bvk : ℕ} {rd : Reader} {t : Tree}
+theorem vs_weight_le (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 32) {Bvk : ℕ} {rd : Reader} {t : Tree}
     {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs Deployed.fs vsWordsOs Bvk μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
@@ -170,7 +170,7 @@ theorem vs_weight_le (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ �
       B1.VerifySub.vsBsWith, B1.VerifySub.vsPs, vsWs]) ?_
   intro i hT hW rd' t' args' rets' hv' hb' hTi
   have hi : i < 14 := by simpa [vsWs] using hW
-  have st := fun (k : ℕ) (hk : k < 17) (hnk : t'.name = vsStNames.getD k 0) =>
+  have st := fun (k : ℕ) (hk : k < 19) (hnk : t'.name = vsStNames.getD k 0) =>
     vsSt_weightLe op hk rd' t' args' rets' hnk hv' hb'
   interval_cases i <;>
     simp only [B1.VerifySub.vsTs, B1.VerifySub.vsNames, B1.VerifySub.vsBsAt,
@@ -201,7 +201,7 @@ def vsBs0 : List ℕ :=
     Count.vsRatioWords.getD 2 0, 0, 0, 0]
 
 /-- `vsCountT` is the frame's weight and `vsWs` at the three ratio-bounded callees' words. -/
-theorem vsCountT_eq (op : Opcode) : ∀ c < 11, (omT op).getD 0 0 +
+theorem vsCountT_eq (op : Opcode) : ∀ c < 13, (omT op).getD 0 0 +
     (vsWs op c vsBs0).sum = (vsCountT op).getD c 0 := by
   cases op <;> decide +kernel
 
@@ -228,7 +228,7 @@ theorem vsBsAt_getD10 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk �
 /-- **`verify_sub`'s instructions of `op` on a tree of B1-d's shape** (`vsTs` at
 `Count.vsWordsOs`), `verify_bus_gkr`'s, `verify_sub_loop0`'s and `verify_keccak`'s bounds within their ratio words
 (`vsBs0`): at most `vsCountT op` at the arm `μ - 20`. -/
-theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
+theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 32)
     (h5 : B1.Tables.vbgMax Deployed.fs vsWords.vbg ≤ vsBs0.getD 6 0)
     (h6 : 32 * vsWords.Krho + Deployed.fs fn_idx% «verify_sub_loop0» ≤ vsBs0.getD 8 0) (h7 : Bvk ≤ vsBs0.getD 10 0)
     {rd : Reader} {t : Tree} {args rets : List E}
@@ -239,7 +239,7 @@ theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ
   have h2 := vsWs_mono op (μ - 20) (Bs := B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)
     (Bs' := vsBs0) (by rw [vsBsAt_getD6]; exact h5) (by rw [vsBsAt_getD8]; exact h6)
     (by rw [vsBsAt_getD10]; exact h7)
-  have h3 := vsCountT_eq op _ (by omega : μ - 20 < 11)
+  have h3 := vsCountT_eq op _ (by omega : μ - 20 < 13)
   have h4 := om_eq op (i := 0) (by norm_num)
   simp only [omNames, List.getD_cons_zero] at h4
   omega

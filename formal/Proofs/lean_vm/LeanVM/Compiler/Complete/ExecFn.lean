@@ -276,9 +276,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     rw [hE.node]
     exact le_block (fs := X.W.fsB) (lp := X.W.core.loop) (Memory.Tree.node X.f X.σ X.bufs X.kids)
   have hTU : X.T.total X.W.fsB ≤ X.U := le_two_pow_logMem (X.T.total X.W.fsB)
-  have hU28 : X.U ≤ maxCells := by
-    unfold maxCells; exact Nat.pow_le_pow_right (by norm_num) hE.log28
-  have hU28' : X.U ≤ 2 ^ 28 := hU28
+  have hU28' : X.U ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hE.log28
   have hend1 : X.fp + X.I.t.block X.W.fsB X.W.core.loop ≤ X.T.total X.W.fsB := hend.1
   have hfrB : X.frame ≤ X.I.t.block X.W.fsB X.W.core.loop := by rw [← hfs]; exact hblk
   have hframe : X.fp + X.frame ≤ X.T.total X.W.fsB := by omega
@@ -361,7 +359,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     walk := hE.walk
     holds := hholds
     frameU := by omega
-    U28 := hU28
+    log28 := hE.log28
     cell := by
       intro v hv n hn
       obtain ⟨h2, hlt, hΨ⟩ := hcl.cell v hv n hn
@@ -389,7 +387,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       have hn0 : @LT.lt ℕ _ n X.pf.fn.frameSize := hn
       have he0 : @LT.lt ℕ _ e X.pf.fn.frameSize := he
       obtain ⟨-, hm⟩ := hread (X.fp + n) _ (by omega) hr
-      refine ⟨lt_of_lt_of_le hn0 hfr, ?_, X.fp, ?_, by unfold maxCells; omega⟩
+      refine ⟨lt_of_lt_of_le hn0 hfr, ?_, X.fp, ?_, by rw [maxCells_eq]; omega⟩
       · rw [hσv, hc0, Option.getD_some, hm, hΨ, addr_add, ofK_mul]
       · rw [hm, hΨ]
     faddr := by
@@ -413,7 +411,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       simp [addressOfIndex, ← pow_add, Nat.add_assoc]
     nextFrame := by
       have := hE.total28
-      unfold maxCells; omega
+      rw [maxCells_eq]; omega
     steps := hsteps
     ipops := hipops
     place := by

@@ -24,6 +24,7 @@ public import NativeRustcVmArm.Arrays.EqEvalFn
 public import NativeRustcVmArm.Arrays.SumE
 public import NativeRustcVmArm.Arrays.ProdE
 public import NativeRustcVmArm.Arrays.BufEW30Extend
+public import NativeRustcVmArm.Arrays.BufEW32Extend
 public import NativeRustcVmArm.Arrays.BufEW36Extend
 public import NativeRustcVmArm.Arrays.BufEW63Extend
 public import NativeRustcVmArm.Arrays.BufEW67Extend
@@ -145,6 +146,9 @@ theorem sumE : Spec (label NativeRustcVmArm.Vm.SumE.entryLabel) SumEPre SumEPost
 theorem bufEW30Extend :
     Spec (label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30) :=
   Arrays.BufEW30Extend.bufEW30Extend_spec (placed_BufEW30Extend hP)
+theorem bufEW32Extend :
+    Spec (label NativeRustcVmArm.Vm.BufEW32Extend.entryLabel) (BufEWExtendPre 32) (BufEWExtendPost 32) :=
+  Arrays.BufEW32Extend.bufEW32Extend_spec (placed_BufEW32Extend hP)
 
 theorem bufEW36Extend :
     Spec (label NativeRustcVmArm.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36) :=

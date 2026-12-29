@@ -23,9 +23,9 @@ and its virtual columns (`committedCols_global`). Over the
 base `[0, log_mem, τ_0, …, τ_5]`, the sources `colKappaSrc`, `colKappaAdj` give exactly
 `committedKappas (columnKappas log_mem BYTECODE_LOG τ)` (`committedKappas_columnKappas`).
 
-`hypKappa_holds`: every committed column's `κ` is at most `log2Ceil (stackTotal kappas)`, since
-`2^κ` is one of its summands; so below `N_COLUMN_LOGS` once the stack is at most
-`2^MAX_STACK_LOG`.
+`hypKappa_holds`: every committed column's `κ` is below `log2Ceil (stackTotal kappas)`, since
+`2^κ` is one of its summands and the others are positive; so below `N_COLUMN_LOGS` once the
+stack is at most `2^MAX_STACK_LOG`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -87,6 +87,26 @@ theorem tb_single_le_sum_map (l : List ℕ) (c : ℕ) (hc : c < l.length) :
   rw [List.getD_eq_getElem _ _ hc]
   exact List.le_sum_of_mem (List.mem_map.mpr ⟨_, List.getElem_mem hc, rfl⟩)
 
+theorem tb_lt_log2Ceil_of_two_pow_lt {k N : ℕ} (h : 2 ^ k < N) : k < log2Ceil N := by
+  by_contra hle
+  have := log2Ceil_le_iff.mp (show log2Ceil N ≤ k by omega)
+  omega
+
+/-- A list of at least two entries: each entry's power of two is below the sum of all. -/
+theorem tb_single_lt_sum_map : ∀ (l : List ℕ) (c : ℕ), c < l.length → 2 ≤ l.length →
+    2 ^ l.getD c 0 < (l.map (2 ^ ·)).sum
+  | [], _, h, _ => absurd h (by simp)
+  | [_], 0, _, h => absurd h (by simp)
+  | _ :: b :: t, 0, _, _ => by
+    simp only [List.getD_cons_zero, List.map_cons, List.sum_cons]
+    have := Nat.one_le_two_pow (n := b)
+    omega
+  | a :: t, c + 1, hc, _ => by
+    simp only [List.getD_cons_succ, List.map_cons, List.sum_cons]
+    have := tb_single_le_sum_map t c (by simpa using hc)
+    have := Nat.one_le_two_pow (n := a)
+    omega
+
 /-- Past the committed columns, a column's key is the last one's past them (`getD`'s default). -/
 theorem colKappaKey_of_ge {c : ℕ} (h : nCommittedCols ≤ c) :
     colKappaKey c = colKappaKey nCommittedCols := by
@@ -126,9 +146,10 @@ theorem hypKappa_holds : HypKappa := by
   intro kappas hl h30 c hc
   have hcl : c < (committedKappas kappas).length := by
     rw [committedKappas_length _ hl]; exact hc
-  have := tb_le_log2Ceil_of_two_pow_le (tb_single_le_sum_map _ c hcl)
+  have := tb_lt_log2Ceil_of_two_pow_lt
+    (tb_single_lt_sum_map _ c hcl (by rw [committedKappas_length _ hl]; decide))
   rw [← stackTotal] at this
-  have hb : placeMaxStackLog < nColumnLogs := by decide
+  have hb : placeMaxStackLog ≤ nColumnLogs := by decide
   omega
 
 end

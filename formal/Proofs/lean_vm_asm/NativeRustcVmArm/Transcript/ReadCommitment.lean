@@ -34,7 +34,7 @@ private theorem readDigest_roots {s s' : TState} {d : LeanVM.Protocol.Digest256}
 theorem ofInt_neg384 : (BitVec.ofInt 64 (-384)).toNat = 2 ^ 64 - 384 := by
   rw [BitVec.toNat_ofInt]; rfl
 
-theorem ofInt_neg720 : (BitVec.ofInt 64 (-720)).toNat = 2 ^ 64 - 720 := by
+theorem ofInt_neg776 : (BitVec.ofInt 64 (-776)).toNat = 2 ^ 64 - 776 := by
   rw [BitVec.toNat_ofInt]; rfl
 
 theorem toUInt64_succ {n : Nat} (h : n + 1 < 2 ^ 64) :
@@ -52,9 +52,9 @@ theorem toUInt64_toNat (x : UInt64) : x.toNat.toUInt64 = x :=
     simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt x.toNat_lt)
 
 /-- An interval of the `TState` is at its offsets. -/
-theorem touch_sub {t q : BitVec 64} {o n : Nat} (hT : NativeRustcVm.NoWrap t 728) (hle : o + n ≤ 728)
+theorem touch_sub {t q : BitVec 64} {o n : Nat} (hT : NativeRustcVm.NoWrap t 784) (hle : o + n ≤ 784)
     (h : NativeRustcVm.InRange (off t o) n q) {W : Nat → Prop} (hW : ∀ j, o ≤ j → j < o + n → W j) :
-    Touch t 728 W q := by
+    Touch t 784 W q := by
   obtain ⟨j, hj, ⟨h1, h2⟩, rfl⟩ := touch_of_inRange hT hle h
   exact ⟨j, hj, hW j h1 h2, rfl⟩
 
@@ -88,7 +88,7 @@ theorem call_read
   have hfnw : fb.toNat + 128 ≤ 2 ^ 64 :=
     frame_noWrap (m := m0) (F := 128) (by exact Nat.le_trans (by decide) hn)
   have hTn := hts.footprint.1.2
-  have hTF : NativeRustcVm.Apart t 728 fb 128 := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 784 fb 128 := apart_frame htok.1 hn (by decide)
   have hslot : ∀ p ∈ slots, ∀ i < 8, NativeRustcVm.InRange fb 128 (off fb (p.1 + i)) :=
     fun p hp i hi ↦ inRange_off_self (by have := slots_le p hp; omega) (by omega)
   have hsnw : NativeRustcVm.NoWrap (stackBelow m0 readCommitmentStack) readCommitmentStack := by
@@ -165,8 +165,8 @@ theorem readCommitment_spec (hp : Placed code k)
   have hn : readCommitmentStack ≤ m0.regs.SP.toNat := hst.2.1
   have hfnw : fb.toNat + 128 ≤ 2 ^ 64 := frame_noWrap (m := m0) (F := 128) (by omega)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
-  have hTF : NativeRustcVm.Apart t 728 fb 128 := apart_frame htok.1 hn (by decide)
+  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
+  have hTF : NativeRustcVm.Apart t 784 fb 128 := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr (a.size) fb 128 := apart_frame htok.2.1 hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 128 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr (a.size) q :=
@@ -241,14 +241,14 @@ theorem readCommitment_spec (hp : Placed code k)
   rw [load_ofMachine (o := 8) rfl htag] at hpc3
   simp (config := { decide := true }) only [↓reduceIte] at hpc3
   let nr := s1.roots.size
-  have hnr : nr < 6 := by
+  have hnr : nr < 7 := by
     change s1.roots.size < maxRoots
     rw [readDigest_roots hr1]
     exact hroots
-  have hwf3 : (frameEnv m0 st3.data 128 [(t, 728)]).WF :=
+  have hwf3 : (frameEnv m0 st3.data 128 [(t, 784)]).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 128) hst (by decide)) hf3.kept, hfnw⟩,
       ⟨Mapped.keeps hTm hf3.kept, hTn⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hTF))
-  have hm3' : Match (frameEnv m0 st3.data 128 [(t, 728)]) countS st3.data :=
+  have hm3' : Match (frameEnv m0 st3.data 128 [(t, 784)]) countS st3.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
       (by rw [hf3.sp]; exact (eval_ptr rfl).symm)
       ⟨known_ptr rfl (by
@@ -267,17 +267,17 @@ theorem readCommitment_spec (hp : Placed code k)
   have hreg7 (r : XReg) (hr : r ∈ [.X19, .X21, .X22]) (hcal : calleeSaved r = true) :
       st7.data.regs.getXReg r = st2.data.regs.getXReg r :=
     (UInt64.toBitVec_inj.mp (hm7.regs r _ (hcs7 r hr))).trans (hk3 r hcal)
-  have hcnt : (frameEnv m0 st3.data 128 [(t, 728)]).load 1 720 8 = nr.toUInt64.toBitVec :=
-    load_ofMachine (o := 720) rfl hts3.n_roots
+  have hcnt : (frameEnv m0 st3.data 128 [(t, 784)]).load 1 776 8 = nr.toUInt64.toBitVec :=
+    load_ofMachine (o := 776) rfl hts3.n_roots
   have hnr64 : nr.toUInt64.toBitVec.toNat = nr := by
     simp only [Nat.toUInt64_eq, UInt64.toNat_toBitVec, UInt64.toNat_ofNat']
     exact Nat.mod_eq_of_lt (by omega)
   simp only [PcOk] at hpc7
   sym_simp at hpc7
   rw [hcnt] at hpc7
-  have hc7 : (!nr.toUInt64.toBitVec.ult (BitVec.ofNat 64 6)) = false := by
+  have hc7 : (!nr.toUInt64.toBitVec.ult (BitVec.ofNat 64 7)) = false := by
     simp only [BitVec.ult, hnr64, BitVec.toNat_ofNat]
-    simp [show nr < 6 from hnr]
+    simp [show nr < 7 from hnr]
   rw [hc7] at hpc7
   simp only [Bool.false_eq_true, ↓reduceIte] at hpc7
   -- `b5`: the root stored, the count advanced.
@@ -286,15 +286,15 @@ theorem readCommitment_spec (hp : Placed code k)
   have hX20₇ : (st7.data.regs.getXReg .X20).toBitVec = t := by
     rw [hm7.regs .X20 _ hx20₇]; exact eval_ptr rfl
   set rb := off t (384 + 56 * nr) with hrbdef
-  set cw := off t 720 with hcwdef
+  set cw := off t 776 with hcwdef
   have hrb : rb.toNat = t.toNat + (384 + 56 * nr) := toNat_off (by omega)
-  have hcw : cw.toNat = t.toNat + 720 := toNat_off (by omega)
-  have hTF' : t.toNat + 728 ≤ fb.toNat ∨ fb.toNat + 128 ≤ t.toNat := hTF
+  have hcw : cw.toNat = t.toNat + 776 := toNat_off (by omega)
+  have hTF' : t.toNat + 784 ≤ fb.toNat ∨ fb.toNat + 128 ≤ t.toNat := hTF
   have hwf7 : (frameEnv m0 st7.data 128 [(rb, 56), (cw, 8)]).WF := by
     refine Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 128) hst (by decide)) hf7.kept, hfnw⟩,
-      ⟨Mapped.keeps (mapped_off hTm (by show 384 + 56 * nr + 56 ≤ 728; omega)) hf7.kept,
+      ⟨Mapped.keeps (mapped_off hTm (by show 384 + 56 * nr + 56 ≤ 784; omega)) hf7.kept,
         by show rb.toNat + 56 ≤ 2 ^ 64; omega⟩,
-      ⟨Mapped.keeps (mapped_off hTm (by show 720 + 8 ≤ 728; omega)) hf7.kept,
+      ⟨Mapped.keeps (mapped_off hTm (by show 776 + 8 ≤ 784; omega)) hf7.kept,
         by show cw.toNat + 8 ≤ 2 ^ 64; omega⟩, trivial⟩ (pairwise3 ?_ ?_ ?_)
     · show fb.toNat + 128 ≤ rb.toNat ∨ rb.toNat + 56 ≤ fb.toNat; omega
     · show fb.toNat + 128 ≤ cw.toNat ∨ cw.toNat + 8 ≤ fb.toNat; omega
@@ -312,10 +312,10 @@ theorem readCommitment_spec (hp : Placed code k)
         BitVec.toNat_ofNat]
       simp only [MemWidth.bits]
       omega
-    · show (st7.data.regs.getXReg .X20).toBitVec = cw + BitVec.ofInt 64 (-720)
+    · show (st7.data.regs.getXReg .X20).toBitVec = cw + BitVec.ofInt 64 (-776)
       rw [hX20₇]
       apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_add, hcw, ofInt_neg720]
+      rw [BitVec.toNat_add, hcw, ofInt_neg776]
       omega
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) run_b3 hwf7
     (hpc7.trans (by rw [Nat.add_assoc, NativeRustcVmArm.Vm.TStateReadCommitment.b2_next])) hm7' fun st8 hm8 hpc8 => ?_
@@ -328,19 +328,19 @@ theorem readCommitment_spec (hp : Placed code k)
     simp only [off_off] at hl
     interval_cases i
     · have h := wordAt_write hm7 (r := 0) (o := 48) rfl (by decide) hw0₇
-      rw [show (Sym.load 0 16 8).eval (frameEnv m0 st3.data 128 [(t, 728)]) = _ from
+      rw [show (Sym.load 0 16 8).eval (frameEnv m0 st3.data 128 [(t, 784)]) = _ from
         load_ofMachine (o := 16) rfl (hd3 ▸ hl)] at h
       exact load_ofMachine (o := 48) rfl h
     · have h := wordAt_write hm7 (r := 0) (o := 56) rfl (by decide) hw1₇
-      rw [show (Sym.load 0 24 8).eval (frameEnv m0 st3.data 128 [(t, 728)]) = _ from
+      rw [show (Sym.load 0 24 8).eval (frameEnv m0 st3.data 128 [(t, 784)]) = _ from
         load_ofMachine (o := 24) rfl (hd3 ▸ hl)] at h
       exact load_ofMachine (o := 56) rfl h
     · have h := wordAt_write hm7 (r := 0) (o := 64) rfl (by decide) hw2₇
-      rw [show (Sym.load 0 32 8).eval (frameEnv m0 st3.data 128 [(t, 728)]) = _ from
+      rw [show (Sym.load 0 32 8).eval (frameEnv m0 st3.data 128 [(t, 784)]) = _ from
         load_ofMachine (o := 32) rfl (hd3 ▸ hl)] at h
       exact load_ofMachine (o := 64) rfl h
     · have h := wordAt_write hm7 (r := 0) (o := 72) rfl (by decide) hw3₇
-      rw [show (Sym.load 0 40 8).eval (frameEnv m0 st3.data 128 [(t, 728)]) = _ from
+      rw [show (Sym.load 0 40 8).eval (frameEnv m0 st3.data 128 [(t, 784)]) = _ from
         load_ofMachine (o := 40) rfl (hd3 ▸ hl)] at h
       exact load_ofMachine (o := 72) rfl h
   have hroot : RootAt st8.data.dmem rb ⟨d, m0.regs.X1.toNat, m0.regs.X2.toNat, m0.regs.X3.toNat⟩ := by
@@ -379,7 +379,7 @@ theorem readCommitment_spec (hp : Placed code k)
       (nr + 1).toUInt64 from by
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, hlc]; exact toUInt64_succ (by omega)] at hvc
   have hs8 : SameOutside st7.data.dmem st8.data.dmem (fun q ↦ Touch t tstateBytes (fun j ↦
-      (384 + 56 * nr ≤ j ∧ j < 440 + 56 * nr) ∨ 720 ≤ j) q ∨ False) := by
+      (384 + 56 * nr ≤ j ∧ j < 440 + 56 * nr) ∨ 776 ≤ j) q ∨ False) := by
     intro q hq
     refine hm8.get?_mem0 hwf7 fun hW ↦ hq (Or.inl ?_)
     rcases touch_of_written2 hwf7 (r := 1) (r' := 2) rfl rfl (by decide) hws8 hW with h | h

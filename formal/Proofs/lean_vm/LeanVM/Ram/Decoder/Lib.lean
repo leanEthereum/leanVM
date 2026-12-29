@@ -128,7 +128,7 @@ theorem boolRec_eq {α : Type} (f t : α) (b : Bool) :
 ram_rewrite boolRec_eq
 
 /-- The most dispatches of an entry, a number. -/
-theorem osMaxCalls_eq : Sites.osMaxCalls = 6 := by decide
+theorem osMaxCalls_eq : Sites.osMaxCalls = 7 := by decide
 
 ram_rewrite osMaxCalls_eq
 

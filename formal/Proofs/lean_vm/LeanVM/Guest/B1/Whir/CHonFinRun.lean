@@ -51,7 +51,7 @@ theorem OsHD.recs_getD (h : OsHD) (hL : h.Ls.length = h.c.levels.length) (hyr : 
   simp only [OsHD.recs, lvsRecs, OsHD.L, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_take,
     hi, ↓reduceIte, List.getElem?_eq_getElem hi', Option.map_some, Option.getD_some]
 
-theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by decide +kernel
+theorem osNLevels_le : ∀ m < 13, osNLevels m ≤ 7 := by decide +kernel
 
 /-- A level's rate-free columns are every rate's. -/
 theorem osLvR_rateFree (m ri l : ℕ) : (osLvR m ri l).folds = (osLv m l).folds ∧
@@ -138,7 +138,7 @@ theorem rec_mu {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
 theorem lvFin {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     LvFin (osCfgR (μ - minOpenLog) (r - 1)) (finLv (osCfgR (μ - minOpenLog) (r - 1)) i) (finLv (osCfgR (μ - minOpenLog) (r - 1)) (i + 1)) := by
   have hy := hR.yr
-  have hm : μ - minOpenLog < ligNSizes := hR.m11
+  have hm : μ - minOpenLog < ligNSizes := hR.m13
   have hn : i < osNLevels (μ - minOpenLog) := by rw [← osCfgR_levels_length _ (r - 1)]; omega
   have hv := vanish_allR (ri := r - 1) hm hn
   have e : finLv (osCfgR (μ - minOpenLog) (r - 1)) i = osLvR (μ - minOpenLog) (r - 1) i :=
@@ -160,7 +160,7 @@ theorem finStatic_run :
   have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
   rw [← hpr] at hok
   have hs1 := hR.fin_s1
-  have hm11 : μ - minOpenLog < 11 := hR.m11
+  have hm11 : μ - minOpenLog < 13 := hR.m13
   have hHS := honStatic_all _ _ hm11 hR.r4
   set Lf := Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default
   refine ⟨cn2, by rw [osCfgR_levels_length]; exact osNLevels_le _ hm11, cyr, cyl, ?_, fun i hi ↦ hR.lvFin hi,

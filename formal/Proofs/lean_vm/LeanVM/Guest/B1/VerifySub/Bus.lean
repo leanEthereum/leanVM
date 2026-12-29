@@ -78,11 +78,11 @@ waiting. -/
 abbrev vsOodFs (S : KeccakState) (σ : Val) : Fs :=
   ⟨S, [(σ (.n (val% «verify_sub» "x@9")), dsObserve), (σ (.n (val% «verify_sub» "x@10")), dsObserve)]⟩
 
-theorem spfName_eq {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) (h : m - 20 < vsSqpNames.length) :
+theorem spfName_eq {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 32) (h : m - 20 < vsSqpNames.length) :
     vsSqpNames[m - 20] = spfName m := by
   interval_cases m <;> rfl
 
-theorem spf_mem {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) : m ∈ spfDeployed :=
+theorem spf_mem {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 32) : m ∈ spfDeployed :=
   List.mem_map.2 ⟨m - 6, List.mem_range.2 (by omega), by omega⟩
 
 /-- The out-of-domain permutation's rate: the root's two halves, `KECCAK` cells. -/
@@ -101,7 +101,7 @@ theorem vs_rootRate (hz7 : PadRunOk σ 7) (h1 : HalfAt rd σ 8 331) (h2 : HalfAt
 
 /-- **The out-of-domain sample**, from the run `318` of `S`. -/
 theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ 7)
-    {m : ℕ} (hm20 : 20 ≤ m) (hm30 : m ≤ 30) (h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20))
+    {m : ℕ} (hm20 : 20 ≤ m) (hm32 : m ≤ 32) (h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20))
     (h1 : HalfAt rd σ 8 331) (h2 : HalfAt rd σ 9 334)
     {S : KeccakState} (ht : RunOf σ (vRun 318 13) S)
     (h : Stmt.HoldsList C rd σ vsOodT next kret) :
@@ -136,12 +136,12 @@ theorem vsOodT_holds (hC : CallRel.Le C (coreProgram.Rel rd)) (hz7 : PadRunOk σ
   -- the point
   have hjm : j = m - 20 := by
     rw [h341, gen_pow_eq_ofK] at hj341
-    have hj11 : j < 11 := by simpa [vsSqpNames] using hj
+    have hj11 : j < 13 := by simpa [vsSqpNames] using hj
     exact (gen_pow_inj (by omega) (by omega)
       (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK]; exact hj341)).symm
   subst hjm
-  rw [spfName_eq hm20 hm30 hj] at hsp
-  obtain ⟨hzr, p, hp', hret⟩ := ((squeeze_point_from_holds m (spf_mem hm20 hm30) rd _ _).1
+  rw [spfName_eq hm20 hm32 hj] at hsp
+  obtain ⟨hzr, p, hp', hret⟩ := ((squeeze_point_from_holds m (spf_mem hm20 hm32) rd _ _).1
     (hC _ _ _ hsp)).sound (by omega) hN.ptrOf
   simp only [List.cons.injEq, and_true] at hret
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩

@@ -206,7 +206,7 @@ private theorem products (hp : Placed code k)
     have ha : EWAt s2.data.dmem m.regs.X1.toBitVec g.lambda := by rw [hd2]; exact hlam
     refine BytesAt.of_sameOutside ha hsame3 fun i hi hi80 ↦ ?_
     exact not_inRange_of_apart (apart_frame hgin.2 stack_le.1 hS.2.1) hgin.1.2 (frame_ok hS stack_le.1).2.1
-      (by simp only [length_ewBytes] at hi; change i < 2576; omega)
+      (by simp only [length_ewBytes] at hi; change i < 2600; omega)
       (by change InRange (FB m) 192 _; unfold InRange at *; omega)
   have harg_e : EWAt s3.data.dmem s3.data.regs.X2.toBitVec (eqEval g.p (slice m m.regs.X2 m.regs.X3)) := by
     rw [hx2]
@@ -246,7 +246,7 @@ private theorem products (hp : Placed code k)
   have hl4 : EWAt s4.data.dmem m.regs.X1.toBitVec g.lambda :=
     BytesAt.of_sameOutside (hx1 ▸ harg_l) (stack_same hS hf3 hmu (by decide) hc4)
       (fun i hi ↦ not_inRange_of_apart hgin.2 hgin.1.2 (stack_noWrap hS)
-        (by simp only [length_ewBytes] at hi; change i < 2576; omega))
+        (by simp only [length_ewBytes] at hi; change i < 2600; omega))
   refine exec_at (inf hp b4_in_code (by simp [b4])) run_b4 wf4 pc4' mat4 fun s5 mat5 pc5 ↦ ?_
   have hd5 : s5.data.dmem = s4.data.dmem := mat5.dmem_eq wf4 (after_eq run_b4 ▸ b4_keeps.2)
   have hf5 := hf4.of_regs mat4 mat5 wf4 rfl (after_eq run_b4 ▸ b4_keeps.1) (after_eq run_b4 ▸ b4_keeps.2)
@@ -303,7 +303,7 @@ theorem gluedEval_spec (hp : Placed code k)
   obtain ⟨hF, hE, hI, -, -⟩ := stack_le
   obtain ⟨hlam, -, -, ⟨hzle, hnz, hz⟩, ⟨hqle, hnq, hq⟩⟩ := hg
   let a := m.regs.X1.toBitVec
-  let env := Env.ofMachine m [(FB m, 192), (a, 2576)]
+  let env := Env.ofMachine m [(FB m, 192), (a, 2600)]
   obtain ⟨hfmap, hfnw, -⟩ := frame_ok hS hF
   have hwf : env.WF := Env.wf_of ⟨⟨hfmap, hfnw⟩, hgin.1, trivial⟩
     (List.pairwise_pair.mpr (apart_frame hgin.2 hF hS.2.1).symm)
@@ -319,8 +319,8 @@ theorem gluedEval_spec (hp : Placed code k)
       s0.data.dmem.get? (p + BitVec.ofNat 64 i) = m.dmem.get? (p + BitVec.ofNat 64 i) :=
     fun hin _ hi ↦ hsame0 _ (not_inRange_of_apart (apart_frame hin.2 hF hS.2.1) hin.1.2 hfnw hi)
   have hn := load_word (env := env) (r := 1) (off := 32) hnz
-  have hz30 : g.p.toList.length ≤ 30 := hzle
-  have hc := count_ult hz30 (by decide)
+  have hz32 : g.p.toList.length ≤ 32 := hzle
+  have hc := count_ult hz32 (by decide)
   have hznum : g.p.toList.length.toUInt64.toNat = g.p.size := natCast_toUInt64_toNat (by omega)
   have hx0 : s0.data.regs.X0.toBitVec = FB m := by
     refine (mat0.regs .X0 _ rfl).trans ?_; sym_simp; exact BitVec.add_zero _
@@ -339,7 +339,7 @@ theorem gluedEval_spec (hp : Placed code k)
     refine ⟨hf0.stackOk hS rfl hE, ?_, ?_, ?_⟩
     · unfold SliceOk
       rw [hx1, hx2, hznum]
-      exact off_eq hS hf0 hE (WhirIn.sub hgin (o := 40) (by change 40 + 24 * g.p.toList.length ≤ 2576; omega))
+      exact off_eq hS hf0 hE (WhirIn.sub hgin (o := 40) (by change 40 + 24 * g.p.toList.length ≤ 2600; omega))
     · rw [hx3, hx4]; exact hf0.sliceOk hS hE hx
     · rw [hx0]
       have hh := frameIn hS hf0 (o := 0) (n := 24) (by decide) hE
@@ -349,7 +349,7 @@ theorem gluedEval_spec (hp : Placed code k)
     · have h := congrArg List.toArray (ewsOf_of_ewsAt hz)
       rw [off, addr_add, Array.toArray_toList] at h
       exact h
-    · rw [off, addr_add]; exact hk0 hgin _ (by change 40 + i < 2576; change i < 24 * g.p.toList.length at hi; omega)
+    · rw [off, addr_add]; exact hk0 hgin _ (by change 40 + i < 2600; change i < 24 * g.p.toList.length at hi; omega)
   have hxval : slice s0.data s0.data.regs.X3 s0.data.regs.X4 = slice m m.regs.X2 m.regs.X3 := by
     rw [hx3, hx4, slice, slice, ewsOf_congr (d := m.dmem) (hk0 hx)]
   refine call_then pc0 heq hpre fun s1 pc1 ⟨he, hce, hse⟩ ↦ ?_
@@ -367,7 +367,7 @@ theorem gluedEval_spec (hp : Placed code k)
     intro p n hin i hi
     have hs := stack_same hS hf0 hE (o := 0) (n := 24) (by decide) hce
     exact (hs _ (not_inRange_of_apart hin.2 hin.1.2 (stack_noWrap hS) hi)).trans (hk0 hin i hi)
-  let e1 := Env.ofMachine s1.data [(FB m, 192), (a, 2576)]
+  let e1 := Env.ofMachine s1.data [(FB m, 192), (a, 2600)]
   have wf1 : e1.WF := Env.wf_of
     ⟨⟨fun i hi ↦ hf1.kept _ (hfmap i hi), hfnw⟩, hf1.readable hgin.1, trivial⟩
     (List.pairwise_pair.mpr (apart_frame hgin.2 hF hS.2.1).symm)
@@ -376,20 +376,20 @@ theorem gluedEval_spec (hp : Placed code k)
     (by rw [hf1.sp]; simp [Sym.eval])
     ⟨by change s1.data.regs.X20.toBitVec = a + 0#64; rw [BitVec.add_zero]; exact congrArg UInt64.toBitVec h20', trivial⟩
     trivial trivial trivial
-  have hqword : WordAt s1.data.dmem (off a 760) g.queries.toList.length.toUInt64 := by
+  have hqword : WordAt s1.data.dmem (off a 808) g.queries.toList.length.toUInt64 := by
     intro i hi
-    rw [off, addr_add, ha1 hgin _ (by simp only [NativeRustcVm.length_wordBytes] at hi; change _ < 2576; omega), ← addr_add]
+    rw [off, addr_add, ha1 hgin _ (by simp only [NativeRustcVm.length_wordBytes] at hi; change _ < 2600; omega), ← addr_add]
     exact hnq i hi
   refine exec_at (inf hp b1_in_code (by simp [b1])) run_b1 wf1 pc1 mt1 fun s2 mt2 pc2 ↦ ?_
   have hd2 : s2.data.dmem = s1.data.dmem := mt2.dmem_eq wf1 (after_eq run_b1 ▸ b1_keeps.2)
   have hf2 := hf1.of_regs mt1 mt2 wf1 rfl (after_eq run_b1 ▸ b1_keeps.1) (after_eq run_b1 ▸ b1_keeps.2)
-  have hqword' := load_word (env := e1) (r := 1) (off := 760) hqword
-  have hq226 : g.queries.toList.length ≤ 226 := hqle
+  have hqword' := load_word (env := e1) (r := 1) (off := 808) hqword
+  have hq223 : g.queries.toList.length ≤ 223 := hqle
   have hqnum : g.queries.toList.length.toUInt64.toNat = g.queries.size := natCast_toUInt64_toNat (by omega)
-  have ct := count_ult hq226 (by decide)
+  have ct := count_ult hq223 (by decide)
   have hy0 : s2.data.regs.X0.toBitVec = off (FB m) 24 := mt2.regs .X0 _ rfl
   have hy1 : s2.data.regs.X1 = g.p.toList.length.toUInt64 := (UInt64.toBitVec_inj.mp (mt2.regs .X1 _ rfl)).trans h23'
-  have hy2 : s2.data.regs.X2.toBitVec = off a 768 := by
+  have hy2 : s2.data.regs.X2.toBitVec = off a 816 := by
     refine (mt2.regs .X2 _ rfl).trans ?_; sym_simp; rw [hqword', ct]; rfl
   have hy3 : s2.data.regs.X3 = g.queries.toList.length.toUInt64 := reg_eq <| by
     refine (mt2.regs .X3 _ rfl).trans ?_; sym_simp; rw [hqword', ct]; rfl
@@ -403,7 +403,7 @@ theorem gluedEval_spec (hp : Placed code k)
     rw [hy0, hy1, hy2, hy3, hy4, hy5, hy6, hznum, hqnum]
     have hscalar : WhirIn m a 24 gluedEvalStack := by
       simpa only [NativeRustcVm.addr_add_zero] using WhirIn.sub hgin (o := 0) (n := 24) (by decide)
-    exact ⟨hzle, off_eq hS hf2 hI (WhirIn.sub hgin (o := 768) (by change 768 + 8 * g.queries.toList.length ≤ 2576; omega)),
+    exact ⟨hzle, off_eq hS hf2 hI (WhirIn.sub hgin (o := 816) (by change 816 + 8 * g.queries.toList.length ≤ 2600; omega)),
       off_eq hS hf2 hI hscalar, hf2.sliceOk hS hI hx,
       frameIn hS hf2 (o := 24) (by decide) hI⟩
   have hqueries : wordSlice s2.data s2.data.regs.X2.toBitVec s2.data.regs.X3.toNat = g.queries := by
@@ -411,10 +411,10 @@ theorem gluedEval_spec (hp : Placed code k)
     · have h := congrArg List.toArray (wordsOf_of_wordsAt hq)
       rw [off, addr_add, Array.toArray_toList] at h
       exact h
-    · rw [off, addr_add]; exact ha1 hgin _ (by change 768 + i < 2576; change i < 8 * g.queries.toList.length at hi; omega)
+    · rw [off, addr_add]; exact ha1 hgin _ (by change 816 + i < 2600; change i < 8 * g.queries.toList.length at hi; omega)
   have hlam1 : EWAt s1.data.dmem a g.lambda := by
     intro i hi
-    rw [ha1 hgin i (by simp only [length_ewBytes] at hi; change i < 2576; omega)]
+    rw [ha1 hgin i (by simp only [length_ewBytes] at hi; change i < 2600; omega)]
     exact hlam i hi
   have hyval : slice s2.data s2.data.regs.X5 s2.data.regs.X6 = slice m m.regs.X2 m.regs.X3 := by
     rw [hy5, hy6, slice, slice, hd2, ewsOf_congr (d := m.dmem) (ha1 hx)]
@@ -425,7 +425,7 @@ theorem gluedEval_spec (hp : Placed code k)
   have hl3 : EWAt s3.data.dmem a g.lambda :=
     BytesAt.of_sameOutside (hd2.symm ▸ hlam1) (stack_same hS hf2 hI (by decide) hci)
       (fun i hi ↦ not_inRange_of_apart hgin.2 hgin.1.2 (stack_noWrap hS)
-        (by simp only [length_ewBytes] at hi; change i < 2576; omega))
+        (by simp only [length_ewBytes] at hi; change i < 2600; omega))
   have he3 := frameEW hS hf2 hI (o := 24) (n := 32) (o' := 0) (by decide)
     (by simpa only [off, NativeRustcVm.addr_add_zero, hd2] using he) (by decide) (by decide) hci
   exact products hp hmul hsquare hS g hgin hout pc3 hf3

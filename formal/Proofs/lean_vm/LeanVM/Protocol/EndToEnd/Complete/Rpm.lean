@@ -88,7 +88,8 @@ def proveThenVerify (c : CompletenessChoice) : OracleComp KeccakCalls Bool :=
 /-- On a valid choice within the cap, the honest prover is the specification's at the execution's
 witness. -/
 private theorem proveThenVerify_valid {c : CompletenessChoice}
-    (hv : ValidExecution c.program c.input c.execution) (hcap : c.execution.committedSize ≤ 2 ^ 30)
+    (hv : ValidExecution c.program c.input c.execution)
+    (hcap : c.execution.committedSize ≤ LeanVM.Prover.maxCommitted)
     (hρ : 1 ≤ c.ρ ∧ c.ρ ≤ 4) :
     proveThenVerify c =
       Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
@@ -140,7 +141,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 12745 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13787 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h

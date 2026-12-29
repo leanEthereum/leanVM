@@ -43,13 +43,13 @@ open LeanVM.Core LeanVM.Guest
 @[expose] public section
 
 /-- **Its exponent facts from what `verify_sub` hands it**: `tau_keccak_g`, `kappa_base`'s words
-(`[1, g^log_mem, g^τ_0, …]`) and `gmv = g^sl`, `sl ≤ 30` (`Res.TermFront`). -/
+(`[1, g^log_mem, g^τ_0, …]`) and `gmv = g^sl`, `sl ≤ 32` (`Res.TermFront`). -/
 def frontFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «check_opening_terminal», param% check_opening_terminal "tau_keccak_g", none, 31),
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some 0, 1)] ++
   ((List.range (guest_const% N_TABLES + 1)).map fun k ↦
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some (k + 1), 31)) ++
-  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "gmv", none, 31)]
+  [(fn_idx% «check_opening_terminal», param% check_opening_terminal "gmv", none, 33)]
 
 /-- **Its carried exponent bound**: callee, parameter, lower and upper bound, every call site passing a value its
 caller range checks against `g^30` (`verify_sub`). -/

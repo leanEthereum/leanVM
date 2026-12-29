@@ -21,11 +21,11 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-! ## The deployed limits -/
 
 /-- **The deployed limits**: the node's size budget (`nodeWeight`), which `aggregate` enforces,
-within which its run fits `2^30` committed words. `NodeRelation` gives the others: at most
-`maxRecursions` children (`batch`), a child's stack log at most `30` and rate in `[1, 4]`
-(`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows (`MatrixWitness.Opens`), the
-declared claims at most the claims held (`SignatureClaimsHeld`), and the declared leanPCS
-statements at most those held (`LeanPcsStatementsHeld`). -/
+within which its run fits the committed-size cap (`Prover.maxCommitted`). `NodeRelation` gives the
+others: at most `maxRecursions` children (`batch`), a child's stack log at most `Whir.maxLogStack`
+and rate in `[1, 4]` (`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows
+(`MatrixWitness.Opens`), the declared claims at most the claims held (`SignatureClaimsHeld`), and
+the declared leanPCS statements at most those held (`LeanPcsStatementsHeld`). -/
 structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : Prop where
   withinBudget :
     nodeWeight witness.children.length ((witness.daMatrix.map fun p ↦ p.2.rows.length).getD 0)
@@ -44,8 +44,8 @@ deployed limits**: for every statement and witness with `NodeRelation` under the
 deferring verifier accepts every child's proof), within the deployed limits (`DeployedLimits`), the
 executor's run of the guest program on the advice made from the statement and the witness
 (`LeanVM.Guest.guestExecution`, `Spec/Guest/Prover.lean`) returns a valid execution of the guest
-program on the statement's digest, of committed size at most `2^30`, the sizes the honest prover
-proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
+program on the statement's digest, of committed size at most `Prover.maxCommitted`, the sizes the
+honest prover proves. Proved by `LeanVM.Guest.EndExec.guestExecution_complete_holds`. -/
 def GuestExecutionComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
@@ -54,7 +54,7 @@ def GuestExecutionComplete : Prop :=
       guestExecution guestProgram statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30
+      execution.committedSize ≤ LeanVM.Prover.maxCommitted
 
 end Completeness
 

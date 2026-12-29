@@ -18,7 +18,7 @@ open LeanVM.Core LeanVM.Guest
 
 /-- **Its specializations' caller**: each `column_selector__L{κ}` called by `check_opening_terminal` (`Res.callersG`). -/
 def stCallers : List (FnId × FnId) :=
-  (List.range 31).map fun κ ↦ (B1.Tables.lName B1.columnSelectorS κ, fn_idx% «check_opening_terminal»)
+  (List.range 32).map fun κ ↦ (B1.Tables.lName B1.columnSelectorS κ, fn_idx% «check_opening_terminal»)
 
 end
 

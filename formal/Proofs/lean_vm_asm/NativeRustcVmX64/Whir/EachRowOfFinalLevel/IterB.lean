@@ -43,11 +43,11 @@ set_option maxHeartbeats 600000 in
 theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     (hlanes : Spec (label NativeRustcVmX64.Vm.LanesOf.entryLabel) LanesOfPre LanesOfPost)
     (hfold : Spec (label NativeRustcVmX64.Vm.FoldRow.entryLabel) FoldRowPre FoldRowPost)
-    (hf : FR m0 8 m) (low : Low m0 m.dmem) {ws : Array UInt64} (hws : WordsAt m.dmem (loc m0 1936) ws.toList)
-    (hlen : ws.size ≤ 64) (hdx : reg m .rdx = BitVec.ofNat 64 ws.size) (h15 : reg m .r15 = loc m0 1936)
+    (hf : FR m0 8 m) (low : Low m0 m.dmem) {ws : Array UInt64} (hws : WordsAt m.dmem (loc m0 1952) ws.toList)
+    (hlen : ws.size ≤ 64) (hdx : reg m .rdx = BitVec.ofNat 64 ws.size) (h15 : reg m .r15 = loc m0 1952)
     (h14 : reg m .r14 = qBytes j)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → EWAt m'.dmem (loc m0 88) (foldFor m0 ws) →
-      reg m' .r13 = loc m0 1936 → reg m' .rbx = reg m .rbx → reg m' .r14 = qBytes j →
+      reg m' .r13 = loc m0 1952 → reg m' .rbx = reg m .rbx → reg m' .r14 = qBytes j →
       Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b7Offset)⟩) :
     Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have hl := lay h
@@ -55,7 +55,7 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
   let env := EnvF m0 m [] rt
   obtain ⟨hwf, hm⟩ := frame_env (ret := rt) hl hf
   have eqs {mc : MachineData} (hs : Match env (after b5 frameS) mc) :
-      reg mc .rdi = reg m0 .rdi ∧ reg mc .rsi = loc m0 1936 ∧ (reg mc .rdx).toNat = ws.size ∧ reg mc .rcx = loc m0 144 := by
+      reg mc .rdi = reg m0 .rdi ∧ reg mc .rsi = loc m0 1952 ∧ (reg mc .rdx).toNat = ws.size ∧ reg mc .rcx = loc m0 144 := by
     refine ⟨reg_word hs (by rw [after_eq run_b5]; rfl) (low (48, reg m0 .rdi) (by simp)), ?_, ?_, ?_⟩
     · exact (rv hs (r := .rsi) (v := .reg .r15) (by rw [after_eq run_b5]; rfl)).trans h15
     · rw [rv hs (r := .rdx) (v := .reg .rdx) (by rw [after_eq run_b5]; rfl)]
@@ -70,23 +70,23 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
     rw [hsi, hdx, hcx]
     have hb : 8 * ws.size ≤ 512 := by omega
     exact ⟨hfr.stackOk hl (by decide), hlen,
-      hfr.whirIn_frame hl (o := 1936) (by decide) (by change 1936 + 8 * ws.size ≤ 2496; omega) (by decide),
+      hfr.whirIn_frame hl (o := 1952) (by decide) (by change 1952 + 8 * ws.size ≤ 2512; omega) (by decide),
       hfr.whirIn_frame hl (o := 144) (by decide) (by decide) (by decide),
-      local_apart hl (by decide) (by change 1936 + 8 * ws.size ≤ 2496; omega) (.inl (by decide))⟩
+      local_apart hl (by decide) (by change 1952 + 8 * ws.size ≤ 2512; omega) (.inl (by decide))⟩
   · intro mc d hs hfr hp'
     obtain ⟨_, _, _, e⟩ := eqs hs
     obtain ⟨_, _, hh, hsv⟩ := hp'
     rw [e] at hh
     exact ⟨hsv, call_scratch hl hfr (N' := lanesOfStack) (by decide) (by
       intro r hr; obtain rfl := List.mem_singleton.mp hr
-      exact ⟨144, rfl, by decide, by change 144 + 1536 ≤ 2448; decide⟩) hh⟩
+      exact ⟨144, rfl, by decide, by change 144 + 1536 ≤ 2464; decide⟩) hh⟩
   · intro mc d hpc hfr hlo hs _ hsv hp' hmem
     obtain ⟨hdi, hsi, hdx, hcx⟩ := eqs hs
     have hb : 8 * ws.size ≤ 512 := by omega
-    have hread : wordSlice mc (loc m0 1936) ws.size = ws := by
+    have hread : wordSlice mc (loc m0 1952) ws.size = ws := by
       unfold wordSlice
-      rw [NativeRustcVm.wordsOf_congr (d := m.dmem) (prefix_same hl (o := 1936) (c := 8 * ws.size)
-        (by decide) (by change 1936 + 8 * ws.size ≤ 2496; omega) hmem)]
+      rw [NativeRustcVm.wordsOf_congr (d := m.dmem) (prefix_same hl (o := 1952) (c := 8 * ws.size)
+        (by decide) (by change 1952 + 8 * ws.size ≤ 2512; omega) hmem)]
       rw [← Array.length_toList, NativeRustcVm.wordsOf_of_wordsAt hws, Array.toArray_toList]
     obtain ⟨hn, hw, _, _⟩ := hp'
     rw [hdi, hsi, hdx, hread] at hn hw
@@ -95,7 +95,7 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
       (hsv.1 .r14 rfl).trans ((rv hs (v := .reg .r14) (by rw [after_eq run_b5]; rfl)).trans h14)
     have hbx' : reg d.data .rbx = reg m .rbx :=
       (hsv.1 .rbx rfl).trans (rv hs (v := .reg .rbx) (by rw [after_eq run_b5]; rfl))
-    have h13' : reg d.data .r13 = loc m0 1936 :=
+    have h13' : reg d.data .r13 = loc m0 1952 :=
       (hsv.1 .r13 rfl).trans ((rv hs (v := .reg .r15) (by rw [after_eq run_b5]; rfl)).trans h15)
     have h15' : reg d.data .r15 = loc m0 144 :=
       (hsv.1 .r15 rfl).trans (reg_ptr hs (by rw [after_eq run_b5]; rfl))
@@ -135,8 +135,8 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
       intro r hr
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl
-      · exact ⟨88, rfl, by decide, by change 88 + 24 ≤ 2448; decide⟩
-      · exact ⟨144, rfl, by decide, by change 144 + 1536 ≤ 2448; decide⟩
+      · exact ⟨88, rfl, by decide, by change 88 + 24 ≤ 2464; decide⟩
+      · exact ⟨144, rfl, by decide, by change 144 + 1536 ≤ 2464; decide⟩
     · intro mc d hpc hfr hlo ht hfrCall hsv hp' hmem
       obtain ⟨ed, es, en, ec, ea⟩ := eqs' ht
       obtain ⟨hw', _, _⟩ := hp'
@@ -144,7 +144,7 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
       have hread' : ewSlice mc (loc m0 144) (lanesFor m0 ws).size = lanesFor m0 ws := by
         unfold ewSlice
         rw [NativeRustcVm.ewsOf_congr (d := dm.dmem) (prefix_same hl (o := 144) (c := 24 * (lanesFor m0 ws).size)
-          (by decide) (by change 144 + 24 * (lanesFor m0 ws).size ≤ 2496; omega) hmem)]
+          (by decide) (by change 144 + 24 * (lanesFor m0 ws).size ≤ 2512; omega) hmem)]
         rw [← Array.length_toList, NativeRustcVm.ewsOf_of_ewsAt hw, Array.toArray_toList]
       have hsA : slice mc (reg m0 .r8) (reg m0 .r9) = alphasOf m0 :=
         slice_same (same_input hl hfrCall (pre_alphas h))

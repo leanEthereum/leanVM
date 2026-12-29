@@ -29,6 +29,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
   {xs : List E} {tgt inn res : E} {pt pt1 : List E} {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1}
   {Lin : Layout} {sqE etabs : ℕ}
 
+set_option maxRecDepth 8192 in
 /-- A non-final level's `λ` and roots, the final level's roots and `hs` pointer, at the sponge's pointers `P`. -/
 theorem osMidWA_lam (own : List (List E)) (Sp : OsSpD) (P : OsPtrs) (l : ℕ) (lv : OsLv)
     (S : KeccakState) (cl : E) : (osMidWA own (Sp.withP P) l).lam lv S cl = (Sp.mid l).lam lv S cl := rfl
@@ -45,7 +46,7 @@ theorem osFinWA_r (c : OsCfg) (b : ℕ) (own : List (List E)) (Sp : OsSpD) :
       (osFinWA c b own Sp).pH = osPtrA c b osIxLaneA := ⟨rfl, rfl, rfl⟩
 
 /-- **The final level's normalized polynomial fills its buffer.** -/
-theorem arm_finLog : ∀ m < 11, ∀ ri < 4,
+theorem arm_finLog : ∀ m < 13, ∀ ri < 4,
     2 ^ (osLvA (osCfgR m ri) (osCfgR m ri).yrLevel).logCols = (osCfgR m ri).yrLen := by
   decide +kernel
 
@@ -54,6 +55,7 @@ theorem regionL_sub {L L' : Layout} (h : ∀ q ∈ L, q ∈ L') {i : ℕ} (hi : 
   obtain ⟨q, hq, h1, h2⟩ := hi
   exact ⟨q, h q hq, h1, h2⟩
 
+set_option maxRecDepth 8192 in
 /-- **Level `l`'s `level_queries`, complete with no demand, popping its honest entries.** -/
 theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnId) (fp : ℕ) {l : ℕ}
     (hl : l < (osCfgR m ri).levels.length) :

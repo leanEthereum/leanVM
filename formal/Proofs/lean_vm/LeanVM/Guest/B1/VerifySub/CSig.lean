@@ -359,7 +359,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     m := S.μs
     d := S.d
     hm20 := S.hmu20
-    hm30 := S.hmu30
+    hm32 := S.hmu32
     hd20 := hd.1
     hd33 := by omega
     h339 := by rw [wr (j := 4) (k := 0) (n := 339) (by norm_num) (by decide) rfl, o4, F.hμ]; rfl

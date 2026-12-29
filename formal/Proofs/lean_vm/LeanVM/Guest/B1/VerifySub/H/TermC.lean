@@ -61,22 +61,17 @@ theorem ringCoefficients_length {f g : List E} (hf : f.length = 8) (hg : g.lengt
   unfold ringCoefficients
   rw [ringCoeffs_fold_length, hf, hg]; rfl
 
-/-- A committed column's log is at most the log of the stack's total. -/
-theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^ 30) :
-    Tables.KappasBelow kappas := by
-  intro c _
-  rw [List.getD_eq_getElem?_getD]
-  cases hc : (Tables.committedKappas kappas)[c]? with
-  | none => simp
-  | some x =>
-    have hm := List.mem_of_getElem? hc
-    have : 2 ^ x ≤ Tables.stackTotal kappas :=
-      List.le_sum_of_mem (List.mem_map.2 ⟨x, hm, rfl⟩)
-    have : 2 ^ x ≤ 2 ^ 30 := this.trans h
-    have := (Nat.pow_le_pow_iff_right (by norm_num)).mp this
-    have hb : 30 < Tables.nColumnLogs := by decide
-    simp only [Option.getD_some]
-    omega
+/-- A committed column's log is below the stack's: its column is one of the stack's, beside others. -/
+theorem committed_lt32 {kappas : List ℕ} (hl : kappas.length = Tables.nGlobalCols)
+    (h : Tables.stackTotal kappas ≤ 2 ^ 32) : Tables.KappasBelow kappas := by
+  intro c hc
+  have hcl : c < (Tables.committedKappas kappas).length := by
+    rw [Tables.committedKappas_length _ hl]; exact hc
+  have hlt := Tables.tb_single_lt_sum_map _ c hcl (by rw [Tables.committedKappas_length _ hl]; decide)
+  rw [← Tables.stackTotal] at hlt
+  have := (Nat.pow_lt_pow_iff_right (by norm_num)).mp (lt_of_lt_of_le hlt h)
+  have hb : 32 ≤ Tables.nColumnLogs := by decide
+  omega
 
 /-- Every return of `verifyKeccak τ` has a point of `τ + qkeccakSlotBits` coordinates. -/
 theorem always_verifyKeccak (τ : ℕ) (inst : List E) (output inputs : List E × E) :
@@ -159,7 +154,7 @@ theorem termPre (hbl : bytecode.length = 2 ^ 23) (bs : List ℕ)
   have hsl := S.stackLog_eq' hbl
   simp only [TermPre, ChildSegs.termArgsH, termArgs, termBases]
   rw [S.layout_logMemory, S.layout_heights]
-  refine ⟨hct, hP, committed_lt31 (S.stackTotal_le hbl), ?_, ?_, S.hmu30,
+  refine ⟨hct, hP, committed_lt32 (Tables.columnKappas_length _ _ _) (S.stackTotal_le hbl), ?_, ?_, S.hmu32,
     S.hlm1, (S.h30.trans (by norm_num)), ?_, heights_length6 S.rowsN S.hrowsL, hhs, by trivial,
     by rw [ChildSegs.τ, S.layout_heights], mK, gTabs_of_exp hexp, by trivial,
     by rw [S.kc_point_length, ChildSegs.τ, S.layout_heights], mV, S.ctab_len, mT, hwl, ?_, ?_,

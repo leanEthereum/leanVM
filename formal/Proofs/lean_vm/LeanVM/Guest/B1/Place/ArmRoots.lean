@@ -43,7 +43,8 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 def armIdxs : List ℕ :=
   [idx% «open_stacked__L0», idx% «open_stacked__L1», idx% «open_stacked__L2», idx% «open_stacked__L3»,
     idx% «open_stacked__L4», idx% «open_stacked__L5», idx% «open_stacked__L6», idx% «open_stacked__L7»,
-    idx% «open_stacked__L8», idx% «open_stacked__L9», idx% «open_stacked__L10»]
+    idx% «open_stacked__L8», idx% «open_stacked__L9», idx% «open_stacked__L10»,
+    idx% «open_stacked__L11», idx% «open_stacked__L12»]
 
 /-- The bit set of the indices `l`, added to `b`. -/
 def bitsOf (b : ℕ) (l : List ℕ) : ℕ := l.foldl (fun b k ↦ b ||| 2 ^ k) b

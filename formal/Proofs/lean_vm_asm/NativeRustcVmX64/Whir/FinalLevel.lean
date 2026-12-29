@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Whir.FinalLevel.Sum
 public import NativeRustcVmX64.Whir.FinalLevel.Glued
 public import NativeRustcVmX64.Whir.FinalLevel.End
 public import Bridge.NativeRustcVmX64.Code.Vm.BasisWEval.Names
-public import Bridge.NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
+public import Bridge.NativeRustcVmX64.Code.Vm.BufEW32Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.GluedEval.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.Memcpy.Names
@@ -41,8 +41,8 @@ theorem finalLevel_spec (hp : Placed code k)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))
     (hsc : ∀ a s x, Spec (Labels.label NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
-    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW30Extend.entryLabel)
-      (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Labels.label NativeRustcVmX64.Vm.BufEW32Extend.entryLabel)
+      (BufEWExtendPre 32) (BufEWExtendPost 32))
     (hbw : ∀ ba b, Spec (Labels.label NativeRustcVmX64.Vm.BasisWEval.entryLabel)
       (BasisWEvalPre ba b) (BasisWEvalPost b))
     (hge : ∀ g, Spec (Labels.label NativeRustcVmX64.Vm.GluedEval.entryLabel)

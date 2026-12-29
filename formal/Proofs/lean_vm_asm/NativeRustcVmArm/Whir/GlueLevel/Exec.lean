@@ -12,15 +12,15 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.GlueLevel
 @[expose] public section
 
 /-- The prologue's frame and the initialized part of the WHIR state. -/
-def entryS : SState := init [(112, true), (760, false)] (.ptr 0 112) [(.X0, .ptr 1 0)]
+def entryS : SState := init [(112, true), (808, false)] (.ptr 0 112) [(.X0, .ptr 1 0)]
 
-/-- The address computed by `madd`, 760 bytes short of the new slot. -/
-def slotBaseS : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X21) (.lit 2576)) (.ptr 1 0)
+/-- The address computed by `madd`, 808 bytes short of the new slot. -/
+def slotBaseS : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X21) (.lit 2600)) (.ptr 1 0)
 
 /-- Frame, state header, next slot's header, and the input scalar λ. -/
 def headerS : SState :=
-  init [(112, true), (760, false), (32, false), (24, false)] (.ptr 0 0)
-    [(.X0, .ptr 1 0), (.X1, .ptr 3 0)] [] [] [(slotBaseS, 2, -760)]
+  init [(112, true), (808, false), (32, false), (24, false)] (.ptr 0 0)
+    [(.X0, .ptr 1 0), (.X1, .ptr 3 0)] [] [] [(slotBaseS, 2, -808)]
 
 /-- The frame for the remaining arithmetic calls and epilogue. -/
 def frameS : SState := init [(112, true)] (.ptr 0 0)

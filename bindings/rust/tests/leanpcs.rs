@@ -250,17 +250,18 @@ fn rejects_bytes_that_are_not_a_claim() {
 }
 
 #[test]
-fn a_statement_takes_1_to_16_claims() {
+fn a_statement_takes_1_to_max_claims() {
     let claim = OPENING_PROOFS[0].0.clone();
-    for count in [0, 17] {
+    let max = leanpcs::MAX_CLAIMS_PER_STATEMENT;
+    for count in [0, max + 1] {
         let error = leanpcs::statement(&vec![claim.clone(); count]).unwrap_err();
         assert_eq!(error, Error::LeanpcsClaimCount { count });
         assert_eq!(
             error.to_string(),
-            format!("a leanPCS statement takes 1 to 16 claims, got {count}")
+            format!("a leanPCS statement takes 1 to {max} claims, got {count}")
         );
     }
-    leanpcs::statement(&vec![claim; leanpcs::MAX_CLAIMS_PER_STATEMENT]).unwrap();
+    leanpcs::statement(&vec![claim; max]).unwrap();
 }
 
 #[test]
@@ -343,12 +344,12 @@ fn a_repeated_statement_counts_once_and_a_dropped_one_is_still_verified() {
 }
 
 #[test]
-fn sixteen_opening_proofs_leave_no_room_in_the_size_budget() {
+fn a_full_statement_of_opening_proofs_leaves_no_room_in_the_size_budget() {
     // Refused by the prover before it proves anything.
-    let sixteen = vec![OPENING_PROOFS[0].clone(); leanpcs::MAX_CLAIMS_PER_STATEMENT];
+    let full = vec![OPENING_PROOFS[0].clone(); leanpcs::MAX_CLAIMS_PER_STATEMENT];
     let key = xmss::SecretKey::pruned([9; 32], 3).unwrap();
     let signed = (key.public_key(), MESSAGE, key.sign(&MESSAGE, 0).unwrap());
-    let error = aggregate(&[], &[signed], &[], &sixteen).unwrap_err();
+    let error = aggregate(&[], &[signed], &[], &full).unwrap_err();
     assert_eq!(
         error.to_string(),
         "aggregation failed: invalid input: the node exceeds the size budget"
@@ -373,8 +374,9 @@ fn rejects_an_invalid_raw_opening_proof_by_its_index() {
 fn rejects_more_opening_proofs_than_a_statement_takes() {
     // The count is checked before any opening proof is verified.
     let (first, _) = opening_proofs();
-    let error = aggregate(&[], &[], &[], &vec![first; 17]).unwrap_err();
-    assert_eq!(error, Error::LeanpcsClaimCount { count: 17 });
+    let count = leanpcs::MAX_CLAIMS_PER_STATEMENT + 1;
+    let error = aggregate(&[], &[], &[], &vec![first; count]).unwrap_err();
+    assert_eq!(error, Error::LeanpcsClaimCount { count });
 }
 
 #[test]

@@ -6,8 +6,8 @@ public import NativeRustcVmArm.Whir.VerifyStackedOpening.Final
 /-!
 # `verify_stacked_opening`: the levels copied
 
-`copy_b33`: from `b33` (`AtB33`), `memcpy` copies the ladder's levels from the frame's byte 312 to
-byte 160; `b34` reads their count (at most `6`, never `7`): at `b35` (`AtB35`). Helpers: levels
+`copy_b33`: from `b33` (`AtB33`), `memcpy` copies the ladder's levels from the frame's byte 336 to
+byte 160; `b34` reads their count (at most `7`, never `8`): at `b35` (`AtB35`). Helpers: levels
 over bytes a step keeps (`levelsAt_keep`), the writes of a block in one region (`written_r`).
 -/
 
@@ -26,7 +26,7 @@ structure AtB35 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
   com : Common a s layout cs m0 st
   fwb : FW st.dmem m0 (basisWords layout cs m0)
   lad : Whir.ladder layout.stackLog m0.regs.X2.toNat = some ls
-  len : ls.length ≤ 6
+  len : ls.length ≤ 7
   lv : LevelsAt st.dmem (loc m0 160) ls
   x5 : st.regs.X5 = ls.length.toUInt64
   x22 : st.regs.getXReg .X22 = layout.stackLog.toUInt64
@@ -38,8 +38,8 @@ public section
 
 /-- **Levels over bytes a step keeps.** -/
 theorem levelsAt_keep {d d' : Mem 64} {p : BitVec 64} {ls : List Whir.Level}
-    (hl : LevelsAt d p ls) (hlen : ls.length ≤ 6) {R : BitVec 64 → Prop}
-    (hs : SameOutside d d' R) (hR : ∀ j < 144, ¬R (p + BitVec.ofNat 64 j)) :
+    (hl : LevelsAt d p ls) (hlen : ls.length ≤ 7) {R : BitVec 64 → Prop}
+    (hs : SameOutside d d' R) (hR : ∀ j < 168, ¬R (p + BitVec.ofNat 64 j)) :
     LevelsAt d' p ls := fun i hi ↦ by
   obtain ⟨h1, h2, h3, h4⟩ := hl i hi
   refine ⟨h1, h2, h3, NativeRustcVm.BytesAt.of_sameOutside h4 hs fun j hj hq ↦
@@ -85,24 +85,24 @@ theorem copy_b33 (hp : Placed code k)
     fun r hr ↦ (rv hm1 (v := .reg r) (by
       cases r <;> first | rfl | exact absurd hr (by decide))).trans rfl
   have e0 : st1.data.regs.X0.toBitVec = loc m0 160 :=
-    (hm1.regs .X0 _ rfl).trans (by show base m0 560 + BitVec.ofInt 64 160 = _; rfl)
-  have e1 : st1.data.regs.X1.toBitVec = loc m0 312 := by
+    (hm1.regs .X0 _ rfl).trans (by show base m0 608 + BitVec.ofInt 64 160 = _; rfl)
+  have e1 : st1.data.regs.X1.toBitVec = loc m0 336 := by
     refine (hm1.regs .X1 _ rfl).trans ?_
     sym_simp
     show (st.regs.getXReg .X19).toBitVec + BitVec.ofNat 64 8 = _
     rw [hb.x19, NativeRustcVm.addr_add_add]
-  have e2 : st1.data.regs.X2.toNat = 144 := by
-    rw [show st1.data.regs.X2 = 144 from (rv hm1 (r := .X2) rfl).trans rfl]; rfl
+  have e2 : st1.data.regs.X2.toNat = 168 := by
+    rw [show st1.data.regs.X2 = 168 from (rv hm1 (r := .X2) rfl).trans rfl]; rfl
   have hpre : MemcpyPre st1.data := by
-    have r0 := h.loc_readable hf1 (o := 160) (n := 144) (by omega)
-    have r1 := h.loc_readable hf1 (o := 312) (n := 144) (by omega)
+    have r0 := h.loc_readable hf1 (o := 160) (n := 168) (by omega)
+    have r1 := h.loc_readable hf1 (o := 336) (n := 168) (by omega)
     simp only [MemcpyPre]
     rw [e0, e1, e2]
     refine ⟨r0.1, r1.1, r0.2, r1.2, ?_⟩
     unfold Apart
     rw [h.loc_toNat (by omega), h.loc_toNat (by omega)]
     omega
-  refine Fr.leafIn (N' := 0) (lo := 160) (n := 144) hf1 h.hN (by rw [stack_eq]; decide)
+  refine Fr.leafIn (N' := 0) (lo := 160) (n := 168) hf1 h.hN (by rw [stack_eq]; decide)
     (by omega) (fun _ h ↦ by cases h) (by decide) h.ctx.frame_outs hmemcpy hpc1 hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.2.1 fun q hq' ↦ .inr (.inl (by
       have : InRange st1.data.regs.X0.toBitVec st1.data.regs.X2.toNat q := hq'
@@ -111,12 +111,12 @@ theorem copy_b33 (hp : Placed code k)
     fun m2 hf2 hq2 hcs2 ↦ ?_
   obtain ⟨-, hcp, hch, hsv⟩ := hq2
   have hcp' : NativeRustcVm.BytesAt m2.dmem (loc m0 160)
-      (NativeRustcArm.bytesOf st1.data.dmem (loc m0 312) 144) := by
+      (NativeRustcArm.bytesOf st1.data.dmem (loc m0 336) 168) := by
     have : NativeRustcVm.BytesAt m2.dmem st1.data.regs.X0.toBitVec
         (NativeRustcArm.bytesOf st1.data.dmem st1.data.regs.X1.toBitVec
           st1.data.regs.X2.toNat) := hcp
     rwa [e0, e1, e2] at this
-  have hch' : SameOutside st1.data.dmem m2.dmem (InRange (loc m0 160) 144) := by
+  have hch' : SameOutside st1.data.dmem m2.dmem (InRange (loc m0 160) 168) := by
     refine NativeRustcVm.SameOutside.mono hch fun q hq ↦ ?_
     have : InRange st1.data.regs.X0.toBitVec st1.data.regs.X2.toNat q := hq
     rwa [e0, e2] at this
@@ -124,27 +124,30 @@ theorem copy_b33 (hp : Placed code k)
     simp only [commonRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl <;> rfl)
   have hc2 : Common a s layout cs m0 m2 :=
-    hc1.win h hf2 (by omega) (by omega) hch' hsv.2.2 fun r hr ↦ by
+    hc1.win h hf2 (N' := 0) (by rw [stack_eq]; decide) (by omega) (by omega)
+      (NativeRustcVm.SameOutside.mono hch' fun _ hq ↦ .inr hq) hsv.2.2 fun r hr ↦ by
       simp only [commonRegs, List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl <;> exact hcs2 _ rfl
-  have hwb2 := fw_win h hf1 (o' := 160) (n' := 144) (L := basisWords layout cs m0) (by omega) hch'
+  have hwb2 := fw_win h hf1 (N' := 0) (o' := 160) (n' := 168) (L := basisWords layout cs m0)
+    (by rw [stack_eq]; decide) (by omega) (NativeRustcVm.SameOutside.mono hch' fun _ hq ↦ .inr hq)
     (fun p hp ↦ by simp only [basisWords, List.mem_cons, List.not_mem_nil, or_false] at hp
                    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)
     (by rw [hd1]; exact hb.fwb)
-  have hclaim2 := claim_win h hf1 (o := 160) (n := 144) (by decide) (by decide) hch' (hd1 ▸ hb.claim)
+  have hclaim2 := claim_win h hf1 (N' := 0) (o := 160) (n := 168) (by rw [stack_eq]; decide) (by decide)
+    (by decide) (NativeRustcVm.SameOutside.mono hch' fun _ hq ↦ .inr hq) (hd1 ▸ hb.claim)
   have hlv2 : LevelsAt m2.dmem (loc m0 160) ls :=
     levelsAt_copy hcp' (by rw [hd1]; exact hb.lv) hb.len
-  have hcnt2 : NativeRustcVm.WordAt m2.dmem (loc m0 456) ls.length.toUInt64 :=
-    Fr.bytes_keep (N' := 0) (o' := 160) (n' := 144) hf1 h.hN h.ctx.frame_outs
+  have hcnt2 : NativeRustcVm.WordAt m2.dmem (loc m0 504) ls.length.toUInt64 :=
+    Fr.bytes_keep (N' := 0) (o' := 160) (n' := 168) hf1 h.hN h.ctx.frame_outs
       (by rw [stack_eq]; decide) (by omega)
-      (NativeRustcVm.SameOutside.mono hch' fun q hq ↦ .inr (.inl hq)) (o := 456)
+      (NativeRustcVm.SameOutside.mono hch' fun q hq ↦ .inr (.inl hq)) (o := 504)
       (bs := NativeRustcVm.wordBytes _) (by rw [NativeRustcVm.length_wordBytes]; omega)
       (.inr (by omega)) (by rw [hd1]; exact hb.cnt)
   -- `b34`
   obtain ⟨hwf3, hm3⟩ := h.frame_env hf2
   have hk33 : b34.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b34Offset) := b34_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_at (st := ⟨m2, _⟩) hk33 run_b34 hwf3 rfl hm3 fun st3 hm3' hpc3 ↦ ?_
-  have hl456 : (Env.ofMachine m2 [(base m0 560, 560)]).load 0 456 8 =
+  have hl504 : (Env.ofMachine m2 [(base m0 608, 608)]).load 0 504 8 =
       ls.length.toUInt64.toBitVec := Ring.load_word hcnt2
   have hd3 : st3.data.dmem = m2.dmem := hm3'.dmem_eq hwf3 rfl
   have k3 : ∀ r, r ≠ .X5 → st3.data.regs.getXReg r = m2.regs.getXReg r :=
@@ -156,8 +159,8 @@ theorem copy_b33 (hp : Placed code k)
   have hlen := hb.len
   simp only [PcOk] at hpc3
   sym_simp at hpc3
-  rw [hl456, toBitVec_ult_ofNat (by decide), natCast_toUInt64_toNat (by omega)] at hpc3
-  simp only [show decide (ls.length < 7) = true from decide_eq_true (by omega), Bool.not_true,
+  rw [hl504, toBitVec_ult_ofNat (by decide), natCast_toUInt64_toNat (by omega)] at hpc3
+  simp only [show decide (ls.length < 8) = true from decide_eq_true (by omega), Bool.not_true,
     Bool.false_eq_true, ↓reduceIte] at hpc3
   have hb33 : b34.length = NativeRustcVmArm.Vm.VerifyStackedOpening.b34Length := NativeRustcVmArm.Vm.VerifyStackedOpening.b34_length
   rw [hb33] at hpc3
@@ -168,8 +171,8 @@ theorem copy_b33 (hp : Placed code k)
     rw [k3 r (by rintro rfl; exact absurd hr (by decide)), hcs2 r hr, k1 r hr]
   refine cont d3 ⟨hc3, by rw [hd3]; exact hwb2, hb.lad, hb.len, by rw [hd3]; exact hlv2,
     (rv hm3' (r := .X5) rfl).trans (by
-      show UInt64.ofBitVec ((Env.ofMachine m2 [(base m0 560, 560)]).load 0 456 8) = _
-      rw [hl456]), by rw [kk .X22 rfl]; exact hb.x22, ?_⟩
+      show UInt64.ofBitVec ((Env.ofMachine m2 [(base m0 608, 608)]).load 0 504 8) = _
+      rw [hl504]), by rw [kk .X22 rfl]; exact hb.x22, ?_⟩
   exact hd3 ▸ hclaim2
 
 end

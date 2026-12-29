@@ -21,8 +21,8 @@
 # The `changes` step (`scripts/guest-changes`) lists the functions whose bodies changed, were added or
 # were removed since the last run that succeeded, with the hand-written modules that read them: the proofs to
 # adapt. Not regenerated here: the verifier fixtures (`scripts/export-verifier-fixtures-rust.sh`,
-# before the differential tests) and the WHIR levels' certificates (`scripts/whir-params/gen.py`, after a
-# change to the WHIR parameters).
+# before the differential tests) and the WHIR levels' certificates (`print_whir_cert_table`, in
+# `crates/verifier/tests/whir_table/query_table.rs`, after a change to the WHIR parameters).
 # The `export` step compiles the guest with the Lean back end at its fixed point (`scripts/compile-guest`:
 # `guest/compiled.txt` and its committed digest `guest/digests.txt`), which guest-export then
 # exports as the statement's program. The `programs` step writes the Lean back end's compilation of the test programs

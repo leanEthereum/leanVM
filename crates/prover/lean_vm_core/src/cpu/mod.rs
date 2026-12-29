@@ -431,6 +431,21 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
 mod tests {
     use super::*;
 
+    /// Access counts are `u32`: every table commits more words a row than it makes accesses, so a run of
+    /// `2^32` accesses commits more than `2^32` words, past the largest stack, which `prove_execution` refuses
+    /// on the row counts alone.
+    #[test]
+    fn a_run_whose_counts_wrap_has_no_layout() {
+        // Accesses a row, in table order: XOR, MUL, SET, DEREF, JUMP, KECCAK.
+        let accesses = [3, 3, 1, 3, 3, crate::keccak::ROW_CELLS];
+        for (table, per_row) in accesses.into_iter().enumerate() {
+            assert!(crate::tables::tables()[table].n_committed_columns() > per_row);
+            let mut rows = [0; crate::tables::N_TABLES];
+            rows[table] = (1usize << 32).div_ceil(per_row);
+            assert!(layout_of(1, 1, rows).shape.mu > pcs::MAX_STACKED_LOG);
+        }
+    }
+
     /// `SET` of a prover word.
     fn set(o: u32, k: F192) -> Op {
         Op::Set { o, k: to_scalar(&k) }

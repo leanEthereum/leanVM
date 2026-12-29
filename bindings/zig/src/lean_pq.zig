@@ -25,7 +25,7 @@ pub const sphincs_signature_len = 6772;
 pub const vrf_root_len = 40;
 /// The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
 pub const vrf_proof_len = 1320;
-/// The most child aggregates one `Aggregate.create` call accepts. The size budget admits fewer.
+/// The most child aggregates one `Aggregate.create` call accepts.
 pub const max_children = c.LPQ_MAX_CHILDREN;
 /// The fewest and the most variables `n` of a leanPCS commitment, which binds `2^n` words.
 pub const leanpcs_min_variables = c.LPQ_LEANPCS_MIN_VARIABLES;

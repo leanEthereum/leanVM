@@ -90,10 +90,10 @@ theorem step (hp : Placed code k)
   have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by decide)
   have hfnw112 : NativeRustcVm.NoWrap fb 112 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 24 * n ≤ 2 ^ 64 := hon
   have hsnw := noWrap_stackBelow hst
-  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 784 fb (112 + 8) := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (112 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (24 * n) fb (112 + 8) := apart_frame hoS hn (by decide)
@@ -417,7 +417,7 @@ theorem readScalars_spec (hp : Placed code k)
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hfnw : NativeRustcVm.NoWrap fb (112 + 8) := frame_noWrap hst (by decide)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 728 fb (112 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 784 fb (112 + 8) := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (112 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   -- `b0`: AL = `1`, `n = 0`?

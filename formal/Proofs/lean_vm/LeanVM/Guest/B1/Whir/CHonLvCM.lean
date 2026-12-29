@@ -221,7 +221,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
     rw [e, ← mul_gen_pow_add] at this
     exact this
   -- sizes
-  have h9 : (osSizesL h.c).getD 5 0 = h.c.levels.length * 24 := by
+  have h9 : (osSizesL h.c).getD 5 0 = h.c.levels.length * 26 := by
     rw [hS.head (j := 5) (by omega)]; rfl
   have hmid := hS.mid hl
   have hfe := h.folds_le hS hln
@@ -288,7 +288,7 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ} {Sp 
       · exact fixedAtS_run fun rd' hm' ↦ by have := (hsp rd' hm').2.2.1; rwa [hca] at this
       · simp only [List.getD_cons_succ, List.getD_cons_zero]
         exact (h.fixedAt_own (hS.headLt (j := 5) (by omega)) (by unfold osIxQposA; omega)
-          (by rw [h9]; show (l + 1) * 24 + _ ≤ _; have : (l + 2) * 24 ≤ h.c.levels.length * 24 :=
+          (by rw [h9]; show (l + 1) * 26 + _ ≤ _; have : (l + 2) * 26 ≤ h.c.levels.length * 26 :=
             Nat.mul_le_mul_right _ (by omega); unfold ligColsCap at hmid; omega)).toS
     · intro i hi; simp [OsKind.capArgs] at hi
   case f_g17 =>

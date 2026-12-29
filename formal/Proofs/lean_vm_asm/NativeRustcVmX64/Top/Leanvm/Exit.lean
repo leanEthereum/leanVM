@@ -39,7 +39,7 @@ theorem inFrame {m0 : MachineData} (hst : StackOk m0 leanvmVerifyStack) {a : Nat
   have hs := hst.1
   have h8 := hst.2.1
   rw [leanvmVerifyStack_eq] at hs ⊢
-  change NativeRustcVm.InRange (stackBelow m0 18768) 18768 q
+  change NativeRustcVm.InRange (stackBelow m0 18816) 18816 q
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [stackBelow_toNat (by omega)]; omega),
     stackBelow_toNat (by omega)] at h
   rw [inR (by unfold NativeRustcVm.NoWrap; rw [stackBelow_toNat hs]; omega), stackBelow_toNat hs]

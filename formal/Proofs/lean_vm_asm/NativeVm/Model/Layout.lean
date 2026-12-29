@@ -203,9 +203,6 @@ def placementsOf (kappas : Array Nat) : Array (Option Placement) × Nat × Nat :
   let shift := stackLog - LeanVM.Parameters.Whir.initialFold
   (placements, stackLog, (placed + 2 ^ shift - 1) >>> shift)
 
-/-- The row-count bound of `Statement.Verifier.Layout.buildLayout`. -/
-def maxTableLog : Nat := 30
-
 /-- The rate bounds of `Whir.Admissible`. -/
 def minLogInvRate : Nat := 1
 def maxLogInvRate : Nat := 4
@@ -216,7 +213,7 @@ def buildLayout (bytecodeLen logMemory : Nat) (tableRows : Array Nat) : Option L
   | none => none
   | some logLength =>
     if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
-        tableRows.all (· ≤ 2 ^ maxTableLog) ∧ logLength - busBits ≤ maxLogBytecode ∧
+        tableRows.all (· ≤ 2 ^ maxLogRows) ∧ logLength - busBits ≤ maxLogBytecode ∧
         tableRows.size = nTables then
       let logBytecode := logLength - busBits
       let heights := Array.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows

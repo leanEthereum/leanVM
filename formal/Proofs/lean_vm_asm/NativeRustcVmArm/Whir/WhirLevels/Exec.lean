@@ -10,7 +10,7 @@ public meta import NativeRustcVmArm.Whir.Common
 
 Region 0 at entry and exit is the 112-byte frame. A fold call reads the ladder and the alpha count
 (`foldS`); a next or final call reads the ladder and writes its stack argument (`argS`). The
-dispatch branches read the new alpha count (`wS`). The seventh rung cannot be reached.
+dispatch branches read the new alpha count (`wS`). The eighth rung cannot be reached.
 -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
@@ -66,7 +66,12 @@ sym_block run_b34 := exec b34 regsS
 sym_block run_b36 := exec b36 (foldS 128 .X23 .X19)
 sym_block run_b38 := exec b38 wS
 sym_block run_b39 := exec b39 regsS
+sym_block run_b40 := exec b40 (argS 168)
 sym_block run_b41 := exec b41 regsS
-sym_block run_b42 := exec b42 epiS
+sym_block run_b43 := exec b43 (foldS 152 .X23 .X19)
+sym_block run_b45 := exec b45 wS
+sym_block run_b46 := exec b46 regsS
+sym_block run_b48 := exec b48 regsS
+sym_block run_b49 := exec b49 epiS
 
 end NativeRustcVmArm.Whir.WhirLevels

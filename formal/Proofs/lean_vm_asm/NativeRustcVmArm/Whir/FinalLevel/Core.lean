@@ -17,7 +17,7 @@ structure AfterSum (m0 st : MachineData) (w : WhirStateW) (folded tail : Array E
   x21 : st.regs.X21 = m0.regs.X7
   x22 : st.regs.X22 = m0.regs.X6
   x23 : st.regs.X23.toBitVec = off (pA m0) (32 + 24 * w.alphas.size)
-  x24 : st.regs.X24.toBitVec = loc m0 1352
+  x24 : st.regs.X24.toBitVec = loc m0 1384
   x26 : st.regs.X26.toNat = w.alphas.size + mu m0
   x29 : st.regs.X29.toBitVec = pA m0
   size : folded.size = 2 ^ mu m0
@@ -25,7 +25,7 @@ structure AfterSum (m0 st : MachineData) (w : WhirStateW) (folded tail : Array E
   point : NativeRustcVm.EWsAt st.dmem (off (pA m0) 32) (w.alphas ++ tail).toList
   point_ptr : NativeRustcVm.WordAt st.dmem (loc m0 16) (UInt64.ofBitVec (off (pA m0) 32))
   tail_size : tail.size = mu m0
-  opt : OptEWAt st.dmem (loc m0 1352) (some claim)
+  opt : OptEWAt st.dmem (loc m0 1384) (some claim)
 
 theorem ewsAt_same {d d' : Mem 64} {x : BitVec 64} {xs : List EW} {n : Nat}
     (h : NativeRustcVm.EWsAt d x xs) (hs : NativeRustcVm.Layout.Same d d' x n)

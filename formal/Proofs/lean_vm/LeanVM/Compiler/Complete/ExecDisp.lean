@@ -414,7 +414,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hnoJ := hX.noHint hposJ (by
     have := noHints_at hnh (i := args.length + 3) (by omega)
     rwa [show pos + 1 + (args.length + 3) = pos + (args.length + 4) by omega] at this) a4
-  have hmax : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  have hmax : maxCells ≤ 2 ^ 63 := maxCells_le
   have hWst : ∀ i (hi : i < (dispatchPre pos nfp joinCell x entry first args).length) off src mode,
       (dispatchPre pos nfp joinCell x entry first args)[i] = LOp.deref nfp off src mode →
       st5.hasH nfp off = true → J.fp + off < X.U ∧ a4.W (J.fp + off) := by

@@ -33,11 +33,6 @@ variable {X : IW}
 
 /-! ## The memory and the code -/
 
-theorem Ok.log28 (hX : X.Ok) : logMem (X.T.total X.W.fsB) ≤ 28 := by
-  have h := hX.U28
-  unfold maxCells at h
-  exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h
-
 theorem Ok.fp_lt (hX : X.Ok) : X.fp < maxCells := by
   have := hX.nextFrame
   omega
@@ -48,12 +43,12 @@ theorem Ok.read (hX : X.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : X.L.read (g
   have hr := refRd_img hX.log28 X.L c v hc h
   exact ⟨img_lt hX.log28 hr.1 h, hr.2⟩
 
-/-- A read through the frame at an offset below `2^28`. -/
-theorem Ok.readF (hX : X.Ok) {o : ℕ} {v : E} (ho : o < 2 ^ 28)
+/-- A read through the frame at an offset below `maxCells`. -/
+theorem Ok.readF (hX : X.Ok) {o : ℕ} {v : E} (ho : o < maxCells)
     (h : X.L.read (addressOfIndex X.fp * addressOfIndex o) = some v) :
     X.fp + o < X.U ∧ X.M (X.fp + o) = v := by
   have hf := hX.fp_lt
-  unfold maxCells at hf
+  rw [maxCells_eq] at hf ho
   rw [show addressOfIndex X.fp * addressOfIndex o = g ^ (X.fp + o) by rw [pow_add]] at h
   exact hX.read (by omega) h
 

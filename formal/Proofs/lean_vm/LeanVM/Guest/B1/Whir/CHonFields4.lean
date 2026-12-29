@@ -139,7 +139,7 @@ theorem finPt :
       (osCfgR (μ - minOpenLog) (r - 1)).nFolds + (osCfgR (μ - minOpenLog) (r - 1)).yrLog = μ ∧
       ((osCfgR (μ - minOpenLog) (r - 1)).levels.headD default).folds ≤ (osCfgR (μ - minOpenLog) (r - 1)).nFolds ∧
       (osCfgR (μ - minOpenLog) (r - 1)).nFolds + (osCfgR (μ - minOpenLog) (r - 1)).yrLog ≤ pointCap := by
-  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m13 hR.r4
   have hy := hR.yr
   obtain ⟨hmu, -, -, hlane, -, -, -, -, -, hla, h40, -⟩ := hR.cand
   have hB := hR.lvb (l := (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) (by omega)
@@ -175,7 +175,7 @@ theorem finPt :
 /-- **`point`'s buffer** is the run's point zero-padded. -/
 theorem fld_own_pt :
     (hdOf μ r lanes Ls).own.getD osIxPtA [] = w.point ++ List.replicate (pointCap - μ) 0 := by
-  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m13 hR.r4
   obtain ⟨hGl, hTl, hpt, hmu, hla, h40⟩ := hR.finPt
   have e : osIxPtA = 10 + 1 := rfl
   have hsz := HonStatic.fin hS (k := 1) (by omega)
@@ -202,7 +202,7 @@ theorem fld_own_pt :
 theorem fld_own_pt1 :
     (hdOf μ r lanes Ls).own.getD osIxPt1A [] =
       w.point.map (1 + ·) ++ List.replicate (pointCap - μ) 1 := by
-  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (osCfgR (μ - minOpenLog) (r - 1)) := honStatic_all _ _ hR.m13 hR.r4
   obtain ⟨hGl, hTl, hpt, hmu, hla, h40⟩ := hR.finPt
   have e : osIxPt1A = 10 + 2 := rfl
   have hsz := HonStatic.fin hS (k := 2) (by omega)
@@ -626,7 +626,7 @@ theorem fld_caps : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
       (flW Ls μ r l).getD (2 ^ (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).capDepth +
           opPos (Ls.getD l default).phase j / 2 ^ (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd) 0 = 1 := by
   intro l hl
-  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m13 hR.r4
   obtain ⟨hpd, hcd2, hcdd, -⟩ := hR.cdpd hl
   obtain ⟨hcv, hfv⟩ := hR.cv_eq hl
   have hrootA := (hdOf μ r lanes Ls).rootA hS hl
@@ -673,7 +673,7 @@ theorem fld_qMem : ∀ b (rd : Reader), OsMemA rd (osCfgR (μ - minOpenLog) (r -
     ReadsAt rd (osPtrA (osCfgR (μ - minOpenLog) (r - 1)) b osIxFchA * gen ^ (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).foldsOff) (Ls.getD l default).alphas ∧
     (l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel → WordsAt rd (osHsPtrA (osCfgR (μ - minOpenLog) (r - 1)) b l) (hdOf μ r lanes Ls).hsFC) := by
   intro b rd hm l hl
-  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m13 hR.r4
   have hB := hR.lvb hl
   obtain ⟨-, -, hfolds, -⟩ := hB.qsh
   have hal : (Ls.getD l default).alphas.length = ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).folds := by
@@ -694,7 +694,7 @@ theorem fld_posW : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
       (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
           ((osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).posOff + j * osPerA (osCfgR (μ - minOpenLog) (r - 1)) l + i) 0 =
         eOfNat (qwPosOf (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).depth ((Ls.getD l default).word μ j) i) :=
-  fun _ hl _ hj _ hi ↦ (hdOf μ r lanes Ls).posW_at (honStatic_all _ _ hR.m11 hR.r4) hl hj hi
+  fun _ hl _ hj _ hi ↦ (hdOf μ r lanes Ls).posW_at (honStatic_all _ _ hR.m13 hR.r4) hl hj hi
 
 end HonRun
 

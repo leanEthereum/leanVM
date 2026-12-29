@@ -37,7 +37,7 @@ the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound
 a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
 transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
 `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is
-`soundnessErrorAS Q + (Q + 12745 · 2^30)² / 2^508`, within the end statement's
+`soundnessErrorAS Q + (Q + 13787 · 2^30)² / 2^508`, within the end statement's
 (`soundnessRpmAS_le_statement`, `LeanVM.Protocol.LeanVMSoundAS`).
 
 **Completeness** (`completenessRpm`): the same game with no adversary and, after it, the honest
@@ -250,7 +250,8 @@ theorem completenessRpm_at {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
 /-- **Completeness in the random-permutation model**, for the honest prover
 `LeanVM.Protocol.EndToEnd.Complete.honestComp`. -/
 theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted)
+    {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let v ← verifierCompletenessExperimentWithHash
         (fun prog input t ρ fuel ↦ some <$> EndToEnd.Complete.honestComp prog input t ρ fuel)

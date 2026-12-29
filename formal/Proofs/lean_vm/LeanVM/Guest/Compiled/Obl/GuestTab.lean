@@ -24,7 +24,7 @@ Every entry is what a selector of the function, or of a function it is passed to
 * `child_claim_list_any`, `child_claim_list_mono`: argument `5` below `g^17`; `claim_list_tail`:
   argument `2` below `g^17`, which `claim_list_chain` hands it from its argument `4`;
 * `gkr_layers__L0`, `__L1`: argument `4` below `g^4` (dispatched on);
-* `open_stacked__L0` to `__L10`: argument `0` (the rate's selector) below `g^4`, argument `7`
+* `open_stacked__L0` to `__L12`: argument `0` (the rate's selector) below `g^4`, argument `7`
   (`tabs`) in relation `1`, the window table (B1's `WinTabs`), which its dispatches into
   `level_positions` read (`Obl.Os`);
 * `list_split`: return `2` below `g^17`; `log2_ceil_in_the_exponent__L0_L34`: return `0` below
@@ -59,10 +59,10 @@ one), which the kernel compares cheaply. -/
 def guestTab : Tab where
   sigs := [
     (fn_idx% «verify_tables», { pre := [(5, 34)], mem := [(6, 0, 34)], xpre := [(6, memRel 0 34)] }),
-    (fn_idx% «check_opening_terminal», { mem := [(8, 0, 1), (8, 1, 31), (8, 2, 31), (8, 3, 31),
-      (8, 4, 31), (8, 5, 31), (8, 6, 31), (8, 7, 25)], xpre := [(8, memRel 0 1), (8, memRel 1 31),
-      (8, memRel 2 31), (8, memRel 3 31), (8, memRel 4 31), (8, memRel 5 31), (8, memRel 6 31),
-      (8, memRel 7 25)] }),
+    (fn_idx% «check_opening_terminal», { mem := [(8, 0, 1), (8, 1, 32), (8, 2, 32), (8, 3, 32),
+      (8, 4, 32), (8, 5, 32), (8, 6, 32), (8, 7, 26)], xpre := [(8, memRel 0 1), (8, memRel 1 32),
+      (8, memRel 2 32), (8, memRel 3 32), (8, memRel 4 32), (8, memRel 5 32), (8, memRel 6 32),
+      (8, memRel 7 26)] }),
     (fn_idx% «child_claim_list_any», { pre := [(5, 17)] }),
     (fn_idx% «child_claim_list_mono», { pre := [(5, 17)] }),
     (fn_idx% «claim_list_tail», { pre := [(2, 17)] }),
@@ -84,7 +84,9 @@ def guestTab : Tab where
     (fn_idx% «open_stacked__L7», { pre := [(0, 4)], xpre := [(7, 1)] }),
     (fn_idx% «open_stacked__L8», { pre := [(0, 4)], xpre := [(7, 1)] }),
     (fn_idx% «open_stacked__L9», { pre := [(0, 4)], xpre := [(7, 1)] }),
-    (fn_idx% «open_stacked__L10», { pre := [(0, 4)], xpre := [(7, 1)] })] ++
+    (fn_idx% «open_stacked__L10», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L11», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L12», { pre := [(0, 4)], xpre := [(7, 1)] })] ++
     xTab.map fun p => (p.1, { pre := p.2.1, ext := true })
   pows := [(9223372036854810629, 255), (9223372036854775983, 127)]
 
@@ -94,18 +96,21 @@ specializations, the latter's loop helpers and `opening_first` (`GuestXTab`), th
 functions and those whose selectors their own `ext` precondition bounds, and `verify_bus_gkr`, whose selectors
 read constant tables (`lookTab`). -/
 def guestXIdx : List Nat :=
-  [21, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 648, 649, 650, 651, 653, 654, 655,
-  656, 658, 659, 660, 661, 662, 663, 664, 665, 671, 672, 673, 674, 676, 677, 678, 679, 681, 682,
-  683, 684, 685, 686, 687, 688, 694, 695, 696, 697, 699, 700, 701, 702, 704, 705, 706, 707, 708,
-  709, 710, 711, 717, 718, 719, 720, 722, 723, 724, 725, 727, 728, 729, 730, 731, 732, 733, 734,
-  740, 741, 742, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 760, 761,
-  762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 778, 779, 780, 781,
-  782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 796, 797, 798, 799, 800, 801,
-  802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 814, 815, 816, 817, 818, 819, 820, 821,
-  822, 823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833, 835, 836, 837, 838, 839, 840, 841,
-  842, 843, 844, 845, 846, 847, 848, 849, 850, 851, 852, 853, 856, 857, 858, 859, 860, 861, 862,
-  863, 864, 865, 866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 1017, 1022, 1024, 1031, 1035,
-  1046, 1048, 1076, 1077, 1078, 1079, 1092, 1093, 1100, 1115, 1116, 1119]
+  [21, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 653, 654, 655, 656, 658,
+  659, 660, 661, 663, 664, 665, 666, 667, 668, 669, 670, 676, 677, 678, 679, 681, 682, 683, 684,
+  686, 687, 688, 689, 690, 691, 692, 693, 699, 700, 701, 702, 704, 705, 706, 707, 709, 710, 711,
+  712, 713, 714, 715, 716, 722, 723, 724, 725, 727, 728, 729, 730, 732, 733, 734, 735, 736, 737,
+  738, 739, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761,
+  765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 783, 784,
+  785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 801, 802, 803, 804,
+  805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 819, 820, 821, 822, 823, 824,
+  825, 826, 827, 828, 829, 830, 831, 832, 833, 834, 835, 836, 837, 838, 840, 841, 842, 843, 844,
+  845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 862, 863, 864, 865,
+  866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 876, 877, 878, 879, 880, 881, 885, 886, 887,
+  888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 899, 900, 901, 902, 903, 904, 907, 908,
+  909, 910, 911, 912, 913, 914, 915, 916, 917, 918, 919, 920, 921, 922, 923, 924, 925, 926, 927,
+  928, 1068, 1073, 1075, 1082, 1086, 1097, 1099, 1133, 1134, 1135, 1136, 1149, 1150, 1157, 1172,
+  1173, 1176]
 
 /-- `verify_sub`, whose calls of `verify_tables` and `check_opening_terminal` take B1's bounds on
 `dims_g` and `kappa_base` as facts (`vsFacts`). -/
@@ -115,8 +120,8 @@ def vsIdx : Nat := 31
 def guestSkip (j : Nat) : Bool := j == vsIdx || guestXIdx.contains j
 
 /-- `kappa_base`'s bounds (`LeanVM/Guest/Program/`): `kb[0] = g^0`, the memory's log and the
-six tables' heights below `g^31`, keccak's `τ` below `g^25`. -/
-def kbBound (c : Nat) : Nat := [1, 31, 31, 31, 31, 31, 31, 25].getD c 0
+six tables' heights below `g^32`, keccak's `τ` below `g^26`. -/
+def kbBound (c : Nat) : Nat := [1, 32, 32, 32, 32, 32, 32, 26].getD c 0
 
 /-- **`verify_sub`'s facts from B1**: before its call of `verify_tables` (`End.vsDimsAt`) the word
 at `dims_g` (`End.vsDims`) is read and below `g^34` (`vsDimsKnown0_holds`, as `mem` and as

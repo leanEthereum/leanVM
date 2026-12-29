@@ -19,7 +19,7 @@
 //! is what makes the published split mean which scheme verified which claim, at
 //! every level of the tree.
 //!
-//! A node also takes at most one raw leanPCS statement, an ordered list of 1 to 16 claims
+//! A node also takes at most one raw leanPCS statement, an ordered list of 1 to 64 claims
 //! with their opening proofs. It publishes that statement and its children's in a third list,
 //! with its own region of slots: the guest verifies each opening proof and writes the
 //! statement of the claims it verified into the slot it covers.
@@ -71,10 +71,10 @@ pub use guest::unified_guest;
 pub use node::aggregate;
 pub use proof::AggregateProof;
 
-/// The most children of a node. [`aggregate`]'s size budget admits fewer.
+/// The most children of a node.
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 18;
+pub const PROTOCOL_VERSION: u32 = 19;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

@@ -304,10 +304,7 @@ suite "lean_pq":
     for _ in 1 .. 16:
       children.add leaf
     check LeanPqAggregate.init(children).isOk()
-    for _ in 17 .. 25:
-      children.add leaf
-    check LeanPqAggregate.init(children).isErr()
-    for _ in 26 .. 33:
+    for _ in 17 .. 33:
       children.add leaf
     check LeanPqAggregate.init(children).isErr()
 
@@ -377,6 +374,9 @@ func flipLast(data: seq[byte]): seq[byte] =
 
 proc leanpcsOpen(seed: uint64): LeanpcsOpenedClaim =
   leanpcsCommit(leanpcsWords(seed)).expect("commit").open(leanpcsPoint(seed)).expect("opening proof")
+
+func claimCount(count: int): string =
+  "a leanPCS statement takes 1 to " & $LeanpcsMaxClaimsPerStatement & " claims, got " & $count
 
 suite "lean_pq leanPCS":
   # Built once for the suite.
@@ -454,12 +454,13 @@ suite "lean_pq leanPCS":
         leanpcsStatement([claim]).error() == malformedClaim
         LeanPqAggregate.init(leanpcsOpeningProofs = [(claim: claim, openingProof: o1)]).error() == malformedClaim
 
-  test "a statement takes 1 to 16 claims":
+  test "a statement takes 1 to LeanpcsMaxClaimsPerStatement claims":
     let none: seq[seq[byte]] = @[]
     check:
-      leanpcsStatement(none).error() == "a leanPCS statement takes 1 to 16 claims, got 0"
-      leanpcsStatement(newSeqWith(17, c1)).error() == "a leanPCS statement takes 1 to 16 claims, got 17"
-      leanpcsStatement(newSeqWith(16, c1)).isOk()
+      leanpcsStatement(none).error() == claimCount(0)
+      leanpcsStatement(newSeqWith(LeanpcsMaxClaimsPerStatement + 1, c1)).error() ==
+        claimCount(LeanpcsMaxClaimsPerStatement + 1)
+      leanpcsStatement(newSeqWith(LeanpcsMaxClaimsPerStatement, c1)).isOk()
 
   test "aggregates opening proofs, alone and with signatures":
     let
@@ -502,5 +503,5 @@ suite "lean_pq leanPCS":
       "leanPCS opening proof 2 does not verify"
 
   test "refuses more opening proofs than a statement takes":
-    check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(17, one)).error() ==
-      "a leanPCS statement takes 1 to 16 claims, got 17"
+    let count = LeanpcsMaxClaimsPerStatement + 1
+    check LeanPqAggregate.init(leanpcsOpeningProofs = newSeqWith(count, one)).error() == claimCount(count)

@@ -56,7 +56,7 @@ theorem call_whir (hp : Placed code k)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.WhirLevels.entryLabel ∧ retOf st.data = Host.addrOf (k + NativeRustcVmArm.Vm.VerifyStackedOpening.b36Offset)) :
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hF : ∀ q, outsF m0 q → outsF m0 q := fun _ hq ↦ hq
-  have cF : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
+  have cF : TCtx m0 608 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
     h.ctxOf hF fun _ hq ↦ .inr (.inr hq)
   have e0 : st.data.regs.X0.toBitVec = tA m0 := by rw [hc.x0]
   refine Fr.leafAt (N' := whirLevelsStack) hc.fr h.hN (by rw [stack_eq]; decide)

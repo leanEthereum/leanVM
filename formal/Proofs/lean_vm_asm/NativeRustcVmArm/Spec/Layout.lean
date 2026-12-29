@@ -43,7 +43,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `LayoutW::placement(self, column)` (X0, X1; rustc dropped the bounds check: `column < 210`):
   `LayoutW.placement` in X0, X1.
 - `stack_point(p, point, stack_log, out)` (`p` X0, X1; X2, X3; X4; X5, rustc fixed `out`'s length
-  to `66`): `stackPoint` at `out`, its length in X1, or `None` when longer than `66`.
+  to `68`): `stackPoint` at `out`, its length in X1, or `None` when longer than `68`.
 - `insertion_sort(order, |i, j| …)` (X0, X1; the closure's `sizes` X2, X3): `insertionSort`.
 - `stack_offsets(sizes, offsets)` (X0, X1; X2, X3; rustc dropped `n ≤ 108`): `stackOffsets`, or
   `None` when `offsets` is shorter or the blocks do not fit a `u64` (`OffsetsFit`).
@@ -59,7 +59,7 @@ crate's structs as `NativeRustcVm.Layout`'s representations (`LayoutWAt`, `FormB
 - `ladder(out, mu, log_inv_rate)` (X0 the result; X1, X2): `Whir.ladder`.
 - `commit_stack(t, log_n, lanes, log_inv_rate)` (X0 to X3; fewer than `maxRoots` roots read):
   `commitStack`.
-- `read_ood(t, stack_log, out)` (X0, X1, X2; `stack_log ≤ 30`): `readOod`, the claim at `out`.
+- `read_ood(t, stack_log, out)` (X0, X1, X2; `stack_log ≤ 32`): `readOod`, the claim at `out`.
 - `push_claim(claims, column, point, value)` (X0; X1; X2, X3; X4 points to an `EW`): the claim
   appended, `None` at `claimCap` claims or past `pointCap` coordinates.
 -/
@@ -105,11 +105,11 @@ def buildLayoutStack : Nat := 96 + 1712 + placementsOfStack
 /-- The stack `read_announced_sizes` uses: its 288-byte frame and `read_scalars`' or
 `build_layout`'s. -/
 def readAnnouncedSizesStack : Nat := 288 + max readScalarsStack buildLayoutStack
-/-- `ladder` uses no stack. -/
-def ladderStack : Nat := 0
-/-- The stack `commit_stack` uses: its 192-byte frame (`ladder` uses none), or `read_commitment`'s,
+/-- The stack `ladder` uses: X19 and X20, saved below SP. -/
+def ladderStack : Nat := 16
+/-- The stack `commit_stack` uses: its 224-byte frame and `ladder`'s, or `read_commitment`'s,
 which it tail-calls from its own entry's SP. -/
-def commitStackStack : Nat := max (192 + ladderStack) readCommitmentStack
+def commitStackStack : Nat := max (224 + ladderStack) readCommitmentStack
 /-- The stack `read_ood` uses: its 96-byte frame and `sample_challenges`' or `read_scalar`'s. -/
 def readOodStack : Nat := 96 + max sampleChallengesStack readScalarStack
 /-- The stack `push_claim` uses: its 32-byte frame (`Buf::extend` uses none). -/
@@ -124,8 +124,8 @@ def natsOf (m : MachineData) (a : UInt64) (n : Nat) : Array Nat :=
 /-- Numbers as `usize` words. -/
 def natWords (xs : Array Nat) : List UInt64 := xs.toList.map Nat.toUInt64
 
-/-- `stack_point`'s output: `66` elements of `E`. -/
-def stackPointOut : Nat := 66
+/-- `stack_point`'s output: `68` elements of `E`. -/
+def stackPointOut : Nat := 68
 
 /-- The `[usize; 210]` `column_kappas` returns and `placements_of` reads. -/
 def kappasBytes : Nat := 8 * columnCountW
@@ -133,7 +133,7 @@ def kappasBytes : Nat := 8 * columnCountW
 /-- `LayoutW.placements`' bytes. -/
 def placementsBytes : Nat := placementBytes * columnCountW
 
-/-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 30`. -/
+/-- `read_ood`'s and `read_announced_sizes`' `TState` reads `stack_log ≤ 32`. -/
 abbrev maxStackLog : Nat := stackCap
 
 section
@@ -215,7 +215,7 @@ def LayoutWPlacementPost (L : LayoutW) (m m' : MachineData) : Prop :=
   m'.regs.X0 = p.variableCount.toUInt64 ∧ m'.regs.X1 = p.index.toUInt64 ∧
     SameOutside m.dmem m'.dmem (fun _ ↦ False) ∧ Saved m m'
 
-/-- `stack_point`'s precondition: the point (X2, X3), the output's `66` elements at X5, fewer than
+/-- `stack_point`'s precondition: the point (X2, X3), the output's `68` elements at X5, fewer than
 `64` coordinates, as in its callers. -/
 def StackPointPre (m : MachineData) : Prop :=
   let o := m.regs.X5.toBitVec; let n := 24 * stackPointOut
@@ -346,10 +346,11 @@ def ReadAnnouncedSizesPost (bytecodeLen : Nat) (a : NativeRustcVm.Region) (s : T
 
 /-! ## Phase 2 -/
 
-/-- `ladder`'s precondition: its 160-byte result at X0. -/
+/-- `ladder`'s precondition: its 184-byte result at X0, apart from its stack. -/
 def LadderPre (m : MachineData) : Prop :=
   let o := m.regs.X0.toBitVec
-  RodataAt m ladderStack ∧ Readable m o ladderBytes ∧ RodataApart o ladderBytes
+  StackOk m ladderStack ∧ RodataAt m ladderStack ∧ Readable m o ladderBytes ∧
+    OffStack m o ladderBytes ladderStack ∧ RodataApart o ladderBytes
 
 /-- `ladder`'s postcondition. -/
 def LadderPost (m m' : MachineData) : Prop :=
@@ -372,7 +373,7 @@ def CommitStackPost (a : NativeRustcVm.Region) (s : TState) (m m' : MachineData)
     SameOutside m.dmem m'.dmem (fun q ↦ InRange t tstateBytes q ∨
       InRange (stackBelow m commitStackStack) commitStackStack q) ∧ Saved m m'
 
-/-- `read_ood`'s precondition: the `TState` at X0 represents `s`, `stack_log ≤ 30`, the
+/-- `read_ood`'s precondition: the `TState` at X0 represents `s`, `stack_log ≤ 32`, the
 `EqClaimW` at X2. -/
 def ReadOodPre (a : NativeRustcVm.Region) (s : TState) (m : MachineData) : Prop :=
   let t := m.regs.X0.toBitVec; let n := readOodStack

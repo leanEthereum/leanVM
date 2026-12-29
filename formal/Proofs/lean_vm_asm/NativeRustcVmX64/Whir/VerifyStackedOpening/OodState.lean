@@ -33,7 +33,7 @@ structure AtB43 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
   r12 : reg st .r12 = (accOf s layout target cs value (1 + placedOf layout cs cs.size)).c0.toBitVec
   rbp : reg st .rbp = (accOf s layout target cs value (1 + placedOf layout cs cs.size)).c1.toBitVec
   rbx : reg st .rbx = (accOf s layout target cs value (1 + placedOf layout cs cs.size)).c2.toBitVec
-  product : NativeRustcVm.EWAt st.dmem (off (fb m0) 368)
+  product : NativeRustcVm.EWAt st.dmem (off (fb m0) 392)
     (claimOf s layout target cs value + accOf s layout target cs value (1 + placedOf layout cs cs.size))
   r14 : reg st .r14 = oA m0
   r15 : reg st .r15 = layA m0

@@ -157,6 +157,10 @@ theorem program_mem (a : Assembled) {logSize : ℕ} (hl : logSize ≤ maxLogByte
 
 theorem two_pow_28 : (2 : ℕ) ^ 28 = 268435456 := by norm_num
 
+/-- A placed offset is below the executor's cells. -/
+theorem lt_maxCells {a : ℕ} (h : a < 2 ^ 28) : a < LeanVM.Prover.Exec.maxCells := by
+  rw [LeanVM.Prover.Exec.maxCells_eq]; omega
+
 /-- **An instruction whose frame offsets are below `2^28` decodes.** -/
 theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = true) :
     LeanVM.Prover.Exec.Decodable ins.toLeanIsaInstruction := by
@@ -165,36 +169,36 @@ theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = tru
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    exact ⟨⟨a, h.1, rfl⟩, ⟨b, h.2.1, rfl⟩, ⟨c, h.2.2, rfl⟩⟩
+    exact ⟨⟨a, lt_maxCells h.1, rfl⟩, ⟨b, lt_maxCells h.2.1, rfl⟩, ⟨c, lt_maxCells h.2.2, rfl⟩⟩
   | mul a b c =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    exact ⟨⟨a, h.1, rfl⟩, ⟨b, h.2.1, rfl⟩, ⟨c, h.2.2, rfl⟩⟩
+    exact ⟨⟨a, lt_maxCells h.1, rfl⟩, ⟨b, lt_maxCells h.2.1, rfl⟩, ⟨c, lt_maxCells h.2.2, rfl⟩⟩
   | set o k0 k1 =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    exact ⟨o, h, rfl⟩
+    exact ⟨o, lt_maxCells h, rfl⟩
   | deref a b c mode =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    exact ⟨⟨a, h.1, rfl⟩, ⟨b, h.2.1, rfl⟩, ⟨c, h.2.2, rfl⟩⟩
+    exact ⟨⟨a, lt_maxCells h.1, rfl⟩, ⟨b, lt_maxCells h.2.1, rfl⟩, ⟨c, lt_maxCells h.2.2, rfl⟩⟩
   | jump a b c =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    exact ⟨⟨a, h.1, rfl⟩, ⟨b, h.2.1, rfl⟩, ⟨c, h.2.2, rfl⟩⟩
+    exact ⟨⟨a, lt_maxCells h.1, rfl⟩, ⟨b, lt_maxCells h.2.1, rfl⟩, ⟨c, lt_maxCells h.2.2, rfl⟩⟩
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
     obtain ⟨h0, h1, h2, h3, ht, hb, hc, ho, hx0, hx1⟩ := h
     rw [two_pow_28] at h0 h1 h2 h3 ht hb hc ho hx0 hx1
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
-    rw [two_pow_28]
+    rw [LeanVM.Prover.Exec.maxCells_eq]
     refine ⟨fun c => ⟨keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val, ?_,
-      (keccakInputCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 c).symm⟩, ⟨out, ho, rfl⟩⟩
+      (keccakInputCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 c).symm⟩, ⟨out, by omega, rfl⟩⟩
     have := c.isLt
     unfold keccakInOff
     split_ifs <;> omega

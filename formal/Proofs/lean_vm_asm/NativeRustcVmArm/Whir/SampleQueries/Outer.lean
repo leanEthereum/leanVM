@@ -27,7 +27,7 @@ private theorem prepare (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st :
       Inner a s0 m j r s qs n 0 u.data) st := by
   have hc := cnt_le h
   have hlt : qs.length < queryCap := by omega
-  have hqc : queryCap = 226 := rfl
+  have hqc : queryCap = 223 := rfl
   have hnpos : 0 < n := by rw [hn]; exact Nat.lt_min.mpr ⟨Nat.div_pos hdle hdpos, Nat.pos_of_ne_zero hr⟩
   refine hf.regsBlock (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hpc rfl rfl rfl
     fun st' hf' hd' hm hp' ↦ ?_
@@ -37,10 +37,10 @@ private theorem prepare (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st :
       st'.data.regs.getXReg x = st.data.regs.getXReg x := reg_of hm hx rfl
   have h26 := reg_val hm (r := .X26) rfl
   sym_simp at h26
-  have htest : ((Env.ofMachine st.data []).regs .X29).ult 226#64 = true := by
-    change st.data.regs.X29.toBitVec.ult 226#64 = true
+  have htest : ((Env.ofMachine st.data []).regs .X29).ult 223#64 = true := by
+    change st.data.regs.X29.toBitVec.ult 223#64 = true
     rw [bv_ult_toNat, UInt64.toNat_toBitVec, h29]
-    exact decide_eq_true (by change qs.length < 226; omega)
+    exact decide_eq_true (by change qs.length < 223; omega)
   rw [htest] at h26
   have h29' : st'.data.regs.X29.toNat = qs.length + 0 + 1 := by
     have hv := reg_val hm (r := .X29) rfl
@@ -59,7 +59,7 @@ private theorem prepare (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st :
     (congrArg UInt64.toNat (reg_of hm (r := .X28) (v := .reg .X22) rfl rfl)).trans h22,
     h29', hd'.symm ▸ hspill, hd'.symm ▸ he, hj, hlen, hr, hdpos, hdle, hn, hnpos,
     hd'.symm ▸ ht, ?_, hmodel⟩
-  · change st'.data.regs.X26.toBitVec = BitVec.ofNat 64 qs.length - 226#64
+  · change st'.data.regs.X26.toBitVec = BitVec.ofNat 64 qs.length - 223#64
     rw [← word_bits h29]
     exact h26
   · simpa only [List.take_zero, List.append_nil] using (hd'.symm ▸ hb)

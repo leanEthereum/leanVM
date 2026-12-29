@@ -144,11 +144,11 @@ func TestLeanpcsRejectsBadInput(t *testing.T) {
 		_, err := LeanpcsStatement([][]byte{malformed})
 		wantLeanpcsError(t, err, leanpcsMalformed)
 	}
-	for _, count := range []int{0, 17} {
+	for _, count := range []int{0, LeanpcsMaxClaimsPerStatement + 1} {
 		_, err := LeanpcsStatement(repeat(c1, count))
-		wantLeanpcsError(t, err, fmt.Sprintf("leanpq: a leanPCS statement takes 1 to 16 claims, got %d", count))
+		wantLeanpcsError(t, err, leanpcsClaimCount(count))
 	}
-	if _, err := LeanpcsStatement(repeat(c1, 16)); err != nil {
+	if _, err := LeanpcsStatement(repeat(c1, LeanpcsMaxClaimsPerStatement)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -248,16 +248,16 @@ func TestLeanpcsAggregationRefusesBadOpeningProofs(t *testing.T) {
 	tampered := bytes.Clone(second.OpeningProof)
 	tampered[len(tampered)-1] ^= 1
 
-	seventeen := make([]LeanpcsOpenedClaim, 17)
-	for i := range seventeen {
-		seventeen[i] = first
+	tooMany := make([]LeanpcsOpenedClaim, LeanpcsMaxClaimsPerStatement+1)
+	for i := range tooMany {
+		tooMany[i] = first
 	}
 	for _, check := range []struct {
 		leanpcsOpeningProofs []LeanpcsOpenedClaim
 		want                 string
 	}{
 		{[]LeanpcsOpenedClaim{first, second, {second.Claim, tampered}}, "leanpq: leanPCS opening proof 2 does not verify"},
-		{seventeen, "leanpq: a leanPCS statement takes 1 to 16 claims, got 17"},
+		{tooMany, leanpcsClaimCount(len(tooMany))},
 	} {
 		refused, err := AggregateSignatures(nil, nil, nil, check.leanpcsOpeningProofs)
 		refused.Close()
@@ -344,6 +344,10 @@ func wantNoClaims(t *testing.T, aggregate *Aggregate) {
 	if len(xmssClaims) != 0 || len(sphincsClaims) != 0 {
 		t.Fatalf("claims = %x and %x, want none", xmssClaims, sphincsClaims)
 	}
+}
+
+func leanpcsClaimCount(count int) string {
+	return fmt.Sprintf("leanpq: a leanPCS statement takes 1 to %d claims, got %d", LeanpcsMaxClaimsPerStatement, count)
 }
 
 func repeat(claim []byte, count int) [][]byte {

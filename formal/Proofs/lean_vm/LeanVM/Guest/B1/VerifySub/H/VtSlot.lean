@@ -116,10 +116,10 @@ theorem H_shape (hbl : bytecode.length = 2 ^ 23) : Tables.VtShape S.H := by
   · exact (vtSizesC_sum S.logMem _ S.hrowsL).trans hfit
 
 /-- `verify_tables`' bus depth and largest height on an honest child, within its words interface's ranges. -/
-theorem H_dims (hbl : bytecode.length = 2 ^ 23) : S.H.μ < 32 ∧ S.H.n < 31 := by
+theorem H_dims (hbl : bytecode.length = 2 ^ 23) : S.H.μ < 33 ∧ S.H.n < 31 := by
   have hd := S.d_bounds hbl
   obtain ⟨-, -, hpl, -⟩ := S.gkr_inv hbl
-  exact ⟨by show S.rG.2.1.length < 32; omega, by have := S.nT_le hbl; show S.nT < 31; omega⟩
+  exact ⟨by show S.rG.2.1.length < 33; omega, by have := S.nT_le hbl; show S.nT < 31; omega⟩
 
 /-- **`verify_tables` at its slot of `verify_sub` on an honest child**, for every earlier result: within
 `vtMax` by a tree within its weights, popping its honest entries (`Tables.VtPops`) and exact at every node. -/

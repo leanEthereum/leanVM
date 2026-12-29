@@ -114,13 +114,13 @@ theorem osBasisBlk_val {bd slot : ℕ} {src : ℕ × ℕ} {inv sc z nz : ℕ} {k
     exact l8
   · simp only [h1, ↓reduceIte, List.cons_append, List.nil_append, allOk_cons, allOk_nil, and_true,
       stmtOk_atom, holds_load, holds_const, holds_add, holds_mul, osLd, osCst, osAdd, osMul] at h ⊢
-    obtain ⟨l0, c1, m2, c3, a4, c5, m6, a7, m8, m9, l10, m11⟩ := h
+    obtain ⟨l0, c1, m2, c3, a4, c5, m6, a7, m8, m9, l10, m13⟩ := h
     have e0 := loadHolds_unique l0 hc
     rw [m2, c1, e0] at m6
     rw [m6, hnz] at a7
     rw [a7, hzv, c5, word_one] at m8
     rw [a4, c3, word_one, e0, eq_div_of_mul_eq hne m8.symm, mul_one_div] at m9
-    refine ⟨?_, by rw [m11, m2, c1, e0]⟩
+    refine ⟨?_, by rw [m13, m2, c1, e0]⟩
     rw [dZv, ← m9]
     exact l10
 

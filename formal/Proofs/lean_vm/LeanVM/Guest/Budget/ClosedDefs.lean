@@ -35,7 +35,7 @@ child's announced stack log and rate (`vsTsAny`). -/
 def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
   ∀ hc : c < w.children.length,
     (childShape bytecode w.children[c]).1 - B1.Whir.minOpenLog < B1.Whir.openArms ∧
-      (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
+      (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 32 ∧
         vsTsAny Deployed.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
 

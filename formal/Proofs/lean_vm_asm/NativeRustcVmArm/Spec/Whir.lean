@@ -47,22 +47,22 @@ open NativeRustcVm (ewsOf wordsOf wordOf ewOf BufEWAt BufWordsAt EWAt Region)
 
 def sampleQueriesStack : Nat := 128 + squeezeStack
 def lanesOfStack : Nat := 0
-def subspaceTableStack : Nat := 864 + max ksquareStack (max kinvStack kmulStack)
-def subspaceAtTableStack : Nat := 336 + max kmulStack ksquareStack
+def subspaceTableStack : Nat := 912 + max ksquareStack (max kinvStack kmulStack)
+def subspaceAtTableStack : Nat := 352 + max kmulStack ksquareStack
 def novelEvalStack : Nat := 432 + kmulStack
 def foldRowStack : Nat := 144 + ewMulStack
 def inducedWeightStack : Nat :=
-  1296 + max subspaceTableStack (max subspaceAtTableStack (max ewMulStack kmulStack))
+  1360 + max subspaceTableStack (max subspaceAtTableStack (max ewMulStack kmulStack))
 def gluedEvalStack : Nat := 192 + max inducedWeightStack (max eqEvalStack (max ewMulStack ewSquareStack))
 def glueLevelStack : Nat := 112 + max ewMulStack ewSquareStack
 def foldRoundsStack : Nat := 96 + sumcheckPlainStack
 def eachRowFinalStack : Nat :=
-  2496 + max rowsLeafStack (max foldRowStack (max subspaceAtTableStack novelEvalStack))
+  2512 + max rowsLeafStack (max foldRowStack (max subspaceAtTableStack novelEvalStack))
 def eachRowNextStack : Nat := 2240 + max rowsLeafStack (max foldRowStack ewMulStack)
 def basisWEvalStack : Nat :=
   320 + max ewMulStack (max ringClaimWeightStack (max columnWeightStack eqEvalStack))
 def finalLevelStack : Nat :=
-  2256 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
+  2336 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
     (max subspaceTableStack (max eachRowFinalStack (max sumcheckPlainStack (max basisWEvalStack
       (max gluedEvalStack (max ewMulStack mleStack)))))))))
 def nextLevelStack : Nat :=
@@ -71,7 +71,7 @@ def nextLevelStack : Nat :=
       (max eachRowNextStack glueLevelStack)))))))
 def whirLevelsStack : Nat := 112 + max foldRoundsStack (max nextLevelStack finalLevelStack)
 def verifyStackedOpeningStack : Nat :=
-  560 + max squeezeStack (max ewMulStack (max powersStack (max ladderStack whirLevelsStack)))
+  608 + max squeezeStack (max ewMulStack (max powersStack (max ladderStack whirLevelsStack)))
 
 /-! ## Arguments and footprint -/
 
@@ -106,7 +106,7 @@ def LanesOfPost (m m' : MachineData) : Prop :=
   m'.regs.X0.toNat = lanes.size ∧ NativeRustcVm.EWsAt m'.dmem m.regs.X3.toBitVec lanes.toList ∧
     ChangesIn m m' lanesOfStack [⟨m.regs.X3.toBitVec, lanesBytes⟩] ∧ Saved m m'
 
-/-- The compiler specialized the table builder to calls with `μ ≤ 30`. -/
+/-- The compiler specialized the table builder to calls with `μ ≤ 32`. -/
 def SubspaceTablePre (m : MachineData) : Prop :=
   StackOk m subspaceTableStack ∧ WhirIn m m.regs.X0.toBitVec (8 + tableBytes) subspaceTableStack ∧
     m.regs.X1.toNat ≤ stackCap
@@ -183,7 +183,7 @@ def GlueLevelPre (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m : Machin
   let w := m.regs.X0.toBitVec
   let g := off w (gluedOff + 8 + gluedBytes * s.glued.size)
   StackOk m glueLevelStack ∧ WhirStateAt m.dmem w s ∧ s.glued.size < gluedCap ∧
-    BufEWAt m.dmem (off g 32) stackCap p.toList ∧ BufWordsAt m.dmem (off g 760) queryCap qs.toList ∧
+    BufEWAt m.dmem (off g 32) stackCap p.toList ∧ BufWordsAt m.dmem (off g 808) queryCap qs.toList ∧
     WhirIn m w stateBytes glueLevelStack ∧
     ∀ x ∈ [m.regs.X1, m.regs.X2, m.regs.X3],
       WhirIn m x.toBitVec 24 glueLevelStack ∧ Apart w stateBytes x.toBitVec 24

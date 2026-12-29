@@ -166,8 +166,8 @@ structure Ok : Prop where
   holds : ∀ e ∈ X.es, e.Holds X.rd X.σ
   /-- The frame within the memory. -/
   frameU : X.fp + X.frame ≤ X.U
-  /-- The memory within the executor's cells. -/
-  U28 : X.U ≤ maxCells
+  /-- The memory of at most `2^28` words. -/
+  log28 : logMem (X.T.total X.W.fsB) ≤ 28
   /-- The words of the values the path reads, held in a cell. -/
   cell : ∀ v ∈ X.reads, ∀ n, cellP X.pf.locs v = some n → n < X.frame ∧ X.M (X.fp + n) = X.σ v
   /-- The words of the heap pointers the path reads through (`ptrOf`), kept shifted. -/
@@ -218,6 +218,11 @@ structure Ok : Prop where
     ∀ d s, ch = .allocDyn d s → X.σ s = ofK (g ^ sz)
   /-- One `HeapBuf` size per `HeapBuf` atom of the path. -/
   nbufs : (bufHints X.es).length = X.bufs.length
+
+/-- The memory within the executor's cells. -/
+theorem Ok.U28 {X : IW} (hX : X.Ok) : X.U ≤ maxCells :=
+  (Nat.pow_le_pow_right (by norm_num) hX.log28).trans
+    (by norm_num [maxCells_eq])
 
 /-! ## What the walk keeps -/
 

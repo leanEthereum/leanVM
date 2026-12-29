@@ -21,7 +21,7 @@ open NativeRustcVmX64.Arrays (stackOk_mono load8_eq load_word wordAt_of_write ev
 
 public section
 
-theorem initL_patch (i n : Nat) (_hin : i + n ≤ 31) :
+theorem initL_patch (i n : Nat) (_hin : i + n ≤ 33) :
     ∀ k (hk : k < (initL i).length), (initL (i + n))[k]'(by rw [initL_length] at hk ⊢; exact hk) =
       if i ≤ k ∧ k < i + n then pow2 k else (initL i)[k] := by
   intro k hk
@@ -49,7 +49,7 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset)) (hI : VInv m0 d st.data) :
     Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) ∧ VInv m0 (d + 8) s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b6Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
-        reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)) ∧
+        reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8)) ∧
         reg s.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8) ∧
         reg s.data .rax = BitVec.ofNat 64 (muOf m0 % 8))) st := by
   obtain ⟨hS, hout, _⟩ := hpre
@@ -62,11 +62,11 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   have hmu := hI.init.hmu
   have hlt := hI.hlt
   have hd8 := hI.hd
-  have hrd : Readable st.data (fbOf m0 + BitVec.ofNat 64 (552 + 8 * d)) 64 :=
+  have hrd : Readable st.data (fbOf m0 + BitVec.ofNat 64 (584 + 8 * d)) 64 :=
     Readable.keep (Readable.sub (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
-  have hwf : (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * d), 64)]).WF :=
+  have hwf : (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * d), 64)]).WF :=
     Env.wf_of ⟨⟨hrd.1, hrd.2⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * d), 64)]) vecS
+  have hm : Match (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * d), 64)]) vecS
       st.data :=
     match_ofMachine ⟨rfl, trivial⟩
       ⟨show reg st.data .r15 = _ + BitVec.ofInt 64 0 by
@@ -75,24 +75,24 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   refine exec_at (hb5 hp) run_b5 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b5 ▸ b5_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 848) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso := same_region_le hm1 hwf (r := 0) rfl le_rfl hw1
-  have hlen : (initL d).length = 31 := initL_length d
-  have hlayer : WordsAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL (d + 8)) := by
+  have hlen : (initL d).length = 33 := initL_length d
+  have hlayer : WordsAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 584) (initL (d + 8)) := by
     refine wordsAt_patch (c := d) (n := 8) (f := pow2) hI.init.layer
       (NativeRustcVm.NoWrap.sub hfnw (by rw [hlen]; omega)) ?_ (fun i hi ↦ ?_) (by omega)
       (by rw [initL_length, initL_length]) (initL_patch d 8 (by omega))
     · rw [addr_add]; exact hso
     · have := wordAt_of_write hm1 (r := 0) (o := 8 * i) rfl (by omega) (hv1 i hi)
       rw [show (Sym.bin .shl .W64 (.lit (2 ^ (i + 1))) (.un .trunc .W32 (.reg .rdx))).eval
-          (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * d), 64)]) =
+          (Env.ofMachine st.data [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * d), 64)]) =
             (pow2 (d + (i + 1) - 1)).toBitVec from
           shl_pow2 (by omega) (by omega) _ (by
             show (reg st.data .rdx).toNat = d
             rw [hI.rdx, toNat_ofNat_lt (by omega)]),
         UInt64.ofBitVec_toBitVec, addr_add, show d + (i + 1) - 1 = d + i by omega] at this
-      rw [show 552 + 8 * d + 8 * i = 552 + 8 * (d + i) by omega] at this
+      rw [show 584 + 8 * d + 8 * i = 584 + 8 * (d + i) by omega] at this
       rw [addr_add]
       exact this
   have e1 : ∀ R ∈ [Reg64.rax, .rsi, .rbx], reg st1.data R = reg st.data R := by
@@ -108,11 +108,11 @@ theorem vturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
       omega
   have hinit : Init m0 (d + 8) st1.data :=
     ⟨hfr1, hout1, hlayer, (e1 .rbx (by simp)).trans hI.init.rbx, hmu⟩
-  have hr15 : reg st1.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (d + 8)) := by
+  have hr15 : reg st1.data .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * (d + 8)) := by
     refine (hm1.regs .r15 _ rfl).trans ?_
-    show fbOf m0 + BitVec.ofNat 64 (552 + 8 * d) + BitVec.ofInt 64 64 = _
+    show fbOf m0 + BitVec.ofNat 64 (584 + 8 * d) + BitVec.ofInt 64 64 = _
     rw [show BitVec.ofInt 64 64 = BitVec.ofNat 64 64 from rfl, addr_add,
-      show 552 + 8 * d + 64 = 552 + 8 * (d + 8) by omega]
+      show 584 + 8 * d + 64 = 584 + 8 * (d + 8) by omega]
   have hrdx : reg st1.data .rdx = BitVec.ofNat 64 (d + 8) := by
     refine (hm1.regs .rdx _ rfl).trans ?_
     rw [eval_add, eval_lit, eval_reg, Env.ofMachine_regs,
@@ -150,13 +150,13 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   have hmu := hI.init.hmu
   have hs := hI.hs
   have hdiv : muOf m0 / 8 * 8 + muOf m0 % 8 = muOf m0 := Nat.div_add_mod' _ _
-  have hrd : Readable st.data (fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8 + s))) 8 :=
+  have hrd : Readable st.data (fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8 + s))) 8 :=
     Readable.keep (Readable.sub (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
   have hwf : (Env.ofMachine st.data
-      [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8 + s)), 8)]).WF :=
+      [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8 + s)), 8)]).WF :=
     Env.wf_of ⟨⟨hrd.1, hrd.2⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match (Env.ofMachine st.data
-      [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8 + s)), 8)]) tailS st.data :=
+      [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8 + s)), 8)]) tailS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ trivial trivial trivial ⟨by
       show BinOp.apply .add .W64 (reg st.data .r15)
         (BinOp.apply .mul .W64 (reg st.data .rsi) (BitVec.ofNat 64 8)) = _ + BitVec.ofInt 64 0
@@ -167,11 +167,11 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
   refine exec_at (hb8 hp) run_b8 hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hw1⟩, hv1⟩ := after_eq run_b8 ▸ b8_write
   have hfr1 : Fr m0 st1.data := hfr.of_write hm hm1 hwf rfl hk1 (r := 0) rfl le_rfl hw1
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 848) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso := same_region_le hm1 hwf (r := 0) rfl le_rfl hw1
-  have hlen : (initL (muOf m0 / 8 * 8 + s)).length = 31 := initL_length _
-  have hlayer : WordsAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 552)
+  have hlen : (initL (muOf m0 / 8 * 8 + s)).length = 33 := initL_length _
+  have hlayer : WordsAt st1.data.dmem (fbOf m0 + BitVec.ofNat 64 584)
       (initL (muOf m0 / 8 * 8 + s + 1)) := by
     refine wordsAt_patch (c := muOf m0 / 8 * 8 + s) (n := 1) (f := pow2) hI.init.layer
       (NativeRustcVm.NoWrap.sub hfnw (by rw [hlen]; omega)) ?_ (fun i hi ↦ ?_) (by omega)
@@ -180,7 +180,7 @@ theorem tturn (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m
     · have := wordAt_of_write hm1 (r := 0) (o := 0) rfl (by omega) hv1
       rw [show (Sym.bin .shl .W64 (.lit 2) (.un .trunc .W32
           (.bin .add .W64 (.reg .rdx) (.reg .rsi)))).eval (Env.ofMachine st.data
-            [(fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8 + s)), 8)]) =
+            [(fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8 + s)), 8)]) =
             (pow2 (muOf m0 / 8 * 8 + s + 1 - 1)).toBitVec from
           shl_pow2 (m := 1) (by omega) (by omega) _ (by
             show (BinOp.apply .add .W64 (reg st.data .rdx) (reg st.data .rsi)).toNat = _

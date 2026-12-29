@@ -68,7 +68,7 @@ theorem callOod (hp : Placed code k)
     (hbp : reg st.data .rbp = reg m0 .rcx)
     (hn : WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 32)
     (h14 : (reg st.data .r14).toNat = L.stackLog)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod program P L rate).run s)) st := by
@@ -140,7 +140,7 @@ theorem callCommit (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) {rate : Nat} (hrdx : (reg st.data .rdx).toNat = rate)
     (hr14 : reg st.data .r14 = reg m0 .rdx) (hbp : reg st.data .rbp = reg m0 .rcx)
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) (hroots : s.roots.size = 0)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 30)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L) (hsl : L.stackLog ≤ 32)
     {program : NativeVm.Model.Program} {P : Vector UInt64 4} (cont : TablesCont k a m0 program P L rate) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit program P L rate).run s)) st := by
   refine callBlock hp g h b2_in_code (by simp [b2]) exit_b2 ok_b2.1 (by decide) (by decide) hpc

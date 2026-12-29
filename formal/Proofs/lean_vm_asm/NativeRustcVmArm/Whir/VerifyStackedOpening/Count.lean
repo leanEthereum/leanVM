@@ -31,7 +31,7 @@ structure Base (cs : Array ColumnClaimW) (m0 st : MachineData) : Prop where
   x20 : st.regs.getXReg .X20 = m0.regs.X0
   x21 : st.regs.getXReg .X21 = m0.regs.X2
   x25 : st.regs.getXReg .X25 = m0.regs.X4
-  fo : SameOutside m0.dmem st.dmem (InRange (base m0 560) 560)
+  fo : SameOutside m0.dmem st.dmem (InRange (base m0 608) 608)
 
 /-- The registers `Base` names. -/
 def baseRegs : List XReg := [.X19, .X20, .X21, .X22, .X23, .X24, .X25, .X26, .X28, .X29]

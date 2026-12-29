@@ -14,19 +14,19 @@ public section
 /-- Updating the unused next slot does not change the represented WHIR state. -/
 theorem state_prefix {d d' : Mem 64} {p : BitVec 64} {w : WhirStateW}
     (hw : WhirStateAt d p w)
-    (he : Agree d d' p (760 + 2576 * w.glued.size) fun _ ↦ False) : WhirStateAt d' p w := by
-  have sub (o n : Nat) (hle : o + n ≤ 760 + 2576 * w.glued.size) :
+    (he : Agree d d' p (808 + 2600 * w.glued.size) fun _ ↦ False) : WhirStateAt d' p w := by
+  have sub (o n : Nat) (hle : o + n ≤ 808 + 2600 * w.glued.size) :
       Agree d d' (off p o) n fun _ ↦ False := agree_sub he hle fun _ _ ↦ id
   refine ⟨?_, ?_, hw.glued_le, ?_, ?_⟩
   · exact ewAt_of_agree (by simpa only [off_zero] using sub 0 24 (by omega)) le_rfl hw.claim
-  · exact bufEWAt_of_agree (sub 24 728 (by omega)) (by decide) hw.alphas
-  · exact wordAt_of_agree (sub 752 8 (by omega)) le_rfl hw.glued_len
+  · exact bufEWAt_of_agree (sub 24 776 (by omega)) (by decide) hw.alphas
+  · exact wordAt_of_agree (sub 800 8 (by omega)) le_rfl hw.glued_len
   · intro i hi
-    have hle : 760 + 2576 * i + 2576 ≤ 760 + 2576 * w.glued.size := by
-      have := Nat.mul_le_mul_left 2576 (Nat.succ_le_of_lt hi)
+    have hle : 808 + 2600 * i + 2600 ≤ 808 + 2600 * w.glued.size := by
+      have := Nat.mul_le_mul_left 2600 (Nat.succ_le_of_lt hi)
       rw [Nat.mul_succ] at this
       omega
-    exact gluedAt_of_agree (sub (760 + 2576 * i) 2576 hle) (hw.glued i hi)
+    exact gluedAt_of_agree (sub (808 + 2600 * i) 2600 hle) (hw.glued i hi)
 
 section
 variable [Labels] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w : WhirStateW}

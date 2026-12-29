@@ -219,7 +219,7 @@ def snRef (pack shake : FnId) (Rp Rk : Reader → List E → List E → Prop) : 
     .match_ (.v .ksel) ((List.range leanPcsMaxClaims).map fun i => snArm (i + 1)),
     .load (.const (statementTagCells.getD 0 0)) (.v .msg) 0,
     .load (.const (statementTagCells.getD 1 0)) (.v .msg) 1,
-    .range (.v .half) (.v .y') (.v .t1') (.v .t2') (.const (word (2 ^ leanPcsStmtCells) 0)),
+    .range (.v .half) (.v .y') (.v .t1') (.v .t2') (.const (word (Pow.gpowM leanPcsStmtCells) 0)),
     .call pack Rp [.v .hl, .mul (.v .msg) (.const (word 4 0)), .v .half] [],
     .ifNz (.add (.v .odd) (.const (word 1 0)))
       [.load (.v .last) (.mul (.v .hl) (.v .lane)) 0, .load (.v .last) snTail 2]
@@ -236,7 +236,7 @@ def KselRange (rd : Reader) (ksel : E) : Prop :=
 
 /-- The words the range check of `half_g` reads. -/
 def HalfRange (rd : Reader) (half : E) : Prop :=
-  ∃ y t1 t2, LoadHolds rd half 0 t1 ∧ word (2 ^ leanPcsStmtCells) 0 = half * y ∧ LoadHolds rd y 0 t2
+  ∃ y t1 t2, LoadHolds rd half 0 t1 ∧ word (Pow.gpowM leanPcsStmtCells) 0 = half * y ∧ LoadHolds rd y 0 t2
 
 /-- **`lean_pcs_statement` at `k` claims and the message buffer `msg`**, its callees' relations `Rp`
 and `Rk`: the tag's cells at `msg`, the lanes packed after them, the last lane or zero in the cell
@@ -254,24 +254,24 @@ def StatementAt (Rp Rk : List E → List E → Prop) (rd : Reader) (hl slot : E)
         statementPad k] [d0, d1, d2] ∧
       d2.limb 2 = 0 ∧ ReadsAt rd slot [d0, d1, ofK (d2.limb 0)]
 
-/-- **A statement's shape, as its hash reads it**: for `1 ≤ k ≤ 16` claims, the six words are
+/-- **A statement's shape, as its hash reads it**: for `1 ≤ k ≤ 64` claims, the six words are
 `g` to the whole cells, the parity, `g` to the last lane, `g` to the pairs and to the tail, and
 the count byte, then `0x1F`, after the tag and the hashes. -/
-theorem statementShape_words {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
+theorem statementShape_words {k : ℕ} (h1 : 1 ≤ k) (h64 : k ≤ 64) :
     statementShape k = [gen ^ statementHalf k, word (k % 2) 0, gen ^ (5 * k - 1),
       gen ^ (statementWhole k / 2), gen ^ statementSel k, statementPad k] := by
-  obtain ⟨hK, -, hsel, hhalf⟩ := statementShape_ok h1 h16
-  rw [statementShape, word_two_pow hhalf, word_gpowM (by omega),
-    word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel, statementPad_eq h1 h16]
+  obtain ⟨hK, -, hsel, hhalf⟩ := statementShape_ok h1 h64
+  rw [statementShape, word_gpowM hhalf, word_gpowM (by omega),
+    word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel, statementPad_eq h1 h64]
 
 /-- The arm of `k` claims at a valuation. -/
-theorem snArm_iff (ρ : SnName → E) {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
+theorem snArm_iff (ρ : SnName → E) {k : ℕ} (h1 : 1 ≤ k) (h64 : k ≤ 64) :
     Cmd.SatList rd ρ (snArm k) ↔
       ρ .odd = word (k % 2) 0 ∧ ρ .pad = statementPad k ∧
         ρ .half = gen ^ statementHalf k ∧
         ρ .lane = gen ^ (5 * k - 1) ∧ ρ .pairs = gen ^ (statementWhole k / 2) ∧
         ρ .sel = gen ^ statementSel k := by
-  simp only [snArm, statementShape_words h1 h16, Cmd.satList_cons, Cmd.satList_nil, and_true,
+  simp only [snArm, statementShape_words h1 h64, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Tm.eval, List.getD_cons_succ, List.getD_cons_zero]
 
 /-- The honest valuation of `lean_pcs_statement`'s names. -/
@@ -317,7 +317,7 @@ private theorem snRef_body_iff (pack shake : FnId) (Rp Rk : Reader → List E �
         Cmd.SatArms rd ρ (ρ .ksel) 0 ((List.range leanPcsMaxClaims).map fun i => snArm (i + 1)) ∧
         LoadHolds rd (ρ .msg) 0 (statementTagCells.getD 0 0) ∧
         LoadHolds rd (ρ .msg) 1 (statementTagCells.getD 1 0) ∧
-        (LoadHolds rd (ρ .half) 0 (ρ .t1') ∧ word (2 ^ leanPcsStmtCells) 0 = ρ .half * ρ .y' ∧
+        (LoadHolds rd (ρ .half) 0 (ρ .t1') ∧ word (Pow.gpowM leanPcsStmtCells) 0 = ρ .half * ρ .y' ∧
           LoadHolds rd (ρ .y') 0 (ρ .t2')) ∧
         Rp rd [ρ .hl, ρ .msg * word 4 0, ρ .half] [] ∧
         (IsInK (ρ .odd + word 1 0) ∧
@@ -379,7 +379,7 @@ theorem snRef_sat (pack shake : FnId) (Rp Rk : Reader → List E → List E → 
       word (2 ^ (leanPcsMaxClaims - 1)) 0 = gen ^ (k - 1) * y ∧ LoadHolds rd y 0 t2)
     (htag : ReadsAt rd msg statementTagCells)
     (hr2 : LoadHolds rd (gen ^ statementHalf k) 0 t1' ∧
-      word (2 ^ leanPcsStmtCells) 0 = gen ^ statementHalf k * y' ∧ LoadHolds rd y' 0 t2')
+      word (Pow.gpowM leanPcsStmtCells) 0 = gen ^ statementHalf k * y' ∧ LoadHolds rd y' 0 t2')
     (hpk : Rp rd [hl, msg * gen ^ 2, gen ^ statementHalf k] [])
     (hite : if k % 2 = 1 then LoadHolds rd (hl * gen ^ (5 * k - 1)) 0 last ∧
         LoadHolds rd (msg * gen ^ statementHalf k) 2 last

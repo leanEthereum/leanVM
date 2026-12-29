@@ -271,10 +271,10 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
 (`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[134]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12377)) =
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 12546)) =
     some (OffsetInstruction.keccak 118 119 133 128 121 136 122 134 122 122
         (.mk { two := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12377) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 12546) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The last slot is padding. -/
@@ -571,8 +571,8 @@ example (claims : List LeanVM.Protocol.Compile.Bytes)
     have := (LeanPcs.length_of_statement_eq_some hst).2
     omega
 
-/-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
-example : nodeWeight 16 0 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 0 ≤ nodeBudget := by
+/-- The budget admits thirty-two children of `16000` claims each and refuses ninety-eight children. -/
+example : nodeWeight 32 0 0 0 0 (32 * 16000) ≤ nodeBudget ∧ ¬ nodeWeight 98 0 0 0 0 0 ≤ nodeBudget := by
   decide
 
 /-- The budget admits a raw leanPCS statement of the most claims, and refuses one more opening

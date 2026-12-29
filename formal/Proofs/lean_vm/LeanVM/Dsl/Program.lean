@@ -22,9 +22,10 @@ them as the compiler's queue does: the listed functions, then, walking the queue
 function's callees in the order its body names them, each the first time it is named.
 
 A value a function uses and does not make (`unmade`), a callee no listed function elaborates, a listed function nothing
-reaches, and two different functions of one name are errors: the list names exactly what the program runs. Function `i` of the
-order (from `0`) has the index `i + 1` (`FnId`, as the compiled program numbers it, `main` the first): every
-call, named while elaborating by its callee's name's code (`fnCode`), is renumbered so (`Stmt.renumber`).
+reaches, and two different functions of one name are errors: the list names exactly what the program runs. `close`
+builds such a list from the roots and the families of their specializations, each instance from its name. Function
+`i` of the order (from `0`) has the index `i + 1` (`FnId`, as the compiled program numbers it, `main` the first):
+every call, named while elaborating by its callee's name's code (`fnCode`), is renumbered so (`Stmt.renumber`).
 -/
 
 namespace LeanVM.Dsl.Program
@@ -128,6 +129,68 @@ def assemble (prog : List (String × List GFn)) (from_ : Option String := none) 
   let r := fun c => ids.getD c 0
   return order.toList.filterMap fun c => (byCode[c]?).map fun (t, l) =>
     ({ t with core := { t.core with id := r c, body := t.core.body.map (Stmt.renumber r) } }, l)
+
+/-! ## The instances, from their families -/
+
+/-- **A family of specializations**: the base name `instName` gives its members, and its member at
+compile-time arguments, `none` at the wrong number of them. -/
+structure Family where
+  base : String
+  inst : List Nat → Option GFn
+
+/-- The base of a specialization's name: what `instName` puts before its arguments. -/
+def baseOf (name : String) : String := (name.splitOn "__").headD name
+
+/-- The compile-time arguments a specialization's name spells (`_L{n}` each), if it is one. -/
+def argsOf (name : String) : Option (List Nat) :=
+  match name.splitOn "__" with
+  | [_, rest] => (rest.splitOn "_").filter (· ≠ "") |>.mapM fun p =>
+      if p.startsWith "L" then (p.drop 1).toNat? else none
+  | _ => none
+
+namespace Family
+
+/-- The families of one to eight compile-time arguments. -/
+def of1 (f : Nat → GFn) : Family := ⟨baseOf (f 0).name, fun | [a] => some (f a) | _ => none⟩
+def of2 (f : Nat → Nat → GFn) : Family := ⟨baseOf (f 0 0).name, fun | [a, b] => some (f a b) | _ => none⟩
+def of3 (f : Nat → Nat → Nat → GFn) : Family :=
+  ⟨baseOf (f 0 0 0).name, fun | [a, b, c] => some (f a b c) | _ => none⟩
+def of4 (f : Nat → Nat → Nat → Nat → GFn) : Family :=
+  ⟨baseOf (f 0 0 0 0).name, fun | [a, b, c, d] => some (f a b c d) | _ => none⟩
+def of8 (f : Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → GFn) : Family :=
+  ⟨baseOf (f 0 0 0 0 0 0 0 0).name, fun | [a, b, c, d, e, g, h, i] => some (f a b c d e g h i) | _ => none⟩
+
+end Family
+
+/-- **The program of the roots `roots` and the instances they reach**: each root's group holds the
+root, then the specializations its walk names first, each built from its family (`argsOf`). The
+walk is `assemble`'s, so `assemble` of the result names exactly these functions. -/
+def close (roots : List (String × GFn)) (fams : List Family) : Except String (List (String × List GFn)) := do
+  let famOf : Std.HashMap String Family := fams.foldl (fun m f => m.insert f.base f) {}
+  let mut groups : Std.HashMap String (Array GFn) := {}
+  let mut seen : Std.HashSet String := {}
+  let mut queue : Array (String × GFn) := #[]
+  for (g, f) in roots do
+    groups := groups.insert g #[f]
+    seen := seen.insert f.name
+    queue := queue.push (g, f)
+  let mut i := 0
+  while h : i < queue.size do
+    let (g, f) := queue[i]
+    i := i + 1
+    let es := f.elab
+    let own := es.map (·.1.name)
+    for e in es do
+      for c in callees e.1.core.body do
+        let n := codeName c
+        if own.contains n || seen.contains n then continue
+        let some fam := famOf[baseOf n]? | throw s!"`{f.name}` calls `{n}`, which no root or family elaborates"
+        let some inst := (argsOf n).bind fam.inst | throw s!"`{n}` is no member of the family `{fam.base}`"
+        unless inst.name == n do throw s!"the family `{fam.base}` names `{inst.name}` for `{n}`"
+        seen := seen.insert n
+        groups := groups.modify g (·.push inst)
+        queue := queue.push (g, inst)
+  return roots.map fun (g, _) => (g, (groups.getD g #[]).toList)
 
 /-- The program `prog` lists, as the back end's input. -/
 def traced (prog : List (String × List GFn)) : Except String (List TracedFn) :=

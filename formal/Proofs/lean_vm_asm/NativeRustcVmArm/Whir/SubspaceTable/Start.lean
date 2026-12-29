@@ -30,33 +30,33 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
       (fun s ↦ (OInv m0 0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b12Offset)) ∨
         (Done m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b18Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kinvStack ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
+  have hkle : 912 + kinvStack ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hmu := hI.hmu
   have hfr := hI.fr
-  have hll : ((initL (muOf m0)).flatMap NativeRustcVm.wordBytes).length = 248 := by
+  have hll : ((initL (muOf m0)).flatMap NativeRustcVm.wordBytes).length = 264 := by
     rw [NativeRustcVm.length_wordsBytes, initL_length]
   have hol : (NativeRustcVm.wordBytes m0.regs.X0).length = 8 := NativeRustcVm.length_wordBytes _
   -- `b9`: zero the table, `kinv(1)`
   have hk11 : b9.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset) := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  let env := Env.ofMachine st [(fbOf m0, 864)]
+  let env := Env.ofMachine st [(fbOf m0, 912)]
   have hwf : env.WF := wf_one (hfr.readable ⟨hfmap, hfnw⟩).1 hfnw
   have hm : Match env frS st :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
       (by rw [hfr.sp]; simp [Sym.eval, fbOf]) trivial trivial trivial trivial
   refine exec_then hk11 run_b9 hwf hm fun s1 hm1 hpc1 ↦ ?_
   have hb9 := after_eq run_b9 ▸ b9_keeps
-  have hall : ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 768 :=
+  have hall : ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 280 ≤ w.off ∧ w.off + w.n ≤ 816 :=
     b9_keeps.2
   rw [after_eq run_b9] at hall
   have hfr1 := hfr.of_block hm hm1 hwf rfl hb9.1 (r := 0) rfl (by decide)
     (fun w hw ↦ ⟨(hall w hw).1, (hall w hw).2.2⟩)
-    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 768) (by omega)
+    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 816) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
     (fun q hq i hi ↦ by
-      have := not_inRange_slot hS hF (o := 0) (n := 768) (by omega) (slots_le q hq) hi
+      have := not_inRange_slot hS hF (o := 0) (n := 816) (by omega) (slots_le q hq) hi
         (.inl (by have := slots_ge q hq; omega))
       rwa [NativeRustcVm.addr_add_zero] at this)
   have hlay1 : WordsAt s1.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (initL (muOf m0)) :=
@@ -83,22 +83,22 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
   -- `b10`: push `(1, kinv 1)`
   have hk12 : b10.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b10Offset) := b10_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : s2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b10Offset) := hpc2
-  let env2 := Env.ofMachine s2.data [(fbOf m0, 864)]
+  let env2 := Env.ofMachine s2.data [(fbOf m0, 912)]
   have hwf2 : env2.WF := wf_one (hfr2.readable ⟨hfmap, hfnw⟩).1 hfnw
   have hm2 : Match env2 frS s2.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
       (by rw [hfr2.sp]; simp [Sym.eval, fbOf]) trivial trivial trivial trivial
   refine exec_at hk12 run_b10 hwf2 hpc2' hm2 fun s3 hm3 hpc3 ↦ ?_
-  have hall2 : ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 272 ≤ w.off ∧ w.off + w.n ≤ 288 :=
+  have hall2 : ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 288 ≤ w.off ∧ w.off + w.n ≤ 304 :=
     b10_keeps.2
   rw [after_eq run_b10] at hall2
   have hb10 := after_eq run_b10 ▸ b10_keeps
   have hfr3 := hfr2.of_block hm2 hm3 hwf2 rfl hb10.1 (r := 0) rfl (by decide)
     (fun w hw ↦ ⟨(hall2 w hw).1, (hall2 w hw).2.2⟩)
-    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 288) (by omega)
+    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 0) (n := 304) (by omega)
       (by rw [NativeRustcVm.addr_add_zero]; exact h)))
     (fun q hq i hi ↦ by
-      have := not_inRange_slot hS hF (o := 0) (n := 288) (by omega) (slots_le q hq) hi
+      have := not_inRange_slot hS hF (o := 0) (n := 304) (by omega) (slots_le q hq) hi
         (.inl (by have := slots_ge q hq; omega))
       rwa [NativeRustcVm.addr_add_zero] at this)
   have hlay3 : WordsAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (initL (muOf m0)) :=
@@ -107,11 +107,11 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
   have hout3 : WordAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 8) m0.regs.X0 :=
     bytesAt_keep hm3 hwf2 (r := 0) rfl (by rw [hol]; omega)
       (fun w hw ↦ ⟨(hall2 w hw).1, .inr (by rw [hol]; have := (hall2 w hw).2.1; omega)⟩) hout2
-  have htab : WordsAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 272)
+  have htab : WordsAt s3.data.dmem (fbOf m0 + BitVec.ofNat 64 288)
       (pairWords (tableAt (muOf m0) 0)) := by
-    have w0 := Match.wordAt_write hm3 (r := 0) (o := 272) rfl (by decide) (v := .reg .X25)
+    have w0 := Match.wordAt_write hm3 (r := 0) (o := 288) rfl (by decide) (v := .reg .X25)
       (by decide)
-    have w1 := Match.wordAt_write hm3 (r := 0) (o := 280) rfl (by decide) (v := .reg .X0)
+    have w1 := Match.wordAt_write hm3 (r := 0) (o := 296) rfl (by decide) (v := .reg .X0)
       (by decide)
     have e25' : UInt64.ofBitVec ((Sym.reg .X25).eval env2) = 1 := e25
     have e0 : UInt64.ofBitVec ((Sym.reg .X0).eval env2) = kinv 1 := hinv
@@ -173,7 +173,7 @@ theorem start (hp : Placed code k) (hkinv : Spec (label NativeRustcVmArm.Vm.Kinv
       rw [show (Env.ofMachine s3.data []).sp = s3.data.regs.SP.toBitVec from rfl, hsp3]
     · show s4.data.regs.getXReg .X21 = _
       exact UInt64.toBitVec_inj.mp (hm4.regs .X21 _ rfl)
-    · rw [hd4, layerAt, ← initL_take (by omega : muOf m0 ≤ 31)]
+    · rw [hd4, layerAt, ← initL_take (by omega : muOf m0 ≤ 33)]
       exact NativeRustcVm.WordsAt.take hlay3 _
 
 end

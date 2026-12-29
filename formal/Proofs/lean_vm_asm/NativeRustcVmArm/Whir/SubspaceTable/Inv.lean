@@ -6,8 +6,8 @@ public import NativeRustcVm.Whir.MathSubspaceRoots
 /-!
 # `subspace_table`'s states
 
-From the entry `m0` (`μ` X1, `μ ≤ 30`), in the 864-byte frame at `fb` (`fbOf`): the spilled
-output at `fb + 8`, the layer's 31 words from `fb + 16`, the table's pairs from `fb + 272`.
+From the entry `m0` (`μ` X1, `μ ≤ 32`), in the 912-byte frame at `fb` (`fbOf`): the spilled
+output at `fb + 8`, the layer's 33 words from `fb + 16`, the table's pairs from `fb + 288`.
 - `Init i`: the layer's first `i` words set (`initL i`); `VInv j` at the unrolled loop's head
   (`b5`, four words a turn), `TInv i` at the word loop's head (`b8`); `Init μ` at `b9`;
 - `Turn t` (every turn's facts: `t` roots and their inverses in the table), with `OInv t` at
@@ -25,8 +25,8 @@ open NativeRustcVm (Region WordAt WordsAt)
 @[expose] public section
 
 /-- The frame's base. -/
-def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 864
-/-- The output: the `Option<Buf<(u64, u64), 31>>`. -/
+def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 912
+/-- The output: the `Option<Buf<(u64, u64), 33>>`. -/
 def outsOf (m0 : MachineData) : List Region := [⟨m0.regs.X0.toBitVec, 8 + tableBytes⟩]
 /-- `μ`. -/
 def muOf (m0 : MachineData) : Nat := m0.regs.X1.toNat
@@ -34,7 +34,7 @@ def muOf (m0 : MachineData) : Nat := m0.regs.X1.toNat
 def n4Of (m0 : MachineData) : Nat := muOf m0 / 4 * 4
 
 /-- The body's frame. -/
-abbrev Fr (m0 st : MachineData) : Prop := Frame m0 864 subspaceTableStack slots (outsOf m0) st
+abbrev Fr (m0 st : MachineData) : Prop := Frame m0 912 subspaceTableStack slots (outsOf m0) st
 
 /-- The layer's first `i` words set. -/
 structure Init (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
@@ -44,7 +44,7 @@ structure Init (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
   x20 : st.regs.X20 = m0.regs.X1
   x21 : st.regs.X21.toBitVec = fbOf m0 + BitVec.ofNat 64 16
   x24 : st.regs.X24.toNat = 8 * muOf m0
-  hmu : muOf m0 ≤ 30
+  hmu : muOf m0 ≤ 32
 
 /-- The unrolled loop's head after `j` turns. -/
 structure VInv (m0 : MachineData) (j : Nat) (st : MachineData) : Prop where
@@ -81,15 +81,15 @@ structure TInv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
 structure Turn (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
   fr : Fr m0 st
   out : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) m0.regs.X0
-  table : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 272) (pairWords (tableAt (muOf m0) t))
+  table : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 288) (pairWords (tableAt (muOf m0) t))
   x20 : st.regs.X20 = m0.regs.X1
   x24 : st.regs.X24.toNat = 8 * muOf m0
   x25 : st.regs.X25.toNat = t + 1
   x26 : st.regs.X26.toNat = t
-  x27 : st.regs.X27.toBitVec = fbOf m0 + BitVec.ofNat 64 272
+  x27 : st.regs.X27.toBitVec = fbOf m0 + BitVec.ofNat 64 288
   x28 : st.regs.X28.toBitVec = fbOf m0 + BitVec.ofNat 64 16
   ht : t < muOf m0
-  hmu : muOf m0 ≤ 30
+  hmu : muOf m0 ≤ 32
 
 /-- The turns' head after `t` turns. -/
 structure OInv (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
@@ -118,23 +118,23 @@ structure Turned (m0 : MachineData) (t : Nat) (st : MachineData) : Prop where
 structure Done (m0 : MachineData) (st : MachineData) : Prop where
   fr : Fr m0 st
   out : WordAt st.dmem (fbOf m0 + BitVec.ofNat 64 8) m0.regs.X0
-  table : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 272)
+  table : WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 288)
     (pairWords (tableAt (muOf m0) (muOf m0)))
   x25 : st.regs.X25.toNat = muOf m0 + 1
-  hmu : muOf m0 ≤ 30
+  hmu : muOf m0 ≤ 32
 
 end
 
 public section
 
-theorem stack_eq : subspaceTableStack = 1008 := by decide
+theorem stack_eq : subspaceTableStack = 1056 := by decide
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 864 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 912 := by decide
 
-theorem slots_ge : ∀ p ∈ slots, 768 ≤ p.1 := by decide
+theorem slots_ge : ∀ p ∈ slots, 816 ≤ p.1 := by decide
 
 theorem x30_mem : XReg.X30 ∈ slots.map (·.2) :=
-  List.mem_map.mpr ⟨(776, .X30), by simp [slots], rfl⟩
+  List.mem_map.mpr ⟨(824, .X30), by simp [slots], rfl⟩
 
 theorem n4Of_le (m0 : MachineData) : n4Of m0 ≤ muOf m0 := by unfold n4Of; omega
 
@@ -158,13 +158,13 @@ variable {m0 st st' : MachineData} {t : Nat}
 
 /-- **A call** keeps a turn's facts. -/
 theorem Turn.call {N : Nat} (h : Turn m0 t st) (hS : StackOk m0 subspaceTableStack)
-    (hN : 864 + N ≤ subspaceTableStack)
+    (hN : 912 + N ≤ subspaceTableStack)
     (hsame : SameOutside st.dmem st'.dmem (InRange (stackBelow st N) N)) (hsv : Saved st st') :
     Turn m0 t st' where
   fr := h.fr.call hS hN slots_le hsame hsv
   out := h.fr.bytes_call hS hN hsame (o := 8) (bs := NativeRustcVm.wordBytes m0.regs.X0)
     (by rw [NativeRustcVm.length_wordBytes]; omega) h.out
-  table := h.fr.bytes_call hS hN hsame (o := 272)
+  table := h.fr.bytes_call hS hN hsame (o := 288)
     (by rw [table_len (by have := h.ht; omega)]; have := h.ht; have := h.hmu; omega) h.table
   x20 := (hsv.1 .X20 rfl).trans h.x20
   x24 := by rw [show st'.regs.X24 = st.regs.X24 from hsv.1 .X24 rfl]; exact h.x24
@@ -183,15 +183,15 @@ theorem Turn.store {o n : Nat} (h : Turn m0 t st) (hS : StackOk m0 subspaceTable
       st'.regs.getXReg r = st.regs.getXReg r)
     (hsame : NativeRustcVm.SameOutside st.dmem st'.dmem
       (NativeRustcVm.InRange (fbOf m0 + BitVec.ofNat 64 o) n))
-    (ho : 16 ≤ o) (hon : o + n ≤ 272) : Turn m0 t st' := by
-  obtain ⟨-, hfnw, hfe⟩ := frame_ok hS (show 864 ≤ subspaceTableStack by decide)
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+    (ho : 16 ≤ o) (hon : o + n ≤ 288) : Turn m0 t st' := by
+  obtain ⟨-, hfnw, hfe⟩ := frame_ok hS (show 912 ≤ subspaceTableStack by decide)
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have ht := h.ht
   have hmu := h.hmu
   have hlen := table_len (m0 := m0) (t := t) (by omega)
   have hnw : NativeRustcVm.NoWrap (fbOf m0 + BitVec.ofNat 64 o) n :=
     NativeRustcVm.NoWrap.sub hfnw (by omega)
-  have hap : ∀ o' len, (o' + len ≤ o ∨ o + n ≤ o') → o' + len < 864 →
+  have hap : ∀ o' len, (o' + len ≤ o ∨ o + n ≤ o') → o' + len < 912 →
       NativeRustcVm.Apart (fbOf m0 + BitVec.ofNat 64 o') len (fbOf m0 + BitVec.ofNat 64 o) n := by
     intro o' len h1 h2
     unfold NativeRustcVm.Apart
@@ -199,7 +199,7 @@ theorem Turn.store {o n : Nat} (h : Turn m0 t st) (hS : StackOk m0 subspaceTable
     omega
   have hw8 : (NativeRustcVm.wordBytes m0.regs.X0).length = 8 := NativeRustcVm.length_wordBytes _
   have hap8 := hap 8 8 (.inl (by omega)) (by omega)
-  have hap2 := hap 272 (16 * (t + 1)) (.inr (by omega)) (by omega)
+  have hap2 := hap 288 (16 * (t + 1)) (.inr (by omega)) (by omega)
   rw [← hw8] at hap8
   rw [← hlen] at hap2
   refine ⟨hfr, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.ht, h.hmu⟩

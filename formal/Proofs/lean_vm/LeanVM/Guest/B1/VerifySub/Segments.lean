@@ -155,7 +155,7 @@ theorem readSizes_inv {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
     have e7 : [v0, v1, v2, v3, v4, v5, v6, v7].getLastD 0 = v7 := rfl
     simp only [List.headD_cons, hrows, e7] at hL' hr hst ⊢
     have hcond := hL'
-    unfold buildLayout minLogMem maxLogMem at hcond
+    unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at hcond
     rw [hbl, show log2Strict (2 ^ 23) = some 23 by decide] at hcond
     simp only at hcond
     split at hcond
@@ -384,7 +384,7 @@ structure ChildSegs (bytecode : List K) (iv : Digest256) (c : Node.Child) : Type
   hr1 : 1 ≤ rate
   hr4 : rate ≤ 4
   hmu20 : 20 ≤ layout.stackLog
-  hmu30 : layout.stackLog ≤ 30
+  hmu32 : layout.stackLog ≤ 32
   /-- The announced sizes. -/
   s1 : Fs
   runS : RunsTo (readAnnouncedSizes bytecode) (seedFs iv (Node.statementDigest iv c.statement))
@@ -485,10 +485,6 @@ theorem seg_runsTo {α : Type} {p : VerifierProgram α} (hp : NoCommit p) (he : 
 theorem carries_fsOfT {sp : Sponge} (hg : sp.ground = none) : (Tables.fsOfT sp).Carries sp :=
   ⟨rfl, rfl, hg⟩
 
-/-- The stack's log-size (`hmu30` weakened). -/
-theorem ChildSegs.hmu32 {bytecode : List K} {iv : Digest256} {c : Node.Child}
-    (S : ChildSegs bytecode iv c) : S.layout.stackLog ≤ 32 := by have := S.hmu30; omega
-
 /-- **An honest child's run, in segments** (the per-child hypotheses; the guest's bytecode of
 `2^23` words). -/
 theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv : Digest256)
@@ -507,7 +503,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   -- the announced sizes
   obtain ⟨ls, st1, hA, h⟩ := runId_bind_some hpre
   obtain ⟨L, r⟩ := ls
-  obtain ⟨logMem, rowsN, hsA, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, -, hst30⟩ :=
+  obtain ⟨logMem, rowsN, hsA, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, -, hst32⟩ :=
     readSizes_inv hbl hA
   obtain ⟨xs1, hxs1, hO1, hR1, hg1, runS⟩ :=
     seg_runsTo (noCommit_readSizes _) (endsClear_readSizes _) rfl hA
@@ -626,7 +622,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
       ⟨(Id.run (squeeze keccakF1600 sp8)).2, stream8, (Coverage.childOpenings bytecode iv c), _⟩
     rw [hsq, queryStepsOf_bind _ _ _ _ _ hW]
     exact List.mem_append_left _ hb
-  refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
+  refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst32,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, hx01, xsO, ood, Tables.fsOfT st3.sponge,
     runO.congr_start hc2.1.symm hc2.2.1.symm, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
     RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs, s7, runR, hcl, stream8, w, _, _,

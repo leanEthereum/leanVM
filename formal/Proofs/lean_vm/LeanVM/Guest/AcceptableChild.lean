@@ -186,7 +186,7 @@ end Limits
 each child, `ChildrenProven`'s two conditions and the deployed ones, which they give
 (`Child/Agree.lean`):
 * its stack log is at least `20`: the guest program has one opening arm per stack log in
-  `[20, 30]`; the verifier admits stack logs from `Whir.minLogStack`;
+  `[20, 32]`; the verifier admits stack logs from `Whir.minLogStack`;
 * its proof sends at most `STREAM_CAP = 4096` scalars;
 * its openings agree: at every query step of its deferring verifier, run under the node's IV, the
   step's openings agree wherever they meet, and two queries at one position have one opening. -/

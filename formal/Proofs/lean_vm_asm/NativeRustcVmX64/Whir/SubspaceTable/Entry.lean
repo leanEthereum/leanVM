@@ -28,7 +28,7 @@ variable [Host] {k : Nat}
 theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b7Offset))
     (hI : Init m0 (muOf m0 / 8 * 8) st.data)
-    (hr15 : reg st.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)))
+    (hr15 : reg st.data .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8)))
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8))
     (hrax : reg st.data .rax = BitVec.ofNat 64 (muOf m0 % 8)) (h8 : 0 < muOf m0 % 8) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)
@@ -56,13 +56,13 @@ theorem tail (hp : Placed code k) {m0 : MachineData} (hpre : SubspaceTablePre m0
 
 /-- Initialize the layer for a dimension admitted by the callers. -/
 theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    {m0 : MachineData} (hpre : SubspaceTablePre m0) (hmu : muOf m0 ≤ 30) :
+    {m0 : MachineData} (hpre : SubspaceTablePre m0) (hmu : muOf m0 ≤ 32) :
     Eventually (step1 Host.exe) (fun s ↦
       s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset) ∧ Init m0 (muOf m0) s.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset)⟩ := by
   have hS := hpre.1
   have hF := stack_le.1
-  have hmu32 : muOf m0 < 32 := by omega
+  have hmu33 : muOf m0 < 33 := by omega
   have hmu64 : muOf m0 < 2 ^ 64 := (reg m0 .rsi).isLt
   have hmuv : reg m0 .rsi = BitVec.ofNat 64 (muOf m0) := reg_ofNat _
   refine (start hp hmemset hpre).bind fun st ⟨hpc, hfr, hlay, hout, hrbx, hr15⟩ ↦ ?_
@@ -75,7 +75,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hR
     rcases hR with rfl | rfl <;> exact Match.reg_eq (match_nil _) hm2 rfl rfl
   have hout2 : OutAt m0 st2.data := by unfold OutAt; rw [hd2]; exact hout
-  have hlay2 : WordsAt st2.data.dmem (fbOf m0 + 552#64) (initL 0) := by rw [hd2]; exact hlay
+  have hlay2 : WordsAt st2.data.dmem (fbOf m0 + 584#64) (initL 0) := by rw [hd2]; exact hlay
   simp only [PcOk] at hpc2
   rw [eval_test, eval_reg, Env.ofMachine_regs, show st.data.regs.get64 .rbx = _ from hrbx,
     hmuv, ofNat_beq hmu64 (by decide)] at hpc2
@@ -87,7 +87,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
       h0 ▸ hinit0⟩
   have hpc2' : st2.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b2Offset) := hF2 (by rw [decide_eq_true_eq]; exact h0)
   -- Split the count into a multiple of eight and the remaining words.
-  obtain ⟨hv1, hv2, hv3, hv4⟩ := b3_vals (muOf m0) hmu32 (by omega)
+  obtain ⟨hv1, hv2, hv3, hv4⟩ := b3_vals (muOf m0) hmu33 (by omega)
   refine exec_at (hb2 hp) run_b2 (Env.wf_nil _) (by intro l h; cases h) hpc2' (match_nil _)
     fun st3 hm3 hpc3 ↦ ?_
   have hfr3 := hfr2.of_block (match_nil _) hm3 (Env.wf_nil _) rfl (after_eq run_b2 ▸ b2_keeps)
@@ -136,7 +136,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
         (Match.reg_eq (r := .rbx) hfr3.mid_match hm4 rfl rfl).trans hinit3.rbx, hmu⟩, rfl,
         by omega, ?_, (hm4.regs .rdx _ rfl).trans rfl, ?_, ?_⟩
       · refine (hm4.regs .r15 _ rfl).trans ?_
-        exact ptr0_eval (o := 552)
+        exact ptr0_eval (o := 584)
       · refine (hm4.regs .rsi _ rfl).trans ?_
         show BinOp.apply .and .W64 (reg st3.data .rsi) (BitVec.ofNat 64 18446744073709551608) = _
         rw [hrsi3, hv4]
@@ -144,7 +144,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     have hpc4' : st4.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) := hpc4
     have hloop := Sym.loop (tr := step1 Host.exe)
       (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b6Offset) ∧ Init m0 (muOf m0 / 8 * 8) s.data ∧
-        reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8)) ∧
+        reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8)) ∧
         reg s.data .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8) ∧
         reg s.data .rax = BitVec.ofNat 64 (muOf m0 % 8))
       (fun n s ↦ ∃ d, n = muOf m0 - d ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b5Offset) ∧ VInv m0 d s.data)

@@ -48,14 +48,14 @@ structure Body (m0 : MachineData) (W : BitVec 64 → Prop) (o : Nat) (d : Machin
 structure Geo (m0 : MachineData) : Prop where
   hN : 5240 ≤ (rspOf m0).toNat
   top : (rspOf m0).toNat + 8 ≤ 2 ^ 64
-  ht : (tA m0).toNat + 728 ≤ 2 ^ 64
+  ht : (tA m0).toNat + 784 ≤ 2 ^ 64
   hc : (cA m0).toNat + 1144 ≤ 2 ^ 64
   hs : (sA m0).toNat + 167400 ≤ 2 ^ 64
-  hts : (tA m0).toNat + 728 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
+  hts : (tA m0).toNat + 784 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (tA m0).toNat
   hcs : (cA m0).toNat + 1144 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (cA m0).toNat
   hss : (sA m0).toNat + 167400 ≤ (rspOf m0).toNat - 5240 ∨ (rspOf m0).toNat + 8 ≤ (sA m0).toNat
-  htc : (tA m0).toNat + 728 ≤ (cA m0).toNat ∨ (cA m0).toNat + 1144 ≤ (tA m0).toNat
-  htsc : (tA m0).toNat + 728 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (tA m0).toNat
+  htc : (tA m0).toNat + 784 ≤ (cA m0).toNat ∨ (cA m0).toNat + 1144 ≤ (tA m0).toNat
+  htsc : (tA m0).toNat + 784 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (tA m0).toNat
   hcsc : (cA m0).toNat + 1144 ≤ (sA m0).toNat ∨ (sA m0).toNat + 167400 ≤ (cA m0).toNat
 
 theorem stack_eq : verifyLayerStack = 5240 := by decide
@@ -101,7 +101,7 @@ theorem Geo.ca (g : Geo m0) {o : Nat} (ho : o < 1144) :
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
 
 /-- An address of the `TState` as a number. -/
-theorem Geo.ta (g : Geo m0) {o : Nat} (ho : o < 728) :
+theorem Geo.ta (g : Geo m0) {o : Nat} (ho : o < 784) :
     (tA m0 + BitVec.ofNat 64 o).toNat = (tA m0).toNat + o := by
   have := g.ht
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -120,7 +120,7 @@ theorem Geo.frame_not_outs (g : Geo m0) {j : Nat} (hj : j < 3928) :
   have := g.hN; have := g.top; have := g.ht; have := g.hc; have := g.hs; have := g.hts
   have := g.hcs; have := g.hss; have hl := g.lN
   rintro (h | h | h)
-  · change InRange (tA m0) 728 _ at h
+  · change InRange (tA m0) 784 _ at h
     rw [Sym.inRange_iff g.ht, hf] at h; omega
   · change InRange (cA m0) 1144 _ at h
     rw [Sym.inRange_iff g.hc, hf] at h; omega

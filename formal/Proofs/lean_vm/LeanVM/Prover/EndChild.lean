@@ -115,7 +115,7 @@ variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 valid execution within the cap at a valid rate, `proveWithHash callKeccak256 callKeccakF1600` is
 `Rom.honestComp?` of the specification's honest strategy at `skelWitness`, its sizes and its
 stack. -/
-theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
+theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ maxCommitted)
     {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (fuel : ℕ) :
     proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel =
       Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
@@ -161,7 +161,7 @@ section Prove
 theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ
     fuel : ℕ) :
     ChildSpec oracleProver prog input t ρ fuel := by
-  by_cases h : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4
+  by_cases h : ValidExecution prog input t ∧ t.committedSize ≤ maxCommitted ∧ 1 ≤ ρ ∧ ρ ≤ 4
   · exact .inr ⟨_, _, childFor_trace h.1 h.2.1 h.2.2, prove_eq_honestComp h.1 h.2.1 h.2.2 fuel⟩
   · left
     show proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel = pure none

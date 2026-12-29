@@ -165,7 +165,7 @@ theorem Ok.nf_write (hX : X.Ok) (hE : X.Env ck) {pos : ℕ} {o : LOp}
     cases hof with
     | mulNextFrame =>
       rename_i z'
-      simp only [OpSmall] at hsm
+      simp only [OpSmall, maxCells_eq] at hsm
       simp only [Site.R, resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
       obtain ⟨-, -, e3⟩ := hs
       rw [show X.Γ.frame = X.frame from rfl] at hoff e3
@@ -177,7 +177,7 @@ theorem Ok.nf_write (hX : X.Ok) (hE : X.Env ck) {pos : ℕ} {o : LOp}
     cases hof with
     | setNextFrame =>
       rename_i z' k
-      simp only [OpSmall] at hsm
+      simp only [OpSmall, maxCells_eq] at hsm
       simp only [Site.R, resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
       obtain ⟨e1, -⟩ := hs
       rw [show X.Γ.frame = X.frame from rfl] at hoff e1
@@ -400,7 +400,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     rw [hd, limb_ofK, show X.Γ.ent X.f = X.W.ent X.f from rfl] at e1
     rw [hf, limb_ofK] at e2
     have hent : X.W.ent X.f < X.C.ops.size := Env.ent_lt hX hE htfX
-    have hmax : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+    have hmax : maxCells ≤ 2 ^ 63 := maxCells_le
     have hnf := hX.nextFrame
     obtain rfl : pc' = X.W.ent X.f := gpow_inj (by omega) (by omega) e1
     obtain rfl : kfp = fp' := (gpow_inj (by omega) (by omega) e2).symm

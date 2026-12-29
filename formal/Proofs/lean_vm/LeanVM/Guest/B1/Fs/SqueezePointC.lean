@@ -32,7 +32,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- Each deployed `squeeze_point_from__L{i + 6}` is a straight leaf loading `point[0 .. i + 6)` and
 `fs0[0 .. 13)`, returning the run of its last permutation from `.n (16 (i + 4) + 13)`. -/
-theorem spf_ok : ∀ i < 25, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (16 * (i + 5) + 13)
+theorem spf_ok : ∀ i < 27, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (16 * (i + 5) + 13)
     (16 * (i + 4) + 13) (16 * (i + 5) + 14) 0 13 := by
   intro i hi
   interval_cases i
@@ -86,6 +86,10 @@ theorem spf_ok : ∀ i < 25, RunLeafOk (spfName (i + 6)) [(2, i + 6), (0, 13)] (
       (f := Fn.«squeeze_point_from__L29».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
   · exact runLeafOk_of (coreProgram_find?_nth (n := spfName 30) (j := idx% «squeeze_point_from__L30»)
       (f := Fn.«squeeze_point_from__L30».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
+  · exact runLeafOk_of (coreProgram_find?_nth (n := spfName 31) (j := idx% «squeeze_point_from__L31»)
+      (f := Fn.«squeeze_point_from__L31».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
+  · exact runLeafOk_of (coreProgram_find?_nth (n := spfName 32) (j := idx% «squeeze_point_from__L32»)
+      (f := Fn.«squeeze_point_from__L32».core) (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
 
 private theorem spf_squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
   | 0, _ => rfl

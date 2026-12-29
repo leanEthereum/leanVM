@@ -70,14 +70,14 @@ noncomputable def vtBnd (fs : FnId → ℕ) (Kf : FnId → ℕ) (Ksh K10 m n : �
   fs fn_idx% «verify_tables» + (4190 + m) +
     ((vtBs Kf Ksh (vtRunB fs K10 n)).sum + ifFrames fs vtPre)
 
-/-- `verify_tables`' bound over the bus depths below `32` and the heights below `31`, from its words' numbers. -/
+/-- `verify_tables`' bound over the bus depths below `33` and the heights below `31`, from its words' numbers. -/
 @[irreducible] noncomputable def vtMaxOf (fs : FnId → ℕ) (Kf : FnId → ℕ) (Ksh K10 : ℕ) : ℕ :=
-  lmax ((List.range 32).flatMap fun m ↦ (List.range 31).map (vtBnd fs Kf Ksh K10 m))
+  lmax ((List.range 33).flatMap fun m ↦ (List.range 31).map (vtBnd fs Kf Ksh K10 m))
 
-/-- **`verify_tables`' bound** over the bus depths below `32` and the heights below `31`. -/
+/-- **`verify_tables`' bound** over the bus depths below `33` and the heights below `31`. -/
 noncomputable def vtMax (fs : FnId → ℕ) (W : VtWords fs) : ℕ := vtMaxOf fs W.Kf W.Ksh W.K10
 
-theorem vtBnd_le_vtMax {fs : FnId → ℕ} (W : VtWords fs) {m n : ℕ} (hm : m < 32) (hn : n < 31) :
+theorem vtBnd_le_vtMax {fs : FnId → ℕ} (W : VtWords fs) {m n : ℕ} (hm : m < 33) (hn : n < 31) :
     vtBnd fs W.Kf W.Ksh W.K10 m n ≤ vtMax fs W := by
   unfold vtMax vtMaxOf
   exact le_lmax2 (vtBnd fs W.Kf W.Ksh W.K10) hm hn

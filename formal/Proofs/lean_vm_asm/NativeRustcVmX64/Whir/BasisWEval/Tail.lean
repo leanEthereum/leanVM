@@ -94,7 +94,7 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
     (NativeRustcVm.Apart.mono h.aparts.2.2.1 (Nat.le_refl _) (by unfold basisBytes; omega)
       (Nat.le_refl _) (by unfold eqClaimBytes; omega))
   have hZ := NativeRustcVm.Layout.BufEWAt.of_same h.ood.1 (h.same_of hf h.oodIn) (by decide)
-  have hzl : v.z.toList.length ≤ 30 := hZ.1
+  have hzl : v.z.toList.length ≤ 32 := hZ.1
   have l48 : env.load 1 48 8 = ba.ood := load_ofMachine (r := 1) rfl (h.word hf 6 (by decide))
   have l20 : env.load 2 0 8 = v.z.toList.length.toUInt64.toBitVec :=
     load_ofMachine (r := 2) (o := 0) rfl (by rw [off_zero]; exact hZ.2.1)
@@ -106,8 +106,8 @@ theorem finish (hp : Placed code k) (h : In m0 ba b v)
   refine at_pc hpc (h.block hf hwf (inf hp b25_in_code (by simp [b25])) exit_b25 (fun _ _ ↦ rfl)
     hm hmid (fun w hw ↦ (hws w hw).1) fun st1 hm1 hc1 hf1 ↦ ?_)
   have hn : v.z.toList.length < 2 ^ 64 := by omega
-  have hb : CmpOp.apply .ult .W64 (v.z.toList.length.toUInt64.toBitVec) 31#64 = true := by
-    simp only [CmpOp.apply, low_W64, ult_ofNat (by decide : 31 < 2 ^ 64), toNat_bv_toUInt64 hn]
+  have hb : CmpOp.apply .ult .W64 (v.z.toList.length.toUInt64.toBitVec) 33#64 = true := by
+    simp only [CmpOp.apply, low_W64, ult_ofNat (by decide : 33 < 2 ^ 64), toNat_bv_toUInt64 hn]
     exact decide_eq_true (by omega)
   have edi := (reg_eval hm1 hdi).trans (eval_ptr0 200)
   have esi : reg st1.data .rsi = off ba.ood 8 := by

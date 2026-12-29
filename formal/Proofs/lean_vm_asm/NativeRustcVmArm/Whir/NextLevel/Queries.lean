@@ -18,8 +18,8 @@ open NativeRustcVm (EWAt BufEWAt BufWordsAt)
 
 abbrev merkleA (m0 : MachineData) := off (pA m0) merkleOff
 abbrev pointA (m0 : MachineData) (w : WhirStateW) := off (gA m0 w) 32
-abbrev queryLenA (m0 : MachineData) (w : WhirStateW) := off (gA m0 w) 760
-abbrev queryA (m0 : MachineData) (w : WhirStateW) := off (gA m0 w) 768
+abbrev queryLenA (m0 : MachineData) (w : WhirStateW) := off (gA m0 w) 808
+abbrev queryA (m0 : MachineData) (w : WhirStateW) := off (gA m0 w) 816
 
 /-- The state and the two prepared buffers in the next (not yet committed) glue slot. -/
 structure Payload (m0 : MachineData) (w : WhirStateW) (point : Array EW) (qs : Array UInt64)
@@ -50,24 +50,24 @@ omit [Labels] in
 /-- The entire fresh glue slot fits in the state. -/
 theorem glueSpan (hroom : w.glued.size < gluedCap) :
     gluedOff + 8 + gluedBytes * w.glued.size + gluedBytes ≤ stateBytes := by
-  change 760 + 2576 * w.glued.size + 2576 ≤ 13640
-  change w.glued.size < 5 at hroom
+  change 808 + 2600 * w.glued.size + 2600 ≤ 16408
+  change w.glued.size < 6 at hroom
   omega
 
 omit [Labels] in
 /-- State preservation also preserves the uncommitted point and query buffers. -/
 theorem Payload.agree (hp : Payload m0 w point qs m.dmem) (hroom : w.glued.size < gluedCap)
     (ha : Agree m.dmem m'.dmem (pA m0) stateBytes (fun _ ↦ False)) : Payload m0 w point qs m'.dmem := by
-  have hw : 760 + 2576 * w.glued.size + 2576 ≤ 13640 := glueSpan hroom
-  refine ⟨hp.state.agree ha, bufEWAt_of_agree (n := 728) ?_ (by decide) hp.point,
+  have hw : 808 + 2600 * w.glued.size + 2600 ≤ 16408 := glueSpan hroom
+  refine ⟨hp.state.agree ha, bufEWAt_of_agree (n := 776) ?_ (by decide) hp.point,
     bufWordsAt_of_agree (n := queryBufBytes) ?_ (by decide) hp.queries⟩
   · rw [pointA, gA, off_off]
     refine agree_sub ha ?_ (fun _ _ ↦ id)
-    change 760 + 2576 * w.glued.size + 32 + 728 ≤ 13640
+    change 808 + 2600 * w.glued.size + 32 + 776 ≤ 16408
     omega
   · rw [queryLenA, gA, off_off]
     refine agree_sub ha ?_ (fun _ _ ↦ id)
-    change 760 + 2576 * w.glued.size + 760 + 1816 ≤ 13640
+    change 808 + 2600 * w.glued.size + 808 + 1792 ≤ 16408
     omega
 
 omit [Labels] in

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW30Extend.Names
+public import Bridge.NativeRustcVmArm.Code.Vm.BufEW32Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW36Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW63Extend.Names
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW67Extend.Names
@@ -48,7 +49,7 @@ outputs and that stack. The results are the model's (`NativeVm.Model`):
   `eqEval (selectorPoint selector n) right`, with `min n |right| ≤ 64`.
 - `multilinear_eval_by(n, |i| mle[i], point)` (X1; `mle` X2, X3; `point` X4, X5):
   `multilinearEval mle point`, with `n = |mle|` and at most five point coordinates.
-- `Buf<EW, N>::extend(self, xs)` (X0; X1, X2; `N ∈ {30, 36, 63, 67}`): W0 = 1 (`Some`) and
+- `Buf<EW, N>::extend(self, xs)` (X0; X1, X2; `N ∈ {30, 32, 36, 63, 67}`): W0 = 1 (`Some`) and
   the buffer holds its entries then `xs` when they fit, else W0 = 0 (`None`, leaving partial pushes).
 -/
 

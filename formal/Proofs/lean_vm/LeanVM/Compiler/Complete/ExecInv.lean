@@ -239,7 +239,7 @@ theorem WInv.extend (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
       have eb : b = X.fp + c := by
         have e1 : addressOfIndex b = addressOfIndex (X.fp + c) := by
           rw [← hxb, hxc, hσ, hcell]
-        exact gpow_inj (by unfold maxCells at hU; omega) (by unfold maxCells at hfp; omega) e1
+        exact gpow_inj (by rw [maxCells_eq] at hU; omega) (by rw [maxCells_eq] at hfp; omega) e1
       subst eb
       refine hnames _ c ?_ hc
       rcases hN with hN | ⟨s2, hs2, hs2id, hv⟩

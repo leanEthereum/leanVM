@@ -10,11 +10,11 @@ public import NativeRustcVmX64.Spec.Sumcheck
 **`insD_spec`**: the `n < QUERY_CAP` words at RDI become `insD` of them and RDX, their count in
 RAX. `b0` pushes RBP to RBX (the frame, `slots`). The scan (`b2`, `b3`: `scan`) compares word
 `k` with `x` until one is not below it: equal (`b5`), the words are kept and `b13` returns `n`;
-otherwise, or past the last word (`b4`), it is at `i`. `b6` takes `min n 225 = n`; above `i`, `b7`
+otherwise, or past the last word (`b4`), it is at `i`. `b6` takes `min n 222 = n`; above `i`, `b7`
 moves one word up when `n - i` is odd (`b8`), then `b9`, `b10` and the loop `b11` two at a time
 (`loop11`), from the top down to `i` (`NativeVm.Transcript.shifted`); `b12` stores `x` at `i` and
 `b13` returns `n + 1`. Each block runs in the frame's environment, with region 1 the words it
-touches where it touches any (`InsD.Exec`); indices are below `226`, so rustc's remainders are the
+touches where it touches any (`InsD.Exec`); indices are below `223`, so rustc's remainders are the
 indices (`InsD.Arith`).
 -/
 
@@ -44,7 +44,7 @@ structure Cm (d : MachineData) : Prop where
   rcx : reg d .rcx = reg m0 .rdx
   r14 : reg d .r14 = BitVec.ofNat 64 magic
   so : NativeRustcVm.SameOutside m0.dmem d.dmem (fun q ↦
-    NativeRustcVm.InRange (reg m0 .rdi) 1808 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q)
+    NativeRustcVm.InRange (reg m0 .rdi) 1784 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q)
 
 /-- The postcondition, reached. -/
 abbrev Goal (st : MachineState) : Prop :=
@@ -56,13 +56,13 @@ variable {ps : List UInt64} {m0 : MachineData}
 
 theorem pre_stack (h : InsDPre ps m0) : StackOk m0 48 := h.1
 theorem pre_len (h : InsDPre ps m0) : ps.length = (reg m0 .rsi).toNat := h.2.1
-theorem pre_lt (h : InsDPre ps m0) : ps.length < 226 := h.2.2.1
+theorem pre_lt (h : InsDPre ps m0) : ps.length < 223 := h.2.2.1
 theorem pre_ws (h : InsDPre ps m0) : NativeRustcVm.WordsAt m0.dmem (reg m0 .rdi) ps := h.2.2.2.1
-theorem pre_map (h : InsDPre ps m0) : NativeRustcVm.Mapped m0.dmem (reg m0 .rdi) 1808 :=
+theorem pre_map (h : InsDPre ps m0) : NativeRustcVm.Mapped m0.dmem (reg m0 .rdi) 1784 :=
   h.2.2.2.2.1
-theorem pre_nw (h : InsDPre ps m0) : NativeRustcVm.NoWrap (reg m0 .rdi) 1808 := h.2.2.2.2.2.1
+theorem pre_nw (h : InsDPre ps m0) : NativeRustcVm.NoWrap (reg m0 .rdi) 1784 := h.2.2.2.2.2.1
 theorem pre_ap (h : InsDPre ps m0) :
-    NativeRustcVm.Apart (reg m0 .rdi) 1808 (stackBelow m0 48) (48 + 8) := h.2.2.2.2.2.2
+    NativeRustcVm.Apart (reg m0 .rdi) 1784 (stackBelow m0 48) (48 + 8) := h.2.2.2.2.2.2
 
 theorem ofNat_len (h : InsDPre ps m0) : reg m0 .rsi = BitVec.ofNat 64 ps.length := by
   rw [pre_len h]; simp
@@ -115,19 +115,19 @@ theorem negAdd_ofNat {a c : Nat} (hc : c ≤ a) (ha : a < 2 ^ 64) :
       BitVec.ofNat 64 (a - c) := by
   rw [← addNeg_ofNat hc ha, add64, add64, BitVec.add_comm]
 
-/-- A word of the words, at index `idx < 226`, an interval of offsets of them. -/
-theorem touch_chunk {p q : BitVec 64} {o sz lo hi : Nat} (hle : o + sz ≤ 1808) (h : Touch (off p o) sz (fun j ↦ lo ≤ j ∧ j < hi) q) :
-    Touch p 1808 (fun j ↦ o + lo ≤ j ∧ j < o + hi) q := by
+/-- A word of the words, at index `idx < 223`, an interval of offsets of them. -/
+theorem touch_chunk {p q : BitVec 64} {o sz lo hi : Nat} (hle : o + sz ≤ 1784) (h : Touch (off p o) sz (fun j ↦ lo ≤ j ∧ j < hi) q) :
+    Touch p 1784 (fun j ↦ o + lo ≤ j ∧ j < o + hi) q := by
   obtain ⟨j, hj, ⟨h1, h2⟩, rfl⟩ := h
   exact ⟨o + j, by omega, ⟨by omega, by omega⟩, by rw [off_off]⟩
 
 /-- The words after a block writing offsets `[lo, hi)` of them: those outside kept, those inside
 written. -/
 theorem arr_after {d d' : Mem 64} {p : BitVec 64} {g g' : Nat → Option UInt64} {lo hi : Nat}
-    (h : ArrAt d p g) (hnw : NativeRustcVm.NoWrap p 1808)
-    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ Touch p 1808 (fun o ↦ lo ≤ o ∧ o < hi) q ∨ False))
+    (h : ArrAt d p g) (hnw : NativeRustcVm.NoWrap p 1784)
+    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ Touch p 1784 (fun o ↦ lo ≤ o ∧ o < hi) q ∨ False))
     (hout : ∀ idx w, g' idx = some w → 8 * idx + 8 ≤ lo ∨ hi ≤ 8 * idx →
-      g idx = some w ∧ 8 * idx + 8 ≤ 1808)
+      g idx = some w ∧ 8 * idx + 8 ≤ 1784)
     (hin : ∀ idx w, g' idx = some w → lo < 8 * idx + 8 → 8 * idx < hi →
       NativeRustcVm.WordAt d' (off p (8 * idx)) w) : ArrAt d' p g' := fun idx w hw ↦ by
   by_cases ho : 8 * idx + 8 ≤ lo ∨ hi ≤ 8 * idx
@@ -160,8 +160,8 @@ theorem match_reg {d : MachineData} (hf : Frame m0 48 slots 0 d) :
 omit [Labels] in
 /-- The frame's environment with region 1 the `sz` bytes at offset `o` of the words. -/
 theorem wf1 (h : InsDPre ps m0) {d : MachineData} (hf : Frame m0 48 slots 0 d) {o sz : Nat}
-    (hsz : 0 < sz) (hle : o + sz ≤ 1808) : (frameEnv m0 d 48 [(off (reg m0 .rdi) o, sz)]).WF := by
-  have hnw : (reg m0 .rdi).toNat + 1808 ≤ 2 ^ 64 := pre_nw h
+    (hsz : 0 < sz) (hle : o + sz ≤ 1784) : (frameEnv m0 d 48 [(off (reg m0 .rdi) o, sz)]).WF := by
+  have hnw : (reg m0 .rdi).toNat + 1784 ≤ 2 ^ 64 := pre_nw h
   have hap := pre_ap h
   have hfnw' := frame_noWrap (pre_stack h) le_rfl
   have hfnw : (stackBelow m0 48).toNat + (48 + 8) ≤ 2 ^ 64 := hfnw'
@@ -173,7 +173,7 @@ theorem wf1 (h : InsDPre ps m0) {d : MachineData} (hf : Frame m0 48 slots 0 d) {
     refine ⟨Mapped.keeps (mapped_off (pre_map h) hle) hf.kept, ?_⟩
     show (off (reg m0 .rdi) o).toNat + sz ≤ 2 ^ 64
     omega
-  · have hap' : (reg m0 .rdi).toNat + 1808 ≤ (stackBelow m0 48).toNat ∨
+  · have hap' : (reg m0 .rdi).toNat + 1784 ≤ (stackBelow m0 48).toNat ∨
         (stackBelow m0 48).toNat + (48 + 8) ≤ (reg m0 .rdi).toNat := hap
     show (stackBelow m0 48).toNat + (48 + 8) ≤ (off (reg m0 .rdi) o).toNat ∨
       (off (reg m0 .rdi) o).toNat + sz ≤ (stackBelow m0 48).toNat
@@ -183,18 +183,18 @@ omit [Labels] in
 /-- The words apart from the frame's bytes. -/
 theorem arr_frame (h : InsDPre ps m0) :
     ∀ q, NativeRustcVm.InRange (stackBelow m0 48) 48 q →
-      ¬ NativeRustcVm.InRange (reg m0 .rdi) 1808 q := fun q hq hp ↦
+      ¬ NativeRustcVm.InRange (reg m0 .rdi) 1784 q := fun q hq hp ↦
   not_inRange_of_apart (pre_ap h) (pre_nw h) (frame_noWrap (pre_stack h) le_rfl) hp
     (inRange_mono hq (by omega))
 
 /-- **A block writing words** `[lo, hi)` of a region at offset `o` of the words: the words outside
 kept, `Cm`'s footprint. -/
 theorem chunk_write (h : InsDPre ps m0) {d d' : MachineData} {S : SState} {o sz lo hi : Nat}
-    (hsz : 0 < sz) (hle : o + sz ≤ 1808) (hhi : hi ≤ sz) (hf : Frame m0 48 slots 0 d)
+    (hsz : 0 < sz) (hle : o + sz ≤ 1784) (hhi : hi ≤ sz) (hf : Frame m0 48 slots 0 d)
     (hm : Match (frameEnv m0 d 48 [(off (reg m0 .rdi) o, sz)]) S d')
     (hS : ∀ w ∈ S.mem, w.r = 1 ∧ lo ≤ w.off ∧ w.off + w.n ≤ hi) :
     NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
-      Touch (reg m0 .rdi) 1808 (fun j ↦ o + lo ≤ j ∧ j < o + hi) q ∨ False) := fun q hq ↦ by
+      Touch (reg m0 .rdi) 1784 (fun j ↦ o + lo ≤ j ∧ j < o + hi) q ∨ False) := fun q hq ↦ by
   have hs := sameOutside_touch (wf1 h hf hsz hle) hm (r := 1) rfl hhi hS
   exact hs q fun ht ↦ hq (Or.inl (touch_chunk hle ht))
 
@@ -202,11 +202,11 @@ omit [Labels] in
 /-- `Cm`'s footprint after words of the words changed. -/
 theorem so_words {d d' : MachineData} {W : Nat → Prop}
     (hso : NativeRustcVm.SameOutside m0.dmem d.dmem (fun q ↦
-      NativeRustcVm.InRange (reg m0 .rdi) 1808 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q))
+      NativeRustcVm.InRange (reg m0 .rdi) 1784 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q))
     (hs : NativeRustcVm.SameOutside d.dmem d'.dmem (fun q ↦
-      Touch (reg m0 .rdi) 1808 W q ∨ False)) (hnw : NativeRustcVm.NoWrap (reg m0 .rdi) 1808) :
+      Touch (reg m0 .rdi) 1784 W q ∨ False)) (hnw : NativeRustcVm.NoWrap (reg m0 .rdi) 1784) :
     NativeRustcVm.SameOutside m0.dmem d'.dmem (fun q ↦
-      NativeRustcVm.InRange (reg m0 .rdi) 1808 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q) :=
+      NativeRustcVm.InRange (reg m0 .rdi) 1784 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q) :=
   fun q hq ↦ by
     rw [hs q fun h ↦ hq (by
       rcases h with h | h
@@ -249,7 +249,7 @@ theorem fin13 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hrsi : (reg st.data .rsi).toNat = (insD ps (xW m0)).length)
     (hW : NativeRustcVm.WordsAt st.data.dmem (reg m0 .rdi) (insD ps (xW m0)))
     (hso : NativeRustcVm.SameOutside m0.dmem st.data.dmem (fun q ↦
-      NativeRustcVm.InRange (reg m0 .rdi) 1808 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q)) :
+      NativeRustcVm.InRange (reg m0 .rdi) 1784 q ∨ NativeRustcVm.InRange (stackBelow m0 48) 48 q)) :
     Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hwf := wf0 h hf
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) exit_b13 hwf nofun hpc (match_reg hf)
@@ -273,7 +273,7 @@ theorem at12 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     Eventually (step1 Host.exe) (Goal ps m0) st := by
   have hlt := pre_lt h
   have hnw := pre_nw h
-  have hle : 8 * i + 8 ≤ 1808 := by omega
+  have hle : 8 * i + 8 ≤ 1784 := by omega
   have hwf := wf1 h hc.frame (by omega) hle
   have hm : Match (frameEnv m0 st.data 48 [(off (reg m0 .rdi) (8 * i), 8)]) endS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hc.frame.rsp_eval, trivial⟩ trivial trivial
@@ -333,7 +333,7 @@ omit [Host] in
 theorem oddS_some : ∀ r ∈ allRegs, (oddS.reg r).isSome := by decide
 
 omit [Host] in
-theorem jnext_eq {T j : Nat} (h2 : 2 ≤ j) (hjT : j ≤ T) (hT : T < 226) :
+theorem jnext_eq {T j : Nat} (h2 : 2 ≤ j) (hjT : j ≤ T) (hT : T < 223) :
     BitVec.ofNat 64 18446744073709551614 + (BitVec.ofNat 64 T + BitVec.ofNat 64 (2 ^ 64 - (T - j))) =
       BitVec.ofNat 64 (j - 2) := by
   rw [show (18446744073709551614 : Nat) = 2 ^ 64 - 2 from rfl, ofNat_neg (by omega),
@@ -386,7 +386,7 @@ theorem loop11 (hp : Placed code k) (h : InsDPre ps m0) {i T : Nat}
   have hij := hI.hij
   have hjT := hI.hjT
   have hT := hI.hT
-  have hle : 8 * (j - 2) + 24 ≤ 1808 := by omega
+  have hle : 8 * (j - 2) + 24 ≤ 1784 := by omega
   have hwf := wf1 h hc.frame (by omega) hle
   have henv : ∀ r, (frameEnv m0 st.data 48 [(off (reg m0 .rdi) (8 * (j - 2)), 24)]).regs r =
       reg st.data r := fun _ ↦ rfl
@@ -499,15 +499,15 @@ theorem loop11 (hp : Placed code k) (h : InsDPre ps m0) {i T : Nat}
 
 /-! ## Arithmetic of `b6` to `b10` -/
 
-theorem min225_eval {env : Env} {n : Nat} (hn : n < 226)
-    (h : env.regs .rsi = BitVec.ofNat 64 n) : min225.eval env = BitVec.ofNat 64 n := by
-  show (if CmpOp.apply .ult .W64 (env.regs .rsi) (BitVec.ofNat 64 225) = true then env.regs .rsi
-    else BitVec.ofNat 64 225) = _
+theorem min222_eval {env : Env} {n : Nat} (hn : n < 223)
+    (h : env.regs .rsi = BitVec.ofNat 64 n) : min222.eval env = BitVec.ofNat 64 n := by
+  show (if CmpOp.apply .ult .W64 (env.regs .rsi) (BitVec.ofNat 64 222) = true then env.regs .rsi
+    else BitVec.ofNat 64 222) = _
   rw [h, lt_ofNat (by omega) (by omega)]
-  by_cases h' : n < 225
+  by_cases h' : n < 222
   · simp only [h', decide_true, ↓reduceIte]
   · simp only [h', decide_false, Bool.false_eq_true, ↓reduceIte]
-    rw [show n = 225 by omega]
+    rw [show n = 222 by omega]
 
 omit [Host] in
 theorem par_eval {a b : Nat} (hba : b ≤ a) :
@@ -627,7 +627,7 @@ theorem at8 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
   have hlt := pre_lt h
   have hnw := pre_nw h
   set n := ps.length with hn
-  have hle : 8 * (n - 1) + 16 ≤ 1808 := by omega
+  have hle : 8 * (n - 1) + 16 ≤ 1784 := by omega
   have hwf := wf1 h hc.frame (by omega) hle
   have hbase : (frameEnv m0 st.data 48 [(off (reg m0 .rdi) (8 * (n - 1)), 16)]).base 1 =
       off (reg m0 .rdi) (8 * (n - 1)) := rfl
@@ -712,7 +712,7 @@ theorem at7 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     exact at8 hp h (next_pc b7_next hpc') hc' hin (by omega) ((hr .r8 rfl).trans h8)
       ((hr .r10 rfl).trans hCount) hAfter' hins (by rw [hd]; exact harr)
 
-/-- **`b6`** (`label_1`): `min n 225 = n`; `n ≤ i` stores `x` (`b12`). -/
+/-- **`b6`** (`label_1`): `min n 222 = n`; `n ≤ i` stores `x` (`b12`). -/
 theorem at6 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.TranscriptInsD.b6Offset))
     (hc : Cm ps m0 st.data) {i : Nat} (hin : i ≤ ps.length)
@@ -725,13 +725,13 @@ theorem at6 (hp : Placed code k) (h : InsDPre ps m0) {st : MachineState}
     (match_reg hc.frame) fun st' hm' hpc' => ?_
   obtain ⟨hok, hCount⟩ := ok_b6
   obtain ⟨hc', hd, hr⟩ := regs_step h hc hok hm' (by decide)
-  have hmin : min225.eval (frameEnv m0 st.data 48 []) = BitVec.ofNat 64 ps.length :=
-    min225_eval hlt hc.rsi
-  have hcnd : ((SBool.cmp .ult .W64 min225 (.reg .r8)).or
-      (SBool.cmp .eq .W64 min225 (.reg .r8))).eval (frameEnv m0 st.data 48 []) =
+  have hmin : min222.eval (frameEnv m0 st.data 48 []) = BitVec.ofNat 64 ps.length :=
+    min222_eval hlt hc.rsi
+  have hcnd : ((SBool.cmp .ult .W64 min222 (.reg .r8)).or
+      (SBool.cmp .eq .W64 min222 (.reg .r8))).eval (frameEnv m0 st.data 48 []) =
       (decide (ps.length < i) || decide (ps.length = i)) := by
-    show (CmpOp.apply .ult .W64 (min225.eval _) (reg st.data .r8) ||
-      CmpOp.apply .eq .W64 (min225.eval _) (reg st.data .r8)) = _
+    show (CmpOp.apply .ult .W64 (min222.eval _) (reg st.data .r8) ||
+      CmpOp.apply .eq .W64 (min222.eval _) (reg st.data .r8)) = _
     rw [hmin, h8, lt_ofNat (by omega) (by omega), eq_ofNat (by omega) (by omega)]
   simp only [PcOk, hcnd] at hpc'
   by_cases he : ps.length = i
@@ -769,7 +769,7 @@ theorem scan (hp : Placed code k) (h : InsDPre ps m0) :
   have hnw := pre_nw h
   have hc := hI.cm
   have hj := hI.hk
-  have hle : 8 * j + 8 ≤ 1808 := by omega
+  have hle : 8 * j + 8 ≤ 1784 := by omega
   have hwf := wf1 h hc.frame (by omega) hle
   set env := frameEnv m0 st.data 48 [(off (reg m0 .rdi) (8 * j), 8)] with henv
   have hm : Match env scanS st.data :=

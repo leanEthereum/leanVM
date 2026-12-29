@@ -91,7 +91,7 @@ theorem next_call
   have hcount : (st.data.regs.getXReg .X27).toNat = levels.length := by
     have h := hm.x27
     unfold X27Ok at h
-    simpa only [show k < 5 by omega, ↓reduceIte] using h
+    simpa only [show k < 6 by omega, ↓reduceIte] using h
   refine Fr.leafAt hf c.hN hle keep_saved slots_le (fun q hq ↦ c.outs_not_frame (by omega) hq)
     (hnl a s _ w) hpc hpre (fun m' hq ↦
       ⟨changesFor ht hp le_rfl c.pout.1.2.1 hq.2.2.2.1, hq.2.2.2.2⟩)

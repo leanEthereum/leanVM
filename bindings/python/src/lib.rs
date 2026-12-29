@@ -320,7 +320,8 @@ fn leanpcs_verify(py: Python<'_>, claim: &[u8], opening_proof: &[u8]) -> PyResul
     native(py, || claim.verify(opening_proof))?.map_err(api_error)
 }
 
-/// The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening proof.
+/// The statement of 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` claims, in their order and with their
+/// repeats. Checks no opening proof.
 #[pyfunction]
 fn leanpcs_statement<'py>(
     py: Python<'py>,

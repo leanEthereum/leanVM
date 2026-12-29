@@ -265,7 +265,7 @@ theorem tgt_land (hX : X.Ok) {q pc' fp' : ℕ} (hq : X.pc0 + q < X.C.ops.size)
     (h1 : g ^ pc' = (X.Γ.tgt q).limb 0) (h2 : g ^ fp' = (ofK (addressOfIndex X.fp)).limb 0)
     (hpc : pc' < X.C.ops.size) (hfp : fp' < maxCells) : pc' = X.pc0 + q ∧ fp' = X.fp := by
   have hle := hX.ops_le
-  have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  have hm : maxCells ≤ 2 ^ 63 := maxCells_le
   rw [tgt_limb] at h1
   rw [limb_ofK] at h2
   exact ⟨gpow_inj (by omega) (by omega) h1, gpow_inj (by omega) (by have := hX.fp_lt; omega) h2⟩

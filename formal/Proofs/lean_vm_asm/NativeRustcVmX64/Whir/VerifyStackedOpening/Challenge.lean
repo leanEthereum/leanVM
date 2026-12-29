@@ -18,7 +18,7 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {ta
 /-- The `TState` across a block writing its surrounding frame only. -/
 theorem Ok.ts_block (h : Parts a s layout target coefficients point slices cs z value m0)
     {d d' : Mem 64} {s' : TState} (hts : TStateAt d (tA m0) a s') (hk : Keeps d d')
-    (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (fb m0) 560)) :
+    (hs : NativeRustcVm.SameOutside d d' (NativeRustcVm.InRange (fb m0) 608)) :
     TStateAt d' (tA m0) a s' :=
   hts.frame hk (fun _ hq ↦ h.frame_not_t (inRange_mono hq (by decide))) hs
 
@@ -36,7 +36,7 @@ private theorem prepare_squeeze (h : Parts a s layout target coefficients point 
     (hrun : exec b regS = exec b3 regS) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + j + b.length) → Ok m0 st'.data 8 →
       TStateAt st'.data.dmem (tA m0) a (sq s).2 →
-      NativeRustcVm.EWAt st'.data.dmem (off (fb m0) 344) (sq s).1 →
+      NativeRustcVm.EWAt st'.data.dmem (off (fb m0) 368) (sq s).1 →
       FW st'.data.dmem m0 (fwSq m0) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -50,9 +50,9 @@ private theorem prepare_squeeze (h : Parts a s layout target coefficients point 
       [48, 64] rfl (by decide +kernel)
     exact FW.cons (hkept.get (by simp)) (FW.cons (hc.r8 ▸ w56) (FW.cons (hkept.get (by simp)) (FW.nil _ _)))
   have hsi : reg st1.data .rsi = tA m0 := (hm1.regs .rsi _ rfl).trans hc.rbx
-  have hdi : reg st1.data .rdi = off (fb m0) 344 := hm1.regs .rdi _ rfl
+  have hdi : reg st1.data .rdi = off (fb m0) 368 := hm1.regs .rdi _ rfl
   refine h.squeeze hsq hok1 hts1 hsi hdi hpc1 fun st' hpc' hok' ht' hw' hsave hsame ↦ ?_
-  have hf' := hfw.call_local (by decide : 344 + 24 ≤ 568) hsame (by
+  have hf' := hfw.call_local (by decide : 368 + 24 ≤ 616) hsame (by
     intro p hp
     simp only [fwSq, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl <;> (dsimp only [Prod.fst]; decide))
@@ -61,7 +61,7 @@ private theorem prepare_squeeze (h : Parts a s layout target coefficients point 
 
 private theorem ready_of {st st' : MachineData} (hc : CB a s cs m0 st)
     (hok : Ok m0 st' 8) (ht : TStateAt st'.dmem (tA m0) a (sq s).2)
-    (hw : NativeRustcVm.EWAt st'.dmem (off (fb m0) 344) (sq s).1)
+    (hw : NativeRustcVm.EWAt st'.dmem (off (fb m0) 368) (sq s).1)
     (hf : FW st'.dmem m0 (fwSq m0)) (hn : (reg st' .r13).toNat = cntOf layout cs)
     (hr : ∀ r, calleeSaved r = true → r ≠ .r13 → reg st' r = reg st r) :
     AtB23 a s layout cs m0 st' :=
@@ -82,7 +82,7 @@ theorem sample_b20 (h : Parts a s layout target coefficients point slices cs z v
   have hbound : cntOf layout cs ≤ 162 := by unfold cntOf; omega
   refine h.cbRun hp b20_in_code (List.cons_ne_nil _ _) hpc hA.cb run_b20 (by decide +kernel) rfl
     (by decide +kernel) fun st1 hc1 _ hm1 hpc1 ↦ ?_
-  have hX : ((Sym.bin .add .W64 (.lit 2) (.reg .r13)).eval (frameEnv m0 st.data 560 []
+  have hX : ((Sym.bin .add .W64 (.lit 2) (.reg .r13)).eval (frameEnv m0 st.data 608 []
       (fun _ ↦ 0) (Host.addrOf (k + b20Offset + b20.length)).toBitVec)).toNat = cntOf layout cs := by
     rw [eval_add64]
     show (BitVec.ofNat 64 2 + reg st.data .r13).toNat = _

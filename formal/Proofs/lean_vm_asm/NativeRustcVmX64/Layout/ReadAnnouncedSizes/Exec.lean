@@ -35,7 +35,7 @@ def b16d : List Directive := b16.drop 1
 abbrev OkC (S : SState) : Prop :=
   MidOk 288 8 slots S = true ∧ S.mem = [] ∧ Keeps S [.rbx, .r15] = true
 def ax14 : Sym := .bin .merge .W8 (.lit 0)
-  (.ite (.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551600) (.load 1 16 8)) (.lit 15))
+  (.ite (.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551600) (.load 1 16 8)) (.lit 17))
     (.lit 1) (.lit 0))
 
 end

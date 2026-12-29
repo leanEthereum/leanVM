@@ -35,9 +35,9 @@ open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- **Its family**: `column_selector__L{κ}`'s lowest digit's read (`csSub κ`), `κ < 31`. -/
+/-- **Its family**: `column_selector__L{κ}`'s lowest digit's read (`csSub κ`), `κ < 32`. -/
 def fams : List (FnId × (Fn → CRes → Bool)) :=
-  (List.range 31).map fun κ ↦ (B1.Tables.lName B1.columnSelectorS κ, fun _ r ↦ decide (r = csSub κ))
+  (List.range 32).map fun κ ↦ (B1.Tables.lName B1.columnSelectorS κ, fun _ r ↦ decide (r = csSub κ))
 
 end
 

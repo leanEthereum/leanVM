@@ -24,6 +24,8 @@ import LeanVM.Guest.Data.ValNames.«open_stacked__L7»
 import LeanVM.Guest.Data.ValNames.«open_stacked__L8»
 import LeanVM.Guest.Data.ValNames.«open_stacked__L9»
 import LeanVM.Guest.Data.ValNames.«open_stacked__L10»
+import LeanVM.Guest.Data.ValNames.«open_stacked__L11»
+import LeanVM.Guest.Data.ValNames.«open_stacked__L12»
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
@@ -55,13 +57,18 @@ def nzs : List (FnId × V) :=
     (fn_idx% «open_stacked__L9», .n (valf% «open_stacked» "g_total")),
     (fn_idx% «open_stacked__L9», .n (val% «open_stacked__L9» "spread@23")),
     (fn_idx% «open_stacked__L10», .n (valf% «open_stacked» "g_total")),
-    (fn_idx% «open_stacked__L10», .n (val% «open_stacked__L10» "spread@24"))]
+    (fn_idx% «open_stacked__L10», .n (val% «open_stacked__L10» "spread@24")),
+    (fn_idx% «open_stacked__L11», .n (valf% «open_stacked» "g_total")),
+    (fn_idx% «open_stacked__L11», .n (val% «open_stacked__L11» "spread@25")),
+    (fn_idx% «open_stacked__L12», .n (valf% «open_stacked» "g_total")),
+    (fn_idx% «open_stacked__L12», .n (val% «open_stacked__L12» "spread@26"))]
 
 /-- Its arms, by stack log. -/
 def arms : List FnId :=
   [fn_idx% «open_stacked__L0», fn_idx% «open_stacked__L1», fn_idx% «open_stacked__L2», fn_idx% «open_stacked__L3»,
     fn_idx% «open_stacked__L4», fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7»,
-    fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10»]
+    fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10», fn_idx% «open_stacked__L11»,
+    fn_idx% «open_stacked__L12»]
 
 /-- **Its callers and its `level_queries`' callers** (`Res.callersM`): `verify_sub` calls each arm, the arms each
 `level_queries` specialization. -/

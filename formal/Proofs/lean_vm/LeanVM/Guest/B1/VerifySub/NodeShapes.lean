@@ -98,7 +98,7 @@ theorem stmtAt_sound {l : List Stmt} {a : ℕ} {s : Stmt} (h : stmtAt l a s = tr
 def vsOpen : List FnId :=
   [fn_idx% «open_stacked__L0», fn_idx% «open_stacked__L1», fn_idx% «open_stacked__L2», fn_idx% «open_stacked__L3», fn_idx% «open_stacked__L4»,
     fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7», fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9»,
-    fn_idx% «open_stacked__L10»]
+    fn_idx% «open_stacked__L10», fn_idx% «open_stacked__L11», fn_idx% «open_stacked__L12»]
 
 /-- `verify_sub`'s stream hint. -/
 def vsStreamA : Atom := .hint (.witness "stream" (.heap (.n (val% «verify_sub» "stream")) 0 4096))

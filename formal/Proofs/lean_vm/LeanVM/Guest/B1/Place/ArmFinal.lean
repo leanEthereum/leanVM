@@ -385,7 +385,7 @@ sponge's pointer `fs0`, from the body's honest data `H`: its levels' `level_quer
 its valuation passing every callee the arguments `osArgsOk` asks, its frame addresses where it is placed (`OsNodeAt`
 from `fp`), its callees' trees satisfying `armTsR`. -/
 theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
-    {μ r : ℕ} (hμ2 : μ ≤ 30) (hr1 : 1 ≤ r) (hr4 : r ≤ 4)
+    {μ r : ℕ} (hμ2 : μ ≤ 32) (hr1 : 1 ≤ r) (hr4 : r ≤ 4)
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hinj : RunsInj cert) (hκ : 11 ≤ κ)
     {Bk : FnId → ℕ} (hleaf : OsLeafBounds fs Bk) (hleafQ : OsLqBounds fs Bk)
     (hHB : HelperBounds fs cert κ) (hfs : ∀ f, fs f < 2 ^ 32) (htl : ∀ f, fs (tailKey f) ≤ fs f)
@@ -429,7 +429,7 @@ theorem open_stacked_completeAtOT_of (hLS : level_residual_slow_completeAt_Spec)
   set m := μ - minOpenLog with hmd
   set ri := r - 1 with hrid
   intro H hLin hfs0
-  have hm : m < 11 := by simp only [hmd, minOpenLog]; omega
+  have hm : m < 13 := by simp only [hmd, minOpenLog]; omega
   have hri : ri < 4 := by omega
   have hd : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
     have := osData_all m hm

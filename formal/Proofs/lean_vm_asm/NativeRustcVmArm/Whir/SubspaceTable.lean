@@ -14,7 +14,7 @@ public import NativeRustcVmArm.Whir.SubspaceTable.Finish
 
 The specialized builder initializes the layer to `2^(i+1)` for `i < μ`, then
 squares and shifts each remaining layer entry by the last root and appends the next
-root with its inverse. The call-site bound `μ ≤ 30` ensures the table fits.
+root with its inverse. The call-site bound `μ ≤ 32` ensures the table fits.
 -/
 
 namespace NativeRustcVmArm.Whir.SubspaceTable

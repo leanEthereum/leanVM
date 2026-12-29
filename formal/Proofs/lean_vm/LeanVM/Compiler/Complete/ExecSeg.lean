@@ -76,7 +76,7 @@ theorem TSeg.trun (hsz : C.ops.size ≤ 2 ^ 63) {n j pc fp pc' fp' : ℕ} {a a' 
       have e := Option.some.inj hs'
       have e1 : g ^ pc1 = g ^ pc'' := congrArg Registers.pc e
       have e2 : g ^ fp1 = g ^ fp'' := congrArg Registers.fp e
-      have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+      have hm : maxCells ≤ 2 ^ 63 := maxCells_le
       obtain rfl : pc1 = pc'' := gpow_injOn (by simp; omega) (by simp; omega) e1
       obtain rfl : fp1 = fp'' := gpow_injOn (by simp; omega) (by simp; omega) e2
       exact ih ht

@@ -16,7 +16,7 @@ import LeanVM.ToMathlib.List
 (`boundedDlog_lt`). `Dlog.Small` bounds every exponent the table holds below `2^31`; then
 `Dlog.log` finds every `g^k` with `k` below its bound (`Dlog.log_complete`), the exponents being
 unique below the order of `g`. `decode_complete`: an instruction whose operands are powers below
-`2^28` decodes, to offsets below `2^28` (`OpSmall`).
+`maxCells` decodes, to offsets below `maxCells` (`OpSmall`).
 -/
 
 namespace LeanVM.Prover.Exec
@@ -251,7 +251,7 @@ theorem Dlog.log_small {D : Dlog} (hS : D.Small) (x : K) {b : ℕ} (hb : b ≤ 2
 theorem St.derefCell_complete {s : St} (hD : s.dl.Ok) (hS : s.dl.Small) {p : K} {o a : ℕ} {f : Fault}
     (ha : a < maxCells) (hpa : p * g ^ o = g ^ a) :
     ∃ D', s.derefCell p o f = .ok (a, { s with dl := D' }) ∧ D'.Ok ∧ D'.Small := by
-  have hmc : maxCells ≤ 2 ^ 30 := by unfold maxCells; norm_num
+  have hmc : maxCells ≤ 2 ^ 30 := maxCells_eq.le
   unfold St.derefCell
   rw [St.log_eq]
   obtain ⟨hok, hk⟩ := Dlog.log_ok hD p maxCells
@@ -263,8 +263,8 @@ theorem St.derefCell_complete {s : St} (hD : s.dl.Ok) (hS : s.dl.Small) {p : K} 
     obtain ⟨hgb, hb⟩ := hk b rfl
     dsimp only
     split_ifs with hlt
-    · obtain rfl : b + o = a := gpow_inj (by unfold maxCells at hlt; omega)
-        (by unfold maxCells at ha; omega) (by rw [pow_add, hgb, hpa])
+    · obtain rfl : b + o = a := gpow_inj (by rw [maxCells_eq] at hlt; omega)
+        (by rw [maxCells_eq] at ha; omega) (by rw [pow_add, hgb, hpa])
       exact ⟨D1, rfl, hok, hsm⟩
     · rw [hpa]
       exact St.logOr_complete (s := { s with dl := D1 }) hok hsm ha hmc
@@ -275,10 +275,10 @@ theorem St.derefCell_complete {s : St} (hD : s.dl.Ok) (hS : s.dl.Small) {p : K} 
 
 /-! ## Decoding -/
 
-/-- An operand that is a power below `2^28`. -/
-def IsOff (o : K) : Prop := ∃ k < 2 ^ 28, g ^ k = o
+/-- An operand that is a power below `maxCells`. -/
+def IsOff (o : K) : Prop := ∃ k < maxCells, g ^ k = o
 
-/-- Every operand of an instruction is a power below `2^28`. -/
+/-- Every operand of an instruction is a power below `maxCells`. -/
 def Decodable : LeanIsaInstruction → Prop
   | .xor a b c => IsOff a ∧ IsOff b ∧ IsOff c
   | .mulNative a b c => IsOff a ∧ IsOff b ∧ IsOff c
@@ -288,20 +288,20 @@ def Decodable : LeanIsaInstruction → Prop
   | .keccak om otail ob8 ocap oout ox _ =>
     (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
 
-/-- Every offset of an `Op` is below `2^28`. -/
+/-- Every offset of an `Op` is below `maxCells`. -/
 def OpSmall : Op → Prop
-  | .xor a b c => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .mul a b c => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .set o _ => o < 2 ^ 28
-  | .deref a b c _ => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .jump a b c => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .keccak ins out _ => (∀ i ∈ ins.toList, i < 2 ^ 28) ∧ out < 2 ^ 28
+  | .xor a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
+  | .mul a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
+  | .set o _ => o < maxCells
+  | .deref a b c _ => a < maxCells ∧ b < maxCells ∧ c < maxCells
+  | .jump a b c => a < maxCells ∧ b < maxCells ∧ c < maxCells
+  | .keccak ins out _ => (∀ i ∈ ins.toList, i < maxCells) ∧ out < maxCells
 
-theorem offOf_lt {o : K} {k : ℕ} (h : offOf o = some k) : k < 2 ^ 28 := boundedDlog_lt h
+theorem offOf_lt {o : K} {k : ℕ} (h : offOf o = some k) : k < maxCells := boundedDlog_lt h
 
 theorem offOf_complete {o : K} (h : IsOff o) : ∃ k, offOf o = some k := by
   obtain ⟨k, hk, rfl⟩ := h
-  exact ⟨k, boundedDlog_complete hk (by norm_num)⟩
+  exact ⟨k, boundedDlog_complete hk (by decide)⟩
 
 theorem optMapM_isSome {α β : Type} (f : α → Option β) :
     ∀ l : List α, (∀ a ∈ l, (f a).isSome) → (l.mapM f).isSome
@@ -330,7 +330,7 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
     | (obtain ⟨b, hb, c, hc, rfl⟩ := h; exact ⟨offOf_lt ha, offOf_lt hb, offOf_lt hc⟩)
     | (obtain rfl := h; exact offOf_lt ha)
 
-/-- An instruction whose operands are powers below `2^28` decodes. -/
+/-- An instruction whose operands are powers below `maxCells` decodes. -/
 theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
     ∃ op, decode ins = some op := by
   cases ins with

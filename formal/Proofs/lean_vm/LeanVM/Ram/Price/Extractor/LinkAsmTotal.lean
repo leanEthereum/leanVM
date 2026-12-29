@@ -25,14 +25,14 @@ import LeanVM.Ram.Price.Extractor.LinkAsmRead
 `N ≤ 2^128` queries and a program within the announced stack `μ`
 (**`extractorFlatD_price_le`**):
 
-  `2^34 + 2^33 + 2^32 + 2^30 + C₀ + (cDesc + cStack)·μ·2^μ + 5490000·2^μ +
+  `2^35 + C₀ + (cDesc + cStack)·μ·2^μ + 5490000·2^μ +
   (cInp + cRep + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
 parts' links (`LinkAsm*.lean`): the input read (`3250`, `1000`, `600` per number of the program,
 the queries, the proof), the replay with its bookings, the paths' inputs' index, the bytecode's
 words and the seed (`2^19` per instruction), the replay up to the stuck point (`skelOpM`, about
-`2^17.3`, per operation; the body's at most `64` commitments and six openings besides,
+`2^17.3`, per operation; the body's at most `64` commitments and seven openings besides,
 `dropByteM` a byte of a proof of at most `2^21`) or without the sponge, the decoders (`2^28.3` to
 `2^28.9`), the words (`2^21·2^μ`), two `lvC`s, the run (`2^21.4·2^μ`), the execution flattened.
 The finish runs only after the sizes' check, so on an admissible shape whose stack is the
@@ -150,7 +150,7 @@ theorem extractFDL_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : 
     {qs : List (PermutationQuery KeccakState × KeccakState)} {π : Proof} {t : Execution prog}
     (ht : (extractFDL d prog input qs π).2 = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π ∧
-      CostMachine.announcedStackLog prog π ≤ 30 := by
+      CostMachine.announcedStackLog prog π ≤ 32 := by
   unfold extractFDL at ht
   dsimp only at ht
   split at ht
@@ -159,7 +159,7 @@ theorem extractFDL_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : 
   split at ht
   · simp at ht
   obtain ⟨h, -, hd⟩ := replayXF_sizes hu
-  obtain ⟨lm, rows, hb, -, h30⟩ := built_of_decSizesL (lay := u.1.1) (ρ := u.1.2) hd
+  obtain ⟨lm, rows, hb, -, h32⟩ := built_of_decSizesL (lay := u.1.1) (ρ := u.1.2) hd
   rw [announced_of_replayXF hu]
   have hκ := logMemory_lt_stackLog hb
   unfold finishFL at ht
@@ -175,7 +175,7 @@ theorem extractFDL_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : 
   split at ht <;> try (simp at ht; done)
   simp only [Option.some.injEq] at ht
   subst ht
-  exact ⟨hκ, h30⟩
+  exact ⟨hκ, h32⟩
 
 /-- The partial replay leaves at most the bytes it was given. -/
 theorem skelReplayUpToD_proof_le {d : Ram.Dict} (sk : List Op) (cs : List E) (s : ReplayState) :
@@ -188,7 +188,7 @@ and parse, the known rounds. -/
 theorem upToF_price_le {d : Ram.Dict} {bc : List K} {s : ReplayState} (hd : FwdOK d)
     (hs : SpOK s.sponge) (hr : s.roots = []) (hπ : s.proof.length ≤ 2 ^ 21)
     (hbc : bc.length < 2 ^ 64) :
-    upToFC.price d bc s ≤ 439 * bc.length + 29000000000 := by
+    upToFC.price d bc s ≤ 439 * bc.length + 32000000000 := by
   have hm : skelOpM = 166658 := sponge_eq.2.2.2.2.2.2.1
   have hc : commitOpM 64 = 222086 := sponge_eq.2.2.2.2.2.2.2
   have hq : queryOpM = 70000000 := rfl
@@ -292,7 +292,7 @@ theorem upToF_price_le {d : Ram.Dict} {bc : List K} {s : ReplayState} (hd : FwdO
     have e2 := Nat.mul_le_mul_right (commitOpM 64) hcm
     have e3 := Nat.mul_le_mul_right queryOpM hqs
     have e4 : (queryShapes (skBodyL lay ρ)).length * s₁.proof.length * backByteM ≤
-        6 * 2 ^ 21 * backByteM := Nat.mul_le_mul_right _ (Nat.mul_le_mul hqs hp₁)
+        7 * 2 ^ 21 * backByteM := Nat.mul_le_mul_right _ (Nat.mul_le_mul hqs hp₁)
     have e5 := Nat.mul_le_mul_right dropByteM hp₁
     have e6 : rest₂.length * blindOpM ≤ 2 ^ 15 * blindOpM := Nat.mul_le_mul_right _ hlr₂
     have hl₂' : e₂.length ≤ 2 ^ 15 := le_trans hl₂ hsl
@@ -495,11 +495,11 @@ theorem finishFL_price_le {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDesc₀
   have hl64 : (Whir.Sound.lvC lay.stackLog ρ 0).1 + (Whir.Sound.lvC lay.stackLog ρ 0).2.1 < 64 := by
     have := (lvC_small hadm 0).2.1; omega
   have hadm' := hadm
-  obtain ⟨h16, h30, hr1, hr4⟩ := hadm
+  obtain ⟨h16, hmax, hr1, hr4⟩ := hadm
   have hI := P.index qs (capOf roots) hN hL
   have hlb : EndToEnd.laneBits = 6 := rfl
   unfold LeanVM.Parameters.Whir.minLogStack at h16
-  unfold LeanVM.Parameters.Whir.maxLogStack at h30
+  unfold LeanVM.Parameters.Whir.maxLogStack at hmax
   generalize hs : (Whir.Sound.lvC lay.stackLog ρ 0).1 + (Whir.Sound.lvC lay.stackLog ρ 0).2.1 = s
     at hl64
   have hps : 2 ^ s < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hl64
@@ -552,7 +552,7 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
   obtain ⟨hroots, hkn⟩ := replayXF_facts hu
   have hd' : decSizesL (bytecodeWordsF prog) h = some (u.1.1, u.1.2) := hd
   have hadm := admissible_of_decSizesL hd'
-  obtain ⟨h16, h30, hr1, hr4⟩ := hadm
+  obtain ⟨h16, hmax, hr1, hr4⟩ := hadm
   have hL := capOf_body_le hd' hroots
   have hk := ((keeps_indexedD qs).mono (ts' := tagPre :: tagInp :: tagFwd :: replayTags)
     (by simp)).trans ((keeps_preIndexD (capOf u.2.2.2) (replayedD qs).2 (indexedD qs)).mono
@@ -560,8 +560,8 @@ theorem finishFL_price_le_path {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
   have hW := wordsGoD_total_le (fun dg len ↦ P.preimage qs _ dg len hN hL) hd' hroots
   have h := finishFL_price_le P (cLv := 300000) (cCap := 22838) (cW := 2 ^ 21) (cW₀ := 0)
     (cRun := 2795000) (cRun₀ := 666479) prog input qs hN hkn u.1.1 u.1.2 tr u.2.2.2
-    ⟨h16, h30, hr1, hr4⟩ (decBodyL_shaped hd' ht)
-    (wordsGoD_shaped hd' hroots _) (lvC_price_le ⟨h16, h30⟩ ⟨hr1, hr4⟩ (by omega))
+    ⟨h16, hmax, hr1, hr4⟩ (decBodyL_shaped hd' ht)
+    (wordsGoD_shaped hd' hroots _) (lvC_price_le ⟨h16, hmax⟩ ⟨hr1, hr4⟩ (by omega))
     (capOf_total_le hd' hroots) hL (by rw [Nat.mul_comm]; simpa using hW)
     (fun q ↦ candidateD_price_le_of_decSizesL hd'
       (hk.fresh (by decide) (by decide) (fresh_empty tagMem))
@@ -640,7 +640,7 @@ theorem pow_le_mul (μ : ℕ) : 2 ^ μ ≤ μ * 2 ^ μ + 1 := by
 
 /-- **The compiled extractor's price**: from the empty dictionary, on the input of an accepted
 proof (`Accepts`) and a transcript of `N ≤ 2^128` permutation queries, at most
-`2^34 + 2^33 + 2^32 + 2^30 + C₀ + (cDesc + cStack)·μ·2^μ + 5490000·2^μ + (cInp + cRep + cIdx +
+`2^35 + C₀ + (cDesc + cStack)·μ·2^μ + 5490000·2^μ + (cInp + cRep + cIdx +
 51000)·N`, `μ` the announced
 stack,
 `C₀` the transcript's and the descent's constants (`LinkParts`), for a program within the
@@ -652,7 +652,7 @@ theorem extractorFlatD_price_le {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cD
     (hℓ : prog.logSize ≤ CostMachine.announcedStackLog prog π) :
     extractorFlatDC.price Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
-      2 ^ 34 + 2 ^ 33 + 2 ^ 32 + 2 ^ 30 + (cInp₀ + cRep₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
+      2 ^ 35 + (cInp₀ + cRep₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
         (cDesc + cStack) * CostMachine.announcedStackLog prog π *
           2 ^ CostMachine.announcedStackLog prog π + 5490000 * 2 ^ CostMachine.announcedStackLog prog π +
         (cInp + cRep + cIdx + 51000) * (permutationQueriesVcv T).length := by
@@ -683,8 +683,8 @@ theorem extractorFlatD_price_le {cInp cInp₀ cRep cRep₀ cIdx cIdx₀ cDesc cD
     (cInp := cInp * (permutationQueriesVcv T).length + cInp₀)
     (cBc := 2 ^ prog.logSize * bcPerM + bcBaseM)
     (cSeed := 2 ^ prog.logSize * seedPerM + seedBaseM + 2000)
-    (cUp := 439 * (16 * 2 ^ prog.logSize) + 29000000000)
-    (cDb := 480000000)
+    (cUp := 439 * (16 * 2 ^ prog.logSize) + 32000000000)
+    (cDb := 500000000)
     (cFin := cIdx * (permutationQueriesVcv T).length + cIdx₀ + cDesc * μ * 2 ^ μ + cDesc₀ +
       cStack * μ * 2 ^ μ + cStack₀ + 2 ^ μ * 4892152 + 1291317)
     P.tables (P.replay (permutationQueriesVcv T) hN) (P.inp (permutationQueriesVcv T) hN)

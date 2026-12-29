@@ -285,7 +285,7 @@ theorem chg_not_ro (h : VerifyLayerPre a s c m0) {r : NativeRustcVm.Region}
   · rw [Sym.inRange_iff (by rw [hsb, stack_eq]; omega), hsb, stack_eq] at hq
     rw [show stackBelow m0 5240 = stackBelow m0 verifyLayerStack by rw [stack_eq], hsb] at h0
     omega
-  · change InRange (tA m0) 728 q at hq
+  · change InRange (tA m0) 784 q at hq
     rw [Sym.inRange_iff g.ht] at hq; omega
   · change InRange (cA m0) 1144 q at hq
     rw [Sym.inRange_iff g.hc] at hq; omega
@@ -405,7 +405,7 @@ theorem Body.oldWeights (h : VerifyLayerPre a s c m0) {o : Nat} {d : MachineData
   rintro (hst | ht | hE)
   · rw [Sym.inRange_iff (by rw [g.sbN, stack_eq]; omega), g.sbN, stack_eq, hpoint] at hst
     omega
-  · change InRange (tA m0) 728 _ at ht
+  · change InRange (tA m0) 784 _ at ht
     rw [Sym.inRange_iff g.ht, hpoint] at ht
     omega
   · rw [Sym.inRange_iff (by rw [heq]; omega), hpoint, heq] at hE

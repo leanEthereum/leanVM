@@ -124,9 +124,9 @@ theorem length_qs_finalExtraFrom (logN : ℕ) : ∀ (index A : ℕ) (levels : Li
 
 /-- **The opening's whole skeleton**, at an admissible stack and rate. -/
 theorem skWhirFullK_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
-    skWhirFullKC.price μ ρ ≤ 8000000 ∧ (skWhirFullK μ ρ).length ≤ 2700 := by
+    skWhirFullKC.price μ ρ ≤ 9000000 ∧ (skWhirFullK μ ρ).length ≤ 3100 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts h
-  have hμ : μ ≤ 30 := h.2.1
+  have hμ : μ ≤ 32 := h.2.1
   have e1 := skWhir_le h
   have e2 := skWhir_length h
   have e3 := ladder_le h
@@ -147,8 +147,8 @@ theorem skBodyL_eq (lay : LayoutLite) (ρ : ℕ) :
 
 /-- **The whole body's skeleton, built.** -/
 theorem skBodyFullL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
-    Auto.LeanVM.Ram.Decoder.skBodyFullL.c0.price lay ρ ≤ 335000000 ∧
-      (skBodyFullL lay ρ).length ≤ 2 ^ 15 + 2700 := by
+    Auto.LeanVM.Ram.Decoder.skBodyFullL.c0.price lay ρ ≤ 336000000 ∧
+      (skBodyFullL lay ρ).length ≤ 2 ^ 15 + 3100 := by
   have e1 := skBodyHeadL_price_le h
   have e2 := skBodyHeadL_length_le h
   obtain ⟨e3, e4⟩ := skWhirFullK_le h.adm
@@ -158,10 +158,10 @@ theorem skBodyFullL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
   link_norm
   omega
 
-/-- What the walk reads of an operation: a commitment's height at most `28` and its row at most
-`64`; an opening's commitment at most the `64`th. -/
+/-- What the walk reads of an operation: a commitment's height at most `costHeight` and its row at
+most `64`; an opening's commitment at most the `64`th. -/
 def OpFit : Op → Prop
-  | .commit h _ r => h ≤ 28 ∧ r ≤ 64
+  | .commit h _ r => h ≤ Protocol.Verifier.costHeight ∧ r ≤ 64
   | .query i _ _ => i ≤ 64
   | _ => True
 
@@ -169,7 +169,7 @@ def OpFit : Op → Prop
 structure SkelFit (sk : List Op) : Prop where
   len : sk.length ≤ 2 ^ 15 + 2 ^ 12
   commits : (commitShapes sk).length ≤ 64
-  queries : (queryShapes sk).length ≤ 7
+  queries : (queryShapes sk).length ≤ 8
   ops : ∀ op ∈ sk, OpFit op
 
 theorem opFit_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
@@ -193,7 +193,7 @@ theorem opFit_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
 /-- **The whole body's skeleton fits.** -/
 theorem opFit_skBodyFullL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     (∀ op ∈ skBodyFullL lay ρ, OpFit op) ∧ (commitShapes (skBodyFullL lay ρ)).length ≤ 64 ∧
-      (queryShapes (skBodyFullL lay ρ)).length ≤ 7 := by
+      (queryShapes (skBodyFullL lay ρ)).length ≤ 8 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, -, -⟩ := ladder_facts h.adm
   have hx : skBodyFullL lay ρ = skBodyL lay ρ ++ finalExtraFrom lay.stackLog 0 0 cfg := by
     rw [skBodyFullL, skWhirFullK, hcfg, skBodyL_eq, List.append_assoc]
@@ -244,7 +244,7 @@ theorem decoderSkelN_fit (n : ℕ) (xs : List E) : SkelFit (decoderSkelN n xs) :
 
 /-- **The deferring verifier's skeleton, built** from the bytecode's length. -/
 theorem decoderSkelN_price_le {n : ℕ} (hn : n < 2 ^ 64) (xs : List E) :
-    decoderSkelNC.price n xs ≤ 805000000 := by
+    decoderSkelNC.price n xs ≤ 806000000 := by
   have e1 := sizesOfN_le (n := n) (ann := xs.take skSizes.length) hn (by
     rw [List.length_take]; have : skSizes.length = 8 := rfl; omega)
   have e2 := take_le skSizes.length xs (by decide)

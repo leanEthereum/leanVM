@@ -115,7 +115,7 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_load,
     holds_mul, holds_const, osLd, osMul, osCst, List.map_cons, List.map_nil] at hhead hlast
   obtain ⟨-, -, -, l1, hdc⟩ := hhead
-  obtain ⟨m11, l12⟩ := hlast
+  obtain ⟨m13, l12⟩ := hlast
   have hwt' : WinTabs rd (σ (.n 3)) := by rw [ha 3 (by decide)]; exact hwt
   have hS4 : σ (.n 4) = gen ^ S := by rw [ha 4 (by decide)]; exact hSg
   -- the first word
@@ -138,7 +138,7 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
   obtain ⟨rs, t', hs, hlt, hdecs⟩ := sqChain (S - 1) 1 (σ (.n 1)) h0 hit
   -- the last pointer
   have h11 : σ (.n 11) = σ (.n 7) * gen ^ (1 + (S - 1)) := by
-    rw [m11, hS4, show 1 + (S - 1) = S by omega]
+    rw [m13, hS4, show 1 + (S - 1) = S by omega]
   rw [h11, loadHolds_mul_gen_pow, Nat.add_zero] at l12
   refine ⟨rs, t', by rw [← ha 1 (by decide)]; exact hs, fun j hj ↦ ?_, ?_⟩
   · rw [← ha 0 (by decide), ← ha 2 (by decide), ← ha 3 (by decide)]

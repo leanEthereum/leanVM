@@ -114,10 +114,10 @@ private theorem multiply (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st :
   have kc (o n : Nat) (he : o + n ≤ F + 8) (ha : 40 + 24 ≤ o ∨ o + n ≤ 40) :=
     keepCall hS hsp mul_le (o := o) (l := n) (by decide) (by decide) he ha hs
   have fixed2 := base.fixed.keep hf2 ((kb 64 48 (by decide) (by decide +kernel)).trans (kc 64 48 (by decide) (by decide)))
-    ((kb 728 504 (by decide) (by decide +kernel)).trans (kc 728 504 (by decide) (by decide)))
+    ((kb 760 536 (by decide) (by decide +kernel)).trans (kc 760 536 (by decide) (by decide)))
   have base2 := base.keep fixed2 ((kb 16 24 (by decide) (by decide +kernel)).trans (kc 16 24 (by decide) (by decide)))
     ((kb 112 32 (by decide) (by decide +kernel)).trans (kc 112 32 (by decide) (by decide)))
-    ((kb 216 256 (by decide) (by decide +kernel)).trans (kc 216 256 (by decide) (by decide)))
+    ((kb 216 272 (by decide) (by decide +kernel)).trans (kc 216 272 (by decide) (by decide)))
   have r12 : reg s2.data .r12 = loc m (224 + 8 * i) := (hsv.1 .r12 rfl).trans ((hm.regs .r12 (.reg .r12) rfl).trans hr12)
   have r14 : reg s2.data .r14 = off (reg m .r9) (24 * i) := (hsv.1 .r14 rfl).trans ((hm.regs .r14 (.reg .r14) rfl).trans hr14)
   have r15 : reg s2.data .r15 = BitVec.ofNat 64 (len m - i) := (hsv.1 .r15 rfl).trans ((hm.regs .r15 (.reg .r15) rfl).trans hr15)
@@ -136,7 +136,7 @@ private theorem multiply (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st :
     have he : len m - i = (len m - (i + 1)) + 1 := by omega
     rw [he, BitVec.ofNat_add, BitVec.add_sub_cancel]
   have hts : (tab m).size ≤ rootCap := by simpa only [Array.length_toList] using base.fixed.table.1
-  have hlen : len m ≤ 31 := le_trans (Nat.min_le_right _ _) hts
+  have hlen : len m ≤ 33 := le_trans (Nat.min_le_right _ _) hts
   have htest : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.reg .r15) (.lit 1)) (.lit 0))).eval e2 =
       decide (i + 1 < len m) := by
     simp only [SBool.eval, Sym.eval, hsub, CmpOp.apply, low_W64, bv_beq_toNat,
@@ -222,9 +222,9 @@ private theorem scalarTriple (hp : Placed code k) (hkmul : KmulSpec) (hmul : Mul
     rwa [hx2, UInt64.ofBitVec_toBitVec] at hw2
   refine scalarCall hkmul hS hf hm hp1 (after_eq run_b11c ▸ hfoot) hp0 hp1v fun s2 hp2 hf2 ax0 sv0 k0 ↦ ?_
   have kA := preserveScalar hm hwf k0 (by decide +kernel)
-  have fixed2 := base.fixed.keep hf2 (kA 64 48 (by decide) (by decide) (by decide)) (kA 728 504 (by decide) (by decide) (by decide))
+  have fixed2 := base.fixed.keep hf2 (kA 64 48 (by decide) (by decide) (by decide)) (kA 760 536 (by decide) (by decide) (by decide))
   have base2 := base.keep fixed2 (kA 16 24 (by decide) (by decide) (by decide))
-    (kA 112 32 (by decide) (by decide) (by decide)) (kA 216 256 (by decide) (by decide) (by decide))
+    (kA 112 32 (by decide) (by decide) (by decide)) (kA 216 272 (by decide) (by decide) (by decide))
   have p2 := kEW (kA 152 24 (by decide) (by decide) (by decide)) hprod
   have w2 := kWord (k0 144 8 (by decide)) hw2'
   have c2 : reg s2.data .r13 = (1 ^^^ v).toBitVec := by
@@ -243,9 +243,9 @@ private theorem scalarTriple (hp : Placed code k) (hkmul : KmulSpec) (hmul : Mul
     ((hm3.regs .rdi (.reg .r13) rfl).trans c2) ((hm3.regs .rsi (.reg .rbp) rfl).trans r2)
     fun s4 hp4 hf4 ax1 sv1 k1 ↦ ?_
   have kB := preserveScalar hm3 hwf2 k1 (by decide +kernel)
-  have fixed4 := base2.fixed.keep hf4 (kB 64 48 (by decide) (by decide) (by decide)) (kB 728 504 (by decide) (by decide) (by decide))
+  have fixed4 := base2.fixed.keep hf4 (kB 64 48 (by decide) (by decide) (by decide)) (kB 760 536 (by decide) (by decide) (by decide))
   have base4 := base2.keep fixed4 (kB 16 24 (by decide) (by decide) (by decide))
-    (kB 112 32 (by decide) (by decide) (by decide)) (kB 216 256 (by decide) (by decide) (by decide))
+    (kB 112 32 (by decide) (by decide) (by decide)) (kB 216 272 (by decide) (by decide) (by decide))
   have p4 := kEW (kB 152 24 (by decide) (by decide) (by decide)) p2
   have w4 := kWord ((keepBlock hm3 hwf2 (o := 144) (n := 8) rfl (by decide) (by decide +kernel)).trans
     (k1 144 8 (by decide))) w2
@@ -266,9 +266,9 @@ private theorem scalarTriple (hp : Placed code k) (hkmul : KmulSpec) (hmul : Mul
       (loadWord (show e4.regions[0]? = some (fb m, F + 8) from rfl) w4))
     fun s6 hp6 hf6 ax2 sv2 k2 ↦ ?_
   have kC := preserveScalar hm5 hwf4 k2 (by decide +kernel)
-  have fixed6 := base4.fixed.keep hf6 (kC 64 48 (by decide) (by decide) (by decide)) (kC 728 504 (by decide) (by decide) (by decide))
+  have fixed6 := base4.fixed.keep hf6 (kC 64 48 (by decide) (by decide) (by decide)) (kC 760 536 (by decide) (by decide) (by decide))
   have base6 := base4.keep fixed6 (kC 16 24 (by decide) (by decide) (by decide))
-    (kC 112 32 (by decide) (by decide) (by decide)) (kC 216 256 (by decide) (by decide) (by decide))
+    (kC 112 32 (by decide) (by decide) (by decide)) (kC 216 272 (by decide) (by decide) (by decide))
   exact multiply hp hmul p hp6 base6 hi hstep (kEW (kC 152 24 (by decide) (by decide) (by decide)) p4)
     ((sv2.1 .r12 rfl).trans ((hm5.regs .r12 (.reg .r12) rfl).trans r12''))
     ((sv2.1 .r14 rfl).trans ((hm5.regs .r14 (.reg .r14) rfl).trans r14''))
@@ -300,8 +300,8 @@ theorem innerStep (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec) (p : 
   have hwa : (224 + 8 * i) + 8 ≤ F + 8 := by
     have ht := h.base.what.1
     rw [Array.length_toList] at ht
-    change (what m q).size ≤ 31 at ht
-    change 224 + 8 * i + 8 ≤ 1280 + 8
+    change (what m q).size ≤ 33 at ht
+    change 224 + 8 * i + 8 ≤ 1344 + 8
     omega
   have hwp : WordAt st.data.dmem wa v := by
     have hw := NativeRustcVm.wordsAt_getElem h.base.what.2.2 (i := i) (by rwa [Array.length_toList])
@@ -321,7 +321,7 @@ theorem innerStep (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec) (p : 
   let e := frameEnv m st.data F
   have hwf : e.WF := hf.wf hS frame_le
   refine exec_at hs.1 run_b11a hwf (by intro l h; cases h) hpc hf.mid_match fun s1 hm1 hp1 ↦ ?_
-  have hw : ∀ w ∈ (after (b11.take 9) (midS F)).mem, w.r = 0 ∧ w.off + w.n ≤ 1232 := by decide +kernel
+  have hw : ∀ w ∈ (after (b11.take 9) (midS F)).mem, w.r = 0 ∧ w.off + w.n ≤ 1296 := by decide +kernel
   have hsreg : NativeRustcVmX64.Arrays.keepsRegs (midS F) (after (b11.take 9) (midS F))
       (.rsp :: NativeRustcVmX64.Arrays.freeRegs slots) = true := by decide +kernel
   have hmFrame : Match e (midS F) st.data := hf.mid_match
@@ -330,9 +330,9 @@ theorem innerStep (hp : Placed code k) (hkmul : KmulSpec) (hmul : MulSpec) (p : 
   have kb (o n : Nat) (he : o + n ≤ F + 8)
       (hw : ∀ w ∈ (after (b11.take 9) (midS F)).mem, w.r = 0 ∧ (w.off + w.n ≤ o ∨ o + n ≤ w.off)) :=
     keepBlock hm1 hwf (o := o) (n := n) (rfl : e.regions[0]? = some (fb m, F + 8)) he (after_eq run_b11a ▸ hw)
-  have fixed1 := h.base.fixed.keep hf1 (kb 64 48 (by decide) (by decide +kernel)) (kb 728 504 (by decide) (by decide +kernel))
+  have fixed1 := h.base.fixed.keep hf1 (kb 64 48 (by decide) (by decide +kernel)) (kb 760 536 (by decide) (by decide +kernel))
   have base1 := h.base.keep fixed1 (kb 16 24 (by decide) (by decide +kernel))
-    (kb 112 32 (by decide) (by decide +kernel)) (kb 216 256 (by decide) (by decide +kernel))
+    (kb 112 32 (by decide) (by decide +kernel)) (kb 216 272 (by decide) (by decide +kernel))
   have hpv : EWAt s1.data.dmem (loc m 152) (prod m j q i) := by
     obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp h.value
     have he := ewAt_of_writes hm1 (r := 0) (o := 152) (b := fb m) (sz := F + 8) rfl (by decide)

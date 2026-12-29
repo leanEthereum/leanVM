@@ -36,6 +36,10 @@ MALFORMED = "malformed leanPCS claim: the bytes are not a version 1 claim on 2\\
 REJECTED = "does not prove the given claims"
 
 
+def claim_count(count):
+    return f"a leanPCS statement takes 1 to {lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT} claims, got {count}"
+
+
 def words(seed):
     return array("Q", range(seed, seed + WORDS_LEN))
 
@@ -130,10 +134,10 @@ def test_rejects_malformed_claims(opening_proofs):
 
 def test_counts_the_claims_of_a_statement(opening_proofs):
     c1 = opening_proofs[1][0]
-    for count in (0, 17):
-        with pytest.raises(lpq.LeanPqError, match=f"a leanPCS statement takes 1 to 16 claims, got {count}"):
+    for count in (0, lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1):
+        with pytest.raises(lpq.LeanPqError, match=claim_count(count)):
             lpq.leanpcs_statement([c1] * count)
-    assert len(lpq.leanpcs_statement([c1] * 16)) == 40
+    assert len(lpq.leanpcs_statement([c1] * lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT)) == 40
 
 
 def test_aggregates_opening_proofs(opening_proofs):
@@ -176,5 +180,6 @@ def test_aggregates_opening_proofs(opening_proofs):
 
 def test_refuses_more_opening_proofs_than_a_statement_takes(opening_proofs):
     first = opening_proofs[1]
-    with pytest.raises(lpq.LeanPqError, match="a leanPCS statement takes 1 to 16 claims, got 17"):
-        lpq.aggregate(leanpcs_opening_proofs=[first] * 17)
+    count = lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1
+    with pytest.raises(lpq.LeanPqError, match=claim_count(count)):
+        lpq.aggregate(leanpcs_opening_proofs=[first] * count)

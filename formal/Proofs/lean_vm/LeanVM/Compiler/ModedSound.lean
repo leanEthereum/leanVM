@@ -215,8 +215,8 @@ theorem MInv.addHRun (h : MInv M fp st a) (hw : Grows a a') {o lo len : ℕ}
 /-- Two powers of `g` below `maxCells` that agree have one exponent. -/
 theorem cell_eq {x : K} {k b b' : ℕ} (h : x * g ^ k = g ^ b) (h' : x * g ^ k = g ^ b')
     (hb : b < maxCells) (hb' : b' < maxCells) : b' = b :=
-  gpow_inj (lt_of_lt_of_le hb' (by unfold maxCells; norm_num))
-    (lt_of_lt_of_le hb (by unfold maxCells; norm_num)) (h'.symm.trans h)
+  gpow_inj (lt_of_lt_of_le hb' (by norm_num [maxCells_eq]))
+    (lt_of_lt_of_le hb (by norm_num [maxCells_eq])) (h'.symm.trans h)
 
 /-! ## Instructions -/
 
@@ -433,8 +433,8 @@ theorem slot_run {a' : Track} {c b pos len : ℕ} (hM : M c = ofK (g ^ b))
     ∀ j < len, ∀ b', (M c).limb 0 * g ^ (pos + j) = g ^ b' → b' < maxCells → a'.W b' := by
   intro j hj b' hm hb'
   rw [hM, show (ofK (g ^ b)).limb 0 = g ^ b by simp, ← pow_add, ← add_assoc] at hm
-  have e := gpow_inj (lt_of_lt_of_le (hlt j hj) (by unfold maxCells; norm_num))
-    (lt_of_lt_of_le hb' (by unfold maxCells; norm_num)) hm
+  have e := gpow_inj (lt_of_lt_of_le (hlt j hj) (by norm_num [maxCells_eq]))
+    (lt_of_lt_of_le hb' (by norm_num [maxCells_eq])) hm
   rw [← e]
   exact hw j hj
 

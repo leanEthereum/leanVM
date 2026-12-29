@@ -60,8 +60,8 @@ theorem finish (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
   have hwork : WhirStateAt st'.data.dmem (pOf m0)
       (glueLevel s (lam m0) p (input m0 .rdx) qs (input m0 .rcx)) := by
     have hpos := c.pos_bound
-    refine ⟨hout, NativeRustcVm.Layout.BufEWAt.of_same h.work.alphas (hsuf 24 728 (by decide) (by decide)) (by decide),
-      h.work.glued_le, NativeRustcVm.Layout.WordAt.of_same h.work.glued_len (hsuf 752 8 (by decide) (by decide)) (by decide),
+    refine ⟨hout, NativeRustcVm.Layout.BufEWAt.of_same h.work.alphas (hsuf 24 776 (by decide) (by decide)) (by decide),
+      h.work.glued_le, NativeRustcVm.Layout.WordAt.of_same h.work.glued_len (hsuf 800 8 (by decide) (by decide)) (by decide),
       fun i hi ↦ of_same_glued (h.work.glued i hi) ?_⟩
     have hi' : i ≤ s.glued.size := by simpa [glueLevel, Nat.lt_succ_iff] using hi
     exact hsuf (gluedOff + 8 + gluedBytes * i) gluedBytes (by simp [gluedOff]; omega)
@@ -79,7 +79,7 @@ theorem finish (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addr
   · intro q hq
     rw [hd]
     exact hc q hq
-  have hlt : (reg st'.data .r12).ult (5#64) = true := by
+  have hlt : (reg st'.data .r12).ult (6#64) = true := by
     rw [hcount, Whir.bv_ult_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt]
     · simpa [gluedCap] using c.room
     · have := c.room; unfold gluedCap at this; omega

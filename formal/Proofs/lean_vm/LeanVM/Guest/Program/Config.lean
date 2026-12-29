@@ -61,10 +61,10 @@ def RES_BATCH : Nat := 8
 /-- a ring-switch coordinate count is below 2^RS_COUNT_BITS -/
 def RS_COUNT_BITS : Nat := 6
 
-/-! Exponent bit-widths, wider than the 2^30 caps need: a count's log is below COUNT_BITS; a structural size (sums of 2^kappa, packing offsets) fits SIZE_BITS bits; and a structural LOG announced as an integer word (log_mem, log_inv_rate), raised to a g-power by g_power_of_word, is below SIZE_BITS, so LOG_WORD_BITS bits make the reconstruction the bound (a larger log cannot reproduce itself from them). -/
+/-! Exponent bit-widths: a count's log is below COUNT_BITS; a structural size (sums of 2^kappa, packing offsets) fits SIZE_BITS bits, one more than the `m + 1` bits of `placed + L - 1` at the largest stack log `m` (`N_COLUMN_LOGS`); and a structural LOG announced as an integer word (log_mem, log_inv_rate), raised to a g-power by g_power_of_word, is below SIZE_BITS, so LOG_WORD_BITS bits make the reconstruction the bound (a larger log cannot reproduce itself from them). -/
 
 def COUNT_BITS : Nat := 33
-def SIZE_BITS : Nat := 34
+def SIZE_BITS : Nat := LeanVM.Guest.Placeholders.N_COLUMN_LOGS + 2
 def LOG_WORD_BITS : Nat := 6
 
 /-! ## Fiat-Shamir -/
@@ -292,7 +292,10 @@ def LIG_N_RATES : Nat := LeanVM.Guest.Placeholders.LIG_N_RATES
 /-! Committed-column kappa sources (0 = const COL_KAPPA_ADJ, 1 = log_mem, 2+t = tau_t) and the PCS floor for the stacked size. -/
 
 def N_COMMITTED_COLS : Nat := LeanVM.Guest.Placeholders.N_COMMITTED_COLS
+/-- a column's log is below the stack's largest log, the stack holding other columns -/
 def N_COLUMN_LOGS : Nat := LeanVM.Guest.Placeholders.N_COLUMN_LOGS
+/-- a table's log height is below N_TABLE_LOGS -/
+def N_TABLE_LOGS : Nat := LeanVM.Guest.Placeholders.N_TABLE_LOGS
 def COL_KAPPA_SRC : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.COL_KAPPA_SRC
 def COL_KAPPA_ADJ : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.COL_KAPPA_ADJ
 def N_COL_GROUPS : Nat := LeanVM.Guest.Placeholders.N_COL_GROUPS

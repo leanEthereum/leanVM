@@ -47,7 +47,7 @@ noncomputable def hdOf (μ r lanes : ℕ) (Ls : List LvAt) : OsHD :=
 /-- **The run's facts** about its honest data. -/
 structure HonRun (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Digest256) (xs : List E)
     (os : List (List Opening)) (w : WhirEnd) (cfg : List Whir.Level) (Ls : List LvAt) : Prop where
-  m11 : μ - minOpenLog < 11
+  m13 : μ - minOpenLog < 13
   r4 : r - 1 < 4
   hcfg : Whir.ladder μ r = some cfg
   cand : CandOk (μ - minOpenLog) (r - 1) μ r cfg

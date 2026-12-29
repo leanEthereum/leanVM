@@ -38,7 +38,7 @@ theorem keccakOutAt_of_same {p : BitVec 64} {point slices : Array EW}
 theorem eqClaimAt_of_same {p : BitVec 64} {z : Array EW} {v : EW} (h : EqClaimAt d p z v)
     (hs : Same d d' p eqClaimBytes) : EqClaimAt d' p z v :=
   ⟨BufEWAt.of_same h.1 hs (by decide),
-    EWAt.of_same h.2 (hs.sub (o := 728) (k := 24) (by decide)) le_rfl⟩
+    EWAt.of_same h.2 (hs.sub (o := 776) (k := 24) (by decide)) le_rfl⟩
 
 /-- **The basis** over bytes that stayed the same. -/
 theorem basisWAt_of_same {p : BitVec 64} {ba : BasisAddrs} {b : BasisW} (h : BasisWAt d p ba b)

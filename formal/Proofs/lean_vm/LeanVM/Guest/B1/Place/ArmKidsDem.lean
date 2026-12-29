@@ -56,6 +56,7 @@ theorem mem_osKidKs {c : OsCfg} {K : OsKidK} (h : K ∈ osKidKs c) :
   · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨l, hl, Or.inl rfl⟩)))
   · rcases hK with rfl | rfl | rfl <;> exact Or.inr (Or.inr (Or.inr (Or.inr ⟨l, hl, by simp⟩)))
 
+set_option maxRecDepth 8192 in
 /-- **The arm's callees are complete with their demands within their bounds, by their trees' predicates.** -/
 theorem arm_kidsDemT {Bk : FnId → ℕ} {m ri : ℕ} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E}
     {pt pt1 : List E} {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1} {Lin : Layout}

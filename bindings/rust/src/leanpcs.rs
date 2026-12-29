@@ -1,7 +1,8 @@
 //! leanPCS: a polynomial commitment on leanVM's WHIR, to `2^n` words of 64 bits, `16 <= n <= 32`.
 //!
 //! A claim states that the words' multilinear polynomial takes a value at a point, an opening proof
-//! proves a claim, and a statement is the hash of an ordered list of 1 to 16 claims.
+//! proves a claim, and a statement is the hash of an ordered list of 1 to
+//! [`MAX_CLAIMS_PER_STATEMENT`] claims.
 //! `bindings/README.md`, "leanPCS", gives the bytes of each.
 
 use std::fmt;
@@ -210,7 +211,7 @@ impl Claim {
 ///
 /// # Errors
 ///
-/// Fails for no claim or more than 16.
+/// Fails for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
 pub fn statement(claims: &[Claim]) -> Result<Statement, Error> {
     statement_of(claims.iter())
 }

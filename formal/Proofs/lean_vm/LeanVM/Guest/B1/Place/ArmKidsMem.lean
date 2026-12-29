@@ -349,7 +349,7 @@ theorem osKidRuns {c : OsCfg} {name : FnId} {args : List E} {cur tabs : E} {xs :
     exact h
 
 /-- **An arm's callees' returned runs, held**, at the pointers they give. -/
-theorem arm_kidRuns {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
+theorem arm_kidRuns {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {name : FnId}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (fp : ℕ)
     (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout)
@@ -365,7 +365,7 @@ theorem arm_kidRuns {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
 
 /-- **The callees' words held and in the caller's regions or the earlier callees'**, the queries' cells with the
 windows' pointers where the callees put `level_positions`. -/
-theorem arm_kidLins {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (_hκ : 11 ≤ κ) {name : FnId}
+theorem arm_kidLins {m ri : ℕ} (hm : m < 13) (hri : ri < 4) (_hκ : 11 ≤ κ) {name : FnId}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) {Lin : Layout}
     (_hLin : ∀ rd, LowDef κ rd → MemL rd Lin →

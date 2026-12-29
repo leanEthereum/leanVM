@@ -13,10 +13,10 @@ The crate's `#[repr(C)]` structs of `whir.rs` (offsets: `offset_of!`) represent 
 | struct | bytes | fields | represents |
 |---|---|---|---|
 | `Level` | `24` | `fold` `0`, `log_inv_rate` `8`, `queries` `16` | `Whir.Level` (`LevelAt`) |
-| `GluedClaimW` | `2576` | `lambda` `0`, `fold_start` `24`, `p: Buf<EW, 30>` `32`, `queries: Buf<u64, 226>` `760` | `GluedClaimW` (`GluedAt`) |
-| `WhirStateW` | `13640` | `claim` `0`, `alphas: Buf<EW, 30>` `24`, `glued: Buf<GluedClaimW, 5>` `752` | `WhirStateW` (`WhirStateAt`) |
-| `WhirW` | `35344` | `state` `0`, `queries: Buf<u64, 226>` `13640`, `merkle: MerkleW` `15456` | `WhirAt` |
-| `Buf<(u64, u64), 31>` | `504` | `len` `0`, `items` `8` | `subspaceTable μ` (`PairsAt`) |
+| `GluedClaimW` | `2600` | `lambda` `0`, `fold_start` `24`, `p: Buf<EW, 32>` `32`, `queries: Buf<u64, 223>` `808` | `GluedClaimW` (`GluedAt`) |
+| `WhirStateW` | `16408` | `claim` `0`, `alphas: Buf<EW, 32>` `24`, `glued: Buf<GluedClaimW, 6>` `800` | `WhirStateW` (`WhirStateAt`) |
+| `WhirW` | `37824` | `state` `0`, `queries: Buf<u64, 223>` `16408`, `merkle: MerkleW` `18200` | `WhirAt` |
+| `Buf<(u64, u64), 33>` | `536` | `len` `0`, `items` `8` | `subspaceTable μ` (`PairsAt`) |
 | `ScalesW = Buf<EW, 162>` | `3896` | `len` `0`, `items` `8` | the batching scales |
 
 The entries past a buffer's count are unconstrained.
@@ -34,15 +34,15 @@ open NativeRustcVm.Transcript (off)
 /-! ## Sizes -/
 
 /-- `STACK_CAP`: the most fold rounds over the stack, a point on it. -/
-def stackCap : Nat := 30
+def stackCap : Nat := 32
 -- `QUERY_CAP`: a level's query positions, the openings' (`NativeRustcVm.Transcript.queryCap`).
 export NativeRustcVm.Transcript (queryCap)
 /-- `GLUED_CAP`: one pair of glued claims per non-final level. -/
-def gluedCap : Nat := 5
+def gluedCap : Nat := 6
 /-- The maximum number of fold rounds per level (the initial fold). -/
 def roundCap : Nat := 6
-/-- `ROOT_CAP`: the roots of `subspaceRoots μ`, `μ ≤ 30`. -/
-def rootCap : Nat := 31
+/-- `ROOT_CAP`: the roots of `subspaceRoots μ`, `μ ≤ 32`. -/
+def rootCap : Nat := 33
 /-- `LANE_CAP`: an opened row's lanes. -/
 def laneCap : Nat := 64
 /-- `FOLDED_CAP`: the final level's residual polynomial. -/
@@ -53,16 +53,16 @@ def stackClaimCap : Nat := 162
 /-- `Level`'s bytes. -/
 def levelBytes : Nat := 24
 /-- `GluedClaimW`'s bytes. -/
-def gluedBytes : Nat := 2576
+def gluedBytes : Nat := 2600
 /-- `WhirStateW`'s bytes. -/
-def stateBytes : Nat := 13640
+def stateBytes : Nat := 16408
 /-- `WhirW`'s bytes. -/
-def whirBytes : Nat := 35344
-/-- `Buf<u64, 226>`'s bytes. -/
+def whirBytes : Nat := 37824
+/-- `Buf<u64, 223>`'s bytes. -/
 def queryBufBytes : Nat := 8 + 8 * queryCap
-/-- `Buf<(u64, u64), 31>`'s bytes. -/
+/-- `Buf<(u64, u64), 33>`'s bytes. -/
 def tableBytes : Nat := 8 + 16 * rootCap
-/-- `Buf<u64, 31>`'s bytes. -/
+/-- `Buf<u64, 33>`'s bytes. -/
 def whatBytes : Nat := 8 + 8 * rootCap
 /-- `ScalesW`'s bytes. -/
 def scalesBytes : Nat := 8 + 24 * stackClaimCap
@@ -72,13 +72,13 @@ def lanesBytes : Nat := 24 * laneCap
 def foldedBytes : Nat := 24 * foldedCap
 
 /-- Offset of `WhirW.queries`. -/
-def queriesOff : Nat := 13640
+def queriesOff : Nat := 16408
 /-- Offset of `WhirW.merkle` (a `MerkleW`, `NativeRustcVm.Transcript.MerkleAt`). -/
-def merkleOff : Nat := 15456
+def merkleOff : Nat := 18200
 /-- Offset of `WhirStateW.alphas`. -/
 def alphasOff : Nat := 24
 /-- Offset of `WhirStateW.glued`. -/
-def gluedOff : Nat := 752
+def gluedOff : Nat := 800
 
 theorem stateBytes_eq : stateBytes = gluedOff + 8 + gluedBytes * gluedCap := rfl
 theorem merkleOff_eq : merkleOff = queriesOff + queryBufBytes := rfl
@@ -120,10 +120,10 @@ def BufPairsAt (d : Mem 64) (p : BitVec 64) (N : Nat) (ps : List (UInt64 × UInt
 /-- A non-final level's glued claim: its batching scalar, suffix offset, point and queries. -/
 def GluedAt (d : Mem 64) (p : BitVec 64) (g : GluedClaimW) : Prop :=
   EWAt d p g.lambda ∧ g.foldStart < 2 ^ 64 ∧ WordAt d (off p 24) g.foldStart.toUInt64 ∧
-    BufEWAt d (off p 32) stackCap g.p.toList ∧ BufWordsAt d (off p 760) queryCap g.queries.toList
+    BufEWAt d (off p 32) stackCap g.p.toList ∧ BufWordsAt d (off p 808) queryCap g.queries.toList
 
-/-- **WHIR's state** at `p` (`WhirStateW`, 13640 bytes): the claim, the `α`s (a `Buf<EW, 30>`),
-the glued claims (a `Buf<GluedClaimW, 5>`, claim `i` at byte `760 + 2576 i`). -/
+/-- **WHIR's state** at `p` (`WhirStateW`, 16408 bytes): the claim, the `α`s (a `Buf<EW, 32>`),
+the glued claims (a `Buf<GluedClaimW, 6>`, claim `i` at byte `808 + 2600 i`). -/
 structure WhirStateAt (d : Mem 64) (p : BitVec 64) (s : WhirStateW) : Prop where
   claim : EWAt d p s.claim
   alphas : BufEWAt d (off p alphasOff) stackCap s.alphas.toList

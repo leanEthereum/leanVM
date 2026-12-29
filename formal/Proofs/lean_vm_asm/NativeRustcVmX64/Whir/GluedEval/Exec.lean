@@ -24,8 +24,8 @@ def b0b : List Directive := b0.drop 8
 def b8a : List Directive := b8.take 2
 def b8b : List Directive := b8.drop 2
 
-def eqS : SState := init [216, 2576] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
-def argS : SState := init [216, 2576] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+def eqS : SState := init [216, 2600] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
+def argS : SState := init [216, 2600] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
 def outS : SState := init [216, 32] [(.rsp, .ptr 0 8)] [] [] [(.load 0 24 8, 1, 0)]
 def tagS : SState := init [32] [(.rcx, .ptr 0 0)]
 

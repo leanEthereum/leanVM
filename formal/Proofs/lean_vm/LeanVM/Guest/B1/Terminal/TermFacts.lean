@@ -74,7 +74,7 @@ theorem termPre_body : termPre = (fn% «check_opening_terminal»).body.dropLast 
 /-- The body's facts below, by one kernel evaluation of the core data. -/
 private theorem term_facts : chk 20 termT = some 1848 ∧ storesOf 20 termT = [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1] ∧
     termPre.all Stmt.flat = true ∧ termPre.filterMap Main.Stmt.addrS = [] ∧
-    termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := by
+    termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 33)] := by
   rw [termT_body, termPre_body]
   decide +kernel
 
@@ -86,7 +86,7 @@ theorem term_flat : termPre.all Stmt.flat = true := term_facts.2.2.1
 
 theorem term_addrs : termPre.filterMap Main.Stmt.addrS = [] := term_facts.2.2.2.1
 
-theorem term_allocs : termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 31)] := term_facts.2.2.2.2
+theorem term_allocs : termPre.filterMap Main.Stmt.allocSz = [(.n (val% «check_opening_terminal» "zeta_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "chi_eq_chain"), .inl 35), (.n (val% «check_opening_terminal» "pi_chain"), .inl 35), (.n (val% «check_opening_terminal» "ood_chain"), .inl 33)] := term_facts.2.2.2.2
 
 theorem term_not_loop : coreProgram.loop fn_idx% «check_opening_terminal» = false := by decide +kernel
 

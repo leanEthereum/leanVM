@@ -12,6 +12,7 @@ public import NativeRustcVmArm.Arrays.ProdE
 public import NativeRustcVmArm.Arrays.SumE
 public import NativeRustcVmArm.Arrays.SelectorPoint
 public import NativeRustcVmArm.Arrays.BufEW30Extend
+public import NativeRustcVmArm.Arrays.BufEW32Extend
 public import NativeRustcVmArm.Arrays.BufEW36Extend
 public import NativeRustcVmArm.Arrays.BufEW63Extend
 public import NativeRustcVmArm.Arrays.BufEW67Extend
@@ -63,6 +64,10 @@ it; their axioms checked below.
 /-- info: 'NativeRustcVmArm.Arrays.BufEW30Extend.bufEW30Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmArm.Arrays.BufEW30Extend.bufEW30Extend_spec
+
+/-- info: 'NativeRustcVmArm.Arrays.BufEW32Extend.bufEW32Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmArm.Arrays.BufEW32Extend.bufEW32Extend_spec
 
 /-- info: 'NativeRustcVmArm.Arrays.BufEW36Extend.bufEW36Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

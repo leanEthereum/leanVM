@@ -16,6 +16,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWAbsorb
 public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWDuplex
 public import Bridge.NativeRustcVmArm.Code.Vm.SpongeWSqueeze
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW30Extend
+public import Bridge.NativeRustcVmArm.Code.Vm.BufEW32Extend
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW36Extend
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW63Extend
 public import Bridge.NativeRustcVmArm.Code.Vm.BufEW67Extend

@@ -151,8 +151,8 @@ theorem PrefixInput.workIn (c : PrefixInput a s level w m) (hk : Kept m.dmem d.d
 theorem PrefixInput.pendingEnd (c : PrefixInput a s level w m) :
     gluedOff + 8 + gluedBytes * w.glued.size + gluedBytes ≤ merkleOff := by
   have hr := c.room
-  change w.glued.size < 5 at hr
-  change 760 + 2576 * w.glued.size + 2576 ≤ 15456
+  change w.glued.size < 6 at hr
+  change 808 + 2600 * w.glued.size + 2600 ≤ 18200
   omega
 
 theorem PrefixInput.workOutAt (c : PrefixInput a s level w m) (hk : Kept m.dmem d.dmem)
@@ -205,15 +205,15 @@ theorem Staged.keep {ood : Array EW} {qs : Array UInt64} {v lam : EW}
   have hend := c.pendingEnd
   have hp := hw.sub (o := gluedOff + 8 + gluedBytes * w.glued.size) (k := gluedBytes) hend
   have hpos : NativeRustcVmX64.Whir.GlueLevel.pos w ≤ merkleOff := by
-    change 760 + 2576 * w.glued.size ≤ 15456
-    change 760 + 2576 * w.glued.size + 2576 ≤ 15456 at hend
+    change 808 + 2600 * w.glued.size ≤ 18200
+    change 808 + 2600 * w.glued.size + 2600 ≤ 18200 at hend
     omega
   refine ⟨NativeRustcVmX64.Whir.GlueLevel.state_of_same_prefix h.work
     (by simpa only [off_zero] using hw.sub (o := 0) (by rwa [Nat.zero_add])) , ?_, ?_,
     NativeRustcVm.Layout.EWAt.of_same h.oodValue hv le_rfl, NativeRustcVm.Layout.EWAt.of_same h.challenge hl le_rfl⟩
-  · exact NativeRustcVm.Layout.BufEWAt.of_same h.point (hp.sub (o := 32) (k := 728) (by decide)) (by decide)
+  · exact NativeRustcVm.Layout.BufEWAt.of_same h.point (hp.sub (o := 32) (k := 776) (by decide)) (by decide)
   · obtain ⟨hn, hw, hs⟩ := h.queries
-    have hq := hp.sub (o := 760) (k := queryBufBytes) (by decide)
+    have hq := hp.sub (o := 808) (k := queryBufBytes) (by decide)
     exact ⟨hn, NativeRustcVm.Layout.WordAt.of_same hw hq (by decide),
       NativeRustcVm.Layout.BytesAt.of_same hs (hq.sub (o := 8) (k := 8 * queryCap) (by decide)) (by
         rw [NativeRustcVm.length_wordsBytes]; omega)⟩

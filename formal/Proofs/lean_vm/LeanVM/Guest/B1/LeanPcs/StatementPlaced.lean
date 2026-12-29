@@ -199,7 +199,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
       (fun rd t ↦ t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd))
       (statementB hashes.length) := by
   set k := hashes.length with hk
-  have hk16 : k ≤ 16 := h16
+  have hk16 : k ≤ 64 := h16
   obtain ⟨hflat, hnd, haddrs, halloc, hcalls, hloads⟩ := snSel_parts (r := k - 1)
     (show k - 1 < leanPcsMaxClaims by simp only [leanPcsMaxClaims]; omega)
   obtain ⟨hok, hlc, hD⟩ := statement_shape h1 h16 hb40
@@ -296,7 +296,7 @@ theorem lean_pcs_statement_completeAt {hashes : List Bytes} (h1 : 1 ≤ hashes.l
       exact ⟨0, by rw [ite_neg' hodd]; exact hlast⟩
   obtain ⟨y, t1, t2, hr⟩ := range_of_lowDef hlow (k := k - 1) (K := leanPcsMaxClaims - 1)
     (by simp only [leanPcsMaxClaims]; omega) (by decide)
-  obtain ⟨y', t1', t2', hr'⟩ := range_of_lowDef hlow (k := statementHalf k) (K := leanPcsStmtCells)
+  obtain ⟨y', t1', t2', hr'⟩ := range_of_lowDefM hlow (k := statementHalf k) (K := leanPcsStmtCells)
     (by rw [hhalf]; simp only [leanPcsStmtCells]; omega) (by decide)
   set ρ := snVal (gen ^ hlE) (gen ^ slotE) (gen ^ (k - 1)) y t1 t2 (word (k % 2) 0)
     (statementPad k) (gen ^ statementHalf k) (gen ^ (5 * k - 1))

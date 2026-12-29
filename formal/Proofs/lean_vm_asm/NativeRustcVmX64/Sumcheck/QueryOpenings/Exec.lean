@@ -20,7 +20,7 @@ to `120`, and the leaf hash `keccak256_words` writes at `128` (32 bytes).
 
 Region 1, where a block reaches memory outside the frame, is:
 
-- `entryS` (`b0`, the prologue): the `TState` at RSI, its root count at `720`;
+- `entryS` (`b0`, the prologue): the `TState` at RSI, its root count at `776`;
 - `rootS`, `root3S` (`b1`, `b3`): root `i`, 56 bytes at `RSI + 56 i + 384` (the aliases);
 - `qS` (`b5`): query `j`, at `R12 + R13`;
 - `outS` (`b8`, `b25`, `b34`): the output (48 bytes);
@@ -49,14 +49,14 @@ def addR (a b : Reg64) : Sym := .bin .add .W64 (.reg a) (.reg b)
 /-- `a + s · b`. -/
 def addM (a b : Reg64) (s : Nat) : Sym := .bin .add .W64 (.reg a) (.bin .mul .W64 (.reg b) (.lit s))
 
-def entryS : SState := init [216, 728] [(.rsp, .ptr 0 208), (.rsi, .ptr 1 0)]
+def entryS : SState := init [216, 784] [(.rsp, .ptr 0 208), (.rsi, .ptr 1 0)]
 def regS : SState := init [216] [(.rsp, .ptr 0 8)]
 def rootS : SState := init [216, 56] [(.rsp, .ptr 0 8)] (aliases := [(addM .rsi .rdx 56, (1, -384))])
 def root3S : SState := init [216, 56] [(.rsp, .ptr 0 8)] (aliases := [(addR .rsi .rax, (1, -384))])
 def qS : SState := init [216, 8] [(.rsp, .ptr 0 8)] (aliases := [(addR .r12 .r13, (1, 0))])
 def out8S : SState := init [216, 48] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
 def outS : SState := init [216, 48] [(.rsp, .ptr 0 8), (.rcx, .ptr 1 0)]
-def tS : SState := init [216, 728] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
+def tS : SState := init [216, 784] [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0)]
 def posS : SState := init [216, 8] [(.rsp, .ptr 0 8)] (aliases := [(addM .rbx .r8 8, (1, 0))])
 def nodeS : SState := init [216, 40] [(.rsp, .ptr 0 8)] (aliases := [(addM .rbx .r14 8, (1, 8))])
 def digS : SState := init [216, 40] [(.rsp, .ptr 0 8)] (aliases := [(addR .rdx .rsi, (1, 32))])
@@ -70,12 +70,12 @@ def RegsAre (S : SState) (known : List (Reg64 × Sym)) (junk : List Reg64) : Boo
 def setae (x y : Sym) : Sym := .ite (.not (.cmp .ult .W64 x y)) (.lit 1) (.lit 0)
 
 /-- The root count. -/
-def nRoots : Sym := .load 1 720 8
+def nRoots : Sym := .load 1 776 8
 
-/-- `b0`'s test: the root count at least `7`, or `i` at least the count. -/
+/-- `b0`'s test: the root count at least `8`, or `i` at least the count. -/
 def c0 : SBool :=
   .not (.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 nRoots (setae (.reg .rdx) nRoots))
-    (.bin .merge .W8 (.reg .rcx) (setae nRoots (.lit 7)))) (.lit 0))
+    (.bin .merge .W8 (.reg .rcx) (setae nRoots (.lit 8)))) (.lit 0))
 
 /-- `b28`'s `40 · RDX`. -/
 def fortyR : Sym :=
@@ -84,8 +84,8 @@ def fortyR : Sym :=
 
 /-- `b28`'s address of the top level's nodes, `32` past their start. -/
 def topR : Sym :=
-  .bin .add .W64 (.lit 1840)
-    (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.bin .and .W32 (.reg .r13) (.lit 1)) (.lit 9040)))
+  .bin .add .W64 (.lit 1816)
+    (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.bin .and .W32 (.reg .r13) (.lit 1)) (.lit 8920)))
 
 /-- `b21`'s test of the level's parity. -/
 def evenL : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .r12) (.lit 1)) (.lit 0)
@@ -256,8 +256,8 @@ public theorem ok_b12 : MidOk 208 8 slots (after b12 tS) = true ∧ (after b12 t
     RegsAre (after b12 tS) [(.rsi, .load 1 376 8), (.rdi, .ptr 1 0)] [.rsp] = true := by
   decide +kernel
 public theorem exit_b13 : exec b13 tS = some (after b13 tS,
-    .cond (.and (.not (.cmp .ult .W64 (.reg .r15) (.lit 226)))
-      (.not (.cmp .eq .W64 (.reg .r15) (.lit 226)))) label_21) :=
+    .cond (.and (.not (.cmp .ult .W64 (.reg .r15) (.lit 223)))
+      (.not (.cmp .eq .W64 (.reg .r15) (.lit 223)))) label_21) :=
   run_b13.trans (by rw [after_eq run_b13])
 public theorem ok_b13 : MidOk 208 8 slots (after b13 tS) = true ∧
     (∀ w ∈ (after b13 tS).mem, w.r = 1 ∧ 376 ≤ w.off ∧ w.off + w.n ≤ 384) ∧
@@ -281,7 +281,7 @@ public theorem ok_b14 : MidOk 208 8 slots (after b14 regS) = true ∧
 public theorem exit_b15 : exec b15 regS = some (after b15 regS, .fall) :=
   run_b15.trans (by rw [after_eq run_b15])
 public theorem ok_b15 : MidOk 208 8 slots (after b15 regS) = true ∧ (after b15 regS).mem = [] ∧
-    RegsAre (after b15 regS) [(.r8, .lit 0), (.r14, .lit 227)] [.rsp] = true := by
+    RegsAre (after b15 regS) [(.r8, .lit 0), (.r14, .lit 224)] [.rsp] = true := by
   decide +kernel
 public theorem exit_b16 : exec b16 posS = some (after b16 posS,
     .call NativeRustcVmX64.Vm.Keccak256WordsOfQueryOpenings.entryLabel) :=
@@ -316,11 +316,11 @@ public theorem exit_b19 : exec b19 regS = some (after b19 regS, .fall) :=
   run_b19.trans (by rw [after_eq run_b19])
 public theorem ok_b19 : MidOk 208 8 slots (after b19 regS) = true ∧ (after b19 regS).mem = [] ∧
     RegsAre (after b19 regS) [(.rcx, .load 0 16 8), (.rdi, .load 0 24 8), (.r12, .lit 0),
-      (.r14, .bin .add .W64 (.reg .rbx) (.lit 1808)),
-      (.r15, .bin .add .W64 (.reg .rbx) (.lit 10848))] [.rsp] = true := by
+      (.r14, .bin .add .W64 (.reg .rbx) (.lit 1784)),
+      (.r15, .bin .add .W64 (.reg .rbx) (.lit 10704))] [.rsp] = true := by
   decide +kernel
 public theorem exit_b20 : exec b20 regS = some (after b20 regS,
-    .cond (.not (.cmp .ult .W64 (.reg .rdx) (.lit 227))) label_21) :=
+    .cond (.not (.cmp .ult .W64 (.reg .rdx) (.lit 224))) label_21) :=
   run_b20.trans (by rw [after_eq run_b20])
 public theorem ok_b20 : MidOk 208 8 slots (after b20 regS) = true ∧ (after b20 regS).mem = [] ∧
     RegsAre (after b20 regS) [] [.rsp] = true := by
@@ -346,7 +346,7 @@ public theorem ok_b23 : MidOk 208 8 slots (after b23 regS) = true ∧ (after b23
     RegsAre (after b23 regS) [(.r12, .bin .add .W64 (.reg .r12) (.lit 1))] [.rsp] = true := by
   decide +kernel
 public theorem exit_b24 : exec b24 regS = some (after b24 regS,
-    .cond (.or (.cmp .ult .W64 (.reg .rdx) (.lit 226)) (.cmp .eq .W64 (.reg .rdx) (.lit 226)))
+    .cond (.or (.cmp .ult .W64 (.reg .rdx) (.lit 223)) (.cmp .eq .W64 (.reg .rdx) (.lit 223)))
       label_24) :=
   run_b24.trans (by rw [after_eq run_b24])
 public theorem ok_b24 : MidOk 208 8 slots (after b24 regS) = true ∧ (after b24 regS).mem = [] ∧

@@ -176,14 +176,14 @@ theorem weights_ts [Labels] {a : NativeRustcVm.Region} {s s' : TState} {c : Kecc
   · unfold wLocal at hw
     rw [hbase, hsb] at hw
     refine ⟨fun hp ↦ ?_, chg_not_ro hpre (r := a) (by simp) (Or.inl ?_)⟩
-    · change InRange (tA m) 728 p at hp
+    · change InRange (tA m) 784 p at hp
       rw [Sym.inRange_iff htn] at hp
       omega
     · rw [Sym.inRange_iff hstack, hsb, stack_eq]
       omega
   · rw [Sym.inRange_iff (by omega), hsa] at hw
     refine ⟨fun hp ↦ ?_, chg_not_ro hpre (r := a) (by simp) (Or.inr (Or.inr (Or.inr ?_)))⟩
-    · change InRange (tA m) 728 p at hp
+    · change InRange (tA m) 784 p at hp
       rw [Sym.inRange_iff htn] at hp
       omega
     · change InRange (lA m) 124416 p
@@ -191,7 +191,7 @@ theorem weights_ts [Labels] {a : NativeRustcVm.Region} {s s' : TState} {c : Kecc
       omega
   · rw [Sym.inRange_iff (by rw [ha]; omega), ha] at hw
     refine ⟨fun hp ↦ ?_, chg_not_ro hpre (r := a) (by simp) (Or.inl ?_)⟩
-    · change InRange (tA m) 728 p at hp
+    · change InRange (tA m) 784 p at hp
       rw [Sym.inRange_iff htn] at hp
       omega
     · rw [Sym.inRange_iff hstack, hsb, stack_eq]

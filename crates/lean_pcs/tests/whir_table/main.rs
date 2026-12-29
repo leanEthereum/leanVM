@@ -2,7 +2,13 @@
 //! (`formal/Spec/Schemes/LeanPcsVerifier.lean`), against the parameter search, and the Lean verifier's constants
 //! against the Rust one's.
 
+#[path = "../../../verifier/tests/support/formal_source.rs"]
+mod formal_source;
 mod search;
+#[path = "../../../verifier/tests/support/whir_code.rs"]
+mod whir_code;
+
+use formal_source::{lean_value, read_formal};
 
 use lean_pcs::{INITIAL_REDUCTION, LOG_INV_RATE, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, SUBSEQUENT_FOLD, config};
 
@@ -24,25 +30,14 @@ fn tables() -> [Vec<String>; 2] {
             .collect()
     };
     [
-        list(|lv| lv.queries.to_string()),
+        list(|lv| lv.level.queries.to_string()),
         list(|lv| lv.fold_grinding_bits.to_string()),
     ]
 }
 
-/// The value of the Lean verifier's definition that `head` starts, without whitespace.
-fn lean_value(source: &str, head: &str) -> String {
-    let at = source
-        .find(head)
-        .unwrap_or_else(|| panic!("`{head}` in the Lean verifier"));
-    let body = &source[at + head.len()..];
-    let value = &body[..body.find("\n\n").unwrap_or(body.len())];
-    value.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 #[test]
 fn lean_tables_match_the_search() {
-    let path = format!("{}/../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
-    let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    let source = read_formal(LEAN_VERIFIER);
     let [queries, fold_grinding_bits] = tables();
     for (head, rows) in [
         ("def queryTable : List (List Nat) :=", queries),
@@ -81,14 +76,14 @@ fn whir_query_table_matches_the_search() {
         assert_eq!(
             (config.queries, config.fold_grinding_bits),
             (
-                &column(|lv| lv.queries)[..],
+                &column(|lv| lv.level.queries)[..],
                 levels.iter().map(|lv| lv.fold_grinding_bits).collect()
             ),
             "log_n {log_n}: {stale}"
         );
         assert_eq!(
             (config.folds, config.log_inv_rates),
-            (column(|lv| lv.fold), column(|lv| lv.log_inv_rate)),
+            (column(|lv| lv.level.fold), column(|lv| lv.level.code.log_inv_rate)),
             "log_n {log_n}: the ladder differs from the search's"
         );
     }

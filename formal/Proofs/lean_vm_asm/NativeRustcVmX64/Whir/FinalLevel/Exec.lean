@@ -8,7 +8,7 @@ public meta import Bridge.NativeRustcVmX64.Code.Vm.FinalLevel
 /-!
 # The pinned x86-64 final level's symbolic blocks
 
-Region 0 starts 2256 bytes below the incoming stack pointer. It includes the saved registers,
+Region 0 starts 2336 bytes below the incoming stack pointer. It includes the saved registers,
 return address, and outgoing caller's three stack arguments. The body uses offset 8 as RSP;
 ordinary calls push the return address at offset 0. The row worker's sole stack argument uses the
 body's word at offset 8. `work` gives region 1 to the WHIR work area loaded from the last stack
@@ -22,27 +22,27 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 @[expose] public section
 
 abbrev slots : Slots :=
-  [(2248, .rbp), (2240, .r15), (2232, .r14), (2224, .r13), (2216, .r12), (2208, .rbx)]
+  [(2328, .rbp), (2320, .r15), (2312, .r14), (2304, .r13), (2296, .r12), (2288, .rbx)]
 
 /-- The prologue's `memset`, including the loader slot that resolves its target. -/
 def entryS : SState :=
-  (init [2288, 8] [(.rsp, .ptr 0 2256)] [] []
+  (init [2368, 8] [(.rsp, .ptr 0 2336)] [] []
     [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
 
-def body : SState := init [2288] [(.rsp, .ptr 0 8)]
+def body : SState := init [2368] [(.rsp, .ptr 0 8)]
 
-def work : SState := init [2288, 35344] [(.rsp, .ptr 0 8)] [] [] [(.load 0 2280 8, 1, 0)]
+def work : SState := init [2368, 37824] [(.rsp, .ptr 0 8)] [] [] [(.load 0 2360 8, 1, 0)]
 
-def workDx : SState := init [2288, 35344] [(.rsp, .ptr 0 8), (.rdx, .ptr 1 0)]
+def workDx : SState := init [2368, 37824] [(.rsp, .ptr 0 8), (.rdx, .ptr 1 0)]
 
-def workSi : SState := init [2288, 35344] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
+def workSi : SState := init [2368, 37824] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]
 
 def copyS : SState :=
-  (init [2288, 8] [(.rsp, .ptr 0 8)] [] []
+  (init [2368, 8] [(.rsp, .ptr 0 8)] [] []
     [(.gotSlot "memcpy", 1, 0)]).withKnownBytes 1 0 8 (.label "memcpy")
 
 def zeroS : SState :=
-  (init [2288, 8] [(.rsp, .ptr 0 8)] [] []
+  (init [2368, 8] [(.rsp, .ptr 0 8)] [] []
     [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
 
 /-- The symbolic writes are all in region 0, within the given half-open frame ranges. -/
@@ -53,7 +53,7 @@ instance (rs : List (Nat × Nat)) (S : SState) : Decidable (Wr rs S) := by
   unfold Wr
   infer_instance
 
-def glueS : SState := init [2288, 2576] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
+def glueS : SState := init [2368, 2600] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
 
 end
 

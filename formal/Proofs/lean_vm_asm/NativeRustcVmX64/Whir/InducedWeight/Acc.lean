@@ -112,7 +112,7 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
   have kc (o n : Nat) (hle : o + n ≤ F + 8) (ha : 152 + 24 ≤ o ∨ o + n ≤ 152) :=
     keepCall hS hsp mul_le (o := o) (l := n) (by decide) (by decide) hle ha hs
   have fixed2 := h.fixed.keep hfr2 ((keep 64 48 (by decide) (by decide)).trans (kc 64 48 (by decide) (by decide)))
-    ((keep 728 504 (by decide) (by decide)).trans (kc 728 504 (by decide) (by decide)))
+    ((keep 760 536 (by decide) (by decide)).trans (kc 760 536 (by decide) (by decide)))
   have rptr : reg s2.data .r15 = off (reg m .rdx) (8 * (j + 1)) := (hsv.1 .r15 rfl).trans hr15
   have r13 := (hsv.1 .r13 rfl).trans hf0
   have r12 := (hsv.1 .r12 rfl).trans hf1
@@ -131,7 +131,7 @@ theorem accumulate (hp : Placed code k) (hmul : MulSpec) (p : Pre m) {st : Machi
           exact ⟨hh.1, .inl (hh.2.trans h40)⟩)
   have hf3 : Fr m s3.data := stepWrite hS hfr2 hfr2.mid_match hm3 hwf2 rfl rfl
     (by decide +kernel) (by decide +kernel)
-  have fixed3 := fixed2.keep hf3 (keep3 64 48 (by decide) (by decide)) (keep3 728 504 (by decide) (by decide))
+  have fixed3 := fixed2.keep hf3 (keep3 64 48 (by decide) (by decide)) (keep3 760 536 (by decide) (by decide))
   have cmp : (SBool.cmp .eq .W64 (.reg .r15) (.load 0 88 8)).eval e2 = decide (j + 1 = (qs m).size) := by
     simp only [SBool.eval, CmpOp.apply, low_W64, eval_reg, eval_load, load2 fixed2.endPtr]
     change (reg s2.data .r15 == off (reg m .rdx) (8 * (qs m).size)) = _

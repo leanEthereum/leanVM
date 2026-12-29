@@ -61,7 +61,7 @@ theorem kc_exactFree : ExactFreeG fn_idx% «keccak_claims» :=
 theorem loop0_exactFree : ExactFreeG fn_idx% «verify_sub_loop0» :=
   exactFreeG_of (j := idx% «verify_sub_loop0») (by decide +kernel)
 
-theorem spf_exactFree {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) : ExactFreeG (spfName μ) := by
+theorem spf_exactFree {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) : ExactFreeG (spfName μ) := by
   interval_cases μ
   · exact exactFreeG_of (j := idx% «squeeze_point_from__L20») (by decide +kernel)
   · exact exactFreeG_of (j := idx% «squeeze_point_from__L21») (by decide +kernel)
@@ -74,6 +74,8 @@ theorem spf_exactFree {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) : ExactFreeG 
   · exact exactFreeG_of (j := idx% «squeeze_point_from__L28») (by decide +kernel)
   · exact exactFreeG_of (j := idx% «squeeze_point_from__L29») (by decide +kernel)
   · exact exactFreeG_of (j := idx% «squeeze_point_from__L30») (by decide +kernel)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L31») (by decide +kernel)
+  · exact exactFreeG_of (j := idx% «squeeze_point_from__L32») (by decide +kernel)
 
 /-! ## The honest child's facts -/
 
@@ -81,9 +83,9 @@ theorem spf_exactFree {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) : ExactFreeG 
 the bus depth's range and its value, the stack's total, the bus challenges' state with nothing pending,
 the ring map's target and its two inputs' lengths. -/
 structure VsRunFacts {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) : Prop where
-  hd : 20 ≤ S.d ∧ S.d ≤ 31
+  hd : 20 ≤ S.d ∧ S.d ≤ 32
   hdE : S.d = log2Ceil S.pushT
-  hst : Tables.stackTotal S.kappas ≤ 2 ^ 30
+  hst : Tables.stackTotal S.kappas ≤ 2 ^ 32
   hs3 : S.s3.pend = []
   hring : S.rs.1 = ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)
   hsl : S.kc.2.2.length = 64
@@ -116,7 +118,7 @@ theorem lceL0_kidE (hκ : 6 ≤ κ) :
       (fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» + 2 * fs fn_idx% «assert_small_g_power») ExE := by
   have hd := H.hd
   have hdE := H.hdE
-  have hP : S.pushT ≤ 2 ^ 31 := log2Ceil_le_iff.mp (show log2Ceil S.pushT ≤ 31 by omega)
+  have hP : S.pushT ≤ 2 ^ 32 := log2Ceil_le_iff.mp (show log2Ceil S.pushT ≤ 32 by omega)
   exact fun _ ↦ ⟨fun _ ↦ log2_L0_completeAtBE κ hκ S.pushT sqE (lt_of_le_of_lt hP (by norm_num))
     (show max 0 (log2Ceil S.pushT) < 34 by omega), fun h ↦ nomatch h⟩
 
@@ -125,7 +127,7 @@ theorem lceL16_kidE (hκ : 6 ≤ κ) :
     KidOk fs cert κ ((S.kids bs sqE a Q).getD 4 noKid)
       (fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» + 2 * fs fn_idx% «assert_small_g_power») ExE := by
   have hst := H.hst
-  have hl : log2Ceil (Tables.stackTotal S.kappas) ≤ 30 := log2Ceil_le_iff.mpr hst
+  have hl : log2Ceil (Tables.stackTotal S.kappas) ≤ 32 := log2Ceil_le_iff.mpr hst
   exact fun _ ↦ ⟨fun _ ↦ log2_L16_completeAtBE κ hκ _ sqE (lt_of_le_of_lt hst (by norm_num)) (by omega),
     fun h ↦ nomatch h⟩
 
@@ -153,7 +155,7 @@ omit H in
 /-- **5, 8, 9**: `KidsA`'s callees by exact trees. -/
 theorem spf_kidE (hfit : Lift.RunsFit fs cert) :
     KidOk fs cert κ ((S.kids bs sqE a Q).getD 5 noKid) (fs (spfName S.μs)) ExE :=
-  (S.spf_kidOk hfit κ bs sqE a Q).exact fun _ ↦ .free (spf_exactFree S.hmu20 S.hmu30)
+  (S.spf_kidOk hfit κ bs sqE a Q).exact fun _ ↦ .free (spf_exactFree S.hmu20 S.hmu32)
 
 omit H in
 theorem rho_kidE {Krho : ℕ}

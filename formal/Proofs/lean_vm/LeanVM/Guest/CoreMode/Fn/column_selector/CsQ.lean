@@ -36,7 +36,7 @@ power of `g` naming an arm. `csQ_all`: at every honest instance of `column_selec
 only caller is `check_opening_terminal` (`Res.termCallers_all`), whose calls are its selector blocks'
 dispatches (`B1.VerifySub.term_callSF`); with `TermFront` there (`termQ_all`), the block's `g^κ` is
 `g` to its column's `κ` (`committedKappas_columnKappas`), the dispatch picks that `κ`, and the offset
-is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2^κ`.
+is the column's `stackOffsets` entry (`PCtx`), below `2^32` and a multiple of `2^κ`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -96,17 +96,17 @@ theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «che
     [(none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "s23#2")], [.n (val% «check_opening_terminal» "s23#0")]),
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "lam_pow@149"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
         List (Option V × FnId × List V × List V)).all
-      (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
+      (fun t ↦ (List.range 32).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
 
-theorem main_not_cs : (List.range 31).all (fun κ ↦ fn_idx% «main» != Tables.lName B1.columnSelectorS κ) = true := by
+theorem main_not_cs : (List.range 32).all (fun κ ↦ fn_idx% «main» != Tables.lName B1.columnSelectorS κ) = true := by
   decide +kernel
 
-theorem lName_cs_inj : (List.range 31).all (fun a ↦ (List.range 31).all fun b ↦
+theorem lName_cs_inj : (List.range 32).all (fun a ↦ (List.range 32).all fun b ↦
     Tables.lName B1.columnSelectorS a != Tables.lName B1.columnSelectorS b || a == b) = true := by
   decide +kernel
 
-theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
+theorem cs_not_loop {κ : ℕ} (hκ : κ < 32) {fn : Fn}
     (hf : coreProgram.find? (Tables.lName B1.columnSelectorS κ) = some fn) : fn.loop = false := by
   obtain ⟨fn', hf', -, hb⟩ := Tables.csFound hκ
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -118,7 +118,7 @@ theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} (hc : c < Tabl
     {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (selBlockT c) True kret) :
     LoadHolds rd (σ (.n (val% «check_opening_terminal» "col_offsets"))) c (σ (.n (selStart c))) ∧
       σ (.n (selKap c).2.1) = σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c ∧
-      (∃ j < 31, σ (.n (selKap c).2.1) = ofK (addressOfIndex j)) ∧
+      (∃ j < 32, σ (.n (selKap c).2.1) = ofK (addressOfIndex j)) ∧
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 := by
   obtain ⟨hs, ha⟩ := VerifySub.colT_eq hc
   have hadj := (VerifySub.colT_bounds hc).2

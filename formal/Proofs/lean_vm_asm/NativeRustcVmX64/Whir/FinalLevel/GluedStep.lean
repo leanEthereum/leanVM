@@ -64,14 +64,14 @@ theorem glued_same {d d' : Mem 64} {p : BitVec 64} {g : GluedClaimW}
     (hs : Same d d' p gluedBytes) (h : GluedAt d p g) : GluedAt d' p g := by
   refine ⟨NativeRustcVm.Layout.EWAt.of_same h.1 hs (by decide), h.2.1,
     NativeRustcVm.Layout.WordAt.of_same h.2.2.1 (hs.sub (o := 24) (k := 8) (by decide)) le_rfl,
-    NativeRustcVm.Layout.BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 728) (by decide)) (by decide), ?_⟩
+    NativeRustcVm.Layout.BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 776) (by decide)) (by decide), ?_⟩
   obtain ⟨hc, hw, hq⟩ := h.2.2.2.2
-  refine ⟨hc, NativeRustcVm.Layout.WordAt.of_same hw (hs.sub (o := 760) (k := 8) (by decide)) le_rfl, ?_⟩
-  have he : off (off p 760) 8 = off p 768 := off_off ..
-  change NativeRustcVm.WordsAt d (off (off p 760) 8) g.queries.toList at hq
-  change NativeRustcVm.WordsAt d' (off (off p 760) 8) g.queries.toList
+  refine ⟨hc, NativeRustcVm.Layout.WordAt.of_same hw (hs.sub (o := 808) (k := 8) (by decide)) le_rfl, ?_⟩
+  have he : off (off p 808) 8 = off p 816 := off_off ..
+  change NativeRustcVm.WordsAt d (off (off p 808) 8) g.queries.toList at hq
+  change NativeRustcVm.WordsAt d' (off (off p 808) 8) g.queries.toList
   rw [he] at hq ⊢
-  exact NativeRustcVm.Layout.BytesAt.of_same hq (hs.sub (o := 768) (k := 1808) (by decide))
+  exact NativeRustcVm.Layout.BytesAt.of_same hq (hs.sub (o := 816) (k := 1784) (by decide))
     (by rw [NativeRustcVm.length_wordsBytes]; unfold queryCap at hc; omega)
 
 theorem TermClaim.congr {m d d' : MachineData} {w : WhirStateW} {claim : EW}
@@ -86,14 +86,14 @@ theorem TermClaim.call {m d d' : MachineData} {w : WhirStateW} {claim : EW} {lo 
 
 theorem TermClaim.block [Labels] {m d d' : MachineData} {w : WhirStateW} {claim : EW}
     (I : TermClaim m d w claim) {S : SState} {ret : BitVec 64} {rs : List (BitVec 64 × Nat)}
-    (wf : (argEnv m d 2256 24 rs (fun _ ↦ 0) ret).WF)
-    (hm : Match (argEnv m d 2256 24 rs (fun _ ↦ 0) ret) S d')
+    (wf : (argEnv m d 2336 24 rs (fun _ ↦ 0) ret).WF)
+    (hm : Match (argEnv m d 2336 24 rs (fun _ ↦ 0) ret) S d')
     (hin : writesIn S = true) {ranges : List (Nat × Nat)} (hW : Wr ranges S)
     (hmiss : ∀ o ∈ [32, 40, 112, 120], ∀ p ∈ ranges, p.2 ≤ o ∨ o + 8 ≤ p.1) :
     TermClaim m d' w claim := by
   have keep {o : Nat} {v : UInt64} (ho : o ∈ [32, 40, 112, 120])
       (hw : WordAt d.dmem (loc m o) v) : WordAt d'.dmem (loc m o) v := by
-    have hb : o + 8 ≤ 2288 := by simp at ho; omega
+    have hb : o + 8 ≤ 2368 := by simp at ho; omega
     exact bytes_blk wf hm hin hW (by rw [NativeRustcVm.length_wordBytes]; exact hb)
       (by simp only [NativeRustcVm.length_wordBytes]; exact hmiss o ho) hw
   exact ⟨keep (by simp) I.c0, keep (by simp) I.c1, keep (by simp) I.c2, keep (by simp) I.tailPtr⟩
@@ -129,22 +129,22 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
   let low := 32 + 24 * g.foldStart
   have foldCap : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
   have psize : P.size = w.alphas.size + mu m := by simp [P, T.tailSize]
-  have maxP : P.size ≤ 30 := psize.symm ▸ c.alphas
+  have maxP : P.size ≤ 32 := psize.symm ▸ c.alphas
   have maxG : g.foldStart ≤ w.alphas.size := c.glued g (Array.getElem_mem hi)
   have hgP : g.foldStart ≤ P.size := by omega
   have zlen : z.toList.length = P.size - g.foldStart := by simp [z]
   have dbound : glueOff i + gluedBytes ≤ whirBytes := by
     have hm := T.gluedLe
-    change w.glued.size ≤ 5 at hm
-    change 760 + 2576 * i + 2576 ≤ 35344
+    change w.glued.size ≤ 6 at hm
+    change 808 + 2600 * i + 2600 ≤ 37824
     omega
-  have dstart : glueOff i < whirBytes := by have : gluedBytes = 2576 := rfl; omega
+  have dstart : glueOff i < whirBytes := by have : gluedBytes = 2600 := rfl; omega
   have zbound : low + 24 * z.toList.length ≤ whirBytes := by rw [zlen]; unfold low whirBytes; omega
   have zstart : low < whirBytes := by unfold low whirBytes; omega
   have hpw := c.geo.pW
   have hpS := c.geo.pS
   have haddr := NativeRustcVm.toNat_add_ofNat (a := pA m) (i := glueOff i) (by unfold whirBytes at dstart; omega)
-  let E31 := argEnv m st.data 2256 24 [(glueAddr m i, gluedBytes)] (fun _ ↦ 0) 0
+  let E31 := argEnv m st.data 2336 24 [(glueAddr m i, gluedBytes)] (fun _ ↦ 0) 0
   have wf31 : E31.WF := c.wf1 I.live.fr.frame.kept
     (Mapped.keeps (NativeRustcVm.Mapped.sub c.pout.1.1 dbound) I.live.fr.frame.kept)
     (NativeRustcVm.NoWrap.sub c.pout.1.2.1 dbound) (by
@@ -177,7 +177,7 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
     change (reg st.data .rbp - E31.load 1 24 8).toNat = _
     rw [loadStart, BitVec.toNat_sub_of_le (by rw [BitVec.le_def, nfold, I.live.pointLen]; exact hgP),
       I.live.pointLen, nfold, zlen]
-  let E32 := argEnv m u.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b32Offset + b32.length)).toBitVec
+  let E32 := argEnv m u.data 2336 24 [] (fun _ ↦ 0) (Host.addrOf (k + b32Offset + b32.length)).toBitVec
   have wf32 : E32.WF := c.wf0 fru.frame.kept
   refine exec_at (infix_of b32_in_code (by simp [b32]) hp) run_b32 wf32 (fun _ _ ↦ rfl) pc32 (match_body fru)
     fun v hv pcv ↦ ?_
@@ -198,14 +198,14 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
     exact off_off (pA m) 32 (24 * g.foldStart)
   have e3 : (reg v.data .rcx).toNat = z.toList.length := (congrArg BitVec.toNat (hv.regs .rcx _ rfl)).trans urcx
   have win := glued_same (work.sub (o := glueOff i) (k := gluedBytes) dbound) (T.glued i hi)
-  have pbuf := NativeRustcVm.Layout.BufEWAt.of_same T.point (work.sub (o := 24) (k := 728) (by decide)) (by decide)
+  have pbuf := NativeRustcVm.Layout.BufEWAt.of_same T.point (work.sub (o := 24) (k := 776) (by decide)) (by decide)
   have pwords : EWsAt v.data.dmem (off (pA m) 32) P.toList := by
     have hp := pbuf.2.2
     change EWsAt _ (off (off (pA m) 24) 8) P.toList at hp
     rw [off_off] at hp
     exact hp
   have zin : EWsAt v.data.dmem (off (pA m) low) z.toList := terminalSlice (m := m) (xs := P) pwords g.foldStart P.size
-  have hle : 2256 + gluedEvalStack ≤ finalLevelStack := by decide
+  have hle : 2336 + gluedEvalStack ≤ finalLevelStack := by decide
   have hpre : GluedEvalPre g v.data := by
     rw [GluedEvalPre, e0, e1, e2]
     refine ⟨(c.sctx (by decide)).stackOk (c.at_call (by decide) fr) hle, win, c.workSlice fr hle dstart dbound,
@@ -236,7 +236,7 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
     ((hsv.1 .rbx rfl).trans ((hv.regs .rbx _ rfl).trans J.residual))
     ((congrArg BitVec.toNat ((hsv.1 .rbp rfl).trans (hv.regs .rbp _ rfl))).trans J.pointLen)
     (c.ts_call (by decide) fr hle hsv (fun _ h ↦ c.loc_not_t (by decide) h) ch hts)
-    (by decide : 48 + 32 ≤ 80 ∨ 136 ≤ 48 ∧ 48 + 32 ≤ 936)
+    (by decide : 48 + 32 ≤ 80 ∨ 136 ≤ 48 ∧ 48 + 32 ≤ 984)
   refine (terminal_tag hp c b33_in_code rfl (run_b33.trans (by rw [after_eq run_b33]))
     (by decide +kernel) fr' (pc'.trans (by rw [Nat.add_assoc]; rfl)) out.1).bind fun y ⟨kr, hd, pc⟩ ↦ ?_
   have keepR (r : Reg64) (hr : calleeSaved r = true) : reg y.data r = reg st.data r := by
@@ -257,12 +257,12 @@ private theorem glueCall (hp : Placed code k) (c : Ctx a s level ba b w rounds m
   · have hval := out.2; rw [off_off] at hval; exact hd ▸ hval
 
 omit [Host] in
-private theorem count_nonzero {n i : Nat} (hs : n ≤ 5) (hi : i + 1 < n)
-    (hz : 2576 * (n - (i + 1)) % (2 ^ 64) = 0) : False := by
-  have hb : n - (i + 1) ≤ 5 := (Nat.sub_le ..).trans hs
-  have cap : 2576 * (n - (i + 1)) < 18446744073709551616 :=
-    (Nat.mul_le_mul_left 2576 hb).trans_lt (by decide)
-  change 2576 * (n - (i + 1)) % 18446744073709551616 = 0 at hz
+private theorem count_nonzero {n i : Nat} (hs : n ≤ 6) (hi : i + 1 < n)
+    (hz : 2600 * (n - (i + 1)) % (2 ^ 64) = 0) : False := by
+  have hb : n - (i + 1) ≤ 6 := (Nat.sub_le ..).trans hs
+  have cap : 2600 * (n - (i + 1)) < 18446744073709551616 :=
+    (Nat.mul_le_mul_left 2600 hb).trans_lt (by decide)
+  change 2600 * (n - (i + 1)) % 18446744073709551616 = 0 at hz
   rw [Nat.mod_eq_of_lt cap] at hz
   exact (Nat.ne_of_gt (Nat.mul_pos (by decide) (Nat.sub_pos_of_lt hi))) hz
 
@@ -281,7 +281,7 @@ theorem gstep (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
       Eventually (step1 Host.exe) R v) : Eventually (step1 Host.exe) R st := by
   refine glueCall hp c hge T hi pc31 I fun u pc34 J valueAt ↦ ?_
   let value := glueValue w tail w.glued[i]
-  let E := argEnv m u.data 2256 24 [] (fun _ ↦ 0) 0
+  let E := argEnv m u.data 2336 24 [] (fun _ ↦ 0) 0
   have wf : E.WF := c.wf0 J.live.fr.frame.kept
   refine exec_at (infix_of b34_in_code (by simp [b34]) hp) run_b34 wf nofun pc34 (match_body J.live.fr)
     fun v hv pcv ↦ ?_
@@ -294,7 +294,7 @@ theorem gstep (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   have e2 : E.load 0 72 8 = value.c2.toBitVec := load_ofMachine rfl w2
   have old0 : E.load 0 24 8 = weight.c0.toBitVec := load_ofMachine rfl J.acc0
   have accum : WordAt v.data.dmem (loc m 24) (weight + value).c0 := by
-    have hw := wordAt_write hv (r := 0) (o := 24) (sz := 2288)
+    have hw := wordAt_write hv (r := 0) (o := 24) (sz := 2368)
       (v := .bin .xor .W64 (.load 0 24 8) (.load 0 56 8)) rfl (by decide) (by decide +kernel)
     have he : (Sym.bin .xor .W64 (.load 0 24 8) (.load 0 56 8)).eval E = (weight + value).c0.toBitVec := by
       simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, old0, e0]
@@ -314,35 +314,35 @@ theorem gstep (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   have ptr : reg v.data .r15 = glueAddr m (i + 1) := by
     change v.data.regs.get64 .r15 = _
     rw [hv.regs .r15 _ rfl]
-    change 2576#64 + reg u.data .r15 = _
-    rw [J.ptr, BitVec.add_comm 2576#64]
-    change off (off (pA m) (glueOff i)) 2576 = _
+    change 2600#64 + reg u.data .r15 = _
+    rw [J.ptr, BitVec.add_comm 2600#64]
+    change off (off (pA m) (glueOff i)) 2600 = _
     rw [off_off]
     apply congrArg (off (pA m))
-    change 760 + 2576 * i + 2576 = 760 + 2576 * (i + 1)
+    change 808 + 2600 * i + 2600 = 808 + 2600 * (i + 1)
     rw [Nat.mul_succ, Nat.add_assoc]
-  have sz : w.glued.size ≤ 5 := T.gluedLe
-  have reduce : (18446744073709549040#64 : BitVec 64) + reg u.data .r12 =
+  have sz : w.glued.size ≤ 6 := T.gluedLe
+  have reduce : (18446744073709549016#64 : BitVec 64) + reg u.data .r12 =
       BitVec.ofNat 64 (gluedBytes * (w.glued.size - (i + 1))) := by
     rw [J.count, ← BitVec.ofNat_add]
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_ofNat]
-    change (18446744073709549040 + 2576 * (w.glued.size - i)) % (2 ^ 64) =
-      2576 * (w.glued.size - (i + 1)) % (2 ^ 64)
+    change (18446744073709549016 + 2600 * (w.glued.size - i)) % (2 ^ 64) =
+      2600 * (w.glued.size - (i + 1)) % (2 ^ 64)
     omega
   have count : reg v.data .r12 = BitVec.ofNat 64 (gluedBytes * (w.glued.size - (i + 1))) :=
     (hv.regs .r12 _ rfl).trans reduce
   have test : SBool.eval E (.not (.cmp .eq .W64
-      (.bin .add .W64 (.lit 18446744073709549040) (.reg .r12)) (.lit 0))) = decide (i + 1 < w.glued.size) := by
+      (.bin .add .W64 (.lit 18446744073709549016) (.reg .r12)) (.lit 0))) = decide (i + 1 < w.glued.size) := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
-    rw [show (18446744073709549040#64 : BitVec 64) + E.regs .r12 = _ from reduce]
+    rw [show (18446744073709549016#64 : BitVec 64) + E.regs .r12 = _ from reduce]
     by_cases h : i + 1 < w.glued.size
     · rw [decide_eq_true h]
       have hn : (BitVec.ofNat 64 (gluedBytes * (w.glued.size - (i + 1)))) ≠ 0#64 := by
         intro he
         have hn := congrArg BitVec.toNat he
         rw [BitVec.toNat_ofNat] at hn
-        change (2576 * (w.glued.size - (i + 1))) % (2 ^ 64) = 0 at hn
+        change (2600 * (w.glued.size - (i + 1))) % (2 ^ 64) = 0 at hn
         exact count_nonzero sz h hn
       simp only [beq_eq_false_iff_ne.mpr hn, Bool.not_false]
     · rw [decide_eq_false h, show w.glued.size - (i + 1) = 0 by omega]

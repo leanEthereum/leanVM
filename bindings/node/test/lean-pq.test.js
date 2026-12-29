@@ -230,6 +230,8 @@ test('rejects VRF slots outside the range and bad encodings', async () => {
 })
 
 // The words of seed `s` are `i + s`, and coordinate `j` of its point is the element `(j + s, 1, 2)`.
+const claimCount = (count) =>
+  `a leanPCS statement takes 1 to ${lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT} claims, got ${count}`
 const leanpcsWords = (s) => BigUint64Array.from({ length: 2 ** 16 }, (_, i) => BigInt(i + s))
 const leanpcsPoint = (s) => {
   const point = Buffer.alloc(16 * 24)
@@ -326,9 +328,10 @@ test('leanPCS rejects bad words, points, opening proofs and claims', async () =>
     assert.throws(() => lpq.leanpcsVerify(claim, o1), malformed)
     assert.throws(() => lpq.leanpcsStatement([claim]), malformed)
   }
-  assert.throws(() => lpq.leanpcsStatement([]), /a leanPCS statement takes 1 to 16 claims, got 0/)
-  assert.throws(() => lpq.leanpcsStatement(Array(17).fill(c1)), /a leanPCS statement takes 1 to 16 claims, got 17/)
-  assert.equal(lpq.leanpcsStatement(Array(16).fill(c1)).length, 40)
+  const max = lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT
+  assert.throws(() => lpq.leanpcsStatement([]), { message: claimCount(0) })
+  assert.throws(() => lpq.leanpcsStatement(Array(max + 1).fill(c1)), { message: claimCount(max + 1) })
+  assert.equal(lpq.leanpcsStatement(Array(max).fill(c1)).length, 40)
 })
 
 test('aggregates leanPCS opening proofs', async () => {
@@ -382,8 +385,8 @@ test('aggregation refuses bad leanPCS opening proofs before proving', async () =
   await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: [first, second, bad] }), {
     message: 'leanPCS opening proof 2 does not verify',
   })
-  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(17).fill(first) }), {
-    message: 'a leanPCS statement takes 1 to 16 claims, got 17',
+  await assert.rejects(lpq.aggregate({ leanpcsOpeningProofs: Array(lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1).fill(first) }), {
+    message: claimCount(lpq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1),
   })
   await assert.rejects(
     lpq.aggregate({ leanpcsOpeningProofs: [{ claim: first.claim.subarray(1), openingProof: first.openingProof }] }),

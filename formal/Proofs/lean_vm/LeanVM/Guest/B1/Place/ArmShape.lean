@@ -12,8 +12,11 @@ import LeanVM.Guest.B1.Place.ArmDataBody0
 import LeanVM.Guest.B1.Place.ArmDataBody1
 import LeanVM.Guest.B1.Place.ArmDataBody2
 import LeanVM.Guest.B1.Place.ArmDataBody3
+import LeanVM.Guest.B1.Place.ArmDataBody4
+import LeanVM.Guest.B1.Place.ArmDataBody5
 import LeanVM.Guest.B1.Place.ArmDataLv0
 import LeanVM.Guest.B1.Place.ArmDataLv1
+import LeanVM.Guest.B1.Place.ArmDataLv2
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Core.StmtsAppend
@@ -25,7 +28,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The arms' decided facts
 
-`armBody_ok`, `armLv_ok`: `BodyOk` and `LvFacts` (`ArmDataDefs`) at every arm `m < 11` and rate
+`armBody_ok`, `armLv_ok`: `BodyOk` and `LvFacts` (`ArmDataDefs`) at every arm `m < 13` and rate
 `ri < 4`, from the kernel's checks, one per arm, in modules of their own (`ArmDataBody{k}`,
 `ArmDataLv{k}`): one check of all the arms at once holds too much memory, and in one module they
 run one after another.
@@ -40,25 +43,25 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 /-- **Every arm's body has its decided facts at every rate** (a kernel check per arm: all at once
 hold too much memory). -/
-theorem armBody_ok {m : ℕ} (ri : ℕ) (hm : m < 11) : BodyOk (osCfgR m ri) := by
+theorem armBody_ok {m : ℕ} (ri : ℕ) (hm : m < 13) : BodyOk (osCfgR m ri) := by
   rw [bodyOk_rate]
   interval_cases m
   exacts [armBody_0, armBody_1, armBody_2, armBody_3, armBody_4, armBody_5, armBody_6, armBody_7,
-    armBody_8, armBody_9, armBody_10]
+    armBody_8, armBody_9, armBody_10, armBody_11, armBody_12]
 
-theorem armLv_all : ∀ m < 11, ∀ ri < 4, ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l := by
+theorem armLv_all : ∀ m < 13, ∀ ri < 4, ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l := by
   intro m hm
   interval_cases m
   exacts [armLv_0, armLv_1, armLv_2, armLv_3, armLv_4, armLv_5, armLv_6, armLv_7, armLv_8, armLv_9,
-    armLv_10]
+    armLv_10, armLv_11, armLv_12]
 
 /-- **Every arm's levels have their decided facts at every rate.** -/
-theorem armLv_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
+theorem armLv_ok {m ri : ℕ} (hm : m < 13) (hri : ri < 4) :
     ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l :=
   armLv_all m hm ri hri
 
 /-- **Every arm's positions fit before the queries' windows' pointers, at every rate.** -/
-theorem armPos_ok : ∀ m < 11, ∀ ri < 4, osPosTotal (osCfgR m ri) ≤ qWins := by decide +kernel
+theorem armPos_ok : ∀ m < 13, ∀ ri < 4, osPosTotal (osCfgR m ri) ≤ qWins := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Arm
@@ -416,7 +419,7 @@ theorem osArgsOk_free {m : ℕ} {f : FnId} {a : List E} (h1 : f ∉ osPosNames m
 
 /-- **The arm passes every callee the arguments `osArgsOk` asks**, at a valuation on the rate's selector with the
 helpers' dispatches at their honest values: `level_positions` its squeezes, the residuals their batches. -/
-theorem arm_argsOk {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
+theorem arm_argsOk {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {b0 : ℕ} {tabs : E} {own : List (List E)}
     {D : ℕ → OsLvData} {z : ℕ} (hHV : OsHelperVals (osCfgR m ri) b0 tabs own D z σ) :
     ∀ c' ∈ ((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ),

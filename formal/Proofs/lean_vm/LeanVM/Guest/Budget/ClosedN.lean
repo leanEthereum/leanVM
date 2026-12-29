@@ -2,7 +2,7 @@
   LeanVM.Guest.Budget.ClosedN
 
   The deployed budget with every number explicit: `verify_sub`'s words per child at its announced stack log, at the
-  guest's 11 opening arms (`deployedBvAt`: the kernel's `Count.vsFixed` and the generated table `Count.osCs`,
+  guest's opening arms (`deployedBvAt`: the kernel's `Count.vsFixed` and the generated table `Count.osCs`,
   `Count.vsBoundAt_eq`).
 -/
 
@@ -44,14 +44,14 @@ theorem deployedBudget_size_mono {Bvf Bvf' : ℕ → ℕ → ℕ} (u : End.Work)
   mainBudget_size_mono u h
 
 /-- **`verify_sub`'s words for a child of announced stack log `μ`** at the deployed instance:
-entry `μ - 20` for the guest's opening arms (`20 ≤ μ ≤ 30`, whatever the rate `1 ≤ r ≤ 4`); `0`
+entry `μ - 20` for the guest's opening arms (`20 ≤ μ ≤ 32`, whatever the rate `1 ≤ r ≤ 4`); `0`
 elsewhere, where no child of a node within `Limits`, its openings agreeing, is
 (`B1.Main.childShape_bounds`). -/
 noncomputable def deployedBvAt (μ r : ℕ) : ℕ :=
-  if 20 ≤ μ ∧ μ ≤ 30 ∧ 1 ≤ r ∧ r ≤ 4 then Count.vsFixed + Count.osCs.getD (μ - 20) 0 else 0
+  if 20 ≤ μ ∧ μ ≤ 32 ∧ 1 ≤ r ∧ r ≤ 4 then Count.vsFixed + Count.osCs.getD (μ - 20) 0 else 0
 
 /-- `verify_sub`'s bound at an opening arm is the table's. -/
-theorem vsBoundAt_eq_deployedBvAt {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem vsBoundAt_eq_deployedBvAt {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     B1.VerifySub.vsBoundAt Count.vsWordsOs B1.VerifySub.vkBound μ r = deployedBvAt μ r := by
   rw [Count.vsBoundAt_eq, Count.osC_getD (by omega)]
   unfold deployedBvAt
@@ -72,7 +72,7 @@ theorem deployedBvAt_le (μ r : ℕ) : deployedBvAt μ r ≤ deployedBvMax := by
   · exact Nat.zero_le _
 
 /-- `verify_sub`'s instructions of opcode `op` at its opening arms. -/
-noncomputable def childList (op : LeanVM.Parameters.Opcode) : List ℕ := (List.range 11).map fun m ↦ (Count.deployedInstrs op).childShape (m + 20) 1
+noncomputable def childList (op : LeanVM.Parameters.Opcode) : List ℕ := (List.range 13).map fun m ↦ (Count.deployedInstrs op).childShape (m + 20) 1
 
 /-- The largest of `verify_sub`'s instructions of each opcode over its opening arms (`Fits.childMax`). -/
 kernel_lit cmXor : ℕ := B1.lmax (childList .xor)

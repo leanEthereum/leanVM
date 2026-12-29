@@ -13,6 +13,7 @@ public import NativeRustcVmX64.Arrays.MultilinearEvalByOfMultilinearEval.Spec
 public import NativeRustcVmX64.Arrays.SumE
 public import NativeRustcVmX64.Arrays.SelectorPoint
 public import NativeRustcVmX64.Arrays.BufEW30Extend
+public import NativeRustcVmX64.Arrays.BufEW32Extend
 public import NativeRustcVmX64.Arrays.BufEW36Extend
 public import NativeRustcVmX64.Arrays.BufEW63Extend
 public import NativeRustcVmX64.Arrays.BufEW67Extend
@@ -27,7 +28,7 @@ The contracts (`NativeRustcVmX64.Spec.Arrays`) of rustc's array functions, met g
 `Arrays.ProdE.prodE_spec`, `Arrays.EqKernel.eqKernel_spec`,
 `Arrays.MleOfMultilinearEval.mleOfMultilinearEval_spec`; without callees
 `Arrays.SumE.sumE_spec`, `Arrays.SelectorPoint.selectorPoint_spec`, the `Buf::extend`s
-`Arrays.BufEW{30,36,63,67}Extend.bufEW{30,36,63,67}Extend_spec`. The build fails if an axiom
+`Arrays.BufEW{30,32,36,63,67}Extend.bufEW{30,32,36,63,67}Extend_spec`. The build fails if an axiom
 footprint grows beyond Lean's three standard axioms.
 -/
 
@@ -70,6 +71,10 @@ footprint grows beyond Lean's three standard axioms.
 /-- info: 'NativeRustcVmX64.Arrays.BufEW30Extend.bufEW30Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms NativeRustcVmX64.Arrays.BufEW30Extend.bufEW30Extend_spec
+
+/-- info: 'NativeRustcVmX64.Arrays.BufEW32Extend.bufEW32Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.Arrays.BufEW32Extend.bufEW32Extend_spec
 
 /-- info: 'NativeRustcVmX64.Arrays.BufEW36Extend.bufEW36Extend_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

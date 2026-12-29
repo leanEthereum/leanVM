@@ -16,7 +16,7 @@ The walk of the deferring verifier's skeleton over what a child's frame read (`s
 `Ram/Decoder/CompiledWalk.lean`) within its bound, on a skeleton that fits (`SkelFit`) and openings whose
 leaves have at most `128` words and positions below `2^64`, at most `512` in all
 (**`skelBytesK_price_le`**): `7000` an operation, `20000` a commitment, `60000` an opening's
-operation, and for the `N` openings read, `926000` each (its part of the pruned bytes: its row and
+operation, and for the `N` openings read, `946800` each (its part of the pruned bytes: its row and
 a sibling a level) and `1300·N²` for the scans that find each position's leaf and first opening.
 **`readOutK_price_le`**: a child's walk, its skeleton built from the bytecode's length.
 -/
@@ -53,23 +53,24 @@ def openCount (os : List (List Opening)) : ℕ := (os.map List.length).sum
 def OpeningsFit (os : List (List Opening)) : Prop :=
   ∀ phase ∈ os, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64
 
-/-- What the walk reads of the roots: heights at most `28`, rows at most `64`. -/
+/-- What the walk reads of the roots: heights at most `costHeight`, rows at most `64`. -/
 def RootsFit (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
-  ∀ x ∈ roots, x.2.1 ≤ 28 ∧ x.2.2.2 ≤ 64
+  ∀ x ∈ roots, x.2.1 ≤ Protocol.Verifier.costHeight ∧ x.2.2.2 ≤ 64
 
-/-- **A phase's pruned bytes put before the back**, against a root of height at most `28` and
-row at most `64`. -/
-theorem phasePruned_price_le {h r : ℕ} (hh : h ≤ 28) (hr : r ≤ 64) (phase : List Opening)
-    (hn : phase.length ≤ 512)
+/-- **A phase's pruned bytes put before the back**, against a root of height at most `costHeight`
+and row at most `64`. -/
+theorem phasePruned_price_le {h r : ℕ} (hh : h ≤ Protocol.Verifier.costHeight) (hr : r ≤ 64)
+    (phase : List Opening) (hn : phase.length ≤ 512)
     (hp : ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64) (acc : Bytes) :
     prunedKC.price h r phase acc ≤
-      phase.length * 926000 + phase.length * phase.length * 1300 + 20200 := by
+      phase.length * 946800 + phase.length * phase.length * 1300 + 21000 := by
+  rw [show Protocol.Verifier.costHeight = 30 from rfl] at hh
   have e1 := prunedK_price_le h r (by omega) (by omega) phase hn (fun o ho ↦ (hp o ho).2)
     (fun o ho ↦ (hp o ho).1) acc
   have h2 := Nat.mul_le_mul_left phase.length
-    (show phase.length * 1300 + 327500 + h * 10400 ≤ phase.length * 1300 + 618700 by omega)
-  have h3 : phase.length * (phase.length * 1300 + 618700) =
-      phase.length * phase.length * 1300 + phase.length * 618700 := by ring
+    (show phase.length * 1300 + 327500 + h * 10400 ≤ phase.length * 1300 + 639500 by omega)
+  have h3 : phase.length * (phase.length * 1300 + 639500) =
+      phase.length * phase.length * 1300 + phase.length * 639500 := by ring
   omega
 
 /-! ## The walk -/
@@ -80,7 +81,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
     roots.length + (commitShapes sk).length ≤ 64 → RootsFit roots → OpeningsFit os →
     openCount os ≤ 512 →
       skelBytesKC.price sk roots xs os acc ≤ sk.length * 7000 + (commitShapes sk).length * 20000 +
-        (queryShapes sk).length * 60000 + openCount os * 926000 +
+        (queryShapes sk).length * 60000 + openCount os * 946800 +
         openCount os * openCount os * 1300 + 100
   | [], roots, xs, os, acc, _, _, _, _, _ => by
     rw [skelBytesKC.price_eq]
@@ -184,7 +185,7 @@ theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : Openings
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
         skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
-      1064800000 + openCount r.openings * 926000 +
+      1065900000 + openCount r.openings * 946800 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars

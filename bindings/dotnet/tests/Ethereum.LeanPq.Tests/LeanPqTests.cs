@@ -249,7 +249,6 @@ public class LeanPqTests
         using Aggregate leaf = LeanPq.Aggregate([], [new SignedMessage(key.GetPublicKey(), message, key.Sign(message, 0))], []);
         Aggregate[] children = Enumerable.Repeat(leaf, 16).ToArray();
         using (LeanPq.Aggregate(children, [], [])) { }
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 25).ToArray(), [], []));
         Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 33).ToArray(), [], []));
     }
 

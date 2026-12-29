@@ -39,9 +39,9 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
     (ho : WordAt st.data.dmem (loc m 64) (.ofBitVec (reg m .rdi)))
     (hpnt : WordAt st.data.dmem (loc m 72) (.ofBitVec (reg m .r9)))
     (hl : WordAt st.data.dmem (loc m 104) (.ofBitVec (reg m .r8)))
-    (ht : PairsAt st.data.dmem (loc m 736) (tab m).toList) (htl : (tab m).size ≤ rootCap)
+    (ht : PairsAt st.data.dmem (loc m 768) (tab m).toList) (htl : (tab m).size ≤ rootCap)
     (hr12 : reg st.data .r12 = (tab m).size.toUInt64.toBitVec)
-    (hr14 : reg st.data .r14 = loc m 736) (hcnt : reg st.data .rbx = reg m .rcx)
+    (hr14 : reg st.data .r14 = loc m 768) (hcnt : reg st.data .rbx = reg m .rcx)
     (hq : reg st.data .r15 = reg m .rdx)
     (cont : ∀ s : MachineState, s.pc = Host.addrOf (k + b8Offset) → Outer m 0 s.data →
       Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
@@ -54,7 +54,7 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
     keepBlock hm1 hwf (rfl : (frameEnv m st.data F).regions[0]? = some (fb m, F + 8)) hle
       (after_eq run_b3 ▸ hw)
   have hf1 : Fr m s1.data := hf.of_write hf.mid_match hm1 hwf rfl (by decide +kernel)
-    (r := 0) rfl (by decide : 1232 ≤ F + 8) (by decide +kernel)
+    (r := 0) rfl (by decide : 1296 ≤ F + 8) (by decide +kernel)
     (fun _ h ↦ .inr (inRange_frame hS frame_le (by decide) h))
     (fun q hq i hi ↦ by
       rw [addr_add]
@@ -92,22 +92,22 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
         BitVec.and_self, hb, Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b3_next] at hp1
       exact hp1
     have htabn : (tab m).size.toUInt64.toBitVec.toNat = (tab m).size := by
-      rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 31 at htl; omega)]
-    have htb1 : BufPairsAt s1.data.dmem (loc m 728) rootCap (tab m).toList := by
+      rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 33 at htl; omega)]
+    have htb1 : BufPairsAt s1.data.dmem (loc m 760) rootCap (tab m).toList := by
       refine ⟨by simpa only [Array.length_toList] using htl, ?_, ?_⟩
       · rw [Array.length_toList]
-        have h := wordAt_of_write hm1 (r := 0) (o := 728) (b := fb m) (sz := F + 8) rfl (by decide)
+        have h := wordAt_of_write hm1 (r := 0) (o := 760) (b := fb m) (sz := F + 8) rfl (by decide)
           (v := .reg .r12) (by decide +kernel)
         change WordAt _ _ (.ofBitVec (reg st.data .r12)) at h
         rwa [hr12, UInt64.ofBitVec_toBitVec] at h
-      · rw [show off (loc m 728) 8 = loc m 736 from addr_add _ 728 8]
+      · rw [show off (loc m 760) 8 = loc m 768 from addr_add _ 760 8]
         intro i hi
-        rw [keep1 (o := 736) (n := 496) (by decide) (by decide +kernel) i (by
+        rw [keep1 (o := 768) (n := 528) (by decide) (by decide +kernel) i (by
           have he : (NativeRustcVm.Whir.pairWords (tab m).toList).length = 2 * (tab m).size := by
             simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm]
           have := NativeRustcVm.length_wordsBytes (pairWords (tab m).toList)
           change i < ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length at hi
-          change (tab m).size ≤ 31 at htl
+          change (tab m).size ≤ 33 at htl
           omega)]
         exact ht i hi
     have hpow1 : EWAt s1.data.dmem (loc m 16) (1 : EW) :=
@@ -120,7 +120,7 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
       rw [show b8Offset = label_6Offset from rfl]
       simpa only [PcOk, hp.label label_6_at] using hp2
     have hf2 : Fr m s2.data := hf1.of_write hf1.mid_match hm2 hwf1 rfl (by decide +kernel)
-      (r := 0) rfl (by decide : 1232 ≤ F + 8) (by decide +kernel)
+      (r := 0) rfl (by decide : 1296 ≤ F + 8) (by decide +kernel)
       (fun _ h ↦ .inr (inRange_frame hS frame_le (by decide) h))
       (fun q hq i hi ↦ by
         rw [addr_add]
@@ -134,19 +134,19 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
       keepBlock hm2 hwf1 (rfl : (frameEnv m s1.data F).regions[0]? = some (fb m, F + 8)) hle
         (after_eq run_b4 ▸ hw)
     have hR12 : reg s1.data .r12 = (tab m).size.toUInt64.toBitVec := (hm1.regs .r12 _ rfl).trans hr12
-    have hR14 : reg s1.data .r14 = loc m 736 := (hm1.regs .r14 _ rfl).trans hr14
+    have hR14 : reg s1.data .r14 = loc m 768 := (hm1.regs .r14 _ rfl).trans hr14
     have hR15 : reg s1.data .r15 = reg m .rdx := (hm1.regs .r15 _ rfl).trans hq
     have hRBX : reg s1.data .rbx = reg m .rcx := (hm1.regs .rbx _ rfl).trans hcnt
-    have hlt : (tab m).size.toUInt64.toBitVec.ult 32#64 = true := by
-      rw [ult_ofNat (by decide : 32 < 2 ^ 64), htabn, decide_eq_true_eq]
+    have hlt : (tab m).size.toUInt64.toBitVec.ult 34#64 = true := by
+      rw [ult_ofNat (by decide : 34 < 2 ^ 64), htabn, decide_eq_true_eq]
       exact Nat.lt_succ_of_le htl
     have hdx : reg s2.data .rdx = (tab m).size.toUInt64.toBitVec := by
       refine (hm2.regs .rdx _ rfl).trans ?_
       simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, show (frameEnv m s1.data F).regs .r12 = _ from hR12,
         hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    have hptr : WordAt s2.data.dmem (loc m 80) (.ofBitVec (loc m 736)) := by
+    have hptr : WordAt s2.data.dmem (loc m 80) (.ofBitVec (loc m 768)) := by
       have h := wordAt_of_write hm2 (r := 0) (o := 80) (b := fb m) (sz := F + 8) rfl (by decide)
-        (v := .ite (.cmp .ult .W64 (.reg .r12) (.lit 32)) (.reg .r14) (.lit 8)) (by decide +kernel)
+        (v := .ite (.cmp .ult .W64 (.reg .r12) (.lit 34)) (.reg .r14) (.lit 8)) (by decide +kernel)
       simpa only [Sym.eval, SBool.eval, CmpOp.apply, low_W64,
         show (frameEnv m s1.data F).regs .r12 = _ from hR12,
         show (frameEnv m s1.data F).regs .r14 = _ from hR14, hlt, ↓reduceIte] using h
@@ -160,24 +160,24 @@ private theorem initLoop (hp : Placed code k) (p : Pre m) {st : MachineState}
       exact h
     have htn : WordAt s2.data.dmem (loc m 96) (tab m).size.toUInt64 := by
       have h := wordAt_of_write hm2 (r := 0) (o := 96) (b := fb m) (sz := F + 8) rfl (by decide)
-        (v := .ite (.not (.cmp .ult .W64 (.reg .r12) (.lit 32))) (.lit 0) (.reg .r12)) (by decide +kernel)
+        (v := .ite (.not (.cmp .ult .W64 (.reg .r12) (.lit 34))) (.lit 0) (.reg .r12)) (by decide +kernel)
       simpa only [Sym.eval, SBool.eval, CmpOp.apply, low_W64,
         show (frameEnv m s1.data F).regs .r12 = _ from hR12,
         hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, UInt64.ofBitVec_toBitVec] using h
-    have htb2 : BufPairsAt s2.data.dmem (loc m 728) rootCap (tab m).toList := by
-      refine ⟨htb1.1, kWord (keep2 (o := 728) (n := 8) (by decide) (by decide +kernel)) htb1.2.1, ?_⟩
+    have htb2 : BufPairsAt s2.data.dmem (loc m 760) rootCap (tab m).toList := by
+      refine ⟨htb1.1, kWord (keep2 (o := 760) (n := 8) (by decide) (by decide +kernel)) htb1.2.1, ?_⟩
       have htp := htb1.2.2
-      rw [show off (loc m 728) 8 = loc m 736 from addr_add _ 728 8] at htp ⊢
+      rw [show off (loc m 760) 8 = loc m 768 from addr_add _ 760 8] at htp ⊢
       intro i hi
-      have he : i < 496 := by
+      have he : i < 528 := by
         have hs : ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length = 16 * (tab m).size := by
           rw [NativeRustcVm.length_wordsBytes]
           simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm, Nat.mul_left_comm]
           omega
         change i < ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length at hi
-        change (tab m).size ≤ 31 at htl
+        change (tab m).size ≤ 33 at htl
         omega
-      rw [keep2 (o := 736) (n := 496) (by decide) (by decide +kernel) i he]
+      rw [keep2 (o := 768) (n := 528) (by decide) (by decide +kernel) i he]
       exact htp i hi
     refine cont s2 hp8 ⟨⟨hf2, kWord (keep2 (o := 64) (n := 8) (by decide) (by decide +kernel)) ho1,
       kWord (keep2 (o := 72) (n := 8) (by decide) (by decide +kernel))
@@ -211,21 +211,21 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
   have hfoot := after_eq run_b2 ▸ b2_foot
   have hsp := rsp_call hm1 hfoot.2.1
   have hk := fun p h ↦ hm1.kept hwf p (hf.kept p h)
-  have h0 : reg s1.data .rdi = loc m 736 := hm1.regs .rdi (.ptr 0 736) rfl
+  have h0 : reg s1.data .rdi = loc m 768 := hm1.regs .rdi (.ptr 0 768) rfl
   have h1 : reg s1.data .rsi = loc m 232 := hm1.regs .rsi (.ptr 0 232) rfl
-  have h2 : (reg s1.data .rdx).toNat = 496 := by
-    have h : reg s1.data .rdx = 496#64 := hm1.regs .rdx (.lit 496) rfl
+  have h2 : (reg s1.data .rdx).toNat = 528 := by
+    have h : reg s1.data .rdx = 528#64 := hm1.regs .rdx (.lit 528) rfl
     rw [h]; rfl
   have hpre : MemcpyPre s1.data := by
     rw [MemcpyPre, h0, h1, h2]
-    obtain ⟨hmD, hnD⟩ := localReadable hS hk (o := 736) (n := 496) (by decide)
-    obtain ⟨hmS, hnS⟩ := localReadable hS hk (o := 232) (n := 496) (by decide)
+    obtain ⟨hmD, hnD⟩ := localReadable hS hk (o := 768) (n := 528) (by decide)
+    obtain ⟨hmS, hnS⟩ := localReadable hS hk (o := 232) (n := 528) (by decide)
     refine ⟨stackOk_callee hS hk hsp mem_le, hmD, hmS, hnD, hnS,
       locApart hS (by decide) (by decide) (by decide), ?_⟩
     rw [hsp]
     simpa only [loc, off, NativeRustcVm.addr_add_zero] using
-      locApart hS (a := 736) (n := 496) (b := 0) (q := 8) (by decide) (by decide) (by decide)
-  refine callLocal hmem hf hS mem_le (o := 736) (n := 496) (by decide) hwf hm0 hm1 hp1
+      locApart hS (a := 768) (n := 528) (b := 0) (q := 8) (by decide) (by decide) (by decide)
+  refine callLocal hmem hf hS mem_le (o := 768) (n := 528) (by decide) hwf hm0 hm1 hp1
     hfoot hpre (fun _ ⟨_, _, hs, hv⟩ ↦ ⟨hv, by rw [h0, h2] at hs; exact fun p hp ↦ hs p (fun h ↦ hp (.inl h))⟩)
     fun s2 hp2 hf2 ⟨_, hcopy, hs, hsv⟩ ↦ ?_
   rw [h0, h1, h2] at hcopy
@@ -237,19 +237,19 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
     rwa [show off (loc m 224) 8 = loc m 232 from addr_add _ 224 8] at h
   have htabB : PairsAt s1.data.dmem (loc m 232) (tab m).toList := by
     intro i hi
-    have hl : ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length ≤ 496 := by
+    have hl : ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length ≤ 528 := by
       rw [NativeRustcVm.length_wordsBytes]
       have h := htabL
-      change (tab m).size ≤ 31 at h
+      change (tab m).size ≤ 33 at h
       simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm, Nat.mul_left_comm]
       omega
-    rw [keepBlock hm1 hwf (o := 232) (n := 496) rfl (by decide) (by decide +kernel) i (hi.trans_le hl)]
+    rw [keepBlock hm1 hwf (o := 232) (n := 528) rfl (by decide) (by decide +kernel) i (hi.trans_le hl)]
     exact htabS i hi
-  have ht2 : PairsAt s2.data.dmem (loc m 736) (tab m).toList := by
+  have ht2 : PairsAt s2.data.dmem (loc m 768) (tab m).toList := by
     apply copyBytes hcopy htabB
     rw [NativeRustcVm.length_wordsBytes]
     have h := htabL
-    change (tab m).size ≤ 31 at h
+    change (tab m).size ≤ 33 at h
     simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm, Nat.mul_left_comm]
     omega
   have ho1 := wordAt_of_write hm1 (r := 0) (o := 64) (b := fb m) (sz := F + 8) rfl (by decide)
@@ -257,8 +257,8 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
   have ho' : WordAt s1.data.dmem (loc m 64) (.ofBitVec (reg m .rdi)) := by
     change WordAt _ _ (.ofBitVec (reg st.data .r14)) at ho1
     rwa [ho] at ho1
-  have kc (o : Nat) (hle : o + 8 ≤ 736) : Keep m s1.data.dmem s2.data.dmem o 8 :=
-    keepCall hS hsp mem_le (a := 736) (n := 496) (by decide) (by decide)
+  have kc (o : Nat) (hle : o + 8 ≤ 768) : Keep m s1.data.dmem s2.data.dmem o 8 :=
+    keepCall hS hsp mem_le (a := 768) (n := 528) (by decide) (by decide)
       (Nat.le_trans hle (by decide)) (.inr hle)
       (fun p hp ↦ hs p fun h ↦ hp (.inl h))
   have hr12 : reg s2.data .r12 = (tab m).size.toUInt64.toBitVec :=
@@ -266,7 +266,7 @@ private theorem copyTable (hp : Placed code k) (hmem : MemSpec) (p : Pre m) {st 
   exact initLoop hp p hp2 hf2 (kWord (kc 64 (by decide)) ho')
     (kWord ((keepBlock hm1 hwf (o := 72) (n := 8) rfl (by decide) (by decide +kernel)).trans (kc 72 (by decide))) hpnt)
     (kWord ((keepBlock hm1 hwf (o := 104) (n := 8) rfl (by decide) (by decide +kernel)).trans (kc 104 (by decide))) hl)
-    ht2 htabL hr12 ((hsv.1 .r14 rfl).trans (hm1.regs .r14 (.ptr 0 736) rfl))
+    ht2 htabL hr12 ((hsv.1 .r14 rfl).trans (hm1.regs .r14 (.ptr 0 768) rfl))
     ((hsv.1 .rbx rfl).trans ((hm1.regs .rbx (.reg .rbx) rfl).trans hc))
     ((hsv.1 .r15 rfl).trans ((hm1.regs .r15 (.reg .r15) rfl).trans hq)) cont
 

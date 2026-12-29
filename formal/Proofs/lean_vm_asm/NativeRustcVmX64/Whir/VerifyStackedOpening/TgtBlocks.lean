@@ -20,11 +20,11 @@ structure Done [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layout
 
 /-- The frame and one column claim. -/
 abbrev clEnv (m0 st : MachineData) (i : Nat) (ret : BitVec 64) : Env :=
-  frameEnv m0 st 560 [(off (clA m0) (8 + 904 * i), 904)] (fun _ ↦ 0) ret
+  frameEnv m0 st 608 [(off (clA m0) (8 + 904 * i), 904)] (fun _ ↦ 0) ret
 
 /-- The frame and the next scaling coefficient. -/
 abbrev scEnv (m0 st : MachineData) (j : Nat) (ret : BitVec 64) : Env :=
-  frameEnv m0 st 560 [(off (scA m0) (8 + 24 * j), 24)] (fun _ ↦ 0) ret
+  frameEnv m0 st 608 [(off (scA m0) (8 + 24 * j), 24)] (fun _ ↦ 0) ret
 
 end
 
@@ -82,15 +82,15 @@ omit h in
 theorem scale_spill {st st' : MachineData} {j : Nat} {ret : BitVec 64} {S : SState}
     (hm : Match (scEnv m0 st j ret) S st') (ho : Outs a s layout cs m0 st.dmem)
     (hj : j < (scalesOf s layout cs).toList.length)
-    (h0 : ∀ i < 8, findWrite 0 (128 + i) S.mem = some (.load 1 0 8, i))
-    (h1 : ∀ i < 8, findWrite 0 (136 + i) S.mem = some (.load 1 8 8, i))
-    (h2 : ∀ i < 8, findWrite 0 (144 + i) S.mem = some (.load 1 16 8, i)) :
-    NativeRustcVm.EWAt st'.dmem (off (fb m0) 128) (scalesOf s layout cs).toList[j] := by
+    (h0 : ∀ i < 8, findWrite 0 (184 + i) S.mem = some (.load 1 0 8, i))
+    (h1 : ∀ i < 8, findWrite 0 (192 + i) S.mem = some (.load 1 8 8, i))
+    (h2 : ∀ i < 8, findWrite 0 (200 + i) S.mem = some (.load 1 16 8, i)) :
+    NativeRustcVm.EWAt st'.dmem (off (fb m0) 184) (scalesOf s layout cs).toList[j] := by
   have hw := NativeRustcVm.ewsAt_getElem ho.scs hj
   rw [off_add] at hw
   have hw' : NativeRustcVm.EWAt st.dmem (off (off (scA m0) (8 + 24 * j)) 0)
       (scalesOf s layout cs).toList[j] := by rw [off_zero]; exact hw
-  obtain ⟨w0,w1,w2⟩ := ew_loads (rs := [(fb m0, 568), (off (scA m0) (8 + 24 * j), 24)])
+  obtain ⟨w0,w1,w2⟩ := ew_loads (rs := [(fb m0, 616), (off (scA m0) (8 + 24 * j), 24)])
     (vs := fun _ ↦ 0) (ret := ret) (r := 1) (n := 24) (o := 0) rfl hw'
   have v0 := fw_write hm (by decide) h0
   have v1 := fw_write hm (by decide) h1
@@ -98,9 +98,9 @@ theorem scale_spill {st st' : MachineData} {j : Nat} {ret : BitVec 64} {S : SSta
   change (scEnv m0 st j ret).load 1 0 8 = _ at w0
   change (scEnv m0 st j ret).load 1 8 8 = _ at w1
   change (scEnv m0 st j ret).load 1 16 8 = _ at w2
-  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 128) (.ofBitVec ((scEnv m0 st j ret).load 1 0 8)) at v0
-  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 136) (.ofBitVec ((scEnv m0 st j ret).load 1 8 8)) at v1
-  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 144) (.ofBitVec ((scEnv m0 st j ret).load 1 16 8)) at v2
+  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 184) (.ofBitVec ((scEnv m0 st j ret).load 1 0 8)) at v0
+  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 192) (.ofBitVec ((scEnv m0 st j ret).load 1 8 8)) at v1
+  change NativeRustcVm.WordAt st'.dmem (off (fb m0) 200) (.ofBitVec ((scEnv m0 st j ret).load 1 16 8)) at v2
   rw [w0, UInt64.ofBitVec_toBitVec] at v0
   rw [w1, UInt64.ofBitVec_toBitVec] at v1
   rw [w2, UInt64.ofBitVec_toBitVec] at v2
@@ -109,8 +109,8 @@ theorem scale_spill {st st' : MachineData} {j : Nat} {ret : BitVec 64} {S : SSta
 /-- Carry the accumulator through a block that keeps its limbs, scale pointer and spills. -/
 theorem Acc.blk {i : Nat} {st st' : MachineData} (hc : Acc a s layout target cs value m0 i st)
     {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (frameEnv m0 st 560 rest vars ret).WF) (hm : Match (frameEnv m0 st 560 rest vars ret) S st')
-    (hok : Ok m0 st' 8) (hs : NativeRustcVm.SameOutside st.dmem st'.dmem (NativeRustcVm.InRange (fb m0) 560))
+    (hwf : (frameEnv m0 st 608 rest vars ret).WF) (hm : Match (frameEnv m0 st 608 rest vars ret) S st')
+    (hok : Ok m0 st' 8) (hs : NativeRustcVm.SameOutside st.dmem st'.dmem (NativeRustcVm.InRange (fb m0) 608))
     (hin : writesIn S = true) (hmiss : missAll [48, 56, 64, 80, 112, 72, 88, 96, 104, 24, 32, 40] S = true)
     (hk : keeps [.r12, .rbp, .rbx, .r15] S = true) : Acc a s layout target cs value m0 i st' := by
   have hf := FW.block_os hwf hm hin (hc.fw.append (fw_ew.mpr hc.sum))
@@ -144,7 +144,7 @@ theorem mid_b33 (h : Parts a s layout target coefficients point slices cs z valu
   have hok := hM.acc.ok
   have hn := h.n_le
   have hi := hM.hi
-  let E := frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + b33Offset + b33.length)).toBitVec
+  let E := frameEnv m0 st.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + b33Offset + b33.length)).toBitVec
   have hwf : E.WF := hok.wf0 h
   refine h.run hp b33_in_code (List.cons_ne_nil _ _) hpc hok hwf hok.m_reg run_b33
     (o := 8) (by decide +kernel) (by decide) fun st1 hok1 hs1 hm1 hpc1 ↦ ?_

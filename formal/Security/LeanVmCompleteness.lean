@@ -28,7 +28,7 @@ structure CompletenessChoice where
 
 /-- **A choice in scope**: a valid execution within the verifier's size cap, at a valid rate. -/
 def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
-  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ 2 ^ 30 ∧
+  ValidExecution c.program c.input c.execution ∧ c.execution.committedSize ≤ Prover.maxCommitted ∧
     1 ≤ c.ρ ∧ c.ρ ≤ 4
 
 /-- A completeness adversary in the random-permutation model: a computation of the model that

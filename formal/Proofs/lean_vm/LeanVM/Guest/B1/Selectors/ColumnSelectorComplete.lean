@@ -188,7 +188,7 @@ theorem cskVal_last {κ o : ℕ} {se sg : E} {p p1 : List E} {rd : Reader} (hκ 
 /-! ## The honest valuation -/
 
 /-- **`column_selector__L{κ}`'s statements hold on its honest valuation `cskVal`.** -/
-theorem csk_holdsPre {κ : ℕ} (hκ : κ < 31) {rd : Reader} {o : ℕ} {se sg : E} {p p1 : List E}
+theorem csk_holdsPre {κ : ℕ} (hκ : κ < 32) {rd : Reader} {o : ℕ} {se sg : E} {p p1 : List E}
     (ho : o < 2 ^ 32) (hd : 2 ^ κ ∣ o) (hlow : ∀ i < 16, (rd (addressOfIndex i)).isSome)
     (hE : EqTabsAt rd se p p1) (hG : GTabsAt rd sg) {kret : List E → Prop} :
     Stmt.HoldsList (coreProgram.Rel rd) rd (fun x ↦ cskVal κ o se sg p p1 rd x.idx) (csPre κ) True
@@ -289,7 +289,7 @@ theorem csk_holdsPre {κ : ℕ} (hκ : κ < 31) {rd : Reader} {o : ℕ} {se sg :
     exact e_add_self _
 
 /-- **`column_selector__L{κ}`'s honest return** is the selector. -/
-theorem csk_ret {κ : ℕ} (hκ : κ < 31) {rd : Reader} {o : ℕ} {se sg : E} {p p1 : List E}
+theorem csk_ret {κ : ℕ} (hκ : κ < 32) {rd : Reader} {o : ℕ} {se sg : E} {p p1 : List E}
     (ho : o < 2 ^ 32) (hd : 2 ^ κ ∣ o) (hp : p.length = 32) (hp1 : p1.length = 32) :
     cskVal κ o se sg p p1 rd (csRet κ) =
       bitsEq ((List.range (32 - κ)).map fun i ↦ o.testBit (κ + i)) (p.drop κ) (p1.drop κ) := by

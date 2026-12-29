@@ -51,19 +51,19 @@ open NativeRustcVm (ewsOf wordsOf wordOf BufEWAt BufWordsAt EWAt Region)
 def sampleQueriesStack : Nat := 144 + squeezeStack
 /-- `lanes_of` saves RBX while packing rows. -/
 def lanesOfStack : Nat := 8
-/-- The stack `subspace_table` uses: 6 pushes, its 792-byte frame, the return address and stack of
+/-- The stack `subspace_table` uses: 6 pushes, its 840-byte frame, the return address and stack of
 `kinv` (above `kmul`'s, `memcpy`'s, `memset`'s). -/
-def subspaceTableStack : Nat := 848 + kinvStack
-/-- The stack `subspace_at_table` uses: 6 pushes, its 280-byte frame, the return address and stack
+def subspaceTableStack : Nat := 896 + kinvStack
+/-- The stack `subspace_at_table` uses: 6 pushes, its 296-byte frame, the return address and stack
 of `kmul` (above `memcpy`'s, `memset`'s). -/
-def subspaceAtTableStack : Nat := 336 + kmulStack
+def subspaceAtTableStack : Nat := 352 + kmulStack
 /-- The six saved registers, 376-byte frame, and the deepest call. -/
 def novelEvalStack : Nat := 432 + kmulStack
 /-- The six saved registers, 88-byte frame, and the multiplication call. -/
 def foldRowStack : Nat := 144 + ewMulStack
-/-- The six saved registers, 1224-byte frame, and the deepest call. -/
+/-- The six saved registers, 1288-byte frame, and the deepest call. -/
 def inducedWeightStack : Nat :=
-  1280 + max subspaceTableStack (max subspaceAtTableStack ewMulStack)
+  1344 + max subspaceTableStack (max subspaceAtTableStack ewMulStack)
 /-- The six saved registers, 152-byte frame, and the deepest call. -/
 def gluedEvalStack : Nat := 208 + max eqEvalStack (max inducedWeightStack (max ewMulStack ewSquareStack))
 /-- The six saved registers, 56-byte frame, and the deepest call. -/
@@ -72,7 +72,7 @@ def glueLevelStack : Nat := 112 + max ewMulStack ewSquareStack
 def foldRoundsStack : Nat := 96 + sumcheckPlainStack
 /-- The final row worker's frame and the deepest call. -/
 def eachRowFinalStack : Nat :=
-  2496 + max foldRowStack (max subspaceAtTableStack
+  2512 + max foldRowStack (max subspaceAtTableStack
     (max novelEvalStack (max lanesOfStack rowsLeafStack)))
 /-- The next row worker's frame and the deepest call. -/
 def eachRowNextStack : Nat :=
@@ -82,7 +82,7 @@ def basisWEvalStack : Nat :=
   336 + max ewMulStack (max ringClaimWeightStack (max columnWeightStack eqEvalStack))
 /-- The final level's frame and the deepest call. -/
 def finalLevelStack : Nat :=
-  2256 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
+  2336 + max readScalarsStack (max grindStack (max sampleQueriesStack (max queryOpeningsStack
     (max subspaceTableStack (max eachRowFinalStack (max sumcheckPlainStack (max basisWEvalStack
       (max gluedEvalStack (max ewMulStack mleStack)))))))))
 /-- The next level's frame and the deepest call. -/
@@ -91,12 +91,12 @@ def nextLevelStack : Nat :=
     (max sampleQueriesStack (max squeezeStack (max queryOpeningsStack (max eachRowNextStack glueLevelStack)))))))
 /-- The level loop's frame, its outgoing arguments, and the deepest call. -/
 def whirLevelsStack : Nat := 144 + max foldRoundsStack (max nextLevelStack finalLevelStack)
-/-- The stack `ladder` uses: 6 pushes and its 24-byte frame (a leaf; its contract is the
+/-- The stack `ladder` uses: 6 pushes and its 48-byte frame (a leaf; its contract is the
 layout's). -/
-def vsoLadderStack : Nat := 72
-/-- The six saved registers, 504-byte frame, and the deepest call. -/
+def vsoLadderStack : Nat := 96
+/-- The six saved registers, 552-byte frame, and the deepest call. -/
 def verifyStackedOpeningStack : Nat :=
-  560 + max squeezeStack (max ewMulStack (max powersStack (max whirLevelsStack vsoLadderStack)))
+  608 + max squeezeStack (max ewMulStack (max powersStack (max whirLevelsStack vsoLadderStack)))
 
 /-! ## Arguments -/
 
@@ -133,12 +133,12 @@ def LanesOfPost (m m' : MachineData) : Prop :=
 
 /-! ## The subspace polynomials -/
 
-/-- `subspace_table`'s precondition: the `Option<Buf<(u64, u64), 31>>` at RDI. -/
+/-- `subspace_table`'s precondition: the `Option<Buf<(u64, u64), 33>>` at RDI. -/
 def SubspaceTablePre [Labels] (m : MachineData) : Prop :=
   StackOk m subspaceTableStack ∧ WhirIn m (reg m .rdi) (8 + tableBytes) subspaceTableStack ∧
     GotAt m subspaceTableStack [(reg m .rdi, 8 + tableBytes)] ["memcpy", "memset"]
 
-/-- `subspace_table`'s postcondition: tag word `1` and the table for `μ ≤ 30` (RSI), else `0`. -/
+/-- `subspace_table`'s postcondition: tag word `1` and the table for `μ ≤ 32` (RSI), else `0`. -/
 def SubspaceTablePost (m m' : MachineData) : Prop :=
   let o := reg m .rdi
   (if (reg m .rsi).toNat ≤ stackCap then
@@ -147,7 +147,7 @@ def SubspaceTablePost (m m' : MachineData) : Prop :=
     else NativeRustcVm.WordAt m'.dmem o 0) ∧
     ChangesIn m m' subspaceTableStack [⟨o, 8 + tableBytes⟩] ∧ Saved m m'
 
-/-- `subspace_at_table`'s precondition: at most `31` pairs at RSI (RDX), the `Buf<u64, 31>` at
+/-- `subspace_at_table`'s precondition: at most `33` pairs at RSI (RDX), the `Buf<u64, 33>` at
 RDI apart from them. -/
 def SubspaceAtTablePre [Labels] (m : MachineData) : Prop :=
   StackOk m subspaceAtTableStack ∧ (reg m .rdx).toNat ≤ rootCap ∧
@@ -246,7 +246,7 @@ def GlueLevelPre (s : WhirStateW) (p : Array EW) (qs : Array UInt64) (m : Machin
   let N := glueLevelStack; let sA := reg m .rdi
   StackOk m N ∧ WhirStateAt m.dmem sA s ∧ s.glued.size < gluedCap ∧
     BufEWAt m.dmem (off (glueSlot s m) 32) stackCap p.toList ∧
-    BufWordsAt m.dmem (off (glueSlot s m) 760) queryCap qs.toList ∧
+    BufWordsAt m.dmem (off (glueSlot s m) 808) queryCap qs.toList ∧
     WhirIn m sA stateBytes N ∧
     (∀ a ∈ [reg m .rsi, reg m .rdx, reg m .rcx],
       WhirIn m a 24 N ∧ Apart a 24 sA stateBytes)
@@ -281,7 +281,7 @@ def OpenOk (a : Region) (s : TState) : Prop :=
 
 /-! ## `sample_queries` -/
 
-/-- The transcript at RDI, query count RDX, and `Buf<u64, 226>` at RCX. -/
+/-- The transcript at RDI, query count RDX, and `Buf<u64, 223>` at RCX. -/
 def SampleQueriesPre (a : Region) (s : TState) (m : MachineData) : Prop :=
   let t := reg m .rdi
   WhirT m t a sampleQueriesStack ∧ TStateAt m.dmem t a s ∧ (reg m .rdx).toNat ≤ queryCap ∧

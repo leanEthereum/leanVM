@@ -2,7 +2,7 @@ module
 
 public import NativeRustcVmArm.Whir.WhirLevels.Facts
 
-/-! Compose the non-initial rungs. X24 selects the final rung; X27 is the count until rung 5. -/
+/-! Compose the non-initial rungs. X24 selects the final rung; X27 is the count until rung 6. -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
 
@@ -74,7 +74,7 @@ theorem advance (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b c
     (hr : exec ds (argS n) = some (S, .call NativeRustcVmArm.Vm.NextLevel.entryLabel))
     (ho : NextOk k n S = true) (hn : n ≤ 24 * (k + 2)) (hjc : j + ds.length = jc)
     (hc : cmp.IsInfixAt code jc) (hcne : cmp ≠ []) (hcz : b2.IsInfixAt code (jc + cmp.length))
-    (hcr : exec cmp regsS = some (C, .cond (.cmp .eq .W64 (.reg .X27) (.lit (k + 1))) label_29))
+    (hcr : exec cmp regsS = some (C, .cond (.cmp .eq .W64 (.reg .X27) (.lit (k + 1))) label_34))
     (hco : RegsOk C = true) {s : TState} {w : WhirStateW} {st : MachineState}
     (hm : Mid a s0 levels b claim m0 rate k s w st.data) (hmu : st.data.regs.X7.toNat = logN m0 - w.alphas.size)
     (hk : k + 1 < levels.length) (hpc : st.pc = Host.addrOf (k0 + j))
@@ -94,7 +94,26 @@ theorem last_addr {st : MachineData} {k : Nat} (hr : Regs m0 levels.length st) :
   sym_simp
   simp only [Env.ofMachine_regs, hr.x23, off]
 
-/-- Rung 5 must be final: the ladder has at most six rungs. -/
+/-- Rung 6 must be final: the ladder has at most seven rungs. -/
+theorem level6 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b claim m0 rate)
+    {s : TState} {w : WhirStateW} {st : MachineState}
+    (hh : Head a s0 levels b claim m0 6 s w st.data) (hc : (st.data.regs.getXReg .X27).toNat = levels.length)
+    (hpc : st.pc = Host.addrOf (k0 + b43Offset)) :
+    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+  refine rung hp cs c b43_in_code (by simp [b43]) (b43_next ▸ cbz_b44 ▸ b44_in_code)
+    run_b43 (after_eq run_b43 ▸ ok_b43) (by decide) (by decide +kernel)
+    b45_in_code (by simp [b45]) run_b45 (after_eq run_b45 ▸ ok_b45) hh hc hpc ?_ ?_
+  · intro st' s' w' hm hmu hk hpc'
+    have e := hm.x27
+    change (st'.data.regs.getXReg .X27).toBitVec = off (lvA m0) (24 * 6) at e
+    exact final_stage hp cs.fl c b46_in_code (by simp [b46]) run_b46 (after_eq run_b46 ▸ ok_b46)
+      (by simpa only [Sym.eval, Env.ofMachine_regs] using e) hm hk hmu
+      (by rw [hpc', Nat.add_assoc, b45_next])
+  · intro _ _ _ _ _ hk _
+    have := c.len_le.2
+    omega
+
+/-- Rung 5 calls the final check or advances to rung 6. -/
 theorem level5 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b claim m0 rate)
     {s : TState} {w : WhirStateW} {st : MachineState}
     (hh : Head a s0 levels b claim m0 5 s w st.data) (hc : (st.data.regs.getXReg .X27).toNat = levels.length)
@@ -104,14 +123,15 @@ theorem level5 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b cl
     run_b36 (after_eq run_b36 ▸ ok_b36) (by decide) (by decide +kernel)
     b38_in_code (by simp [b38]) run_b38 (after_eq run_b38 ▸ ok_b38) hh hc hpc ?_ ?_
   · intro st' s' w' hm hmu hk hpc'
-    have e := hm.x27
-    change (st'.data.regs.getXReg .X27).toBitVec = off (lvA m0) (24 * 5) at e
     exact final_stage hp cs.fl c b39_in_code (by simp [b39]) run_b39 (after_eq run_b39 ▸ ok_b39)
-      (by simpa only [Sym.eval, Env.ofMachine_regs] using e) hm hk hmu
-      (by rw [hpc', Nat.add_assoc, b38_next])
-  · intro _ _ _ _ _ hk _
-    have := c.len_le.2
-    omega
+      (last_addr hm.regs (k := 5)) hm hk hmu (by rw [hpc', Nat.add_assoc, b38_next])
+  · intro st' s' w' hm hmu hk hpc'
+    rw [hp.label (j := b40Offset) label_28_at] at hpc'
+    exact advance hp cs c b40_in_code (by simp [b40]) run_b40 (after_eq run_b40 ▸ ok_b40)
+      (by decide) b40_next b41_in_code (by simp [b41]) (b41_next ▸ cbz_b42 ▸ b42_in_code)
+      run_b41 (after_eq run_b41 ▸ ok_b41) hm hmu hk hpc'
+      fun st'' hpc'' _ _ hh' hc' ↦ level6 hp cs c hh' hc' (by
+        rw [b41_next] at hpc''; exact hpc'')
 
 /-- Rung 4 calls the final check or advances to rung 5. -/
 theorem level4 (hp : Placed code k0) (cs : Callees) (c : Ctx a s0 levels ba b claim m0 rate)

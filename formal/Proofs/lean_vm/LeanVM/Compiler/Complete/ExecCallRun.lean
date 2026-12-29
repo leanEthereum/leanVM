@@ -230,7 +230,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
       X.M (X.fp + c) = Core.word c0 c1 c2 := by
     intro c k c0 c1 c2 e1 e2
     subst e1 e2
-    have hc : c < 2 ^ 28 := hsm
+    have hc : c < maxCells := hsm
     have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
         some (Core.word c0 c1 c2) := hh
     exact (hX.readF hc hh').2
@@ -256,7 +256,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
       rw [show X.Γ.l.tablesBase = X.W.layout.tablesBase from rfl]
       congr 1
       omega
-    have hm' : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+    have hm' : maxCells ≤ 2 ^ 63 := maxCells_le
     have hbe : b = X.W.layout.tablesBase + (first + j) :=
       gpow_inj (by omega) (by omega) hge
     rw [hbe]
@@ -592,7 +592,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
     obtain ⟨hlt, hw⟩ := hheap q.2 hql
     rw [hkfp] at hb
     simp only [LeanVM.Parameters.limb_ofK, Fin.val_zero, ↓reduceIte, ← pow_add] at hb
-    have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+    have hm : maxCells ≤ 2 ^ 63 := maxCells_le
     have := gpow_inj (by omega) (by omega) hb
     rw [← this]; exact hw
   obtain ⟨st7, hf7, hr7, hS7, hH7, hO7⟩ := rets_fold X.cx c.nfp n c.rets 0 _

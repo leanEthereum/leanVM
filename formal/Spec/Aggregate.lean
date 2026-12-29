@@ -345,7 +345,7 @@ def assemble (children : List (AggregateClaims × AggregateProof))
   let rawXmss := sortDedup (fun (pk, message, _) ↦ LeanXmssClaim.key (pk, message)) rawXmss
   let rawSphincs := sortDedup (fun (pk, message, _) ↦ LeanSphincsClaim.key (pk, message)) rawSphincs
   unless rawLeanPcs.length ≤ LeanPcs.maxClaimsPerStatement do
-    throw (.invalidInput "a leanPCS statement takes at most 16 claims")
+    throw (.invalidInput "a leanPCS statement takes at most 64 claims")
   unless nodeWeight children.length ((blobs.map (·.rows.length)).getD 0) rawXmss.length
       rawSphincs.length rawLeanPcs.length
       (children.map fun (claims, _) ↦

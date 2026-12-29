@@ -59,7 +59,7 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
         · exact .inl hh)
     have hb := agree_mono (agree_trans h.agree ha4) (W' := (· < 24)) (fun _ hx ↦ hx.elim False.elim id)
     have hslt := slot_end hcap
-    have hos : 760 ≤ slotOff s := by change 760 ≤ 760 + 2576 * _; omega
+    have hos : 808 ≤ slotOff s := by change 808 ≤ 808 + 2600 * _; omega
     obtain ⟨hb0, hb1, hb2⟩ := NativeRustcVm.ewAt_iff.mp h.batch
     have hl0 := load_word (env := env) (r := 0) (off := 0)
       (v := ((lam m0).square * bat m0).c0) (by rwa [BitVec.add_zero])
@@ -84,11 +84,11 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
       rw [hx23, hl1, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] at w1
       rw [hx24, hl2, ← UInt64.toBitVec_xor, UInt64.ofBitVec_toBitVec] at w2
       exact ⟨w0, w1, w2⟩
-    have hlen := wordAt_of_agree (agree_sub hb (o := 752) (k := 8) (by decide) (by omega)) le_rfl hh.len
+    have hlen := wordAt_of_agree (agree_sub hb (o := 800) (k := 8) (by decide) (by omega)) le_rfl hh.len
     have hla := ewAt_of_agree (agree_sub hb (o := slotOff s) (k := 24)
-      (by have hg : gluedBytes = 2576 := rfl; omega) (fun j hj hbad ↦ by omega)) le_rfl hh.lambda
+      (by have hg : gluedBytes = 2600 := rfl; omega) (fun j hj hbad ↦ by omega)) le_rfl hh.lambda
     have hfold' := wordAt_of_agree (agree_sub hb (o := slotOff s + 24) (k := 8)
-      (by have hg : gluedBytes = 2576 := rfl; omega) (fun j hj hbad ↦ by omega)) le_rfl
+      (by have hg : gluedBytes = 2600 := rfl; omega) (fun j hj hbad ↦ by omega)) le_rfl
       (show NativeRustcVm.WordAt start.dmem (off (ptr m0) (slotOff s + 24)) s.alphas.size.toUInt64 from
         off_off (ptr m0) (slotOff s) 24 ▸ hh.foldStart)
     have hfold : NativeRustcVm.WordAt st4.data.dmem (off (slot m0 s) 24) s.alphas.size.toUInt64 :=
@@ -102,9 +102,9 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
       · exact hj'
       · omega
     have hpoint : BufEWAt st4.data.dmem (off (slot m0 s) 32) stackCap p.toList :=
-      bufEWAt_of_agree (htail (off' := 32) (n := 728) (by decide) (by decide)) (by decide) hp0
-    have hqueries : BufWordsAt st4.data.dmem (off (slot m0 s) 760) queryCap qs.toList :=
-      bufWordsAt_of_agree (htail (off' := 760) (n := 1816) (by decide) (by decide)) (by decide) hq0
+      bufEWAt_of_agree (htail (off' := 32) (n := 776) (by decide) (by decide)) (by decide) hp0
+    have hqueries : BufWordsAt st4.data.dmem (off (slot m0 s) 808) queryCap qs.toList :=
+      bufWordsAt_of_agree (htail (off' := 808) (n := 1792) (by decide) (by decide)) (by decide) hq0
     have hfoldBound : s.alphas.size < 2 ^ 64 := by
       have h := hstate.alphas.1
       simp only [Array.length_toList, stackCap] at h
@@ -123,9 +123,9 @@ theorem exit_step (hp : Placed code k) (hpre : GlueLevelPre s p qs m0)
     sym_simp
     rw [show env5.regs .X21 = s.glued.size.toUInt64.toBitVec from congrArg UInt64.toBitVec h21,
       bv_ult_toNat, UInt64.toNat_toBitVec, natCast_toUInt64_toNat]
-    · have hlt : s.glued.size < 5 := hcap
+    · have hlt : s.glued.size < 6 := hcap
       simp [hlt]
-    · have hlt : s.glued.size < 5 := hcap
+    · have hlt : s.glued.size < 6 := hcap
       omega
   have hr : retOf st5.data = retOf m0 := by unfold retOf; rw [hX30]
   exact ⟨hpc5.trans hr, hx0, (by rw [hd5]; exact hstate4),

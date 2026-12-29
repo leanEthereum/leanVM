@@ -28,7 +28,7 @@ abbrev GF (m : MachineData) := Frame m 112 glueLevelStack slots [⟨ptr m, state
 
 /-- Position of the only slot that `glue_level` initializes. -/
 def HeaderBytes (s : WhirStateW) (j : Nat) : Prop :=
-  (752 ≤ j ∧ j < 760) ∨ (slotOff s ≤ j ∧ j < slotOff s + 32)
+  (800 ≤ j ∧ j < 808) ∨ (slotOff s ≤ j ∧ j < slotOff s + 32)
 
 end
 
@@ -38,8 +38,8 @@ variable {m0 m m' : MachineData}
 
 theorem slot_end {s : WhirStateW} (h : s.glued.size < gluedCap) :
     slotOff s + gluedBytes ≤ stateBytes := by
-  change s.glued.size < 5 at h
-  change 760 + 2576 * s.glued.size + 2576 ≤ 13640
+  change s.glued.size < 6 at h
+  change 808 + 2600 * s.glued.size + 2600 ≤ 16408
   omega
 
 theorem readable_scratch (h : GF m0 m) (hs : StackOk m0 glueLevelStack)

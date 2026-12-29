@@ -34,7 +34,7 @@ public static unsafe class LeanPq
     public const int LeanpcsMaxVariables = 32;
 
     /// <summary>The most claims in a leanPCS statement.</summary>
-    public const int LeanpcsMaxClaimsPerStatement = 16;
+    public const int LeanpcsMaxClaimsPerStatement = 64;
 
     /// <summary>The length of a leanPCS field element, in bytes.</summary>
     public const int LeanpcsElementLength = 24;
@@ -165,10 +165,10 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Returns the 40-byte statement of 1 to 16 leanPCS claims, in their order and with their repeats. It checks each
+    /// Returns the 40-byte statement of 1 to <see cref="LeanpcsMaxClaimsPerStatement"/> leanPCS claims, in their order and with their repeats. It checks each
     /// claim's form, not its opening proof.
     /// </summary>
-    /// <exception cref="LeanPqException">There are not 1 to 16 claims, or one is not a claim.</exception>
+    /// <exception cref="LeanPqException">There are not 1 to <see cref="LeanpcsMaxClaimsPerStatement"/> claims, or one is not a claim.</exception>
     public static byte[] LeanpcsStatement(IReadOnlyList<byte[]> claims)
     {
         ArgumentNullException.ThrowIfNull(claims);
@@ -198,7 +198,7 @@ public static unsafe class LeanPq
     /// </param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">
-    /// A signature or an opening proof does not verify, a claim is malformed, there are more than 16 opening proofs, or
+    /// A signature or an opening proof does not verify, a claim is malformed, there are more than <see cref="LeanpcsMaxClaimsPerStatement"/> opening proofs, or
     /// proving failed.
     /// </exception>
     public static Aggregate Aggregate(

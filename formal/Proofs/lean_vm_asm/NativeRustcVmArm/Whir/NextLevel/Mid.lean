@@ -31,8 +31,8 @@ theorem AtPoint.step {m n : MachineData} {point : Array EW} {s₂ s₃ : TState}
     (congrArg UInt64.toBitVec (hr .X26 rfl)).trans hs.slot, ?_, ?_, ht, ho⟩
   · exact hs.state.agree (by simpa only [off_zero] using sub 0 stateBytes (by decide))
   · have hb := slot_bound h
-    have he := sub (760 + 2576 * w.glued.size + 32) 728 (by omega)
-    have hp' : Agree m.dmem n.dmem (off (gA m0 w) 32) 728 (fun _ ↦ False) := by
+    have he := sub (808 + 2600 * w.glued.size + 32) 776 (by omega)
+    have hp' : Agree m.dmem n.dmem (off (gA m0 w) 32) 776 (fun _ ↦ False) := by
       rw [gA, off_off]
       exact he
     exact bufEWAt_of_agree hp' (by decide) hs.point

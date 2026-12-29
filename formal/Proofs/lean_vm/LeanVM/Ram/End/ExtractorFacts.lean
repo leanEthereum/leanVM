@@ -38,9 +38,9 @@ open Common OracleComp
 
 /-! ## The announced stack -/
 
-/-- A stack a proof announces is at most `2^30`. -/
+/-- A stack a proof announces is at most `2^maxLogStack`. -/
 theorem stackLog_le_of_announced {bc : List K} {proof : Proof} {x : Verifier.Layout × ℕ}
-    (h : announcedLayoutAndRate bc proof = some x) : x.1.stackLog ≤ 30 := by
+    (h : announcedLayoutAndRate bc proof = some x) : x.1.stackLog ≤ Whir.maxLogStack := by
   unfold announcedLayoutAndRate at h
   rw [runPure_readSizes] at h
   unfold readSizesPure at h
@@ -50,9 +50,9 @@ theorem stackLog_le_of_announced {bc : List K} {proof : Proof} {x : Verifier.Lay
   cases e
   exact (sizesOf_spec hz).stack_le
 
-/-- **The announced stack is at most `2^30`**, on any proof. -/
+/-- **The announced stack is at most `2^maxLogStack`**, on any proof. -/
 public theorem announcedStackLog_le (prog : LeanIsaProgram) (π : Proof) :
-    CostMachine.announcedStackLog prog π ≤ 30 := by
+    CostMachine.announcedStackLog prog π ≤ Whir.maxLogStack := by
   unfold CostMachine.announcedStackLog
   cases h : announcedLayoutAndRate (bytecodeWords prog) π with
   | none => exact Nat.zero_le _

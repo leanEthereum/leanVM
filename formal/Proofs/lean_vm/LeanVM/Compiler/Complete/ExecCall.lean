@@ -92,7 +92,7 @@ theorem Ok.faddr_cell (hX : X.Ok) {L : List Step} {en : List Ev} (hpfx : en <+: 
   have hU := hX.U28
   refine ⟨c, hc, ?_⟩
   have e1 : addressOfIndex b = addressOfIndex (X.fp + c) := by rw [← hxb, hσ, hcell]
-  exact gpow_inj (by unfold maxCells at hU; omega) (by unfold maxCells at hfp; omega) e1
+  exact gpow_inj (by rw [maxCells_eq] at hU; omega) (by rw [maxCells_eq] at hfp; omega) e1
 
 /-- **Every step before a call is on the track** once the walk is at no atom and every `HeapBuf`
 atom passed has its hint fired. -/

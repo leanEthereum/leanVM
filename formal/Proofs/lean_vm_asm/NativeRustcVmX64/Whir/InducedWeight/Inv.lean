@@ -41,11 +41,11 @@ structure Fixed (m d : MachineData) : Prop where
   fr : Fr m d
   out : WordAt d.dmem (loc m 64) (.ofBitVec (reg m .rdi))
   point : WordAt d.dmem (loc m 72) (.ofBitVec (reg m .r9))
-  tablePtr : WordAt d.dmem (loc m 80) (.ofBitVec (loc m 736))
+  tablePtr : WordAt d.dmem (loc m 80) (.ofBitVec (loc m 768))
   endPtr : WordAt d.dmem (loc m 88) (.ofBitVec (off (reg m .rdx) (8 * (qs m).size)))
   tableLen : WordAt d.dmem (loc m 96) (tab m).size.toUInt64
   lam : WordAt d.dmem (loc m 104) (.ofBitVec (reg m .r8))
-  table : BufPairsAt d.dmem (loc m 728) rootCap (tab m).toList
+  table : BufPairsAt d.dmem (loc m 760) rootCap (tab m).toList
 
 structure Outer (m : MachineData) (j : Nat) (d : MachineData) : Prop where
   fixed : Fixed m d
@@ -142,7 +142,7 @@ theorem Keep.sub {d₀ d₁ : DataMem} {o n o' n' : Nat} (h : Keep m d₀ d₁ o
   simpa only [loc, off, addr_add, ho] using h (o' - o + i) (by omega)
 
 theorem Fixed.keep (h : Fixed m d) (hf : Fr m d')
-    (h0 : Keep m d.dmem d'.dmem 64 48) (h1 : Keep m d.dmem d'.dmem 728 504) :
+    (h0 : Keep m d.dmem d'.dmem 64 48) (h1 : Keep m d.dmem d'.dmem 760 536) :
     Fixed m d' := by
   refine ⟨hf, kWord (h0.sub (by decide) (by decide)) h.out,
     kWord (h0.sub (by decide) (by decide)) h.point, kWord (h0.sub (by decide) (by decide)) h.tablePtr,
@@ -150,42 +150,42 @@ theorem Fixed.keep (h : Fixed m d) (hf : Fr m d')
     kWord (h0.sub (by decide) (by decide)) h.lam, h.table.1,
     kWord (h1.sub (by decide) (by decide)) h.table.2.1, ?_⟩
   have hv := h.table.2.2
-  rw [show off (loc m 728) 8 = loc m 736 from addr_add _ 728 8] at hv ⊢
+  rw [show off (loc m 760) 8 = loc m 768 from addr_add _ 760 8] at hv ⊢
   intro i hi
-  have he : i < 496 := by
+  have he : i < 528 := by
     have hs : ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length = 16 * (tab m).size := by
       rw [NativeRustcVm.length_wordsBytes]
       simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm, Nat.mul_left_comm]
       omega
     have hlen : (tab m).size ≤ rootCap := by simpa only [Array.length_toList] using h.table.1
-    change (tab m).size ≤ 31 at hlen
+    change (tab m).size ≤ 33 at hlen
     change i < ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length at hi
     omega
-  rw [h1.sub (o' := 736) (n' := 496) (by decide) (by decide) i he]
+  rw [h1.sub (o' := 768) (n' := 528) (by decide) (by decide) i he]
   exact hv i hi
 
 theorem ProdBase.keep {j : Nat} {q : UInt64} (h : ProdBase m j q d) (hf : Fixed m d')
     (h0 : Keep m d.dmem d'.dmem 16 24) (h1 : Keep m d.dmem d'.dmem 112 32)
-    (h2 : Keep m d.dmem d'.dmem 216 256) : ProdBase m j q d' := by
+    (h2 : Keep m d.dmem d'.dmem 216 272) : ProdBase m j q d' := by
   refine ⟨hf, h.hj, h.query, kWord (h1.sub (by decide) (by decide)) h.cursor,
     kEW (h1.sub (by decide) (by decide)) h.tot, kEW h0 h.weight, h.what.1,
     kWord (h2.sub (by decide) (by decide)) h.what.2.1, ?_⟩
   have hv := h.what.2.2
   rw [show loc m 216 + 8#64 = loc m 224 from addr_add _ 216 8] at hv ⊢
   intro i hi
-  have he : i < 248 := by
-    have hlen : (InducedWeight.what m q).toList.length ≤ 31 := h.what.1
+  have he : i < 264 := by
+    have hlen : (InducedWeight.what m q).toList.length ≤ 33 := h.what.1
     change i < ((InducedWeight.what m q).toList.flatMap NativeRustcVm.wordBytes).length at hi
     rw [NativeRustcVm.length_wordsBytes] at hi
     omega
-  rw [h2.sub (o' := 224) (n' := 248) (by decide) (by decide) i he]
+  rw [h2.sub (o' := 224) (n' := 264) (by decide) (by decide) i he]
   exact hv i hi
 
 theorem stepWrite [Labels] {e : Env} {s t : SState} (hS : StackOk m N)
     (hf : Fr m d) (hm : Match e s d) (hm' : Match e t d') (hwf : e.WF) (hd : d.dmem = e.mem0)
     (hr : e.regions[0]? = some (fb m, F + 8))
     (hregs : NativeRustcVmX64.Arrays.keepsRegs s t (.rsp :: NativeRustcVmX64.Arrays.freeRegs slots) = true)
-    (hw : ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 1232) : Fr m d' :=
+    (hw : ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 1296) : Fr m d' :=
   hf.of_write hm hm' hwf hd hregs (r := 0) hr (by decide) hw
     (fun _ h ↦ .inr (inRange_frame hS frame_le (by decide) h))
     (fun q hq i hi ↦ by
@@ -218,7 +218,7 @@ theorem keepCall {a n D o l : Nat} (hS : StackOk m N) (hsp : rspOf d = fb m)
 theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (hspec : Spec (Labels.label l) P Q) {rs : List (BitVec 64 × Nat)} {ret : BitVec 64}
     {S₀ S₁ : SState} {s : MachineState} {next : Int64} {R : MachineState → Prop} {D o n : Nat}
-    (hfr : Fr m d) (hS : StackOk m N) (hD : F + D ≤ N) (hn : o + n ≤ 1232)
+    (hfr : Fr m d) (hS : StackOk m N) (hD : F + D ≤ N) (hn : o + n ≤ 1296)
     (hwf : (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret).WF)
     (hm₀ : Match (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret) S₀ d)
     (hm : Match (Env.ofMachine d ((fb m, F + 8) :: rs) (fun _ ↦ 0) ret) S₁ s.data)
@@ -229,7 +229,7 @@ theorem callLocal [Host] {l : Label} {P : MachineData → Prop} {Q : MachineData
     (cont : ∀ s' : MachineState, s'.pc = next → Fr m s'.data → Q s.data s'.data →
       Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
   unfold CallFoot at hf
-  refine Frame.call hspec hfr hS hD (L := 1232) (by decide) slots_ok out_nil hwf hm₀ hm hpc
+  refine Frame.call hspec hfr hS hD (L := 1296) (by decide) slots_ok out_nil hwf hm₀ hm hpc
     hf.1 hf.2.1 hf.2.2 hP (fun d' hq ↦ ?_) cont
   obtain ⟨hs, hc⟩ := hQ d' hq
   exact ⟨hs, fun p hp ↦ hc p fun h ↦ hp (.inr (h.elim

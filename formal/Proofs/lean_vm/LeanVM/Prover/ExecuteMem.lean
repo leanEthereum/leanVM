@@ -18,6 +18,15 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
+/-! ## The cells' cap -/
+
+/-- `maxCells`, evaluated. -/
+theorem maxCells_eq : maxCells = 2 ^ 30 := rfl
+
+/-- A cell's index fits a `u64`'s logarithm range. -/
+theorem maxCells_le : maxCells ≤ 2 ^ 63 := by
+  rw [maxCells_eq]; exact Nat.pow_le_pow_right (by decide) (by decide)
+
 /-! ## `Except` -/
 
 theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β} :

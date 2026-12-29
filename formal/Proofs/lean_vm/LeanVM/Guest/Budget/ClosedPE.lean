@@ -57,7 +57,7 @@ open LeanVM.Protocol.Verifier (gen)
 exact at every node on the memory. -/
 def MainCompletePE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    b.size (work s w) ≤ 2 ^ 30 →
+    b.size (work s w) ≤ 2 ^ 32 →
     ∃ (N : ℕ) (L : Layout), LConsistent L ∧ (∀ q ∈ L, 2 ≤ q.1 ∧ q.1 + q.2.length ≤ N) ∧
       N ≤ 2 ^ 30 ∧ N ≤ b.words.eval (work s w) ∧
       ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest iv s)).1 →

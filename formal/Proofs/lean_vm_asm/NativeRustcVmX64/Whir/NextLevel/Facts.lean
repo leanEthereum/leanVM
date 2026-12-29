@@ -21,7 +21,7 @@ abbrev atF (m : MachineData) (o : Nat) := off (prefixFrame m) o
 abbrev pendingAddr (m : MachineData) (w : WhirStateW) :=
   off (stackArg m 2) (gluedOff + 8 + gluedBytes * w.glued.size)
 
-abbrev queryRegion (m : MachineData) (w : WhirStateW) := off (pendingAddr m w) 760
+abbrev queryRegion (m : MachineData) (w : WhirStateW) := off (pendingAddr m w) 808
 abbrev pointRegion (m : MachineData) (w : WhirStateW) := off (pendingAddr m w) 32
 
 abbrev nlMu (m : MachineData) := (stackArg m 1).toNat
@@ -93,7 +93,7 @@ structure AfterSqueeze [Labels] (a : NativeRustcVm.Region) (s : TState) (level :
   changes : ChangesIn m d nextLevelStack [⟨stackArg m 2, whirBytes⟩, ⟨reg m .rdi, tstateBytes⟩]
   work : WhirAt d.dmem (stackArg m 2) w
   point : BufEWAt d.dmem (off (pendingAddr m w) 32) stackCap ood.toList
-  queries : BufWordsAt d.dmem (off (pendingAddr m w) 760) queryCap qs.toList
+  queries : BufWordsAt d.dmem (off (pendingAddr m w) 808) queryCap qs.toList
   oodValue : EWAt d.dmem (atF m 88) v
   challenge : EWAt d.dmem (atF m 184) lam
   ts : TStateAt d.dmem (reg m .rdi) a s'

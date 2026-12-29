@@ -64,10 +64,10 @@ theorem step (hp : Placed code k)
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by decide)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTn' : t.toNat + 728 ≤ 2 ^ 64 := hTn
+  have hTn' : t.toNat + 784 ≤ 2 ^ 64 := hTn
   have hon' : o.toNat + 24 * n ≤ 2 ^ 64 := hon
   have hsnw := noWrap_stackBelow hst
-  have hTF : NativeRustcVm.Apart t 728 fb (80 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 784 fb (80 + 8) := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (80 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   have hoF : NativeRustcVm.Apart o (24 * n) fb (80 + 8) := apart_frame hoS hn (by decide)
@@ -114,22 +114,22 @@ theorem step (hp : Placed code k)
   have hpre3 : SqueezePre s'.sponge st3.data := by
     unfold SqueezePre
     rw [hX7₃, hX6₃]
-    have h1 : t.toNat + 728 ≤ (stackBelow m0 sampleChallengesStack).toNat ∨
+    have h1 : t.toNat + 784 ≤ (stackBelow m0 sampleChallengesStack).toNat ∨
         (stackBelow m0 sampleChallengesStack).toNat + (sampleChallengesStack + 8) ≤ t.toNat :=
       htok.1
-    have h2 : t.toNat + 728 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
+    have h2 : t.toNat + 784 ≤ rcAddr.toNat ∨ rcAddr.toNat + 192 ≤ t.toNat := htok.2.2
     obtain ⟨hcm, hcn, hcT, -, hcS, hcR⟩ := OutOk.frame (n' := squeezeStack) (ob := 16)
       (l := 24) hst (by decide) hsp3 hf3.kept (by decide) (by decide) htok hrc
     refine ⟨stackOk_callee hst hf3.kept hsp3 (by decide),
       RcAt.callee hrc (rc_keep hso3 hrcOut) hsp3 hn (by decide),
-      ⟨fun j hj ↦ hts3.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 728; omega), ?_,
+      ⟨fun j hj ↦ hts3.footprint.1.1 j (by simp only [spongeBytes] at hj; show j < 784; omega), ?_,
         apart_callee (n := sampleChallengesStack) (F := 80) ?_ hsp3 hn (by decide), ?_⟩,
       hts3.sponge, hcm, hcn, ?_, hcR, hcS, ?_⟩
     · show t.toNat + 368 ≤ 2 ^ 64; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · show t.toNat + 368 ≤ _ ∨ _ ≤ t.toNat; omega
     · change (off fb 16).toNat + 24 ≤ t.toNat ∨ t.toNat + 368 ≤ (off fb 16).toNat
-      change (off fb 16).toNat + 24 ≤ t.toNat ∨ t.toNat + 728 ≤ (off fb 16).toNat at hcT
+      change (off fb 16).toNat + 24 ≤ t.toNat ∨ t.toNat + 784 ≤ (off fb 16).toNat at hcT
       omega
     · refine got_callee hgot (got_keep hgot hst (writes := [(o, 24 * n), (t, tstateBytes)])
         (by
@@ -162,7 +162,7 @@ theorem step (hp : Placed code k)
       NativeRustcVm.InRange (stackBelow m0 sampleChallengesStack) sampleChallengesStack q ∧
         ¬ NativeRustcVm.InRange fb (80 + 8) q :=
     fun q hq ↦ inRange_callee hsp3 h8 hn (by decide) hq
-  have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 728 q :=
+  have hT368 : ∀ q, NativeRustcVm.InRange t spongeBytes q → NativeRustcVm.InRange t 784 q :=
     fun q h ↦ inRange_mono h (by simp only [spongeBytes]; omega)
   have hslot : ∀ j, 16 + 24 ≤ j → j < 80 + 8 → ∀ q, q = off fb j →
       ¬ (NativeRustcVm.InRange (off fb 16) 24 q ∨ NativeRustcVm.InRange t spongeBytes q ∨
@@ -190,7 +190,7 @@ theorem step (hp : Placed code k)
     · rintro (h | h | h)
       · exact hq (Or.inr (Or.inl h))
       · obtain ⟨j, hj, hw, hq'⟩ := touch_of_inRange (o := 0) (n := 368)
-          (hTn' : NativeRustcVm.NoWrap t 728) (by decide) (by rwa [off_zero])
+          (hTn' : NativeRustcVm.NoWrap t 784) (by decide) (by rwa [off_zero])
         exact hq (Or.inl ⟨j, hj, hw.2, hq'⟩)
       · exact hq (Or.inr (Or.inr h))
   have hlen : 24 * xs.toList.length ≤ 24 * n := by
@@ -345,7 +345,7 @@ theorem sampleChallenges_spec (hp : Placed code k)
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
   have hfnw : NativeRustcVm.NoWrap fb (80 + 8) := frame_noWrap hst (by decide)
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hTF : NativeRustcVm.Apart t 728 fb (80 + 8) := apart_frame htok.1 hn (by decide)
+  have hTF : NativeRustcVm.Apart t 784 fb (80 + 8) := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb (80 + 8) :=
     apart_frame htok.2.1 hn (by decide)
   -- `b0`: `n = 0`?

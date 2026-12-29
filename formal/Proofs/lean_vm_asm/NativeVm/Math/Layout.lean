@@ -525,7 +525,7 @@ def TailOk (n : Nat) (a : Array EW) : Prop :=
   (a.all (fun x ↦ x.c1 == 0 && x.c2 == 0)) = true ∧ (1 ≤ rateA a ∧ rateA a ≤ 4) ∧
     (0 < n ∧ n &&& (n - 1) = 0) ∧ (5 ≤ bitLength n ∧ bitLength n ≤ 35) ∧
     (1 ≤ lmA a ∧ lmA a ≤ 30) ∧ (∀ i < 6, (rowsA a).getD i 0 ≤ 2 ^ 30) ∧
-    (layoutA n a).stackLog ≤ 30
+    (layoutA n a).stackLog ≤ 32
 
 theorem layoutF_stackLog_ge (lm lb : Nat) (rows : Array Nat) :
     16 ≤ (layoutF lm lb rows).stackLog := by
@@ -581,12 +581,12 @@ theorem tailP_eq (n : Nat) (a : Array EW) (ha : a.size = 8) :
   · rw [ite_true_of hc]
     obtain ⟨c3, c4, c5, c6, c7, c8, -⟩ := hc
     simp only [busBits] at c4
-    by_cases h7 : (layoutF (lmA a) (bitLength n - 5) (rowsA a)).stackLog ≤ 30
+    by_cases h7 : (layoutF (lmA a) (bitLength n - 5) (rowsA a)).stackLog ≤ 32
     · have hok : TailOk n a := ⟨h1, h2, c3, ⟨by omega, by omega⟩, ⟨c5, c6⟩, hall.mp c7, h7⟩
       have : (decide (Whir.minLogStack ≤ (layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog) && decide ((layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog ≤ Whir.maxLogStack)) = true := by
-        rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
+        rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 32 from rfl]
         simp only [Bool.and_eq_true, decide_eq_true_eq]
         omega
       simp only [this, hok, ↓reduceIte, layoutA]
@@ -594,7 +594,7 @@ theorem tailP_eq (n : Nat) (a : Array EW) (ha : a.size = 8) :
       have : (decide (Whir.minLogStack ≤ (layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog) && decide ((layoutF (lmA a) (bitLength n - 5)
           (rowsA a)).stackLog ≤ Whir.maxLogStack)) = false := by
-        rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
+        rw [show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 32 from rfl]
         simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]
         omega
       simp only [this, hok, Bool.false_eq_true, ↓reduceIte]

@@ -57,13 +57,13 @@ structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hsL : hs.length = 6
   hs31 : ∀ h ∈ hs, h < 31
   hτ9 : 9 ≤ hs.getD 5 0
-  hτ24 : hs.getD 5 0 ≤ 24
+  hτ25 : hs.getD 5 0 ≤ 25
   hlm1 : 1 ≤ lm
   hlm30 : lm ≤ 30
   hdims : ReadsAt r.img.read (σ (.n (val% «verify_sub» "dims_g"))) (gen ^ lm :: hs.map (gen ^ ·))
   hτg : σ (.n (val% «verify_sub» "tau_keccak_g")) = gen ^ hs.getD 5 0
   hsl20 : 20 ≤ sl
-  hsl30 : sl ≤ 30
+  hsl32 : sl ≤ 32
   hsize : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (sl - 20)
   hgmv : σ (.n (val% «verify_sub» "gmv")) = gen ^ sl
   hd20 : 20 ≤ d
@@ -139,7 +139,7 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     rw [List.length_take] at e2
     omega
   have hτ9 : 9 ≤ τ := VerifySub.tau_ge F.hrowsL
-  have hτ28 : τ ≤ 28 := by have := F.hτ24; omega
+  have hτ28 : τ ≤ 28 := by have := F.hτ25; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
   have hrho : ReadsAt r.img.read (σ (.n 574)) (chis.take τ) := by
     have hne : σ (.n 576) ≠ 0 := by
@@ -178,9 +178,9 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     d := VerifySub.busDepth (Tables.layoutOf bc F.logMem F.rowsN), n := chis.length,
     gG := 11 + F.xsG.length, gT := 11 + F.xsG.length + F.xsT.length,
     gK := 11 + F.xsG.length + F.xsT.length + xsK.length,
-    hsL := VerifySub.tableHeights_length F.hrowsL, hs31 := F.hh31, hτ9 := hτ9, hτ24 := F.hτ24,
+    hsL := VerifySub.tableHeights_length F.hrowsL, hs31 := F.hh31, hτ9 := hτ9, hτ25 := F.hτ25,
     hlm1 := F.hm1, hlm30 := F.hm30,
-    hdims := F.hdims, hτg := F.h571, hsl20 := F.hst20, hsl30 := F.hst30, hsize := F.h341,
+    hdims := F.hdims, hτg := F.h571, hsl20 := F.hst20, hsl32 := F.hst32, hsize := F.h341,
     hgmv := F.h339, hd20 := F.hdep20, hd34 := F.hdep34, hmu := F.h316, hτn := hτc,
     hnd := by rw [← hbusL]; exact hle,
     hzc := hgzc,

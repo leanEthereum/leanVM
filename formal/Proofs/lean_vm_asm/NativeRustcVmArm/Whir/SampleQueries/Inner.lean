@@ -115,7 +115,7 @@ private theorem reload (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : 
     (hk2 (x := .X21) rfl) (hk2 (x := .X24) rfl),
     (congrArg UInt64.toNat (hk2 (x := .X22) rfl)).trans h22, htptr,
     (congrArg UInt64.toNat (hk2 (x := .X25) rfl)).trans h25,
-    congrArg UInt64.toNat (reg_of hm2 (r := .X26) (w := 226) rfl rfl),
+    congrArg UInt64.toNat (reg_of hm2 (r := .X26) (w := 223) rfl rfl),
     (congrArg UInt64.toNat (hk2 (x := .X27) rfl)).trans h27, ?_, hd2.symm ▸ hspill,
     hj, hn, hlen, hd2.symm ▸ ht, hd2.symm ▸ hb, hmodel⟩
   rw [e29, word_toNat_sub (by rw [h29']; change 1 ≤ qs.length + 1; omega), h29']
@@ -133,7 +133,7 @@ theorem inner_step (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hc := cnt_le h
   have hnr : n ≤ r := hi.chunk_len ▸ Nat.min_le_right _ _
   have hli : qs.length + i < queryCap := by have := hi.len; have := hi.ilt; omega
-  have hqc : queryCap = 226 := rfl
+  have hqc : queryCap = 223 := rfl
   have hdiff : st.data.regs.X26.toBitVec ≠ 0#64 := by
     intro he
     rw [hi.capDiff] at he

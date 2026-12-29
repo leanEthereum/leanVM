@@ -510,9 +510,9 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard decide (Sizes.Admissible prog4 ⟨1, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
 #guard !decide (Sizes.Admissible prog4 ⟨31, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
 #guard !decide (Sizes.Admissible prog4 ⟨16, by decide, ![2 ^ 30 + 1, 8, 1, 1, 1, 1]⟩)
-#guard decide (Sizes.Admissible prog4 ⟨27, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard !decide (Sizes.Admissible prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
-#guard leanIsaμ prog4 ⟨28, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
+#guard decide (Sizes.Admissible prog4 ⟨29, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard !decide (Sizes.Admissible prog4 ⟨30, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩)
+#guard leanIsaμ prog4 ⟨30, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 33
 #guard (List.range 6).map (fun ρ ↦ decide (validRate ρ)) = [false, true, true, true, true, false]
 
 /-! ### The public lines, the bus, the Keccak region -/
@@ -630,7 +630,7 @@ section
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted) {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← experiment (honestProver prog input t ρ fuel)}[z.1.2 = false] ≤
       completenessError fuel :=
@@ -679,10 +679,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `12745 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `13787 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 12745 * 2 ^ 30 := rfl
+example : verifierPermCalls = 13787 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1311,41 +1311,42 @@ namespace LeanVMTests.Parameters.Whir
 
 open LeanVM.Parameters.Whir
 
-/-- `(56, 32, 23, 18, 15, 12)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
+/-- `(56, 32, 23, 18, 14, 12)` at `μ = 28`, rate 1/16: six levels, the exponent rising by three
 per level, and two variables remain. -/
 example : ladder 28 4 =
-    some [⟨6, 4, 56⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
+    some [⟨6, 4, 56⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 14⟩, ⟨4, 19, 12⟩] := by
   decide
 
-/-- `(223, 56, 30)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
+/-- `(222, 56, 30)` at `μ = 16`, the smallest stack, rate 1/2: level 0 folds six variables at
 rate exponent 1, level 1 four at exponent `1 + 6 - 3 = 4`; six variables after level 1 are more
 than five, so a third level folds four more, and two remain. -/
-example : ladder 16 1 = some [⟨6, 1, 223⟩, ⟨4, 4, 56⟩, ⟨4, 7, 30⟩] := by decide
+example : ladder 16 1 = some [⟨6, 1, 222⟩, ⟨4, 4, 56⟩, ⟨4, 7, 30⟩] := by decide
 
-/-- `(57, 33, 23, 18, 15, 12)` at `μ = 30`, the largest stack, rate 1/16: six levels, and four
-variables remain. -/
-example : ladder 30 4 =
-    some [⟨6, 4, 57⟩, ⟨4, 7, 33⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 15⟩, ⟨4, 19, 12⟩] := by
+/-- `(56, 32, 23, 18, 14, 12, 10)` at `μ = 32`, the largest stack, rate 1/16: seven levels, and
+two variables remain. -/
+example : ladder 32 4 =
+    some [⟨6, 4, 56⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 14⟩, ⟨4, 19, 12⟩,
+      ⟨4, 22, 10⟩] := by
   decide
 
 /-! ### Outside the window -/
 
 example : ladder 15 1 = none := by decide
-example : ladder 31 1 = none := by decide
+example : ladder 33 1 = none := by decide
 example : ladder 16 0 = none := by decide
 example : ladder 16 5 = none := by decide
 
 /-! ### The table -/
 
-/-- Four rates, fifteen stack sizes. -/
-example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := by decide
+/-- Four rates, seventeen stack sizes. -/
+example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 17 := by decide
 
 /-! ### A nearby false statement -/
 
 /-- With the initial domain reduction applied as the subsequent one (one bit), level 1 would sit
 at exponent `1 + 6 - 1 = 6`; with no reduction at all, at `7`. The pinned ladder has `4`. -/
-example : ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 6, 56⟩, ⟨4, 9, 30⟩] ∧
-    ladder 16 1 ≠ some [⟨6, 1, 223⟩, ⟨4, 7, 56⟩, ⟨4, 11, 30⟩] := by decide
+example : ladder 16 1 ≠ some [⟨6, 1, 222⟩, ⟨4, 6, 56⟩, ⟨4, 9, 30⟩] ∧
+    ladder 16 1 ≠ some [⟨6, 1, 222⟩, ⟨4, 7, 56⟩, ⟨4, 11, 30⟩] := by decide
 
 end LeanVMTests.Parameters.Whir
 

@@ -33,7 +33,7 @@ private theorem finish (hp : Placed code k) (h : ColumnWeightPre m0) {m : Machin
     (hf : OutFr m0 m) (h19 : m.regs.getXReg .X19 = m0.regs.X0) {v : Option EW}
     (h8 : m.regs.getXReg .X8 = okWord v.isSome)
     (hv : ∀ x, v = some x → NativeRustcVm.EWAt m.dmem (off (oA m0) 8) x)
-    (hval : v = if nOf m0 ≤ 66 then some (eqEval (zOf m0) (slice m0 m0.regs.X6 m0.regs.X7)) else none) :
+    (hval : v = if nOf m0 ≤ 68 then some (eqEval (zOf m0) (slice m0 m0.regs.X6 m0.regs.X7)) else none) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ ColumnWeightPost m0 st.data)
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   have hwf := envR_wf h hf.kept
@@ -97,7 +97,7 @@ theorem columnWeight_spec (hp : Placed code k)
       !(m.regs.X0.toBitVec == BitVec.ofNat 64 1) := by
     simp only [SBool.eval, CmpOp.apply, Sym.eval, Env.ofMachine_regs, low_W64]
     rfl
-  by_cases hn : nOf m0 ≤ 66
+  by_cases hn : nOf m0 ≤ 68
   · rw [ite_eq_left hn] at hres
     obtain ⟨hx0, hx1, hz⟩ := hres
     have hb2 : st.pc = Host.addrOf (k + b2Offset) := by
@@ -122,10 +122,10 @@ theorem columnWeight_spec (hp : Placed code k)
       reg_of hm2' (r := .X3) (v := .reg .X21) rfl (by simp [Sym.eval, hmid.x21])
     have e4 : st2.data.regs.X4 = m0.regs.X7 :=
       reg_of hm2' (r := .X4) (v := .reg .X20) rfl (by simp [Sym.eval, hmid.x20])
-    have hlen : 24 * nOf m0 ≤ 1632 := by omega
+    have hlen : 24 * nOf m0 ≤ 1680 := by omega
     have hx := h.2.2.1
     have ho := h.2.2.2.1
-    have hle : 1632 + eqEvalStack ≤ columnWeightStack := le_rfl
+    have hle : 1680 + eqEvalStack ≤ columnWeightStack := le_rfl
     have hrd : Mapped st2.data.dmem (oA m0) 32 := fun i hi ↦ hf2.kept _ (ho.1.1 i hi)
     have hout : Apart (oA m0) 32 (stackBelow st2.data eqEvalStack) eqEvalStack :=
       hf2.apart (hN h) ho.2 hle

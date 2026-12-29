@@ -41,10 +41,10 @@ model's (`NativeVm.Model`):
   `|x| ≤ 64` (AArch64's bounds).
 - `column_weight(out, p, point, stack_log, x)` (RDI; `p` RSI, RDX; `point` RCX, R8; R9; `x` the two
   words on the stack): `StackWeight.eval (.eq (stackPoint p point stackLog)) x` when the stack
-  point fits its `pointCap + stackCap = 66` slots, else `none`; `|point| < 64`.
+  point fits its `pointCap + stackCap = 68` slots, else `none`; `|point| < 64`.
 - `stack_point(p, point, stack_log, out)` (`p` RDI, RSI; `point` RDX, RCX; R8; R9, rustc fixed `out`'s
-  length to `66`), `column_weight`'s callee: `stackPoint` at `out`, RAX = 1 and its length in RDX,
-  or RAX = 0 (`None`) when longer than `66`; `|point| < 64` (the pair-copy loop's `and $62`). Its
+  length to `68`), `column_weight`'s callee: `stackPoint` at `out`, RAX = 1 and its length in RDX,
+  or RAX = 0 (`None`) when longer than `68`; `|point| < 64` (the pair-copy loop's `and $62`). Its
   contract belongs with the layout's; it is stated here until the x86-64 layout area has one.
 -/
 
@@ -73,15 +73,15 @@ def ringClaimWeightStack : Nat := 144 + max ringWeightStack (max eqEvalFnStack e
 /-- The stack `stack_point` uses: 5 pushes, `selector_point`'s return address and stack. -/
 def stackPointStack : Nat := 48 + selectorPointStack
 /-- The `column_weight` frame plus its largest callee. -/
-def columnWeightStack : Nat := 1600 + max stackPointStack eqEvalStack
+def columnWeightStack : Nat := 1648 + max stackPointStack eqEvalStack
 
 /-! ## Arguments -/
 
 /-- `RING_MAP_WIDTH`: `f`'s and `g`'s length. -/
 def ringWidth : Nat := 8
 
-/-- `stack_point`'s output: `66` elements of `E`. -/
-def stackPointOut : Nat := 66
+/-- `stack_point`'s output: `68` elements of `E`. -/
+def stackPointOut : Nat := 68
 
 /-- The `n` elements of `E` from `a` (an array rustc passes by its pointer only). -/
 def arr (m : MachineData) (a : BitVec 64) (n : Nat) : Array EW := (ewsOf m.dmem a n).toArray
@@ -212,7 +212,7 @@ def RingClaimWeightPost (m m' : MachineData) : Prop :=
     Changes m m' ringClaimWeightStack (reg m .rdi) 32 ∧ Saved m m'
 
 /-- `stack_point`'s precondition: the point (RDX, RCX; fewer than `64` coordinates), the output's
-`66` elements at R9. -/
+`68` elements at R9. -/
 def StackPointPre (m : MachineData) : Prop :=
   let o := reg m .r9; let n := 24 * stackPointOut
   StackOk m stackPointStack ∧ SliceOk m (reg m .rdx) (reg m .rcx) stackPointStack ∧
@@ -236,7 +236,7 @@ def ColumnWeightPre (m : MachineData) : Prop :=
     SliceOk m (stackArg m 0) (stackArg m 1) columnWeightStack ∧
     OptOutOk m (reg m .rdi) columnWeightStack 2 ∧ (reg m .r8).toNat < 64
 
-/-- `column_weight`'s postcondition: `none` when the stack point does not fit its 66 slots. -/
+/-- `column_weight`'s postcondition: `none` when the stack point does not fit its 68 slots. -/
 def ColumnWeightPost (m m' : MachineData) : Prop :=
   OptEWAt m'.dmem (reg m .rdi)
       (if (reg m .r8).toNat + ((reg m .r9).toNat - (reg m .rsi).toNat) ≤ stackPointOut then

@@ -58,7 +58,7 @@ theorem termKids_names (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
 theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs Wrsw : ι → ℕ)
     (hEqcW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «eq_prefix_chain» fun _ => Weqc i)
     (hStW : ∀ i, WeightLe coreProgram (ω i) fn_idx% «selector_tables» fun _ => Wst i)
-    (hCsW : ∀ i, ∀ κ' < 31, WeightLe coreProgram (ω i) (Tables.lName columnSelectorS κ')
+    (hCsW : ∀ i, ∀ κ' < 32, WeightLe coreProgram (ω i) (Tables.lName columnSelectorS κ')
       fun _ => Wcs i)
     {K15 Brs Beqc Bcs : ℕ}
     (h15W : ∀ i (rd : Reader) (t : Tree) (args rets : List E),
@@ -68,7 +68,7 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
     (hrswW : ∀ i (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «ring_switch_weight» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
       t.total fs ≤ fs fn_idx% «ring_switch_weight» + lit% termRswChain + Brs → t.weight (ω i) ≤ Wrsw i)
-    {D : TermData} (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 31) {t : Tree}
+    {D : TermData} (hKC : ∀ c < Tables.nCommittedCols, D.KC.getD c 0 < 32) {t : Tree}
     (h : Budget.FlatShape coreProgram fn_idx% «check_opening_terminal»
       (List.zipWith (Budget.NamedWithin fs) (termNames D) (termBs fs Beqc K15 Bcs Brs)) t)
     {rd : Reader} {args rets : List E} (hv : t.Valid coreProgram rd args rets)

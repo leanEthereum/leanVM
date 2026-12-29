@@ -24,8 +24,8 @@ public section
 
 /-- The new root's address in `b16a`. -/
 theorem root_addr (b : BitVec 64) (t : Nat) :
-    b + BitVec.ofNat 64 8 + BitVec.ofNat 64 t * BitVec.ofNat 64 8 + BitVec.ofNat 64 544 =
-      b + BitVec.ofNat 64 (552 + 8 * t) := by
+    b + BitVec.ofNat 64 8 + BitVec.ofNat 64 t * BitVec.ofNat 64 8 + BitVec.ofNat 64 576 =
+      b + BitVec.ofNat 64 (584 + 8 * t) := by
   apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
   omega
@@ -67,22 +67,22 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
   have hpl := pairWords_len (tableAt (muOf m0) t)
   rw [tableAt_len' (by omega)] at hpl
   have hlt : t < (layerAt (muOf m0) (t + 1)).length := by rw [hll]; exact ht
-  have hroot : WordAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 (552 + 8 * t))
+  have hroot : WordAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 (584 + 8 * t))
       ((layerAt (muOf m0) (t + 1))[t]'hlt) := by
     have h := NativeRustcVm.WordsAt.getElem hI.layer hlt
     rwa [addr_add] at h
-  have hfb : ∀ {j : Nat}, j < 856 → (fbOf m0 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - 848 + j :=
+  have hfb : ∀ {j : Nat}, j < 904 → (fbOf m0 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - 896 + j :=
     fun hj ↦ fb_toNat hS hF hj
   -- `b16a`: the turn, the new root
   have hrd0 : Readable st.data (fbOf m0) 48 :=
     Readable.keep (Readable.mono (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
-  have hrd1 : Readable st.data (fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)) 8 :=
+  have hrd1 : Readable st.data (fbOf m0 + BitVec.ofNat 64 (584 + 8 * t)) 8 :=
     Readable.keep (Readable.sub (m := m0) ⟨hfmap, hfnw⟩ (by omega)) hfr.kept
-  let env := Env.ofMachine st.data [(fbOf m0, 48), (fbOf m0 + BitVec.ofNat 64 (552 + 8 * t), 8)]
+  let env := Env.ofMachine st.data [(fbOf m0, 48), (fbOf m0 + BitVec.ofNat 64 (584 + 8 * t), 8)]
     (fun _ ↦ 0) 0
   have hwf : env.WF := Env.wf_of ⟨⟨hrd0.1, hrd0.2⟩, ⟨hrd1.1, hrd1.2⟩, trivial⟩
     (List.pairwise_pair.mpr (by
-      show (fbOf m0).toNat + 48 ≤ (fbOf m0 + BitVec.ofNat 64 (552 + 8 * t)).toNat ∨ _
+      show (fbOf m0).toNat + 48 ≤ (fbOf m0 + BitVec.ofNat 64 (584 + 8 * t)).toNat ∨ _
       rw [hfb (by omega)]
       unfold fbOf
       rw [hfe]
@@ -92,8 +92,8 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
   have hm : Match env rootS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hfr.rsp, trivial⟩ trivial trivial ⟨by
       show BinOp.apply .add .W64 (BinOp.apply .add .W64 (fbOf m0 + BitVec.ofNat 64 8)
-          (BinOp.apply .mul .W64 (env.load 0 32 8) (BitVec.ofNat 64 8))) (BitVec.ofNat 64 544) =
-        fbOf m0 + BitVec.ofNat 64 (552 + 8 * t) + 0#64
+          (BinOp.apply .mul .W64 (env.load 0 32 8) (BitVec.ofNat 64 8))) (BitVec.ofNat 64 576) =
+        fbOf m0 + BitVec.ofNat 64 (584 + 8 * t) + 0#64
       rw [hl32, add64, add64, mul64, BitVec.add_zero]
       exact root_addr _ _, trivial⟩
   refine exec_at (hb16 hp).1 run_b16a hwf (by intro l h; cases h) hpc hm fun st1 hm1 hpc1 ↦ ?_
@@ -102,7 +102,7 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
   have hr13_1 : reg st1.data .r13 = BitVec.ofNat 64 t := (hm1.regs .r13 _ rfl).trans hl32
   have hr15_1 : reg st1.data .r15 = ((layerAt (muOf m0) (t + 1))[t]'hlt).toBitVec :=
     (hm1.regs .r15 _ rfl).trans (load_word (by rw [NativeRustcVm.addr_add_zero]; exact hroot))
-  have hr14_1 : reg st1.data .r14 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * t) :=
+  have hr14_1 : reg st1.data .r14 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * t) :=
     (Match.reg_eq (r := .r14) hm hm1 rfl rfl).trans hI.r14
   -- `b16b`: `kinv(root)`
   have hpc1' : st1.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b16Offset + b16a.length) := hpc1
@@ -111,12 +111,12 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
     fun st2 hm2 hpc2 ↦ ?_
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b16b ▸ b16b_call
   have hrsp2 := rsp_call hm2 hsp2
-  refine Frame.call hkinv hfr1 hS hlek (L := 800) (by decide) hsl (out_one hout) hwf2
+  refine Frame.call hkinv hfr1 hS hlek (L := 848) (by decide) hsl (out_one hout) hwf2
     hfr1.mid_match hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
     (stackOk_callee hS (fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)) hrsp2 hlek)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
     fun st3 hpc3 hfr3 ⟨hax3, hso3, hsv3⟩ ↦ ?_
-  have k3 : ∀ {o : Nat} {bs : List UInt8}, 8 ≤ o → o + bs.length ≤ 856 →
+  have k3 : ∀ {o : Nat} {bs : List UInt8}, 8 ≤ o → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun h8 hl h ↦ keepc hS hlek hm2 hwf2 rfl rfl hw2 hrsp2 hso3 h8 hl (hd1 ▸ h)
@@ -159,11 +159,11 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
   refine exec_at (hb17 hp) run_b17 hwf6 (by intro l h; cases h) hpc3' hm6 fun st5 hm7 hpc5 ↦ ?_
   obtain ⟨⟨hk7, hw7⟩, hv0, hv8⟩ := after_eq run_b17 ▸ b17_write
   have hfr5 : Fr m0 st5.data := hfr3.of_write hm6 hm7 hwf6 rfl hk7 (r := 1) rfl le_rfl hw7
-    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 800) (by decide) (by omega) h))
+    (fun p h ↦ .inr (inRange_stack_of hS hF (L := 848) (by decide) (by omega) h))
     (slot_not_in hS hF (by omega) (by omega) hsl)
   have hso7 := same_region_le hm7 hwf6 (r := 1) rfl le_rfl hw7
   have k7 : ∀ {o : Nat} {bs : List UInt8},
-      (o + bs.length ≤ 56 + 16 * (t + 1) ∨ 56 + 16 * (t + 1) + 16 ≤ o) → o + bs.length ≤ 856 →
+      (o + bs.length ≤ 56 + 16 * (t + 1) ∨ 56 + 16 * (t + 1) + 16 ≤ o) → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st5.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun hap hl h ↦ NativeRustcVm.BytesAt.of_sameOutside h hso7 fun i hi ↦ by
@@ -172,7 +172,7 @@ theorem push (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.V
       rw [inRange_fb_iff hS hF (by omega) (by omega) (by omega)]
       omega
   have kk : ∀ {o : Nat} {bs : List UInt8}, 8 ≤ o →
-      (o + bs.length ≤ 56 + 16 * (t + 1) ∨ 56 + 16 * (t + 1) + 16 ≤ o) → o + bs.length ≤ 856 →
+      (o + bs.length ≤ 56 + 16 * (t + 1) ∨ 56 + 16 * (t + 1) + 16 ≤ o) → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st5.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun h8 hap hl h ↦ k7 hap hl (k3 h8 hl h)

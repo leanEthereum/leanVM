@@ -53,10 +53,10 @@ end
 /-- Levels in the frame across a block writing it below their offset. -/
 theorem levels_keep [Labels] {m0 st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (frameEnv m0 st 560 rest vars ret).WF)
-    (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
-    {o : Nat} (hlow : belowRet o S = true) {ls : List Whir.Level} (hlen : ls.length ≤ 6)
-    (ho : o + 144 ≤ 568) (hl : LevelsAt st.dmem (win m0 o) ls) : LevelsAt st'.dmem (win m0 o) ls :=
+    (hwf : (frameEnv m0 st 608 rest vars ret).WF)
+    (hm : Match (frameEnv m0 st 608 rest vars ret) S st') (hin : writesIn S = true)
+    {o : Nat} (hlow : belowRet o S = true) {ls : List Whir.Level} (hlen : ls.length ≤ 7)
+    (ho : o + 168 ≤ 616) (hl : LevelsAt st.dmem (win m0 o) ls) : LevelsAt st'.dmem (win m0 o) ls :=
   fun i hi ↦ by
     obtain ⟨h1, h2, h3, h4⟩ := hl i hi
     refine ⟨h1, h2, h3, ?_⟩
@@ -85,11 +85,11 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
     Eventually (step1 Host.exe) R st := by
   have hok := hA.ok
   have hpo := h.po
-  have hwf : ∀ ret, (frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0) ret).WF := fun _ ↦
+  have hwf : ∀ ret, (frameEnv m0 st.data 608 [(pA m0, 808)] (fun _ ↦ 0) ret).WF := fun _ ↦
     hok.wf1 h (fun i hi ↦ hpo.1.1 i (by unfold whirBytes; omega))
       (NativeRustcVm.NoWrap.mono hpo.1.2.1 (by decide))
       (NativeRustcVm.Apart.mono hpo.1.2.2.2.2.1 le_rfl (Nat.add_le_add_left (by decide) _) le_rfl le_rfl)
-  have hm : ∀ ret, Match (frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0) ret) whirS st.data :=
+  have hm : ∀ ret, Match (frameEnv m0 st.data 608 [(pA m0, 808)] (fun _ ↦ 0) ret) whirS st.data :=
     fun _ ↦ match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial
       ⟨by show reg st.data .rax = _
           rw [hA.rax, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl, trivial⟩
@@ -100,19 +100,19 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
     (fun q hq ↦ hq.elim (fun h' ↦ .inl (h.frame_stack h'))
       fun h' ↦ .inr (inRange_mono h' (by decide))) hs1
   have hfw1 := FW.block_os (hwf _) hm1 rfl hA.fw
-    [48, 56, 64, 80, 112, 24, 32, 40, 288, 296, 304, 312, 320, 328, 336] rfl (by decide +kernel)
-  have hlv1 := levels_keep (hwf _) hm1 rfl (o := 368) (by decide +kernel) hA.len (by omega) hA.lv
-  let e := frameEnv m0 st.data 560 [(pA m0, 760)] (fun _ ↦ 0)
+    [48, 56, 64, 80, 112, 24, 32, 40, 128, 136, 144, 152, 160, 168, 176] rfl (by decide +kernel)
+  have hlv1 := levels_keep (hwf _) hm1 rfl (o := 392) (by decide +kernel) hA.len (by omega) hA.lv
+  let e := frameEnv m0 st.data 608 [(pA m0, 808)] (fun _ ↦ 0)
     (Host.addrOf (k + b49Offset + b49.length)).toBitVec
-  have wP : ∀ (o : Nat) (v : Sym), o + 8 ≤ 760 →
+  have wP : ∀ (o : Nat) (v : Sym), o + 8 ≤ 808 →
       (∀ i < 8, findWrite 1 (o + i) (after b49 whirS).mem = some (v, i)) →
       NativeRustcVm.WordAt st1.data.dmem (off (pA m0) o) (UInt64.ofBitVec (v.eval e)) := fun o v ho hw ↦
-    wordAt_write hm1 (r := 1) (b := pA m0) (sz := 760) rfl ho (by rw [← after_eq run_b49]; exact hw)
+    wordAt_write hm1 (r := 1) (b := pA m0) (sz := 808) rfl ho (by rw [← after_eq run_b49]; exact hw)
   have w0 := wP 0 (.load 0 24 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
   have w8 := wP 8 (.load 0 32 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
   have w16 := wP 16 (.load 0 40 8) (by omega) (by rw [after_eq run_b49]; decide +kernel)
   have w24 := wP 24 (.lit 0) (by omega) (by rw [after_eq run_b49]; decide +kernel)
-  have w752 := wP 752 (.lit 0) (by omega) (by rw [after_eq run_b49]; decide +kernel)
+  have w752 := wP 800 (.lit 0) (by omega) (by rw [after_eq run_b49]; decide +kernel)
   have hc := hA.fw.left.right
   have hws : WhirStateAt st1.data.dmem (pA m0) ⟨claimOf s layout target cs value, #[], #[]⟩ := by
     refine ⟨?_, ⟨Nat.zero_le _, w24, NativeRustcVm.ewsAt_nil _ _⟩,
@@ -138,8 +138,8 @@ theorem whir_b49 (h : Parts a s layout target coefficients point slices cs z val
     exact fw_load hA.fw (o := 80) (v := UInt64.ofBitVec (tA m0)) (by simp [fwL])
   · rw [show reg st1.data .rsi = reg st.data .rbx from hm1.regs .rsi _ rfl]; exact hA.rbx
   · rw [regKeep hm1 .rdx rfl]; exact hA.rdx
-  · exact (hm1.regs .rcx _ rfl).trans (eval_ptr0 288)
-  · exact (hm1.regs .r8 _ rfl).trans (eval_ptr0 368)
+  · exact (hm1.regs .rcx _ rfl).trans (eval_ptr0 128)
+  · exact (hm1.regs .r8 _ rfl).trans (eval_ptr0 392)
   · rw [regKeep hm1 .r9 rfl]; exact hA.r9
 
 /-- **From the call of `whir_levels`** to the return. -/
@@ -152,7 +152,7 @@ theorem call_whir (h : Parts a s layout target coefficients point slices cs z va
       retOf st.data = Host.addrOf (k + b50Offset)) :
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hc.ok
-  have hN : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hN : 608 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   have hlog : layout.stackLog < 2 ^ 64 := h.lay.stack_log_lt
   have hsp := Ok.sp hok
   have harg : stackArg st.data 0 = pA m0 := by
@@ -162,7 +162,7 @@ theorem call_whir (h : Parts a s layout target coefficients point slices cs z va
   refine call_then (P := WhirLevelsPre a (sq s).2 ls (baOf layout cs m0)
       (basisOf s layout target point coefficients cs z value) (claimOf s layout target cs value))
     (Q := WhirLevelsPost a (sq s).2 ls (basisOf s layout target point coefficients cs z value)
-      (claimOf s layout target cs value)) (env := frameEnv m0 st.data 560 [] (fun _ ↦ 0) 0)
+      (claimOf s layout target cs value)) (env := frameEnv m0 st.data 608 [] (fun _ ↦ 0) 0)
     hpc (hwl _ _ _ _ _ _) (pre_of h hc) fun st2 hpc2 hrsp2 hq ↦ ?_
   obtain ⟨hal, hnext, hch, hsv⟩ := hq
   have e_rsi : (reg st.data .rsi).toNat = layout.stackLog := by rw [hc.rsi, u64n hlog]

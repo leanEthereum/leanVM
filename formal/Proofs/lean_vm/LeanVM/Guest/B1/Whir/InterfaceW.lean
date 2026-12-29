@@ -70,7 +70,7 @@ def open_stacked_sound_w_SpecP (P : Program)
     ∀ (C : CallRel) (V : FrameMap),
     UnfoldsVP P rd C V →
     CallRel.Le C (P.Rel rd) →
-    ∀ (μ r placed : ℕ), minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 → placed ≤ 2 ^ μ →
+    ∀ (μ r placed : ℕ), minOpenLog ≤ μ → μ ≤ 32 → 1 ≤ r → r ≤ 4 → placed ≤ 2 ^ μ →
       ∀ (root : Digest256) (fs0 : E) (S : KeccakState) (target root0 root1 cur tabs sq : E)
         (rets : List E) (fn : Fn) (σ : Val), PtrOf rd fs0 S → (root0, root1) = digestHalves root →
         WinTabs rd tabs → SplitTabs rd tabs → ExpTables rd sq →

@@ -23,10 +23,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 log `gmv` and less `20`, `size_sel`, and `s17#2`, the memory's log less one (`g_log_mem = s17#2·g`, `kb[1]`). -/
 def vsPows : List (ℕ × ℕ × ℕ) :=
   [(val% «verify_sub» "kb[2]", 0, 30), (val% «verify_sub» "kb[3]", 0, 30), (val% «verify_sub» "kb[4]", 0, 30),
-    (val% «verify_sub» "kb[5]", 0, 30), (val% «verify_sub» "kb[6]", 0, 30), (val% «verify_sub» "kb[7]", 9, 24),
-    (val% «verify_sub» "tau_keccak_g", 9, 24),
+    (val% «verify_sub» "kb[5]", 0, 30), (val% «verify_sub» "kb[6]", 0, 30), (val% «verify_sub» "kb[7]", 9, 25),
+    (val% «verify_sub» "tau_keccak_g", 9, 25),
     (val% «verify_sub» "g_bus_mu", 20, 33), (val% «verify_sub» "g_zc_n", 9, 33),
-    (val% «verify_sub» "gmv", 20, 30), (val% «verify_sub» "size_sel", 0, 10),
+    (val% «verify_sub» "gmv", 20, 32), (val% «verify_sub» "size_sel", 0, 12),
     (val% «verify_sub» "s17#2", 0, 29)]
 
 /-- `verify_sub`'s products naming one of its values: `size_sel = gmv·size_sel~0`. -/

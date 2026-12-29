@@ -35,10 +35,10 @@ The results are the model's (`NativeVm.Model`):
   `KeccakOutW`'s point, a `Buf<EW, 36>`): `|r| ≤ 36`.
 - `ring_claim_weight(out, p, r, coefficients, x)` (X0; `p` X1, X2; `r` X3, X4; X5; `x` X6, X7):
   `some (StackWeight.eval (.ring p r coefficients) x)`; `|r| ≤ 36` and `|x| ≤ 64` (the shifts of
-  `eq_above` are `lsr`; `x` is a point on the stack, `stackLog ≤ 30`).
+  `eq_above` are `lsr`; `x` is a point on the stack, `stackLog ≤ 32`).
 - `column_weight(out, p, point, stack_log, x)` (X0; `p` X1, X2; `point` X3, X4; X5; `x` X6, X7):
   `StackWeight.eval (.eq (stackPoint p point stackLog)) x` when the stack point fits its
-  `pointCap + stackCap = 66` slots, else `none`.
+  `pointCap + stackCap = 68` slots, else `none`.
 -/
 
 namespace NativeRustcVmArm
@@ -68,7 +68,7 @@ def ringWeightStack : Nat := 1088 + max ewMulStack ewSquareStack
 /-- The `ring_claim_weight` frame plus the largest of its callees' stacks. -/
 def ringClaimWeightStack : Nat := 144 + max ringWeightStack eqEvalFnStack
 /-- The `column_weight` frame plus the largest of its callees' stacks. -/
-def columnWeightStack : Nat := 1632 + eqEvalStack
+def columnWeightStack : Nat := 1680 + eqEvalStack
 
 /-! ## Arguments -/
 
@@ -195,10 +195,10 @@ def ColumnWeightPre (m : MachineData) : Prop :=
     SliceOk m m.regs.X6 m.regs.X7 columnWeightStack ∧ OptOutOk m m.regs.X0 columnWeightStack ∧
     m.regs.X4.toNat < 64
 
-/-- `column_weight`'s postcondition: `none` when the stack point does not fit its 66 slots. -/
+/-- `column_weight`'s postcondition: `none` when the stack point does not fit its 68 slots. -/
 def ColumnWeightPost (m m' : MachineData) : Prop :=
   OptEWAt m'.dmem m.regs.X0.toBitVec
-      (if m.regs.X4.toNat + (m.regs.X5.toNat - m.regs.X1.toNat) ≤ 66 then
+      (if m.regs.X4.toNat + (m.regs.X5.toNat - m.regs.X1.toNat) ≤ 68 then
         some (StackWeight.eval (.eq (stackPoint (placementArg m) (slice m m.regs.X3 m.regs.X4)
           m.regs.X5.toNat)) (slice m m.regs.X6 m.regs.X7))
       else none) ∧

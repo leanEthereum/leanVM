@@ -70,10 +70,10 @@ sym_block run_b10 := exec b10 (midS 48)
 /-- The stack point's length. -/
 @[expose] public def nS : Sym := .bin .add .W64 tlS (.reg .rcx)
 
-/-- `b0`'s check: the length does not wrap and is below `67`. -/
+/-- `b0`'s check: the length does not wrap and is below `69`. -/
 @[expose] public def okS : SBool :=
   .cmp .eq .W8 (.bin .or .W8
-    (.bin .merge .W8 (.reg .r11) (.ite (.not (.cmp .ult .W64 nS (.lit 67))) (.lit 1) (.lit 0)))
+    (.bin .merge .W8 (.reg .r11) (.ite (.not (.cmp .ult .W64 nS (.lit 69))) (.lit 1) (.lit 0)))
     (.bin .merge .W8 (.reg .r10) (.ite (.cmp .ult .W64 nS (.reg .rcx)) (.lit 1) (.lit 0)))) (.lit 0)
 
 public theorem b0_facts : (∀ p ∈ slots, p.1 + 8 ≤ 48 ∧

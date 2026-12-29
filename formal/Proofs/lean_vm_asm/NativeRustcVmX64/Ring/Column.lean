@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Ring.Stack
 
 /-! # `column_weight` on x86-64
 
-The function clears its 66 cubic stack-point slots and calls `stack_point`. On success, `eq_eval`
+The function clears its 68 cubic stack-point slots and calls `stack_point`. On success, `eq_eval`
 writes the 24-byte value directly into the option payload; both branches then store the tag.
 -/
 
@@ -17,19 +17,19 @@ open NativeRustcVm (EWAt Mapped)
 
 set_option linter.concreteInstances false
 
-private abbrev fb (m : MachineData) := stackBelow m 1600
+private abbrev fb (m : MachineData) := stackBelow m 1648
 private abbrev out (m : MachineData) := reg m .rdi
 private abbrev args (m : MachineData) := rspOf m + 8#64
 private abbrev env (m d : MachineData) (ret : BitVec 64) :=
-  frameEnv m d 1600 [(args m, 16), (out m, 32)] (ret := ret)
-private abbrev CFrame (m : MachineData) (o : Nat) (d : MachineData) := Frame m 1600 slots o d
+  frameEnv m d 1648 [(args m, 16), (out m, 32)] (ret := ret)
+private abbrev CFrame (m : MachineData) (o : Nat) (d : MachineData) := Frame m 1648 slots o d
 
-private theorem frame_le : 1600 ≤ columnWeightStack := Nat.le_add_right ..
-private theorem sp_le : 1600 + stackPointStack ≤ columnWeightStack :=
+private theorem frame_le : 1648 ≤ columnWeightStack := Nat.le_add_right ..
+private theorem sp_le : 1648 + stackPointStack ≤ columnWeightStack :=
   Nat.add_le_add_left (Nat.le_max_left ..) _
-private theorem eq_le : 1600 + eqEvalStack ≤ columnWeightStack :=
+private theorem eq_le : 1648 + eqEvalStack ≤ columnWeightStack :=
   Nat.add_le_add_left (Nat.le_max_right ..) _
-private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1600 := by decide
+private theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1648 := by decide
 
 private theorem wf {m d : MachineData} {ret : BitVec 64} (h : ColumnWeightPre m)
     (hk : Kept m.dmem d.dmem) : (env m d ret).WF := by
@@ -43,10 +43,10 @@ section
 variable [Labels]
 
 private theorem alias_arg {m d : MachineData} {ret : BitVec 64} (j : Nat) :
-    (Sym.ptr 0 ((1608 + j : Nat) : Int)).eval (env m d ret) =
+    (Sym.ptr 0 ((1656 + j : Nat) : Int)).eval (env m d ret) =
       (env m d ret).base 1 + BitVec.ofInt 64 (j : Int) := by
   rw [eval_ptr0, BitVec.ofInt_natCast,
-    show 1608 + j = 1600 + (8 + j) by omega, frame_add, BitVec.ofNat_add, ← BitVec.add_assoc]
+    show 1656 + j = 1648 + (8 + j) by omega, frame_add, BitVec.ofNat_add, ← BitVec.add_assoc]
   rfl
 
 private theorem mid_match {m d : MachineData} {ret : BitVec 64} (hf : CFrame m 8 d)
@@ -59,7 +59,7 @@ end
 private theorem keep_tail {m d d' : MachineData} {R : BitVec 64 → Prop}
     (hf : CFrame m 0 d) (hs : Saved d d') (hrsp : rspOf d' = rspOf d + 8#64)
     (hso : NativeRustcVm.SameOutside d.dmem d'.dmem R)
-    (miss : ∀ j, 1592 ≤ j → j < 1608 → ¬ R (off (fb m) j)) : CFrame m 8 d' := by
+    (miss : ∀ j, 1640 ≤ j → j < 1656 → ¬ R (off (fb m) j)) : CFrame m 8 d' := by
   refine Frame.call_slots hf hs hrsp hso (fun p hp i hi ↦ ?_) (fun j hj ↦ miss _ (by omega) (by omega))
   simp only [slots, List.mem_singleton] at hp
   subst p
@@ -80,8 +80,8 @@ variable [Host]
 private theorem return_tag {m d : MachineData} {st : MachineState} {S : SState} {next : Int64}
     {tag : Nat} {v : Option EW} (h : ColumnWeightPre m) (hf : CFrame m 8 d)
     (hmid : Changes m d columnWeightStack (out m) 32)
-    (hm : Match (env m d 0) S st.data) (hpc : PcOk (env m d 0) (.ret (.load 0 1600 8)) next st)
-    (he : EpiOk 1600 slots S = true)
+    (hm : Match (env m d 0) S st.data) (hpc : PcOk (env m d 0) (.ret (.load 0 1648 8)) next st)
+    (he : EpiOk 1648 slots S = true)
     (ht : ∀ i < 8, findWrite 2 i S.mem = some (.lit tag, i))
     (hws : ∀ w ∈ S.mem, w.r = 2 ∧ w.off + w.n ≤ 8)
     (hv : ∀ d' : MachineData, NativeRustcVm.WordAt d'.dmem (out m) tag.toUInt64 →
@@ -116,16 +116,16 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
   have hdata := h
   obtain ⟨hst, hargs, hpt, hx, ⟨ho, hos, _⟩, hlt⟩ := hdata
   have hn := hst.1
-  have cap_bytes : 24 * stackPointOut = 1584 := rfl
-  have hfb : (fb m).toNat = (rspOf m).toNat - 1600 :=
+  have cap_bytes : 24 * stackPointOut = 1632 := rfl
+  have hfb : (fb m).toNat = (rspOf m).toNat - 1648 :=
     stackBelow_toNat (Nat.le_trans frame_le hn)
   have hfb8 : (off (fb m) 8).toNat = (fb m).toNat + 8 := toNat_off (by
     have hb := frame_noWrap hst frame_le
-    change (fb m).toNat + 1608 ≤ 2 ^ 64 at hb
+    change (fb m).toNat + 1656 ≤ 2 ^ 64 at hb
     omega)
   have hfnw := frame_noWrap hst frame_le
   have hmapped := frame_mapped hst frame_le
-  have hfBnd : (fb m).toNat + 1608 ≤ 2 ^ 64 := hfnw
+  have hfBnd : (fb m).toNat + 1656 ≤ 2 ^ 64 := hfnw
   have hoBnd : (out m).toNat + 32 ≤ 2 ^ 64 := ho.2
   have hof := apart_frame hos hn frame_le
   let r0 := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
@@ -165,7 +165,7 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
       unfold Apart
       rw [hb, hfb8, hfb, cap_bytes]
       omega
-    · have hptf : Apart (reg m .rcx) (24 * (reg m .r8).toNat) (fb m) 1608 :=
+    · have hptf : Apart (reg m .rcx) (24 * (reg m .r8).toNat) (fb m) 1656 :=
         apart_frame hpt.2 hn frame_le
       exact (NativeRustcVm.Apart.mono_right hptf (by rw [hfb8]; omega)
         (by rw [hfb8, cap_bytes]; omega)).symm
@@ -213,7 +213,7 @@ public theorem columnWeight_spec {k : Nat} (hp : Placed code k)
     have e48 : reg s4.data .r8 = stackArg m 1 := (hm4.regs .r8 _ h8).trans
       (argWord (env := env m s2.data r2) (i := 1) hst hargs (by decide) hs2' rfl rfl (by decide))
     have e4b : reg s4.data .rbx = out m := (hm4.regs .rbx _ hb).trans (eval_ptr rfl)
-    have hlen' : 24 * (reg s2.data .rdx).toNat ≤ 1584 := by rw [hlen]; exact Nat.mul_le_mul_left 24 hfit
+    have hlen' : 24 * (reg s2.data .rdx).toNat ≤ 1632 := by rw [hlen]; exact Nat.mul_le_mul_left 24 hfit
     have heqpre : StackOk s4.data eqEvalStack ∧ SliceOk s4.data (reg s4.data .rsi) (reg s4.data .rdx) eqEvalStack ∧
         SliceOk s4.data (reg s4.data .rcx) (reg s4.data .r8) eqEvalStack ∧ EWResultOk s4.data eqEvalStack := by
       unfold SliceOk Readable OffStack EWResultOk

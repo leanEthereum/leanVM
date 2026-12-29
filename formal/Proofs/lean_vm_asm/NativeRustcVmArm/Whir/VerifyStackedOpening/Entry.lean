@@ -37,14 +37,14 @@ theorem entry_step (hp : Placed code k)
   simp only at hcin
   have hc := h.cl
   have hn160 : cs.size ≤ 160 := hc.len_le
-  let env0 := Env.ofMachine m0 [(base m0 560, 560), (m0.regs.X5.toBitVec, 8)]
+  let env0 := Env.ofMachine m0 [(base m0 608, 608), (m0.regs.X5.toBitVec, 8)]
   have hwf0 : env0.WF :=
     Env.wf_of ⟨⟨Ring.frame_mapped hstk (by rw [stack_eq]; decide), base_noWrap (by omega)⟩,
       ⟨fun i hi ↦ hcin.1.1 i (by show i < 144648; omega),
         NativeRustcVm.NoWrap.mono hcin.1.2 (by show 8 ≤ 144648; omega)⟩, trivial⟩
       (List.pairwise_pair.mpr (by
-        show Apart (base m0 560) 560 m0.regs.X5.toBitVec 8
-        have := Ring.apart_frame (F := 560) h.hN (by rw [stack_eq]; decide) hcin.2
+        show Apart (base m0 608) 608 m0.regs.X5.toBitVec 8
+        have := Ring.apart_frame (F := 608) h.hN (by rw [stack_eq]; decide) hcin.2
         have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
         rw [hcb] at this
         unfold Apart at this ⊢

@@ -124,7 +124,7 @@ theorem loop_spec {prog : LeanIsaProgram} {C : Ctx} (hsize : C.ops.size = 2 ^ pr
       · rw [hsize]
         exact gpow_injOn (gpow_lt _ (lt_of_lt_of_le hpc' hsz))
           (gpow_lt _ (by rw [← hsize]; omega)) hr.1
-      · exact gpow_injOn (gpow_lt _ (lt_trans hfp (by unfold maxCells; norm_num)))
+      · exact gpow_injOn (gpow_lt _ (lt_of_lt_of_le hfp (by norm_num [maxCells_eq])))
           (gpow_lt 0 (by norm_num)) (hr.2.trans (pow_zero g).symm)
     rw [run_succ_of_ne_final hne, step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩),
       LeanVM.Semantics.execute,
@@ -160,10 +160,10 @@ theorem exbind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β}
 
 theorem image_log {u : ℕ} (h2 : 2 ≤ u) (hu : u ≤ maxCells) :
     2 ^ Nat.log2 u.nextPowerOfTwo = u.nextPowerOfTwo ∧ u ≤ 2 ^ Nat.log2 u.nextPowerOfTwo ∧
-      1 ≤ Nat.log2 u.nextPowerOfTwo ∧ Nat.log2 u.nextPowerOfTwo ≤ 28 := by
+      1 ≤ Nat.log2 u.nextPowerOfTwo ∧ Nat.log2 u.nextPowerOfTwo ≤ 30 := by
   obtain ⟨k, hk⟩ := Nat.isPowerOfTwo_nextPowerOfTwo u
   have hle := Nat.le_nextPowerOfTwo u
-  have hge := Nat.nextPowerOfTwo_le hu ⟨28, rfl⟩
+  have hge := Nat.nextPowerOfTwo_le hu ⟨30, rfl⟩
   rw [hk, Nat.log2_two_pow]
   rw [hk] at hle hge
   refine ⟨rfl, hle, ?_, (Nat.pow_le_pow_iff_right (by norm_num)).mp hge⟩
@@ -182,7 +182,7 @@ theorem log2_nextPowerOfTwo_le {u κ : ℕ} (h : u ≤ 2 ^ κ) : Nat.log2 u.next
 final on its own image. -/
 theorem final_image {m : Mem} (hwf : m.WF) (h2 : 2 ≤ m.used) (hu : m.used ≤ maxCells)
     (hlinks : ∀ p ∈ m.links, m.peek p.1 = m.peek p.2) : Final m (MemoryImage.read m.image.snd) := by
-  obtain ⟨-, hcov, -, hκ28⟩ := image_log h2 hu
+  obtain ⟨-, hcov, -, hκ30⟩ := image_log h2 hu
   exact ⟨hwf, fun c hc ↦ MemoryImage.read_gpow
     (by change Nat.log2 m.used.nextPowerOfTwo < 64; omega) m.image.snd
     ⟨c, lt_of_lt_of_le hc hcov⟩, hlinks⟩
@@ -205,19 +205,19 @@ theorem execute_sound {prog : LeanIsaProgram} {input : PublicInput} {adv : Advic
     ⟨⟨⟨fun c k h ↦ by simp [Mem.cellOf] at h, fun c h ↦ by simp [Mem.cellOf] at h⟩,
       fun c v h ↦ by simp [Mem.get] at h, fun c d k h ↦ by simp [Mem.cellOf] at h,
       fun c k h ↦ by simp [Mem.cellOf] at h, rfl,
-      show max adv.mainFrame 2 ≤ maxCells by unfold maxCells at hmf ⊢; omega⟩,
+      show max adv.mainFrame 2 ≤ maxCells by rw [maxCells_eq] at hmf ⊢; omega⟩,
       fun p hp ↦ by simp at hp⟩
-  have hS1 := hA0.self.put (by unfold maxCells; norm_num) hm1
-  have hS2 := hS1.put (by unfold maxCells; norm_num) hmem
+  have hS1 := hA0.self.put (by norm_num [maxCells_eq]) hm1
+  have hS2 := hS1.put (by norm_num [maxCells_eq]) hmem
   obtain ⟨le1, -, g1⟩ := Mem.put_ok hA0.wf hm1
   obtain ⟨le2, -, g2⟩ := Mem.put_ok hS1.wf hmem
   obtain ⟨gs, hSf, les, k, hk, hrun⟩ := loop_spec hsize hdec maxSteps _ s
-    ⟨hS2.wf, Dlog.ok_empty.grow _⟩ hS2 (by unfold maxCells; norm_num) (Nat.zero_le _) hloop
+    ⟨hS2.wf, Dlog.ok_empty.grow _⟩ hS2 (by norm_num [maxCells_eq]) (Nat.zero_le _) hloop
   have hu2 : 2 ≤ s.mem.used :=
     le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used les.used))
-  obtain ⟨-, -, hκ1, hκ28⟩ := image_log hu2 hSf.used
+  obtain ⟨-, -, hκ1, hκ30⟩ := image_log hu2 hSf.used
   have hF := final_image gs.wf hu2 hSf.used fun p hp ↦ (hSf.links p hp).1
-  refine ⟨⟨hκ1, le_trans hκ28 (by decide), ?_, ?_⟩, ?_⟩
+  refine ⟨⟨hκ1, hκ30, ?_, ?_⟩, ?_⟩
   · exact hF.get (Mem.le_trans le2 les) g1
   · exact hF.get les g2
   · have hinit : (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ := by rw [pow_zero]; rfl

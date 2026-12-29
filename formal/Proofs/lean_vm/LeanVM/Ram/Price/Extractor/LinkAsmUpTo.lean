@@ -463,11 +463,11 @@ theorem levelsKnown_price_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : �
 theorem bodyKnownS_price_le {skLen μ ρ n : ℕ} (hadm : Whir.Admissible μ ρ) (hs : skLen < 2 ^ 64)
     (hn : n < 2 ^ 64) : bodyKnownSC.price skLen μ ρ n ≤ 25000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, -⟩ := ladder_facts hadm
-  have hμ : μ ≤ 30 := hadm.2.1
+  have hμ : μ ≤ 32 := hadm.2.1
   have := ladder_le hadm
   have hw := skWhir_le hadm
   have hwl := skWhir_length hadm
-  have := (length_le (skWhir μ ρ) (by omega)).trans (loop_mono (n' := 2400) hwl le_rfl)
+  have := (length_le (skWhir μ ρ) (by omega)).trans (loop_mono (n' := 2800) hwl le_rfl)
   have := op_le_word (o := .truncatedSubtract) hs (b := (skWhir μ ρ).length) (by omega)
   have := op_le_word (o := .truncatedSubtract) hn (b := skLen - (skWhir μ ρ).length) (by omega)
   have := levelsKnown_price_le (logN := μ) (by omega) 0 0 cfg

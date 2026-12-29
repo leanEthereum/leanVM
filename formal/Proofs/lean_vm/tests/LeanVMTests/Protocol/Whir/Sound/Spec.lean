@@ -225,9 +225,9 @@ end LeanVMTests.Protocol.Whir.Complete.Opening
 /-!
 ## Deployed WHIR parameter controls
 
-* **Level 0.** The largest list bound is `130`, at `(21, 1)`; the threshold at `(16, 1)` is
-  `A₀ = 1451`.
-* **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(30, 4)`,
+* **Level 0.** The largest list bound is `3895`, at `(20, 1)`; the threshold at `(16, 1)` is
+  `A₀ = 1449`.
+* **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(32, 4)`,
   its query row fails: the Rust's query counts are the smallest that pass.
 * **Use.** `openingIface` fills the soundness assembly's interface.
 -/
@@ -236,9 +236,9 @@ namespace LeanVMTests.Protocol.Whir.Params
 
 open LeanVM.Parameters LeanVM.Protocol.Whir.Params
 
-#guard listMax₀ 21 1 = 130
-#guard (List.range 15).all fun i ↦ (List.range 4).all fun r ↦ listMax₀ (16 + i) (r + 1) ≤ 130
-#guard thr0Of 16 1 = 1451
+#guard listMax₀ 20 1 = 3895
+#guard (List.range 17).all fun i ↦ (List.range 4).all fun r ↦ listMax₀ (16 + i) (r + 1) ≤ 3895
+#guard thr0Of 16 1 = 1449
 
 /-- Level 0's checks with one query fewer. -/
 def dropOne (μ R : ℕ) : Bool :=
@@ -247,7 +247,7 @@ def dropOne (μ R : ℕ) : Bool :=
   | _, _ => true
 
 #guard !dropOne 16 1
-#guard !dropOne 30 4
+#guard !dropOne 32 4
 
 #guard match Whir.ladder 16 1, certsOf 16 1 with
   | some (cfg :: _), c :: _ => levelChecks 16 c cfg

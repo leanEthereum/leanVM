@@ -5,7 +5,7 @@ public import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
 public meta import Bridge.NativeRustcVmX64.Code.Vm.EachRowOfFinalLevel
 public meta import NativeRustcVmX64.Whir.EachRowOfFinalLevel.Frame
 
-/-! Symbolic blocks of the final row iterator. Region 0 contains the 2496-byte frame and
+/-! Symbolic blocks of the final row iterator. Region 0 contains the 2512-byte frame and
 return slot. The prologue also reads the stack argument, and some blocks have one extra
 read-only region for the loader slot, closure, query word or subspace table. -/
 
@@ -15,11 +15,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.EachRowOfFinalLevel
 
 @[expose] public section
 
-abbrev F : Nat := 2496
+abbrev F : Nat := 2512
 abbrev A : Nat := 8
 abbrev N : Nat := eachRowFinalStack
 abbrev slots : List (Nat × Reg64) :=
-  [(2448, .rbx), (2456, .r12), (2464, .r13), (2472, .r14), (2480, .r15), (2488, .rbp)]
+  [(2464, .rbx), (2472, .r12), (2480, .r13), (2488, .r14), (2496, .r15), (2504, .rbp)]
 
 abbrev entryS : SState :=
   (init [F + 8 + A, 8] [(.rsp, .ptr 0 F)] [] [] [(.gotSlot "memset", 1, 0)]).withKnownBytes 1 0 8 (.label "memset")
@@ -28,7 +28,7 @@ abbrev frameS : SState := init [F + 8] [(.rsp, .ptr 0 8)]
 abbrev closureS : SState := init [F + 8, 24] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 abbrev queryAddr : Sym := .bin .add .W64 (.load 0 72 8) (.reg .r14)
 abbrev queryS : SState := init [F + 8, 8] [(.rsp, .ptr 0 8)] [] [] [(queryAddr, 1, 0)]
-abbrev tableS : SState := init [F + 8, 504] [(.rsp, .ptr 0 8)] [] [] [(.load 0 40 8, 1, 0)]
+abbrev tableS : SState := init [F + 8, 536] [(.rsp, .ptr 0 8)] [] [] [(.load 0 40 8, 1, 0)]
 
 abbrev RegFacts (S : SState) (rs : List (Reg64 × Sym)) : Prop := ∀ p ∈ rs, S.reg p.1 = some p.2
 abbrev StoreWord (S : SState) (p : Nat × Sym) : Prop := ∀ j < 8, findWrite 0 (p.1 + j) S.mem = some (p.2, j)
@@ -36,8 +36,8 @@ abbrev onlyCallSlot (S : SState) : Bool := S.mem.all fun w ↦ w.r == 0 && decid
 
 abbrev qBytesSym : Sym := .bin .shl .W64 (.reg .r14) (.lit 3)
 abbrev tabPtrSym : Sym := .bin .add .W64 (.lit 8) (.load 1 0 8)
-abbrev tableGuard : SBool := .cmp .ult .W64 (.load 1 0 8) (.lit 32)
-abbrev whatGuard : SBool := .cmp .ult .W64 (.load 0 1680 8) (.lit 32)
+abbrev tableGuard : SBool := .cmp .ult .W64 (.load 1 0 8) (.lit 34)
+abbrev whatGuard : SBool := .cmp .ult .W64 (.load 0 1680 8) (.lit 34)
 
 end
 

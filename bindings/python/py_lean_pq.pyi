@@ -119,7 +119,9 @@ def leanpcs_commit(words: Buffer) -> LeanpcsCommitted:
 
 def leanpcs_verify(claim: bytes, opening_proof: bytes) -> None: ...
 def leanpcs_statement(claims: Sequence[bytes]) -> bytes:
-    """The statement of 1 to 16 claims, in their order and with their repeats. Checks no opening proof."""
+    """The statement of 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` claims, in their order and with their repeats.
+
+    Checks no opening proof."""
 
 def setup(threads: int = 0) -> None: ...
 def set_low_memory(on: bool) -> None: ...
@@ -136,4 +138,6 @@ def aggregate(
     leanpcs_opening_proofs: Sequence[tuple[bytes, bytes]] = (),
     leanpcs_statements: Sequence[bytes] | None = None,
 ) -> Aggregate:
-    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement: none, or 1 to 16 in order."""
+    """`leanpcs_opening_proofs` is the (claim, opening_proof) pairs of at most one statement.
+
+    None, or 1 to `LEANPCS_MAX_CLAIMS_PER_STATEMENT` of them, in order."""

@@ -5,7 +5,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.InducedWeight
 public meta import Bridge.NativeRustcVmX64.Code.Vm.InducedWeight
 public meta import NativeRustcVmX64.Whir.MathFrame
 
-/-! Symbolic blocks of `induced_weight` on the cubic field. The first 1232 frame bytes
+/-! Symbolic blocks of `induced_weight` on the cubic field. The first 1296 frame bytes
 hold the two tables, saved input pointers, current power and product, and spills. -/
 
 namespace NativeRustcVmX64.Whir.InducedWeight
@@ -15,20 +15,20 @@ open NativeRustcVmX64.Arrays (keepsRegs keepsAll freeRegs restores)
 
 @[expose] public section
 
-abbrev F : Nat := 1280
+abbrev F : Nat := 1344
 
 def slots : List (Nat × Reg64) :=
-  [(1272, .rbp), (1264, .r15), (1256, .r14), (1248, .r13), (1240, .r12), (1232, .rbx)]
+  [(1336, .rbp), (1328, .r15), (1320, .r14), (1312, .r13), (1304, .r12), (1296, .rbx)]
 
 def b0a : List Directive := b0.take 8
 def b0b : List Directive := b0.drop 8
 
-def qS : SState := init [1288, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
-def argS : SState := init [1288, 8] [(.rsp, .ptr 0 8)] [] [] [(.ptr 0 1288, 1, 0)]
+def qS : SState := init [1352, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
+def argS : SState := init [1352, 8] [(.rsp, .ptr 0 8)] [] [] [(.ptr 0 1352, 1, 0)]
 
 def xyS : SState := init [24, 8] [(.r14, .ptr 0 0), (.r12, .ptr 1 0)]
 
-def outS : SState := init [1288, 32] [(.rsp, .ptr 0 8)] [] [] [(.load 0 64 8, 1, 0)]
+def outS : SState := init [1352, 32] [(.rsp, .ptr 0 8)] [] [] [(.load 0 64 8, 1, 0)]
 def tagS : SState := init [32] [(.r14, .ptr 0 0)]
 
 end
@@ -68,11 +68,11 @@ public theorem entry_facts :
   decide +kernel
 
 public theorem freeRegs_nil : freeRegs slots = [] := by decide
-public theorem slots_ok : ∀ q ∈ slots, 1232 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
+public theorem slots_ok : ∀ q ∈ slots, 1296 ≤ q.1 ∧ q.1 + 8 ≤ F := by decide
 
 @[expose] public def CallFoot (s t : SState) : Prop :=
   keepsRegs s t (freeRegs slots) = true ∧ t.reg .rsp = some (.ptr 0 0) ∧
-    ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 1232
+    ∀ w ∈ t.mem, w.r = 0 ∧ w.off + w.n ≤ 1296
 
 public theorem b0b_foot : CallFoot (midS F) (after b0b (midS F)) := by unfold CallFoot; decide +kernel
 public theorem b2_foot : CallFoot (gotMidS F "memcpy") (after b2 (gotMidS F "memcpy")) := by unfold CallFoot; decide +kernel

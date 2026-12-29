@@ -383,7 +383,7 @@ theorem verify_lean_pcs_statement_placed (hclaim : LeanPcsClaimPlaced cert) (hop
   rw [List.length_map] at hl
   obtain ⟨h1, h16⟩ := hl
   have h16' : w.length ≤ leanPcsMaxClaims := h16.trans (by decide)
-  have e16 : leanPcsMaxClaims = 16 := rfl
+  have e16 : leanPcsMaxClaims = 64 := rfl
   have hlh : (claimHashes w).length = w.length := by
     rw [claimHashes, List.length_map, List.length_map]
   have hlen := length_hlWords w

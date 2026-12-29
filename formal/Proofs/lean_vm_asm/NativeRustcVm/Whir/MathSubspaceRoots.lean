@@ -5,7 +5,7 @@ public import NativeRustcVm.Whir.Rep
 /-!
 # The subspace roots as `whir.rs`'s `subspace_table` computes them
 
-`subspace_table(μ)` keeps the layer in place: a 31-word array whose first `μ` words start as
+`subspace_table(μ)` keeps the layer in place: a 33-word array whose first `μ` words start as
 `2^(i+1)` (`layer0`, set one word at a time, `initL`), and a start index `t`. Turn `t` squares and
 shifts the words from `t` by the last root (`layerStep`, `sqStep`), then word `t` is the next
 root. `layerAt μ t` is the layer after `t` turns; its first `t` words are the roots after `1`
@@ -50,8 +50,8 @@ def tableAt (mu t : Nat) : List (UInt64 × UInt64) := (1 :: (layerAt mu t).take 
 /-- The layer during turn `t` of `l`: the words before `j` updated. -/
 def innerL (l : List UInt64) (t j : Nat) : List UInt64 := (layerStep l t).take j ++ l.drop j
 
-/-- The 31-word layer while it is initialized: its first `i` words set. -/
-def initL (i : Nat) : List UInt64 := (List.range 31).map fun k ↦ if k < i then pow2 k else 0
+/-- The 33-word layer while it is initialized: its first `i` words set. -/
+def initL (i : Nat) : List UInt64 := (List.range 33).map fun k ↦ if k < i then pow2 k else 0
 
 end
 
@@ -189,9 +189,9 @@ theorem subspaceTable_toList (mu : Nat) : (subspaceTable mu).toList = tableAt mu
     List.take_of_length_le (by rw [layerAt_length])]
   simp [rootPair]
 
-theorem initL_length (i : Nat) : (initL i).length = 31 := by simp [initL]
+theorem initL_length (i : Nat) : (initL i).length = 33 := by simp [initL]
 
-theorem initL_zero : initL 0 = List.replicate 31 0 :=
+theorem initL_zero : initL 0 = List.replicate 33 0 :=
   List.ext_getElem (by simp [initL]) fun _ _ _ ↦ by simp [initL]
 
 theorem initL_set (i : Nat) : (initL i).set i (pow2 i) = initL (i + 1) := by
@@ -205,7 +205,7 @@ theorem initL_set (i : Nat) : (initL i).set i (pow2 i) = initL (i + 1) := by
     · simp [hk, show k < i + 1 by omega]
     · simp [hk, show ¬k < i + 1 by omega]
 
-theorem initL_take {mu : Nat} (h : mu ≤ 31) : (initL mu).take mu = layer0 mu := by
+theorem initL_take {mu : Nat} (h : mu ≤ 33) : (initL mu).take mu = layer0 mu := by
   apply List.ext_getElem (by simp [initL, layer0]; omega)
   intro k h1 h2
   have hk : k < mu := by simpa [layer0] using h2

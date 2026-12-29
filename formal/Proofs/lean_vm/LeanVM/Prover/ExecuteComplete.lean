@@ -131,7 +131,7 @@ theorem final_eq {prog : LeanIsaProgram} {C : Ctx} (hsize : C.ops.size = 2 ^ pro
   refine ⟨?_, ?_⟩
   · rw [hsize]; rw [hsize] at hpc
     exact gpow_inj (by omega) (by omega) h.1
-  · unfold maxCells at hfp
+  · rw [maxCells_eq] at hfp
     exact gpow_inj (by omega) (by omega) (h.2.trans (pow_zero g).symm)
 
 theorem nextOk_of_run {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {C : Ctx}
@@ -252,7 +252,7 @@ theorem refRd_img {κ : ℕ} (hκ : κ ≤ 28) (img : MemoryImage κ) : RefRd im
   have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
   have hci : c = i := gpow_inj (by omega) (by omega) hi
   subst hci
-  refine ⟨by unfold maxCells; omega, ?_⟩
+  refine ⟨by rw [maxCells_eq]; omega, ?_⟩
   unfold refMem
   rw [dite_eq_left i.isLt, ← hv]
 
@@ -308,15 +308,15 @@ theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv 
     ⟨⟨⟨fun c k h ↦ by simp [Mem.cellOf] at h, fun c h ↦ by simp [Mem.cellOf] at h⟩,
       fun c v h ↦ by simp [Mem.get] at h, fun c d k h ↦ by simp [Mem.cellOf] at h,
       fun c k h ↦ by simp [Mem.cellOf] at h, rfl,
-      show max adv.mainFrame 2 ≤ maxCells by unfold maxCells at hmain ⊢; omega⟩,
+      show max adv.mainFrame 2 ≤ maxCells by rw [maxCells_eq] at hmain ⊢; omega⟩,
       fun p hp ↦ by simp at hp⟩
-  obtain ⟨m1, e1, a1, le1, -⟩ := hA0.put hM0 (by unfold maxCells; norm_num)
-  obtain ⟨m2, e2, a2, le2, -⟩ := a1.put hM1 (by unfold maxCells; norm_num)
+  obtain ⟨m1, e1, a1, le1, -⟩ := hA0.put hM0 (by norm_num [maxCells_eq])
+  obtain ⟨m2, e2, a2, le2, -⟩ := a1.put hM1 (by norm_num [maxCells_eq])
   have hinitm : initMem adv input = .ok m2 := by
     unfold initMem; rw [e1]; exact e2
   have hs0 : Fine (refMem img) (initSt C adv m2) :=
-    ⟨a2, Dlog.ok_empty.grow _, Dlog.small_empty.grow (by unfold maxCells at hmain; omega),
-      show 0 < maxCells by unfold maxCells; norm_num⟩
+    ⟨a2, Dlog.ok_empty.grow _, Dlog.small_empty.grow (by rw [maxCells_eq] at hmain; omega),
+      show 0 < maxCells by norm_num [maxCells_eq]⟩
   obtain ⟨sf, ef, hf, hsf, hinvf, hlef, hsame⟩ := loop_complete hsize hdecC (ctx_small hC) hrd (hrule C hC) n maxSteps
     (initSt C adv m2) hs0 (hinit C m2 hC hinitm) (by rw [hsize]; exact Nat.one_le_two_pow)
     (Nat.zero_add n) hn

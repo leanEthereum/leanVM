@@ -42,7 +42,7 @@ theorem loc_nat (h : NextLevelPre a s level w m0) {o n : Nat} (hon : o + n ≤ 2
   omega
 
 theorem t_nat (h : NextLevelPre a s level w m0) (hq : InRange (tA m0) tstateBytes q) :
-    (tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 728 :=
+    (tA m0).toNat ≤ q.toNat ∧ q.toNat < (tA m0).toNat + 784 :=
   inr (input h).ts.footprint.1.2 hq
 
 theorem p_nat (h : NextLevelPre a s level w m0) {n : Nat} (hn : n ≤ whirBytes)
@@ -72,7 +72,7 @@ theorem sponge_t (h : NextLevelPre a s level w m0) (hq : InRange (tA m0) spongeB
 /-- **The `TState` kept** by a change apart from it and the decoded area. -/
 theorem ts_keep (h : NextLevelPre a s level w m0) {d d' : Mem 64} {R : BitVec 64 → Prop}
     (hk : Kept d d') (hs : SameOutside d d' R)
-    (hR : ∀ q, R q → (q.toNat < (tA m0).toNat ∨ (tA m0).toNat + 728 ≤ q.toNat) ∧
+    (hR : ∀ q, R q → (q.toNat < (tA m0).toNat ∨ (tA m0).toNat + 784 ≤ q.toNat) ∧
       (q.toNat < a.addr.toNat ∨ a.addr.toNat + a.size ≤ q.toNat))
     {s' : TState} (hts : TStateAt d (tA m0) a s') : TStateAt d' (tA m0) a s' :=
   hts.frame hk (fun q hq ↦ ⟨nin (input h).ts.footprint.1.2 (hR q hq).1, nin (input h).ts.footprint.2.1.2 (hR q hq).2⟩) hs
@@ -96,24 +96,24 @@ theorem words_keep (h : NextLevelPre a s level w m0) {d d' : Mem 64}
 
 /-- The available glue slot is contained in the workspace. -/
 theorem slot_bound (h : NextLevelPre a s level w m0) :
-    760 + 2576 * w.glued.size + 2576 ≤ whirBytes := by
-  have hg : w.glued.size < 5 := (input h).glued
-  change _ ≤ 35344
+    808 + 2600 * w.glued.size + 2600 ≤ whirBytes := by
+  have hg : w.glued.size < 6 := (input h).glued
+  change _ ≤ 37824
   omega
 
 theorem g_nat (h : NextLevelPre a s level w m0) :
-    (gA m0 w).toNat = (pA m0).toNat + (760 + 2576 * w.glued.size) := by
+    (gA m0 w).toNat = (pA m0).toNat + (808 + 2600 * w.glued.size) := by
   have hw : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := (whirOut h).1.2.1
   have hb := slot_bound h
-  change 760 + 2576 * w.glued.size + 2576 ≤ whirBytes at hb
-  change (pA m0 + BitVec.ofNat 64 (760 + 2576 * w.glued.size)).toNat = _
+  change 808 + 2600 * w.glued.size + 2600 ≤ whirBytes at hb
+  change (pA m0 + BitVec.ofNat 64 (808 + 2600 * w.glued.size)).toNat = _
   exact NativeRustcVm.toNat_add_ofNat (by omega)
 
 theorem g_out (h : NextLevelPre a s level w m0) :
-    WhirOut m0 (tA m0) a (gA m0 w) 2576 nextLevelStack :=
+    WhirOut m0 (tA m0) a (gA m0 w) 2600 nextLevelStack :=
   whirOut_sub (whirOut h) (slot_bound h)
 
-theorem g_in (h : NextLevelPre a s level w m0) (hq : InRange (gA m0 w) 2576 q) :
+theorem g_in (h : NextLevelPre a s level w m0) (hq : InRange (gA m0 w) 2600 q) :
     InRange (pA m0) whirBytes q :=
   NativeRustcVm.InRange.of_sub hq (whirOut h).1.2.1 (slot_bound h)
 
@@ -134,13 +134,13 @@ theorem workspace_not_callee (h : NextLevelPre a s level w m0) {st : MachineData
 /-- The represented state uses no byte of the fresh slot. -/
 theorem state_keep (h : NextLevelPre a s level w m0) {d d' : Mem 64} {R : BitVec 64 → Prop}
     (hs : SameOutside d d' R) (hw : WhirStateAt d (pA m0) w)
-    (hR : ∀ q, R q → InRange (pA m0) (760 + 2576 * w.glued.size) q →
-      InRange (gA m0 w) 2576 q) : WhirStateAt d' (pA m0) w := by
+    (hR : ∀ q, R q → InRange (pA m0) (808 + 2600 * w.glued.size) q →
+      InRange (gA m0 w) 2600 q) : WhirStateAt d' (pA m0) w := by
   have hb := slot_bound h
   have hp : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := (whirOut h).1.2.1
-  have hg : (gA m0 w).toNat + 2576 ≤ 2 ^ 64 := (g_out h).1.2.1
+  have hg : (gA m0 w).toNat + 2600 ≤ 2 ^ 64 := (g_out h).1.2.1
   refine state_prefix hw fun j hj _ ↦ hs _ fun hx ↦ ?_
-  have hn : (pA m0).toNat + (760 + 2576 * w.glued.size) ≤ 2 ^ 64 := by omega
+  have hn : (pA m0).toNat + (808 + 2600 * w.glued.size) ≤ 2 ^ 64 := by omega
   have hgx := (inr hg (hR _ hx (NativeRustcVm.inRange_add hj (by omega)))).1
   rw [g_nat h, show off (pA m0) j = (pA m0) + BitVec.ofNat 64 j from rfl,
     NativeRustcVm.toNat_add_ofNat (by omega)] at hgx

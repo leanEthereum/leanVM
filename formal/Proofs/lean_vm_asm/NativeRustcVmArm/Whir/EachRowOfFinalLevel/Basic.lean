@@ -69,14 +69,14 @@ theorem stackFold : frameBytes + foldRowStack ≤ N := by decide
 theorem stackTable : frameBytes + subspaceAtTableStack ≤ N := by decide
 theorem stackNovel : frameBytes + novelEvalStack ≤ N := by decide
 
-theorem slots_hi : ∀ p ∈ slots, 2400 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide +kernel
+theorem slots_hi : ∀ p ∈ slots, 2416 ≤ p.1 ∧ p.1 + 8 ≤ frameBytes := by decide +kernel
 
 theorem queryBytes_lt (h : EachRowFinalPre a q rows mu m) : 8 * n m < 2 ^ 64 := by
   have hn : m.regs.X1.toBitVec.toNat + 8 * n m ≤ 2 ^ 64 := h.1.2.2.2.2.2.1.1.2
   have ha := h.1.2.2.2.2.2.1.2
   have hs : N ≤ m.regs.SP.toNat := h.1.1.2.1
   have hsp := m.regs.SP.toNat_lt
-  have hF : 2496 ≤ N := stackFrame
+  have hF : 2512 ≤ N := stackFrame
   change Apart m.regs.X1.toBitVec (8 * n m) (stackBelow m N) N at ha
   unfold Apart at ha
   rw [toNat_stackBelow hs] at ha
@@ -140,30 +140,30 @@ theorem coeffsEq (h : Fr m d) (pre : EachRowFinalPre a q rows mu m) :
   rw [NativeRustcVm.ewsOf_congr (fun i hi ↦ argEq h pre pre.2.2.2.2.2 i hi)]
   rfl
 
-theorem scratchSub (pre : EachRowFinalPre a q rows mu m) {o l : Nat} (ho : 40 ≤ o) (hl : o + l ≤ 2400)
-    {p : BitVec 64} (hp : InRange (loc m o) l p) : InRange (loc m 40) 2360 p := by
-  have hF : (fb m).toNat + 2496 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
+theorem scratchSub (pre : EachRowFinalPre a q rows mu m) {o l : Nat} (ho : 40 ≤ o) (hl : o + l ≤ 2416)
+    {p : BitVec 64} (hp : InRange (loc m o) l p) : InRange (loc m 40) 2376 p := by
+  have hF : (fb m).toNat + 2512 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
   have ht := toNat_off (b := fb m) (j := 40) (by omega)
   have ho' := toNat_off (b := fb m) (j := o) (by omega)
-  have hn1 : NoWrap (loc m o) l := NativeRustcVm.NoWrap.sub hF (by omega : o + l ≤ 2496)
-  have hn2 : NoWrap (loc m 40) 2360 := NativeRustcVm.NoWrap.sub hF (by decide : 40 + 2360 ≤ 2496)
+  have hn1 : NoWrap (loc m o) l := NativeRustcVm.NoWrap.sub hF (by omega : o + l ≤ 2512)
+  have hn2 : NoWrap (loc m 40) 2376 := NativeRustcVm.NoWrap.sub hF (by decide : 40 + 2376 ≤ 2512)
   rw [Sym.inRange_iff hn1, ho'] at hp
   rw [Sym.inRange_iff hn2, ht]
   omega
 
 private theorem keepScratch (pre : EachRowFinalPre a q rows mu m) (hf : Fr m d) {C : Nat} {rs : List Region}
     (hle : frameBytes + C ≤ N) (hs : ChangesIn d d' C rs)
-    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2360 p) (hsp : d'.regs.SP = d.regs.SP)
+    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2376 p) (hsp : d'.regs.SP = d.regs.SP)
     (hk : Kept d.dmem d'.dmem) (hb : Spills m d) : Fr m d' ∧ Spills m d' := by
   let W := fun p ↦ InAny rs p ∨ InRange (stackBelow d C) C p
-  have outside : ∀ o < frameBytes, o < 40 ∨ 2400 ≤ o → ¬ W (loc m o) := by
+  have outside : ∀ o < frameBytes, o < 40 ∨ 2416 ≤ o → ¬ W (loc m o) := by
     intro o hot ho h
     rcases h with h | h
-    · have hF : (fb m).toNat + 2496 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
-      have ho' : o < 2496 := hot
+    · have hF : (fb m).toNat + 2512 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
+      have ho' : o < 2512 := hot
       have he := toNat_off (b := fb m) (j := o) (by omega)
       have ht := toNat_off (b := fb m) (j := 40) (by omega)
-      have hn : NoWrap (loc m 40) 2360 := NativeRustcVm.NoWrap.sub hF (by decide : 40 + 2360 ≤ 2496)
+      have hn : NoWrap (loc m 40) 2376 := NativeRustcVm.NoWrap.sub hF (by decide : 40 + 2376 ≤ 2512)
       have hh := hr _ h
       rw [Sym.inRange_iff hn, he, ht] at hh
       omega
@@ -175,7 +175,7 @@ private theorem keepScratch (pre : EachRowFinalPre a q rows mu m) (hf : Fr m d) 
         exact not_inRange_below (by omega)
       exact hh h
   have hfr : Fr m d' := hf.change hs (fun p hw ↦ .inr (hw.elim
-      (fun hw ↦ inRange_frame_sub pre.1.1 stackFrame (by decide : 40 + 2360 ≤ 2496) (hr _ hw))
+      (fun hw ↦ inRange_frame_sub pre.1.1 stackFrame (by decide : 40 + 2376 ≤ 2512) (hr _ hw))
       (fun hw ↦ inRange_stack_sub hw hf.sp hle pre.1.1.2.1))) (fun p hp i hi ↦ by
         rw [addr_add]
         obtain ⟨hl, hh⟩ := slots_hi p hp
@@ -188,25 +188,25 @@ private theorem keepScratch (pre : EachRowFinalPre a q rows mu m) (hf : Fr m d) 
   refine ⟨hfr, NativeRustcVm.BytesAt.of_sameOutside hb hs fun i hi ↦ ?_⟩
   have hi' : i < 32 := by rw [NativeRustcVm.length_wordsBytes] at hi; exact hi
   rw [off_add]
-  exact outside _ (by change 8 + i < 2496; omega) (.inl (by omega))
+  exact outside _ (by change 8 + i < 2512; omega) (.inl (by omega))
 
 /-- Every byte of a scratch argument is apart from an external input. -/
 theorem apartLoc (pre : EachRowFinalPre a q rows mu m) {b : BitVec 64} {l o s : Nat}
-    (h : WhirIn m b l N) (hle : o + s ≤ 2496) :
+    (h : WhirIn m b l N) (hle : o + s ≤ 2512) :
     Apart (loc m o) s b l := by
   have ha := apart_frame h.2 stackFrame pre.1.1.2.1
-  have hfn : (fb m).toNat = m.regs.SP.toNat - 2496 := (frame_ok pre.1.1 stackFrame).2.2
+  have hfn : (fb m).toNat = m.regs.SP.toNat - 2512 := (frame_ok pre.1.1 stackFrame).2.2
   have hSP := m.regs.SP.toNat_lt
-  have hmin : 2496 ≤ m.regs.SP.toNat := stackFrame.trans pre.1.1.2.1
+  have hmin : 2512 ≤ m.regs.SP.toNat := stackFrame.trans pre.1.1.2.1
   have he := toNat_off (b := fb m) (j := o) (by omega)
-  change Apart b l (fb m) 2496 at ha
+  change Apart b l (fb m) 2512 at ha
   unfold Apart at ha ⊢
   rw [he]
   omega
 
 theorem scratchRegion (pre : EachRowFinalPre a q rows mu m) {o s : Nat}
-    (hlo : 40 ≤ o) (hhi : o + s ≤ 2400) :
-    ∀ p, InAny [⟨loc m o, s⟩] p → InRange (loc m 40) 2360 p := by
+    (hlo : 40 ≤ o) (hhi : o + s ≤ 2416) :
+    ∀ p, InAny [⟨loc m o, s⟩] p → InRange (loc m 40) 2376 p := by
   rintro p ⟨r, hr, hp⟩
   simp only [List.mem_singleton] at hr
   subst r
@@ -226,7 +226,7 @@ theorem Stable.move (h : Stable m d) (hf : Fr m d') (hs : Spills m d')
 
 theorem Stable.call (h : Stable m d) (pre : EachRowFinalPre a q rows mu m) {C : Nat} {rs : List Region}
     (hle : frameBytes + C ≤ N) (hs : ChangesIn d d' C rs)
-    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2360 p) (hsv : Saved d d') : Stable m d' := by
+    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2376 p) (hsv : Saved d d') : Stable m d' := by
   obtain ⟨hf, hsp⟩ := keepScratch pre h.fr hle hs hr hsv.2.1 hsv.2.2 h.spill
   exact h.move hf hsp hsv.1
 
@@ -260,7 +260,7 @@ theorem Live.block [Labels] (h : Live m j qv d) {env : Env} {S S' : SState}
 
 theorem Live.call (h : Live m j qv d) (pre : EachRowFinalPre a q rows mu m) {C : Nat} {rs : List Region}
     (hle : frameBytes + C ≤ N) (hs : ChangesIn d d' C rs)
-    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2360 p) (hsv : Saved d d') : Live m j qv d' :=
+    (hr : ∀ p, InAny rs p → InRange (loc m 40) 2376 p) (hsv : Saved d d') : Live m j qv d' :=
   h.move (h.toStable.call pre hle hs hr hsv) hsv.1
 
 theorem atPC [Host] {s : MachineState} {p : Int64} {Q : MachineState → Prop}

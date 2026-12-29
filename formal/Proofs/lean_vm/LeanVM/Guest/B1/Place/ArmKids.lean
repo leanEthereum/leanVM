@@ -392,7 +392,7 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
       fo ((osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0) =
         (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 := by
   classical
-  have hd : (osLvA c l).depth ≤ 28 := (qwShape_all _ (lpTable_facts _ hF.1).2).2.1
+  have hd : (osLvA c l).depth ≤ 30 := (qwShape_all _ (lpTable_facts _ hF.1).2).2.1
   -- a query's fold is its path's row's
   have hpath : ∀ k < (osLvA c l).queries, ∃ j < (osLvA c l).queries, H.qs l k = H.ops l j ∧
       (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
@@ -821,7 +821,7 @@ theorem completeAtDem_of_dtbr {κ : ℕ} {f : FnId} {Lin : ℕ → Layout} {args
     rwa [region_or_nil]⟩
 
 /-- **Every arm's final level is its last.** -/
-theorem arm_yr : ∀ m < 11, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).levels.length := by
+theorem arm_yr : ∀ m < 13, ∀ ri, (osCfgR m ri).yrLevel + 1 = (osCfgR m ri).levels.length := by
   intro m hm ri
   rw [osCfgR_levels_length]
   change (osCfg m).yrLevel + 1 = osNLevels m
@@ -872,7 +872,7 @@ end KidD
 def σRate (ri : ℕ) : Val := fun _ ↦ ofK (addressOfIndex ri)
 
 /-- At the rate's selector, every dispatch of an arm enters an arm of its own. -/
-theorem dispOk_rate {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
+theorem dispOk_rate {m ri : ℕ} (hm : m < 13) (hri : ri < 4) :
     ∀ s ∈ osBodyA (osCfgR m ri), DispOk (σRate ri) s := by
   obtain ⟨hBall, -⟩ := armBody_ok ri hm
   intro s hs
@@ -899,7 +899,7 @@ the split tables. -/
 structure ArmKidHyps (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bk : FnId → ℕ) (m ri : ℕ) {args : List E}
     {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (sqE etabs : ℕ) : Prop where
-  hm : m < 11
+  hm : m < 13
   hri : ri < 4
   hκ : 11 ≤ κ
   hrf : Lift.RunsFit fs cert
@@ -945,7 +945,7 @@ theorem osOwnQ_lenW {m ri : ℕ} {own : List (List E)}
   rfl
 
 /-- The queries' cells: as many as the honest data's. -/
-theorem osOwnQ_length {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
+theorem osOwnQ_length {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).length = (own.getD osIxQposA []).length := by
   have hW := osOwnQ_lenW hown
@@ -955,7 +955,7 @@ theorem osOwnQ_length {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (Lis
   omega
 
 /-- The queries' cells: the honest data's before the windows' pointers. -/
-theorem osOwnQ_take {m ri : ℕ} (_hm : m < 11) (_hri : ri < 4) {own : List (List E)}
+theorem osOwnQ_take {m ri : ℕ} (_hm : m < 13) (_hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).take qWins = (own.getD osIxQposA []).take qWins := by
   have hW := osOwnQ_lenW hown
@@ -963,7 +963,7 @@ theorem osOwnQ_take {m ri : ℕ} (_hm : m < 11) (_hri : ri < 4) {own : List (Lis
   rw [osOwnQ, List.append_assoc, List.take_left' (by rw [List.length_take]; omega)]
 
 /-- The queries' cells: the honest data's from the marks on. -/
-theorem osOwnQ_drop {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {own : List (List E)}
+theorem osOwnQ_drop {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {own : List (List E)}
     (hown : List.Forall₂ (fun w s ↦ w.length = s) own (osSizesL (osCfgR m ri))) (fps : List ℕ) :
     (osOwnQ fs cert (osCfgR m ri) own fps).drop qMark = (own.getD osIxQposA []).drop qMark := by
   have hW := osOwnQ_lenW hown

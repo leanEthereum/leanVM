@@ -54,9 +54,9 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- **What `verify_sub` hands an arm of `open_stacked`**: a rate's selector, the window and split tables. -/
 def OsQ (r : PRef) (J : Inst) : Prop :=
-  ∀ m < 11, ∀ σ bufs kids, J.t = .node (openStackedName m) σ bufs kids →
-    (∃ ri < 4, σ (.n Whir.osRate) = ofK (addressOfIndex ri)) ∧ WinTabs r.img.read (σ (.n Whir.osTabs)) ∧
-      SplitTabs r.img.read (σ (.n Whir.osTabs))
+  ∀ m < Whir.ligNSizes, ∀ σ bufs kids, J.t = .node (openStackedName m) σ bufs kids →
+    (∃ ri < Whir.ligNRates, σ (.n Whir.osRate) = ofK (addressOfIndex ri)) ∧
+      WinTabs r.img.read (σ (.n Whir.osTabs)) ∧ SplitTabs r.img.read (σ (.n Whir.osTabs))
 
 end
 
@@ -64,21 +64,22 @@ public section
 
 /-! ## The callers -/
 
-theorem arms_eq : arms = (List.range 11).map openStackedName := by decide +kernel
+theorem arms_eq : arms = (List.range Whir.ligNSizes).map openStackedName := by decide +kernel
 
-theorem mem_arms {f : FnId} (h : f ∈ arms) : ∃ m < 11, f = openStackedName m := by
+theorem mem_arms {f : FnId} (h : f ∈ arms) : ∃ m < Whir.ligNSizes, f = openStackedName m := by
   rw [arms_eq] at h
   obtain ⟨m, hm, rfl⟩ := List.mem_map.mp h
   exact ⟨m, List.mem_range.mp hm, rfl⟩
 
 /-- **The arms' caller is `verify_sub`.** -/
-theorem os_callers : ∀ m < 11, Res.glCallers.lookup (openStackedName m) = some [fn_idx% «verify_sub»] := by
+theorem os_callers :
+    ∀ m < Whir.ligNSizes, Res.glCallers.lookup (openStackedName m) = some [fn_idx% «verify_sub»] := by
   decide +kernel
 
 /-- **`level_queries`' callers are the arms.** -/
 theorem lq_callers : ∀ e ∈ Whir.lqTable, Res.glCallers.lookup e.1 = some arms := by decide +kernel
 
-theorem os_ne_main : ∀ m < 11, openStackedName m ≠ fn_idx% «main» := by decide +kernel
+theorem os_ne_main : ∀ m < Whir.ligNSizes, openStackedName m ≠ fn_idx% «main» := by decide +kernel
 
 theorem lq_ne_main : ∀ e ∈ Whir.lqTable, e.1 ≠ fn_idx% «main» := by decide +kernel
 
@@ -96,7 +97,7 @@ theorem loop_eq_loopsJ {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     fn.loop = (Data.loopsJ (f - 1)).1 := by
   rw [loopsJ_find hf]; rfl
 
-theorem os_notLoop : ∀ m < 11, (Data.loopsJ (openStackedName m - 1)).1 = false := by decide +kernel
+theorem os_notLoop : ∀ m < Whir.ligNSizes, (Data.loopsJ (openStackedName m - 1)).1 = false := by decide +kernel
 
 theorem lq_notLoop : ∀ e ∈ Whir.lqTable, (Data.loopsJ (e.1 - 1)).1 = false := by decide +kernel
 
@@ -184,7 +185,7 @@ theorem osQ_step (hr : r.Ok) :
     exact ⟨lir, hl1, hl4, h50⟩
   have ht : σ (.n Whir.osTabs) = σI (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
     rw [hget 7 _ hs.2 (by norm_num), vs_tabs hb]
-  refine ⟨⟨lir - 1, by omega, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨lir - 1, by unfold Whir.ligNRates; omega, ?_⟩, ?_, ?_⟩
   · rw [hget 0 _ hs.1 (by norm_num), h50, Value.gen_pow_eq_ofK]
   · rw [ht]; exact winTabs_of_expWinTab hwin
   · rw [ht]; exact splitTabs_of_expSplitTab (rd := r.img.read) hsplit

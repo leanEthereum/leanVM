@@ -20,7 +20,7 @@ def keepR (S₀ S : SState) : Bool :=
 /-- `fold_rounds(t, fold, w)` with the old alpha count saved in X26. -/
 def FoldOk (k n : Nat) (S : SState) : Bool :=
   S.mem.isEmpty && S.sp == .sp && keepR (foldS n .X23 .X19) S &&
-    S.reg .X27 == (if k < 5 then some (.reg .X27) else some (.ptr 0 120)) &&
+    S.reg .X27 == (if k < 6 then some (.reg .X27) else some (.ptr 0 144)) &&
     S.reg .X26 == some (.load 1 24 8) && S.reg .X0 == some (.reg .X20) &&
     S.reg .X1 == some (.load 0 (24 * k) 8) && S.reg .X2 == some (.ptr 1 0)
 

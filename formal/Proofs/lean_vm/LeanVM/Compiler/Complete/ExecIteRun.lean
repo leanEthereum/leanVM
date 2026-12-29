@@ -112,7 +112,7 @@ theorem enter_stmt : EnterStmt := by
           have eb : b = X.fp + c := by
             have e1 : addressOfIndex b = addressOfIndex (X.fp + c) := by
               rw [← hxb, hxc, hσ, hcell]
-            exact gpow_inj (by unfold maxCells at hU; omega) (by unfold maxCells at hfp; omega) e1
+            exact gpow_inj (by rw [maxCells_eq] at hU; omega) (by rw [maxCells_eq] at hfp; omega) e1
           subst eb
           exact hnm _ hv c hc
   · intro s
@@ -176,7 +176,8 @@ theorem WInv.tabTo {t : ℕ → Prop} {en : List Ev} {nb nxt : ℕ} {st : MSt} {
     hI.last⟩
 
 /-- A `JUMP` goes by the reference's word of its condition cell. -/
-theorem jumpAt_cond (hX : X.Ok) {oc od of : ℕ} (hoc : oc < 2 ^ 28) {fall : Prop} {taken : E → E → Prop}
+theorem jumpAt_cond (hX : X.Ok) {oc od of : ℕ} (hoc : oc < maxCells) {fall : Prop}
+    {taken : E → E → Prop}
     (h : JumpAt X.Γ (addressOfIndex X.fp) oc od of fall taken) :
     JumpAt X.Γ (addressOfIndex X.fp) oc od of (X.M (X.fp + oc) = 0 ∧ fall)
       (fun d f => X.M (X.fp + oc) ≠ 0 ∧ taken d f) := by
@@ -332,7 +333,7 @@ theorem ts_iteTo (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List
       LeanVM.Compiler.Grows (a2.add (· = X.fp + bdest)) a' →
       (X.withTab t).At en' nb' nc' (joinAll (st2.add bdest) [stZ', stN]) a' := fun w en' nb' nc' a' hw hs hwc hAw hg =>
     hAw.join (hI3.minv.mono hg) hw hs (by rw [hwc]; exact hcur2.symm) hhq2
-  have hoff : c < 2 ^ 28 := by
+  have hoff : c < maxCells := by
     obtain ⟨op, -, hof, hsm⟩ := hX.op h1
     cases hof
     exact hsm.1

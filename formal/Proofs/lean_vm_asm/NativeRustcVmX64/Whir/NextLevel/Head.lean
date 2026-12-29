@@ -259,7 +259,7 @@ private theorem width_eval (x : BitVec 64) (hw : 3 * 2 ^ x.toNat ≤ maxLeafWord
   exact Nat.mod_eq_of_lt hv
 
 omit [Host] in
-private theorem height_eval (x y z : BitVec 64) (hx : x.toNat ≤ 30) (hz : z.toNat < 64) :
+private theorem height_eval (x y z : BitVec 64) (hx : x.toNat ≤ 32) (hz : z.toNat < 64) :
     (z + (if (!x.ult y) = true then x - y else 0#64)).toNat = x.toNat - y.toNat + z.toNat := by
   by_cases h : x.toNat < y.toNat
   · simp [BitVec.ult, h, Nat.sub_eq_zero_of_le (Nat.le_of_lt h)]
@@ -471,7 +471,7 @@ private theorem pointCountKeep (c : PrefixInput a s level w m) {d e : MachineDat
       InRange (stackBelow d sampleChallengesStack) sampleChallengesStack p))
     (hc : NativeRustcVm.WordAt d.dmem (pointRegion m w) (nlMu m).toUInt64) :
     NativeRustcVm.WordAt e.dmem (pointRegion m w) (nlMu m).toUInt64 := by
-  have hroom : 24 * nlMu m ≤ 720 := by have := c.mu; unfold stackCap at this; omega
+  have hroom : 24 * nlMu m ≤ 768 := by have := c.mu; unfold stackCap at this; omega
   refine NativeRustcVm.BytesAt.of_sameOutside hc hs fun i hi hh ↦ ?_
   rw [NativeRustcVm.length_wordBytes] at hi
   have hp : InRange (pendingAddr m w) gluedBytes (off (pointRegion m w) i) := by
@@ -506,13 +506,13 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
       (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
     Eventually (step1 Host.exe) R f := by
   let re := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
-  let env := envNL m f.data [(pendingAddr m w, 2576)] re
+  let env := envNL m f.data [(pendingAddr m w, 2600)] re
   have hw : env.WF := c.wfWork hb3.fr.kept c.pending_bound (by decide)
   have halias : pending.eval env = pendingAddr m w := by
-    change 760#64 + (reg f.data .rcx + reg f.data .rax * 2576#64) =
-      stackArg m 2 + BitVec.ofNat 64 (760 + 2576 * w.glued.size)
+    change 808#64 + (reg f.data .rcx + reg f.data .rax * 2600#64) =
+      stackArg m 2 + BitVec.ofNat 64 (808 + 2600 * w.glued.size)
     rw [hfc, hfa, ← BitVec.ofNat_mul, BitVec.ofNat_add, Nat.mul_comm w.glued.size]
-    rw [← BitVec.add_assoc, BitVec.add_comm 760#64, BitVec.add_assoc]
+    rw [← BitVec.add_assoc, BitVec.add_comm 808#64, BitVec.add_assoc]
   have hg : Match env t4 f.data := match_ofMachine ⟨rfl, rfl, trivial⟩
     ⟨Frame.rsp_evalA hb3.fr, trivial⟩ trivial trivial
     ⟨halias.trans (by change _ = pendingAddr m w + 0#64; rw [BitVec.add_zero]), trivial⟩
@@ -555,7 +555,7 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
         exact ⟨fun ht ↦ not_inRange_of_apart ho'.2.2.1 ho'.2.1 ctx.fp.1.2 (c.pending_range hp) ht,
           ctx.oa _ (.inl hp)⟩
   have hle : 256 + sampleChallengesStack ≤ nextLevelStack := by decide
-  have hroom : 24 * nlMu m ≤ 720 := by have := c.mu; unfold stackCap at this; omega
+  have hroom : 24 * nlMu m ≤ 768 := by have := c.mu; unfold stackCap at this; omega
   let o := gluedOff + 8 + gluedBytes * w.glued.size + 40
   have hgo : reg g.data .rsi = off (stackArg m 2) o := hgs.trans (off_off _ _ _)
   have hn : o + 24 * nlMu m ≤ whirBytes := by
@@ -564,7 +564,7 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
       InRange (pendingAddr m w) gluedBytes p := by
     rw [hgs, hgd] at hq
     exact Transcript.inRange_of_off (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound)
-      (by change 40 + 24 * nlMu m ≤ 2576; omega) hq
+      (by change 40 + 24 * nlMu m ≤ 2600; omega) hq
   refine call0 ctx hgf.fr hgf.same nlSlots hle (hsc a s₁) (Lf := fun _ ↦ False)
     (fun e hq ↦ ⟨hq.2.2, SameOutside.mono hq.2.1 fun p hh ↦ ?_⟩)
     (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h) hpc5 ?_ fun d hpc' hd hq hsame ↦ ?_
@@ -634,23 +634,23 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
       TStateAt d.data.dmem (reg m .rdi) a s₂ → OpenOk a s₂ →
       (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
     Eventually (step1 Host.exe) R st := by
-  have hwf : (envNL m st.data [(stackArg m 2, 760)]).WF := by
-    simpa only [off_zero] using c.wfWork (o := 0) (n := 760) (ret := 0) hb.fr.kept (by decide) (by decide)
+  have hwf : (envNL m st.data [(stackArg m 2, 808)]).WF := by
+    simpa only [off_zero] using c.wfWork (o := 0) (n := 808) (ret := 0) hb.fr.kept (by decide) (by decide)
   have harg := c.arg (i := 2) (by decide) hb.same
-  have hload : (envNL m st.data [(stackArg m 2, 760)]).load 0 280 8 = stackArg m 2 := by
-    have h := load_argA (F := 256) (A := 24) (d := st.data) (rest := [(stackArg m 2, 760)])
+  have hload : (envNL m st.data [(stackArg m 2, 808)]).load 0 280 8 = stackArg m 2 := by
+    have h := load_argA (F := 256) (A := 24) (d := st.data) (rest := [(stackArg m 2, 808)])
       (vars := fun _ ↦ 0) (ret := 0) harg
     simpa only [UInt64.toBitVec_ofBitVec] using h
-  have hcnt : (envNL m st.data [(stackArg m 2, 760)]).load 1 752 8 =
+  have hcnt : (envNL m st.data [(stackArg m 2, 808)]).load 1 800 8 =
       BitVec.ofNat 64 w.glued.size :=
-    load_ofMachine (o := 752) (r := 1) rfl (c.work_kept hb.same).glued_len
-  have hm : Match (envNL m st.data [(stackArg m 2, 760)]) t2 st.data :=
+    load_ofMachine (o := 800) (r := 1) rfl (c.work_kept hb.same).glued_len
+  have hm : Match (envNL m st.data [(stackArg m 2, 808)]) t2 st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA hb.fr, trivial⟩ trivial trivial
       ⟨by
-        change (envNL m st.data [(stackArg m 2, 760)]).load 0 280 8 = stackArg m 2 + 0#64
+        change (envNL m st.data [(stackArg m 2, 808)]).load 0 280 8 = stackArg m 2 + 0#64
         rw [hload, BitVec.add_zero], trivial⟩
   refine exec_at (infix_of b2_in_code (by decide) hp) run_b2 hwf nofun hpc hm fun e he hpc2 ↦ ?_
-  have he' : Match (envNL m st.data [(stackArg m 2, 760)]) (after b2 t2) e.data := after_eq run_b2 ▸ he
+  have he' : Match (envNL m st.data [(stackArg m 2, 808)]) (after b2 t2) e.data := after_eq run_b2 ▸ he
   have hb2 := Frame.of_blockA hb.fr hwf he' (o' := 8) (by decide +kernel) nlSlots
   have hd2 : e.data.dmem = st.data.dmem := he'.dmem_eq hwf (by decide +kernel)
   have hk2 : ∀ r, calleeSaved r = true → reg e.data r = reg st.data r := by
@@ -658,9 +658,9 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
     exact he.regs _ (.reg r) (by cases r <;> first | contradiction | rfl)
   have hrcx : reg e.data .rcx = stackArg m 2 := (he'.regs _ (.load 0 280 8) (by decide +kernel)).trans hload
   have hrax : reg e.data .rax = BitVec.ofNat 64 w.glued.size :=
-    (he'.regs _ (.load 1 752 8) (by decide +kernel)).trans hcnt
+    (he'.regs _ (.load 1 800 8) (by decide +kernel)).trans hcnt
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hcnt] at hpc2
-  rw [guard_le (x := BitVec.ofNat 64 w.glued.size) (y := 4#64) (by
+  rw [guard_le (x := BitVec.ofNat 64 w.glued.size) (y := 5#64) (by
     have := c.room
     simp only [BitVec.toNat_ofNat, gluedCap] at *
     omega)] at hpc2
@@ -672,7 +672,7 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
     (by decide +kernel) (by decide +kernel) hpc3
     ⟨hb2, fun p hp ↦ by rw [hd2]; exact hb.same p hp⟩ fun f hf hp3 hb3 hd3 ↦ ?_
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, low_W64] at hp3
-  change f.pc = (if (! (reg e.data .rbp).ult 30#64 && !(reg e.data .rbp == 30#64))
+  change f.pc = (if (! (reg e.data .rbp).ult 32#64 && !(reg e.data .rbp == 32#64))
     then Labels.label label_12 else Host.addrOf (k + b3Offset + b3.length)) at hp3
   rw [hr2.mu, guard_le c.mu] at hp3
   have hpc4 : f.pc = Host.addrOf (k + b4Offset) := by

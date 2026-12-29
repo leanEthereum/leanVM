@@ -32,8 +32,8 @@ theorem run_eq (n : Nat) (s : TState) :
         (readScalar.run q.2).bind fun r ↦ some (⟨.eq q.1, r.1⟩, r.2) := rfl
 
 private theorem frame_or_output {f o q : BitVec 64}
-    (h : Layout.InRegions [(f, 96), (o, 752)] q) :
-    NativeRustcVm.InRange f 96 q ∨ NativeRustcVm.InRange o 752 q := by
+    (h : Layout.InRegions [(f, 96), (o, 800)] q) :
+    NativeRustcVm.InRange f 96 q ∨ NativeRustcVm.InRange o 800 q := by
   obtain ⟨r, hr, hq⟩ := h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl
@@ -76,7 +76,7 @@ theorem readOod_spec (hp : Placed code k)
   set o := m0.regs.X2.toBitVec
   set L := m0.regs.X1.toNat with hLdef
   set fb := frameBase m0 96
-  have hL : L ≤ 30 := hlog
+  have hL : L ≤ 32 := hlog
   have hn : readOodStack ≤ m0.regs.SP.toNat := hst.2.1
   have hFrame : 96 ≤ readOodStack := by decide
   have hlt := m0.regs.SP.toNat_lt
@@ -88,16 +88,16 @@ theorem readOod_spec (hp : Placed code k)
     unfold NativeRustcVm.NoWrap; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
   obtain ⟨hOm, hOn, hOT, hOA, hOS, hOR⟩ := hout
-  rw [show eqClaimBytes = 752 from rfl] at hOm hOn hOT hOA hOS hOR
-  have hON : o.toNat + 752 ≤ 2 ^ 64 := hOn
+  rw [show eqClaimBytes = 800 from rfl] at hOm hOn hOT hOA hOS hOR
+  have hON : o.toNat + 800 ≤ 2 ^ 64 := hOn
   have hTF : NativeRustcVm.Apart t tstateBytes fb 96 := apart_frame htok.1 hn (by decide)
   have hAF : NativeRustcVm.Apart a.addr a.size fb 96 := apart_frame htok.2.1 hn (by decide)
-  have hOF : NativeRustcVm.Apart o 752 fb 96 := apart_frame hOS hn (by decide)
+  have hOF : NativeRustcVm.Apart o 800 fb 96 := apart_frame hOS hn (by decide)
   have hRF : ∀ q, NativeRustcVm.InRange fb 96 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hTF hTn hfnw h hq,
       fun h ↦ not_inRange_of_apart hAF hAn hfnw h hq⟩
-  have hRO : ∀ q, NativeRustcVm.InRange o 752 q →
+  have hRO : ∀ q, NativeRustcVm.InRange o 800 q →
       ¬ NativeRustcVm.InRange t tstateBytes q ∧ ¬ NativeRustcVm.InRange a.addr a.size q :=
     fun q hq ↦ ⟨fun h ↦ not_inRange_of_apart hOT hOn hTn hq h,
       fun h ↦ not_inRange_of_apart hOA hOn hAn hq h⟩
@@ -117,13 +117,13 @@ theorem readOod_spec (hp : Placed code k)
     Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hf.kept, hfnw⟩, trivial⟩
       (List.pairwise_singleton _ _)
   have hfrO : ∀ {d : MachineData}, Kept m0.dmem d.dmem →
-      (frameEnv m0 d 96 [(o, 752)]).WF :=
+      (frameEnv m0 d 96 [(o, 800)]).WF :=
     fun hk ↦ Env.wf_of ⟨⟨Mapped.keeps (frame_mapped (F := 96) hst (by decide)) hk, hfnw⟩,
       ⟨Mapped.keeps hOm hk, hOn⟩, trivial⟩ (List.pairwise_pair.mpr (Apart.symm' hOF))
   have hsp' : ∀ {d : MachineData}, Frame m0 96 slots d →
       d.regs.SP.toNat = m0.regs.SP.toNat - 96 := fun hf ↦ by
     rw [← UInt64.toNat_toBitVec, hf.sp, hfbN]
-  have hm0 : Match (frameEnv m0 m0 96 [(o, 752)]) entryS m0 :=
+  have hm0 : Match (frameEnv m0 m0 96 [(o, 800)]) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
       frameBase_add.symm ⟨known_ptr rfl rfl, trivial⟩ trivial trivial trivial
   have hwf0 := hfrO (fun _ h ↦ h)
@@ -131,20 +131,20 @@ theorem readOod_spec (hp : Placed code k)
   rw [hp.label (j := NativeRustcVmArm.Vm.ReadOod.entryOffset) NativeRustcVmArm.Vm.ReadOod.entry_at]
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf0 hm0 fun st0 hm0' hpc0 ↦ ?_
   let x := (m0.regs.getXReg .X1).toBitVec
-  have hbranch : (!(x.ult 30#64) && !(x == 30#64)) = false := by
+  have hbranch : (!(x.ult 32#64) && !(x == 32#64)) = false := by
     simp only [BitVec.ult, Bool.and_eq_false_imp, Bool.not_eq_eq_eq_not, Bool.not_true,
       decide_eq_false_iff_not, Bool.not_false, beq_iff_eq]
     intro h
     apply BitVec.eq_of_toNat_eq
-    change L = 30
-    change ¬ L < 30 at h
+    change L = 32
+    change ¬ L < 32 at h
     omega
   simp only [PcOk] at hpc0
   sym_simp at hpc0
   simp only [Env.ofMachine_regs] at hpc0
   have hbody := Transcript.exec_after run_b0 run_b1
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) hbody hwf0
-    (hpc0.trans (by change (if (!(x.ult 30#64) && !(x == 30#64)) = true then _ else _) = _
+    (hpc0.trans (by change (if (!(x.ult 32#64) && !(x == 32#64)) = true then _ else _) = _
                     simp only [hbranch, Bool.false_eq_true, ↓reduceIte]
                     rfl)) hm0'
     fun st4 hm4 hpc4 ↦ ?_
@@ -157,7 +157,7 @@ theorem readOod_spec (hp : Placed code k)
     NativeRustcVm.SameOutside.mono hs4
       fun q hq ↦ (frame_or_output hq).elim (hframeOut q) Or.inl
   have hlen4 : NativeRustcVm.WordAt st4.data.dmem (off o 0) m0.regs.X1 :=
-    Transcript.wordAt_write hm4 (r := 1) (o := 0) (b := o) (sz := 752) rfl (by decide)
+    Transcript.wordAt_write hm4 (r := 1) (o := 0) (b := o) (sz := 800) rfl (by decide)
       (v := .reg .X1) hw4
   have hX0₄ : st4.data.regs.X0.toBitVec = t := hm4.regs .X0 _ hx0₄
   have hX1₄ : st4.data.regs.X1.toBitVec = off o 8 := hm4.regs .X1 _ hx1₄
@@ -190,7 +190,7 @@ theorem readOod_spec (hp : Placed code k)
   have hxsz : xs.size = L := by
     rw [sampleChallenges_eq] at hr2
     exact pushes_size hr2
-  have hin8 : ∀ q, NativeRustcVm.InRange (off o 8) (24 * L) q → NativeRustcVm.InRange o 752 q :=
+  have hin8 : ∀ q, NativeRustcVm.InRange (off o 8) (24 * L) q → NativeRustcVm.InRange o 800 q :=
     fun q h ↦ inRange_of_off hOn (by omega) h
   have hf5 : Frame m0 96 slots st5.data := by
     refine Frame.call hf4 hsv5 hs5 (fun q hq h ↦ ?_) hfnw slots_le
@@ -206,7 +206,7 @@ theorem readOod_spec (hp : Placed code k)
   have hlen5 : NativeRustcVm.WordAt st5.data.dmem (off o 0) m0.regs.X1 := by
     refine bytesAt_congr hlen4 fun i hi ↦ hs5 _ ?_
     have hi8 : i < 8 := by simpa [NativeRustcVm.length_wordBytes] using hi
-    have hq : NativeRustcVm.InRange o 752 (off o 0 + BitVec.ofNat 64 i) := by
+    have hq : NativeRustcVm.InRange o 800 (off o 0 + BitVec.ofNat 64 i) := by
       rw [off_zero]; exact inRange_off_self (by omega) (by omega)
     rintro (h | h | h)
     · have hA8 : NativeRustcVm.Apart o 8 (off o 8) (24 * L) := by
@@ -225,8 +225,8 @@ theorem readOod_spec (hp : Placed code k)
   have h20₅ : st5.data.regs.X20 = m0.regs.X0 := (hsv5.1 .X20 rfl).trans h20₄
   -- Bytes of the output kept by a change elsewhere.
   have hkeepO : ∀ {d d' : Mem 64} {R : BitVec 64 → Prop}, SameOutside d d' R →
-      (∀ q, R q → ¬ NativeRustcVm.InRange o 752 q) →
-      ∀ q, NativeRustcVm.InRange o 752 q → d'.get? q = d.get? q :=
+      (∀ q, R q → ¬ NativeRustcVm.InRange o 800 q) →
+      ∀ q, NativeRustcVm.InRange o 800 q → d'.get? q = d.get? q :=
     fun hs hR q hq ↦ hs q fun h ↦ hR q h hq
   have hxsz' : xs.toList.length = L := by simp [hxsz]
   have hewsLen : (xs.toList.flatMap NativeRustcVm.ewBytes).length = 24 * L := by
@@ -273,7 +273,7 @@ theorem readOod_spec (hp : Placed code k)
     · exact (hcalOut hf6.sp (by decide) _ h).2 (hslot p hp i hi)
   have hR7 : ∀ q, (NativeRustcVm.InRange (off fb 8) 32 q ∨ NativeRustcVm.InRange t tstateBytes q ∨
       NativeRustcVm.InRange (stackBelow st6.data readScalarStack) readScalarStack q) →
-      Out m0 q ∧ ¬ NativeRustcVm.InRange o 752 q := by
+      Out m0 q ∧ ¬ NativeRustcVm.InRange o 800 q := by
     rintro q (h | h | h)
     · have hf := inRange_of_off hfnw (by decide) h
       exact ⟨hframeOut q hf, fun ho ↦ not_inRange_of_apart hOF hOn hfnw ho hf⟩
@@ -295,9 +295,9 @@ theorem readOod_spec (hp : Placed code k)
     exact inRange_off_self (by omega) (by omega)
   have h19₇ : st7.data.regs.X19 = m0.regs.X2 := (hsv7.1 .X19 rfl).trans h19₆
   -- `b3`: the tag.
-  have hm7 : Match (frameEnv m0 st7.data 96 [(o, 752)]) retS st7.data :=
-    match_ofMachine (m := st7.data) (regions := [(fb, 96), (o, 752)])
-      (sregions := [(96, true), (752, false)])
+  have hm7 : Match (frameEnv m0 st7.data 96 [(o, 800)]) retS st7.data :=
+    match_ofMachine (m := st7.data) (regions := [(fb, 96), (o, 800)])
+      (sregions := [(96, true), (800, false)])
       ⟨rfl, fun _ ↦ frame_aligned hst (by decide) (by decide), rfl, nofun, trivial⟩
       (by rw [hf7.sp]; exact (eval_ptr rfl).symm)
       ⟨known_ptr rfl (by show st7.data.regs.X19.toBitVec = _; rw [h19₇]), trivial⟩ trivial trivial
@@ -342,20 +342,20 @@ theorem readOod_spec (hp : Placed code k)
   obtain ⟨hs9v, hsl9⟩ := Frame.epilogue hf7 hwf7 hm9 oke
   have hx30 : st9.data.regs.X30 = m0.regs.X30 := hsl9 (64, .X30) (List.mem_cons_self ..)
   have hs9 := Layout.Match.sameOutside_regions hm9 hwf7 hws9
-  have hsame9 := Layout.Match.same_untouched hm9 (r := 1) (o := 0) (len := 728) rfl (by decide)
+  have hsame9 := Layout.Match.same_untouched hm9 (r := 1) (o := 0) (len := 776) rfl (by decide)
     (by decide)
   rw [NativeRustcVm.addr_add_zero] at hsame9
-  have w728 := Transcript.wordAt_write hm9 (r := 1) (o := 728)
-    (b := o) (sz := 752) rfl (by decide) (v := .load 0 16 8) hw728
-  have w736 := Transcript.wordAt_write hm9 (r := 1) (o := 736)
-    (b := o) (sz := 752) rfl (by decide) (v := .load 0 24 8) hw736
-  have w744 := Transcript.wordAt_write hm9 (r := 1) (o := 744)
-    (b := o) (sz := 752) rfl (by decide) (v := .load 0 32 8) hw744
-  rw [show UInt64.ofBitVec ((Sym.load 0 16 8).eval (frameEnv m0 st7.data 96 [(o, 752)])) = v.c0
+  have w728 := Transcript.wordAt_write hm9 (r := 1) (o := 776)
+    (b := o) (sz := 800) rfl (by decide) (v := .load 0 16 8) hw728
+  have w736 := Transcript.wordAt_write hm9 (r := 1) (o := 784)
+    (b := o) (sz := 800) rfl (by decide) (v := .load 0 24 8) hw736
+  have w744 := Transcript.wordAt_write hm9 (r := 1) (o := 792)
+    (b := o) (sz := 800) rfl (by decide) (v := .load 0 32 8) hw744
+  rw [show UInt64.ofBitVec ((Sym.load 0 16 8).eval (frameEnv m0 st7.data 96 [(o, 800)])) = v.c0
     from UInt64.toBitVec_inj.mp (load_ofMachine (o := 16) rfl hel3.1)] at w728
-  rw [show UInt64.ofBitVec ((Sym.load 0 24 8).eval (frameEnv m0 st7.data 96 [(o, 752)])) = v.c1
+  rw [show UInt64.ofBitVec ((Sym.load 0 24 8).eval (frameEnv m0 st7.data 96 [(o, 800)])) = v.c1
     from UInt64.toBitVec_inj.mp (load_ofMachine (o := 24) rfl hel3.2.1)] at w736
-  rw [show UInt64.ofBitVec ((Sym.load 0 32 8).eval (frameEnv m0 st7.data 96 [(o, 752)])) = v.c2
+  rw [show UInt64.ofBitVec ((Sym.load 0 32 8).eval (frameEnv m0 st7.data 96 [(o, 800)])) = v.c2
     from UInt64.toBitVec_inj.mp (load_ofMachine (o := 32) rfl hel3.2.2)] at w744
   simp only [PcOk] at hpc9
   refine .done _ ⟨by rw [hpc9]; simp only [retOf, hx30], ?_, ?_, ?_, hs9v⟩
@@ -368,7 +368,7 @@ theorem readOod_spec (hp : Placed code k)
       refine NativeRustcVm.Layout.WordAt.of_same ?_ hsame9 (by decide)
       rw [hLdef, show m0.regs.X1.toNat.toUInt64 = m0.regs.X1 from UInt64.toNat.inj (by simp)]
       exact hlen7
-    · exact NativeRustcVm.Layout.BytesAt.of_same hews7 (hsame9.sub (o := 8) (k := 720) (by decide))
+    · exact NativeRustcVm.Layout.BytesAt.of_same hews7 (hsame9.sub (o := 8) (k := 768) (by decide))
         (by rw [hewsLen]; omega)
     · exact ewAt_iff.mpr ⟨w728, by rw [off_off]; exact w736, by rw [off_off]; exact w744⟩
     · exact (hnext7 v s3 hr3).frame (hm9.kept hwf7)

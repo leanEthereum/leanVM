@@ -8,8 +8,8 @@ public meta import NativeRustcVmArm.Whir.Common
 /-!
 # `subspace_table`'s blocks, run by the symbolic executor
 
-The frame is 864 bytes below the entry's SP: from SP the spilled `out` at 8, the layer (31 words)
-at 16, the table's `Buf` (`len` at 264, the pairs from 272), the saved registers from 768.
+The frame is 912 bytes below the entry's SP: from SP the spilled `out` at 8, the layer (33 words)
+at 16, the table's `Buf` (`len` at 280, the pairs from 288), the saved registers from 816.
 - `entryS`: save registers, spill the output pointer and call `memset`.
 - `vecS` and `tailS`: initialize the layer in groups of four, then word by word.
 - `rootS` and `pushS`: load the new root and append its root/inverse pair.
@@ -28,20 +28,20 @@ def rAddr : Sym :=
 /-- The pushed pair's address in `b17`. -/
 def pAddr : Sym := .bin .add .W64 (.reg .X27) (.un (.shift .LSL 4) .W64 (.reg .X25))
 
-def entryS : SState := init [(864, true)] (.ptr 0 864)
+def entryS : SState := init [(912, true)] (.ptr 0 912)
 def regsS : SState := init [] .sp
-def frS : SState := init [(864, true)] (.ptr 0 0)
+def frS : SState := init [(912, true)] (.ptr 0 0)
 def wordS : SState := init [(8, false)] .sp [(.X19, .ptr 0 0)]
 def vecS : SState := init [(32, false)] .sp [(.X11, .ptr 0 16)]
 def tailS : SState := init [(8, false)] .sp [(.X9, .ptr 0 0)]
 def rootS : SState := init [(8, false)] .sp [] [] [] [(rAddr, 0, 0)]
 def pushS : SState := init [(16, false)] .sp [] [] [] [(pAddr, 0, 0)]
-def exitS : SState := init [(864, true), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def exitS : SState := init [(912, true), (8, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(768, .X29), (776, .X30), (784, .X28), (792, .X27), (800, .X26), (808, .X25),
-    (816, .X24), (824, .X23), (832, .X22), (840, .X21), (848, .X20), (856, .X19)]
+  [(816, .X29), (824, .X30), (832, .X28), (840, .X27), (848, .X26), (856, .X25),
+    (864, .X24), (872, .X23), (880, .X22), (888, .X21), (896, .X20), (904, .X19)]
 
 end
 
@@ -67,9 +67,9 @@ sym_block run_b16 := exec b16 rootS
 sym_block run_b17 := exec b17 pushS
 sym_block run_b18 := exec b18 frS
 
-public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 864 ∧
+public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 912 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 864) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 912) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by
   decide +kernel
 
@@ -90,9 +90,9 @@ public theorem b7_keeps : keepsRegs regsS (after b7 regsS) (freeRegs slots) = tr
 public theorem b8_keeps : keepsRegs tailS (after b8 tailS) (freeRegs slots) = true ∧
     ∀ w ∈ (after b8 tailS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
 public theorem b9_keeps : keepsRegs frS (after b9 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 768 := by decide +kernel
+    ∀ w ∈ (after b9 frS).mem, w.r = 0 ∧ 280 ≤ w.off ∧ w.off + w.n ≤ 816 := by decide +kernel
 public theorem b10_keeps : keepsRegs frS (after b10 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 272 ≤ w.off ∧ w.off + w.n ≤ 288 := by decide +kernel
+    ∀ w ∈ (after b10 frS).mem, w.r = 0 ∧ 288 ≤ w.off ∧ w.off + w.n ≤ 304 := by decide +kernel
 public theorem b11_keeps : keepsRegs regsS (after b11 regsS) (freeRegs slots) = true ∧
     (after b11 regsS).mem = [] := by decide +kernel
 public theorem b12_keeps : keepsRegs regsS (after b12 regsS) (freeRegs slots) = true ∧
@@ -108,10 +108,10 @@ public theorem b16_keeps : keepsRegs rootS (after b16 rootS) (freeRegs slots) = 
 public theorem b17_keeps : keepsRegs pushS (after b17 pushS) (freeRegs slots) = true ∧
     ∀ w ∈ (after b17 pushS).mem, w.r = 0 ∧ w.off + w.n ≤ 16 := by decide +kernel
 public theorem b18_keeps : keepsRegs frS (after b18 frS) (freeRegs slots) = true ∧
-    ∀ w ∈ (after b18 frS).mem, w.r = 0 ∧ 264 ≤ w.off ∧ w.off + w.n ≤ 272 := by decide +kernel
+    ∀ w ∈ (after b18 frS).mem, w.r = 0 ∧ 280 ≤ w.off ∧ w.off + w.n ≤ 288 := by decide +kernel
 sym_block run_b19 := exec b19 exitS
 
-public theorem b19_restores : restores slots 864 (after b19 exitS) = true ∧
+public theorem b19_restores : restores slots 912 (after b19 exitS) = true ∧
     ∀ w ∈ (after b19 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 8 := by decide +kernel
 
 end NativeRustcVmArm.Whir.SubspaceTable

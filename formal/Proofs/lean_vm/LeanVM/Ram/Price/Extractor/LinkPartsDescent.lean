@@ -41,7 +41,7 @@ theorem linkParts_desc (μ ρ : ℕ) (words : List AV) (kn : ℕ) (tr : WhirTrac
 theorem linkParts_stack (μ ρ : ℕ) (v : AV) (h : Whir.Admissible μ ρ) :
     LeanVM.Ram.Extractor.stackAC.price μ v ≤ 2500 * μ * 2 ^ μ + 0 := by
   have h1 : 16 ≤ μ := h.1
-  have h2 : μ ≤ 30 := h.2.1
+  have h2 : μ ≤ 32 := h.2.1
   exact (stackA_le h1 (by omega) v).trans (stackLanesM_le h1)
 
 end

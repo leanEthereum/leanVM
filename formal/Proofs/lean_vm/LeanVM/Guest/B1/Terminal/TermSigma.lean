@@ -163,7 +163,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     (hol : outs.length = Tables.nCommittedCols + 6)
     (ho : OutsOk (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu
       gzcn glm gtau gm lamCl) b0) [] outs) outs)
-    (hB : MemL rd (bufL b0 [35, 35, 35, 31]
+    (hB : MemL rd (bufL b0 [35, 35, 35, 33]
       (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm
         lamCl)))) :
     ∃ σ : Val, (fn% «check_opening_terminal»).params.map σ = termArgs B rm gmu gzcn glm gtau lamCl
@@ -172,15 +172,15 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «check_opening_terminal»).body False (fun r => r
           = []) ∧
       (termPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) =
-        [35, 35, 35, 31] ∧
+        [35, 35, 35, 33] ∧
       ((termPre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
-        (bases b0 [35, 35, 35, 31]).map (fun b => ofK (addressOfIndex b)) ∧
+        (bases b0 [35, 35, 35, 33]).map (fun b => ofK (addressOfIndex b)) ∧
       CallsMatch σ ((termPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
         (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm
           gtau gm lamCl) b0) [] outs) outs ∧
       ∀ q ∈ termPre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
           addressOfIndex i ∧
-        (RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 31]
+        (RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 33]
           (termOwn (termD B layout bus ringPoint coeffs x chis oodPoint rm gmu gzcn glm gtau gm
             lamCl))) i ∨
           outRegion (kidsAt (termKids Lin (termD B layout bus ringPoint coeffs x chis oodPoint rm
@@ -190,7 +190,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   set args := termArgs B rm gmu gzcn glm gtau lamCl inner yr target gm with hargs
   -- the precondition
   simp only [TermPre, hargs, termArgs] at P
-  obtain ⟨hT, hPC, -, hP, hSL, hSL30, hlm1, -, hbus40, hHL, -, hglm, hgtau, hkbR, -, hlamC,
+  obtain ⟨hT, hPC, hKB, hP, hSL, hSL30, hlm1, -, hbus40, hHL, -, hglm, hgtau, hkbR, -, hlamC,
     hrpl, hrp, hcfl, hct, hxl, hpt, hpt1, hodl, hodR, hgm⟩ := P
   have hHL6 : layout.tableLogHeights.length = 6 := hHL
   have hSL28 : layout.stackLog ≤ 32 := by omega
@@ -311,7 +311,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   have e7' : σ (.n (val% «check_opening_terminal» "tau_keccak_g")) = gen ^ τ := by rw [e7, hgtau]
   -- the regions
   set R : ℕ → Prop := fun i => RegionL Lin i ∨
-    RegionL (bufL b0 [35, 35, 35, 31] (termOwn D)) i ∨
+    RegionL (bufL b0 [35, 35, 35, 33] (termOwn D)) i ∨
     outRegion (kidsAt (termKids Lin D b0) [] outs) outs i with hR
   have aL : ∀ b k, TermRegion B bus.point.length chis'.length τ layout.stackLog (b + k) →
       AddrIn R (ofK (addressOfIndex b)) k := fun b k h
@@ -351,8 +351,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     have := outsOk_at ho 3 (by rw [termKids_length]; omega) (by omega) (by rw [termKid3])
     rw [termKid3] at this
     exact this
-  have hKC31 : ∀ c < Tables.nCommittedCols, KC.getD c 0 < 31 := fun c hc => by
-    have := hK c hc; omega
+  have hKC32 : ∀ c < Tables.nCommittedCols, KC.getD c 0 < 32 := fun c hc => hKB c hc
   have hsl : ∀ c, c < Tables.nCommittedCols →
       (∀ s ∈ selBlockT c, Fwd.SHolds TrivC rd σ s) ∧ (∀ s ∈ selBlockT c, DispOk σ s) ∧
       (∀ q ∈ (selBlockT c).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
@@ -361,7 +360,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 ∧
       σ (.n (selV c)) = (outs.getD (4 + c) ([], [])).1.getD 0 0 := fun c hc =>
     sel_complete hS hc (fun s hs => gS s (List.mem_flatMap.mpr ⟨c, List.mem_range.mpr hc, hs⟩))
-      (hKC31 c hc) (by rw [e10]; exact hoff' c hc)
+      (hKC32 c hc) (by rw [e10]; exact hoff' c hc)
       (by rw [e10]; exact aL _ _ (by term_region))
       (hkapc c hc)
   have hselv : ∀ c < Tables.nCommittedCols, σ (.n (selV c)) =
@@ -587,11 +586,11 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       rw [termKids_getD_sel Lin D b0 hc] at hOK ⊢
       obtain ⟨-, -, -, e36, e37, e38, esel⟩ := hsl c hc
       have hlog : logG (σ (.n (selKap c).2.1)) = KC.getD c 0 := by
-        rw [e37, gen_pow_eq_ofK]; exact logG_spec (by have := hKC31 c hc; omega)
+        rw [e37, gen_pow_eq_ofK]; exact logG_spec (by have := hKC32 c hc; omega)
       refine ⟨?_, ?_, fun ht => ⟨?_, ?_⟩⟩
       · show colSelNames.getD (logG (σ (.n (selKap c).2.1))) 0 =
           Tables.lName columnSelectorS (D.KC.getD c 0)
-        rw [hlog, hDK, colSelNames, List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact hKC31 c hc),
+        rw [hlog, hDK, colSelNames, List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact hKC32 c hc),
           List.getElem_map, List.getElem_range]
       · show true = @decide _ (Classical.propDecidable _)
         refine (@decide_eq_true _ (Classical.propDecidable _) ?_).symm

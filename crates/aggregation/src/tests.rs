@@ -7,6 +7,7 @@ use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
 };
+use super::node::NODE_BUDGET;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
     CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, SLOT_CELLS, frame_parts, lean_pcs_cells, lean_sphincs_claim_cells,
@@ -224,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (18, "08d616d162e9ffb86a9edd9a764c1524d88d9c04988f92d7cc66dacc43cb3972"),
+        (19, "a6a15b9bd25f9801f5624592d8649a86cf94140822a5cb8529d601b738b93970"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1741,7 +1742,12 @@ fn a_repeated_position_is_opened_again() {
 /// and the first pair's second taking the odd first's query.
 #[test]
 fn no_query_is_opened_twice() {
-    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
+    // At rate 3 and this leaf's stack size, level 0 samples an odd number of queries.
+    TieredProver::init();
+    let signers = get_signers(SMALL_LEAF_SIZE);
+    let (claims, proof, _) =
+        super::aggregate(&[], signers, vec![], vec![], None, OutputClaims::All, 3).expect("a leaf");
+    let child = (claims, proof);
     let levels = opened_levels(&child);
     assert_eq!(levels[0].0.len() % 2, 1, "level 0 has an odd first query");
     let (mut start, mut siblings) = (0, 0);
@@ -2140,11 +2146,13 @@ fn aggregate_repeated_and_single_scheme_children() {
 /// weights of `formal/`'s `nodeWeight`; a claim signed twice weighs once.
 #[test]
 fn size_budget_weighs_each_input() {
+    // `formal/`'s `nodeBudget`.
+    assert_eq!(NODE_BUDGET, 800_000);
     /// `n` claims: the signer's key on `n` messages, under a signature that does not verify.
-    fn claims<K: Copy, S: Clone>(signer: &(K, lean_xmss::Message, S), n: u64) -> Vec<(K, lean_xmss::Message, S)> {
-        let numbered = |i: u64| {
+    fn claims<K: Copy, S: Clone>(signer: &(K, lean_xmss::Message, S), n: usize) -> Vec<(K, lean_xmss::Message, S)> {
+        let numbered = |i: usize| {
             let mut message = signer.1;
-            message[..8].copy_from_slice(&i.to_le_bytes());
+            message[..8].copy_from_slice(&(i as u64).to_le_bytes());
             (signer.0, message, signer.2.clone())
         };
         (0..n).map(numbered).collect()
@@ -2171,31 +2179,47 @@ fn size_budget_weighs_each_input() {
     let refused = |children: &[Node], raw_xmss, raw_sphincs, n_blobs| {
         refused_with(children, raw_xmss, raw_sphincs, vec![], n_blobs)
     };
+    // The weights, stated again so that the test checks them: a child, a blob, a raw leanXMSS claim, a raw leanSPHINCS
+    // claim, a raw opening proof. A child's claim weighs 1.
+    let (child, blob, xw, sw, opening) = (8200, 800, 16, 100, 12500);
+    // The raw leanXMSS claims that fill what `used` leaves of the budget.
+    let fill = |used: usize| (NODE_BUDGET - used) / xw;
     let one = prove(&[], std::slice::from_ref(&xmss), &[]);
     let two = prove(&[], std::slice::from_ref(&xmss), std::slice::from_ref(&sphincs));
-    assert!(!refused(&[], x(12_500), vec![], 0) && refused(&[], x(12_501), vec![], 0));
-    assert!(!refused(&[], [x(12_500), x(1)].concat(), vec![], 0));
-    assert!(!refused(&[], vec![], s(2_000), 0) && refused(&[], vec![], s(2_001), 0));
-    assert!(!refused(&[], x(10_900), vec![], 32) && refused(&[], x(10_901), vec![], 32));
-    let mut children = vec![two.clone(); 24];
-    assert!(!refused(&children, x(197), vec![], 0) && refused(&children, x(198), vec![], 0));
+    assert!(!refused(&[], x(fill(0)), vec![], 0) && refused(&[], x(fill(0) + 1), vec![], 0));
+    assert!(!refused(&[], [x(fill(0)), x(1)].concat(), vec![], 0));
+    let most_sphincs = NODE_BUDGET / sw;
+    assert!(!refused(&[], vec![], s(most_sphincs), 0) && refused(&[], vec![], s(most_sphincs + 1), 0));
+    let n = fill(32 * blob);
+    assert!(!refused(&[], x(n), vec![], 32) && refused(&[], x(n + 1), vec![], 32));
+    let mut children = vec![two.clone(); MAX_RECURSIONS];
+    let n = fill(MAX_RECURSIONS * (child + 2));
+    assert!(!refused(&children, x(n), vec![], 0) && refused(&children, x(n + 1), vec![], 0));
     children.fill(one);
-    assert!(!refused(&children, x(186), s(2), 0));
+    // This request weighs the budget exactly, so one more child claim passes it.
+    let used = MAX_RECURSIONS * (child + 1) + 4 * sw;
+    let n = fill(used);
+    assert_eq!(used + n * xw, NODE_BUDGET);
+    assert!(!refused(&children, x(n), s(4), 0));
     children[0] = two;
-    assert!(refused(&children, x(186), s(2), 0));
-    // A raw opening proof weighs 12500, here 15 of them, their proofs empty: the refusal comes before any is verified.
+    assert!(refused(&children, x(n), s(4), 0));
+    // Raw opening proofs, one fewer than a statement holds, their proofs empty: the refusal comes before any is
+    // verified.
+    let few = lean_pcs::MAX_CLAIMS_PER_STATEMENT - 1;
     let (claim, _) = opening_proof(16, 0);
     let valued = |i| LeanPcsClaim {
         value: verifier::E::new(i, 0, 0),
         ..claim.clone()
     };
-    let fifteen: Vec<(LeanPcsClaim, Vec<u8>)> = (0..15).map(|i| (valued(i), Vec::new())).collect();
-    let lean_pcs = |n| refused_with(&[], x(n), vec![], fifteen.clone(), 0);
-    assert!(!lean_pcs(781) && lean_pcs(782));
+    let unproven: Vec<(LeanPcsClaim, Vec<u8>)> = (0..few as u64).map(|i| (valued(i), Vec::new())).collect();
+    let lean_pcs = |n| refused_with(&[], x(n), vec![], unproven.clone(), 0);
+    let n = fill(few * opening);
+    assert!(!lean_pcs(n) && lean_pcs(n + 1));
     // A statement a child attests weighs as its claims do.
     let attesting = aggregate_lists(&[], vec![], vec![], statement_of_copies(1), OutputClaims::All).expect("a leaf");
     children.fill(attesting);
-    assert!(!refused(&children, x(198), vec![], 0) && refused(&children, x(199), vec![], 0));
+    let n = fill(MAX_RECURSIONS * (child + 1));
+    assert!(!refused(&children, x(n), vec![], 0) && refused(&children, x(n + 1), vec![], 0));
 }
 
 /// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
@@ -2590,7 +2614,7 @@ fn opening_proof(n: usize, seed: u64) -> (LeanPcsClaim, Vec<u8>) {
 
 /// The statement of the claims of `opening_proofs`.
 fn statement_of(opening_proofs: &[(LeanPcsClaim, Vec<u8>)]) -> LeanPcsStatement {
-    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
+    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 64 claims")
 }
 
 fn sorted(mut statements: Vec<LeanPcsStatement>) -> Vec<LeanPcsStatement> {
@@ -2663,11 +2687,11 @@ fn aggregate_lean_pcs_statements() {
     ));
 }
 
-/// A raw statement takes at most 16 claims.
+/// A raw statement takes at most 64 claims.
 #[test]
 fn a_raw_statement_of_too_many_claims_is_refused() {
-    let refused = aggregate_lists(&[], vec![], vec![], statement_of_copies(17), OutputClaims::All).err();
-    let too_many = AggregateError::InvalidInput("a leanPCS statement takes at most 16 claims");
+    let refused = aggregate_lists(&[], vec![], vec![], statement_of_copies(65), OutputClaims::All).err();
+    let too_many = AggregateError::InvalidInput("a leanPCS statement takes at most 64 claims");
     assert_eq!(refused, Some(too_many));
 }
 
@@ -2760,12 +2784,13 @@ fn lean_pcs_open_accepts_every_size() {
 }
 
 /// Shapes on a boundary aggregate: a statement of 6 claims, whose claim hashes end on a block of its hash, so that
-/// the count byte is alone in the last block, and one of the most claims; an opening proof of `2^22` words, the
+/// the count byte is alone in the last block, one of 23 claims, where that block is an odd one and the last claim
+/// hash's last lane ends the block before it, and one of the most claims; an opening proof of `2^22` words, the
 /// smallest of four levels, and one of `2^23`, the claim whose hash leaves the least room in its last block.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
     let most = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
-    for (k, n) in [(6, 16), (most, 16), (1, 22), (1, 23)] {
+    for (k, n) in [(6, 16), (23, 16), (most, 16), (1, 22), (1, 23)] {
         assert_statement_aggregates(k, n);
     }
 }
@@ -3023,14 +3048,14 @@ fn forged_lean_pcs_sizes_are_rejected() {
     }
 }
 
-/// The guest refuses a statement's claim count outside 1 to 16, and another count than that of the claims it is given:
+/// The guest refuses a statement's claim count outside 1 to 64, and another count than that of the claims it is given:
 /// one claim fewer, or one more with its own witness.
 #[test]
 fn forged_lean_pcs_counts_are_rejected() {
     let claims = two_sizes();
     let forge = |last: F192| -> Forgery { Box::new(move |hints| hints.entry_mut("lean_pcs_claims", 0)[0] = last) };
     // The hint is g^(count - 1).
-    for last in [count(16), count(17), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
+    for last in [count(64), count(65), count(1000), F192::ZERO, F192::new(0, 1, 0)] {
         let refused = lean_pcs_forgery_refusal(&claims, &format!("the count {last:?}"), forge(last));
         assert_refused_at(
             &refused,

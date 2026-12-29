@@ -249,7 +249,7 @@ theorem rootAt_agree {N : Nat} {W : Nat → Prop} (hA : Agree d d' t N W) {o : N
 /-- The `TState` with its parts given anew, the footprint kept. -/
 theorem TStateAt.agree (h : TStateAt d t a s) (hk : Keeps d d') {s' : TState}
     (hsp : SpongeAt d' t s'.sponge) (hp : SliceAt d' (off t 368) a s'.proof)
-    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 720) s'.roots.size.toUInt64)
+    (hrl : s'.roots.size ≤ maxRoots) (hnr : WordAt d' (off t 776) s'.roots.size.toUInt64)
     (hr : ∀ i (hi : i < s'.roots.size), RootAt d' (off t (384 + 56 * i)) s'.roots[i]) :
     TStateAt d' t a s' :=
   have hf := h.footprint
@@ -316,10 +316,10 @@ theorem TStateAt.with_sponge_proof {R : BitVec 64 → Prop} (h : TStateAt d t a 
 theorem TStateAt.with_root {R : BitVec 64 → Prop} (h : TStateAt d t a s) (hk : Keeps d d')
     (hR : ∀ q, R q → ¬ InRange t tstateBytes q ∧ ¬ InRange a.addr a.size q)
     (hs : SameOutside d d' (fun q ↦ Touch t tstateBytes (fun j ↦
-      (384 + 56 * s.roots.size ≤ j ∧ j < 440 + 56 * s.roots.size) ∨ 720 ≤ j) q ∨ R q))
+      (384 + 56 * s.roots.size ≤ j ∧ j < 440 + 56 * s.roots.size) ∨ 776 ≤ j) q ∨ R q))
     (hlt : s.roots.size < maxRoots) {r : RootW}
     (hr : RootAt d' (off t (384 + 56 * s.roots.size)) r)
-    (hn : WordAt d' (off t 720) (s.roots.size + 1).toUInt64) :
+    (hn : WordAt d' (off t 776) (s.roots.size + 1).toUInt64) :
     TStateAt d' t a { s with roots := s.roots.push r } := by
   obtain ⟨hA, hD⟩ := h.agrees hR hs
   unfold tstateBytes at hA

@@ -51,7 +51,7 @@ def layoutConstants : List (String × Nat) :=
     ("BYTECODE_FINAL_COUNTERS", bytecodeFinalCounters),
     ("QKECCAK", qkeccak), ("QKECCAK_SLOT_BITS", qkeccakSlotBits),
     ("MIN_STACKED_LOG", Whir.minLogStack), ("MAX_STACKED_LOG", Whir.maxLogStack),
-    ("MAX_TABLE_LOG", maxTableLog), ("MAX_LOG_BYTECODE", maxLogBytecode),
+    ("MAX_TABLE_LOG", maxLogRows), ("MAX_LOG_BYTECODE", maxLogBytecode),
     ("MIN_LOG_MEMORY", minLogMem), ("MAX_LOG_MEMORY", maxLogMem),
     ("MIN_LOG_INV_RATE", minLogInvRate), ("MAX_LOG_INV_RATE", maxLogInvRate)]
 

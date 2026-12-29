@@ -7,7 +7,7 @@ public import NativeRustcVmArm.Whir.State
 # `whir_levels`: blocks shared by the levels
 
 Read-only blocks preserve the frame; a call setup writes only the outgoing stack slot.
-Conditional failure goes to `b41`; both success and failure return through `b42`.
+Conditional failure goes to `b48`; both success and failure return through `b49`.
 -/
 
 namespace NativeRustcVmArm.Whir.WhirLevels
@@ -124,11 +124,11 @@ theorem readBlock {st : MachineState} (hf : WFr m0 st.data) {ds : List Directive
   subst hr'
   exact ⟨_, hkeep.1, hkeep.2⟩
 
-/-- **The `None` test** after a call: `b41` on `0`, the following block on `1`. -/
+/-- **The `None` test** after a call: `b48` on `0`, the following block on `1`. -/
 theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st : MachineState}
     (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + j)) {R : MachineState → Prop}
     (hx : st.data.regs.X0 = 0 ∨ st.data.regs.X0 = 1)
-    (c0 : st.data.regs.X0 = 0 → ∀ st', st'.pc = Host.addrOf (k + b41Offset) → WFr m0 st'.data →
+    (c0 : st.data.regs.X0 = 0 → ∀ st', st'.pc = Host.addrOf (k + b48Offset) → WFr m0 st'.data →
       st'.data.dmem = st.data.dmem →
       (∀ r, st'.data.regs.getXReg r = st.data.regs.getXReg r) → Eventually (step1 Host.exe) R st')
     (c1 : st.data.regs.X0 = 1 → ∀ st', st'.pc = Host.addrOf (k + (j + 1)) → WFr m0 st'.data →
@@ -147,7 +147,7 @@ theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st :
       rw [show st.data.regs.getXReg .X0 = st.data.regs.X0 from rfl, hx]
       rfl
     simp only [hc, ↓reduceIte] at hpc1
-    rw [hp.label (j := b41Offset) label_29_at] at hpc1
+    rw [hp.label (j := b48Offset) label_34_at] at hpc1
     exact c0 hx st1 hpc1 hf1 hd1 hk1
   · have hc : (SBool.cmp CmpOp.eq RegWidth.W32 (Sym.reg XReg.X0) (Sym.lit 0)).eval
         (Env.ofMachine st.data []) = false := by
@@ -160,12 +160,12 @@ theorem cbz_step (hp : Placed code k) {j : Nat} (hj : b2.IsInfixAt code j) {st :
 
 /-- Both exits restore the frame; the return value already carries the model verdict. -/
 theorem exit (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
-    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b42Offset))
+    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b49Offset))
     (hval : st.data.regs.X0 = okWord (runAll s0 levels b claim m0).isSome)
     (hnext : NextAt st.data.dmem (tA m0) a (runAll s0 levels b claim m0)) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
   have hwf := frame_wf c hf
-  refine exec_at (inf hp b42_in_code (by simp [b42])) run_b42 hwf hpc (frame_match c hf)
+  refine exec_at (inf hp b49_in_code (by simp [b49])) run_b49 hwf hpc (frame_match c hf)
     fun st' hm' hpc' ↦ .done _ ?_
   obtain ⟨hret, hsv⟩ := hf.exit hm' hwf (by decide)
   have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq hwf rfl
@@ -178,12 +178,12 @@ theorem exit (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
 
 /-- Reject, before restoring the saved registers. -/
 theorem exit_none (hp : Placed code k) (c : Ctx a s0 levels ba b claim m0 rate)
-    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b41Offset))
+    {st : MachineState} (hf : WFr m0 st.data) (hpc : st.pc = Host.addrOf (k + b48Offset))
     (hR : runAll s0 levels b claim m0 = none) :
     Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
-  refine hf.regsBlock (inf hp b41_in_code (by simp [b41])) run_b41 hpc rfl rfl (by decide)
+  refine hf.regsBlock (inf hp b48_in_code (by simp [b48])) run_b48 hpc rfl rfl (by decide)
     fun st' hf' _ hm' hpc' ↦ ?_
-  refine exit hp c hf' (by rw [hpc', Nat.add_assoc, b41_next]) ?_ ?_
+  refine exit hp c hf' (by rw [hpc', Nat.add_assoc, b48_next]) ?_ ?_
   · rw [hR]
     exact reg_of hm' (r := .X0) rfl rfl
   · rw [hR]; intro x s' h; cases h

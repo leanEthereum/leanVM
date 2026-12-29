@@ -291,8 +291,11 @@ def queryWindowsShapes : List (FnId × ℕ × ℕ) :=
     (fn_idx% «decode_query_windows__L24_L6», 24, 6),
     (fn_idx% «decode_query_windows__L25_L7», 25, 7),
     (fn_idx% «decode_query_windows__L26_L2», 26, 2),
+    (fn_idx% «decode_query_windows__L26_L8», 26, 8),
     (fn_idx% «decode_query_windows__L27_L3», 27, 3),
-    (fn_idx% «decode_query_windows__L28_L4», 28, 4)]
+    (fn_idx% «decode_query_windows__L28_L4», 28, 4),
+    (fn_idx% «decode_query_windows__L29_L5», 29, 5),
+    (fn_idx% «decode_query_windows__L30_L6», 30, 6)]
 
 end
 end LeanVM.Guest.B1

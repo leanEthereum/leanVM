@@ -60,9 +60,9 @@ noncomputable def csBodyOk (κ : ℕ) : Bool :=
     decide ((csPre κ).filterMap Stmt.loadS = csLoads κ) &&
     !coreProgram.loop (lName columnSelectorS κ)
 
-theorem csBodyOk_all : (List.range 31).all csBodyOk = true := by decide +kernel
+theorem csBodyOk_all : (List.range 32).all csBodyOk = true := by decide +kernel
 
-theorem cs_body {κ : ℕ} (hκ : κ < 31) :
+theorem cs_body {κ : ℕ} (hκ : κ < 32) :
     (csPre κ).all isAtomS = true ∧ (csPre κ).all Stmt.flat = true ∧
       (csPre κ).all noLoadIte = true ∧ (csPre κ).filterMap Main.Stmt.addrS = [] ∧
       (csPre κ).filterMap Main.Stmt.allocSz = [] ∧ (csPre κ).filterMap Stmt.loadS = csLoads κ ∧
@@ -133,7 +133,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- **`column_selector__L{κ}` is complete, placed, within its frame**, on `selector_tables`'
 buffer, the point and the shares, the memory defined below `2^4`: it returns the eq weight of the
 offset's bits above `κ`. -/
-theorem cs_completeAtDTB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
+theorem cs_completeAtDTB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 32) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
     CompleteAtDTB fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
@@ -217,7 +217,7 @@ theorem cs_completeAtDTB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o 
       rw [e]; exact cs_addr_mul _ _ _
 
 /-- **`column_selector__L{κ}` is complete, placed, within its frame** (`cs_completeAtDTB`). -/
-theorem cs_completeAtB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
+theorem cs_completeAtB (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 32) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
     CompleteAtB fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)

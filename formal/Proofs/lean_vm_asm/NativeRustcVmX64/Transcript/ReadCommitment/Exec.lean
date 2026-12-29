@@ -17,13 +17,13 @@ def slots : Slots := [(104, .r15), (96, .r14), (88, .r12), (80, .rbx)]
 
 def entryS : SState := init [120] [(.rsp, .ptr 0 112)]
 def doneS : SState := init [120] [(.rsp, .ptr 0 8)]
-def countS : SState := init [120, 728] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
+def countS : SState := init [120, 784] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]
 
 def offSym : Sym := .bin .mul .W64 (.reg .rax) (.lit 56)
-def rootAddr : Sym := .bin .add .W64 (.ptr 2 (-720)) offSym
+def rootAddr : Sym := .bin .add .W64 (.ptr 2 (-776)) offSym
 
 def pushS : SState :=
-  init [120, 56, 8] [(.rsp, .ptr 0 8), (.r14, .ptr 2 (-720))] (aliases := [(rootAddr, (1, -384))])
+  init [120, 56, 8] [(.rsp, .ptr 0 8), (.r14, .ptr 2 (-776))] (aliases := [(rootAddr, (1, -384))])
 
 def PushOk (S : SState) : Prop :=
   EpiOk 112 slots S = true ∧ S.reg .rax = some (.bin .merge .W8 offSym (.lit 1)) ∧
@@ -60,7 +60,7 @@ public theorem ok_b1 : MidOk 112 8 slots (after b1 doneS) = true ∧ (after b1 d
 
 public theorem ok_b2 : MidOk 112 8 slots (after b2 countS) = true ∧
     (∀ w ∈ (after b2 countS).mem, w.r = 0 ∧ w.off + w.n ≤ 40) ∧
-    (after b2 countS).reg .rax = some (.load 1 720 8) ∧ (after b2 countS).reg .r14 = some (.ptr 1 0) ∧
+    (after b2 countS).reg .rax = some (.load 1 776 8) ∧ (after b2 countS).reg .r14 = some (.ptr 1 0) ∧
     (∀ r ∈ allRegs, calleeSaved r = true → r ≠ .r14 → (after b2 countS).reg r = some (.reg r)) ∧
     (∀ i < 4, ∀ j < 8, findWrite 0 (8 + 8 * i + j) (after b2 countS).mem =
       some (.load 0 (48 + 8 * i) 8, j)) := by decide +kernel

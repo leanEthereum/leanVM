@@ -14,6 +14,7 @@ public import LeanVM.Guest.Pack.P0.Core
 public import LeanVM.Guest.Pack.P12.Core
 public import LeanVM.Guest.Pack.P6.Core
 public import LeanVM.Guest.Pack.P14.Core
+public import LeanVM.Guest.Pack.P2.Core
 meta import LeanVM.Guest.KernelLit
 import LeanVM.Guest.B1.Bits.QueryWindowsK
 meta import LeanVM.Generated
@@ -45,6 +46,8 @@ kernel_rfl qwBody_L17_L5 : (Fn.«decode_query_windows__L17_L5».core).body = qwB
 kernel_rfl qwBody_L18_L6 : (Fn.«decode_query_windows__L18_L6».core).body = qwBody 18 6 on_copies
 
 kernel_rfl qwBody_L19_L7 : (Fn.«decode_query_windows__L19_L7».core).body = qwBody 19 7 on_copies
+
+kernel_rfl qwBody_L30_L6 : (Fn.«decode_query_windows__L30_L6».core).body = qwBody 30 6 on_copies
 
 end
 end LeanVM.Guest.B1

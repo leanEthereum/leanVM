@@ -19,7 +19,7 @@ open NativeRustcVm.Layout (Same)
 set_option linter.concreteInstances false
 
 private abbrev alphaOff (m : MachineData) := 32 + 24 * start m
-private abbrev queryDataOff (w : WhirStateW) := gluedOff + 8 + gluedBytes * w.glued.size + 768
+private abbrev queryDataOff (w : WhirStateW) := gluedOff + 8 + gluedBytes * w.glued.size + 816
 private abbrev localBatch (m : MachineData) (q : BitVec 64) :=
   InRange (atF m 64) 24 q ∨ InRange (atF m 112) 24 q
 
@@ -111,10 +111,10 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   have ctx := c.tailCtx
   have hk := h.body.fr.kept
   have hle : 256 + eachRowNextStack ≤ nextLevelStack := by decide
-  have haCap : w.alphas.size ≤ 30 := by simpa [stackCap] using h.staged.work.alphas.1
+  have haCap : w.alphas.size ≤ 32 := by simpa [stackCap] using h.staged.work.alphas.1
   have hqCap : qs.size ≤ queryCap := by simpa using h.staged.queries.1
   have hnQ : (BitVec.ofNat 64 qs.size).toNat = qs.size := by
-    change qs.size ≤ 226 at hqCap
+    change qs.size ≤ 223 at hqCap
     rw [BitVec.toNat_ofNat]; omega
   have hnF : (BitVec.ofNat 64 level.fold).toNat = level.fold := by rw [BitVec.toNat_ofNat]; omega
   have haSize : alphas.size = level.fold := by
@@ -123,12 +123,12 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     simp only [queriesPtr, queryRegion, pendingAddr, off_off, queryDataOff]
   have hqEnd : queryDataOff w + 8 * qs.size ≤ whirBytes := by
     have he := c.pendingEnd
-    change 760 + 2576 * w.glued.size + 2576 ≤ 15456 at he
-    change qs.size ≤ 226 at hqCap
-    change 760 + 2576 * w.glued.size + 768 + 8 * qs.size ≤ 35344
+    change 808 + 2600 * w.glued.size + 2600 ≤ 18200 at he
+    change qs.size ≤ 223 at hqCap
+    change 808 + 2600 * w.glued.size + 816 + 8 * qs.size ≤ 37824
     omega
   have haEnd : alphaOff m + 24 * level.fold ≤ whirBytes := by
-    change 32 + 24 * start m + 24 * level.fold ≤ 35344; omega
+    change 32 + 24 * start m + 24 * level.fold ≤ 37824; omega
   have hmEnd : merkleOff + 8 * queryCap ≤ whirBytes := by decide
   have haApart := apart_frame ctx.tok.2.1 ctx.hN ctx.hF
   have hpApart := apart_frame c.workOut.2.2.2.2.1 ctx.hN ctx.hF
@@ -146,7 +146,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     have hw := h.staged.work.alphas.2.1
     have hh := load_of_wordAt (env := e14) (r := 1) (o := 24) hw
     rw [hh, Array.length_toList]; rfl
-  have lenCmp : (SBool.cmp .ult .W64 (.load 1 24 8) (.lit 31)).eval e14 = true := by
+  have lenCmp : (SBool.cmp .ult .W64 (.load 1 24 8) (.lit 33)).eval e14 = true := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, loadLen, bv_ult_toNat, BitVec.toNat_ofNat]
     exact decide_eq_true (by omega)
   have lenSub : BitVec.ofNat 64 w.alphas.size - stackArg m 0 = BitVec.ofNat 64 level.fold := by
@@ -156,9 +156,9 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   refine exec_at (infix_of b14_in_code (by decide) hp) run_b14 wf14 nofun pc mat14 fun st1 mat1 pc1 ↦ ?_
   simp only [PcOk, Nat.add_assoc, b14_next] at pc1
   have pc15 : st1.pc = Host.addrOf (k + b15Offset) := by
-    have htest : (SBool.cmp .ult .W64 (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31))
+    have htest : (SBool.cmp .ult .W64 (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33))
         (.load 1 24 8) (.lit 0)) (.load 0 264 8)).eval e14 = false := by
-      have hlt : decide (w.alphas.size % 2^64 < 31) = true := decide_eq_true (by omega)
+      have hlt : decide (w.alphas.size % 2^64 < 33) = true := decide_eq_true (by omega)
       simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, loadLen, loadStart, bv_ult_toNat,
         BitVec.toNat_ofNat, hlt, ite_true]
       exact decide_eq_false (by change ¬ (w.alphas.size % 2^64 < start m); omega)
@@ -198,7 +198,7 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     change reg st1.data .r14 = workPtr m + 0#64 at hr
     simpa only [BitVec.add_zero] using hr
   have r91 : reg st1.data .r9 = BitVec.ofNat 64 level.fold := by
-    trans (Sym.bin .sub .W64 (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31))
+    trans (Sym.bin .sub .W64 (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33))
       (.load 1 24 8) (.lit 0)) (.load 0 264 8)).eval e14
     · exact mat1.regs .r9 _ rfl
     · simp only [Sym.eval, lenCmp, loadLen, loadStart, ite_true, BinOp.apply, low_W64]
@@ -241,11 +241,11 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
   have r9 : (reg st2.data .r9).toNat = level.fold := by
     exact (congrArg BitVec.toNat ((mat2.regs .r9 (.reg .r9) rfl).trans r91)).trans hnF
   have r8 : reg st2.data .r8 = off (workPtr m) (alphaOff m) := by
-    trans (Sym.bin .add .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 31))
+    trans (Sym.bin .add .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 33))
       (.bin .add .W64 (.reg .r14) (.lit 32)) (.lit 8))
       (.bin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 8))).eval e15
     · exact mat2.regs .r8 _ rfl
-    · have hlt : decide (w.alphas.size % 2^64 < 31) = true := decide_eq_true (by omega)
+    · have hlt : decide (w.alphas.size % 2^64 < 33) = true := decide_eq_true (by omega)
       have er (r : Reg64) : e15.regs r = reg st1.data r := rfl
       simp only [Sym.eval, er, SBool.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64,
         rcx1, rr141, rax1, bv_ult_toNat, BitVec.toNat_ofNat, hlt, ite_true]
@@ -319,11 +319,11 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
     unfold NativeRustcVm.Apart
     rw [c.workOff ho]; omega
   have hAP : alphaOff m < whirBytes := by
-    change 32 + 24 * start m < 35344; omega
+    change 32 + 24 * start m < 37824; omega
   have hQP : queryDataOff w < whirBytes := by
     have he := c.pendingEnd
-    change 760 + 2576 * w.glued.size + 2576 ≤ 15456 at he
-    change 760 + 2576 * w.glued.size + 768 < 35344; omega
+    change 808 + 2600 * w.glued.size + 2600 ≤ 18200 at he
+    change 808 + 2600 * w.glued.size + 816 < 37824; omega
   have hpre : EachRowNextPre a (merklePtr m) rws st2.data := by
     unfold EachRowNextPre EachRowIn eachRowInputs SliceOk
     rw [env0, env1, env2, r9, r8, rdx, rsi, rcx, arg, auxArg, hqAddr]

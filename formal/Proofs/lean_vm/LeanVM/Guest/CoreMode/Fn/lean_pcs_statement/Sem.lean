@@ -215,13 +215,13 @@ theorem strand_cell {w : ℕ → E} {d r j : ℕ} (hk : w 2 = gen ^ r) (hr : r +
 `ksel = g^r` and the heap signature has the five strands among its runs, a lane `packLanes` names,
 `m < 2 h`, is cell `m / 5` of the strand `m % 5`. -/
 theorem lanes_written {Cf : CFun} {h r : ℕ} {pre : List Ev} (ehalf : σ vHalf = gen ^ h)
-    (hh : h < 64) (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < leanPcsMaxClaims) (hk : σ vKsel = gen ^ r)
+    (hh : h < 2 ^ 20) (h2 : 2 * h ≤ 5 * (r + 1)) (hr : r < leanPcsMaxClaims) (hk : σ vKsel = gen ^ r)
     (hps : Cf.fn.params.map σ = [σ vHl, σ (.n (val% «lean_pcs_statement» "slot")), σ vKsel])
     (hreq : ∀ d < 5, stmtStrand d ∈ Cf.H.sig.preR) {y : K} (hy : packLanes (σ vHl) (σ vHalf) y) :
     WrittenS Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y := by
   obtain ⟨n, m, hn, e1, hm, rfl⟩ := hy
   obtain rfl : n = h := gen_pow_inj (by omega) (by omega) (e1.symm.trans ehalf)
-  have h16 : leanPcsMaxClaims = 16 := rfl
+  have h16 : leanPcsMaxClaims = 64 := rfl
   have hw0 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 0 = σ vHl := by rw [hps]; rfl
   have hw2 : slotW (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) 2 = gen ^ r := by rw [hps]; exact hk
   have hc := strand_cell (d := m % 5) (j := m / 5) hw2 (by unfold capE; omega) (by omega)
@@ -249,7 +249,7 @@ theorem load_mem_atomsOf {l : List Stmt} {p : V} {off : ℕ} (h : l.any (isLoadS
 check at the shape `(h, p, s)`, `hashLast p s = h + 2`, and their events are among `pre` and hold, an
 event of `pre` writes each address `hashMsg` names. -/
 theorem msg_written {Cf : CFun} {pack : FnId} {A : List Stmt} {h p s : ℕ} {pre : List Ev}
-    (hchk : snSemB pack A h p s = true) (hh : h < 64) (hp : p < 64) (hs : s < 64)
+    (hchk : snSemB pack A h p s = true) (hh : h < 2 ^ 20) (hp : p < 64) (hs : s < 64)
     (hlast : hashLast p s = h + 2)
     (hpre : ∀ e ∈ A.flatMap (flEvs σ), e ∈ pre) (hev : ∀ e ∈ A.flatMap (flEvs σ), e.Holds rd σ)
     (hpk : packRun ∈ (Cf.sigOf pack).postR) {y : K} (hy : hashMsg (σ vMsg) (σ vPairs) (σ vSel) y) :
@@ -369,7 +369,7 @@ theorem statement_semF {Cf : CFun} (hfn : Cf.fn = fn% «lean_pcs_statement»)
     (hksel : ∃ r < leanPcsMaxClaims, σ vKsel = gen ^ r)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
   obtain ⟨r, hr, hkr⟩ := hksel
-  have h16 : leanPcsMaxClaims = 16 := rfl
+  have h16 : leanPcsMaxClaims = 64 := rfl
   obtain ⟨hflat, hnd, -, -, hcalls, -⟩ := snSel_parts hr
   have harm : snArmB r = true := List.all_eq_true.mp snArm_all r (List.mem_range.mpr hr)
   obtain ⟨hok, hlast, hs64, hh64⟩ := statementShape_ok (k := r + 1) (by omega) (by omega)
@@ -471,7 +471,7 @@ theorem lane_holds (hksel : ∃ r < leanPcsMaxClaims, σ vKsel = gen ^ r) {es : 
     (hw : walk σ (fn% «lean_pcs_statement»).body = .ret es vs) (hall : ∀ e ∈ es, e.Holds rd σ) :
     laneSub.Holds σ := by
   obtain ⟨r, hr, hkr⟩ := hksel
-  have h16 : leanPcsMaxClaims = 16 := rfl
+  have h16 : leanPcsMaxClaims = 64 := rfl
   obtain ⟨hflat, hnd, -, -, -, -⟩ := snSel_parts hr
   have harm : snArmB r = true := List.all_eq_true.mp snArm_all r (List.mem_range.mpr hr)
   rw [sn_body] at hw

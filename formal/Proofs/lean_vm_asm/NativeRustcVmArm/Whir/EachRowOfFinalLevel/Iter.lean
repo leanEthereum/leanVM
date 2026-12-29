@@ -33,14 +33,14 @@ private theorem limbsKeep {S : SState} {d' : MachineData} {env : Env} (h : Limbs
     exact (h'.trans (henv _)).trans h.high
 
 omit [Host] in
-private theorem resultWords (h : OptEWAt d.dmem (loc m 2368) (some w)) :
+private theorem resultWords (h : OptEWAt d.dmem (loc m 2384) (some w)) :
     let E := frameEnv m d frameBytes
-    E.load 0 2368 8 = 1#64 ∧ E.load 0 2376 8 = w.c0.toBitVec ∧
-      E.load 0 2384 8 = w.c1.toBitVec ∧ E.load 0 2392 8 = w.c2.toBitVec := by
+    E.load 0 2384 8 = 1#64 ∧ E.load 0 2392 8 = w.c0.toBitVec ∧
+      E.load 0 2400 8 = w.c1.toBitVec ∧ E.load 0 2408 8 = w.c2.toBitVec := by
   intro E
-  have hw : NativeRustcVm.EWAt E.mem0 (off (E.base 0) 2376) w := by
-    change NativeRustcVm.EWAt d.dmem (loc m 2376) w
-    rw [show loc m 2376 = off (loc m 2368) 8 from (off_off (fb m) 2368 8).symm]
+  have hw : NativeRustcVm.EWAt E.mem0 (off (E.base 0) 2392) w := by
+    change NativeRustcVm.EWAt d.dmem (loc m 2392) w
+    rw [show loc m 2392 = off (loc m 2384) 8 from (off_off (fb m) 2384 8).symm]
     exact h.2
   exact ⟨load_word h.1, loadEW hw⟩
 
@@ -50,12 +50,12 @@ private theorem testLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
     (hrun : exec b frameS = some (S, .cond (.not (.cmp .eq .W64 (.reg x) (.load 0 lit 8))) label_7))
     (hkeep : keepsRegs frameS S liveRegs = true) (hmem : S.mem = [])
     (hregs : ∀ r ∈ ([.X28, .X21, .X23] : List XReg), S.reg r = some (.reg r))
-    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2368) (some w))
+    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2384) (some w))
     (hx : (d.regs.getXReg x).toBitVec = got.toBitVec)
     (hy : (frameEnv m d frameBytes).load 0 lit 8 = word.toBitVec)
     (bad : ∀ d', Live m j query d' → (got == word) = false →
       Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b13Offset)⟩)
-    (ok : ∀ d', Live m j query d' → Limbs v d' → OptEWAt d'.dmem (loc m 2368) (some w) →
+    (ok : ∀ d', Live m j query d' → Limbs v d' → OptEWAt d'.dmem (loc m 2384) (some w) →
       (got == word) = true → Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + o + b.length)⟩) :
     Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + o)⟩ := by
   have hwf := frameWf h.fr pre.1.1 stackFrame
@@ -76,7 +76,7 @@ private theorem testLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
     exact atPC he' (ok _ hf hv' (hd.symm ▸ hw) he)
 
 private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2368) (some w))
+    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2384) (some w))
     (hj : j < n m) (h0 : (v.c0 == w.c0) = true) (h1 : (v.c1 == w.c1) = true)
     (bad : ∀ d', Live m j query d' → (v == w) = false →
       Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b13Offset)⟩)
@@ -90,7 +90,7 @@ private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
   have ll := (resultWords hw).2.2.2
   simp only [PcOk] at pc
   sym_simp at pc
-  change s.pc = (if d.regs.X23.toBitVec == (frameEnv m d frameBytes).load 0 2392 8 then
+  change s.pc = (if d.regs.X23.toBitVec == (frameEnv m d frameBytes).load 0 2408 8 then
     Labels.label label_1 else Host.addrOf (k + b12Offset + b12.length)) at pc
   rw [hv.high, ll, wordBEq] at pc
   have h8 := hm'.regs .X8 _ rfl
@@ -108,7 +108,7 @@ private theorem highLimb (hp : Placed code k) (pre : EachRowFinalPre a q rows mu
 
 /-- The nonzero option tag and three exact limb comparisons select the back edge or rejection. -/
 theorem compareRow (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
-    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2368) (some w)) (hj : j < n m)
+    (h : Live m j query d) (hv : Limbs v d) (hw : OptEWAt d.dmem (loc m 2384) (some w)) (hj : j < n m)
     (bad : ∀ d', Live m j query d' → (v == w) = false →
       Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b13Offset)⟩)
     (ok : ∀ d', Live m j query d' → d'.regs.X8.toBitVec = remain m (j + 1) → (v == w) = true →
@@ -120,7 +120,7 @@ theorem compareRow (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hf := h.block hm hm' hwf rfl (by decide +kernel) rfl
   have hd : s.data.dmem = d.dmem := hm'.dmem_eq hwf rfl
   have hv' := limbsKeep hv hm' (by decide +kernel) (fun _ ↦ rfl)
-  have hw' : OptEWAt s.data.dmem (loc m 2368) (some w) := hd.symm ▸ hw
+  have hw' : OptEWAt s.data.dmem (loc m 2384) (some w) := hd.symm ▸ hw
   simp only [PcOk] at pc
   sym_simp at pc
   rw [(resultWords hw).1] at pc

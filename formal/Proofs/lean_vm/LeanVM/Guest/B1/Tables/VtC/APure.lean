@@ -29,13 +29,13 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 set_option maxRecDepth 100000 in
 /-- **The prefix's callees complete within their bounds**, by exact trees. -/
-theorem vt_pureOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
+theorem vt_pureOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 33)
     (_hn : H.n < 31) (B : VtBases) (W : VtWords fs) (S₀ : KeccakState) (_hS₀ : capOf S₀ = capOf H.S) :
     VtPureOk fs cert κ H B S₀ W := fun fp ↦
   kidsDem_pure _ _ fun i c hc _ ↦ vt_pure_call H B cert fs S₀ fp hκ h hs W H.n i c hc
 
 /-- **`eq_prefix_chain_rev` complete within its bound**, by an exact tree. -/
-theorem vt_epcOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
+theorem vt_epcOk {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} (h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 33)
     (hn : H.n < 31) (B : VtBases) (W : VtWords fs) (S₀ : KeccakState) :
     VtEpcOk fs cert κ H B S₀ W :=
   vt_epcOk' hκ h hs hn B W S₀

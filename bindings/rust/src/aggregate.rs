@@ -24,7 +24,7 @@ use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX
 
 use crate::{leanpcs, sphincs, xmss, Error, Message};
 
-/// The most children one aggregation recurses over. The size budget admits fewer.
+/// The most children one aggregation recurses over.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
 
 /// Exponent of the proof's Reed-Solomon code rate, `rho = 2^-2 = 1/4`: a larger one gives a smaller
@@ -270,7 +270,8 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 /// # Errors
 ///
 /// - Fails when more than 32 children are given, or when the node is past the size budget.
-/// - Fails when `leanpcs_opening_proofs` holds more than 16 opening proofs.
+/// - Fails when `leanpcs_opening_proofs` holds more than
+///   [`leanpcs::MAX_CLAIMS_PER_STATEMENT`](crate::leanpcs::MAX_CLAIMS_PER_STATEMENT) opening proofs.
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when a raw leanPCS opening proof does not verify, naming its index.
 /// - Fails when the prover rejects the input, for example when it is empty.

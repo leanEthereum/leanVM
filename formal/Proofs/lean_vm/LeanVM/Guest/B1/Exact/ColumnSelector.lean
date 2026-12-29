@@ -43,17 +43,17 @@ def csHintA (κ : ℕ) : Atom :=
   .hint (.digitsExp (.n (valf% «column_selector» "offset")) 32 (Tables.csN κ) 4 (4 * (κ / 4)) none
     (.stack ((List.range (Tables.csN κ)).map fun k ↦ .n (3 + k))))
 
-theorem cs_sites_all : (List.range 31).all (fun κ => Stmt.blockNextOk
+theorem cs_sites_all : (List.range 32).all (fun κ => Stmt.blockNextOk
     (fun a => isComputed a && !decide (a ∈ [csHintA κ])) pinsInverse
     (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]])) = true := by
   decide +kernel
 
-theorem cs_sites {κ : ℕ} (hκ : κ < 31) : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [csHintA κ]))
+theorem cs_sites {κ : ℕ} (hκ : κ < 32) : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [csHintA κ]))
     pinsInverse (Tables.csPre κ ⧺ [.ret [.n (Tables.csRet κ)]]) = true :=
   List.all_eq_true.mp cs_sites_all κ (List.mem_range.mpr hκ)
 
 /-- **The digits hint is exact** at the honest valuation. -/
-theorem csHint_exact {κ o : ℕ} (hκ : κ < 31) (ho : o < 2 ^ 32) {se sg : E} {p p1 : List E} {rd : Reader} :
+theorem csHint_exact {κ o : ℕ} (hκ : κ < 32) (ho : o < 2 ^ 32) {se sg : E} {p p1 : List E} {rd : Reader} :
     (csHintA κ).Exact rd (fun x ↦ Tables.cskVal κ o se sg p p1 rd x.idx) := by
   refine ⟨o, 4 * (κ / 4), ho, ?_, rfl, ?_⟩
   · show Tables.cskVal κ o se sg p p1 rd 0 = _
@@ -68,7 +68,7 @@ theorem csHint_exact {κ o : ℕ} (hκ : κ < 31) (ho : o < 2 ^ 32) {se sg : E} 
       Nat.shiftRight_eq_div_pow, ← Nat.mul_add, pow_mul]
     rfl
 
-theorem cs_completeAtDTBRH (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
+theorem cs_completeAtDTBRH (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 32) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
     CompleteAtDTBR fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)
@@ -156,7 +156,7 @@ theorem cs_completeAtDTBRH (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {
 
 
 /-- **`column_selector__L{κ}`, placed within its frame, exact at every node.** -/
-theorem cs_completeAtDTBRE (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {o : ℕ} (ho : o < 2 ^ 32)
+theorem cs_completeAtDTBRE (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 32) {o : ℕ} (ho : o < 2 ^ 32)
     (hd : 2 ^ κ ∣ o) {ept ept1 ese bg : ℕ} {p p1 : List E} (hl : p.length = 32)
     (hl1 : p1.length = 32) :
     CompleteAtDTBR fs cert k (Tables.lName columnSelectorS κ) (csLin ept ept1 ese bg p p1)

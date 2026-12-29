@@ -8,8 +8,8 @@ public import NativeRustcVmArm.Whir.SubspaceTable.Outer
 /-!
 # `subspace_table`'s entry
 
-`b0` saves the callee-saved registers in its 864-byte frame and zeroes the layer (`memset`);
-`b1` leaves for `μ > 31` (`b5`); `b2` spills the output; for `μ = 0` the layer is done, else
+`b0` saves the callee-saved registers in its 912-byte frame and zeroes the layer (`memset`);
+`b1` leaves for `μ > 33` (`b5`); `b2` spills the output; for `μ = 0` the layer is done, else
 `b2` picks the unrolled initialization (`b4`, `μ ≥ 4`, then `b6`) or not (`b3`), the rest word by
 word (`b7`, `b8`). It ends with `Init μ` at `b9`.
 -/
@@ -43,9 +43,9 @@ theorem evalUBFM_lsl3 (x : BitVec 64) :
   omega
 
 /-- The unrolled loop's count. -/
-theorem and_mask (n : Nat) (h : n < 32) :
+theorem and_mask (n : Nat) (h : n < 33) :
     (BitVec.ofNat 64 n &&& BitVec.ofNat 64 4611686018427387900).toNat = n / 4 * 4 := by
-  have : ∀ n < 32,
+  have : ∀ n < 33,
       (BitVec.ofNat 64 n &&& BitVec.ofNat 64 4611686018427387900).toNat = n / 4 * 4 := by decide
   exact this n h
 
@@ -67,9 +67,9 @@ theorem words (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspaceT
     (hx9 : st.regs.X9.toBitVec = fbOf m0 + BitVec.ofNat 64 (16 + 8 * i)) :
     Eventually (step1 Host.exe) (fun s ↦ Init m0 (muOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b7Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
   obtain ⟨-, hfnw, -⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hmu := hI.hmu
   have hk9 : b7.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk9 run_b7 (Env.wf_nil _) (match_nil _) fun s1 hm1 hpc1 ↦ ?_
@@ -123,11 +123,11 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
       (fun s ↦ Init m0 (muOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset))
       ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b0Offset)⟩ := by
   have hS := hpre.1
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceTable.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  let env0 := Env.ofMachine m0 [(fbOf m0, 864)]
+  let env0 := Env.ofMachine m0 [(fbOf m0, 912)]
   have hwf0 : env0.WF := wf_one hfmap hfnw
   have hm0 : Match env0 entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
@@ -139,7 +139,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
   have hx0 : s1.data.regs.X0.toBitVec = fbOf m0 + BitVec.ofNat 64 16 :=
     (hm1.regs .X0 _ rfl).trans rfl
   have hx1 : s1.data.regs.X1 = 0 := UInt64.toBitVec_inj.mp (hm1.regs .X1 _ rfl)
-  have hx2 : s1.data.regs.X2.toNat = 248 := by
+  have hx2 : s1.data.regs.X2.toNat = 264 := by
     show (s1.data.regs.getXReg .X2).toBitVec.toNat = _
     rw [hm1.regs .X2 _ rfl]
     rfl
@@ -151,14 +151,14 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
   rw [hx0, hx2] at hsame2 hz
   rw [hx1] at hz
   have hfr2 := hfr1.change hsame2
-    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 16) (n := 248) (by omega) h))
+    (fun p h ↦ .inr (inRange_frame_sub hS hF (o := 16) (n := 264) (by omega) h))
     (fun q hq j hj ↦ not_inRange_slot hS hF (by omega) (slots_le q hq) hj
       (.inl (by have := slots_ge q hq; omega)))
     (fun r hr _ ↦ hsv2.1 r hr) hsv2.2.1 hsv2.2.2
   have hlay2 : WordsAt s2.data.dmem (fbOf m0 + BitVec.ofNat 64 16) (initL 0) := by
     rw [initL_zero]
     unfold WordsAt
-    rw [zeros_eq 31]
+    rw [zeros_eq 33]
     exact hz
   have hout1 : WordAt s1.data.dmem (fbOf m0 + BitVec.ofNat 64 8) m0.regs.X0 :=
     Match.wordAt_write hm1 (r := 0) (o := 8) rfl (by decide) (v := .reg .X0) (by decide)
@@ -174,7 +174,7 @@ theorem entry (hp : Placed code k) (hmemset : Spec (label NativeRustcVmArm.Vm.Me
     (hsv2.1 .X20 rfl).trans (UInt64.toBitVec_inj.mp (hm1.regs .X20 _ rfl))
   have e21 : s2.data.regs.X21.toBitVec = fbOf m0 + BitVec.ofNat 64 16 :=
     (congrArg UInt64.toBitVec (hsv2.1 .X21 rfl)).trans ((hm1.regs .X21 _ rfl).trans rfl)
-  have hmu : muOf m0 ≤ 30 := hpre.2.2
+  have hmu : muOf m0 ≤ 32 := hpre.2.2
   have h20 : (s2.data.regs.getXReg .X20).toBitVec.toNat = muOf m0 := by
     show s2.data.regs.X20.toNat = _; rw [e20]; rfl
   have hk1 := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)

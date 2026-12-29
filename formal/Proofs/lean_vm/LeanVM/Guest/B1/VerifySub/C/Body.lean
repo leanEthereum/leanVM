@@ -178,7 +178,7 @@ structure VsSecData (rd : Reader) (w : ℕ → E) (args : List E) : Type where
   m : ℕ
   d : ℕ
   hm20 : 20 ≤ m
-  hm30 : m ≤ 30
+  hm32 : m ≤ 32
   hd20 : 20 ≤ d
   hd33 : d ≤ 33
   h339 : w 339 = gen ^ m
@@ -428,7 +428,7 @@ theorem vsSPrng_holds (D : VsSecData rd w args) :
   obtain ⟨h397, h395⟩ := vs_depthSel (rd := rd) (w := w) D.hl D.hd20 D.h316
   have hκ : (40 : ℕ) < 2 ^ D.κ :=
     lt_of_lt_of_le (show (40 : ℕ) < 2 ^ 14 by decide) (Nat.pow_le_pow_right (by decide) D.hκ)
-  have := D.hr4; have := D.hlm30; have := D.hm30; have := D.hd33
+  have := D.hr4; have := D.hlm30; have := D.hm32; have := D.hd33
   intro a ha hs
   have hg := vs_goodS (rd := rd) (w := w) D.hl hs
   simp only [vsSPrng, List.mem_cons, List.not_mem_nil, or_false] at ha
@@ -623,7 +623,7 @@ def vsDispOf : Stmt → Option (V × ℕ)
   | .dispatch x fs _ _ => some (x, fs.length)
   | _ => none
 
-theorem vs_disps : vsCPre.filterMap vsDispOf = [(.n (val% «verify_sub» "size_sel"), 11), (.n (val% «verify_sub» "size_sel"), 11)] := by
+theorem vs_disps : vsCPre.filterMap vsDispOf = [(.n (val% «verify_sub» "size_sel"), 13), (.n (val% «verify_sub» "size_sel"), 13)] := by
   decide +kernel
 
 /-- A conditional call's condition. -/
@@ -637,7 +637,7 @@ theorem vs_conds : vsCPre.filterMap vsCondOf = [.n (val% «verify_sub» "s63#1")
 theorem vs_dispIdx (D : VsSecData rd w args) : ∀ x fs as rs, Stmt.dispatch x fs as rs ∈ vsCPre →
     ∃ j < fs.length, j < 2 ^ 64 - 1 ∧ ς x = ofK (addressOfIndex j) := by
   obtain ⟨h341, -⟩ := vs_sel (rd := rd) (w := w) D.hl D.hm20 D.h339
-  have := D.hm30
+  have := D.hm32
   intro x fs as rs h
   have hm : (x, fs.length) ∈ vsCPre.filterMap vsDispOf := List.mem_filterMap.2 ⟨_, h, rfl⟩
   rw [vs_disps] at hm

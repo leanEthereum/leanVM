@@ -69,10 +69,10 @@ structure Regs (m0 : MachineData) (len : Nat) (st : MachineData) : Prop where
   x24 : (st.regs.getXReg .X24).toNat = len - 1
   x25 : st.regs.getXReg .X25 = m0.regs.X1
 
-/-- X27 holds the rung count until the sixth rung, when it points at that rung. -/
+/-- X27 holds the rung count until the seventh rung, when it points at that rung. -/
 def X27Ok (m0 : MachineData) (len k : Nat) (st : MachineData) : Prop :=
-  if k < 5 then (st.regs.getXReg .X27).toNat = len
-  else (st.regs.getXReg .X27).toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 120
+  if k < 6 then (st.regs.getXReg .X27).toNat = len
+  else (st.regs.getXReg .X27).toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 144
 
 section
 variable [Labels]
@@ -156,8 +156,8 @@ end
 
 public section
 
-theorem stack_val : whirLevelsStack = 5600 ∧ foldRoundsStack = 1120 ∧ nextLevelStack = 3248 ∧
-    finalLevelStack = 5488 := by
+theorem stack_val : whirLevelsStack = 5696 ∧ foldRoundsStack = 1120 ∧ nextLevelStack = 3248 ∧
+    finalLevelStack = 5584 := by
   decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 112 := by decide
@@ -195,12 +195,12 @@ include c
 
 theorem hN : whirLevelsStack ≤ m0.regs.SP.toNat := c.stack.2.1
 
-theorem logN_le : 16 ≤ logN m0 ∧ logN m0 ≤ 30 := by
+theorem logN_le : 16 ≤ logN m0 ∧ logN m0 ≤ 32 := by
   have := admissible_iff.mp c.adm; omega
 
 theorem len_eq : levels.length = nOf (logN m0) := by rw [c.lad, length_ladderW]
 
-theorem len_le : 3 ≤ levels.length ∧ levels.length ≤ 6 := by
+theorem len_le : 3 ≤ levels.length ∧ levels.length ≤ 7 := by
   rw [c.len_eq]; exact nOf_le _
 
 theorem getElem {k : Nat} (h : k < levels.length) : levels[k] = lvl (logN m0) rate k := by

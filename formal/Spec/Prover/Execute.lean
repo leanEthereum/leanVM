@@ -1,6 +1,7 @@
 module
 
 public import Spec.LeanIsa
+public import Spec.Verifier.Parameters
 public import Std.Data.HashMap
 
 /-!
@@ -26,19 +27,20 @@ instruction's are, so the memory a run uses stays within `maxCells` without a ch
 agree by construction and nothing checks them; the links are recorded (`Mem.links`) for the proofs
 alone. Two checks cannot fail and are kept only to mirror the deployed executor: the instruction
 fetch in `step` and the public input's writes in `execute`.
-
 Where it agrees with the deployed executor: on a program of fewer than `2^30` instructions
-(`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit
-and digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc`
-at most, and streams of distinct names, both halt with the same execution or neither does, but for
-one difference: an instruction reading an unwritten cell fails here, where the deployed executor
-reads zero and records the read, an execution its prover refuses. The compiler's programs are such
-programs, and the differential tests compare the two on them (`lake exe leanvm-execute`). Elsewhere they differ:
-* an instruction that does not decode (`decode`: an operand no `g^o` with `o < 2^28`) fails here
-  before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
-  whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,
-  it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
-  in range, and runs on; on such a program the two differ even where the instruction is reached;
+(`logSize < 30`) whose instructions all decode, with hints of the shapes the compiler emits (bit and
+digit counts at most `64`, one to three limbs) at `pc`s inside the program, one hint list a `pc` at
+most, and streams of distinct names, both halt with the same execution or neither does, but for one
+difference: an instruction reading an unwritten cell fails here, where the deployed executor reads
+zero and records the read, an execution its prover refuses. The compiler's programs are such
+programs, and the differential tests compare the two on them (`lake exe leanvm-execute`). Elsewhere
+they differ:
+* an instruction that does not decode (`decode`: an operand no `g^o` with `o < maxCells`) fails
+  here before the run, reached or not. The deployed executor faults on reaching it, but for a
+  `DEREF` whose offset `o2` (a 32-bit word) is `maxCells` or more: when the pointer has no
+  logarithm in range, it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such
+  as `g^(-c)` brings in range, and runs on; on such a program the two differ even where the
+  instruction is reached;
 * a stream given twice is a fault there, and here the last one counts;
 * a hint asking other than one to three limbs (`fieldLimbs`), or more bits than a word holds in
   `bitDecompose` or `windowsExp`, makes it panic; `log2Ceil`, `bitDecomposeExp` and
@@ -60,13 +62,13 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Limits -/
 
-/-- The cells a run addresses, the most a committed stack holds. -/
-def maxCells : Nat := 2 ^ 28
+/-- The cells a run addresses: a memory of `maxCells` words commits `4·maxCells`, the most a
+stack holds. -/
+def maxCells : Nat := 2 ^ (Whir.maxLogStack - 2)
 
-/-- The most steps a run takes: at most `2^30` committed words over the narrowest table's `8`
-columns, and few enough that every cell's access count, a step touching at most `30` cells (a
-`KECCAK`'s seventeen reads and thirteen writes), stays below `2^32 - 1`. -/
-def maxSteps : Nat := min (2 ^ 30 / 8) ((2 ^ 32 - 2) / 30)
+/-- The most steps a run takes: the committed size's cap (`maxCommitted`) over the narrowest
+table's `8` columns. -/
+def maxSteps : Nat := 2 ^ Whir.maxLogStack / 8
 
 /-! ## Discrete logarithms -/
 
@@ -324,8 +326,8 @@ inductive Op where
   | keccak (ins : Array Nat) (out : Nat) (flags : KeccakFlags)
   deriving Inhabited
 
-/-- An operand's offset. -/
-def offOf (o : K) : Option Nat := boundedDlog o 28
+/-- An operand's offset, below `maxCells`. -/
+def offOf (o : K) : Option Nat := boundedDlog o (Whir.maxLogStack - 2)
 
 /-- An instruction's offsets. -/
 def decode : LeanIsaInstruction → Option Op

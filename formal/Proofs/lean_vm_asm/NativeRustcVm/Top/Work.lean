@@ -30,25 +30,25 @@ abbrev workLayoutOff : Nat := 0
 /-- `Work.ood`. -/
 abbrev workOodOff : Nat := 5168
 /-- `Work.bus`. -/
-abbrev workBusOff : Nat := 5920
+abbrev workBusOff : Nat := 5968
 /-- `Work.evals`. -/
-abbrev workEvalsOff : Nat := 159480
+abbrev workEvalsOff : Nat := 159528
 /-- `Work.claims`. -/
-abbrev workClaimsOff : Nat := 183624
+abbrev workClaimsOff : Nat := 183672
 /-- `Work.keccak`. -/
-abbrev workKeccakOff : Nat := 328272
+abbrev workKeccakOff : Nat := 328320
 /-- `Work.ring`. -/
-abbrev workRingOff : Nat := 330680
+abbrev workRingOff : Nat := 330728
 /-- `Work.scales`. -/
-abbrev workScalesOff : Nat := 332240
+abbrev workScalesOff : Nat := 332288
 /-- `Work.whir`. -/
-abbrev workWhirOff : Nat := 336136
+abbrev workWhirOff : Nat := 336184
 /-- `Work.scratch`. -/
-abbrev workScratchOff : Nat := 371480
+abbrev workScratchOff : Nat := 374008
 /-- `Work.low`. -/
-abbrev workLowOff : Nat := 538880
+abbrev workLowOff : Nat := 541408
 /-- `Work.scaled`. -/
-abbrev workScaledOff : Nat := 735488
+abbrev workScaledOff : Nat := 738016
 
 /-- The literal offsets are the starts computed from the exact layout. -/
 theorem workOffs_match :
@@ -61,7 +61,7 @@ theorem workOffs_match :
 theorem workOffs_val :
     [workLayoutOff, workOodOff, workBusOff, workEvalsOff, workClaimsOff, workKeccakOff, workRingOff,
       workScalesOff, workWhirOff, workScratchOff, workLowOff, workScaledOff] =
-    [0, 5168, 5920, 159480, 183624, 328272, 330680, 332240, 336136, 371480, 538880, 735488] := rfl
+    [0, 5168, 5968, 159528, 183672, 328320, 330728, 332288, 336184, 374008, 541408, 738016] := rfl
 
 /-- The fields and the reserved words fill the working area. -/
 theorem workOff_end : workOff workRegionWords.length = 8 * workWords := by

@@ -207,9 +207,8 @@ theorem tail_absorb {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) {pre : Bytes} {cs 
 theorem byteCell_congr {a b : ℕ} (v : ℕ) (h : a % 16 = b % 16) : byteCell a v = byteCell b v := by
   rw [← byteCell_mod a, ← byteCell_mod b, h]
 
-/-- **Cells that hold a message, with a byte below `32` after it**, hold the message and the
-byte. -/
-theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 32)
+/-- **Cells that hold a message, with a byte after it**, hold the message and the byte. -/
+theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 256)
     (hM : cellsBytes cs = M ++ List.replicate (16 * cs.length - M.length) 0)
     (hlt : M.length < 16 * cs.length) :
     cellsBytes (xorByte cs M.length c) =
@@ -219,7 +218,7 @@ theorem cellsBytes_xorByte {cs : List E} {M : Bytes} {c : ℕ} (hc : c < 32)
       List.length_cons, List.length_nil]
     omega
   · intro i hi
-    rw [getD_xorByte_byte cs (Or.inl hc) (by omega), hM]
+    rw [getD_xorByte_byte cs (by omega) (by omega), hM]
     rcases Nat.lt_trichotomy i M.length with h | h | h
     · rw [getD_append_left' h, List.append_assoc, getD_append_left' h, ite_neg' (by omega),
         UInt8.xor_zero]

@@ -17,7 +17,7 @@ open NativeRustcVm (WordAt WordsAt EWsAt)
 
 public section
 
-abbrev qWords (m0 : MachineData) := off (pA m0) 13648
+abbrev qWords (m0 : MachineData) := off (pA m0) 16416
 abbrev merkle (m0 : MachineData) := off (pA m0) merkleOff
 abbrev pointPtr (m0 : MachineData) := UInt64.ofBitVec (off (pA m0) 32)
 
@@ -44,7 +44,7 @@ theorem row_cs {m m' : MachineData} (h : ∀ r, calleeSaved r = true → m'.regs
   fun r hr ↦ h r ((by decide : ∀ r ∈ rowRegs, calleeSaved r = true) r hr)
 
 omit [Host] in
-theorem query_bounds {qs : Array UInt64} (h : qs.size ≤ queryCap) : 13648 + 8 * qs.size ≤ whirBytes :=
+theorem query_bounds {qs : Array UInt64} (h : qs.size ≤ queryCap) : 16416 + 8 * qs.size ≤ whirBytes :=
   Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_left 8 h) _) (by decide)
 
 variable {folded : Array EW} {qs : Array UInt64} {rws : RowsW} {s4 : TState}
@@ -62,7 +62,7 @@ private theorem RowState.move (c : Ctx a s0 level ba b w m0) {m m' : MachineData
     (hfold : NativeRustcVm.Layout.Same m.dmem m'.dmem (loc m0 32) 768)
     (hrows : ∀ i < 6, ∀ u : UInt64, WordAt m.dmem (off (loc m0 r) (8 * i)) u →
       WordAt m'.dmem (off (loc m0 r') (8 * i)) u) : RowState a m0 w folded qs rws s4 r' m' := by
-  have hw := WhirLevels.whirIn_sub c.pIn (query_bounds h.qle) (o := 13648)
+  have hw := WhirLevels.whirIn_sub c.pIn (query_bounds h.qle) (o := 16416)
   have hm := WhirLevels.whirIn_sub c.pIn (by decide : merkleOff + 8 * queryCap ≤ whirBytes)
   refine ⟨h.live.saved hf (fun x hx ↦ hreg x (List.mem_append_left _ hx)) hfold c.foldedCap,
     (congrArg UInt64.toNat (hreg .X26 (by simp [rowRegs]))).trans h.x26,
@@ -235,16 +235,16 @@ private theorem each (hp : Placed code k) (c : Ctx a s0 level ba b w m0) (hrow :
   have x4 : st1.data.regs.X4.toBitVec = alphaSuffix m0 := (reg_val hm1 (r := .X4) rfl).trans h25
   have x5 : st1.data.regs.X5 = (rounds m0 w).size.toUInt64 := UInt64.toBitVec_inj.mp
     ((reg_val hm1 (r := .X5) (v := .load 0 24 8) rfl).trans (load_ofMachine rfl hlen))
-  have x6 : st1.data.regs.X6.toBitVec = loc m0 1352 := reg_val hm1 (r := .X6) (v := .ptr 0 1352) rfl
+  have x6 : st1.data.regs.X6.toBitVec = loc m0 1384 := reg_val hm1 (r := .X6) (v := .ptr 0 1384) rfl
   have x5n : st1.data.regs.X5.toNat = (rounds m0 w).size := by
     rw [x5, rounds_size]
     have h := c.alphas
     simp only [Nat.toUInt64, UInt64.toNat_ofNat']
     unfold stackCap at h
     omega
-  have w0 := wordAt_write hm1 (r := 0) (o := 1352) rfl (by decide) (v := .reg .X28) (by decide)
-  have w1 := wordAt_write hm1 (r := 0) (o := 1360) rfl (by decide) (v := .ptr 0 32) (by decide)
-  have w2 := wordAt_write hm1 (r := 0) (o := 1368) rfl (by decide) (v := .reg .X20) (by decide)
+  have w0 := wordAt_write hm1 (r := 0) (o := 1384) rfl (by decide) (v := .reg .X28) (by decide)
+  have w1 := wordAt_write hm1 (r := 0) (o := 1392) rfl (by decide) (v := .ptr 0 32) (by decide)
+  have w2 := wordAt_write hm1 (r := 0) (o := 1400) rfl (by decide) (v := .reg .X20) (by decide)
   have e0 : (eachRowEnv st1.data 0).toBitVec = loc m0 848 := by
     unfold eachRowEnv
     rw [x6, loc_off, NativeRustcVm.wordOf_of_wordAt w0]
@@ -340,15 +340,15 @@ private theorem table_ready (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b14Offset))
     (hr : RowState a m0 w folded qs rws s4 800 st.data)
     (h25 : st.data.regs.X25 = m0.regs.X4) (h28 : (st.data.regs.getXReg .X28).toBitVec = off (pA m0) 32)
-    (htag : WordAt st.data.dmem (loc m0 1352) 1)
-    (htab : BufPairsAt st.data.dmem (loc m0 1360) rootCap (subspaceTable (mu m0)).toList)
+    (htag : WordAt st.data.dmem (loc m0 1384) 1)
+    (htab : BufPairsAt st.data.dmem (loc m0 1392) rootCap (subspaceTable (mu m0)).toList)
     (hlen : WordAt st.data.dmem (loc m0 24) (rounds m0 w).size.toUInt64)
     (hptr : WordAt st.data.dmem (loc m0 16) (pointPtr m0))
     (hrun : ModelRows s0 level b w m0 folded qs rws s4) (cont : RowCont a s0 level b w m0 k folded s4) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
   refine c.fblock hp b14_in_code (by decide) run_b14 rfl rfl hpc hr.live.fr
     fun st1 _ hpc1 hf1 hd1 keep1 ↦ ?_
-  have hl : (fenv m0 st.data []).load 0 1352 8 = (1 : UInt64).toBitVec := load_ofMachine rfl htag
+  have hl : (fenv m0 st.data []).load 0 1384 8 = (1 : UInt64).toBitVec := load_ofMachine rfl htag
   simp only [PcOk] at hpc1
   rw [cbz_load hl] at hpc1
   simp only [show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
@@ -360,10 +360,10 @@ private theorem table_ready (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     fun st2 hm2 hpc2 hf2 hd2 keep2 ↦ ?_
   have r2 := r1.quiet c hf2 (fun r h ↦ keep2 r (kept_of (by decide) r h)) hd2
   have e0 : st2.data.regs.X0.toBitVec = loc m0 848 := reg_val hm2 (r := .X0) (v := .ptr 0 848) rfl
-  have e1 : st2.data.regs.X1.toBitVec = loc m0 1360 := reg_val hm2 (r := .X1) (v := .ptr 0 1360) rfl
+  have e1 : st2.data.regs.X1.toBitVec = loc m0 1392 := reg_val hm2 (r := .X1) (v := .ptr 0 1392) rfl
   have e2 : st2.data.regs.X2.toNat = tableBytes := by
     show (st2.data.regs.getXReg .X2).toBitVec.toNat = tableBytes
-    rw [reg_val hm2 (r := .X2) (v := .lit 504) rfl]
+    rw [reg_val hm2 (r := .X2) (v := .lit 536) rfl]
     rfl
   have e25 : st2.data.regs.X25.toBitVec = alphaSuffix m0 := by
     rw [show st2.data.regs.X25.toBitVec = _ from reg_val hm2 (r := .X25) rfl]
@@ -415,7 +415,7 @@ private theorem table_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have a1 : st1.data.regs.X25 = m0.regs.X4 := (reg_of hm1 (r := .X25) rfl rfl).trans h25
   have b1 : (st1.data.regs.getXReg .X28).toBitVec = off (pA m0) 32 := by
     exact (congrArg UInt64.toBitVec (reg_of hm1 (r := .X28) (v := .reg .X28) rfl rfl)).trans h28
-  have e0 : st1.data.regs.X0.toBitVec = loc m0 1352 := reg_val hm1 (r := .X0) (v := .ptr 0 1352) rfl
+  have e0 : st1.data.regs.X0.toBitVec = loc m0 1384 := reg_val hm1 (r := .X0) (v := .ptr 0 1384) rfl
   have e1 : st1.data.regs.X1 = m0.regs.X5 := (reg_of hm1 (r := .X1) (v := .reg .X19) rfl rfl).trans hr.live.x19
   have hle : frameBytes + subspaceTableStack ≤ finalLevelStack := by decide
   have hpre : SubspaceTablePre st1.data := by
@@ -425,7 +425,7 @@ private theorem table_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hscope : ∀ m', SubspaceTablePost st1.data m' →
       SameOutside st1.data.dmem m'.dmem fun q ↦
         InRange (stackBelow st1.data subspaceTableStack) subspaceTableStack q ∨
-        InRange (loc m0 1352) (8 + tableBytes) q := by
+        InRange (loc m0 1384) (8 + tableBytes) q := by
     intro m' hq
     refine NativeRustcVm.SameOutside.mono hq.2.1 fun q hz ↦ ?_
     rcases hz with ⟨u, hu, hi⟩ | hz
@@ -435,10 +435,10 @@ private theorem table_call (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       exact .inr hi
     · exact .inl hz
   rw [Nat.add_assoc, b13_next] at hpc1
-  refine c.call hf1 (lo := 1352) (n := 8 + tableBytes) hle (by decide) hsub hpc1 hpre
+  refine c.call hf1 (lo := 1384) (n := 8 + tableBytes) hle (by decide) hsub hpc1 hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (hscope m' hq) (fun _ hz ↦ hz.elim .inl (.inr ∘ .inl)),
       hq.2.2⟩) fun m2 hf2 hq hsv ↦ ?_
-  have kept (o len : Nat) (hol : o + len ≤ 1352) : NativeRustcVm.Layout.Same st1.data.dmem m2.dmem (loc m0 o) len :=
+  have kept (o len : Nat) (hol : o + len ≤ 1384) : NativeRustcVm.Layout.Same st1.data.dmem m2.dmem (loc m0 o) len :=
     c.same_call hf1 hle (NativeRustcVm.SameOutside.mono (hscope m2 hq) (fun _ hz ↦ hz.elim .inl (.inr ∘ .inl)))
       (hol.trans (by decide)) (.inl hol) (by decide)
   have hR2 := hR.stay c hf2 (row_cs hsv) hq.2.2.2.2 (c.call_stk hf1 hle (by decide) (hscope m2 hq))
@@ -479,13 +479,13 @@ private theorem cut_alphas (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       exact eq29) hd
   let env := fenv m0 st.data [(pA m0, 32)]
   let n : Sym := .load 1 24 8
-  let valid : SBool := .cmp .ult .W64 n (.lit 31)
+  let valid : SBool := .cmp .ult .W64 n (.lit 33)
   let len : Sym := .ite valid n (.lit 0)
   have hn : n.eval env = BitVec.ofNat 64 w.alphas.size := by
     rw [← size_bits]
     exact load_ofMachine rfl (by rw [← Array.length_toList]; exact hr.alphas.2.1)
-  have hb : w.alphas.size ≤ 30 := by have h := c.alphas; unfold stackCap at h; omega
-  have hv : (n.eval env).toNat < 31 := by
+  have hb : w.alphas.size ≤ 32 := by have h := c.alphas; unfold stackCap at h; omega
+  have hv : (n.eval env).toNat < 33 := by
     rw [hn, NativeRustcVm.toNat_ofNat_of_lt (by omega)]
     omega
   have hlen : len.eval env = BitVec.ofNat 64 w.alphas.size :=
@@ -521,7 +521,7 @@ private theorem cut_alphas (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 theorem check (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hcpy : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hsub : SubSpec) (hrow : EachSpec) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b11Offset))
-    (hr : RowState a m0 w folded qs rws s4 1352 st.data) (h25 : st.data.regs.X25 = m0.regs.X4)
+    (hr : RowState a m0 w folded qs rws s4 1384 st.data) (h25 : st.data.regs.X25 = m0.regs.X4)
     (hrun : runF s0 level b w m0 =
       (C4 m0.regs.X1.toNat (mu m0) m0.regs.X6.toNat b w (rounds m0 w) folded qs rws).run s4)
     (cont : RowCont a s0 level b w m0 k folded s4) :
@@ -530,7 +530,7 @@ theorem check (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     fun st1 hm1 hpc1 hf1 hd1 keep1 ↦ ?_
   have hr1 := hr.quiet c hf1 (fun r h ↦ keep1 r (kept_of (by decide) r h)) hd1
   have e0 : st1.data.regs.X0.toBitVec = loc m0 800 := reg_val hm1 (r := .X0) (v := .ptr 0 800) rfl
-  have e1 : st1.data.regs.X1.toBitVec = loc m0 1352 := reg_val hm1 (r := .X1) (v := .ptr 0 1352) rfl
+  have e1 : st1.data.regs.X1.toBitVec = loc m0 1384 := reg_val hm1 (r := .X1) (v := .ptr 0 1384) rfl
   have e2 : st1.data.regs.X2.toNat = 48 := by
     show (st1.data.regs.getXReg .X2).toBitVec.toNat = 48
     rw [reg_val hm1 (r := .X2) (v := .lit 48) rfl]

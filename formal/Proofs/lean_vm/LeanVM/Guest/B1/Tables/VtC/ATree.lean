@@ -264,7 +264,7 @@ theorem vt_weightT {H : VtHonest} (hs : VtShape H) (hn : H.n < 31) {B : VtBases}
 
 set_option maxRecDepth 100000 in
 /-- **`verify_tables`' node within its weights, popping its honest entries (`VtPops`) and exact.** -/
-theorem vt_treeOk {κ : ℕ} (_hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 32)
+theorem vt_treeOk {κ : ℕ} (_hκ : 14 ≤ κ) {H : VtHonest} (_h : H.Ok) (hs : VtShape H) (_hμ : H.μ < 33)
     (hn : H.n < 31) (B : VtBases) (S₀ : KeccakState) {ω : Opcode → FnId → ℕ} (Ww : VtWeights ω) :
     VtTreeOk fs cert κ H B S₀ Ww := by
   rintro rd t rets - - hv ⟨fp, fps, σ, ks, rfl, hq, hkT⟩

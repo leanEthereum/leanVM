@@ -15,7 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 `HonNames c`: the names the body calls map to their kinds (`osKindOf`): the fold and closing rounds
 (`plain_round`), `fold_final_msg`, the final level's message and each other level's out-of-domain
 squeeze; the helpers it dispatches into (`level_positions`, `level_queries`, `level_residual`,
-`level_residual_slow`) to none. `Whir/CHonNamesAll.lean` decides it for the 11 arms at each rate.
+`level_residual_slow`) to none. `Whir/CHonNamesAll.lean` decides it for every arm at each rate.
 -/
 
 namespace LeanVM.Guest.B1.Whir

@@ -41,7 +41,7 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 every node on the memory**, the sponge entering at the pointer `fs0` naming the state `S` on every memory holding the
 caller's words, the cells it points at among them. -/
 def open_stacked_completeAtBPE_Spec : Prop :=
-  ∀ (μ r placed : ℕ), Whir.minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
+  ∀ (μ r placed : ℕ), Whir.minOpenLog ≤ μ → μ ≤ 32 → 1 ≤ r → r ≤ 4 →
     2 ^ (μ - 1) < placed → placed ≤ 2 ^ μ →
     ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bnd : FnId → ℕ),
       Lift.RunsFit fs cert → RunsConsec cert → RunsInj cert → 11 ≤ κ → OsLeafBounds fs Bnd →
@@ -75,7 +75,7 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
   have hlanes : committedLanes placed μ ≤ 2 ^ Whir.initialFold :=
     committedLanes_le hhi (le_trans (by decide) h20)
   obtain ⟨cfg, Ls, hR, hst⟩ := Whir.honRunS_of h1 h2 h3 h4 hlanes hrun hcaps
-  have hm : μ - Whir.minOpenLog < 11 := hR.m11
+  have hm : μ - Whir.minOpenLog < 13 := hR.m13
   have hS0 := (hR.osHonest_sp (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := ofK (addressOfIndex sqE)) h1 hlo hhi
     rfl).1
   obtain ⟨fn, hf, hbody, h⟩ := Arm.open_stacked_completeAtOT_of level_residual_slow_completeAt h2 h3 h4 hrf

@@ -24,19 +24,19 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 
 /-- The column selectors' weights, at most. -/
 noncomputable def kCsW (op : Opcode) : ℕ :=
-  B1.lmax ((List.range 31).map fun κ => kuSB op (B1.Tables.lName B1.columnSelectorS κ))
+  B1.lmax ((List.range 32).map fun κ => kuSB op (B1.Tables.lName B1.columnSelectorS κ))
 
 /-- The column selectors' certificates at every opcode, in one decision: the opcodes share the selectors' names. -/
 theorem cs_okW_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all (fun op =>
-    (List.range 31).all fun κ => kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) =
+    (List.range 32).all fun κ => kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) =
       true := by
   decide +kernel
 
-theorem cs_okW (op : Opcode) : (List.range 31).all (fun κ =>
+theorem cs_okW (op : Opcode) : (List.range 32).all (fun κ =>
     kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) = true :=
   List.all_eq_true.mp cs_okW_all op (by cases op <;> simp)
 
-theorem cs_weightLe (op : Opcode) : ∀ κ < 31, WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op)
+theorem cs_weightLe (op : Opcode) : ∀ κ < 32, WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op)
     (B1.Tables.lName B1.columnSelectorS κ) (fun _ => kCsW op) := by
   intro κ hκ rd t args rets hn hv hb
   refine (kuSB_weightLe (List.all_eq_true.mp (cs_okW op) κ (List.mem_range.mpr hκ)) rd t args rets hn hv hb).trans ?_
@@ -67,7 +67,7 @@ noncomputable def termWForm (ω KB fs : FnId → ℕ) (r15 rrsw : ℕ) : ℕ :=
   ω fn_idx% «check_opening_terminal» + (B1.VerifySub.termWs (fun _ : Unit => KB fn_idx% «eq_prefix_chain»)
     (fun _ => r15 * max (fs (fn_idx% check_opening_terminal_loop0)) (32 * 38) / 1000)
     (fun _ => KB fn_idx% «selector_tables»)
-    (fun _ => B1.lmax ((List.range 31).map fun κ => KB (B1.Tables.lName B1.columnSelectorS κ)))
+    (fun _ => B1.lmax ((List.range 32).map fun κ => KB (B1.Tables.lName B1.columnSelectorS κ)))
     (fun _ => rrsw * (fs fn_idx% «ring_switch_weight» + lit% B1.VerifySub.termRswChain + lit% rswBrsCap) / 1000) ()).sum
 
 theorem termW_form (op : Opcode) : Deployed.ωArm Deployed.xmssArmC op fn_idx% «check_opening_terminal» +

@@ -9,7 +9,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.SubspaceAtTable.Names
 /-!
 # `subspace_at_table` on x86-64
 
-**`subspaceAtTable_spec`**: `b0a` pushes the callee-saved registers and opens the 280-byte frame;
+**`subspaceAtTable_spec`**: `b0a` pushes the callee-saved registers and opens the 296-byte frame;
 `b0b` keeps the table (R15), the point (R12), the count (RBX), spills the output pointer and
 zeroes the `what` buffer's items (`memset`). `b1` spills the count and, with no table entry, goes
 to the end; else `b2` starts the loop (`SubspaceAtTable.step`, by `Sym.loop`). `b7` stores the
@@ -64,10 +64,10 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset)) (hD : Done m0 st.data) :
     Eventually (step1 Host.exe) (Post m0) st := by
-  obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre
-  have hF : 336 ≤ subspaceAtTableStack := by decide
-  have hn : nOf m0 ≤ 31 := hn31
-  have hwb : whatBytes = 256 := rfl
+  obtain ⟨hS, hn33, htin, houtin, hap, hgot⟩ := hpre
+  have hF : 352 ≤ subspaceAtTableStack := by decide
+  have hn : nOf m0 ≤ 33 := hn33
+  have hwb : whatBytes = 272 := rfl
   have hout := out_one houtin
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hS1 := hS.1
@@ -94,31 +94,31 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
   refine exec_at (hb7 hp) run_b7 hwf7 (fun _ _ ↦ rfl) hpc hm7 fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hk1, hsp1, hw1⟩ := after_eq run_b7 ▸ b7_call
   have hrsp1 := rsp_call hm1 hsp1
-  have hcount : NativeRustcVm.WordAt st1.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 32)
+  have hcount : NativeRustcVm.WordAt st1.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 32)
       (.ofBitVec (reg m0 .rdx)) := by
     have := wordAt_of_write hm1 (r := 0) (o := 32) rfl (by decide) (v := .load 0 16 8)
       (by decide)
-    rwa [eval_load, load8_eq, show (gotEnv m0 st.data 336 "memcpy" (fun _ ↦ 0)
-      (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b8Offset)).toBitVec).base 0 = stackBelow m0 336 from rfl,
+    rwa [eval_load, load8_eq, show (gotEnv m0 st.data 352 "memcpy" (fun _ ↦ 0)
+      (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b8Offset)).toBitVec).base 0 = stackBelow m0 352 from rfl,
       gotEnv_mem0, NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt st.data.dmem
-        (stackBelow m0 336 + BitVec.ofNat 64 16) _ from hD.cnt), UInt64.ofBitVec_toBitVec] at this
-  have hwhat1 : NativeRustcVm.WordsAt st1.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 40)
+        (stackBelow m0 352 + BitVec.ofNat 64 16) _ from hD.cnt), UInt64.ofBitVec_toBitVec] at this
+  have hwhat1 : NativeRustcVm.WordsAt st1.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 40)
       (subspaceAtTable (tbOf m0) (xOf m0)).toList :=
     bytesAt_block hm1 hwf7 rfl (by rw [hwlen]; omega)
       (fun w hw ↦ ⟨(hw1 w hw).1, .inl (hw1 w hw).2.2⟩) hD.what
-  have hbuf : NativeRustcVm.WordsAt st1.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 32)
+  have hbuf : NativeRustcVm.WordsAt st1.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 32)
       (.ofBitVec (reg m0 .rdx) :: (subspaceAtTable (tbOf m0) (xOf m0)).toList) :=
     NativeRustcVm.wordsAt_cons_iff.mpr ⟨hcount, by rw [addr_add]; exact hwhat1⟩
   have hrdi : reg st1.data .rdi = reg m0 .rdi := by
     refine (hm1.regs .rdi _ rfl).trans ?_
     rw [eval_load, load8_eq]
     exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt (show NativeRustcVm.WordAt
-      st.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24) _ from hD.out))
-  have hrsi : reg st1.data .rsi = stackBelow m0 336 + BitVec.ofNat 64 32 :=
+      st.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 24) _ from hD.out))
+  have hrsi : reg st1.data .rsi = stackBelow m0 352 + BitVec.ofNat 64 32 :=
     (hm1.regs .rsi _ rfl).trans (gotEnv_ptr 32)
-  have hrdx : (reg st1.data .rdx).toNat = 256 := by
+  have hrdx : (reg st1.data .rdx).toNat = 272 := by
     rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ rfl]; rfl
-  have hfb : (stackBelow m0 336).toNat = (rspOf m0).toNat - 336 := hfe
+  have hfb : (stackBelow m0 352).toNat = (rspOf m0).toNat - 352 := hfe
   have hkept1 : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf7 p (hfr.kept p h)
   have hoff := houtin.2
   have hnwo := houtin.1.2
@@ -126,7 +126,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
   unfold NoWrap at hnwo
   rw [Arrays.stackBelow_toNat hS1] at hoff
   rw [hwb] at hoff hnwo
-  have h32 : (stackBelow m0 336 + BitVec.ofNat 64 32).toNat = (rspOf m0).toNat - 336 + 32 := by
+  have h32 : (stackBelow m0 352 + BitVec.ofNat 64 32).toNat = (rspOf m0).toNat - 352 + 32 := by
     rw [toNat_add_ofNat _ _ (by omega), hfb]
   have hpre1 : MemcpyPre st1.data := by
     unfold MemcpyPre
@@ -137,7 +137,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (Labels.label NativeRustcVmX
     · unfold NoWrap; rw [h32]; omega
     · unfold Apart; rw [h32]; omega
     · unfold Apart; rw [hrsp1, hfb]; omega
-  refine Frame.call hmemcpy hfr hS (by decide : 336 + 0 ≤ subspaceAtTableStack) (L := 288)
+  refine Frame.call hmemcpy hfr hS (by decide : 352 + 0 ≤ subspaceAtTableStack) (L := 304)
     (by decide) slots_ok hout hwf7 hm7 hm1 hpc1 hk1 hsp1
     (fun w hw ↦ ⟨(hw1 w hw).1, by have := (hw1 w hw).2.2; omega⟩) hpre1
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inl (by
@@ -176,9 +176,9 @@ theorem subspaceAtTable_spec (hp : Placed code k)
     Spec (Labels.label NativeRustcVmX64.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
   intro m0 hpre
   have hpre' := hpre
-  obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre'
-  have hF : 336 ≤ subspaceAtTableStack := by decide
-  have hn : nOf m0 ≤ 31 := hn31
+  obtain ⟨hS, hn33, htin, houtin, hap, hgot⟩ := hpre'
+  have hF : 352 ≤ subspaceAtTableStack := by decide
+  have hn : nOf m0 ≤ 33 := hn33
   have hnn : nOf m0 = (reg m0 .rdx).toNat := rfl
   have hout := out_one houtin
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
@@ -212,16 +212,16 @@ theorem subspaceAtTable_spec (hp : Placed code k)
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b0b ▸ b0b_call
   have hrsp2 := rsp_call hm2 hsp2
   have hkept2 : Kept m0.dmem st2.data.dmem := fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)
-  have hout2 : NativeRustcVm.WordAt st2.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24)
+  have hout2 : NativeRustcVm.WordAt st2.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 24)
       (.ofBitVec (reg m0 .rdi)) := by
     have := wordAt_of_write hm2 (r := 0) (o := 24) rfl (by decide) (v := .reg .rdi) (by decide)
     rwa [eval_reg, gotEnv_regs, harg .rdi (by simp)] at this
-  have hrdi2 : reg st2.data .rdi = stackBelow m0 336 + BitVec.ofNat 64 40 :=
+  have hrdi2 : reg st2.data .rdi = stackBelow m0 352 + BitVec.ofNat 64 40 :=
     (hm2.regs .rdi _ rfl).trans (gotEnv_ptr 40)
-  have hrdx2 : (reg st2.data .rdx).toNat = 248 := by
+  have hrdx2 : (reg st2.data .rdx).toNat = 264 := by
     rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ rfl]; rfl
-  have hfb : (stackBelow m0 336).toNat = (rspOf m0).toNat - 336 := hfe
-  have h40 : (stackBelow m0 336 + BitVec.ofNat 64 40).toNat = (rspOf m0).toNat - 336 + 40 := by
+  have hfb : (stackBelow m0 352).toNat = (rspOf m0).toNat - 352 := hfe
+  have h40 : (stackBelow m0 352 + BitVec.ofNat 64 40).toNat = (rspOf m0).toNat - 352 + 40 := by
     rw [toNat_add_ofNat _ _ (by omega), hfb]
   have hpre2 : MemsetPre st2.data := by
     unfold MemsetPre
@@ -230,7 +230,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
     · rw [addr_add]; exact hkept2 _ (hfmap _ (by omega))
     · unfold NoWrap; rw [h40]; omega
     · unfold Apart; rw [hrsp2, hfb, h40]; omega
-  refine Frame.call hmemset hfr1 hS (by decide : 336 + 0 ≤ subspaceAtTableStack) (L := 288)
+  refine Frame.call hmemset hfr1 hS (by decide : 352 + 0 ≤ subspaceAtTableStack) (L := 304)
     (by decide) slots_ok hout hwf2 hm2start hm2 hpc2 hk2 hsp2
     (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩) hpre2
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
@@ -238,7 +238,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
       exact inRange_low_of hS hF (by omega) (by omega) h)))⟩)
     fun st3 hpc3 hfr3 ⟨_, _, hso3, hsv3⟩ ↦ ?_
   simp only [hrdi2, hrdx2] at hso3
-  have hout3 : NativeRustcVm.WordAt st3.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24)
+  have hout3 : NativeRustcVm.WordAt st3.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 24)
       (.ofBitVec (reg m0 .rdi)) :=
     NativeRustcVm.BytesAt.of_sameOutside hout2 hso3 fun j hj ↦ by
       rw [NativeRustcVm.length_wordBytes] at hj
@@ -265,12 +265,12 @@ theorem subspaceAtTable_spec (hp : Placed code k)
       rw [addr_add]
       exact Arrays.not_inRange_above (by have := slots_ok q hq; omega)
         (by rw [hfb]; have := slots_ok q hq; omega))
-  have hcnt4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 16)
+  have hcnt4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 16)
       (.ofBitVec (reg m0 .rdx)) := by
     have := wordAt_of_write hm4 (r := 0) (o := 16) rfl (by decide) (v := .reg .rbx) (by decide)
     rwa [eval_reg, Env.ofMachine_regs, show st3.data.regs.get64 .rbx = reg m0 .rdx from
       e3 .rbx (by simp)] at this
-  have hout4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 336 + BitVec.ofNat 64 24)
+  have hout4 : NativeRustcVm.WordAt st4.data.dmem (stackBelow m0 352 + BitVec.ofNat 64 24)
       (.ofBitVec (reg m0 .rdi)) :=
     bytesAt_block hm4 hwf4 rfl (by rw [NativeRustcVm.length_wordBytes]; omega)
       (fun w hw ↦ ⟨(hw4 w hw).1, .inl (hw4 w hw).2.2⟩) hout3
@@ -300,7 +300,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
     have hfr5 := hfr4.of_block hfr4.mid_match hm5 hwf5 rfl (after_eq run_b2 ▸ b2_keeps)
     have hd5 : st5.data.dmem = st4.data.dmem := hm5.dmem_eq hwf5 rfl
     have hpc5' : st5.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) := hpc5
-    have hL16 : (frameEnv m0 st4.data 336 (fun _ ↦ 0) 0).load 0 16 8 = reg m0 .rdx := by
+    have hL16 : (frameEnv m0 st4.data 352 (fun _ ↦ 0) 0).load 0 16 8 = reg m0 .rdx := by
       rw [load8_eq]
       exact congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt hcnt4)
     have hI0 : Inv m0 0 st5.data := by

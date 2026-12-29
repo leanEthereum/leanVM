@@ -24,7 +24,7 @@ returns, the grinds' windows), the arguments and the words read. The values:
 * `vs_ws`: the stream's words `0 .. 10` (`vsWv k`);
 * `vs_sizesV`: `g^(rate - 1)`, `g^(logMem - 1)`, their bounds, `kb` in the frame;
 * `vs_pushP`: the push blocks' pointers `g_squares · kb[src]`;
-* `vs_sel`, `vs_depthSel`: `size_sel = g^(m - 20)` below `g^10`, `g^(d - 20)` below `g^33`;
+* `vs_sel`, `vs_depthSel`: `size_sel = g^(m - 20)` below `g^12`, `g^(d - 20)` below `g^33`;
 * `vs_tabsV`: `tabs = g_squares · g^WIN_TAB_AT`;
 * `vs_callsV`: the calls' other derived arguments;
 * `vs_zetaV`: the deferred claim's words.
@@ -244,16 +244,16 @@ theorem vs_pushProd (hl : args.length = 6) : ∀ b < nPush, ς (.n (vsPV b)) = (
       ← hld (b + 1) hb]
     simp [vsPushD]
 
-/-- **The size selector**: `g^(m - 20)` from the stack's log `g^m`, its bound `g^10`. -/
+/-- **The size selector**: `g^(m - 20)` from the stack's log `g^m`, its bound `g^12`. -/
 theorem vs_sel (hl : args.length = 6) {m : ℕ} (hm : 20 ≤ m) (h339 : w 339 = gen ^ m) :
-    ς (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) ∧ ς (.n (val% «verify_sub» "s37#0")) = gen ^ 10 := by
+    ς (.n (val% «verify_sub» "size_sel")) = gen ^ (m - 20) ∧ ς (.n (val% «verify_sub» "s37#0")) = gen ^ 12 := by
   have hG := vsPlaceT_good (rd := rd) (w := w) hl
   refine ⟨?_, ?_⟩
   · rw [vsg_mul (by omega) (by omega) (hG _ (show vsMul 341 339 340 ∈ vsPlaceT by simp [vsPlaceT])),
       vsg_const (hG _ (show vsConst 340 vsGinv20 ∈ vsPlaceT by simp [vsPlaceT])), vs_w hl (by decide), h339,
       vs_shift20 hm]
-  · rw [vsg_const (hG _ (show vsConst 342 (word 1024 0) ∈ vsPlaceT by simp [vsPlaceT])),
-      show (1024 : ℕ) = 2 ^ 10 from rfl, word_two_pow (by omega)]
+  · rw [vsg_const (hG _ (show vsConst 342 (word 4096 0) ∈ vsPlaceT by simp [vsPlaceT])),
+      show (4096 : ℕ) = 2 ^ 12 from rfl, word_two_pow (by omega)]
 
 /-- **The bus depth's check**: `g^(d - 20)` from the bus depth `g^d`, its bound `g^33`. -/
 theorem vs_depthSel (hl : args.length = 6) {d : ℕ} (hd : 20 ≤ d) (h316 : w 316 = gen ^ d) :

@@ -19,7 +19,7 @@ Everything else, leaves first (the shared crates):
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
+| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table and the Lean certificates, with the bounds of `tests/support/whir_code.rs`, which `lean_pcs`'s shares |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, the disassembler, a proof's `Stats` |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
@@ -97,7 +97,7 @@ cargo leanvm-bench fibonacci --n <steps>
 cargo leanvm-bench sign --xmss <n> --sphincs <n>
 ```
 
-- `--leanpcs` (at most 16) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
+- `--leanpcs` (at most 64) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate.

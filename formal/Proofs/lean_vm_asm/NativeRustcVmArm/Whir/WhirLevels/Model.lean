@@ -10,7 +10,7 @@ public import NativeRustcVm.Top.Phases
 # `whir_levels`' model, level by level
 
 The ladder of the window (`ladderW`): level `k` folds `foldAt k`, so before level `k` the state
-holds `alphasAt k` `α`s and `k` glued slots, and at most `6` levels. A run's results:
+holds `alphasAt k` `α`s and `k` glued slots, and at most `7` levels. A run's results:
 `foldRounds` adds its `n` `α`s and keeps the glued claims and the roots (`foldRounds_facts`),
 `nextLevelM` keeps the `α`s, appends one glued slot and reads one root (`nextLevelM_facts`). `whirLevels`
 from level `k` after its fold rounds (`run_none`, `run_final`, `run_next`).
@@ -61,7 +61,7 @@ theorem drop_cons {α : Type} {l : List α} {k : Nat} (h : k < l.length) :
   List.drop_eq_getElem_cons h
 
 /-- The variables left at the final level `nOf μ - 1`, after its fold rounds: at most `5`. -/
-theorem mu_final {μ : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 30) : μ - alphasAt (nOf μ) ≤ 5 := by
+theorem mu_final {μ : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 32) : μ - alphasAt (nOf μ) ≤ 5 := by
   have h3 := (nOf_le μ).1
   unfold alphasAt
   simp only [show ¬nOf μ = 0 by omega, ↓reduceIte]
@@ -75,16 +75,7 @@ theorem alphasAt_le {μ k : Nat} (h16 : 16 ≤ μ) (hk : k + 1 ≤ nOf μ) :
   unfold nOf at hk
   split_ifs at hk <;> omega
 
-private theorem queries_le_cap : ∀ j < 360,
-    NativeRustcVm.Data.queryTable.flatten.flatten.getD j 0 ≤ queryCap := by
-  decide +kernel
-
-theorem qAt_le_cap (μ r k : Nat) : qAt μ r k ≤ queryCap := by
-  unfold qAt
-  rcases Nat.lt_or_ge (90 * (r - 1) + 6 * (μ - 16) + k) 360 with h | h
-  · exact queries_le_cap _ h
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_table]; exact h)]
-    simp
+theorem qAt_le_cap (μ r k : Nat) : qAt μ r k ≤ queryCap := qAt_le μ r k
 
 /-! ## Fold rounds -/
 

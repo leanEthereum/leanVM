@@ -62,7 +62,7 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
   have hj' : j < cntOf layout cs := (length_scalesOf ..) ▸ hj
   have he : off (scA m0) (8 + 24 * (1 + placedOf layout cs i)) ≠
       off (scA m0) (8 + 24 * cntOf layout cs) := h.scale_ne_end hj'
-  let E := frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec
+  let E := frameEnv m0 st.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec
   have hwf : E.WF := ht.acc.ok.wf0 h
   refine h.run hp b36_in_code (List.cons_ne_nil _ _) hpc ht.acc.ok hwf ht.acc.ok.m_reg run_b36
     (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
@@ -98,11 +98,11 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
     rw [show 8 + 24 * (1 + placedOf layout cs i) + 24 = 8 + 24 * (1 + (placedOf layout cs i + 1)) by omega]
   simp only [PcOk] at hpc2
   rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_25_at] at hpc2
-  let E2 := frameEnv m0 st2.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + b31Offset + b31.length)).toBitVec
+  let E2 := frameEnv m0 st2.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + b31Offset + b31.length)).toBitVec
   have hwf2 : E2.WF := hok2.wf0 h
   refine h.run hp b31_in_code (List.cons_ne_nil _ _) hpc2 hok2 hwf2 hok2.m_reg run_b31
     (o := 0) (by decide +kernel) (by decide) fun st3 hok3 hs3 hm3 hpc3 ↦ ?_
-  have hsc3 := FW.block_os hwf2 hm3 rfl (fw_ew.mpr hsc2) [128, 136, 144] rfl (by decide +kernel)
+  have hsc3 := FW.block_os hwf2 hm3 rfl (fw_ew.mpr hsc2) [184, 192, 200] rfl (by decide +kernel)
   have hf3 := FW.block_os hwf2 hm3 rfl hfw2 [48, 56, 64, 80, 112, 72, 88, 96, 104, 120]
     rfl (by decide +kernel)
   have hout3 := Outs.keep h hout2 (hm3.kept hwf2) (h.blk_stack hs3)
@@ -113,8 +113,8 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
       exact (regKeep hm3 _ rfl).trans ((regKeep hm2 _ rfl).trans (regKeep hm1 _ rfl))
   have e3dx : reg st3.data .rdx = off (clA m0) (8 + 904 * i + 880) :=
     (hm3.regs .rdx _ rfl).trans ((regKeep hm2 .r14 rfl).trans ((regKeep hm1 .r14 rfl).trans ht.r14))
-  have e3si : reg st3.data .rsi = off (fb m0) 128 := hm3.regs .rsi _ rfl
-  have hN : 560 + ewMulStack ≤ verifyStackedOpeningStack := by decide
+  have e3si : reg st3.data .rsi = off (fb m0) 184 := hm3.regs .rsi _ rfl
+  have hN : 608 + ewMulStack ≤ verifyStackedOpeningStack := by decide
   have hi := ht.hi
   have hn := h.n_le
   have hv : NativeRustcVm.EWAt st3.data.dmem (reg st3.data .rdx) cs[i].value := by
@@ -123,11 +123,11 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
   have hright : EWArgOk st3.data (off (clA m0) (8 + 904 * i + 880)) ewMulStack :=
     h.ew_arg_input hok3 (r := ⟨clA m0, NativeRustcVm.Layout.claimsBytes⟩) (o := 8 + 904 * i + 880)
       hN mem_cl (by change 8 + 904 * i + 880 + 24 ≤ 144648; omega)
-  refine h.mul hmul hok3 hpc3 (o := 368) (by decide) (by decide) (hm3.regs .rdi _ rfl)
+  refine h.mul hmul hok3 hpc3 (o := 392) (by decide) (by decide) (hm3.regs .rdi _ rfl)
     (e3si ▸ h.ew_arg_local hok3 (by decide) (by decide) hN) (e3dx ▸ hright) ?_
   intro st4 hpc4 hok4 hprod hsv4 hs4 hf4
   rw [e3si, NativeRustcVm.ewOf_of_ewAt (fw_ew.mp hsc3), NativeRustcVm.ewOf_of_ewAt hv] at hprod
-  have hfw4 := hf3.call_local (by decide : 368 + 24 ≤ 568) hf4 (by
+  have hfw4 := hf3.call_local (by decide : 392 + 24 ≤ 616) hf4 (by
     intro p hp
     simp only [fwA, fwL, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (dsimp only [Prod.fst]; decide))
@@ -138,38 +138,38 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl | rfl | rfl | rfl <;> rfl
     exact (hsv4.1 r hs).trans (kr3 r hr)
-  let E4 := frameEnv m0 st4.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + b32Offset + b32.length)).toBitVec
+  let E4 := frameEnv m0 st4.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + b32Offset + b32.length)).toBitVec
   have hwf4 : E4.WF := hok4.wf0 h
   refine h.run hp b32_in_code (List.cons_ne_nil _ _) (hpc4.trans (by rw [Nat.add_assoc, b31_next]))
     hok4 hwf4 hok4.m_reg run_b32 (o := 8) (by decide +kernel) (by decide) fun st5 hok5 hs5 hm5 hpc5 ↦ ?_
   have hwprod := fw_ew.mpr hprod
   let term := (scalesOf s layout cs).toList[j]'hj * cs[i].value
-  have l0 : E4.load 0 368 8 = term.c0.toBitVec := fw_load hwprod (o := 368) (v := term.c0) (by simp [term]; rfl)
-  have l1 : E4.load 0 376 8 = term.c1.toBitVec := fw_load hwprod (o := 376) (v := term.c1) (by simp [term]; rfl)
-  have l2 : E4.load 0 384 8 = term.c2.toBitVec := fw_load hwprod (o := 384) (v := term.c2) (by simp [term]; rfl)
+  have l0 : E4.load 0 392 8 = term.c0.toBitVec := fw_load hwprod (o := 392) (v := term.c0) (by simp [term]; rfl)
+  have l1 : E4.load 0 400 8 = term.c1.toBitVec := fw_load hwprod (o := 400) (v := term.c1) (by simp [term]; rfl)
+  have l2 : E4.load 0 408 8 = term.c2.toBitVec := fw_load hwprod (o := 408) (v := term.c2) (by simp [term]; rfl)
   let next := accOf s layout target cs value (1 + placedOf layout cs (i + 1))
-  have g0 : (Sym.bin .xor .W64 (.reg .r12) (.load 0 368 8)).eval E4 = next.c0.toBitVec := by
+  have g0 : (Sym.bin .xor .W64 (.reg .r12) (.load 0 392 8)).eval E4 = next.c0.toBitVec := by
     rw [eval_xor64]
-    change reg st4.data .r12 ^^^ E4.load 0 368 8 = _
+    change reg st4.data .r12 ^^^ E4.load 0 392 8 = _
     rw [kr4 .r12 (by simp), ht.acc.r12, l0, show next = _ from hsum]
     rfl
-  have g1 : (Sym.bin .xor .W64 (.reg .rbp) (.load 0 376 8)).eval E4 = next.c1.toBitVec := by
+  have g1 : (Sym.bin .xor .W64 (.reg .rbp) (.load 0 400 8)).eval E4 = next.c1.toBitVec := by
     rw [eval_xor64]
-    change reg st4.data .rbp ^^^ E4.load 0 376 8 = _
+    change reg st4.data .rbp ^^^ E4.load 0 400 8 = _
     rw [kr4 .rbp (by simp), ht.acc.rbp, l1, show next = _ from hsum]
     rfl
-  have g2 : (Sym.bin .xor .W64 (.reg .rbx) (.load 0 384 8)).eval E4 = next.c2.toBitVec := by
+  have g2 : (Sym.bin .xor .W64 (.reg .rbx) (.load 0 408 8)).eval E4 = next.c2.toBitVec := by
     rw [eval_xor64]
-    change reg st4.data .rbx ^^^ E4.load 0 384 8 = _
+    change reg st4.data .rbx ^^^ E4.load 0 408 8 = _
     rw [kr4 .rbx (by simp), ht.acc.rbx, l2, show next = _ from hsum]
     rfl
-  have w0 := fw_write hm5 (o := 24) (by decide) (v := .bin .xor .W64 (.reg .r12) (.load 0 368 8)) (by decide +kernel)
-  have w1 := fw_write hm5 (o := 32) (by decide) (v := .bin .xor .W64 (.reg .rbp) (.load 0 376 8)) (by decide +kernel)
-  have w2 := fw_write hm5 (o := 40) (by decide) (v := .bin .xor .W64 (.reg .rbx) (.load 0 384 8)) (by decide +kernel)
+  have w0 := fw_write hm5 (o := 24) (by decide) (v := .bin .xor .W64 (.reg .r12) (.load 0 392 8)) (by decide +kernel)
+  have w1 := fw_write hm5 (o := 32) (by decide) (v := .bin .xor .W64 (.reg .rbp) (.load 0 400 8)) (by decide +kernel)
+  have w2 := fw_write hm5 (o := 40) (by decide) (v := .bin .xor .W64 (.reg .rbx) (.load 0 408 8)) (by decide +kernel)
   have hw5 : NativeRustcVm.EWAt st5.data.dmem (off (fb m0) 24) next := by
-    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 24) (.ofBitVec ((Sym.bin .xor .W64 (.reg .r12) (.load 0 368 8)).eval E4)) at w0
-    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 32) (.ofBitVec ((Sym.bin .xor .W64 (.reg .rbp) (.load 0 376 8)).eval E4)) at w1
-    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 40) (.ofBitVec ((Sym.bin .xor .W64 (.reg .rbx) (.load 0 384 8)).eval E4)) at w2
+    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 24) (.ofBitVec ((Sym.bin .xor .W64 (.reg .r12) (.load 0 392 8)).eval E4)) at w0
+    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 32) (.ofBitVec ((Sym.bin .xor .W64 (.reg .rbp) (.load 0 400 8)).eval E4)) at w1
+    change NativeRustcVm.WordAt st5.data.dmem (off (fb m0) 40) (.ofBitVec ((Sym.bin .xor .W64 (.reg .rbx) (.load 0 408 8)).eval E4)) at w2
     rw [g0, UInt64.ofBitVec_toBitVec] at w0
     rw [g1, UInt64.ofBitVec_toBitVec] at w1
     rw [g2, UInt64.ofBitVec_toBitVec] at w2
@@ -218,7 +218,7 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     change ¬ (decide (cs[i].column < 210) && _) = true
     simp [show ¬ cs[i].column < 210 by omega]
   · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-    let E1 := frameEnv m0 st1.data 560 [(layA m0, 5168)] (fun _ ↦ 0)
+    let E1 := frameEnv m0 st1.data 608 [(layA m0, 5168)] (fun _ ↦ 0)
       (Host.addrOf (k + b35Offset + b35.length)).toBitVec
     have hl := (h.ins _ mem_lay).1
     have hwf1 : E1.WF := hok1.wf1 h hl.1.1 hl.1.2 hl.2

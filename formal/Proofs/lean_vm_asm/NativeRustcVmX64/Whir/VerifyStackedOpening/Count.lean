@@ -47,7 +47,7 @@ structure CB [Labels] (a : NativeRustcVm.Region) (s : TState) (cs : Array Column
   rbp : (reg st .rbp).toNat = cs.size
   rbx : reg st .rbx = tA m0
   r8 : reg st .r8 = reg m0 .r8
-  ring : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 560) 64) (UInt64.ofBitVec (reg m0 .rcx))
+  ring : NativeRustcVm.WordAt st.dmem (off (stackBelow m0 608) 64) (UInt64.ofBitVec (reg m0 .rcx))
   lay : NativeRustcVm.WordAt st.dmem (off (fb m0) 48) (UInt64.ofBitVec (layA m0))
 
 /-- **The counting loop's head**, before claims `2j`, `2j + 1`. -/
@@ -73,7 +73,7 @@ structure Mid [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : LayoutW
 
 /-- The counting loop's blocks' environment: the frame, the layout, claims `2j`, `2j + 1`. -/
 abbrev cntEnv (m0 st : MachineData) (j : Nat) (ret : BitVec 64) : Env :=
-  frameEnv m0 st 560 [(layA m0, 5168), (off (clA m0) (8 + 904 * (2 * j)), 1808)] (fun _ ↦ 0) ret
+  frameEnv m0 st 608 [(layA m0, 5168), (off (clA m0) (8 + 904 * (2 * j)), 1808)] (fun _ ↦ 0) ret
 
 end
 

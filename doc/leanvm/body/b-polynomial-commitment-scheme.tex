@@ -18,7 +18,7 @@ $\rexp_i$      & $R_i$        & rate exponent, $\rate_i=2^{-\rexp_i}$\\
 $\rrate_i$     & $\rho_i$ in \cite{BCHKS25} & reduced rate, $\rrate_i=(2^{\kappa_i}-1)/\blen_i$\\
 $\rad_i$       & $\gamma_i$   & proximity radius\\
 $\slack_i$     & $\eta_i$     & Johnson slack\\
-$\mcapar$      & $\theta$     & MCA parameter (denoted $m$ in \cite{BCHKS25})\\
+$\mcapar$      & $m$          & multiplicity of the MCA bound, as in \cite{DKT26}\\
 $\dmin$        & $\delta$     & relative minimum distance\\
 $\lambda$      & $\lambda$, $\alpha$ & batching challenge, as in \S\ref{sec:stacking}\\
 $\fc_j$        & $s_j$        & sumcheck fold challenge\\
@@ -168,18 +168,18 @@ Then, for every two-lane word $\orc$,
 
 We record Theorem~\ref{thm:mca-udr} only for comparison, we don't need it in the List-Decoding Regime, we instead need:
 
-\begin{theorem}[MCA up to the Johnson bound; {\cite[Thm.~4.6]{BCHKS25}}]\label{thm:mca-johnson}
-Let $\RS[\E,\dom,\kdim]$ have block length $\blen = |\dom|$ and reduced rate $\rrate = (\kdim-1)/\blen$ (\cite{BCHKS25} parametrize by the degree bound $\kdim - 1$, not the dimension $\kdim$). Let $\rad \in (0, 1-\sqrt{\rrate})$, and set $\slack := 1 - \sqrt{\rrate} - \rad$ and $\mcapar := \max\{\lceil \tfrac{\sqrt{\rrate}}{\slack} \rceil, 3\}$ (denoted $m$ in~\cite{BCHKS25}). For every two-lane word $\orc$,
+\begin{theorem}[MCA up to the Johnson bound; {\cite[Thm.~4.4]{DKT26}}]\label{thm:mca-johnson}
+Let $\RS[\E,\dom,\kdim]$ have block length $\blen = |\dom|$, degree bound $\dbd := \kdim - 1$ and reduced rate $\rrate = \dbd/\blen$. Let $\slack \in (0, 1-\sqrt{\rrate})$, let $\agr := \lceil (\sqrt{\rrate} + \slack) \blen \rceil$ be the agreement threshold and $\rad := 1 - \agr/\blen$, and set $\mcapar := \max\{\lceil \tfrac{\sqrt{\rrate}}{2\slack} \rceil, 3\}$, $\jt := \mcapar + \tfrac12$, $\jmu := \lceil \jt/\sqrt{\rrate} \rceil - 1$ and $\jh := \lceil \jt^2/(3\rrate) \rceil - 1$. For every two-lane word $\orc$,
 \[
 \Pr_{\fc \leftarrow \E}\!\left[\; \exists \aset \subseteq \dom,\ |\aset| \ge (1-\rad) \blen :\ \begin{array}{l} \orc_\fc \text{ agrees with the code on } \aset, \text{ and} \\ \orc \text{ does not agree with the interleaved code on } \aset \end{array} \right] \;\le\; \frac{\mcanum}{|\E|},
 \]
 where
 \[
-\mcanum \;=\; \frac{2(\mcapar + \tfrac12)^5 + 3(\mcapar + \tfrac12)\rad\rrate}{3\rrate^{3/2}} \cdot \blen \;+\; \frac{\mcapar + \tfrac12}{\sqrt{\rrate}} .
+\mcanum \;=\; (2\jmu - 1)\, \jh \;+\; \frac{\blen - \dbd}{\agr - \dbd}\,\bigl(\jh + \jmu + 4 \dbd \jmu \jh\bigr) \;+\; (\blen - \dbd - 1)\, \jmu .
 \]
 \end{theorem}
 
-We write $\epsilon := \mcanum/|\E|$ for this MCA error at radius $\rad$. MCA is exactly what Lemma~\ref{lem:fold-list} needs: folding should not create \emph{new} nearby codewords.
+It implies the bound of \cite[Thm.~4.6]{BCHKS25}, whose multiplicity is $\max\{\lceil \sqrt{\rrate}/\slack \rceil, 3\}$. We write $\epsilon := \mcanum/|\E|$ for this MCA error at radius $\rad$. MCA is exactly what Lemma~\ref{lem:fold-list} needs: folding should not create \emph{new} nearby codewords.
 
 \begin{lemma}[Folding preserves lists]\label{lem:fold-list}
 Let $\RS[\E,\dom,\kdim]$ have rate $\rate$, let $\rad \in (0, 1-\rate)$, and let $\epsilon$ be an MCA error at radius $\rad$, i.e.\ a bound on the probability of Theorem~\ref{thm:mca-johnson} for every two-lane word. For every interleaved word $\orc \in \E^{\cube{\ell} \times \dom}$, $\ell \ge 1$:

@@ -134,7 +134,7 @@ theorem readSizes_ret {bytecode : List K} {l : List Ev} {a : Verifier.Layout × 
 /-- A layout is built only for a memory of at least `2` cells. -/
 theorem logMem_of_buildLayout {bytecode : List K} {lm : ℕ} {tl : List ℕ} {layout : Verifier.Layout}
     (h : buildLayout bytecode lm tl = some layout) : 1 ≤ lm := by
-  unfold buildLayout minLogMem maxLogMem at h
+  unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h
   split at h
   · cases h
   · split_ifs at h with hc

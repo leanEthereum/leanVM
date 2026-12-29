@@ -167,18 +167,19 @@ def vsRootsT : List Stmt :=
 /-- `LIG_MIN_SHIFT_INV = g^-20`. -/
 def vsGinv20 : E := word 14347465658197868555 0
 
-/-- The placement, the stack's log `g^m`, `size_sel = g^(m - 20)` below `g^10`. -/
+/-- The placement, the stack's log `g^m`, `size_sel = g^(m - 20)` below `g^12`. -/
 def vsPlaceT : List Stmt :=
   [vsCall fn_idx% «certify_placement» [131, 4] [337, 338],
     vsCall fn_idx% «log2_ceil_in_the_exponent__L16_L34» [337, 4] [339], vsConst 340 vsGinv20,
-    vsMul 341 339 340, vsConst 342 (word 1024 0), vsRange 341 343 344 345 342]
+    vsMul 341 339 340, vsConst 342 (word 4096 0), vsRange 341 343 344 345 342]
 
-/-- `squeeze_point_from`'s specializations for the stack logs `20 .. 30`. -/
+/-- `squeeze_point_from`'s specializations for the stack logs `20 .. 32`. -/
 def vsSqpNames : List FnId :=
   [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22»,
     fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25»,
     fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28»,
-    fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
+    fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30», fn_idx% «squeeze_point_from__L31»,
+    fn_idx% «squeeze_point_from__L32»]
 
 /-- The out-of-domain sample: the root's halves absorbed by the permutation that draws the point's
 first coordinate, its run's address, the point at `ood_z` (`squeeze_point_from`, dispatched on the
@@ -187,7 +188,7 @@ wrote, which draws the slot point's first challenge. -/
 def vsOodT : List Stmt :=
   [permA (rateIns 2 [.n (val% «verify_sub» "rate[0]@3"), .n (val% «verify_sub» "rate[1]@3"), .n (val% «verify_sub» "rate[2]@3"), .n (val% «verify_sub» "rate[3]@3")] 8 ++ vRun 326 5) (vRun 346 13) 8] ⧺
     challengeT (.n (val% «verify_sub» "nxt[0]@3")) (.n (val% «verify_sub» "nxt[1]@3")) 359 ⧺
-  [vsAlloc 362 30, addrT 363 (vRun 346 13), .dispatch (.n (val% «verify_sub» "size_sel")) vsSqpNames [.n (val% «verify_sub» "fs0@1~1"), .n (val% «verify_sub» "challenge@1"), .n (val% «verify_sub» "ood_z")] [.n (val% «verify_sub» "fs0@1")]] ⧺
+  [vsAlloc 362 32, addrT 363 (vRun 346 13), .dispatch (.n (val% «verify_sub» "size_sel")) vsSqpNames [.n (val% «verify_sub» "fs0@1~1"), .n (val% «verify_sub» "challenge@1"), .n (val% «verify_sub» "ood_z")] [.n (val% «verify_sub» "fs0@1")]] ⧺
     fsNextT (.n (val% «verify_sub» "stream")) 10 (val% «verify_sub» "x@11") ⧺ stLoadT (.n (val% «verify_sub» "fs0@1")) 374 ⧺
   [permA (rateIns 1 [.n (val% «verify_sub» "rate[0]@4"), .n (val% «verify_sub» "rate[1]@4")] 8 ++ vRun 374 5) (vRun 379 13) 8] ⧺ challengeT (.n (val% «verify_sub» "nxt[0]@4")) (.n (val% «verify_sub» "nxt[1]@4")) 392
 
@@ -323,7 +324,8 @@ def vsLamT : List Stmt :=
 def vsOpenNames : List FnId :=
   [fn_idx% «open_stacked__L0», fn_idx% «open_stacked__L1», fn_idx% «open_stacked__L2», fn_idx% «open_stacked__L3»,
     fn_idx% «open_stacked__L4», fn_idx% «open_stacked__L5», fn_idx% «open_stacked__L6», fn_idx% «open_stacked__L7»,
-    fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10»]
+    fn_idx% «open_stacked__L8», fn_idx% «open_stacked__L9», fn_idx% «open_stacked__L10», fn_idx% «open_stacked__L11»,
+    fn_idx% «open_stacked__L12»]
 
 /-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
 rate `rate_sel` its first argument, the terminal, the deferred claim. -/

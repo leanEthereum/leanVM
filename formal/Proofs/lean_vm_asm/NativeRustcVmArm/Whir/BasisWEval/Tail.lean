@@ -106,7 +106,7 @@ private theorem ood_eq (hp : Placed code k) (h : In m0 ba b v)
   let env := Env.ofMachine s.data [(base m0 320, 320), (m0.regs.X1.toBitVec, 56), (ba.ood, 8)]
   have hi := h.oodIn
   have hz := BufEWAt.of_same h.ood.1 (same_of h.hN hf hi) (by decide)
-  have hn : v.z.toList.length ≤ 30 := hz.1
+  have hn : v.z.toList.length ≤ 32 := hz.1
   have hbo : Apart m0.regs.X1.toBitVec 56 ba.ood 8 :=
     NativeRustcVm.Apart.mono h.aparts.2.2.1 (by rfl) (Nat.le_refl _) (by rfl)
       (Nat.add_le_add_left (by decide : 8 ≤ eqClaimBytes) _)
@@ -117,7 +117,7 @@ private theorem ood_eq (hp : Placed code k) (h : In m0 ba b v)
     Ring.load_word (by change WordAt s.data.dmem (ba.ood + 0#64) _; rw [BitVec.add_zero]; exact hz.2.1)
   have hp' : env.load 1 48 8 = ba.ood := Ring.load_word (env := env) (r := 1) (off := 48) ho
   have hl' : v.z.toList.length.toUInt64.toNat = v.z.toList.length := natCast_toUInt64_toNat (by omega)
-  have hb : v.z.toList.length.toUInt64.toBitVec.ult 31#64 = true := count_ult hn (by decide)
+  have hb : v.z.toList.length.toUInt64.toBitVec.ult 33#64 = true := count_ult hn (by decide)
   have h16 : env.load 0 16 8 = m0.regs.X3.toBitVec :=
     Ring.load_word (env := env) (r := 0) (off := 16) (hf.slots (16, .X3) (by simp [slots, slots0]))
   refine exec_at (inf hp b24_in_code (by decide)) run_b24 hwf pc hm fun s1 ms pc1 ↦ ?_
@@ -126,13 +126,13 @@ private theorem ood_eq (hp : Placed code k) (h : In m0 ba b v)
   have x0 : s1.data.regs.X0.toBitVec = addr m0 72 := ms.regs .X0 _ rfl
   have x1 : s1.data.regs.X1 = UInt64.ofBitVec (ba.ood + BitVec.ofNat 64 8) := reg_eq <| by
     refine (ms.regs .X1 _ rfl).trans ?_
-    change (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 31))
+    change (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 33))
       (.bin .add .W64 (.load 1 48 8) (.lit 8)) (.lit 8)).eval env = _
     sym_simp
     rw [hl, hp', hb]; rfl
   have x2 : s1.data.regs.X2 = v.z.toList.length.toUInt64 := reg_eq <| by
     refine (ms.regs .X2 _ rfl).trans ?_
-    change (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 31)) (.load 2 0 8) (.lit 0)).eval env = _
+    change (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 33)) (.load 2 0 8) (.lit 0)).eval env = _
     sym_simp
     rw [hl, hb]; rfl
   have x3 : s1.data.regs.X3 = m0.regs.X2 := (reg_of ms (r := .X3) rfl rfl).trans hx21

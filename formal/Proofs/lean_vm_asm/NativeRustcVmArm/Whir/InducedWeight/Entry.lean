@@ -21,7 +21,7 @@ structure AtB3 (m st : MachineData) : Prop where
   lp : W m st 56 m.regs.X4
   pn : W m st 64 m.regs.X6
   items : PairsAt st.dmem (a m 80) (table m).toList
-  size : (table m).size ≤ 31
+  size : (table m).size ≤ 33
   tn : st.regs.X22 = (table m).size.toUInt64
   tp : st.regs.X25.toBitVec = a m 80
   qp : st.regs.X23 = m.regs.X2
@@ -31,11 +31,11 @@ private theorem pair_bytes {ps : List (UInt64 × UInt64)} :
     ((pairWords ps).flatMap NativeRustcVm.wordBytes).length = 16 * ps.length := by
   rw [NativeRustcVm.length_wordsBytes]; simp [pairWords]; omega
 
-private theorem copy_pairs {m st st' : MachineData} (h : PairsAt st.dmem (a m 592) (table m).toList)
-    (hle : (table m).size ≤ 31) (hc : NativeRustcVm.BytesAt st'.dmem (a m 80) (bytesOf st.dmem (a m 592) 496)) :
+private theorem copy_pairs {m st st' : MachineData} (h : PairsAt st.dmem (a m 624) (table m).toList)
+    (hle : (table m).size ≤ 33) (hc : NativeRustcVm.BytesAt st'.dmem (a m 80) (bytesOf st.dmem (a m 624) 528)) :
     PairsAt st'.dmem (a m 80) (table m).toList := by
   have hw := KeccakGkr.bytes_copy (o := 0) (by rw [NativeRustcVm.addr_add_zero]; exact h)
-    hc (by rw [pair_bytes]; change 0 + 16 * (table m).size ≤ 496; omega)
+    hc (by rw [pair_bytes]; change 0 + 16 * (table m).size ≤ 528; omega)
   rwa [NativeRustcVm.addr_add_zero] at hw
 
 variable [Host] {k : Nat}
@@ -50,7 +50,7 @@ theorem entry_a (hp : Placed code k)
   have hS := hpre.1
   have hN := stk.2.1
   obtain ⟨hmap, hn, -⟩ := frame_ok hS stk.1
-  let e := Env.ofMachine m [(fb m, 1296)]
+  let e := Env.ofMachine m [(fb m, 1360)]
   have wf : e.WF := wf_one hmap hn
   have mt : Match e entryS m := match_ofMachine
     ⟨rfl, fun _ ↦ frame_aligned hS stk.1 rfl, trivial⟩ (by simp [Sym.eval]) trivial trivial trivial trivial
@@ -60,37 +60,37 @@ theorem entry_a (hp : Placed code k)
   have w24 : W m s0.data 24 m.regs.X5 := Match.wordAt_write mat0 (r := 0) rfl (o := 24) (by decide) (v := .reg .X5) (by decide)
   have w56 : W m s0.data 56 m.regs.X4 := Match.wordAt_write mat0 (r := 0) rfl (o := 56) (by decide) (v := .reg .X4) (by decide)
   have w64 : W m s0.data 64 m.regs.X6 := Match.wordAt_write mat0 (r := 0) rfl (o := 64) (by decide) (v := .reg .X6) (by decide)
-  have hx0 : s0.data.regs.X0.toBitVec = a m 576 := by refine (mat0.regs .X0 _ rfl).trans ?_; sym_simp; rfl
+  have hx0 : s0.data.regs.X0.toBitVec = a m 608 := by refine (mat0.regs .X0 _ rfl).trans ?_; sym_simp; rfl
   have hx1 : s0.data.regs.X1 = m.regs.X1 := UInt64.toBitVec_inj.mp (mat0.regs .X1 _ rfl)
-  have hx19 : s0.data.regs.X19.toBitVec = a m 576 := by refine (mat0.regs .X19 _ rfl).trans ?_; sym_simp; rfl
+  have hx19 : s0.data.regs.X19.toBitVec = a m 608 := by refine (mat0.regs .X19 _ rfl).trans ?_; sym_simp; rfl
   have hx20 : s0.data.regs.X20 = m.regs.X0 := UInt64.toBitVec_inj.mp (mat0.regs .X20 _ rfl)
   have hx23 : s0.data.regs.X23 = m.regs.X2 := UInt64.toBitVec_inj.mp (mat0.regs .X23 _ rfl)
   have hx24 : s0.data.regs.X24 = m.regs.X3 := UInt64.toBitVec_inj.mp (mat0.regs .X24 _ rfl)
   have pre0 : SubspaceTablePre s0.data := by
     refine ⟨hf0.stackOk hS rfl hN, ?_, ?_⟩
-    · rw [hx0]; exact frameIn hS hf0 (o := 576) (by decide) hN
+    · rw [hx0]; exact frameIn hS hf0 (o := 608) (by decide) hN
     · rw [hx1]; exact hpre.2.1
   refine call_then pc0 htab pre0 fun s1 pc1 ⟨hv, hc, hs⟩ ↦ ?_
   rw [hx0, hx1] at hv
   rw [hx0] at hc
-  have hf1 := call_out hS hf0 hN (o := 576) (n := 512) (by decide) hc hs
-  have hk01 : Keep m s0.data s1.data 24 72 := call_keep hS hf0 hN (o := 576) (n := 512) (by decide) (by decide) (by decide) hc
+  have hf1 := call_out hS hf0 hN (o := 608) (n := 544) (by decide) hc hs
+  have hk01 : Keep m s0.data s1.data 24 72 := call_keep hS hf0 hN (o := 608) (n := 544) (by decide) (by decide) (by decide) hc
   obtain ⟨w576, hlen, w584, hpair⟩ := hv
-  have hsize : (table m).size ≤ 31 := hlen
-  have w584 : W m s1.data 584 (table m).size.toUInt64 := by
+  have hsize : (table m).size ≤ 33 := hlen
+  have w584 : W m s1.data 616 (table m).size.toUInt64 := by
     simp only [a, off, addr_add] at w584
     exact w584
-  have hpair : PairsAt s1.data.dmem (a m 592) (table m).toList := by
+  have hpair : PairsAt s1.data.dmem (a m 624) (table m).toList := by
     simp only [a, off, addr_add] at hpair
     exact hpair
   obtain ⟨wf1, mt1⟩ := frame_env hS hf1
-  let e1 := Env.ofMachine s1.data [(fb m, 1296)]
+  let e1 := Env.ofMachine s1.data [(fb m, 1360)]
   have htag := loadW (env := e1) rfl rfl w576
   refine exec_at (inf hp b1_in_code (by simp [b1])) run_b1 wf1 pc1 mt1 fun s2 mat2 pc2 ↦ ?_
   have hb1 := after_eq run_b1 ▸ b1_keeps
   have hf2 := hf1.of_regs mt1 mat2 wf1 rfl hb1.1 hb1.2
   have hd2 : s2.data.dmem = s1.data.dmem := mat2.dmem_eq wf1 hb1.2
-  have hx19' : s2.data.regs.X19.toBitVec = a m 576 :=
+  have hx19' : s2.data.regs.X19.toBitVec = a m 608 :=
     (mat2.regs .X19 _ rfl).trans ((congrArg UInt64.toBitVec (hs.1 .X19 rfl)).trans hx19)
   have hx20' : s2.data.regs.X20 = m.regs.X0 :=
     (UInt64.toBitVec_inj.mp (mat2.regs .X20 _ rfl)).trans ((hs.1 .X20 rfl).trans hx20)
@@ -104,22 +104,22 @@ theorem entry_a (hp : Placed code k)
   have pc2' : s2.pc = Host.addrOf (k + b2Offset) := by
     simpa only [show ((1 : UInt64).toBitVec == 0#64) = false from rfl, Bool.false_eq_true, ↓reduceIte,
       Nat.add_assoc, b1_next] using pc2
-  let e2 := Env.ofMachine s2.data [(fb m, 1296)]
+  let e2 := Env.ofMachine s2.data [(fb m, 1360)]
   have wf2 : e2.WF := wf_one (fun i hi ↦ hf2.kept _ (hmap i hi)) hn
   have mt2 : Match e2 copyS s2.data := match_ofMachine
     ⟨rfl, fun _ ↦ frame_aligned hS stk.1 rfl, trivial⟩
     (by rw [hf2.sp]; simp [Sym.eval]) ⟨hx19', trivial⟩ trivial trivial trivial
-  have htl := loadW (env := e2) rfl rfl ((dmem_keep hd2).word (lo := 584) (hi := 592) (by decide) (by decide) w584)
+  have htl := loadW (env := e2) rfl rfl ((dmem_keep hd2).word (lo := 616) (hi := 624) (by decide) (by decide) w584)
   refine exec_at (inf hp b2_in_code (by simp [b2])) run_b2 wf2 pc2' mt2 fun s3 mat3 pc3 ↦ ?_
   have hb2 := after_eq run_b2 ▸ b2_keeps
   have hf3 := block_fr hS hf2 mt2 mat3 wf2 rfl hb2.1 (o := 0) region0 (by decide) (by decide)
     (fun w hw ↦ ⟨(hb2.2 w hw).1, (hb2.2 w hw).2.2⟩)
-  have hk23 := block_keep wf2 mat3 rfl hS (o := 0) (lo := 16) (hi := 1296) region0 (by decide) (by decide)
+  have hk23 := block_keep wf2 mat3 rfl hS (o := 0) (lo := 16) (hi := 1360) region0 (by decide) (by decide)
     (fun w hw ↦ ⟨(hb2.2 w hw).1, .inr (by have := (hb2.2 w hw).2.2; omega)⟩)
   have h0 : s3.data.regs.X0.toBitVec = a m 80 := by refine (mat3.regs .X0 _ rfl).trans ?_; sym_simp; rfl
-  have h1 : s3.data.regs.X1.toBitVec = a m 592 := by refine (mat3.regs .X1 _ rfl).trans ?_; sym_simp; rfl
-  have h2 : s3.data.regs.X2.toNat = 496 := by
-    rw [← UInt64.toNat_toBitVec, show s3.data.regs.X2.toBitVec = 496#64 from mat3.regs .X2 _ rfl]; rfl
+  have h1 : s3.data.regs.X1.toBitVec = a m 624 := by refine (mat3.regs .X1 _ rfl).trans ?_; sym_simp; rfl
+  have h2 : s3.data.regs.X2.toNat = 528 := by
+    rw [← UInt64.toNat_toBitVec, show s3.data.regs.X2.toBitVec = 528#64 from mat3.regs .X2 _ rfl]; rfl
   have h22 : s3.data.regs.X22 = (table m).size.toUInt64 := UInt64.toBitVec_inj.mp ((mat3.regs .X22 _ rfl).trans htl)
   have h25 : s3.data.regs.X25.toBitVec = a m 80 := by refine (mat3.regs .X25 _ rfl).trans ?_; sym_simp; rfl
   have w8 : W m s3.data 8 m.regs.X0 := by
@@ -129,27 +129,27 @@ theorem entry_a (hp : Placed code k)
   have pre3 : MemcpyPre s3.data := by
     unfold MemcpyPre
     rw [h0, h1, h2]
-    have p0 := hf3.readable (inside (o := 80) (n := 496) (by decide) hS)
-    have p1 := hf3.readable (inside (o := 592) (n := 496) (by decide) hS)
+    have p0 := hf3.readable (inside (o := 80) (n := 528) (by decide) hS)
+    have p1 := hf3.readable (inside (o := 624) (n := 528) (by decide) hS)
     exact ⟨p0.1, p1.1, p0.2, p1.2, NativeRustcVm.apart_of_le hn (by decide) (by decide) (Or.inl (by decide))⟩
   refine call_then pc3 hmemcpy pre3 fun s4 pc4 ⟨_, hcopy, hc4, hs4⟩ ↦ ?_
   rw [h0, h1, h2] at hcopy
   rw [h0, h2] at hc4
   have hf4 := hf3.change hc4
-    (fun _ hw ↦ .inr (inRange_frame_sub hS stk.1 (o := 80) (n := 496) (by decide) hw))
-    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (o := 80) (n := 496) (by decide) (slots_hi q hq) hi
+    (fun _ hw ↦ .inr (inRange_frame_sub hS stk.1 (o := 80) (n := 528) (by decide) hw))
+    (fun q hq i hi ↦ not_inRange_slot hS stk.1 (o := 80) (n := 528) (by decide) (slots_hi q hq) hi
       (Or.inl (Nat.le_trans (by decide) (slots_lo q hq))))
     (fun r hr _ ↦ hs4.1 r hr) hs4.2.1 hs4.2.2
   have hk34 : Keep m s3.data s4.data 8 80 := by
     intro i _ hi
     refine hc4 _ ?_
-    have hfnw : NativeRustcVm.NoWrap (fb m) 1296 := hn
-    exact NativeRustcVm.not_inRange_sub hfnw (o := 80) (m := 496) (by decide) (by omega) (Or.inl hi)
+    have hfnw : NativeRustcVm.NoWrap (fb m) 1360 := hn
+    exact NativeRustcVm.not_inRange_sub hfnw (o := 80) (m := 528) (by decide) (by omega) (Or.inl hi)
   have hk04 : Keep m s0.data s4.data 24 72 := by
     intro i lo hi
     rw [hk34 i (by omega) (by omega), hk23 i (by omega) (by omega), hd2, hk01 i lo hi]
-  have hpair3 := hk23.pairs (o := 592) (by decide) (by change 592 + 16 * (table m).size ≤ 1296; omega)
-    ((dmem_keep hd2).pairs (lo := 592) (hi := 1088) (by decide) (by change 592 + 16 * (table m).size ≤ 1088; omega) hpair)
+  have hpair3 := hk23.pairs (o := 624) (by decide) (by change 624 + 16 * (table m).size ≤ 1360; omega)
+    ((dmem_keep hd2).pairs (lo := 624) (hi := 1152) (by decide) (by change 624 + 16 * (table m).size ≤ 1152; omega) hpair)
   exact cont s4 pc4 ⟨hf4, hk34.word (by decide) (by decide) w8,
     hk04.word (by decide) (by decide) w24, hk04.word (by decide) (by decide) w56, hk04.word (by decide) (by decide) w64,
     copy_pairs hpair3 hsize hcopy, hsize, (hs4.1 .X22 rfl).trans h22,

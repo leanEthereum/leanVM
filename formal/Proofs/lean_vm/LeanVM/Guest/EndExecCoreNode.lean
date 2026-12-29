@@ -124,7 +124,7 @@ theorem getD_read (hκ : κ ≤ 28) (img : MemoryImage κ) {n : ℕ} (hn : n < 2
 theorem hdrW_ref (hκ : κ ≤ 28) (img : MemoryImage κ) {a d : ℕ} (h : a + d < maxCells) :
     hdrW img (ofK (addressOfIndex a)) d = refMem img (a + d) := by
   rw [hdrW_ofK, show addressOfIndex a * addressOfIndex d = addressOfIndex (a + d) by simp [pow_add]]
-  exact getD_read hκ img (by unfold maxCells at h; omega)
+  exact getD_read hκ img (by unfold maxCells LeanVM.Parameters.Whir.maxLogStack at h; omega)
 
 /-- A loop's tail call passes its own ghost words: the monomials of its ghost values. -/
 theorem ownGhosts (σ : Val) (g : List E) :
