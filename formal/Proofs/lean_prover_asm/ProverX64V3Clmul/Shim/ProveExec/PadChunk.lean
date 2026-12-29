@@ -10,8 +10,8 @@ import ProverAsm.Heavy
 - `pad_enter`, 1178 to 1186: the loop starts with R14 the pair's address, R15 zero and RBP `memset`'s address.
 - `pad_chunk`, 1186 to 1226: one chunk of the slice is zeroed by `memset`, and nothing else changes but the call's stack.
 
-The state at each first directive is a hypothesis, and so is `memset`'s contract. The code from 1050 to 1178 and the way to 1038 are not
-here. The loop over the chunks is in `PadLoop`.
+The state at each first directive is a hypothesis, and so is `memset`'s contract. The way to 1038 is not here. The
+loop over the chunks is in `PadLoop`, the code from 1050 to 1178 in `PadTail`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
@@ -26,7 +26,7 @@ public section
 
 /-- `1038` to `1050`: the pad tail's slice at 1344, the pair at 2192, its address at 320. -/
 theorem blk1038 : Runs (sl peCode 1038 12) fr0 fun S' x => x = .fall ∧ S'.reg .rsp = some (.ptr 0 0) ∧
-    S'.reg .r14 = some (.reg .r14) ∧
+    S'.reg .r14 = some (.reg .r14) ∧ writesWithin S' [(0, 240, 248), (0, 320, 328), (0, 1344, 1368), (0, 2192, 2208)] = true ∧
     ∀ p ∈ ([(1344, .reg .rbx), (1352, .lit 65536), (1360, .reg .r14), (2192, .ptr 0 240), (2200, .ptr 0 1344),
       (320, .ptr 0 2192)] : List (Nat × Sym)), ∀ t < 8, findWrite 0 (p.1 + t) S'.mem = some (p.2, t) := by
   decide +kernel
@@ -41,7 +41,7 @@ section
 variable [Host] {k : Nat} {st : MachineState}
 
 /-- **The pad tail's frame words**: R14 the padding's length, RBX its slice. The pair at 2192 is `(RSP+240, RSP+1344)`,
-and its address goes to 320. -/
+and its address goes to 320. The one other write is the word at 240. -/
 theorem pad_frame (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧
       reg s.data .r14 = reg st.data .r14 ∧
@@ -50,8 +50,10 @@ theorem pad_frame (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1360#64) 8 (reg st.data .r14).toNat ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 2192#64) 8 (rspOf st.data + 240#64).toNat ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 2200#64) 8 (rspOf st.data + 1344#64).toNat ∧
-      ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat) st := by
-  obtain ⟨S1, x1, hx, rfl, hrsp, h14, hw⟩ := blk1038
+      ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat ∧ s.data.df = st.data.df ∧
+      Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem fun q => InRange (rspOf st.data + 240#64) 8 q ∨
+        InRange (rspOf st.data + 320#64) 8 q ∨ InRange (rspOf st.data + 1344#64) 24 q ∨ InRange (rspOf st.data + 2192#64) 16 q) st := by
+  obtain ⟨S1, x1, hx, rfl, hrsp, h14, hin, hw⟩ := blk1038
   refine blkE hp hx (by decide) (by decide) nofun (wf_fr hF)
     (match_ofMachine ⟨rfl, trivial⟩ ⟨(BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial) hpc fun s M hpc1 => ?_
   have W : ∀ (o : Nat) (v : Sym), (∀ t < 8, findWrite 0 (o + t) S1.mem = some (v, t)) → o + 8 ≤ 2208 →
@@ -60,7 +62,8 @@ theorem pad_frame (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     wordAt_of_write M (r := 0) rfl ho h (Nat.mod_eq_of_lt (BitVec.isLt _))
   have P : ∀ {o : Nat} {z : Int}, BitVec.ofInt 64 z = BitVec.ofNat 64 o → rspOf st.data + BitVec.ofNat 64 o =
       (Sym.ptr 0 z).eval (Env.ofMachine st.data [(rspOf st.data, 2208)] (fun _ => 0) 0) := fun h => (ptr_eval h).symm
-  refine .done _ ⟨hpc1, (M.regs _ _ hrsp).trans (BitVec.add_zero _), M.regs _ _ h14, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine .done _ ⟨hpc1, (M.regs _ _ hrsp).trans (BitVec.add_zero _), M.regs _ _ h14, ?_, ?_, ?_, ?_, ?_, ?_, M.df, M.kept (wf_fr hF),
+    (M.sameOutside_within (wf_fr hF).toWFRo hin).mono fun q ⟨p, hp, b, sz, hb, h1, h2⟩ => ?_⟩
   · exact W 1344 _ (hw (1344, .reg .rbx) (by simp)) (by decide)
   · exact W 1352 _ (hw (1352, .lit 65536) (by simp)) (by decide)
   · exact W 1360 _ (hw (1360, .reg .r14) (by simp)) (by decide)
@@ -70,6 +73,20 @@ theorem pad_frame (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     exact W 2200 _ (hw (2200, .ptr 0 1344) (by simp)) (by decide)
   · rw [P (o := 2192) (z := 2192) (by decide)]
     exact W 320 _ (hw (320, .ptr 0 2192) (by simp)) (by decide)
+  · have hnw := hF.2
+    unfold NoWrap at hnw
+    have ea : ∀ {o : Nat}, o < 2208 → (rspOf st.data + BitVec.ofNat 64 o).toNat = (rspOf st.data).toNat + o := fun ho => by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    have R : ∀ {o c : Nat}, o + c ≤ 2208 → 0 < c → (rspOf st.data).toNat + o ≤ q.toNat → q.toNat < (rspOf st.data).toNat + o + c →
+        InRange (rspOf st.data + BitVec.ofNat 64 o) c q := fun ho hc h1 h2 =>
+      (Runtime.inRange_iff (by rw [ea (by omega)]; omega)).2 (by rw [ea (by omega)]; omega)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with hp | hp | hp | hp <;> subst hp <;> cases hb
+    · exact .inl (R (o := 240) (by decide) (by decide) h1 (by simp only at h2 ⊢; omega))
+    · exact .inr (.inl (R (o := 320) (by decide) (by decide) h1 (by simp only at h2 ⊢; omega)))
+    · exact .inr (.inr (.inl (R (o := 1344) (by decide) (by decide) h1 (by simp only at h2 ⊢; omega))))
+    · exact .inr (.inr (.inr (R (o := 2192) (by decide) (by decide) h1 (by simp only at h2 ⊢; omega))))
 
 /-- **The pad tail's loop is entered** with R14 the pair's address, R15 zero and RBP `memset`'s address. -/
 theorem pad_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1178)) (hF : FrameOk st.data)

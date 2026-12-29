@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - `pad_inline`, 1178 to 1552: the same from the loop's entry, for the whole slice.
 
 `PadMem` is what the loop needs: the runtime's precondition, the frame's words, the chunks' number in RBX, and that the slice is mapped and apart from the frame,
-the call's stack and the runtime. It is a hypothesis, and so is `memset`'s contract. The code from 1050 to 1178 is not here.
+the call's stack and the runtime. It is a hypothesis, and so is `memset`'s contract. The code from 1050 to 1178 is in `PadTail`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
