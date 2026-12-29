@@ -2,16 +2,18 @@ module
 
 public import ProverX64V3Clmul.Shim.ProveExec.VecFree
 public import ProverX64V3Clmul.Shim.Drop.Trace.Spec
-import ProverAsm.Contract.Layout.TraceFrame
+import ProverX64V3Clmul.Shim.Drop.Trace.Caps
+import ProverAsm.Runtime.Ranges
 import ProverAsm.Heavy
 
 /-!
 # The drop of the trace in `cpu::prove_execution` (x86-64)
 
 `trace_drop`, directives 2655 to 2658: the code puts the address of the frame's byte 536 in RDI and calls `drop_glue::<Trace>`, which gives the trace's blocks back.
-The callee is the pinned code, by its proof `Drop.Trace.drop_spec`, so no contract of the callee is assumed but `free`'s.
+The callee is the pinned code, by its proof `Drop.Trace.drop_caps_spec`, so no contract of the callee is assumed but `free`'s.
 
-The state at 2655 is a hypothesis: a `Trace` at the frame's byte 536 (`TraceAt`), whose blocks are live, off the frame's trace, the stack and the GOT slots.
+The state at 2655 is a hypothesis: at the frame's byte 536 a trace whose tables have at most as many chunks as their capacity (`CapOk`, which `TraceAt` gives by
+`Drop.Trace.rowsOk_of`), its blocks live, off the 224 bytes, the stack and the GOT slots.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
@@ -47,8 +49,7 @@ theorem dir_edge (hp : NativeRustcX64.Placed code k) (hok : callOk code i (init 
 off the stack and in no block of the trace is as it was, and not the runtime's at 2658. -/
 theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt) (hdk : DfKept)
     (hfree : FreeSpec rt Sf) (hS : Sf + 48 ≤ S) (hpc : st.pc = Host.addrOf (k + 2655)) (hF : FrameOk st.data) (hrt : RtPre rt (S + 8) σ st.data)
-    (hdf : st.data.df = false) {tr : ProverAsm.Model.Witness.Tables.Trace} {bc : Array Nat} {n : Nat}
-    (hT : TraceAt st.data.dmem (rspOf st.data + 536#64) tr bc n)
+    (hdf : st.data.df = false) (hT : Drop.Trace.CapOk st.data.dmem (rspOf st.data + 536#64))
     (hR : Regions σ st.data (S + 8) ((rspOf st.data + 536#64, 224) :: traceBlocks st.data.dmem (rspOf st.data + 536#64)))
     (hl : ∀ b ∈ traceBlocks st.data.dmem (rspOf st.data + 536#64), b ∈ σ.live) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
@@ -91,14 +92,14 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
       · exact hoff _ List.mem_cons_self q hq
       · exact hoff b (List.mem_cons_of_mem _ hb) q hq
     rw [e.get hrt1.1 (fun hx => this (stk.1 hx)), hd1]
-  obtain ⟨hTc, hbs⟩ := hT.congr hag
+  obtain ⟨hTc, hbs⟩ := Drop.Trace.caps_moved (T' := T) hT (fun i hi => hag _ (.inl (ProverAsm.Runtime.inRange_add hi))) fun q hq => hag q (.inr hq)
   have hrtc := e.rtPre hrt1
   have hrc : (rspOf c.data - BitVec.ofNat 64 S).toNat = (rspOf st.data).toNat - (S + 8) := by
     rw [e.rsp, hr1, BitVec.sub_sub, show 8#64 + BitVec.ofNat 64 S = BitVec.ofNat 64 (S + 8) by rw [BitVec.ofNat_add, BitVec.add_comm], hs3]
-  have hpre : DropTracePre rt S σ c.data := by
-    unfold DropTracePre
+  have hpre : Drop.Trace.DropCapPre rt S σ c.data := by
+    unfold Drop.Trace.DropCapPre
     rw [edi, hbs]
-    refine ⟨hrtc, e.df.trans (M1.df.trans hdf), ⟨tr, bc, n, hTc⟩, fun j hj => ?_, ⟨fun r hr => ?_, hR.2⟩, fun b hb => ⟨hl b hb, ?_, ?_⟩⟩
+    refine ⟨hrtc, e.df.trans (M1.df.trans hdf), hTc, fun j hj => ?_, ⟨fun r hr => ?_, hR.2⟩, fun b hb => ⟨hl b hb, ?_, ?_⟩⟩
     · refine e.kept _ ?_
       rw [hd1, ← hTe, BitVec.add_assoc, show (536#64 : BitVec 64) = BitVec.ofNat 64 536 from rfl, ← BitVec.ofNat_add]
       exact hF.1 _ (by omega)
@@ -110,7 +111,7 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
       omega
     · exact (hrtc.2.2.1.2.2 b (hl b hb)).1
     · exact (hrtc.2.2.1.2.2 b (hl b hb)).2.1
-  refine (e.ret_of (Drop.Trace.drop_spec Drop.Trace.facts1 hpT hdk hfree hS σ) hpre).mono fun s ⟨h1, h2, σ', post, hlive, hdf'⟩ => ?_
+  refine (e.ret_of (Drop.Trace.drop_caps_spec Drop.Trace.facts1 hpT hdk hfree hS σ) hpre).mono fun s ⟨h1, h2, σ', post, hlive, hdf'⟩ => ?_
   simp only [edi, hbs] at post hlive
   refine ⟨h1, h2.trans hr1, hdf', fun r hr => ((post.1.1 r ?_).trans (e.saved r hr)).trans (hg1 r hr), σ',
     rtPre_free e hrt1 h2 (fun q ⟨b, hb, hq⟩ hx => hoff b (List.mem_cons_of_mem _ hb) q hq (stk.1 hx)) post, hlive, fun q q1 q2 q3 q4 => ?_⟩
