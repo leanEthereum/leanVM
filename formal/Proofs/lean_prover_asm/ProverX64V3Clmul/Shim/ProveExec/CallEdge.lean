@@ -8,7 +8,8 @@ import ProverAsm.Heavy
 # One call instruction as one machine step (x86-64)
 
 A call through a GOT slot (`callq *malloc@GOTPCREL(%rip)`), or through a register that holds the callee's address, from a state whose stack has `S + 8`
-bytes. `Edge`: the state at the callee's entry, with the return address pushed, RDI, RSI and RDX as they were, and no other byte of memory changed.
+bytes. `Edge`: the state at the callee's entry, with the return address pushed, RDI, RSI, RDX and the callee-saved registers as they were, and no other byte of memory
+changed.
 
 - `got_edge`, `reg_edge`: one `step1` reaches `Edge`, for a placed code whose directive passes `callOk`.
 - `Edge.ret_of`: the callee's contract, applied there, gives the return to the next directive.
@@ -29,6 +30,7 @@ structure Edge [Host] (k i : Nat) (l : Label) (m : MachineData) (c : MachineStat
   rsp : rspOf c.data = rspOf m - 8#64
   df : c.data.df = m.df
   args : ∀ r ∈ [Reg64.rdi, .rsi, .rdx], c.data.regs.get64 r = m.regs.get64 r
+  saved : ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], c.data.regs.get64 r = m.regs.get64 r
   kept : Kept m.dmem c.data.dmem
   same : SameOutside m.dmem c.data.dmem (InRange (rspOf m - 8#64) 8)
 
@@ -39,7 +41,8 @@ def callOk (code : List Directive) (i : Nat) (S0 : SState) (l : Label) : Bool :=
     match stepOp op S0 with
     | some (S', .call l') => decide (l' = l) && decide (S'.mem = [⟨0, 0, 8, .retAddr⟩]) &&
         decide (S'.reg .rsp = some (.ptr 0 0)) &&
-        [Reg64.rdi, .rsi, .rdx].all fun r => decide (S'.reg r = some (.reg r))
+        ([Reg64.rdi, .rsi, .rdx].all fun r => decide (S'.reg r = some (.reg r))) &&
+        [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15].all fun r => (S0.reg r).isSome && decide (S'.reg r = S0.reg r)
     | _ => false
   | _ => false
 
@@ -69,16 +72,20 @@ theorem callOk_step (hp : Placed code k) {S0 : SState} (hok : callOk code i S0 l
     split at hok
     · rename_i S' l' hs
       simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hok
-      obtain ⟨⟨⟨rfl, hmem⟩, hrsp⟩, hr⟩ := hok
+      obtain ⟨⟨⟨⟨rfl, hmem⟩, hrsp⟩, hr⟩, hsv⟩ := hok
       have hdp : [Kraken.Directive.instr (.regular .W64 w op)].IsInfixAt Host.prog (k + i) :=
         List.isInfixAt_iff_getElem?.mpr fun j hj => by
           obtain rfl : j = 0 := by simpa using hj
           exact hp.1.getElem?_of hi rfl
       refine step1_mono (stepOp_step1 hdp hwf.toWFRo hm hs fun _ _ => rfl) fun st ⟨hm', hpc⟩ => ?_
-      refine ⟨hpc.1, hpc.2, ?_, hm'.df, fun r hr' => hm'.regs _ _ (hr r hr'), hm'.kept hwf, fun p hp' => ?_⟩
+      refine ⟨hpc.1, hpc.2, ?_, hm'.df, fun r hr' => hm'.regs _ _ (hr r hr'), fun r hr' => ?_, hm'.kept hwf,
+        fun p hp' => ?_⟩
       · show st.data.regs.get64 .rsp = _
         rw [hm'.regs _ _ hrsp]
         exact BitVec.add_zero _
+      · obtain ⟨h1, h2⟩ := hsv r hr'
+        obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp h1
+        exact (hm'.regs _ _ (h2.trans hv)).trans (hm.regs _ _ hv).symm
       · refine hm'.get?_mem0 hwf fun ⟨w', hw', b, sz, hb, h1, h2⟩ => hp' ?_
         rw [hmem, List.mem_singleton] at hw'
         subst hw'
