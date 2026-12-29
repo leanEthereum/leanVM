@@ -454,7 +454,8 @@ globs = ["ProverAsm.Layout.X64.Frag.+"]
 [[lean_lib]]
 name = "ProverAsmLayoutBuildX64"
 roots = []
-globs = ["ProverAsm.Layout.X64.Build.+"]
+globs = ["ProverAsm.Layout.X64.Build.+",
+  "ProverAsm.Layout.FillJob.+", "ProverAsm.Layout.TableFill.+"]
 
 # The tables' `n_committed_columns` and `padding` (`Contract.Layout.NCommittedSpec`, `PaddingSpec`), the build
 # fragment's leaf callees.
@@ -466,7 +467,7 @@ globs = ["ProverAsm.Layout.X64.Tables.+"]
 [[lean_lib]]
 name = "ProverAsmContractProve"
 roots = []
-globs = ["ProverAsm.Contract.Prove.+"]
+globs = ["ProverAsm.Contract.Prove.+", "ProverAsm.Contract.Runtime.PoolSetup"]
 
 # The runtime's lemmas: the thread pool's determinism schemas, their instance on `g_powers`, the dispatch sites'
 # determinism lemmas, and the witnesses that the contracts' hypotheses hold together.
@@ -500,6 +501,7 @@ globs = ["ProverAsm.Runtime.Bytes", "ProverAsm.Runtime.HashTable", "ProverAsm.Ru
   "ProverAsm.Runtime.BlocksSite", "ProverAsm.Runtime.DispatchRt",
   "ProverX64V3Clmul.Runtime.+", "ProverAsm.Runtime.BarFix",
   "ProverAsm.Runtime.CallPost", "ProverAsm.Runtime.ClaimIn", "ProverAsm.Runtime.ClaimTls",
+  "ProverAsm.Runtime.BarNet",
   "ProverAsm.Runtime.OnceSlot", "ProverAsm.Runtime.DrainAt", "ProverAsm.Runtime.EndState", "ProverAsm.Runtime.Late",
   "ProverAsm.Runtime.LocalJob", "ProverAsm.Runtime.OpenCheck", "ProverAsm.Runtime.OpenKit",
   "ProverAsm.Runtime.OpenQuiet", "ProverAsm.Runtime.OpenSat", "ProverAsm.Runtime.OpenSite",
