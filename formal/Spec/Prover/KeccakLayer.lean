@@ -55,7 +55,8 @@ def embedLow : Array Nat := Array.ofFn (n := 256) fun b ↦ embedByte 0 b.val
 def embedHigh : Array Nat := Array.ofFn (n := 256) fun b ↦ embedByte 8 b.val
 
 /-- The embedding of a mask of sixteen instances, a binary polynomial of degree below `24`:
-`Σ_{i ∈ mask} emb_i`. -/
+`Σ_{i ∈ mask} emb_i`. The mask is below `2^16`: only its low sixteen bits are read, so a bit from
+`16` on changes nothing. -/
 def embedMask (mask : Nat) : Nat :=
   embedLow.getD (mask % 256) 0 ^^^ embedHigh.getD (mask / 256 % 256) 0
 
