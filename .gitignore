@@ -31,6 +31,8 @@ __pycache__/
 
 # What `formal/Proofs/lean_prover_asm/scripts/field-site-gen.py` writes from the pinned assembly: never committed, regenerated before a build
 /formal/Proofs/lean_prover_asm/ProverAsm/FieldLanes64/Sites/Gen/
+# What `formal/Proofs/lean_prover_asm/scripts/inventory-gen.py` writes from the pinned assembly: never committed, regenerated before a build
+/formal/Proofs/lean_prover_asm/ProverAsm/Inventory/Parsed/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/

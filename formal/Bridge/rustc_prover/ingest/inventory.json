@@ -1,0 +1,334 @@
+{
+  "lists": [
+    {"name": "Bus.balanceRodata", "labels": [
+      ".LCPI332_0", ".LCPI332_1", ".LCPI332_2", ".LCPI332_3", ".LCPI332_5", ".LCPI332_6", ".LCPI332_7", ".LCPI382_0",
+      ".LCPI382_1", ".LCPI382_2", ".LCPI383_0", ".LCPI385_0", ".LCPI386_0", ".LCPI751_0", ".LCPI756_0", ".LCPI761_0",
+      ".LCPI763_1", ".LCPI763_2", ".LCPI1167_0", ".LCPI1167_1", ".LCPI1167_2", ".LCPI1167_3", ".LCPI1167_4",
+      ".LCPI384_0", ".LCPI384_1", ".LCPI384_2", ".LCPI384_3", ".LCPI384_4", ".LCPI384_5", ".LCPI384_6", ".LCPI384_7",
+      ".LCPI384_8", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.153",
+      ".LCPI308_0", ".LCPI311_0", ".LCPI394_0", ".LCPI396_0", ".LCPI398_0", ".LCPI398_1", ".LCPI398_2", ".LCPI398_3",
+      ".LCPI400_0", ".LCPI400_1", ".LCPI402_0", ".LCPI404_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0"
+    ]},
+    {"name": "Build.X64.blockLanesTables", "labels": [
+      ".LCPI207_4", ".LCPI207_1", ".LCPI207_2", ".LCPI207_3", ".LCPI207_5", ".LCPI209_4", ".LCPI209_1", ".LCPI209_2",
+      ".LCPI209_3", ".LCPI209_5"
+    ]},
+    {"name": "Build.X64.buildTables", "labels": [
+      ".LCPI325_0", ".LCPI325_1", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222",
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.255", ".Lanon.d74135bdccc798679365a46b1d65ca28.126",
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
+    ]},
+    {"name": "Whir.X64.calleeTables", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142", ".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI202_3",
+      ".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5",
+      "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS"
+    ]},
+    {"name": "Bus.clmulRodata", "labels": [
+      ".LCPI1155_0", ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1155_4", ".LCPI1155_5", ".LCPI1155_6",
+      ".LCPI1155_7", ".LCPI1155_8", ".LCPI1155_9", ".LCPI1155_10", ".LCPI1155_11", ".LCPI1155_12"
+    ]},
+    {"name": "Commit.X64.commitTablesAll", "labels": [
+      ".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6", ".LCPI615_7",
+      ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13", ".LCPI615_14",
+      ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI747_0",
+      "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS", ".LCPI638_0", ".LCPI638_1", ".LCPI638_2",
+      ".LCPI638_3", ".LCPI638_4", ".LCPI638_5", ".LCPI635_0", ".LCPI636_0", ".LCPI637_0",
+      ".Lanon.8452a034753561ef8dfe2924a1481160.106", ".Lanon.8452a034753561ef8dfe2924a1481160.226", ".LCPI203_0",
+      ".LCPI203_1", ".LCPI203_2", ".LCPI203_3", ".LCPI203_4"
+    ]},
+    {"name": "Keccak.firstNonceTables", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142", ".LCPI202_0", ".LCPI202_1", ".LCPI202_2", ".LCPI202_3"
+    ]},
+    {"name": "Bus.flushesArithRodata", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.239", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.240",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.225", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.243",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.244", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.245",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.246", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.247",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.248", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.241",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.242", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.250",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.251", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.252"
+    ]},
+    {"name": "Bus.flushesRodata", "labels": [
+      ".LCPI1182_0", ".LCPI1184_0", ".LCPI1187_0", ".LCPI1188_0", ".LCPI1191_0", ".LCPI1194_0",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.57", ".LCPI1189_0", ".LCPI1189_1", ".LCPI1189_2", ".LCPI1189_3",
+      ".LCPI1189_4", ".LCPI1189_5", ".LCPI1189_6", ".LCPI1189_7", ".LCPI1189_8", ".LCPI1189_9", ".LCPI1189_10",
+      ".LCPI1189_11", ".Lswitch.table._RNCNvNtCs2L9M1WNSt1a_8verifier6layout14flushes_keccaks6_0B5_"
+    ]},
+    {"name": "Whir.X64.foldRowsTables", "labels": [
+      ".LCPI693_0"
+    ]},
+    {"name": "Keccak.hashManyTables", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142", ".LCPI203_0", ".LCPI203_1", ".LCPI203_2", ".LCPI203_3",
+      ".LCPI203_4"
+    ]},
+    {"name": "Keccak.keccakFTables", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.142"
+    ]},
+    {"name": "Build.X64.keccakPaddingTables", "labels": [
+      ".LCPI418_0", ".LCPI418_1", ".LCPI418_2", ".LCPI418_3", ".LCPI418_4", ".LCPI418_5"
+    ]},
+    {"name": "Build.X64.keccakWindowsTables", "labels": [
+      "_RNvNtCs2L9M1WNSt1a_8verifier6keccak14OUTPUT_WINDOWS", "_RNvNtCs2L9M1WNSt1a_8verifier6keccak13INPUT_WINDOWS"
+    ]},
+    {"name": "Bus.layoutConsts", "labels": [
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.56"
+    ]},
+    {"name": "Build.X64.layoutOfTables", "labels": [
+      ".LCPI327_0", ".LCPI327_1", ".LCPI327_2", ".LCPI327_3", ".LCPI327_4", ".LCPI327_5", ".LCPI327_6", ".LCPI327_7",
+      ".LCPI327_8", ".LCPI327_9", ".LCPI327_10", ".LCPI327_11", ".LCPI327_12", ".LCPI327_13", ".LCPI327_14",
+      ".LCPI327_15", ".LCPI327_16", ".LCPI327_17", ".LCPI327_18", ".LCPI327_19", ".LCPI327_20", ".LCPI327_21",
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.222", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.255",
+      ".Lanon.d74135bdccc798679365a46b1d65ca28.126", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.515",
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.517", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.518",
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.519", ".LCPI469_0"
+    ]},
+    {"name": "Keccak.linearTables", "labels": [
+      ".Lanon.1c3fde9392cb6b7d548c96c127253740.37", ".Lanon.1c3fde9392cb6b7d548c96c127253740.38"
+    ]},
+    {"name": "Commit.X64.oodTables", "labels": [
+      ".LCPI751_0", ".LCPI756_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0", ".LCPI761_0",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+    ]},
+    {"name": "Whir.X64.openTables", "labels": [
+      ".LCPI648_0", ".LCPI648_1", ".LCPI648_2", ".LCPI656_0", ".LCPI660_0", ".LCPI660_1", ".LCPI660_2", ".LCPI660_3",
+      ".LCPI660_4", ".LCPI660_5", ".LCPI660_6", ".LCPI660_7", ".LCPI114_0", ".LCPI203_0", ".LCPI203_1", ".LCPI203_2",
+      ".LCPI203_3", ".LCPI203_4", ".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5",
+      ".LCPI615_6", ".LCPI615_7", ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12",
+      ".LCPI615_13", ".LCPI615_14", ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15",
+      ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".LCPI664_0", ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4",
+      ".LCPI664_5", ".LCPI664_6", ".LCPI664_7", ".LCPI664_8", ".LCPI664_9", ".LCPI664_10", ".LCPI664_11",
+      ".LCPI664_13", ".LCPI667_0", ".LCPI668_0", ".LCPI668_1", ".LCPI669_0", ".LCPI670_0", ".LCPI672_0", ".LCPI677_0",
+      ".LCPI685_0", ".LCPI685_7", ".LCPI685_1", ".LCPI685_2", ".LCPI685_3", ".LCPI685_4", ".LCPI685_5", ".LCPI685_6",
+      ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI688_0", ".LCPI688_6", ".LCPI688_1", ".LCPI688_2", ".LCPI688_3",
+      ".LCPI688_4", ".LCPI688_5", ".LCPI689_0", ".LCPI689_1", ".LCPI689_2", ".LCPI690_0", ".LCPI690_1", ".LCPI693_0",
+      ".LCPI695_0", ".LCPI720_0", ".LCPI720_1", ".LCPI721_0", ".LCPI723_0", ".LCPI723_1", ".LCPI731_0", ".LCPI747_0",
+      ".LCPI758_0", ".LCPI758_1", ".LCPI759_0", ".LCPI764_1", ".LCPI764_2",
+      ".Lanon.8452a034753561ef8dfe2924a1481160.106", ".Lanon.8452a034753561ef8dfe2924a1481160.226",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+    ]},
+    {"name": "Bus.productsIntoRodata", "labels": [
+      ".LCPI308_0", ".LCPI311_0"
+    ]},
+    {"name": "Bus.productsRodata", "labels": [
+      ".LCPI384_0", ".LCPI384_1", ".LCPI384_2", ".LCPI384_3", ".LCPI384_4", ".LCPI384_5", ".LCPI384_6", ".LCPI384_7",
+      ".LCPI384_8", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.153",
+      ".LCPI308_0", ".LCPI311_0", ".LCPI394_0", ".LCPI396_0", ".LCPI398_0", ".LCPI398_1", ".LCPI398_2", ".LCPI398_3",
+      ".LCPI400_0", ".LCPI400_1", ".LCPI402_0", ".LCPI404_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0"
+    ]},
+    {"name": "KeccakGkr.proveLayerTables", "labels": [
+      ".LCPI228_0", ".LCPI228_1", ".LCPI228_2", ".LCPI228_5", ".LCPI228_6", ".LCPI228_7", ".LCPI228_8", ".LCPI228_9",
+      ".LCPI228_10", ".LCPI228_11", ".LCPI228_12", ".LCPI228_13", ".LCPI228_20", ".LCPI228_34", ".LCPI228_3",
+      ".LCPI228_14", ".LCPI228_15", ".LCPI228_16", ".LCPI228_17", ".LCPI228_18", ".LCPI228_19", ".LCPI228_22",
+      ".LCPI228_23", ".LCPI228_29", ".LCPI228_30", ".LCPI228_31", ".LCPI228_32", ".LCPI228_33", ".LCPI228_35",
+      ".LCPI228_36", ".LCPI228_37", ".LCPI228_38", ".LCPI228_39", ".Lanon.1c3fde9392cb6b7d548c96c127253740.145",
+      ".Lanon.1c3fde9392cb6b7d548c96c127253740.146", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.199",
+      "_RNvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul4rmfe4RMFE", ".Lanon.1c3fde9392cb6b7d548c96c127253740.37",
+      ".Lanon.1c3fde9392cb6b7d548c96c127253740.38"
+    ]},
+    {"name": "Whir.X64.recTables", "labels": [
+      ".LCPI660_0", ".LCPI660_1", ".LCPI660_2", ".LCPI660_3", ".LCPI660_4", ".LCPI660_5", ".LCPI660_6", ".LCPI660_7",
+      ".LCPI114_0", ".LCPI203_0", ".LCPI203_1", ".LCPI203_2", ".LCPI203_3", ".LCPI203_4", ".LCPI615_0", ".LCPI615_1",
+      ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6", ".LCPI615_7", ".LCPI615_8", ".LCPI615_9",
+      ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13", ".LCPI615_14", ".LCPI615_16", ".LCPI615_17",
+      ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI635_0", ".LCPI636_0", ".LCPI637_0", ".LCPI664_0",
+      ".LCPI664_1", ".LCPI664_2", ".LCPI664_3", ".LCPI664_4", ".LCPI664_5", ".LCPI664_6", ".LCPI664_7", ".LCPI664_8",
+      ".LCPI664_9", ".LCPI664_10", ".LCPI664_11", ".LCPI664_13", ".LCPI667_0", ".LCPI668_0", ".LCPI668_1",
+      ".LCPI669_0", ".LCPI670_0", ".LCPI672_0", ".LCPI677_0", ".LCPI685_0", ".LCPI685_7", ".LCPI685_1", ".LCPI685_2",
+      ".LCPI685_3", ".LCPI685_4", ".LCPI685_5", ".LCPI685_6", ".LCPI685_8", ".LCPI686_0", ".LCPI687_0", ".LCPI688_0",
+      ".LCPI688_6", ".LCPI688_1", ".LCPI688_2", ".LCPI688_3", ".LCPI688_4", ".LCPI688_5", ".LCPI689_0", ".LCPI689_1",
+      ".LCPI689_2", ".LCPI690_0", ".LCPI690_1", ".LCPI693_0", ".LCPI695_0", ".LCPI720_0", ".LCPI720_1", ".LCPI721_0",
+      ".LCPI723_0", ".LCPI723_1", ".LCPI731_0", ".LCPI747_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0", ".LCPI764_1",
+      ".LCPI764_2", ".Lanon.8452a034753561ef8dfe2924a1481160.106", ".Lanon.8452a034753561ef8dfe2924a1481160.226",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
+    ]},
+    {"name": "Commit.X64.runLayersTables", "labels": [
+      ".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5", ".LCPI635_0", ".LCPI636_0",
+      ".LCPI637_0"
+    ]},
+    {"name": "Build.X64.runRodata", "labels": [
+      ".LCPI213_4", ".LCPI213_1", ".LCPI213_2", ".LCPI213_3", ".LCPI213_5", ".LCPI214_4", ".LCPI214_1", ".LCPI214_2",
+      ".LCPI214_3", ".LCPI214_5"
+    ]},
+    {"name": "Bus.scaledTables", "labels": [
+      ".LCPI334_0"
+    ]},
+    {"name": "Bus.squareRodata", "labels": [
+      ".LCPI1161_0"
+    ]},
+    {"name": "Commit.X64.standardTables", "labels": [
+      ".LCPI615_0", ".LCPI615_1", ".LCPI615_2", ".LCPI615_3", ".LCPI615_4", ".LCPI615_5", ".LCPI615_6", ".LCPI615_7",
+      ".LCPI615_8", ".LCPI615_9", ".LCPI615_10", ".LCPI615_11", ".LCPI615_12", ".LCPI615_13", ".LCPI615_14",
+      ".LCPI615_16", ".LCPI615_17", ".LCPI615_18", ".LCPI615_19", ".LCPI615_15", ".LCPI747_0",
+      "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS"
+    ]},
+    {"name": "Bus.stateDerivedRodata", "labels": [
+      ".LCPI1181_0"
+    ]},
+    {"name": "Build.X64.tableFillTables", "labels": [
+      ".LCPI1155_0", ".LCPI1155_1", ".LCPI1155_2", ".LCPI1155_3", ".LCPI1155_4", ".LCPI1155_5", ".LCPI1155_6",
+      ".LCPI1155_7", ".LCPI1155_8", ".LCPI1155_9", ".LCPI1155_10", ".LCPI1155_11", ".LCPI1155_12", ".LCPI420_0",
+      ".LCPI420_1", ".LCPI420_2", ".LCPI420_3", ".LCPI420_4", ".LCPI420_5", ".LCPI420_6", ".LCPI420_7", ".LCPI420_8",
+      ".LCPI420_9", ".LCPI420_10", ".LCPI420_11", ".LCPI420_12", ".LCPI420_13", ".LCPI420_14", ".LCPI426_0",
+      ".LCPI747_0", "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS",
+      "_RNvNtCs2L9M1WNSt1a_8verifier6keccak14OUTPUT_WINDOWS", "_RNvNtCs2L9M1WNSt1a_8verifier6keccak13INPUT_WINDOWS"
+    ]},
+    {"name": "Bus.tableRodata", "labels": [
+      ".LCPI336_0", ".LCPI336_1", ".LCPI336_2", ".LCPI336_3", ".LCPI336_5", ".LCPI336_6", ".LCPI336_7",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51", ".LCPI355_0", ".LCPI356_0", ".LCPI357_0", ".LCPI358_0",
+      ".LCPI747_0", ".LCPI751_0", ".LCPI761_0", ".LCPI758_0", ".LCPI758_1", ".LCPI759_0",
+      "_RNvNtNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6gf2_649FROBENIUS"
+    ]},
+    {"name": "Bus.tablesRodataAll", "labels": [
+      ".LCPI1172_0", ".LCPI1172_1", ".LCPI1172_2", ".LCPI1172_3", ".LCPI1172_4", ".LCPI1172_5", ".LCPI1172_6",
+      ".LCPI1172_7", ".LCPI1172_8", ".LCPI1172_9", ".LCPI1172_10", ".LCPI1172_11", ".LCPI1172_12", ".LCPI1172_13",
+      ".LCPI1172_14", ".LCPI1172_15", ".LCPI1172_16", ".LCPI1172_17", ".LCPI1172_18", ".LCPI1172_19", ".LCPI1172_20",
+      ".LCPI1172_21", ".LCPI1172_22", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.106",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.219", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.231",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.235", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.217",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.218", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.267",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.269", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.270",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.271", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.272",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.273", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.274",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.275", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.276",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.277", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.278",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.279", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.280",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.268", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.281",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.282", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.225",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.226", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.227",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.228", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.229",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.230", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.232",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.233", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.234",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.220", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.254",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.255", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.256",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.257", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.258",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.259", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.260",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.261", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.262",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.263", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.264",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.265", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.221",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.222", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.223",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.43", "_RNvNtCs2L9M1WNSt1a_8verifier6keccak14OUTPUT_WINDOWS",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.287", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.39",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.284", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.69",
+      ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.70", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.71"
+    ]},
+    {"name": "Commit.X64.transformTables", "labels": [
+      ".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5", ".LCPI635_0", ".LCPI636_0",
+      ".LCPI637_0", ".Lanon.8452a034753561ef8dfe2924a1481160.106"
+    ]},
+    {"name": "Commit.X64.twiddleTables", "labels": [
+      ".LCPI638_0", ".LCPI638_1", ".LCPI638_2", ".LCPI638_3", ".LCPI638_4", ".LCPI638_5"
+    ]},
+    {"name": "Build.X64.unwrittenCellTables", "labels": [
+      ".Lanon.fa7bb112913a791c48da4d7d7df50f96.178"
+    ]},
+    {"name": "Build.X64.weightsOfTables", "labels": [
+      ".LCPI1159_0", ".LCPI1159_1", ".LCPI1159_2", ".LCPI1159_3", ".LCPI1159_4", ".LCPI1159_5", ".LCPI1159_6",
+      ".LCPI1159_9", ".LCPI1159_7", ".LCPI1159_8", "_RNvNtCs2L9M1WNSt1a_8verifier6keccak14OUTPUT_WINDOWS",
+      "_RNvNtCs2L9M1WNSt1a_8verifier6keccak13INPUT_WINDOWS"
+    ]}
+  ],
+  "constants": [
+    ".LCPI1071_0", ".LCPI1110_0", ".LCPI1115_0", ".LCPI1115_1", ".LCPI1115_2", ".LCPI1115_3", ".LCPI1115_4",
+    ".LCPI1117_0", ".LCPI1124_0", ".LCPI1125_0", ".LCPI18_0", ".LCPI195_0", ".LCPI195_1", ".LCPI195_2", ".LCPI195_3",
+    ".LCPI195_4", ".LCPI195_5", ".LCPI205_0", ".LCPI205_1", ".LCPI205_2", ".LCPI205_3", ".LCPI205_4", ".LCPI205_5",
+    ".LCPI206_1", ".LCPI206_2", ".LCPI206_3", ".LCPI206_4", ".LCPI206_5", ".LCPI211_1", ".LCPI211_2", ".LCPI211_3",
+    ".LCPI211_4", ".LCPI220_0", ".LCPI223_0", ".LCPI227_0", ".LCPI22_0", ".LCPI231_0", ".LCPI231_10", ".LCPI231_11",
+    ".LCPI231_12", ".LCPI231_13", ".LCPI231_14", ".LCPI231_15", ".LCPI231_16", ".LCPI231_17", ".LCPI231_18",
+    ".LCPI231_19", ".LCPI231_2", ".LCPI231_21", ".LCPI231_22", ".LCPI231_23", ".LCPI231_24", ".LCPI231_25",
+    ".LCPI231_3", ".LCPI231_4", ".LCPI231_5", ".LCPI231_6", ".LCPI231_7", ".LCPI231_8", ".LCPI231_9", ".LCPI236_1",
+    ".LCPI236_10", ".LCPI236_11", ".LCPI236_12", ".LCPI236_13", ".LCPI236_14", ".LCPI236_15", ".LCPI236_2",
+    ".LCPI236_3", ".LCPI236_4", ".LCPI236_5", ".LCPI236_6", ".LCPI236_7", ".LCPI236_8", ".LCPI236_9", ".LCPI239_1",
+    ".LCPI240_0", ".LCPI240_1", ".LCPI240_10", ".LCPI240_11", ".LCPI240_2", ".LCPI240_3", ".LCPI240_4", ".LCPI240_5",
+    ".LCPI240_6", ".LCPI240_7", ".LCPI240_8", ".LCPI240_9", ".LCPI241_0", ".LCPI253_0", ".LCPI254_0", ".LCPI256_0",
+    ".LCPI256_1", ".LCPI256_10", ".LCPI256_12", ".LCPI256_2", ".LCPI256_3", ".LCPI256_4", ".LCPI256_5", ".LCPI256_6",
+    ".LCPI256_7", ".LCPI256_8", ".LCPI256_9", ".LCPI259_0", ".LCPI263_1", ".LCPI264_1", ".LCPI265_1", ".LCPI266_1",
+    ".LCPI273_0", ".LCPI275_0", ".LCPI276_0", ".LCPI277_0", ".LCPI278_0", ".LCPI325_2", ".LCPI325_3", ".LCPI325_4",
+    ".LCPI325_5", ".LCPI325_6", ".LCPI325_7", ".LCPI325_8", ".LCPI475_0", ".LCPI475_1", ".LCPI475_10", ".LCPI475_11",
+    ".LCPI475_12", ".LCPI475_13", ".LCPI475_14", ".LCPI475_15", ".LCPI475_2", ".LCPI475_3", ".LCPI475_4", ".LCPI475_5",
+    ".LCPI475_6", ".LCPI475_7", ".LCPI475_8", ".LCPI475_9", ".LCPI480_0", ".LCPI484_0", ".LCPI484_1", ".LCPI485_0",
+    ".LCPI485_1", ".LCPI485_2", ".LCPI487_0", ".LCPI496_0", ".LCPI498_0", ".LCPI502_0", ".LCPI502_1", ".LCPI502_2",
+    ".LCPI505_0", ".LCPI520_0", ".LCPI520_1", ".LCPI522_0", ".LCPI530_0", ".LCPI531_0", ".LCPI540_0", ".LCPI545_0",
+    ".LCPI546_0", ".LCPI551_0", ".LCPI557_0", ".LCPI55_0", ".LCPI572_0", ".LCPI573_0", ".LCPI584_0", ".LCPI584_1",
+    ".LCPI584_10", ".LCPI584_11", ".LCPI584_12", ".LCPI584_13", ".LCPI584_14", ".LCPI584_15", ".LCPI584_16",
+    ".LCPI584_17", ".LCPI584_18", ".LCPI584_2", ".LCPI584_3", ".LCPI584_4", ".LCPI584_5", ".LCPI584_6", ".LCPI584_7",
+    ".LCPI584_9", ".LCPI593_0", ".LCPI593_1", ".LCPI5_0", ".LCPI66_0", ".LCPI66_1", ".LCPI739_0", ".LCPI740_0",
+    ".LCPI765_0", ".LCPI766_0", ".LCPI859_0", ".Lanon.0f363c1c2085502831f1e7e323c26323.194",
+    ".Lanon.0f363c1c2085502831f1e7e323c26323.199", ".Lanon.1c3fde9392cb6b7d548c96c127253740.67",
+    ".Lanon.3b2cdf40b1db47d87eadf5f3a6f218b0.31", ".Lanon.3b2cdf40b1db47d87eadf5f3a6f218b0.74",
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.14", ".Lanon.607ba1a7bd7acfc380732952602b524f.24",
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.26", ".Lanon.607ba1a7bd7acfc380732952602b524f.30",
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.31", ".Lanon.607ba1a7bd7acfc380732952602b524f.45",
+    ".Lanon.607ba1a7bd7acfc380732952602b524f.46", ".Lanon.607ba1a7bd7acfc380732952602b524f.50",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.35", ".Lanon.956c2138a7bb8df15f36d286a72196fe.36",
+    ".Lanon.956c2138a7bb8df15f36d286a72196fe.64", ".Lanon.d74135bdccc798679365a46b1d65ca28.131",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.132", ".Lanon.d74135bdccc798679365a46b1d65ca28.215",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.333", ".Lanon.d74135bdccc798679365a46b1d65ca28.334",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.370", ".Lanon.d74135bdccc798679365a46b1d65ca28.390",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.476", ".Lanon.d74135bdccc798679365a46b1d65ca28.477",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.478", ".Lanon.d74135bdccc798679365a46b1d65ca28.480",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.481", ".Lanon.d74135bdccc798679365a46b1d65ca28.482",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.483", ".Lanon.d74135bdccc798679365a46b1d65ca28.539",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.90", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.100",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.102", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.105",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.106", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.107",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.108", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.109",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.110", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.112",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.116", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.117",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.118", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.119",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.120", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.140",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.204", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.205",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.326", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.456",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.457", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.458",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.459", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.460",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.463", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.464",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.465", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.466",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.467", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.58",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.592", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.593",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.594", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.595",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.76", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.77",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.78", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.80",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.97", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.98",
+    ".Lswitch.table._RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_",
+    ".Lswitch.table._RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys2io5error4unix17decode_error_kind",
+    "_RNvNtNtNtCskADBYZwJmSU_4core7unicode12unicode_data11white_space14WHITESPACE_MAP"
+  ],
+  "relro_targets": [
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.81", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.82",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.83", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.84",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.85", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.86",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.87", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.88",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.89", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.90",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.91", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.92",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.93", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.94",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.95", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.96"
+  ],
+  "relro_locals": [
+    ".Lanon.1c3fde9392cb6b7d548c96c127253740.29", ".Lanon.1c3fde9392cb6b7d548c96c127253740.45",
+    ".Lanon.1c3fde9392cb6b7d548c96c127253740.50", ".Lanon.1c3fde9392cb6b7d548c96c127253740.52",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.152", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.153",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.154", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.155",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.156", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.157",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.158", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.159",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.160", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.161",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.162", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.163",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.164", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.165",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.166", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.167",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.168", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.169",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.170", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.171",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.172", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.173",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.174", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.175",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.176", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.177",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.178", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.179",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.180", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.181",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.182", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.183",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.184", ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.185",
+    ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.186", ".Lanon.d74135bdccc798679365a46b1d65ca28.232",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.3", ".Lanon.d74135bdccc798679365a46b1d65ca28.445",
+    ".Lanon.d74135bdccc798679365a46b1d65ca28.53", ".Lanon.d74135bdccc798679365a46b1d65ca28.73",
+    ".Lanon.ede07d033bc2e1c2ddd5b4dfaf459ed7.125", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.145",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.171", ".Lanon.fa7bb112913a791c48da4d7d7df50f96.306",
+    ".Lanon.fa7bb112913a791c48da4d7d7df50f96.69"
+  ]
+}

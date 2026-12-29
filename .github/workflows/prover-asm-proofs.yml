@@ -174,6 +174,22 @@ jobs:
           Bridge/rustc_prover/ingest/wrappers.sh --check
           (cd Bridge && lake build ProverX64V3ClmulCode)
           Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip
+      # The statement's lists of the pin's functions and tables, read again from the assembly by a parser that shares no
+      # code with the ingestion: the kernel proves that both readers found the same (`ProverAsm/Inventory`). Its modules
+      # are generated, so they are scanned for proof escapes here. The test changes an operand and a byte, and the
+      # checks must fail. `rodata.sh --check` compares the read-only data that the contracts and the inventory name with the
+      # assembly's; it reads modules that the default targets build.
+      - name: Check the inventory of the prover pin with a second reader
+        if: inputs.targets == ''
+        working-directory: formal
+        run: |
+          Bridge/rustc_prover/ingest/inventory.py --check
+          python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py
+          python3 -I tools/escape-scan.py Proofs/lean_prover_asm
+          (cd Proofs/lean_prover_asm && lake build ProverAsmInventory dump-tables)
+          python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py --check
+          Proofs/lean_prover_asm/run/test-inventory-gen.sh
+          Bridge/rustc_prover/ingest/rodata.sh --check > /dev/null
       # The gates fail on a real change: a changed instruction or relocation against the ingestion, a changed shared
       # function or alignment file, a flipped byte of the known answers, and a changed statement that still elaborates
       # against its proofs. A hypothesis that no proof uses is listed there as one.

@@ -523,6 +523,17 @@ lean_prover_asm() {
   python3 -I lake-build.py Bridge ProverX64V3ClmulCode || fail "lean_prover_asm: the ingested prover functions do not build"
   step "lean_prover_asm: the ingested prover functions are rustc's (rustc_prover/ingest/faithful.sh)"
   Bridge/rustc_prover/ingest/faithful.sh --no-panic-skip || fail "lean_prover_asm: an ingested prover function is not rustc's (faithful.sh)"
+  step "lean_prover_asm: the lists of the pinned functions and tables (rustc_prover/ingest/inventory.py --check)"
+  Bridge/rustc_prover/ingest/inventory.py --check || fail "lean_prover_asm: a list of the pinned prover is stale (inventory.py)"
+  step "lean_prover_asm: a second reader finds the same functions and tables (inventory-gen.py, ProverAsmInventory)"
+  python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py || fail "lean_prover_asm: the pinned assembly (inventory-gen.py)"
+  rescan Proofs/lean_prover_asm
+  python3 -I lake-build.py Proofs/lean_prover_asm ProverAsmInventory ||
+    fail "lean_prover_asm: a listed function or table is not the pinned assembly's (ProverAsmInventory)"
+  python3 -I Proofs/lean_prover_asm/scripts/inventory-gen.py --check ||
+    fail "lean_prover_asm: the modules that were built are not the script's (inventory-gen.py --check)"
+  step "lean_prover_asm: the inventory's checks fail on a real change (test-inventory-gen.sh)"
+  Proofs/lean_prover_asm/run/test-inventory-gen.sh >&2 || fail "lean_prover_asm: the inventory accepts a changed list"
   step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
   python3 -I lake-build.py Proofs/lean_prover_asm print-transcript-code-arm print-transcript-code-x64 \
     check-transcript-kat dump-tables || fail "lean_prover_asm: an executable"

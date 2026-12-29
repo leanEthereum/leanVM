@@ -198,6 +198,14 @@ name = "ProverAsmWitness"
 roots = []
 globs = ["ProverAsm.Witness.+"]
 
+# The inventory of the `x86v3clmul` prover pin (`ProverAsm/Inventory`): its functions and its read-only tables are those
+# that a second reader finds in the pinned assembly. Not a default target: `scripts/inventory-gen.py` writes the modules
+# of `Parsed/`, which git ignores, and they must be there before a build.
+[[lean_lib]]
+name = "ProverAsmInventory"
+roots = []
+globs = ["ProverAsm.Inventory.+"]
+
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
 name = "ProverAsmFast"

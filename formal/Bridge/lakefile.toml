@@ -219,6 +219,14 @@ srcDir = ".."
 roots = []
 globs = ["Bridge.ProverAsm.Statement.+"]
 
+# The inventory of the x86-64 prover pin: its functions and its read-only tables (`ProverAsm/StatementX64/`). Not a default
+# target: it imports all of `ProverX64V3ClmulCode`, which reads the pinned assembly (`rustc_prover/pin.sh`).
+[[lean_lib]]
+name = "ProverAsmStatementX64"
+srcDir = ".."
+roots = []
+globs = ["Bridge.ProverAsm.StatementX64.+"]
+
 # The transcript's ingested entry points. No roots: each `Code` module is one function.
 [[lean_lib]]
 name = "NativeRustcProverArmCode"

@@ -13,6 +13,9 @@ Each case changes one input (the assembly, the dump or `rodata-contracts.json`),
   a table twice in the assembly, a Lean target outside the table's function, a directive-index target that is not a
   label, a `.LJTI` label the Lean names with no table, the same in a source literal only, and the config's
   `jump_tables` missing, short of one, with an extra or a doubled label, or with `targets`;
+* the inventory's jump tables: one an ingested function reads that no entry lists, an entry twice, without a note, of another
+  function, of a table that no ingested function reads or that a hypothesis states, a label in a generated module that is
+  neither stated nor listed, and a listed label that a module outside the generated ones names;
 * table lists: a Lean list with a label no contract states, a list the config names that the dump lacks, no dump;
 * `assumes`, on lane B's fixture (`rodata-closure-fixtures/lane-b-9fe3bfaa40.json`, its values read from 9fe3bfaa40 as
   its `derivation` says): `place_value` clean, and failing with a lane B list no contract names or with `.LCPI195_0`
@@ -177,6 +180,40 @@ def main() -> int:
         _, bad = rc.check_jump_tables(asm, lean, CFG["jump_tables"], names, rc.source_jt_labels([d]))
         results.append(("source: a .LJTI literal no hypothesis of the dump states",
                         any("`.LJTI77_0`: named at" in b for b in bad), f"{len(bad)} failures"))
+
+    # The jump tables of the inventory that no hypothesis states.
+    def inv(f):
+        c = copy.deepcopy(CFG)
+        f(c["inventory_jump_tables"])
+        return c
+    case("inventory: a table that is read and not listed", check(asm, inv(lambda ts: ts.pop(0)), dump), 1,
+         f"`{CFG['inventory_jump_tables'][0]['label']}`: a jump table that the ingested")
+    case("inventory: an entry twice", check(asm, inv(lambda ts: ts.append(dict(ts[0]))), dump), 1, "listed twice")
+    case("inventory: an entry without a note", check(asm, inv(lambda ts: ts[0].update(note=" ")), dump), 1,
+         "its fields are not")
+    case("inventory: another function", check(asm, inv(lambda ts: ts[0].update(function="FmtWrite")), dump), 1,
+         "not `FmtWrite`")
+    case("inventory: a table no ingested function reads",
+         check(asm, inv(lambda ts: ts.append({"label": ".LJTI999_0", "function": "FmtPad", "note": "fixture"})), dump), 1,
+         "`.LJTI999_0`: the ingested functions that read it are []")
+    case("inventory: a table that a hypothesis states",
+         check(asm, inv(lambda ts: ts.append({"label": ".LJTI12_0", "function": "IsaRHintRHint", "note": "fixture"})),
+               dump), 1, "`.LJTI12_0`: a jump-table hypothesis of the Lean states it")
+    with tempfile.TemporaryDirectory() as d:
+        gen = os.path.join(d, "Parsed")
+        os.mkdir(gen)
+        with open(os.path.join(gen, "D0.lean"), "w", encoding="utf-8") as f:
+            f.write('def a := ".LJTI77_0"\n')
+        with open(os.path.join(d, "Proof.lean"), "w", encoding="utf-8") as f:
+            f.write(f'def b := "{CFG["inventory_jump_tables"][0]["label"]}"\n')
+        _, bad = rc.check_inventory_jump_tables(set(), [], {}, rc.source_jt_labels([gen]))
+        results.append(("inventory: an unknown label in a generated module",
+                        any("`.LJTI77_0`: named at" in b for b in bad), f"{len(bad)} failures"))
+        source = rc.source_jt_labels([d], gen)
+        _, bad = rc.check_jump_tables(asm, lean, CFG["jump_tables"], names, source)
+        results.append(("inventory: a proof module names a listed table and does not state it",
+                        set(source) == {CFG["inventory_jump_tables"][0]["label"]}
+                        and any("named at" in b and "Proof.lean" in b for b in bad), f"{len(bad)} failures"))
 
     # Table lists.
     stray = asm.data[".LCPI5_0"]

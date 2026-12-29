@@ -23,7 +23,8 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    - `Spec/` may import only `Std.Data.HashMap` and `Spec.*`, and `import all` only `Spec.Data.*`.
    - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
    - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
-     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss,Vm,Prover}Asm.Statement.*`),
+     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements
+     (`Bridge.{Sphincs,Xmss,Vm,Prover}Asm.Statement.*`, `Bridge.ProverAsm.StatementX64.*`),
      the ELF host and layout, the signature's layout and the leanVM verifier's caller contract, prepared program,
      memory predicates and `.rodata` labels (`BRIDGE_MODS`, each named) and the ingested assembly
      (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
@@ -111,6 +112,8 @@ BRIDGE_STATEMENTS = (
     "Bridge.XmssAsm.Statement.",
     "Bridge.VmAsm.Statement.",
     "Bridge.ProverAsm.Statement.",
+    # The prover pin's inventory, apart from `Statement/` as it imports every ingested function.
+    "Bridge.ProverAsm.StatementX64.",
 )
 # The ingested assembly, by prefix.
 BRIDGE_CODE = (

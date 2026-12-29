@@ -71,6 +71,14 @@ reordering, a different target). It also fails on a `.LJTI` label that the dump'
 (`@jtlabel`) or a string literal in the Lean sources under `JT_SOURCES` names and no `@jt` line states (the literals are
 a cross-check, not the set of tables). The config's `jump_tables` entries (`label`, `note`) must be exactly the labels the
 Lean states, each once, without `targets`: the targets are the Lean's.
+
+The inventory lists every ingested function (`Bridge/ProverAsm/StatementX64/Functions.lean`), so also the jump tables that
+no hypothesis states. The config's `inventory_jump_tables` entries (`label`, `function`, `note`) are those: `--check` fails
+when an ingested function of `prover-names.txt` reads a jump table that neither a `@jt` line states nor an entry lists, when
+an entry's table is stated, is read by no ingested function or by another one than `function`, when a label has two entries,
+and when an entry has no note. The modules that `inventory-gen.py` writes (`INVENTORY`) hold the functions' code as data: a
+label there must be stated or listed too. Everywhere else a label that is only listed fails, as above: a proof that names a
+table must state it.
 """
 
 import argparse
@@ -715,6 +723,9 @@ def check_bytes(asm: Asm, lean: Lean, names: list[str]) -> tuple[list[str], list
 JT_LITERAL = re.compile(r'"(\.LJTI\d+_\d+)"')
 # The Lean sources whose `.LJTI` literals `source_jt_labels` cross-checks against the dump, relative to this script.
 JT_SOURCES = ["../../ProverAsm", "../../../Proofs/lean_prover_asm"]
+# The modules `Proofs/lean_prover_asm/scripts/inventory-gen.py` writes: the ingested functions' code as data. Git ignores
+# them, so they can be absent.
+INVENTORY = "../../../Proofs/lean_prover_asm/ProverAsm/Inventory/Parsed"
 
 
 def function_numbers(asm_path: str, names_path: str) -> dict[str, int]:
@@ -740,13 +751,29 @@ def function_numbers(asm_path: str, names_path: str) -> dict[str, int]:
     return out
 
 
-def source_jt_labels(dirs: list[str]) -> dict[str, str]:
-    """Each string literal `".LJTI<n>_<m>"` in the `.lean` files under `dirs` -> its first `file:line`. Not the set of
-    jump tables the Lean states (the dump's is): only a cross-check that no module the dump does not import names one."""
+def read_jump_tables(asm: Asm, names_path: str) -> dict[str, set[str]]:
+    """Each jump table that an instruction of an ingested function names -> the functions, as `prover-names.txt` names
+    them."""
+    out: dict[str, set[str]] = collections.defaultdict(set)
+    with open(names_path, encoding="utf-8") as f:
+        for ln in f:
+            parts = ln.split()
+            if len(parts) >= 4 and not ln.startswith("#") and parts[3] == "1":
+                for _, arg in asm.code.get(parts[0], []):
+                    for lab in re.findall(r"\.LJTI\d+_\d+", arg):
+                        out[lab].add(parts[1])
+    return out
+
+
+def source_jt_labels(dirs: list[str], skip: str | None = None) -> dict[str, str]:
+    """Each string literal `".LJTI<n>_<m>"` in the `.lean` files under `dirs`, but not under `skip` -> its first
+    `file:line`. Not the set of jump tables the Lean states (the dump's is): only a cross-check that no module the dump
+    does not import names one."""
     out: dict[str, str] = {}
+    skipped = os.path.realpath(skip) if skip else None
     for d in dirs:
         for dp, dns, fs in os.walk(d):
-            dns[:] = sorted(x for x in dns if x != ".lake")
+            dns[:] = sorted(x for x in dns if x != ".lake" and os.path.realpath(os.path.join(dp, x)) != skipped)
             for fn in sorted(fs):
                 if not fn.endswith(".lean"):
                     continue
@@ -829,6 +856,37 @@ def check_jump_tables(asm: Asm, lean: Lean, config: list[dict], names: dict[str,
     return lines, bad
 
 
+def check_inventory_jump_tables(stated: set[str], config: list[dict], read: dict[str, set[str]],
+                                generated: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The config's `inventory_jump_tables` against the jump tables the ingested functions read (`read`), those the Lean
+    states (`stated`), and the labels the inventory's generated modules name (`generated`)."""
+    lines, bad = [], []
+    listed: set[str] = set()
+    for t in config:
+        lab = str(t.get("label"))
+        at = f"config `inventory_jump_tables` `{lab}`"
+        before = len(bad)
+        if set(t) != {"label", "function", "note"} or not str(t["note"]).strip():
+            bad.append(f"{at}: its fields are not `label`, `function` and a `note`")
+            continue
+        if lab in listed:
+            bad.append(f"{at}: listed twice")
+        listed.add(lab)
+        if lab in stated:
+            bad.append(f"{at}: a jump-table hypothesis of the Lean states it (move it to `jump_tables`)")
+        if read.get(lab, set()) != {t["function"]}:
+            bad.append(f"{at}: the ingested functions that read it are {sorted(read.get(lab, set()))}, "
+                       f"not `{t['function']}`")
+        if len(bad) == before:
+            lines.append(f"- `{lab}` of `{t['function']}`: {t['note']}")
+    for lab in sorted(set(read) - stated - listed):
+        bad.append(f"`{lab}`: a jump table that the ingested {', '.join(f'`{f}`' for f in sorted(read[lab]))} reads: no "
+                   f"jump-table hypothesis of the Lean states it, and config `inventory_jump_tables` does not list it")
+    for lab in sorted(set(generated) - stated - listed):
+        bad.append(f"`{lab}`: named at {generated[lab]}, neither stated nor in config `inventory_jump_tables`")
+    return [f"- **MISMATCH** {b}" for b in bad] + lines, bad
+
+
 def check_list_coverage(lean: Lean, stated: set[str]) -> tuple[list[str], list[str]]:
     """Every label of every list the dump holds stated by some contract (its lists, `rcat`, `labels`)."""
     lines, bad = [], []
@@ -894,10 +952,16 @@ def mode_check(asm: Asm, lean: Lean, config: str, out: str | None, fnptr: bool, 
                        f"(section `{d['section']}`, line {d['line']})")
     if lean.dump:
         fn_numbers = function_numbers(asm.path, os.path.join(HERE, "prover-names.txt"))
-        source = source_jt_labels([os.path.join(HERE, d) for d in JT_SOURCES])
+        inventory = os.path.join(HERE, INVENTORY)
+        source = source_jt_labels([os.path.join(HERE, d) for d in JT_SOURCES], inventory)
         jt_lines, jt_bad = check_jump_tables(asm, lean, cfg.get("jump_tables", []), fn_numbers, source)
         bodies += ["## Jump tables the Lean states, against the assembly", ""] + jt_lines + [""]
         bad += jt_bad
+        inv_lines, inv_bad = check_inventory_jump_tables(
+            {lab for _, lab, _ in lean.jts}, cfg.get("inventory_jump_tables", []),
+            read_jump_tables(asm, os.path.join(HERE, "prover-names.txt")), source_jt_labels([inventory]))
+        bodies += ["## Jump tables of the inventory that no hypothesis states", ""] + inv_lines + [""]
+        bad += inv_bad
         stated_all = set().union(*(r["stated"] for _, r in results))
         cov_lines, cov_bad = check_list_coverage(lean, stated_all)
         bodies += ["## The Lean lists' labels stated by a contract", ""] + cov_lines + [""]
