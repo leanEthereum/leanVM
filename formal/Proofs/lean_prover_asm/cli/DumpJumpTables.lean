@@ -16,6 +16,7 @@ space-separated, tab-separated. The tables:
   scanned modules (`relJtSites`);
 * every `JumpTab _ _ jt n target` and `JumpAt _ _ jt target` (38 entries) with closed `jt`, `n` and `target` there
   (`jumpTabSites`), its targets `target 0` to `target (n - 1)`: the setups' (`Statement/Runtime/Setup.lean`);
+* every entry of `Image.jumps` in the image lists of the end theorems (`imageJumps`);
 * `HintsJtAt` (`hintsJtLabel`, `hintsJtTargets`), `ProgramNew.JumpTablesOk` (each of `ProgramNew.jumpTables`) and
   `JTEntryAt` (`fixupsJT`, `fixupsArm` up to its first empty label);
 * `DecodeOp.TableAt` and `JumpTableAt`, which state their targets as directive indices of the function's code
@@ -35,7 +36,8 @@ open Lean Meta
 `JumpTableAt`'s directive indices name (`Shim/Contracts.lean` does not import it). -/
 def roots : Array Name :=
   #[`ProverX64V3Clmul.Shim.Contracts, `ProverX64V3Clmul.Shim.Start.Callees, `ProverAsm.Runtime.FinishSite,
-    `Bridge.ProverAsm.Statement.Runtime, `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve]
+    `Bridge.ProverAsm.Statement.Runtime, `Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve,
+    `ProverAsm.Contract.Prove.ImageLists]
 
 /-- The modules the scans read: the statement's and the proofs', not the ingested code. -/
 def scannedModule (m : Name) : Bool :=
@@ -101,11 +103,17 @@ def step? (e : Expr) : MetaM (Option Expr) := do
   if e' != e then return some e'
   unfoldDefinition? e
 
-/-- The elements of a list: a literal (`List.cons`, `List.nil`), or one a step makes so. -/
+/-- The elements of a list: a literal (`List.cons`, `List.nil`), or one a step makes so. `List.append`, `List.map` and
+`List.range` are read by their equations: a step does not unfold their recursion. -/
 partial def listE (e : Expr) : MetaM (List Expr) := do
   let e := e.headBeta
   if e.isAppOfArity ``List.cons 3 then return e.appFn!.appArg! :: (← listE e.appArg!)
   if e.isAppOfArity ``List.nil 1 then return []
+  if e.isAppOfArity ``List.append 3 then return (← listE e.appFn!.appArg!) ++ (← listE e.appArg!)
+  if e.isAppOfArity ``List.map 4 then
+    let f := e.appFn!.appArg!
+    return (← listE e.appArg!).map fun x ↦ (mkApp f x).headBeta
+  if e.isAppOfArity ``List.range 1 then return (List.range (← nat e.appArg!)).map mkRawNatLit
   match ← step? e with
   | some e' => listE e'
   | none => throwError "not a list: {e}"
@@ -213,6 +221,30 @@ def jumpTabSites (env : Environment) : MetaM (Array String) := do
     out := out.push (jtLine n t.1 t.2)
   return out
 
+/-- The image lists: `proveImage` and `executeImage` are sums of these. -/
+def imageLists : List Name :=
+  [`startImage, `setupImage, `runImage, `proveOnly].map (`ProverAsm.Contract.Prove.EntryImage ++ ·)
+
+/-- A pair: a literal, or one a step makes so. -/
+partial def pairE (e : Expr) : MetaM (Expr × Expr) := do
+  let e := e.headBeta
+  if e.isAppOfArity ``Prod.mk 4 then return (e.appFn!.appArg!, e.appArg!)
+  match ← step? e with
+  | some e' => pairE e'
+  | none => throwError "not a pair: {e}"
+
+/-- The jump tables of the image lists: each entry of `Image.jumps`, with its targets in order. -/
+def imageJumps (env : Environment) : MetaM (Array String) := do
+  let field := `ProverAsm.Contract.Prove.EntryImage.Image.jumps
+  let mut out := #[]
+  for n in imageLists do
+    for c in [field, n] do
+      unless env.contains c do throwError "no {c}"
+    for p in ← listE (mkApp (mkConst field) (mkConst n)) do
+      let (jt, targets) ← pairE p
+      out := out.push (jtLine n (← strE jt) (← (← listE targets).mapM fun t ↦ asmLabel <$> strE t))
+  return out
+
 /-- Each `.LJTI…` string literal of the scanned declarations, with the first declaration naming it. -/
 def jtLabels (env : Environment) : Array String := Id.run do
   let mut seen : Std.HashSet String := {}
@@ -226,7 +258,7 @@ def jtLabels (env : Environment) : Array String := Id.run do
 
 def dump (env : Environment) : MetaM (Array String) := withTransparency .all do
   let c (n : Name) : Expr := mkConst n
-  let mut out := (← relJtSites env) ++ (← jumpTabSites env)
+  let mut out := (← relJtSites env) ++ (← jumpTabSites env) ++ (← imageJumps env)
   out := out.push (jtLine `ProverX64V3Clmul.Shim.HintsJtAt (← str (c `ProverX64V3Clmul.Shim.hintsJtLabel))
     (← strs (c `ProverX64V3Clmul.Shim.hintsJtTargets)))
   for t in ← listElems (c `ProverX64V3Clmul.Shim.ProgramNew.jumpTables) do
