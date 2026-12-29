@@ -113,14 +113,21 @@ def KrowAt (d : DataMem) (a : BitVec 64) (r : ProverAsm.Model.Witness.Tables.Kro
     ProverAsm.Runtime.WordAt d (off a 152) 8 r.fill.toNat ∧ U32At d (off a 160) r.pc ∧ U32At d (off a 164) r.fp ∧
     U32At d (off a 168) r.bytecodeRead
 
+/-- **A `Vec<u32>` at `a`**, its buffer at `ptr`, `len` elements: as `VecAt`, but the buffer has the alignment of a
+`u32`, `4`. The allocator's contract (`MallocAligned`) promises no more than this for a block of one `u32`. A
+`Vec<u32>` of capacity `0`, as `Vec::new` makes it, has the dangling pointer `4`. -/
+def Vec32At (d : DataMem) (a ptr : BitVec 64) (len : Nat) : Prop :=
+  ∃ cap, UsizeAt d a cap ∧ UsizeAt d (off a 8) ptr.toNat ∧ UsizeAt d (off a 16) len ∧ len ≤ cap ∧
+    cap < 2 ^ 63 ∧ ptr ≠ 0 ∧ ptr.toNat % 4 = 0
+
 /-- `cpu::trace::Trace` at `a`, 224 bytes: the six tables' rows at `0`, `32`, …, `160`, `bytecode_count` (a
-`Vec<u32>`) at `192`, `counts` at `216`. -/
+`Vec<u32>`, `Vec32At`) at `192`, `counts` at `216`. -/
 def TraceAt (d : DataMem) (a : BitVec 64) (tr : ProverAsm.Model.Witness.Tables.Trace) (bytecodeCount : Array Nat)
     (counts : Nat) : Prop :=
   RowsAt 24 XrowAt d a tr.xor ∧ RowsAt 24 XrowAt d (off a 32) tr.mul ∧ RowsAt 16 SrowAt d (off a 64) tr.set ∧
     RowsAt 24 DrowAt d (off a 96) tr.deref ∧ RowsAt 24 JrowAt d (off a 128) tr.jump ∧
     RowsAt 176 KrowAt d (off a 160) tr.keccak ∧
-    (∃ p, VecAt d (off a 192) p bytecodeCount.size ∧
+    (∃ p, Vec32At d (off a 192) p bytecodeCount.size ∧
       ∀ i (h : i < bytecodeCount.size), U32At d (off p (4 * i)) bytecodeCount[i]) ∧
     UsizeAt d (off a 216) counts
 
