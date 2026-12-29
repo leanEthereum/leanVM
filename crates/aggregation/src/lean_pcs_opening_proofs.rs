@@ -212,13 +212,11 @@ pub(super) fn opening_proof_hints(claim: &LeanPcsClaim, proof: &[u8]) -> Result<
     Ok(hints)
 }
 
-/// The guest's `lean_pcs_claim` hints: the root's five lanes (`lean_pcs_root`), then `ood`, the point's coordinates and
-/// the value, one entry each (`lean_pcs_elem`).
+/// The guest's `lean_pcs_claim` hints: the root's five lanes (`lean_pcs_root`), then the point's coordinates and the
+/// value, one entry each (`lean_pcs_elem`).
 fn claim_hints(claim: &LeanPcsClaim) -> SubHints {
     let root = claim.commitment.root.words().map(|lane| F192::new(lane, 0, 0));
-    let elements = std::iter::once(&claim.commitment.ood)
-        .chain(&claim.point)
-        .chain([&claim.value]);
+    let elements = claim.point.iter().chain([&claim.value]);
     std::iter::once(("lean_pcs_root", root.to_vec()))
         .chain(elements.map(|&x| ("lean_pcs_elem", vec![from_scalar(x)])))
         .collect()

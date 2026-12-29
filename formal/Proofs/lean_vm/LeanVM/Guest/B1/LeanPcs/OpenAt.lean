@@ -14,8 +14,7 @@ public import LeanVM.Guest.B1.LeanPcs.Roles
 
 `LeanPcsOpenPlaced` is what `lean_pcs_claim_opening_proof`'s placed completeness takes of
 `lean_pcs_open`. For a claim of `2^n` words whose opening proof the verifier accepts, on a memory
-that holds the exponent table, the claim's record, its point and the commitment's out-of-domain
-point, the call returns nothing, by a tree of the shape `openShp n`, exact at every node, which pops
+that holds the exponent table, the claim's record and its point, the call returns nothing, by a tree of the shape `openShp n`, exact at every node, which pops
 the opening proof's scalars, zero padded to `LEAN_PCS_STREAM_CAP` (`lean_pcs_stream`), then every
 level's Merkle hints (`Prover.leanPcsLevelHints`).
 
@@ -44,21 +43,19 @@ def leanPcsOpenHints (read : LeanPcs.Read) : List Pop :=
     read.openings.flatMap LeanVM.Guest.Prover.leanPcsLevelHints
 
 /-- The words of a call of `lean_pcs_open` on a claim of `2^n` words whose record is at `crecE`, its
-point at `pointE`, the out-of-domain point at `oodpE`, on a memory whose exponent table is at
-`sqE`. -/
-noncomputable def leanPcsOpenArgs (n crecE pointE oodpE sqE : ℕ) : List E :=
-  [gen ^ (n - leanPcsMinVars), VerifySub.ptr crecE, VerifySub.ptr pointE, VerifySub.ptr oodpE,
+point at `pointE`, on a memory whose exponent table is at `sqE`. -/
+noncomputable def leanPcsOpenArgs (n crecE pointE sqE : ℕ) : List E :=
+  [gen ^ (n - leanPcsMinVars), VerifySub.ptr crecE, VerifySub.ptr pointE,
     VerifySub.ptr sqE * gen ^ winTabAt]
 
 /-- **`lean_pcs_open` is complete, placed, on every accepted opening proof.** -/
 def LeanPcsOpenPlaced (cert : FnId → V → ℕ) : Prop :=
   ∀ (n : ℕ) (claim : LeanPcs.Claim) (proof : Proof) (read : LeanPcs.Read),
     LeanVM.Guest.Prover.leanPcsRead claim.encode proof = some (n, read) →
-    ∀ (sqE crecE pointE oodpE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
+    ∀ (sqE crecE pointE : ℕ) (Lin : Layout), (sqE, expTabAllWords) ∈ Lin →
       (crecE, (claimRecOf claim).cells) ∈ Lin →
       (pointE, claim.point) ∈ Lin →
-      (oodpE, oodPointWith (M := Id) keccakF1600 n claim.commitment.root) ∈ Lin →
-      PlacedAt cert fn_idx% «lean_pcs_open» Lin (leanPcsOpenArgs n crecE pointE oodpE sqE) (Returns [])
+      PlacedAt cert fn_idx% «lean_pcs_open» Lin (leanPcsOpenArgs n crecE pointE sqE) (Returns [])
         (openShp n) (leanPcsOpenHints read)
 
 end

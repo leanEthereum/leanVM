@@ -3,7 +3,7 @@
 //! is not zero knowledge: an opening proof reveals linear functions of the words.
 //!
 //! It follows [leanPCS](https://github.com/leanEthereum/leanPCS) at commit
-//! `78afe6408383550547aee57392aa265bd4aabab7`, with the same bytes of a claim, an opening proof and a statement.
+//! `67e63be30398cc1df4e22c23dea1b7b01f6a5ade`, with the same bytes of a claim, an opening proof and a statement.
 
 #![forbid(unsafe_code)]
 
@@ -22,9 +22,7 @@ pub use statement::tag32;
 pub use statement::{CLAIM_TAG, MAX_CLAIMS_PER_STATEMENT, STATEMENT_BYTES, STATEMENT_TAG, statement};
 
 use hash::ShakeTree;
-use verifier::{
-    E, INITIAL_FOLDING_FACTOR, Transcript, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
-};
+use verifier::{E, INITIAL_FOLDING_FACTOR, Transcript, VerifierError, WhirConfig, eq_eval, require, verify_whir};
 
 /// The bytes of an element of `E` in a claim.
 pub const EXT_BYTES: usize = size_of::<E>();
@@ -32,15 +30,20 @@ pub const EXT_BYTES: usize = size_of::<E>();
 /// The version of the claim's bytes.
 pub const VERSION: u8 = 1;
 
+/// The bytes of a claim of `n` variables: `66 + 24 n`.
+#[doc(hidden)]
+pub const fn claim_len(n: usize) -> usize {
+    2 + DIGEST_BYTES + EXT_BYTES * (n + 1)
+}
+
 /// The commitment to `2^n` words of `K`, as the multilinear polynomial `f` that takes word `i` at the bits of `i`, bit
-/// 0 first.
+/// 0 first. The opening proof's level 0 is analysed in the unique-decoding regime, so the root binds at most one
+/// polynomial (except with the knowledge-soundness error), and each claim on one commitment is a claim on the same
+/// polynomial.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Commitment {
     /// The Merkle root of the encoded words.
     pub root: Digest,
-    /// The value of `f` at the out-of-domain point that `n` and `root` fix. Except with the knowledge-soundness error,
-    /// it makes each claim on one commitment a claim on the same polynomial.
-    pub ood: E,
 }
 
 /// The polynomial of the `2^n` words committed in `commitment` takes `value` at `point`, which has `n` coordinates.
@@ -82,12 +85,10 @@ impl LeanPcsClaim {
         self.point.len()
     }
 
-    /// Encodes the claim: `VERSION || n || root || ood || point || value`, a byte each for `VERSION` and `n`. The byte
-    /// `n` is [`n`](Self::n) modulo 256: [`verify`] refuses a claim of more than 255 coordinates.
+    /// Encodes the claim: `VERSION || n || root || point || value`, a byte each for `VERSION` and `n`. The byte `n` is
+    /// [`n`](Self::n) modulo 256: [`verify`] refuses a claim of more than 255 coordinates.
     pub fn encode(&self) -> Vec<u8> {
-        let elements = std::iter::once(&self.commitment.ood)
-            .chain(&self.point)
-            .chain([&self.value]);
+        let elements = self.point.iter().chain([&self.value]);
         let mut bytes = vec![VERSION, self.n() as u8];
         bytes.extend(self.commitment.root.0);
         bytes.extend(elements.flat_map(|&x| element_bytes(x)));
@@ -101,35 +102,17 @@ impl LeanPcsClaim {
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
-        if version != VERSION || config(n.into()).is_none() || elements.len() != usize::from(n) + 2 {
+        if version != VERSION || config(n.into()).is_none() || elements.len() != usize::from(n) + 1 {
             return None;
         }
-        let mut elements = elements.iter().map(element_of_bytes);
-        let ood = elements.next()?;
-        let mut point: Vec<E> = elements.collect();
+        let mut point: Vec<E> = elements.iter().map(element_of_bytes).collect();
         let value = point.pop()?;
         Some(Self {
-            commitment: Commitment {
-                root: Digest(root),
-                ood,
-            },
+            commitment: Commitment { root: Digest(root) },
             point,
             value,
         })
     }
-}
-
-/// The tag of the hash that gives an out-of-domain point.
-pub const OOD_TAG: &[u8] = b"leanPCS-ood";
-
-/// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
-/// `keccak256("leanPCS-ood" || VERSION || n || root || b)`.
-pub(crate) fn ood_point(n: u8, root: &Digest) -> Vec<E> {
-    let coordinate = |b: u8| {
-        let digest = keccak_hash(&[OOD_TAG, &[VERSION, n], &root.0, &[b]].concat());
-        element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
-    };
-    (0..n).map(coordinate).collect()
 }
 
 /// The seed of the opening proof's transcript, its IV then its public input: the SHAKE256-320 hash of the encoded
@@ -140,8 +123,8 @@ pub(crate) fn claim_seed(claim: &LeanPcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// Verifies the opening proof on `config`, in `tree`: one WHIR opening of the claim and of the commitment's
-/// out-of-domain claim, batched by a challenge `epsilon`, every lane of level 0 committed. Returns the scalars read.
+/// Verifies the opening proof on `config`, in `tree`: one WHIR opening of the claim, every lane of level 0 committed.
+/// Returns the scalars read.
 fn verify_read(
     tree: &mut ShakeTree,
     claim: &LeanPcsClaim,
@@ -149,15 +132,12 @@ fn verify_read(
     proof: &[u8],
 ) -> Result<Vec<E>, VerifierError> {
     require(config.log_n == claim.n(), VerifierError::WhirShape)?;
-    let commitment = &claim.commitment;
-    let ood_point = ood_point(claim.n() as u8, &commitment.root);
     let [iv, public_input] = claim_seed(claim);
     let mut transcript = Transcript::new(proof, iv, public_input, true);
-    let epsilon = transcript.sample();
-    let target = claim.value + epsilon * commitment.ood;
-    let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
+    let weight = |x: &[E]| eq_eval(&claim.point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    verify_whir(&mut transcript, tree, config, lanes, target, commitment.root, &weight)?;
+    let root = claim.commitment.root;
+    verify_whir(&mut transcript, tree, config, lanes, claim.value, root, &weight)?;
     Ok(transcript.finish()?.scalars)
 }
 

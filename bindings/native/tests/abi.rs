@@ -111,7 +111,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_6();
+            lpq_abi_7();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -561,10 +561,10 @@ unsafe fn leanpcs_statements(aggregate: *mut AggregateHandle) -> Vec<u8> {
 #[test]
 fn native_abi_commits_opens_and_verifies_leanpcs() {
     const COMMITMENT: &str = "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
-                              f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f";
+                              f2b4bfa4b44751d4";
     const VALUE: &str = "0019894023964876000d628cda7e47f100802d6ed580eaaa";
     const S12: &str =
-        "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca";
+        "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847";
     let _prover = prover();
     unsafe {
         let (words, point) = leanpcs_words_and_point(1);
@@ -640,7 +640,7 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
             hex(&claim),
             format!("0110{COMMITMENT}{}{VALUE}", hex(&point))
         );
-        assert_eq!(opening_proof.len(), 233_792);
+        assert_eq!(opening_proof.len(), 258_008);
         let (mut again, mut other) = (LpqBuffer::default(), LpqBuffer::default());
         assert_error(
             open(&mut again, &mut other),

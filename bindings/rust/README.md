@@ -79,7 +79,7 @@ use lean_pq::{aggregate, leanpcs, Aggregate};
 
 let words: Vec<u64> = (0..1 << 16).collect(); // 2^n words, 16 <= n <= 32
 let committed = leanpcs::commit(words)?;
-let commitment = committed.commitment(); // 64 bytes
+let commitment = committed.commitment(); // 40 bytes
 
 let point = [0; 24 * 16]; // n elements of 24 bytes each
 let (claim, opening_proof) = committed.open(&point)?; // a commitment opens once

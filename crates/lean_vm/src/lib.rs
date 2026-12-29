@@ -108,7 +108,7 @@ pub mod lean_pcs {
         Commitment, Committed, DIGEST_BYTES, Digest, LeanPcsClaim, MAX_CLAIMS_PER_STATEMENT, MAX_VARIABLES,
         MIN_VARIABLES, STATEMENT_BYTES, VERSION, commit, open, statement, verify,
     };
-    /// The field of a claim's out-of-domain value, point and value.
+    /// The field of a claim's point and value.
     pub use verifier::E;
 }
 

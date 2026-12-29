@@ -1097,27 +1097,15 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
         ph.set(&format!("LEAN_PCS_{name}_TAG_0"), pack_16_bytes(&tag32));
         ph.set(&format!("LEAN_PCS_{name}_TAG_1"), pack_16_bytes(&tag32[16..]));
     }
-    // The guest builds `ood_point`'s input at the byte offsets of an 11-byte tag and a 40-byte root, and reads the
-    // claim at those of 24-byte elements.
-    let tag = lean_pcs::OOD_TAG;
-    assert!(tag.len() == 11 && lean_pcs::DIGEST_BYTES == 40 && lean_pcs::EXT_BYTES == 24);
-    let mut head = [0; 16];
-    head[..tag.len()].copy_from_slice(tag);
-    head[tag.len()] = lean_pcs::VERSION;
-    // The guest puts SHAKE256's padding byte 0x1F in a claim's last cell, at byte 10 - 8 (n % 2): a claim never ends
-    // on a cell. It adds a statement's count byte and 0x1F as one constant: the input never ends on a block, so both
-    // are in its last block.
+    // The guest reads the claim at the byte offsets of a 40-byte root and 24-byte elements. It puts SHAKE256's padding
+    // byte 0x1F in a claim's last cell, at byte 2 + 8 (n % 2): a claim never ends on a cell. It adds a statement's
+    // count byte and 0x1F as one constant: the input never ends on a block, so both are in its last block.
+    const { assert!(lean_pcs::DIGEST_BYTES == 40 && lean_pcs::EXT_BYTES == 24) };
     for n in lean_pcs_opening_proofs::sizes() {
-        let (root, zero) = (lean_pcs::Digest([0; lean_pcs::DIGEST_BYTES]), verifier::E::ZERO);
-        let commitment = lean_pcs::Commitment { root, ood: zero };
-        let point = vec![zero; n];
-        let claim = lean_pcs::LeanPcsClaim {
-            commitment,
-            point,
-            value: zero,
-        };
-        let length = claim.encode().len();
-        assert!(length % 16 == 10 - 8 * (n % 2), "a claim of {n} variables");
+        assert!(
+            lean_pcs::claim_len(n) % 16 == 2 + 8 * (n % 2),
+            "a claim of {n} variables"
+        );
     }
     for k in 1..=lean_pcs::MAX_CLAIMS_PER_STATEMENT {
         assert!(
@@ -1125,8 +1113,6 @@ fn lean_pcs_claim_placeholders(ph: &mut Placeholders) {
             "a statement of {k} claims"
         );
     }
-    ph.set("LEAN_PCS_OOD_HEAD", pack_16_bytes(&head));
-    ph.set("LEAN_PCS_OOD_LEN", tag.len() + 2 + lean_pcs::DIGEST_BYTES + 1);
 }
 
 /// Both signature schemes' addresses and dispatch tables.

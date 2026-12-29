@@ -25,12 +25,11 @@ guest_fn leanPcsClaimOpeningProof (hl tabs : Word) : Unit := do
   let nsel ← hint_witness "lean_pcs_n"  -- advice, pinned by the claim's bytes, which `lean_pcs_claim` hashes
   assert log nsel < LEAN_PCS_N_SIZES
   let point ← B.heapBuf LEAN_PCS_MAX_VARIABLES
-  let oodp ← B.heapBuf LEAN_PCS_MAX_VARIABLES
   let crec ← B.heapBuf LEAN_PCS_CLAIM_REC
-  leanPcsClaim.call nsel tabs point oodp crec
+  leanPcsClaim.call nsel tabs point crec
   for j in [0:5] do
     hl[GEN ^ j] := crec[GEN ^ (CR_HASH + j)]
-  leanPcsOpen.call nsel crec point oodp tabs
+  leanPcsOpen.call nsel crec point tabs
 
 /-- A raw statement: its claims, g^(their count - 1) hinted, 1 to LEAN_PCS_MAX_CLAIMS of them, each with its opening proof verified, and the statement of their hashes written to the slot's first three cells (`lean_pcs_statement`). -/
 guest_fn verifyLeanPcsStatement (slot tabs : Word) : Unit := do

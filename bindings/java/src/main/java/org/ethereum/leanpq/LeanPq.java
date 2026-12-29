@@ -16,7 +16,7 @@ public final class LeanPq {
     public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 64;
     /** The length of an element: a point of a polynomial of {@code 2^n} words is {@code n} of them. */
     public static final int LEANPCS_ELEMENT_LENGTH = 24;
-    public static final int LEANPCS_COMMITMENT_LENGTH = 64;
+    public static final int LEANPCS_COMMITMENT_LENGTH = 40;
     public static final int LEANPCS_STATEMENT_LENGTH = Native.LEANPCS_STATEMENT_LENGTH;
 
     private LeanPq() {}

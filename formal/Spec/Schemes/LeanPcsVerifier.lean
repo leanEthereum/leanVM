@@ -6,15 +6,17 @@ public import Spec.Verifier.Whir
 # The leanPCS verifier
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
-`E^n`. A commitment is a Merkle root and the value of `f` at a point that `n` and the root fix
-(`Commitment`). An opening proof is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of the
-claim and of that value, with four differences:
+`E^n`. A commitment is a Merkle root (`Commitment`). An opening proof is leanVM's WHIR opening
+(`Verifier/Whir.lean`, Annex B) of the claim, with five differences:
 
+* level `0` is at the unique-decoding radius: no out-of-domain sample follows the root, and the
+  claim is opened alone;
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`takeRoot`);
 * after level `0` the levels are leanPCS's own (`ladderShape`), and so are the query counts
   (`queryTable`);
-* each fold challenge follows a proof of work (`foldGrindingTable`);
+* each fold challenge follows a proof of work of its level's bits (`foldGrindingTable`), none at
+  zero bits;
 * the transcript starts from the claim's seed (`claimSeedWith`).
 
 Nothing is proved of leanPCS, and it is not zero knowledge.
@@ -83,20 +85,21 @@ def ladderShape (n : Nat) : List (Nat × Nat) :=
 /-! ## The query counts and the levels -/
 
 /-- The query counts: entry `n - minVariables` for `2^n` words, one count `ω_i` for each level.
-They are the output of a parameter search by leanVM's `thm:rbr` at the target `securityBits`, which
-no proof checks. -/
+They are the output of leanPCS's parameter search at the target `securityBits`, which no proof
+checks: leanVM's `thm:rbr` for the levels after level `0`, and level `0` at the unique-decoding
+radius. -/
 def queryTable : List (List Nat) := [
-  [286, 94], [286, 95, 36], [287, 95, 39], [287, 96, 40], [287, 96, 41], [287, 96, 41],
-  [287, 96, 41, 24], [287, 96, 41, 26], [287, 96, 41, 26], [288, 96, 41, 26], [288, 96, 41, 26],
-  [288, 96, 41, 26, 18], [289, 96, 41, 27, 19], [289, 96, 41, 27, 19], [290, 96, 41, 27, 20],
-  [291, 96, 41, 27, 20], [292, 96, 42, 27, 20, 15]]
+  [345, 94], [345, 95, 36], [345, 95, 39], [345, 96, 40], [345, 96, 41], [345, 96, 41],
+  [345, 96, 41, 24], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26], [345, 96, 41, 26],
+  [345, 96, 41, 26, 18], [345, 96, 41, 27, 19], [345, 96, 41, 27, 19], [345, 96, 41, 27, 20],
+  [345, 96, 41, 27, 20], [345, 96, 42, 27, 20, 15]]
 
 /-- The bits of the proof of work before each fold challenge of a level, indexed as `queryTable`:
 the same search's output. -/
 def foldGrindingTable : List (List Nat) := [
-  [8, 0], [13, 0, 0], [9, 9, 0], [10, 0, 1], [12, 2, 0], [13, 3, 1], [14, 5, 4, 5], [15, 6, 6, 0],
-  [16, 7, 8, 3], [14, 8, 9, 7], [15, 9, 10, 11], [16, 10, 12, 15, 12], [15, 11, 13, 4, 8],
-  [16, 12, 14, 5, 13], [16, 13, 15, 6, 8], [16, 14, 16, 7, 9], [16, 15, 8, 8, 10, 14]]
+  [0, 0], [0, 0, 0], [0, 9, 0], [0, 0, 1], [0, 2, 0], [0, 3, 1], [0, 5, 4, 5], [0, 6, 6, 0],
+  [0, 7, 8, 3], [0, 8, 9, 7], [0, 9, 10, 11], [0, 10, 12, 15, 12], [0, 11, 13, 4, 8],
+  [0, 12, 14, 5, 13], [0, 13, 15, 6, 8], [0, 14, 16, 7, 9], [0, 15, 8, 8, 10, 14]]
 
 /-- One level of the opening proof: a level of leanVM's opening, and its fold grind. -/
 structure Level where
@@ -373,28 +376,23 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevels logN laneFolds evaluateBasis (index + 1) rest s
 
-/-- **The verifier's program of the opening proof** on `levels` of the claim `(point, value)` and of
-the out-of-domain claim `(oodPoint, oodValue)` on `2^n` words, the root of level `0` being
-commitment `0`: a challenge `ε` batches the two claims, the target `value + ε oodValue` and the
-weight `eq(point, ·) + ε eq(oodPoint, ·)`. -/
-def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (oodPoint : List E)
-    (oodValue : E) : VerifierProgram Unit := do
-  let epsilon ← VerifierProgram.sampleChallenge
-  whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
-    (fun x ↦ eqEval point x + epsilon * eqEval oodPoint x) 0 levels
-    ⟨value + epsilon * oodValue, [], []⟩
+/-- **The verifier's program of the opening proof** on `levels` of the claim `(point, value)` on
+`2^n` words, the root of level `0` being commitment `0`: the target `value` and the weight
+`eq(point, ·)`. -/
+def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) :
+    VerifierProgram Unit :=
+  whirLevels n ((levels.head?.map (·.whir.fold)).getD 0) (eqEval point) 0 levels ⟨value, [], []⟩
 
 /-! ## The claim and its bytes -/
 
 /-- The version of the claim's bytes. -/
 def version : Nat := 1
 
-/-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0` and `ood`, the value `f` takes at the point that `n` and the root fix (`oodPointWith`). The
-value aims to select at most one polynomial near the committed oracle. -/
+/-- **A commitment** to `2^n` words: the Merkle root of level `0`. Level `0` aims at the
+unique-decoding radius, so that the root selects at most one polynomial near the committed
+oracle. -/
 structure Commitment where
   root : Digest320
-  ood : E
 
 /-- **A claim**: the multilinear extension of the `2^n` words committed in `commitment` takes
 `value` at `point`, which has `n` coordinates, coordinate `j` going with bit `j` of a word's index,
@@ -415,10 +413,10 @@ def elementOfBytes (bytes : Bytes) : E :=
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, the commitment's root,
-then the elements: the commitment's value, the point and the value. -/
+then the elements: the point and the value. -/
 def Claim.encode (claim : Claim) : Bytes :=
   [version.toUInt8, claim.point.length.toUInt8] ++ digestBytes claim.commitment.root ++
-    (claim.commitment.ood :: claim.point ++ [claim.value]).flatMap elementBytes
+    (claim.point ++ [claim.value]).flatMap elementBytes
 
 /-- **The claim that `bytes` encode**: the claim of a valid size whose bytes (`Claim.encode`)
 are `bytes`, if there is one. -/
@@ -427,8 +425,7 @@ def Claim.decode (bytes : Bytes) : Option Claim := do
   let n := size.toNat
   let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let claim : Claim :=
-    ⟨⟨digestOfBytes root, element 0⟩, (List.range n).map fun j ↦ element (j + 1), element (n + 1)⟩
+  let claim : Claim := ⟨⟨digestOfBytes root⟩, (List.range n).map element, element n⟩
   guard (ValidSize n ∧ claim.encode = bytes)
   pure claim
 
@@ -437,14 +434,6 @@ def Claim.decode (bytes : Bytes) : Option Claim := do
 section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-/-- **The out-of-domain point** of a root, over `π`. Its coordinate `b` is the element of the last
-24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the root and `b`. -/
-def oodPointWith (n : Nat) (root : Digest320) : M (List E) :=
-  (List.range n).mapM fun b ↦ do
-    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
-      [version.toUInt8, n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
-    pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
 
 /-- **The sponge's seed of an opening proof**, over `π`, as leanVM's `spongeSeedWith`: `π` of its
 seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
@@ -458,13 +447,11 @@ if it rejects: it runs `verifyWhir` from `claimSeedWith`, and every byte of the 
 read. -/
 def verifyReadWith (claim : Claim) (proof : Proof) : M (Option Read) :=
   let n := claim.point.length
-  let commitment := claim.commitment
   match ladder n with
   | some levels@(first :: _) => do
-    let oodPoint ← oodPointWith π n commitment.root
     let seed ← claimSeedWith π claim
-    let program := verifyWhir levels n claim.point claim.value oodPoint commitment.ood
-    let roots := [(commitment.root, levelHeight n first.whir, lanes, lanes)]
+    let program := verifyWhir levels n claim.point claim.value
+    let roots := [(claim.commitment.root, levelHeight n first.whir, lanes, lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (_, s) => pure (if s.proof.isEmpty then some s.read else none)
     | none => pure none

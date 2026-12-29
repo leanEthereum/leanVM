@@ -186,7 +186,7 @@ if err != nil {
     log.Fatal(err)
 }
 defer committed.Close()
-commitment, err := committed.Commitment() // 64 bytes, available before the point is chosen
+commitment, err := committed.Commitment() // 40 bytes, available before the point is chosen
 if err != nil {
     log.Fatal(err)
 }

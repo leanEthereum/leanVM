@@ -31,7 +31,7 @@ public section
 map. -/
 theorem callees_of {rd : Reader} {C : CallRel} {V : FrameMap} (hU : UnfoldsV rd C V)
     (hle : CallRel.Le C (coreProgram.Rel rd)) : Callees rd C V where
-  claim := fun _ _ _ _ _ _ hc ↦ lean_pcs_claim_sound (hle _ _ _ hc)
+  claim := fun _ _ _ _ _ hc ↦ lean_pcs_claim_sound (hle _ _ _ hc)
   statement := fun _ _ _ _ hc ↦ lean_pcs_statement_sound (hle _ _ _ hc)
   tree := fun _ _ h16 h32 hi ↦ treeSoundW h16 h32 hi hU hle (lean_pcs_queries_soundW h16 h32 hi hU hle)
   shape := fun i hi _ _ hc ↦ lean_pcs_shape_sound hi (by

@@ -83,7 +83,7 @@ theorem statement_eq {claims : List Bytes} (h1 : 1 ≤ claims.length)
   generalize h40 statementTag (statementInput (claims.map (h40 claimTag))) = x
   rfl
 
-/-! ## The claim: its bytes, its hashes, its out-of-domain point -/
+/-! ## The claim: its bytes and its hashes -/
 
 /-- A piece of at most eight bytes as a word of `K`, its first byte the lowest. -/
 def bytePiece (bs : Bytes) : E := ofK (K.ofLane (littleEndianLane bs 0))
@@ -109,12 +109,11 @@ def MeaningClaimHashes (b : Bytes) : List E → Prop
   | _ => False
 
 /-- **What `lean_pcs_claim` establishes of the claim `claim`**, of `2^n` words: its record at
-`crec`, its point at `point` and the commitment's out-of-domain point at `oodp`. -/
-structure ClaimOut (rd : Reader) (n : ℕ) (point oodp crec : E) (claim : LeanPcs.Claim) : Prop where
+`crec` and its point at `point`. -/
+structure ClaimOut (rd : Reader) (n : ℕ) (point crec : E) (claim : LeanPcs.Claim) : Prop where
   size : claim.point.length = n
   record : ClaimRecAt rd crec (claimRecOf claim)
   point : ReadsAt rd point claim.point
-  oodPoint : ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
 
 /-! ## The shape and one opening proof -/
 

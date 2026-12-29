@@ -530,27 +530,19 @@ theorem levels_inv {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
 
 /-! ## The whole opening proof -/
 
-/-- The sponge the verifier of an opening proof starts from: the claim's seed, nothing waiting. -/
-def openSeedFs (claim : LeanPcs.Claim) : Fs :=
-  ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩
-
 /-- **An accepted opening proof is a chain of accepted levels**: where the honest prover reads the
 opening proof `proof` of the claim `claim`, of `2^n` words, the size is leanPCS's and the levels are
-accepted in a chain from the sponge after the seed's first challenge `ε`, the claim
-`value + ε · oodValue` and the commitment's root. The scalars and the openings read are the levels',
-in order, and the terminal's equation holds of the guest's words. -/
+accepted in a chain from the claim's seed, its value and the commitment's root. The scalars and the
+openings read are the levels', in order, and the terminal's equation holds of the guest's words. -/
 theorem open_inv {n : ℕ} {claim : LeanPcs.Claim} {proof : Proof} {read : LeanPcs.Read}
     (h : LeanVM.Guest.Prover.leanPcsRead claim.encode proof = some (n, read)) :
     16 ≤ n ∧ n ≤ 32 ∧ ∃ (Hs : List LevelHonest) (F : FinalHonest),
-      ChainC n 0 (openSeedFs claim).squeeze.2.state
-        (claim.value + (openSeedFs claim).squeeze.1 * claim.commitment.ood)
-        claim.commitment.root Hs F ∧
+      ChainC n 0 (claimSeedWith (M := Id) keccakF1600 claim) claim.value claim.commitment.root Hs
+        F ∧
       read.scalars = chainWords n 0 Hs ++ F.words n ∧
       read.openings = Hs.map (·.openings) ++ [F.openings] ∧
       (gluedTerms n (F.data n) 0 (chainData n 0 Hs) +
-          batchedWeight claim.point
-            (oodPointWith (M := Id) keccakF1600 n claim.commitment.root)
-            (openSeedFs claim).squeeze.1
+          eqEval claim.point
             ((tailPoint (chainData n 0 Hs) (F.data n)).drop (levelFold 0) ++
               (tailPoint (chainData n 0 Hs) (F.data n)).take (levelFold 0))) *
         multilinearEval F.fold F.tail =
@@ -564,62 +556,38 @@ theorem open_inv {n : ℕ} {claim : LeanPcs.Claim} {proof : Proof} {read : LeanP
   have hle : first :: rest = levelsOf n := Option.some.inj (hl.symm.trans (ladder_eq h16 h32))
   have h0 := levelsOf_drop (n := n) (i := 0) (by omega)
   rw [List.drop_zero] at h0
-  obtain ⟨read', epsilon, opened, sponge, roots, hread', hrun, hacc⟩ :=
+  obtain ⟨read', opened, sponge, roots, hread', hrun, hacc⟩ :=
     LeanPcs.runTyped_of_verifyReadWith keccakF1600 hsz hl hv
   obtain rfl : read' = read := Option.some.inj (hread'.symm.trans hread)
   obtain rfl : first = levelAt n 0 := by
     rw [h0] at hle
     exact (List.cons.inj hle).1
   rw [hle] at hrun
-  -- the program
   have hfold : (((levelsOf n).head?.map (·.whir.fold)).getD 0) = levelFold 0 := by
     rw [h0]
     rfl
-  have hprog : whirOpen (levelsOf n) n claim'.value claim'.commitment.ood =
-      VerifierProgram.sampleChallenge.bind fun epsilon ↦
-        (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
-          ⟨claim'.value + epsilon * claim'.commitment.ood, [], []⟩).bind fun opened ↦
-            .ret (epsilon, opened) := by
-    rw [List.drop_zero, ← hfold]
-    rfl
-  have hrun' : runLeanPcs (whirOpen (levelsOf n) n claim'.value claim'.commitment.ood)
+  have hrun' : runLeanPcs (whirLevelsOpen n (levelFold 0) 0 ((levelsOf n).drop 0)
+        ⟨claim'.value, [], []⟩)
       ⟨⟨claimSeedWith (M := Id) keccakF1600 claim', [], none⟩, read'.scalars,
         read'.openings, openRoots n claim'.commitment (levelAt n 0)⟩ =
-      some ((epsilon, opened), ⟨sponge, [], [], roots⟩) := hrun
-  rw [hprog] at hrun'
-  obtain ⟨eps, st1, hs1, hrest⟩ := runLeanPcs_bind_some hrun'
-  -- the first challenge
-  obtain ⟨sp1, hc1, hr1⟩ := RunsTo.of_b1 spongeOnly_sampleChallenge
-    (runsTo_sampleE (openSeedFs claim'))
-    (openRoots n claim'.commitment (levelAt n 0))
-    ⟨claimSeedWith (M := Id) keccakF1600 claim', [], none⟩ ⟨rfl, rfl, rfl⟩
-    read'.scalars read'.openings
-  rw [List.nil_append, List.nil_append] at hr1
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hs1.symm.trans hr1))
-  -- the levels
-  obtain ⟨opened', st2, hlev, hret⟩ := runLeanPcs_bind_some hrest
-  have hret' : (((openSeedFs claim').squeeze.1, opened'), st2) =
-      ((epsilon, opened), (⟨sponge, [], [], roots⟩ : LeanPcs.TypedState)) := Option.some.inj hret
-  obtain ⟨hp, rfl⟩ := Prod.mk.inj hret'
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj hp
+      some (opened, ⟨sponge, [], [], roots⟩) := by
+    rw [List.drop_zero, ← hfold]
+    exact hrun
+  have hc0 : (⟨claimSeedWith (M := Id) keccakF1600 claim', []⟩ : Fs).Carries
+      ⟨claimSeedWith (M := Id) keccakF1600 claim', [], none⟩ := ⟨rfl, rfl, rfl⟩
   obtain ⟨Hs, F, hch, hxs, hos, hres, hpt, hin, htg⟩ := levels_inv h16 h32 (levelCount n - 1) 0
-    (by omega)
-    ⟨claim'.value + (openSeedFs claim').squeeze.1 * claim'.commitment.ood, [], []⟩
-    (openSeedFs claim').squeeze.2.state sp1 hc1 read'.scalars read'.openings _
-    claim'.commitment.root (by rw [openRoots_eq]; rfl) (by rw [openRoots_eq]; rfl)
+    (by omega) ⟨claim'.value, [], []⟩ _ _ hc0 read'.scalars read'.openings _
+    claim'.commitment.root (by rw [openRoots_eq]; rfl)
+    (by rw [openRoots_eq]; rfl)
     (by
       show 0 + levelFold 0 + levelVars n 0 = n
       rw [levelVars_zero]
       have : levelFold 0 ≤ 16 := by decide
       omega)
-    hagree
-    (claim'.value + (openSeedFs claim').squeeze.1 * claim'.commitment.ood) opened' _
-    hlev
+    hagree claim'.value opened _ hrun'
   refine ⟨Hs, F, hch, hxs.trans (List.append_nil _), hos.trans (List.append_nil _), ?_, hagree⟩
-  have hacc' : (opened'.inner + batchedWeight claim'.point
-      (oodPointWith (M := Id) keccakF1600 n claim'.commitment.root)
-      (openSeedFs claim').squeeze.1 opened'.point) * opened'.residual =
-      opened'.target := hacc
+  have hacc' : (opened.inner + eqEval claim'.point opened.point) * opened.residual =
+      opened.target := hacc
   rw [hin, hpt, hres, htg] at hacc'
   dsimp only at hacc'
   rw [sub_self, zero_mul, add_zero, List.nil_append,

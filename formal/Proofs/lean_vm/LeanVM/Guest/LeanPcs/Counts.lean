@@ -251,19 +251,19 @@ def openQueriesCheck (n : ℕ) : Bool :=
 private theorem openQueriesCheck_all : sizes.all openQueriesCheck = true := by decide +kernel
 
 private theorem openScalarsCheck_all :
-    sizes.all (fun n ↦ decide (openScalars n ≤ 137)) = true := by decide +kernel
+    sizes.all (fun n ↦ decide (openScalars n ≤ 131)) = true := by decide +kernel
 
-/-- **An opening proof of `2^n` words reads at most `137` scalars**, for `16 ≤ n ≤ 32`. -/
-theorem openScalars_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openScalars n ≤ 137 :=
+/-- **An opening proof of `2^n` words reads at most `131` scalars**, for `16 ≤ n ≤ 32`. -/
+theorem openScalars_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openScalars n ≤ 131 :=
   of_decide_eq_true (List.all_eq_true.mp openScalarsCheck_all n (mem_sizes h16 h32))
 
 /-- **What a typed run of the opening proof of `2^n` words takes**: `openScalars n` scalars and
 `levelCount n` phases, phase `i` of `levelQueries n i` openings, each a leaf of `levelWidth i` words
 and a path of `levelDepth n i` siblings at a position below `2^(levelDepth n i)`. -/
 theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakState) {n : ℕ}
-    (h16 : 16 ≤ n) (h32 : n ≤ 32) {value oodValue : E} {sponge : Sponge} {root : Digest320}
-    {xs : List E} {os : List (List Opening)} {a : E × WhirEnd} {st' : TypedState}
-    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value oodValue)
+    (h16 : 16 ≤ n) (h32 : n ≤ 32) {value : E} {sponge : Sponge} {root : Digest320}
+    {xs : List E} {os : List (List Opening)} {a : WhirEnd} {st' : TypedState}
+    (hrun : runTyped (m := Id) H F (whirOpen (levelsOf n) n value)
       ⟨sponge, xs, os, [(root, levelDepth n 0, 64, 64)]⟩ = some (a, st')) :
     xs.length = openScalars n + st'.stream.length ∧
       ∃ used : List (List Opening), os = used ++ st'.openings ∧ used.length = levelCount n ∧
@@ -271,7 +271,7 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
           ∀ o ∈ used[i], o.leaf.length = levelWidth i ∧ o.path.length = levelDepth n i ∧
             o.leafIndex < 2 ^ levelDepth n i := by
   obtain ⟨h1, used, h2, h3⟩ := reads_of_fits H F _ _ _ _ _ _ hrun
-    (fits_typedHist H F (skel_whirOpen (levelsOf n) n value oodValue []) hrun)
+    (fits_typedHist H F (skel_whirOpen (levelsOf n) n value []) hrun)
   have hcheck := List.all_eq_true.mp openQueriesCheck_all n (mem_sizes h16 h32)
   rw [openQueriesCheck, Bool.and_eq_true, decide_eq_true_eq] at hcheck
   obtain ⟨hok, hmap⟩ := hcheck
@@ -306,10 +306,10 @@ theorem whirOpen_reads (H : Bytes → Digest320) (F : KeccakState → KeccakStat
 def openQueryCount (n : ℕ) : ℕ := ((List.range (levelCount n)).map (levelQueries n)).sum
 
 private theorem openQueryCountCheck_all :
-    sizes.all (fun n ↦ decide (openQueryCount n ≤ 492)) = true := by decide +kernel
+    sizes.all (fun n ↦ decide (openQueryCount n ≤ 545)) = true := by decide +kernel
 
-/-- **An opening proof of `2^n` words has at most `492` queries**, for `16 ≤ n ≤ 32`. -/
-theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 492 :=
+/-- **An opening proof of `2^n` words has at most `545` queries**, for `16 ≤ n ≤ 32`. -/
+theorem openQueryCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) : openQueryCount n ≤ 545 :=
   of_decide_eq_true (List.all_eq_true.mp openQueryCountCheck_all n (mem_sizes h16 h32))
 
 end LeanPcs

@@ -1,7 +1,7 @@
 """`lean_pcs_claim_opening_proof`'s contract (`sigc.py`): `lean_pcs_claim_opening_proof(hl, tabs)`, one claim's bytes and hashes
 (`lean_pcs_claim`) and its opening (`lean_pcs_open`): the window and split tables read at `tabs`, as the opening's levels read
-them (`fn/lean_pcs_level.py`'s `tabs`); the claim hash's five cells written at `hl`. The claim's point and its
-out-of-domain point, which `lean_pcs_open` reads as runs, are `lean_pcs_claim`'s guarantees."""
+them (`fn/lean_pcs_level.py`'s `tabs`); the claim hash's five cells written at `hl`. The claim's point, which
+`lean_pcs_open` reads as a run, is `lean_pcs_claim`'s guarantee."""
 import fnrules
 from sigseed import cell, sig
 

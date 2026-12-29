@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenLay
 
-  `lean_pcs_open`'s ten callees on an accepted opening proof: the words each reads of its caller,
+  `lean_pcs_open`'s eight callees on an accepted opening proof: the words each reads of its caller,
   and each complete with a demand by a tree of the callees' predicate.
 -/
 
@@ -19,8 +19,8 @@ public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 /-!
 # `lean_pcs_open`'s callees on an accepted opening proof
 
-`lean_pcs_open` allocates seven buffers and makes ten calls. `kidsO_dem`: on the words of an
-accepted opening proof (`OpenDat`, `OpenDat.Facts`), with the function's words at `OpenAdr`, its ten
+`lean_pcs_open` allocates seven buffers and makes eight calls. `kidsO_dem`: on the words of an
+accepted opening proof (`OpenDat`, `OpenDat.Facts`), with the function's words at `OpenAdr`, its eight
 callees (`kidsO`) are complete with a demand, by trees of `OpenKidT`, within the bounds of
 `openShp`'s kids. The final level and the second loop read the levels' addresses from the layouts
 the levels returned, by position.
@@ -45,32 +45,26 @@ variable {cert : FnId → V → ℕ}
 /-- The stream's cursor at level `k` of an opening proof for `2^n` words. -/
 abbrev openCur (n k : ℕ) : ℕ := ((List.range' 0 k).map (levelWordsLen n)).sum
 
-/-- **The honest words of an accepted opening proof**: its levels, the claim's point, the
-out-of-domain point, the batching challenge, the seeds of the second and fourth eq chains, and the
-buffers' words. -/
+/-- **The honest words of an accepted opening proof**: its levels, the claim's point, the seed of
+the second eq chain, and the buffers' words. -/
 structure OpenDat where
   H0 : LevelHonest
   Hs : List LevelHonest
   F : FinalHonest
   point : List E
-  oodp : List E
-  eps : E
   r0 : E
-  r2 : E
   shape : List E
   stream : List E
   pt : List E
   acc : List E
   eqc : List E
 
-/-- **Where `lean_pcs_open`'s words lie**: the tables, the claim's record, its point and the
-out-of-domain point in the caller's memory, the first buffer, and the run of the seed's second
-permutation in the frame. -/
+/-- **Where `lean_pcs_open`'s words lie**: the tables, the claim's record and its point in the
+caller's memory, the first buffer, and the run of the seed's permutation in the frame. -/
 structure OpenAdr where
   sqE : ℕ
   crecE : ℕ
   pointE : ℕ
-  oodpE : ℕ
   b : ℕ
   fsE : ℕ
 
@@ -98,7 +92,7 @@ end OpenAdr
 /-- The sizes of `lean_pcs_open`'s seven buffers. -/
 def openSizes : List ℕ :=
   [leanPcsHead + leanPcsLs * leanPcsMaxLevels, leanPcsStreamCap, leanPcsMaxVars, leanPcsMaxVars,
-    leanPcsLv * (leanPcsMaxLevels + 1), 2 * leanPcsMaxLevels, 4 * (leanPcsMaxVars + 1)]
+    leanPcsLv * (leanPcsMaxLevels + 1), 2 * leanPcsMaxLevels, 2 * (leanPcsMaxVars + 1)]
 
 theorem bases_openSizes (A : OpenAdr) :
     bases A.b openSizes = [A.b, A.streamE, A.ptE, A.pt1E, A.chainE, A.accE, A.eqcE] := rfl
@@ -124,7 +118,7 @@ abbrev lastH : LevelHonest := D.levels[D.Hs.length]'(Nat.lt_succ_self _)
 
 /-- **What the honest words satisfy**, for `2^n` words: the buffers' lengths, the shape record, the
 slices of the stream and of the closing point each level reads, what `lean_pcs_glued` asks at each
-level, the running claims of `acc`, the four eq chains, the final level's start, and the terminal's
+level, the running claims of `acc`, the two eq chains, the final level's start, and the terminal's
 equation. -/
 structure Facts (n : ℕ) : Prop where
   count : D.Hs.length + 2 = levelCount n
@@ -132,9 +126,8 @@ structure Facts (n : ℕ) : Prop where
   stream_len : D.stream.length = leanPcsStreamCap
   pt_len : D.pt.length = n
   acc_len : D.acc.length = 2 * (D.Hs.length + 2)
-  eqc_len : D.eqc.length = 4 * (leanPcsMaxVars + 1)
+  eqc_len : D.eqc.length = 2 * (leanPcsMaxVars + 1)
   point_len : D.point.length = n
-  oodp_len : D.oodp.length = n
   shape_at : ∀ (rd : Reader) (p : E), ReadsAt rd p D.shape → ShapeAt rd p n
   sh_mid : D.shape.getD shMid 0 = gen ^ (levelCount n - 2)
   sh_yr : D.shape.getD shYr 0 = gen ^ (residualVars n - 1)
@@ -188,19 +181,13 @@ structure Facts (n : ℕ) : Prop where
   eq0 : SubAt D.eqc 0 (eqPrefixW 1 (D.point.take (n - leanPcsFold0)) (D.pt1.drop leanPcsFold0))
   eq1 : SubAt D.eqc (leanPcsMaxVars + 1)
     (eqPrefixW D.r0 (D.point.drop (n - leanPcsFold0)) (D.pt1.take leanPcsFold0))
-  eq2 : SubAt D.eqc (2 * (leanPcsMaxVars + 1))
-    (eqPrefixW D.eps (D.oodp.take (n - leanPcsFold0)) (D.pt1.drop leanPcsFold0))
-  eq3 : SubAt D.eqc (3 * (leanPcsMaxVars + 1))
-    (eqPrefixW D.r2 (D.oodp.drop (n - leanPcsFold0)) (D.pt1.take leanPcsFold0))
   eq_r0 : D.eqc.getD (n - leanPcsFold0) 0 = D.r0
-  eq_r2 : D.eqc.getD (2 * (leanPcsMaxVars + 1) + (n - leanPcsFold0)) 0 = D.r2
   fin_S : D.F.S = D.lastH.S6 (levelVars n D.Hs.length) (levelSqueezes n D.Hs.length)
   fin_claim : D.F.claim = D.lastH.claim1 +
     D.lastH.lam (levelVars n D.Hs.length) (levelSqueezes n D.Hs.length) * D.lastH.y0
   fin_root : rootScalars D.F.root = (D.lastH.x0, D.lastH.x1)
-  terminal : (D.acc.getD (2 * D.levels.length) 0 + D.eqc.getD (leanPcsMaxVars + 1 + leanPcsFold0) 0 +
-      D.eqc.getD (3 * (leanPcsMaxVars + 1) + leanPcsFold0) 0) * multilinearEval D.F.fold D.F.tail =
-    D.acc.getD (2 * D.levels.length + 1) 0
+  terminal : (D.acc.getD (2 * D.levels.length) 0 + D.eqc.getD (leanPcsMaxVars + 1 + leanPcsFold0) 0) *
+      multilinearEval D.F.fold D.F.tail = D.acc.getD (2 * D.levels.length + 1) 0
 
 /-! ## The callees' layouts -/
 
@@ -287,23 +274,11 @@ def linEq1 : Layout :=
   [(A.eqcE + (leanPcsMaxVars + 1), eqPrefixW D.r0 (D.point.drop (n - leanPcsFold0)) (D.pt1.take leanPcsFold0)),
     (A.pointE, D.point), (A.pt1E, D.pt1)]
 
-/-- The out-of-domain point's first eq chain's. -/
-def linEq2 : Layout :=
-  [(A.eqcE + 2 * (leanPcsMaxVars + 1),
-      eqPrefixW D.eps (D.oodp.take (n - leanPcsFold0)) (D.pt1.drop leanPcsFold0)),
-    (A.oodpE, D.oodp), (A.pt1E, D.pt1)]
-
-/-- The out-of-domain point's second eq chain's. -/
-def linEq3 : Layout :=
-  [(A.eqcE + 3 * (leanPcsMaxVars + 1),
-      eqPrefixW D.r2 (D.oodp.drop (n - leanPcsFold0)) (D.pt1.take leanPcsFold0)),
-    (A.oodpE, D.oodp), (A.pt1E, D.pt1)]
-
 /-! ## The callees -/
 
-/-- **`lean_pcs_open`'s ten callees**, in call order: the shape record, level `0`, the first loop
-(entered when a level lies between the first and the final one), the final level, the second loop,
-`plus_one_run`, and the four eq chains. -/
+/-- **`lean_pcs_open`'s eight callees**, in call order: the shape record, level `0`, the first loop
+(entered when a level lies between the first and the final one), the final level, `plus_one_run`,
+the second loop, and the two eq chains. -/
 def kidsO (cert : FnId → V → ℕ) : List KidO :=
   [⟨shapeFns.getD (n - leanPcsMinVars) 0, true, fun _ ↦ [ptr A.b], fun _ _ _ ↦ D.linShape A,
       fun _ ↦ KidOut [0] 0⟩,
@@ -333,15 +308,7 @@ def kidsO (cert : FnId → V → ℕ) : List KidO :=
     ⟨fn_idx% «eq_prefix_chain», true,
       fun _ ↦ [ptr (A.eqcE + (leanPcsMaxVars + 1)), D.r0, ptr (A.pointE + (n - leanPcsFold0)),
         ptr A.pt1E, gen ^ leanPcsFold0],
-      fun _ _ _ ↦ D.linEq1 A n, fun _ ↦ KidOut [] 0⟩,
-    ⟨fn_idx% «eq_prefix_chain», true,
-      fun _ ↦ [ptr (A.eqcE + 2 * (leanPcsMaxVars + 1)), D.eps, ptr A.oodpE,
-        ptr (A.pt1E + leanPcsFold0), gen ^ (n - leanPcsFold0)],
-      fun _ _ _ ↦ D.linEq2 A n, fun _ ↦ KidOut [] 0⟩,
-    ⟨fn_idx% «eq_prefix_chain», true,
-      fun _ ↦ [ptr (A.eqcE + 3 * (leanPcsMaxVars + 1)), D.r2, ptr (A.oodpE + (n - leanPcsFold0)),
-        ptr A.pt1E, gen ^ leanPcsFold0],
-      fun _ _ _ ↦ D.linEq3 A n, fun _ ↦ KidOut [] 0⟩]
+      fun _ _ _ ↦ D.linEq1 A n, fun _ ↦ KidOut [] 0⟩]
 
 end OpenDat
 
@@ -368,7 +335,7 @@ theorem readsAt_ptr_take {rd : Reader} {a : ℕ} {xs : List E} (h : ReadsAt rd (
   readsAt_run (k := 0) h fun j hj ↦ by
     rw [List.getElem_take, Nat.zero_add, List.getElem?_eq_getElem]
 
-/-- **One of the four eq chains, placed**: on a layout holding the chain's cells at `b`, the
+/-- **An eq chain, placed**: on a layout holding the chain's cells at `b`, the
 point `p` at `pE` and the closing point's `1 +` at `qE`, over the `m` coordinates `as` of `p` from
 `i` and `bs` of `q` from `j`. -/
 theorem eqChain_kid {b pE qE i j m : ℕ} {s : E} {p q as bs : List E} {Lin : Layout}
@@ -419,7 +386,7 @@ theorem openKid_of {ops : List (List LeanPcs.Opening)} (j : ℕ) {Lin : ℕ → 
       (OpenKidT n ops) v :=
   kidDem_of_placed h hv fun _ _ hn hp ↦ ⟨j, hn, hp⟩
 
-/-- **`lean_pcs_open`'s ten callees are complete**, each within its shape's words, by trees of
+/-- **`lean_pcs_open`'s eight callees are complete**, each within its shape's words, by trees of
 `OpenKidT`: from the levels' and the final level's placed statements, on the chain of the levels
 after the first. -/
 theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n)
@@ -428,7 +395,7 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
     (hch : ChainC n 1 (D.H0.S6 (levelVars n 0) (levelSqueezes n 0))
       (D.H0.claim1 + D.H0.lam (levelVars n 0) (levelSqueezes n 0) * D.H0.y0)
       (rootOfScalars (D.H0.x0, D.H0.x1)) D.Hs D.F)
-    (hx1 : D.H0.x1.c2 = 0) {v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 : ℕ}
+    (hx1 : D.H0.x1.c2 = 0) {v0 v1 v2 v3 v4 v5 v6 v7 : ℕ}
     (h0 : (armShp leanPcsShapeArms (n - leanPcsMinVars) []).eval true wcertOf Deployed.fs = some v0)
     (h1 : (levelShp n 0).eval true wcertOf Deployed.fs = some v1)
     (h2 : (levelsShp n (levelCount n - 2) 1).eval true wcertOf Deployed.fs = some v2)
@@ -436,19 +403,16 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
     (h4 : (armShp leanPcsPlusOneArms (n - leanPcsMinVars) []).eval true wcertOf Deployed.fs = some v4)
     (h5 : (gluedsShp n (levelCount n - 1) 0).eval true wcertOf Deployed.fs = some v5)
     (h6 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v6)
-    (h7 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v7)
-    (h8 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v8)
-    (h9 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v9) :
+    (h7 : (Shp.leaf fn_idx% «eq_prefix_chain» []).eval true wcertOf Deployed.fs = some v7) :
     KidsDemO Deployed.fs cert 16 (OpenKidT n D.ops) (D.kidsO A n cert)
-      [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9] := by
+      [v0, v1, v2, v3, v4, v5, v6, v7] := by
   have hL := hF.count
   have h6' : leanPcsFold0 = 6 := rfl
   have hpl := hF.pt_len
   have hp1 : D.pt1.length = n := by rw [List.length_map, hpl]
   rw [kidsO]
   refine ⟨fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun ht ps os ds ↦ ?_, fun _ ps os ds ↦ ?_,
-    fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_,
-    fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, trivial⟩
+    fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, fun _ ps os ds ↦ ?_, trivial⟩
   · -- the shape record
     have h := lean_pcs_shape_placed (cert := cert) h16 h32 A.b (D.linShape A)
       (fun rd _ hM ↦ hF.shape_at rd _ (hM _ List.mem_cons_self))
@@ -554,22 +518,6 @@ theorem kidsO_dem (hR : B1.VerifySub.DeployedRuns cert) (h16 : 16 ≤ n) (h32 : 
       List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
     exact openKid_of 7 (fun _ ↦ h) h7
-  · -- the out-of-domain point's first eq chain
-    have h := eqChain_kid (cert := cert) (b := A.eqcE + 2 * (leanPcsMaxVars + 1)) (s := D.eps) (pE := A.oodpE)
-      (qE := A.pt1E) (i := 0) (j := leanPcsFold0) (m := n - leanPcsFold0) (p := D.oodp) (q := D.pt1)
-      (Lin := D.linEq2 A n) (by omega) (by rw [hF.oodp_len]; omega) (by rw [hp1]; omega) rfl
-      (List.take_of_length_le (by rw [List.length_drop, hp1]))
-      List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
-      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 8 (fun _ ↦ h) h8
-  · -- its second
-    have h := eqChain_kid (cert := cert) (b := A.eqcE + 3 * (leanPcsMaxVars + 1)) (s := D.r2) (pE := A.oodpE)
-      (qE := A.pt1E) (i := n - leanPcsFold0) (j := 0) (m := leanPcsFold0) (p := D.oodp) (q := D.pt1)
-      (Lin := D.linEq3 A n) (by omega) (by rw [hF.oodp_len]; omega) (by rw [hp1]; omega)
-      (List.take_of_length_le (by rw [List.length_drop, hF.oodp_len]; omega)) rfl
-      List.mem_cons_self (List.mem_cons_of_mem _ List.mem_cons_self)
-      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-    exact openKid_of 9 (fun _ ↦ h) h9
 
 end OpenDat
 

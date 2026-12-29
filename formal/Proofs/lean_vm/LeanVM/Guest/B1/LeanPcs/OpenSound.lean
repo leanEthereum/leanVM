@@ -88,7 +88,7 @@ theorem prefixProd_eqEval (seed : E) (as xs : List E) (h : as.length = xs.length
 theorem OpenRun.length_xs {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
     xs.length = openScalars n := by
-  obtain ⟨epsilon, opened, s', roots', hrun, -⟩ := h.runs
+  obtain ⟨opened, s', roots', hrun, -⟩ := h.runs
   obtain ⟨sp', -, hr⟩ := hrun
     ⟨claimSeedWith (M := Id) keccakF1600 claim, [], none⟩ ⟨rfl, rfl, rfl⟩ [] []
   rw [List.append_nil, List.append_nil, openRoots_eq] at hr
@@ -105,22 +105,18 @@ theorem permOf_seed (d : Digest320) :
   exact congrArg keccakF1600 (congrArg (stateOfCells · false) (funext fun c ↦ by
     fin_cases c <;> rfl))
 
-/-- **`lean_pcs_open`'s sponge**: for the seed `seed` at the claim's record, the batching challenge
-is the first challenge of the sponge seeded by it, and the pointer names the sponge after it. -/
+/-- **`lean_pcs_open`'s sponge**: for the seed `seed` at the claim's record, the pointer names the
+sponge the seed starts. -/
 theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed : Digest320}
-    (hseed : ReadsAt rd (σ oCrec * gen ^ 7) (digestEven seed))
+    (hseed : ReadsAt rd (σ oCrec * gen ^ 6) (digestEven seed))
     (h : Stmt.HoldsList C rd σ openSeed next kret) :
-    σ oEps = (⟨keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
-        #v[seed[4], 0, 0, 0]), []⟩ : Fs).squeeze.1 ∧
-      PtrOf rd (σ oSePtr) (⟨keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
-        #v[seed[4], 0, 0, 0]), []⟩ : Fs).squeeze.2.state ∧ next := by
-  rw [openSeed, holdsList_append, holdsList_append] at h
-  simp only [holds_challengeT, permA, addrT, Stmt.HoldsList, Stmt.Holds] at h
-  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, cZero3, hk1, hk2, hch, haddr,
-    hnext⟩ := h
+    PtrOf rd (σ oSpPtr) (keccakF1600 (Compile.seedInput #v[seed[0], seed[1], seed[2], seed[3]]
+        #v[seed[4], 0, 0, 0])) ∧ next := by
+  simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds] at h
+  obtain ⟨lSeed0, lSeed1, lSeed2, -, cZero0, cZero1, cZero2, cZero3, hk1, haddr, hnext⟩ := h
   simp only [Atom.Holds] at lSeed0 lSeed1 lSeed2 cZero0 cZero1 cZero2 cZero3
   have hlen : (digestEven seed).length = 3 := by simp [digestEven]
-  have hd : ∀ k (hk : k < 3) (w : E), LoadHolds rd (σ oCrec) (7 + k) w →
+  have hd : ∀ k (hk : k < 3) (w : E), LoadHolds rd (σ oCrec) (6 + k) w →
       w = (digestEven seed)[k]'(by rw [hlen]; exact hk) := fun k hk w hw ↦ by
     have := hseed k (by rw [hlen]; exact hk)
     rw [loadHolds_mul_gen_pow] at this
@@ -140,37 +136,24 @@ theorem openSeed_sound {σ : Val} {next : Prop} {kret : List E → Prop} {seed :
   have r1 : RunOf σ (vRun (val% «lean_pcs_open» "sp") 13) (keccakF1600 (Compile.seedInput
       #v[seed[0], seed[1], seed[2], seed[3]] #v[seed[4], 0, 0, 0])) :=
     runOf_of_holds (by simp) fun c ↦ by rw [hp1 c, hins, permOf_seed]
-  have hk2' : Stmt.HoldsList C rd σ
-      [permA ([oZero, oZero, oZero, oZero, oZero, oZero2, oZero3, oZero4] ++
-          vRun (val% «lean_pcs_open» "sp" + 8) 5) (vRun (val% «lean_pcs_open» "se") 13)
-        (val% «lean_pcs_open» "zero")] True fun _ ↦ True := by
-    simpa only [permA, Stmt.HoldsList, Stmt.Holds, and_true] using hk2
-  have r2 := Tables.perm_next_of (pend := [])
-    (rate := [oZero, oZero, oZero, oZero, oZero, oZero2, oZero3, oZero4])
-    (by simp [VerifySub.rateOf_nil, cZero0, cZero1, cZero2, cZero3]) r1
-    (Tables.permHolds_of (by simp) hk2').1
-  exact ⟨Tables.runOf_challenge r2 hch, (addrT_stateAt (by simp) haddr r2).ptrOf, hnext⟩
+  exact ⟨(addrT_stateAt (by simp) haddr r1).ptrOf, hnext⟩
 
-/-- **Level `0`'s start lies at the chain**: the sponge's pointer, the stream, the claim
-`value + ε · oodValue` and the commitment's root. -/
-theorem openRecord_sound {σ : Val} {next : Prop} {kret : List E → Prop} {c : ClaimRec} {eps : E}
-    (hrec : ClaimRecAt rd (σ oCrec) c) (heps : σ oEps = eps)
-    (h : Stmt.HoldsList C rd σ openRecord next kret) :
-    LevelStartAt rd (σ oChain)
-        ⟨σ oSePtr, σ oStream, c.value + eps * c.oodValue, c.root⟩ ∧
-      next := by
+/-- **Level `0`'s start lies at the chain**: the sponge's pointer, the stream, the claim's value
+and the commitment's root. -/
+theorem openRecord_sound {σ : Val} {next : Prop} {kret : List E → Prop} {c : ClaimRec}
+    (hrec : ClaimRecAt rd (σ oCrec) c) (h : Stmt.HoldsList C rd σ openRecord next kret) :
+    LevelStartAt rd (σ oChain) ⟨σ oSpPtr, σ oStream, c.value, c.root⟩ ∧ next := by
   simp only [openRecord, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨sFs, sStream, lValue, lOod, mOod, aClaim, sClaim, lRoot0, cY, lRoot1, mRoot1, aRoot01,
-    cYY, lRoot2, mRoot2, aRootLo, sRootLo, lRoot3, cY', lRoot4, mRoot4, aRootHi, sRootHi,
-    hnext⟩ := h
-  obtain ⟨hroot, hood, hval, -, -⟩ := hrec.parts
+  obtain ⟨sFs, sStream, lValue, sClaim, lRoot0, cY, lRoot1, mRoot1, aRoot01, cYY, lRoot2, mRoot2,
+    aRootLo, sRootLo, lRoot3, cY', lRoot4, mRoot4, aRootHi, sRootHi, hnext⟩ := h
+  obtain ⟨hroot, hval, -, -⟩ := hrec.parts
   have hr : ∀ k (hk : k < 5) (w : E), LoadHolds rd (σ oCrec) k w →
       w = ofK (K.ofLane c.root[k]) := fun k hk w hw ↦ by
     have := hroot k (by simpa [digestLanes] using hk)
     have h2 := loadHolds_unique hw this
     simpa [digestLanes] using h2
   refine ⟨⟨sFs, sStream, ?_, ?_, ?_⟩, hnext⟩
-  · rw [aClaim, mOod, heps, loadHolds_unique lValue hval, loadHolds_unique lOod hood] at sClaim
+  · rw [loadHolds_unique lValue hval] at sClaim
     exact sClaim
   · rw [aRootLo, aRoot01, mRoot2, mRoot1, cY, cYY, hr 0 (by omega) _ lRoot0,
       hr 1 (by omega) _ lRoot1, hr 2 (by omega) _ lRoot2, tower3] at sRootLo
@@ -262,19 +245,37 @@ theorem openLoop1_calls (hU : UnfoldsV rd C V) {m : ℕ} (hm : m < 2 ^ 32)
 
 /-! ## The claim's weights -/
 
+/-- **A point's two eq chains from `1` end at its eq weight at the closing point rotated left by
+level `0`'s folds**: the first over the point's first coordinates against the closing point's `1 +`
+past level `0`'s folds, the second, seeded by the first's last cell, over its last coordinates
+against the closing point's first. -/
+theorem prefixProd_pair {n : ℕ} (h16 : 16 ≤ n) {p P : List E} (hp : p.length = n)
+    (hP : P.length = n) :
+    prefixProd (prefixProd 1 (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)
+        (n - leanPcsFold0)) (p.drop (n - leanPcsFold0)) ((P.map (1 + ·)).take leanPcsFold0)
+        leanPcsFold0 =
+      eqEval p (P.drop leanPcsFold0 ++ P.take leanPcsFold0) := by
+  have h6 : leanPcsFold0 = 6 := rfl
+  have e0 := prefixProd_eqEval 1 (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0)
+    (by rw [List.length_take, List.length_drop]; omega)
+  rw [List.length_take, Nat.min_eq_left (by omega), List.map_drop, one_mul] at e0
+  have e1 := prefixProd_eqEval (eqEval (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0))
+    (p.drop (n - leanPcsFold0)) (P.take leanPcsFold0) (by rw [List.length_take, List.length_drop]; omega)
+  rw [List.length_drop, show p.length - (n - leanPcsFold0) = leanPcsFold0 by omega, List.map_take] at e1
+  rw [e0, e1, ← VerifySub.eqEval_append (by rw [List.length_take, List.length_drop]; omega),
+    List.take_append_drop]
+
 /-- **A point's eq weight at the closing point rotated left by level `0`'s folds**, from its two
-eq chains: the first over the point's first coordinates against the closing point past level `0`'s
-folds, the second, seeded by the first's last cell, over its last coordinates against the closing
-point's first. -/
-theorem eq_pair {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {eqa eqb seed pnt pt1 v : E}
+eq chains (`prefixProd_pair`). -/
+theorem eq_pair {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {eqa eqb pnt pt1 v : E}
     {p P : List E} (hp : p.length = n) (hP : P.length = n) (hpr : ReadsAt rd pnt p)
     (hP1 : ReadsAt rd pt1 (P.map (1 + ·))) {r0 r1 : List E}
     (h0 : coreProgram.Rel rd fn_idx% «eq_prefix_chain»
-      [eqa, seed, pnt, pt1 * gen ^ leanPcsFold0, gen ^ (n - leanPcsFold0)] r0)
+      [eqa, 1, pnt, pt1 * gen ^ leanPcsFold0, gen ^ (n - leanPcsFold0)] r0)
     (hv : LoadHolds rd eqa (n - leanPcsFold0) v)
     (h1 : coreProgram.Rel rd fn_idx% «eq_prefix_chain»
       [eqb, v, pnt * gen ^ (n - leanPcsFold0), pt1, gen ^ leanPcsFold0] r1) :
-    LoadHolds rd eqb leanPcsFold0 (seed * eqEval p (P.drop leanPcsFold0 ++ P.take leanPcsFold0)) := by
+    LoadHolds rd eqb leanPcsFold0 (eqEval p (P.drop leanPcsFold0 ++ P.take leanPcsFold0)) := by
   have h6 : leanPcsFold0 = 6 := rfl
   obtain ⟨-, -, n0, hn0, hg0, as, bs, hal, hbl, hA, hB, hc0⟩ :=
     (eq_prefix_chain_holds rd _ _).mp h0
@@ -288,21 +289,8 @@ theorem eq_pair {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {eqa eqb seed pnt pt
   obtain rfl := readsAt_unique hB hq1 (by rw [hbl, List.length_drop, List.length_map]; omega)
   obtain rfl := readsAt_unique hA' hp1 (by rw [hal', List.length_drop]; omega)
   obtain rfl := readsAt_unique hB' hq0 (by rw [hbl', List.length_take, List.length_map]; omega)
-  have hv' := loadHolds_unique hv (hc0 _ le_rfl)
-  have e0 : prefixProd seed (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)
-      (n - leanPcsFold0) = seed * eqEval (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0) := by
-    have := prefixProd_eqEval seed (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0)
-      (by rw [List.length_take, List.length_drop]; omega)
-    rwa [List.length_take, Nat.min_eq_left (by omega), List.map_drop] at this
-  have e1 : prefixProd v (p.drop (n - leanPcsFold0)) ((P.map (1 + ·)).take leanPcsFold0) leanPcsFold0 =
-      v * eqEval (p.drop (n - leanPcsFold0)) (P.take leanPcsFold0) := by
-    have := prefixProd_eqEval v (p.drop (n - leanPcsFold0)) (P.take leanPcsFold0)
-      (by rw [List.length_take, List.length_drop]; omega)
-    rwa [List.length_drop, show p.length - (n - leanPcsFold0) = leanPcsFold0 by omega,
-      List.map_take] at this
   have hres := hc1 _ le_rfl
-  rw [e1, hv', e0, mul_assoc, ← VerifySub.eqEval_append
-    (by rw [List.length_take, List.length_drop]; omega), List.take_append_drop] at hres
+  rw [loadHolds_unique hv (hc0 _ le_rfl), prefixProd_pair h16 hp hP] at hres
   exact hres
 
 /-! ## The opening proof -/
@@ -333,15 +321,15 @@ theorem leanPcsLevelOf_final {n : ℕ} (σo : Val) (tabs : E) :
 and lies below the program's, on a memory image, from the callees' roles. -/
 theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hG : GrindImage rd) (hcal : Callees rd C V) : OpenSoundW rd C V := by
-  intro i crec point oodp tabs rets hi hc hwt hsp claim hco
+  intro i crec point tabs rets hi hc hwt hsp claim hco
   have h16 : 16 ≤ leanPcsMinVars + i := Nat.le_add_right _ _
   have h32 : leanPcsMinVars + i ≤ 32 := hi
   generalize hn : leanPcsMinVars + i = n at h16 h32 hco ⊢
   obtain ⟨hL2, hL6⟩ := levelCount_bounds h16 h32
   obtain ⟨hargs, hb⟩ := body_of hU open_body hc
-  set σ := V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, oodp, tabs] rets with hσ
-  obtain ⟨e0, e1, e2, e3, e4⟩ : σ oNsel = gen ^ i ∧ σ oCrec = crec ∧ σ oPoint = point ∧
-      σ oOodp = oodp ∧ σ oTabs = tabs := by
+  set σ := V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, tabs] rets with hσ
+  obtain ⟨e0, e1, e2, e3⟩ : σ oNsel = gen ^ i ∧ σ oCrec = crec ∧ σ oPoint = point ∧
+      σ oTabs = tabs := by
     simpa [osParams, List.range_succ] using hargs
   rw [openBody, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
     holdsList_append] at hb
@@ -359,16 +347,15 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
   obtain ⟨⟨hmid, hyr, hrest⟩, hrows⟩ := hshape
   -- the sponge and level `0`'s start
   have hrec : ClaimRecAt rd (σ oCrec) (claimRecOf claim) := e1 ▸ hco.record
-  obtain ⟨heps, hptr, hb⟩ := openSeed_sound (hrec.parts.2.2.2.1) hb
+  obtain ⟨hptr, hb⟩ := openSeed_sound hrec.parts.2.2.1 hb
   have hseedEq : claimSeedWith (M := Id) keccakF1600 claim =
       keccakF1600 (Compile.seedInput
         #v[(claimRecOf claim).seed[0], (claimRecOf claim).seed[1],
           (claimRecOf claim).seed[2], (claimRecOf claim).seed[3]]
         #v[(claimRecOf claim).seed[4], 0, 0, 0]) :=
     claimSeedWith_keccakF1600 claim
-  rw [← hseedEq] at heps hptr
-  set s0 : Fs := ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ with hs0
-  obtain ⟨hstart, hb⟩ := openRecord_sound hrec heps hb
+  rw [← hseedEq] at hptr
+  obtain ⟨hstart, hb⟩ := openRecord_sound hrec hb
   -- the levels
   rw [openLevels, holdsList_append, holdsList_append] at hb
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hb
@@ -396,7 +383,7 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
       rw [aCond0, cCond0, hlastW, word_gen, ← pow_one gen, ← pow_mul, Nat.one_mul]
       exact gen_pow_add_ne (by omega) (by omega) (by omega)
     have hl := hloop0 hne
-    rw [cFrom0, hlastW, mShape1, cHead1, hhead, e4, word_gen, ← pow_one gen, ← pow_mul,
+    rw [cFrom0, hlastW, mShape1, cHead1, hhead, e3, word_gen, ← pow_one gen, ← pow_mul,
       Nat.one_mul] at hl
     have := openLoop0_calls hU (m := m) (by omega) 1 (by omega) hl k hk1 hkm
     rw [levelRecPtr, levelShapePtr, levelPt, ite_eq_right (by omega), pow_add, ← mul_assoc]
@@ -415,7 +402,7 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
           levelPt (σ oPt) k, tabs] [] := by
       rcases Nat.eq_zero_or_pos k with rfl | hk
       · rw [levelFn, ite_eq_left rfl, levelRecPtr, Nat.mul_zero, pow_zero, mul_one, ← hshape0,
-          levelPt, ite_eq_left rfl, ← e4]
+          levelPt, ite_eq_left rfl, ← e3]
         exact hlev0
       · rw [levelFn, ite_eq_right (by omega)]
         exact hcalls k hk hkm
@@ -423,7 +410,8 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
       hcall
     obtain ⟨d, next, g, hruns, hph⟩ := hrun S st hG hst hS (hrows k (by omega)) hwt hsp
     exact ⟨d, next, g, hruns, by rw [hph, leanPcsLevelOf_level σ tabs hk1]⟩
-  obtain ⟨ds, S', st', hchain⟩ := levelsRun_of_levels hlevs m 0 (by omega) s0.squeeze.2.state _
+  obtain ⟨ds, S', st', hchain⟩ := levelsRun_of_levels hlevs m 0 (by omega)
+    (claimSeedWith (M := Id) keccakF1600 claim) _
     (by rw [levelRecPtr, Nat.mul_zero, pow_zero, mul_one]; exact hstart) hptr
   have hdsl : ds.length = m := by have := hchain.length; omega
   obtain ⟨hstm, hSm⟩ := hchain.endAt
@@ -441,7 +429,7 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
     rw [mPt, mPtP5, mPtP4, mPtP2, mPtG, cGenF, hlastW, word_gen, levelPt, ite_eq_right (by omega),
       pow_add, gen_pow_stride leanPcsFold m, show leanPcsFold = 5 from rfl]
     ring
-  rw [hrecF, hshapeF, hptF, e4, loadHolds_unique lYr hyr] at hfinal
+  rw [hrecF, hshapeF, hptF, e3, loadHolds_unique lYr hyr] at hfinal
   obtain ⟨fd, cl, res, hrets, hfin, hphf⟩ := lean_pcs_final_soundW h16 h32 hU hle
     (hcal.tree n m h16 h32 (by omega)) hfinal S' st' hG hstm hSm (hrows m (by omega)) rfl hwt
     hsp
@@ -538,62 +526,31 @@ theorem lean_pcs_open_soundW (hU : UnfoldsV rd C V) (hle : CallRel.Le C (corePro
   simp only [openClose, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons,
     List.map_nil] at hb
   obtain ⟨lRest, cOne, cFoldA, mPt1A, heq0, cStride1, mEqc1, mEqcRest, lPointMid, mPointRest,
-    cFoldB, heq1, cStride2, mEqc2, cFoldC, mPt1C, heq2, cStride3, mEqc3, mEqcRest', lOodMid,
-    mOodRest, cFoldD, heq3, lGlued, lPointEq, aSum1, lOodEq, aSum2, mProd, lLastClaim, hassert,
-    hret⟩ := hb
+    cFoldB, heq1, lGlued, lPointEq, aSum1, mProd, lLastClaim, hassert, hret⟩ := hb
   obtain rfl : rets = [] := hret.symm
   have hrestW : σ oRest = gen ^ (n - leanPcsFold0) :=
     loadHolds_unique lRest hrest
   have hf0 : word (2 ^ leanPcsFold0) 0 = gen ^ leanPcsFold0 := word_two_pow (by decide)
   have hmv : word (2 ^ (leanPcsMaxVars + 1)) 0 = gen ^ (leanPcsMaxVars + 1) := word_two_pow (by decide)
   have hpnt : ReadsAt rd (σ oPoint) claim.point := e2 ▸ hco.point
-  have hood : ReadsAt rd (σ oOodp)
-      (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) := e3 ▸ hco.oodPoint
-  have hoodl : (oodPointWith (M := Id) keccakF1600 n claim.commitment.root).length = n := by
-    rw [oodPointWith_keccakF1600, List.length_map, List.length_range]
-  -- the claim's point
+  -- the claim's weight
   rw [cOne, mPt1A, cFoldA, hf0, hrestW, word_one] at heq0
   rw [mEqcRest, hrestW, loadHolds_mul_gen_pow, Nat.add_zero] at lPointMid
   rw [mEqc1, cStride1, hmv, mPointRest, hrestW, cFoldB, hf0] at heq1
   have hw1 := eq_pair h16 h32 hco.size hPl hpnt hx1 (hle _ _ _ heq0) lPointMid (hle _ _ _ heq1)
-  rw [loadHolds_mul_gen_pow, one_mul] at hw1
-  -- the out-of-domain point
-  rw [mEqc2, mEqc1, cStride2, cStride1, hmv, mPt1C, cFoldC, hf0, hrestW] at heq2
-  rw [mEqcRest', hrestW, loadHolds_mul_gen_pow] at lOodMid
-  have lOodMid' : LoadHolds rd (σ oEqc * gen ^ (leanPcsMaxVars + 1) * gen ^ (leanPcsMaxVars + 1))
-      (n - leanPcsFold0) (σ oEq2Rest) := by
-    rw [loadHolds_mul_gen_pow, loadHolds_mul_gen_pow,
-      show leanPcsMaxVars + 1 + (leanPcsMaxVars + 1 + (n - leanPcsFold0)) =
-        n - leanPcsFold0 + 2 * (leanPcsMaxVars + 1) by
-          generalize leanPcsMaxVars + 1 = a
-          generalize n - leanPcsFold0 = b
-          omega]
-    exact lOodMid
-  rw [mEqc3, mEqc2, mEqc1, cStride3, cStride2, cStride1, hmv, mOodRest, hrestW, cFoldD, hf0] at heq3
-  have hw3 := eq_pair h16 h32 hoodl hPl hood hx1 (hle _ _ _ heq2) lOodMid' (hle _ _ _ heq3)
-  rw [loadHolds_mul_gen_pow, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow,
-    show leanPcsMaxVars + 1 + (leanPcsMaxVars + 1 + (leanPcsMaxVars + 1 + leanPcsFold0)) =
-      3 * (leanPcsMaxVars + 1) + leanPcsFold0 by
-        generalize leanPcsMaxVars + 1 = a
-        generalize leanPcsFold0 = b
-        omega] at hw3
+  rw [loadHolds_mul_gen_pow] at hw1
   -- the assertion
   rw [mAccEnd, mLast2, hlastW, ← pow_add, loadHolds_mul_gen_pow, Nat.add_zero] at lGlued
   rw [mAccEnd, mLast2, hlastW, ← pow_add, loadHolds_mul_gen_pow] at lLastClaim
   have eGlued := loadHolds_unique lGlued (by rw [← two_mul]; exact hacc0)
   have eLastClaim := loadHolds_unique lLastClaim (by rw [← two_mul]; exact hacc1)
   have ePointEq := loadHolds_unique lPointEq hw1
-  have eOodEq := loadHolds_unique lOodEq hw3
   have hacc := e_add_eq_zero_iff.mp hassert
-  rw [mProd, aSum2, aSum1, eGlued, ePointEq, eOodEq, eLastClaim, hres] at hacc
-  have hrun := openRun_of_levels h16 h32 hco.size
-    (st0 := ⟨σ oSePtr, σ oStream, _, _⟩)
-    (by show _ = claim.value + s0.squeeze.1 * claim.commitment.ood; rfl) rfl hchain hfin
-    (by
-      show (gluedTerms n fd 0 ds + (eqEval _ _ + s0.squeeze.1 * eqEval _ _)) * res = _
+  rw [mProd, aSum1, eGlued, ePointEq, eLastClaim, hres] at hacc
+  have hrun := openRun_of_levels h16 h32 hco.size (st0 := ⟨σ oSpPtr, σ oStream, _, _⟩) rfl rfl
+    hchain hfin (by
       rw [show levelFold 0 = leanPcsFold0 by decide]
-      rw [heps] at hacc
-      linear_combination hacc)
+      exact hacc)
   refine ⟨rfl, ?_⟩
   -- the scalars and the phases the witness reads
   have hxs : ReadsAt rd (σ oStream) (ds.flatMap (·.xs) ++ fd.xs) := by

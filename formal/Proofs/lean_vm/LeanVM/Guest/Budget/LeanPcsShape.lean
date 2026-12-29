@@ -106,7 +106,7 @@ def gluedsShp (n : ℕ) : ℕ → ℕ → Shp
 /-- The words of `lean_pcs_open`'s `HeapBuf`s. -/
 def openHeap : ℕ :=
   guest_const% LEAN_PCS_HEAD + guest_const% LEAN_PCS_LS * leanPcsMaxLevels + leanPcsStreamCap + 2 * leanPcsMaxVars +
-    guest_const% LEAN_PCS_LV * (leanPcsMaxLevels + 1) + 2 * leanPcsMaxLevels + 4 * (leanPcsMaxVars + 1)
+    guest_const% LEAN_PCS_LV * (leanPcsMaxLevels + 1) + 2 * leanPcsMaxLevels + 2 * (leanPcsMaxVars + 1)
 
 /-- **One opening proof of `2^n` words** (`lean_pcs_open`). -/
 def openShp (n : ℕ) : Shp :=
@@ -117,26 +117,23 @@ def openShp (n : ℕ) : Shp :=
       finalShp n (levelCount n - 1),
       armShp leanPcsPlusOneArms (n - leanPcsMinVars) [],
       gluedsShp n (levelCount n - 1) 0,
-      .leaf fn_idx% «eq_prefix_chain» [], .leaf fn_idx% «eq_prefix_chain» [],
       .leaf fn_idx% «eq_prefix_chain» [], .leaf fn_idx% «eq_prefix_chain» []]
 
 /-! ## A claim -/
 
-/-- **One claim's bytes read and hashed** (`lean_pcs_claim`): its elements, its hash, its seed's and
-its out-of-domain point. -/
+/-- **One claim's bytes read and hashed** (`lean_pcs_claim`): its elements, its hash and its
+seed's. -/
 def claimShp (n : ℕ) : Shp :=
-  .node fn_idx% «lean_pcs_claim»
-    (guest_const% LEAN_PCS_ELEMS_CAP + guest_const% LEAN_PCS_MSG_CELLS + guest_const% LEAN_PCS_PAIRS_CAP + 1)
+  .node fn_idx% «lean_pcs_claim» (guest_const% LEAN_PCS_MSG_CELLS + guest_const% LEAN_PCS_PAIRS_CAP + 1)
     (List.replicate 5 (.leaf fn_idx% «lean_pcs_lane» []) ++
-      [.loop fn_idx% lean_pcs_claim_loop0 0 (n / 2 + 1)] ++
-      (if n % 2 = 1 then [.leaf fn_idx% «lean_pcs_odd_value» []] else []) ++
-      [.leaf fn_idx% «lean_pcs_shake» [(param% lean_pcs_shake "pairs_g", (122 + 24 * n) / 136 / 2)],
-        .leaf fn_idx% «lean_pcs_shake» [(param% lean_pcs_shake "pairs_g", (90 + 24 * n) / 136 / 2)],
-        .loop fn_idx% lean_pcs_claim_loop1 0 n])
+      [.loop fn_idx% lean_pcs_claim_loop0 0 ((n + 1) / 2)] ++
+      (if n % 2 = 0 then [.leaf fn_idx% «lean_pcs_odd_value» []] else []) ++
+      [.leaf fn_idx% «lean_pcs_shake» [(param% lean_pcs_shake "pairs_g", (98 + 24 * n) / 136 / 2)],
+        .leaf fn_idx% «lean_pcs_shake» [(param% lean_pcs_shake "pairs_g", (66 + 24 * n) / 136 / 2)]])
 
 /-- **One claim of `2^n` words with its opening proof** (`lean_pcs_claim_opening_proof`). -/
 def openingProofShp (n : ℕ) : Shp :=
-  .node fn_idx% «lean_pcs_claim_opening_proof» (2 * leanPcsMaxVars + guest_const% LEAN_PCS_CLAIM_REC)
+  .node fn_idx% «lean_pcs_claim_opening_proof» (leanPcsMaxVars + guest_const% LEAN_PCS_CLAIM_REC)
     [claimShp n, openShp n]
 
 /-! ## A statement -/

@@ -27,17 +27,13 @@ pub const MAX_CLAIMS_PER_STATEMENT: usize = lean_pcs::MAX_CLAIMS_PER_STATEMENT;
 /// Byte length of an element: a coordinate of a point, a value.
 pub const ELEMENT_LEN: usize = 24;
 
-/// Byte length of a commitment's Merkle root.
-const ROOT_LEN: usize = lean_pcs::DIGEST_BYTES;
-
 /// Byte length of a [`Commitment`].
-pub const COMMITMENT_LEN: usize = ROOT_LEN + ELEMENT_LEN;
+pub const COMMITMENT_LEN: usize = lean_pcs::DIGEST_BYTES;
 
 /// Byte length of a [`Statement`].
 pub const STATEMENT_LEN: usize = lean_pcs::STATEMENT_BYTES;
 
-/// A commitment: the Merkle root of the encoded words, then the polynomial's value at the
-/// out-of-domain point that the root fixes.
+/// A commitment: the Merkle root of the encoded words.
 pub type Commitment = [u8; COMMITMENT_LEN];
 
 /// The hash of an ordered list of claims, which an aggregate proves.
@@ -48,12 +44,6 @@ const _: fn(lean_vm::LeanPcsStatement) -> Statement = |statement| statement;
 
 /// A value of the committed polynomial or a coordinate of a point.
 type Element = [u8; ELEMENT_LEN];
-
-fn element_bytes(element: E) -> Element {
-    let mut bytes = element.to_bytes();
-    bytes.reverse();
-    bytes
-}
 
 fn element(bytes: &Element) -> E {
     let word = |i: usize| {
@@ -85,17 +75,10 @@ pub fn commit(words: Vec<u64>) -> Result<Committed, Error> {
         let committed = lean_pcs::commit(words);
         Ok(Committed {
             variables,
-            commitment: commitment_bytes(&committed.commitment()),
+            commitment: committed.commitment().root.0,
             unopened: Mutex::new(Some(committed)),
         })
     })
-}
-
-fn commitment_bytes(commitment: &lean_pcs::Commitment) -> Commitment {
-    let mut bytes = [0; COMMITMENT_LEN];
-    bytes[..ROOT_LEN].copy_from_slice(&commitment.root.0);
-    bytes[ROOT_LEN..].copy_from_slice(&element_bytes(commitment.ood));
-    bytes
 }
 
 /// A commitment's words and their encoding, held until it is opened or dropped.
@@ -174,7 +157,7 @@ impl Claim {
     ///
     /// # Errors
     ///
-    /// Fails when the bytes are not `1 | n` with `16 <= n <= 32`, then `64 + 24 n + 24` bytes.
+    /// Fails when the bytes are not `1 | n` with `16 <= n <= 32`, `66 + 24 n` bytes in all.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         LeanPcsClaim::decode(bytes)
             .map(Self)

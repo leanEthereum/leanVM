@@ -9,7 +9,7 @@ public sealed unsafe class LeanpcsCommitted : IDisposable
 
     internal LeanpcsCommitted(LeanpcsCommittedHandle handle) => _handle = handle;
 
-    /// <summary>Returns the 64-byte commitment: its root (40 bytes), then its out-of-domain value (24). It stays available once opened.</summary>
+    /// <summary>Returns the 40-byte commitment, the Merkle root. It stays available once opened.</summary>
     public byte[] GetCommitment() => Native.Take(Native.LeanpcsCommittedCommitment(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>

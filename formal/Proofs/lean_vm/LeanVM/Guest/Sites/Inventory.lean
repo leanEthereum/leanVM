@@ -281,7 +281,6 @@ def leanPcsWordsList : List (ℕ × ℕ) :=
     (fn_idx% «lean_pcs_claim_opening_proof», val% «lean_pcs_claim_opening_proof» "nsel"),
     (fn_idx% «lean_pcs_claim_opening_proof», val% «lean_pcs_claim_opening_proof» "point"),
     (fn_idx% «lean_pcs_claim_opening_proof», val% «lean_pcs_claim_opening_proof» "crec"),
-    (fn_idx% «lean_pcs_claim_opening_proof», val% «lean_pcs_claim_opening_proof» "oodp"),
     (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "chain"), (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "shape"),
     (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "pt"), (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "stream"),
     (fn_idx% «lean_pcs_open», val% «lean_pcs_open» "claim"),

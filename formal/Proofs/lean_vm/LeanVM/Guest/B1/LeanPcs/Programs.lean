@@ -116,26 +116,25 @@ theorem RunsWith.bind {α β : Type} {p : VerifierProgram α} {f : α → Verifi
 
 /-- **A run of the verifier on a whole opening proof** of the claim `claim`, of `2^n` words: from
 the claim's seed and the commitment's root, `whirOpen` on `levelsOf n` reads exactly the scalars
-`xs` and the phases of openings `os`, what it returns passes the terminal's check at the weight of
-the two batched claims, and every phase's openings agree. -/
+`xs` and the phases of openings `os`, what it returns passes the terminal's check at the claim's
+weight, and every phase's openings agree. -/
 structure OpenRun (n : ℕ) (claim : LeanPcs.Claim) (xs : List E)
     (os : List (List LeanPcs.Opening)) : Prop where
   h16 : 16 ≤ n
   h32 : n ≤ 32
   size : claim.point.length = n
-  runs : ∃ (epsilon : E) (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
-    RunsWith (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
+  runs : ∃ (opened : WhirEnd) (s' : Fs) (roots' : List (Digest320 × ℕ × ℕ × ℕ)),
+    RunsWith (whirOpen (levelsOf n) n claim.value)
         ⟨claimSeedWith (M := Id) keccakF1600 claim, []⟩ xs os
-        (openRoots n claim.commitment (levelAt n 0)) (epsilon, opened) s' roots' ∧
-      opened.Accepts (batchedWeight claim.point
-        (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) epsilon)
+        (openRoots n claim.commitment (levelAt n 0)) opened s' roots' ∧
+      opened.Accepts (eqEval claim.point)
   agrees : ∀ phase ∈ os, LeanPcs.PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase
 
 /-- **The verifier accepts the proof written from an `OpenRun`**, on the claim's bytes. -/
 theorem OpenRun.verify {n : ℕ} {claim : LeanPcs.Claim} {xs : List E}
     {os : List (List LeanPcs.Opening)} (h : OpenRun n claim xs os) :
     LeanPcs.verify claim.encode (proofOfRead n claim.commitment.root xs os) = true := by
-  obtain ⟨epsilon, opened, s', roots', hrun, hacc⟩ := h.runs
+  obtain ⟨opened, s', roots', hrun, hacc⟩ := h.runs
   obtain ⟨sp', -, hr⟩ :=
       hrun ⟨claimSeedWith (M := Id) keccakF1600 claim, [], none⟩
     ⟨rfl, rfl, rfl⟩ [] []

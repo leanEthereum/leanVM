@@ -1,15 +1,13 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ClaimRole
 
-  `lean_pcs_claim`'s role: the claim it reads, with its record, its point and its out-of-domain
-  point.
+  `lean_pcs_claim`'s role: the claim it reads, with its record and its point.
 -/
 
 module
 
 public import LeanVM.Guest.B1.LeanPcs.ClaimWalk
 public import LeanVM.Guest.B1.LeanPcs.ClaimHashes
-public import LeanVM.Guest.B1.LeanPcs.Ood
 import LeanVM.Core.Value.Tower
 import LeanVM.Core.Value.Bits
 
@@ -17,10 +15,9 @@ import LeanVM.Core.Value.Bits
 # The claim `lean_pcs_claim` reads
 
 `lean_pcs_claim_raw` (`ClaimWalk.lean`) walks `lean_pcs_claim`'s relation to its arm, with the
-hashes and the out-of-domain coordinates as relations. Here the commitment and the claim are named
-(`walkClaim`), the message cells hold their bytes, and the hashes' lemmas give the record and the
-out-of-domain point: the relation gives a commitment and a claim that the call writes
-(`lean_pcs_claim_sound`).
+hashes as relations. Here the commitment and the claim are named (`walkClaim`), the message cells
+hold their bytes, and the hashes' lemmas give the record: the relation gives a commitment and a
+claim that the call writes (`lean_pcs_claim_sound`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -39,10 +36,10 @@ def rootOfNats (rs : List ℕ) : Digest320 :=
   #v[UInt64.ofNat (rs.getD 0 0), UInt64.ofNat (rs.getD 1 0), UInt64.ofNat (rs.getD 2 0),
     UInt64.ofNat (rs.getD 3 0), UInt64.ofNat (rs.getD 4 0)]
 
-/-- **The claim a walk reads**: the commitment of the root of the lanes `rs` and the first
-element, the point, elements `1` to `n`, and the value, element `n + 1`. -/
+/-- **The claim a walk reads**: the commitment of the root of the lanes `rs`, the point, elements
+`0` to `n - 1`, and the value, element `n`. -/
 def walkClaim (rs : List ℕ) (n : ℕ) (xs : List E) : LeanPcs.Claim :=
-  ⟨⟨rootOfNats rs, xs.getD 0 0⟩, (List.range n).map fun k ↦ xs.getD (k + 1) 0, xs.getD (n + 1) 0⟩
+  ⟨⟨rootOfNats rs⟩, (List.range n).map fun k ↦ xs.getD k 0, xs.getD n 0⟩
 
 theorem length_walk_point (rs : List ℕ) (n : ℕ) (xs : List E) :
     (walkClaim rs n xs).point.length = n := by simp [walkClaim]
@@ -56,28 +53,23 @@ theorem rootOfNats_toNat {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 
   simp only [UInt64.toNat_ofNat', Nat.mod_eq_of_lt h0, Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2,
     Nat.mod_eq_of_lt h3, Nat.mod_eq_of_lt h4]
 
-/-- The point of a walk's claim is the elements `1` to `n`. -/
-theorem walk_point (rs : List ℕ) {n : ℕ} {xs : List E} (hxs : xs.length = n + 2) :
-    (walkClaim rs n xs).point = (xs.drop 1).take n := by
+/-- The point of a walk's claim is the elements `0` to `n - 1`. -/
+theorem walk_point (rs : List ℕ) {n : ℕ} {xs : List E} (hxs : xs.length = n + 1) :
+    (walkClaim rs n xs).point = xs.take n := by
   refine List.ext_getElem (by simp [walkClaim, hxs]) fun k h1 h2 ↦ ?_
   have hk : k < n := by simpa [walkClaim] using h1
-  have e : (walkClaim rs n xs).point[k] = xs.getD (k + 1) 0 := by simp [walkClaim]
-  rw [e, List.getElem_take, List.getElem_drop, List.getD_eq_getElem _ _ (by omega)]
-  congr 1
-  exact Nat.add_comm k 1
+  have e : (walkClaim rs n xs).point[k] = xs.getD k 0 := by simp [walkClaim]
+  rw [e, List.getElem_take, List.getD_eq_getElem _ _ (by omega)]
 
 /-- The elements of a walk's claim are the walk's. -/
-theorem walk_elements (rs : List ℕ) {n : ℕ} {xs : List E} (hxs : xs.length = n + 2) :
-    (walkClaim rs n xs).commitment.ood ::
-      ((walkClaim rs n xs).point ++ [(walkClaim rs n xs).value]) = xs := by
+theorem walk_elements (rs : List ℕ) {n : ℕ} {xs : List E} (hxs : xs.length = n + 1) :
+    (walkClaim rs n xs).point ++ [(walkClaim rs n xs).value] = xs := by
   rw [walk_point rs hxs]
-  obtain ⟨x0, rest, rfl⟩ := List.exists_cons_of_length_pos (by omega : 0 < xs.length)
-  have hr : rest.length = n + 1 := by simpa using hxs
-  show x0 :: (rest.take n ++ [rest.getD n 0]) = x0 :: rest
+  show xs.take n ++ [xs.getD n 0] = xs
   rw [List.getD_eq_getElem _ _ (by omega), ← List.take_succ_eq_append_getElem (by omega),
     List.take_of_length_le (by omega)]
 
-/-! ## The record, the message cells and the out-of-domain input of a claim -/
+/-! ## The record and the message cells of a claim -/
 
 /-- The tag's cells lie at `msg` exactly when its two words are loaded there. -/
 theorem readsAt_claimTag {rd : Reader} {msg : E} :
@@ -107,12 +99,11 @@ theorem rootNats_lt (root : Digest320) : ∀ r ∈ rootNats root, r < 2 ^ 64 := 
   obtain ⟨w, -, rfl⟩ := List.mem_map.mp hr
   exact w.toNat_lt
 
-/-- The elements of a claim: the out-of-domain value, the point and the value. -/
-def claimElements (claim : LeanPcs.Claim) : List E :=
-  claim.commitment.ood :: (claim.point ++ [claim.value])
+/-- The elements of a claim: the point and the value. -/
+def claimElements (claim : LeanPcs.Claim) : List E := claim.point ++ [claim.value]
 
 theorem length_claimElements {n : ℕ} (claim : LeanPcs.Claim) (hsz : claim.point.length = n) :
-    (claimElements claim).length = n + 2 := by simp [claimElements, hsz]
+    (claimElements claim).length = n + 1 := by simp [claimElements, hsz]
 
 /-- **A claim's bytes as numbers**: the digits of its root's lanes and of its elements. -/
 def claimDigitsOf (n : ℕ) (claim : LeanPcs.Claim) : List ℕ :=
@@ -124,13 +115,13 @@ theorem encode_eq_digitsOf {n : ℕ} (claim : LeanPcs.Claim) (hsz : claim.point.
 
 /-- **The cells of a claim's bytes**, after the tag's two in the message `lean_pcs_claim` hashes. -/
 def claimCells (n : ℕ) (claim : LeanPcs.Claim) : List E :=
-  cellsOfDigits (claimDigitsOf n claim) ((11 + 3 * n) / 2 + 1)
+  cellsOfDigits (claimDigitsOf n claim) ((8 + 3 * n) / 2 + 1)
 
 /-- **The claim's cells hold the claim's bytes**, then zeros up to a whole cell. -/
 theorem claimCells_holdsBytes {n : ℕ} (hn : n < 256) (claim : LeanPcs.Claim)
     (hsz : claim.point.length = n) :
     HoldsBytes (claimCells n claim) claim.encode := by
-  have hlen : (claimDigitsOf n claim).length = 90 + 24 * n := by
+  have hlen : (claimDigitsOf n claim).length = 66 + 24 * n := by
     rw [claimDigitsOf, length_claimDigits, length_rootNats, length_claimElements claim hsz]
     omega
   rw [HoldsBytes, encode_eq_digitsOf claim hsz, claimCells,
@@ -142,8 +133,8 @@ theorem claimCells_holdsBytes {n : ℕ} (hn : n < 256) (claim : LeanPcs.Claim)
 the claim's hashes (`MeaningClaimHashes`). -/
 theorem claimOutCells_eq (claim : LeanPcs.Claim) {h01 h23 h45 s01 s23 s45 : E}
     (hm : MeaningClaimHashes claim.encode [s01, s23, s45, h01, h23, h45]) :
-    claimOutCells (rootNats claim.commitment.root) claim.commitment.ood claim.value h01 h23 h45
-        s01 s23 s45 = (claimRecOf claim).cells := by
+    claimOutCells (rootNats claim.commitment.root) claim.value h01 h23 h45 s01 s23 s45 =
+      (claimRecOf claim).cells := by
   obtain ⟨e1, e2, e3⟩ := hm
   simp only [digestEven, List.take_succ_cons, List.take_zero, List.cons.injEq, and_true] at e1
   obtain ⟨rfl, rfl⟩ := e1
@@ -160,52 +151,6 @@ theorem claimOutCells_eq (claim : LeanPcs.Claim) {h01 h23 h45 s01 s23 s45 : E}
   rw [claimOutCells, hroot, e2', ClaimRec.cells, e3', List.append_assoc, List.append_assoc]
   rfl
 
-/-- **The four words an out-of-domain coordinate's hash starts from hold its input**, then
-zeros. -/
-theorem oodCells_bytes {n : ℕ} (hn : n < 256) (root : Digest320) :
-    cellsBytes [cellAt (oodDigits n (rootNats root)) 0, cellAt (oodDigits n (rootNats root)) 1,
-        cellAt (oodDigits n (rootNats root)) 2, cellAt (oodDigits n (rootNats root)) 3] =
-      oodInput n root ++ List.replicate 11 0 := by
-  have h := cellsBytes_cellsOfDigits (oodDigits_lt hn (rootNats root)) (len := 4)
-    (by rw [length_oodDigits, length_rootNats]; norm_num)
-  rw [length_oodDigits, length_rootNats, rootNats, ← oodBytes_eq_digits] at h
-  exact h
-
-/-- **A root's out-of-domain point lies at a pointer** exactly when each coordinate is loaded
-there. -/
-theorem readsAt_oodPoint {rd : Reader} {oodp : E} {n : ℕ} (root : Digest320) :
-    ReadsAt rd oodp (oodPointWith (M := Id) keccakF1600 n root) ↔
-      ∀ k < n, LoadHolds rd oodp k (oodCoordinate n root k) := by
-  have e : oodPointWith (M := Id) keccakF1600 n root =
-      (List.range n).map (oodCoordinate n root) := oodPointWith_keccakF1600 n root
-  rw [e]
-  constructor
-  · intro h k hk
-    have := h k (by rw [List.length_map, List.length_range]; exact hk)
-    rw [List.getElem_map, List.getElem_range] at this
-    exact this
-  · intro h k hk
-    rw [List.getElem_map, List.getElem_range]
-    exact h k (by rw [List.length_map, List.length_range] at hk; exact hk)
-
-/-- **A coordinate of the out-of-domain point, through `lean_pcs_claim`'s four words**: the call
-returns the coordinate, and only it. -/
-theorem ood_call_iff {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
-    {n k : ℕ} (hn : n ≤ 32) (hk : k < n) (root : Digest320) (w : E) :
-    coreProgram.Rel rd fn_idx% «lean_pcs_ood_coordinate»
-        (tabs :: cellsOfDigits (oodDigits n (rootNats root)) 4 ++ [gen ^ k]) [w] ↔
-      w = oodCoordinate n root k := by
-  have htops := cellsOfDigits_limb2 (oodDigits n (rootNats root)) 4
-  have hc4 : cellsOfDigits (oodDigits n (rootNats root)) 4 =
-      [cellAt (oodDigits n (rootNats root)) 0, cellAt (oodDigits n (rootNats root)) 1,
-        cellAt (oodDigits n (rootNats root)) 2, cellAt (oodDigits n (rootNats root)) 3] := rfl
-  rw [hc4] at htops ⊢
-  have h := lean_pcs_ood_coordinate_iff hr ht (n := n) (i := k) (root := root) (by omega)
-    (oodCells_bytes (by omega) root)
-    ⟨htops _ (by simp), htops _ (by simp), htops _ (by simp), htops _ (by simp)⟩ [w]
-  rw [List.cons.injEq, and_iff_left rfl] at h
-  exact h
-
 /-! ## From a walk to the claim's meaning -/
 
 /-- The walk's commitment has the walk's root lanes. -/
@@ -214,14 +159,12 @@ theorem rootNats_walk {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 6
     rootNats (walkClaim [r0, r1, r2, r3, r4] n xs).commitment.root = [r0, r1, r2, r3, r4] :=
   rootOfNats_toNat h0 h1 h2 h3 h4
 
-/-- **A walked claim is the claim's role**: its record at `out`, its point at `point` and the
-commitment's out-of-domain point at `oodp`. -/
-theorem claimOut_of_walk {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
-    {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {point oodp out : E} {rs : List ℕ} {xs : List E}
-    {msg h01 h23 h45 s01 s23 s45 : E}
-    (hw : ClaimWalk rd n tabs point oodp out rs xs msg h01 h23 h45 s01 s23 s45) :
-    ClaimOut rd n point oodp out (walkClaim rs n xs) := by
-  obtain ⟨hrl, hrlt, hxs, hm0, hm1, hcells, -, hk, hs, -, hout, hpoint, hood⟩ := hw
+/-- **A walked claim is the claim's role**: its record at `out` and its point at `point`. -/
+theorem claimOut_of_walk {n : ℕ} {rd : Reader} (h16 : 16 ≤ n) (h32 : n ≤ 32) {point out : E}
+    {rs : List ℕ} {xs : List E} {msg h01 h23 h45 s01 s23 s45 : E}
+    (hw : ClaimWalk rd n point out rs xs msg h01 h23 h45 s01 s23 s45) :
+    ClaimOut rd n point out (walkClaim rs n xs) := by
+  obtain ⟨hrl, hrlt, hxs, hm0, hm1, hcells, -, hk, hs, -, hout, hpoint⟩ := hw
   obtain ⟨r0, r1, r2, r3, r4, rfl⟩ : ∃ r0 r1 r2 r3 r4, rs = [r0, r1, r2, r3, r4] := by
     match rs, hrl with
     | [a, b, c, d, e], _ => exact ⟨a, b, c, d, e, rfl⟩
@@ -238,16 +181,14 @@ theorem claimOut_of_walk {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : Win
     (pad := (claimShape n).getD 7 0) rfl hk hs
   have hrec := claimOutCells_eq _ hmean
   rw [hroot] at hrec
-  refine ⟨hsz, ?_, ?_, ?_⟩
+  refine ⟨hsz, ?_, ?_⟩
   · rw [ClaimRecAt, ← hrec]
     exact hout
   · rw [walk_point _ hxs]
-    exact hpoint
-  · refine (readsAt_oodPoint _).mpr fun k hkn ↦ ?_
-    obtain ⟨w, hw, hload⟩ := hood k hkn
-    rw [← hroot, ood_call_iff hr ht h32 hkn] at hw
-    rw [← hw]
-    exact hload
+    intro k hk
+    have h := hpoint k (by simp only [List.length_take] at hk ⊢; omega)
+    simp only [List.getElem_take] at h ⊢
+    exact h
 
 /-- `lean_pcs_claim`'s sizes: `LEAN_PCS_MIN_VARIABLES` is `16` and `LEAN_PCS_MAX_VARIABLES` is `32`.
 -/
@@ -255,27 +196,26 @@ theorem leanPcsVars_eq : leanPcsMinVars = 16 ∧ leanPcsMaxVars = 32 := ⟨rfl, 
 
 /-- **`lean_pcs_claim` is sound**, on a memory image: it returns nothing, and for
 `nsel = g^i`, a size of leanPCS from `LEAN_PCS_MIN_VARIABLES`, on the window table, there are a
-commitment and a claim of that size whose record is at `out`, whose point is at `point` and whose
-out-of-domain point is at `oodp`. -/
-theorem lean_pcs_claim_sound {rd : Reader} {nsel tabs point oodp out : E} {rets : List E}
-    (h : coreProgram.Rel rd fn_idx% «lean_pcs_claim» [nsel, tabs, point, oodp, out] rets) :
+commitment and a claim of that size whose record is at `out` and whose point is at `point`. -/
+theorem lean_pcs_claim_sound {rd : Reader} {nsel tabs point out : E} {rets : List E}
+    (h : coreProgram.Rel rd fn_idx% «lean_pcs_claim» [nsel, tabs, point, out] rets) :
     rets = [] ∧ ∀ i, leanPcsMinVars + i ≤ leanPcsMaxVars → nsel = gen ^ i → GrindImage rd →
-      WinTabs rd tabs → ∃ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point oodp out claim := by
-  have hraw := (lean_pcs_claim_raw rd nsel tabs point oodp out rets).mp h
+      WinTabs rd tabs → ∃ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point out claim := by
+  have hraw := (lean_pcs_claim_raw rd nsel tabs point out rets).mp h
   refine ⟨claimRaw_rets hraw, fun i hi hn hr ht ↦ ?_⟩
   rw [leanPcsVars_eq.1, leanPcsVars_eq.2] at hi
   rw [leanPcsVars_eq.1]
   obtain ⟨-, j, hj, hnj, rs, xs, msg, h01, h23, h45, s01, s23, s45, hw⟩ :=
-    (claimRaw_iff hr ht nsel point oodp out rets).mp hraw
+    (claimRaw_iff hr ht nsel point out rets).mp hraw
   obtain rfl : j = i := gen_pow_inj (by omega) (by omega) (hnj.symm.trans hn)
-  exact ⟨_, claimOut_of_walk hr ht (by omega) (by omega) hw⟩
+  exact ⟨_, claimOut_of_walk (by omega) (by omega) hw⟩
 
 /-! ## The call on the honest memory -/
 
 /-- **The carries `lean_pcs_claim` writes** for a claim: the two lanes each pair's first cell starts
 from. -/
 def claimCarries (n : ℕ) (claim : LeanPcs.Claim) : List E :=
-  carryCells (claimDigitsOf n claim) (n / 2 + 1)
+  carryCells (claimDigitsOf n claim) ((n + 1) / 2)
 
 end
 end LeanVM.Guest.B1.LeanPcs

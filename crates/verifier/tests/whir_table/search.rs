@@ -59,6 +59,11 @@ const _: () = assert!(LOG_Q - 1.0 >= SECURITY_BITS);
 // Every message outside the PCS.
 const _: () = assert!(LOG_Q - OUTER_ERROR_LOG >= SECURITY_BITS + ROUNDING_BITS);
 
+/// Bits level 0's batching of the stacked claims clears: `LEVEL0_BATCH_NUMERATOR` over `q` per list member.
+fn batching_bits(code: &Code) -> f64 {
+    LOG_Q - (LEVEL0_BATCH_NUMERATOR * code.list()).log2()
+}
+
 /// The levels of a `2^log_n`-word stack at level-0 rate `2^-log_inv_rate`: from the last level back, each level with
 /// the fewest queries at which its entries clear.
 pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<Level> {
@@ -68,11 +73,16 @@ pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<Level> {
         RS_DOMAIN_INITIAL_REDUCTION_FACTOR,
         SUBSEQUENT_FOLDING_FACTOR,
     );
-    whir_code::levels(&ladder, SECURITY_BITS, QUERY_BITS, |code: &Code, fold, level0| {
-        clears(code.fold_bits(fold), SECURITY_BITS)
-            && (!level0
-                || (code.list() <= MAX_LEVEL0_LIST && clears(code.list_bits(LEVEL0_BATCH_NUMERATOR), SECURITY_BITS)))
-    })
+    whir_code::levels(
+        &ladder,
+        SECURITY_BITS,
+        QUERY_BITS,
+        false,
+        |code: &Code, fold, level0| {
+            clears(code.fold_bits(fold), SECURITY_BITS)
+                && (!level0 || (code.list() <= MAX_LEVEL0_LIST && clears(batching_bits(code), SECURITY_BITS)))
+        },
+    )
     .unwrap_or_else(|| panic!("rate {log_inv_rate}, log_n {log_n}: no config clears {SECURITY_BITS} bits"))
 }
 
@@ -89,7 +99,7 @@ fn print_whir_query_counts() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
         let mut entry = format!("ood {:.2}", lv.code.ood_bits(lv.mu));
         if i == 0 {
-            entry += &format!(", batching {:.2}", lv.code.list_bits(LEVEL0_BATCH_NUMERATOR));
+            entry += &format!(", batching {:.2}", batching_bits(&lv.code));
         }
         println!(
             "L{i}: rate=1/{}, queries={}, theta={}, e={}, list={:.1}, fold {:.4}, {entry}, queries {:.4} + {QUERY_GRINDING_BITS}",

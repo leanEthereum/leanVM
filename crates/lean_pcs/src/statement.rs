@@ -53,11 +53,11 @@ mod tests {
     use crate::{Commitment, hex, shake256_320};
     use verifier::E;
 
-    /// The claim `0x0101 || root || 0 || i || 0`: one variable, the point `i`, zeros for `ood` and `value`.
+    /// The claim `0x0101 || root || i || 0`: one variable, the point `i`, a zero value.
     fn claim(i: u64) -> LeanPcsClaim {
         let root = shake256_320(&[shake256_320(&[0]).0, shake256_320(&[1]).0].concat());
         LeanPcsClaim {
-            commitment: Commitment { root, ood: E::ZERO },
+            commitment: Commitment { root },
             point: vec![E::new(i, 0, 0)],
             value: E::ZERO,
         }
@@ -73,36 +73,36 @@ mod tests {
         let [first, second] = claims();
         assert_eq!(
             hex(&h40(b"leanPCS-claim", &first.encode())),
-            "5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13"
+            "216e28a72fb4119c7f78f67d1dbfb9a99876cdd6d23eb0c23ed8823d1ad95aab3179d4f4bc221282"
         );
         assert_eq!(
             hex(&h40(b"leanPCS-claim", &second.encode())),
-            "5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962"
+            "cdd49cacd9ac7d4d5c3cc55b7b597f313e79670489eeb71f043c2f60f11d71b01f110f4e5b15866d"
         );
         assert_eq!(
             hex(&statement(&[first.clone(), second.clone()]).unwrap()),
-            "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52"
+            "fbeb5dd013e4b4b471722c8991a01f47d446eee089206b2bc3217e5ad15cd5321885a84edcd6f45b"
         );
         assert_eq!(
             hex(&statement(&[second, first]).unwrap()),
-            "c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131"
+            "784421a5fab121871622ba3a2b477f8bf63fddf923239fe952ec6488f3f27301450ee10f7c67c65c"
         );
         // Claims of 7, 24 and 32 variables, zero but for the version and the number of variables.
         for (n, hash) in [
             (
                 7,
-                "7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb",
+                "e010b498406741f08848556a0ad92911efa9b045cbcb9c4d1aa53e86607e9e39c87de616f127206a",
             ),
             (
                 24,
-                "f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf",
+                "4e0630e5aae8b71b748eaf8b557917dc953cee838abb9d75007f57a9eefc6a059c043fe2979d6a7e",
             ),
             (
                 32,
-                "66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16",
+                "3aefa646ecc35969276cf80e93659fdfe8000b2a048956f1fc6514d74e1cd7d7efec294be0081e0f",
             ),
         ] {
-            let mut bytes = vec![0; 90 + 24 * n];
+            let mut bytes = vec![0; crate::claim_len(n)];
             bytes[..2].copy_from_slice(&[1, n as u8]);
             assert_eq!(hex(&h40(b"leanPCS-claim", &bytes)), hash, "n = {n}");
         }

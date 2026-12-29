@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 # The words of an accepted opening proof's buffers
 
 `lean_pcs_open` keeps seven buffers: the shape record, the stream of scalars, the closing point and
-its `1 +`, the levels' chain, the running weights `acc` and the four eq chains `eqc`. On an accepted
+its `1 +`, the levels' chain, the running weights `acc` and the two eq chains `eqc`. On an accepted
 opening proof (`ChainC`, `OpenChainC.lean`), with no memory and no guest code, this module gives the
 words of each but the chain (`shapeW`, `streamW`, `tailPoint`, `accW`, `eqcW`), where each callee's
 words sit in them, and the terminal's assertion on the cells `lean_pcs_open` loads
@@ -463,202 +463,111 @@ theorem eqPrefixW_getElem? (s : E) (as bs : List E) {j : ℕ} (hj : j ≤ as.len
   rw [eqPrefixW]
   exact getElem?_range_map _ (Nat.lt_succ_of_le hj)
 
-/-- **The seed of a point's second eq chain**: the last cell of its first, from the seed `s`. -/
-def eqcSeed (n : ℕ) (s : E) (p P : List E) : E :=
-  prefixProd s (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0) (n - leanPcsFold0)
+/-- **The seed of a point's second eq chain**: the last cell of its first. -/
+def eqcSeed (n : ℕ) (p P : List E) : E :=
+  prefixProd 1 (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0) (n - leanPcsFold0)
 
 /-- **A point's first eq chain**: its first coordinates against the closing point's `1 +` past
-level `0`'s folds, from the seed `s`. -/
-def eqcA (n : ℕ) (s : E) (p P : List E) : List E :=
-  eqPrefixW s (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)
+level `0`'s folds, from `1`. -/
+def eqcA (n : ℕ) (p P : List E) : List E :=
+  eqPrefixW 1 (p.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)
 
 /-- **A point's second eq chain**: its last coordinates against the first of the closing point's
 `1 +`, from the last cell of its first chain. -/
-def eqcB (n : ℕ) (s : E) (p P : List E) : List E :=
-  eqPrefixW (eqcSeed n s p P) (p.drop (n - leanPcsFold0)) ((P.map (1 + ·)).take leanPcsFold0)
+def eqcB (n : ℕ) (p P : List E) : List E :=
+  eqPrefixW (eqcSeed n p P) (p.drop (n - leanPcsFold0)) ((P.map (1 + ·)).take leanPcsFold0)
 
-/-- A point's two chains, each zero padded to `LEAN_PCS_MAX_VARIABLES + 1` cells. -/
-def eqcHalf (n : ℕ) (s : E) (p P : List E) : List E :=
-  padW (leanPcsMaxVars + 1) (eqcA n s p P) ++ padW (leanPcsMaxVars + 1) (eqcB n s p P)
-
-/-- **The cells of `eqc` on the closing point `P`**: the claim's point's two chains from `1`, then
-the out-of-domain point's from `ε`. -/
-def eqcW (n : ℕ) (point oodp : List E) (eps : E) (P : List E) : List E :=
-  eqcHalf n 1 point P ++ eqcHalf n eps oodp P
+/-- **The cells of `eqc` on the closing point `P`**: the claim's point's two chains, each zero
+padded to `LEAN_PCS_MAX_VARIABLES + 1` cells. -/
+def eqcW (n : ℕ) (point P : List E) : List E :=
+  padW (leanPcsMaxVars + 1) (eqcA n point P) ++ padW (leanPcsMaxVars + 1) (eqcB n point P)
 
 section Eqc
 
-variable {n : ℕ} {s eps : E} {p point oodp P : List E}
+variable {n : ℕ} {p point P : List E}
 
-theorem length_eqcA_le (h32 : n ≤ 32) (s : E) (p P : List E) :
-    (eqcA n s p P).length ≤ leanPcsMaxVars + 1 := by
+theorem length_eqcA_le (h32 : n ≤ 32) (p P : List E) :
+    (eqcA n p P).length ≤ leanPcsMaxVars + 1 := by
   rw [eqcA, eqChain_length, List.length_take, show leanPcsMaxVars = 32 from rfl]
   omega
 
-theorem length_eqcB_le (h32 : n ≤ 32) (hp : p.length = n) (s : E) (P : List E) :
-    (eqcB n s p P).length ≤ leanPcsMaxVars + 1 := by
+theorem length_eqcB_le (h32 : n ≤ 32) (hp : p.length = n) (P : List E) :
+    (eqcB n p P).length ≤ leanPcsMaxVars + 1 := by
   rw [eqcB, eqChain_length, List.length_drop, hp, show leanPcsMaxVars = 32 from rfl]
   omega
 
-theorem length_eqcHalf (h32 : n ≤ 32) (hp : p.length = n) :
-    (eqcHalf n s p P).length = 2 * (leanPcsMaxVars + 1) := by
-  rw [eqcHalf, List.length_append, length_padW (length_eqcA_le h32 s p P),
-    length_padW (length_eqcB_le h32 hp s P)]
+theorem length_eqcW (h32 : n ≤ 32) (hp : point.length = n) :
+    (eqcW n point P).length = 2 * (leanPcsMaxVars + 1) := by
+  rw [eqcW, List.length_append, length_padW (length_eqcA_le h32 point P),
+    length_padW (length_eqcB_le h32 hp P)]
   omega
-
-theorem length_eqcW (h32 : n ≤ 32) (hp : point.length = n) (ho : oodp.length = n) :
-    (eqcW n point oodp eps P).length = 4 * (leanPcsMaxVars + 1) := by
-  rw [eqcW, List.length_append, length_eqcHalf h32 hp, length_eqcHalf h32 ho]
-  omega
-
-theorem eqcHalf_A (n : ℕ) (s : E) (p P : List E) : SubAt (eqcHalf n s p P) 0 (eqcA n s p P) :=
-  ((subAt_self _).pad _).append_right _
-
-theorem eqcHalf_B (h32 : n ≤ 32) (s : E) (p P : List E) :
-    SubAt (eqcHalf n s p P) (leanPcsMaxVars + 1) (eqcB n s p P) := by
-  have e := ((subAt_self (eqcB n s p P)).pad (leanPcsMaxVars + 1)).append_left
-    (padW (leanPcsMaxVars + 1) (eqcA n s p P))
-  rw [length_padW (length_eqcA_le h32 s p P), Nat.add_zero] at e
-  exact e
 
 /-- **The first chain**: the claim's point's first coordinates, from `1`. -/
-theorem eqcW_chain0 (n : ℕ) (point oodp : List E) (eps : E) (P : List E) :
-    SubAt (eqcW n point oodp eps P) 0
+theorem eqcW_chain0 (n : ℕ) (point P : List E) :
+    SubAt (eqcW n point P) 0
       (eqPrefixW 1 (point.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)) :=
-  (eqcHalf_A n 1 point P).append_right _
+  ((subAt_self _).pad _).append_right _
 
 /-- **The second chain**: the claim's point's last coordinates, from the first chain's last
 cell. -/
-theorem eqcW_chain1 (h32 : n ≤ 32) (point oodp : List E) (eps : E) (P : List E) :
-    SubAt (eqcW n point oodp eps P) (leanPcsMaxVars + 1)
-      (eqPrefixW (eqcSeed n 1 point P) (point.drop (n - leanPcsFold0))
-        ((P.map (1 + ·)).take leanPcsFold0)) :=
-  (eqcHalf_B h32 1 point P).append_right _
-
-/-- **The third chain**: the out-of-domain point's first coordinates, from `ε`. -/
-theorem eqcW_chain2 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (eps : E)
-    (P : List E) :
-    SubAt (eqcW n point oodp eps P) (2 * (leanPcsMaxVars + 1))
-      (eqPrefixW eps (oodp.take (n - leanPcsFold0)) ((P.map (1 + ·)).drop leanPcsFold0)) := by
-  have e := (eqcHalf_A n eps oodp P).append_left (eqcHalf n 1 point P)
-  rw [length_eqcHalf h32 hp, Nat.add_zero] at e
-  exact e
-
-/-- **The fourth chain**: the out-of-domain point's last coordinates, from the third chain's last
-cell. -/
-theorem eqcW_chain3 (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E) (eps : E)
-    (P : List E) :
-    SubAt (eqcW n point oodp eps P) (3 * (leanPcsMaxVars + 1))
-      (eqPrefixW (eqcSeed n eps oodp P) (oodp.drop (n - leanPcsFold0))
+theorem eqcW_chain1 (h32 : n ≤ 32) (point P : List E) :
+    SubAt (eqcW n point P) (leanPcsMaxVars + 1)
+      (eqPrefixW (eqcSeed n point P) (point.drop (n - leanPcsFold0))
         ((P.map (1 + ·)).take leanPcsFold0)) := by
-  have e := (eqcHalf_B h32 eps oodp P).append_left (eqcHalf n 1 point P)
-  rw [length_eqcHalf h32 hp,
-    show 2 * (leanPcsMaxVars + 1) + (leanPcsMaxVars + 1) = 3 * (leanPcsMaxVars + 1) by omega] at e
+  have e := ((subAt_self (eqcB n point P)).pad (leanPcsMaxVars + 1)).append_left
+    (padW (leanPcsMaxVars + 1) (eqcA n point P))
+  rw [length_padW (length_eqcA_le h32 point P), Nat.add_zero] at e
   exact e
-
-/-- **A point's two eq chains end at its eq weight at the closing point rotated left by level
-`0`'s folds**, times the first chain's seed. -/
-theorem eqc_pair (h16 : 16 ≤ n) (hp : p.length = n) (hP : P.length = n) (s : E) :
-    prefixProd (eqcSeed n s p P) (p.drop (n - leanPcsFold0)) ((P.map (1 + ·)).take leanPcsFold0)
-      leanPcsFold0 = s * eqEval p (P.drop leanPcsFold0 ++ P.take leanPcsFold0) := by
-  have h6 : leanPcsFold0 = 6 := rfl
-  have e0 : eqcSeed n s p P = s * eqEval (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0) := by
-    have := prefixProd_eqEval s (p.take (n - leanPcsFold0)) (P.drop leanPcsFold0)
-      (by rw [List.length_take, List.length_drop]; omega)
-    rw [List.length_take, Nat.min_eq_left (by omega), List.map_drop] at this
-    exact this
-  have e1 : prefixProd (eqcSeed n s p P) (p.drop (n - leanPcsFold0))
-      ((P.map (1 + ·)).take leanPcsFold0) leanPcsFold0 =
-      eqcSeed n s p P * eqEval (p.drop (n - leanPcsFold0)) (P.take leanPcsFold0) := by
-    have := prefixProd_eqEval (eqcSeed n s p P) (p.drop (n - leanPcsFold0)) (P.take leanPcsFold0)
-      (by rw [List.length_take, List.length_drop]; omega)
-    rw [List.length_drop, show p.length - (n - leanPcsFold0) = leanPcsFold0 by omega,
-      List.map_take] at this
-    exact this
-  rw [e1, e0, mul_assoc, ← VerifySub.eqEval_append
-    (by rw [List.length_take, List.length_drop]; omega), List.take_append_drop]
 
 /-- **The cell the second chain is seeded with**: the first chain's last. -/
-theorem eqcW_seed0 (hp : point.length = n) (oodp : List E) (eps : E) (P : List E) :
-    (eqcW n point oodp eps P)[n - leanPcsFold0]? = some (eqcSeed n 1 point P) := by
-  have e := (eqcW_chain0 n point oodp eps P).get (eqPrefixW_getElem? 1 _ _
+theorem eqcW_seed0 (hp : point.length = n) (P : List E) :
+    (eqcW n point P)[n - leanPcsFold0]? = some (eqcSeed n point P) := by
+  have e := (eqcW_chain0 n point P).get (eqPrefixW_getElem? 1 _ _
     (show n - leanPcsFold0 ≤ (point.take (n - leanPcsFold0)).length by
       rw [List.length_take, hp]; omega))
   rw [Nat.zero_add] at e
   exact e
 
-/-- **The cell the fourth chain is seeded with**: the third chain's last. -/
-theorem eqcW_seed2 (h32 : n ≤ 32) (hp : point.length = n) (ho : oodp.length = n) (eps : E)
-    (P : List E) :
-    (eqcW n point oodp eps P)[2 * (leanPcsMaxVars + 1) + (n - leanPcsFold0)]? =
-      some (eqcSeed n eps oodp P) :=
-  (eqcW_chain2 h32 hp oodp eps P).get (eqPrefixW_getElem? eps _ _
-    (show n - leanPcsFold0 ≤ (oodp.take (n - leanPcsFold0)).length by
-      rw [List.length_take, ho]; omega))
-
 /-- **The second chain's last cell**: the claim's point's eq weight at the rotated closing
 point. -/
-theorem eqcW_end1 (h16 : 16 ≤ n) (h32 : n ≤ 32) (hp : point.length = n) (oodp : List E)
-    (eps : E) (hP : P.length = n) :
-    (eqcW n point oodp eps P)[leanPcsMaxVars + 1 + leanPcsFold0]? =
+theorem eqcW_end1 (h16 : 16 ≤ n) (h32 : n ≤ 32) (hp : point.length = n) (hP : P.length = n) :
+    (eqcW n point P)[leanPcsMaxVars + 1 + leanPcsFold0]? =
       some (eqEval point (P.drop leanPcsFold0 ++ P.take leanPcsFold0)) := by
   have h6 : leanPcsFold0 = 6 := rfl
-  have e := (eqcW_chain1 h32 point oodp eps P).get (eqPrefixW_getElem? (eqcSeed n 1 point P) _ _
+  have e := (eqcW_chain1 h32 point P).get (eqPrefixW_getElem? (eqcSeed n point P) _ _
     (show leanPcsFold0 ≤ (point.drop (n - leanPcsFold0)).length by
       rw [List.length_drop, hp]; omega))
-  rw [eqc_pair h16 hp hP, one_mul] at e
-  exact e
-
-/-- **The fourth chain's last cell**: `ε` times the out-of-domain point's eq weight at the rotated
-closing point. -/
-theorem eqcW_end3 (h16 : 16 ≤ n) (h32 : n ≤ 32) (hp : point.length = n) (ho : oodp.length = n)
-    (eps : E) (hP : P.length = n) :
-    (eqcW n point oodp eps P)[3 * (leanPcsMaxVars + 1) + leanPcsFold0]? =
-      some (eps * eqEval oodp (P.drop leanPcsFold0 ++ P.take leanPcsFold0)) := by
-  have h6 : leanPcsFold0 = 6 := rfl
-  have e := (eqcW_chain3 h32 hp oodp eps P).get (eqPrefixW_getElem? (eqcSeed n eps oodp P) _ _
-    (show leanPcsFold0 ≤ (oodp.drop (n - leanPcsFold0)).length by
-      rw [List.length_drop, ho]; omega))
-  rw [eqc_pair h16 ho hP] at e
+  rw [eqcSeed, prefixProd_pair h16 hp hP] at e
   exact e
 
 end Eqc
 
 /-- **The terminal's assertion holds on the honest cells** `lean_pcs_open` loads: where the
 terminal's equation holds of the chain's words (as `open_inv` gives it), the running weight after
-the last level plus the two last cells of the eq chains, times the final polynomial's value, is the
+the last level plus the second eq chain's last cell, times the final polynomial's value, is the
 running claim after the last level. -/
 theorem ChainC.terminal {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {S : KeccakState} {g : E}
     {root : Digest320} {Hs : List LevelHonest} {F : FinalHonest} (h : ChainC n 0 S g root Hs F)
-    {point oodp : List E} {eps : E} (hp : point.length = n) (ho : oodp.length = n)
+    {point : List E} (hp : point.length = n)
     (heq : (gluedTerms n (F.data n) 0 (chainData n 0 Hs) +
-        batchedWeight point oodp eps
+        eqEval point
           ((tailPoint (chainData n 0 Hs) (F.data n)).drop (levelFold 0) ++
             (tailPoint (chainData n 0 Hs) (F.data n)).take (levelFold 0))) *
       multilinearEval F.fold F.tail = F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs)) :
     (accW n Hs F)[2 * Hs.length]? = some (gluedTerms n (F.data n) 0 (chainData n 0 Hs)) ∧
-      (eqcW n point oodp eps (tailPoint (chainData n 0 Hs) (F.data n)))[leanPcsMaxVars + 1 +
+      (eqcW n point (tailPoint (chainData n 0 Hs) (F.data n)))[leanPcsMaxVars + 1 +
           leanPcsFold0]? =
         some (eqEval point ((tailPoint (chainData n 0 Hs) (F.data n)).drop leanPcsFold0 ++
-          (tailPoint (chainData n 0 Hs) (F.data n)).take leanPcsFold0)) ∧
-      (eqcW n point oodp eps (tailPoint (chainData n 0 Hs) (F.data n)))[3 * (leanPcsMaxVars + 1) +
-          leanPcsFold0]? =
-        some (eps * eqEval oodp ((tailPoint (chainData n 0 Hs) (F.data n)).drop leanPcsFold0 ++
           (tailPoint (chainData n 0 Hs) (F.data n)).take leanPcsFold0)) ∧
       (accW n Hs F)[2 * Hs.length + 1]? =
         some (F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs)) ∧
       (gluedTerms n (F.data n) 0 (chainData n 0 Hs) +
           eqEval point ((tailPoint (chainData n 0 Hs) (F.data n)).drop leanPcsFold0 ++
-            (tailPoint (chainData n 0 Hs) (F.data n)).take leanPcsFold0) +
-          eps * eqEval oodp ((tailPoint (chainData n 0 Hs) (F.data n)).drop leanPcsFold0 ++
             (tailPoint (chainData n 0 Hs) (F.data n)).take leanPcsFold0)) *
         multilinearEval F.fold F.tail =
         F.claimF + deficitTerms (F.data n) 0 (chainData n 0 Hs) := by
-  have hP := h.length_pt h16 h32
-  refine ⟨accW_last0, eqcW_end1 h16 h32 hp oodp eps hP, eqcW_end3 h16 h32 hp ho eps hP,
-    accW_last1, ?_⟩
+  refine ⟨accW_last0, eqcW_end1 h16 h32 hp (h.length_pt h16 h32), accW_last1, ?_⟩
   rw [show levelFold 0 = leanPcsFold0 by decide] at heq
-  rw [add_assoc]
   exact heq
 
 /-! ## What the glued weights ask of a level -/

@@ -53,7 +53,7 @@ def TabC (r : PRef) (J : Inst) : Prop :=
     TabsAt r.img.read (σ (.n 3))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «lean_pcs_claim_opening_proof» σ bufs kids →
       TabsAt r.img.read (σ (.n 1))) ∧
-  (∀ σ bufs kids, J.t = .node fn_idx% «lean_pcs_open» σ bufs kids → TabsAt r.img.read (σ (.n 4))) ∧
+  (∀ σ bufs kids, J.t = .node fn_idx% «lean_pcs_open» σ bufs kids → TabsAt r.img.read (σ (.n 3))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «lean_pcs_open_loop0» σ bufs kids → TabsAt r.img.read (σ (.n 5))) ∧
   (∀ σ bufs kids, J.t = .node fn_idx% «lean_pcs_level__L1_L6» σ bufs kids →
       TabsAt r.img.read (σ (.n 3))) ∧
@@ -102,12 +102,12 @@ theorem tab_sites :
     passB fn_idx% «verify_lean_pcs_statement_loop0» 3 3
     (fn% «verify_lean_pcs_statement_loop0»).body = true ∧
     passB fn_idx% «lean_pcs_claim_opening_proof» 1 3 (fn% «verify_lean_pcs_statement_loop0»).body = true ∧
-    passB fn_idx% «lean_pcs_open» 4 1 (fn% «lean_pcs_claim_opening_proof»).body = true ∧
-    passB fn_idx% «lean_pcs_open_loop0» 5 4 (fn% «lean_pcs_open»).body = true ∧
+    passB fn_idx% «lean_pcs_open» 3 1 (fn% «lean_pcs_claim_opening_proof»).body = true ∧
+    passB fn_idx% «lean_pcs_open_loop0» 5 3 (fn% «lean_pcs_open»).body = true ∧
     passB fn_idx% «lean_pcs_open_loop0» 5 5 (fn% «lean_pcs_open_loop0»).body = true ∧
-    passB fn_idx% «lean_pcs_level__L1_L6» 3 4 (fn% «lean_pcs_open»).body = true ∧
+    passB fn_idx% «lean_pcs_level__L1_L6» 3 3 (fn% «lean_pcs_open»).body = true ∧
     passB fn_idx% «lean_pcs_level__L0_L5» 3 5 (fn% «lean_pcs_open_loop0»).body = true ∧
-    passB fn_idx% «lean_pcs_final» 3 4 (fn% «lean_pcs_open»).body = true := by
+    passB fn_idx% «lean_pcs_final» 3 3 (fn% «lean_pcs_open»).body = true := by
   decide +kernel
 
 /-- Where `tabs` sits among each function's parameters, and the functions that are no loop helpers.
@@ -117,7 +117,7 @@ theorem tab_params :
       (fn% «verify_lean_pcs_statement»).params[1]? = some (.n 1) ∧
       (fn% «verify_lean_pcs_statement_loop0»).params[3]? = some (.n 3) ∧
       (fn% «lean_pcs_claim_opening_proof»).params[1]? = some (.n 1) ∧
-          (fn% «lean_pcs_open»).params[4]? = some (.n 4) ∧
+          (fn% «lean_pcs_open»).params[3]? = some (.n 3) ∧
       (fn% «lean_pcs_open_loop0»).params[5]? = some (.n 5) ∧
           (fn% «lean_pcs_level__L1_L6»).params[3]? = some (.n 3) ∧
       (fn% «lean_pcs_level__L0_L5»).params[3]? = some (.n 3) ∧ (fn% «lean_pcs_final»).params[3]? =

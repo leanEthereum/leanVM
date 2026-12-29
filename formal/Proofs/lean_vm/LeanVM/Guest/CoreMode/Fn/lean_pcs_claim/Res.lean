@@ -27,13 +27,13 @@ private theorem limb_one (x : E) (b : ℕ) :
   rw [show Parameters.g = addressOfIndex 1 from (pow_one _).symm, B1.limb0_mul_addr_addr]
 
 /-- **A residual of the family holds** at the size `n = 16 + r`: the selector `g^r`, the size's word
-`g^n`, the pairs' bound `g^(n / 2 + 1)`, the parity's guard `0` exactly where `n` is odd. For an
-even `n` the value's cell `el[n + 1]` is the second element of the pair `n / 2`. -/
+`g^n`, the pairs' bound `g^((n + 1) / 2)`, the parity's guard `0` exactly where `n` is even. For an
+odd `n` the value's cell `point[n]` is the second element of the pair `n / 2`. -/
 theorem claimFam_holds {σ : Val} {r : ℕ} (hr : r < 17)
     (eNsel : σ (.n (val% «lean_pcs_claim» "nsel")) = gen ^ r)
     (eNg : σ (.n (val% «lean_pcs_claim» "ng")) = gen ^ (16 + r))
-    (ePairs : σ (.n (val% «lean_pcs_claim» "pairs_g")) = gen ^ ((16 + r) / 2 + 1))
-    (hpar : σ (.n (val% «lean_pcs_claim» "odd_test")) = 0 ↔ (16 + r) % 2 = 1) {x : CRes}
+    (ePairs : σ (.n (val% «lean_pcs_claim» "pairs_g")) = gen ^ ((16 + r + 1) / 2))
+    (hpar : σ (.n (val% «lean_pcs_claim» "odd_test")) = 0 ↔ (16 + r) % 2 = 0) {x : CRes}
     (hx : claimFam x = true) : x.Holds σ := by
   have hE : 1024 < capE := by decide
   have hsize : ∀ q : CRes, sizeRes q = true → q.Holds σ := by
@@ -71,11 +71,11 @@ theorem claimFam_holds {σ : Val} {r : ℕ} (hr : r < 17)
         simp only [Nat.beq_eq] at hc
         subst hc
         have hne : σ (.n (val% «lean_pcs_claim» "odd_test")) ≠ 0 := hg _ hcnd
-        have hev : (16 + r) % 2 = 0 := by
+        have hodd : (16 + r) % 2 = 1 := by
           rcases Nat.mod_two_eq_zero_or_one (16 + r) with h | h
-          · exact h
           · exact absurd (hpar.mpr h) hne
-        refine ⟨0, (16 + r) / 2 + 1, (16 + r) / 2, rep_const (by omega), rep_val ePairs (by omega),
+          · exact h
+        refine ⟨0, (16 + r + 1) / 2, (16 + r) / 2, rep_const (by omega), rep_val ePairs (by omega),
             Nat.zero_le _,
           by omega, ?_⟩
         simp only [valueCell, valueRun, CCell.addrW, CCell.valW, prodW, pow_one, mul_one]

@@ -92,10 +92,10 @@ theorem loop_calls {f : FnId} {m : ℕ} {P : ℕ → Prop} {A : ℕ → List E}
 /-- **The callees' roles**, under a call relation `C` that unfolds at the frame map `V`: what the
 assembly takes of `lean_pcs_claim`, `lean_pcs_statement`, `lean_pcs_tree` and `lean_pcs_shape`. -/
 structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
-  claim : ∀ nsel tabs point oodp out rets,
-    C fn_idx% «lean_pcs_claim» [nsel, tabs, point, oodp, out] rets → rets = [] ∧
+  claim : ∀ nsel tabs point out rets,
+    C fn_idx% «lean_pcs_claim» [nsel, tabs, point, out] rets → rets = [] ∧
       ∀ i, leanPcsMinVars + i ≤ leanPcsMaxVars → nsel = gen ^ i → GrindImage rd → WinTabs rd tabs →
-        ∃ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point oodp out claim
+        ∃ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point out claim
   statement : ∀ hl slot ksel rets, C fn_idx% «lean_pcs_statement» [hl, slot, ksel] rets → rets = [] ∧
     ∀ k, 1 ≤ k → k ≤ leanPcsMaxClaims → ksel = gen ^ (k - 1) → ∀ hashes : List Bytes,
       hashes.length = k → (∀ x ∈ hashes, x.length = 40) →
@@ -111,15 +111,15 @@ structure Callees (rd : Reader) (C : CallRel) (V : FrameMap) : Prop where
 the tables and the claim `lean_pcs_claim` left, a call returns nothing and `OpenRun` holds of the
 scalars and the levels' phases the witness reads off its frame. -/
 def OpenSoundW (rd : Reader) (C : CallRel) (V : FrameMap) : Prop :=
-  ∀ (i : ℕ) (crec point oodp tabs : E) (rets : List E), leanPcsMinVars + i ≤ leanPcsMaxVars →
-    C fn_idx% «lean_pcs_open» [gen ^ i, crec, point, oodp, tabs] rets → WinTabs rd tabs →
-    SplitTabs rd tabs → ∀ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point oodp crec claim →
+  ∀ (i : ℕ) (crec point tabs : E) (rets : List E), leanPcsMinVars + i ≤ leanPcsMaxVars →
+    C fn_idx% «lean_pcs_open» [gen ^ i, crec, point, tabs] rets → WinTabs rd tabs →
+    SplitTabs rd tabs → ∀ claim : LeanPcs.Claim, ClaimOut rd (leanPcsMinVars + i) point crec claim →
       rets = [] ∧ OpenRun (leanPcsMinVars + i) claim
-        (readN rd (V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, oodp, tabs] [] oStream)
+        (readN rd (V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, tabs] [] oStream)
           (openScalars (leanPcsMinVars + i)))
         ((List.range (levelCount (leanPcsMinVars + i))).map
           (leanPcsLevelOf rd V (leanPcsMinVars + i)
-            (V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, oodp, tabs] []) tabs))
+            (V fn_idx% «lean_pcs_open» [gen ^ i, crec, point, tabs] []) tabs))
 
 /-! ## The claim the witness reads -/
 
@@ -140,35 +140,34 @@ theorem digestAtLanes_of {p : E} {d : Digest320} (h : ReadsAt rd p (digestLanes 
   · rfl
   · omega
 
-/-- A claim record's cells, read apart: the root's lanes, the out-of-domain value, the value, the
-seed's cells and the hash's lanes. -/
+/-- A claim record's cells, read apart: the root's lanes, the value, the seed's cells and the hash's
+lanes. -/
 theorem ClaimRecAt.parts {crec : E} {c : ClaimRec} (h : ClaimRecAt rd crec c) :
-    ReadsAt rd crec (digestLanes c.root) ∧ LoadHolds rd crec 5 c.oodValue ∧
-      LoadHolds rd crec 6 c.value ∧ ReadsAt rd (crec * gen ^ 7) (digestEven c.seed) ∧
+    ReadsAt rd crec (digestLanes c.root) ∧ LoadHolds rd crec 5 c.value ∧
+      ReadsAt rd (crec * gen ^ 6) (digestEven c.seed) ∧
       ReadsAt rd (crec * gen ^ claimHashAt) (digestLanes c.hash) := by
   have hl : (digestLanes c.root).length = 5 := by simp [digestLanes]
   rw [ClaimRecAt, ClaimRec.cells, readsAt_append, readsAt_append, readsAt_append] at h
   obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
   simp only [List.length_append, hl, List.length_cons, List.length_nil] at h2 h3 h4
   have h20 := h2 0 (by simp)
-  have h21 := h2 1 (by simp)
-  rw [loadHolds_mul_gen_pow] at h20 h21
-  refine ⟨h1, h20, h21, h3, ?_⟩
+  rw [loadHolds_mul_gen_pow] at h20
+  refine ⟨h1, h20, h3, ?_⟩
   have h5 : (digestEven c.seed).length = 3 := by simp [digestEven]
   rw [h5] at h4
   exact h4
 
 /-- **The commitment the witness reads off a claim's record** is the one the record holds. -/
 theorem commitmentAt_of {crec : E} {c : ClaimRec} (h : ClaimRecAt rd crec c) :
-    commitmentAt rd crec = ⟨c.root, c.oodValue⟩ := by
-  obtain ⟨h1, h2, -, -, -⟩ := h.parts
-  rw [commitmentAt, digestAtLanes_of h1, memRead_of_load h2]
+    commitmentAt rd crec = ⟨c.root⟩ := by
+  obtain ⟨h1, -, -, -⟩ := h.parts
+  rw [commitmentAt, digestAtLanes_of h1]
 
 /-- **The claim the witness reads off a claim's record and point** is the one they hold. -/
 theorem claimAt_of {n : ℕ} {crec point : E} {claim : LeanPcs.Claim} (hsz : claim.point.length = n)
     (h : ClaimRecAt rd crec (claimRecOf claim)) (hp : ReadsAt rd point claim.point) :
     claimAt rd n point crec = claim := by
-  obtain ⟨-, -, h3, -, -⟩ := h.parts
+  obtain ⟨-, h3, -, -⟩ := h.parts
   have hc := commitmentAt_of h
   obtain ⟨commitment, pt, v⟩ := claim
   have hlen : pt.length = n := hsz
@@ -204,17 +203,17 @@ theorem claimOpeningProof_sound (hU : UnfoldsV rd C V) (hcal : Callees rd C V)
     show 16 + i ≤ 32
     omega
   rw [e1] at hclaim hopenc
-  obtain ⟨-, hcl⟩ := hcal.claim _ _ _ _ _ _ hclaim
+  obtain ⟨-, hcl⟩ := hcal.claim _ _ _ _ _ hclaim
   obtain ⟨claim, hco⟩ := hcl i hi' hnsel hG hwt
   have hnsel' : σ coNsel = gen ^ i := hnsel
   rw [hnsel] at hopenc
-  obtain ⟨-, hrun⟩ := hopen i _ _ _ _ _ hi' hopenc hwt hsp claim hco
+  obtain ⟨-, hrun⟩ := hopen i _ _ _ _ hi' hopenc hwt hsp claim hco
   -- the claim's hash, copied to `hl`
-  obtain ⟨-, -, -, -, hhash⟩ := hco.record.parts
+  obtain ⟨-, -, -, hhash⟩ := hco.record.parts
   have hh : ReadsAt rd hl (digestLanes (claimRecOf claim).hash) := by
     have hlen : (digestLanes (claimRecOf claim).hash).length = 5 := by
       simp [digestLanes]
-    have hk : ∀ k (hk : k < 5) (w : E), LoadHolds rd (σ coCrec) (10 + k) w →
+    have hk : ∀ k (hk : k < 5) (w : E), LoadHolds rd (σ coCrec) (9 + k) w →
         w = (digestLanes (claimRecOf claim).hash)[k]'(by
           rw [hlen]; exact hk) := fun k hk w hw ↦ by
       have := hhash k (by rw [hlen]; exact hk)

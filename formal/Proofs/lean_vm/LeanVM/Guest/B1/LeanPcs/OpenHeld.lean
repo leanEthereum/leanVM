@@ -220,12 +220,11 @@ theorem held_levelsFix (hF : D.Facts n) {L : Layout} (hsh : (A.b, D.shape) ∈ L
 
 /-! ## Each callee's words are held -/
 
-/-- **`lean_pcs_open`'s words lie in `L`**: the tables, the claim's point, the out-of-domain point,
-the seed's sponge, and the seven buffers, `chain` holding `chainW`. -/
+/-- **`lean_pcs_open`'s words lie in `L`**: the tables, the claim's point, the seed's sponge, and
+the seven buffers, `chain` holding `chainW`. -/
 structure In (D : OpenDat) (A : OpenAdr) (chainW : List E) (L : Layout) : Prop where
   sq : (A.sqE, expTabAllWords) ∈ L
   point : (A.pointE, D.point) ∈ L
-  oodp : (A.oodpE, D.oodp) ∈ L
   fs : (A.fsE, cellsList D.H0.S) ∈ L
   shape : (A.b, D.shape) ∈ L
   stream : (A.streamE, D.stream) ∈ L
@@ -395,12 +394,11 @@ theorem held_loop1 (hF : D.Facts n)
   · exact (inRun_at hI.acc (subAt_four (by rw [hF.acc_len]; rw [List.length_cons] at hk'; omega))
       rfl).mono fun x hx ↦ List.mem_append_left _ hx
 
-/-- **The four eq chains' words are held.** -/
+/-- **The two eq chains' words are held.** -/
 theorem held_eqs (hF : D.Facts n)
     (hI : D.In A (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps))) L) :
-    (∀ q ∈ D.linEq0 A n, InRun L q) ∧ (∀ q ∈ D.linEq1 A n, InRun L q) ∧
-      (∀ q ∈ D.linEq2 A n, InRun L q) ∧ ∀ q ∈ D.linEq3 A n, InRun L q := by
-  refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩
+    (∀ q ∈ D.linEq0 A n, InRun L q) ∧ ∀ q ∈ D.linEq1 A n, InRun L q := by
+  refine ⟨fun q hq ↦ ?_, fun q hq ↦ ?_⟩
   · simp only [linEq0, List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
     · exact inRun_at hI.eqc hF.eq0 rfl
@@ -410,16 +408,6 @@ theorem held_eqs (hF : D.Facts n)
     rcases hq with rfl | rfl | rfl
     · exact inRun_at hI.eqc hF.eq1 rfl
     · exact InRun.self hI.point
-    · exact InRun.self hI.pt1
-  · simp only [linEq2, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact inRun_at hI.eqc hF.eq2 rfl
-    · exact InRun.self hI.oodp
-    · exact InRun.self hI.pt1
-  · simp only [linEq3, List.mem_cons, List.not_mem_nil, or_false] at hq
-    rcases hq with rfl | rfl | rfl
-    · exact inRun_at hI.eqc hF.eq3 rfl
-    · exact InRun.self hI.oodp
     · exact InRun.self hI.pt1
 
 end OpenDat

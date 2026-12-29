@@ -15,7 +15,7 @@ public import Spec.Schemes.LeanPcsVerifier
 
 The sibling of `LeanVM.Guest.B1.Whir.Split` for leanPCS's levels, whose fold rounds grind
 (`foldRounds`). `verifyWhir` is `whirOpen`, which returns what the terminal reads (`WhirEnd`, as
-leanVM's), then the terminal's check `WhirEnd.Accepts` at the weight of the two batched claims
+leanVM's), then the terminal's check `WhirEnd.Accepts` at the claim's weight `eq(point, ·)`
 (`verifyWhir_split`).
 -/
 
@@ -65,18 +65,9 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Level → WhirState →
       let s := glueLevel s lam mu oodPoint oodValue queries queryWeights batched
       whirLevelsOpen logN laneFolds (index + 1) rest s
 
-/-- `verifyWhir` up to its terminal: the batching challenge `ε`, and what the levels leave. -/
-def whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
-    VerifierProgram (E × WhirEnd) := do
-  let epsilon ← VerifierProgram.sampleChallenge
-  let opened ← whirLevelsOpen n ((levels.head?.map (·.whir.fold)).getD 0) 0 levels
-    ⟨value + epsilon * oodValue, [], []⟩
-  return (epsilon, opened)
-
-/-- The weight of the two batched claims at the batching challenge `ε`:
-`eq(point, ·) + ε eq(oodPoint, ·)`. -/
-def batchedWeight (point oodPoint : List E) (epsilon : E) (x : List E) : E :=
-  eqEval point x + epsilon * eqEval oodPoint x
+/-- `verifyWhir` up to its terminal: what the levels leave. -/
+def whirOpen (levels : List Level) (n : ℕ) (value : E) : VerifierProgram WhirEnd :=
+  whirLevelsOpen n ((levels.head?.map (·.whir.fold)).getD 0) 0 levels ⟨value, [], []⟩
 
 theorem whirLevels_split (logN laneFolds : ℕ) (eb : List E → E) :
     ∀ (index : ℕ) (levels : List Level) (s : WhirState),
@@ -97,14 +88,10 @@ theorem whirLevels_split (logN laneFolds : ℕ) (eb : List E → E) :
       whirLevels_split logN laneFolds eb (index + 1) (⟨next, nextBits⟩ :: rest)]
 
 /-- **`verifyWhir` is `whirOpen`, then the terminal's check.** -/
-theorem verifyWhir_split (levels : List Level) (n : ℕ) (point : List E) (value : E)
-    (oodPoint : List E) (oodValue : E) :
-    verifyWhir levels n point value oodPoint oodValue =
-      (whirOpen levels n value oodValue).bind fun r ↦
-        VerifierProgram.require (r.2.Accepts (batchedWeight point oodPoint r.1)) := by
-  simp only [verifyWhir, whirOpen, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
-    VerifierProgram.bind_assoc, VerifierProgram.ret_bind, whirLevels_split]
-  rfl
+theorem verifyWhir_split (levels : List Level) (n : ℕ) (point : List E) (value : E) :
+    verifyWhir levels n point value =
+      (whirOpen levels n value).bind fun r ↦ VerifierProgram.require (r.Accepts (eqEval point)) :=
+  whirLevels_split _ _ _ _ _ _
 
 end
 end LeanPcs

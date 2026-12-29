@@ -6,7 +6,7 @@
 
 //! The WHIR parameter search's common part, shared by leanVM's (`crates/verifier`) and leanPCS's
 //! (`crates/lean_pcs`): a level's code at its Johnson slack, its round-by-round entries in bits, and the search of a
-//! ladder's levels. Its bounds are those of the Lean level certificate (`Cert` in
+//! ladder's levels. Its bounds at a slack are those of the Lean level certificate (`Cert` in
 //! `formal/Proofs/lean_vm/LeanVM/Protocol/Whir/Params/Cert.lean`), in natural numbers.
 //!
 //! Level `i` commits an interleaved word of `RS[E, D_i, 2^kappa_i]`, block length `n_i = 2^(kappa_i + R_i)`, and folds
@@ -16,6 +16,11 @@
 //! `exc_i / q` (\[DKT26\] Thm 4.4, ArkLib's Johnson exception count), `q = |E| = 2^192`. A word outside the list
 //! agrees with each member on at most `A_i - 1` points, so `t` queries miss with probability at most
 //! `((A_i - 1) / n_i)^t`, the PCS annex's query entry, which the Lean check states.
+//!
+//! A search may analyse level 0 in the unique-decoding regime instead (leanPCS's, [`levels`]'s `unique_level0`), a zero
+//! slack naming it: the radius is `floor((d_min - 1) / 2) / n_0` for the distance `d_min = n_0 - 2^kappa_0 + 1`, the
+//! list is one codeword and the correlated-agreement error is `n_0 / q` (\[BCIKS20\] Thm 4.1, for the interleaved code
+//! too). The root then binds one codeword, and no out-of-domain point follows it.
 
 use verifier::{INITIAL_FOLDING_FACTOR, RESIDUAL_MAX_LOG, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR};
 
@@ -43,11 +48,16 @@ pub(crate) struct Code {
     pub(crate) kappa: usize,
     /// The rate exponent `R`.
     pub(crate) log_inv_rate: usize,
-    /// The numerator of the slack `eta = e / 2^22`.
+    /// The numerator of the slack `eta = e / 2^22`; zero names the unique-decoding regime.
     pub(crate) e: u128,
 }
 
 impl Code {
+    /// Whether the code is analysed in the unique-decoding regime rather than at a Johnson slack.
+    pub(crate) fn unique(&self) -> bool {
+        self.e == 0
+    }
+
     fn block_len(&self) -> u128 {
         1 << (self.kappa + self.log_inv_rate)
     }
@@ -72,8 +82,13 @@ impl Code {
         self.threshold(self.sqrt_rho() + 1)
     }
 
-    /// `(A - 1) / n`, the most a word outside the list agrees with a member on, a fraction of the domain.
+    /// `(A - 1) / n`, the most a word outside the list agrees with a member on, a fraction of the domain; in the
+    /// unique-decoding regime `1 - floor((d_min - 1) / 2) / n`, the distance `d_min = n - d`.
     fn outside_agreement(&self) -> f64 {
+        if self.unique() {
+            let radius = (self.block_len() - self.degree() - 1) / 2;
+            return 1.0 - radius as f64 / self.block_len() as f64;
+        }
         (self.agreement() - 1) as f64 / self.block_len() as f64
     }
 
@@ -87,6 +102,9 @@ impl Code {
     /// The Johnson list `L = floor(n (A - d) / (A^2 - n d))` of the interleaved code at the threshold `A` (the Lean
     /// model's `jl`).
     pub(crate) fn list(&self) -> f64 {
+        if self.unique() {
+            return 1.0;
+        }
         let (n, degree, agreement) = (self.block_len(), self.degree(), self.agreement());
         (n * (agreement - degree) / (agreement * agreement - n * degree)) as f64
     }
@@ -94,6 +112,10 @@ impl Code {
     /// The MCA numerator `exc` (\[DKT26\] Thm 4.4, as ArkLib's `johnsonExceptionCount`) of a two-lane word. It is the
     /// Lean model's `excHi`, over its `muHi`, `hHi` and `thrLo`; infinite past `u128`, at slacks no table takes.
     fn mca_numerator(&self) -> f64 {
+        if self.unique() {
+            // The unique-decoding regime's correlated agreement: `n / q` (\[BCIKS20\] Thm 4.1).
+            return self.block_len() as f64;
+        }
         let (n, degree, s, theta) = (self.block_len(), self.degree(), self.sqrt_rho(), self.theta());
         let exc = || {
             let mu = ((2 * theta + 1).checked_mul(SQRT_DEN)?).div_ceil(2 * s) - 1;
@@ -121,11 +143,6 @@ impl Code {
     /// Bits the OOD point entering the level clears: `C(L, 2) mu / q <= L^2 mu / (2 q)`.
     pub(crate) fn ood_bits(&self, mu: usize) -> f64 {
         LOG_Q - (self.list().powi(2) / 2.0 * mu as f64).log2()
-    }
-
-    /// Bits a challenge clears whose error is `count` over `q` per list member.
-    pub(crate) fn list_bits(&self, count: f64) -> f64 {
-        LOG_Q - (count * self.list()).log2()
     }
 
     /// Bits `t` queries clear, the batching of `t + 2` claims over a list `next_list` (zero at the final level) in the
@@ -184,23 +201,34 @@ fn last_slack(holds: impl Fn(u128) -> bool) -> u128 {
 }
 
 /// The levels of `ladder` at the target `security_bits`, from the last level back: each with the fewest queries at
-/// which its entries clear, at the largest slack at which its queries clear (`exc` and `L` fall as the slack grows).
-/// Every level's OOD point and queries are checked here, `query_bits` the queries' budget after their grind; `checks`
-/// adds a level's own, given its code, its fold count and whether it is level 0. `None` if a level clears at no count.
+/// which its entries clear, at the largest slack at which its queries clear (`exc` and `L` fall as the slack grows),
+/// or level 0 in the unique-decoding regime if `unique_level0`. Every level's queries are checked here, `query_bits`
+/// the queries' budget after their grind, and the OOD point of every level at a slack; `checks` adds a level's own,
+/// given its code, its fold count and whether it is level 0. `None` if a level clears at no count.
 pub(crate) fn levels(
     ladder: &[(usize, usize, usize)],
     security_bits: f64,
     query_bits: f64,
+    unique_level0: bool,
     checks: impl Fn(&Code, usize, bool) -> bool,
 ) -> Option<Vec<Level>> {
     let mut next_list = 0.0;
     let mut levels = Vec::new();
     for (i, &(log_inv_rate, kappa, fold)) in ladder.iter().enumerate().rev() {
+        let unique = unique_level0 && i == 0;
         let configure = |queries: usize| {
             let at = |e| Code { kappa, log_inv_rate, e };
-            let code = at(last_slack(|e| clears(at(e).query_bits(queries, next_list), query_bits)));
+            let code = if unique {
+                at(0)
+            } else {
+                at(last_slack(|e| clears(at(e).query_bits(queries, next_list), query_bits)))
+            };
             let mu = kappa + fold;
-            let clear = code.e > 0 && clears(code.ood_bits(mu), security_bits) && checks(&code, fold, i == 0);
+            let clear = if unique {
+                clears(code.query_bits(queries, next_list), query_bits)
+            } else {
+                code.e > 0 && clears(code.ood_bits(mu), security_bits)
+            } && checks(&code, fold, i == 0);
             clear.then_some(Level {
                 fold,
                 mu,

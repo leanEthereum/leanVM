@@ -86,7 +86,7 @@ const words = BigUint64Array.from({ length: 2 ** 16 }, (_, i) => BigInt(i))
 const point = Buffer.alloc(16 * 24, 1) // 16 elements of 24 bytes
 
 const committed = await lpq.leanpcsCommit(words)
-const commitment = committed.commitment() // 64 bytes
+const commitment = committed.commitment() // 40 bytes
 const { claim, openingProof } = await committed.open(point) // the value is claim.subarray(-24)
 lpq.leanpcsVerify(claim, openingProof)
 

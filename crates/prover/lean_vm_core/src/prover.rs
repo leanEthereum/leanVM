@@ -3,7 +3,7 @@
 use crate::cpu::{self, from_scalar, to_scalar};
 use fiat_shamir_prover::ProverState;
 use pcs::merkle::Shake256_320;
-use pcs::stack_open::{StackClaim, open_points};
+use pcs::stack_open::{StackClaim, open_point};
 use pcs::whir::{ProverData, commit_oracle};
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8, Weights8, dot_base};
 use primitives::multilinear::mle_eval_par;
@@ -133,23 +133,20 @@ impl BaseProver {
 }
 
 impl ShakeOracle {
-    /// Opens `words`, committed in this oracle, at both `claims`, each a point and the value there, in one WHIR
-    /// opening on `config`. The transcript starts from `seed`, its IV then its public input, and its first challenge
-    /// batches the second claim.
+    /// Opens `words`, committed in this oracle, at `point`, where they take `value`, in one WHIR opening on `config`.
+    /// The transcript starts from `seed`, its IV then its public input.
     ///
     /// # Panics
     ///
     /// If a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-    pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], claims: [(&[E], E); 2]) -> Vec<u8> {
+    pub fn open(self, words: Vec<u64>, config: &WhirConfig, seed: [[u64; 4]; 2], point: &[E], value: E) -> Vec<u8> {
         let mut ps = ProverState::new(seed[0], seed[1]);
-        let epsilon = ps.sample();
-        let claims = claims.map(|(point, value)| StackClaim::Point {
+        let claim = StackClaim::Point {
             offset: 0,
             low_point: point.iter().copied().map(from_scalar).collect(),
             value: from_scalar(value),
-        });
-        let scalars = [F192::ONE, epsilon];
-        open_points(&mut ps, config, self.0, cast_vec(words), &claims, &scalars).expect("a grind finds a nonce");
+        };
+        open_point(&mut ps, config, self.0, cast_vec(words), claim).expect("a grind finds a nonce");
         ps.into_proof()
     }
 }

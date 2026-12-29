@@ -18,8 +18,7 @@ import Mathlib.Tactic.NormNum
 `lean_pcs_claim` lays a claim's bytes out in cells, sixteen bytes a cell, from pieces of the root's
 lanes and of the elements. Here the bytes are a list of numbers below `256` (`claimDigits`), lane
 `k` the number of its eight bytes from `8 k` (`chunkNat`), and the cells those of the lanes two at a
-time (`cellsOfDigits`). Each lane of a claim, and of the input of an out-of-domain coordinate's hash
-(`oodDigits`), is given from those pieces.
+time (`cellsOfDigits`). Each lane of a claim is given from those pieces.
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -132,7 +131,7 @@ theorem cellsBytes_cellsOfDigits {D : List ℕ} {len : ℕ} (hD : ∀ d ∈ D, d
 /-! ## A claim's digits -/
 
 /-- **The bytes of a claim on `2^n` words, as numbers**: the version, `n`, the root's lanes `rs`
-and the elements `xs`, the out-of-domain value, the point and the value. -/
+and the elements `xs`, the point and the value. -/
 def claimDigits (n : ℕ) (rs : List ℕ) (xs : List E) : List ℕ :=
   1 :: n :: (rs.flatMap digits8 ++ xs.flatMap elementDigits)
 
@@ -173,12 +172,12 @@ theorem claimDigits_lt {n : ℕ} (hn : n < 256) (rs : List ℕ) (xs : List E) :
 theorem wordBytes_eq_digits (w : UInt64) : wordBytes w = (digits8 w.toNat).map UInt8.ofNat :=
   toBytes_eq_digits (K.ofLane w)
 
-/-- **A claim's bytes are its digits**: those of its root's words and of its elements, the
-out-of-domain value, the point and the value. -/
+/-- **A claim's bytes are its digits**: those of its root's words and of its elements, the point
+and the value. -/
 theorem encode_eq_digits {n : ℕ} (claim : LeanPcs.Claim) (hsz : claim.point.length = n) :
     claim.encode =
       (claimDigits n (claim.commitment.root.toList.map UInt64.toNat)
-        (claim.commitment.ood :: (claim.point ++ [claim.value]))).map UInt8.ofNat := by
+        (claim.point ++ [claim.value])).map UInt8.ofNat := by
   rw [claim.encode_eq, hsz, claimDigits]
   simp only [List.map_cons, List.map_append, List.map_flatMap, List.flatMap_map,
     ← wordBytes_eq_digits, ← elementBytes_eq_digits]
@@ -361,56 +360,6 @@ theorem chunkNat_claim_end (he : e = xs.length) (hpos : 0 < e) :
     ite_eq_right (Nat.succ_ne_zero e), Nat.add_sub_cancel, List.getD_eq_getElem _ _ hlt]
 
 end Carry
-
-/-! ## The input of an out-of-domain coordinate's hash -/
-
-/-- **The bytes an out-of-domain coordinate's hash starts with, as numbers**: the tag
-`leanPCS-ood`, the version, `n` and the root's lanes `rs`. -/
-def oodDigits (n : ℕ) (rs : List ℕ) : List ℕ :=
-  [108, 101, 97, 110, 80, 67, 83, 45, 111, 111, 100, 1, n] ++ rs.flatMap digits8
-
-theorem length_oodDigits (n : ℕ) (rs : List ℕ) : (oodDigits n rs).length = 13 + 8 * rs.length := by
-  rw [oodDigits, List.length_append, length_flatMap_digits8]
-  rfl
-
-theorem oodDigits_lt {n : ℕ} (hn : n < 256) (rs : List ℕ) : ∀ d ∈ oodDigits n rs, d < 256 := by
-  intro d hd
-  rw [oodDigits, List.mem_append, List.mem_flatMap] at hd
-  rcases hd with hd | ⟨r, -, hd⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
-    omega
-  · exact digits8_lt r d hd
-
-/-- **The hash input of an out-of-domain coordinate, before its counter byte, is its digits.** -/
-theorem oodBytes_eq_digits (n : ℕ) (root : Digest320) :
-    "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, n.toUInt8] ++ LeanPcs.digestBytes root =
-      (oodDigits n (root.toList.map UInt64.toNat)).map UInt8.ofNat := by
-  rw [show "leanPCS-ood".toUTF8.toList =
-      ([108, 101, 97, 110, 80, 67, 83, 45, 111, 111, 100] : List ℕ).map UInt8.ofNat by
-    decide +kernel, oodDigits]
-  simp only [List.map_cons, List.map_flatMap, List.flatMap_map, ← wordBytes_eq_digits,
-    LeanPcs.digestBytes, List.cons_append, List.nil_append, List.map_nil]
-  rfl
-
-/-- **The lanes of an out-of-domain coordinate's hash input**: the tag and the version, the two
-lanes of `LEAN_PCS_OOD_HEAD`, and `n`, then the root's lanes five bytes up. -/
-theorem chunkNat_ood {r0 r1 r2 r3 r4 : ℕ} (h0 : r0 < 2 ^ 64) (h1 : r1 < 2 ^ 64)
-    (h2 : r2 < 2 ^ 64) (h3 : r3 < 2 ^ 64) (h4 : r4 < 2 ^ 64) (n : ℕ) :
-    let D := oodDigits n [r0, r1, r2, r3, r4]
-    chunkNat D 0 = guest_const% LEAN_PCS_OOD_HEAD % u64Bound ∧
-      chunkNat D 1 = guest_const% LEAN_PCS_OOD_HEAD / u64Bound % u64Bound + 2 ^ 32 * n +
-        2 ^ 40 * (r0 % 2 ^ 24) ∧
-      chunkNat D 2 = r0 / 2 ^ 24 + 2 ^ 40 * (r1 % 2 ^ 24) ∧
-      chunkNat D 3 = r1 / 2 ^ 24 + 2 ^ 40 * (r2 % 2 ^ 24) ∧
-      chunkNat D 4 = r2 / 2 ^ 24 + 2 ^ 40 * (r3 % 2 ^ 24) ∧
-      chunkNat D 5 = r3 / 2 ^ 24 + 2 ^ 40 * (r4 % 2 ^ 24) ∧
-      chunkNat D 6 = r4 / 2 ^ 24 ∧ chunkNat D 7 = 0 := by
-  intro D
-  simp only [D, oodDigits, chunkNat, List.flatMap_cons, List.flatMap_nil, digits8_eq,
-    List.append_nil, List.cons_append, List.nil_append, Nat.reduceMul, List.drop_succ_cons,
-    List.drop_zero, List.take_succ_cons, List.take_zero, List.take_nil, List.drop_nil, leNat,
-    u64Bound, Nat.reducePow, Nat.reduceDiv, Nat.reduceMod]
-  refine ⟨trivial, by omega, by omega, by omega, by omega, by omega, by omega, trivial⟩
 
 end
 end LeanVM.Guest.B1.LeanPcs

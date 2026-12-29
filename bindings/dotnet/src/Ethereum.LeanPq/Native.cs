@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_6")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_7")]
     private static partial void AbiMarker();
 
     /// <summary>

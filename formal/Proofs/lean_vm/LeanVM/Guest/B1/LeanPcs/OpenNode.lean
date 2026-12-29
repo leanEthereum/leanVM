@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.OpenNode
 
-  `lean_pcs_open`'s node at a valuation: its body before its `ret`, its ten calls, and its shape,
+  `lean_pcs_open`'s node at a valuation: its body before its `ret`, its eight calls, and its shape,
   its pops and its exactness from its callees'.
 -/
 
@@ -17,8 +17,8 @@ import LeanVM.KernelRfl
 
 `openNode_placedT`: the node a flat function's completeness lemma gives at `lean_pcs_open`'s honest
 valuation is placed at `openShp n`, popping the scalars' entry and the levels' Merkle hints. Its
-callees are the ten of `openShp`, in call order, so a predicate that names each callee's function
-(`OpenKidT`) gives the node's shape, pops and exactness (`placedT_flat`). The four `eq_prefix_chain`
+callees are the eight of `openShp`, in call order, so a predicate that names each callee's function
+(`OpenKidT`) gives the node's shape, pops and exactness (`placedT_flat`). The two `eq_prefix_chain`
 share a name, a shape and their pops, and the other six names are distinct (`openKids_same`).
 -/
 
@@ -50,10 +50,10 @@ theorem openPre_noLoadIte : openPre.all noLoadIte = true := by decide +kernel
 /-- **`lean_pcs_open` has no computed hint.** -/
 theorem open_pinned : Stmt.blockNextOk isComputed pinsInverse openBody = true := by decide +kernel
 
-/-- **The ten frames `lean_pcs_open` sets up**, at the arm `i` of its two dispatches: the shape
+/-- **The eight frames `lean_pcs_open` sets up**, at the arm `i` of its two dispatches: the shape
 record, level `0`, the loop over the levels after it, entered unless its condition `levels_cond` is
 zero, the final level, the closing point's `1 +`, the loop over the glued weights, entered unless
-its condition `glued_cond` is zero, and the four eq chains. -/
+its condition `glued_cond` is zero, and the two eq chains. -/
 noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
   [⟨shapeFns.getD i 0, [oShape], [oShaped], true⟩,
     ⟨fn_idx% «lean_pcs_level__L1_L6», [oChain, oLevels, oPt, oTabs], [], true⟩,
@@ -65,43 +65,40 @@ noncomputable def openCalls (i : ℕ) (σ : Val) : List Call :=
     ⟨fn_idx% «lean_pcs_open_loop1», [oXl2, oLast, oChain, oLevels3, oPt, oPt1, oAcc], [],
       decide (σ oGluedCond ≠ 0)⟩,
     ⟨fn_idx% «eq_prefix_chain», [oEqc, oOne, oPoint, oPt1Tail, oRest], [], true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [oEq1, oEqcRest, oPointRest, oPt1, oFold0], [], true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [oEq2, oEps, oOodp, oPt1Tail2, oRest], [], true⟩,
-    ⟨fn_idx% «eq_prefix_chain», [oEq3, oEq2Rest, oOodpRest, oPt1, oFold02], [], true⟩]
+    ⟨fn_idx% «eq_prefix_chain», [oEq1, oEqcRest, oPointRest, oPt1, oFold0], [], true⟩]
 
 /-- The body's frames: the two dispatches' arms by the exponent of the size's selector. -/
 theorem openPre_calls (σ : Val) : flatCalls openPre σ = openCalls (logG (σ oNsel)) σ := rfl
 
-/-- **The body's skeleton**: the shape record's frame, the scalars' entry, then nine frames. -/
+/-- **The body's skeleton**: the shape record's frame, the scalars' entry, then seven frames. -/
 theorem openPre_pops : openPre.filterMap Digest.popSD =
     [none, some ("lean_pcs_stream", .heap oStream 0 leanPcsStreamCap), none, none,
-      none, none, none, none, none, none, none] := rfl
+      none, none, none, none, none] := rfl
 
 /-- The body's seven `HeapBuf`s: the shape record, the scalars, the closing point twice, the
-levels' records, the running claims and the four eq chains. -/
+levels' records, the running claims and the two eq chains. -/
 theorem openPre_allocs : openPre.filterMap Main.Stmt.allocSz =
     [(oShape, .inl (leanPcsHead + leanPcsLs * leanPcsMaxLevels)), (oStream, .inl leanPcsStreamCap),
       (oPt, .inl leanPcsMaxVars), (oPt1, .inl leanPcsMaxVars), (oChain, .inl (leanPcsLv * (leanPcsMaxLevels + 1))),
-      (oAcc, .inl (2 * leanPcsMaxLevels)), (oEqc, .inl (4 * (leanPcsMaxVars + 1)))] := rfl
+      (oAcc, .inl (2 * leanPcsMaxLevels)), (oEqc, .inl (2 * (leanPcsMaxVars + 1)))] := rfl
 
 /-- The buffers' sizes, at any valuation. -/
 theorem openPre_sizes (σ : Val) :
     (openPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) =
       [leanPcsHead + leanPcsLs * leanPcsMaxLevels, leanPcsStreamCap, leanPcsMaxVars, leanPcsMaxVars,
-        leanPcsLv * (leanPcsMaxLevels + 1), 2 * leanPcsMaxLevels, 4 * (leanPcsMaxVars + 1)] := by
+        leanPcsLv * (leanPcsMaxLevels + 1), 2 * leanPcsMaxLevels, 2 * (leanPcsMaxVars + 1)] := by
   rw [openPre_allocs]
   rfl
 
-/-- The body's frame pointer: to the run of the first squeeze's permutation. -/
-theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(oSePtr, oSe)] := rfl
+/-- The body's frame pointer: to the run of the seed's permutation. -/
+theorem openPre_addrs : openPre.filterMap Main.Stmt.addrS = [(oSpPtr, oSp)] := rfl
 
 /-- The body's loads, the stores among them, in order. -/
 theorem openPre_loads : openPre.filterMap Stmt.loadS =
-    [(oCrec, 7), (oCrec, 8), (oCrec, 9), (oChain, lvFs), (oChain, lvCursor), (oCrec, 6), (oCrec, 5),
+    [(oCrec, 6), (oCrec, 7), (oCrec, 8), (oChain, lvFs), (oChain, lvCursor), (oCrec, 5),
       (oChain, lvClaim), (oCrec, 0), (oCrec, 1), (oCrec, 2), (oChain, lvRootLo), (oCrec, 3),
       (oCrec, 4), (oChain, lvRootHi), (oShape, shMid), (oShape, shYr), (oAcc, 0), (oAcc, 1),
-      (oShape, shRest), (oEqcRestPtr, 0), (oEq2RestPtr, 2 * (leanPcsMaxVars + 1)), (oTotal, 0),
-      (oEqc, leanPcsMaxVars + 1 + leanPcsFold0), (oEqc, 3 * (leanPcsMaxVars + 1) + leanPcsFold0),
+      (oShape, shRest), (oEqcRestPtr, 0), (oTotal, 0), (oEqc, leanPcsMaxVars + 1 + leanPcsFold0),
       (oTotal, 1)] := rfl
 
 /-- A statement that is not a branch. -/
@@ -139,8 +136,8 @@ theorem runs_notIte (σ : Val) : ∀ l : List Stmt, l.all notIte = true →
     rw [e]
     cases runSt s <;> rfl
 
-/-- The body's one frame run: the thirteen cells of the first squeeze's permutation. -/
-theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(oSe, 13)] := by
+/-- The body's one frame run: the thirteen cells of the seed's permutation. -/
+theorem openPre_runs (σ : Val) : runs (openPre.flatMap (flEvs σ)) = [(oSp, 13)] := by
   rw [runs_notIte σ openPre rfl]
   rfl
 
@@ -161,15 +158,13 @@ theorem openPre_dispOk {σ : Val} {i : ℕ} (hi : i < leanPcsNSizes) (h0 : σ oN
 def openKidNames (n : ℕ) : List FnId :=
   [shapeFns.getD (n - leanPcsMinVars) 0, fn_idx% «lean_pcs_level__L1_L6», fn_idx% «lean_pcs_open_loop0»,
     fn_idx% «lean_pcs_final», plusOneArms.getD (n - leanPcsMinVars) 0, fn_idx% «lean_pcs_open_loop1»,
-    fn_idx% «eq_prefix_chain», fn_idx% «eq_prefix_chain», fn_idx% «eq_prefix_chain»,
-    fn_idx% «eq_prefix_chain»]
+    fn_idx% «eq_prefix_chain», fn_idx% «eq_prefix_chain»]
 
 /-- **The callees' shapes**: `openShp`'s. -/
 def openKidShps (n : ℕ) : List Shp :=
   [armShp leanPcsShapeArms (n - leanPcsMinVars) [], levelShp n 0, levelsShp n (levelCount n - 2) 1,
     finalShp n (levelCount n - 1), armShp leanPcsPlusOneArms (n - leanPcsMinVars) [],
     gluedsShp n (levelCount n - 1) 0, .leaf fn_idx% «eq_prefix_chain» [],
-    .leaf fn_idx% «eq_prefix_chain» [], .leaf fn_idx% «eq_prefix_chain» [],
     .leaf fn_idx% «eq_prefix_chain» []]
 
 theorem openShp_eq (n : ℕ) : openShp n = .node fn_idx% «lean_pcs_open» openHeap (openKidShps n) := rfl
@@ -178,17 +173,17 @@ theorem openShp_eq (n : ℕ) : openShp n = .node fn_idx% «lean_pcs_open» openH
 and the final level's. `ops`: the levels' openings in order, the final level's last. -/
 def openKidPops (ops : List (List LeanPcs.Opening)) : List (List Pop) :=
   [[], Prover.leanPcsLevelHints (ops.headD []), ops.tail.dropLast.flatMap Prover.leanPcsLevelHints,
-    Prover.leanPcsLevelHints (ops.getLastD []), [], [], [], [], [], []]
+    Prover.leanPcsLevelHints (ops.getLastD []), [], [], [], []]
 
 /-- **The callees' predicate**: a tree named as callee `j` is placed at callee `j`'s shape and
 pops. -/
 def OpenKidT (n : ℕ) (ops : List (List LeanPcs.Opening)) (rd : Reader) (t : Tree) : Prop :=
   KidT (openKidNames n) (openKidShps n) (openKidPops ops) rd t
 
-/-- The callee of a call, up to the four eq chains, which are one. -/
-def openKidCls (j : ℕ) : ℕ := [0, 1, 2, 3, 4, 5, 6, 6, 6, 6].getD j 0
+/-- The callee of a call, up to the two eq chains, which are one. -/
+def openKidCls (j : ℕ) : ℕ := [0, 1, 2, 3, 4, 5, 6, 6].getD j 0
 
-/-- **The functions `lean_pcs_open` calls are distinct across its calls**, the four eq chains one,
+/-- **The functions `lean_pcs_open` calls are distinct across its calls**, the two eq chains one,
 at every size: one kernel check over the arms. -/
 theorem openNames_nodup : ((List.range leanPcsNSizes).all fun i ↦
     decide ([shapeFns.getD i 0, fn_idx% «lean_pcs_level__L1_L6», fn_idx% «lean_pcs_open_loop0»,
@@ -201,8 +196,8 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (ops : List (List LeanPcs.Opening)) :
     KidsSame (openKidNames n) (openKidShps n) (openKidPops ops) := by
   intro j hj j' hj' h
-  have hj : j < 10 := hj
-  have hj' : j' < 10 := hj'
+  have hj : j < 8 := hj
+  have hj' : j' < 8 := hj'
   have hi : n - leanPcsMinVars < leanPcsNSizes := by
     have e1 : leanPcsNSizes = 17 := rfl
     have e2 : leanPcsMinVars = 16 := rfl
@@ -210,16 +205,16 @@ theorem openKids_same {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
   have hnd := of_decide_eq_true
     (List.all_eq_true.mp openNames_nodup (n - leanPcsMinVars) (List.mem_range.mpr hi))
   -- a call's function, shape and pops are its class's
-  have hN : ∀ k < 10, (openKidNames n).getD k 0 =
+  have hN : ∀ k < 8, (openKidNames n).getD k 0 =
       ((openKidNames n).take 7).getD (openKidCls k) 0 := fun k hk ↦ by
     interval_cases k <;> rfl
-  have hS : ∀ k < 10, (openKidShps n).getD k (.skip 0) =
+  have hS : ∀ k < 8, (openKidShps n).getD k (.skip 0) =
       (openKidShps n).getD (openKidCls k) (.skip 0) := fun k hk ↦ by
     interval_cases k <;> rfl
-  have hP : ∀ k < 10, (openKidPops ops).getD k [] =
+  have hP : ∀ k < 8, (openKidPops ops).getD k [] =
       (openKidPops ops).getD (openKidCls k) [] := fun k hk ↦ by
     interval_cases k <;> rfl
-  have hc : ∀ k < 10, openKidCls k < 7 := fun k hk ↦ by
+  have hc : ∀ k < 8, openKidCls k < 7 := fun k hk ↦ by
     interval_cases k <;> decide
   have hl : ((openKidNames n).take 7).length = 7 := rfl
   have e : openKidCls j = openKidCls j' := by
@@ -264,7 +259,7 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
     (hdo : ∀ s ∈ openPre, DispOk σ s) (h0 : logG (σ oNsel) = n - leanPcsMinVars)
     (hws : Dest.words rd σ (.heap oStream 0 leanPcsStreamCap) = ws)
     (hskip : σ oLevelsCond = 0 → ops.length = 2)
-    (hK : KidsT (flatCalls openPre σ) (List.replicate 10 (OpenKidT n ops rd)) ks) :
+    (hK : KidsT (flatCalls openPre σ) (List.replicate 8 (OpenKidT n ops rd)) ks) :
     PlacedT (openShp n) (("lean_pcs_stream", ws) :: ops.flatMap Prover.leanPcsLevelHints) rd
       (Memory.Tree.node fn_idx% «lean_pcs_open» σ bufs ks) := by
   obtain ⟨fn, hfind, -, hbody⟩ := open_body
@@ -281,8 +276,7 @@ theorem openNode_placedT {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32)
   rw [openPre_calls]
   have nt : ∀ p : List Pop, true = false → p = [] := fun _ h ↦ absurd h (by decide)
   exact .cons (nt _) (.cons (nt _) (.cons (fun h ↦ openKidPops_two (hskip (by simpa using h)))
-    (.cons (nt _) (.cons (nt _) (.cons (fun _ ↦ rfl) (.cons (nt _) (.cons (nt _) (.cons (nt _)
-      (.cons (nt _) .nil)))))))))
+    (.cons (nt _) (.cons (nt _) (.cons (fun _ ↦ rfl) (.cons (nt _) (.cons (nt _) .nil)))))))
 
 end
 end LeanVM.Guest.B1.LeanPcs

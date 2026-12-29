@@ -123,9 +123,9 @@ noncomputable def claimRet : List V := retOf (Fn.body fn% «lean_pcs_claim»)
 theorem claim_split : Fn.body fn% «lean_pcs_claim» = claimPre ⧺ [.ret claimRet] :=
   body_split (by decide +kernel)
 
-theorem claim_params : Fn.params fn% «lean_pcs_claim» = [.n 0, .n 1, .n 2, .n 3, .n 4] := rfl
+theorem claim_params : Fn.params fn% «lean_pcs_claim» = [.n 0, .n 1, .n 2, .n 3] := rfl
 
-theorem claim_obs_len : (fnObs fn% «lean_pcs_claim»).length = 33 := by decide +kernel
+theorem claim_obs_len : (fnObs fn% «lean_pcs_claim»).length = 25 := by decide +kernel
 
 /-- `lean_pcs_claim`'s observed value `k`. -/
 noncomputable def co (k : ℕ) : V := (fnObs fn% «lean_pcs_claim»).getD k default
@@ -135,9 +135,9 @@ noncomputable def claimPath (r : ℕ) (b : Bool) : List Stmt := brPath b (Memory
 
 theorem claim_arm : Memory.armLeL 0 17 claimPre = true := by decide +kernel
 
-/-- At every arm, the body is branch-flat and its one branch is on the observed value `20`. -/
+/-- At every arm, the body is branch-flat and its one branch is on the observed value `19`. -/
 theorem claim_br : ((List.range 17).all fun r ↦ Digest.brFlatL (Memory.selL 0 r claimPre) &&
-    (Memory.selL 0 r claimPre).all (iteOkB (co 20))) = true := by
+    (Memory.selL 0 r claimPre).all (iteOkB (co 19))) = true := by
   decide +kernel
 
 /-- The flat list is flat, without a dispatch, a load in a branch or a `frameAddr`. -/
@@ -147,39 +147,36 @@ theorem claim_flat : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
       ((claimPath r b).filterMap Main.Stmt.addrS).isEmpty) = true := by
   decide +kernel
 
-/-- The three `HeapBuf`s: the elements, the message and the carries. -/
+/-- The two `HeapBuf`s: the message and the carries. -/
 theorem claim_allocs : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     decide ((claimPath r b).filterMap Main.Stmt.allocSz =
-      [(co 0, .inl (guest_const% LEAN_PCS_ELEMS_CAP)), (co 1, .inl (guest_const% LEAN_PCS_MSG_CELLS)),
-        (co 2, .inl (guest_const% LEAN_PCS_PAIRS_CAP + 1))])) = true := by
+      [(co 0, .inl (guest_const% LEAN_PCS_MSG_CELLS)), (co 1, .inl (guest_const% LEAN_PCS_PAIRS_CAP + 1))])) =
+      true := by
   decide +kernel
 
 /-- The loads of the flat list: the tag's cells, the root's lanes at `out`, `n`'s byte, the first
-cells and carry, at an even size the last cell and the value copied to the record, the first
-element and the record's cells. -/
+cells and carry, at an odd size the last cell and the value copied to the record, and the record's
+cells after the value's. -/
 noncomputable def claimLoadsL (b : Bool) : List (V × ℕ) :=
-  [(co 1, 0), (co 1, 1), (.n 4, 0), (.n 4, 1), (.n 4, 2), (.n 4, 3), (.n 4, 4), (co 8, 0),
-    (co 1, 2), (co 1, 3), (co 2, 0)] ++
-  ((bif b then [] else [(co 22, 0), (co 23, 2), (co 24, 1), (.n 4, 6)]) ++
-  [(co 0, 0), (.n 4, 5), (.n 4, 7), (.n 4, 8), (.n 4, 9), (.n 4, 10),
-    (.n 4, 11), (.n 4, 12), (.n 4, 13), (.n 4, 14)])
+  [(co 0, 0), (co 0, 1), (.n 3, 0), (.n 3, 1), (.n 3, 2), (.n 3, 3), (.n 3, 4), (co 7, 0),
+    (co 0, 2), (co 0, 3), (co 1, 0)] ++
+  ((bif b then [] else [(co 21, 0), (co 22, 2), (co 23, 0), (.n 3, 5)]) ++
+  [(.n 3, 6), (.n 3, 7), (.n 3, 8), (.n 3, 9), (.n 3, 10), (.n 3, 11), (.n 3, 12), (.n 3, 13)])
 
 theorem claim_loads : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     decide ((claimPath r b).filterMap B1.Stmt.loadS = claimLoadsL b)) = true := by
   decide +kernel
 
 /-- The calls of the flat list, each its condition, callee and arguments: the five lanes, the
-pairs' loop, `lean_pcs_odd_value` at an odd size, the two hashes and the points' loop. -/
+pairs' loop, `lean_pcs_odd_value` at an even size and the two hashes. -/
 noncomputable def claimCallsL (b : Bool) : List (Option V × FnId × List V) :=
-  [(none, fn_idx% «lean_pcs_lane», [.n 1, co 3]), (none, fn_idx% «lean_pcs_lane», [.n 1, co 4]),
-    (none, fn_idx% «lean_pcs_lane», [.n 1, co 5]), (none, fn_idx% «lean_pcs_lane», [.n 1, co 6]),
-    (none, fn_idx% «lean_pcs_lane», [.n 1, co 7]),
-    (some (co 17), fn_idx% lean_pcs_claim_loop0, [co 18, co 11, .n 1, co 0, co 19, co 2])] ++
-  ((bif b then [(none, fn_idx% «lean_pcs_odd_value», [.n 1, co 21, co 22, co 23])] else []) ++
-  [(none, fn_idx% «lean_pcs_shake», [co 1, co 13, co 14, co 10]),
-    (none, fn_idx% «lean_pcs_shake», [co 25, co 15, co 16, co 10]),
-    (some (co 26), fn_idx% lean_pcs_claim_loop1,
-      [co 27, co 28, .n 2, co 0, .n 3, .n 1, co 29, co 30, co 31, co 32])])
+  [(none, fn_idx% «lean_pcs_lane», [.n 1, co 2]), (none, fn_idx% «lean_pcs_lane», [.n 1, co 3]),
+    (none, fn_idx% «lean_pcs_lane», [.n 1, co 4]), (none, fn_idx% «lean_pcs_lane», [.n 1, co 5]),
+    (none, fn_idx% «lean_pcs_lane», [.n 1, co 6]),
+    (some (co 16), fn_idx% lean_pcs_claim_loop0, [co 17, co 10, .n 1, .n 2, co 18, co 1])] ++
+  ((bif b then [(none, fn_idx% «lean_pcs_odd_value», [.n 1, co 20, co 21, co 22])] else []) ++
+  [(none, fn_idx% «lean_pcs_shake», [co 0, co 12, co 13, co 9]),
+    (none, fn_idx% «lean_pcs_shake», [co 24, co 14, co 15, co 9])])
 
 theorem claim_calls : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     decide (((claimPath r b).filterMap Main.Stmt.callS).map (fun c ↦ (c.1, c.2.1, c.2.2.1)) =
@@ -188,8 +185,8 @@ theorem claim_calls : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
 
 /-- The skeleton of the flat list: the root's hint, then a frame a call. -/
 noncomputable def claimPopsL (b : Bool) : List (Option (String × Dest)) :=
-  [some ("lean_pcs_root", .stack [co 3, co 4, co 5, co 6, co 7]), none, none, none, none, none, none] ++
-    ((bif b then [none] else []) ++ [none, none, none])
+  [some ("lean_pcs_root", .stack [co 2, co 3, co 4, co 5, co 6]), none, none, none, none, none, none] ++
+    ((bif b then [none] else []) ++ [none, none])
 
 theorem claim_pops : ((List.range 17).all fun r ↦ [true, false].all fun b ↦
     decide ((claimPath r b).filterMap Digest.popSD = claimPopsL b)) = true := by
@@ -202,7 +199,7 @@ theorem claim_pin : Stmt.blockPinOk isComputed pinsAll [] (Fn.body fn% «lean_pc
 /-- **`lean_pcs_claim`'s walk at its honest arm and branch**: its selector's word `g^r`, `r < 17`,
 its branch condition zero exactly when `b`. -/
 theorem claim_walk {σ : Val} {C : CallRel} {rd : Reader} {r : ℕ} (hr : r < 17) {b : Bool}
-    (hx : σ (.n 0) = ofK (addressOfIndex r)) (hc : σ (co 20) = 0 ↔ b = true) {kret : List E → Prop}
+    (hx : σ (.n 0) = ofK (addressOfIndex r)) (hc : σ (co 19) = 0 ↔ b = true) {kret : List E → Prop}
     (hh : Stmt.HoldsList C rd σ (Fn.body fn% «lean_pcs_claim») False kret) :
     walk σ (Fn.body fn% «lean_pcs_claim») = .ret ((claimPath r b).flatMap (flEvs σ)) claimRet := by
   have hbr := List.all_eq_true.mp claim_br r (List.mem_range.mpr hr)

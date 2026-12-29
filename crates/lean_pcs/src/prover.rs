@@ -7,7 +7,7 @@ mod tests;
 use dispatch::{ShakeOracle, TieredProver};
 use verifier::{E, WhirConfig};
 
-use crate::{Commitment, Digest, LOG_INV_RATE, LeanPcsClaim, claim_seed, config, ood_point};
+use crate::{Commitment, Digest, LOG_INV_RATE, LeanPcsClaim, claim_seed, config};
 
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
@@ -37,10 +37,8 @@ pub fn commit(words: Vec<u64>) -> Committed {
     let n = words.len().trailing_zeros() as usize;
     let config = config(n).expect("a supported number of words");
     let (oracle, root) = TieredProver::commit_shake(&words, LOG_INV_RATE);
-    let root = Digest(root);
-    let ood = tracing::info_span!("OOD").in_scope(|| TieredProver::mle_eval(&words, &ood_point(n as u8, &root)));
     Committed {
-        commitment: Commitment { root, ood },
+        commitment: Commitment { root: Digest(root) },
         config,
         words,
         oracle,
@@ -61,13 +59,12 @@ pub fn open(committed: Committed, point: &[E]) -> (LeanPcsClaim, Vec<u8>) {
     } = committed;
     assert_eq!(point.len(), config.log_n, "a point of n coordinates");
     let value = tracing::info_span!("Evaluate").in_scope(|| TieredProver::mle_eval(&words, point));
-    let ood_point = ood_point(config.log_n as u8, &commitment.root);
     let claim = LeanPcsClaim {
         commitment,
         point: point.to_vec(),
         value,
     };
     let seed = claim_seed(&claim).map(|half| half.words());
-    let proof = oracle.open(words, &config, seed, [(point, value), (&ood_point, commitment.ood)]);
+    let proof = oracle.open(words, &config, seed, point, value);
     (claim, proof)
 }

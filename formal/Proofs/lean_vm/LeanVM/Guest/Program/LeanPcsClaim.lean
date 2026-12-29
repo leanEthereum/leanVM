@@ -12,7 +12,7 @@ public import LeanVM.Guest.Program.StatementsAndClaimLists
 /-!
 # leanPCS: the claim's bytes
 
-A claim's bytes c are VERSION, n, the root (40 bytes), then n + 2 elements of E (ood, the point, the value), an element 24 bytes big-endian: c2, c1, c0. c is L = 90 + 24 n bytes, 16 a cell, its lane i the bytes 8 i to 8 i + 8. Element j starts at byte 42 + 24 j, byte 2 of lane 5 + 3 j, so it is four pieces: P, its bytes 0..6, at bytes 2..8 of that lane; Q and R, its bytes 6..14 and 14..22, the next two lanes; S, its bytes 22..24, at bytes 0..2 of the fourth. The last lane, 11 + 3 n, holds the value's S: what a hash appends goes at its byte 2. Every byte is a hinted window in the exponent, range checked and read through the window table (`byte_value`), and each hinted word is asserted equal to what its bytes rebuild. GEN ^ 8 is x^8: it moves a K value one byte up inside its limb.
+A claim's bytes c are VERSION, n, the root (40 bytes), then n + 1 elements of E (the point, the value), an element 24 bytes big-endian: c2, c1, c0. c is L = 66 + 24 n bytes, 16 a cell, its lane i the bytes 8 i to 8 i + 8. Element j starts at byte 42 + 24 j, byte 2 of lane 5 + 3 j, so it is four pieces: P, its bytes 0..6, at bytes 2..8 of that lane; Q and R, its bytes 6..14 and 14..22, the next two lanes; S, its bytes 22..24, at bytes 0..2 of the fourth. The last lane, 8 + 3 n, holds the value's S: what a hash appends goes at its byte 2. Every byte is a hinted window in the exponent, range checked and read through the window table (`byte_value`), and each hinted word is asserted equal to what its bytes rebuild. GEN ^ 8 is x^8: it moves a K value one byte up inside its limb.
 
 A claim's hash, its seed and a statement's hash are SHAKE256 read to 40 bytes (`lean_pcs_shake`). Each absorbs its whole blocks in a run-time chain, a pair of blocks a loop frame (`lean_pcs_absorb`), and then what is left in a tail: one whole block if their count is odd, then the last block. The tail is specialized on `sel` = j + 9 odd, `odd` the parity of the count of whole blocks and j the last cell of the message within the last block. Cells are read up to cell j only, and the padding is data the guest writes.
 -/
@@ -97,17 +97,15 @@ guest_fn leanPcsShake (msg pairsG sel pad : Word) : Word × Word × Word := do
   let (s0, s1, s2) ← vm_dispatch log sel with s < LEAN_PCS_TAILS => leanPcsShakeTail s (st, blk, pad)
   return (s0, s1, s2)
 
-/-- A lane `x`, asserted in K, and its pieces by bytes. Returns (x, bytes 0..3, 3..8, 0..6, 6..8). -/
-guest_fn leanPcsLane (tabs x : Word) : Word × Word × Ex × Word × Word := do
+/-- A lane `x`, asserted in K, and its pieces by bytes. Returns (x, bytes 0..6, 6..8). -/
+guest_fn leanPcsLane (tabs x : Word) : Word × Word × Word := do
   let w ← B.stackBuf 8
   B.hintWindowsExp w x 0 8 8 0  -- advice, pinned by the range checks and the rebuilt lane
-  let lo3 ← val (Ex.act (byteValue tabs w[0]) + Ex.act (byteValue tabs w[1]) * GEN ^ 8 + Ex.act (byteValue tabs w[2]) * GEN ^ 16)
-  let mid ← val (Ex.act (byteValue tabs w[3]) + Ex.act (byteValue tabs w[4]) * GEN ^ 8 + Ex.act (byteValue tabs w[5]) * GEN ^ 16)
+  let lo6 ← val (Ex.act (byteValue tabs w[0]) + Ex.act (byteValue tabs w[1]) * GEN ^ 8 + Ex.act (byteValue tabs w[2]) * GEN ^ 16 + Ex.act (byteValue tabs w[3]) * GEN ^ 24 + Ex.act (byteValue tabs w[4]) * GEN ^ 32 + Ex.act (byteValue tabs w[5]) * GEN ^ 40)
   let top ← val (Ex.act (byteValue tabs w[6]) + Ex.act (byteValue tabs w[7]) * GEN ^ 8)
-  let lo6 ← val (lo3 + mid * GEN ^ 24)
   let lane ← val (lo6 + top * GEN ^ 48)
   assert lane == x
-  return (lane, lo3, mid + top * GEN ^ 24, lo6, top)
+  return (lane, lo6, top)
 
 /-- The limb of `x` from bit `start`, by its bytes b0..b7, least significant first. Returns the limb, its top six bytes reversed (b7 first) and its low two reversed (b1 first). -/
 inline_fn leanPcsLimb (tabs x : Word) (start : Nat) : Word × Word × Word := do
@@ -124,12 +122,6 @@ inline_fn leanPcsLimb (tabs x : Word) (start : Nat) : Word × Word × Word := do
     head ← val (head * GEN ^ 8 + b[i])
   return (limb, head, ← val (b[0] * GEN ^ 8 + b[1]))
 
-/-- The K value `x`, asserted in K, with its 8 bytes reversed: its one limb rebuilt (`lean_pcs_limb`), and that limb's reversed pieces joined. Returns the reversed value. -/
-guest_fn leanPcsReverse (tabs x : Word) : Ex := do
-  let (limb, head, tail) ← leanPcsLimb tabs x 0
-  assert limb == x
-  return tail * GEN ^ 48 + head
-
 /-- The element `x` of E as the pieces (P, Q, R, S) of its 24 big-endian bytes, `x` asserted equal to what they rebuild. Returns the four pieces. -/
 guest_fn leanPcsElement (tabs x : Word) : Ex × Ex × Ex × Word := do
   let (limb0, head0, tail0) ← leanPcsLimb tabs x 0
@@ -138,7 +130,7 @@ guest_fn leanPcsElement (tabs x : Word) : Ex × Ex × Ex × Word := do
   assert limb0 + Y_TOWER * limb1 + Y_SQ * limb2 == x
   return (head2 * GEN ^ 16, tail2 + head1 * GEN ^ 16, tail1 + head0 * GEN ^ 16, tail0)
 
-/-- Elements 2 m and 2 m + 1, hinted into el[0..2], and the claim's cells 2 + 3 m to 4 + 3 m, `cells` being the claim's buffer moved 3 m cells. carry[0] holds the low lane of cell 2 + 3 m and the S before it, and carry[1] receives the same for the next pair. -/
+/-- Elements 2 m and 2 m + 1, hinted into el[0..2] (the claim's point, then its value for odd n), and the claim's cells 2 + 3 m to 4 + 3 m, `cells` being the claim's buffer moved 3 m cells. carry[0] holds the low lane of cell 2 + 3 m and the S before it, and carry[1] receives the same for the next pair. -/
 guest_fn leanPcsPair (tabs el cells carry : Word) : Unit := do
   let x ← hint_witness "lean_pcs_elem"  -- advice, pinned by the claim's hashes over the cells it fills
   el[GEN ^ 0] := x
@@ -151,18 +143,18 @@ guest_fn leanPcsPair (tabs el cells carry : Word) : Unit := do
   cells[GEN ^ 4] := s + pNext + Y_TOWER * qNext
   carry[GEN] := rNext + Y_TOWER * sNext
 
-/-- What the hashes of a claim of n variables need: the elements' pairs, n's parity, g to the last claim cell, the block pairs and tail of the claim hash's SHAKE256 (of the tag and the claim) and of the seed's (of the claim), and what both add to the last claim cell, SHAKE256's padding byte. The claim is (11 + 3 n) / 2 + 1 cells, and the claim hash's input has the tag's two cells before them. Returns them in that order. -/
+/-- What the hashes of a claim of n variables need: the elements' pairs, whether an element is left after them (an odd count of elements: the value, for even n), g to the last claim cell, the block pairs and tail of the claim hash's SHAKE256 (of the tag and the claim) and of the seed's (of the claim), and what both add to the last claim cell, SHAKE256's padding byte. The claim is (8 + 3 n) / 2 + 1 cells, and the claim hash's input has the tag's two cells before them. Returns them in that order. -/
 inline_fn leanPcsClaimShape (n : Nat) : Ex × Nat × Ex × Ex × Ex × Ex × Ex × Nat := do
-  let last := (11 + 3 * n) / 2
-  let whole := (122 + 24 * n) / 136  -- the whole blocks of the tag and the claim
-  let shake := (90 + 24 * n) / 136  -- those of the claim
+  let last := (8 + 3 * n) / 2
+  let whole := (98 + 24 * n) / 136  -- the whole blocks of the tag and the claim
+  let shake := (66 + 24 * n) / 136  -- those of the claim
   -- The byte after the claim is byte `off` of its last cell.
-  let off := 10 - 8 * (n % 2)
+  let off := 2 + 8 * (n % 2)
   let j := 2 + last - 17 * whole / 2
   let shakeJ := last - 17 * shake / 2
-  return (GEN ^ (n / 2 + 1), n % 2, GEN ^ last, GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), GEN ^ (shake / 2), GEN ^ (shakeJ + 9 * (shake % 2)), 31 * 2 ^ (8 * off))
+  return (GEN ^ ((n + 1) / 2), (n + 1) % 2, GEN ^ last, GEN ^ (whole / 2), GEN ^ (j + 9 * (whole % 2)), GEN ^ (shake / 2), GEN ^ (shakeJ + 9 * (shake % 2)), 31 * 2 ^ (8 * off))
 
-/-- For odd n, the value is the element after the pairs: hinted into el_value[0], the record's value cell, it completes the claim's last three cells, at at[0], at[1] and at[2], from the carry the pairs left. -/
+/-- For even n, the count of elements is odd and the value is the element after the pairs: hinted into el_value[0], the record's value cell, it completes the claim's last three cells, at at[0], at[1] and at[2], from the carry the pairs left. -/
 guest_fn leanPcsOddValue (tabs elValue carry at_ : Word) : Unit := do
   let x ← hint_witness "lean_pcs_elem"  -- advice, pinned by the claim's hashes over the cells it fills
   elValue[GEN ^ 0] := x
@@ -171,18 +163,9 @@ guest_fn leanPcsOddValue (tabs elValue carry at_ : Word) : Unit := do
   at_[GEN] := q + Y_TOWER * r
   at_[GEN ^ 2] := s
 
-/-- Coordinate log(b) of the out-of-domain point: the last 24 bytes, big-endian, of the Keccak-256 of the OOD tag, the version, n, the root and the byte log(b). c0, c1 and c2 are the input's first cells, root_end the root's last five bytes. Returns the coordinate. -/
-guest_fn leanPcsOodCoordinate (tabs c0 c1 c2 rootEnd b : Word) : Ex := do
-  let d ← B.stackBuf 2
-  keccak [c0, c1] [c2, rootEnd + tabs[b] * GEN ^ 40] d (len := LEAN_PCS_OOD_LEN)
-  let (_l0, l1) ← splitLimbs d[0]
-  let (l2, l3) ← splitLimbs d[1]
-  return Ex.act (leanPcsReverse.call tabs l3) + Y_TOWER * Ex.act (leanPcsReverse.call tabs l2) + Y_SQ * Ex.act (leanPcsReverse.call tabs l1)
-
 set_option maxHeartbeats 4000000 in
-/-- Reads a claim of n variables, nsel = g^(n - LEAN_PCS_MIN_VARIABLES), range checked here for the dispatch on it. `tabs` is the window table. Writes to `out`, LEAN_PCS_CLAIM_REC cells: the root's five lanes, ood, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim hash's five lanes; the point's n coordinates to `point` and the out-of-domain point's to `oodp`. -/
-guest_fn leanPcsClaim (nsel tabs point oodp out : Word) : Unit := do
-  let el ← B.heapBuf LEAN_PCS_ELEMS_CAP
+/-- Reads a claim of n variables, nsel = g^(n - LEAN_PCS_MIN_VARIABLES), range checked here for the dispatch on it. `tabs` is the window table. Writes to `out`, LEAN_PCS_CLAIM_REC cells: the root's five lanes, the value, the transcript seed (the five lanes of the claim's SHAKE256-320, two a cell) and the claim hash's five lanes; the point's n coordinates to `point`, and for odd n the value to point[n] too (`point` holds LEAN_PCS_MAX_VARIABLES cells). -/
+guest_fn leanPcsClaim (nsel tabs point out : Word) : Unit := do
   -- The claim tag, then the claim's cells, cell i its bytes 16 i to 16 i + 16.
   let msg ← B.heapBuf LEAN_PCS_MSG_CELLS
   msg[GEN ^ 0] := LEAN_PCS_CLAIM_TAG_0
@@ -192,18 +175,14 @@ guest_fn leanPcsClaim (nsel tabs point oodp out : Word) : Unit := do
   assert log nsel < LEAN_PCS_N_SIZES
   let root ← B.stackBuf 5
   hint_witness root "lean_pcs_root"  -- advice, pinned by the claim's hashes
-  -- The root's bytes at its three alignments: lanes, the claim's (from byte 2) and the OOD input's (from byte 13).
-  let lo3 ← B.stackBuf 5
-  let hi5 ← B.stackBuf 5
+  -- The root's bytes at its two alignments: lanes and the claim's (from byte 2).
   let lo6 ← B.stackBuf 5
   let hi2 ← B.stackBuf 5
   for i in [0:5] do
-    let (lane, a, b, c, d) ← leanPcsLane.call tabs root[i]
+    let (lane, lo, hi) ← leanPcsLane.call tabs root[i]
     out[GEN ^ (CR_ROOT + i)] := lane
-    lo3[i] := a
-    hi5[i] := b
-    lo6[i] := c
-    hi2[i] := d
+    lo6[i] := lo
+    hi2[i] := hi
   let ng ← val (nsel * GEN ^ LEAN_PCS_MIN_VARIABLES)
   let nValue ← val tabs[ng]
   cells[GEN ^ 0] := LEAN_PCS_VERSION + nValue * GEN ^ 8 + lo6[0] * GEN ^ 16 + Y_TOWER * (hi2[0] + lo6[1] * GEN ^ 16)
@@ -230,20 +209,19 @@ guest_fn leanPcsClaim (nsel tabs point oodp out : Word) : Unit := do
   let ssel := sh[6]
   let shakePad := sh[7]
   assert log pairsG < LEAN_PCS_PAIRS_CAP + 1
-  for m in mul_range 1 pairsG carrying tabs, el, cells, carry do
+  for m in mul_range 1 pairsG carrying tabs, point, cells, carry do
     let m2 ← val (m * m)
-    leanPcsPair.call tabs (el * m2) (cells * m2 * m) (carry * m)
-  -- The claim's last three cells, at[2] the last one. Each branch stores the value to out[CR_VALUE]: for odd n it is hinted there, for even n it is el[n + 1].
+    leanPcsPair.call tabs (point * m2) (cells * m2 * m) (carry * m)
+  -- The claim's last three cells, at[2] the last one. Each branch stores the value to out[CR_VALUE]: for even n it is hinted there, for odd n it is point[n].
   let lastCarry ← val (carry * pairsG)
   let at_ ← val (msg * endG)
   vm_if odd == 1 then
     leanPcsOddValue.call tabs (out * GEN ^ CR_VALUE) lastCarry at_
   else
     at_[GEN ^ 2] := lastCarry[GEN ^ 0]
-    out[GEN ^ CR_VALUE] := el[ng * GEN]
+    out[GEN ^ CR_VALUE] := point[ng]
   let (h01, h23, h45) ← leanPcsShake.call msg kpairsG ksel shakePad
   let (s01, s23, s45) ← leanPcsShake.call cells spairsG ssel shakePad
-  out[GEN ^ CR_OOD] := el[GEN ^ 0]
   let (s4, _s5) ← splitLimbs s45
   out[GEN ^ CR_SEED] := s01
   out[GEN ^ (CR_SEED + 1)] := s23
@@ -256,15 +234,6 @@ guest_fn leanPcsClaim (nsel tabs point oodp out : Word) : Unit := do
   out[GEN ^ (CR_HASH + 2)] := h2
   out[GEN ^ (CR_HASH + 3)] := h3
   out[GEN ^ (CR_HASH + 4)] := h4
-  let c0 ← val (LEAN_PCS_OOD_HEAD + Y_TOWER * (nValue * GEN ^ 32 + lo3[0] * GEN ^ 40))
-  let c1 ← val (hi5[0] + lo3[1] * GEN ^ 40 + Y_TOWER * (hi5[1] + lo3[2] * GEN ^ 40))
-  let c2 ← val (hi5[2] + lo3[3] * GEN ^ 40 + Y_TOWER * (hi5[3] + lo3[4] * GEN ^ 40))
-  let rootEnd := hi5[4]
-  for b in mul_range 1 ng carrying point, el, oodp, tabs, c0, c1, c2, rootEnd do
-    let coordinate ← val el[b * GEN]
-    point[b] := coordinate
-    let oodCoordinate ← leanPcsOodCoordinate.call tabs c0 c1 c2 rootEnd b
-    oodp[b] := oodCoordinate
 
 /-- cells[i] = the lanes 2 i and 2 i + 1 as one cell, for i < log(n_g). -/
 guest_fn leanPcsPack (lanes cells nG : Word) : Unit := do

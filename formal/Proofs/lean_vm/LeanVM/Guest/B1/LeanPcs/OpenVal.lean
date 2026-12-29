@@ -46,12 +46,10 @@ open _root_.LeanPcs
 /-- **The free words of `lean_pcs_open`'s valuation**, each named for what it holds, in the body's
 order. -/
 structure OpenIn where
-  /-- The parameters: the size's selector, the claim's record, its point, the out-of-domain point
-  and the tables. -/
+  /-- The parameters: the size's selector, the claim's record, its point and the tables. -/
   nsel : E
   crec : E
   point : E
-  oodp : E
   tabs : E
   /-- The seven buffers' pointers. -/
   shape : E
@@ -72,11 +70,10 @@ structure OpenIn where
   seed0 : E
   seed1 : E
   seed2 : E
-  /-- The frame pointer to the first squeeze's run. -/
+  /-- The frame pointer to the seed's permutation's run. -/
   fs : E
-  /-- The claim's value and the commitment's out-of-domain value. -/
+  /-- The claim's value. -/
   value : E
-  oodValue : E
   /-- The commitment's root's five lanes. -/
   root0 : E
   root1 : E
@@ -98,15 +95,12 @@ structure OpenIn where
   plusOneRet : E
   /-- The shape record's `SH_REST`. -/
   rest : E
-  /-- The first and the third eq chains' last cells: the claim's point's and the out-of-domain
-  point's weights over their first coordinates. -/
+  /-- The first eq chain's last cell: the claim's point's weight over its first coordinates. -/
   pointMid : E
-  oodMid : E
-  /-- The glued weights' total, the second and the fourth eq chains' last cells (the two points'
-  weights) and the running claim after the levels. -/
+  /-- The glued weights' total, the second eq chain's last cell (the point's weight) and the running
+  claim after the levels. -/
   glued : E
   pointEq : E
-  oodEq : E
   lastClaim : E
 
 namespace OpenIn
@@ -114,13 +108,6 @@ namespace OpenIn
 /-- The seed's permutation's state: from the seed's three cells, then zeros. -/
 def S1 (I : OpenIn) : KeccakState :=
   permOf [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-
-/-- The first squeeze's state. -/
-def S2 (I : OpenIn) : KeccakState := (⟨I.S1, []⟩ : Fs).perm
-
-/-- The batching challenge, as `challenge_from_state` computes it. -/
-abbrev eps (I : OpenIn) : E :=
-  cellsOfState I.S2 false 0 + word 0 0 1 * cellsOfState I.S2 false 1
 
 /-- The last level's counter: `shape[SH_MID] · g`. -/
 abbrev last (I : OpenIn) : E := I.mid * word 2 0
@@ -140,68 +127,54 @@ constant, the product or the sum its atom writes, and the two permutations' runs
 cells. -/
 noncomputable def openVal (I : OpenIn) : Val := fun v ↦
   [-- 0: the parameters
-    I.nsel, I.crec, I.point, I.oodp, I.tabs,
-    -- 5: the buffers
+    I.nsel, I.crec, I.point, I.tabs,
+    -- 4: the buffers
     I.shape, I.stream, I.pt, I.pt1, I.chain, I.acc, I.eqc,
-    -- 12: the range check of the size's selector, the shape record's result
+    -- 11: the range check of the size's selector, the shape record's result
     rcBound leanPcsNSizes, I.selComp, I.selWord, I.selCompWord, I.shapeRet,
-    -- 17: the seed's cells, one and the zero run
+    -- 16: the seed's cells, one and the zero run
     I.seed0, I.seed1, I.seed2, word 1 0, 0, 0, 0, 0,
-    -- 25: the seed's permutation's run
+    -- 24: the seed's permutation's run
     cellsOfState I.S1 false 0, cellsOfState I.S1 false 1, cellsOfState I.S1 false 2,
     cellsOfState I.S1 false 3, cellsOfState I.S1 false 4, cellsOfState I.S1 false 5,
     cellsOfState I.S1 false 6, cellsOfState I.S1 false 7, cellsOfState I.S1 false 8,
     cellsOfState I.S1 false 9, cellsOfState I.S1 false 10, cellsOfState I.S1 false 11,
     cellsOfState I.S1 false 12,
-    -- 38: the first squeeze's run
-    cellsOfState I.S2 false 0, cellsOfState I.S2 false 1, cellsOfState I.S2 false 2,
-    cellsOfState I.S2 false 3, cellsOfState I.S2 false 4, cellsOfState I.S2 false 5,
-    cellsOfState I.S2 false 6, cellsOfState I.S2 false 7, cellsOfState I.S2 false 8,
-    cellsOfState I.S2 false 9, cellsOfState I.S2 false 10, cellsOfState I.S2 false 11,
-    cellsOfState I.S2 false 12,
-    -- 51: the batching challenge and the sponge's pointer
-    word 0 0 1, word 0 0 1 * cellsOfState I.S2 false 1, I.eps, I.fs,
-    -- 55: level `0`'s claim
-    I.value, I.oodValue, I.eps * I.oodValue, I.value + I.eps * I.oodValue,
-    -- 59: the root's low scalar
+    -- 37: the sponge's pointer, level `0`'s claim
+    I.fs, I.value,
+    -- 39: the root's low scalar
     I.root0, word 0 1, I.root1, word 0 1 * I.root1, I.root0 + word 0 1 * I.root1, word 0 0 1,
     I.root2, word 0 0 1 * I.root2, I.root0 + word 0 1 * I.root1 + word 0 0 1 * I.root2,
-    -- 68: the root's high scalar
+    -- 48: the root's high scalar
     I.root3, word 0 1, I.root4, word 0 1 * I.root4, I.root3 + word 0 1 * I.root4,
-    -- 73: the last level's counter and its range check
+    -- 53: the last level's counter and its range check
     I.mid, word 2 0, I.last, rcBound leanPcsMaxLevels, I.lastComp, I.lastWord, I.lastCompWord,
-    -- 80: level `0`'s shape, the loop over the levels
+    -- 60: level `0`'s shape, the loop over the levels
     word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0,
     word 2 0, word 2 0 + I.last, word 2 0, word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0,
-    -- 87: the final level's record
+    -- 67: the final level's record
     I.last * I.last, I.last * I.last * (I.last * I.last), I.last5, I.last5 * I.last5,
     I.chain * (I.last5 * I.last5),
-    -- 92: the final level's shape
+    -- 72: the final level's shape
     word (2 ^ leanPcsHead) 0, I.shape * word (2 ^ leanPcsHead) 0, I.last * I.last,
     I.last * I.last * (I.last * I.last), I.last5, I.last5 * I.last5,
     I.shape * word (2 ^ leanPcsHead) 0 * (I.last5 * I.last5),
-    -- 99: the final level's place in the point
+    -- 79: the final level's place in the point
     word 2 0, I.pt * word 2 0, I.last * I.last, I.last * I.last * (I.last * I.last), I.last5,
     I.pt * word 2 0 * I.last5,
-    -- 105: the final level and the closing point's `1 +`
+    -- 85: the final level and the closing point's `1 +`
     I.yr, I.closing, I.finalValue, I.plusOneRet,
-    -- 109: the glued weights
+    -- 89: the glued weights
     0, word 1 0, word 1 0 + I.last, word 1 0, word (2 ^ leanPcsHead) 0,
     I.shape * word (2 ^ leanPcsHead) 0, I.last * I.last, I.acc * (I.last * I.last),
-    -- 117: the first eq chain
+    -- 97: the first eq chain
     I.rest, word 1 0, word (2 ^ leanPcsFold0) 0, I.pt1 * word (2 ^ leanPcsFold0) 0,
-    -- 121: the second
+    -- 101: the second
     OpenIn.eqStride, I.eqc * OpenIn.eqStride, I.eqc * I.rest, I.pointMid, I.point * I.rest,
     word (2 ^ leanPcsFold0) 0,
-    -- 127: the third
-    OpenIn.eqStride, I.eqc * OpenIn.eqStride * OpenIn.eqStride, word (2 ^ leanPcsFold0) 0,
-    I.pt1 * word (2 ^ leanPcsFold0) 0,
-    -- 131: the fourth
-    OpenIn.eqStride, I.eqc * OpenIn.eqStride * OpenIn.eqStride * OpenIn.eqStride,
-    I.eqc * I.rest, I.oodMid, I.oodp * I.rest, word (2 ^ leanPcsFold0) 0,
-    -- 137: the terminal's check
-    I.glued, I.pointEq, I.glued + I.pointEq, I.oodEq, I.glued + I.pointEq + I.oodEq,
-    (I.glued + I.pointEq + I.oodEq) * I.finalValue, I.lastClaim].getD v.idx 0
+    -- 107: the terminal's check
+    I.glued, I.pointEq, I.glued + I.pointEq, (I.glued + I.pointEq) * I.finalValue,
+    I.lastClaim].getD v.idx 0
 
 /-! ## What the body asks beyond its own writes -/
 
@@ -215,20 +188,19 @@ structure OpenSide (rd : Reader) (I : OpenIn) : Prop where
   selRange : LoadHolds rd I.nsel 0 I.selWord ∧ rcBound leanPcsNSizes = I.nsel * I.selComp ∧
     LoadHolds rd I.selComp 0 I.selCompWord
   /-- The seed's three cells, at the claim's record, each a `KECCAK` cell. -/
-  seed0 : LoadHolds rd I.crec 7 I.seed0
-  seed1 : LoadHolds rd I.crec 8 I.seed1
-  seed2 : LoadHolds rd I.crec 9 I.seed2
+  seed0 : LoadHolds rd I.crec 6 I.seed0
+  seed1 : LoadHolds rd I.crec 7 I.seed1
+  seed2 : LoadHolds rd I.crec 8 I.seed2
   seedTop0 : I.seed0.limb 2 = 0
   seedTop1 : I.seed1.limb 2 = 0
   seedTop2 : I.seed2.limb 2 = 0
-  /-- The frame pointer names the first squeeze's run. -/
-  fsAt : StateAt rd I.fs I.S2
+  /-- The frame pointer names the seed's permutation's run. -/
+  fsAt : StateAt rd I.fs I.S1
   /-- Level `0`'s start, stored at the chain. -/
   fsStored : LoadHolds rd I.chain lvFs I.fs
   streamStored : LoadHolds rd I.chain lvCursor I.stream
-  value : LoadHolds rd I.crec 6 I.value
-  oodValue : LoadHolds rd I.crec 5 I.oodValue
-  claimStored : LoadHolds rd I.chain lvClaim (I.value + I.eps * I.oodValue)
+  value : LoadHolds rd I.crec 5 I.value
+  claimStored : LoadHolds rd I.chain lvClaim I.value
   root0 : LoadHolds rd I.crec 0 I.root0
   root1 : LoadHolds rd I.crec 1 I.root1
   root2 : LoadHolds rd I.crec 2 I.root2
@@ -249,17 +221,15 @@ structure OpenSide (rd : Reader) (I : OpenIn) : Prop where
   /-- The running weight `0` and the closing claim, stored at `acc`. -/
   accZero : LoadHolds rd I.acc 0 0
   closingStored : LoadHolds rd I.acc 1 I.closing
-  /-- The first and the third eq chains' last cells. -/
+  /-- The first eq chain's last cell. -/
   pointMid : LoadHolds rd (I.eqc * I.rest) 0 I.pointMid
-  oodMid : LoadHolds rd (I.eqc * I.rest) (2 * (leanPcsMaxVars + 1)) I.oodMid
   /-- The glued weights' total and the running claim, at `acc · last²`. -/
   glued : LoadHolds rd (I.acc * (I.last * I.last)) 0 I.glued
   lastClaim : LoadHolds rd (I.acc * (I.last * I.last)) 1 I.lastClaim
-  /-- The second and the fourth eq chains' last cells. -/
+  /-- The second eq chain's last cell. -/
   pointEq : LoadHolds rd I.eqc (leanPcsMaxVars + 1 + leanPcsFold0) I.pointEq
-  oodEq : LoadHolds rd I.eqc (3 * (leanPcsMaxVars + 1) + leanPcsFold0) I.oodEq
   /-- The terminal's equation. -/
-  fin : (I.glued + I.pointEq + I.oodEq) * I.finalValue = I.lastClaim
+  fin : (I.glued + I.pointEq) * I.finalValue = I.lastClaim
 
 /-! ## The valuation's words -/
 
@@ -269,7 +239,7 @@ variable (I : OpenIn)
 
 /-- The parameters' words. -/
 theorem openVal_params :
-    (osParams 5).map (openVal I) = [I.nsel, I.crec, I.point, I.oodp, I.tabs] := rfl
+    (osParams 4).map (openVal I) = [I.nsel, I.crec, I.point, I.tabs] := rfl
 
 theorem openVal_sel : openVal I oNsel = I.nsel := rfl
 
@@ -282,27 +252,9 @@ theorem openVal_run1 (k : ℕ) (hk : k < 13) :
     openVal I (.n (val% «lean_pcs_open» "sp" + k)) = cellsOfState I.S1 false ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
-/-- The first squeeze's run holds its state's cells. -/
-theorem openVal_run2 (k : ℕ) (hk : k < 13) :
-    openVal I (.n (val% «lean_pcs_open» "se" + k)) = cellsOfState I.S2 false ⟨k, hk⟩ := by
-  interval_cases k <;> rfl
-
 /-- The words the seed's permutation reads. -/
 theorem openVal_seedIns : openSeedIns.map (openVal I) =
     [I.seed0, I.seed1, I.seed2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] := rfl
-
-/-- **The batching challenge is the first squeeze's state's.** -/
-theorem openVal_eps : openVal I oEps = challengeOf I.S2 :=
-  challengeT_value (σ := openVal I) (s0 := oSe) (s1 := .n (val% «lean_pcs_open» "se" + 1))
-    (b := val% «lean_pcs_open» "eps~2") ⟨rfl, rfl, rfl⟩ rfl rfl
-
-theorem OpenIn.eps_eq : I.eps = challengeOf I.S2 := openVal_eps I
-
-/-- The first squeeze of the sponge at the seed's state: the batching challenge, then the state the
-frame pointer names. -/
-theorem OpenIn.squeeze : (⟨I.S1, []⟩ : Fs).squeeze = (I.eps, ⟨I.S2, []⟩) := by
-  rw [OpenIn.eps_eq]
-  rfl
 
 /-- **The seed's state**, where the three cells loaded are a seed's. -/
 theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = digestEven seed) :
@@ -311,7 +263,7 @@ theorem OpenIn.S1_seed {seed : Digest320} (h : [I.seed0, I.seed1, I.seed2] = dig
   rw [← permOf_seed, ← h]
   rfl
 
-/-- **The ten frames' words**: each call's function, argument words, result words and whether it
+/-- **The eight frames' words**: each call's function, argument words, result words and whether it
 is entered, at the arm `i` of the two dispatches. -/
 theorem openVal_calls (i : ℕ) :
     (openCalls i (openVal I)).map
@@ -333,13 +285,7 @@ theorem openVal_calls (i : ℕ) :
           [I.eqc, word 1 0, I.point, I.pt1 * word (2 ^ leanPcsFold0) 0, I.rest], [], true),
         (fn_idx% «eq_prefix_chain»,
           [I.eqc * OpenIn.eqStride, I.pointMid, I.point * I.rest, I.pt1, word (2 ^ leanPcsFold0) 0], [],
-          true),
-        (fn_idx% «eq_prefix_chain»,
-          [I.eqc * OpenIn.eqStride * OpenIn.eqStride, I.eps, I.oodp,
-            I.pt1 * word (2 ^ leanPcsFold0) 0, I.rest], [], true),
-        (fn_idx% «eq_prefix_chain»,
-          [I.eqc * OpenIn.eqStride * OpenIn.eqStride * OpenIn.eqStride, I.oodMid, I.oodp * I.rest,
-            I.pt1, word (2 ^ leanPcsFold0) 0], [], true)] := rfl
+          true)] := rfl
 
 /-- The buffers' pointers, as the body's `HeapBuf`s bind them. -/
 theorem openVal_allocs : ((openPre.filterMap Main.Stmt.allocSz).map Prod.fst).map (openVal I) =
@@ -349,12 +295,11 @@ theorem openVal_allocs : ((openPre.filterMap Main.Stmt.allocSz).map Prod.fst).ma
 
 /-- **The loads' pointer words and offsets**, the stores among them, in order. -/
 theorem openVal_loadPtrs : (openPre.filterMap Stmt.loadS).map (fun q ↦ (openVal I q.1, q.2)) =
-    [(I.crec, 7), (I.crec, 8), (I.crec, 9), (I.chain, lvFs), (I.chain, lvCursor), (I.crec, 6),
-      (I.crec, 5), (I.chain, lvClaim), (I.crec, 0), (I.crec, 1), (I.crec, 2),
+    [(I.crec, 6), (I.crec, 7), (I.crec, 8), (I.chain, lvFs), (I.chain, lvCursor), (I.crec, 5),
+      (I.chain, lvClaim), (I.crec, 0), (I.crec, 1), (I.crec, 2),
       (I.chain, lvRootLo), (I.crec, 3), (I.crec, 4), (I.chain, lvRootHi), (I.shape, shMid),
       (I.shape, shYr), (I.acc, 0), (I.acc, 1), (I.shape, shRest), (I.eqc * I.rest, 0),
-      (I.eqc * I.rest, 2 * (leanPcsMaxVars + 1)), (I.acc * (I.last * I.last), 0),
-      (I.eqc, leanPcsMaxVars + 1 + leanPcsFold0), (I.eqc, 3 * (leanPcsMaxVars + 1) + leanPcsFold0),
+      (I.acc * (I.last * I.last), 0), (I.eqc, leanPcsMaxVars + 1 + leanPcsFold0),
       (I.acc * (I.last * I.last), 1)] := by
   rw [openPre_loads]
   rfl
@@ -363,9 +308,9 @@ end Words
 
 /-! ## The words at pointers -/
 
-/-- **The buffers and the two points at pointers**, each at `g` to its address, and the shape
-record's counters of `L` levels and of `r` coordinates after level `0`'s folds. -/
-structure OpenIn.Ptrs (I : OpenIn) (b ptE pt1E chainE accE eqcE pointE oodpE L r : ℕ) :
+/-- **The buffers and the point at pointers**, each at `g` to its address, and the shape record's
+counters of `L` levels and of `r` coordinates after level `0`'s folds. -/
+structure OpenIn.Ptrs (I : OpenIn) (b ptE pt1E chainE accE eqcE pointE L r : ℕ) :
     Prop where
   shape : I.shape = ptr b
   pt : I.pt = ptr ptE
@@ -374,7 +319,6 @@ structure OpenIn.Ptrs (I : OpenIn) (b ptE pt1E chainE accE eqcE pointE oodpE L r
   acc : I.acc = ptr accE
   eqc : I.eqc = ptr eqcE
   point : I.point = ptr pointE
-  oodp : I.oodp = ptr oodpE
   mid : I.mid = gen ^ (L - 2)
   rest : I.rest = gen ^ r
   two_le : 2 ≤ L
@@ -382,13 +326,11 @@ structure OpenIn.Ptrs (I : OpenIn) (b ptE pt1E chainE accE eqcE pointE oodpE L r
 
 namespace OpenIn.Ptrs
 
-variable {I : OpenIn} {b ptE pt1E chainE accE eqcE pointE oodpE L r : ℕ}
-
-theorem eqStride_eq : OpenIn.eqStride = gen ^ (leanPcsMaxVars + 1) := word_two_pow (by decide)
+variable {I : OpenIn} {b ptE pt1E chainE accE eqcE pointE L r : ℕ}
 
 section
 
-variable (h : I.Ptrs b ptE pt1E chainE accE eqcE pointE oodpE L r)
+variable (h : I.Ptrs b ptE pt1E chainE accE eqcE pointE L r)
 include h
 
 /-- The last level's counter. -/
@@ -473,19 +415,10 @@ theorem pt1Fold : I.pt1 * word (2 ^ leanPcsFold0) 0 = ptr (pt1E + leanPcsFold0) 
   exact (ptr_add _ _).symm
 
 theorem eqc1 : I.eqc * OpenIn.eqStride = ptr (eqcE + (leanPcsMaxVars + 1)) := by
-  rw [h.eqc, eqStride_eq]
+  rw [h.eqc, show OpenIn.eqStride = gen ^ (leanPcsMaxVars + 1) from word_two_pow (by decide)]
   exact (ptr_add _ _).symm
 
-theorem eqc2 : I.eqc * OpenIn.eqStride * OpenIn.eqStride = ptr (eqcE + 2 * (leanPcsMaxVars + 1)) := by
-  rw [h.eqc1, eqStride_eq, ← ptr_add]
-  exact congrArg ptr (by omega)
-
-theorem eqc3 : I.eqc * OpenIn.eqStride * OpenIn.eqStride * OpenIn.eqStride =
-    ptr (eqcE + 3 * (leanPcsMaxVars + 1)) := by
-  rw [h.eqc2, eqStride_eq, ← ptr_add]
-  exact congrArg ptr (by omega)
-
-/-- The first and the third eq chains' last cells' pointer. -/
+/-- The first eq chain's last cell's pointer. -/
 theorem eqcRest : I.eqc * I.rest = ptr (eqcE + r) := by
   rw [h.eqc, h.rest]
   exact (ptr_add _ _).symm
@@ -494,11 +427,7 @@ theorem pointRest : I.point * I.rest = ptr (pointE + r) := by
   rw [h.point, h.rest]
   exact (ptr_add _ _).symm
 
-theorem oodpRest : I.oodp * I.rest = ptr (oodpE + r) := by
-  rw [h.oodp, h.rest]
-  exact (ptr_add _ _).symm
-
-/-- **The ten frames' words, as pointers**: each call's function, argument words, result words and
+/-- **The eight frames' words, as pointers**: each call's function, argument words, result words and
 whether it is entered, at the arm `i` of the two dispatches. -/
 theorem calls (i : ℕ) :
     (openCalls i (openVal I)).map
@@ -520,17 +449,11 @@ theorem calls (i : ℕ) :
           [ptr eqcE, 1, ptr pointE, ptr (pt1E + leanPcsFold0), gen ^ r], [], true),
         (fn_idx% «eq_prefix_chain»,
           [ptr (eqcE + (leanPcsMaxVars + 1)), I.pointMid, ptr (pointE + r), ptr pt1E, gen ^ leanPcsFold0],
-          [], true),
-        (fn_idx% «eq_prefix_chain»,
-          [ptr (eqcE + 2 * (leanPcsMaxVars + 1)), I.eps, ptr oodpE, ptr (pt1E + leanPcsFold0), gen ^ r],
-          [], true),
-        (fn_idx% «eq_prefix_chain»,
-          [ptr (eqcE + 3 * (leanPcsMaxVars + 1)), I.oodMid, ptr (oodpE + r), ptr pt1E, gen ^ leanPcsFold0],
           [], true)] := by
   rw [show chainE + leanPcsLv * 0 = chainE from rfl, openVal_calls, h.levelsTaken, h.gluedTaken,
-    h.finalShape, h.finalRec, h.finalPt, h.levelShape, h.pt1Fold, h.eqc3, h.eqc2, h.eqc1,
-    h.pointRest, h.oodpRest, h.last, h.shape, h.chain, h.pt, h.pt1, h.acc, h.eqc, h.point, h.oodp,
-    h.rest, word_gen, word_one, word_two_pow (a := leanPcsFold0) (by decide), pow_zero, pow_one]
+    h.finalShape, h.finalRec, h.finalPt, h.levelShape, h.pt1Fold, h.eqc1, h.pointRest, h.last,
+    h.shape, h.chain, h.pt, h.pt1, h.acc, h.eqc, h.point, h.rest, word_gen, word_one,
+    word_two_pow (a := leanPcsFold0) (by decide), pow_zero, pow_one]
 
 end
 
@@ -563,18 +486,10 @@ private theorem open_perm1 (h : OpenSide rd I) :
   · rw [getElem_vRun, openVal_seedIns]
     exact openVal_run1 I c.val c.isLt
 
-/-- The first squeeze's permutation. -/
-private theorem open_perm2 :
-    (Atom.keccak (([oZero, oZero, oZero, oZero, oZero, oZero2, oZero3, oZero4] ++
-        vRun (val% «lean_pcs_open» "sp" + 8) 5) ++ zeroSlots (val% «lean_pcs_open» "zero"))
-      (vRun (val% «lean_pcs_open» "se") 13) fsFlags).Holds rd (openVal I) :=
-  permA_holds_of (S := I.S1) (pend := []) rfl (length_vRun (val% «lean_pcs_open» "se") 13) ⟨rfl, rfl⟩
-    (by rw [VerifySub.rateOf_nil]; rfl) (runOf_of_cells fun k hk ↦ openVal_run2 I k hk)
-
-/-- The frame pointer to the first squeeze's run. -/
+/-- The frame pointer to the seed's permutation's run. -/
 private theorem open_addr (h : OpenSide rd I) :
-    (Atom.frameAddr oSePtr (vRun (val% «lean_pcs_open» "se") 13)).Holds rd (openVal I) :=
-  addrT_holds_of (p := I.fs) rfl h.fsAt (runOf_of_cells fun k hk ↦ openVal_run2 I k hk)
+    (Atom.frameAddr oSpPtr (vRun (val% «lean_pcs_open» "sp") 13)).Holds rd (openVal I) :=
+  addrT_holds_of (p := I.fs) rfl h.fsAt (runOf_of_cells fun k hk ↦ openVal_run1 I k hk)
 
 private theorem open_levelsCondK (h : OpenSide rd I) :
     IsInK (openVal I oLevelsCond) :=
@@ -585,7 +500,7 @@ private theorem open_gluedCondK (h : OpenSide rd I) :
   isInK_add (isInK_word' 1) (isInK_mul h.midInK (isInK_word' 2))
 
 private theorem open_fin (h : OpenSide rd I) : openVal I oLhs + openVal I oRhs = 0 := by
-  show (I.glued + I.pointEq + I.oodEq) * I.finalValue + I.lastClaim = 0
+  show (I.glued + I.pointEq) * I.finalValue + I.lastClaim = 0
   rw [h.fin]
   exact e_add_self _
 
@@ -598,20 +513,17 @@ theorem openHead_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Lis
   exact ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial, rfl, h.selRange,
     open_disp h rfl, trivial, hn⟩
 
-/-- The sponge holds: the seed's cells, the two permutations, the batching challenge and the frame
-pointer. -/
+/-- The sponge holds: the seed's cells, the permutation and the frame pointer. -/
 theorem openSeed_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openSeed next kret := by
-  rw [openSeed, holdsList_append, holdsList_append]
-  simp only [holds_challengeT, permA, addrT, Stmt.HoldsList, Stmt.Holds]
-  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, rfl, open_perm1 h, open_perm2,
-    ⟨rfl, rfl, rfl⟩, open_addr h, hn⟩
+  simp only [openSeed, permA, addrT, Stmt.HoldsList, Stmt.Holds]
+  exact ⟨h.seed0, h.seed1, h.seed2, rfl, rfl, rfl, rfl, rfl, open_perm1 h, open_addr h, hn⟩
 
 /-- Level `0`'s start is stored at the chain. -/
 theorem openRecord_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : List E → Prop} :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openRecord next kret := by
   simp only [openRecord, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  exact ⟨h.fsStored, h.streamStored, h.value, h.oodValue, rfl, rfl, h.claimStored, h.root0, rfl,
+  exact ⟨h.fsStored, h.streamStored, h.value, h.claimStored, h.root0, rfl,
     h.root1, rfl, rfl, rfl, h.root2, rfl, rfl, h.rootLoStored, h.root3, rfl, h.root4, rfl, rfl,
     h.rootHiStored, hn⟩
 
@@ -635,9 +547,8 @@ theorem openGlued_holds (h : OpenSide rd I) {next : Prop} (hn : next) {kret : Li
 theorem openClose_holds (h : OpenSide rd I) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (openVal I) openClose False (fun r ↦ r = []) := by
   simp only [openClose, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  exact ⟨h.rest, rfl, rfl, rfl, trivial, rfl, rfl, rfl, h.pointMid, rfl, rfl, trivial, rfl, rfl,
-    rfl, rfl, trivial, rfl, rfl, rfl, h.oodMid, rfl, rfl, trivial, h.glued, h.pointEq, rfl,
-    h.oodEq, rfl, rfl, h.lastClaim, open_fin h, rfl⟩
+  exact ⟨h.rest, rfl, rfl, rfl, trivial, rfl, rfl, rfl, h.pointMid, rfl, rfl, trivial, h.glued,
+    h.pointEq, rfl, rfl, h.lastClaim, open_fin h, rfl⟩
 
 end Parts
 

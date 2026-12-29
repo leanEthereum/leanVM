@@ -374,7 +374,7 @@ theorem streamSem_ok (hSh : ShapeSound) : ∀ c ∈ semFns, SemFnOk c := by
         (by rw [hsm]; exact sem_entry (e := (_, streamLoopSem)) (by simp [sems])) rfl
         (final_post fun p hm ↦ hp p (List.mem_append_right _ hm))
         (plus_posts fun p hm ↦ hp p (List.mem_append_left _ hm))
-        (by rw [hag (.n 5) (by decide)]; exact hsz)
+        (by rw [hag (.n 4) (by decide)]; exact hsz)
         (by rw [hag (.n 0) (by decide)]; exact hns) pre args rets es vs hw y hy
 
 end
