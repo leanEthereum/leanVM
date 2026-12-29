@@ -1,4 +1,8 @@
 {
+  "more": [
+    "Verifier.MapBTreeMap", "Verifier.PairDriftsortMain", "Verifier.SortByClosure0", "Verifier.SortByClosure02",
+    "Verifier.SortByClosure03", "Verifier.SortByClosure04"
+  ],
   "lists": [
     {"name": "Bus.balanceRodata", "labels": [
       ".LCPI332_0", ".LCPI332_1", ".LCPI332_2", ".LCPI332_3", ".LCPI332_5", ".LCPI332_6", ".LCPI332_7", ".LCPI382_0",

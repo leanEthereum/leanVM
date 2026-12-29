@@ -3,10 +3,12 @@
 
 Usage: inventory.py [--check]
 
-Writes two modules of `Bridge/ProverAsm/StatementX64/`, or with `--check` fails when one is stale:
+Writes three modules of `Bridge/ProverAsm/StatementX64/`, or with `--check` fails when one is stale:
 
 - `Functions.lean`, from `prover-names.txt` (`wrappers.sh`): one list for each code directory (`busFns`, ...), each
   function as its entry label and its ingested code; their list `proverDirs`; and `proverFunctions`, its concatenation;
+- `FunctionsMore.lean`: `proverFunctionsMore`, the ingested functions that `inventory.json`'s `more` names
+  (`<Dir>.<Fn>`), in its order. They are not in `Functions.lean`;
 - `Rodata.lean`, from `inventory.json` and the pinned assembly (`../build.sh` writes it): `proverRodata` joins the table
   lists that the config's `lists` names, each label once, with `proverConstants` and `proverRelroTargets`, the labels of
   `constants` and `relro_targets` with their bytes in the assembly; and `proverRelroLocals`, the labels of
@@ -17,9 +19,10 @@ order: the proofs' second reader of the assembly (`Proofs/lean_prover_asm/script
 here. This script does not compare them with the Lean, and it does not check that the config has every table that a
 function reads.
 
-It fails when a label is in two of `constants`, `relro_targets` and `relro_locals`, or in one of them and in a list,
-or has no data or relocated data in the assembly. A directory has at most `MAX_DIR` functions, so that the elaborator
-reads an entry by its index within its default recursion depth.
+It fails when `prover-names.txt` has two ingested functions of one directory and name, when a function of `more` is not
+ingested or is there twice, when a label is in two of `constants`, `relro_targets` and `relro_locals`, or in one of them
+and in a list, or has no data or relocated data in the assembly. A directory has at most `MAX_DIR` functions, so that the
+elaborator reads an entry by its index within its default recursion depth.
 """
 
 import importlib.util
@@ -43,7 +46,7 @@ _spec.loader.exec_module(rc)
 
 def read_names() -> list[tuple[str, list[str]]]:
     """The ingested functions by code directory, the directories sorted, in the order of `prover-names.txt`
-    within one."""
+    within one. A name twice in a directory fails."""
     dirs: dict[str, list[str]] = {}
     with open(NAMES, encoding="utf-8") as f:
         for line in f:
@@ -51,11 +54,22 @@ def read_names() -> list[tuple[str, list[str]]]:
                 continue
             _, short, d, ingested = line.split()[:4]
             if ingested == "1":
-                dirs.setdefault(d, []).append(short)
+                if short in dirs.setdefault(d, []):
+                    sys.exit(f"inventory.py: prover-names.txt: {d}.{short} twice")
+                dirs[d].append(short)
     for d, fns in dirs.items():
         if len(fns) > MAX_DIR:
             sys.exit(f"inventory.py: directory {d} has {len(fns)} functions, above {MAX_DIR}: split its list")
     return sorted(dirs.items())
+
+
+def take_more(dirs: list[tuple[str, list[str]]], more: list[str]) -> list[tuple[str, list[str]]]:
+    """`dirs` without the functions of `more`, each of which must be in it once."""
+    there = [f"{d}.{s}" for d, fns in dirs for s in fns]
+    bad = [f for f in more if f not in there or more.count(f) > 1]
+    if bad or not more:
+        sys.exit("inventory.py: inventory.json: `more`: not ingested, or twice: " + (", ".join(bad) or "it is empty"))
+    return [(d, [s for s in fns if f"{d}.{s}" not in more]) for d, fns in dirs]
 
 
 def list_name(d: str) -> str:
@@ -102,6 +116,37 @@ def proverDirs : List (List (String × Program)) := [
 
 /-- The ingested functions of the pinned prover. -/
 def proverFunctions : List (String × Program) := proverDirs.flatten
+
+end ProverAsm.Statement.X64
+"""
+
+
+def functions_more_lean(more: list[str]) -> str:
+    imports = "".join(f"public import Bridge.ProverX64V3Clmul.Code.{f}\n" for f in more)
+    rows = ",\n".join(function_row(f"ProverX64V3Clmul.{f}") for f in more)
+    return f"""module
+
+public import Bridge.Elf.X64.Basic
+{imports}
+/-!
+# More functions of the x86-64 prover pin
+
+Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: {len(more)} ingested functions of the pinned prover that
+`proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. `layout_of`
+reaches them: the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what it calls.
+They are the standard library's code, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in
+`rustc_prover/ingest/gaps.py`).
+-/
+
+@[expose] public section
+
+namespace ProverAsm.Statement.X64
+
+open NativeRustcX64
+
+/-- The ingested functions of the pinned prover that `proverFunctions` does not have. -/
+def proverFunctionsMore : List (String × Program) := [
+{rows} ]
 
 end ProverAsm.Statement.X64
 """
@@ -206,7 +251,9 @@ def main() -> None:
         cfg = json.load(f)
     if not os.path.isfile(ASM):
         sys.exit(f"inventory.py: no pinned assembly at {ASM} (run ../build.sh)")
-    texts = {"Functions.lean": functions_lean(read_names()), "Rodata.lean": rodata_lean(cfg, rc.Asm(ASM))}
+    dirs = take_more(read_names(), cfg["more"])
+    texts = {"Functions.lean": functions_lean(dirs), "FunctionsMore.lean": functions_more_lean(cfg["more"]),
+             "Rodata.lean": rodata_lean(cfg, rc.Asm(ASM))}
     os.makedirs(OUT_DIR, exist_ok=True)
     stale = []
     for name, text in texts.items():

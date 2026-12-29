@@ -71,8 +71,14 @@ CLOSURES = [
 # (`COMPONENT_CRATES`, the crate that ends its symbol: `instance_crate`) and reached from a component's function by
 # direct calls through such code: the prover's own code, compiled from the library's source, which the ingestion
 # takes as it takes the rest. But `RUNTIME_OWNED`: `do_reserve_and_handle` and `finish_grow` of `lean_vm_core`,
-# `fiat_shamir_prover` and `isa`, which `RUNTIME` (`wrappers.py`) ingests on its own, each once.
+# `fiat_shamir_prover` and `isa`, and `do_reserve_and_handle` of `verifier`, which `RUNTIME` (`wrappers.py`) ingests on
+# its own, each once.
 INSTANCES = ("C15", 2)
+# C13 too: the same rule for one crate that is not a component's. `layout_of` builds a `BTreeMap<usize, u64>` in code that
+# is compiled for `verifier`: the map's drop and the stable sort of its pairs are `core`'s and `alloc`'s, so no fragment of
+# a component or of `verifier` is in their names. The rule takes the standard library's code that is compiled for the crate
+# (`instance_crate`) and that the root reaches by direct calls through such code. The component, the root, the crate.
+VERIFIER_LIBRARY = ("C13", "lean_vm_core_x86v3clmul::cpu::layout::layout_of", "verifier")
 COMPONENT_CRATES = frozenset({"primitives_x86v3clmul", "keccak256_x86v3clmul", "fiat_shamir_prover_x86v3clmul",
                               "pcs_x86v3clmul", "keccak_gkr_x86v3clmul", "lean_vm_core_x86v3clmul", "parallel"})
 RUNTIME_OWNED = frozenset({
@@ -85,6 +91,8 @@ RUNTIME_OWNED = frozenset({
     "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
     "ECsd8h9mZOP97a_3isa",
     "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsd8h9mZOP97a_3isa",
+    "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6Global"
+    "ECs2L9M1WNSt1a_8verifier",
 })
 B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -157,6 +165,13 @@ def components(syms: list[str], demangled: dict[str, str], calls_path: str) -> d
         for g in calls[todo.pop()]:
             if comp.get(g) == "rt" and g not in RUNTIME_OWNED and instance_crate(g) in COMPONENT_CRATES:
                 comp[g] = INSTANCES[0]
+                todo.append(g)
+    c, root, crate = VERIFIER_LIBRARY
+    todo = [s for s in syms if demangled[s].startswith(root)]
+    while todo:
+        for g in calls[todo.pop()]:
+            if comp.get(g) == "rt" and g not in RUNTIME_OWNED and instance_crate(g) == crate:
+                comp[g] = c
                 todo.append(g)
     return comp
 

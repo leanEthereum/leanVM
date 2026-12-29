@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Writes the functions and the read-only tables of the pinned prover assembly as Lean lists, with their proofs.
 
-`ProverAsm.Statement.X64` lists the functions (`proverFunctions`) and the tables (`proverRodata`, `proverRelroLocals`)
-that the ingestion of `Bridge/` reads from `prover-x86v3clmul.s`. This script reads the same file again, with a parser
-of its own, and writes the lists `parsed` and `tables` and the modules in which the kernel proves that both readers
-found the same: `parsed_eq : proverFunctions = parsed` and `tables_eq : proverRodata ++ proverRelroLocals = tables`.
+`ProverAsm.Statement.X64` lists the functions (`proverFunctions`, and `proverFunctionsMore` in a list of its own) and the
+tables (`proverRodata`, `proverRelroLocals`) that the ingestion of `Bridge/` reads from `prover-x86v3clmul.s`. This script
+reads the same file again, with a parser of its own, and writes the lists `parsed`, `parsedMore` and `tables` and the
+modules in which the kernel proves that both readers found the same: `parsed_eq : proverFunctions = parsed`,
+`parsedMore_eq : proverFunctionsMore = parsedMore` and `tables_eq : proverRodata ++ proverRelroLocals = tables`.
 A wrong byte or operand in one reader makes a module fail, unless the other reader has the same one.
 
 It writes `ProverAsm/Inventory/Parsed/`, which git ignores: run it before building `ProverAsmInventory`.
@@ -12,6 +13,7 @@ It writes `ProverAsm/Inventory/Parsed/`, which git ignores: run it before buildi
 - `Code<k>.lean`: the directives, at most `LIMIT` in a module. They import only Kraken's syntax.
 - `CodeEq<k>.lean`: the ingested code is the directives of `Code<k>.lean`.
 - `Functions.lean`, `FunctionsEq.lean`: `parsed` and `parsed_eq`.
+- `CodeMore<k>.lean`, `CodeEqMore<k>.lean`, `FunctionsMore.lean`, `FunctionsMoreEq.lean`: the same for the second list.
 - `Tables.lean`, `TablesEq<k>.lean`, `TablesEq.lean`: `tables`, the lists that `proverRodata` joins, and `tables_eq`.
 
 The functions are read with a table of the AT&T forms that the assembly has: an unknown form is an error. The bytes of
@@ -19,7 +21,7 @@ the tables, and which alignments pad no byte, come from the object file that cla
 uses neither the ingestion's parser nor Kraken's, and neither `prover-x86_64.aligns` nor `dump-tables`.
 
 Both readers share: the Lean types of the terms; the names of the functions and the cut labels (`prover-names.txt`);
-the order of the functions (`StatementX64/Functions.lean`); the labels of the tables and their order
+the order of the functions (`StatementX64/Functions.lean`, `StatementX64/FunctionsMore.lean`); the labels of the tables and their order
 (`inventory.json`); the rule that names local labels, which `function` and `read_functions` state; and `clang`, whose
 object file shows both which alignments pad no byte.
 
@@ -48,6 +50,7 @@ ASM = PIN / "shim/asm/prover-x86v3clmul.s"
 NAMES = PIN / "ingest/prover-names.txt"
 TABLES = PIN / "ingest/inventory.json"
 FUNCTIONS = FORMAL / "Bridge/ProverAsm/StatementX64/Functions.lean"
+FUNCTIONS_MORE = FORMAL / "Bridge/ProverAsm/StatementX64/FunctionsMore.lean"
 GEN = PKG / "ProverAsm/Inventory/Parsed"
 MODULE = "ProverAsm.Inventory.Parsed"
 
@@ -598,7 +601,7 @@ def assembly():
 
 
 def read_functions(lines, pads):
-    """The functions of the statement's list, in its order.
+    """The functions of the statement's two lists, each in its order. Together they are the ingested ones.
 
     The prefix of a function's local labels is its Lean name, after its directory if the directory is `Std`, or if
     another directory outside `Std` has a function of that name. A function that is cut at a label keeps its name
@@ -608,10 +611,16 @@ def read_functions(lines, pads):
     for row in rows:
         if row[2] != "Std":
             dirs[row[1]].add(row[2])
-    info = {(row[2], row[1]): (row[0], row[4] if len(row) > 4 else None) for row in rows if row[3] == "1"}
-    order = re.findall(r"\(ProverX64V3Clmul\.(\w+)\.(\w+)\.entryLabel,", FUNCTIONS.read_text())
+    info = {}
+    for row in rows:
+        if row[3] == "1":
+            need((row[2], row[1]) not in info, f"prover-names.txt: {row[2]}.{row[1]} twice")
+            info[row[2], row[1]] = row[0], row[4] if len(row) > 4 else None
+    first, more = (re.findall(r"\(ProverX64V3Clmul\.(\w+)\.(\w+)\.entryLabel,", p.read_text())
+                   for p in (FUNCTIONS, FUNCTIONS_MORE))
+    order = first + more
     need(len(order) == len(set(order)) and set(order) == set(info),
-         "the functions of StatementX64/Functions.lean are not those of prover-names.txt")
+         "the functions of StatementX64/Functions.lean and FunctionsMore.lean are not those of prover-names.txt")
     start = {}
     for i, line in enumerate(lines):
         if label_of(line) and line[0] != ".":
@@ -622,7 +631,7 @@ def read_functions(lines, pads):
         symbol, cut = info[(d, f)]
         prefix = d + f if not cut and (d == "Std" or len(dirs[f]) > 1) else f
         out.append(Function(d, f, symbol, function(lines, start[symbol], symbol, prefix, cut, pads)))
-    return out
+    return out[:len(first)], out[len(first):]
 
 
 def read_tables(lines, asm, labels):
@@ -671,7 +680,9 @@ def cut_program(program):
 Part = collections.namedtuple("Part", "function index start end terms")
 
 
-def function_modules(functions):
+def code_modules(functions, tag=""):
+    """The modules `Code<tag><k>` and `CodeEq<tag><k>` of the functions, the number of parts of each function, and the
+    number of modules."""
     out, groups, parts_of = {}, [[]], {}
     for f in functions:
         ends = cut_program(f.program)
@@ -695,25 +706,61 @@ def function_modules(functions):
             if b < len(f.program):
                 side = f"({side}).take {b - a}"
             checks.append(f"theorem {name}_eq : {side} =\n    {name} := by decide +kernel\n")
-        out[f"Code{k}.lean"] = module("Directives of the pinned assembly", ["Kraken.X64.Syntax"], "\n".join(code), True)
-        out[f"CodeEq{k}.lean"] = module(
+        out[f"Code{tag}{k}.lean"] = module("Directives of the pinned assembly", ["Kraken.X64.Syntax"], "\n".join(code), True)
+        out[f"CodeEq{tag}{k}.lean"] = module(
             "The ingested code is the assembly's",
-            [f"{MODULE}.Code{k}"] + list(dict.fromkeys(
+            [f"{MODULE}.Code{tag}{k}"] + list(dict.fromkeys(
                 f"Bridge.ProverX64V3Clmul.Code.{q.function.dir}.{q.function.name}" for q in group)),
             "\n".join(checks), False)
+    return out, parts_of, len(groups)
+
+
+def joined(f, count):
+    """The definition of a function's program from its `count` parts, and the proof that its entry label and its ingested
+    code are the assembly's."""
+    name, spec = f"{f.dir}_{f.name}", f"ProverX64V3Clmul.{f.dir}.{f.name}"
+    parts = [f"{name}_{p}" for p in range(count)]
+    code = f"def {name} : Program := " + wrap(" ++ (".join(parts) + ")" * (len(parts) - 1)) + "\n"
+    proof = f"{parts[-1]}_eq"
+    if len(parts) > 1:
+        for part in reversed(parts[:-1]):
+            proof = f"drop_step {part}_eq ({proof})"
+        proof = f"List.drop_zero.symm.trans ({proof})"
+    return name, code, [f"theorem {name}_code : {spec}.code = {name} :=\n  {wrap(proof)}\n",
+                        f"theorem {name}_eq : ({spec}.entryLabel, {spec}.code) =\n    (\"{f.symbol}\", {name}) :=\n"
+                        f"  congr (congrArg Prod.mk rfl) {name}_code\n"]
+
+
+def more_modules(functions):
+    """The modules of `proverFunctionsMore`."""
+    out, parts_of, count = code_modules(functions, "More")
+    defs, checks, rows = [], [], []
+    for f in functions:
+        name, code, proofs = joined(f, parts_of[f.dir, f.name])
+        defs.append(code)
+        checks += proofs
+        rows.append((f'("{f.symbol}", {name})', f"{name}_eq"))
+    defs.append("/-- The functions of `proverFunctionsMore` in the pinned assembly, in its order. -/\n"
+                "def parsedMore : List (Label × Program) := [\n  " + ",\n  ".join(row for row, _ in rows) + "]\n")
+    checks.append("/-- **The functions of the statement's second list are those of the assembly.** -/\n"
+                  f"theorem parsedMore_eq : proverFunctionsMore = parsedMore :=\n    {chain([p for _, p in rows])}\n")
+    out["FunctionsMore.lean"] = module("More functions of the pinned assembly",
+                                       [f"{MODULE}.CodeMore{k}" for k in range(count)], "\n".join(defs), True)
+    out["FunctionsMoreEq.lean"] = module(
+        "The functions of the statement's second list are the assembly's",
+        ["Bridge.ProverAsm.StatementX64.FunctionsMore", "ProverAsm.Inventory.Join", f"{MODULE}.FunctionsMore"]
+        + [f"{MODULE}.CodeEqMore{k}" for k in range(count)],
+        "open ProverAsm.Statement.X64\n\n" + "\n".join(checks), False)
+    return out
+
+
+def function_modules(functions):
+    out, parts_of, count = code_modules(functions)
     defs, checks, dirs = [], [], collections.defaultdict(list)
     for f in functions:
-        name, spec = f"{f.dir}_{f.name}", f"ProverX64V3Clmul.{f.dir}.{f.name}"
-        parts = [f"{name}_{p}" for p in range(parts_of[f.dir, f.name])]
-        defs.append(f"def {name} : Program := " + wrap(" ++ (".join(parts) + ")" * (len(parts) - 1)) + "\n")
-        proof = f"{parts[-1]}_eq"
-        if len(parts) > 1:
-            for part in reversed(parts[:-1]):
-                proof = f"drop_step {part}_eq ({proof})"
-            proof = f"List.drop_zero.symm.trans ({proof})"
-        checks.append(f"theorem {name}_code : {spec}.code = {name} :=\n  {wrap(proof)}\n")
-        checks.append(f"theorem {name}_eq : ({spec}.entryLabel, {spec}.code) =\n    (\"{f.symbol}\", {name}) :=\n"
-                      f"  congr (congrArg Prod.mk rfl) {name}_code\n")
+        name, code, proofs = joined(f, parts_of[f.dir, f.name])
+        defs.append(code)
+        checks += proofs
         need(f.dir not in dirs or list(dirs)[-1] == f.dir, f"the functions of {f.dir} are not together")
         dirs[f.dir].append((f'("{f.symbol}", {name})', f"{name}_eq"))
     for d, rows in dirs.items():
@@ -727,11 +774,11 @@ def function_modules(functions):
                   "theorem parsed_eq : proverFunctions = parsed :=\n  congrArg List.flatten\n    "
                   + chain([f"{d[0].lower() + d[1:]}Fns_eq" for d in dirs]) + "\n")
     out["Functions.lean"] = module("The functions of the pinned assembly",
-                                   [f"{MODULE}.Code{k}" for k in range(len(groups))], "\n".join(defs), True)
+                                   [f"{MODULE}.Code{k}" for k in range(count)], "\n".join(defs), True)
     out["FunctionsEq.lean"] = module(
         "The functions of the statement are the assembly's",
         ["Bridge.ProverAsm.StatementX64.Functions", "ProverAsm.Inventory.Join", f"{MODULE}.Functions"]
-        + [f"{MODULE}.CodeEq{k}" for k in range(len(groups))],
+        + [f"{MODULE}.CodeEq{k}" for k in range(count)],
         "open ProverAsm.Statement.X64\n\n" + "\n".join(checks), False)
     return out
 
@@ -826,11 +873,12 @@ def generate():
     first = list(dict.fromkeys(label for _, labels in lists for label in labels))
     lines = assembly()
     asm = Assembled(lines, first + config["relro_locals"])
-    functions = read_functions(lines, asm.pads)
+    functions, more = read_functions(lines, asm.pads)
     tables = read_tables(lines, asm, first + config["relro_locals"])
     print(f"{len(functions)} functions with {sum(len(f.program) for f in functions)} directives, "
+          f"{len(more)} more with {sum(len(f.program) for f in more)} directives, "
           f"{len(tables)} tables with {sum(len(data) for _, data in tables)} bytes")
-    return function_modules(functions) | table_modules(lists, tables, len(first))
+    return function_modules(functions) | more_modules(more) | table_modules(lists, tables, len(first))
 
 
 def main():

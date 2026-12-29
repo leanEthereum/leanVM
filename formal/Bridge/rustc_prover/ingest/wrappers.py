@@ -132,6 +132,14 @@ RUNTIME = [
     ("_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
      "", "SpawnHooksDrop"),
 ]
+# Component functions whose `short_name` another directory's function has (`VecVec`), which would give that function's
+# labels the directory in front: symbol and Lean name.
+NAMED = {
+    "_RINvNtNtNtCskADBYZwJmSU_4core5slice4sort6stable14driftsort_mainTjyENCINvMNtCsgFX3jaOk65H_5alloc5sliceSBZ_7sort_by"
+    "NCINvXs1o_NtNtNtB1b_11collections5btree3mapINtB1X_8BTreeMapjyEINtNtNtNtB8_4iter6traits7collect12FromIteratorBZ_E9"
+    "from_iterINtNtNtB2U_8adapters3zip3ZipINtNtNtB1b_3vec9into_iter8IntoIterjEIB4e_yEEE0E0INtB4i_3VecBZ_EECs2L9M1WNSt1a_"
+    "8verifier": "PairDriftsortMain",
+}
 
 
 def camel(word: str) -> str:
@@ -262,7 +270,7 @@ def main() -> None:
         elif comps.get(sym) not in DIRS:
             continue
         else:
-            d, base = DIRS[comps[sym]], short_name(demangled[sym], comps[sym])
+            d, base = DIRS[comps[sym]], NAMED.get(sym) or short_name(demangled[sym], comps[sym])
         name, k = base, 1
         while (d, name) in taken:
             k += 1
