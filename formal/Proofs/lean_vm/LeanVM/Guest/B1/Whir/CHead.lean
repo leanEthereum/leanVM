@@ -48,7 +48,7 @@ structure LanesH (c : OsCfg) (placed n e e' : ℕ) : Prop where
   hi : n * 2 ^ c.laneLog = e' + placed
   n64 : n ≤ lanes0
   z : lanes0 - n < zeroLanesCap
-  ll : c.laneLog ≤ 24
+  ll : c.laneLog ≤ 26
   p34 : placed + 2 ^ c.laneLog - 1 < 2 ^ (guest_const% SIZE_BITS)
   digit : lanes0 < 2 ^ ((c.levels.headD default).folds + 1)
 
@@ -61,7 +61,7 @@ def laneE' (c : OsCfg) (placed μ : ℕ) : ℕ := committedLanes placed μ * 2 ^
 /-- **The honest lane count**: a stack of log-size `μ` more than half filled by its `placed`
 words commits `committedLanes placed μ` lanes, leaving fewer than `ZERO_LANES_CAP` out. -/
 theorem lanesH_of {c : OsCfg} {μ placed : ℕ} (hll : c.laneLog = μ - Whir.initialFold)
-    (h6 : Whir.initialFold ≤ μ) (hμ : μ ≤ 30) (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ)
+    (h6 : Whir.initialFold ≤ μ) (hμ : μ ≤ 32) (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ)
     (hd : lanes0 < 2 ^ ((c.levels.headD default).folds + 1)) :
     LanesH c placed (committedLanes placed μ) (laneE c placed) (laneE' c placed μ) ∧
       laneE c placed < 2 ^ 36 ∧ laneE' c placed μ < 2 ^ 36 := by
@@ -69,7 +69,7 @@ theorem lanesH_of {c : OsCfg} {μ placed : ℕ} (hll : c.laneLog = μ - Whir.ini
   have hll' : c.laneLog = μ - 6 := hll
   set L := 2 ^ c.laneLog with hLd
   have hLpos : 0 < L := Nat.two_pow_pos _
-  have hL24 : L ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have hL26 : L ≤ 2 ^ 26 := Nat.pow_le_pow_right (by norm_num) (by omega)
   have h64 : 2 ^ μ = 64 * L := by
     rw [hLd, hll', show (64 : ℕ) = 2 ^ 6 from rfl, ← pow_add]; congr 1; omega
   have h32 : 2 ^ (μ - 1) = 32 * L := by
@@ -92,7 +92,7 @@ theorem lanesH_of {c : OsCfg} {μ placed : ℕ} (hll : c.laneLog = μ - Whir.ini
   · show 64 - committedLanes placed μ < 32
     omega
   · show placed + L - 1 < 2 ^ 34
-    have : (2 : ℕ) ^ μ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hμ
+    have : (2 : ℕ) ^ μ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) hμ
     omega
   · show (placed + L - 1) % L < 2 ^ 36
     omega

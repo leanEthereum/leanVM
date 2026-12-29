@@ -161,7 +161,7 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     · rw [hx0] at hq; exact .inr (.inl hq)
     · exact .inl hq
   have hlog := h.log
-  have hcond : st1.data.regs.X4.toNat + (st1.data.regs.X5.toNat - st1.data.regs.X1.toNat) ≤ 66 := by
+  have hcond : st1.data.regs.X4.toNat + (st1.data.regs.X5.toNat - st1.data.regs.X1.toNat) ≤ 68 := by
     rw [hx4, hx5, hlen', natCast_toUInt64_toNat (by omega)]
     omega
   have hpa : placementArg st1.data = pl :=

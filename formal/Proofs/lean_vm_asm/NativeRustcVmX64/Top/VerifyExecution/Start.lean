@@ -57,7 +57,7 @@ theorem readSizes (hp : Placed code k)
     (cont : ∀ {L rate s' st}, Geo a m0 → At m0 st.data → st.pc = Host.addrOf (k + b2Offset) →
       (reg st.data .rdx).toNat = rate → reg st.data .r14 = reg m0 .rdx → reg st.data .rbp = reg m0 .rcx →
       TStateAt st.data.dmem (reg m0 .rdi) a s' → s'.roots.size = 0 →
-      LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → L.stackLog ≤ 30 →
+      LayoutWAt st.data.dmem (off (reg m0 .r8) workLayoutOff) L → L.stackLog ≤ 32 →
       (L.placement memory0).variableCount ≤ 30 → 9 ≤ L.tableLogHeights.getD opKeccak 0 → WordsAt m0.dmem (reg m0 .rcx) (pubE m0).toList →
       Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 (reg m0 .rsi) (reg m0 .rdx))
         (pubE m0) L rate).run s')) st) :

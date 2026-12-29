@@ -32,9 +32,9 @@ theorem inner_step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm
       (fun s ↦ (IInv m0 t (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset)) ∨
         (Turned m0 t s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b16Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b13Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
-  have hkle : 864 + kmulStack ≤ subspaceTableStack := by decide
-  have hksle : 864 + ksquareStack ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
+  have hkle : 912 + kmulStack ≤ subspaceTableStack := by decide
+  have hksle : 912 + ksquareStack ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hT := hI.turn
   have hfr := hT.fr

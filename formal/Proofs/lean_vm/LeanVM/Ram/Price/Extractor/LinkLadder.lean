@@ -33,27 +33,27 @@ theorem LevelsSmall.tail {l : Whir.Level} {ls : List Whir.Level} (h : LevelsSmal
     LevelsSmall ls := fun x hx ↦ h x (List.mem_cons_of_mem _ hx)
 /-! ## The WHIR ladder -/
 
-/-- The deployed ladder's shapes, as a check: at most six levels, small folds, rates and query
+/-- The deployed ladder's shapes, as a check: at most seven levels, small folds, rates and query
 counts, a residual of at most `2^5`. -/
 def decLadderOK (μ ρ : ℕ) : Bool :=
-  decide ((Whir.ladderShape μ ρ).length ≤ 6) &&
-    decide (((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 6) &&
+  decide ((Whir.ladderShape μ ρ).length ≤ 7) &&
+    decide (((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 7) &&
     match Whir.ladder μ ρ with
-    | some cfg => decide (cfg.length ≤ 6 ∧ 1 ≤ cfg.length ∧
+    | some cfg => decide (cfg.length ≤ 7 ∧ 1 ≤ cfg.length ∧
         (cfg.all fun l ↦ decide (l.fold ≤ 8 ∧ l.logInvRate ≤ 64 ∧ l.queries ≤ 256)) = true ∧
         (cfg.map (·.fold)).sum ≤ μ ∧ μ - (cfg.map (·.fold)).sum ≤ 5)
     | none => false
 
 theorem decLadderOK_all :
-    (List.range 15).all (fun i ↦ (List.range 4).all fun r ↦ decLadderOK (16 + i) (r + 1)) =
+    (List.range 17).all (fun i ↦ (List.range 4).all fun r ↦ decLadderOK (16 + i) (r + 1)) =
       true := by
   decide +kernel
 
 /-- The ladder's shapes at every admissible stack and rate. -/
 theorem ladder_facts {μ ρ : ℕ} (h : Whir.Admissible μ ρ) :
-    (Whir.ladderShape μ ρ).length ≤ 6 ∧
-      ((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 6 ∧
-      ∃ cfg, Whir.ladder μ ρ = some cfg ∧ cfg.length ≤ 6 ∧ 1 ≤ cfg.length ∧ LevelsSmall cfg ∧
+    (Whir.ladderShape μ ρ).length ≤ 7 ∧
+      ((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []).length ≤ 7 ∧
+      ∃ cfg, Whir.ladder μ ρ = some cfg ∧ cfg.length ≤ 7 ∧ 1 ≤ cfg.length ∧ LevelsSmall cfg ∧
         (cfg.map (·.fold)).sum ≤ μ ∧ μ - (cfg.map (·.fold)).sum ≤ 5 := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   have hok : decLadderOK μ ρ = true := by
@@ -102,7 +102,7 @@ theorem levelsFrom_le : ∀ (f rem pf pr red : ℕ), rem ≤ 64 → pf ≤ 8 →
     · split <;> kit_omega [dec_atoms]
 
 /-- The ladder's shape. -/
-theorem ladderShape_le {μ ρ : ℕ} (hμ : μ ≤ 30) (hρ : ρ ≤ 4) :
+theorem ladderShape_le {μ ρ : ℕ} (hμ : μ ≤ 32) (hρ : ρ ≤ 4) :
     Whir.ladderShape.c0.price μ ρ ≤ 20000 := by
   have := op_le_word (o := .truncatedSubtract) (a := μ) (b := Whir.initialFold) (by omega)
     (by decide)
@@ -129,10 +129,10 @@ theorem ladder_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : Whir.ladder.c0.pri
     (by decide)
   have := (getD_le Whir.queryTable (i := ρ - 1) (by omega) []).trans (nth_mono (i' := 3) (by omega))
   have := (getD_le (Whir.queryTable.getD (ρ - 1) []) (i := μ - Whir.minLogStack) (by omega)
-    []).trans (nth_mono (i' := 14) (by unfold Whir.minLogStack; omega))
-  have := (length_le (Whir.ladderShape μ ρ) (by omega)).trans (loop_mono (n' := 6) hs le_rfl)
+    []).trans (nth_mono (i' := 16) (by unfold Whir.minLogStack; omega))
+  have := (length_le (Whir.ladderShape μ ρ) (by omega)).trans (loop_mono (n' := 7) hs le_rfl)
   have := (length_le ((Whir.queryTable.getD (ρ - 1) []).getD (μ - 16) []) (by omega)).trans
-    (loop_mono (n' := 6) hq le_rfl)
+    (loop_mono (n' := 7) hq le_rfl)
   have := op_le_word (o := .equal) (a := (Whir.ladderShape μ ρ).length)
     (b := ((Whir.queryTable.getD (ρ - 1) []).getD (μ - Whir.minLogStack) []).length)
     (by omega) (by unfold Whir.minLogStack; omega)
@@ -140,7 +140,7 @@ theorem ladder_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : Whir.ladder.c0.pri
     (fun g q ↦ Whir.ladder.c0.lam0.price g q + capture 0) (c := 0) (Whir.ladderShape μ ρ)
     ((Whir.queryTable.getD (ρ - 1) []).getD (μ - Whir.minLogStack) []) fun g q ↦ by
       rw [Whir.ladder.c0.lam0.price_eq]; kit_omega [dec_atoms]).trans
-    (loop_mono (n' := 6) hs le_rfl)
+    (loop_mono (n' := 7) hs le_rfl)
   rw [Whir.ladder.c0.price_eq]
   simp only [show Whir.minLogStack ≤ μ by unfold Whir.minLogStack; omega,
     show μ ≤ Whir.maxLogStack by unfold Whir.maxLogStack; omega, show 1 ≤ ρ by omega,

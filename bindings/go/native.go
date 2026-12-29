@@ -41,7 +41,7 @@ const (
 	LeanpcsMinVariables = 16
 	LeanpcsMaxVariables = 32
 	// LeanpcsMaxClaimsPerStatement is the most claims a statement takes.
-	LeanpcsMaxClaimsPerStatement = 16
+	LeanpcsMaxClaimsPerStatement = 64
 	// LeanpcsElementLen is the length of a field element: a point is n elements.
 	LeanpcsElementLen    = 24
 	LeanpcsCommitmentLen = 64
@@ -632,7 +632,7 @@ func LeanpcsVerify(claim, openingProof []byte) error {
 }
 
 // LeanpcsStatement returns the 40-byte statement of an ordered list of 1 to LeanpcsMaxClaimsPerStatement
-// (16) claims, which may repeat. It checks each claim's form, not its opening proof.
+// claims, which may repeat. It checks each claim's form, not its opening proof.
 func LeanpcsStatement(claims [][]byte) ([40]byte, error) {
 	var statement [40]byte
 	var encoded []byte

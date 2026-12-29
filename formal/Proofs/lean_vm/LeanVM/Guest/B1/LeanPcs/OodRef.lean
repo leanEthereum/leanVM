@@ -154,7 +154,7 @@ theorem ood_keccak_iff {c0 c1 c2 rend d0 d1 : E} {n i : ℕ} {root : Digest320} 
   have hx : cellsBytes (xorByte [c0, c1, c2, rend] (oodInput n root).length i) =
       (oodInput n root ++ [i.toUInt8]) ++ List.replicate
         (16 * [c0, c1, c2, rend].length - (oodInput n root ++ [i.toUInt8]).length) 0 :=
-    cellsBytes_xorByte hi (by rw [hbytes, length_oodInput]; rfl) (by rw [length_oodInput]; simp)
+    cellsBytes_xorByte (by omega) (by rw [hbytes, length_oodInput]; rfl) (by rw [length_oodInput]; simp)
   rw [length_oodInput] at hx
   have hcells : xorByte [c0, c1, c2, rend] 53 i = [c0, c1, c2, rend + byteCell 53 i] := rfl
   rw [hcells] at hx

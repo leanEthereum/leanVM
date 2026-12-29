@@ -76,6 +76,14 @@ theorem pushTot_le_stack (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
     rw [pushTot_eq, stackTotal_eq]
     omega
 
+/-- **The push side is at most half the stack**, but for the bytecode's column and two words. -/
+theorem pushTot_le_half (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
+    2 * pushTot lm hs ≤ Tables.stackTotal (columnKappas lm 19 hs) + 2 ^ 19 + 2 := by
+  match hs, hl with
+  | [h0, h1, h2, h3, h4, h5], _ =>
+    rw [pushTot_eq, stackTotal_eq]
+    omega
+
 theorem pushTot_ge (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
     2 ^ lm + 2 ^ 19 + 1 ≤ pushTot lm hs := by
   match hs, hl with
@@ -158,9 +166,9 @@ theorem d_eq (hbl : bytecode.length = 2 ^ 23) : S.d = log2Ceil S.pushT := by
   rw [S.hlayout]
   exact pushDepth_eq hbl _ _ S.hrowsL
 
-/-- **The bus depth**: at least `20`, at most `31`: the push side's total is at most the
-stack's plus one. -/
-theorem d_bounds (hbl : bytecode.length = 2 ^ 23) : 20 ≤ S.d ∧ S.d ≤ 31 := by
+/-- **The bus depth**: at least `20`, at most `32`: the push side's total is at most half the
+stack's, but for the bytecode's column. -/
+theorem d_bounds (hbl : bytecode.length = 2 ^ 23) : 20 ≤ S.d ∧ S.d ≤ 32 := by
   rw [S.d_eq hbl]
   have hh := heights_length6 S.rowsN S.hrowsL
   have hpT : S.pushT = pushTot S.logMem (Tables.tableHeightsOf S.rowsN) := rfl
@@ -168,30 +176,32 @@ theorem d_bounds (hbl : bytecode.length = 2 ^ 23) : 20 ≤ S.d ∧ S.d ≤ 31 :=
     have := pushTot_ge S.logMem hh
     have := Nat.one_le_two_pow (n := S.logMem)
     omega), ?_⟩
-  have h28 := S.hmu30
+  have h28 := S.hmu32
   rw [S.hlayout, stackLog_eq hbl] at h28
   have hst : Tables.stackTotal (columnKappas S.logMem 19 (Tables.tableHeightsOf S.rowsN)) ≤
-      2 ^ 30 := log2Ceil_le_iff.mp (by omega)
-  have hp := pushTot_le_stack S.logMem hh
+      2 ^ 32 := log2Ceil_le_iff.mp (by omega)
+  have hp := pushTot_le_half S.logMem hh
   exact log2Ceil_le_iff.mpr (by
-    calc S.pushT ≤ 2 ^ 30 + 1 := by
-          rw [hpT]; omega
-      _ ≤ 2 ^ 31 := by norm_num)
+    rw [hpT]
+    have : (2 : ℕ) ^ 32 = 2 * 2 ^ 31 := by norm_num
+    have : (2 : ℕ) ^ 31 = 4096 * 2 ^ 19 := by norm_num
+    omega)
 
-/-- The stack's total is at most `2^30`. -/
-theorem stackTotal_le (hbl : bytecode.length = 2 ^ 23) : Tables.stackTotal S.kappas ≤ 2 ^ 30 := by
-  have h28 := S.hmu30
+/-- The stack's total is at most `2^32`. -/
+theorem stackTotal_le (hbl : bytecode.length = 2 ^ 23) : Tables.stackTotal S.kappas ≤ 2 ^ 32 := by
+  have h28 := S.hmu32
   rw [S.hlayout, stackLog_eq hbl] at h28
   exact log2Ceil_le_iff.mp (by
-    show log2Ceil (Tables.stackTotal (columnKappas S.logMem 19 (Tables.tableHeightsOf S.rowsN))) ≤ 30
+    show log2Ceil (Tables.stackTotal (columnKappas S.logMem 19 (Tables.tableHeightsOf S.rowsN))) ≤ 32
     omega)
 
 theorem pow_le_bound {a b k : ℕ} (hk : 0 < k) (h : k * 2 ^ a ≤ 2 ^ b) : a ≤ b := by
   have : 2 ^ a ≤ 2 ^ b := le_trans (Nat.le_mul_of_pos_left _ hk) h
   exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
 
-/-- **The tables' heights are below `31`, the `KECCAK` table's at most `24`.** -/
-theorem hs_bounds (hbl : bytecode.length = 2 ^ 23) : (∀ h ∈ S.hs, h < 31) ∧ S.hs.getD 5 0 ≤ 24 := by
+/-- **The tables' heights are below `31`, the `KECCAK` table's at most `25`**: each table's columns are
+at least `8` of the stack's `2^32` words at its height, the `KECCAK` table's `99`. -/
+theorem hs_bounds (hbl : bytecode.length = 2 ^ 23) : (∀ h ∈ S.hs, h < 31) ∧ S.hs.getD 5 0 ≤ 25 := by
   have hst := S.stackTotal_le hbl
   have hh := heights_length6 S.rowsN S.hrowsL
   unfold ChildSegs.kappas at hst
@@ -199,15 +209,17 @@ theorem hs_bounds (hbl : bytecode.length = 2 ^ 23) : (∀ h ∈ S.hs, h < 31) �
   generalize Tables.tableHeightsOf S.rowsN = l at hst hh ⊢
   match l, hh, hst with
   | [h0, h1, h2, h3, h4, h5], _, hst =>
-    rw [show Tables.guestLogBytecode = 19 from rfl, stackTotal_eq] at hst
-    have e0 := pow_le_bound (a := h0) (b := 30) (k := 15) (by norm_num) (by omega)
-    have e1 := pow_le_bound (a := h1) (b := 30) (k := 15) (by norm_num) (by omega)
-    have e2 := pow_le_bound (a := h2) (b := 30) (k := 8) (by norm_num) (by omega)
-    have e3 := pow_le_bound (a := h3) (b := 30) (k := 15) (by norm_num) (by omega)
-    have e4 := pow_le_bound (a := h4) (b := 30) (k := 14) (by norm_num) (by omega)
-    have e5 : h5 ≤ 24 := pow_le_bound (a := h5) (b := 24) (k := 1) (by norm_num)
-      (by rw [show (2 : ℕ) ^ 30 = 64 * 2 ^ 24 by norm_num] at hst; omega)
-    refine ⟨fun h hm ↦ ?_, e5⟩
+    rw [show Tables.guestLogBytecode = 19 from rfl, stackTotal_eq,
+      show (2 : ℕ) ^ 32 = 64 * 2 ^ 26 by norm_num] at hst
+    have h31 : (2 : ℕ) ^ 31 = 32 * 2 ^ 26 := by norm_num
+    have lt : ∀ {x n : ℕ}, 2 ^ x < 2 ^ n → x < n := fun h ↦ (Nat.pow_lt_pow_iff_right (by norm_num)).mp h
+    have e0 := lt (n := 31) (x := h0) (by rw [h31]; omega)
+    have e1 := lt (n := 31) (x := h1) (by rw [h31]; omega)
+    have e2 := lt (n := 31) (x := h2) (by rw [h31]; omega)
+    have e3 := lt (n := 31) (x := h3) (by rw [h31]; omega)
+    have e4 := lt (n := 31) (x := h4) (by rw [h31]; omega)
+    have e5 := lt (n := 26) (x := h5) (by have := Nat.one_le_two_pow (n := h5); omega)
+    refine ⟨fun h hm ↦ ?_, by simp only [List.getD_cons_succ, List.getD_cons_zero]; omega⟩
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
     omega
 

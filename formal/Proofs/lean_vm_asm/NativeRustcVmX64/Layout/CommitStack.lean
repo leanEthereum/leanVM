@@ -11,7 +11,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm.TStateReadCommitment.Names
 /-!
 # `commit_stack` on x86-64
 
-`b0` pushes R15, R14, RBX and calls `ladder` on the frame (`8` to `168`). Outside the window the
+`b0` pushes R15, R14, RBX and calls `ladder` on the frame (`16` to `200`). Outside the window the
 ladder is `None`: `b1` branches to `b3`, which returns AL = `0` (`commitStack` rejects,
 `run_none`). Inside, `b2` checks the level count and `b4` reads level `0`'s fold (`6`) and rate
 (`r`), restores the registers and tail-calls `read_commitment` with the shape `(μ - 6 + r, 64)` and
@@ -28,7 +28,7 @@ open NativeRustcVmX64.Layout.Stack (tail_restored retOf_eq)
 
 public section
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 192 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 224 := by decide
 
 theorem stack_eq : commitStackStack = 736 := rfl
 
@@ -47,10 +47,10 @@ theorem run_none {μ lanes r : Nat} (h : ¬Whir.Admissible μ r) (s : TState) :
   simp only [commitStack, ladder_none h, liftOpt, StateT.run_bind]
   rfl
 
-/-- `b2`'s check passes for a count of `3` to `6`. -/
-theorem count_ok (n : Nat) (h3 : 3 ≤ n) (h6 : n ≤ 6) :
-    (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551609)
-      (BitVec.ofNat 64 n)) (BitVec.ofNat 64 18446744073709551610)) = true := by
+/-- `b2`'s check passes for a count of `3` to `7`. -/
+theorem count_ok (n : Nat) (h3 : 3 ≤ n) (h7 : n ≤ 7) :
+    (!CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551608)
+      (BitVec.ofNat 64 n)) (BitVec.ofNat 64 18446744073709551609)) = true := by
   interval_cases n <;> decide
 
 /-- `b4`'s height: `μ - 6`, saturating, plus `r`. -/
@@ -84,18 +84,18 @@ theorem commitStack_spec (hp : Placed code k)
   rintro m0 ⟨hst, hrc, hro, hts, htok, hroots, hgot⟩
   rw [stack_eq] at hst hrc hro htok hgot
   set t := reg m0 .rdi with htdef
-  set fb := stackBelow m0 192 with hfb
+  set fb := stackBelow m0 224 with hfb
   have hn : 736 ≤ (rspOf m0).toNat := hst.1
   have h8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hst.2.1
-  have hfbN : fb.toNat = (rspOf m0).toNat - 192 := stackBelow_toNat (by omega)
+  have hfbN : fb.toNat = (rspOf m0).toNat - 224 := stackBelow_toNat (by omega)
   have hsbN : (stackBelow m0 736).toNat = (rspOf m0).toNat - 736 := stackBelow_toNat hn
-  have hfnw : NativeRustcVm.NoWrap fb (192 + 8) := frame_noWrap hst (by decide)
-  have hfnw192 : NativeRustcVm.NoWrap fb 192 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
+  have hfnw : NativeRustcVm.NoWrap fb (224 + 8) := frame_noWrap hst (by decide)
+  have hfnw224 : NativeRustcVm.NoWrap fb 224 := by unfold NativeRustcVm.NoWrap at hfnw ⊢; omega
   have hsnw := noWrap_stackBelow hst
   have hsnw' : NativeRustcVm.NoWrap (stackBelow m0 736) 736 := by
     unfold NativeRustcVm.NoWrap at hsnw ⊢; omega
   obtain ⟨⟨hTm, hTn⟩, ⟨hAm, hAn⟩, -⟩ := hts.footprint
-  have hfS : ∀ q, NativeRustcVm.InRange fb 192 q →
+  have hfS : ∀ q, NativeRustcVm.InRange fb 224 q →
       NativeRustcVm.InRange (stackBelow m0 736) 736 q :=
     fun q h ↦ inRange_frame_stack h8 hn (by decide) h
   have hRS : ∀ q, NativeRustcVm.InRange (stackBelow m0 736) 736 q →
@@ -106,10 +106,10 @@ theorem commitStack_spec (hp : Placed code k)
       ¬ NativeRustcVm.InRange rcAddr 192 q :=
     fun q hq h ↦ not_inRange_of_apart hrc.2.2 hrc.2.1 hsnw h (inRange_mono hq (by omega))
   -- `b0`: the prologue, `call ladder`.
-  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 192) (rest := []) (vars := fun _ ↦ 0)
+  have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 224) (rest := []) (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.CommitStack.b0Offset + b0.length)).toBitVec) ⟨frame_mapped hst (by decide), hfnw⟩
     (by simp) (List.pairwise_singleton _ _)
-  have hm0 : Match (frameEnv m0 m0 192 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.CommitStack.b0Offset + b0.length)).toBitVec)
+  have hm0 : Match (frameEnv m0 m0 224 [] (fun _ ↦ 0) (Host.addrOf (k + NativeRustcVmX64.Vm.CommitStack.b0Offset + b0.length)).toBitVec)
       entryS m0 :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial trivial
   unfold NativeRustcVmX64.Vm.CommitStack.entryLabel
@@ -117,35 +117,35 @@ theorem commitStack_spec (hp : Placed code k)
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf0 (fun _ _ ↦ rfl) hm0
     fun st0 hm1 hpc1 => ?_
   obtain ⟨hpro, hws0, hx7, hx6, hx2, hx14, hx15, hx3⟩ := ok_b0
-  have hf0 : Frame m0 192 slots 0 st0.data :=
+  have hf0 : Frame m0 224 slots 0 st0.data :=
     Frame.of_prologue Frame.entry hwf0 hm1 hpro slots_le (by decide)
-  have hs0 : NativeRustcVm.SameOutside m0.dmem st0.data.dmem (NativeRustcVm.InRange fb 192) :=
+  have hs0 : NativeRustcVm.SameOutside m0.dmem st0.data.dmem (NativeRustcVm.InRange fb 224) :=
     sameOutside_low hwf0 hm1 (r := 0) rfl (by decide) hws0
   have hsp0 : rspOf st0.data = fb := by rw [hf0.sp, off_zero]
-  have hX7 : reg st0.data .rdi = off fb 8 := (hm1.regs .rdi _ hx7).trans (eval_ptr0 8)
+  have hX7 : reg st0.data .rdi = off fb 16 := (hm1.regs .rdi _ hx7).trans (eval_ptr0 16)
   have hX6 : reg st0.data .rsi = reg m0 .rsi := hm1.regs .rsi _ hx6
   have hX2 : reg st0.data .rdx = reg m0 .rcx := hm1.regs .rdx _ hx2
   have hX14 : reg st0.data .r14 = t := hm1.regs .r14 _ hx14
   have hX15 : reg st0.data .r15 = reg m0 .rsi := hm1.regs .r15 _ hx15
   have hX3 : reg st0.data .rbx = reg m0 .rdx := hm1.regs .rbx _ hx3
-  have hcb : stackBelow st0.data 72 = stackBelow m0 (192 + 72) :=
+  have hcb : stackBelow st0.data 96 = stackBelow m0 (224 + 96) :=
     stackBelow_callee hsp0 (by omega)
-  have hcbN : (stackBelow st0.data 72).toNat = (rspOf m0).toNat - 264 := by
+  have hcbN : (stackBelow st0.data 96).toNat = (rspOf m0).toNat - 320 := by
     rw [hcb, stackBelow_toNat (by omega)]
-  have h16N : (off fb 8).toNat = (rspOf m0).toNat - 184 := by
+  have h16N : (off fb 16).toNat = (rspOf m0).toNat - 208 := by
     rw [toNat_off (by omega), hfbN]; omega
   -- `ladder`'s precondition.
   have hpre : LadderPre st0.data := by
-    show StackOk st0.data 72 ∧ RodataAt st0.data 72 ∧ Readable st0.data (reg st0.data .rdi) 160 ∧
-      OffStack st0.data (reg st0.data .rdi) 160 72 ∧ RodataApart (reg st0.data .rdi) 160
+    show StackOk st0.data 96 ∧ RodataAt st0.data 96 ∧ Readable st0.data (reg st0.data .rdi) 184 ∧
+      OffStack st0.data (reg st0.data .rdi) 184 96 ∧ RodataApart (reg st0.data .rdi) 184
     rw [hX7]
     refine ⟨stackOk_callee hst hf0.kept hsp0 (by decide), ?_, ⟨?_, ?_⟩, ?_, fun it ↦ ?_⟩
     · refine RodataAt.mono hro (fun q hq ↦ hs0 q fun h ↦ hq (inRange_mono (hfS q h) (by omega)))
         hsnw ?_ ?_ <;> rw [hcbN, hsbN] <;> omega
     · exact Mapped.keeps (mapped_off (frame_mapped hst (by decide)) (by decide)) hf0.kept
-    · show (off fb 8).toNat + 160 ≤ 2 ^ 64; omega
-    · show (off fb 8).toNat + 160 ≤ (stackBelow st0.data 72).toNat ∨
-        (stackBelow st0.data 72).toNat + (72 + 8) ≤ (off fb 8).toNat
+    · show (off fb 16).toNat + 184 ≤ 2 ^ 64; omega
+    · show (off fb 16).toNat + 184 ≤ (stackBelow st0.data 96).toNat ∨
+        (stackBelow st0.data 96).toNat + (96 + 8) ≤ (off fb 16).toNat
       omega
     · have h := hro.apart it
       unfold NativeRustcVm.Apart at h ⊢
@@ -154,16 +154,16 @@ theorem commitStack_spec (hp : Placed code k)
   refine call_then hpc1 hlad hpre fun st1 hpc2 hrsp2 ⟨hL, hch, hsv⟩ => ?_
   rw [hX7, hX6, hX2] at hL
   rw [hX7] at hch
-  have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st0.data 72) 72 q →
-      NativeRustcVm.InRange (stackBelow m0 736) 736 q ∧ ¬ NativeRustcVm.InRange fb (192 + 8) q :=
+  have hcal : ∀ q, NativeRustcVm.InRange (stackBelow st0.data 96) 96 q →
+      NativeRustcVm.InRange (stackBelow m0 736) 736 q ∧ ¬ NativeRustcVm.InRange fb (224 + 8) q :=
     fun q hq ↦ inRange_callee hsp0 h8 hn (by decide) hq
-  have hout : ∀ j, 168 ≤ j → j < 192 + 8 → ∀ q, q = off fb j →
-      ¬ (NativeRustcVm.InRange (off fb 8) 160 q ∨
-        NativeRustcVm.InRange (stackBelow st0.data 72) 72 q) := by
+  have hout : ∀ j, 200 ≤ j → j < 224 + 8 → ∀ q, q = off fb j →
+      ¬ (NativeRustcVm.InRange (off fb 16) 184 q ∨
+        NativeRustcVm.InRange (stackBelow st0.data 96) 96 q) := by
     rintro j hj1 hj2 q rfl (h | h)
     · rw [inRange_off_iff (by omega) (by omega)] at h; omega
     · exact (hcal _ h).2 (inRange_off_self hj2 (by omega))
-  have hf1 : Frame m0 192 slots 8 st1.data :=
+  have hf1 : Frame m0 224 slots 8 st1.data :=
     Frame.call_slots hf0 hsv hrsp2 hch
       (fun p hp i hi ↦ hout _ (by
         simp only [slots, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -172,17 +172,17 @@ theorem commitStack_spec (hp : Placed code k)
       (fun j hj ↦ hout _ (by omega) (by omega) _ rfl)
   have hso1 : NativeRustcVm.SameOutside m0.dmem st1.data.dmem
       (NativeRustcVm.InRange (stackBelow m0 736) 736) := fun q hq ↦ by
-    rw [hch q fun h ↦ h.elim (fun h' ↦ hq (hfS q (inRange_of_off hfnw192 (by decide) h')))
+    rw [hch q fun h ↦ h.elim (fun h' ↦ hq (hfS q (inRange_of_off hfnw224 (by decide) h')))
       fun h' ↦ hq (hcal q h').1]
     exact hs0 q fun h ↦ hq (hfS q h)
   have hY3 : reg st1.data .rbx = reg m0 .rdx := (hsv.1 .rbx rfl).trans hX3
   have hY14 : reg st1.data .r14 = t := (hsv.1 .r14 rfl).trans hX14
   have hY15 : reg st1.data .r15 = reg m0 .rsi := (hsv.1 .r15 rfl).trans hX15
   -- From the return: `b1`, the tag.
-  have hwf1 := frame_wf (m0 := m0) (d := st1.data) (F := 192) (rest := []) (vars := fun _ ↦ 0)
+  have hwf1 := frame_wf (m0 := m0) (d := st1.data) (F := 224) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨Mapped.keeps (frame_mapped hst (by decide)) hf1.kept, hfnw⟩ (by simp)
     (List.pairwise_singleton _ _)
-  have hm2 : Match (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0) retS st1.data :=
+  have hm2 : Match (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0) retS st1.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hf1.rsp_eval, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf1 nofun
     (hpc2.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.CommitStack.b0_next)) hm2 fun st2 hm3 hpc3 => ?_
@@ -198,10 +198,10 @@ theorem commitStack_spec (hp : Placed code k)
     have hb := admissible_iff.mp hadm
     rw [ladder_eq hadm] at hL
     obtain ⟨htag, -, hcnt, hlev⟩ := hL
-    have hl16 : (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0).load 0 8 4 =
+    have hl16 : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 16 4 =
         BitVec.ofNat 64 (1 : UInt64).toNat := load4_of_tag (Or.inr rfl) htag
-    have hc1 : (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).not.eval
-        (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0) = false := by
+    have hc1 : (SBool.cmp .eq .W32 (.load 0 16 4) (.lit 1)).not.eval
+        (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0) = false := by
       simp only [SBool.eval, Sym.eval, hl16]; decide
     rw [hc1] at hpc3
     simp (config := { decide := true }) only [↓reduceIte] at hpc3
@@ -209,13 +209,13 @@ theorem commitStack_spec (hp : Placed code k)
       (hpc3.trans (by rw [Nat.add_assoc]; exact congrArg (fun j ↦ Host.addrOf (k + j)) NativeRustcVmX64.Vm.CommitStack.b1_next)) hm3 fun st3 hm4 hpc4 => ?_
     have hn3 := nOf_le (reg m0 .rsi).toNat
     rw [length_ladderW] at hcnt
-    have hl168 : (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0).load 0 160 8 =
+    have hl192 : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 192 8 =
         BitVec.ofNat 64 (nOf (reg m0 .rsi).toNat) := by
-      rw [off_off] at hcnt; exact load_ofMachine (o := 160) rfl hcnt
-    have hc2 : (SBool.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551609) (.load 0 160 8))
-        (.lit 18446744073709551610)).not.eval (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0) =
+      rw [off_off] at hcnt; exact load_ofMachine (o := 192) rfl hcnt
+    have hc2 : (SBool.cmp .ult .W64 (.bin .add .W64 (.lit 18446744073709551608) (.load 0 192 8))
+        (.lit 18446744073709551609)).not.eval (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0) =
         true := by
-      simp only [SBool.eval, Sym.eval, hl168]; exact count_ok _ hn3.1 hn3.2
+      simp only [SBool.eval, Sym.eval, hl192]; exact count_ok _ hn3.1 hn3.2
     simp only [PcOk] at hpc4
     rw [hc2] at hpc4
     simp (config := { decide := true }) only [↓reduceIte] at hpc4
@@ -235,14 +235,14 @@ theorem commitStack_spec (hp : Placed code k)
       simp [ladderW, foldAt]
     rw [hl0, wordsAt_cons, wordsAt_cons] at hw
     obtain ⟨hwf, hwr, -⟩ := hw
-    have e24 : off (off (off fb 8) 8) (NativeRustcVm.Whir.levelBytes * 0) = off fb 16 := by
-      rw [off_off, off_off, show 8 + (8 + NativeRustcVm.Whir.levelBytes * 0) = 16 from rfl]
+    have e24 : off (off (off fb 16) 8) (NativeRustcVm.Whir.levelBytes * 0) = off fb 24 := by
+      rw [off_off, off_off, show 16 + (8 + NativeRustcVm.Whir.levelBytes * 0) = 24 from rfl]
     rw [e24] at hwf hwr
     rw [off_off] at hwr
-    have hlf : (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0).load 0 16 8 = BitVec.ofNat 64 6 :=
-      load_ofMachine (o := 16) rfl hwf
-    have hlr : (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0).load 0 24 8 =
-        BitVec.ofNat 64 (reg m0 .rcx).toNat := load_ofMachine (o := 24) rfl hwr
+    have hlf : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 24 8 = BitVec.ofNat 64 6 :=
+      load_ofMachine (o := 24) rfl hwf
+    have hlr : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 32 8 =
+        BitVec.ofNat 64 (reg m0 .rcx).toNat := load_ofMachine (o := 32) rfl hwr
     have hy7 : reg st4.data .rdi = t := (hm5.regs .rdi _ hrdi).trans hY14
     have hy1 : reg st4.data .rcx = reg m0 .rdx := (hm5.regs .rcx _ hrcx).trans hY3
     have hy6 : (reg st4.data .rsi).toNat = (reg m0 .rsi).toNat - 6 + (reg m0 .rcx).toNat := by
@@ -288,10 +288,10 @@ theorem commitStack_spec (hp : Placed code k)
       exact hso4 q fun h ↦ hq (.inr (by rw [stack_eq]; exact h))
   · -- Outside the window: `None`, `b3` returns `0`.
     rw [ladder_none hadm] at hL
-    have hl16 : (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0).load 0 8 4 =
+    have hl16 : (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0).load 0 16 4 =
         BitVec.ofNat 64 (0 : UInt64).toNat := load4_of_tag (Or.inl rfl) hL
-    have hc1 : (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).not.eval
-        (frameEnv m0 st1.data 192 [] (fun _ ↦ 0) 0) = true := by
+    have hc1 : (SBool.cmp .eq .W32 (.load 0 16 4) (.lit 1)).not.eval
+        (frameEnv m0 st1.data 224 [] (fun _ ↦ 0) 0) = true := by
       simp only [SBool.eval, Sym.eval, hl16]; decide
     rw [hc1] at hpc3
     simp (config := { decide := true }) only [↓reduceIte] at hpc3

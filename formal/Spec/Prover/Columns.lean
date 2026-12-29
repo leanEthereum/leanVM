@@ -125,8 +125,8 @@ def buildWitness {κ : Nat} (img : MemoryImage κ) (acc : Rows) (layout : Layout
   ⟨acc.tabs.toList.map (·.size), layout, cols, stackArray layout cols⟩
 
 /-- **The prover's data of an execution**: `none` unless the trace has the public boundary of
-`input`, its run ends in the final state, its committed size is at most `2^30`, and its sizes pass
-`buildLayout`. -/
+`input`, its run ends in the final state, its committed size is at most `maxCommitted`, and its
+sizes pass `buildLayout`. -/
 def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) : Option Witness :=
   if boundaryOK input t then
     let memIdx := powIndex t.logMemorySize

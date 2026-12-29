@@ -53,12 +53,12 @@ theorem etL_eq (fs : FnId → ℕ) (fp : ℕ) (d : MainData) :
 /-- **Every child's announced stack log is in `[20, 30]` and its rate in `[1, 4]`** (`child_segments`). -/
 theorem childShape_bounds (hbl : bytecode.length = 2 ^ 23) (hok : ChildrenOk bytecode iv w) {ch : Child}
     (hch : ch ∈ w.children) :
-    20 ≤ (childShape bytecode ch).1 ∧ (childShape bytecode ch).1 ≤ 30 ∧
+    20 ≤ (childShape bytecode ch).1 ∧ (childShape bytecode ch).1 ≤ 32 ∧
       1 ≤ (childShape bytecode ch).2 ∧ (childShape bytecode ch).2 ≤ 4 := by
   obtain ⟨S⟩ := VerifySub.child_segments hbl iv ch (hok _ hch).stackLogAtLeastMinimum (hok _ hch).verifies
     (hok _ hch).openingsAgree
   rw [childShape_of S.hann]
-  exact ⟨S.hmu20, S.hmu30, S.hr1, S.hr4⟩
+  exact ⟨S.hmu20, S.hmu32, S.hr1, S.hr4⟩
 
 end
 end LeanVM.Guest.B1.Main

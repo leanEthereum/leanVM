@@ -167,7 +167,7 @@ theorem log2CeilM_eq {ws : List E} {b nbits : ℕ} (h : ∀ j < nbits, ws.getD j
 theorem hint_words : HintWordsStmt := by
   intro C streams M U fp cur rd σ locs ch rh pre post hU hC hfor hbuf hrd hcell hshift hheap hex
     hst hcur
-  have hmc : maxCells = 268435456 := by norm_num [maxCells]
+  have hmc : maxCells = 1073741824 := by norm_num [maxCells_eq]
   have h64 : (2 : ℕ) ^ 64 - 1 = 18446744073709551615 := by norm_num
   cases ch with
   | witness s d =>

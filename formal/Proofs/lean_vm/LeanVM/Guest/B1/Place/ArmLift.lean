@@ -76,7 +76,7 @@ by trees of `Ts` (`hkc`), within the bound (`hBd`), implying `armTsR` (`hTs`); t
 read off their frame pointers and results, their runs held where their returned layouts are (`hruns`); the queries'
 cells `ownQ` the honest data's but the windows' pointers; the callees' words held and read in the caller's
 (`hlins`); the body's frames at honest values matching them (`hcm`). -/
-theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (hκ : 11 ≤ κ)
+theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 13) (hri : ri < 4) (hκ : 11 ≤ κ)
     (hrf : Lift.RunsFit fs cert) (hinj : RunsInj cert) {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)
     (hp : fn.params = osParams 9) (hb : fn.body = osBody (osCfgR m ri))
     {args : List E} (hargs : args.length = 9) (hsel0 : args.getD 0 0 = ofK (addressOfIndex ri))
@@ -269,7 +269,7 @@ theorem arm_completeAt_of {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : 
 /-- **An arm at a configuration and rate is complete placed** within `osBos` words at the bound `Bk`, by its node,
 its levels' `level_queries` popping their honest entries: `arm_completeAt_of` on its callees with demands
 (`osKidDs`, ArmKids). -/
-theorem arm_completeAtO {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : ri < 4) (hκ : 11 ≤ κ)
+theorem arm_completeAtO {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 13) (hri : ri < 4) (hκ : 11 ≤ κ)
     (hrf : Lift.RunsFit fs cert) (hinj : RunsInj cert)
     (htl : ∀ f, fs (tailKey f) ≤ fs f)
     {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)

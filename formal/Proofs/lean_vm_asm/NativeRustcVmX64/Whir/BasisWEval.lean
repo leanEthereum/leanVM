@@ -17,7 +17,7 @@ layout's address in the 336-byte frame and calls `LayoutW::placement` on `QKECCA
 the first scale (`entry`); `ring_claim_weight`, its two stack arguments the point, gives the
 ring-switched claim's weight (`ring_call`), times the first scale (`first`); the column claims'
 loop adds each placed claim's `column_weight` (`Some`: at most 36 coordinates and a stack of log
-at most 30 fit its 66 slots) times its scale (`loop_run`); the out-of-domain claim's `eq_eval`
+at most 32 fit its 68 slots) times its scale (`loop_run`); the out-of-domain claim's `eq_eval`
 times its scale ends the sum, stored as `Some` at the output (`ood_scale`, `finish`). The sum is
 `BasisW.eval` (`In.eval_eq`).
 -/

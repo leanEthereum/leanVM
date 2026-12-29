@@ -186,7 +186,7 @@ theorem prologue : PrologueStmt := by
         | set o k' =>
           rw [hc] at hOp hsm
           obtain ⟨ho, -⟩ := hOp
-          simp only [OpSmall] at hsm
+          simp only [OpSmall, maxCells_eq] at hsm
           have hoeq : o = W.layout.tablesBase + i :=
             gpow_injOn (show o ∈ Set.Iio (2 ^ 64 - 1) by simp only [Set.mem_Iio]; omega)
               (show W.layout.tablesBase + i ∈ Set.Iio (2 ^ 64 - 1) by simp only [Set.mem_Iio]; omega) ho
@@ -199,7 +199,7 @@ theorem prologue : PrologueStmt := by
             (by rw [Array.getElem?_eq_getElem hlt', hc])
             (by rw [hhint i hi']; rfl) rfl hstep
             (by rw [hops]; have := hpc i hi'; show i + 1 < 2 ^ W.logSize; omega)
-            (by unfold maxCells; norm_num)
+            (by norm_num [maxCells_eq])
           have := (ih (by omega)).trans hs1
           have e1 : (a.addRun W.layout.tablesBase i).add (fun x => x = 0 + o) =
               a.addRun W.layout.tablesBase (i + 1) :=

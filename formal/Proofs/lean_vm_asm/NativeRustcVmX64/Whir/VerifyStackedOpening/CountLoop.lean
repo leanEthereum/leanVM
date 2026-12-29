@@ -69,7 +69,7 @@ theorem Head.m_cntA {j : Nat} {st : MachineData} (hh : Head a s layout cs m0 j s
 
 /-- The frame alone. -/
 theorem Ok.m_reg {st : MachineData} (hok : Ok m0 st 8) {vars : Nat → BitVec 64}
-    {ret : BitVec 64} : Match (frameEnv m0 st 560 [] vars ret) regS st :=
+    {ret : BitVec 64} : Match (frameEnv m0 st 608 [] vars ret) regS st :=
   match_ofMachine ⟨rfl, trivial⟩ ⟨hok.fr.rsp_eval, trivial⟩ trivial trivial trivial
 
 end

@@ -99,7 +99,8 @@ def osKindTable : List (FnId × OsKind) :=
     (fn_idx% «squeeze_point_from__L18», .spf 18), (fn_idx% «squeeze_point_from__L19», .spf 19),
     (fn_idx% «squeeze_point_from__L20», .spf 20), (fn_idx% «squeeze_point_from__L21», .spf 21),
     (fn_idx% «squeeze_point_from__L22», .spf 22), (fn_idx% «squeeze_point_from__L23», .spf 23),
-    (fn_idx% «squeeze_point_from__L24», .spf 24)] ++
+    (fn_idx% «squeeze_point_from__L24», .spf 24),
+    (fn_idx% «squeeze_point_from__L25», .spf 25), (fn_idx% «squeeze_point_from__L26», .spf 26)] ++
   merkleCapNames.map (fun p ↦ (p.1, OsKind.cap p.2)) ++
   foldFinalMsgNames.map (fun p ↦ (p.1, OsKind.ffm p.2))
 

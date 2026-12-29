@@ -31,7 +31,7 @@ advice it assembles, wherever a core run of `main` meets its hypotheses (`RunHyp
   the temporaries, its counts within the budget's instructions.
 
 From them `execute_guest_of`: the executor's run of `guestProgram` on the statement's advice is a
-valid execution within `2^30` committed cells (`committedSize_le`), and
+valid execution within `2^32` committed cells (`committedSize_le`), and
 `guestExecution_complete_of`: `Security/`'s `GuestExecutionComplete`, a node `NodeRelation` admits
 under the deployed IV having children the guest accepts (`Child.acceptableChildren`), the deployed
 limits within the budget (`budget_of_limits`).
@@ -55,7 +55,7 @@ noncomputable abbrev deployedB : End.Budget := Budget.deployedBudget (vsBoundAt 
 theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
     (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (heldLeanPcs : LeanPcsStatementsHeld s w)
     (hok : ChildrenOk bytecode iv w) :
-    deployedB.size (work s w) ≤ 2 ^ 30 :=
+    deployedB.size (work s w) ≤ 2 ^ 32 :=
   (Budget.deployedBudget_size_mono (work s w) fun (p : ℕ × ℕ) hp ↦ by
     obtain ⟨ch, hch, rfl⟩ :=
       List.mem_map.mp (show p ∈ w.children.map (childShape bytecode) from hp)
@@ -95,7 +95,7 @@ executor's hypotheses on the statement's streams, within the budget's words, its
 budget's instructions at every choice of the temporaries. -/
 def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    deployedB.size (work s w) ≤ 2 ^ 30 →
+    deployedB.size (work s w) ≤ 2 ^ 32 →
     ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W (hdrOf (statementDigest iv s)) T M ∧
       ExecHyps W keyed (hdrOf (statementDigest iv s)) T M (guestStreams bytecode iv s w) ∧
@@ -108,14 +108,14 @@ variable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} {keyed : FnId → Bool}
 
 /-- **The executor runs the guest on the statement's advice**: on every node with
 `NodeRelation`, within `GuestLimits`, its children accepted and within the deployed budget, a
-valid execution within `2^30` committed cells. -/
+valid execution within `2^32` committed cells. -/
 theorem execute_guest_of (hB : BackendOk W a) (hR : RunOk W keyed) :
     ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-      deployedB.size (work s w) ≤ 2 ^ 30 →
+      deployedB.size (work s w) ≤ 2 ^ 32 →
       ∃ t, Prover.Exec.execute guestProgram (publicInputOf (statementDigest iv s))
           (guestAdvice bytecode iv s w) = .ok t ∧
         ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
-        t.committedSize ≤ 2 ^ 30 := by
+        t.committedSize ≤ 2 ^ 32 := by
   intro iv s w hrel hlim hok hbs
   obtain ⟨hW, hp, hprog, hmf, hh⟩ := hB
   obtain ⟨T, M, hRH, hEH, hw, hc⟩ := hR iv s w hrel hlim hok hbs

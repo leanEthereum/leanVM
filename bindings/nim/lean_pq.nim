@@ -43,11 +43,11 @@ const
   VrfProofLen* = 1320
     ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
   MaxAggregateChildren* = 32
-    ## The most child aggregates one `LeanPqAggregate.init` call accepts. The size budget admits fewer.
+    ## The most child aggregates one `LeanPqAggregate.init` call accepts.
   LeanpcsMinVariables* = 16
   LeanpcsMaxVariables* = 32
     ## A leanPCS commitment binds `2^n` words, `LeanpcsMinVariables <= n <= LeanpcsMaxVariables`.
-  LeanpcsMaxClaimsPerStatement* = 16
+  LeanpcsMaxClaimsPerStatement* = 64
   LeanpcsElementLen* = 24
     ## A coordinate of a point, or a value. A point is `n` of them.
   LeanpcsCommitmentLen* = 64
@@ -552,7 +552,7 @@ proc leanpcsVerify*(claim, openingProof: openArray[byte]): bool =
     bytesPtr(claim), csize_t(claim.len), bytesPtr(openingProof), csize_t(openingProof.len)).verified()
 
 proc leanpcsStatement*(claims: openArray[seq[byte]]): Result[LeanpcsStatement, string] =
-  ## The statement of 1 to 16 claims (`LeanpcsMaxClaimsPerStatement`), in their order and with their
+  ## The statement of 1 to `LeanpcsMaxClaimsPerStatement` claims, in their order and with their
   ## repeats. It checks no opening proof.
   var encoded: seq[byte]
   for claim in claims:

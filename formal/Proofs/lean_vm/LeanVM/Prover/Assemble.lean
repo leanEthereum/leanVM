@@ -2560,7 +2560,7 @@ attribute [local irreducible] Corr Script.bind Script.NoQuery Script.alongside h
   openingFast hOod oodFast in
 /-- **The honest script makes the specification's moves** at the execution's witness, its
 sizes and its stack. -/
-theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
+theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ maxCommitted)
     {ρ : ℕ} (hρ : validRate ρ) {W : Witness} (hW : WitnessSpec prog input t W) :
     Corr (fun _ _ ↦ True) (honestScript W ρ (publicInputDigest input))
       (LeanVM.Protocol.EndToEnd.Complete.honestProver prog (traceSizes prog input t) ρ
@@ -2576,7 +2576,7 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   have hq := m3Honest_stackOf hw hs
   generalize stackOf prog s w = q at hWcols hWstack hq ⊢
   have hP := leanVmPhases_honest hq
-  have hμ : leanIsaμ prog s ≤ 64 := by have := hadm.2.2.2; unfold maxMu at this; omega
+  have hμ : leanIsaμ prog s ≤ 64 := by have := hadm.2.2.2; unfold Whir.maxLogStack at this; omega
   have hcols : ColsOk prog s q W.cols := hWcols
   have hl : Claims.LayoutOk (verifierLayout prog s) :=
     layoutOk_verifierLayout ⟨hadm.1, hadm.2.1, hadm.2.2.1⟩

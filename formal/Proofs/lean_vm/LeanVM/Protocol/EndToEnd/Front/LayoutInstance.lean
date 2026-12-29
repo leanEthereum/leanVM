@@ -230,8 +230,9 @@ def verifierLayout (prog : LeanIsaProgram) (s : Sizes) : Verifier.Layout :=
 
 /-- Every table's announced row count is within the cap, as a list. -/
 private theorem all_tableRows (s : Sizes) :
-    ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ 30)) = true ↔ ∀ j, s.rows j ≤ 2 ^ maxLogRows := by
-  simp [tableRows, maxLogRows, Fin.forall_fin_succ]
+    ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ maxLogRows)) = true ↔
+      ∀ j, s.rows j ≤ 2 ^ maxLogRows := by
+  simp [tableRows, Fin.forall_fin_succ]
 
 /-- **The layout is built** exactly when the sizes pass `build_layout`'s checks, and it is then
 `verifierLayout prog s`. -/
@@ -247,15 +248,15 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
   by_cases hok : LayoutOk s
   · obtain ⟨h1, h2, h3⟩ := hok
     have hc : 4 ≤ prog.logSize + 4 ∧ 1 ≤ s.logMem ∧ s.logMem ≤ 30 ∧
-        ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ 30)) = true ∧
-        prog.logSize ≤ 30 ∧ (tableRows s).length = tables.length :=
-      ⟨by omega, h1, h2, (all_tableRows s).mpr h3, by simpa [maxLogBytecode] using hL, hlen⟩
+        ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ maxLogRows)) = true ∧
+        prog.logSize ≤ maxLogBytecode ∧ (tableRows s).length = tables.length :=
+      ⟨by omega, h1, h2, (all_tableRows s).mpr h3, hL, hlen⟩
     have hok : LayoutOk s := ⟨h1, h2, h3⟩
     simp only [hc, hok, and_self, ↓reduceIte]
     rfl
   · have hc : ¬ (4 ≤ prog.logSize + 4 ∧ 1 ≤ s.logMem ∧ s.logMem ≤ 30 ∧
-        ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ 30)) = true ∧
-        prog.logSize ≤ 30 ∧ (tableRows s).length = tables.length) := by
+        ((tableRows s).all fun t ↦ decide (t ≤ 2 ^ maxLogRows)) = true ∧
+        prog.logSize ≤ maxLogBytecode ∧ (tableRows s).length = tables.length) := by
       rintro ⟨-, h1, h2, h3, -, -⟩
       exact hok ⟨h1, h2, (all_tableRows s).mp h3⟩
     simp only [hc, hok, ↓reduceIte]

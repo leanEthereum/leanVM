@@ -35,7 +35,7 @@ theorem finalLevel : ∀ a s level ba b w, Spec (label NativeRustcVmArm.Vm.Final
     (FinalLevelPre a s level ba b w) (FinalLevelPost a s level b w) :=
   Whir.FinalLevel.finalLevel_spec (placed_FinalLevel hP) (memset hP) (readScalars hP)
     (grind hP) (sampleQueries hP) (queryOpenings hP) (memcpy hP) (subspaceTable hP)
-    (eachRowFinal hP) (sumcheckPlain hP) (bufEW30Extend hP) (basisWEval hP) (gluedEval hP)
+    (eachRowFinal hP) (sumcheckPlain hP) (bufEW32Extend hP) (basisWEval hP) (gluedEval hP)
     (mleOfMultilinearEval hP) (ewMul hP)
 
 theorem whirLevels : ∀ a s levels ba b claim, Spec (label NativeRustcVmArm.Vm.WhirLevels.entryLabel)

@@ -149,7 +149,7 @@ def statementSel (k : ℕ) : ℕ :=
 the last lane, the block pairs and the tail of its hash, and what it adds to the cell after the
 whole cells. -/
 def statementShape (k : ℕ) : List E :=
-  [word (2 ^ statementHalf k) 0, word (k % 2) 0, word (Pow.gpowM (5 * k - 1)) 0,
+  [word (Pow.gpowM (statementHalf k)) 0, word (k % 2) 0, word (Pow.gpowM (5 * k - 1)) 0,
     word (2 ^ (statementWhole k / 2)) 0, word (2 ^ statementSel k) 0,
     litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8))]
 
@@ -158,10 +158,10 @@ def statementShape (k : ℕ) : List E :=
 def statementPad (k : ℕ) : E := byteCell (32 + 40 * k) k + byteCell (32 + 40 * k + 1) 0x1F
 
 /-- The last word of a statement's shape is its pad. -/
-theorem statementPad_eq {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
+theorem statementPad_eq {k : ℕ} (h1 : 1 ≤ k) (h64 : k ≤ 64) :
     litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8)) =
       statementPad k := by
-  have h : ∀ k ∈ List.range' 1 16,
+  have h : ∀ k ∈ List.range' 1 64,
       litField (k * 2 ^ (8 * statementOff k) + 31 * 2 ^ (8 * statementOff k + 8)) =
         statementPad k := by decide +kernel
   exact h k (by rw [List.mem_range'_1]; omega)
@@ -169,14 +169,14 @@ theorem statementPad_eq {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
 /-- **Every statement is hashed as its shape says**: the tag, the `40 k` bytes of the hashes and
 the count byte in `statementWhole k / 2` pairs and the tail `statementSel k`, over the tag's two
 cells, the hashes' whole cells and one more, which holds the count byte. -/
-theorem statementShape_ok {k : ℕ} (h1 : 1 ≤ k) (h16 : k ≤ 16) :
+theorem statementShape_ok {k : ℕ} (h1 : 1 ≤ k) (h64 : k ≤ 64) :
     ShakeShapeOk (32 + 40 * k + 1) (statementWhole k / 2) (statementSel k) ∧
       hashLast (statementWhole k / 2) (statementSel k) = statementHalf k + 2 ∧
-      statementSel k < 64 ∧ statementHalf k < 64 := by
-  have h : ∀ k ∈ List.range' 1 16,
+      statementSel k < 64 ∧ statementHalf k < 2 ^ 20 := by
+  have h : ∀ k ∈ List.range' 1 64,
       ShakeShapeOk (32 + 40 * k + 1) (statementWhole k / 2) (statementSel k) ∧
       hashLast (statementWhole k / 2) (statementSel k) = statementHalf k + 2 ∧
-      statementSel k < 64 ∧ statementHalf k < 64 := by decide +kernel
+      statementSel k < 64 ∧ statementHalf k < 2 ^ 20 := by decide +kernel
   exact h k (by rw [List.mem_range'_1]; omega)
 
 end

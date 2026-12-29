@@ -149,8 +149,9 @@ def levelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fr : Option K)
 def vsPiR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (fo : Option K) : Read :=
   let vw := (fwList d L fo (siteList T.verifySubWords 18)).toArray
-  let m := logGTR d (vw.getD 0 0) 11
-  let j := logGTR d (vw.getD 1 0) 4 * 11 + m
+  -- `ligNSizes` and `ligNRates` written out: the decoder is compiled from this body (`vsPiR_eq` ties them)
+  let m := logGTR d (vw.getD 0 0) 13
+  let j := logGTR d (vw.getD 1 0) 4 * 13 + m
   let fr := frR d (openStackedIdx m) ((List.range 9).map fun t ↦ vw.getD (4 + t) 0)
     ((List.range 5).map fun t ↦ vw.getD (13 + t) 0)
   ⟨wordsFromR d L ((vw.getD 2 0).limb 0) (cursorLenR d dl₀ (vw.getD 2 0) (vw.getD 3 0)) ++
@@ -563,28 +564,28 @@ theorem vsPiR_eq (d : Dict) (hl : Lanes256 d) (dl₀ : K → Option ℕ) (L : Me
   unfold vsPiR vsPiOfA vsPiOfS vsPiOfM vsPiOfAt
   dsimp only
   rw [hargs, hrets, hvw 0 (by omega), hvw 1 (by omega), hvw 2 (by omega), hvw 3 (by omega), h0, h1,
-    h2, h3, hl.logGTR_eq (b := 11) (by omega), hl.logGTR_eq (b := 4) (by omega),
+    h2, h3, hl.logGTR_eq (b := ligNSizes) (by decide), hl.logGTR_eq (b := ligNRates) (by decide),
     ← show whirTabs.lanes = gLanes from rfl]
-  have hm := logGTWith_lt whirTabs.lanes (σ (.n (val% «verify_sub» "size_sel"))) (b := 11)
-    (by omega)
-  have hr := logGTWith_lt whirTabs.lanes (σ (.n (val% «verify_sub» "rate_sel"))) (b := 4)
-    (by omega)
-  generalize logGTWith whirTabs.lanes (σ (.n (val% «verify_sub» "size_sel"))) 11 = m at hm ⊢
-  generalize logGTWith whirTabs.lanes (σ (.n (val% «verify_sub» "rate_sel"))) 4 = ri at hr ⊢
-  have hmod : (ri * 11 + m) % ligNSizes = m := by unfold ligNSizes; omega
+  have hm := logGTWith_lt whirTabs.lanes (σ (.n (val% «verify_sub» "size_sel"))) (b := ligNSizes)
+    (by decide)
+  have hr := logGTWith_lt whirTabs.lanes (σ (.n (val% «verify_sub» "rate_sel"))) (b := ligNRates)
+    (by decide)
+  generalize logGTWith whirTabs.lanes (σ (.n (val% «verify_sub» "size_sel"))) ligNSizes = m at hm ⊢
+  generalize logGTWith whirTabs.lanes (σ (.n (val% «verify_sub» "rate_sel"))) ligNRates = ri at hr ⊢
+  have hmod : (ri * ligNSizes + m) % ligNSizes = m := by simp only [ligNSizes] at hm ⊢; omega
   have hfr : ∀ v, framesR d L (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ) (.n v) =
       fwR d L (frR d (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ)) (cellOf (openStackedIdx m) v) :=
-    fun v ↦ by rw [framesR_n, openStacked_canon m (by unfold ligNSizes; omega)]
+    fun v ↦ by rw [framesR_n, openStacked_canon m hm]
   rw [Read.mk.injEq]
   refine ⟨?_, ?_⟩
-  · rw [wordsFromR_eq, wordsFromR_eq, cursorLenR_eq, osWord9_at (by unfold ligNSizes; omega),
+  · rw [wordsFromR_eq, wordsFromR_eq, cursorLenR_eq, osWord9_at hm,
       ← hfr]
   · have hfr' : ∀ v, framesR d L (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ) (.n v) =
         fwR d L (frR d (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ))
-          (cellOf (openStackedIdx ((ri * 11 + m) % ligNSizes)) v) := fun v ↦ by
+          (cellOf (openStackedIdx ((ri * ligNSizes + m) % ligNSizes)) v) := fun v ↦ by
       rw [hmod]
       exact hfr v
-    have hcalls : whirTabs.calls.getD (ri * 11 + m) [] = osCallsTab.getD (ri * 11 + m) [] :=
+    have hcalls : whirTabs.calls.getD (ri * ligNSizes + m) [] = osCallsTab.getD (ri * ligNSizes + m) [] :=
       List.getD_toArray _ _ _
     have hlanes : whirTabs.lanes = gLanes := rfl
     rw [hcalls, hlanes, levelsR_eq d hl L hfr' 0 _ List.drop_zero.symm]

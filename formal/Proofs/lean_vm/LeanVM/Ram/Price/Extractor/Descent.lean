@@ -18,7 +18,7 @@ m` bounds it on `2^N` columns at degree `d` and `2^(m+1)` lanes, whatever the ag
 descent passes: `pdE` for `erasureDecWith`.
 
 **`descTraceFM_le`**: on a trace of the shape's levels (`Shaped`), the levels' closed-form bounds
-(`levelB`); on the deployed table (every admissible shape, `μ ≤ 30`, `R ≤ 4`) they and the tables
+(`levelB`); on the deployed table (every admissible shape, `μ ≤ 32`, `R ≤ 4`) they and the tables
 are within `1740000·μ·2^μ`, by a check at each entry (`descentPriceOK_all`).
 Level `0` dominates, the decoder's rounds (`descRevB`) nearly all of it, the lanes'
 interpolations most of them.

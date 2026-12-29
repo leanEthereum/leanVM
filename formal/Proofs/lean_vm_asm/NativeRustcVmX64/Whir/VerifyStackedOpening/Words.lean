@@ -19,9 +19,9 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir
 
 @[expose] public section
 
-/-- No write of `S` into region 0 overlaps the words at the offsets `os`, each below `568`. -/
+/-- No write of `S` into region 0 overlaps the words at the offsets `os`, each below `616`. -/
 def missAll (os : List Nat) (S : SState) : Bool :=
-  os.all fun o ↦ decide (o + 8 ≤ 568) &&
+  os.all fun o ↦ decide (o + 8 ≤ 616) &&
     S.mem.all fun w ↦ w.r != 0 || decide (w.off + w.n ≤ o) || decide (o + 8 ≤ w.off)
 
 end
@@ -33,7 +33,7 @@ variable {m0 : MachineData}
 theorem FW.nil (d : Mem 64) (m0 : MachineData) : FW d m0 [] := fun _ h ↦ by cases h
 
 theorem FW.cons {d : Mem 64} {o : Nat} {v : UInt64} {L : List (Nat × UInt64)}
-    (h : NativeRustcVm.WordAt d (off (stackBelow m0 560) o) v) (hL : FW d m0 L) :
+    (h : NativeRustcVm.WordAt d (off (stackBelow m0 608) o) v) (hL : FW d m0 L) :
     FW d m0 ((o, v) :: L) := by
   intro p hp
   rcases List.mem_cons.mp hp with hp | hp
@@ -41,7 +41,7 @@ theorem FW.cons {d : Mem 64} {o : Nat} {v : UInt64} {L : List (Nat × UInt64)}
   · exact hL p hp
 
 theorem FW.get {d : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L) {o : Nat} {v : UInt64}
-    (hp : (o, v) ∈ L) : NativeRustcVm.WordAt d (off (stackBelow m0 560) o) v := by
+    (hp : (o, v) ∈ L) : NativeRustcVm.WordAt d (off (stackBelow m0 608) o) v := by
   have := h (o, v) hp
   exact this
 
@@ -61,9 +61,9 @@ theorem FW.sub {d : Mem 64} {L L' : List (Nat × UInt64)} (h : FW d m0 L) (hs : 
 
 /-- **Across a call** keeping the frame's bytes. -/
 theorem FW.call {d d' : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L)
-    (hfs : FrameSame m0 d d') (hL : ∀ p ∈ L, p.1 + 8 ≤ 568) : FW d' m0 L := fun p hp ↦ by
+    (hfs : FrameSame m0 d d') (hL : ∀ p ∈ L, p.1 + 8 ≤ 616) : FW d' m0 L := fun p hp ↦ by
   refine NativeRustcVm.BytesAt.of_sameOutside (R := fun q ↦ ¬ NativeRustcVm.InRange
-    (stackBelow m0 560) 568 q) (h p hp) (fun q hq ↦ hfs q (Classical.not_not.mp hq)) fun i hi hq ↦
+    (stackBelow m0 608) 616 q) (h p hp) (fun q hq ↦ hfs q (Classical.not_not.mp hq)) fun i hi hq ↦
       hq ?_
   rw [NativeRustcVm.length_wordBytes] at hi
   have := hL p hp
@@ -72,10 +72,10 @@ theorem FW.call {d d' : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L)
 
 /-- A local result does not affect a spilled word outside the result slot. -/
 theorem FW.call_local {d d' : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L)
-    {o n : Nat} (hn : o + n ≤ 568)
-    (hs : ∀ q, NativeRustcVm.InRange (fb m0) 568 q →
+    {o n : Nat} (hn : o + n ≤ 616)
+    (hs : ∀ q, NativeRustcVm.InRange (fb m0) 616 q →
       ¬ NativeRustcVm.InRange (off (fb m0) o) n q → d'.get? q = d.get? q)
-    (hL : ∀ p ∈ L, p.1 + 8 ≤ 568 ∧ (p.1 + 8 ≤ o ∨ o + n ≤ p.1)) :
+    (hL : ∀ p ∈ L, p.1 + 8 ≤ 616 ∧ (p.1 + 8 ≤ o ∨ o + n ≤ p.1)) :
     FW d' m0 L := fun p hp ↦ by
   have hl := hL p hp
   refine bytesAt_congr (h p hp) fun i hi ↦ ?_
@@ -86,7 +86,7 @@ theorem FW.call_local {d d' : Mem 64} {L : List (Nat × UInt64)} (h : FW d m0 L)
   omega
 
 theorem missAll_spec {os : List Nat} {S : SState} (h : missAll os S = true) {o : Nat}
-    (ho : o ∈ os) : o + 8 ≤ 568 ∧ ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ o ∨ o + 8 ≤ w.off := by
+    (ho : o ∈ os) : o + 8 ≤ 616 ∧ ∀ w ∈ S.mem, w.r = 0 → w.off + w.n ≤ o ∨ o + 8 ≤ w.off := by
   unfold missAll at h
   rw [List.all_eq_true] at h
   have := h o ho
@@ -101,8 +101,8 @@ theorem missAll_spec {os : List Nat} {S : SState} (h : missAll os S = true) {o :
 /-- **Across a block** whose writes miss the words. -/
 theorem FW.block [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (frameEnv m0 st 560 rest vars ret).WF)
-    (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
+    (hwf : (frameEnv m0 st 608 rest vars ret).WF)
+    (hm : Match (frameEnv m0 st 608 rest vars ret) S st') (hin : writesIn S = true)
     {L : List (Nat × UInt64)} (h : FW st.dmem m0 L) (hmiss : missAll (L.map (·.1)) S = true) :
     FW st'.dmem m0 L := fun p hp ↦ by
   obtain ⟨h1, h2⟩ := missAll_spec hmiss (List.mem_map.mpr ⟨p, hp, rfl⟩)
@@ -112,15 +112,15 @@ theorem FW.block [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)
 explicitly so that `missAll` is decided on literals). -/
 theorem FW.block_os [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hwf : (frameEnv m0 st 560 rest vars ret).WF)
-    (hm : Match (frameEnv m0 st 560 rest vars ret) S st') (hin : writesIn S = true)
+    (hwf : (frameEnv m0 st 608 rest vars ret).WF)
+    (hm : Match (frameEnv m0 st 608 rest vars ret) S st') (hin : writesIn S = true)
     {L : List (Nat × UInt64)} (h : FW st.dmem m0 L) (os : List Nat) (hos : L.map (·.1) = os)
     (hmiss : missAll os S = true) : FW st'.dmem m0 L :=
   FW.block hwf hm hin h (hos ▸ hmiss)
 
 /-- The words' offsets in the frame, checked on literals. -/
 theorem le_of_map {L : List (Nat × UInt64)} (os : List Nat) (hos : L.map (·.1) = os)
-    (h : ∀ o ∈ os, o + 8 ≤ 568) : ∀ p ∈ L, p.1 + 8 ≤ 568 := fun p hp ↦
+    (h : ∀ o ∈ os, o + 8 ≤ 616) : ∀ p ∈ L, p.1 + 8 ≤ 616 := fun p hp ↦
   h p.1 (hos ▸ List.mem_map.mpr ⟨p, hp, rfl⟩)
 
 /-- A register a block keeps: its value in the block's start state. -/
@@ -132,16 +132,16 @@ theorem regKeep [Labels] {d m : MachineData} {rs : List (BitVec 64 × Nat)} {vs 
 /-- **A block's write** of `v` at offset `o` of the frame. -/
 theorem fw_write [Labels] {st st' : MachineData} {rest : List (BitVec 64 × Nat)}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hm : Match (frameEnv m0 st 560 rest vars ret) S st') {o : Nat} (ho : o + 8 ≤ 568) {v : Sym}
+    (hm : Match (frameEnv m0 st 608 rest vars ret) S st') {o : Nat} (ho : o + 8 ≤ 616) {v : Sym}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
-    NativeRustcVm.WordAt st'.dmem (off (stackBelow m0 560) o)
-      (UInt64.ofBitVec (v.eval (frameEnv m0 st 560 rest vars ret))) :=
+    NativeRustcVm.WordAt st'.dmem (off (stackBelow m0 608) o)
+      (UInt64.ofBitVec (v.eval (frameEnv m0 st 608 rest vars ret))) :=
   wordAt_write hm (r := 0) rfl ho hw
 
 /-- **A word read back** by a block of the frame. -/
 theorem fw_load {st : MachineData} {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {L : List (Nat × UInt64)} (h : FW st.dmem m0 L) {o : Nat} {v : UInt64}
-    (hp : (o, v) ∈ L) : (frameEnv m0 st 560 rest vars ret).load 0 o 8 = v.toBitVec :=
+    (hp : (o, v) ∈ L) : (frameEnv m0 st 608 rest vars ret).load 0 o 8 = v.toBitVec :=
   load_ofMachine (r := 0) rfl (h.get hp)
 
 theorem FW.append {m0 : MachineData} {d : Mem 64} {L L' : List (Nat × UInt64)} (h : FW d m0 L)

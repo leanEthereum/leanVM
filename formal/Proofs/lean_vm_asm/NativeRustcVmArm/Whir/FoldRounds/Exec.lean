@@ -19,13 +19,13 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FoldRounds
 @[expose] public section
 
 /-- The function takes its frame after checking and writing the state's new alpha count. -/
-def entryS : SState := init [(96, true), (13640, false)] (.ptr 0 96) [(.X2, .ptr 1 0)]
+def entryS : SState := init [(96, true), (16408, false)] (.ptr 0 96) [(.X2, .ptr 1 0)]
 
 /-- The prologue's two saved registers. -/
 def slots : List (Nat × XReg) := [(80, .X30), (88, .X19)]
 
 /-- After the call, the WHIR workspace pointer saved in X19 and the frame are live. -/
-def resultS : SState := init [(96, true), (13640, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def resultS : SState := init [(96, true), (16408, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

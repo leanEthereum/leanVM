@@ -16,8 +16,8 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir LeanVM.Parameters
 @[expose] public section
 
 def slots : List (Nat × XReg) :=
-  [(2160, .X29), (2168, .X30), (2176, .X28), (2184, .X27), (2192, .X26), (2200, .X25),
-    (2208, .X24), (2216, .X23), (2224, .X22), (2232, .X21), (2240, .X20), (2248, .X19)]
+  [(2240, .X29), (2248, .X30), (2256, .X28), (2264, .X27), (2272, .X26), (2280, .X25),
+    (2288, .X24), (2296, .X23), (2304, .X22), (2312, .X21), (2320, .X20), (2328, .X19)]
 
 abbrev tA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 abbrev bA (m0 : MachineData) : BitVec 64 := m0.regs.X7.toBitVec
@@ -27,7 +27,7 @@ abbrev mu (m0 : MachineData) : Nat := m0.regs.X5.toNat
 abbrev rounds (m0 : MachineData) (w : WhirStateW) : Array EW :=
   w.alphas.extract m0.regs.X4.toNat w.alphas.size
 abbrev alphaArea (m0 : MachineData) : BitVec 64 := off (pA m0) alphasOff
-abbrev alphaBytes : Nat := 728
+abbrev alphaBytes : Nat := 776
 abbrev outBytes : Nat := queryBufBytes + merkleBytes
 
 def wout (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -80,7 +80,7 @@ end
 
 public section
 
-theorem stack_eq : finalLevelStack = 5488 := by decide
+theorem stack_eq : finalLevelStack = 5584 := by decide
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ frameBytes := by decide
 theorem slots_ge : ∀ p ∈ slots, savedOff ≤ p.1 := by decide
@@ -118,7 +118,7 @@ theorem foldedCap : 2 ^ mu m0 ≤ 32 := Nat.pow_le_pow_right (by decide : 0 < (2
 
 theorem hN : finalLevelStack ≤ m0.regs.SP.toNat := c.stack.2.1
 
-theorem hN' : 5488 ≤ m0.regs.SP.toNat := stack_eq ▸ c.hN
+theorem hN' : 5584 ≤ m0.regs.SP.toNat := stack_eq ▸ c.hN
 
 theorem pnw : NoWrap (pA m0) whirBytes := c.pout.1.2.1
 

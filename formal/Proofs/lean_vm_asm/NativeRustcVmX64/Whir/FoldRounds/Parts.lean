@@ -35,7 +35,7 @@ omit [Host] in
 private theorem hN : 96 + sumcheckPlainStack ≤ foldRoundsStack := le_rfl
 
 theorem tail_bound (h : FoldRoundsPre a s w m) : tailOff w + 24 * count m ≤ stateBytes := by
-  have hlen : w.alphas.size + count m ≤ 30 := h.2.2.2.2.1
+  have hlen : w.alphas.size + count m ≤ 32 := h.2.2.2.2.1
   unfold tailOff stateBytes
   omega
 
@@ -131,8 +131,8 @@ theorem call_pre (h : FoldRoundsPre a s w m) (hh : HeadAt m w d) : SumcheckPlain
   have hpo : (pA m).toNat + stateBytes ≤ 2 ^ 64 := hwp.2.1
   have hpa : (alphaA m w).toNat = (pA m).toNat + tailOff w := by
     apply toNat_off
-    have hlim : tailOff w ≤ 32 + 24 * 30 := by
-      have hl : w.alphas.size + count m ≤ 30 := h.2.2.2.2.1
+    have hlim : tailOff w ≤ 32 + 24 * 32 := by
+      have hl : w.alphas.size + count m ≤ 32 := h.2.2.2.2.1
       unfold tailOff
       omega
     unfold stateBytes at hpo

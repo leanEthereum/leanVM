@@ -99,7 +99,7 @@ theorem ChildSegs.os_kidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) 
     fun q hq ↦ by
       simp only [vsExpLin, List.mem_singleton] at hq
       simp [hq]
-  have h := open_stacked_completeAtBPE S.μs S.rate (Tables.stackTotal S.kappas) S.hmu20 S.hmu30 S.hr1 S.hr4 hpl.1
+  have h := open_stacked_completeAtBPE S.μs S.rate (Tables.stackTotal S.kappas) S.hmu20 S.hmu32 S.hr1 S.hr4 hpl.1
     hpl.2 fs cert κ W.Bnd hrf hcons hinj hκ W.hleaf W.hlq W.hfs W.htl S.s7.perm S.root (ptr a.2.2) S.target
     (ptr (S.cW bs)) (ptr sqE * gen ^ winTabAt) sqE S.xsW (Coverage.childOpenings bytecode iv c) S.w S.s' S.roots'
     (hlanes ▸ S.runW) (hlanes ▸ S.agreeW) _

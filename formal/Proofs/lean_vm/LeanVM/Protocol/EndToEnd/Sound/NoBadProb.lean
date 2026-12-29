@@ -315,7 +315,7 @@ theorem sum_weight_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log}
         · exact zero_le
     _ = ((∑ g ∈ range d.starts.length, d.cap g : ℕ) : ℝ≥0∞) * 2⁻¹ ^ 192 := by
         rw [Nat.cast_sum, sum_mul]
-    _ ≤ ((2 ^ 19 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
+    _ ≤ ((2 ^ 18 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
         gcongr
         rw [← hR]
         unfold NBData.cap

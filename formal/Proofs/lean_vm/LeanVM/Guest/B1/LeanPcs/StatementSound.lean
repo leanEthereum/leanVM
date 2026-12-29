@@ -304,7 +304,7 @@ theorem leanPcsSoundW_of
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil, true_and] at hb
   obtain ⟨⟨e, he, hlast⟩, cGen, mCount, cOne, aCond, cFrom, -, hloop, hstmt, -⟩ :=
     rcT_sound hG.memOk (by decide) (by decide) hb
-  have he16 : e < 16 := he
+  have he16 : e < 64 := he
   have hcount : σ sNClaims = gen ^ (e + 1) := by rw [mCount, cGen, hlast, word_gen, ← pow_succ]
   have hne : σ sClaimsCond ≠ 0 := by
     rw [aCond, cOne, hcount, word_one, ← pow_zero gen]
@@ -329,7 +329,7 @@ theorem leanPcsSoundW_of
     set w := leanPcsWitOf rd σ V with hwd
     have hl2 : ((w.map (·.1)).map (h40 claimTag)).length = e + 1 := by
       rw [List.length_map, List.length_map, hlen]
-    have hr := hst (e + 1) (by omega) (by show e + 1 ≤ 16; omega)
+    have hr := hst (e + 1) (by omega) (by show e + 1 ≤ 64; omega)
       (by rw [Nat.add_sub_cancel]; exact hlast) ((w.map (·.1)).map (h40 claimTag)) hl2
       (fun x hx ↦ by
         obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
@@ -341,7 +341,7 @@ theorem leanPcsSoundW_of
     have h1 : 1 ≤ (w.map (·.1)).length := by rw [List.length_map, hlen]; omega
     have h16 : (w.map (·.1)).length ≤ maxClaimsPerStatement := by
       rw [List.length_map, hlen]
-      show e + 1 ≤ 16
+      show e + 1 ≤ 64
       omega
     have hstq := statement_eq h1 h16
     have hx := length_h40 statementTag (statementInput ((w.map (·.1)).map (h40 claimTag)))

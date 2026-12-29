@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.Budget.Fits
 
-  The deployed limits keep the deployed budget's size within `2^30` and the coverage slots
+  The deployed limits keep the deployed budget's size within `2^32` and the coverage slots
   below `2^20`.
 -/
 
@@ -21,13 +21,13 @@ import Clean.Circuit.Basic
 # The nodes within the deployed limits
 
 The deployed budget (`deployedBudget deployedBvAt`: `Count.deployedWords`, `Count.deployedInstrs`) is linear in the
-counts of `work`, each child charged at most at the largest opening arm, `μ = 30` (`deployedBvAt_le`,
+counts of `work`, each child charged at most at the largest opening arm, `μ = 32` (`deployedBvAt_le`,
 `childShape_le_childMax`). `DeployedLimits` bounds the node's weight (`nodeWeight`); the coverage slots are
 `coverageSlots` (`B1.Main.planSlots_eq`), and the declared claims are at most it
 (`declared_le_coverageSlots`, the sub-multisets of `SignatureClaimsHeld` and
-`LeanPcsStatementsHeld`). Within the limits, the words are at most `2^25` (so the memory is `2^25`
+`LeanPcsStatementsHeld`). Within the limits, the words are at most `2^27` (so the memory is `2^27`
 words) and each opcode's instructions at most `2^instrLog op` (`words_le`, `instrs_le`: a raw
-leanPCS statement is charged with its opening proofs, at least one), so the size is at most `2^30`
+leanPCS statement is charged with its opening proofs, at least one), so the size is at most `2^32`
 (`size_le`), the instructions within the executor's step limit, what the executor's completeness
 on the guest needs (`EndExec.guestExecution_complete_holds`) with the coverage slots below `2^20`
 (`GuestLimits.of_limits`, `Limits.lean`).
@@ -69,7 +69,7 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions within the deployed limits. -/
 def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
+  | .xor => 25 | .mulNative => 25 | .setConstant => 25 | .deref => 25 | .jump => 23 | .keccak => 24
 
 section
 
@@ -108,7 +108,7 @@ theorem da_le (hlim : DeployedLimitsB s w) :
 /-- **The deployed budget's words within the deployed limits**, a child charged at the largest arm. -/
 theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (heldLeanPcs : LeanPcsStatementsHeld s w) :
-    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 25 := by
+    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 27 := by
   obtain ⟨e1, e2, e3, e4, p1, p2, e5, e6, e7, e8, e9, e10⟩ := work_fields held heldLeanPcs
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have hd := declared_le_coverageSlots held heldLeanPcs
@@ -145,10 +145,10 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
       List.getD_cons_zero, List.getD_cons_succ] at hb ⊢ <;>
     omega
 
-/-- **The deployed budget's size within the deployed limits is at most `2^30`.** -/
+/-- **The deployed budget's size within the deployed limits is at most `2^32`.** -/
 theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w)
     (heldLeanPcs : LeanPcsStatementsHeld s w) :
-    (deployedBudget deployedBvAt).size (work s w) ≤ 2 ^ 30 := by
+    (deployedBudget deployedBvAt).size (work s w) ≤ 2 ^ 32 := by
   unfold End.Budget.size
   rw [Count.deployedBudget_words]
   simp only [Count.deployedBudget_instrs]

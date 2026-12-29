@@ -43,7 +43,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
 /-! ## The named callees' kinds -/
 
 /-- **Every arm's final message is a deployed `opening_message`**, with its kind. -/
-theorem arm_omKind : ∀ m < 11, ((osCfg m).yrLen, 1) ∈ omDeployed ∧
+theorem arm_omKind : ∀ m < 13, ((osCfg m).yrLen, 1) ∈ omDeployed ∧
     osKindOf (omName ((osCfg m).yrLen, 1)) = some (.msg (osCfg m).yrLen 1) := by
   decide +kernel
 
@@ -52,12 +52,12 @@ def spfKindB (c : OsCfg) (l : ℕ) : Bool :=
   l == c.yrLevel || decide ((osLvA c l).logCols ∈ spfDeployed) &&
     decide (osKindOf (spfName (osLvA c l).logCols) = some (.spf (osLvA c l).logCols))
 
-theorem arm_spfKindB : ∀ m < 11, ∀ ri < 4,
+theorem arm_spfKindB : ∀ m < 13, ∀ ri < 4,
     (List.range (osCfgR m ri).levels.length).all (spfKindB (osCfgR m ri)) = true := by
   decide +kernel
 
 /-- **Every arm's non-final levels' points are deployed `squeeze_point_from`s**, with their kinds. -/
-theorem arm_spfKind {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).levels.length)
+theorem arm_spfKind {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).levels.length)
     (hy : l ≠ (osCfgR m ri).yrLevel) :
     (osLvA (osCfgR m ri) l).logCols ∈ spfDeployed ∧
       osKindOf (spfName (osLvA (osCfgR m ri) l).logCols) = some (.spf (osLvA (osCfgR m ri) l).logCols) := by
@@ -67,14 +67,14 @@ theorem arm_spfKind {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l 
 
 /-- **Every arm's final message fills `fold_final_msg`'s reads**, its closing rounds within their buffer, with its
 kind. -/
-theorem arm_ffmKind : ∀ m < 11, (osCfg m).yrLog ≤ yrLogCap ∧ 2 ^ (osCfg m).yrLog ≤ (osCfg m).yrLen ∧
+theorem arm_ffmKind : ∀ m < 13, (osCfg m).yrLog ≤ yrLogCap ∧ 2 ^ (osCfg m).yrLog ≤ (osCfg m).yrLen ∧
     osKindOf (foldFinalMsgName (osCfg m).yrLog) = some (.ffm (osCfg m).yrLog) := by
   decide +kernel
 
 theorem osKindOf_plain : osKindOf fn_idx% «plain_round» = some .plain := by decide +kernel
 
 /-- **Every arm's final level has a level before it, and every level a round.** -/
-theorem arm_rounds : ∀ m < 11, ∀ ri < 4, 1 ≤ (osCfgR m ri).yrLevel ∧
+theorem arm_rounds : ∀ m < 13, ∀ ri < 4, 1 ≤ (osCfgR m ri).yrLevel ∧
     ∀ l < (osCfgR m ri).levels.length, 1 ≤ (osLvA (osCfgR m ri) l).folds := by
   decide +kernel
 

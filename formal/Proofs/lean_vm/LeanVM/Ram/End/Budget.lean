@@ -9,9 +9,8 @@ public import Security.GuestSoundness
 
 The algebra of the end budgets on the RAM: given its function `0`'s price bound, a compiled
 program's whole RAM price (that run and `Price.io`) fits its budget (the statement's
-`leanVmKnowledgeExtractorBudget` for the extractor, `guestWitnessDecoderBudget` (`decoderBudget`)
-for the decoder), and its heap stays below `heapCap`.
-
+`leanVmKnowledgeExtractorBudget` for the extractor, `guestWitnessDecoderBudget` for the decoder),
+and its heap stays below `heapCap`.
 * extractor: function `0` within `extractorPriceBound μ N` (the descent and the stack
   `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5490000·2^μ`, `196608`
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
@@ -19,26 +18,23 @@ for the decoder), and its heap stays below `heapCap`.
   an output of at most `3·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6815747 + 3·2^κ` numbers and an output of at most
-  `outBound` (`40171602 + 11997·2^κ`); the constants are the proved ones
+  `outBound` (`82000000 + 11997·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
 namespace LeanVM.Ram.End
 
 open LeanVM.Ram.Lang (MachineProgram)
-open LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
 /-! ## The budgets -/
 
-/-- **The guest decoder's budget** at `steps` steps and a memory of `2^κ` words. -/
-def decoderBudget (steps κ : ℕ) : ℕ := 2 ^ 18 * steps + 2 ^ 24 * 2 ^ κ + 2 ^ 37
-
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
 def extractorPriceBound (μ N : ℕ) : ℕ :=
-  2 ^ 34 + 2 ^ 33 + 2 ^ 32 + 2 ^ 31 + 1742500 * (μ * 2 ^ μ) + 5490000 * 2 ^ μ + 196608 * N
+  2 ^ 35 + 2 ^ 30 + 1742500 * (μ * 2 ^ μ) + 5490000 * 2 ^ μ + 196608 * N
 
 /-! ## The decoder's parts -/
 
@@ -52,7 +48,7 @@ abbrev coreStep : ℕ := 2 ^ 18
 abbrev coreWord : ℕ := 6650000
 /-- The core's constant: the baby-step tables, the children's proofs, the raw leanPCS statement's
 opening proofs, the tables, the entry. -/
-abbrev coreConst : ℕ := 101600000000
+abbrev coreConst : ℕ := 162500000000
 /-- The flattening, per output number. -/
 abbrev flat : ℕ := 600
 
@@ -90,6 +86,7 @@ theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
     (hn : n ≤ inputBoundAt μ N) (ho : o ≤ 3 * 2 ^ μ + 2) :
     c + Price.io P n o ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N := by
   have hM : 16 * 2 ^ μ ≤ μ * 2 ^ μ := Nat.mul_le_mul_right _ hμ
+  have hB : 2 ^ 16 ≤ 2 ^ μ := Nat.pow_le_pow_right (by norm_num) hμ
   have hq : μ * 2 ^ (μ + 21) = μ * 2 ^ μ * 2097152 := by rw [pow_add]; ring
   unfold CostMachine.leanVmKnowledgeExtractorBudget extractorPriceBound Price.io inputBoundAt at *
   rw [hq, preludePrice_eq, A]
@@ -97,22 +94,25 @@ theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
   generalize 2 ^ μ = M at *
   omega
 
-/-- The budget is below `2^160` at a stack of at most `2^30` and at most `2^128` queries. -/
-theorem extractorBudget_lt {μ N : ℕ} (hμ : μ ≤ 30) (hN : N ≤ 2 ^ 128) :
-    CostMachine.leanVmKnowledgeExtractorBudget μ N ≤ 2 ^ 160 := by
+/-- The budget is below `2^160` at a stack of at most `2^maxLogStack` and at most `2^128`
+queries. -/
+theorem extractorBudget_lt {μ N : ℕ} (hμ : μ ≤ Whir.maxLogStack)
+    (hN : N ≤ 2 ^ 128) : CostMachine.leanVmKnowledgeExtractorBudget μ N ≤ 2 ^ 160 := by
+  unfold Whir.maxLogStack at hμ
   have h := Nat.mul_le_mul hμ
-    (Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show μ + 21 ≤ 51 by omega))
+    (Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show μ + 21 ≤ 53 by omega))
   unfold CostMachine.leanVmKnowledgeExtractorBudget
   omega
 
 /-- **The extractor's heap stays below `heapCap`**: an input of at most `inputBoundAt μ N`
-numbers, a price within the budget, `μ ≤ 30`, at most `2^128` queries. -/
+numbers, a price within the budget, `μ ≤ maxLogStack`, at most `2^128` queries. -/
 theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
-    (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hμ : μ ≤ 30)
-    (hN : N ≤ 2 ^ 128) (hn : n ≤ inputBoundAt μ N)
+    (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24)
+    (hμ : μ ≤ Whir.maxLogStack) (hN : N ≤ 2 ^ 128) (hn : n ≤ inputBoundAt μ N)
     (hc : c ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N) :
     heapBound P n c ≤ heapCap := by
-  have hM : 2 ^ μ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hμ
+  have hM : 2 ^ μ ≤ 2 ^ Whir.maxLogStack := Nat.pow_le_pow_right (by norm_num) hμ
+  unfold Whir.maxLogStack at hM
   unfold inputBoundAt at hn
   exact heapBound_le hL (by omega) (hc.trans (extractorBudget_lt hμ hN))
 
@@ -120,34 +120,33 @@ theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
 
 /-- **The decoder's RAM price within its budget**: function `0`'s run within the parse's,
 the core's and the flattening's prices, and `Price.io`, on an input of at most
-`6815747 + 3·2^κ` numbers and an output of at most `40171602 + 11997·2^κ` (`outBound`). -/
-theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
+`6815747 + 3·2^κ` numbers and an output of at most `82000000 + 11997·2^κ` (`outBound`), `κ` the
+execution's memory log-size. -/
+theorem decoder_total_le {P : MachineProgram} {prog : Semantics.LeanIsaProgram}
+    (t : Execution prog) {n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
-    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6815747 + 3 * 2 ^ κ)
-    (ho : o ≤ 40171602 + 11997 * 2 ^ κ) :
-    c + Price.io P n o ≤ decoderBudget steps κ := by
-  unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord
-    Dec.coreConst at *
+    (hcore : cc ≤ Dec.core t.stepCount t.logMemorySize) (hf : cf ≤ Dec.flat * o)
+    (hn : n ≤ 6815747 + 3 * 2 ^ t.logMemorySize) (ho : o ≤ 82000000 + 11997 * 2 ^ t.logMemorySize) :
+    c + Price.io P n o ≤ Node.guestWitnessDecoderBudget t := by
+  unfold Node.guestWitnessDecoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep
+    Dec.coreWord Dec.coreConst at *
   rw [preludePrice_eq, A]
-  generalize 2 ^ κ = M at *
+  generalize 2 ^ t.logMemorySize = M at *
   omega
 
 /-- **The decoder's heap stays below `heapCap`**: a memory of at most `2^30` words, fewer than
 `2^128` steps, a price within its budget. -/
-theorem decoder_heap_le {P : MachineProgram} {steps κ n c : ℕ}
-    (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hκ : κ ≤ 30)
-    (hs : steps < 2 ^ 128) (hn : n ≤ 6815747 + 3 * 2 ^ κ) (hc : c ≤ decoderBudget steps κ) :
+theorem decoder_heap_le {P : MachineProgram} {prog : Semantics.LeanIsaProgram}
+    {t : Execution prog} {n c : ℕ}
+    (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hκ : t.logMemorySize ≤ 30)
+    (hs : t.stepCount < 2 ^ 128) (hn : n ≤ 6815747 + 3 * 2 ^ t.logMemorySize)
+    (hc : c ≤ Node.guestWitnessDecoderBudget t) :
     heapBound P n c ≤ heapCap := by
-  have hM : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
-  have hb : decoderBudget steps κ ≤ 2 ^ 160 := by
-    unfold decoderBudget
+  have hM : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
+  have hb : Node.guestWitnessDecoderBudget t ≤ 2 ^ 160 := by
+    unfold Node.guestWitnessDecoderBudget
     omega
   exact heapBound_le hL (by omega) (hc.trans hb)
-
-/-- **The budget is the statement's.** -/
-theorem decoderBudget_le_statement {prog : Semantics.LeanIsaProgram} (t : Execution prog) :
-    decoderBudget t.stepCount t.logMemorySize ≤ Node.guestWitnessDecoderBudget t :=
-  le_rfl
 
 end
 

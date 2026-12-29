@@ -202,12 +202,12 @@ theorem hN : whirLevelsStack ≤ (rspOf m0).toNat := c.wt.1.1
 theorem sp8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := c.wt.1.2.1
 theorem sp16 : (rspOf m0).toNat + 16 ≤ 2 ^ 64 := by have := c.args.2; omega
 
-theorem logN_le : 16 ≤ logN m0 ∧ logN m0 ≤ 30 := by
+theorem logN_le : 16 ≤ logN m0 ∧ logN m0 ≤ 32 := by
   have := admissible_iff.mp c.adm; omega
 
 theorem len_eq : levels.length = nOf (logN m0) := by rw [c.lad, length_ladderW]
 
-theorem len_le : 3 ≤ levels.length ∧ levels.length ≤ 6 := by
+theorem len_le : 3 ≤ levels.length ∧ levels.length ≤ 7 := by
   rw [c.len_eq]; exact nOf_le _
 
 theorem getElem {k : Nat} (h : k < levels.length) : levels[k] = lvl (logN m0) rate k := by

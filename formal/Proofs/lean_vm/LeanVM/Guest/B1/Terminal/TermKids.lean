@@ -417,7 +417,7 @@ def termBufs (D : TermData) (b0 : ℕ) : Main.Layout :=
     (b0 + 70, piW D.rm (p1Of D.x) D.m),
     (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length))]
 
-theorem termBuf_eq (D : TermData) (b0 : ℕ) : bufL b0 [35, 35, 35, 31] (termOwn D) =
+theorem termBuf_eq (D : TermData) (b0 : ℕ) : bufL b0 [35, 35, 35, 33] (termOwn D) =
     termBufs D b0 := by
   simp [bufL, bases, termOwn, termBufs, Nat.add_assoc]
 
@@ -472,7 +472,7 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
     (hτ : D.τ + 6 ≤ 34) (hrl : D.ringPoint.length = D.τ + 6) (hcf : D.coeffs.length = 64)
     (hxl : D.x.length ≤ 32) (outs : List (List E × Main.Layout)) :
-    RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 31] (termOwn D)) i)
+    RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 33] (termOwn D)) i)
       (fun _ => False) (kidsAt (termKids Lin D b0) [] outs) outs := by
   have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
   have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
@@ -534,7 +534,7 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
 results. -/
 theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
     (outs : List (List E × Main.Layout))
-    (hB : MemL rd (bufL b0 [35, 35, 35, 31] (termOwn D))) (hL : MemL rd Lin)
+    (hB : MemL rd (bufL b0 [35, 35, 35, 33] (termOwn D))) (hL : MemL rd Lin)
     (hO : MemL rd (outsL (kidsAt (termKids Lin D b0) [] outs) outs))
     (hst : MemL rd (Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)))
     (hgt : MemL rd [(D.B.gsq + 34, gTabW)])

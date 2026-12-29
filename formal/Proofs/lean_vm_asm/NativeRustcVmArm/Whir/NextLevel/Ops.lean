@@ -43,8 +43,8 @@ structure Opened (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
   rows : RowsAt m.dmem (loc m0 o) a (merkleA m0) rws
   ts : TStateAt m.dmem (tA m0) a s'
 
-/-- Region 1 is the fresh glue slot, whose query count is at byte 760. -/
-def openingS : SState := init [(272, true), (2576, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
+/-- Region 1 is the fresh glue slot, whose query count is at byte 808. -/
+def openingS : SState := init [(272, true), (2600, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
 
 end
 
@@ -124,18 +124,18 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hwspan := glueSpan (input h).glued
   have hg : WhirIn m0 (gA m0 w) gluedBytes nextLevelStack :=
     ⟨⟨(g_out h).1.1, (g_out h).1.2.1⟩, (g_out h).1.2.2.2.2.1⟩
-  let e := Env.ofMachine st.data [(base m0 272, 272), (gA m0 w, 2576)]
+  let e := Env.ofMachine st.data [(base m0 272, 272), (gA m0 w, 2600)]
   have hwf : e.WF := Bus.wf_frame2 c.stack c.hF hf.kept hg.1 hg.2
   have hm : Match e openingS st.data := by
-    have hh := Bus.match_frame2 (r := .X26) (n := 2576) c.stack c.hF c.h16 hf.sp
+    have hh := Bus.match_frame2 (r := .X26) (n := 2600) c.stack c.hF c.h16 hf.sp
     rwa [show (st.data.regs.getXReg .X26).toBitVec = gA m0 w from hr.glue] at hh
   have hqs : qs.size ≤ queryCap := by simpa using hpay.queries.1
   have hqmod : qs.size < 2 ^ 64 := Nat.lt_of_le_of_lt hqs (by decide)
-  have hlen : e.load 1 760 8 = qs.size.toUInt64.toBitVec := by
+  have hlen : e.load 1 808 8 = qs.size.toUInt64.toBitVec := by
     apply load_word
     change WordAt st.data.dmem (queryLenA m0 w) qs.size.toUInt64
     simpa only [Array.length_toList] using hpay.queries.2.1
-  have hcap : (e.load 1 760 8).toNat < 227 := by
+  have hcap : (e.load 1 808 8).toNat < 224 := by
     rw [hlen, toNat_toUInt64' hqmod]
     exact Nat.lt_of_le_of_lt hqs (by decide)
   refine blk hp h b12_in_code (by simp [b12]) suffix_b12 hwf hm
@@ -148,7 +148,7 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (UInt64.toBitVec_inj.mp (hm1.regs .X2 (.reg .X19) rfl)).trans hr.index
   have h23 : (st1.data.regs.getXReg .X23).toNat = qs.size := by
     rw [← UInt64.toNat_toBitVec, hm1.regs .X23 _ rfl, ite_ult (by exact hcap) (by decide),
-      show (Sym.load 1 760 8).eval e = e.load 1 760 8 from rfl, hlen, toNat_toUInt64' hqmod]
+      show (Sym.load 1 808 8).eval e = e.load 1 808 8 from rfl, hlen, toNat_toUInt64' hqmod]
   have h24 : (st1.data.regs.getXReg .X24).toBitVec = queryA m0 w := by
     rw [hm1.regs .X24 _ rfl, ite_ult (by exact hcap) (by decide)]
     rfl
@@ -159,11 +159,11 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have h4 : st1.data.regs.X4.toNat = qs.size := by
     change (st1.data.regs.getXReg .X4).toNat = _
     rw [← UInt64.toNat_toBitVec, hm1.regs .X4 _ rfl, ite_ult (by exact hcap) (by decide),
-      show (Sym.load 1 760 8).eval e = e.load 1 760 8 from rfl, hlen, toNat_toUInt64' hqmod]
+      show (Sym.load 1 808 8).eval e = e.load 1 808 8 from rfl, hlen, toNat_toUInt64' hqmod]
   have h5 : st1.data.regs.X5.toBitVec = merkleA m0 := by
-    have he := hm1.regs .X5 (Sym.bin .add .W64 (.reg .X20) (.lit 15456)) rfl
+    have he := hm1.regs .X5 (Sym.bin .add .W64 (.reg .X20) (.lit 18200)) rfl
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64] at he
-    change st1.data.regs.X5.toBitVec = st.data.regs.X20.toBitVec + 15456#64 at he
+    change st1.data.regs.X5.toBitVec = st.data.regs.X20.toBitVec + 18200#64 at he
     rw [hr.work] at he
     exact he
   have h19 := (Match.reg_eq hm hm1 (r := .X19) (v := .reg .X19) rfl rfl).trans hr.index
@@ -176,15 +176,15 @@ theorem openRows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hout := c.localOk hf1 hle (o := 96) (n := rowsBytes) (by decide)
   have hqi := whirIn' h hf1 hle (queryIn h hqs)
   have hqm : Apart (queryA m0 w) (8 * qs.size) (merkleA m0) merkleBytes := by
-    have hn : (pA m0).toNat + 35344 ≤ 2 ^ 64 := hwout.2.1
-    have hb : 760 + 2576 * w.glued.size + 2576 ≤ 13640 := hwspan
-    have hl : qs.size ≤ 226 := hqs
-    have hq : (queryA m0 w).toNat = (pA m0).toNat + (760 + 2576 * w.glued.size + 768) := by
+    have hn : (pA m0).toNat + 37824 ≤ 2 ^ 64 := hwout.2.1
+    have hb : 808 + 2600 * w.glued.size + 2600 ≤ 16408 := hwspan
+    have hl : qs.size ≤ 223 := hqs
+    have hq : (queryA m0 w).toNat = (pA m0).toNat + (808 + 2600 * w.glued.size + 816) := by
       rw [queryA, gA, off_off]
-      change (pA m0 + BitVec.ofNat 64 (760 + 2576 * w.glued.size + 768)).toNat = _
+      change (pA m0 + BitVec.ofNat 64 (808 + 2600 * w.glued.size + 816)).toNat = _
       exact NativeRustcVm.toNat_add_ofNat (by omega)
-    have he : (merkleA m0).toNat = (pA m0).toNat + 15456 :=
-      NativeRustcVm.toNat_add_ofNat (a := pA m0) (i := 15456) (by omega)
+    have he : (merkleA m0).toNat = (pA m0).toNat + 18200 :=
+      NativeRustcVm.toNat_add_ofNat (a := pA m0) (i := 18200) (by omega)
     refine Or.inl ?_
     show (queryA m0 w).toNat + 8 * qs.size ≤ (merkleA m0).toNat
     rw [hq, he, Nat.add_assoc]

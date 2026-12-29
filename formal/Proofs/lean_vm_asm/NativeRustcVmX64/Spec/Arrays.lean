@@ -4,6 +4,7 @@ public import NativeRustcVmX64.Basic
 public import NativeRustcVmX64.Spec.Field
 public import NativeRustcVm.Arrays.Read
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW30Extend.Names
+public import Bridge.NativeRustcVmX64.Code.Vm.BufEW32Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW36Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW63Extend.Names
 public import Bridge.NativeRustcVmX64.Code.Vm.BufEW67Extend.Names

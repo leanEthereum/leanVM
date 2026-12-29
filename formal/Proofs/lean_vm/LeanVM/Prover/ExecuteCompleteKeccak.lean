@@ -72,7 +72,7 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
   generalize hO : keccakF1600 input = O at hw
   obtain ⟨hsmI, hsmO⟩ := hsm
   obtain ⟨hmoI, hplace⟩ := hmo
-  have hsmI' : ∀ i ∈ L, i < 2 ^ 28 := fun i hi ↦ hsmI i (by simpa using hi)
+  have hsmI' : ∀ i ∈ L, i < maxCells := fun i hi ↦ hsmI i (by simpa using hi)
   have hlL : L.length = 17 := by rw [← hL.length_eq, List.length_finRange]
   have hmoI' : ∀ i ∈ L, s.mem.written (s.fp + i) = true := fun i hi ↦ by
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
@@ -90,10 +90,10 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
     exact (hin j (by rw [← hlL]; exact hj)).1
   -- The output cells the reference reads: `M`'s, below `maxCells`.
-  have hrdo : ∀ k v, k < 2 ^ 28 → rd (g ^ s.fp * (g ^ k * g ^ out)) = some v →
+  have hrdo : ∀ k v, k < maxCells → rd (g ^ s.fp * (g ^ k * g ^ out)) = some v →
       s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = v := fun k v hk h ↦ by
     rw [← pow_add, ← pow_add, Nat.add_comm k out] at h
-    exact hrd _ _ (by have := hs.fp; unfold maxCells at this; omega) h
+    exact hrd _ _ (by have := hs.fp; rw [maxCells_eq] at this hk hsmO; omega) h
   have guard_of {p : Prop} {u : Unit} {i : Decidable p} (h : @guard Option _ p i = some u) : p := by
     by_contra hp; simp [guard, hp] at h
   obtain ⟨hwr, hbase⟩ : (∀ x ∈ kWrites s.mem s.fp out f O, x.1 < maxCells ∧ M x.1 = x.2) ∧
@@ -110,15 +110,16 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
         have hfin : (⟨k % 13, Nat.mod_lt _ (by decide)⟩ : Fin 13) = ⟨k, hk13⟩ :=
           Fin.ext (Nat.mod_eq_of_lt hk13)
         rw [hfin]
-        exact hrdo k _ (by omega) (hall ⟨k, hk13⟩ hk')
-      · have := (hrdo 0 _ (by norm_num) (hall ⟨0, by decide⟩ hw1)).1
+        exact hrdo k _ (by rw [maxCells_eq]; omega) (hall ⟨k, hk13⟩ hk')
+      · have := (hrdo 0 _ (by norm_num [maxCells_eq]) (hall ⟨0, by decide⟩ hw1)).1
         rwa [Nat.add_zero] at this
     · obtain ⟨written, hmap, u, hu, -⟩ := hw
       obtain ⟨hl2, hb2⟩ := guard_of hu
       have hF := optMapM_ok _ _ _ hmap
       have hlen : written.length = placedCells c := by simpa using hF.length_eq.symm
-      have hk28 : ∀ k < placedCells c, k < 2 ^ 28 := fun k hk ↦ by
-        have := c.isLt; simp only [placedCells, placedCellsAt, keccakValueBytes] at hk; omega
+      have hk28 : ∀ k < placedCells c, k < maxCells := fun k hk ↦ by
+        have := c.isLt; simp only [placedCells, placedCellsAt, keccakValueBytes] at hk
+        rw [maxCells_eq]; omega
       have hent : ∀ k (hk : k < placedCells c),
           s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = written[k]'(by omega) := fun k hk ↦ by
         have := forall₂_getElem hF (i := k) (by simpa using hk) (by omega)

@@ -379,7 +379,7 @@ theorem Ok.core_step (hX : X.Ok) {evs : List Ev} {ch : Core.Hint} {rh : RHint}
             rcases bitsOk_fired hb2 with hs | ⟨hcq, hfd⟩
             · obtain ⟨b0, hb0, hlt, -⟩ := hv
               simp only [destOf, DestV, PtrV] at hb0
-              have h63 : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+              have h63 : maxCells ≤ 2 ^ 63 := maxCells_le
               have e : b0 = b := (gpow_inj (lt_of_lt_of_le hb.2 h63) (lt_of_lt_of_le hb0.2 h63)
                 (ofK_injective (hb.1.symm.trans hb0.1))).symm
               subst e
@@ -784,11 +784,11 @@ theorem Ok.fire_bits (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a
   have hσ : X.σ p = X.M (X.fp + ptr) := (hX.cell p hpr ptr hcell).2.symm
   obtain ⟨b', hb'0, hb'U⟩ := hX.heapRuns _ (hX.step_mem rfl hp') _ rfl p 0 nbits rfl
   have hb' : X.σ p = ofK (g ^ b') := hb'0
-  have h63 : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  have h63 : maxCells ≤ 2 ^ 63 := maxCells_le
   have hU := hX.U28
   have e : b' = b := by
     have : (ofK (g ^ b') : E) = ofK (g ^ b) := by rw [← hb', hσ, hb]
-    exact gpow_inj (by unfold maxCells at hU; omega) (lt_of_lt_of_le hbl h63) (ofK_injective this)
+    exact gpow_inj (by rw [maxCells_eq] at hU; omega) (lt_of_lt_of_le hbl h63) (ofK_injective this)
   subst e
   have hd : X.dsteps (en ++ pre.map Ev.atom) stp nb = X.stepsOf (en ++ pre.map Ev.atom) := hkeep
   refine hW.written _ (b' + j) (by rw [hd]; exact hmod) ?_ (by omega)
@@ -977,7 +977,7 @@ theorem Ok.caOk_op (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bod
   obtain ⟨rfl, rfl⟩ := caOn_some (List.all_eq_true.mp h _ hm)
   obtain ⟨op, -, hof, hsm⟩ := hX.op ho
   cases hof
-  have hq : q < 2 ^ 28 := hsm.1
+  have hq : q < maxCells := hsm.1
   simp only [FpSem] at hfp
   obtain ⟨hU, hM⟩ := hX.readF hq hfp
   simp only [OpSem, Site.R, resolveOp, Holds] at hsem
@@ -992,9 +992,9 @@ theorem Ok.caOk_op (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bod
     rw [hidx]; simp [addressOfIndex]
   rw [hlimb] at hrd
   have hU28 := hX.U28
-  unfold maxCells at hU28
+  rw [maxCells_eq] at hU28
   have hlt := (hX.read (c := X.fp + (q + 1)) (by omega) hrd).1
-  refine ⟨by unfold maxCells; omega, hU, ?_⟩
+  refine ⟨by rw [maxCells_eq]; omega, hU, ?_⟩
   rw [hM, hidx]
 
 end IW

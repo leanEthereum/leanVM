@@ -201,13 +201,9 @@ pub enum Fault {
     KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
-/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
-pub(super) const MAX_STEPS: usize = {
-    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
-    if commit < counts { commit } else { counts }
-};
+/// The longest run the interpreter executes, the longest a stack can commit: every step is a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns.
+pub(super) const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
 
 impl ExecError {
     #[cold]
@@ -675,8 +671,9 @@ impl Machine for Mem<'_> {
         let c = self.at(cell);
         let (word, count, fresh) = (c.word, c.count, c.state != State::Written);
         c.state = State::Written;
-        c.count = count + 1;
-        self.counts = self.counts.max(count + 1);
+        let next = count.wrapping_add(1);
+        c.count = next;
+        self.counts = self.counts.max(next);
         if fresh {
             self.unwritten_reads.push(cell);
         }
@@ -689,14 +686,17 @@ impl Machine for Mem<'_> {
         }
         Ok(())
     }
-    // The column's `×g`, on the exponent. A run makes fewer than `2^32` accesses in all, so
-    // it cannot wrap.
+    // The column's `×g`, on the exponent. Every access commits a count word of its own, among other columns, so a run
+    // whose layout the prover accepts makes fewer than `2^32` accesses in all and no count reaches `2^32`. A run of
+    // more can wrap a count, here or where `read` and the segments increment one: the prover refuses it by its row
+    // counts alone, before it uses any access count.
     #[inline(always)]
     fn bump(&mut self, cell: u32) -> u32 {
         let c = self.at(cell);
         let count = c.count;
-        c.count = count + 1;
-        self.counts = self.counts.max(count + 1);
+        let next = count.wrapping_add(1);
+        c.count = next;
+        self.counts = self.counts.max(next);
         count
     }
     // Carry a written side to the other (`put` checks it when both are), or link two

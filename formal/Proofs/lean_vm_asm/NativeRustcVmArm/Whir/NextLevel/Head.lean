@@ -93,17 +93,17 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     first | contradiction | exact Match.reg_eq mw hm3 rfl rfl)
   have h203 : st3.data.regs.X20.toBitVec = pA m0 :=
     (congrArg UInt64.toBitVec (Match.reg_eq (r := .X20) mw hm3 rfl rfl)).trans h20
-  have loadG : (Env.ofMachine st2.data ew).load 0 752 8 = w.glued.size.toUInt64.toBitVec :=
-    load_word (by change WordAt st2.data.dmem (off (pA m0) 752) _; rw [hd2]; exact hw.glued_len)
+  have loadG : (Env.ofMachine st2.data ew).load 0 800 8 = w.glued.size.toUInt64.toBitVec :=
+    load_word (by change WordAt st2.data.dmem (off (pA m0) 800) _; rw [hd2]; exact hw.glued_len)
   have h83 : st3.data.regs.X8.toBitVec = w.glued.size.toUInt64.toBitVec :=
     (hm3.regs .X8 _ rfl).trans loadG
-  have hgl : w.glued.size < 5 := d.glued
+  have hgl : w.glued.size < 6 := d.glued
   have hnG : w.glued.size.toUInt64.toBitVec.toNat = w.glued.size := toNat_toUInt64' (by omega)
   simp only [PcOk, List.length_drop, b2_length, b2Length] at hpc3
   sym_simp at hpc3
   have hpc3 := (pc_cond hpc3).2 (by
     rw [loadG]
-    exact not_hi (by rw [hnG]; change w.glued.size ≤ 4; omega))
+    exact not_hi (by rw [hnG]; change w.glued.size ≤ 5; omega))
   refine blk hp h b3_in_code (by simp [b3]) run_b3 (wfF h hf3) (mF h hf3)
     (by decide) rfl (by decide) hf3 hpc3 fun st4 hm4 hpc4 hf4 _ ↦ ?_
   have hd4 := (hm4.dmem_eq (wfF h hf3) rfl).trans hd3
@@ -140,10 +140,10 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hpw : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := d.output.1.2.1
     have hb := slot_bound h
     simp only [BitVec.toNat_add, BitVec.toNat_mul, hnG, BitVec.toNat_ofNat]
-    simp only [Nat.mod_eq_of_lt (by decide : 2576 < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 760 < 2 ^ 64)]
-    rw [Nat.mod_eq_of_lt (by omega : w.glued.size * 2576 < 2 ^ 64),
-      Nat.mod_eq_of_lt (by omega : w.glued.size * 2576 + (pA m0).toNat < 2 ^ 64),
-      Nat.mod_eq_of_lt (by omega : w.glued.size * 2576 + (pA m0).toNat + 760 < 2 ^ 64)]
+    simp only [Nat.mod_eq_of_lt (by decide : 2600 < 2 ^ 64), Nat.mod_eq_of_lt (by decide : 808 < 2 ^ 64)]
+    rw [Nat.mod_eq_of_lt (by omega : w.glued.size * 2600 < 2 ^ 64),
+      Nat.mod_eq_of_lt (by omega : w.glued.size * 2600 + (pA m0).toNat < 2 ^ 64),
+      Nat.mod_eq_of_lt (by omega : w.glued.size * 2600 + (pA m0).toNat + 808 < 2 ^ 64)]
     omega
   have hx05 : st5.data.regs.X0.toBitVec = tA m0 := (hm5.regs .X0 _ rfl).trans (congrArg UInt64.toBitVec r4.x22)
   have hx25 : st5.data.regs.X2.toNat = mu m0 := by
@@ -153,9 +153,9 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have e26 := hm5.regs .X26 _ rfl
     sym_simp at e1 e26
     change (st5.data.regs.getXReg .X1).toBitVec = _
-    rw [e1, ← show (760#64 + 40#64) = 800#64 by decide, ← BitVec.add_assoc, ← e26]
+    rw [e1, ← show (808#64 + 40#64) = 848#64 by decide, ← BitVec.add_assoc, ← e26]
     exact congrArg (· + 40#64) h265
-  let eg := [(base m0 272, 272), (gA m0 w, 2576)]
+  let eg := [(base m0 272, 272), (gA m0 w, 2600)]
   have wfg : (Env.ofMachine st5.data eg).WF :=
     Env.wf_of ⟨⟨frMapped h hf5, frNoWrap h⟩,
       ⟨fun i hi ↦ hf5.kept _ ((g_out h).1.1 i hi), (g_out h).1.2.1⟩, trivial⟩
@@ -168,23 +168,23 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
   refine exec_at hb4b run_b4b wfg hpc5 mg fun st6 hm6 hpc6 ↦ ?_
   have hw6 : frameWrites (after (b4.drop 6) pointS) 272 slots [1] = true := by rw [after_eq run_b4b]; decide
   rw [after_eq run_b4b] at hw6
-  have wg (i : Nat) (hi : i < 2576) : outs m0 (gA m0 w + BitVec.ofNat 64 i) :=
+  have wg (i : Nat) (hi : i < 2600) : outs m0 (gA m0 w + BitVec.ofNat 64 i) :=
     Or.inr (g_in h (NativeRustcVm.inRange_add hi (by decide)))
   have hf6 : NFr m0 st6.data := Fr.ofBlockW hf5 mg hm6 wfg rfl rfl (by decide) rfl (by decide) c.hN slots_le'
     (writeOk_of hm6 hw6 (fun r hr b sz hb i hi ↦ by
       have er : r = 1 := by simpa using hr
       subst r
       change eg[1]? = some (b, sz) at hb
-      have ee : (gA m0 w, 2576) = (b, sz) := Option.some.inj hb
+      have ee : (gA m0 w, 2600) = (b, sz) := Option.some.inj hb
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj ee
       exact wg i hi))
-  have hs6 : SameOutside st5.data.dmem st6.data.dmem (InRange (gA m0 w) 2576) := by
+  have hs6 : SameOutside st5.data.dmem st6.data.dmem (InRange (gA m0 w) 2600) := by
     intro q hq
     refine hm6.get?_mem0 wfg fun ⟨wr, hwr, b, sz, hb, hlo, hhi⟩ ↦ hq ?_
-    have ew : wr.r = 1 ∧ wr.off + wr.n ≤ 2576 := (show ∀ wr ∈ (after (b4.drop 6) pointS).mem,
-      wr.r = 1 ∧ wr.off + wr.n ≤ 2576 by rw [after_eq run_b4b]; decide) wr (after_eq run_b4b ▸ hwr)
+    have ew : wr.r = 1 ∧ wr.off + wr.n ≤ 2600 := (show ∀ wr ∈ (after (b4.drop 6) pointS).mem,
+      wr.r = 1 ∧ wr.off + wr.n ≤ 2600 by rw [after_eq run_b4b]; decide) wr (after_eq run_b4b ▸ hwr)
     rw [ew.1] at hb
-    have ee : (gA m0 w, 2576) = (b, sz) := Option.some.inj hb
+    have ee : (gA m0 w, 2600) = (b, sz) := Option.some.inj hb
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj ee
     apply (Sym.inRange_iff (g_out h).1.2.1).2
     omega
@@ -210,9 +210,9 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
       UInt64.ofBitVec_toBitVec] using he
   have hle : 272 + sampleChallengesStack ≤ nextLevelStack := by decide
   have hout : WhirOut st6.data (tA m0) a (off (gA m0 w) 40) (24 * mu m0) sampleChallengesStack :=
-    whirOut' h hf6 hle (whirOut_sub (g_out h) (by have hm : mu m0 ≤ 30 := d.residual; omega))
-  have oldPoint : ∀ q, InRange (off (gA m0 w) 40) (24 * mu m0) q → InRange (gA m0 w) 2576 q :=
-    fun _ hq ↦ NativeRustcVm.InRange.of_sub hq (g_out h).1.2.1 (by have hm : mu m0 ≤ 30 := d.residual; omega)
+    whirOut' h hf6 hle (whirOut_sub (g_out h) (by have hm : mu m0 ≤ 32 := d.residual; omega))
+  have oldPoint : ∀ q, InRange (off (gA m0 w) 40) (24 * mu m0) q → InRange (gA m0 w) 2600 q :=
+    fun _ hq ↦ NativeRustcVm.InRange.of_sub hq (g_out h).1.2.1 (by have hm : mu m0 ≤ 32 := d.residual; omega)
   simp only [List.length_drop, b4_length, b4Length, Nat.add_assoc] at hpc6
   refine ncall c hf6 hle (o := 0) (n := 0) (by decide) (hsc a s1) hpc6 ?_
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq' ↦ ?_, hq.2.2⟩)
@@ -230,9 +230,9 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hlen' : WordAt m7.dmem (off (gA m0 w) 32) (mu m0).toUInt64 := by
       refine NativeRustcVm.BytesAt.of_sameOutside hlen hs7 fun j hj hq ↦ ?_
       rw [NativeRustcVm.length_wordBytes] at hj
-      have hg : (gA m0 w).toNat + 2576 ≤ 2 ^ 64 := (g_out h).1.2.1
+      have hg : (gA m0 w).toNat + 2600 ≤ 2 ^ 64 := (g_out h).1.2.1
       have hzg : (off (gA m0 w) 32).toNat + 8 ≤ 2 ^ 64 := NativeRustcVm.NoWrap.sub hg (by decide)
-      have hgi := NativeRustcVm.InRange.of_sub (NativeRustcVm.inRange_add hj (by decide)) hg (by decide : 32 + 8 ≤ 2576)
+      have hgi := NativeRustcVm.InRange.of_sub (NativeRustcVm.inRange_add hj (by decide)) hg (by decide : 32 + 8 ≤ 2600)
       rcases hq with hq | hq | hq
       · rw [hx16, hx26] at hq
         exact NativeRustcVm.Apart.not_inRange (by
@@ -246,7 +246,7 @@ theorem head (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have hw7 := state_keep h hs7 hws6 fun q hq hprefix ↦ by
       have hb := slot_bound h
       have hpW : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := d.output.1.2.1
-      have hpP : (pA m0).toNat + (760 + 2576 * w.glued.size) ≤ 2 ^ 64 := by omega
+      have hpP : (pA m0).toNat + (808 + 2600 * w.glued.size) ≤ 2 ^ 64 := by omega
       have hwq := NativeRustcVm.InRange.mono hprefix hpP hpW (by rfl) (by omega)
       rcases hq with hq | hq | hq
       · exact oldPoint q (by rwa [hx16, hx26] at hq)

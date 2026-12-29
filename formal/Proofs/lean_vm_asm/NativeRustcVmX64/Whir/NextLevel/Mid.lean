@@ -19,9 +19,9 @@ omit [Host] in
 private theorem keep_point {d d' : MachineData} {ood : Array EW}
     {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hp : BufEWAt d.dmem (pointRegion m w) stackCap ood.toList)
-    (hr : ∀ q, InRange (pendingAddr m w) gluedBytes q → InRange (pointRegion m w) 728 q → ¬ R q) :
+    (hr : ∀ q, InRange (pendingAddr m w) gluedBytes q → InRange (pointRegion m w) 776 q → ¬ R q) :
     BufEWAt d'.dmem (pointRegion m w) stackCap ood.toList := by
-  apply NativeRustcVm.Layout.BufEWAt.of_same hp (n := 728) ?_ (by decide)
+  apply NativeRustcVm.Layout.BufEWAt.of_same hp (n := 776) ?_ (by decide)
   intro j hj
   apply hs _
   apply hr
@@ -222,14 +222,14 @@ private theorem query_range (c : PrefixInput a s level w m) {q : BitVec 64}
   Transcript.inRange_of_off (NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound) (by decide) h
 
 private theorem point_query_apart (c : PrefixInput a s level w m) :
-    NativeRustcVm.Apart (pointRegion m w) 728 (queryRegion m w) queryBufBytes := by
+    NativeRustcVm.Apart (pointRegion m w) 776 (queryRegion m w) queryBufBytes := by
   have hno : (pendingAddr m w).toNat + gluedBytes ≤ 2 ^ 64 :=
     NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound
   left
-  change (off (pendingAddr m w) 32).toNat + 728 ≤ (off (pendingAddr m w) 760).toNat
+  change (off (pendingAddr m w) 32).toNat + 776 ≤ (off (pendingAddr m w) 808).toNat
   rw [show (off (pendingAddr m w) 32).toNat = (pendingAddr m w).toNat + 32 from
       toNat_off (by unfold gluedBytes at hno; omega),
-    show (off (pendingAddr m w) 760).toNat = (pendingAddr m w).toNat + 760 from
+    show (off (pendingAddr m w) 808).toNat = (pendingAddr m w).toNat + 808 from
       toNat_off (by unfold gluedBytes at hno; omega)]
 
 private theorem keep_query (c : PrefixInput a s level w m) {d d' : MachineData} {qs : Array UInt64}
@@ -243,10 +243,10 @@ private theorem keep_query (c : PrefixInput a s level w m) {d d' : MachineData} 
 private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : MachineData}
     (hc : PrefixCall m w a t d) (ht : reg d .rdi = reg m .rdi) (hq : reg d .rcx = queryRegion m w)
     (hn : (reg d .rdx).toNat = level.queries) : SampleQueriesPre a t d := by
-  let o := gluedOff + 8 + gluedBytes * w.glued.size + 760
+  let o := gluedOff + 8 + gluedBytes * w.glued.size + 808
   have ho : o + queryBufBytes ≤ whirBytes := by
     have h := c.pending_bound
-    have he : 760 + queryBufBytes ≤ gluedBytes := by decide
+    have he : 808 + queryBufBytes ≤ gluedBytes := by decide
     unfold o
     omega
   have hqOff : queryRegion m w = off (stackArg m 2) o := off_off _ _ _
@@ -290,9 +290,9 @@ private theorem queryPre (c : PrefixInput a s level w m) {t : TState} {d : Machi
         have hoa : (off (stackArg m 2) o).toNat = (stackArg m 2).toNat + o := toNat_off (by
           have h := c.pending_bound; unfold o gluedBytes at *; omega)
         refine ⟨(stackArg m 2, whirBytes), by simp, ?_, ?_⟩
-        · change (stackArg m 2).toNat ≤ (off (pendingAddr m w) 760).toNat
+        · change (stackArg m 2).toNat ≤ (off (pendingAddr m w) 808).toNat
           rw [off_off, hoa]; exact Nat.le_add_right _ _
-        · change (off (pendingAddr m w) 760).toNat + queryBufBytes ≤ (stackArg m 2).toNat + whirBytes
+        · change (off (pendingAddr m w) 808).toNat + queryBufBytes ≤ (stackArg m 2).toNat + whirBytes
           rw [off_off, hoa, Nat.add_assoc]
           exact Nat.add_le_add_left ho _
     · exact ⟨ar, List.mem_append_right _ ha, le_rfl, le_rfl⟩
@@ -372,8 +372,8 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
   have hm' : Match _ (after b9 body) p.data := after_eq run_b9 ▸ hm
   have htreg : reg p.data .rdi = reg m .rdi := (hm'.regs _ (.reg .r15) (by decide +kernel)).trans hr.transcript
   have hq : reg p.data .rcx = queryRegion m w := by
-    have he := hm'.regs .rcx (.bin .add .W64 (.reg .r14) (.lit 760)) (by decide +kernel)
-    change reg p.data .rcx = reg st.data .r14 + 760#64 at he
+    have he := hm'.regs .rcx (.bin .add .W64 (.reg .r14) (.lit 808)) (by decide +kernel)
+    change reg p.data .rcx = reg st.data .r14 + 808#64 at he
     rwa [hpend] at he
   have hn : (reg p.data .rdx).toNat = level.queries :=
     (congrArg BitVec.toNat ((hm'.regs .rdx (.reg .r12) (by decide +kernel)).trans hr.count)).trans c.countReg
@@ -418,8 +418,8 @@ private theorem querySqueeze (hp : Placed code k) (c : PrefixInput a s level w m
     have hpoint₂ := keep_point hsame hpoint' fun z hp hP hh ↦ by
       rcases hh with hQ | hT | hS
       · have hn := NativeRustcVm.NoWrap.sub c.workOut.2.1 c.pending_bound
-        exact not_inRange_of_apart (point_query_apart c) (hn.sub (by decide : 32 + 728 ≤ gluedBytes))
-          (hn.sub (by decide : 760 + queryBufBytes ≤ gluedBytes)) hP hQ
+        exact not_inRange_of_apart (point_query_apart c) (hn.sub (by decide : 32 + 776 ≤ gluedBytes))
+          (hn.sub (by decide : 808 + queryBufBytes ≤ gluedBytes)) hP hQ
       · exact point_t c hp hT
       · exact point_stack c hp (Whir.inRange_callee c.stack hc.sp hle hS)
     have hv₂ := localEW_keep hsame hv' fun z hf _ hh ↦ by

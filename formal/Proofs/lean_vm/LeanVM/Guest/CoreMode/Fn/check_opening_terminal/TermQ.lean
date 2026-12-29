@@ -30,7 +30,7 @@ import Clean.Circuit.Basic
 `termFront_of_vs`: `verify_sub`'s front (`B1.VerifySub.vs_front`) gives `TermFront` of the
 terminal's call arguments (`termArgsV`): the base `kappa_base` and its words, the placement, the
 nibble shares from the carried exponent tables, `verify_tables`' context, the bus point at most
-`40` long (its depth, `μ < 34`) and the stack at most `2^30`.
+`40` long (its depth, `μ < 34`) and the stack at most `2^32`.
 
 `termQ_all`: at every honest instance of `check_opening_terminal`, by `Res.insts_down`: its only
 caller is `verify_sub` (`Res.termCallers_all`), whose only call of it is at `termArgsV`
@@ -74,13 +74,13 @@ theorem termFront_of_vs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : 
     Value.gen_pow_inj (by have := VerifySub.mem_size_le hκ L hbpR; omega)
       (by have := F.hdep34; omega)
       (hgmu.symm.trans F.h316)
-  have hst := F.hst30
+  have hst := F.hst32
   rw [VerifySub.layoutOf_stackLog hbl, VerifySub.placementsOf_snd] at hst
   simp only [termArgsV, List.map_cons, List.map_nil, TermFront]
   exact ⟨F.logMem, Tables.tableHeightsOf F.rowsN, Tables.layoutOf bytecode F.logMem F.rowsN, F.bus,
     F.claims,
     hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h120, F.h571, F.hP, F.hKB,
-    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h339⟩
+    le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst32, F.h339⟩
 
 variable {r : PRef}
 

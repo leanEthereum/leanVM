@@ -93,7 +93,7 @@ theorem call3 (hp : Placed code k) (hR : Rest)
     (h25 : st.data.regs.X25.toNat = L.stackLog) {P : Vector UInt64 4}
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1)
-    (hop : OpenOk a s) (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 30)
+    (hop : OpenOk a s) (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 32)
     (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
     Eventually (step1 Host.exe) (Done a m0 ((walkOod (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
   have hN : readOodStack ≤ 17984 := by decide
@@ -173,7 +173,7 @@ theorem call2 (hp : Placed code k) (hR : Rest)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3) {P : Vector UInt64 4}
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size = 0)
-    {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 30)
+    {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L) (hsl : L.stackLog ≤ 32)
     (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) :
     Eventually (step1 Host.exe) (Done a m0 ((walkCommit (progOf m0 m0.regs.X1 m0.regs.X2) P L rate).run s)) st := by
   have hN : commitStackStack ≤ 17984 := by decide

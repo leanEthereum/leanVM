@@ -3,7 +3,7 @@ import fnrules
 
 _P = fnrules.param
 
-# `tau_keccak_g`'s exponent below `31`; `kappa_base[0] = g^0`, `kappa_base[1..N_TABLES + 1]`'s below `31`; `gmv`'s below `31`
+# `tau_keccak_g`'s exponent below `31`; `kappa_base[0] = g^0`, `kappa_base[1..N_TABLES + 1]`'s below `31`; `gmv`'s at most the largest stack's log
 # (`Res.expFacts`); the loaded `kappa_base` words against the bounds `g_bus_mu`, `g_zc_n` at the pairs (`Res.dimFacts`:
 # function, base parameter, bound parameter, pairs `(k, c)`, a subset of `busPairs`, `tabPairs` suffices here)
 EXP_FACTS = fnrules.lean_def('check_opening_terminal', 'Data', 'expFacts')

@@ -67,21 +67,21 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
   have hmu64 : muOf m0 < 2 ^ 64 := (reg m0 .rsi).isLt
   have hmuv : reg m0 .rsi = BitVec.ofNat 64 (muOf m0) := reg_ofNat _
   have hlw : ∀ w : UInt64, (NativeRustcVm.wordBytes w).length = 8 := NativeRustcVm.length_wordBytes
-  have hil : ((initL (muOf m0)).flatMap NativeRustcVm.wordBytes).length = 248 := by
+  have hil : ((initL (muOf m0)).flatMap NativeRustcVm.wordBytes).length = 264 := by
     rw [NativeRustcVm.length_wordsBytes, initL_length]
   -- `b9`: the table's words zeroed, `kinv(1)`
   have hwf := hfr.wf (vars := fun _ ↦ 0) (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b10Offset)).toBitVec) hS hF
   refine exec_at (hb9 hp) run_b9 hwf (fun _ _ ↦ rfl) hpc hfr.mid_match fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨⟨hk1, hsp1, hw1⟩, hw1'⟩ := after_eq run_b9 ▸ b9_call
   have hrsp1 := rsp_call hm1 hsp1
-  refine Frame.call hkinv hfr hS hlek (L := 552) (by decide)
+  refine Frame.call hkinv hfr hS hlek (L := 584) (by decide)
     (fun p hp' ↦ ⟨by have := (hsl p hp').1; omega, (hsl p hp').2⟩) (out_one hout) hwf
     hfr.mid_match hm1 hpc1 hk1 hsp1 hw1
     (stackOk_callee hS (fun p h ↦ hm1.kept hwf p (hfr.kept p h)) hrsp1 hlek)
     (fun m' ⟨_, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inr h))⟩)
     fun st2 hpc2 hfr2 ⟨hax2, hso2, hsv2⟩ ↦ ?_
-  have k2 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 856 →
-      (∀ n off : Nat, (off + n ≤ 8 ∨ (48 ≤ off ∧ off + n ≤ 56) ∨ 72 ≤ off) → off + n ≤ 552 →
+  have k2 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 904 →
+      (∀ n off : Nat, (off + n ≤ 8 ∨ (48 ≤ off ∧ off + n ≤ 56) ∨ 72 ≤ off) → off + n ≤ 584 →
         off + n ≤ o ∨ o + bs.length ≤ off) →
       NativeRustcVm.BytesAt st.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st2.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
@@ -89,7 +89,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
       (fun w hw ↦ ⟨(hw1 w hw).1, hap w.n w.off (hw1' w hw) (hw1 w hw).2⟩) h)
   have hout2 : OutAt m0 st2.data := k2 (by rw [hlw]; omega) (fun n off h1 h2 ↦ by
     rw [hlw]; omega) hI.out
-  have hlay2 : WordsAt st2.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL (muOf m0)) :=
+  have hlay2 : WordsAt st2.data.dmem (fbOf m0 + BitVec.ofNat 64 584) (initL (muOf m0)) :=
     k2 (by rw [hil]; omega) (fun n off _ h2 ↦ .inl h2) hI.layer
   have hinv : reg st2.data .rax = (kinv 1).toBitVec := by
     rw [hax2, show reg st1.data .rdi = BitVec.ofNat 64 1 from hm1.regs .rdi _ rfl]
@@ -113,7 +113,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
       rw [addr_add]
       exact Arrays.not_inRange_above (by have := hsl q hq; omega)
         (by rw [hfe]; have := hsl q hq; omega))
-  have k3 : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 56 ∨ 72 ≤ o) → o + bs.length ≤ 856 →
+  have k3 : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 56 ∨ 72 ≤ o) → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st2.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun hap hl h ↦ bytesAt_block hm3 hwf3 rfl hl
@@ -128,7 +128,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
     rw [addr_add]
     exact this
   have hout3 : OutAt m0 st3.data := k3 (.inl (by rw [hlw]; omega)) (by rw [hlw]; omega) hout2
-  have hlay3 : WordsAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL (muOf m0)) :=
+  have hlay3 : WordsAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 584) (initL (muOf m0)) :=
     k3 (.inr (by omega)) (by rw [hil]; omega) hlay2
   have hrbx_2 : reg st2.data .rbx = BitVec.ofNat 64 (muOf m0) :=
     (e2 .rbx (by simp)).trans (hI.rbx.trans hmuv)
@@ -157,7 +157,7 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
       rw [addr_add]
       exact Arrays.not_inRange_above (by have := hsl q hq; omega)
         (by rw [hfe]; have := hsl q hq; omega))
-  have k4 : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 16 ∨ 32 ≤ o) → o + bs.length ≤ 856 →
+  have k4 : ∀ {o : Nat} {bs : List UInt8}, (o + bs.length ≤ 16 ∨ 32 ≤ o) → o + bs.length ≤ 904 →
       NativeRustcVm.BytesAt st3.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs →
       NativeRustcVm.BytesAt st4.data.dmem (fbOf m0 + BitVec.ofNat 64 o) bs :=
     fun hap hl h ↦ bytesAt_block hm4 hwf4 rfl hl
@@ -174,14 +174,14 @@ theorem first (hp : Placed code k) (hkinv : Spec (Labels.label NativeRustcVmX64.
     exact wordAt_ofNat this
   have hpl := pairWords_len (tableAt (muOf m0) 0)
   rw [tableAt_len' (by omega)] at hpl
-  have hlay4 : WordsAt st4.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (layerAt (muOf m0) 0) := by
+  have hlay4 : WordsAt st4.data.dmem (fbOf m0 + BitVec.ofNat 64 584) (layerAt (muOf m0) 0) := by
     rw [layerAt, ← initL_take (by omega)]
     exact NativeRustcVm.WordsAt.take (k4 (.inr (by omega)) (by rw [hil]; omega) hlay3) _
   have hpc4' : st4.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) := hpc4
   refine .done _ (.inl ⟨hpc4', ⟨hfr4, k4 (.inl (by rw [hlw])) (by rw [hlw]; omega) hout3,
     hmu4, hmu8, hmu⟩, by omega, hlay4, k4 (.inr (by omega)) (by rw [hpl]; omega) htab3,
     ?_, ?_, ?_, ?_, ?_⟩)
-  · exact (hm4.regs .r14 _ rfl).trans (ptr0_eval 552)
+  · exact (hm4.regs .r14 _ rfl).trans (ptr0_eval 584)
   · exact (hm4.regs .r12 _ rfl).trans rfl
   · exact (hm4.regs .r13 _ rfl).trans rfl
   · exact (Match.reg_eq (r := .rbx) hfr3.mid_match hm4 rfl rfl).trans hrbx_3

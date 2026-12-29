@@ -38,8 +38,11 @@ def fns : List FnId :=
     fn_idx% «level_positions__L24_L6»,
     fn_idx% «level_positions__L25_L7»,
     fn_idx% «level_positions__L26_L2»,
+    fn_idx% «level_positions__L26_L8»,
     fn_idx% «level_positions__L27_L3»,
     fn_idx% «level_positions__L28_L4»,
+    fn_idx% «level_positions__L29_L5»,
+    fn_idx% «level_positions__L30_L6»,
     fn_idx% «level_positions__L8_L2»,
     fn_idx% «level_positions__L9_L3»]
 

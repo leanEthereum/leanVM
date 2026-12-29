@@ -37,7 +37,7 @@ structure RowCall (a : NativeRustcVm.Region) (m0 : MachineData) (w : WhirStateW)
   challenge : (eachRowEnv m 2).toBitVec = loc m0 24
 
 /-- Region 1 is the working area; the alpha length word is at 24. -/
-def alphaS : SState := init [(272, true), (35344, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def alphaS : SState := init [(272, true), (37824, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 
 end
 
@@ -87,20 +87,20 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
       st'.data.regs.X8.toNat = w.alphas.size → st'.data.regs.X5.toNat = (alphas m0 w).size →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have c := ctx h
-  let e := Env.ofMachine st.data [(base m0 272, 272), (pA m0, 35344)]
+  let e := Env.ofMachine st.data [(base m0 272, 272), (pA m0, 37824)]
   have hwf : e.WF := Bus.wf_frame2 c.stack c.hF ho.fr.kept (pIn h).1 (pIn h).2
   have hm : Match e alphaS st.data := by
-    have hh := Bus.match_frame2 (r := .X20) (n := 35344) c.stack c.hF c.h16 ho.fr.sp
+    have hh := Bus.match_frame2 (r := .X20) (n := 37824) c.stack c.hF c.h16 ho.fr.sp
     rwa [show (st.data.regs.getXReg .X20).toBitVec = pA m0 from ho.regs.work] at hh
   have hl : e.load 1 24 8 = w.alphas.size.toUInt64.toBitVec := by
     apply load_word
     change WordAt st.data.dmem (off (pA m0) alphasOff) w.alphas.size.toUInt64
     simpa only [Array.length_toList] using ho.payload.state.alphas.2.1
   have hsz : w.alphas.size ≤ stackCap := by simpa using ho.payload.state.alphas.1
-  have hlt : w.alphas.size < 31 := by unfold stackCap at hsz; omega
+  have hlt : w.alphas.size < 33 := by unfold stackCap at hsz; omega
   have hmod : w.alphas.size < 2 ^ 64 := by omega
-  have hcut : (e.load 1 24 8).toNat < 31 := by rw [hl, toNat_toUInt64' hmod]; exact hlt
-  have hz : (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0)).eval e =
+  have hcut : (e.load 1 24 8).toNat < 33 := by rw [hl, toNat_toUInt64' hmod]; exact hlt
+  have hz : (Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33)) (.load 1 24 8) (.lit 0)).eval e =
       w.alphas.size.toUInt64.toBitVec := by
     rw [ite_ult (by exact hcut) (by decide)]
     exact hl
@@ -116,7 +116,7 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
     rw [← UInt64.toNat_toBitVec, hm1.regs .X5 _ rfl]
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
     -- Use the value of the CSEL, not a division of its symbolic expression.
-    change ((Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0)).eval e -
+    change ((Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33)) (.load 1 24 8) (.lit 0)).eval e -
       st.data.regs.X21.toBitVec).toNat = _
     rw [hz, ho.regs.start, alphaSize]
     have he := (input h).foldStart
@@ -125,17 +125,17 @@ theorem alpha_guard (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have hr1 := ho.regs.block hm hm1 (by decide +kernel)
   have hpc16 : st1.pc = Host.addrOf (k + b16Offset) := by
     simp only [PcOk] at hpc1
-    have hnot : ((Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0)).eval e).ult
+    have hnot : ((Sym.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33)) (.load 1 24 8) (.lit 0)).eval e).ult
         st.data.regs.X21.toBitVec = false := by
       rw [hz, ho.regs.start, bv_ult_toNat', toNat_toUInt64' hmod, UInt64.toNat_toBitVec]
       exact decide_eq_false (by have := (input h).foldStart; omega)
     have hn' : (SBool.cmp .ult .W64
-        (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0))
+        (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33)) (.load 1 24 8) (.lit 0))
         (.reg .X21)).eval e = false := by
       simp only [SBool.eval, CmpOp.apply, Sym.low_W64]
       exact hnot
     change st1.pc = (if (SBool.cmp .ult .W64
-        (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 31)) (.load 1 24 8) (.lit 0))
+        (.ite (.cmp .ult .W64 (.load 1 24 8) (.lit 33)) (.load 1 24 8) (.lit 0))
         (.reg .X21)).eval e then _ else _) at hpc1
     rw [hn'] at hpc1
     simpa only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b15_next] using hpc1
@@ -154,7 +154,7 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have c := ctx h
   have hm := mF (rs := []) h ho.fr
   have hwf := wfF h ho.fr
-  have hlt : st.data.regs.X8.toNat < 31 := by
+  have hlt : st.data.regs.X8.toNat < 33 := by
     have hsz : w.alphas.size ≤ stackCap := by simpa using ho.payload.state.alphas.1
     rw [h8]; unfold stackCap at hsz; omega
   refine blk hp h b16_in_code (by simp [b16]) suffix_b16 hwf hm
@@ -166,9 +166,9 @@ theorem init_rows (hp : Placed code k) (h : NextLevelPre a s level w m0)
   have h4 : st1.data.regs.X4.toBitVec = alphaA m0 := by
     rw [show st1.data.regs.X4.toBitVec = (st1.data.regs.getXReg .X4).toBitVec from rfl, hm1.regs .X4 _ rfl]
     simp only [Sym.eval, BinOp.apply, Sym.low_W64, Sym.ext_W64]
-    have hcc : st.data.regs.X8.toBitVec.ult 31#64 = true := by
+    have hcc : st.data.regs.X8.toBitVec.ult 33#64 = true := by
       rw [bv_ult_toNat']; exact decide_eq_true hlt
-    have he : (SBool.cmp .ult .W64 (.reg .X8) (.lit 31)).eval (envF m0 st.data) = true := by
+    have he : (SBool.cmp .ult .W64 (.reg .X8) (.lit 33)).eval (envF m0 st.data) = true := by
       simp only [SBool.eval, CmpOp.apply, Sym.eval, Sym.low_W64]
       exact hcc
     rw [he]

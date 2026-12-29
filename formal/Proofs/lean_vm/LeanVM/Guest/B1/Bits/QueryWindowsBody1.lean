@@ -47,9 +47,13 @@ kernel_rfl qwBody_L25_L7 : (Fn.«decode_query_windows__L25_L7».core).body = qwB
 
 kernel_rfl qwBody_L26_L2 : (Fn.«decode_query_windows__L26_L2».core).body = qwBody 26 2 on_copies
 
+kernel_rfl qwBody_L26_L8 : (Fn.«decode_query_windows__L26_L8».core).body = qwBody 26 8 on_copies
+
 kernel_rfl qwBody_L27_L3 : (Fn.«decode_query_windows__L27_L3».core).body = qwBody 27 3 on_copies
 
 kernel_rfl qwBody_L28_L4 : (Fn.«decode_query_windows__L28_L4».core).body = qwBody 28 4 on_copies
+
+kernel_rfl qwBody_L29_L5 : (Fn.«decode_query_windows__L29_L5».core).body = qwBody 29 5 on_copies
 
 end
 end LeanVM.Guest.B1

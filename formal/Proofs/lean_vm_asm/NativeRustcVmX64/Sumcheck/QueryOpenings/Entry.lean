@@ -6,7 +6,7 @@ public import NativeRustcVmX64.Transcript.Arith
 /-!
 # `TState::query_openings`: the entry (x86-64)
 
-`b0` pushes RBP to RBX, reserves the frame and tests `i` against the root count (below `7`:
+`b0` pushes RBP to RBX, reserves the frame and tests `i` against the root count (below `8`:
 `TStateAt`), else `b8` (`None`); `b1` reads root `i`'s width and row, `None` when the row is the
 wider; `b2` tests the width against `65` (never more: the precondition); `b3` keeps the output's
 and the `TState`'s addresses, the root's height, row and digest in the frame (`Loc`), and tests
@@ -103,8 +103,8 @@ theorem u64_ofNat (n : Nat) : n.toUInt64.toBitVec = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq
   simp
 
-theorem c0_eval [Labels] (env : Env) (b : Bool) (h1 : (env.regs .rdx).ult (env.load 1 720 8) = b)
-    (h2 : (env.load 1 720 8).ult (BitVec.ofNat 64 7) = true) : c0.eval env = !b := by
+theorem c0_eval [Labels] (env : Env) (b : Bool) (h1 : (env.regs .rdx).ult (env.load 1 776 8) = b)
+    (h2 : (env.load 1 776 8).ult (BitVec.ofNat 64 8) = true) : c0.eval env = !b := by
   cases b <;>
     simp only [c0, setae, nRoots, SBool.eval, Sym.eval, CmpOp.apply, low_W64, h1, h2,
       Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, BinOp.apply,
@@ -155,11 +155,11 @@ theorem Loc.of_eq {root : RootW} {d d' : MachineData} (h : Loc m0 root d)
 /-- The `TState` kept where the changes miss it and the proof area. -/
 theorem ts_keep (L : Lay m0 a) {d d' : Mem 64} {s' : TState} (h : TStateAt d (tQ m0) a s')
     (hk : Kept d d') {R : BitVec 64 → Prop} (hs : NativeRustcVm.SameOutside d d' R)
-    (hR : ∀ q, R q → ¬ ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 728) ∧
+    (hR : ∀ q, R q → ¬ ((tQ m0).toNat ≤ q.toNat ∧ q.toNat < (tQ m0).toNat + 784) ∧
       ¬ (a.addr.toNat ≤ q.toNat ∧ q.toNat < a.addr.toNat + a.size)) :
     TStateAt d' (tQ m0) a s' :=
   h.frame hk (fun q hq ↦ by
-    rw [show tstateBytes = 728 from rfl, inR L.nwT, inR L.nwA]
+    rw [show tstateBytes = 784 from rfl, inR L.nwT, inR L.nwA]
     exact hR q hq) hs
 
 /-- The `TState` kept where only the frame changed. -/
@@ -169,7 +169,7 @@ theorem ts_frame (L : Lay m0 a) {d d' : Mem 64} (h : TStateAt d (tQ m0) a s) (hk
     TStateAt d' (tQ m0) a s :=
   h.frame hk (fun q hq ↦ by
     have := hR q hq; have := L.sT; have := L.sA
-    rw [show tstateBytes = 728 from rfl, inR L.nwT, inR L.nwA]
+    rw [show tstateBytes = 784 from rfl, inR L.nwT, inR L.nwA]
     omega) hs
 
 /-- The queries kept where only the stack changed. -/
@@ -177,7 +177,7 @@ theorem qs_frame (hpre : QueryOpeningsPre a s Q m0) {d d' : Mem 64}
     (h : NativeRustcVm.WordsAt d (posQ m0) Q.toList) {R : BitVec 64 → Prop}
     (hs : NativeRustcVm.SameOutside d d' R)
     (hR : ∀ q, R q → (rspOf m0).toNat - 1184 ≤ q.toNat ∧ q.toNat < (rspOf m0).toNat ∨
-      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 19888) :
+      (mwQ m0).toNat ≤ q.toNat ∧ q.toNat < (mwQ m0).toNat + 19624) :
     NativeRustcVm.WordsAt d' (posQ m0) Q.toList := by
   have L := lay hpre
   have hn : Q.toList.length = nQ m0 := by simp [pre_size hpre]
@@ -205,23 +205,23 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hsp := L.sp
   have hsp8 := L.sp8
   -- `b0`: the prologue, the root count.
-  let env0 := envQ m0 m0 [(tQ m0, 728)] 0
+  let env0 := envQ m0 m0 [(tQ m0, 784)] 0
   have hwf0 : env0.WF := by
     refine frame_wf ⟨frame_mapped hst (by decide), frame_noWrap hst (by decide)⟩
       (fun y hy ↦ ?_) (List.pairwise_pair.mpr ?_)
     · rw [List.mem_singleton] at hy
       subst hy
       exact ⟨hts.footprint.1.1, L.nwT⟩
-    · show (fQ m0).toNat + (208 + 8) ≤ (tQ m0).toNat ∨ (tQ m0).toNat + 728 ≤ (fQ m0).toNat
+    · show (fQ m0).toNat + (208 + 8) ≤ (tQ m0).toNat ∨ (tQ m0).toNat + 784 ≤ (fQ m0).toNat
       have := L.sT
       rw [fQ_nat L]
       omega
   have hm0 : Match env0 entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, known_ptr rfl rfl, trivial⟩ trivial trivial
       trivial
-  have hnr : env0.load 1 720 8 = s.roots.size.toUInt64.toBitVec :=
-    load_ofMachine (o := 720) rfl hts.n_roots
-  have hnr6 : s.roots.size ≤ 6 := hts.roots_le
+  have hnr : env0.load 1 776 8 = s.roots.size.toUInt64.toBitVec :=
+    load_ofMachine (o := 776) rfl hts.n_roots
+  have hnr7 : s.roots.size ≤ 7 := hts.roots_le
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf0 nofun hm0
     fun st1 hm1 hpc1 ↦ ?_
   obtain ⟨hP1, hall1, hR1⟩ := ok_b0
@@ -247,7 +247,7 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       simp only [BitVec.ult, toNat_u64 (show s.roots.size < 2 ^ 64 by omega)]
     · rw [hnr]
       simp only [BitVec.ult, toNat_u64 (show s.roots.size < 2 ^ 64 by omega)]
-      exact decide_eq_true (show s.roots.size < (BitVec.ofNat 64 7).toNat by
+      exact decide_eq_true (show s.roots.size < (BitVec.ofNat 64 8).toNat by
         rw [BitVec.toNat_ofNat]; omega)
   simp only [PcOk, hc0] at hpc1
   by_cases hi : iQ m0 < s.roots.size
@@ -264,7 +264,7 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hrbn : rb.toNat = (tQ m0).toNat + 384 + 56 * iQ m0 := by
     rw [hrb, toNat_off (by have := L.nwT; omega)]; omega
   have hwf1 := wf1 hpre hfr1 (x := rb) (n := 56)
-    (mapped_off (N := 728) hts.footprint.1.1 (by omega))
+    (mapped_off (N := 784) hts.footprint.1.1 (by omega))
     (by have := L.nwT; omega) (by have := L.sT; omega) 0
   have hal1 : (addM .rsi .rdx 56).eval (envQ m0 st1.data [(rb, 56)] 0) =
       (envQ m0 st1.data [(rb, 56)] 0).base 1 + BitVec.ofInt 64 (-384) := by
@@ -317,7 +317,7 @@ theorem entry_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hrsi3 : reg st3.data .rsi = tQ m0 :=
     ((regA hm3 hR2' .rsi rfl).trans (regA hm2 ok_b1.2.2 .rsi rfl)).trans hrsi1
   have hwf3 := wf1 hpre hfr3 (x := rb) (n := 56)
-    (mapped_off (N := 728) hts.footprint.1.1 (by omega))
+    (mapped_off (N := 784) hts.footprint.1.1 (by omega))
     (by have := L.nwT; omega) (by have := L.sT; omega) 0
   have hal3 : (addR .rsi .rax).eval (envQ m0 st3.data [(rb, 56)] 0) =
       (envQ m0 st3.data [(rb, 56)] 0).base 1 + BitVec.ofInt 64 (-384) := by

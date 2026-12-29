@@ -33,11 +33,11 @@ def ladderRunOk (μ r : ℕ) : Bool :=
   | none => true
 
 /-- **At every candidate.** -/
-theorem ladderRunOk_all : ((List.range 11).all fun i ↦ (List.range 4).all fun j ↦
+theorem ladderRunOk_all : ((List.range 13).all fun i ↦ (List.range 4).all fun j ↦
     ladderRunOk (20 + i) (1 + j)) = true := by
   decide +kernel
 
-theorem ladderRunOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem ladderRunOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ladderRunOk μ r = true := by
   have h := List.all_eq_true.mp ladderRunOk_all (μ - 20) (List.mem_range.mpr (by omega))
   have h' := List.all_eq_true.mp h (r - 1) (List.mem_range.mpr (by omega))
@@ -50,11 +50,11 @@ def ladderFinOk (μ r : ℕ) : Bool :=
   | none => true
 
 /-- **At every candidate.** -/
-theorem ladderFinOk_all : ((List.range 11).all fun i ↦ (List.range 4).all fun j ↦
+theorem ladderFinOk_all : ((List.range 13).all fun i ↦ (List.range 4).all fun j ↦
     ladderFinOk (20 + i) (1 + j)) = true := by
   decide +kernel
 
-theorem ladderFinOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem ladderFinOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ladderFinOk μ r = true := by
   have h := List.all_eq_true.mp ladderFinOk_all (μ - 20) (List.mem_range.mpr (by omega))
   have h' := List.all_eq_true.mp h (r - 1) (List.mem_range.mpr (by omega))

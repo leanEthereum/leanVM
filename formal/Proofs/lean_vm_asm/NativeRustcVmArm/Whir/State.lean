@@ -30,10 +30,10 @@ private theorem gluedSlot_le {i : Nat} (hi : i < gluedCap) :
 theorem _root_.NativeRustcVm.Whir.WhirStateAt.agree (h : WhirStateAt d p w)
     (hA : Agree d d' p stateBytes (fun _ ↦ False)) : WhirStateAt d' p w where
   claim := ewAt_of_agree hA (by decide) h.claim
-  alphas := bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by decide) fun _ _ ↦ id)
+  alphas := bufEWAt_of_agree (agree_sub hA (o := 24) (k := 776) (by decide) fun _ _ ↦ id)
     (by decide) h.alphas
   glued_le := h.glued_le
-  glued_len := wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by decide) fun _ _ ↦ id)
+  glued_len := wordAt_of_agree (agree_sub hA (o := 800) (k := 8) (by decide) fun _ _ ↦ id)
     le_rfl h.glued_len
   glued i hi := gluedAt_of_agree (agree_sub hA (gluedSlot_le (Nat.lt_of_lt_of_le hi h.glued_le))
     fun _ _ ↦ id) (h.glued i hi)
@@ -47,13 +47,13 @@ theorem _root_.NativeRustcVm.Whir.WhirStateAt.fold (h : WhirStateAt d p w)
     (hx : EWsAt d' (off p (32 + 24 * w.alphas.size)) xs.toList) :
     WhirStateAt d' p { w with claim := c, alphas := w.alphas ++ xs } := by
   have ho : off p alphasOff + 8#64 = off p 32 := off_off p 24 8
-  have hs : w.alphas.size + xs.size ≤ 30 := hle
+  have hs : w.alphas.size + xs.size ≤ 32 := hle
   refine ⟨hc, ⟨by simpa using hle, by simpa using hn, ?_⟩, h.glued_le, ?_, ?_⟩
   · have hold : EWsAt d (off p 32) w.alphas.toList := ho ▸ h.alphas.2.2
     have hprefix : EWsAt d' (off p 32) w.alphas.toList :=
       bytesAt_of_agree (bs := w.alphas.toList.flatMap NativeRustcVm.ewBytes)
         (agree_sub hA (o := 32) (k := 24 * w.alphas.size) (by
-          show 32 + 24 * w.alphas.size ≤ 13640
+          show 32 + 24 * w.alphas.size ≤ 16408
           omega) fun j hj hw ↦ by omega)
         (by rw [NativeRustcVm.length_ewsBytes]; simp) hold
     rw [ho, Array.toList_append, NativeRustcVm.ewsAt_append_iff]
@@ -62,7 +62,7 @@ theorem _root_.NativeRustcVm.Whir.WhirStateAt.fold (h : WhirStateAt d p w)
         off p (32 + 24 * w.alphas.size) by
       simpa only [Array.length_toList] using off_off p 32 (24 * w.alphas.size)]
     exact hx
-  · refine wordAt_of_agree (agree_sub hA (o := 752) (k := 8) (by decide) ?_) le_rfl h.glued_len
+  · refine wordAt_of_agree (agree_sub hA (o := 800) (k := 8) (by decide) ?_) le_rfl h.glued_len
     intro j hj hw
     omega
   · intro i hi
@@ -81,7 +81,7 @@ theorem _root_.NativeRustcVm.Whir.WhirStateAt.glue (h : WhirStateAt d p w)
     (hg : GluedAt d' (off p (gluedOff + 8 + gluedBytes * w.glued.size)) g) :
     WhirStateAt d' p { w with claim := c, glued := w.glued.push g } := by
   refine ⟨hc, ?_, by simpa only [Array.size_push] using Nat.succ_le_of_lt hlt, by simpa using hn, ?_⟩
-  · refine bufEWAt_of_agree (agree_sub hA (o := 24) (k := 728) (by decide) ?_) (by decide) h.alphas
+  · refine bufEWAt_of_agree (agree_sub hA (o := 24) (k := 776) (by decide) ?_) (by decide) h.alphas
     simp only [gluedOff, gluedBytes]
     intro j hj hw
     omega

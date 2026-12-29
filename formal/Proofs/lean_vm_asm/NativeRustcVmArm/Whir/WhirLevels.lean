@@ -11,7 +11,7 @@ public import NativeRustcVmArm.Whir.WhirLevels.Entry
 
 **`whirLevels_spec`**: X0 becomes `whirLevels logN laneFolds b 0 levels`'s `Some`/`None`, the
 `TState` its next state, given `fold_rounds`', `next_level`'s and `final_level`'s contracts.
-rustc unrolled the loop over the levels (a ladder has `3` to `6`): the prologue keeps the arguments
+rustc unrolled the loop over the levels (a ladder has `3` to `7`): the prologue keeps the arguments
 in X19 to X28 (`Regs`); each level runs its fold rounds (`fold_stage`), computes `μ` (`w_stage`),
 then either calls `final_level` and returns through the common epilogue, or calls `next_level`
 and advances to the next rung. The ladder determines the final residual size and every alpha

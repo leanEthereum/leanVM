@@ -112,7 +112,7 @@ theorem from13 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 
     rw [hd]; exact Fr.sameOut hfr1
   have hdm : s'.data.dmem = st.data.dmem := hd.trans hd1
   refine ⟨hpc', ?_, ?_, hsame, hsaved⟩
-  · by_cases hc : 16 ≤ L.stackLog ∧ L.stackLog ≤ 30
+  · by_cases hc : 16 ≤ L.stackLog ∧ L.stackLog ≤ 32
     · have hrs' : (readAnnouncedSizes bc).run s = some ((L, rateA xs), s1) := by
         rw [hrun, hr, Option.bind_some, ite_true_of hc]; rfl
       rw [hrs']
@@ -128,7 +128,7 @@ theorem from13 (hp : Placed code k) {bc : Nat} {a : NativeRustcVm.Region} {s s1 
       rfl
   · intro L' rate s' h
     rw [hrun, hr, Option.bind_some] at h
-    by_cases hc : 16 ≤ L.stackLog ∧ L.stackLog ≤ 30
+    by_cases hc : 16 ≤ L.stackLog ∧ L.stackLog ≤ 32
     · rw [ite_true_of hc] at h
       cases h
       refine ⟨by rw [hX1, rateA_get hsz], ?_, ?_⟩

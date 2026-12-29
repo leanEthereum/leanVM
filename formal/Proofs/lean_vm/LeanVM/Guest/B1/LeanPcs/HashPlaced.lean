@@ -397,10 +397,10 @@ theorem lean_pcs_shake_sponge_completeAt {cells : List E} {data : LeanVM.Protoco
   rwa [hashState_shake hok hl hdata] at h
 
 /-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad, complete and
-placed**, by an exact tree: with the pad a byte `v` below `32` after the message, then `0x1F`, it
+placed**, by an exact tree: with the pad a byte `v` after the message, then `0x1F`, it
 returns the first three cells of SHAKE256's state of the message and the byte. -/
 theorem lean_pcs_shake_sponge_byte_completeAt {cells : List E}
-    {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 32)
+    {data : LeanVM.Protocol.Compile.Bytes} {p s v : ℕ} (hv : v < 256)
     (hok : ShakeShapeOk (data.length + 1) p s) (hp : p ≤ leanPcsMaxBlockPairs)
     (hl : cells.length = hashLast p s + 1) (htop : ∀ c ∈ cells, c.limb 2 = 0)
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {msgE : ℕ} {Lin : Layout}

@@ -38,7 +38,7 @@ theorem advance (hp : Placed code k) (h : SampleQueriesPre a s0 m) {st : Machine
   have jc := ha.jlt
   have hc := cnt_le h
   have ha25 : (st.data.regs.X25 + (1 : UInt64)).toNat = j + 1 := by
-    rw [word_toNat_add (by rw [ha.iterations]; change j + 1 < 2 ^ 64; have : queryCap = 226 := rfl; omega),
+    rw [word_toNat_add (by rw [ha.iterations]; change j + 1 < 2 ^ 64; have : queryCap = 223 := rfl; omega),
       ha.iterations]
     rfl
   have a25 : u.data.regs.X25 = st.data.regs.X25 + 1 := reg_of hm (r := .X25) rfl (by

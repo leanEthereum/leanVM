@@ -59,7 +59,7 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have htl : (env m st.data).load 0 40 8 = transcript m := Transcript.load_ofMachine rfl hc.locT
   have hfl : (env m st.data).load 0 48 8 = u (count m) := Transcript.load_ofMachine rfl hc.locFuel
   have hnl : (env m st.data).load 0 56 8 = u (nOf m r) := Transcript.load_ofMachine rfl hh.locN
-  have hcnt : count m ≤ 226 := count_le h
+  have hcnt : count m ≤ 223 := count_le h
   have hn : nOf m r ≤ r := Nat.min_le_right ..
   let qs' := qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList
   have hlen : qs'.length = qs.length + nOf m r := by simp [qs', chunk_size]
@@ -131,7 +131,7 @@ theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   have hwf : (env m st.data).WF := (context h).wf0 hc.body.fr.kept
   have hjl : (env m st.data).load 0 16 8 = u j := Transcript.load_ofMachine rfl hc.locJ
   have hnl : (env m st.data).load 0 56 8 = 0#64 := Transcript.load_ofMachine rfl hh.n
-  have hcnt : count m ≤ 226 := count_le h
+  have hcnt : count m ≤ 223 := count_le h
   refine exec_at (Transcript.infix_of b15_in_code (by decide) hp) run_b15 hwf (fun _ hl ↦ nomatch hl)
     (hpc.trans (hp.label label_10_at)) hc.body.mid fun d hm hpc' ↦ .done _ ?_
   rw [← after_eq run_b15] at hm

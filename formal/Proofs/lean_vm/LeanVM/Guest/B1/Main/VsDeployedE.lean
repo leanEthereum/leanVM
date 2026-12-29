@@ -49,7 +49,7 @@ theorem vs_completeRE (hR : B1.VerifySub.DeployedRuns cert) {bc : List K} (hbl :
     (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) :
     CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
       (Returns [])
-      (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 30 ∧
+      (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 32 ∧
         vsTsAny LeanVM.Guest.Deployed.fs LeanVM.Guest.Count.vsWordsOs vkBound (childShape bc c).1 (childShape bc c).2 t) ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bc iv c)) ∧
         t.Every (ExactAt coreProgram rd))
@@ -57,7 +57,7 @@ theorem vs_completeRE (hR : B1.VerifySub.DeployedRuns cert) {bc : List K} (hbl :
   obtain ⟨S, hS⟩ := B1.VerifySub.child_segments_steps hbl iv c hok.1 hok.2.2.1 hok.2.2.2
   rw [childShape_of S.hann]
   exact (B1.VerifySub.verify_sub_completeFs hR hbl S hS hok.2.2.1 sqE outE Lin hok.2.1 hexp hout).mono le_rfl
-    fun _ _ h ↦ ⟨⟨⟨S.hmu20, S.hmu30, h.1.1⟩, h.1.2⟩, h.2⟩
+    fun _ _ h ↦ ⟨⟨⟨S.hmu20, S.hmu32, h.1.1⟩, h.1.2⟩, h.2⟩
 
 /-- **Each child's `verify_sub` call at the deployed instance, exact at every node, its tree with a fact `X`**,
 within `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its
@@ -68,7 +68,7 @@ theorem verifySubGoalsTBR_deployedX {iv : Digest256} {s : NodeStatement} {w : No
       (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin →
       CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
         (Returns [])
-        (fun rd t ↦ (((20 ≤ (childShape bytecode c).1 ∧ (childShape bytecode c).1 ≤ 30 ∧
+        (fun rd t ↦ (((20 ≤ (childShape bytecode c).1 ∧ (childShape bytecode c).1 ≤ 32 ∧
           vsTsAny LeanVM.Guest.Deployed.fs LeanVM.Guest.Count.vsWordsOs vkBound (childShape bytecode c).1
             (childShape bytecode c).2 t) ∧
           SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧

@@ -13,7 +13,7 @@ public import NativeRustcVmX64.Transcript.Arith
 - Writes a block's state holds as words (`WritesW`, `wordAt_writesW`): each pair `(o, v)`, the
   word `v` at offset `o` of a region.
 - A region's pointer plus an offset (`eval_ptr_off`); AL's test of `TEST AL, AL` after a `bool`
-  (`tag8_eval`); `stack_log > 30` (`big_false`); `sampleChallenges`' length.
+  (`tag8_eval`); `stack_log > 32` (`big_false`); `sampleChallenges`' length.
 -/
 
 namespace NativeRustcVmX64.Layout.Stack
@@ -122,15 +122,15 @@ theorem le_false (x : BitVec 64) (c : Nat) (hc : c < 2 ^ 64) (h : x.toNat ≤ c)
       simp only [CmpOp.apply, low_W64, e, beq_self_eq_true]
     rw [e2, Bool.not_true, Bool.and_false]
 
-/-- `stack_log > 30` fails for `stack_log ≤ 30`. -/
-theorem big_false (x : BitVec 64) (h : x.toNat ≤ 30) :
-    ((!CmpOp.apply .ult .W64 x (BitVec.ofNat 64 30)) &&
-      !CmpOp.apply .eq .W64 x (BitVec.ofNat 64 30)) = false := by
-  rcases Nat.lt_or_ge x.toNat 30 with h' | h'
-  · have e : CmpOp.apply .ult .W64 x (BitVec.ofNat 64 30) = true := by
+/-- `stack_log > 32` fails for `stack_log ≤ 32`. -/
+theorem big_false (x : BitVec 64) (h : x.toNat ≤ 32) :
+    ((!CmpOp.apply .ult .W64 x (BitVec.ofNat 64 32)) &&
+      !CmpOp.apply .eq .W64 x (BitVec.ofNat 64 32)) = false := by
+  rcases Nat.lt_or_ge x.toNat 32 with h' | h'
+  · have e : CmpOp.apply .ult .W64 x (BitVec.ofNat 64 32) = true := by
       simp only [CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat, decide_eq_true_eq]; omega
     rw [e]; rfl
-  · have e : x = BitVec.ofNat 64 30 := by
+  · have e : x = BitVec.ofNat 64 32 := by
       apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_ofNat]; omega
     subst e; decide
 

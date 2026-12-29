@@ -9,7 +9,7 @@ public meta import NativeRustcVmArm.Whir.Common
 # `verify_stacked_opening`'s blocks, run by the symbolic executor
 
 Each run starts where a block follows a call or a branch, from a literal state naming the regions
-it touches: the 560-byte frame below SP (region 0 where present), the claims' count word
+it touches: the 608-byte frame below SP (region 0 where present), the claims' count word
 (`entryS`), the layout with an index bound on three times a column (`placeS`), a column claim
 (`claimS`), a scale (`scaleS`), the scales' count word (`scS`), and the layout's head (`ladS`).
 `regS` is the state for blocks that access only registers.
@@ -25,7 +25,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyStackedOpening
 def t3 (r : XReg) : Sym := .bin .add .W64 (.reg r) (.un (.shift .LSL 1) .W64 (.reg r))
 
 /-- The entry: the frame, the claims' count word at X5. -/
-def entryS : SState := init [(560, true), (8, false)] (.ptr 0 560) [(.X5, .ptr 1 0)]
+def entryS : SState := init [(608, true), (8, false)] (.ptr 0 608) [(.X5, .ptr 1 0)]
 /-- Registers only. -/
 def regS : SState := init [] .sp
 /-- `b2`: the layout at X9 − 128, a column below `210` in X12. -/
@@ -37,15 +37,15 @@ def claimS : SState := init [(904, false)] .sp [(.X10, .ptr 0 0)]
 /-- `b22`: the claim at X28. -/
 def claim2S : SState := init [(904, false)] .sp [(.X28, .ptr 0 0)]
 /-- The frame alone. -/
-def frameS : SState := init [(560, true)] (.ptr 0 0)
+def frameS : SState := init [(608, true)] (.ptr 0 0)
 /-- `b11`, `b12`: the frame and the scales' count word at X26. -/
-def scS : SState := init [(560, true), (8, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
+def scS : SState := init [(608, true), (8, false)] (.ptr 0 0) [(.X26, .ptr 1 0)]
 /-- `b13`: the first scale at X20. -/
-def scaleS : SState := init [(560, true), (24, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def scaleS : SState := init [(608, true), (24, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 /-- `b25`, `b28`: the current scale at X27. -/
-def scale2S : SState := init [(560, true), (24, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
+def scale2S : SState := init [(608, true), (24, false)] (.ptr 0 0) [(.X27, .ptr 1 0)]
 /-- `b31`: the frame and the layout's head at X23. -/
-def ladS : SState := init [(560, true), (24, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
+def ladS : SState := init [(608, true), (24, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
 
 end
 

@@ -39,7 +39,7 @@ theorem Regs.of_cs {m0 st st' : MachineData} (h : Regs m0 st)
   ⟨(hcs .X19 rfl).trans h.x19, (hcs .X21 rfl).trans h.x21, (hcs .X22 rfl).trans h.x22,
     (hcs .X23 rfl).trans h.x23, (hcs .X24 rfl).trans h.x24, (hcs .X25 rfl).trans h.x25⟩
 
-private theorem height_toNat (x4 x5 x7 : BitVec 64) (h7 : x7.toNat ≤ 30) (h5 : x5.toNat < 64) :
+private theorem height_toNat (x4 x5 x7 : BitVec 64) (h7 : x7.toNat ≤ 32) (h5 : x5.toNat < 64) :
     ((if x7.ult x4 = true then BitVec.ofNat 64 0 else x7 - x4) + x5).toNat =
       x7.toNat - x4.toNat + x5.toNat := by
   by_cases hc : x7.toNat < x4.toNat

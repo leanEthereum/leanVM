@@ -50,7 +50,7 @@ theorem RingWAt.of_same {x : EW} {cs : Array EW} (h : Ring.RingWAt d p x cs)
 
 theorem EqClaimAt.of_same {z : Array EW} {v : EW} (h : EqClaimAt d p z v)
     (hs : Same d d' p eqClaimBytes) : EqClaimAt d' p z v :=
-  ⟨BufEWAt.of_same h.1 hs (by decide), EWAt.of_same h.2 (hs.sub (o := 728) (k := 24) (by decide))
+  ⟨BufEWAt.of_same h.1 hs (by decide), EWAt.of_same h.2 (hs.sub (o := 776) (k := 24) (by decide))
     le_rfl⟩
 
 theorem OodAt.of_same {c : StackClaimW} (h : OodAt d p c) (hs : Same d d' p eqClaimBytes) :

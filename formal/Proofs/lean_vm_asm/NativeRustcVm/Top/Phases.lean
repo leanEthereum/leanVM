@@ -82,11 +82,11 @@ theorem readScalars_gives (n : Nat) : Gives (readScalars n) (·.size = n) :=
 
 /-! ## Phases 1, 2 and 7: the layout and the roots -/
 
-/-- **Phase 1's layout**: the bytecode's log-size, the stack's log-size and memory column `0`'s
-variable count at most `30`, no root read. -/
+/-- **Phase 1's layout**: the bytecode's log-size and memory column `0`'s variable count at most
+`30`, the stack's log-size at most `32`, no root read. -/
 theorem readAnnouncedSizes_some {n : Nat} {s s' : TState} {L : LayoutW} {rate : Nat}
     (h : (readAnnouncedSizes n).run s = some ((L, rate), s')) :
-    L.logBytecode = bitLength n - 5 ∧ L.stackLog ≤ 30 ∧ (L.placement memory0).variableCount ≤ 30 ∧
+    L.logBytecode = bitLength n - 5 ∧ L.stackLog ≤ 32 ∧ (L.placement memory0).variableCount ≤ 30 ∧
       s'.roots = s.roots := by
   have hroots := (readAnnouncedSizes_roots n).keeps _ _ _ h
   rw [NativeVm.Math.Layout.readAnnouncedSizes_run] at h

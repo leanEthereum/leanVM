@@ -122,10 +122,10 @@ public class LeanpcsTests
                 Is.EqualTo("malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"));
         }
 
-        foreach (int count in new[] { 0, 17 })
+        foreach (int count in new[] { 0, LeanPq.LeanpcsMaxClaimsPerStatement + 1 })
         {
             Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, count).ToArray()))!.Message,
-                Is.EqualTo($"a leanPCS statement takes 1 to 16 claims, got {count}"));
+                Is.EqualTo(ClaimCount(count)));
         }
         Assert.That(LeanPq.LeanpcsStatement(Enumerable.Repeat(_first.Claim, LeanPq.LeanpcsMaxClaimsPerStatement).ToArray()),
             Has.Length.EqualTo(LeanPq.LeanpcsStatementLength));
@@ -185,10 +185,13 @@ public class LeanpcsTests
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.AggregateOnly([], [], [], [], [], [tampered]))!.Message,
             Is.EqualTo("leanPCS opening proof 0 does not verify"));
 
-        var seventeen = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxClaimsPerStatement + 1).ToArray();
-        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], seventeen))!.Message,
-            Is.EqualTo("a leanPCS statement takes 1 to 16 claims, got 17"));
+        var tooMany = Enumerable.Repeat(_first, LeanPq.LeanpcsMaxClaimsPerStatement + 1).ToArray();
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], [], tooMany))!.Message,
+            Is.EqualTo(ClaimCount(tooMany.Length)));
     }
+
+    private static string ClaimCount(int count) =>
+        $"a leanPCS statement takes 1 to {LeanPq.LeanpcsMaxClaimsPerStatement} claims, got {count}";
 
     private static byte[] Flipped(byte[] bytes)
     {

@@ -361,7 +361,7 @@ guest_fn blockSelector (n : Nat) (selBits zeta1Hi idxcHi : Word) : Ex × Ex := d
 /-- pad_n(zeta[..tau]) for n = rows <= 2^tau (doc lem:suffix). The advice is the bits of n + (2^tau - 1): the complements of n's low bits, as the step reads them, then n's bit tau, set only alone. Returns the padding weight and `lead`, `rest`, which the caller checks to certify tau. -/
 guest_fn paddingWeight (tau : Nat) (rows zeta : Word) : Ex × Ex × Ex := do
   let word ← val (rows + lit (2 ^ tau - 1))
-  let bits ← B.stackBuf N_COLUMN_LOGS
+  let bits ← B.stackBuf N_TABLE_LOGS
   hint_bits bits[0:tau + 1] word 0 (tau + 1)
   let mut pad : FW := 1
   for k in [0:tau] do
@@ -442,7 +442,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
         blockOff[b_k] := blockOff[b_k - 1] * step
   -- ---- the leaf decomposition (claims pooled; bytecode Public DEFERRED) ---- Reconstruct Ṽ₀(ζ) per side and assert it equals the GKR leaf value. The committed-coordinate values ride the stream (observed, pooled); Index coordinates use the factored index MLE; and the program's whole share of a bytecode leaf, its slots being aligned with the tuple, is ONE sum over the slots of the stacked polynomial at ζ_lo, which rides the stream after the framework values and a sumcheck reduces to one evaluation, the deferred claim (doc sec:e2e-bc).
   --
-  -- Pull's blocks mirror push's (same kappas, same offsets, generator-asserted pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and Index-MLE value instead of recomputing them; its column values are mostly deduped pool reads (COORD_FRESH). The identity check against pull's own GKR claim still binds everything. Each table's padding rows: their weight on a claim at zeta[..tau], dispatched on its hinted log height tau, which this certifies: the least holding its rows, or its floor. A table is at most the stack, so tau has an arm.
+  -- Pull's blocks mirror push's (same kappas, same offsets, generator-asserted pairing) and share zeta, so each pull block REUSES its push twin's eq_hi and Index-MLE value instead of recomputing them; its column values are mostly deduped pool reads (COORD_FRESH). The identity check against pull's own GKR claim still binds everything. Each table's padding rows: their weight on a claim at zeta[..tau], dispatched on its hinted log height tau, which this certifies: the least holding its rows, or its floor. A table has at most 2^(N_TABLE_LOGS - 1) rows, so tau has an arm.
   -- Table t's selector run and its shared tables (below), sized before this function's first call.
   let sharedLen ← B.stackBuf N_TABLES
   let sharedEq ← B.stackBuf N_TABLES
@@ -458,10 +458,10 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
   let padWeight ← B.stackBuf N_TABLES
   for t_k in [0:N_TABLES] do
     let tauG := kb[2 + t_k]
-    assert log tauG < N_COLUMN_LOGS
+    assert log tauG < N_TABLE_LOGS
     let rows ← val tableRows[GEN ^ t_k]
     -- Every arm writes table t's padding weight into padWeight[t] and returns lead and rest.
-    vm_dispatch log tauG into pw = [padWeight[t_k], _, _] with tau < N_COLUMN_LOGS =>
+    vm_dispatch log tauG into pw = [padWeight[t_k], _, _] with tau < N_TABLE_LOGS =>
       paddingWeight tau (rows, zeta)
     let lead := pw[1]
     let rest := pw[2]
@@ -470,7 +470,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
       assert lead == 1
       assert rest != 0
     else
-      assert log (tauG / GEN ^ floorLog) < N_COLUMN_LOGS
+      assert log (tauG / GEN ^ floorLog) < N_TABLE_LOGS
       vm_if tauG != GEN ^ floorLog then  -- above its floor, tau is the least height holding the rows
         assert lead == 1
         assert rest != 0
@@ -494,7 +494,7 @@ guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG
       let src := arrInt BLOCK_KAPPA_SRC b_k
       let adj := arrInt BLOCK_KAPPA_ADJ b_k
       let kappaG ← val (Ex.v kb[src] * GEN ^ adj)
-      -- Every certified log is under SIZE_BITS (log_mem below COUNT_BITS, a tau below N_COLUMN_LOGS), so only an adjusted one needs bounding.
+      -- Every certified log is under SIZE_BITS (log_mem below COUNT_BITS, a tau below N_TABLE_LOGS), so only an adjusted one needs bounding.
       if src ≠ 0 ∧ adj ≠ 0 then
         assert log kappaG < SIZE_BITS
       let eqHi ← if s_k = PULL_SIDE then
@@ -1456,6 +1456,8 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
   for col in [0:N_COMMITTED_COLS] do
     let offset ← val colOffsets[GEN ^ col]
     let kappaG ← val (Ex.v kb[arrInt COL_KAPPA_SRC col] * GEN ^ (arrInt COL_KAPPA_ADJ col))
+    -- No range assert here: `certifyPlacement` and `assert log sizeSel < LIG_N_LOG_SIZES` bound every column's log by
+    -- the largest stack log less one, below `N_COLUMN_LOGS`
     vm_dispatch log kappaG into [selectors[col]] with
       arm < N_COLUMN_LOGS => columnSelector arm (offset, selEq, selG)
   let mut innerSum := innerTotal

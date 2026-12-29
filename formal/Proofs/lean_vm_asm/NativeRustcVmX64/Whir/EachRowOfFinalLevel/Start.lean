@@ -111,7 +111,7 @@ theorem branch {ds : List Directive} {i : Nat} {T : SState} {c : SBool} {l : Lab
 
 /-- At the loop head, a live query has its byte offset in R14; exhaustion returns success. -/
 theorem start (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hi : Iter rows mu m0 j m)
-    (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → reg m' .r14 = qBytes j → reg m' .r15 = loc m0 1936 →
+    (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → reg m' .r14 = qBytes j → reg m' .r15 = loc m0 1952 →
       j < (qsOf m0).size → Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b3Offset)⟩) :
     Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have hex : exec b2 frameS = some (after b2 frameS,
@@ -121,7 +121,7 @@ theorem start (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k) (hi : It
   have hl' : Low m0 st.data.dmem := hd.symm ▸ hi.low
   have h14 : reg st.data .r14 = qBytes j :=
     (rv hm (r := .r14) (v := .reg .rax) (by rw [after_eq run_b2]; rfl)).trans hi.rax
-  have h15 : reg st.data .r15 = loc m0 1936 :=
+  have h15 : reg st.data .r15 = loc m0 1952 :=
     (rv hm (r := .r15) (v := .reg .r15) (by rw [after_eq run_b2]; rfl)).trans hi.r15
   have he : (EnvF m0 m [] 0).load 0 8 8 = qBytes (reg m0 .rdx).toNat :=
     NativeRustcVmX64.Arrays.load_word (hi.low (8, qBytes (reg m0 .rdx).toNat) (by simp))

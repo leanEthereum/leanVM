@@ -101,7 +101,7 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 /-! ## The facts -/
 
 /-- **The stack's facts** (the layout: the program, the memory and the stack's columns): where
-the verifier accepts, the announced stack is from `2^16` to `2^30`, the program and an extracted
+the verifier accepts, the announced stack is from `2^16` to `2^32`, the program and an extracted
 execution's memory fit in it. -/
 structure StackFacts : Prop where
   stackLog_le : ∀ prog input π, Accepts prog input π →

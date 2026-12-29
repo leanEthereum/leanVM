@@ -49,9 +49,9 @@ theorem vec_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subspa
       (fun s ↦ (VInv m0 (j + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset)) ∨
         (VDone m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b6Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b5Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hI := hV.init
   have hmu := hI.hmu
   have hj := hV.hj
@@ -192,9 +192,9 @@ theorem tail_step (hp : Placed code k) {m0 : MachineData} (hS : StackOk m0 subsp
       (fun s ↦ (TInv m0 (i + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset)) ∨
         (Init m0 (muOf m0) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b9Offset)))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceTable.b8Offset)⟩ := by
-  have hF : 864 ≤ subspaceTableStack := by decide
+  have hF : 912 ≤ subspaceTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
-  have hfb : (fbOf m0).toNat + 864 ≤ 2 ^ 64 := hfnw
+  have hfb : (fbOf m0).toNat + 912 ≤ 2 ^ 64 := hfnw
   have hI := hT.init
   have hmu := hI.hmu
   have hi := hT.hi

@@ -44,11 +44,11 @@ theorem forall₂_sum_le : ∀ {l l' : List ℕ}, List.Forall₂ (· ≤ ·) l l
     simp only [List.sum_cons]; exact Nat.add_le_add h (forall₂_sum_le hs)
 
 /-- `squeeze_point_from`'s arm at the stack log `μ`. -/
-theorem spfName_getD {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) : spfName μ = squeezeNames.getD (μ - 20) 0 := by
+theorem spfName_getD {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) : spfName μ = squeezeNames.getD (μ - 20) 0 := by
   interval_cases μ <;> rfl
 
 /-- **The honest callees' names are `vsNames`.** -/
-theorem vs_namesA_eq {μ : ℕ} (r : ℕ) (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
+theorem vs_namesA_eq {μ : ℕ} (r : ℕ) (h1 : 20 ≤ μ) (h2 : μ ≤ 32) :
     vsNamesA μ fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName μ)
       fn_idx% «check_opening_terminal» = vsNames μ r := by
   simp only [vsNamesA, vsNames, spfName_getD h1 h2]
@@ -82,7 +82,7 @@ theorem vsPsE_le {P : ℕ → Reader → Tree → Prop} (rd : Reader)
     .cons T <| .cons T <| .cons T <| .cons hP12 <| .cons hP13 .nil
 
 /-- **A flat node of the honest callees is a `vsTsAny` node.** -/
-theorem vs_tsAny_of {P : ℕ → Reader → Tree → Prop} {rd : Reader} {t : Tree} (h1 : 20 ≤ μ) (h2 : μ ≤ 30)
+theorem vs_tsAny_of {P : ℕ → Reader → Tree → Prop} {rd : Reader} {t : Tree} (h1 : 20 ≤ μ) (h2 : μ ≤ 32)
     (hb3 : b 3 ≤ fs fn_idx% «certify_placement» + Tables.cpSizes.sum)
     (hb7 : b 7 ≤ Tables.vtMax fs W.vt) (hb10 : b 10 ≤ Bvk) (hb12 : b 12 ≤ osBosAt fs W.Bnd μ)
     (hb13 : b 13 ≤ termBound fs W.Beqc W.K15 W.Bcs W.Brs)

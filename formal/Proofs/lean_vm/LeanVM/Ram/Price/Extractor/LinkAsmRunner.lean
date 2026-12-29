@@ -775,10 +775,10 @@ theorem haltLoopD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Table
 
 /-- What the run's price needs of the layout: `buildLayoutLite`'s facts (sizes at most `2^30`,
 six tables, every offset below `2^48`, the `KECCAK` rows within its height), the step cap at
-most `2^30`. -/
+most `2^32`. -/
 structure RunShape (lay : LayoutLite) : Prop where
   facts : LayoutFacts lay
-  steps : stepCapLite lay ≤ 2 ^ 30
+  steps : stepCapLite lay ≤ 2 ^ 32
 
 theorem RunShape.memory {lay : LayoutLite} (hs : RunShape lay) : lay.logMemory ≤ 30 :=
   hs.facts.logMemory_le
@@ -980,9 +980,9 @@ theorem runShape_of_decSizesL {prog : LeanIsaProgram}
     {h : List LeanVM.Protocol.EndToEnd.Sound.EvP} {lay : LayoutLite} {ρ : ℕ}
     (hd : decSizesL (bytecodeWordsF prog) h = some (lay, ρ)) :
     RunShape lay ∧ stepCapLite lay ≤ 2 ^ lay.stackLog ∧ lay.logMemory ≤ lay.stackLog ∧
-      prog.logSize ≤ lay.stackLog ∧ lay.stackLog ≤ 30 := by
-  obtain ⟨lm, rows, hb, -, h30⟩ := built_of_decSizesL hd
-  have h30' : lay.stackLog ≤ 30 := h30
+      prog.logSize ≤ lay.stackLog ∧ lay.stackLog ≤ 32 := by
+  obtain ⟨lm, rows, hb, -, h32⟩ := built_of_decSizesL hd
+  have h32' : lay.stackLog ≤ 32 := h32
   obtain ⟨hf, hl⟩ := buildLayoutLite_facts hb
   have hS := stepCapLite_le_stack hb
   have hκ := logMemory_lt_stackLog hb
@@ -992,7 +992,7 @@ theorem runShape_of_decSizesL {prog : LeanIsaProgram}
     have := Option.some.inj hl
     simp only [LeanVM.Protocol.Verifier.busBits] at this
     omega
-  refine ⟨⟨hf, hS.trans (Nat.pow_le_pow_right (by omega) h30')⟩, hS, hκ.le, by omega, h30'⟩
+  refine ⟨⟨hf, hS.trans (Nat.pow_le_pow_right (by omega) h32')⟩, hS, hκ.le, by omega, h32'⟩
 
 open LeanVM.Extraction.AS in
 /-- **The run after the sizes' check**, from empty address tables: within `2795000` per stack

@@ -28,11 +28,11 @@ open NativeVm.Model LeanVM.Parameters NativeRustcVm.Whir NativeVm.Math NativeRus
 @[expose] public section
 
 /-- The level count of a `μ`-variable stack. -/
-def nOf (μ : Nat) : Nat := if μ < 20 then 3 else if μ < 24 then 4 else if μ < 28 then 5 else 6
+def nOf (μ : Nat) : Nat := if μ < 20 then 3 else if μ < 24 then 4 else if μ < 28 then 5 else if μ < 32 then 6 else 7
 
 /-- `QUERY_TABLE`'s `i`th query count of the entry `(r - 1, μ - 16)`. -/
 def qAt (μ r i : Nat) : Nat :=
-  Data.queryTable.flatten.flatten.getD (90 * (r - 1) + 6 * (μ - 16) + i) 0
+  Data.queryTable.flatten.flatten.getD (119 * (r - 1) + 7 * (μ - 16) + i) 0
 
 /-- Level `i`'s fold. -/
 def foldAt (i : Nat) : Nat := if i = 0 then 6 else 4
@@ -55,16 +55,16 @@ end
 
 public section
 
-theorem ladder_table : ∀ μ < 31, ∀ r < 5, Whir.Admissible μ r →
+theorem ladder_table : ∀ μ < 33, ∀ r < 5, Whir.Admissible μ r →
     Whir.ladder μ r = some (ladderW μ r) := by
   decide +kernel
 
-theorem queries_le : ∀ j < 360, Data.queryTable.flatten.flatten.getD j 0 ≤ queryCap := by
+theorem queries_le : ∀ j < 476, Data.queryTable.flatten.flatten.getD j 0 ≤ queryCap := by
   decide +kernel
 
-theorem length_table : Data.queryTable.flatten.flatten.length = 360 := by decide +kernel
+theorem length_table : Data.queryTable.flatten.flatten.length = 476 := by decide +kernel
 
-theorem admissible_iff {μ r : Nat} : Whir.Admissible μ r ↔ 16 ≤ μ ∧ μ ≤ 30 ∧ 1 ≤ r ∧ r ≤ 4 :=
+theorem admissible_iff {μ r : Nat} : Whir.Admissible μ r ↔ 16 ≤ μ ∧ μ ≤ 32 ∧ 1 ≤ r ∧ r ≤ 4 :=
   Iff.rfl
 
 theorem ladder_eq {μ r : Nat} (h : Whir.Admissible μ r) :
@@ -77,12 +77,12 @@ theorem ladder_none {μ r : Nat} (h : ¬Whir.Admissible μ r) : Whir.ladder μ r
 
 theorem qAt_le (μ r i : Nat) : qAt μ r i ≤ queryCap := by
   unfold qAt
-  rcases Nat.lt_or_ge (90 * (r - 1) + 6 * (μ - 16) + i) 360 with h | h
+  rcases Nat.lt_or_ge (119 * (r - 1) + 7 * (μ - 16) + i) 476 with h | h
   · exact queries_le _ h
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_table]; exact h)]
     simp
 
-theorem nOf_le (μ : Nat) : 3 ≤ nOf μ ∧ nOf μ ≤ 6 := by
+theorem nOf_le (μ : Nat) : 3 ≤ nOf μ ∧ nOf μ ≤ 7 := by
   unfold nOf; split_ifs <;> omega
 
 theorem length_ladderW (μ r : Nat) : (ladderW μ r).length = nOf μ := by
@@ -100,7 +100,7 @@ theorem alphasAt_succ (k : Nat) : alphasAt k + foldAt k = alphasAt (k + 1) := by
   unfold alphasAt foldAt; split_ifs <;> omega
 
 /-- The variables left at the final level `nOf μ - 1`, after its fold rounds: at most `5`. -/
-theorem mu_final {μ : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 30) : μ - alphasAt (nOf μ) ≤ 5 := by
+theorem mu_final {μ : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 32) : μ - alphasAt (nOf μ) ≤ 5 := by
   have h3 := (nOf_le μ).1
   unfold alphasAt
   simp only [show ¬nOf μ = 0 by omega, ↓reduceIte]
@@ -108,7 +108,7 @@ theorem mu_final {μ : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 30) : μ - alphasAt (n
   split_ifs <;> omega
 
 /-- The ladder never folds more variables than the current message has. -/
-theorem alphas_le {μ k : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 30) (hk : k + 1 ≤ nOf μ) :
+theorem alphas_le {μ k : Nat} (h16 : 16 ≤ μ) (h : μ ≤ 32) (hk : k + 1 ≤ nOf μ) :
     alphasAt (k + 1) ≤ μ := by
   unfold alphasAt nOf at *
   split_ifs at * <;> omega

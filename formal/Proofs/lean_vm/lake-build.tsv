@@ -1,7 +1,8 @@
 # module	wall s	cpu s	peak rss MB	peak anon MB	instructions G
 LeanVM.Guest.B1.Digest.CaLoop	20.0	20.0	4200	3200	90.0
 LeanVM.Guest.B1.Digest.MonoLoop	20.0	20.0	4100	3100	90.0
-LeanVM.Guest.B1.Fs.SqueezePoint	320.0	320.0	4100	3100	1320.0
+LeanVM.Guest.B1.Fs.SqueezePointHi	150.0	150.0	3000	1900	700.0
+LeanVM.Guest.B1.Fs.SqueezePointLo	140.0	140.0	3000	1900	620.0
 LeanVM.Guest.B1.Gkr.GlLayerV	100.0	100.0	2500	1600	370.0
 LeanVM.Guest.B1.Sig.PlacedZeroFns	40.0	40.0	6000	5000	190.0
 LeanVM.Guest.B1.Sig.PlacedZeroK.NmL	60.0	60.0	4100	3000	250.0

@@ -68,9 +68,9 @@ private theorem rootRegion (h : QueryOpeningsPre a s Q m0) (hi : m0.regs.X2.toNa
     Mapped m0.dmem (rootBase m0) 440 ∧ NoWrap (rootBase m0) 440 ∧
       Apart (fb m0) frameBytes (rootBase m0) 440 := by
   have ht := (pre_tstate h).footprint.1
-  have hcnt : s.roots.size ≤ 6 := (pre_tstate h).roots_le
-  have hsub : 56 * m0.regs.X2.toNat + 440 ≤ 728 := by omega
-  have hn : (transcript m0).toNat + 728 ≤ 2 ^ 64 := ht.2
+  have hcnt : s.roots.size ≤ 7 := (pre_tstate h).roots_le
+  have hsub : 56 * m0.regs.X2.toNat + 440 ≤ 784 := by omega
+  have hn : (transcript m0).toNat + 784 ≤ 2 ^ 64 := ht.2
   have hb : (rootBase m0).toNat = (transcript m0).toNat + 56 * m0.regs.X2.toNat :=
     toNat_off (by omega)
   have hf := frame_toNat h.1.2.1 frame_le
@@ -79,7 +79,7 @@ private theorem rootRegion (h : QueryOpeningsPre a s Q m0) (hi : m0.regs.X2.toNa
     frame_toNat hsp le_rfl
   have ha := (pre_state_ok h).1
   refine ⟨NativeRustcVm.Mapped.sub ht.1 hsub, by show _ ≤ _; rw [hb]; omega, ?_⟩
-  change (transcript m0).toNat + 728 ≤ (stackBelow m0 queryOpeningsStack).toNat ∨
+  change (transcript m0).toNat + 784 ≤ (stackBelow m0 queryOpeningsStack).toNat ∨
     (stackBelow m0 queryOpeningsStack).toNat + queryOpeningsStack ≤ (transcript m0).toNat at ha
   rw [hs] at ha
   change _ ∨ _
@@ -368,16 +368,16 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
         st.pc = Host.addrOf (k + b11Offset) ∧ Q.size = 0) →
       Eventually (step1 Host.exe) (Fin a s Q m0) st) :
     Eventually (step1 Host.exe) (Fin a s Q m0) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
-  let E := Env.ofMachine m0 [(transcript m0, 728)]
+  let E := Env.ofMachine m0 [(transcript m0, 784)]
   have ht := pre_tstate h
-  have hn : s.roots.size ≤ 6 := ht.roots_le
+  have hn : s.roots.size ≤ 7 := ht.roots_le
   have hN := u64Nat (n := s.roots.size) (by omega)
   have hwf : E.WF := Env.wf_of ⟨⟨ht.footprint.1.1, ht.footprint.1.2⟩, trivial⟩
     (List.pairwise_singleton _ _)
   have hm : Match E checkRootS m0 :=
     match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
       ⟨by change (transcript m0) = transcript m0 + BitVec.ofInt 64 0; simp, trivial⟩ trivial trivial trivial
-  have hl : E.load 0 720 8 = s.roots.size.toUInt64.toBitVec :=
+  have hl : E.load 0 776 8 = s.roots.size.toUInt64.toBitVec :=
     NativeRustcVmArm.Top.load_wordAt (env := E) (r := 0) ht.n_roots
   refine exec_at (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf rfl hm fun st1 hm1 hc ↦ ?_
   have hx : st1.data.regs.X8.toNat = s.roots.size :=
@@ -395,18 +395,18 @@ theorem entry_spec (hp : Placed code k) (h : QueryOpeningsPre a s Q m0)
       have he := hk r hr h1
       rw [after_eq run_b0] at he
       exact UInt64.toBitVec_inj.mp (hm1.regs r _ he)
-  have he6 : s.roots.size.toUInt64.toBitVec = (6 : BitVec 64) ↔ s.roots.size = 6 := by
+  have he7 : s.roots.size.toUInt64.toBitVec = (7 : BitVec 64) ↔ s.roots.size = 7 := by
     rw [← BitVec.toNat_inj, UInt64.toNat_toBitVec, hN]; rfl
   have hpc1 : st1.pc = Host.addrOf (k + b1Offset) := by
     simp only [PcOk, SBool.eval, CmpOp.apply, low_W64, Sym.eval, hl, BitVec.ult, UInt64.toNat_toBitVec,
       hN, Nat.add_assoc, b0_next] at hc
-    change st1.pc = if (!decide (s.roots.size < 6) &&
-      !(s.roots.size.toUInt64.toBitVec == (6 : BitVec 64))) = true then Labels.label label_8
+    change st1.pc = if (!decide (s.roots.size < 7) &&
+      !(s.roots.size.toUInt64.toBitVec == (7 : BitVec 64))) = true then Labels.label label_8
       else Host.addrOf (k + b1Offset) at hc
-    by_cases e : s.roots.size = 6
-    · have hEq := he6.mpr e
+    by_cases e : s.roots.size = 7
+    · have hEq := he7.mpr e
       simpa [hEq] using hc
-    · have hlt : s.roots.size < 6 := by omega
+    · have hlt : s.roots.size < 7 := by omega
       simpa [hlt] using hc
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 (Env.wf_nil _) hpc1
     (match_nil _) fun st2 hm2 hc2 ↦ ?_

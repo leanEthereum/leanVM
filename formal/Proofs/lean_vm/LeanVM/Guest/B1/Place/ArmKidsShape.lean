@@ -118,6 +118,7 @@ theorem lvK_B_length (σ : Val) (c : OsCfg) (l : ℕ) (lv : OsLv) (s : OsSt) :
   unfold lvIzF
   split_ifs <;> rfl
 
+set_option maxRecDepth 8192 in
 /-- A level's `level_positions` frame. -/
 theorem lvK_sq {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (l : ℕ)
     (s : OsSt) : CallOk (osCfgR m ri) (lvK σ (osCfgR m ri) l (osLvA (osCfgR m ri) l) s).sq (.lp l) := by
@@ -125,6 +126,7 @@ theorem lvK_sq {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK
   exact callOk_mk (selName_rate hri hR l osPositionsName) (by simp [osPosCall, OsKidK.sig])
     (by simp [osPosCall, OsKidK.nr])
 
+set_option maxRecDepth 8192 in
 /-- A level's frames after its positions: at a non-final level `is_zero` of `λ`, then `level_queries`. -/
 theorem lvK_B {σ : Val} {m ri : ℕ} (hri : ri < 4) (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (l : ℕ)
     (s : OsSt) :
@@ -289,7 +291,7 @@ theorem osKidKs_eq (c : OsCfg) : osKidKs c = [.asg 0, .asg 1] ++ ((List.range c.
   rfl
 
 /-- The body's dispatches are on the rate's selector, four arms each. -/
-theorem body_dispOk {σ : Val} {m ri : ℕ} (hm : m < 11) (hri : ri < 4)
+theorem body_dispOk {σ : Val} {m ri : ℕ} (hm : m < 13) (hri : ri < 4)
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) : ∀ s ∈ osBodyA (osCfgR m ri), DispOk σ s := by
   obtain ⟨hBall, -⟩ := armBody_ok ri hm
   intro s hs
@@ -308,7 +310,7 @@ theorem body_dispOk {σ : Val} {m ri : ℕ} (hm : m < 11) (hri : ri < 4)
   | .ret _, _ => trivial
 
 /-- **The body's frames are its calls' kinds'**, at a valuation on the rate's selector. -/
-theorem body_calls {σ : Val} {m ri : ℕ} (hm : m < 11) (hri : ri < 4)
+theorem body_calls {σ : Val} {m ri : ℕ} (hm : m < 13) (hri : ri < 4)
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) :
     List.Forall₂ (CallOk (osCfgR m ri)) (((osBodyA (osCfgR m ri)).filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
       (osKidKs (osCfgR m ri)) := by
@@ -321,7 +323,7 @@ theorem body_calls {σ : Val} {m ri : ℕ} (hm : m < 11) (hri : ri < 4)
     (List.rel_append (tail_calls σ _) (fin_calls σ (by omega))))
 
 /-- **A call kind's callee is the arm's.** -/
-theorem kind_name_mem {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {K : OsKidK} (hK : K ∈ osKidKs (osCfgR m ri)) :
+theorem kind_name_mem {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {K : OsKidK} (hK : K ∈ osKidKs (osCfgR m ri)) :
     K.f (osCfgR m ri) ∈ osCalleeNames (osCfgR m ri) := by
   obtain ⟨c', hc', hok⟩ := List.forall₂_mem_right (body_calls (σ := σRate ri) hm hri rfl) K hK
   rw [← hok.2.1]
@@ -479,7 +481,7 @@ theorem sum_forall₂ {α β : Type} {R : α → β → Prop} {F : α → ℕ} {
   | _, _, .cons h hs => by simp [hFG _ _ h, sum_forall₂ hFG hs]
 
 /-- **The callees within the arm's bound.** -/
-theorem arm_kidsBound {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
+theorem arm_kidsBound {Bk : FnId → ℕ} {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {name : FnId}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (fp : ℕ) :
     fs name + (osSizesL (osCfgR m ri)).sum +

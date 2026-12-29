@@ -353,6 +353,10 @@ fn leanpcsOpeningProofs() ![2]lpq.LeanpcsOpenedClaim {
     return opening_proofs;
 }
 
+fn claimCount(comptime count: usize) []const u8 {
+    return std.fmt.comptimePrint("a leanPCS statement takes 1 to {d} claims, got {d}", .{ lpq.leanpcs_max_claims_per_statement, count });
+}
+
 /// `result` fails with `expected`, and the native message is `text`.
 fn expectNative(expected: anyerror, text: []const u8, result: anytype) !void {
     try std.testing.expectError(expected, result);
@@ -447,9 +451,10 @@ test "leanPCS rejects wrong inputs" {
         try expectNative(error.NativeFailure, malformed, lpq.leanpcsStatement(&.{claim}));
     }
 
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 0", lpq.leanpcsStatement(&.{}));
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.leanpcsStatement(&([_][]const u8{c1} ** 17)));
-    _ = try lpq.leanpcsStatement(&([_][]const u8{c1} ** lpq.leanpcs_max_claims_per_statement));
+    const max = lpq.leanpcs_max_claims_per_statement;
+    try expectNative(error.NativeFailure, claimCount(0), lpq.leanpcsStatement(&.{}));
+    try expectNative(error.NativeFailure, claimCount(max + 1), lpq.leanpcsStatement(&([_][]const u8{c1} ** (max + 1))));
+    _ = try lpq.leanpcsStatement(&([_][]const u8{c1} ** max));
 }
 
 test "aggregates leanPCS opening proofs" {
@@ -527,6 +532,6 @@ test "refuses leanPCS opening proofs before proving" {
     const bad: lpq.LeanpcsOpenedClaim = .{ .claim = first.claim, .opening_proof = tampered };
 
     try expectNative(error.NativeFailure, "leanPCS opening proof 2 does not verify", lpq.Aggregate.create(&.{}, &.{}, &.{}, &.{ first, second, bad }));
-    const seventeen = [_]lpq.LeanpcsOpenedClaim{first} ** 17;
-    try expectNative(error.NativeFailure, "a leanPCS statement takes 1 to 16 claims, got 17", lpq.Aggregate.create(&.{}, &.{}, &.{}, &seventeen));
+    const too_many_openings = [_]lpq.LeanpcsOpenedClaim{first} ** (lpq.leanpcs_max_claims_per_statement + 1);
+    try expectNative(error.NativeFailure, claimCount(too_many_openings.len), lpq.Aggregate.create(&.{}, &.{}, &.{}, &too_many_openings));
 }

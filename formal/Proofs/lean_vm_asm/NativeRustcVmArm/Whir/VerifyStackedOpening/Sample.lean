@@ -75,7 +75,7 @@ private theorem sample_call
     (hmem : S.mem = []) (hsp : S.sp = frameS.sp)
     (he0 : S.reg .X0 = some (.ptr 0 56)) (he1 : S.reg .X1 = some (.reg .X20))
     (hsaved : ∀ r, calleeSaved r = true → S.reg r = some (.reg r))
-    (hpc : ∀ st', PcOk (Env.ofMachine st [(base m0 560, 560)]) x
+    (hpc : ∀ st', PcOk (Env.ofMachine st [(base m0 608, 608)]) x
       (Host.addrOf (j + b.length)) st' →
       st'.pc = Labels.label NativeRustcVmArm.Vm.SpongeWSqueeze.entryLabel ∧ retOf st'.data = next)
     (cont : ∀ st', Sampled a s m0 st st' → Eventually (step1 Host.exe) R ⟨st', next⟩) :

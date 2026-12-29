@@ -226,7 +226,7 @@ theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 210) {c : 
 
 theorem buildLayout_ok {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ} {layout : Layout}
     (h : buildLayout bytecode logMemory tableRows = some layout) : LayoutOk layout := by
-  unfold buildLayout minLogMem maxLogMem at h
+  unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h
   split at h
   · cases h
   · split_ifs at h with hc

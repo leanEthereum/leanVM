@@ -135,8 +135,8 @@ pub enum Error {
     #[error("this leanPCS commitment is already opened")]
     LeanpcsOpened,
 
-    /// A leanPCS statement was asked for over no claim or more than 16.
-    #[error("a leanPCS statement takes 1 to 16 claims, got {count}")]
+    /// A leanPCS statement was asked for over no claim or more than 64.
+    #[error("a leanPCS statement takes 1 to 64 claims, got {count}")]
     LeanpcsClaimCount {
         /// The number of claims supplied.
         count: usize,

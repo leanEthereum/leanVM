@@ -507,7 +507,7 @@ theorem skCommitStack_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) (lanes : ℕ)
     skCommitStack.c0.price μ ρ lanes ≤ 81000 := by
   obtain ⟨-, -, cfg, hcfg, -, -, hsm, -, -⟩ := ladder_facts h
   have := ladder_le h
-  have hμ : μ ≤ 30 := h.2.1
+  have hμ : μ ≤ 32 := h.2.1
   rw [skCommitStack.c0.price_eq, hcfg]
   rcases cfg with _ | ⟨l, rest⟩
   · simp only []; kit_omega [dec_atoms]
@@ -521,16 +521,16 @@ theorem skCommitStack_length (μ ρ lanes : ℕ) : (skCommitStack μ ρ lanes).l
   unfold skCommitStack; split <;> simp
 
 /-- The opening's skeleton. -/
-theorem skWhir_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : skWhir.c0.price μ ρ ≤ 7000000 := by
+theorem skWhir_le {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : skWhir.c0.price μ ρ ≤ 8000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts h
   have := ladder_le h
-  have hμ : μ ≤ 30 := h.2.1
+  have hμ : μ ≤ 32 := h.2.1
   have := skLevels_le (logN := μ) (by omega) 0 0 cfg hsm (by omega) (by omega) (by omega)
   rw [skWhir.c0.price_eq, hcfg]
   simp only []
   kit_omega [dec_atoms]
 
-theorem skWhir_length {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : (skWhir μ ρ).length ≤ 2400 := by
+theorem skWhir_length {μ ρ : ℕ} (h : Whir.Admissible μ ρ) : (skWhir μ ρ).length ≤ 2800 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts h
   have := skLevels_length (logN := μ) (by have := h.2.1; unfold Whir.maxLogStack at this; omega)
     0 0 cfg hsm (by omega)
@@ -908,7 +908,7 @@ end Leaves
 
 /-! ## The admitted shapes -/
 
-/-- The shapes the sizes' check admits: a stack of `2^16` to `2^30`, a rate exponent of `1` to
+/-- The shapes the sizes' check admits: a stack of `2^16` to `2^32`, a rate exponent of `1` to
 `4`, a memory, a program and six tables of at most `2^30`, at most `64` committed lanes. -/
 structure LayOK (lay : LeanVM.Extraction.Fast.LayoutLite) (ρ : ℕ) : Prop where
   adm : LeanVM.Parameters.Whir.Admissible lay.stackLog ρ
@@ -966,7 +966,7 @@ open LeanVM.Extraction.AS LeanVM.Extraction.Fast
 /-- The body's skeleton's parts' prices and lengths, on an admitted shape. -/
 theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     skCommitStack.c0.price lay.stackLog ρ lay.stackLanes ≤ 81000 ∧
-      skOod.c0.price lay.stackLog ≤ 24000 ∧
+      skOod.c0.price lay.stackLog ≤ 26000 ∧
       LeanVM.Extraction.AS.pushDepthL.c0.price lay.logMemory lay.logBytecode
         lay.tableLogHeights ≤ 104000000 ∧
       skBus.c0.price (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ≤
@@ -975,14 +975,14 @@ theorem body_parts {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
       kLen.c0.price lay.tableLogHeights ≤ 10000 ∧
       skReduction.c0.price (kLen lay.tableLogHeights) ≤ 41000000 ∧
       op .multiply 2 ringMapWidth + List.replicate.c0.price (2 * ringMapWidth) Op.sample ≤ 20000 ∧
-      skWhir.c0.price lay.stackLog ρ ≤ 7000000 ∧
+      skWhir.c0.price lay.stackLog ρ ≤ 8000000 ∧
       (skCommitStack lay.stackLog ρ lay.stackLanes).length ≤ 1 ∧
-      (skOod lay.stackLog).length ≤ 32 ∧
+      (skOod lay.stackLog).length ≤ 34 ∧
       (skBus (pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights)).length ≤ 19100 ∧
       (skTablePhaseL lay.tableLogHeights).length ≤ 437 ∧
       (skKeccak (kLen lay.tableLogHeights)).length ≤ 7000 ∧ skRing.length ≤ 17 ∧
-      (skWhir lay.stackLog ρ).length ≤ 2400 := by
-  have hμ : lay.stackLog ≤ 30 := h.adm.2.1
+      (skWhir lay.stackLog ρ).length ≤ 2800 := by
+  have hμ : lay.stackLog ≤ 32 := h.adm.2.1
   have hd := pushDepthL_le h.mem h.code h.heights h.len
   have hk := kLen_le h.heights
   have := skOod_le (μ := lay.stackLog) (by omega)
@@ -1097,7 +1097,7 @@ last. -/
 theorem commitShapes_skBodyL_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     (commitShapes (skBodyL lay ρ)).length ≤ 64 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -⟩ := ladder_facts h.adm
-  have hw : (commitShapes (skWhir lay.stackLog ρ)).length ≤ 6 := by
+  have hw : (commitShapes (skWhir lay.stackLog ρ)).length ≤ 7 := by
     rw [skWhir, hcfg]; exact (cs_skLevels _ _ _ _).trans hlen
   have hc : (commitShapes (skCommitStack lay.stackLog ρ lay.stackLanes)).length ≤ 1 := by
     unfold skCommitStack; split <;> simp
@@ -1179,7 +1179,7 @@ theorem qs_skLevels (N : ℕ) : ∀ (i A : ℕ) (levels : List Whir.Level), Leve
 /-- **The body's openings**: at most six, each of one of the first roots, at most `256`
 positions of at most `64` bits. -/
 theorem queryShapes_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
-    (queryShapes (skBodyL lay ρ)).length ≤ 6 ∧
+    (queryShapes (skBodyL lay ρ)).length ≤ 7 ∧
       ∀ q ∈ queryShapes (skBodyL lay ρ), q.1 ≤ 64 ∧ q.2.1 ≤ 64 ∧ q.2.2 ≤ 256 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, -, -⟩ := ladder_facts h.adm
   obtain ⟨hl, hq⟩ := qs_skLevels lay.stackLog 0 0 cfg hsm
@@ -1308,7 +1308,7 @@ theorem readScalars_le (l : List EvP) {k : ℕ} (hk : l.length ≤ k) :
 /-- The cut levels' trace, on small shapes ending at a residual of at most `2^5`. -/
 theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
     (levels : List Whir.Level) (h : List EvP), LevelsSmall levels →
-      index + levels.length ≤ 64 → levels.length ≤ 6 →
+      index + levels.length ≤ 64 → levels.length ≤ 7 →
       A + (levels.map (·.fold)).sum ≤ 64 → logN - (A + (levels.map (·.fold)).sum) ≤ 5 →
       decLevelsP.c0.price logN index A levels h ≤ 20000000 * levels.length + 5000000
   | _, _, [], _, _, _, _, _, _ => by
@@ -1392,12 +1392,12 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
       (h.drop (skFolds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
     have := (drop_le (skMidTail logN index (A + l.fold) l n).length
       (h.drop (skFolds l.fold).length) (by omega)).trans (loop_mono (n' := 340) hml le_rfl)
-    have hL : (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length ≤ 2000 := by omega
+    have hL : (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length ≤ 2400 := by omega
     have := (length_le (skLevels logN (index + 1) (A + l.fold) (n :: rest)) (by omega)).trans
-      (loop_mono (n' := 2000) hL le_rfl)
+      (loop_mono (n' := 2400) hL le_rfl)
     have := (take_le (skLevels logN (index + 1) (A + l.fold) (n :: rest)).length
       ((h.drop (skFolds l.fold).length).drop (skMidTail logN index (A + l.fold) l n).length)
-      (by omega)).trans (loop_mono (n' := 2000) hL le_rfl)
+      (by omega)).trans (loop_mono (n' := 2400) hL le_rfl)
     rw [decLevelsP.c0.price_eq]
     simp only [List.length_cons, show rest.length + 1 < rest.length + 1 + 1 by omega,
       ↓reduceIte, loop_eq] at *
@@ -1417,9 +1417,9 @@ theorem decLevelsP_le {logN : ℕ} (hN : logN ≤ 64) : ∀ (index A : ℕ)
 
 /-- The cut opening's trace, at an admissible stack and rate. -/
 theorem decWhirCutP_le {μ ρ : ℕ} (hadm : Whir.Admissible μ ρ) (h : List EvP) :
-    decWhirCutP.c0.price μ ρ h ≤ 130000000 := by
+    decWhirCutP.c0.price μ ρ h ≤ 150000000 := by
   obtain ⟨-, -, cfg, hcfg, hlen, -, hsm, hsum, hres⟩ := ladder_facts hadm
-  have hμ : μ ≤ 30 := hadm.2.1
+  have hμ : μ ≤ 32 := hadm.2.1
   have := ladder_le hadm
   have := decLevelsP_le (logN := μ) (by omega) 0 0 cfg h hsm (by omega) hlen (by omega) (by omega)
   rw [decWhirCutP.c0.price_eq, hcfg, Option.bind.c0.price_eq]
@@ -1427,9 +1427,9 @@ theorem decWhirCutP_le {μ ρ : ℕ} (hadm : Whir.Admissible μ ρ) (h : List Ev
   rw [decWhirCutP.c0.lam0.price_eq]
   kit_omega [dec_atoms]
 
-/-- **The body's decoder**, on an admitted shape: within `2^28.7`, whatever the history. -/
+/-- **The body's decoder**, on an admitted shape: within `2^28.9`, whatever the history. -/
 theorem decBodyL_price_le {lay : LayoutLite} {ρ : ℕ} (hok : LayOK lay ρ) (h : List EvP) :
-    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h ≤ 480000000 := by
+    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h ≤ 500000000 := by
   have := skBodyHeadL_price_le hok
   have hl := skBodyHeadL_length_le hok
   have := (length_le (skBodyHeadL lay ρ) (by omega)).trans (loop_mono (n' := 2 ^ 15) hl le_rfl)
@@ -1917,7 +1917,7 @@ theorem skBodyL_price_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (la
 
 theorem decBodyL_price_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (lay, ρ))
     (h' : List LeanVM.Protocol.EndToEnd.Sound.EvP) :
-    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h' ≤ 480000000 :=
+    LeanVM.Ram.Extractor.decBodyLC.price lay ρ h' ≤ 500000000 :=
   decBodyL_price_le (layOK_of_decSizesL hd) h'
 
 theorem skBodyL_length_le_of (hd : LeanVM.Extraction.AS.decSizesL bc h = some (lay, ρ)) :

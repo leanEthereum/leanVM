@@ -117,7 +117,7 @@ theorem vt_kidsBound {κ : ℕ} {H : VtHonest} {B : VtBases} {S₀ : KeccakState
   simp only [kidsDBound, VtKidsIn.loopK, VtKidsIn.epcK, ↓reduceIte, List.headD_cons, List.tail_cons]
   by_cases hn : 0 < O.D.n <;> simp [hn] <;> omega
 
-theorem VtHonest.sizes_sum_le (H : VtHonest) (hμ : H.μ < 32) : H.sizes.sum ≤ 4190 + H.μ := by
+theorem VtHonest.sizes_sum_le (H : VtHonest) (hμ : H.μ < 33) : H.sizes.sum ≤ 4190 + H.μ := by
   simp only [VtHonest.sizes, VtHonest.shSizes, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl,
     List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, List.append_nil,
     List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate, smul_eq_mul]
@@ -140,7 +140,7 @@ arguments `args`, its returns and returned run `vtOut`, by a tree within `vtWeig
 opcode's weights, popping its honest entries (`VtPops`) and exact at every node, when the certificate places its
 three frame runs apart. -/
 theorem verify_tables_completeAtP {κ : ℕ} (hκ : 14 ≤ κ) (hfit : Lift.RunsFit fs cert) (hap : VtRunsApart cert)
-    {H : VtHonest} (h : H.Ok) (hs : VtShape H) (hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases) (W : VtWords fs)
+    {H : VtHonest} (h : H.Ok) (hs : VtShape H) (hμ : H.μ < 33) (hn : H.n < 31) (B : VtBases) (W : VtWords fs)
     {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) {ω : Opcode → FnId → ℕ} (Ww : VtWeights ω) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_tables» (H.linLAt B S₀) (H.args B) (H.vtOut B)
       (fun rd t ↦ ((∀ op, Budget.WeighsLe coreProgram (ω op) (vtWeightB Ww op) t) ∧ VtPops H rd t) ∧

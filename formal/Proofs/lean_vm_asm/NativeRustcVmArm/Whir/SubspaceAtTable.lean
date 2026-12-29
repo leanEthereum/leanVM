@@ -9,7 +9,7 @@ public import NativeRustcVmArm.Whir.SubspaceAtTable.Loop
 /-!
 # `subspace_at_table`
 
-`b0` saves the callee-saved registers in its 336-byte frame and zeroes the `what` buffer's items
+`b0` saves the callee-saved registers in its 352-byte frame and zeroes the `what` buffer's items
 (`memset`); with no table entry (`b1`) it goes to the end, else `b2` starts the loop
 (`SubspaceAtTable.step`, by `Sym.loop`). `b7` stores the count in the buffer's `len` and copies the
 buffer to the output (`memcpy`), `b8` returns. The output holds `subspaceAtTable`.
@@ -30,16 +30,16 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {st : MachineData} (hD : Done m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = retOf m0 ∧ SubspaceAtTablePost m0 s.data)
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset)⟩ := by
-  obtain ⟨hS, hn31, -, houtin, -⟩ := hpre
-  have hn : nOf m0 ≤ 31 := hn31
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  obtain ⟨hS, hn33, -, houtin, -⟩ := hpre
+  have hn : nOf m0 ≤ 33 := hn33
+  have hF : 352 ≤ subspaceAtTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfr := hD.fr
   let fb := fbOf m0
   let out := m0.regs.X0.toBitVec
-  have hwb : whatBytes = 256 := rfl
+  have hwb : whatBytes = 272 := rfl
   have hk7 : b7.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset) := b7_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  let env7 := Env.ofMachine st [(fb, 336)]
+  let env7 := Env.ofMachine st [(fb, 352)]
   have hwf7 : env7.WF := wf_one (hfr.readable ⟨hfmap, hfnw⟩).1 hfnw
   have hm7 : Match env7 exitS st :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
@@ -81,11 +81,11 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
   have hx0 : s1.data.regs.X0.toBitVec = out := (hm1.regs .X0 _ rfl).trans rfl |>.trans
     (by show (st.regs.X19).toBitVec = _; rw [hD.x19])
   have hx1 : s1.data.regs.X1.toBitVec = fb := (hm1.regs .X1 _ rfl).trans (by simp [Sym.eval, env7])
-  have hx2 : s1.data.regs.X2.toNat = 256 := by
+  have hx2 : s1.data.regs.X2.toNat = 272 := by
     show (s1.data.regs.getXReg .X2).toBitVec.toNat = _
     rw [hm1.regs .X2 _ rfl]
     rfl
-  have hapo : NativeRustcVm.Apart out 256 fb 336 := apart_frame houtin.2 hF hS.2.1
+  have hapo : NativeRustcVm.Apart out 272 fb 352 := apart_frame houtin.2 hF hS.2.1
   have hpre1 : MemcpyPre s1.data := by
     unfold MemcpyPre
     simp only [hx0, hx1, hx2]
@@ -107,7 +107,7 @@ theorem finish (hp : Placed code k) (hmemcpy : Spec (label NativeRustcVmArm.Vm.M
   -- `b8`
   have hk8 : b8.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b8Offset) := b8_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hpc2' : s2.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b8Offset) := hpc2
-  let env8 := Env.ofMachine s2.data [(fb, 336)]
+  let env8 := Env.ofMachine s2.data [(fb, 352)]
   have hwf8 : env8.WF := wf_one (hfr2.readable ⟨hfmap, hfnw⟩).1 hfnw
   have hm8 : Match env8 exitS s2.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
@@ -142,25 +142,25 @@ theorem subspaceAtTable_spec (hp : Placed code k)
     Spec (label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel) SubspaceAtTablePre SubspaceAtTablePost := by
   intro m0 hpre
   have hpre' := hpre
-  obtain ⟨hS, hn31, htin, houtin, hap⟩ := hpre'
-  have hn : nOf m0 ≤ 31 := hn31
-  have hF : 336 ≤ subspaceAtTableStack := by decide
+  obtain ⟨hS, hn33, htin, houtin, hap⟩ := hpre'
+  have hn : nOf m0 ≤ 33 := hn33
+  have hF : 352 ≤ subspaceAtTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   rw [show Labels.label NativeRustcVmArm.Vm.SubspaceAtTable.entryLabel = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) from hp.label NativeRustcVmArm.Vm.SubspaceAtTable.entry_at]
   have hk0 : b0.IsInfixAt Host.prog (k + NativeRustcVmArm.Vm.SubspaceAtTable.b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   let fb := fbOf m0
-  let env0 := Env.ofMachine m0 [(fb, 336)]
+  let env0 := Env.ofMachine m0 [(fb, 352)]
   have hwf0 : env0.WF := wf_one hfmap hfnw
   have hm0 : Match env0 entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hS hF rfl, trivial⟩
       (by simp [Sym.eval, fb, fbOf]) trivial trivial trivial trivial
   refine exec_then hk0 run_b0 hwf0 hm0 fun s1 hm1 hpc1 ↦ ?_
   have hb0 := after_eq run_b0 ▸ b0_frame
-  have hfr1 : Frame m0 336 subspaceAtTableStack slots (outsOf m0) s1.data :=
+  have hfr1 : Frame m0 352 subspaceAtTableStack slots (outsOf m0) s1.data :=
     Frame.of_entry hS hF hwf0 hm1 rfl hb0.1 hb0.2.2 hb0.2.1
   -- `memset` of the items
   have hx0 : s1.data.regs.X0.toBitVec = fb + BitVec.ofNat 64 8 := (hm1.regs .X0 _ rfl).trans rfl
-  have hx2 : s1.data.regs.X2.toNat = 248 := by
+  have hx2 : s1.data.regs.X2.toNat = 264 := by
     show (s1.data.regs.getXReg .X2).toBitVec.toNat = _
     rw [hm1.regs .X2 _ rfl]
     rfl

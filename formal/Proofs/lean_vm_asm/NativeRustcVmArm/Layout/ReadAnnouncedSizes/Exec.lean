@@ -117,7 +117,7 @@ public theorem b13_regs :
 
 /-- `b14` returns the stack log test and the rate. -/
 public theorem b14_regs : (after b14 layS).reg .X0 = some (.ite (SBool.cmp .ult .W64
-      (.bin .sub .W64 (.load 1 16 8) (.lit 16)) (.lit 15)).not (.lit 0) (.lit 1)) ∧
+      (.bin .sub .W64 (.load 1 16 8) (.lit 16)) (.lit 17)).not (.lit 0) (.lit 1)) ∧
     (after b14 layS).reg .X1 = some (.reg .X21) := by decide +kernel
 
 end NativeRustcVmArm.Layout.ReadAnnouncedSizes

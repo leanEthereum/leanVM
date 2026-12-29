@@ -32,12 +32,12 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
 /-! ## The levels' callees, named -/
 
 /-- Level `l`'s `level_positions` is a callee of the arm. -/
-theorem lp_name_mem {m ri l : ℕ} (hm : m < 11) (hri : ri < 4) (hl : l < (osCfgR m ri).levels.length) :
+theorem lp_name_mem {m ri l : ℕ} (hm : m < 13) (hri : ri < 4) (hl : l < (osCfgR m ri).levels.length) :
     osPositionsName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) :=
   kind_name_mem hm hri (K := .lp l) (mem_osKidKs_lv hl (by unfold osLvKs; split_ifs <;> simp))
 
 /-- Level `l`'s `level_queries` is a callee of the arm. -/
-theorem lq_name_mem {m ri l : ℕ} (hm : m < 11) (hri : ri < 4) (hl : l < (osCfgR m ri).levels.length) :
+theorem lq_name_mem {m ri l : ℕ} (hm : m < 13) (hri : ri < 4) (hl : l < (osCfgR m ri).levels.length) :
     osQueriesName (osCfgR m ri) l (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) :=
   kind_name_mem hm hri (K := .lq l) (mem_osKidKs_lv hl (by unfold osLvKs; split_ifs <;> simp))
 

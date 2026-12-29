@@ -28,9 +28,9 @@ def rootSym : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 56)) (.reg 
 
 def entryS : SState := init [(128, true)] (.ptr 0 128)
 def tagS : SState := init [(128, true)] (.ptr 0 0)
-def countS : SState := init [(128, true), (728, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def countS : SState := init [(128, true), (784, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 def pushS : SState := init [(128, true), (56, false), (8, false)] (.ptr 0 0)
-  (aliases := [(rootSym, (1, -384)), (.reg .X20, (2, -720))])
+  (aliases := [(rootSym, (1, -384)), (.reg .X20, (2, -776))])
 def failS : SState := init [(128, true)] (.ptr 0 0)
 
 end
@@ -55,7 +55,7 @@ public theorem ok_b1 : MidOk slots (after b1 tagS) = true ∧ (after b1 tagS).me
   intro r hr
   cases r <;> first | exact absurd hr (by decide) | decide +kernel
 public theorem ok_b2 : MidOk slots (after b2 countS) = true ∧
-    (after b2 countS).reg .X8 = some (.load 1 720 8) ∧
+    (after b2 countS).reg .X8 = some (.load 1 776 8) ∧
     (after b2 countS).reg .X20 = some (.ptr 1 0) ∧
     (∀ i < 8, findWrite 0 (48 + i) (after b2 countS).mem = some (.load 0 16 8, i)) ∧
     (∀ i < 8, findWrite 0 (56 + i) (after b2 countS).mem = some (.load 0 24 8, i)) ∧

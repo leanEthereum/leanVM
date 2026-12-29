@@ -8,7 +8,7 @@ public meta import NativeRustcVmArm.Whir.Common
 /-!
 # `subspace_at_table`'s blocks, run by the symbolic executor
 
-- `b0` from the entry (`entryS`: region 0 the 336-byte frame below SP): the prologue, `memset` of
+- `b0` from the entry (`entryS`: region 0 the 352-byte frame below SP): the prologue, `memset` of
   the `what` buffer's items;
 - `b1`, `b2` (`regsS`, no region): the count test, the loop's registers;
 - the loop: `b3` (`ldS`: region 0 the table's pair X25 − 8 points to) loads a pair and calls
@@ -25,7 +25,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.SubspaceAtTable
 @[expose] public section
 
 /-- At the entry: the frame below SP (region 0). -/
-def entryS : SState := init [(336, true)] (.ptr 0 336)
+def entryS : SState := init [(352, true)] (.ptr 0 352)
 /-- No region. -/
 def regsS : SState := init [] .sp
 /-- The pair X25 − 8 points to (region 0). -/
@@ -33,12 +33,12 @@ def ldS : SState := init [(16, false)] .sp [(.X25, .ptr 0 8)]
 /-- The slot X21 points to (region 0). -/
 def stS : SState := init [(8, false)] .sp [(.X21, .ptr 0 0)]
 /-- The frame from SP (region 0). -/
-def exitS : SState := init [(336, true)] (.ptr 0 0)
+def exitS : SState := init [(352, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(256, .X29), (264, .X30), (272, .X26), (280, .X25), (288, .X24), (296, .X23), (304, .X22),
-    (312, .X21), (320, .X20), (328, .X19)]
+  [(272, .X29), (280, .X30), (288, .X26), (296, .X25), (304, .X24), (312, .X23), (320, .X22),
+    (328, .X21), (336, .X20), (344, .X19)]
 
 end
 
@@ -54,9 +54,9 @@ sym_block run_b6 := exec b6 regsS
 sym_block run_b7 := exec b7 exitS
 sym_block run_b8 := exec b8 exitS
 
-public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 336 ∧
+public theorem b0_frame : (∀ p ∈ slots, p.1 + 8 ≤ 352 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b0 entryS).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 336) ∧
+    (∀ w ∈ (after b0 entryS).mem, w.r = 0 ∧ w.off + w.n ≤ 352) ∧
     (∀ r ∈ freeRegs slots, (after b0 entryS).reg r = some (.reg r)) := by
   decide +kernel
 
@@ -74,7 +74,7 @@ public theorem b6_keeps : keepsRegs regsS (after b6 regsS) (freeRegs slots) = tr
     (after b6 regsS).mem = [] := by decide +kernel
 public theorem b7_keeps : keepsRegs exitS (after b7 exitS) (freeRegs slots) = true ∧
     ∀ w ∈ (after b7 exitS).mem, w.r = 0 ∧ w.off + w.n ≤ 8 := by decide +kernel
-public theorem b8_restores : restores slots 336 (after b8 exitS) = true ∧
+public theorem b8_restores : restores slots 352 (after b8 exitS) = true ∧
     (after b8 exitS).mem = [] := by decide +kernel
 
 end NativeRustcVmArm.Whir.SubspaceAtTable

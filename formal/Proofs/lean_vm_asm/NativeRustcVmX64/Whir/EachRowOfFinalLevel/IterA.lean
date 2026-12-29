@@ -22,18 +22,18 @@ set_option maxHeartbeats 600000 in
 /-- On success, the live leaf has the exact length and word contents returned by `Rows::leaf`. -/
 theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     (hleaf : Spec (label NativeRustcVmX64.Vm.RowsLeaf.entryLabel) (RowsLeafPre a q rows) (RowsLeafPost rows))
-    (hf : FR m0 8 m) (low : Low m0 m.dmem) (h14 : reg m .r14 = qBytes j) (h15 : reg m .r15 = loc m0 1936)
+    (hf : FR m0 8 m) (low : Low m0 m.dmem) (h14 : reg m .r14 = qBytes j) (h15 : reg m .r15 = loc m0 1952)
     (hj : j < (qsOf m0).size)
     (cont : ∀ m' ws, FR m0 8 m' → Low m0 m'.dmem → rows.leaf (qsOf m0)[j] = some ws →
-      WordsAt m'.dmem (loc m0 1936) ws.toList → reg m' .rdx = BitVec.ofNat 64 ws.size →
-      reg m' .r15 = loc m0 1936 → reg m' .rbx = ((qsOf m0)[j]).toBitVec → reg m' .r14 = qBytes j →
+      WordsAt m'.dmem (loc m0 1952) ws.toList → reg m' .rdx = BitVec.ofNat 64 ws.size →
+      reg m' .r15 = loc m0 1952 → reg m' .rbx = ((qsOf m0)[j]).toBitVec → reg m' .r14 = qBytes j →
       Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b5Offset)⟩) :
     Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b3Offset)⟩ := by
   have hl := lay h
   obtain ⟨hwf, hm, hquery⟩ := query_env (ret := (Host.addrOf (k + b3Offset + b3.length)).toBitVec) h hf low h14 hj
   let env := EnvF m0 m [(off (reg m0 .rsi) (8 * j), 8)] (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have eqs {mc : MachineData} (hm' : Match env (after b3 queryS) mc) :
-      reg mc .rdi = reg m0 .rcx ∧ reg mc .rsi = ((qsOf m0)[j]).toBitVec ∧ reg mc .rdx = loc m0 1936 := by
+      reg mc .rdi = reg m0 .rcx ∧ reg mc .rsi = ((qsOf m0)[j]).toBitVec ∧ reg mc .rdx = loc m0 1952 := by
     refine ⟨reg_word hm' (o := 80) (by rw [after_eq run_b3]; rfl) (low (80, reg m0 .rcx) (by simp)), ?_, ?_⟩
     · exact (rv hm' (r := .rsi) (v := .load 1 0 8) (by rw [after_eq run_b3]; rfl)).trans hquery
     · exact (rv hm' (r := .rdx) (v := .reg .r15) (by rw [after_eq run_b3]; rfl)).trans h15
@@ -44,7 +44,7 @@ theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
   · intro mc hm' hfr _
     obtain ⟨hdi, _, hdx⟩ := eqs hm'
     have hr := pre_rin h; have ha := pre_ain h; have hq := pre_qin h
-    have ho := hfr.whirIn_frame hl (o := 1936) (c := 512) (N' := rowsLeafStack) (by decide) (by decide) (by decide)
+    have ho := hfr.whirIn_frame hl (o := 1952) (c := 512) (N' := rowsLeafStack) (by decide) (by decide) (by decide)
     unfold RowsLeafPre
     simp only
     rw [hdi, hdx]
@@ -56,12 +56,12 @@ theorem authenticate (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
   · intro mc d hm' hfr hp'
     obtain ⟨_, _, hdx⟩ := eqs hm'
     obtain ⟨_, _, hso, hsv⟩ := hp'
-    refine ⟨hsv, call_scratch hl hfr (N' := rowsLeafStack) (by decide) (rs := [⟨loc m0 1936, 512⟩]) (by
+    refine ⟨hsv, call_scratch hl hfr (N' := rowsLeafStack) (by decide) (rs := [⟨loc m0 1952, 512⟩]) (by
       intro r hr; obtain rfl := List.mem_singleton.mp hr
-      exact ⟨1936, rfl, by decide, by change 1936 + 512 ≤ 2448; decide⟩) ?_⟩
+      exact ⟨1952, rfl, by decide, by change 1952 + 512 ≤ 2464; decide⟩) ?_⟩
     rw [hdx] at hso
     exact fun p hp ↦ hso p fun he ↦ hp (he.elim
-      (fun hR ↦ .inl ⟨⟨loc m0 1936, 512⟩, List.mem_singleton_self _, hR⟩) .inr)
+      (fun hR ↦ .inl ⟨⟨loc m0 1952, 512⟩, List.mem_singleton_self _, hR⟩) .inr)
   · intro mc d hpc hfr hlo hm' _ hsv hp' _
     obtain ⟨_, hsi, hdx⟩ := eqs hm'
     have keep (r : Reg64) (hc : calleeSaved r = true) (hr : (after b3 queryS).reg r = some (.reg r)) :

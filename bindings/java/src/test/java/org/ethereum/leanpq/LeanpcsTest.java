@@ -141,13 +141,13 @@ class LeanpcsTest {
     }
 
     @Test
-    void takesOneToSixteenClaimsAStatement() {
+    void boundsTheClaimsOfAStatement() {
         byte[] claim = first.claim();
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 0", () -> LeanPq.leanpcsStatement(List.of()));
+        assertFails(claimCount(0), () -> LeanPq.leanpcsStatement(List.of()));
         assertFails(
-            "a leanPCS statement takes 1 to 16 claims, got 17",
-            () -> LeanPq.leanpcsStatement(Collections.nCopies(17, claim)));
-        assertEquals(LeanPq.LEANPCS_STATEMENT_LENGTH, LeanPq.leanpcsStatement(Collections.nCopies(16, claim)).length);
+            claimCount(LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1),
+            () -> LeanPq.leanpcsStatement(Collections.nCopies(LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1, claim)));
+        assertEquals(LeanPq.LEANPCS_STATEMENT_LENGTH, LeanPq.leanpcsStatement(Collections.nCopies(LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT, claim)).length);
     }
 
     @Test
@@ -203,8 +203,9 @@ class LeanpcsTest {
 
     @Test
     void refusesMoreOpeningProofsThanAStatementTakesBeforeProving() {
-        assertFails("a leanPCS statement takes 1 to 16 claims, got 17", () -> LeanPq.aggregate(
-            List.of(), List.of(), List.of(), Collections.nCopies(17, first)));
+        int count = LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + 1;
+        assertFails(claimCount(count), () -> LeanPq.aggregate(
+            List.of(), List.of(), List.of(), Collections.nCopies(count, first)));
     }
 
     /** Opens the commitment of the vector's words at its point, checking the commitment. */
@@ -254,6 +255,10 @@ class LeanpcsTest {
     private static void assertStatements(List<byte[]> expected, List<byte[]> actual) {
         HexFormat hex = HexFormat.of();
         assertEquals(expected.stream().map(hex::formatHex).toList(), actual.stream().map(hex::formatHex).toList());
+    }
+
+    private static String claimCount(int count) {
+        return "a leanPCS statement takes 1 to " + LeanPq.LEANPCS_MAX_CLAIMS_PER_STATEMENT + " claims, got " + count;
     }
 
     private static void assertFails(String message, Executable call) {

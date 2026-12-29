@@ -431,8 +431,9 @@ fn merge(
     for (&cell, o) in &seg.overlay {
         // An instruction's access, which covers the cell as the serial run's would.
         if o.cell.count != o.init && !skip(cell) {
-            m.at(cell).count = o.cell.count + o.delta;
-            m.counts = m.counts.max(o.cell.count + o.delta);
+            let count = o.cell.count.wrapping_add(o.delta);
+            m.at(cell).count = count;
+            m.counts = m.counts.max(count);
         }
     }
     m.counts = m.counts.max(seg.counts);
@@ -448,7 +449,8 @@ fn merge(
 fn finish(run: &mut Run<'_>, outs: &mut [Out], steps: &mut Vec<Lanes>) {
     parallel::for_each_mut(outs, |_, (r, seg, _)| {
         for f in &seg.fixups {
-            *r.rows.count(f.table, f.row as usize, f.field as usize) += seg.overlay[&f.cell].delta;
+            let count = r.rows.count(f.table, f.row as usize, f.field as usize);
+            *count = count.wrapping_add(seg.overlay[&f.cell].delta);
         }
     });
     // Each segment's per-pc counts become the serial counts before it, its rows' offsets.
@@ -661,9 +663,10 @@ impl Machine for Segment<'_> {
         let own = self.own(cell);
         let c = self.slot(cell);
         let count = c.count;
-        c.count = count + 1;
+        let next = count.wrapping_add(1);
+        c.count = next;
         if own {
-            self.counts = self.counts.max(count + 1);
+            self.counts = self.counts.max(next);
         } else {
             self.pending.push((self.nbump, cell));
         }

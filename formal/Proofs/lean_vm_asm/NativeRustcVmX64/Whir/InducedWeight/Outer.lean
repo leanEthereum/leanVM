@@ -67,7 +67,7 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
   have hm0 : Match e argS st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp, trivial⟩ trivial trivial
       ⟨by
-        change fb m + BitVec.ofNat 64 1288 = rspOf m + 8#64 + 0#64
+        change fb m + BitVec.ofNat 64 1352 = rspOf m + 8#64 + 0#64
         rw [BitVec.add_zero]; exact NativeRustcVmX64.Field.frame_add F 8, trivial⟩
   have harg : e.load 1 0 8 = stackArg m 0 := by
     rw [NativeRustcVmX64.Arrays.load8_eq]
@@ -90,13 +90,13 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
       rw [Sym.inRange_iff hn, NativeRustcVmX64.Arrays.stackBelow_toNat hN, ha] at h
       omega
   have htab8 : (tab m).size.toUInt64.toBitVec.toNat = (tab m).size := by
-    rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 31 at htl; omega)]
+    rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 33 at htl; omega)]
   have hwhat : e.load 0 216 8 = (tab m).size.toUInt64.toBitVec := by
     have hw := h.what.2.1
     rw [Array.length_toList, what_size] at hw
     exact loadWord (show e.regions[0]? = some (fb m, F + 8) from rfl) hw
-  have hlt : (e.load 0 216 8).ult 32#64 = true := by
-    rw [hwhat, ult_ofNat (by decide : 32 < 2 ^ 64), htab8, decide_eq_true_eq]
+  have hlt : (e.load 0 216 8).ult 34#64 = true := by
+    rw [hwhat, ult_ofNat (by decide : 34 < 2 ^ 64), htab8, decide_eq_true_eq]
     exact Nat.lt_succ_of_le htl
   let minSym := Sym.ite (.not (.cmp .ult .W64 (.load 0 216 8) (.load 1 0 8))) (.load 1 0 8) (.load 0 216 8)
   have hmin : minSym.eval e = BitVec.ofNat 64 (len m) := by
@@ -112,7 +112,7 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
     · have hle : (stackArg m 0).toNat ≤ (tab m).size := Nat.le_of_not_gt h
       simp only [decide_eq_false h, Bool.not_false, ↓reduceIte, Nat.min_eq_left hle, BitVec.ofNat_toNat]
       rfl
-  have hlen : len m ≤ 31 := le_trans (Nat.min_le_right _ _) htl
+  have hlen : len m ≤ 33 := le_trans (Nat.min_le_right _ _) htl
   have hlen0 : (BitVec.ofNat 64 (len m)).toNat = len m := NativeRustcVmX64.Arrays.toNat_ofNat_lt (by omega)
   refine exec_at (b9_in_code.trans hp.1 (by simp [b9])) run_b9 hwf (by intro l h; cases h) hpc hm0
     fun s1 hm1 hp1 ↦ ?_
@@ -123,9 +123,9 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
             have ok : ∀ w ∈ (after b9 argS).mem, w.r = 0 ∧ 40 ≤ w.off ∧ w.off + w.n ≤ 64 := by decide +kernel
             exact (after_eq run_b9 ▸ ok) w hw
           exact ⟨hh.1, by omega⟩)
-  have fixed1 := h.fixed.keep hf1 (kb 64 48 (by decide) (by decide)) (kb 728 504 (by decide) (by decide))
+  have fixed1 := h.fixed.keep hf1 (kb 64 48 (by decide) (by decide)) (kb 760 536 (by decide) (by decide))
   have base1 := h.keep fixed1 (kb 16 24 (by decide) (by decide)) (kb 112 32 (by decide) (by decide))
-    (kb 216 256 (by decide) (by decide))
+    (kb 216 272 (by decide) (by decide))
   have hpow : EWAt s1.data.dmem (loc m 40) (prod m j q 0) := by
     rw [show prod m j q 0 = (acc m j).2 from indProd_zero _ _ _]
     obtain ⟨hw0, hw1, hw2⟩ := NativeRustcVm.ewAt_iff.mp h.weight
@@ -147,11 +147,11 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
       (BinOp.apply .or .W8 (BinOp.apply .merge .W8 (e.load 0 16 8)
         (if CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (minSym.eval e) (minSym.eval e)) 0#64 then 1#64 else 0#64))
         (BinOp.apply .merge .W8 (e.regs .rax)
-          (if !CmpOp.apply .ult .W64 (e.load 0 216 8) 32#64 then 1#64 else 0#64))) 0#64)
+          (if !CmpOp.apply .ult .W64 (e.load 0 216 8) 34#64 then 1#64 else 0#64))) 0#64)
   have hc : branch = decide (len m = 0) := by
     unfold branch
     rw [hmin]
-    have he : CmpOp.apply .ult .W64 (e.load 0 216 8) 32#64 = true := hlt
+    have he : CmpOp.apply .ult .W64 (e.load 0 216 8) 34#64 = true := hlt
     rw [he]
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     rw [byteTest]
@@ -201,7 +201,7 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
   have hwf : env.WF := wf_two (stackOk_mono hS frame_le) hf.kept (hf.readable hqSpan.1)
     (NativeRustcVmX64.Arrays.apart_symm (apart_frame' hS frame_le hqSpan.2))
   have hm0 : Match env qS st.data := by
-    change Match _ (init [1288, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]) _
+    change Match _ (init [1352, 8] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]) _
     exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp,
       by change reg st.data .r15 = qa + 0#64; rw [BitVec.add_zero]; exact h.ptr, trivial⟩ trivial trivial trivial
   have hqVal : q = NativeRustcVm.wordOf m.dmem qa := by
@@ -212,10 +212,10 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
       (hf.get?_arg hS hqSpan (by simp))
   have hts : (tab m).size ≤ rootCap := by simpa only [Array.length_toList] using h.fixed.table.1
   have htn : (tab m).size.toUInt64.toBitVec.toNat = (tab m).size := by
-    rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 31 at hts; omega)]
-  have htsb : 736 + 16 * (tab m).size ≤ F := by
-    change (tab m).size ≤ 31 at hts
-    change 736 + 16 * (tab m).size ≤ 1280
+    rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by change (tab m).size ≤ 33 at hts; omega)]
+  have htsb : 768 + 16 * (tab m).size ≤ F := by
+    change (tab m).size ≤ 33 at hts
+    change 768 + 16 * (tab m).size ≤ 1344
     omega
   refine exec_at (b8_in_code.trans hp.1 (by simp [b8])) run_b8 hwf
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b8_next]) hpc hm0 fun s1 hm1 hp1 ↦ ?_
@@ -225,7 +225,7 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
   have hsp := rsp_call hm1 hfoot1.2.1
   have hk := fun p h ↦ hm1.kept hwf p (hf.kept p h)
   have h0 : reg s1.data .rdi = loc m 216 := hm1.regs .rdi (.ptr 0 216) rfl
-  have h1 : reg s1.data .rsi = loc m 736 := (hm1.regs .rsi (.load 0 80 8) rfl).trans
+  have h1 : reg s1.data .rsi = loc m 768 := (hm1.regs .rsi (.load 0 80 8) rfl).trans
     (loadWord (show env.regions[0]? = some (fb m, F + 8) from rfl) h.fixed.tablePtr)
   have h2 : reg s1.data .rdx = (tab m).size.toUInt64.toBitVec := (hm1.regs .rdx (.reg .rdx) rfl).trans h.count
   have h3 : reg s1.data .rcx = q.toBitVec := (hm1.regs .rcx (.load 1 0 8) rfl).trans
@@ -243,9 +243,9 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
     intro a ha
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl
-    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 736) (by decide)
+    · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 768) (by decide)
       have hf := (frame_ok hS frame_le).2.2
-      change (fb m).toNat ≤ (loc m 736).toNat ∧ _
+      change (fb m).toNat ≤ (loc m 768).toNat ∧ _
       rw [hb, hf]; omega
     · have hb := NativeRustcVmX64.Whir.Leaf.fb_toNat hS frame_le (j := 216) (by decide)
       have hf := (frame_ok hS frame_le).2.2
@@ -258,16 +258,16 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
       (hw : ∀ w ∈ (after b8 qS).mem, w.r = 0 ∧ (w.off + w.n ≤ o ∨ o + n ≤ w.off)) :=
     keepBlock hm1 hwf (o := o) (n := n) (rfl : env.regions[0]? = some (fb m, F + 8)) he (after_eq run_b8 ▸ hw)
   have ht := h.fixed.table.2.2
-  rw [show off (loc m 728) 8 = loc m 736 from addr_add _ 728 8] at ht
-  have ht1 : PairsAt s1.data.dmem (loc m 736) (tab m).toList := by
+  rw [show off (loc m 760) 8 = loc m 768 from addr_add _ 760 8] at ht
+  have ht1 : PairsAt s1.data.dmem (loc m 768) (tab m).toList := by
     intro i hi
-    have hsz : i < 496 := by
+    have hsz : i < 528 := by
       have h := NativeRustcVm.length_wordsBytes (pairWords (tab m).toList)
       change i < ((pairWords (tab m).toList).flatMap NativeRustcVm.wordBytes).length at hi
       have hl : (pairWords (tab m).toList).length = 2 * (tab m).size := by simp [pairWords, List.length_flatMap, List.sum_replicate, Nat.mul_comm]
-      change (tab m).size ≤ 31 at hts
+      change (tab m).size ≤ 33 at hts
       omega
-    rw [kb 736 496 (by decide) (by decide +kernel) i hsz]
+    rw [kb 768 528 (by decide) (by decide +kernel) i hsz]
     exact ht i hi
   refine callLocal hat hf hS at_le (o := 216) (n := whatBytes) (by decide) hwf hm0 hm1 hp1 hfoot1 hpre
     (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, fun p hp ↦ hs p fun h ↦ hp
@@ -283,7 +283,7 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
   have kc (o n : Nat) (he : o + n ≤ F + 8) (ha : 216 + whatBytes ≤ o ∨ o + n ≤ 216) :=
     keepCall hS hsp at_le (o := o) (l := n) (by decide) (by decide) he ha hs'
   have fixed2 := h.fixed.keep hf2 ((kb 64 48 (by decide) (by decide +kernel)).trans (kc 64 48 (by decide) (by decide)))
-    ((kb 728 504 (by decide) (by decide +kernel)).trans (kc 728 504 (by decide) (by decide)))
+    ((kb 760 536 (by decide) (by decide +kernel)).trans (kc 760 536 (by decide) (by decide)))
   have hcur := wordAt_of_write hm1 (r := 0) (o := 136) (b := fb m) (sz := F + 8) rfl (by decide)
     (v := .ptr 1 0) (by decide +kernel)
   have hcur1 : WordAt s1.data.dmem (loc m 136) (.ofBitVec qa) := by

@@ -58,7 +58,7 @@ structure Vals where
 /-- **The precondition**, the basis's data `v` named. -/
 structure In [Labels] (m0 : MachineData) (ba : BasisAddrs) (b : BasisW) (v : Vals) : Prop where
   pre : BasisWEvalPre ba b m0
-  log : v.L.stackLog ≤ 30
+  log : v.L.stackLog ≤ 32
   layout : LayoutWAt m0.dmem ba.layout v.L
   ring : RingWAt m0.dmem ba.ring v.target v.coeffs
   keccak : KeccakOutAt m0.dmem ba.keccak v.kp v.slices

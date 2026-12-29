@@ -58,7 +58,7 @@ theorem callRegions (pre : FoldRoundsPre a s w m) {q : BitVec 64}
     obtain ⟨rfl, rfl⟩ := Option.some.inj hb |> Prod.mk.inj
     have hn := hwf.noWrap 1 _ _ rfl
     have hne : (off (wptr m) 24).toNat = (wptr m).toNat + 24 := toNat_off (by
-      have hs : stateBytes = 13640 := rfl
+      have hs : stateBytes = 16408 := rfl
       omega)
     exact .inr ((Sym.inRange_iff (NativeRustcVm.NoWrap.sub hn (by decide : 24 + 8 ≤ stateBytes))).mpr
       (by rw [hne]; omega))
@@ -186,8 +186,8 @@ private theorem callerCtx (pre : FoldRoundsPre a s w m) :
 
 private theorem tail_in (pre : FoldRoundsPre a s w m) :
     32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ stateBytes := by
-  have hs : w.alphas.size + m.regs.X1.toNat ≤ 30 := pre.2.2.2.1
-  show 32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ 13640
+  have hs : w.alphas.size + m.regs.X1.toNat ≤ 32 := pre.2.2.2.1
+  show 32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ 16408
   omega
 
 private theorem tail_apart (pre : FoldRoundsPre a s w m) {p : BitVec 64} {n : Nat}
@@ -195,8 +195,8 @@ private theorem tail_apart (pre : FoldRoundsPre a s w m) {p : BitVec 64} {n : Na
   have hw : (wptr m).toNat + stateBytes ≤ 2 ^ 64 := pre.2.2.2.2.1.2.1
   have ht := tail_in pre
   have hs : 32 + 24 * w.alphas.size < stateBytes := by
-    have hlen : w.alphas.size + m.regs.X1.toNat ≤ 30 := pre.2.2.2.1
-    show 32 + 24 * w.alphas.size < 13640
+    have hlen : w.alphas.size + m.regs.X1.toNat ≤ 32 := pre.2.2.2.1
+    show 32 + 24 * w.alphas.size < 16408
     omega
   unfold Apart at ha ⊢
   rw [toNat_off (by omega)]

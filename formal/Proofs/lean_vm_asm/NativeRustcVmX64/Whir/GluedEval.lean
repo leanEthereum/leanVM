@@ -26,16 +26,16 @@ private theorem ind_le : F + inducedWeightStack ≤ N := by decide
 
 private abbrev point (m : MachineData) := slice m (reg m .rdx) (reg m .rcx)
 private abbrev args (m : MachineData) (n : Nat) :=
-  [(off (reg m .rsi) 768, 8 * n), (reg m .rsi, 24), (loc m 32, 32), (loc m 8, 8)] ++
+  [(off (reg m .rsi) 816, 8 * n), (reg m .rsi, 24), (loc m 32, 32), (loc m 8, 8)] ++
     if 0 < (reg m .rcx).toNat then [(reg m .rdx, 24 * (reg m .rcx).toNat)] else []
 
-private theorem cWord {n : Nat} (h : n ≤ 226) : n.toUInt64.toBitVec.toNat = n := by
+private theorem cWord {n : Nat} (h : n ≤ 223) : n.toUInt64.toBitVec.toNat = n := by
   rw [UInt64.toNat_toBitVec, toNat_toUInt64 (by omega)]
 
 variable [Host] {k : Nat} {m : MachineData} {g : GluedClaimW}
 
 private theorem got_ind {d : MachineData} {n : Nat} (h : GluedEvalPre g m)
-    (hc : 768 + 8 * n ≤ gluedBytes)
+    (hc : 816 + 8 * n ≤ gluedBytes)
     (hsp : rspOf d = fb m) (hs : ChangesIn m d N []) :
     GotAt d inducedWeightStack (args m n) ["memcpy", "memset"] := by
   obtain ⟨hS, _, hg, hx, _, hgot⟩ := h
@@ -62,12 +62,12 @@ private theorem got_ind {d : MachineData} {n : Nat} (h : GluedEvalPre g m)
     simp only [args, List.cons_append, List.nil_append, List.mem_cons] at ha
     rcases ha with rfl | rfl | rfl | rfl | ha
     · have hnowrap := hg.1.2
-      change (reg m .rsi).toNat + 2576 ≤ 2 ^ 64 at hnowrap
-      have haddr := NativeRustcVm.Transcript.toNat_off (b := reg m .rsi) (j := 768) (by omega)
+      change (reg m .rsi).toNat + 2600 ≤ 2 ^ 64 at hnowrap
+      have haddr := NativeRustcVm.Transcript.toNat_off (b := reg m .rsi) (j := 816) (by omega)
       refine ⟨(reg m .rsi, gluedBytes), by simp, ?_, ?_⟩
-      · change (reg m .rsi).toNat ≤ (off (reg m .rsi) 768).toNat
+      · change (reg m .rsi).toNat ≤ (off (reg m .rsi) 816).toNat
         rw [haddr]; omega
-      · change (off (reg m .rsi) 768).toNat + 8 * n ≤ (reg m .rsi).toNat + gluedBytes
+      · change (off (reg m .rsi) 816).toNat + 8 * n ≤ (reg m .rsi).toNat + gluedBytes
         rw [haddr]; omega
     · exact ⟨(reg m .rsi, gluedBytes), by simp, le_rfl, Nat.add_le_add_left (by decide : 24 ≤ gluedBytes) _⟩
     · exact ⟨(stackBelow m N, N + 8), List.mem_cons_self, localCovered (o := 32) (l := 32) (by decide) (by decide)⟩
@@ -89,26 +89,26 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
   have hpN : g.p.size ≤ stackCap := by simpa only [Array.length_toList] using hpbuf.1
   have hp64 : g.p.size.toUInt64.toBitVec.toNat = g.p.size := cWord (by unfold stackCap at hpN; omega)
   have hq64 : g.queries.size.toUInt64.toBitVec.toNat = g.queries.size := cWord hq
-  have hqsz : 768 + 8 * g.queries.size ≤ gluedBytes := by
-    change 768 + 8 * g.queries.size ≤ 2576
-    change g.queries.size ≤ 226 at hq
+  have hqsz : 816 + 8 * g.queries.size ≤ gluedBytes := by
+    change 816 + 8 * g.queries.size ≤ 2600
+    change g.queries.size ≤ 223 at hq
     omega
   let rs := [(fb m, F + 8), (reg m .rsi, gluedBytes)]
   let env := Env.ofMachine s.data rs (fun _ ↦ 0) (Host.addrOf (k + b2Offset)).toBitVec
   have hwf : env.WF := wf_two (stackOk_mono hS frame_le) hf.kept (hf.readable hin.1)
     (apart_symm (apart_frame' hS frame_le hin.2))
   have hm : Match env argS s.data := by
-    change Match _ (init [216, 2576] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]) _
+    change Match _ (init [216, 2600] [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]) _
     exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp,
       by change reg s.data .r14 = reg m .rsi + 0#64; rwa [BitVec.add_zero], trivial⟩ trivial trivial trivial
   have hq' := wordAt_congr (d' := s.data.dmem) hqw fun i hi ↦ by
     rw [off, addr_add]
-    exact hf.get?_arg hS hin (by simp) _ (by change 760 + i < 2576; omega)
-  have hload : env.load 1 760 8 = g.queries.size.toUInt64.toBitVec :=
+    exact hf.get?_arg hS hin (by simp) _ (by change 808 + i < 2600; omega)
+  have hload : env.load 1 808 8 = g.queries.size.toUInt64.toBitVec :=
     loadWord (show env.regions[1]? = some (reg m .rsi, gluedBytes) from rfl) hq'
-  have hlt : g.queries.size.toUInt64.toBitVec.ult 227#64 = true := by
-    rw [ult_ofNat (by decide : 227 < 2 ^ 64), hq64, decide_eq_true_eq]
-    change g.queries.size ≤ 226 at hq; omega
+  have hlt : g.queries.size.toUInt64.toBitVec.ult 224#64 = true := by
+    rw [ult_ofNat (by decide : 224 < 2 ^ 64), hq64, decide_eq_true_eq]
+    change g.queries.size ≤ 223 at hq; omega
   refine exec_at (b1_in_code.trans hp.1 (by simp [b1])) run_b1 hwf
     (by intro _ _; rw [Env.ofMachine_ret, Nat.add_assoc, b1_next]) hpc hm fun s1 hm1 hp1 ↦ ?_
   rw [Nat.add_assoc, b1_next] at hp1
@@ -125,7 +125,7 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
       (NativeRustcVmX64.Arrays.written_region0 rfl hwf (by decide) hfoot.2.2 hw)))).trans (hf.same p hp)
   have h0 : reg s1.data .rdi = loc m 32 := hm1.regs .rdi _ rfl
   have h1 : reg s1.data .rsi = g.p.size.toUInt64.toBitVec := (hm1.regs .rsi _ rfl).trans hr13
-  have h2 : reg s1.data .rdx = off (reg m .rsi) 768 := by
+  have h2 : reg s1.data .rdx = off (reg m .rsi) 816 := by
     refine (hm1.regs .rdx _ rfl).trans ?_
     simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, hload, hlt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     rfl
@@ -140,7 +140,7 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
     unfold stackArg
     rw [hsp]
     exact (congrArg UInt64.toBitVec (NativeRustcVm.wordOf_of_wordAt hw)).trans hr12
-  have hqIn : WhirIn m (off (reg m .rsi) 768) (8 * g.queries.size) N := WhirIn.sub hin hqsz
+  have hqIn : WhirIn m (off (reg m .rsi) 816) (8 * g.queries.size) N := WhirIn.sub hin hqsz
   have hlIn : WhirIn m (reg m .rsi) 24 N := by
     simpa only [NativeRustcVm.addr_add_zero] using WhirIn.sub hin (o := 0) (n := 24) (by decide)
   have hpre1 : InducedWeightPre s1.data := by
@@ -163,9 +163,9 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
     hfoot ⟨hpre1, by rwa [h1, hp64]⟩ (fun _ ⟨_, hs, hv⟩ ↦ ⟨hv, fun p hp ↦ hs p fun h ↦ hp
       (h.elim (fun ⟨r, hr, h⟩ ↦ by rw [List.mem_singleton] at hr; subst r; exact .inl (h0 ▸ h)) .inr)⟩)
     fun s2 hp2 hf2 ⟨hv, hs, hsv⟩ ↦ ?_
-  have hqs' : wordSlice s1.data (off (reg m .rsi) 768) g.queries.size = g.queries := by
+  have hqs' : wordSlice s1.data (off (reg m .rsi) 816) g.queries.size = g.queries := by
     rw [wordSlice, NativeRustcVm.wordsOf_congr (d := m.dmem) (hget hqIn)]
-    rw [show off (reg m .rsi) 760 + 8#64 = off (reg m .rsi) 768 from addr_add _ 760 8] at hqs
+    rw [show off (reg m .rsi) 808 + 8#64 = off (reg m .rsi) 816 from addr_add _ 808 8] at hqs
     have hwords := NativeRustcVm.wordsOf_of_wordsAt hqs
     rw [Array.length_toList] at hwords
     rw [hwords, Array.toArray_toList]
@@ -193,11 +193,11 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
   rw [Array.length_toList] at hpn hpw
   have hp64 : g.p.size.toUInt64.toBitVec.toNat = g.p.size := cWord (by unfold stackCap at hpn; omega)
   have hpSz : 40 + 24 * g.p.size ≤ gluedBytes := by
-    change 40 + 24 * g.p.size ≤ 2576
-    change g.p.size ≤ 30 at hpn
+    change 40 + 24 * g.p.size ≤ 2600
+    change g.p.size ≤ 32 at hpn
     omega
-  have hlt : g.p.size.toUInt64.toBitVec.ult 31#64 = true := by
-    rw [ult_ofNat (by decide : 31 < 2 ^ 64), hp64, decide_eq_true_eq]
+  have hlt : g.p.size.toUInt64.toBitVec.ult 33#64 = true := by
+    rw [ult_ofNat (by decide : 33 < 2 ^ 64), hp64, decide_eq_true_eq]
     exact Nat.lt_succ_of_le hpn
   rw [hp.label entry_at]
   have hsplit : b0a.IsInfixAt Host.prog (k + b0Offset) ∧
@@ -216,13 +216,13 @@ theorem gluedEval_spec (hp : Placed code k) (heq : EqSpec) (hind : InducedSpec) 
   have hwf1 : env.WF := wf_two (stackOk_mono hS frame_le) hf.kept (hf.readable hin.1)
     (apart_symm (apart_frame' hS frame_le hin.2))
   have hm0 : Match env eqS s.data := by
-    change Match _ (init [216, 2576] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]) _
+    change Match _ (init [216, 2600] [(.rsp, .ptr 0 8), (.rsi, .ptr 1 0)]) _
     exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hf.rsp,
       by change reg s.data .rsi = reg m .rsi + 0#64; rw [BitVec.add_zero, hr .rsi (by simp)], trivial⟩
       trivial trivial trivial
   have hpw' := wordAt_congr (d' := s.data.dmem) hpw fun i hi ↦ by
     rw [off, addr_add]
-    exact hf.get?_arg hS hin (by simp) _ (by change 32 + i < 2576; omega)
+    exact hf.get?_arg hS hin (by simp) _ (by change 32 + i < 2600; omega)
   have hload : env.load 1 32 8 = g.p.size.toUInt64.toBitVec :=
     loadWord (show env.regions[1]? = some (reg m .rsi, gluedBytes) from rfl) hpw'
   have hnext : b0Offset + (b0a.length + b0b.length) = b1Offset := by decide +kernel

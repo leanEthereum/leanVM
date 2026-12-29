@@ -90,7 +90,8 @@ pub const K_BITS: usize = 64;
 pub const KECCAK_DEPTH: usize = 12;
 pub const KECCAK_MIN_STEPS_LOG: usize = 9; // the reduction is sized for at least one block of 512 steps
 
-/// Every size a proof announces or commits is at most `2^30`: a table's rows, the memory, the bytecode and the stack.
+/// Every size a proof announces is at most `2^30`: a table's rows, the memory and the bytecode. The stack it commits
+/// is at most `2^MAX_STACKED_LOG`.
 pub const MAX_TABLE_LOG: usize = 30;
 /// The least memory a proof announces, as a log: the public input's two cells.
 pub const MIN_LOG_MEMORY: usize = 1;
@@ -99,7 +100,7 @@ pub const MAX_LOG_MEMORY: usize = 30;
 pub const MAX_LOG_BYTECODE: usize = 30;
 /// The PCS's least stack, as a log.
 pub const MIN_STACKED_LOG: usize = 16;
-pub const MAX_STACKED_LOG: usize = 30;
+pub const MAX_STACKED_LOG: usize = 32;
 
 pub struct Layout<'a> {
     pub log_memory: usize,

@@ -18,7 +18,7 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 | `LayoutW` | `5168` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[210]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `904` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `880` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `144648` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
-| `EqClaimW` | `752` | `z: Buf<EW, 30>` `0`, `value` `728` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
+| `EqClaimW` | `800` | `z: Buf<EW, 32>` `0`, `value` `776` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
 
 The Rust's `LayoutW` keeps the tables' row counts in place of the model's bus blocks, which are
 `busBlocks` of the heights and those rows (`LayoutWAt.rows`). A term's unused `cols` words, a
@@ -57,7 +57,7 @@ def columnClaimBytes : Nat := columnClaimValueOff + 24
 /-- `ClaimsW`'s bytes. -/
 def claimsBytes : Nat := 8 + columnClaimBytes * claimCap
 /-- `STACK_CAP`: a point on the stack. -/
-def stackCap : Nat := 30
+def stackCap : Nat := 32
 /-- `EqClaimW`'s bytes. -/
 def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
@@ -138,8 +138,8 @@ structure ClaimsWAt (d : Mem 64) (a : BitVec 64) (cs : Array ColumnClaimW) : Pro
   len : WordAt d a cs.size.toUInt64
   claims : ∀ i (h : i < cs.size), ColumnClaimAt d (off a (8 + columnClaimBytes * i)) cs[i]
 
-/-- **An equality claim** at `a` (`EqClaimW`, 752 bytes): the stack claim `⟨.eq z, value⟩`, `z`
-a `Buf<EW, 30>`, the value at byte `728`. -/
+/-- **An equality claim** at `a` (`EqClaimW`, 800 bytes): the stack claim `⟨.eq z, value⟩`, `z`
+a `Buf<EW, 32>`, the value at byte `776`. -/
 def EqClaimAt (d : Mem 64) (a : BitVec 64) (z : Array EW) (value : EW) : Prop :=
   BufEWAt d a stackCap z.toList ∧ EWAt d (off a (8 + 24 * stackCap)) value
 

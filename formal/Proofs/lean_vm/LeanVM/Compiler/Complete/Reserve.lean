@@ -132,7 +132,7 @@ theorem block_callee_loop (hc : W.Checked) {f : FnId}
 /-- `K.ofBits` of `g^(2^64 - 1 - st)`'s bits times `g^(st + L)` is `g^L`. -/
 theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
     g ^ (st + L) * K.ofBits (gpowK (2 ^ 64 - 1 - st)).toBitVec.toNat = g ^ L := by
-  unfold LeanVM.Prover.Exec.maxCells at h
+  rw [LeanVM.Prover.Exec.maxCells_eq] at h
   rw [K.ofBits_toNat, gpowK_eq (by unfold u128Bound; omega), addressOfIndex, ← pow_add,
     show st + L + (2 ^ 64 - 1 - st) = L + (2 ^ 64 - 1) by omega, pow_add, g_pow_card_sub_one,
     mul_one]
@@ -187,7 +187,7 @@ theorem uses_of_bufHints {es : List Ev} {ch : Core.Hint} (h : ch ∈ bufHints es
 theorem reserve_stmt : ReserveStmt := by
   intro κ₀ W hc hdr rd T _ h L hL h28 I hI f σ bufs kids ht tf htf hname pf _ es vs hw
   have hU : 2 ^ logMem (T.total W.fsB) ≤ LeanVM.Prover.Exec.maxCells :=
-    (Nat.pow_le_pow_right (by norm_num) h28).trans (by unfold LeanVM.Prover.Exec.maxCells; rfl)
+    (Nat.pow_le_pow_right (by norm_num) h28).trans (by norm_num [LeanVM.Prover.Exec.maxCells_eq])
   have hTU := le_two_pow_logMem (T.total W.fsB)
   -- the instance runs `tf`'s body on the path `es`
   obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core L.read args rets := by

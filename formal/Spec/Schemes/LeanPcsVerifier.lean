@@ -482,7 +482,7 @@ end Verify
 /-! ## The statement of a list of claims -/
 
 /-- The most claims in a statement. -/
-def maxClaimsPerStatement : Nat := 16
+def maxClaimsPerStatement : Nat := 64
 
 section Statement
 

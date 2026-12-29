@@ -162,9 +162,9 @@ theorem levelShapePtr_price_le (shape : E) {i : ℕ} (hi : i ≤ 8) :
   link_omega
 
 /-- A claim's hash in a statement's list. -/
-theorem hashPtr_price_le (hl : E) {c : ℕ} (hc : c ≤ 16) :
-    Auto.LeanVM.Guest.B1.LeanPcs.hashPtr.c0.price hl c ≤ 107000 := by
-  have p1 := powSqE_le Protocol.Verifier.gen 7 (5 * c) (by omega) (by omega)
+theorem hashPtr_price_le (hl : E) {c : ℕ} (hc : c ≤ 64) :
+    Auto.LeanVM.Guest.B1.LeanPcs.hashPtr.c0.price hl c ≤ 140000 := by
+  have p1 := powSqE_le Protocol.Verifier.gen 9 (5 * c) (by omega) (by omega)
   rw [Auto.LeanVM.Guest.B1.LeanPcs.hashPtr.c0.price_eq]
   bound_ops
   link_norm
@@ -701,9 +701,9 @@ theorem length_leanPcsOpeningProofsR (T : CellTabs) (d : Dict) (L : MemoryImage 
 `openingProofM`. -/
 theorem leanPcsOpeningProofsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (hl tabs : E) :
-    ∀ (m c : ℕ), c + m ≤ 16 →
+    ∀ (m c : ℕ), c + m ≤ 64 →
       Auto.LeanVM.Guest.DecodeR.leanPcsOpeningProofsR.c0.price T d L hl tabs m c ≤
-        m * (openingProofM cW + 108000) + 200
+        m * (openingProofM cW + 141000) + 200
   | 0, c, hm => by
     rw [Auto.LeanVM.Guest.DecodeR.leanPcsOpeningProofsR.c0.price_eq]
     bound_ops
@@ -725,10 +725,10 @@ theorem leanPcsOpeningProofsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTa
 theorem leanPcsWitR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (fo : Option K) :
     leanPcsWitRC.price T d L fo ≤
-      (leanPcsWitR T d L fo).length * (openingProofM cW + 108000) + 3 * cW + 12000 := by
+      (leanPcsWitR T d L fo).length * (openingProofM cW + 141000) + 3 * cW + 12000 := by
   have hs : LeanPcs.siteWordM = 2800 := rfl
   have e1 := LeanPcs.siteWords_le h fo hT.leanPcsWords (k := 0) (n := 3) (by omega)
-  have hmax : Guest.B1.LeanPcs.leanPcsMaxClaims = 16 := rfl
+  have hmax : Guest.B1.LeanPcs.leanPcsMaxClaims = 64 := rfl
   rw [leanPcsWitRC.price_eq]
   have hlen : (leanPcsWitR T d L fo).length =
       logGTR d ((siteWords d L fo T.leanPcsWords 0 3).getD 2 0) Guest.B1.LeanPcs.leanPcsMaxClaims + 1 := by
@@ -758,7 +758,7 @@ theorem rawLeanPcsClaimsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} 
     (hdl : gLogRC.price d dl₀ pdl₀ (mw T d L (val% «main» "meta[8]")) ≤ cD)
     {base : ℕ} (hb : base < 2 ^ 64) :
     rawLeanPcsClaimsRC.price T d L dl₀ pdl₀ tp base ≤
-      (rawLeanPcsClaimsR T d L dl₀ tp base).length * (openingProofM cW + 108000) +
+      (rawLeanPcsClaimsR T d L dl₀ tp base).length * (openingProofM cW + 141000) +
         (3 * cS + cT + cD + 5 * cW + 1000000) := by
   have m1 := mw_le h hT.main (k := val% «main» "pc_table") (by omega)
   have m8 := mw_le h hT.main (k := val% «main» "meta[8]") (by omega)

@@ -80,7 +80,7 @@ private theorem start (hp : Placed code k) (h : SampleQueriesPre a s m) {st : Ma
     refine .done _ (.inr ⟨hp6, hf2, he.regs.move (kw (x := .X19) rfl) (kw (x := .X20) rfl)
       (kw (x := .X21) rfl) (kw (x := .X24) rfl), htptr,
       congrArg UInt64.toNat (reg_of hm2 (r := .X25) (w := 0) rfl rfl),
-      congrArg UInt64.toNat (reg_of hm2 (r := .X26) (w := 226) rfl rfl), congrArg UInt64.toNat h27,
+      congrArg UInt64.toNat (reg_of hm2 (r := .X26) (w := 223) rfl rfl), congrArg UInt64.toNat h27,
       congrArg UInt64.toNat (reg_of hm2 (r := .X29) (w := 0) rfl rfl), ?_, by omega,
       Nat.zero_add _, ht', hb', Prefix.initial s m⟩)
     change WordAt st2.data.dmem (fA m + BitVec.ofNat 64 0)

@@ -101,8 +101,8 @@ theorem sizeOf_mono {w w' : ℕ} {i i' : Opcode → ℕ} (hw : w ≤ w') (hi : �
   omega
 
 /-- **A budget's words within its size**: the memory alone commits `4` words per word. -/
-theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
-    b.words.eval u ≤ 2 ^ 28 := by
+theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 32) :
+    b.words.eval u ≤ 2 ^ 30 := by
   have hm := Memory.le_two_pow_logMem (b.words.eval u)
   have : 4 * 2 ^ Memory.logMem (b.words.eval u) ≤ b.size u := by
     unfold Budget.size; dsimp only [sizeOf]; simp only [Nat.add_assoc]; exact Nat.le_add_right _ _

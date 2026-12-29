@@ -34,7 +34,7 @@ public section
 table. -/
 theorem cs_holds {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = B1.Tables.lName B1.columnSelectorS κ) :
+    (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 32) (hname : fn.id = B1.Tables.lName B1.columnSelectorS κ) :
     (csSub κ).Holds σ := by
   have hκ28 : r.κ ≤ 28 := hr.log28
   have hfn : f = B1.Tables.lName B1.columnSelectorS κ := by rw [← Program.id_of_find? hf, hname]

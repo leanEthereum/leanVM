@@ -50,7 +50,7 @@ theorem finFold : ∀ k < ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel d
         (eOfNat (((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qs μ).getD k 0)) := by
   intro k hk
   have hy := hR.yr
-  have hm := hR.m11
+  have hm := hR.m13
   have hyl : (osCfgR (μ - minOpenLog) (r - 1)).yrLevel < osNLevels (μ - minOpenLog) := by
     rw [← osCfgR_levels_length _ (r - 1)]; omega
   have hB := hR.lvb (l := (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) (by omega)
@@ -114,7 +114,7 @@ theorem q_le_sq {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.le
 theorem own_mark {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {k : ℕ} (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
     (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
       markOf (Ls.getD l default).phase (lqOdd ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries (lvBase l)) k := by
-  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m13 hR.r4
   have hQ := lt_of_lt_of_le hk (hR.q_le_sq hl)
   obtain ⟨-, htop⟩ := chain_disj hS.pos
   have : ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff +
@@ -132,7 +132,7 @@ theorem own_mark {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
 theorem own_fold {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {k : ℕ} (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
     (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
       foldRow (lanesOf (lvBase l) (((Ls.getD l default).phase.map (·.leaf)).getD k [])) (Ls.getD l default).alphas := by
-  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
+  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m13 hR.r4
   have hQ := lt_of_lt_of_le hk (hR.q_le_sq hl)
   obtain ⟨-, htop⟩ := chain_disj hS.pos
   have : ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff +

@@ -32,7 +32,7 @@ The decoder's obligations holding (`DecoderObligations`, `Guest/EndFinal.lean`):
 
 * `decoderExplains_decode`: `decode`'s decodings explain the public input (`guest_knowledge`);
 * **`encode_decode_length_le`**: on a valid execution, the encoding of `decode`'s decoding
-  has at most `outBound κ = 40171602 + 11997 · 2^κ` numbers;
+  has at most `outBound κ = 82000000 + 11997 · 2^κ` numbers;
 * `kid_scalars_le`: on a valid execution, each child's `verify_sub` frame read at most `4096`
   scalars;
 * `decoderInput_length_le`: the decoder's input, the program and the execution, at most
@@ -50,8 +50,8 @@ witness `decWitN`, so its length is a sum of:
   coverage table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof, a number a byte: the
   deferring verifier's typed run accepts what the child's frame read
   (`guest_children_typed`), so the bytes are at most `24` a scalar of at most `4096`
-  (`DecodeR.length_childBytes_le`) and the openings' (`DecodeR.phasesBytes`), at most `569136`
-  whatever the frames hold (`proofBytesTab_le`, by evaluation over the `44` sizes and rates: one
+  (`DecodeR.length_childBytes_le`) and the openings' (`DecodeR.phasesBytes`), at most `600000`
+  whatever the frames hold (`proofBytesTab_le`, by evaluation over the sizes and rates: one
   opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
   the level's depth);
 * the raw checks, at most `2^κ` of each scheme, each a signature with its claim (`2344` numbers a
@@ -70,8 +70,8 @@ open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.R
 open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
-`40171602 + 11997 · 2^κ`. -/
-@[expose] public def outBound (κ : ℕ) : ℕ := 40171602 + 11997 * 2 ^ κ
+`82000000 + 11997 · 2^κ`. -/
+@[expose] public def outBound (κ : ℕ) : ℕ := 82000000 + 11997 * 2 ^ κ
 
 /-! ## Lengths of encodings -/
 
@@ -327,15 +327,12 @@ theorem levelOsA_spec (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames)
 /-- The openings' bytes of the size and rate of index `j`. -/
 def proofBytesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map callBytes).sum
 
-/-- The openings' bytes, at most `569136` (`44` sizes and rates). -/
-theorem proofBytesTab_le (j : ℕ) : proofBytesTab j ≤ 569136 := by
-  by_cases hj : j < 44
-  · have key : ∀ j < 44, proofBytesTab j ≤ 569136 := by decide +kernel
+/-- The openings' bytes, at most `600000` (at every size and rate). -/
+theorem proofBytesTab_le (j : ℕ) : proofBytesTab j ≤ 600000 := by
+  by_cases hj : j < osCallsTab.length
+  · have key : ∀ j < osCallsTab.length, proofBytesTab j ≤ 600000 := by decide +kernel
     exact key j hj
-  · have h2 : osCallsTab.length ≤ j := by
-      have : osCallsTab.length = 44 := by decide +kernel
-      omega
-    simp only [proofBytesTab, List.getD_eq_default _ _ h2]
+  · simp only [proofBytesTab, List.getD_eq_default _ _ (Nat.le_of_not_lt hj)]
     simp
 
 /-- A dispatch of entry `j` is one of the table's. -/
@@ -356,13 +353,13 @@ theorem levelOsA_tab (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) 
   levelOsA_spec lanes rd σ Vn c (osCall_ok hc).cells (osCall_ok hc).base
 
 /-- **What a `verify_sub` frame read of the openings**, whatever the frames hold: at most
-`569136` bytes, each leaf of at most `128` words. -/
+`600000` bytes, each leaf of at most `128` words. -/
 public theorem vsPiOfN_openings (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
-    phasesBytes (vsPiOfN rd σ Vn cl).openings ≤ 569136 ∧
+    phasesBytes (vsPiOfN rd σ Vn cl).openings ≤ 600000 ∧
       ∀ phase ∈ (vsPiOfN rd σ Vn cl).openings, ∀ o ∈ phase, o.leaf.length ≤ 128 := by
   rw [← vsPiOfA_tabs]
   unfold vsPiOfA vsPiOfS vsPiOfM
-  generalize logGTWith _ _ 4 * 11 + _ = j
+  generalize logGTWith _ _ Whir.ligNRates * Whir.ligNSizes + _ = j
   unfold vsPiOfAt
   generalize Vn (openStackedIdx _) _ _ = fr
   have hcalls : whirTabs.calls.getD j [] = osCallsTab.getD j [] := List.getD_toArray _ _ _
@@ -381,25 +378,22 @@ public theorem vsPiOfN_openings (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E 
 /-- The openings of the size and rate of index `j`: its levels' queries. -/
 def queriesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map (·.queries)).sum
 
-/-- The openings of a size and rate, at most `369` (`44` sizes and rates). -/
-theorem queriesTab_le (j : ℕ) : queriesTab j ≤ 369 := by
-  by_cases hj : j < 44
-  · have key : ∀ j < 44, queriesTab j ≤ 369 := by decide +kernel
+/-- The openings of a size and rate, at most `378` (at every size and rate). -/
+theorem queriesTab_le (j : ℕ) : queriesTab j ≤ 378 := by
+  by_cases hj : j < osCallsTab.length
+  · have key : ∀ j < osCallsTab.length, queriesTab j ≤ 378 := by decide +kernel
     exact key j hj
-  · have h2 : osCallsTab.length ≤ j := by
-      have : osCallsTab.length = 44 := by decide +kernel
-      omega
-    simp only [queriesTab, List.getD_eq_default _ _ h2]
+  · simp only [queriesTab, List.getD_eq_default _ _ (Nat.le_of_not_lt hj)]
     simp
 
 /-- **What a `verify_sub` frame read of the openings, counted**, whatever the frames hold: at
-most `369` openings, each at a position below `2^64`. -/
+most `378` openings, each at a position below `2^64`. -/
 public theorem vsPiOfN_openings_count (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
-    (((vsPiOfN rd σ Vn cl).openings.map List.length).sum ≤ 369) ∧
+    (((vsPiOfN rd σ Vn cl).openings.map List.length).sum ≤ 378) ∧
       ∀ phase ∈ (vsPiOfN rd σ Vn cl).openings, ∀ o ∈ phase, o.leafIndex < 2 ^ 64 := by
   rw [← vsPiOfA_tabs]
   unfold vsPiOfA vsPiOfS vsPiOfM
-  generalize logGTWith _ _ 4 * 11 + _ = j
+  generalize logGTWith _ _ Whir.ligNRates * Whir.ligNSizes + _ = j
   unfold vsPiOfAt
   generalize Vn (openStackedIdx _) _ _ = fr
   have hcalls : whirTabs.calls.getD j [] = osCallsTab.getD j [] := List.getD_toArray _ _ _
@@ -646,14 +640,14 @@ theorem valid_counts (hD : DecoderObligations) {input : PublicInput} {t : Execut
   validCounts_of hv.1.2.1 (DecodeR.mainFacts_valid hD hv)
 
 /-- **Each child's read is accepted**, in the form the bounds take: on a valid execution, at
-`decode`'s readers (`decode_eq`), the proof of child `c` is at most `24 * 4096 + 569136` bytes,
+`decode`'s readers (`decode_eq`), the proof of child `c` is at most `24 * 4096 + 600000` bytes,
 and its frame read at most `4096` scalars. -/
 theorem kid_bounds (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ}
     (hc : c < nKids (End.mainValWith t.memory.read)) :
     (VerifySub.vsBytesOf bytecode t.memory.read (kidFrame t.memory.read
       (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
-      (Located.replayFrameV t.memory)).length ≤ 24 * 4096 + 569136 ∧
+      (Located.replayFrameV t.memory)).length ≤ 24 * 4096 + 600000 ∧
     (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
       (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
       (Located.replayFrameV t.memory)).scalars.length ≤ 4096 := by
@@ -678,8 +672,8 @@ public theorem kid_scalars_le (hD : DecoderObligations) {input : PublicInput} {t
   (kid_bounds hD hv hc).2
 
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
-has at most `outBound κ = 40171602 + 11997 · 2^κ` numbers. Each child's proof is at most
-`24 * 4096 + 569136` bytes: the deferring verifier's typed run accepts what the child's frame read
+has at most `outBound κ = 82000000 + 11997 · 2^κ` numbers. Each child's proof is at most
+`24 * 4096 + 600000` bytes: the deferring verifier's typed run accepts what the child's frame read
 (`guest_children_typed`). The raw leanPCS statement has at most `LeanPcs.maxClaimsPerStatement`
 claims (`guest_rawLeanPcsCapped`). -/
 public theorem encode_decode_length_le (hD : DecoderObligations) {input : PublicInput}
@@ -703,7 +697,7 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
   have hp : ∀ c < nKids (mainValWith t.memory.read),
       (kidBytesN bytecode t.memory.read (Vn (fn_idx% verify_sub)
         (subArgs t.memory.read (mainValWith t.memory.read) c) []) Vn cl).length ≤
-          24 * 4096 + 569136 := by
+          24 * 4096 + 600000 := by
     intro c hc'
     have h1 := congrArg (fun l : List Child ↦ l[c]?) hkids
     change ((List.range _).map _)[c]? = ((List.range _).map _)[c]? at h1
@@ -716,7 +710,7 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     exact hb
   have hcap := guest_rawLeanPcsCapped hD hv
   rw [hN] at hcap ⊢
-  have h16 : LeanPcs.maxClaimsPerStatement = 16 := rfl
+  have h64 : LeanPcs.maxClaimsPerStatement = 64 := rfl
   exact (length_decoding_le _ _ _ _ _ hc hp hcap).trans (by unfold outBound; omega)
 
 /-! ## The decoder's specification -/

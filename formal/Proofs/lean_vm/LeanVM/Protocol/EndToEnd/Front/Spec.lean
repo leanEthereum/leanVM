@@ -96,7 +96,7 @@ theorem εmsg_lt_one : εmsg < 1 := by
   exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
 
 /-- **The root's OOD error is within `2^-128`** on a list of at most `2^12` stacks:
-`C(L, 2)·μ ≤ 2^24·30 ≤ 2^64`. -/
+`C(L, 2)·μ ≤ 2^24·32 ≤ 2^64`. -/
 theorem oodError_le {L μ : ℕ} (hL : L ≤ 2 ^ 12) (hμ : μ ≤ Whir.maxLogStack) :
     oodError L μ ≤ εmsg := by
   rw [oodError]

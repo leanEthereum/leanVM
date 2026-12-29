@@ -29,12 +29,12 @@ theorem Parts.cbRun (h : Parts a s layout target coefficients point slices cs z 
     (hp : Placed code k) {b : List Directive} {j : Nat} (hb : b.IsInfixAt code j)
     (hne : b ≠ []) {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
     (hc : CB a s cs m0 st.data) {S' : SState} {x : Exit} (hrun : exec b regS = some (S', x))
-    (hS : MidOk 560 8 slots S' = true) (hmem : S'.mem = []) (hk : keeps cbRegs S' = true)
+    (hS : MidOk 608 8 slots S' = true) (hmem : S'.mem = []) (hk : keeps cbRegs S' = true)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, CB a s cs m0 st'.data → st'.data.dmem = st.data.dmem →
-      Match (frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + j + b.length)).toBitVec) S'
+      Match (frameEnv m0 st.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + j + b.length)).toBitVec) S'
         st'.data →
-      PcOk (frameEnv m0 st.data 560 [] (fun _ ↦ 0) (Host.addrOf (k + j + b.length)).toBitVec) x
+      PcOk (frameEnv m0 st.data 608 [] (fun _ ↦ 0) (Host.addrOf (k + j + b.length)).toBitVec) x
         (Host.addrOf (k + j + b.length)) st' →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
@@ -56,7 +56,7 @@ theorem entry_b0 (h : Parts a s layout target coefficients point slices cs z val
   have hcin := (h.ins _ mem_cl).1
   have hcb : NativeRustcVm.Layout.claimsBytes = 144648 := rfl
   simp only [hcb] at hcin
-  have hwf0 : (frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0).WF :=
+  have hwf0 : (frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0).WF :=
     frame_wf ⟨frame_mapped h.wt.1 (by rw [stack_eq]; omega), h.fnw⟩
       (by
         intro y hy
@@ -70,26 +70,26 @@ theorem entry_b0 (h : Parts a s layout target coefficients point slices cs z val
           (verifyStackedOpeningStack + 8) := hcin.2
         unfold NativeRustcVm.Apart at this ⊢
         omega)))
-  have hm0 : Match (frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0) entryS m0 :=
+  have hm0 : Match (frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0) entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
       ⟨by show reg m0 .r9 = _
           rw [Env.base_ofMachine _ _ _ _ (r := 1) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
             BitVec.add_zero], trivial⟩
   refine exec_then (infix_of b0_in_code (List.cons_ne_nil _ _) hp) run_b0 hwf0 nofun hm0
     fun st1 hm1 hpc1 ↦ ?_
-  have hfr : Frame m0 560 slots 8 st1.data :=
+  have hfr : Frame m0 608 slots 8 st1.data :=
     Frame.of_prologue Frame.entry hwf0 hm1 (by decide +kernel) slots_le slots_cs
-  have hlow := sameOutside_low hwf0 hm1 (r := 0) rfl (hi := 560) (by omega) (by decide +kernel)
+  have hlow := sameOutside_low hwf0 hm1 (r := 0) rfl (hi := 608) (by omega) (by decide +kernel)
   have hok : Ok m0 st1.data 8 :=
     ⟨hfr, fun q hq ↦ hlow q fun h' ↦ hq (.inr (h.frame_stack h'))⟩
-  have hload : (frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0).load 1 0 8 =
+  have hload : (frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0).load 1 0 8 =
       cs.size.toUInt64.toBitVec :=
     load_ofMachine (r := 1) rfl (by rw [off_zero]; exact h.cl.len)
-  have hcnt : ((Sym.load 1 0 8).eval (frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0)).toNat =
+  have hcnt : ((Sym.load 1 0 8).eval (frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0)).toNat =
       cs.size := by
-    show ((frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0).load 1 0 8).toNat = _
+    show ((frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0).load 1 0 8).toNat = _
     rw [hload]; exact u64n (by omega)
-  have hlt : ((Sym.load 1 0 8).eval (frameEnv m0 m0 560 [(clA m0, 8)] (fun _ ↦ 0) 0)).toNat <
+  have hlt : ((Sym.load 1 0 8).eval (frameEnv m0 m0 608 [(clA m0, 8)] (fun _ ↦ 0) 0)).toNat <
       161 := by rw [hcnt]; omega
   have hcb1 : CB a s cs m0 st1.data := by
     refine ⟨hok, h.ts.frame (hm1.kept hwf0) (fun q hq ↦ h.frame_not_t (inRange_mono hq (by omega)))
@@ -131,7 +131,7 @@ theorem entry_step (h : Parts a s layout target coefficients point slices cs z v
     rw [hsi]; rfl
   simp only [PcOk] at hpc1
   rw [eval_ne_lit _ (by decide)] at hpc1
-  have hcount : ((Sym.reg .rbp).eval (frameEnv m0 st.data 560 [] (fun _ ↦ 0)
+  have hcount : ((Sym.reg .rbp).eval (frameEnv m0 st.data 608 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b1Offset + b1.length)).toBitVec)).toNat = cs.size := hc.rbp
   rw [hcount] at hpc1
   by_cases h1 : cs.size = 1

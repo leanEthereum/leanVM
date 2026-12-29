@@ -402,11 +402,11 @@ theorem dot_foldAllA (rs : List E) (t u : Array E) (ht : t.size = 2 ^ rs.length)
 /-! ## The levels -/
 
 /-- The ladder's arithmetic the honest levels use: each level folds at most its variables, on
-stacks of at most `30` variables. -/
+stacks of at most `Whir.maxLogStack` variables. -/
 def ladderOK : ℕ → List Whir.Level → Bool
   | _, [] => false
-  | mu, [level] => decide (level.fold ≤ mu) && decide (mu ≤ 30)
-  | mu, level :: next :: rest => decide (level.fold ≤ mu) && decide (mu ≤ 30) &&
+  | mu, [level] => decide (level.fold ≤ mu) && decide (mu ≤ Whir.maxLogStack)
+  | mu, level :: next :: rest => decide (level.fold ≤ mu) && decide (mu ≤ Whir.maxLogStack) &&
       ladderOK (mu - level.fold) (next :: rest)
 
 theorem ladderOK_of_ladder {μ R : ℕ} (h : Whir.Admissible μ R) {levels : List Whir.Level}
@@ -424,7 +424,7 @@ def lanesOfV (index : ℕ) (row : List K) : List E :=
   if index = 0 then row.reverse.map ofK else extRow row
 
 theorem ladderOK_cons {mu : ℕ} {l : Whir.Level} {r : List Whir.Level} (h : ladderOK mu (l :: r) = true) :
-    l.fold ≤ mu ∧ mu ≤ 30 := by
+    l.fold ≤ mu ∧ mu ≤ Whir.maxLogStack := by
   cases r with
   | nil => simp only [ladderOK, Bool.and_eq_true, decide_eq_true_eq] at h; exact h
   | cons n r =>
@@ -437,7 +437,8 @@ theorem size_queryTableA {κ : ℕ} (hκ : κ ≤ 64) (qs : List ℕ) (ws : List
 
 
 /-- **The next level's invariant** after gluing the level's claims. -/
-theorem levelInv_next {μ lf : ℕ} {B : List E → E} {κ ℓ' R' : ℕ} (hℓ' : ℓ' ≤ κ) (hκ : κ ≤ 30)
+theorem levelInv_next {μ lf : ℕ} {B : List E → E} {κ ℓ' R' : ℕ} (hℓ' : ℓ' ≤ κ)
+    (hκ : κ ≤ Whir.maxLogStack)
     {sv' : WhirState} {p w' : Array E} (hp' : p.size = 2 ^ κ) (hw' : w'.size = 2 ^ κ)
     (hclaim : sv'.claim = dot w'.toList p.toList) (hlen : sv'.alphas.length + κ = μ)
     (hW : ∀ x, x.length = κ → runW B lf sv' x = multilinearEval w'.toList x)
@@ -448,6 +449,7 @@ theorem levelInv_next {μ lf : ℕ} {B : List E → E} {κ ℓ' R' : ℕ} (hℓ'
     LevelInv μ lf B (κ - ℓ') ℓ' (2 ^ (κ - ℓ' + R')) rowOf
       (glueLevel sv' lam κ z (dotA p (eqTable z)) qs (powers lam qs.length) b)
       (glueTablesA lam w' [eqTable z, queryTableA κ qs (powers lam qs.length)]) p := by
+  have hκ64 : κ ≤ 64 := hκ.trans (by decide)
   have hsplit : 2 ^ κ = 2 ^ ℓ' * 2 ^ (κ - ℓ') := by rw [← pow_add, Nat.add_sub_cancel' hℓ']
   have he₁ : (eqTable z).size = 2 ^ κ := by rw [size_eqTable, hz]
   have hT := size_queryTableA (by omega : κ ≤ 64) qs (powers lam qs.length)
@@ -481,7 +483,8 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
   | level :: rest, index, mu, w, p, sv, cs, word, width, hok, hcs, hpre => by
     obtain ⟨hcsi, hI⟩ := hpre level rfl
     obtain ⟨hw, hp, hclaim, hlen, hW, hrows⟩ := hI
-    obtain ⟨h1, h30⟩ := ladderOK_cons hok
+    obtain ⟨h1, hmax⟩ := ladderOK_cons hok
+    have hmax64 : mu < 64 := lt_of_le_of_lt hmax (by decide)
     set κ := mu - level.fold with hκ
     unfold levelsA whirLevels
     simp only [Script.bind_eq, VerifierProgram.bind_eq, foldRoundsA, Script.bind_assoc,

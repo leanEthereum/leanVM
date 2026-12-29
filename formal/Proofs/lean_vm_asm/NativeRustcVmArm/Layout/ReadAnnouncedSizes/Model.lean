@@ -33,14 +33,14 @@ theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
 theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
-        if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
+        if 16 ≤ L.stackLog ∧ L.stackLog ≤ 32 then some (L, rateA xs) else none
     else none := by
   have e1 : (xs.getD 0 0).c0.toNat = lmA xs := rfl
   have e2 : (xs.extract 1 (1 + nTables)).map (·.c0.toNat) = rowsA xs := rfl
   have e3 : (xs.back?.getD 0).c0.toNat = rateA xs := rfl
   simp only [tailP, e1, e2, e3, hall, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq,
     show minLogInvRate = 1 from rfl, show maxLogInvRate = 4 from rfl,
-    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
+    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 32 from rfl]
   by_cases h : 1 ≤ rateA xs ∧ rateA xs ≤ 4
   · simp only [h]
     cases buildLayout bc (lmA xs) (rowsA xs) <;> rfl
@@ -77,9 +77,9 @@ theorem rate_cond (x : BitVec 64) :
   · rintro ⟨h1, h2⟩; bv_omega
   · intro h; constructor <;> bv_omega
 
-/-- The stack's test in `b13`: `stack_log - 16 < 15` (unsigned). -/
+/-- The stack's test in `b13`: `stack_log - 16 < 17` (unsigned). -/
 theorem stack_cond {n : Nat} (hn : n < 2 ^ 64) :
-    ((n.toUInt64.toBitVec - 16#64).ult 15#64 = true) ↔ (16 ≤ n ∧ n ≤ 30) := by
+    ((n.toUInt64.toBitVec - 16#64).ult 17#64 = true) ↔ (16 ≤ n ∧ n ≤ 32) := by
   have e : n.toUInt64.toBitVec.toNat = n := by simp; omega
   simp only [BitVec.ult, decide_eq_true_eq]
   constructor

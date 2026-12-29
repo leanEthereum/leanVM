@@ -17,7 +17,7 @@ public section
 variable [Host] {k : Nat} {a : Region} {s : TState} {level : Whir.Level} {w : WhirStateW}
   {m : MachineData} {alphas ood : Array EW} {v lam : EW} {qs : Array UInt64}
 
-private abbrev qOff (w : WhirStateW) := gluedOff + 8 + gluedBytes * w.glued.size + 760
+private abbrev qOff (w : WhirStateW) := gluedOff + 8 + gluedBytes * w.glued.size + 808
 private abbrev qwOff (w : WhirStateW) := qOff w + 8
 
 private abbrev queryRun (m : MachineData) (qs : Array UInt64) (t : TState) :=
@@ -149,14 +149,14 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
   have hend := c.pendingEnd
   have qsize : qs.size ≤ queryCap := by simpa only [Array.length_toList] using h.queries.1
   have hqsz : (BitVec.ofNat 64 qs.size).toNat = qs.size := by
-    change qs.size ≤ 226 at qsize
+    change qs.size ≤ 223 at qsize
     rw [BitVec.toNat_ofNat]; omega
   have hquery : queryRegion m w = off (workPtr m) (qOff w) := off_off ..
   have hqptr : queriesPtr m w = off (workPtr m) (qwOff w) := by rw [queriesPtr, hquery, off_off]
   have hqend : qOff w + queryBufBytes ≤ merkleOff := hend
   have hqueryEnd : qwOff w + 8 * qs.size ≤ merkleOff := by
-    change qs.size ≤ 226 at qsize
-    change qOff w + 1816 ≤ merkleOff at hqend
+    change qs.size ≤ 223 at qsize
+    change qOff w + 1792 ≤ merkleOff at hqend
     change (qOff w + 8) + 8 * qs.size ≤ merkleOff
     omega
   have hmEnd : merkleOff + merkleBytes = whirBytes := rfl
@@ -168,7 +168,7 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
   have hm : Match env t12 st.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨Frame.rsp_evalA hb.fr, by
-        change reg st.data .r14 = queryRegion m w + BitVec.ofInt 64 (-760)
+        change reg st.data .r14 = queryRegion m w + BitVec.ofInt 64 (-808)
         rw [h.pending]
         unfold queryRegion off
         bv_omega, trivial⟩ trivial trivial trivial
@@ -192,15 +192,15 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     change WordAt st.data.dmem (queryRegion m w + 0#64) qs.toList.length.toUInt64
     rw [BitVec.add_zero]
     exact h.queries.2.1
-  have hg (x y : Sym) : (Sym.ite (.cmp .ult .W64 (.load 1 0 8) (.lit 227)) x y).eval env = x.eval env := by
+  have hg (x y : Sym) : (Sym.ite (.cmp .ult .W64 (.load 1 0 8) (.lit 224)) x y).eval env = x.eval env := by
     simp only [Sym.eval, SBool.eval, CmpOp.apply, low_W64, lq]
     rw [bv_ult_toNat, hqsz]
-    change qs.size ≤ 226 at qsize
-    simp [show qs.size < 227 by omega]
+    change qs.size ≤ 223 at qsize
+    simp [show qs.size < 224 by omega]
   have rdi : reg st1.data .rdi = atF m 16 := hm1.regs _ (.ptr 0 16) rfl
   have rsi : reg st1.data .rsi = trPtr m := (hm1.regs _ (.reg .r15) rfl).trans h.transcript
   have rdx : reg st1.data .rdx = reg m .rsi := (hm1.regs _ (.reg .rbx) rfl).trans h.index
-  let qCond := SBool.cmp .ult .W64 (.load 1 0 8) (.lit 227)
+  let qCond := SBool.cmp .ult .W64 (.load 1 0 8) (.lit 224)
   let qp := Sym.ite qCond (.ptr 1 8) (.lit 8)
   let qn := Sym.ite qCond (.load 1 0 8) (.lit 0)
   have eqp : qp.eval env = queriesPtr m w := (hg _ _).trans rfl
@@ -214,7 +214,7 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
     (hm1.regs _ (.load 0 280 8) rfl).trans larg
   have rd9 : reg st1.data .r9 = merklePtr m := by
     change st1.data.regs.get64 .r9 = _
-    rw [hm1.regs .r9 (.bin .add .W64 (.load 0 280 8) (.lit 15456)) rfl]
+    rw [hm1.regs .r9 (.bin .add .W64 (.load 0 280 8) (.lit 18200)) rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, larg]
     rfl
   have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide

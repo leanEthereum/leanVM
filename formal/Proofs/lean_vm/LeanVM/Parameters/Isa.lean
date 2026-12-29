@@ -1,8 +1,7 @@
 /-
   LeanVM.Parameters.Isa
 
-  The opcode codes are distinct, and the two table-height caps the verifier checks announced
-  sizes against.
+  The opcode codes are distinct.
 -/
 
 module
@@ -12,8 +11,7 @@ public import Spec.LeanIsa
 /-!
 # Opcodes and instance caps
 
-The opcodes, their codes and the
-memory and bytecode caps are defined in `Spec.LeanIsa`; the two table-height caps are here.
+The opcodes, their codes and the memory, table and bytecode caps are defined in `Spec.LeanIsa`.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 
@@ -25,8 +23,7 @@ pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4a
   `crates/leanvm_core/src/cpu/mod.rs`, `crates/verifier/src/layout.rs`
   (`MIN_LOG_MEMORY`);
 * at most `2^30` rows per table and `2^30` bytecode instructions: specification §6.2, "Instance
-  caps", and §6.4; `cpu/mod.rs` (`MAX_LOG_ROWS`) and `crates/verifier/src/layout.rs`
-  (`MAX_TABLE_LOG`, `MAX_LOG_BYTECODE`);
+  caps", and §6.4; `crates/verifier/src/layout.rs` (`MAX_TABLE_LOG`, `MAX_LOG_BYTECODE`);
 
 The verifier rejects an announcement outside these caps before any reduction runs
 (`crates/verifier/src/layout.rs`); they are what keeps the total read count below
@@ -44,12 +41,6 @@ namespace LeanVM.Parameters
 theorem Opcode.code_injective : Function.Injective Opcode.busCode := by
   intro a b h
   cases a <;> cases b <;> first | rfl | exact absurd h (by decide +kernel)
-
-/-! ## Instance caps -/
-
-/-- The greatest log-height of an opcode table (`cpu/mod.rs`, `MAX_LOG_ROWS`, which is
-`MAX_TABLE_LOG` of `crates/verifier/src/layout.rs`). -/
-def maxLogRows : Nat := 30
 
 end
 end LeanVM.Parameters

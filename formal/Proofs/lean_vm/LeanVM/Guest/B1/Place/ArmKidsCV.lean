@@ -584,7 +584,7 @@ theorem callsMatch_of {σ : Val} (D : OsKidK → KidDem) : ∀ (cs : List Call) 
 
 /-- **The body's calls are the callees'**: at a valuation running the body at the callees' pointers, its calls'
 values `osCVA`'s. -/
-theorem arm_kidsMatch {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {name : FnId}
+theorem arm_kidsMatch {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {name : FnId}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (Lin : Layout) (fp : ℕ)
     (fps : List ℕ) (outs : List (List E × Layout)) (dems : List Layout)

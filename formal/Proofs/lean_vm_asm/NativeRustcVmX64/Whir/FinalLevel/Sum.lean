@@ -19,7 +19,7 @@ private abbrev tailA (w : WhirStateW) (m : MachineData) := off (pA m) (tailOff w
 
 private def newLen : Sym := .bin .add .W64 (.load 1 24 8) (.reg .rbx)
 private def tooLong : SBool :=
-  .and (.not (.cmp .ult .W64 newLen (.lit 30))) (.not (.cmp .eq .W64 newLen (.lit 30)))
+  .and (.not (.cmp .ult .W64 newLen (.lit 32))) (.not (.cmp .eq .W64 newLen (.lit 32)))
 private def wrapped : SBool := .cmp .ult .W64 (.reg .rbp) (.reg .rax)
 private def failed : SBool := .cmp .eq .W8 (.load 0 208 1) (.lit 0)
 
@@ -38,12 +38,12 @@ private instance (S : SState) : Decidable (keeps S) := by unfold keeps; infer_in
 private def tailExpr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rsi) (.lit 32))
   (.bin .mul .W64 (.bin .add .W64 (.reg .rax) (.bin .mul .W64 (.reg .rax) (.lit 2))) (.lit 8))
 
-private theorem ok17 : MidOk 2256 8 slots (after b17 workSi) = true ∧
+private theorem ok17 : MidOk 2336 8 slots (after b17 workSi) = true ∧
     (after b17 workSi).mem = [] ∧ (after b17 workSi).reg .rax = some (.load 1 24 8) ∧
     (after b17 workSi).reg .rbp = some newLen ∧
     (after b17 workSi).reg .r12 = some (.reg .r12) ∧ (after b17 workSi).reg .rbx = some (.reg .rbx) ∧
     (after b17 workSi).reg .rsi = some (.ptr 1 0) := by decide +kernel
-private theorem ok18 : MidOk 2256 8 slots (after b18 workSi) = true ∧
+private theorem ok18 : MidOk 2336 8 slots (after b18 workSi) = true ∧
     (∀ x ∈ (after b18 workSi).mem, (x.r = 0 ∧ x.off + x.n ≤ 72) ∨
       (x.r = 1 ∧ 24 ≤ x.off ∧ x.off + x.n ≤ 32)) ∧
     WordW 0 48 (.load 1 0 8) (after b18 workSi) ∧
@@ -52,7 +52,7 @@ private theorem ok18 : MidOk 2256 8 slots (after b18 workSi) = true ∧
     WordW 1 24 (.reg .rbp) (after b18 workSi) ∧
     (after b18 workSi).reg .rax = some (.reg .rax) ∧
     (after b18 workSi).reg .rsi = some (.ptr 1 0) ∧ keeps (after b18 workSi) := by decide +kernel
-private theorem ok19 : MidOk 2256 0 slots (after b19 body) = true ∧
+private theorem ok19 : MidOk 2336 0 slots (after b19 body) = true ∧
     (∀ x ∈ (after b19 body).mem, x.r = 0 ∧ x.off + x.n ≤ 8) ∧
     (after b19 body).reg .rdi = some (.ptr 0 208) ∧ (after b19 body).reg .rdx = some (.ptr 0 48) ∧
     (after b19 body).reg .rsi = some (.reg .r12) ∧ (after b19 body).reg .rcx = some (.lit 3) ∧
@@ -67,20 +67,20 @@ private theorem workNat (c : Ctx a s level ba b w alphas m) {i : Nat} (hi : i < 
     (off (pA m) i).toNat = (pA m).toNat + i := toNat_off (by have := c.geo.pW; unfold whirBytes at hi; omega)
 
 private theorem wfWork (c : Ctx a s level ba b w alphas m) {d : MachineData} (hf : Fr m 8 d) :
-    (argEnv m d 2256 24 [(pA m, whirBytes)]).WF := by
+    (argEnv m d 2336 24 [(pA m, whirBytes)]).WF := by
   have hN := c.geo.hN
   have hp := c.geo.pS
   refine c.wf1 hf.frame.kept (Mapped.keeps c.pout.1.1 hf.frame.kept) c.pout.1.2.1 ?_
   exact hp.elim (fun h ↦ .inl (h.trans (Nat.sub_le_sub_left (by decide) _))) Or.inr
 
 private theorem matchWork {d : MachineData} (hf : Fr m 8 d) (hp : reg d .rsi = pA m) :
-    Match (argEnv m d 2256 24 [(pA m, whirBytes)]) workSi d :=
+    Match (argEnv m d 2336 24 [(pA m, whirBytes)]) workSi d :=
   match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨Frame.rsp_evalA hf.frame, hp.trans
-    (eval_ptr (i := 1) (regions := [(fa m, 2288), (pA m, whirBytes)]) rfl).symm, trivial⟩ trivial trivial trivial
+    (eval_ptr (i := 1) (regions := [(fa m, 2368), (pA m, whirBytes)]) rfl).symm, trivial⟩ trivial trivial trivial
 
 omit [Host] in
 private theorem loadWork {d : MachineData} {j : Nat} {u : UInt64} (h : WordAt d.dmem (off (pA m) j) u) :
-    (argEnv m d 2256 24 [(pA m, whirBytes)]).load 1 j 8 = u.toBitVec :=
+    (argEnv m d 2336 24 [(pA m, whirBytes)]).load 1 j 8 = u.toBitVec :=
   load_ofMachine (r := 1) (o := j) rfl h
 
 omit [Host] in
@@ -104,7 +104,7 @@ private structure SumArgs (a : NativeRustcVm.Region) (m d d₀ : MachineData) (w
     d.dmem.get? (off (pA m) i) = d₀.dmem.get? (off (pA m) i)
   foldedLen : WordAt d.dmem (loc m 80) (2 ^ mu m).toUInt64
   base : WordAt d.dmem (loc m 128) (UInt64.ofBitVec (off (pA m) 32))
-  foldAt : EWsAt d.dmem (loc m 936) folded.toList
+  foldAt : EWsAt d.dmem (loc m 984) folded.toList
   ts : TStateAt d.dmem (tA m) a t
 
 private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
@@ -112,7 +112,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b19Offset) → SumArgs a m st'.data st.data w folded t →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
-  let E := argEnv m st.data 2256 24 [(pA m, whirBytes)]
+  let E := argEnv m st.data 2336 24 [(pA m, whirBytes)]
   have hwf : E.WF := wfWork c h.fr
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exec17 hwf nofun hpc
     (matchWork h.fr h.workReg) fun st1 hm1 hc1 ↦ ?_
@@ -131,17 +131,17 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     rw [Nat.mod_eq_of_lt (by omega : w.alphas.size < 2 ^ 64)]
     exact Nat.mod_eq_of_lt (by change w.alphas.size + mu m < 2 ^ 64; omega)
   have htest : tooLong.eval E = false := by
-    have hbnd : (newLen.eval E).toNat ≤ 30 := hsum ▸ c.alphas
+    have hbnd : (newLen.eval E).toNat ≤ 32 := hsum ▸ c.alphas
     simp only [tooLong, SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult]
-    change (!(decide ((newLen.eval E).toNat < 30)) && !((newLen.eval E) == 30#64)) = false
-    by_cases hlt : (newLen.eval E).toNat < 30
+    change (!(decide ((newLen.eval E).toNat < 32)) && !((newLen.eval E) == 32#64)) = false
+    by_cases hlt : (newLen.eval E).toNat < 32
     · simp [hlt]
-    · rw [show newLen.eval E = 30#64 from BitVec.eq_of_toNat_eq (by change _ = 30; omega)]
+    · rw [show newLen.eval E = 32#64 from BitVec.eq_of_toNat_eq (by change _ = 32; omega)]
       decide
   simp only [PcOk, htest, Bool.false_eq_true, ite_false] at hc1
   have hc18 : st1.pc = Host.addrOf (k + b18Offset) := hc1.trans (by rw [Nat.add_assoc]; rfl)
   have hsi1 : reg st1.data .rsi = pA m := (hm1.regs .rsi _ hsi).trans
-    (eval_ptr (i := 1) (regions := [(fa m, 2288), (pA m, whirBytes)]) rfl)
+    (eval_ptr (i := 1) (regions := [(fa m, 2368), (pA m, whirBytes)]) rfl)
   have hb1 : reg st1.data .rbx = reg m .r9 := (hm1.regs .rbx _ hb).trans h.residual
   have ht1 : reg st1.data .r12 = tA m := (hm1.regs .r12 _ ht).trans h.transcriptReg
   have ha1 : (reg st1.data .rax).toNat = w.alphas.size := by
@@ -151,13 +151,13 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     have := c.alphas; unfold stackCap at this; omega
   have hp1 : (reg st1.data .rbp).toNat = nα w m :=
     (congrArg BitVec.toNat (hm1.regs .rbp _ hp')).trans hsum
-  let E' := argEnv m st1.data 2256 24 [(pA m, whirBytes)]
+  let E' := argEnv m st1.data 2336 24 [(pA m, whirBytes)]
   have hwf' : E'.WF := wfWork c hf1
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) exec18 hwf' nofun hc18
     (matchWork hf1 hsi1) fun st2 hm2 hc2 ↦ ?_
   obtain ⟨hmid2, hmem2, hx0, hx1, hx2, hlen, har, hsr, hkeep⟩ := ok18
   have hs2 := sameOutside_W2 hwf' hm2 (r := 0) (r' := 1) (b := fa m) (b' := pA m)
-    (N := 2288) (N' := whirBytes) rfl rfl (W := fun j ↦ j < 72) (W' := fun j ↦ 24 ≤ j ∧ j < 32)
+    (N := 2368) (N' := whirBytes) rfl rfl (W := fun j ↦ j < 72) (W' := fun j ↦ 24 ≤ j ∧ j < 32)
     (fun x hx ↦ by
       rcases hmem2 x hx with ⟨hr, hn⟩ | ⟨hr, hlo, hhi⟩
       · exact .inl ⟨hr, by omega, fun j _ hj ↦ by omega⟩
@@ -178,7 +178,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
       rcases hq with hq | hq | hq
       · exact hq
       · obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists hq
-        exact .inl (c.loc_stk (by omega : j < 2256))
+        exact .inl (c.loc_stk (by omega : j < 2336))
       · exact .inr (.inl (hcountIn hq))⟩
   have hwrap : wrapped.eval E' = false := by
     simp only [wrapped, SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult]
@@ -222,7 +222,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     · rw [inRange_iff' (by unfold NativeRustcVm.NoWrap; rw [workNat c (by decide : 24 < whirBytes)]; omega),
         workNat c hi', workNat c (by decide : 24 < whirBytes)] at hq
       omega
-  have hKeep {j : Nat} {bs : List UInt8} (hj : 72 ≤ j) (hle : j + bs.length ≤ 2288)
+  have hKeep {j : Nat} {bs : List UInt8} (hj : 72 ≤ j) (hle : j + bs.length ≤ 2368)
       (hbytes : NativeRustcVm.BytesAt st.data.dmem (loc m j) bs) :
       NativeRustcVm.BytesAt st2.data.dmem (loc m j) bs := by
     refine bytesAt_congr hbytes fun i hi ↦ ?_
@@ -233,20 +233,20 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     rcases hq with hq | hq
     · have hq' := (c.inLc (j := 0) (n := 72) (q := loc m (j + i)) (by decide) (by decide)).mp
         (by simpa only [loc, off_zero] using hq)
-      rw [c.loc_toNat (by omega : j + i < 2288)] at hq'
+      rw [c.loc_toNat (by omega : j + i < 2368)] at hq'
       omega
-    · exact c.loc_not_outs (by omega : j + i < 2288) (.inl (hcountIn hq))
+    · exact c.loc_not_outs (by omega : j + i < 2368) (.inl (hcountIn hq))
   have ht2 : TStateAt st2.data.dmem (tA m) a t := by
     refine (show TStateAt st1.data.dmem (tA m) a t by rw [hd1]; exact h.ts).frame
       (hm2.kept hwf') (fun q hq ↦ ?_) hmod
     rcases hq with hq | hq
     · exact c.loc_not_t (j := 0) (n := 72) (by decide) (by simpa only [loc, off_zero] using hq)
     · exact c.out_not_t (hcountIn hq)
-  have hfoldLen : 936 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2288 := by
+  have hfoldLen : 984 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2368 := by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.foldSize]
     have := c.folded; unfold foldedCap at this; omega
   exact cont st2 hc19 ⟨hF2, (hm2.regs .rsi _ hsr).trans
-      (eval_ptr (i := 1) (regions := [(fa m, 2288), (pA m, whirBytes)]) rfl),
+      (eval_ptr (i := 1) (regions := [(fa m, 2368), (pA m, whirBytes)]) rfl),
     (hm2.regs .r12 _ (hkeep .r12 (by simp [kept]))).trans ht1,
     (hm2.regs .rbx _ (hkeep .rbx (by simp [kept]))).trans hb1,
     (congrArg BitVec.toNat (hm2.regs .rax _ har)).trans ha1,
@@ -338,7 +338,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
       Eventually (step1 Host.exe) (Goal a s level b w alphas m) st') :
     Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
   refine setArgs hp c h hpc fun st0 pc0 h0 ↦ ?_
-  let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b19Offset + b19.length)).toBitVec
+  let E := argEnv m st0.data 2336 24 [] (fun _ ↦ 0) (Host.addrOf (k + b19Offset + b19.length)).toBitVec
   have hwf : E.WF := c.wf0 h0.frame.frame.kept
   refine exec_at (infix_of b19_in_code (by simp [b19]) hp) exec19 hwf (fun _ _ ↦ rfl)
     pc0 (match_body h0.frame) fun st1 hm1 hc1 ↦ ?_
@@ -352,7 +352,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   have h8 : reg st1.data .r8 = tailA w m := (hm1.regs .r8 _ r81).trans he
   have h15 : reg st1.data .r15 = tailA w m := (hm1.regs .r15 _ r151).trans he
   have h9 : (reg st1.data .r9).toNat = mu m := congrArg BitVec.toNat ((hm1.regs .r9 _ r91).trans h0.muReg)
-  have hle : 2256 + sumcheckPlainStack ≤ finalLevelStack := by decide
+  have hle : 2336 + sumcheckPlainStack ≤ finalLevelStack := by decide
   have hat := c.at_call (by decide) hf1
   have htr := c.whirT hat hf1.same hle
   have hTail := tailBounds c
@@ -394,7 +394,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     simpa only [sameOutside_iff, inRange_iff, or_assoc] using hs2
   have hR {q} (hq : NativeRustcVm.InRange (tailA w m) (24 * mu m) q) :
       NativeRustcVm.InRange (pA m) whirBytes q := NativeRustcVm.InRange.of_sub hq c.geo.pW hTw
-  have hs1Loc : NativeRustcVm.NoWrap (fa m) 2288 := (c.region_ok hf1.frame.kept).2
+  have hs1Loc : NativeRustcVm.NoWrap (fa m) 2368 := (c.region_ok hf1.frame.kept).2
   obtain ⟨hf2, hk2⟩ := c.call (by decide) hf1 hle hsv sp2 (lo := 48) (n := 192)
     (by decide) (by decide) (fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
@@ -402,22 +402,22 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
         have e : loc m 208 = off (loc m 48) 160 := (off_off (fa m) 48 160).symm
         rw [e] at hq
         exact NativeRustcVm.InRange.of_sub hq (by
-          unfold NativeRustcVm.NoWrap; rw [c.loc_toNat (by decide : 48 < 2288)]
+          unfold NativeRustcVm.NoWrap; rw [c.loc_toNat (by decide : 48 < 2368)]
           have := c.geo.hA; have := c.geo.hN; omega) (by decide)
       · exact .inl (.inl (hR hq))
       · exact .inl (.inr hq)
       · exact .inr (inRange_mono hq (by decide))) hs2'
-  have hbFold : 936 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2288 := by
+  have hbFold : 984 + (folded.toList.flatMap NativeRustcVm.ewBytes).length ≤ 2368 := by
     rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.foldSize]
     have := c.folded; unfold foldedCap at this; omega
-  have hfFold := bytes_call hk2 (j := 936) (by decide) hbFold (by omega)
+  have hfFold := bytes_call hk2 (j := 984) (by decide) hbFold (by omega)
     (c.keepAbove hs1 (by decide) hbFold h0.foldAt)
   have wordKeep {j : Nat} {u : UInt64} (hj : 72 ≤ j) (hjn : j + 8 ≤ 208)
       (hw : WordAt st0.data.dmem (loc m j) u) : WordAt st2.data.dmem (loc m j) u := by
     have hN := c.geo.hN
     have hA := c.geo.hA
     have hw1 := c.keepAbove hs1 (by omega : 8 ≤ j)
-      (by rw [NativeRustcVm.length_wordBytes]; omega : j + (NativeRustcVm.wordBytes u).length ≤ 2288) hw
+      (by rw [NativeRustcVm.length_wordBytes]; omega : j + (NativeRustcVm.wordBytes u).length ≤ 2368) hw
     refine bytesAt_congr hw1 fun i hi ↦
       c.same_call (by decide) hf1 hle hs2' (x := loc m j) (n := 8)
         (by rw [c.loc_toNat (by omega)]; omega)
@@ -425,11 +425,11 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
         (by simpa only [NativeRustcVm.length_wordBytes] using hi)
     rw [off_add] at hq
     rcases hq with hq | hq | hq | hq
-    · rw [c.inLc (j := 208) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
+    · rw [c.inLc (j := 208) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2368)] at hq
       omega
-    · exact c.loc_not_outs (by omega : j + u' < 2288) (.inl (hR hq))
-    · exact c.loc_not_outs (by omega : j + u' < 2288) (.inr hq)
-    · rw [c.inLc (j := 48) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2288)] at hq
+    · exact c.loc_not_outs (by omega : j + u' < 2368) (.inl (hR hq))
+    · exact c.loc_not_outs (by omega : j + u' < 2368) (.inr hq)
+    · rw [c.inLc (j := 48) (by decide) (by decide), c.loc_toNat (by omega : j + u' < 2368)] at hq
       omega
   have hWork2 (i : Nat) (hi : i < stateBytes)
       (hg : i < tailOff w ∨ tailOff w + 24 * mu m ≤ i) :
@@ -464,7 +464,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   | none =>
     have htag : WordAt st2.data.dmem (loc m 208) 0 := by
       simpa only [heq, Option.map_none, OptEWAt] using hsum.1
-    have htag' := load1_of_tag (env := argEnv m st2.data 2256 24 []) (r := 0) (o := 208)
+    have htag' := load1_of_tag (env := argEnv m st2.data 2336 24 []) (r := 0) (o := 208)
       (Or.inl rfl) htag
     simp only [failed, SBool.eval, Sym.eval, CmpOp.apply, htag'] at pc3
     exact none41 hp c hf3 (pc3.trans (l25 hp)) (hrun.trans (run_bind_none heq))
@@ -472,7 +472,7 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     obtain ⟨⟨tail, claim⟩, t'⟩ := p
     have hopt : OptEWAt st2.data.dmem (loc m 208) (some claim) := by simpa [heq] using hsum.1
     have ht := sumcheckPlain_size heq
-    have htag' := load1_of_tag (env := argEnv m st2.data 2256 24 []) (r := 0) (o := 208)
+    have htag' := load1_of_tag (env := argEnv m st2.data 2336 24 []) (r := 0) (o := 208)
       (Or.inr rfl) hopt.1
     simp only [failed, SBool.eval, Sym.eval, CmpOp.apply, htag'] at pc3
     have hc21 : st3.pc = Host.addrOf (k + b21Offset) := pc3.trans (by rw [Nat.add_assoc]; rfl)

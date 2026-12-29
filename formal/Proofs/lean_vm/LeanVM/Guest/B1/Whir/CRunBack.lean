@@ -149,7 +149,7 @@ theorem runTc_liftOption {α β : Type} {o : Option α} {f : α → VerifierProg
 def LadderOk (μ r : ℕ) : Prop := ∀ cfg, Whir.ladder μ r = some cfg → ∀ l ∈ cfg, LvOk μ l
 
 /-- **Every candidate's levels' static facts.** -/
-theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem ladderOk_of {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     LadderOk μ r := by
   intro cfg hcfg l hl
   have h := ladderRunOk_at h1 h2 h3 h4
@@ -191,7 +191,7 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
   exact hlanes
 
 /-- **An accepting run, level by level**, at every candidate. -/
-theorem whirOpen_honest {μ r lanes : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4)
+theorem whirOpen_honest {μ r lanes : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     {target : E} {S : KeccakState} {xs : List E} {os : List (List Opening)} {root : Digest256}
     {w : WhirEnd} {s' : Fs} {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
     (hlanes : lanes ≤ 2 ^ Whir.initialFold)

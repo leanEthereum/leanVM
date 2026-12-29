@@ -75,18 +75,18 @@ theorem call4 (hp : Placed code k)
   have r1 : st1.data.regs.X1.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 0 := by
     have := hm1.regs .X1 _ rfl
     rw [eval_ptrW] at this; exact this
-  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 5920 := by
+  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 5968 := by
     have := hm1.regs .X2 _ rfl
     rw [eval_ptrW] at this; exact this
-  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 183624 := by
+  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 183672 := by
     have := hm1.regs .X3 _ rfl
     rw [eval_ptrW] at this; exact this
   have k22 : st1.data.regs.X22 = st.data.regs.X22 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   have k23 : st1.data.regs.X23 = st.data.regs.X23 := UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl)
   have k24 : st1.data.regs.X24 = st.data.regs.X24 := UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl)
   have k26 : st1.data.regs.X26 = st.data.regs.X26 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
-  have k25 : st1.data.regs.X25 = 183624 := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
-  have k28 : st1.data.regs.X28 = 5920 := UInt64.toBitVec_inj.mp (hm1.regs .X28 _ rfl)
+  have k25 : st1.data.regs.X25 = 183672 := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
+  have k28 : st1.data.regs.X28 = 5968 := UInt64.toBitVec_inj.mp (hm1.regs .X28 _ rfl)
   rw [← hd1] at hts hL hood
   have hR := h1.rodataAt g hN
   have hpre : VerifyBusBalancePre a s L st1.data := by
@@ -106,17 +106,17 @@ theorem call4 (hp : Placed code k)
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq | hq
     · exact wr_t g hq
-    · exact wr_w g (o := 5920) (n := 153560) (by decide) (by decide) hq
-    · exact wr_w g (o := 183624) (n := claimsBytes) (by decide) (by decide) hq
+    · exact wr_w g (o := 5968) (n := 153560) (by decide) (by decide) hq
+    · exact wr_w g (o := 183672) (n := claimsBytes) (by decide) (by decide) hq
     · exact wr_stk h1 g hN hq
-  have hsW : ∀ {o n : Nat}, o + n ≤ 5920 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ 5968 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun hn ↦
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq | hq | hq
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 5920) (n := 153560) (by decide) (by decide) hq; omega
-      · have := g.inW (o := 183624) (n := claimsBytes) (by decide) (by decide) hq; omega
+      · have := g.inW (o := 5968) (n := 153560) (by decide) (by decide) hq; omega
+      · have := g.inW (o := 183672) (n := claimsBytes) (by decide) (by decide) hq; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b6Offset + b6.length = k + NativeRustcVmArm.Vm.VerifyExecution.b7Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b6_next]] at hpc2
   rw [walkBus, run_bind_eq]

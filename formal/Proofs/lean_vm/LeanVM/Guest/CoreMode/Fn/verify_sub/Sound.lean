@@ -113,13 +113,13 @@ theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
         hm' (val% «verify_sub» "kb[5]") 3 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 4 (by omega); show W.hs.getD 4 0 ≤ 30; omega,
         hm' (val% «verify_sub» "kb[6]") 4 (by simp) (by omega)⟩
-    · exact ⟨W.hτ9, W.hτ24, hm' (val% «verify_sub» "kb[7]") 5 (by simp) (by omega)⟩
-    · exact ⟨W.hτ9, W.hτ24, hm' (val% «verify_sub» "tau_keccak_g") 5 (by simp) (by omega)⟩
+    · exact ⟨W.hτ9, W.hτ25, hm' (val% «verify_sub» "kb[7]") 5 (by simp) (by omega)⟩
+    · exact ⟨W.hτ9, W.hτ25, hm' (val% «verify_sub» "tau_keccak_g") 5 (by simp) (by omega)⟩
     · exact ⟨W.hd20, by have := W.hd34; show W.d ≤ 33; omega, W.hmu⟩
     · exact ⟨by have := W.hτ9; have := W.hτn; show 9 ≤ W.n; omega,
         by have := W.hnd; have := W.hd34; show W.n ≤ 33; omega, W.hzc⟩
-    · exact ⟨W.hsl20, W.hsl30, W.hgmv⟩
-    · exact ⟨Nat.zero_le _, by have := W.hsl30; show W.sl - 20 ≤ 10; omega, W.hsize⟩
+    · exact ⟨W.hsl20, W.hsl32, W.hgmv⟩
+    · exact ⟨Nat.zero_le _, by have := W.hsl32; show W.sl - 20 ≤ 12; omega, W.hsize⟩
     · exact ⟨Nat.zero_le _, by have := W.hlm30; show W.lm - 1 ≤ 29; omega, hs17⟩
   · simp only [CoreMode.vsLes, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hl
     rcases hl with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩

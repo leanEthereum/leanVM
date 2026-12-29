@@ -46,7 +46,7 @@ open LeanVM.Protocol.Verifier
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ maxMu) :
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted) :
     ∃ (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog t.logMemorySize))
       (s : Sizes), SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
       Sizes.ofWitness w = some s ∧
@@ -62,7 +62,7 @@ example (H : Bytes → Digest256)
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ completeMu)
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (fuel : ℕ)
     (hpow : ∀ hist bits k sp,
@@ -132,14 +132,15 @@ theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regi
 instructions. -/
 theorem committedSize_le_of_caps {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ 19) (hmem : t.logMemorySize ≤ 23)
-    (hcode : prog.logSize ≤ 23) : t.committedSize ≤ 2 ^ 30 := by
+    (hcode : prog.logSize ≤ 23) : t.committedSize ≤ LeanVM.Prover.maxCommitted := by
   have := committedSize_le hv.2 hsteps
   have hm : 2 ^ t.logMemorySize ≤ 2 ^ 23 := Nat.pow_le_pow_right (by norm_num) hmem
   have hc : 2 ^ prog.logSize ≤ 2 ^ 23 := Nat.pow_le_pow_right (by norm_num) hcode
+  unfold LeanVM.Prover.maxCommitted LeanVM.Parameters.Whir.maxLogStack
   omega
 
 /-- The one-step trace of `Completeness.Fixture` is within the budget, -/
-theorem badTrace_budget : badTrace.committedSize ≤ 2 ^ maxMu :=
+theorem badTrace_budget : badTrace.committedSize ≤ LeanVM.Prover.maxCommitted :=
   committedSize_le_of_caps badTrace_valid (by decide) (by decide) (by decide)
 
 /-- and has a witness at admissible sizes. -/
@@ -277,11 +278,11 @@ theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
   omega
 
 /-- **The long run is within the budget**, -/
-theorem longTrace_budget : longTrace.committedSize ≤ 2 ^ 30 := by
+theorem longTrace_budget : longTrace.committedSize ≤ LeanVM.Prover.maxCommitted := by
   refine (committedSize_le_of_jumps longTrace (fun _ ↦ count_eq_zero)
     (height_le longTrace_run (le_rfl : longTrace.stepCount ≤ 2 ^ 20) .jump)).trans ?_
   rw [show longTrace.logMemorySize = 22 from rfl, show loopProg.logSize = 1 from rfl]
-  norm_num
+  norm_num [LeanVM.Prover.maxCommitted, LeanVM.Parameters.Whir.maxLogStack]
 
 /-- with more than `2^19` steps, -/
 example : 2 ^ 19 < longTrace.stepCount := by decide
@@ -304,7 +305,7 @@ theorem not_admissible_of_keccak (prog : LeanIsaProgram) (s : Sizes) (h : s.τ 5
   rw [blocks_total_eq, h] at hμ
   have : 0 < 2 ^ s.logMem := Nat.two_pow_pos _
   have : 0 < 2 ^ prog.logSize := Nat.two_pow_pos _
-  unfold maxMu at hμ
+  unfold Whir.maxLogStack at hμ
   omega
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Small

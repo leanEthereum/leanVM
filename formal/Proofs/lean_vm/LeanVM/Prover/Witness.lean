@@ -831,20 +831,11 @@ def TraceBounds (t : Execution prog) : Prop :=
   t.logMemorySize ≤ maxLogMem ∧ ∀ op, Skel.count op t.runSkels ≤ 2 ^ maxLogRows
 
 /-- A valid execution within the committed-size cap is within `skelWitness`'s bounds. -/
-theorem traceBounds_of (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30) :
+theorem traceBounds_of (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ maxCommitted) :
     TraceBounds t := by
   refine ⟨hv.1.2.1, fun op ↦ ?_⟩
-  have hcount : ∀ op, t.opcodeCount op = t.runRows op := Execution.count_eq_runRows hv.2
-  have hheight : 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ t.committedSize := by
-    have : 0 < 2 ^ prog.logSize := Nat.two_pow_pos _
-    have hk : 2 ^ Nat.clog 2 (t.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (t.opcodeCount
-        .keccak)) 9 :=
-      Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-    simp only [Execution.committedSize_eq_clog]
-    cases op <;> omega
-  have h28 : (2 : ℕ) ^ 30 ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
-  rw [Execution.count_runSkels, ← hcount]
-  exact (Nat.le_pow_clog (by norm_num) _).trans ((hheight.trans hcap).trans h28)
+  rw [Execution.count_runSkels, ← Execution.count_eq_runRows hv.2]
+  exact opcodeCount_le_of_budget hcap op
 
 /-- Some witness at every memory log-size: `skelWitness` of no skeletons within the address
 space, `witnessOf` past it. `traceWitness`'s value off `TraceBounds`, where nothing reads it. -/
@@ -1664,7 +1655,7 @@ theorem ofWitness_traceWitness (hv : ValidExecution prog input t) (hb : TraceBou
 /-- **The specification witness is a child's witness** (`ChildFor`, unfolded), for an execution
 whose run reaches the final state, within the cap, at a valid rate. -/
 theorem childFor_trace (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : validRate ρ) :
+    (hbudget : t.committedSize ≤ maxCommitted) {ρ : ℕ} (hρ : validRate ρ) :
     HonestFor prog input t ρ (traceWitness prog input t) (traceSizes prog input t) ∧
       (LeanIsa.blocks prog (traceSizes prog input t)).total = t.committedSize := by
   have hb : TraceBounds t := traceBounds_of hv hbudget
@@ -1726,7 +1717,7 @@ theorem verifierLayout_tableLogHeights (s : Sizes) :
 
 /-- **The data built from a valid run at the verifier's layout is the specification's.** -/
 theorem buildWitness_spec (hv : ValidExecution prog input t)
-    (hcap : t.committedSize ≤ 2 ^ 30) :
+    (hcap : t.committedSize ≤ maxCommitted) :
     WitnessSpec prog input t
       (buildWitness t.memory (traceRows t) (verifierLayout prog (traceSizes prog input t))) := by
   have hb := traceBounds_of hv hcap
@@ -1749,7 +1740,7 @@ theorem buildWitness_spec (hv : ValidExecution prog input t)
 
 /-- The verifier's layout of a valid execution's sizes within the cap is built. -/
 theorem buildLayout_trace (hv : ValidExecution prog input t)
-    (hcap : t.committedSize ≤ 2 ^ 30) :
+    (hcap : t.committedSize ≤ maxCommitted) :
     buildLayout (bytecodeWords prog) t.logMemorySize ((traceRows t).tabs.toList.map (·.size)) =
       some (verifierLayout prog (traceSizes prog input t)) := by
   obtain ⟨⟨-, -, -, hadm, -⟩, -⟩ := childFor_trace hv hcap (ρ := 1) ⟨le_rfl, by decide⟩
@@ -1763,7 +1754,7 @@ theorem buildLayout_trace (hv : ValidExecution prog input t)
 /-- **The executable witness of a valid execution within the cap** is built from its run, at the
 verifier's layout. -/
 theorem witness?_eq (hv : ValidExecution prog input t)
-    (hcap : t.committedSize ≤ 2 ^ 30) :
+    (hcap : t.committedSize ≤ maxCommitted) :
     witness? prog input t =
       some (buildWitness t.memory (traceRows t) (verifierLayout prog (traceSizes prog input t))) := by
   unfold witness?
@@ -1776,7 +1767,7 @@ theorem witness?_eq (hv : ValidExecution prog input t)
 
 /-- **The executable witness** of a valid execution within the cap meets `WitnessSpec`. -/
 theorem witness?_spec (hv : ValidExecution prog input t)
-    (hcap : t.committedSize ≤ 2 ^ 30) :
+    (hcap : t.committedSize ≤ maxCommitted) :
     ∃ W, witness? prog input t = some W ∧ WitnessSpec prog input t W :=
   ⟨_, witness?_eq hv hcap, buildWitness_spec hv hcap⟩
 
@@ -1785,7 +1776,7 @@ theorem witness?_spec (hv : ValidExecution prog input t)
 /-- `witness?` returns exactly on a valid execution within the cap. -/
 theorem isSome_witness?_iff (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) :
     (witness? prog input t).isSome = true ↔
-      ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 := by
+      ValidExecution prog input t ∧ t.committedSize ≤ maxCommitted := by
   refine ⟨fun h ↦ ?_, fun ⟨hv, hcap⟩ ↦ by rw [witness?_eq hv hcap]; rfl⟩
   unfold witness? at h
   by_cases hb : boundaryOK input t = true

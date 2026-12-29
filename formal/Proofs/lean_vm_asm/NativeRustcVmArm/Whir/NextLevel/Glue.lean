@@ -120,7 +120,7 @@ theorem suffix (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (hstate : WhirStateAt st.data.dmem (pA m0) w)
     (hpoint : BufEWAt st.data.dmem (off (gA m0 w) 32) stackCap point.toList)
     (hv : EWAt st.data.dmem (loc m0 0) v)
-    (hqs : BufWordsAt st.data.dmem (off (gA m0 w) 760) queryCap qs.toList)
+    (hqs : BufWordsAt st.data.dmem (off (gA m0 w) 808) queryCap qs.toList)
     (hts : TStateAt st.data.dmem (tA m0) a s8) (hoo : OpenOk a s8)
     (hr : runN level w m0 s = tailSample m0 point v qs w s8) :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by

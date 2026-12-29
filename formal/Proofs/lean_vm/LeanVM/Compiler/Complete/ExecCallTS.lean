@@ -389,7 +389,7 @@ theorem PathK.stmt {en : List Ev} {as : List Atom} {s : Stmt} {rest : List Stmt}
 theorem Ok.deref_kid (hX : X.Ok) {pc nfp off src kfp : ℕ} {mode : DerefMode}
     (hh : Holds X.L pc (addressOfIndex X.fp) (.deref nfp off src mode))
     (hkf : X.L.read (addressOfIndex X.fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)))
-    (hoff : off < 2 ^ 28) (hk : kfp ≤ maxCells) :
+    (hoff : off < maxCells) (hk : kfp ≤ maxCells) :
     kfp + off < X.U ∧ ∃ v3, X.L.read (addressOfIndex X.fp * addressOfIndex src) = some v3 ∧
       X.L.read (g ^ (kfp + off)) =
         some (derefSource mode ⟨addressOfIndex pc, addressOfIndex X.fp⟩ v3) := by
@@ -399,7 +399,7 @@ theorem Ok.deref_kid (hX : X.Ok) {pc nfp off src kfp : ℕ} {mode : DerefMode}
   simp only [limb_ofK] at hr
   rw [show addressOfIndex kfp * addressOfIndex off = g ^ (kfp + off) by
     simp only [addressOfIndex, pow_add]] at hr
-  have hm : maxCells ≤ 2 ^ 28 := by unfold maxCells; norm_num
+  have hm : maxCells ≤ 2 ^ 30 := maxCells_eq.le
   exact ⟨(hX.read (by omega) hr).1, v3, hv3, hr⟩
 
 /-- **A call's stores** through its callee frame's pointer cell: each writes within the memory, an
@@ -410,7 +410,7 @@ theorem Ok.tail_store (hX : X.Ok) {pos : ℕ} {c : CallSite} (htl : c.tail = fal
     (hkf : X.L.read (addressOfIndex X.fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)))
     (hk : kfp ≤ maxCells) {off src : ℕ} {mode : DerefMode}
     (ho : LOp.deref c.nfp off src mode ∈ callTail c) :
-    src < 2 ^ 28 ∧ kfp + off < X.U ∧ ∃ v3, X.L.read (addressOfIndex X.fp * addressOfIndex src) = some v3 ∧
+    src < maxCells ∧ kfp + off < X.U ∧ ∃ v3, X.L.read (addressOfIndex X.fp * addressOfIndex src) = some v3 ∧
       (mode = .cell → X.L.read (g ^ (kfp + off)) = some v3) := by
   rw [callPre_eq htl] at hat hseg
   obtain ⟨j, hj, hjo⟩ := List.mem_iff_getElem.mp ho
@@ -734,7 +734,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
   have hnfp6 : (storesSt c st4).has c.nfp = true := by
     unfold storesSt
     split <;> (simp only [has_addH]; rw [hS4]; exact MSt.has_add.mpr (Or.inl rfl))
-  have hmax : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+  have hmax : maxCells ≤ 2 ^ 63 := maxCells_le
   have hlenK := (kidsValid_getW hE.kidsValid).1
   have hkfacts : cl.taken = true → ∃ g' σ' bufs' kids' fn es' vs', k = .node g' σ' bufs' kids' ∧
       X.W.core.find? g' = some fn ∧ g' = c.callee ∧ fn.params.length = c.args.length ∧

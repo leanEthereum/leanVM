@@ -11,8 +11,8 @@ public import NativeRustcVm.Arrays.ReadLemmas
 # `column_weight`: its frame, the prologue and `stack_point`
 
 From the entry state `m0` (the `Option<EW>` at X0, the placement X1, X2, `point` X3, X4,
-`stack_log` X5, `x` X6, X7): the frame (`CFr`: 1632 bytes, X19 to X21, X29, X30 saved from byte
-`1584`, the stack point's 66 slots below), the state between the calls (`Mid`). `stepEntry`
+`stack_log` X5, `x` X6, X7): the frame (`CFr`: 1680 bytes, X19 to X21, X29, X30 saved from byte
+`1632`, the stack point's 68 slots below), the state between the calls (`Mid`). `stepEntry`
 (`b0`): the slots zeroed, `stack_point` into them.
 -/
 
@@ -25,7 +25,7 @@ open NativeRustcVmArm.Vm.ColumnWeight
 
 /-- The saved registers' slots. -/
 def slots : List (Nat × XReg) :=
-  [(1584, .X29), (1600, .X30), (1608, .X21), (1616, .X20), (1624, .X19)]
+  [(1632, .X29), (1648, .X30), (1656, .X21), (1664, .X20), (1672, .X19)]
 
 /-- The callee-saved registers the prologue does not save. -/
 def keep : List XReg := [.X22, .X23, .X24, .X25, .X26, .X27, .X28]
@@ -34,16 +34,16 @@ def keep : List XReg := [.X22, .X23, .X24, .X25, .X26, .X27, .X28]
 def oA (m0 : MachineData) : BitVec 64 := m0.regs.X0.toBitVec
 
 /-- The frame before writing the output. -/
-abbrev CFr (m0 m : MachineData) : Prop := Fr m0 1632 columnWeightStack slots keep (fun _ ↦ False) m
+abbrev CFr (m0 m : MachineData) : Prop := Fr m0 1680 columnWeightStack slots keep (fun _ ↦ False) m
 
 /-- The frame while the equality value is written to the output. -/
-abbrev OutFr (m0 m : MachineData) : Prop := Fr m0 1632 columnWeightStack slots keep (InRange (oA m0) 32) m
+abbrev OutFr (m0 m : MachineData) : Prop := Fr m0 1680 columnWeightStack slots keep (InRange (oA m0) 32) m
 
 /-- The frame's base. -/
-abbrev fb (m0 : MachineData) : BitVec 64 := base m0 1632
+abbrev fb (m0 : MachineData) : BitVec 64 := base m0 1680
 
 /-- The environment after a call: the frame, the output. -/
-abbrev envR (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 1632), (oA m0, 32)]
+abbrev envR (m0 m : MachineData) : Env := Env.ofMachine m [(fb m0, 1680), (oA m0, 32)]
 
 /-- The stack point's length. -/
 def nOf (m0 : MachineData) : Nat := m0.regs.X4.toNat + (m0.regs.X5.toNat - m0.regs.X1.toNat)
@@ -65,9 +65,9 @@ public section
 
 variable {m0 : MachineData}
 
-theorem frame_le : 1632 ≤ columnWeightStack := Nat.le_add_right _ _
+theorem frame_le : 1680 ≤ columnWeightStack := Nat.le_add_right _ _
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1632 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 1680 := by decide
 
 theorem keep_cs : ∀ r ∈ keep, calleeSaved r = true := by decide
 
@@ -80,22 +80,22 @@ include h
 
 theorem hN : columnWeightStack ≤ m0.regs.SP.toNat := h.1.2.1
 
-theorem fbN : (fb m0).toNat = m0.regs.SP.toNat - 1632 :=
+theorem fbN : (fb m0).toNat = m0.regs.SP.toNat - 1680 :=
   base_toNat (Nat.le_trans frame_le (hN h))
 
-theorem fbw : NoWrap (fb m0) 1632 := base_noWrap (Nat.le_trans frame_le (hN h))
+theorem fbw : NoWrap (fb m0) 1680 := base_noWrap (Nat.le_trans frame_le (hN h))
 
-theorem out_frame : Apart (oA m0) 32 (fb m0) 1632 := apart_frame (hN h) frame_le h.2.2.2.1.2
+theorem out_frame : Apart (oA m0) 32 (fb m0) 1680 := apart_frame (hN h) frame_le h.2.2.2.1.2
 
 /-- A range in the frame is apart from a callee's stack. -/
-theorem apart_callee {m : MachineData} (hfr : CFr m0 m) {o n N' : Nat} (hon : o + n ≤ 1632)
-    (hle : 1632 + N' ≤ columnWeightStack) :
+theorem apart_callee {m : MachineData} (hfr : CFr m0 m) {o n N' : Nat} (hon : o + n ≤ 1680)
+    (hle : 1680 + N' ≤ columnWeightStack) :
     Apart (fb m0 + BitVec.ofNat 64 o) n (stackBelow m N') N' := by
   have h1 := fbN h
   have h2 := hN h
   have hSP := m0.regs.SP.toNat_lt
   rw [stackBelow_eq hfr.sp (by omega)]
-  have h3 := base_toNat (m0 := m0) (F := 1632 + N') (by omega)
+  have h3 := base_toNat (m0 := m0) (F := 1680 + N') (by omega)
   unfold Apart
   rw [NativeRustcVm.toNat_add_ofNat (by omega)]
   omega
@@ -148,19 +148,19 @@ theorem hb {ds : List Directive} {j : Nat} (h : ds.IsInfixAt code j) (hne : ds �
 theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
     (hsp : Spec (Labels.label NativeRustcVmArm.Vm.StackPoint.entryLabel) StackPointPre StackPointPost)
     {R : MachineState → Prop}
-    (cont : ∀ m2, Mid m0 m2 → (if nOf m0 ≤ 66 then m2.regs.X0 = 1 ∧ m2.regs.X1.toNat = nOf m0 ∧
+    (cont : ∀ m2, Mid m0 m2 → (if nOf m0 ≤ 68 then m2.regs.X0 = 1 ∧ m2.regs.X1.toNat = nOf m0 ∧
         NativeRustcVm.EWsAt m2.dmem (fb m0) (zOf m0).toList else m2.regs.X0 = 0) →
       Eventually (step1 Host.exe) R ⟨m2, Host.addrOf (k + NativeRustcVmArm.Vm.ColumnWeight.b1Offset)⟩) :
     Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + NativeRustcVmArm.Vm.ColumnWeight.b0Offset)⟩ := by
   have hfw := fbw h
   have hfN := fbN h
   have hSP := m0.regs.SP.toNat_lt
-  have hwf : (Env.ofMachine m0 [(fb m0, 1632)]).WF :=
+  have hwf : (Env.ofMachine m0 [(fb m0, 1680)]).WF :=
     Env.wf_of ⟨⟨frame_mapped h.1 frame_le, hfw⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (Env.ofMachine m0 [(fb m0, 1632)]) entryS m0 :=
+  have hm : Match (Env.ofMachine m0 [(fb m0, 1680)]) entryS m0 :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 (by decide) (by decide), trivial⟩
       (by
-        show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (1632 : Nat)
+        show m0.regs.SP.toBitVec = fb m0 + BitVec.ofInt 64 (1680 : Nat)
         rw [BitVec.ofInt_natCast, base_add_eq])
       trivial trivial trivial trivial
   refine exec_then (hb b0_in_code (by simp [b0]) hp) run_b0 hwf hm fun st hm1 hpc ↦ ?_
@@ -179,7 +179,7 @@ theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
     simp [Sym.eval]
   -- the point, as at the entry
   have hpt := h.2.1
-  have hpf : Apart (fb m0) 1632 m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) :=
+  have hpf : Apart (fb m0) 1680 m0.regs.X3.toBitVec (24 * m0.regs.X4.toNat) :=
     (apart_frame (hN h) (by decide) hpt.2).symm
   have hsl : slice st.data m0.regs.X3 m0.regs.X4 = slice m0 m0.regs.X3 m0.regs.X4 := by
     unfold slice
@@ -190,11 +190,11 @@ theorem stepEntry (hp : Placed code k) (h : ColumnWeightPre m0)
       hpt.1.2⟩, hfr1.apart (hN h) hpt.2 (by decide)⟩, ⟨fun j hj ↦ hfr1.kept _
       (frame_mapped h.1 (by decide) j (by omega)), by unfold NoWrap at *; omega⟩, ?_, ?_,
       h.2.2.2.2⟩
-    · have := apart_callee h hfr1 (o := 0) (n := 24 * 66) (N' := stackPointStack) (by decide)
+    · have := apart_callee h hfr1 (o := 0) (n := 24 * 68) (N' := stackPointStack) (by decide)
         (by decide)
       rwa [NativeRustcVm.addr_add_zero] at this
     · unfold Apart at *; omega
-  refine Fr.leafIn hfr1 (hN h) (N' := stackPointStack) (lo := 0) (n := 1584) (by decide)
+  refine Fr.leafIn hfr1 (hN h) (N' := stackPointStack) (lo := 0) (n := 1632) (by decide)
     (by decide) keep_cs (by decide) (fun _ h ↦ h.elim) hsp hpc hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono hq.2.1 fun q hq ↦ by
       rw [e5, NativeRustcVm.addr_add_zero] at *

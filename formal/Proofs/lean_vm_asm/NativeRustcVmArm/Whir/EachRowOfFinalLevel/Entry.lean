@@ -35,8 +35,8 @@ private theorem setup (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hW' := after_eq run_b1 ▸ hW
   have hs : Fr m s.data := hf.of_block hm hm' hwf rfl (by decide +kernel) (r := 0) rfl
     (by decide : 2088 ≤ frameBytes) (fun w h ↦ ⟨(hW' w h).1, (hW' w h).2.2⟩)
-    (fun p hh ↦ .inr (inRange_frame (show InRange (fb m) 2496 p from
-      Nat.lt_trans hh (by decide : 2088 < 2496)) stackFrame pre.1.1.2.1))
+    (fun p hh ↦ .inr (inRange_frame (show InRange (fb m) 2512 p from
+      Nat.lt_trans hh (by decide : 2088 < 2512)) stackFrame pre.1.1.2.1))
     (fun p hp i hi ↦ by
       simpa only [BitVec.add_zero, stackBelow] using not_inRange_slot pre.1.1 stackFrame
         (o := 0) (n := 2088) (by decide) (slots_hi p hp).2 hi
@@ -103,7 +103,7 @@ theorem entry (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hF := frame_ok hs stackFrame
   have hwf : E.WF := wf_one hF.1 hF.2.1
   have hm : Match E entryS m := match_ofMachine ⟨rfl, fun _ ↦ frame_aligned hs stackFrame rfl, trivial⟩
-    (by change m.regs.SP.toBitVec = m.regs.SP.toBitVec - 2496#64 + 2496#64; rw [BitVec.sub_add_cancel])
+    (by change m.regs.SP.toBitVec = m.regs.SP.toBitVec - 2512#64 + 2512#64; rw [BitVec.sub_add_cancel])
     trivial trivial trivial trivial
   refine exec_then (b0_in_code.trans hp.1 (by decide)) run_b0 hwf hm fun s hm' pc ↦ ?_
   have hf : Fr m s.data := Frame.of_entry hs stackFrame hwf hm' rfl
@@ -122,7 +122,7 @@ theorem entry (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     (fun p hp ↦ ⟨Nat.le_trans (by decide) (slots_hi p hp).1, (slots_hi p hp).2⟩) hsout hpost.2.2.2
   have hwords := b0_spills hm' (after_eq run_b0)
   have hw : Spills m t.data := hf.bytes_call_out hs stackFrame (o := 40) (n := 512) (o' := 8)
-    (by rw [NativeRustcVm.length_wordsBytes]; change 40 ≤ 2496; decide)
+    (by rw [NativeRustcVm.length_wordsBytes]; change 40 ≤ 2512; decide)
     (.inl (by rw [NativeRustcVm.length_wordsBytes]; exact Nat.le_refl 40)) (by decide) hsout hwords
   have h22 : t.data.regs.X22.toBitVec = m.regs.X1.toBitVec :=
     (congrArg UInt64.toBitVec (hpost.2.2.2.1 .X22 rfl)).trans (hm'.regs .X22 (.reg .X1) rfl)

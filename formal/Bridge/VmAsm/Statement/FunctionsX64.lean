@@ -6,7 +6,7 @@ public import Bridge.NativeRustcVmX64.Code.Vm
 /-!
 # The functions of the x86-64 leanVM verifier
 
-`vmFunctions`: the 126 functions of rustc's `leanvm_verify` call tree on x86-64, each as its entry
+`vmFunctions`: the functions of rustc's `leanvm_verify` call tree on x86-64, each as its entry
 label and its ingested code (`NativeRustcVmX64.Vm.<Fn>.code`, from the committed assembly
 `Bridge/rustc_vm/vm/asm/vm-x86_64.s`), `leanvm_verify` first. `AllPlaced`: each of them is placed somewhere in
 the host's program (`Placed`: its code at an index, each of its labels resolving there).
@@ -37,6 +37,7 @@ def vmFunctions : List (String × Program) := [
     (NativeRustcVmX64.Vm.SpongeWDuplex.entryLabel, NativeRustcVmX64.Vm.SpongeWDuplex.code),
     (NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel, NativeRustcVmX64.Vm.SpongeWSqueeze.code),
     (NativeRustcVmX64.Vm.BufEW30Extend.entryLabel, NativeRustcVmX64.Vm.BufEW30Extend.code),
+    (NativeRustcVmX64.Vm.BufEW32Extend.entryLabel, NativeRustcVmX64.Vm.BufEW32Extend.code),
     (NativeRustcVmX64.Vm.BufEW36Extend.entryLabel, NativeRustcVmX64.Vm.BufEW36Extend.code),
     (NativeRustcVmX64.Vm.BufEW63Extend.entryLabel, NativeRustcVmX64.Vm.BufEW63Extend.code),
     (NativeRustcVmX64.Vm.BufEW67Extend.entryLabel, NativeRustcVmX64.Vm.BufEW67Extend.code),

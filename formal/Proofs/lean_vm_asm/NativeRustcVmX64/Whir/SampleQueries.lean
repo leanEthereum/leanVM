@@ -39,7 +39,7 @@ private theorem guard (hp : Placed code k) (h : SampleQueriesPre a s0 m)
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self] at hpc'
   have he : (frameEnv m st.data 144 []).regs .rcx = u r := hh.rem
   rw [he, Nat.add_assoc, b5_next] at hpc'
-  have hcnt : count m ≤ 226 := count_le h
+  have hcnt : count m ≤ 223 := count_le h
   have ht := hh.total
   have hzero : (u r == 0#64) = true ↔ r = 0 := by
     simp only [beq_iff_eq]

@@ -36,10 +36,10 @@ def slowNumB (c : OsCfg) : Bool :=
       !armExactS (osSlowName c (osLvA c l)) && !lqNameB (osSlowName c (osLvA c l))
 
 /-- Every arm, every rate, by the kernel. -/
-theorem slowNum_all : ∀ m < 11, ∀ ri < 4, slowNumB (osCfgR m ri) = true := by decide +kernel
+theorem slowNum_all : ∀ m < 13, ∀ ri < 4, slowNumB (osCfgR m ri) = true := by decide +kernel
 
 /-- **Every arm's calls of `level_residual_slow` have their facts at every rate.** -/
-theorem armSlow_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) : SlowFacts (osCfgR m ri) := by
+theorem armSlow_ok {m ri : ℕ} (hm : m < 13) (hri : ri < 4) : SlowFacts (osCfgR m ri) := by
   have h := slowNum_all m hm ri hri
   simp only [slowNumB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
     Bool.not_eq_true'] at h

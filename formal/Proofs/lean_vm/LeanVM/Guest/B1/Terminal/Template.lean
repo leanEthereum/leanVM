@@ -65,8 +65,8 @@ def slotBit (j k : ℕ) : Bool := (Bridge.getR Data.arr_CLAIM_QKECCAK_SLOT_BITS 
 /-- The `q_keccak` slot of claim `j` of kind `3`. -/
 def termSlot (j : ℕ) : ℕ := ((List.range 6).map fun k ↦ if slotBit j k then 2 ^ k else 0).sum
 
-/-- The selectors' specializations, `column_selector__L{κ}`, `κ < 31`. -/
-def colSelNames : List FnId := (List.range 31).map (Tables.lName columnSelectorS)
+/-- The selectors' specializations, `column_selector__L{κ}`, `κ < 32`. -/
+def colSelNames : List FnId := (List.range 32).map (Tables.lName columnSelectorS)
 
 /-- `kappa_base`'s length, `N_TABLES + 2`: one, `g^log_mem`, each table's `g^τ`. -/
 abbrev kbLen : ℕ := guest_const% N_TABLES + 2
@@ -210,7 +210,7 @@ def termTailT (b acc lo : ℕ) : List Stmt :=
     .call fn_idx% «ring_switch_weight» [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (b + 1)] [.n (b + 2)],
     .atom (.mul (.n (b + 3)) (.n (b + 2)) (.n (selV qkCol))),
     .atom (.add (.n (b + 4)) (.n acc) (.n (b + 3))),
-    .atom (.hint (.alloc (.n (b + 5)) 31)),
+    .atom (.hint (.alloc (.n (b + 5)) 33)),
     .call fn_idx% «eq_prefix_chain» [.n (b + 5), .n lo, .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
     .atom (.mul (.n (b + 6)) (.n (b + 5)) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (b + 7)) (.n (b + 6)) 0),
     .atom (.add (.n (b + 8)) (.n (b + 4)) (.n (b + 7))),

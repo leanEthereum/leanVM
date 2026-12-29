@@ -26,7 +26,7 @@ private theorem array_nat (h : QueryOpeningsPre a s Q m0) (j : Nat) :
   have hw := (pre_merkle h).2.1
   have hb := array_bound j
   change (merkle m0).toNat + merkleBytes ≤ 2 ^ 64 at hw
-  have hc : nodeBytes * queryCap = 9040 := rfl
+  have hc : nodeBytes * queryCap = 8920 := rfl
   exact toNat_off (by omega)
 
 private theorem array_apart (h : QueryOpeningsPre a s Q m0) (j : Nat) :
@@ -35,11 +35,11 @@ private theorem array_apart (h : QueryOpeningsPre a s Q m0) (j : Nat) :
   rw [array_nat h, array_nat h, parity_succ]
   have he : j % 2 = 0 ∨ j % 2 = 1 := by omega
   rcases he with he | he <;> rw [he]
-  · change (merkle m0).toNat + 10848 + 9040 ≤ (merkle m0).toNat + 1808 ∨
-      (merkle m0).toNat + 1808 + 9040 ≤ (merkle m0).toNat + 10848
+  · change (merkle m0).toNat + 10704 + 8920 ≤ (merkle m0).toNat + 1784 ∨
+      (merkle m0).toNat + 1784 + 8920 ≤ (merkle m0).toNat + 10704
     omega
-  · change (merkle m0).toNat + 1808 + 9040 ≤ (merkle m0).toNat + 10848 ∨
-      (merkle m0).toNat + 10848 + 9040 ≤ (merkle m0).toNat + 1808
+  · change (merkle m0).toNat + 1784 + 8920 ≤ (merkle m0).toNat + 10704 ∨
+      (merkle m0).toNat + 10704 + 8920 ≤ (merkle m0).toNat + 1784
     omega
 
 private theorem array_pos_apart (h : QueryOpeningsPre a s Q m0) (j : Nat) :

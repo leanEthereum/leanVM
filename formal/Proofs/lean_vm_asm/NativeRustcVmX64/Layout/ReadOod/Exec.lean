@@ -19,12 +19,12 @@ abbrev F : Nat := 80
 
 def slots : Slots := [(72, .r14), (64, .rbx)]
 
-def entryS : SState := init [88, 752] [(.rsp, .ptr 0 80), (.rdx, .ptr 1 0)]
-def outS : SState := init [88, 752] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
+def entryS : SState := init [88, 800] [(.rsp, .ptr 0 80), (.rdx, .ptr 1 0)]
+def outS : SState := init [88, 800] [(.rsp, .ptr 0 8), (.rbx, .ptr 1 0)]
 def callS : SState := init [88] [(.rsp, .ptr 0 8)]
 
 def bigSym : SBool :=
-  (SBool.cmp .ult .W64 (.reg .rsi) (.lit 30)).not.and (SBool.cmp .eq .W64 (.reg .rsi) (.lit 30)).not
+  (SBool.cmp .ult .W64 (.reg .rsi) (.lit 32)).not.and (SBool.cmp .eq .W64 (.reg .rsi) (.lit 32)).not
 
 def tagFail : SBool := (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).not
 
@@ -74,10 +74,10 @@ public theorem exit_b4 : exec b4 (after b3 outS) =
 public theorem ok_b4 : let S := after b4 (after b3 outS)
     EpiOk F slots S = true ∧
     S.reg .rax = some (.bin .merge .W8 (.load 0 32 8) (.lit 1)) ∧
-    (∀ t < 8, findWrite 1 (728 + t) S.mem = some (.load 0 16 8, t)) ∧
-    (∀ t < 8, findWrite 1 (736 + t) S.mem = some (.load 0 24 8, t)) ∧
-    (∀ t < 8, findWrite 1 (744 + t) S.mem = some (.load 0 32 8, t)) ∧
-    (∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ 64) ∨ (w.r = 1 ∧ 728 ≤ w.off ∧ w.off + w.n ≤ 752)) := by
+    (∀ t < 8, findWrite 1 (776 + t) S.mem = some (.load 0 16 8, t)) ∧
+    (∀ t < 8, findWrite 1 (784 + t) S.mem = some (.load 0 24 8, t)) ∧
+    (∀ t < 8, findWrite 1 (792 + t) S.mem = some (.load 0 32 8, t)) ∧
+    (∀ w ∈ S.mem, (w.r = 0 ∧ w.off + w.n ≤ 64) ∨ (w.r = 1 ∧ 776 ≤ w.off ∧ w.off + w.n ≤ 800)) := by
   decide +kernel
 
 public theorem exit_b6 : exec b6 (after b3 outS) =

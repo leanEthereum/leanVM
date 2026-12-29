@@ -23,7 +23,7 @@ import VCVio.EvalDist.ProbabilityNotation
 the rate's selector over four names, and the body takes no frame address. `LvFacts c l`: level
 `l`'s helpers are entries of their tables (`level_positions` with its loop `lpLoopA c l`), its
 queries' cells sit at its offset (`posOff`) and hold its queries, its `opening_queries` shape matches its row, and its words fit
-their buffers. `armBody_ok`, `armLv_ok`: both at every arm `m < 11` and rate `ri < 4`, by the
+their buffers. `armBody_ok`, `armLv_ok`: both at every arm `m < 13` and rate `ri < 4`, by the
 kernel, the body once per arm (`bodyOkB` on the function's body; `bodyOk_rate`: it is the same at every rate), in modules of their
 own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmKids`).
 -/

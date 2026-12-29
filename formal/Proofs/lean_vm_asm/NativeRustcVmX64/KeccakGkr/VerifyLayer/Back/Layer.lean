@@ -68,7 +68,7 @@ theorem claimPt (hpre : VerifyLayerPre a s c m) {o : Nat} {d : MachineData}
     omega
   · rcases hq with hx | hx
     · have hh := g.htc
-      change InRange (tA m) 728 _ at hx
+      change InRange (tA m) 784 _ at hx
       have hx' := (Sym.inRange_iff g.ht).mp hx
       omega
     · have hh := g.hcsc

@@ -61,7 +61,7 @@ variable (V : VsFrameVals S bs sqE a outs σ) (ho : OutsOk (kidsAt (S.kids bs sq
 include V ho hlen
 
 omit V ho hlen in
-theorem vs_openName {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) : vsOpenNames.getD (m - 20) 0 = Whir.openName m := by
+theorem vs_openName {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 32) : vsOpenNames.getD (m - 20) 0 = Whir.openName m := by
   interval_cases m <;> rfl
 
 theorem vs_frame3 : FrameOk σ (vsFrame σ 3) (kidAt (S.kids bs sqE a (S.honQ bs sqE a)) [] outs 3)
@@ -131,7 +131,7 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
     have h := vs_outAt S ho hlen (j := 12) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   obtain ⟨b, b1, hr, -⟩ := hO
   have h20 : 20 ≤ S.μs := S.hmu20
-  have h30 : S.μs ≤ 30 := S.hmu30
+  have h30 : S.μs ≤ 32 := S.hmu32
   refine frameOk_of rfl ek ?_ rfl (fun _ ↦ ?_) fun _ ↦ V.ret 12 (by norm_num) (by rw [hr]; simp [vsRetVarsV])
   · show vsOpenNames.getD (logG (σ (.n 341))) 0 = Whir.openName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]

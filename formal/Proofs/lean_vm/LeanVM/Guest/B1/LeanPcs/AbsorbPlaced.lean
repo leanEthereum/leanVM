@@ -96,6 +96,13 @@ theorem range_of_lowDef {rd : Reader} (hlow : LowDef 16 rd) {k K : ℕ} (hk : k 
   obtain ⟨t1, t2, h1, e, h2⟩ := rc_holds' hlow hk (show K < 2 ^ 16 by omega)
   exact ⟨_, t1, t2, h1, by rw [word_two_pow hK, e], h2⟩
 
+/-- `range_of_lowDef` at a bound past `2^63`, its constant `g^K`'s word. -/
+theorem range_of_lowDefM {rd : Reader} (hlow : LowDef 16 rd) {k K : ℕ} (hk : k ≤ K) (hK : K < 2 ^ 16) :
+    ∃ y t1 t2, LoadHolds rd (gen ^ k) 0 t1 ∧ word (Pow.gpowM K) 0 = gen ^ k * y ∧
+        LoadHolds rd y 0 t2 := by
+  obtain ⟨t1, t2, h1, e, h2⟩ := rc_holds' hlow hk hK
+  exact ⟨_, t1, t2, h1, by rw [word_gpowM (by omega), e], h2⟩
+
 end Tools
 
 variable {cert : FnId → V → ℕ}

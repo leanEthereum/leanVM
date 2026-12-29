@@ -294,19 +294,56 @@ theorem getD_xorByte (cs : List E) {pos : ℕ} (v : ℕ) (hpos : pos / 16 < cs.l
   · simp only [Ne.symm h, h, ↓reduceIte, UInt8.xor_zero]
     rcases cs[j / 16]? <;> rfl
 
-/-- **A byte below `32`, or `0x80`, in a cell is where `byteCell` puts it**: the paddings' `0x01`,
-`0x1F` and `0x80`, and an out-of-domain coordinate's index. -/
-theorem cellByte_byteCell {v : ℕ} (hv : v < 32 ∨ v = 0x80) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
+/-- Byte `r` of the lane of `v · 2^(8q)`, for a byte `v`: `v` at `r = q`, else `0`. -/
+theorem laneByte_shift {v q r : ℕ} (hv : v < 256) (hq : q < 8) (hr : r < 8) :
+    ((UInt64.ofNat (v * 2 ^ (8 * q))) >>> (8 * r).toUInt64).toUInt8 = if r = q then v.toUInt8 else 0 := by
+  have hlt : v * 2 ^ (8 * q) < 2 ^ 64 :=
+    calc v * 2 ^ (8 * q) < 2 ^ 8 * 2 ^ (8 * q) := Nat.mul_lt_mul_of_pos_right (by omega) (by positivity)
+      _ = 2 ^ (8 + 8 * q) := (pow_add 2 8 (8 * q)).symm
+      _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
+  apply UInt8.toNat_inj.mp
+  have hs : (8 * r).toUInt64.toNat % 64 = 8 * r := by
+    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+  rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, hs, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hlt,
+    Nat.shiftRight_eq_div_pow]
+  split_ifs with h
+  · subst h
+    rw [Nat.mul_div_cancel _ (by positivity), Nat.toUInt8_eq, UInt8.toNat_ofNat']
+  · rw [UInt8.toNat_zero]
+    rcases Nat.lt_or_gt_of_ne h with h | h
+    · rw [show 8 * q = 8 * r + 8 * (q - r) by omega, pow_add, ← Nat.mul_assoc, Nat.mul_comm v,
+        Nat.mul_assoc, Nat.mul_div_cancel_left _ (by positivity)]
+      exact Nat.mod_eq_zero_of_dvd (Dvd.dvd.mul_left (pow_dvd_pow 2 (show 8 ≤ 8 * (q - r) by omega)) v)
+    · rw [Nat.div_eq_of_lt, Nat.zero_mod]
+      calc v * 2 ^ (8 * q) < 2 ^ 8 * 2 ^ (8 * q) := Nat.mul_lt_mul_of_pos_right (by omega) (by positivity)
+        _ = 2 ^ (8 + 8 * q) := (pow_add 2 8 (8 * q)).symm
+        _ ≤ 2 ^ (8 * r) := Nat.pow_le_pow_right (by norm_num) (by omega)
+
+/-- **A byte in a cell is where `byteCell` puts it**: the paddings' `0x01`, `0x1F` and `0x80`, an
+out-of-domain coordinate's index and a leanPCS statement's count. -/
+theorem cellByte_byteCell {v : ℕ} (hv : v < 256) {p b : ℕ} (hp : p < 16) (hb : b < 16) :
     cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by
-  have h : ∀ v ∈ 0x80 :: List.range 32, ∀ p, p < 16 → ∀ b, b < 16 →
-      cellByte (byteCell p v) b = if b = p then v.toUInt8 else 0 := by decide +kernel
-  refine h v ?_ p hp b hb
-  rcases hv with hv | rfl
-  · exact List.mem_cons_of_mem _ (List.mem_range.mpr hv)
-  · exact List.mem_cons_self
+  have hlimb : ∀ x y : ℕ, (LeanVM.Core.word x y).limb ⟨b / 8 % 2, by omega⟩ =
+      K.ofBits (if b < 8 then x else y) := by
+    intro x y
+    by_cases h : b < 8
+    · rw [ite_eq_left h, show (⟨b / 8 % 2, _⟩ : Fin 3) = 0 from Fin.ext (by simp only [Fin.val_zero]; omega)]
+      rfl
+    · rw [ite_eq_right h, show (⟨b / 8 % 2, _⟩ : Fin 3) = 1 from Fin.ext (by simp only [Fin.val_one]; omega)]
+      rfl
+  unfold cellByte byteCell
+  rw [Nat.mod_eq_of_lt hp]
+  by_cases hp8 : p < 8 <;> simp only [hp8, ↓reduceIte, hlimb, K.toBytes, K.ofBits] <;>
+    rw [getD_wordBytes _ (Nat.mod_lt _ (by norm_num))] <;> by_cases hb8 : b < 8 <;>
+    simp only [hb8, ↓reduceIte]
+  · rw [Nat.mod_eq_of_lt hb8, laneByte_shift hv hp8 hb8]
+  · rw [ite_eq_right (by omega)]; simp
+  · rw [ite_eq_right (by omega)]; simp
+  · rw [show b % 8 = b - 8 by omega, laneByte_shift hv (by omega) (by omega)]
+    simp only [show (b - 8 = p - 8) = (b = p) from propext (by omega)]
 
 /-- `xorByte` of such a byte: byte `j` gains `v` exactly at `j = pos`. -/
-theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 32 ∨ v = 0x80)
+theorem getD_xorByte_byte (cs : List E) {pos v : ℕ} (hv : v < 256)
     (hpos : pos / 16 < cs.length) (j : ℕ) :
     (cellsBytes (xorByte cs pos v)).getD j 0 =
       (cellsBytes cs).getD j 0 ^^^ if j = pos then v.toUInt8 else 0 := by
@@ -388,8 +425,8 @@ theorem padCellsWith_bytes {sfx : ℕ} (hs : sfx = 1 ∨ sfx = 0x1F) (cells : Li
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj,
       ← List.getD_eq_getElem?_getD, getD_padBytesWith _ _ (by rw [hdata]; exact hj), hdata,
       padCellsWith,
-      getD_xorByte_byte _ (Or.inr rfl) (by rw [length_xorByte, hextl]; omega),
-      getD_xorByte_byte _ (Or.inl (by rcases hs with rfl | rfl <;> decide))
+      getD_xorByte_byte _ (by norm_num) (by rw [length_xorByte, hextl]; omega),
+      getD_xorByte_byte _ (by rcases hs with rfl | rfl <;> decide)
         (by rw [hextl]; simp only [padRead, rate] at *; omega), hextb]
     rfl
 

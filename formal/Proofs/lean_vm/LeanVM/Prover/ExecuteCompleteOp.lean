@@ -83,10 +83,10 @@ theorem Agree.peek {m : Mem} {M : ℕ → E} (h : Agree m M) {c : ℕ} (hw : m.w
   rw [Mem.peek_of_get hv, h.get c v hv]
 
 theorem RefRd.at {rd : K → Option E} {M : ℕ → E} (h : RefRd rd M) {fp o : ℕ} {v : E}
-    (hfp : fp < maxCells) (ho : o < 2 ^ 28) (hr : rd (g ^ fp * g ^ o) = some v) :
+    (hfp : fp < maxCells) (ho : o < maxCells) (hr : rd (g ^ fp * g ^ o) = some v) :
     fp + o < maxCells ∧ M (fp + o) = v := by
   rw [← pow_add] at hr
-  exact h _ _ (by unfold maxCells at hfp; omega) hr
+  exact h _ _ (by rw [maxCells_eq] at hfp ho; omega) hr
 
 theorem next_done {C : Ctx} {M : ℕ → E} {s s' : St} {r' : Registers K} (hs' : Fine M s')
     (hle : s.mem ≤ s'.mem) (hst : s'.steps = s.steps) (hpc : s'.pc = s.pc + 1) (hfp : s'.fp = s.fp)
@@ -100,7 +100,7 @@ theorem next_done {C : Ctx} {M : ℕ → E} {s s' : St} {r' : Registers K} (hs' 
   omega
 
 theorem xor_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+    {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < maxCells ∧ b < maxCells ∧ c < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.xor (g ^ a) (g ^ b) (g ^ c)) = some r')
     (hmo : OpModed M s (.xor a b c)) :
@@ -142,7 +142,7 @@ theorem mul_tail {m0 : Mem} {M : ℕ → E} (h : Agree m0 M) {ca cb cc : ℕ} (w
   rfl
 
 theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
+    {a b c : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : a < maxCells ∧ b < maxCells ∧ c < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.mulNative (g ^ a) (g ^ b) (g ^ c)) = some r')
     (hmo : OpModed M s (.mul a b c)) :
@@ -213,7 +213,7 @@ theorem mul_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r
     · exact wb h.2.1
 
 theorem set_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {o : ℕ} {k : E} (hs : Fine M s) (hrd : RefRd rd M) (hsm : o < 2 ^ 28)
+    {o : ℕ} {k : E} (hs : Fine M s) (hrd : RefRd rd M) (hsm : o < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.setConstant (g ^ o) k) = some r') :
     ∃ s', runOp C s (.set o k) = .ok s' ∧ OpDone C M s s' r' := by
@@ -231,7 +231,7 @@ theorem set_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r
 
 theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
     {o1 o2 o3 : ℕ} {mode : DerefMode} (hs : Fine M s) (hrd : RefRd rd M)
-    (hsm : o1 < 2 ^ 28 ∧ o2 < 2 ^ 28 ∧ o3 < 2 ^ 28)
+    (hsm : o1 < maxCells ∧ o2 < maxCells ∧ o3 < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.deref (g ^ o1) (g ^ o2) (g ^ o3) mode) = some r')
     (hmo : OpModed M s (.deref o1 o2 o3 mode)) :
@@ -246,7 +246,7 @@ theorem deref_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   obtain ⟨a3u, hM3⟩ := hrd.at hs.fp ho3 h3
   rw [hM1] at hpb
   rw [hpb] at h2
-  obtain ⟨a2u, hM2⟩ := hrd b v2 (by unfold maxCells at hb; omega) h2
+  obtain ⟨a2u, hM2⟩ := hrd b v2 (by rw [maxCells_eq] at hb; omega) h2
   have hpK : IsInK p := hu
   obtain ⟨D', eD, hD1, hD2⟩ := St.derefCell_complete hs.dl hs.small (f := .wildPointer p) hb hpb
   have fin : ∀ m0, s.mem ≤ m0 → Agree m0 M →
@@ -329,7 +329,7 @@ theorem inK_of {what : String} {v : E} (h : IsInK v) : inK what v = .ok (v.limb 
   unfold inK; rw [ite_eq_left h]; rfl
 
 theorem jump_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {c d f : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : c < 2 ^ 28 ∧ d < 2 ^ 28 ∧ f < 2 ^ 28)
+    {c d f : ℕ} (hs : Fine M s) (hrd : RefRd rd M) (hsm : c < maxCells ∧ d < maxCells ∧ f < maxCells)
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
     (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.jump (g ^ c) (g ^ d) (g ^ f)) = some r')
     (hmo : OpModed M s (.jump c d f)) :
@@ -379,7 +379,7 @@ theorem jump_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {
     obtain ⟨D1, e1, d11, d12⟩ := St.logOr_complete (s := s1) f1.dl f1.small
       (f := .notAGPower "JUMP target" (g ^ k)) hk hsz
     obtain ⟨D2, e2, d21, d22⟩ := St.logOr_complete (s := { s1 with dl := D1 }) d11 d12
-      (f := .notAGPower "JUMP fp" (g ^ k')) hk' (by unfold maxCells; norm_num)
+      (f := .notAGPower "JUMP fp" (g ^ k')) hk' (by norm_num [maxCells_eq])
     refine ⟨{ s1 with dl := D2, pc := k, fp := k' }, ?_, ⟨hX, d21, d22, hk'⟩, hle, rfl, ?_, hk⟩
     · rw [hpre, ite_eq_right h0', hkpc, e1, ok_bind]
       dsimp only

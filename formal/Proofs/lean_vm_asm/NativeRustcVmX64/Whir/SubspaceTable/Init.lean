@@ -26,7 +26,7 @@ structure VInv (m0 : MachineData) (d : Nat) (st : MachineData) : Prop where
   init : Init m0 d st
   hd : d % 8 = 0
   hlt : d + 8 ≤ muOf m0 / 8 * 8
-  r15 : reg st .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * d)
+  r15 : reg st .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * d)
   rdx : reg st .rdx = BitVec.ofNat 64 d
   rsi : reg st .rsi = BitVec.ofNat 64 (muOf m0 / 8 * 8)
   rax : reg st .rax = BitVec.ofNat 64 (muOf m0 % 8)
@@ -35,7 +35,7 @@ structure VInv (m0 : MachineData) (d : Nat) (st : MachineData) : Prop where
 structure TInv (m0 : MachineData) (s : Nat) (st : MachineData) : Prop where
   init : Init m0 (muOf m0 / 8 * 8 + s) st
   hs : s < muOf m0 % 8
-  r15 : reg st .r15 = fbOf m0 + BitVec.ofNat 64 (552 + 8 * (muOf m0 / 8 * 8))
+  r15 : reg st .r15 = fbOf m0 + BitVec.ofNat 64 (584 + 8 * (muOf m0 / 8 * 8))
   rdx : reg st .rdx = BitVec.ofNat 64 (muOf m0 / 8 * 8)
   rsi : reg st .rsi = BitVec.ofNat 64 s
   rax : reg st .rax = BitVec.ofNat 64 (muOf m0 % 8)
@@ -44,7 +44,7 @@ end
 
 public section
 
-theorem b3_vals : ∀ n < 32, 1 ≤ n →
+theorem b3_vals : ∀ n < 33, 1 ≤ n →
     BinOp.apply .and .W64 (BitVec.ofNat 64 2305843009213693951)
         (BinOp.apply .add .W64 (BitVec.ofNat 64 n) (BitVec.ofNat 64 18446744073709551615)) =
       BitVec.ofNat 64 (n - 1) ∧
@@ -55,7 +55,7 @@ theorem b3_vals : ∀ n < 32, 1 ≤ n →
       BitVec.ofNat 64 (n / 8 * 8) := by
   decide +kernel
 
-theorem zero_words : (initL 0).flatMap NativeRustcVm.wordBytes = List.replicate 248 0 := by
+theorem zero_words : (initL 0).flatMap NativeRustcVm.wordBytes = List.replicate 264 0 := by
   rw [initL_zero]
   decide +kernel
 
@@ -101,9 +101,9 @@ theorem hb8 (hp : Placed code k) : b8.IsInfixAt Host.prog (k + NativeRustcVmX64.
 theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b1Offset) ∧ Fr m0 s.data ∧
-      WordsAt s.data.dmem (fbOf m0 + BitVec.ofNat 64 552) (initL 0) ∧
+      WordsAt s.data.dmem (fbOf m0 + BitVec.ofNat 64 584) (initL 0) ∧
       OutAt m0 s.data ∧ reg s.data .rbx = reg m0 .rsi ∧
-      reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 552) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset)⟩ := by
+      reg s.data .r15 = fbOf m0 + BitVec.ofNat 64 584) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b0Offset)⟩ := by
   obtain ⟨hS, hout, hgot⟩ := hpre
   obtain ⟨hF, -, -, hle0⟩ := stack_le
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
@@ -132,12 +132,12 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
   obtain ⟨hk2, hsp2, hw2⟩ := after_eq run_b0b ▸ b0b_call
   have hrsp2 := rsp_call hm2 hsp2
   have hkept2 : Kept m0.dmem st2.data.dmem := fun p h ↦ hm2.kept hwf2 p (hfr1.kept p h)
-  have hrdi2 : reg st2.data .rdi = fbOf m0 + BitVec.ofNat 64 552 :=
-    (hm2.regs .rdi _ rfl).trans (gotEnv_ptr 552)
-  have hrdx2 : (reg st2.data .rdx).toNat = 248 := by
+  have hrdi2 : reg st2.data .rdi = fbOf m0 + BitVec.ofNat 64 584 :=
+    (hm2.regs .rdi _ rfl).trans (gotEnv_ptr 584)
+  have hrdx2 : (reg st2.data .rdx).toNat = 264 := by
     rw [show reg st2.data .rdx = _ from hm2.regs .rdx _ rfl]; rfl
   have hrsi2 : reg st2.data .rsi = BitVec.ofNat 64 0 := hm2.regs .rsi _ rfl
-  have h552 : (fbOf m0 + BitVec.ofNat 64 552).toNat = (rspOf m0).toNat - 848 + 552 := by
+  have h552 : (fbOf m0 + BitVec.ofNat 64 584).toNat = (rspOf m0).toNat - 896 + 584 := by
     rw [toNat_add_ofNat _ _ (by unfold fbOf; rw [hfe]; omega)]; unfold fbOf; rw [hfe]
   have hpre2 : MemsetPre st2.data := by
     unfold MemsetPre
@@ -146,7 +146,7 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     · rw [fbOf, addr_add]; exact hkept2 _ (hfmap _ (by omega))
     · unfold NoWrap; rw [h552]; omega
     · unfold Apart; rw [hrsp2, hfe, h552]; omega
-  refine Frame.call hmemset hfr1 hS hle0 (L := 800) (by decide) hsl (out_one hout) hwf2
+  refine Frame.call hmemset hfr1 hS hle0 (L := 848) (by decide) hsl (out_one hout) hwf2
     hm2start hm2 hpc2 hk2 hsp2 (fun w hw ↦ ⟨(hw2 w hw).1, by have := (hw2 w hw).2; omega⟩)
     hpre2
     (fun m' ⟨_, _, hso, hsv⟩ ↦ ⟨hsv, fun p hp ↦ hso p fun h ↦ hp (.inr (.inl (by
@@ -168,7 +168,7 @@ theorem start (hp : Placed code k) (hmemset : Spec (Labels.label NativeRustcVmX6
     omega
   · exact (hsv3.1 .rbx rfl).trans
       ((hm2.regs .rbx (.reg .rbx) rfl).trans (hm1.regs .rbx (.reg .rsi) hbx0))
-  · exact (hsv3.1 .r15 rfl).trans ((hm2.regs .r15 _ rfl).trans (gotEnv_ptr 552))
+  · exact (hsv3.1 .r15 rfl).trans ((hm2.regs .r15 _ rfl).trans (gotEnv_ptr 584))
 
 end
 

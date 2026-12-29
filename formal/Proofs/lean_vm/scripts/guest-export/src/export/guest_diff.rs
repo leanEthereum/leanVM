@@ -36,7 +36,7 @@ fn opening_proof(n: u64, seed: u64) -> (LeanPcsClaim, Vec<u8>) {
 
 /// The statement of the claims of `opening_proofs`.
 fn statement_of(opening_proofs: &OpeningProofs) -> LeanPcsStatement {
-    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 16 claims")
+    lean_pcs::statement(opening_proofs.iter().map(|(claim, _)| claim)).expect("1 to 64 claims")
 }
 
 thread_local! {
@@ -570,10 +570,15 @@ fn refusals(
         lean_xmss: right.0.lean_xmss.clone(),
         ..left.0.clone()
     };
+    // 25 children and 48 raw leanPCS claims weigh past the budget; their one-byte opening proofs are never read.
     let heavy = vec![unread.clone(); 25];
+    let raw = vec![(opening_proof(16, 3).0, vec![0]); 48];
     refused(
         "budget",
-        &call(&heavy, &[], &[], None, Some(&uncovered)),
+        &Call {
+            raw_lean_pcs: &raw,
+            ..call(&heavy, &[], &[], None, Some(&uncovered))
+        },
         InvalidInput("the node exceeds the size budget"),
     );
     refused(
@@ -789,18 +794,18 @@ fn lean_pcs_refusals(
     use AggregateError::{InvalidChild, InvalidInput, InvalidOpeningProof, InvalidSignature};
     let claim = (good.0.clone(), vec![0]);
     refused(
-        "lean_pcs_seventeen",
+        "lean_pcs_too_many",
         &Call {
-            raw_lean_pcs: &vec![claim.clone(); 17],
+            raw_lean_pcs: &vec![claim.clone(); lean_pcs::MAX_CLAIMS_PER_STATEMENT + 1],
             ..call(&[], &[], &[], None, None)
         },
-        InvalidInput("a leanPCS statement takes at most 16 claims"),
+        InvalidInput("a leanPCS statement takes at most 64 claims"),
     );
-    // 16 opening proofs fill the budget, and a signature weighs past it.
+    // The most opening proofs fill the budget, and a signature weighs past it.
     refused(
         "lean_pcs_budget",
         &Call {
-            raw_lean_pcs: &vec![claim; 16],
+            raw_lean_pcs: &vec![claim; lean_pcs::MAX_CLAIMS_PER_STATEMENT],
             ..call(&[], xmss, &[], None, None)
         },
         InvalidInput("the node exceeds the size budget"),

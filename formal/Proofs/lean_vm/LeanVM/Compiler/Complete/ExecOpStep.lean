@@ -178,7 +178,7 @@ theorem Ok.read_at (hX : X.Ok) {x : K} {v : E} (h : X.L.read x = some v) :
   have hU := hX.U28
   obtain ⟨i, rfl, -⟩ := (MemoryImage.read_eq_some_iff (by omega) X.L).mp h
   have hi : (i : ℕ) < X.U := i.isLt
-  exact ⟨i, hi, rfl, (hX.read (by unfold maxCells at hU; omega) h).2⟩
+  exact ⟨i, hi, rfl, (hX.read (by rw [maxCells_eq] at hU; omega) h).2⟩
 
 /-- The executor's instruction at `pos` decodes the program's. -/
 theorem Ok.opOf (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0)[pos]? = some o)
@@ -194,7 +194,7 @@ theorem Ok.opOf (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body 0
 /-- A `DEREF`'s address, through the executor's offsets, is a cell of the memory. -/
 theorem Ok.deref_addr (hX : X.Ok) {pc o1 o2 o1' o2' o3' : ℕ} {m : DerefMode}
     (hh : Holds X.L pc (addressOfIndex X.fp) (.deref o1' o2' o3' m))
-    (e1 : g ^ o1 = addressOfIndex o1') (e2 : g ^ o2 = addressOfIndex o2') (ho1 : o1 < 2 ^ 28) :
+    (e1 : g ^ o1 = addressOfIndex o1') (e2 : g ^ o2 = addressOfIndex o2') (ho1 : o1 < maxCells) :
     ∃ b < X.U, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
   obtain ⟨p, v3, hp, -, -, hr⟩ := hh
   rw [← e1] at hp
@@ -466,7 +466,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
           X.M (X.fp + c) = Core.word c0 c1 c2 := by
         intro c k c0 c1 c2 e1 e2
         subst e1 e2
-        have hc : c < 2 ^ 28 := hsm
+        have hc : c < maxCells := hsm
         have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
             some (Core.word c0 c1 c2) := hh
         exact (hX.readF hc hh').2
@@ -497,7 +497,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
           rw [show X.Γ.l.tablesBase = X.W.layout.tablesBase from rfl]
           congr 1
           omega
-        have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+        have hm : maxCells ≤ 2 ^ 63 := maxCells_le
         have hbe : b = X.W.layout.tablesBase + (first + j) :=
           gpow_inj (by omega) (by omega) hge
         rw [hbe]

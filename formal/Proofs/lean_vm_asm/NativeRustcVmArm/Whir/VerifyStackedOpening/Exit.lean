@@ -20,7 +20,7 @@ open NativeRustcVmArm.Ring NativeRustcVm.Whir NativeRustcVmArm.Vm.VerifyStackedO
 
 /-- The frame with outputs `O`. -/
 abbrev OFr (m0 : MachineData) (O : BitVec 64 → Prop) (st : MachineData) : Prop :=
-  Fr m0 560 verifyStackedOpeningStack slots [] O st
+  Fr m0 608 verifyStackedOpeningStack slots [] O st
 
 end
 
@@ -44,8 +44,8 @@ omit [Host] in
 theorem Parts.frame_envO [Labels]
     (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : OFr m0 O st) :
-    (Env.ofMachine st [(base m0 560, 560)]).WF ∧
-      Match (Env.ofMachine st [(base m0 560, 560)]) frameS st := by
+    (Env.ofMachine st [(base m0 608, 608)]).WF ∧
+      Match (Env.ofMachine st [(base m0 608, 608)]) frameS st := by
   have hstk := h.wt.1
   have hS := h.hS
   exact ⟨Env.wf_of ⟨⟨fun i hi ↦ hf.kept _ (Ring.frame_mapped hstk (by rw [stack_eq]; decide) i hi),

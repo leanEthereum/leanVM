@@ -113,8 +113,8 @@ def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
     15 * height .xor + 15 * height .mulNative + 8 * height .setConstant + 15 * height .deref +
     14 * height .jump + 35 * keccakHeight + 2 ^ 6 * keccakHeight
 
-/-- The greatest committed size the verifier admits, `2^30`. -/
-def maxCommitted : Nat := 2 ^ 30
+/-- The greatest committed size the verifier admits, the largest stack. -/
+def maxCommitted : Nat := 2 ^ Whir.maxLogStack
 
 /-! ## The rows -/
 

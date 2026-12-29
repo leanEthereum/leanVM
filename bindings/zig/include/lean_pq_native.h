@@ -37,13 +37,13 @@
  */
 void lpq_abi_6(void);
 
-/* The most children an aggregation takes. The size budget admits fewer. */
+/* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 32
 /* The fewest and the most variables n of a leanPCS commitment, which binds 2^n words. */
 #define LPQ_LEANPCS_MIN_VARIABLES 16
 #define LPQ_LEANPCS_MAX_VARIABLES 32
 /* The most claims in a leanPCS statement. */
-#define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 16
+#define LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT 64
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;

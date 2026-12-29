@@ -89,17 +89,17 @@ theorem from13 (hp : Placed code k) (h : ReadAnnouncedSizesPre bc a s m0) {xs : 
     (keeps_reg hm2' hk2 (by simp)).trans g12
   have hld : (frameEnv m0 st1.data 288 [(lA m0, 24)] (fun _ ↦ 0) 0).load 1 16 8 =
       L.stackLog.toUInt64.toBitVec := load_ofMachine rfl hLw.stack_log
-  have hax : reg st2.data .r14 = if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then 1#64 else 0#64 :=
+  have hax : reg st2.data .r14 = if 16 ≤ L.stackLog ∧ L.stackLog ≤ 32 then 1#64 else 0#64 :=
     (hm2'.regs .r14 _ hax2).trans (ax14_eval _ hLw.stack_log_lt hld)
   simp only [PcOk] at hpc2
   refine fin (infix_of ((infix_drop b16 1).trans b16_in_code (by simp [b16])) (by simp [b16]) hp)
     exit_b16d ok_b16d.1 ok_b16d.2.1 ok_b16d.2.2.1 ok_b16d.2.2.2 h hb2
     (hpc2.trans (lbl_15 hp)) ?_ fun L' rate s' hr ↦ ?_
-  · by_cases hcnd : 16 ≤ L.stackLog ∧ L.stackLog ≤ 30
+  · by_cases hcnd : 16 ≤ L.stackLog ∧ L.stackLog ≤ 32
     · rw [hax, ite_true_of hcnd, hrun, hbl, Option.bind_some, ite_true_of hcnd]; rfl
     · rw [hax, ite_false_of hcnd, hrun, hbl, Option.bind_some, ite_false_of hcnd]; rfl
   · rw [hrun, hbl, Option.bind_some] at hr
-    by_cases hcnd : 16 ≤ L.stackLog ∧ L.stackLog ≤ 30
+    by_cases hcnd : 16 ≤ L.stackLog ∧ L.stackLog ≤ 32
     · rw [ite_true_of hcnd] at hr
       cases hr
       refine ⟨by rw [g12', UInt64.toNat_toBitVec, rateA_get hsz], by rw [hd2]; exact hLw, ?_⟩

@@ -15,7 +15,7 @@ structure AtB15 [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layou
     (m0 st : MachineData) : Prop where
   batch : Batch a s layout cs m0 st
   fw : FW st.dmem m0 [(8, m0.regs.X0), (48, m0.regs.X2)]
-  first : NativeRustcVm.EWAt st.dmem (loc m0 304) (scaleAt s layout cs 0)
+  first : NativeRustcVm.EWAt st.dmem (loc m0 328) (scaleAt s layout cs 0)
   x22 : st.regs.getXReg .X22 = m0.regs.X6
   x24 : st.regs.getXReg .X24 = m0.regs.X5
   x23 : st.regs.getXReg .X23 = m0.regs.X1
@@ -41,8 +41,8 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {ta
 theorem Parts.scale_env (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : VFr m0 st) {i : Nat} (hi : i < 162) (r : XReg)
     (hr : (st.regs.getXReg r).toBitVec = scaleAddr m0 i) :
-    let env := Env.ofMachine st [(base m0 560, 560), (scaleAddr m0 i, 24)]
-    env.WF ∧ Match env (init [(560, true), (24, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st := by
+    let env := Env.ofMachine st [(base m0 608, 608), (scaleAddr m0 i, 24)]
+    env.WF ∧ Match env (init [(608, true), (24, false)] (.ptr 0 0) [(r, .ptr 1 0)]) st := by
   have hn := h.sc_nw
   have hS := h.hS
   have hscb : scalesBytes = 3896 := rfl
@@ -67,7 +67,7 @@ theorem scale_load {env : Env} {x : BitVec 64} {e : EW} (hx : env.base 1 = x)
 
 private theorem scales_head_env (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : VFr m0 st) (hx : st.regs.getXReg .X26 = m0.regs.X7) :
-    let env := Env.ofMachine st [(base m0 560, 560), (scA m0, 8)]
+    let env := Env.ofMachine st [(base m0 608, 608), (scA m0, 8)]
     env.WF ∧ Match env scS st := by
   have hn := h.sc_nw
   have hS := h.hS
@@ -106,20 +106,20 @@ theorem powers_b11 (hp : Placed code k)
   have hno : NoWrap (scaleAddr m0 0) (24 * cntOf layout cs) := NativeRustcVm.NoWrap.sub hn hsize
   have hsc8 : (scaleAddr m0 0).toNat = (scA m0).toNat + 8 :=
     NativeRustcVm.toNat_add_ofNat (by unfold NoWrap at hn; omega)
-  have hle : 560 + powersStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + powersStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   obtain ⟨hwf, hm⟩ := scales_head_env h hb.fr hb.x26
   have hk11 := b11_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk11 run_b11 hwf hm fun st1 hm1 hc1 ↦ ?_
   have hf1 : VFr m0 st1.data := Fr.ofBlockW hb.fr hm hm1 hwf rfl rfl
     (fun _ h ↦ absurd h (by simp)) rfl (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := [1]) hm1 (by decide) (fun r hr b sz hb' i hi ↦ by
+    (writeOk_of (F := 608) (slots := slots) (wr := [1]) hm1 (by decide) (fun r hr b sz hb' i hi ↦ by
       simp only [List.mem_singleton] at hr
       subst hr
       simp only [Env.ofMachine, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq, Prod.mk.injEq] at hb'
       obtain ⟨rfl, rfl⟩ := hb'
       exact .inr (.inl (NativeRustcVm.inRange_add (by omega) (by unfold NoWrap at hn; omega)))))
-  have hs1 : SameOutside st.dmem st1.data.dmem (fun q ↦ InRange (base m0 560) 560 q ∨ InRange (scA m0) 8 q) :=
+  have hs1 : SameOutside st.dmem st1.data.dmem (fun q ↦ InRange (base m0 608) 608 q ∨ InRange (scA m0) 8 q) :=
     NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ by
       obtain ⟨w, hw, b, sz, hr, hq⟩ := written_inRange hwf (by
         intro w hw b sz hr
@@ -155,8 +155,8 @@ theorem powers_b11 (hp : Placed code k)
     refine ⟨h.ctx.stackOk hf1 hle, ⟨⟨NativeRustcVm.Mapped.sub (fun j hj ↦ hf1.kept _ (h.so.1.1 j hj)) hsize,
       hno⟩, h.sc_off hf1 hle hsize (by omega)⟩, hloc.1, hloc.2, ?_⟩
     have hS := h.hS
-    have hF := base_noWrap (m0 := m0) (F := 560) (by omega)
-    have h56 : (loc m0 56).toNat = (base m0 560).toNat + 56 :=
+    have hF := base_noWrap (m0 := m0) (F := 608) (by omega)
+    have h56 : (loc m0 56).toNat = (base m0 608).toNat + 56 :=
       NativeRustcVm.toNat_add_ofNat (by unfold NoWrap at hF; omega)
     exact NativeRustcVm.Apart.mono (NativeRustcVm.Apart.symm (h.sc_frame hsize (by omega)))
       (by rw [h56]; omega) (by rw [h56]; omega) le_rfl le_rfl
@@ -175,7 +175,7 @@ theorem powers_b11 (hp : Placed code k)
     have hN := h.hN
     have hn' : NoWrap (stackBelow st1.data powersStack) powersStack := by
       rw [stackBelow_eq hf1.sp (by omega)]
-      exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 560 + powersStack) (by omega)) (by omega)
+      exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 608 + powersStack) (by omega)) (by omega)
     refine hsc.of_sameOutside hchanges fun i hi hh ↦ ?_
     rw [NativeRustcVm.length_wordBytes] at hi
     rcases hh with hh | hh
@@ -187,7 +187,7 @@ theorem powers_b11 (hp : Placed code k)
     hh.elim (fun hh ↦ .inr (hout q hh)) .inl)
   have hfw2 := fw_call h hf1 hle (NativeRustcVm.SameOutside.mono hchanges fun q hh ↦
       hh.elim (fun hh ↦ .inr (.inr (.inl (hout q hh)))) .inl)
-      (by intro p hp; have he := List.mem_singleton.mp hp; rw [he]; change 8 + 8 ≤ 560; decide)
+      (by intro p hp; have he := List.mem_singleton.mp hp; rw [he]; change 8 + 8 ≤ 608; decide)
       (FW.cons h8 (FW.nil _ _))
   have k2 : ∀ r, calleeSaved r = true → (after b11 scS).reg r = some (.reg r) →
       m2.regs.getXReg r = st.regs.getXReg r := fun r hr hk ↦
@@ -199,12 +199,12 @@ theorem powers_b11 (hp : Placed code k)
   refine exec_then hk12 run_b12 hwf2 hm2 fun st3 hm3 hc3 ↦ ?_
   have hf3 : VFr m0 st3.data := Fr.ofBlockW hf2 hm2 hm3 hwf2 rfl rfl (by simp) rfl
     (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm3 (by decide) (fun _ h ↦ by cases h))
-  have hs3 : SameOutside m2.dmem st3.data.dmem (InRange (base m0 560) 560) :=
+    (writeOk_of (F := 608) (slots := slots) (wr := []) hm3 (by decide) (fun _ h ↦ by cases h))
+  have hs3 : SameOutside m2.dmem st3.data.dmem (InRange (base m0 608) 608) :=
     NativeRustcVm.SameOutside.mono (hm3.sameOutside hwf2) fun _ hh ↦ written_r0 hwf2 rfl (by decide) hh
   have hb3 := (show Batch a s layout cs m0 m2 from ⟨hf2, ht2, hsc2, hpows⟩).keep h hf3
     (N' := 0) (by rw [stack_eq]; decide) (NativeRustcVm.SameOutside.mono hs3 fun _ hh ↦ .inr hh) (hm3.kept hwf2)
-  let env2 := Env.ofMachine m2 [(base m0 560, 560), (scA m0, 8)]
+  let env2 := Env.ofMachine m2 [(base m0 608, 608), (scA m0, 8)]
   have hl : env2.load 1 0 8 = (cntOf layout cs).toUInt64.toBitVec :=
     load_word (by change NativeRustcVm.WordAt _ (scA m0 + 0#64) _; rw [BitVec.add_zero]; exact hsc2)
   have hult : ((cntOf layout cs).toUInt64.toBitVec).ult 163#64 = true := by
@@ -243,15 +243,15 @@ theorem powers_b11 (hp : Placed code k)
   subst hc4
   have hf4 : VFr m0 d4 := Fr.ofBlockW hf3 hm13 hm4 hwf3 rfl rfl (by simp) rfl
     (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm4 (by decide) (fun _ h ↦ by cases h))
-  have hs4 : SameOutside st3.data.dmem d4.dmem (InRange (base m0 560) 560) :=
+    (writeOk_of (F := 608) (slots := slots) (wr := []) hm4 (by decide) (fun _ h ↦ by cases h))
+  have hs4 : SameOutside st3.data.dmem d4.dmem (InRange (base m0 608) 608) :=
     NativeRustcVm.SameOutside.mono (hm4.sameOutside hwf3) fun _ hh ↦ written_r0 hwf3 rfl (by decide) hh
-  let env13 := Env.ofMachine st3.data [(base m0 560, 560), (scaleAddr m0 0, 24)]
+  let env13 := Env.ofMachine st3.data [(base m0 608, 608), (scaleAddr m0 0, 24)]
   obtain ⟨he0, he8, he16⟩ := scale_load (env := env13) rfl (hb3.scale (i := 0) (by omega))
-  have hfirst : NativeRustcVm.EWAt d4.dmem (loc m0 304) (scaleAt s layout cs 0) := by
-    have hh := fw_ew_write (m0 := m0) hm4 rfl (o := 304) (by decide)
+  have hfirst : NativeRustcVm.EWAt d4.dmem (loc m0 328) (scaleAt s layout cs 0) := by
+    have hh := fw_ew_write (m0 := m0) hm4 rfl (o := 328) (by decide)
       (x := .load 1 0 8) (y := .load 1 8 8) (z := .load 1 16 8) (by decide) (by decide) (by decide)
-    change NativeRustcVm.EWAt d4.dmem (loc m0 304)
+    change NativeRustcVm.EWAt d4.dmem (loc m0 328)
       ⟨UInt64.ofBitVec (env13.load 1 0 8), UInt64.ofBitVec (env13.load 1 8 8),
         UInt64.ofBitVec (env13.load 1 16 8)⟩ at hh
     rw [he0, he8, he16] at hh

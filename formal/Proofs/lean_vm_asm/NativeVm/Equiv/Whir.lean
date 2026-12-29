@@ -121,13 +121,14 @@ theorem glueLevel_rel {s : WhirStateW} {s' : Verifier.WhirState} (h : s.Rel s') 
 
 theorem levelsFrom_rate : ∀ (fuel remaining prevFold prevRate reduction : ℕ),
     ∀ g ∈ Whir.levelsFrom fuel remaining prevFold prevRate reduction,
-      g.2 ≤ prevRate + prevFold + remaining
+      g.2 + Whir.residualMaxLog + 1 ≤ prevRate + prevFold + remaining
   | 0, _, _, _, _, g, hg => by simp [Whir.levelsFrom] at hg
   | fuel + 1, remaining, prevFold, prevRate, reduction, g, hg => by
     rw [Whir.levelsFrom] at hg
     split at hg
     · simp at hg
-    · rcases List.mem_cons.mp hg with rfl | hg
+    · rename_i hrem
+      rcases List.mem_cons.mp hg with rfl | hg
       · simp only; omega
       · have := levelsFrom_rate fuel _ _ _ _ g hg
         simp only [Whir.subsequentFold] at this ⊢
@@ -147,7 +148,7 @@ theorem mem_zipWith_level {geometry : List (ℕ × ℕ)} {queries : List ℕ} {l
       · obtain ⟨g', hg', h⟩ := ih hl
         exact ⟨g', List.mem_cons_of_mem _ hg', h⟩
 
-/-- Every level of the ladder queries positions of at most `64` bits: `μ + ν ≤ 30 + 34`. -/
+/-- Every level of the ladder queries positions of at most `64` bits: `μ + ν ≤ 32 + 30`. -/
 theorem ladder_depth {logN logInvRate : ℕ} {config : List Whir.Level}
     (h : Whir.ladder logN logInvRate = some config) : ∀ l ∈ config, logN + l.logInvRate ≤ 64 := by
   intro l hl
@@ -164,7 +165,7 @@ theorem ladder_depth {logN logInvRate : ℕ} {config : List Whir.Level}
       rcases List.mem_cons.mp hg with rfl | hg
       · simp only; simp only [Whir.minLogStack, Whir.maxLogStack] at h16 h30; omega
       · have := levelsFrom_rate _ _ _ _ _ g hg
-        simp only [Whir.initialFold, Whir.minLogStack, Whir.maxLogStack] at this h16 h30
+        simp only [Whir.initialFold, Whir.residualMaxLog, Whir.minLogStack, Whir.maxLogStack] at this h16 h30
         omega
     · cases h
   · cases h

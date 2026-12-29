@@ -40,7 +40,7 @@ structure RowsReady (a : Region) (m0 : MachineData) (root : RootW) (sr : TState)
   x19 : d.regs.X19.toBitVec = merkle m0
   x20 : d.regs.X20.toNat = rws.positions.size
   x21 : d.regs.X21.toNat = root.width
-  x23 : d.regs.X23.toBitVec = off (merkle m0) 1808
+  x23 : d.regs.X23.toBitVec = off (merkle m0) 1784
   x27 : d.regs.X27.toNat = root.height
   x28 : d.regs.X28.toBitVec = result m0
   x29 : d.regs.X29.toBitVec = transcript m0
@@ -234,7 +234,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
           require (top.all (·.digest == root.digest))
           pure rows).run sr → Eventually (step1 Host.exe) (Fin a s Q m0) u) :
     Eventually (step1 Host.exe) (Fin a s Q m0) st := by
-  have hcount : (positions Q).length ≤ 226 := hpos.1
+  have hcount : (positions Q).length ≤ 223 := hpos.1
   have hw64 : root.width ≤ 64 := hwidth
   have hsize : 8 * root.row ≤ 512 := by omega
   have hbytes : nbytes root Q < 2 ^ 64 :=
@@ -249,11 +249,11 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hTF := apart_frame (pre_state_ok hpre).1 hpre.1.2.1 frame_le
   have hAF := apart_frame (pre_state_ok hpre).2.1 hpre.1.2.1 frame_le
   have hMF := apart_frame hM.2.2.2.2.1 hpre.1.2.1 frame_le
-  have hTenv (d : MachineData) (hd : BodyAt m0 d) : (Env.ofMachine d [(transcript m0, 728)]).WF :=
+  have hTenv (d : MachineData) (hd : BodyAt m0 d) : (Env.ofMachine d [(transcript m0, 784)]).WF :=
     Env.wf_of ⟨⟨Mapped.keeps (pre_tstate hpre).footprint.1.1 hd.frame.kept, hTn⟩, trivial⟩
       (List.pairwise_singleton _ _)
   refine enterRows hp hbody hstart hbytes hrowSize hpc _ fun u hpu hbu hru hdu hx0 hx8 hx20 ↦ ?_
-  let env := Env.ofMachine u.data [(transcript m0, 728)]
+  let env := Env.ofMachine u.data [(transcript m0, 784)]
   have hwf : env.WF := hTenv u.data hbu
   have hm : Match env checkRowsS u.data := match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
     ⟨known_ptr rfl hru.x29, trivial⟩ trivial trivial trivial
@@ -288,7 +288,7 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     (hv.regs .X11 (.load 0 376 8) rfl).trans hload
   have hx20v : v.data.regs.X20 = u.data.regs.X20 := Match.reg_eq hm hv (r := .X20) (v := .reg .X20) rfl rfl
   have h20v : v.data.regs.X20.toNat = (positions Q).length := hx20v ▸ hx20
-  let env' := Env.ofMachine v.data [(transcript m0, 728)]
+  let env' := Env.ofMachine v.data [(transcript m0, 784)]
   have hwf' : env'.WF := hTenv v.data hbv
   have hx9 : v.data.regs.X9.toBitVec = transcript m0 :=
     (hv.regs .X9 (.ptr 0 0) rfl).trans (eval_ptr (i := 0) rfl)
@@ -304,16 +304,16 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     omega
   have h20bits : env'.regs .X20 = BitVec.ofNat 64 (positions Q).length := by
     rw [← h20v]; exact (wordBits _).symm
-  let overCap := (SBool.cmp .ult .W64 (.reg .X20) (.lit 226)).not.and
-    (SBool.cmp .eq .W64 (.reg .X20) (.lit 226)).not
+  let overCap := (SBool.cmp .ult .W64 (.reg .X20) (.lit 223)).not.and
+    (SBool.cmp .eq .W64 (.reg .X20) (.lit 223)).not
   have hcap : overCap.eval env' = false := by
     simp only [overCap, SBool.eval, Sym.eval, CmpOp.apply, low_W64, h20bits]
-    by_cases hlt : (positions Q).length < 226
-    · have hlt' : (BitVec.ofNat 64 (positions Q).length).ult 226#64 = true := by
+    by_cases hlt : (positions Q).length < 223
+    · have hlt' : (BitVec.ofNat 64 (positions Q).length).ult 223#64 = true := by
         simp only [BitVec.ult, decide_eq_true_eq, bvNat (by omega : (positions Q).length < 2 ^ 64)]
         exact hlt
       rw [hlt']; rfl
-    · rw [show (positions Q).length = 226 by omega]; rfl
+    · rw [show (positions Q).length = 223 by omega]; rfl
   refine exec_at (infix_of b13_in_code (by simp [b13]) hp) run_b13 hwf' hpv hm' fun w hw hpw ↦ ?_
   simp only [PcOk, Nat.add_assoc, b13_next] at hpw
   have hpw' : w.pc = Host.addrOf (k + b14Offset) := by
@@ -460,8 +460,8 @@ theorem rows_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hdZ := wordsAt_cons.mpr ⟨hd0, hdigestZ⟩
   have hx20z : z.data.regs.X20 = w.data.regs.X20 := Match.reg_eq hmf hz (r := .X20) (v := .reg .X20) rfl rfl
   have h20z : z.data.regs.X20.toNat = rows.positions.size := hx20z ▸ (h20w.trans hre.symm)
-  have h23z : z.data.regs.X23.toBitVec = off (merkle m0) 1808 := by
-    refine (hz.regs .X23 (.bin .add .W64 (.reg .X19) (.lit 1808)) rfl).trans ?_
+  have h23z : z.data.regs.X23.toBitVec = off (merkle m0) 1784 := by
+    refine (hz.regs .X23 (.bin .add .W64 (.reg .X19) (.lit 1784)) rfl).trans ?_
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, show ef.regs .X19 = _ from hrw.x19]
   have hkeep := keptRegs hmf hz (rs := [.X19, .X21, .X27, .X28, .X29]) (by decide)
   have hready : RowsReady a m0 root sr rows z.data :=

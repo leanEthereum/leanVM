@@ -91,9 +91,9 @@ theorem all_past {P : Fn → Bool} (k : ℕ) (h₁ : ((past k).take 100).all P =
   rw [past, List.drop_drop, show bigAt + 1 + 100 * k + 100 = bigAt + 1 + 100 * (k + 1) by omega]
   exact h₂
 
-/-- Fourteen hundreds past `main_loop3` reach the end of `coreProgram`. -/
-theorem past_end {P : Fn → Bool} : (past 14).all P = true := by
-  rw [List.isEmpty_iff.mp (show (past 14).isEmpty = true by decide +kernel), List.all_nil]
+/-- Fifteen hundreds past `main_loop3` reach the end of `coreProgram`. -/
+theorem past_end {P : Fn → Bool} : (past 15).all P = true := by
+  rw [List.isEmpty_iff.mp (show (past 15).isEmpty = true by decide +kernel), List.all_nil]
 
 /-- **A check of every function by ranges**: those before `main_loop3`, it alone, those past it. -/
 theorem all_core {P : Fn → Bool} (h₀ : (coreProgram.take bigAt).all P = true)
@@ -102,14 +102,14 @@ theorem all_core {P : Fn → Bool} (h₀ : (coreProgram.take bigAt).all P = true
   all_take_drop bigAt h₀ (all_take_drop 1 h₁ (by rw [List.drop_drop]; exact h₂))
 
 /-- `range_checks x : P` proves `x : coreProgram.all P = true` by ranges (`all_core`), each range's kernel check a
-theorem of its own: `x_head`, `x_big`, and `x_0` to `x_13` for the hundreds past `main_loop3`. -/
+theorem of its own: `x_head`, `x_big`, and `x_0` to `x_14` for the hundreds past `main_loop3`. -/
 macro "range_checks " x:ident " : " P:term : command => do
   let thm (s : String) := Lean.mkIdent (x.getId.appendAfter s)
   let mut cmds := #[
     ← `(theorem $(thm "_head") : (coreProgram.take bigAt).all $P = true := by decide +kernel),
     ← `(theorem $(thm "_big") : ((coreProgram.drop bigAt).take 1).all $P = true := by decide +kernel)]
   let mut rest ← `(past_end)
-  for k in (List.range 14).reverse do
+  for k in (List.range 15).reverse do
     let w := thm s!"_{k}"
     cmds := cmds.push (← `(theorem $w : ((past $(Lean.quote k)).take 100).all $P = true := by decide +kernel))
     rest ← `(all_past $(Lean.quote k) $w $rest)

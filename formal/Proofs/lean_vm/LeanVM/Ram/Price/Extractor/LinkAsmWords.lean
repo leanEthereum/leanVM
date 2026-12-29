@@ -373,7 +373,7 @@ variable {d : LeanVM.Ram.Dict} (hpre : ∀ dg len, preimageInDC.price d dg len �
 include hpre
 
 /-- **`wordArrD d μ R i x`**: the leaves, level `i`'s shape twice, the columns. -/
-theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
+theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
     (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) (x : Digest256 × ℕ × ℕ × ℕ) (hh : x.2.1 < 64)
     (hw : x.2.2.1 < 2 ^ 32) (hN : lvN μ R i < 64) :
     wordArrD.c0.price d μ R i x ≤ 2 ^ x.2.1 * (35587 * x.2.2.1 + 1895236) +
@@ -398,7 +398,7 @@ theorem wordArrD_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
   omega
 
 /-- **`wordsGoD d μ R i roots`**: within `wordsCostM` of the roots' shapes. -/
-theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30)
+theorem wordsGoD_le_cost {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32)
     (hR : 1 ≤ R ∧ R ≤ 4) : ∀ (i : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)),
       shapesOK μ R i (roots.map rootShape) = true →
       wordsGoDC.price d μ R i roots ≤ wordsCostM μ R i (roots.map rootShape)

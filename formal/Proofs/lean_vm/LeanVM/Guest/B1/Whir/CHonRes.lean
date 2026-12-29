@@ -53,7 +53,7 @@ theorem finRes_eq (hHS : HonStatic h.c) (hF : FinStatic h.c h.G h.T h.recs)
   have lf := hF.lv l hl
   have hR := hrun l hl
   have hr : h.recs.getD l default = (h.L l).osRec h.logN := h.recs_getD hL hy hl
-  have hn6 := hF.n6
+  have hn7 := hF.n7
   -- the basis row
   have hD : ∀ t < (h.c.levels.getD l default).logCols, finD h.c h.G h.T h.recs l t =
       (osOwnA h.own osIxBdA).getD (l * ligColsCap + t) 0 := fun t ht ↦ by
@@ -181,7 +181,7 @@ include hR
 theorem fld_resEq : ∀ l < (hdOf μ r lanes Ls).c.yrLevel,
     finRes (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs (hdOf μ r lanes Ls).li l =
       osLrRetA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l ((hdOf μ r lanes Ls).li l) := fun _ hl ↦
-  (hdOf μ r lanes Ls).finRes_eq (honStatic_all _ _ hR.m11 hR.r4) hR.finStatic_run hR.len hR.recRun_run hl
+  (hdOf μ r lanes Ls).finRes_eq (honStatic_all _ _ hR.m13 hR.r4) hR.finStatic_run hR.len hR.recRun_run hl
 
 /-- **The slow sums on a run.** -/
 theorem fld_slowEq : ∀ l < (hdOf μ r lanes Ls).c.yrLevel,
@@ -191,7 +191,7 @@ theorem fld_slowEq : ∀ l < (hdOf μ r lanes Ls).c.yrLevel,
     finSlow (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs l =
       osSlowRetA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l (((hdOf μ r lanes Ls).L l).lam (hdOf μ r lanes Ls).logN)
         (osZA (hdOf μ r lanes Ls).own l) := fun l hl ↦ by
-  have hHS := honStatic_all _ _ hR.m11 hR.r4
+  have hHS := honStatic_all _ _ hR.m13 hR.r4
   have hlam : ((hdOf μ r lanes Ls).L l).lam (hdOf μ r lanes Ls).logN = ((hdOf μ r lanes Ls).recs.getD l default).lam := by
     rw [(hdOf μ r lanes Ls).recs_getD hR.len hHS.yr hl, LvAt.osRec_lam]
   refine ⟨hlam, (hdOf μ r lanes Ls).finZ_eq hHS hl, ?_⟩

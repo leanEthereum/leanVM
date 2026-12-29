@@ -33,7 +33,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {Bk : FnId �
 /-! ## The residuals' names -/
 
 /-- **A non-final level's `level_residual` and `level_residual_slow` are the arm's callees.** -/
-theorem res_names {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).yrLevel) :
+theorem res_names {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {l : ℕ} (hl : l < (osCfgR m ri).yrLevel) :
     osResidualName (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) ∧
       osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) l) ∈ osCalleeNames (osCfgR m ri) :=
   ⟨kind_name_mem hm hri (K := .res l) (mem_osKidKs_res hl List.mem_cons_self),

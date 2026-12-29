@@ -182,7 +182,7 @@ abbrev HonestProverWithHash : Type :=
 
 /-- **The honest prover**: `LeanVM.Prover.prove` (`Spec/Prover/Prove.lean`) with Keccak-256 and
 Keccak-f[1600] the oracle calls. From the execution `t` it computes the witness (`witness?`, no
-proof unless `t` is a valid execution within `2^30` committed cells), and, at a valid rate,
+proof unless `t` is a valid execution within `maxCommitted` committed cells), and, at a valid rate,
 runs the honest script against the verifier's own program `leanVmVerifierProgram`, trying `fuel`
 nonces per proof of work. -/
 def proverWithHash : HonestProverWithHash :=

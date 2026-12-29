@@ -96,7 +96,7 @@ theorem vsOpenNames_eq : vsOpenNames = Whir.openNames := by
 
 /-- **The tail**: the call of the stack size's `open_stacked` on the rate's selector
 (the dispatch on `size_sel = g^(m - 20)`), the terminal, the deferred claim's words, the return. -/
-theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
+theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32)
     (h341 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ (m - Whir.minOpenLog))
     {rets : List E} (h : Stmt.HoldsList C rd σ vsTailT False (fun rs ↦ rs = rets)) :
     rets = [] ∧ (Atom.frameAddr (.n (val% «verify_sub» "sumcheck_target~1")) (vRun 1363 13)).Holds rd σ ∧
@@ -114,7 +114,7 @@ theorem vsTailT_holds {m : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30)
   obtain ⟨ha, c1978, m1979, ⟨j, hj, hj341, hc⟩, cT, hz, hb, l568, hr⟩ := h
   have h1979 : σ (.n (val% «verify_sub» "sumcheck_target~3")) = σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by rw [m1979, c1978, vsWinWord_eq]
   -- the size's arm
-  have hlen : vsOpenNames.length = 11 := by rw [vsOpenNames_eq]; simp [Whir.openNames]
+  have hlen : vsOpenNames.length = 13 := by rw [vsOpenNames_eq]; simp [Whir.openNames]
   have hM : Whir.minOpenLog = 20 := rfl
   have hjc : j = m - Whir.minOpenLog := by
     rw [h341] at hj341

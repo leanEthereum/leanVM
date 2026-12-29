@@ -106,10 +106,10 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     Eventually (step1 Host.exe) (fun st' ↦
       if per m = 0 then st'.pc = Labels.label label_10 ∧ EmptyChunk m a j r s qs st'.data
       else st'.pc = Labels.label label_7 ∧ Inner m a j r s qs 0 st'.data) st := by
-  have hcap : count m ≤ 226 := count_le h
+  have hcap : count m ≤ 223 := count_le h
   have hper : per m ≤ 192 := Nat.div_le_self ..
-  have hrl : r ≤ 226 := by omega
-  have hlen : qs.length < 226 := by omega
+  have hrl : r ≤ 223 := by omega
+  have hlen : qs.length < 223 := by omega
   have hwf : (input m st.data).WF := (context h).wf0 hc.body.fr.kept
   have hload : (input m st.data).load 0 24 8 = u r := Transcript.load_ofMachine rfl hc.locRem
   have evalN : chunkLen.eval (input m st.data) = u (nOf m r) := by
@@ -177,15 +177,15 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
       change WordAt st2.data.dmem (loc m 64) (UInt64.ofBitVec (u (nOf m r) * 8#64)) at hB
       rw [BitVec.mul_comm, ← BitVec.ofNat_mul] at hB
       exact hB
-    · let idx := Sym.ite (.cmp .ult .W64 (.reg .r14) (.lit 226)) (.reg .r14) (.lit 226)
-      let lim := Sym.bin .add .W64 (.bin .mul .W64 (.un .trunc .W32 idx) (.lit 8)) (.lit 18446744073709549808)
+    · let idx := Sym.ite (.cmp .ult .W64 (.reg .r14) (.lit 223)) (.reg .r14) (.lit 223)
+      let lim := Sym.bin .add .W64 (.bin .mul .W64 (.un .trunc .W32 idx) (.lit 8)) (.lit 18446744073709549832)
       have hh := hm'.regs .r12 lim (by decide)
       have hei : idx.eval (input m st.data) = u qs.length := by
         simp only [idx, Sym.eval, SBool.eval, CmpOp.apply, low_W64]
         have he : (input m st.data).regs .r14 = u qs.length := hl
         rw [he]
-        have ht' : (u qs.length).toNat < (226#64).toNat := by
-          change qs.length % 2 ^ 64 < 226
+        have ht' : (u qs.length).toNat < (223#64).toNat := by
+          change qs.length % 2 ^ 64 < 223
           rwa [Nat.mod_eq_of_lt (by omega)]
         simp only [BitVec.ult_eq_decide, ht', decide_true, ite_true]
       simp only [lim, Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, hei] at hh
@@ -196,7 +196,7 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
           Nat.mod_eq_of_lt (by omega : qs.length < 2 ^ 32),
           Nat.mod_eq_of_lt (by omega : qs.length < 2 ^ 64)]
       change reg st2.data .r12 =
-        BitVec.setWidth 64 (BitVec.setWidth 32 (u qs.length)) * 8#64 + 18446744073709549808#64 at hh
+        BitVec.setWidth 64 (BitVec.setWidth 32 (u qs.length)) * 8#64 + 18446744073709549832#64 at hh
       rw [hh, hr]
       have ha : u (8 * qs.length) = u qs.length * 8#64 := (BitVec.ofNat_mul 8 _).trans (BitVec.mul_comm ..)
       rw [BitVec.sub_eq_add_neg, ha]

@@ -46,7 +46,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 set_option maxRecDepth 100000 in
 /-- **`verify_tables`' body on its honest valuation.** -/
 theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : VtHonest} (h : H.Ok) (hs : VtShape H)
-    (hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) :
+    (hμ : H.μ < 33) (hn : H.n < 31) (B : VtBases) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) :
     ∀ fp (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
     fps.length = ((H.vtD B cert fs κ S₀).kids fs cert fp).length → dems.length = ((H.vtD B cert fs κ S₀).kids fs cert fp).length →
     (∀ p ∈ fps, fp + fs fn_idx% «verify_tables» + H.sizes.sum ≤ p) →

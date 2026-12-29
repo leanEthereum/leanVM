@@ -30,14 +30,14 @@ theorem gluedAt_of_same {a : BitVec 64} {g : GluedClaimW} (h : GluedAt d a g)
     (hs : Same d d' a gluedBytes) : GluedAt d' a g := by
   exact ⟨EWAt.of_same h.1 hs (by decide), h.2.1,
     WordAt.of_same h.2.2.1 (hs.sub (o := 24) (k := 8) (by decide)) le_rfl,
-    BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 728) (by decide)) (by decide),
-    bufWordsAt_of_same h.2.2.2.2 (hs.sub (o := 760) (k := queryBufBytes) (by decide)) (by decide)⟩
+    BufEWAt.of_same h.2.2.2.1 (hs.sub (o := 32) (k := 776) (by decide)) (by decide),
+    bufWordsAt_of_same h.2.2.2.2 (hs.sub (o := 808) (k := queryBufBytes) (by decide)) (by decide)⟩
 
 /-- **WHIR's state** over bytes that stayed the same. -/
 theorem WhirStateAt.of_same {p : BitVec 64} {w : WhirStateW} (h : WhirStateAt d p w)
     (hs : Same d d' p stateBytes) : WhirStateAt d' p w where
   claim := EWAt.of_same h.claim hs (by decide)
-  alphas := BufEWAt.of_same h.alphas (hs.sub (o := alphasOff) (k := 728) (by decide)) (by decide)
+  alphas := BufEWAt.of_same h.alphas (hs.sub (o := alphasOff) (k := 776) (by decide)) (by decide)
   glued_le := h.glued_le
   glued_len := WordAt.of_same h.glued_len (hs.sub (o := gluedOff) (k := 8) (by decide)) le_rfl
   glued i hi := gluedAt_of_same (h.glued i hi) (hs.sub (o := gluedOff + 8 + gluedBytes * i) (k := gluedBytes) (by

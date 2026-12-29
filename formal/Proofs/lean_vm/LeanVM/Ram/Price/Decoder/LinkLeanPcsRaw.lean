@@ -37,11 +37,11 @@ def rawLeanPcsOwnM : ℕ := 3 * 14210 + (1086 + 4400) + 556 + 5 * 1086 + 1000000
 /-- **The bound on a node's raw leanPCS statement**: `LeanPcs.maxClaimsPerStatement` claims with
 their opening proofs, and the statement's own readers. -/
 def rawLeanPcsConst : ℕ :=
-  LeanPcs.maxClaimsPerStatement * (openingProofM 1086 + 108000) + rawLeanPcsOwnM
+  LeanPcs.maxClaimsPerStatement * (openingProofM 1086 + 141000) + rawLeanPcsOwnM
 
 omit [Guest.Compiled.Cpl.GuestChecks] in
 /-- The bound's value. -/
-theorem rawLeanPcsConst_eq : rawLeanPcsConst = 18862049750 := by decide
+theorem rawLeanPcsConst_eq : rawLeanPcsConst = 75447148694 := by decide
 
 /-- **A node's raw leanPCS claims are at most `LeanPcs.maxClaimsPerStatement`**, on a valid
 execution. -/
@@ -93,7 +93,7 @@ theorem rawLeanPcs_valid_le (hD : End.DecoderObligations)
       gLogR (replayDict t) dlFallback
         (mw cellTabs (replayDict t) t.memory (val% «main» "meta[5]")))
     (by omega)
-  have p1 := Nat.mul_le_mul_right (openingProofM 1086 + 108000) hlen
+  have p1 := Nat.mul_le_mul_right (openingProofM 1086 + 141000) hlen
   exact e.trans (Nat.add_le_add_right p1 rawLeanPcsOwnM)
 
 /-- **The readers' prices on a valid execution**, the node's raw leanPCS statement within

@@ -36,9 +36,9 @@ private theorem runPro : exec b0 entryS = some (proOut, .call "memset") :=
   run_b0.trans (by unfold proOut; rw [after_eq run_b0])
 
 omit [Host] in
-private theorem proOut_ok : ProOk 2256 0 slots proOut = true ∧
-    (∀ x ∈ proOut.mem, x.r = 0 ∧ x.off + x.n ≤ 2256) ∧
-    proOut.reg .rdi = some (.ptr 0 936) ∧ proOut.reg .rdx = some (.lit 768) ∧
+private theorem proOut_ok : ProOk 2336 0 slots proOut = true ∧
+    (∀ x ∈ proOut.mem, x.r = 0 ∧ x.off + x.n ≤ 2336) ∧
+    proOut.reg .rdi = some (.ptr 0 984) ∧ proOut.reg .rdx = some (.lit 768) ∧
     WordW 0 32 (.reg .rsi) proOut ∧
     proOut.reg .r12 = some (.reg .rdi) ∧ proOut.reg .r13 = some (.reg .rdx) ∧
     proOut.reg .r14 = some (.reg .rcx) ∧ proOut.reg .rbp = some (.reg .r8) ∧
@@ -46,7 +46,7 @@ private theorem proOut_ok : ProOk 2256 0 slots proOut = true ∧
   decide +kernel
 
 private theorem gotSet_apart (c : Ctx a s level ba b w alphas m) :
-    (gotAddr "memset").toNat + 8 ≤ (rspOf m).toNat - 2256 ∨
+    (gotAddr "memset").toNat + 8 ≤ (rspOf m).toNat - 2336 ∨
       (rspOf m).toNat + 32 ≤ (gotAddr "memset").toNat := by
   have hg := c.got.1 "memset" (by simp)
   have hs : Apart (gotAddr "memset") 8 (stackBelow m finalLevelStack) (finalLevelStack + 8) :=
@@ -58,7 +58,7 @@ private theorem gotSet_apart (c : Ctx a s level ba b w alphas m) :
     (rspOf m + 8#64).toNat + 24 ≤ (gotAddr "memset").toNat at ha
   rw [c.stk_toNat, stack_eq] at hs
   rw [c.arg_toNat] at ha
-  have hN : 5232 ≤ (rspOf m).toNat := c.geo.hN
+  have hN : 5328 ≤ (rspOf m).toNat := c.geo.hN
   generalize (gotAddr "memset").toNat = got at hs ha ⊢
   generalize (rspOf m).toNat = sp at hs ha hN ⊢
   clear * - hs ha hN
@@ -81,7 +81,7 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
       WhirAt st.data.dmem (pA m) w →
       Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by
-  let E := argEnv m m 2256 24 [(gotAddr "memset", 8)] (fun _ ↦ 0)
+  let E := argEnv m m 2336 24 [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hg := c.got.1 "memset" (by simp)
   have hwf : E.WF := c.wf1 (fun _ h ↦ h) (c.got.mapped (by simp)) hg.2.1 (gotSet_apart c)
@@ -94,20 +94,20 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) runPro hwf
     (fun _ _ ↦ rfl) hm fun st he hpc ↦ ?_
   obtain ⟨hpro, hw, hrdi, hrdx, hword, hr12, hr13, hr14, hrbp, hrbb⟩ := proOut_ok
-  have hf : Frame m 2256 slots 0 st.data :=
+  have hf : Frame m 2336 slots 0 st.data :=
     Frame.of_prologueA Frame.entry hwf he hpro slots_le slots_cs
-  have hchange : NativeRustcVm.SameOutside m.dmem st.data.dmem (NativeRustcVm.InRange (fa m) 2256) :=
+  have hchange : NativeRustcVm.SameOutside m.dmem st.data.dmem (NativeRustcVm.InRange (fa m) 2336) :=
     sameOutside_low hwf he (r := 0) rfl (by decide) hw
   have hs : Fr m 0 st.data := ⟨hf, hchange.mono fun q hq ↦ by
     obtain ⟨j, hj, rfl⟩ := NativeRustcVm.InRange.exists hq
     exact .inl (c.loc_stk hj)⟩
   have ht := c.ts_frame (by decide) hf.kept hchange c.ts
-  have hdi : reg st.data .rdi = loc m 936 := (he.regs .rdi _ hrdi).trans (eval_ptr0A 936)
+  have hdi : reg st.data .rdi = loc m 984 := (he.regs .rdi _ hrdi).trans (eval_ptr0A 984)
   have hdx : reg st.data .rdx = 768#64 := he.regs .rdx _ hrdx
   have hi : NativeRustcVm.WordAt st.data.dmem (loc m 32) (UInt64.ofBitVec (reg m .rsi)) :=
-    wordAt_write he (r := 0) (o := 32) (sz := 2288) (v := .reg .rsi) rfl (by decide) hword
-  have hregion : NativeRustcVm.Mapped st.data.dmem (loc m 936) 768 ∧
-      NativeRustcVm.NoWrap (loc m 936) 768 := (c.inLoc (by decide) hs (N' := 0)
+    wordAt_write he (r := 0) (o := 32) (sz := 2368) (v := .reg .rsi) rfl (by decide) hword
+  have hregion : NativeRustcVm.Mapped st.data.dmem (loc m 984) 768 ∧
+      NativeRustcVm.NoWrap (loc m 984) 768 := (c.inLoc (by decide) hs (N' := 0)
         (by decide) (by decide) (by decide)).1
   have hpre : MemsetPre st.data := by
     dsimp only [MemsetPre]
@@ -115,14 +115,14 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
     refine ⟨(c.sctx (by decide)).stackOk (c.at_call (by decide) hs) (by decide),
       hregion.1, hregion.2, ?_⟩
     unfold Apart
-    rw [hf.sp, c.loc_toNat (by decide : 936 < 2288), c.loc_toNat (by decide : 0 < 2288)]
+    rw [hf.sp, c.loc_toNat (by decide : 984 < 2368), c.loc_toNat (by decide : 0 < 2368)]
     omega
   refine call_then hpc hset hpre fun st' hpc' hsp' ⟨_, _, hch, hsv⟩ ↦ ?_
   rw [hdi, hdx] at hch
   have hch' : NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (fun q ↦
-      NativeRustcVm.InRange (loc m 936) 768 q ∨ NativeRustcVm.InRange (stackBelow st.data 0) 0 q) :=
+      NativeRustcVm.InRange (loc m 984) 768 q ∨ NativeRustcVm.InRange (stackBelow st.data 0) 0 q) :=
     fun q hq ↦ hch q (fun h ↦ hq (.inl h))
-  obtain ⟨hf', hk⟩ := c.call (by decide) hs (by decide) hsv hsp' (lo := 936) (n := 768)
+  obtain ⟨hf', hk⟩ := c.call (by decide) hs (by decide) hsv hsp' (lo := 984) (n := 768)
     (by decide) (by decide) (fun _ h ↦ .inr h) hch'
   have ht' := c.ts_call (by decide) hs (by decide) hsv (fun _ h ↦ c.loc_not_t (by decide) h) hch' ht
   refine cont st' (hpc'.trans (by rw [Nat.add_assoc]; rfl)) hf'
@@ -187,7 +187,7 @@ private theorem guard2 : exec b2 body = some (after b2 body, .cond (above 5) lab
   run_b2.trans (by rw [after_eq run_b2]; rfl)
 
 omit [Host] in
-private theorem guard2_ok : MidOk 2256 8 slots (after b2 body) = true ∧
+private theorem guard2_ok : MidOk 2336 8 slots (after b2 body) = true ∧
     (after b2 body).mem = [] ∧ keepInput (after b2 body) ∧
     (after b2 body).reg .r15 = some residualPower := by decide +kernel
 
@@ -201,13 +201,13 @@ private theorem guards (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     Eventually (step1 Host.exe) R st := by
   refine Eventually.bind (cond_spec hp c b1_in_code (by simp [b1]) guard1
     (by decide +kernel) hf hpc) fun st1 ⟨hr, hd, hc⟩ ↦ ?_
-  have hg1 : (above 63).eval (argEnv m st.data 2256 24 []) = false :=
+  have hg1 : (above 63).eval (argEnv m st.data 2336 24 []) = false :=
     above_false _ (by decide : 63 < 2 ^ 64) (by change (reg st.data .rbx).toNat ≤ 63; rw [hrbx]; exact Nat.le_of_lt_succ c.mu64)
   rw [hg1] at hc
   have hc1 : st1.pc = Host.addrOf (k + b2Offset) := hc.trans (by rw [Nat.add_assoc]; rfl)
   have hf1 := hf.congr hr hd
   have hb1 := (hr .rbx).trans hrbx
-  let E := argEnv m st1.data 2256 24 []
+  let E := argEnv m st1.data 2336 24 []
   have he : (E.regs .rbx).toNat = mu m := congrArg BitVec.toNat hb1
   have hb : (E.regs .rbx).toNat ≤ 5 := by rw [he]; exact c.mu_le
   have hwf : E.WF := c.wf0 hf1.frame.kept
@@ -230,10 +230,10 @@ private theorem runRead : exec b3 body = some (after b3 body, .call NativeRustcV
   run_b3.trans (by rw [after_eq run_b3])
 
 omit [Host] in
-private theorem readBlock : MidOk 2256 0 slots (after b3 body) = true ∧
+private theorem readBlock : MidOk 2336 0 slots (after b3 body) = true ∧
     (∀ x ∈ (after b3 body).mem, x.r = 0 ∧ x.off + x.n ≤ 8) ∧
     (after b3 body).reg .rdi = some (.reg .r12) ∧
-    (after b3 body).reg .rsi = some (.ptr 0 936) ∧
+    (after b3 body).reg .rsi = some (.ptr 0 984) ∧
     (after b3 body).reg .rdx = some (.reg .r15) ∧
     keepInput (after b3 body) ∧ (after b3 body).reg .r15 = some (.reg .r15) := by decide +kernel
 
@@ -248,14 +248,14 @@ theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     (cont : ∀ st folded t, st.pc = Host.addrOf (k + b5Offset) → Reading m st.data →
       WhirAt st.data.dmem (pA m) w → TStateAt st.data.dmem (tA m) a t → OpenOk a t →
-      folded.size = 2 ^ mu m → NativeRustcVm.EWsAt st.data.dmem (loc m 936) folded.toList →
+      folded.size = 2 ^ mu m → NativeRustcVm.EWsAt st.data.dmem (loc m 984) folded.toList →
       runF level b w alphas m s =
         (C1 (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas folded).run t →
       Eventually (step1 Host.exe) (Goal a s level b w alphas m) st) :
     Eventually (step1 Host.exe) (Goal a s level b w alphas m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   refine prologue hp c hset fun st hpc hf hi ht hrate hcnt hstart hmu hts hw ↦ ?_
   refine guards hp c hpc hf hmu fun st0 hpc0 hf0 hd0 hrg hlen ↦ ?_
-  let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b3Offset + b3.length)).toBitVec
+  let E := argEnv m st0.data 2336 24 [] (fun _ ↦ 0) (Host.addrOf (k + b3Offset + b3.length)).toBitVec
   have hwf : E.WF := c.wf0 hf0.frame.kept
   refine exec_at (infix_of b3_in_code (by simp [b3]) hp) runRead hwf (fun _ _ ↦ rfl) hpc0
     (match_body hf0) fun st1 hm1 hpc1 ↦ ?_
@@ -263,7 +263,7 @@ theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   obtain ⟨hf1, hch1⟩ := c.blk hf0 hwf hm1 hmid (by decide) hmem
   have hdi1 : reg st1.data .rdi = tA m :=
     (hm1.regs .rdi _ hdi).trans ((hrg .r12 (by simp [savedInput])).trans ht)
-  have hsi1 : reg st1.data .rsi = loc m 936 := (hm1.regs .rsi _ hsi).trans (eval_ptr0A 936)
+  have hsi1 : reg st1.data .rsi = loc m 984 := (hm1.regs .rsi _ hsi).trans (eval_ptr0A 984)
   have hdx1 : (reg st1.data .rdx).toNat = 2 ^ mu m :=
     (congrArg BitVec.toNat (hm1.regs .rdx _ hdx)).trans hlen
   have hlen1 : (reg st1.data .r15).toNat = 2 ^ mu m :=
@@ -280,9 +280,9 @@ theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     have hj8 : j < 8 := by simpa only [NativeRustcVm.length_wordBytes] using hj
     have hq' := (c.inLc (j := 0) (n := 8) (q := loc m 32 + BitVec.ofNat 64 j)
       (by decide) (by decide)).mp (by simpa only [loc, off_zero] using hq)
-    rw [off_add, c.loc_toNat (by omega : 32 + j < 2288)] at hq'
+    rw [off_add, c.loc_toNat (by omega : 32 + j < 2368)] at hq'
     omega
-  have hle : 2256 + readScalarsStack ≤ finalLevelStack := by decide
+  have hle : 2336 + readScalarsStack ≤ finalLevelStack := by decide
   have hwh := c.whirT (c.at_call (by decide) hf1) hf1.same hle
   have hpre : ReadScalarsPre a s st1.data := by
     dsimp only [ReadScalarsPre]
@@ -301,10 +301,10 @@ theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
   rw [hdi1, hsi1, hdx1] at hp2
   obtain ⟨hal, hfold, hnext, hch, hsv⟩ := hp2
   have hch' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem (fun q ↦
-      (NativeRustcVm.InRange (loc m 936) (24 * 2 ^ mu m) q ∨ NativeRustcVm.InRange (tA m) tstateBytes q) ∨
+      (NativeRustcVm.InRange (loc m 984) (24 * 2 ^ mu m) q ∨ NativeRustcVm.InRange (tA m) tstateBytes q) ∨
       NativeRustcVm.InRange (stackBelow st1.data readScalarsStack) readScalarsStack q) := by
     simpa only [sameOutside_iff, inRange_iff, or_assoc] using hch
-  obtain ⟨hf2, hk2⟩ := c.call (by decide) hf1 hle hsv hsp2 (lo := 936) (n := 24 * 2 ^ mu m)
+  obtain ⟨hf2, hk2⟩ := c.call (by decide) hf1 hle hsv hsp2 (lo := 984) (n := 24 * 2 ^ mu m)
     (by decide) (by omega) (by intro q h; exact h.elim Or.inr fun ht' ↦ .inl (.inr ht')) hch'
   have hw2 := c.work_call (by decide) hf1 hle hch' (fun q h h' ↦ by
     have hp := inRange_mono h' (show stateBytes ≤ whirBytes by decide)

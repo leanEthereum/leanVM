@@ -24,9 +24,9 @@ def b35a : List Directive := b35.take 3
 /-- The rest of `b35`. -/
 def b35b : List Directive := b35.drop 3
 /-- `b35a`: the frame, the stack argument above it. -/
-def argS : SState := init [(560, true), (8, false)] (.ptr 0 0) [] [] [] [(.ptr 0 560, 1, 0)]
+def argS : SState := init [(608, true), (8, false)] (.ptr 0 0) [] [] [] [(.ptr 0 608, 1, 0)]
 /-- `b35b`: the frame, the `WhirW`'s head at X6. -/
-def whir2S : SState := init [(560, true), (760, false)] (.ptr 0 0) [(.X6, .ptr 1 0)]
+def whir2S : SState := init [(608, true), (808, false)] (.ptr 0 0) [(.X6, .ptr 1 0)]
 
 end
 

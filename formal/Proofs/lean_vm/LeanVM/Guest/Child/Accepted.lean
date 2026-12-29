@@ -100,7 +100,7 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
   have hc : 1 ≤ logMemory ∧ logMemory ≤ 30 ∧ tableRows.all (· ≤ 2 ^ 30) ∧
       tableRows.length = tables.length := by
     have h' := h
-    unfold buildLayout minLogMem maxLogMem at h'
+    unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h'
     rw [hls] at h'
     simp only at h'
     split_ifs at h' with hc

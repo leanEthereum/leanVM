@@ -14,7 +14,7 @@ import Mathlib.Data.Nat.Notation
 # The structure of the WHIR parameters
 
 The parameters are the verifier's constants, in `Spec.Verifier.Parameters`. This module proves
-what the proofs need of them: the folds and reductions are ordered, and on the 60 admissible pairs
+what the proofs need of them: the folds and reductions are ordered, and on every admissible pair
 of stack size and rate the ladder exists (`ladder_isSome`), has one level per tabulated query
 count, and leaves a residual of at most `residualMaxLog` variables.
 -/
@@ -25,7 +25,7 @@ namespace LeanVM.Parameters.Whir
 
 /-! ## Structure of the table
 
-Each fact below is decided over the 60 admissible pairs; the general statement follows by
+Each fact below is decided over the admissible pairs; the general statement follows by
 bounding the quantifiers. -/
 
 /-- An admissible shape has `μ ≤ maxLogStack` and a rate below `5`. -/

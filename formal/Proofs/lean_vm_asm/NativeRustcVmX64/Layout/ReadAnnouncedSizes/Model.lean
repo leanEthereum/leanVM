@@ -36,14 +36,14 @@ theorem run_tail (bc : Nat) {s s1 : TState} {xs : Array EW}
 theorem tailP_of (bc : Nat) {xs : Array EW} (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true) :
     tailP bc xs = if 1 ≤ rateA xs ∧ rateA xs ≤ 4 then
       (buildLayout bc (lmA xs) (rowsA xs)).bind fun L ↦
-        if 16 ≤ L.stackLog ∧ L.stackLog ≤ 30 then some (L, rateA xs) else none
+        if 16 ≤ L.stackLog ∧ L.stackLog ≤ 32 then some (L, rateA xs) else none
     else none := by
   have e1 : (xs.getD 0 0).c0.toNat = lmA xs := rfl
   have e2 : (xs.extract 1 (1 + nTables)).map (·.c0.toNat) = rowsA xs := rfl
   have e3 : (xs.back?.getD 0).c0.toNat = rateA xs := rfl
   simp only [tailP, e1, e2, e3, hall, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq,
     show minLogInvRate = 1 from rfl, show maxLogInvRate = 4 from rfl,
-    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 30 from rfl]
+    show Whir.minLogStack = 16 from rfl, show Whir.maxLogStack = 32 from rfl]
   by_cases h : 1 ≤ rateA xs ∧ rateA xs ≤ 4
   · simp only [h]
     cases buildLayout bc (lmA xs) (rowsA xs) <;> rfl
@@ -132,21 +132,21 @@ theorem c11_eval (env : Env) : c11.eval env = true ↔
   simp only [c11, r11S, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64]
   exact rate_cond _
 
-/-- `b14`'s R14: `1` for a stack log-size in `16..=30`, else `0`. -/
+/-- `b14`'s R14: `1` for a stack log-size in `16..=32`, else `0`. -/
 theorem ax14_eval (env : Env) {n : Nat} (hn : n < 2 ^ 64)
     (h : env.load 1 16 8 = n.toUInt64.toBitVec) :
-    ax14.eval env = if 16 ≤ n ∧ n ≤ 30 then 1#64 else 0#64 := by
+    ax14.eval env = if 16 ≤ n ∧ n ≤ 32 then 1#64 else 0#64 := by
   have e : n.toUInt64.toBitVec.toNat = n := by simp; omega
   simp only [ax14, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, h,
     BitVec.ult]
-  by_cases hc : 16 ≤ n ∧ n ≤ 30
+  by_cases hc : 16 ≤ n ∧ n ≤ 32
   · have : decide ((BitVec.ofNat 64 18446744073709551600 + n.toUInt64.toBitVec).toNat <
-        (BitVec.ofNat 64 15).toNat) = true := by
+        (BitVec.ofNat 64 17).toNat) = true := by
       rw [decide_eq_true_eq]; bv_omega
     rw [this, NativeVm.Math.Layout.ite_true_of hc]
     rfl
   · have : decide ((BitVec.ofNat 64 18446744073709551600 + n.toUInt64.toBitVec).toNat <
-        (BitVec.ofNat 64 15).toNat) = false := by
+        (BitVec.ofNat 64 17).toNat) = false := by
       rw [decide_eq_false_iff_not]; bv_omega
     rw [this, NativeVm.Math.Layout.ite_false_of hc]
     rfl

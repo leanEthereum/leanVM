@@ -100,7 +100,7 @@ theorem skFront_built {bytecode : List K} {lm : ℕ} {rows : List ℕ} {layout :
     (h : buildLayout bytecode lm rows = some layout) :
     skFront layout = skBus (pushDepthL layout.logMemory layout.logBytecode layout.tableLogHeights) ++
       skTablePhaseL layout.tableLogHeights ++ [.sample] ++ skKeccak (kLen layout.tableLogHeights) := by
-  unfold buildLayout minLogMem maxLogMem at h
+  unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h
   split at h
   · exact absurd h (by simp)
   · split_ifs at h with hc

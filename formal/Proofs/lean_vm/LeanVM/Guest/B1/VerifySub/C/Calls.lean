@@ -193,7 +193,7 @@ theorem vs_kidAt_take (ks : List KidD) (outs : List (List E × Main.Layout)) (j 
     kidAt ks [] outs j = ks.getD j noKid (outs.take j) := by
   simp [kidAt]
 
-theorem vs_sqpName {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) : vsSqpNames.getD (m - 20) 0 = spfName m := by
+theorem vs_sqpName {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 32) : vsSqpNames.getD (m - 20) 0 = spfName m := by
   interval_cases m <;> rfl
 
 section
@@ -262,7 +262,7 @@ theorem vs_frame5 : FrameOk σ (vsFrame σ 5) (kidAt (S.kids bs sqE a Q) [] outs
     have h := vs_outAt S ho hlen (j := 5) (by norm_num) (by rw [ek]); rw [ek] at h; exact h
   obtain ⟨q, hq, -⟩ := hO
   have h20 : 20 ≤ S.μs := S.hmu20
-  have h30 : S.μs ≤ 30 := S.hmu30
+  have h30 : S.μs ≤ 32 := S.hmu32
   refine frameOk_of rfl ek ?_ rfl (fun _ ↦ ?_) fun _ ↦ V.ret 5 (by norm_num) (by rw [hq]; simp [vsRetVarsV])
   · show vsSqpNames.getD (logG (σ (.n 341))) 0 = spfName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]

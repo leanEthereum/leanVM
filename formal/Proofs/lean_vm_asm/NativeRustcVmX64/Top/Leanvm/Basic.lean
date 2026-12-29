@@ -19,7 +19,7 @@ open NativeVm.Transcript (wd)
 
 public section
 
-theorem leanvmVerifyStack_eq : leanvmVerifyStack = 18768 := rfl
+theorem leanvmVerifyStack_eq : leanvmVerifyStack = 18816 := rfl
 
 theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 48 := by decide
 theorem slots_ge : ∀ p ∈ slots, 40 ≤ p.1 := by decide

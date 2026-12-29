@@ -30,10 +30,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 /-! ## The code -/
 
-theorem gpow_eq28 {a b : ℕ} (ha : a < 2 ^ 28) (hb : b < 2 ^ 28) (h : g ^ a = g ^ b) : a = b :=
-  LeanVM.Prover.Exec.gpow_inj (by omega) (by omega) h
+/-- A decoded offset (below `maxCells`) and a placed one (below `2^28`) with one power are equal. -/
+theorem gpow_eq_op {a b : ℕ} (ha : a < LeanVM.Prover.Exec.maxCells) (hb : b < 2 ^ 28)
+    (h : g ^ a = g ^ b) : a = b :=
+  LeanVM.Prover.Exec.gpow_inj (by rw [LeanVM.Prover.Exec.maxCells_eq] at ha; omega) (by omega) h
 
-/-- **The executor's instruction of a labelled one** whose offsets are below `2^28`. -/
+/-- **The executor's instruction of a labelled one** whose offsets are below `2^28`, decoded below
+`maxCells`. -/
 theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Exec.Op}
     (hoff : offsetsOkB (resolveOp lay pc0 S o) = true)
     (h : LeanVM.Prover.Exec.OpOf (resolveOp lay pc0 S o).toLeanIsaInstruction op)
@@ -45,7 +48,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, h2, -⟩ := h
     obtain ⟨s1, s2, -⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s2 hoff.2.1 h2]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2]
     exact .mulNextFrame
   | setNextFrame c c0 c1 c2 =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -55,7 +58,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
       LeanVM.Prover.Exec.OpOf] at h
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
-    rw [gpow_eq28 hsm hoff h.1]
+    rw [gpow_eq_op hsm hoff h.1]
     exact .set
   | xor a b c =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -63,7 +66,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, h2, h3⟩ := h
     obtain ⟨s1, s2, s3⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s2 hoff.2.1 h2, gpow_eq28 s3 hoff.2.2 h3]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .xor
   | mul a b c =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -71,7 +74,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, h2, h3⟩ := h
     obtain ⟨s1, s2, s3⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s2 hoff.2.1 h2, gpow_eq28 s3 hoff.2.2 h3]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .mul
   | deref a b c m =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -79,7 +82,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, h2, h3, rfl⟩ := h
     obtain ⟨s1, s2, s3⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s2 hoff.2.1 h2, gpow_eq28 s3 hoff.2.2 h3]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .deref
   | jump a b c =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -87,7 +90,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, h2, h3⟩ := h
     obtain ⟨s1, s2, s3⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s2 hoff.2.1 h2, gpow_eq28 s3 hoff.2.2 h3]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s2 hoff.2.1 h2, gpow_eq_op s3 hoff.2.2 h3]
     exact .jump
   | slot x first dst =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -95,7 +98,7 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
     simp only [resolveOp, offsetsOkB, decide_eq_true_eq] at hoff
     obtain ⟨h1, -, h3, rfl⟩ := h
     obtain ⟨s1, -, s3⟩ := hsm
-    rw [gpow_eq28 s1 hoff.1 h1, gpow_eq28 s3 hoff.2.2 h3]
+    rw [gpow_eq_op s1 hoff.1 h1, gpow_eq_op s3 hoff.2.2 h3]
     exact .slot
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     cases op <;> simp only [resolveOp, OffsetInstruction.toLeanIsaInstruction,
@@ -118,11 +121,11 @@ theorem lopOf_exec {lay : Layout} {pc0 S : ℕ} {o : LOp} {op : LeanVM.Prover.Ex
           keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
         simp [keccakIns]
       rw [he]
-      refine gpow_eq28 (s1 _ (by simp)) (hoff c hc) ?_
+      refine gpow_eq_op (s1 _ (by simp)) (hoff c hc) ?_
       simp only [Fin.cast_mk] at hR
       rw [hR]
       exact keccakInputCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 ⟨c, hc⟩
-    rw [gpow_eq28 s2 oo h1]
+    rw [gpow_eq_op s2 oo h1]
     subst hl'
     refine .keccak fun c => ?_
     have he : (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).toArray.getD c.val 0 =

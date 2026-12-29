@@ -191,7 +191,7 @@ theorem capDepth_hints {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).le
       Hints.capDepthOf ((Ls.getD l default).qs μ).length ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth := by
   have hmem : (osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default ∈ osLevelsR (μ - minOpenLog) (r - 1) := by
     rw [List.getD_eq_getElem _ _ hl]; exact List.getElem_mem hl
-  have hcd := capDepth_eq (by have := hR.m11; unfold ligNSizes; omega) (by have := hR.r4; omega) hmem
+  have hcd := capDepth_eq (by have := hR.m13; unfold ligNSizes; omega) (by have := hR.r4; omega) hmem
   rw [← (hR.lvb hl).q, ← LvAt.qs_length] at hcd
   exact hcd
 
@@ -242,7 +242,7 @@ theorem lvSteps_eq_range (logN : ℕ) : ∀ (Ls : List LvAt) (index : ℕ),
     simp only [Function.comp_apply, List.getD_cons_succ, show index + 1 + l = index + (l + 1) by omega]
 
 /-- **Every accepting run has its honest data, its query steps its levels'.** -/
-theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4)
+theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     (hlanes : lanes ≤ 2 ^ Whir.initialFold) {S : KeccakState}
     {root : Digest256} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
     {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
@@ -254,7 +254,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   obtain ⟨cfg, hcfg, hL⟩ := whirOpen_honest h1 h2 h3 h4 hlanes hrun
   obtain ⟨ds, hD⟩ := LvsRun.data _ _ _ _ _ _ _ _ _ _ hL
   obtain ⟨cfg', hcfg', hC⟩ := candB_sound (candB_all (μ - minOpenLog) (r - 1)
-    (by unfold ligNSizes minOpenLog at *; omega) (by omega))
+    (by unfold ligNSizes minOpenLog at *; omega) (by unfold ligNRates; omega))
   rw [show μ - minOpenLog + minOpenLog = μ by omega, show r - 1 + 1 = r by omega, hcfg] at hcfg'
   rw [show μ - minOpenLog + minOpenLog = μ by omega, show r - 1 + 1 = r by omega] at hC
   cases hcfg'

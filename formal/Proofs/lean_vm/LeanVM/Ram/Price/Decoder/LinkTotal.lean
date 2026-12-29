@@ -299,8 +299,8 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   rw [LeanVM.Ram.Lang.Flat.flatDecoding_eq] at c10
   have hmax := pow_max_le t.logMemorySize 19
   rw [hℓ] at c4
-  have hosW : Fast.osWordsTab.length = 44 := rfl
-  have hosC : Fast.osCallsTab.length = 44 := rfl
+  have hosW : Fast.osWordsTab.length = 52 := rfl
+  have hosC : Fast.osCallsTab.length = 52 := rfl
   have hdl : dlB = 1402481 := rfl
   have hnF : LeanVM.Guest.nFns = fn_count% := by decide
   simp only [replayDict, dlFallback] at c7 c8 c9

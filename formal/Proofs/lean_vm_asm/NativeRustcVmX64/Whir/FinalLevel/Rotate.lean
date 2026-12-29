@@ -60,8 +60,8 @@ theorem terminal_tag (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   refine (cond_spec hp c hb (by intro h; rw [h] at hlen; cases hlen) hex hok hf hpc).bind
     fun v ⟨hr, hd, pc⟩ ↦ .done _ ⟨hr, hd, ?_⟩
   have he := load4_of_tag (Or.inr rfl) (show WordAt
-    ((argEnv m st.data 2256 24 [] (fun _ ↦ 0) 0).mem0)
-    ((argEnv m st.data 2256 24 [] (fun _ ↦ 0) 0).base 0 + BitVec.ofNat 64 48) 1 from htag)
+    ((argEnv m st.data 2336 24 [] (fun _ ↦ 0) 0).mem0)
+    ((argEnv m st.data 2336 24 [] (fun _ ↦ 0) 0).base 0 + BitVec.ofNat 64 48) 1 from htag)
   simp only [SBool.eval, Sym.eval, CmpOp.apply, he, hlen] at pc
   exact pc
 
@@ -71,7 +71,7 @@ private theorem basis_local_apart (c : Ctx a s level ba b w rounds m)
   change Apart x n (stackBelow m finalLevelStack) (finalLevelStack + 8) at ha
   unfold Apart at ha ⊢
   rw [c.stk_toNat, stack_eq] at ha
-  rw [c.loc_toNat (by decide : 48 < 2288)]
+  rw [c.loc_toNat (by decide : 48 < 2368)]
   have := c.geo.hN
   omega
 
@@ -85,8 +85,8 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
       BasisAt a m base st'.data folded tail w claim (b.eval (rotated m (w.alphas ++ tail))) t →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   let rot := rotated m (w.alphas ++ tail)
-  have hrl : rot.toList.length ≤ 30 := I.buf.1
-  let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b27Offset + b27.length)).toBitVec
+  have hrl : rot.toList.length ≤ 32 := I.buf.1
+  let E := argEnv m st.data 2336 24 [] (fun _ ↦ 0) (Host.addrOf (k + b27Offset + b27.length)).toBitVec
   have wf : E.WF := c.wf0 I.live.fr.frame.kept
   have hrlen : E.load 0 208 8 = BitVec.ofNat 64 rot.toList.length := load_ofMachine rfl I.buf.2.1
   refine exec_at (infix_of b27_in_code (by simp [b27]) hp) run_b27 wf (fun _ _ ↦ rfl) hpc
@@ -95,7 +95,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
   have e0 : reg v.data .rdi = loc m 48 := (hv.regs .rdi _ rfl).trans (eval_ptr0A 48)
   have e1 : reg v.data .rsi = bA m := (hv.regs .rsi _ rfl).trans
     (load_ofMachine rfl (c.arg_keep I.live.fr.same (i := 1) (by decide)))
-  have small := ult_ofNat (by omega : rot.toList.length < 31) (by decide : 31 < 2 ^ 64)
+  have small := ult_ofNat (by omega : rot.toList.length < 33) (by decide : 33 < 2 ^ 64)
   have e2 : reg v.data .rdx = loc m 216 := by
     change v.data.regs.get64 .rdx = _
     rw [hv.regs .rdx _ rfl]
@@ -109,15 +109,15 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     (by decide +kernel) (j := 32) (by rw [NativeRustcVm.length_wordBytes]; decide)
     (by simp [NativeRustcVm.length_wordBytes]) I.c0
   have w120 : WordAt v.data.dmem (loc m 120) claim.c1 := by
-    have hw := wordAt_write hv (r := 0) (o := 120) (sz := 2288) (v := .reg .r13) rfl
+    have hw := wordAt_write hv (r := 0) (o := 120) (sz := 2368) (v := .reg .r13) rfl
       (by decide) (by decide +kernel)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.c1, UInt64.ofBitVec_toBitVec] using hw
   have w112 : WordAt v.data.dmem (loc m 112) claim.c2 := by
-    have hw := wordAt_write hv (r := 0) (o := 112) (sz := 2288) (v := .reg .r12) rfl
+    have hw := wordAt_write hv (r := 0) (o := 112) (sz := 2368) (v := .reg .r12) rfl
       (by decide) (by decide +kernel)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.c2, UInt64.ofBitVec_toBitVec] using hw
   have w40 : WordAt v.data.dmem (loc m 40) (UInt64.ofBitVec (off (pA m) (32 + 24 * w.alphas.size))) := by
-    have hw := wordAt_write hv (r := 0) (o := 40) (sz := 2288) (v := .reg .r15) rfl
+    have hw := wordAt_write hv (r := 0) (o := 40) (sz := 2368) (v := .reg .r15) rfl
       (by decide) (by decide +kernel)
     simpa only [Sym.eval, E, argEnv, Env.ofMachine_regs, I.tailPtr] using hw
   have rotAt : EWsAt v.data.dmem (loc m 216) rot.toList := by
@@ -128,7 +128,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
       (by decide +kernel) (by rw [NativeRustcVm.length_ewsBytes]; omega)
       (by simp) hs
   have hat := c.at_call (by decide) fr
-  have hle : 2256 + basisWEvalStack ≤ finalLevelStack := by decide
+  have hle : 2336 + basisWEvalStack ≤ finalLevelStack := by decide
   have hpre : BasisWEvalPre ba b v.data := by
     refine ⟨(c.sctx (by decide)).stackOk hat hle, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [e1]; exact c.basis_at fr.same
@@ -160,7 +160,7 @@ theorem rotate (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     ((hsv.1 .rbx rfl).trans ((hv.regs .rbx _ rfl).trans I.live.residual))
     ((congrArg BitVec.toNat ((hsv.1 .rbp rfl).trans (hv.regs .rbp _ rfl))).trans I.live.pointLen)
     (c.ts_call (by decide) fr hle hsv (fun _ h ↦ c.loc_not_t (by decide) h) ch hts)
-    (by decide : 48 + 32 ≤ 80 ∨ 136 ≤ 48 ∧ 48 + 32 ≤ 936)
+    (by decide : 48 + 32 ≤ 80 ∨ 136 ≤ 48 ∧ 48 + 32 ≤ 984)
   refine (terminal_tag hp c b28_in_code rfl (run_b28.trans (by rw [after_eq run_b28]))
     (by decide +kernel) fr' (pc'.trans (by rw [Nat.add_assoc]; rfl)) out.1).bind fun z ⟨kr, hd, pc⟩ ↦ ?_
   refine cont z (pc.trans (by rw [Nat.add_assoc]; rfl)) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩

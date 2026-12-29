@@ -52,7 +52,7 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 
 theorem μs_mem : S.μs ∈ spfDeployed := by
   have h1 := S.hmu20
-  have h2 := S.hmu30
+  have h2 := S.hmu32
   simp only [spfDeployed, List.mem_map, List.mem_range]
   exact ⟨S.μs - 6, by unfold μs; omega, by unfold μs; omega⟩
 

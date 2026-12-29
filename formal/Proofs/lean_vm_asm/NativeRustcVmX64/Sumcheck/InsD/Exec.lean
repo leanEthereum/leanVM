@@ -10,12 +10,12 @@ public meta import NativeRustcVmX64.Transcript.Frame
 # `ins_d`'s blocks, run by the symbolic executor (x86-64)
 
 Region 0 the 48-byte frame (RBP to RBX pushed at offsets `40` to `0`) and the return address.
-rustc indexes the `QUERY_CAP` words modulo `226` by a reciprocal multiplication by R14 = `M`
-(`q226 x`, the quotient `x / 226`, `mod226`); region 1, where a block reads or writes the words, is
+rustc indexes the `QUERY_CAP` words modulo `223` by a reciprocal multiplication by R14 = `M`
+(`q223 x`, the quotient `x / 223`, `mod223`); region 1, where a block reads or writes the words, is
 the words it touches, at the address its index computation gives (the aliases):
 
 - `entryS` at `b0` (the prologue; R8 = `0`, RCX = `x`; `n = 0`?);
-- `regS`, registers only: `b1` (alignment), `b3` (the next index), `b4`, `b6` (`min n 225`), `b7`
+- `regS`, registers only: `b1` (alignment), `b3` (the next index), `b4`, `b6` (`min n 222`), `b7`
   (the parity of the words to move), `b9`, `b10` (the shift's registers), `b13` (the epilogue);
 - `scanS` at `b2` (word `R8` against `x`), and `b5` after it (equal?);
 - `oddS` at `b8` (word `R10` from word `R10 - 1`);
@@ -33,18 +33,23 @@ open NativeRustcVmX64.Transcript
 /-- The frame's slots. -/
 def slots : Slots := [(40, .rbp), (32, .r15), (24, .r14), (16, .r13), (8, .r12), (0, .rbx)]
 
-/-- The reciprocal of `226` rustc multiplies by. -/
-def magic : Nat := 10447713457676206225
+/-- The reciprocal of `223` rustc multiplies by. -/
+def magic : Nat := 2729787239607243065
 
-/-- `x / 226`, as rustc computes it with R14 = `magic`. -/
-def q226 (x : Sym) : Sym :=
-  .bin .shr .W64 (.bin .mulhi .W64 x (.reg .r14)) (.lit 7)
+/-- `x · magic`'s high word, with R14 = `magic`. -/
+def hi223 (x : Sym) : Sym := .bin .mulhi .W64 x (.reg .r14)
 
-/-- `-1808 · (x / 226)`. -/
-def neg1808 (x : Sym) : Sym := .bin .mul .W64 (q226 x) (.lit 18446744073709549808)
+/-- `x / 223`, as rustc computes it with R14 = `magic`: `(h + (x - h) / 2) / 2^7`, `h` the
+high word. -/
+def q223 (x : Sym) : Sym :=
+  .bin .shr .W64 (.bin .add .W64 (hi223 x) (.bin .shr .W64 (.bin .sub .W64 x (hi223 x)) (.lit 1)))
+    (.lit 7)
 
-/-- `x mod 226`, in 32 bits. -/
-def mod226 (x : Sym) : Sym := .bin .sub .W32 x (.bin .mul .W32 (q226 x) (.lit 226))
+/-- `-1784 · (x / 223)`. -/
+def neg1784 (x : Sym) : Sym := .bin .mul .W64 (q223 x) (.lit 18446744073709549832)
+
+/-- `x mod 223`, in 32 bits. -/
+def mod223 (x : Sym) : Sym := .bin .sub .W32 x (.bin .mul .W32 (q223 x) (.lit 223))
 
 /-- `b + 8 · RBP`. -/
 def w8 (b : Sym) : Sym := .bin .add .W64 b (.bin .mul .W64 (.reg .rbp) (.lit 8))
@@ -56,26 +61,26 @@ def r10m1 : Sym := .bin .add .W64 (.reg .r10) (.lit 18446744073709551615)
 def topAddr : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.reg .r9) (.lit 8))
 
 /-- Word `R8`'s address, as `b2` computes it. -/
-def scanAddr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rdi) (neg1808 (.reg .r8)))
+def scanAddr : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rdi) (neg1784 (.reg .r8)))
   (.bin .mul .W64 (.reg .r8) (.lit 8))
 
 /-- Word `R10 - 1`'s address, as `b8` computes it. -/
 def oddLoad : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64
-  (.bin .sub .W32 (.un .trunc .W32 r10m1) (.bin .mul .W32 (q226 r10m1) (.lit 226))) (.lit 8))
+  (.bin .sub .W32 (.un .trunc .W32 r10m1) (.bin .mul .W32 (q223 r10m1) (.lit 223))) (.lit 8))
 
 /-- Word `R10`'s address. -/
 def oddStore : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.reg .r10) (.lit 8))
 
 /-- Word `R11 + RBP`'s base (`j - 1`). -/
-def k1 : Sym := .bin .add .W64 (.reg .r13) (neg1808 (.reg .r11))
+def k1 : Sym := .bin .add .W64 (.reg .r13) (neg1784 (.reg .r11))
 /-- Word `RBX + RBP`'s base (`j`). -/
-def k2 : Sym := .bin .add .W64 topAddr (neg1808 (.reg .rbx))
+def k2 : Sym := .bin .add .W64 topAddr (neg1784 (.reg .rbx))
 /-- Word `R10 + RBP`'s base (`j - 2`). -/
 def k3 : Sym := .bin .add .W64 (.bin .add .W64 (.lit 18446744073709551600) topAddr)
-  (neg1808 (.reg .r10))
+  (neg1784 (.reg .r10))
 
 /-- Word `R8`'s address, as `b12` computes it. -/
-def endAddr : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (mod226 (.reg .r8)) (.lit 8))
+def endAddr : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (mod223 (.reg .r8)) (.lit 8))
 
 def entryS : SState := init [56] [(.rsp, .ptr 0 48)]
 def regS : SState := init [56] [(.rsp, .ptr 0 0)]
@@ -86,9 +91,9 @@ def shiftS : SState := init [56, 24] [(.rsp, .ptr 0 0)]
   (aliases := [(w8 k1, (1, 8)), (w8 k2, (1, 16)), (w8 k3, (1, 0))])
 def endS : SState := init [56, 8] [(.rsp, .ptr 0 0)] (aliases := [(endAddr, (1, 0))])
 
-/-- `min n 225`. -/
-def min225 : Sym :=
-  .ite (SBool.cmp .ult .W64 (.reg .rsi) (.lit 225)) (.reg .rsi) (.lit 225)
+/-- `min n 222`. -/
+def min222 : Sym :=
+  .ite (SBool.cmp .ult .W64 (.reg .rsi) (.lit 222)) (.reg .rsi) (.lit 222)
 
 /-- `R9 + RBP - 2`, the loop's next `j`. -/
 def jNext : Sym := .bin .add .W64 (.lit 18446744073709551614) (.bin .add .W64 (.reg .r9) (.reg .rbp))
@@ -162,10 +167,10 @@ public theorem ok_b5 : MidOk 48 0 slots (after b5 S2) = true ∧ (after b5 S2).m
     ∀ r ∈ allRegs, r ≠ .rax → r ≠ .rdx → (after b5 S2).reg r = scanS.reg r := by
   decide +kernel
 public theorem exit_b6 : exec b6 regS = some (after b6 regS, .cond
-    ((SBool.cmp .ult .W64 min225 (.reg .r8)).or (SBool.cmp .eq .W64 min225 (.reg .r8)))
+    ((SBool.cmp .ult .W64 min222 (.reg .r8)).or (SBool.cmp .eq .W64 min222 (.reg .r8)))
     NativeRustcVmX64.Vm.TranscriptInsD.label_10) :=
   run_b6.trans (by rw [after_eq run_b6]; rfl)
-public theorem ok_b6 : RegsOk regS (after b6 regS) [.r10] ∧ (after b6 regS).reg .r10 = some min225 := by
+public theorem ok_b6 : RegsOk regS (after b6 regS) [.r10] ∧ (after b6 regS).reg .r10 = some min222 := by
   decide +kernel
 public theorem exit_b7 : exec b7 regS = some (after b7 regS, .cond
     (SBool.cmp .eq .W8 (.bin .and .W8 (.bin .sub .W32 (.un .trunc .W32 (.reg .r10)) (.reg .r8))

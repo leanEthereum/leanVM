@@ -19,7 +19,7 @@ Everything else, leaves first (the shared crates):
 
 | crate | role |
 | ----- | ---- |
-| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
+| `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table and the Lean certificates, with the bounds of `tests/support/whir_code.rs`, which `lean_pcs`'s shares |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, the disassembler, a proof's `Stats` |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
@@ -76,7 +76,7 @@ cargo machete --with-metadata     # unused dependencies
 - One test binary per crate: a new `lean_vm_core` integration test, such as one on a compiled test program, is a module of its `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
-- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`. CI runs none of them. After a change to what proves or verifies a leanPCS opening proof (`crates/lean_pcs`, the guest's leanPCS functions and their helpers, `aggregation`'s `lean_pcs_opening_proofs.rs` and placeholders, `crates/prover/pcs`, `lean_vm_core`'s `commit_shake`, `mle_eval` and `ShakeOracle::open`, `crates/verifier`'s WHIR, transcript and `hash.rs`, the grind, `keccak256`'s SHAKE), run those that guard leanPCS: `lean_pcs_open_accepts_every_size`, `forged_large_lean_pcs_opening_proof_hints_are_rejected`, `a_statement_of_the_largest_opening_proofs_aggregates` (`aggregation`) and `the_bytes_are_pinned_at_large_sizes` (`lean_pcs`).
+- Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `print_whir_cert_table`, `encoding_grinding_bits`. CI runs none of them. After a change to what proves or verifies a leanPCS opening proof (`crates/lean_pcs`, the guest's leanPCS functions and their helpers, `aggregation`'s `lean_pcs_opening_proofs.rs` and placeholders, `crates/prover/pcs`, `lean_vm_core`'s `commit_shake`, `mle_eval` and `ShakeOracle::open`, `crates/verifier`'s WHIR, transcript and `hash.rs`, the grind, `keccak256`'s SHAKE), run those that guard leanPCS: `lean_pcs_open_accepts_every_size`, `forged_large_lean_pcs_opening_proof_hints_are_rejected`, `a_statement_of_the_largest_opening_proofs_aggregates` (`aggregation`) and `the_bytes_are_pinned_at_large_sizes` (`lean_pcs`).
 - Heavy benches: `cargo bench -p <package> --bench <name>`, with `hash_batch` (`keccak_gkr`), `throughput` (`pcs`), `hash_throughput` (`keccak256`).
 - Timing is the `tracing` span tree only: `--tracing` on the CLI, `BENCH_TRACING=1` on the benches. A new stage gets an `info_span!` (`stage!` in `lean_vm_core`), never an `Instant` behind an env var.
 - An x86-only `cfg` arm never compiles on an Apple machine. Type-check it before pushing (`rustup target add x86_64-unknown-linux-gnu`):
@@ -97,7 +97,7 @@ cargo leanvm-bench fibonacci --n <steps>
 cargo leanvm-bench sign --xmss <n> --sphincs <n>
 ```
 
-- `--leanpcs` (at most 16) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
+- `--leanpcs` (at most 64) counts leanPCS opening proofs, aggregated under one statement, each of a polynomial of `2^v` words (`--leanpcs-variables`, 16 to 32). The command commits and opens the polynomials first, and prints what that took.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate.

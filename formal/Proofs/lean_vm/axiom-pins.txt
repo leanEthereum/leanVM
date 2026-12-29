@@ -46,7 +46,6 @@ LeanVM.Guest.Child.openingsAgree_of_verifies
 LeanVM.Guest.Child.inRange_deferringProgram
 LeanVM.Guest.Child.childStream_le
 LeanVM.Guest.B1.VerifySub.ChildSegs.d_bounds
-LeanVM.Ram.End.decoderBudget_le_statement
 LeanVM.Ram.End.decoderProgram_size
 LeanVM.Ram.End.extractorProgram_size
 LeanVM.Ram.End.decoder_total_le

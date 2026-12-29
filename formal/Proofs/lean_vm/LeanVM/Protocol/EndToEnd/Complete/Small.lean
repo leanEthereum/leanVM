@@ -8,6 +8,7 @@
 module
 
 public import Security.LeanVmSoundness
+public import Spec.Prover.Witness
 public import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
@@ -21,7 +22,7 @@ import LeanVM.Facts.CommittedSize
 The completeness theorems of `EndToEnd.Complete` (`Complete/Theorem.lean`) start from a witness at admissible sizes
 (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
 execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
-terms in `Spec/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
+terms in `Spec/LeanVm.lean`) is at most `maxCommitted` has a witness representing it at
 admissible sizes (`exists_admissible_witness`), and the honest proof of that witness
 (`honestProofOf`) is accepted (`verify_honestProofOf`), and exists as soon as the proof-of-work
 searches succeed (`honestProofOf_isSome`).
@@ -42,7 +43,8 @@ and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP
 columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
 (`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
 (`Execution.committedSize`), so it is within the verifier's cap exactly when that is at most
-`2^30`.
+`maxCommitted`. Every table then has at most `2^29` rows and the memory at most `2^30` words, since
+each table commits at least eight columns at its height and the memory four (`eight_mul_height_le`).
 
 ## Wrong readings excluded
 
@@ -93,14 +95,33 @@ theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks pr
     Nat.add_zero, ← Nat.add_assoc]
   rfl
 
-/-- The committed size completeness is stated for, `2^30` cells (`Spec/LeanVm.lean`), the
-`2^maxMu` the verifier admits. -/
-def completeMu : ℕ := 30
-
-/-- The stacked size is within the cap when the blocks fit on `2^completeMu` cells. -/
+/-- The stacked size is within the cap when the blocks fit on `maxCommitted` cells. -/
 theorem leanIsaμ_le_of_total_le {prog : LeanIsaProgram} {s : Sizes}
-    (h : (LeanIsa.blocks prog s).total ≤ 2 ^ completeMu) : leanIsaμ prog s ≤ maxMu :=
-  max_le ((Nat.clog_le_of_le_pow h).trans (by decide)) (by decide)
+    (h : (LeanIsa.blocks prog s).total ≤ LeanVM.Prover.maxCommitted) :
+    leanIsaμ prog s ≤ Whir.maxLogStack :=
+  max_le (Nat.clog_le_of_le_pow h) (by decide)
+
+/-- **A table's height is at most an eighth of the committed size**: each opcode's table commits
+at least eight columns at its height (`Execution.committedSize`). -/
+theorem eight_mul_height_le {prog : LeanIsaProgram} (t : Execution prog) (op : Opcode) :
+    8 * 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ t.committedSize := by
+  -- `omega` takes `2 ^ x` for an atom without its sign: the bound it needs, stated.
+  have : 0 < 2 ^ prog.logSize := Nat.two_pow_pos _
+  have hk : 2 ^ Nat.clog 2 (t.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (t.opcodeCount
+      .keccak)) 9 :=
+    Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
+  simp only [Execution.committedSize_eq_clog]
+  cases op <;> omega
+
+/-- **A table's rows within the budget**: at most `2^maxLogRows` for a committed size of at most
+`maxCommitted`. -/
+theorem opcodeCount_le_of_budget {prog : LeanIsaProgram} {t : Execution prog}
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted) (op : Opcode) :
+    t.opcodeCount op ≤ 2 ^ maxLogRows := by
+  have h1 := Nat.le_pow_clog (b := 2) (by norm_num) (t.opcodeCount op)
+  have h2 := eight_mul_height_le t op
+  have h3 : LeanVM.Prover.maxCommitted ≤ 8 * 2 ^ maxLogRows := by decide
+  omega
 
 /-! ## The admissible witness -/
 
@@ -124,29 +145,18 @@ theorem total_eq_committedSize {prog : LeanIsaProgram} {t : Execution prog} {s :
   ring
 
 /-- **An admissible witness, under the budget.** A valid execution whose committed size is at most
-`2^30` has a witness representing it that satisfies leanISA's constraint system at sizes the
+`maxCommitted` has a witness representing it that satisfies leanISA's constraint system at sizes the
 verifier admits. -/
 theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ completeMu) :
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted) :
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧ Sizes.ofWitness w = some s ∧
         s.Admissible prog := by
   have hcount : ∀ op, t.opcodeCount op = t.runRows op := Execution.count_eq_runRows hv.2
-  -- A table's rows fit in its height, which the committed size counts.
-  have hheight : ∀ op, 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ t.committedSize := by
-    intro op
-    -- `omega` takes `2 ^ x` for an atom without its sign: the bound it needs, stated.
-    have : 0 < 2 ^ prog.logSize := Nat.two_pow_pos _
-    have hk : 2 ^ Nat.clog 2 (t.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (t.opcodeCount
-        .keccak)) 9 :=
-      Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-    simp only [Execution.committedSize_eq_clog]
-    cases op <;> omega
-  have hcap : (2 : ℕ) ^ completeMu ≤ 2 ^ maxLogRows := Nat.pow_le_pow_right (by norm_num) (by decide)
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [← hcount]
-    exact (Nat.le_pow_clog (by norm_num) _).trans (((hheight op).trans hbudget).trans hcap)
+    exact opcodeCount_le_of_budget hbudget op
   obtain ⟨w, hw, hrep, hlen⟩ := constraintCompleteness_rows hv hrows
   obtain ⟨s, hs⟩ := sizes_of_satisfiedBy hw
   refine ⟨w, s, hw, hrep, hs, ?_⟩
@@ -204,13 +214,13 @@ theorem verify_honestProofOf (H : Bytes → Digest256)
   exact runProof_prove H F _ _ _ fuel (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2) h
 
-/-- **The honest prover succeeds within the budget.** For a valid execution whose committed size
-is at most `2^30`, at a valid rate, the honest proof exists as soon as every proof-of-work search
-the verifier program asks for finds a nonce below `fuel`. -/
+/-- **The honest prover succeeds within the budget.** For a valid execution whose committed size is
+at most `maxCommitted`, at a valid rate, the honest proof exists as soon as every proof-of-work
+search the verifier program asks for finds a nonce below `fuel`. -/
 theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ completeMu)
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (fuel : ℕ)
     (hpow : ∀ hist bits k sp,
@@ -223,13 +233,13 @@ theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : 
   split_ifs
   exact Option.isSome_iff_ne_none.mpr (prove_ne_none H F _ _ _ fuel hpow)
 
-/-- **Completeness within the budget.** A valid execution whose committed size is at most `2^30`,
-at a valid rate: when every proof-of-work search succeeds below `fuel`, the honest prover outputs
-a proof, and the verifier accepts it, for every hash function and permutation. -/
+/-- **Completeness within the budget.** A valid execution whose committed size is at most
+`maxCommitted`, at a valid rate: when every proof-of-work search succeeds below `fuel`, the honest
+prover outputs a proof, and the verifier accepts it, for every hash function and permutation. -/
 theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
     (hv : ValidExecution prog input t)
-    (hbudget : t.committedSize ≤ 2 ^ completeMu)
+    (hbudget : t.committedSize ≤ LeanVM.Prover.maxCommitted)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
     (hpow : ∀ hist bits k sp,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =

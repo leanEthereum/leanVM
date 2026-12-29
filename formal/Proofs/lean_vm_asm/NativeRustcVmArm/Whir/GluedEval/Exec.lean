@@ -13,8 +13,8 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.GluedEval
 
 @[expose] public section
 
-def entryS : SState := init [(192, true), (2576, false)] (.ptr 0 192) [(.X1, .ptr 1 0)]
-def claimS : SState := init [(192, true), (2576, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def entryS : SState := init [(192, true), (2600, false)] (.ptr 0 192) [(.X1, .ptr 1 0)]
+def claimS : SState := init [(192, true), (2600, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 def frameS : SState := init [(192, true)] (.ptr 0 0)
 def retS : SState := init [(192, true), (32, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 def slots : List (Nat × XReg) :=

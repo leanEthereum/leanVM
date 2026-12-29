@@ -153,7 +153,7 @@ theorem tail (hp : Placed code k)
     have := g.wN
     have hsp : rspOf st2.data = fb m0 := by rw [hf2.sp, off_zero]
     have hsb : (stackBelow st2.data verifyStack).toNat = lsb m0 := by
-      rw [show verifyStack = 18720 from rfl, stackBelow_callee hsp (by omega), lsb_eq]
+      rw [show verifyStack = 18768 from rfl, stackBelow_callee hsp (by omega), lsb_eq]
     intro q h
     rcases inAny2 h with h | h
     · rw [hT12.r9] at h
@@ -164,7 +164,7 @@ theorem tail (hp : Placed code k)
       simp only [UInt64.toNat_toBitVec] at h
       omega
     · change NativeRustcVm.InRange (stackBelow st2.data verifyStack) verifyStack q at h
-      rw [show verifyStack = 18720 from rfl] at h hsb
+      rw [show verifyStack = 18768 from rfl] at h hsb
       rw [inR (by unfold NativeRustcVm.NoWrap; rw [hsb]; omega), hsb] at h
       refine ⟨⟨frameR m0 leanvmVerifyStack, by simp, ?_⟩, fun h' ↦ ?_⟩
       · change NativeRustcVm.InRange (stackBelow m0 leanvmVerifyStack) leanvmVerifyStack q
@@ -213,10 +213,10 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have hin := hpre.2.2.1
   have hapS := hpre.2.2.2.1
   have hS := leanvmVerifyStack_eq
-  have hs : 18768 ≤ (rspOf m0).toNat := by have := hst.1; omega
+  have hs : 18816 ≤ (rspOf m0).toNat := by have := hst.1; omega
   have h8 := hst.2.1
-  have hR : (rspOf m0).toNat = lsb m0 + 18768 := by rw [lsb, stackBelow_toNat hs]; omega
-  have hF : (fb m0).toNat = lsb m0 + 18720 := by rw [stackBelow_toNat (by omega)]; omega
+  have hR : (rspOf m0).toNat = lsb m0 + 18816 := by rw [lsb, stackBelow_toNat hs]; omega
+  have hF : (fb m0).toNat = lsb m0 + 18768 := by rw [stackBelow_toNat (by omega)]; omega
   have hfnw := frame_noWrap (F := 48) hst (by rw [hS]; omega)
   have hFm : ∀ d : MachineData, Kept m0.dmem d.dmem →
       NativeRustcVm.Mapped d.dmem (fb m0) (48 + 8) :=
@@ -225,7 +225,7 @@ theorem leanvmVerify_spec (hp : Placed code k)
   have hn64 := hin.n64
   -- the context, apart from the frame
   have hcN : (reg m0 .rdi).toNat + 80 ≤ 2 ^ 64 := hin.fitCtx
-  have hcS : (reg m0 .rdi).toNat + 80 ≤ lsb m0 ∨ lsb m0 + 18776 ≤ (reg m0 .rdi).toNat := by
+  have hcS : (reg m0 .rdi).toNat + 80 ≤ lsb m0 ∨ lsb m0 + 18824 ≤ (reg m0 .rdi).toNat := by
     have h := hapS ⟨(ctxOf m0).toBitVec, 8 * NativeVm.Entry.ctxWords⟩ (by simp [entryRegions])
       (by show 0 < 8 * NativeVm.Entry.ctxWords; decide)
     unfold NativeRustcVm.Apart at h

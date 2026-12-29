@@ -69,8 +69,8 @@ theorem gluedAt_of_agree {q : BitVec 64} {g : GluedClaimW}
     fun o k hle ↦ agree_sub h hle fun _ _ ↦ id
   obtain ⟨hl, hf, h24, hp, hqs⟩ := hg
   exact ⟨ewAt_of_agree h (by decide) hl, hf, wordAt_of_agree (hs 24 8 (by decide)) le_rfl h24,
-    bufEWAt_of_agree (hs 32 728 (by decide)) (by decide) hp,
-    bufWordsAt_of_agree (hs 760 queryBufBytes (by decide)) (by decide) hqs⟩
+    bufEWAt_of_agree (hs 32 776 (by decide)) (by decide) hp,
+    bufWordsAt_of_agree (hs 808 queryBufBytes (by decide)) (by decide) hqs⟩
 
 variable {p : BitVec 64} {w : WhirStateW}
 
@@ -94,7 +94,7 @@ private theorem old_glued {W : Nat → Prop} (h : WhirStateAt d p w)
 theorem WhirStateAt.agree (h : WhirStateAt d p w)
     (hA : Agree d d' p stateBytes (fun _ ↦ False)) : WhirStateAt d' p w where
   claim := ewAt_of_agree hA (by decide) h.claim
-  alphas := bufEWAt_of_agree (agree_sub hA (o := alphasOff) (k := 728) (by decide) fun _ _ ↦ id)
+  alphas := bufEWAt_of_agree (agree_sub hA (o := alphasOff) (k := 776) (by decide) fun _ _ ↦ id)
     (by decide) h.alphas
   glued_le := h.glued_le
   glued_len := wordAt_of_agree (agree_sub hA (o := gluedOff) (k := 8) (by decide) fun _ _ ↦ id)
@@ -149,7 +149,7 @@ theorem WhirStateAt.glue (h : WhirStateAt d p w) (hroom : w.glued.size < gluedCa
     (hg : GluedAt d' (off p (gluedOff + 8 + gluedBytes * w.glued.size)) g) :
     WhirStateAt d' p { w with claim := c, glued := w.glued.push g } := by
   refine ⟨hc, ?_, by simpa using Nat.succ_le_of_lt hroom, by simpa using hn, ?_⟩
-  · apply bufEWAt_of_agree (agree_sub hA (o := alphasOff) (k := 728) (by decide) ?_)
+  · apply bufEWAt_of_agree (agree_sub hA (o := alphasOff) (k := 776) (by decide) ?_)
       (by decide) h.alphas
     intro j hj
     unfold glueWrites alphasOff gluedOff gluedBytes

@@ -30,7 +30,7 @@ theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
 variable [Labels] {a : Region} {m0 st : MachineData}
 
 theorem Geo.inT (g : Geo a m0) {p : BitVec 64} (hp : InRange m0.regs.X0.toBitVec tstateBytes p) :
-    m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 728 :=
+    m0.regs.X0.toBitVec.toNat ≤ p.toNat ∧ p.toNat < m0.regs.X0.toBitVec.toNat + 784 :=
   (inRange_nat g.tN).mp hp
 
 theorem Geo.inW (g : Geo a m0) {o n : Nat} (ho : o < 801568) (hn : o + n ≤ 801568) {p : BitVec 64}
@@ -67,7 +67,7 @@ theorem Geo.sameW (g : Geo a m0) {d d' : DataMem} {W : BitVec 64 → Prop}
 theorem At.wordsAt' (h : At m0 st) (g : Geo a m0) {x : BitVec 64} {ws : List UInt64}
     (hw : NativeRustcVm.WordsAt m0.dmem x ws) (hN : x.toNat + 8 * ws.length ≤ 2 ^ 64)
     (ht : x.toNat + 8 * ws.length ≤ m0.regs.X0.toBitVec.toNat ∨
-      m0.regs.X0.toBitVec.toNat + 728 ≤ x.toNat)
+      m0.regs.X0.toBitVec.toNat + 784 ≤ x.toNat)
     (hww : x.toNat + 8 * ws.length ≤ m0.regs.X4.toBitVec.toNat ∨
       m0.regs.X4.toBitVec.toNat + 801568 ≤ x.toNat)
     (hs : x.toNat + 8 * ws.length ≤ m0.regs.SP.toBitVec.toNat - 18128 ∨

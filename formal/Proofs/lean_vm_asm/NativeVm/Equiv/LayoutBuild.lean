@@ -239,14 +239,14 @@ theorem buildLayout_toSpec (bytecode : List LeanVM.Parameters.K) (logMemory : �
   · rfl
   simp only []
   have hcond : (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
-      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ maxTableLog) ∧
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ Parameters.maxLogRows) ∧
       logLength - busBits ≤ Parameters.maxLogBytecode ∧ tableRows.size = nTables) ↔
       (busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
-      logMemory ≤ Parameters.maxLogMem ∧ tableRows.toList.all (· ≤ 2 ^ 30) ∧
-      logLength - busBits ≤ 30 ∧ tableRows.toList.length = tables.length) := by
-    rw [← Array.all_toList, Array.length_toList, nTables_eq, maxTableLog, Parameters.maxLogBytecode]
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.toList.all (· ≤ 2 ^ Parameters.maxLogRows) ∧
+      logLength - busBits ≤ Parameters.maxLogBytecode ∧ tableRows.toList.length = tables.length) := by
+    rw [← Array.all_toList, Array.length_toList, nTables_eq]
   by_cases hc : busBits ≤ logLength ∧ Parameters.minLogMem ≤ logMemory ∧
-      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ maxTableLog) ∧
+      logMemory ≤ Parameters.maxLogMem ∧ tableRows.all (· ≤ 2 ^ Parameters.maxLogRows) ∧
       logLength - busBits ≤ Parameters.maxLogBytecode ∧ tableRows.size = nTables
   · have hc' := hcond.1 hc
     split_ifs

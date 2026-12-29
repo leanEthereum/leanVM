@@ -73,7 +73,7 @@ theorem apart_loc {x : BitVec 64} {n o len : Nat} (h : WhirIn m0 x n finalLevelS
     (hol : o + len ≤ frameBytes) : Apart x n (loc m0 o) len := by
   have h2 := h.2
   have hN := c.hN'
-  have : frameBytes ≤ 5488 := by decide
+  have : frameBytes ≤ 5584 := by decide
   unfold OffStack Apart at h2
   rw [toNat_stackBelow c.hN, stack_eq] at h2
   unfold Apart
@@ -101,7 +101,7 @@ theorem same_call {st : MachineData} (hf : FFr m0 st) {N' : Nat}
     {o len : Nat} (hol : o + len ≤ frameBytes) (hd : o + len ≤ lo ∨ lo + n ≤ o) (hln : lo + n ≤ frameBytes) :
     NativeRustcVm.Layout.Same st.dmem d' (loc m0 o) len := by
   have hN := c.hN'
-  have : frameBytes ≤ 5488 := by decide
+  have : frameBytes ≤ 5584 := by decide
   have hsp := m0.regs.SP.toNat_lt
   refine NativeRustcVm.Layout.Same.of_sameOutside hs fun j hj hq ↦ ?_
   have hq0 : (loc m0 o + BitVec.ofNat 64 j).toNat = m0.regs.SP.toNat - frameBytes + o + j := by

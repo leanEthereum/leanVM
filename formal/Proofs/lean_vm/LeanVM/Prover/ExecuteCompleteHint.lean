@@ -105,7 +105,7 @@ theorem PtrAt.lt {M : ℕ → E} {s : St} (hs : Fine M s) {c b : ℕ} (h : PtrAt
 theorem heapBase_complete {M : ℕ → E} {s : St} (hs : Fine M s) {c b : ℕ} {what : String}
     (h : PtrAt s c b) : ∃ s', heapBase s c what = .ok (b, s') ∧ Moves M s s' := by
   obtain ⟨D', e, h1, h2⟩ := St.logOr_complete hs.dl hs.small (f := .notAGPower what (g ^ b)) h.2
-    (by unfold maxCells; norm_num)
+    (by norm_num [maxCells_eq])
   refine ⟨_, ?_, Moves.dl hs h1 h2⟩
   unfold heapBase
   rw [h.1, inK_ofK, ok_bind, e]
@@ -137,7 +137,7 @@ theorem bitsBase_complete {M : ℕ → E} {s : St} (hs : Fine M s) {P : ℕ → 
     unfold heapBase at e
     rw [hb.1, inK_ofK, ok_bind] at e
     obtain ⟨D', e', -, -⟩ := St.logOr_complete hs.dl hs.small
-      (f := .notAGPower what (g ^ b)) hb.2 (by unfold maxCells; norm_num)
+      (f := .notAGPower what (g ^ b)) hb.2 (by norm_num [maxCells_eq])
     rw [e'] at e
     cases e
     rfl
@@ -186,8 +186,8 @@ theorem allocate_complete {M : ℕ → E} {s : St} (hs : Fine M s) {ptr size : �
     · exact Mem.le_refl _
   obtain ⟨m', e, h', le', -⟩ := hm0.put hM hcu
   have hD := (hs.dl.grow (s.nextFree + size)).note s.nextFree
-  have hS := (hs.small.grow (n := s.nextFree + size) (by unfold maxCells at hnu; omega)).note
-    (k := s.nextFree) (by unfold maxCells at hnu; omega)
+  have hS := (hs.small.grow (n := s.nextFree + size) (by rw [maxCells_eq] at hnu; omega)).note
+    (k := s.nextFree) (by rw [maxCells_eq] at hnu; omega)
   refine ⟨{ s with
     mem := m', nextFree := s.nextFree + size,
     dl := (s.dl.grow (s.nextFree + size)).note s.nextFree },
@@ -263,7 +263,7 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
   | frameAddress offset =>
     have hh : s.fp + offset < maxCells := hh
     refine ⟨_, ?_, Moves.dl hs (hs.dl.note _) (hs.small.note (k := s.fp + offset)
-      (by unfold maxCells at hh; omega))⟩
+      (by rw [maxCells_eq] at hh; omega))⟩
     simp only [runHint]
     rw [cellAt_eq hh, ok_bind]
     rfl
@@ -272,7 +272,7 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨n, hp, ha⟩ := hh
     obtain ⟨D', e, h1, h2⟩ := St.logOr_complete hs.dl hs.small
       (f := .notAGPower "HeapBuf size" (g ^ n))
-      hp.2 (by unfold maxCells; norm_num)
+      hp.2 (by norm_num [maxCells_eq])
     obtain ⟨s', e', hm⟩ := allocate_complete (Moves.dl hs h1 h2).fine (s := { s with dl := D' }) ha
     refine ⟨s', ?_, (Moves.dl hs h1 h2).trans hm⟩
     simp only [runHint]
@@ -282,7 +282,7 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨k, n, hp, hk, ha⟩ := hh
     obtain ⟨D', e, h1, h2⟩ := St.logOr_complete hs.dl hs.small
       (f := .notAGPower "dispatch selector" (g ^ k))
-      hp.2 (by unfold maxCells; norm_num)
+      hp.2 (by norm_num [maxCells_eq])
     obtain ⟨s', e', hm⟩ := allocate_complete (Moves.dl hs h1 h2).fine (s := { s with dl := D' }) ha
     refine ⟨s', ?_, (Moves.dl hs h1 h2).trans hm⟩
     simp only [runHint]
@@ -300,7 +300,7 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨v, n, hv, hvn, hn, ha⟩ := hh
     obtain ⟨D', e, h1, h2⟩ := St.logOr_complete hs.dl hs.small
       (f := .notAGPower "loop bound" (g ^ n))
-      hn (by unfold maxCells; norm_num)
+      hn (by norm_num [maxCells_eq])
     obtain ⟨s', e', hm⟩ := allocate_complete (Moves.dl hs h1 h2).fine (s := { s with dl := D' }) ha
     refine ⟨s', ?_, (Moves.dl hs h1 h2).trans hm⟩
     have hv0 : v ≠ 0 := by
@@ -330,7 +330,7 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
       unfold heapBase at e1
       rw [hp.1, inK_ofK, ok_bind] at e1
       obtain ⟨D', e', -, -⟩ := St.logOr_complete hs.dl hs.small
-        (f := .notAGPower "hint_witness heap pointer" (g ^ b)) hp.2 (by unfold maxCells; norm_num)
+        (f := .notAGPower "hint_witness heap pointer" (g ^ b)) hp.2 (by norm_num [maxCells_eq])
       rw [e'] at e1
       cases e1
       exact ⟨rfl, rfl⟩

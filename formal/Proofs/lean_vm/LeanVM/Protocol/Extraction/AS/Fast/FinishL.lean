@@ -43,7 +43,7 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
   exact ⟨h3.1, h3.2, h2.1, h2.2⟩
 
 /-- Every certificate of an admissible shape has at most `63` variables and rate bits. -/
-theorem certsOf_small : ∀ μ < 31, ∀ R < 5, ∀ c ∈ Whir.Params.certsOf μ R, c.κ + c.R < 64 := by
+theorem certsOf_small : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, ∀ c ∈ Whir.Params.certsOf μ R, c.κ + c.R < 64 := by
   decide +kernel
 
 /-- An admissible shape's levels have fewer than `64` variables and rate bits. -/
@@ -53,7 +53,7 @@ theorem lvC_lt64 {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
     unfold Whir.Params.certOf
     rcases lt_or_ge i (Whir.Params.certsOf μ R).length with hi | hi
     · rw [List.getD_eq_getElem _ _ hi]
-      exact certsOf_small μ (by have := h.2.1; unfold Whir.maxLogStack at this; omega) R
+      exact certsOf_small μ (Nat.lt_succ_of_le h.2.1) R
         (by have := h.2.2.2; omega) _ (List.getElem_mem hi)
     · rw [List.getD_eq_default _ _ hi]
       decide

@@ -238,7 +238,7 @@ theorem front (hp : Placed code k)
         rcases hq with hq | hq
         · rw [Sym.inRange_iff (by rw [hfi]; omega), hfi] at hq
           omega
-        · change InRange (tA m0) 728 q at hq
+        · change InRange (tA m0) 784 q at hq
           rw [Sym.inRange_iff g.ht] at hq
           omega)).word hscratch₂ (by decide)
     refine startAt (hpc₄.trans (by rw [Nat.add_assoc]; rfl)) (hcont p s1 _ hr ?_)

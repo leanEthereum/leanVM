@@ -302,7 +302,7 @@ def levelsM (cW : ℕ) (cs : List Guest.Fast.OsCall) : ℕ :=
 theorem levelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
     (fr : Option K) (j : ℕ) :
     ∀ (ci : ℕ) (cs : List Guest.Fast.OsCall), (∀ c ∈ cs, CallFit c) →
-      j * 6 + ci + cs.length < 2 ^ 40 →
+      j * 7 + ci + cs.length < 2 ^ 40 →
       Auto.LeanVM.Guest.DecodeR.levelsR.c0.price T d L fr j ci cs ≤ levelsM cW cs
   | ci, [], _, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.levelsR.c0.price_eq]
@@ -312,7 +312,7 @@ theorem levelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   | ci, c :: cs, hc, hj => by
     have ih := levelsR_le h hT fr j (ci + 1) cs (fun x hx ↦ hc x (List.mem_cons_of_mem _ hx))
       (by simp at hj; omega)
-    have e1 := levelR_le h hT fr (q := j * 6 + ci) (by simp at hj; omega)
+    have e1 := levelR_le h hT fr (q := j * 7 + ci) (by simp at hj; omega)
       (hc c List.mem_cons_self)
     rw [Auto.LeanVM.Guest.DecodeR.levelsR.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Ram.Decoder.osMaxCalls_eq]

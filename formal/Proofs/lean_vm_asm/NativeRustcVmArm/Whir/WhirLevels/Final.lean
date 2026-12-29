@@ -69,7 +69,7 @@ theorem final_call (hp : Placed code k0)
     fun st' hf' hd' hm' hpc' ↦ ?_
   have h0 : st'.data.regs.X0 = m2.regs.X0 := reg_of hm' (r := .X0) rfl rfl
   simp only [PcOk] at hpc'
-  rw [hp.label (j := b42Offset) label_30_at] at hpc'
+  rw [hp.label (j := b49Offset) label_35_at] at hpc'
   exact exit hp c hf' hpc' (h0.trans hval) (hd'.symm ▸ hnext)
 
 end

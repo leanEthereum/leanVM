@@ -583,7 +583,7 @@ theorem dispatch_static (hc : W.Checked) {tf : TracedFn}
   have hd' := (hL.1.2 d hd).1
   simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     Nat.ble_eq] at hd'
-  exact ⟨fun g hg => core_loop_false hc (hd'.1 g hg), by unfold LeanVM.Prover.Exec.maxCells; exact hd'.2⟩
+  exact ⟨fun g hg => core_loop_false hc (hd'.1 g hg), hd'.2.trans (by norm_num [LeanVM.Prover.Exec.maxCells_eq])⟩
 
 /-- **The reservation of a checked program's call is its callee's run**: in the context of
 `ReserveStmt`'s call clause, the call site's loop count is the callee run's (`LoopRes`), for a
@@ -723,7 +723,7 @@ theorem loopRes_of_checked (hc : W.Checked) {hdr : E × E}
         have hget : ∀ hi : 1 < c.args.length, c.args[1] = a1 := by intro hi; simp [hca]
         refine ⟨hcf ▸ hlp, 0, by rw [hcf]; simp [chainLen], ?_, ?_⟩
         · rw [← hcell', hargs 1 (by omega) h1, hget, ha1, Nat.add_zero]
-        · unfold LeanVM.Prover.Exec.maxCells
+        · rw [LeanVM.Prover.Exec.maxCells_eq]
           omega
       rw [ite_eq_left htk] at hkv'
       rw [hhi] at hpre
@@ -757,7 +757,7 @@ theorem loopRes_of_checked (hc : W.Checked) {hdr : E × E}
               simp [Tree.fsz, hkn]
         have hmul : 2 * L ≤ W.fsB c.f * L := Nat.mul_le_mul_right L (hfs ▸ h2)
         obtain ⟨-, -, -, hst20⟩ := hsp
-        unfold LeanVM.Prover.Exec.maxCells
+        rw [LeanVM.Prover.Exec.maxCells_eq]
         omega
 
 end

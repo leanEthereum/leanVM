@@ -312,7 +312,7 @@ theorem log_of_ptr (hs : Fine M s) (hk : Keeps U a s) {c n k : ℕ} {f : Fault} 
   obtain ⟨hD, hg, hlt⟩ := logOr_eq (St.good_of_fine hs) h
   rw [hk.peek hs hp.1, hp.2.1, inK_ofK] at hx
   cases hx
-  refine ⟨gpow_inj (by unfold maxCells at hlt; omega) (by have := hp.2.2; unfold maxCells at this; omega)
+  refine ⟨gpow_inj (by rw [maxCells_eq] at hlt; omega) (by have := hp.2.2; rw [maxCells_eq] at this; omega)
     hg, hD⟩
 
 theorem heapBase_eq (hs : Fine M s) (hk : Keeps U a s) {c b n : ℕ} {what : String} {s1 : St}
@@ -448,7 +448,7 @@ theorem runHint_keeps (hs : Fine M s) (hk : Keeps U a s) {h : Hint} {a' : Track}
     obtain ⟨⟨k, s1⟩, h1, e⟩ := e
     obtain ⟨⟨D, rfl⟩, hgk, hlt⟩ := logOr_eq hg h1
     rw [hvn] at hgk
-    have hkn : k = n := gpow_inj (by unfold maxCells at hlt; omega) (by unfold maxCells at hn; omega) hgk
+    have hkn : k = n := gpow_inj (by rw [maxCells_eq] at hlt; omega) (by rw [maxCells_eq] at hn; omega) hgk
     subst hkn
     exact allocate_keeps (M := M) (s := { s with dl := D }) hs.agree.wf (hk.dl D) ha e
   | witnessStack name base len =>
@@ -540,7 +540,7 @@ theorem img_lt (hκ : κ ≤ 28) {c : ℕ} {v : E} (hc : c < maxCells) (h : img.
     c < 2 ^ κ := by
   obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) img).mp h
   have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
-  have hci : c = i := gpow_inj (by unfold maxCells at hc; omega) (by omega) hi
+  have hci : c = i := gpow_inj (by rw [maxCells_eq] at hc; omega) (by omega) hi
   rw [hci]
   exact i.isLt
 
@@ -683,10 +683,10 @@ theorem deref_keeps (hκ : κ ≤ 28) (hs : Fine (refMem img) s) (hk : Keeps (2 
   have hrd := refRd_img hκ img
   rw [← pow_add] at hp' h3
   have hpM : refMem img (s.fp + o1) = p := hs.agree.get _ _ (Mem.read_ok hp)
-  have hp'M := (hrd _ _ (by unfold maxCells at ha1l; omega) hp').2
+  have hp'M := (hrd _ _ (by rw [maxCells_eq] at ha1l; omega) hp').2
   rw [hpM] at hp'M hpb
   subst hp'M
-  have hab : a2 = b := gpow_inj (by unfold maxCells at ha2; omega) (by unfold maxCells at hb; omega)
+  have hab : a2 = b := gpow_inj (by rw [maxCells_eq] at ha2; omega) (by rw [maxCells_eq] at hb; omega)
     (hgb.trans hpb)
   subst hab
   rw [← hgb] at h2
@@ -1126,7 +1126,7 @@ theorem execute_of_track {input : PublicInput} (hκ : κ ≤ 28) (hn : n ≤ max
       (∀ op, t.opcodeCount op = (⟨κ, img, n⟩ : Execution prog).opcodeCount op) ∧ t.logMemorySize ≤ κ := by
   have hmc : adv.mainFrame < maxCells := by
     have : 2 ^ κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
-    unfold maxCells; omega
+    rw [maxCells_eq]; omega
   have hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m →
       TrackInv prog img adv n (initSt C adv m) := by
     intro C m hC hm C' hC'

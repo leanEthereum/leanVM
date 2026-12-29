@@ -23,7 +23,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 # The `verify_keccak` callee
 
 `ChildSegs.kPt_length`, `ChildSegs.tau_bounds`: the `KECCAK` claims' point has the table's height `τ`, between `9`
-and `24`. `ChildSegs.kc_hon`: `keccak_claims`' results and end sponge are the honest ones (`kcCs`, `kcEs`, `kcSt`).
+and `25`. `ChildSegs.kc_hon`: `keccak_claims`' results and end sponge are the honest ones (`kcCs`, `kcEs`, `kcSt`).
 `ChildSegs.vk_kidOk`: `verify_keccak`'s callee is complete within `Bvk` by a tree exact at every node, from
 `VkCompleteAtBKE`.
 -/
@@ -55,8 +55,8 @@ theorem kPt_length (hbl : bytecode.length = 2 ^ 23) : S.kPt.length = S.τ := by
   rw [S.kPt_eq hbl, List.length_take, Tables.VtHonest.chiW_length]
   omega
 
-/-- **The `KECCAK` table's height**: `9 ≤ τ ≤ 24`. -/
-theorem tau_bounds (hbl : bytecode.length = 2 ^ 23) : 9 ≤ S.τ ∧ S.τ ≤ 24 := by
+/-- **The `KECCAK` table's height**: `9 ≤ τ ≤ 25`. -/
+theorem tau_bounds (hbl : bytecode.length = 2 ^ 23) : 9 ≤ S.τ ∧ S.τ ≤ 25 := by
   refine ⟨?_, by rw [ChildSegs.τ, S.layout_heights]; exact (S.hs_bounds hbl).2⟩
   rw [S.τ_eq]
   have hl : S.rowsN.length = 6 := S.hrowsL

@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Place.ArmMuteDef
 import LeanVM.Guest.B1.Place.ArmOkA
 import LeanVM.Guest.B1.Place.ArmSlow
 import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmOkC
 import LeanVM.Guest.B1.Place.ArmFree0
 import LeanVM.Guest.B1.Place.ArmFree1
 import LeanVM.Guest.B1.Place.ArmFree2
@@ -37,7 +38,7 @@ open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.G
 theorem nwRootsOk : NwRootsOk := nwRootsOk_of armFreeM0 armFreeM1 armFreeM2 armFreeM3 armFreeM4 armFreeM5
 
 /-- **The arm `m`'s body is mute in `armS`.** -/
-theorem armMute_all {m : ℕ} (hm : m < 11) :
+theorem armMute_all {m : ℕ} (hm : m < 13) :
     ∃ fn, coreProgram.find? (openStackedName m) = some fn ∧ Stmt.muteList armS fn.body = true := by
   interval_cases m
   · exact armMute_find nwRootsOk armOk0.2
@@ -51,6 +52,8 @@ theorem armMute_all {m : ℕ} (hm : m < 11) :
   · exact armMute_find nwRootsOk armOk8.2
   · exact armMute_find nwRootsOk armOk9.2
   · exact armMute_find nwRootsOk armOk10.2
+  · exact armMute_find nwRootsOk armOk11.2
+  · exact armMute_find nwRootsOk armOk12.2
 
 /-- **No named callee, `level_positions` or `level_residual` is a `level_queries` specialization**, by the kernel
 over the tables' ids. -/
@@ -217,7 +220,7 @@ noncomputable def armPss {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E
 
 /-- **An arm's levels have one frame of `lqTable` after their positions**, at a valuation on the rate's selector:
 `level_queries`', `is_zero`'s not. -/
-theorem osLvKOf_B {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
+theorem osLvKOf_B {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) :
     ∀ k ∈ osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2,
       (k.B.filter fun c ↦ lqNameB c.f).length = 1 := by
@@ -238,7 +241,7 @@ theorem osLvKOf_B {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
   simp only [lvK, List.filter_append, h1, List.nil_append, List.filter_cons, mkCall_f',
     selName_rate hri hR, hq, ↓reduceIte, List.filter_nil, List.length_singleton]
 
-theorem armPss_flatten {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
+theorem armPss_flatten {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) :
     (armPss H σ).flatten = (List.range (osCfgR m ri).levels.length).flatMap (osLvPops H) := by
@@ -266,7 +269,7 @@ theorem armTs_armTsP {fs : FnId → ℕ} {Bk : FnId → ℕ} {c : OsCfg} {args :
 
 /-- **The arm's callees pop their levels' `level_queries`' honest entries**, at a valuation on the rate's
 selector, classified by name. -/
-theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
+theorem arm_popsBy {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {σ : Val}
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (rd : Reader) {cs : List Call}
@@ -340,7 +343,7 @@ theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
 
 /-- **An arm's node pops its levels' `level_queries`' honest entries in order**, within a bound, at valuations on the
 rate's selector. -/
-theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : FnId} {fn : Fn}
+theorem arm_pops {m ri : ℕ} (hm : m < 13) (hri : ri < 4) {f : FnId} {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hmu : Stmt.muteList armS fn.body = true) {fs Bk : FnId → ℕ}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1} {rd : Reader} {t : Tree}

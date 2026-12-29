@@ -117,12 +117,12 @@ theorem tailTape (h : VerifyLayerPre a s c m) {tr : TState} (ht : TStateAt d.dme
   · exact (ctx h (F := 3920) (by decide)).stack_not_t hp
   · change InRange (cA m) 1144 q at hp
     rw [Sym.inRange_iff hC] at hp
-    change ¬InRange (tA m) 728 q ∧ ¬InRange a.addr a.size q
+    change ¬InRange (tA m) 784 q ∧ ¬InRange a.addr a.size q
     rw [Sym.inRange_iff hT, Sym.inRange_iff ha.2]
     omega
   · change InRange (lA m) 124416 q at hp
     rw [Sym.inRange_iff (by omega), hL] at hp
-    change ¬InRange (tA m) 728 q ∧ ¬InRange a.addr a.size q
+    change ¬InRange (tA m) 784 q ∧ ¬InRange a.addr a.size q
     rw [Sym.inRange_iff hT, Sym.inRange_iff ha.2]
     omega
 

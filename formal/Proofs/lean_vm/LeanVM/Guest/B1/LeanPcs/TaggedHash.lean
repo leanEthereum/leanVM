@@ -78,9 +78,9 @@ theorem hashState_shake {cells : List E} {data : Bytes} {p s : ℕ}
     hashState cells p s (byteCell data.length 0x1F) = spongeState 0x1F data :=
   tail_shake (Nat.le_of_lt_succ (Nat.mod_lt _ (by decide))) hl hdata hok.2.2.1 hok.2.2.2
 
-/-- The state `lean_pcs_shake` leaves when its pad adds a byte `v` below `32` after the message,
+/-- The state `lean_pcs_shake` leaves when its pad adds a byte `v` after the message,
 then `0x1F`: SHAKE256's of the message and the byte. No cell or block ends after the byte. -/
-theorem hashState_shake_byte {cells : List E} {data : Bytes} {p s v : ℕ} (hv : v < 32)
+theorem hashState_shake_byte {cells : List E} {data : Bytes} {p s v : ℕ} (hv : v < 256)
     (hok : ShakeShapeOk (data.length + 1) p s) (hl : cells.length = hashLast p s + 1)
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) :
     hashState cells p s (byteCell data.length v + byteCell (data.length + 1) 0x1F) =
@@ -141,10 +141,10 @@ theorem lean_pcs_shake_sponge {rd : Reader} {msg : E} {cells : List E} {data : B
   exact lean_pcs_shake_state hok.2.1 hok.1 hl hrd h
 
 /-- **`lean_pcs_shake` on cells that hold a message, a byte after it in the pad**: at a shape of
-the message and the byte, with the pad a byte `v` below `32` after the message, then `0x1F`, it
+the message and the byte, with the pad a byte `v` after the message, then `0x1F`, it
 returns the first three cells of SHAKE256's state of the message and the byte. -/
 theorem lean_pcs_shake_sponge_byte {rd : Reader} {msg : E} {cells : List E} {data : Bytes} {p s v : ℕ}
-    (hv : v < 32) (hok : ShakeShapeOk (data.length + 1) p s)
+    (hv : v < 256) (hok : ShakeShapeOk (data.length + 1) p s)
     (hl : cells.length = hashLast p s + 1) (hrd : ReadsAt rd msg cells)
     (hdata : HoldsBytes cells data) (h8 : (data.length + 1) % 8 ≠ 0) {rets : List E}
     (h : coreProgram.Rel rd fn_idx% «lean_pcs_shake»

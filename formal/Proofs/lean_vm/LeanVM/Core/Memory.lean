@@ -47,7 +47,7 @@ holds).
 **Conclusions.** The image is consistent (`Honest.consistent`); every frame's header, cells and certificate values
 read back at `fp · g^o` (`read_C`); a callee is the instance at its caller's callee frame
 (`honest_kid`), a loop helper's tail call at `fp + fs f` (`honest_kidFps_getLast?`); the public input is in words `0`,
-`1` and `minLogMem ≤ κ ≤ maxLogMem`. `Execution.committedSize ≤ 2^30` is the end theorem's: `logMem_le_iff` bounds
+`1` and `minLogMem ≤ κ ≤ maxLogMem`. `Execution.committedSize ≤ 2^32` is the end theorem's: `logMem_le_iff` bounds
 `2^κ` by the words allocated.
 -/
 

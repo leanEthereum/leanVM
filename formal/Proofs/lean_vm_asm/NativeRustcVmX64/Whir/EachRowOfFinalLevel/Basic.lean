@@ -47,7 +47,7 @@ structure Iter (rows : RowsW) (mu : Nat) (m0 : MachineData) (j : Nat) (m : Machi
   bound : j ≤ (qsOf m0).size
   checked : ∀ i (h : i < (qsOf m0).size), i < j → okOf rows mu m0 (qsOf m0)[i] = true
   rax : reg m .rax = qBytes j
-  r15 : reg m .r15 = loc m0 1936
+  r15 : reg m .r15 = loc m0 1952
 
 abbrev Done (rows : RowsW) (mu : Nat) (m0 : MachineData) (st : MachineState) :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ EachRowFinalPost rows mu m0 st.data
@@ -105,7 +105,7 @@ theorem got_nw (h : EachRowFinalPre a q rows mu m0) : ∀ p ∈ AllInputs a q m0
   · exact (pre_table h).1.2
   · exact (pre_folded h).1.2
 
-abbrev Scratch (m0 : MachineData) := EachRow.Hit m0 F N 88 2448
+abbrev Scratch (m0 : MachineData) := EachRow.Hit m0 F N 88 2464
 
 omit [Labels] in
 /-- The spill words are all below the scratch buffers. -/
@@ -115,7 +115,7 @@ theorem Low.keep {d d' : DataMem} (hl : EachRow.Lay m0 F A N) (hs : SameOutside 
   have he : 8 ≤ p.1 ∧ p.1 + 8 ≤ 88 := by
     simp only [closureWords, entryWords, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hp'
     rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-  exact EachRow.keep_frame hl (lo := 88) (hi := 2448) (by decide) (by decide) hs he.1
+  exact EachRow.keep_frame hl (lo := 88) (hi := 2464) (by decide) (by decide) hs he.1
     (.inl (by rw [NativeRustcVm.length_wordBytes]; exact he.2)) (hp p hp')
 
 theorem frame_env {ret : BitVec 64} (hl : EachRow.Lay m0 F A N) (hf : FR m0 8 m) :
@@ -181,15 +181,15 @@ omit [Labels] in
 
 /-- Each specialized callee writes only its bounded local results and its own stack. -/
 theorem call_scratch (hl : EachRow.Lay m0 F A N) (hf : FR m0 0 m) {N' : Nat} (hle : F + N' ≤ N)
-    {rs : List Region} (hrs : ∀ r ∈ rs, ∃ o, r.addr = loc m0 o ∧ 88 ≤ o ∧ o + r.size ≤ 2448)
+    {rs : List Region} (hrs : ∀ r ∈ rs, ∃ o, r.addr = loc m0 o ∧ 88 ≤ o ∧ o + r.size ≤ 2464)
     (hs : ChangesIn m d N' rs) : SameOutside m.dmem d.dmem (Scratch m0) := by
   intro p hp
   refine hs p fun h ↦ hp ?_
-  change EachRow.Hit m0 F N 88 2448 p
-  rw [hl.hit_iff (by decide : 88 ≤ 2448) (by decide : 2448 ≤ F)]
+  change EachRow.Hit m0 F N 88 2464 p
+  rw [hl.hit_iff (by decide : 88 ≤ 2464) (by decide : 2464 ≤ F)]
   rcases h with ⟨r, hr, hR⟩ | h
   · obtain ⟨o, he, hlo, hhi⟩ := hrs r hr
-    have hF : 2448 ≤ F := by decide
+    have hF : 2464 ≤ F := by decide
     have en := hl.addr (o := o) (by omega)
     change InRange r.addr r.size p at hR
     rw [he, Sym.inRange_iff (by rw [en]; have := hl.sp; have := (rspOf m0).isLt; omega), en] at hR

@@ -85,7 +85,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
   · simp [vsDimsW, S.hs_length]
   · simp [vsKbW, S.hs_length]
   · rw [F.hzl]; omega
-  · rw [S.oodZ_length]; exact S.hmu30
+  · rw [S.oodZ_length]; exact S.hmu32
   · rw [Tables.VtHonest.chiW_length]; show S.nT ≤ 34; omega
   · simp [Tables.vtIdxcW]
   · rw [S.kc_point_length]; omega
@@ -135,7 +135,7 @@ theorem squeeze_fs_le : ∀ f ∈ squeezeNames, Deployed.fs f ≤ Count.wSB f :=
   rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
 
 /-- **`squeeze_point_from`'s arm within the dispatch's bound** at the deployed frames. -/
-theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
+theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) :
     Deployed.fs (spfName μ) ≤ armMax Count.vsWordsOs.Kst squeezeNames := by
   rw [spfName_getD h1 h2]
   have hm : squeezeNames.getD (μ - 20) 0 ∈ squeezeNames := by
@@ -237,7 +237,7 @@ theorem verify_sub_completeFsC (hR : DeployedRuns cert) {bytecode : List K} (hbl
   have hk := vs_slotsKidOk hR hbl T hS hvd sqE
   have hPE := vs_slotsPE T
   have h1 : 20 ≤ T.μs := T.hmu20
-  have h2 : T.μs ≤ 30 := T.hmu30
+  have h2 : T.μs ≤ 32 := T.hmu32
   have hτ32 : T.τ ≤ 32 := by omega
   refine (verify_sub_completeHon hbl (S := T) hS3 hR.fit hR.vsApart
     hR.inj (κ := 16) (by norm_num) sqE (T.ownW_le hbl hst) hwl hcew Lin hexp

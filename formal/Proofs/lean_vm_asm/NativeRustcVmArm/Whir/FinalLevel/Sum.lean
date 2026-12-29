@@ -38,7 +38,7 @@ private theorem local_range (c : Ctx a s0 level ba b w m0) {o n o' n' : Nat}
     {q : BitVec 64} (h : InRange (loc m0 o) n q) : InRange (loc m0 o') n' q := by
   have hn := c.hN'
   have hs := m0.regs.SP.toNat_lt
-  have hf : frameBytes ≤ 5488 := by decide
+  have hf : frameBytes ≤ 5584 := by decide
   have hp := c.loc_nat (o := o) (by omega)
   have hp' := c.loc_nat (o := o') (by omega)
   exact NativeRustcVm.InRange.mono h (by unfold NativeRustcVm.NoWrap; rw [hp]; omega)
@@ -46,7 +46,7 @@ private theorem local_range (c : Ctx a s0 level ba b w m0) {o n o' n' : Nat}
 
 private theorem alpha_range (c : Ctx a s0 level ba b w m0) {q : BitVec 64}
     (h : InRange (tailPtr m0 w) (24 * mu m0) q) : InRange (alphaArea m0) alphaBytes q := by
-  have hcap : w.alphas.size + mu m0 ≤ 30 := c.alphas
+  have hcap : w.alphas.size + mu m0 ≤ 32 := c.alphas
   have hs : 8 + 24 * w.alphas.size + 24 * mu m0 ≤ alphaBytes := by unfold alphaBytes; omega
   rw [show tailPtr m0 w = off (alphaArea m0) (8 + 24 * w.alphas.size) by
     rw [off_off, show alphasOff = 24 from rfl, ← Nat.add_assoc]] at h
@@ -66,7 +66,7 @@ private theorem prefix_after_call (c : Ctx a s0 level ba b w m0) {d d' : Mem 64}
     (hs : SameOutside d d' (fun q ↦ Ctx.Stk m0 q ∨ InRange (tailPtr m0 w) (24 * mu m0) q ∨
       InRange (tA m0) tstateBytes q))
     (h : EWsAt d (off (pA m0) 32) w.alphas.toList) : EWsAt d' (off (pA m0) 32) w.alphas.toList := by
-  have hcap : w.alphas.size + mu m0 ≤ 30 := c.alphas
+  have hcap : w.alphas.size + mu m0 ≤ 32 := c.alphas
   have ho : 32 + 24 * w.alphas.size ≤ whirBytes := by unfold whirBytes; omega
   have hin := WhirLevels.whirIn_sub c.pIn ho
   have ht := WhirLevels.apart_sub c.pout.1.2.2.1 c.pnw ho
@@ -91,7 +91,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (hl : Live m0 st.data folded)
     (h8 : st.data.regs.X8.toNat = w.alphas.size) (hx26 : st.data.regs.X26.toNat = countSize m0 w)
     (hx29 : st.data.regs.X29.toBitVec = pA m0)
-    (hcopy : EWAt st.data.dmem (loc m0 2104) w.claim)
+    (hcopy : EWAt st.data.dmem (loc m0 2184) w.claim)
     (hprefix : EWsAt st.data.dmem (off (pA m0) 32) w.alphas.toList)
     (hptr : WordAt st.data.dmem (loc m0 16) (UInt64.ofBitVec (off (pA m0) 32)))
     (hts : TStateAt st.data.dmem (tA m0) a s4)
@@ -104,10 +104,10 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   refine c.fblock hp b20_in_code (by simp [b20]) run_b20 rfl rfl hpc hl.fr
     fun st0 hm0 hpc0 hf0 hd0 hk0 ↦ ?_
   rw [Nat.add_assoc, b20_next] at hpc0
-  have x0 : st0.data.regs.X0.toBitVec = loc m0 1352 := reg_val hm0 (r := .X0) (v := .ptr 0 1352) rfl
+  have x0 : st0.data.regs.X0.toBitVec = loc m0 1384 := reg_val hm0 (r := .X0) (v := .ptr 0 1384) rfl
   have x1 : st0.data.regs.X1.toBitVec = tA m0 :=
     (reg_val hm0 (r := .X1) (v := .reg .X24) rfl).trans (congrArg UInt64.toBitVec hl.x24)
-  have x2 : st0.data.regs.X2.toBitVec = loc m0 2104 := reg_val hm0 (r := .X2) (v := .ptr 0 2104) rfl
+  have x2 : st0.data.regs.X2.toBitVec = loc m0 2184 := reg_val hm0 (r := .X2) (v := .ptr 0 2184) rfl
   have x3 : st0.data.regs.X3.toNat = 3 := congrArg UInt64.toNat (reg_of hm0 (r := .X3) (v := .lit 3) rfl rfl)
   let addr : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 24))
     (.bin .add .W64 (.reg .X29) (.lit 32))
@@ -124,7 +124,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have x5 : st0.data.regs.X5.toNat = mu m0 := congrArg UInt64.toNat
     ((reg_of hm0 (r := .X5) (v := .reg .X19) rfl rfl).trans hl.x19)
   have hle : frameBytes + sumcheckPlainStack ≤ finalLevelStack := by decide
-  have hc : countSize m0 w ≤ 30 := c.alphas
+  have hc : countSize m0 w ≤ 32 := c.alphas
   have htail : 32 + 24 * w.alphas.size + 24 * mu m0 ≤ whirBytes := by
     unfold countSize at hc; unfold whirBytes; omega
   have htailIn := WhirLevels.whirIn_sub c.pIn htail
@@ -143,7 +143,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   have hso : ∀ m', SumcheckPlainPost a s4 w.claim st0.data m' →
       SameOutside st0.data.dmem m'.dmem fun q ↦
         InRange (stackBelow st0.data sumcheckPlainStack) sumcheckPlainStack q ∨
-        InRange (loc m0 1352) 776 q ∨ InRange (tailPtr m0 w) (24 * mu m0) q ∨ InRange (tA m0) tstateBytes q := by
+        InRange (loc m0 1384) 824 q ∨ InRange (tailPtr m0 w) (24 * mu m0) q ∨ InRange (tA m0) tstateBytes q := by
     intro m' hq
     unfold SumcheckPlainPost SumcheckFrame at hq
     refine NativeRustcVm.SameOutside.mono hq.2.1 fun _ h ↦ ?_
@@ -156,7 +156,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     · exact .inl h
   have safe : ∀ m', SumcheckPlainPost a s4 w.claim st0.data m' →
       SameOutside st0.data.dmem m'.dmem fun q ↦ InRange (stackBelow st0.data sumcheckPlainStack) sumcheckPlainStack q ∨
-        InRange (loc m0 1352) 776 q ∨ outs m0 q := fun m' hq ↦
+        InRange (loc m0 1384) 824 q ∨ outs m0 q := fun m' hq ↦
     NativeRustcVm.SameOutside.mono (hso m' hq) fun _ h ↦ by
       rcases h with h | h | h | h
       · exact .inl h
@@ -172,7 +172,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (c.same_call hf0 hle (safe m1 hq) (by decide) (by decide) (by decide))
   have hprefix1 := prefix_after_call c (NativeRustcVm.SameOutside.mono (hso m1 hq) fun _ h ↦ by
     rcases h with h | h | h | h
-    · exact .inl (c.in_stack hf0 hle (lo := 1352) (n := 776) (by decide) (.inl h))
+    · exact .inl (c.in_stack hf0 hle (lo := 1384) (n := 824) (by decide) (.inl h))
     · exact .inl (c.in_stack hf0 hle (by decide) (.inr h))
     · exact .inr (.inl h)
     · exact .inr (.inr h)) (by simpa only [hd0] using hprefix)
@@ -192,7 +192,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   | some p =>
     obtain ⟨⟨tail, claim⟩, s5⟩ := p
     rw [hr] at hopt
-    have htag : WordAt m1.dmem (loc m0 1352) 1 := hopt.1
+    have htag : WordAt m1.dmem (loc m0 1384) 1 := hopt.1
     rw [option_tag htag (.inr rfl)] at hpc1
     simp only [show ((1 : UInt64) == 0) = false from rfl, Bool.false_eq_true, ↓reduceIte,
       Nat.add_assoc, b21_next] at hpc1
@@ -211,7 +211,7 @@ private theorem runSum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       (congrArg UInt64.toNat (kr' .X20 rfl rfl rfl)).trans hl.x20, (kr' .X21 rfl rfl rfl).trans hl.x21,
       (kr' .X22 rfl rfl rfl).trans hl.x22,
       (congrArg UInt64.toBitVec (kr .X23 rfl rfl)).trans ((reg_val hm0 (r := .X23) (v := addr) rfl).trans ha),
-      (congrArg UInt64.toBitVec (kr .X24 rfl rfl)).trans (reg_val hm0 (r := .X24) (v := .ptr 0 1352) rfl),
+      (congrArg UInt64.toBitVec (kr .X24 rfl rfl)).trans (reg_val hm0 (r := .X24) (v := .ptr 0 1384) rfl),
       (congrArg UInt64.toNat (kr' .X26 rfl rfl rfl)).trans hx26,
       (congrArg UInt64.toBitVec (kr' .X29 rfl rfl rfl)).trans hx29, hl.size,
       by simpa only [hd1] using hfold1, by simpa only [hd1] using hp,
@@ -226,7 +226,7 @@ private theorem match_workspace (c : Ctx a s0 level ba b w m0) {st : MachineData
 
 private def ResizeWrites (S : SState) : Prop :=
   ∀ wr ∈ S.mem,
-    (wr.r = 0 ∧ 2104 ≤ wr.off ∧ wr.off + wr.n ≤ 2128) ∨ (wr.r = 1 ∧ wr.off = 24 ∧ wr.n = 8)
+    (wr.r = 0 ∧ 2184 ≤ wr.off ∧ wr.off + wr.n ≤ 2208) ∨ (wr.r = 1 ∧ wr.off = 24 ∧ wr.n = 8)
 
 omit [Host] in
 private theorem resize_writes : ResizeWrites (after b19 (wS 32)) := by
@@ -237,11 +237,11 @@ private theorem resize_writes : ResizeWrites (after b19 (wS 32)) := by
 private theorem writableResize (c : Ctx a s0 level ba b w m0) {st st' : MachineData} {S : SState}
     (hm : Match (fenv m0 st [(pA m0, 32)]) S st')
     (hwf : (fenv m0 st [(pA m0, 32)]).WF) (hshape : ResizeWrites S) :
-    SameOutside st.dmem st'.dmem (fun q ↦ InRange (loc m0 2104) 24 q ∨ InRange (alphaArea m0) 8 q) := by
+    SameOutside st.dmem st'.dmem (fun q ↦ InRange (loc m0 2184) 24 q ∨ InRange (alphaArea m0) 8 q) := by
   refine NativeRustcVm.SameOutside.mono (hm.sameOutside hwf) fun _ hw ↦ ?_
   obtain ⟨wr, hwr, adr, sz, hr, h1, h2⟩ := hw
   have hn := c.hN'
-  have hF : frameBytes ≤ 5488 := by decide
+  have hF : frameBytes ≤ 5584 := by decide
   have hsp := m0.regs.SP.toNat_lt
   rcases hshape wr hwr with ⟨h0, hlo, hhi⟩ | ⟨h1r, hlo, hhi⟩
   · have hh : (fenv m0 st [(pA m0, 32)]).regions[0]? = some (base m0 frameBytes, frameBytes) := rfl
@@ -250,8 +250,8 @@ private theorem writableResize (c : Ctx a s0 level ba b w m0) {st st' : MachineD
     subst adr
     subst sz
     left
-    have hloc := c.loc_nat (o := 2104) (by decide)
-    have hF' : frameBytes = 2256 := rfl
+    have hloc := c.loc_nat (o := 2184) (by decide)
+    have hF' : frameBytes = 2336 := rfl
     rw [Sym.inRange_iff (by rw [hloc, hF']; omega), hloc]
     rw [base_toNat (Nat.le_trans hF hn)] at h1 h2
     omega
@@ -271,9 +271,9 @@ private theorem writableResize (c : Ctx a s0 level ba b w m0) {st st' : MachineD
     omega
 
 private def ClaimWrites (S : SState) : Prop :=
-  (∀ i < 8, findWrite 0 (2104 + i) S.mem = some (.load 1 0 8, i)) ∧
-  (∀ i < 8, findWrite 0 (2112 + i) S.mem = some (.load 1 8 8, i)) ∧
-  (∀ i < 8, findWrite 0 (2120 + i) S.mem = some (.load 1 16 8, i))
+  (∀ i < 8, findWrite 0 (2184 + i) S.mem = some (.load 1 0 8, i)) ∧
+  (∀ i < 8, findWrite 0 (2192 + i) S.mem = some (.load 1 8 8, i)) ∧
+  (∀ i < 8, findWrite 0 (2200 + i) S.mem = some (.load 1 16 8, i))
 
 omit [Host] in
 private theorem claim_writes : ClaimWrites (after b19 (wS 32)) := by
@@ -283,27 +283,27 @@ private theorem claim_writes : ClaimWrites (after b19 (wS 32)) := by
 
 private theorem copiedClaim (c : Ctx a s0 level ba b w m0) {st18 st19 : MachineData} {S : SState}
     (hf18 : FFr m0 st18) (hm19' : Match (fenv m0 st18 [(pA m0, 32)]) S st19)
-    (writes : ClaimWrites S) : EWAt st19.dmem (loc m0 2104) w.claim := by
+    (writes : ClaimWrites S) : EWAt st19.dmem (loc m0 2184) w.claim := by
   obtain ⟨h0, h1, h2⟩ := NativeRustcVm.ewAt_iff.mp (c.claim_at hf18)
   refine NativeRustcVm.ewAt_iff.mpr ⟨?_, ?_, ?_⟩
   · have hval : (fenv m0 st18 [(pA m0, 32)]).load 1 0 8 = w.claim.c0.toBitVec :=
       load_ofMachine (r := 1) (o := 0) rfl (by simpa only [off_zero] using h0)
-    have hw := Match.wordAt_write hm19' (r := 0) (o := 2104) rfl (by decide) (v := .load 1 0 8) writes.1
+    have hw := Match.wordAt_write hm19' (r := 0) (o := 2184) rfl (by decide) (v := .load 1 0 8) writes.1
     change WordAt _ _ (UInt64.ofBitVec ((fenv m0 st18 [(pA m0, 32)]).load 1 0 8)) at hw
     rw [hval] at hw
     exact hw
   · have hval : (fenv m0 st18 [(pA m0, 32)]).load 1 8 8 = w.claim.c1.toBitVec :=
       load_ofMachine (r := 1) (o := 8) rfl h1
-    have hw := Match.wordAt_write hm19' (r := 0) (o := 2112) rfl (by decide) (v := .load 1 8 8) writes.2.1
-    change WordAt st19.dmem (off (loc m0 2104) 8) w.claim.c1
+    have hw := Match.wordAt_write hm19' (r := 0) (o := 2192) rfl (by decide) (v := .load 1 8 8) writes.2.1
+    change WordAt st19.dmem (off (loc m0 2184) 8) w.claim.c1
     rw [loc_off]
     change WordAt _ _ (UInt64.ofBitVec ((fenv m0 st18 [(pA m0, 32)]).load 1 8 8)) at hw
     rw [hval] at hw
     exact hw
   · have hval : (fenv m0 st18 [(pA m0, 32)]).load 1 16 8 = w.claim.c2.toBitVec :=
       load_ofMachine (r := 1) (o := 16) rfl h2
-    have hw := Match.wordAt_write hm19' (r := 0) (o := 2120) rfl (by decide) (v := .load 1 16 8) writes.2.2
-    change WordAt st19.dmem (off (loc m0 2104) 16) w.claim.c2
+    have hw := Match.wordAt_write hm19' (r := 0) (o := 2200) rfl (by decide) (v := .load 1 16 8) writes.2.2
+    change WordAt st19.dmem (off (loc m0 2184) 16) w.claim.c2
     rw [loc_off]
     change WordAt _ _ (UInt64.ofBitVec ((fenv m0 st18 [(pA m0, 32)]).load 1 16 8)) at hw
     rw [hval] at hw
@@ -335,7 +335,7 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       have hh := hal.2.1
       change WordAt _ (off (pA m0) alphasOff) _ at hh
       simpa only [show alphasOff = 24 from rfl, Array.length_toList] using hh)
-  have hcap : countSize m0 w ≤ 30 := c.alphas
+  have hcap : countSize m0 w ≤ 32 := c.alphas
   have h8 : ((Sym.load 1 24 8).eval env).toNat = w.alphas.size := by
     change (env.load 1 24 8).toNat = _
     rw [hload, UInt64.toNat_toBitVec, Nat.toUInt64, UInt64.toNat_ofNat']
@@ -346,10 +346,10 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     rw [BitVec.toNat_add, show (env.load 1 24 8).toNat = _ from h8, hl.x19, UInt64.toNat_toBitVec]
     exact Nat.mod_eq_of_lt (by unfold countSize mu at hcap; omega)
   simp only [PcOk] at hpc18
-  have hcountLe : ((Sym.bin .add .W64 (.load 1 24 8) (.reg .X19)).eval env).toNat ≤ 30 := by
+  have hcountLe : ((Sym.bin .add .W64 (.load 1 24 8) (.reg .X19)).eval env).toNat ≤ 32 := by
     rw [h26]
     exact hcap
-  have hguard := above_false (by decide : 30 < 2 ^ 64) hcountLe
+  have hguard := above_false (by decide : 32 < 2 ^ 64) hcountLe
   rw [hguard] at hpc18
   simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b18_next] at hpc18
   have x8 : st18.data.regs.X8.toNat = w.alphas.size := by
@@ -365,14 +365,14 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   refine exec_at (inf hp b19_in_code (by simp [b19])) run_b19 hwf19 hpc18 hm19 fun st19 hm19' hpc19 ↦ ?_
   have hs19 := writableResize c hm19' hwf19 (after_eq run_b19 ▸ resize_writes)
   have hn := c.hN'
-  have hF : frameBytes ≤ 5488 := by decide
+  have hF : frameBytes ≤ 5584 := by decide
   have hfn : NoWrap (base m0 frameBytes) frameBytes := base_noWrap (by omega)
-  have hLoc : NoWrap (loc m0 2104) 24 :=
-    (c.locIn hf18 (N' := 0) (o := 2104) (n := 24) (by decide) (by decide)).1.2
+  have hLoc : NoWrap (loc m0 2184) 24 :=
+    (c.locIn hf18 (N' := 0) (o := 2184) (n := 24) (by decide) (by decide)).1.2
   have hA8 : NoWrap (alphaArea m0) 8 := NativeRustcVm.NoWrap.mono c.anw (by decide)
-  have hframe (q : BitVec 64) (h : InRange (loc m0 2104) 24 q) : InRange (base m0 frameBytes) frameBytes q :=
+  have hframe (q : BitVec 64) (h : InRange (loc m0 2184) 24 q) : InRange (base m0 frameBytes) frameBytes q :=
     NativeRustcVm.InRange.of_sub h hfn (by decide)
-  have hf19 : FFr m0 st19.data := hl.fr.step (W := fun q ↦ InRange (loc m0 2104) 24 q ∨ InRange (alphaArea m0) 8 q)
+  have hf19 : FFr m0 st19.data := hl.fr.step (W := fun q ↦ InRange (loc m0 2184) 24 q ∨ InRange (alphaArea m0) 8 q)
     ((Match.sp_eq hm19 hm19' rfl).trans (UInt64.toBitVec_inj.mp (hf18.sp.trans hl.fr.sp.symm)))
     (fun _ h ↦ by cases h)
     (fun p h ↦ hm19'.kept hwf19 p (by change (st18.data.dmem.get? p).isSome = true; simpa only [hd18] using h))
@@ -386,7 +386,7 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       rw [NativeRustcVm.addr_add_add] at h
       rcases h with h | h
       · have he := c.loc_nat (o := p.1 + i) (by omega)
-        have hl := c.loc_nat (o := 2104) (by decide)
+        have hl := c.loc_nat (o := 2184) (by decide)
         rw [show base m0 frameBytes + BitVec.ofNat 64 (p.1 + i) = loc m0 (p.1 + i) from rfl,
           Sym.inRange_iff hLoc, he, hl] at h
         unfold savedOff at hp2160
@@ -403,7 +403,7 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
   simp only [PcOk] at hpc19
   rw [hsense] at hpc19
   simp only [Bool.false_eq_true, ↓reduceIte, Nat.add_assoc, b19_next] at hpc19
-  have hkeep {o n : Nat} (hb : o + n ≤ 2104) : NativeRustcVm.Layout.Same st18.data.dmem st19.data.dmem (loc m0 o) n := by
+  have hkeep {o n : Nat} (hb : o + n ≤ 2184) : NativeRustcVm.Layout.Same st18.data.dmem st19.data.dmem (loc m0 o) n := by
     have hin := c.locIn hf18 (N' := 0) (o := o) (n := n) (by decide)
       (Nat.le_trans hb (by decide))
     refine NativeRustcVm.Layout.Same.of_sameOutside hs19 fun _ hj hq ↦ ?_
@@ -412,7 +412,7 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     · refine c.outs_not_frame (F := frameBytes) (by decide) (.inl (.inr
         (NativeRustcVm.InRange.mono hq hA8 c.anw le_rfl (Nat.add_le_add_left (by decide) _)))) ?_
       rw [show loc m0 o = base m0 frameBytes + BitVec.ofNat 64 o from rfl, NativeRustcVm.addr_add_add]
-      have hF' : 2104 < frameBytes := by decide
+      have hF' : 2184 < frameBytes := by decide
       exact NativeRustcVm.inRange_add (by omega) (by decide)
   have hprefix : EWsAt st19.data.dmem (off (pA m0) 32) w.alphas.toList := by
     have hin := WhirLevels.whirIn_sub c.pIn (o := 32) (k := 24 * w.alphas.size) (by
@@ -434,7 +434,7 @@ public theorem sum (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
         exact Or.inr (by rw [e24, e32])
   have hcopy := copiedClaim c hf18 hm19' (after_eq run_b19 ▸ claim_writes)
   have hts19 := hts.frame
-    (R := fun q ↦ InRange (loc m0 2104) 24 q ∨ InRange (alphaArea m0) 8 q)
+    (R := fun q ↦ InRange (loc m0 2184) 24 q ∨ InRange (alphaArea m0) 8 q)
     (fun p h ↦ hm19'.kept hwf19 p
       (by change (st18.data.dmem.get? p).isSome = true; simpa only [hd18] using h)) (fun p h ↦ by
     have hps := c.pout.1

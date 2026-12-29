@@ -162,7 +162,7 @@ private theorem tgt_product (hp : Placed code k)
   have hi := ht.hi
   have hcs160 : cs.size ≤ 160 := h.cl.len_le
   have hC := (cnt_bounds (layout := layout) hcs160).2
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   let j := 1 + placedOf layout cs i
   have hj : j < cntOf layout cs := by have := placedOf_le (layout := layout) (cs := cs) i; unfold j cntOf; omega
   have hnext : 1 + placedOf layout cs (i + 1) = j + 1 := by rw [placedOf_succ hi, hpl]; rfl
@@ -180,8 +180,8 @@ private theorem tgt_product (hp : Placed code k)
   refine exec_at hk25 run_b25 hwf1 hc1 hms1 fun st2 hm2 hc2 ↦ ?_
   have hf2 : VFr m0 st2.data := Fr.ofBlockW hf1 hms1 hm2 hwf1 rfl rfl (by simp) rfl
     (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm2 (by decide) (fun _ h ↦ by cases h))
-  have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (base m0 560) 560) :=
+    (writeOk_of (F := 608) (slots := slots) (wr := []) hm2 (by decide) (fun _ h ↦ by cases h))
+  have hs2 : SameOutside st1.data.dmem st2.data.dmem (InRange (base m0 608) 608) :=
     NativeRustcVm.SameOutside.mono (hm2.sameOutside hwf1) fun _ hh ↦ written_r0 hwf1 rfl (by decide) hh
   have k2 : ∀ r, r ≠ .X27 → r ∈ loopRegs → st2.data.regs.getXReg r = st1.data.regs.getXReg r := by
     intro r h27 hr
@@ -193,12 +193,12 @@ private theorem tgt_product (hp : Placed code k)
       (NativeRustcVm.SameOutside.mono hs2 fun _ hh ↦ .inr hh) (hm2.kept hwf1))
     (fw_block' hm2 hwf1 rfl [8, 16, 24, 32, 40, 48] rfl (by decide) ht1.com.fw)
     (fun r hr ↦ by simp [commonRegs] at hr; rcases hr with h | h | h <;> subst r <;> exact k2 _ (by intro he; cases he) (by simp [loopRegs]))
-  let env25 := Env.ofMachine st1.data [(base m0 560, 560), (scaleAddr m0 j, 24)]
+  let env25 := Env.ofMachine st1.data [(base m0 608, 608), (scaleAddr m0 j, 24)]
   obtain ⟨he0, he8, he16⟩ := scale_load (env := env25) rfl (ht1.com.toBatch.scale hj)
-  have hs304 : NativeRustcVm.EWAt st2.data.dmem (loc m0 304) (scaleAt s layout cs j) := by
-    have hh := fw_ew_write (m0 := m0) hm2 rfl (o := 304) (by decide)
+  have hs304 : NativeRustcVm.EWAt st2.data.dmem (loc m0 328) (scaleAt s layout cs j) := by
+    have hh := fw_ew_write (m0 := m0) hm2 rfl (o := 328) (by decide)
       (x := .load 1 0 8) (y := .load 1 8 8) (z := .load 1 16 8) (by decide) (by decide) (by decide)
-    change NativeRustcVm.EWAt st2.data.dmem (loc m0 304)
+    change NativeRustcVm.EWAt st2.data.dmem (loc m0 328)
       ⟨UInt64.ofBitVec (env25.load 1 0 8), UInt64.ofBitVec (env25.load 1 8 8),
         UInt64.ofBitVec (env25.load 1 16 8)⟩ at hh
     rw [he0, he8, he16] at hh
@@ -220,7 +220,7 @@ private theorem tgt_product (hp : Placed code k)
   have hcom3 := hcom2.same hf3 hd3 fun r hr ↦ k3 _ (by
     simp [commonRegs] at hr; rcases hr with h | h | h <;> subst r <;> simp [loopRegs])
   have h0 : st3.data.regs.X0.toBitVec = loc m0 160 := (hm3.regs .X0 _ rfl).trans rfl
-  have h1 : st3.data.regs.X1.toBitVec = loc m0 304 := (hm3.regs .X1 _ rfl).trans rfl
+  have h1 : st3.data.regs.X1.toBitVec = loc m0 328 := (hm3.regs .X1 _ rfl).trans rfl
   let o := 8 + 904 * i + 880
   have ho : o + 24 ≤ NativeRustcVm.Layout.claimsBytes := by change o + 24 ≤ 144648; unfold o; omega
   have h2 : st3.data.regs.X2.toBitVec = off m0.regs.X5.toBitVec o := by
@@ -233,7 +233,7 @@ private theorem tgt_product (hp : Placed code k)
     change NativeRustcVm.EWAt m0.dmem (off (off m0.regs.X5.toBitVec (8 + 904 * i)) 880) cs[i].value at hw
     rw [off, NativeRustcVm.addr_add_add] at hw
     exact NativeRustcVm.Layout.EWAt.of_same (a := off m0.regs.X5.toBitVec o) hw ((h.same_in hf3 mem_cl).sub ho) le_rfl
-  have hs304' : NativeRustcVm.EWAt st3.data.dmem (loc m0 304) (scaleAt s layout cs j) := by
+  have hs304' : NativeRustcVm.EWAt st3.data.dmem (loc m0 328) (scaleAt s layout cs j) := by
     rw [hd3]; exact hs304
   refine mul_call h hmul hf3 hc3 (o := 160) (by decide) (by decide) h0
     (h1 ▸ h.local_read hf3 hle (by decide)) (h2 ▸ h.input_read hf3 hle mem_cl ho)
@@ -248,15 +248,15 @@ private theorem tgt_product (hp : Placed code k)
     unfold accReg
     rw [k4 .X29 (by intro he; cases he) (by simp [loopRegs]), k4 .X24 (by intro he; cases he) (by simp [loopRegs]), k4 .X19 (by intro he; cases he) (by simp [loopRegs])]
     exact ht1.acc
-  let env4 := Env.ofMachine m4 [(base m0 560, 560)]
+  let env4 := Env.ofMachine m4 [(base m0 608, 608)]
   obtain ⟨hl0, hl8, hl16⟩ := fw_ew_load (env := env4) (o := 160) rfl hmprod
   obtain ⟨hwf4, hms4⟩ := h.frame_env hf4
   have hk20 := b20_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk20 run_b20 hwf4 hms4 fun st5 hm5 hc5 ↦ ?_
   have hf5 : VFr m0 st5.data := Fr.ofBlockW hf4 hms4 hm5 hwf4 rfl rfl (by simp) rfl
     (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm5 (by decide) (fun _ h ↦ by cases h))
-  have hs5 : SameOutside m4.dmem st5.data.dmem (InRange (base m0 560) 560) :=
+    (writeOk_of (F := 608) (slots := slots) (wr := []) hm5 (by decide) (fun _ h ↦ by cases h))
+  have hs5 : SameOutside m4.dmem st5.data.dmem (InRange (base m0 608) 608) :=
     NativeRustcVm.SameOutside.mono (hm5.sameOutside hwf4) fun _ hh ↦ written_r0 hwf4 rfl (by decide) hh
   have k5 : ∀ r, (after b20 frameS).reg r = some (.reg r) →
       st5.data.regs.getXReg r = m4.regs.getXReg r := fun r hr ↦

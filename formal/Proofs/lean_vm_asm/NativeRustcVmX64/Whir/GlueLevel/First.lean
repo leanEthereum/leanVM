@@ -16,7 +16,7 @@ public section
 variable {s : WhirStateW} {p : Array EW} {qs : Array UInt64} {m0 d : MachineData}
 
 private abbrev areas (s : WhirStateW) (m0 : MachineData) :=
-  [(pOf m0, 760), (reg m0 .rsi, 24), (slot s m0, 32)]
+  [(pOf m0, 808), (reg m0 .rsi, 24), (slot s m0, 32)]
 
 private theorem areas_ok (c : Ctx s p qs m0) :
     (∀ x ∈ areas s m0, WhirIn m0 x.1 x.2 glueLevelStack) ∧
@@ -24,12 +24,12 @@ private theorem areas_ok (c : Ctx s p qs m0) :
   have hpos := c.pos_bound
   have ha := c.inputIn .rsi (by simp)
   have hs := c.stateIn.1.2
-  have hlo : (pOf m0).toNat + 760 ≤ (slot s m0).toNat := by
+  have hlo : (pOf m0).toNat + 808 ≤ (slot s m0).toNat := by
     rw [toNat_off (by unfold NoWrap at hs; omega)]
     dsimp [pos]
     omega
-  have hs' : Apart (pOf m0) 760 (slot s m0) 32 := Or.inl hlo
-  have ha0 : Apart (pOf m0) 760 (reg m0 .rsi) 24 := by
+  have hs' : Apart (pOf m0) 808 (slot s m0) 32 := Or.inl hlo
+  have ha0 : Apart (pOf m0) 808 (reg m0 .rsi) 24 := by
     have := ha.2; unfold Apart at *; unfold stateBytes at *; omega
   have ha1 : Apart (reg m0 .rsi) 24 (slot s m0) 32 := by
     have := ha.2
@@ -40,12 +40,12 @@ private theorem areas_ok (c : Ctx s p qs m0) :
   intro x hx
   simp only [areas, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl | rfl
-  · simpa [off] using WhirIn.sub (o := 0) (n := 760) c.stateIn (by decide)
+  · simpa [off] using WhirIn.sub (o := 0) (n := 808) c.stateIn (by decide)
   · exact ha.1
   · exact WhirIn.sub c.stateIn (by omega)
 
 private abbrev HeaderWrites (s : WhirStateW) (m0 : MachineData) (q : BitVec 64) : Prop :=
-  InRange (base m0) 16 q ∨ InRange (off (pOf m0) 752) 8 q ∨ InRange (slot s m0) 32 q
+  InRange (base m0) 16 q ∨ InRange (off (pOf m0) 800) 8 q ∨ InRange (slot s m0) 32 q
 
 private theorem header_sub (c : Ctx s p qs m0) {q : BitVec 64} (h : HeaderWrites s m0 q) :
     InAny (Out m0) q ∨ InRange (stackBelow m0 glueLevelStack) glueLevelStack q := by
@@ -57,7 +57,7 @@ private theorem header_sub (c : Ctx s p qs m0) {q : BitVec 64} (h : HeaderWrites
 
 private theorem keep_header (c : Ctx s p qs m0) {d d' : DataMem}
     (h : SameOutside d d' (HeaderWrites s m0)) {o n : Nat} (hn : o + n ≤ stateBytes)
-    (h1 : o + n ≤ 752 ∨ 760 ≤ o) (h2 : o + n ≤ pos s ∨ pos s + 32 ≤ o) :
+    (h1 : o + n ≤ 800 ∨ 808 ≤ o) (h2 : o + n ≤ pos s ∨ pos s + 32 ≤ o) :
     Same d d' (off (pOf m0) o) n := by
   intro j hj
   apply h
@@ -66,7 +66,7 @@ private theorem keep_header (c : Ctx s p qs m0) {d d' : DataMem}
   · obtain ⟨i,hi,e⟩ := NativeRustcVm.InRange.exists hh
     exact c.state_stack_apart hn hj (by rw [off_off, e]; exact c.frame_range (by omega))
   · have hn : NativeRustcVm.NoWrap (pOf m0) stateBytes := c.stateIn.1.2
-    rw [Sym.inRange_iff (hn.sub (o := 752) (by decide : 752 + 8 ≤ stateBytes)),
+    rw [Sym.inRange_iff (hn.sub (o := 800) (by decide : 800 + 8 ≤ stateBytes)),
       toNat_off (by unfold stateBytes NativeRustcVm.NoWrap at hn; omega),
       toNat_off (by unfold NativeRustcVm.NoWrap at hn; omega)] at hh
     omega
@@ -79,45 +79,45 @@ private theorem keep_header (c : Ctx s p qs m0) {d d' : DataMem}
 
 private theorem install (c : Ctx s p qs m0) {d d' : DataMem}
     (old : Same m0.dmem d (pOf m0) stateBytes) (hc : SameOutside d d' (HeaderWrites s m0))
-    (hlen : WordAt d' (off (pOf m0) 752) (s.glued.size + 1).toUInt64)
+    (hlen : WordAt d' (off (pOf m0) 800) (s.glued.size + 1).toUInt64)
     (hlam : EWAt d' (slot s m0) (lam m0))
     (hf : WordAt d' (off (slot s m0) 24) s.alphas.size.toUInt64) :
     WhirStateAt d' (pOf m0) (staged s p qs m0) := by
   have hpos := c.pos_bound
-  have hposs : 760 ≤ pos s := by dsimp [pos]; omega
+  have hposs : 808 ≤ pos s := by dsimp [pos]; omega
   refine ⟨NativeRustcVm.Layout.EWAt.of_same c.state.claim (n := 24) (fun j hj ↦ ?_) le_rfl,
-    NativeRustcVm.Layout.BufEWAt.of_same c.state.alphas (n := 728) (fun j hj ↦ ?_) (by decide),
+    NativeRustcVm.Layout.BufEWAt.of_same c.state.alphas (n := 776) (fun j hj ↦ ?_) (by decide),
     by simpa [staged] using Nat.succ_le_of_lt c.room, by simpa [staged, gluedOff] using hlen, fun i hi ↦ ?_⟩
   · have h := keep_header c hc (o := 0) (n := 24) (by decide) (.inl (by decide)) (.inl (by omega))
     rw [off_zero] at h
     exact (h j hj).trans (old j (by unfold stateBytes; omega))
-  · have h := keep_header c hc (o := 24) (n := 728) (by decide) (.inl (by decide)) (.inl (by omega))
-    exact (h j hj).trans (old.sub (o := 24) (k := 728) (by decide) j hj)
+  · have h := keep_header c hc (o := 24) (n := 776) (by decide) (.inl (by decide)) (.inl (by omega))
+    exact (h j hj).trans (old.sub (o := 24) (k := 776) (by decide) j hj)
   · have hi' : i ≤ s.glued.size := by simpa [staged, Nat.lt_succ_iff] using hi
     by_cases hlt : i < s.glued.size
-    · have h := keep_header c hc (o := 760 + 2576 * i) (n := gluedBytes)
+    · have h := keep_header c hc (o := 808 + 2600 * i) (n := gluedBytes)
         (by simp only [gluedBytes] at *; dsimp [pos] at hpos; omega) (.inr (by omega))
         (.inl (by dsimp [pos, gluedBytes]; omega))
-      have ho := old.sub (o := 760 + 2576 * i) (k := gluedBytes)
+      have ho := old.sub (o := 808 + 2600 * i) (k := gluedBytes)
         (by simp only [gluedBytes] at *; dsimp [pos] at hpos; omega)
       simpa [staged, Array.getElem_push, hlt, gluedOff, gluedBytes] using
         of_same_glued (c.state.glued i hlt) (fun j hj ↦ (h j hj).trans (ho j hj))
     · have he : i = s.glued.size := by omega
       subst i
       simp only [gluedOff, gluedBytes, Array.getElem_push_eq]
-      have hp0 := old.sub (o := pos s + 32) (k := 728) (by omega)
-      have hq0 := old.sub (o := pos s + 760) (k := 1816) (by omega)
-      have hp1 := keep_header c hc (o := pos s + 32) (n := 728) (by omega) (.inr (by omega)) (.inr le_rfl)
-      have hq1 := keep_header c hc (o := pos s + 760) (n := 1816) (by omega) (.inr (by omega)) (.inr (by omega))
-      have hpm : Same m0.dmem d' (off (slot s m0) 32) 728 := by
+      have hp0 := old.sub (o := pos s + 32) (k := 776) (by omega)
+      have hq0 := old.sub (o := pos s + 808) (k := 1792) (by omega)
+      have hp1 := keep_header c hc (o := pos s + 32) (n := 776) (by omega) (.inr (by omega)) (.inr le_rfl)
+      have hq1 := keep_header c hc (o := pos s + 808) (n := 1792) (by omega) (.inr (by omega)) (.inr (by omega))
+      have hpm : Same m0.dmem d' (off (slot s m0) 32) 776 := by
         rw [off_off]; exact fun j hj ↦ (hp1 j hj).trans (hp0 j hj)
-      have hqm : Same m0.dmem d' (off (slot s m0) 760) 1816 := by
+      have hqm : Same m0.dmem d' (off (slot s m0) 808) 1792 := by
         rw [off_off]; exact fun j hj ↦ (hq1 j hj).trans (hq0 j hj)
       obtain ⟨hql, hqn, hqw⟩ := c.queries
       refine ⟨hlam, ?_,
         hf, NativeRustcVm.Layout.BufEWAt.of_same c.point hpm (by decide), hql,
         NativeRustcVm.Layout.WordAt.of_same hqn hqm (by decide),
-        NativeRustcVm.Layout.BytesAt.of_same hqw (hqm.sub (o := 8) (k := 1808) (by decide))
+        NativeRustcVm.Layout.BytesAt.of_same hqw (hqm.sub (o := 8) (k := 1784) (by decide))
           (by dsimp only; rw [NativeRustcVm.length_wordsBytes]; unfold queryCap at hql; omega)⟩
       dsimp only
       have := c.state.alphas.1
@@ -125,12 +125,12 @@ private theorem install (c : Ctx s p qs m0) {d d' : DataMem}
       omega
 
 private theorem slot_alias (b : BitVec 64) (n : Nat) :
-    b + BitVec.ofNat 64 (n * 2576) = off b (760 + 2576 * n) + BitVec.ofInt 64 (-760) := by
-  have hz : (760#64 : BitVec 64) + BitVec.ofInt 64 (-760) = 0#64 := rfl
+    b + BitVec.ofNat 64 (n * 2600) = off b (808 + 2600 * n) + BitVec.ofInt 64 (-808) := by
+  have hz : (808#64 : BitVec 64) + BitVec.ofInt 64 (-808) = 0#64 := rfl
   rw [off, BitVec.ofNat_add, Nat.mul_comm n]
   calc
-    b + BitVec.ofNat 64 (2576 * n) =
-        b + BitVec.ofNat 64 (2576 * n) + ((760#64 : BitVec 64) + BitVec.ofInt 64 (-760)) := by
+    b + BitVec.ofNat 64 (2600 * n) =
+        b + BitVec.ofNat 64 (2600 * n) + ((808#64 : BitVec 64) + BitVec.ofInt 64 (-808)) := by
       rw [hz, BitVec.add_zero]
     _ = _ := by ac_rfl
 
@@ -167,10 +167,10 @@ theorem first (hp : Placed code k)
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hb
     · exact .inl (inRange_add (NativeRustcVm.NoWrap.mono (hwf.noWrap 0 _ _ rfl) (by decide)) (by simp at hlo hhi; omega))
     · exact .inr (.inl (by
-        have hN : NativeRustcVm.NoWrap (pOf m0) 760 := hwf.noWrap 1 (pOf m0) 760 rfl
-        have hj : 752 ≤ j := hlo
-        rw [show j = 752 + (j-752) by omega, ← off_off]
-        exact inRange_add (hN.sub (by decide : 752 + 8 ≤ 760)) (by change j < 752 + 8 at hhi; omega)))
+        have hN : NativeRustcVm.NoWrap (pOf m0) 808 := hwf.noWrap 1 (pOf m0) 808 rfl
+        have hj : 800 ≤ j := hlo
+        rw [show j = 800 + (j-800) by omega, ← off_off]
+        exact inRange_add (hN.sub (by decide : 800 + 8 ≤ 808)) (by change j < 800 + 8 at hhi; omega)))
     · exact .inr (.inr (inRange_add (hwf.noWrap 3 _ _ rfl) (by simp at hlo hhi; omega)))
     · exact .inr (.inr (inRange_add (hwf.noWrap 3 _ _ rfl) (by simp at hlo hhi; omega)))
     · exact .inr (.inr (inRange_add (hwf.noWrap 3 _ _ rfl) (by simp at hlo hhi; omega)))
@@ -180,14 +180,14 @@ theorem first (hp : Placed code k)
   have hrdi : reg mc.data .rdi = loc m0 16 := hm.regs .rdi _ rfl
   have hrsi : reg mc.data .rsi = reg m0 .rsi := by simpa [Sym.eval, E, areas] using hm.regs .rsi _ rfl
   have hrdx : reg mc.data .rdx = reg m0 .rdx := (hm.regs .rdx _ rfl).trans (h.args .rdx (by simp))
-  have hlen := wordAt_write hm (r := 1) (o := 752) (sz := 760) (v := .bin .add .W64 (.reg .r12) (.lit 1)) rfl (by decide) (by decide)
+  have hlen := wordAt_write hm (r := 1) (o := 800) (sz := 808) (v := .bin .add .W64 (.reg .r12) (.lit 1)) rfl (by decide) (by decide)
   have hcount := h.count
   change st.data.regs.get64 .r12 = _ at hcount
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at hlen
   have hr : E.regs .r12 = countW s := hcount
   rw [hr] at hlen
-  have hlen' : WordAt mc.data.dmem (off (pOf m0) 752) (s.glued.size + 1).toUInt64 := by
-    change WordAt mc.data.dmem (off (pOf m0) 752) (UInt64.ofBitVec (BitVec.ofNat 64 (s.glued.size + 1)))
+  have hlen' : WordAt mc.data.dmem (off (pOf m0) 800) (s.glued.size + 1).toUInt64 := by
+    change WordAt mc.data.dmem (off (pOf m0) 800) (UInt64.ofBitVec (BitVec.ofNat 64 (s.glued.size + 1)))
     rw [BitVec.ofNat_add]
     exact hlen
   have hp0 : EWAt st.data.dmem (pOf m0) s.claim :=
@@ -199,7 +199,7 @@ theorem first (hp : Placed code k)
   have hloads := loads (env := E) (r := 2) (o := 0) (x := lam m0) (by simpa [E, areas, off] using hl0)
   have hcl := loads (env := E) (r := 1) (o := 0) (x := s.claim) (by simpa [E, areas, off] using hp0)
   have halpha : E.load 1 24 8 = s.alphas.size.toUInt64.toBitVec := by
-    refine load_ofMachine (n := 760) rfl ?_
+    refine load_ofMachine (n := 808) rfl ?_
     exact NativeRustcVm.Layout.WordAt.of_same c.state.alphas.2.1
       (h.work.sub (o := 24) (k := 8) (by decide)) (by decide)
   have hlu : EWAt mc.data.dmem (slot s m0) (lam m0) := NativeRustcVm.ewAt_iff.mpr ⟨

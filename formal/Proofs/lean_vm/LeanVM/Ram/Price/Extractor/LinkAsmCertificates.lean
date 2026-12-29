@@ -7,10 +7,10 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmWords
 # The deployed shapes' certificate
 
 The body's commitments are a function of `(μ, ρ)` (`commitShapes_skBodyL`). One kernel check
-over the `60` admissible shapes (`16 ≤ μ ≤ 30`, `1 ≤ ρ ≤ 4`, **`shapes_check`**) gives what the
+over the admissible shapes (`Whir.Admissible`, **`shapes_check`**) gives what the
 extractor's bounds read of them (`shapeOK`): the body's roots' rows fit their levels (`rowsOK`),
 their widths and the words' price model fit (`shapesOK`, `wordsCostM ≤ 2^21·2^μ`), the ladder
-fits the levels (`ladderOK`), and the commitments are at most `28` high (`bodyShapes_height_le`).
+fits the levels (`ladderOK`), and the commitments are at most `30` high (`bodyShapes_height_le`).
 Hence, wherever the sizes decode:
 
 * **`wordsGoD_total_le`**: the compiled words cost at most `2^21·2^μ` on the roots the body's
@@ -35,21 +35,21 @@ def bodyShapes (μ ρ : ℕ) : List (ℕ × ℕ) := commitShapes (skCommitStack 
 def shapeOK (μ ρ : ℕ) : Bool :=
   let s := bodyShapes μ ρ
   rowsOK μ ρ 0 s && shapesOK μ ρ 0 s && decide (wordsCostM μ ρ 0 s ≤ 2 ^ 21 * 2 ^ μ) &&
-    (s.all fun p ↦ decide (p.1 ≤ 28)) &&
+    (s.all fun p ↦ decide (p.1 ≤ 30)) &&
     (Whir.ladder μ ρ).all fun cfg ↦ ladderOK μ ρ 0 0 cfg
 
 /-- **The deployed shapes' certificate.** -/
-theorem shapes_check : ((List.range 15).all fun m ↦ (List.range 4).all fun r ↦
+theorem shapes_check : ((List.range 17).all fun m ↦ (List.range 4).all fun r ↦
     shapeOK (m + 16) (r + 1)) = true := by
   decide +kernel
 
-private theorem shapeOK_at {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) : shapeOK μ ρ = true := by
+private theorem shapeOK_at {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) : shapeOK μ ρ = true := by
   have h := shapes_check
   simp only [List.all_eq_true, List.mem_range] at h
   have := h (μ - 16) (by omega) (ρ - 1) (by omega)
   rwa [Nat.sub_add_cancel hμ.1, Nat.sub_add_cancel hρ.1] at this
 
-theorem shapeOK_of_admissible {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
+theorem shapeOK_of_admissible {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
     rowsOK μ ρ 0 (bodyShapes μ ρ) = true ∧ shapesOK μ ρ 0 (bodyShapes μ ρ) = true ∧
       wordsCostM μ ρ 0 (bodyShapes μ ρ) ≤ 2 ^ 21 * 2 ^ μ ∧
       ∀ cfg, Whir.ladder μ ρ = some cfg → ladderOK μ ρ 0 0 cfg = true := by
@@ -60,9 +60,9 @@ theorem shapeOK_of_admissible {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ
   rw [hc] at h4
   simpa [List.all_eq_true] using h4
 
-/-- **The body's commitments' heights**: at most `28`. -/
-theorem bodyShapes_height_le {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
-    ∀ s ∈ bodyShapes μ ρ, s.1 ≤ 28 := by
+/-- **The body's commitments' heights**: at most `30`. -/
+theorem bodyShapes_height_le {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
+    ∀ s ∈ bodyShapes μ ρ, s.1 ≤ 30 := by
   have := shapeOK_at hμ hρ
   simp only [shapeOK, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at this
   exact this.1.2
@@ -70,7 +70,7 @@ theorem bodyShapes_height_le {μ ρ : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hρ 
 /-- The sizes' decoder admits only the deployed shapes. -/
 theorem admissible_bounds {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
     (hd : AS.decSizesL bc h = some (lay, ρ)) :
-    (16 ≤ lay.stackLog ∧ lay.stackLog ≤ 30) ∧ 1 ≤ ρ ∧ ρ ≤ 4 := by
+    (16 ≤ lay.stackLog ∧ lay.stackLog ≤ 32) ∧ 1 ≤ ρ ∧ ρ ≤ 4 := by
   obtain ⟨h1, h2, h3, h4⟩ := admissible_of_decSizesL hd
   exact ⟨⟨h1, h2⟩, h3, h4⟩
 

@@ -19,13 +19,13 @@ stack size and the number of permutation queries. Where the verifier accepts, th
 * the public input: `4`; the queries: their count, then `51` numbers each (a direction and two
   states of `25` lanes);
 * the proof: its length, then its bytes. Every run of the verifier costs at most `leanVmCost`
-  quarters of a query, fewer than `2^16`, its commitments at most `costHeight = 28` high with
-  rows of at most `64` words (`costLE_leanVmProgram`). A scalar is `24` bytes at a cost of at
-  least `1`, a root `32` bytes at a cost of `2`, and an opened position reads at most its row and a digest a level
-  (`openWith_length`, over `Protocol/OpenWithHash.lean`'s byte lemmas), `512 + 32 · 28` bytes at a
-  cost of `4 · 29`: a run reads at most `24` bytes a quarter (`run_consumes`). The verifier accepts
-  only with every byte read (`runProof`): at most `24 · leanVmCost ≤ 2^21` bytes
-  (`proof_length_of_accepts`).
+  quarters of a query, fewer than `2^16`, its commitments at most `costHeight` high with rows of
+  at most `64` words (`costLE_leanVmProgram`). A scalar is `24` bytes at a cost of at least `1`, a
+  root `32` bytes at a cost of `2`, and an opened position reads at most its row and a digest a
+  level (`openWith_length`, over `Protocol/OpenWithHash.lean`'s byte lemmas),
+  `512 + 32 · costHeight` bytes at a cost of `4 · (1 + costHeight)`: a run reads at most `24` bytes
+  a quarter (`run_consumes`). The verifier accepts only with every byte read (`runProof`): at most
+  `24 · leanVmCost ≤ 2^21` bytes (`proof_length_of_accepts`).
 
 The bound holds for the verifier over any permutation in any monad whose support is exact
 (`extractorInput_length_le`), so in the experiment.

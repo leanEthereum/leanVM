@@ -44,12 +44,12 @@ the frame runs fit their frames, consecutively, one value a cell), and `main`'s 
 `KECCAK` writes), on the memory image of its layout and the statement's public input is a run with `RunHyps`,
 within the deployed budget's words and instructions (`Deployed.cnt`), its pops the honest pushes, every node
 exact, its heap hints in its data, its dead values canonical (`Memory.DeadSlot`). The words are at most
-`2^26` at the deployed limits (`Budget.words_le`), so the memory is at most `2^26` words.
+`2^27` at the deployed limits (`Budget.words_le`), so the memory is at most `2^27` words.
 
 `progCost_reT`: when the world's cost of each function is the deployed count of its path
 (`Deployed.pathCountN`) and `__jump_tables` writes `Data.jtEarly` slots, the world's budget of the
 re-chosen run and the jump tables' `SET`s is the deployed count of the run; `steps_le_maxSteps`:
-within a committed size of `2^30`, that budget is within the executor's `maxSteps`.
+within a committed size of `2^32`, that budget is within the executor's `maxSteps`.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -130,10 +130,10 @@ theorem deployedBudget_words_mono {Bvf Bvf' : ℕ → ℕ → ℕ} (u : End.Work
     (g := fun p => Bvf' p.1 p.2) h
   omega
 
-/-- **The deployed budget's words at a node within the deployed limits** are at most `2^26`. -/
+/-- **The deployed budget's words at a node within the deployed limits** are at most `2^27`. -/
 theorem deployed_words_le {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
     (hlim : GuestLimits s w) (hok : ChildrenOk bytecode seed w) :
-    (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ≤ 2 ^ 26 := by
+    (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ≤ 2 ^ 27 := by
   refine (deployedBudget_words_mono (Bvf' := deployedBvAt) (work s w) fun (p : ℕ × ℕ) hp ↦ ?_).trans ?_
   · obtain ⟨ch, hch, rfl⟩ :=
       List.mem_map.mp (show p ∈ w.children.map (childShape bytecode) from hp)
@@ -174,14 +174,14 @@ theorem run_lt {cert : FnId → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert)
     | stuck => simp [Tree.events, Tree.name, Tree.val, hf, hwk] at he
 
 /-- **The guest's honest core run at a compiled world**: for the node relation within the deployed
-limits and the deployed budget within `2^30` committed words, B1's tree of `main` at the cells
+limits and the deployed budget within `2^32` committed words, B1's tree of `main` at the cells
 `cert`, on the memory image of its layout and the statement's public input, has the executor's run
 hypotheses at `W`, is within the deployed budget's words and instructions, pops the honest pushes,
 is exact at every node, has its heap hints in its data or the public input, and its dead values canonical:
 B1's tree with its dead values taken canonical (`Memory.Tree.canon`), which keeps every other property. -/
 theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → ℕ} (hW : GuestWorld W cert) :
     ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-      (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
+      (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 32 →
       ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
         RunHyps W (hdrOf (statementDigest seed s)) T M ∧
         T.total W.fsB ≤ (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ∧
@@ -195,7 +195,7 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
   have hA := hW.agree
   obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ :=
     mainCompletePE_deployed hW.runs (mainExactHyp hW.runs) seed s w hrel hlim hok hbs
-  have h26 : N ≤ 2 ^ 26 := hNb.trans (deployed_words_le hlim hok)
+  have h27 : N ≤ 2 ^ 27 := hNb.trans (deployed_words_le hlim hok)
   set hdr := hdrOf (statementDigest seed s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   have hlow : B1.LowDef (logMem N) (B1.Main.imageOf (logMem N) L hdr).read := fun i hi => by
@@ -227,12 +227,12 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
   have hex : t.Every (ExactAt coreProgram M.read) := Bridge.every_exact_canon hD t0 hex0
   have hdead : t.Every (DeadSlot deadList) := every_deadSlot_canon t0
   clear_value t
-  have hhi := B1.Main.main_hintsIn ((logMem_le_of_le h26 (by norm_num)).trans (by norm_num)) hn hv hb hp hl
+  have hhi := B1.Main.main_hintsIn ((logMem_le_of_le h27 (by norm_num)).trans (by norm_num)) hn hv hb hp hl
   have hblk : t.block Deployed.fs coreProgram.loop = t.block W.fsB coreProgram.loop := block_eq hA hv
   have htotD := ht
   have htot : t.total W.fsB = N := (total_eq hA hv).symm.trans ht
   subst htot
-  have hlog : logMem (t.total W.fsB) ≤ 26 := logMem_le_of_le h26 (by norm_num)
+  have hlog : logMem (t.total W.fsB) ≤ 27 := logMem_le_of_le h27 (by norm_num)
   have ha : ∀ q ∈ t.eqns coreProgram, ∃ i : Fin (2 ^ logMem (t.total W.fsB)),
       q.1 = addressOfIndex i :=
     B1.Main.dischargeAddr (H := W.hdrB) (hdr := hdr) h64 hv hp
@@ -244,7 +244,7 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
     exact (placed_iff hA t _ hv).mp hp
   · rw [hW.core]
     exact (loadsIn_iff hA t _ _ hv).mp hl
-  · have := Nat.pow_lt_pow_right (by norm_num : 1 < 2) (by norm_num : 26 < 28)
+  · have := Nat.pow_lt_pow_right (by norm_num : 1 < 2) (by norm_num : 27 < 28)
     omega
   · have := Nat.pow_le_pow_right (by norm_num : 0 < 2) (twentyThree_le_logMem (t.total W.fsB))
     have := hW.frame
@@ -288,9 +288,9 @@ theorem progCost_reT {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool} (hc
     W.progCost keyed (reT W T ν) op + prologueOps W op = Deployed.cnt T op := by
   rw [progCost_eq hcost hsl, reT, hcore, Deployed.cnt_retemp coreProgram_fresh]
 
-/-- **The instructions within a committed size of `2^30` are within `maxSteps`**: each opcode's
+/-- **The instructions within a committed size of `2^32` are within `maxSteps`**: each opcode's
 count is at most its table's height, and the committed size charges at least `8` words per row. -/
-theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf words c ≤ 2 ^ 30) :
+theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf words c ≤ 2 ^ 32) :
     c .xor + c .mulNative + c .setConstant + c .deref + c .jump + c .keccak ≤
       LeanVM.Prover.Exec.maxSteps := by
   have hp : ∀ op, c op ≤ 2 ^ Nat.clog 2 (c op) := fun op => Nat.le_pow_clog (by norm_num) _
@@ -300,17 +300,17 @@ theorem instrs_le_maxSteps {words : ℕ} {c : Opcode → ℕ} (h : End.sizeOf wo
   have := hp .jump; have := hp .keccak
   have : 1 ≤ 2 ^ guestProgram.logSize := Nat.one_le_two_pow
   dsimp only [End.sizeOf] at h
-  rw [show LeanVM.Prover.Exec.maxSteps = 134217728 by decide]
-  rw [show (2 : ℕ) ^ 30 = 1073741824 by norm_num] at h
+  rw [show LeanVM.Prover.Exec.maxSteps = 536870912 by decide]
+  rw [show (2 : ℕ) ^ 32 = 4294967296 by norm_num] at h
   omega
 
 /-- **The world's budget of the re-chosen run, with the jump tables' `SET`s, is within `maxSteps`**
-when the deployed count of the run is within a budget of committed size at most `2^30`. -/
+when the deployed count of the run is within a budget of committed size at most `2^32`. -/
 theorem steps_le_maxSteps {κ₀ : ℕ} {W : World κ₀} {keyed : FnId → Bool}
     (hcore : W.core = coreProgram)
     (hcost : ∀ f σ op, W.fnCost keyed f σ op = Deployed.pathCountN f σ op)
     (hsl : W.slots.early = Deployed.Data.jtEarly) {b : End.Budget} {u : End.Work} {T : Tree}
-    (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u)
+    (hb : b.size u ≤ 2 ^ 32) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u)
     (ν : ℕ → FnId → Val → V → E) :
     W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
       W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +

@@ -71,7 +71,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {C : CallRel}
     {V : FrameMap} {σ : Val} (hU : UnfoldsV rd C V) (hC : CallRel.Le C (coreProgram.Rel rd))
-    {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
+    {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm32 : m ≤ 32) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
     {placed : ℕ} (hplaced : placed ≤ 2 ^ m) {S : KeccakState}
     (ht : PtrOf rd (σ (.n 1977)) S) (h114 : σ (.n 114) = Whir.rateSel lir)
     (h337 : σ (.n 337) = gen ^ placed) (hz331 : (σ (.n 331)).limb 2 = 0)
@@ -83,7 +83,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
-    have hA : Whir.openArms = 11 := rfl
+    have hA : Whir.openArms = 13 := rfl
     have hM : Whir.minOpenLog = 20 := rfl
     rw [Whir.openNames, List.getD_eq_getElem _ _ (by
       simp only [List.length_map, List.length_range]; omega)]
@@ -91,17 +91,17 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     rfl
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
-  refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm30 hl1 hl4 hplaced _
+  refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm32 hl1 hl4 hplaced _
     (σ (.n 1977)) S (σ (.n 1976)) (σ (.n 331)) (σ (.n 334)) (σ (.n 585)) (σ (.n 1979)) (σ (.n 4))
     _ fn _ ht (digestScalars_digestOfScalars _ hz331 hz334).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
   rw [hpar, vsOsArgs_eq, h114, h337]
 
 /-- Every admissible ladder has a level. -/
-theorem ladder_cons_all : ∀ μ < 31, ∀ r < 5, 20 ≤ μ → 1 ≤ r →
+theorem ladder_cons_all : ∀ μ < 33, ∀ r < 5, 20 ≤ μ → 1 ≤ r →
     ((Whir.ladder μ r).map List.isEmpty) = some false := by
   decide +kernel
 
-theorem cfg_cons {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem cfg_cons {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 32) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ∃ level rest, Whir.ladder μ r = some (level :: rest) := by
   have h := ladder_cons_all μ (by omega) r (by omega) h1 h3
   rcases e : Whir.ladder μ r with _ | _ | ⟨level, rest⟩
@@ -421,7 +421,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     rw [List.length_take] at e2
     omega
   have hτ9 : 9 ≤ τ := tau_ge F.hrowsL
-  have hτ28 : τ ≤ 28 := by have := F.hτ24; omega
+  have hτ28 : τ ≤ 28 := by have := F.hτ25; omega
   -- the point-copy loop: the table's point, cut to `τ`, at `rho`
   have hrho : ReadsAt rd (σ (.n 574)) (chis.take τ) := by
     have hne : σ (.n 576) ≠ 0 := by
@@ -471,14 +471,14 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     vsLamT_holds F.hpad hc839 F.hcl F.hpool F.hcew F.hpiv F.hv hb
   -- the tail
   obtain ⟨hrets, ha1977, h1979, hopen, hterm, hd1, hd2, hd3⟩ :=
-    vsTailT_holds F.hst20 F.hst30 F.h341 hb
+    vsTailT_holds F.hst20 F.hst32 F.h341 hb
   -- the opening
   have hplaced : Tables.stackTotal (columnKappas F.logMem 19 (Tables.tableHeightsOf F.rowsN)) ≤
       2 ^ lay.stackLog := by
     rw [stackLog_eq hbl']
     exact le_pow_of_log2Ceil (le_max_right _ _)
   obtain ⟨w, s8, roots', hxsW, hW, hwL, hagW, pt, pt1, hretW, hptR, hpt1R⟩ :=
-    vs_dispatch hos hκ hκw L hrd hU hLe F.hst20 F.hst30 F.hl1 F.hl4 hplaced
+    vs_dispatch hos hκ hκw L hrd hU hLe F.hst20 F.hst32 F.hl1 F.hl4 hplaced
       (addrT_stateAt (by simp) ha1977 hr1363).ptrOf
       (by rw [F.h114, Whir.rateSel, gen_pow_eq_ofK]) F.h337 F.hz331 F.hz334
       (by rw [h1979]; exact winTabs_of_expWinTab hwin)
@@ -497,7 +497,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   have hacc := hTacc lay F.bus F.claims (σ (.n 1378)) point
     (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) F.z w.point (by
       refine ⟨F.hctx, F.hP, F.hKB, layoutOf_placements hbl' _ _,
-        layoutOf_stackLog hbl' _ _, F.hst30, F.hm1, by show F.logMem ≤ 32; have := F.hm30; omega,
+        layoutOf_stackLog hbl' _ _, F.hst32, F.hm1, by show F.logMem ≤ 32; have := F.hm30; omega,
         by rw [hbusL]; omega, hHL, fun x hx ↦ by have := F.hh31 x hx; omega,
         F.h120, F.h571, F.hkb, gTabs_of_exp hexp, rfl, hptL', hzv, hcoL, hct, hwL,
         ?_, ?_, F.hzL, F.hz, F.h339⟩
@@ -545,8 +545,8 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     rw [hlam]; rfl
   have h8 := runsWith_stacked (m := lay.stackLog) (lir := F.lir) (by rw [hcl8]; decide) hsq hW' hAcc
   -- the runs
-  obtain ⟨level, rest, hcfg⟩ := cfg_cons F.hst20 F.hst30 F.hl1 F.hl4
-  have h1 := readSizes_runsTo hbl' F.hm1 F.hm30 F.hrowsL F.hh31 F.hl1 F.hl4 F.hst30
+  obtain ⟨level, rest, hcfg⟩ := cfg_cons F.hst20 F.hst32 F.hl1 F.hl4
+  have h1 := readSizes_runsTo hbl' F.hm1 F.hm30 F.hrowsL F.hh31 F.hl1 F.hl4 F.hst32
     (⟨keccakF1600 (seedInput F.iv F.pi), []⟩ : Fs)
   rw [← F.hwords] at h1
   obtain ⟨st', hacc', hst'⟩ := deferred_accepts (c := ⟨F.bus.bytecodePoint, σ (.n 568)⟩)
@@ -555,8 +555,9 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   -- the decoded proof
   have hidx : dispatchIdx (σ (.n 341)) = lay.stackLog - Whir.minOpenLog :=
     dispatchIdx_eq (by
-      have h30 : lay.stackLog ≤ 30 := F.hst30
+      have h32 : lay.stackLog ≤ 32 := F.hst32
       have : Whir.minOpenLog = 20 := rfl
+      have : Whir.ligNSizes = 13 := rfl
       omega)
       (by rw [F.h341, gen_pow_eq_ofK])
   have hrate : rateOf (σ (.n 114)) = F.lir := by

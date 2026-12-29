@@ -27,7 +27,7 @@ theorem staged_same {d d' : MachineData} (c : Ctx s p qs m0)
     (hs : Same d.dmem d'.dmem (pOf m0) stateBytes) : WhirStateAt d'.dmem (pOf m0) (staged s p qs m0) :=
   state_of_same_prefix h (fun j hj ↦ hs j (by
     have hb := c.pos_bound
-    have he : pos (staged s p qs m0) = pos s + 2576 := by simp [pos, Nat.mul_add]; omega
+    have he : pos (staged s p qs m0) = pos s + 2600 := by simp [pos, Nat.mul_add]; omega
     omega))
 
 structure H1 (s : WhirStateW) (m0 d : MachineData) : Prop where
@@ -57,21 +57,21 @@ set_option linter.concreteInstances false in
 theorem head (hp : Placed code k) (c : Ctx s p qs m0) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b1Offset) ∧ H1 s m0 st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
-  let E := frameEnv m0 m0 112 [(pOf m0, 760)]
+  let E := frameEnv m0 m0 112 [(pOf m0, 808)]
   have wf : E.WF := c.frame (fun _ h ↦ h) (by
     intro x hx
     rw [List.mem_singleton] at hx
     subst x
-    simpa [off] using WhirIn.sub (o := 0) (n := 760) c.stateIn (by decide)) (by simp)
+    simpa [off] using WhirIn.sub (o := 0) (n := 808) c.stateIn (by decide)) (by simp)
   have hm : Match E t0 m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, by simp [Sym.eval], trivial⟩ trivial trivial trivial
-  have hw : E.load 1 752 8 = countW s := load_ofMachine (n := 760) rfl c.state.glued_len
+  have hw : E.load 1 800 8 = countW s := load_ofMachine (n := 808) rfl c.state.glued_len
   have hcount : (countW s).toNat = s.glued.size := by
     have := c.room
     simp only [gluedCap] at this
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hb : (SBool.and (SBool.cmp .ult .W64 (.load 1 752 8) (.lit 4)).not
-      (SBool.cmp .eq .W64 (.load 1 752 8) (.lit 4)).not).eval E = false := by
+  have hb : (SBool.and (SBool.cmp .ult .W64 (.load 1 800 8) (.lit 5)).not
+      (SBool.cmp .eq .W64 (.load 1 800 8) (.lit 5)).not).eval E = false := by
     apply bounded_above (by decide)
     simp only [Sym.eval, hw, hcount]
     have := c.room

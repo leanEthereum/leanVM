@@ -51,8 +51,8 @@ private theorem small_frame : 96 ≤ foldRoundsStack := by unfold foldRoundsStac
 variable [Host]
 private theorem tail_bound (pre : FoldRoundsPre a s w m) :
     32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ stateBytes := by
-  have h : w.alphas.size + m.regs.X1.toNat ≤ 30 := pre.2.2.2.1
-  show 32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ 13640
+  have h : w.alphas.size + m.regs.X1.toNat ≤ 32 := pre.2.2.2.1
+  show 32 + 24 * w.alphas.size + 24 * m.regs.X1.toNat ≤ 16408
   omega
 
 private theorem keepFrame (pre : FoldRoundsPre a s w m) {st st' : MachineData}

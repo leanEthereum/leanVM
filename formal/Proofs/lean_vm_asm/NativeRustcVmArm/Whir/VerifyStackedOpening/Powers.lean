@@ -116,9 +116,9 @@ theorem cnt_bounds (hcs : cs.size ≤ 160) : 2 ≤ cntOf layout cs ∧ cntOf lay
 /-- Powers and their count are unchanged by a write to the frame or below it. -/
 theorem Batch.keep {st st' : MachineData} (hb : Batch a s layout cs m0 st)
     (h : Parts a s layout target coefficients point slices cs z value m0) (hf' : VFr m0 st')
-    {N' : Nat} (hle : 560 + N' ≤ verifyStackedOpeningStack)
+    {N' : Nat} (hle : 608 + N' ≤ verifyStackedOpeningStack)
     (hs : SameOutside st.dmem st'.dmem fun q ↦ InRange (stackBelow st N') N' q ∨
-      InRange (base m0 560) 560 q) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem) :
+      InRange (base m0 608) 608 q) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem) :
     Batch a s layout cs m0 st' := by
   have hbnd := cnt_bounds (layout := layout) h.cl.len_le
   have hscb : scalesBytes = 3896 := rfl
@@ -128,7 +128,7 @@ theorem Batch.keep {st st' : MachineData} (hb : Batch a s layout cs m0 st)
       have hN := h.hN
       have hn : NoWrap (stackBelow st N') N' := by
         rw [stackBelow_eq hb.fr.sp (by omega)]
-        exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 560 + N') (by omega)) (by omega)
+        exact NativeRustcVm.NoWrap.mono (base_noWrap (m0 := m0) (F := 608 + N') (by omega)) (by omega)
       exact ⟨fun ht ↦ NativeRustcVm.Apart.not_inRange htok.1 h.ts.footprint.1.2 hn ht hq,
         fun hd ↦ NativeRustcVm.Apart.not_inRange htok.2.1 h.ts.footprint.2.1.2 hn hd hq⟩
     · exact h.frame_not_t hq
@@ -171,12 +171,12 @@ theorem Common.same {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf
 /-- Keep the batching inputs through a multiplication in scratch. -/
 theorem Common.call (h : Parts a s layout target coefficients point slices cs z value m0)
     {st st' : MachineData} (hc : Common a s layout cs m0 st) (hf' : VFr m0 st') {o : Nat}
-    (ho : o + 24 ≤ 560) (hoa : 56 ≤ o)
+    (ho : o + 24 ≤ 608) (hoa : 56 ≤ o)
     (hs : SameOutside st.dmem st'.dmem (fun q ↦ InRange (stackBelow st ewMulStack) ewMulStack q ∨
       InRange (loc m0 o) 24 q)) (hk : NativeRustcVm.Transcript.Keeps st.dmem st'.dmem)
     (hcs : ∀ r, calleeSaved r = true → st'.regs.getXReg r = st.regs.getXReg r) :
     Common a s layout cs m0 st' := by
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   refine hc.keep (hc.toBatch.keep h hf' hle (NativeRustcVm.SameOutside.mono hs fun _ hq ↦
     hq.elim .inl (fun hq ↦ .inr (NativeRustcVm.InRange.of_sub hq (base_noWrap (by have := h.hS; omega)) ho))) hk)
     (fun p v hp ↦ ?_) (fun r hr ↦ hcs _ (by

@@ -684,13 +684,14 @@ fn native_abi_commits_opens_and_verifies_leanpcs() {
         assert_eq!(statement(&claims, &mut buffer), OK);
         assert_eq!(hex(&take(buffer)), S12);
         let mut buffer = LpqBuffer::default();
-        for (count, claims) in [(0, vec![]), (17, prefixed(&claim).repeat(17))] {
+        let max = lean_pq::leanpcs::MAX_CLAIMS_PER_STATEMENT;
+        for (count, claims) in [(0, vec![]), (max + 1, prefixed(&claim).repeat(max + 1))] {
             assert_error(
                 statement(&claims, &mut buffer),
                 &lean_pq::Error::LeanpcsClaimCount { count }.to_string(),
             );
         }
-        assert_eq!(statement(&prefixed(&claim).repeat(16), &mut buffer), OK);
+        assert_eq!(statement(&prefixed(&claim).repeat(max), &mut buffer), OK);
         assert_eq!(take(buffer).len(), 40);
         let mut buffer = LpqBuffer::default();
         // A length that runs past the end, and a length cut short.
@@ -830,11 +831,15 @@ fn native_abi_aggregates_leanpcs_opening_proofs() {
             "leanPCS opening proof 2 does not verify",
         );
 
-        // The limit: 16 claims in the statement.
-        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&[(&c1, &o1); 17]);
+        // One claim more than a statement takes.
+        let max = lean_pq::leanpcs::MAX_CLAIMS_PER_STATEMENT;
+        let leanpcs_opening_proofs = leanpcs_opening_proof_list(&vec![(&c1[..], &o1[..]); max + 1]);
         assert_error(
             create(&[], &leanpcs_opening_proofs, &mut rejected),
-            "a leanPCS statement takes 1 to 16 claims, got 17",
+            &format!(
+                "a leanPCS statement takes 1 to {max} claims, got {}",
+                max + 1
+            ),
         );
 
         // A buffer that ends early, a forged length, a claim without its opening proof, and bytes that

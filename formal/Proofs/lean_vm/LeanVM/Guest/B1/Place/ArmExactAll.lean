@@ -9,6 +9,7 @@ module
 
 import LeanVM.Guest.B1.Place.ArmOkA
 import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmOkC
 import LeanVM.Guest.B1.Place.ArmFree0
 import LeanVM.Guest.B1.Place.ArmFree1
 import LeanVM.Guest.B1.Place.ArmFree2
@@ -27,7 +28,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The arms, exact at every node
 
-`armExact_all`: the arm of `μ` passes `armExactOk` (`ArmOkA`, `ArmOkB`), and every root its callees exact for free
+`armExact_all`: the arm of `μ` passes `armExactOk` (`ArmOkA` to `ArmOkC`), and every root its callees exact for free
 or `armExactS` (`exRootsOk`, `ArmFree0` to `ArmFree5`). `flatNodeT_every`: so a valid tree of
 it satisfying `FlatNodeT` is exact at every node, given that each entered `armExactS` callee's predicate (its
 `is_zero`, `level_positions`) gives `Every` exact on its valid trees; every other callee is exact
@@ -45,7 +46,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 theorem exRootsOk : ExRootsOk := exRootsOk_of armFreeE0 armFreeE1 armFreeE2 armFreeE3 armFreeE4 armFreeE5
 
 /-- **The arm of `μ` passes the exactness check.** -/
-theorem armExact_all {μ : ℕ} (hm : μ - minOpenLog < 11) : ∃ j, armExactOk (openName μ) j = true := by
+theorem armExact_all {μ : ℕ} (hm : μ - minOpenLog < 13) : ∃ j, armExactOk (openName μ) j = true := by
   rw [openName_eq hm]
   generalize μ - minOpenLog = m at hm
   interval_cases m
@@ -60,11 +61,13 @@ theorem armExact_all {μ : ℕ} (hm : μ - minOpenLog < 11) : ∃ j, armExactOk 
   · exact ⟨_, armOk8.1⟩
   · exact ⟨_, armOk9.1⟩
   · exact ⟨_, armOk10.1⟩
+  · exact ⟨_, armOk11.1⟩
+  · exact ⟨_, armOk12.1⟩
 
 /-- **A valid arm node of `FlatNodeT` is exact at every node** when its window hints are exact at the valuations
 `Q` admits, its predicates cover its calls and each entered `armExactS` callee's predicate gives `Every` exact on its
 valid trees. -/
-theorem flatNodeT_every {μ : ℕ} (hm : μ - minOpenLog < 11) {fn : Fn} {pre : List Stmt} {Q : Val → Prop}
+theorem flatNodeT_every {μ : ℕ} (hm : μ - minOpenLog < 13) {fn : Fn} {pre : List Stmt} {Q : Val → Prop}
     {Ts : Val → Reader → List (Memory.Tree → Prop)} {rd : Reader} {t : Memory.Tree} {args rets : List E}
     (hf : coreProgram.find? (openName μ) = some fn) (h : FlatNodeT (openName μ) fn pre Q Ts rd t)
     (hv : t.Valid coreProgram rd args rets)

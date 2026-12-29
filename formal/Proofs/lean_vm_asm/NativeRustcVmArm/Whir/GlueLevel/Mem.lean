@@ -74,8 +74,8 @@ theorem gluedAt_of_agree {q : BitVec 64} {g : GluedClaimW}
   obtain ⟨hl, hbound, hf, hp, hq⟩ := hg
   exact ⟨ewAt_of_agree h (by decide) hl, hbound,
     wordAt_of_agree (hs 24 8 (by decide)) le_rfl hf,
-    bufEWAt_of_agree (hs 32 728 (by decide)) (by decide) hp,
-    bufWordsAt_of_agree (hs 760 1816 (by decide)) (by decide) hq⟩
+    bufEWAt_of_agree (hs 32 776 (by decide)) (by decide) hp,
+    bufWordsAt_of_agree (hs 808 1792 (by decide)) (by decide) hq⟩
 
 /-! ## Agreements -/
 

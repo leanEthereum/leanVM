@@ -5,7 +5,7 @@ public import Bridge.NativeRustcVmArm.Code.Vm.FinalLevel
 public meta import Bridge.NativeRustcVmArm.Code.Vm.FinalLevel
 public meta import NativeRustcVmArm.Whir.Common
 
-/-! Symbolic blocks of `final_level`. The local frame is 2256 bytes; the incoming
+/-! Symbolic blocks of `final_level`. The local frame is 2336 bytes; the incoming
 workspace argument at its end is read before any write to the workspace. -/
 
 namespace NativeRustcVmArm.Whir.FinalLevel
@@ -14,8 +14,8 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.FinalLevel
 
 @[expose] public section
 
-abbrev frameBytes : Nat := 2256
-abbrev savedOff : Nat := 2160
+abbrev frameBytes : Nat := 2336
+abbrev savedOff : Nat := 2240
 
 def entryS : SState := init [(frameBytes, true)] (.ptr 0 frameBytes)
 def fS : SState := init [(frameBytes, true)] (.ptr 0 0)
@@ -37,7 +37,7 @@ sym_block run_b5 := exec b5 fS
 sym_block run_b6 := exec b6 fS
 sym_block run_b7 := exec b7 argS
 sym_block run_b8 := exec b8 fS
-sym_block run_b9 := exec b9 (wS 13648)
+sym_block run_b9 := exec b9 (wS 16416)
 sym_block run_b10 := exec b10 fS
 sym_block run_b11 := exec b11 fS
 sym_block run_b12 := exec b12 (wS 32)
@@ -58,7 +58,7 @@ sym_block run_b26 := exec b26 fS
 sym_block run_b27 := exec b27 fS
 sym_block run_b28 := exec b28 fS
 sym_block run_b29 := exec b29 fS
-sym_block run_b30 := exec b30 (wS 760)
+sym_block run_b30 := exec b30 (wS 808)
 sym_block run_b31 := exec b31 fS
 sym_block run_b32 := exec b32 gS
 sym_block run_b33 := exec b33 fS

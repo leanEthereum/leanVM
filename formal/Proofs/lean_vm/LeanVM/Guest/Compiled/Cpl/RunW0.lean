@@ -275,7 +275,7 @@ theorem slots_early : W0.slots.early = Deployed.Data.jtEarly := slotsG_early_jt
 /-- **The guest's honest core run at `W0`** (`Budget.guest_run_hyps`). -/
 theorem guest_run_hyps_W0 :
     ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-      (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
+      (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 32 →
       ∃ (T : Tree) (M : MemoryImage (logMem (T.total W0.fsB))),
         Complete.RunHyps W0 (hdrOf (statementDigest seed s)) T M ∧
         T.total W0.fsB ≤ (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) ∧
@@ -292,8 +292,8 @@ theorem progCost_reT_W0 (T : Tree) (ν : ℕ → FnId → Val → V → E) (op :
     W0.progCost keyedG (Complete.reT W0 T ν) op + Complete.prologueOps W0 op = Deployed.cnt T op :=
   Budget.progCost_reT W0_core fnCost_eq slots_early T ν op
 
-/-- **`W0`'s budget of the re-chosen run is within `maxSteps`**, within a committed size of `2^30`. -/
-theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.size u ≤ 2 ^ 30)
+/-- **`W0`'s budget of the re-chosen run is within `maxSteps`**, within a committed size of `2^32`. -/
+theorem steps_le_maxSteps_W0 {b : End.Budget} {u : End.Work} {T : Tree} (hb : b.size u ≤ 2 ^ 32)
     (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) (ν : ℕ → FnId → Val → V → E) :
     W0.progCost keyedG (Complete.reT W0 T ν) .xor + W0.progCost keyedG (Complete.reT W0 T ν) .mulNative +
       W0.progCost keyedG (Complete.reT W0 T ν) .setConstant +

@@ -25,7 +25,7 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 * `rsRows_totalLe_fs`: each `rs_eq_rows__L{r}`, `r < 8`, within `1489` words (their certificates);
 * `l14_totalLeOn_fs`: `ring_switch_target_loop0` from `1` (to its constant end `g^8`) within `3204`
   (`8 · 356 + 356`);
-* `cs_fs_le`: each `column_selector__L{κ}`, `κ < 31`, within `157` words, its frame
+* `cs_fs_le`: each `column_selector__L{κ}`, `κ < 32`, within `157` words, its frame
   at most `157` (its certificate is its frame);
 * `rs_bound_fs`: `rs_eq_run` on `c ≤ 34` coordinates within `8529`
   (`56 + (27 + 4 · 1643) + 1489 + 384`), as `RsBound`, what
@@ -133,13 +133,13 @@ theorem certLe_spec {B : ℕ} {c : Cert} (h : certLe B c = true) :
 
 /-- The column selectors: core functions `idx% «column_selector__L0» + κ`, constant words
 certificates within `157`, frames within `157`. -/
-theorem cs_ok : (List.range 31).all (fun κ =>
+theorem cs_ok : (List.range 32).all (fun κ =>
     decide ((coreProgram[idx% «column_selector__L0» + κ]?).map Fn.id = some (Tables.lName columnSelectorS κ)) &&
       certLe 157 (Data.wcertJ (idx% «column_selector__L0» + κ)) &&
       decide (wfsJ (idx% «column_selector__L0» + κ) ≤ 157)) = true := by
   decide +kernel
 
-theorem cs_facts {κ : ℕ} (hκ : κ < 31) :
+theorem cs_facts {κ : ℕ} (hκ : κ < 32) :
     (coreProgram[idx% «column_selector__L0» + κ]?).map Fn.id = some (Tables.lName columnSelectorS κ) ∧
       certLe 157 (Data.wcertJ (idx% «column_selector__L0» + κ)) = true ∧
       wfsJ (idx% «column_selector__L0» + κ) ≤ 157 := by
@@ -148,7 +148,7 @@ theorem cs_facts {κ : ℕ} (hκ : κ < 31) :
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 /-- **Each `column_selector__L{κ}`'s frame at most `157` words.** -/
-theorem cs_fs_le : ∀ κ < 31, Deployed.fs (Tables.lName columnSelectorS κ) ≤ 157 := by
+theorem cs_fs_le : ∀ κ < 32, Deployed.fs (Tables.lName columnSelectorS κ) ≤ 157 := by
   intro κ hκ
   obtain ⟨hname, -, hF⟩ := cs_facts hκ
   rw [fsB_idx hname]

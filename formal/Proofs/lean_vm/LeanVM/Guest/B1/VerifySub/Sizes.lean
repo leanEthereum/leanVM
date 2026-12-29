@@ -165,7 +165,7 @@ theorem buildLayout_eq {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {log
   have hc : busBits ≤ 23 ∧ 1 ≤ logMem ∧ logMem ≤ 30 ∧ rowsN.all (· ≤ 2 ^ 30) ∧
       23 - busBits ≤ 30 ∧ rowsN.length = tables.length :=
     ⟨by decide, hlm1, h30, by simpa using hrows, by decide, by rw [hlen]; rfl⟩
-  unfold buildLayout minLogMem maxLogMem
+  unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode
   rw [hls]
   simp only [hc, and_self, ↓reduceIte]
   unfold Tables.layoutOf Tables.tableHeightsOf
@@ -190,7 +190,7 @@ layout
 theorem readSizes_runsTo {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {logMem lir : ℕ}
     {rowsN : List ℕ} (hlm1 : 1 ≤ logMem) (h30 : logMem ≤ 30) (hlen : rowsN.length = Tables.nTables)
     (hh : ∀ h ∈ Tables.tableHeightsOf rowsN, h < 31) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
-    (hst : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 30) (s : Fs) :
+    (hst : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 32) (s : Fs) :
     RunsTo (readAnnouncedSizes bytecode) s (eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir])
       (Tables.layoutOf bytecode logMem rowsN, lir)
       (s.absorbAll (eOfNat logMem :: rowsN.map eOfNat ++ [eOfNat lir]) dsObserve) := by

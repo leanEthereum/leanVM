@@ -102,7 +102,7 @@ theorem scratch_not_t [Labels] (hpre : VerifyLayerPre a s c m) {q : BitVec 64}
   refine ⟨?_, NativeRustcVm.Apart.not_inRange hta g.hs ha hq⟩
   have hh := g.htsc
   have hq' := (Sym.inRange_iff g.hs).mp hq
-  change ¬InRange (tA m) 728 q
+  change ¬InRange (tA m) 784 q
   rw [Sym.inRange_iff g.ht]
   omega
 

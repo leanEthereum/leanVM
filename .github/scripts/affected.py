@@ -65,11 +65,11 @@ RULES = [
     (r"formal/.*\.md", NONE, None),
     # What the compiled guest the Rust loads is compiled from (`crates/aggregation/guest_sources.rs`): the Lean
     # guest, its language, the Lean back end, `cli/CompileGuest.lean` and what they import, and `compile-guest`. The
-    # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
-    # `whir_table` too.
+    # statement's bytecode is exported from it, and `crates/verifier`'s test `whir_table` reads
+    # `Protocol/Whir/Params/Deployed.lean` too.
     (r"formal/(?P<project>Proofs/lean_vm)/(cli/CompileGuest\.lean|scripts/compile-guest"
      r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
-     r"|LeanVM/(Cli/(Generate|Names)|Generated|GetElemDecide)\.lean)",
+     r"|LeanVM/(Cli/(Generate|Names)|Generated|GetElemDecide|Protocol/Whir/Params/Deployed)\.lean)",
      RUST_READERS, "project"),
     (r"formal/(?P<project>Proofs/common)/Common/(FieldBridgeK|FieldLaws|FieldModulus|KBits)\.lean", RUST_READERS,
      "project"),

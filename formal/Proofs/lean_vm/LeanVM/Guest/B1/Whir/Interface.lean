@@ -21,7 +21,7 @@ fold rounds (each level's `sumcheck`), each non-final level's commitment, out-of
 grind and `λ`, the final level's polynomial and its query checks, and the closing sumcheck. The terminal's check
 `(inner + evaluateBasis point) · residual = claim` is `check_opening_terminal`'s, which evaluates
 the transparent weight `evaluateBasis`. It has `openArms` specializations `open_stacked__L{m}`, one
-per stack log `μ = minOpenLog + m ≤ 30`, each reading its size's rows of the `LIG_*` tables at
+per stack log `μ = minOpenLog + m ≤ 32`, each reading its size's rows of the `LIG_*` tables at
 compile time; the rate `1 ≤ r ≤ 4` is its first argument `rateSel r = g^(r - 1)`, which each
 level's `match` on the rate dispatches into helpers specialized on the rate's shapes.
 

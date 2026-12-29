@@ -30,7 +30,7 @@ log-height is `max(log2_ceil(rows), floor)`, the floor `0` but for `KECCAK`'s `9
 `Sizes.Admissible prog s` is the part of the verifier's checks on sizes (`build_layout`,
 `crates/verifier/src/layout.rs`, and `lib.rs`): the memory window `[minLogMem, maxLogMem]`
 (`MIN_LOG_MEMORY`, `MAX_LOG_MEMORY`), the row cap `2^maxLogRows` (`MAX_TABLE_LOG`), and the stacked
-size `leanIsaμ prog s ≤ maxMu` (`MAX_STACKED_LOG`; its floor holds by construction). `validRate` is the WHIR rate check, read off the same
+size `leanIsaμ prog s ≤ Whir.maxLogStack` (`MAX_STACKED_LOG`; its floor holds by construction). `validRate` is the WHIR rate check, read off the same
 announcement and used by the commitment, not by the instance.
 
 **The tables.** Nine, in the order of the Rust's global columns (`crates/verifier/src/layout.rs`):
@@ -355,9 +355,6 @@ def blocks : Blocks where
 /-- The minimum stacked size, `MIN_MU` (`pcs.rs`). -/
 def minMu : ℕ := 16
 
-/-- The maximum stacked size, `MAX_STACKED_LOG` (`crates/verifier/src/layout.rs`). -/
-def maxMu : ℕ := 30
-
 /-- The stack's number of variables: the blocks' total, rounded up to a power of two, at least
 `2 ^ MIN_MU` (`stack`, `crates/verifier/src/layout.rs`). -/
 def leanIsaμ : ℕ := max (Nat.clog 2 (blocks prog s).total) minMu
@@ -620,7 +617,7 @@ and the stacked size's cap. The bytecode cap is `Program`'s by type, and the sta
 holds by construction (`leanIsaμ`). -/
 def Sizes.Admissible (prog : LeanIsaProgram) (s : Sizes) : Prop :=
   minLogMem ≤ s.logMem ∧ s.logMem ≤ maxLogMem ∧ (∀ j, s.rows j ≤ 2 ^ maxLogRows) ∧
-    leanIsaμ prog s ≤ maxMu
+    leanIsaμ prog s ≤ Whir.maxLogStack
 
 instance (prog : LeanIsaProgram) (s : Sizes) : Decidable (s.Admissible prog) :=
   inferInstanceAs (Decidable (_ ∧ _))

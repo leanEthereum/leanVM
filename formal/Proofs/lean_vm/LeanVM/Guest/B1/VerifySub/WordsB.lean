@@ -37,9 +37,10 @@ open LeanVM.Core.Memory LeanVM.Guest.Memory
 
 /-! ## The statically bounded callees -/
 
-/-- `squeeze_point_from`'s arms, by the stack log `20 .. 30`. -/
+/-- `squeeze_point_from`'s arms, by the stack log `20 .. 32`. -/
 def squeezeNames : List FnId :=
-  [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22», fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25», fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28», fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»]
+  [fn_idx% «squeeze_point_from__L20», fn_idx% «squeeze_point_from__L21», fn_idx% «squeeze_point_from__L22», fn_idx% «squeeze_point_from__L23», fn_idx% «squeeze_point_from__L24», fn_idx% «squeeze_point_from__L25», fn_idx% «squeeze_point_from__L26», fn_idx% «squeeze_point_from__L27», fn_idx% «squeeze_point_from__L28», fn_idx% «squeeze_point_from__L29», fn_idx% «squeeze_point_from__L30»,
+    fn_idx% «squeeze_point_from__L31», fn_idx% «squeeze_point_from__L32»]
 
 /-- **`verify_sub`'s statically bounded callees** but `g_power_of_word`, `log2_ceil_in_the_exponent`
 and `certify_placement`: `keccak_claims` and the `squeeze_point_from` dispatch's arms. -/
@@ -83,7 +84,7 @@ structure VsWords (fs : FnId → ℕ) : Type where
   hEqc : TotalLe coreProgram fs fn_idx% «eq_prefix_chain» fun _ ↦ Beqc
   hL15 : TotalLeOn coreProgram fs fn_idx% «check_opening_terminal_loop0» LoopPre
     fun a ↦ logG (a.getD 1 0) * K15 + fs fn_idx% «check_opening_terminal_loop0»
-  hCsF : ∀ κ' < 31, fs (Tables.lName columnSelectorS κ') ≤ Bcs
+  hCsF : ∀ κ' < 32, fs (Tables.lName columnSelectorS κ') ≤ Bcs
   hrs : RsBound fs Brs
   ωv : Opcode → FnId → ℕ
   vtW : Tables.VtWeights ωv
@@ -94,7 +95,7 @@ structure VsWords (fs : FnId → ℕ) : Type where
   Wrsw : Opcode → ℕ
   hEqcW : ∀ op, WeightLe coreProgram (ωv op) fn_idx% «eq_prefix_chain» fun _ ↦ Weqc op
   hStW : ∀ op, WeightLe coreProgram (ωv op) fn_idx% «selector_tables» fun _ ↦ Wst op
-  hCsW : ∀ op, ∀ κ' < 31, WeightLe coreProgram (ωv op) (Tables.lName columnSelectorS κ')
+  hCsW : ∀ op, ∀ κ' < 32, WeightLe coreProgram (ωv op) (Tables.lName columnSelectorS κ')
     fun _ ↦ Wcs op
   h15W : ∀ op (rd : Reader) (t : Tree) (args rets : List E),
       t.name = fn_idx% «check_opening_terminal_loop0» →

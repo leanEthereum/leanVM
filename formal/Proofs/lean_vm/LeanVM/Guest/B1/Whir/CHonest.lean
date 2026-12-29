@@ -525,7 +525,7 @@ theorem bodyFacts (fs0 gt cur tabs sq : E) :
       [rateSel r, fs0, target, (digestHalves root).1, (digestHalves root).2, gt, cur, tabs, sq] xs
       ((cfg.head?.map (·.fold)).getD 0) w := by
   have hy := hR.yr
-  have hm : μ - minOpenLog < 11 := hR.m11
+  have hm : μ - minOpenLog < 13 := hR.m13
   have hr4 : r - 1 < 4 := hR.r4
   refine ⟨⟨bodyStatic_all _ _ hm hr4, honStatic_all _ _ hm hr4, honNames_all _ _ hm hr4, hR.len,
     fun l hl ↦ hR.step hl, fun l hl ↦ hR.ix (by have h : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := hl; omega), fun l hl ↦ hR.mid hl, hR.last, hR.fin, hR.alphas, fun l hl ↦ (hR.recs l hl).1,
@@ -563,7 +563,7 @@ theorem lanesH (h20 : minOpenLog ≤ μ) {placed : ℕ} (hlo : 2 ^ (μ - 1) < pl
         (laneE (osCfgR (μ - minOpenLog) (r - 1)) placed) (laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ) ∧
       laneE (osCfgR (μ - minOpenLog) (r - 1)) placed < 2 ^ 36 ∧
       laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ < 2 ^ 36 := by
-  have hm : μ - 20 < 11 := hR.m11
+  have hm : μ - 20 < 13 := hR.m13
   have h20' : 20 ≤ μ := h20
   have hw := hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hll := hR.cand.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
@@ -571,7 +571,7 @@ theorem lanesH (h20 : minOpenLog ≤ μ) {placed : ℕ} (hlo : 2 ^ (μ - 1) < pl
     simp only [lvWidth, rowLen, ↓reduceIte] at hw
     rw [pow_succ, hw]
     decide
-  exact lanesH_of hll (by show 6 ≤ μ; omega) (by show μ ≤ 30; omega) hlo hhi hdig
+  exact lanesH_of hll (by show 6 ≤ μ; omega) (by show μ ≤ 32; omega) hlo hhi hdig
 
 /-- **The body on the run**, at every choice of the placement's pointers: on `g^placed` for a stack
 more than half filled, the commitment carrying the lanes `committedLanes placed μ`. -/

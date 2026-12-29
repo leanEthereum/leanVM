@@ -30,7 +30,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     (hpc : st.pc = Host.addrOf (k + b9Offset)) (hs : AtPoint a w m0 st.data point s4)
     (hv : EWAt st.data.dmem (loc m0 0) v) (hr : runN level w m0 s = (queryM m0 level w point v).run s4)
     (cont : ∀ st qs s5, st.pc = Host.addrOf (k + b11Offset) → AtPoint a w m0 st.data point s5 →
-      EWAt st.data.dmem (loc m0 0) v → BufWordsAt st.data.dmem (off (gA m0 w) 760) queryCap qs.toList →
+      EWAt st.data.dmem (loc m0 0) v → BufWordsAt st.data.dmem (off (gA m0 w) 808) queryCap qs.toList →
       runN level w m0 s = tailSample m0 point v qs w s5 →
       Eventually (step1 Host.exe) (Goal a s level w m0) st) :
     Eventually (step1 Host.exe) (Goal a s level w m0) st := by
@@ -51,16 +51,16 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     change (st9.data.regs.getXReg .X1).toBitVec.toNat = _
     rw [e, BitVec.toNat_add, show st.data.regs.getXReg .X24 = _ from hs.regs.x24,
       show st.data.regs.getXReg .X25 = _ from hs.regs.x25, UInt64.toNat_toBitVec, UInt64.toNat_toBitVec, ← d.rate]
-    have hm : mu m0 ≤ 30 := d.residual
+    have hm : mu m0 ≤ 32 := d.residual
     have ht := d.rate64
     exact Nat.mod_eq_of_lt (by change mu m0 + level.logInvRate < _; omega)
   have hx2 : st9.data.regs.X2.toNat = level.queries :=
     (congrArg BitVec.toNat ((hm9.regs .X2 _ rfl).trans (congrArg UInt64.toBitVec hs.regs.x23))).trans d.queries.symm
-  have hx3 : st9.data.regs.X3.toBitVec = off (gA m0 w) 760 := by
+  have hx3 : st9.data.regs.X3.toBitVec = off (gA m0 w) 808 := by
     have e := hm9.regs .X3 _ rfl
     sym_simp at e
-    exact e.trans (congrArg (· + 760#64) hs.slot)
-  have hout : WhirOut st9.data (tA m0) a (off (gA m0 w) 760) queryBufBytes sampleQueriesStack :=
+    exact e.trans (congrArg (· + 808#64) hs.slot)
+  have hout : WhirOut st9.data (tA m0) a (off (gA m0 w) 808) queryBufBytes sampleQueriesStack :=
     whirOut' h hf9 hle (whirOut_sub (g_out h) (by decide))
   simp only [b9_length, b9Length] at hpc9
   refine ncall c hf9 hle (o := 0) (n := 0) (by decide) (hsq a s4) hpc9 ?_
@@ -85,7 +85,7 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
     have prefix_le := slot_bound h
     have hw10 := state_keep h hchange (hd9.symm ▸ hs.state) fun q hq hpre ↦ by
       have hpW : (pA m0).toNat + whirBytes ≤ 2 ^ 64 := d.output.1.2.1
-      have hpP : (pA m0).toNat + (760 + 2576 * w.glued.size) ≤ 2 ^ 64 := by omega
+      have hpP : (pA m0).toNat + (808 + 2600 * w.glued.size) ≤ 2 ^ 64 := by omega
       have hwp := NativeRustcVm.InRange.mono hpre hpP hpW (by rfl) (by omega)
       simp only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false,
         NativeRustcVm.Region.Holds] at hq
@@ -95,22 +95,22 @@ theorem sample (hp : Placed code k) (h : NextLevelPre a s level w m0)
         · exact (workspace_not_t h hwp (hx0 ▸ hq)).elim
       · exact (workspace_not_callee h hf9 hle hwp hq).elim
     have hp10 : BufEWAt m10.dmem (off (gA m0 w) 32) stackCap point.toList := by
-      refine bufEWAt_of_agree (n := 728) ?_ (by decide) (hd9.symm ▸ hs.point)
+      refine bufEWAt_of_agree (n := 776) ?_ (by decide) (hd9.symm ▸ hs.point)
       intro i hi _
       refine hchange _ fun hq ↦ ?_
-      have hn : (off (gA m0 w) 32).toNat + 728 ≤ 2 ^ 64 := NativeRustcVm.NoWrap.sub (g_out h).1.2.1 (by decide)
+      have hn : (off (gA m0 w) 32).toNat + 776 ≤ 2 ^ 64 := NativeRustcVm.NoWrap.sub (g_out h).1.2.1 (by decide)
       have hii := NativeRustcVm.inRange_add (a := off (gA m0 w) 32) hi (by decide)
-      have hwp := g_in h (NativeRustcVm.InRange.of_sub hii (g_out h).1.2.1 (by decide : 32 + 728 ≤ 2576))
+      have hwp := g_in h (NativeRustcVm.InRange.of_sub hii (g_out h).1.2.1 (by decide : 32 + 776 ≤ 2600))
       simp only [NativeRustcVm.inAny_cons_iff, NativeRustcVm.inAny_nil, or_false,
         NativeRustcVm.Region.Holds] at hq
       rcases hq with hq | hq
       · rcases hq with hq | hq
-        · have hap : Apart (off (gA m0 w) 32) 728 (off (gA m0 w) 760) queryBufBytes := by
+        · have hap : Apart (off (gA m0 w) 32) 776 (off (gA m0 w) 808) queryBufBytes := by
             left
-            have hg : (gA m0 w).toNat + 2576 ≤ 2 ^ 64 := (g_out h).1.2.1
-            change (gA m0 w + BitVec.ofNat 64 32).toNat + 728 ≤ (gA m0 w + BitVec.ofNat 64 760).toNat
+            have hg : (gA m0 w).toNat + 2600 ≤ 2 ^ 64 := (g_out h).1.2.1
+            change (gA m0 w + BitVec.ofNat 64 32).toNat + 776 ≤ (gA m0 w + BitVec.ofNat 64 808).toNat
             rw [NativeRustcVm.toNat_add_ofNat (a := gA m0 w) (i := 32) (by omega),
-              NativeRustcVm.toNat_add_ofNat (a := gA m0 w) (i := 760) (by omega)]
+              NativeRustcVm.toNat_add_ofNat (a := gA m0 w) (i := 808) (by omega)]
           rw [hx3] at hq
           exact NativeRustcVm.Apart.not_inRange hap hn hout.1.2.1 hii hq
         · exact workspace_not_t h hwp (hx0 ▸ hq)

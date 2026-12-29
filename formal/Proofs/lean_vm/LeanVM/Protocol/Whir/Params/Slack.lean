@@ -18,8 +18,8 @@ extraction can still fail at a fold round whose challenge is fresh, through a ba
 tuple of the round's list (`Sound.card_badAlpha_le`), at most the level's list bound
 `jl n A d` (`card_tlist_round_le`). For every admissible shape, by kernel evaluation
 (`shape_counts`), `roundListSum`, the list bounds of every fold round of every level, is at most
-`2^19`. No fold round grinds, so a fresh round's error is its list over `|E| = 2^192`, and
-`Sound.liftError`, their sum at the cap, is at most `2^-173` (`Sound.liftError_le`).
+`2^18`. No fold round grinds, so a fresh round's error is its list over `|E| = 2^192`, and
+`Sound.liftError`, their sum at the cap, is at most `2^-174` (`Sound.liftError_le`).
 -/
 
 namespace LeanVM.Protocol.Whir.Params
@@ -37,10 +37,10 @@ def roundListSum (μ R : ℕ) : ℕ :=
 
 /-- **The counts of every admissible shape.** -/
 theorem shape_counts : ∀ μ < Whir.maxLogStack + 1, ∀ R < 5, Whir.Admissible μ R →
-    roundListSum μ R ≤ 2 ^ 19 := by
+    roundListSum μ R ≤ 2 ^ 18 := by
   decide +kernel
 
-theorem roundListSum_le {μ R : ℕ} (h : Whir.Admissible μ R) : roundListSum μ R ≤ 2 ^ 19 :=
+theorem roundListSum_le {μ R : ℕ} (h : Whir.Admissible μ R) : roundListSum μ R ≤ 2 ^ 18 :=
   shape_counts μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
 
 /-- A list sum over `range` is the `Finset` sum. -/
@@ -76,10 +76,10 @@ open scoped ENNReal
 /-! ## The error -/
 
 /-- **The lift's error**, at the cap over every admissible shape: a bad `α` at a fresh fold round,
-`roundListSum ≤ 2^19` tuples over `|E| = 2^192`. -/
-noncomputable def liftError : ℝ≥0∞ := ((2 ^ 19 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 192
+`roundListSum ≤ 2^18` tuples over `|E| = 2^192`. -/
+noncomputable def liftError : ℝ≥0∞ := ((2 ^ 18 : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 192
 
-theorem liftError_le : liftError ≤ (2 : ℝ≥0∞)⁻¹ ^ 173 :=
+theorem liftError_le : liftError ≤ (2 : ℝ≥0∞)⁻¹ ^ 174 :=
   Whir.Params.natMul_inv_pow_le (by norm_num)
 
 end

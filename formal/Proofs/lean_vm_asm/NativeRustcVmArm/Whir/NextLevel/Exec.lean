@@ -25,13 +25,13 @@ abbrev fS : SState := init [(272, true)] (.ptr 0 0)
 
 /-- The first stacked argument can alias the workspace, so read it separately. -/
 abbrev argS : SState := init [(8, true)] (.ptr 0 (-272))
-abbrev stateS : SState := init [(35344, false)] .sp [(.X20, .ptr 0 0)]
+abbrev stateS : SState := init [(37824, false)] .sp [(.X20, .ptr 0 0)]
 
 /-- The computed address of the fresh slot. -/
-def gSym : Sym := .bin .add .W64 (.bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 2576))
-  (.reg .X20)) (.lit 760)
+def gSym : Sym := .bin .add .W64 (.bin .add .W64 (.bin .mul .W64 (.reg .X8) (.lit 2600))
+  (.reg .X20)) (.lit 808)
 
-abbrev pointS : SState := init [(272, true), (2576, false)] (.ptr 0 0)
+abbrev pointS : SState := init [(272, true), (2600, false)] (.ptr 0 0)
   [(.X26, .ptr 1 0)]
 
 end

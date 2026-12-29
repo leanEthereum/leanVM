@@ -275,7 +275,7 @@ def ColSelOut (κ : ℕ) (rd : K → Option E) : List E → List E → Prop
 /-- **`column_selector`** is sound, `κ ≤ 32`, on a memory of at most
 `2^32` words (its digits' range checks). -/
 def column_selector_SpecP (P : Program) : Prop :=
-  ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd = Lm.read → ∀ args rets,
+  ∀ κ < 32, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) (rd : Reader), rd = Lm.read → ∀ args rets,
     P.Rel rd (lName columnSelectorS κ) args rets → ColSelOut κ rd args rets
 
 end

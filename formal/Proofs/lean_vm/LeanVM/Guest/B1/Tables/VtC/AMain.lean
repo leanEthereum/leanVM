@@ -96,7 +96,7 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
 set_option maxRecDepth 100000 in
 /-- **`verify_tables`' lift obligations hold** on the deployed shapes. -/
 theorem vt_obl {κ : ℕ} (hκ : 14 ≤ κ) (hfit : Lift.RunsFit fs cert) {H : VtHonest} (h : H.Ok) (hs : VtShape H)
-    (hμ : H.μ < 32) (hn : H.n < 31) (B : VtBases) (W : VtWords fs) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S)
+    (hμ : H.μ < 33) (hn : H.n < 31) (B : VtBases) (W : VtWords fs) {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S)
     {ω : Opcode → FnId → ℕ} (Ww : VtWeights ω) : Nonempty (VtObl fs cert κ H B S₀ W Ww) :=
   ⟨{ D := H.vtD B cert fs κ S₀
      hxl := h.hxR

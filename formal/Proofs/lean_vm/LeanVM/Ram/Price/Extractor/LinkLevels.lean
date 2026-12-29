@@ -77,7 +77,7 @@ theorem lvC_small {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
   · exact ⟨by simp, hf, by simp⟩
 
 /-- The certificates' table. -/
-theorem certTable_price_le : LeanVM.Protocol.Whir.Params.certTable.c0.price ≤ 42000 := by
+theorem certTable_price_le : LeanVM.Protocol.Whir.Params.certTable.c0.price ≤ 50000 := by
   decide +kernel
 
 /-- **`certsOf μ R`**: the table built, two walks, the certificates rebuilt. -/
@@ -115,7 +115,7 @@ theorem foldOf_price_le {μ R i : ℕ} (h : Whir.Admissible μ R) (hi : i ≤ 63
   have := map_le (c := field) (fun x : Whir.Level ↦ x.fold)
     (fun x ↦ LeanVM.Protocol.Whir.Params.foldOf.c0.lam0.price x + capture 0) cfg (fun c _ ↦ by
       rw [LeanVM.Protocol.Whir.Params.foldOf.c0.lam0.price_eq]; link_norm; link_omega)
-  have := loop_mono (n' := 6) (c := field) (c' := field) hlen le_rfl
+  have := loop_mono (n' := 7) (c := field) (c' := field) hlen le_rfl
   rw [LeanVM.Protocol.Whir.Params.foldOf.c0.price_eq, hcfg]
   simp only [Option.getD_some] at *
   link_norm
@@ -124,7 +124,7 @@ theorem foldOf_price_le {μ R i : ℕ} (h : Whir.Admissible μ R) (hi : i ≤ 63
 theorem lvCM_eq : lvCM = 300000 := rfl
 
 /-- **`lvC μ R i`**: the certificate and the folds read, the tests, the threshold. -/
-theorem lvC_price_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) :
+theorem lvC_price_le {μ R i : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 32) (hR : 1 ≤ R ∧ R ≤ 4) (hi : i ≤ 63) :
     LeanVM.Ram.Extractor.lvCC.c0.price μ R i ≤ 300000 := by
   have h : Whir.Admissible μ R := ⟨hμ.1, hμ.2, hR.1, hR.2⟩
   obtain ⟨-, h40, -, hth⟩ := certOf_small h i

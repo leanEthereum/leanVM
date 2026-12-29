@@ -67,21 +67,21 @@ theorem osLanes_ne_zero {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
   exact ⟨fun h0 ↦ hs (by rw [m7, h0, mul_zero]), hs⟩
 
 /-- **The head pins the lane count**: on `g_total = g^placed`, `placed ≤ 2^μ`, at the size of
-`μ ≤ 30` (a lane of `2^(μ - 6)` words), a memory image holding the exponent table at `g_squares`,
+`μ ≤ 32` (a lane of `2^(μ - 6)` words), a memory image holding the exponent table at `g_squares`,
 `zeros` is `g^z` for the `z < ZERO_LANES_CAP` lanes `committedLanes placed μ` leaves of the
 `LANES_0`. -/
 theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {C : CallRel}
     (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} {c : OsCfg} {μ placed : ℕ}
-    (hll : c.laneLog = μ - Whir.initialFold) (hμ : μ ≤ 30) (hpl : placed ≤ 2 ^ μ)
+    (hll : c.laneLog = μ - Whir.initialFold) (hμ : μ ≤ 32) (hpl : placed ≤ 2 ^ μ)
     (hg : σ (.n osGTotal) = gen ^ placed) (hexp : ExpTables L.read (σ (.n osGSq)))
     (h1 : AllOk C rd σ (osLanes c)) (h2 : AllOk C rd σ (osLanesChk c)) :
     committedLanes placed μ ≤ lanes0 ∧ lanes0 - committedLanes placed μ < zeroLanesCap ∧
       σ (.n (osZeros c)) = gen ^ (lanes0 - committedLanes placed μ) := by
-  have hl24 : c.laneLog ≤ 24 := by rw [hll, show Whir.initialFold = 6 from rfl]; omega
-  have hL : 2 ^ c.laneLog ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) hl24
+  have hl26 : c.laneLog ≤ 26 := by rw [hll, show Whir.initialFold = 6 from rfl]; omega
+  have hL : 2 ^ c.laneLog ≤ 2 ^ 26 := Nat.pow_le_pow_right (by norm_num) hl26
   have hLpos : 0 < 2 ^ c.laneLog := Nat.two_pow_pos _
-  have hp30 : placed ≤ 2 ^ 30 := hpl.trans (Nat.pow_le_pow_right (by norm_num) hμ)
+  have hp32 : placed ≤ 2 ^ 32 := hpl.trans (Nat.pow_le_pow_right (by norm_num) hμ)
   -- the head's statements
   simp only [osLanes, allOk_append] at h1
   obtain ⟨⟨-, hsq⟩, hB⟩ := h1
@@ -103,7 +103,7 @@ theorem osLanes_pin {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryIm
   -- `spread = g^(n·L)`
   have hsp : σ (.n (osSpread c)) = gen ^ ((64 - z) * 2 ^ c.laneLog) := by
     rw [osSpread, osLanes_squares hsq c.laneLog le_rfl, hlan, ← pow_mul]
-  have hN : (64 - z) * 2 ^ c.laneLog ≤ 64 * 2 ^ 24 := Nat.mul_le_mul (by omega) hL
+  have hN : (64 - z) * 2 ^ c.laneLog ≤ 64 * 2 ^ 26 := Nat.mul_le_mul (by omega) hL
   -- the two small powers
   obtain ⟨⟨e, he, hrest⟩, -⟩ :=
     (assert_small_g_power_holds hκ hκ6 L _ _ hexp rd hrd []).mp (hle _ _ _ a1)

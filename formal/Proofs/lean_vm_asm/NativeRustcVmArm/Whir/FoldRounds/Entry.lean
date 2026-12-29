@@ -68,7 +68,7 @@ theorem enter (hp : Placed code k) (pre : FoldRoundsPre a s w m) :
   have hwf := entryWf pre
   have ha := alphaCount pre
   have hn := pre.2.2.2.1
-  have hle : w.alphas.size + m.regs.X1.toNat ≤ 30 := hn
+  have hle : w.alphas.size + m.regs.X1.toNat ≤ 32 := hn
   have haNat : ((entryEnv m).load 1 24 8).toNat = w.alphas.size := by
     rw [ha, UInt64.toNat_toBitVec, natCast_toUInt64_toNat (by omega)]
   have hsum : ((entryEnv m).load 1 24 8 + m.regs.X1.toBitVec).toNat =
@@ -84,13 +84,13 @@ theorem enter (hp : Placed code k) (pre : FoldRoundsPre a s w m) :
     let up := (entryEnv m).load 1 24 8 + m.regs.X1.toBitVec
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, ext_W64, low_W64,
       Env.ofMachine_regs] at hc0
-    change st0.pc = (if (!up.ult 30#64 && !(up == 30#64)) = true then
+    change st0.pc = (if (!up.ult 32#64 && !(up == 32#64)) = true then
       Labels.label ".LFoldRounds_2" else _) at hc0
     simp only [bv_ult_toNat, bv_beq_toNat, show up.toNat = _ from hsum,
-      show (30#64 : BitVec 64).toNat = 30 from rfl, e0] at hc0
-    by_cases hlt : w.alphas.size + m.regs.X1.toNat < 30
+      show (32#64 : BitVec 64).toNat = 32 from rfl, e0] at hc0
+    by_cases hlt : w.alphas.size + m.regs.X1.toNat < 32
     · simpa [hlt] using hc0
-    · simpa [show w.alphas.size + m.regs.X1.toNat = 30 by omega] using hc0
+    · simpa [show w.alphas.size + m.regs.X1.toNat = 32 by omega] using hc0
   refine exec_at (inf b1_in_code (by simp [b1])) (exec_after run_b0 run_b1) hwf hc0' hm0
     fun st1 hm1 hc1 ↦ ?_
   have hc1' : st1.pc = Host.addrOf (k + b3Offset) := by

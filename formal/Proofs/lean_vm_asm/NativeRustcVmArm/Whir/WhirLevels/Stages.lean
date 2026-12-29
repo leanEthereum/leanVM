@@ -108,7 +108,7 @@ theorem fold_stage (hp : Placed code k0)
       exact hcount
     · rename_i h
       simp only [h, ↓reduceIte] at h27
-      exact (reg_val hm1 h27).trans (eval_ptr rfl 120)
+      exact (reg_val hm1 h27).trans (eval_ptr rfl 144)
   have hh1 : Head a s0 levels b claim m0 k s w st1.data :=
     ⟨hf1, hr1, hd.symm ▸ hh.ts, hd.symm ▸ hh.ws, hk, hh.alphas, hh.glued, hh.starts,
       hh.roots, hh.openOk, hh.run⟩
@@ -279,7 +279,7 @@ theorem cbz_next (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) 
 theorem cmp_stage (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) {j k : Nat}
     {ds : List Directive} (hds : ds.IsInfixAt code j) (hne : ds ≠ [])
     (hcz : b2.IsInfixAt code (j + ds.length)) {S' : SState}
-    (hx : exec ds regsS = some (S', .cond (.cmp .eq .W64 (.reg .X27) (.lit (k + 1))) label_29))
+    (hx : exec ds regsS = some (S', .cond (.cmp .eq .W64 (.reg .X27) (.lit (k + 1))) label_34))
     (hok : RegsOk S' = true) (hk1 : k + 1 < levels.length) {st : MachineState}
     (hf : WFr m0 st.data) (hcount : (st.data.regs.getXReg .X27).toNat = levels.length)
     (hpc : st.pc = Host.addrOf (k0 + j)) (hres : NextResult a s0 levels b claim m0 k st.data)

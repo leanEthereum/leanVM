@@ -27,7 +27,7 @@ work `5` (charged even where it grinds nothing), a commitment `2`, and an openin
 level). A run's shape depends on the sizes the
 proof announces, but a run that is not rejected has sizes inside the window the program checks:
 memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, a stack of
-`16 ≤ μ ≤ 30` variables, a rate exponent `1 ≤ R ≤ 4`, and the WHIR ladder
+`16 ≤ μ ≤ 32` variables, a rate exponent `1 ≤ R ≤ 4`, and the WHIR ladder
 `Parameters.Whir.ladder μ R`. The cost is maximised over that window:
 
 * the sizes (`readAnnouncedSizes`): `8` reads;
@@ -43,8 +43,8 @@ memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, 
 * ring switching: `16` challenges;
 * the stacked opening: the batching challenge and the WHIR levels (`whirCost`), their fold rounds
   sumchecks of degree two and their only proofs of work before the queries, at most
-  `whirBound` over the 60 admissible ladders (`ladder_cost`, decided), every commitment of height
-  at most `costHeight = 28`.
+  `whirBound` over the admissible ladders (`ladder_cost`, decided), every commitment of height
+  at most `costHeight`.
 
 In total `leanVmCost` quarters (`costLE_leanVmProgram`). The seed of `spongeSeedWith` is one hash
 and one permutation (`leanVmSeed`, `seedRun_leanVmSeed`), so the compiled verifier makes at most
@@ -147,11 +147,12 @@ def queryDepthsLE : ℕ → List Whir.Level → Bool
     decide (1 ≤ μ - level.fold + level.logInvRate ∧ μ - level.fold + level.logInvRate ≤ 64) &&
       queryDepthsLE (μ - level.fold) rest
 
-/-- The bound on every commitment's height. -/
-def costHeight : ℕ := 28
+/-- The bound on every commitment's height: the stack's, at the largest stack and rate exponent
+(`4`), folded by its first level's `initialFold` lanes. -/
+def costHeight : ℕ := Whir.maxLogStack - Whir.initialFold + 4
 
 /-- The bound on the WHIR levels' cost over every admissible ladder (`ladder_cost`). -/
-def whirBound : ℕ := 43589
+def whirBound : ℕ := 47749
 
 /-- The cost of one layer of the Keccak reduction at a point of `L` coordinates: the product
 polynomial, its point, the pack rounds, the bit-position sumcheck, the three values, and the
@@ -372,7 +373,7 @@ theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {table
     {layout : Layout} (h : buildLayout bytecode logMemory tableRows = some layout) :
     LayoutBounds layout := by
   have hlanes : layout.stackLanes ≤ 64 := buildLayout_stackLanes_le h
-  unfold buildLayout minLogMem maxLogMem at h
+  unfold buildLayout minLogMem maxLogMem maxLogRows maxLogBytecode at h
   split at h
   · simp at h
   · split_ifs at h with hc
@@ -847,7 +848,7 @@ end Whir
 
 /-- Over every ladder `Parameters.Whir.ladder` returns, the commitments have height at most
 `costHeight` and rows of at most `64` words, the query positions at most `64` bits, and the WHIR levels cost at most
-`whirBound`; decided over the 60 admissible pairs. -/
+`whirBound`; decided over the admissible pairs. -/
 theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
     (h : Whir.ladder μ logInvRate = some levels) :
     whirHeightsLE costHeight μ levels = true ∧ stackHeightLE costHeight μ levels = true ∧
@@ -955,9 +956,9 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 12745 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 13787 := by decide +kernel
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12745` queries** to the random
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 13787` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :

@@ -55,9 +55,9 @@ variable [Labels] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {ta
 /-- **Across a call** writing below the frame and in the outputs. -/
 theorem fw_call (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : VFr m0 st) {N' : Nat}
-    (hle : 560 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64}
+    (hle : 608 + N' ≤ verifyStackedOpeningStack) {d' : Mem 64}
     (hs : SameOutside st.dmem d' fun q ↦ InRange (stackBelow st N') N' q ∨ outs m0 q)
-    {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 560) (hw : FW st.dmem m0 L) :
+    {L : List (Nat × UInt64)} (hL : ∀ p ∈ L, p.1 + 8 ≤ 608) (hw : FW st.dmem m0 L) :
     FW d' m0 L := fun o v hp ↦ by
   have := Fr.bytes_keep (o' := 0) (n' := 0) hf h.hN h.ctx.frame_outs hle (by decide)
     (NativeRustcVm.SameOutside.mono hs fun q hq ↦ by
@@ -69,8 +69,8 @@ theorem fw_call (h : Parts a s layout target coefficients point slices cs z valu
 
 /-- **Across a block** whose writes miss the words. -/
 theorem fw_block {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
-    (h0 : env.regions[0]? = some (base m0 560, 560)) {L : List (Nat × UInt64)}
-    (hmiss : L.all (fun p ↦ missFrame S p.1 8 && decide (p.1 + 8 ≤ 560)) = true)
+    (h0 : env.regions[0]? = some (base m0 608, 608)) {L : List (Nat × UInt64)}
+    (hmiss : L.all (fun p ↦ missFrame S p.1 8 && decide (p.1 + 8 ≤ 608)) = true)
     (hw : FW env.mem0 m0 L) : FW m.dmem m0 L := fun o v hp ↦ by
   simp only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hmiss
   obtain ⟨h1, h2⟩ := hmiss _ hp
@@ -78,9 +78,9 @@ theorem fw_block {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
 
 /-- **Across a block** whose writes miss the words, the offsets checked on their own. -/
 theorem fw_block' {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
-    (h0 : env.regions[0]? = some (base m0 560, 560)) {L : List (Nat × UInt64)} (os : List Nat)
+    (h0 : env.regions[0]? = some (base m0 608, 608)) {L : List (Nat × UInt64)} (os : List Nat)
     (hos : L.map Prod.fst = os)
-    (hmiss : os.all (fun o ↦ missFrame S o 8 && decide (o + 8 ≤ 560)) = true)
+    (hmiss : os.all (fun o ↦ missFrame S o 8 && decide (o + 8 ≤ 608)) = true)
     (hw : FW env.mem0 m0 L) : FW m.dmem m0 L := fun o v hp ↦ by
   simp only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hmiss
   obtain ⟨h1, h2⟩ := hmiss o (by rw [← hos]; exact List.mem_map.mpr ⟨(o, v), hp, rfl⟩)
@@ -88,7 +88,7 @@ theorem fw_block' {env : Env} {S : SState} {m : MachineData} (hm : Match env S m
 
 /-- **A block's write** of `v` at offset `o` of the frame. -/
 theorem fw_write {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    (h0 : env.regions[0]? = some (base m0 560, 560)) {o : Nat} (ho : o + 8 ≤ 560) {v : Sym}
+    (h0 : env.regions[0]? = some (base m0 608, 608)) {o : Nat} (ho : o + 8 ≤ 608) {v : Sym}
     (hw : ∀ i < 8, findWrite 0 (o + i) S.mem = some (v, i)) :
     NativeRustcVm.WordAt m.dmem (loc m0 o) (UInt64.ofBitVec (v.eval env)) := by
   have := hm.bytesAt_write h0 ho hw
@@ -97,7 +97,7 @@ theorem fw_write {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
 
 omit [Labels] in
 /-- **A word read back** by a block of the frame. -/
-theorem fw_load {env : Env} (hb0 : env.base 0 = base m0 560) {L : List (Nat × UInt64)}
+theorem fw_load {env : Env} (hb0 : env.base 0 = base m0 608) {L : List (Nat × UInt64)}
     (hw : FW env.mem0 m0 L) {o : Nat} {v : UInt64} (hp : (o, v) ∈ L) :
     env.load 0 o 8 = v.toBitVec :=
   load_word (by rw [hb0]; exact hw o v hp)
@@ -111,7 +111,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {layout : LayoutW} {targ
 
 omit [Host] in
 /-- Words read by a symbolic block over the frame. -/
-theorem fw_ew_load [Labels] {env : Env} (hb : env.base 0 = base m0 560)
+theorem fw_ew_load [Labels] {env : Env} (hb : env.base 0 = base m0 608)
     {o : Nat} {e : EW} (he : NativeRustcVm.EWAt env.mem0 (loc m0 o) e) :
     env.load 0 o 8 = e.c0.toBitVec ∧ env.load 0 (o + 8) 8 = e.c1.toBitVec ∧
       env.load 0 (o + 16) 8 = e.c2.toBitVec := by
@@ -122,7 +122,7 @@ theorem fw_ew_load [Labels] {env : Env} (hb : env.base 0 = base m0 560)
 omit [Host] in
 /-- Three words written by a symbolic block over the frame. -/
 theorem fw_ew_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    (h0 : env.regions[0]? = some (base m0 560, 560)) {o : Nat} (ho : o + 24 ≤ 560) {x y z : Sym}
+    (h0 : env.regions[0]? = some (base m0 608, 608)) {o : Nat} (ho : o + 24 ≤ 608) {x y z : Sym}
     (hx : ∀ i < 8, findWrite 0 (o + i) S.mem = some (x, i))
     (hy : ∀ i < 8, findWrite 0 (o + 8 + i) S.mem = some (y, i))
     (hz : ∀ i < 8, findWrite 0 (o + 16 + i) S.mem = some (z, i)) :
@@ -135,15 +135,15 @@ theorem fw_ew_write [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Ma
 
 /-- An EW range in the frame supplies a field call's argument. -/
 theorem Parts.local_read (h : Parts a s layout target coefficients point slices cs z value m0)
-    {st : MachineData} (hf : VFr m0 st) {N o : Nat} (hle : 560 + N ≤ verifyStackedOpeningStack)
-    (ho : o + 24 ≤ 560) : Readable st (loc m0 o) 24 ∧ OffStack st (loc m0 o) 24 N :=
+    {st : MachineData} (hf : VFr m0 st) {N o : Nat} (hle : 608 + N ≤ verifyStackedOpeningStack)
+    (ho : o + 24 ≤ 608) : Readable st (loc m0 o) 24 ∧ OffStack st (loc m0 o) 24 N :=
   let ho := h.ctx.localOk hf hle ho
   ⟨⟨ho.1, ho.2.1⟩, ho.2.2.2.2.1⟩
 
 /-- An EW range in an input supplies a field call's argument. -/
 theorem Parts.input_read (h : Parts a s layout target coefficients point slices cs z value m0)
     {st : MachineData} (hf : VFr m0 st) {N : Nat} {r : NativeRustcVm.Region}
-    (hle : 560 + N ≤ verifyStackedOpeningStack) (hr : r ∈ vsoInputs m0) {o : Nat}
+    (hle : 608 + N ≤ verifyStackedOpeningStack) (hr : r ∈ vsoInputs m0) {o : Nat}
     (ho : o + 24 ≤ r.size) :
     Readable st (off r.addr o) 24 ∧ OffStack st (off r.addr o) 24 N := by
   have hi := (h.ins r hr).1
@@ -158,7 +158,7 @@ theorem mul_call (h : Parts a s layout target coefficients point slices cs z val
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} {next : Int64} {R : MachineState → Prop} (hf : VFr m0 st.data)
     (hpc : st.pc = Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel ∧ retOf st.data = next)
-    {o : Nat} (ho : o + 24 ≤ 560) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
+    {o : Nat} (ho : o + 24 ≤ 608) (hos : ∀ p ∈ slots, o + 24 ≤ p.1 ∨ p.1 + 8 ≤ o)
     (hx0 : st.data.regs.X0.toBitVec = loc m0 o)
     (h1 : Readable st.data st.data.regs.X1.toBitVec 24 ∧ OffStack st.data st.data.regs.X1.toBitVec 24 ewMulStack)
     (h2 : Readable st.data st.data.regs.X2.toBitVec 24 ∧ OffStack st.data st.data.regs.X2.toBitVec 24 ewMulStack)
@@ -170,7 +170,7 @@ theorem mul_call (h : Parts a s layout target coefficients point slices cs z val
         InRange (loc m0 o) 24 q) →
       Kept st.data.dmem m2.dmem → Eventually (step1 Host.exe) R ⟨m2, next⟩) :
     Eventually (step1 Host.exe) R st := by
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   have h0 := h.local_read hf hle ho
   have hp : EWMulPre st.data := ⟨h.ctx.stackOk hf hle, hx0 ▸ h0.1, hx0 ▸ h0.2, h1.1, h1.2, h2.1, h2.2⟩
   refine Fr.callW hf h.hN hle (fun _ h ↦ by cases h) slots_le h.ctx.frame_outs ho hos

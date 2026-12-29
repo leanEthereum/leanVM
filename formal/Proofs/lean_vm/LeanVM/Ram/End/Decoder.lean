@@ -13,8 +13,7 @@ short (`guestKnowledge_of_facts`), and for `decode`, its obligations holding
 (`guestKnowledge_of_decode`).
 
 Its function `0` runs from the input array to the decoding's encoding at a price within the
-components' bounds, so within the draft budget (`decoder_total_le`), itself within the
-statement's (`decoderBudget_le_statement`).
+components' bounds, so within the statement's budget (`decoder_total_le`).
 -/
 
 namespace LeanVM.Ram.End
@@ -50,10 +49,10 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
   intro input t hv
   obtain ⟨d, hrun⟩ := F.spec input t hv
   have hn := decoderInput_length_le t
-  have hc := decoder_total_le (P := P) (by have := F.layout; omega) (F.price_le input t hv)
+  have hc := decoder_total_le (P := P) t (by have := F.layout; omega) (F.price_le input t hv)
     le_rfl le_rfl le_rfl hn (ho input t hv)
   refine ⟨decoder t, output_of_runsBody F.supported hrun F.size_le ?_
-    (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
+    hc, hx input t hv⟩
   exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hn (Nat.le_of_add_right_le hc)
 
 set_option linter.concreteInstances false

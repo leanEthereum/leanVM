@@ -114,7 +114,7 @@ def finIchC (c : OsCfg) (G T : List E) (recs : List OsRec) (li : ℕ → E) (cl 
 /-- **The finish's static facts.** -/
 structure FinStatic (c : OsCfg) (G T : List E) (recs : List OsRec) : Prop where
   n2 : 2 ≤ c.levels.length
-  n6 : c.levels.length ≤ 6
+  n7 : c.levels.length ≤ 7
   yr : c.yrLevel = c.levels.length - 1
   ylog : 1 ≤ c.yrLog
   recl : recs.length = c.yrLevel

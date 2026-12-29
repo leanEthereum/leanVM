@@ -118,7 +118,7 @@ theorem ring_call (hp : Placed code k) (h : In m0 ba b v)
   have hpre : RingClaimWeightPre st4.data := by
     refine ⟨hf4.stackOk hS (by decide) hs2, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · rw [hx4, hlen']; exact hlen
-    · rw [hx7]; have hl := h.pre.2.2.2.1; change _ ≤ 30 at hl; omega
+    · rw [hx7]; have hl := h.pre.2.2.2.1; change _ ≤ 32 at hl; omega
     · unfold SliceOk
       rw [hx3, hx4, hlen']
       exact h.argOk hf4 (WhirIn.sub hkin (by unfold outBytes; omega)) hs2

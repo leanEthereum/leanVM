@@ -73,21 +73,21 @@ theorem ood_rows (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) {i : ℕ} (hi
     ReadsAt rd (osPtrA h.c b 5 * gen ^ ((i + 1) * ligColsCap)) ((h.L i).osRec h.logN).z0 := by
   have hyr := hS.yr
   have hc := hS.mid hi
-  have h7 : (osSizesL h.c).getD 5 0 = h.c.levels.length * 24 := by
+  have h7 : (osSizesL h.c).getD 5 0 = h.c.levels.length * 26 := by
     rw [hS.head (j := 5) (by omega)]; rfl
-  have hc' : ((h.c.levels.getD i default)).logCols ≤ 24 := hc
+  have hc' : ((h.c.levels.getD i default)).logCols ≤ 26 := hc
   unfold ligColsCap
-  have hn : (i + 1) * 24 + 24 ≤ h.c.levels.length * 24 := by
+  have hn : (i + 1) * 26 + 26 ≤ h.c.levels.length * 26 := by
     have : i + 1 + 1 ≤ h.c.levels.length := by omega
-    have := Nat.mul_le_mul_right 24 this
+    have := Nat.mul_le_mul_right 26 this
     rw [Nat.add_mul] at this; omega
   intro t ht
   rw [← List.getD_eq_getElem _ 0 ht, loadHolds_mul_gen_pow]
   have a := h.load hm (hS.headLt (j := 5) (by omega)) (by unfold osIxQposA; omega)
-    (e := (i + 1) * 24 + t) (by rw [h7]; omega)
-  rw [ownW_oodz, oodzC, getD_mapRange _ (by show _ < h.c.levels.length * 24; omega)] at a
-  have e1 : ((i + 1) * 24 + t) / 24 = i + 1 := by omega
-  have e2 : ((i + 1) * 24 + t) % 24 = t := by omega
+    (e := (i + 1) * 26 + t) (by rw [h7]; omega)
+  rw [ownW_oodz, oodzC, getD_mapRange _ (by show _ < h.c.levels.length * 26; omega)] at a
+  have e1 : ((i + 1) * 26 + t) / 26 = i + 1 := by omega
+  have e2 : ((i + 1) * 26 + t) % 26 = t := by omega
   simp only [e1, e2, Nat.add_sub_cancel, show 1 ≤ i + 1 by omega, hi, and_self, ↓reduceIte] at a
   exact a
 

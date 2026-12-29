@@ -22,6 +22,8 @@ def fns : List FnId :=
   [fn_idx% «open_stacked__L0»,
     fn_idx% «open_stacked__L1»,
     fn_idx% «open_stacked__L10»,
+    fn_idx% «open_stacked__L11»,
+    fn_idx% «open_stacked__L12»,
     fn_idx% «open_stacked__L2»,
     fn_idx% «open_stacked__L3»,
     fn_idx% «open_stacked__L4»,

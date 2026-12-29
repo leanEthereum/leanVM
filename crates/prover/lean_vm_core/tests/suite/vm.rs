@@ -150,7 +150,12 @@ fn range_check_complement_sizes_the_memory() {
 #[test]
 fn range_check_bound_past_the_prover_is_an_error() {
     let program = compiled("range_check_past_the_prover");
-    let witness = [("n".to_string(), vec![vec![F192::from(g_pow(268435472))]])];
+    let witness = [(
+        "n".to_string(),
+        vec![vec![F192::from(g_pow(
+            (1 << (lean_vm_core::pcs::MAX_STACKED_LOG - 2)) + 16,
+        ))]],
+    )];
     match execute(&program, &witness, [F192::ZERO; 2]) {
         Err(err) => assert!(
             matches!(err.fault, lean_vm_core::cpu::Fault::WildPointer { .. }),

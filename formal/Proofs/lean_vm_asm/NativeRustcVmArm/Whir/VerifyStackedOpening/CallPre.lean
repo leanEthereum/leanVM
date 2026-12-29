@@ -39,7 +39,7 @@ structure AtCall [Labels] (a : NativeRustcVm.Region) (s : TState) (layout : Layo
   scs : NativeRustcVm.EWsAt st.dmem (scA m0 + BitVec.ofNat 64 8) (scalesOf s layout cs).toList
   fwb : FW st.dmem m0 (basisWords layout cs m0)
   lad : Whir.ladder layout.stackLog m0.regs.X2.toNat = some ls
-  len : ls.length ≤ 6
+  len : ls.length ≤ 7
   lv : LevelsAt st.dmem (loc m0 160) ls
   ws : WhirStateAt st.dmem (pA m0) ⟨claimOf s layout target cs value, #[], #[]⟩
   x0 : st.regs.X0 = m0.regs.X0
@@ -82,12 +82,12 @@ theorem wordsAt_of_fw {d : Mem 64} :
 variable (h : Parts a s layout target coefficients point slices cs z value m0)
 include h
 
-theorem Parts.base_toNat' : (base m0 560).toNat = m0.regs.SP.toNat - 560 :=
+theorem Parts.base_toNat' : (base m0 608).toNat = m0.regs.SP.toNat - 608 :=
   base_toNat (by have := h.hS; omega)
 
 /-- A window of the frame apart from what the frame is apart from. -/
-theorem Parts.loc_apart {x : BitVec 64} {n o k : Nat} (hx : Apart (base m0 560) 560 x n)
-    (hk : o + k ≤ 560) : Apart (loc m0 o) k x n := by
+theorem Parts.loc_apart {x : BitVec 64} {n o k : Nat} (hx : Apart (base m0 608) 608 x n)
+    (hk : o + k ≤ 608) : Apart (loc m0 o) k x n := by
   have := h.loc_toNat (o := o) (by omega)
   have := h.base_toNat'
   unfold Apart at *
@@ -96,25 +96,25 @@ theorem Parts.loc_apart {x : BitVec 64} {n o k : Nat} (hx : Apart (base m0 560) 
 /-- An area apart from the entry's stack is apart from the frame. -/
 theorem Parts.frame_apart {x : BitVec 64} {n : Nat}
     (hx : Apart x n (stackBelow m0 verifyStackedOpeningStack) verifyStackedOpeningStack) :
-    Apart (base m0 560) 560 x n :=
+    Apart (base m0 608) 608 x n :=
   NativeRustcVm.Apart.symm (Ring.apart_frame h.hN (by rw [stack_eq]; decide) hx)
 
 /-- A window of the frame, off a callee's stack. -/
 theorem Parts.loc_off {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr m0 O st) {N' o k : Nat}
-    (hle : 560 + N' ≤ verifyStackedOpeningStack) (hk : o + k ≤ 560) :
+    (hle : 608 + N' ≤ verifyStackedOpeningStack) (hk : o + k ≤ 608) :
     OffStack st (loc m0 o) k N' := by
   have hS := h.hS
   rw [stack_eq] at hle
   show Apart _ _ _ _
   rw [stackBelow_eq hf.sp (by omega)]
   have := h.loc_toNat (o := o) (by omega)
-  have := base_toNat (m0 := m0) (F := 560 + N') (by omega)
+  have := base_toNat (m0 := m0) (F := 608 + N') (by omega)
   unfold Apart
   omega
 
 /-- An input of the entry, for a callee. -/
 theorem Parts.whirIn {O : BitVec 64 → Prop} {st : MachineData} (hf : OFr m0 O st) {N' : Nat}
-    (hle : 560 + N' ≤ verifyStackedOpeningStack) {x : BitVec 64} {n : Nat}
+    (hle : 608 + N' ≤ verifyStackedOpeningStack) {x : BitVec 64} {n : Nat}
     (hin : WhirIn m0 x n verifyStackedOpeningStack) : WhirIn st x n N' :=
   ⟨⟨fun i hi ↦ hf.kept _ (hin.1.1 i hi), hin.1.2⟩, hf.apart h.hN hin.2 hle⟩
 
@@ -161,9 +161,9 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       (basisOf s layout target point coefficients cs z value) (claimOf s layout target cs value)
       st := by
   have hS := h.hS
-  have hle : 560 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + whirLevelsStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   have hF : ∀ q, outsF m0 q → outsF m0 q := fun _ hq ↦ hq
-  have cF : TCtx m0 560 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
+  have cF : TCtx m0 608 verifyStackedOpeningStack (tA m0) a (outsF m0) :=
     h.ctxOf hF fun _ hq ↦ .inr (.inr hq)
   have hf := hc.fr
   have hP := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans h.cl.len_le
@@ -181,12 +181,12 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
   have htok := h.wt.2.2.2.1
   have hfp := h.ts.footprint
   -- the frame's windows
-  have hfrP : Apart (base m0 560) 560 (pA m0) whirBytes := h.frame_apart hpo.1.2.2.2.2.1
-  have hfrT : Apart (base m0 560) 560 (tA m0) tstateBytes := h.frame_apart htok.1
-  have hfrS : Apart (base m0 560) 560 (scA m0 + BitVec.ofNat 64 8) (24 * cntOf layout cs) :=
+  have hfrP : Apart (base m0 608) 608 (pA m0) whirBytes := h.frame_apart hpo.1.2.2.2.2.1
+  have hfrT : Apart (base m0 608) 608 (tA m0) tstateBytes := h.frame_apart htok.1
+  have hfrS : Apart (base m0 608) 608 (scA m0 + BitVec.ofNat 64 8) (24 * cntOf layout cs) :=
     NativeRustcVm.Apart.symm (h.sc_frame h.sc8_le (by unfold cntOf; omega))
-  have hlvn : levelBytes * ls.length + 160 ≤ 560 := by
-    have := hc.len; show 24 * _ + 160 ≤ 560; omega
+  have hlvn : levelBytes * ls.length + 160 ≤ 608 := by
+    have := hc.len; show 24 * _ + 160 ≤ 608; omega
   -- the basis' areas
   have hscIn : WhirIn st (scA m0 + BitVec.ofNat 64 8) (24 * cntOf layout cs)
       whirLevelsStack :=
@@ -194,14 +194,14 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
       h.sc8_apart hso.1.2.2.2.2.1⟩
   have hregs : ∀ r ∈ (baOf layout cs m0).regions, WhirIn st r.addr r.size whirLevelsStack ∧
       Apart r.addr r.size (pA m0) whirBytes ∧ Apart r.addr r.size (tA m0) tstateBytes ∧
-      Apart (base m0 560) 560 r.addr r.size := by
+      Apart (base m0 608) 608 r.addr r.size := by
     intro r hr
     rw [regions_baOf] at hr
     rcases List.mem_cons.mp hr with rfl | hr
     · exact ⟨hscIn, h.sc8_apart (NativeRustcVm.Apart.symm h.psc), h.sc8_apart hso.1.2.2.1, hfrS⟩
     · have hi := h.ins r hr
       exact ⟨h.whirIn hf hle hi.1, hi.2.2.1, hi.2.1, h.frame_apart hi.1.2⟩
-  have hbin : ∀ (o : BitVec 64) (n : Nat), Apart (base m0 560) 560 o n →
+  have hbin : ∀ (o : BitVec 64) (n : Nat), Apart (base m0 608) 608 o n →
       (∀ r ∈ (baOf layout cs m0).regions, Apart r.addr r.size o n) →
       BasisIn st (loc m0 104) (baOf layout cs m0) whirLevelsStack o n := fun o n ho hr ↦
     ⟨⟨h.loc_readable hf (by decide), h.loc_off hf hle (by decide)⟩, h.loc_apart ho (by decide),
@@ -212,7 +212,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     exact ⟨cF.stackOk hf hle, cF.rcAt hf hle, h.rodataAt hF hf hle, cF.tstateOk hf hle,
       h.wt.2.2.2.2⟩
   · rw [e0]; exact hc.ts
-  · show s.roots.size + ls.length ≤ 6 + 1
+  · show s.roots.size + ls.length ≤ 7 + 1
     have := h.roots; have := hc.len; omega
   · rw [e1]; exact hc.lad
   · exact hc.x2
@@ -246,7 +246,7 @@ theorem pre_of {ls : List Whir.Level} {st : MachineData}
     exact hbin _ _ hfrT fun r hr ↦ (hregs r hr).2.2.1
   · rw [hc.x3]
     refine List.pairwise_cons.mpr ⟨fun r hr ↦ h.loc_apart (hregs r hr).2.2.2
-      (by show 104 + 56 ≤ 560; omega), ?_⟩
+      (by show 104 + 56 ≤ 608; omega), ?_⟩
     rw [regions_baOf]
     refine List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, h.pw⟩
     exact h.sc8_apart (NativeRustcVm.Apart.symm (h.ins r hr).2.2.2)

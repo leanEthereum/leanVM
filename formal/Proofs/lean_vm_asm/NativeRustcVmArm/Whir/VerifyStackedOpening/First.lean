@@ -26,19 +26,19 @@ theorem first_b15 (hp : Placed code k)
     Eventually (step1 Host.exe) R ⟨st, Host.addrOf (k + b15Offset)⟩ := by
   have hcs160 : cs.size ≤ 160 := h.cl.len_le
   obtain ⟨hC2, hC⟩ := cnt_bounds (layout := layout) hcs160
-  have hle : 560 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
+  have hle : 608 + ewMulStack ≤ verifyStackedOpeningStack := by rw [stack_eq]; decide
   obtain ⟨hwf, hm⟩ := h.frame_env hb.batch.fr
   have hk15 := b15_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine exec_then hk15 run_b15 hwf hm fun st1 hm1 hc1 ↦ ?_
   have hf1 : VFr m0 st1.data := Fr.ofBlockW hb.batch.fr hm hm1 hwf rfl rfl (by simp) rfl
     (by rw [stack_eq]; decide) h.hN slots_le
-    (writeOk_of (F := 560) (slots := slots) (wr := []) hm1 (by decide) (fun _ h ↦ by cases h))
-  have hs1 : SameOutside st.dmem st1.data.dmem (InRange (base m0 560) 560) :=
+    (writeOk_of (F := 608) (slots := slots) (wr := []) hm1 (by decide) (fun _ h ↦ by cases h))
+  have hs1 : SameOutside st.dmem st1.data.dmem (InRange (base m0 608) 608) :=
     NativeRustcVm.SameOutside.mono (hm1.sameOutside hwf) fun _ hh ↦ written_r0 hwf rfl (by decide) hh
   have k1 : ∀ r, (after b15 frameS).reg r = some (.reg r) →
       st1.data.regs.getXReg r = st.regs.getXReg r := fun r hr ↦
     (rv hm1 (v := .reg r) (by rw [← after_eq run_b15]; exact hr)).trans rfl
-  have hw (o : Nat) (r : XReg) (v : UInt64) (ho : o + 8 ≤ 560) (hv : st.regs.getXReg r = v)
+  have hw (o : Nat) (r : XReg) (v : UInt64) (ho : o + 8 ≤ 608) (hv : st.regs.getXReg r = v)
       (hw : ∀ i < 8, findWrite 0 (o + i) (after b15 frameS).mem = some (.reg r, i)) :
       NativeRustcVm.WordAt st1.data.dmem (loc m0 o) v := by
     have hh := fw_write hm1 rfl ho (by rw [← after_eq run_b15]; exact hw)
@@ -67,11 +67,11 @@ theorem first_b15 (hp : Placed code k)
     rw [show (24 : UInt64).toNat = 24 from rfl]
     omega
   have h0 : st1.data.regs.X0.toBitVec = loc m0 80 := (hm1.regs .X0 _ rfl).trans rfl
-  have h1 : st1.data.regs.X1.toBitVec = loc m0 304 := (hm1.regs .X1 _ rfl).trans rfl
+  have h1 : st1.data.regs.X1.toBitVec = loc m0 328 := (hm1.regs .X1 _ rfl).trans rfl
   have h2 : st1.data.regs.X2.toBitVec = m0.regs.X3.toBitVec :=
     congrArg UInt64.toBitVec ((rv hm1 (r := .X2) (v := .reg .X29) rfl).trans hb.x29)
-  have hfirst : NativeRustcVm.EWAt st1.data.dmem (loc m0 304) (scaleAt s layout cs 0) :=
-    bytes_block hm1 hwf rfl (o := 304) (n := 24) (by decide) (by decide) (NativeRustcVm.length_ewBytes _) hb.first
+  have hfirst : NativeRustcVm.EWAt st1.data.dmem (loc m0 328) (scaleAt s layout cs 0) :=
+    bytes_block hm1 hwf rfl (o := 328) (n := 24) (by decide) (by decide) (NativeRustcVm.length_ewBytes _) hb.first
   have hring : NativeRustcVm.EWAt st1.data.dmem m0.regs.X3.toBitVec target :=
     NativeRustcVm.Layout.EWAt.of_same h.ring.1 (h.same_in hf1 mem_ring) (by change 24 ≤ 1560; decide)
   have hread2 := h.input_read hf1 hle mem_ring (o := 0) (by change 24 ≤ 1560; decide)
@@ -88,7 +88,7 @@ theorem first_b15 (hp : Placed code k)
     simp only [scaleAt, Array.getD, ht, ↓reduceDIte, Array.getElem_toList, valsOf, List.getElem_cons_zero]
     rfl
   have ht2' : NativeRustcVm.EWAt m2.dmem (loc m0 80) (accOf s layout target cs value 0) := heq ▸ ht2
-  let env2 := Env.ofMachine m2 [(base m0 560, 560)]
+  let env2 := Env.ofMachine m2 [(base m0 608, 608)]
   obtain ⟨he80, -, -⟩ := fw_ew_load (env := env2) rfl ht2'
   obtain ⟨hwf2, hm2⟩ := h.frame_env hf2
   have hk16 := b16_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -111,7 +111,7 @@ theorem first_b15 (hp : Placed code k)
   simp only [PcOk] at hc3
   sym_simp at hc3
   rw [show env2.regs .X19 = cs.size.toUInt64.toBitVec from congrArg UInt64.toBitVec h19] at hc3
-  let env3 := Env.ofMachine st3.data [(base m0 560, 560)]
+  let env3 := Env.ofMachine st3.data [(base m0 608, 608)]
   obtain ⟨-, he88, he96⟩ := fw_ew_load (env := env3) rfl ht3
   obtain ⟨hwf3, hmFrame3⟩ := h.frame_env hf3
   by_cases hz : cs.size = 0

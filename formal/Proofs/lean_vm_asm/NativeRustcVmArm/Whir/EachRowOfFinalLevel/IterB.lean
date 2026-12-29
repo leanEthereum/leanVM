@@ -45,7 +45,7 @@ private theorem fold (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
     rw [FoldRowPre, e0, e1, e2, e3, e4]
     exact ⟨hh.fr.stackOk pre.1.1 rfl stackFold, localIn hh.fr pre.1.1 (by decide) stackFold rfl,
       localIn hh.fr pre.1.1 (by decide) stackFold rfl, argIn hh.fr pre.1.1 ha stackFold,
-      apartLoc pre ha (by decide : 552 + lanesBytes ≤ 2496), hlen⟩
+      apartLoc pre ha (by decide : 552 + lanesBytes ≤ 2512), hlen⟩
   refine call_then pc hfold hs fun t tp hpost ↦ ?_
   obtain ⟨hw, hchanges, hsave⟩ := hpost
   have hc' : ChangesIn s.data t.data foldRowStack [⟨loc m 2088, 24⟩, ⟨loc m 552, lanesBytes⟩] := by
@@ -88,9 +88,9 @@ theorem lanesStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hlen : 8 * ws.size ≤ 512 := by change ws.size ≤ 64 at hsize; omega
   have hp0 : LanesOfPre s.data := by
     rw [LanesOfPre, e1, e2, e3]
-    refine ⟨hsize, localIn hh.fr pre.1.1 (by omega : 40 + 8 * ws.size ≤ 2496) stackLanes rfl,
-      localIn hh.fr pre.1.1 (by decide : 552 + lanesBytes ≤ 2496) stackLanes rfl, ?_⟩
-    have hF : (fb m).toNat + 2496 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
+    refine ⟨hsize, localIn hh.fr pre.1.1 (by omega : 40 + 8 * ws.size ≤ 2512) stackLanes rfl,
+      localIn hh.fr pre.1.1 (by decide : 552 + lanesBytes ≤ 2512) stackLanes rfl, ?_⟩
+    have hF : (fb m).toNat + 2512 ≤ 2 ^ 64 := (frame_ok pre.1.1 stackFrame).2.1
     right
     rw [NativeRustcVm.Transcript.toNat_off (by omega), NativeRustcVm.Transcript.toNat_off (by omega)]
     omega
@@ -156,8 +156,8 @@ theorem leafStep (hp : Placed code k) (pre : EachRowFinalPre a q rows mu m)
   have hp0 : RowsLeafPre a q rows s.data := by
     rw [RowsLeafPre, e0, e2]
     exact ⟨hf.stackOk pre.1.1 rfl stackLeaf, rowsAt hf pre, hr.1.2, hq.1.2, ha.1.2,
-      hout.1.1, hout.1.2, apartLoc pre hr (by decide : 40 + 512 ≤ 2496),
-      apartLoc pre ha (by decide : 40 + 512 ≤ 2496), apartLoc pre hq (by decide : 40 + 512 ≤ 2496)⟩
+      hout.1.1, hout.1.2, apartLoc pre hr (by decide : 40 + 512 ≤ 2512),
+      apartLoc pre ha (by decide : 40 + 512 ≤ 2512), apartLoc pre hq (by decide : 40 + 512 ≤ 2512)⟩
   refine call_then pc hleaf hp0 fun t tp hpost ↦ ?_
   obtain ⟨ht, hread, hchanges, hsave⟩ := hpost
   have hc : ChangesIn s.data t.data rowsLeafStack [⟨loc m 40, 512⟩] := by

@@ -187,7 +187,7 @@ def nodeWeight (children blobRows xmss sphincs leanPcsOpeningProofs childClaims 
     childClaims
 
 /-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/
-def nodeBudget : Nat := 200000
+def nodeBudget : Nat := 800000
 
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 

@@ -13,7 +13,7 @@ public final class LeanPq {
     /** A leanPCS commitment is to at most {@code 2^32} words. */
     public static final int LEANPCS_MAX_VARIABLES = 32;
     /** The most claims of one leanPCS statement. */
-    public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 16;
+    public static final int LEANPCS_MAX_CLAIMS_PER_STATEMENT = 64;
     /** The length of an element: a point of a polynomial of {@code 2^n} words is {@code n} of them. */
     public static final int LEANPCS_ELEMENT_LENGTH = 24;
     public static final int LEANPCS_COMMITMENT_LENGTH = 64;
@@ -107,9 +107,9 @@ public final class LeanPq {
     }
 
     /**
-     * Returns the 40-byte statement of an ordered list of 1 to 16 leanPCS claims, which may repeat,
-     * without checking any opening proof. Throws {@link LeanPqException} for another number of claims or
-     * bytes that are not a claim.
+     * Returns the 40-byte statement of an ordered list of 1 to {@link #LEANPCS_MAX_CLAIMS_PER_STATEMENT} leanPCS
+     * claims, which may repeat, without checking any opening proof. Throws {@link LeanPqException} for another number
+     * of claims or bytes that are not a claim.
      */
     public static byte[] leanpcsStatement(List<byte[]> claims) {
         ByteArrayOutputStream packed = new ByteArrayOutputStream();

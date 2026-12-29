@@ -53,7 +53,7 @@ private theorem state_out (h : FoldRoundsPre a s w m) :
 
 private theorem state_rep (h : FoldRoundsPre a s w m) : WhirStateAt m.dmem (pA m) w := h.2.2.1
 
-private theorem alphas_cap (h : FoldRoundsPre a s w m) : w.alphas.size + count m ≤ 30 := h.2.2.2.2.1
+private theorem alphas_cap (h : FoldRoundsPre a s w m) : w.alphas.size + count m ≤ 32 := h.2.2.2.2.1
 
 private theorem entry_wf (h : FoldRoundsPre a s w m) (ret : BitVec 64) : (envOf m ret).WF := by
   have hS := stack_ok h
@@ -173,15 +173,15 @@ theorem enter (hp : Placed code k) (h : FoldRoundsPre a s w m) :
       BitVec.ofNat 64 (w.alphas.size + count m) := new_count h r
   have hNat : (BitVec.ofNat 64 (w.alphas.size + count m)).toNat = w.alphas.size + count m := by
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hgt : ¬ (BitVec.ofNat 64 (w.alphas.size + count m)).toNat > 30 := by omega
-  have hb (x : BitVec 64) : (!x.ult 30#64 && !(x == 30#64)) = decide (30 < x.toNat) := by
-    change (!decide (x.toNat < 30) && !(x == 30#64)) = _
-    by_cases hlt : x.toNat < 30
-    · simp [hlt, show ¬30 < x.toNat by omega]
-    · by_cases he : x = 30#64
+  have hgt : ¬ (BitVec.ofNat 64 (w.alphas.size + count m)).toNat > 32 := by omega
+  have hb (x : BitVec 64) : (!x.ult 32#64 && !(x == 32#64)) = decide (32 < x.toNat) := by
+    change (!decide (x.toNat < 32) && !(x == 32#64)) = _
+    by_cases hlt : x.toNat < 32
+    · simp [hlt, show ¬32 < x.toNat by omega]
+    · by_cases he : x = 32#64
       · simp [he]
-      · have : x.toNat ≠ 30 := fun h ↦ he (BitVec.eq_of_toNat_eq h)
-        simp [hlt, beq_eq_false_iff_ne.mpr he, show 30 < x.toNat by omega]
+      · have : x.toNat ≠ 32 := fun h ↦ he (BitVec.eq_of_toNat_eq h)
+        simp [hlt, beq_eq_false_iff_ne.mpr he, show 32 < x.toNat by omega]
   rw [hv, hb, decide_eq_false hgt] at pc0
   simp only [Bool.false_eq_true, ↓reduceIte] at pc0
   refine exec_at (Transcript.infix_of b1_in_code (by decide) hp) (exec_after run_b0 run_b1)

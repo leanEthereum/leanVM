@@ -27,22 +27,22 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
       Eventually (step1 Host.exe) (Goal a s0 level b w m0) u) :
     Eventually (step1 Host.exe) (Goal a s0 level b w m0) st := by
   refine c.fblock hp b22_in_code (by simp [b22]) run_b22 rfl rfl hpc h.fr fun u hu hpu hfu hdu hku ↦ ?_
-  have hl : EWAt st.data.dmem (loc m0 1360) claim := by rw [← loc_off m0 1352 8]; exact h.opt.2
+  have hl : EWAt st.data.dmem (loc m0 1392) claim := by rw [← loc_off m0 1384 8]; exact h.opt.2
   obtain ⟨l0, l1, l2⟩ := frame_load_ew (rs := []) hl
-  have x28 : u.data.regs.X28 = claim.c0 := reg_of hu (r := .X28) (v := .load 0 1360 8) rfl l0
-  have x27 : u.data.regs.X27 = claim.c1 := reg_of hu (r := .X27) (v := .load 0 1368 8) rfl l1
-  have x25 : u.data.regs.X25 = claim.c2 := reg_of hu (r := .X25) (v := .load 0 1376 8) rfl l2
-  have x24 : u.data.regs.X24.toBitVec = loc m0 1360 := by
+  have x28 : u.data.regs.X28 = claim.c0 := reg_of hu (r := .X28) (v := .load 0 1392 8) rfl l0
+  have x27 : u.data.regs.X27 = claim.c1 := reg_of hu (r := .X27) (v := .load 0 1400 8) rfl l1
+  have x25 : u.data.regs.X25 = claim.c2 := reg_of hu (r := .X25) (v := .load 0 1408 8) rfl l2
+  have x24 : u.data.regs.X24.toBitVec = loc m0 1392 := by
     rw [show u.data.regs.X24.toBitVec = _ from hu.regs .X24 (.bin .add .W64 (.reg .X24) (.lit 8)) rfl]
     sym_simp
     rw [show (fenv m0 st.data []).regs .X24 = _ from h.x24]
-    exact loc_off m0 1352 8
-  have x0 : u.data.regs.X0.toBitVec = loc m0 1360 := by
+    exact loc_off m0 1384 8
+  have x0 : u.data.regs.X0.toBitVec = loc m0 1392 := by
     rw [show u.data.regs.X0.toBitVec = _ from hu.regs .X0 (.bin .add .W64 (.reg .X24) (.lit 8)) rfl]
     sym_simp
     rw [show (fenv m0 st.data []).regs .X24 = _ from h.x24]
-    exact loc_off m0 1352 8
-  have x2 : u.data.regs.X2.toNat = 720 := congrArg BitVec.toNat (hu.regs .X2 (.lit 720) rfl)
+    exact loc_off m0 1384 8
+  have x2 : u.data.regs.X2.toNat = 768 := congrArg BitVec.toNat (hu.regs .X2 (.lit 768) rfl)
   have hpre : MemsetPre u.data := by
     unfold MemsetPre
     rw [x0, x2]
@@ -58,11 +58,11 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     · exact (congrArg UInt64.toBitVec (hku .X23 rfl)).trans (h.x23.trans (NativeRustcVm.addr_add_add _ _ _).symm)
     · rw [Array.size_append, h.tail_size]
       exact (congrArg UInt64.toNat (hku .X26 rfl)).trans h.x26
-  have hs : ∀ m', MemsetPost u.data m' → SameOutside u.data.dmem m'.dmem (InRange (loc m0 1360) 720) := by
+  have hs : ∀ m', MemsetPost u.data m' → SameOutside u.data.dmem m'.dmem (InRange (loc m0 1392) 768) := by
     intro m' hm'
     have h' := hm'.2.2.1
     rwa [x0, x2] at h'
-  refine c.call hfu (N' := 0) (lo := 1360) (n := 720) (by decide) (by decide) hmemset hap hpre
+  refine c.call hfu (N' := 0) (lo := 1392) (n := 768) (by decide) (by decide) hmemset hap hpre
     (fun m' hq ↦ ⟨NativeRustcVm.SameOutside.mono (hs m' hq) fun _ hh ↦ .inr (.inl hh), hq.2.2.2⟩)
     fun m hfm hq _ ↦ ?_
   have dm := du.call c hfm (N := 0) (by decide) (by decide) (by decide)
@@ -92,7 +92,7 @@ private theorem prepare (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
 /-- The suffix from the successful plain sumcheck to the actual return instruction. -/
 theorem point (hp : Placed code k) (c : Ctx a s0 level ba b w m0)
     (hmemset : Spec (Labels.label NativeRustcVmArm.Vm.Memset.entryLabel) MemsetPre MemsetPost)
-    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW30Extend.entryLabel) (BufEWExtendPre 30) (BufEWExtendPost 30))
+    (hext : Spec (Labels.label NativeRustcVmArm.Vm.BufEW32Extend.entryLabel) (BufEWExtendPre 32) (BufEWExtendPost 32))
     (hbw : ∀ ba' b', Spec (Labels.label NativeRustcVmArm.Vm.BasisWEval.entryLabel) (BasisWEvalPre ba' b') (BasisWEvalPost b'))
     (hge : ∀ g, Spec (Labels.label NativeRustcVmArm.Vm.GluedEval.entryLabel) (GluedEvalPre g) (GluedEvalPost g))
     (hmul : Spec (Labels.label NativeRustcVmArm.Vm.EWMul.entryLabel) EWMulPre EWMulPost)

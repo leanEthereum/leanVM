@@ -161,7 +161,7 @@ theorem commitStack_eq {logN logInvRate : ℕ} (lanes : ℕ) {level : Whir.Level
 /-! ## The specializations -/
 
 /-- `ligNSizes`: `open_stacked`'s specializations, one per stack log. -/
-abbrev openArms : ℕ := 11
+abbrev openArms : ℕ := 13
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def openNames : List FnId := (List.range openArms).map openStackedName

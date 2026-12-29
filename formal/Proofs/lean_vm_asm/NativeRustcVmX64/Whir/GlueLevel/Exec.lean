@@ -22,13 +22,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Transcript NativeRustcVm
 
 abbrev slots : Slots := [(104, .rbp), (96, .r15), (88, .r14), (80, .r13), (72, .r12), (64, .rbx)]
 
-abbrev count : Sym := .bin .mul .W64 (.reg .r12) (.lit 2576)
+abbrev count : Sym := .bin .mul .W64 (.reg .r12) (.lit 2600)
 
-def t0 : SState := init [120, 760] [(.rsp, .ptr 0 112), (.rdi, .ptr 1 0)]
+def t0 : SState := init [120, 808] [(.rsp, .ptr 0 112), (.rdi, .ptr 1 0)]
 
-def t1 : SState := init [120, 760, 24, 32]
+def t1 : SState := init [120, 808, 24, 32]
   [(.rsp, .ptr 0 8), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0)] [] []
-  [(.bin .add .W64 (.ptr 1 0) count, 3, -760)]
+  [(.bin .add .W64 (.ptr 1 0) count, 3, -808)]
 
 def t2 : SState := init [120] [(.rsp, .ptr 0 8)]
 def t3 : SState := init [120] [(.rsp, .ptr 0 8)]

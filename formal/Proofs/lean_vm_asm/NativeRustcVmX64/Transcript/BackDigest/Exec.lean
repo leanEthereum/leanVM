@@ -22,11 +22,11 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.TStateBackDigest
 @[expose] public section
 
 /-- At `b0`: the `TState` (region 0, RSI). -/
-def tsS : SState := init [728] [(.rsi, .ptr 0 0)]
+def tsS : SState := init [784] [(.rsi, .ptr 0 0)]
 
 /-- At `b2`: the `TState` (region 0, RSI), the output (region 1, RDI), the last 32 bytes (region
 2, `32` below the cursors' sum). -/
-def bodyS : SState := init [728, 40, 32] [(.rsi, .ptr 0 0), (.rdi, .ptr 1 0)]
+def bodyS : SState := init [784, 40, 32] [(.rsi, .ptr 0 0), (.rdi, .ptr 1 0)]
   (aliases := [(.bin .add .W64 (.load 0 368 8) (.reg .rax), (2, 32))])
 
 /-- At `b1`: the output (region 0, RDI). -/

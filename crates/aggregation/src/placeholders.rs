@@ -295,7 +295,9 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
         // The stacked opening and the statement.
-        ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
+        // A column is below the largest stack, which holds other columns; a table is at most `2^MAX_TABLE_LOG` rows.
+        ("N_COLUMN_LOGS", &verifier::MAX_STACKED_LOG),
+        ("N_TABLE_LOGS", &(verifier::MAX_TABLE_LOG + 1)),
         ("PCS_MIN_MU", &verifier::MIN_STACKED_LOG),
         ("LANES_0", &(1usize << verifier::INITIAL_FOLDING_FACTOR)),
         ("LIG_N_RATES", &(MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1)),
@@ -879,6 +881,9 @@ fn opening_placeholders(
             path % QUERY_WINDOW_BITS == 0 && (1..=4).contains(&(path / QUERY_WINDOW_BITS)),
             "a walked path of {path} levels"
         );
+        // The bits of a squeezed word above its last position, seven at a time, fill at most four windows.
+        let rest = 192 % depth;
+        assert!(rest.div_ceil(7) <= 4, "a word's last {rest} bits past its positions");
         c.positions(lv) * (path / QUERY_WINDOW_BITS + 1)
     });
     // The guest's checks of leanPCS opening proofs share these buffers and tables with the stacked opening.

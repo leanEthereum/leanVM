@@ -25,7 +25,7 @@ open NativeRustcVm (Region wordOf ewOf ewsOf)
 @[expose] public section
 
 /-- The frame's base. -/
-def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 336
+def fbOf (m0 : MachineData) : BitVec 64 := m0.regs.SP.toBitVec - BitVec.ofNat 64 352
 /-- The table's entries. -/
 def nOf (m0 : MachineData) : Nat := m0.regs.X2.toNat
 /-- The table. -/
@@ -36,7 +36,7 @@ def outsOf (m0 : MachineData) : List Region := [⟨m0.regs.X0.toBitVec, whatByte
 
 /-- The loop's head after `i` entries. -/
 structure Inv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
-  fr : Frame m0 336 subspaceAtTableStack slots (outsOf m0) st
+  fr : Frame m0 352 subspaceAtTableStack slots (outsOf m0) st
   x19 : st.regs.X19 = m0.regs.X0
   x20 : st.regs.X20 = m0.regs.X2
   x21 : st.regs.X21.toBitVec = fbOf m0 + BitVec.ofNat 64 (8 * i + 8)
@@ -48,7 +48,7 @@ structure Inv (m0 : MachineData) (i : Nat) (st : MachineData) : Prop where
 
 /-- After the loop. -/
 structure Done (m0 : MachineData) (st : MachineData) : Prop where
-  fr : Frame m0 336 subspaceAtTableStack slots (outsOf m0) st
+  fr : Frame m0 352 subspaceAtTableStack slots (outsOf m0) st
   x19 : st.regs.X19 = m0.regs.X0
   x20 : st.regs.X20 = m0.regs.X2
   what : NativeRustcVm.WordsAt st.dmem (fbOf m0 + BitVec.ofNat 64 8)
@@ -58,7 +58,7 @@ end
 
 public section
 
-theorem stack_eq : subspaceAtTableStack = 448 := rfl
+theorem stack_eq : subspaceAtTableStack = 464 := rfl
 
 theorem tbOf_size (m0 : MachineData) : (tbOf m0).size = nOf m0 := by simp [tbOf, pairsOf]
 
@@ -69,12 +69,12 @@ theorem tbOf_get (m0 : MachineData) {i : Nat} (hi : i < (tbOf m0).size) :
     NativeRustcVm.Transcript.off]
   rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
 
-theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 336 := by decide
+theorem slots_le : ∀ p ∈ slots, p.1 + 8 ≤ 352 := by decide
 
-theorem x30_mem : XReg.X30 ∈ slots.map (·.2) := List.mem_map.mpr ⟨(264, .X30), by simp [slots], rfl⟩
+theorem x30_mem : XReg.X30 ∈ slots.map (·.2) := List.mem_map.mpr ⟨(280, .X30), by simp [slots], rfl⟩
 
-/-- The slots are at 256 and above. -/
-theorem slots_ge : ∀ p ∈ slots, 256 ≤ p.1 := by decide
+/-- The slots are at 272 and above. -/
+theorem slots_ge : ∀ p ∈ slots, 272 ≤ p.1 := by decide
 
 theorem ofNat_eq {a b : Nat} (h : a = b) : BitVec.ofNat 64 a = BitVec.ofNat 64 b := by rw [h]
 
@@ -89,13 +89,13 @@ theorem step (hp : Placed code k) (hkmul : Spec (label NativeRustcVmArm.Vm.Kmul.
       (fun s ↦ (Done m0 s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b7Offset)) ∨
         (Inv m0 (i + 1) s.data ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset) ∧ i + 1 < nOf m0))
       ⟨st, Host.addrOf (k + NativeRustcVmArm.Vm.SubspaceAtTable.b3Offset)⟩ := by
-  obtain ⟨hS, hn31, htin, houtin, hap⟩ := hpre
+  obtain ⟨hS, hn33, htin, houtin, hap⟩ := hpre
   have hS448 := stack_eq
-  have hn : nOf m0 ≤ 31 := hn31
+  have hn : nOf m0 ≤ 33 := hn33
   have hnn : nOf m0 = m0.regs.X2.toNat := rfl
-  have hF : 336 ≤ subspaceAtTableStack := by decide
-  have hkle : 336 + kmulStack ≤ subspaceAtTableStack := by decide
-  have hksle : 336 + ksquareStack ≤ subspaceAtTableStack := by decide
+  have hF : 352 ≤ subspaceAtTableStack := by decide
+  have hkle : 352 + kmulStack ≤ subspaceAtTableStack := by decide
+  have hksle : 352 + ksquareStack ≤ subspaceAtTableStack := by decide
   obtain ⟨hfmap, hfnw, hfe⟩ := frame_ok hS hF
   have hfr := hI.fr
   have hsize := tbOf_size m0
