@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Contract.Bus.Balance
 public import ProverAsm.Contract.Bus.Lanes
+public import ProverAsm.Contract.Bus.LayoutDrop
 public import ProverAsm.Model.Layout.LayoutOf
 public import ProverAsm.Model.Bus.Leaves.Fill
 public import ProverAsm.Model.Table.Kernel
@@ -134,37 +135,53 @@ def LayoutAt (d : DataMem) (a : BitVec 64) (L : ProverAsm.Model.Layout.LayoutRs)
 `log_bytecode`, `log_mem` in RSI, RDX; the six row counts at RCX. The sizes are bounded where the code's 64- and 32-bit arithmetic stops matching the model's
 natural numbers (`Bus.X64.LayoutOf.Bounds`):
 
-- `log_bytecode ≤ 32`: `final_pc = (1 << log_bytecode) - 1 as u32` is computed in 32 bits (`andl $31`, `movl $-1`,
-  `shlxl`, `notl`, assembly lines 111093 to 111097), so it is the model's `2^log_bytecode - 1` only below `2^32`;
-  the caller's program has at most `2^32` instructions (its `u32` index, `cpu/hints.rs:160`);
+- `log_bytecode ≤ 31`: `final_pc = ((1 << log_bytecode) - 1) as u32` is computed in 32 bits, the shift's count masked to
+  5 bits (`andl $31`, `movl $-1`, `shlxl`, `notl`). At `32` the count is `0`, and the
+  code takes `g^0` where the model has `g^(2^32 - 1)`. A program has far fewer instructions: `Program::new`
+  (`isa/program.rs`) refuses one of more than `2^MAX_LOG_BYTECODE`, the verifier's `30`;
 - `log_mem ≤ 32` and at most `2^30` rows a table: every stacked column's log-size (`kappa`: `log_mem`,
   `log_bytecode`, a table's height, `q_keccak`'s height plus its `6` slot bits) is then at most `36`, so each
   `1 << kappa` (`shlxq`, masked mod 64) and the stack's running sums over its `108` blocks stay below `2^43`.
 
 `layout_of` is called before `prove_execution` checks the stack's size against `MAX_STACKED_LOG`, so these are
-wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`). -/
+wider than the verifier's window; the result's `mu` is not bounded here (`LayoutOfPost`).
+
+At the call the direction flag is clear and RSP is `8` modulo `16`: the frame has a fixed size, and
+`verifier::layout::tables`, which `layout_of` calls, asks both (`TablesPre`). -/
 def LayoutOfPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 208 ∧ (reg m .rsi).toNat = logBc ∧ (reg m .rdx).toNat = logMem ∧
     Words6At m.dmem (reg m .rcx) rows ∧ Regions σ m S [(reg m .rdi, 208), (reg m .rcx, 48)] ∧
-    logBc ≤ 32 ∧ logMem ≤ 32 ∧ ∀ i (h : i < 6), rows[i] ≤ 2 ^ 30
+    logBc ≤ 31 ∧ logMem ≤ 32 ∧ (∀ i (h : i < 6), rows[i] ≤ 2 ^ 30) ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8
 
 /-- The `Layout` at `a` reads only its 208 bytes and the heap blocks `bs` (the `push`, `pull` and `count` blocks'
-buffers, each block's coordinates' buffers, the placements' buffer): it is `L` in every memory that agrees with `d`
-there. -/
+buffers, each block's coordinates' buffers, the placements' buffer): in every memory that agrees with `d` there it is
+`L`, and its heap blocks are `bs` (`LayoutDrop.layoutBlocks`, in the order in which its drop frees them). -/
 def LayoutIn (d : DataMem) (a : BitVec 64) (bs : List (BitVec 64 × Nat)) (L : ProverAsm.Model.Layout.LayoutRs) :
     Prop :=
-  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) → LayoutAt d' a L
+  ∀ d', (∀ p, (InRange a 208 p ∨ InRegions bs p) → d'.get? p = d.get? p) →
+    LayoutAt d' a L ∧ bs = LayoutDrop.layoutBlocks L d' a
+
+/-- **What `layout_of` leaves with its layout**, from `m` with the runtime at `σ` to `m'` with it at `σ'`: the `Layout`
+`L` at `a` in its heap blocks `bs` (`LayoutIn`), each listed once; no other new block is live, so the code that drops
+the layout is left with the blocks that were live at `m`; the hole is left alone, and the direction flag is clear. -/
+structure LayoutLeft (σ σ' : RtState) (m m' : MachineData) (a : BitVec 64) (bs : List (BitVec 64 × Nat))
+    (L : ProverAsm.Model.Layout.LayoutRs) : Prop where
+  layout : LayoutIn m'.dmem a bs L
+  nodup : bs.Nodup
+  live : ∀ b ∈ σ'.live, b ∈ σ.live ∨ b ∈ bs
+  hole : HoleKept m m'
+  df : m'.df = false
 
 /-- `layout_of`'s return: the model's `layoutOf` at the result, in heap blocks `bs` handed out during the call,
 fresh and live (`Fresh`: none of the runtime's after it, off the stack), so that the caller's code after it may
-take the layout's bytes as its own (`LayoutIn`); memory changed only in the result, the runtime's memory and the
+take the layout's bytes as its own (`LayoutLeft`); memory changed only in the result, the runtime's memory and the
 stack; the runtime given nothing (`NoGift`). -/
 def LayoutOfPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (logBc logMem : Nat) (rows : Vector Nat 6)
     (m m' : MachineData) : Prop :=
   ∃ σ' bs, RtPost rt S σ σ' (InRange (reg m .rdi) 208) m m' ∧ NoGift σ σ' m ∧ KeepsLive σ σ' ∧
     (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧
-    LayoutIn m'.dmem (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
+    LayoutLeft σ σ' m m' (reg m .rdi) bs (ProverAsm.Model.Layout.layoutOf logBc logMem rows)
 
 /-- **`layout_of`'s contract.** -/
 def LayoutOfSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

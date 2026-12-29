@@ -14,7 +14,7 @@ power of two, `stop_site`) or `layout_of`'s call (`start_call`): there the lengt
 `tzcnt` their `log2` (`log2_of_popcnt`), the row counts copied to `480(%rsp)`, and `LayoutOfPre` holds: the
 runtime as at the start (the walk writes only frame slots), the `Layout`'s slot and the row counts' array off the
 callee's stack. After `layout_of` the cut is `cL` with `PL`: the lengths, the ghosts, the runtime after the call
-owning nothing new but what was unmapped and the `Layout`'s slot, its blocks handed out from the start, and the
+owning nothing new but what was unmapped, its blocks handed out from the start, and the
 model's layout at `2432(%rsp)` (`LayoutIn`).
 -/
 
@@ -38,8 +38,8 @@ def P0 (m0 : MachineData) (_ : Nat → BitVec 64) (d : MachineData) : Prop := d 
 
 /-- The facts at `cL`: both lengths powers of two; ghost 21 the program's length's `log2`, 23 the length, 18 to
 20 the regions' bases as at the start; the runtime after `layout_of` at some `σ'`, keeping every live block, owning
-only what it owned at `m0`, what was not data memory then, or the `Layout`'s slot; the blocks `bs` it handed out
-fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs` (`LayoutIn`). -/
+only what it owned at `m0` or what was not data memory then; the blocks `bs` it handed out
+fresh since `m0`; the model's layout at `2432(%rsp)` in the `Layout`'s 208 bytes and `bs` (`LayoutLeft`). -/
 def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) :
     Prop :=
   proveLayoutOfLoc.progLen m0 = 2 ^ (proveLayoutOfLoc.progLen m0).log2 ∧
@@ -48,9 +48,9 @@ def PL (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (g : Nat → 
     g 23 = BitVec.ofNat 64 (proveLayoutOfLoc.progLen m0) ∧
     g 18 = startG m0 18 ∧ g 19 = startG m0 19 ∧ g 20 = startG m0 20 ∧
     ∃ σ' bs, RtAt rt σ' d.dmem ∧ KeepsLive σ0 σ' ∧
-      (∀ p, σ'.own p → σ0.own p ∨ Unm m0 p ∨ InRange (proveLayoutOfLoc.layout m0) 208 p) ∧
+      (∀ p, σ'.own p → σ0.own p ∨ Unm m0 p) ∧ SameThreads σ0 σ' ∧
       (∀ b ∈ bs, Fresh S σ0 σ' m0 d b.1 b.2) ∧
-      LayoutIn d.dmem (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0)
+      LayoutLeft σ0 σ' m0 d (proveLayoutOfLoc.layout m0) bs (proveLayoutOfLoc.layoutRs m0)
 
 end
 
@@ -74,12 +74,12 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
     Eventually (step1 Host.exe) AtStop st' :=
   hA.stop_leaf (Fragment.region0 (size := 2888) hA hrs st.data) (by decide) hm hrsp (fun _ => stop_site hp) hpc
 
-variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches}
+variable {rt : Runtime} {S Sl : Nat} {σ0 : RtState}
   {m0 : MachineData}
 
 /-- **From the start to `layout_of`'s return**: from `c0`, `layout_of`'s contract (with `Sl + 8 ≤ S` bytes of
 stack) returns at `cL` with `PL`, or the run stops. -/
-theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0)
+theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hSl : Sl + 8 ≤ S) (hlo : LayoutOfSpec rt Sl) {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL
@@ -147,11 +147,14 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
   have hsame : SameOutside m0.dmem st1.data.dmem (InLim env limL) := hm.sameOutside_within hA.wf hwr
   have hfr : ∀ a, InLim env limL a → Fragment.InFrag m0 2888 a := fun a ha =>
     Fragment.inFrag_of_inLim h0 hF.noWrap (by decide) ha
+  have hhole : HoleKept m0 st1.data := HoleKept.of_sameOutside hsame fun a ha => by
+    obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange (hA.wf.noWrap 0 _ _ h0) (hfr a ha)
+    exact hA.wf.mapped 0 _ _ h0 i hi
   have hinv1 : rt.Inv σ0 st1.data.dmem :=
-    rt.inv_frame σ0 _ _ hRt.2.1 fun p hp => hsame p fun hl => (hF.byte (hfr p hl)).1 hp
+    rt.inv_frame σ0 _ _ hRt.2.1 fun p hp => hsame p fun hl => hF.byte (hfr p hl) hp
   have hla1 : LiveApart σ0 st1.data.dmem := LibcWitness.LiveApart.kept hRt.2.2.1 hk1
   have hgot1 : GotSlots σ0 st1.data.dmem := LibcWitness.GotSlots.frame hRt.2.2.2.2.1
-    fun l hl i hi => hsame _ fun hl' => hF.gotApart l hl i hi (hfr _ hl')
+    fun l hl i hi => hsame _ fun hl' => hF.got l hl i hi (hfr _ hl')
   -- the row counts at `480(%rsp)`
   have hrows : Words6At st1.data.dmem (frameAt m0 480) (proveLayoutOfLoc.rows m0) := by
     intro i hi
@@ -175,18 +178,18 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     rw [ha] at hu
     simpa [proveLayoutOfLoc] using hu
   -- `layout_of`'s precondition
-  have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  have hnwF : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.top
   have hslot : ∀ o n, 0 < n → o + n ≤ 2888 → (∀ i < n, ¬ σ0.own (off (frameAt m0 o) i)) ∧
       GotApart (frameAt m0 o) n := fun o n hn hon =>
-    ⟨fun i hi => (hF.byte (hF.inFrag_slot hon (Runtime.inRange_add hi))).1,
-      ProverAsm.Commit.X64.Keep.GotApart.sub hF.gotApart fun x hx => hF.inFrag_slot hon hx⟩
+    ⟨fun i hi => hF.byte (hF.inFrag_slot hon (Runtime.inRange_add hi)),
+      ProverAsm.Commit.X64.Keep.GotApart.sub hF.got fun x hx => hF.inFrag_slot hon hx⟩
   have hpre : LayoutOfPre rt Sl σ0 (proveLayoutOfLoc.progLen m0).log2 (proveLayoutOfLoc.memLen m0).log2
       (proveLayoutOfLoc.rows m0) st1.data := by
     have hrt1 := Fragment.callee_rtPre hRt hSl hrsp hk1 hinv1 hla1 hgot1 fun _ h => .inl h
-    obtain ⟨-, -, -, -, -, -, -, -, hbp, hbm, hbr⟩ := h
-    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr⟩
+    obtain ⟨hdf0, hal0, -, -, -, -, -, -, hbp, hbm, hbr⟩ := h
+    refine ⟨hrt1, ?_, ?_, ?_, ?_, ?_, hbp, hbm, hbr, hm.df.trans hdf0, ?_⟩
     · rw [hrdi]
-      exact fun i hi => hk1 _ (hF.2.2.1.shift (o := 2432) (n' := 208) (by decide) i hi)
+      exact fun i hi => hk1 _ (hF.map.shift (o := 2432) (n' := 208) (by decide) i hi)
     · rw [show reg st1.data .rsi = _ from hm.regs _ _ rsi]
       show (UnOp.apply .ctz .W64 (env.load 1 0 8)).toNat = _
       rw [hprog, hctz, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlg]
@@ -208,12 +211,15 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
         unfold Apart
         rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]
         omega
+    · rw [hrsp, Fragment.fragBase_toNat hF.low]
+      have := hF.low
+      omega
   -- the call
   refine (At2.callS (σ := σL) (res := []) (resM := []) (p := 4) (lim := limL) (clim := [(0, 2440, 2648)])
     (cp := []) (Rc := fun a => σ0.own a ∨ scratch st1.data Sl a ∨ (st1.data.dmem.get? a).isNone)
     (H' := fun _ _ => False) (P' := PL rt S σ0 m0)
     hA hm ⟨hpc, hret⟩ (hlo σ0 _ _ _) hpre rfl hok fun st2 hq => ?_).mono fun _ h => h.imp_left fun h => ⟨_, h⟩
-  obtain ⟨σ', bs, hpost, -, hkl, hfresh, hin⟩ := hq
+  obtain ⟨σ', bs, hpost, hng, hkl, hfresh, hin⟩ := hq
   rw [hrdi] at hpost hin
   refine ⟨CallEff.of_rt_in hpost hk1.toRel (fun a ha => .inl ha) (fun a ha => .inl (outL_own h hS8 ha))
       (fun a ha => .inl (outL_below h hS8 (Fragment.callee_scratch hstk hSl hrsp ha).1))
@@ -224,12 +230,12 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     ?_⟩
   · -- the `Layout`'s 208 bytes are the range `(0, 2440, 2648)` of the frame region
     have hfa : (frameAt m0 2432).toNat = (Fragment.fragBase m0).toNat + 2440 := by
-      have hfb := Fragment.fragBase_toNat (m := m0) hF.1
+      have hfb := Fragment.fragBase_toNat (m := m0) hF.low
       have h1 : (frameAt m0 2432).toNat = (rspOf m0).toNat + 2432 := toNat_add_ofNat _ _ (by omega)
-      have := hF.1
+      have := hF.low
       omega
-    have hfb := Fragment.fragBase_toNat (m := m0) hF.1
-    have h8 := hF.1
+    have hfb := Fragment.fragBase_toNat (m := m0) hF.low
+    have h8 := hF.low
     rw [inRange_iff (by rw [hfa]; omega), hfa] at ha
     exact ⟨_, List.mem_singleton_self _, _, _, h0, by simp only; omega, by simp only; omega⟩
   · have hnw := hA.wf.noWrap r b n hr
@@ -238,13 +244,11 @@ theorem start_call (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 pool wp ce
     exact fun hh => hh.elim hk.1 fun hs => hk.2.2 (Fragment.callee_scratch hstk hSl hrsp hs).1
   · -- the facts at `cL`
     refine ⟨hpow, hmow, ?_, hprog, rfl, rfl, rfl, σ', bs, ⟨hpost.2.1, hpost.2.2.1, hpost.got⟩, hkl,
-      fun p hp => ?_, fun b hb => ?_, hin⟩
+      fun p hp => ?_, hpost.threads, fun b hb => ?_,
+      ⟨hin.layout, hin.nodup, hin.live, hhole.trans hin.hole, hin.df⟩⟩
     · show UnOp.apply .ctz .W64 (env.load 1 0 8) = _
       rw [hprog, hctz]
-    · rcases hpost.2.2.2.2.1 p hp with ho | hu | hg
-      · exact .inl ho
-      · exact .inr (.inl (unm_of_kept hk1 hu))
-      · exact .inr (.inr hg)
+    · exact (hng p hp).imp_right (unm_of_kept hk1)
     · obtain ⟨⟨hmb, hnw, hby⟩, hlv, hnlv⟩ := hfresh b hb
       refine ⟨⟨hmb, hnw, fun i hi => ⟨?_, (hby i hi).2.1, fun hs => ?_⟩⟩, hlv, hnlv⟩
       · rcases (hby i hi).1 with h1 | h1 | h1

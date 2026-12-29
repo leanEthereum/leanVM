@@ -9,7 +9,7 @@ The contracts of the code of `cpu::prove_execution` (`crates/prover/lean_vm_core
 the layout and the witness, inlined into it in the pinned tier (`formal/Bridge/rustc_prover/shim/asm/
 prover-x86v3clmul.s`), each a fragment of `ProverX64V3Clmul.Prove.CpuProveExecution.code` from a start to its exits,
 stated as `Commit.X64.CommitSpec` is: the arguments where a location (`*Loc`) says, the enclosing frame
-(`FragmentFrame`: `prove_execution`'s `2888` bytes, RSP `0` modulo `16`), and the result on the Rust-shaped model.
+(`OwnFrame`: `prove_execution`'s `2888` bytes, RSP `0` modulo `16`), and the result on the Rust-shaped model.
 
 - **`layout_of` and the `mu` check** (`LayoutOfFragSpec`, directives `69` to `118`, assembly lines 100307 to 100361):
   `layout_of(log2(program.prog.len()), log2(exec.mem.len()), exec.trace.row_counts())` (`cpu/mod.rs:219`), a call
@@ -82,58 +82,74 @@ structure LayoutOfLoc where
 def LayoutOfLoc.layoutRs (loc : LayoutOfLoc) (m : MachineData) : ProverAsm.Model.Layout.LayoutRs :=
   ProverAsm.Model.Layout.layoutOf (loc.progLen m).log2 (loc.memLen m).log2 (loc.rows m)
 
+/-- **The enclosing function's frame, for a fragment that does not dispatch**: the `size` bytes from RSP are data
+memory, do not wrap, and with the 8 bytes below RSP (where each callee's return address goes) are none of the runtime's,
+hold no byte of its GOT slots and are off every live heap block. These are the clauses of `FragmentFrame` that do not
+speak of the pool. -/
+structure OwnFrame [Kraken.Labels] (σ : RtState) (size : Nat) (m : MachineData) : Prop where
+  low : 8 ≤ (rspOf m).toNat
+  top : NoWrap (rspOf m) size
+  map : Mapped m.dmem (rspOf m) size
+  own : ∀ i < size + 8, ¬ σ.own (off (rspOf m - BitVec.ofNat 64 8) i)
+  got : GotApart (rspOf m - BitVec.ofNat 64 8) (size + 8)
+  live : StackOffLive σ (rspOf m - BitVec.ofNat 64 8) (size + 8)
+
 /-- The fragment's entry state, with `S` bytes of stack below RSP: the direction flag clear and RSP `0` modulo
 `16` (the inlining function's body, which calls `layout_of` at that RSP, so it enters at `8` modulo `16`); the
-enclosing frame (`FragmentFrame`, with the pool's memory and the statics a dispatch reads apart from it and from
-the result); the runtime at `σ`; the bytes read (`reads`) mapped; the `Layout`'s and the row
+enclosing frame (`OwnFrame`: the fragment does not dispatch, so its precondition names no pool); the runtime at `σ`; the
+bytes read (`reads`) mapped; the `Layout`'s and the row
 counts' slots, the result and the bytes read apart, off the stack, none of the runtime's
 (`layout_of`'s `Regions`); the result and the bytes read apart from the frame (the program, the execution and
 the caller's result are not `prove_execution`'s locals); the sizes `layout_of`'s contract asks (`LayoutOfPre`:
-`log2` of each length at most `32`, each table at most `2^30` rows), which a run gives: the program at most
-`2^32` instructions (`u32` indices), the memory at most `MAX_CELLS = 2^28` cells, each table at most
+`log2` of the program's length at most `31` and of the memory's at most `32`, each table at most `2^30` rows), which a
+run gives: the program at most `2^30` instructions (`Program::new` refuses more than `2^MAX_LOG_BYTECODE`), the memory
+at most `MAX_CELLS = 2^28` cells, each table at most
 `MAX_STEPS ≤ 2^30` rows (`cpu/execute.rs:206`); the `mu` check after `layout_of` refuses the stacks past the
-verifier's window. The pool's parameters only place `FragmentFrame`'s
-frame and keep the pool apart from the fragment's writes: the fragment does not dispatch. -/
-def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (pool wp cell : BitVec 64) (T : Nat)
-    (sc : Scratches) (loc : LayoutOfLoc) (m : MachineData) : Prop :=
+verifier's window. -/
+def LayoutOfFragPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
+    (m : MachineData) : Prop :=
   m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
-    FragmentFrame σ pool wp cell T sc S loc.frameBytes ((loc.result m, 16) :: loc.frame m) m ∧
+    OwnFrame σ loc.frameBytes m ∧
     RtPre rt S σ m ∧ (∀ r ∈ loc.reads m, Mapped m.dmem r.1 r.2) ∧ Mapped m.dmem (loc.result m) 16 ∧
     Regions σ m S ([(loc.layout m, 208), (loc.rowsArg m, 48), (loc.result m, 16)] ++ loc.reads m) ∧
     RegionsApart ((loc.result m, 16) :: loc.reads m) [(rspOf m, loc.frameBytes)] ∧
-    (loc.progLen m).log2 ≤ 32 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
+    (loc.progLen m).log2 ≤ 31 ∧ (loc.memLen m).log2 ≤ 32 ∧ ∀ i (h : i < 6), (loc.rows m)[i] ≤ 2 ^ 30
 
 /-- The `Ok` exit: both lengths powers of two, the model's `layoutOf` at their log-sizes at `loc.layout`, read
-from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutIn`, `Fresh`: none
-of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), its `mu` at most
-`MAX_STACKED_LOG` (`Whir.maxLogStack`); the live registers and slots hold their values; memory changed only in
+from its 208 bytes and heap blocks `bs` handed out during the fragment, fresh and live (`LayoutLeft`, `Fresh`: none
+of the runtime's, off the stack, as the build fragment's `BuildPre` asks of its inputs), no other new block live, its
+`mu` at most `MAX_STACKED_LOG` (`Whir.maxLogStack`); the runtime given nothing (`NoGift`: the frame is still none of its
+memory), its threads the same; the live registers and slots hold their values; memory changed only in
 the frame's clobbered slots and where `layout_of` may write (`FragRt`). -/
 def LayoutOfFragOk [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
-  ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ RegsAt loc.okRegs m m' ∧
+  ∃ σ' bs, FragRt rt S σ σ' (InRegions (loc.frame m)) m m' ∧ NoGift σ σ' m ∧ SameThreads σ σ' ∧
+    RegsAt loc.okRegs m m' ∧
     SlotsAt (loc.okSlots m) m'.dmem ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutIn m'.dmem (loc.layout m) bs (loc.layoutRs m) ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutLeft σ σ' m m' (loc.layout m) bs (loc.layoutRs m) ∧
     (loc.layoutRs m).shape.mu ≤ Whir.maxLogStack
 
 /-- The `Err` exit, at the call of `drop_glue::<Layout>` on the layout: both lengths powers of two, the model's
-`layoutOf` at `loc.layout`, its `mu` above `MAX_STACKED_LOG`, and the result
+`layoutOf` at `loc.layout` in the heap blocks `bs`, as at the `Ok` exit (the drop frees them), the runtime given
+nothing, its `mu` above `MAX_STACKED_LOG`, and the result
 `Err(ProveError::WitnessOutOfRange { log_committed: mu })`; the live registers hold their values; memory changed
 only in the frame's clobbered slots, the result and where `layout_of` may write. -/
 def LayoutOfFragErr [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (loc : LayoutOfLoc)
     (m m' : MachineData) : Prop :=
-  ∃ σ', FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
-    RegsAt loc.errRegs m m' ∧
+  ∃ σ' bs, FragRt rt S σ σ' (fun p ↦ InRegions (loc.frame m) p ∨ InRange (loc.result m) 16 p) m m' ∧
+    NoGift σ σ' m ∧ SameThreads σ σ' ∧ RegsAt loc.errRegs m m' ∧
     loc.progLen m = 2 ^ (loc.progLen m).log2 ∧ loc.memLen m = 2 ^ (loc.memLen m).log2 ∧
-    LayoutAt m'.dmem (loc.layout m) (loc.layoutRs m) ∧ Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
+    (∀ b ∈ bs, Fresh S σ σ' m m' b.1 b.2) ∧ LayoutLeft σ σ' m m' (loc.layout m) bs (loc.layoutRs m) ∧
+    Whir.maxLogStack < (loc.layoutRs m).shape.mu ∧
     UsizeAt m'.dmem (loc.result m) witnessOutOfRangeTag ∧
     UsizeAt m'.dmem (off (loc.result m) 8) (loc.layoutRs m).shape.mu
 
 /-- **The `layout_of` fragment's contract**, from `start` to `ok` or `err`: under `layout_of`'s contract with `Sl`
 bytes of stack (`LayoutOfSpec`, lane A's `a-layoutof`), its call taking `8` more. -/
 def LayoutOfFragSpec [Host] (rt : Runtime) (S Sl : Nat) (start ok err : Int64) (loc : LayoutOfLoc) : Prop :=
-  Sl + 8 ≤ S → LayoutOfSpec rt Sl → ∀ σ pool wp cell T (sc : Scratches),
-    Fragment2OrStop start ok err (LayoutOfFragPre rt S σ pool wp cell T sc loc) (LayoutOfFragOk rt S σ loc)
+  Sl + 8 ≤ S → LayoutOfSpec rt Sl → ∀ σ,
+    Fragment2OrStop start ok err (LayoutOfFragPre rt S σ loc) (LayoutOfFragOk rt S σ loc)
       (LayoutOfFragErr rt S σ loc)
 
 /-- The executor's result, `&Execution`, whose address the prologue saves at `192(%rsp)` (assembly line 100241). -/

@@ -13,7 +13,7 @@ stack's running offsets (`stack_offsets`: `total += 1 << size`), the placed word
 (`Σ 1 << kappa`), the stack's log-size and its committed lanes (`div_ceil` by
 `1 << (stack_log - INITIAL_FOLDING_FACTOR)`). The model (`Model.Layout.layoutOf`) computes them in
 natural numbers. They agree when nothing wraps, which these bounds give from `LayoutOfPre`'s
-(`log_bytecode, log_mem ≤ 32`, at most `2^30` rows a table):
+(`log_bytecode ≤ 31`, `log_mem ≤ 32`, at most `2^30` rows a table):
 
 - `tableLogHeightsRs_facts`: six heights, each at most `30`;
 - `columnKappasRs_facts`: `210` columns, each of log-size at most `36` (`q_keccak`'s is its
@@ -22,7 +22,7 @@ natural numbers. They agree when nothing wraps, which these bounds give from `La
   the total, at most `2^s` times the blocks' count, the fold's every step adding `2^size`;
 - `stackRs_facts`: the stack's `108` blocks, every running total and the placed words below
   `2^43`, the stack's log-size at most `43` and at least `16`, so its shifts are below `64`;
-- `finalPc_lt`: the final `pc`, `2^log_bytecode - 1`, fits in a `u32` (`log_bytecode ≤ 32`).
+- `finalPc_lt`: the final `pc`, `2^log_bytecode - 1`, fits in a `u32`.
 -/
 
 @[expose] public section

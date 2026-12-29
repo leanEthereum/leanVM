@@ -2,7 +2,7 @@ module
 
 public import ProverAsm.Layout.X64.Frag.Cuts
 public import ProverAsm.Commit.X64.Keep.Start
-public import ProverAsm.Contract.Layout.X64
+public import ProverAsm.Layout.X64.Frag.Frame
 
 /-!
 # The `layout_of` fragment's start: `LayoutOfFragPre` is at the cut `c0`
@@ -12,7 +12,7 @@ function entered from `m` with `fsz = 8`: ghost 17, region 0's base, is RSP − 
 offset `o + 8` of region 0. The ghosts (`startG`): below 18 the fixed ones (`fixedG`); 18 to 20 the bases of the
 program's word, the execution's bytes `24` to `248` (`execReads`) and the result.
 
-The regions (`lfRegions`) are what `LayoutOfFragPre` states of them: the frame (`FragmentFrame`, its return slot
+The regions (`lfRegions`) are what `LayoutOfFragPre` states of them: the frame (`OwnFrame`, its return slot
 from the stack), the bytes read and the result (mapped, `Regions`, apart from the frame). The outer memory `Out`
 is a parameter, apart from them.
 -/
@@ -47,12 +47,12 @@ theorem lfRegions_tail (m : MachineData) :
     (lfRegions m).tail = proveLayoutOfLoc.reads m ++ [(proveLayoutOfLoc.result m, 16)] := rfl
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {pool wp cell : BitVec 64} {T : Nat}
-  {sc : Scratches} {m : MachineData}
+variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState}
+  {m : MachineData}
 
 /-- **A region of `LayoutOfFragPre` apart from the frame** with its return slot: apart from the frame's bytes
 (`RegionsApart`) and off the stack (`OffStack`, which holds the return slot). -/
-theorem frame_apart (h : LayoutOfFragPre rt S σ pool wp cell T sc proveLayoutOfLoc m) (hS : 8 ≤ S)
+theorem frame_apart (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ (proveLayoutOfLoc.result m, 16) :: proveLayoutOfLoc.reads m) (hn : 0 < r.2) :
     Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨-, -, hF, hRt, -, -, ⟨hreg, -⟩, hap, -⟩ := h
@@ -61,8 +61,8 @@ theorem frame_apart (h : LayoutOfFragPre rt S σ pool wp cell T sc proveLayoutOf
     · simp
     · exact List.mem_append_right _ hr)).1
   have hstk := hRt.1
-  have h8 := hF.1
-  have hnw : (rspOf m).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
+  have h8 := hF.low
+  have hnw : (rspOf m).toNat + 2888 ≤ 2 ^ 64 := hF.top
   have hfb := Fragment.fragBase_toNat (m := m) h8
   have hsub := Fragment.sub_toNat hstk.1
   refine Fragment.apart_of_disjoint (by decide) hn (by unfold NoWrap; rw [hfb]; omega) hoff.1 fun p h1 h2 => ?_
@@ -90,8 +90,8 @@ theorem c0_env_regions (m d : MachineData) (k : Nat) :
 below RSP), at directive 69 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the ghosts
 `startG m`, an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that hold at the
 start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches}
-    {m : MachineData} {k : Nat} (h : LayoutOfFragPre rt S σ pool wp cell T sc proveLayoutOfLoc m) (hS : 8 ≤ S)
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState}
+    {m : MachineData} {k : Nat} (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (lfRegions m) p) (hP : P (startG m) m) :
@@ -100,8 +100,8 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {pool wp cell : BitVec 
   obtain ⟨-, -, hF, hRt, hrm, hresm, ⟨hreg, hpw⟩, -⟩ := h
   have hstk := hRt.1
   have hfm : Mapped m.dmem (rspOf m - BitVec.ofNat 64 8) 2896 := hF.mapped hstk hS
-  have hmap : Mapped m.dmem (rspOf m) 2888 := hF.2.2.1
-  have h8 := hF.1
+  have hmap : Mapped m.dmem (rspOf m) 2888 := hF.map
+  have h8 := hF.low
   have hnw0 : NoWrap (rspOf m - BitVec.ofNat 64 8) 2896 := hF.noWrap
   -- the regions but the frame: in `Regions`, so not wrapping and pairwise apart
   have hrs : ∀ r ∈ (proveLayoutOfLoc.result m, 16) :: proveLayoutOfLoc.reads m,

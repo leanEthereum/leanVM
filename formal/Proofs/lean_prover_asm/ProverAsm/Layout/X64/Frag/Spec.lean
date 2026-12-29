@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Prove.CpuProveExecution
 theorem layoutOfFrag_spec [Host] {k : Nat} (hp : Placed code k) (rt : Runtime) (S Sl : Nat) :
     LayoutOfFragSpec rt S Sl (Host.addrOf (k + 69)) (Host.addrOf (k + 118)) (Host.addrOf (k + 112))
       proveLayoutOfLoc := by
-  intro hSl hlo σ pool wp cell T sc m h
+  intro hSl hlo σ m h
   have hS8 : 8 ≤ S := by omega
   have h0 := start_at (k := k) h hS8 (Out := OutL S σ m) (H := fun _ _ => False) (P := P0 m) (fun _ hp => hp.2) rfl
   exact (start_call hp h hSl hlo h0.toRel).bind fun st hst =>

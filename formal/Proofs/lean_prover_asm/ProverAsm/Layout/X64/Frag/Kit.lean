@@ -33,12 +33,12 @@ regions. -/
 def OutL (S : Nat) (σ0 : RtState) (m0 : MachineData) (a : BitVec 64) : Prop :=
   (σ0.own a ∨ scratch m0 S a) ∧ ¬ InRegions (lfRegions m0) a
 
-variable {rt : Runtime} {S : Nat} {σ0 : RtState} {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches}
+variable {rt : Runtime} {S : Nat} {σ0 : RtState}
   {m0 : MachineData}
 
 /-- **The cuts' regions at the start** are none of the runtime's, data memory, and above the `S - 8` bytes of
 stack below the frame that the fragment's callees use. -/
-theorem lf_off (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0) (hS : 8 ≤ S) {p : BitVec 64}
+theorem lf_off (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS : 8 ≤ S) {p : BitVec 64}
     (hp : InRegions (lfRegions m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
   obtain ⟨-, -, hF, hRt, hrm, hresm, ⟨hreg, -⟩, -⟩ := h
@@ -46,7 +46,7 @@ theorem lf_off (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc 
   obtain ⟨r, hr, hin⟩ := hp
   rcases List.mem_cons.mp hr with rfl | hr
   · have hfr : Fragment.InFrag m0 2888 p := hin
-    exact ⟨(hF.byte hfr).1, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
+    exact ⟨hF.byte hfr, hF.isSome hstk hS hfr, hF.not_below hstk hfr⟩
   -- a region of `layout_of`'s `Regions`: off the stack, none of the runtime's, mapped
   have hr2 : r ∈ proveLayoutOfLoc.reads m0 ++ [(proveLayoutOfLoc.result m0, 16)] := hr
   have hrm' : r ∈ [(proveLayoutOfLoc.layout m0, 208), (proveLayoutOfLoc.rowsArg m0, 48),
@@ -69,12 +69,12 @@ theorem lf_off (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc 
   omega
 
 /-- The runtime's memory at the start is the fragment's outer memory or not data memory. -/
-theorem outL_own (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0) (hS : 8 ≤ S) {p : BitVec 64}
+theorem outL_own (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS : 8 ≤ S) {p : BitVec 64}
     (hp : σ0.own p) : OutL S σ0 m0 p :=
   ⟨.inl hp, fun hk => (lf_off h hS hk).1 hp⟩
 
 /-- The stack below the frame is the fragment's outer memory. -/
-theorem outL_below (h : LayoutOfFragPre rt S σ0 pool wp cell T sc proveLayoutOfLoc m0) (hS : 8 ≤ S)
+theorem outL_below (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p) : OutL S σ0 m0 p :=
   ⟨.inr (Nat.lt_of_lt_of_le hp (Nat.sub_le S 8)), fun hk => (lf_off h hS hk).2.2 hp⟩
 
