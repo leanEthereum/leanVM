@@ -39,7 +39,7 @@ open LeanVM.CostMachine (Op limbs)
 
 /-- **What the prices take of the shape of level `i` of `2^n` words.** -/
 structure LevelFit (n i : ℕ) : Prop where
-  queries : levelQueries n i ≤ 292
+  queries : levelQueries n i ≤ 345
   windows1 : 1 ≤ levelWindows n i
   windows4 : levelWindows n i ≤ 4
   depth : levelDepth n i ≤ 27
@@ -369,7 +369,7 @@ theorem leanPcsLevelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
     have eA : A ≤ 20 * (7 * 7) + 4000 * 7 + 5000 := by
       rw [← hA]
       exact fr_le h _ _ _ (by rfl) (by omega)
-    generalize hS : siteWordsC.price d L _ T.leanPcsWords 13 4 = S
+    generalize hS : siteWordsC.price d L _ T.leanPcsWords 12 4 = S
     have eS : S ≤ 4 * (cW + LeanPcs.siteWordM) + 1500 := by
       rw [← hS]
       exact LeanPcs.siteWords_le h _ hT.leanPcsWords (by omega)
@@ -472,13 +472,13 @@ theorem leanPcsLevelsM_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (cW : ℕ)
     rw [Nat.add_mul, Nat.mul_add]
     omega
 
-/-- The squares of the levels' numbers of queries, at most `100000`. -/
+/-- The squares of the levels' numbers of queries, at most `132000`. -/
 theorem openSquareCountCheck_all :
-    LeanPcs.sizes.all (fun n ↦ decide (LeanPcs.openSquareCount n ≤ 100000)) = true := by
+    LeanPcs.sizes.all (fun n ↦ decide (LeanPcs.openSquareCount n ≤ 132000)) = true := by
   decide +kernel
 
 theorem openSquareCount_le {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    LeanPcs.openSquareCount n ≤ 100000 :=
+    LeanPcs.openSquareCount n ≤ 132000 :=
   of_decide_eq_true (List.all_eq_true.mp openSquareCountCheck_all n (LeanPcs.mem_sizes h16 h32))
 
 /-! ## The scalars' count, a commitment's root, a claim's bytes -/
@@ -524,11 +524,11 @@ theorem digestAtLanesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (p : E) :
   link_norm
   link_omega
 
-/-- **A claim's bytes**: the commitment's `64`, then `24` a coordinate of the point and the
+/-- **A claim's bytes**: the commitment's `40`, then `24` a coordinate of the point and the
 value's. -/
-theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (ood : E)
-    (point : List E) (value : E) :
-    claimBytesLC.price n root ood point value ≤ point.length * 37000 + 200000 := by
+theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (point : List E)
+    (value : E) :
+    claimBytesLC.price n root point value ≤ point.length * 37000 + 200000 := by
   have hv : LeanPcs.version < 2 ^ 64 := by decide
   have m1 := map_le Protocol.KeccakHash.wordBytes
     (fun w ↦ claimBytesLC.lam0.price w + capture 0) (c := 7900) root.toList fun w _ ↦ by
@@ -537,10 +537,7 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
       link_norm
       omega
   have f1 := flatten_le (root.toList.map Protocol.KeccakHash.wordBytes)
-  have r1 := reverseAux_le ood.toBytes []
-  have a1 := append_le (LeanPcs.elementBytes ood) (LeanPcs.digestBytes root)
-  have a2 := append_le (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood)
-    [LeanPcs.version.toUInt8, n.toUInt8]
+  have a2 := append_le (LeanPcs.digestBytes root) [LeanPcs.version.toUInt8, n.toUInt8]
   have m2 := map_le LeanPcs.elementBytes
     (fun x ↦ claimBytesLC.lam1.price x + capture 0) (c := 14000) point fun x _ ↦ by
       have hr := reverseAux_le x.toBytes []
@@ -551,11 +548,10 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
       omega
   have f2 := flatten_le (point.map LeanPcs.elementBytes)
   have a3 := append_le (point.flatMap LeanPcs.elementBytes)
-    ([LeanPcs.version.toUInt8, n.toUInt8] ++ (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood))
+    ([LeanPcs.version.toUInt8, n.toUInt8] ++ LeanPcs.digestBytes root)
   have r2 := reverseAux_le value.toBytes []
   have a4 := append_le (LeanPcs.elementBytes value)
-    ([LeanPcs.version.toUInt8, n.toUInt8] ++
-        (LeanPcs.digestBytes root ++ LeanPcs.elementBytes ood) ++
+    ([LeanPcs.version.toUInt8, n.toUInt8] ++ LeanPcs.digestBytes root ++
       point.flatMap LeanPcs.elementBytes)
   have l1 : (root.toList.map Protocol.KeccakHash.wordBytes).flatten.length = 40 := by
     rw [← List.flatMap_def]
@@ -566,10 +562,9 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
   rw [l1, List.length_map, Vector.length_toList] at f1
   rw [l2, List.length_map] at f2
   rw [Vector.length_toList] at m1
-  rw [Guest.DecodeR.length_toBytes] at r1 r2
-  rw [LeanPcs.digestBytes_length] at a1
+  rw [Guest.DecodeR.length_toBytes] at r2
   simp only [List.length_append, List.length_cons, List.length_nil, LeanPcs.digestBytes_length,
-    LeanPcs.elementBytes_length, LeanPcs.length_flatMap_elementBytes] at a2 a3 a4
+    LeanPcs.length_flatMap_elementBytes] at a2 a3 a4
   rw [claimBytesLC.price_eq]
   simp only [wordBytesOnto_price]
   bound_ops
@@ -580,7 +575,7 @@ theorem claimBytesL_le {n : ℕ} (hn : n < 2 ^ 64) (root : LeanPcs.Digest320) (o
 
 /-- **The bound on a claim with its opening proof.** -/
 def openingProofM (cW : ℕ) : ℕ :=
-  492 * perQM cW + LeanPcs.fullAccM * 100000 + 348000000 + 250 * cW + 16500000
+  545 * perQM cW + LeanPcs.fullAccM * 132000 + 415000000 + 250 * cW + 16500000
 
 /-- **A claim with its opening proof** off its `lean_pcs_claim_opening_proof` call. -/
 theorem leanPcsOpeningProofR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
@@ -588,17 +583,17 @@ theorem leanPcsOpeningProofR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTab
     leanPcsOpeningProofRC.price T d L hl tabs ≤ openingProofM cW := by
   have hs : LeanPcs.siteWordM = 2800 := rfl
   rw [leanPcsOpeningProofRC.price_eq]
-  -- the claim's call: its frame and four words
+  -- the claim's call: its frame and three words
   generalize hA : frRC.price d _ [hl, tabs] [] = A
   have eA : A ≤ 20 * (2 * 2) + 4000 * 2 + 5000 := by
     rw [← hA]
     exact fr_le h _ _ _ (by rfl) (by omega)
   generalize frR d _ [hl, tabs] [] = fc
-  generalize hS1 : siteWordsC.price d L fc T.leanPcsWords 3 4 = S1
-  have eS1 : S1 ≤ 4 * (cW + LeanPcs.siteWordM) + 1500 := by
+  generalize hS1 : siteWordsC.price d L fc T.leanPcsWords 3 3 = S1
+  have eS1 : S1 ≤ 3 * (cW + LeanPcs.siteWordM) + 1500 := by
     rw [← hS1]
     exact LeanPcs.siteWords_le h _ hT.leanPcsWords (by omega)
-  generalize siteWords d L fc T.leanPcsWords 3 4 = cw
+  generalize siteWords d L fc T.leanPcsWords 3 3 = cw
   -- the size
   have hlg := logGTR_lt d (cw.getD 0 0) (b := Guest.B1.LeanPcs.leanPcsNSizes) (by decide)
   have eL := logGTR_le h (cw.getD 0 0) (b := Guest.B1.LeanPcs.leanPcsNSizes) (by decide)
@@ -610,28 +605,25 @@ theorem leanPcsOpeningProofR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTab
   have h32 : n ≤ 32 := by omega
   have hc := (LeanPcs.levelCount_bounds h16 h32).2
   -- `lean_pcs_open`'s call: its frame and six words
-  generalize hB : frRC.price d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [] = B
-  have eB : B ≤ 20 * (5 * 5) + 4000 * 5 + 5000 := by
+  generalize hB : frRC.price d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, tabs] [] = B
+  have eB : B ≤ 20 * (4 * 4) + 4000 * 4 + 5000 := by
     rw [← hB]
     exact fr_le h _ _ _ (by rfl) (by omega)
-  generalize frR d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [] = fo
-  generalize hS2 : siteWordsC.price d L fo T.leanPcsWords 7 6 = S2
+  generalize frR d _ [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, tabs] [] = fo
+  generalize hS2 : siteWordsC.price d L fo T.leanPcsWords 6 6 = S2
   have eS2 : S2 ≤ 6 * (cW + LeanPcs.siteWordM) + 1500 := by
     rw [← hS2]
     exact LeanPcs.siteWords_le h _ hT.leanPcsWords (by omega)
-  generalize siteWords d L fo T.leanPcsWords 7 6 = ow
+  generalize siteWords d L fo T.leanPcsWords 6 6 = ow
   -- the commitment, the point, the value, the claim's bytes
   have e1 := digestAtLanesR_le h (cw.getD 2 0)
   have c5 := cellPow_le (c := 5) (k := 3) (by omega) (by omega)
-  have c6 := cellPow_le (c := 6) (k := 3) (by omega) (by omega)
   have w5 := h.word ((cw.getD 2 0).limb 0 * addressOfIndex 5)
-  have w6 := h.word ((cw.getD 2 0).limb 0 * addressOfIndex 6)
   have e2 := (wordsFromR_le h n ((cw.getD 1 0).limb 0) (by omega)).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_right (cW + 600) h32) 100)
   have e3 := claimBytesL_le (n := n) (by omega) (digestAtLanesR d L (cw.getD 2 0))
-    (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5))
     (wordsFromR d L ((cw.getD 1 0).limb 0) n)
-    (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 6))
+    (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5))
   rw [length_wordsFromR] at e3
   -- the scalars
   have e4 := LeanPcs.skOpen_price_le h16 h32

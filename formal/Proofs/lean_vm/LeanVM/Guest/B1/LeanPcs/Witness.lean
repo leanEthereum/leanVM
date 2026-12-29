@@ -295,15 +295,14 @@ noncomputable def leanPcsLevelOf (rd : Reader) (V : FrameMap) (n : ℕ) (σo : V
 
 /-! ## A claim and its opening proof -/
 
-/-- **The commitment a claim's record at `crec` holds**: its root's five lanes, then its
-out-of-domain value (`ClaimRec.cells`). -/
+/-- **The commitment a claim's record at `crec` holds**: its root's five lanes (`ClaimRec.cells`). -/
 def commitmentAt (rd : Reader) (crec : E) : Commitment :=
-  ⟨digestAtLanes rd crec, memRead rd crec 5⟩
+  ⟨digestAtLanes rd crec⟩
 
 /-- **The claim of `2^n` words** whose point is at `point` and whose commitment and value the
 record at `crec` holds. -/
 def claimAt (rd : Reader) (n : ℕ) (point crec : E) : LeanPcs.Claim :=
-  ⟨commitmentAt rd crec, (List.range n).map fun j ↦ memRead rd point j, memRead rd crec 6⟩
+  ⟨commitmentAt rd crec, (List.range n).map fun j ↦ memRead rd point j, memRead rd crec 5⟩
 
 theorem length_point_claimAt (rd : Reader) (n : ℕ) (point crec : E) :
     (claimAt rd n point crec).point.length = n := by simp [claimAt]
@@ -317,8 +316,7 @@ noncomputable def leanPcsOpeningProofOf (rd : Reader) (V : FrameMap) (hl tabs : 
   let point := σc (.n (val% «lean_pcs_claim_opening_proof» "point"))
   let crec := σc (.n (val% «lean_pcs_claim_opening_proof» "crec"))
   let n := leanPcsMinVars + logGT nsel leanPcsNSizes
-  let σo := V (fn_idx% «lean_pcs_open»)
-    [nsel, crec, point, σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")), tabs] []
+  let σo := V (fn_idx% «lean_pcs_open») [nsel, crec, point, tabs] []
   ⟨(claimAt rd n point crec).encode,
     proofOfRead n (commitmentAt rd crec).root
       (readN rd (σo (.n (val% «lean_pcs_open» "stream"))) (openScalars n))

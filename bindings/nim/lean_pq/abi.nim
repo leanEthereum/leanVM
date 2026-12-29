@@ -112,9 +112,9 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi6() {.importc: "lpq_abi_6", header: lpqHeader.}
+proc lpqAbi7() {.importc: "lpq_abi_7", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi6()
+lpqAbi7()
 
 let
   lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint

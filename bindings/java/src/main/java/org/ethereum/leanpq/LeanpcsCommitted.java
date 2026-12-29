@@ -14,7 +14,7 @@ public final class LeanpcsCommitted implements AutoCloseable {
         handle = new NativeHandle(pointer, Native::destroyLeanpcsCommitted);
     }
 
-    /** The 64-byte commitment: the root (40 bytes), then the out-of-domain value (24). */
+    /** The 40-byte commitment, the Merkle root. */
     public byte[] commitment() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.leanpcsCommitment(borrowed.pointer());

@@ -489,26 +489,24 @@ guest_fn leanPcsShape (i : Nat) (shape : Word) : Ex := do
   return 0
 
 set_option maxHeartbeats 4000000 in
-/-- One opening proof, of the claim whose record is `crec` (CR_ROOT, CR_OOD, CR_VALUE, CR_SEED), of nsel = g^(n - LEAN_PCS_MIN_VARIABLES) variables, its point at `point` and its out-of-domain point at `oodp`. The opening proof's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs's: the weight eq(point, .) + eps eq(oodp, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. -/
-guest_fn leanPcsOpen (nsel crec point oodp tabs : Word) : Unit := do
+/-- One opening proof, of the claim whose record is `crec` (CR_ROOT, CR_VALUE, CR_SEED), of nsel = g^(n - LEAN_PCS_MIN_VARIABLES) variables, its point at `point`. The opening proof's scalars are one hinted run, walked in protocol order. The closing check is lean_pcs's: the weight eq(point, .) at the closing point rotated left by level 0's folds, plus the glued claims' weights, times the final polynomial at the closing point, is the closing claim. -/
+guest_fn leanPcsOpen (nsel crec point tabs : Word) : Unit := do
   let shape ← B.heapBuf (LEAN_PCS_HEAD + LEAN_PCS_LS * LEAN_PCS_MAX_LEVELS)
   let stream ← B.heapBuf LEAN_PCS_STREAM_CAP
   let pt ← B.heapBuf LEAN_PCS_MAX_VARIABLES
   let pt1 ← B.heapBuf LEAN_PCS_MAX_VARIABLES
   let chain ← B.heapBuf (LEAN_PCS_LV * (LEAN_PCS_MAX_LEVELS + 1))
   let acc ← B.heapBuf (2 * LEAN_PCS_MAX_LEVELS)
-  let eqc ← B.heapBuf (4 * (LEAN_PCS_MAX_VARIABLES + 1))
+  let eqc ← B.heapBuf (2 * (LEAN_PCS_MAX_VARIABLES + 1))
   assert log nsel < LEAN_PCS_N_SIZES
   let _shaped ← vm_dispatch log nsel with i < LEAN_PCS_N_SIZES => leanPcsShape i (shape)
   hint_witness stream[0:LEAN_PCS_STREAM_CAP] "lean_pcs_stream"  -- advice, bound word by word as the transcript absorbs it
-  -- The sponge's first permutation takes the seed as its first lanes, from the zero state; the first challenge batches the claim with the commitment's out-of-domain claim.
+  -- The sponge's first permutation takes the seed as its first lanes, from the zero state; level 0's first round starts from it, on the claim's value.
   let sp ← B.stackBuf KECCAK_STATE
   keccak_cells [crec[GEN ^ CR_SEED], crec[GEN ^ (CR_SEED + 1)], crec[GEN ^ (CR_SEED + 2)], 0] sp (final := false)
-  let noRate ← B.stackBuf 8
-  let (se, eps) ← squeeze sp noRate 0
-  fsStore (Shifted.of chain) LV_FS 1 se
+  fsStore (Shifted.of chain) LV_FS 1 sp
   chain[GEN ^ LV_CURSOR] := stream
-  chain[GEN ^ LV_CLAIM] := crec[GEN ^ CR_VALUE] + eps * crec[GEN ^ CR_OOD]
+  chain[GEN ^ LV_CLAIM] := crec[GEN ^ CR_VALUE]
   chain[GEN ^ LV_ROOT_LO] := crec[GEN ^ CR_ROOT] + Y_TOWER * crec[GEN ^ (CR_ROOT + 1)] + Y_SQ * crec[GEN ^ (CR_ROOT + 2)]
   chain[GEN ^ LV_ROOT_HI] := crec[GEN ^ (CR_ROOT + 3)] + Y_TOWER * crec[GEN ^ (CR_ROOT + 4)]
   let levels : Shifted := ⟨shape, LEAN_PCS_HEAD⟩
@@ -525,16 +523,12 @@ guest_fn leanPcsOpen (nsel crec point oodp tabs : Word) : Unit := do
     let after ← val (GEN ^ LEAN_PCS_FOLD_0 * xl ^ LEAN_PCS_FOLD)
     leanPcsGlued.call (chain * xl ^ LEAN_PCS_LV) (levels * xl ^ LEAN_PCS_LS) (pt * after) (pt1 * after) (acc * xl ^ 2)
   let total ← val (acc * last ^ 2)
-  -- The claim's two weights: coordinate j of a point meets the closing point's coordinate LEAN_PCS_FOLD_0 + j, and the last LEAN_PCS_FOLD_0 its first.
+  -- The claim's weight: coordinate j of its point meets the closing point's coordinate LEAN_PCS_FOLD_0 + j, and the last LEAN_PCS_FOLD_0 its first.
   let rest ← val shape[GEN ^ SH_REST]
   let eq1 : Shifted := ⟨eqc, LEAN_PCS_MAX_VARIABLES + 1⟩
-  let eq2 : Shifted := ⟨eqc, 2 * (LEAN_PCS_MAX_VARIABLES + 1)⟩
-  let eq3 : Shifted := ⟨eqc, 3 * (LEAN_PCS_MAX_VARIABLES + 1)⟩
   eqPrefixChain.call eqc 1 point (pt1 * GEN ^ LEAN_PCS_FOLD_0) rest
   eqPrefixChain.call eq1 eqc[rest] (point * rest) pt1 (GEN ^ LEAN_PCS_FOLD_0)
-  eqPrefixChain.call eq2 eps oodp (pt1 * GEN ^ LEAN_PCS_FOLD_0) rest
-  eqPrefixChain.call eq3 eq2[rest] (oodp * rest) pt1 (GEN ^ LEAN_PCS_FOLD_0)
-  assert (total[GEN ^ 0] + eq1[GEN ^ LEAN_PCS_FOLD_0] + eq3[GEN ^ LEAN_PCS_FOLD_0]) * yrAtTail == total[GEN ^ 1]
+  assert (total[GEN ^ 0] + eq1[GEN ^ LEAN_PCS_FOLD_0]) * yrAtTail == total[GEN ^ 1]
 
 end
 end LeanVM.Guest.Program

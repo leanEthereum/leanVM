@@ -64,8 +64,8 @@ Each binding's README has an example. A word is an unsigned 64-bit integer, bit 
 | --- | --- | --- |
 | element | 24 | `c_0 + c_1 y + c_2 y^2`, in the extension by `y^3 + y + 1`: `c_2`, `c_1`, `c_0`, each 8 bytes big-endian |
 | point | `24 n` | `n` elements |
-| commitment | 64 | the Merkle root of the encoded words (40), then the value of `f` at the out-of-domain point the root fixes (one element) |
-| claim | `90 + 24 n` | the version `1` (1 byte), `n` (1 byte), the commitment, the point, the value (one element) |
+| commitment | 40 | the Merkle root of the encoded words |
+| claim | `66 + 24 n` | the version `1` (1 byte), `n` (1 byte), the commitment, the point, the value (one element) |
 | statement | 40 | the hash of a list of claims |
 
 - A verifier builds the claim from a commitment, a point and a value.

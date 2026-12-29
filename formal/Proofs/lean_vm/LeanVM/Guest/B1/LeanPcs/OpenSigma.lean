@@ -81,7 +81,6 @@ def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E)
   nsel := gen ^ (n - leanPcsMinVars)
   crec := ptr A.crecE
   point := ptr A.pointE
-  oodp := ptr A.oodpE
   tabs := ptr A.sqE * gen ^ winTabAt
   shape := ptr A.b
   stream := ptr A.streamE
@@ -94,12 +93,11 @@ def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E)
   selWord := selWord
   selCompWord := selCompWord
   shapeRet := 0
-  seed0 := crec.getD 7 0
-  seed1 := crec.getD 8 0
-  seed2 := crec.getD 9 0
+  seed0 := crec.getD 6 0
+  seed1 := crec.getD 7 0
+  seed2 := crec.getD 8 0
   fs := ptr A.fsE
-  value := crec.getD 6 0
-  oodValue := crec.getD 5 0
+  value := crec.getD 5 0
   root0 := crec.getD 0 0
   root1 := crec.getD 1 0
   root2 := crec.getD 2 0
@@ -115,23 +113,20 @@ def inp (D : OpenDat) (A : OpenAdr) (n : ℕ) (crec : List E)
   plusOneRet := 0
   rest := gen ^ (n - leanPcsFold0)
   pointMid := D.r0
-  oodMid := D.r2
   glued := D.acc.getD (2 * D.levels.length) 0
   pointEq := D.eqc.getD (leanPcsMaxVars + 1 + leanPcsFold0) 0
-  oodEq := D.eqc.getD (3 * (leanPcsMaxVars + 1) + leanPcsFold0) 0
   lastClaim := D.acc.getD (2 * D.levels.length + 1) 0
 
-/-- **What the claim's record gives**: its seed's three cells are `KECCAK` cells whose sponge
-squeezes the batching challenge and leaves level `0`'s sponge, and level `0`'s claim and root are
-the record's. -/
+/-- **What the claim's record gives**: its seed's three cells are `KECCAK` cells whose permutation
+is level `0`'s sponge, and level `0`'s claim and root are the record's. -/
 structure Rec (D : OpenDat) (crec : List E) : Prop where
-  len : 10 ≤ crec.length
-  seedTop0 : (crec.getD 7 0).limb 2 = 0
-  seedTop1 : (crec.getD 8 0).limb 2 = 0
-  seedTop2 : (crec.getD 9 0).limb 2 = 0
-  sponge : (⟨permOf [crec.getD 7 0, crec.getD 8 0, crec.getD 9 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    []⟩ : Fs).squeeze = (D.eps, ⟨D.H0.S, []⟩)
-  claim : D.H0.claim = crec.getD 6 0 + D.eps * crec.getD 5 0
+  len : 9 ≤ crec.length
+  seedTop0 : (crec.getD 6 0).limb 2 = 0
+  seedTop1 : (crec.getD 7 0).limb 2 = 0
+  seedTop2 : (crec.getD 8 0).limb 2 = 0
+  sponge : permOf [crec.getD 6 0, crec.getD 7 0, crec.getD 8 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+    D.H0.S
+  claim : D.H0.claim = crec.getD 5 0
   rootLo : (rootScalars D.H0.root).1 =
     crec.getD 0 0 + word 0 1 * crec.getD 1 0 + word 0 0 1 * crec.getD 2 0
   rootHi : (rootScalars D.H0.root).2 = crec.getD 3 0 + word 0 1 * crec.getD 4 0
@@ -146,27 +141,26 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
     (hl3 : dems.length = (D.kidsO A n cert).length)
     (ho : OutsOk (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs)
     (hs : SkipNil (D.kidsO A n cert) outs dems) :
-    ∃ (p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 : ℕ) (wins0 : List E) (fps' : List ℕ)
+    ∃ (p0 p1 p2 p3 p4 p5 p6 p7 : ℕ) (wins0 : List E) (fps' : List ℕ)
       (winss : List (List E)),
-      fps = [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9] ∧ fps'.length = D.Hs.length ∧
+      fps = [p0, p1, p2, p3, p4, p5, p6, p7] ∧ fps'.length = D.Hs.length ∧
       winss.length = D.Hs.length ∧
       (∀ k < D.levels.length,
         ((wins0 :: winss).getD k []).length = levelSqueezes n k * (192 / levelDepth n k)) ∧
       outs = [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0),
         ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
-        ([], []), ([], []), ([], [])] ∧
+        ([], [])] ∧
       dems = [[], levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-        []] := by
-  have e10 : (D.kidsO A n cert).length = 10 := rfl
-  rw [e10] at hl1 hl2 hl3
-  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, rfl⟩ := list_ten hl1
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []] := by
+  have e8 : (D.kidsO A n cert).length = 8 := rfl
+  rw [e8] at hl1 hl2 hl3
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, rfl⟩ := list_eight hl1
   obtain ⟨⟨r0, L0⟩, ⟨r1, L1⟩, ⟨r2, L2⟩, ⟨r3, L3⟩, ⟨r4, L4⟩, ⟨r5, L5⟩, ⟨r6, L6⟩, ⟨r7, L7⟩,
-    ⟨r8, L8⟩, ⟨r9, L9⟩, rfl⟩ := list_ten hl2
-  obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, d8, d9, rfl⟩ := list_ten hl3
+    rfl⟩ := list_eight hl2
+  obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, rfl⟩ := list_eight hl3
   rw [kidsO] at ho hs
-  obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, -⟩ := ho
+  obtain ⟨q0, q1, q2, q3, q4, q5, q6, q7, -⟩ := ho
   obtain ⟨-, -, s2, -⟩ := hs
   have a0 : (r0 = [0] ∧ L0 = []) ∧ d0 = [] := q0 rfl
   have a1 : LevelOut cert D.H0 n 0 p1 r1 L1 ∧
@@ -176,8 +170,6 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
   have a5 : (r5 = [] ∧ L5 = []) ∧ d5 = [] := q5 rfl
   have a6 : (r6 = [] ∧ L6 = []) ∧ d6 = [] := q6 rfl
   have a7 : (r7 = [] ∧ L7 = []) ∧ d7 = [] := q7 rfl
-  have a8 : (r8 = [] ∧ L8 = []) ∧ d8 = [] := q8 rfl
-  have a9 : (r9 = [] ∧ L9 = []) ∧ d9 = [] := q9 rfl
   have a2 : r2 = [] ∧ ∃ (fps' : List ℕ) (winss : List (List E)), fps'.length = D.Hs.length ∧
       winss.length = D.Hs.length ∧
       (∀ j < D.Hs.length,
@@ -205,9 +197,7 @@ theorem kids_forms {fps : List ℕ} {outs : List (List E × Layout)} {dems : Lis
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := a5
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := a6
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := a7
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := a8
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := a9
-  refine ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, wins0, fps', winss, rfl, hf, hw, ?_, rfl, rfl⟩
+  refine ⟨p0, p1, p2, p3, p4, p5, p6, p7, wins0, fps', winss, rfl, hf, hw, ?_, rfl, rfl⟩
   intro k hk
   cases k with
   | zero => exact hw0
@@ -237,9 +227,8 @@ layouts; and the body holds at the valuation `openVal (D.inp …)`, whose frames
 whose loads lie in those words. -/
 theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E} (hR : D.Rec crec)
     {Lin : Layout} (hsq : (A.sqE, expTabAllWords) ∈ Lin) (hcrec : (A.crecE, crec) ∈ Lin)
-    (hpoint : (A.pointE, D.point) ∈ Lin) (hoodp : (A.oodpE, D.oodp) ∈ Lin) {fn : Fn}
-    (hps : fn.params = osParams 5) (hbody : fn.body = openBody) {fp : ℕ}
-    (hfs : A.fsE = fp + cert fn_idx% «lean_pcs_open» oSe)
+    (hpoint : (A.pointE, D.point) ∈ Lin) {fn : Fn} (hps : fn.params = osParams 4) (hbody : fn.body = openBody) {fp : ℕ}
+    (hfs : A.fsE = fp + cert fn_idx% «lean_pcs_open» oSp)
     {fps : List ℕ} {outs : List (List E × Layout)} {dems : List Layout}
     (hl1 : fps.length = (D.kidsO A n cert).length) (hl2 : outs.length = (D.kidsO A n cert).length)
     (hl3 : dems.length = (D.kidsO A n cert).length)
@@ -253,7 +242,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
           RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i ∨
           RegionL (bufL A.b openSizes (D.own A dems)) i)
         (fun _ ↦ False) (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs ∧
-      ∃ σ : Val, fn.params.map σ = leanPcsOpenArgs n A.crecE A.pointE A.oodpE A.sqE ∧
+      ∃ σ : Val, fn.params.map σ = leanPcsOpenArgs n A.crecE A.pointE A.sqE ∧
         (∀ s ∈ openPre, DispOk σ s) ∧
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun r ↦ r = []) ∧
         (openPre.filterMap Main.Stmt.allocSz).map (fun x ↦ x.2.elim id fun s ↦ logG (σ s)) =
@@ -274,8 +263,8 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
             outRegion (atAllO [] [] [] (D.kidsO A n cert) fps outs dems) outs i)) ∧
         D.Keep n rd σ := by
   intro rd hlow hFr hOwn hLin _ hTO
-  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, wins0, fps', winss, rfl, hf', hw', hwl, rfl,
-    rfl⟩ := kids_forms hl1 hl2 hl3 ho hs
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, wins0, fps', winss, rfl, hf', hw', hwl, rfl, rfl⟩ :=
+    kids_forms hl1 hl2 hl3 ho hs
   have hL := hF.count
   have hLb := levelCount_bounds h16 h32
   have hmv : leanPcsMaxVars = 32 := rfl
@@ -302,8 +291,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     rfl
   -- the buffer `chain`
   have hdems : ([[], levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-      []] : List Layout).flatten = levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps') := by
+      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []] : List Layout).flatten = levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps') := by
     simp only [List.flatten_cons, List.flatten_nil, List.nil_append, List.append_nil]
     rfl
   have hcl : (D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))).length =
@@ -312,8 +300,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     rfl
   have hbuf : bufL A.b openSizes (D.own A [[],
       levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-      []]) = [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
+      levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []]) = [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
         (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] := by
     rw [own, hdems, List.take_of_length_le (by rw [hcl]; show _ ≤ 70; omega)]
@@ -329,7 +316,6 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       Base := by
     rw [hBase]
     exact ⟨List.mem_append_left _ hsq, List.mem_append_left _ hpoint,
-      List.mem_append_left _ hoodp,
       List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self),
       List.mem_append_right _ (List.mem_append_right _ (by lmem)),
       List.mem_append_right _ (List.mem_append_right _ (by lmem)),
@@ -344,8 +330,7 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have hBaseR : ∀ i, RegionL Base i → RegionL Lin i ∨ RegionL ([] : Layout) i ∨
       RegionL ([] ++ [(A.fsE, cellsList D.H0.S)]) i ∨ RegionL (bufL A.b openSizes (D.own A [[],
         levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-        []])) i := by
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []])) i := by
     intro i hi
     rw [hBase, regionL_append_eq] at hi
     rcases hi with h | h
@@ -355,16 +340,15 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       · exact Or.inr (Or.inr (Or.inl h))
       · rw [hbuf]
         exact Or.inr (Or.inr (Or.inr h))
-  have hTOeq : takenOuts (atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
+  have hTOeq : takenOuts (atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7]
       [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
-        ([], []), ([], []), ([], [])]
+        ([], [])]
       [[], levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-        []])
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []])
       [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
-        ([], []), ([], []), ([], [])] = Lo := by
+        ([], [])] = Lo := by
     have e2 : (if (!D.Hs.isEmpty) = true then levelsOutL cert n 1 D.Hs fps' winss
         else ([] : Layout)) = levelsOutL cert n 1 D.Hs fps' winss := by
       by_cases h : (!D.Hs.isEmpty) = true
@@ -414,28 +398,23 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       List (List E × Layout)).flatMap (·.2)) ++ [], InRun (Base ++ Lo) q := by
     rw [eO5, List.append_nil]
     exact held_loop1 hF hI hfl hwl' hwl hLo
-  obtain ⟨E0, E1, E2, E3⟩ := held_eqs (p1 := p1) (fps := fps') hF hI
+  obtain ⟨E0, E1⟩ := held_eqs (p1 := p1) (fps := fps') hF hI
   have K6 : ∀ q ∈ D.linEq0 A n ++ [], InRun Base q := fun q hq ↦
     E0 q (by rwa [List.append_nil] at hq)
   have K7 : ∀ q ∈ D.linEq1 A n ++ [], InRun Base q := fun q hq ↦
     E1 q (by rwa [List.append_nil] at hq)
-  have K8 : ∀ q ∈ D.linEq2 A n ++ [], InRun Base q := fun q hq ↦
-    E2 q (by rwa [List.append_nil] at hq)
-  have K9 : ∀ q ∈ D.linEq3 A n ++ [], InRun Base q := fun q hq ↦
-    E3 q (by rwa [List.append_nil] at hq)
   have up : ∀ {L' : Layout}, (∀ q ∈ L', InRun Base q) → ∀ q ∈ L', InRun (Base ++ Lo) q :=
     fun h q hq ↦ (h q hq).mono fun x hx ↦ List.mem_append_left _ hx
-  have HK : ∀ k ∈ atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9]
+  have HK : ∀ k ∈ atAllO [] [] [] (D.kidsO A n cert) [p0, p1, p2, p3, p4, p5, p6, p7]
       [([0], []), ([], levelOutL cert D.H0 n 0 p1 wins0), ([], levelsOutL cert n 1 D.Hs fps' winss),
         ([D.F.claimF, multilinearEval D.F.fold D.F.tail], []), ([0], []), ([], []), ([], []),
-        ([], []), ([], []), ([], [])]
+        ([], [])]
       [[], levelDem cert D.H0 n 0 (A.chainE + leanPcsLv * 0) A.streamE p1,
-        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], [], [],
-        []], ∀ q ∈ k.Lin, InRun (Base ++ Lo) q := by
+        levelsDem cert n A.chainE 1 (A.streamE + levelWordsLen n 0) D.Hs fps', [], [], [], [], []], ∀ q ∈ k.Lin, InRun (Base ++ Lo) q := by
     intro k hk
     rw [kidsO] at hk
     simp only [atAllO, List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact up K0
     · exact up K1
     · exact fun q hq ↦ (K2 q hq).mono hsubL
@@ -444,8 +423,6 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     · exact K5
     · exact up K6
     · exact up K7
-    · exact up K8
-    · exact up K9
   refine ⟨memL_lins fun k hk ↦ memL_of_inRun hBig (HK k hk), ?_, ?_⟩
   · -- each callee reads within the caller's region and the earlier callees' layouts
     rw [kidsO]
@@ -480,13 +457,9 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     low_rangeChecked hlow (e := levelCount n - 1) (K := leanPcsMaxLevels - 1)
       (by show levelCount n - 1 ≤ 5; omega) (by show 5 < 2 ^ 16; norm_num)
   let I : OpenIn := D.inp A n crec selComp selWord selCompWord lastComp lastWord lastCompWord
-  have hP : I.Ptrs A.b A.ptE A.pt1E A.chainE A.accE A.eqcE A.pointE A.oodpE (levelCount n)
-      (n - leanPcsFold0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hLb.1, hLb.2⟩
-  have hsq2 := OpenIn.squeeze I
-  rw [show I.S1 = permOf [crec.getD 7 0, crec.getD 8 0, crec.getD 9 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0] from rfl, hR.sponge] at hsq2
-  have heps : I.eps = D.eps := (congrArg Prod.fst hsq2).symm
-  have hS2 : I.S2 = D.H0.S := (congrArg (fun x : E × Fs ↦ x.2.state) hsq2).symm
+  have hP : I.Ptrs A.b A.ptE A.pt1E A.chainE A.accE A.eqcE A.pointE (levelCount n)
+      (n - leanPcsFold0) := ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hLb.1, hLb.2⟩
+  have hS1 : I.S1 = D.H0.S := hR.sponge
   -- the runs the memory holds
   have rCrec : ReadsAt rd (ptr A.crecE) crec := hLin _ hcrec
   have rFs : ReadsAt rd (ptr A.fsE) (cellsList D.H0.S) := hBaseM _ hI.fs
@@ -498,27 +471,26 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   have rStart : ReadsAt rd (ptr A.chainE) (D.start0 A) := (readsAt_append.mp rCh).1
   have rAcc : ReadsAt rd (ptr A.accE) D.acc := hBaseM _ hI.acc
   have rEqc : ReadsAt rd (ptr A.eqcE) D.eqc := hBaseM _ hI.eqc
-  have hcr : ∀ k, k < 10 → k < crec.length := fun k hk ↦ lt_of_lt_of_le hk hR.len
+  have hcr : ∀ k, k < 9 → k < crec.length := fun k hk ↦ lt_of_lt_of_le hk hR.len
   have h5s : ∀ k, k < 5 → k < (D.start0 A).length := fun _ hk ↦ hk
   have hside : OpenSide rd I :=
     { sel := ⟨n - leanPcsMinVars, by show n - 16 < 17; omega, rfl⟩
       selRange := ⟨hr0a, by rw [rcBound_eq_gen_pow (by decide)]; exact hr0b, hr0c⟩
-      seed0 := load_of_readsAt rCrec (hcr 7 (by omega))
-      seed1 := load_of_readsAt rCrec (hcr 8 (by omega))
-      seed2 := load_of_readsAt rCrec (hcr 9 (by omega))
+      seed0 := load_of_readsAt rCrec (hcr 6 (by omega))
+      seed1 := load_of_readsAt rCrec (hcr 7 (by omega))
+      seed2 := load_of_readsAt rCrec (hcr 8 (by omega))
       seedTop0 := hR.seedTop0
       seedTop1 := hR.seedTop1
       seedTop2 := hR.seedTop2
       fsAt := by
-        rw [hS2]
+        rw [hS1]
         exact stateAt_of_readsAt rFs
       fsStored := rStart lvFs (h5s _ (by decide))
       streamStored := rStart lvCursor (h5s _ (by decide))
-      value := load_of_readsAt rCrec (hcr 6 (by omega))
-      oodValue := load_of_readsAt rCrec (hcr 5 (by omega))
+      value := load_of_readsAt rCrec (hcr 5 (by omega))
       claimStored := by
-        show LoadHolds rd (ptr A.chainE) lvClaim (crec.getD 6 0 + I.eps * crec.getD 5 0)
-        rw [heps, ← hR.claim]
+        show LoadHolds rd (ptr A.chainE) lvClaim (crec.getD 5 0)
+        rw [← hR.claim]
         exact rStart lvClaim (h5s _ (by decide))
       root0 := load_of_readsAt rCrec (hcr 0 (by omega))
       root1 := load_of_readsAt rCrec (hcr 1 (by omega))
@@ -558,12 +530,6 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         have h := load_of_readsAt rEqc (k := n - leanPcsFold0) (by rw [hF.eqc_len]; omega)
         rw [hF.eq_r0] at h
         exact VerifySub.loadHolds_ptr_add.mpr h
-      oodMid := by
-        rw [hP.eqcRest]
-        have h := load_of_readsAt rEqc (k := 2 * (leanPcsMaxVars + 1) + (n - leanPcsFold0))
-          (by rw [hF.eqc_len]; omega)
-        rw [hF.eq_r2, Nat.add_comm] at h
-        exact VerifySub.loadHolds_ptr_add.mpr h
       glued := by
         rw [hP.accEnd, hc]
         exact VerifySub.loadHolds_ptr_add.mpr
@@ -573,7 +539,6 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
         exact VerifySub.loadHolds_ptr_add.mpr
           (load_of_readsAt rAcc (k := 2 * D.levels.length + 1) (by rw [hF.acc_len]; omega))
       pointEq := load_of_readsAt rEqc (by rw [hF.eqc_len]; omega)
-      oodEq := load_of_readsAt rEqc (by rw [hF.eqc_len]; omega)
       fin := hF.terminal }
   have hdo : ∀ s ∈ openPre, DispOk (openVal I) s :=
     openPre_dispOk (i := n - leanPcsMinVars) (by show n - 16 < 17; omega) (openVal_sel I)
@@ -588,13 +553,12 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
       (∀ i, RegionL [(A.b, D.shape), (A.streamE, D.stream), (A.ptE, D.pt), (A.pt1E, D.pt1),
         (A.chainE, D.chainOf A (levelsDem cert n A.chainE 0 A.streamE D.levels (p1 :: fps'))),
         (A.accE, D.acc), (A.eqcE, D.eqc)] i → Reg i) →
-      ∀ (P : E) (j : ℕ), (P, j) ∈ [(I.crec, 7), (I.crec, 8), (I.crec, 9), (I.chain, lvFs),
-        (I.chain, lvCursor), (I.crec, 6), (I.crec, 5), (I.chain, lvClaim), (I.crec, 0),
+      ∀ (P : E) (j : ℕ), (P, j) ∈ [(I.crec, 6), (I.crec, 7), (I.crec, 8), (I.chain, lvFs),
+        (I.chain, lvCursor), (I.crec, 5), (I.chain, lvClaim), (I.crec, 0),
         (I.crec, 1), (I.crec, 2), (I.chain, lvRootLo), (I.crec, 3), (I.crec, 4),
         (I.chain, lvRootHi), (I.shape, shMid), (I.shape, shYr), (I.acc, 0), (I.acc, 1),
-        (I.shape, shRest), (I.eqc * I.rest, 0), (I.eqc * I.rest, 2 * (leanPcsMaxVars + 1)),
-        (I.acc * (I.last * I.last), 0), (I.eqc, leanPcsMaxVars + 1 + leanPcsFold0),
-        (I.eqc, 3 * (leanPcsMaxVars + 1) + leanPcsFold0), (I.acc * (I.last * I.last), 1)] →
+        (I.shape, shRest), (I.eqc * I.rest, 0), (I.acc * (I.last * I.last), 0),
+        (I.eqc, leanPcsMaxVars + 1 + leanPcsFold0), (I.acc * (I.last * I.last), 1)] →
       ∃ i, P.limb 0 * addressOfIndex j = addressOfIndex i ∧ Reg i := by
     intro Reg hRL hRB
     have inLin : ∀ (a : ℕ) (W : List E), (a, W) ∈ Lin → ∀ k, k < W.length →
@@ -633,13 +597,12 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     rcases hx with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact inLin _ _ hcrec 6 (hcr 6 (by omega))
     · exact inLin _ _ hcrec 7 (hcr 7 (by omega))
     · exact inLin _ _ hcrec 8 (hcr 8 (by omega))
-    · exact inLin _ _ hcrec 9 (hcr 9 (by omega))
     · exact inBuf _ _ bCh _ 0 lvFs rfl (ch lvFs (by decide))
     · exact inBuf _ _ bCh _ 0 lvCursor rfl (ch lvCursor (by decide))
-    · exact inLin _ _ hcrec 6 (hcr 6 (by omega))
     · exact inLin _ _ hcrec 5 (hcr 5 (by omega))
     · exact inBuf _ _ bCh _ 0 lvClaim rfl (ch lvClaim (by decide))
     · exact inLin _ _ hcrec 0 (hcr 0 (by omega))
@@ -655,11 +618,8 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
     · exact inBuf _ _ bAcc _ 0 1 rfl (by rw [hF.acc_len]; omega)
     · exact inBuf _ _ bSh _ 0 shRest rfl (by rw [hF.shape_len]; decide)
     · exact inBuf _ _ bEqc _ (n - leanPcsFold0) 0 hP.eqcRest (by rw [hF.eqc_len]; omega)
-    · exact inBuf _ _ bEqc _ (n - leanPcsFold0) (2 * (leanPcsMaxVars + 1)) hP.eqcRest
-        (by rw [hF.eqc_len]; omega)
     · exact inBuf _ _ bAcc _ (2 * (levelCount n - 1)) 0 hP.accEnd (by rw [hF.acc_len]; omega)
     · exact inBuf _ _ bEqc _ 0 (leanPcsMaxVars + 1 + leanPcsFold0) rfl (by rw [hF.eqc_len]; omega)
-    · exact inBuf _ _ bEqc _ 0 (3 * (leanPcsMaxVars + 1) + leanPcsFold0) rfl (by rw [hF.eqc_len]; omega)
     · exact inBuf _ _ bAcc _ (2 * (levelCount n - 1)) 1 hP.accEnd (by rw [hF.acc_len]; omega)
   have ht : decide (levelCount n ≠ 2) = !D.Hs.isEmpty := by
     rw [← hL]
@@ -676,18 +636,18 @@ theorem sigma (h16 : 16 ≤ n) (h32 : n ≤ 32) (hF : D.Facts n) {crec : List E}
   · intro q hq
     rw [openPre_addrs, List.mem_singleton] at hq
     subst hq
-    show ptr A.fsE = ofK (addressOfIndex (fp + cert fn_idx% «lean_pcs_open» oSe))
+    show ptr A.fsE = ofK (addressOfIndex (fp + cert fn_idx% «lean_pcs_open» oSp))
     rw [hfs]
   · intro i hi
     obtain ⟨q, hq, h1, h2⟩ := hi
     rw [List.nil_append, List.mem_singleton] at hq
     subst hq
     rw [openPre_runs]
-    exact ⟨(oSe, 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
+    exact ⟨(oSp, 13), List.mem_singleton.mpr rfl, by rw [← hfs]; exact h1,
       by rw [← hfs]; exact h2⟩
   · rw [openPre_calls, h0]
     refine callsMatch_of_map ?_ rfl
-    rw [hP.calls, ht, heps]
+    rw [hP.calls, ht]
     rfl
   · intro q hq
     have hmem : (openVal I q.1, q.2) ∈

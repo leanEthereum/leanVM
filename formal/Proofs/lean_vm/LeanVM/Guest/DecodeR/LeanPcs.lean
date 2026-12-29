@@ -235,7 +235,7 @@ def leanPcsLevelR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
     let lw := siteWords d L
       (frR d (fn_idx% «lean_pcs_final») [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
         [ow.getD 4 0, ow.getD 5 0])
-      T.leanPcsWords 13 4
+      T.leanPcsWords 12 4
     leanPcsPhaseR T d L n i
       (frR d (treeFn i) (lw.getD 0 0 :: pt :: tabs :: treeShapeArgs n i)
         [lw.getD 1 0, lw.getD 2 0, lw.getD 3 0])
@@ -248,9 +248,8 @@ def leanPcsLevelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (n : ℕ)
   | m + 1, i => leanPcsLevelR T d L n ow tabs i :: leanPcsLevelsR T d L n ow tabs m (i + 1)
 
 /-- **A claim's bytes** (`LeanPcs.Claim.encode`), from its parts. -/
-def claimBytesL (n : ℕ) (root : Digest320) (ood : E) (point : List E) (value : E) : Bytes :=
-  [version.toUInt8, n.toUInt8] ++ (digestBytes root ++ elementBytes ood) ++
-    point.flatMap elementBytes ++ elementBytes value
+def claimBytesL (n : ℕ) (root : Digest320) (point : List E) (value : E) : Bytes :=
+  [version.toUInt8, n.toUInt8] ++ digestBytes root ++ point.flatMap elementBytes ++ elementBytes value
 
 /-- A digest off its five words of `K` at `p` (`digestAtLanes`). -/
 def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
@@ -264,15 +263,14 @@ def digestAtLanesR (d : Dict) (L : MemoryImage κ) (p : E) : Digest320 :=
 `lean_pcs_claim_opening_proof` call at `hl`. -/
 def leanPcsOpeningProofR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (hl tabs : E) : OpenedLeanPcsClaim :=
-  let cw := siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) T.leanPcsWords 3 4
+  let cw := siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) T.leanPcsWords 3 3
   let n := leanPcsMinVars + logGTR d (cw.getD 0 0) leanPcsNSizes
   let ow := siteWords d L
-    (frR d (fn_idx% «lean_pcs_open») [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, cw.getD 3 0, tabs] [])
-    T.leanPcsWords 7 6
+    (frR d (fn_idx% «lean_pcs_open») [cw.getD 0 0, cw.getD 2 0, cw.getD 1 0, tabs] [])
+    T.leanPcsWords 6 6
   ⟨claimBytesL n (digestAtLanesR d L (cw.getD 2 0))
-      (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5))
       (wordsFromR d L ((cw.getD 1 0).limb 0) n)
-      (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 6)),
+      (wordR d L ((cw.getD 2 0).limb 0 * addressOfIndex 5)),
     proofOfRead n (digestAtLanesR d L (cw.getD 2 0))
       (wordsFromR d L ((ow.getD 3 0).limb 0) (openScalars n))
       (leanPcsLevelsR T d L n ow tabs (levelCount n) 0)⟩
@@ -967,12 +965,12 @@ theorem leanPcsLevelR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val}
         [σo (.n (val% «lean_pcs_open» "claim")), σo (.n (val% «lean_pcs_open» "yr_at_tail"))])
         (cellOf (fn_idx% «lean_pcs_final») v) := fun v ↦ by
       rw [← hσ', framesR_cells d L witness_lists_canon.2.2.2.2.2.2]
-    have hrun := leanPcsWords_run (f := fn_idx% «lean_pcs_final») (k := 13) (n := 4) (by decide)
+    have hrun := leanPcsWords_run (f := fn_idx% «lean_pcs_final») (k := 12) (n := 4) (by decide)
       (by decide)
     have hq : ∀ t < 4, (siteWords d L (frR d (fn_idx% «lean_pcs_final»)
         [lv, ls, pt, tabs, gen ^ (residualVars n - 1)]
         [σo (.n (val% «lean_pcs_open» "claim")), σo (.n (val% «lean_pcs_open» "yr_at_tail"))])
-        cellTabs.leanPcsWords 13 4).getD t 0 = σl (.n (leanPcsWordsList.getD (13 + t) (0, 0)).2) :=
+        cellTabs.leanPcsWords 12 4).getD t 0 = σl (.n (leanPcsWordsList.getD (12 + t) (0, 0)).2) :=
       fun t ht ↦ siteWords_getD d L hσ hrun ht
     rw [hq 0 (by omega), hq 1 (by omega), hq 2 (by omega), hq 3 (by omega)]
     exact leanPcsPhaseR_eq d hls L hdl hw1 hw4 _ _ _ _
@@ -992,8 +990,8 @@ theorem leanPcsLevelsR_eq {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {σo : Val
 
 /-- A claim's bytes off the memory are those of the claim read (`claimAt`). -/
 theorem claimBytesL_eq (n : ℕ) (point crec : E) :
-    claimBytesL n (digestAtLanesR d L crec) (wordR d L (crec.limb 0 * addressOfIndex 5))
-        (wordsFromR d L (point.limb 0) n) (wordR d L (crec.limb 0 * addressOfIndex 6)) =
+    claimBytesL n (digestAtLanesR d L crec) (wordsFromR d L (point.limb 0) n)
+        (wordR d L (crec.limb 0 * addressOfIndex 5)) =
       (claimAt (rdR d L) n point crec).encode := by
   have hp : (claimAt (rdR d L) n point crec).point = wordsFromR d L (point.limb 0) n := by
     rw [wordsFromR_eq, ← wordsAt_eq_wordsFrom]
@@ -1012,23 +1010,20 @@ theorem leanPcsOpeningProofR_eq (hl tabs : E) :
   have hσc : ∀ v, σc (.n v) = fwR d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] [])
       (cellOf (fn_idx% «lean_pcs_claim_opening_proof») v) := fun v ↦ by
     rw [← hσc', framesR_cells d L witness_lists_canon.2.2.2.2.1]
-  have hrun := leanPcsWords_run (f := fn_idx% «lean_pcs_claim_opening_proof») (k := 3) (n := 4) (by decide)
+  have hrun := leanPcsWords_run (f := fn_idx% «lean_pcs_claim_opening_proof») (k := 3) (n := 3) (by decide)
     (by decide)
   have c0 : (siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) cellTabs.leanPcsWords
-      3 4).getD 0 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")) :=
+      3 3).getD 0 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")) :=
     siteWords_getD d L hσc hrun (t := 0) (by omega)
   have c1 : (siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) cellTabs.leanPcsWords
-      3 4).getD 1 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "point")) :=
+      3 3).getD 1 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "point")) :=
     siteWords_getD d L hσc hrun (t := 1) (by omega)
   have c2 : (siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) cellTabs.leanPcsWords
-      3 4).getD 2 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "crec")) :=
+      3 3).getD 2 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "crec")) :=
     siteWords_getD d L hσc hrun (t := 2) (by omega)
-  have c3 : (siteWords d L (frR d (fn_idx% «lean_pcs_claim_opening_proof») [hl, tabs] []) cellTabs.leanPcsWords
-      3 4).getD 3 0 = σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")) :=
-    siteWords_getD d L hσc hrun (t := 3) (by omega)
   unfold leanPcsOpeningProofR leanPcsOpeningProofOf
   dsimp only
-  rw [hσc', c0, c1, c2, c3, hls.lanes256.logGTR_eq (b := leanPcsNSizes) (by decide)]
+  rw [hσc', c0, c1, c2, hls.lanes256.logGTR_eq (b := leanPcsNSizes) (by decide)]
   have hm := logGTWith_lt gLanes (σc (.n (val% «lean_pcs_claim_opening_proof» "nsel"))) (b := leanPcsNSizes)
     (by decide)
   rw [logGTWith_gLanes] at hm ⊢
@@ -1039,18 +1034,15 @@ theorem leanPcsOpeningProofR_eq (hl tabs : E) :
     show 16 + m ≤ 32; omega
   generalize hσo' : framesR d L (fn_idx% «lean_pcs_open»)
     [σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")), σc (.n (val% «lean_pcs_claim_opening_proof» "crec")),
-      σc (.n (val% «lean_pcs_claim_opening_proof» "point")), σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")),
-      tabs] [] = σo
+      σc (.n (val% «lean_pcs_claim_opening_proof» "point")), tabs] [] = σo
   have hσo : ∀ v, σo (.n v) = fwR d L (frR d (fn_idx% «lean_pcs_open»)
       [σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")), σc (.n (val% «lean_pcs_claim_opening_proof» "crec")),
-        σc (.n (val% «lean_pcs_claim_opening_proof» "point")), σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")),
-        tabs] []) (cellOf (fn_idx% «lean_pcs_open») v) := fun v ↦ by
+        σc (.n (val% «lean_pcs_claim_opening_proof» "point")), tabs] []) (cellOf (fn_idx% «lean_pcs_open») v) := fun v ↦ by
     rw [← hσo', framesR_cells d L witness_lists_canon.2.2.2.2.2.1]
-  have hrunO := leanPcsWords_run (f := fn_idx% «lean_pcs_open») (k := 7) (n := 6) (by decide) (by decide)
+  have hrunO := leanPcsWords_run (f := fn_idx% «lean_pcs_open») (k := 6) (n := 6) (by decide) (by decide)
   have how : OpenWords (siteWords d L (frR d (fn_idx% «lean_pcs_open»)
       [σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")), σc (.n (val% «lean_pcs_claim_opening_proof» "crec")),
-        σc (.n (val% «lean_pcs_claim_opening_proof» "point")), σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")),
-        tabs] []) cellTabs.leanPcsWords 7 6) σo :=
+        σc (.n (val% «lean_pcs_claim_opening_proof» "point")), tabs] []) cellTabs.leanPcsWords 6 6) σo :=
     ⟨siteWords_getD d L hσo hrunO (t := 0) (by omega),
       siteWords_getD d L hσo hrunO (t := 1) (by omega),
       siteWords_getD d L hσo hrunO (t := 2) (by omega),
@@ -1059,8 +1051,7 @@ theorem leanPcsOpeningProofR_eq (hl tabs : E) :
       siteWords_getD d L hσo hrunO (t := 5) (by omega)⟩
   generalize siteWords d L (frR d (fn_idx% «lean_pcs_open»)
     [σc (.n (val% «lean_pcs_claim_opening_proof» "nsel")), σc (.n (val% «lean_pcs_claim_opening_proof» "crec")),
-      σc (.n (val% «lean_pcs_claim_opening_proof» "point")), σc (.n (val% «lean_pcs_claim_opening_proof» "oodp")),
-      tabs] []) cellTabs.leanPcsWords 7 6 = ow at how ⊢
+      σc (.n (val% «lean_pcs_claim_opening_proof» "point")), tabs] []) cellTabs.leanPcsWords 6 6 = ow at how ⊢
   rw [claimBytesL_eq, leanPcsLevelsR_eq d hls L hdl h16 h32 how tabs _ 0 (by omega), how.2.2.2.1,
     wordsFromR_eq, ← wordsAt_eq_wordsFrom, ← List.range_eq_range']
   rfl

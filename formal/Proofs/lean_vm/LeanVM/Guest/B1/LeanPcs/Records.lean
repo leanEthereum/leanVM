@@ -132,8 +132,6 @@ def climbNode (node : Digest320) (q : ℕ) (sibs : List Digest320) (l : ℕ) : D
 structure ClaimRec where
   /-- The commitment's root. -/
   root : Digest320
-  /-- The commitment's out-of-domain value. -/
-  oodValue : E
   /-- The claimed value. -/
   value : E
   /-- The transcript seed: the SHAKE256-320 hash of the claim's bytes. -/
@@ -141,10 +139,10 @@ structure ClaimRec where
   /-- The claim's `40`-byte hash, tagged `leanPCS-claim`, as five words. -/
   hash : Digest320
 
-/-- A claim record's `LEAN_PCS_CLAIM_REC` cells: the root's five lanes, the out-of-domain value, the
-value, the seed in the even layout, the hash's five lanes. -/
+/-- A claim record's `LEAN_PCS_CLAIM_REC` cells: the root's five lanes, the value, the seed in the
+even layout, the hash's five lanes. -/
 def ClaimRec.cells (c : ClaimRec) : List E :=
-  digestLanes c.root ++ [c.oodValue, c.value] ++ digestEven c.seed ++ digestLanes c.hash
+  digestLanes c.root ++ [c.value] ++ digestEven c.seed ++ digestLanes c.hash
 
 theorem ClaimRec.length_cells (c : ClaimRec) : c.cells.length = leanPcsClaimRec := by
   simp [ClaimRec.cells, digestLanes, digestEven]
@@ -153,12 +151,11 @@ theorem ClaimRec.length_cells (c : ClaimRec) : c.cells.length = leanPcsClaimRec 
 def ClaimRecAt (rd : Reader) (p : E) (c : ClaimRec) : Prop := ReadsAt rd p c.cells
 
 /-- Where a claim record's hash starts: the five cells `lean_pcs_claim_opening_proof` copies out. -/
-def claimHashAt : ℕ := 10
+def claimHashAt : ℕ := 9
 
 /-- **The record of the claim `claim`.** -/
 def claimRecOf (claim : LeanPcs.Claim) : ClaimRec where
   root := claim.commitment.root
-  oodValue := claim.commitment.ood
   value := claim.value
   seed := shake256_320 claim.encode
   hash := digestOfBytes (h40 "leanPCS-claim".toUTF8.toList claim.encode)

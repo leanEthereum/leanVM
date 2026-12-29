@@ -223,42 +223,30 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
 }
 
-/// Open the stack `stack`, committed in `prover_data`, at the point `claims`, batched with `scalars`, in one WHIR
-/// opening on `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their
-/// values.
+/// Open the stack `stack`, committed in `prover_data`, at the point claim `claim`, in one WHIR opening on `config`, with
+/// no ring switch.
 ///
 /// # Errors
 ///
 /// [`GrindFailed`] if a grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
-pub fn open_points<const N: usize, H: TreeHash<N>>(
+pub fn open_point<const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     config: &WhirConfig,
     prover_data: ProverData<N, H>,
     stack: Vec<F64>,
-    claims: &[StackClaim],
-    scalars: &[F192],
+    claim: StackClaim,
 ) -> Result<(), GrindFailed> {
     let log_n = config.log_n;
-    assert!(
-        claims.len() <= MAX_STACKED_CLAIMS,
-        "at most MAX_STACKED_CLAIMS stacked claims"
-    );
-    assert!(
-        claims.iter().all(|c| c.range().1 <= 1 << log_n),
-        "every claim must live inside the stack"
-    );
-    let target = claims
-        .iter()
-        .zip(scalars)
-        .map(|(claim, &scalar)| scalar * claim.value())
-        .sum();
+    assert!(claim.range().1 <= 1 << log_n, "the claim must live inside the stack");
+    let target = claim.value();
     let ring = RingSwitchOpen {
         offset: 0,
         claims: Vec::new(),
     };
     let lane_vars = log_n - config.folds[0];
+    let claims = std::slice::from_ref(&claim);
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, &[F192::ONE], &ring, &[]));
     super::whir::recursive_prover_with_prepared_basis(config, stack, initial_basis, target, prover_data, ps)
 }
 

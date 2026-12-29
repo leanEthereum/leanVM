@@ -44,10 +44,6 @@ def claimTag1 : E := litField (guest_const% LEAN_PCS_CLAIM_TAG_1)
 /-- The claim tag's two cells. -/
 def claimTagCells : List E := [claimTag0, claimTag1]
 
-/-- `LEAN_PCS_OOD_HEAD`: the out-of-domain tag and the version, the first twelve bytes of an
-out-of-domain coordinate's hash input. -/
-def oodHead : E := litField (guest_const% LEAN_PCS_OOD_HEAD)
-
 /-! ## A hash's shape, as arithmetic -/
 
 /-- The cell of the message's end, among a hash's cells at `p` pairs and the tail `s`. -/
@@ -76,16 +72,16 @@ theorem pad_eq {D off : ℕ} (hD : D % 16 = off) (ho : off = 2 ∨ off = 10) :
 /-! ## A claim's hashes -/
 
 /-- The last cell of a claim of `n` variables, among its cells. -/
-def claimLast (n : ℕ) : ℕ := (11 + 3 * n) / 2
+def claimLast (n : ℕ) : ℕ := (8 + 3 * n) / 2
 
 /-- The whole blocks of the tag and a claim of `n` variables. -/
-def claimWhole (n : ℕ) : ℕ := (122 + 24 * n) / 136
+def claimWhole (n : ℕ) : ℕ := (98 + 24 * n) / 136
 
 /-- The whole blocks of a claim of `n` variables, the seed's input. -/
-def seedWhole (n : ℕ) : ℕ := (90 + 24 * n) / 136
+def seedWhole (n : ℕ) : ℕ := (66 + 24 * n) / 136
 
 /-- The byte after a claim of `n` variables, within its last cell. -/
-def claimOff (n : ℕ) : ℕ := 10 - 8 * (n % 2)
+def claimOff (n : ℕ) : ℕ := 2 + 8 * (n % 2)
 
 /-- The tail of the hash of the tag and a claim of `n` variables. -/
 def claimSel (n : ℕ) : ℕ := 2 + claimLast n - 17 * claimWhole n / 2 + 9 * (claimWhole n % 2)
@@ -93,11 +89,12 @@ def claimSel (n : ℕ) : ℕ := 2 + claimLast n - 17 * claimWhole n / 2 + 9 * (c
 /-- The tail of the hash of a claim of `n` variables, the seed's. -/
 def seedSel (n : ℕ) : ℕ := claimLast n - 17 * seedWhole n / 2 + 9 * (seedWhole n % 2)
 
-/-- **`lean_pcs_claim_shape(n)`**: `g` to the elements' pairs, `n`'s parity, `g` to the last claim
-cell, the block pairs and the tail of the claim hash's SHAKE256 (of the tag and the claim) and of
-the seed's (of the claim), and what both add to the last claim cell. -/
+/-- **`lean_pcs_claim_shape(n)`**: `g` to the elements' pairs, the parity of `n + 1` (whether an
+element is left after the pairs), `g` to the last claim cell, the block pairs and the tail of the
+claim hash's SHAKE256 (of the tag and the claim) and of the seed's (of the claim), and what both add
+to the last claim cell. -/
 def claimShape (n : ℕ) : List E :=
-  [word (2 ^ (n / 2 + 1)) 0, word (n % 2) 0, word (2 ^ claimLast n) 0,
+  [word (2 ^ ((n + 1) / 2)) 0, word ((n + 1) % 2) 0, word (2 ^ claimLast n) 0,
     word (2 ^ (claimWhole n / 2)) 0, word (2 ^ claimSel n) 0,
     word (2 ^ (seedWhole n / 2)) 0, word (2 ^ seedSel n) 0, litField (31 * 2 ^ (8 * claimOff n))]
 
@@ -106,26 +103,26 @@ def claimShape (n : ℕ) : List E :=
 claim in `seedWhole n / 2` pairs and the tail `seedSel n`, over the claim's cells; and the claim
 ends at byte `claimOff n` of its last cell. -/
 theorem claimShape_ok {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
-    ShakeShapeOk (122 + 24 * n) (claimWhole n / 2) (claimSel n) ∧
+    ShakeShapeOk (98 + 24 * n) (claimWhole n / 2) (claimSel n) ∧
       hashLast (claimWhole n / 2) (claimSel n) = claimLast n + 2 ∧
-      ShakeShapeOk (90 + 24 * n) (seedWhole n / 2) (seedSel n) ∧
+      ShakeShapeOk (66 + 24 * n) (seedWhole n / 2) (seedSel n) ∧
       hashLast (seedWhole n / 2) (seedSel n) = claimLast n ∧
-      (122 + 24 * n) % 16 = claimOff n ∧ (90 + 24 * n) % 16 = claimOff n ∧
+      (98 + 24 * n) % 16 = claimOff n ∧ (66 + 24 * n) % 16 = claimOff n ∧
       (claimOff n = 2 ∨ claimOff n = 10) ∧ claimSel n < 64 ∧ seedSel n < 64 := by
   have h : ∀ n ∈ LeanPcs.sizes,
-      ShakeShapeOk (122 + 24 * n) (claimWhole n / 2) (claimSel n) ∧
+      ShakeShapeOk (98 + 24 * n) (claimWhole n / 2) (claimSel n) ∧
       hashLast (claimWhole n / 2) (claimSel n) = claimLast n + 2 ∧
-      ShakeShapeOk (90 + 24 * n) (seedWhole n / 2) (seedSel n) ∧
+      ShakeShapeOk (66 + 24 * n) (seedWhole n / 2) (seedSel n) ∧
       hashLast (seedWhole n / 2) (seedSel n) = claimLast n ∧
-      (122 + 24 * n) % 16 = claimOff n ∧ (90 + 24 * n) % 16 = claimOff n ∧
+      (98 + 24 * n) % 16 = claimOff n ∧ (66 + 24 * n) % 16 = claimOff n ∧
       (claimOff n = 2 ∨ claimOff n = 10) ∧ claimSel n < 64 ∧ seedSel n < 64 := by
     decide +kernel
   exact h n (LeanPcs.mem_sizes h16 h32)
 
-/-- The first three words of a claim's shape: `g` to the elements' pairs, the parity, `g` to the
-last claim cell. -/
+/-- The first three words of a claim's shape: `g` to the elements' pairs, the parity of `n + 1`, `g`
+to the last claim cell. -/
 theorem claimShape_head {n : ℕ} (h32 : n ≤ 32) :
-    (claimShape n).take 3 = [gen ^ (n / 2 + 1), word (n % 2) 0, gen ^ ((11 + 3 * n) / 2)] := by
+    (claimShape n).take 3 = [gen ^ ((n + 1) / 2), word ((n + 1) % 2) 0, gen ^ ((8 + 3 * n) / 2)] := by
   simp only [claimShape, List.take_succ_cons, List.take_zero, claimLast]
   rw [word_two_pow (by omega), word_two_pow (by omega)]
 

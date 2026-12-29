@@ -231,34 +231,11 @@ theorem bytePiece_digits {bs : List ℕ} (hl : bs.length ≤ 8) (h : ∀ b ∈ b
   rw [bytePiece, laneOf_digits hl h]
   rfl
 
-/-! ## A word with its bytes reversed -/
-
-/-- A word of `K` with its eight bytes in reverse order. -/
-def reverseK (k : K) : K := K.ofLane (littleEndianLane (K.toBytes k).reverse 0)
-
-/-- The reversed word, on numbers. -/
-theorem reverseK_eq (k : K) : reverseK k = K.ofBits (leNat (digits8 (kToNat k)).reverse) := by
-  rw [reverseK, toBytes_eq_digits, ← List.map_reverse]
-  exact laneOf_digits (by simp) fun b hb ↦ digits8_lt _ b (List.mem_reverse.mp hb)
-
-/-- **The element whose big-endian bytes are three words' bytes** has their reversed words as
-limbs, the last word's first. -/
-theorem elementOfBytes_reverse (a b c : K) :
-    elementOfBytes (K.toBytes c ++ K.toBytes b ++ K.toBytes a) =
-      E.ofLimbs (reverseK a) (reverseK b) (reverseK c) := by
-  have hl : ∀ k : K, (K.toBytes k).reverse.length = 8 := fun k ↦ by simp [K.toBytes]
-  simp only [elementOfBytes, List.reverse_append, List.append_assoc]
-  rw [leLane_append_left _ (hl a), leLane_succ, List.drop_left' (hl a),
-    leLane_append_left _ (hl b), show (2 : ℕ) = 1 + 1 from rfl, leLane_succ, leLane_succ,
-    List.drop_left' (hl a), List.drop_left' (hl b)]
-  rfl
-
 /-! ## A lane's pieces -/
 
 /-- **The pieces of a lane** of number `r`, as `lean_pcs_lane` returns them: the lane, its bytes `0`
-to `2`, `3` to `7`, `0` to `5`, and `6` and `7`. -/
-def lanePieces (r : ℕ) : List E :=
-  [word r 0, word (r % 2 ^ 24) 0, word (r / 2 ^ 24) 0, word (r % 2 ^ 48) 0, word (r / 2 ^ 48) 0]
+to `5`, and `6` and `7`. -/
+def lanePieces (r : ℕ) : List E := [word r 0, word (r % 2 ^ 48) 0, word (r / 2 ^ 48) 0]
 
 /-! ## An element's bytes -/
 

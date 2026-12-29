@@ -11,7 +11,7 @@ export interface SignedMessage {
   signature: Buffer
 }
 
-/** A leanPCS claim and the opening proof that proves it. A claim on `2^n` words is `90 + 24 n` bytes. */
+/** A leanPCS claim and the opening proof that proves it. A claim on `2^n` words is `66 + 24 n` bytes. */
 export interface LeanpcsOpenedClaim {
   claim: Buffer
   openingProof: Buffer
@@ -154,7 +154,7 @@ export declare function vrfVerify(root: Buffer, slot: number, proof: Buffer): vo
 /** A commitment to `2^n` words of 64 bits under leanPCS, built by `leanpcsCommit`, which opens once. */
 export declare class LeanpcsCommitted {
   private constructor()
-  /** The 64-byte commitment: the Merkle root, then the value at the out-of-domain point. */
+  /** The 40-byte commitment, the Merkle root. */
   commitment(): Buffer
   /**
    * Opens the committed polynomial at `point`, `n` elements of 24 bytes each, and resolves to the

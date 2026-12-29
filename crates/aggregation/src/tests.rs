@@ -225,7 +225,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (19, "a6a15b9bd25f9801f5624592d8649a86cf94140822a5cb8529d601b738b93970"),
+        (20, "b08ff33a806176f1ec4f27e5e65aebf6895824ee3617391b315b726cdab6f76a"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -2785,12 +2785,13 @@ fn lean_pcs_open_accepts_every_size() {
 
 /// Shapes on a boundary aggregate: a statement of 6 claims, whose claim hashes end on a block of its hash, so that
 /// the count byte is alone in the last block, and one of 23 claims, where that block is an odd one and the last claim
-/// hash's last lane ends the block before it; an opening proof of `2^22` words, the smallest of four levels, and one
-/// of `2^23`, the claim whose hash leaves the least room in its last block. A statement of the most claims is
+/// hash's last lane ends the block before it; an opening proof of `2^22` words, the smallest of four levels; and the
+/// claims of `2^24` and `2^18` words, whose hash ends in the last cell of its last block, so that SHAKE256's padding
+/// byte and its closing byte share that cell, an even block and an odd one. A statement of the most claims is
 /// `a_statement_of_the_largest_opening_proofs_aggregates`'s.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
-    for (k, n) in [(6, 16), (23, 16), (1, 22), (1, 23)] {
+    for (k, n) in [(6, 16), (23, 16), (1, 22), (1, 24), (1, 18)] {
         assert_statement_aggregates(k, n);
     }
 }
@@ -2816,8 +2817,8 @@ fn lean_pcs_open_refuses_another_claim() {
                 assert_refuses("lean_pcs_root", 0, lane, outside, "lean_pcs_lane", rebuilt);
             }
         }
-        // `lean_pcs_elem`'s entries are the out-of-domain value, the point's coordinates and the value.
-        for at in [0, 1, 2, n, n + 1] {
+        // `lean_pcs_elem`'s entries are the point's coordinates and the value.
+        for at in [0, 1, 2, n - 1, n] {
             for b in [0, 15, 16, 64, 127, 128, 144, 191] {
                 assert_refuses("lean_pcs_elem", at, 0, bit(b), "lean_pcs_", grind);
             }
@@ -3043,8 +3044,8 @@ fn forged_lean_pcs_sizes_are_rejected() {
     for (claim, n) in [(0, 17), (0, 18), (1, 16)] {
         let size = count(n - lean_pcs::MIN_VARIABLES);
         let refused = lean_pcs_forgery_refusal(&claims, &format!("claim {claim} read as 2^{n}"), forge(claim, size));
-        // The transcript of another claim fails its first grind.
-        assert_refused_at(&refused, "lean_pcs_fold_rounds", "assert rebuilt * GEN ^ nbits == lane");
+        // The transcript of another claim fails its first grind, level 0's query grind: level 0 grinds no fold.
+        assert_refused_at(&refused, "lean_pcs_level", "assert rebuilt * GEN ^ nbits == lane");
     }
 }
 

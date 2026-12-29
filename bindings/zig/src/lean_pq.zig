@@ -34,8 +34,8 @@ pub const leanpcs_max_variables = c.LPQ_LEANPCS_MAX_VARIABLES;
 pub const leanpcs_max_claims_per_statement = c.LPQ_LEANPCS_MAX_CLAIMS_PER_STATEMENT;
 /// An element of the field leanPCS opens in. A point is `n` of them.
 pub const leanpcs_element_len = 24;
-/// The root (40 bytes), then the out-of-domain value (one element).
-pub const leanpcs_commitment_len = 64;
+/// The Merkle root.
+pub const leanpcs_commitment_len = 40;
 pub const leanpcs_statement_len = 40;
 
 pub const PublicKey = [public_key_len]u8;
@@ -546,7 +546,7 @@ pub const Aggregate = struct {
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_6();
+    c.lpq_abi_7();
 }
 
 fn checkStatus(status: i32) Error!void {

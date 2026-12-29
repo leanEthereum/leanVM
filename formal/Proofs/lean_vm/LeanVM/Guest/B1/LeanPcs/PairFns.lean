@@ -20,7 +20,7 @@ import LeanVM.Core.Value.FieldBits
 
 `lean_pcs_pair(tabs, el, cells, carry)` (`LeanVM/Guest/Program/`) hints two elements of a claim into
 `el`, takes their pieces (`lean_pcs_element`) and writes three of the claim's cells and the carry of
-the next pair; `lean_pcs_odd_value` does the same for the last element of a claim of an odd number
+the next pair; `lean_pcs_odd_value` does the same for the last element of a claim of an even number
 of variables. On a memory image and the window table their relations are their meanings, both ways
 (`lean_pcs_pair_holds`, `lean_pcs_odd_value_holds`).
 -/

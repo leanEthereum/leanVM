@@ -575,7 +575,7 @@ def MAX_RECURSIONS : Nat := LeanVM.Guest.Placeholders.MAX_RECURSIONS
 
 /-! ## leanPCS opening proofs -/
 
-/-! A leanPCS opening proof is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind before each fold challenge. One shared level code runs every size: `lean_pcs_shape` writes a size's levels into a record, a level's cells LEAN_PCS_LS apart after LEAN_PCS_HEAD head cells, and the code dispatches on them. The LEAN_PCS_* tables hold one row per size, sizes from LEAN_PCS_MIN_VARIABLES, a level's value at size * LEAN_PCS_MAX_LEVELS + level. -/
+/-! A leanPCS opening proof is the stacked opening's protocol on its own levels (lean_pcs::config, at rate 1/2), in trees of SHAKE256-320, with a grind of its level's bits before each fold challenge (none at zero bits, as at level 0). One shared level code runs every size: `lean_pcs_shape` writes a size's levels into a record, a level's cells LEAN_PCS_LS apart after LEAN_PCS_HEAD head cells, and the code dispatches on them. The LEAN_PCS_* tables hold one row per size, sizes from LEAN_PCS_MIN_VARIABLES, a level's value at size * LEAN_PCS_MAX_LEVELS + level. -/
 
 def LEAN_PCS_MAX_LEVELS : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MAX_LEVELS
 def LEAN_PCS_LEVELS : List (Nat × Nat × Nat) := LeanVM.Guest.Placeholders.LEAN_PCS_LEVELS
@@ -738,7 +738,7 @@ def DA_REGION : Nat := DA_SUM + DA_CELLS + 1
 
 /-! ## leanPCS: the claim's constants -/
 
-/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs), and the most claims of a statement. LEAN_PCS_OOD_HEAD is the OOD tag and the version, the first 12 bytes of an out-of-domain hash's input. -/
+/-! The claim's version and variable counts, the hash tags as hash cells (lean_pcs), and the most claims of a statement. -/
 
 def LEAN_PCS_VERSION : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_VERSION
 def LEAN_PCS_MIN_VARIABLES : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_MIN_VARIABLES
@@ -748,35 +748,28 @@ def LEAN_PCS_CLAIM_TAG_0 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CLAIM_TAG_0
 def LEAN_PCS_CLAIM_TAG_1 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_CLAIM_TAG_1
 def LEAN_PCS_STATEMENT_TAG_0 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_STATEMENT_TAG_0
 def LEAN_PCS_STATEMENT_TAG_1 : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_STATEMENT_TAG_1
-def LEAN_PCS_OOD_HEAD : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_OOD_HEAD
-def LEAN_PCS_OOD_LEN : Nat := LeanVM.Guest.Placeholders.LEAN_PCS_OOD_LEN
 def LEAN_PCS_N_SIZES : Nat := LEAN_PCS_MAX_VARIABLES - LEAN_PCS_MIN_VARIABLES + 1
 
-/-! A claim's record (`lean_pcs_claim`): its root's five lanes, its out-of-domain value, its value, the transcript seed's three cells and the claim hash's five lanes. -/
+/-! A claim's record (`lean_pcs_claim`): its root's five lanes, its value, the transcript seed's three cells and the claim hash's five lanes. -/
 
 def CR_ROOT : Nat := 0
-def CR_OOD : Nat := 5
-def CR_VALUE : Nat := 6
-def CR_SEED : Nat := 7
-def CR_HASH : Nat := 10
-def LEAN_PCS_CLAIM_REC : Nat := 15
+def CR_VALUE : Nat := 5
+def CR_SEED : Nat := 6
+def CR_HASH : Nat := 9
+def LEAN_PCS_CLAIM_REC : Nat := 14
 
-/-- ood, the point, the value -/
-def LEAN_PCS_ELEMS_CAP : Nat := LEAN_PCS_MAX_VARIABLES + 2
-/-- element pairs, a loop iteration each -/
-def LEAN_PCS_PAIRS_CAP : Nat := LEAN_PCS_ELEMS_CAP / 2
-/-- a claim's cells the loop writes, three a pair -/
-def LEAN_PCS_CELLS_CAP : Nat := 2 + 3 * LEAN_PCS_PAIRS_CAP
+/-- element pairs, a loop iteration each: the point, then the value for odd n -/
+def LEAN_PCS_PAIRS_CAP : Nat := (LEAN_PCS_MAX_VARIABLES + 1) / 2
 /-- the whole cells of a statement's claim hashes -/
 def LEAN_PCS_STMT_CELLS : Nat := 5 * LEAN_PCS_MAX_CLAIMS / 2
 
-/-! The cells of a claim's hashed message: the tag's two, those the element pairs write and the claim's last one. -/
+/-! The cells of a claim's hashed message: the tag's two, then the claim's, (8 + 3 n) / 2 + 1 of them. -/
 
-def LEAN_PCS_MSG_CELLS : Nat := LEAN_PCS_CELLS_CAP + 3
+def LEAN_PCS_MSG_CELLS : Nat := 2 + (8 + 3 * LEAN_PCS_MAX_VARIABLES) / 2 + 1
 
-/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 122 + 24 n and 33 + 40 k bytes, the state records of their chain, and the tails. -/
+/-! The most block pairs of a claim's hashes and of a statement's, whose inputs are 98 + 24 n and 33 + 40 k bytes, the state records of their chain, and the tails. -/
 
-def LEAN_PCS_MAX_BLOCK_PAIRS : Nat := max (122 + 24 * LEAN_PCS_MAX_VARIABLES) (33 + 40 * LEAN_PCS_MAX_CLAIMS) / 272
+def LEAN_PCS_MAX_BLOCK_PAIRS : Nat := max (98 + 24 * LEAN_PCS_MAX_VARIABLES) (33 + 40 * LEAN_PCS_MAX_CLAIMS) / 272
 def LEAN_PCS_CHAIN_CELLS : Nat := KECCAK_STATE * (LEAN_PCS_MAX_BLOCK_PAIRS + 1)
 def LEAN_PCS_TAILS : Nat := 18
 

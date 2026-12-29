@@ -335,14 +335,13 @@ theorem openRoots_eq (n : ℕ) (commitment : Commitment) :
 theorem openBytes_eq_proofOfRead {n : ℕ} (h16 : 16 ≤ n) {claim : Claim} {xs : List E}
     {os : List (List Opening)} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (openProgram F n claim (levelsOf n))
+        (openProgram n claim (levelsOf n))
         (openState F n claim (levelAt n 0) xs os) = some ((), st')) :
     openBytes F n claim (levelAt n 0)
         ((List.range' 1 (levelCount n - 1)).map (levelAt n)) xs os =
       proofOfRead n claim.commitment.root xs os := by
   have hfit := fits_typedHist (shake256_320With (M := Id) F) F
-    (skel_verifyWhir (levelsOf n) n claim.point claim.value
-      (oodPointWith (M := Id) F n claim.commitment.root) claim.commitment.ood []) hrun
+    (skel_verifyWhir (levelsOf n) n claim.point claim.value []) hrun
   have hb := typedBytes_eq_skelBytes (shake256_320With (M := Id) F) F _ _ _ _ _ _ hrun hfit
   rw [openBytes, ← levelsOf_eq_cons h16, hb, proofOfRead,
     skelBytesF_eq (shake256_320With (M := Id) F)]
@@ -355,13 +354,11 @@ opening proof up to its terminal, on scalars `xs` and phases of openings `os`, p
 check and its phases agree, the verifier accepts `proofOfRead` of the commitment's root, `xs` and
 `os`. -/
 theorem verifyReadWith_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : Claim}
-    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
+    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)}
     {opened : WhirEnd} {st' : TypedState}
-    (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F
-        (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
-        (openState F n claim (levelAt n 0) xs os) = some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point
-      (oodPointWith (M := Id) F n claim.commitment.root) epsilon))
+    (hrun : runTyped (m := Id) (shake256_320With (M := Id) F) F (whirOpen (levelsOf n) n claim.value)
+        (openState F n claim (levelAt n 0) xs os) = some (opened, st'))
+    (hacc : opened.Accepts (eqEval claim.point))
     (hag : ∀ phase ∈ os, PhaseAgrees (shake256_320With (M := Id) F) phase) :
     (verifyReadWith (M := Id) F claim (proofOfRead n claim.commitment.root xs os)).isSome =
       true := by
@@ -377,14 +374,12 @@ end Verify
 
 /-- `verifyReadWith_proofOfRead` over Keccak-f[1600], on the claim's bytes. -/
 theorem verify_proofOfRead {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {claim : Claim}
-    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)} {epsilon : E}
+    (hn : claim.point.length = n) {xs : List E} {os : List (List Opening)}
     {opened : WhirEnd} {st' : TypedState}
     (hrun : runTyped (m := Id) (shake256_320With (M := Id) keccakF1600) keccakF1600
-        (whirOpen (levelsOf n) n claim.value claim.commitment.ood)
-        (openState keccakF1600 n claim (levelAt n 0) xs os) =
-      some ((epsilon, opened), st'))
-    (hacc : opened.Accepts (batchedWeight claim.point
-      (oodPointWith (M := Id) keccakF1600 n claim.commitment.root) epsilon))
+        (whirOpen (levelsOf n) n claim.value)
+        (openState keccakF1600 n claim (levelAt n 0) xs os) = some (opened, st'))
+    (hacc : opened.Accepts (eqEval claim.point))
     (hag : ∀ phase ∈ os, PhaseAgrees (shake256_320With (M := Id) keccakF1600) phase) :
     verify claim.encode (proofOfRead n claim.commitment.root xs os) = true := by
   subst hn

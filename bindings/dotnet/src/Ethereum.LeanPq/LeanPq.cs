@@ -40,7 +40,7 @@ public static unsafe class LeanPq
     public const int LeanpcsElementLength = 24;
 
     /// <summary>The length of a leanPCS commitment, in bytes.</summary>
-    public const int LeanpcsCommitmentLength = 64;
+    public const int LeanpcsCommitmentLength = 40;
 
     /// <summary>The length of a leanPCS statement, in bytes.</summary>
     public const int LeanpcsStatementLength = 40;

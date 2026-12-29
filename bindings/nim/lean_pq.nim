@@ -50,7 +50,7 @@ const
   LeanpcsMaxClaimsPerStatement* = 64
   LeanpcsElementLen* = 24
     ## A coordinate of a point, or a value. A point is `n` of them.
-  LeanpcsCommitmentLen* = 64
+  LeanpcsCommitmentLen* = 40
   LeanpcsStatementLen* = 40
 
 type
@@ -520,7 +520,7 @@ proc leanpcsCommit*(words: openArray[uint64]): Result[LeanpcsCommitted, string] 
   ok(LeanpcsCommitted(handle: handle))
 
 proc commitment*(committed: LeanpcsCommitted): Result[LeanpcsCommitment, string] =
-  ## The root (40 bytes), then the out-of-domain value (24). It stays available once opened.
+  ## The Merkle root (40 bytes). It stays available once opened.
   let handle = ? committed.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqLeanpcsCommittedCommitment(handle, addr buffer))

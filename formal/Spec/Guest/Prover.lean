@@ -503,7 +503,7 @@ def leanPcsStatementCells (statement : LeanPcs.Statement) : Entry :=
   cellsOfBytes (leanPcsStatementBytes statement)
 
 /-- The guest's `LEAN_PCS_STREAM_CAP`: the scalars an opening proof sends are zero-padded to it. -/
-def leanPcsStreamCap : Nat := 137
+def leanPcsStreamCap : Nat := 131
 
 /-- The guest's `LEAN_PCS_CAP_MIN`: the least depth of the cap of a leanPCS tree. -/
 def leanPcsCapMin : Nat := 2
@@ -518,11 +518,11 @@ def leanPcsRead (bytes proof : Bytes) : Option (Nat × LeanPcs.Read) := do
 
 /-- A claim's hints, from its number of variables `n` and its bytes (`LeanPcs.Claim.encode`), as
 the guest reads them (`lean_pcs_claim`): the root's five 8-byte words, each in a cell's low limb
-(`lean_pcs_root`), then the out-of-domain value, the point's `n` coordinates and the value, an entry
-each (`lean_pcs_elem`). -/
+(`lean_pcs_root`), then the point's `n` coordinates and the value, an entry each (`lean_pcs_elem`).
+-/
 def leanPcsClaimHints (n : Nat) (bytes : Bytes) : List (String × Entry) :=
   ("lean_pcs_root", (List.range 5).map fun i ↦ lowBytesWord ((bytes.drop (2 + 8 * i)).take 8)) ::
-    (List.range (n + 2)).map fun k ↦
+    (List.range (n + 1)).map fun k ↦
       ("lean_pcs_elem", [LeanPcs.elementOfBytes ((bytes.drop (42 + 24 * k)).take 24)])
 
 /-- A node `d` of a leanPCS tree as the guest's cap holds it: `(0, d₀)`, `(d₁, d₂)`, `(d₃, d₄)`,

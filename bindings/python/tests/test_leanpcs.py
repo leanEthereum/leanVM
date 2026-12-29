@@ -9,28 +9,22 @@ import pytest
 WORDS_LEN = 1 << 16
 
 COMMITMENTS = {
-    1: bytes.fromhex(
-        "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4"
-        "073fcdbea74eb845932446d08277f67808023d1fec75c11f"
-    ),
-    2: bytes.fromhex(
-        "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116"
-        "c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d"
-    ),
+    1: bytes.fromhex("8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4"),
+    2: bytes.fromhex("a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116"),
 }
 VALUES = {
     1: bytes.fromhex("0019894023964876000d628cda7e47f100802d6ed580eaaa"),
     2: bytes.fromhex("02d532bf6ba0c98e015825711195464303a11f9f6b027d42"),
 }
 OPENING_PROOFS = {
-    1: (233792, "396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185"),
-    2: (225248, "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3"),
+    1: (258008, "67b8093c5e2538957421876beae80798eaf2c43aba1bb9556b4d733f197122d2"),
+    2: (261656, "d5ebaf403641b23e4605ebfcf6a404dd43dcdef1de8de33f6a295f23cba48466"),
 }
-S12 = bytes.fromhex("17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca")
-S21 = bytes.fromhex("14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab")
-S1 = bytes.fromhex("d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1")
-S2 = bytes.fromhex("d8f0af620fd835a86c409867f75245be0d71b14e1cd8602869280733f716b31e03ccd68a5df6ee41")
-S11 = bytes.fromhex("353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877")
+S12 = bytes.fromhex("056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847")
+S21 = bytes.fromhex("efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885")
+S1 = bytes.fromhex("51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3")
+S2 = bytes.fromhex("4ccc4ccf860cdd72a91184aa56d92899e33aa8fcaf19d6ca7b2c161d7c6a7575c41b69fefa3e67d3")
+S11 = bytes.fromhex("2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4")
 
 MALFORMED = "malformed leanPCS claim: the bytes are not a version 1 claim on 2\\^16 to 2\\^32 words"
 REJECTED = "does not prove the given claims"

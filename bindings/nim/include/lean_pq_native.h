@@ -16,8 +16,8 @@
  * proofs 1320: the slot's 40-byte secret, then its leaf's 32 40-byte siblings.
  *
  * leanPCS commits to 2^n 64-bit words, 16 <= n <= 32. An element is 24 bytes, a point n elements,
- * a commitment 64 bytes: its root (40), then its out-of-domain value (one element). A claim is
- * version (1 byte, 1) | n (1 byte) | commitment (64) | point (24 n) | value (24): 90 + 24 n bytes.
+ * a commitment 40 bytes: the Merkle root of the encoded words. A claim is
+ * version (1 byte, 1) | n (1 byte) | commitment (40) | point (24 n) | value (24): 66 + 24 n bytes.
  * A statement is 40 bytes.
  *
  * A list of byte strings of varying lengths is one buffer: each string after its length, 4 bytes
@@ -35,7 +35,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_6(void);
+void lpq_abi_7(void);
 
 /* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 32
@@ -186,7 +186,7 @@ void lpq_aggregate_destroy(lpq_aggregate *aggregate);
  * started.
  */
 int32_t lpq_leanpcs_commit(const uint64_t *words, size_t word_count, lpq_leanpcs_committed **out);
-/* The commitment's 64 bytes, available once opened too. */
+/* The commitment's 40 bytes, available once opened too. */
 int32_t lpq_leanpcs_committed_commitment(lpq_leanpcs_committed *committed, lpq_buffer *out);
 /*
  * Opens the committed polynomial at point, 24 n bytes, and returns the claim and its opening proof.
@@ -199,7 +199,7 @@ int32_t lpq_leanpcs_committed_open(lpq_leanpcs_committed *committed, const uint8
 void lpq_leanpcs_committed_destroy(lpq_leanpcs_committed *committed);
 /*
  * Returns 1 when the opening proof does not prove the claim, when the claim is malformed (anything
- * but version 1, 16 <= n <= 32 and 90 + 24 n bytes), and when the thread it runs on cannot start, a
+ * but version 1, 16 <= n <= 32 and 66 + 24 n bytes), and when the thread it runs on cannot start, a
  * resource failure whose lpq_last_error message starts with "cannot start a thread". That thread is
  * this library's own: the caller's stack size does not matter.
  */

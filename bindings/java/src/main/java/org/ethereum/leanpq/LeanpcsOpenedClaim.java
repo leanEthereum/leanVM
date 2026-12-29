@@ -5,8 +5,8 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * A leanPCS claim with the opening proof that proves it. The claim is {@code 90 + 24 n} bytes: version 1,
- * {@code n}, the commitment (64), the point ({@code 24 n}) and the value (24).
+ * A leanPCS claim with the opening proof that proves it. The claim is {@code 66 + 24 n} bytes: version 1,
+ * {@code n}, the commitment (40), the point ({@code 24 n}) and the value (24).
  */
 public final class LeanpcsOpenedClaim {
     private final byte[] claim;

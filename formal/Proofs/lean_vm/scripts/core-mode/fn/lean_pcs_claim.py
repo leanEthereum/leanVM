@@ -1,4 +1,4 @@
-"""`lean_pcs_claim`'s contracts (`sigc.py`): the function and its two loops."""
+"""`lean_pcs_claim`'s contracts (`sigc.py`): the function and its loop."""
 import fnrules
 from sigseed import cell, ex, num, run, sig
 
@@ -17,24 +17,19 @@ def _each(o, k=0, stride=1):
     return run(cell(k, [(o, 1)]), ex(2), ex(3), stride, 0)
 
 
+# the point's `n` coordinates at `point`, `n = log(nsel) + LEAN_PCS_MIN_VARIABLES`
+_POINT = run(cell(0, [(4, 1)]), num(0), ex(2, LEAN_PCS_MIN_VARIABLES), 1, 0)
+
 CONTRACTS = {
-    # `lean_pcs_claim(nsel, tabs, point, oodp, out)`, `n = log(nsel) + LEAN_PCS_MIN_VARIABLES`: `n`'s byte `tabs[g^n]`, the
-    # counter bytes `tabs[g^b]`, `b < n`, and the byte table read; the record's cells written at `out`, the point's and
-    # the out-of-domain point's `n` coordinates at `point` and `oodp`.
-    'lean_pcs_claim': sig(range(7), None, [], pre=[cell(LEAN_PCS_MIN_VARIABLES, [(2, 1), (3, 1)])],
-                     preR=[run(cell(0, [(3, 1)]), num(0), ex(2, LEAN_PCS_MIN_VARIABLES), 1, 0), _bytes(3)],
-                     post=[cell(j, [(6, 1)]) for j in range(LEAN_PCS_CLAIM_REC)],
-                     postR=[run(cell(0, [(o, 1)]), num(0), ex(2, LEAN_PCS_MIN_VARIABLES), 1, 0) for o in (4, 5)]),
-    # `lean_pcs_claim_loop0(m, pairs_g, tabs, el, cells, carry)`: from `m` to `pairs_g`, the carry `carry[m]` and the byte
-    # table read; the next carry, two elements and three cells written a step.
+    # `lean_pcs_claim(nsel, tabs, point, out)`: `n`'s byte `tabs[g^n]` and the byte table read; the record's cells
+    # written at `out`, the point's coordinates at `point`.
+    'lean_pcs_claim': sig(range(6), None, [], pre=[cell(LEAN_PCS_MIN_VARIABLES, [(2, 1), (3, 1)])], preR=[_bytes(3)],
+                     post=[cell(j, [(5, 1)]) for j in range(LEAN_PCS_CLAIM_REC)], postR=[_POINT]),
+    # `lean_pcs_claim_loop0(m, pairs_g, tabs, point, cells, carry)`: from `m` to `pairs_g`, the carry `carry[m]` and the
+    # byte table read; the next carry, two elements and three cells written a step.
     'lean_pcs_claim_loop0': sig(range(8), 8, [], pre=[cell(0, [(2, 1), (7, 1)])], preR=[_bytes(4)], term=_TERM,
                            postL=[_each(7, 1)] + [_each(5, k, 2) for k in range(2)]
                            + [_each(6, k, 3) for k in range(2, 5)]),
-    # `lean_pcs_claim_loop1(b, ng, point, el, oodp, tabs, c0, c1, c2, root_end)`: from `b` to `ng`, the element
-    # `el[b·g]`, the counter byte `tabs[b]` and the byte table read; `point[b]` and `oodp[b]` written.
-    # (the elements' run is its semantic precondition's, `SEM_XPRE`)
-    'lean_pcs_claim_loop1': sig(range(12), 12, [], preR=[_each(7), _bytes(7)], term=_TERM,
-                           postL=[_each(4), _each(6)]),
 }
 
 def _top(k):
@@ -69,34 +64,35 @@ def arm_root(k):
 
 
 def _els(k):
-    """`(el, pairs)`: the elements' buffer and the number of its pairs, the loop's arguments."""
+    """`(point, pairs)`: the point's buffer, which the elements fill, and the number of their pairs, the loop's
+    arguments."""
     a, = (s[3] for s in fnrules.I.CORE[k][1] if s[0] == 'callIf' and s[2] == '__loop0_lean_pcs_claim')
     return a[3], a[1]
 
 
 def _value(k):
-    """The value's cell `el·ng·g`, `ng = nsel·g^LEAN_PCS_MIN_VARIABLES`."""
-    el, nsel = _els(k)[0], fnrules.I.CORE[k][0][0]
-    return (tuple(sorted(((el, 1), (nsel, 1)))), LEAN_PCS_MIN_VARIABLES + 1)
+    """The value's cell `point·ng`, `ng = nsel·g^LEAN_PCS_MIN_VARIABLES`."""
+    point, nsel = _els(k)[0], fnrules.I.CORE[k][0][0]
+    return (tuple(sorted(((point, 1), (nsel, 1)))), LEAN_PCS_MIN_VARIABLES)
 
 
 def sub(k, c):
-    """The value's read for an even `n`, `el[n + 1]`: a cell among the second elements of the pairs the pairs' loop
-    wrote, `el[2 j + 1]`, stated under the site's path (the parity's branch). An odd `n` does not read it."""
+    """The value's read for an odd `n`, `point[n]`: a cell among the second elements of the pairs the pairs' loop wrote,
+    `point[2 j + 1]`, stated under the site's path (the parity's branch). An even `n` does not read it."""
     if k != 'lean_pcs_claim' or c != _value(k):
         return None
-    el, pairs = _els(k)
-    return ('under', None, ('sub', c, ((((el, 1),), 1), 2, ('num', 0), ('val', pairs))))
+    point, pairs = _els(k)
+    return ('under', None, ('sub', c, ((((point, 1),), 1), 2, ('num', 0), ('val', pairs))))
 
 
 def _parity(k):
-    """The guard of the parity's `ite`, nonzero where the size is even: the last top-level `ite`'s."""
+    """The guard of the parity's `ite`, nonzero where the size is odd: the last top-level `ite`'s."""
     return [s[1] for s in fnrules.I.CORE[k][1] if s[0] == 'ite'][-1]
 
 
 def fam(k, r):
     """`CoreMode.Own.lean_pcs_claim.fams`: the value's read among the pairs' second elements, where the parity's guard is
-    not `0` (an even size); the range checks' bounds on the size (`nsel`, `ng`, the loop's bound)."""
+    not `0` (an odd size); the range checks' bounds on the size (`nsel`, `ng`, the loop's bound)."""
     if k != 'lean_pcs_claim':
         return False
     g, r = (r[1], r[2]) if r[0] == 'under' else ((), r)
@@ -111,9 +107,9 @@ def fam(k, r):
         (a == ('mono', (((nsel, 1),), LEAN_PCS_MIN_VARIABLES)) and LEAN_PCS_N_SIZES + LEAN_PCS_MIN_VARIABLES <= n < 2 ** 62)
 
 
-# the points' loop reads `el[b·g]`, which the pairs' loop's two interleaved runs wrote: no static run of the caller
-# holds them all, so they are its semantic precondition's (`CoreMode/Fn/lean_pcs_claim/`)
-SEM_XPRE = {'lean_pcs_claim_loop1': ((), [((((3, 1),), 1), 1, (((0, 1),), 0), (((1, 1),), 0))])}
+# the pairs' loop writes the point as two interleaved runs: no static run of the body gives the point's run, which its
+# semantic contract gives (`CoreMode/Fn/lean_pcs_claim/`)
+SEM_XPOST = {'lean_pcs_claim': [_POINT]}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

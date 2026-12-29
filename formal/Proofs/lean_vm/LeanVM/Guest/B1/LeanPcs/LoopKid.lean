@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.LoopKid
 
-  A loop helper with one callee an iteration, complete by trees that pop their entries and are
-  exact: one iteration on the rest of the loop.
+  A loop helper with one callee an iteration, or none, complete by trees that pop their entries
+  and are exact: one iteration on the rest of the loop.
 -/
 
 module
@@ -34,6 +34,20 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ)
 
 @[expose] public section
 
+/-- **A callee's tree pops its entries and is exact**: entered, by its predicate; not entered, a
+phantom pops nothing and is exact. -/
+theorem popsExact_kid {rd : Reader} {σ : Val} {c : Call} {k : Memory.Tree} {p : List Pop}
+    (hvk : if c.taken then k.Valid coreProgram rd (c.args.map σ) (c.rets.map σ)
+      else (∃ g σ', k = .phantom g σ') ∧ Phantom coreProgram k (c.args.map σ))
+    (hT : c.taken = true → PopsExact p rd k) (hp : c.taken = false → p = []) :
+    SameStreams (k.pops coreProgram rd) p ∧ k.Every (ExactAt coreProgram rd) := by
+  by_cases ht : c.taken = true
+  · exact hT ht
+  · rw [ite_eq_right ht] at hvk
+    obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvk
+    rw [hp (by simpa using ht)]
+    exact ⟨SameStreams.refl _, Tree.every_phantom⟩
+
 /-- **A valid node of two calls whose entered callees' trees pop their entries and are exact**:
 with no entry of its own, it pops its callees' entries in order and is exact at every node. A call
 not entered pops nothing. -/
@@ -58,21 +72,8 @@ theorem popsExact_node2 {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
     | [a, b], _ => exact ⟨a, b, rfl⟩
   obtain ⟨-, hv1, -, hv2, -⟩ := hkv
   obtain ⟨hT1, hT2, -⟩ := hK
-  -- a callee: its entries and its exactness
-  have key : ∀ (c : Call) (k : Memory.Tree) (p : List Pop),
-      (if c.taken then k.Valid coreProgram rd (c.args.map σ) (c.rets.map σ)
-        else (∃ g σ', k = .phantom g σ') ∧ Phantom coreProgram k (c.args.map σ)) →
-      (c.taken = true → PopsExact p rd k) → (c.taken = false → p = []) →
-      SameStreams (k.pops coreProgram rd) p ∧ k.Every (ExactAt coreProgram rd) := by
-    intro c k p hvk hT hp
-    by_cases ht : c.taken = true
-    · exact hT ht
-    · rw [ite_eq_right ht] at hvk
-      obtain ⟨⟨g, σ', rfl⟩, -⟩ := hvk
-      rw [hp (by simpa using ht)]
-      exact ⟨SameStreams.refl _, Tree.every_phantom⟩
-  obtain ⟨q1, e1⟩ := key c1 k1 p1 hv1 hT1 h1
-  obtain ⟨q2, e2⟩ := key c2 k2 p2 hv2 hT2 h2
+  obtain ⟨q1, e1⟩ := popsExact_kid hv1 hT1 h1
+  obtain ⟨q2, e2⟩ := popsExact_kid hv2 hT2 h2
   refine ⟨?_, ?_⟩
   · rw [Tree.pops_node hf hw, hsp]
     simp only [Tree.popsKids, List.headD_cons, List.tail_cons]

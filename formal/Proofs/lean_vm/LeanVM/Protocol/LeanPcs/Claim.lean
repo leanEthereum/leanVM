@@ -72,7 +72,7 @@ theorem elementAt_flatMap (xs : List E) (k : ℕ) (hk : k < xs.length) :
 theorem Claim.encode_eq (claim : Claim) :
     claim.encode =
       version.toUInt8 :: claim.point.length.toUInt8 :: (digestBytes claim.commitment.root ++
-        (claim.commitment.ood :: (claim.point ++ [claim.value])).flatMap elementBytes) := by
+        (claim.point ++ [claim.value]).flatMap elementBytes) := by
   simp only [Claim.encode, List.flatMap_cons, List.flatMap_append, List.flatMap_nil,
     List.append_nil, List.cons_append, List.nil_append]
 
@@ -85,9 +85,9 @@ theorem length_flatMap_elementBytes (xs : List E) :
     rw [List.flatMap_cons, List.length_append, ih, elementBytes_length, List.length_cons]
     ring
 
-/-- A claim on `2^n` words has `90 + 24 n` bytes. -/
+/-- A claim on `2^n` words has `66 + 24 n` bytes. -/
 theorem Claim.encode_length {n : ℕ} (claim : Claim) (hsz : claim.point.length = n) :
-    claim.encode.length = 90 + 24 * n := by
+    claim.encode.length = 66 + 24 * n := by
   subst hsz
   rw [claim.encode_eq]
   simp only [List.length_cons, List.length_append, digestBytes_length, length_flatMap_elementBytes,
@@ -96,8 +96,7 @@ theorem Claim.encode_length {n : ℕ} (claim : Claim) (hsz : claim.point.length 
 
 /-- The claim of size `n` that `Claim.decode` reads past the header. -/
 def decodedClaim (n : ℕ) (root rest : Bytes) : Claim :=
-  ⟨⟨digestOfBytes root, elementAt rest 0⟩, (List.range n).map fun j ↦ elementAt rest (j + 1),
-    elementAt rest (n + 1)⟩
+  ⟨⟨digestOfBytes root⟩, (List.range n).map fun j ↦ elementAt rest j, elementAt rest n⟩
 
 theorem length_point_decodedClaim (n : ℕ) (root rest : Bytes) :
     (decodedClaim n root rest).point.length = n := by simp [decodedClaim]
@@ -143,20 +142,18 @@ theorem Claim.decode_encode (claim : Claim) (hv : ValidSize claim.point.length) 
     have h32 : point.length ≤ maxVariables := hv.2
     simp only [Nat.toUInt8, UInt8.toNat_ofNat', maxVariables] at h32 ⊢
     omega
-  have hlen : (commitment.ood :: (point ++ [value])).length = point.length + 2 := by simp
+  have hlen : (point ++ [value]).length = point.length + 1 := by simp
   have hcl : decodedClaim point.length (digestBytes commitment.root)
-      ((commitment.ood :: (point ++ [value])).flatMap elementBytes) =
-        ⟨commitment, point, value⟩ := by
+      ((point ++ [value]).flatMap elementBytes) = ⟨commitment, point, value⟩ := by
     rw [decodedClaim, Claim.mk.injEq]
     refine ⟨?_, List.ext_getElem (by rw [List.length_map, List.length_range]) fun j _ hj ↦ ?_, ?_⟩
-    · rw [digestOfBytes_digestBytes, elementAt_flatMap _ 0 (by omega)]
-      rfl
-    · rw [List.getElem_map, List.getElem_range, elementAt_flatMap _ (j + 1) (by omega),
-        List.getElem_cons_succ, List.getElem_append_left hj]
-    · rw [elementAt_flatMap _ (point.length + 1) (by omega), List.getElem_cons_succ]
+    · rw [digestOfBytes_digestBytes]
+    · rw [List.getElem_map, List.getElem_range, elementAt_flatMap _ j (by omega),
+        List.getElem_append_left hj]
+    · rw [elementAt_flatMap _ point.length (by omega)]
       simp [List.getElem_append_right]
   have ht := takeBytes_append (pre := digestBytes commitment.root)
-    ((commitment.ood :: (point ++ [value])).flatMap elementBytes)
+    ((point ++ [value]).flatMap elementBytes)
   rw [digestBytes_length] at ht
   rw [Claim.encode_eq, Claim.decode_cons, ht, Option.bind_some, hn, hcl,
     ite_eq_left ⟨hv, Claim.encode_eq _⟩]

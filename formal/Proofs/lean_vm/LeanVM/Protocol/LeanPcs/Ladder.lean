@@ -127,7 +127,7 @@ theorem levelHeight_succ (n i : ℕ) :
 /-- Whether every level of `2^n` words is within the bounds of `level_bounds`. -/
 def levelBoundsCheck (n : ℕ) : Bool :=
   (List.range (levelCount n)).all fun i ↦
-    decide (14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
+    decide (14 ≤ levelQueries n i ∧ levelQueries n i ≤ 345 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27)
 
 theorem levelBoundsCheck_all : sizes.all levelBoundsCheck = true := by decide +kernel
@@ -135,7 +135,7 @@ theorem levelBoundsCheck_all : sizes.all levelBoundsCheck = true := by decide +k
 /-- **Every level's counts are within fixed bounds.** The floor on the queries is for a guest that
 sums them by batches and asks at least one batch. -/
 theorem level_bounds {n i : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) (hi : i < levelCount n) :
-    14 ≤ levelQueries n i ∧ levelQueries n i ≤ 292 ∧ levelFoldGrind n i ≤ 16 ∧
+    14 ≤ levelQueries n i ∧ levelQueries n i ≤ 345 ∧ levelFoldGrind n i ≤ 16 ∧
       8 ≤ levelDepth n i ∧ levelDepth n i ≤ 27 :=
   of_decide_eq_true (List.all_eq_true.mp
     (List.all_eq_true.mp levelBoundsCheck_all n (mem_sizes h16 h32)) i (List.mem_range.mpr hi))

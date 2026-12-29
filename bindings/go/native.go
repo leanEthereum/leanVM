@@ -44,7 +44,7 @@ const (
 	LeanpcsMaxClaimsPerStatement = 64
 	// LeanpcsElementLen is the length of a field element: a point is n elements.
 	LeanpcsElementLen    = 24
-	LeanpcsCommitmentLen = 64
+	LeanpcsCommitmentLen = 40
 	LeanpcsStatementLen  = 40
 )
 
@@ -61,7 +61,7 @@ const (
 
 func init() {
 	// The ABI revision marker: a library of another revision fails to link here.
-	C.lpq_abi_6()
+	C.lpq_abi_7()
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
@@ -568,10 +568,9 @@ func LeanpcsCommit(words []uint64) (*LeanpcsCommitted, error) {
 	return &LeanpcsCommitted{state: newOwned(handle)}, nil
 }
 
-// Commitment returns the 64-byte commitment: the root, then the out-of-domain value. It stays
-// available once opened.
-func (committed *LeanpcsCommitted) Commitment() ([64]byte, error) {
-	var commitment [64]byte
+// Commitment returns the 40-byte commitment, the Merkle root. It stays available once opened.
+func (committed *LeanpcsCommitted) Commitment() ([40]byte, error) {
+	var commitment [40]byte
 	handle, release, err := committed.acquire()
 	if err != nil {
 		return commitment, err

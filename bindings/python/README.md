@@ -66,7 +66,7 @@ from array import array
 
 words = array("Q", range(1 << 16))
 committed = lpq.leanpcs_commit(words)
-commitment = committed.commitment()  # 64 bytes
+commitment = committed.commitment()  # 40 bytes
 
 point = bytes(24 * 16)  # n elements of 24 bytes each
 claim, opening_proof = committed.open(point)

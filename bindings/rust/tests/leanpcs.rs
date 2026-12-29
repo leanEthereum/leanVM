@@ -16,30 +16,30 @@ const MESSAGE: Message = [0x33; 40];
 const VECTORS: [(&str, &str, usize, u64); 2] = [
     (
         "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134\
-         f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f",
+         f2b4bfa4b44751d4",
         "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-        233_792,
-        0xe173_9e3b_3232_63da,
+        258_008,
+        0xa08e_a080_9ae4_e644,
     ),
     (
         "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac\
-         974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d",
+         974465764aa57116",
         "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-        225_248,
-        0xed0e_ab5d_4174_03e9,
+        261_656,
+        0x10ad_169b_ee61_4e92,
     ),
 ];
 
 /// The statements of `[c1, c2]`, `[c2, c1]`, `[c1]`, `[c2]` and `[c1, c1]`. Every binding's tests pin
 /// them, but `[c2]` in some.
 const S12: &str =
-    "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca";
+    "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847";
 const S21: &str =
-    "14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab";
-const S1: &str = "d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1";
-const S2: &str = "d8f0af620fd835a86c409867f75245be0d71b14e1cd8602869280733f716b31e03ccd68a5df6ee41";
+    "efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885";
+const S1: &str = "51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3";
+const S2: &str = "4ccc4ccf860cdd72a91184aa56d92899e33aa8fcaf19d6ca7b2c161d7c6a7575c41b69fefa3e67d3";
 const S11: &str =
-    "353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877";
+    "2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4";
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut hex, byte| {
@@ -113,7 +113,7 @@ fn shared_vectors() {
         let bytes = claim.to_bytes();
         let expected = format!("0110{commitment}{}{value}", hex(&point(seed)));
         assert_eq!(hex(&bytes), expected);
-        assert_eq!(bytes.len(), 90 + 24 * 16);
+        assert_eq!(bytes.len(), 66 + 24 * 16);
         assert_eq!(Claim::from_bytes(&bytes).unwrap(), claim);
         assert_eq!(
             (opening_proof.len(), fnv1a(&opening_proof)),
@@ -243,7 +243,7 @@ fn rejects_bytes_that_are_not_a_claim() {
     );
     // Any bytes of a claim's length, with its version and a supported `n`, are a claim.
     for n in [16, 32] {
-        let mut zeros = vec![0; 90 + 24 * usize::from(n)];
+        let mut zeros = vec![0; 66 + 24 * usize::from(n)];
         zeros[..2].copy_from_slice(&[1, n]);
         assert_eq!(Claim::from_bytes(&zeros).unwrap().to_bytes(), zeros);
     }
@@ -415,7 +415,7 @@ fn a_refused_commitment_leaves_the_thread_count_to_setup() {
     // Verifying and hashing a statement do not start the prover.
     let zeros = vec![1, 16]
         .into_iter()
-        .chain(vec![0; 90 + 24 * 16 - 2])
+        .chain(vec![0; 66 + 24 * 16 - 2])
         .collect::<Vec<_>>();
     let claim = Claim::from_bytes(&zeros).unwrap();
     assert_eq!(claim.verify(&[]), Err(Error::LeanpcsVerify));

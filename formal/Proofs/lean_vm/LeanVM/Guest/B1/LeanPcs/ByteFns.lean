@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.B1.LeanPcs.ByteFns
 
-  B1 for `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`: a word of a leanPCS claim, tied
-  to its bytes.
+  B1 for `lean_pcs_lane` and `lean_pcs_element`: a word of a leanPCS claim, tied to its bytes.
 -/
 
 module
@@ -20,13 +19,12 @@ import LeanVM.Core.Value.Bits
 import LeanVM.Core.Value.FieldBits
 
 /-!
-# `lean_pcs_lane`, `lean_pcs_reverse`, `lean_pcs_element`
+# `lean_pcs_lane`, `lean_pcs_element`
 
 Each hints the eight bytes of a word of `K` in the exponent, range checks them below `256`, reads
 their words in the window table and asserts the hinted word equal to what the bytes rebuild. So on a
 memory image and the window table each relation is its meaning: the lane's pieces (`lanePieces`),
-the word with its bytes reversed (`reverseK`), the four pieces of an element's bytes
-(`elementPieces`).
+the four pieces of an element's bytes (`elementPieces`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -97,7 +95,7 @@ section Sums
 
 variable {b0 b1 b2 b3 b4 b5 b6 b7 : ℕ}
 
-/-- Eight bytes summed highest first, as `lean_pcs_reverse` and `lean_pcs_limb` rebuild a word. -/
+/-- Eight bytes summed highest first, as `lean_pcs_limb` rebuilds a word. -/
 theorem horner8 (h0 : b0 < 256) (h1 : b1 < 256) (h2 : b2 < 256) (h3 : b3 < 256) (h4 : b4 < 256)
     (h5 : b5 < 256) (h6 : b6 < 256) (h7 : b7 < 256) :
     ((((((word b7 0 * word 256 0 + word b6 0) * word 256 0 + word b5 0) * word 256 0 +
@@ -147,16 +145,6 @@ theorem piece_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256)
   simp only [leNat]
   omega
 
-/-- A tail of two bytes above a head of six, the word `lean_pcs_reverse` returns. -/
-theorem tail_join {t0 t1 : ℕ} (g0 : t0 < 256) (g1 : t1 < 256) (h0 : b0 < 256) (h1 : b1 < 256)
-    (h2 : b2 < 256) (h3 : b3 < 256) (h4 : b4 < 256) (h5 : b5 < 256) :
-    word (leNat [t0, t1]) 0 * word 281474976710656 0 + word (leNat [b0, b1, b2, b3, b4, b5]) 0 =
-      word (leNat [b0, b1, b2, b3, b4, b5, t0, t1]) 0 := by
-  rw [word_shl_add 48 (by norm_num) (by simp only [leNat]; omega) (by simp only [leNat]; omega)]
-  refine congrArg (word · 0) ?_
-  simp only [leNat]
-  omega
-
 end Sums
 
 /-! ## `lean_pcs_lane` -/
@@ -177,12 +165,14 @@ theorem lean_pcs_lane_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : 
   · rintro ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, hx, rfl⟩
     simp (disch := omega) only [word_add_shl 8 (c := 256) (by norm_num),
       word_add_shl 16 (c := 65536) (by norm_num), word_add_shl 24 (c := 16777216) (by norm_num),
+      word_add_shl 32 (c := 4294967296) (by norm_num),
+      word_add_shl 40 (c := 1099511627776) (by norm_num),
       word_add_shl 48 (c := 281474976710656) (by norm_num)] at hx ⊢
     obtain rfl := (e_add_eq_zero_iff.mp hx).symm
     refine ⟨isInK_word _, ?_⟩
     rw [kToNat_word (by omega), lanePieces]
     simp only [List.cons.injEq, and_true, true_and]
-    refine ⟨?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
+    refine ⟨?_, ?_⟩ <;> (congr 1; omega)
   · rintro ⟨hk, rfl⟩
     obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, h0, h1, h2, h3, h4, h5, h6, h7, -, hn⟩ :=
       exists_digits8 (kToNat_lt (x.limb 0))
@@ -190,56 +180,13 @@ theorem lean_pcs_lane_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : 
     refine ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, ?_⟩
     simp (disch := omega) only [word_add_shl 8 (c := 256) (by norm_num),
       word_add_shl 16 (c := 65536) (by norm_num), word_add_shl 24 (c := 16777216) (by norm_num),
+      word_add_shl 32 (c := 4294967296) (by norm_num),
+      word_add_shl 40 (c := 1099511627776) (by norm_num),
       word_add_shl 48 (c := 281474976710656) (by norm_num)]
     rw [e_add_eq_zero_iff, lanePieces]
     conv_lhs => rw [word_kToNat hk]
     simp only [List.cons.injEq, and_true]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
-
-/-! ## `lean_pcs_reverse` -/
-
-/-- **`lean_pcs_reverse(tabs, x)`**: `x` is in `K`, and the function returns it with its eight bytes
-reversed. -/
-def MeaningLeanPcsReverse : List E → List E → Prop
-  | [_, x], rets => IsInK x ∧ rets = [ofK (reverseK (x.limb 0))]
-  | _, _ => False
-
-/-- The word of a number with its bytes reversed. -/
-theorem reverseK_word {b0 b1 b2 b3 b4 b5 b6 b7 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256)
-    (h2 : b2 < 256) (h3 : b3 < 256) (h4 : b4 < 256) (h5 : b5 < 256) (h6 : b6 < 256)
-    (h7 : b7 < 256) :
-    ofK (reverseK ((word (leNat [b0, b1, b2, b3, b4, b5, b6, b7]) 0).limb 0)) =
-      word (leNat [b7, b6, b5, b4, b3, b2, b1, b0]) 0 := by
-  have hlt : leNat [b0, b1, b2, b3, b4, b5, b6, b7] < 2 ^ 64 :=
-    lt_of_lt_of_eq (leNat_lt (bs := [b0, b1, b2, b3, b4, b5, b6, b7])
-      (by simp [h0, h1, h2, h3, h4, h5, h6, h7])) (by norm_num)
-  rw [reverseK_eq, kToNat_word hlt, digits8_leNat h0 h1 h2 h3 h4 h5 h6 h7]
-  rfl
-
-/-- **`lean_pcs_reverse`'s core IR is its meaning**, on a memory image and the window table. -/
-theorem lean_pcs_reverse_holds {rd : Reader} (hr : GrindImage rd) {tabs : E} (ht : WinTabs rd tabs)
-    (x : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «lean_pcs_reverse» [tabs, x] rets ↔
-      MeaningLeanPcsReverse [tabs, x] rets := by
-  rw [rel_iff_fnSem (find% «lean_pcs_reverse»)]
-  vc []
-  rw [limbWin_iff hr ht, MeaningLeanPcsReverse]
-  constructor
-  · rintro ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, hx, rfl⟩
-    rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7] at hx
-    obtain rfl := (e_add_eq_zero_iff.mp hx).symm
-    rw [horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2, tail_join h1 h0 h7 h6 h5 h4 h3 h2,
-      reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]
-    exact ⟨isInK_word _, rfl⟩
-  · rintro ⟨hk, rfl⟩
-    obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, h0, h1, h2, h3, h4, h5, h6, h7, -, hn⟩ :=
-      exists_digits8 (kToNat_lt (x.limb 0))
-    refine ⟨b0, h0, b1, h1, b2, h2, b3, h3, b4, h4, b5, h5, b6, h6, b7, h7, ?_⟩
-    rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2,
-      tail_join h1 h0 h7 h6 h5 h4 h3 h2, e_add_eq_zero_iff, ← hn, ← word_kToNat hk]
-    refine ⟨rfl, ?_⟩
-    conv_rhs => rw [word_kToNat hk, hn]
-    rw [reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
 
 /-! ## `lean_pcs_element` -/
 

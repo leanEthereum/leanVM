@@ -54,16 +54,16 @@ theorem claimShape_drop (n : ℕ) :
       word (2 ^ (seedWhole n / 2)) 0, word (2 ^ seedSel n) 0,
       litField (31 * 2 ^ (8 * claimOff n))] := rfl
 
-/-- **A claim's shape, as the hashes read it**: for a claim of `b.length = 90 + 24 n` bytes, the
+/-- **A claim's shape, as the hashes read it**: for a claim of `b.length = 66 + 24 n` bytes, the
 five words are `g` to the pairs and to the tail of each hash, and `0x1F` after the claim. -/
 theorem claimShape_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {b : Bytes}
-    (hb : b.length = 90 + 24 * n) :
+    (hb : b.length = 66 + 24 * n) :
     (claimShape n).drop 3 = [gen ^ (claimWhole n / 2), gen ^ claimSel n,
       gen ^ (seedWhole n / 2), gen ^ seedSel n, byteCell b.length 0x1F] := by
   obtain ⟨hK, -, hS, -, -, hoff, hov, hsel, hssel⟩ := claimShape_ok h16 h32
   rw [claimShape_drop, word_two_pow (lt_of_lt_of_le hK.2.1 le_rfl), word_two_pow hsel,
     word_two_pow (lt_of_lt_of_le hS.2.1 le_rfl), word_two_pow hssel,
-    pad_eq (D := 90 + 24 * n) hoff hov, hb]
+    pad_eq (D := 66 + 24 * n) hoff hov, hb]
 
 /-- The pad after the tag and a claim is the pad after the claim: the tag is two cells. -/
 theorem claimPad_eq (b : Bytes) :
@@ -85,12 +85,12 @@ theorem meaningClaimHashes_words (b : Bytes) : MeaningClaimHashes b (claimHashWo
     (LeanPcs.digestOfBytes_h40 claimTag b).trans (shake256_320_cells _)⟩
 
 /-- **A claim's hashes are its two** (`MeaningClaimHashes`): on the tag's two cells at `msg` and
-cells after them that hold the claim's bytes `b`, of `90 + 24 n` bytes, the two calls of
+cells after them that hold the claim's bytes `b`, of `66 + 24 n` bytes, the two calls of
 `lean_pcs_shake` at the words of `claimShape n` return the claim hash's five words and the seed's.
 -/
 theorem claim_hashes_sound {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) {msg : E}
-    {b : Bytes} (hb : b.length = 90 + 24 * n) {cells : List E}
-    (hl : cells.length = (11 + 3 * n) / 2 + 1) (htag : ReadsAt rd msg claimTagCells)
+    {b : Bytes} (hb : b.length = 66 + 24 * n) {cells : List E}
+    (hl : cells.length = (8 + 3 * n) / 2 + 1) (htag : ReadsAt rd msg claimTagCells)
     (hrd : ReadsAt rd (msg * gen ^ 2) cells) (hcb : HoldsBytes cells b)
     {kp ks sp ss pad h01 h23 h45 s01 s23 s45 : E}
     (hshape : (claimShape n).drop 3 = [kp, ks, sp, ss, pad])
@@ -101,7 +101,7 @@ theorem claim_hashes_sound {rd : Reader} {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤
   rw [claimShape_words h16 h32 hb] at hshape
   simp only [List.cons.injEq, and_true] at hshape
   obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hshape
-  have hD : (tag32 claimTag ++ b).length = 122 + 24 * n := by
+  have hD : (tag32 claimTag ++ b).length = 98 + 24 * n := by
     rw [List.length_append, tag32_length, hb]; omega
   have hle : b.length ≤ 16 * cells.length := by rw [hb, hl]; omega
   have hall : ReadsAt rd msg (claimTagCells ++ cells) := readsAt_append.mpr ⟨htag, hrd⟩

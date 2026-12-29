@@ -127,7 +127,7 @@ Security and Fiat-Shamir:
 
 - Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the PCS an error is `N/|E|`, `N < 2^64` and `|E| = 2^192`, so only the WHIR queries grind (`QUERY_GRINDING_BITS`).
 - The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
-- leanPCS is the same WHIR with its own parameters (`lean_pcs::config`): `2^-160` round-by-round error (its `SECURITY_BITS`), a Merkle tree of SHAKE256-320 and grinds in the fold rounds as well as the queries. Its commitment is the root and one OOD value. A tier's crates cannot depend on `lean_pcs`: its prover passes them its shape, the transcript's seed and both claims as plain values.
+- leanPCS is the same WHIR with its own parameters (`lean_pcs::config`): `2^-160` round-by-round error (its `SECURITY_BITS`), a Merkle tree of SHAKE256-320 and grinds in the fold rounds as well as the queries. Its level 0 is analysed in the unique-decoding regime, so its commitment is the root alone, with no OOD sample, and an opening proof opens the claim alone. A tier's crates cannot depend on `lean_pcs`: its prover passes them its shape, the transcript's seed and the claim as plain values.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
 - `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.
 - Grinding takes the smallest valid nonce, in parallel too.

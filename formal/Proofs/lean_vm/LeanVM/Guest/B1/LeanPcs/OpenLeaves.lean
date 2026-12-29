@@ -22,8 +22,8 @@ import LeanVM.Guest.Exact.Ok
 
 `lean_pcs_open` calls two helpers leanVM's own verifier has, both pure and loading their caller's
 words alone: `plus_one_run` on the closing point, by a dispatch on the size (`plus_one_run_placed`),
-and `eq_prefix_chain`, four times, on the claim's point and the out-of-domain point against the
-closing point (`eq_prefix_chain_placed`).
+and `eq_prefix_chain`, twice, on the claim's point against the closing point
+(`eq_prefix_chain_placed`).
 -/
 
 namespace LeanVM.Guest.B1.LeanPcs
@@ -48,7 +48,6 @@ theorem openKids_words {n : ℕ} (h16 : 16 ≤ n) (h32 : n ≤ 32) :
       [armShp leanPcsShapeArms (n - leanPcsMinVars) [], levelShp n 0,
         levelsShp n (levelCount n - 2) 1, finalShp n (levelCount n - 1),
         armShp leanPcsPlusOneArms (n - leanPcsMinVars) [], gluedsShp n (levelCount n - 1) 0,
-        .leaf fn_idx% «eq_prefix_chain» [], .leaf fn_idx% «eq_prefix_chain» [],
         .leaf fn_idx% «eq_prefix_chain» [], .leaf fn_idx% «eq_prefix_chain» []] = some v := by
   have h := openingProofShp_words h16 h32
   rw [openingProofShp] at h

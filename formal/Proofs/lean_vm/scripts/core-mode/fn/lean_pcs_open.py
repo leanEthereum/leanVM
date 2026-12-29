@@ -1,7 +1,7 @@
-"""`lean_pcs_open`'s contracts (`sigc.py`): `lean_pcs_open(nsel, crec, point, oodp, tabs)` and its two loops, over the levels
+"""`lean_pcs_open`'s contracts (`sigc.py`): `lean_pcs_open(nsel, crec, point, tabs)` and its two loops, over the levels
 (`lean_pcs_open_loop0`) and over the glued claims (`lean_pcs_open_loop1`).
 
-`lean_pcs_open` reads the claim record's ten cells at `crec` and the tables at `tabs`. The level loop reads the shape's
+`lean_pcs_open` reads the claim record's nine cells at `crec` and the tables at `tabs`. The level loop reads the shape's
 rows at `levels·xl^LEAN_PCS_LS` and the chain record at `chain·xl^LEAN_PCS_LV`, its pointer to a sponge with the sponge's cells
 behind it, and writes the next record; the glued loop reads of both what `lean_pcs_glued` does, and the running pair at
 `acc·xl^2`, and writes the next pair. What a contract cannot state is left to the shape record's
@@ -24,11 +24,11 @@ _tabs, _SP = fnrules.rule('lean_pcs_level').tabs, fnrules.rule('lean_pcs_level')
 
 
 def _open():
-    """`lean_pcs_open(nsel, crec, point, oodp, tabs)`: the claim record's ten cells read at `crec`, the claim's point and
-    its out-of-domain point, a coordinate a variable (`nsel`'s exponent past `LEAN_PCS_MIN_VARIABLES` of them), the tables."""
-    coords = lambda o: run(cell(0, [(o, 1)]), num(0), ex(2, _C('LEAN_PCS_MIN_VARIABLES')), 1, 0)
-    return sig(range(7), None, [], pre=[cell(k, [(3, 1)]) for k in (7, 8, 9, 6, 5, 0, 1, 2, 3, 4)],
-               preR=_tabs(6) + [coords(4), coords(5)])
+    """`lean_pcs_open(nsel, crec, point, tabs)`: the claim record's nine cells read at `crec`, the claim's point, a
+    coordinate a variable (`nsel`'s exponent past `LEAN_PCS_MIN_VARIABLES` of them), the tables."""
+    coords = run(cell(0, [(4, 1)]), num(0), ex(2, _C('LEAN_PCS_MIN_VARIABLES')), 1, 0)
+    return sig(range(6), None, [], pre=[cell(k, [(3, 1)]) for k in (6, 7, 8, 5, 0, 1, 2, 3, 4)],
+               preR=_tabs(5) + [coords])
 
 
 def _over(o, k, s):

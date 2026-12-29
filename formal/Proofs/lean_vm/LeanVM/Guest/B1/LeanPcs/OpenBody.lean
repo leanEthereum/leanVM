@@ -77,13 +77,12 @@ abbrev coPoint : V := .n (val% «lean_pcs_claim_opening_proof» "point")
 abbrev coCrec : V := .n (val% «lean_pcs_claim_opening_proof» "crec")
 
 /-- `lean_pcs_open`'s values the proofs name, by their names in `scripts/val-names/names.tsv`: its
-parameters, its buffers, the sponge's zeros, the first squeeze's state `se` and its pointer, the
-batching challenge `eps`, the words `mid`, `yrsel` and `rest` of the shape record, the bound
-`last`, the calls' arguments and returns, and the two sides of the final assertion. -/
+parameters, its buffers, the seed's permutation's state `sp` and its pointer, the
+words `mid`, `yrsel` and `rest` of the shape record, the bound `last`, the calls' arguments and
+returns, and the two sides of the final assertion. -/
 abbrev oNsel : V := .n (val% «lean_pcs_open» "nsel")
 abbrev oCrec : V := .n (val% «lean_pcs_open» "crec")
 abbrev oPoint : V := .n (val% «lean_pcs_open» "point")
-abbrev oOodp : V := .n (val% «lean_pcs_open» "oodp")
 abbrev oTabs : V := .n (val% «lean_pcs_open» "tabs")
 abbrev oShape : V := .n (val% «lean_pcs_open» "shape")
 abbrev oStream : V := .n (val% «lean_pcs_open» "stream")
@@ -93,13 +92,8 @@ abbrev oChain : V := .n (val% «lean_pcs_open» "chain")
 abbrev oAcc : V := .n (val% «lean_pcs_open» "acc")
 abbrev oEqc : V := .n (val% «lean_pcs_open» "eqc")
 abbrev oShaped : V := .n (val% «lean_pcs_open» "shaped")
-abbrev oZero : V := .n (val% «lean_pcs_open» "zero")
-abbrev oZero2 : V := .n (val% «lean_pcs_open» "zero@2")
-abbrev oZero3 : V := .n (val% «lean_pcs_open» "zero@3")
-abbrev oZero4 : V := .n (val% «lean_pcs_open» "zero@4")
-abbrev oSe : V := .n (val% «lean_pcs_open» "se")
-abbrev oEps : V := .n (val% «lean_pcs_open» "eps")
-abbrev oSePtr : V := .n (val% «lean_pcs_open» "se.ptr")
+abbrev oSp : V := .n (val% «lean_pcs_open» "sp")
+abbrev oSpPtr : V := .n (val% «lean_pcs_open» "sp.ptr")
 abbrev oMid : V := .n (val% «lean_pcs_open» "mid")
 abbrev oLast : V := .n (val% «lean_pcs_open» "last")
 abbrev oLevels : V := .n (val% «lean_pcs_open» "levels")
@@ -126,13 +120,6 @@ abbrev oEqcRestPtr : V := .n (val% «lean_pcs_open» "eqc_rest.ptr")
 abbrev oEqcRest : V := .n (val% «lean_pcs_open» "eqc_rest")
 abbrev oPointRest : V := .n (val% «lean_pcs_open» "point_rest")
 abbrev oFold0 : V := .n (val% «lean_pcs_open» "fold0")
-abbrev oEq2 : V := .n (val% «lean_pcs_open» "eq2")
-abbrev oPt1Tail2 : V := .n (val% «lean_pcs_open» "pt1_tail@2")
-abbrev oEq3 : V := .n (val% «lean_pcs_open» "eq3")
-abbrev oEq2RestPtr : V := .n (val% «lean_pcs_open» "eq2_rest.ptr")
-abbrev oEq2Rest : V := .n (val% «lean_pcs_open» "eq2_rest")
-abbrev oOodpRest : V := .n (val% «lean_pcs_open» "oodp_rest")
-abbrev oFold02 : V := .n (val% «lean_pcs_open» "fold0@2")
 abbrev oLhs : V := .n (val% «lean_pcs_open» "lhs")
 abbrev oRhs : V := .n (val% «lean_pcs_open» "rhs")
 
@@ -204,143 +191,125 @@ theorem stmtLoop_body :
 /-! ## `lean_pcs_claim_opening_proof` -/
 
 /-- **`lean_pcs_claim_opening_proof(hl, tabs)`**: `nsel` hinted (the value `2`) and range checked
-below `LEAN_PCS_N_SIZES`, the buffers `point` (`7`), `oodp` (`8`), `crec` (`9`), the claim read and
-hashed, its hash's five lanes copied to `hl`, and its opening proof verified. -/
+below `LEAN_PCS_N_SIZES`, the buffers `point` (`7`) and `crec` (`8`), the claim read and hashed, its
+hash's five lanes copied to `hl`, and its opening proof verified. -/
 def claimOpeningProofBody : List Stmt :=
   [.atom (.hint (.witness "lean_pcs_n" (.stack [.n 2])))] ⧺ rcT 2 3 leanPcsNSizes ⧺
-  [.atom (.hint (.alloc (.n 7) leanPcsMaxVars)), .atom (.hint (.alloc (.n 8) leanPcsMaxVars)),
-    .atom (.hint (.alloc (.n 9) leanPcsClaimRec)),
-    .call fn_idx% «lean_pcs_claim» [.n 2, .n 1, .n 7, .n 8, .n 9] [],
-    .atom (.load (.n 10) (.n 9) 10), .atom (.load (.n 10) (.n 0) 0),
-    .atom (.load (.n 11) (.n 9) 11), .atom (.load (.n 11) (.n 0) 1),
-    .atom (.load (.n 12) (.n 9) 12), .atom (.load (.n 12) (.n 0) 2),
-    .atom (.load (.n 13) (.n 9) 13), .atom (.load (.n 13) (.n 0) 3),
-    .atom (.load (.n 14) (.n 9) 14), .atom (.load (.n 14) (.n 0) 4),
-    .call fn_idx% «lean_pcs_open» [.n 2, .n 9, .n 7, .n 8, .n 1] [], .ret []]
+  [.atom (.hint (.alloc (.n 7) leanPcsMaxVars)), .atom (.hint (.alloc (.n 8) leanPcsClaimRec)),
+    .call fn_idx% «lean_pcs_claim» [.n 2, .n 1, .n 7, .n 8] [],
+    .atom (.load (.n 9) (.n 8) 9), .atom (.load (.n 9) (.n 0) 0),
+    .atom (.load (.n 10) (.n 8) 10), .atom (.load (.n 10) (.n 0) 1),
+    .atom (.load (.n 11) (.n 8) 11), .atom (.load (.n 11) (.n 0) 2),
+    .atom (.load (.n 12) (.n 8) 12), .atom (.load (.n 12) (.n 0) 3),
+    .atom (.load (.n 13) (.n 8) 13), .atom (.load (.n 13) (.n 0) 4),
+    .call fn_idx% «lean_pcs_open» [.n 2, .n 8, .n 7, .n 1] [], .ret []]
 
 theorem claimOpeningProof_body : FnIs fn_idx% «lean_pcs_claim_opening_proof» (osParams 2) claimOpeningProofBody :=
   ⟨_, find% «lean_pcs_claim_opening_proof», rfl, by kernel_rfl⟩
 
 /-! ## `lean_pcs_open` -/
 
-/-- **`lean_pcs_open`'s head**: its buffers `shape` (`5`), `stream` (`6`), `pt` (`7`), `pt1` (`8`),
-`chain` (`9`), `acc` (`10`), `eqc` (`11`), the range check of `nsel`, the shape record written, and
+/-- **`lean_pcs_open`'s head**: its buffers `shape` (`4`), `stream` (`5`), `pt` (`6`), `pt1` (`7`),
+`chain` (`8`), `acc` (`9`), `eqc` (`10`), the range check of `nsel`, the shape record written, and
 the scalars hinted. -/
 def openHead : List Stmt :=
-  [.atom (.hint (.alloc (.n 5) (leanPcsHead + leanPcsLs * leanPcsMaxLevels))),
-    .atom (.hint (.alloc (.n 6) leanPcsStreamCap)),
-    .atom (.hint (.alloc (.n 7) leanPcsMaxVars)), .atom (.hint (.alloc (.n 8) leanPcsMaxVars)),
-    .atom (.hint (.alloc (.n 9) (leanPcsLv * (leanPcsMaxLevels + 1)))),
-    .atom (.hint (.alloc (.n 10) (2 * leanPcsMaxLevels))),
-    .atom (.hint (.alloc (.n 11) (4 * (leanPcsMaxVars + 1))))] ⧺ rcT 0 12 leanPcsNSizes ⧺
-  [.dispatch (.n 0) shapeFns [.n 5] [.n 16],
-    .atom (.hint (.witness "lean_pcs_stream" (.heap (.n 6) 0 leanPcsStreamCap)))]
+  [.atom (.hint (.alloc (.n 4) (leanPcsHead + leanPcsLs * leanPcsMaxLevels))),
+    .atom (.hint (.alloc (.n 5) leanPcsStreamCap)),
+    .atom (.hint (.alloc (.n 6) leanPcsMaxVars)), .atom (.hint (.alloc (.n 7) leanPcsMaxVars)),
+    .atom (.hint (.alloc (.n 8) (leanPcsLv * (leanPcsMaxLevels + 1)))),
+    .atom (.hint (.alloc (.n 9) (2 * leanPcsMaxLevels))),
+    .atom (.hint (.alloc (.n 10) (2 * (leanPcsMaxVars + 1))))] ⧺ rcT 0 11 leanPcsNSizes ⧺
+  [.dispatch (.n 0) shapeFns [.n 4] [.n 15],
+    .atom (.hint (.witness "lean_pcs_stream" (.heap (.n 5) 0 leanPcsStreamCap)))]
 
 /-- The seed's permutation's read values: the seed's three cells, then zeros. -/
 abbrev openSeedIns : List V :=
-  [.n 17, .n 18, .n 19, .n 21, .n 21, .n 22, .n 23, .n 24, .n 21, .n 21, .n 22, .n 23, .n 24]
+  [.n 16, .n 17, .n 18, .n 20, .n 20, .n 21, .n 22, .n 23, .n 20, .n 20, .n 21, .n 22, .n 23]
 
 /-- **`lean_pcs_open`'s sponge**: the seed's three cells loaded from the claim's record, its
-permutation from the zero state (output run from `25`), the first squeeze (output run from `38`),
-the batching challenge `ε` (`53`) and the pointer naming the sponge (`54`). -/
+permutation from the zero state (output run from `24`) and the pointer naming the sponge (`37`). -/
 def openSeed : List Stmt :=
-  [.atom (.load (.n 17) (.n 1) 7), .atom (.load (.n 18) (.n 1) 8),
-    .atom (.load (.n 19) (.n 1) 9), .atom (.const (.n 20) (word 1 0)),
-    .atom (.const (.n 21) 0), .atom (.const (.n 22) 0), .atom (.const (.n 23) 0),
-    .atom (.const (.n 24) 0),
-    permA openSeedIns (vRun 25 13) 21,
-    permA ([.n 21, .n 21, .n 21, .n 21, .n 21, .n 22, .n 23, .n 24] ++ vRun 33 5) (vRun 38 13)
-      21] ⧺ challengeT (.n 38) (.n 39) 51 ⧺ [addrT 54 (vRun 38 13)]
+  [.atom (.load (.n 16) (.n 1) 6), .atom (.load (.n 17) (.n 1) 7),
+    .atom (.load (.n 18) (.n 1) 8), .atom (.const (.n 19) (word 1 0)),
+    .atom (.const (.n 20) 0), .atom (.const (.n 21) 0), .atom (.const (.n 22) 0),
+    .atom (.const (.n 23) 0),
+    permA openSeedIns (vRun 24 13) 20, addrT 37 (vRun 24 13)]
 
-/-- **Level `0`'s start, written to the chain**: the sponge's pointer, the stream, the claim
-`value + ε · oodValue` (`58`) and the commitment's root as its two scalars (`67`, `72`). -/
+/-- **Level `0`'s start, written to the chain**: the sponge's pointer, the stream, the claim's value
+(`38`) and the commitment's root as its two scalars (`47`, `52`). -/
 def openRecord : List Stmt :=
-  [.atom (.load (.n 54) (.n 9) lvFs), .atom (.load (.n 6) (.n 9) lvCursor),
-    .atom (.load (.n 55) (.n 1) 6), .atom (.load (.n 56) (.n 1) 5),
-    .atom (.mul (.n 57) (.n 53) (.n 56)), .atom (.add (.n 58) (.n 55) (.n 57)),
-    .atom (.load (.n 58) (.n 9) lvClaim),
-    .atom (.load (.n 59) (.n 1) 0), .atom (.const (.n 60) (word 0 1)),
-    .atom (.load (.n 61) (.n 1) 1), .atom (.mul (.n 62) (.n 60) (.n 61)),
-    .atom (.add (.n 63) (.n 59) (.n 62)), .atom (.const (.n 64) (word 0 0 1)),
-    .atom (.load (.n 65) (.n 1) 2), .atom (.mul (.n 66) (.n 64) (.n 65)),
-    .atom (.add (.n 67) (.n 63) (.n 66)), .atom (.load (.n 67) (.n 9) lvRootLo),
-    .atom (.load (.n 68) (.n 1) 3), .atom (.const (.n 69) (word 0 1)),
-    .atom (.load (.n 70) (.n 1) 4), .atom (.mul (.n 71) (.n 69) (.n 70)),
-    .atom (.add (.n 72) (.n 68) (.n 71)), .atom (.load (.n 72) (.n 9) lvRootHi)]
+  [.atom (.load (.n 37) (.n 8) lvFs), .atom (.load (.n 5) (.n 8) lvCursor),
+    .atom (.load (.n 38) (.n 1) 5), .atom (.load (.n 38) (.n 8) lvClaim),
+    .atom (.load (.n 39) (.n 1) 0), .atom (.const (.n 40) (word 0 1)),
+    .atom (.load (.n 41) (.n 1) 1), .atom (.mul (.n 42) (.n 40) (.n 41)),
+    .atom (.add (.n 43) (.n 39) (.n 42)), .atom (.const (.n 44) (word 0 0 1)),
+    .atom (.load (.n 45) (.n 1) 2), .atom (.mul (.n 46) (.n 44) (.n 45)),
+    .atom (.add (.n 47) (.n 43) (.n 46)), .atom (.load (.n 47) (.n 8) lvRootLo),
+    .atom (.load (.n 48) (.n 1) 3), .atom (.const (.n 49) (word 0 1)),
+    .atom (.load (.n 50) (.n 1) 4), .atom (.mul (.n 51) (.n 49) (.n 50)),
+    .atom (.add (.n 52) (.n 48) (.n 51)), .atom (.load (.n 52) (.n 8) lvRootHi)]
 
-/-- **The levels**: `last = shape[SH_MID] · g` (`75`) range checked below `LEAN_PCS_MAX_LEVELS`,
-level `0` on `levels = shape · g^LEAN_PCS_HEAD` (`81`), the loop over the levels from `g` to `last`,
-the final level on the records at `last` (`91`, `98`, `104`), returning the closing claim (`106`)
-and the final polynomial's value (`107`), and the closing point's `1 +`. -/
+/-- **The levels**: `last = shape[SH_MID] · g` (`55`) range checked below `LEAN_PCS_MAX_LEVELS`,
+level `0` on `levels = shape · g^LEAN_PCS_HEAD` (`61`), the loop over the levels from `g` to `last`,
+the final level on the records at `last` (`71`, `78`, `84`), returning the closing claim (`86`)
+and the final polynomial's value (`87`), and the closing point's `1 +`. -/
 def openLevels : List Stmt :=
-  [.atom (.load (.n 73) (.n 5) shMid), .atom (.const (.n 74) (word 2 0)),
-    .atom (.mul (.n 75) (.n 73) (.n 74))] ⧺ rcT 75 76 leanPcsMaxLevels ⧺
-  [.atom (.const (.n 80) (word (2 ^ leanPcsHead) 0)), .atom (.mul (.n 81) (.n 5) (.n 80)),
-    .call fn_idx% «lean_pcs_level__L1_L6» [.n 9, .n 81, .n 7, .n 4] [],
-    .atom (.const (.n 82) (word 2 0)), .atom (.add (.n 83) (.n 82) (.n 75)),
-    .atom (.const (.n 84) (word 2 0)), .atom (.const (.n 85) (word (2 ^ leanPcsHead) 0)),
-    .atom (.mul (.n 86) (.n 5) (.n 85)),
-    .callIf (.n 83) fn_idx% «lean_pcs_open_loop0» [.n 84, .n 75, .n 9, .n 86, .n 7, .n 4],
-    .atom (.mul (.n 87) (.n 75) (.n 75)), .atom (.mul (.n 88) (.n 87) (.n 87)),
-    .atom (.mul (.n 89) (.n 88) (.n 75)), .atom (.mul (.n 90) (.n 89) (.n 89)),
-    .atom (.mul (.n 91) (.n 9) (.n 90)),
-    .atom (.const (.n 92) (word (2 ^ leanPcsHead) 0)), .atom (.mul (.n 93) (.n 5) (.n 92)),
-    .atom (.mul (.n 94) (.n 75) (.n 75)), .atom (.mul (.n 95) (.n 94) (.n 94)),
-    .atom (.mul (.n 96) (.n 95) (.n 75)), .atom (.mul (.n 97) (.n 96) (.n 96)),
-    .atom (.mul (.n 98) (.n 93) (.n 97)),
-    .atom (.const (.n 99) (word 2 0)), .atom (.mul (.n 100) (.n 7) (.n 99)),
-    .atom (.mul (.n 101) (.n 75) (.n 75)), .atom (.mul (.n 102) (.n 101) (.n 101)),
-    .atom (.mul (.n 103) (.n 102) (.n 75)), .atom (.mul (.n 104) (.n 100) (.n 103)),
-    .atom (.load (.n 105) (.n 5) shYr),
-    .call fn_idx% «lean_pcs_final» [.n 91, .n 98, .n 104, .n 4, .n 105] [.n 106, .n 107],
-    .dispatch (.n 0) plusOneArms [.n 8, .n 7] [.n 108]]
+  [.atom (.load (.n 53) (.n 4) shMid), .atom (.const (.n 54) (word 2 0)),
+    .atom (.mul (.n 55) (.n 53) (.n 54))] ⧺ rcT 55 56 leanPcsMaxLevels ⧺
+  [.atom (.const (.n 60) (word (2 ^ leanPcsHead) 0)), .atom (.mul (.n 61) (.n 4) (.n 60)),
+    .call fn_idx% «lean_pcs_level__L1_L6» [.n 8, .n 61, .n 6, .n 3] [],
+    .atom (.const (.n 62) (word 2 0)), .atom (.add (.n 63) (.n 62) (.n 55)),
+    .atom (.const (.n 64) (word 2 0)), .atom (.const (.n 65) (word (2 ^ leanPcsHead) 0)),
+    .atom (.mul (.n 66) (.n 4) (.n 65)),
+    .callIf (.n 63) fn_idx% «lean_pcs_open_loop0» [.n 64, .n 55, .n 8, .n 66, .n 6, .n 3],
+    .atom (.mul (.n 67) (.n 55) (.n 55)), .atom (.mul (.n 68) (.n 67) (.n 67)),
+    .atom (.mul (.n 69) (.n 68) (.n 55)), .atom (.mul (.n 70) (.n 69) (.n 69)),
+    .atom (.mul (.n 71) (.n 8) (.n 70)),
+    .atom (.const (.n 72) (word (2 ^ leanPcsHead) 0)), .atom (.mul (.n 73) (.n 4) (.n 72)),
+    .atom (.mul (.n 74) (.n 55) (.n 55)), .atom (.mul (.n 75) (.n 74) (.n 74)),
+    .atom (.mul (.n 76) (.n 75) (.n 55)), .atom (.mul (.n 77) (.n 76) (.n 76)),
+    .atom (.mul (.n 78) (.n 73) (.n 77)),
+    .atom (.const (.n 79) (word 2 0)), .atom (.mul (.n 80) (.n 6) (.n 79)),
+    .atom (.mul (.n 81) (.n 55) (.n 55)), .atom (.mul (.n 82) (.n 81) (.n 81)),
+    .atom (.mul (.n 83) (.n 82) (.n 55)), .atom (.mul (.n 84) (.n 80) (.n 83)),
+    .atom (.load (.n 85) (.n 4) shYr),
+    .call fn_idx% «lean_pcs_final» [.n 71, .n 78, .n 84, .n 3, .n 85] [.n 86, .n 87],
+    .dispatch (.n 0) plusOneArms [.n 7, .n 6] [.n 88]]
 
 /-- **The glued weights**: the running weight `0` and the closing claim at `acc`, the loop over
-the levels from `g^0` to `last`, and `total = acc · last²` (`116`). -/
+the levels from `g^0` to `last`, and `total = acc · last²` (`96`). -/
 def openGlued : List Stmt :=
-  [.atom (.const (.n 109) 0), .atom (.load (.n 109) (.n 10) 0),
-    .atom (.load (.n 106) (.n 10) 1),
-    .atom (.const (.n 110) (word 1 0)), .atom (.add (.n 111) (.n 110) (.n 75)),
-    .atom (.const (.n 112) (word 1 0)), .atom (.const (.n 113) (word (2 ^ leanPcsHead) 0)),
-    .atom (.mul (.n 114) (.n 5) (.n 113)),
-    .callIf (.n 111) fn_idx% «lean_pcs_open_loop1»
-      [.n 112, .n 75, .n 9, .n 114, .n 7, .n 8, .n 10],
-    .atom (.mul (.n 115) (.n 75) (.n 75)), .atom (.mul (.n 116) (.n 10) (.n 115))]
+  [.atom (.const (.n 89) 0), .atom (.load (.n 89) (.n 9) 0),
+    .atom (.load (.n 86) (.n 9) 1),
+    .atom (.const (.n 90) (word 1 0)), .atom (.add (.n 91) (.n 90) (.n 55)),
+    .atom (.const (.n 92) (word 1 0)), .atom (.const (.n 93) (word (2 ^ leanPcsHead) 0)),
+    .atom (.mul (.n 94) (.n 4) (.n 93)),
+    .callIf (.n 91) fn_idx% «lean_pcs_open_loop1»
+      [.n 92, .n 55, .n 8, .n 94, .n 6, .n 7, .n 9],
+    .atom (.mul (.n 95) (.n 55) (.n 55)), .atom (.mul (.n 96) (.n 9) (.n 95))]
 
-/-- **The terminal's check**: the four eq chains of the claim's point and the out-of-domain point
-against the closing point rotated left by level `0`'s folds, and the assertion that the glued
-weights and the two claims' weights, times the final polynomial's value, are the running claim. -/
+/-- **The terminal's check**: the two eq chains of the claim's point against the closing point
+rotated left by level `0`'s folds, and the assertion that the glued weights and the claim's weight,
+times the final polynomial's value, are the running claim. -/
 def openClose : List Stmt :=
-  [.atom (.load (.n 117) (.n 5) shRest), .atom (.const (.n 118) (word 1 0)),
-    .atom (.const (.n 119) (word (2 ^ leanPcsFold0) 0)), .atom (.mul (.n 120) (.n 8) (.n 119)),
-    .call fn_idx% «eq_prefix_chain» [.n 11, .n 118, .n 2, .n 120, .n 117] [],
-    .atom (.const (.n 121) (word (2 ^ (leanPcsMaxVars + 1)) 0)),
-    .atom (.mul (.n 122) (.n 11) (.n 121)), .atom (.mul (.n 123) (.n 11) (.n 117)),
-    .atom (.load (.n 124) (.n 123) 0), .atom (.mul (.n 125) (.n 2) (.n 117)),
-    .atom (.const (.n 126) (word (2 ^ leanPcsFold0) 0)),
-    .call fn_idx% «eq_prefix_chain» [.n 122, .n 124, .n 125, .n 8, .n 126] [],
-    .atom (.const (.n 127) (word (2 ^ (leanPcsMaxVars + 1)) 0)),
-    .atom (.mul (.n 128) (.n 122) (.n 127)),
-    .atom (.const (.n 129) (word (2 ^ leanPcsFold0) 0)), .atom (.mul (.n 130) (.n 8) (.n 129)),
-    .call fn_idx% «eq_prefix_chain» [.n 128, .n 53, .n 3, .n 130, .n 117] [],
-    .atom (.const (.n 131) (word (2 ^ (leanPcsMaxVars + 1)) 0)),
-    .atom (.mul (.n 132) (.n 128) (.n 131)), .atom (.mul (.n 133) (.n 11) (.n 117)),
-    .atom (.load (.n 134) (.n 133) (2 * (leanPcsMaxVars + 1))),
-    .atom (.mul (.n 135) (.n 3) (.n 117)),
-    .atom (.const (.n 136) (word (2 ^ leanPcsFold0) 0)),
-    .call fn_idx% «eq_prefix_chain» [.n 132, .n 134, .n 135, .n 8, .n 136] [],
-    .atom (.load (.n 137) (.n 116) 0),
-    .atom (.load (.n 138) (.n 11) (leanPcsMaxVars + 1 + leanPcsFold0)),
-    .atom (.add (.n 139) (.n 137) (.n 138)),
-    .atom (.load (.n 140) (.n 11) (3 * (leanPcsMaxVars + 1) + leanPcsFold0)),
-    .atom (.add (.n 141) (.n 139) (.n 140)), .atom (.mul (.n 142) (.n 141) (.n 107)),
-    .atom (.load (.n 143) (.n 116) 1), .atom (.assertEq (.n 142) (.n 143)), .ret []]
+  [.atom (.load (.n 97) (.n 4) shRest), .atom (.const (.n 98) (word 1 0)),
+    .atom (.const (.n 99) (word (2 ^ leanPcsFold0) 0)), .atom (.mul (.n 100) (.n 7) (.n 99)),
+    .call fn_idx% «eq_prefix_chain» [.n 10, .n 98, .n 2, .n 100, .n 97] [],
+    .atom (.const (.n 101) (word (2 ^ (leanPcsMaxVars + 1)) 0)),
+    .atom (.mul (.n 102) (.n 10) (.n 101)), .atom (.mul (.n 103) (.n 10) (.n 97)),
+    .atom (.load (.n 104) (.n 103) 0), .atom (.mul (.n 105) (.n 2) (.n 97)),
+    .atom (.const (.n 106) (word (2 ^ leanPcsFold0) 0)),
+    .call fn_idx% «eq_prefix_chain» [.n 102, .n 104, .n 105, .n 7, .n 106] [],
+    .atom (.load (.n 107) (.n 96) 0),
+    .atom (.load (.n 108) (.n 10) (leanPcsMaxVars + 1 + leanPcsFold0)),
+    .atom (.add (.n 109) (.n 107) (.n 108)), .atom (.mul (.n 110) (.n 109) (.n 87)),
+    .atom (.load (.n 111) (.n 96) 1), .atom (.assertEq (.n 110) (.n 111)), .ret []]
 
-/-- **`lean_pcs_open(nsel, crec, point, oodp, tabs)`.** -/
+/-- **`lean_pcs_open(nsel, crec, point, tabs)`.** -/
 def openBody : List Stmt :=
   openHead ⧺ openSeed ⧺ openRecord ⧺ openLevels ⧺ openGlued ⧺ openClose
 
-theorem open_body : FnIs fn_idx% «lean_pcs_open» (osParams 5) openBody :=
+theorem open_body : FnIs fn_idx% «lean_pcs_open» (osParams 4) openBody :=
   ⟨_, find% «lean_pcs_open», rfl, by kernel_rfl⟩
 
 /-- **The loop over the levels between the first and the final one**, at the counter `xl` (the value

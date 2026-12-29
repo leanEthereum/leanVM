@@ -50,10 +50,10 @@ theorem list_six {α : Type} {l : List α} (h : l.length = 6) :
   match l, h with
   | [a, b, c, d, e, f], _ => exact ⟨a, b, c, d, e, f, rfl⟩
 
-theorem list_ten {α : Type} {l : List α} (h : l.length = 10) :
-    ∃ a b c d e f g h' i j, l = [a, b, c, d, e, f, g, h', i, j] := by
+theorem list_eight {α : Type} {l : List α} (h : l.length = 8) :
+    ∃ a b c d e f g h', l = [a, b, c, d, e, f, g, h'] := by
   match l, h with
-  | [a, b, c, d, e, f, g, h', i, j], _ => exact ⟨a, b, c, d, e, f, g, h', i, j, rfl⟩
+  | [a, b, c, d, e, f, g, h'], _ => exact ⟨a, b, c, d, e, f, g, h', rfl⟩
 
 /-! ## A layout's memory and region -/
 

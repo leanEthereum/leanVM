@@ -329,18 +329,18 @@ suite "lean_pq":
 const
   # The words are `i + seed`; the point's coordinate `j` is the element `(j + seed, 1, 2)`.
   leanpcsVectors = [
-    (commitment: "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f",
+    (commitment: "8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4",
      value: "0019894023964876000d628cda7e47f100802d6ed580eaaa",
-     openingProofLen: 233792,
-     openingProofFnv: 0xe1739e3b323263da'u64),
-    (commitment: "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d",
+     openingProofLen: 258008,
+     openingProofFnv: 0xa08ea0809ae4e644'u64),
+    (commitment: "a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116",
      value: "02d532bf6ba0c98e015825711195464303a11f9f6b027d42",
-     openingProofLen: 225248,
-     openingProofFnv: 0xed0eab5d417403e9'u64)]
-  s12Hex = "17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca"
-  s21Hex = "14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab"
-  s1Hex = "d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1"
-  s11Hex = "353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877"
+     openingProofLen: 261656,
+     openingProofFnv: 0x10ad169bee614e92'u64)]
+  s12Hex = "056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847"
+  s21Hex = "efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885"
+  s1Hex = "51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3"
+  s11Hex = "2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4"
   notCovered = "not covered by the inputs"
   malformedClaim =
     "malformed leanPCS claim: the bytes are not a version 1 claim on 2^16 to 2^32 words"

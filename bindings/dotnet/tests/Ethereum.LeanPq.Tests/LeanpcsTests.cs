@@ -10,8 +10,8 @@ public class LeanpcsTests
 
     private static readonly byte[][] Commitments =
     [
-        Convert.FromHexString("8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4073fcdbea74eb845932446d08277f67808023d1fec75c11f"),
-        Convert.FromHexString("a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116c16d436431a78fe22d79db0430af129d036fc7d6671eaa1d"),
+        Convert.FromHexString("8ef755bb2e6a02a3dc65013b7588359d188752d2a3544619ebf65a0e3b8a3134f2b4bfa4b44751d4"),
+        Convert.FromHexString("a7aa20bb59d24b4c116f2cb42c6233d2bf91ac0ce49932b8a7f929c15ab424ac974465764aa57116"),
     ];
 
     private static readonly byte[][] Values =
@@ -20,18 +20,18 @@ public class LeanpcsTests
         Convert.FromHexString("02d532bf6ba0c98e015825711195464303a11f9f6b027d42"),
     ];
 
-    private static readonly int[] OpeningProofLengths = [233792, 225248];
+    private static readonly int[] OpeningProofLengths = [258008, 261656];
 
     private static readonly string[] OpeningProofHashes =
     [
-        "396cc3cd69766df29ca0f1d3649383c458a24d2352c6753c4fee85aaf2d97185",
-        "6032e197f0ac0c906615fbfb6174dc6b5dfb40e0b2ff24692f420eff09c54ad3",
+        "67b8093c5e2538957421876beae80798eaf2c43aba1bb9556b4d733f197122d2",
+        "d5ebaf403641b23e4605ebfcf6a404dd43dcdef1de8de33f6a295f23cba48466",
     ];
 
-    private static readonly byte[] S12 = Convert.FromHexString("17b3d23d42577e94ab46fbd369b404ffc31fda215775c03e65c45c32746903f376ac311c5bb731ca");
-    private static readonly byte[] S21 = Convert.FromHexString("14aa0b7bae2757529b918bb1283ac41be61bd922cdce8180be2e9b98e46e366b969ea2c754e3deab");
-    private static readonly byte[] S1 = Convert.FromHexString("d82410967bb75a5b90e89c2269cc0daca649bdccaa5f4c14cb976ddb065902220513383ba6f78ad1");
-    private static readonly byte[] S11 = Convert.FromHexString("353ed062e5e24d31a6b3e2817bdd4042c458ce6c23dc0d7a2f6f5cdd9053c58a1035f00b0b3fa877");
+    private static readonly byte[] S12 = Convert.FromHexString("056fcd4fc44ce0233a5e9a27b842f07e651a8db13ae6ed79af52acc58fc83e9fb9a74abf071f1847");
+    private static readonly byte[] S21 = Convert.FromHexString("efec83ddfc651cd0475f473edcbd5c2bd400a15e85fdb6ae0b36b6da4afd4c8364916c9ac6a65885");
+    private static readonly byte[] S1 = Convert.FromHexString("51478302ad654ef225cb10be344f1f0d46497ab69afa8f3eade69013dec65fed512dc80f616253e3");
+    private static readonly byte[] S11 = Convert.FromHexString("2865f40cefe136d8b68a04517817e64bb2d2bf9cac1d1d4e2a1dbf96a349a46d48f65217947f11c4");
 
     private byte[][] _commitments = null!;
     private (byte[] Claim, byte[] OpeningProof) _first;

@@ -139,27 +139,21 @@ theorem skel_whirLevelsOpen (logN laneFolds : ℕ) : ∀ (index : ℕ) (levels :
 
 /-! ## The opening proof -/
 
-/-- The skeleton of an opening proof on `levels` of `2^n` words: the batching challenge `ε`, then
-the levels. -/
-def skOpenOf (levels : List Level) (n : ℕ) : List Op := Op.sample :: skLevels n 0 0 levels
+/-- The skeleton of an opening proof on `levels` of `2^n` words: the levels'. -/
+def skOpenOf (levels : List Level) (n : ℕ) : List Op := skLevels n 0 0 levels
 
 /-- **The skeleton of the opening proof up to its terminal.** -/
-theorem skel_whirOpen (levels : List Level) (n : ℕ) (value oodValue : E) :
-    Skel (whirOpen levels n value oodValue) (skOpenOf levels n) := by
-  unfold whirOpen
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine (Skel.bind skel_sampleChallenge.1 (sk₂ := skLevels n 0 0 levels ++ []) fun epsilon _ ↦
-    Skel.bind (skel_whirLevelsOpen n ((levels.head?.map (·.whir.fold)).getD 0) 0 levels
-      ⟨value + epsilon * oodValue, [], []⟩) fun _ _ ↦ Skel.ret _).mono ?_
-  simp [skOpenOf]
+theorem skel_whirOpen (levels : List Level) (n : ℕ) (value : E) :
+    Skel (whirOpen levels n value) (skOpenOf levels n) := by
+  unfold whirOpen skOpenOf
+  exact skel_whirLevelsOpen _ _ 0 levels _
 
 /-- **The skeleton of the verifier's program of an opening proof**: the terminal's check performs no
 transcript operation. -/
-theorem skel_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value : E)
-    (oodPoint : List E) (oodValue : E) :
-    Skel (verifyWhir levels n point value oodPoint oodValue) (skOpenOf levels n) := by
+theorem skel_verifyWhir (levels : List Level) (n : ℕ) (point : List E) (value : E) :
+    Skel (verifyWhir levels n point value) (skOpenOf levels n) := by
   rw [verifyWhir_split]
-  exact (Skel.bind (skel_whirOpen levels n value oodValue) (sk₂ := []) fun _ _ ↦
+  exact (Skel.bind (skel_whirOpen levels n value) (sk₂ := []) fun _ _ ↦
     (skel_require _).1).mono (by simp)
 
 /-- **The skeleton of an opening proof of `2^n` words.** -/

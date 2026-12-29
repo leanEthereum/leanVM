@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.LeanPcs.BytePlaced
 
-  `lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element`, placed: on the window table, within
-  their frames, by trees that pop nothing and are exact.
+  `lean_pcs_lane` and `lean_pcs_element`, placed: on the window table, within their frames, by trees
+  that pop nothing and are exact.
 -/
 
 module
@@ -26,7 +26,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The claim's byte functions, placed
 
-`lean_pcs_lane`, `lean_pcs_reverse` and `lean_pcs_element` are complete placed within their frames,
+`lean_pcs_lane` and `lean_pcs_element` are complete placed within their frames,
 on a memory defined below `2^16` that holds the exponent table, by trees that pop nothing and are
 exact: their window hints hold the bytes of the word. The honest valuation comes from the function's
 forward condition with its hints' cells and its loads' pointers as parameters (`Obs.lean`).
@@ -171,10 +171,12 @@ theorem lean_pcs_lane_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : Win
   refine byteWin_low hl ht h7 ?_
   simp (disch := omega) only [word_add_shl 8 (c := 256) (by norm_num),
     word_add_shl 16 (c := 65536) (by norm_num), word_add_shl 24 (c := 16777216) (by norm_num),
+    word_add_shl 32 (c := 4294967296) (by norm_num),
+    word_add_shl 40 (c := 1099511627776) (by norm_num),
     word_add_shl 48 (c := 281474976710656) (by norm_num)]
   rw [e_add_eq_zero_iff, lanePieces]
   simp only [List.cons.injEq, and_true]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> (congr 1; omega)
 
 /-- **`lean_pcs_lane`, placed**: on a layout that holds the exponent table, at a lane `r < 2^64`,
 the call is complete within its frame, returns `lanePieces r`, pops nothing and is exact. -/
@@ -199,104 +201,6 @@ theorem lean_pcs_lane_complete {r : ℕ} (hr : r < 2 ^ 64) (sqE : ℕ) (Lin : Ma
     show ((fnObs fn% «lean_pcs_lane»).take 8).map σ = winWords (σ (.n 1)) 0 8 8
     rw [List.map_take, ho, byteObs, List.take_left' hlen, hx, winWords_bytes, Nat.shiftRight_zero,
       wordNat_word hr]
-
-/-! ## `lean_pcs_reverse` -/
-
-/-- `lean_pcs_reverse`'s statements before its `ret`. -/
-noncomputable def reversePre : List Stmt := (Fn.body fn% «lean_pcs_reverse»).dropLast
-
-theorem reverse_split :
-    Fn.body fn% «lean_pcs_reverse» = reversePre ⧺ [.ret (retOf (Fn.body fn% «lean_pcs_reverse»))] :=
-  body_split (by decide +kernel)
-
-theorem reverse_params : Fn.params fn% «lean_pcs_reverse» = [.n 0, .n 1] := rfl
-
-theorem reverse_straight : reversePre.all Memory.Stmt.straight = true := by decide +kernel
-
-theorem reverse_plain : reversePre.filterMap Memory.Stmt.allocSz = [] ∧
-    reversePre.filterMap Memory.Stmt.addrS = [] ∧ reversePre.filterMap Memory.Stmt.callS = [] := by
-  decide +kernel
-
-theorem reverse_noWit : Stmt.noWitList (Fn.body fn% «lean_pcs_reverse») = true := by decide +kernel
-
-theorem reverse_pin : Stmt.blockNextOk (fun a ↦ isComputed a && !isWinB a) pinsInverse
-    (Fn.body fn% «lean_pcs_reverse») = true := by
-  decide +kernel
-
-/-- `lean_pcs_reverse`'s loads are at `0` through its last eight observed values. -/
-theorem reverse_loads : ((reversePre.filterMap Stmt.loadS).all fun q ↦
-    decide (q.2 = 0) && decide (q.1 ∈ (fnObs fn% «lean_pcs_reverse»).drop 8)) = true := by
-  decide +kernel
-
-/-- `lean_pcs_reverse`'s window hint: the eight bytes of its argument, into its first eight observed
-values. -/
-theorem reverse_wins :
-    winHints reversePre = [(.n 1, 0, 8, 8, (fnObs fn% «lean_pcs_reverse»).take 8)] := by
-  decide +kernel
-
-/-- **`lean_pcs_reverse`'s observed function on the honest words.** -/
-theorem lean_pcs_reverse_sem {rd : Reader} (hl : LowDef 16 rd) {tabs : E} (ht : WinTabs rd tabs)
-    {r : ℕ} (hr : r < 2 ^ 64) (C : CallRel) :
-    (obsFn fn% «lean_pcs_reverse» (fnObs fn% «lean_pcs_reverse»)).Sem C rd
-      ([tabs, word r 0] ++ byteObs tabs (digits8 r)) [ofK (reverseK ((word r 0).limb 0))] := by
-  obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, h0, h1, h2, h3, h4, h5, h6, h7, hd, hn⟩ :=
-    exists_digits8 hr
-  rw [hd]
-  show (obsFn fn% «lean_pcs_reverse» (fnObs fn% «lean_pcs_reverse»)).Sem C rd
-    [tabs, word r 0, gen ^ b0, gen ^ b1, gen ^ b2, gen ^ b3, gen ^ b4, gen ^ b5, gen ^ b6,
-      gen ^ b7, tabs * gen ^ b0, tabs * gen ^ b1, tabs * gen ^ b2, tabs * gen ^ b3,
-      tabs * gen ^ b4, tabs * gen ^ b5, tabs * gen ^ b6, tabs * gen ^ b7]
-    [ofK (reverseK ((word r 0).limb 0))]
-  vc []
-  refine byteWin_low hl ht h0 ?_
-  refine byteWin_low hl ht h1 ?_
-  refine byteWin_low hl ht h2 ?_
-  refine byteWin_low hl ht h3 ?_
-  refine byteWin_low hl ht h4 ?_
-  refine byteWin_low hl ht h5 ?_
-  refine byteWin_low hl ht h6 ?_
-  refine byteWin_low hl ht h7 ?_
-  rw [horner8 h0 h1 h2 h3 h4 h5 h6 h7, horner2 h1 h0, horner6 h7 h6 h5 h4 h3 h2,
-    tail_join h1 h0 h7 h6 h5 h4 h3 h2, e_add_eq_zero_iff]
-  subst hn
-  exact ⟨rfl, by rw [reverseK_word h0 h1 h2 h3 h4 h5 h6 h7]⟩
-
-/-- `lean_pcs_reverse` at a word given by its number. -/
-theorem lean_pcs_reverse_complete_nat {r : ℕ} (hr : r < 2 ^ 64) (sqE : ℕ) (Lin : Main.Layout)
-    (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «lean_pcs_reverse» Lin
-      [ptr sqE * gen ^ winTabAt, word r 0] (Returns [ofK (reverseK ((word r 0).limb 0))])
-      (PopsExact []) (LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_reverse») := by
-  refine leaf_complete (find% «lean_pcs_reverse») (by decide +kernel) reverse_split reverse_straight
-    reverse_plain.1 reverse_plain.2.1 reverse_plain.2.2 reverse_noWit reverse_pin
-    fun rd hl hm ↦ ?_
-  obtain ⟨σ, hp, ho, hh⟩ := sem_obs (args := [ptr sqE * gen ^ winTabAt, word r 0]) rfl
-    (lean_pcs_reverse_sem hl (winTabs_of_memL hsq hm) hr fun _ _ _ ↦ True)
-  have hx : σ (.n 1) = word r 0 := by
-    rw [reverse_params] at hp
-    exact (List.cons.inj (List.cons.inj hp).2).1
-  have hlen : ((digits8 r).map (gen ^ ·)).length = 8 := by simp
-  refine ⟨σ, hp, hh, tab_loads hsq (loads_in reverse_loads ?_ (tabPtr_of_bytes (digits8_lt r))),
-    fun w hw ↦ ?_⟩
-  · rw [List.map_drop, ho, byteObs, List.drop_left' hlen]
-  · rw [reverse_wins, List.mem_singleton] at hw
-    subst hw
-    show ((fnObs fn% «lean_pcs_reverse»).take 8).map σ = winWords (σ (.n 1)) 0 8 8
-    rw [List.map_take, ho, byteObs, List.take_left' hlen, hx, winWords_bytes, Nat.shiftRight_zero,
-      wordNat_word hr]
-
-/-- **`lean_pcs_reverse`, placed**: on a layout that holds the exponent table, at a word `k` of `K`,
-the call is complete within its frame, returns `k` with its bytes reversed, pops nothing and is
-exact. -/
-theorem lean_pcs_reverse_complete (k : K) (sqE : ℕ) (Lin : Main.Layout)
-    (hsq : (sqE, expTabAllWords) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «lean_pcs_reverse» Lin
-      [ptr sqE * gen ^ winTabAt, ofK k] (Returns [ofK (reverseK k)]) (PopsExact [])
-      (LeanVM.Guest.Deployed.fs fn_idx% «lean_pcs_reverse») := by
-  have h := lean_pcs_reverse_complete_nat (cert := cert) (kToNat_lt k) sqE Lin hsq
-  have hk : word (kToNat k) 0 = ofK k := (word_kToNat (ofK_isInK k)).symm
-  rw [hk] at h
-  exact h
 
 /-! ## `lean_pcs_element` -/
 

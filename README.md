@@ -60,7 +60,7 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,787 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
+| [`Spec/`](/formal/Spec/)         |          4,775 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA, leanPCS's verifier) |
 | [`Security/`](/formal/Security/) |            537 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |         10,816 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
@@ -143,7 +143,7 @@ aggregation, 32 blobs
 
 ### leanPCS
 
-Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`78afe64`](https://github.com/leanEthereum/leanPCS/tree/78afe6408383550547aee57392aa265bd4aabab7).
+Specification: [leanPCS](https://github.com/leanEthereum/leanPCS), at commit [`67e63be`](https://github.com/leanEthereum/leanPCS/tree/67e63be30398cc1df4e22c23dea1b7b01f6a5ade).
 
 ```bash
 cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1 --repeat 3
@@ -151,11 +151,11 @@ cargo leanvm-bench aggregate --leanpcs 4 --leanpcs-variables 27 --log-inv-rate 1
 
 ```
 aggregation, 4 leanPCS opening proofs
-  cycles (VM steps)           : 1,364,638 = 2^20.38
-    details                   : MUL 2^18.658 (30.3%)  XOR 2^18.32 (24.0%)  DEREF 2^18.258 (23.0%)  SET 2^17.622 (14.8%)  JUMP 2^16.168 (5.4%)  KECCAK 2^15.085 (2.5%)  MEMORY 2^20.981  BYTECODE 2^18.774  TOTAL_COMMITTED 2^25.355
-  proof size                  : 317.4 KiB
-  proving time                : 0.381 s ± 3.0%      peak memory 3.694 GiB
-  verifying                   : 8.377 ms
+  cycles (VM steps)           : 1,476,790 = 2^20.494
+    details                   : MUL 2^18.766 (30.2%)  XOR 2^18.45 (24.2%)  DEREF 2^18.355 (22.7%)  SET 2^17.748 (14.9%)  JUMP 2^16.271 (5.4%)  KECCAK 2^15.23 (2.6%)  MEMORY 2^21.108  BYTECODE 2^18.814  TOTAL_COMMITTED 2^25.613
+  proof size                  : 328.3 KiB
+  proving time                : 0.39 s ± 0.7%      peak memory 3.637 GiB
+  verifying                   : 8.355 ms
 ```
 
 ### recursion

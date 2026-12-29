@@ -134,7 +134,7 @@ defer leanpcs_received.deinit();
 ```
 
 - `commit` copies the words.
-- A commitment is a `LeanpcsCommitment` (64 bytes) and a statement a `LeanpcsStatement` (40 bytes).
+- A commitment is a `LeanpcsCommitment` (40 bytes) and a statement a `LeanpcsStatement` (40 bytes).
 - A second `open` is `error.NativeFailure`. A point of another length leaves the commitment to open.
 - `leanpcsVerify` returns `error.InvalidOpeningProof` for a malformed claim or an opening proof that does not prove it.
 - `leanpcs_opening_proofs` takes the `LeanpcsOpenedClaim`s of one statement, in order.

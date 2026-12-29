@@ -9,15 +9,19 @@
 //! `WHIR_FOLD_GRINDING`.
 //!
 //! The levels' codes and the search are leanVM's (`whir_code`, in `crates/verifier/tests/support/whir_code.rs`); level
-//! `i` folds `ell_i` variables and has `omega_i` queries. Per verifier message:
+//! `i` folds `ell_i` variables and has `omega_i` queries. Level 0 sits in the unique-decoding regime: its radius is
+//! `floor((d_min - 1) / 2) / n_0` for the distance `d_min = n_0 - 2^kappa_0 + 1` (`1/4` at rate `1/2`), its list one
+//! codeword and its correlated-agreement error `n_0 / q` (\[BCIKS20\] Thm 4.1, which extends to the interleaved code
+//! and is mutual, as WHIR needs). So the root binds one codeword: no out-of-domain sample follows it, and the claim is
+//! opened alone, with no batching. Per verifier message:
 //!
-//! - the OOD point entering level `i`, level 0's the commitment's: `C(L_i, 2) mu_i / q`, at most
-//!   `L_i^2 mu_i / (2 q)`;
-//! - level 0's batching `epsilon` of the evaluation and the OOD claim: `L_0 / q`;
-//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's fold grind;
+//! - the OOD point entering level `i >= 1`: `C(L_i, 2) mu_i / q`, at most `L_i^2 mu_i / (2 q)`;
+//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's fold grind (level 0:
+//!   `(2 + n_0) / q`);
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message:
-//!   `((A_i - 1) / n_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after the query grind; at the final level, whose rows are
-//!   checked against the final polynomial, `((A_i - 1) / n_i)^omega_i`;
+//!   `((A_i - 1) / n_i)^omega_i + (omega_i + 1) L_(i+1) / q` (level 0: `(1 - floor((d_min - 1) / 2) / n_0)^omega_0`
+//!   for the first term), after the query grind; at the final level, whose rows are checked against the final
+//!   polynomial, `((A_i - 1) / n_i)^omega_i`;
 //! - each tail sumcheck round: `2 / q`.
 //!
 //! Round-by-round soundness means every entry individually clears [`lean_pcs::SECURITY_BITS`], a ground
@@ -28,7 +32,7 @@
 //! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind,
 //! and the fewest queries at which that grind is within the cap.
 
-use crate::whir_code::{self, Code, Level, ROUNDING_BITS, clears, env_usize};
+use crate::whir_code::{self, Code, Level, ROUNDING_BITS, env_usize};
 use lean_pcs::{INITIAL_REDUCTION, LOG_INV_RATE, SUBSEQUENT_FOLD};
 use verifier::QUERY_GRINDING_BITS;
 
@@ -62,8 +66,8 @@ fn fold_grinding_bits(code: &Code) -> u32 {
 /// which its entries clear.
 pub(crate) fn levels(log_n: usize) -> Vec<WhirLevelConfig> {
     let ladder = whir_code::derive_ladder(log_n, LOG_INV_RATE, INITIAL_REDUCTION, SUBSEQUENT_FOLD);
-    let levels = whir_code::levels(&ladder, SECURITY_BITS, QUERY_BITS, |code: &Code, _, level0| {
-        fold_grinding_bits(code) <= MAX_FOLD_GRINDING_BITS && (!level0 || clears(code.list_bits(1.0), SECURITY_BITS))
+    let levels = whir_code::levels(&ladder, SECURITY_BITS, QUERY_BITS, true, |code: &Code, _, _| {
+        fold_grinding_bits(code) <= MAX_FOLD_GRINDING_BITS
     })
     .unwrap_or_else(|| panic!("log_n {log_n}: no config clears {SECURITY_BITS} bits"));
     levels
@@ -75,8 +79,7 @@ pub(crate) fn levels(log_n: usize) -> Vec<WhirLevelConfig> {
         .collect()
 }
 
-/// Prints each level's query count and its fold, OOD, batching and query bounds in bits, from `WHIR_NUM_VARS` (default
-/// 22):
+/// Prints each level's query count and its fold, OOD and query bounds in bits, from `WHIR_NUM_VARS` (default 22):
 /// `cargo test --release -p lean_pcs --test whir_table print_whir_query_counts -- --ignored --nocapture`
 #[test]
 #[ignore = "manual parameter report; configure it through environment variables"]
@@ -87,16 +90,21 @@ fn print_whir_query_counts() {
     for (i, lv) in levels.iter().enumerate() {
         let (level, code) = (&lv.level, &lv.level.code);
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.level.code.list());
-        let mut entry = format!("ood {:.2}", code.ood_bits(level.mu));
-        if i == 0 {
-            entry += &format!(", batching {:.2}", code.list_bits(1.0));
-        }
+        // Level 0 is in the unique-decoding regime: no slack, no theta, no out-of-domain sample.
+        let regime = if code.unique() {
+            "unique decoding".to_string()
+        } else {
+            format!(
+                "theta={}, e={}, ood {:.2}",
+                code.theta(),
+                code.e,
+                code.ood_bits(level.mu)
+            )
+        };
         println!(
-            "L{i}: rate=1/{}, queries={}, theta={}, e={}, list={:.1}, fold {:.4} + {}, {entry}, query_bits {:.4} + {}",
+            "L{i}: rate=1/{}, queries={}, {regime}, list={:.1}, fold {:.4} + {}, query_bits {:.4} + {}",
             1usize << code.log_inv_rate,
             level.queries,
-            code.theta(),
-            code.e,
             code.list(),
             code.fold_bits(1),
             lv.fold_grinding_bits,

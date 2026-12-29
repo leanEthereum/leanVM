@@ -18,7 +18,7 @@ and its heap stays below `heapCap`.
   an output of at most `3·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6815747 + 3·2^κ` numbers and an output of at most
-  `outBound` (`82000000 + 11997·2^κ`); the constants are the proved ones
+  `outBound` (`88200000 + 11997·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
@@ -48,7 +48,7 @@ abbrev coreStep : ℕ := 2 ^ 18
 abbrev coreWord : ℕ := 6650000
 /-- The core's constant: the baby-step tables, the children's proofs, the raw leanPCS statement's
 opening proofs, the tables, the entry. -/
-abbrev coreConst : ℕ := 162500000000
+abbrev coreConst : ℕ := 172600000000
 /-- The flattening, per output number. -/
 abbrev flat : ℕ := 600
 
@@ -120,13 +120,13 @@ theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
 
 /-- **The decoder's RAM price within its budget**: function `0`'s run within the parse's,
 the core's and the flattening's prices, and `Price.io`, on an input of at most
-`6815747 + 3·2^κ` numbers and an output of at most `82000000 + 11997·2^κ` (`outBound`), `κ` the
+`6815747 + 3·2^κ` numbers and an output of at most `88200000 + 11997·2^κ` (`outBound`), `κ` the
 execution's memory log-size. -/
 theorem decoder_total_le {P : MachineProgram} {prog : Semantics.LeanIsaProgram}
     (t : Execution prog) {n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
     (hcore : cc ≤ Dec.core t.stepCount t.logMemorySize) (hf : cf ≤ Dec.flat * o)
-    (hn : n ≤ 6815747 + 3 * 2 ^ t.logMemorySize) (ho : o ≤ 82000000 + 11997 * 2 ^ t.logMemorySize) :
+    (hn : n ≤ 6815747 + 3 * 2 ^ t.logMemorySize) (ho : o ≤ 88200000 + 11997 * 2 ^ t.logMemorySize) :
     c + Price.io P n o ≤ Node.guestWitnessDecoderBudget t := by
   unfold Node.guestWitnessDecoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep
     Dec.coreWord Dec.coreConst at *
