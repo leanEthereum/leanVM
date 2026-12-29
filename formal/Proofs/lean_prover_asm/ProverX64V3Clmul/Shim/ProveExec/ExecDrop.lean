@@ -44,7 +44,8 @@ section
 variable [Host] {k kt S Sf N : Nat} {rt : Runtime} {σ : RtState} {st : MachineState} {src b b' : BitVec 64} {capP capR : Nat}
 
 /-- **The copy and the whole drop of the execution** (2624 to 2658). A byte that is data memory, not the runtime's, off the stack, the frame and the object's blocks
-is as it was, and not the runtime's at 2658. The frame's bytes from 8 on are as they were but for the word at 448 and the 296 bytes at 480. -/
+is as it was, and not the runtime's at 2658. The frame's bytes from 8 on are as they were but for the word at 448, now the
+source's word at 288, and the 296 bytes at 480. RBP is as it was. -/
 theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt) (hdk : DfKept)
     (hcpy : MemcpySpec S) (hfree : FreeSpec rt S) (hfree' : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
@@ -63,6 +64,8 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ FrameOk s.data ∧
       (∀ o, 8 ≤ o → o < 2208 → (o < 448 ∨ 456 ≤ o ∧ o < 480 ∨ 776 ≤ o) →
         s.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o) = st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o)) ∧
+      reg s.data .rbp = reg st.data .rbp ∧
+      ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 448#64) 8 (ProverAsm.Runtime.wordOf st.data.dmem (src + 288#64) 8) ∧
       ∃ σ', RtPre rt (S + 8) σ' s.data ∧ FrameOff σ' s.data ∧
         σ'.live = (execBlocks ps N b capP b' capR (traceBlocks st.data.dmem (src + 56#64))).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → ¬ InRange (rspOf st.data) 2208 q →
@@ -94,7 +97,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
   -- the copy and the pages
   refine Eventually.bind (copy_release (cap := 8 * capP) (N := N) hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy hfree ps h8 h16 (by omega) (by omega) hw
     (fun hne => List.nodup_cons.2 ⟨fun hx => dP _ hx _ (List.mem_append_left _ (inB ?_)) rfl, ndP⟩) (fun hne x hx => ?_))
-    fun s1 ⟨pc1, r1, df1, bx1, by1, F1, fw1, σ1, rt1, O1, l1, k1⟩ => ?_
+    fun s1 ⟨pc1, r1, df1, bx1, by1, F1, fw1, kr1, w448, σ1, rt1, O1, l1, k1⟩ => ?_
   · have := List.length_pos_iff.2 hne
     omega
   · rcases List.mem_cons.1 hx with rfl | hx
@@ -216,7 +219,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
     · exact ndT.imp_of_mem fun hx hy hne => pairwise_of_mem (fun _ _ h => by unfold Apart at *; omega) rt2.2.2.1.2.1 (l2' _ hx) (l2' _ hy) hne
   -- the trace
   refine (trace_drop (S := S) hp hpT hdk hfree' hS pc2 F2 rt2 df2 T2 (by rw [htb2]; exact hR) (by rw [htb2]; exact l2')).mono
-    fun s ⟨a1, a2, a3, _, σ', a5, a6, a7⟩ => ?_
+    fun s ⟨a1, a2, a3, a4, σ', a5, a6, a7⟩ => ?_
   rw [htb2] at a6 a7
   have fk3 : ∀ o, 8 ≤ o → o < 2208 → s.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) = s2.data.dmem.get? (rspOf s2.data + BitVec.ofNat 64 o) ∧
       ¬ σ'.own (rspOf s2.data + BitVec.ofNat 64 o) := fun o ho1 ho2 => by
@@ -225,9 +228,13 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
   obtain ⟨F3, O3⟩ := frame_after F2 O2 a2 a5 fk3
   have hB : ∀ (c : Nat) (x : BitVec 64 × Nat) (l : List (BitVec 64 × Nat)), (if c = 0 then [] else [x]).foldl List.erase l = if c = 0 then l else l.erase x :=
     fun c x l => by split <;> rfl
-  refine ⟨a1, a2.trans r2', a3, F3, fun o o1 o2 o3 => ?_, σ', a5, O3, ?_, fun q q1 q2 q3 q4 q5 => ?_⟩
+  refine ⟨a1, a2.trans r2', a3, F3, fun o o1 o2 o3 => ?_, ((a4 .rbp (by simp)).trans (g2 .rbp (by simp))).trans kr1, w448.of_agree fun i hi => ?_, σ', a5, O3, ?_, fun q q1 q2 q3 q4 q5 => ?_⟩
   · have h3 := (fk3 o o1 o2).1
     rw [r2, (fk o o1 o2).1, r1, fw1 o o1 o2 o3] at h3
+    exact h3
+  · have h3 := (fk3 (448 + i) (by omega) (by omega)).1
+    rw [r2, (fk (448 + i) (by omega) (by omega)).1, r1] at h3
+    rw [show (448#64 : BitVec 64) = BitVec.ofNat 64 448 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact h3
   · rw [a6, l2, l1, List.foldl_append, List.foldl_append, List.foldl_append, hB, hB]
   · obtain ⟨c1, c2⟩ := k1 q q1 q2 q3 q4 fun p hp => q5 _ (List.mem_append_left _ (inP p hp))

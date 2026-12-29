@@ -58,10 +58,12 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
       BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧ FrameOk s.data ∧
       (∀ o, 8 ≤ o → o < 2208 → (o < 448 ∨ 456 ≤ o ∧ o < 480 ∨ 776 ≤ o) →
         s.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o) = st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o)) ∧
+      reg s.data .rbp = reg st.data .rbp ∧
+      ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 448#64) 8 (ProverAsm.Runtime.wordOf st.data.dmem (src + 288#64) 8) ∧
       ∃ σ', RtPre rt (S + 8) σ' s.data ∧ FrameOff σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → ¬ InRange (rspOf st.data) 2208 q →
           (∀ p ∈ ps, ¬ InRange p N q) → s.data.dmem.get? q = st.data.dmem.get? q ∧ ¬ σ'.own q) st := by
-  refine Eventually.bind (copy_run hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy) fun s1 ⟨hpc1, hr1, hdf1, hby, hk, hso'⟩ => ?_
+  refine Eventually.bind (copy_run hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy) fun s1 ⟨hpc1, hr1, hdf1, hby, hk, hso', hkr1, h448⟩ => ?_
   have hso : SameOutside st.data.dmem s1.data.dmem fun q => InRange (rspOf st.data) 2208 q ∨ scratchRet st.data (S + 8) q := hso'.mono fun q hq => by
     rcases hq with hq | hq | hq
     · exact .inl (frame_part (o := 448) (by decide) (by decide) hq)
@@ -86,7 +88,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
   have stk : ∀ {s : MachineData}, rspOf s = rspOf st.data → ∀ {q}, scratchRet s (S + 8) q → scratchRet st.data (S + 8) q := fun h _ hq => by
     unfold scratchRet at hq ⊢
     rwa [h] at hq
-  refine Eventually.bind (page_enter hp hpc1 hF1 hb1 hc1 hg.1 hg.2.1 hga) fun s2 ⟨hd2, hr2, hdf2, hbx, h⟩ => ?_
+  refine Eventually.bind (page_enter hp hpc1 hF1 hb1 hc1 hg.1 hg.2.1 hga) fun s2 ⟨hd2, hr2, hdf2, hbx, hkr2, h⟩ => ?_
   have hr2' : rspOf s2.data = rspOf st.data := hr2.trans hr1
   have hrt2 : RtPre rt (S + 8) σ s2.data := RtPre.of_same (W := fun _ => False) hrt1 hr2 (by rw [hd2]; exact fun _ h => h)
     (fun q _ => by rw [hd2]) (fun _ h => h.elim) fun _ _ _ _ h => h
@@ -109,7 +111,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
       have := congrArg BitVec.toNat h0
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen] at this)
     subst hnil
-    exact .done _ ⟨hpc2, hr2', hdf2.trans hdf1, hbx, by rw [hd2]; exact hby, hF2, fw, σ, hrt2, hO2, rfl, fun q _ h2 h3 h4 _ => ⟨keep q h3 h4, h2⟩⟩
+    exact .done _ ⟨hpc2, hr2', hdf2.trans hdf1, hbx, by rw [hd2]; exact hby, hF2, fw, hkr2.trans hkr1, by rw [hd2]; exact h448, σ, hrt2, hO2, rfl, fun q _ h2 h3 h4 _ => ⟨keep q h3 h4, h2⟩⟩
   have hne : ps ≠ [] := fun h => h0 (by rw [h]; rfl)
   have fr : ∀ {m : MachineData} {σ' : RtState}, rspOf m = rspOf s2.data → RtPre rt (S + 8) σ' m →
       (∀ q, (s2.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet s2.data (S + 8) q → (∀ p ∈ ps, ¬ InRange p N q) →
@@ -121,8 +123,9 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
     exact ((hin hne (p, N) (List.mem_cons_of_mem _ (List.mem_map.2 ⟨p, hp, rfl⟩))).2 _ hx).2 (by rw [← hr2']; exact hq)
   refine (pages_loop hp hfree ps 0 σ s2 hne hpc2 hrt2 (hdf2.trans hdf1) h12 hbx (by rw [Nat.zero_add]; exact h14) h15 (by omega) (fun j hj => ?_) (hnd hne)
     fun x hx => ⟨(hin hne x hx).1, fun q hq h => ((hin hne x hx).2 q hq).1 (stk hr2' h)⟩).mono
-    fun s ⟨a1, a2, a3, a4, _, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr2', a3, a4, fun i hi => ?_, (frame_after hF2 hO2 a2 a6 (fr a2 a6 a8)).1,
-      fun o h1 h2 h3 => by rw [← fw o h1 h2 h3, ← hr2']; exact (fr a2 a6 a8 o h1 h2).1, σ', a6, (frame_after hF2 hO2 a2 a6 (fr a2 a6 a8)).2, a7, fun q h1 h2 h3 h4 h5 => ?_⟩
+    fun s ⟨a1, a2, a3, a4, _, akr, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr2', a3, a4, fun i hi => ?_, (frame_after hF2 hO2 a2 a6 (fr a2 a6 a8)).1,
+      fun o h1 h2 h3 => by rw [← fw o h1 h2 h3, ← hr2']; exact (fr a2 a6 a8 o h1 h2).1,
+      akr.trans (hkr2.trans hkr1), h448.of_agree fun i hi => ?_, σ', a6, (frame_after hF2 hO2 a2 a6 (fr a2 a6 a8)).2, a7, fun q h1 h2 h3 h4 h5 => ?_⟩
   · have hbl := hin hne (b, cap) (by simp)
     have hcl := (hrt.2.2.1.2.2 _ hbl.1).2.2.2.2.2
     simp only at hcl
@@ -153,6 +156,8 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
         omega
       omega
     · exact ((hin hne (p, N) (List.mem_cons_of_mem _ (List.mem_map.2 ⟨p, hp, rfl⟩))).2 _ hx).2 hq
+  · rw [show (448#64 : BitVec 64) = BitVec.ofNat 64 448 from rfl, BitVec.add_assoc, ← BitVec.ofNat_add, ← hd2, ← hr2']
+    exact (fr a2 a6 a8 (448 + i) (by omega) (by omega)).1
   · have hk2 := keep q h3 h4
     have := a8 q (by rw [hk2]; exact h1) h2 (fun hx => h3 (stk hr2' hx)) h5
     rwa [hk2] at this

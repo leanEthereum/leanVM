@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Shim.ProveExec.LibCalls
 public import ProverX64V3Clmul.Shim.Drop.Env
 public import ProverAsm.Runtime.LibcWitness.Pool
+import ProverAsm.Runtime.Bytes
 import ProverAsm.Heavy
 
 /-!
@@ -15,7 +16,8 @@ The arguments of the calls in `LibCalls`, from the pinned blocks that lead to th
 - `page_enter`, 2632 to 2639, or to 2645 if the count is zero, and `page_load`, 2639 to 2642: the loop over the pages, and `free`'s argument;
 - `page_run`, 2639 to 2643: one page loaded and freed, with `free`'s contract.
 
-`powers_args` also says that no memory outside the frame changes (`frame_same`), `copy_args` that only the frame's word at 448 does.
+`powers_args` also says that no memory outside the frame changes (`frame_same`), `copy_args` that only the frame's word at 448 does, which
+holds the source's word at 288.
 
 Each starts at a directive inside the function, from hypotheses on the frame (`FrameOk`: its first 2208 bytes), on the registers and on the memory there. No
 theorem here says that a run of `cpu::prove_execution` reaches these directives in such a state.
@@ -69,14 +71,15 @@ theorem blk184 : Runs (sl peCode 184 2) (init []) fun S' x => x = .fall ∧ S'.m
 /-- `2624` to the call at `2631`: region 1 the program, at the address in the frame's word 192. -/
 theorem blk2624 : Runs (sl peCode 2624 7) (init [2208, 296] [(.rsp, .ptr 0 0)] [] [] [(.load 0 192 8, 1, 0)]) fun S' x =>
     x = .fall ∧ S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rdi = some (.ptr 0 480) ∧ S'.reg .rsi = some (.load 0 192 8) ∧
-    S'.reg .rdx = some (.lit 296) ∧ writesWithin S' [(0, 448, 456)] = true := by
+    S'.reg .rdx = some (.lit 296) ∧ writesWithin S' [(0, 448, 456)] = true ∧
+    S'.reg .rbp = some (.reg .rbp) ∧ ∀ t < 8, findWrite 0 (448 + t) S'.mem = some (.load 1 288 8, t) := by
   decide +kernel
 
 /-- `2632` to `2637`: the pages' `Vec`. -/
 theorem blk2632 : Runs (sl peCode 2632 5) (frG "free@GOTPCREL" "free") fun S' x =>
     x = .cond (.cmp .eq .W64 (.bin .and .W64 (.load 0 496 8) (.load 0 496 8)) (.lit 0)) ".LCpuProveExecution_431" ∧
     S'.mem = [] ∧ S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rbx = some (.load 0 488 8) ∧
-    S'.reg .r14 = some (.load 0 496 8) ∧ S'.reg .r12 = some (.label "free") := by
+    S'.reg .r14 = some (.load 0 496 8) ∧ S'.reg .r12 = some (.label "free") ∧ S'.reg .rbp = some (.reg .rbp) := by
   decide +kernel
 
 /-- The label after the loop. -/
@@ -84,13 +87,13 @@ theorem exit_code : peCode[2645]? = some (.label ".LCpuProveExecution_431") := b
 
 /-- `2637` to `2639`: the index from zero. -/
 theorem blk2637 : Runs (sl peCode 2637 2) (init []) fun S' x => x = .fall ∧ S'.mem = [] ∧
-    Keeps [.rsp, .rbx, .r14, .r12] S' ∧ S'.reg .r15 = some (.lit 0) := by
+    Keeps [.rsp, .rbx, .r14, .r12, .rbp] S' ∧ S'.reg .r15 = some (.lit 0) := by
   decide +kernel
 
 /-- `2639` to the call at `2642`: region 0 the page's pointer. -/
 theorem blk2639 : Runs (sl peCode 2639 3)
     (init [8] [] [] [] [(.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .r15) (.lit 8)), 0, 0)]) fun S' x =>
-    x = .fall ∧ S'.mem = [] ∧ Keeps [.rsp, .rbx, .r14, .r12] S' ∧
+    x = .fall ∧ S'.mem = [] ∧ Keeps [.rsp, .rbx, .r14, .r12, .rbp] S' ∧
     S'.reg .r15 = some (.bin .add .W64 (.reg .r15) (.lit 1)) ∧ S'.reg .rdi = some (.load 0 0 8) := by
   decide +kernel
 
@@ -296,8 +299,10 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
       s.data.df = st.data.df ∧ reg s.data .rdi = rspOf st.data + 480#64 ∧ reg s.data .rsi = src ∧
       reg s.data .rdx = 296#64 ∧ Mapped s.data.dmem (rspOf st.data + 480#64) 296 ∧ Mapped s.data.dmem src 296 ∧
       NoWrap (rspOf st.data + 480#64) 296 ∧ Apart (rspOf st.data + 480#64) 296 src 296 ∧ Kept st.data.dmem s.data.dmem ∧
-      SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data + 448#64) 8)) st := by
-  obtain ⟨S1, x1, hx, rfl, hrsp, hdi, hsi, hdx, hin⟩ := blk2624
+      SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data + 448#64) 8) ∧
+      reg s.data .rbp = reg st.data .rbp ∧
+      ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 448#64) 8 (ProverAsm.Runtime.wordOf st.data.dmem (src + 288#64) 8)) st := by
+  obtain ⟨S1, x1, hx, rfl, hrsp, hdi, hsi, hdx, hin, hkr, hfw⟩ := blk2624
   have hl : (Env.ofMachine st.data [(rspOf st.data, 2208), (src, 296)] (fun _ => 0) 0).load 0 192 8 = src :=
     (load_at (r := 0) rfl hs).trans (ofNat_toNat64 _)
   have hwf := wf_fr2 hF hm hn ha
@@ -312,7 +317,8 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
   refine .done _ ⟨hpc1, (M.regs _ _ hrsp).trans (BitVec.add_zero _), M.df,
     (M.regs _ _ hdi).trans (ptr_eval (o := 480) (by decide)), (M.regs _ _ hsi).trans hl,
     M.regs _ _ hdx, fun i hi => ?_, fun i hi => M.kept hwf _ (hm i hi), ?_, ?_, M.kept hwf,
-    (M.sameOutside_within hwf.toWFRo hin).mono fun q ⟨p, hp, b, sz, hb, h1, h2⟩ => ?_⟩
+    (M.sameOutside_within hwf.toWFRo hin).mono fun q ⟨p, hp, b, sz, hb, h1, h2⟩ => ?_,
+    M.regs _ _ hkr, ?_⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact M.kept hwf _ (hF.1 _ (by omega))
   · unfold NoWrap
@@ -327,6 +333,12 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
       rw [BitVec.toNat_add, BitVec.toNat_ofNat]
       omega
     exact (Runtime.inRange_iff (by omega)).2 (by omega)
+  · have h288 : ProverAsm.Runtime.WordAt st.data.dmem (src + BitVec.ofNat 64 288) 8 (ProverAsm.Runtime.wordOf st.data.dmem (src + 288#64) 8) :=
+      ⟨fun i hi => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hm _ (by omega), rfl⟩
+    have hv : (Env.ofMachine st.data [(rspOf st.data, 2208), (src, 296)] (fun _ => 0) 0).load 1 288 8 =
+        BitVec.ofNat 64 (ProverAsm.Runtime.wordOf st.data.dmem (src + 288#64) 8) := load_at (r := 1) rfl h288
+    have := wordAt_of_write M (r := 0) (o := 448) (n := 8) rfl (by decide) hfw (Nat.mod_eq_of_lt (BitVec.isLt _))
+    rwa [show (Sym.load 1 288 8).eval _ = _ from hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf_lt_pow _ _ 8)] at this
 
 omit [Host] in
 /-- A part of the frame is in the frame. -/
@@ -357,10 +369,10 @@ theorem page_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     (hg : ProverAsm.Runtime.WordAt st.data.dmem (gotAddr "free") 8 (Kraken.label! "free").toBitVec.toNat)
     (hgn : NoWrap (gotAddr "free") 8) (hga : Apart (rspOf st.data) 2208 (gotAddr "free") 8) :
     Eventually (step1 Host.exe) (fun s => s.data.dmem = st.data.dmem ∧ rspOf s.data = rspOf st.data ∧
-      s.data.df = st.data.df ∧ reg s.data .rbx = b ∧ (s.pc = Host.addrOf (k + 2645) ∧ c = 0#64 ∨
+      s.data.df = st.data.df ∧ reg s.data .rbx = b ∧ reg s.data .rbp = reg st.data .rbp ∧ (s.pc = Host.addrOf (k + 2645) ∧ c = 0#64 ∨
         s.pc = Host.addrOf (k + 2639) ∧ c ≠ 0#64 ∧ reg s.data .r14 = c ∧ reg s.data .r15 = 0#64 ∧
           reg s.data .r12 = (Kraken.label! "free").toBitVec)) st := by
-  obtain ⟨S1, x1, hx, rfl, hmem, hrsp, hbx, h14, h12⟩ := blk2632
+  obtain ⟨S1, x1, hx, rfl, hmem, hrsp, hbx, h14, h12, hkr⟩ := blk2632
   have hwf := wf_fr2 hF hg.1 hgn hga
   refine blkE hp hx (by decide) (by decide) nofun hwf (match_frG (by decide) hg) hpc fun s M hpc1 => ?_
   have hd := M.dmem_eq hwf hmem
@@ -370,14 +382,14 @@ theorem page_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
   simp only [PcOk, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, hcv, BitVec.and_self] at hpc1
   split at hpc1
   · rename_i h0
-    exact .done _ ⟨hd, hr, M.df, hbx', .inl ⟨hpc1.trans (hp.label exit_code), by simpa using h0⟩⟩
+    exact .done _ ⟨hd, hr, M.df, hbx', M.regs _ _ hkr, .inl ⟨hpc1.trans (hp.label exit_code), by simpa using h0⟩⟩
   rename_i h0
   obtain ⟨S2, x2, hx2, rfl, hmem2, hk2, h15⟩ := blk2637
   refine blkE hp hx2 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc1 fun s2 M2 hpc2 => ?_
-  have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14, .r12], s2.data.regs.get64 r = s.data.regs.get64 r := fun r hr =>
+  have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r14, .r12, .rbp], s2.data.regs.get64 r = s.data.regs.get64 r := fun r hr =>
     M2.regs _ _ (hk2 r hr)
   exact .done _ ⟨(M2.dmem_eq (Env.wf_nil _ _ _) hmem2).trans hd, (kp .rsp (by simp)).trans hr, M2.df.trans M.df,
-    (kp .rbx (by simp)).trans hbx', .inr ⟨hpc2, by simpa using h0, (kp .r14 (by simp)).trans ((M.regs _ _ h14).trans hcv),
+    (kp .rbx (by simp)).trans hbx', (kp .rbp (by simp)).trans (M.regs _ _ hkr), .inr ⟨hpc2, by simpa using h0, (kp .r14 (by simp)).trans ((M.regs _ _ h14).trans hcv),
       M2.regs _ _ h15, (kp .r12 (by simp)).trans (M.regs _ _ h12)⟩⟩
 
 /-- **`free`'s argument at `2642`**: page R15 of the buffer at RBX. -/
@@ -387,7 +399,8 @@ theorem page_load (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2642) ∧ s.data.dmem = st.data.dmem ∧
       s.data.df = st.data.df ∧ rspOf s.data = rspOf st.data ∧ reg s.data .rdi = p ∧
       reg s.data .rbx = reg st.data .rbx ∧ reg s.data .r14 = reg st.data .r14 ∧
-      reg s.data .r12 = reg st.data .r12 ∧ reg s.data .r15 = reg st.data .r15 + 1#64) st := by
+      reg s.data .r12 = reg st.data .r12 ∧ reg s.data .r15 = reg st.data .r15 + 1#64 ∧
+      reg s.data .rbp = reg st.data .rbp) st := by
   obtain ⟨S1, x1, hx, rfl, hmem, hk, h15, hdi⟩ := blk2639
   have hwf : (Env.ofMachine st.data [(reg st.data .rbx + reg st.data .r15 * 8#64, 8)] (fun _ => 0) 0).WF :=
     wf_of_list (fun x hx => by rw [List.mem_singleton] at hx; subst hx; exact ⟨hw.1, hn⟩) (List.pairwise_singleton _ _)
@@ -397,7 +410,7 @@ theorem page_load (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     exact (BitVec.add_zero _).symm
   refine .done _ ⟨hpc1, M.dmem_eq hwf hmem, M.df, M.regs _ _ (hk .rsp (by simp)),
     (M.regs _ _ hdi).trans ((load_at (r := 0) rfl (by rw [BitVec.add_zero]; exact hw)).trans (ofNat_toNat64 _)),
-    M.regs _ _ (hk .rbx (by simp)), M.regs _ _ (hk .r14 (by simp)), M.regs _ _ (hk .r12 (by simp)), ?_⟩
+    M.regs _ _ (hk .rbx (by simp)), M.regs _ _ (hk .r14 (by simp)), M.regs _ _ (hk .r12 (by simp)), ?_, M.regs _ _ (hk .rbp (by simp))⟩
   rw [show reg s.data .r15 = _ from M.regs _ _ h15]
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
 

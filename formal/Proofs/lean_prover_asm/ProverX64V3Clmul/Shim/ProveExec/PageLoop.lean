@@ -27,7 +27,7 @@ public section
 
 /-- `2643` to `2645`: the loop's test. -/
 theorem blk2643 : Runs (sl peCode 2643 2) (init []) fun S' x =>
-    x = .cond (.not (.cmp .eq .W64 (.reg .r14) (.reg .r15))) ".LCpuProveExecution_430" ∧ S'.mem = [] ∧ Keeps [.rsp, .rbx, .r12, .r14, .r15] S' := by
+    x = .cond (.not (.cmp .eq .W64 (.reg .r14) (.reg .r15))) ".LCpuProveExecution_430" ∧ S'.mem = [] ∧ Keeps [.rsp, .rbx, .r12, .r14, .r15, .rbp] S' := by
   decide +kernel
 
 theorem pages_code : peCode[2639]? = some (.label ".LCpuProveExecution_430") := by decide +kernel
@@ -93,7 +93,8 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
     ((b, cap) :: ps.map fun p => (p, N)).Nodup →
     (∀ x ∈ (b, cap) :: ps.map fun p => (p, N), x ∈ σ.live ∧ ∀ q, InRange x.1 x.2 q → ¬ scratchRet st.data (S + 8) q) →
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
-      reg s.data .r12 = addrOf "free" ∧ ∃ σ', RtPre rt (S + 8) σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
+      reg s.data .r12 = addrOf "free" ∧ reg s.data .rbp = reg st.data .rbp ∧
+      ∃ σ', RtPre rt (S + 8) σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → (∀ p ∈ ps, ¬ InRange p N q) →
           s.data.dmem.get? q = st.data.dmem.get? q ∧ ¬ σ'.own q) st := by
   intro ps
@@ -115,7 +116,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
     rw [hbx, h15, Nat.add_zero, Nat.mul_comm, BitVec.ofNat_mul]
   -- the page's address
   refine Eventually.bind (page_load (p := p) hp hpc (by rw [e0]; exact hw 0 (by omega)) (by rw [e0]; unfold NoWrap; rw [ea 0 (by omega)]; omega))
-    fun s1 ⟨hpc1, hd1, hdf1, hr1, hdi, hbx1, h141, h121, h151⟩ => ?_
+    fun s1 ⟨hpc1, hd1, hdf1, hr1, hdi, hbx1, h141, h121, h151, hkr1⟩ => ?_
   have stk1 : ∀ {q}, scratchRet s1.data (S + 8) q ↔ scratchRet st.data (S + 8) q := by
     unfold scratchRet
     rw [hr1]
@@ -140,11 +141,12 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
   obtain ⟨S3, x3, hx3, rfl, hm3, hk3⟩ := blk2643
   refine blkE hp hx3 (by decide) (by decide) nofun (Env.wf_nil _ (fun _ => 0) 0) (match_nil _ 0) hpc2 fun s3 M3 hpc3 => ?_
   have hd3 : s3.data.dmem = s2.data.dmem := M3.dmem_eq (Env.wf_nil _ _ _) hm3
-  have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r14, .r15], s3.data.regs.get64 r = s2.data.regs.get64 r := fun r hr => M3.regs _ _ (hk3 r hr)
+  have kp : ∀ r ∈ [Reg64.rsp, .rbx, .r12, .r14, .r15, .rbp], s3.data.regs.get64 r = s2.data.regs.get64 r := fun r hr => M3.regs _ _ (hk3 r hr)
   have hr3 : rspOf s3.data = rspOf st.data := (kp .rsp (by simp)).trans hr2'
   have g : ∀ r ∈ [Reg64.rbx, .r12, .r14, .r15], s3.data.regs.get64 r = s1.data.regs.get64 r := fun r hr =>
-    (kp r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; exact .inr hr)).trans
+    (kp r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; rcases hr with h | h | h | h <;> simp [h])).trans
       (sv r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; rcases hr with h | h | h | h <;> simp [h]))
+  have gkr : reg s3.data .rbp = reg st.data .rbp := ((kp .rbp (by simp)).trans (sv .rbp (by simp))).trans hkr1
   have gbx : reg s3.data .rbx = b := (g .rbx (by simp)).trans (hbx1.trans hbx)
   have g12 : reg s3.data .r12 = addrOf "free" := (g .r12 (by simp)).trans (h121.trans h12)
   have g14 : reg s3.data .r14 = BitVec.ofNat 64 (i + 1 + ps.length) := (g .r14 (by simp)).trans (h141.trans (by rw [h14, show i + (ps.length + 1) = i + 1 + ps.length by omega]))
@@ -168,7 +170,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
   by_cases hnil : ps = []
   · subst hnil
     simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc3
-    refine .done _ ⟨hpc3, hr3, hdf3, gbx, g12, σ1, hrt3, hlive, fun q h1 h2 h3 h4 => ?_⟩
+    refine .done _ ⟨hpc3, hr3, hdf3, gbx, g12, gkr, σ1, hrt3, hlive, fun q h1 h2 h3 h4 => ?_⟩
     rw [hd3]
     exact keep q h1 h2 h3 (h4 p (by simp))
   simp only [ne_eq, hnil, not_false_eq_true, decide_true, ↓reduceIte] at hpc3
@@ -191,7 +193,7 @@ theorem pages_loop (hp : NativeRustcX64.Placed peCode k) (hspec : FreeSpec rt S)
     refine ⟨by have := hbm _ hq; rwa [eq] at this, by have := hrt.2.2.1.1 _ hbl _ hq; rwa [eq] at this, fun hx => ?_⟩
     exact live_not_both hrt.2.2.1 hbl hpl (hne _ (by simp)) hq hx
   refine (ih (i + 1) σ1 s3 hnil (hpc3.trans (hp.label pages_code)) hrt3 hdf3 g12 gbx g14 g15 (by omega) (fun j hj => ?_) hnd' fun x hx => ?_).mono
-    fun s ⟨a1, a2, a3, a4, a5, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr3, a3, a4, a5, σ', a6, ?_, fun q h1 h2 h3 h4 => ?_⟩
+    fun s ⟨a1, a2, a3, a4, a5, akr, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr3, a3, a4, a5, akr.trans gkr, σ', a6, ?_, fun q h1 h2 h3 h4 => ?_⟩
   · have hj' : j + 1 < (p :: ps).length := by rw [hlen]; omega
     have hwj := hw (j + 1) hj'
     rw [show i + (j + 1) = i + 1 + j by omega] at hwj
