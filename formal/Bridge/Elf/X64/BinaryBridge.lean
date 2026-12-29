@@ -146,7 +146,7 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   decide (lay.codeAddrs.length = spec.codeFns.length) &&
   decide (lay.instrSizes.length = spec.codeFns.length) &&
   decide (lay.rodataAddrs.length = spec.rodataSecs.length) &&
-  decide ((flattenDirSizes secs).length ≤ 65536) &&
+  decide ((flattenDirSizes secs).length ≤ 1048576) &&
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 

@@ -13,10 +13,11 @@ Coverage:
    alone accepted it (the sweep tags it `ext`) and only for a reference to a dead panic stub with
    the same mnemonic (`sweep_excused`).
 2. Independent x86-64 differential fuzzing on random + structured 15-byte sequences:
-   - Asserts 0 invalid / SIMD / VEX / EVEX / x87 / length-mismatched accepts.
-   - Re-assembles 10,000 accepted instructions without a direct target, RIP-relative ones included,
-     from Kraken's printed AST via `clang` and compares `llvm-objdump` (and `capstone`) disassembly
-     against the original bytes.
+   - Asserts 0 invalid / legacy SSE / EVEX / x87 / length-mismatched accepts, and that the accepted VEX
+     and `lock` instructions are exactly those of `X64_VEX` and `X64_LOCK`, each one reached.
+   - Re-assembles every accepted instruction without a direct target, RIP-relative ones included, from
+     Kraken's printed AST via `clang` and compares `llvm-objdump`'s disassembly against that of the
+     original bytes, for a VEX instruction also `capstone`'s.
    - Compares the normalized target of every accepted direct branch and RIP-relative operand
      with `llvm-objdump` (and `capstone`), and reports how many it compared and how many indirect
      branches it skipped for want of an encoded target. Re-assembles every direct branch at its
@@ -65,6 +66,30 @@ EM_AARCH64 = 183
 
 X64_RNG_SEED = 0x5EED_8664
 ARM_RNG_SEED = 0x5EED_A64
+
+# The instructions with a VEX prefix that `decodeVexBmi` and `decodeVexAvx` accept, as `llvm-objdump` names them.
+X64_VEX = frozenset("""
+    andnl andnq blsrl blsrq bzhil bzhiq mulxl mulxq pdepl pdepq rorxl rorxq shlxl shlxq shrxl shrxq vaddsd vandpd
+    vblendps vblendvpd vbroadcasti128 vbroadcastsd vcvttsd2si vdivsd vextractf128 vextracti128 vextractps
+    vinsertf128 vinserti128 vmovapd vmovaps vmovd vmovddup vmovdqa vmovdqu vmovlhps vmovlps vmovmskpd vmovmskps
+    vmovntdq vmovq vmovsd vmovss vmovupd vmovups vmulsd vpackssdw vpacksswb vpackusdw vpaddb vpaddd vpaddq vpaddw
+    vpalignr vpand vpandn vpblendd vpbroadcastb vpbroadcastd vpbroadcastq vpbroadcastw vpclmulqdq vpcmpeqb
+    vpcmpeqd vpcmpeqq vpcmpeqw vpcmpgtb vpcmpgtq vperm2f128 vperm2i128 vpermd vpermpd vpermq vpextrb vpextrd
+    vpextrq vphminposuw vpinsrd vpinsrq vpmaskmovd vpmaskmovq vpmaxub vpmaxud vpminub vpmovmskb vpmovsxdq
+    vpmovzxbq vpmovzxbw vpmovzxdq vpmulld vpmuludq vpor vpsadbw vpshufb vpshufd vpslld vpsllq vpsllvd vpsllvq
+    vpsllw vpsrad vpsrld vpsrldq vpsrlq vpsrlvd vpsrlvq vpsrlw vpsubq vptest vpunpckhbw vpunpckhdq vpunpckhqdq
+    vpunpckhwd vpunpcklbw vpunpckldq vpunpcklqdq vpunpcklwd vpxor vroundsd vshufpd vshufps vsubpd vsubsd vucomisd
+    vunpckhpd vunpcklpd vunpcklps vxorpd vxorps vzeroupper
+""".split())
+# The instructions that the decoder accepts after `lock`.
+X64_LOCK = frozenset("cmpxchgl cmpxchgq xaddl xaddq incl incq decl decq".split())
+# The other forms that `x64_form_cases` must reach.
+X64_REACHED = frozenset("""
+    bsrl bsrq btl btq divb divw divl divq lzcntw lzcntl lzcntq movslq pause popcntw popcntl popcntq sfence tzcntw
+    tzcntl tzcntq ud2 xchgb xchgl xchgq
+""".split())
+# x87, MMX, SSE, AVX and AVX-512 registers, segment overrides, and `addr32` or the 32-bit address registers it gives.
+X64_NO_VEX_RE = re.compile(r"%(?:[xyz]?mm[0-9]|st\b|k[0-7]\b|fs:|gs:)|\baddr32\b|\([^)]*%(?:e[a-z]{2}|r\d+d)\b")
 
 MASK64 = (1 << 64) - 1
 INT_RE = r"-?(?:0x[0-9a-fA-F]+|\d+)"
@@ -172,6 +197,19 @@ def build_minimal_elf_with_slots(e_machine: int, base_va: int, slots: list[bytes
     return bytes(out)
 
 
+def join_lock(lines: list[str]) -> list[str]:
+    """`llvm-objdump`'s lines with each `lock`, which it prints alone, joined to the instruction after it."""
+    out: list[str] = []
+    for line in lines:
+        prev = re.fullmatch(r"(\s*[0-9a-f]+:\s+f0)\s+lock\s*", out[-1]) if out else None
+        body = re.fullmatch(r"\s*[0-9a-f]+:\s+((?:[0-9a-f]{2}\s+)+)(.*)", line)
+        if prev and body:
+            out[-1] = f"{prev.group(1)} {body.group(1)}lock {body.group(2)}"
+        else:
+            out.append(line)
+    return out
+
+
 def llvm_disasm_slots(
     llvm_objdump: str, arch: str, slots: list[bytes], slot_stride: int, base_va: int = 0
 ) -> list[tuple[int, str, str]]:
@@ -200,7 +238,7 @@ def llvm_disasm_slots(
         ins_re = re.compile(r"^\s*([0-9a-fA-F]+):\s+((?:[0-9a-fA-F]{2}\s+)+)\s*(.*)$")
     else:
         ins_re = re.compile(r"^\s*([0-9a-fA-F]+):\s+([0-9a-fA-F]{8})\s+(.*)$")
-    for line in r.stdout.splitlines():
+    for line in join_lock(r.stdout.splitlines()):
         ms = sym_re.match(line)
         if ms:
             cur_slot = int(ms.group(1))
@@ -428,9 +466,48 @@ def run_sweep_check(arch: str, bin_path: Path, so_path: Path, llvm_objdump: str)
     print(f"  PASS [sweep] {arch}: 0 false accepts across all mutations ({len(accepted)} semantically equivalent / allowExt encodings verified)")
 
 
+def x64_allowed(raw: bytes, omnem: str, oops: str) -> bool:
+    """Whether the decoder may accept the instruction `raw`, which `llvm-objdump` prints as `omnem oops`. A VEX prefix
+    and `lock` need a listed instruction, and `rep` only `movsb`, `movsl` or `movsq`. No other instruction may be x87
+    (`f...`), MMX, SSE or EVEX (`v...`), or have what `X64_NO_VEX_RE` names."""
+    if raw[0] in (0xC4, 0xC5):
+        return omnem in X64_VEX
+    if omnem == "lock":
+        return oops.split()[0] in X64_LOCK
+    if omnem.startswith("rep"):
+        return omnem == "rep" and re.fullmatch(r"movs[blq]\b.*", oops) is not None
+    if omnem.startswith(("f", "v", "emms", "ldmxcsr", "stmxcsr", "movnti", "prefetch")):
+        return False
+    return X64_NO_VEX_RE.search(f"{omnem} {oops}") is None
+
+
+def x64_form_cases(rng: random.Random) -> list[str]:
+    """One input per opcode, prefix, `ModRM.reg`, and register or memory operand: with the VEX prefix (each opcode map,
+    `pp`, `W` and `L`, `vvvv` unused or random) and with the legacy prefixes (without REX, and with `REX.W` 0 and 1).
+    `sfence` has one encoding, given in full."""
+    cases = [b"\x0f\xae\xf8"]
+    for op in range(256):
+        for reg in range(8):
+            for mod in (0b11, rng.randrange(3)):
+                modrm = mod << 6 | reg << 3 | rng.randrange(8)
+                for pp in range(4):
+                    for l in range(2):
+                        for vvvv in (15, rng.randrange(16)):
+                            low = vvvv << 3 | l << 2 | pp
+                            cases.append(bytes([0xC5, rng.randrange(2) << 7 | low, op, modrm]))
+                            for opmap in (1, 2, 3):
+                                for w in range(2):
+                                    cases.append(bytes([0xC4, rng.randrange(8) << 5 | opmap, w << 7 | low, op, modrm]))
+                for pfx in (b"", b"\x66", b"\xf3", b"\xf0", b"\x66\xf3"):
+                    for rex in (b"", bytes([0x40 | rng.randrange(8)]), bytes([0x48 | rng.randrange(8)])):
+                        for escape in (b"", b"\x0f"):
+                            cases.append(pfx + rex + escape + bytes([op, modrm]))
+    return [(b + rng.randbytes(15 - len(b))).hex() for b in cases]
+
+
 def x64_corpus(so_path: Path, rng: random.Random) -> list[str]:
     """Random 15-byte inputs, then bit flips, random multi-bit flips and prefix injections of every
-    proved instruction. The seeds are sorted, so the corpus depends on `rng` alone."""
+    proved instruction, then `x64_form_cases`. The seeds are sorted, so the corpus depends on `rng` alone."""
     cases: list[str] = [rng.randbytes(15).hex() for _ in range(60000)]
 
     dump = subprocess.run([str(BIN_X64), "dump-insns", str(so_path)], capture_output=True, text=True, check=True)
@@ -449,6 +526,7 @@ def x64_corpus(so_path: Path, rng: random.Random) -> list[str]:
             cases.append(bytes(m).hex())
         for pfx in (0x66, 0x67, 0xF0, 0xF2, 0xF3, 0xC4, 0xC5, 0x62, 0x2E, 0x64, 0x65, 0x40, 0x48, 0x4F):
             cases.append((bytes([pfx]) + padded)[:15].hex())
+    cases += x64_form_cases(rng)
     return list(dict.fromkeys(cases))
 
 
@@ -468,13 +546,10 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             _, slen, lean_asm = ln.split("\t", 2)
             accepted.append((bytes.fromhex(h), int(slen), lean_asm))
 
-    # Disassemble a large batch (all accepted up to 40,000, covering 100% of distinct mnemonics/shapes)
-    rng.shuffle(accepted)
-    checked = accepted[:40000]
-    dis = llvm_disasm_slots(llvm_objdump, "x86_64", [raw for raw, _, _ in checked], 16)
+    dis = llvm_disasm_slots(llvm_objdump, "x86_64", [raw for raw, _, _ in accepted], 16)
 
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64) if capstone is not None else None
-    forbidden_re = re.compile(r"\b(xmm|ymm|zmm|mm[0-7]|st\(|lock|rep|repz|repne|addr32|fs:|gs:|v[a-z]+[0-9])\b")
+    reached: set[str] = set()
 
     # Each entry: the bytes, Kraken's printed instruction, its reassembly source, `llvm-objdump`'s
     # disassembly of the bytes, and the target of a direct branch (`None` for any other instruction,
@@ -482,16 +557,16 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
     others: list[tuple[bytes, str, str, str, str, None]] = []
     branches: list[tuple[bytes, str, str, str, str, tuple[str, int]]] = []
     compared = skipped = 0
-    for idx, ((raw, llen, lean_asm), (olen, omnem, oops)) in enumerate(zip(checked, dis)):
+    for idx, ((raw, llen, lean_asm), (olen, omnem, oops)) in enumerate(zip(accepted, dis)):
         if omnem in ("<unknown>", "<missing>", ".byte", ".word", ".long"):
             raise AssertionError(f"x86-64 DecodeX64 accepted invalid encoding {raw[:llen].hex()} as `{lean_asm}`")
         if olen != llen:
             raise AssertionError(
                 f"x86-64 length mismatch on {raw[:max(llen, olen)].hex()}: Lean len={llen} (`{lean_asm}`), llvm-objdump len={olen} (`{omnem} {oops}`)"
             )
-        # `rep movsb`, `rep movsl` and `rep movsq` are the one `rep` form the decoder accepts.
-        rep_movs = omnem == "rep" and re.fullmatch(r"movs[blq]\b.*", oops) is not None
-        if not rep_movs and forbidden_re.search(f"{omnem} {oops}"):
+        name = f"lock {oops.split()[0]}" if omnem == "lock" else omnem
+        reached.add(name)
+        if not x64_allowed(raw, omnem, oops):
             raise AssertionError(f"x86-64 DecodeX64 accepted forbidden instruction `{omnem} {oops}` ({raw[:llen].hex()})")
         cins = None
         if md is not None:
@@ -520,14 +595,18 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
                 continue
         elif lm.startswith("j") or lm in ("call", "callq"):
             skipped += 1
-        others.append((raw[:llen], lean_asm, lean_asm, omnem, oops, None))
+        # Without `{vex3}`, clang exchanges the sources of a commutative instruction for a shorter encoding.
+        src = f"{{vex3}} {lean_asm}" if raw[0] in (0xC4, 0xC5) else lean_asm
+        others.append((raw[:llen], lean_asm, src, omnem, oops, None))
+    missing = (X64_VEX | X64_REACHED | {f"lock {m}" for m in X64_LOCK}) - reached
+    if missing:
+        raise AssertionError(f"x86-64 fuzz reached no accepted {sorted(missing)}")
     if compared == 0:
         raise AssertionError("x86-64 fuzz compared no branch or RIP-relative target")
 
-    # Reassemble 10,000 accepted instructions without a direct target, RIP-relative ones included,
-    # from Kraken's printed AST via clang and compare disassembly; reassemble every direct branch at
-    # its decoded offset and compare its mnemonic (its condition) and target.
-    sample = others[:10000] + branches
+    # Reassemble every accepted instruction without a direct target, RIP-relative ones included, from
+    # Kraken's printed AST via clang and compare disassembly; reassemble every direct branch at its decoded offset and compare its mnemonic (its condition) and target.
+    sample = others + branches
     with tempfile.TemporaryDirectory() as td:
         d = Path(td)
         asm_src = [".text"]
@@ -539,11 +618,11 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
         subprocess.run([clang, "--target=x86_64-unknown-linux-musl", "-c", str(d / "reasm.s"), "-o", str(d / "reasm.o")], check=True)
         ro = subprocess.run([llvm_objdump, "-d", "--triple=x86_64-unknown-linux-gnu", "--x86-asm-syntax=att", str(d / "reasm.o")], capture_output=True, text=True, check=True)
 
-    reasm_dis: dict[int, tuple[int, str, str]] = {}
+    reasm_dis: dict[int, tuple[int, bytes, str, str]] = {}
     cur = -1
     sym_re = re.compile(r"^[0-9a-fA-F]+\s+<slot_(\d+)>:")
-    ins_re = re.compile(r"^\s*([0-9a-fA-F]+):\s+(?:[0-9a-fA-F]{2}\s+)+\s*(.*)$")
-    for line in ro.stdout.splitlines():
+    ins_re = re.compile(r"^\s*([0-9a-fA-F]+):\s+((?:[0-9a-fA-F]{2}\s+)+)\s*(.*)$")
+    for line in join_lock(ro.stdout.splitlines()):
         ms = sym_re.match(line)
         if ms:
             cur = int(ms.group(1))
@@ -551,14 +630,14 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
         if cur >= 0 and cur not in reasm_dis:
             mi = ins_re.match(line)
             if mi:
-                asm = mi.group(2).split("#")[0].strip()
+                asm = mi.group(3).split("#")[0].strip()
                 parts = asm.split(None, 1)
                 ops = re.sub(r"\s+", " ", parts[1]).strip() if len(parts) > 1 else ""
-                reasm_dis[cur] = (int(mi.group(1), 16), parts[0].lower(), ops)
+                reasm_dis[cur] = (int(mi.group(1), 16), bytes.fromhex(mi.group(2)), parts[0].lower(), ops)
 
     assert len(reasm_dis) == len(sample), f"reasm count mismatch: {len(reasm_dis)} != {len(sample)}"
     for i, (raw, lean_asm, _, omnem, oops, t) in enumerate(sample):
-        raddr, rmnem, rops = reasm_dis[i]
+        raddr, rraw, rmnem, rops = reasm_dis[i]
         if t is not None:
             if x64_branch_mismatch(omnem, t, rmnem, rops, raddr):
                 raise AssertionError(
@@ -568,10 +647,18 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             raise AssertionError(
                 f"x86-64 semantic round-trip mismatch on {raw.hex()}: Lean=`{lean_asm}`, orig=`{omnem} {oops}`, reasm=`{rmnem} {rops}`"
             )
+        if md is not None and raw[0] in (0xC4, 0xC5):
+            # Capstone prints the SIB index `riz`, which is zero, as `norm_x64_att` says.
+            c1, c2 = (
+                [(c.mnemonic, re.sub(r" \+ riz(\*\d)?|riz(\*\d)? \+ ", "", c.op_str)) for c in md.disasm(b, 0)]
+                for b in (raw, rraw)
+            )
+            if c1 != c2:
+                raise AssertionError(f"x86-64 Capstone round-trip mismatch on {raw.hex()}: Lean=`{lean_asm}`, {c1}, {c2}")
     cs_note = " + Capstone" if md is not None else ""
     print(
         f"  PASS [fuzz]  x86_64: {len(cases)} inputs (corpus sha256 {corpus_digest(cases)}) -> {len(accepted)} accepted; "
-        f"verified {len(checked)} against llvm-objdump{cs_note} (0 invalid, 0 len mismatch, "
+        f"verified against llvm-objdump{cs_note} (0 invalid, 0 len mismatch, "
         f"{len(sample) - len(branches)} clang round-trips, {len(branches)} branch mnemonics and targets)"
     )
     print(
@@ -703,7 +790,7 @@ def assemble_arm_words(clang: str, llvm_objcopy: str, srcs: list[str]) -> list[i
     return [int.from_bytes(out_bytes[4 * i : 4 * i + 4], "little") for i in range(len(srcs))]
 
 
-def self_test(clang: str, llvm_objcopy: str) -> None:
+def self_test(clang: str, llvm_objdump: str, llvm_objcopy: str) -> None:
     """Planted decoder bugs that the comparisons above must catch, beside their correct forms."""
     # A matcher that accepts `add x0, x1, #5` for `add x2, x1, #5` at a site without `allowExt`.
     assert not sweep_excused("aarch64", "own", "add", "add")
@@ -718,7 +805,18 @@ def self_test(clang: str, llvm_objcopy: str) -> None:
     pc = 0x100000
     srcs = [arm_branch_source(m, f"x0, #{pc + 8}", 8) for m in ("cbnz", "cbz")]
     assert assemble_arm_words(clang, llvm_objcopy, srcs) == [0xB5000040, 0xB4000040], srcs
-    print("  PASS [self-test] planted mnemonic, condition and allowExt mismatches are caught")
+    # A decoder that accepts `movups`, `pxor`, `movsd`, `movq` to MMX, `fldz`, `fnstcw`, `ldmxcsr`, `vaddps`, `vzeroall`,
+    # the EVEX `vmovups`, `lock addq`, `rep stosq`, `repne scasb`, a load from `%fs` or an `addr32` load.
+    bad = ["0f1007", "660fefc0", "f20f1007", "0f6f07", "d9ee", "d93f", "0fae17", "c5f458c2", "c5fc77", "62f17c481007"]
+    bad += ["f0480107", "f348ab", "f2ae", "64488b042500000000", "67488b07"]
+    good = ["c5f877", "c4e27d32c0", "f0480fb10b", "f348a5", "f30fbcc0", "488b07"]
+    slots = [bytes.fromhex(h) for h in bad + good]
+    verdicts = [
+        x64_allowed(raw, mnem, ops)
+        for raw, (_, mnem, ops) in zip(slots, llvm_disasm_slots(llvm_objdump, "x86_64", slots, 16))
+    ]
+    assert verdicts == [False] * len(bad) + [True] * len(good), verdicts
+    print("  PASS [self-test] planted mnemonic, condition, allowExt and unsupported-form mismatches are caught")
 
 
 def main() -> int:
@@ -744,7 +842,7 @@ def main() -> int:
             f"Running independent decoder differential fuzzing & 6,989-instruction sweep "
             f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
         )
-        self_test(clang, llvm_objcopy)
+        self_test(clang, llvm_objdump, llvm_objcopy)
         run_sweep_check("x86_64", BIN_X64, x64_so, llvm_objdump)
         run_sweep_check("aarch64", BIN_ARM, arm_so, llvm_objdump)
         run_x64_diff_fuzz(clang, llvm_objdump, llvm_objcopy, x64_so)

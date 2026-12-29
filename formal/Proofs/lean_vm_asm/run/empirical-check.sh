@@ -30,7 +30,7 @@ export RAYON_NUM_THREADS=${RAYON_NUM_THREADS:-2}
 
 CHECK_OUT="$tmp/fixtures-run" "$here/check.sh"
 (cd "$formal" && python3 -I lake-build.py --jobs 2 Proofs/lean_vm_asm \
-  check-linked-elf-vm-x64 Bridge.VmAsm.Statement.Arm VmAsm.Witness.X64.Linear)
+  check-linked-elf-vm-x64 Bridge.VmAsm.Statement.Arm Elf.X64.Linear)
 if [[ -z $elf ]]; then
   (cd "$bindings" && cargo build --release -p lean-pq-native)
   elf=$bindings/target/release/liblean_pq_native.so

@@ -94,9 +94,10 @@ def NatTree.ofListAux : Nat → List Nat → NatTree
     let (evens, odds) := splitEvenOdd xs
     .node (ofListAux fuel evens) (ofListAux fuel odds)
 
-/-- Build a `NatTree` supporting up to `2^16` directives. -/
+/-- Build a `NatTree` supporting up to `2^20` directives, the bound that `X64ElfLayout.structuralOk` checks and
+`structuralOk_of_linear` uses. -/
 def NatTree.ofList (xs : List Nat) : NatTree :=
-  NatTree.ofListAux 16 xs
+  NatTree.ofListAux 20 xs
 
 /-- Whether a directive's size is the layout's (`.instr`, `.align` and `.nop`), not its own. -/
 def sizedByLayout {Instr Const : Type} : Directive Instr Const → Bool

@@ -201,11 +201,11 @@ private theorem get_ofListAux (fuel : Nat) (xs : List Nat) (n v : Nat)
 
 /-- The layout's size of the flattened directive `i` is its entry of `flattenDirSizes`. -/
 private theorem flatLayout_instrSize (spec : X64ElfSpec) (lay : X64ElfLayout)
-    (hb : (flattenDirSizes (lay.sortedSections spec)).length ≤ 65536) (i : Nat)
+    (hb : (flattenDirSizes (lay.sortedSections spec)).length ≤ 1048576) (i : Nat)
     (h : i < (flattenDirSizes (lay.sortedSections spec)).length) :
     (lay.flatLayout spec).instrSize i = max 1 (flattenDirSizes (lay.sortedSections spec))[i] ∧
       (lay.flatLayout spec).alignSize i = max 1 (flattenDirSizes (lay.sortedSections spec))[i] := by
-  have hg := get_ofListAux 16 _ i _ (List.getElem?_eq_getElem h) (by omega)
+  have hg := get_ofListAux 20 _ i _ (List.getElem?_eq_getElem h) (by omega)
   exact ⟨congrArg (max 1) hg, congrArg (max 1) hg⟩
 
 /-- The same structural certificate as the linker check, without executing radix lookups. -/
@@ -213,7 +213,7 @@ public theorem structuralOk_of_linear (spec : X64ElfSpec) (lay : X64ElfLayout)
     (hc : lay.codeAddrs.length = spec.codeFns.length)
     (hi : lay.instrSizes.length = spec.codeFns.length)
     (hr : lay.rodataAddrs.length = spec.rodataSecs.length)
-    (hb : (flattenDirSizes (lay.sortedSections spec)).length ≤ 65536)
+    (hb : (flattenDirSizes (lay.sortedSections spec)).length ≤ 1048576)
     (hs : linearSecsOk (lay.sortedSections spec) = true)
     (hn : allDistinct ((progLabels (lay.flatProg spec)).map labelKey) = true) :
     lay.structuralOk spec = true := by

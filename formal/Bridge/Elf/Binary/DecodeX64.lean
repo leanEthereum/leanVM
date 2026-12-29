@@ -15,7 +15,12 @@ Decodes raw linked x86-64 machine-code bytes directly into Kraken's `Instr` AST
   `sphincs_verify_bool`, `sphincs_verify_checked`, `memcpy`, `memset`, `keccak_f`,
   `Hasher::update`, and `Hasher::finalize`, plus multi-byte alignment NOPs (`0x90`,
   `0x66 0x90`, `0x0F 0x1F`, `0x66 [0x2E] 0x0F 0x1F`).
-- Explicitly rejects VEX/EVEX/SSE/AVX/x87/address-size-override (`0x67`)/unknown encodings.
+- Decodes further scalar forms: `lock`, `xchg` with memory, `div`, `ud2`, `pause`, `sfence`, `tzcnt`,
+  `lzcnt`, `popcnt`, `bsr`, `bt` with an immediate, `movslq` and 16-bit forms.
+- Decodes the VEX-encoded BMI1, BMI2, AVX, AVX2 and VPCLMULQDQ forms that `decodeVexBmi` and
+  `decodeVexAvx` list.
+- Explicitly rejects every other VEX form, EVEX, legacy SSE, x87, address-size-override (`0x67`)
+  and unknown encodings.
   Rejecting `0x67` and requiring exact RIP-relative memory forms for `@GOTPCREL` operands
   automatically rejects linker `GOTPCRELX` relaxations (`movq@GOTPCREL -> leaq`,
   `callq *@GOTPCREL -> addr32 call`).
@@ -187,6 +192,365 @@ def decodeModRM (w : Width) (rex : Rex) (bs : ByteArray) (off : Nat) : Except St
       | _ => readS32 bs pos
     return { regField := regFull, rm := .mem { base := some (.reg br), idx := none, disp := .int64 disp }, nextOff := pos2 }
 
+/-- A decoded VEX prefix (`0xC5` with one byte, `0xC4` with two): the ModRM extensions `r`, `x`, `b`,
+the opcode map (`1`: `0x0F`, `2`: `0x0F 0x38`, `3`: `0x0F 0x3A`), `W`, the register `vvvv` names
+(uncomplemented), `L` (256 bits) and `pp` (`0`: none, `1`: `0x66`, `2`: `0xF3`, `3`: `0xF2`). -/
+structure Vex where
+  r    : Bool
+  x    : Bool
+  b    : Bool
+  map  : Nat
+  w    : Bool
+  vvvv : Nat
+  l    : Bool
+  pp   : Nat
+
+/-- Parse a VEX prefix at `off`, returning it and the offset of its opcode byte. -/
+def parseVex (bs : ByteArray) (off : Nat) : Option (Vex × Nat) :=
+  match readU8 bs off, readU8 bs (off + 1), readU8 bs (off + 2) with
+  | some 0xC5, some b1, _ =>
+    let n := b1.toNat
+    some ({ r := (n &&& 0x80) == 0, x := false, b := false, map := 1, w := false,
+            vvvv := 15 - ((n >>> 3) &&& 15), l := (n &&& 4) != 0, pp := n &&& 3 }, off + 2)
+  | some 0xC4, some b1, some b2 =>
+    let n1 := b1.toNat
+    let n2 := b2.toNat
+    some ({ r := (n1 &&& 0x80) == 0, x := (n1 &&& 0x40) == 0, b := (n1 &&& 0x20) == 0,
+            map := n1 &&& 0x1F, w := (n2 &&& 0x80) != 0, vvvv := 15 - ((n2 >>> 3) &&& 15),
+            l := (n2 &&& 4) != 0, pp := n2 &&& 3 }, off + 3)
+  | _, _, _ => none
+
+/-- The ModRM operand of a VEX instruction: the `reg` field, the `r/m` field's register index
+(`.inl`) or memory address (`.inr`), and the offset after it. -/
+structure VexModRM where
+  reg     : Nat
+  rm      : Nat ⊕ AddrExpr
+  nextOff : Nat
+
+/-- Decode the ModRM byte (with SIB and displacement) of a VEX instruction at `off`. -/
+def decodeVexModRM (v : Vex) (bs : ByteArray) (off : Nat) : Except String VexModRM := do
+  let m ← decodeModRM .W64 { present := true, w := v.w, r := v.r, x := v.x, b := v.b } bs off
+  match m.rm with
+  | .mem a => pure { reg := m.regField, rm := .inr a, nextOff := m.nextOff }
+  | .reg _ =>
+    let some byte := readU8 bs off | throw s!"truncated ModRM byte at offset {off}"
+    pure { reg := m.regField, rm := .inl ((if v.b then 8 else 0) + (byte.toNat &&& 7)),
+           nextOff := m.nextOff }
+
+/-- A general-purpose register operand of a VEX instruction, of width `w`, by its index (`0..15`). -/
+def vexGpReg (w : Width) (n : Nat) : Except String (Reg w) :=
+  match decodeReg w true n with
+  | some r => pure r
+  | none => throw s!"invalid register index {n}"
+
+/-- The `r/m` operand of a VEX instruction as a general-purpose register or memory of width `w`. -/
+def vexGpRm (w : Width) (m : VexModRM) : Except String (RegOrMem w) :=
+  match m.rm with
+  | .inl n => return .reg (← vexGpReg w n)
+  | .inr a => pure (.mem a)
+
+/-- Decode a VEX-encoded BMI1 or BMI2 instruction (`andn`, `blsr`, `bzhi`, `shlx`, `shrx`, `mulx`,
+`pdep`, `rorx`) whose opcode byte is at `pos`, at `off`; `none` if `v` and the opcode name none of
+them. Each takes `L = 0`; `W` selects 64 bits. -/
+def decodeVexBmi (v : Vex) (bs : ByteArray) (off pos : Nat) : Except String (Option (Instr × Nat)) := do
+  let some opByte := readU8 bs pos | throw "truncated VEX opcode"
+  let op := opByte.toNat
+  let isBmi :=
+    (v.map == 2 && ((v.pp == 0 && (op == 0xF2 || op == 0xF3 || op == 0xF5)) ||
+      (op == 0xF7 && (v.pp == 1 || v.pp == 3)) || (v.pp == 3 && (op == 0xF6 || op == 0xF5)))) ||
+    (v.map == 3 && v.pp == 3 && op == 0xF0)
+  if !isBmi then return none
+  if v.l then throw "VEX.L = 1 in a BMI instruction"
+  let w : Width := if v.w then .W64 else .W32
+  let m ← decodeVexModRM v bs (pos + 1)
+  let rm ← vexGpRm w m
+  let d ← vexGpReg w m.reg
+  let s ← vexGpReg w v.vvvv
+  let done (o : Operation w) := some (Instr.regular .W64 w o, m.nextOff - off)
+  if v.map == 3 then
+    if v.vvvv != 0 then throw "VEX.vvvv in rorx"
+    let (imm, next) ← readImmU8 bs m.nextOff
+    return some (.regular .W64 w (.rorx d rm (.int64 imm)), next - off)
+  match v.pp, op with
+  | 0, 0xF2 => return done (.andn d s rm)
+  | 0, 0xF3 =>
+    if (m.reg &&& 7) != 1 then throw s!"unsupported VEX 0F38 F3 /{m.reg &&& 7}"
+    return done (.blsr s rm)
+  | 0, 0xF5 => return done (.bzhi d rm s)
+  | 1, 0xF7 => return done (.shlx d rm s)
+  | 3, 0xF7 => return done (.shrx d rm s)
+  | 3, 0xF6 => return done (.mulx d s rm)
+  | 3, 0xF5 => return done (.pdep d s rm)
+  | _, _ => throw s!"unsupported VEX BMI opcode {hexNat op}"
+
+/-- The vector register of a 4-bit index (`0..15`; the decoder forms no other index). -/
+def regMmOf (n : Nat) : RegMm :=
+  match n with
+  | 0  => .mm0  | 1  => .mm1  | 2  => .mm2  | 3  => .mm3
+  | 4  => .mm4  | 5  => .mm5  | 6  => .mm6  | 7  => .mm7
+  | 8  => .mm8  | 9  => .mm9  | 10 => .mm10 | 11 => .mm11
+  | 12 => .mm12 | 13 => .mm13 | 14 => .mm14 | _  => .mm15
+
+/-- The vector register of width `w` and index `n`. -/
+def avxRegOf : (w : AvxWidth) → Nat → AvxReg w
+  | .W128, n => .xmm (regMmOf n)
+  | .W256, n => .ymm (regMmOf n)
+  | .W512, n => .zmm (regMmOf n)
+
+/-- Decode a VEX-encoded AVX, AVX2 or VPCLMULQDQ instruction whose opcode byte is at `pos`, at `off`;
+a form that no case lists is rejected. `L` gives the width (128 or 256
+bits) unless the form fixes it, and `W` is `0` unless it selects the lane or register width.
+Operands: `D` the ModRM `reg` field, `V` the register `vvvv` names, `R` the `r/m` field, in
+Kraken's order (destination first). -/
+def decodeVexAvx (v : Vex) (bs : ByteArray) (off pos : Nat) : Except String (Instr × Nat) := do
+  let some opByte := readU8 bs pos | throw "truncated VEX opcode"
+  let op := opByte.toNat
+  let w : AvxWidth := if v.l then .W256 else .W128
+  let unsupported {α : Type} : Except String α :=
+    throw s!"unsupported VEX instruction (map {v.map}, pp {v.pp}, opcode {hexNat op}, L {v.l}, W {v.w})"
+  -- VZEROUPPER (0F 77, no ModRM)
+  if v.map == 1 && v.pp == 0 && op == 0x77 then
+    if v.l || v.w || v.vvvv != 0 then unsupported
+    return (.avx .W64 .W128 .vzeroupper, pos + 1 - off)
+  let m ← decodeVexModRM v bs (pos + 1)
+  let D (w : AvxWidth) : AvxReg w := avxRegOf w m.reg
+  let V (w : AvxWidth) : AvxReg w := avxRegOf w v.vvvv
+  let R (w : AvxWidth) : AvxRegOrMem w := match m.rm with
+    | .inl n => .avx (avxRegOf w n)
+    | .inr a => .mem a
+  let isReg := match m.rm with | .inl _ => true | .inr _ => false
+  let done (w : AvxWidth) (o : AvxOperation w) : Except String (Instr × Nat) :=
+    pure (.avx .W64 w o, m.nextOff - off)
+  let imm8 : Except String (ConstExpr × Nat) := do
+    let (i, p) ← readImmU8 bs m.nextOff
+    pure (.int64 i, p)
+  let doneImm (w : AvxWidth) (o : ConstExpr → AvxOperation w) : Except String (Instr × Nat) := do
+    let (i, p) ← imm8
+    pure (.avx .W64 w (o i), p - off)
+  -- The checks of `L`, `W` and an unused `vvvv` each form makes before it decodes
+  let need (l : Option Bool) (wBit : Bool) (usesV : Bool) : Except String Unit :=
+    if l.any (· != v.l) || v.w != wBit || (!usesV && v.vvvv != 0) then unsupported else pure ()
+  let laneW : Width := if v.w then .W64 else .W32
+  match v.map, v.pp, op with
+  -- Map 0F, no prefix
+  | 1, 0, 0x10 => need none false false; done w (.vmovups (.avx (D w)) (R w))
+  | 1, 0, 0x11 => need none false false; done w (.vmovups (R w) (.avx (D w)))
+  | 1, 0, 0x28 => need none false false; done w (.vmovaps (.avx (D w)) (R w))
+  | 1, 0, 0x29 => need none false false; done w (.vmovaps (R w) (.avx (D w)))
+  | 1, 0, 0x13 =>
+    need (some false) false false
+    let .inr a := m.rm | unsupported
+    done .W128 (.vmovlpsStore a (D .W128))
+  | 1, 0, 0x16 =>
+    need (some false) false true
+    if !isReg then unsupported
+    done .W128 (.vmovlhps (.avx (D .W128)) (.avx (V .W128)) (R .W128))
+  | 1, 0, 0x14 => need none false true; done w (.vunpcklp .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 0, 0x50 =>
+    need none false false
+    let .inl n := m.rm | unsupported
+    done w (.vmovmsk .W32 (← vexGpReg .W32 m.reg) (avxRegOf w n))
+  | 1, 0, 0x57 => need none false true; done w (.vxorp .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 0, 0xC6 => need none false true; doneImm w (.vshufp .W32 (.avx (D w)) (.avx (V w)) (R w))
+  -- Map 0F, 0x66
+  | 1, 1, 0x10 => need none false false; done w (.vmovupd (.avx (D w)) (R w))
+  | 1, 1, 0x11 => need none false false; done w (.vmovupd (R w) (.avx (D w)))
+  | 1, 1, 0x28 => need none false false; done w (.vmovapd (.avx (D w)) (R w))
+  | 1, 1, 0x29 => need none false false; done w (.vmovapd (R w) (.avx (D w)))
+  | 1, 1, 0x14 => need none false true; done w (.vunpcklp .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x15 => need none false true; done w (.vunpckhp .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x2E => need (some false) false false; done .W128 (.vucomisd (D .W128) (R .W128))
+  | 1, 1, 0x50 =>
+    need none false false
+    let .inl n := m.rm | unsupported
+    done w (.vmovmsk .W64 (← vexGpReg .W32 m.reg) (avxRegOf w n))
+  | 1, 1, 0x54 => need none false true; done w (.vandp .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x57 => need none false true; done w (.vxorp .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x5C => need none false true; done w (.vsubpd (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x60 => need none false true; done w (.vpunpckl .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x61 => need none false true; done w (.vpunpckl .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x62 => need none false true; done w (.vpunpckl .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x63 => need none false true; done w (.vpackss .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x64 => need none false true; done w (.vpcmpgt .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x68 => need none false true; done w (.vpunpckh .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x69 => need none false true; done w (.vpunpckh .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x6A => need none false true; done w (.vpunpckh .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x6B => need none false true; done w (.vpackss .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x6C => need none false true; done w (.vpunpckl .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x6D => need none false true; done w (.vpunpckh .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x6E =>
+    need (some false) v.w false
+    done .W128 (.vmovIn laneW (D .W128) (← vexGpRm laneW m))
+  | 1, 1, 0x6F => need none false false; done w (.vmovdqa (.avx (D w)) (R w))
+  | 1, 1, 0x70 => need none false false; doneImm w (.vpshufd (.avx (D w)) (R w))
+  | 1, 1, 0x71 | 1, 1, 0x72 | 1, 1, 0x73 =>
+    need none false true
+    let .inl n := m.rm | unsupported
+    let src : AvxRegOrMem w := .avx (avxRegOf w n)
+    let dst : AvxRegOrMem w := .avx (V w)
+    let shift (o : AvxShiftCount → AvxOperation w) := doneImm w fun i => o (.imm8 i)
+    match op, m.reg &&& 7 with
+    | 0x71, 2 => shift (.vpsrl .W16 dst src)
+    | 0x71, 6 => shift (.vpsll .W16 dst src)
+    | 0x72, 2 => shift (.vpsrl .W32 dst src)
+    | 0x72, 4 => shift (.vpsra .W32 dst src)
+    | 0x72, 6 => shift (.vpsll .W32 dst src)
+    | 0x73, 2 => shift (.vpsrl .W64 dst src)
+    | 0x73, 3 => doneImm w (.vpsrldq dst src)
+    | 0x73, 6 => shift (.vpsll .W64 dst src)
+    | _, _ => unsupported
+  | 1, 1, 0x74 => need none false true; done w (.vpcmpeq .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x75 => need none false true; done w (.vpcmpeq .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x76 => need none false true; done w (.vpcmpeq .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0x7E =>
+    need (some false) v.w false
+    done .W128 (.vmovOut laneW (← vexGpRm laneW m) (D .W128))
+  | 1, 1, 0x7F => need none false false; done w (.vmovdqa (R w) (.avx (D w)))
+  | 1, 1, 0xC6 => need none false true; doneImm w (.vshufp .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xD4 => need none false true; done w (.vpadd .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xD6 =>
+    need (some false) false false
+    match m.rm with
+    | .inl n => done .W128 (.vmovq (avxRegOf .W128 n) (D .W128))
+    | .inr a => done .W128 (.vmovOut .W64 (.mem a) (D .W128))
+  | 1, 1, 0xD7 =>
+    need none false false
+    let .inl n := m.rm | unsupported
+    done w (.vmovmsk .W8 (← vexGpReg .W32 m.reg) (avxRegOf w n))
+  | 1, 1, 0xDA => need none false true; done w (.vpminu .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xDB => need none false true; done w (.vpand (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xDE => need none false true; done w (.vpmaxu .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xDF => need none false true; done w (.vpandn (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xE7 =>
+    need none false false
+    if isReg then unsupported
+    done w (.vmovntdq (R w) (.avx (D w)))
+  | 1, 1, 0xEB => need none false true; done w (.vpor (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xEF => need none false true; done w (.vpxor (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xF4 => need none false true; done w (.vpmuludq (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xF6 => need none false true; done w (.vpsadbw (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xFB => need none false true; done w (.vpsub .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xFC => need none false true; done w (.vpadd .W8 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xFD => need none false true; done w (.vpadd .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 1, 1, 0xFE => need none false true; done w (.vpadd .W32 (.avx (D w)) (.avx (V w)) (R w))
+  -- Map 0F, 0xF3
+  | 1, 2, 0x10 =>
+    need (some false) false false
+    let .inr a := m.rm | unsupported
+    done .W128 (.vmovsLoad .W32 (D .W128) a)
+  | 1, 2, 0x6F => need none false false; done w (.vmovdqu (.avx (D w)) (R w))
+  | 1, 2, 0x7E =>
+    need (some false) false false
+    match m.rm with
+    | .inl n => done .W128 (.vmovq (D .W128) (avxRegOf .W128 n))
+    | .inr a => done .W128 (.vmovIn .W64 (D .W128) (.mem a))
+  | 1, 2, 0x7F => need none false false; done w (.vmovdqu (R w) (.avx (D w)))
+  -- Map 0F, 0xF2
+  | 1, 3, 0x10 =>
+    need (some false) false false
+    let .inr a := m.rm | unsupported
+    done .W128 (.vmovsLoad .W64 (D .W128) a)
+  | 1, 3, 0x11 =>
+    need (some false) false false
+    let .inr a := m.rm | unsupported
+    done .W128 (.vmovsStore .W64 a (D .W128))
+  | 1, 3, 0x12 => need (some false) false false; done .W128 (.vmovddup (.avx (D .W128)) (R .W128))
+  | 1, 3, 0x2C =>
+    need (some false) v.w false
+    done .W128 (.vcvttsd2si laneW (← vexGpReg laneW m.reg) (R .W128))
+  | 1, 3, 0x58 => need (some false) false true; done .W128 (.vaddsd (D .W128) (V .W128) (R .W128))
+  | 1, 3, 0x59 => need (some false) false true; done .W128 (.vmulsd (D .W128) (V .W128) (R .W128))
+  | 1, 3, 0x5C => need (some false) false true; done .W128 (.vsubsd (D .W128) (V .W128) (R .W128))
+  | 1, 3, 0x5E => need (some false) false true; done .W128 (.vdivsd (D .W128) (V .W128) (R .W128))
+  -- Map 0F38, 0x66
+  | 2, 1, 0x00 => need none false true; done w (.vpshufb (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x17 => need none false false; done w (.vptest (.avx (D w)) (R w))
+  | 2, 1, 0x19 => need (some true) false false; done .W256 (.vbroadcastsd (.avx (D .W256)) (R .W128))
+  | 2, 1, 0x25 =>
+    need (some true) false false
+    done .W256 (.vpmovsx .W32 .W64 (sw := .W128) (D .W256) (R .W128))
+  | 2, 1, 0x29 => need none false true; done w (.vpcmpeq .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x2B => need none false true; done w (.vpackus .W16 (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x30 =>
+    need (some false) false false
+    done .W128 (.vpmovzx .W8 .W16 (sw := .W128) (D .W128) (R .W128))
+  -- VPMOVZXBQ ymm1, xmm2 (Intel SDM, PMOVZX: VEX.256.66.0F38.WIG 32 /r), from a register, with W = 0 only
+  | 2, 1, 0x32 =>
+    need (some true) false false
+    if !isReg then unsupported
+    done .W256 (.vpmovzx .W8 .W64 (sw := .W128) (D .W256) (R .W128))
+  | 2, 1, 0x35 =>
+    need (some true) false false
+    done .W256 (.vpmovzx .W32 .W64 (sw := .W128) (D .W256) (R .W128))
+  | 2, 1, 0x36 => need (some true) false true; done .W256 (.vpermd (.avx (D .W256)) (.avx (V .W256)) (R .W256))
+  | 2, 1, 0x37 => need none false true; done w (.vpcmpgt .W64 (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x3F => need none false true; done w (.vpmaxu .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x40 => need none false true; done w (.vpmull .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x41 => need (some false) false false; done .W128 (.vphminposuw (.avx (D .W128)) (R .W128))
+  | 2, 1, 0x45 => need none v.w true; done w (.vpsrlv laneW (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x47 => need none v.w true; done w (.vpsllv laneW (.avx (D w)) (.avx (V w)) (R w))
+  | 2, 1, 0x58 => need none false false; done w (.vpbroadcast .W32 (.avx (D w)) (R .W128))
+  | 2, 1, 0x59 => need none false false; done w (.vpbroadcast .W64 (.avx (D w)) (R .W128))
+  | 2, 1, 0x5A =>
+    need (some true) false false
+    if isReg then unsupported
+    done .W256 (.vbroadcasti128 (.avx (D .W256)) (R .W128))
+  | 2, 1, 0x78 => need none false false; done w (.vpbroadcast .W8 (.avx (D w)) (R .W128))
+  | 2, 1, 0x79 => need none false false; done w (.vpbroadcast .W16 (.avx (D w)) (R .W128))
+  | 2, 1, 0x8C =>
+    need none v.w true
+    let .inr a := m.rm | unsupported
+    done w (.vpmaskmovLoad laneW (D w) (V w) a)
+  -- Map 0F3A, 0x66
+  | 3, 1, 0x00 => need (some true) true false; doneImm .W256 (.vpermq (.avx (D .W256)) (R .W256))
+  | 3, 1, 0x01 => need (some true) true false; doneImm .W256 (.vpermpd (.avx (D .W256)) (R .W256))
+  | 3, 1, 0x02 => need none false true; doneImm w (.vpblend .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 3, 1, 0x06 =>
+    need (some true) false true
+    doneImm .W256 (.vperm2f128 (.avx (D .W256)) (.avx (V .W256)) (R .W256))
+  | 3, 1, 0x0B =>
+    need (some false) false true
+    doneImm .W128 (.vroundsd (D .W128) (V .W128) (R .W128))
+  | 3, 1, 0x0C => need none false true; doneImm w (.vblendp .W32 (.avx (D w)) (.avx (V w)) (R w))
+  | 3, 1, 0x0F => need none false true; doneImm w (.vpalignr (.avx (D w)) (.avx (V w)) (R w))
+  | 3, 1, 0x14 =>
+    need (some false) false false
+    let dst : RegOrMem (if isReg then .W32 else .W8) ← vexGpRm _ m
+    doneImm .W128 (.vpextr .W8 dst (D .W128))
+  | 3, 1, 0x16 =>
+    need (some false) v.w false
+    doneImm .W128 (.vpextr laneW (← vexGpRm laneW m) (D .W128))
+  | 3, 1, 0x17 =>
+    need (some false) false false
+    doneImm .W128 (.vextractps (← vexGpRm .W32 m) (D .W128))
+  | 3, 1, 0x18 =>
+    need (some true) false true
+    doneImm .W256 (.vinsertf128 (.avx (D .W256)) (.avx (V .W256)) (R .W128))
+  | 3, 1, 0x19 =>
+    need (some true) false false
+    doneImm .W256 (.vextractf128 (R .W128) (.avx (D .W256)))
+  | 3, 1, 0x22 =>
+    need (some false) v.w true
+    doneImm .W128 (.vpinsr laneW (D .W128) (V .W128) (← vexGpRm laneW m))
+  | 3, 1, 0x38 =>
+    need (some true) false true
+    doneImm .W256 (.vinserti128 (.avx (D .W256)) (.avx (V .W256)) (R .W128))
+  | 3, 1, 0x39 =>
+    need (some true) false false
+    doneImm .W256 (.vextracti128 (R .W128) (.avx (D .W256)))
+  | 3, 1, 0x44 => need none false true; doneImm w (.vpclmulqdq (.avx (D w)) (.avx (V w)) (R w))
+  | 3, 1, 0x46 =>
+    need (some true) false true
+    doneImm .W256 (.vperm2i128 (.avx (D .W256)) (.avx (V .W256)) (R .W256))
+  | 3, 1, 0x4B =>
+    need none false true
+    -- The fourth register is the immediate's high four bits; its low four must be zero.
+    let some ib := readU8 bs m.nextOff | throw "truncated VEX register immediate"
+    if ib.toNat &&& 15 != 0 then unsupported
+    pure (.avx .W64 w (.vblendvp .W64 (.avx (D w)) (.avx (V w)) (R w) (avxRegOf w (ib.toNat >>> 4))),
+      m.nextOff + 1 - off)
+  | _, _, _ => unsupported
+
 /-- Decode an ALU operation selector (`0..7`: `add, or, adc, sbb, and, sub, xor, cmp`). -/
 def mkAluOp {w : Width} (sel : Nat) (dst : RegOrMem w) (src : Operand w) : Option (Operation w) :=
   match sel with
@@ -255,72 +619,148 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
         | none => false
   targetLen > 0 && go off targetLen targetLen
 
-/-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
-Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes. Only the string moves allow `0xF3`, and only the documented NOP, 16-bit store and compare forms allow `0x66`. -/
-def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
+/-- The decoder of `decodeX64Instr`, without its check of a `ud2`'s form.
+Returns `(decodedInstr, byteLen)`. Rejects EVEX, legacy SSE, x87, `addr32` (`0x67`), unknown opcodes
+and the VEX forms `decodeVexBmi` and `decodeVexAvx` do not decode.
+The legacy prefixes it accepts are `0xF3` (the string moves, `pause`, `tzcnt`, `lzcnt`, `popcnt`),
+`0xF0` (`lock` `cmpxchg`, `xadd`, `inc`, `dec` to memory) and `0x66` (the NOPs and the listed 16-bit
+forms). `F3 0F BC/BD/B8` decode as TZCNT/LZCNT/POPCNT. On a CPU without BMI1/LZCNT, the bytes
+`F3 0F BC` and `F3 0F BD` execute as BSF and BSR, with other results. The decoding is the
+instruction's meaning only on a CPU with those features. -/
+def decodeX64InstrCore (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"x86-64 decode error at {hexNat pc} (off {off}): {msg}"
-  let some firstByte := readU8 bs off | err "unexpected EOF"
+  if readU8 bs off == none then err "unexpected EOF"
 
   -- Canonical NOP forms first (including 0x66/0x2E-prefixed multi-byte NOPs)
   if let some nopLen := tryDecodeNop bs off then
     return (.regular .W64 .W64 .nop, nopLen)
 
-  -- The operand-size-prefixed forms rustc emits for 16-bit stores and compares.
-  if firstByte.toNat == 0x66 then
-    let (rex, pos0) := parseRex bs (off + 1)
-    let some op16 := readU8 bs pos0 | err "truncated opcode after 0x66"
-    if op16 != 0x89 && op16 != 0xC7 && op16 != 0x39 && op16 != 0x3B && op16 != 0x83 then
-      err s!"disallowed prefix byte {hexNat 0x66}"
-    if rex.w then err "REX.W with the 0x66 prefix"
-    let m ← decodeModRM .W16 rex bs (pos0 + 1)
-    if op16 == 0x83 then
-      if (m.regField &&& 7) != 7 then err s!"unsupported 83 /{(m.regField &&& 7)} with 0x66"
-      let (imm, next) ← readS8 bs m.nextOff
-      return (.regular .W64 .W16 (.cmp m.rm (.imm (.int64 imm))), next - off)
-    if op16 == 0x39 || op16 == 0x3B then
-      let some r := decodeReg .W16 rex.present m.regField | err "invalid cmp16 register"
-      let cmp := if op16 == 0x39 then .cmp m.rm (.reg r) else .cmp (.reg r) (.regOrMem m.rm)
-      return (.regular .W64 .W16 cmp, m.nextOff - off)
-    let .mem _ := m.rm | err "register destination of the 16-bit mov"
-    if op16 == 0x89 then
-      let some src := decodeReg .W16 rex.present m.regField | err "invalid mov16 src"
-      return (.regular .W64 .W16 (.mov m.rm (.reg src)), m.nextOff - off)
-    else
-      if (m.regField &&& 7) != 0 then err s!"unsupported C7 /{(m.regField &&& 7)} with 0x66"
-      let some imm := readU16LE bs m.nextOff | err "truncated imm16"
-      let n := imm.toNat
-      let v : Int64 := if n ≥ 0x8000 then Int64.ofInt ((n : Int) - 0x10000) else Int64.ofNat n
-      return (.regular .W64 .W16 (.mov m.rm (.imm (.int64 v))), m.nextOff + 2 - off)
-
-  -- The `rep` string moves: REP (0xF3), an optional REX, then MOVSB (0xA4) or MOVSL/MOVSQ (0xA5)
-  if firstByte.toNat == 0xF3 then
-    let (rex, pos0) := parseRex bs (off + 1)
-    let some op := readU8 bs pos0 | err "truncated opcode after 0xF3"
-    if op != 0xA4 && op != 0xA5 then err s!"disallowed prefix byte {hexNat 0xF3}"
-    let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
-    return (.regular .W64 w (.movs true), pos0 + 1 - off)
-
-  -- Reject legacy prefixes we never allow in proved code (0x67 addr32, segment overrides, LOCK, REP but for the string moves, 0x66 non-NOP)
-  let fb := firstByte.toNat
+  -- Legacy prefixes: only `0x66`, `0xF3` (or `0x66 0xF3`, in this order) and `0xF0`, each at most once.
+  let (p66, pF3, pF0, posP) : Bool × Bool × Bool × Nat :=
+    match readU8 bs off, readU8 bs (off + 1) with
+    | some 0x66, some 0xF3 => (true, true, false, off + 2)
+    | some 0x66, _ => (true, false, false, off + 1)
+    | some 0xF3, _ => (false, true, false, off + 1)
+    | some 0xF0, _ => (false, false, true, off + 1)
+    | _, _ => (false, false, false, off)
+  -- Reject every other legacy prefix (0x67 addr32, segment overrides, 0xF2, a repeated prefix)
+  let some pb := readU8 bs posP | err "truncated instruction after its prefixes"
+  let fb := pb.toNat
   if fb == 0x67 || fb == 0x66 || fb == 0xF0 || fb == 0xF2 || fb == 0xF3 ||
      fb == 0x26 || fb == 0x2E || fb == 0x36 || fb == 0x3E || fb == 0x64 || fb == 0x65 then
     err s!"disallowed prefix byte {hexNat fb}"
-  -- Explicitly reject VEX (0xC4, 0xC5) and EVEX (0x62)
+  -- VEX (0xC4, 0xC5), without a legacy prefix: the BMI1 and BMI2 forms (`decodeVexBmi`) and the AVX,
+  -- AVX2 and VPCLMULQDQ forms (`decodeVexAvx`); reject EVEX (0x62)
+  if (fb == 0xC4 || fb == 0xC5) && posP == off then
+    let some (v, pos) := parseVex bs off | err "truncated VEX prefix"
+    match decodeVexBmi v bs off pos with
+    | .ok (some r) => return r
+    | .ok none =>
+      match decodeVexAvx v bs off pos with
+      | .ok r => return r
+      | .error e => err e
+    | .error e => err e
   if fb == 0xC4 || fb == 0xC5 || fb == 0x62 then
     err s!"VEX/EVEX SIMD prefix {hexNat fb} rejected"
 
-  let (rex, pos0) := parseRex bs off
-  let opW : Width := if rex.w then .W64 else .W32
+  let (rex, pos0) := parseRex bs posP
+  if p66 && rex.w then err "REX.W with the 0x66 prefix"
+  let opW : Width := if p66 then .W16 else if rex.w then .W64 else .W32
   let some opByte := readU8 bs pos0 | err "truncated opcode after REX"
   let op := opByte.toNat
   let pos1 := pos0 + 1
+  -- The byte after the opcode (`0` past the end), which only the prefixed forms read before decoding it
+  let next := ((readU8 bs pos1).map (·.toNat)).getD 0
+
+  -- 0xF3: the `rep` string moves (MOVSB 0xA4, MOVSL/MOVSQ 0xA5), PAUSE (0x90), and TZCNT (0x0F 0xBC),
+  -- LZCNT (0x0F 0xBD) and POPCNT (0x0F 0xB8), these three also of 16 bits with 0x66 before 0xF3.
+  if pF3 then
+    if !p66 && (op == 0xA4 || op == 0xA5) then
+      let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
+      return (.regular .W64 w (.movs true), pos1 - off)
+    if !p66 && !rex.present && op == 0x90 then
+      return (.regular .W64 .W64 .pause, pos1 - off)
+    if op == 0x0F && (next == 0xBC || next == 0xBD || next == 0xB8) then
+      let m ← decodeModRM opW rex bs (pos1 + 1)
+      let some dst := decodeReg opW rex.present m.regField | err "invalid tzcnt/lzcnt/popcnt dst"
+      let ins : Operation opW :=
+        if next == 0xBC then .tzcnt dst m.rm else if next == 0xBD then .lzcnt dst m.rm else .popcnt dst m.rm
+      return (.regular .W64 opW ins, m.nextOff - off)
+    err s!"disallowed prefix byte {hexNat 0xF3}"
+
+  -- 0xF0: LOCK CMPXCHG (0x0F 0xB1), LOCK XADD (0x0F 0xC1), LOCK INC and DEC (0xFF /0, /1), to memory
+  if pF0 then
+    let lockMem (w : Width) (lop : LockOp w) (m : DecodedModRM w) : Except String (Instr × Nat) :=
+      match m.rm with
+      | .mem a => pure (.regular .W64 w (.lock lop a), m.nextOff - off)
+      | .reg _ => err "register destination with the 0xF0 prefix"
+    if op == 0x0F && (next == 0xB1 || next == 0xC1) then
+      let m ← decodeModRM opW rex bs (pos1 + 1)
+      let some src := decodeReg opW rex.present m.regField | err "invalid lock cmpxchg/xadd src"
+      return (← lockMem opW (if next == 0xB1 then .cmpxchg src else .xadd src) m)
+    if op == 0xFF then
+      let m ← decodeModRM opW rex bs pos1
+      match m.regField &&& 7 with
+      | 0 => return (← lockMem opW .inc m)
+      | 1 => return (← lockMem opW .dec m)
+      | sel => err s!"unsupported FF /{sel} with 0xF0"
+    err s!"disallowed prefix byte {hexNat 0xF0}"
+
+  -- 0x66 alone: the accepted 16-bit forms, decoded below at width 16: MOV r/m16, r16 (0x89) and
+  -- MOV r/m16, imm16 (0xC7 /0), both to memory; CMP (0x39, 0x3B, 0x81 /7, 0x83 /7); XOR r/m16, imm8
+  -- (0x83 /6); TEST r/m16, r16 (0x85); AND r/m16, r16 (0x21); ADD r16, r/m16 (0x03); INC r/m16
+  -- (0xFF /0); DEC r16 (0xFF /1, a register only: Intel SDM, DEC r/m16); DIV r/m16 (0xF7 /6);
+  -- MOV r16, imm16 (0xB8..0xBF).
+  if p66 then
+    let sel := (next >>> 3) &&& 7
+    let isMem := next >>> 6 != 3
+    let ok :=
+      (op == 0x89 && isMem) || (op == 0xC7 && sel == 0 && isMem) || op == 0x39 || op == 0x3B ||
+      (op == 0x81 && sel == 7) || (op == 0x83 && (sel == 7 || sel == 6)) || op == 0x85 ||
+      op == 0x21 || op == 0x03 || (op == 0xFF && (sel == 0 || (sel == 1 && !isMem))) || (op == 0xF7 && sel == 6) ||
+      (0xB8 ≤ op && op ≤ 0xBF)
+    if !ok then err s!"unsupported opcode {hexNat op} with the 0x66 prefix"
+
+  -- The immediate of operand size (`iz`): 16 bits at width 16, else 32 bits, sign-extended.
+  let readImmZ (p : Nat) : Except String (Int64 × Nat) :=
+    if p66 then
+      match readU16LE bs p with
+      | some imm =>
+        let n := imm.toNat
+        pure (if n ≥ 0x8000 then Int64.ofInt ((n : Int) - 0x10000) else Int64.ofNat n, p + 2)
+      | none => err "truncated imm16"
+    else readS32 bs p
 
   -- Two-byte 0x0F escape
   if op == 0x0F then
     let some op2Byte := readU8 bs pos1 | err "truncated 0x0F second opcode byte"
     let op2 := op2Byte.toNat
     let pos2 := pos1 + 1
+
+    -- UD2 (0x0F 0x0B), bare: no legacy prefix and no REX (`pos0 = off`), so its length is 2.
+    if op2 == 0x0B then
+      if pos0 != off then err "prefixed ud2"
+      return (.regular .W64 .W64 .ud2, pos2 - off)
+
+    -- SFENCE (0x0F 0xAE 0xF8)
+    if op2 == 0xAE then
+      if rex.present || readU8 bs pos2 != some 0xF8 then err "unsupported 0x0F 0xAE form"
+      return (.regular .W64 .W64 (.fence .s), pos2 + 1 - off)
+
+    -- BSR r, r/m (0x0F 0xBD)
+    if op2 == 0xBD then
+      let m ← decodeModRM opW rex bs pos2
+      let some dst := decodeReg opW rex.present m.regField | err "invalid bsr dst"
+      return (.regular .W64 opW (.bsr dst m.rm), m.nextOff - off)
+
+    -- BT r, imm8 (0x0F 0xBA /4)
+    if op2 == 0xBA then
+      let m ← decodeModRM opW rex bs pos2
+      if (m.regField &&& 7) != 4 then err s!"unsupported 0F BA /{(m.regField &&& 7)}"
+      let .reg _ := m.rm | err "memory operand in bt imm8 unsupported"
+      let (imm, pos3) ← readImmU8 bs m.nextOff
+      return (.regular .W64 opW (.bt m.rm (.imm (.int64 imm))), pos3 - off)
 
     -- CMOVcc r, r/m (0x0F 0x40..0x4F)
     if 0x40 ≤ op2 && op2 ≤ 0x4F then
@@ -445,6 +885,21 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let some r := decodeReg64 regIdx | err "invalid pop reg"
     return (.regular .W64 .W64 (.pop (.reg (.low r .W64))), pos1 - off)
 
+  -- MOVSXD r64, r/m32 (REX.W 0x63; AT&T `movslq`)
+  if op == 0x63 then
+    if !rex.w then err "0x63 without REX.W"
+    let m ← decodeModRM .W32 rex bs pos1
+    let some dst := decodeReg .W64 rex.present m.regField | err "invalid movslq dst"
+    return (.regular .W64 .W64 (.movsx (.reg dst) m.rm), m.nextOff - off)
+
+  -- XCHG r/m, r (0x86 W8, 0x87 W16/W32/W64), with memory
+  if op == 0x86 || op == 0x87 then
+    let w : Width := if op == 0x86 then .W8 else opW
+    let m ← decodeModRM w rex bs pos1
+    let .mem _ := m.rm | err "register operands in xchg unsupported"
+    let some src := decodeReg w rex.present m.regField | err "invalid xchg reg"
+    return (.regular .W64 w (.xchg m.rm src), m.nextOff - off)
+
   -- PUSH sign-extended imm32 (0x68) / imm8 (0x6A)
   if op == 0x68 || op == 0x6A then
     let (imm, pos2) ← if op == 0x68 then readS32 bs pos1 else readS8 bs pos1
@@ -470,7 +925,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let w : Width := if op == 0x80 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
     let sel := m.regField &&& 7
-    let (imm, pos2) ← if op == 0x81 then readS32 bs m.nextOff else readS8 bs m.nextOff
+    let (imm, pos2) ← if op == 0x81 then readImmZ m.nextOff else readS8 bs m.nextOff
     let some ins := mkAluOp sel m.rm (.imm (.int64 imm)) | err "invalid grp1 sel"
     return (.regular .W64 w ins, pos2 - off)
 
@@ -520,7 +975,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if 0xB8 ≤ op && op ≤ 0xBF then
     let regIdx := (if rex.b then 8 else 0) + (op - 0xB8)
     let some dst := decodeReg opW rex.present regIdx | err "invalid mov r imm dst"
-    let (imm, pos2) ← if rex.w then readS64 bs pos1 else readS32 bs pos1
+    let (imm, pos2) ← if rex.w then readS64 bs pos1 else readImmZ pos1
     return (.regular .W64 opW (.mov (.reg dst) (.imm (.int64 imm))), pos2 - off)
 
   -- Group 2 shifts/rotates (0xC0/C1 imm8, 0xD0/D1 1, 0xD2/D3 %cl)
@@ -548,7 +1003,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let w : Width := if op == 0xC6 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
     if (m.regField &&& 7) != 0 then err s!"unsupported C6/C7 /{(m.regField &&& 7)}"
-    let (imm, pos2) ← if op == 0xC6 then readS8 bs m.nextOff else readS32 bs m.nextOff
+    let (imm, pos2) ← if op == 0xC6 then readS8 bs m.nextOff else readImmZ m.nextOff
     return (.regular .W64 w (.mov m.rm (.imm (.int64 imm))), pos2 - off)
 
   -- CALL rel32 (0xE8)
@@ -565,7 +1020,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     let target := Int64.ofNat (pc + len) + rel
     return (.regular .W64 .W64 (.jmp (.rel (.int64 target))), len)
 
-  -- Group 3 (0xF6 W8, 0xF7 W32/W64): /0 test imm, /2 not, /3 neg, /4 mul, /5 imul1
+  -- Group 3 (0xF6 W8, 0xF7 W16/W32/W64): /0 test imm, /2 not, /3 neg, /4 mul, /5 imul1, /6 div
   if op == 0xF6 || op == 0xF7 then
     let w : Width := if op == 0xF6 then .W8 else opW
     let m ← decodeModRM w rex bs pos1
@@ -578,6 +1033,7 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     | 3 => return (.regular .W64 w (.neg m.rm), m.nextOff - off)
     | 4 => return (.regular .W64 w (.mul m.rm), m.nextOff - off)
     | 5 => return (.regular .W64 w (.imul1 m.rm), m.nextOff - off)
+    | 6 => return (.regular .W64 w (.div m.rm), m.nextOff - off)
     | _ => err s!"unsupported grp3 sel={sel}"
 
   -- Group 4/5 (0xFE W8, 0xFF W32/W64): /0 inc, /1 dec, /2 call *r/m64, /4 jmp *r/m64, /6 push r/m64
@@ -608,6 +1064,21 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
     | sel => err s!"unsupported grp5 sel={sel}"
 
   err s!"unsupported x86-64 opcode {hexNat op}"
+
+/-- Whether `i` is a `ud2`, of any widths. -/
+def isUd2Instr : Instr → Bool
+  | .regular _ _ .ud2 => true
+  | _ => false
+
+/-- Decode a single x86-64 instruction at `(bs, off)` with virtual address `pc`
+(`decodeX64InstrCore`), returning `(decodedInstr, byteLen)`. A `ud2` must be the bare `0F 0B`, of
+widths 64 and length 2 (`decodeX64Instr_ud2`): the directive after it is then 2 bytes after it in
+every accepted layout (`verifyX64Elf_ud2Size`). -/
+def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
+  let r ← decodeX64InstrCore bs off pc
+  if isUd2Instr r.1 && r != (.regular .W64 .W64 .ud2, 2) then
+    throw s!"x86-64 decode error at {hexNat pc} (off {off}): ud2 of length {r.2}"
+  pure r
 
 /-- Evaluate a Kraken x86-64 `ConstExpr` using label addresses (a GOT slot's among them) and instruction span. -/
 def evalX64Const (pc nextPc : Nat) (lookupLabel : Label → Option Nat) : ConstExpr → Option Int64
@@ -682,6 +1153,107 @@ def targetMatches (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
   | .mem a1, .mem a2 => addrMatches pc nextPc lookupLabel allowExt a1 a2
   | _, _ => false
 
+/-- Apply `f` to the memory operand of each operation `decodeVexAvx` forms; other operations unchanged. -/
+def avxMapMem {m : Type → Type} [Monad m] (f : AddrExpr → m AddrExpr) {w : AvxWidth} :
+    AvxOperation w → m (AvxOperation w) :=
+  let r {w : AvxWidth} : AvxRegOrMem w → m (AvxRegOrMem w)
+    | .avx x => pure (.avx x)
+    | .mem a => .mem <$> f a
+  let g {w : Width} : RegOrMem w → m (RegOrMem w)
+    | .reg x => pure (.reg x)
+    | .mem a => .mem <$> f a
+  fun
+  | .vmovups d s => return .vmovups (← r d) (← r s)
+  | .vmovaps d s => return .vmovaps (← r d) (← r s)
+  | .vmovupd d s => return .vmovupd (← r d) (← r s)
+  | .vmovapd d s => return .vmovapd (← r d) (← r s)
+  | .vmovdqa d s => return .vmovdqa (← r d) (← r s)
+  | .vmovdqu d s => return .vmovdqu (← r d) (← r s)
+  | .vmovntdq d s => return .vmovntdq (← r d) (← r s)
+  | .vmovlpsStore a s => return .vmovlpsStore (← f a) s
+  | .vmovsLoad n d a => return .vmovsLoad n d (← f a)
+  | .vmovsStore n a s => return .vmovsStore n (← f a) s
+  | .vmovIn n d s => return .vmovIn n d (← g s)
+  | .vmovOut n d s => return .vmovOut n (← g d) s
+  | .vmovddup d s => return .vmovddup (← r d) (← r s)
+  | .vmovlhps d s1 s2 => return .vmovlhps (← r d) (← r s1) (← r s2)
+  | .vunpcklp n d s1 s2 => return .vunpcklp n (← r d) (← r s1) (← r s2)
+  | .vunpckhp n d s1 s2 => return .vunpckhp n (← r d) (← r s1) (← r s2)
+  | .vxorp n d s1 s2 => return .vxorp n (← r d) (← r s1) (← r s2)
+  | .vandp n d s1 s2 => return .vandp n (← r d) (← r s1) (← r s2)
+  | .vsubpd d s1 s2 => return .vsubpd (← r d) (← r s1) (← r s2)
+  | .vshufp n d s1 s2 i => return .vshufp n (← r d) (← r s1) (← r s2) i
+  | .vucomisd s1 s2 => return .vucomisd s1 (← r s2)
+  | .vcvttsd2si n d s => return .vcvttsd2si n d (← r s)
+  | .vaddsd d s1 s2 => return .vaddsd d s1 (← r s2)
+  | .vsubsd d s1 s2 => return .vsubsd d s1 (← r s2)
+  | .vmulsd d s1 s2 => return .vmulsd d s1 (← r s2)
+  | .vdivsd d s1 s2 => return .vdivsd d s1 (← r s2)
+  | .vroundsd d s1 s2 i => return .vroundsd d s1 (← r s2) i
+  | .vpunpckl n d s1 s2 => return .vpunpckl n (← r d) (← r s1) (← r s2)
+  | .vpunpckh n d s1 s2 => return .vpunpckh n (← r d) (← r s1) (← r s2)
+  | .vpackss n d s1 s2 => return .vpackss n (← r d) (← r s1) (← r s2)
+  | .vpackus n d s1 s2 => return .vpackus n (← r d) (← r s1) (← r s2)
+  | .vpcmpeq n d s1 s2 => return .vpcmpeq n (← r d) (← r s1) (← r s2)
+  | .vpcmpgt n d s1 s2 => return .vpcmpgt n (← r d) (← r s1) (← r s2)
+  | .vpadd n d s1 s2 => return .vpadd n (← r d) (← r s1) (← r s2)
+  | .vpsub n d s1 s2 => return .vpsub n (← r d) (← r s1) (← r s2)
+  | .vpmaxu n d s1 s2 => return .vpmaxu n (← r d) (← r s1) (← r s2)
+  | .vpminu n d s1 s2 => return .vpminu n (← r d) (← r s1) (← r s2)
+  | .vpmull n d s1 s2 => return .vpmull n (← r d) (← r s1) (← r s2)
+  | .vpsllv n d s1 s2 => return .vpsllv n (← r d) (← r s1) (← r s2)
+  | .vpsrlv n d s1 s2 => return .vpsrlv n (← r d) (← r s1) (← r s2)
+  | .vpand d s1 s2 => return .vpand (← r d) (← r s1) (← r s2)
+  | .vpandn d s1 s2 => return .vpandn (← r d) (← r s1) (← r s2)
+  | .vpor d s1 s2 => return .vpor (← r d) (← r s1) (← r s2)
+  | .vpxor d s1 s2 => return .vpxor (← r d) (← r s1) (← r s2)
+  | .vpmuludq d s1 s2 => return .vpmuludq (← r d) (← r s1) (← r s2)
+  | .vpsadbw d s1 s2 => return .vpsadbw (← r d) (← r s1) (← r s2)
+  | .vpshufb d s1 s2 => return .vpshufb (← r d) (← r s1) (← r s2)
+  | .vpermd d s1 s2 => return .vpermd (← r d) (← r s1) (← r s2)
+  | .vpshufd d s i => return .vpshufd (← r d) (← r s) i
+  | .vpsll n d s c => return .vpsll n (← r d) (← r s) c
+  | .vpsrl n d s c => return .vpsrl n (← r d) (← r s) c
+  | .vpsra n d s c => return .vpsra n (← r d) (← r s) c
+  | .vpsrldq d s i => return .vpsrldq (← r d) (← r s) i
+  | .vptest d s => return .vptest (← r d) (← r s)
+  | .vphminposuw d s => return .vphminposuw (← r d) (← r s)
+  | .vpbroadcast n d s => return .vpbroadcast n (← r d) (← r s)
+  | .vbroadcastsd d s => return .vbroadcastsd (← r d) (← r s)
+  | .vbroadcasti128 d s => return .vbroadcasti128 (← r d) (← r s)
+  | .vpmovzx n k d s => return .vpmovzx n k d (← r s)
+  | .vpmovsx n k d s => return .vpmovsx n k d (← r s)
+  | .vpmaskmovLoad n d k a => return .vpmaskmovLoad n d k (← f a)
+  | .vpermq d s i => return .vpermq (← r d) (← r s) i
+  | .vpermpd d s i => return .vpermpd (← r d) (← r s) i
+  | .vpblend n d s1 s2 i => return .vpblend n (← r d) (← r s1) (← r s2) i
+  | .vblendp n d s1 s2 i => return .vblendp n (← r d) (← r s1) (← r s2) i
+  | .vblendvp n d s1 s2 k => return .vblendvp n (← r d) (← r s1) (← r s2) k
+  | .vpalignr d s1 s2 i => return .vpalignr (← r d) (← r s1) (← r s2) i
+  | .vpclmulqdq d s1 s2 i => return .vpclmulqdq (← r d) (← r s1) (← r s2) i
+  | .vperm2i128 d s1 s2 i => return .vperm2i128 (← r d) (← r s1) (← r s2) i
+  | .vperm2f128 d s1 s2 i => return .vperm2f128 (← r d) (← r s1) (← r s2) i
+  | .vinserti128 d s1 s2 i => return .vinserti128 (← r d) (← r s1) (← r s2) i
+  | .vinsertf128 d s1 s2 i => return .vinsertf128 (← r d) (← r s1) (← r s2) i
+  | .vextracti128 d s i => return .vextracti128 (← r d) (← r s) i
+  | .vextractf128 d s i => return .vextractf128 (← r d) (← r s) i
+  | .vpextr n d s i => return .vpextr n (← g d) s i
+  | .vextractps d s i => return .vextractps (← g d) s i
+  | .vpinsr n d s1 s2 i => return .vpinsr n d s1 (← g s2) i
+  | op => pure op
+
+/-- Check whether a decoded AVX operation matches an expected one at `[pc, nextPc)`: equal once the
+expected memory operand is replaced by the decoded one, when `addrMatches` matches the two. -/
+def avxOpMatches {w : AvxWidth} (pc nextPc : Nat) (lookupLabel : Label → Option Nat)
+    (allowExt : Label → Bool) (expected decoded : AvxOperation w) : Bool :=
+  let mems := ((avxMapMem (m := StateM (List AddrExpr))
+    (fun a => do modify (a :: ·); pure a) decoded).run []).2
+  match mems with
+  | [a2] =>
+    Id.run (avxMapMem (fun a1 => pure (if addrMatches pc nextPc lookupLabel allowExt a1 a2 then a2 else a1))
+      expected) == decoded
+  | _ => expected == decoded
+
 /-- Check whether a decoded x86-64 `Instr` matches an expected Kraken `Instr` at `[pc, nextPc)`. -/
 def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
     (lookupLabel : Label → Option Nat)
@@ -722,6 +1294,23 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .inc d1, .inc d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
         | .dec d1, .dec d2 => rmMatches pc nextPc lookupLabel allowExt d1 d2
         | .mul s1, .mul s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .div s1, .div s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .xchg d1 s1, .xchg d2 s2 => rmMatches pc nextPc lookupLabel allowExt d1 d2 && s1 == s2
+        | .lock o1 a1, .lock o2 a2 => o1 == o2 && addrMatches pc nextPc lookupLabel allowExt a1 a2
+        | .tzcnt d1 s1, .tzcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .lzcnt d1 s1, .lzcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .popcnt d1 s1, .popcnt d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .bsr d1 s1, .bsr d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .andn d1 s1 t1, .andn d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .pdep d1 s1 t1, .pdep d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .mulx d1 s1 t1, .mulx d2 s2 t2 => d1 == d2 && s1 == s2 && rmMatches pc nextPc lookupLabel allowExt t1 t2
+        | .blsr d1 s1, .blsr d2 s2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2
+        | .bzhi d1 s1 t1, .bzhi d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .shlx d1 s1 t1, .shlx d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .shrx d1 s1 t1, .shrx d2 s2 t2 => d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 && t1 == t2
+        | .rorx d1 s1 i1, .rorx d2 s2 i2 =>
+          d1 == d2 && rmMatches pc nextPc lookupLabel allowExt s1 s2 &&
+            constMatches .W8 pc nextPc lookupLabel allowExt i1 i2
         | .imul1 s1, .imul1 s2 => rmMatches pc nextPc lookupLabel allowExt s1 s2
         | .imul od1 s1 t1, .imul od2 s2 t2 =>
           (match od1, od2 with
@@ -758,6 +1347,9 @@ def x64InstrMatches (expected decoded : Instr) (pc nextPc : Nat)
         | .nop, .nop => true
         | _, _ => false
       else false
+    | .avx aw1 w1 op1, .avx aw2 w2 op2 =>
+      aw1 == aw2 &&
+      if h : w1 = w2 then avxOpMatches pc nextPc lookupLabel allowExt (h ▸ op1) op2 else false
     | _, _ => false
 
 /-- Pass 1 over a linked x86-64 function slice: decode instruction boundaries to compute the exact

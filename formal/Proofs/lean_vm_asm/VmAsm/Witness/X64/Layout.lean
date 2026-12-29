@@ -1,7 +1,7 @@
 module
 
 public import Bridge.VmAsm.Statement.BinaryX64
-import all VmAsm.Witness.X64.Linear
+import Elf.X64.Linear
 
 /-!
 The x86-64 layout returned by `checkLinkedElfX64` on the bindings build of `liblean_pq_native.so`,
