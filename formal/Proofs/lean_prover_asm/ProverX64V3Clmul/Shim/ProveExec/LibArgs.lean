@@ -15,7 +15,7 @@ The arguments of the calls in `LibCalls`, from the pinned blocks that lead to th
 - `page_enter`, 2632 to 2639, or to 2645 if the count is zero, and `page_load`, 2639 to 2642: the loop over the pages, and `free`'s argument;
 - `page_run`, 2639 to 2643: one page loaded and freed, with `free`'s contract.
 
-`powers_args` and `copy_args` also say that no memory outside the frame changes (`frame_same`).
+`powers_args` also says that no memory outside the frame changes (`frame_same`), `copy_args` that only the frame's word at 448 does.
 
 Each starts at a directive inside the function, from hypotheses on the frame (`FrameOk`: its first 2208 bytes), on the registers and on the memory there. No
 theorem here says that a run of `cpu::prove_execution` reaches these directives in such a state.
@@ -69,7 +69,7 @@ theorem blk184 : Runs (sl peCode 184 2) (init []) fun S' x => x = .fall ∧ S'.m
 /-- `2624` to the call at `2631`: region 1 the program, at the address in the frame's word 192. -/
 theorem blk2624 : Runs (sl peCode 2624 7) (init [2208, 296] [(.rsp, .ptr 0 0)] [] [] [(.load 0 192 8, 1, 0)]) fun S' x =>
     x = .fall ∧ S'.reg .rsp = some (.ptr 0 0) ∧ S'.reg .rdi = some (.ptr 0 480) ∧ S'.reg .rsi = some (.load 0 192 8) ∧
-    S'.reg .rdx = some (.lit 296) ∧ writesWithin S' [(0, 0, 2208)] = true := by
+    S'.reg .rdx = some (.lit 296) ∧ writesWithin S' [(0, 448, 456)] = true := by
   decide +kernel
 
 /-- `2632` to `2637`: the pages' `Vec`. -/
@@ -296,7 +296,7 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
       s.data.df = st.data.df ∧ reg s.data .rdi = rspOf st.data + 480#64 ∧ reg s.data .rsi = src ∧
       reg s.data .rdx = 296#64 ∧ Mapped s.data.dmem (rspOf st.data + 480#64) 296 ∧ Mapped s.data.dmem src 296 ∧
       NoWrap (rspOf st.data + 480#64) 296 ∧ Apart (rspOf st.data + 480#64) 296 src 296 ∧ Kept st.data.dmem s.data.dmem ∧
-      SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data) 2208)) st := by
+      SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data + 448#64) 8)) st := by
   obtain ⟨S1, x1, hx, rfl, hrsp, hdi, hsi, hdx, hin⟩ := blk2624
   have hl : (Env.ofMachine st.data [(rspOf st.data, 2208), (src, 296)] (fun _ => 0) 0).load 0 192 8 = src :=
     (load_at (r := 0) rfl hs).trans (ofNat_toNat64 _)
@@ -312,13 +312,42 @@ theorem copy_args (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
   refine .done _ ⟨hpc1, (M.regs _ _ hrsp).trans (BitVec.add_zero _), M.df,
     (M.regs _ _ hdi).trans (ptr_eval (o := 480) (by decide)), (M.regs _ _ hsi).trans hl,
     M.regs _ _ hdx, fun i hi => ?_, fun i hi => M.kept hwf _ (hm i hi), ?_, ?_, M.kept hwf,
-    frame_same hF hwf M hin⟩
+    (M.sameOutside_within hwf.toWFRo hin).mono fun q ⟨p, hp, b, sz, hb, h1, h2⟩ => ?_⟩
   · rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact M.kept hwf _ (hF.1 _ (by omega))
   · unfold NoWrap
     omega
   · unfold Apart at ha ⊢
     omega
+  · rw [List.mem_singleton] at hp
+    subst hp
+    cases hb
+    simp only at h1 h2
+    have e448 : (rspOf st.data + 448#64).toNat = (rspOf st.data).toNat + 448 := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    exact (Runtime.inRange_iff (by omega)).2 (by omega)
+
+omit [Host] in
+/-- A part of the frame is in the frame. -/
+theorem frame_part {a q : BitVec 64} {o c n : Nat} (ho : o + c ≤ n) (hn : n < 2 ^ 64) (hq : InRange (a + BitVec.ofNat 64 o) c q) : InRange a n q := by
+  have eq : q = a + BitVec.ofNat 64 (o + (q - (a + BitVec.ofNat 64 o)).toNat) := by
+    rw [BitVec.ofNat_add, BitVec.ofNat_toNat, BitVec.setWidth_eq, ← BitVec.add_assoc, BitVec.add_comm, BitVec.sub_add_cancel]
+  unfold InRange at hq
+  rw [eq]
+  exact Runtime.inRange_add hn (by omega)
+
+omit [Host] in
+/-- A byte of the frame off a part of it. -/
+theorem off_part {a : BitVec 64} {o o' c n : Nat} (hn : NoWrap a n) (ho' : o' + c ≤ n) (hc : 0 < c) (ho : o < n) (h : o < o' ∨ o' + c ≤ o) :
+    ¬ InRange (a + BitVec.ofNat 64 o') c (a + BitVec.ofNat 64 o) := fun hx => by
+  unfold NoWrap at hn
+  have e : ∀ x < n, (a + BitVec.ofNat 64 x).toNat = a.toNat + x := fun x hx => by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  have hx := (Runtime.inRange_iff (by rw [e _ (by omega)]; omega)).1 hx
+  rw [e _ (by omega), e _ ho] at hx
+  omega
 
 /-- **The pages' loop is entered** with RBX the pages' buffer, R14 their count, R15 zero and R12 `free`'s address; with no
 page the run goes past it. -/
