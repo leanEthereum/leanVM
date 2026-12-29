@@ -135,9 +135,8 @@ pub enum Error {
     #[error("this leanPCS commitment is already opened")]
     LeanpcsOpened,
 
-    /// A leanPCS statement was asked for over no claim or more than
-    /// [`MAX_CLAIMS_PER_STATEMENT`](crate::leanpcs::MAX_CLAIMS_PER_STATEMENT).
-    #[error("a leanPCS statement takes 1 to {max} claims, got {count}", max = crate::leanpcs::MAX_CLAIMS_PER_STATEMENT)]
+    /// A leanPCS statement was asked for over no claim or more than 64.
+    #[error("a leanPCS statement takes 1 to 64 claims, got {count}")]
     LeanpcsClaimCount {
         /// The number of claims supplied.
         count: usize,
