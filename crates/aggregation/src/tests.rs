@@ -2785,12 +2785,13 @@ fn lean_pcs_open_accepts_every_size() {
 
 /// Shapes on a boundary aggregate: a statement of 6 claims, whose claim hashes end on a block of its hash, so that
 /// the count byte is alone in the last block, and one of 23 claims, where that block is an odd one and the last claim
-/// hash's last lane ends the block before it; an opening proof of `2^22` words, the smallest of four levels, and one
-/// of `2^23`, the claim whose hash leaves the least room in its last block. A statement of the most claims is
+/// hash's last lane ends the block before it; an opening proof of `2^22` words, the smallest of four levels; and the
+/// claims of `2^24` and `2^18` words, whose hash ends in the last cell of its last block, so that SHAKE256's padding
+/// byte and its closing byte share that cell, an even block and an odd one. A statement of the most claims is
 /// `a_statement_of_the_largest_opening_proofs_aggregates`'s.
 #[test]
 fn statements_and_sizes_on_block_boundaries_aggregate() {
-    for (k, n) in [(6, 16), (23, 16), (1, 22), (1, 23)] {
+    for (k, n) in [(6, 16), (23, 16), (1, 22), (1, 24), (1, 18)] {
         assert_statement_aggregates(k, n);
     }
 }
