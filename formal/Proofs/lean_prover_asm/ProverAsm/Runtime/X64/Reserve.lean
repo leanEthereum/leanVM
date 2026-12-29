@@ -1025,16 +1025,26 @@ theorem inLim_outR (hS0 : S ≤ (rspOf m0).toNat) (hS : 48 ≤ S)
     simp only at h1 h2
     omega
 
+omit [Host] in
+/-- A `RawVecInner` grown, with a weaker fact of the new capacity. -/
+theorem grown_mono [Kraken.Labels] {P P' : Nat → Prop} {n keep : Nat} {σ : RtState} {hh : VecHdr}
+    {m m' : MachineData} (hP : ∀ c, P c → P' c) (h : GrownPost n align rt S σ hh P keep m m') :
+    GrownPost n align rt S σ hh P' keep m m' := by
+  obtain ⟨σ', h', h1, h2, h3, h4⟩ := h
+  exact ⟨σ', h', h1, h2, hP _ h3, h4⟩
+
 /-- **After `finish_grow`**: its error stops at `handle_error`; else the `RawVecInner` takes the
-new capacity and block, and the function returns. -/
-theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+new capacity and block, and the function returns. `Q` is any fact of the new capacity (ghost 20). -/
+theorem post_cap_stepR {Q : Nat → Prop} (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
     (hhe : ρ handleErrorSym = handleErrorSym)
     (hpre : ReservePreFor size align true rt S σ0 h m0)
     (hS48 : 48 ≤ S) (hsize : 0 < size) {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h)))
+    (hQ : Q (g 20).toNat) :
     Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
-      rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
+      rspOf st'.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
+        (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧ Q c) (reg m0 .rsi).toNat m0 st'.data) ∨
       (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
   have hlo := rsp_sub (x := rspOf m0) hS0
@@ -1098,7 +1108,7 @@ theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
   have hraw : ∀ i < 16, EntR σ0 S size h m0 (reg m0 .rdi + BitVec.ofNat 64 i) :=
     (frame_factsR hpre hS48).1 (reg m0 .rdi, 16) (by simp [frameR]) |>.2
   refine .done _ (.inl ⟨h1, h2, σ1, ⟨g 20, g 22⟩, ⟨saved_rt _ h3 fun _ h => h, hrt'.1, hrt'.2.1, h4.mono fun a ha => ?_,
-    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, by show _ ≤ (g 20).toNat; omega,
+    fun a ha => ?_, hrt'.2.2.1⟩, ⟨hw0, hw8⟩, ⟨by show _ ≤ (g 20).toNat; omega, hQ⟩,
     by show size * (g 20).toNat < 2 ^ 63; omega, hal, ?_, ?_, ?_, ?_, ?_, ?_,
     hhk.trans (HoleKept.of_sameOutside hso fun a hin =>
       hA.kept.getRt (fun hr => (hW a hin).2 (Or.elim hr .inl fun h => .inr (.inr h))) (hW a hin).1), hm.df.trans hdf⟩)
@@ -1161,6 +1171,19 @@ theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
         · have := hx.1; unfold Unm at hb'; rw [Option.isNone_iff_eq_none.mp hb'] at this; cases this
         · exact hx.2.2 hb'
 
+/-- `post_cap_stepR` without the fact of the new capacity. -/
+theorem post_stepR (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
+    (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
+    (hhe : ρ handleErrorSym = handleErrorSym)
+    (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hS48 : 48 ≤ S) (hsize : 0 < size) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostQX align rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
+    Eventually C.tr (fun st' => (st'.pc = retOf m0 ∧
+      rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st'.data) ∨
+      (AtHandleError st' ∧ (size * (g 20).toNat + align ≤ 2 ^ 63 → reg st'.data .rdi ≠ 0))) st :=
+  (post_cap_stepR (Q := fun _ => True) hp hin hhe hpre hS48 hsize hA trivial).monoR fun _ hs =>
+    hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, grown_mono (fun _ hc => hc.1) h3⟩
+
 /-- `len + additional` overflowed: `handle_error`. -/
 theorem ovf_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0)
@@ -1185,16 +1208,19 @@ theorem ovf_step (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k)
 end
 
 /-- **`reserve_he_relabel` under any step relation with its bytes** (`Conf`), for a call whose bytes are within
-them, given `finish_grow`'s contract under it (`FgSpecR`). -/
-theorem reserve_heR [Host] (ρ : Label → Label) {k : Nat}
-    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat} {gs : List Label} {C : Conf}
+them, given `finish_grow`'s contract under it (`FgSpecR`), **with the bound of the new capacity** (`newCap`). -/
+theorem reserve_cap_heR [Host] (ρ : Label → Label) {k : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    {gs : List Label} {C : Conf}
     (hfg : FgSpecR C gs (ρ FinishGrow.fgSym) rt Sf size align)
     (hhe : ρ handleErrorSym = handleErrorSym)
     (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
     (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
     (hin : CallIn C gs σ0 S (resBlocks size h m0) m0) :
     Eventually C.tr (fun st => (st.pc = retOf m0 ∧
-      rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
+      rspOf st.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
+        (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧
+          c ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size) (reg m0 .rsi).toNat m0 st.data) ∨
       ResStop size align h m0 st) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ := by
   rw [show Kraken.label! (ρ coreReserveSym) = Host.addrOf k from hp.label (j := 0) rfl]
   rw [← callName_direct (ρ := ρ) (code := code) (i := 24) (l := FinishGrow.fgSym) (by rfl)] at hfg
@@ -1202,9 +1228,24 @@ theorem reserve_heR [Host] (ρ : Label → Label) {k : Nat}
   rcases hst with ⟨hov, g, hA⟩ | ⟨g, hA⟩
   · exact (ovf_step hp hin hhe hpre (by omega) hA).monoR fun _ hs => hs.imp_right fun ⟨he, hr⟩ => ⟨he, .inl ⟨hov, hr⟩⟩
   · obtain ⟨⟨-, hn1, -, -⟩, hle, -⟩ := hA.p
-    exact (post_stepR hp hin hhe hpre (by omega) hsize hA).monoR fun _ hs => hs.imp_right
+    exact (post_cap_stepR hp hin hhe hpre (by omega) hsize hA hle).monoR fun _ hs => hs.imp_right
       fun ⟨he, hr⟩ => ⟨he, .inr ⟨by have := (g 20).isLt; omega, fun hB =>
         hr (Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left _ hle) _) hB)⟩⟩
+
+/-- `reserve_cap_heR` without the bound of the new capacity. -/
+theorem reserve_heR [Host] (ρ : Label → Label) {k : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    {gs : List Label} {C : Conf}
+    (hfg : FgSpecR C gs (ρ FinishGrow.fgSym) rt Sf size align)
+    (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+    (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hin : CallIn C gs σ0 S (resBlocks size h m0) m0) :
+    Eventually C.tr (fun st => (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ ReservePostFor size align rt S σ0 h m0 st.data) ∨
+      ResStop size align h m0 st) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+  (reserve_cap_heR ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre hin).monoR fun _ hs =>
+    hs.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, grown_mono (fun _ hc => hc.1) h3⟩
 
 /-- **A copy of `do_reserve_and_handle` returns grown or stops at `handle_error`**:
 `lean_vm_core`'s code with its labels renamed by `ρ`, at the symbol `ρ coreReserveSym`, for
@@ -1239,6 +1280,23 @@ theorem reserve_alloc_relabel [Host] (ρ : Label → Label) {k : Nat}
       (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
   (reserve_he_relabel ρ hp hfg hhe hS hsize h0 σ0 h m0 hpre).mono fun _ hs => hs.imp_right
     fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
+
+/-- **`reserve_alloc_relabel` with the bound of the new capacity**: it is at most `newCap`'s. -/
+theorem reserve_cap_relabel [Host] (ρ : Label → Label) {k : Nat}
+    (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) {rt : Runtime} {S Sf size align : Nat}
+    (hfg : FgSpecQ (ρ FinishGrow.fgSym) rt Sf size align) (hhe : ρ handleErrorSym = handleErrorSym)
+    (hS : Sf + 48 ≤ S) (hsize : 0 < size) (h0 : 0 < align) (σ0 : RtState) (h : VecHdr)
+    (m0 : MachineData) (hpre : ReservePreFor size align true rt S σ0 h m0)
+    (hB1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat < 2 ^ 64)
+    (hB2 : size * newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size + align ≤
+      2 ^ 63) :
+    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧
+      rspOf st.data = rspOf m0 + 8#64 ∧ GrownPost size align rt S σ0 h
+        (fun c => (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ c ∧
+          c ≤ newCap (reg m0 .rsi).toNat (reg m0 .rdx).toNat h.cap.toNat size) (reg m0 .rsi).toNat m0 st.data) ∨
+      (AtHandleError st ∧ reg st.data .rdi ≠ 0)) ⟨m0, Kraken.label! (ρ coreReserveSym)⟩ :=
+  (reserve_cap_heR (gs := []) (C := Conf.all) ρ hp hfg.toR hhe hS hsize h0 σ0 h m0 hpre .all).mono fun _ hs =>
+    hs.imp_right fun ⟨he, hr⟩ => ⟨he, hr.elim (fun ⟨hc, _⟩ => absurd hc (by omega)) fun ⟨_, hr⟩ => hr hB2⟩
 
 /-- **After `len + additional` overflowed, a copy of `do_reserve_and_handle` stops at
 `handle_error` with RDI zero** (`CapacityOverflow`, not an allocation failure). -/

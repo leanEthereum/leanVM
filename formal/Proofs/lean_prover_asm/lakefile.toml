@@ -709,11 +709,12 @@ roots = []
 globs = ["ProverAsm.Model.Shim.+"]
 
 # The machine proof of `g_powers`'s trampoline (the pool's `call` method of its dispatch closure) on the
-# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`).
+# `x86v3clmul` prover pin, against the runtime's `JobSpec` (`ProverAsm.Runtime.GPowersSite`), and the contracts that
+# `ProverX64V3Clmul/Execute/` states.
 [[lean_lib]]
 name = "ProverX64V3ClmulPool"
 roots = []
-globs = ["ProverX64V3Clmul.Pool.+"]
+globs = ["ProverX64V3Clmul.Pool.+", "ProverX64V3Clmul.Execute.+"]
 
 # The NTT's contracts on x86-64 (`Bridge.ProverAsm.Statement.Commit.X64`): `AdditiveNttF64::standard`.
 # The machine proof of `primitives::bit_fold::BitFold::new` on the `x86v3clmul` prover pin, against its
