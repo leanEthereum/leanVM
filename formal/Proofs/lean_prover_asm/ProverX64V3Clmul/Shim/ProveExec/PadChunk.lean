@@ -8,10 +8,10 @@ import ProverAsm.Heavy
 
 - `pad_frame`, directives 1038 to 1050: the slice's record at the frame's byte 1344, the pair `(RSP + 240, RSP + 1344)` at 2192, and the pair's address at 320.
 - `pad_enter`, 1178 to 1186: the loop starts with R14 the pair's address, R15 zero and RBP `memset`'s address.
-- `pad_chunk`, 1186 to 1226: one chunk of the slice is zeroed by `memset`.
+- `pad_chunk`, 1186 to 1226: one chunk of the slice is zeroed by `memset`, and nothing else changes but the call's stack.
 
-The state at each first directive is a hypothesis, and so is `memset`'s contract. The code from 1050 to 1178, the loop over the chunks, and the way to 1038 are
-not here.
+The state at each first directive is a hypothesis, and so is `memset`'s contract. The code from 1050 to 1178 and the way to 1038 are not
+here. The loop over the chunks is in `PadLoop`.
 -/
 
 namespace ProverX64V3Clmul.Shim.ProveExec
@@ -88,7 +88,7 @@ theorem pad_enter (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
     (M.regs _ _ h14).trans ((load_at (r := 0) rfl hs).trans (ofNat_toNat64 _)), M.regs _ _ h15, M.regs _ _ hbp⟩
 
 /-- **One chunk is zeroed** (1186 to 1226): chunk `t` of the slice of `n` words at `base`, by `memset`. The slice's record is in the frame at 1344, and R14 has the
-address of the pair at 2192, whose second word is the record's address. `c` is the state at `memset`'s entry. -/
+address of the pair at 2192, whose second word is the record's address. No other byte changes but the call's stack. -/
 theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n t : Nat} (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 1186))
     (hrt : RtPre rt (S + 8) σ st.data) (h16 : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false)
     (hb : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 1344#64) 8 base.toNat)
@@ -101,15 +101,16 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
-      BytesAt s.data.dmem dst (List.replicate size 0) ∧
-      ∃ c : MachineState, c.pc = Kraken.label! "memset" ∧ rspOf c.data = rspOf st.data - 8#64 ∧ UpToScratch S MemsetPost c.data s.data) st := by
+      BytesAt s.data.dmem dst (List.replicate size 0) ∧ Kept st.data.dmem s.data.dmem ∧
+      SameOutside st.data.dmem s.data.dmem (fun q => InRange dst size q ∨ scratchRet st.data (S + 8) q) ∧
+      ∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], s.data.regs.get64 r = st.data.regs.get64 r) st := by
   intro dst size
   have hst := hrt.1
   have hnw' : 8 * n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
   have h15' : reg st.data .r15 = BitVec.ofNat 64 t := by rw [← h15, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   refine Eventually.bind (pad_head (t := t) hp hpc h16 hdf hw hn (by omega) hs h14 h15' hbp) fun s1 ⟨I1, hpc1⟩ => ?_
   refine Eventually.bind (pad_div hp (by omega) ht I1 hpc1) fun s2 ⟨I2, hpc2⟩ => ?_
-  refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx, _⟩ => ?_
+  refine Eventually.bind (pad_args hp hnw' ht h16 hb I2 hpc2) fun s3 ⟨hpc3, hd, hdf3, hr3, hbp3, hdi, hsi, hdx, hsv⟩ => ?_
   have hst3 : StackOk s3.data (S + 8) := StackOk.of_same hst hr3 (by rw [hd]; exact fun _ h => h)
   refine .step _ _ (reg_edge hp memset_ok hst3 hbp3 hpc3) fun c e => ?_
   have hsz : size < 2 ^ 64 := by omega
@@ -143,15 +144,26 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     exact ⟨StackOk.mono (e.stack hst3) (Nat.zero_le _), fun i hi => e.kept _ (hmapd i hi), hnwd,
       slot_apart hst3 h0 hnwd hso⟩
   refine (e.ret_of hspec ⟨hpre, e.stack hst3, e.df.trans hdf3⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
-    ⟨h1, h2.trans hr3, h4, ?_, c, e.pc, by rw [e.rsp, hr3], h3⟩
-  obtain ⟨⟨d, ⟨-, h, -⟩, hsc⟩, -⟩ := h3
-  simp only [ed, es, en] at h
-  refine BytesAt.of_same (d := d) h fun i hi => hsc _ fun hx => ?_
-  rw [List.length_replicate] at hi
-  refine hso i hi (e.scratch_in hst3 ?_)
-  unfold scratch InRange at hx
-  unfold scratchRet InRange
-  omega
+    ⟨h1, h2.trans hr3, h4, ?_⟩
+  obtain ⟨⟨d, ⟨-, h, h6, h7⟩, hsc⟩, hkept⟩ := h3
+  simp only [ed, es, en] at h h6
+  have hnsc : ∀ q, ¬ scratchRet s3.data (S + 8) q → ¬ scratch c.data S q := fun q hq hx => hq (e.scratch_in hst3 (by
+    unfold scratch InRange at hx
+    unfold scratchRet InRange
+    omega))
+  refine ⟨?_, fun q hq => hkept q (e.kept q (by rw [hd]; exact hq)), fun q hq => ?_, fun r hr => ?_⟩
+  rotate_left
+  · have hq' : ¬ scratchRet s3.data (S + 8) q := fun hx => hq (.inr (by unfold scratchRet at hx ⊢; rwa [hr3] at hx))
+    exact (hsc q (hnsc q hq')).trans ((h6 q fun hx => hq (.inl hx)).trans ((e.get hst3 hq').trans (by rw [hd])))
+  · refine (h7.1 r ?_).trans ((e.saved r hr).trans ?_)
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with h | h | h | h | h | h <;> subst h <;> rfl
+    · by_cases h : r = .rbp
+      · subst h
+        exact hbp3.trans hbp.symm
+      · exact hsv r (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hr ⊢; rcases hr with h' | h' | h' | h' | h' | h' <;> simp_all)
+  refine BytesAt.of_same (d := d) h fun i hi => hsc _ (hnsc _ (hso i ?_))
+  rwa [List.length_replicate] at hi
 
 end
 
