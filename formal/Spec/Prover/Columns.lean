@@ -28,7 +28,9 @@ def cellAt (R : Array (Array K)) (x i : Nat) : K := ((R[x]?).bind (·[i]?)).getD
 def tableColumn (R : Array (Array K)) (h i : Nat) : Array K :=
   Array.ofFn (n := 2 ^ h) fun x ↦ cellAt R x.val i
 
-/-- `e` rounds of `keccakF1600` from round `start`. -/
+/-- `e` rounds of `keccakF1600` from round `start`, for `start + e` at most `24`, the rounds of
+`keccakRC`: past them there is no round, so a larger `e` runs only the rounds left, and a `start`
+of `24` or more leaves `a` as it is. -/
 def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
