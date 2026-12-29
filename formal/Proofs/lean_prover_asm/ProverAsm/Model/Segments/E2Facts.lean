@@ -305,6 +305,12 @@ theorem step_spreadLoop (v : E) : ∀ (n : Nat) (todo : List Nat) (s : SegMem T)
       · cases hp
       · exact hl k p hp
 
+/-- `spread` is its loop, for some number of passes: a proof that holds for every number does not unfold the bound
+`spread` gives. -/
+theorem spread_loop (s : SegMem T) (c : Nat) (v : E) : ∃ n, s.spread c v = spreadLoop v n [c] s := by
+  unfold spread
+  exact ⟨_, rfl⟩
+
 theorem step_put (s : SegMem T) (c : Nat) (v : E) : Step s (s.put c v) := by
   unfold put
   dsimp only
@@ -317,7 +323,9 @@ theorem step_put (s : SegMem T) (c : Nat) (v : E) : Step s (s.put c v) := by
   obtain ⟨l, s1⟩ := r
   dsimp only
   split
-  · exact step_spreadLoop v _ _ _
+  · obtain ⟨n, hn⟩ := spread_loop s1 c v
+    rw [hn]
+    exact step_spreadLoop v n _ _
   · exact .refl _
 
 theorem keep_linkTo (s : SegMem T) (x y : Nat) : Keep s (s.linkTo x y) := by
@@ -742,7 +750,9 @@ theorem put_links_sub (s : SegMem T) (c : Nat) (v : E) :
         · exact this
   intro k j hj
   split at hj
-  · have := hloop _ _ _ k j hj
+  · obtain ⟨n, hn⟩ := spread_loop s1 c v
+    rw [hn] at hj
+    have := hloop n _ _ k j hj
     rw [hl] at this; exact this
   · rw [hl] at hj; exact hj
 

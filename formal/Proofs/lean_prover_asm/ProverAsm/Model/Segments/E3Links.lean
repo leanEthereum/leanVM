@@ -306,7 +306,7 @@ theorem put_end (s : SegMem T) (c : Nat) (v : E) :
   obtain ⟨l, s2⟩ := r
   dsimp only at h1 ⊢
   split
-  · have h := spreadLoop_tr v (max s2.seg.used s2.mem.used + 1) [c] s2
+  · have h := spreadLoop_tr v (max s2.seg.used s2.mem.used + 2 ^ 32 + 1) [c] s2
     rcases h1 with h1 | h1
     · exact .inl (h.ab h1)
     · exact .inr (h.views c h1)

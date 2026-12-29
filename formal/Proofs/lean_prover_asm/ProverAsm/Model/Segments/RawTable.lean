@@ -12,8 +12,8 @@ cell up in it. This module is that lookup on the table's values, in the shape of
 - `foldHash`: `Fold`'s hash of a `u32` key, `write_u32` from `Fold(0)`; `h2`, its top 7 bits, the
   control byte of a full bucket.
 - `RawTable`: the buckets' count less one (`mask`), the count of entries (`items`), the control
-  bytes (`ctrl`, `mask + 1 + 16` of them: the buckets', then the trailing group's), and each
-  bucket's key and value.
+  bytes (`ctrl`, the `mask + 16` a group load at a bucket reads: the buckets', then the trailing
+  group's; hashbrown's static empty table has only these 16), and each bucket's key and value.
 - `RawTable.probe`, `RawTable.find`: hashbrown's `find` on SSE2 groups of 16 control bytes: in the
   group at `pos`, the first byte (lowest bit first) equal to `h2` whose bucket holds the key; else
   absent if the group holds an `EMPTY` byte; else the next group, triangularly (`probeAt`).
@@ -41,7 +41,8 @@ def foldHash (k : Nat) : Nat :=
 def h2 (h : Nat) : UInt8 := UInt8.ofNat (h / 2 ^ 57)
 
 /-- A `RawTable<(u32, V)>`'s values: `mask + 1` buckets, the count of full ones (`items`), the
-control bytes `ctrl i` for `i < mask + 1 + 16`, and bucket `i`'s key and value. -/
+control bytes `ctrl i` for `i < mask + 16` (the bytes a group load at a bucket reads), and bucket
+`i`'s key and value. -/
 structure RawTable (V : Type) where
   mask : Nat
   items : Nat
@@ -83,7 +84,7 @@ holding a key of `m` with its value; each key of `m` lies in a group of its prob
 byte equal to its `h2`, with no `EMPTY` byte in the groups before; with no entries, `m` is
 empty. -/
 structure Rep (t : RawTable V) (m : Nat → Option V) : Prop where
-  full : ∀ i < t.mask + 1 + 16, (t.ctrl i).toNat < 0x80 →
+  full : ∀ i < t.mask + 16, (t.ctrl i).toNat < 0x80 →
     m (t.key (i &&& t.mask)) = some (t.val (i &&& t.mask))
   reach : ∀ k v, m k = some v → ∃ n < t.mask + 1, ∃ j < 16,
     t.ctrl (t.probeAt (foldHash k) n + j) = h2 (foldHash k) ∧

@@ -72,11 +72,13 @@ namespace Prediction
 
 variable {A : Type}
 
-/-- `Prediction::start` (`segments.rs:83`): iteration `k`'s predicted start. -/
+/-- `Prediction::start` (`segments.rs:83`): iteration `k`'s predicted start. Its cursors are the release
+build's `usize` arithmetic, modulo `2 ^ 64`: nothing bounds the entries a step pops. The frame and
+`next_free` are below `2 ^ 28` where the executor uses them (`qualifies`). -/
 def start (p : Prediction A) (k : Nat) : Start where
   fp := p.at2.fp + (k - 2) * p.stride
   nextFree := p.at2.nextFree + (k - 2) * p.dnf
-  cursors := List.zipWith (fun c d => c + (k - 2) * d) p.at2.cursors p.dcur
+  cursors := List.zipWith (fun c d => (c + (k - 2) * d) % 2 ^ 64) p.at2.cursors p.dcur
 
 /-- `Prediction::own` (`segments.rs:116`) as `Segment::own` (`segments.rs:531`) reads it: cell `x`
 is one of the frames or the heap of iterations `a..b`, at and above `low`. -/

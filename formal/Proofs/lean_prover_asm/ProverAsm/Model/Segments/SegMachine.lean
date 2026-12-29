@@ -200,10 +200,11 @@ def spreadLoop (v : E) : Nat → List Nat → SegMem T → SegMem T
     spreadLoop v n todo s
 
 /-- `Segment::spread` (`segments.rs:606`): carry `v` from cell `c` to every cell linked to it.
-Each pass pushes only cells that were linked, which it writes; a linked cell lies below the
-segment's or memory's `used`, so that many passes and one cover the stack. -/
+The Rust runs until its stack is empty. Each pass pushes only cells that were linked, which it
+writes. A linked cell lies below the segment's or memory's `used` in every state a walk reaches
+(`SegMem.Clean`), and is a `u32` in any state, so the bound here is never reached. -/
 def spread (s : SegMem T) (c : Nat) (v : E) : SegMem T :=
-  spreadLoop v (max s.seg.used s.mem.used + 1) [c] s
+  spreadLoop v (max s.seg.used s.mem.used + 2 ^ 32 + 1) [c] s
 
 /-- One direction of `Segment::link` (`segments.rs:617`). -/
 def linkTo (s : SegMem T) (x y : Nat) : SegMem T :=
