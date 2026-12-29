@@ -20,6 +20,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- The facts at `s4`: below `16` words. -/
 def PS4 [Kraken.Labels] (m0 : MachineData) (xs : List Nat) (e c : BitVec 64) (g : Nat → BitVec 64)
     (d : MachineData) : Prop :=
@@ -67,14 +69,14 @@ theorem clo_σSc (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A : Cut2} {
   ⟨hclo.1, hclo.2.1, hclo.2.2.1, hclo.2.2.2.1, load_c hpre hr hclo.2.2.1 hk⟩
 
 /-- **The small sort's head.** -/
-theorem ss_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
+theorem ss_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PS m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) k1 (Pq rt σ S m0 k1 (PK1 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
-      AtStop st) st := by
+      Stp st) st := by
   obtain ⟨hdf, hinv, hreg, -, hclo, e22, e23, hN, hv⟩ := hA.p
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega

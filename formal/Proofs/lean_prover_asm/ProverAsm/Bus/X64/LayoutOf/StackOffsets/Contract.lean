@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Model.Layout.Stack
+public import ProverAsm.Bus.X64.Sort.Stop
+public import ProverAsm.Runtime.X64.AllocStop
 public import Bridge.ProverAsm.Statement.Whir.Layout
 
 /-!
@@ -91,13 +93,39 @@ def InsertionSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 
 /-- **`driftsort_main`'s contract**: the closure at RDX is a pointer to the captured `sizes` at `c`
 (8 bytes; `c`'s 16 bytes apart from the rest, off the stack, none the runtime's); no word of the slice
-repeated (`stack_offsets` sorts `0..n`). -/
+repeated (`stack_offsets` sorts `0..n`); the slice not empty, ending below `2^64` as Rust's allocations do
+(`drift::sort`'s `quicksort` compares its scan with `v + 8 len`). `driftsort_main` has no length guard of its
+own: the length goes from RSI to the buffer's sizing and to `drift::sort`, which divides by it. Its callers
+reach it only past std's inlined small-length branch (`stack_offsets` from `21` elements). -/
 def DriftsortSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ sizes xs sp (c : BitVec 64), SpecOrStop (Kraken.label! driftsortLabel)
     (fun m ↦ SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8
       sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
-        (reg m .rdx, 8)] ∧ xs.Nodup)
+        (reg m .rdx, 8)] ∧ xs.Nodup ∧ 0 < xs.length ∧ (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64)
     (SortPost rt S σ sizes xs)
+
+/-! ## The contracts with the stop as a parameter -/
+
+/-- `InsertionSpec`, a run ending at its return or at `Stp`. -/
+def InsertionS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs sp, Sort.SpecS Stp (Kraken.label! insertionLabel)
+    (fun m ↦ SortPre rt S σ (fun d e ↦ SizesRefAt d e sp sizes) 16 sizes xs sp m ∧ 2 ≤ xs.length)
+    (SortPost rt S σ sizes xs)
+
+/-- `DriftsortSpec` for a slice of less than `2^63` bytes, a run ending at its return or at `Stp`. Without this
+bound the size of the scratch may be too large, and that is a panic. -/
+def DriftsortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs sp (c : BitVec 64), Sort.SpecS Stp (Kraken.label! driftsortLabel)
+    (fun m ↦ (SortPre rt S σ (fun d e ↦ UsizeAt d e c.toNat ∧ SizesRefAt d c sp sizes) 8
+      sizes xs sp m ∧ Regions σ m S [(c, 16), (reg m .rdi, 8 * xs.length), (sp, 8 * sizes.length),
+        (reg m .rdx, 8)] ∧ xs.Nodup ∧ 0 < xs.length ∧ (reg m .rdi).toNat + 8 * xs.length < 2 ^ 64) ∧
+      8 * xs.length < 2 ^ 63)
+    (SortPost rt S σ sizes xs)
+
+theorem InsertionSpec.toS [Host] {rt : Runtime} {S : Nat} (h : InsertionSpec rt S) : InsertionS AtStop rt S := h
+
+theorem DriftsortSpec.toS [Host] {rt : Runtime} {S : Nat} (h : DriftsortSpec rt S) : DriftsortS AtStop rt S :=
+  fun σ sizes xs sp c m hm ↦ h σ sizes xs sp c m hm.1
 
 /-! ## `stack_offsets` -/
 
@@ -147,6 +175,22 @@ def StackOffsetsPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (si
     (n = 0 ∧ σ'.live = σ.live ∨
       0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
     m'.df = false
+
+/-- `StackOffsetsPost`, where also the runtime takes no byte that was data memory at the call. -/
+def StackOffsetsPostK [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes : List Nat) (m m' : MachineData) :
+    Prop :=
+  let a := reg m .rdi; let n := sizes.length
+  ∃ (σ' : RtState) (p : BitVec 64), RtPost rt S σ σ' (InRange a 32) m m' ∧ NoGift σ σ' m ∧
+    VecUsizesAt m'.dmem a p (stackOffsetsRs sizes).1 ∧ UsizeAt m'.dmem a n ∧
+    UsizeAt m'.dmem (off a 24) (stackOffsetsRs sizes).2 ∧
+    (n = 0 ∧ σ'.live = σ.live ∨
+      0 < n ∧ Handed S σ σ' (fun _ ↦ False) m m' p (8 * n) ∧ σ'.live = (p, 8 * n) :: σ.live) ∧
+    m'.df = false
+
+theorem StackOffsetsPostK.post [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {sizes : List Nat}
+    {m m' : MachineData} (h : StackOffsetsPostK rt S σ sizes m m') : StackOffsetsPost rt S σ sizes m m' :=
+  let ⟨σ', p, h1, _, h2⟩ := h
+  ⟨σ', p, h1, h2⟩
 
 /-- **`stack_offsets`' contract.** -/
 def StackOffsetsSpec [Host] (rt : Runtime) (S : Nat) : Prop :=

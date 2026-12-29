@@ -20,6 +20,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- A word of the `len` words at `v`. -/
 abbrev Elem (v : BitVec 64) (len : Nat) (p : BitVec 64) : Prop := RunAt v len 1 p
 
@@ -196,11 +198,11 @@ theorem md_at (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S) {A 
       BitVec.add_zero]
 
 /-- **From the entry**: below 8 to `md`; from 8 the first call, to `k1`. -/
-theorem e_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 64 ≤ S)
+theorem e_step (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) ∨
-      (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) ∨ AtStop st)
+      (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v xs.length m0) g st (rtRel σ.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 64 ≤ S := by omega
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ.own)
@@ -280,7 +282,7 @@ theorem e_step (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 6
       · rw [hrdi]; exact ha.mono (by omega)
       · rw [hrsi]; exact ha.shift (by omega)
       · rw [hrdx]; exact ha.shift (by omega)
-    refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc (hrec σ sizes xs v c sp) hPc rfl
+    refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc (hrec σ sizes xs v c sp) hPc rfl
       (σ := σK1) (res := [(.rax, 25)]) (resM := []) (p := 2) (lim := [(0, 0, 64)]) (clim := [])
       (cp := [])
       (Rc := fun a => σ.own a ∨ scratch st1.data S' a ∨ False ∨ (st1.data.dmem.get? a).isNone)

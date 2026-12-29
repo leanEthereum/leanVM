@@ -115,7 +115,7 @@ def c2 : Cut2 where
   i := 10
   rs := rs0
   regs := argR
-  words := pushW ++ gotW ++ [⟨0, 32, 8, .var 9⟩]
+  words := pushW ++ gotW ++ [⟨0, 32, 8, .var 9⟩, ⟨0, 48, 4, .un (.trunc) .W32 (.var 8)⟩]
   dirty := [(0, 0, 128)]
   labels := labels0
   ro := ro0

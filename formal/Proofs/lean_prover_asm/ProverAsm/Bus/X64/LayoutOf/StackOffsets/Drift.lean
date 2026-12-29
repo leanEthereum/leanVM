@@ -38,11 +38,11 @@ theorem kind_apart (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) {�
 
 /-- **The call of `driftsort_main`**: the order's buffer becomes the model's order, at `rd`; or the
 sort stops. -/
-theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 80 ≤ S)
+theorem sd_step {Stp : MachineState → Prop} (hp : Placed code k) (hdrift : DriftsortS Stp rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) sd (PS false rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -186,9 +186,13 @@ theorem sd_step (hp : Placed code k) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       (Coarsen.df_leaf hm).trans hdf⟩
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  have hlm := hrt1.2.1.1.2.2 (g 26, 8 * sizes.length) (by rw [hbuf.2.1]; simp)
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (hdrift σ1 sizes (List.range sizes.length) (reg m0 .rsi) (rspOf m0 - BitVec.ofNat 64 72))
-    ⟨hPc, by simpa using hreg2, List.nodup_range⟩ rfl
+    ⟨⟨hPc, by simpa using hreg2, List.nodup_range, by rw [List.length_range]; omega,
+      by rw [hrdi, List.length_range]; exact hlm.2.2.2.2.2⟩, by
+        rw [List.length_range]
+        exact (pre_parts hpre).2.2.2.2.2.2.1⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨
       InRange (reg st1.data .rdi) (8 * (List.range sizes.length).length) a ∨

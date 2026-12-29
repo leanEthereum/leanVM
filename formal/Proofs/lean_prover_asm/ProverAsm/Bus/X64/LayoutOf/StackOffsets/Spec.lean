@@ -79,17 +79,18 @@ def fact [Kraken.Labels] (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (size
   | _ => PX rt σ0 m0 sizes
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hins : InsertionSpec rt Sr) (hdrift : DriftsortSpec rt Sr) (hSr : Sr + 80 ≤ S)
+theorem cut_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → Stp st) (hp : Placed code k)
+    (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr)
+    (hins : InsertionS Stp rt Sr) (hdrift : DriftsortS Stp rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 sizes j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨ ∃ j' g',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨ ∃ j' g',
       At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 sizes j') g' st' (rtRel σ0.own) ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 80 ≤ S := by omega
   match j, hA with
   | 0, hA =>
-    exact Eventually.mono (pm_step hp hpre hS hA) fun st' h => by
+    exact Eventually.mono (pm_step hst hp hpre hS hA) fun st' h => by
       rcases h with h | ⟨g', h⟩ | ⟨g', h⟩ | ⟨g', h⟩
       · exact .inl h
       · exact .inr ⟨1, g', h, μ_rank (by decide)⟩
@@ -130,7 +131,7 @@ theorem cut_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hfree : FreeSpe
     exact Eventually.mono (rd_step hp hcal hSr hpre hA) fun st' ⟨g', h⟩ =>
       .inr ⟨8, g', h, μ_rank (by decide)⟩
   | 8, hA =>
-    exact Eventually.mono (pc_step hp hpre hS hA) fun st' h =>
+    exact Eventually.mono (pc_step hst hp hpre hS hA) fun st' h =>
       h.imp id fun ⟨g', h⟩ => ⟨9, g', h, μ_rank (by decide)⟩
   | 9, hA =>
     exact Eventually.mono (f_step hp hpre hS hA) fun st' h =>
@@ -146,20 +147,30 @@ theorem cut_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hfree : FreeSpe
   | j + 12, hA =>
     exact Eventually.mono (x_step hp hpre hS hA) fun st' h => .inl h
 
+/-- **A run of `stack_offsets`** ends at its return with `StackOffsetsPostK`, or at a stop in `Stp`: a failed allocation
+or a stop of its sorts. -/
+theorem stackOffsets_to {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → Stp st) (hp : Placed code k)
+    (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hins : InsertionS Stp rt Sr)
+    (hdrift : DriftsortS Stp rt Sr) (hSr : Sr + 80 ≤ S) (σ : RtState) (sizes : List Nat) :
+    Sort.SpecS Stp (Kraken.label! stackOffsetsLabel) (StackOffsetsPre rt S σ sizes)
+      (StackOffsetsPostK rt S σ sizes) := by
+  intro m0 hpre
+  have hl : Kraken.label! stackOffsetsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
+  rw [hl, Nat.add_zero]
+  refine Eventually.bind (entry_step hp hmal hSr hpre) fun st h => ?_
+  have hcut := fun j g st hA => cut_step hst hp hcal hfree hins hdrift hSr hpre j g st hA
+  rcases h with ⟨g, hA⟩ | ⟨g, hA⟩
+  · exact Cfg.spec2 node (fun _ => Hp σ m0) (fact rt σ m0 sizes) μ hcut (j := 12) hA
+  · exact Cfg.spec2 node (fun _ => Hp σ m0) (fact rt σ m0 sizes) μ hcut (j := 0) hA
+
 /-- **`verifier::multilinear::stack_offsets` meets its contract**, with the contracts of `malloc`,
 `calloc`, `free`, `insertion_sort_shift_left` and `driftsort_main` for `Sr` bytes of stack and
 `Sr + 80` bytes for `stack_offsets`. -/
 theorem stackOffsets_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hins : InsertionSpec rt Sr) (hdrift : DriftsortSpec rt Sr)
     (hSr : Sr + 80 ≤ S) : StackOffsetsSpec rt S := by
-  intro σ0 sizes m0 hpre
-  have hl : Kraken.label! stackOffsetsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
-  rw [hl, Nat.add_zero]
-  refine Eventually.bind (entry_step hp hmal hSr hpre) fun st h => ?_
-  have hcut := fun j g st hA => cut_step hp hcal hfree hins hdrift hSr hpre j g st hA
-  rcases h with ⟨g, hA⟩ | ⟨g, hA⟩
-  · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 sizes) μ hcut (j := 12) hA
-  · exact Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 sizes) μ hcut (j := 0) hA
+  exact fun σ sizes m hpre => (stackOffsets_to (fun _ h => h.atStop) hp hmal hcal hfree hins hdrift.toS hSr σ sizes m
+    hpre).mono fun _ h => h.imp_left fun ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.post⟩
 
 /-- **`stack_offsets` meets its contract**, `insertion_sort_shift_left` placed at `ki` and proved
 (`Ins.insertion_spec`), with `Sr ≥ 48` bytes of stack for the callees. -/

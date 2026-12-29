@@ -140,9 +140,9 @@ theorem post_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     exact slice_not_own hpre hi ho
 
 /-- **The outer compare**: not less, the next step or the return; less, the inner loop. -/
-theorem c_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem c_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) c (PC rt σ sizes xs sp m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       (∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g' st' ∧
         (g 19).toNat < (g' 19).toNat) ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) i (PI rt σ sizes xs m0) g' st' ∧

@@ -31,11 +31,11 @@ def σE : List (Nat × Sym) :=
   [(18, .bin .add .W64 (.var 5) (.bin .mul .W64 (.var 4) (.lit 8))),
     (19, .bin .add .W64 (.var 5) (.lit 8)), (20, .var 5), (21, .lit 0)]
 
-/-- Where a run ends: the return with `SortPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m0 : MachineData)
-    (st : MachineState) : Prop :=
+/-- Where a run ends: the return with `SortPost`, or a stop `Stp`. -/
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+    (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ sizes xs m0 st.data) ∨
-    AtStop st
+    Stp st
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat}

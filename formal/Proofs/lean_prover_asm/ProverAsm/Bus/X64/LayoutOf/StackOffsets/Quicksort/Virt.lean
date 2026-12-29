@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.ScratchSort.Call
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Small32
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Revar
 
@@ -24,6 +25,8 @@ open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06
 set_option Elab.async false
 
 @[expose] public section
+
+variable {Stp : MachineState → Prop}
 
 /-- The entry state the small sort sees from the loop: `v` in RDI, `n` in RSI, no limit (R8), no
 ancestor (R9), the memory `d`. -/
@@ -56,23 +59,6 @@ theorem virt_rsp (m0 : MachineData) (v n : BitVec 64) (d : DataMem) :
 theorem virt_saved {m0 : MachineData} {v n : BitVec 64} {d : DataMem} {r : Reg64}
     (h : calleeSaved r = true) : (virt m0 v n d).regs.get64 r = m0.regs.get64 r := by
   cases r <;> first | rfl | cases h
-
-/-- `usize`s side by side, apart. -/
-theorem UsizesAt.split {d : DataMem} {b : BitVec 64} {l r : List Nat} (h : UsizesAt d b (l ++ r)) :
-    UsizesAt d b l ∧ UsizesAt d (b + BitVec.ofNat 64 (8 * l.length)) r := by
-  obtain ⟨hnw, hw⟩ := h
-  unfold NoWrap at hnw
-  simp only [List.length_append] at hnw
-  refine ⟨⟨by unfold NoWrap; omega, fun i hi => by
-    have := hw i (by simp; omega)
-    rwa [List.getElem_append_left hi] at this⟩, ⟨?_, fun i hi => ?_⟩⟩
-  · rcases Nat.eq_zero_or_pos r.length with h0 | h0
-    · unfold NoWrap; rw [h0]; have := (b + BitVec.ofNat 64 (8 * l.length)).isLt; omega
-    · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
-  · have := hw (l.length + i) (by simp; omega)
-    rw [List.getElem_append_right (by omega)] at this
-    rw [off, addr_add, ← Nat.mul_add]
-    simpa only [Nat.add_sub_cancel_left] using this
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -202,9 +188,9 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     (h0 : 0 < cur.length)
     (hv : UsizesAt st.data.dmem (reg m0 .rdi) (A ++ cur ++ B')) (hperm : (A ++ cur ++ B').Perm xs)
     (hks : keySort sizes xs = A ++ keySort sizes cur ++ B')
-    (h : Done rt S σ sizes cur
+    (h : Done Stp rt S σ sizes cur
       (virt m0 (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)) (BitVec.ofNat 64 cur.length)
-        st.data.dmem) st2) : Done rt S σ sizes xs m0 st2 := by
+        st.data.dmem) st2) : Done Stp rt S σ sizes xs m0 st2 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
   set m' := virt m0 (reg m0 .rdi + BitVec.ofNat 64 (8 * A.length)) (BitVec.ofNat 64 cur.length)
@@ -318,11 +304,11 @@ theorem done_virt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
 
 /-- **The small sort from the partition loop**: `v` holds `A ++ cur ++ B`, at most `32` words
 `cur` at the small sort's head. -/
-theorem small_from_loop (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
-    (hmg : MergeSpec rt (S - 128)) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
+theorem small_from_loop (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
+    (hmg : MergeS Stp rt (S - 128)) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ss (Pq rt σ S m0 ss (PSL m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
-    Ends rt S σ sizes xs m0 st := by
+    Ends Stp rt S σ sizes xs m0 st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, -, -, hclo, ⟨e22, e23, hv, hperm, hks⟩, h0, hN⟩ := hA.p
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre

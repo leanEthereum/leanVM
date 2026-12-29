@@ -55,11 +55,11 @@ theorem and31 {x : BitVec 64} (h : x.toNat % 32 = 0) :
     Nat.and_two_pow_sub_one_eq_mod]
   omega
 
-/-- Where a run of `stack_offsets` ends: the return with `StackOffsetsPost`, or a stop entry. -/
-def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (sizes : List Nat) (m0 : MachineData)
-    (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ StackOffsetsPost rt S σ0 sizes m0 st.data) ∨
-    AtStop st
+/-- Where a run of `stack_offsets` ends: the return with `StackOffsetsPostK`, or a stop `Stp`. -/
+def Done [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (sizes : List Nat)
+    (m0 : MachineData) (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ StackOffsetsPostK rt S σ0 sizes m0 st.data) ∨
+    Stp st
 
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {sizes : List Nat}

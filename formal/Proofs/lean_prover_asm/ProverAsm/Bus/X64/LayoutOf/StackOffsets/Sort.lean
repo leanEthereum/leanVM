@@ -167,11 +167,11 @@ theorem kind_regions (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S) 
 
 /-- **The call of `insertion_sort_shift_left`**: the order's buffer becomes the model's order, at
 `ri`; or the sort stops. -/
-theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80 ≤ S)
+theorem si_step {Stp : MachineState → Prop} (hp : Placed code k) (hins : InsertionS Stp rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) si (PS true rt σ0 m0 sizes) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
-      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
+      (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, -, hnpos, σ1, hbuf, hF⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -277,7 +277,7 @@ theorem si_step (hp : Placed code k) (hins : InsertionSpec rt Sr) (hSr : Sr + 80
     refine ⟨callee_rtPre hpre hSr hrsp hk0 hrt1, by rw [hrdi]; exact hFr, by simpa using hrsi,
       fun x hx => List.mem_range.mp hx, hclos, hsz, by simpa using hreg,
       (Coarsen.df_leaf hm).trans hdf⟩
-  refine Eventually.mono (At2.callS (Stp := AtStop) hA hm hpc
+  refine Eventually.mono (At2.callS (Stp := Stp) hA hm hpc
     (hins σ1 sizes (List.range sizes.length) (reg m0 .rsi)) ⟨hPc, by rw [List.length_range]; omega⟩ rfl
     (σ := []) (res := []) (resM := []) (p := 10) (lim := [(0, 0, 80)]) (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨

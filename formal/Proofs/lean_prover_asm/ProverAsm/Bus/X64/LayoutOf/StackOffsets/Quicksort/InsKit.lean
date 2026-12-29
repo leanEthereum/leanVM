@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Pres8
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.InsertMath
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Sort4.Model
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.ScratchSort.Kit
 
 /-!
 # `quicksort`'s small sort: the insertions' kit
@@ -117,32 +118,19 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 /-! ## `sizes` -/
 
 /-- `sizes`' length is below `2^64`. -/
-theorem slen_lt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) : sizes.length < 2 ^ 64 := by
-  obtain ⟨hall, -⟩ := rsAll_ok hpre
-  have := (hall (sp, 8 * sizes.length) (by simp [rsAll, rsMine])).1.1
-  unfold NoWrap at this; simp only at this; omega
+theorem slen_lt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) : sizes.length < 2 ^ 64 :=
+  (pre_base hpre).slen_lt (sp := sp) (List.mem_append_left _ (by simp [rsMine]))
 
 /-- A size is below `2^64`. -/
 theorem size_lt (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (x : Nat) :
-    sizes.getD x 0 < 2 ^ 64 := by
-  by_cases hx : x < sizes.length
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hx, Option.getD_some]
-    exact ((pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.2.2 x hx).1
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega), Option.getD_none]
-    exact Nat.two_pow_pos 64
+    sizes.getD x 0 < 2 ^ 64 :=
+  ScratchSort.size_lt (pre_parts hpre).2.2.2.2.2.2.2.2.2.2.1.2.2.2 x
 
 /-- **A size's word**, a read-only region of the function's own bytes. -/
 theorem size_regionOk (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {B : Cut2} {r x : Nat}
     (hro : r ∈ B.ro) (hb : r ∉ B.born) (hx : x < sizes.length) :
-    RegionOk σ S m0 B r (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8) 8 := by
-  obtain ⟨hall, -⟩ := rsAll_ok hpre
-  have hnw := (hall (sp, 8 * sizes.length) (by simp [rsAll, rsMine])).1.1
-  unfold NoWrap at hnw; simp only at hnw
-  rw [Sort4.ofNat_mul8]
-  refine .inr (.inl ⟨hro, hb, by decide, ?_, fun i hi => ?_⟩)
-  · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
-  · rw [addr_add]
-    exact mine_pre hpre (x := (sp, 8 * sizes.length)) (by simp [rsMine]) (by simp only; omega)
+    RegionOk σ S m0 B r (sp + BitVec.ofNat 64 x * BitVec.ofNat 64 8) 8 :=
+  ScratchSort.size_regionOk (pre_base hpre) (sp := sp) (List.mem_append_left _ (by simp [rsMine])) hro hb hx
 
 /-- **A size**, read from a region at its word. -/
 theorem load_size' (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {env : Env}

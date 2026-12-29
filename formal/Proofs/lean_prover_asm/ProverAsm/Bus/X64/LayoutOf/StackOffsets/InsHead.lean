@@ -53,9 +53,9 @@ theorem slice_loads {c : Cut2} {i : Nat} {L : List Nat}
     exact hv.2 i hi
 
 /-- **The outer loop's head**: `tmp`, then its bounds check. -/
-theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g' st' ∧
         g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv⟩ := hA.p
@@ -70,9 +70,17 @@ theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     Coarsen.load_usize hb1 hcl
   have hLi : L.getD i 0 < 2 ^ 64 := by rw [getD_eq (by omega)]; exact (hv.2 i (by omega)).1
   have hsn : sizes.length < 2 ^ 64 := hcl.1
+  have hmx : ∀ i < L.length, L.getD i 0 < sizes.length := fun i hi => (pre_parts hpre).2.2.2.1 _ (hperm.mem_iff.mp (by
+    rw [getD_eq hi]
+    exact List.getElem_mem _))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ =>
-    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    (by
+      have := hc.1
+      simp only [SBool.eval, Sym.eval, ultW, hl1, hl2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLi,
+        Nat.mod_eq_of_lt hsn,
+        Bool.not_eq_true', decide_eq_false_iff_not] at this
+      exact this (hmx i (by omega)) : False).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hw : writesWithin wH.S1 [] = true := by decide +kernel
   obtain ⟨hinv', hv'⟩ := leaf_fr hpre hS hA rfl hm hw (by decide) hinv hlen hv
@@ -98,9 +106,9 @@ theorem h_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
     congr 2; omega
 
 /-- **After `tmp`'s check**: `v[i - 1]`, its bounds check, then the sizes' words. -/
-theorem h2_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem h2_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) h2 (PH2 rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) c (PC rt σ sizes xs sp m0) g' st' ∧
         g' 19 = g 19) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, hO, hv, h22, htmp, h33⟩ := hA.p
@@ -121,9 +129,17 @@ theorem h2_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 4
   have hsz := sizes_at hpre hS hA rfl rfl
   have hnw := hsz.1
   unfold NoWrap at hnw
+  have hmx : ∀ i < L.length, L.getD i 0 < sizes.length := fun i hi => (pre_parts hpre).2.2.2.1 _ (hperm.mem_iff.mp (by
+    rw [getD_eq hi]
+    exact List.getElem_mem _))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH2 ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ =>
-    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    (by
+      have := hc.1
+      simp only [SBool.eval, Sym.eval, ultW, hl2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLi,
+        Coarsen.envAt_vars, h33,
+        Bool.not_eq_true', decide_eq_false_iff_not] at this
+      exact this (hmx (i - 1) (by omega)) : False).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hw : writesWithin wH2.S1 [] = true := by decide +kernel
   obtain ⟨hinv', hv'⟩ := leaf_fr hpre hS hA rfl hm hw (by decide) hinv hlen hv

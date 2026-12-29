@@ -25,6 +25,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- The second half's first `i + 1` words during the insertion of its word `i`. -/
 abbrev L2 (sizes xs : List Nat) (i : Nat) : List Nat :=
   keySort sizes (W xs (xs.length / 2) i) ++ [xs.getD (xs.length / 2 + i) 0]
@@ -317,10 +319,11 @@ theorem jc_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     (jc_al hpre hclo e17 hpH h2j e25 e36 e39 hk' rfl) (fun q hq => by cases hq) hP
 
 /-- The outcomes once the second half's word `i` is in place: the next word, the final merge. -/
-abbrev Fin2 [Kraken.Labels] (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat) (m0 : MachineData)
+abbrev Fin2 [Kraken.Labels] (Stp : MachineState → Prop)
+    (k : Nat) (rt : Runtime) (σ : RtState) (S p i : Nat) (m0 : MachineData)
     (sizes xs : List Nat) (e c sp : BitVec 64) (st : MachineState) : Prop :=
   (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p (i + 1) m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
-    (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨ AtStop st
+    (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨ Stp st
 
 /-! ## The steps -/
 
@@ -447,11 +450,11 @@ theorem ja_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 
 /-- **`jb`**: the half's word `x` against the word `y` before it. Not below: `x` stays, then on
 (`Fin2`). Below: `y` moves right, the hole at the half's `0` (`z2`) or the inner loop (`jc`). -/
-theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin2 k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (step1 Host.exe) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i i m0 sizes xs e c sp)) g st (rtRel σ.own)))
       st := by
@@ -585,11 +588,11 @@ theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
         add_m16 _ (by omega)]
 
 /-- **`z2`**: the half's word stored at its word `0`, the insertion done. -/
-theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Fin2 k rt σ S p i m0 sizes xs e c sp) st := by
+    Eventually (step1 Host.exe) (Fin2 Stp k rt σ S p i m0 sizes xs e c sp) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, e33, e35, ⟨hh, hlt⟩, hp0⟩ := hA.p
   have ⟨⟨hclo, e22, e23, h2, hN, hv⟩, h1p, hpH', hp8, e32, e43, e44⟩ := hb
@@ -730,11 +733,11 @@ theorem jc_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
 
 /-- **`jd`**: the half's word `x` against `y` before the hole. Below: `y` moves right, the hole one
 word left, at the half's `0` (`z2`) or back to `jc`. Else `x` fills the hole, then on (`Fin2`). -/
-theorem jd_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem jd_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i j : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin2 k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (step1 Host.exe) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc
         (Pq rt σ S m0 jc (PJC p i (j - 1) m0 sizes xs e c sp)) g st (rtRel σ.own))) st := by

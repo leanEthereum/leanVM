@@ -23,6 +23,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 theorem frameCut_k6 : FrameCut k6 := ⟨rfl, fun q hq => by simpa [k6, smallCut] using hq⟩
 theorem frameCut_j2 : FrameCut j2 := ⟨rfl, fun q hq => by simpa [j2, j1] using hq⟩
 
@@ -163,7 +165,7 @@ theorem to_ja (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
 /-! ## The final merge -/
 
 /-- **The final merge from a cut of the small sort**, both halves sorted after the leaf. -/
-theorem ins_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem ins_merge (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
@@ -180,7 +182,7 @@ theorem ins_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
       (keySort sizes (W xs (xs.length / 2) (xs.length - xs.length / 2)))) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g' st2 (rtRel σ.own)) ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hdf, hinv, hreg, -, -⟩ := hA.p
   obtain ⟨hww, -⟩ := ww_of_callOk2 hok
@@ -195,7 +197,7 @@ theorem ins_merge (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
   · rw [show reg st1.data .rcx = _ from hm.regs .rcx _ a5]; exact hclo.2.2.2.2
 
 /-- **The merge of the presorted halves**, both of `p` words, from a cut without born regions. -/
-theorem pres_x (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem pres_x (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {A : Cut2}
     {Q : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {Sy : SState} (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
@@ -207,7 +209,7 @@ theorem pres_x (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
     (hhi : xs.length - xs.length / 2 = p) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g' st2 (rtRel σ.own)) ∨
-        AtStop st2) st1 := by
+        Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨hsf, -, h0, hH⟩ := hpp
   obtain ⟨hww, -⟩ := ww_of_callOk2 hok
@@ -222,14 +224,14 @@ theorem pres_x (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
 /-! ## The steps -/
 
 /-- **`k6`**: the presort done with `8` words of each half. -/
-theorem k6_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem k6_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) k6 (Pq rt σ S m0 k6 (PK6 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA 8 8 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA 8 8 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
-      AtStop st) st := by
+      Stp st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hpp, h16⟩ := hA.p
   obtain ⟨hsf, hpH, h0, hH⟩ := hpp
@@ -271,14 +273,14 @@ theorem k6_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 1
       (by decide) le_rfl hpH c0 h0' (piece_leaf hpre hS128 hA frameCut_k6 rfl hm hww (by omega) hH)⟩))
 
 /-- **`j2`**: the presort done with `4` words of each half. -/
-theorem j2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem j2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA 4 4 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA 4 4 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
-      AtStop st) st := by
+      Stp st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hpp, h8, h16⟩ := hA.p
   obtain ⟨hsf, hpH, h0, hH⟩ := hpp
@@ -399,14 +401,14 @@ theorem t1_leaf (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     exact word (r := 8) (b := g 25) rfl e25 hnh L6 w8 (by omega)
 
 /-- **`t1`**: below `8` words, each half's first word presorted. -/
-theorem t1_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem t1_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ia (Pq rt σ S m0 ia (PIA 1 1 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA 1 1 m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
-      AtStop st) st := by
+      Stp st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hsf, h8, e24, e25⟩ := hA.p
   obtain ⟨hclo, e22, e23, h2, hN, -⟩ := hsf

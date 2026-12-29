@@ -214,7 +214,7 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
     (hperm : (A ++ cur ++ B).Perm xs) (hrdi : reg d .rdi = reg m0 .rdi + BitVec.ofNat 64 (8 * A.length))
     (hrsi : reg d .rsi = BitVec.ofNat 64 cur.length) (hrdx : reg d .rdx = reg m0 .rdx)
     (hrcx : reg d .rcx = reg m0 .rcx) (hr8 : (reg d .r8).toNat % 256 ≠ 0) (hr9 : reg d .r9 = e) :
-    DriftSortPre rt S' σ true sizes cur c sp d := by
+    DriftSortPreP rt S' σ true sizes cur c sp d := by
   obtain ⟨-, -, hn, hlt, -, hms, hk48, h48, -⟩ := pre_parts hpre
   have hlen : (A ++ cur ++ B).length = xs.length := hperm.length_eq
   simp only [List.length_append] at hlen
@@ -227,12 +227,12 @@ theorem drift_pre (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {S' : Nat} 
       ((reg m0 .rdi + BitVec.ofNat 64 (8 * A.length), 8 * cur.length) ::
         (reg m0 .rdx, 8 * (reg m0 .rcx).toNat) :: rsMine sizes sp e c m0) :=
     .cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (.cons_cons _ (List.nil_sublist _)))))
-  unfold DriftSortPre
+  unfold DriftSortPreP
   simp only [hrdi, hrsi, hrdx, hrcx, hr9]
   refine ⟨callee_rtPre hpre hS' hd hk hkeep hinv, (UsizesAt.split (UsizesAt.split hv).1).2, ?_,
     fun x hx => (cur_word hpre hperm hx).1, cur_nodup hpre hperm, fun i hi => hk.getRt ((hrs _ (.tail _ (.head _))).2.1 i hi) (hms i hi),
     by omega, h48, fun _ => hr8, clos_of hpre hkeep,
-    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_⟩
+    callee_regions hpre hS' hd (fun x hx => hrs x (hsub.subset hx)) (hpw.sublist hsub), hdf, ?_, h0⟩
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   · have := v_end hpre
     rw [toNat_add_ofNat _ _ (by omega)]

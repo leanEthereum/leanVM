@@ -22,6 +22,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- `c5 = is_less(unknown_right, unknown_left)`. -/
 def c5B (sizes xs : List Nat) : Bool :=
   isLess sizes (xs.getD (iUR sizes xs) 0) (xs.getD (iUL sizes xs) 0)
@@ -56,17 +58,18 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {sizes xs : List Nat} {m0 : MachineData}
   {k : Nat}
 
-/-- Where `sort4_stable` ends: its return with `Sort4Post`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat) (m0 : MachineData)
+/-- Where `sort4_stable` ends: its return with `Sort4Post`, or `Stp`. -/
+def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes xs : List Nat)
+    (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Sort4Post rt S σ sizes xs m0 st.data) ∨
-    AtStop st
+    Stp st
 
 /-- **From `f` to the return.** -/
 theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 56 NoOut NoH f (PF rt σ sizes xs) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ sizes xs m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ sizes xs m0) st := by
   obtain ⟨⟨⟨⟨hdf, hinv, hbase⟩, -, -⟩, h32, h33, h34, -, -, -, -⟩, h39, h40, h41, h42, h43, h44,
     h45⟩ := hA.p
   have hfrA := at_fr hA frameCut_f
@@ -190,7 +193,7 @@ theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 
       exact hW' i hi4
 
 /-- **`sort4_stable` meets its contract**, with `56` bytes of stack. -/
-theorem sort4_spec (hp : Placed code k) (hS : 56 ≤ S) : Sort4Spec rt S := by
+theorem sort4_to (hp : Placed code k) (hS : 56 ≤ S) : Sort4S Stp rt S := by
   intro σ sizes xs m0 hpre
   have hl : Kraken.label! sort4Label = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -199,6 +202,10 @@ theorem sort4_spec (hp : Placed code k) (hS : 56 ≤ S) : Sort4Spec rt S := by
   refine Eventually.bind (d_step hp hpre hS hC) fun _ ⟨_, hD⟩ => ?_
   refine Eventually.bind (f_step hp hpre hS hD) fun _ ⟨_, hF⟩ => ?_
   exact x_step hp hpre hS hF
+
+/-- `sort4_to` for a run that ends at its return or at a stop of the program. -/
+theorem sort4_spec (hp : Placed code k) (hS : 56 ≤ S) : Sort4Spec rt S :=
+  sort4_to (Stp := AtStop) hp hS
 
 end
 

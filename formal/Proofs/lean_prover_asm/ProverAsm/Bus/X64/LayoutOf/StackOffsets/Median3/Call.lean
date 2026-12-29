@@ -10,7 +10,7 @@ public import Elf.X64.Sym.Cfg.Rt
 runtime as at the entry and the function's own bytes kept, the callee's precondition holds
 (`callee_pre`), and what it does is a `CallEff` the cut after it inherits (`call_eff`).
 
-`Median3SpecLt rt S N` is `Median3Spec` for runs shorter than `N`: the induction on the run's length
+`Median3LtS Stp rt S N` is `Median3Spec` for runs shorter than `N`: the induction on the run's length
 that `median3_spec` makes.
 -/
 
@@ -24,9 +24,11 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- **`median3_rec`'s contract for runs shorter than `N`.** -/
-def Median3SpecLt [Host] (rt : Runtime) (S N : Nat) : Prop :=
-  ∀ σ sizes xs v c sp, SpecOrStop (Kraken.label! median3Label)
+def Median3LtS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S N : Nat) : Prop :=
+  ∀ σ sizes xs v c sp, Sort.SpecS Stp (Kraken.label! median3Label)
     (fun m => Median3Pre rt S σ sizes xs v c sp m ∧ (reg m .rcx).toNat < N) (Median3Post rt S σ xs v)
 
 /-- The facts at the entry: the direction flag clear, the runtime's invariant. -/

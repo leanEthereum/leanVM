@@ -33,9 +33,9 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
   {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The return**: `StackOffsetsPost`. -/
-theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+theorem x_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) x (PX rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 sizes m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ0 sizes m0) st := by
   obtain ⟨hdf, hcase⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨-, -, -, h3n, -, -, hn63, ⟨hall, -⟩, -⟩ := pre_parts hpre
@@ -108,6 +108,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
       RtPost rt S σ0 σ (InRange (reg m0 .rdi) 32) m0 st'.data := fun hrt =>
     ⟨rtPost_saved e3 fun _ h => h, (hrtx hrt).1, (hrtx hrt).2.1.1, hso0, fun a h => ((hrtx hrt).2.2 a h).imp id .inl,
       (hrtx hrt).last⟩
+  have hng : ∀ {σ : RtState}, RtAt rt σ0 m0 σ st.data → NoGift σ0 σ m0 := fun hrt a h => (hrtx hrt).2.2 a h
   have hcap : sizes.length < 2 ^ 63 := by omega
   refine .done _ (.inl ⟨e1, e2, ?_⟩)
   rcases hcase with ⟨hn0, h32, h37, hrt⟩ | ⟨hn, σ, hrt, hlive, hnb, h32z, h32a, hoffs, h37⟩
@@ -115,9 +116,9 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
     subst hnil
     rw [h32] at w8
     rw [h37] at w24
-    unfold StackOffsetsPost
+    unfold StackOffsetsPostK
     rw [stackOffsetsRs_nil]
-    exact ⟨σ0, 8#64, hpost hrt, ⟨⟨0, w0, w8, w16, le_rfl, by decide, by decide, by decide⟩,
+    exact ⟨σ0, 8#64, hpost hrt, hng hrt, ⟨⟨0, w0, w8, w16, le_rfl, by decide, by decide, by decide⟩,
       ⟨by unfold NoWrap; decide, fun i h => absurd h (Nat.not_lt_zero _)⟩⟩, w0, w24, .inl ⟨rfl, rfl⟩,
       (Coarsen.df_leaf hm).trans hdf⟩
   · have hlen : (stackOffsetsRs sizes).1.length = sizes.length := by
@@ -129,7 +130,7 @@ theorem x_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (
         rcases (hnb.2.2 i hi).1 with h | h
         · exact hm'.2.1 h
         · exact hm'.not_unm h
-    refine ⟨σ, g 32, hpost hrt, ⟨⟨sizes.length, w0, w8, by rw [hlen]; exact w16, by rw [hlen], hcap,
+    refine ⟨σ, g 32, hpost hrt, hng hrt, ⟨⟨sizes.length, w0, w8, by rw [hlen]; exact w16, by rw [hlen], hcap,
       h32z, h32a⟩, hoffs'⟩, w0, ?_, .inr ⟨hn, ⟨fun i hi => hk _ (hnb.1 i hi), hnb.2.1,
       fun i hi => ⟨?_, (hnb.2.2 i hi).2, fun hs => ?_⟩⟩, hlive⟩, (Coarsen.df_leaf hm).trans hdf⟩
     · rw [← h37]; exact w24

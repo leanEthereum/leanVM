@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.ScratchSort.Call
 public import ProverAsm.Bus.X64.LayoutOf.StackOffsets.Quicksort.Head
 
 /-!
@@ -21,6 +22,8 @@ open ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure06
 set_option Elab.async false
 
 @[expose] public section
+
+variable {Stp : MachineState → Prop}
 
 /-! ## Lists -/
 
@@ -55,18 +58,6 @@ theorem mem_of_keySort_W {sizes xs : List Nat} {o m x : Nat} (h : x ∈ keySort 
 theorem length_keySort_W (sizes xs : List Nat) {o m : Nat} (h : o + m ≤ xs.length) :
     (keySort sizes (W xs o m)).length = m := by
   rw [(keySort_perm sizes _).length_eq]; simp; omega
-
-/-- `usize`s side by side. -/
-theorem UsizesAt.append {d : DataMem} {b : BitVec 64} {l r : List Nat} (hl : UsizesAt d b l)
-    (hr : UsizesAt d (b + BitVec.ofNat 64 (8 * l.length)) r) (hnw : NoWrap b (8 * (l ++ r).length)) :
-    UsizesAt d b (l ++ r) := by
-  refine ⟨hnw, fun i hi => ?_⟩
-  rw [List.length_append] at hi
-  by_cases h : i < l.length
-  · rw [List.getElem_append_left h]; exact hl.2 i h
-  · rw [List.getElem_append_right (by omega)]
-    have := hr.2 (i - l.length) (by omega)
-    rwa [off, addr_add, show 8 * l.length + 8 * (i - l.length) = 8 * i by omega] at this
 
 section
 variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -112,7 +103,7 @@ theorem rsp_call {A : Cut2} (hAs : A.rs = rs0) {P : (Nat → BitVec 64) → Mach
 
 /-- **A `sort4_stable` of the presort**: the four words of `xs` from the `o`th into the scratch's
 word `j`. -/
-theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
+theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {A B : Cut2} (hAs : A.rs = rs0) (hAb : A.born = []) (hAd : A.dirty = [(0, 0, 128)])
     (hBs : B.rs = rs0) (hBro : B.ro = ro0) (hBb : B.born = []) (hBd : B.dirty = [(0, 0, 128)])
@@ -131,7 +122,7 @@ theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
         (j + 4 ≤ o' ∨ o' + ys.length ≤ j) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
   have hcA : FrameCut A := ⟨by rw [hAs]; rfl, fun q hq => by rw [hAd] at hq; simpa using hq⟩
@@ -167,7 +158,7 @@ theorem sort4_kstep (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
 
 /-- **A `bidirectional_merge` of the presort**: the scratch's sorted runs `l` and `r` of four words
 at `a` into its word `b`. -/
-theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
+theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {A B : Cut2} (hAs : A.rs = rs0) (hAb : A.born = []) (hAd : A.dirty = [(0, 0, 128)])
     (hBs : B.rs = rs0) (hBro : B.ro = ro0) (hBb : B.born = []) (hBd : B.dirty = [(0, 0, 128)])
@@ -190,7 +181,7 @@ theorem merge_kstep (hS : 200 ≤ S) (hmg : MergeSpec rt (S - 128))
         (b + 8 ≤ o' ∨ o' + ys.length ≤ b) → Piece m0 st.data o' ys → Piece m0 d2 o' ys) →
       Q' g d2) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ AtStop st2) st1 := by
+      (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega
   have hS' : S - 128 + 128 ≤ S := by omega
   have hcA : FrameCut A := ⟨by rw [hAs]; rfl, fun q hq => by rw [hAd] at hq; simpa using hq⟩

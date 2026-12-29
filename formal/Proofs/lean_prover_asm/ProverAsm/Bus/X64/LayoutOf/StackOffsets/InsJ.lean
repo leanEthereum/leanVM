@@ -216,9 +216,9 @@ theorem j_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
       rfl
 
 /-- **The insert**: `tmp` in the hole, then the next step or the return. -/
-theorem t_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem t_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) t (PT rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g' st' ∧
         (g 19).toNat < (g' 19).toNat) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, y, hO, hqi, hv, h22, h32, hlo, hhi⟩ := hA.p

@@ -22,11 +22,14 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Where a run of `median3_rec` ends: its return with `Median3Post`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat) (v : BitVec 64)
+variable {Stp : MachineState → Prop}
+
+/-- Where a run of `median3_rec` ends: its return with `Median3Post`, or `Stp`. -/
+def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List Nat)
+    (v : BitVec 64)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Median3Post rt S σ xs v m0 st.data) ∨
-    AtStop st
+    Stp st
 
 section
 variable [Host] {rt : Runtime} {S S' N : Nat} {σ : RtState} {sizes xs : List Nat}
@@ -94,7 +97,7 @@ theorem ret_post (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S)
 theorem x_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH ms (PMs rt σ c v xs.length sizes.length) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ xs v m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ xs v m0) st := by
   obtain ⟨⟨hdf, hinv, -, e19, e20, e21⟩, e33⟩ := id hA.p
   obtain ⟨ic, hic, hcc⟩ := id e21
   have hkA := keeps_at hpre hS hA frameCut_ms
@@ -123,14 +126,14 @@ theorem x_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ s
 
 /-- **One level of the recursion**: the contract for runs shorter than `N` with `S'` bytes of stack
 gives it for runs shorter than `8 N` with `S' + 64`. -/
-theorem median3_lt (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S' + 64 ≤ S) :
-    Median3SpecLt rt S (8 * N) := by
+theorem median3_lt (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S' + 64 ≤ S) :
+    Median3LtS Stp rt S (8 * N) := by
   intro σ sizes xs v c sp m0 ⟨hpre, hN⟩
   have hS : 64 ≤ S := by omega
   have hl : Kraken.label! median3Label = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) →
-      Eventually (step1 Host.exe) (Done rt S σ xs v m0) st := fun st ⟨_, hA⟩ =>
+      Eventually (step1 Host.exe) (Done Stp rt S σ xs v m0) st := fun st ⟨_, hA⟩ =>
     Eventually.bind (md_step hp hS hpre hA) fun _ ⟨_, hA'⟩ => x_step hp hS hpre hA'
   refine Eventually.bind (e_step hp hrec hS' hpre hN) fun st h => ?_
   rcases h with h | ⟨_, hA⟩ | h
@@ -145,7 +148,7 @@ theorem median3_lt (hp : Placed code k) (hrec : Median3SpecLt rt S' N) (hS' : S'
   · exact .done _ (.inr h)
 
 /-- **The recursion's depth**: runs shorter than `8^d` with `64 d` bytes of stack. -/
-theorem median3_pow (hp : Placed code k) : ∀ d S, 64 * d ≤ S → Median3SpecLt rt S (8 ^ d)
+theorem median3_pow (hp : Placed code k) : ∀ d S, 64 * d ≤ S → Median3LtS Stp rt S (8 ^ d)
   | 0, _, _ => fun _ _ _ _ _ _ _ ⟨hpre, hN⟩ => absurd (pre_parts hpre).2.2.2.1 (by
       rw [Nat.pow_zero] at hN; omega)
   | d + 1, S, hS => by
@@ -153,9 +156,13 @@ theorem median3_pow (hp : Placed code k) : ∀ d S, 64 * d ≤ S → Median3Spec
     exact median3_lt hp (median3_pow hp d (S - 64) (by omega)) (by omega)
 
 /-- **`median3_rec` meets its contract**, with `1408` bytes of stack. -/
-theorem median3_spec (hp : Placed code k) (hS : 1408 ≤ S) : Median3Spec rt S :=
+theorem median3_to (hp : Placed code k) (hS : 1408 ≤ S) : Median3S Stp rt S :=
   fun σ sizes xs v c sp m hpre => median3_pow hp 22 S (by omega) σ sizes xs v c sp m
     ⟨hpre, Nat.lt_of_lt_of_le (reg m .rcx).isLt (by norm_num)⟩
+
+/-- `median3_to` for a run that ends at its return or at a stop of the program. -/
+theorem median3_spec (hp : Placed code k) (hS : 1408 ≤ S) : Median3Spec rt S :=
+  median3_to (Stp := AtStop) hp hS
 
 end
 

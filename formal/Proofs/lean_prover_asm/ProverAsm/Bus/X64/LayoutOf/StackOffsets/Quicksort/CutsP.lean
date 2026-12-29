@@ -159,6 +159,12 @@ def szAl : List (Sym × Nat × Int) :=
   [(sizeAt (.var 35), 6, 0), (sizeAt (.load 5 8 8), 7, 0), (sizeAt (.load 5 16 8), 8, 0),
     (sizeAt (.load 5 24 8), 9, 0), (sizeAt (.var 28), 10, 0)]
 
+/-- The same at a store, the first word's size from region 5: ghost 35 is the stored word, which is
+not the first after the first store. -/
+def szAlS : List (Sym × Nat × Int) :=
+  [(sizeAt (.load 5 0 8), 6, 0), (sizeAt (.load 5 8 8), 7, 0), (sizeAt (.load 5 16 8), 8, 0),
+    (sizeAt (.load 5 24 8), 9, 0), (sizeAt (.var 28), 10, 0)]
+
 /-- After the first word's bounds check: RAX the word (ghost 35); the five sizes' words. -/
 def a1 : Cut2 := scanCut 153 [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8)]
   (scanR ++ [(.rax, .var 35)]) [5] [6, 7, 8, 9, 10] ((.var 30, 5, 0) :: szAl)
@@ -175,7 +181,7 @@ def sR (base idx bit : Reg64) : List (Reg64 × Sym) :=
 def sCut (i : Nat) (base idx bit : Reg64) : Cut2 :=
   scanCut i [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8), (57, 8)]
     (sR base idx bit) [5, 11] [6, 7, 8, 9, 10]
-    ((.var 30, 5, 0) :: szAl ++ [dAl (.var 54) (.var 32) 11 0])
+    ((.var 30, 5, 0) :: szAlS ++ [dAl (.var 54) (.var 32) 11 0])
 
 /-- The unrolled loop's four stores (directives 164, 180, 196, 214). -/
 def q1 : Cut2 := sCut 164 .r12 .r13 .rbp
@@ -197,6 +203,15 @@ def b1 : Cut2 := scanCut 234 [(30, 8), (36, 8), (40, 8)] (scanR ++ [(.rax, .var 
 def q5 : Cut2 := scanCut 246 [(30, 8), (36, 8), (40, 8), (57, 8)]
   ((scanR.filter fun q => q.1 != .r13) ++ [(.rax, .var 35), (.r15, .var 54), (.r13, .var 32), (.r12, .var 55)]) [5, 8] [6, 7]
   [(.var 30, 5, 0), (sizeAt (.var 35), 6, 0), (sizeAt (.var 28), 7, 0), dAl (.var 54) (.var 32) 8 0]
+
+/-- A call of `memcpy` from `v`'s word at `rdi` from the scratch (ghost 3), `rdx` bytes; RSP the
+frame's base. -/
+def CpyArgs (S : SState) (rdi rdx : Sym) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some rdi ∧ S.reg .rsi = some (.var 3) ∧
+    S.reg .rdx = some rdx
+
+instance (S : SState) (rdi rdx : Sym) : Decidable (CpyArgs S rdi rdx) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The pivot's turn (directive 255): its word (region 5), its slot below the reversed output (region 6). -/
 def pv : Cut2 := scanCut 255 [(30, 8), (57, 8)] (scanR.filter fun q => q.1 != .rsi && q.1 != .r11) [5, 6] [] [(.var 30, 5, 0), dAl (.var 31) (.var 32) 6 8]
@@ -275,6 +290,11 @@ def szAlE : List (Sym × Nat × Int) :=
   [(sizeAt (.var 35), 7, 0), (sizeAt (.load 6 8 8), 8, 0), (sizeAt (.load 6 16 8), 9, 0),
     (sizeAt (.load 6 24 8), 10, 0), (sizeAt (.var 28), 11, 0)]
 
+/-- The same at a store, as `szAlS`. -/
+def szAlR : List (Sym × Nat × Int) :=
+  [(sizeAt (.load 6 0 8), 7, 0), (sizeAt (.load 6 8 8), 8, 0), (sizeAt (.load 6 16 8), 9, 0),
+    (sizeAt (.load 6 24 8), 10, 0), (sizeAt (.var 28), 11, 0)]
+
 /-- After the first bounds check. -/
 def e1 : Cut2 := eCut 396 [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8)]
   (scanE ++ [(.rax, .var 35)]) [6] [7, 8, 9, 10, 11] ((.var 30, 6, 0) :: szAlE)
@@ -288,7 +308,7 @@ def rR (base idx bit : Reg64) : List (Reg64 × Sym) :=
 def rCut (i : Nat) (base idx bit : Reg64) : Cut2 :=
   eCut i [(30, 32), (36, 8), (37, 8), (38, 8), (39, 8), (40, 8), (57, 8)]
     (rR base idx bit) [6, 12] [7, 8, 9, 10, 11]
-    ((.var 30, 6, 0) :: szAlE ++ [dAl (.var 54) (.var 32) 12 0])
+    ((.var 30, 6, 0) :: szAlR ++ [dAl (.var 54) (.var 32) 12 0])
 
 /-- The four stores (directives 407, 423, 439, 457). -/
 def r1 : Cut2 := rCut 407 .r12 .r9 .rbp
@@ -379,7 +399,10 @@ def x1 : Cut2 := cpCut 590 [(67, 8), (68, 8)]
 
 /-! ## The edges' ghosts -/
 
-def σC2Lp : List (Nat × Sym) := [(22, (.var 5)), (23, (.var 4)), (24, (.var 9)), (25, (.load 0 48 4)), (45, (.bin .add .W64 (.var 5) (.bin .shl .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 5)))), (46, (.bin .add .W64 (.var 5) (.bin .mul .W64 (.bin .shr .W64 (.var 4) (.lit 3)) (.lit 56))))]
+def σC2Lp : List (Nat × Sym) := [(22, (.var 5)), (23, (.var 4)), (24, (.var 9)), (25,
+    (.un (NativeRustcX64.UnOp.trunc) .W32 (.var 8))), (45, (.bin .add .W64 (.var 5) (.bin .shl .W64 (.bin .shr .W64
+    (.var 4) (.lit 3)) (.lit 5)))), (46, (.bin .add .W64 (.var 5) (.bin .mul .W64 (.bin .shr .W64 (.var 4) (.lit 3))
+    (.lit 56))))]
 
 def σLpM3 : List (Nat × Sym) := [(53, (.load 2 0 8))]
 
@@ -397,15 +420,27 @@ def σPkA0 : List (Nat × Sym) := [(28, (.load 5 0 8)), (43, (.load 4 0 8)), (44
 
 def σPkB0 : List (Nat × Sym) := [(28, (.load 5 0 8)), (43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
-def σPkPv : List (Nat × Sym) := [(28, (.load 5 0 8)), (57, (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
+def σPkPv : List (Nat × Sym) := [(28, (.load 5 0 8)), (43, (.load 4 0 8)), (44, (.load 4 8 8)), (57,
+    (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64
+    (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31,
+    (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33,
+    (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3))
+    (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
-def σAnAn1 : List (Nat × Sym) := [(58, (.load 5 0 8)), (44, (.load 4 8 8)), (59, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 0 8) (.lit 8)))), (40, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 28) (.lit 8))))]
+def σAnAn1 : List (Nat × Sym) := [(58, (.load 5 0 8)), (43, (.load 4 0 8)), (44, (.load 4 8 8)), (59,
+    (.bin .add .W64 (.load 4 0 8) (.bin .mul .W64 (.load 5 0 8) (.lit 8)))), (40,
+    (.bin .add .W64 (.load 4 0 8) (.bin .mul .W64 (.var 28) (.lit 8))))]
 
 def σAn1A0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.ite (.not (.cmp .ult .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 3))) (.bin .sub .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 3)) (.lit 0)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
 def σAn1B0 : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
-def σAn1Pv : List (Nat × Sym) := [(57, (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64 (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31, (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33, (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)) (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
+def σAn1Pv : List (Nat × Sym) := [(43, (.load 4 0 8)), (44, (.load 4 8 8)), (57,
+    (.bin .add .W64 (.bin .add .W64 (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8))) (.bin .mul .W64
+    (.lit 0) (.lit 8))) (.lit 18446744073709551608))), (30, (.var 22)), (31,
+    (.bin .add .W64 (.var 3) (.bin .mul .W64 (.var 23) (.lit 8)))), (32, (.lit 0)), (33,
+    (.bin .add .W64 (.var 22) (.bin .mul .W64 (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3))
+    (.lit 8)))), (34, (.bin .shr .W64 (.bin .sub .W64 (.var 26) (.var 22)) (.lit 3)))]
 
 def σA0A1 : List (Nat × Sym) := [(35, (.load 5 0 8)), (36, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 0 8) (.lit 8)))), (37, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 8 8) (.lit 8)))), (38, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 16 8) (.lit 8)))), (39, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.load 5 24 8) (.lit 8)))), (40, (.bin .add .W64 (.var 43) (.bin .mul .W64 (.var 28) (.lit 8))))]
 

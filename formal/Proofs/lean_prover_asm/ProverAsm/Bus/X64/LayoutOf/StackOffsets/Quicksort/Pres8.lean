@@ -21,6 +21,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- The facts at `j1`: from `8` words, the first four sorted into the scratch's word `0`. -/
 def PJ1 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
@@ -49,13 +51,13 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 
 /-- **`s4`**: below `8` words to `t1`; else `sort4_stable` of the first four into the scratch's
 word `0`. -/
-theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
+theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) s4 (Pq rt σ S m0 s4 (PS4 m0 xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) t1 (Pq rt σ S m0 t1 (PT1 m0 xs e c)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
-      AtStop st) st := by
+      Stp st) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hsf, h16⟩ := hA.p
   obtain ⟨e22, e3, -, ehalf⟩ := sf_evals (k := k) (B := s4) (d' := st.data) hpre hsf
@@ -157,12 +159,12 @@ theorem s4_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 12
       fun _ h => h.elim (fun h => .inr (.inl h)) fun h => .inr (.inr h)
 
 /-- **`j1` to `j2`**: the second half's first four words sorted into the scratch's word `n / 2`. -/
-theorem j1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4Spec rt (S - 128))
+theorem j1_step (hp : Placed code k) (hS : 200 ≤ S) (h4 : Sort4S Stp rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) j1 (Pq rt σ S m0 j1 (PJ1 m0 sizes xs e c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) j2 (Pq rt σ S m0 j2 (PJ2 m0 sizes xs e c)) g st (rtRel σ.own)) ∨
-        AtStop st) st := by
+        Stp st) st := by
   obtain ⟨-, -, -, -, hsf, h8, h16, hp0⟩ := hA.p
   obtain ⟨e22, e3, -, ehalf⟩ := sf_evals (B := j1) (d' := st.data) hpre hsf (hA.fixed.regs .rdx)
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wJ1 ⟨rfl, trivial⟩ ?_

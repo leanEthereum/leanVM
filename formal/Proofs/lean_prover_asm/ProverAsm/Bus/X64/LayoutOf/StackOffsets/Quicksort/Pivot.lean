@@ -22,6 +22,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 theorem frameCut_pk : FrameCut pk := ⟨rfl, fun q hq => by simpa [pk] using hq⟩
 
 /-- The limit's low 32 bits, the limit. -/
@@ -97,7 +99,7 @@ theorem md_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
       g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
-        g st (rtRel σ.own)) ∨ AtStop st) st := by
+        g st (rtRel σ.own)) ∨ Stp st) st := by
   obtain ⟨-, -, hreg, -, ⟨⟨hlf, -, e46⟩, -, hℓ0, e44, -, -, -, -, -⟩⟩ := hA.p
   obtain ⟨hclo, ⟨e22, e23, hv, hperm, hks⟩, h33, e25, hℓ, hℓL, hanc⟩ := hlf
   obtain ⟨-, -, hn, -⟩ := pre_parts hpre
@@ -149,7 +151,7 @@ theorem m3r_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
       g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
-        g st (rtRel σ.own)) ∨ AtStop st) st := by
+        g st (rtRel σ.own)) ∨ Stp st) st := by
   obtain ⟨-, -, hreg, -, ⟨⟨⟨e18, e19, e20, e21, -⟩, hsub, h33, e25, hℓ, hℓL, hanc⟩, hℓ0, ⟨pp, hpv⟩, -⟩⟩ :=
     hA.p
   have hkeep := keeps_at hpre hS hA frameCut_m3r
@@ -164,7 +166,7 @@ theorem d0_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g st (rtRel σ.own)) ∨
-        AtStop st) st := by
+        Stp st) st := by
   obtain ⟨-, -, -, -, hv⟩ := hA.p
   have e17 := base17 hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD0 ⟨trivial, trivial⟩ ?_

@@ -227,9 +227,9 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
 
 
 /-- **The inner loop's read**: `v[h - 1]` and the two bounds checks, then the sizes' words. -/
-theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem k_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p
@@ -264,11 +264,22 @@ theorem k_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
   unfold NoWrap at hnws
   have e22 : g 22 = BitVec.ofNat 64 (L.getD i 0) :=
     BitVec.eq_of_toNat_eq (by rw [h22, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
+  have hmx : ∀ i < L.length, L.getD i 0 < sizes.length := fun i hi => (pre_parts hpre).2.2.2.1 _ (hperm.mem_iff.mp (by
+    rw [getD_eq hi]
+    exact List.getElem_mem _))
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK ⟨rfl, rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ =>
-    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    (by
+      have := hc.1
+      simp only [SBool.eval, Sym.eval, ultW, hl18, h22, Coarsen.envAt_vars, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hsn,
+        Bool.not_eq_true', decide_eq_false_iff_not] at this
+      exact this (hmx _ (show i < L.length by omega)) : False).elim,
     fun st' ⟨hm, hc, hpc⟩ =>
-    .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩))),
+    (by
+      have := hc.1
+      simp only [SBool.eval, Sym.eval, ultW, hl2, hl18, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hLp, Nat.mod_eq_of_lt hsn,
+        Bool.not_eq_true', decide_eq_false_iff_not] at this
+      exact this (hmx _ (show q - 1 < L.length by omega)) : False).elim,
     fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hw : writesWithin wK.S2 [] = true := by decide +kernel
   obtain ⟨hinv', hv'⟩ := leaf_fr hpre hS hA rfl hm hw (by decide) hinv hlenH hv

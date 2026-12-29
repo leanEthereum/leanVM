@@ -253,6 +253,54 @@ def DriftSortSpec [Host] (rt : Runtime) (S : Nat) (eager : Bool) : Prop :=
   ∀ σ sizes xs c sp, SpecOrStop (Kraken.label! driftLabel) (DriftSortPre rt S σ eager sizes xs c sp)
     (DriftSortPost rt S σ sizes xs)
 
+/-! ## The contracts with the stop as a parameter -/
+
+/-- `Sort4Spec`, a run ending at its return or at `Stp`. -/
+def Sort4S [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs, Sort.SpecS Stp (Kraken.label! sort4Label) (Sort4Pre rt S σ sizes xs)
+    (Sort4Post rt S σ sizes xs)
+
+/-- `MergeSpec`, a run ending at its return or at `Stp`. -/
+def MergeS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes l r sp, Sort.SpecS Stp (Kraken.label! mergeLabel) (MergePre rt S σ sizes l r sp)
+    (MergePost rt S σ sizes l r)
+
+/-- `Median3Spec`, a run ending at its return or at `Stp`. -/
+def Median3S [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) : Prop :=
+  ∀ σ sizes xs v c sp, Sort.SpecS Stp (Kraken.label! median3Label) (Median3Pre rt S σ sizes xs v c sp)
+    (Median3Post rt S σ xs v)
+
+/-- `QuicksortSpec`, a run ending at its return or at `Stp`. -/
+def QuicksortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S L : Nat) : Prop :=
+  ∀ σ sizes xs e c sp, Sort.SpecS Stp (Kraken.label! quicksortLabel)
+    (QuicksortPre rt S σ L sizes xs e c sp) (QuicksortPost rt S σ sizes xs)
+
+/-- `DriftSortPre` with `v` not empty: the code divides by its length first (`merge_tree_scale_factor`); its
+callers sort at least one word. -/
+def DriftSortPreP [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool)
+    (sizes xs : List Nat) (c sp : BitVec 64) (m : MachineData) : Prop :=
+  let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let e := reg m .r9
+  let rs := [(v, 8 * xs.length), (scr, 8 * k), (sp, 8 * sizes.length), (e, 8), (c, 16)]
+  RtPre rt S σ m ∧ UsizesAt m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
+    (∀ x ∈ xs, x < sizes.length) ∧ xs.Nodup ∧ Mapped m.dmem scr (8 * k) ∧
+    xs.length - xs.length / 2 ≤ k ∧ 48 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧
+    ClosAt m.dmem e c sp sizes ∧
+    Regions σ m S rs ∧ m.df = false ∧ v.toNat + 8 * xs.length < 2 ^ 64 ∧ 0 < xs.length
+
+theorem DriftSortPreP.pre [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs : List Nat}
+    {c sp : BitVec 64} {m : MachineData} (h : DriftSortPreP rt S σ eager sizes xs c sp m) :
+    DriftSortPre rt S σ eager sizes xs c sp m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, -⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩
+
+/-- `DriftSortSpec` for `v` not empty, a run ending at its return or at `Stp`. -/
+def DriftSortS [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (eager : Bool) : Prop :=
+  ∀ σ sizes xs c sp, Sort.SpecS Stp (Kraken.label! driftLabel) (DriftSortPreP rt S σ eager sizes xs c sp)
+    (DriftSortPost rt S σ sizes xs)
+
+theorem DriftSortSpec.toS [Host] {rt : Runtime} {S : Nat} {eager : Bool} (h : DriftSortSpec rt S eager) :
+    DriftSortS AtStop rt S eager := fun σ sizes xs c sp m hpre => h σ sizes xs c sp m hpre.pre
+
 end ProverAsm.Bus.X64.LayoutOf.StackOffsets
 
 end

@@ -209,10 +209,19 @@ def Fr (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
 def FrD (F : Nat) (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun q => q.1 == 0 && decide (q.2.2 ≤ F)
 
+/-- No stop: a run ends at its return only. -/
+abbrev NoStop : MachineState → Prop := fun _ => False
+
+/-- Where a run ends: the return with `SortPost`, or `Stp`. -/
+def DoneS [Host] (Stp : MachineState → Prop) {α : Type} (rt : Runtime) (S : Nat) (σ : RtState)
+    (At : DataMem → BitVec 64 → α → Prop) (sz : Nat) (Sorted : List α → Prop) (xs : List α) (m0 : MachineData)
+    (st : MachineState) : Prop :=
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ At sz Sorted xs m0 st.data) ∨ Stp st
+
 /-- Where a run ends: the return with `SortPost`, or a stop entry. -/
-def Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
-    (Sorted : List α → Prop) (xs : List α) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SortPost rt S σ At sz Sorted xs m0 st.data) ∨ AtStop st
+abbrev Done [Host] {α : Type} (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop) (sz : Nat)
+    (Sorted : List α → Prop) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
+  DoneS AtStop rt S σ At sz Sorted xs m0
 
 section
 variable [Host] {α : Type} {rt : Runtime} {S F sz n0 : Nat} {σ : RtState} {At : DataMem → BitVec 64 → α → Prop}

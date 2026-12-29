@@ -23,6 +23,8 @@ set_option Elab.async false
 
 @[expose] public section
 
+variable {Stp : MachineState → Prop}
+
 /-- The facts at an odd `len`'s middle word: `len / 2` steps made, RDI, RBX `left`, `right`
 (regions 1, 2), R10, R11 the runs' ends `left_end`, `right_end` (ghosts 21, 22), RDX the middle
 word (region 3). -/
@@ -35,11 +37,11 @@ def PO [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes l r : List Nat) (m0 
     g 23 = off (reg m0 .rdx) (8 * l.length) ∧
     Written d.dmem (reg m0 .rdx) (mergeM sizes l r) l.length
 
-/-- Where a run of `bidirectional_merge` ends: its return with `MergePost`, or a stop entry. -/
-def Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat)
+/-- Where a run of `bidirectional_merge` ends: its return with `MergePost`, or `Stp`. -/
+def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ : RtState) (sizes l r : List Nat)
     (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ MergePost rt S σ sizes l r m0 st.data) ∨
-    AtStop st
+    Stp st
 
 theorem low8_merge (x : BitVec 64) (y : BitVec 8) : low .W8 (x.replaceLow y) = y := by
   apply BitVec.eq_of_getLsbD_eq
@@ -180,7 +182,7 @@ to the middle word. -/
 theorem x_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) x (PX rt σ sizes l r m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes l r m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes l r m0 st' ∨
       ∃ g', At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g' st') st := by
   obtain ⟨a, b, a', b', hdf, hinv, hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
@@ -294,7 +296,7 @@ returns. -/
 theorem o_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ sizes l r sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 72 (Out σ S m0) (Dst m0 (l ++ r).length) o (PO rt σ sizes l r m0) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ sizes l r m0) st := by
+    Eventually (step1 Host.exe) (Done Stp rt S σ sizes l r m0) st := by
   obtain ⟨hodd, hdf, hinv, a, b, a', b', hF, hB, e19, e20, e21, e22, e23, hW⟩ := hA.p
   obtain ⟨ha, hb, hab, hFM⟩ := id hF
   obtain ⟨ha', hb', hab', hBM⟩ := id hB
@@ -423,16 +425,20 @@ theorem loop_step (hp : Placed code k) (hS : 72 ≤ S) (hpre : MergePre rt S σ 
     · exact .done _ h
 
 /-- **`bidirectional_merge` meets its contract**, with `72` bytes of stack. -/
-theorem merge_spec (hp : Placed code k) (hS : 72 ≤ S) : MergeSpec rt S := by
+theorem merge_to (hp : Placed code k) (hS : 72 ≤ S) : MergeS Stp rt S := by
   intro σ sizes l r sp m0 hpre
   have hlab : Kraken.label! mergeLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hlab, Nat.add_zero]
   refine Eventually.bind (entry_step hp hS hpre) fun _ ⟨_, hA⟩ => ?_
   refine Eventually.bind (loop_step hp hS hpre _ 0 _ _ rfl hA) fun _ ⟨_, hX⟩ => ?_
-  refine Eventually.bind (x_step hp hS hpre hX) fun st h => ?_
+  refine Eventually.bind (x_step (Stp := Stp) hp hS hpre hX) fun st h => ?_
   rcases h with h | ⟨_, hO⟩
   · exact .done _ h
   · exact o_step hp hS hpre hO
+
+/-- `merge_to` for a run that ends at its return or at a stop of the program. -/
+theorem merge_spec (hp : Placed code k) (hS : 72 ≤ S) : MergeSpec rt S :=
+  merge_to (Stp := AtStop) hp hS
 
 end
 

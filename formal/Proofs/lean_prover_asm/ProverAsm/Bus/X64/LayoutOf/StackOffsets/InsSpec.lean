@@ -69,10 +69,10 @@ def fact [Kraken.Labels] (rt : Runtime) (σ : RtState) (sizes xs : List Nat) (sp
   | _ => PT rt σ sizes xs m0
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
+theorem cut_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (n : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) (fun _ => Hs m0 xs.length g) (node n) (fact rt σ sizes xs sp m0 n) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ sizes xs m0 st' ∨ ∃ n' g',
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨ ∃ n' g',
       At2 k m0 48 (Out S m0) (fun _ => Hs m0 xs.length g') (node n') (fact rt σ sizes xs sp m0 n') g' st' ∧
         μ n' g' st'.data < μ n g st.data) st := by
   match n, hA with
@@ -106,14 +106,17 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 
     exact Eventually.mono (t_step hp hpre hS hA) fun st' h =>
       h.imp id fun ⟨g', h, hl⟩ => ⟨0, g', h, μ_next hl⟩
 
-/-- **`insertion_sort_shift_left` meets its contract**, with `48` bytes of stack or more. -/
-theorem insertion_spec (hp : Placed code k) (hS : 48 ≤ S) : InsertionSpec rt S := by
+/-- **`insertion_sort_shift_left` has no stop**, with `48` bytes of stack or more: its indexes are in range. -/
+theorem insertion_to {Stp : MachineState → Prop} (hp : Placed code k) (hS : 48 ≤ S) : InsertionS Stp rt S := by
   intro σ sizes xs sp m0 hpre
   have hl : Kraken.label! insertionLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   refine Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => ?_
   exact Cfg.spec2 node (fun _ => Hs m0 xs.length) (fact rt σ sizes xs sp m0) μ
     (fun n g st hA => cut_step hp hpre hS n g st hA) (j := 0) hA
+
+/-- **`insertion_sort_shift_left` meets its contract**, with `48` bytes of stack or more. -/
+theorem insertion_spec (hp : Placed code k) (hS : 48 ≤ S) : InsertionSpec rt S := insertion_to hp hS
 
 end
 

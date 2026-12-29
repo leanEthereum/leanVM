@@ -172,15 +172,19 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
       ⟨σ2, hal, hz⟩ hdf2 rfl⟩
 
 /-- **After `calloc`**: a null buffer ends at `handle_error`; else the fold's head, no step done. -/
-theorem pc_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
+theorem pc_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → Stp st)
+    (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 sizes m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h27, hnpos, hord, σ1, hrt, hnb, h0, h8, hcase⟩ := hA.p
   have hn8 := len8 hpre
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPc ⟨rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (.inr (hpc.call_stop fun st h => ⟨_, by simp [stopEntries], h⟩)))
+  · exact .done _ (.inl (.inr (hst _ (.inr ⟨hpc.1, by
+      rw [show reg st'.data .rdi = _ from hm.regs .rdi (.lit 8) rfl]
+      show BitVec.ofNat 64 8 ≠ 0
+      decide⟩))))
   · have hz : g 32 ≠ 0#64 := by
       have : (BinOp.apply .and .W64 (g 32) (g 32) == 0#64) = false := by
         simpa [SBool.eval, Sym.eval, eq64] using hc.1
