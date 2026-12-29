@@ -157,9 +157,10 @@ theorem to_rv (hpre : Pre elem rt S σ xs m0) {A : Cut2} {P : (Nat → BitVec 64
       rw [Env.base_eq hb2, h5, h25, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- **From `fin`**: a non-descending run returns; a strictly descending one is reversed. -/
-theorem fin_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st : MachineState}
+theorem fin_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre elem rt S σ xs m0)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP elem k S xs m0 (fin elem.H) (PFin elem rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
       ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st') st := by
   have hb := hA.p.1
   have hn := hpre.2.2.2.1
@@ -265,9 +266,10 @@ theorem swap_mem (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st st'
   exact slice_not_own hpre hi ho
 
 /-- **A swap of the reverse**: the next swap, or the return, the slice reversed. -/
-theorem rv_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st : MachineState}
+theorem rv_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre elem rt S σ xs m0)
+    {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP elem k S xs m0 rv (PRv rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨
+    Eventually (step1 Host.exe) (fun st' => DonePS Stp elem rt S σ xs m0 st' ∨
       ∃ g', AtP elem k S xs m0 rv (PRv rt σ xs m0) g' st' ∧ (g 24).toNat < (g' 24).toNat) st := by
   have hlb := len_bound hpre
   have hdesc := hA.p.2.2.1

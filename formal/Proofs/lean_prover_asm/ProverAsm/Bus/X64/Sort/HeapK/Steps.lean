@@ -133,12 +133,17 @@ abbrev DoneH (s : Shape) (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem �
     (le : α → α → Prop) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
   Done rt S σ At s.sz (List.Pairwise le) xs m0
 
+/-- Where a run ends: at its return, the code calling no stop entry. -/
+abbrev DoneHN (s : Shape) (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop)
+    (le : α → α → Prop) (xs : List α) (m0 : MachineData) : MachineState → Prop :=
+  DoneS NoStop rt S σ At s.sz (List.Pairwise le) xs m0
+
 /-- A step's end: the return, or a cut of smaller measure. -/
 abbrev Next (s : Shape) (rt : Runtime) (S : Nat) (σ : RtState) (At : DataMem → BitVec 64 → α → Prop)
     (le : α → α → Prop) [DecidableRel le] (xs : List α) (m0 : MachineData) (k n : Nat) (g : Nat → BitVec 64)
     (st : MachineState) : MachineState → Prop :=
-  fun st' => DoneH s rt S σ At le xs m0 st' ∨ ∃ n' g', AtH s k S xs m0 (node s n') (fact s rt σ At le xs m0 n') g' st' ∧
-    μ n' g' st'.data < μ n g st.data
+  fun st' => DoneHN s rt S σ At le xs m0 st' ∨
+    ∃ n' g', AtH s k S xs m0 (node s n') (fact s rt σ At le xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g st.data
 
 variable {C}
 

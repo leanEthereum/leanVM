@@ -2,14 +2,16 @@ module
 
 public import ProverAsm.Bus.X64.Sort.SmallP.Right
 public import ProverAsm.Bus.X64.Sort.SmallP.End
+public import ProverAsm.Bus.X64.Sort.Stop
 public import ProverAsm.Heavy
 
 /-!
 # `small_sort_general<(usize, Placement)>`'s contract
 
-`small_sort_spec`: the ingested code placed on the host meets `UnstableSpec` from `0` to `32` elements, given `1192`
-bytes of stack (the frame's `40` and the scratch's `1152`). From the entry (`entry_step`) the cuts as a table
-(`node`, `fact`), each step strictly decreasing `μ` (`cut_step`).
+`small_sort_nostop`: the ingested code placed on the host meets `UnstableSpec` from `0` to `32` elements and never
+stops, given `1192` bytes of stack (the frame's `40` and the scratch's `1152`); `small_sort_spec` is the contract with
+the stop. From the entry (`entry_step`) the cuts as a table (`node`, `fact`), each step strictly decreasing `μ`
+(`cut_step`).
 -/
 
 namespace ProverAsm.Bus.X64.Sort.SmallP
@@ -48,10 +50,10 @@ theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤
   | 10, hA => exact mg_step hp hpre hSt hA
   | n + 11, hA => exact od_step hp hpre hSt hA
 
-/-- **`small_sort_general<(usize, Placement)>` meets its contract**, from `0` to `32` elements, given `1192` bytes of
-stack. -/
-theorem small_sort_spec (hp : Placed code k) (hSt : 1192 ≤ S) :
-    UnstableSpec smallSortLabel rt S TripleAt 24 0 32 Le := by
+/-- **`small_sort_general<(usize, Placement)>` meets its contract without a stop**, from `0` to `32` elements, given
+`1192` bytes of stack: the merge's ends meet, so `panic_on_ord_violation` is never called. -/
+theorem small_sort_nostop (hp : Placed code k) (hSt : 1192 ≤ S) :
+    UnstableS NoStop smallSortLabel rt S TripleAt 24 0 32 Le := by
   intro σ xs m0 hpre
   have hl : Kraken.label! smallSortLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -62,6 +64,12 @@ theorem small_sort_spec (hp : Placed code k) (hSt : 1192 ≤ S) :
       (fun n g st hA => cut_step hp hpre hSt n g st hA) (j := 3) hA
   · exact Cfg.spec2 node (fun _ => Hs m0 24 xs.length) (fact rt σ xs m0) μ
       (fun n g st hA => cut_step hp hpre hSt n g st hA) (j := 0) hA
+
+/-- **`small_sort_general<(usize, Placement)>` meets its contract**, from `0` to `32` elements, given `1192` bytes of
+stack. -/
+theorem small_sort_spec (hp : Placed code k) (hSt : 1192 ≤ S) :
+    UnstableSpec smallSortLabel rt S TripleAt 24 0 32 Le :=
+  fun σ xs => (small_sort_nostop hp hSt σ xs).any
 
 end
 

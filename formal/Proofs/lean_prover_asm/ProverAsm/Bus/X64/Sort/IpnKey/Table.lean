@@ -46,7 +46,8 @@ def scanNode : Bool → Nat
   | false => 2
 
 section
-variable [Host] {C : ScanElem α sz} {Cd : ScanCode C} {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {C : ScanElem α sz} {Cd : ScanCode C} {k : Nat} {rt : Runtime} {S : Nat}
+  {σ : RtState}
   {xs : List α} {m0 : MachineData} {tail : Nat → Cut2} {tfact : Nat → (Nat → BitVec 64) → MachineData → Prop}
   {tμ : Nat → (Nat → BitVec 64) → MachineData → Nat}
 
@@ -58,6 +59,13 @@ omit [Host] in
 theorem μ_scan (down : Bool) (g : Nat → BitVec 64) (d : MachineData) :
     μ tμ (scanNode down) g d = 2 ^ 69 + (2 ^ 64 - (g 20).toNat) := by cases down <;> rfl
 
+/-- What a node's step reaches: the function's end or `Stp`, or a node of smaller measure. -/
+abbrev NextS (Stp : MachineState → Prop) (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List α)
+    (m0 : MachineData) (tail : Nat → Cut2) (tfact : Nat → (Nat → BitVec 64) → MachineData → Prop)
+    (tμ : Nat → (Nat → BitVec 64) → MachineData → Nat) (b : Nat) (st' : MachineState) : Prop :=
+  DonePS Stp C rt S σ xs m0 st' ∨ ∃ n' g', AtP C k S xs m0 (node C tail n') (fact C rt σ xs m0 tfact n') g' st' ∧
+    μ tμ n' g' st'.data < b
+
 /-- What a node's step reaches: the function's end, or a node of smaller measure. -/
 abbrev Next (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List α) (m0 : MachineData)
     (tail : Nat → Cut2) (tfact : Nat → (Nat → BitVec 64) → MachineData → Prop)
@@ -66,10 +74,10 @@ abbrev Next (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs :
     μ tμ n' g' st'.data < b
 
 /-- **The scan's steps**: nodes `0` to `2`. -/
-theorem scan_cut_step (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
+theorem scan_cut_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {n : Nat} (hn : n < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (node C tail n) (fact C rt σ xs m0 tfact n) g st) :
-    Eventually (step1 Host.exe) (Next C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st := by
+    Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st := by
   have h20 : ∀ g' : Nat → BitVec 64, (g' 20).toNat < 2 ^ 64 := fun g' => (g' 20).isLt
   have toScan : ∀ (down : Bool) (g' : Nat → BitVec 64) (st' : MachineState),
       AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g' st' →
@@ -79,7 +87,7 @@ theorem scan_cut_step (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hp : Pla
         (scan_node (tail := tail) (C := C) (rt := rt) (σ := σ) (xs := xs) (m0 := m0) (tfact := tfact) down).2]
       exact h
   have scan : ∀ down, AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st →
-      Eventually (step1 Host.exe) (Next C k S rt σ xs m0 tail tfact tμ (2 ^ 69 + (2 ^ 64 - (g 20).toNat))) st :=
+      Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (2 ^ 69 + (2 ^ 64 - (g 20).toNat))) st :=
     fun down hA => Eventually.mono (scan_step hq hp hpre hS hA) fun st' h => by
       rcases h with h | ⟨g', h, hl⟩ | ⟨g', h⟩
       · exact .inl h
@@ -95,8 +103,8 @@ theorem scan_cut_step (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hp : Pla
 /-- **From the entry to the table**: given each node's step, the function's end. -/
 theorem table_spec (hp : Placed Cd.code k) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
     (hstep : ∀ n g st, AtP C k S xs m0 (node C tail n) (fact C rt σ xs m0 tfact n) g st →
-      Eventually (step1 Host.exe) (Next C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st) :
-    Eventually (step1 Host.exe) (DoneP C rt S σ xs m0) ⟨m0, Host.addrOf k⟩ :=
+      Eventually (step1 Host.exe) (NextS Stp C k S rt σ xs m0 tail tfact tμ (μ tμ n g st.data)) st) :
+    Eventually (step1 Host.exe) (DonePS Stp C rt S σ xs m0) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (entry_step (Cd := Cd) hp hpre hS) fun _ ⟨_, hA⟩ =>
     Cfg.spec2 (node C tail) (fun _ => Hs m0 sz xs.length) (fact C rt σ xs m0 tfact) (μ tμ) hstep (j := 0) hA
 

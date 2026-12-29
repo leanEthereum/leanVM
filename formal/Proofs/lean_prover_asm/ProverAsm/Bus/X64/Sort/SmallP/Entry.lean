@@ -173,6 +173,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 abbrev DoneP (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : MachineState → Prop :=
   Done rt S σ TripleAt 24 (List.Pairwise Le) xs m0
 
+/-- Where a run ends: at its return. The one stop entry the code calls, `panic_on_ord_violation`, is never reached
+(`od_step`). -/
+abbrev DoneN (rt : Runtime) (S : Nat) (σ : RtState) (xs : List T) (m0 : MachineData) : MachineState → Prop :=
+  DoneS NoStop rt S σ TripleAt 24 (List.Pairwise Le) xs m0
+
 /-- The length, as the entry has it. -/
 theorem rsi_eq (hpre : Pre rt S σ xs m0) : reg m0 .rsi = BitVec.ofNat 64 xs.length := by
   rw [← hpre.1.2.2.1, BitVec.ofNat_toNat, BitVec.setWidth_eq]
@@ -469,7 +474,7 @@ theorem s_env (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {d : Mach
 
 /-- **From the entry**: the return below `2` elements; else `s2` or `s8`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => DoneP rt S σ xs m0 st ∨ (∃ g, AtP k S xs m0 s2 (PS2 rt σ xs m0) g st) ∨
+    Eventually (step1 Host.exe) (fun st => DoneN rt S σ xs m0 st ∨ (∃ g, AtP k S xs m0 s2 (PS2 rt σ xs m0) g st) ∨
       ∃ g, AtP k S xs m0 s8 (PS8 rt σ xs m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at' (k := k) hpre hSt
   have hlb := len_bound hpre

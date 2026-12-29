@@ -73,7 +73,7 @@ variable [Host]
 /-- Where a step from cut `n` ends: the return, or a cut of smaller measure. -/
 def Next (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List T) (m0 : MachineData) (n : Nat)
     (g : Nat → BitVec 64) (d : MachineData) : MachineState → Prop := fun st' =>
-  DoneP rt S σ xs m0 st' ∨ ∃ n' g', AtP k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g d
+  DoneN rt S σ xs m0 st' ∨ ∃ n' g', AtP k S xs m0 (node n') (fact rt σ xs m0 n') g' st' ∧ μ n' g' st'.data < μ n g d
 
 variable {k S : Nat} {rt : Runtime} {σ : RtState} {xs : List T} {m0 : MachineData}
 

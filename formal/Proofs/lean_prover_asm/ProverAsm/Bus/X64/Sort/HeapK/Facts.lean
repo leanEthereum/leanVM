@@ -544,7 +544,7 @@ theorem exit_done [Inhabited α] {le : α → α → Prop} [DecidableRel le] (hp
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data))) {lim : List (Nat × Nat × Nat)}
     (hok : retOk s c Sy lim = true) (hl : LimOk s lim) (hdf : st'.data.df = false) (hinv : rt.Inv σ st'.data.dmem)
     (hv : ElemsAt At s.sz st'.data.dmem (reg m0 .rdi) (heapsort le xs)) :
-    Done rt S σ At s.sz (List.Pairwise le) xs m0 st' := by
+    DoneS NoStop rt S σ At s.sz (List.Pairwise le) xs m0 st' := by
   have hd' : ∀ q ∈ c.dirty, q = (0, 0, s.F) := fun q hq => by rw [hd, frD, List.mem_singleton] at hq; exact hq
   obtain ⟨e1, e2, e3, e4⟩ := hA.exit hm hpc hok
   have e17 := base17 hA

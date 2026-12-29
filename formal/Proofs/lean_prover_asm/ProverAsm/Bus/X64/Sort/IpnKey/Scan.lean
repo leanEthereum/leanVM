@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Sort.IpnKey.Facts
+public import ProverAsm.Bus.X64.Sort.Stop
 
 /-!
 # An `ipnsort`'s scan: from the entry to a run over the whole slice
@@ -22,14 +23,19 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Host] {α : Type} {sz : Nat} {C : ScanElem α sz} {Cd : ScanCode C} {k : Nat} {rt : Runtime} {S : Nat}
-  {σ : RtState} {xs : List α} {m0 : MachineData}
+variable [Host] {Stp : MachineState → Prop} {α : Type} {sz : Nat} {C : ScanElem α sz} {Cd : ScanCode C} {k : Nat}
+  {rt : Runtime} {S : Nat} {σ : RtState} {xs : List α} {m0 : MachineData}
 
 /-- The precondition. -/
 abbrev Pre (C : ScanElem α sz) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) : Prop :=
   SortPre rt S σ C.At sz 21 xs m0
 
-/-- Where a run ends. -/
+/-- Where a run ends: the return, or `Stp`. -/
+abbrev DonePS (Stp : MachineState → Prop) (C : ScanElem α sz) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α)
+    (m0 : MachineData) : MachineState → Prop :=
+  DoneS Stp rt S σ C.At sz (List.Pairwise C.Le) xs m0
+
+/-- Where a run ends: the return, or a stop entry. -/
 abbrev DoneP (C : ScanElem α sz) (rt : Runtime) (S : Nat) (σ : RtState) (xs : List α) (m0 : MachineData) :
     MachineState → Prop :=
   Done rt S σ C.At sz (List.Pairwise C.Le) xs m0
@@ -98,7 +104,7 @@ theorem frame_scratch (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {c : Cut2}
   omega
 
 /-- **The tail call of `quicksort`** from a scan leaf, the slice as it was: the function's return. -/
-theorem tail_done (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
+theorem tail_done (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st' : MachineState}
     (hA : AtP C k S xs m0 c P g st) (hrs0 : c.rs[0]? = some (17, C.H.F + 8)) (hd : c.dirty = [(0, 0, C.H.F)])
     (hb : Base C rt σ xs m0 st.data) {Sy : SState} (hm : Match (c.envAt k g st.data) Sy st'.data)
@@ -106,7 +112,7 @@ theorem tail_done (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hpre : Pre C
     (hw : writesWithin Sy [] = true)
     (hregs : Sy.reg .rdi = some (.var 5) ∧ Sy.reg .rsi = some (.var 4) ∧ Sy.reg .rdx = some (.lit 0) ∧
       Sy.reg .rcx = some limS) :
-    Eventually (step1 Host.exe) (DoneP C rt S σ xs m0) st' := by
+    Eventually (step1 Host.exe) (DonePS Stp C rt S σ xs m0) st' := by
   obtain ⟨hrsp, hret, hsv, hso⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
   obtain ⟨hdf, hinv, hv⟩ := base_leaf hpre hS hA hrs0 hb hm hw rfl
   have hk : Kept m0.dmem st'.data.dmem := hsv.2
@@ -276,6 +282,13 @@ def ScanNext (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs 
     (∃ g', AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g' st' ∧ (g 20).toNat < (g' 20).toNat) ∨
     ∃ g', AtP C k S xs m0 (fin C.H) (PFin C rt σ xs m0) g' st'
 
+/-- Where a step of the scan goes: the function's end or `Stp`, the next element, or `fin`. -/
+def ScanNextS (Stp : MachineState → Prop) (C : ScanElem α sz) (k S : Nat) (rt : Runtime) (σ : RtState) (xs : List α)
+    (m0 : MachineData) (down : Bool) (g : Nat → BitVec 64) (st' : MachineState) : Prop :=
+  DonePS Stp C rt S σ xs m0 st' ∨
+    (∃ g', AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g' st' ∧ (g 20).toNat < (g' 20).toNat) ∨
+    ∃ g', AtP C k S xs m0 (fin C.H) (PFin C rt σ xs m0) g' st'
+
 omit [Host] in
 /-- The run, one element longer. -/
 theorem run_succ {down : Bool} {i : Nat} (hi : i < xs.length) (h1 : 1 ≤ i)
@@ -330,10 +343,10 @@ theorem scan_fin (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {
   · rw [show down = false by cases down <;> simp_all] at hrun; exact hrun
 
 /-- **A step of the scan.** -/
-theorem scan_step (hq : QuicksortSpec Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
+theorem scan_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st) :
-    Eventually (step1 Host.exe) (ScanNext C k S rt σ xs m0 down g) st := by
+    Eventually (step1 Host.exe) (ScanNextS Stp C k S rt σ xs m0 down g) st := by
   obtain ⟨i, hi2, hi, h20, h22, hG, hr1, -, hrun⟩ := scan_facts hA
   have hb := hA.p.1
   have hlb := len_lt hpre
@@ -386,7 +399,7 @@ theorem fin_ret (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {g : Nat → Bit
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval ((fin C.H).envAt k g st.data)))
     (hok : exitOk C.H.F (fin C.H).toCut Sy (.var 16) [] = true) (hw : writesWithin Sy [] = true)
     (hc : C.finC.eval ((fin C.H).envAt k g st.data) = true) :
-    DoneP C rt S σ xs m0 st' := by
+    DonePS Stp C rt S σ xs m0 st' := by
   obtain ⟨hb, hGF, -, hasc⟩ := hA.p
   have hn := hpre.2.2.2.1
   have hle := (C.fin_ok _ xs (reg m0 .rdi) (by omega) hGF hb.2.2).1 hc

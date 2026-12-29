@@ -158,6 +158,12 @@ def C : Code shape TripleAt LeP where
   wSf2 := ⟨_, wSf2, okG0⟩
   wC7 := ⟨_, _, _, _, _, wC7, okC0, okC1, okC2, okC3, okC4, swC2, swC3, swC4⟩
 
+/-- **`heapsort<(usize, Placement)>` meets its contract without a stop**, with 24 bytes of stack. -/
+theorem heapsort_nostop [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 24 ≤ S) :
+    UnstableS NoStop heapsortLabel rt S TripleAt 24 1 n1 LeP :=
+  HeapK.heapsort_nostop C hp (hp.label (j := 0) rfl) hS tripleAt_local tripleAt_mapped tripleAt_moves
+    (fun _ _ => Nat.le_total _ _) (fun h1 h2 => Nat.le_trans h1 h2)
+
 /-- **`heapsort<(usize, Placement)>` meets its contract** from one element on, with 24 bytes of stack. -/
 theorem heapsort_spec [Host] {rt : Runtime} {S n1 k : Nat} (hp : Placed code k) (hS : 24 ≤ S) :
     UnstableSpec heapsortLabel rt S TripleAt 24 1 n1 LeP :=
