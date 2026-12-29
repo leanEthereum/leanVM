@@ -7,7 +7,8 @@ Kernel-reducible ELF64 parser operating directly on raw `ByteArray` bytes, with 
 (`clang`, `objdump`, `readelf`), zero `partial` definitions, and zero panicking UTF-8 decodes.
 Provides:
 
-- Header and program header (`PT_LOAD`, `PT_DYNAMIC`, `PT_GNU_STACK`, `PT_GNU_RELRO`) parsing.
+- Header and program header (`PT_LOAD`, `PT_DYNAMIC`, `PT_GNU_STACK`, `PT_GNU_RELRO`) parsing,
+  rejecting `e_phentsize != 56` when `e_phnum > 0`.
 - Authoritative `PT_DYNAMIC` parsing (`DT_SYMTAB`, `DT_STRTAB`, `DT_STRSZ`, `DT_HASH`,
   `DT_GNU_HASH`, `DT_RELA`/`DT_RELASZ`, `DT_JMPREL`/`DT_PLTRELSZ`), matching Linux `ld.so` even
   when section headers are stripped (`e_shnum == 0`), while rejecting `DT_TEXTREL`, `DF_TEXTREL`,
@@ -19,7 +20,8 @@ Provides:
 - Security checks for linked binaries: executable non-writable code (`PF_X && !PF_W`), read-only
   `.rodata` (`PF_R && !PF_W`), mandatory non-executable `PT_GNU_STACK`, absence of dynamic
   relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
-  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots,
+  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots
+  (requiring `p_vaddr + p_memsz < 2^64`, which loaders compute modulo `2^64`),
   apart from the words that lazy binding writes (`lazyBindWords`), in a file that a dynamic loader
   starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), GOT slots
   outside `PT_DYNAMIC`, absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and
@@ -631,8 +633,8 @@ def parse (bs : ByteArray) : Except String File := do
   let ehdr ← parseEhdr bs
   if ehdr.eType != ET_EXEC && ehdr.eType != ET_DYN then
     throw s!"unsupported ELF e_type {ehdr.eType} (expected ET_EXEC or ET_DYN)"
-  if ehdr.ePhnum > 0 && ehdr.ePhentsize < 56 then
-    throw s!"invalid e_phentsize {ehdr.ePhentsize}"
+  if ehdr.ePhnum > 0 && ehdr.ePhentsize != 56 then
+    throw s!"invalid e_phentsize {ehdr.ePhentsize} (expected 56)"
   if ehdr.ePhoff + ehdr.ePhnum * ehdr.ePhentsize > bs.size then
     throw "program header table extends past EOF"
   let phdrs ← parsePhdrsAux bs ehdr.ePhoff ehdr.ePhentsize ehdr.ePhnum 0 []
@@ -747,9 +749,10 @@ def File.hasNonExecStack (f : File) : Bool :=
   | _ => false
 
 /-- Check that `[vaddr, vaddr + size)` is fully protected by a unique `PT_GNU_RELRO` segment.
-Matches `glibc`/`musl` dynamic loader behavior: requires exactly one `PT_GNU_RELRO` header and
-full `page` containment inside `[alignDown(p_vaddr), alignDown(p_vaddr + p_memsz))`, rejecting
-duplicate RELRO headers and partial tail pages that remain writable after `mprotect`. -/
+Matches `glibc`/`musl` dynamic loader behavior: requires exactly one `PT_GNU_RELRO` header,
+`p_vaddr + p_memsz < 2^64` (which the loaders compute modulo `2^64`), and full `page` containment
+inside `[alignDown(p_vaddr), alignDown(p_vaddr + p_memsz))`, rejecting duplicate RELRO headers,
+64-bit wrapping ranges, and partial tail pages that remain writable after `mprotect`. -/
 def File.inRelro (f : File) (vaddr size : Nat) (page : Nat := PAGE_SIZE) : Bool :=
   match f.phdrs.filter (fun p => p.pType == PT_GNU_RELRO) with
   | [p] =>
@@ -757,6 +760,7 @@ def File.inRelro (f : File) (vaddr size : Nat) (page : Nat := PAGE_SIZE) : Bool 
     let relroEnd := pageAlignDown (p.pVaddr + p.pMemsz) page
     let slotStart := pageAlignDown vaddr page
     let slotEnd := pageAlignUp (vaddr + size) page
+    decide (p.pVaddr + p.pMemsz < 2 ^ 64) &&
     decide (p.pVaddr ≤ vaddr) &&
     decide (vaddr + size ≤ p.pVaddr + p.pMemsz) &&
     decide (relroStart ≤ slotStart) &&
