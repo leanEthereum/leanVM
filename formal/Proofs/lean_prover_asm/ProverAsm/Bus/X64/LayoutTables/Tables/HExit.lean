@@ -7,7 +7,7 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.HMal
 
 From `h347` the code zeroes the padding's last element, copies the five `Table`s, JUMP's columns and JUMP's flushes
 into the result's buffer, writes JUMP's padding's header and opcode and the result's header, and returns
-(`h347_step`): the result holds `tablesRs`, its blocks the call's new live blocks (`TablesPost`). Phase H from
+(`h347_step`): the result holds `tablesRs`, its blocks the call's new live blocks (`TablesPostI`). Phase H from
 `h343` is `phaseH`.
 -/
 
@@ -22,9 +22,9 @@ set_option Elab.async false
 
 @[expose] public section
 
-/-- Where a run of `tables` ends: the return with `TablesPost`, or a stop entry. -/
+/-- Where a run of `tables` ends: the return with `TablesPostI`, or a stop entry. -/
 def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TablesPost rt S σ0 m0 st.data) ∨ AtStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TablesPostI rt S σ0 m0 st.data) ∨ AtStop st
 
 /-- JUMP's `Table`'s shape, its padding in the block at `p`. -/
 def HShape.jump (s : HShape) (p : BitVec 64) : TableShape := ⟨s.cols, s.names, ⟨14, p⟩, s.flushes⟩
@@ -62,7 +62,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From `h347` to the return**: the result holds `tablesRs`. -/
-theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 h347 (P347 rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -106,7 +106,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hs := hm.sameOutside_within hA.wf (exitOk_within h347_exit)
   have hk : Kept st.data.dmem st'.data.dmem := hm.kept_ro hA.wf
   have hrt' : RtOk rt σ0 m0 σ st'.data :=
-    RtOk.write hrt hs hk fun a ha => lim_safe hpre hS hA hstd hrt (by decide) hblk ha
+    RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ha => lim_safe hpre hS hA hstd hrt (by decide) hblk ha
   -- a byte the leaf wrote: the caller's, the result's buffer's or the padding's last element's
   have hwr : ∀ {p}, InLim E0 [(0, 0, 2064), (6, 0, 624), (1, 0, 24), (7, 0, 24)] p →
       Mine σ0 S m0 p ∨ InRange (g 22) 624 p ∨ InRange (g 26) 24 p := fun {p} hl => by
@@ -212,11 +212,14 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     | 0, _ =>
       exact tx.move (hmv (dst := 0) (src := 1176) (w := 13) (by decide)) (hagx fun x hx => by simp [HShape.blocks, hx])
     | 1, _ =>
-      exact tm.move (hmv (dst := 104) (src := 1032) (w := 13) (by decide)) (hagx fun x hx => by simp [HShape.blocks, hx])
+      exact tm.move (hmv (dst := 104) (src := 1032) (w := 13) (by decide))
+          (hagx fun x hx => by simp [HShape.blocks, hx])
     | 2, _ =>
-      exact tset.move (hmv (dst := 208) (src := 920) (w := 13) (by decide)) (hagx fun x hx => by simp [HShape.blocks, hx])
+      exact tset.move (hmv (dst := 208) (src := 920) (w := 13) (by decide))
+          (hagx fun x hx => by simp [HShape.blocks, hx])
     | 3, _ =>
-      exact tder.move (hmv (dst := 312) (src := 88) (w := 13) (by decide)) (hagx fun x hx => by simp [HShape.blocks, hx])
+      exact tder.move (hmv (dst := 312) (src := 88) (w := 13) (by decide))
+          (hagx fun x hx => by simp [HShape.blocks, hx])
     | 5, _ =>
       exact tkec.move (hmv (dst := 520) (src := 1832) (w := 13) (by decide))
         (hagx fun x hx => by simp [HShape.blocks, hx])
@@ -251,11 +254,11 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   have hS0' := hS0
   refine .done _ (.inl ⟨e1, e2, σ, s.result (g 22) (g 23), ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
     e4.mono fun a h => ?_,
-    fun a h => (hrt'.2 a h).imp id .inl, hrt'.1.2.2, hrt'.threads⟩, hres,
+    fun a h => (hrt'.2 a h).imp id .inl, hrt'.1.2.2, hrt'.threads⟩, hrt'.2, hres,
     ⟨fun x hx => ⟨(hnew x hx).1, (hnew x hx).2.1, fun i hi => ⟨((hnew x hx).2.2 i hi).1.imp id .inl,
       ((hnew x hx).2.2 i hi).2, NewBlk.not_stack hpre (hnew x hx) hi⟩⟩,
       (hRp.pairwise_iff fun {a b} h => by unfold Apart at h ⊢; omega).mpr hpw,
-      hperm.trans (List.Perm.append_right _ hRp.symm)⟩, hm.df.trans hdf⟩)
+      hperm.trans (List.Perm.append_right _ hRp.symm)⟩, hm.df.trans hdf, hrt'.hole⟩)
   -- what changed: the frame, the result, the blocks handed out, the outer memory, what was unmapped
   have hout : ∀ {a}, Out σ0 S m0 a → σ0.own a ∨ scratch m0 S a := fun {a} h => h.imp id fun h => by
     unfold scratch
@@ -289,7 +292,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 
 /-- **Phase H**: from `h343` to the return, or a stop entry. -/
 theorem phaseH (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
   have hS : 2064 ≤ S := by omega

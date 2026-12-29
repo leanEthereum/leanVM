@@ -106,7 +106,8 @@ theorem bytesOf_kept (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) {
 /-- **A block `pair` handed out**, lifted to the entry: each byte the runtime's at the entry, unmapped then
 or what the caller gave, none of the stack. -/
 theorem handed_lift (hC : Ctx 128 S (old bP bL) σ0 m0) {σ1 σ2 : RtState} {d1 d d' : MachineData}
-    (hrt1 : RtOk rt σ0 m0 σ1 d1) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdd : ∀ a, d'.dmem.get? a = d.dmem.get? a)
+    (hrt1 : RtOk rt σ0 m0 σ1 d1) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+        (hdd : ∀ a, d'.dmem.get? a = d.dmem.get? a)
     {G : BitVec 64 → Prop} (hG : ∀ a, G a → ¬scratchRet m0 S a) {b : BitVec 64} {n : Nat}
     (hH : Handed Sr σ1 σ2 G d1 d b n) : Handed S σ0 σ2 G m0 d' b n := by
   refine ⟨fun i hi => by rw [hdd]; exact hH.1 i hi, hH.2.1, fun i hi => ?_⟩
@@ -214,7 +215,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
   have h4 : g 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have h3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
   obtain ⟨hfx, σ1, d1, hrt1, hk0, hkx1, hl1, hnb, hrsp1, hrdi1, hrsi1, hrdx1, hpp⟩ := hA.p
-  obtain ⟨σ2, bP', bL', hpost, hvP, hvL, hcapP, hcapL, hbP, hbL, hlive2, hswap, hhP, hhL, hno2, hdf2⟩ := hpp
+  obtain ⟨σ2, bP', bL', hpost, hvP, hvL, hcapP, hcapL, hbP, hbL, hlive2, hswap, hhP, hhL, hno2, hdf2, hhk⟩ := hpp
   -- the regions
   let env := retp.envAt k g st.data
   have hb0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 128, 136) := hstd.frame'
@@ -328,7 +329,8 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
   have hpushF : FormsAt st'.data.dmem (frAt m0 56) [constant sepStateRs, fP, fF] sP := by
     refine ⟨vecHdrAt_words (ku (r := 0) (o := 56) (v := .lit 3) (by decide) hb0 (by omega))
       (kp (r := 0) (o := 64) (by decide) hb0 hb7 (by omega))
-      (ku (r := 0) (o := 72) (v := .lit 3) (by decide) hb0 (by omega)) le_rfl (show 3 < 2 ^ 63 by decide) hz21 ha21, rfl,
+      (ku (r := 0) (o := 72) (v := .lit 3) (by decide) hb0 (by omega)) le_rfl (show 3 < 2 ^ 63 by decide) hz21 ha21,
+          rfl,
       fun i hi _ => ?_⟩
     match i, hi with
     | 0, _ =>
@@ -383,7 +385,8 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
       [constant sepStateRs, col (reg m0 .rsi).toNat 0, col (reg m0 .rdx).toNat 0] sL := by
     refine ⟨vecHdrAt_words (ku (r := 0) (o := 8) (v := .lit 3) (by decide) hb0 (by omega))
       (kp (r := 0) (o := 16) (by decide) hb0 hb9 (by omega))
-      (ku (r := 0) (o := 24) (v := .lit 3) (by decide) hb0 (by omega)) le_rfl (show 3 < 2 ^ 63 by decide) hz23 ha23, rfl,
+      (ku (r := 0) (o := 24) (v := .lit 3) (by decide) hb0 (by omega)) le_rfl (show 3 < 2 ^ 63 by decide) hz23 ha23,
+          rfl,
       fun i hi _ => ?_⟩
     match i, hi with
     | 0, _ =>
@@ -472,7 +475,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
       hhP.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       hhL.imp_right fun H b hb => handed_lift hC hrt1 hk0 hdd (fun a ha => (hC.xs a ha).2.2) (H b hb),
       fun b hb => ?_, ((fresh_perm g).pairwise_iff fun h => Or.symm h).mpr ?_, by rwa [hrdi1] at hno2,
-      (df_leaf hm).trans hdf2⟩
+      (df_leaf hm).trans hdf2, (hrt1.hole.trans hhk).trans (holeKept_of_match hm hA.wf rfl)⟩
     · -- `pair`'s swap, after the blocks the call built (none of them an old buffer)
       refine SwapLive.of_count (fun b => ?_) fun b => ?_
       · obtain ⟨hc, -⟩ := hswap.count b

@@ -136,7 +136,7 @@ theorem mine_post (hC : Ctx 96 S [] (σX σ0 b) m0) (hSr : Sr + 96 ≤ S) {d1 d2
 /-- **The heap after `do_reserve_and_handle`**: a buffer with room for the `n` forms, no clone. -/
 theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0)
     (hSr : Sr + 96 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = rspOf m0 - BitVec.ofNat 64 96)
-    (hk : Kept m0.dmem d1.dmem)
+    (hk : Kept m0.dmem d1.dmem) (hh0 : HoleKept m0 d1)
     (hsame : ∀ a, InRange (reg m0 .rdi) 24 a ∨ InRegions (b.block 24) a → d1.dmem.get? a = m0.dmem.get? a)
     (hrdi : reg d1 .rdi = reg m0 .rdi) (hrsi : (reg d1 .rsi).toNat = l) (hrdx : (reg d1 .rdx).toNat = fs.length)
     (hn : 0 < fs.length) (hpost : Statement.RawVec.ReservePostFor 24 8 rt Sr σ0 (hdr b) d1 d2) :
@@ -145,7 +145,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
   obtain ⟨hnwV, -, -, hnoV⟩ := pre_rs h (r := (reg m0 .rdi, 24)) (List.mem_cons_self ..)
   have hnwV' : (reg m0 .rdi).toNat + 24 ≤ 2 ^ 64 := hnwV
   have hcn : b.cap < 2 ^ 64 := by omega
-  obtain ⟨σ', h', hrp, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, -, -⟩ := hpost
+  obtain ⟨σ', h', hrp, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, hhk, -⟩ := hpost
   rw [Pair.hdr_block b hcn] at hrp hlive hmov
   let b' : Buf := ⟨h'.cap.toNat, h'.ptr⟩
   have hb' : b'.block 24 = h'.block 24 := Pair.buf_block h'
@@ -163,7 +163,7 @@ theorem reserve_heap (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96
     · exact .inr (unm_of_kept hk h1)
     · exact absurd ho (hno a ⟨_, List.mem_singleton_self _, h1⟩)
     · exact .inl (.inr h1)
-  refine ⟨b', σ', ⟨hrp.rtAt, hown, hrp.threads⟩,
+  refine ⟨b', σ', ⟨hrp.rtAt, hown, hh0.trans hhk, hrp.threads⟩,
     ⟨?_, ?_, ?_, by show l ≤ h'.cap.toNat; omega, by show h'.cap.toNat < 2 ^ 63; omega,
     (hrp.apart.2.2 _ (hbl _ hmem').1).2.2.1, hal⟩, by show l + fs.length ≤ h'.cap.toNat; omega, hsz, ?_, ?_,
     fun x hx => ?_, ?_, ?_⟩

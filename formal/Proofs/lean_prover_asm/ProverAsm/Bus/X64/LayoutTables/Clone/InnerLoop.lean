@@ -206,7 +206,8 @@ theorem il_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il i) (Pil rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iv i) (Piv rt σ0 m0 h n i) g' st' (rtRel σ0.own)) ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik i) (Pk (innerK h n i) rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ik i) (Pk (innerK h n i) rt σ0 m0 n i) g' st'
+          (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   obtain ⟨hdf, hi, σ, t, hCt, ht, hB⟩ := hA.p
   have hh := hCt.1
@@ -385,7 +386,7 @@ theorem pch_same {i : Nat} {d d' : MachineData} (hP : Pch rt σ0 m0 h n i g d)
   exact ⟨hdf, key, c, e, hkey, h23, h0, h8, hL,
     buf_keep (R := fun _ => False) hbuf (fun a _ => hsame a) fun _ h => h.elim, hv, he, hent, h33, h34,
     h35, nodeAt_congr _ hnode fun a _ => hsame a, σ, t, hCt, ht,
-    hB.frame (hB.1.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+    hB.frame (hB.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
       (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim⟩
 
 /-- **Child `i + 1`'s clone's root**: not null (a live block), so `iy i`, the root a region. -/
@@ -650,7 +651,8 @@ theorem iy_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 
     (re1 : ResW (.var 31) (.bin .add .W64 (.bin .add .W64 (.var 35) (.var 30)) (.lit 1)) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iy i) (Pch rt σ0 m0 h n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Done rt S σ0 h n m0 st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st' (rtRel σ0.own)) st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (il (i + 1)) (Pil rt σ0 m0 h n (i + 1)) g' st'
+          (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, c, e, hkey, -, -, -, -, -, -, -, -, h33, -, -, -, σ, t, hCt, ht, hB⟩ := hA.p
   obtain ⟨hh, h26, h28, h31, -⟩ := hCt
   have hsrcN := (pre_parts hpre).2.2.2.2.2.1

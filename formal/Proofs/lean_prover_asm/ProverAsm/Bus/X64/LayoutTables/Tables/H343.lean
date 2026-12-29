@@ -36,7 +36,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **RSP 8 into the frame is 16-aligned**: `alignedH`'s facts at a cut whose frame is the entry's. -/
-theorem aligned_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (hc : Std0 c = true)
+theorem aligned_ok (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (hc : Std0 c = true)
     {g : Nat → BitVec 64} {d : MachineData} (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 2064) :
     ∀ q ∈ alignedH, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -55,7 +55,7 @@ theorem aligned_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (
 
 /-- **From `h343` to `hMal`**: JUMP's flushes moved, `malloc(336)` for JUMP's padding. -/
 theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 hMal (PMal rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -106,7 +106,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     have hw : writesWithin wH343.S1 [(0, 0, 2064)] = true := callOk2_within h343_call
     have hs1 := hm.sameOutside_within hA.wf hw
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-      RtOk.write hrt hs1 hk1 fun a ha =>
+      RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha =>
         lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
     have hPc := rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1
     refine Eventually.mono (At2.call hA hm hpc (hmal σ) ⟨hPc, by
@@ -149,7 +149,7 @@ theorem h343_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
       · exact .inl h
       · exact .inr h
       · exact h.elim
-    have hrt2 := RtOk.of_post_rt hk0 hpost hrt1
+    have hrt2 := RtOk.of_post_rt hk0 hpost hal.2.2 hrt1
     have hold : ∀ x ∈ hBlocks g s, NewBlk σ0 m0 σ1 st2.data x.1 x.2 := fun x hx =>
       (hL x hx).step_rt hk2 hown2 fun i hi => ((hL x hx).2.2 i hi).2
     refine ⟨CallEff.of_rt hpost hk0 hrt1.2 (fun a h => .inl (.inl h))

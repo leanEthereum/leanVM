@@ -194,7 +194,7 @@ theorem pass_call {p s : BitVec 64} {pre suf : List FormRs} {tp ts : List (Optio
     rcases ha with ha | ha
     · exact (vec_byte hC ha).2
     · exact stack_ok hC (callee_out hC hSr hrsp ha).2.2
-  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2⟩ := built_step hB1 hrt1 hk0 hfix hrdi hQ
+  obtain ⟨σ', sh', hB2, hrt2, hrp, hdf2, -⟩ := built_step hB1 hrt1 hk0 hfix hrdi hQ
   refine ⟨pass_eff hC hSr hA hstd hno5 hk1 hrsp hrt1 (fun x hx => hB1.2.2.2.1 x (List.mem_append_left _ hx)) hrp,
     nofun, fresh2_none hp5, by rw [hal]; nofun, by rw [hbd]; nofun,
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) hcov h))

@@ -77,7 +77,8 @@ theorem HTables.move {d d' : DataMem} {fr : BitVec 64} {fo fo' : Nat} {s : HShap
     h2.move (hr (920, 104) (by simp [recsH])) (hm fun x hx => by simp [hx]),
     h3.move (hr (88, 104) (by simp [recsH])) (hm fun x hx => by simp [hx]),
     h5.move (hr (1832, 104) (by simp [recsH])) (hm fun x hx => by simp [hx]),
-    hc.move (hr (872, 24) (by simp [recsH])) (hm fun x hx => by simp only [HShape.colBlocks, List.mem_append] at hx ⊢; tauto),
+    hc.move (hr (872, 24) (by simp [recsH]))
+        (hm fun x hx => by simp only [HShape.colBlocks, List.mem_append] at hx ⊢; tauto),
     hfl.move hf (hm fun x hx => by simp [hx])⟩
 
 /-! ## The facts -/
@@ -154,9 +155,9 @@ def Safe (σ : RtState) (a : BitVec 64) : Prop :=
 
 /-- **The runtime across writes to safe bytes**, which leave the hole alone. -/
 theorem RtOk.write {d' : MachineData} (h : RtOk rt σ0 m0 σ d) {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hR : ∀ a, R a → Safe σ a) :
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d') (hR : ∀ a, R a → Safe σ a) :
     RtOk rt σ0 m0 σ d' :=
-  h.frame hs hk (fun a ha => (hR a ha).1) fun l hl i hi ha => (hR _ ha).2 l hl i hi rfl
+  h.frame hs hk hh (fun a ha => (hR a ha).1) fun l hl i hi ha => (hR _ ha).2 l hl i hi rfl
 
 /-- A live block's byte is safe. -/
 theorem safe_live (hrt : RtOk rt σ0 m0 σ d) {x : BitVec 64 × Nat} (hx : x ∈ σ.live) {a : BitVec 64}
@@ -174,7 +175,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 d : MachineData}
 
 /-- A byte of the result is safe. -/
-theorem safe_res (hpre : TablesPre rt S σ0 m0) (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
+theorem safe_res (hpre : TablesPreI rt S σ0 m0) (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
     (ha : InRange (reg m0 .rdi) 24 a) : Safe σ a := by
   obtain ⟨-, -, -, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨⟨hnw, -⟩, -, hga⟩ := hall (reg m0 .rdi, 24) (by simp)
@@ -185,7 +186,7 @@ theorem safe_res (hpre : TablesPre rt S σ0 m0) (hrt : RtOk rt σ0 m0 σ d) {a :
   exact ⟨(res_mine hpre hi).not_own hrt, fun l hl t ht he => hga l hl t ht (he ▸ ha)⟩
 
 /-- A stack byte is safe. -/
-theorem safe_stack (hpre : TablesPre rt S σ0 m0) (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
+theorem safe_stack (hpre : TablesPreI rt S σ0 m0) (hrt : RtOk rt σ0 m0 σ d) {a : BitVec 64}
     (ha : scratchRet m0 S a) : Safe σ a := by
   obtain ⟨hm, hn⟩ := rtPre_stack_ok (pre_rt hpre) ha
   refine ⟨fun ho => (hrt.2 a ho).elim hn fun hu => ?_, fun l hl t ht he =>
@@ -201,7 +202,7 @@ theorem same_of_outside {d' : MachineData} {R : BitVec 64 → Prop} (hs : SameOu
   fun i hi => hs _ (hn i hi)
 
 /-- **The records kept** across a change of memory outside the caller's bytes and the records' blocks. -/
-theorem HTables.keep (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {d' : MachineData} {fo : Nat} {s : HShape}
+theorem HTables.keep (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {d' : MachineData} {fo : Nat} {s : HShape}
     (h : HTables d.dmem (rspOf m0 - BitVec.ofNat 64 2064) fo s) (hfo : fo + 48 ≤ 2072) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ a, R a → ¬Mine σ0 S m0 a ∧ ¬InRegions s.blocks a) :
     HTables d'.dmem (rspOf m0 - BitVec.ofNat 64 2064) fo s := by
@@ -237,7 +238,7 @@ def LimH (c : Cut2) (lim : List (Nat × Nat × Nat)) : Bool :=
 
 /-- **A byte of phase H's ranges**: a frame byte (the caller's, on the scratch stack, no GOT slot's), a byte of the
 result, or a byte of a region from 6 on. -/
-theorem lim_cases (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
+theorem lim_cases (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)} (hl : LimH c lim = true)
     {d' : MachineData} {a : BitVec 64} (ha : InLim (c.envAt k g d') lim a) :
@@ -268,7 +269,7 @@ theorem lim_cases (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c 
     exact .inr (.inr ⟨q.1, h6, b, sz, hb', addr_of_range (by omega) (by omega)⟩)
 
 /-- **A leaf's writes in phase H are safe** when its regions from 6 on lie in live blocks. -/
-theorem lim_safe (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
+theorem lim_safe (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hrt : RtOk rt σ0 m0 σ d)
     {lim : List (Nat × Nat × Nat)} (hl : LimH c lim = true)
@@ -282,7 +283,7 @@ theorem lim_safe (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c :
     exact safe_live hrt hx (hin i hi)
 
 /-- A block's byte handed out during the call is not on the stack. -/
-theorem NewBlk.not_stack (hpre : TablesPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
+theorem NewBlk.not_stack (hpre : TablesPreI rt S σ0 m0) {b : BitVec 64} {n : Nat} (h : NewBlk σ0 m0 σ d b n)
     {i : Nat} (hi : i < n) : ¬scratchRet m0 S (b + BitVec.ofNat 64 i) := fun hs => by
   obtain ⟨hm, hn⟩ := rtPre_stack_ok (pre_rt hpre) hs
   rcases (h.2.2 i hi).1 with h' | h'
@@ -290,7 +291,7 @@ theorem NewBlk.not_stack (hpre : TablesPre rt S σ0 m0) {b : BitVec 64} {n : Nat
   · unfold Unm at h'; rw [Option.isNone_iff_eq_none.mp h'] at hm; cases hm
 
 /-- **A leaf's writes on the frame** below the return address are on the caller's bytes. -/
-theorem frame_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
+theorem frame_lim (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (fun q => q.1 == 0 && decide (q.2.2 ≤ 2064)) = true) {a : BitVec 64}
@@ -306,7 +307,7 @@ theorem frame_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {c 
 
 /-- **What a runtime call may write** (its own memory, its scratch stack, what was not data memory), the call
 entered at the frame's base: no byte of the caller's and none of a live block `L` handed out during the call. -/
-theorem rc_apart (hpre : TablesPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
+theorem rc_apart (hpre : TablesPreI rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
     (hd1 : rspOf d1 = rspOf m0 - BitVec.ofNat 64 2064) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hrt : RtOk rt σ0 m0 σ d1)
     {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) (hL : ∀ x ∈ L, x ∈ σ.live)

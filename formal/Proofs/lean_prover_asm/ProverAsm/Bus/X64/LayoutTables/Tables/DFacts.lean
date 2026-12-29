@@ -120,7 +120,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 d d' : MachineData}
 
 /-- The frame's bytes at `o` across a change of memory outside the caller's bytes. -/
-theorem frame_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {R : BitVec 64 → Prop}
+theorem frame_same (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {R : BitVec 64 → Prop}
     (hs : SameOutside d.dmem d'.dmem R) (hR : ∀ a, R a → ¬Mine σ0 S m0 a) {o n : Nat} (hon : o + n ≤ 2072) :
     Same d.dmem d'.dmem (off (fr0 m0) o) (off (fr0 m0) o) n :=
   same_of_outside hs fun i hi hR' => hR _ hR' (by
@@ -128,7 +128,7 @@ theorem frame_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {R : BitVec 
     exact frame_mine hpre hS (by omega))
 
 /-- **The temporaries kept** across a change of memory outside the caller's bytes and their blocks. -/
-theorem Temps.keep (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {ts : List Temp}
+theorem Temps.keep (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {ts : List Temp}
     (h : Temps d.dmem (fr0 m0) ts) {R : BitVec 64 → Prop} (hs : SameOutside d.dmem d'.dmem R)
     (hR : ∀ a, R a → ¬Mine σ0 S m0 a ∧ ¬InRegions (tempBlocks ts) a) : Temps d'.dmem (fr0 m0) ts :=
   fun t ht => let ⟨hf, hl, ho⟩ := h t ht
@@ -163,7 +163,7 @@ theorem region6_live {A : Cut2} (hAr : A.rs = rsH) {σ : RtState} {g : Nat → B
   exact ⟨(g 22, 624), hl, fun i hi => inRange_add hi⟩
 
 /-- **A footprint that misses the caller's bytes and the result's buffer misses the cut's regions.** -/
-theorem regions_miss (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {A : Cut2} (hA0 : Std0 A = true)
+theorem regions_miss (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {k : Nat} {A : Cut2} (hA0 : Std0 A = true)
     (hAr : A.rs = rsH) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A P g st) {R : BitVec 64 → Prop}
     (hR : ∀ a, R a → ¬Mine σ0 S m0 a ∧ ¬InRange (g 22) 624 a) :

@@ -255,7 +255,7 @@ theorem labReg_cutG {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} 
       by simp only; omega⟩
 
 /-- **A byte of a cut of G without blocks**: the caller's, or the result's buffer's once it is there. -/
-theorem cutG_byte (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {i : Nat} {regs : List (Reg64 × Sym)}
+theorem cutG_byte (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {i : Nat} {regs : List (Reg64 × Sym)}
     {words : List Write} {ret : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (cutG i regs words [] ret buf labs) P g st)
@@ -294,7 +294,7 @@ theorem cutG_len {i : Nat} {regs : List (Reg64 × Sym)} {words : List Write} {re
 /-- **`malloc(24 · len)` for a padding, the call**: from the leaf of a cut `A` of G (no blocks) at the call, its
 records `r` kept (`hF1`), RDI `24 · len`, to `B`: `TabM`, the column count and the padding's bytes in ghosts 53 and
 54 (`σs`, `hQ`), `malloc`'s result the ghost 48. -/
-theorem g_tabMalCall (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_tabMalCall (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {Sy : SState} {σs : List (Nat × Sym)}
     (hok : callOk2 σs [(.rax, 48)] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)
@@ -325,7 +325,7 @@ theorem g_tabMalCall (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : T
 whose records `r` are `Table`s, the columns and a `Flushes`, to `B`: the columns at `co`, the `Flushes` at `fo`,
 the column count `len` (the columns' length, at the frame's `r.co + 16`) and the bytes in ghosts 53 and 54,
 `malloc`'s result the ghost 48. -/
-theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {cs : List Nat}
     {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {jz : Nat} {r : GRecs}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA).S = some
@@ -407,7 +407,7 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 
 /-- **`malloc`'s null test**, from a cut `A` of G (no blocks) to `B`, with the same label regions: a null block
 stops at the error handler `l`; a block is among the blocks the code is filling. -/
-theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some [⟨c1, S1, .call l retA⟩,
@@ -436,18 +436,21 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
   have hF' := hF.same (fun a _ => hs a fun ⟨q, hq, _⟩ => by cases hq) (hm.kept_ro hA.wf) hm.df
   exact g_drop (A := cutG iA regsA wA [] retA buf labs) (B := cutG iB regsB wB [] retB buf labs)
     (p := 10 + labs.length) hpre hS std0_cutG std0_cutG cutG_take10 (by omega)
-    (by rw [cutG_rs, cutG_rs, List.take_of_length_le (Nat.le_of_eq (by rw [← List.append_assoc, List.append_nil, len_rsLabs]))]) hAl rfl rfl hA hF
+    (by rw [cutG_rs, cutG_rs, List.take_of_length_le (Nat.le_of_eq (by rw [← List.append_assoc, List.append_nil,
+        len_rsLabs]))]) hAl rfl rfl hA hF
     (cutG_born (fun h => by simp [GRecs.rb, hrb, h]) fun x hx => by simp [blksAt] at hx) hm hpc hok hcv
     ⟨hF', hQ⟩
 
 /-- **`memset` of the padding's first `len - 1` elements, the call**: from the leaf of a cut `A` of G (no blocks)
 past the null test, at the call of `memset` (RDI the block, RSI `0`, RDX `24 · len - 24`), to `B`: `memset` zeroes
 the first `24 · len - 24` bytes. -/
-theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {Sy : SState}
-    (hok : callOk2 [] [] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs) (10 + labs.length) Sy [(0, 0, 2064)] [] [] = true)
-    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ [(0, 0, 2064)] ++ []).all (covered [] (exOf [] []) (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)) = true)
+    (hok : callOk2 [] [] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)
+        (10 + labs.length) Sy [(0, 0, 2064)] [] [] = true)
+    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ [(0, 0, 2064)] ++ []).all
+        (covered [] (exOf [] []) (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)) = true)
     (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.var 48) ∧ Sy.reg .rsi = some (.lit 0))
     {c len : Nat} {r : GRecs} (hlen : 2 ≤ len) (hlen' : 24 * len < 2 ^ 64)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec2 : ∀ q ∈ r.recs, q.1 + q.2 ≤ 2072)
@@ -457,7 +460,8 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
     (hpc : Stop.Ok ((cutG iA regsA wA [] retA buf labs).envAt k g st.data) k st1 (.call "memset" iB))
     (hrdx : (reg st1.data .rdx).toNat = 24 * len - 24) (hrb : r.buf = buf := by rfl)
     (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs) (TabS rt σ0 m0 c r len) g' st') st1 := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+        (TabS rt σ0 m0 c r len) g' st') st1 := by
   have hS : 2064 ≤ S := by omega
   have hA0 : Std0 (cutG iA regsA wA [] retA buf labs) = true := std0_cutG
   have h17 := (base0 hA hA0).1
@@ -527,7 +531,8 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
       exact NewBlk.not_stack hpre hbx hi (hscB h)
   have hframe := hso.trans hsc
   refine ⟨⟨hframe.mono fun a h => .inr (.inl h), fun a h => ?_, fun r' b n hr i hi h => ?_, Kept.toRel hk2, hsav.1⟩,
-    (fun c hc => by cases hc), fresh2_none (Nat.le_of_eq (by rw [cutG_rs, ← List.append_assoc, List.append_nil, len_rsLabs])), (fun q hq => by cases hq),
+    (fun c hc => by cases hc), fresh2_none
+        (Nat.le_of_eq (by rw [cutG_rs, ← List.append_assoc, List.append_nil, len_rsLabs])), (fun q hq => by cases hq),
     alignedG_ok hpre hS std0_cutG cutG_take10 (show g 17 = _ from h17)
       (show g 46 = _ from g46_label hA hAl cutG_take10),
     fun a h => h.elim (fun h => .inl (covered_all (gC_gok _ _ _ _ _) hcv h)) (fun h => .inr (.inl h)),
@@ -541,8 +546,10 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
     rcases cutG_byte hpre hS hA hAl hr hi with hmn | ⟨hb1, h22⟩
     · exact (hRc h).1 hmn
     · exact (hRc h).2 ⟨(g 22, 624), by simp [GRecs.rb, hrb, hb1], h22⟩
-  · exact RtOk.write hrt1 hframe hk2
-      fun a h => h.elim
+  · exact RtOk.write hrt1 hframe hk2 (HoleKept.of_sameOutside hframe fun a h => h.elim
+        (fun h => (hnb1 (g 48, 24 * len) (by simp)).1.isSome_of_inRange (hblkB h).1)
+        fun h => hk0.getRt (rtPre_stack_ok (pre_rt hpre) (hscB h)).2
+            (rtPre_stack_ok (pre_rt hpre) (hscB h)).1) fun a h => h.elim
       (fun h => safe_live hrt1 (hlive (g 48, 24 * len) (by simp)) (hblkB h).1)
       (fun h => safe_stack hpre hrt1 (hscB h))
   · refine hat1.move (fun p hp => hframe p fun h => (hRc h).2 (by
@@ -558,15 +565,17 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
 /-- **`memset` of the padding's first `len - 1` elements**, from a cut `A` of G (no blocks) past the null test to
 `B`: the branch for one element is impossible (`2 ≤ len`); then `g_tabSetCall`, RDX from the padding's bytes
 (ghost 54). -/
-theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {jz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some
       [⟨(SBool.cmp .eq .W64 (.var 53) (.lit 1), true) :: c1, S1, .at jz⟩,
         ⟨(SBool.cmp .eq .W64 (.var 53) (.lit 1), false) :: c2, Sy, .call "memset" iB⟩])
     (hret : retA = iB)
-    (hok : callOk2 [] [] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs) (10 + labs.length) Sy [(0, 0, 2064)] [] [] = true)
-    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ [(0, 0, 2064)] ++ []).all (covered [] (exOf [] []) (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)) = true)
+    (hok : callOk2 [] [] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)
+        (10 + labs.length) Sy [(0, 0, 2064)] [] [] = true)
+    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ [(0, 0, 2064)] ++ []).all
+        (covered [] (exOf [] []) (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)) = true)
     (hregs : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.var 48) ∧ Sy.reg .rsi = some (.lit 0) ∧
       Sy.reg .rdx = some (.bin .add .W64 (.var 54) (.lit 18446744073709551592)))
     {c len : Nat} {r : GRecs} (hlen : 2 ≤ len) (hlen' : 24 * len < 2 ^ 64)
@@ -574,7 +583,8 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabB rt σ0 m0 c r len) g st)
     (hrb : r.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs) (TabS rt σ0 m0 c r len) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+        (TabS rt σ0 m0 c r len) g' st') st := by
   obtain ⟨-, h53, h54⟩ := hA.p
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, by subst hret; rfl, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -601,13 +611,15 @@ theorem gOf_ne [Kraken.Labels] {env : Env} {j : Nat} {v : Sym} {i : Nat} (h : i 
 (after `A`'s, born) the `sz` bytes `o` into the block, base ghost `jb` (`la`, the leaf's expression of it): E's, F's
 and D's last element, C's whole block. Every other ghost the facts read is kept (`hjs`); `A`'s regions are positive
 but for the result's buffer before it is there (`hpos`). -/
-theorem g_tabLastR (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem g_tabLastR (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {Sy : SState} {jb sz o : Nat} {la : Sym}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some [⟨[], Sy, .at iB⟩])
-    (hok : edgeOk2 [(jb, la)] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [(jb, sz)] retB buf labs) (10 + labs.length) Sy [] = true)
+    (hok : edgeOk2 [(jb, la)] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [(jb, sz)] retB buf labs)
+        (10 + labs.length) Sy [] = true)
     (hwi : writesWithin Sy [] = true)
-    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ []).all (covered [(jb, la)] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [(jb, sz)] retB buf labs)) = true)
+    (hcv : ((cutG iA regsA wA [] retA buf labs).dirty ++ []).all
+        (covered [(jb, la)] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [(jb, sz)] retB buf labs)) = true)
     {c len : Nat} {r : GRecs} (hosz : o + sz ≤ 24 * len) (hsz : 0 < sz)
     (hjs : (jb = 48 ∧ o = 0) ∨ (jb ≠ 22 ∧ jb ≠ 48 ∧ jb ≠ 53 ∧ jb ≠ 54 ∧ (jb < 31 ∨ 31 + c ≤ jb)))
     (hjA : ∀ q ∈ rsGb buf ++ labRs labs, q.1 ≠ jb) (hpos : ∀ q ∈ rsGb buf ++ labRs labs, 0 < q.2 ∨ q = (22, 0))
@@ -615,7 +627,8 @@ theorem g_tabLastR (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 206
     (hla : ∀ env : Env, env.vars = g → la.eval env = g 48 + BitVec.ofNat 64 o)
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabS rt σ0 m0 c r len) g st) (hrb : r.buf = buf := by rfl)
     (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(jb, sz)] retB buf labs) (TabL rt σ0 m0 c r len jb o) g' st') st := by
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(jb, sz)] retB buf labs)
+        (TabL rt σ0 m0 c r len jb o) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [] retA buf labs) = true := std0_cutG
   have h17 := (base0 hA hA0).1
   set E0 := (cutG iA regsA wA [] retA buf labs).envAt k g st.data with hE0
@@ -650,23 +663,28 @@ theorem g_tabLastR (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 206
     rw [hkeep 48 (by omega)]
     exact (hF.same (fun a _ => hsame a) hk hm.df).regh fun j hj => hkeep j (by omega)
   have hbl : (rsGb buf ++ labRs labs).length = 10 + labs.length := len_rsLabs
-  have hreq : ∀ r2 < 10 + labs.length, ((cutG iB regsB wB [(jb, sz)] retB buf labs).regions g')[r2]? = ((cutG iA regsA wA [] retA buf labs).regions g)[r2]? := by
+  have hreq : ∀ r2 < 10 + labs.length, ((cutG iB regsB wB [(jb, sz)] retB buf labs).regions g')[r2]? =
+      ((cutG iA regsA wA [] retA buf labs).regions g)[r2]? := by
     intro r2 hr2
     rw [Cut.regions_get, Cut.regions_get, show (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut.rs = _ from cutG_rs,
-      show (cutG iA regsA wA [] retA buf labs).toCut.rs = _ from cutG_rs, ← List.append_assoc, ← List.append_assoc, List.append_nil,
+      show (cutG iA regsA wA [] retA buf labs).toCut.rs = _ from cutG_rs, ← List.append_assoc, ← List.append_assoc,
+          List.append_nil,
       List.getElem?_append_left (by omega)]
     cases hq : (rsGb buf ++ labRs labs)[r2]? with
     | none => rfl
     | some q => simp only [Option.map_some, hne q.1 (hjA q (List.mem_of_getElem? hq))]
   have hbp : ((cutG iB regsB wB [(jb, sz)] retB buf labs).regions g')[10 + labs.length]? = some (g' jb, sz) := by
-    rw [Cut.regions_get, show (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut.rs = _ from cutG_rs, ← List.append_assoc,
+    rw [Cut.regions_get, show (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut.rs = _ from cutG_rs,
+        ← List.append_assoc,
       List.getElem?_append_right (by omega), hbl, Nat.sub_self]
     rfl
-  refine .done _ ⟨g', hA.next (B := (cutG iB regsB wB [(jb, sz)] retB buf labs)) hm hpc (σ := [(jb, la)]) (p := 10 + labs.length)
+  refine .done _ ⟨g', hA.next (B := (cutG iB regsB wB [(jb, sz)] retB buf labs)) hm hpc (σ := [(jb, la)])
+      (p := 10 + labs.length)
     (lim := []) hok (fresh2_new (by rw [cutG_rs, ← List.append_assoc, List.length_append, hbl]; rfl)
       (by rw [cutG_born_eq]; simp) hbp (fun i hi => ?_) ?_ (fun r2 b2 n2 hne2 hb2 _ => ?_) fun i hi => ?_)
     (fun q hq => by cases hq)
-    (alignedG_ok hpre hS std0_cutG cutG_take10 (show g' 17 = _ from (hne 17 (hjA (17, 2072) (by simp [rsGb]))).trans h17)
+    (alignedG_ok hpre hS std0_cutG cutG_take10
+        (show g' 17 = _ from (hne 17 (hjA (17, 2072) (by simp [rsGb]))).trans h17)
       (show g' 46 = _ from (hne 46 (hjA (46, 32) (by simp [rsGb]))).trans (g46_label hA hAl cutG_take10)))
     (fun a h => h.elim (fun h => .inl (covered_all (fun _ _ => rfl) hcv h)) .inr)
     ⟨⟨⟨hF', (hkeep 53 (by omega)).trans h53, (hkeep 54 (by omega)).trans h54⟩, fun i hi =>
@@ -683,7 +701,8 @@ theorem g_tabLastR (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 206
   · -- apart from the other regions
     have hr2 : r2 < 10 + labs.length := by
       have := regions_lt (B := (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut) hb2
-      rw [show (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut.rs = _ from cutG_rs, ← List.append_assoc, List.length_append, hbl] at this
+      rw [show (cutG iB regsB wB [(jb, sz)] retB buf labs).toCut.rs = _ from cutG_rs, ← List.append_assoc,
+          List.length_append, hbl] at this
       simp only [List.length_singleton] at this
       omega
     rw [hreq r2 hr2] at hb2
@@ -724,7 +743,7 @@ theorem g_tabLastR (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 206
 
 /-- **The padding's last element a region**, from a cut `A` of G (no blocks, no label regions) after `memset` to
 `B`, its region 10 the last 24 bytes of the block (ghost 55): `g_tabLastR`. -/
-theorem g_tabLast (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem g_tabLast (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {cs : List Nat}
     {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA).S = some [⟨[], Sy, .at iB⟩])
@@ -745,7 +764,7 @@ theorem g_tabLast (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 zeroes the last element, copies the columns (from `r.co`) and the `Flushes` (from `r.fo`) to the frame's `ot`
 and `ot + 48`, writes the padding's header (`len`, the block, `len`) at `ot + 24` and the opcode at `ot + 96`; the
 edge drops region 10. The `Table` (index `i` of `tablesRs`) joins the records' `Table`s, in the order of `r'`. -/
-theorem g_table (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem g_table (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {cs : List Nat}
     {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA [(55, 24)] retA).S = some [⟨[], Sy, .at iB⟩])

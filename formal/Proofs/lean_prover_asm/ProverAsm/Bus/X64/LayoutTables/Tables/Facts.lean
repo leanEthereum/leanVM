@@ -56,25 +56,25 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 /-! ## The entry -/
 
 /-- The entry state, unpacked. -/
-theorem pre_parts (hpre : TablesPre rt S σ0 m0) :
+theorem pre_parts (hpre : TablesPreI rt S σ0 m0) :
     RtPre rt S σ0 m0 ∧ (rspOf m0).toNat % 16 = 8 ∧ Mapped m0.dmem (reg m0 .rdi) 24 ∧
       Regions σ0 m0 S [(reg m0 .rdi, 24)] ∧ m0.df = false :=
   ⟨hpre.1, hpre.2.1, hpre.2.2.2.1, hpre.2.2.2.2.1, hpre.2.2.2.2.2.1⟩
 
-theorem pre_rt (hpre : TablesPre rt S σ0 m0) : RtPre rt S σ0 m0 := hpre.1
+theorem pre_rt (hpre : TablesPreI rt S σ0 m0) : RtPre rt S σ0 m0 := hpre.1
 
 /-- The stack's bounds at the entry. -/
-theorem stack_facts (hpre : TablesPre rt S σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
+theorem stack_facts (hpre : TablesPreI rt S σ0 m0) : S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 :=
   ⟨hpre.1.1.1, hpre.1.1.2.1⟩
 
 /-- The frame's byte `j`. -/
-theorem frame_toNat (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 2072) :
+theorem frame_toNat (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 2072) :
     (rspOf m0 - BitVec.ofNat 64 2064 + BitVec.ofNat 64 j).toNat = (rspOf m0).toNat - 2064 + j := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
 
 /-- **A frame byte is the caller's.** -/
-theorem frame_mine (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 2072) :
+theorem frame_mine (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (hj : j < 2072) :
     Mine σ0 S m0 (rspOf m0 - BitVec.ofNat 64 2064 + BitVec.ofNat 64 j) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have ht := frame_toNat hpre hS hj
@@ -88,7 +88,7 @@ theorem frame_mine (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {j : Nat} (h
   omega
 
 /-- **A frame byte below the return address**: the caller's, on the scratch stack, apart from the GOT slots. -/
-theorem frame_byte (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64}
+theorem frame_byte (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 2064 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat) :
     Mine σ0 S m0 a ∧ scratch m0 S a ∧ ∀ l ∈ runtimeSyms, ∀ t < 8, a ≠ gotAddr l + BitVec.ofNat 64 t := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -107,7 +107,7 @@ theorem frame_byte (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 
     omega
 
 /-- A range of data memory at the entry, off the stack, none of it the runtime's, is the caller's. -/
-theorem mine_of_region (hpre : TablesPre rt S σ0 m0) {b : BitVec 64} {n : Nat}
+theorem mine_of_region (hpre : TablesPreI rt S σ0 m0) {b : BitVec 64} {n : Nat}
     (hmap : Mapped m0.dmem b n) (hoff : OffStack m0 S b n) (hown : ∀ i < n, ¬σ0.own (off b i))
     {i : Nat} (hi : i < n) : Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -120,14 +120,14 @@ theorem mine_of_region (hpre : TablesPre rt S σ0 m0) {b : BitVec 64} {n : Nat}
   omega
 
 /-- **The result is the caller's.** -/
-theorem res_mine (hpre : TablesPre rt S σ0 m0) {i : Nat} (hi : i < 24) :
+theorem res_mine (hpre : TablesPreI rt S σ0 m0) {i : Nat} (hi : i < 24) :
     Mine σ0 S m0 (reg m0 .rdi + BitVec.ofNat 64 i) := by
   obtain ⟨-, -, hmap, ⟨hall, -⟩, -⟩ := pre_parts hpre
   obtain ⟨hoff, hown, -⟩ := hall (reg m0 .rdi, 24) (by simp)
   exact mine_of_region hpre hmap hoff hown hi
 
 /-- **A GOT slot is the caller's.** -/
-theorem got_mine (hpre : TablesPre rt S σ0 m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
+theorem got_mine (hpre : TablesPreI rt S σ0 m0) {l : Label} (hl : l ∈ runtimeSyms) {i : Nat} (hi : i < 8) :
     Mine σ0 S m0 (gotAddr l + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have hgs := (pre_rt hpre).2.2.2.2.1
@@ -208,7 +208,7 @@ theorem frame_region (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {d : Ma
   rfl
 
 /-- **The regions every cut has are the caller's**, of positive size, not wrapping. -/
-theorem reg_mine (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hA : AtT k S σ0 m0 c P g st)
+theorem reg_mine (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) (hA : AtT k S σ0 m0 c P g st)
     (hc : Std0 c = true) {d : MachineData} {i : Nat} (hi : i < 6) {b : BitVec 64} {n : Nat}
     (h : (c.envAt k g d).regions[i]? = some (b, n)) : ∀ j < n, Mine σ0 S m0 (b + BitVec.ofNat 64 j) := by
   obtain ⟨h17, h5, h18, h19, h20, h21⟩ := base0 hA hc
@@ -251,7 +251,7 @@ theorem reg_mine (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hA : AtT k S 
     exact fun j hj => got_mine hpre (by simp [runtimeSyms]) hj
 
 /-- A callee entered with RSP at the frame's base: its scratch stack is outer memory below the frame. -/
-theorem callee_out (hpre : TablesPre rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ S) {d : MachineData}
+theorem callee_out (hpre : TablesPreI rt S σ0 m0) {Sr : Nat} (hSr : Sr + 2064 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 2064) {a : BitVec 64} (ha : scratch d Sr a) :
     Out σ0 S m0 a ∧ ∀ {b : BitVec 64}, Mine σ0 S m0 b → b ≠ a := by
   obtain ⟨h1, -, -⟩ := rtPre_callee_scratch (pre_rt hpre) hSr hd ha

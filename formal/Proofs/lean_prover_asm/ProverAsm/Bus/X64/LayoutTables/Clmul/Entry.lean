@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.LayoutTables.Clmul.Facts
 public import ProverAsm.Bus.X64.LayoutTables.Clmul.Rev
 public import Elf.X64.Sym.LinSpec
+public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Clmul.Cuts
@@ -15,6 +16,9 @@ The walk from the entry (`wEntry`) ends at `rev` (directive 86), with the low wo
 RDI and R13 and the reversed operands in XMM1. The edge names them ghosts 31 to 34 (`σRev`):
 the parts make `clmulLow a b` (`low_check`, by `Lin.check`), and the lanes are the executor's
 reversal `revL`, `b` and `a` reversed (`eval_revL`).
+
+The walks run under any step relation `tr` that takes the steps within `Rd` and `Wr`, which hold the function's
+stack and, for `Rd`, its constants (`entry_in`): under the plain steps, or under a job's claim's.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
@@ -60,24 +64,51 @@ variable [Host] {k S : Nat} {m0 : MachineData}
 /-- At the reversal: the direction flag kept, memory changed only on the scratch stack; ghosts 31
 and 32 the low word's parts, 33 and 34 the operands `b` and `a` reversed. -/
 def PRev (S : Nat) (m0 : MachineData) : (Nat → BitVec 64) → MachineData → Prop := fun g d =>
-  d.df = m0.df ∧ SameOutside m0.dmem d.dmem (scratch m0 S) ∧ (g 31 &&& 0x8888888888888888#64 ||| g 32) = NativeRustcVm.Field.clmulLow (g 5) (g 4) ∧
+  d.df = m0.df ∧ SameOutside m0.dmem d.dmem (scratch m0 S) ∧
+      (g 31 &&& 0x8888888888888888#64 ||| g 32) = NativeRustcVm.Field.clmulLow (g 5) (g 4) ∧
     g 33 = (g 4).reverse ∧ g 34 = (g 5).reverse
 
-/-- **From the entry to the reversal.** -/
-theorem entry_step (hp : Placed code k) (hpre : ClmulPre S m0) (hS : 48 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 48 NoOut NoH rev (PRev S m0) g st)
+/-- **The entry's regions are within `Rd` and `Wr`** that hold the function's stack and, for `Rd`, its constants. -/
+theorem entry_in (hpre : ClmulPre S m0) (hS : 48 ≤ S) {Rd Wr : BitVec 64 → Prop}
+    (hstk : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q)
+    (hro : ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata, ∀ i < t.2.length,
+      Rd ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) : entry.In Rd Wr (g0 m0) := by
+  intro r b n h i hi
+  have h' : (entry.envAt 0 (g0 m0) m0).regions[r]? = some (b, n) := h
+  obtain ⟨hS0, hS1, -⟩ := hpre.1
+  rcases entry_region h' with ⟨rfl, rfl, rfl⟩ | ⟨j, rfl, t, ht, rfl, rfl⟩
+  · refine (hstk _ ?_).imp_right fun h _ => h
+    have hlo := rsp_sub (x := rspOf m0) (n := 48) (by omega)
+    unfold scratchRet InRange
+    rw [BitVec.toNat_sub, rsp_sub hS0, toNat_add_ofNat _ _ (by rw [hlo]; omega), hlo]
+    omega
+  · refine ⟨hro t (List.mem_of_getElem? ht) i hi, fun hnro => absurd ?_ hnro⟩
+    have hj : j < 13 := by
+      have := (List.getElem?_eq_some_iff.mp ht).1
+      have : ProverAsm.Statement.Bus.clmulRodata.length = 13 := rfl
+      omega
+    show j + 1 ∈ (List.range 13).map (1 + ·)
+    exact List.mem_map.mpr ⟨j, List.mem_range.mpr hj, by omega⟩
+
+variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- **From the entry to the reversal**, under `tr`. -/
+theorem entry_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k)
+    (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hin : entry.In Rd Wr (g0 m0)) :
+    Eventually tr (fun st => ∃ g, At2 k m0 48 NoOut NoH rev (PRev S m0) g st ∧ rev.In Rd Wr g)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := At2.entry2b (k := k) (Out := NoOut) (H := NoH) (P := fun _ d => d.df = m0.df)
     (entry_wf hpre hS) (entry_words hpre) (fun _ _ _ _ _ _ h => h) (entry_bounds hpre) rfl
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wEntry ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := entry.envAt k (g0 m0) m0
   have hlow := Lin.eval_eq_of_check low_check env
   have hrev := eval_revL (env := env) (.var 4) (.var 5)
-  refine .done _ ⟨_, hA.next (B := rev) hm hpc (σ := σRev) (p := 14) (lim := [(0, 0, 48)]) rev_edge
+  refine .done _ ⟨_, ⟨hA.next (B := rev) hm hpc (σ := σRev) (p := 14) (lim := [(0, 0, 48)]) rev_edge
     (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
     (fun a h => .inl (covered_all (ex := []) (fun _ _ => rfl) rev_covered (h.elim id False.elim)))
-    ⟨hm.df.trans hA.p, ?_, ?_, hrev.1, hrev.2⟩⟩
+    ⟨hm.df.trans hA.p, ?_, ?_, hrev.1, hrev.2⟩,
+      hin.next (B := rev) (d := m0) rev_edge (Cut.In.fresh_none (by decide))⟩⟩
   · have h0 : env.regions[0]? = some (rspOf m0 - BitVec.ofNat 64 48, 56) := by
       show (some (g0 m0 17, 56)) = _
       rw [g0, entryG_low (by decide)]

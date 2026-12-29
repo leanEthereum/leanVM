@@ -26,7 +26,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-- **`drop_glue::<[Form]>` of the forms `fs`**, the records `r0` (no other form) and the forms at the frame's `o`,
 `o + 24`, …, from a cut `A` of G (no blocks besides the result's buffer) to `B`: the forms' trees freed, the other
 records kept. -/
-theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -35,7 +35,8 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     {fs : List (Nat × FormRs)} {o : Nat} (ho : ∀ i (h : i < fs.length), fs[i].1 = o + 24 * i)
     (hw : 8 ≤ o ∧ o + 24 * fs.length ≤ 2064 ∧ 0 < 24 * fs.length)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
-    (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call dropFormsLabel B.i))
+    (hm : Match (A.envAt k g st.data) Sy st1.data)
+        (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call dropFormsLabel B.i))
     (hF : GFacts rt σ0 m0 n { r0 with fs := fs } [] g st1.data) {lim : List (Nat × Nat × Nat)}
     (hok : callOk2 [] [] [] A B 10 Sy lim [] [] = true)
     (hcv : (A.dirty ++ lim ++ []).all (coveredP [] (exOf [] []) A B 10) = true)
@@ -69,7 +70,8 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
     (Pc := fun σ s => DropFormsPre rt Sr σ (fs.map Prod.snd) s.forms)
     (Qc := fun σ s => DropFormsPost rt Sr σ s.forms)
     (fun σ s m hP => (hdrop σ _ s.forms m hP).mono fun _ h => .inl h) hSr hpre hA0 hB0 hAr (le_refl _) hBr hAl
-    hBal hBb hbn hA hm hpc hF (fun _ h => by cases h) hok hcv hrsp (fun _ _ _ h => by cases h) hrec2 hg (fun _ => rfl) (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_)
+    hBal hBb hbn hA hm hpc hF (fun _ h => by cases h) hok hcv hrsp (fun _ _ _ h => by cases h) hrec2 hg (fun _ => rfl)
+        (fun σ s hrt hperm hnb hat hrsp1 hk0 hdf => ?_)
     (fun s hat => ?_) (Q := fun _ => True) (fun _ => trivial) rfl)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- `drop_glue`'s precondition
@@ -105,8 +107,8 @@ theorem g_dropForms (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre 
   · -- the call: the trees freed, the other records kept
     obtain ⟨hat0, -, -, hbs⟩ := hsplit s hat
     refine ⟨{ s with forms := [] }, s.forms.flatMap formBlocks, [], hat0, ?_, fun j hj b sz hb i hi => ?_,
-      fun σ d2 ⟨σ', hpost, hlv, hdf2, _⟩ => ⟨σ', [], _, hpost, fun a h => .inr h, fun a h hn => absurd h hn,
-        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2,
+      fun σ d2 ⟨σ', hpost, hlv, hdf2⟩ => ⟨σ', [], _, hpost, fun a h => .inr h, fun a h hn => absurd h hn,
+        ⟨_, [], [], ⟨σ'.live, hlv, by simp⟩, by simp, by simp⟩, (fun b hb => by cases hb), hdf2.1, hdf2.2,
         fun _ hsk => ⟨_, hsk, by simp⟩⟩⟩
     · rw [hbs, List.nil_append]
       exact List.perm_append_comm

@@ -325,7 +325,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     · exact built_not_scratch hC0 hSr hB1 hrsp (inRegions_right hin) h
     · exact h
     · rw [Option.isNone_iff_eq_none.mp h] at hsome; cases hsome
-  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ1 st2.data := RtOk.of_post_rt hk1 hpost hAl.2.2 hrt1
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl⟩ | ⟨h0, hH, hal8, hl⟩
   · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
@@ -335,7 +335,8 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) (8 * (keysOf n)[i].2.1.length) :=
       ⟨hH.1, hH.2.1, fun j hj => ⟨((hH.2.2 j hj).1.elim (fun h => hB.1.2 _ h)
         fun h => h.elim (fun h => hk1.isNoneRt h) False.elim), (hH.2.2 j hj).2.1⟩⟩
-    refine .inr ⟨by rw [gb]; exact h0, by rw [gb]; exact hal8 3 (by decide) (by rw [show (2 : Nat) ^ 3 = 8 from rfl]; omega),
+    refine .inr ⟨by rw [gb]; exact h0,
+        by rw [gb]; exact hal8 3 (by decide) (by rw [show (2 : Nat) ^ 3 = 8 from rfl]; omega),
       hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
     rw [gb]
     have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR
@@ -357,7 +358,8 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
       [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), true)], S0,
           .call "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" ret⟩,
         ⟨[(.cmp .eq .W64 (.bin .and .W64 (.var K.b) (.var K.b)) (.lit 0), false)], S1, .at B.i⟩])
-    (hret : A.ret = ret) (hB6 : B.rs.length = 6) (hal : B.aliases = []) (hbd : B.bounds = []) (ok1 : edgeOk2 [] A B 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
+    (hret : A.ret = ret) (hB6 : B.rs.length = 6) (hal : B.aliases = []) (hbd : B.bounds = [])
+        (ok1 : edgeOk2 [] A B 6 S1 [] = true) (hw1 : writesWithin S1 [] = true)
     (cov1 : (A.dirty ++ []).all (covered [] [] A B) = true) {Q : MachineState → Prop}
     (hQ : ∀ st, AtStop st → Q st)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st (rtRel σ0.own)) :
@@ -378,7 +380,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
       (fun q hq => by rw [hal] at hq; cases hq) (fun q hq => by rw [hbd] at hq; cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) cov1 h)) .inr)
       ⟨(df_leaf hm).trans hdf, key, h0, h8, hK.mono fun σ t hb =>
-        hb.frame (hb.1.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+        hb.frame (hb.1.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h)) hk (R := fun _ => False) (fun a _ => hsame a) fun _ h => h.elim⟩⟩)
 
 theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
@@ -441,7 +443,8 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
     exact BitVec.add_zero _
   have hrdi : reg st1.data .rdi = g K.b := hm.regs .rdi _ rdi0
   have hrsi : reg st1.data .rsi = key.1.ptr := (hm.regs .rsi _ rsi0).trans h22
-  have hrdx : (reg st1.data .rdx).toNat = 8 * L := by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx0]; exact h24
+  have hrdx : (reg st1.data .rdx).toNat = 8 * L :=
+      by rw [show reg st1.data .rdx = _ from hm.regs .rdx _ rdx0]; exact h24
   -- the source's buffer at the call
   have hsrc1 : ∀ j < 8 * L, st1.data.dmem.get? (key.1.ptr + BitVec.ofNat 64 j) =
       m0.dmem.get? (key.1.ptr + BitVec.ofNat 64 j) := fun j hj =>
@@ -479,7 +482,10 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤
   have hfr : SameOutside st1.data.dmem st2.data.dmem
       (fun a => scratch st1.data Sr a ∨ InRange (g K.b) (8 * L) a) :=
     fun a ha => (hsd a fun hs => ha (.inl hs)).trans (hsa a fun ht => ha (.inr ht))
-  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept
+  have hhk : HoleKept st1.data st2.data := HoleKept.of_sameOutside hfr fun a ha => ha.elim
+    (fun hs => hk1.getRt (stack_ok hC (callee_out hC hSr hrsp hs).2.2).2
+      (stack_ok hC (callee_out hC hSr hrsp hs).2.2).1) fun hr => hnew1.1.isSome_of_inRange hr
+  have hrt2 : RtOk rt σ0 m0 σ st2.data := hrt1.frame hfr hkept hhk
     (fun a ha ho => ha.elim
       (fun hs => by
         obtain ⟨hm', hn'⟩ := stack_ok hC (callee_out hC hSr hrsp hs).2.2

@@ -93,8 +93,10 @@ theorem ll_gen (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 192 �
     (rdi2 : S2.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8)))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll i) (Pl rt σ0 m0 0 n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 0 n m0 st' ∨
-      (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st' (rtRel σ0.own)) ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lk i) (Pk (leafK 0 n i) rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
+      (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st'
+          (rtRel σ0.own)) ∨
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lk i) (Pk (leafK 0 n i) rt σ0 m0 n i) g' st'
+          (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   have hC := ctx hpre hS
   obtain ⟨hdf, -, hi, σ, ks, hB, hks⟩ := hA.p
@@ -160,7 +162,8 @@ theorem lc_gen (hp : Placed code k) (hpre : ClonePre rt S σ0 0 par n m0) (hS : 
     (pu1 : PushOk i (.var 23) (.var 21) (.var 23) (srcVal i) S1 = true) (re1 : ResOk (i + 1) S1 = true)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (lc i) (Pc (leafK 0 n i) rt σ0 m0 n i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 0 n m0 st' ∨
-      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st' (rtRel σ0.own)) st := by
+      ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll (i + 1)) (Pl rt σ0 m0 0 n (i + 1)) g' st'
+          (rtRel σ0.own)) st := by
   have h4 : (lc i).rs[4]? = some (4, 544) := rfl
   have h5r : (lc i).rs[5]? = some (20, 544) := rfl
   have h6 : (lc i).rs.length = 6 := rfl

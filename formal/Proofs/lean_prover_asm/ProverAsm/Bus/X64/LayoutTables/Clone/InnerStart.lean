@@ -208,7 +208,8 @@ theorem ib_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   obtain ⟨hl11, hlen⟩ := nodeAt_len hsrc
   obtain ⟨hel, -⟩ := nodeAt_child hsrc hh
   have hload : (ib.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 (keysOf n).length :=
-    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre h4)]; exact hlen) (by omega)
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre h4)]; exact hlen)
+        (by omega)
   have hb1 : (ib.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hstd (by decide), ← (base0 hA hstd).2.1]; rfl
   have hb5 : (ib.envAt k g st.data).regions[5]? = some (g 25, 544) := rfl

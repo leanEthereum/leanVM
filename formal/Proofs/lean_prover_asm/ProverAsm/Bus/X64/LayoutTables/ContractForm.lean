@@ -90,7 +90,8 @@ blocks, the runtime's memory, the stack and what was unmapped (`RtPost`); the re
 `n`'s blocks replacing the two trees' among the live blocks, those handed out of the runtime's memory, unmapped
 memory or the old trees, pairwise apart; its height kept at `0` from `self`'s (`HeightKept`: `add` calls
 `add_scaled(self, other)` and copies `self` into the result, `movq 16(%rbx), %rax` … `vmovups %xmm0, (%r15)` after
-the call); the three forms not the runtime's; the direction flag clear.
+the call); its tree occupied when `self`'s was (`Occupied`, `add_scaled`'s); the three forms not the runtime's;
+the direction flag clear; the hole left alone (`HoleKept`).
 The blocks it gives back may be gone from memory (`RtPostGive`). -/
 def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : Option Node) (m m' : MachineData) :
     Prop :=
@@ -102,8 +103,8 @@ def FormAddPost (rt : Runtime) (S : Nat) (σ : RtState) (f g : FormRs) (tf tg : 
     FormAt m'.dmem (reg m .rdi) (f.add g) n ∧ SwapLive σ σ' gone (formBlocks n) ∧
     (∀ b ∈ formBlocks n, Handed S σ σ' (InRegions gone) m m' b.1 b.2) ∧
     (formBlocks n).Pairwise (fun b b' ↦ Apart b.1 b.2 b'.1 b'.2) ∧
-    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧
-    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false
+    HeightKept m.dmem m'.dmem (reg m .rsi) (reg m .rdi) g (f.add g).terms.length ∧ (Occupied tf → Occupied n) ∧
+    NotOwned σ' [(reg m .rdi, 24), (reg m .rsi, 24), (reg m .rdx, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -144,11 +145,14 @@ def ConcatFormsPre (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormR
     Statement.TranscriptTier.Disjoint (rs ++ stackRegion m S :: (sa.blocks ++ sb.blocks))
 
 /-- `concat`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
-unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), the call's new
-live blocks; the result not the runtime's; the direction flag clear. -/
-def ConcatFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
+unmapped; the result a `Vec<Form>` holding `fa ++ fb` in the blocks `sh` (a copy of each tree), when every form
+is nonempty each of height at most `H` (a nonempty form's copy has its source's height word; an empty form's copy
+a stale one, as `spec_extend` writes it), the call's new live blocks; the result not the runtime's; the
+direction flag clear; the hole left alone (`HoleKept`). -/
+def ConcatFormsPost (rt : Runtime) (S H : Nat) (σ : RtState) (fa fb : List FormRs) (m m' : MachineData) : Prop :=
   ∃ σ' sh, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ FormsAt m'.dmem (reg m .rdi) (fa ++ fb) sh ∧
-    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false
+    ((∀ f ∈ fa ++ fb, f.terms ≠ []) → HeightsAt m'.dmem sh.buf.ptr (fa ++ fb).length H) ∧
+    NewBlocks S σ σ' m m' sh.blocks ∧ NotOwned σ' [(reg m .rdi, 24)] ∧ m'.df = false ∧ HoleKept m m'
 
 end
 
@@ -158,7 +162,7 @@ variable [Host]
 /-- **`[a, b].concat()`'s contract**: a capacity overflow or a failed allocation ends at a stop entry. -/
 def ConcatFormsSpec (rt : Runtime) (Sr : Nat) : Prop :=
   ∀ S H σ fa fb sa sb, concatFormsStack Sr H ≤ S → SpecOrStop (Kraken.label! concatFormsLabel)
-    (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S σ fa fb)
+    (ConcatFormsPre rt S H σ fa fb sa sb) (ConcatFormsPost rt S H σ fa fb)
 
 end
 
@@ -231,11 +235,11 @@ def NamedPre (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (pc : Li
 
 /-- `named`'s postcondition: memory changes only in the result, the runtime's memory, the stack and what was
 unmapped; the result a `Vec<String>` holding `cs` (buffer `b`, each name's buffer `names[i]`), its blocks the call's
-new live blocks; the result not the runtime's; the direction flag clear. -/
+new live blocks; the result not the runtime's; the direction flag clear; the hole left alone (`HoleKept`). -/
 def NamedPost (rt : Runtime) (S : Nat) (σ : RtState) (cs : List String) (m m' : MachineData) : Prop :=
   ∃ σ' b names, RtPost rt S σ σ' (InRange (reg m .rdi) 24) m m' ∧ ColumnsAt m'.dmem (reg m .rdi) cs b names ∧
     NewBlocks S σ σ' m m' (b.block 24 ++ names.flatMap (·.block 1)) ∧ NotOwned σ' [(reg m .rdi, 24)] ∧
-    m'.df = false
+    m'.df = false ∧ HoleKept m m'
 
 end
 

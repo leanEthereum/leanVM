@@ -64,11 +64,13 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     (hnb : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, NewBlk (σX σ0 b) m0 σ d1 x.1 x.2)
     (hpw : (b'.block 24 ++ ts'.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2))
     (hno : NotOwned σ [(reg m0 .rdi, 24)]) {G : BitVec 64 → Prop} (hpost : RtPost rt S' σ σ' G d1 d2)
+    (hh : HoleKept d1 d2)
     (hG : ∀ a, G a → scratchRet m0 S a) (hown : ∀ p, σ'.own p → σ.own p ∨ (d1.dmem.get? p).isNone)
     {n' : Node} {bs : List (BitVec 64 × Nat)} (hnew : NewBlocks S' σ σ' d1 d2 bs) (hbs : bs.Perm n'.blocks) :
     Heap rt σ0 b l fs m0 b' (ts' ++ [some n']) d2 ∧
       ∀ a, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) a → d2.dmem.get? a = d1.dmem.get? a := by
-  have hvm : ∀ i < 24, d2.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = d1.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) :=
+  have hvm : ∀ i < 24, d2.dmem.get? (reg m0 .rdi + BitVec.ofNat 64 i) = d1.dmem.get?
+      (reg m0 .rdi + BitVec.ofNat 64 i) :=
     fun i hi => stays hC hSr hrsp hpost hG (hno _ ⟨_, List.mem_singleton_self _, inRange_add hi⟩)
       (vec_mine h hi).2.2.1 (hk0.getRt (vec_mine h hi).2.1 (vec_mine h hi).1)
   have hkeep : ∀ a, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) a → d2.dmem.get? a = d1.dmem.get? a :=
@@ -84,7 +86,7 @@ theorem heap_after (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S
     · obtain ⟨t, -, ht⟩ := List.mem_flatMap.mp hx
       exact Counted.formBlocks_pos x ht
   refine ⟨⟨σ', ⟨hpost.rtAt, fun a ho =>
-      (hown a ho).elim (hrt.2 a) fun hu => unm_or hk0 hu,
+      (hown a ho).elim (hrt.2 a) fun hu => unm_or hk0 hu, hrt.hole.trans hh,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
     hv.move fun i hi => hvm i hi, hroom, hsz, BytesAt.move hby fun i hi => ?_, ?_, ?_, ?_,
     fun p hp ho => (hown p ho).elim (hno p hp) fun hu => ?_⟩, hkeep⟩
@@ -189,7 +191,8 @@ RDX the height), back at `cl` with the copy among the heap's trees and its words
 theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr H ≤ S)
     (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S [] (σX σ0 b) m0) {i : Nat}
     {g : Nat → BitVec 64} {st st1 : MachineState}
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st (rtRel (σX σ0 b).own))
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 i) g st
+        (rtRel (σX σ0 b).own))
     {Sy : SState} (hm : Match (head.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (head.envAt k g st.data) k st1 (.call Clone.cloneSubtreeLabel 51))
     (hok : callOk2 [] [] resW head cl 4 Sy [(0, 0, 8)] [(0, 24, 48)] [] = true)
@@ -198,7 +201,8 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (hsi : Sy.reg .rsi = some (.load 2 0 8)) (hdx : Sy.reg .rdx = some (.load 2 8 8))
     (hne : ∀ hi : i < fs.length, fs[i].terms ≠ []) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st2 (rtRel (σX σ0 b).own)) ∨
+      (∃ g', At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) cl (ClP rt σ0 b l fs m0 i) g' st2
+          (rtRel (σX σ0 b).own)) ∨
         AtStop st2) st1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hS96 : Clone.cloneStack Sr H + 96 ≤ S := by unfold specExtendStack at hS; unfold Clone.cloneStack; omega
@@ -281,8 +285,8 @@ theorem clone_call (hcl : Clone.CloneSubtreeSpec rt Sr) (hS : specExtendStack Sr
     (resM := resW) (p := 4) (lim := [(0, 0, 8)]) (clim := [(0, 24, 48)]) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data (Clone.cloneStack Sr H) a ∨ (st1.data.dmem.get? a).isNone)
     fun st2 hQ => ?_) fun st2 h => h.imp (fun h => ⟨_, h⟩) id
-  obtain ⟨σ', n', bs, hpost, -, hown, hu0, hu8, hu16, hnode2, hent2, hbs, hnew, hdf2⟩ := hQ
-  obtain ⟨hH2, hkeep⟩ := heap_after h hC hS96 hrsp hk0 hrt hv hroom hsz hby hsw hnb hpw hno hpost
+  obtain ⟨σ', n', bs, hpost, -, hown, hu0, hu8, hu16, hnode2, hent2, hbs, hnew, hdf2, hhk⟩ := hQ
+  obtain ⟨hH2, hkeep⟩ := heap_after h hC hS96 hrsp hk0 hrt hv hroom hsz hby hsw hnb hpw hno hpost hhk
     (fun a ha => (hfrG a ha).1) hown hnew hbs
   have hbuf : ∀ j < 24 * b'.cap, InRegions (b'.block 24 ++ ts'.flatMap formBlocks) (b'.ptr + BitVec.ofNat 64 j) :=
     fun j hj => ⟨_, List.mem_append_left _ (buf_block_mem (b := b') (by omega)), inRange_add hj⟩

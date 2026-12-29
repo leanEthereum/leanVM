@@ -45,7 +45,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A leaf's copy of words the cut knows**: the 24 bytes at the frame's `od` are those at `os` at the cut. -/
-theorem knownCp_same {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
+theorem knownCp_same {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState}
+    {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64}
     (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) {os od : Nat} (hos : os + 24 ≤ 2072)
     (hod : od + 24 ≤ 2072) (hu : untouched Sy 0 os 24 = true) (hc : knownCp c Sy os od = true) :
@@ -125,7 +126,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : Machine
 
 /-- **G's facts across a leaf that moves forms**: `GFacts.leaf`, the forms' bytes copied to the offsets `ρ` gives
 them (`hmv`), the other records' frame bytes left alone. -/
-theorem GFacts.leafMv (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem GFacts.leafMv (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
@@ -190,7 +191,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : Machine
 
 /-- **G's facts across a leaf that moves the `Flushes`** to the frame's `fo'` (`movedW`, six words), the other
 records' frame bytes left alone. -/
-theorem GFacts.leafFl (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem GFacts.leafFl (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)

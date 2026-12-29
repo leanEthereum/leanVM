@@ -67,7 +67,7 @@ theorem post2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
       (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8]) (by decide) (frame0 (by decide +kernel) (base17 hA)))
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, hn0, h8, h8', hkey, hval, σ2, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h),
+        (fun a _ => hsame a) hk (holeKept_of_match hm hA.wf rfl) (fun _ h => h.elim) (fun _ _ _ _ h => h),
         hnb1.kept hk, hnb', hl⟩⟩)
     refine fresh2_new (by decide) (by decide) (b := g 22) (n := 544) rfl hnb'.1 hnb'.2.1
       (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
@@ -212,8 +212,8 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 �
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
     exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2, hrt'.threads⟩,
-    ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt',
-    (df_leaf hm).trans hdf⟩)
+    ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt', r8,
+    (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases hrt'.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)

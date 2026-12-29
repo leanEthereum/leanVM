@@ -56,9 +56,11 @@ capacity `n + 3` and no form. -/
 theorem post_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0) (hcap : suf.length + 3 ≤ 384307168202282325)
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g st (rtRel (TRel σ0 tc))) :
+      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g st
+          (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0)
-      (Hp σ0 m0) (head 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g' st' (rtRel (TRel σ0 tc))) st := by
+      (Hp σ0 m0) (head 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g' st'
+          (rtRel (TRel σ0 tc))) st := by
   have hstd := std_cut h hC hA (by decide +kernel)
   have hn := suf_lt h
   obtain ⟨hdf, hkx, hfx, σ, hrt, -, hcase⟩ := hA.p
@@ -137,7 +139,8 @@ theorem head0_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : cou
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 0)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 0)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
+      (ret 0) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g' st' (rtRel (TRel σ0 tc))) ∨
+          AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have h21 : g 21 = p := hA.p.2.2.1 (21, p) (by simp [fix])
   have hlen : pre.length = 2 := h.2.2.2.2.2.2.2.2.1
@@ -182,7 +185,8 @@ theorem head2_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : cou
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 2)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 3)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
+      (ret 2) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 3)) g' st' (rtRel (TRel σ0 tc))) ∨
+          AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   have hn := suf_lt h
   have h22 : g 22 = s := hA.p.2.2.1 (22, s) (by simp [fix])
@@ -261,7 +265,8 @@ theorem head1_step (hp : Placed code k) (hspec : SpecExtendSpec rt Sr) (hS : cou
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) (head 1)
       (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 1)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0)
-      (ret 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g' st' (rtRel (TRel σ0 tc))) ∨ AtStop st') st := by
+      (ret 1) (Inv rt σ0 m0 tc (fix m0 p s suf.length) (done pre suf fc 2)) g' st' (rtRel (TRel σ0 tc))) ∨
+          AtStop st') st := by
   have hSr : specExtendStack Sr H + 144 ≤ S := hS
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hstd := std_cut h hC hA (by decide +kernel)

@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : M
 /-! ## `col(fp, 0)`, inline -/
 
 /-- **`malloc(8)`**, from `gA3` to `gM7`: `col(fp, 0)`'s key's buffer null or a new block. -/
-theorem gA3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gA3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gA3 (GFacts rt σ0 m0 14 rA3 []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gM7 (GMal rt σ0 m0 14 rA3 [] 48 8) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -61,7 +61,7 @@ theorem gA3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The key's buffer**, from `gM7` to `gB7`: a null block stops at `handle_alloc_error`; a block is region 10. -/
-theorem gM7_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM7_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM7 (GMal rt σ0 m0 14 rA3 [] 48 8) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB7 (GFacts rt σ0 m0 14 rA3 [(g' 48, 8)]) g' st') st := by
@@ -80,7 +80,7 @@ theorem gM7_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 
 /-- **The key and `malloc(544)`**, from `gB7` to `gM8`: the key `[fp]` in region 10, the leaf null or a new
 block. -/
-theorem gB7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gB7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB7 (GFacts rt σ0 m0 14 rA3 [(g 48, 8)]) g st) :
     Eventually (step1 Host.exe)
@@ -99,7 +99,7 @@ theorem gB7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The leaf**, from `gM8` to `gB8`: a null block stops at `handle_alloc_error`; a block is region 11. -/
-theorem gM8_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM8_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM8 (GMal rt σ0 m0 14 rA3 [(g 48, 8)] 49 544) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB8
@@ -119,7 +119,7 @@ theorem gM8_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 
 /-- **`col(fp, 0)` a record**, from `gB8` to `gD3`: the leaf writes the form at the frame's 408, and the edge drops
 regions 10 and 11. -/
-theorem gB8_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gB8_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB8 (GFacts rt σ0 m0 14 rA3 [(g 48, 8), (g 49, 544)]) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gD3 (GFacts rt σ0 m0 14 rD3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB8 ⟨trivial, trivial⟩
@@ -150,7 +150,7 @@ theorem gB8_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 
 /-- **`prod(b, v_fp, 0) + prod(b, fp, 0) + col(fp, 0)`**, from `gD3` to `gA4`: the sum at the frame's 200. -/
 theorem gD3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD3 (GFacts rt σ0 m0 14 rD3 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gA4
       (GFacts rt σ0 m0 14 rA4 []) g' st') st := by

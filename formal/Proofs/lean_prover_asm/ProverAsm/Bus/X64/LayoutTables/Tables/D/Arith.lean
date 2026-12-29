@@ -24,9 +24,9 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
-/-- **A table of references of the entry, for a callee** entered at the frame's base: as `TablesPre` has it, none
+/-- **A table of references of the entry, for a callee** entered at the frame's base: as `TablesPreI` has it, none
 of it the runtime's. -/
-theorem refTable_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem refTable_callee (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {l : Label} {refs : List (Label × Nat)}
     (h : RefTableAt σ0 S l refs m0) : RefTableAt σ Sr l refs d1 := by
@@ -44,7 +44,7 @@ theorem refTable_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (
 
 /-- **The constants a `Flushes` builder reads, for a callee** entered at the frame's base: `E::ONE`, `E::GEN` and
 the tables of `FlushesConstsAt`, apart from the frame's ranges `ws` and the new blocks `bs`. -/
-theorem flushesConsts_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem flushesConsts_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a)
     {ws : List (Nat × Nat)} (hw : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064) {bs : List (BitVec 64 × Nat)}
     (hbs : ∀ x ∈ bs, NewBlk σ0 m0 σ d1 x.1 x.2 ∧ 0 < x.2) :
@@ -99,7 +99,7 @@ theorem flushesConsts_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) 
 
 /-- **`flushes_arith`'s precondition** at a callee entered at the frame's base, its result the frame's 48 bytes at
 `fo`. -/
-theorem flushesArithPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem flushesArithPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {fo : Nat} (h8 : 8 ≤ fo)
     (hfo : fo + 48 ≤ 2064) (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 fo) {mul : Bool}
@@ -132,7 +132,7 @@ theorem blocks_fl {r : GRecs} (hfl : r.fl = none) (f : FlushesRs) (s : GShape) (
 /-- **`flushes_arith(opcode, multiply)`**, from a cut `A` of G to `B`: the records `r`, without a `Flushes`, get
 `flushesArithRs opcode multiply` at the frame's `r.fo`, the call's new blocks its own; the other records kept. -/
 theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool}
+    (hpre : TablesPreI rt S σ0 m0) {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool}
     (hAr : A.rs.take 10 = rsGb buf) (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat}
     {r : GRecs} (hfl : r.fl = none) (h8 : 8 ≤ r.fo) (hfo : r.fo + 48 ≤ 2064) {op : Nat} {mul : Bool}
@@ -168,15 +168,16 @@ theorem g_flushesArith (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack S
       flushesArithPre_of hpre hSr hrt hrsp hk0 hdf hrod h8 hfo hrdi1 hrdx)
     (fun s hat => ⟨s, [], [], hat, by simp, hbl s hat, fun σ d2 hq => ?_⟩) (Q := fun _ => True) fun _ => trivial)
     fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
-  obtain ⟨σ', sh, hpost, hflA, hcP, hcL, hNB, hno, hdf2⟩ := hq
+  obtain ⟨σ', sh, hpost, hflA, hcap, hNB, hno, hdf2, hhk⟩ := hq
   rw [hrsi] at hflA
-  refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(r.fo, 48), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
+  refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl
+      ⟨(r.fo, 48), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], sh.blocks, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ hat2 => ?_⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ hat2 => ?_⟩
   refine ⟨{ s with fl := sh }, ⟨hat2.1, hat2.2.1, fun f hf => ?_, hat2.2.2.2.1, hat2.2.2.2.2⟩, blocks_fl hfl _ s sh⟩
   obtain rfl := (Option.some.inj hf).symm
-  refine ⟨?_, hcP, hcL⟩
+  refine ⟨?_, hcap⟩
   show FlushesAt d2.dmem (off (fr0 m0) r.fo) _ sh
   rw [off, ← hrdi1]
   exact hflA

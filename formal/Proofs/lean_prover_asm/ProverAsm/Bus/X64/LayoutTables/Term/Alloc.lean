@@ -12,7 +12,8 @@ regions `xs` only its callees write are as at the entry; the ghosts `fix` keep t
 (a word it read). After a `malloc` its result is null with the blocks as they were, or one more block
 (`AllocdPost`).
 
-The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of_rt`), and the null test after it (`post_blk`).
+The steps: a leaf to a cut (`allocd_next`), a call of `malloc` (`malloc_call_of_rt`), and the null test after it
+(`post_blk`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Term
@@ -197,7 +198,8 @@ theorem allocd_next (hC : Ctx F S xs σ0 m0)
   refine hA.next hm hpc hok (fresh2_none hp) (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr) ?_
   refine ⟨(df_leaf hm).trans hdf,
-    hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi |>.2.2),
+    hkx.frame (hm.sameOutside_within hA.wf hw)
+        (lim_not_xs hC hstd hl fun r hr b n hb' i hi => (hb r hr b n hb').2.2 i hi |>.2.2),
     fun p hp => (ghostsKept_gOf hg (List.mem_append_right _ (List.mem_map.mpr ⟨p, hp, rfl⟩))).trans (hfx p hp),
     σ, rtOk_leaf hC hA hstd hm hw hl hrt fun r hr b n hb' => ⟨(hb r hr b n hb').1, (hb r hr b n hb').2.1,
       fun i hi => ((hb r hr b n hb').2.2 i hi).1⟩, by rw [blkLive_ghosts hgk, hl0], fun b hbs => ?_⟩
@@ -215,7 +217,8 @@ theorem keptRel_of_rel {Rel : BitVec 64 → Prop} {σ σ' : RtState} {m0 d : Mac
     KeptRel (rtRel σ.own) m0.dmem d.dmem :=
   hk.shrink_rt fun a ha => (hRl a ha).imp id fun ⟨x, hx, hr⟩ _ => (hla.2.2 x (hsub x hx)).1.isSome_of_inRange hr
 
-/-- **A call of `malloc` from a leaf**, in a function that states what it keeps with `rtRel Rel`: `Rel` holds the runtime's memory
+/-- **A call of `malloc` from a leaf**, in a function that states what it keeps with `rtRel Rel`: `Rel` holds the
+runtime's memory
 at the entry (`hRl0`), lies in the outer memory (`hR`) and, off the runtime's memory, in blocks live at the
 entry (`hRl`).
 
@@ -273,7 +276,7 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
           · exact ((hb r h5 b n hr).2.2 i hi).1 h
         · exact scratch_miss hC hSr hstd hrsp (fun r h5 b n hr i hi => ((hb r h5 b n hr).2.2 i hi).2.1) hr hi h
         · exact h
-  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0s hpost hrt1
+  have hrt2 : RtOk rt σ0 m0 σ2 st2.data := RtOk.of_post_rt hk0s hpost hal2.2.2 hrt1
   have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
     rcases hpost.owns a h with h | h | h
     · exact .inl h
@@ -361,7 +364,7 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
     (by rw [hal]; exact fun q hq => by cases hq) hbd
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) hcov h)) .inr)
     ⟨(df_leaf hm).trans hdf, fun a ha => (hsame a).trans (hkx a ha), hfx, σ,
-      hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+      hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h),
       by rw [hg, hl]; rfl, fun b hb => ?_⟩
   · rw [hg]
@@ -390,7 +393,8 @@ theorem post_blk (hC : Ctx F S xs σ0 m0) {j n : Nat}
 
 
 /-- **A call that may write `xs` and the ranges `clim`** (its gift `G`) from a leaf whose RSP is `F` below the
-entry's, its effect on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` as in `malloc_call_of_rt`, without
+entry's, its effect on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` as in
+`malloc_call_of_rt`, without
 `hRl`). -/
 theorem gift_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
     (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a)

@@ -44,7 +44,8 @@ theorem sub_one {x : Nat} (h1 : 1 ≤ x) (hx : x < 2 ^ 64) :
   show x - 1 = (x - 1) % 2 ^ 64
   rw [Nat.mod_eq_of_lt (by omega)]
 
-theorem add_one (x : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (x + 1) := by
+theorem add_one (x : Nat) : BinOp.apply .add .W64 (BitVec.ofNat 64 x) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (x + 1) :=
+    by
   simp only [BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
   rw [← BitVec.ofNat_add]
 
@@ -272,7 +273,8 @@ theorem next_head (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hC : Ctx 96 S 
     rw [h34, sub_one (by omega) (by omega), Nat.sub_sub]
 
 /-- **The last form done**: after form `i = n - 1`'s clone is in its slot, a leaf from a loop cut to `done`. -/
-theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st (rtRel (σX σ0 b).own))
+theorem next_done (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) (loopCut pc ret w) P g st
+    (rtRel (σX σ0 b).own))
     (hm : Match ((loopCut pc ret w).envAt k g st.data) Sy st'.data) (hpc : st'.pc = Host.addrOf (k + done.i))
     (hok : edgeOk2 σlast (loopCut pc ret w) done 2 Sy lim = true)
     (hcov : ((loopCut pc ret w).dirty ++ lim).all (SlotOr σlast (loopCut pc ret w) done) = true)

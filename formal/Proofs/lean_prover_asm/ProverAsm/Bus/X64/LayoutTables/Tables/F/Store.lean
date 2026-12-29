@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : M
 /-- **A leaf that moves forms, then `malloc(sz)`**, from a cut `A` of B to G (`cutG`, any `buf` and label regions,
 the blocks `bl` being filled) to
 `B`: the forms `fs` at the offsets `ρ` gives them, `malloc`'s result the ghost `j`, null or a new block. -/
-theorem f_malL (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem f_malL (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {c iA retA : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState}
@@ -117,7 +117,7 @@ theorem f_malL (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
 /-- **`malloc`'s null test**, from a cut `A` of B to G (`cutG`, any `buf` and label regions, the blocks `bl` being
 filled) to `B`: a null block
 stops at the error handler `l`; a block is `B`'s next region, among the blocks being filled. -/
-theorem f_blkL (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {c iA retA : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
@@ -157,7 +157,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
 being filled are `bl0`, then the
 form's key's buffer (`n` columns, region `rk`) and its leaf (region `rl`), to `B`, which keeps `A`'s first `p`
 regions: the leaf writes the form at the frame's `o`, its key the columns `ns`, and the edge drops the two regions. -/
-theorem f_recL (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem f_recL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {c iA retA n : Nat} {buf : Bool} {labs : List (Label × Nat × Nat)} {regsA : List (Reg64 × Sym)} {wA : List Write}
     {bl0 : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState}
@@ -215,7 +215,7 @@ theorem f_recL (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
 
 /-- **A leaf that moves forms, then `malloc(sz)`**, from a cut `A` of F (`cutG`, the blocks `bl` being filled) to
 `B`: the forms `fs` at the offsets `ρ` gives them, `malloc`'s result the ghost `j`, null or a new block. -/
-theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA bl retA).S = some [⟨cnd, Sy, .call "malloc" B.i⟩])
@@ -249,7 +249,7 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
 
 /-- **`malloc`'s null test**, from a cut `A` of F (`cutG`, the blocks `bl` being filled) to `B`: a null block
 stops at the error handler `l`; a block is `B`'s next region, among the blocks being filled. -/
-theorem f_blk (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem f_blk (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {c iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {l : Label} {j sz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA bl retA).S = some [⟨c1, S1, .call l retA⟩,
@@ -271,7 +271,7 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤
 /-- **A one-term form built inline a record**, from a cut `A` of F whose blocks being filled are `bl0`, then the
 form's key's buffer (`n` columns, region `rk`) and its leaf (region `rl`), to `B`, which keeps `A`'s first `p`
 regions: the leaf writes the form at the frame's `o`, its key the columns `ns`, and the edge drops the two regions. -/
-theorem f_rec (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem f_rec (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {c iA retA n : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {bl0 : List (Nat × Nat)} {B : Cut2}
     {cs : List Nat} {cnd : List (SBool × Bool)} {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).S =
@@ -310,7 +310,7 @@ buffer (region 10) and leaf (region 11) to `B`: the leaf moves the records `fs` 
 frame's `oi` (its key the columns `ns`), a record, and `Form::default()` at `os`, and calls `add` of it and the moved
 form `f2` at `ox` into the frame's 280; the call may name the leaf's values as ghosts (`σs`). -/
 theorem f_addInl (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0)
+    (hpre : TablesPreI rt S σ0 m0)
     {iA retA : Nat} {regsA : List (Reg64 × Sym)} {wA : List Write} {B : Cut2} {cs : List Nat}
     {cnd : List (SBool × Bool)} {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA [(48, 16), (49, 544)] retA).S =

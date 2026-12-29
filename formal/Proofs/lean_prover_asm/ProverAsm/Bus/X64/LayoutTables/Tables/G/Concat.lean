@@ -49,7 +49,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 σ : RtState} {m0 
 /-- **`[a, b].concat()`'s precondition** at a callee entered at the frame's base: the result the frame's 24 bytes at
 `od`, the two vectors the frame's 48 at `ov`, their forms of height at most `H`, their blocks new, live and pairwise
 apart. -/
-theorem concatPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem concatPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false) {od ov : Nat}
     (hw : ∀ w ∈ [(od, 24), (ov, 48)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : [(od, 24), (ov, 48)].Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1)
@@ -76,7 +76,7 @@ theorem concatPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt
 /-- **`[[constant(SEP_CONSTRAINT)], constraints].concat()`**, from `gV4` to `gC1`: the concatenation a record at the
 frame's 56, its blocks the call's new ones. -/
 theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gC1
       (GFacts rt σ0 m0 14 rC1 []) g' st') st := by
@@ -106,7 +106,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (res := []) (padF := fun _ => []) (r := rV4) (rk := rV4) (r' := rC1) (ws := [(56, 24)])
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2] (s.vecs.getD 1 vD)
       (s.vecs.getD 2 vD))
-    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) σ sepJ [cs1, cs2])
+    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ [cs1, cs2])
     (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
     hm hpc hF (by decide) gV4_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
@@ -136,10 +136,11 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩) hbp
   · -- the call takes nothing and writes the record at 56
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
-    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(56, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
+    obtain ⟨σ', sh, hpost, hform, -, hnew, hno, hdf2, hhk⟩ := hq
+    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl
+        ⟨(56, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
-      ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,
+      ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2, hhk,
       fun _ hat2 => ?_⟩
     · obtain h | h | h := ((hnew.1 b hb).2.2 i hi).1
       · exact .inl h
@@ -151,7 +152,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
 /-! ## The second `[constant(SEP_CONSTRAINT)]`'s blocks -/
 
 /-- **`malloc(24)`**, from `gC1` to `gM37`: the vector's buffer null or a new block. -/
-theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gC1 (GFacts rt σ0 m0 14 rC1 []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM37 (GMal rt σ0 m0 14 rC1 [] 27 24) g' st') st := by
@@ -169,7 +170,7 @@ theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM37` to `gB37`: a null block stops at `handle_alloc_error`; a block is region 10. -/
-theorem gM37_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM37_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM37 (GMal rt σ0 m0 14 rC1 [] 27 24) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g' 27, 24)]) g' st') st := by
@@ -187,7 +188,7 @@ theorem gM37_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   exact h.reP h.p.1
 
 /-- **`malloc(544)`**, from `gB37` to `gM38`: the constant's leaf null or a new block. -/
-theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g 27, 24)]) g st) :
     Eventually (step1 Host.exe)
@@ -206,7 +207,7 @@ theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM38` to `gB38`: a null block stops at `handle_alloc_error`; a block is region 11. -/
-theorem gM38_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM38 (GMal rt σ0 m0 14 rC1 [(g 27, 24)] 49 544) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB38
@@ -229,7 +230,7 @@ theorem gM38_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-- **`[constant(SEP_CONSTRAINT)]` a record at the frame's 408**, from `gB38` to `gV5`: the constant built in the
 buffer, the vector's header at the frame's 408, `zeros`' header moved from 824 to 432; the edge drops regions 10 and
 11, the buffer's base the ghost 27. -/
-theorem gB38_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gB38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB38 (GFacts rt σ0 m0 14 rC1 [(g 27, 24), (g 49, 544)]) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB38 ⟨trivial, trivial⟩
@@ -321,7 +322,7 @@ theorem gB38_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-- **`[[constant(SEP_CONSTRAINT)], zeros].concat()`**, from `gV5` to `gC2`: the concatenation a record at the
 frame's 24, its blocks the call's new ones. -/
 theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gC2
       (GFacts rt σ0 m0 14 rC2 []) g' st') st := by
@@ -352,7 +353,7 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
     (res := []) (padF := fun _ => []) (r := rV5) (rk := rV5) (r' := rC2) (ws := [(24, 24)])
     (Pc := fun σ s => ConcatFormsPre rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ (s.vecs.getD 3 vD)
       (s.vecs.getD 4 vD))
-    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) σ sepJ zerosJ)
+    (Qc := fun σ _ => ConcatFormsPost rt (concatFormsStack Sa 0) 0 σ sepJ zerosJ)
     (fun σ s => hcc _ 0 σ _ _ _ _ le_rfl) hSr hpre hA0 (by decide) rfl (le_refl _) rfl rfl rfl rfl (by decide) hA
     hm hpc hF (by decide) gV5_call (by decide) hr1 (by decide) (by decide) (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun s hat => ?_) (Q := fun _ => True) fun _ => trivial)
@@ -381,10 +382,11 @@ theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsSpec rt Sa) (hSr : conca
       (fun x hx => ⟨hperm.mem_iff.mpr (List.mem_append_left _ (hsub x hx)), hnb x (hsub x hx)⟩) hbp
   · -- the call takes nothing and writes the record at 24
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', sh, hpost, hform, hnew, hno, hdf2⟩ := hq
-    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl ⟨(24, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
+    obtain ⟨σ', sh, hpost, hform, -, hnew, hno, hdf2, hhk⟩ := hq
+    refine ⟨σ', sh.blocks, _, hpost.give _, fun a h => .inl
+        ⟨(24, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
-      ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2,
+      ⟨[], sh.blocks, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩, fun b hb i hi => ?_, hdf2, hhk,
       fun _ hat2 => ?_⟩
     · obtain h | h | h := ((hnew.1 b hb).2.2 i hi).1
       · exact .inl h

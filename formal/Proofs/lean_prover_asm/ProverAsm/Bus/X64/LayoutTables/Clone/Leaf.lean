@@ -85,8 +85,8 @@ theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
     refine .done _ (.inr ⟨_, hA.next (B := lb) hm hpc (σ := []) (p := 4) (lim := [])
       (by decide +kernel) ?_ (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(df_leaf hm).trans hdf, rfl, h0, h16, σ1, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
+      ⟨(df_leaf hm).trans hdf, rfl, h0, h16, σ1, hrt.frame0 (R := fun _ => False)
+        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
     have hr4 : ∀ x, (lb.regions x)[4]? = some (x 4, 544) := fun _ => rfl
     have hr5 : ∀ x, (lb.regions x)[5]? = some (x 20, 544) := fun _ => rfl
     have hg4 : gOf [] (lm.envAt k g st.data) 4 = a := h4
@@ -180,7 +180,8 @@ theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS :
   rw [NodeAt.eq_def] at hsrc
   obtain ⟨hk11, hlen, -⟩ := hsrc
   have hload : (lb.envAt k g st.data).load 4 538 2 = BitVec.ofNat 64 keys.length :=
-    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide) (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
+    ProverAsm.Bus.X64.LayoutOf.DyingNext.load_word (by decide)
+        (by rw [Env.base_eq (src_region hA hpre rfl)]; exact hlen) (by omega)
   have hb1 : (lb.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by
     rw [region_get hstd (by decide), ← h5]; rfl
   have hb5 : (lb.envAt k g st.data).regions[5]? = some (g 20, 544) := rfl

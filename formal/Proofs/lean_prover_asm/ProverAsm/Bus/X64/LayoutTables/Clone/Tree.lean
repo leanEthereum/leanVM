@@ -208,9 +208,10 @@ theorem rest_in_blocks {a : BitVec 64} {keys : List (Buf × List Nat × E)} {edg
 theorem size_le (edges : List Node) : 544 ≤ Node.size edges ∧ Node.size edges ≤ 640 := by
   unfold Node.size; split <;> omega
 
-/-- **A root's parent link** `(p, j)` written over a tree whose blocks are apart: it is a child. -/
-theorem nodeAt_relink {d d' : DataMem} {h : Nat} {c : Node} {p : BitVec 64} {j : Nat}
-    (hc : NodeAt d h none c) (hok : BlocksOk c.blocks) (hp : UsizeAt d' c.addr p.toNat)
+/-- **A node's parent link** `(p, j)` written over a tree whose blocks are apart: the child of `p` at `j`,
+whatever its parent was. -/
+theorem nodeAt_relink {d d' : DataMem} {h : Nat} {c : Node} {q : Option (BitVec 64 × Nat)} {p : BitVec 64} {j : Nat}
+    (hc : NodeAt d h q c) (hok : BlocksOk c.blocks) (hp : UsizeAt d' c.addr p.toNat)
     (hj : WordAt d' (off c.addr 536) 2 j)
     (hs : SameOutside d d' (fun q => ¬InRegions c.blocks q ∨ InW c.addr [(0, 8), (536, 2)] q)) :
     NodeAt d' h (some (p, j)) c := by

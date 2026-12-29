@@ -143,7 +143,7 @@ theorem len_load {A : Cut2} (hA0 : Std0 A = true) {P : (Nat → BitVec 64) → M
 
 /-- **From `dPair`**: `t₁`'s forms dropped. -/
 theorem dPair_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
+    (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD1 (PD1 rt σ0 m0 t₁ t₂ t₃ t₄) g' st') st := by
   obtain ⟨hF, h27, h28⟩ := hA.p
@@ -158,7 +158,7 @@ theorem dPair_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
 
 /-- **From `dD1`**: `t₁`'s buffer freed, or its capacity `0`. -/
 theorem dD1_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD1 (PD1 rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF1 (PF1 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -178,7 +178,7 @@ theorem dD1_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 
 /-- **From `dF1`**: `t₂`'s forms dropped. -/
 theorem dF1_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
+    (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF1 (PF1 rt σ0 m0 t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD2 (PD2 rt σ0 m0 t₂ t₃ t₄) g' st') st := by
   obtain ⟨hF, h28⟩ := hA.p
@@ -195,7 +195,7 @@ theorem dF1_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 
 /-- **From `dD2`**: `t₂`'s buffer freed, or its capacity `0`. -/
 theorem dD2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {t₂ t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD2 (PD2 rt σ0 m0 t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF2 (PF2 rt σ0 m0 t₃ t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -215,7 +215,7 @@ theorem dD2_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 
 /-- **From `dF2`**: `t₃`'s forms dropped. -/
 theorem dF2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
+    (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF2 (PF2 rt σ0 m0 t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD3 (PD3 rt σ0 m0 t₃ t₄) g' st') st := by
   obtain ⟨hF, h28⟩ := hA.p
@@ -230,7 +230,7 @@ theorem dF2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 
 /-- **From `dD3`**: `t₃`'s buffer freed, or its capacity `0`. -/
 theorem dD3_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {t₃ t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD3 (PD3 rt σ0 m0 t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dF3 (PF3 rt σ0 m0 t₄) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -249,7 +249,7 @@ theorem dD3_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 
 /-- **From `dF3`**: `t₄`'s forms dropped. -/
 theorem dF3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
+    (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp} (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 dF3 (PF3 rt σ0 m0 t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 dD4 (PD4 rt σ0 m0 t₄) g' st') st := by
   obtain ⟨hF, -⟩ := hA.p
@@ -266,7 +266,7 @@ theorem dF3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 
 
 /-- **From `dD4` to `h343`**: `t₄`'s buffer freed, or its capacity `0`; phase H's facts. -/
 theorem dD4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {t₄ : Temp} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dD4 (PD4 rt σ0 m0 t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -288,7 +288,7 @@ theorem dD4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 
 /-- **The drops**, from `dPair` to `h343`: the four temporaries dropped and their buffers freed; the drops with `Sg`
 bytes of stack, the frees with `Sr`. -/
 theorem drops (hp : Placed code k) {Sg : Nat} (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S)
-    (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp}
+    (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {t₁ t₂ t₃ t₄ : Temp}
     (hok : TempsOk t₁ t₂ t₃ t₄) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 dPair (PPair rt σ0 m0 t₁ t₂ t₃ t₄) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g' st') st := by

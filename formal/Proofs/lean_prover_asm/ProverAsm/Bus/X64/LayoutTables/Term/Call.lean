@@ -164,7 +164,7 @@ theorem malloc_eff_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
     {σ1 σ2 : RtState} (hrt1 : RtOk rt σ0 m0 σ1 d1)
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       ¬σ1.own (b + BitVec.ofNat 64 i) ∧ ¬scratchRet m0 S (b + BitVec.ofNat 64 i))
-    (hpost : RtPost rt Sr σ1 σ2 (fun _ => False) d1 d2) {clim : List (Nat × Nat × Nat)} :
+    (hpost : RtPost rt Sr σ1 σ2 (fun _ => False) d1 d2) (hh : HoleKept d1 d2) {clim : List (Nat × Nat × Nat)} :
     CallEff (c.envAt k g st.data) (Out F xs σ0 S m0) m0 B g' p clim
       (fun a => σ1.own a ∨ scratch d1 Sr a ∨ False ∨ (d1.dmem.get? a).isNone) d1 d2 (rtRel σ0.own) ∧
     RtOk rt σ0 m0 σ2 d2 := by
@@ -172,7 +172,7 @@ theorem malloc_eff_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S)
   refine ⟨CallEff.of_rt hpost hk0 hrt1.2 (fun a h => .inl (.inl h))
       (fun a h => .inl (callee_out hC hSr hrsp h).1) (fun a h => h.elim)
       (fun r b n hr i hi => hk1 _ (hA.wf.mapped r b n hr i hi)) (fun r b n hr i hi h => ?_),
-    RtOk.of_post_rt hk0 hpost hrt1⟩
+    RtOk.of_post_rt hk0 hpost hh hrt1⟩
   rcases h with h | h | h
   · rcases Nat.lt_or_ge r N with h5 | h5
     · exact reg0_not_own hC hstd hrt1 h5 hr hi h
@@ -206,7 +206,11 @@ theorem ecall_eff (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hstd : StdCut F
     exact ⟨by omega, by omega, (0, o, o + 24), List.mem_singleton_self _, _, _, hb0,
       by simp only [hlo]; omega, by simp only [hlo]; omega⟩
   have hrt2 : RtOk rt σ0 m0 σ d2 := by
-    refine hrt1.frame hso hsv.2 (fun a ha => ?_) fun l hl t ht ha => ?_
+    refine hrt1.frame0 hso hsv.2 (fun a ha => ?_) (fun a ha => ?_) fun l hl t ht ha => ?_
+    · rcases ha with ha | ha
+      · obtain ⟨h1, h2, -⟩ := hfr a ha
+        exact (frame_ok hC h1 h2).1
+      · exact (stack_ok hC (callee_out hC hSr hrsp ha).2.2).1
     · rcases ha with ha | ha
       · obtain ⟨h1, h2, -⟩ := hfr a ha
         exact frame_not_own hC hrt1 h1 h2

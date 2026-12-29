@@ -10,7 +10,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.G.DropF
 
 From `fMC1`, `memory(prod(3, 7, 0), cnt_target, &store)`: the address built inline and a record at the frame's 200
 (`Store`'s lemmas), then `g_memory`, the three stores the values (height `0`, `hzF`) and kept. From `fMM`,
-`memory_cols(prod(1, 4, 0), cnt_local, &v3)` likewise (`g_memCols`): DEREF's `Flushes` is `flushesDerefRs`. From `fMC2`, a leaf moves the `Flushes` to the frame's 200
+`memory_cols(prod(1, 4, 0), cnt_local, &v3)` likewise (`g_memCols`): DEREF's `Flushes` is `flushesDerefRs`. From
+`fMC2`, a leaf moves the `Flushes` to the frame's 200
 (`GFacts.leafFl`) and `drop_glue::<[Form]>` drops the stores (`g_dropForms`).
 -/
 
@@ -50,7 +51,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-! ## `memory` -/
 
 /-- **`malloc(16)`**, from `fMC1` to `fM14`: `prod(3, 7, 0)`'s key's buffer null or a new block. -/
-theorem fMC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem fMC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fMC1 (GFacts rt σ0 m0 7 rUM1 []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 fM14 (FM rt σ0 m0 rUM1 storeR [] 48 16 fun _ => True) g' st') st :=
@@ -60,7 +61,7 @@ theorem fMC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     (fun _ => rfl) (fun _ => rfl) fun _ => trivial
 
 /-- **The key's buffer**, from `fM14` to `fB14`. -/
-theorem fM14_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fM14_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM14 (FM rt σ0 m0 rUM1 storeR [] 48 16 fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB14
       (FS rt σ0 m0 rUM1 storeR [(48, 16)] fun _ => True) g' st') st :=
@@ -68,7 +69,7 @@ theorem fM14_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (by decide) (by decide) (by decide) fM14_edge fM14_within hA
 
 /-- **The key `[3, 7]` and `malloc(544)`**, from `fB14` to `fM15`. -/
-theorem fB14_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem fB14_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB14 (FS rt σ0 m0 rUM1 storeR [(48, 16)] fun _ => True) g st) :
     Eventually (step1 Host.exe)
@@ -79,7 +80,7 @@ theorem fB14_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     fun _ => trivial
 
 /-- **The leaf**, from `fM15` to `fB15`. -/
-theorem fM15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fM15_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM15 (FM rt σ0 m0 rUM1 storeR [(48, 16)] 49 544 fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB15
       (FS rt σ0 m0 rUM1 storeR [(48, 16), (49, 544)] fun _ => True) g' st') st :=
@@ -87,7 +88,7 @@ theorem fM15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (by decide) (by decide) (by decide) fM15_edge fM15_within hA
 
 /-- **`prod(3, 7, 0)` a record**, from `fB15` to `fD15`, at the frame's 200. -/
-theorem fB15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fB15_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fB15 (FS rt σ0 m0 rUM1 storeR [(48, 16), (49, 544)] fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD15
       (FS rt σ0 m0 rUM1 (storeR ++ [(200, prod 3 7 0)]) [] fun _ => True) g' st') st :=
@@ -98,7 +99,7 @@ theorem fB15_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 
 /-- **`memory(prod(3, 7, 0), cnt_target, &store)`**, from `fD15` to `fMM` (`g_memory`). -/
 theorem fD15_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memoryStack Sr 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fD15 (FS rt σ0 m0 rUM1 (storeR ++ [(200, prod 3 7 0)]) [] fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fMM (GFacts rt σ0 m0 7 rUMM []) g' st')
       st := by
@@ -126,7 +127,7 @@ theorem fD15_step (hp : Placed code k) (hmem : MemorySpec rt Sr) (hSr : memorySt
 /-! ## The second `memory_cols` -/
 
 /-- **`malloc(16)`**, from `fMM` to `fM16`: `prod(1, 4, 0)`'s key's buffer null or a new block. -/
-theorem fMM_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem fMM_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fMM (GFacts rt σ0 m0 7 rUMM []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 fM16 (FM rt σ0 m0 rUMM storeR [] 48 16 fun _ => True) g' st') st :=
@@ -136,7 +137,7 @@ theorem fMM_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) (fun _ => rfl) fun _ => trivial
 
 /-- **The key's buffer**, from `fM16` to `fB16`. -/
-theorem fM16_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fM16_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM16 (FM rt σ0 m0 rUMM storeR [] 48 16 fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB16
       (FS rt σ0 m0 rUMM storeR [(48, 16)] fun _ => True) g' st') st :=
@@ -144,7 +145,7 @@ theorem fM16_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (by decide) (by decide) (by decide) fM16_edge fM16_within hA
 
 /-- **The key `[1, 4]` and `malloc(544)`**, from `fB16` to `fM17`. -/
-theorem fB16_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem fB16_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB16 (FS rt σ0 m0 rUMM storeR [(48, 16)] fun _ => True) g st) :
     Eventually (step1 Host.exe)
@@ -155,7 +156,7 @@ theorem fB16_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     fun _ => trivial
 
 /-- **The leaf**, from `fM17` to `fB17`. -/
-theorem fM17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fM17_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM17 (FM rt σ0 m0 rUMM storeR [(48, 16)] 49 544 fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fB17
       (FS rt σ0 m0 rUMM storeR [(48, 16), (49, 544)] fun _ => True) g' st') st :=
@@ -163,7 +164,7 @@ theorem fM17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (by decide) (by decide) (by decide) fM17_edge fM17_within hA
 
 /-- **`prod(1, 4, 0)` a record**, from `fB17` to `fD17`, at the frame's 200. -/
-theorem fB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem fB17_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fB17 (FS rt σ0 m0 rUMM storeR [(48, 16), (49, 544)] fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD17
       (FS rt σ0 m0 rUMM (storeR ++ [(200, prod 1 4 0)]) [] fun _ => True) g' st') st :=
@@ -175,7 +176,7 @@ theorem fB17_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-- **`memory_cols(prod(1, 4, 0), cnt_local, &v3)`**, from `fD17` to `fMC2` (`g_memCols`): DEREF's `Flushes`
 done. -/
 theorem fD17_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fD17 (FS rt σ0 m0 rUMM (storeR ++ [(200, prod 1 4 0)]) [] fun _ => True) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fMC2 (GFacts rt σ0 m0 7 rUM2 []) g' st')
       st := by
@@ -216,7 +217,7 @@ theorem fD17_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memor
 
 /-- **The stores' drop**, from `fMC2` to `fDr`: the `Flushes` moved to the frame's 200, the stores' trees freed. -/
 theorem fMC2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fMC2 (GFacts rt σ0 m0 7 rUM2 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g' st')
       st := by

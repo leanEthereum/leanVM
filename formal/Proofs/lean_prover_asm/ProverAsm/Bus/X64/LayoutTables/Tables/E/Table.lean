@@ -33,7 +33,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(24 · 8)` for SET's padding**, from `eMC` to `eTM`. -/
-theorem eMC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eMC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTM (TabM rt σ0 m0 8 rTE 8) g' st') st :=
   g_tabMal (r := rMCE) (co := 56) (fo := 440) hp hmal hSr hpre wETM0 rfl eMC_call eMC_cov eMC_regs.1 eMC_regs.2 rfl
@@ -41,26 +41,27 @@ theorem eMC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (by decide) hA keepG
 
 /-- **The padding's null test**, from `eTM` to `eTB`. -/
-theorem eTM_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eTM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eTM (TabM rt σ0 m0 8 rTE 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eTB (TabB rt σ0 m0 8 rTE 8) g' st') st :=
   g_tabNz hp hpre hS wETM (by simp [stopEntries]) eTM_edge eTM_within eTM_cov hA
 
 /-- **`memset` of the padding's first seven elements**, from `eTB` to `eTS`. -/
-theorem eTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eTB (TabB rt σ0 m0 8 rTE 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTS (TabS rt σ0 m0 8 rTE 8) g' st') st :=
   g_tabSet hp hset hSr hpre wETB rfl eTB_call eTB_cov eTB_regs (by decide) (by decide)
     (all_of_eq eTB_writes (by decide)) (by decide) hA
 
 /-- **The padding's last element**, from `eTS` to `eTL`. -/
-theorem eTS_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eTS_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eTS (TabS rt σ0 m0 8 rTE 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8 55 (24 * 8 - 24)) g' st') st :=
+    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTL
+        (TabL rt σ0 m0 8 rTE 8 55 (24 * 8 - 24)) g' st') st :=
   g_tabLast hp hpre hS wETS eTS_edge eTS_within eTS_cov (by decide) (by decide) hA
 
 /-- **SET's `Table`** at the frame's 920, from `eTL` to F's entry `fE`. -/
-theorem eTL_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eTL_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eTL (TabL rt σ0 m0 8 rTE 8 55 (24 * 8 - 24)) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st') st :=
   g_table (i := 2) (op := 2) (ot := 920) hp hpre hS wETL eTL_edge eTL_within eTL_cov rfl rfl rfl rfl rfl (by decide)
@@ -69,7 +70,7 @@ theorem eTL_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 
 /-- **SET's `Table`**, from `eMC` to `fE`. -/
 theorem phaseE2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st')
       st := by
@@ -88,7 +89,7 @@ theorem phaseE (hp : Placed code k) {Sn Sc Sl Sd Sb Sm : Nat} (hnamed : NamedSpe
     (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hcol : ColSpec rt Sl)
     (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hbc : BytecodeSpec rt Sb)
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st')
       st := by

@@ -53,7 +53,8 @@ variable [Host] {rt : Runtime} {S S' : Nat} {σ0 σ : RtState} {h : Nat}
 frame's 24 bytes at `o`, the child `j` of the source at height `h - 1`. -/
 theorem child_pre (hpre : ClonePre rt S σ0 h par n m0) (hS : S' + 192 ≤ S) {d : MachineData}
     (hd : rspOf d = rspOf m0 - BitVec.ofNat 64 192) (hk : KeptRel (rtRel σ0.own) m0.dmem d.dmem)
-    (hrt : RtOk rt σ0 m0 σ d) (hsl : ∀ b ∈ σ0.live, b ∈ σ.live) (hdf : d.df = false) {o : Nat} (ho1 : 8 ≤ o) (ho2 : o + 24 ≤ 200)
+    (hrt : RtOk rt σ0 m0 σ d) (hsl : ∀ b ∈ σ0.live, b ∈ σ.live) (hdf : d.df = false) {o : Nat} (ho1 : 8 ≤ o)
+        (ho2 : o + 24 ≤ 200)
     (hrdi : reg d .rdi = rspOf m0 - BitVec.ofNat 64 192 + BitVec.ofNat 64 o)
     {j : Nat} (hj : j < (edgesOf n).length) (hrsi : reg d .rsi = (edgesOf n)[j].addr)
     (hrdx : (reg d .rdx).toNat = h - 1)

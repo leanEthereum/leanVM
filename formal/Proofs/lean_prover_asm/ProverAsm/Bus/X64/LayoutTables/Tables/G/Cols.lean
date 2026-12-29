@@ -46,7 +46,7 @@ theorem and31_toNat (x : BitVec 64) :
   exact Nat.and_two_pow_sub_one_eq_mod x.toNat 5
 
 /-- **`alignedG`'s facts** at a cut of G: RSP 8 into the frame 16-aligned, `.LCPI1172_22` 32-aligned. -/
-theorem alignedG_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (hc : Std0 c = true)
+theorem alignedG_ok (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} (hc : Std0 c = true)
     {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {g : Nat → BitVec 64} {d : MachineData}
     (h17 : g 17 = rspOf m0 - BitVec.ofNat 64 2064)
     (h46 : g 46 = (Kraken.label! constLabel).toBitVec) : ∀ q ∈ alignedG, (q.1.eval (c.envAt k g d)).toNat < q.2 := by
@@ -55,7 +55,7 @@ theorem alignedG_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} 
   · exact aligned_ok hpre hS hc h17 q hq
   · rw [List.mem_singleton] at hq
     subst hq
-    have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
+    have hT : Statement.TablesAt m0 S tablesRodataI := hpre.2.2.2.2.2.2.2.2.2.1
     have hal : (Kraken.label! constLabel).toBitVec.toNat % Statement.tableAlign constLabel = 0 :=
       (hT (constLabel, wordsLE [0, 0, 8, 0]) (by decide)).1.2
     have hb : (c.envAt k g d).base 8 = g 46 := by
@@ -70,7 +70,7 @@ theorem alignedG_ok (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} 
     omega
 
 /-- **A byte of a new block**: not the caller's, not on the stack. -/
-theorem blk_safe (hpre : TablesPre rt S σ0 m0) {σ : RtState} {d : MachineData} {L : List (BitVec 64 × Nat)}
+theorem blk_safe (hpre : TablesPreI rt S σ0 m0) {σ : RtState} {d : MachineData} {L : List (BitVec 64 × Nat)}
     (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d x.1 x.2) {p : BitVec 64} (hp : InRegions L p) :
     ¬Mine σ0 S m0 p ∧ ¬scratchRet m0 S p := by
   obtain ⟨x, hx, hxp⟩ := hp
@@ -82,11 +82,11 @@ theorem blk_safe (hpre : TablesPre rt S σ0 m0) {σ : RtState} {d : MachineData}
   exact ⟨NewBlk.not_mine hb hi, NewBlk.not_stack hpre hb hi⟩
 
 /-- A frame byte at `o`. -/
-theorem frame_off (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho : o < 2072) :
+theorem frame_off (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho : o < 2072) :
     (fr0 m0 + BitVec.ofNat 64 o).toNat = (rspOf m0).toNat - 2064 + o := frame_toNat hpre hS ho
 
 /-- A table off the stack is apart from the frame's bytes. -/
-theorem apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {b : BitVec 64} {n : Nat}
+theorem apart_frame (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {b : BitVec 64} {n : Nat}
     (h : Apart b n (Statement.stackOf m0 S) (S + 8)) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) :
     Apart b n (fr0 m0 + BitVec.ofNat 64 o) l := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -96,7 +96,7 @@ theorem apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {b : BitVec
   omega
 
 /-- **A range off the entry's stack is off a callee's**, entered at the frame's base. -/
-theorem offStack_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
+theorem offStack_callee (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
     (hrsp : rspOf d1 = fr0 m0) {a : BitVec 64} {n : Nat} (h : OffStack m0 S a n) : OffStack d1 Sr a n := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hnw, hap⟩ := h
@@ -109,7 +109,7 @@ theorem offStack_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {
   omega
 
 /-- **The frame's bytes from 8 on are off a callee's stack**, entered at the frame's base. -/
-theorem frame_offStack_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
+theorem frame_offStack_callee (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d1 : MachineData}
     (hrsp : rspOf d1 = fr0 m0) {o l : Nat} (ho : 8 ≤ o) (ho2 : o < 2072) (hol : o + l ≤ 2072) :
     OffStack d1 Sr (fr0 m0 + BitVec.ofNat 64 o) l := by
   have hS : 2064 ≤ S := by omega
@@ -129,7 +129,7 @@ theorem colsRes_eq {n j : Nat} : colsRes n j = colsResAt 200 n j := rfl
 frame's 408 and points RDI at the frame's `o`; the call writes `cols rs ns` there, `rs` the strings of a table of
 names (`StrTab`, at the label `l`), the ghosts from `31 + n0` at `B`. `A`'s regions are G's ten, then its label
 regions (`labs`), none born but the result's buffer; `B` keeps them. -/
-theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAd : DirtyG A = true) {r : GRecs}
     (hAl : LabsOk A = true) (hAb : A.born = [6])
     (hBal : B.aliases = []) (hBb : B.bounds = alignedG) {g : Nat → BitVec 64} {st : MachineState}
@@ -137,7 +137,8 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call (colsLabel n) B.i))
     {l : Label} {tn : List (Label × List UInt8)} {rs : List String} (ht : StrTab σ0 S m0 l tn rs)
-    (htn : tn.length < 2 ^ 64) {o : Nat} (ho : 8 ≤ o) (hoe : o + 8 * n ≤ 2064) (hon : o + 8 * n ≤ 408 ∨ 408 + 16 * n ≤ o)
+    (htn : tn.length < 2 ^ 64) {o : Nat} (ho : 8 ≤ o) (hoe : o + 8 * n ≤ 2064)
+        (hon : o + 8 * n ≤ 408 ∨ 408 + 16 * n ≤ o)
     {ns : List String} (hn : ns.length = n) (hn9 : n ≤ 9) {nl : List (Label × Nat)}
     {p : Nat} (hok : callOk2 [] [] (colsResAt o n (31 + n0)) A B p Sy [(0, 0, 2064)] [(0, o, o + 8 * n)] [] = true)
     (hcv : (A.dirty ++ [(0, 0, 2064)] ++ [(0, o, o + 8 * n)]).all
@@ -146,7 +147,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
       Sy.reg .rdx = some (.label l) ∧ Sy.reg .rcx = some (.lit tn.length) ∧ strsOk Sy nl = true)
     (hnl : nl.length = ns.length)
     (hnl' : ∀ q ∈ nl.zip ns, q.1.2 = q.2.utf8ByteSize ∧ q.2.toUTF8.toList.length = q.2.utf8ByteSize ∧
-      q.1.2 < 18446744073709551616 ∧ (q.1.1, q.2.toUTF8.toList) ∈ tablesRodata) (hn46 : n0 + n ≤ 15)
+      q.1.2 < 18446744073709551616 ∧ (q.1.1, q.2.toUTF8.toList) ∈ tablesRodataI) (hn46 : n0 + n ≤ 15)
     (hsub : ∀ x ∈ ns, x ∈ rs)
     (hcg : ∀ i < n, (cols rs ns).getD i 0 = r.cl.getD (n0 + i) 0)
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true)
@@ -169,7 +170,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     have := hA.m.labels constLabel 8 (LabsOk.lookup hAl rfl)
     rwa [Env.base_eq (show E0.regions[8]? = some (g 46, 32) by
       show (A.regions g)[8]? = _
-      rw [Cut.regions_get, ← List.take_append_drop 10 A.rs, hAr]
+      rw [Cut.regions_get, ← List.take_append_drop 10 A.rs, ← List.take_append_drop 10 A.rs, hAr]
       rfl)] at this
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
@@ -195,13 +196,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hrod := rod_leaf hpre hS hA hA0 hAd hm hw (by simp [LimG])
   have hF := fun {a} (h : InLim E0 [(0, 0, 2064)] a) => frame_write hpre hS hA hA0 h
   have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-    RtOk.write hrt hs1 hk1 fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
-  have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
-  have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ⟨(hF ha).1.not_own hrt, (hF ha).2.2⟩
+  have hT : Statement.TablesAt m0 S tablesRodataI := hpre.2.2.2.2.2.2.2.2.2.1
+  have hTo : ∀ t ∈ tablesRodataI, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
   have hzip : ∀ i (h : i < nl.length) (h' : i < ns.length),
       nl[i].2 = ns[i].utf8ByteSize ∧ ns[i].toUTF8.toList.length = ns[i].utf8ByteSize ∧
-        nl[i].2 < 18446744073709551616 ∧ (nl[i].1, ns[i].toUTF8.toList) ∈ tablesRodata := fun i h h' =>
+        nl[i].2 < 18446744073709551616 ∧ (nl[i].1, ns[i].toUTF8.toList) ∈ tablesRodataI := fun i h h' =>
     hnl' (nl[i], ns[i]) (by
       have := List.getElem_mem (l := nl.zip ns) (n := i) (by simp [h, h'])
       simpa using this)
@@ -304,7 +305,13 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
   have hP : GFacts rt σ0 m0 (n0 + n) r [] g' st2.data := by
     refine ⟨?_, fun x hx => nomatch hx⟩
     unfold Stage
-    refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 fun a h => hW h,
+    have hhk : HoleKept st1.data st2.data := holeKept_of_entry_rt hso hk0 fun a h => by
+      rcases h with h | h
+      · exact rtPre_stack_ok (pre_rt hpre) (rtPre_callee_scratch (pre_rt hpre) hSr hrsp h).2.1
+      · obtain ⟨h1, h2⟩ := hresIn h
+        exact ⟨(frame_byte hpre hS (a := a) (by omega) (by omega)).1.1,
+          (frame_byte hpre hS (a := a) (by omega) (by omega)).1.not_own0⟩
+    refine ⟨hdf2.trans (hm.df.trans hdf), ⟨?_, fun i hi => ?_⟩, σ, s, RtOk.write hrt1 hso hsv.2 hhk fun a h => hW h,
       ?_, fun x hx => ?_, ?_⟩
     · unfold ResultBuf at hrb ⊢
       rw [hg22]
@@ -397,7 +404,7 @@ theorem colsLabel_3 : colsLabel 3 =
   simp [colsLabel]
 
 /-- **The first `cols`**, from `gN` to `gC9`: `pc`, `fp`, `o_c`, `o_d`, `o_f`, `v_cond`, `v_pc`, `v_fp`, `b`. -/
-theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g st) :
     Eventually (step1 Host.exe)
@@ -410,7 +417,7 @@ theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 �
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
 
 /-- **The second `cols`**, from `gC9` to `gC5`: `cnt_c`, `cnt_d`, `cnt_f`, `cnt_bc`, `w`. -/
-theorem gC9_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gC9_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gC9 (GFacts rt σ0 m0 9 { named := true } []) g st) :
     Eventually (step1 Host.exe)

@@ -419,7 +419,7 @@ theorem rtOk_leaf (hC : Ctx F S xs σ0 m0) (hA : At2 k m0 F (Out F xs σ0 S m0) 
     (hblk : ∀ r, N ≤ r → ∀ b n, (c.envAt k g st.data).regions[r]? = some (b, n) →
       n < 2 ^ 64 ∧ GotApart b n ∧ ∀ i < n, ¬σ.own (b + BitVec.ofNat 64 i)) :
     RtOk rt σ0 m0 σ st'.data :=
-  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf)
+  hrt.frame (hm.sameOutside_within hA.wf hw) (hm.kept_ro hA.wf) (holeKept_of_match hm hA.wf rfl)
     (fun a h => (lim_ok hC hstd hl hrt hblk a h).1)
     (fun l hl' t ht h => (lim_ok hC hstd hl hrt hblk _ h).2 l hl' t ht rfl)
 

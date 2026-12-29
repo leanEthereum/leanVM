@@ -40,7 +40,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **The operands a record**, from `eB12` to `eV`: the constant in the buffer at 96, the four forms copied into it,
 the header at the frame's 920 (`GFacts.opsVec`); the edge drops regions 10 and 11. -/
-theorem eB12_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eB12_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 eB12 (FS rt σ0 m0 rES (fsE 4) [(52, 120), (49, 544)] (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eV (GFacts rt σ0 m0 8 rVE []) g' st') st := by
@@ -66,7 +66,7 @@ theorem eB12_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-- **`bytecode(pc, cnt_bc, OP_SET, operands)`**, from `eV` to `eBC`: SET's `Flushes` its second row, the operands
 freed (`g_bytecode`). -/
 theorem eV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eV (GFacts rt σ0 m0 8 rVE []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eBC
       (GFacts rt σ0 m0 8 rBCE []) g' st') st := by
@@ -88,7 +88,7 @@ theorem eV_step (hp : Placed code k) (hbc : BytecodeSpec rt Sr) (hSr : bytecodeS
     rfl
   exact g_bytecode (r0 := rES) (oV := 920) hbc hSr hpre hA0 (by decide) rfl rfl rfl rfl rfl (by decide) rfl rfl hA hm
     hpc hF (fun s _ => cutG_born (by simp) (by simp [blksAt])) hrod (by decide) (by decide) eV_call (by decide) hr1
-    hr2 hr6 hrsi hrdx hrcx (by decide) (by decide)
+    hr2 hr6 hrsi hrdx hrcx (by simp [col, constant, FormRs.term]) (by simp) (by decide) (by decide)
 
 end
 

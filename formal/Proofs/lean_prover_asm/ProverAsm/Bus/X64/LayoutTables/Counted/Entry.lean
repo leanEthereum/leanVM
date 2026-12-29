@@ -236,7 +236,8 @@ theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
           suf.length + 3 := by
         simp only [Sym.eval, BinOp.apply, low, ext, Width.bits, BitVec.setWidth_eq]
         rw [hw16]
-        have := cap_toNat (BitVec.ofNat 64 suf.length) (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hn)
+        have := cap_toNat (BitVec.ofNat 64 suf.length)
+            (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hn)
         rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := suf.length) (by omega)] at this
         exact this
       rw [e, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by norm_num)] at hle
@@ -268,7 +269,8 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
       (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g' st' (rtRel (TRel σ0 tc))) st := by
+      (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g' st'
+          (rtRel (TRel σ0 tc))) st := by
   have hstd := std_cut h hC hA (by decide +kernel)
   have hn := suf_lt h
   have h23 : g 23 = BitVec.ofNat 64 suf.length := hA.p.2.2.1 (23, BitVec.ofNat 64 suf.length) (by simp [fix])
@@ -286,7 +288,8 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     have hdi : (reg st1.data .rdi).toNat = 24 * (suf.length + 3) := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi sizeG rfl]
       exact hsize
-    exact Eventually.mono (malloc_call_of_rt (fun _ => trel_own) (fun _ => trel_out) (fun _ => trel_live h) (B := post) hC (by omega) hmal hA hstd (by decide +kernel) (by decide) hm
+    exact Eventually.mono (malloc_call_of_rt (fun _ => trel_own) (fun _ => trel_out) (fun _ => trel_live h)
+        (B := post) hC (by omega) hmal hA hstd (by decide +kernel) (by decide) hm
       hpc rfl rfl hdi (σs := []) (j := 27) (p := 5) (lim := [(0, 0, 8)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
       (fix_gC (by rw [fix_ids]; decide) hA.p.2.2.1) (by omega))

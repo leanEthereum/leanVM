@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`memory_cols(prod(fp, o, 0), cnt, &k)`**, from `eD5` to `eMC`: SET's `Flushes` done, the address freed. -/
 theorem eD5_step (hp : Placed code k) (hmc : MemoryColsSpec rt Sr) (hSr : memoryColsStack Sr 0 + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eD5 (FS rt σ0 m0 rBCE [(408, prod 1 2 0)] [] (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eMC
       (GFacts rt σ0 m0 8 rMCE []) g' st') st := by

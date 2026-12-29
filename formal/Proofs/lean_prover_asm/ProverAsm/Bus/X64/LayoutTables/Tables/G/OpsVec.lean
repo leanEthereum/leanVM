@@ -52,7 +52,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A `usize` the cut knows**, at the cut. -/
-theorem cut_usize {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {r o : Nat} {v : Sym} (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
+theorem cut_usize {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {r o : Nat} {v : Sym}
+    (hw : (⟨r, o, 8, v⟩ : Write) ∈ c.words)
     {b : BitVec 64} {n : Nat} (hb : (c.envAt k g st.data).regions[r]? = some (b, n)) :
     UsizeAt st.data.dmem (b + BitVec.ofNat 64 o) (v.eval (c.envAt k g st.data)).toNat :=
   usizeAt_of_bytes fun i hi => by
@@ -71,7 +72,7 @@ block `(gb, 24 · (m + 1))` being filled, `m` the operands' number) with height 
 operand `fl` already in the buffer (its tree's blocks being filled too), and writes the vector's header at the
 frame's `oV`; the other records' frame bytes it leaves alone. The operands and the buffer become a record at `oV`,
 of height `0`; the blocks still being filled are `padK`. -/
-theorem GFacts.opsVec (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut2} (hA0 : Std0 A = true)
+theorem GFacts.opsVec (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {A : Cut2} (hA0 : Std0 A = true)
     {n : Nat} {r0 : GRecs} {fs0 ops : List (Nat × FormRs)} {pad padK : List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (GFacts rt σ0 m0 n { r0 with fs := fs0 ++ ops } pad) g st) {Sy : SState}
@@ -193,7 +194,7 @@ def vD : FormsShape := ⟨⟨0, 0⟩, []⟩
 /-- **`bytecode(pc, cnt, op, operands)`**, from a cut `A` of G to `B`: the records `r0` (named, the `Flushes` `f` at
 `fo`, no vector) and the operands' vector at the frame's `oV`, its forms of height `0`; `bytecode` pushes its row to
 the `Flushes` and frees the operands, the other records kept. -/
-theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10) (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)
     (hbn : BornG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r0 : GRecs} {f : FlushesRs}
@@ -217,6 +218,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 r0.fo))
     (hr8 : Sy.reg .r8 = some (.ptr 0 oV)) (hrsi : (reg st1.data .rsi).toNat = pc)
     (hrdx : (reg st1.data .rdx).toNat = cnt) (hrcx : (reg st1.data .rcx).toNat = op)
+    (hne : ∀ f ∈ ops, f.terms ≠ []) (hops : ops ≠ [])
     (hrec : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, ∀ w ∈ [(r0.fo, 48), (oV, 24)],
       q.1 + q.2 ≤ w.1 ∨ w.1 + w.2 ≤ q.1)
     (hrec2 : ∀ q ∈ ({ r0 with fl := none } : GRecs).recs, q.1 + q.2 ≤ 2072)
@@ -247,7 +249,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     (rk := { r0 with fl := none }) (push := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).1)
     (pull := (rowOf (({} : FlushesRs).bytecode pc cnt op ops)).2)
     (X := fun s => (s.vecs.getD 0 vD).blocks) (sk := fun s => { s with vecs := [] }) (ws := [(oV, 24)])
-    (fun σ s => hbc _ 0 σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
+    (fun σ s => hbc _ σ _ _ _ _ _ _ le_rfl) hSr hpre hA0 hB0 hAr hBr hAl hBal hBb hbn
     hfl0 rfl rfl rfl rfl hA hm hpc hF
     (fun s hat => ?_) hbl (fun w hw' => (hw w hw').2.1) hok hcv hrsp hrec hrec2 hg
     (fun σ s hrt hperm hnb hat hrsp hk0 hdf => ?_) (fun σ s d2 hq => ?_)
@@ -290,7 +292,7 @@ theorem g_bytecode (hbc : BytecodeSpec rt Sr) (hSr : bytecodeStack Sr 0 + 2064 �
     rw [hge]
     unfold BytecodePre
     rw [hrdi1, hr81]
-    exact ⟨hE, hSelf, hfv, hH, hArgs, hCon⟩
+    exact ⟨hE, hSelf, hfv, hops, hne, hH, hArgs, hCon⟩
   · -- `bytecode`'s postcondition, its row
     simp only [BytecodePost, hrsi, hrdx, hrcx, hrdi1] at hq
     exact hq

@@ -61,7 +61,8 @@ theorem head_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 144 ≤ 
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       (At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqC (PSqC rt σ0 m0) g' st' (rtRel σ0.own) ∨
-        At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st' (rtRel σ0.own)) ∧ ctr g' = ctr g) st := by
+        At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) mulR (PM rt σ0 m0) g' st' (rtRel σ0.own)) ∧ ctr g' = ctr g) st :=
+            by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -251,7 +252,8 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) sqR (PSq rt σ0 m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) ∨
-      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own) ∧ ctr g' = ctr g / 2) st := by
+      ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own) ∧
+          ctr g' = ctr g / 2) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
   have hS : 144 ≤ S := by omega
@@ -281,7 +283,7 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     intro st2 ⟨⟨σ2, hal⟩, hdf2⟩
     have hpost := hal.1
     obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi =>
-      ⟨(hblk r hr b n hb).2.2 i hi, rs1_ns (c := sqR) rfl hC hnb r hr b n hb i hi⟩) hpost
+      ⟨(hblk r hr b n hb).2.2 i hi, rs1_ns (c := sqR) rfl hC hnb r hr b n hb i hi⟩) hpost hal.2.2
     have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
       rcases hpost.owns a h with h | h | h
       · exact .inl h
@@ -291,7 +293,8 @@ theorem sqR_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)),
-      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, (hnb.kept hk1).step_rt hpost.keep hown2 fun i hi => (hnb.2.2 i hi).2, ?_⟩
+      hdf2, hn0, h8, hkey, hpow.done, σ2, hrt2, (hnb.kept hk1).step_rt hpost.keep hown2 fun i hi => (hnb.2.2 i hi).2,
+          ?_⟩
     have h22 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 22 = reg st2.data .rax := rfl
     have h21 : gC [] [(.rax, 22)] [] (sqR.envAt k g st.data) st2.data 21 = g 21 := rfl
     rw [h22, h21]
@@ -323,7 +326,8 @@ theorem loop (hp : Placed code k) (hmal : MallocSpec rt Sr) (hmul : EMulSpec Sr)
     (hSr : Sr + 144 ≤ S) (hpre0 : ProdPre rt S σ0 m0) (c : Nat) :
     ∀ g st, At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g st (rtRel σ0.own) → ctr g = c →
       Eventually (step1 Host.exe)
-        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st := by
+        (fun st' => ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) st :=
+            by
   induction c using Nat.strong_induction_on with
   | _ c ih =>
   intro g st hA hc

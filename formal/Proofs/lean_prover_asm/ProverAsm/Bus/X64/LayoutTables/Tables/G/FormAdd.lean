@@ -82,7 +82,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : Mach
 `A` of G to `B`, which keeps `A`'s first `p` regions, the blocks the code is filling `padF g`, and may name values of
 the leaf as ghosts (`σs`): their sum a record at the frame's `od`, of height `0` if `od` is one of `hz` (then so is
 `os`, or `os`'s root is null and `f2` has terms; and the sum has at most eleven terms). -/
-theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -162,10 +162,10 @@ theorem g_formAdd (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S
       hbl s0 hat0, fun σ d2 hq => ?_⟩
     · beta_reduce at hq
       rw [e0, e1] at hq
-      obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, hno, hdf2⟩ := hq
+      obtain ⟨σ', n', hpost, hform, hswap, hhand, -, hht, -, hno, hdf2, hhk⟩ := hq
       refine ⟨σ', formBlocks n', _, hpost, fun a h => ?_, fun a h hg => ?_,
         ⟨_, _, [], hswap, by rw [List.append_nil], by rw [List.append_nil]⟩,
-        fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, fun _ hat2 => ?_⟩
+        fun b hb i hi => ((hhand b hb).2.2 i hi).1, hdf2, hhk, fun _ hat2 => ?_⟩
       · rcases h with h | h | h | h
         · exact .inl ⟨(od, 24), List.mem_cons_self, by rw [← hrdi1]; exact h⟩
         · exact .inl ⟨(os, 24), List.mem_cons_of_mem _ List.mem_cons_self, by rw [← hrsi1]; exact h⟩

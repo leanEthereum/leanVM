@@ -161,7 +161,8 @@ theorem src_mine (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) {i : Nat} (hi : 
     not_scratchRet_of_apart hnw hst (pre_rt h).1.1 (pre_rt h).1.2.1 hi, not_inRegions_nil⟩
 
 /-- **A tree's bytes are the function's.** -/
-theorem tree_mine (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) {x : BitVec 64 × Nat} (hx : x ∈ ts.flatMap formBlocks) {i : Nat} (hi : i < x.2) :
+theorem tree_mine (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) {x : BitVec 64 × Nat} (hx : x ∈ ts.flatMap formBlocks)
+    {i : Nat} (hi : i < x.2) :
     Mine [] (σX σ0 b) S m0 (x.1 + BitVec.ofNat 64 i) := by
   obtain ⟨-, hm, hnw, hap, hno⟩ := pre_blk h (List.mem_append_right _ hx)
   exact mine_of h hm hnw hap hno (fun y hy => Or.symm ((List.pairwise_append.mp (pre_blks_pw h)).2.2 y hy x hx)) hi

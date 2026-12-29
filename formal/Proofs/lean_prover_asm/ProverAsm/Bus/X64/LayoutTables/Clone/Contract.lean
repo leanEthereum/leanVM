@@ -85,7 +85,7 @@ what was unmapped; the runtime takes none of the result, and owns only what it o
 unmapped at the entry (the call gives it nothing: `NewBlocks` makes the new blocks the copy's, not
 the runtime's). The result is the root `n'` of a copy at height `h`, the parent's link of a root,
 holding the subtree's count and entries; the blocks the copy owns are the call's new live blocks;
-the direction flag clear. -/
+the direction flag clear; the hole left alone (`HoleKept`). -/
 def ClonePost (rt : Runtime) (S : Nat) (σ : RtState) (h : Nat) (n : Node) (m m' : MachineData) :
     Prop :=
   let out := reg m .rdi
@@ -93,7 +93,7 @@ def ClonePost (rt : Runtime) (S : Nat) (σ : RtState) (h : Nat) (n : Node) (m m'
     (∀ p, σ'.own p → σ.own p ∨ (m.dmem.get? p).isNone) ∧
     UsizeAt m'.dmem out n'.addr.toNat ∧ UsizeAt m'.dmem (off out 8) h ∧
     UsizeAt m'.dmem (off out 16) (count n) ∧ NodeAt m'.dmem h none n' ∧ n'.entries = n.entries ∧
-    bs.Perm n'.blocks ∧ NewBlocks S σ σ' m m' bs ∧ m'.df = false
+    bs.Perm n'.blocks ∧ NewBlocks S σ σ' m m' bs ∧ m'.df = false ∧ HoleKept m m'
 
 /-- **`clone_subtree`'s contract**, the runtime's callees needing `Sr` bytes of stack: a failed
 allocation ends at a stop entry. -/

@@ -68,7 +68,8 @@ sym_walk wDone := run code (jumpTable code) cuts done.i done.S
 /-- **The return** from `done`: `SpecExtendPost`. -/
 theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts hs m0)
     (hC : Ctx 96 S [] (σX σ0 b) m0)
-    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own)) :
+    (hA : At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+        (rtRel (σX σ0 b).own)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       SpecExtendPost rt S σ0 b l fs m0 st'.data) st := by
   have hc : Std done = true := by decide
@@ -100,7 +101,7 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
   have hso : SameOutside st.data.dmem st'.data.dmem (InRange (reg m0 .rdi) 24) :=
     (hm.sameOutside_within hA.wf hw).mono hlimV
   have hrt' : RtOk rt (σX σ0 b) m0 σ st'.data :=
-    hrt.frame hso hk (fun a ha => hno a ⟨_, List.mem_singleton_self _, ha⟩)
+    hrt.frame hso hk (holeKept_of_match hm hA.wf rfl) (fun a ha => hno a ⟨_, List.mem_singleton_self _, ha⟩)
       fun lb hl t ht ha => hga lb hl t ht ha
   -- a block of the heap: off the `Vec`
   have hoff : ∀ x ∈ b'.block 24 ++ ts'.flatMap formBlocks, ∀ i < x.2,
@@ -139,10 +140,13 @@ theorem done_step (hp : Placed code k) (h : SpecExtendPre rt S H σ0 b l fs ts h
       exact hbuf _ (by omega)
     · obtain ⟨x, hx, u, hu, rfl⟩ := InRegions.cases hp
       exact hso _ (hoff x (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, List.getElem_mem hi', hx⟩)) u hu)
-  refine .done _ ⟨e1, e2, σ, b', ts', ⟨rtPostFree_saved (σ := σ0) (G := InRegions (b.block 24)) e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1, hframe.mono fun a ha => ?_, fun a ho => ?_,
-      hrt'.1.2.2, hrt'.threads⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', fun x hx => ?_, hsw,
+  refine .done _ ⟨e1, e2, σ, b', ts',
+      ⟨rtPostFree_saved (σ := σ0) (G := InRegions (b.block 24)) e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
+          hframe.mono fun a ha => ?_, fun a ho => ?_,
+      hrt'.1.2.2, hrt'.threads⟩, hv', hsz, BytesAt.move hby fun i hi => ?_, hsl', hts_post hsl' hth, fun x hx => ?_,
+          hsw,
     .inr fun x hx => handed_x hC (hnb x (List.mem_append_left _ hx)) hk,
-    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf⟩
+    fun x hx => handed_x hC (hnb x (List.mem_append_right _ hx)) hk, hpw, hno, (df_leaf hm).trans hdf, hrt'.hole⟩
   · rcases ha with (ha | ha) | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inr (.inl (.inr ha)))
@@ -169,11 +173,13 @@ theorem spec_extend_spec (hp : Placed code k) (hres : VerifierReserveSpec rt Sr 
   have hC := ctx h (by omega)
   have hl : Kraken.label! specExtendLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  have hdone : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st (rtRel (σX σ0 b).own) →
+  have hdone : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) done (DoneP rt σ0 b l fs m0) g st
+      (rtRel (σX σ0 b).own) →
       Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         SpecExtendPost rt S σ0 b l fs m0 st'.data) ∨ AtStop st') st := fun g st hA =>
     Eventually.mono (done_step hp h hC hA) fun _ h => .inl h
-  have hhead : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st (rtRel (σX σ0 b).own) →
+  have hhead : ∀ g st, At2 k m0 96 (Out 96 [] (σX σ0 b) S m0) (Hp (σX σ0 b) m0) head (LoopP rt σ0 b l fs m0 0) g st
+      (rtRel (σX σ0 b).own) →
       Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
         SpecExtendPost rt S σ0 b l fs m0 st'.data) ∨ AtStop st') st := fun g st hA =>
     Eventually.bind (loop hp hcl hS h hC _ 0 g st rfl hA) fun st h1 =>

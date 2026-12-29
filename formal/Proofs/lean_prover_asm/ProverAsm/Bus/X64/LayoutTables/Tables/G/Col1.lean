@@ -34,7 +34,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr Sa : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`col(pc, 1)`**, from `gA1` to `gL1`: its form at the frame's 408. -/
-theorem gA1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gA1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gA1 (GFacts rt σ0 m0 14 rA1 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gL1
       (GFacts rt σ0 m0 14 rL1 []) g' st') st := by
@@ -67,7 +67,7 @@ theorem gA1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
     (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ =>
       colPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi hrdx.le)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the born region: the result's buffer
     have hj6 : j = 6 := by simpa [gA1, cutG] using hj
@@ -81,7 +81,7 @@ theorem gA1_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
 
 /-- **`prod(b, v_pc, 0) + prod(b, pc, 1) + col(pc, 1)`**, from `gL1` to `gA2`: the sum at the frame's 56. -/
 theorem gL1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gL1 (GFacts rt σ0 m0 14 rL1 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gA2
       (GFacts rt σ0 m0 14 rA2 []) g' st') st := by

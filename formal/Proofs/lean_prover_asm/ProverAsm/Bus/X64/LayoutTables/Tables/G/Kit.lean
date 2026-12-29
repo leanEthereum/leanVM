@@ -167,7 +167,7 @@ theorem g_edge {A B : Cut2} {p : Nat} (hBl : B.rs.length ≤ p) (hBal : B.aliase
 
 /-- **An edge from a cut `A` of G to a cut `B` of G that drops `A`'s regions from `p` on**: `g_edge`, `B`'s bounds
 G's. -/
-theorem g_drop (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
+theorem g_drop (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
     (hBr : B.rs = A.rs.take p)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG)

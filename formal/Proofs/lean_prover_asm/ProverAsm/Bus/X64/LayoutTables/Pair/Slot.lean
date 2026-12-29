@@ -55,9 +55,11 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {bP bL : Buf}
 /-- **From `j1` to `t1`**: `push`'s slot born. -/
 theorem j1_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own)) :
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st
+        (rtRel (σX σ0 bP bL).own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g' st' (rtRel (σX σ0 bP bL).own)) st := by
+      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g' st'
+          (rtRel (σX σ0 bP bL).own)) st := by
   obtain ⟨hdf, h22, hlt, h26, hle, hheap⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wJ1 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -90,9 +92,11 @@ theorem j1_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
 /-- **From `j2` to `t2`**: `pull`'s slot born. -/
 theorem j2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g st (rtRel (σX σ0 bP bL).own)) :
+    (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g st
+        (rtRel (σX σ0 bP bL).own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
-      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t2 (PT2 rt σ0 bP bL lP lL m0) g' st' (rtRel (σX σ0 bP bL).own)) st := by
+      At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t2 (PT2 rt σ0 bP bL lP lL m0) g' st'
+          (rtRel (σX σ0 bP bL).own)) st := by
   obtain ⟨hdf, h22, hlt, h26, hle, hheap⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wJ2 ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩

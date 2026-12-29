@@ -193,7 +193,7 @@ theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Nod
     (hsl : FormSliceAt d.dmem (off b'.ptr (24 * l)) fs' ts1)
     (hsub : ∀ x ∈ ts1.flatMap formBlocks, x ∈ ts'.flatMap formBlocks) (hle : l + fs'.length ≤ b'.cap)
     {R : BitVec 64 → Prop}
-    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem)
+    (hs : SameOutside d.dmem d'.dmem R) (hk : Kept d.dmem d'.dmem) (hh : HoleKept d d')
     (hR : ∀ a, R a → ¬InRange (reg m0 .rdi) 24 a ∧ ((m0.dmem.get? a).isSome ∧ ¬(σX σ0 b).own a ∨
       ∃ j < 24, l + fs'.length < b'.cap ∧ a = b'.ptr + BitVec.ofNat 64 (24 * (l + fs'.length) + j)))
     (hg : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬R (gotAddr l + BitVec.ofNat 64 i)) :
@@ -222,7 +222,7 @@ theorem heap_frame (hH : Heap rt σ0 b l fs m0 b' ts' d) {ts1 : List (Option Nod
       Same d.dmem d'.dmem (b'.ptr + BitVec.ofNat 64 o) (b'.ptr + BitVec.ofNat 64 o) n := fun o n h1 h2 i hi => by
     rw [addr_add]
     exact hs _ (hbuf (o + i) (by omega) (by omega))
-  refine ⟨⟨σ, hrt.frame hs hk hown hg, hv.move fun i hi => hs _ fun hr => (hR _ hr).1 (inRange_add hi), hcap, hsz,
+  refine ⟨⟨σ, hrt.frame hs hk hh hown hg, hv.move fun i hi => hs _ fun hr => (hR _ hr).1 (inRange_add hi), hcap, hsz,
     ?_, hsw, fun x hx => (hnb x hx).kept hk, hpw, hno⟩, ⟨hsl.1, fun i hi hi' => ?_⟩, fun p hp => ?_⟩
   · refine BytesAt.move hby fun i hi => ?_
     have : i < 24 * l := by simpa [NativeRustcX64.bytesOf] using hi

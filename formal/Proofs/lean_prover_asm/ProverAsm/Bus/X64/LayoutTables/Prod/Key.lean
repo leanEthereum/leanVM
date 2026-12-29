@@ -107,10 +107,11 @@ theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 
     have hnb' := hnb.kept hk
     refine .done _ (.inr ⟨_, hA.next (B := blk1) hm hpc (σ := []) (p := 5) (lim := [])
       (by decide +kernel) ?_ (fun q hq => by cases hq)
-      (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8, 40]) (by decide) (frame0 (by decide +kernel) (base17 hA)))
+      (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8, 40]) (by decide)
+          (frame0 (by decide +kernel) (base17 hA)))
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(df_leaf hm).trans hdf, h0, h8, σ1, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
+      ⟨(df_leaf hm).trans hdf, h0, h8, σ1, hrt.frame0 (R := fun _ => False)
+        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
     refine fresh2_new (by decide) (by decide) (b := g 21) (n := 16) rfl hnb'.1 hnb'.2.1
       (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
     · have hr2 : r2 < 5 := by
@@ -186,7 +187,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
     have hpost := hal.1
     obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd hk1 hrsp hrt1 (fun r hr b n hb i hi => by
       obtain ⟨-, rfl, rfl⟩ := hr5 r b n hb hr
-      exact ⟨(hnb.2.2 i hi).2, newBlk_not_stack hC hnb hi⟩) hpost
+      exact ⟨(hnb.2.2 i hi).2, newBlk_not_stack hC hnb hi⟩) hpost hal.2.2
     have hown2 : ∀ a, σ2.own a → σ1.own a ∨ (st1.data.dmem.get? a).isNone := fun a h => by
       rcases hpost.owns a h with h | h | h
       · exact .inl h

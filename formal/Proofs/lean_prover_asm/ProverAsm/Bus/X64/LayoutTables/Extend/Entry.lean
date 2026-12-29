@@ -110,7 +110,7 @@ theorem heap0 (h : SpecExtendPre rt S H σ0 b l fs ts hs m0) (hroom : l + fs.len
   have hsingle : b.block 24 = [] ∨ b.block 24 = [(b.ptr, 24 * b.cap)] := by unfold Buf.block; split <;> simp
   have hsplit := live_split (σ := σ0) (b := b) fun x hx => (hold x hx).1
   simp only [Heap, List.flatMap_nil, List.append_nil]
-  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), rfl, rfl⟩, hv, hroom,
+  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩, hv, hroom,
     h.2.2.2.2.1,
     fun i hi => ?_, ⟨_, hsplit, hsplit⟩, fun x hx => ?_, ?_,
     fun p hp => h.2.2.2.2.2.2.2.2.2.2.1 p ?_⟩

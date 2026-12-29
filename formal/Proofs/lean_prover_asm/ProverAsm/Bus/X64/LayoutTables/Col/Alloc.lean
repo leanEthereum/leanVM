@@ -93,8 +93,8 @@ theorem post1_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
       (by decide +kernel) ?_ (fun q hq => by cases hq)
       (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8]) (by decide) (frame0 (by decide +kernel) (base17 hA)))
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(df_leaf hm).trans hdf, h0, h8, σ1, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
+      ⟨(df_leaf hm).trans hdf, h0, h8, σ1, hrt.frame0 (R := fun _ => False)
+        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim) (fun _ _ _ _ h => h), hl, hnb'⟩⟩)
     refine fresh2_new (by decide) (by decide) (b := g 21) (n := 8) rfl hnb'.1 hnb'.2.1
       (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_
     · have hr2 : r2 < 5 := by
@@ -323,7 +323,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     obtain rfl : r = 5 := by omega
     rw [hb5, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
-    exact ⟨(hnb.2.2 i hi).2, newBlk_not_stack hC hnb hi⟩) hpost
+    exact ⟨(hnb.2.2 i hi).2, newBlk_not_stack hC hnb hi⟩) hpost hal.2.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 22)] []) (gC_gok _ _ _ _ _)
@@ -365,8 +365,8 @@ theorem post2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 �
       (by decide +kernel) ?_ (fun q hq => by cases hq)
       (align_ok hC (pre_parts hT).2.2.1 (by decide) (os := [8]) (by decide) (frame0 (by decide +kernel) (base17 hA)))
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
-      ⟨(df_leaf hm).trans hdf, hn0, h8, h8', hval, σ2, hrt.frame (R := fun _ => False)
-        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ _ _ _ h => h), hnb1.kept hk, hnb',
+      ⟨(df_leaf hm).trans hdf, hn0, h8, h8', hval, σ2, hrt.frame0 (R := fun _ => False)
+        (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim) (fun _ _ _ _ h => h), hnb1.kept hk, hnb',
           hl⟩⟩)
     refine fresh2_new (by decide) (by decide) (b := g 22) (n := 544) rfl hnb'.1 hnb'.2.1
       (fun r2 b2 n2 hne hb2 _ => ?_) fun i hi => ?_

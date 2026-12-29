@@ -39,7 +39,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 /-! ## The constant -/
 
 /-- **`malloc(544)`**, from `gV2` to `gM33`: the constant's leaf null or a new block. -/
-theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gV2 (GFacts rt σ0 m0 14 rV2 []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM33 (GMal rt σ0 m0 14 rV2 [] 49 544) g' st') st := by
@@ -57,7 +57,7 @@ theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM33` to `gB33`: a null block stops at `handle_alloc_error`; a block is region 10. -/
-theorem gM33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM33 (GMal rt σ0 m0 14 rV2 [] 49 544) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g' 49, 544)]) g' st') st := by
@@ -76,7 +76,7 @@ theorem gM33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 
 /-- **`constant(E::ZERO)` a record**, from `gB33` to `gD15`: the leaf writes the form at the frame's 56, and the edge
 drops region 10, its base the ghost 49. -/
-theorem gB33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gB33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g 49, 544)]) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gD15 (GFacts rt σ0 m0 14 rZ []) g' st') st := by
@@ -107,7 +107,7 @@ theorem gB33_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-! ## `zeros`' buffer -/
 
 /-- **`malloc(48)`**, from `gD15` to `gM34`: `zeros`' buffer null or a new block. -/
-theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gD15 (GFacts rt σ0 m0 14 rZ []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM34 (GMal rt σ0 m0 14 rZ [] 52 48) g' st') st := by
@@ -125,7 +125,7 @@ theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM34` to `gB34`: a null block stops at `handle_error`; a block is region 10. -/
-theorem gM34_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM34_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM34 (GMal rt σ0 m0 14 rZ [] 52 48) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g' 52, 48)]) g' st') st := by
@@ -146,8 +146,9 @@ theorem gM34_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 
 /-- **`clone_subtree`'s precondition** at a callee entered at the frame's base: the result the frame's 24 bytes at
 `o`, the subtree `n` at height `0` (RSI its node, RDX `0`), its blocks new, live and pairwise apart. -/
-theorem clonePre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
-    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
+theorem clonePre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
+    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+        (hdf : d1.df = false)
     {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064) (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) {n : Node}
     (hrsi : reg d1 .rsi = n.addr) (hrdx : (reg d1 .rdx).toNat = 0) (hn : NodeAt d1.dmem 0 none n)
     (hcnt : Clone.count n < 2 ^ 64)
@@ -177,7 +178,7 @@ theorem clonePre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ :
 /-- **`clone_subtree(constant, 0)`**, from `gB34` to `gK`: the constant's clone a record at the frame's 408, its
 blocks the call's new ones. -/
 theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
-    (hSr : Clone.cloneStack Sr 0 + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64}
+    (hSr : Clone.cloneStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g 52, 48)]) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gK
       (GFacts rt σ0 m0 14 rK [(g' 52, 48)]) g' st') st := by
@@ -244,10 +245,10 @@ theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeSpec rt Sr)
   · -- the call takes nothing and writes no record
     obtain ⟨hst, hf, -, -⟩ := hnode s hat
     refine ⟨s, [], [], hat, by simp, cutG_born (by simp) (by simp [blksAt]), fun σ d2 hq => ?_⟩
-    obtain ⟨σ', n', bs, hpost, hno, -, hr0, hr8, hr16, hn', he, hbs, hnew, hdf2⟩ := hq
+    obtain ⟨σ', n', bs, hpost, hno, -, hr0, hr8, hr16, hn', he, hbs, hnew, hdf2, hhk⟩ := hq
     refine ⟨σ', bs, _, hpost.give _, fun a h => .inl ⟨(408, 24), List.mem_singleton_self _, by rw [← hrdi]; exact h⟩,
       fun a h _ => hno a h, ⟨[], bs, [], ⟨σ.live, by simp, by simpa using hnew.2.2⟩, by simp, by simp⟩,
-      fun b hb i hi => ?_, hdf2, fun _ hat2 => ?_⟩
+      fun b hb i hi => ?_, hdf2, hhk, fun _ hat2 => ?_⟩
     · obtain h | h | h := ((hnew.1 b hb).2.2 i hi).1
       · exact .inl h
       · exact .inr (.inl h)

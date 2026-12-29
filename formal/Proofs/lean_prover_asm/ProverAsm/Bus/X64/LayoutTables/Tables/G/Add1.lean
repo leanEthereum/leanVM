@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`prod(b, v_pc, 0) + prod(b, pc, 1)`**, from `gP` to `gA1`: the sum at the frame's 24. -/
 theorem gP_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gP (GFacts rt σ0 m0 14 rP []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gA1
       (GFacts rt σ0 m0 14 rA1 []) g' st') st := by

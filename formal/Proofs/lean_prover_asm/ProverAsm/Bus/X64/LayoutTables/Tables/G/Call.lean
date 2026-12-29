@@ -51,14 +51,14 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.reP [Host] {m0 : MachineData} {fsz : N
 
 /-! ## The regions of a cut of G -/
 
-/-- **A label region of a cut is the caller's**: `E::ONE` (a constant of `TablesPre`), `.LCPI1172_22`,
-`.Lanon….106` and `labs`' (tables of `tablesRodata`, or `KECCAK_HEAD`'s table). -/
-theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+/-- **A label region of a cut is the caller's**: `E::ONE` (a constant of `TablesPreI`), `.LCPI1172_22`,
+`.Lanon….106` and `labs`' (tables of `tablesRodataI`, or `KECCAK_HEAD`'s table). -/
+theorem labG_mine (hpre : TablesPreI rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 c P g st) (hl : LabsOk c = true)
     {buf : Bool} (hr : c.rs.take 10 = rsGb buf) {r : Nat} (hlr : LabReg c r = true) {b : BitVec 64} {n : Nat}
     (hb : (c.regions g)[r]? = some (b, n)) : ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := by
-  have hT : Statement.TablesAt m0 S tablesRodata := hpre.2.2.2.2.2.2.2.2.2.1
-  have hTo : ∀ t ∈ tablesRodata, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
+  have hT : Statement.TablesAt m0 S tablesRodataI := hpre.2.2.2.2.2.2.2.2.2.1
+  have hTo : ∀ t ∈ tablesRodataI, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
     hpre.2.2.2.2.2.2.2.2.2.2.1
   have hl7 := LabsOk.take hl
   simp only [LabsOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hl
@@ -68,7 +68,7 @@ theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec
     rwa [Env.base_eq (show (c.envAt k g st.data).regions[r]? = some (b, n) from hb)] at this
   have hlab : ∀ l, labsG.lookup l = some r → b = (Kraken.label! l).toBitVec := fun l hlk =>
     hlabL l (lookup_of_labsG hl7 hlk)
-  have htab : ∀ t ∈ tablesRodata, b = (Kraken.label! t.1).toBitVec → n ≤ t.2.length →
+  have htab : ∀ t ∈ tablesRodataI, b = (Kraken.label! t.1).toBitVec → n ≤ t.2.length →
       ∀ i < n, Mine σ0 S m0 (b + BitVec.ofNat 64 i) := fun t ht hb' hn i hi => by
     subst hb'
     obtain ⟨-, hmap, hnw, hap⟩ := hT t ht
@@ -106,7 +106,7 @@ theorem labG_mine (hpre : TablesPre rt S σ0 m0) {c : Cut2} {P : (Nat → BitVec
     simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk
     rcases hk with ⟨t, ht, htl, hn⟩ | ⟨hkl, hn⟩
     · rw [← htl] at hb'
-      exact htab t ht hb' hn
+      exact htab t (List.mem_append_left _ ht) hb' hn
     · obtain ⟨⟨hmap, hnw, hap⟩, -, hown, -⟩ := hpre.2.2.2.2.2.2.2.2.2.2.2.1
       have hlen : (strRefs keccakHeadNames).length = keccakHeadNames.length := by simp [strRefs]
       rw [hlen, ← hkl] at hmap hnw hap hown
@@ -120,7 +120,7 @@ def BornG (c : Cut2) : Bool :=
 
 /-- **A runtime call's footprint misses a cut's regions**, the callee entered at the frame's base: the born
 regions lie in the live blocks `L`, which the function allocated; the others are the caller's. -/
-theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2}
+theorem rc_miss (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hl : LabsOk c = true) {buf : Bool}
     (hr : c.rs.take 10 = rsGb buf) (hbn : BornG c = true) {σ : RtState} {d1 : MachineData} (hrt : RtOk rt σ0 m0 σ d1)
@@ -164,7 +164,7 @@ theorem rc_miss (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {c : Cut2
 /-- **G's facts across a leaf, the records rebuilt** (`hT`): a leaf that writes the frame and the blocks it is
 filling (`pad`) leaves the records' blocks alone; from the records `r` at the cut and that agreement, `hT` gives the
 records `r'` after the leaf, the blocks being filled `pad'`, the same blocks in all. -/
-theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem GFacts.leafWith (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {n : Nat} {r r' : GRecs} {pad pad' : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
@@ -201,7 +201,7 @@ theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cu
       simp only [List.count_append, GRecs.rb_of hbG] at this ⊢
       omega
   refine ⟨⟨hm.df.trans hdf, by rw [hbG, hcG]; exact hP, σ, s',
-    RtOk.write hrt hs1 hk1 fun a ha => ?_,
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha => ?_,
     hperm.trans (hall.append_right σ0.live).symm, fun x hx => (hnb x (hall.mem_iff.mp hx)).kept hk1, hat'⟩, hpad⟩
   rcases hW ha with ⟨hm', hg⟩ | ⟨x, hx, hxa⟩
   · exact ⟨hm'.not_own hrt, hg⟩
@@ -209,7 +209,7 @@ theorem GFacts.leafWith (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cu
 
 /-- **G's facts across a leaf** that writes the frame and the blocks it is filling (`pad`), and leaves the
 records' frame bytes alone. -/
-theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem GFacts.leaf (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c (GFacts rt σ0 m0 n r pad) g st) (hc : Std0 c = true) {Sy : SState} {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
@@ -224,8 +224,9 @@ theorem GFacts.leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
 
 /-- **A table of the entry is read-only for a callee** entered at the frame's base: data memory, off its stack,
 none of it the runtime's, apart from the frame's bytes from 8 on. -/
-theorem ro_of_buf (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
-    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {b : BitVec 64} {n : Nat}
+theorem ro_of_buf (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
+    (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {b : BitVec 64}
+        {n : Nat}
     (hbuf : Statement.BufAt m0 S b n) (hown : ∀ i < n, ¬σ0.own (off b i)) :
     Mapped d1.dmem b n ∧ OffStack d1 Sr b n ∧ (∀ i < n, ¬σ.own (off b i)) ∧
       ∀ o l, 8 ≤ o → o < 2072 → o + l ≤ 2072 → Apart b n (fr0 m0 + BitVec.ofNat 64 o) l := by
@@ -236,7 +237,8 @@ theorem ro_of_buf (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : R
   unfold Apart Statement.stackOf at hap
   rw [rsp_sub hS0] at hap
   unfold NoWrap at hnw
-  refine ⟨fun i hi => hk0.getRt (p := b + BitVec.ofNat 64 i) (hown i hi) (hmap i hi), ⟨hnw, ?_⟩, fun i hi ho => ?_, fun o l ho ho' hol => ?_⟩
+  refine ⟨fun i hi => hk0.getRt (p := b + BitVec.ofNat 64 i) (hown i hi) (hmap i hi), ⟨hnw, ?_⟩, fun i hi ho => ?_,
+      fun o l ho ho' hol => ?_⟩
   · unfold Apart
     rw [hrsp, rsp_sub (by omega), hfr]
     omega
@@ -252,7 +254,7 @@ theorem ro_of_buf (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : R
 
 /-- **The frame's `l` bytes at `o` as a callee's result**: off its stack, not the runtime's, apart from the GOT
 slots. -/
-theorem frame_regions (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
+theorem frame_regions (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
     (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) {o l : Nat} (ho : 8 ≤ o) (ho' : o + l ≤ 2064) :
     Regions σ d1 Sr [(fr0 m0 + BitVec.ofNat 64 o, l)] := by
   have hS : 2064 ≤ S := by omega
@@ -274,7 +276,7 @@ theorem frame_regions (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ
 /-! ## A call that hands out blocks and writes a record on the frame -/
 
 /-- A byte of the frame's 24 bytes at `o` (as the callee's result). -/
-theorem frame_res (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho' : o + 24 ≤ 2064) {a : BitVec 64}
+theorem frame_res (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {o : Nat} (ho' : o + 24 ≤ 2064) {a : BitVec 64}
     (h : InRange (fr0 m0 + BitVec.ofNat 64 o) 24 a) :
     (rspOf m0).toNat - 2064 + o ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat - 2064 + o + 24 := by
   rw [inRange_iff (by rw [frame_off hpre hS (by omega)]; obtain ⟨h0, h1⟩ := stack_facts hpre; omega),
@@ -294,9 +296,10 @@ theorem g46_label {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
 /-- **The stage across a runtime call** entered at the frame's base, which may write the caller's bytes `G` and
 does not take them: the runtime's state; the blocks `L` the function allocated, kept and still new; the frame's
 bytes outside `G`. -/
-theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ' : RtState} {d1 d2 : MachineData}
-    {G : BitVec 64 → Prop} (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
-    (hpost : RtPost rt Sr σ σ' G d1 d2) (hGm : ∀ a, G a → Mine σ0 S m0 a)
+theorem stage_post (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ' : RtState} {d1 d2 : MachineData}
+    {G : BitVec 64 → Prop} (hrt : RtOk rt σ0 m0 σ d1) (hrsp : rspOf d1 = fr0 m0)
+    (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem)
+    (hpost : RtPost rt Sr σ σ' G d1 d2) (hh : HoleKept d1 d2) (hGm : ∀ a, G a → Mine σ0 S m0 a)
     (hno : ∀ a, G a → ¬σ'.own a)
     {L : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ L, NewBlk σ0 m0 σ d1 x.1 x.2) :
     RtOk rt σ0 m0 σ' d2 ∧ (∀ x ∈ L, NewBlk σ0 m0 σ' d2 x.1 x.2) ∧ Agree d1.dmem d2.dmem L ∧
@@ -308,7 +311,7 @@ theorem stage_post (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ σ
     · exact .inl h'
     · exact .inr h'
     · exact absurd h (hno a h')
-  refine ⟨⟨hpost.rtAt, fun a h => ?_,
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩,
     fun x hx => (hnb x hx).step_rt hpost.keep hown' fun i hi => ((hnb x hx).2.2 i hi).2,
     fun p hp => hpost.frame p fun h => ?_, fun o l hol hG i hi => hpost.frame _ fun h => ?_⟩
@@ -352,7 +355,7 @@ theorem newBlk_live {σ : RtState} {d : MachineData} (hrt : RtOk rt σ0 m0 σ d)
 /-- **After a runtime call from a cut `A` of G to `B`**, the callee entered at the frame's base and writing the
 caller's bytes `G` within `clim`; `B` has `A`'s first `p` regions, the others (born, in the blocks `L`) dropped:
 the call's effect on `A`'s regions and `B`'s facts but its own. -/
-theorem g_after (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
+theorem g_after (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat} (hp10 : 10 ≤ p)
     (hBr : B.rs = A.rs.take p)
     (hAl : LabsOk A = true)
@@ -442,7 +445,7 @@ keeps. The call may name memory words it leaves as ghosts (`resM`), and the ghos
 postcondition. -/
 theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -476,7 +479,7 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧ 
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop}
@@ -538,10 +541,10 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     (H' := Hp σ0 m0) (P' := fun g' d => GFacts rt σ0 m0 n r' (padF g') g' d ∧ Q g') hok ?_)
     fun st2 h => h.elim (fun h => .inr ⟨_, h⟩) .inl
   intro st2 hq
-  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hext⟩ := hQ' σ st2.data hq
+  obtain ⟨σ', bs, G, hpost, hGw, hGo, hsw, hH, hdf2, hhk, hext⟩ := hQ' σ st2.data hq
   -- what the runtime owns after: what it owned, what was not data memory, or `gone`
   have hrt2 : RtOk rt σ0 m0 σ' st2.data := by
-    refine ⟨hpost.rtAt, fun a h => ?_,
+    refine ⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hhk,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩
     rcases hpost.owns a h with h' | h' | h'
     · exact hrt.2 a h'
@@ -655,7 +658,7 @@ theorem g_callGM {l : Label} {Pc : RtState → GShape → MachineData → Prop}
 /-- **`g_callGM` with no memory results**, the ghost facts `Q` holding after any call. -/
 theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
     {Qc : RtState → GShape → MachineData → MachineData → Prop}
-    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    (hspec : ∀ σ s, SpecOrStop (Kraken.label! l) (Pc σ s) (Qc σ s)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -689,7 +692,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
         (∃ old new X, SwapLive σ σ' old new ∧ gone.Perm (old ++ X) ∧ bs.Perm (new ++ X)) ∧
         (∀ b ∈ bs, ∀ i < b.2, σ.own (b.1 + BitVec.ofNat 64 i) ∨
           (st1.data.dmem.get? (b.1 + BitVec.ofNat 64 i)).isNone ∨ InRegions gone (b.1 + BitVec.ofNat 64 i)) ∧
-        d2.df = false ∧ 
+        d2.df = false ∧ HoleKept st1.data d2 ∧
         (Agree st1.data.dmem d2.dmem Y → GAt rk d2.dmem (fr0 m0) sk →
           ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
@@ -703,7 +706,7 @@ theorem g_callG {l : Label} {Pc : RtState → GShape → MachineData → Prop}
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
 runtime does not take: `g_callGM` taking no record, the call's memory words `resM` ghosts. -/
 theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -730,7 +733,7 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
-      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ 
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ σ d2, Qc σ st1.data d2 → Q (gC σs res resM (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
@@ -748,16 +751,16 @@ theorem g_callM {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtStat
     (fun q hq w hw => by rw [List.mem_singleton.mp hw]; exact hrec q hq) hrec2 hg hpad
     (fun σ s h1 h2 h3 h4 h5 h6 h7 => hPc σ s h1 h2 h3 h4 h5 h6 h7 hrdi1) (fun s hat => ⟨s, [], [], hat, .refl _,
       hbl s hat, fun σ d2 hq => ?_⟩) (fun σ _ d2 hq => hQg σ d2 hq) hcG hbG
-  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hext⟩ := hQ σ s d2 hq
+  obtain ⟨σ', bs, hpost, hno, hNB, hdf2, hhk, hext⟩ := hQ σ s d2 hq
   exact ⟨σ', bs, _, hpost.give _, fun a h => .inl ⟨(o, 24), List.mem_singleton_self _, by rw [← hrdi1]; exact h⟩,
     fun a h _ => hno a ⟨_, List.mem_singleton_self _, h⟩,
     ⟨[], bs, [], ⟨σ.live, .refl _, hNB.2.2⟩, .refl _, by rw [List.append_nil]⟩,
-    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, fun _ => hext⟩
+    fun b hb i hi => ((hNB.1 b hb).2.2 i hi).1.imp_right (Or.imp_right False.elim), hdf2, hhk, fun _ => hext⟩
 
 /-- **A call that hands out blocks and writes a record of 24 bytes on the frame**, RDI pointing to it, which the
 runtime does not take: `g_callM` with no memory results, the ghost facts `Q` holding after any call. -/
 theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState → MachineData → MachineData → Prop}
-    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+    (hspec : ∀ σ, SpecOrStop (Kraken.label! l) (Pc σ) (Qc σ)) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) {p : Nat}
     (hp10 : 10 ≤ p) (hBr : B.rs = A.rs.take p) (hAl : LabsOk A = true) (hBal : B.aliases = [])
     (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -783,7 +786,7 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
       reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o → Pc σ st1.data)
     (hQ : ∀ σ s d2, Qc σ st1.data d2 → ∃ σ' bs,
       RtPost rt Sr σ σ' (InRange (reg st1.data .rdi) 24) st1.data d2 ∧ NotOwned σ' [(reg st1.data .rdi, 24)] ∧
-      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ 
+      NewBlocks Sr σ σ' st1.data d2 bs ∧ d2.df = false ∧ HoleKept st1.data d2 ∧
       (GAt r d2.dmem (fr0 m0) s → ∃ s', GAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ s.blocks r)))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2))
     (hcG : r'.cl = r.cl := by rfl) (hbG : r'.buf = r.buf := by rfl) :
@@ -798,11 +801,12 @@ theorem g_call {l : Label} {Pc : RtState → MachineData → Prop} {Qc : RtState
 /-- **`malloc(sz)` from a cut `A` of G to `B`**, its result the ghost `j` at `B`: `GMal`, the block null or a new
 one besides `padF g`, the blocks the code is filling (named by ghosts the call keeps, `hpad`). The size is RDI's
 value at the call, which a register may hold. -/
-theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
-    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs}
+        {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
@@ -843,13 +847,14 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
   intro st2 ⟨⟨σ', hal⟩, hdf2⟩
   rw [hrdi1] at hal
   have hpost := hal.1
-  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost (fun a h => h.elim)
+  obtain ⟨hrt2, hnb2, hag, hsame⟩ := stage_post hpre hSr hrt hrsp1 hk0 hpost hal.2.2 (fun a h => h.elim)
     (fun a h => h.elim) hnb
   have hat2 : GAt r st2.data.dmem (fr0 m0) s :=
     hat.move (hag.mono fun x hx => List.mem_append_right _ (List.mem_append_right _ hx)) fun q hq =>
       hsame q.1 q.2 (hrec2 q hq) fun i hi h => h
   obtain ⟨hce, hfr, hal', hbd, hcov⟩ := g_after hpre hSr hA0 hB0 hAr (len10 hAr) (by rw [hBr, List.take_length])
-    hAl hBal hBb hbn hA hk1 hrsp1 hrt (hpost.give (fun _ => False)) hL hnb (hbl s hat) (X := fun _ => False) (fun _ h => h.elim)
+    hAl hBal hBb hbn hA hk1 hrsp1 hrt (hpost.give (fun _ => False)) hL hnb (hbl s hat) (X := fun _ => False)
+        (fun _ h => h.elim)
     (fun _ _ _ _ _ _ h => h) (clim := []) (fun a h => h.elim) hcv (hg st2.data 17 (by omega))
     (hg st2.data 46 (by omega))
   have hg22 : gC σs [(.rax, j)] [] (A.envAt k g st.data) st2.data 22 = g 22 := hg st2.data 22 (by omega)
@@ -876,11 +881,12 @@ theorem g_mallocR (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
 
 
 /-- **`malloc(sz)` from a cut `A` of G to `B`**, `sz` a literal: `g_mallocR`. -/
-theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem g_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
-    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs} {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
+    {P0 : (Nat → BitVec 64) → MachineData → Prop} {n : Nat} {r : GRecs}
+        {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 A P0 g st) {Sy : SState} {st1 : MachineState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "malloc" B.i))
     (hF : GFacts rt σ0 m0 n r (padF g) g st1.data)
@@ -908,14 +914,14 @@ theorem GFacts.same {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {g : N
     {d d' : MachineData} (h : GFacts rt σ0 m0 n r pad g d) (hs : SameOutside d.dmem d'.dmem fun _ => False)
     (hk : Kept d.dmem d'.dmem) (hdf : d'.df = d.df) : GFacts rt σ0 m0 n r pad g d' := by
   obtain ⟨⟨hdf0, hP, σ, s, hrt, hperm, hnb, hat⟩, hpad⟩ := h
-  exact ⟨⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk
+  exact ⟨⟨hdf.trans hdf0, hP, σ, s, RtOk.write hrt hs hk (HoleKept.of_sameOutside hs fun _ h => h.elim)
       fun a h => h.elim, hperm, fun x hx => (hnb x hx).kept hk,
     hat.move (fun p _ => hs p id) fun q _ i _ => hs _ id⟩, hpad⟩
 
 /-- **The block `malloc` handed out, region `p` of `B`**: from a cut `A` of G whose `malloc` result (ghost `j`) is
 nonzero, a step that writes nothing to `B`, `A`'s regions and the block: `GFacts` with the block among the blocks
 the code is filling. -/
-theorem g_blk (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
+theorem g_blk (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {A B : Cut2} (hA0 : Std0 A = true)
     (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf) (hAl : LabsOk A = true) (hbn : BornG A = true)
     {n : Nat} {r : GRecs} {pad : List (BitVec 64 × Nat)} {j sz : Nat}
     (hBr : B.rs = A.rs ++ [(j, sz)]) (hBborn : A.rs.length ∈ B.born) (hBal : B.aliases = [])

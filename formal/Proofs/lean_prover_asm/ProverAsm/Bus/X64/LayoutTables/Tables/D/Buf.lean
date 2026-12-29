@@ -50,7 +50,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : Machine
 
 /-- **The block `malloc(624)` handed out, the result's buffer**, from a cut `A` without the buffer whose region 10
 is the block (ghost 48) to `B` with it: an edge that writes nothing, ghost 22 the block (`σ`). -/
-theorem g_rbuf (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+theorem g_rbuf (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {cs : List Nat} {Sy : SState}
     (hw : run code jt cs iA (cutG iA regsA wA [(48, 624)] retA false).S = some [⟨[], Sy, .at iB⟩])
     (hok : edgeOk2 [(22, .var 48)] (cutG iA regsA wA [(48, 624)] retA false) (cutG iB regsB wB [] retB) 10 Sy [] =

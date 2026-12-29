@@ -148,8 +148,8 @@ theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤
   -- the return
   refine .done _ (.inl ⟨e1, e2, σ2, n, ⟨rtPost_saved e3 fun _ h => h, hrt'.1.1, hrt'.1.2.1,
     exit_frame_res hT hC hA hstd0 (by decide +kernel) e4, fun a h => ?_, hrt'.1.2.2, hrt'.threads⟩,
-    ⟨0, r0, r8, r16, hnode, ?_⟩, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt',
-    (df_leaf hm).trans hdf⟩)
+    ⟨0, r0, r8, r16, hnode, ?_⟩, r8, ⟨?_, ?_, ?_⟩, notOwned_res hT hrt',
+    (df_leaf hm).trans hdf, hrt'.hole⟩)
   · rcases hrt'.2 a h with h | h
     · exact .inl h
     · exact .inr (.inl h)

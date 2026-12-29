@@ -61,7 +61,8 @@ theorem callee_byte' (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S)
   rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
   exact hi
 
-/-- **`spec_extend`'s precondition**, from what its callee needs (`hcall`) and the bytes kept (`hkeep`), entered at the frame's base: RDI the `Vec` at the frame's offset `o`
+/-- **`spec_extend`'s precondition**, from what its callee needs (`hcall`) and the bytes kept (`hkeep`), entered at
+the frame's base: RDI the `Vec` at the frame's offset `o`
 (`Built`), RSI and RDX the slice's ends; the slice's forms `fs2`, their trees `ts2` (live at the entry, off its
 stack, pairwise apart) and heights `hs`; a nonempty slice data memory at the entry, none of the runtime's, apart
 from the `Vec`, the callee's stack and the trees. -/
@@ -145,7 +146,8 @@ theorem ext_pre_of (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : 
     hcap, hrdx, hsl, hhs, hhs', fun x hx => ?_, ?_, ?_, ?_⟩
   · rcases List.mem_append.mp hx with hx | hx
     · exact ⟨hsw.mem_iff.mpr (List.mem_append_left _ (hbuf x hx)), (hnb x (hbuf x hx)).1, (hnb x (hbuf x hx)).2.1⟩
-    · exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ (htsL x hx)), fun i hi => hkeep _ ((htsM x hx).1 i hi) (hL.1 x (htsL x hx) i hi),
+    · exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ (htsL x hx)), fun i hi => hkeep _ ((htsM x hx).1 i hi)
+          (hL.1 x (htsL x hx) i hi),
         (htsM x hx).2⟩
   · intro a ha
     obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha
@@ -235,7 +237,8 @@ theorem ext_pre (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : S' 
     (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
     (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
     SpecExtendPre rt S' H σ sh.buf fs.length fs2 ts2 hs d1 :=
-  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre hC (by omega) hrsp hk0 hrt1) (fun a h _ => hk0 a h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
+  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre hC (by omega) hrsp hk0 hrt1)
+      (fun a h _ => hk0 a h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
 
 /-- `ext_pre` in a function that states what it keeps with `rtRel`.
 
@@ -261,12 +264,15 @@ theorem ext_pre_rt (hC : Ctx F S xs σ0 m0) (hL : LiveApart σ0 m0.dmem) (hSr : 
     (htsS : ∀ x ∈ ts2.flatMap formBlocks, Apart x.1 x.2 (rspOf m0 - BitVec.ofNat 64 S) (S + 8))
     (htspw : (ts2.flatMap formBlocks).Pairwise (fun x y => Apart x.1 x.2 y.1 y.2)) :
     SpecExtendPre rt S' H σ sh.buf fs.length fs2 ts2 hs d1 :=
-  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre_rt hC (by omega) hrsp hk0 hrt1) (fun a h hn => hk0.getRt hn h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
+  ext_pre_of hC hL hSr h8 ho h16 hF16 hrsp (callee_rtPre_rt hC (by omega) hrsp hk0 hrt1)
+      (fun a h hn => hk0.getRt hn h) hrt1 hdf hB hrdi hrdx hsl hhs hhs' hq htsL htsS htspw
 
-/-- **The effect of the call of `spec_extend`** on the cut's regions, in a function that states what it keeps with `rtRel Rel` (`Rel` holds the runtime's memory at the
+/-- **The effect of the call of `spec_extend`** on the cut's regions, in a function that states what it keeps with
+`rtRel Rel` (`Rel` holds the runtime's memory at the
 entry, `hRl0`, and lies in the outer memory, `hR`). -/
 theorem ext_eff_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a → Rel a)
-    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F + 8) {c B : Cut2}
+    (hR : ∀ a, Rel a → Out F xs σ0 S m0 a ∨ Unm m0 a) (hC : Ctx F S xs σ0 m0) (hSr : S' + F ≤ S) (ho : o + 24 ≤ F + 8)
+        {c B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) c P g st (rtRel Rel)) (hstd : StdCut F N W xs σ0 S m0 c g)
     (hnoN : ∀ r, N ≤ r → (c.regions g)[r]? = none)

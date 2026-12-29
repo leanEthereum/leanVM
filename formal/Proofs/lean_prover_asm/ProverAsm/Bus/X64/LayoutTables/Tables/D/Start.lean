@@ -43,7 +43,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **`malloc(624)`**, from `arC` to `arM`: the result's buffer null or a new block. -/
-theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arM (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -59,7 +59,7 @@ theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block stored at the frame's 392**, from `arM` to `arM1`: a leaf that writes the frame only. -/
-theorem arM_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arM (GMal rt σ0 m0 0 rAr0 [] 48 624) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
   have hA0 : Std0 arM = true := by decide
@@ -83,7 +83,7 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
   · exact hedge hF (P := GMal rt σ0 m0 0 rAr0 [] 48 624) (.inr ⟨h0, h8, hleaf hF⟩)
 
 /-- **The null test**, from `arM1` to `arB`: a null block stops at `handle_alloc_error`; a block is region 10. -/
-theorem arM1_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem arM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g' 48, 624)]) g' st') st := by
@@ -101,14 +101,14 @@ theorem arM1_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   exact h.reP h.p.1
 
 /-- **The result's buffer**, from `arB` to `arR`: the block region 6, ghost 22. -/
-theorem arB_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem arB_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g 48, 624)]) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g' st') st :=
   g_rbuf hp hpre hS wArB arB_edge arB_within arB_cov rfl hA
 
 /-- **`named(ARITH_COLUMNS)`**, from `arR` to `arN`: XOR's columns at the frame's 920. -/
 theorem arR_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g' st') st := by
@@ -120,7 +120,7 @@ theorem arR_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedSta
 /-- **`flushes_arith(opcode, multiply)`** from a cut of D whose walk's leaf passes the opcode `op` and `mul` as
 literals, the `Flushes` at the frame's 88: `g_flushesArith`. -/
 theorem d_flushes (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {iA iB retA retB : Nat} {Sy : SState} {r : GRecs} (hfl : r.fl = none)
+    (hpre : TablesPreI rt S σ0 m0) {iA iB retA retB : Nat} {Sy : SState} {r : GRecs} (hfl : r.fl = none)
     (hfo : r.fo = 88) (hrb : r.buf = true) {op : Nat} {mul : Bool} (hop : op < 2 ^ 64)
     (hok : callOk2 [] [] [] (cutG iA [] [] [] retA) (cutG iB [] [] [] retB) 10 Sy [(0, 0, 2064)] [(0, 88, 136)] [] =
       true)
@@ -153,7 +153,7 @@ theorem d_flushes (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2
 
 /-- **`flushes_arith(XOR, false)`**, from `arN` to `arF`: XOR's `Flushes` at the frame's 88. -/
 theorem arN_step (hp : Placed code k) (hfa : FlushesArithSpec rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g' st') st := by

@@ -10,7 +10,8 @@ public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutFormConcat
 # `concat`: the buffer
 
 The entry cut from `ConcatFormsPre` (`entry_at`); the total `a.len + b.len` read into ghost 21, past
-`isize::MAX / 24` (`384307168202282326` and above) ending at `capacity_overflow` (`entry_step`); a total of `0` takes the dangling buffer `8`,
+`isize::MAX / 24` (`384307168202282326` and above) ending at `capacity_overflow` (`entry_step`); a total of `0` takes
+the dangling buffer `8`,
 anything else `malloc(24 · total)` (`tot_step`), a null block ending at `handle_error` (`post_step`). At `vec`
 the buffer's capacity and pointer are ghosts 21 and 22, its block the call's one new live block (`PV`).
 -/
@@ -150,7 +151,8 @@ theorem entry_at (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hS : 64 ≤ 
   have m2 : (reg m0 .rsi, 48) ∈ objs sa sb m0 := by simp [objs]
   refine At2.entry2 (entry_wf hpre hS) (fun wr hw i hi => ?_) (fun r b n hr i hi => ?_)
     ⟨hpre.2.1, fun _ _ => rfl, nofun, σ0,
-      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, rfl, rfl⟩, rfl, fun _ hb => by cases hb⟩
+      ⟨⟨hrt0.2.1, hrt0.2.2.1, hrt0.2.2.2.2.1⟩, fun a h => .inl h, HoleKept.refl m0, rfl, rfl⟩, rfl,
+          fun _ hb => by cases hb⟩
   · simp only [gotWords, List.mapIdx_cons, List.mapIdx_nil, List.mem_cons, List.not_mem_nil, or_false] at hw
     subst hw
     simp only at hi ⊢
@@ -245,15 +247,18 @@ sym_walk wTot := run code (jumpTable code) cuts tot.i tot.S
 theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
     {g : Nat → BitVec 64} {st : MachineState}
-    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st (rtRel σ0.own)) :
+    (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st
+        (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' (rtRel σ0.own) ∨
       0 < fa.length + fb.length ∧ At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
-        (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g' st' (rtRel σ0.own)) st := by
+        (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g' st'
+            (rtRel σ0.own)) st := by
   have hS : 64 ≤ S := by omega
   have hC := ctx hpre hS
   have hstd := std_cut hpre hS hA (by decide +kernel)
-  have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) := hA.p.2.2.1 (21, BitVec.ofNat 64 (fa.length + fb.length)) (List.mem_singleton_self _)
+  have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) :=
+      hA.p.2.2.1 (21, BitVec.ofNat 64 (fa.length + fb.length)) (List.mem_singleton_self _)
   have hsz : sizeS.eval (tot.envAt k g st.data) = BitVec.ofNat 64 (24 * (fa.length + fb.length)) :=
     sizeS_eval h21 hb
   have hsz' : (BitVec.ofNat 64 (24 * (fa.length + fb.length))).toNat = 24 * (fa.length + fb.length) := by
@@ -276,7 +281,7 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, by rw [hz]; rfl, by show BitVec.ofNat 64 8 ≠ 0; decide,
         by show (BitVec.ofNat 64 8).toNat % 8 = 0; decide, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+        hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h),
         by rw [hl]; rfl, fun x hx => by cases hx⟩)⟩
   · -- `malloc(24 · total)`
@@ -299,10 +304,13 @@ sym_walk wPost := run code (jumpTable code) cuts post.i post.S
 theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
     (hn0 : 0 < fa.length + fb.length) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
-      (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st (rtRel σ0.own)) :
+      (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st
+          (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
-      ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' (rtRel σ0.own)) st := by
-  have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) := hA.p.2.2.1 (21, BitVec.ofNat 64 (fa.length + fb.length)) (List.mem_singleton_self _)
+      ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st'
+          (rtRel σ0.own)) st := by
+  have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) :=
+      hA.p.2.2.1 (21, BitVec.ofNat 64 (fa.length + fb.length)) (List.mem_singleton_self _)
   have hb : fa.length + fb.length < 2 ^ 64 := by
     have := hpre.2.2.2.2.1.1.2.2.2.2.1
     have := hpre.2.2.2.2.2.1.1.2.2.2.2.1
@@ -313,7 +321,8 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wPost ⟨trivial, rfl, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st1 ⟨_, _, hpc⟩ => ?_, trivial⟩
   · have h0 : g 22 ≠ 0 := fun h => by
-      have := (zero_test (env := post.envAt k g st.data) (.var 22) (b := false) (by simpa [SBool.eval] using hc.1)).mpr h
+      have := (zero_test (env := post.envAt k g st.data) (.var 22) (b := false)
+          (by simpa [SBool.eval] using hc.1)).mpr h
       cases this
     obtain ⟨hdf, -, -, σ, hrt, -, hcase⟩ := hA.p
     obtain ⟨-, hl, hnb, h8⟩ := hcase.resolve_left fun h => h0 h.1
@@ -325,7 +334,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
       (by decide +kernel) (fresh2_none (by decide)) (fun q hq => by cases hq) (fun q hq => by cases hq)
       (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
       ⟨(df_leaf hm).trans hdf, h21', h0, h8, σ,
-        hrt.frame (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim)
+        hrt.frame0 (R := fun _ => False) (fun a _ => hsame a) hk (fun _ h => h.elim) (fun _ h => h.elim)
           (fun _ _ _ _ h => h),
         ?_, ?_⟩⟩)
     · show σ.live = (bufOf g).block 24 ++ σ0.live

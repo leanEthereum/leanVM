@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`named(SET_COLUMNS)`**, from `eD` to `eN`: SET's columns at the frame's 56. -/
 theorem eD_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eN (GFacts rt σ0 m0 0 { rE0 with named := true } []) g' st')
@@ -56,7 +56,7 @@ theorem eD_step (hp : Placed code k) (hnamed : NamedSpec rt Sr) (hSr : namedStac
     eD_regs eD_writes (by decide) (by decide)
 
 /-- **The first `cols`**, from `eN` to `eC5`: `pc`, `fp`, `o`, `cnt`, `cnt_bc`. -/
-theorem eN_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eN_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eN (GFacts rt σ0 m0 0 { rE0 with named := true } []) g st) :
     Eventually (step1 Host.exe)
@@ -69,7 +69,7 @@ theorem eN_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 �
     (by decide) (fun d2 j h => gC_cols_other h) (fun d2 i hi => by interval_cases i <;> rfl)
 
 /-- **The second `cols`**, from `eC5` to `eC3`: `k_0`, `k_1`, `k_2`. -/
-theorem eC5_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eC5_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eC5 (GFacts rt σ0 m0 5 { rE0 with named := true } []) g st) :
     Eventually (step1 Host.exe)

@@ -38,7 +38,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`Flushes::default()` and `col(pc, 1)`**, from `eC3` to `eC1`: the `Flushes` at the frame's 88, `col(pc, 1)`'s
 form at 920. -/
-theorem eC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eC3 (GFacts rt σ0 m0 8 rEN []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eC1
       (GFacts rt σ0 m0 8 { rEL with fs := [(920, col 0 1)] } []) g' st') st := by
@@ -70,7 +70,7 @@ theorem eC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
     (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ =>
       colPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi hrdx.le)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, _, hNB, hno, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the born region: the result's buffer
     have hj6 : j = 6 := by simpa [eC3, cutG] using hj
@@ -83,7 +83,7 @@ theorem eC3_step (hp : Placed code k) (hcol : ColSpec rt Sr) (hSr : Sr + 2064 �
     exact push_new hat (by rw [off]; exact hform)
 
 /-- **`malloc(8)`**, from `eC1` to `eM1`: `col(fp, 0)`'s key's buffer null or a new block. -/
-theorem eC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eC1 (GFacts rt σ0 m0 8 { rEL with fs := [(920, col 0 1)] } []) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eM1
@@ -94,7 +94,7 @@ theorem eC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (hA.reP ⟨hA.p, trivial⟩) keepG (fun _ => rfl) (fun _ => rfl) fun _ => trivial
 
 /-- **The key's buffer**, from `eM1` to `eB1`. -/
-theorem eM1_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM1 (FM rt σ0 m0 rEL [(920, col 0 1)] [] 48 8 (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB1
       (FS rt σ0 m0 rEL [(920, col 0 1)] [(48, 8)] (fun _ => True) 8) g' st') st :=
@@ -102,7 +102,7 @@ theorem eM1_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     (by decide) (by decide) (by decide) eM1_edge eM1_within hA
 
 /-- **The key `[fp]` and `malloc(544)`**, from `eB1` to `eM2`. -/
-theorem eB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem eB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eB1 (FS rt σ0 m0 rEL [(920, col 0 1)] [(48, 8)] (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eM2
@@ -113,7 +113,7 @@ theorem eB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) fun _ => trivial
 
 /-- **The leaf**, from `eM2` to `eB2`. -/
-theorem eM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 eM2 (FM rt σ0 m0 rEL [(920, col 0 1)] [(48, 8)] 49 544 (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eB2
@@ -122,7 +122,7 @@ theorem eM2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
     (by decide) (by decide) (by decide) eM2_edge eM2_within hA
 
 /-- **`col(fp, 0)` a record**, from `eB2` to `eSD`, at the frame's 408. -/
-theorem eB2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem eB2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 eB2 (FS rt σ0 m0 rEL [(920, col 0 1)] [(48, 8), (49, 544)] (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eSD
@@ -138,7 +138,7 @@ theorem eB2_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 
 /-- **`state_derived(pc, fp, col(pc, 1), col(fp, 0))`**, from `eSD` to `eS`: the `Flushes` its first row, the two
 forms moved into it. -/
 theorem eSD_step (hp : Placed code k) (hsd : StateDerivedSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eSD (FS rt σ0 m0 rEL [(920, col 0 1), (408, col 1 0)] [] (fun _ => True) 8) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 eS (GFacts rt σ0 m0 8 rES []) g' st')
       st := by

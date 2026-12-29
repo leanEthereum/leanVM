@@ -28,7 +28,7 @@ forms and their sum. -/
 theorem phaseF1 (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hc4 : ColsSpec 4 Sc)
     (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hprod : ProdSpec rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddSpec rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fT2 (GFacts rt σ0 m0 7 rT2 []) g' st')
       st := by
@@ -92,7 +92,7 @@ theorem phaseF1 (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStac
 `fp`, DEREF's `Flushes`' first row. -/
 theorem phaseF2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hadd : FormAddSpec rt Sa)
     (hSa : formAddStack Sa + 2064 ≤ S) (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd)
-    (hSd : Sd + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fT2 (GFacts rt σ0 m0 7 rT2 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
       st := by
@@ -185,7 +185,7 @@ theorem phaseF2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 theorem phaseF3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hbc : BytecodeSpec rt Sb)
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
     (hmem : MemorySpec rt Sy) (hSy : memoryStack Sy 0 + 2064 ≤ S) (hdrop : DropFormsSpec rt Sf) (hSf : Sf + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g' st')
       st := by
@@ -287,7 +287,7 @@ theorem phaseF (hp : Placed code k) (hnamed : NamedSpec rt Sn) (hSn : namedStack
     (hcol : ColSpec rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedSpec rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeSpec rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsSpec rt Sm)
     (hSm : memoryColsStack Sm 0 + 2064 ≤ S) (hmem : MemorySpec rt Sy) (hSy : memoryStack Sy 0 + 2064 ≤ S)
-    (hdrop : DropFormsSpec rt Sf) (hSf : Sf + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S)
+    (hdrop : DropFormsSpec rt Sf) (hSf : Sf + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')

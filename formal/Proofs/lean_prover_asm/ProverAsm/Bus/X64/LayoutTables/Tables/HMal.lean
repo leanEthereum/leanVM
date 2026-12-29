@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **From `hMal`**: a null block ends at `handle_error`; a block gets `memset` of its first 312 bytes. -/
 theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 hMal (PMal rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -102,7 +102,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       exact BitVec.add_zero _
     have hs1 := hm.sameOutside_within hA.wf (callOk2_within hMal_call)
     have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-      RtOk.write hrt hs1 hk1 fun a ha =>
+      RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha =>
         lim_safe hpre hS hA hstd hrt (lim := [(0, 0, 2064)]) (by decide) hblk ha
     -- a byte of the caller's is in no block
     have hnotB : ∀ {x}, x ∈ [(g 23, 336)] ++ hBlocks g s → ∀ {p}, InRange x.1 x.2 p → ¬Mine σ0 S m0 p :=
@@ -130,7 +130,8 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
         omega
       · show Apart (reg st1.data .rdi) (reg st1.data .rdx).toNat (rspOf st1.data) 8
         rw [hrdi, hrdx, hrsp]
-        refine apart_of_pt (by decide) (by decide) fun i hi j hj he => NewBlk.not_mine (S := S) hB (show i < 336 by omega) ?_
+        refine apart_of_pt (by decide) (by decide) fun i hi j hj he => NewBlk.not_mine (S := S) hB
+            (show i < 336 by omega) ?_
         rw [he]
         exact frame_mine hpre hS (by omega)
     refine Eventually.mono (At2.call hA hm hpc hset hPc rfl
@@ -182,8 +183,10 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
         rw [show E0.regions[6]? = some (g 22, 624) from h6, Option.some.injEq, Prod.mk.injEq] at hr
         obtain ⟨rfl, rfl⟩ := hr
         exact (hRc h).2 ⟨(g 22, 624), List.mem_cons_self, inRange_add hi⟩
-    · exact RtOk.write hrt1 hframe hk2
-        fun a h => h.elim
+    · exact RtOk.write hrt1 hframe hk2 (HoleKept.of_sameOutside hframe fun a h => h.elim
+          (fun h => hk1 _ (hB.1.isSome_of_inRange (hblkB h).1))
+          fun h => hk0.getRt (rtPre_stack_ok (pre_rt hpre) (hscB h)).2
+            (rtPre_stack_ok (pre_rt hpre) (hscB h)).1) fun a h => h.elim
         (fun h => safe_live hrt1 (hlive (g 23, 336) (by simp)) (hblkB h).1)
         (fun h => safe_stack hpre hrt1 (hscB h))
     · exact HTables.keep hpre hS ht1 (by decide) hframe fun a h =>
@@ -193,7 +196,7 @@ theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 �
       · exact NewBlk.not_stack hpre hB (show i < 336 by rw [List.length_replicate] at hi; omega) (hscB h)
 
 /-- **From `hSet` to `h347`**: the padding's last element, 312 bytes into the block, region 7. -/
-theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem hSet_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 hSet (PSet rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 h347 (P347 rt σ0 m0) g' st') st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -219,7 +222,7 @@ theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
     (fun q hq => by cases hq) (aligned_ok hpre hS (c := h347) (by decide) (show g 17 = _ from h17))
     (fun a h => h.elim (fun h => .inl (covered_all (ex := []) (fun _ _ => rfl) (by decide +kernel) h)) .inr)
     ⟨⟨h24, h25, hn0, h8, ⟨hm.df.trans hdf, ⟨h22, h22a⟩, σ, s,
-      (RtOk.write hrt hs hk fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil), hperm,
+      (RtOk.write hrt hs hk (holeKept_of_match hm hA.wf rfl) fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil), hperm,
       fun x hx => (hnb x hx).kept hk,
       (HTables.keep hpre hS ht (by decide) hs fun a ⟨q, hq, _⟩ => absurd hq List.not_mem_nil)⟩,
       fun i hi => (hsame _).trans (hby i hi)⟩, h26⟩⟩
@@ -245,7 +248,8 @@ theorem hSet_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
         cases hqe
         exact this q (List.mem_of_getElem? hq)
       have hmine := reg_mine (d := st.data) hpre hS hA hstd h6 hb2
-      refine apart_of_pt (by decide) hpos fun i hi j hj he => NewBlk.not_mine (S := S) hB (show 312 + i < 336 by omega) ?_
+      refine apart_of_pt (by decide) hpos fun i hi j hj he => NewBlk.not_mine (S := S) hB
+          (show 312 + i < 336 by omega) ?_
       rw [← addr_add, ← h26, he]
       exact hmine j hj
     · obtain rfl : r2 = 6 := by omega

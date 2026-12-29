@@ -86,9 +86,11 @@ theorem entry_wf (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC :
     · exact h2 _ (.inr (.inl rfl))
     · exact h3 _ (.inl rfl)
   have hgot : ∀ r ∈ rsA m0, Apart r.1 r.2 (gotAddr "malloc") 8 := fun r hr =>
-    apart_of_pt (by simp only [rsA, List.mem_cons, List.not_mem_nil, or_false] at hr; rcases hr with rfl | rfl | rfl <;> simp)
+    apart_of_pt (by simp only [rsA, List.mem_cons, List.not_mem_nil,
+        or_false] at hr; rcases hr with rfl | rfl | rfl <;> simp)
       (by decide) fun i hi j hj he =>
-      blk_not_got (h.2.2.2.2.2.2.2.2.2.1 r hr).2 (by have := hd.1 r (List.mem_append_left _ hr); unfold NoWrap at this; omega)
+      blk_not_got (h.2.2.2.2.2.2.2.2.2.1 r hr).2
+          (by have := hd.1 r (List.mem_append_left _ hr); unfold NoWrap at this; omega)
         hi hmal hj he
   have hlo := rsp_sub (x := rspOf m0) (n := 128) (by omega)
   have hfr : NoWrap (rspOf m0 - BitVec.ofNat 64 128) 136 := by unfold NoWrap; rw [hlo]; omega

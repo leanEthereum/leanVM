@@ -105,7 +105,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       (fun q hq => by cases hq),
       fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 20)] []) (gC_gok _ _ _ _ _)
         (by decide +kernel) h)) (fun h => .inr (.inl h)), hdf2, hh0, σ1,
-        RtOk.of_post_rt hk1 hpost hrt1, ?_⟩
+        RtOk.of_post_rt hk1 hpost hal.2.2 hrt1, ?_⟩
     · have hr4 : r < 4 := by
         have := regions_lt (B := entry.toCut) hr
         simpa [entry, Cut2.entryGot, Cut2.entry, Cut.entry, syms, gotLabs] using this
@@ -166,7 +166,8 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 19
       obtain ⟨hb1, hb2⟩ := Prod.mk.inj (Option.some.inj hb)
       exact ⟨hb1.symm.trans h4, hb2.symm⟩
     obtain ⟨rfl, rfl⟩ := hb'
-    refine ⟨fun i hi => hk.getRt (src_mine hpre hS hblk hi).2.1 (src_mapped hpre hblk i hi), ?_, fun r2 b2 n2 hne hb2 hro => ?_,
+    refine ⟨fun i hi => hk.getRt (src_mine hpre hS hblk hi).2.1 (src_mapped hpre hblk i hi), ?_,
+        fun r2 b2 n2 hne hb2 hro => ?_,
       fun _ i hi => (src_mine hpre hS hblk hi).not_out hC, fun hb => absurd hb (by decide)⟩
     · obtain ⟨-, -, -, -, -, -, -, -, -, ⟨hall, -⟩⟩ := pre_parts hpre
       exact (hall _ (List.mem_cons_of_mem _ hblk)).1.1

@@ -24,7 +24,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- The callee's stack does not wrap around. -/
-theorem stack_noWrap (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d : MachineData}
+theorem stack_noWrap (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d : MachineData}
     (hd : rspOf d = fr0 m0) : NoWrap (rspOf d - BitVec.ofNat 64 Sr) (Sr + 8) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold NoWrap
@@ -32,7 +32,7 @@ theorem stack_noWrap (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {d :
   omega
 
 /-- A new block is apart from the callee's stack. -/
-theorem newBlk_apart_stack (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d d1 : MachineData}
+theorem newBlk_apart_stack (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d d1 : MachineData}
     (hd : rspOf d1 = fr0 m0) {b : BitVec 64} {n : Nat} (hb : NewBlk σ0 m0 σ d b n) (hn : 0 < n) :
     Apart b n (rspOf d1 - BitVec.ofNat 64 Sr) (Sr + 8) :=
   apart_of_pt hn (by omega) fun i hi j hj he => NewBlk.not_stack hpre hb hi (by
@@ -49,7 +49,7 @@ theorem RtPost.mono [Kraken.Labels] {σ σ' : RtState} {G G' : BitVec 64 → Pro
 /-- **What a call that frees the blocks `F` may write** (its memory, its scratch stack, `F`, what was not data
 memory), entered at the frame's base: no byte of the caller's and none of the new live blocks `K`, apart from
 `F`. -/
-theorem rc_split_rt (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
+theorem rc_split_rt (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1)
     {F K : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hl : ∀ x ∈ K, x ∈ σ.live)
     (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) {a : BitVec 64}
@@ -79,7 +79,7 @@ theorem rc_split_rt (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ :
       cases this
 
 /-- `rc_split_rt` for a caller that states `Kept` of the entry's data memory (`Tables.B`, not yet ported). -/
-theorem rc_split (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
+theorem rc_split (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : RtState} {d1 : MachineData}
     (hrsp : rspOf d1 = fr0 m0) (hk0 : Kept m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1)
     {F K : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hl : ∀ x ∈ K, x ∈ σ.live)
     (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) {a : BitVec 64}
@@ -89,11 +89,11 @@ theorem rc_split (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) {σ : Rt
 
 /-- **After a call that frees the blocks `F`**: the runtime's state, and the other new blocks `K` still new. -/
 theorem post_split_rt {σ σ' : RtState} {d1 d2 : MachineData} {F K : List (BitVec 64 × Nat)}
-    (hpost : RtPostFree rt Sr σ σ' (InRegions F) d1 d2)
+    (hpost : RtPostFree rt Sr σ σ' (InRegions F) d1 d2) (hh : HoleKept d1 d2)
     (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1)
     (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) :
     RtOk rt σ0 m0 σ' d2 ∧ ∀ x ∈ K, NewBlk σ0 m0 σ' d2 x.1 x.2 := by
-  refine ⟨⟨hpost.rtAt, fun a h => ?_,
+  refine ⟨⟨hpost.rtAt, fun a h => ?_, hrt.hole.trans hh,
         hpost.threads.1.trans hrt.threads.1, hpost.threads.2.trans hrt.threads.2⟩, fun x hx => ?_⟩
   · rcases hpost.owns a h with h | h | ⟨x, hx, hxa⟩
     · exact hrt.2 a h
@@ -113,15 +113,15 @@ theorem post_split_rt {σ σ' : RtState} {d1 d2 : MachineData} {F K : List (BitV
 
 /-- `post_split_rt` for a caller that states `Kept` of the entry's data memory (`Tables.B`, not yet ported). -/
 theorem post_split {σ σ' : RtState} {d1 d2 : MachineData} {F K : List (BitVec 64 × Nat)}
-    (hpost : RtPostFree rt Sr σ σ' (InRegions F) d1 d2) (hk0 : Kept m0.dmem d1.dmem)
-    (hrt : RtOk rt σ0 m0 σ d1)
+    (hpost : RtPostFree rt Sr σ σ' (InRegions F) d1 d2) (hh : HoleKept d1 d2)
+    (hk0 : Kept m0.dmem d1.dmem) (hrt : RtOk rt σ0 m0 σ d1)
     (hnb : ∀ x ∈ F ++ K, NewBlk σ0 m0 σ d1 x.1 x.2) (hFK : ∀ x ∈ F, ∀ y ∈ K, Apart x.1 x.2 y.1 y.2) :
     RtOk rt σ0 m0 σ' d2 ∧ ∀ x ∈ K, NewBlk σ0 m0 σ' d2 x.1 x.2 :=
-  post_split_rt hpost hk0.toRel hrt hnb hFK
+  post_split_rt hpost hh hk0.toRel hrt hnb hFK
 
 /-- **`drop_glue::<[Form]>` of the temporary `t`**, from a cut `A` of phase H's frame to `B`: `FStage (t :: ts)`
 before, `DStage` after, with `X` of the ghosts. -/
-theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs = rsH) (hBr : B.rs = rsH)
     (hBal : B.aliases = []) (hBb : B.bounds = alignedH)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
@@ -172,7 +172,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
   have hk0 : KeptRel (rtRel σ0.own) m0.dmem st1.data.dmem := hA.kept.trans hk1
   have hs1 := hm.sameOutside_within hA.wf (callOk2_within hok)
   have hrt1 : RtOk rt σ0 m0 σ st1.data :=
-    RtOk.write hrt hs1 hk1 fun a ha =>
+    RtOk.write hrt hs1 hk1 (holeKept_of_match hm hA.wf rfl) fun a ha =>
       lim_safe hpre hS hA hA0 hrt (lim := [(0, 0, 2064)]) rfl hblk ha
   have hagL : Agree st.data.dmem st1.data.dmem (F ++ K) := fun p ⟨x, hx, hp⟩ => hs1 p fun hl =>
     hnotMine hx hp (frame_lim hpre hS hA hA0 (by decide) hl)
@@ -241,11 +241,11 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
     (σ := σs) (res := []) (resM := []) (p := 7) (lim := [(0, 0, 2064)]) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions F a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σ', hpost, hlv, hdf2, _⟩
+  intro st2 ⟨σ', hpost, hlv, hdf2, hhk⟩
   have hframe := hpost.frame
   have hlive2 : σ'.live.Perm (K ++ σ0.live) :=
     (List.perm_append_left_iff F).mp (hlv.symm.trans (by rw [← List.append_assoc]; exact hpermFK))
-  obtain ⟨hrt2, hnbK⟩ := post_split_rt hpost hk0 hrt1 hnb1 hFK
+  obtain ⟨hrt2, hnbK⟩ := post_split_rt hpost hhk hk0 hrt1 hnb1 hFK
   have hR : ∀ a, (σ.own a ∨ scratch st1.data Sr a ∨ InRegions F a ∨ (st1.data.dmem.get? a).isNone) →
       ¬Mine σ0 S m0 a ∧ ¬InRegions K a := fun a h => hRc h
   have hB' : ∀ s', hBlocks (gC σs [] [] E0 st2.data) s' = hBlocks g s' := fun s' => by

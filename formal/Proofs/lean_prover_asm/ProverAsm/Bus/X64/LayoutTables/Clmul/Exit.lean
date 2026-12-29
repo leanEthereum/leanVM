@@ -14,7 +14,8 @@ The walk from `rev` (`wRev`) multiplies the reversed operands' classes with `vpm
 lanes, reverses the result with `bswap` and the swaps of nibbles, pairs and bits, shifts it right by
 one into RDX, and returns the low word, `rev`'s RDI masked or R13, in RAX. `high_check`: RDX, its
 products fused (`fuse`), is `clmulLow` of the reversed operands reversed and shifted (by
-`Lin.check`). `clmul_spec`: `clmul` meets `ClmulSpec`.
+`Lin.check`). `clmul_specR`: `clmul` meets its contract under any step relation that takes the steps within its stack
+and its constants; `clmul_spec`: `ClmulSpec`, under the plain steps.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
@@ -49,13 +50,16 @@ theorem exit_ok : exitOk 48 rev.toCut wRev.S0 (.var 16) [] = true := by decide +
 section
 variable [Host] {k S : Nat} {m0 : MachineData}
 
-/-- **From the reversal to the return.** -/
-theorem rev_step (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hp : Placed code k) {g : Nat → BitVec 64}
-    {st : MachineState} (hA : At2 k m0 48 NoOut NoH rev (PRev S m0) g st) :
-    Eventually (step1 Host.exe)
+variable {Rd Wr : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+
+/-- **From the reversal to the return**, under `tr`. -/
+theorem rev_step (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hpre : ClmulPre S m0) (hS : 48 ≤ S)
+    (hp : Placed code k) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 48 NoOut NoH rev (PRev S m0) g st) (hin : rev.In Rd Wr g) :
+    Eventually tr
       (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ClmulPost S m0 st.data) st := by
   obtain ⟨hdf, hsame, hlow, h33, h34⟩ := hA.p
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRev ⟨trivial, trivial⟩ ?_
+  refine At2.walkR hlift hp hA hin (cuts := cuts) (jt := jumpTable code) wRev ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   let env := rev.envAt k g st.data
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exit_ok
@@ -76,7 +80,8 @@ theorem rev_step (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hp : Placed code k) {g 
     rw [Lin.or_apply, Lin.and_apply, show reg m0 .rdi = m0.regs.get64 .rdi from rfl,
       show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
     exact hlow
-  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret, ← eval_fuse env, Lin.eval_eq_of_check high_check env]
+  · rw [show reg st'.data .rdx = st'.data.regs.get64 .rdx from rfl, hm.regs .rdx _ rdx_ret, ← eval_fuse env,
+        Lin.eval_eq_of_check high_check env]
     show BinOp.apply .shr .W64 ((Lin.revS _).eval env) (BitVec.ofNat 64 1) = _
     rw [Lin.shr_apply _ (show 1 < 64 by decide), Lin.eval_revS, Lin.eval_clmulLowS]
     show (NativeRustcVm.Field.clmulLow (g 34) (g 33)).reverse >>> 1 = _
@@ -84,12 +89,28 @@ theorem rev_step (hpre : ClmulPre S m0) (hS : 48 ≤ S) (hp : Placed code k) {g 
       show reg m0 .rsi = m0.regs.get64 .rsi from rfl, ← h5, ← h4]
     rfl
 
-/-- **`verifier::field::clmul` meets its contract**, with 48 bytes of stack. -/
-theorem clmul_spec (hp : Placed code k) (hS : 48 ≤ S) : ClmulSpec S := by
-  intro m0 hpre
+/-- **`clmul`'s contract under a step relation `tr`** (`SpecR`), its stack within `Rd` and `Wr` and its constants
+within `Rd`, with `S` bytes of stack. -/
+def ClmulSpecR (tr : MachineState → (MachineState → Prop) → Prop) (Rd Wr : BitVec 64 → Prop) (S : Nat) : Prop :=
+  SpecR tr (Kraken.label! clmulLabel) (fun m => ClmulPre S m ∧ (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
+    ∀ t ∈ ProverAsm.Statement.Bus.clmulRodata, ∀ i < t.2.length,
+      Rd ((Kraken.label! t.1).toBitVec + BitVec.ofNat 64 i)) (ClmulPost S)
+
+/-- **`verifier::field::clmul` meets its contract under any step relation** that takes the steps within `Rd` and `Wr`,
+with 48 bytes of stack. -/
+theorem clmul_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hS : 48 ≤ S) :
+    ClmulSpecR tr Rd Wr S := by
+  intro m0 ⟨hpre, hstk, hro⟩
   have hl : Kraken.label! clmulLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  exact Eventually.bind (entry_step hp hpre hS) fun st ⟨g, hA⟩ => rev_step hpre hS hp hA
+  exact Eventually.bindR (entry_step hlift hp hpre hS (entry_in hpre hS hstk hro)) fun st ⟨g, hA, hin⟩ =>
+    rev_step hlift hpre hS hp hA hin
+
+/-- **`verifier::field::clmul` meets its contract**, with 48 bytes of stack. -/
+theorem clmul_spec (hp : Placed code k) (hS : 48 ≤ S) : ClmulSpec S := fun m0 hpre =>
+  clmul_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
+    (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hS m0
+    ⟨hpre, fun _ _ => ⟨trivial, trivial⟩, fun _ _ _ _ => trivial⟩
 
 end
 

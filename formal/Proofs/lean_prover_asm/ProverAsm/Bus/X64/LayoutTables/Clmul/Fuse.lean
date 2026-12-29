@@ -2,6 +2,8 @@ module
 
 public import Elf.X64.Sym.LinSound
 public import ProverAsm.Bus.X64.LayoutTables.Clmul.Arith
+public import ProverAsm.Bus.X64.LayoutTables.FieldSym
+public import ProverAsm.Bus.X64.LayoutTables.EMul.Arith
 
 /-!
 # `clmul`'s vector products, fused
@@ -10,6 +12,10 @@ public import ProverAsm.Bus.X64.LayoutTables.Clmul.Arith
 its vector part from three (`mul_split`): `((hi x * lo y + hi y * lo x) << 32) + lo x * lo y`. That
 sum is not xor-linear in the products, so `Lin.check` cannot read it; `fuse` puts the product
 `x * y` in its place (`eval_fuse`), and a `VPSHUFD`'s truncation to 32 bits as a mask.
+
+What a copy of `clmul`'s code computes, from `Lin.check`s on its words, whatever the code around it: `low_of_check`,
+the low word; `high_of_check`, the high word from the operands reversed (`eval_revL`); `kmul_of_check`, the two
+reduced, the product in `K`.
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Clmul
@@ -124,6 +130,46 @@ theorem eval_fuse (s : Sym) : (fuse s).eval env = s.eval env := by
   | case6 op w a b _ _ iha ihb => simp only [Sym.eval, iha, ihb]
   | case7 op w a _ ih => simp only [Sym.eval, ih]
   | case8 => rfl
+
+variable {env}
+
+/-- **The low word**: a word `Lin.check` finds `clmul_low(a, b)`. -/
+theorem low_of_check {lo a b : Sym} (h : Lin.check 64 lo (Lin.clmulLowS a b) = true) :
+    lo.eval env = NativeRustcVm.Field.clmulLow (a.eval env) (b.eval env) :=
+  (Lin.eval_eq_of_check h env).trans (Lin.eval_clmulLowS env a b)
+
+/-- `clmul_low` of the reversals `ra`, `rb` of `a`, `b`, reversed and shifted right by one: `clmul`'s high word. -/
+theorem eval_highS {a b ra rb : Sym} (ha : ra.eval env = (a.eval env).reverse)
+    (hb : rb.eval env = (b.eval env).reverse) :
+    (Sym.bin .shr .W64 (Lin.revS (Lin.clmulLowS ra rb)) (.lit 1)).eval env =
+      (NativeRustcVm.Field.clmul (a.eval env) (b.eval env)).2 := by
+  show BinOp.apply .shr .W64 ((Lin.revS _).eval env) (BitVec.ofNat 64 1) = _
+  rw [Lin.shr_apply _ (show 1 < 64 by decide), Lin.eval_revS,
+    show (Lin.clmulLowS ra rb).eval env = NativeRustcVm.Field.clmulLow (ra.eval env) (rb.eval env) from
+      Lin.eval_clmulLowS env ra rb, ha, hb]
+  rfl
+
+/-- **The high word**: a word whose products fused `Lin.check` finds `clmul_low` of the operands reversed, reversed
+and shifted right by one. -/
+theorem high_of_check {hi a b ra rb : Sym}
+    (h : Lin.check 64 (fuse hi) (.bin .shr .W64 (Lin.revS (Lin.clmulLowS ra rb)) (.lit 1)) = true)
+    (ha : ra.eval env = (a.eval env).reverse) (hb : rb.eval env = (b.eval env).reverse) :
+    hi.eval env = (NativeRustcVm.Field.clmul (a.eval env) (b.eval env)).2 := by
+  rw [← eval_fuse env, Lin.eval_eq_of_check h env, eval_highS ha hb]
+
+/-- **The product in `K`**: a word whose products fused `Lin.check` finds the reduction of the low word and the high
+word from the operands reversed. -/
+theorem kmul_of_check {s a b ra rb : Sym}
+    (h : Lin.check 64 (fuse s)
+      (Lin.reduceShortS (Lin.clmulLowS a b) (.bin .shr .W64 (Lin.revS (Lin.clmulLowS ra rb)) (.lit 1))) = true)
+    (ha : ra.eval env = (a.eval env).reverse) (hb : rb.eval env = (b.eval env).reverse) :
+    s.eval env = NativeRustcVm.Field.kmul (a.eval env) (b.eval env) := by
+  have hh := eval_highS (env := env) ha hb
+  rw [← eval_fuse env, Lin.eval_eq_of_check h env,
+    eval_redS env _ _ (by rw [hh]; exact EMul.clmul_high63 _ _), hh,
+    show (Lin.clmulLowS a b).eval env = NativeRustcVm.Field.clmulLow (a.eval env) (b.eval env) from
+      Lin.eval_clmulLowS env a b]
+  rfl
 
 end
 

@@ -37,13 +37,14 @@ variable [Kraken.Labels]
 /-- **After the drop**: the direction flag clear; the runtime at `σ` in `d`, owning what it owned at the entry,
 what was unmapped then or the counter's tree; the result at RDI holding `fs` in the blocks `sh`, those the live
 blocks the call added, the counter's tree taken back, each handed out during the call, pairwise apart; the threads the
-entry's (`SameThreads`). -/
+entry's (`SameThreads`); the result not the runtime's; the hole left alone. -/
 def Fin (rt : Runtime) (σ0 : RtState) (m0 : MachineData) (tc : Option Node) (fs : List FormRs) :
     (Nat → BitVec 64) → MachineData → Prop :=
   fun _ d => d.df = false ∧ ∃ σ sh, RtAt rt σ d.dmem ∧
     (∀ a, σ.own a → σ0.own a ∨ Unm m0 a ∨ InRegions (formBlocks tc) a) ∧ FormsAt d.dmem (reg m0 .rdi) fs sh ∧
     SwapLive σ0 σ (formBlocks tc) sh.blocks ∧ (∀ x ∈ sh.blocks, NewBlk σ0 m0 σ d x.1 x.2) ∧
-    sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ SameThreads σ0 σ
+    sh.blocks.Pairwise (fun x y => Apart x.1 x.2 y.1 y.2) ∧ SameThreads σ0 σ ∧
+    ProverAsm.Statement.TranscriptTier.NotOwned σ [(reg m0 .rdi, 24)] ∧ HoleKept m0 d
 
 end
 
@@ -105,7 +106,8 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hso := hm.sameOutside_within hA.wf hw
   -- a byte the leaf writes is no block's
-  have hnew : ∀ {x : BitVec 64 × Nat}, (∀ i < x.2, σ0.own (x.1 + BitVec.ofNat 64 i) ∨ Unm m0 (x.1 + BitVec.ofNat 64 i)) →
+  have hnew : ∀ {x : BitVec 64 × Nat},
+      (∀ i < x.2, σ0.own (x.1 + BitVec.ofNat 64 i) ∨ Unm m0 (x.1 + BitVec.ofNat 64 i)) →
       ∀ i < x.2, ¬InLim ((head 3).envAt k g st.data) [(0, 0, 8), (1, 0, 24)] (x.1 + BitVec.ofNat 64 i) :=
     fun hx i hi ha => by
       obtain ⟨hm0, hno⟩ := inlim_fixed hC hstd hc hl ha
@@ -156,7 +158,8 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
         exact FormAt.move h.2.2.2.2.2.2.2.2.2.2.2.1 hsame hagree
     · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hx
       obtain ⟨hl', hmx, hnwx, -⟩ := pre_blk h (htc x hx)
-      exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ hl'), fun i hi => hk0.getRt ((pre_rt h).2.2.1.1 x hl' i hi) (hmx i hi), hnwx⟩
+      exact ⟨hsw.mem_iff.mpr (List.mem_append_right _ hl'), fun i hi => hk0.getRt ((pre_rt h).2.2.1.1 x hl' i hi)
+          (hmx i hi), hnwx⟩
     · intro a ha
       obtain ⟨r, hr, i, hi, rfl⟩ := InRegions.cases ha
       simp only [List.mem_singleton, List.length_singleton] at hr
@@ -204,7 +207,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (p := 5) (lim := [(0, 0, 8), (1, 0, 24)]) (clim := []) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions (formBlocks tc) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σf, hrp, hperm, hdf2, _⟩
+  intro st2 ⟨σf, hrp, hperm, hdf2⟩
   have hrp' : RtPostFree rt Sr σ σf (InRegions (formBlocks tc)) st1.data st2.data := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using hrp
   have hperm' : σ.live.Perm (formBlocks tc ++ σf.live) := by
@@ -247,8 +250,9 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (fun q hq => by simp [retD, mk] at hq), (fun q hq => by simp [retD, mk] at hq),
     (fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [] []) (gC_gok _ _ _ _ _) (by decide +kernel) h))
       (fun h => .inr (.inl h))),
-    hdf2, σf, sh, hrp'.rtAt, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
-    hrp'.threads.1.trans hrt1.threads.1, hrp'.threads.2.trans hrt1.threads.2⟩
+    hdf2.1, σf, sh, hrp'.rtAt, fun a ho => ?_, ?_, ?_, fun x hx => ?_, hpw,
+    ⟨hrp'.threads.1.trans hrt1.threads.1, hrp'.threads.2.trans hrt1.threads.2⟩, fun a ha ho => ?_,
+    hrt1.hole.trans hdf2.2⟩
   · rcases hrp'.owns a ho with h' | h' | h'
     · exact (hrt1.2 a h').imp_right .inl
     · exact (hk0.isNoneRt h').elim .inl fun h => .inr (.inl (by unfold Unm; exact h))
@@ -281,19 +285,28 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
       rw [Option.isNone_iff_eq_none.mp h'] at this
       cases this
     · exact hsep x hx i hi (.inr (.inr (.inl h')))
+  · -- the result: none of the runtime's
+    obtain ⟨x, hx, i, hi, rfl⟩ := InRegions.cases ha
+    rw [List.mem_singleton] at hx
+    subst hx
+    rcases hrp'.owns _ ho with h' | h' | h'
+    · exact hsepR i hi (.inl h')
+    · exact hsepR i hi (.inr (.inr (.inr h')))
+    · exact hsepR i hi (.inr (.inr (.inl h')))
 
 sym_walk wRetD := run code (jumpTable code) cuts retD.i retD.S
 
 /-- **The return**: `CountedClosurePost`. -/
 theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0)
     (hC : Ctx 144 S (formBlocks tc) σ0 m0)
-    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st (rtRel (TRel σ0 tc))) :
+    (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) retD (Fin rt σ0 m0 tc (pre ++ fc :: suf)) g st
+        (rtRel (TRel σ0 tc))) :
     Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       CountedClosurePost rt S σ0 pre suf fc tc m0 st'.data) ∨ AtStop st') st := by
   have hc : Std retD = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -, -, -⟩ := base0 hA hc
-  obtain ⟨hdf, σf, sh, hrtA, hown, hres, hsw, hnb, hpw, hth⟩ := hA.p
+  obtain ⟨hdf, σf, sh, hrtA, hown, hres, hsw, hnb, hpw, hth, hno, hhk⟩ := hA.p
   have hnw : NoWrap (reg m0 .rdi) 24 := ((pre_rs h).1 (reg m0 .rdi, 24) (by simp [rsP, rsA])).1
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wRetD ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -312,11 +325,12 @@ theorem retD_step (hp : Placed code k) (h : CountedClosurePre rt S H σ0 p s pre
       unfold InRange
       rw [add_ofNat_sub, Nat.mod_eq_of_lt (by omega)]
       exact hj) (lim := []) (by decide +kernel) e4
-  refine .done _ (.inl ⟨e1, e2, σf, sh, ⟨rtPostFree_saved (G := InRegions (formBlocks tc)) e3 fun _ h => h, rt.inv_frame σf _ _ hrtA.1 fun a _ => hdd a,
+  refine .done _ (.inl ⟨e1, e2, σf, sh,
+      ⟨rtPostFree_saved (G := InRegions (formBlocks tc)) e3 fun _ h => h, rt.inv_frame σf _ _ hrtA.1 fun a _ => hdd a,
     LibcWitness.LiveApart.kept hrtA.2.1 hkd, hframe.mono fun a ha => ?_, fun a ho => ?_,
     LibcWitness.GotSlots.frame hrtA.2.2 fun _ _ _ _ => hdd _, hth⟩,
     hres.move (fun i _ => hdd _) (fun a _ => hdd a), hsw, fun b hb => handed_of hC (hnb b hb) hkd, hpw,
-    (df_leaf hm).trans hdf⟩)
+    hno, (df_leaf hm).trans hdf, fun q hq hn => by rw [hdd]; exact hhk q hq hn⟩)
   · rcases ha with ha | ha | ha | ha | ha
     · exact .inl ha
     · exact .inr (.inl ha)

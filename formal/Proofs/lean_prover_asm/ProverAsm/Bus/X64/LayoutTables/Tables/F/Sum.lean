@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sa : Nat} {σ0 : RtState} {m0 : Mach
 /-- **The first `add`**, from `fB8` to `fS1`: `prod(f_fp, fp, 0)`, built inline, a record at the frame's 552,
 `prod(f_pc, pc, 2)` moved to 528, `Form::default()` at 200 plus `col(v3_0, 0)` (moved to 224) into 280. -/
 theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB8 (fun g d => GFacts rt σ0 m0 7 rFP [(g 48, 16), (g 49, 544)] g d) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS1
       (GFacts rt σ0 m0 7 rS1 []) g' st') st := by
@@ -160,7 +160,7 @@ theorem fB8_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
 /-- **An `add`** from a cut `A` of F (no blocks being filled) whose leaf moves the forms `fs` by `ρ` (the sum
 and the element to the frame's `os` and `ox`) and leaves the other records `r0` alone: the moved forms a permutation
 of `fsk`'s, the sum `f` and the element `f2`, whose sum is at `od` at `B`. -/
-theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) {buf : Bool} (hAr : A.rs.take 10 = rsGb buf)
     (hBr : B.rs = A.rs.take 10)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
@@ -201,7 +201,7 @@ theorem f_add (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) (h
 
 /-- **The second `add`**, from `fS1` to `fS2`: `prod(f_pc, v3_0, 0)`. -/
 theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS1 (GFacts rt σ0 m0 7 rS1 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS2
       (GFacts rt σ0 m0 7 rS2 []) g' st') st := by
@@ -216,7 +216,7 @@ theorem fS1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
 
 /-- **The third `add`**, from `fS2` to `fS3`: `prod(f_fp, v3_0, 0)`. -/
 theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS2 (GFacts rt σ0 m0 7 rS2 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fS3
       (GFacts rt σ0 m0 7 rS3 []) g' st') st := by
@@ -231,7 +231,7 @@ theorem fS2_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
 
 /-- **The fourth `add`**, from `fS3` to `fT1`: the second array's forms moved to 104 and 128, `prod(f_pc, pc, 2)`. -/
 theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS3 (GFacts rt σ0 m0 7 rS3 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fT1
       (GFacts rt σ0 m0 7 rT1 []) g' st') st := by
@@ -245,7 +245,7 @@ theorem fS3_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddS
 
 /-- **The fifth `add`**, from `fT1` to `fT2`: `prod(f_fp, fp, 0)`; the sum of all five at 280. -/
 theorem fT1_step (hp : Placed code k) (hadd : FormAddSpec rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
-    (hpre : TablesPre rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fT1 (GFacts rt σ0 m0 7 rT1 []) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fT2
       (GFacts rt σ0 m0 7 rT2 []) g' st') st := by

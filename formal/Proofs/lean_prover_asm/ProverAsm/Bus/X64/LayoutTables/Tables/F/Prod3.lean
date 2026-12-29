@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`prod(f_pc, pc, 2)`**, from `fB6` to `fP`: the array of `store[0]`'s forms, the third built inline, records at
 the frame's 104, 128 and 152, then the call's result at the frame's 200. -/
-theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB6 (fun g d => GFacts rt σ0 m0 7 rFD2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 8 g) g st) :
     Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 fP
@@ -101,7 +101,7 @@ theorem fB6_step (hp : Placed code k) (hprod : ProdSpec rt Sr) (hSr : Sr + 2064 
     (fun s hat j hj b sz hb i hi => ?_) (o := 200) (by omega) fB6_call (by decide) hr1 hr2 (by decide) (by decide)
     (fun _ _ _ => rfl) (fun _ => rfl)
     (fun σ s hrt _ _ _ hrsp hk0 hdf _ => prodPre_of hpre hSr hrt hrsp hk0 hdf hrod (by omega) (by omega) hrdi)
-    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, hdf2⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, fun hat => ?_⟩)
+    (fun σ s d2 ⟨σ', t, hpost, hform, hNB, hno, _, hdf2, hhk⟩ => ⟨σ', _, hpost, hno, hNB, hdf2, hhk, fun hat => ?_⟩)
     (Q := fun _ => True) fun _ => trivial) fun _ h => h.imp_right fun ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
   · -- the born regions: the result's buffer, and the inline form's two blocks, now the record's at 152
     have hj : j = 6 ∨ j = 10 ∨ j = 11 := by simpa [fB6, cutG] using hj

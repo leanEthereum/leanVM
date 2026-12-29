@@ -48,7 +48,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : Mach
 
 /-- **`zeros` a record**, from `gK` to `gV3`: the clone and the constant copied into the buffer, the header at the
 frame's 824; the edge drops region 10. -/
-theorem gK_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gK_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gK (GFacts rt σ0 m0 14 rK [(g 52, 48)]) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV3 (GFacts rt σ0 m0 14 rV3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGK ⟨trivial, trivial⟩
@@ -128,7 +128,7 @@ theorem gK_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 �
 /-! ## The first `[constant(SEP_CONSTRAINT)]`'s blocks -/
 
 /-- **`malloc(24)`**, from `gV3` to `gM35`: the vector's buffer null or a new block. -/
-theorem gV3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gV3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gV3 (GFacts rt σ0 m0 14 rV3 []) g st) :
     Eventually (step1 Host.exe)
       (fun st' => ∃ g', AtT k S σ0 m0 gM35 (GMal rt σ0 m0 14 rV3 [] 28 24) g' st') st := by
@@ -146,7 +146,7 @@ theorem gV3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM35` to `gB35`: a null block stops at `handle_alloc_error`; a block is region 10. -/
-theorem gM35_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM35_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM35 (GMal rt σ0 m0 14 rV3 [] 28 24) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB35 (GFacts rt σ0 m0 14 rV3 [(g' 28, 24)]) g' st') st := by
@@ -164,7 +164,7 @@ theorem gM35_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
   exact h.reP h.p.1
 
 /-- **`malloc(544)`**, from `gB35` to `gM36`: the constant's leaf null or a new block. -/
-theorem gB35_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPre rt S σ0 m0)
+theorem gB35_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB35 (GFacts rt σ0 m0 14 rV3 [(g 28, 24)]) g st) :
     Eventually (step1 Host.exe)
@@ -183,7 +183,7 @@ theorem gB35_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
     (fun _ => rfl) (fun _ => rfl) (Q := fun _ => True) fun _ => trivial) fun _ ⟨g', h⟩ => ⟨g', h.reP h.p.1⟩
 
 /-- **The block**, from `gM36` to `gB36`: a null block stops at `handle_alloc_error`; a block is region 11. -/
-theorem gM36_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gM36_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM36 (GMal rt σ0 m0 14 rV3 [(g 28, 24)] 49 544) g st) :
     Eventually (step1 Host.exe)
       (fun st' => AtStop st' ∨ ∃ g', AtT k S σ0 m0 gB36
@@ -206,7 +206,7 @@ theorem gM36_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064
 /-- **`[constant(SEP_CONSTRAINT)]` a record at the frame's 200**, from `gB36` to `gV4`: the constant built in the
 buffer, the header at the frame's 200, the two forms' header moved from the frame's 848 to 224; the edge drops
 regions 10 and 11. -/
-theorem gB36_step (hp : Placed code k) (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
+theorem gB36_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB36 (GFacts rt σ0 m0 14 rV3 [(g 28, 24), (g 49, 544)]) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB36 ⟨trivial, trivial⟩

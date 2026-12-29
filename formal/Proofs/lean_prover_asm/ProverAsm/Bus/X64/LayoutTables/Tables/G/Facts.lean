@@ -290,7 +290,8 @@ theorem GAt.move {r : GRecs} {d d' : DataMem} {fr : BitVec 64} {s : GShape} (h :
       tauto
     exact ⟨(hvs i h h').1.move (hr (r.vs[i].1, 24) (by
       simp only [GRecs.recs, List.mem_append, List.mem_map]
-      exact .inr ⟨r.vs[i], List.getElem_mem h, rfl⟩)) hg, fun hz => HeightsAt.move_forms (hvs i h h').1 hg ((hvs i h h').2 hz)⟩
+      exact .inr ⟨r.vs[i], List.getElem_mem h, rfl⟩)) hg, fun hz => HeightsAt.move_forms (hvs i h h').1 hg
+          ((hvs i h h').2 hz)⟩
   · have hcb : Agree d d' (s.cols.block 24 ++ s.names.flatMap (·.block 1)) := hm fun x hx => by
       simp only [GShape.blocks, hn, ite_true, List.mem_append] at hx ⊢; tauto
     have hcr : ∀ q ∈ r.colRecs, Same d d' (off fr q.1) (off fr q.1) q.2 := fun q hq =>

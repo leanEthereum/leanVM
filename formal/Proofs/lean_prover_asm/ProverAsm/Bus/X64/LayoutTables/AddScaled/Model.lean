@@ -187,6 +187,10 @@ def _root_.ProverAsm.Bus.X64.LayoutTables.Node.edges : Node → List Node
 def _root_.ProverAsm.Bus.X64.LayoutTables.Node.setEdge : Node → Nat → Node → Node
   | .mk a ks es, i, c => .mk a ks (es.set i c)
 
+/-- The node with key `i` replaced. -/
+def _root_.ProverAsm.Bus.X64.LayoutTables.Node.setKey : Node → Nat → KV → Node
+  | .mk a ks es, i, k => .mk a (ks.set i k) es
+
 /-- The subtree put back into its parents. -/
 def plug : Path → Node → Node
   | [], n => n
@@ -522,7 +526,8 @@ theorem ins_node_entries (b : BitVec 64) (ks : List KV) (es : List Node) (i : Na
       simp [List.length_insertIdx_of_le_length (show i + 1 ≤ (es.set i l).length by simp; omega), hKl, hl]
     simp only [Ins.entries, insEdge, entries_mk]
     rw [hw, ← List.map_insertIdx, ← hE,
-      weave_split_at _ _ (splitIdx i) (by simpa using hs) hEl, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hs, Option.getD_some]
+      weave_split_at _ _ (splitIdx i) (by simpa using hs) hEl, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hs,
+          Option.getD_some]
     simp [List.map_take, List.map_drop]
 
 /-- **Up the path**: the tree's entries are the parents' around the split child's halves. -/
@@ -676,6 +681,18 @@ theorem insertAt_shape {ctx : Path} {b : BitVec 64} {ks : List KV} {i : Nat} (k 
 theorem insertAt_leaf {b : BitVec 64} {ks : List KV} {i : Nat} (k : KV) (as : List (BitVec 64))
     (h : ks.length < 11) : insertAt [] (.mk b ks []) i k as = .mk b (ks.insertIdx i k) [] := by
   simp [insertAt, ins, h, insEdge, plug]
+
+/-- The low `n` bits of a merge are the merged bits. -/
+theorem setWidth_replaceLow {n : Nat} (hn : n ≤ 64) (v : BitVec 64) (y : BitVec n) :
+    (v.replaceLow y).setWidth n = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.replaceLow, BitVec.getLsbD_setWidth, hi, decide_true, Bool.true_and]
+  have h := BitVec.getLsbD_append (x := v.drop n) (y := y) (i := i)
+  simp only [hi, ite_true] at h
+  rw [BitVec.getLsbD_eq_getElem hi, BitVec.getLsbD_eq_getElem (by omega)] at h
+  simp [hi, show i < 64 by omega]
+  exact h
 
 end ProverAsm.Bus.X64.LayoutTables.AddScaled
 

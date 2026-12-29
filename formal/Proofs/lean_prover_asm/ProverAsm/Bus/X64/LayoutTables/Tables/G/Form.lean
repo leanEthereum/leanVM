@@ -28,7 +28,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Pr
   {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A word after a leaf** (`hasWord`). -/
-theorem usize_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
+theorem usize_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState}
+    {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {w : Write} (hw : hasWord c Sy w = true) {b : BitVec 64} {n : Nat}
     (hb : (c.envAt k g st.data).regions[w.r]? = some (b, n)) (hn : w.off + 8 ≤ n) :
     UsizeAt d1.dmem (b + BitVec.ofNat 64 w.off) (w.v.eval (c.envAt k g st.data)).toNat := by
@@ -41,7 +42,8 @@ theorem usize_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c
     exact known_usize hA hm hc hb hn (untouched_spec hu)
 
 /-- **A form's height `0` written by a leaf**: the word at offset `8` of the frame's 24 bytes at `o`. -/
-theorem height_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
+theorem height_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState}
+    {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {fr : BitVec 64} {o : Nat}
     (hb0 : (c.envAt k g st.data).regions[0]? = some (fr, 2072)) (ho : o + 24 ≤ 2072)
     (hw : hasWord c Sy ⟨0, o + 8, 8, .lit 0⟩ = true) : HeightsAt d1.dmem (off fr o) 1 0 := fun i hi => by
@@ -57,7 +59,8 @@ theorem height_has {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H 
 the frame's `formW o rl` for `rf = 0`) point to
 the leaf (region `rl`, `leafW rl rk n`), whose one key is the `n` columns `ks` in region `rk` (`keyW rk ks`) and
 whose value is `E::ONE`. -/
-theorem inline_form {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState} {d1 : MachineData}
+theorem inline_form {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H c P g st rel) {Sy : SState}
+    {d1 : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d1) {fr bk bl : BitVec 64} {rf nf o rk rl n : Nat}
     (hb0 : (c.envAt k g st.data).regions[rf]? = some (fr, nf)) (ho : o + 24 ≤ nf)
     (hbk : (c.envAt k g st.data).regions[rk]? = some (bk, 8 * n))

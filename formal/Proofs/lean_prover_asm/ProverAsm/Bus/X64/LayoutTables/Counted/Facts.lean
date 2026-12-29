@@ -208,7 +208,8 @@ theorem region_get (hc : Std c = true) (i : Nat) :
   rw [Cut.regions_get, hc.1]
 
 /-- **The bases of the regions every cut has.** -/
-theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc))) (hc : Std c = true) :
+theorem base0 (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) c P g st (rtRel (TRel σ0 tc)))
+    (hc : Std c = true) :
     g 17 = rspOf m0 - BitVec.ofNat 64 144 ∧ g 5 = reg m0 .rdi ∧ g 4 = reg m0 .rsi ∧ g 3 = reg m0 .rdx ∧
       g 18 = gotAddr "malloc" := by
   have hl : c.labels = labsAt := by simp only [Std, Bool.and_eq_true, beq_iff_eq] at hc; exact hc.2

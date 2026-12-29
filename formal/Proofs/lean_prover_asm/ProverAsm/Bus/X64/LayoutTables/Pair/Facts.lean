@@ -154,7 +154,8 @@ kept: the runtime at `σ'`, the buffer a new `c'` of capacity `max (2 · cap) 4`
 RDI holding it; `o` and its bytes as they were. The header and the callee's stack are neither `σX`'s nor
 unmapped at the entry (`hv`, `hscr`), so neither is in a block. -/
 theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {xc xo : List UInt8}
-    {R : List (BitVec 64 × Nat)} (hrt : RtOk rt (σX σ0 bP bL) m0 σ d1) (hk0 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d1.dmem)
+    {R : List (BitVec 64 × Nat)} (hrt : RtOk rt (σX σ0 bP bL) m0 σ d1)
+        (hk0 : KeptRel (rtRel (σX σ0 bP bL).own) m0.dmem d1.dmem)
     (hperm : σ.live.Perm (c.block 24 ++ o.block 24 ++ R))
     (hc : BufOk σ0 bP bL m0 σ d1 c xc) (ho : BufOk σ0 bP bL m0 σ d1 o xo) (hfull : xc.length = 24 * c.cap)
     (hv : ∀ a, InRange (reg d1 .rdi) 16 a → ¬(σX σ0 bP bL).own a ∧ ¬Unm m0 a)
@@ -166,7 +167,7 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
       RtOk rt (σX σ0 bP bL) m0 σ' d2 ∧ σ'.live.Perm (c'.block 24 ++ o.block 24 ++ R) ∧
       BufOk σ0 bP bL m0 σ' d2 c' xc ∧ BufOk σ0 bP bL m0 σ' d2 o xo ∧
       Statement.RawVec.RawVecAt d2.dmem (reg d1 .rdi) ⟨BitVec.ofNat 64 c'.cap, c'.ptr⟩ ∧ d2.df = false := by
-  obtain ⟨σ', h', hpost, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, -, hdf⟩ := hpost
+  obtain ⟨σ', h', hpost, hraw, hcap', hsz, hal, hbl, hby, hlive, hmov, hno, -, hhk, hdf⟩ := hpost
   obtain ⟨hcs, -, -, -, hcb, hcx⟩ := hc
   obtain ⟨hos, hop0, hop8, hol, hob, hox⟩ := ho
   have hcn : c.cap < 2 ^ 64 := by omega
@@ -225,7 +226,8 @@ theorem heap_grow {σ : RtState} {d1 d2 : MachineData} {Sg : Nat} {c o : Buf} {x
     unfold Buf.block
     simp [show c'.cap ≠ 0 by omega]
   have hxc : xc.length ≤ 24 * c'.cap := by show xc.length ≤ 24 * h'.cap.toNat; rw [hcap', hfull]; omega
-  refine ⟨σ', c', hcap', ?_, ⟨hrt', hown', hth.1.trans hrt.threads.1, hth.2.trans hrt.threads.2⟩, hperm',
+  refine ⟨σ', c', hcap', ?_, ⟨hrt', hown', hrt.hole.trans hhk, hth.1.trans hrt.threads.1,
+    hth.2.trans hrt.threads.2⟩, hperm',
     ⟨hsz, ?_, hal, hxc, fun x hx ↦ ⟨(hbl x hx).1, ?_⟩, ?_⟩,
     ⟨hos, hop0, hop8, hol, fun x hx ↦ ⟨?_, ?_⟩, fun i hi ↦ ?_⟩, ?_, hdf⟩
   · exact hpost
@@ -290,7 +292,7 @@ theorem Heap.frame {rt : Runtime} {cP cL : Buf} {xP xL : List UInt8} {d d' : Mac
     (hP : ∀ i < xP.length, ¬R (cP.ptr + BitVec.ofNat 64 i)) (hL : ∀ i < xL.length, ¬R (cL.ptr + BitVec.ofNat 64 i)) :
     Heap rt σ0 bP bL m0 cP cL xP xL d' := by
   obtain ⟨σ, hrt, hperm, hP0, hL0⟩ := h
-  exact ⟨σ, hrt.frame hs hk
+  exact ⟨σ, hrt.frame0 hs hk (fun a ha => isSome_of_not_unm (hR a ha).2)
     (fun a ha ho => (hrt.2 a ho).elim (hR a ha).1 (hR a ha).2) hg, hperm,
     hP0.frame hs hk hP, hL0.frame hs hk hL⟩
 
@@ -431,7 +433,7 @@ theorem heap_entry (hpre : PairPre rt S σ0 bP bL lP lL m0) :
     Heap rt σ0 bP bL m0 bP bL (NativeRustcX64.bytesOf m0.dmem bP.ptr (24 * lP))
       (NativeRustcX64.bytesOf m0.dmem bL.ptr (24 * lL)) m0 := by
   obtain ⟨hrt, -, hvP, hvL, hsP, hsL, -⟩ := id hpre
-  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), rfl, rfl⟩, ?_,
+  refine ⟨σ0, ⟨⟨hrt.2.1, hrt.2.2.1, hrt.2.2.2.2.1⟩, fun a h => .inl (.inl h), HoleKept.refl m0, rfl, rfl⟩, ?_,
     buf_entry hpre (List.subset_append_left _ _) hvP hsP, buf_entry hpre (List.subset_append_right _ _) hvL hsL⟩
   -- the old blocks are live, once each: positive and apart
   have hpw : σ0.live.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2 := hrt.2.2.1.2.1

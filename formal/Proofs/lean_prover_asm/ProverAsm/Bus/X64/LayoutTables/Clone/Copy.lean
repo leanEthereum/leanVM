@@ -86,7 +86,8 @@ theorem built_call (hB : Built rt σ0 m0 σ d h t xs) {σ' : RtState} (hrt : RtO
     Built rt σ0 m0 σ' d' h t (ns ++ xs) := by
   obtain ⟨-, hnode, bs, hperm, hl0, hnew⟩ := hB
   refine ⟨hrt, nodeAt_congr h hnode (hs.mono fun p hp hin => hR p hp (inRegions_right hin)), ns ++ bs,
-    by rw [List.append_assoc]; exact hperm.append_left _, by rw [List.append_assoc]; exact hl.trans (hl0.append_left ns),
+    by rw [List.append_assoc]; exact hperm.append_left _,
+        by rw [List.append_assoc]; exact hl.trans (hl0.append_left ns),
     fun b hb => ?_⟩
   rcases List.mem_append.mp hb with hb | hb
   · exact hn b hb
@@ -242,7 +243,7 @@ theorem exit_post (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     fun a ha => (hrt.2 a ha).elim .inl fun hu => .inr (.inl hu), hrt.1.2.2, hrt.threads⟩, fun p hp ho => ?_,
     fun p hp => (hrt.2 p hp).elim .inl .inr, r0, r8, r16, hnode, hent, hperm,
     ⟨fun b hb => ⟨(hnew b hb).1, (hnew b hb).2.1, fun i hi => ⟨((hnew b hb).2.2 i hi).1.imp id .inl,
-      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf⟩
+      ((hnew b hb).2.2 i hi).2, new_not_stack hC (hnew b hb) hi⟩⟩, ?_, hl⟩, hdf, hrt.hole⟩
   · obtain ⟨i, hi, rfl⟩ := addr_of_range (b := reg m0 .rdi) (a := p) (n := 24)
       (by unfold InRange at hp; rw [BitVec.toNat_sub] at hp
           have := ((pre_parts hpre).2.2.2.2.2.2.2.2.2.1 _ List.mem_cons_self).1.1

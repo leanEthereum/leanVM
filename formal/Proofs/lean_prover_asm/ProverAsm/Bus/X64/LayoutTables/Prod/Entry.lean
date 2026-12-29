@@ -76,7 +76,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 14
     (by decide +kernel) ?_) fun st2 h => ⟨_, h⟩
   intro st2 ⟨⟨σ1, hal⟩, hdf2⟩
   obtain ⟨heff, hrt2⟩ := malloc_eff_rt hC hSr hA hstd (hm.kept_ro hA.wf) hrsp hrt1
-    (fun r hr b n hb => (hno r hr b n hb).elim) hal.1
+    (fun r hr b n hb => (hno r hr b n hb).elim) hal.1 hal.2.2
   refine ⟨heff, (fun c hc => by cases hc), fresh2_none (by decide), (fun q hq => by cases hq),
     (fun q hq => by cases hq),
     fun a h => h.elim (fun h => .inl (covered_all (ex := exOf [(.rax, 21)] []) (gC_gok _ _ _ _ _)

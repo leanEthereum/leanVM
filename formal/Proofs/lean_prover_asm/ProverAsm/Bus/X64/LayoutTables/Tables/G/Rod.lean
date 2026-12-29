@@ -9,8 +9,8 @@ public import ProverAsm.Bus.X64.LayoutTables.Tables.H343
 A byte that was data memory at the entry, not the runtime's and off the stack (`Rod`: the read-only tables
 `tables` reads, `JUMP_COLUMNS` and its names) is the entry's at every cut whose dirty ranges are on the frame or
 on blocks the function allocated (`DirtyG`, `rod_same`): those blocks were the runtime's or not data memory at the
-entry. The `&str`s of a table of names `TablesPre` states (`StrTab`: `JUMP_COLUMNS`, `DEREF_COLUMNS`) are
-therefore at every cut what `TablesPre` has at the entry (`strs_of`).
+entry. The `&str`s of a table of names `TablesPreI` states (`StrTab`: `JUMP_COLUMNS`, `DEREF_COLUMNS`) are
+therefore at every cut what `TablesPreI` has at the entry (`strs_of`).
 -/
 
 namespace ProverAsm.Bus.X64.LayoutTables.Tables
@@ -39,7 +39,7 @@ section
 variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- A byte of the frame or the return address is on the stack. -/
-theorem frame_scr (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64}
+theorem frame_scr (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64}
     (h1 : (rspOf m0).toNat - 2064 ≤ a.toNat) (h2 : a.toNat < (rspOf m0).toNat + 8) : scratchRet m0 S a := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   unfold scratchRet
@@ -47,7 +47,7 @@ theorem frame_scr (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 6
   omega
 
 /-- **A byte the function never writes is in no range of `LimG`.** -/
-theorem rod_not_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem rod_not_lim (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {lim : List (Nat × Nat × Nat)} (hd : LimG c lim = true)
     {d : MachineData} {a : BitVec 64} (ha : Rod σ0 S m0 a) : ¬InLim (c.envAt k g d) lim a := by
@@ -73,7 +73,7 @@ theorem rod_not_lim (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
 
 /-- **A byte the function never writes is the entry's** at a cut whose dirty ranges are on the frame or on born
 regions. -/
-theorem rod_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem rod_same (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) {a : BitVec 64}
     (ha : Rod σ0 S m0 a) : st.data.dmem.get? a = m0.dmem.get? a := by
@@ -92,7 +92,7 @@ theorem rod_same (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
   · exact hunm h
 
 /-- **A byte of a leaf's frame writes**: the caller's, on the stack, apart from the GOT slots. -/
-theorem frame_write (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem frame_write (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) {d : MachineData} {a : BitVec 64}
     (ha : InLim (c.envAt k g d) [(0, 0, 2064)] a) :
@@ -109,7 +109,7 @@ theorem frame_write (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
   exact ⟨hm, frame_scr hpre hS (by omega) (by omega), hg⟩
 
 /-- **A leaf from such a cut keeps the bytes never written**, its writes on the frame or on born regions. -/
-theorem rod_leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
+theorem rod_leaf (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) {Sy : SState} {d' : MachineData}
     (hm : Match (c.envAt k g st.data) Sy d') {lim : List (Nat × Nat × Nat)} (hw : writesWithin Sy lim = true)
@@ -118,7 +118,7 @@ theorem rod_leaf (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2}
     (rod_same hpre hS hA hc hd ha)
 
 /-- The bytes of a table of `TablesAt`'s, none of them the runtime's, are never written. -/
-theorem rod_of_buf (hpre : TablesPre rt S σ0 m0) {b : BitVec 64} {n : Nat} (hbuf : Statement.BufAt m0 S b n)
+theorem rod_of_buf (hpre : TablesPreI rt S σ0 m0) {b : BitVec 64} {n : Nat} (hbuf : Statement.BufAt m0 S b n)
     (hown : ∀ i < n, ¬σ0.own (off b i)) {i : Nat} (hi : i < n) : Rod σ0 S m0 (b + BitVec.ofNat 64 i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hmap, hnw, hap⟩ := hbuf
@@ -143,42 +143,42 @@ abbrev ptrsOf [Kraken.Labels] (tn : List (Label × List UInt8)) : List (BitVec 6
 /-- `JUMP_COLUMNS`' names' addresses. -/
 abbrev jumpPtrs [Kraken.Labels] : List (BitVec 64) := ptrsOf jumpColumnNames
 
-/-- The read-only data the column names are in: `tablesRodata`, and `flushes_arith`'s (`ARITH_COLUMNS`' names). -/
-abbrev namesRod : List (Label × List UInt8) := tablesRodata ++ flushesArithRodata
+/-- The read-only data the column names are in: `tablesRodataI`, and `flushes_arith`'s (`ARITH_COLUMNS`' names). -/
+abbrev namesRod : List (Label × List UInt8) := tablesRodataI ++ flushesArithRodata
 
 omit [Host] in
-/-- **A table of `&str`s that `TablesPre` states** at the label `l`: its pairs `RefTableAt`'s (`tn`: each name's
+/-- **A table of `&str`s that `TablesPreI` states** at the label `l`: its pairs `RefTableAt`'s (`tn`: each name's
 label and bytes), the names' bytes `namesRod`'s, the strings `rs`. -/
 def StrTab [Kraken.Labels] (σ0 : RtState) (S : Nat) (m0 : MachineData) (l : Label) (tn : List (Label × List UInt8))
     (rs : List String) : Prop :=
   RefTableAt σ0 S l (strRefs tn) m0 ∧ (∀ t ∈ tn, t ∈ namesRod) ∧
     tn.map (·.2) = rs.map (·.toUTF8.toList) ∧ tn.map (·.2.length) = rs.map (·.utf8ByteSize)
 
-theorem jumpTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 jumpColumnsLabel jumpColumnNames jumpColumnsRs :=
+theorem jumpTab (hpre : TablesPreI rt S σ0 m0) : StrTab σ0 S m0 jumpColumnsLabel jumpColumnNames jumpColumnsRs :=
   ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.1,
     fun t h => List.mem_append_left _ (jumpColumnNames_rs.2.1 t h), jumpColumnNames_utf8⟩
 
-theorem derefTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 derefColumnsLabel derefColumnNames derefColumnsRs :=
+theorem derefTab (hpre : TablesPreI rt S σ0 m0) : StrTab σ0 S m0 derefColumnsLabel derefColumnNames derefColumnsRs :=
   ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     fun t h => List.mem_append_left _ (derefColumnNames_rs.2.1 t h), derefColumnNames_utf8⟩
 
-theorem setTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 setColumnsLabel setColumnNames setColumnsRs :=
+theorem setTab (hpre : TablesPreI rt S σ0 m0) : StrTab σ0 S m0 setColumnsLabel setColumnNames setColumnsRs :=
   ⟨hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
     fun t h => List.mem_append_left _ (setColumnNames_rs.2.1 t h), setColumnNames_utf8⟩
 
 /-- **`flushes_arith`'s read-only data at the entry**, as `FlushesArithPre` has it: `ARITH_COLUMNS`' names and
 `TOWER_LANES`' slices, none of them the runtime's, and the two tables of references. -/
-theorem arithRod (hpre : TablesPre rt S σ0 m0) :
+theorem arithRod (hpre : TablesPreI rt S σ0 m0) :
     Statement.TablesAt m0 S flushesArithRodata ∧
       (∀ t ∈ flushesArithRodata, ∀ i < t.2.length, ¬ σ0.own (off (Kraken.label! t.1).toBitVec i)) ∧
       RefTableAt σ0 S arithColumnsLabel (strRefs arithColumnNames) m0 ∧
       RefTableAt σ0 S towerLanesLabel (towerLanesSlices.map fun t ↦ (t.1, t.2.length / 16)) m0 :=
   ⟨fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
     fun t ht => hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 t (List.mem_append_right _ ht),
-    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+    hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
 
 /-- **The names' read-only data at the entry** (`namesRod`), none of it the runtime's. -/
-theorem namesRod_at (hpre : TablesPre rt S σ0 m0) : Statement.TablesAt m0 S namesRod ∧
+theorem namesRod_at (hpre : TablesPreI rt S σ0 m0) : Statement.TablesAt m0 S namesRod ∧
     ∀ t ∈ namesRod, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i) :=
   ⟨fun t ht => (List.mem_append.mp ht).elim (hpre.2.2.2.2.2.2.2.2.2.1 t) ((arithRod hpre).1 t),
     fun t ht => (List.mem_append.mp ht).elim (hpre.2.2.2.2.2.2.2.2.2.2.1 t) ((arithRod hpre).2.1 t)⟩
@@ -190,7 +190,7 @@ theorem arithColumnNames_utf8 :
       arithColumnNames.map (·.2.length) = arithColumnsRs.map (·.utf8ByteSize) := by
   decide +kernel
 
-theorem arithTab (hpre : TablesPre rt S σ0 m0) : StrTab σ0 S m0 arithColumnsLabel arithColumnNames arithColumnsRs :=
+theorem arithTab (hpre : TablesPreI rt S σ0 m0) : StrTab σ0 S m0 arithColumnsLabel arithColumnNames arithColumnsRs :=
   ⟨(arithRod hpre).2.2.1, fun _ h => List.mem_append_right _ (List.mem_append_left _ h), arithColumnNames_utf8⟩
 
 theorem StrTab.length {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
@@ -206,7 +206,7 @@ theorem StrTab.len_get {l : Label} {tn : List (Label × List UInt8)} {rs : List 
   simpa using this
 
 /-- **A table of `&str`s in a memory `d` that keeps the bytes never written**: as at the entry. -/
-theorem strs_of (hpre : TablesPre rt S σ0 m0) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
+theorem strs_of (hpre : TablesPreI rt S σ0 m0) {l : Label} {tn : List (Label × List UInt8)} {rs : List String}
     (ht : StrTab σ0 S m0 l tn rs) {d : DataMem} (hd : ∀ a, Rod σ0 S m0 a → d.get? a = m0.dmem.get? a) :
     StrsAt d (Kraken.label! l).toBitVec rs (ptrsOf tn) := by
   obtain ⟨hT, hown⟩ := namesRod_at hpre

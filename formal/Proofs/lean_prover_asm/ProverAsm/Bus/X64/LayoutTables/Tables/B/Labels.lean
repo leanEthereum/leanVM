@@ -42,7 +42,7 @@ theorem lcpiB_labels : lcpiB.map (·.1) =
 def bytesB : List (Label × List UInt8) :=
   keccakHeadNames ++ lcpiB ++ valueAtRodata ++ [(outputWindowsLabel, outputWindowsBytes)]
 
-theorem bytesB_sub : ∀ t ∈ bytesB, t ∈ tablesRodata := by
+theorem bytesB_sub : ∀ t ∈ bytesB, t ∈ tablesRodataI := by
   simp only [bytesB, List.mem_append]
   rintro t (((h | h) | h) | h)
   · exact keccakHeadNames_rodata.1 t h

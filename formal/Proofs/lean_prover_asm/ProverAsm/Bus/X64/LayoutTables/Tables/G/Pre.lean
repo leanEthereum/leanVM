@@ -25,14 +25,15 @@ section
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ0 σ : RtState} {m0 d1 : MachineData}
 
 /-- A range off the entry's stack, data memory then and none of it the runtime's, is never written. -/
-theorem rod_of_off (hpre : TablesPre rt S σ0 m0) {a : BitVec 64} {n : Nat} (hmap : Mapped m0.dmem a n)
+theorem rod_of_off (hpre : TablesPreI rt S σ0 m0) {a : BitVec 64} {n : Nat} (hmap : Mapped m0.dmem a n)
     (hoff : OffStack m0 S a n) (hown : ∀ i < n, ¬σ0.own (off a i)) {i : Nat} (hi : i < n) :
     Rod σ0 S m0 (a + BitVec.ofNat 64 i) :=
   rod_of_buf hpre ⟨hmap, hoff⟩ hown hi
 
 /-- A range off the entry's stack is apart from the frame's bytes. -/
-theorem apart_frame_off (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64} {n : Nat}
-    (h : OffStack m0 S a n) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) : Apart a n (fr0 m0 + BitVec.ofNat 64 o) l := by
+theorem apart_frame_off (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {a : BitVec 64} {n : Nat}
+    (h : OffStack m0 S a n) {o l : Nat} (ho : o < 2072) (hol : o + l ≤ 2072) :
+        Apart a n (fr0 m0 + BitVec.ofNat 64 o) l := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨hnw, hap⟩ := h
   unfold Apart at hap ⊢
@@ -52,7 +53,7 @@ def frameAreas (m0 : MachineData) (ws : List (Nat × Nat)) : List (BitVec 64 × 
   ws.map fun w => (fr0 m0 + BitVec.ofNat 64 w.1, w.2)
 
 /-- **`E::ONE` and `E::GEN` for a callee** entered at the frame's base, apart from the frame's ranges `ws`. -/
-theorem consts_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem consts_callee (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a)
     {ws : List (Nat × Nat)} (hws : ∀ w ∈ ws, w.1 + w.2 ≤ 2064) :
     ConstsAt σ Sr (frameAreas m0 ws) [(oneLabel, eNew 1 0 0), (genLabel, eGen)] d1 := by
@@ -69,9 +70,9 @@ theorem consts_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
   · rw [off]
     exact not_own_of hrt (hmap i hi) (by rw [← off]; exact hown i hi)
 
-/-- **Tables of the entry for a callee** entered at the frame's base: as `TablesPre` has them, none of them the
+/-- **Tables of the entry for a callee** entered at the frame's base: as `TablesPreI` has them, none of them the
 runtime's. -/
-theorem tables_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem tables_callee (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a)
     {ts : List (Label × List UInt8)} (hts : Statement.TablesAt m0 S ts)
     (hown : ∀ t ∈ ts, ∀ i < t.2.length, ¬σ0.own (off (Kraken.label! t.1).toBitVec i)) :
@@ -83,7 +84,7 @@ theorem tables_callee (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hr
       exact not_own_of hrt ((hts t ht).2.1 i hi) (by rw [← off]; exact hown t ht i hi)⟩
 
 /-- The callee's stack alignment and return address, entered at the frame's base. -/
-theorem ret_callee (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem ret_callee (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) : (rspOf d1).toNat % 16 = 8 ∧ ∀ i < 8, ¬σ.own (off (rspOf d1) i) := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   have h16 := (pre_parts hpre).2.1
@@ -92,7 +93,7 @@ theorem ret_callee (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) (hrt : RtOk 
   exact (frame_mine hpre hS (by omega)).not_own hrt
 
 /-- **`prod`'s precondition** at a callee entered at the frame's base, its result the frame's 24 bytes at `o`. -/
-theorem prodPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem prodPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) : ProdPre rt Sr σ d1 := by
@@ -109,7 +110,7 @@ theorem prodPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt :
 
 /-- **`col`'s precondition** at a callee entered at the frame's base, its result the frame's 24 bytes at `o`, the
 exponent at most `1`. -/
-theorem colPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem colPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {o : Nat} (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064)
     (hrdi : reg d1 .rdi = fr0 m0 + BitVec.ofNat 64 o) (hrdx : (reg d1 .rdx).toNat ≤ 1) : ColPre rt Sr σ d1 := by
@@ -119,7 +120,7 @@ theorem colPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : 
     fun t ht => hTo t (List.mem_append_left _ ht)⟩
 
 /-- A new block is apart from the frame's bytes. -/
-theorem newBlk_apart_frame (hpre : TablesPre rt S σ0 m0) (hS : 2064 ≤ S) {d : MachineData} {b : BitVec 64}
+theorem newBlk_apart_frame (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {d : MachineData} {b : BitVec 64}
     {n : Nat} (hb : NewBlk σ0 m0 σ d b n) (hn : 0 < n) {o l : Nat} (hl : 0 < l) (hol : o + l ≤ 2072) :
     Apart b n (fr0 m0 + BitVec.ofNat 64 o) l :=
   apart_of_pt hn hl fun i hi j hj he => NewBlk.not_mine hb hi (by
@@ -144,7 +145,7 @@ theorem rodata_pos : ∀ t ∈ clmulRodata ++ squareRodata, 0 < t.2.length := by
 
 /-- **The regions of a callee entered at the frame's base are disjoint**: the frame's ranges `ws` (from 8 on,
 pairwise apart), the callee's stack and the new blocks `bl` (pairwise apart). -/
-theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrsp : rspOf d1 = fr0 m0)
+theorem callee_disjoint (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrsp : rspOf d1 = fr0 m0)
     {ws : List (Nat × Nat)} (hws : ∀ w ∈ ws, 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
     (hwp : ws.Pairwise fun w w' => w.1 + w.2 ≤ w'.1 ∨ w'.1 + w'.2 ≤ w.1) {d : MachineData}
     {bl : List (BitVec 64 × Nat)} (hnb : ∀ x ∈ bl, NewBlk σ0 m0 σ d x.1 x.2) (hpos : ∀ x ∈ bl, 0 < x.2)
@@ -185,7 +186,7 @@ theorem callee_disjoint (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (
 /-- **`<Form as Add>::add`'s precondition** at a callee entered at the frame's base: the result and the two forms
 the frame's 24 bytes at `od`, `os` and `ox`, the first form sorted, the forms' trees' blocks new, live and pairwise
 apart (and so apart from the entry's constants). -/
-theorem formAddPre_of (hpre : TablesPre rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
+theorem formAddPre_of (hpre : TablesPreI rt S σ0 m0) (hSr : Sr + 2064 ≤ S) (hrt : RtOk rt σ0 m0 σ d1)
     (hrsp : rspOf d1 = fr0 m0) (hk0 : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) (hdf : d1.df = false)
     (hrod : ∀ a, Rod σ0 S m0 a → d1.dmem.get? a = m0.dmem.get? a) {od os ox : Nat}
     (hw : ∀ w ∈ [(od, 24), (os, 24), (ox, 24)], 8 ≤ w.1 ∧ w.1 + w.2 ≤ 2064 ∧ 0 < w.2)
