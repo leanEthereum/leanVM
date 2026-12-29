@@ -553,11 +553,11 @@ def DropFormsPre (rt : Runtime) (S : Nat) (σ : RtState) (fs : List FormRs) (ns 
 
 /-- `drop_glue::<[Form]>`'s postcondition: the runtime goes to some `σ'` and takes back the trees' blocks, the
 only memory besides its own, the stack and what was unmapped that changes; the live blocks the old ones less
-those; the direction flag clear.
+those; the direction flag clear; the hole is left alone (`HoleKept`).
 The blocks it gives back may be gone from memory (`RtPostFree`). -/
 def DropFormsPost (rt : Runtime) (S : Nat) (σ : RtState) (ns : List (Option Node)) (m m' : MachineData) : Prop :=
   ∃ σ', NativeRustcX64.Sym.Cfg.RtPostFree rt S σ σ' (InRegions (ns.flatMap formBlocks)) m m' ∧
-    σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false
+    σ.live.Perm (ns.flatMap formBlocks ++ σ'.live) ∧ m'.df = false ∧ HoleKept m m'
 
 end
 

@@ -241,7 +241,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
     (σ := σs) (res := []) (resM := []) (p := 7) (lim := [(0, 0, 2064)]) (clim := []) (cp := [])
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions F a ∨ (st1.data.dmem.get? a).isNone)
     hok ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σ', hpost, hlv, hdf2⟩
+  intro st2 ⟨σ', hpost, hlv, hdf2, _⟩
   have hframe := hpost.frame
   have hlive2 : σ'.live.Perm (K ++ σ0.live) :=
     (List.perm_append_left_iff F).mp (hlv.symm.trans (by rw [← List.append_assoc]; exact hpermFK))

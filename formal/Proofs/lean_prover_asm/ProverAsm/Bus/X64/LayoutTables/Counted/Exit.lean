@@ -204,7 +204,7 @@ theorem head3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr 
     (p := 5) (lim := [(0, 0, 8), (1, 0, 24)]) (clim := []) (cp := []) hok
     (Rc := fun a => σ.own a ∨ scratch st1.data Sr a ∨ InRegions (formBlocks tc) a ∨
       (st1.data.dmem.get? a).isNone) ?_) fun st2 h => ⟨_, h⟩
-  intro st2 ⟨σf, hrp, hperm, hdf2⟩
+  intro st2 ⟨σf, hrp, hperm, hdf2, _⟩
   have hrp' : RtPostFree rt Sr σ σf (InRegions (formBlocks tc)) st1.data st2.data := by
     simpa only [List.flatMap_cons, List.flatMap_nil, List.append_nil] using hrp
   have hperm' : σ.live.Perm (formBlocks tc ++ σf.live) := by
