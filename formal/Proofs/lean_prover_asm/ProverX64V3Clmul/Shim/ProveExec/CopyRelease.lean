@@ -55,8 +55,8 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
     (hin : ps ≠ [] → ∀ x ∈ (b, cap) :: ps.map fun p => (p, N),
       x ∈ σ.live ∧ ∀ q, InRange x.1 x.2 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ InRange (rspOf st.data) 2208 q) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2645) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ reg s.data .rbx = b ∧
-      BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧
-      ∃ σ', RtPre rt (S + 8) σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
+      BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧ FrameOk s.data ∧
+      ∃ σ', RtPre rt (S + 8) σ' s.data ∧ FrameOff σ' s.data ∧ σ'.live = (ps.map fun p => (p, N)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q → ¬ InRange (rspOf st.data) 2208 q →
           (∀ p ∈ ps, ¬ InRange p N q) → s.data.dmem.get? q = st.data.dmem.get? q ∧ ¬ σ'.own q) st := by
   refine Eventually.bind (copy_run hp hpc hF hO hrt hdf hs hm hn ha hoff hcpy) fun s1 ⟨hpc1, hr1, hdf1, hby, hk, hso⟩ => ?_
@@ -86,16 +86,24 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
   have keep : ∀ q, ¬ scratchRet st.data (S + 8) q → ¬ InRange (rspOf st.data) 2208 q → s2.data.dmem.get? q = st.data.dmem.get? q := fun q h1 h2 => by
     rw [hd2]
     exact hso q fun h => h.elim h2 h1
+  have hF2 : FrameOk s2.data := ⟨by rw [hr2, hd2]; exact hF1.1, by rw [hr2]; exact hF1.2⟩
+  have hO2 : FrameOff σ s2.data := ⟨by rw [hr2']; exact hO.own, by rw [hr2']; exact hO.got⟩
   rcases h with ⟨hpc2, h0⟩ | ⟨hpc2, h0, h14, h15, h12⟩
   · have hnil : ps = [] := List.eq_nil_of_length_eq_zero (by
       have := congrArg BitVec.toNat h0
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen] at this)
     subst hnil
-    exact .done _ ⟨hpc2, hr2', hdf2.trans hdf1, hbx, by rw [hd2]; exact hby, σ, hrt2, rfl, fun q _ h2 h3 h4 _ => ⟨keep q h3 h4, h2⟩⟩
+    exact .done _ ⟨hpc2, hr2', hdf2.trans hdf1, hbx, by rw [hd2]; exact hby, hF2, σ, hrt2, hO2, rfl, fun q _ h2 h3 h4 _ => ⟨keep q h3 h4, h2⟩⟩
   have hne : ps ≠ [] := fun h => h0 (by rw [h]; rfl)
+  have fr : ∀ {m : MachineData} {σ' : RtState}, rspOf m = rspOf s2.data → RtPre rt (S + 8) σ' m →
+      (∀ q, (s2.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet s2.data (S + 8) q → (∀ p ∈ ps, ¬ InRange p N q) →
+        m.dmem.get? q = s2.data.dmem.get? q ∧ ¬ σ'.own q) → FrameOk m ∧ FrameOff σ' m := fun hr h hk => frame_after hF2 hO2 hr h fun o h1 h2 => by
+    have hq : InRange (rspOf s2.data) 2208 (rspOf s2.data + BitVec.ofNat 64 o) := Runtime.inRange_add (by decide) h2
+    refine hk _ (hF2.1 o h2) (hO2.own _ hq) (frame_off_stack hrt2.1 hF2.2 h1 h2) fun p hp hx => ?_
+    exact ((hin hne (p, N) (List.mem_cons_of_mem _ (List.mem_map.2 ⟨p, hp, rfl⟩))).2 _ hx).2 (by rw [← hr2']; exact hq)
   refine (pages_loop hp hfree ps 0 σ s2 hne hpc2 hrt2 (hdf2.trans hdf1) h12 hbx (by rw [Nat.zero_add]; exact h14) h15 (by omega) (fun j hj => ?_) (hnd hne)
     fun x hx => ⟨(hin hne x hx).1, fun q hq h => ((hin hne x hx).2 q hq).1 (stk hr2' h)⟩).mono
-    fun s ⟨a1, a2, a3, a4, _, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr2', a3, a4, fun i hi => ?_, σ', a6, a7, fun q h1 h2 h3 h4 h5 => ?_⟩
+    fun s ⟨a1, a2, a3, a4, _, σ', a6, a7, a8⟩ => ⟨a1, a2.trans hr2', a3, a4, fun i hi => ?_, (fr a2 a6 a8).1, σ', a6, (fr a2 a6 a8).2, a7, fun q h1 h2 h3 h4 h5 => ?_⟩
   · have hbl := hin hne (b, cap) (by simp)
     have hcl := (hrt.2.2.1.2.2 _ hbl.1).2.2.2.2.2
     simp only at hcl

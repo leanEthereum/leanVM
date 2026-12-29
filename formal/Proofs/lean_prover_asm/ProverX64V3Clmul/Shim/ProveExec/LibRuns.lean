@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ProveExec.LibArgs
+import ProverAsm.Runtime.Mono
 import ProverAsm.Heavy
 
 /-!
@@ -34,6 +35,46 @@ public section
 theorem rtPre_frame [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {m m' : MachineData} (h : RtPre rt S σ m) (hO : FrameOff σ m)
     (hr : rspOf m' = rspOf m) (hk : Kept m.dmem m'.dmem) (hs : SameOutside m.dmem m'.dmem (InRange (rspOf m) 2208)) : RtPre rt S σ m' :=
   RtPre.of_same h hr hk hs hO.own hO.got
+
+/-- A byte of the frame, from byte 8 on, is off a call's stack. -/
+theorem frame_off_stack {m : MachineData} {S : Nat} (h : StackOk m S) (hF : NoWrap (rspOf m) 2208) {o : Nat} (h8 : 8 ≤ o) (ho : o < 2208) :
+    ¬ scratchRet m S (rspOf m + BitVec.ofNat 64 o) := fun hx => by
+  unfold NoWrap at hF
+  have h1 := h.1
+  have e : (rspOf m - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - S := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  have hx := (Runtime.inRange_iff (by omega)).1 hx
+  have : (rspOf m + BitVec.ofNat 64 o).toNat = (rspOf m).toNat + o := by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  omega
+
+/-- **The frame after a call that leaves its bytes from 8 on**: still data memory, still not the runtime's. The first 8 bytes belong to the stack that the runtime's
+precondition covers. -/
+theorem frame_after [Kraken.Labels] {rt : Runtime} {S : Nat} {σ σ' : RtState} {m m' : MachineData} (hF : FrameOk m) (hO : FrameOff σ m)
+    (hr : rspOf m' = rspOf m) (hrt : RtPre rt (S + 8) σ' m')
+    (hk : ∀ o, 8 ≤ o → o < 2208 → m'.dmem.get? (rspOf m + BitVec.ofNat 64 o) = m.dmem.get? (rspOf m + BitVec.ofNat 64 o) ∧
+      ¬ σ'.own (rspOf m + BitVec.ofNat 64 o)) : FrameOk m' ∧ FrameOff σ' m' := by
+  have low : ∀ i < 8, scratchRet m' (S + 8) (rspOf m + BitVec.ofNat 64 i) := fun i hi => by
+    unfold scratchRet InRange
+    rw [hr, show rspOf m + BitVec.ofNat 64 i = rspOf m - BitVec.ofNat 64 (S + 8) + BitVec.ofNat 64 (S + 8 + i) by
+      rw [BitVec.ofNat_add (S + 8) i, ← BitVec.add_assoc, BitVec.sub_add_cancel], BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
+  refine ⟨⟨fun i hi => ?_, by rw [hr]; exact hF.2⟩, ⟨fun q hq => ?_, by rw [hr]; exact hO.got⟩⟩
+  · rw [hr]
+    by_cases h8 : 8 ≤ i
+    · rw [(hk i h8 hi).1]
+      exact hF.1 i hi
+    · exact mapped_of_scratchRet hrt.1 (low i (by omega))
+  · rw [hr] at hq
+    have eq : q = rspOf m + BitVec.ofNat 64 (q - rspOf m).toNat := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    unfold InRange at hq
+    rw [eq]
+    by_cases h8 : 8 ≤ (q - rspOf m).toNat
+    · exact (hk _ h8 hq).2
+    · exact hrt.2.2.2.1 _ (low _ (by omega))
 
 section
 variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState}
@@ -115,6 +156,8 @@ end
 end
 
 #guard_axioms rtPre_frame
+#guard_axioms frame_off_stack
+#guard_axioms frame_after
 #guard_axioms powers_run
 #guard_axioms copy_run
 

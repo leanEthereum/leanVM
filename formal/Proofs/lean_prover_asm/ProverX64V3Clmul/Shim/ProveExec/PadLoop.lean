@@ -72,20 +72,6 @@ theorem mem_loop {r : Reg64} (hr : r ∈ [Reg64.rbx, .r12, .r13]) : r ∈ [Reg64
 theorem add_sub_self (b x : BitVec 64) : b + x - b = x := by
   rw [BitVec.add_comm, BitVec.add_sub_cancel]
 
-/-- A byte of the frame, from byte 8 on, is off a call's stack. -/
-theorem frame_off_stack (h : StackOk m S) (hF : NoWrap (rspOf m) 2208) {o : Nat} (h8 : 8 ≤ o) (ho : o < 2208) :
-    ¬ scratchRet m S (rspOf m + BitVec.ofNat 64 o) := fun hx => by
-  unfold NoWrap at hF
-  have h1 := h.1
-  have e : (rspOf m - BitVec.ofNat 64 S).toNat = (rspOf m).toNat - S := by
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-    omega
-  have hx := (Runtime.inRange_iff (by omega)).1 hx
-  have : (rspOf m + BitVec.ofNat 64 o).toNat = (rspOf m).toNat + o := by
-    rw [BitVec.toNat_add, BitVec.toNat_ofNat]
-    omega
-  omega
-
 /-- **The loop's state after writes in the slice and the call's stack.** -/
 theorem PadMem.next [Kraken.Labels] (h : PadMem rt S σ base n m) (hr : rspOf m' = rspOf m) (hdf : m'.df = false) (hk : Kept m.dmem m'.dmem)
     (hs : SameOutside m.dmem m'.dmem fun q => InRange base (8 * n) q ∨ scratchRet m (S + 8) q)
@@ -239,7 +225,6 @@ end
 
 end
 
-#guard_axioms frame_off_stack
 #guard_axioms PadMem.next
 #guard_axioms pad_loop
 #guard_axioms pad_inline
