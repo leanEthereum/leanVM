@@ -17,6 +17,10 @@ public import Security.Theorems
 public import Security.Corollaries
 public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.Aggregate
+public import LeanVM.Guest.AggregateAccepts
+public import LeanVM.Guest.AggregateNode
+public import LeanVM.Guest.BlobEncoding
 public import LeanVM.Guest.WithHash
 public import LeanVM.Ram.End.ExtractorFacts
 public import LeanVM.Ram.End.DecoderFacts
