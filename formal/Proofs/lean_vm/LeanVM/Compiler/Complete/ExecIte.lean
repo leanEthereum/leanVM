@@ -150,7 +150,6 @@ theorem cur_lhintIn {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHi
           simp only [rhintIn] at h; obtain ⟨-, rfl⟩ := need_some h
           exact cur_addRun _ _ _
       | inverse => simp only [rhintIn] at h; obtain ⟨-, rfl⟩ := need_some h; rfl
-      | cellAddress => simp only [rhintIn, Option.some.injEq] at h; subst h; rfl
 
 theorem cur_foldlM {cx : MCx} {fired : List Core.Hint} : ∀ (hs : List LHint) {st st' : MSt},
     hs.foldlM (lhintIn cx fired) st = some st' → st'.cur = st.cur
@@ -179,7 +178,7 @@ theorem fire_cur {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fire cx st hs 
 theorem fireH_cur {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
     st'.cur = st.cur ∧ st'.hq = [] := by
   unfold fireH at h
-  replace h := (ite_none (ite_none h).2).2
+  replace h := (ite_none h).2
   split at h
   · next s1 h1 =>
     obtain ⟨hq, rfl⟩ := need_some h

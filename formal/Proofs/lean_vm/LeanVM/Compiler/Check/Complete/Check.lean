@@ -97,14 +97,14 @@ def atomI (e : Env) (ss : List Stmt) (st : CSt) (a : Atom) (ps : List PStmt) : O
       | _ => none
     | .load d p off =>
       match o with
-      | .deref x o1 z .cell =>
+      | .deref x o1 z =>
         match ptr e st p off with
         | some (A, o) => ife (Nat.beq x A &. Nat.beq o1 o) (putD e ss st d z (.load x o1) ps) none
         | none => none
       | _ => none
     | .rangeCheck x y t1 t2 k =>
       match o, ps with
-      | .deref x1 0 d1 .cell, .op _ (.mul x2 y2 z2) :: .op _ (.deref x3 0 d3 .cell) :: ps =>
+      | .deref x1 0 d1, .op _ (.mul x2 y2 z2) :: .op _ (.deref x3 0 d3) :: ps =>
         match cellV e y, cellV e t1, cellV e t2 with
         | some Y, some T1, some T2 =>
           ife (atCell e st x x1 &. (atCell e st k z2 &. (Nat.beq d1 T1 &. (same2 x2 y2 x1 Y &. (Nat.beq x3 Y &.
@@ -113,7 +113,7 @@ def atomI (e : Env) (ss : List Stmt) (st : CSt) (a : Atom) (ps : List PStmt) : O
       | _, _ => none
     | .touch t p =>
       match o with
-      | .deref x 0 d .cell =>
+      | .deref x 0 d =>
         match cellV e t with
         | some T => ife (atCell e st p x &. Nat.beq d T) (some (st, ps)) none
         | none => none
@@ -230,12 +230,6 @@ def drainOp (e : Env) (st : CSt) : LOp → Option CSt
   | .set c (.const x y z) => defC e st c (.const x y z)
   | .xor a b c => ife (bit st.L a &. bit st.L b) (defC e st c (.xor a b)) none
   | .mul a b c => ife (bit st.L a &. bit st.L b) (defC e st c (.mul a b)) none
-  | .deref q 0 0 .fp =>
-    match defC e st q .self with
-    | some st => defC e st (Nat.succ q) .fpw
-    | none => none
-  | .deref q 0 d .cell =>
-      ife (Nat.beq d (Nat.succ q) &. (isDef e st q .self &. isDef e st d .fpw)) (some st) none
   | _ => none
 
 def drain (e : Env) : List PStmt → CSt → CSt × List PStmt
@@ -261,11 +255,14 @@ def news (e : Env) : List Nat → CSt → Option CSt
   | [], st => some st
   | c :: cs, st => ife (fr e st c) (news e cs (st.wr c)) none
 
-/-- `callIf c f args` at a call site: its two new cells, the condition's and the arguments' cells, no return cell; the
-callee's own pointer is written only for a registered loop helper. -/
+/-- The new cells of a call site: the callee's frame pointer and entry and, of a call that returns here, the return
+address, with the frame pointer in the cell `sfp`. -/
+def siteN (e : Env) (st : CSt) (s : CallSite) : Option CSt :=
+  ife s.tail (news e [s.nfp, s.entry] st) (ife (isFp e st s.sfp) (news e [s.nfp, s.entry, s.back] st) none)
+
+/-- `callIf c f args` at a call site: its new cells, the condition's and the arguments' cells, no return cell. -/
 def siteC (e : Env) (st : CSt) (c : V) (f : FnId) (args : List V) (s : CallSite) : Option CSt :=
-  ife (Nat.beq s.callee f &. ((bnot s.loop.isSome |. e.reg f) &. (isNil s.rets &. (atCell e st c s.oc &.
-    atCells e st args s.args)))) (news e [s.nfp, s.entry] st) none
+  ife (Nat.beq s.callee f &. (isNil s.rets &. (atCell e st c s.oc &. atCells e st args s.args))) (siteN e st s) none
 
 /-- The `return []` after a closing call. -/
 def endC (e : Env) (st : CSt) (ps : List PStmt) : Option Res :=
@@ -327,15 +324,16 @@ def fallAt (ps : List PStmt) : Option CSt → Option Res
   | some st => some (.fall st ps)
   | none => none
 
-/-- A fused `match` of calls: the selector and the arguments known, the shared frame's pointer, the join and the entry
-new, the table one of `e.shared`. -/
+/-- A fused `match` of calls: the selector and the arguments known, the frame pointer in the cell `sfp`, the shared
+frame's pointer, the join and the entry new, the table one of `e.shared`. -/
 def ckDisp (x : V) (fs : List FnId) (args rets : List V) (e : Env) (ss : List Stmt) (st : CSt) (ps : List PStmt) :
     Option Res :=
   match ps with
-  | .dispatch _ cs nfp join lx entry one first las lrs :: ps =>
+  | .dispatch _ cs nfp join lx entry one sfp first las lrs :: ps =>
     match tableAt first e.shared with
     | some ts =>
-      ife (calleesOk e.id fs cs ts &. (atCell e st x lx &. (isOne e st one &. atCells e st args las)))
+      ife (calleesOk e.id fs cs ts &. (atCell e st x lx &. (isOne e st one &. (isFp e st sfp &.
+          atCells e st args las))))
         (match news e [nfp, join, entry] st with
          | some st => fallAt ps (puts e ss rets lrs st)
          | none => none) none
@@ -501,9 +499,9 @@ def ckS (e : Env) : Stmt → List Stmt → CSt → List PStmt → Option Res
   | .call f args rets, ss, st, ps =>
     match ps with
     | .call _ c :: ps =>
-      ife (Nat.beq c.callee f &. (bnot (Nat.beq f e.id) &. (bnot c.tail &. ((bnot c.loop.isSome |. e.reg f) &.
-          (isOne e st c.oc &. atCells e st args c.args)))))
-        (match news e [c.nfp, c.entry] st with
+      ife (Nat.beq c.callee f &. (bnot (Nat.beq f e.id) &. (bnot c.tail &.
+          (isOne e st c.oc &. atCells e st args c.args))))
+        (match siteN e st c with
          | some st => fallAt ps (puts e ss rets c.rets st)
          | none => none) none
     | _ => none
@@ -561,10 +559,11 @@ def tmpSet (e : Env) : List V → Nat → Option Nat
     | some c => ife (Nat.ble 2 c &. Nat.blt c e.size) (natSeqK (ins W c) fun W => tmpSet e ts W) none
     | none => none
 
-/-- The parameters in their cells; a registered loop helper's own pointer in the one after them. -/
+/-- The parameters in their cells; the frame's own pointer in the one after the return cells, but in `main`. -/
 def initC (e : Env) (params : List V) (W : Nat) : Option CSt :=
   match putRun e [] params 2 ⟨W, 0, 0, 0, []⟩ with
-  | some st => ife (e.reg e.id) (natSeqK (Nat.add 2 e.nargs) fun c => defC e st c .fpw) (some st)
+  | some st => ife (Nat.beq e.id 1) (some st)
+      (natSeqK (Nat.add 2 (Nat.add e.nargs e.nrets)) fun c => defC e st c .fpw)
   | none => none
 
 /-! ## Frame addresses
@@ -624,7 +623,7 @@ def opB (size : Nat) : LOp → Bool
   | .set _ _ => true
   | .xor a b c => lt3 size a b c
   | .mul a b c => lt3 size a b c
-  | .deref a _ c _ => lt3 size a c c
+  | .deref a _ c => lt3 size a c c
   | .jump a b c => lt3 size a b c
   | .slot x _ d => lt3 size x d d
   | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
@@ -638,10 +637,11 @@ def stB (size : Nat) : PStmt → Bool
   | .ite _ c bd sfp z h ed one n =>
     lt3 size c bd sfp &. (blB size z &. ife h (lt3 size ed one one &. blB size n) true)
   | .chain _ join x entry one sfp _ sg => lt3 size join x entry &. (lt3 size one sfp sfp &. sgB size sg)
-  | .call _ c => lt3 size c.entry c.nfp c.oc &. (Nat.blt 1 size &. (allLt size c.args &. allLt size c.rets))
+  | .call _ c => lt3 size c.entry c.nfp c.oc &. (lt3 size c.sfp c.back 1 &.
+      (allLt size c.args &. allLt size c.rets))
   | .loopNext _ _ nfp entry oc one args _ => lt3 size nfp entry oc &. (lt3 size one 1 1 &. allLt size args)
-  | .dispatch _ _ nfp join x entry one _ args rets =>
-    lt3 size nfp join x &. (lt3 size entry one 1 &. (allLt size args &. allLt size rets))
+  | .dispatch _ _ nfp join x entry one sfp _ args rets =>
+    lt3 size nfp join x &. (lt3 size entry one sfp &. (allLt size args &. allLt size rets))
   | .ret _ one => lt3 size one 1 1
   | .halt _ one dest => lt3 size one dest dest
 def blB (size : Nat) : List PStmt → Bool
@@ -668,8 +668,8 @@ structure Given where
   kcs : List (Nat × Nat × Nat × Nat) := []
   tabs : List KVal := []
 
-def envOf (G : Given) (fn : Core.Fn) (pf : PFn) : Env :=
-  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, G.reg, G.shared, G.kcs, G.tabs⟩
+def envOf (G : Given) (fn : Core.Fn) (rets : Nat) (pf : PFn) : Env :=
+  ⟨G.P, G.tb, pf.frameSize, fn.id, fn.params.length, rets, G.reg, G.shared, G.kcs, G.tabs⟩
 
 /-- The set of the header's two cells. -/
 def header : Nat := 55340232221128654848
@@ -679,9 +679,9 @@ def retB : Option Res → Bool
   | some .ret => true
   | _ => false
 
-/-- **The check of a placed function.** -/
-def checkC (G : Given) (fn : Core.Fn) (pf : PFn) : Bool :=
-  let e := envOf G fn pf
+/-- **The check of a placed function** of `rets` return cells. -/
+def checkC (G : Given) (fn : Core.Fn) (rets : Nat) (pf : PFn) : Bool :=
+  let e := envOf G fn rets pf
   Nat.ble 2 e.size &. (blB e.size pf.body &. (addrL e fn.body &.
     match tmpSet e (Stmt.tmpsList fn.body) header with
     | some W =>

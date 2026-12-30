@@ -64,7 +64,7 @@ theorem opB_below {size : Nat} {o : LOp} (h : opB size o = true) (hs : ∀ c k, 
     rcases hc with rfl | rfl | rfl <;> apply Nat.lt_of_succ_le <;> omega
 
 theorem derefs_below {size n off k : Nat} {l : List Nat} (hn : n < size) (hl : allLt size l = true) :
-    OpsBelow size ((l.zipIdx k).map fun (a, i) => LOp.deref n (off + i) a .cell) := by
+    OpsBelow size ((l.zipIdx k).map fun (a, i) => LOp.deref n (off + i) a) := by
   intro o ho
   obtain ⟨⟨a, i⟩, ha, rfl⟩ := List.mem_map.1 ho
   have := allLt_mem hl a (List.fst_mem_of_mem_zipIdx ha)
@@ -89,15 +89,18 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
     exact .append (.cons (by simp [opCells, h1]) (.cons (by simp [opCells, h2, h3])
       (.cons (by simp [opCells, h3, h4, h5]) .nil))) (sgB_below hs _)
   | .call _ c, h, p => by
-    simp only [stB, band_iff, lt3_iff, Nat.blt_eq] at h
-    obtain ⟨⟨h1, h2, h3⟩, h4, ha, hr⟩ := h
+    simp only [stB, band_iff, lt3_iff] at h
+    obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩, ha, hr⟩ := h
     have h0 : 0 < size := by omega
     refine .append (.append ?_ (.cons (by simp [opCells, h1, h2, h3]) .nil)) (derefs_below h2 hr)
-    refine .append (.cons (by simp [opCells, h1]) .nil) (.append (.append (derefs_below h2 ha) ?_) ?_)
+    refine .append (.append (.cons (by simp [opCells, h1]) .nil) ?_)
+      (.append (.append (derefs_below h2 ha) (.cons (by simp [opCells, h2]) .nil)) ?_)
     · split
-      · exact .cons (by simp [opCells, h2]) .nil
       · exact .nil
-    · split <;> exact .cons (by simp [opCells, h2, h4, h0]) (.cons (by simp [opCells, h2, h0]) .nil)
+      · exact .cons (by simp [opCells, h5]) .nil
+    · split
+      · exact .cons (by simp [opCells, h2, h6]) (.cons (by simp [opCells, h2, h0]) .nil)
+      · exact .cons (by simp [opCells, h2, h4]) (.cons (by simp [opCells, h2, h5]) .nil)
   | .loopNext _ _ nfp entry oc one args consts, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, _⟩, ha⟩ := h
@@ -112,12 +115,12 @@ theorem stB_below {size : Nat} : ∀ {s : PStmt}, stB size s = true → ∀ p, O
       split <;> simp [opCells, h4, this]
     · exact .cons (by simp [opCells, h1, h4]) (.cons (by simp [opCells, h4, h5])
         (.cons (by simp [opCells, h4, h0]) .nil))
-  | .dispatch _ _ nfp jn x entry one _ args rets, h, p => by
+  | .dispatch _ _ nfp jn x entry one sfp _ args rets, h, p => by
     simp only [stB, band_iff, lt3_iff] at h
     obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩, ha, hr⟩ := h
-    have h0 : 0 < size := by omega
     refine .append (.append ?_ (.cons (by simp [opCells, h1, h4, h5]) .nil)) (derefs_below h1 hr)
-    exact .append (.append (derefs_below h1 ha) (.cons (by simp [opCells, h1, h0]) .nil))
+    exact .append (.append (derefs_below h1 ha)
+        (.cons (by simp [opCells, h1]) (.cons (by simp [opCells, h1, h6]) .nil)))
       (.cons (by simp [opCells, h2]) (.cons (by simp [opCells, h1, h2]) (.cons (by simp [opCells, h3, h4]) .nil)))
   | .ret _ one, h, _ => by
     simp only [stB, lt3_iff] at h
@@ -271,11 +274,11 @@ theorem Tmps.cell {e : Env} {locs : VMap Loc} (hP : ∀ v l, e.P.places v = some
   cases this
   exact h2
 
-/-- **The state at the start**: the parameters are in their cells, and a registered loop helper's own pointer in the one
-after them. -/
+/-- **The state at the start**: the parameters are in their cells, and the frame's own pointer in the one after the
+return cells, but in `main`. -/
 theorem initC_ok {e : Env} {I : Inst} (hO : InstOK e I) {params : List V} {W : ℕ} {st : CSt}
     (hT : Tmps e I.tmps header W) (h : initC e params W = some st) :
-    ∃ Φ, Inv e I st Φ ∧ (∀ v ∈ params, Good I Φ v) ∧ (e.reg e.id = true → Φ (2 + e.nargs) = some I.fpw) := by
+    ∃ Φ, Inv e I st Φ ∧ (∀ v ∈ params, Good I Φ v) ∧ (e.id ≠ 1 → Φ (2 + e.nargs + e.nrets) = some I.fpw) := by
   have hE := hO.toEnvOK
   have i0 : Inv e I ⟨W, 0, 0, 0, []⟩ fun _ => none := by
     refine ⟨fun _ _ h => (nomatch h), fun n hn => ?_, fun n hn => ?_, fun n hn => ?_, fun n x hn _ => ?_,
@@ -290,30 +293,31 @@ theorem initC_ok {e : Env} {I : Inst} (hO : InstOK e I) {params : List V} {W : �
   split at h
   · next st1 h1 =>
     obtain ⟨Φ1, -, i1, g1, -⟩ := putRun_ok hO (Through.nil I) i0 h1
-    rcases ife_cases h with ⟨-, h⟩ | ⟨hr, h⟩
+    rcases ife_cases h with ⟨hm, h⟩ | ⟨-, h⟩
+    · cases h
+      exact ⟨Φ1, i1, g1, fun hne => absurd (Nat.eq_of_beq_eq_true hm) hne⟩
     · rw [natSeqK_eq] at h
       obtain ⟨Φ2, l2, i2, h2⟩ := defC_ok hE i1 (x := .fpw) _ (fun _ _ h => h) h
-      exact ⟨Φ2, i2, fun v hv => (g1 v hv).mono l2, fun _ => h2⟩
-    · cases h
-      exact ⟨Φ1, i1, g1, fun h => by rw [hr] at h; cases h⟩
+      exact ⟨Φ2, i2, fun v hv => (g1 v hv).mono l2, fun _ => by rw [Nat.add_assoc]; exact h2⟩
   · cases h
 
 /-! ## The check -/
 
-/-- **The placed function `pf` of `fn` is accepted**, given `G`. -/
-structure Checked (G : Given) (fn : Core.Fn) (pf : PFn) : Prop where
+/-- **The placed function `pf` of `fn`, of `rets` return cells, is accepted**, given `G`. -/
+structure Checked (G : Given) (fn : Core.Fn) (rets : ℕ) (pf : PFn) : Prop where
   two : 2 ≤ pf.frameSize
   below : OpsBelow pf.frameSize (blockOps pf.body 0)
-  addr : addrL (envOf G fn pf) fn.body = true
-  walk : ∃ W st, Tmps (envOf G fn pf) (Stmt.tmpsList fn.body) header W ∧ initC (envOf G fn pf) fn.params W = some st ∧
-    Walks (envOf G fn pf) fn.body st pf.body .ret
+  addr : addrL (envOf G fn rets pf) fn.body = true
+  walk : ∃ W st, Tmps (envOf G fn rets pf) (Stmt.tmpsList fn.body) header W ∧
+    initC (envOf G fn rets pf) fn.params W = some st ∧ Walks (envOf G fn rets pf) fn.body st pf.body .ret
 
 theorem ret_of : ∀ {r : Option Res}, retB r = true → r = some .ret
   | some .ret, _ => rfl
   | some (.fall _ _), h | none, h => by cases h
 
 /-- **`checkC` accepts only accepted functions.** -/
-theorem checked_of_check {G : Given} {fn : Core.Fn} {pf : PFn} (h : checkC G fn pf = true) : Checked G fn pf := by
+theorem checked_of_check {G : Given} {fn : Core.Fn} {rets : ℕ} {pf : PFn} (h : checkC G fn rets pf = true) :
+    Checked G fn rets pf := by
   unfold checkC at h
   simp only [band_iff] at h
   obtain ⟨h1, h2, h3, h⟩ := h

@@ -28,19 +28,20 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
       obtain ⟨s2, f2, h4, h5, h6⟩ := fireP_ok hE ok_ne h2 h3
       obtain ⟨b2, h6⟩ := chk_ok ok_ne h6
       have b2 := calleeB_ok hE h5 b2
-      rw [setC_eq] at h6
-      have r1 := h5.ins c.entry
+      rw [setC_eq, setC_eq] at h6
+      have r1 := (h5.ins c.entry).ins c.back
       simp only [natSeqK_eq, len_eq] at h6
+      obtain ⟨b0, h6⟩ := chk_ok ok_ne h6
       obtain ⟨b3, h6⟩ := chk_ok ok_ne h6
       obtain ⟨b4, h6⟩ := chk_ok ok_ne h6
-      have b5 : ModedWalk.hk E (pos + 1) = hintsOf E.HT (Nat.succ pos) := by
+      have b5 : ModedWalk.hk E (pos + 2) = hintsOf E.HT (Nat.add pos 2) := by
         unfold ModedWalk.hk; rw [ife_eq, ite_eq_left b3]
       have b6 := stHints_ok b4
-      have key : ∀ (k : St → R), (match hintsOf E.HT (Nat.succ pos) with
-            | [_] => pr E { f2 with S := ins f2.S c.entry } fun st => chk (isNil st.q.hq) (k st)
-            | hs => fireHs E hs.dropLast { f2 with S := ins f2.S c.entry } k) = .ok f' cs' n' →
-          ∃ s' f1, fireH cx (s2.add c.entry) (hintsOf E.HT (Nat.succ pos)).dropLast = some s' ∧ Rel B f1 s' ∧
-            k f1 = .ok f' cs' n' := by
+      have key : ∀ (k : St → R), (match hintsOf E.HT (Nat.add pos 2) with
+            | [_] => pr E { f2 with S := ins (ins f2.S c.entry) c.back } fun st => chk (isNil st.q.hq) (k st)
+            | hs => fireHs E hs.dropLast { f2 with S := ins (ins f2.S c.entry) c.back } k) = .ok f' cs' n' →
+          ∃ s' f1, fireH cx ((s2.add c.entry).add c.back) (hintsOf E.HT (Nat.add pos 2)).dropLast = some s' ∧
+            Rel B f1 s' ∧ k f1 = .ok f' cs' n' := by
         intro k hk
         split at hk
         · next h0 => rw [h0]; exact fire0_ok hE ok_ne r1 hk
@@ -50,70 +51,45 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
       rw [putRes_eq, setC_eq] at h9
       have r2 := (h8.setRes true).ins c.nfp
       obtain ⟨b8, h9⟩ := chk_ok ok_ne h9
+      obtain ⟨b11, h9⟩ := chk_ok ok_ne h9
       obtain ⟨b9, h9⟩ := chk_ok ok_ne h9
       rw [putH_eq, putS_eq] at h9
       obtain ⟨b10, h9⟩ := chk_ok ok_ne h9
-      cases h9
+      obtain ⟨g1, g2, g3⟩ := nxt_ok h9
+      subst g1 g2
       let S0 := (({ s3 with res := true } : MSt).add c.nfp)
       rw [allS r2] at b8
       have b9 : S0.has c.oc = true := (r2.S _).symm.trans b9
-      have hl : (match c.loop with | some _ => 1 | none => 0) = (if c.loop.isSome then 1 else 0) := by
-        cases c.loop <;> rfl
-      have hn : noHints cx (pos + 2)
-        (c.args.length + (if c.loop.isSome then 1 else 0) + 3 + c.rets.length - 1) = true := by
+      have b11 : S0.has c.sfp = true := (r2.S _).symm.trans b11
+      have hn0 : noHints cx (pos + 1) 1 = true := noH_ok hE b0
+      have hn : noHints cx (pos + 3) (c.args.length + 3 + c.rets.length) = true := by
         have := noH_ok hE b10
-        change noHints cx (pos + 2)
-          (pos + (2 + (c.args.length + ((match c.loop with | some _ => 1 | none => 0) +
-          (2 + c.rets.length)))) - (pos + 2)) = true at this
-        rw [hl] at this
-        have e : ∀ l, pos + (2 + (c.args.length + (l + (2 + c.rets.length)))) - (pos + 2) =
-          c.args.length + l + 3 + c.rets.length - 1 := by omega
-        rw [e] at this
-        exact this
+        change noHints cx (pos + 3) (c.args.length + (3 + c.rets.length)) = true at this
+        rw [← Nat.add_assoc] at this; exact this
       let S1 := (List.range c.args.length).foldl (fun st k => st.addH c.nfp (2 + k)) S0
-      let S2 := if c.loop.isSome then S1.addH c.nfp (2 + c.args.length) else S1
-      have x1 : Ext S0 S1 (fun _ => False) _ := (Ext.refl S0).foldAddH c.nfp 2 (List.range c.args.length)
-      have x2 : Ext S0 S2 (fun _ => False)
-        (fun o j => o = c.nfp ∧ 2 ≤ j ∧ j < 2 + c.args.length + (if c.loop.isSome then 1 else 0)) := by
-        by_cases hs : c.loop.isSome = true
-        · have e : S2 = S1.addH c.nfp (2 + c.args.length) := ite_eq_left hs
-          rw [e]
-          refine (x1.addH c.nfp (2 + c.args.length)).congr (fun _ => Iff.rfl) fun o j => ?_
-          rw [ite_eq_left hs]
-          simp only [List.mem_range, false_or]
-          constructor
-          · rintro (⟨rfl, k, h1, rfl⟩ | ⟨rfl, rfl⟩)
-            · exact ⟨rfl, by omega, by omega⟩
-            · exact ⟨rfl, by omega, by omega⟩
-          · rintro ⟨rfl, h1, h2⟩
-            by_cases h3 : j = 2 + c.args.length
-            · exact Or.inr ⟨rfl, h3⟩
-            · exact Or.inl ⟨rfl, j - 2, by omega, by omega⟩
-        · have e : S2 = S1 := ite_eq_right hs
-          rw [e]
-          refine x1.congr (fun _ => Iff.rfl) fun o j => ?_
-          rw [ite_eq_right hs]
-          simp only [List.mem_range, false_or]
-          constructor
-          · rintro ⟨rfl, k, h1, rfl⟩; exact ⟨rfl, by omega, by omega⟩
-          · rintro ⟨rfl, h1, h2⟩; exact ⟨rfl, j - 2, by omega, by omega⟩
-      have x3 := ((x2.addH c.nfp 1).addH c.nfp 0).readRets c.nfp c.args.length c.rets 0
-      have hD : ∀ o k, (o = c.nfp ∧
-        k < 2 + (c.args.length + (if c.rets.length = 0 then (if c.loop.isSome then 1 else 0) else c.rets.length))) ↔
-          ((((o = c.nfp ∧ 2 ≤ k ∧ k < 2 + c.args.length + (if c.loop.isSome then 1 else 0)) ∨ (o = c.nfp ∧ k = 1)) ∨
-            (o = c.nfp ∧ k = 0)) ∨
+      have x1 : Ext S0 S1 (fun _ => False) (fun o j => o = c.nfp ∧ 2 ≤ j ∧ j < 2 + c.args.length) := by
+        refine ((Ext.refl S0).foldAddH c.nfp 2 (List.range c.args.length)).congr (fun _ => Iff.rfl) fun o j => ?_
+        simp only [List.mem_range, false_or]
+        constructor
+        · rintro ⟨rfl, k, h1, rfl⟩; exact ⟨rfl, by omega, by omega⟩
+        · rintro ⟨rfl, h1, h2⟩; exact ⟨rfl, j - 2, by omega, by omega⟩
+      -- The callee's own pointer, then the return registers, then the returned words.
+      have x3 := (((x1.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0).readRets c.nfp
+        c.args.length c.rets 0
+      have hD : ∀ o k, (o = c.nfp ∧ k < 3 + (c.args.length + c.rets.length)) ↔
+          (((((o = c.nfp ∧ 2 ≤ k ∧ k < 2 + c.args.length) ∨ (o = c.nfp ∧ k = 2 + c.args.length + c.rets.length)) ∨
+            (o = c.nfp ∧ k = 1)) ∨ (o = c.nfp ∧ k = 0)) ∨
               (o = c.nfp ∧ 2 + c.args.length + 0 ≤ k ∧ k < 2 + c.args.length + 0 + c.rets.length)) := by
         intro o k
         by_cases ho : o = c.nfp
         · simp only [ho, true_and]
-          split <;> split <;> omega
+          omega
         · simp [ho]
-      have hm : (ife (Nat.beq c.rets.length 0) (match c.loop with | some _ => 1 | none => 0) c.rets.length) =
-          (if c.rets.length = 0 then (if c.loop.isSome then 1 else 0) else c.rets.length) := by
-        rw [ife_eq, hl]; simp only [Nat.beq_eq]
       refine ⟨_, ?_, r2.ext x3 ?_ rfl ?_ ?_ rfl rfl rfl, ?_⟩
-      · have q1 : (((S2.addH c.nfp 1).addH c.nfp 0).has c.oc) = true := (x2.S _).mpr (Or.inl b9)
-        simp only [hn, b5, b6, b1, h4, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      · have q0 : S1.has c.sfp = true := (x1.S _).mpr (Or.inl b11)
+        have q1 : (((S1.addH c.nfp (2 + c.args.length + c.rets.length)).addH c.nfp 1).addH c.nfp 0).has c.oc = true :=
+          (x1.S _).mpr (Or.inl b9)
+        simp only [b1, hn0, hn, b5, b6, h4, Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         refine Eq.trans (ite_eq_right (not_true_of b2)) ?_
         simp only [h7]
         generalize hX : Option.bind (_ : Option MSt) _ = X
@@ -129,8 +105,7 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
             exact storeArgs_ok (s := S0) b8
         rw [hX']
         dsimp only
-        rw [ite_eq_right (by rw [Bool.false_and]; exact Bool.false_ne_true)]
-        rw [ite_eq_right (not_true_of q1)]
+        rw [ite_eq_right (not_true_of q0), ite_eq_right (not_true_of q1)]
         rfl
       · intro d
         change bit (insL (ins f3.S c.nfp) c.rets) d = true ↔ bit (ins f3.S c.nfp) d = true ∨ (False ∨ _)
@@ -138,15 +113,14 @@ theorem callK_ok (hE : EnvOk E cx) (h : Rel B f s) {hs c ex}
       · intro o k
         change bit (getH (Rel.setH _ c.nfp (runB 0 _)).H o) k = true ↔ _
         rw [setH_H, bit_run0]
-        refine or_congr Iff.rfl (Iff.trans ?_ (hD o k))
-        rw [← hm]; exact Iff.rfl
+        exact or_congr Iff.rfl (hD o k)
       · intro o k
         change (Rel.setH _ c.nfp (runB 0 _)).G.mem o k ↔ _
         rw [setH_G, bit_run0]
-        refine or_congr Iff.rfl (Iff.trans ?_ (hD o k))
-        rw [← hm]; exact Iff.rfl
-      · change pos + (2 + (c.args.length + ((match c.loop with | some _ => 1 | none => 0) + (2 + c.rets.length)))) = _
-        rw [hl, stmtSize]
+        exact or_congr Iff.rfl (hD o k)
+      · rw [g3, stmtSize, b1]
+        change pos + (c.args.length + (6 + c.rets.length)) = _
+        simp only [Bool.false_eq_true, ↓reduceIte]
         omega
 
 theorem onR_ok (hz : z ≠ .no) {r : R} {k : St → ℕ → R} (h : onR r k = z) : ∃ f1 cs1 p, r = .ok f1 cs1 p ∧
@@ -312,7 +286,7 @@ theorem wS_ok (hE : EnvOk E cx) : ∀ (st : PStmt) {B f s pos ex cs f' cs' n'}, 
   | .call _ c, _, _, _, _, _, _, _, _, _, h, hk => callK_ok hE h (by rw [wS] at hk; exact hk)
   | .loopNext _ g nfp entry oc one args consts, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (loopK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
-  | .dispatch _ gs nfp jc x entry one _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
+  | .dispatch _ gs nfp jc x entry one sfp _ args rets, _, _, _, _, _, _, _, _, _, h, hk =>
       Out.mono (dispK_ok hE h (by rw [wS] at hk; exact hk)) (by rw [stmtSize])
   | .ret _ one, _, _, _, _, _, _, _, _, _, h, hk => Out.mono (retK_ok hE h (by rw [wS] at hk; exact hk))
       (by rw [stmtSize])

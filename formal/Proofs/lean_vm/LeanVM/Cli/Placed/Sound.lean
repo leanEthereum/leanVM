@@ -55,23 +55,20 @@ partial def goodL {α} (ok : List α → Bool) (l : List α) : List α :=
   if l.isEmpty || ok l then l else if l.length ≤ 1 then [] else
   let h := l.length / 2
   goodL ok (l.take h) ++ goodL ok (l.drop h)
-/-- The facts a piece can leave: a cell loaded at offset 0 of a cell that stores its frame's address holds that
-address. -/
+/-- The facts a piece can leave. -/
 def cands (ps : List PStmt) : List Ent :=
-  let selfs : Std.HashSet Nat := ps.foldl (fun h s => match s with | .op _ (.deref p 0 _ .fp) => h.insert p | _ => h) {}
   ps.flatMap fun
   | .op _ o => match o with
     | .set o (.const a b c) => [.inl (o, .const a b c)]
     | .set o .frameSize => [.inl (o, .frame)]
     | .xor a b c => [.inl (c, .xor a b)]
     | .mul a b c => [.inl (c, .mul a b)]
-    | .deref p off o .cell => if off == 0 && selfs.contains p then [.inl (o, .self)] else [.inr (p, off, o)]
-    | .deref p 0 _ .fp => [.inl (p, .atSelf)]
+    | .deref p off o => [.inr (p, off, o)]
     | _ => []
   | _ => []
 def pFact : Fact → String
   | .const a b c => s!"(.const {a} {b} {c})" | .xor a b => s!"(.xor {a} {b})" | .mul a b => s!"(.mul {a} {b})"
-  | .self => ".self" | .atSelf => ".atSelf" | .frame => ".frame"
+  | .self => ".self" | .frame => ".frame"
 def pKnown (k : CheckT.Known) : String :=
   s!"⟨{pList (k.defs.map fun (a, x) => s!"({a}, {pFact x})")}, \
     {pList (k.loads.map fun (a, b, c) => s!"({a}, {b}, {c})")}⟩"
@@ -183,7 +180,7 @@ def soundChunks (loops : Loops) (sigs : FMap (Nat × Nat)) (shd : List (List FnI
   -- the facts at each cut: all that hold, then the fewest, the last cut first; a cut without a chain has no stage
   let mut ks : Array (List Ent) := #[]
   let mut f0 := initFacts ctx
-  let mut prev : List Ent := [.inl (2 + ctx.argCells, .self)]
+  let mut prev : List Ent := [.inl (2 + ctx.argCells + ctx.retCells, .self)]
   let mut links : Array (Nat × Nat × Nat × PStmt) := #[]
   let mut a := 0; let mut q0 := 0
   for (c, n, p, ch) in cuts.toList ++ [(body.length, 0, parts.length, .ret [] 0)] do

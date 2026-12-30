@@ -35,8 +35,8 @@ per function, `PlacedOk`. Nothing in it says how they were found.
 
 * `World.vf g fp` is the valuation by places of function `g` at frame `fp` (`valP`);
 * `World.Pre g fp` is `g`'s precondition: `g` is a function other than `main`, the jump tables
-  it reads are written (`JTHolds` of `Slots.forFn`), a registered loop helper's frame holds its own pointer in the cell
-  past its arguments, and `U g` holds of the argument words;
+  it reads are written (`JTHolds` of `Slots.forFn`), its frame holds its own pointer in the cell
+  past its return cells, and `U g` holds of the argument words;
 * `World.C` is the located call relation (`Core.Program.RelL`) at frames entered on the run
   (`World.Entered`), and `World.Post g fp` says `g`'s core body holds at `fp`
   (`World.BodyHolds`) and the frame was entered.
@@ -144,8 +144,7 @@ structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
   frameLt : Γ.frame < 2 ^ 128
   main : ctx.isMain = true → fp = 1
   entLt : ∀ g a r, isCallee ctx.sigs a r g = true → Γ.ent g < 2 ^ 128
-  pre : ∀ g a r fp', isCallee ctx.sigs a r g = true →
-    ((ctx.loops[g]?).any (·.registered) = true → wd Γ.L fp' (2 + a) = ofK fp') →
+  pre : ∀ g a r fp', isCallee ctx.sigs a r g = true → wd Γ.L fp' (2 + a + r) = ofK fp' →
     U g (frameWords Γ.L fp' 2 a) → Γ.Pre g fp'
   post : ∀ g a r fp', isCallee ctx.sigs a r g = true → Γ.Post g fp' →
     C g (frameWords Γ.L fp' 2 a) (frameWords Γ.L fp' (2 + a) r)
@@ -155,7 +154,8 @@ structure PlaceEnv {κ : ℕ} (Γ : Site κ) (fp : K) (ctx : Ctx) (C : CallRel)
 
 /-- **A placed function is sound**: a memory that has the meaning of the placed body at a frame
 (`PStmt.SemList`), with the program around as `PlaceEnv` says, the slots `slots` holding the
-body's fills, and the function's obligations, satisfies the core body under the valuation by
+body's fills, the frame's own pointer in the cell past its return cells (but in `main`), and the
+function's obligations, satisfies the core body under the valuation by
 places, and the parameters are the argument words. `kret` receives the return words where the
 body returns: the run went on from the frame's return registers (`kretP`), or the function is
 `main`. -/
@@ -165,8 +165,7 @@ def PlacedSound (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) 
     (kj : E → E → Prop) (kretP : Prop) (khalt : E → E → Prop) (kret : List E → Prop),
     PlaceEnv Γ fp (ctxOf loops sigs tf) C U slots (blockSize pf.fn.body) →
     FillsIn slots (blockFills tf.core.id pf.fn.body 0) →
-    ((loops[tf.core.id]?).any (·.registered) = true →
-      wd Γ.L fp (2 + (sigOf tf).1) = ofK fp) →
+    (tf.core.id ≠ 1 → wd Γ.L fp (2 + (sigOf tf).1 + (sigOf tf).2) = ofK fp) →
     PStmt.SemList Γ fp pf.fn.body 0 N kj kretP khalt →
     OblList C U Γ.L.read (valP Γ.L fp pf.locs) tf.core.body True →
     (tf.core.id = 1 ∨ kretP → kret (frameWords Γ.L fp (2 + (sigOf tf).1) (sigOf tf).2)) →
@@ -195,7 +194,8 @@ end
 /-- **What the proofs take of a placed function** `pf` of `tf`, in a program of loop table `loops`
 and signatures `sigs` whose jump table slots are `slots`: its frame size, its body's closing
 `return`, its soundness, the parameters and the returned values in the calling convention's cells,
-a frame that holds those cells (with a registered loop helper's own pointer), and no call of
+as many returned values as its return cells,
+a frame that holds those cells (with its own pointer, but in `main`), and no call of
 `main`. -/
 structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVal) (tf : TracedFn)
     (pf : Placed) : Prop where
@@ -206,8 +206,8 @@ structure PlacedOk (loops : Loops) (sigs : FMap (Nat × Nat)) (slots : Array KVa
     pf.locs[tf.core.params[k]]? = some (.cell (2 + k))
   rets : ∀ vs ∈ retL tf.core.body, ∀ k (hk : k < vs.length),
     pf.locs[vs[k]]? = some (.cell (2 + tf.core.params.length + k))
-  size : 2 + tf.core.params.length + tf.rets +
-    (if (loops[tf.core.id]?).any (·.registered) then 1 else 0) ≤ pf.fn.frameSize
+  retsLen : ∀ vs ∈ retL tf.core.body, vs.length = tf.rets
+  size : 2 + tf.core.params.length + tf.rets + (if tf.core.id = 1 then 0 else 1) ≤ pf.fn.frameSize
   callees : ∀ g ∈ Memory.Stmt.blockCallees tf.core.body, g ≠ 1
 
 /-! ## A compiled program on a memory -/
@@ -280,11 +280,11 @@ noncomputable def vf (g : FnId) (fp : K) : Val := valP W.L fp (W.locs g)
 def registered (g : FnId) : Prop := ((loopTable W.p)[g]?).any (·.registered) = true
 
 /-- **A function's precondition** at frame `fp`: it is a function other than `main`, the jump
-tables it reads are written, a registered loop helper's frame holds its own pointer past its
-arguments, and what its callers are asked for holds of its argument words. -/
+tables it reads are written, its frame holds its own pointer past its return cells, and what its
+callers are asked for holds of its argument words. -/
 def Pre (g : FnId) (fp : K) : Prop :=
   g ≠ 1 ∧ JTHolds W.L W.layout (W.slots.forFn g) ∧ ∃ tf ∈ W.p, tf.core.id = g ∧
-    (W.registered g → wd W.L fp (2 + (sigOf tf).1) = ofK fp) ∧
+    wd W.L fp (2 + (sigOf tf).1 + (sigOf tf).2) = ofK fp ∧
     W.U g (frameWords W.L fp 2 (sigOf tf).1)
 
 /-- **Function `g` was entered at frame `fp` on the run from `(g^0, 1)`**, on these argument and

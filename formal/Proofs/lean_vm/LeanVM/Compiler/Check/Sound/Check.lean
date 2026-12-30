@@ -16,7 +16,7 @@ public import LeanVM.Compiler.Check.Sound.Parts
 `chkBT ctx shared R P W ss none body f k` walks the statements `ss` of a core function and their placed code `body`
 together from the facts `f`, and ends with `k` on what is left. A core atom is accepted when the next instruction gives
 it, or when the facts do (a pooled result: no instruction), and an instruction no atom takes is passed and its fact
-learned: the plumbing (a pooled `1`, the frame's own pointer, a shifted pointer made a product). Facts learned in a
+learned: the plumbing (a pooled `1`, a shifted pointer made a product). Facts learned in a
 branch or an arm are dropped at its end.
 
 * `P` is any lookup that agrees with the function's places where it answers.
@@ -45,10 +45,7 @@ def learnW (W : Nat) (f : Facts) (o : LOp) (k : Facts → Bool) : Bool :=
   | .set c _ => bif bit W c then learn f o k else k f
   | .xor _ _ c => bif bit W c then learn f o k else k f
   | .mul _ _ c => bif bit W c then learn f o k else k f
-  | .deref p _ c m => match m with
-      | .cell => bif bit W c then learn f o k else k f
-      | .fp => bif bit W p then learn f o k else k f
-      | .pc => k f
+  | .deref _ _ c => bif bit W c then learn f o k else k f
   | _ => k f
 
 section
@@ -85,9 +82,7 @@ def fastOp (f : Facts) (m : Mi) (o : LOp) : Bool :=
       | .mul x y z => rAt R d z && (rAt R a x && rAt R b y)
       | _ => false
   | .load d p off => match o with
-      | .deref x off' y mode => match mode with
-          | .cell => rAt R p x && (Nat.beq off off' && rAt R d y)
-          | _ => false
+      | .deref x off' y => rAt R p x && (Nat.beq off off' && rAt R d y)
       | _ => false
   | .eq a b => match o with
       | .mul x y z => rAt R a x && (rAt R b z && isOne f y)
@@ -176,14 +171,15 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
       | some _ => false
       | none => skipT W ps f fun ps f => match ps with
         | .call _ c :: ps =>
-            callOk ctx g args.length rets.length c && (!c.tail && (isOne f c.oc &&
-              (cellsT R F f args c.args && (areT R F rets c.rets && k none ps f))))
+            callOk ctx g args.length rets.length c && (!c.tail && (isSelf f ctx.isMain c.sfp && (isOne f c.oc &&
+              (cellsT R F f args c.args && (areT R F rets c.rets && k none ps f)))))
         | _ => false
   | .callIf c g args, bare, _, o, ps, f, k => match o with
       | some _ => false
       | none => skipT W ps f fun ps f => match ps with
         | .call _ cs :: ps =>
-            callOk ctx g args.length 0 cs && ((!cs.tail || (bare && Nat.beq ctx.retCells 0)) &&
+            callOk ctx g args.length 0 cs &&
+              ((bif cs.tail then bare && Nat.beq ctx.retCells 0 else isSelf f ctx.isMain cs.sfp) &&
               (cs.rets.isEmpty && (cellT R F f c cs.oc && (cellsT R F f args cs.args && k none ps f))))
         | .loopNext _ callee nfp _ oc one las consts :: ps =>
             Nat.beq callee g && (Nat.beq g ctx.id && (isCallee ctx.sigs args.length 0 g &&
@@ -194,11 +190,11 @@ def chkST : Stmt → Bool → Option V → Option Open → List PStmt → Facts 
   | .dispatch x fs args rets, _, _, o, ps, f, k => match o with
       | some _ => false
       | none => skipT W ps f fun ps f => match ps with
-        | .dispatch _ cs _ _ lx _ one first las lrs :: ps =>
+        | .dispatch _ cs _ _ lx _ one sfp first las lrs :: ps =>
             decide (cs = fs) && (decide ((fs, first) ∈ shared) &&
-              ((fs.all fun g => isCallee ctx.sigs args.length rets.length g && !registered ctx g) &&
-              (isOne f one && (cellT R F f x lx && (cellsT R F f args las &&
-              (areT R F rets lrs && k none ps f))))))
+              ((fs.all fun g => isCallee ctx.sigs args.length rets.length g) &&
+              (isOne f one && (isSelf f ctx.isMain sfp && (cellT R F f x lx && (cellsT R F f args las &&
+              (areT R F rets lrs && k none ps f)))))))
         | _ => false
   | .ret vs, _, _, o, ps, f, k => match o with
       | some _ => false

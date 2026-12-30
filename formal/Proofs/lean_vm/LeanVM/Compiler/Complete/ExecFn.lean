@@ -234,9 +234,7 @@ theorem entryS_rest (tf : TracedFn) : (entryS tf).H = {} ∧ (entryS tf).ones = 
   split
   · exact h0
   · have h1 := addRun_rest (({} : MSt).addRun 0 2) 2 tf.core.params.length
-    split
-    · exact ⟨h1.1.trans h0.1, h1.2.1.trans h0.2.1, h1.2.2.1.trans h0.2.2.1, h1.2.2.2.trans h0.2.2.2⟩
-    · exact ⟨h1.1.trans h0.1, h1.2.1.trans h0.2.1, h1.2.2.1.trans h0.2.2.1, h1.2.2.2.trans h0.2.2.2⟩
+    exact ⟨h1.1.trans h0.1, h1.2.1.trans h0.2.1, h1.2.2.1.trans h0.2.2.1, h1.2.2.2.trans h0.2.2.2⟩
 
 /-- **The walk's assumptions at an instance in its run**, at its place in the run's steps and
 pops. -/
@@ -493,9 +491,7 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k <
   have hb : (tf.core.id == 1) = false := by simpa using hm
   unfold entryS
   simp only [hb, Bool.false_eq_true, ↓reduceIte]
-  split
-  · exact MSt.has_add.mpr (Or.inr h1)
-  · exact h1
+  exact MSt.has_add.mpr (Or.inr h1)
 
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/

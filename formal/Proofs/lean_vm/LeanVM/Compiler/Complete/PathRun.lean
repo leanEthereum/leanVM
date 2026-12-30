@@ -135,23 +135,11 @@ theorem op_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (o :
   cases o
   case jump oc od of =>
     simp only [wS] at hw
-    simp only [cplS, OpSem, FpSem, true_and]
+    simp only [cplS, OpSem]
     exact jw_at hx.ag hw (hn _ _ _ hK) (fun d f => hj _ _ d f hK)
-  case deref p off d mode =>
-    cases mode
-    case fp =>
-      simp only [wS, FpW] at hw
-      simp only [cplS, OpSem, FpSem]
-      refine ⟨?_, hw.1 κ L hx.ag, hn _ _ _ hK hw.2.2⟩
-      simp only [onL, idx_mul]
-      exact hw.2.1 κ L hx.ag
-    all_goals
-      simp only [wS] at hw
-      simp only [cplS, OpSem, FpSem, true_and]
-      exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
   all_goals
     simp only [wS] at hw
-    simp only [cplS, OpSem, FpSem, true_and]
+    simp only [cplS, OpSem]
     exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
 
 /-- **The empty block.** -/
@@ -267,9 +255,9 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
 
 /-- **A fused `match` of calls.** -/
 theorem dispatch_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint)
-    (callees : List FnId) (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
+    (callees : List FnId) (nfp joinCell x entry one sfp : Cell) (first : ℕ) (args rets : List Cell) :
     SW prog Γ₀ L fp σ hdr FS Ag cl KR
-      (.dispatch h callees nfp joinCell x entry one first args rets) := by
+      (.dispatch h callees nfp joinCell x entry one sfp first args rets) := by
   intro cs pos ks kids next next' kj kj' kret khalt hK hn hj hw
   rcases hcs : ctrlSplit cs with _ | ⟨s, rest⟩
   · simp [wS, hcs] at hw
@@ -357,8 +345,8 @@ theorem stmt_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) :
   | .call h c => call_w hx h c
   | .loopNext h callee nfp entry oc one args consts =>
       loopNext_w hx h callee nfp entry oc one args consts
-  | .dispatch h callees nfp joinCell x entry one first args rets =>
-      dispatch_w hx h callees nfp joinCell x entry one first args rets
+  | .dispatch h callees nfp joinCell x entry one sfp first args rets =>
+      dispatch_w hx h callees nfp joinCell x entry one sfp first args rets
   | .ret h one => ret_w hx h one
   | .halt h one dest => halt_w hx h one dest
 

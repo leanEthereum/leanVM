@@ -156,8 +156,6 @@ theorem chkS_set {cx : MCx} {hs : List LHint} {o : Cell} {k : KVal} {pos : ℕ} 
     split at h
     · cases h
     split at h
-    · cases h
-    split at h
     · next st1 cs1 h1 =>
       split at h
       · next st2 h2 =>
@@ -229,7 +227,7 @@ theorem callsB_mono {ok ok' : Option Cell → FnId → Bool} (H : ∀ oc g, ok o
   | .chain _ _ _ _ _ _ _ st, h => callsSg_mono H st h
   | .call _ _, h => H _ _ h
   | .loopNext _ _ _ _ _ _ _ _, h => H _ _ h
-  | .dispatch _ gs _ _ _ _ _ _ _ _, h => by
+  | .dispatch _ gs _ _ _ _ _ _ _ _ _, h => by
       simp only [PStmt.callsB, List.all_eq_true] at h ⊢
       exact fun g hg => H _ _ (h g hg)
   | .ret _ _, h => h

@@ -357,56 +357,52 @@ theorem oSt_ok (h : Rel B f s) {o1 o2 : ℕ} {o} (ho : o = some (s.addH o1 o2, c
   rw [putH_eq] at hk
   exact res_nxt ho (h.addH o1 o2) hk
 
-theorem oDer_ok (hE : EnvOk E cx) (h : Rel B f s) {o1 o2 o3 : ℕ} {m : DerefMode}
-    (hk : oDer E n f cs f.S o1 o2 o3 m = .ok f' cs' n') : Res B (opAt cx s (.deref o1 o2 o3 m) cs) n f' cs' n' := by
+theorem oDer_ok (hE : EnvOk E cx) (h : Rel B f s) {o1 o2 o3 : ℕ}
+    (hk : oDer E n f cs f.S o1 o2 o3 = .ok f' cs' n') : Res B (opAt cx s (.deref o1 o2 o3) cs) n f' cs' n' := by
   obtain ⟨h1, hk⟩ := chk_ok ok_ne hk
   rw [h.S] at h1
-  cases m with
-  | cell =>
-      change ife _ _ _ = _ at hk
-      rw [ife_eq, h.S] at hk
-      unfold opAt
-      dsimp only
-      by_cases h3 : s.has o3 = true
-      · rw [ite_eq_left h3] at hk
-        rw [ite_eq_right (by rw [h3]; simp)]
-        exact oSt_ok h (by simp [opIn, h1, h3]) hk
-      · rw [ite_eq_right h3] at hk
-        unfold oRd at hk
-        rw [ife_eq, h.H] at hk
-        by_cases h2 : s.hasH o1 o2 = true
-        · rw [ite_eq_left h2] at hk
-          rw [ite_eq_right (by rw [h2]; simp)]
-          exact res_fS (by simp [opIn, h1, h3, h2]) (h.ins o3) hk
-        · rw [ite_eq_right h2, ife_eq, hE.LC] at hk
-          have hp : ∀ {s' : MSt}, Same s s' → loadOk cx s'.cur o1 o2 o3 = true →
-              opIn cx s'.cur s' (.deref o1 o2 o3 .cell) = some ((s'.add o3).addH o1 o2) := by
-            intro s' hs hl
-            simp [opIn, same_has hs, same_hasH hs, h1, h3, h2, hl]
-          have hn : (opIn cx none s (.deref o1 o2 o3 .cell)).map (·, cs) = some (s, cs) := by
-            simp [opIn, h1, h3, h2, loadOk]
-          by_cases h4 : cx.loadCells.contains o3 = true
-          · rw [ite_eq_left h4] at hk
-            rw [ite_eq_left (by simp [h1, h3, h2, h4])]
-            unfold oLd at hk
-            rw [loadT_eq hE] at hk
-            rcases seekQ_ok hE ok_ne h hk with ⟨s', cs1, f1, h5, h6, ⟨a, h7, h8⟩, h9, h10, h11⟩ | ⟨h5, h6⟩
-            · rw [h5]
-              dsimp only
-              rw [ite_eq_left h10]
-              rw [putS_eq, putH_eq] at h11
-              refine res_nxt (s1 := (s'.add o3).addH o1 o2) ?_ ?_ h11
-              · rw [hp h9 (by rw [h7]; exact h8)]; rfl
-              · refine Rel.addH (h6.add (f' := { f1 with S := ins f.S o3 }) (fun d => ?_) rfl rfl rfl rfl rfl rfl) o1 o2
-                rw [bit_ins, h.S, h6.S, same_has h9]
-            · rw [h5]
-              dsimp only
-              exact res_nxt hn h h6
-          · rw [ite_eq_right h4] at hk
-            rw [ite_eq_right (by simp [h4])]
-            exact res_nxt hn h hk
-  | fp => exact oSt_ok h (by simp [opAt, opIn, h1]) hk
-  | pc => exact oSt_ok h (by simp [opAt, opIn, h1]) hk
+  change ife _ _ _ = _ at hk
+  rw [ife_eq, h.S] at hk
+  unfold opAt
+  dsimp only
+  by_cases h3 : s.has o3 = true
+  · rw [ite_eq_left h3] at hk
+    rw [ite_eq_right (by rw [h3]; simp)]
+    exact oSt_ok h (by simp [opIn, h1, h3]) hk
+  · rw [ite_eq_right h3] at hk
+    unfold oRd at hk
+    rw [ife_eq, h.H] at hk
+    by_cases h2 : s.hasH o1 o2 = true
+    · rw [ite_eq_left h2] at hk
+      rw [ite_eq_right (by rw [h2]; simp)]
+      exact res_fS (by simp [opIn, h1, h3, h2]) (h.ins o3) hk
+    · rw [ite_eq_right h2, ife_eq, hE.LC] at hk
+      have hp : ∀ {s' : MSt}, Same s s' → loadOk cx s'.cur o1 o2 o3 = true →
+          opIn cx s'.cur s' (.deref o1 o2 o3) = some ((s'.add o3).addH o1 o2) := by
+        intro s' hs hl
+        simp [opIn, same_has hs, same_hasH hs, h1, h3, h2, hl]
+      have hn : (opIn cx none s (.deref o1 o2 o3)).map (·, cs) = some (s, cs) := by
+        simp [opIn, h1, h3, h2, loadOk]
+      by_cases h4 : cx.loadCells.contains o3 = true
+      · rw [ite_eq_left h4] at hk
+        rw [ite_eq_left (by simp [h1, h3, h2, h4])]
+        unfold oLd at hk
+        rw [loadT_eq hE] at hk
+        rcases seekQ_ok hE ok_ne h hk with ⟨s', cs1, f1, h5, h6, ⟨a, h7, h8⟩, h9, h10, h11⟩ | ⟨h5, h6⟩
+        · rw [h5]
+          dsimp only
+          rw [ite_eq_left h10]
+          rw [putS_eq, putH_eq] at h11
+          refine res_nxt (s1 := (s'.add o3).addH o1 o2) ?_ ?_ h11
+          · rw [hp h9 (by rw [h7]; exact h8)]; rfl
+          · refine Rel.addH (h6.add (f' := { f1 with S := ins f.S o3 }) (fun d => ?_) rfl rfl rfl rfl rfl rfl) o1 o2
+            rw [bit_ins, h.S, h6.S, same_has h9]
+        · rw [h5]
+          dsimp only
+          exact res_nxt hn h h6
+      · rw [ite_eq_right h4] at hk
+        rw [ite_eq_right (by simp [h4])]
+        exact res_nxt hn h hk
 
 theorem oKec_ok (hE : EnvOk E cx) (h : Rel B f s) {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {fl : KeccakFlags}
     (hk : oKec E n f cs f.S m0 m1 m2 m3 tail b8 cap out x0 x1 fl = .ok f' cs' n') :
@@ -484,7 +480,7 @@ theorem opK_ok (hE : EnvOk E cx) (h : Rel B f s) {o : LOp} (hk : opK E n f cs o 
       rw [h.S] at h1 h2
       exact res_fS (by simp [opAt, opIn, h1, h2, need]) (h.ins c) hk
   | mul x y z => exact oMul_ok hE h hk
-  | deref o1 o2 o3 m => exact oDer_ok hE h hk
+  | deref o1 o2 o3 => exact oDer_ok hE h hk
   | jump c d e => exact jump_ok h hk
   | slot _ _ _ => exact absurd hk.symm ok_ne
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl => exact oKec_ok hE h hk
@@ -527,13 +523,12 @@ theorem sOp_ok (hE : EnvOk E cx) (h : Rel B f s) {o : LOp} {pos : ℕ} {ex : Boo
       by_cases hb : bit E.HM pos = true
       · rw [ite_eq_left hb] at hk ⊢
         obtain ⟨h1, hk⟩ := chk_ok ok_ne hk
-        obtain ⟨h2, hk⟩ := chk_ok ok_ne hk
-        rw [allL_eq] at h1 h2
+        rw [allL_eq] at h1
         rw [natSeqK_eq, nCore_eq] at hk
         obtain ⟨s1, cs1, f1, h3, h4, h5⟩ := fillK_ok hE ok_ne h hk
         obtain ⟨s2, f2, h6, h7, h8⟩ := fireK_ok hE ok_ne h4 h5
         obtain ⟨s3, h9, h10⟩ := opK_ok hE h7 h8
-        exact ⟨s3, by simp only [h1, h2, h3, h6, h9]; rfl, h10⟩
+        exact ⟨s3, by simp only [h1, h3, h6, h9]; rfl, h10⟩
       · rw [ite_eq_right hb] at hk ⊢
         obtain ⟨s1, f1, h1, h2, h3⟩ := pr_ok hE ok_ne h hk
         obtain ⟨s2, h4, h5⟩ := opK_ok hE h2 h3

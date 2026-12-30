@@ -50,7 +50,7 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   split at hc
   swap
   · cases hc
-  next h cs nfp jc lx entry one first las lrs ps1 =>
+  next h cs nfp jc lx entry one sfp first las lrs ps1 =>
   split at hc
   swap
   · cases hc
@@ -58,7 +58,7 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   replace hc := ife_some hc
   obtain ⟨hb, hc⟩ := hc
   simp only [band_iff] at hb
-  obtain ⟨hcs, hlx, hone, hargs⟩ := hb
+  obtain ⟨hcs, hlx, hone, hsf, hargs⟩ := hb
   obtain ⟨rfl, rfl, hself⟩ := calleesOk_ok _ _ _ hcs
   have hmem := tableAt_mem hnth
   split at hc
@@ -74,14 +74,14 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   have hpi : pick I.σ x args rets 0 ts = walk1 I.σ (.dispatch x ts args rets) := by rw [walk1]
   obtain ⟨j, hj, hxj, hw⟩ := pick_out 0 ts _ hpi hp.ns
   rw [Nat.zero_add] at hxj
-  have hq : pos + las.length + 5 ≤ I.ops.length := by
+  have hq : pos + las.length + 6 ≤ I.ops.length := by
     have := hp.ops.len (by simp [blockOps, stmtOps])
     rw [blockOps_length] at this
     simp only [blockSize, stmtSize] at this
     omega
   replace ht := ht _ hw
   rw [hw] at hp ⊢
-  obtain ⟨Φ3, l3, i3, e3⟩ := news_ok hE [ofK (addressOfIndex (I.kf.getD i₀ 0)), I.kw (.local (pos + las.length + 5)),
+  obtain ⟨Φ3, l3, i3, e3⟩ := news_ok hE [ofK (addressOfIndex (I.kf.getD i₀ 0)), I.kw (.local (pos + las.length + 6)),
     ofK (addressOfIndex (Γ.ent ts[j]))] rfl hi hn
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at e3
   obtain ⟨Φ4, l4, i4, g4, hr⟩ := puts_ok hS.toInstOK ht i3 hrets
@@ -94,16 +94,17 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
   have fj := l4 _ _ e3.2.1
   have fe := l4 _ _ e3.2.2
   have fo := l04 _ _ (isOne_ok hi hone)
+  have fs := l04 _ _ (isFp_ok hE hi hsf)
   have fx := l04 _ _ hlx
   have hu : ∀ v ∈ args ++ rets, v ∉ I.tmps := fun v hv => hp.uses v (by
     simp only [Stmt.usesList, Stmt.uses, List.append_nil, List.mem_cons, List.mem_append] at hv ⊢
     tauto)
-  refine ⟨[.dispatch h ts nfp jc lx entry one first las lrs], ps1, Φ4, rfl, l04, ?_, fun v hv => ?_,
+  refine ⟨[.dispatch h ts nfp jc lx entry one sfp first las lrs], ps1, Φ4, rfl, l04, ?_, fun v hv => ?_,
     fun es he => ⟨st2, rfl, i4⟩, fun _ _ h => (nomatch h), i4.bd⟩
   · have hcl0 : cl[i₀]? = some ⟨ts[j], args, rets, true⟩ := by
       have := hp.cl 0 (by simp [outEs, calls, Ev.call?])
       simpa [outEs, calls, Ev.call?] using this
-    refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + las.length + 5), ofK (addressOfIndex I.fp))]
+    refine blkW_ops_ctl' (ops := []) hS.hok [(Γ.tgt (pos + las.length + 6), ofK (addressOfIndex I.fp))]
       (by simp [outEs, calls, Ev.call?])
       ⟨fun _ h hm => by
         simp only [List.mem_singleton] at hm
@@ -135,15 +136,19 @@ theorem Walks.dispatch {x : V} {fs : List FnId} {args rets : List V} {e : Env} {
       have hg := hr k hk hk1
       ⟨hsz hg, (hfw hg).trans (hσ _ (hu _ (List.mem_append_right _ (List.getElem_mem _)))).symm⟩
     simp only [wLc, wS, hcs']
-    refine ⟨dispatchPre_segW hrd (by have := hE.two; omega) (hsz fn) (hsz fj) (hsz fx) (hsz fe) hfn
+    refine ⟨dispatchPre_segW hrd (hsz fn) (hsz fj) (hsz fx) (hsz fe) (hsz fs) hfn
       (fun k hk => ⟨(hargs1 k hk (hla ▸ hk)).1, fun κ L hL => by
         rw [(hargs1 k hk (hla ▸ hk)).2]
         exact (hkid κ L hL).2.2.1 k (hla ▸ hk)⟩)
+      (fun κ L hL => by
+        rw [hfn]
+        have := (hkid κ L hL).2.2.2.1
+        simpa [hla, hlr, argBase] using this)
       ((hfw fj).trans (hS.hkw _))
       (fun κ L hL => by
         have := hkid κ L hL
         rw [hkh] at this
-        exact ⟨by rw [this.1, hfw fj, hS.hkw, hS.hlocB _ hq], this.2.1⟩)
+        exact ⟨by rw [this.1, hfw fj, hS.hkw, hS.hlocB _ hq], by rw [hfw fs]; exact this.2.1⟩)
       ((hfw fx).trans hxj)
       (fun κ L hL => by rw [hfw fe]; exact hS.hshared _ hmem σ' Ψ kh κ L hL j hj),
       jw_of hrd (hsz fo) (hsz fe) (hsz fn) (by rw [hfw fo]; exact one_K) (by rw [hfw fe]; exact isInK_ofK _)

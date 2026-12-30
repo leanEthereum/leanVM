@@ -282,18 +282,15 @@ theorem rel_entry (tf : TracedFn) : Rel {} ⟨entryN tf, 0, .nil, .nil, none, .e
   · rw [ite_eq_left hi, ite_eq_left hi]
     refine key h1 fun d => ?_
     rw [bit_insRun, bit_zero, Bool.eq_iff_iff]; simp
-  · rw [ite_eq_right hi, ite_eq_right hi]
+  · rw [ite_eq_right hi, ite_eq_right hi, natSeqK_eq, len_eq,
+      show Nat.add 2 (Nat.add tf.core.params.length tf.rets) = 2 + tf.core.params.length + tf.rets from
+        (Nat.add_assoc _ _ _).symm]
     have h2 := h1.addRun 2 tf.core.params.length
-    by_cases hr : registeredFn tf = true
-    · rw [ite_eq_left hr, hr]
-      refine key (h2.ins (2 + tf.core.params.length)) fun d => ?_
-      rw [bit_ins, bit_insRun, bit_insRun, bit_zero, Bool.eq_iff_iff, len_eq]
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Bool.false_eq_true, false_or]
-      change _ ↔ d < 2 + (tf.core.params.length + 1); omega
-    · rw [ite_eq_right hr, Bool.not_eq_true _ |>.mp hr]
-      refine key h2 fun d => ?_
-      rw [bit_insRun, bit_insRun, bit_zero, Bool.eq_iff_iff, len_eq]
-      simp [ife]; omega
+    refine (key h2 fun d => ?_).ins (2 + tf.core.params.length + tf.rets)
+    rw [bit_insRun, bit_insRun, bit_zero, Bool.eq_iff_iff]
+    simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, Bool.false_eq_true, false_or]
+    change _ ↔ d < 2 + tf.core.params.length
+    omega
 
 theorem unpack_zero : unpackLoc 0 = none := by
   rcases unpack_cases 0 with ⟨_, h⟩ | ⟨h, _⟩ | ⟨h, _⟩
