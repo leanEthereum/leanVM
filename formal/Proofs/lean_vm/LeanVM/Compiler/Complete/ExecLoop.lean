@@ -214,7 +214,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     simp only [loopB, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hl
     exact hl.2 callee hmem
   have hlp : X.W.core.loop X.f = true := by rw [Program.loop_of_find? hX.find]; exact hlpX
-  obtain ⟨hop, -, -, -⟩ := fireH_spec h2
+  obtain ⟨hop, -, -⟩ := fireH_spec h2
   -- the instructions
   have hat' : CodeAt (blockOps X.pf.fn.body 0) pos
       (loopPre X.f nfp entry one args consts ++ [LOp.jump oc entry nfp]) := by
@@ -458,7 +458,12 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
           split at hj
           · exact hj.2 _ _ _ _ rfl
           · exact hj.1 _ _ _ rfl
-        · rw [hparl]
+        · -- A loop helper returns nothing: its own frame pointer's cell follows its arguments'.
+          have hr0 : X.tf.rets = 0 := by
+            obtain ⟨-, -, hpaX, -⟩ := fnOf_spec hE.fnOf
+            rw [← (hE.chk.compiled.fn X.tf htfX X.pf hpaX).retsLen X.vs (walk_retP _ hX.walk), ← hes.2]
+            rfl
+          rw [hparl, hr0]
           exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).1).1 nfp one _ rfl
       tables := fun s hs h => hI4.tables s hs (hX.tabSees s (hJn ▸ h))
       written := fun x b hx hxb hb => hI4.written x b (by rw [dsteps_all hX hcur3 hnbE.le]; exact hx) hxb hb
