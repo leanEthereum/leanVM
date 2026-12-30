@@ -43,21 +43,20 @@ inductive Event where
   | nonce (bits : ℕ)
   /-- A commitment's root, its 32 bytes. -/
   | root
-  /-- An opening at `positions` of a commitment to `2^height` leaves of `width` words, `row` of them
-  read. -/
-  | opening (height width row : ℕ) (positions : List ℕ)
+  /-- An opening at `positions` of a commitment to `2^height` leaves of `width` words. -/
+  | opening (height width : ℕ) (positions : List ℕ)
 
 /-- The JSON of an event: its name, then its fields. -/
 def Event.json : Event → String
   | .scalars count => s!"[\"scalars\", {count}]"
   | .nonce bits => s!"[\"nonce\", {bits}]"
   | .root => "[\"root\"]"
-  | .opening height width row positions =>
-    s!"[\"opening\", {height}, {width}, {row}, {positions}]"
+  | .opening height width positions =>
+    s!"[\"opening\", {height}, {width}, {positions}]"
 
 /-- The program, returning with its value the events of its run after `log`; `shapes` are the
 commitments read so far. -/
-def traced {α : Type} : VerifierProgram α → Array (ℕ × ℕ × ℕ) → Array Event →
+def traced {α : Type} : VerifierProgram α → Array (ℕ × ℕ) → Array Event →
     VerifierProgram (α × Array Event)
   | .ret a, _, log => .ret (a, log)
   | .fail, _, _ => .fail
@@ -67,11 +66,11 @@ def traced {α : Type} : VerifierProgram α → Array (ℕ × ℕ × ℕ) → Ar
       | _ => log.push (.scalars 1)
   | .sample k, shapes, log => .sample fun c ↦ traced (k c) shapes log
   | .grind bits k, shapes, log => .grind bits (traced k shapes (log.push (.nonce bits)))
-  | .commit height width row k, shapes, log =>
-    .commit height width row (traced k (shapes.push (height, width, row)) (log.push .root))
+  | .commit height width k, shapes, log =>
+    .commit height width (traced k (shapes.push (height, width)) (log.push .root))
   | .query i positions k, shapes, log => .query i positions fun rows ↦
-      let (height, width, row) := shapes.getD i (0, 0, 0)
-      traced (k rows) shapes (log.push (.opening height width row positions))
+      let (height, width) := shapes.getD i (0, 0)
+      traced (k rows) shapes (log.push (.opening height width positions))
 
 /-- **The events of an honest proof**, as JSON, or an error: the run must accept with every byte
 read. -/
